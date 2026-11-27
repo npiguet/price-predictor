@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import re
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -145,29 +146,70 @@ def family_slope(sub: pd.DataFrame, group_cols: list[str]) -> list[dict]:
     return rows
 
 
-def main() -> None:
-    j = pl.load_frame(text=True)
-    C = cc.CardCorpus.of(j)
-    stripped, is_crea, parsed, n_abil = C.text, C.is_creature, C.parsed_cost, C.n_abilities
-    types = [cc.get_field(s, "types:") or "" for s in stripped]
+@dataclass(frozen=True)
+class Pick:
+    """How a sweep samples its base cards: the cap and the progress line's names."""
+
+    cap: int
+    tag: str
+    label: str
+
+
+def _sample(mask: np.ndarray, pick: Pick, rng: np.random.Generator) -> np.ndarray:
+    idx = cc.sample_rows(mask, pick.cap, rng)
+    print(f"[{pick.tag}] {pick.label}: {len(idx)} of {int(mask.sum())} eligible", flush=True)
+    return idx
+
+
+@dataclass(frozen=True)
+class ActivatedAbilities:
+    """The first activated ability of every card: its parse, its parsed cost,
+    and whether it is a costed non-mana ability the sweeps may rewrite."""
+
+    parsed: list
+    cost: list
+    ok: np.ndarray
+
+    @classmethod
+    def of(cls, stripped: list[str]) -> ActivatedAbilities:
+        act = [parse_activated(s) for s in stripped]
+        cost = [parse_act_cost(a[1]) if a else None for a in act]
+        is_mana_ability = np.array([bool(a) and "add {" in a[2] for a in act])
+        ok = np.array([a is not None for a in cost]) & ~is_mana_ability
+        return cls(act, cost, ok)
+
+    def mask(self, test) -> np.ndarray:
+        """Cards whose parsed cost satisfies ``test`` (None counts as no)."""
+        return np.array([bool(a) and test(a) for a in self.cost], dtype=bool)
+
+    def texts(self, stripped: list[str], rows: np.ndarray, arms) -> list[str]:
+        """Per row, one text per cost ``arms(generic, pips, tap)`` gives."""
+        texts = []
+        for r in rows:
+            line_i, _, effect = self.parsed[r]
+            generic, pips, tap = self.cost[r]
+            texts += [set_act_cost(stripped[r], line_i, c, effect)
+                      for c in arms(generic, pips, tap)]
+        return texts
+
+
+def _cost_classes(C: cc.CardCorpus) -> dict[str, np.ndarray]:
+    types = [cc.get_field(s, "types:") or "" for s in C.text]
     is_spell = np.array([("instant" in t or "sorcery" in t) for t in types])
-    has_cost = np.array([p is not None for p in parsed])
-    rng = np.random.default_rng(SEED)
-
-    def sample(mask: np.ndarray, cap: int, tag: str, label: str) -> np.ndarray:
-        idx = cc.sample_rows(mask, cap, rng)
-        print(f"[{tag}] {label}: {len(idx)} of {int(mask.sum())} eligible", flush=True)
-        return idx
-
-    # (i) mana-cost sweep
-    classes = {
-        "vanilla creature": has_cost & is_crea & (n_abil == 0),
-        "creature with text": has_cost & is_crea & (n_abil > 0),
+    has_cost = np.array([p is not None for p in C.parsed_cost])
+    return {
+        "vanilla creature": has_cost & C.is_creature & (C.n_abilities == 0),
+        "creature with text": has_cost & C.is_creature & (C.n_abilities > 0),
         "noncreature spell": has_cost & is_spell,
     }
+
+
+def _cost_sweep(C: cc.CardCorpus, rng: np.random.Generator) -> None:
+    """(i) mana-cost sweep."""
+    stripped, parsed = C.text, C.parsed_cost
     curves, deltas = [], []
-    for cls, mask in classes.items():
-        idx = sample(mask, 150, "sweep", cls)
+    for cls, mask in _cost_classes(C).items():
+        idx = _sample(mask, Pick(150, "sweep", cls), rng)
         S = pl.score_texts([cc.set_cost(stripped[r], cc.fmt_cost(k, parsed[r][1]))
                             for r in idx for k in SWEEP_K]).reshape(len(idx), len(SWEEP_K))
         curves += curve_rows(cls, SWEEP_K, S)
@@ -175,65 +217,73 @@ def main() -> None:
     pl.write_table(curves, "c10_cost_curves.csv")
     pl.write_table(deltas, "c10_cost_deltas.csv")
 
-    # (ii) activation-cost sweep on creatures
-    act = [parse_activated(s) for s in stripped]
-    act_cost = [parse_act_cost(a[1]) if a else None for a in act]
-    is_mana_ability = np.array([bool(a) and "add {" in a[2] for a in act])
-    act_ok = np.array([a is not None for a in act_cost]) & ~is_mana_ability
-    has_tap = np.array([bool(a) and a[2] for a in act_cost], dtype=bool)
-    groups = {
-        "activation mana + {T}": act_ok & is_crea & has_tap,
-        "activation mana only": act_ok & is_crea
-        & np.array([bool(a) and not a[2] for a in act_cost], dtype=bool),
+
+def _activation_groups(C: cc.CardCorpus, acts: ActivatedAbilities) -> dict[str, np.ndarray]:
+    ok_crea = acts.ok & C.is_creature
+    return {
+        "activation mana + {T}": ok_crea & acts.mask(lambda a: a[2]),
+        "activation mana only": ok_crea & acts.mask(lambda a: not a[2]),
     }
+
+
+def _activation_sweep(C: cc.CardCorpus, acts: ActivatedAbilities,
+                      rng: np.random.Generator) -> None:
+    """(ii) activation-cost sweep on creatures."""
     curves, deltas = [], []
-    for cls, mask in groups.items():
-        idx = sample(mask, 150, "activation", cls)
-        texts = []
-        for r in idx:
-            line_i, _, effect = act[r]
-            _, pips, tap = act_cost[r]
-            texts += [set_act_cost(stripped[r], line_i, fmt_act_cost(k, pips, tap), effect)
-                      for k in ACT_K]
+    for cls, mask in _activation_groups(C, acts).items():
+        idx = _sample(mask, Pick(150, "activation", cls), rng)
+        texts = acts.texts(C.text, idx, lambda _g, pips, tap: [
+            fmt_act_cost(k, pips, tap) for k in ACT_K])
         S = pl.score_texts(texts).reshape(len(idx), len(ACT_K))
         curves += curve_rows(cls, ACT_K, S)
-        deltas += delta_rows(cls, ACT_K, S, np.array([act_cost[r][0] for r in idx]))
+        deltas += delta_rows(cls, ACT_K, S, np.array([acts.cost[r][0] for r in idx]))
     pl.write_table(curves, "c10_ability_curves.csv")
     pl.write_table(deltas, "c10_ability_deltas.csv")
 
-    # (iii) the {T} contrasts
-    tap_rows = []
+
+def _drop_tap_arms(g: int, pips: str, _tap: bool) -> tuple[str, str]:
+    return fmt_act_cost(g, pips, True), fmt_act_cost(g, pips, False)
+
+
+def _add_tap_arms(g: int, pips: str, _tap: bool) -> tuple[str, str]:
+    return fmt_act_cost(g, pips, False), fmt_act_cost(g, pips, True)
+
+
+def _bare_tap_arms(_g: int, _pips: str, _tap: bool) -> tuple[str, str]:
+    return "{T}", "{1}"
+
+
+def _tap_contrasts(C: cc.CardCorpus, acts: ActivatedAbilities,
+                   rng: np.random.Generator) -> None:
+    """(iii) the {T} contrasts."""
+    groups = _activation_groups(C, acts)
     specs = [
         ("drop {T} from mana+{T} cost", groups["activation mana + {T}"]
-         & np.array([bool(a) and (a[0] > 0 or a[1]) for a in act_cost], dtype=bool),
-         lambda g, p: (fmt_act_cost(g, p, True), fmt_act_cost(g, p, False))),
-        ("add {T} to mana-only cost", groups["activation mana only"],
-         lambda g, p: (fmt_act_cost(g, p, False), fmt_act_cost(g, p, True))),
-        ("bare {T} cost -> {1}", act_ok & is_crea
-         & np.array([a == (0, "", True) for a in act_cost], dtype=bool),
-         lambda g, p: ("{T}", "{1}")),
+         & acts.mask(lambda a: a[0] > 0 or a[1]), _drop_tap_arms),
+        ("add {T} to mana-only cost", groups["activation mana only"], _add_tap_arms),
+        ("bare {T} cost -> {1}", acts.ok & C.is_creature
+         & np.array([a == (0, "", True) for a in acts.cost], dtype=bool), _bare_tap_arms),
     ]
+    tap_rows = []
     for label, mask, arms in specs:
-        idx = sample(mask, 400, "tap", label)
-        texts = []
-        for r in idx:
-            line_i, _, effect = act[r]
-            g, pips, _ = act_cost[r]
-            texts += [set_act_cost(stripped[r], line_i, a, effect) for a in arms(g, pips)]
-        S = pl.score_texts(texts).reshape(len(idx), 2)
+        idx = _sample(mask, Pick(400, "tap", label), rng)
+        S = pl.score_texts(acts.texts(C.text, idx, arms)).reshape(len(idx), 2)
         for head, M in (("score_play", S.sp), ("played_rate", S.pr)):
             tap_rows.append(pl.contrast_row(
                 pl.ArmDelta(M[:, 1] - M[:, 0], off=S.off),
                 lead={"contrast": label, "head": head}))
     pl.write_table(tap_rows, "c10_tap_contrasts.csv")
 
-    # (iv) label-side same-text families
+
+def _label_families(j: pd.DataFrame, C: cc.CardCorpus) -> None:
+    """(iv) label-side same-text families."""
+    parsed = C.parsed_cost
     key = ["\n".join(ln for ln in cc.lines(s) if not ln.startswith("mana cost:"))
-           for s in stripped]
+           for s in C.text]
     fam = pd.DataFrame({
         "key": key,
         "mv": [(p[0] + p[1].count("{")) if p else np.nan for p in parsed],
-        "is_crea": is_crea,
+        "is_crea": C.is_creature,
         "generic": [p[0] if p else np.nan for p in parsed],
         "pips": [p[1] if p else None for p in parsed],
         "sp": j["shrunk_score_play"].to_numpy(float) / pl.SD["score_play"],
@@ -249,6 +299,17 @@ def main() -> None:
             ("same pips, generic differs", fam, ["key", "pips"])):
         fam_rows += [{"families": label, **row} for row in family_slope(sub, gcols)]
     pl.write_table(fam_rows, "c10_label_families.csv")
+
+
+def main() -> None:
+    j = pl.load_frame(text=True)
+    C = cc.CardCorpus.of(j)
+    rng = np.random.default_rng(SEED)
+    _cost_sweep(C, rng)
+    acts = ActivatedAbilities.of(C.text)
+    _activation_sweep(C, acts, rng)
+    _tap_contrasts(C, acts, rng)
+    _label_families(j, C)
 
 
 if __name__ == "__main__":
