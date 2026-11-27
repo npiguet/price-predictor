@@ -86,12 +86,17 @@ public final class KeywordEdit {
         List<String> originals = new ArrayList<>();
         for (KeywordInterface carried : card.getKeywords()) {
             String original = carried.getOriginal();
-            if (original != null && !original.isEmpty()
-                    && normalize(original).equals(wanted)
-                    && !originals.contains(original)) {
+            if (isNewSpellingOf(wanted, original, originals)) {
                 originals.add(original);
             }
         }
         return originals;
+    }
+
+    private static boolean isNewSpellingOf(String wanted, String original, List<String> seen) {
+        if (original == null || original.isEmpty()) {
+            return false;
+        }
+        return normalize(original).equals(wanted) && !seen.contains(original);
     }
 }
