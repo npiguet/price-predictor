@@ -320,7 +320,10 @@ class UnannouncedOutcomesTest {
         assertBecameBlocked(event, attacker, List.of());
     }
 
-    /** A clause making a creature block an attacker: the attacker became blocked, by it. */
+    /**
+     * A clause making a creature block an attacker: the creature entered
+     * blocking, and the attacker became blocked, by it.
+     */
     @Test
     void anAttackerAClauseBlockedNamesItsBlocker() {
         Game game = TestBoard.twoPlayerGame(PhaseType.MAIN1);
@@ -339,9 +342,12 @@ class UnannouncedOutcomesTest {
 
         combat.addBlocker(attacker, blocker);
         combat.setBlocked(attacker, true);
-        EffectEvent event = TestCards.onlyEvent(observed);
+        List<EffectEvent> events = observed.finish();
 
-        assertBecameBlocked(event, attacker, List.of(Refs.of(blocker)));
+        assertEquals(2, events.size(), events.toString());
+        assertEventNaming(events.get(0), EventType.STATE_FLAG_CHANGE, List.of(Refs.of(blocker)));
+        assertEquals("entered_blocking", events.get(0).param(EventParam.FLAG));
+        assertBecameBlocked(events.get(1), attacker, List.of(Refs.of(blocker)));
     }
 
     @Test

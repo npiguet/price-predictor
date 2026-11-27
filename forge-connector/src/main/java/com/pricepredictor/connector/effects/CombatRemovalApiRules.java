@@ -49,9 +49,9 @@ final class CombatRemovalApiRules {
                         CombatRemovalApiRules::combatantsBefore,
                         (sa, host, memo) -> noLongerInCombat(host, memo)),
                 "RemoveFromCombat");
-        put(rules, Rule.one(EventType.REMOVED_FROM_COMBAT,
-                        CombatRemovalApiRules::attackerDefendersBefore,
-                        (sa, host, memo) -> reselectedAttackers(host, memo)),
+        put(rules, Rule.each(EventType.REMOVED_FROM_COMBAT,
+                        CombatRemovalApiRules::beforeChangeCombatants,
+                        (sa, host, memo) -> changedCombatants(host, memo)),
                 "ChangeCombatants");
         put(rules, Rule.one(EventType.REMOVED_FROM_COMBAT,
                         CombatRemovalApiRules::everyCombatant,
@@ -125,6 +125,34 @@ final class CombatRemovalApiRules {
             }
         }
         return event.subjects().isEmpty() ? Optional.empty() : Optional.of(event);
+    }
+
+    /**
+     * What a {@code ChangeCombatants} clause is read against: each targeted
+     * card's defender ({@link #attackerDefendersBefore}) and the whole combat
+     * ({@link CombatBefore}), since the clause also adds a creature to
+     * combat (Kari Zev's conjured Ragavan, made to attack).
+     */
+    private record BeforeChangeCombatants(Map<Card, GameEntity> defenders, CombatBefore combat) {
+    }
+
+    private static BeforeChangeCombatants beforeChangeCombatants(SpellAbility sa, Card host) {
+        return new BeforeChangeCombatants(attackerDefendersBefore(sa, host), CombatBefore.of(host.getGame()));
+    }
+
+    /**
+     * {@code removed_from_combat} on the attackers the clause reselected,
+     * then who joined combat and which attackers it blocked; empty when the
+     * clause changed nothing.
+     */
+    private static List<EffectEvent> changedCombatants(Card host, BeforeChangeCombatants before) {
+        if (before == null) {
+            return List.of();
+        }
+        List<EffectEvent> events = new ArrayList<>();
+        reselectedAttackers(host, before.defenders()).ifPresent(events::add);
+        events.addAll(before.combat().changes(host.getGame()));
+        return events;
     }
 
     /**

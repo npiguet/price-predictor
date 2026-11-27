@@ -5,8 +5,10 @@ import forge.game.card.Card;
 import forge.game.spellability.SpellAbility;
 import forge.game.zone.ZoneType;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -16,7 +18,7 @@ import static com.pricepredictor.connector.effects.ApiEvents.put;
 
 /**
  * The {@link ApiEvents} rules for a permanent's own state: Class levels,
- * doors, pairs, merges.
+ * doors, pairs, merges, and a permanent spell's entry.
  */
 final class PermanentStateApiRules {
 
@@ -51,6 +53,36 @@ final class PermanentStateApiRules {
         put(rules, Rule.one(EventType.STATE_FLAG_CHANGE, null,
                         (sa, host, memo) -> merged(host)),
                 "Mutate");
+        put(rules, Rule.each(EventType.STATE_FLAG_CHANGE, PermanentStateApiRules::beforeEntry,
+                        (sa, host, before) -> entered(host, before)),
+                "PermanentCreature", "PermanentNoncreature");
+    }
+
+    /**
+     * What a permanent spell's entry is read against: the doors unlocked and
+     * the combat before it.
+     *
+     * <p>A Room spell enters with the door that was cast unlocked (709.5),
+     * which {@code GameAction.changeZone} does as it moves the card, with no
+     * {@code UnlockDoor} clause; a creature cast for its sneak cost enters
+     * attacking ({@code PermanentEffect}).
+     */
+    private record BeforeEntry(Map<Integer, Integer> doors, CombatBefore combat) {
+    }
+
+    private static BeforeEntry beforeEntry(SpellAbility sa, Card host) {
+        return new BeforeEntry(unlockedDoors(sa, host), CombatBefore.of(host.getGame()));
+    }
+
+    /** {@code door_unlocked} on a Room that entered unlocked, then who joined combat. */
+    private static List<EffectEvent> entered(Card host, BeforeEntry before) {
+        if (before == null) {
+            return List.of();
+        }
+        List<EffectEvent> events = new ArrayList<>();
+        doorsUnlocked(host, before.doors()).ifPresent(events::add);
+        events.addAll(before.combat().changes(host.getGame()));
+        return events;
     }
 
     /** How many doors each permanent on the battlefield has unlocked, by id. */

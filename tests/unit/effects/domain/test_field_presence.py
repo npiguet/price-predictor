@@ -197,12 +197,13 @@ _SILENT_ON_EFFECT_HALVES = (
 #: Of those, the ones no fixture record says 1 or more for: their 1s are rare
 #: mechanics the fixture's 73 games never played.
 _NO_POSITIVE_IN_THE_FIXTURE = frozenset(_SILENT_ON_EFFECT_HALVES)
-#: The one-valued fields left without a silent value, and why: a 0 on them
-#: would contradict what Forge did on some resolution.
+#: The one-valued fields left without a silent value, and why: on a record
+#: collected before B56's collector fix a 0 would contradict what Forge did on
+#: some resolution; the silent 0 waits for a corpus collected wholly after it.
 _LEFT_WITHOUT_A_SILENT_VALUE = {
-    "door_unlocked": "a Room spell's entry unlocks the door cast with no UnlockDoor clause",
-    "entered_in_combat": "Dig, DigUntil, Meld, Block and a sneak cast add combatants unread",
-    "became_blocked": "a creature put onto the battlefield blocking blocks its attacker unread",
+    "door_unlocked": "before B56, a Room spell's entry unlocked the door cast unread",
+    "entered_in_combat": "before B56, Dig, DigUntil, Meld, Block and sneak added combatants unread",
+    "became_blocked": "before B56, a creature put in blocking blocked its attacker unread",
 }
 #: The one-valued fields whose silent 0 is a continuous record's alone: a
 #: contribution names every ability its static grants or takes,

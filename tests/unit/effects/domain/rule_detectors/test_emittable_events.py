@@ -35,12 +35,13 @@ from tests.unit.effects.record_builders import make_record
 _SOURCES = (Path(__file__).resolve().parents[5] / "forge-connector" / "src" / "main" / "java"
             / "com" / "pricepredictor" / "connector" / "effects")
 
-#: The classes holding ``ApiEvents``' rules, one family of APIs each.
+#: The classes holding ``ApiEvents``' rules, one family of APIs each, and
+#: ``CombatBefore``, the combat reading three of those families share.
 _API_RULE_FAMILIES = (
     "TurnAndPhaseApiRules", "ValueAndOwnershipApiRules", "ChoiceApiRules",
     "HealGrantAndRetargetApiRules", "ScheduleAndReplacementApiRules", "TitleApiRules",
     "CombatRemovalApiRules", "TextApiRules", "CombatEntryAndSearchApiRules",
-    "PermanentStateApiRules",
+    "PermanentStateApiRules", "CombatBefore",
 )
 
 
