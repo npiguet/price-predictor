@@ -18,19 +18,15 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class DraftPickProtocolTest {
 
-    private static String response(
-            String draftId, int seat, int packNumber, int pickNumber, String body) {
+    private static String response(PickPosition at, String body) {
         return DraftPickProtocol.PICK_RESPONSE_SENTINEL
-                + "{\"draft_id\":\"" + draftId + "\",\"seat\":" + seat
-                + ",\"pack_number\":" + packNumber + ",\"pick_number\":" + pickNumber
+                + "{\"draft_id\":\"" + at.draftId() + "\",\"seat\":" + at.seat()
+                + ",\"pack_number\":" + at.pack() + ",\"pick_number\":" + at.pick()
                 + "," + body + "}";
     }
 
-    private static DraftPickProtocol.PickRequest request(
-            String draftId, int seat, int packNumber, int pickNumber, List<String> pack) {
-        return new DraftPickProtocol.PickRequest(
-                new PickPosition(draftId, seat, packNumber, pickNumber),
-                "draft-agent", 8, "BLB", pack);
+    private static DraftPickProtocol.PickRequest request(PickPosition at, List<String> pack) {
+        return new DraftPickProtocol.PickRequest(at, "draft-agent", 8, "BLB", pack);
     }
 
     // ── Request formatting (data-model §2.1) ─────────────────────────────────
@@ -43,7 +39,7 @@ class DraftPickProtocolTest {
                         + "\"agent\":\"draft-agent\",\"pod_size\":8,\"pack_number\":1,"
                         + "\"pick_number\":5,\"set_code\":\"BLB\","
                         + "\"pack\":[\"Card A\",\"Card B\"]}",
-                request("d1", 3, 1, 5, List.of("Card A", "Card B")).toWireLine());
+                request(new PickPosition("d1", 3, 1, 5), List.of("Card A", "Card B")).toWireLine());
     }
 
     @Test
@@ -91,7 +87,7 @@ class DraftPickProtocolTest {
     @Test
     void aPickResponseCarriesItsPositionAndCard() {
         assertEquals(new PickResponse.Pick(new PickPosition("d1", 3, 2, 5), "Card B"),
-                PickResponse.parse(response("d1", 3, 2, 5, "\"pick\":\"Card B\"")));
+                PickResponse.parse(response(new PickPosition("d1", 3, 2, 5), "\"pick\":\"Card B\"")));
     }
 
     @Test
@@ -116,7 +112,7 @@ class DraftPickProtocolTest {
     @Test
     void aResponseWithNoPickIsRefused() {
         assertThrows(DraftPickProtocol.DraftAbandonedException.class,
-                () -> PickResponse.parse(response("d1", 0, 1, 5, "\"note\":\"none\"")));
+                () -> PickResponse.parse(response(new PickPosition("d1", 0, 1, 5), "\"note\":\"none\"")));
     }
 
     // ── resolvePick: routing + membership + abort ────────────────────────────
@@ -124,38 +120,38 @@ class DraftPickProtocolTest {
     @Test
     void resolvePickReturnsHeldPackCard() {
         String name = DraftPickProtocol.resolvePick(
-                PickResponse.parse(response("d1", 0, 1, 5, "\"pick\":\"Card B\"")),
-                request("d1", 0, 1, 5, List.of("Card A", "Card B", "Card C")));
+                PickResponse.parse(response(new PickPosition("d1", 0, 1, 5), "\"pick\":\"Card B\"")),
+                request(new PickPosition("d1", 0, 1, 5), List.of("Card A", "Card B", "Card C")));
         assertEquals("Card B", name);
     }
 
     @Test
     void resolvePickAbortThrowsAborted() {
-        PickResponse resp = PickResponse.parse(response("d1", 0, 1, 5, "\"abort\":true"));
+        PickResponse resp = PickResponse.parse(response(new PickPosition("d1", 0, 1, 5), "\"abort\":true"));
         assertThrows(DraftPickProtocol.DraftAbortedException.class,
                 () -> DraftPickProtocol.resolvePick(
-                        resp, request("d1", 0, 1, 5, List.of("Card A"))));
+                        resp, request(new PickPosition("d1", 0, 1, 5), List.of("Card A"))));
     }
 
     @Test
     void resolvePickRoutingMismatchThrowsAbandoned() {
         for (String mismatched : List.of(
-                response("d2", 0, 1, 5, "\"pick\":\"Card A\""),
-                response("d1", 7, 1, 5, "\"pick\":\"Card A\""),
-                response("d1", 0, 2, 5, "\"pick\":\"Card A\""),
-                response("d1", 0, 1, 6, "\"pick\":\"Card A\""))) {
+                response(new PickPosition("d2", 0, 1, 5), "\"pick\":\"Card A\""),
+                response(new PickPosition("d1", 7, 1, 5), "\"pick\":\"Card A\""),
+                response(new PickPosition("d1", 0, 2, 5), "\"pick\":\"Card A\""),
+                response(new PickPosition("d1", 0, 1, 6), "\"pick\":\"Card A\""))) {
             PickResponse resp = PickResponse.parse(mismatched);
             assertThrows(DraftPickProtocol.DraftAbandonedException.class,
                     () -> DraftPickProtocol.resolvePick(
-                            resp, request("d1", 0, 1, 5, List.of("Card A"))), mismatched);
+                            resp, request(new PickPosition("d1", 0, 1, 5), List.of("Card A"))), mismatched);
         }
     }
 
     @Test
     void resolvePickNotInPackThrowsAbandoned() {
-        PickResponse resp = PickResponse.parse(response("d1", 0, 1, 5, "\"pick\":\"Not In Pack\""));
+        PickResponse resp = PickResponse.parse(response(new PickPosition("d1", 0, 1, 5), "\"pick\":\"Not In Pack\""));
         assertThrows(DraftPickProtocol.DraftAbandonedException.class,
                 () -> DraftPickProtocol.resolvePick(
-                        resp, request("d1", 0, 1, 5, List.of("Card A", "Card B"))));
+                        resp, request(new PickPosition("d1", 0, 1, 5), List.of("Card A", "Card B"))));
     }
 }
