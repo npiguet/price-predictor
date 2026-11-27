@@ -41,13 +41,8 @@ def _bucket(total: np.ndarray) -> np.ndarray:
     return out
 
 
-def main() -> None:
-    C = cc.CardCorpus.of(pl.load_frame(text=True))
-    stripped, power, tough = C.text, C.power, C.toughness
-    keywordless = C.is_creature & np.isfinite(power) & np.isfinite(tough) & (C.kw_count == 0)
-    out: dict = {}
-
-    # (i.a) flying vs vigilance by body size, pure substitution
+def _flying_vs_vigilance_substitution(power: np.ndarray, tough: np.ndarray) -> float:
+    """(i.a) flying vs vigilance by body size, pure substitution (C1's raw arms)."""
     with np.load(pl.SCRATCH / "c1_pairwise_raw.npz", allow_pickle=True) as f:
         rows = f["rows"]
         sp = f["sp"]
@@ -68,28 +63,16 @@ def main() -> None:
                          "delta_pr": float(d_sub_pr[m].mean()),
                          "frac_pos": float((d_sub[m] > 0).mean())})
     pl.write_table(sub_rows, "c1b_flying_size_sub.csv")
-    slope = np.polyfit(tot[np.isfinite(tot)], d_sub[np.isfinite(tot)], 1)[0]
-    out["flying_vs_vigilance_slope_per_PT_point"] = float(slope)
+    return float(np.polyfit(tot[np.isfinite(tot)], d_sub[np.isfinite(tot)], 1)[0])
 
-    # (i.b) add-flying vs add-vigilance on keywordless creatures
-    rng = np.random.default_rng(3)
-    base = cc.sample_rows(keywordless, 1200, rng)
-    arms = ["flying", "vigilance", "trample", "deathtouch", "lifelink", "defender"]
-    texts = [cc.add_line(stripped[r], f"static: {a}") for r in base for a in arms]
-    texts += [stripped[r] for r in base]           # the un-edited arm
-    scored = pl.score_texts(texts)
-    na = len(arms)
-    A = scored[:len(base) * na].reshape(len(base), na)
-    bare = scored[len(base) * na:]
+
+def _add_keyword_rows(A: pl.Scored, bare: pl.Scored, arms: list[str]) -> list[dict]:
     vig = arms.index("vigilance")
-    tot_b = power[base] + tough[base]
-    bk = _bucket(tot_b)
-
-    add_rows = []
+    rows = []
     for ai, a in enumerate(arms):
         no_line = pl.mean_ci(A.sp[:, ai] - bare.sp, "vs_no_line_sp")
-        add_rows.append({
-            "keyword": a, "n": len(base),
+        rows.append({
+            "keyword": a, "n": A.sp.shape[0],
             **pl.mean_ci(A.sp[:, ai] - A.sp[:, vig], "vs_vigilance_sp"),
             "vs_no_line_sp": no_line["vs_no_line_sp"],
             "nl_ci_lo": no_line["ci_lo"], "nl_ci_hi": no_line["ci_hi"],
@@ -97,53 +80,81 @@ def main() -> None:
             "vs_no_line_pr": float((A.pr[:, ai] - bare.pr).mean()),
             "off_manifold": float(A.off[:, ai].mean()),
         })
-    pl.write_table(add_rows, "c1b_add_keyword.csv")
+    return rows
 
-    size_rows = []
+
+def _flying_size_rows(A: pl.Scored, arms: list[str], tot_b: np.ndarray) -> list[dict]:
+    bk = _bucket(tot_b)
+    rows = []
     for lab in SIZE_BUCKETS:
         m = bk == lab
         if m.sum() < 15:
             continue
-        d = A.sp[m, arms.index("flying")] - A.sp[m, vig]
-        size_rows.append({"bucket": lab, "n": int(m.sum()),
-                          "mean_PT_total": float(tot_b[m].mean()),
-                          **pl.mean_ci(d, "flying_minus_vigilance_sp")})
-    pl.write_table(size_rows, "c1b_flying_size_add.csv")
+        d = A.sp[m, arms.index("flying")] - A.sp[m, arms.index("vigilance")]
+        rows.append({"bucket": lab, "n": int(m.sum()),
+                     "mean_PT_total": float(tot_b[m].mean()),
+                     **pl.mean_ci(d, "flying_minus_vigilance_sp")})
+    return rows
 
-    # (ii) deathtouch x trample 2x2
-    mid = cc.sample_rows(keywordless & (C.n_abilities <= 1)
-                         & (power + tough >= 3) & (power + tough <= 10), 400, rng)
+
+def _add_keyword(C: cc.CardCorpus, keywordless: np.ndarray, rng: np.random.Generator) -> None:
+    """(i.b) add-flying vs add-vigilance on keywordless creatures."""
+    base = cc.sample_rows(keywordless, 1200, rng)
+    arms = ["flying", "vigilance", "trample", "deathtouch", "lifelink", "defender"]
+    texts = [cc.add_line(C.text[r], f"static: {a}") for r in base for a in arms]
+    texts += [C.text[r] for r in base]           # the un-edited arm
+    scored = pl.score_texts(texts)
+    A = scored[:len(base) * len(arms)].reshape(len(base), len(arms))
+    bare = scored[len(base) * len(arms):]
+    pl.write_table(_add_keyword_rows(A, bare, arms), "c1b_add_keyword.csv")
+    pl.write_table(_flying_size_rows(A, arms, C.power[base] + C.toughness[base]),
+                   "c1b_flying_size_add.csv")
+
+
+def _dt_terms(M: np.ndarray) -> dict[str, np.ndarray]:
+    return {"deathtouch": M[:, 1] - M[:, 0], "trample": M[:, 2] - M[:, 0],
+            "both": M[:, 3] - M[:, 0],
+            "interaction": M[:, 3] - M[:, 1] - M[:, 2] + M[:, 0]}
+
+
+DT_LABELS = {"deathtouch": "deathtouch (vs control)", "trample": "trample (vs control)",
+             "both": "both (vs control)",
+             "interaction": "interaction (joint - sum of singles)"}
+
+
+def _deathtouch_trample(C: cc.CardCorpus, keywordless: np.ndarray,
+                        rng: np.random.Generator) -> dict:
+    """(ii) deathtouch x trample 2x2."""
+    tot = C.power + C.toughness
+    mid = cc.sample_rows(keywordless & (C.n_abilities <= 1) & (tot >= 3) & (tot <= 10),
+                         400, rng)
     # cells in order 00, 10, 01, 11
     cells = [(CONTROL_A, CONTROL_B), ("deathtouch", CONTROL_B),
              (CONTROL_A, "trample"), ("deathtouch", "trample")]
     Q = pl.score_arms(mid, cells, lambda r, kk: cc.add_line(
-        cc.add_line(stripped[r], f"static: {kk[0]}"), f"static: {kk[1]}"))
+        cc.add_line(C.text[r], f"static: {kk[0]}"), f"static: {kk[1]}"))
+    pl.write_table([pl.contrast_row(pl.ArmDelta(v), lead={"term": DT_LABELS[k]})
+                    for k, v in _dt_terms(Q.sp).items()], "c1b_dt_trample.csv")
+    return {"dt_trample_off_manifold": float(Q.off.mean()),
+            "dt_trample_pr": {k: float(v.mean()) for k, v in _dt_terms(Q.pr).items()}}
 
-    def terms(M: np.ndarray) -> dict[str, np.ndarray]:
-        return {"deathtouch": M[:, 1] - M[:, 0], "trample": M[:, 2] - M[:, 0],
-                "both": M[:, 3] - M[:, 0],
-                "interaction": M[:, 3] - M[:, 1] - M[:, 2] + M[:, 0]}
 
-    labels = {"deathtouch": "deathtouch (vs control)", "trample": "trample (vs control)",
-              "both": "both (vs control)",
-              "interaction": "interaction (joint - sum of singles)"}
-    pl.write_table([pl.contrast_row(pl.ArmDelta(v), lead={"term": labels[k]})
-                    for k, v in terms(Q.sp).items()], "c1b_dt_trample.csv")
-    out["dt_trample_off_manifold"] = float(Q.off.mean())
-    out["dt_trample_pr"] = {k: float(v.mean()) for k, v in terms(Q.pr).items()}
+def _ladder_texts(text: str, order: list[str]) -> list[str]:
+    """The card, then the card after each keyword of ``order`` is added in turn."""
+    texts = [text]
+    for k in order:
+        text = cc.add_line(text, f"static: {k}")
+        texts.append(text)
+    return texts
 
-    # (iii) keyword-count ladder
+
+def _ladder(C: cc.CardCorpus, keywordless: np.ndarray, rng: np.random.Generator) -> None:
+    """(iii) keyword-count ladder."""
     lad = cc.sample_rows(keywordless, 500, rng)
     ladder_rows = []
     for order_name, order in (("strong-first", LADDER_STRONG),
                               ("weak-first", LADDER_WEAK)):
-        ltexts = []
-        for r in lad:
-            t = stripped[r]
-            ltexts.append(t)
-            for k in order:
-                t = cc.add_line(t, f"static: {k}")
-                ltexts.append(t)
+        ltexts = [t for r in lad for t in _ladder_texts(C.text[r], order)]
         L = pl.score_texts(ltexts).reshape(len(lad), len(order) + 1)
         for rung in range(1, len(order) + 1):
             marg = L.sp[:, rung] - L.sp[:, rung - 1]
@@ -156,6 +167,17 @@ def main() -> None:
             })
     pl.write_table(ladder_rows, "c1b_ladder.csv")
 
+
+def main() -> None:
+    C = cc.CardCorpus.of(pl.load_frame(text=True))
+    keywordless = (C.is_creature & np.isfinite(C.power) & np.isfinite(C.toughness)
+                   & (C.kw_count == 0))
+    out = {"flying_vs_vigilance_slope_per_PT_point":
+           _flying_vs_vigilance_substitution(C.power, C.toughness)}
+    rng = np.random.default_rng(3)
+    _add_keyword(C, keywordless, rng)
+    out.update(_deathtouch_trample(C, keywordless, rng))
+    _ladder(C, keywordless, rng)
     pl.write_summary(out, "c1b_summary.json")
 
 
