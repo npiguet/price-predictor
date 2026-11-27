@@ -113,17 +113,23 @@ def legality_modes(record: EffectRecord, sidecars: SidecarLookup) -> frozenset[s
         raise TypeError(f"{type(payload).__name__} is not a legality payload")
     modes: set[str] = set()
     for entry in payload.forbidden:
-        if not entry.responsible_static:
-            continue
-        line = sidecars.first_line(entry.responsible_static)
-        if line is None:
-            continue
-        declared = _declared_mode(line)
-        if line.keyword_display_name is not None:
-            modes.add(declared)
-        elif declared:
-            modes.update(part.strip() for part in declared.split(",") if part.strip())
+        modes |= _entry_modes(entry, sidecars)
     return frozenset(modes)
+
+
+def _entry_modes(entry, sidecars: SidecarLookup) -> set[str]:
+    """The single modes one forbidden creature's responsible static declares."""
+    if not entry.responsible_static:
+        return set()
+    line = sidecars.first_line(entry.responsible_static)
+    if line is None:
+        return set()
+    declared = _declared_mode(line)
+    if line.keyword_display_name is not None:
+        return {declared}
+    if not declared:
+        return set()
+    return {part.strip() for part in declared.split(",") if part.strip()}
 
 
 def legality_family(modes: frozenset[str], mode_counts: Mapping[str, int]) -> str:
@@ -171,6 +177,12 @@ def effect_family(
                 legality_modes(record, sidecars), legality_mode_counts,
             )
 
+    return _line_family(record, sidecars)
+
+
+def _line_family(record: EffectRecord, sidecars: SidecarLookup) -> str:
+    """The family of a record acting through a line: the keyword's, else the
+    kind's own key of the first acting line."""
     line = sidecars.first_line(record.ability or ())
     if line is None:
         return FamilySentinel.NO_TEXT
