@@ -16,6 +16,7 @@ the sixteen substitutable keywords.
 from __future__ import annotations
 
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -42,30 +43,34 @@ END_TRIGGERS = [
 ]
 
 
-def vs_base_and_control(S: pl.Scored, labels: list[str], label_key: str,
-                        base_key: str, control_key: str) -> pd.DataFrame:
+@dataclass(frozen=True)
+class ReadoutColumns:
+    """The names of the arm label column and of the two shift columns of a table."""
+
+    label: str
+    base: str
+    control: str
+
+
+def vs_base_and_control(S: pl.Scored, labels: list[str], names: ReadoutColumns) -> pd.DataFrame:
     """Each edited arm (columns 1..) against the unedited card (column 0) and
     against the control arm (column 1)."""
     rows = []
     for i, label in enumerate(labels, start=1):
-        vs_ctrl = pl.mean_ci(S.sp[:, i] - S.sp[:, 1], control_key)
-        rows.append({label_key: label, "n": S.sp.shape[0],
-                     **pl.mean_ci(S.sp[:, i] - S.sp[:, 0], base_key),
-                     control_key: vs_ctrl[control_key],
+        vs_ctrl = pl.mean_ci(S.sp[:, i] - S.sp[:, 1], names.control)
+        rows.append({names.label: label, "n": S.sp.shape[0],
+                     **pl.mean_ci(S.sp[:, i] - S.sp[:, 0], names.base),
+                     names.control: vs_ctrl[names.control],
                      "c_ci_lo": vs_ctrl["ci_lo"], "c_ci_hi": vs_ctrl["ci_hi"],
                      "delta_pr": float((S.pr[:, i] - S.pr[:, 0]).mean()),
                      "off_manifold": float(S.off[:, i].mean())})
     return pd.DataFrame(rows)
 
 
-def main() -> None:
-    j = pl.load_frame(text=True)
-    C = cc.CardCorpus.of(j)
+def _riders(j: pd.DataFrame, C: cc.CardCorpus, rng: np.random.Generator) -> None:
+    """(i) riders appended inside the spell line."""
     stripped = C.text
     is_sp = pl.flag(j, "is_instant") | pl.flag(j, "is_sorcery")
-    rng = np.random.default_rng(21)
-
-    # (i) riders appended inside the spell line
     sl = np.array([cc.find_line(cc.lines(s), "spell[1]:") for s in stripped])
     ends_dot = np.array([sl[i] >= 0 and cc.lines(stripped[i])[sl[i]].rstrip().endswith(".")
                          for i in range(len(stripped))])
@@ -79,21 +84,28 @@ def main() -> None:
         return cc.replace_in_line(stripped[r], sl[r], f"{base_line} {rider}")
 
     S = pl.score_arms(sel, [None] + [rider for rider, _ in RIDERS], with_rider)
-    pl.write_table(vs_base_and_control(S, [label for _, label in RIDERS], "rider",
-                                       "vs_no_rider_sd", "vs_control_rider_sd"),
-                   "c6_riders.csv")
+    pl.write_table(vs_base_and_control(
+        S, [label for _, label in RIDERS],
+        ReadoutColumns("rider", "vs_no_rider_sd", "vs_control_rider_sd")), "c6_riders.csv")
 
-    # (iii) end-step trigger: drawback vs control vs upside
+
+def _end_triggers(C: cc.CardCorpus, rng: np.random.Generator) -> None:
+    """(iii) end-step trigger: drawback vs control vs upside."""
+    stripped = C.text
     csel = cc.sample_rows(C.is_creature & (C.n_abilities <= 1) & (C.kw_count <= 1), 500, rng)
     print(f"[C6] end-step-trigger base: {len(csel)}", flush=True)
     S = pl.score_arms(csel, [None] + [clause for clause, _ in END_TRIGGERS],
                       lambda r, clause: stripped[r] if clause is None else cc.add_line(
                           stripped[r], f"triggered: at the beginning of your end step, {clause}"))
-    pl.write_table(vs_base_and_control(S, [label for _, label in END_TRIGGERS],
-                                       "added_trigger", "vs_no_line_sd", "vs_control_line_sd"),
-                   "c6_end_triggers.csv")
+    pl.write_table(vs_base_and_control(
+        S, [label for _, label in END_TRIGGERS],
+        ReadoutColumns("added_trigger", "vs_no_line_sd", "vs_control_line_sd")),
+        "c6_end_triggers.csv")
 
-    # (iv) dies -> enters on real death triggers
+
+def _death_timing(C: cc.CardCorpus) -> None:
+    """(iv) dies -> enters on real death triggers."""
+    stripped = C.text
     die_i = np.array([cc.find_line(cc.lines(s), "triggered: when CARDNAME dies,")
                       for s in stripped])
     dsel = np.flatnonzero(C.is_creature & (die_i >= 0))
@@ -109,6 +121,15 @@ def main() -> None:
     S = pl.score_arms(dsel, [None, "enters", "attacks"], retimed)
     pl.write_table(pl.contrasts(S, pl.ContrastPlan(["dies -> enters", "dies -> attacks"])),
                    "c6_timing.csv")
+
+
+def main() -> None:
+    j = pl.load_frame(text=True)
+    C = cc.CardCorpus.of(j)
+    rng = np.random.default_rng(21)
+    _riders(j, C, rng)
+    _end_triggers(C, rng)
+    _death_timing(C)
 
 
 if __name__ == "__main__":
