@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -37,25 +38,32 @@ BIN_TARGETS = (
 )
 
 
-def main() -> None:
-    join = pl.load_frame()
-    emb = pl.load_embedding_matrix(list(join["name"]), join)
-    is_train = (join["split"] == "train").to_numpy()
-    is_val = (join["split"] == "val").to_numpy()
+@dataclass(frozen=True)
+class DecodeData:
+    """What every decodability fit reads: the join, the embeddings, the encoder's
+    train and val masks and the creature mask."""
 
-    join["p_plus_t"] = (pd.to_numeric(join["power"], errors="coerce")
-                        + pd.to_numeric(join["toughness"], errors="coerce"))
-    join["rare_plus"] = join["first_rarity"].isin(["rare", "mythic"]).astype(float)
-    join["first_year"] = pd.to_numeric(join["first_year"], errors="coerce")
-    creature = join["is_creature"].fillna(0).to_numpy(float) > 0
+    join: pd.DataFrame
+    emb: np.ndarray
+    is_train: np.ndarray
+    is_val: np.ndarray
+    creature: np.ndarray
 
+    def split(self, keep: np.ndarray) -> pl.HonestSplit:
+        return pl.HonestSplit(self.is_train, self.is_val, keep)
+
+    def column(self, col: str) -> np.ndarray:
+        return pd.to_numeric(self.join[col], errors="coerce").to_numpy(float)
+
+
+def _regression_targets(data: DecodeData) -> tuple[list[dict], dict]:
     rows, fits = [], {}
     for col, label, gate in REG_TARGETS:
-        y = pd.to_numeric(join[col], errors="coerce").to_numpy(float)
+        y = data.column(col)
         keep = np.isfinite(y)
         if gate == "creature":
-            keep &= creature
-        r = pl.honest_ridge(emb, y, pl.HonestSplit(is_train, is_val, keep))
+            keep &= data.creature
+        r = pl.honest_ridge(data.emb, y, data.split(keep))
         fits[col] = r
         va = r["val_mask"]
         rows.append({
@@ -65,10 +73,14 @@ def main() -> None:
             "resid_sd": float(np.std(y[va] - r["val_pred"])),
         })
         print("decode", col, round(r["val_r2"], 4), flush=True)
+    return rows, fits
 
+
+def _binary_targets(data: DecodeData) -> list[dict]:
+    rows = []
     for col, label in BIN_TARGETS:
-        y = pd.to_numeric(join[col], errors="coerce").fillna(0).to_numpy(float)
-        r = pl.honest_ridge(emb, y, pl.HonestSplit(is_train, is_val, np.isfinite(y)))
+        y = pd.to_numeric(data.join[col], errors="coerce").fillna(0).to_numpy(float)
+        r = pl.honest_ridge(data.emb, y, data.split(np.isfinite(y)))
         va = r["val_mask"]
         rows.append({
             "target": label, "kind": "AUC", "n_val": r["n_val"],
@@ -77,13 +89,11 @@ def main() -> None:
             "base_rate": float((y[va] > 0.5).mean()),
         })
         print("decode", col, round(r["val_r2"], 4), flush=True)
+    return rows
 
-    table = pd.DataFrame(rows)
-    table.to_csv(pl.SCRATCH / "q3_decodability.csv", index=False)
 
-    # ── MV as a classification into 0..8+ ────────────────────────────────
-    mv = pd.to_numeric(join["mv"], errors="coerce").to_numpy(float)
-    r_mv = fits["mv"]
+def _mv_classification(mv: np.ndarray, r_mv: dict) -> tuple[dict, pd.DataFrame]:
+    """MV as a classification into 0..8+."""
     va = r_mv["val_mask"]
     mv_true = np.clip(mv[va], 0, 8)
     mv_hat = np.clip(np.round(r_mv["val_pred"]), 0, 8)
@@ -96,28 +106,23 @@ def main() -> None:
     by_mv = pd.DataFrame({"true": mv_true, "pred": r_mv["val_pred"][:]}) \
         .groupby("true")["pred"].agg(["count", "mean", "std"]).reset_index()
     by_mv.to_csv(pl.SCRATCH / "q3_mv_by_class.csv", index=False)
+    return mv_cls, by_mv
 
-    # ── the {X} question: decode MV from a no-X, MV<=7 fit ───────────────
-    has_x = pd.to_numeric(join["has_x"], errors="coerce").fillna(0).to_numpy(float) > 0
-    fit_keep = np.isfinite(mv) & (~has_x) & (mv <= 7)
-    r_nox = pl.honest_ridge(emb, mv, pl.HonestSplit(is_train, is_val, fit_keep))
-    coef, b = r_nox["coef"], r_nox["intercept"]
-    decoded = emb @ coef + b
-    x_val = has_x & is_val & np.isfinite(mv)
-    nox_val = (~has_x) & is_val & np.isfinite(mv) & (mv <= 7)
 
-    def decoded_row(name: str, m: np.ndarray) -> dict:
-        return {
-            "class": name, "n": int(m.sum()),
-            "mean_printed_mv": float(np.mean(mv[m])),
-            "mean_decoded_mv": float(np.mean(decoded[m])),
-            "mean_gap": float(np.mean(decoded[m] - mv[m])),
-            "median_decoded_mv": float(np.median(decoded[m])),
-        }
+def _decoded_row(name: str, m: np.ndarray, mv: np.ndarray, decoded: np.ndarray) -> dict:
+    return {
+        "class": name, "n": int(m.sum()),
+        "mean_printed_mv": float(np.mean(mv[m])),
+        "mean_decoded_mv": float(np.mean(decoded[m])),
+        "mean_gap": float(np.mean(decoded[m] - mv[m])),
+        "median_decoded_mv": float(np.median(decoded[m])),
+    }
 
-    x_rows = []
-    for name, m in (("no-X (fit class, MV<=7)", nox_val), ("{X} cards", x_val)):
-        x_rows.append(decoded_row(name, m))
+
+def _x_cost_rows(x_val: np.ndarray, nox_val: np.ndarray, mv: np.ndarray,
+                 decoded: np.ndarray) -> list[dict]:
+    x_rows = [_decoded_row(name, m, mv, decoded)
+              for name, m in (("no-X (fit class, MV<=7)", nox_val), ("{X} cards", x_val))]
     # {X} cards split by their printed (X=0) MV, each beside the matched
     # no-X control at the same printed MV
     for lo, hi in ((0, 1), (2, 2), (3, 3), (4, 9)):
@@ -125,24 +130,62 @@ def main() -> None:
         if m.sum() < 10:
             continue
         band = f"{lo}-{hi}" if lo != hi else f"{lo}"
-        x_rows.append(decoded_row(f"{{X}} with printed MV {band}", m))
-        x_rows.append(decoded_row(f"  control no-X, MV {band}",
-                                  nox_val & (mv >= lo) & (mv <= hi)))
-    x_table = pd.DataFrame(x_rows)
-    x_table.to_csv(pl.SCRATCH / "q3_x_cost.csv", index=False)
+        x_rows.append(_decoded_row(f"{{X}} with printed MV {band}", m, mv, decoded))
+        x_rows.append(_decoded_row(f"  control no-X, MV {band}",
+                                   nox_val & (mv >= lo) & (mv <= hi), mv, decoded))
+    return x_rows
 
-    # ── decoded power vs printed power, real cards, 0..12+ ───────────────
-    pw = pd.to_numeric(join["power"], errors="coerce").to_numpy(float)
-    r_pw = fits["power"]
-    pw_pred_all = emb @ r_pw["coef"] + r_pw["intercept"]
-    m = is_val & creature & np.isfinite(pw)
+
+def _x_question(data: DecodeData, mv: np.ndarray) -> tuple[pd.DataFrame, dict, int]:
+    """The {X} question: decode MV from a no-X, MV<=7 fit."""
+    has_x = pd.to_numeric(data.join["has_x"], errors="coerce").fillna(0).to_numpy(float) > 0
+    fit_keep = np.isfinite(mv) & (~has_x) & (mv <= 7)
+    r_nox = pl.honest_ridge(data.emb, mv, data.split(fit_keep))
+    decoded = data.emb @ r_nox["coef"] + r_nox["intercept"]
+    x_val = has_x & data.is_val & np.isfinite(mv)
+    nox_val = (~has_x) & data.is_val & np.isfinite(mv) & (mv <= 7)
+    x_table = pd.DataFrame(_x_cost_rows(x_val, nox_val, mv, decoded))
+    x_table.to_csv(pl.SCRATCH / "q3_x_cost.csv", index=False)
+    return x_table, r_nox, int(x_val.sum())
+
+
+def _power_ladder(data: DecodeData, r_pw: dict) -> pd.DataFrame:
+    """Decoded power vs printed power, real cards, 0..12+."""
+    pw = data.column("power")
+    pw_pred_all = data.emb @ r_pw["coef"] + r_pw["intercept"]
+    m = data.is_val & data.creature & np.isfinite(pw)
     bins = np.clip(pw[m], 0, 12)
     pw_tab = pd.DataFrame({"printed": bins, "decoded": pw_pred_all[m]}) \
         .groupby("printed")["decoded"].agg(["count", "mean", "std"]).reset_index()
     pw_tab.to_csv(pl.SCRATCH / "q3_power_ladder.csv", index=False)
+    return pw_tab
+
+
+def main() -> None:
+    join = pl.load_frame()
+    emb = pl.load_embedding_matrix(list(join["name"]), join)
+    is_train = (join["split"] == "train").to_numpy()
+    is_val = (join["split"] == "val").to_numpy()
+
+    join["p_plus_t"] = (pd.to_numeric(join["power"], errors="coerce")
+                        + pd.to_numeric(join["toughness"], errors="coerce"))
+    join["rare_plus"] = join["first_rarity"].isin(["rare", "mythic"]).astype(float)
+    join["first_year"] = pd.to_numeric(join["first_year"], errors="coerce")
+    creature = join["is_creature"].fillna(0).to_numpy(float) > 0
+    data = DecodeData(join, emb, is_train, is_val, creature)
+
+    rows, fits = _regression_targets(data)
+    rows += _binary_targets(data)
+    table = pd.DataFrame(rows)
+    table.to_csv(pl.SCRATCH / "q3_decodability.csv", index=False)
+
+    mv = data.column("mv")
+    mv_cls, by_mv = _mv_classification(mv, fits["mv"])
+    x_table, r_nox, n_x_val = _x_question(data, mv)
+    pw_tab = _power_ladder(data, fits["power"])
 
     summary = {"mv_classification": mv_cls,
-               "n_x_cards_val": int(x_val.sum()),
+               "n_x_cards_val": n_x_val,
                "mv_nox_fit_val_r2": r_nox["val_r2"]}
     with open(pl.SCRATCH / "q3_summary.json", "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2)
