@@ -82,6 +82,10 @@ final class EntityJson {
 
     /** One entity, written as {@code beyond} says. */
     static String render(Game game, Card card, StaticSuppression board, Beyond beyond) {
+        Card shown = FaceDownView.of(card);
+        if (shown != card) {
+            return render(game, shown, board, placedAs(game, card, beyond));
+        }
         CardTypeView type = board.type(card);
         SpellAbility onStack = CardLines.stackAbilityOf(game, card);
         SpellAbility cast = CardLines.castSpellOf(card, onStack);
@@ -126,6 +130,14 @@ final class EntityJson {
                 .raw("stack_extras", StackExtras.json(onStack, beyond.stackTargets()))
                 .value("role", beyond.role())
                 .render();
+    }
+
+    /** {@code beyond} with the id, zone and rank of the game's card, for the copy shown in its place. */
+    private static Beyond placedAs(Game game, Card card, Beyond beyond) {
+        return new Beyond(beyond.id() != null ? beyond.id() : Refs.of(card),
+                beyond.zone() != null ? beyond.zone() : zoneName(card),
+                beyond.rank() != null ? beyond.rank() : CardFacts.orderRank(game, card),
+                beyond.role(), beyond.zoneless(), beyond.stackTargets());
     }
 
     private static String zoneName(Card card) {
