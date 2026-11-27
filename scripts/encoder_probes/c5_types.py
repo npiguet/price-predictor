@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -21,22 +22,30 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
 from _lib.stats import bootstrap_ci  # noqa: E402
-from c1_keywords import bootstrap_scales, fit_scale  # noqa: E402
+from c1_keywords import CarrierGroups, bootstrap_scales, fit_scale  # noqa: E402
 
 MAX_PER_TRIBE = 250
 TAPPED = "replacement: CARDNAME enters tapped."
 
 
-def main() -> None:
-    j = pl.load_frame(text=True)
-    C = cc.CardCorpus.of(j)
-    stripped = C.text
-    rng = np.random.default_rng(13)
-    out: dict = {}
-    freq = pl.subtype_frequencies()
+@dataclass(frozen=True)
+class TypeSwap:
+    """One type-line edit: ``old`` replaced by ``new`` on the cards a mask picks."""
 
-    # (i) tribal pairwise matrix
-    info = [cc.sole_tribe(s) if c else None for s, c in zip(stripped, C.is_creature)]
+    old: str
+    new: str
+    label: str
+
+
+def _swap_tribe(text: str, found: tuple[int, str], new: str) -> str:
+    i, old = found
+    words = cc.lines(text)[i][6:].split()
+    return cc.replace_in_line(text, i,
+                              "types: " + " ".join(new if w == old else w for w in words))
+
+
+def _tribal_bases(C: cc.CardCorpus, info: list, rng: np.random.Generator):
+    """The sampled sole-tribe creatures, their tribe, and the tribes with enough carriers."""
     tribe = np.array([v[1] if v else "" for v in info])
     base = np.concatenate([
         cc.sample_rows(tribe == t, MAX_PER_TRIBE, rng)
@@ -45,16 +54,10 @@ def main() -> None:
     present = [t for t in cc.TRIBES if (own == t).sum() >= 15]
     print(f"[C5] tribal base {len(base)} over {len(present)} tribes: {present}",
           flush=True)
+    return base, own, present
 
-    def swap_tribe(r: int, new: str) -> str:
-        i, old = info[r]
-        words = cc.lines(stripped[r])[i][6:].split()
-        return cc.replace_in_line(stripped[r], i,
-                                  "types: " + " ".join(new if w == old else w for w in words))
 
-    T = pl.score_arms(base, present, swap_tribe)
-    groups = [np.flatnonzero(own == t) for t in present]
-
+def _tribe_pairs(T: pl.Scored, groups: list[np.ndarray], present: list[str]) -> pd.DataFrame:
     prs = []
     for gi, t in enumerate(present):
         sel = groups[gi]
@@ -64,12 +67,40 @@ def main() -> None:
             prs.append({"from": t, "to": tp, "n": len(sel),
                         "delta_sp": float((T.sp[sel, gj] - T.sp[sel, gi]).mean()),
                         "delta_pr": float((T.pr[sel, gj] - T.pr[sel, gi]).mean())})
-    pairs = pd.DataFrame(prs)
+    return pd.DataFrame(prs)
+
+
+def _headline_directions(T: pl.Scored, groups: list[np.ndarray],
+                         present: list[str]) -> dict:
+    """The headline tribe-to-tribe directions, measured directly."""
+    out = {}
+    for a, b in (("dragon", "lizard"), ("angel", "bird"), ("dragon", "human"),
+                 ("human", "dragon"), ("angel", "human"), ("wall", "human")):
+        if a not in present or b not in present:
+            continue
+        sel = groups[present.index(a)]
+        d = T.sp[sel, present.index(b)] - T.sp[sel, present.index(a)]
+        out[f"{a}->{b}"] = {"n": int(len(sel)), "mean_sd": float(d.mean()),
+                            "ci": list(bootstrap_ci(d, seed=7)),
+                            "frac_neg": float((d < 0).mean())}
+    return out
+
+
+def _tribal_scale(C: cc.CardCorpus, rng: np.random.Generator) -> dict:
+    """(i) tribal pairwise matrix and its additive scale."""
+    stripped = C.text
+    info = [cc.sole_tribe(s) if c else None for s, c in zip(stripped, C.is_creature)]
+    base, own, present = _tribal_bases(C, info, rng)
+    T = pl.score_arms(base, present, lambda r, new: _swap_tribe(stripped[r], info[r], new))
+    groups = [np.flatnonzero(own == t) for t in present]
+
+    pairs = _tribe_pairs(T, groups, present)
     pairs.to_csv(pl.SCRATCH / "c5_tribe_pairwise.csv", index=False)
     scale = fit_scale(pairs, present, "delta_sp")
     scale_pr = fit_scale(pairs, present, "delta_pr")
-    (boot,) = bootstrap_scales([T.sp], groups, present, 400, seed=17)
+    (boot,) = bootstrap_scales([T.sp], CarrierGroups(groups, present), 400, seed=17)
 
+    freq = pl.subtype_frequencies()
     tri = pd.DataFrame({
         "tribe": present,
         "n_carriers": [len(g) for g in groups],
@@ -80,52 +111,53 @@ def main() -> None:
         "value_pr": [scale_pr[t] for t in present],
     }).sort_values("value_sp", ascending=False)
     pl.write_table(tri, "c5_tribe_scale.csv")
-    out["tribe_off_manifold"] = float(T.off.mean())
-    out["tribe_spread_sd"] = float(tri["value_sp"].max() - tri["value_sp"].min())
+    return {"tribe_off_manifold": float(T.off.mean()),
+            "tribe_spread_sd": float(tri["value_sp"].max() - tri["value_sp"].min()),
+            **_headline_directions(T, groups, present)}
 
-    # the two headline directions, measured directly
-    for a, b in (("dragon", "lizard"), ("angel", "bird"), ("dragon", "human"),
-                 ("human", "dragon"), ("angel", "human"), ("wall", "human")):
-        if a not in present or b not in present:
-            continue
-        sel = groups[present.index(a)]
-        d = T.sp[sel, present.index(b)] - T.sp[sel, present.index(a)]
-        out[f"{a}->{b}"] = {"n": int(len(sel)), "mean_sd": float(d.mean()),
-                            "ci": list(bootstrap_ci(d, seed=7)),
-                            "frac_neg": float((d < 0).mean())}
 
-    # (ii) type-line swaps
-    tr_rows = []
+def _swapped_types(text: str, edit: bool, swap: TypeSwap) -> str:
+    if not edit:
+        return text
+    i = cc.find_line(cc.lines(text), "types:")
+    words = cc.lines(text)[i][6:].split()
+    if swap.old == "creature" and swap.new == "artifact creature":
+        new_words = ["artifact"] + words
+    else:
+        new_words = [swap.new if w == swap.old else w for w in words]
+    return cc.replace_in_line(text, i, "types: " + " ".join(new_words))
 
-    def type_swap(mask, old_word, new_word, label):
-        if not mask.any():
-            return
 
-        def swapped(r: int, edit: bool) -> str:
-            if not edit:
-                return stripped[r]
-            i = cc.find_line(cc.lines(stripped[r]), "types:")
-            words = cc.lines(stripped[r])[i][6:].split()
-            if old_word == "creature" and new_word == "artifact creature":
-                new_words = ["artifact"] + words
-            else:
-                new_words = [new_word if w == old_word else w for w in words]
-            return cc.replace_in_line(stripped[r], i, "types: " + " ".join(new_words))
+def _type_swap_rows(C: cc.CardCorpus, mask: np.ndarray, swap: TypeSwap,
+                    rng: np.random.Generator) -> list[dict]:
+    if not mask.any():
+        return []
+    S = pl.score_arms(cc.sample_rows(mask, 400, rng), [False, True],
+                      lambda r, edit: _swapped_types(C.text[r], edit, swap))
+    return pl.contrasts(S, pl.ContrastPlan([swap.label]))
 
-        S = pl.score_arms(cc.sample_rows(mask, 400, rng), [False, True], swapped)
-        tr_rows.extend(pl.contrasts(S, pl.ContrastPlan([label])))
 
+def _type_swaps(j: pd.DataFrame, C: cc.CardCorpus, rng: np.random.Generator) -> None:
+    """(ii) type-line swaps."""
     is_art, is_ench = pl.flag(j, "is_artifact"), pl.flag(j, "is_enchantment")
     one_line = C.n_abilities == 1
-    type_swap(pl.flag(j, "is_instant") & one_line, "instant", "sorcery", "instant -> sorcery")
-    type_swap(pl.flag(j, "is_sorcery") & one_line, "sorcery", "instant", "sorcery -> instant")
-    type_swap(C.is_creature & ~is_art, "creature", "artifact creature",
-              "creature -> artifact creature")
-    type_swap(C.is_creature & ~is_art & ~is_ench, "creature", "enchantment creature",
-              "creature -> enchantment creature")
+    specs = [
+        (pl.flag(j, "is_instant") & one_line, TypeSwap("instant", "sorcery", "instant -> sorcery")),
+        (pl.flag(j, "is_sorcery") & one_line, TypeSwap("sorcery", "instant", "sorcery -> instant")),
+        (C.is_creature & ~is_art,
+         TypeSwap("creature", "artifact creature", "creature -> artifact creature")),
+        (C.is_creature & ~is_art & ~is_ench,
+         TypeSwap("creature", "enchantment creature", "creature -> enchantment creature")),
+    ]
+    tr_rows = []
+    for mask, swap in specs:
+        tr_rows.extend(_type_swap_rows(C, mask, swap, rng))
     pl.write_table(tr_rows, "c5_type_swaps.csv")
 
-    # (iii) taplands
+
+def _taplands(j: pd.DataFrame, C: cc.CardCorpus) -> None:
+    """(iii) taplands: the token substitution against deleting the line."""
+    stripped = C.text
     tap_i = np.array([next((i for i, ln in enumerate(cc.lines(s)) if ln == TAPPED), -1)
                       for s in stripped])
     sel = np.flatnonzero(pl.flag(j, "is_land") & (tap_i >= 0))
@@ -139,6 +171,14 @@ def main() -> None:
         ["tapped -> untapped (token sub)", "delete the enters-tapped line"])),
         "c5_taplands.csv")
 
+
+def main() -> None:
+    j = pl.load_frame(text=True)
+    C = cc.CardCorpus.of(j)
+    rng = np.random.default_rng(13)
+    out = _tribal_scale(C, rng)
+    _type_swaps(j, C, rng)
+    _taplands(j, C)
     pl.write_summary(out, "c5_summary.json")
 
 
