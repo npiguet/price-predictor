@@ -61,6 +61,7 @@ public class MandatoryChoiceAi extends PlayerControllerAi {
         return controller.getAi().usesHybridSimulation() ? AIOption.USE_HYBRID_SIMULATION : null;
     }
 
+    // @CodeScene(disable:"Excess Number of Function Arguments")
     @Override
     public <T extends GameEntity> T chooseSingleEntityForEffect(
             FCollectionView<T> optionList, DelayedReveal delayedReveal, SpellAbility sa, String title,

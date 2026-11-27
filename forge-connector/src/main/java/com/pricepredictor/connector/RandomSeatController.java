@@ -497,6 +497,7 @@ public final class RandomSeatController extends MandatoryChoiceAi implements For
     }
 
     /** A forced play's answer to its source's "you may", else the AI's. */
+    // @CodeScene(disable:"Excess Number of Function Arguments")
     @Override
     public boolean confirmAction(SpellAbility sa, PlayerActionConfirmMode mode, String message,
                                  List<String> options, Card cardToShow, Map<String, Object> params) {

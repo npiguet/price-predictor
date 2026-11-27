@@ -173,6 +173,7 @@ class FizzledSpellTest {
             super(game, player, player.getLobbyPlayer());
         }
 
+        // @CodeScene(disable:"Excess Number of Function Arguments")
         @Override
         public boolean confirmAction(SpellAbility sa, forge.game.player.PlayerActionConfirmMode mode,
                                      String message, List<String> options, Card cardToShow,

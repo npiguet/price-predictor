@@ -48,9 +48,13 @@ public class GuiHeadless implements IGuiBase {
     @Override public ISkinImage createLayeredImage(PaperCard card, FSkinProp background, String overlayFilename, float opacity) { return null; }
     @Override public void showBugReportDialog(String title, String text, boolean showExitAppBtn) {}
     @Override public void showImageDialog(ISkinImage image, String message, String title) {}
+    // @CodeScene(disable:"Excess Number of Function Arguments")
     @Override public int showOptionDialog(String message, String title, FSkinProp icon, List<String> options, int defaultOption) { return 0; }
+    // @CodeScene(disable:"Excess Number of Function Arguments")
     @Override public String showInputDialog(String message, String title, FSkinProp icon, String initialInput, List<String> inputOptions, boolean isNumeric) { return ""; }
+    // @CodeScene(disable:"Excess Number of Function Arguments")
     @Override public <T> List<T> getChoices(String message, int min, int max, Collection<T> choices, Collection<T> selected, FSerializableFunction<T, String> display) { return List.of(); }
+    // @CodeScene(disable:"Excess Number of Function Arguments")
     @Override public <T> List<T> order(String title, String top, int remainingObjectsMin, int remainingObjectsMax, List<T> sourceChoices, List<T> destChoices) { return List.of(); }
     @Override public String showFileDialog(String title, String defaultDir) { return ""; }
     @Override public File getSaveFile(File defaultFile) { return null; }
