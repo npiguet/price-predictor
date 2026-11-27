@@ -128,31 +128,44 @@ public class MatchGenerator {
         if (builder.eligibleSetCodes.isEmpty()) {
             throw new IllegalArgumentException("Eligible set list must not be empty");
         }
-        if (builder.runId == null || builder.runId.isBlank()) {
-            throw new IllegalArgumentException("runId must be non-empty");
-        }
+        validateRunId(builder);
         if (builder.sideB instanceof DeckSource.FileSampled && builder.sideBWeight < 1) {
             throw new IllegalArgumentException(
                     "sideBWeight must be >= 1 when side B samples a decks file, got: "
                             + builder.sideBWeight);
         }
+        validateDecksOnly(builder);
+    }
+
+    private static void validateRunId(Builder builder) {
+        if (builder.runId == null || builder.runId.isBlank()) {
+            throw new IllegalArgumentException("runId must be non-empty");
+        }
+    }
+
+    /** A decks-only round needs a decks file on both sides. */
+    private static void validateDecksOnly(Builder builder) {
         boolean sideAFromFile = builder.sideA instanceof DeckSource.FileSampled;
         boolean sideBFromFile = builder.sideB instanceof DeckSource.FileSampled;
-        if (builder.fileDecks == FileDecks.ONLY && !(sideAFromFile && sideBFromFile)) {
-            // Both holes are silent, which is why they are refused rather
-            // than tolerated. With side B Forge-built, rollIsFileSample()
-            // returns false for every match and the whole round plays
-            // ordinary sealed self-play while reporting success. With side A
-            // Forge-built there is no exception anywhere: pickDeckA builds
-            // deck A from a fresh Forge pool of a random eligible set, so
-            // half of every match is a deck the round never asked for.
-            throw new IllegalArgumentException(
-                    "decksOnly requires a decks file on both sides, got side A "
-                            + (sideAFromFile ? "from a file" : "Forge-built")
-                            + ", side B " + (sideBFromFile ? "from a file" : "Forge-built")
-                            + ". A missing file does not fail a decks-only match, it "
-                            + "quietly turns it back into sealed self-play.");
+        if (builder.fileDecks != FileDecks.ONLY) {
+            return;
         }
+        if (sideAFromFile && sideBFromFile) {
+            return;
+        }
+        // Both holes are silent, which is why they are refused rather
+        // than tolerated. With side B Forge-built, rollIsFileSample()
+        // returns false for every match and the whole round plays
+        // ordinary sealed self-play while reporting success. With side A
+        // Forge-built there is no exception anywhere: pickDeckA builds
+        // deck A from a fresh Forge pool of a random eligible set, so
+        // half of every match is a deck the round never asked for.
+        throw new IllegalArgumentException(
+                "decksOnly requires a decks file on both sides, got side A "
+                        + (sideAFromFile ? "from a file" : "Forge-built")
+                        + ", side B " + (sideBFromFile ? "from a file" : "Forge-built")
+                        + ". A missing file does not fail a decks-only match, it "
+                        + "quietly turns it back into sealed self-play.");
     }
 
     /**
@@ -259,10 +272,10 @@ public class MatchGenerator {
     DeckSelection pickDeckA() {
         if (sideA instanceof DeckSource.FileSampled file) {
             GeneratedDeck sampled = file.index().randomDeck(random);
-            return DeckSelection.fromFile(sampled, sampled.setCode(), fileDecks);
+            return DeckSelection.fromFile(sampled, new SetCode(sampled.setCode()), fileDecks);
         }
         String setCode = eligibleSetCodes.get(random.nextInt(eligibleSetCodes.size()));
-        return forgeBuilt(setCode);
+        return forgeBuilt(new SetCode(setCode));
     }
 
     /**
@@ -287,16 +300,16 @@ public class MatchGenerator {
      */
     DeckSelection pickDeckB(String setCode, List<String> deckACards) {
         if (!(sideB instanceof DeckSource.FileSampled file) || !rollIsFileSample()) {
-            return forgeBuilt(setCode);
+            return forgeBuilt(new SetCode(setCode));
         }
         Optional<GeneratedDeck> pick = file.index().randomDeckFromSet(
                 setCode, deckACards, random);
         if (pick.isEmpty() && fileDecks == FileDecks.ONLY) {
-            pick = Optional.of(mirrorFor(file.index(), setCode));
+            pick = Optional.of(mirrorFor(file.index(), new SetCode(setCode)));
         }
         // Otherwise no non-mirror deck is available for this set; Forge builds it.
-        return pick.map(deck -> DeckSelection.fromFile(deck, setCode, fileDecks))
-                .orElseGet(() -> forgeBuilt(setCode));
+        return pick.map(deck -> DeckSelection.fromFile(deck, new SetCode(setCode), fileDecks))
+                .orElseGet(() -> forgeBuilt(new SetCode(setCode)));
     }
 
     /**
@@ -310,11 +323,11 @@ public class MatchGenerator {
      *         falling through to Forge here would draw deck B from the
      *         whole pool, as {@link #pickDeckB} does without an index.
      */
-    private GeneratedDeck mirrorFor(GeneratedDecksIndex index, String setCode) {
-        return index.randomAnyDeckFromSet(setCode, random).orElseThrow(
+    private GeneratedDeck mirrorFor(GeneratedDecksIndex index, SetCode set) {
+        return index.randomAnyDeckFromSet(set.code(), random).orElseThrow(
                 () -> new IllegalStateException(
                         "decksOnly is set but the side-B decks file has no "
-                                + "deck of set " + setCode + "; cannot build a "
+                                + "deck of set " + set.code() + "; cannot build a "
                                 + "match without reaching the Forge-methods "
                                 + "path decksOnly exists to avoid"));
     }
@@ -323,12 +336,12 @@ public class MatchGenerator {
      * Build a deck via the 4 Forge methods (weights 4:3:2:1) on a fresh
      * 6-booster pool of {@code setCode}.
      */
-    private DeckSelection forgeBuilt(String setCode) {
-        List<PaperCard> pool = generatePool(setCode);
+    private DeckSelection forgeBuilt(SetCode set) {
+        List<PaperCard> pool = generatePool(set.code());
         DeckBuilder.BuiltDeck built = deckBuilder.buildDeck(pool);
         return new DeckSelection(
                 built.deck(), DeckMaterializer.names(built.deck()), built.method().label(),
-                setCode);
+                set.code());
     }
 
     /**
@@ -379,6 +392,9 @@ public class MatchGenerator {
                     + "would play a deck of basic lands and collect nothing "
                     + "while reporting a completed match.";
 
+    /** A Magic set's code, as the pools, decks files and records name it. */
+    record SetCode(String code) { }
+
     /**
      * One side of a match: the playable {@link Deck}, its card-name list, the
      * method tag, and the set code. Bundled together so {@link #pickDeckA}
@@ -405,13 +421,13 @@ public class MatchGenerator {
          * so one it cannot resolve is a broken round rather than a curiosity
          * — see {@link #DECKS_ONLY_UNRESOLVED}.
          */
-        static DeckSelection fromFile(GeneratedDeck deck, String setCode, FileDecks fileDecks) {
+        static DeckSelection fromFile(GeneratedDeck deck, SetCode set, FileDecks fileDecks) {
             return new DeckSelection(
                     DeckMaterializer.materialize(
                             deck.cardNames(), fileDecks.unresolved, DECKS_ONLY_UNRESOLVED),
                     deck.cardNames(),
                     deck.label(),
-                    setCode,
+                    set.code(),
                     deck.rule());
         }
     }
