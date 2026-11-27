@@ -50,39 +50,20 @@ def sweep_table(col: str, values: list, S: pl.Scored) -> pd.DataFrame:
     return tab
 
 
-def main() -> None:
-    j = pl.load_frame(text=True)
-    C = cc.CardCorpus.of(j)
-    power, tough, cost = C.power, C.toughness, np.array(C.cost)
-    rng = np.random.default_rng(5)
-    out: dict = {}
+def _costed(text: str, new_cost: str | None) -> str:
+    return text if new_cost is None else cc.set_cost(text, new_cost)
 
-    def costed(r: int, new_cost: str | None) -> str:
-        return C.text[r] if new_cost is None else cc.set_cost(C.text[r], new_cost)
 
-    # (i) P vs T at fixed total
-    tot = power + tough
-    elig = cc.sample_rows(C.is_creature & C.literal_pt & np.isfinite(tot) & (tot >= 4)
-                          & (tot <= 8) & (power >= 1) & (tough >= 2), 900, rng)
-    A = pl.score_arms(elig, [(0, 0), (1, -1), (-1, 1)], lambda r, d: C.text[r] if d == (0, 0)
-                      else cc.set_pt(C.text[r], int(power[r]) + d[0], int(tough[r]) + d[1]))
+def _pt_contrasts(M: np.ndarray) -> dict[str, np.ndarray]:
+    # arm 1 is +2 in P-T, arm 2 is -2; the gradient is per point of P-T
+    return {"P+1/T-1 vs base (+2 in P-T)": M[:, 1] - M[:, 0],
+            "P-1/T+1 vs base (-2 in P-T)": M[:, 2] - M[:, 0],
+            "gradient per point of P-T": (M[:, 1] - M[:, 2]) / 4.0}
 
-    def pt_contrasts(M: np.ndarray) -> dict[str, np.ndarray]:
-        # arm 1 is +2 in P-T, arm 2 is -2; the gradient is per point of P-T
-        return {"P+1/T-1 vs base (+2 in P-T)": M[:, 1] - M[:, 0],
-                "P-1/T+1 vs base (-2 in P-T)": M[:, 2] - M[:, 0],
-                "gradient per point of P-T": (M[:, 1] - M[:, 2]) / 4.0}
 
-    pl.write_table([pl.contrast_row(pl.ArmDelta(v), lead={"contrast": name})
-                    for name, v in pt_contrasts(A.sp).items()], "c2_pt_asymmetry.csv")
-    pr = list(pt_contrasts(A.pr).values())
-    out["pt_asymmetry_pr"] = {"up": float(pr[0].mean()), "down": float(pr[1].mean()),
-                              "gradient_per_point": float(pr[2].mean())}
-    out["pt_asymmetry_off_manifold"] = float(A.off.mean())
-
-    # by total-size bucket
+def _pt_by_size(A: pl.Scored, bt: np.ndarray) -> None:
+    """The gradient by total-size bucket."""
     grad = (A.sp[:, 1] - A.sp[:, 2]) / 4.0
-    bt = tot[elig]
     br = []
     for lo_, hi_ in ((4, 5), (6, 6), (7, 8)):
         m = (bt >= lo_) & (bt <= hi_)
@@ -92,30 +73,53 @@ def main() -> None:
                    "n": int(m.sum()), **pl.mean_ci(grad[m], "gradient_per_point")})
     pl.write_table(br, "c2_pt_by_size.csv")
 
-    # the fixed vanilla bodies the two sweeps share
+
+def _pt_asymmetry(C: cc.CardCorpus, rng: np.random.Generator) -> dict:
+    """(i) P vs T at fixed total."""
+    power, tough = C.power, C.toughness
+    tot = power + tough
+    elig = cc.sample_rows(C.is_creature & C.literal_pt & np.isfinite(tot) & (tot >= 4)
+                          & (tot <= 8) & (power >= 1) & (tough >= 2), 900, rng)
+    A = pl.score_arms(elig, [(0, 0), (1, -1), (-1, 1)], lambda r, d: C.text[r] if d == (0, 0)
+                      else cc.set_pt(C.text[r], int(power[r]) + d[0], int(tough[r]) + d[1]))
+    pl.write_table([pl.contrast_row(pl.ArmDelta(v), lead={"contrast": name})
+                    for name, v in _pt_contrasts(A.sp).items()], "c2_pt_asymmetry.csv")
+    pr = list(_pt_contrasts(A.pr).values())
+    out = {"pt_asymmetry_pr": {"up": float(pr[0].mean()), "down": float(pr[1].mean()),
+                               "gradient_per_point": float(pr[2].mean())},
+           "pt_asymmetry_off_manifold": float(A.off.mean())}
+    _pt_by_size(A, tot[elig])
+    return out
+
+
+def _sweeps(j: pd.DataFrame, C: cc.CardCorpus, rng: np.random.Generator) -> dict:
+    """(ii) the N/N integer sweep and (iii) the generic-cost sweep, on the same
+    fixed vanilla bodies."""
+    cost = np.array(C.cost)
     bodies = cc.sample_rows(C.is_creature & C.literal_pt & (C.n_abilities == 0)
                             & np.array([bool(re.fullmatch(r"(\{\d\})?(\{[WUBRG]\})*", c))
                                         for c in cost]), 40, rng)
     print(f"[sweeps] {len(bodies)} vanilla bodies: "
           f"{list(j.loc[bodies, 'name'][:8])}", flush=True)
 
-    # (ii) N/N sweep
     Ns = list(range(0, 13))
     S = pl.score_arms(bodies, Ns, lambda r, n: cc.set_pt(C.text[r], n, n))
     pl.write_table(sweep_table("N", Ns, S), "c2_nn_sweep.csv")
-    out["nn_monotone_breaks"] = [
-        int(n) for n, d in zip(Ns[1:], np.diff(S.sp.mean(axis=0))) if d < 0]
+    breaks = [int(n) for n, d in zip(Ns[1:], np.diff(S.sp.mean(axis=0))) if d < 0]
 
-    # (iii) generic-cost sweep on the same bodies
     Cs = [f"{{{k}}}" for k in range(0, 10)]
-    pl.write_table(sweep_table("cost", Cs, pl.score_arms(bodies, Cs, costed)),
-                   "c2_mv_sweep.csv")
+    pl.write_table(sweep_table("cost", Cs, pl.score_arms(
+        bodies, Cs, lambda r, c: _costed(C.text[r], c))), "c2_mv_sweep.csv")
+    return {"nn_monotone_breaks": breaks}
 
-    # (iii.b) the {X} question: X rewritten to a fixed generic, or deleted
+
+def _x_question(C: cc.CardCorpus, rng: np.random.Generator) -> None:
+    """(iii.b) the {X} question: X rewritten to a fixed generic, or deleted."""
+    cost = np.array(C.cost)
     has_x = np.array(["{X}" in c for c in cost])
     xr = cc.sample_rows(has_x & ~C.is_creature, 250, rng)
-    X = pl.score_arms(xr, [None, "{3}", "", "{1}", "{6}"], lambda r, rep: costed(
-        r, None if rep is None else cost[r].replace("{X}", rep, 1) or "{0}"))
+    X = pl.score_arms(xr, [None, "{3}", "", "{1}", "{6}"], lambda r, rep: _costed(
+        C.text[r], None if rep is None else cost[r].replace("{X}", rep, 1) or "{0}"))
     xrows = pl.contrasts(X, pl.ContrastPlan(
         ["{X} -> {1}", "{X} -> {3}", "{X} -> {6}", "{X} deleted"], cols=[3, 1, 4, 2]))
 
@@ -123,21 +127,34 @@ def main() -> None:
     plain = cc.sample_rows(~has_x & ~C.is_creature
                            & np.array([bool(re.match(r"^\{[1-9]\}", c)) for c in cost]),
                            250, rng)
-    X2 = pl.score_arms(plain, [False, True], lambda r, to_x: costed(
-        r, re.sub(r"^\{[1-9]\}", "{X}", cost[r]) if to_x else None))
+    X2 = pl.score_arms(plain, [False, True], lambda r, to_x: _costed(
+        C.text[r], re.sub(r"^\{[1-9]\}", "{X}", cost[r]) if to_x else None))
     xrows += pl.contrasts(X2, pl.ContrastPlan(["generic pip -> {X} (non-X spells)"]))
     pl.write_table(xrows, "c2_x_cost.csv")
 
-    # (iv) pip substitutions
+
+def _pip_swaps(C: cc.CardCorpus, rng: np.random.Generator) -> None:
+    """(iv) pip substitutions."""
+    cost = np.array(C.cost)
     pip_rows = []
     for base_cost, arms in PIP_SWAPS:
         mask = cost == base_cost
         if mask.sum() < 30:
             continue
-        P = pl.score_arms(cc.sample_rows(mask, 400, rng), [None, *arms], costed)
+        P = pl.score_arms(cc.sample_rows(mask, 400, rng), [None, *arms],
+                          lambda r, c: _costed(C.text[r], c))
         pip_rows += pl.contrasts(P, pl.ContrastPlan(arms, field="arm", lead={"base": base_cost}))
     pl.write_table(pip_rows, "c2_pips.csv")
 
+
+def main() -> None:
+    j = pl.load_frame(text=True)
+    C = cc.CardCorpus.of(j)
+    rng = np.random.default_rng(5)
+    out = _pt_asymmetry(C, rng)
+    out |= _sweeps(j, C, rng)
+    _x_question(C, rng)
+    _pip_swaps(C, rng)
     pl.write_summary(out, "c2_summary.json")
 
 
