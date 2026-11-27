@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 
 import numpy as np
 import probe_lib as pl
@@ -109,11 +110,21 @@ def probe_geometry(fr: S.ProbeFrame) -> dict:
     return out
 
 
-def ridge_on_difference(fr: S.ProbeFrame, diff_lab: np.ndarray, play: pl.Label,
-                        w_both: np.ndarray, n_in: np.ndarray) -> dict:
+@dataclass(frozen=True)
+class DifferenceLabel:
+    """The play-minus-draw label difference, its weight (the smaller of the two)
+    and each card's number of decks."""
+
+    diff: np.ndarray
+    w: np.ndarray
+    n_in: np.ndarray
+
+
+def ridge_on_difference(fr: S.ProbeFrame, label: DifferenceLabel, play: pl.Label) -> dict:
     """(c) can ANY direction predict the label difference? Against a shuffled
     target, and against the same pipeline on score_play itself."""
     emb = fr.emb
+    diff_lab, w_both, n_in = label.diff, label.w, label.n_in
     have = np.isfinite(diff_lab) & (w_both > 0)
     tr, va = have & fr.train, have & fr.val
     rows = []
@@ -176,7 +187,7 @@ def main() -> None:
     out: dict = {"a_corr": output_correlations(fr, play, draw, w_both)}
     out |= difference_spread(fr, diff_lab, n_in)
     out |= probe_geometry(fr)
-    out |= ridge_on_difference(fr, diff_lab, play, w_both, n_in)
+    out |= ridge_on_difference(fr, DifferenceLabel(diff_lab, w_both, n_in), play)
     out |= difference_correlates(fr, diff_lab, w_both, n_in)
 
     write_json(S.OUT / "s_r3.json", out, indent=1)
