@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 
 import numpy as np
 import probe_lib as pl
@@ -10,6 +11,15 @@ import s_common as S
 from _lib.jsonio import write_json
 from _lib.stats import auc, pearson_fisher_se, wcorr, wls
 from sklearn.linear_model import LogisticRegression
+
+
+@dataclass(frozen=True)
+class ColourCards:
+    """Per card: which colours its cost has (N, 5), its pip total and its colour count."""
+
+    own: np.ndarray
+    pips: np.ndarray
+    n_colors: np.ndarray
 
 
 def colour_labels(fr: S.ProbeFrame) -> list[pl.Label]:
@@ -44,9 +54,10 @@ def ridge_vs_gbm(fr: S.ProbeFrame) -> dict:
     return {"a_ridge_vs_gbm": rows, "a_reference_heads": ref}
 
 
-def off_diagonal(fr: S.ProbeFrame, own, lab, prd, pips, n_colors) -> dict:
+def off_diagonal(fr: S.ProbeFrame, cards: ColourCards, lab, prd) -> dict:
     """(b) off-diagonal magnitude: is it quality, or pips?"""
-    off = ~own
+    pips, n_colors = cards.pips, cards.n_colors
+    off = ~cards.own
     n_off = off.sum(1)
     with np.errstate(invalid="ignore"):
         mean_off_pred = np.where(
@@ -99,8 +110,9 @@ def allied_enemy(mat: np.ndarray, own: np.ndarray, mono: np.ndarray):
     return len(a), len(e), a.mean(), e.mean(), diff, se
 
 
-def identity_share(fr: S.ProbeFrame, own, labs, pips, n_colors) -> dict:
+def identity_share(fr: S.ProbeFrame, cards: ColourCards, labs) -> dict:
     """(d) how much of the colour heads is colour identity?"""
+    own, pips, n_colors = cards.own, cards.pips, cards.n_colors
     emb, train, val = fr.emb, fr.train, fr.val
     # d1: can the embedding read colour identity off the text?
     rows_d1 = []
@@ -135,14 +147,13 @@ def identity_share(fr: S.ProbeFrame, own, labs, pips, n_colors) -> dict:
 def main() -> None:
     fr = S.ProbeFrame()
     own = S.card_colors(fr.join)                    # (N,5) bool: pip of that colour
-    pips = fr.num("pips_total", 0)
-    n_colors = fr.num("n_colors", 0)
+    cards = ColourCards(own, fr.num("pips_total", 0), fr.num("n_colors", 0))
     labs = colour_labels(fr)
     lab = np.column_stack([lb.y for lb in labs])
     prd = np.column_stack([np.asarray(fr.pred_h[f"color_lift_{c}"], float) for c in S.COLORS])
 
     out = ridge_vs_gbm(fr)
-    out |= off_diagonal(fr, own, lab, prd, pips, n_colors)
+    out |= off_diagonal(fr, cards, lab, prd)
 
     # (c) allied vs enemy on the doubly-centred off-diagonal residual
     mono = own.sum(1) == 1
@@ -154,7 +165,7 @@ def main() -> None:
     out["c_allied_enemy"] = rows_c
     out["c_n_mono"] = int(mono.sum())
 
-    out |= identity_share(fr, own, labs, pips, n_colors)
+    out |= identity_share(fr, cards, labs)
 
     write_json(S.OUT / "s_r5.json", out, indent=1)
     print(json.dumps(out, indent=1, default=float))
