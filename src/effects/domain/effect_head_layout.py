@@ -460,7 +460,7 @@ PER_ENTITY_FIELDS: tuple[FieldSpec, ...] = (
     _sparse(HeadField.CLASS_LEVELS_GAINED, FieldType.COUNT, FieldScope.PERMANENT,
             supervised_by=_EFFECT_HALVES, silent=0.0),
     # No silent value yet: a Room spell's entry unlocks the door cast without
-    # an UnlockDoor clause, and a collector before B56's fix wrote no
+    # an UnlockDoor clause, and the gen-3 round's collector wrote no
     # door_unlocked for it. The silent 0 waits for a corpus collected wholly
     # by the fixed collector (gen 4).
     _sparse(HeadField.DOOR_UNLOCKED, FieldType.BINARY, FieldScope.PERMANENT),
@@ -472,7 +472,7 @@ PER_ENTITY_FIELDS: tuple[FieldSpec, ...] = (
     _sparse(HeadField.FACE_AFTER, FieldType.CATEGORICAL, FieldScope.PERMANENT,
             classes=FACE_STATES),
     _sparse(HeadField.REMOVED_FROM_COMBAT, FieldType.BINARY, FieldScope.PERMANENT, silent=0.0),
-    # No silent value for either yet: a collector before B56's fix wrote no
+    # No silent value for either yet: the gen-3 round's collector wrote no
     # became_blocked for an attacker a creature put onto the battlefield
     # blocking or a Block blocked, and no entered_attacking/entered_blocking
     # for combatants Dig, DigUntil, Meld, ChangeCombatants, Block or a sneak
