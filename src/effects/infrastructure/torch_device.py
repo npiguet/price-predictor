@@ -7,7 +7,16 @@ import torch
 
 
 def default_device() -> torch.device:
-    return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    """CUDA when a device is visible, else the CPU.
+
+    ``device_count()`` as well as ``is_available()``: under
+    ``CUDA_VISIBLE_DEVICES=""`` the latter can read true (the driver's raw
+    count ignores the mask) while the former reads 0, and a run meant for the
+    CPU would put its tensors on the GPU.
+    """
+    if torch.cuda.is_available() and torch.cuda.device_count() > 0:
+        return torch.device("cuda")
+    return torch.device("cpu")
 
 
 def pinned(value):
