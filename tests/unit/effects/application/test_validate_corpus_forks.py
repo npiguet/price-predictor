@@ -147,7 +147,7 @@ class TestAForksTurnAgreesWithItsMirror:
         reader's doing, not the collector's, so with no comparison at all the
         figure is watched rather than passed."""
         records = _healthy() + [self._probe("run.0-L1.901", "run.0-L1.900", 8)]
-        finding = _named(validate_corpus(records, window_cut=True),
+        finding = _named(validate_corpus(records, window_cut=lambda: True),
                          "agrees with the record it mirrors")
         assert finding.ok and finding.watched
         assert "no comparison made: all 1 mirrors fell outside the window" in finding.measured

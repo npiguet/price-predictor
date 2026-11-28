@@ -107,6 +107,17 @@ def test_dangling_mirrors_under_a_limit_are_watched_never_passed(tmp_path):
     assert "no comparison" in finding.measured
 
 
+def test_dangling_mirrors_under_a_limit_the_directory_ends_before_are_judged(tmp_path):
+    """The read stopped at its end, not at the limit: nothing was cut."""
+    records = _fixture()
+    for raw in records:
+        if raw.get("mirror_of"):
+            raw["mirror_of"] += "999"
+    report = validate_directory(_write(tmp_path / "c", records), limit=len(records) + 10)
+    finding = _named(report.findings, "mirrors")
+    assert not finding.ok, finding.measured
+
+
 def _drop_markers(records: list[dict], games: set[str]) -> list[dict]:
     return [raw for raw in records
             if not (raw.get("subkind") == "game_end" and raw["game_id"] in games)]

@@ -18,7 +18,7 @@ distinct provenance key, which is why ``--limit`` exists.
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -118,7 +118,7 @@ def validate_directory(
         context=CorpusContext(
             record_renderer=ports.record_renderer, sidecars=options.sidecars,
             presence=presence, playability_rate=playability_rate_of(root),
-            window_cut=bool(limit),
+            window_cut=lambda: damage.stopped_at_limit,
         ),
     )
     findings.extend(damage.findings())
@@ -133,6 +133,9 @@ class ShardDamage:
         self.source = source
         self.read_shards = 0
         self.cut: list[str] = []
+        #: Whether the read ended because it reached ``limit`` records, not
+        #: because the shards ran out: known once the records are consumed.
+        self.stopped_at_limit = False
 
     def read(self, root: Path, shards, limit: int, observe) -> Iterator[EffectRecord]:
         """Every record of ``shards`` up to ``limit``, a shard's damage noted
@@ -149,6 +152,7 @@ class ShardDamage:
                 logger.error("%s", error)
                 self.cut.append(str(error))
             if limit and seen >= limit:
+                self.stopped_at_limit = True
                 return
 
     def findings(self) -> list[Finding]:
@@ -202,7 +206,7 @@ class CorpusContext:
     sidecars: SidecarLookup | None = None
     presence: FieldPresence | None = None
     playability_rate: float | None = None
-    window_cut: bool = False
+    window_cut: Callable[[], bool] = bool
 
 
 def validate_corpus(
@@ -217,8 +221,8 @@ def validate_corpus(
     unchecked rather than as holding. ``presence`` is the per-shard member tally
     ``shard_io.read_window`` fills from the raw lines (FR-033, root § 8.13),
     since a parsed record cannot say whether a field was on the wire.
-    ``window_cut`` says ``--limit`` ended the read, so a record the window
-    does not hold may exist. ``record_renderer`` renders a record as the
+    ``window_cut`` says, once the records are read, whether ``--limit`` ended
+    the read, so a record the window does not hold may exist. ``record_renderer`` renders a record as the
     writer does, for the exact-duplicate check.
     """
     presence = context.presence
@@ -237,7 +241,8 @@ def validate_corpus(
 
 
 def _checks(sidecars: SidecarLookup | None, record_renderer: RecordRenderer,
-            playability_rate: float | None = None, window_cut: bool = False) -> tuple[Check, ...]:
+            playability_rate: float | None = None,
+            window_cut: Callable[[], bool] = bool) -> tuple[Check, ...]:
     """Every invariant, in the order the report prints them."""
     record_ids = RecordIds()
     return (

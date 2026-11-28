@@ -5,7 +5,7 @@ and forks."""
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from typing import NamedTuple
 
@@ -699,13 +699,14 @@ class MirrorTurns:
     game merge.
 
     A mirror no record names is the reader's doing only when ``--limit`` cut
-    the read (``window_cut``): then forks whose mirror fell outside the
-    window are counted apart and not judged, and a window with no comparison
-    at all is watched, never passed. Over a directory read whole the share of
-    forks whose mirror is nowhere is judged too (a probe held for a record a
-    throw dropped, an id built from the wrong counter)."""
+    the read (``window_cut``, asked once the read is done, never by default):
+    then forks whose mirror fell outside the window are counted apart and not
+    judged, and a window with no comparison at all is watched, never passed.
+    Over a directory read whole the share of forks whose mirror is nowhere is
+    judged too (a probe held for a record a throw dropped, an id built from
+    the wrong counter)."""
 
-    def __init__(self, record_ids: RecordIds, window_cut: bool = False) -> None:
+    def __init__(self, record_ids: RecordIds, window_cut: Callable[[], bool] = bool) -> None:
         self.record_ids = record_ids
         self.window_cut = window_cut
         #: (fork record id, mirrored id, fork's turn), compared after the pass
@@ -747,7 +748,7 @@ class MirrorTurns:
     def _unfound_breaks(self, limits: Thresholds, compared: Share, unfound: float) -> bool:
         """Over a directory read whole, no comparison at all while mirrors exist
         is a defect whatever the limit; a share is judged once given one."""
-        if self.window_cut:
+        if self.window_cut():
             return False
         limit = limits.max_unfound_mirror_rate
         return self._nothing_compared(compared) or (limit is not None and unfound > limit)
@@ -756,7 +757,8 @@ class MirrorTurns:
         disagreed, examples = self._compare()
         uncomparable = len(self.mirrors) - disagreed.seen
         name = "a fork's turn agrees with the record it mirrors"
-        if self.window_cut and self._nothing_compared(disagreed):
+        window_cut = self.window_cut()
+        if window_cut and self._nothing_compared(disagreed):
             yield Finding.watch(
                 name,
                 f"no comparison made: all {uncomparable} mirrors fell outside the "
@@ -764,7 +766,7 @@ class MirrorTurns:
             )
             return
         unfound = share_of(uncomparable, len(self.mirrors))
-        tail = "" if self.window_cut else self._unfound_tail(limits, unfound)
+        tail = "" if window_cut else self._unfound_tail(limits, unfound)
         turns = ceiling_finding(
             report=RateReading(
                 name=name,
