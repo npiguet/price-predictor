@@ -375,8 +375,11 @@ public class MatchWorkerMain {
      * @throws ToolMain.Exit with {@link ExitCode#BAD_CONFIG}, the shortfall named
      */
     static void requireWholeEngine(boolean collectsRecords, boolean allowDegraded, WorkerStatus status) {
+        if (!collectsRecords || allowDegraded) {
+            return;
+        }
         List<String> shortfall = status.shortfall();
-        if (collectsRecords && !allowDegraded && !shortfall.isEmpty()) {
+        if (!shortfall.isEmpty()) {
             throw ToolMain.badConfig("the engine lacks what the effect-record hooks need: "
                     + String.join("; ", shortfall)
                     + " (the collector's --allow-degraded collects anyway)");

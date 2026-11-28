@@ -271,24 +271,33 @@ public final class RecordShardWriter implements AutoCloseable {
             return;
         }
         try {
-            ByteArrayOutputStream member = new ByteArrayOutputStream();
-            try (OutputStream gzip = new GZIPOutputStream(member)) {
-                gzip.write(block.toString().getBytes(StandardCharsets.UTF_8));
-            }
-            appender.append(member.toByteArray());
+            appendBlock();
         } catch (ShardUnwritable unwritable) {
             throw giveUp(unwritable);
         } catch (IOException e) {
-            games.values().forEach(game -> game.flushFailed = true);
-            if (++failedAppends >= MAX_FAILED_APPENDS) {
-                throw giveUp(new ShardUnwritable("effect-record shard " + path + " could not be"
-                        + " appended to " + failedAppends + " times in a row; last failure: " + e, e));
-            }
-            throw new UncheckedIOException("cannot append to " + path, e);
+            throw failedAppend(e);
         }
         failedAppends = 0;
         block.setLength(0);
         blockRecords = 0;
+    }
+
+    private void appendBlock() throws IOException {
+        ByteArrayOutputStream member = new ByteArrayOutputStream();
+        try (OutputStream gzip = new GZIPOutputStream(member)) {
+            gzip.write(block.toString().getBytes(StandardCharsets.UTF_8));
+        }
+        appender.append(member.toByteArray());
+    }
+
+    /** What a failed append throws: the hiccup the kept block rides out, or the end of the shard at the bound. */
+    private RuntimeException failedAppend(IOException failure) {
+        games.values().forEach(game -> game.flushFailed = true);
+        if (++failedAppends >= MAX_FAILED_APPENDS) {
+            throw giveUp(new ShardUnwritable("effect-record shard " + path + " could not be"
+                    + " appended to " + failedAppends + " times in a row; last failure: " + failure, failure));
+        }
+        return new UncheckedIOException("cannot append to " + path, failure);
     }
 
     /** Drop the block held and refuse every later write: the shard cannot be written. */

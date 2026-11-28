@@ -46,14 +46,14 @@ class DraftAgentTest {
     @Test
     void anUnknownRequiredAgentRefusesTheWorkerAtStartUpNamingIt() {
         ToolMain.Exit exit = assertThrows(ToolMain.Exit.class,
-                () -> DraftWorkerMain.knownMix(config("forge-full:5,gen-3:2", "gen-4")));
+                () -> config("forge-full:5,gen-3:2", "gen-4").knownMix());
         assertEquals(ExitCode.BAD_CONFIG, exit.code());
     }
 
     @Test
     void aKnownOrAbsentRequiredAgentIsAccepted() {
-        assertDoesNotThrow(() -> DraftWorkerMain.knownMix(config("forge-full:5,gen-3:2", "gen-3")));
-        assertDoesNotThrow(() -> DraftWorkerMain.knownMix(config("forge-full:5,gen-3:2", null)));
-        assertDoesNotThrow(() -> DraftWorkerMain.knownMix(config("forge-full:5,gen-3:2", " ")));
+        assertDoesNotThrow(() -> config("forge-full:5,gen-3:2", "gen-3").knownMix());
+        assertDoesNotThrow(() -> config("forge-full:5,gen-3:2", null).knownMix());
+        assertDoesNotThrow(() -> config("forge-full:5,gen-3:2", " ").knownMix());
     }
 }

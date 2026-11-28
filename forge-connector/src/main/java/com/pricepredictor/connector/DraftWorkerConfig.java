@@ -21,4 +21,34 @@ record DraftWorkerConfig(
                 Set.copyOf(WorkerProperties.listProperty(DraftWorkerMain.EXTERNAL_AGENTS)),
                 WorkerProperties.optional(DraftWorkerMain.REQUIRED_AGENT).orElse(null));
     }
+
+    /**
+     * The configured mix, every label of it and the required agent known, so a
+     * misspelt label fails the run at start rather than at every pick of the
+     * seat that carries it.
+     *
+     * @throws ToolMain.Exit with {@link ExitCode#BAD_CONFIG}, the label named
+     */
+    AgentMix knownMix() {
+        AgentMix mix;
+        try {
+            mix = AgentMix.parse(agentMixSpec);
+            DraftAgent.requireKnown(mix.labels(), externalAgents);
+        } catch (IllegalArgumentException e) {
+            throw ToolMain.badConfig("-D" + DraftWorkerMain.AGENT_MIX + " " + e.getMessage());
+        }
+        requireKnownRequiredAgent();
+        return mix;
+    }
+
+    private void requireKnownRequiredAgent() {
+        if (requiredAgent == null || requiredAgent.isBlank()) {
+            return;
+        }
+        try {
+            DraftAgent.requireKnown(java.util.List.of(requiredAgent), externalAgents);
+        } catch (IllegalArgumentException e) {
+            throw ToolMain.badConfig("-D" + DraftWorkerMain.REQUIRED_AGENT + " " + e.getMessage());
+        }
+    }
 }

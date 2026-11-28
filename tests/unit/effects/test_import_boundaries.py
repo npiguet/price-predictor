@@ -60,8 +60,9 @@ _ALLOWED: dict[str, set[str] | None] = {
         "READ_ONLY", "REFUSAL_DEST", "ManifestTable", "Writes", "dispatch", "tag_subcommands",
     },
     # A collector's supervisor writes its run id, resolved caps and worker-log
-    # failures into the running command's run.json entry.
-    "price_predictor.infrastructure.run_manifest": {"annotate_run"},
+    # failures into the running command's run.json entry; --continues and
+    # --count-from read which runs stopped for their workers' engine.
+    "price_predictor.infrastructure.run_manifest": {"annotate_run", "refused_run_ids"},
     # The worker-log scan, shared with sealed match-outcomes.
     "price_predictor.domain.worker_failures": {"WorkerFailures"},
     # The worker status line's run totals, rendered for the round report,
