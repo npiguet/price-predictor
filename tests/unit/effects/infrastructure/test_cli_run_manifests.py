@@ -153,3 +153,22 @@ def test_shard_discovery_never_takes_the_sealed_corpora_for_a_shard(tmp_path: Pa
     (tmp_path / "match-outcomes.txt").write_text("row\n", encoding="utf-8")
     (tmp_path / "cards-played.txt").write_text("row\n", encoding="utf-8")
     assert iter_shards(tmp_path) == []
+
+
+def test_a_ctrl_c_exits_130_with_one_line_and_run_json_says_interrupted(
+    tmp_path: Path, monkeypatch, capsys,
+):
+    out = tmp_path / "corpus-run"
+
+    def build_corpus(args):
+        (Path(args.output) / "manifest.previous.json").write_text("{}", encoding="utf-8")
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli_build_corpus, "run_build_corpus", build_corpus)
+
+    code = run_main(monkeypatch, cli_args(["build-corpus", "--output", str(out)]))
+
+    assert code == 130
+    assert "Traceback" not in capsys.readouterr().err
+    document = json.loads((out / "run.json").read_text(encoding="utf-8"))
+    assert document["outcome"] == "interrupted"

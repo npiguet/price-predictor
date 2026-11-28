@@ -129,6 +129,19 @@ def play_rounds(
     every worker reloads it at its start, so two runs on one records
     directory would otherwise play each other's decks.
     """
+    try:
+        return _play_until_done(rounds, supervisor, plan)
+    except KeyboardInterrupt:
+        # The pool puts the previous handlers back when a round ends, so a
+        # Ctrl-C in a between-round step (drawing, counting) reaches here.
+        supervisor.latch_interrupt()
+        logger.warning(rounds.stopping, supervisor.rounds)
+        return RoundsPlayed(supervisor.rounds, interrupted=True)
+
+
+def _play_until_done(
+    rounds: RoundUnits, supervisor: CollectorSupervisor, plan: RoundPlan,
+) -> RoundsPlayed:
     decks_file = supervisor.decks_path(rounds.label)
     rounds.before_rounds(supervisor)
     round_number = 0

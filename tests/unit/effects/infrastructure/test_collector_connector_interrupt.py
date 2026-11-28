@@ -1,5 +1,5 @@
-"""A Ctrl-C between rounds ends the run: once an
-interrupt is latched, ``play_round`` returns without starting a pool."""
+"""A Ctrl-C between rounds is latched on the supervisor, so the run ends and
+reports it."""
 
 from __future__ import annotations
 
@@ -24,23 +24,14 @@ def _play(supervisor: CollectorSupervisor, tmp_path) -> None:
     supervisor.play_round(_DECKS, tmp_path / "decks.txt", RoundSpec(label="coverage", matches=1))
 
 
-def test_a_round_after_an_interrupted_one_starts_no_pool(tmp_path):
+def test_a_latched_interrupt_reads_as_interrupted_and_survives_stop(tmp_path):
     supervisor = _supervisor(tmp_path)
+    assert not supervisor.interrupted
 
-    def interrupted_run(pool: ForgeWorkerPool) -> None:
-        pool._interrupted = True
+    supervisor.latch_interrupt()
+    supervisor.stop()
 
-    with patch.object(ForgeWorkerPool, "run", interrupted_run):
-        _play(supervisor, tmp_path)
     assert supervisor.interrupted
-
-    with patch.object(ForgeWorkerPool, "run") as run, \
-            patch("effects.infrastructure.collector_connector.ForgeWorkerPool") as pool:
-        _play(supervisor, tmp_path)
-
-    pool.assert_not_called()
-    run.assert_not_called()
-    assert supervisor.rounds == 1
 
 
 def test_a_round_without_an_interrupt_still_runs(tmp_path):
@@ -51,3 +42,15 @@ def test_a_round_without_an_interrupt_still_runs(tmp_path):
 
     run.assert_called_once()
     assert supervisor.rounds == 1
+
+
+def test_a_ctrl_c_in_the_supervised_block_is_latched_and_the_run_reports_it(tmp_path):
+    from effects.application.collect_coverage import CollectCoverageConfig
+    from effects.application.collector_common import collector_supervisor
+
+    config = CollectCoverageConfig(effect_records=tmp_path, workers=1)
+    with collector_supervisor(config) as supervisor:
+        raise KeyboardInterrupt
+
+    assert supervisor.interrupted
+    assert supervisor.rounds == 0

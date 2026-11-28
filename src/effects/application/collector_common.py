@@ -8,6 +8,7 @@ everything here is the plumbing beneath both, so neither imports the other.
 
 from __future__ import annotations
 
+import logging
 import random
 import uuid
 from collections.abc import Iterator, Mapping
@@ -33,6 +34,8 @@ from price_predictor.infrastructure.worker_stops import (
 )
 from sealed.domain.manabase import compute_basic_lands
 from sealed.infrastructure.effect_collection_flags import positive_int
+
+logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from effects.domain.coverage import DeckCandidate
@@ -328,6 +331,12 @@ def collector_supervisor(
     ))
     try:
         yield supervisor
+    except KeyboardInterrupt:
+        # A Ctrl-C outside a round (the steered round's generation, sidecar
+        # pass and rule counting): the run is latched interrupted and the
+        # caller's report returns 130.
+        supervisor.latch_interrupt()
+        logger.warning("Interrupted between rounds")
     finally:
         supervisor.stop()
 

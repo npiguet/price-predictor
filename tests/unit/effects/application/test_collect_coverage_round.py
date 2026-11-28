@@ -262,3 +262,24 @@ class TestCtrlCEndsTheRun:
 
         assert supervisor.play_round.call_count == 5 * UNSEEN_RETIRE_FACTOR
         assert code == 1
+
+
+class TestACtrlCBetweenRoundsEndsTheRun:
+    """The pool puts the previous handlers back when its run ends, so a Ctrl-C
+    while a round's shards are counted raises ``KeyboardInterrupt`` in the
+    collector: the run still reports and exits 130."""
+
+    def test_a_ctrl_c_while_the_shards_are_counted_exits_130(self, tmp_path, fake_supervisor):
+        from effects.application import collect_coverage
+        from effects.application.coverage_rounds import CoverageRounds
+
+        fake_supervisor.latch_interrupt.side_effect = (
+            lambda: setattr(fake_supervisor, "interrupted", True))
+        config = _one_card_run(tmp_path, target_records=50, no_progress_rounds=5)
+        with patch.object(collect_coverage, "consult_castability", return_value={}), \
+                patch.object(CoverageRounds, "count_round", side_effect=KeyboardInterrupt):
+            code = collect_coverage.run(config)
+
+        assert code == 130
+        fake_supervisor.latch_interrupt.assert_called_once_with()
+        assert fake_supervisor.play_round.call_count == 1

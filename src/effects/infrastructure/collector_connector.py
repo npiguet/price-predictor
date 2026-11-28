@@ -164,13 +164,19 @@ class CollectorSupervisor:
         """True when some round ended on Ctrl-C rather than at its budget.
 
         ``ForgeWorkerPool.run`` returns normally on SIGINT, so without this a
-        caller would start the next round, which ``play_round`` now refuses.
+        caller would start the next round; the round loop reads this after every
+        round and ends the run.
         The pool restores the previous handlers when its run ends, so a
         Ctrl-C after the round raises ``KeyboardInterrupt`` in the caller.
         Latched when the pool is dropped, because ``stop()`` drops it before
         ``collect_variants`` asks.
         """
         return self._interrupted or (self._pool is not None and self._pool.interrupted)
+
+    def latch_interrupt(self) -> None:
+        """Latch a Ctrl-C the caller caught between two rounds: the run is
+        interrupted from here on, as if a round's pool had ended on it."""
+        self._interrupted = True
 
     def start_worker(self, worker_id: int, decks_file: Path) -> subprocess.Popen:
         """Spawn one records-only worker playing both sides from ``decks_file``:
@@ -226,13 +232,7 @@ class CollectorSupervisor:
 
         No deck raises before any worker spawns: every worker is decks-only,
         so no worker could play at all.
-
-        Once an interrupt is latched (:attr:`interrupted`) it returns at once
-        without writing, counting or starting anything: a Ctrl-C between two
-        rounds ends the run and does not play one more.
         """
-        if self.interrupted:
-            return
         deck_count = write_deck_file(decks, decks_file, label=spec.label, rules=spec.rules)
         if deck_count == 0:
             raise ValueError(
