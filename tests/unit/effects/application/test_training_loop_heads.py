@@ -311,6 +311,30 @@ class TestTheApiTargets:
         types = preparer.head_builder.api.batch([self._TEXT], {self._TEXT: self._line()}).types
         assert types.tolist() == [0]
 
+    def test_a_text_two_scripts_share_reads_each_batch_s_own_line(self, tmp_path):
+        """One text, two cards' scripts (``draw a card.`` as a spell and as a
+        sub-ability): a batch's keys are its own line's, never those of the
+        line the preparer met first, so the denominator pass, a fresh worker
+        and a resumed process prepare the same step (task CPD2b)."""
+        from effects.domain.provenance import ProvenanceKey, SidecarLine
+
+        def line(script: str) -> SidecarLine:
+            return SidecarLine(
+                line_index=0, line_kind="spell",
+                provenance=(ProvenanceKey("cardsfolder/d/divination.txt", 0, "spell", 1),),
+                script_api_type="Draw", script_text=script, prose_offset=0)
+
+        text = "draw a card."
+        spell, sub = line("SP$ Draw | NumCards$ 1"), line("DB$ Draw | Defined$ You")
+        options = PreparerOptions(api_types=["Draw"], param_keys=["Defined", "NumCards"])
+        for name in ("a", "b"):
+            (tmp_path / name).mkdir()
+        seasoned = make_preparer(tmp_path / "a", options).head_builder.api
+        seasoned.batch([text], {text: spell})
+        fresh = make_preparer(tmp_path / "b", options).head_builder.api
+        assert seasoned.batch([text], {text: sub}).keys.tolist() == \
+            fresh.batch([text], {text: sub}).keys.tolist() == [[1.0, 0.0]]
+
 
 def _fixture_preparer(directory):
     """A preparer over the gen-3 fixture's sidecars, on their script surface."""

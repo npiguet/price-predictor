@@ -39,13 +39,13 @@ def value_batch(
 
 class ApiTargetBuilder:
     """The script-API head's targets for a batch's texts, with a memo of what
-    one sidecar line determines, keyed by that line's text."""
+    one sidecar line determines, keyed by that line's script."""
 
     def __init__(self, api_types: Sequence[str], param_keys: Sequence[str]) -> None:
         self._param_key_count = len(param_keys)
         self._type_index = {name: i for i, name in enumerate(api_types)}
         self._key_index = {name: i for i, name in enumerate(param_keys)}
-        self._memo: dict[str, tuple[int, tuple[int, ...]]] = {}
+        self._memo: dict[tuple, tuple[int, tuple[int, ...]]] = {}
 
     def batch(self, texts: Sequence[str], lines: Mapping[str, SidecarLine]) -> ApiTargets:
         """The targets for the batch's texts, in row order: the API type
@@ -70,16 +70,19 @@ class ApiTargetBuilder:
 
         A text no line of this batch renders (a granted keyword's text,
         ``Protection from white``, which another batch may hold as a card's
-        line) has no target in this batch. The memo holds lines' targets only:
-        read for a lineless text, or filled from one, it would make a step's
-        targets depend on which shards its preparer read before, and a run
-        differ by its worker count.
+        line) has no target in this batch. The memo holds lines' targets only,
+        keyed by what ``_read`` reads off the line, not by the text: one text
+        is many cards' lines with other scripts (``draw a card.`` as a spell
+        and as a sub-ability), and keyed by text, or read for a lineless text,
+        it would make a step's targets depend on which shards its preparer
+        read before, and a run differ by its worker count and across a resume.
         """
         if line is None:
             return -1, ()
-        cached = self._memo.get(text)
+        key = (line.script_api_type, line.script_param_keys, line.script_text)
+        cached = self._memo.get(key)
         if cached is None:
-            cached = self._memo[text] = self._read(line)
+            cached = self._memo[key] = self._read(line)
         return cached
 
     def _read(self, line: SidecarLine) -> tuple[int, tuple[int, ...]]:
