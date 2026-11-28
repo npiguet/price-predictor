@@ -214,8 +214,3 @@ class TestTheShippingCache:
         assert set(loaded.by_card) == {"Serra Angel"}
 
 
-def test_the_evaluation_files_go_beside_the_checkpoint_named_for_it(tmp_path):
-    from tests.unit.effects.configs import evaluation_config
-
-    config = evaluation_config(checkpoint=tmp_path / "arm" / "latest.pt")
-    assert config.output_dir == tmp_path / "arm" / "latest.evaluation"

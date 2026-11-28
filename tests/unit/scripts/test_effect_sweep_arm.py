@@ -13,9 +13,12 @@ VARIANTS = Path("variants")
 PROBE_SET = Path("probe-set")
 KEYWORDS = Path("keyword-definitions.json")
 WIN_RATES = Path("win-rates.json")
+CACHE = Path("output/effects/gen3/cache/run")
+REPORTS = Path("output/effects/gen3/reports/run")
 REQUIRED = {
     "--vocab-path": VOCAB, "--variant-scripts": VARIANTS, "--probe-set-dir": PROBE_SET,
     "--keyword-definitions": KEYWORDS, "--win-rates": WIN_RATES,
+    "--cache-dir": CACHE, "--reports-out": REPORTS,
 }
 
 
@@ -48,16 +51,17 @@ class TestPlan:
         assert command[-4:] == ["--e-dim", "128", "--withhold-keyword", "ward"]
         assert command[command.index("--model-output") + 1] == str(tmp_path / "a")
 
-    def test_every_output_lands_in_the_run_dir(self, tmp_path):
+    def test_the_checkpoint_stays_in_the_run_dir_and_derived_files_go_under_output(
+        self, tmp_path,
+    ):
         run_dir = tmp_path / "a"
         steps = _plan(["--run-dir", str(run_dir), "--corpus", "c", "--", "--e-dim", "64"])
         for step, command, _ in steps[1:]:
             assert command[command.index("--checkpoint") + 1] == str(run_dir / "latest.pt")
             assert command[command.index(
-                "--output-root" if step == "encode" else "--abilities-root") + 1] == str(
-                run_dir / "abilities")
+                "--output-root" if step == "encode" else "--abilities-root") + 1] == str(CACHE)
             if step.endswith("probes"):
-                assert command[command.index("--reports-dir") + 1] == str(run_dir / "reports")
+                assert command[command.index("--reports-dir") + 1] == str(REPORTS)
 
     def test_the_evaluation_reads_the_selection_set_the_arm_shares(self, tmp_path):
         sets = tmp_path / "sets"
@@ -65,21 +69,7 @@ class TestPlan:
             ["--run-dir", str(tmp_path / "a"), "--corpus", "c", "--probe-set-dir", str(sets)])}
         evaluate = steps["evaluate"]
         assert evaluate[evaluate.index("--reports-dir") + 1] == str(sets)
-        assert "--output" not in evaluate, "its pictures stay beside the checkpoint"
-
-    def test_the_cache_and_the_reports_can_leave_the_run_dir(self, tmp_path):
-        """The layout's places: the cache and the reports computed from a
-        checkpoint live under output/, not in the model's run directory."""
-        cache, reports = tmp_path / "cache" / "run", tmp_path / "reports" / "run"
-        steps = _plan(["--run-dir", str(tmp_path / "a"), "--corpus", "c",
-                       "--cache-dir", str(cache), "--reports-out", str(reports)])
-        for step, command, _ in steps[1:]:
-            assert command[command.index(
-                "--output-root" if step == "encode" else "--abilities-root") + 1] == str(cache)
-            if step.endswith("probes"):
-                assert command[command.index("--reports-dir") + 1] == str(reports)
-        evaluate = next(c for s, c, _ in steps if s == "evaluate")
-        assert evaluate[evaluate.index("--output") + 1] == str(reports / "evaluation")
+        assert evaluate[evaluate.index("--output") + 1] == str(REPORTS / "evaluation")
 
     def test_training_encoding_and_evaluation_read_the_variant_tree(self, tmp_path):
         steps = {s: c for s, c, _ in _plan(["--run-dir", str(tmp_path), "--corpus", "c"])}
@@ -174,6 +164,12 @@ class TestMain:
         assert code == 2
         assert "--from-step" in capsys.readouterr().err
 
+    def test_a_cache_directory_outside_output_is_refused(self, tmp_path, capsys):
+        argv = ["--run-dir", str(tmp_path / "a"), "--corpus", "c", "--cache-dir",
+                str(tmp_path / "a" / "abilities"), "--", "--e-dim", "64"]
+        assert _main(argv) == 2
+        assert "--cache-dir" in capsys.readouterr().err
+
     def test_training_needs_its_flags(self, tmp_path):
         assert _main(["--run-dir", str(tmp_path / "a"), "--corpus", "c"]) == 2
 
@@ -243,7 +239,8 @@ class TestResume:
             "python scripts/effect_sweep_arm.py --run-dir "
             f"{tmp_path} --corpus c --vocab-path {VOCAB} --variant-scripts {VARIANTS} "
             f"--probe-set-dir {PROBE_SET} --keyword-definitions {KEYWORDS} "
-            f"--win-rates {WIN_RATES} -- --e-dim 64",
+            f"--win-rates {WIN_RATES} --cache-dir {CACHE} --reports-out {REPORTS} "
+            "-- --e-dim 64",
         ]
         assert (manifest["status"], manifest["outcome"]) == ("finished", "exit 0")
 

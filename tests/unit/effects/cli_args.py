@@ -35,6 +35,7 @@ REQUIRED_FLAGS: dict[str, dict[str, str]] = {
     "evaluate-effect-model": {
         "--checkpoint": "latest.pt", "--abilities-root": "cache",
         "--win-rates": "rates.txt", "--reports-dir": "reports",
+        "--output": "evaluation",
     },
 }
 _COLLECTORS = ("collect-coverage", "collect-variants")

@@ -75,17 +75,18 @@ def test_an_explicit_variant_tree_or_none_recorded_is_kept():
 # ── where the report goes and where the selection set is read ────────────
 
 
-def test_the_pictures_go_beside_the_checkpoint_by_default(monkeypatch, tmp_path):
-    checkpoint = tmp_path / "run" / "latest.pt"
-    config = _config_from(["--checkpoint", str(checkpoint)], monkeypatch)
-    assert config.output is None
-    assert config.output_dir == tmp_path / "run" / "latest.evaluation"
+def test_output_is_required(capsys):
+    argv = ["evaluate-effect-model", "--checkpoint", "latest.pt", "--abilities-root", "cache",
+            "--win-rates", "rates.txt", "--reports-dir", "reports"]
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(argv)
+    assert "--output" in capsys.readouterr().err
 
 
 def test_output_names_the_report_directory(monkeypatch, tmp_path):
     report = tmp_path / "reports" / "2026-11-20-rule-mask-hard-evaluation"
     config = _config_from(["--output", str(report)], monkeypatch)
-    assert config.output_dir == report
+    assert config.output == report
 
 
 def test_reports_dir_names_where_the_selection_set_is_read(monkeypatch, tmp_path):
@@ -97,9 +98,6 @@ def test_the_run_directory_follows_output():
     from effects.infrastructure import cli
 
     spec = cli.RUN_MANIFESTS["evaluate-effect-model"]
-    default = build_parser().parse_args(
-        cli_args(["evaluate-effect-model", "--checkpoint", "models/effects/gen3/m/run/latest.pt"]))
-    assert spec.run_dir(default) == Path("models/effects/gen3/m/run/latest.evaluation")
     chosen = build_parser().parse_args(cli_args([
         "evaluate-effect-model", "--output", "output/effects/gen3/reports/run",
         "--reports-dir", "output/effects/gen3/reports/frozen",

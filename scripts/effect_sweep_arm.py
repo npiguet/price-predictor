@@ -6,6 +6,8 @@ Usage::
         --corpus <curated corpus> --vocab-path <vocabulary> \\
         --keyword-definitions <keyword table> --win-rates <win-rate table> \\
         --variant-scripts <variant tree> --probe-set-dir <selection-set directory> \\
+        --cache-dir output/effects/<gen>/cache/<run> \\
+        --reports-out output/effects/<gen>/reports/<run> \\
         -- <train-effect-model flags>
 
 ``--keyword-definitions`` goes to ``train-effect-model`` and ``--win-rates`` to
@@ -16,18 +18,24 @@ Everything after ``--`` goes to ``train-effect-model`` as given. The arm's run
 directory then holds:
 
 - ``latest.pt`` and the timestamped checkpoints;
-- ``abilities/``, the ability cache this checkpoint encoded, so one arm's
-  probes never read another arm's cache, unless ``--cache-dir`` names
-  another directory (the layout's ``output/effects/<gen>/cache/<run>/``);
-- ``reports/``, the embedding-probe and knowledge-probe report directories,
-  unless ``--reports-out`` names another (``output/effects/<gen>/reports/<run>/``),
-  which then holds the evaluation's pictures too, under ``evaluation/``;
 - ``resume.pt``, rewritten after every training epoch, which ``--resume``
   continues from when the training step was interrupted;
 - one log per step (``arm.log``, ``train.log``, ``encode.log``,
   ``evaluate.log``, ``probes-<script>.log``, ``knowledge-probes.log``), each
   opening with the exact command line that produced it and the commit it ran
   at. A rerun appends to a step's log under its own command line.
+
+Outside the run directory, under ``output/`` (the layout's places):
+
+- ``--cache-dir``, the ability cache this checkpoint encoded
+  (``output/effects/<gen>/cache/<run>/``), so one arm's probes never read
+  another arm's cache;
+- ``--reports-out``, the embedding-probe and knowledge-probe report
+  directories and the evaluation's pictures, under ``evaluation/``
+  (``output/effects/<gen>/reports/<run>/``).
+
+Both flags are required, and a path with no ``output`` directory in it is
+refused.
 
 The selection set is frozen once per curated corpus, before any arm trains,
 and shared by every arm, so it stays in ``output/effects/reports/``; the first
@@ -90,12 +98,10 @@ def plan(args: argparse.Namespace, train_args: list[str]) -> list[tuple[str, lis
     python = [sys.executable, "-u"]
     run_dir = args.run_dir
     checkpoint = str(run_dir / "latest.pt")
-    abilities = str(args.cache_dir or run_dir / "abilities")
-    reports = str(args.reports_out or run_dir / "reports")
+    abilities = str(args.cache_dir)
+    reports = str(args.reports_out)
     probe = ["--checkpoint", checkpoint, "--abilities-root", abilities]
-    # Beside the checkpoint unless the reports leave the run directory.
-    pictures = (["--output", str(args.reports_out / "evaluation")]
-                if args.reports_out is not None else [])
+    pictures = ["--output", str(args.reports_out / "evaluation")]
     # Without the variant tree a variant record resolves to no ability text in
     # training, encoding and evaluation alike, and nothing reports it.
     variants = ["--variant-scripts", str(args.variant_scripts)]
@@ -167,13 +173,13 @@ def parse_args(argv: list[str]) -> tuple[argparse.Namespace, list[str]]:
                         help="skip the steps before this one, e.g. after a crash")
     parser.add_argument("--probe-set-dir", type=Path, required=True,
                         help="where the shared selection set lives")
-    parser.add_argument("--cache-dir", type=Path, default=None,
-                        help="the ability cache's directory (default: abilities/ "
-                             "in --run-dir)")
-    parser.add_argument("--reports-out", type=Path, default=None,
+    parser.add_argument("--cache-dir", type=Path, required=True,
+                        help="the ability cache's directory, under output/ "
+                             "(output/effects/<gen>/cache/<run>)")
+    parser.add_argument("--reports-out", type=Path, required=True,
                         help="the probe reports' directory, and the evaluation's "
-                             "under evaluation/ (default: reports/ in --run-dir, the "
-                             "evaluation's pictures beside the checkpoint)")
+                             "under evaluation/, under output/ "
+                             "(output/effects/<gen>/reports/<run>)")
     parser.add_argument("--freeze-probe-set", action="store_true",
                         help="freeze the corpus's selection set before training "
                              "(first arm on a corpus)")
@@ -188,13 +194,31 @@ def _overwrites_trained_arm(args: argparse.Namespace) -> bool:
             and (args.run_dir / "latest.pt").exists())
 
 
+def _outside_output(args: argparse.Namespace) -> str | None:
+    """The refusal for a derived-file directory with no ``output`` in its path, or ``None``."""
+    for flag, path in (("--cache-dir", args.cache_dir), ("--reports-out", args.reports_out)):
+        if "output" not in Path(path).parts:
+            return f"{flag} {path} is not under output/ (artifact-layout)"
+    return None
+
+
+def _resume_refusal(args: argparse.Namespace) -> str | None:
+    """Why ``--resume`` cannot continue this arm, or ``None``."""
+    if not args.resume:
+        return None
+    if args.from_step != "train":
+        return "--resume continues the training step; drop --from-step"
+    if not (args.run_dir / "resume.pt").exists():
+        return f"{args.run_dir} holds no resume.pt to continue from"
+    return None
+
+
 def _refusal(args: argparse.Namespace, train_args: list[str]) -> str | None:
     """Why the arm cannot start with these arguments, or ``None``."""
     run_dir: Path = args.run_dir
-    if args.resume and args.from_step != "train":
-        return "--resume continues the training step; drop --from-step"
-    if args.resume and not (run_dir / "resume.pt").exists():
-        return f"{run_dir} holds no resume.pt to continue from"
+    early = _outside_output(args) or _resume_refusal(args)
+    if early is not None:
+        return early
     if _overwrites_trained_arm(args):
         return (f"{run_dir} already holds a trained arm; pick another --run-dir, "
                 "continue its training with --resume, or skip to a later step "

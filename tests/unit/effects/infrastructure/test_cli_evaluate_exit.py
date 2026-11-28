@@ -87,7 +87,7 @@ def _stub_everything_but_the_geometry(monkeypatch) -> None:
         return CheckResult(name, status, "detail", values)
 
     context = SimpleNamespace(
-        config=SimpleNamespace(abilities_root="abilities", output_dir="out",
+        config=SimpleNamespace(abilities_root="abilities", output="out",
                                win_rates="rates"),
         main=SimpleNamespace(provenance=SimpleNamespace(withheld_keyword="flying",
                                                         held_out_cards=())),

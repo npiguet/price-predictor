@@ -178,14 +178,6 @@ def _steered_catalogue(args: argparse.Namespace) -> Path | None:
     return CollectVariantsConfig.rules_dir if args.round is VariantRound.STEERED else None
 
 
-def _evaluation_dir(args: argparse.Namespace) -> Path:
-    """Where the evaluation's pictures go: ``--output``, else
-    ``<checkpoint stem>.evaluation/`` beside the checkpoint."""
-    from effects.application.evaluation_context import evaluation_dir
-
-    return evaluation_dir(args.checkpoint, args.output)
-
-
 def _corpus_variant_tree(args: argparse.Namespace) -> list[Path]:
     """The variant tree ``--variant-scripts`` names, else the one the corpus
     manifest records: what a trainer or an evaluation reads without a flag."""
@@ -274,7 +266,7 @@ RUN_MANIFESTS: ManifestTable = {
         "output_root", inputs=("checkpoint", *_SOURCE_TREES, _encoded_inputs),
     ),
     "evaluate-effect-model": Writes(
-        _evaluation_dir,
+        "output",
         inputs=(
             "checkpoint",
             lambda args: [path for _name, path in (args.baseline_checkpoints or [])],

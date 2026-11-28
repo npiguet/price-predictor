@@ -68,11 +68,10 @@ def _evaluate_effect_model_parser(subparsers) -> None:
         ),
     )
     parser.add_argument(
-        "--output", type=_optional_path, default=None,
+        "--output", type=Path, required=True,
         help=(
             "Directory the files the report names (the UMAP picture and its "
-            "table) are written to (default: <checkpoint stem>.evaluation/ "
-            "beside --checkpoint)"
+            "table) are written to: a run under output/effects/<gen>/reports/"
         ),
     )
 

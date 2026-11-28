@@ -144,7 +144,7 @@ class TestVariantCheckpointRefusals:
         monkeypatch.setattr(effect_model_store, "load_effect_checkpoint", lambda path: loaded)
         config = EvaluateEffectModelConfig(
             checkpoint=Path("main.pt"), abilities_root=Path("abilities"),
-            win_rates=Path("rates"), reports_dir=Path("reports"),
+            win_rates=Path("rates"), reports_dir=Path("reports"), output=Path("evaluation"),
             baseline_checkpoints={Baseline.IDENTITY: Path("identity.pt")},
         )
         main = SimpleNamespace(variant=Baseline.FULL, provenance=self._MAIN)
@@ -203,7 +203,8 @@ class TestTheTreesTheCheckpointRecorded:
         main = SimpleNamespace(cards_folders=(str(tree),))
         config = EvaluateEffectModelConfig(
             checkpoint=Path("main.pt"), abilities_root=Path("abilities"),
-            win_rates=Path("rates"), reports_dir=Path("reports"), cards_folders=flag,
+            win_rates=Path("rates"), reports_dir=Path("reports"),
+            output=Path("evaluation"), cards_folders=flag,
         )
         return with_checkpoint_defaults(config, main, manifest)
 

@@ -96,7 +96,7 @@ def run_breakdowns(context: EvaluationContext) -> list[CheckResult]:
         scored, games_by_text=games_by_text,
         withheld_keyword=context.main.provenance.withheld_keyword,
     )
-    table = context.config.output_dir / BREAKDOWNS_CSV
+    table = context.config.output / BREAKDOWNS_CSV
     rows = write_breakdowns_csv(table, checks)
     return [*checks, CheckResult(
         CheckName.BREAKDOWNS, CheckStatus.REPORTED,
@@ -271,7 +271,7 @@ def _geometry_checks(
         (CheckName.WARD_CANARY, lambda: check_ward(cached)),
         (CheckName.NEAREST_NEIGHBOUR,
          lambda: check_nearest_neighbours(cached, NEIGHBOUR_QUERIES)),
-        (CheckName.UMAP, lambda: check_umap(cached, context.config.output_dir)),
+        (CheckName.UMAP, lambda: check_umap(cached, context.config.output)),
         (CheckName.DECODABILITY, lambda: check_decodability(
             cached, Path(context.config.win_rates),
             held_out_cards=context.main.provenance.held_out_cards)),

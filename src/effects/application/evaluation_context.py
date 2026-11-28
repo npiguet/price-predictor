@@ -92,7 +92,7 @@ class EvaluateEffectModelConfig:
     #: ``--reports-dir``, as on ``train-effect-model``.
     reports_dir: Path = field(kw_only=True)
     #: ``--output``: the directory the files the report names are written to.
-    output: Path | None = None
+    output: Path = field(kw_only=True)
 
     @property
     def source_trees(self) -> SourceTrees:
@@ -101,21 +101,6 @@ class EvaluateEffectModelConfig:
 
         return SourceTrees.of(self.cards_folders, self.variant_scripts)
 
-    @property
-    def output_dir(self) -> Path:
-        """Where the files the report names are written: ``--output``, else
-        a directory beside ``--checkpoint`` named for it, since the report
-        itself is printed and two checkpoints in one directory must not
-        overwrite each other's."""
-        return evaluation_dir(self.checkpoint, self.output)
-
-
-def evaluation_dir(checkpoint: Path, output: Path | None) -> Path:
-    """``output``, else ``<checkpoint stem>.evaluation/`` beside ``checkpoint``."""
-    if output is not None:
-        return Path(output)
-    checkpoint = Path(checkpoint)
-    return checkpoint.parent / f"{checkpoint.stem}.evaluation"
 
 
 def _lacks_name_or_path(separator: str, name: str, path: str) -> bool:
