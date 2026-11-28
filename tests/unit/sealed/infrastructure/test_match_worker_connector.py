@@ -305,6 +305,18 @@ class TestMatchWorkerConnectorEffectRecords:
         assert f"-Deffect.records.dir={records}" in cmd
         assert "-Deffect.worker.index=3" in cmd
 
+    def test_allowing_a_degraded_engine_is_a_property_only_when_asked_for(
+        self, tmp_path, stub_classpath
+    ):
+        records = tmp_path / "records"
+        with patch("subprocess.Popen") as mock_popen:
+            default = self._cmd(tmp_path, mock_popen, WorkerRecords(directory=records))
+        with patch("subprocess.Popen") as mock_popen:
+            allowed = self._cmd(
+                tmp_path, mock_popen, WorkerRecords(directory=records, allow_degraded=True))
+        assert not any(arg.startswith("-Dworker.allow.degraded") for arg in default)
+        assert "-Dworker.allow.degraded=true" in allowed
+
     def test_the_lifetime_token_is_never_supplied_by_the_launcher(
         self, tmp_path, stub_classpath
     ):
@@ -466,6 +478,7 @@ class TestEveryPropertyTheWorkerReadsIsOneTheLauncherWrites:
                         directory=tmp_path / "records",
                         worker_index=4,
                         variant_scripts=tmp_path / "variants",
+                        allow_degraded=True,
                     ),
                     stop=WorkerStopProtocol(stop_file=tmp_path / "w.stop", recycle_seconds=600),
                     progress_file=tmp_path / "progress.txt",

@@ -101,6 +101,7 @@ class MatchOutcomeSupervisor:
         # Absent, nothing about this run changes: no shard is opened and the
         # two sealed corpora keep their exact format and content.
         self._effect_records_dir = effect_records_dir
+        self._allow_degraded = options.allow_degraded
         # Only meaningful alongside the shard directory; the worker falls back
         # to its own defaults for anything absent.
         self._collection_caps = collection_caps
@@ -373,6 +374,7 @@ class MatchOutcomeSupervisor:
                 # this cannot be what makes a restarted worker's ids distinct.
                 worker_index=worker_id,
                 collection_caps=self._worker_caps(),
+                allow_degraded=self._allow_degraded,
             ),
             stop=self._stop_protocol(worker_id),
             progress_file=self._progress_path,

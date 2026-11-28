@@ -109,6 +109,7 @@ class CollectorSupervisor:
         self._run_id = run.run_id
         self._caps = run.caps
         self._variant_scripts = run.variant_scripts
+        self._allow_degraded = run.allow_degraded
         self._connector = MatchWorkerConnector()
         self._pool: ForgeWorkerPool | None = None
         self._interrupted = False
@@ -194,6 +195,7 @@ class CollectorSupervisor:
                     worker_index=worker_id,
                     collection_caps=self._caps.as_system_properties(),
                     variant_scripts=self._variant_scripts,
+                    allow_degraded=self._allow_degraded,
                 ),
                 stop=WorkerStopProtocol(
                     stop_file=self._graceful.stop_file_for(worker_id),

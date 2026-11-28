@@ -7,6 +7,7 @@ import com.pricepredictor.connector.effects.HookFailures;
 import com.pricepredictor.connector.effects.PatchHooks;
 import com.pricepredictor.connector.json.Json;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -47,12 +48,14 @@ final class WorkerStatus {
     static final String LINE = "Effect records: status: ";
 
     private final String lifetime;
+    private final Engine engine;
     private final String hooks;
     private final String pinnedPreferences;
     private Counts printed;
 
     WorkerStatus(String lifetime, Engine engine, PinnedForgePreferences preferences) {
         this.lifetime = lifetime;
+        this.engine = engine;
         this.hooks = engine.json();
         this.pinnedPreferences = Json.object()
                 .value("mulligan_rule", preferences.mulliganRule())
@@ -86,6 +89,19 @@ final class WorkerStatus {
                     .value("connector_forge_commit", builds.connectorForgeCommit())
                     .render();
         }
+    }
+
+    /**
+     * What this JVM's engine lacks of the effect-record hooks: its mode when
+     * not {@code patched}, then each gap; empty when it is whole.
+     */
+    List<String> shortfall() {
+        List<String> lacks = new ArrayList<>();
+        if (engine.mode() != AttributionMode.PATCHED) {
+            lacks.add("mode " + engine.mode().wireName() + " (no effect-record hooks)");
+        }
+        lacks.addAll(engine.gaps());
+        return lacks;
     }
 
     /** Print the line, whatever the counts: the worker's start-up. */

@@ -43,6 +43,7 @@ from effects.domain.coverage import (
     deck_weights,
     rank_by_consult,
 )
+from price_predictor.infrastructure.run_manifest import refused_run_ids
 from sealed.infrastructure.effect_collection_flags import positive_int
 
 if TYPE_CHECKING:
@@ -113,10 +114,22 @@ def count_from_error(effect_records: Path, count_from: tuple[Path, ...]) -> str 
             f"--count-from {directories[index]} overlaps {first} "
             f"{directories[other_index]}: their shards would count twice"
         )
-    return next((
+    missing = next((
         f"--count-from {directory}: no such directory"
         for directory in count_from if not Path(directory).is_dir()
     ), None)
+    return missing or next(filter(None, map(_refused_run_error, count_from)), None)
+
+
+def _refused_run_error(directory: Path) -> str | None:
+    """Why ``--count-from directory`` would credit a run that stopped for its
+    workers' engine, or None: its shards came from an engine judged unfit."""
+    refused = refused_run_ids(directory)
+    if not refused:
+        return None
+    run_id, reason = next(iter(refused.items()))
+    return (f"--count-from {directory}: run {run_id} there stopped for its workers' "
+            f"engine ({reason}); move its shards out of the directory to count the rest")
 
 
 def _first_overlap(directories: list[Path]) -> tuple[int, int] | None:

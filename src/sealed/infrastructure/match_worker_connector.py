@@ -103,6 +103,9 @@ class WorkerRecords:
             ``effects.domain.collection_caps.as_system_properties``. Like
             ``worker_index``, passed only alongside ``directory``; the worker
             falls back to its own defaults for anything absent.
+        allow_degraded: Whether the run goes on over an engine short of the
+            effect-record hooks (``--allow-degraded``): the worker refuses to
+            start on one unless it is set (``-Dworker.allow.degraded``).
         variant_scripts: When given, a directory of perturbed Forge scripts to
             stage into Forge's custom-cards directory before the card database
             loads (``-Deffect.variant.scripts``). Staging also registers every
@@ -117,6 +120,7 @@ class WorkerRecords:
     worker_index: int = 0
     collection_caps: Mapping[str, object] | None = None
     variant_scripts: Path | None = None
+    allow_degraded: bool = False
 
     def put_records(self, properties: dict[str, str]) -> None:
         """Add the records directory, the slot and the caps."""
@@ -124,6 +128,8 @@ class WorkerRecords:
             return
         properties["effect.records.dir"] = str(self.directory)
         properties["effect.worker.index"] = str(self.worker_index)
+        if self.allow_degraded:
+            properties["worker.allow.degraded"] = "true"
         for key, value in (self.collection_caps or {}).items():
             properties[key] = str(value)
 

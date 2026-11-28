@@ -205,8 +205,11 @@ class WorkerLogReport:
         return self._scan.directed_fork_tally()
 
     def manifest_fields(self) -> dict:
-        """The totals as ``run.json`` records them."""
+        """The totals as ``run.json`` records them; ``engine_refusal``, why
+        the run stopped for its workers' engine, only when it did."""
+        refused = {"engine_refusal": self.engine_refusal} if self.engine_refusal else {}
         return {
+            **refused,
             "worker_failures": self.totals.as_dict(),
             "worker_failure_examples": dict(self.totals.examples),
             "hook_failures": self.hook_failures(),

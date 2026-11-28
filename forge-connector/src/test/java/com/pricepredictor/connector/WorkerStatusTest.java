@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.jar.JarFile;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -83,6 +84,24 @@ class WorkerStatusTest {
                 "performance_mode", false, "ui_language", "en-US",
                 "load_nonlegal_cards", true, "load_unknown_cards", true),
                 FlatJson.parse(members.get("pinned_preferences")));
+    }
+
+    /**
+     * A worker on an engine short of its hooks refuses before it plays a game
+     * or writes a record, unless the supervisor passed {@code --allow-degraded}
+     * (the property), and a run collecting no records has no shard to protect.
+     */
+    @Test
+    void aWorkerOnAShortEngineRefusesBeforeItWritesUnlessDegradedIsAllowed() {
+        WorkerStatus short_ = status(List.of("hook X is absent"));
+        WorkerStatus whole = status(List.of());
+
+        ToolMain.Exit exit = assertThrows(ToolMain.Exit.class,
+                () -> MatchWorkerMain.requireWholeEngine(true, false, short_));
+        assertEquals(ExitCode.BAD_CONFIG, exit.code());
+        assertDoesNotThrow(() -> MatchWorkerMain.requireWholeEngine(true, true, short_));
+        assertDoesNotThrow(() -> MatchWorkerMain.requireWholeEngine(false, false, short_));
+        assertDoesNotThrow(() -> MatchWorkerMain.requireWholeEngine(true, false, whole));
     }
 
     @Test

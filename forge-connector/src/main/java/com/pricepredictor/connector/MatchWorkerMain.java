@@ -92,6 +92,8 @@ public class MatchWorkerMain {
     static final String SIDE_B_DECKS_WEIGHT = "side.b.decks.weight";
     static final String DECKS_ONLY = "sealed.decks.only";
     static final String EFFECT_WORKER_INDEX = "effect.worker.index";
+    /** Set by the supervisor under {@code --allow-degraded}: records are written on a short engine. */
+    static final String ALLOW_DEGRADED = "worker.allow.degraded";
     static final String PROGRESS_FILE = "sealed.progress.file";
     static final String EFFECT_VARIANT_SCRIPTS = "effect.variant.scripts";
 
@@ -283,6 +285,7 @@ public class MatchWorkerMain {
         // engine's own; printed before the first match, whatever its counts.
         WorkerStatus status = WorkerStatus.ofThisJvm(config.workerLifetime());
         status.atStartup();
+        requireWholeEngine(config.collectsEffectRecords(), WorkerProperties.flag(ALLOW_DEGRADED), status);
         // A stop file already there, or a recycle time already past, stops
         // the worker before its first match, once Forge is initialised.
         WorkerStop stop = config.stop();
@@ -359,6 +362,24 @@ public class MatchWorkerMain {
                 System.err.println("Directed forks: " + rule
                         + " is not registered in forge-connector; it takes no fork");
             }
+        }
+    }
+
+    /**
+     * Refuse to go on, before a game is played or a record written, when a
+     * run collecting effect records meets an engine short of its hooks: the
+     * supervisor stops such a run only at its next scan, and every game the
+     * workers finish meanwhile would land in the shard under a mode that
+     * claims more than the engine attributed.
+     *
+     * @throws ToolMain.Exit with {@link ExitCode#BAD_CONFIG}, the shortfall named
+     */
+    static void requireWholeEngine(boolean collectsRecords, boolean allowDegraded, WorkerStatus status) {
+        List<String> shortfall = status.shortfall();
+        if (collectsRecords && !allowDegraded && !shortfall.isEmpty()) {
+            throw ToolMain.badConfig("the engine lacks what the effect-record hooks need: "
+                    + String.join("; ", shortfall)
+                    + " (the collector's --allow-degraded collects anyway)");
         }
     }
 

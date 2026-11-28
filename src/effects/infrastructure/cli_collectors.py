@@ -245,6 +245,7 @@ def continues_error(config: Any) -> str | None:
     """
     from effects.domain.variant_rounds import VariantRound
     from effects.infrastructure.shard_io import iter_shards
+    from price_predictor.infrastructure.run_manifest import refused_run_ids
 
     continues = getattr(config, "continues", ())
     if not continues:
@@ -255,9 +256,13 @@ def continues_error(config: Any) -> str | None:
             "and start a new steered run"
         )
     names = [shard.name for shard in iter_shards(config.effect_records)]
+    refused = refused_run_ids(config.effect_records)
     for run_id in continues:
         if not any(name.startswith(f"{run_id}.") for name in names):
             return f"--continues {run_id}: no shard of that run under {config.effect_records}"
+        if run_id in refused:
+            return (f"--continues {run_id}: that run stopped for its workers' engine "
+                    f"({refused[run_id]}); its shards are not resumed")
     return None
 
 

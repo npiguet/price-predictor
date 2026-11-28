@@ -423,6 +423,23 @@ def annotate_run(run_dir: PathLike, **fields: Any) -> bool:
     return False
 
 
+def refused_run_ids(run_dir: PathLike) -> dict[str, str]:
+    """The runs of ``run_dir`` that stopped for their workers' engine, each
+    run id with the reason ``run.json`` kept (``engine_refusal``); none when
+    the manifest is absent or unreadable. Their shards were written by workers
+    on an engine the run judged unfit, so a later run must not credit them."""
+    try:
+        document = json.loads((Path(run_dir) / MANIFEST_NAME).read_text(encoding="utf-8"))
+        invocations = document.get("invocations", [])
+    except (OSError, ValueError, AttributeError):
+        return {}
+    return {
+        str(entry["run_id"]): str(entry["engine_refusal"])
+        for entry in invocations
+        if isinstance(entry, dict) and entry.get("run_id") and entry.get("engine_refusal")
+    }
+
+
 def run_recorded(
     run_dir: PathLike, body: Callable[[], int | None], recording: RunCommand,
 ) -> int | None:
