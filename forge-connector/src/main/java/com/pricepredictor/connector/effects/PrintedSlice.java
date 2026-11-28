@@ -149,6 +149,12 @@ final class PrintedSlice {
      * keyed past every printed line, and its card slot flags it granted. A
      * line a layer-6 change granted is in that assembly and is not one of
      * these.
+     *
+     * <p>Such a trait stands in its state's live slice. A copy's copied
+     * trait does not: Forge's copy of a trait keeps the copied card's state,
+     * whose lists hold the copied card's own traits, and a type change on
+     * the copied card (changeling, an animation) attached none of the
+     * copy's.
      */
     static boolean addedByTypeChange(CardTraitBase trait) {
         if (trait == null || trait.getKeyword() != null) return false;
@@ -156,7 +162,12 @@ final class PrintedSlice {
         TraitKind kind = TraitKind.of(trait);
         List<? extends CardTraitBase> assembled = state == null || kind == null ? null
                 : printedAssembly(state, kind);
-        return assembled != null && indexIn(assembled, trait) < 0;
+        return assembled != null && indexIn(assembled, trait) < 0 && standsLive(state, kind, trait);
+    }
+
+    /** Whether {@code trait} is in its state's live {@code kind} slice. */
+    private static boolean standsLive(CardState state, TraitKind kind, CardTraitBase trait) {
+        return indexIn(kind.slice(state), trait) >= 0;
     }
 
     /**
