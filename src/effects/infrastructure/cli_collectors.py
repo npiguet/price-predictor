@@ -317,6 +317,7 @@ def _collector_runner(command: str, config_type: type, module: str) -> Callable:
         CollectorRefusal: 1, _LAYOUT_REFUSED: 1, UnacceptedGenerationError: 1,
         "price_predictor.infrastructure.forge_worker_pool.WorkerStartError": 1,
         "price_predictor.domain.worker_status.WorkerEngineRefused": 1,
+        "effects.application.steered_variants.SteeredRoundStalled": 1,
     })
     def run(args: argparse.Namespace) -> int:
         error = _flag_error(args)

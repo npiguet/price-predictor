@@ -428,11 +428,21 @@ def collect_steered(config: CollectVariantsConfig, sources: list[Path]) -> int:
                 detected=detected, units=units, supervisor=supervisor, games=games,
                 ruled=_run_rule_counter(config, supervisor.run_id),
             ))
+            if outcome is SteerOutcome.NO_VARIANT:
+                raise SteeredRoundStalled(
+                    "the steered round stopped with short pairs left: no variant could "
+                    "be made for any of them"
+                )
             if outcome is not SteerOutcome.PLAYED:
-                return outcome.exit_code
+                return 0
         return finish(config, units, games, interrupted=supervisor.interrupted)
     finally:
         unstage_variants()
+
+
+class SteeredRoundStalled(Exception):
+    """A steered round with short pairs made no variant for any of them: the
+    command exits 1 with this message as its reason."""
 
 
 class SteerOutcome(Enum):
@@ -443,10 +453,6 @@ class SteerOutcome(Enum):
     NOTHING_SHORT = "nothing short"
     #: Short pairs, and no variant could be made for any of them.
     NO_VARIANT = "no variant"
-
-    @property
-    def exit_code(self) -> int:
-        return 1 if self is SteerOutcome.NO_VARIANT else 0
 
 
 @dataclass(frozen=True)

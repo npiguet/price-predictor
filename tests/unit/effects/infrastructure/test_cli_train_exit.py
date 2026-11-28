@@ -41,6 +41,23 @@ class TestEmptyHoldoutIsAnExitCodeNotATraceback:
         assert "card-disjoint stratum holds no records" in caplog.text
 
 
+class TestAConfigRefusalNamesItsReasonInRunJson:
+    def test_the_config_error_is_kept_for_the_manifest(self, monkeypatch):
+        import argparse
+
+        from effects.infrastructure import cli, cli_train_effect_model
+        from price_predictor.infrastructure.cli_run_manifest import REFUSAL_DEST
+
+        def refuse(cls, args):
+            raise ValueError("encoder d_model 250 is not divisible by 4 heads")
+
+        monkeypatch.setattr(cli_train_effect_model, "config_from_args", refuse)
+        args = argparse.Namespace()
+
+        assert cli.run_train_effect_model(args) == 1
+        assert getattr(args, REFUSAL_DEST) == "encoder d_model 250 is not divisible by 4 heads"
+
+
 # ── the gen-3 flags and startup checks (contracts/cli.md) ──────────
 
 

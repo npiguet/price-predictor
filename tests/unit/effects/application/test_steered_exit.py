@@ -1,14 +1,16 @@
 """The steered round's exit code when it plays nothing (contracts/cli.md,
 ``collect-variants``: 0 when every unit was already done, 1 when units remain
-that no deck could hold)."""
+that no deck could hold), and the reason a stalled round is refused with."""
 
 from __future__ import annotations
 
 from unittest.mock import MagicMock
 
+import pytest
+
 from effects.application import steered_variants
 from effects.application.collect_variants import CollectVariantsConfig, VariantRound
-from effects.application.steered_variants import SteerOutcome, collect_steered
+from effects.application.steered_variants import SteeredRoundStalled, SteerOutcome, collect_steered
 from tests.unit.effects.application.test_steered_variants import _steer, world  # noqa: F401
 
 
@@ -43,10 +45,18 @@ def _exit_of(outcome, monkeypatch, tmp_path, world_):  # noqa: F811
     return collect_steered(config, [])
 
 
-def test_a_round_with_short_pairs_and_no_variant_exits_one(
+def test_a_round_with_short_pairs_and_no_variant_is_refused_with_its_reason(
     world, monkeypatch, tmp_path, fake_supervisor,  # noqa: F811
 ):
-    assert _exit_of(SteerOutcome.NO_VARIANT, monkeypatch, tmp_path, world) == 1
+    with pytest.raises(SteeredRoundStalled, match="no variant could be made"):
+        _exit_of(SteerOutcome.NO_VARIANT, monkeypatch, tmp_path, world)
+
+
+def test_the_collectors_exit_one_on_a_stalled_steered_round_and_keep_the_reason():
+    from effects.infrastructure.cli_collectors import run_collect_variants
+
+    assert run_collect_variants.exit_codes[
+        "effects.application.steered_variants.SteeredRoundStalled"] == 1
 
 
 def test_a_round_with_nothing_short_exits_zero(

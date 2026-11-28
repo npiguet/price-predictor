@@ -29,6 +29,7 @@ from effects.infrastructure.cli_common import (
     config_from_args,
     exits_with,
 )
+from price_predictor.infrastructure.cli_run_manifest import REFUSAL_DEST
 
 logger = logging.getLogger(__name__)
 
@@ -93,5 +94,6 @@ def run_train_effect_model(args: argparse.Namespace) -> int:
         # An encoder shape the config refuses; a ValueError out of training
         # itself is an invariant and keeps its traceback.
         logger.error("%s", exc)
+        setattr(args, REFUSAL_DEST, str(exc))
         return 1
     return train(config)
