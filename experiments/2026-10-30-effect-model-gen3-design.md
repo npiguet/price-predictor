@@ -657,11 +657,21 @@ files would need an interpreter in both Java and Python for a handful of rules. 
 detector to Java would write each detector twice and let the two copies drift apart.
 
 **Each rule forks at most once per game, at a boundary drawn at random.** At a boundary where a
-rule's precondition holds, the fork is taken with a fixed probability, drawn from a seed per game.
-A common precondition holds at many boundaries of one game. Forking at the first match would spend
-the budget in the opening turns, so fork records would show mostly early boards. When several rules
-match at one boundary, the rule with the fewest directed forks so far goes first. Trying rules in a
-fixed order would let the earliest-matching rule take every fork and starve the others.
+rule's precondition holds, the fork is taken with that rule's own probability, drawn from a seed
+per game. A common precondition holds at many boundaries of one game. Forking at the first match
+would spend the budget in the opening turns, so fork records would show mostly early boards.
+
+**A rule's fork probability follows how many records its rarer side still needs.** A rule has two
+sides: records in which its effect happens, and near misses in which it does not. Each side needs
+the same number of records, 100 by default. The probability is 1 while either side has no record,
+and 0 once both sides have that number. In between it is the share of that number the shorter side
+still lacks, and never less than 0.05. The collector recomputes every rule's probability from the
+forks it has kept as the run goes on. One probability for every rule would spend as many forks on a
+rule already well covered as on a rule with no record at all.
+
+**When several rules match at one boundary, the rule with the highest probability goes first.** The
+per-game budget therefore goes to the rule that needs records most. Trying rules in a fixed order
+would let the earliest-matching rule take every fork and starve the others.
 
 **Directed forks go to the rules gen-2's corpus shows rarely or on one side only.** The per-rule
 counts over gen-2's corpus pick them. A rule is enabled when gen-2 holds fewer than 100 records in
@@ -713,6 +723,21 @@ is a flag on the line it was cast with, and a modal spell's choice a flag on the
 Temporary grants become lines as well, with a keyword read through its reminder text. Their own
 flag keeps them apart from printed lines, which the gate-2 keyword test needs, since it strips a
 keyword from the channel that carries it.
+
+**A variant card is read as its script, never as its printed text.** A variant card is a real card
+whose script has one parameter changed, such as a protection quality or a damage amount, played in
+real games to collect the side of a rule the real cards rarely show. Its printed text still states
+the original card's numbers, so that text is false of the card being played. The model reads each
+of its lines as the line's Forge script, the `Key$ value` text a card file holds, tokenized with the
+same vocabulary as the prose. Every free-text parameter of the script, such as `SpellDescription$`
+and `TgtPrompt$`, is dropped from what the model reads, because those parameters also state the
+original card's numbers.
+
+**A library card below the top of its library gets no card slot.** The snapshot holds such a card
+only because the record's own events draw, mill or search for it. A slot for it would show the
+model the very card the outcome is about, so the input would carry part of the answer. The top card
+keeps its slot. What happened to a card below it stays in the outputs that count it: its player's
+`cards_drawn` and `cards_milled`, and `library_events`.
 
 **A link between two objects is a typed relation between their slots, not a flag on one end.**
 What an Aura is attached to, what an attacker attacks, what a spell targets and what a permanent
@@ -1815,7 +1840,7 @@ field's shape and the rules it serves.
 | edges (9) | attached to, attacks, targets, source of a stack object, soulbond pair, a battle's protector, exiled with, merged with, same name |
 | player slot (5) | speed, city's blessing, rad counters, monarch, initiative |
 | global slot (1) | day or night |
-| command-zone and library card slots (3) | floating effects, dungeons, library cards an effect touches |
+| command-zone and library card slots (3) | floating effects, dungeons, the top card of a library an effect touches |
 | acting-ability slot (1) | die rolls and coin flips, taken as given |
 
 **Seven inputs need no new collection.** Subtypes, whether a card is a copy, whether it is a token,
