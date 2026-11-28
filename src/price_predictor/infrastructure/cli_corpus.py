@@ -238,14 +238,20 @@ _UNTOUCHED_EXIT = 2
 
 def _converted(args: argparse.Namespace, convert: Callable[[], int]) -> int:
     """Run ``convert`` and keep, in this invocation's ``run.json`` entry, the
-    conversion it left (``converted_provenance``): the Forge checkout's commit
-    as it stood at the start and the sidecars' digest once it finished whole,
+    conversion it left (``converted_provenance``): the commit of the Forge
+    checkout holding ``--cards-path`` as it stood at the start, the sidecars'
+    digest and the connector's key-code digest once it finished whole,
     ``null`` when it may have changed the trees without finishing (a failed
-    script, a crash, Ctrl-C), nothing when it refused before touching them."""
-    from price_predictor.infrastructure.converted_provenance import forge_checkout
-    from price_predictor.infrastructure.forge_classpath import forge_dir
+    script, a crash, Ctrl-C), nothing when it refused before touching them
+    (two checkouts included)."""
+    from price_predictor.domain.converted_provenance import ConversionRefused
+    from price_predictor.infrastructure.converted_provenance import scripts_checkout
 
-    commit, dirty = forge_checkout(forge_dir())
+    try:
+        commit, dirty = scripts_checkout(Path(args.cards_path), Path(args.tokens_path))
+    except ConversionRefused as refusal:
+        logger.error("%s", refusal)
+        return _UNTOUCHED_EXIT
     try:
         code = convert()
     except KeyboardInterrupt:
@@ -266,7 +272,22 @@ def _conversion_record(args: argparse.Namespace, commit: str | None, dirty: bool
     )
 
     roots = {CARD_TREE: Path(args.output_path), TOKEN_TREE: Path(args.tokens_output_path)}
-    return {"forge_commit": commit, "forge_dirty": dirty, "sidecar_digest": sidecar_digest(roots)}
+    return {
+        "forge_commit": commit, "forge_dirty": dirty, "sidecar_digest": sidecar_digest(roots),
+        "connector_digest": _connector_digest(),
+    }
+
+
+def _connector_digest() -> str:
+    """The connector JAR's key-code digest, empty when no JAR is built."""
+    from price_predictor.domain.converted_provenance import ConversionRefused
+    from price_predictor.infrastructure.converted_provenance import connector_digest
+    from price_predictor.infrastructure.forge_classpath import resolve_connector_jar
+
+    try:
+        return connector_digest(resolve_connector_jar())
+    except (FileNotFoundError, ConversionRefused):
+        return ""
 
 
 def _record_conversion(args: argparse.Namespace, record: dict | None) -> None:

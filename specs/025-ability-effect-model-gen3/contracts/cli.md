@@ -533,7 +533,7 @@ workers that print no status line:
 
 | Exit of `ConvertMain` | `conversion` |
 |---|---|
-| 0 | `{"forge_commit", "forge_dirty", "sidecar_digest"}`: the `../forge` checkout's full HEAD read before the JVM starts, whether it has uncommitted changes to tracked files, and the sha256 over every sidecar of both trees (tree, relative path and size per sidecar, sorted; `converted_provenance.sidecar_digest`, the digest `build-corpus` writes as `sidecar_digest`) |
+| 0 | `{"forge_commit", "forge_dirty", "sidecar_digest", "connector_digest"}`: the full HEAD of the Forge checkout holding `--cards-path` and `--tokens-path` read before the JVM starts (the paths sitting in two checkouts is refused as a bad configuration, exit 2), whether it has uncommitted changes to tracked files, and the sha256 over every sidecar of both trees (tree, relative path and size per sidecar, sorted; `converted_provenance.sidecar_digest`, the digest `build-corpus` writes as `sidecar_digest`), and the sha256 over the name and CRC of the connector JAR's key-code classes (`converted_provenance.connector_digest`: `ProvenanceKey`, `AbilityId`, `ProvenanceRecorder`, `ProvenanceResolver`, `ProvenanceSidecar`, `TraitKind`, `TraitScript`, `TraitSignatures`, `CopiedTraits`, `GrantedTraits`, `BatchConverter`, `FaceParser`, `ConvertMain` and their nested classes), empty when no JAR is built |
 | 2 (refused before touching either tree) | absent |
 | any other, or Ctrl-C | `null`: the trees may have changed and the conversion is not whole |
 
@@ -550,14 +550,15 @@ The connector build writes the `../forge` checkout's HEAD into the fat JAR's man
   when the latest is `null` (`<run.json>: the last convert into this tree did not finish whole, …; reconvert it with --replace`)
   or names no full commit, when the trees come from two conversions, when the JAR's manifest
   names no `Forge-Commit` (`rebuild the connector: its JAR <jar> names no Forge commit in its manifest, …; mvn -f forge-connector/pom.xml install -DskipTests`),
-  when the two commits differ, and when the Forge checkout the workers read scripts from (`../forge`) is at another commit than the JAR's or is no git checkout:
+  when the two commits differ, when the conversion records a `connector_digest` and the JAR's differs
+  (`the converted tree was converted by connector key code <digest>, but the connector JAR <jar> has <digest>: …`; a conversion recorded without one is not compared), and when the Forge checkout the workers read scripts from (`../forge`) is at another commit than the JAR's or is no git checkout:
   `the converted tree was converted at Forge <conversion commit>, but the connector was built at Forge <JAR commit>: the records' provenance keys would join against another conversion's lines (converted tree <run>, connector JAR <jar>). Reconvert the tree at the connector's commit, or install Forge at the conversion's commit and rebuild the connector`.
     `the Forge checkout is at <checkout commit>, but the connector was built at Forge <JAR commit>: the workers would play card scripts another commit wrote than the ones the keys join against (checkout <path>, connector JAR <jar>). Check out the connector's commit, or reinstall Forge and rebuild the connector`;
   `the Forge directory <path> is no git checkout, so the card scripts the workers read name no commit (connector JAR <jar>, built at Forge <JAR commit>); point ../forge at a checkout at the connector's commit`.
   The collectors prefix the message with the command's name.
 - A conversion with `forge_dirty` true, and a checkout with uncommitted changes to tracked files, are collected against, with a warning.
 - The running command's `run.json` entry records `conversion`: `{"run", "forge_commit",
-  "forge_dirty", "sidecar_digest", "checkout_dirty"}`, `run` the conversion's run directory, `checkout_dirty` whether the checkout is dirty.
+  "forge_dirty", "sidecar_digest", "checkout_dirty", "connector_digest"}`, `run` the conversion's run directory, `checkout_dirty` whether the checkout is dirty.
 
 A plain `match-outcomes` (no `--effect-records`) writes no keyed record and reads no conversion.
 

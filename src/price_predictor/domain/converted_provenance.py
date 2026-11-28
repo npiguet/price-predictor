@@ -3,11 +3,13 @@
 An effect record names its abilities by provenance keys, which join against
 the sidecars of the converted tree the collection played over, by trait
 numbers the Forge scripts and engine decide. ``convert`` records in its
-``run.json`` the Forge commit it converted at and a digest of the sidecars it
-wrote (:data:`CONVERSION_MEMBER`, one per invocation that changed the tree);
-every collecting command reads that record from the tree it is given and
-refuses a connector JAR built against another Forge commit, so a shard is
-never collected against keys of another conversion.
+``run.json`` the Forge commit it converted at, a digest of the sidecars it
+wrote and a digest of the connector's key code (:data:`CONVERSION_MEMBER`, one
+per invocation that changed the tree); every collecting command reads that
+record from the tree it is given and refuses a connector JAR built against
+another Forge commit or whose key code differs, so a shard is never collected
+against keys of another conversion. A record without the connector's digest
+(a conversion made before it was recorded) is not compared on it.
 """
 
 from __future__ import annotations
@@ -19,8 +21,8 @@ from pathlib import Path
 from typing import Any
 
 #: The invocation member of the convert's ``run.json`` holding its record:
-#: ``{"forge_commit", "forge_dirty", "sidecar_digest"}`` once it finished
-#: whole, ``null`` once it may have changed the tree without finishing.
+#: ``{"forge_commit", "forge_dirty", "sidecar_digest", "connector_digest"}``
+#: once it finished whole, ``null`` once it may have changed the tree without finishing.
 CONVERSION_MEMBER = "conversion"
 #: The connector JAR's manifest attribute naming the Forge commit it was built at.
 MANIFEST_COMMIT_ATTRIBUTE = "Forge-Commit"
@@ -55,6 +57,9 @@ class Conversion:
     #: uncommitted changes to tracked files (set when a collection starts; a
     #: conversion read from ``run.json`` has not been checked against one).
     checkout_dirty: bool = False
+    #: The digest of the connector's key code the conversion ran with; empty
+    #: for a conversion recorded without one, which is not compared on it.
+    connector_digest: str = ""
 
     @property
     def run(self) -> Path:
@@ -67,6 +72,7 @@ class Conversion:
             "run": self.run.as_posix(), "forge_commit": self.forge_commit,
             "forge_dirty": self.forge_dirty, "sidecar_digest": self.sidecar_digest,
             "checkout_dirty": self.checkout_dirty,
+            "connector_digest": self.connector_digest,
         }
 
 
@@ -101,6 +107,7 @@ def _conversion(record: Any, manifest: Path) -> Conversion:
         manifest=manifest, forge_commit=commit,
         forge_dirty=bool(record.get("forge_dirty")),
         sidecar_digest=str(record.get("sidecar_digest") or ""),
+        connector_digest=str(record.get("connector_digest") or ""),
     )
 
 
@@ -132,6 +139,19 @@ def require_same_commit(conversion: Conversion, jar_commit: str, jar: Path) -> N
             f"{conversion.run}, connector JAR {jar}). Reconvert the tree at the "
             "connector's commit, or install Forge at the conversion's commit "
             "and rebuild the connector"
+        )
+
+
+def require_same_connector_code(conversion: Conversion, jar_digest: str, jar: Path) -> None:
+    """Refuse a connector whose key code differs from the one that made
+    ``conversion``'s sidecars; a conversion recorded without a digest passes."""
+    if conversion.connector_digest and conversion.connector_digest != jar_digest:
+        raise ConversionRefused(
+            f"the converted tree was converted by connector key code "
+            f"{conversion.connector_digest[:12]}, but the connector JAR {jar} has "
+            f"{jar_digest[:12]}: the records' provenance keys would join against "
+            "another conversion's lines. Reconvert the tree with this connector, or "
+            "rebuild the connector from the conversion's sources"
         )
 
 
@@ -169,13 +189,19 @@ def recorded_conversions(document: Mapping[str, Any], manifest: Path) -> list[Co
     ]
 
 
+def _same_connector(recorded: Conversion, wanted: Conversion) -> bool:
+    return not (recorded.connector_digest and wanted.connector_digest) or (
+        recorded.connector_digest == wanted.connector_digest)
+
+
 def require_same_conversion(recorded: Conversion, wanted: Conversion) -> None:
     """Refuse records collected against another conversion than ``wanted``'s:
     one that differs in Forge commit or sidecar digest keyed its records to
-    other lines than ``wanted``'s tree holds."""
+    other lines than ``wanted``'s tree holds. The connector digests are
+    compared when both conversions carry one."""
     if (recorded.forge_commit, recorded.sidecar_digest) == (
         wanted.forge_commit, wanted.sidecar_digest,
-    ):
+    ) and _same_connector(recorded, wanted):
         return
     # Both conversions first, and tersely: run.json's outcome keeps a message's
     # first 300 characters, and each conversion is 104 of them.

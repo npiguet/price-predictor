@@ -13,6 +13,7 @@ import pytest
 
 from price_predictor.infrastructure import (
     cli,
+    cli_corpus,
     converted_provenance,
     forge_classpath,
     jvm_processes,
@@ -22,6 +23,7 @@ from price_predictor.infrastructure.cli_run_manifest import dispatch, tag_subcom
 from price_predictor.infrastructure.converted_provenance import sidecar_digest
 
 COMMIT = "c" * 40
+CONNECTOR = "k" * 64
 
 
 @pytest.fixture
@@ -46,7 +48,8 @@ def jvm(monkeypatch) -> dict:
         lambda **kw: ["java", kw["main_class"], *kw["main_args"]],
     )
     monkeypatch.setattr(subprocess, "run", run)
-    monkeypatch.setattr(converted_provenance, "forge_checkout", lambda _dir: (COMMIT, True))
+    monkeypatch.setattr(converted_provenance, "scripts_checkout", lambda *_paths: (COMMIT, True))
+    monkeypatch.setattr(cli_corpus, "_connector_digest", lambda: CONNECTOR)
     monkeypatch.setattr(
         run_manifest, "read_commits",
         lambda *_args, **_kw: {"repo": "abc1234", "forge": "ccccccc", "dirty": True},
@@ -81,6 +84,7 @@ def test_a_whole_conversion_records_its_commit_and_digest(jvm, tmp_path):
         "sidecar_digest": sidecar_digest({
             "cardsfolder": root / "cardsfolder", "tokenscripts": root / "tokenscripts",
         }),
+        "connector_digest": CONNECTOR,
     }
 
 

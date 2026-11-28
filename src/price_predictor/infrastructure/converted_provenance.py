@@ -23,6 +23,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 import zipfile
 from collections.abc import Iterable, Mapping
 from dataclasses import replace
@@ -38,6 +39,7 @@ from price_predictor.domain.converted_provenance import (
     manifest_forge_commit,
     require_checkout_at_jar_commit,
     require_same_commit,
+    require_same_connector_code,
 )
 from price_predictor.infrastructure.run_manifest import MANIFEST_NAME, annotate_run, git_output
 
@@ -76,6 +78,23 @@ def forge_checkout(forge_dir: Path) -> tuple[str | None, bool]:
         return None, False
     status = git_output(Path(forge_dir), "status", "--porcelain", "--untracked-files=no")
     return head, bool(status)
+
+
+def scripts_checkout(*script_paths: Path) -> tuple[str | None, bool]:
+    """The one Forge checkout holding ``script_paths`` (the card and token
+    scripts a conversion reads): its full HEAD (None when they sit in no
+    checkout) and whether its working tree is dirty. Refused, naming both,
+    when the paths sit in two checkouts."""
+    roots = {
+        Path(root).resolve(): path for path in script_paths
+        if (root := git_output(Path(path), "rev-parse", "--show-toplevel"))
+    }
+    if len(roots) > 1:
+        raise ConversionRefused(
+            "the card and token scripts sit in two Forge checkouts "
+            f"({', '.join(str(root) for root in roots)}): one commit cannot name both"
+        )
+    return forge_checkout(next(iter(roots))) if roots else (None, False)
 
 
 def read_conversion(tree: Path) -> Conversion:
@@ -123,6 +142,35 @@ def connector_forge_commit(jar: Path) -> str:
     return commit
 
 
+#: The connector classes that decide a provenance key and render the sidecars
+#: a conversion writes (and their nested classes): the key and its parts, the
+#: trait listing and its renderer, and the converter that drives them.
+_KEY_CODE = re.compile(
+    r"com/pricepredictor/connector/(?:effects/(?:ProvenanceKey|AbilityId|ProvenanceRecorder"
+    r"|ProvenanceResolver|ProvenanceSidecar|TraitKind|TraitScript|TraitSignatures"
+    r"|CopiedTraits|GrantedTraits)|BatchConverter|FaceParser|ConvertMain)(?:\$[^/]*)?\.class"
+)
+
+
+def connector_digest(jar: Path) -> str:
+    """sha256 over the name and CRC of each key-code class in the connector
+    JAR (:data:`_KEY_CODE`): moved by a change to the code that decides keys,
+    not by a rebuild or a change elsewhere in the connector. Refused, naming
+    the JAR, when it cannot be read."""
+    try:
+        with zipfile.ZipFile(jar) as archive:
+            entries = sorted(
+                (info.filename, info.CRC) for info in archive.infolist()
+                if _KEY_CODE.fullmatch(info.filename)
+            )
+    except (OSError, zipfile.BadZipFile) as error:
+        raise ConversionRefused(f"the connector JAR {jar} cannot be read ({error})") from error
+    digest = hashlib.sha256()
+    for name, crc in entries:
+        digest.update(f"{name}:{crc:08x}\n".encode())
+    return digest.hexdigest()
+
+
 def trees_conversion(trees: Iterable[Path]) -> Conversion:
     """The one conversion ``trees`` come from; refused when a tree names none
     or they name two. Nothing is checked against the JAR or the checkout."""
@@ -150,6 +198,8 @@ def collection_conversion(
     jar = _connector_jar() if jar is None else Path(jar)
     jar_commit = connector_forge_commit(jar)
     require_same_commit(conversion, jar_commit, jar)
+    if conversion.connector_digest:
+        require_same_connector_code(conversion, connector_digest(jar), jar)
     conversion = _checked_against_checkout(conversion, jar_commit, jar, forge)
     if conversion.forge_dirty:
         logger.warning(
