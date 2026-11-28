@@ -222,8 +222,9 @@ def validate_corpus(
     ``shard_io.read_window`` fills from the raw lines (FR-033, root § 8.13),
     since a parsed record cannot say whether a field was on the wire.
     ``window_cut`` says, once the records are read, whether ``--limit`` ended
-    the read, so a record the window does not hold may exist. ``record_renderer`` renders a record as the
-    writer does, for the exact-duplicate check.
+    the read, so a record the window does not hold may exist.
+    ``record_renderer`` renders a record as the writer does, for the
+    exact-duplicate check.
     """
     presence = context.presence
     checks = _checks(
