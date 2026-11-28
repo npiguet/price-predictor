@@ -110,11 +110,15 @@ def _plackett_luce_log_prob(
     removed = torch.zeros(bs, n, device=logits.device)
     log_prob = torch.zeros(bs, device=logits.device)
     for step in range(k):
-        cur = logits + removed
+        real = picked_mask[:, step]
+        # A row that is done, or has every card picked, makes no real pick this
+        # step: its sum would be -inf and its term inf, which a zero weight turns
+        # into NaN (and its gradient), so the row reads a constant instead.
+        cur = (logits + removed).masked_fill(~real.unsqueeze(1), 0.0)
         lse = torch.logsumexp(cur, dim=-1)
         idx = pick_indices[:, step]
-        step_lp = logits[arange, idx] - lse
-        log_prob = log_prob + step_lp * picked_mask[:, step].to(log_prob.dtype)
+        step_lp = torch.where(real, logits[arange, idx] - lse, torch.zeros_like(lse))
+        log_prob = log_prob + step_lp
         removed[arange, idx] = float("-inf")
     return log_prob
 
