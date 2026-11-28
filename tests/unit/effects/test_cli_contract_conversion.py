@@ -115,6 +115,7 @@ def test_the_run_keeps_the_conversions_commit_and_digest(collector):
     assert entry["conversion"] == {
         "run": converted.as_posix(), "forge_commit": FORGE_COMMIT,
         "forge_dirty": False, "sidecar_digest": DIGEST, "checkout_dirty": False,
+        "connector_digest": "",
     }
 
 
