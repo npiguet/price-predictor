@@ -7,6 +7,7 @@ import forge.game.card.Card;
 import forge.game.card.CounterEnumType;
 import forge.game.phase.PhaseType;
 import forge.game.player.Player;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
@@ -252,6 +253,61 @@ class ForkFidelityTest {
                 + "; fork " + ProvenanceResolver.resolve(forkSource);
 
         assertEquals(List.of(), ForkFidelity.differences(live, fork), why);
+    }
+
+    /**
+     * Encircling Fissure cast for its mana cost: its effect card keeps the
+     * replacement line's key and its link to the card, in the copy as live.
+     */
+    @Test
+    void aCopyKeepsTheReplacementLineOfAnEffectMadeByAPlainCast() {
+        Game live = TestBoard.startedTwoPlayerGame(PhaseType.MAIN1);
+        Player you = live.getPlayers().get(0);
+        Card onStack = live.getAction().moveToStack(TestBoard.inHand(live, you, "Encircling Fissure"), null);
+        forge.game.spellability.SpellAbility spell = TestBoard.spellOf(onStack, you);
+        spell.resetTargets();
+        spell.getTargets().add(live.getPlayers().get(1));
+        TestBoard.castAndResolve(live, spell);
+
+        assertEquals(List.of(), differencesAfterACopy(live));
+    }
+
+    /**
+     * Encircling Fissure cast with Awaken, a spell its keyword built: its
+     * effect card keys its replacement line to that spell (the keyword's key
+     * with the spell it built), in the copy as live.
+     */
+    @Disabled("needs the n04b branch's Forge, installed after the round")
+    @Test
+    void aCopyKeepsTheReplacementLineOfAnEffectMadeByAnAwakenCast() {
+        Game live = TestBoard.startedTwoPlayerGame(PhaseType.MAIN1);
+        Player you = live.getPlayers().get(0);
+        Card land = TestBoard.inPlay(live, you, "Forest");
+        Card fissure = TestBoard.inHand(live, you, "Encircling Fissure");
+        forge.game.spellability.SpellAbility awaken = fissure.getSpellAbilities().stream()
+                .filter(sa -> sa.getAlternativeCost() == forge.game.spellability.AlternativeCost.Awaken)
+                .findFirst().orElseThrow();
+        awaken.setActivatingPlayer(you);
+        awaken.setHostCard(live.getAction().moveToStack(fissure, awaken));
+        awaken.resetTargets();
+        awaken.getTargets().add(live.getPlayers().get(1));
+        forge.game.spellability.SpellAbility counters = awaken.getSubAbility();
+        counters.resetTargets();
+        counters.getTargets().add(land);
+        TestBoard.castAndResolve(live, awaken);
+
+        assertEquals(List.of(), differencesAfterACopy(live));
+    }
+
+    /** What a copy of {@code live} differs from it in, with the keys the command zone's effect names. */
+    private static List<String> differencesAfterACopy(Game live) {
+        Game fork = new GameCopier(live).makeCopy();
+        Card effect = live.getCardsIn(forge.game.zone.ZoneType.Command).get(0);
+        String why = "live " + ProvenanceResolver.resolve(effect.getEffectSourceAbility()) + "; fork "
+                + ProvenanceResolver.resolve(fork.getCardState(effect).getEffectSourceAbility());
+        List<String> differences = ForkFidelity.differences(live, fork);
+        return differences.isEmpty() ? differences : java.util.stream.Stream.concat(
+                java.util.stream.Stream.of(why), differences.stream()).toList();
     }
 
     /** "Target creature blocks this turn if able": the requirement survives the copy. */
