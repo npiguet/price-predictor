@@ -182,9 +182,8 @@ class PlayerState:
     untapped_production: dict[str, int] = field(default_factory=dict)
     #: The land plays this player's turn allows (Forge's ``getMaxLandPlays``:
     #: 1 plus every raise in force), which bounds ``this_turn``'s
-    #: ``lands_played``. None where the record carries no number: unlimited
-    #: (``land_plays_unlimited``), or a record collected without the member
-    #: (a gen-3 record before it existed).
+    #: ``lands_played``. None for an unlimited count (``land_plays_unlimited``),
+    #: written as null: the decode reads null as unlimited.
     max_land_plays: int | None = None
     #: Whether the collector wrote ``max_land_plays`` as null: a static such as
     #: Fastbond lifts the limit. Kept apart so absent and unlimited stay distinct.

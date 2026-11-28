@@ -26,30 +26,26 @@ from effects.infrastructure.record_codec_values import (
 
 
 def _candidate_to_json(candidate: Candidate) -> dict:
-    """One candidate; ``timing``, ``failed_checks`` and ``land_play`` only
-    where read, as gen-3 writes them."""
-    verdict = {
-        "can_play": candidate.can_play,
-        "affordable": candidate.affordable,
-        "has_legal_target": candidate.has_legal_target,
-    }
-    if candidate.timing is not None:
-        verdict["timing"] = candidate.timing
-    out = {
+    """One candidate; ``timing``, ``failed_checks`` and ``land_play`` are
+    null where the domain value is None."""
+    failed = candidate.failed_checks
+    return {
         "ability": _keys_to_json(candidate.ability),
-        "verdict": verdict,
+        "verdict": {
+            "can_play": candidate.can_play,
+            "affordable": candidate.affordable,
+            "has_legal_target": candidate.has_legal_target,
+            "timing": candidate.timing,
+        },
         "legal_targets": list(candidate.legal_targets),
         "cost_after_adjustment": dict(candidate.cost_after_adjustment),
         "responsible_static": _keys_to_json(candidate.responsible_static),
+        "failed_checks": None if failed is None else [
+            {"check": entry.check,
+             "responsible_static": _keys_to_json(entry.responsible_static)}
+            for entry in failed],
+        "land_play": candidate.land_play,
     }
-    if candidate.failed_checks is not None:
-        out["failed_checks"] = [
-            {"check": failed.check,
-             "responsible_static": _keys_to_json(failed.responsible_static)}
-            for failed in candidate.failed_checks]
-    if candidate.land_play is not None:
-        out["land_play"] = candidate.land_play
-    return out
 
 
 @owes(Site.CANDIDATE)
@@ -121,16 +117,14 @@ def _forbidden_entity_from_json(data: dict) -> ForbiddenEntity:
 
 
 def _attackers_to_json(payload: PlayabilityAttackersPayload) -> dict:
-    """An anchored (gen-3) record writes its anchor's members first."""
-    out: dict = {}
-    if payload.anchor_attacker is not None:
-        out = {
-            "anchor_attacker": payload.anchor_attacker,
-            "legal_defenders": list(payload.legal_defenders),
-            "must_attack": payload.must_attack,
-        }
-        if payload.tapped_by_attack is not None:
-            out["tapped_by_attack"] = payload.tapped_by_attack
+    """The anchor's members first; ``tapped_by_attack`` only for a declared one."""
+    out: dict = {
+        "anchor_attacker": payload.anchor_attacker,
+        "legal_defenders": list(payload.legal_defenders),
+        "must_attack": payload.must_attack,
+    }
+    if payload.tapped_by_attack is not None:
+        out["tapped_by_attack"] = payload.tapped_by_attack
     return out | {
         "legal_attackers": list(payload.legal_attackers),
         "forbidden": _forbidden_to_json(payload.forbidden),
@@ -153,10 +147,9 @@ def _blockers_to_json(payload: PlayabilityBlockersPayload) -> dict:
         "anchor_attacker": payload.anchor_attacker,
         "legal_blockers": list(payload.legal_blockers),
         "forbidden": _forbidden_to_json(payload.forbidden),
+        "must_block": None if payload.must_block is None else list(payload.must_block),
+        "min_blockers": payload.min_blockers,
     }
-    if payload.must_block is not None:
-        out["must_block"] = list(payload.must_block)
-    out["min_blockers"] = payload.min_blockers
     return out
 
 

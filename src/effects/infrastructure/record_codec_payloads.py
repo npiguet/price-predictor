@@ -49,6 +49,7 @@ from effects.infrastructure.record_codec_values import (
     _events_to_json,
     _keys_from_json,
     _keys_to_json,
+    _list_or_none,
     _tuple_or_none,
 )
 
@@ -105,13 +106,13 @@ def _activation_from_json(data: dict) -> ActivationPayload:
 
 
 def _resolution_to_json(payload: ResolutionPayload) -> dict:
-    out: dict = {"events": _events_to_json(payload.events)}
-    if payload.conditions_met is not None:
-        out["conditions_met"] = [
-            {"segment": entry.segment, "met": entry.met} for entry in payload.conditions_met]
-    if payload.outcome is not None or payload.outcome_written:
-        out["outcome"] = payload.outcome.value if payload.outcome is not None else None
-    return out
+    conditions = payload.conditions_met
+    return {
+        "events": _events_to_json(payload.events),
+        "conditions_met": None if conditions is None else [
+            {"segment": entry.segment, "met": entry.met} for entry in conditions],
+        "outcome": payload.outcome.value if payload.outcome is not None else None,
+    }
 
 
 def _resolution_from_json(data: dict) -> ResolutionPayload:
@@ -171,10 +172,8 @@ def _contribution_to_json(contribution: Contribution) -> dict:
         "keywords": list(contribution.keywords), "types": list(contribution.types),
         "colors": list(contribution.colors),
     })
-    if contribution.abilities is not None:
-        out["abilities"] = list(contribution.abilities)
-    if contribution.hidden_keywords is not None:
-        out["hidden_keywords"] = list(contribution.hidden_keywords)
+    out["abilities"] = _list_or_none(contribution.abilities)
+    out["hidden_keywords"] = _list_or_none(contribution.hidden_keywords)
     out["name"] = contribution.name
     if contribution.controller is not None:
         out["controller"] = contribution.controller

@@ -400,8 +400,8 @@ class ResolutionPayload(_PayloadQueries):
     #: item (a mana record, the game-end rescue record) and on records collected
     #: before the record moments.
     outcome: ResolutionOutcome | None = None
-    #: Whether the record wrote an ``outcome`` key at all, null included, so a
-    #: record read and written back keeps its bytes. Not part of equality.
+    #: Whether the record held an ``outcome`` key when it was read, null
+    #: included. The writer always writes the key. Not part of equality.
     outcome_written: bool = field(default=False, compare=False)
 
     def happened_events(self) -> tuple[Event, ...]:

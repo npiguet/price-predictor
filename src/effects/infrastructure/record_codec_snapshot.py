@@ -107,17 +107,13 @@ def _turn_counts_from_json(data: dict) -> TurnCounts:
 
 
 def _player_to_json(player: PlayerState) -> dict:
-    out = {
+    return {
         "id": player.id, "life": player.life, "hand": player.hand,
         "library": player.library, "graveyard": player.graveyard,
         "poison": player.poison, "energy": player.energy,
         "this_turn": dict(player.this_turn),
-    }
-    # Right after this_turn, on a player that carried it: a record collected
-    # before the member existed writes back without it.
-    if player.max_land_plays is not None or player.land_plays_unlimited:
-        out["max_land_plays"] = player.max_land_plays
-    return out | {
+        # Null for an unlimited count, which the decode reads as its own flag.
+        "max_land_plays": player.max_land_plays,
         "floating_mana": dict(player.floating_mana),
         "untapped_production": dict(player.untapped_production),
         "speed": player.speed, "city_blessing": player.city_blessing,
@@ -158,12 +154,10 @@ def _random_from_json(data: dict) -> RandomResults:
 
 
 def _refs_to_json(refs: Refs) -> dict:
-    out: dict = {"targets": list(refs.targets)}
-    # Both or neither, as the collector writes them since it wrote either.
-    if refs.targets_on_stack is not None or refs.targets_at_cast is not None:
-        out["targets_at_cast"] = _list_or_none(refs.targets_at_cast)
-        out["targets_on_stack"] = list(refs.targets_on_stack or ())
-    return out | {
+    return {
+        "targets": list(refs.targets),
+        "targets_at_cast": _list_or_none(refs.targets_at_cast),
+        "targets_on_stack": _list_or_none(refs.targets_on_stack),
         "source": refs.source,
         "modes": list(refs.modes),
         "x": refs.x,
