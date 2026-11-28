@@ -81,6 +81,37 @@ public class DraftWorkerMain {
         ToolMain.guard(() -> work(args));
     }
 
+    /**
+     * The configured mix, every label of it and the required agent known, so a
+     * misspelt label fails the run at start rather than at every pick of the
+     * seat that carries it.
+     *
+     * @throws ToolMain.Exit with {@link ExitCode#BAD_CONFIG}, the label named
+     */
+    static AgentMix knownMix(DraftWorkerConfig config) {
+        AgentMix mix;
+        try {
+            mix = AgentMix.parse(config.agentMixSpec());
+            DraftAgent.requireKnown(mix.labels(), config.externalAgents());
+        } catch (IllegalArgumentException e) {
+            throw ToolMain.badConfig("-D" + AGENT_MIX + " " + e.getMessage());
+        }
+        requireKnownRequiredAgent(config);
+        return mix;
+    }
+
+    private static void requireKnownRequiredAgent(DraftWorkerConfig config) {
+        String required = config.requiredAgent();
+        if (required == null || required.isBlank()) {
+            return;
+        }
+        try {
+            DraftAgent.requireKnown(List.of(required), config.externalAgents());
+        } catch (IllegalArgumentException e) {
+            throw ToolMain.badConfig("-D" + REQUIRED_AGENT + " " + e.getMessage());
+        }
+    }
+
     /** The worker itself; an exit it requests ends the process through {@link ToolMain#guard}. */
     static void work(String[] args) {
         // The sentinel channel is UTF-8 so Python can decode accented card
@@ -92,13 +123,7 @@ public class DraftWorkerMain {
         PickChannel channel = new PickChannel(out, new BufferedReader(
                 new InputStreamReader(System.in, StandardCharsets.UTF_8)), externalAgents);
 
-        AgentMix mix;
-        try {
-            mix = AgentMix.parse(config.agentMixSpec());
-            DraftAgent.requireKnown(mix.labels(), externalAgents);
-        } catch (IllegalArgumentException e) {
-            throw ToolMain.badConfig("-D" + AGENT_MIX + " " + e.getMessage());
-        }
+        AgentMix mix = knownMix(config);
 
         // stderr: stdout carries nothing but the protocol's sentinel lines.
         ForgeEnvironmentInitializer.initializeWorker(System.err, "Starting draft generation.");

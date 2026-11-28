@@ -38,4 +38,22 @@ class DraftAgentTest {
         AgentMix mix = AgentMix.parse("forge-full:5,forge-r100:1,gen-3:2");
         assertDoesNotThrow(() -> DraftAgent.requireKnown(mix.labels(), Set.of("gen-3")));
     }
+
+    private static DraftWorkerConfig config(String mix, String requiredAgent) {
+        return new DraftWorkerConfig(mix, null, Set.of("gen-3"), requiredAgent);
+    }
+
+    @Test
+    void anUnknownRequiredAgentRefusesTheWorkerAtStartUpNamingIt() {
+        ToolMain.Exit exit = assertThrows(ToolMain.Exit.class,
+                () -> DraftWorkerMain.knownMix(config("forge-full:5,gen-3:2", "gen-4")));
+        assertEquals(ExitCode.BAD_CONFIG, exit.code());
+    }
+
+    @Test
+    void aKnownOrAbsentRequiredAgentIsAccepted() {
+        assertDoesNotThrow(() -> DraftWorkerMain.knownMix(config("forge-full:5,gen-3:2", "gen-3")));
+        assertDoesNotThrow(() -> DraftWorkerMain.knownMix(config("forge-full:5,gen-3:2", null)));
+        assertDoesNotThrow(() -> DraftWorkerMain.knownMix(config("forge-full:5,gen-3:2", " ")));
+    }
 }
