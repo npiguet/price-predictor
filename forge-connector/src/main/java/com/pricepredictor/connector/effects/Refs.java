@@ -7,6 +7,8 @@ import forge.game.player.Player;
 import forge.game.player.PlayerView;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -97,6 +99,19 @@ public final class Refs {
             affected.add(of(each));
         }
         return affected;
+    }
+
+    /**
+     * The refs in one fixed order, by their number: the order a game's own
+     * iteration gives (a copy rebuilds its cards player by player) never
+     * reaches a record.
+     */
+    static List<String> inNumericOrder(Collection<String> refs) {
+        return refs.stream().sorted(Comparator.comparingLong(Refs::number)).toList();
+    }
+
+    private static long number(String ref) {
+        return Long.parseLong(ref.substring(1));
     }
 
     /** Whether a ref names a card rather than a player. */

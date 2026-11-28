@@ -1,6 +1,7 @@
 package com.pricepredictor.connector.effects;
 
 import com.pricepredictor.connector.ForgeExtension;
+import forge.ai.simulation.GameCopier;
 import forge.game.Game;
 import forge.game.card.Card;
 import forge.game.phase.PhaseType;
@@ -16,6 +17,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -145,6 +147,29 @@ class FloatingEffectsTest {
         assertTrue(dungeon.get("room") != null, dungeon.toString());
     }
 
+    /**
+     * "All creatures get -1/-1 until end of turn" touches both players'
+     * creatures: its timestamp lists them by ref in one order, on the live
+     * game and on a copy, which the copier builds player by player.
+     */
+    @Test
+    void aClauseAffectingBothPlayersListsItsEntitiesInTheSameOrderInACopy() {
+        CharacterizationBoard board = CharacterizationBoard.empty(PhaseType.MAIN1);
+        Card theirs = board.battlefield("Hill Giant", board.opponent);
+        Card mine = board.battlefield("Hill Giant", board.you);
+        Card theirsToo = board.battlefield("Serra Angel", board.opponent);
+        Card minetoo = board.battlefield("Grizzly Bears", board.you);
+
+        resolveWithHook(board, board.hand("Shrivel", board.you), null);
+
+        Map<String, Object> shrink = onlyTimestamped(board);
+        assertEquals(Stream.of(theirs, mine, theirsToo, minetoo).map(Card::getId).sorted()
+                        .map(id -> "E" + id).toList(),
+                shrink.get("affected"), "the live game lists the refs in numeric order");
+        assertEquals(List.of(), ForkFidelity.differences(board.game, new GameCopier(board.game).makeCopy()),
+                "a copy lists the same floating effects, in the same order");
+    }
+
     /** The monarch's effect card was made by no ability: it lasts until taken away. */
     @Test
     void aDesignationsEffectCardIsPermanentAndKeyedToNoLine() {
@@ -223,6 +248,14 @@ class FloatingEffectsTest {
     private static Map<String, Object> global(CharacterizationBoard board) {
         return RecordLines.asMap(RecordLines.parse(
                 new SnapshotBuilder(board.game).ofBoard().render()).get("global"));
+    }
+
+    /** The one timestamped floating effect on the board. */
+    private static Map<String, Object> onlyTimestamped(CharacterizationBoard board) {
+        List<Map<String, Object>> rows = list(global(board).get("floating_effects")).stream()
+                .filter(f -> ((String) f.get("id")).startsWith("F")).toList();
+        assertEquals(1, rows.size(), rows.toString());
+        return rows.get(0);
     }
 
     /** The one floating effect, which is keyed to a line of this trait kind. */

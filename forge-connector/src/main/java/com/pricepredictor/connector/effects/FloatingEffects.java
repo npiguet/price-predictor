@@ -168,7 +168,7 @@ final class FloatingEffects {
             ClauseNotes.Note note = notes.noteAt(row.getKey());
             if (note != null) {
                 rows.add(new Timestamped("F" + row.getKey(), note.host(), note.line(),
-                        List.copyOf(row.getValue()), note.duration()));
+                        Refs.inNumericOrder(row.getValue()), note.duration()));
             }
         }
         return rows;
@@ -217,8 +217,8 @@ final class FloatingEffects {
                 (Refs.isEntity(each) ? cards : players).add(each);
             }
         }
-        List<String> affected = new ArrayList<>(cards);
-        affected.addAll(players);
+        List<String> affected = new ArrayList<>(Refs.inNumericOrder(cards));
+        affected.addAll(Refs.inNumericOrder(players));
         return affected;
     }
 
