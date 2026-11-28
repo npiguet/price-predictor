@@ -39,7 +39,7 @@ from effects.domain.effect_head_layout import (
     ZoneOutcome,
 )
 from effects.domain.input_layout import SlotKind
-from effects.domain.score_scales import auc, r_squared
+from effects.domain.score_scales import SCORE_FLOOR, auc, non_finite, r_squared
 
 #: ``readout(outputs, verdict, row, slot)``: one answer, a scalar tensor.
 Readout = Callable[[object, object, int, int], object]
@@ -171,13 +171,19 @@ def entity_slots(surface) -> dict[str, int]:
 
 def item_score(kind: str, y, prediction, weight=None) -> float:
     """One item's score: AUC for a yes/no target (``kind == "binary"``), R² for
-    an amount; rows not finite in both ``y`` and ``prediction`` are dropped,
-    and NaN where the score is undefined (fewer than two rows, one label)."""
+    an amount. A row whose label is not finite is unreadable data and is
+    dropped; an item with any other row whose model reading is not finite
+    scores at the floor, as the control score scores it (AUC 0, which is
+    ``SCORE_FLOOR`` on the common scale, and R² ``SCORE_FLOOR``), never on the
+    rows it could read. NaN where the score is undefined (fewer than two rows,
+    one label)."""
     y = np.asarray(y, dtype=np.float64)
     prediction = np.asarray(prediction, dtype=np.float64)
-    ok = np.isfinite(y) & np.isfinite(prediction)
+    ok = np.isfinite(y)
     y, prediction = y[ok], prediction[ok]
     weight = None if weight is None else np.asarray(weight, dtype=np.float64)[ok]
+    if non_finite(prediction):
+        return 0.0 if kind == "binary" else SCORE_FLOOR
     if y.size < 2:
         return float("nan")
     if kind == "binary":

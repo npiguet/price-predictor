@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from effects.domain.probe_readouts import READOUTS, ReadAt, item_score, read
+from effects.domain.score_scales import SCORE_FLOOR
 
 
 class TestItemScore:
@@ -19,9 +20,18 @@ class TestItemScore:
         y = np.array([1.0, 2.0, 3.0])
         assert item_score("amount", y, y) == 1.0
 
-    def test_rows_not_finite_in_both_are_dropped(self):
+    def test_a_label_that_is_not_finite_leaves_its_row_out(self):
         assert item_score("binary", [0, 1, np.nan], [0.1, 0.9, 0.5]) == 1.0
-        assert item_score("binary", [0, 1, 1], [0.1, 0.9, np.nan]) == 1.0
+
+    @pytest.mark.parametrize("bad", [np.nan, np.inf, -np.inf])
+    def test_a_reading_that_is_not_finite_scores_the_item_at_the_floor(self, bad):
+        """The control score's rule: an item with any non-finite model reading
+        scores the worst value, never the mean of the rows it could read."""
+        assert item_score("binary", [0, 1, 1], [0.1, 0.9, bad]) == 0.0
+        assert item_score("amount", [1.0, 2.0, 3.0], [1.0, 2.0, bad]) == SCORE_FLOOR
+
+    def test_a_row_with_both_a_bad_label_and_a_bad_reading_is_the_labels(self):
+        assert item_score("binary", [0, 1, np.nan], [0.1, 0.9, np.nan]) == 1.0
 
     def test_undefined_scores_are_nan(self):
         assert math.isnan(item_score("binary", [1], [0.3]))

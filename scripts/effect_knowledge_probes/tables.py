@@ -26,7 +26,7 @@ def _bodies(scorecard: Scorecard) -> Iterator[tuple[str, dict]]:
 
 def _probe_rows(where: str, body: dict) -> list[list]:
     return [[where, name, item["kind"], item["n"], fmt(item.get("score")),
-             fmt(item.get("rescaled"))]
+             fmt(item.get("rescaled")), item.get("non_finite", 0)]
             for name, item in sorted(body.get("probes", {}).items())]
 
 
@@ -64,8 +64,8 @@ def _half_tables(scorecard: Scorecard) -> list[str]:
         gen3 += _gen3_rows(where, body)
     lines = ["# Per stratum and half", "",
              "## Probe types, rung 3", "",
-             md_table(["half", "probe type", "kind", "n", "AUC or R²", "rescaled"], probes,
-                      "lllrrr"), "",
+             md_table(["half", "probe type", "kind", "n", "AUC or R²", "rescaled", "non-finite"],
+                      probes, "lllrrrr"), "",
              "## Grids", "",
              md_table(["half", "grid", "records", "MAE", "MAE of the grid mean", "score"],
                       grids, "llrrrr"), "",

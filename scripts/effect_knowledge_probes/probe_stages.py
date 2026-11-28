@@ -103,14 +103,19 @@ def board_subsets(args, context: common.ProbeContext) -> dict[str, dict[str, lis
 
 def _probe_scores(inputs: dict) -> dict[str, dict]:
     """Each frozen probe type's rung-3 score in one half, on the control
-    score's scale too: ``2·AUC − 1`` for a yes/no type, R² as is."""
+    score's scale too: ``2·AUC − 1`` for a yes/no type, R² as is, and how many
+    of its readings were not finite (any one scores the type at the floor)."""
+    import numpy as np
+
     from effects.domain.probe_readouts import item_score
-    from effects.domain.score_scales import rescaled_auc
+    from effects.domain.score_scales import non_finite, rescaled_auc
 
     out = {}
     for name, data in sorted(inputs.items()):
         value = float(item_score(data.kind, data.y, data.rung3))
+        readable = np.isfinite(np.asarray(data.y, dtype=np.float64))
         out[name] = {"kind": data.kind, "n": int(len(data.y)), "score": value,
+                     "non_finite": non_finite(np.asarray(data.rung3)[readable]),
                      "rescaled": rescaled_auc(value) if data.kind == labels.BINARY else value}
     return out
 
