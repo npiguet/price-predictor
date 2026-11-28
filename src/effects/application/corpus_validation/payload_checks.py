@@ -63,6 +63,7 @@ class Activations:
         self.activations = 0
         self.halves = 0
         self.linked_halves = 0
+        self.linked_without_outcome = 0
         self.with_outcome = 0
         self.outcomes: Counter[str] = Counter()
         self.cost_fields: Counter[str] = Counter()
@@ -83,7 +84,9 @@ class Activations:
 
     def _add_half(self, record: EffectRecord, payload: ResolutionPayload) -> None:
         self.halves += 1
-        self.linked_halves += record.link_id is not None
+        linked = record.link_id is not None
+        self.linked_halves += linked
+        self.linked_without_outcome += linked and payload.outcome is None
         if payload.outcome:
             self.with_outcome += 1
             self.outcomes[payload.outcome.value] += 1
@@ -96,33 +99,36 @@ class Activations:
         shown = histogram(sorted(self.outcomes.items()))
         null_share = share_of(self.halves - self.with_outcome, self.halves)
         # A window with no effect halves holds, as an absent kind does; one
-        # with enough linked halves and no outcome among them is a writer
-        # that nulls it, which a literal-free window would otherwise pass.
-        none_written = (
-            self.with_outcome == 0 and self.linked_halves >= limits.min_outcome_evidence
+        # with enough linked halves, any of which carries no outcome, is a
+        # writer path that nulls it, which varied values elsewhere would hide.
+        nulled = (
+            self.linked_without_outcome > 0
+            and self.linked_halves >= limits.min_outcome_evidence
         )
-        detail: tuple[str, ...] = ()
-        if none_written:
-            detail = (
-                f"{self.linked_halves} effect halves carry a link_id, and a cast item "
-                "always resolves a stack item, so none carrying an outcome means the "
-                "collector writes it null",
-            )
-        elif len(self.outcomes) == 1:
-            detail = (
-                "a real game counters or fizzles something, so one value means "
-                "the collector is writing a literal",
-            )
         return Finding(
             name="outcome takes more than one value",
-            ok=len(self.outcomes) > 1 or (self.with_outcome == 0 and not none_written),
+            ok=not nulled and (len(self.outcomes) > 1 or self.with_outcome == 0),
             measured=(
                 f"{len(self.outcomes)} distinct over {self.with_outcome} "
                 f"records carrying an outcome: {shown}; {null_share:.1%} of the "
                 f"{self.halves} effect halves carry no outcome"
             ),
-            detail=detail,
+            detail=self._outcome_detail(nulled),
         )
+
+    def _outcome_detail(self, nulled: bool) -> tuple[str, ...]:
+        if nulled:
+            return (
+                f"{self.linked_without_outcome} of {self.linked_halves} effect halves "
+                "carry a link_id and no outcome, and a cast item always resolves a "
+                "stack item, so the collector writes it null on some path",
+            )
+        if len(self.outcomes) == 1:
+            return (
+                "a real game counters or fizzles something, so one value means "
+                "the collector is writing a literal",
+            )
+        return ()
 
     def _cost_finding(self, limits: Thresholds) -> Finding:
         shown = ", ".join(

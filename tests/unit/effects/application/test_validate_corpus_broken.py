@@ -54,14 +54,38 @@ def test_every_effect_half_with_a_null_outcome_fails(tmp_path):
     assert "effect halves carry no outcome" in finding.measured
 
 
-def test_a_null_outcome_among_varied_ones_is_reported_not_failed(tmp_path):
+def test_a_null_outcome_on_an_unlinked_half_among_varied_ones_is_reported_not_failed(tmp_path):
     records = _fixture()
-    halves = [raw for raw in records if _is_effect_half(raw) and raw["link_id"]]
-    halves[0]["payload"]["outcome"] = "fizzled"
-    halves[1]["payload"]["outcome"] = None
+    halves = [raw for raw in records if _is_effect_half(raw) and not raw["link_id"]
+              and raw["payload"]["outcome"]]
+    halves[0]["payload"]["outcome"] = None
     finding = _named(validate_directory(_write(tmp_path / "c", records)).findings, "outcome")
     assert finding.ok, finding.measured
     assert "carry no outcome" in finding.measured
+
+
+def test_one_linked_half_with_a_null_outcome_fails_once_the_evidence_is_met(tmp_path):
+    """A cast item always resolves a stack item, so a linked half writes an
+    outcome: one that does not is a writer path nulling it, though the other
+    linked halves vary."""
+    records = _fixture()
+    halves = [raw for raw in records if _is_effect_half(raw) and raw["link_id"]]
+    halves[0]["payload"]["outcome"] = None
+    report = validate_directory(
+        _write(tmp_path / "c", records), thresholds=Thresholds(min_outcome_evidence=len(halves)))
+    finding = _named(report.findings, "outcome")
+    assert not finding.ok, finding.measured
+    assert any("1 of" in line and "link_id" in line for line in finding.detail), finding.detail
+
+
+def test_a_linked_half_with_a_null_outcome_before_the_evidence_is_met_is_reported(tmp_path):
+    records = _fixture()
+    halves = [raw for raw in records if _is_effect_half(raw) and raw["link_id"]]
+    halves[0]["payload"]["outcome"] = None
+    report = validate_directory(
+        _write(tmp_path / "c", records),
+        thresholds=Thresholds(min_outcome_evidence=len(halves) + 1))
+    assert _named(report.findings, "outcome").ok
 
 
 def test_dangling_mirrors_fail_when_the_whole_directory_was_read(tmp_path):

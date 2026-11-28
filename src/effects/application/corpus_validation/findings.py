@@ -64,7 +64,7 @@ class Thresholds:
     #: Healthy link-id halves never write a null outcome, so this guards only
     #: the first minutes of a collection, whose few halves prove nothing.
     min_outcome_evidence: int = field(default=20, metadata={"help": (
-        "Effect halves with a link_id a window needs before none carrying an "
+        "Effect halves with a link_id a window needs before one carrying no "
         "outcome fails the run (default: %(default)s)"
     )})
     max_duplicate_event_rate: float = field(default=0.02, metadata={"help": (
