@@ -329,6 +329,8 @@ public final class ProvenanceResolver {
     private static ProvenanceKey keyOfStateTrait(Card host, CardState state, CardTraitBase trait, int depth) {
         TraitKind kind = TraitKind.of(trait);
         if (kind == null) return null;
+        CardTraitBase copied = CopiedTraits.originalOf(state, trait, kind);
+        if (copied != null) return keyFor(copied, depth);
         SpellAbility copyEffect = tokenCopyEffectOf(host);
         if (copyEffect != null && ownTraitOf(state, trait)) return of(copyEffect);
         return keyInState(state, trait, kind, depth);
@@ -486,14 +488,17 @@ public final class ProvenanceResolver {
      * The key of a keyword the copied state does not hold: the line of the
      * static that granted it when one did (an Aura's, an Equipment's, a lord's:
      * the key it has on a creature that copies nothing), else the line of the
-     * copy effect that added it, which carries no static.
+     * copy effect that added it, which carries no static, when that effect's
+     * {@code AddKeywords$} lists it. Null for a keyword a resolved effect
+     * granted (a pump's), which no line of the copy prints.
      */
     private static ProvenanceKey keyOfAddedKeyword(Map.Entry<Long, CardCloneStates> copy, KeywordInterface keyword) {
         if (keyword.getStatic() != null) {
             return grantingLine(keyword.getStatic());
         }
         CardTraitBase source = copy.getValue().getSource();
-        return source == null ? null : of(source);
+        return source instanceof SpellAbility clause && CopyExceptions.adds(clause, keyword.getOriginal())
+                ? of(source) : null;
     }
 
     /**

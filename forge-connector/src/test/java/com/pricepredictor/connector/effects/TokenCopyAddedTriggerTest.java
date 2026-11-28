@@ -94,6 +94,36 @@ class TokenCopyAddedTriggerTest {
         added.forEach(TokenCopyAddedTriggerTest::assertGrantedByAnEffect);
     }
 
+    /**
+     * Kiki-Jiki copies the token Minion Reflector's trigger made of Elvish
+     * Visionary: the second token holds the trigger the first one's copy
+     * effect added, which keys to the Reflector's trigger 0, granted by an
+     * effect, as it does on the first token; Kiki-Jiki added none.
+     */
+    @Test
+    void anEndStepTriggerATokenCopyOfATokenCopyHoldsKeysToTheLineThatAddedIt() {
+        CharacterizationBoard board = CharacterizationBoard.empty(PhaseType.MAIN1);
+        Card visionary = board.battlefield("Elvish Visionary", board.you);
+        Card reflector = board.battlefield("Minion Reflector", board.you);
+        SpellAbility first = reflector.getTriggers().get(0).ensureAbility();
+        first.setTriggeringObject(AbilityKey.Card, visionary);
+        board.resolve(first, board.you);
+        Card firstToken = tokenCopy(board);
+        Card kiki = board.battlefield("Kiki-Jiki, Mirror Breaker", board.you);
+        SpellAbility second = board.ability(kiki, ApiType.CopyPermanent);
+        second.resetTargets();
+        second.getTargets().add(firstToken);
+        board.resolve(second, board.you);
+        Card secondToken = board.game.getCardsIn(ZoneType.Battlefield).stream()
+                .filter(card -> card.isToken() && card != firstToken).findFirst().orElseThrow();
+        assertEquals("Elvish Visionary", secondToken.getName());
+
+        List<Map<String, Object>> triggers = triggersOf(board, secondToken);
+        assertEquals(2, triggers.size(), triggers.toString());
+        assertPrinted(VISIONARYS, only(triggers, key(VISIONARYS, "trigger", 0)));
+        assertGrantedByAnEffect(only(triggers, key("cardsfolder/m/minion_reflector.txt", "trigger", 0)));
+    }
+
     // ── the token ───────────────────────────────────────────────────────
 
     /** That the token copy shows the Visionary's trigger printed and one keyed to {@code copyLine}, granted. */

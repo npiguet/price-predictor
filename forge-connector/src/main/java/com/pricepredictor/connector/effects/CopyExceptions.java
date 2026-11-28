@@ -50,7 +50,7 @@ final class CopyExceptions {
     }
 
     /** Whether {@code clause} is a {@code Clone} clause whose {@code AddKeywords$} lists {@code keyword}. */
-    private static boolean adds(SpellAbility clause, String keyword) {
+    static boolean adds(SpellAbility clause, String keyword) {
         return clause.getApi() == ApiType.Clone && addedKeywords(clause).contains(keyword);
     }
 
