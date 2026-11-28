@@ -72,7 +72,6 @@ from price_predictor.infrastructure.cli_run_manifest import (
     dispatch,
     tag_subcommands,
 )
-from price_predictor.infrastructure.run_manifest import INTERRUPTED_EXIT
 from sealed.infrastructure.effect_collection_flags import candidate_rate_error, random_seat_error
 
 #: Reached through this module by other code (``cli.exits_with``,
@@ -286,6 +285,10 @@ RUN_MANIFESTS: ManifestTable = {
 }
 
 
+#: A Ctrl-C's exit code, the one ``run.json`` records as ``interrupted``.
+_INTERRUPTED_EXIT = 130
+
+
 def main() -> None:
     write_output_as_utf8(sys.stdout, sys.stderr)
     # Stamped, because these commands run for hours: a progress line without a
@@ -304,5 +307,5 @@ def main() -> None:
     except KeyboardInterrupt:
         # run.json already says "interrupted"; the console gets one line.
         print("\nInterrupted.", file=sys.stderr)
-        code = INTERRUPTED_EXIT
+        code = _INTERRUPTED_EXIT
     sys.exit(code)
