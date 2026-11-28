@@ -9,8 +9,9 @@ controller still to choose. It also takes up what gen-3 leaves to a later genera
 both players' hidden information, no output says which library cards a player knows, three outcome
 fields learn only from the times they happened, checkpoint selection does not see how far a keyword
 moves a prediction, an effect half cannot see the mana its source was cast with, an ability Forge
-builds anew on a copy reaches the model with no text, and
-keyword reminder text comes from a hand-written copy of Forge's formatting.
+builds anew on a copy reaches the model with no text, Forge's AI can pay a sacrifice cost with the
+permanent it spent on mana, and keyword reminder text comes from a hand-written copy of Forge's
+formatting.
 Nothing has run.
 
 ## Background
@@ -113,6 +114,25 @@ marks the line runtime-only, and the model reads a line with no text.
 **The gap is small.** The gen-3 pilots' checks find between about one in ten thousand and one in a
 thousand board lines runtime-only. The pilots' count also holds lines runtime-only for other
 reasons, such as the Mountain mana ability Blood Moon grants a land.
+
+### Forge's AI can pay a sacrifice cost with the permanent it spent on mana
+
+**A spell Forge's AI casts can resolve with its sacrifice cost unpaid, and gen-3's records keep
+those casts.** Deadly Dispute reads "As an additional cost to cast this spell, sacrifice an artifact
+or creature." Forge's AI decides every part of a cost before it pays any part. It chooses the
+permanent to sacrifice first, and its least valued permanents are often a Treasure or an Eldrazi
+Spawn. It then pays the mana, and its mana payment can sacrifice that same Treasure for mana. The
+sacrifice part then reports itself paid with a card already in the graveyard. Rule 601.2h lets a
+player pay the parts of a total cost in any order, but every part has to be paid, and a permanent
+cannot be sacrificed twice.
+
+**It happens in ordinary games, not only when mana is short.** On a test board with one Swamp, a
+Treasure and a creature, Forge's AI cast Deadly Dispute this way on every seed tried. The
+2026-11-23 pilot played only AI against AI, and at least 17 of its 5,080 casts with a sacrifice cost
+were paid this way, some with another untapped source of the paid colour. That count is a lower
+bound: collection keeps one record per kind of mana ability per game, so most such casts cannot be
+checked. Gen-3's random seat, a seat that draws its plays at random among the legal ones, pays its
+mana through the same AI code and inherits the fault. Gen-3 leaves Forge's payment code as it is.
 
 ### Gen-3 leaves problems whose fix needs the cards converted again
 
@@ -241,6 +261,18 @@ so that no corpus mixes records written both ways.
 prints.** Vesuva's copied mana ability then keys to `forest.txt spell 0` and reads the Forest's
 text. The change is in the connector alone and needs no new conversion. It goes in before gen-4's
 first collection, so that every record in the corpus keys these lines the same way.
+
+### Forge's AI decides a sacrifice with the mana it needs set aside
+
+**Gen-4's Forge decides a sacrifice, exile or discard cost without the cards its mana payment will
+spend.** A trial payment of the mana, run before the decision, names the sources it would use, and
+the cost part chooses among the others. A source that only taps for mana stays available to the
+cost, because tapping does not move it: tapping Llanowar Elves for {G} and then sacrificing them is
+legal. The random seat draws its sacrifice the same way. Before each part pays, the payment also
+checks that the cards decided for it are still where they were, and refuses the cast otherwise. A
+refused spell's card goes back to the zone it was cast from, instead of staying in the stack zone
+with nothing on the stack, as it does in gen-3. The change is in Forge's AI and cost code, before gen-4's first collection, so that no
+corpus mixes casts paid both ways.
 
 ### The converter writes each keyword line's filled reminder text
 
