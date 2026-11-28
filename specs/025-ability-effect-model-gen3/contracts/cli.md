@@ -453,7 +453,7 @@ the JVM:
 |---|---|
 | `lifetime` | the JVM lifetime's token, the one its shard's name carries |
 | `hooks` | `{"mode": "patched" or "degraded", "gaps": [<gap>, …], "forge_build_commit": <commit>, "forge_build_dirty": <bool>, "connector_forge_commit": <commit>}`: one gap per required engine hook absent or whose listener is short of what the collectors read (`PatchHooks.gaps()`), `[]` when whole; the `Forge-Build-Commit` and `Forge-Build-Dirty` manifest entries of the jar `forge.game.Game` was loaded from, and the connector JAR's `Forge-Commit` (`LoadedBuilds`), each `null` when its manifest names none |
-| `pinned_preferences` | `{"mulligan_rule": …, "filtered_hands": …, "performance_mode": …, "ui_language": …}`, the four Forge preferences as the engine holds them (`PinnedForgePreferences.inEffect()`) |
+| `pinned_preferences` | `{"mulligan_rule": …, "filtered_hands": …, "performance_mode": …, "ui_language": …, "load_nonlegal_cards": …, "load_unknown_cards": …}`, the six Forge preferences as the engine holds them (`PinnedForgePreferences.inEffect()`) |
 | `hook_failures` | `{"connector": {<hook>: <calls>}, "forge": {<slot>: <calls>}}`: the connector's failure counts (`HookFailures.counts()`), then Forge's own contained failures per hook slot, keys in name order |
 | `fork_refusals` | `{"<kind> <reason>": <forks>}`, keys in name order |
 | `directed` | the directed fork tally, `{}` while no rule has counted anything |

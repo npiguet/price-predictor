@@ -27,7 +27,7 @@ import java.util.List;
  *       the loaded Forge engine was built at and whether its checkout was
  *       dirty, and {@code connector_forge_commit}, the connector JAR's
  *       {@code Forge-Commit}, each null when its manifest names none.</li>
- *   <li>{@code pinned_preferences}: the four Forge preferences the engine
+ *   <li>{@code pinned_preferences}: the Forge preferences the engine
  *       runs with ({@link PinnedForgePreferences#inEffect()}).</li>
  *   <li>{@code hook_failures}: the connector's counts ({@link HookFailures#counts})
  *       and Forge's own per slot ({@link PatchHooks#forgeFailureCounts}), a
@@ -59,6 +59,8 @@ final class WorkerStatus {
                 .value("filtered_hands", preferences.filteredHands())
                 .value("performance_mode", preferences.performanceMode())
                 .value("ui_language", preferences.uiLanguage())
+                .value("load_nonlegal_cards", preferences.loadNonlegalCards())
+                .value("load_unknown_cards", preferences.loadUnknownCards())
                 .render();
     }
 

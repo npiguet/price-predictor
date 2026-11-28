@@ -10,7 +10,7 @@ from price_predictor.domain.worker_status import STATUS_PREFIX
 #: ``PinnedForgePreferences.PINNED`` as the line spells it.
 PINNED_PREFERENCES = {
     "mulligan_rule": "London", "filtered_hands": False, "performance_mode": False,
-    "ui_language": "en-US",
+    "ui_language": "en-US", "load_nonlegal_cards": True, "load_unknown_cards": True,
 }
 
 

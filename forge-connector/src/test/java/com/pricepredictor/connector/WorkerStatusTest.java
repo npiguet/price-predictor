@@ -80,7 +80,8 @@ class WorkerStatusTest {
                 "connector_forge_commit", "\"" + CONNECTOR_COMMIT + "\""),
                 JsonParts.fields(members.get("hooks")));
         assertEquals(Map.of("mulligan_rule", "London", "filtered_hands", false,
-                "performance_mode", false, "ui_language", "en-US"),
+                "performance_mode", false, "ui_language", "en-US",
+                "load_nonlegal_cards", true, "load_unknown_cards", true),
                 FlatJson.parse(members.get("pinned_preferences")));
     }
 

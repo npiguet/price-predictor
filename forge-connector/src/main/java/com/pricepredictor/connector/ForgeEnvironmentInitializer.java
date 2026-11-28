@@ -126,6 +126,8 @@ public class ForgeEnvironmentInitializer {
                 Path.of(forge.localinstance.properties.ForgeConstants.USER_CUSTOM_CARDS_DIR),
                 Path.of(forge.localinstance.properties.ForgeConstants.USER_CUSTOM_TOKENS_DIR),
                 STAGED_MANIFEST);
+        PinnedForgePreferences.requireNoCustomEditions(
+                Path.of(forge.localinstance.properties.ForgeConstants.USER_CUSTOM_EDITIONS_DIR));
         FModel.initialize(null, PinnedForgePreferences::apply);
 
         initialized = true;
@@ -133,8 +135,8 @@ public class ForgeEnvironmentInitializer {
     }
 
     /**
-     * The four game-rule preferences every worker runs with, for the run's
-     * status line and manifest.
+     * The preferences every worker runs with, for the run's status line and
+     * manifest.
      */
     public static PinnedForgePreferences pinnedPreferences() {
         return PinnedForgePreferences.PINNED;

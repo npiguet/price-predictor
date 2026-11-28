@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ForgeEnvironmentInitializerTest {
 
     private static final PinnedForgePreferences PINNED =
-            new PinnedForgePreferences("London", false, false, "en-US");
+            new PinnedForgePreferences("London", false, false, "en-US", true, true);
 
     @Test
     void pinningOverwritesPreferencesSetToOtherValues() {
@@ -29,6 +29,8 @@ class ForgeEnvironmentInitializerTest {
         prefs.setPref(FPref.FILTERED_HANDS, "true");
         prefs.setPref(FPref.PERFORMANCE_MODE, "true");
         prefs.setPref(FPref.UI_LANGUAGE, "de-DE");
+        prefs.setPref(FPref.UI_LOAD_NONLEGAL_CARDS, "false");
+        prefs.setPref(FPref.UI_LOAD_UNKNOWN_CARDS, "false");
 
         PinnedForgePreferences.apply(prefs);
 
@@ -36,6 +38,8 @@ class ForgeEnvironmentInitializerTest {
         assertEquals("false", prefs.getPref(FPref.FILTERED_HANDS));
         assertEquals("false", prefs.getPref(FPref.PERFORMANCE_MODE));
         assertEquals("en-US", prefs.getPref(FPref.UI_LANGUAGE));
+        assertEquals("true", prefs.getPref(FPref.UI_LOAD_NONLEGAL_CARDS));
+        assertEquals("true", prefs.getPref(FPref.UI_LOAD_UNKNOWN_CARDS));
     }
 
     @Test
@@ -73,5 +77,46 @@ class ForgeEnvironmentInitializerTest {
         assertDoesNotThrow(() -> PinnedForgePreferences.requireNoForeignScripts(
                 root.resolve("absent"), root.resolve("absent2"),
                 ForgeEnvironmentInitializer.STAGED_MANIFEST));
+    }
+
+    @Test
+    void aCardsArchiveInACustomDirectoryRefusesStartup(@TempDir Path root) throws IOException {
+        Path cards = Files.createDirectories(root.resolve("cards"));
+        Path tokens = Files.createDirectories(root.resolve("tokens"));
+        Files.write(tokens.resolve("cardsfolder.zip"), new byte[] {'P', 'K'});
+
+        IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> PinnedForgePreferences.requireNoForeignScripts(
+                        cards, tokens, ForgeEnvironmentInitializer.STAGED_MANIFEST));
+        assertTrue(e.getMessage().contains("cardsfolder.zip"), e.getMessage());
+    }
+
+    @Test
+    void aScriptInASubdirectoryIsNotStagedWhateverItsFileNameSays(@TempDir Path root) throws IOException {
+        Path cards = Files.createDirectories(root.resolve("cards"));
+        Path tokens = Files.createDirectories(root.resolve("tokens"));
+        Files.writeString(cards.resolve("staged.txt"), "Name:Staged\n");
+        Files.write(cards.resolve(ForgeEnvironmentInitializer.STAGED_MANIFEST), java.util.List.of("staged.txt"));
+        assertDoesNotThrow(() -> PinnedForgePreferences.requireNoForeignScripts(
+                cards, tokens, ForgeEnvironmentInitializer.STAGED_MANIFEST));
+
+        Files.writeString(Files.createDirectories(cards.resolve("mine")).resolve("staged.txt"), "Name:Mine\n");
+
+        IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> PinnedForgePreferences.requireNoForeignScripts(
+                        cards, tokens, ForgeEnvironmentInitializer.STAGED_MANIFEST));
+        assertTrue(e.getMessage().contains("mine"), e.getMessage());
+    }
+
+    @Test
+    void aCustomEditionRefusesStartup(@TempDir Path root) throws IOException {
+        Path editions = Files.createDirectories(root.resolve("editions"));
+        assertDoesNotThrow(() -> PinnedForgePreferences.requireNoCustomEditions(editions));
+        assertDoesNotThrow(() -> PinnedForgePreferences.requireNoCustomEditions(root.resolve("absent")));
+        Files.writeString(editions.resolve("MYSET.txt"), "[metadata]\nCode=MYS\n");
+
+        IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> PinnedForgePreferences.requireNoCustomEditions(editions));
+        assertTrue(e.getMessage().contains("MYSET.txt"), e.getMessage());
     }
 }
