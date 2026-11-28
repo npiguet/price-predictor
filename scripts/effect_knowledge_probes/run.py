@@ -165,24 +165,41 @@ def main(argv: list[str] | None = None) -> int:
         # Its output is the selection set, in the probe-set directory.
         return run_script(
             args.probe_set_dir or args.reports_dir, lambda: freeze_selection(args),
-            ScriptRun(
-                script=__file__, argv=argv,
-                inputs=[args.corpus, *(args.cards_folder or ())],
-            ),
+            ScriptRun(script=__file__, argv=argv, inputs=_freeze_inputs(args)),
         )
     # The report directory is named for today, as the scorecard is dated.
     today = datetime.now(UTC).strftime("%Y-%m-%d")
     return run_script(
         output_dir(args, today), lambda: _probe_run(args),
-        ScriptRun(
-            script=__file__, argv=argv,
-            inputs=[
-                args.checkpoint, args.corpus, *(args.cards_folder or ()), args.abilities_root,
-                args.vocab_path, args.keyword_definitions,
-                args.probe_set_dir or args.reports_dir,
-            ],
-        ),
+        ScriptRun(script=__file__, argv=argv, inputs=_probe_inputs(args)),
     )
+
+
+def _freeze_inputs(args: argparse.Namespace) -> list[Path]:
+    """What the freeze reads: the corpus, the variant tree its manifest records
+    and the converted trees (the defaults without ``--cards-folder``)."""
+    from effects.infrastructure.recorded_inputs import corpus_variant_tree
+
+    corpus = Path(args.corpus)
+    return [
+        corpus, *corpus_variant_tree(corpus, None),
+        *(args.cards_folder or common.DEFAULT_CARDS_FOLDERS),
+    ]
+
+
+def _probe_inputs(args: argparse.Namespace) -> list[Path]:
+    """What a probing run reads: the checkpoint and what it records (corpus,
+    variant tree, converted trees, vocabulary, keyword table) unless a flag
+    names it, the cache and the selection set."""
+    from effects.infrastructure.recorded_inputs import CheckpointFlags, checkpoint_reads
+
+    return [
+        *checkpoint_reads(args.checkpoint, CheckpointFlags(
+            corpus=args.corpus, cards_folders=args.cards_folder,
+            vocab=args.vocab_path, keywords=args.keyword_definitions,
+        )),
+        args.abilities_root, args.probe_set_dir or args.reports_dir,
+    ]
 
 
 def _probe_run(args: argparse.Namespace) -> int:

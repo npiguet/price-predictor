@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import functools
 import logging
+from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
@@ -94,3 +96,28 @@ def corpus_paths(
     if chosen is None:
         return [] if variant_scripts is None else [variant_scripts]
     return [chosen, *corpus_variant_tree(chosen, variant_scripts)]
+
+
+@dataclass(frozen=True)
+class CheckpointFlags:
+    """The flags a script run on a checkpoint may give for what the checkpoint
+    otherwise records: the corpus, the converted trees, the variant tree, the
+    vocabulary and the keyword table."""
+
+    corpus: Path | None = None
+    cards_folders: Sequence[Path] | None = None
+    variant_scripts: Path | None = None
+    vocab: Path | None = None
+    keywords: Path | None = None
+
+
+def checkpoint_reads(checkpoint: Path, flags: CheckpointFlags) -> list[Path]:
+    """Everything a script run on ``checkpoint`` reads besides its own flags'
+    paths: the checkpoint, its corpus and variant tree, its converted trees, its
+    vocabulary and keyword table, each the flag's else the recorded one."""
+    return [
+        Path(checkpoint),
+        *corpus_paths(checkpoint, corpus=flags.corpus, variant_scripts=flags.variant_scripts),
+        *checkpoint_cards_folders(checkpoint, flags.cards_folders),
+        *tokenizer_paths(checkpoint, vocab=flags.vocab, keywords=flags.keywords),
+    ]

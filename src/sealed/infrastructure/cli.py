@@ -29,6 +29,7 @@ from sealed.infrastructure.cli_match_outcomes import _build_match_outcomes_parse
 from sealed.infrastructure.cli_train_encoder import _build_train_encoder_parser
 from sealed.infrastructure.cli_train_picker import _build_train_picker_parser
 from sealed.infrastructure.cli_train_scorer import _build_train_scorer_parser
+from sealed.infrastructure.resume_inputs import inherited_paths, recorded_train_config
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -65,19 +66,32 @@ def _checkpoint_dir(args: argparse.Namespace) -> Path | None:
     return Path(args.resume).parent if args.resume is not None else None
 
 
-def _train_scorer_inputs(args: argparse.Namespace) -> list[str | None]:
-    """What a scorer run reads; a resume reads its recorded paths unless overridden."""
+def _train_scorer_inputs(args: argparse.Namespace) -> list[str | Path | None]:
+    """What a scorer run reads: the flags given, and on ``--resume`` the paths its
+    checkpoint recorded for those not given."""
+    from sealed.infrastructure.scorer_store import ScorerStore
+
+    recorded = recorded_train_config(ScorerStore().load_checkpoint, args.resume)
     return [
-        args.outcomes_path, args.cards_path,
-        args.embeddings_path, args.resume, args.scorer_checkpoint, args.encoder_checkpoint,
+        *inherited_paths(args, (
+            "outcomes_path", "cards_path", "embeddings_path", "encoder_checkpoint",
+        ), recorded),
+        args.resume, args.scorer_checkpoint,
     ]
 
 
 def _train_picker_inputs(args: argparse.Namespace) -> list[str | Path | None]:
-    """What a picker run reads; a resume reads its recorded paths unless overridden."""
+    """What a picker run reads: the flags given, and on ``--resume`` the paths its
+    checkpoint recorded for those not given."""
+    from sealed.infrastructure.picker_store import PickerStore
+
+    recorded = recorded_train_config(PickerStore().load_checkpoint, args.resume)
     return [
-        args.pools_path, args.scorer_checkpoint, args.auditor_scorer_checkpoint,
-        args.cards_path, args.embeddings_path, args.resume, args.picker_checkpoint,
+        *inherited_paths(args, (
+            "pools_path", "scorer_checkpoint", "auditor_scorer_checkpoint",
+            "cards_path", "embeddings_path",
+        ), recorded),
+        args.resume, args.picker_checkpoint,
     ]
 
 

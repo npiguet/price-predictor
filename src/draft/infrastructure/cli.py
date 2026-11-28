@@ -30,6 +30,7 @@ from price_predictor.infrastructure.cli_run_manifest import (
     labelled_paths,
     tag_subcommands,
 )
+from sealed.infrastructure.resume_inputs import inherited_paths, recorded_train_config
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -70,13 +71,13 @@ def _offline_checkpoint_dir(args: argparse.Namespace) -> Path | None:
 
 
 def _offline_training_inputs(args: argparse.Namespace) -> list[str | Path | None]:
-    """What an offline trainer reads; a resume reads its recorded paths unless overridden."""
-    def path(name: str) -> str | Path | None:
-        given = getattr(args, name)
-        return given
+    """What an offline trainer reads: the flags given, and on ``--resume`` the paths
+    its checkpoint recorded for those not given."""
+    from draft.infrastructure.draft_agent_store import DraftAgentStore
 
+    recorded = recorded_train_config(DraftAgentStore().load_checkpoint, args.resume)
     return [
-        path("drafts_path"), path("cards_path"), args.embeddings_path,
+        *inherited_paths(args, ("drafts_path", "cards_path", "embeddings_path"), recorded),
         args.resume, args.checkpoint,
     ]
 

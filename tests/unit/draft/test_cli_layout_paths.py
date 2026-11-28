@@ -69,6 +69,19 @@ class TestTheOfflineTrainersCheckpointDirectory:
         args = _args("train-draft-agent", "--resume", str(tmp_path / "elsewhere.pt"))
         assert cli.RUN_MANIFESTS["train-draft-agent"].run_dir(args) == Path(_RUN)
 
+    def test_a_resume_lists_the_input_paths_its_checkpoint_recorded(self, tmp_path, monkeypatch):
+        from draft.infrastructure.draft_agent_store import DraftAgentStore
+
+        class _Loaded:
+            train_config = {"drafts_path": "d.jsonl", "cards_path": "cards", "lr": 1e-4}
+
+        monkeypatch.setattr(DraftAgentStore, "load_checkpoint", lambda _self, _path: _Loaded())
+        args = _args("train-draft-agent", "--resume", str(tmp_path / "r.pt"),
+                     "--cards-path", "given-cards")
+        inputs = cli.RUN_MANIFESTS["train-draft-agent"].input_paths(args)
+        assert Path("d.jsonl") in inputs, "inherited from the checkpoint"
+        assert Path("given-cards") in inputs and Path("cards") not in inputs, "a flag wins"
+
     def test_a_resume_of_a_run_that_recorded_none_keeps_no_manifest(self, tmp_path, monkeypatch):
         from draft.infrastructure.draft_agent_store import DraftAgentStore
 
