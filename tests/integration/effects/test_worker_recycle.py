@@ -309,6 +309,7 @@ def test_validate_corpus_reports_on_the_java_written_shards(recycled_run) -> Non
 #: validation strata gate 1 and the trainer read.
 _TOO_FEW_GAMES = (
     "No game is admitted to the card-disjoint stratum",
+    "No game is placed in the game-disjoint stratum",
     "the game-disjoint validation sample is empty",
     "the card-disjoint validation sample is empty",
 )
