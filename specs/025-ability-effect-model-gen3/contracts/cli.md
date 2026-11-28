@@ -106,6 +106,18 @@ Flags this feature adds (each of `Thresholds`, `effects.application.corpus_valid
 --variant-scripts DIR           required; an empty value reads none
                                        the perturbed-script tree whose keys a collect-variants
                                        corpus names
+--min-outcome-evidence N        20     linked effect halves a window needs before one carrying
+                                       no outcome fails the outcome check
+--min-duplicate-kind-records N  20     records of one kind a window needs before that kind's
+                                       repeat share is judged by --max-duplicate-rate
+--max-unit-event-repeat-rate F  unset  share of card_drawn, card_milled and card_discarded
+                                       events that may repeat another in the same record;
+                                       unset, watched
+--max-unfound-mirror-rate F     unset  share of fork records whose mirror is nowhere in a
+                                       directory read whole; unset, reported without failing
+--max-unmarked-closed-game-rate F  unset  share of the games a later game of their JVM
+                                       lifetime follows that may lack a game-end marker;
+                                       unset, watched
 ```
 
 Behaviour:
@@ -127,6 +139,19 @@ Behaviour:
 - A keyword key in a variant tree the run was not given fails the keyword-join check as
   unchecked; a machine with no converted tree at all watches it.
 - A copy keying its keyword lines into the copied card's file is watched.
+- The outcome check judges effect halves: it fails when a window holds `--min-outcome-evidence`
+  halves with a `link_id` and any of them carries no outcome, or when the outcomes take one value;
+  a half without a `link_id` (a mana or rescue record) may carry none. The share of halves with a
+  null outcome is printed.
+- The mirror check compares a fork's turn with its mirror's. A mirror no record carries fails the
+  check over a directory read whole (a `--limit` the directory ends before included) and is judged
+  by `--max-unfound-mirror-rate` when given; when `--limit` stopped the read the forks are counted
+  apart, not judged, and a window comparing none is watched, never passed.
+- The repeat-event check judges the types other than `card_drawn`, `card_milled` and
+  `card_discarded` by `--max-duplicate-event-rate`; those three, written one event per unit, are
+  counted apart. A `life_change` is judged with the rest (lifelink gains once per source).
+- The fork attribution share reads the events a fork record lists or buffers, not a trigger's
+  firing event or a rewrite's `incoming` and `outgoing`, which name no clause by design.
 
 Exit codes:
 
