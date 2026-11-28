@@ -100,7 +100,7 @@ public final class TapCreatureCost {
     }
 
     /** Whether {@code sa} has a mana part to pay beside its tap part. */
-    public static boolean hasManaPart(SpellAbility sa) {
+    private static boolean hasManaPart(SpellAbility sa) {
         Cost cost = sa.getPayCosts();
         return cost != null && cost.hasManaCost();
     }

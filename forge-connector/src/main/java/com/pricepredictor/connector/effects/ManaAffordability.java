@@ -175,7 +175,8 @@ final class ManaAffordability {
             }
         }
         ManaUnit tapper = payers.tappers().get(card);
-        if (tapper != null) {
+        // A creature held back for a tap part of the cost is no payer too.
+        if (tapper != null && !card.isUsedToPay()) {
             options.add(List.of(tapper));
         }
         return options;

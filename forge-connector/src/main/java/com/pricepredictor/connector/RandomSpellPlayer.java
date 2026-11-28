@@ -284,13 +284,15 @@ public final class RandomSpellPlayer {
             if (!cost.canTapSource) {
                 valid.remove(source);
             }
+            valid.removeAll(held);
             return pickTapped(valid, cost.getAbilityAmount(ability));
         }
 
         /**
          * Creatures to tap that leave the mana payable, held back from the
          * mana payment, which runs first and would tap a drawn creature for
-         * mana, a creature the tap part then taps again (601.2g).
+         * mana, a creature the tap part then taps again (601.2g), and from
+         * the cost's other tap parts, which would tap it twice.
          */
         private PaymentDecision pickTapped(CardCollection valid, int count) {
             if (count < 0 || valid.size() < count) {
@@ -300,10 +302,8 @@ public final class RandomSpellPlayer {
             if (tapped == null) {
                 return null;
             }
-            if (TapCreatureCost.hasManaPart(ability)) {
-                TapCreatureCost.hold(tapped);
-                held.addAll(tapped);
-            }
+            TapCreatureCost.hold(tapped);
+            held.addAll(tapped);
             return PaymentDecision.card(new CardCollection(tapped));
         }
 
