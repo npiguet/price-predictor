@@ -29,7 +29,7 @@ from .tree_checks import tree_lines
 def build_checks(sidecars: Sidecars) -> list[Check]:
     return [
         JoinedKeys(sidecars),
-        EquipHalves(),
+        EquipHalves(sidecars),
         CounterHalves(sidecars),
         FizzledHalves(),
         ForcedHalves(),

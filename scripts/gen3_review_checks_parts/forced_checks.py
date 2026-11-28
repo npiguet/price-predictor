@@ -74,6 +74,11 @@ class ForcedHalves(TallyCheck):
 
     A draw-phase half whose active library still holds the pre-draw count, or a
     combat-step half with nothing in combat, was stamped before that action.
+    A combat-step half counts only where the live game had a combatant at that
+    step (a natural record of the same turn and phase shows one): a turn with no
+    attacker still gives priority at declare attackers and end of combat (508.8
+    skips only the blockers and damage), and combatants that all died leave
+    nothing in combat afterwards (506.4).
     Turns that held a protection fork are left out, as the review left them.
     """
 
@@ -82,6 +87,7 @@ class ForcedHalves(TallyCheck):
         self.candidates: list[tuple[tuple, str | None, bool, int | None]] = []
         self.protection_turns: set[tuple] = set()
         self.draw_library: dict[tuple, int | None] = {}
+        self.live_combat_steps: set[tuple[tuple, str | None]] = set()
 
     def feed(self, record: dict) -> None:
         turn = _turn_of(record)
@@ -89,9 +95,15 @@ class ForcedHalves(TallyCheck):
             self.draw_library[turn] = _active_library(record)
         if _is_interventional_fork(record) and _protection_mark(record):
             self.protection_turns.add(turn)
+        self._note_live_combat(record, turn)
         if _is_playable_forced(record):
             in_combat = any(e.get("combat") for e in entities_of(record))
             self.candidates.append((turn, phase_of(record), in_combat, _active_library(record)))
+
+    def _note_live_combat(self, record: dict, turn: tuple) -> None:
+        """Remember a step of a natural game at which a combatant stood."""
+        if not record.get("fork") and any(e.get("combat") for e in entities_of(record)):
+            self.live_combat_steps.add((turn, phase_of(record)))
 
     def lines(self) -> list[Line]:
         kept = [c for c in self.candidates if c[0] not in self.protection_turns]
@@ -106,7 +118,7 @@ class ForcedHalves(TallyCheck):
     def _before_turn_action(self, candidate: tuple) -> bool:
         turn, phase, in_combat, library = candidate
         if phase in COMBAT_PHASES:
-            return not in_combat
+            return not in_combat and (turn, phase) in self.live_combat_steps
         return phase == "draw" and library == self.draw_library.get(turn, -1)
 
 

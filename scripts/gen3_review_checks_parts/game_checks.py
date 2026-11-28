@@ -31,13 +31,18 @@ class MarkedGames(Check):
 
 
 def _is_live_rescue(record: dict) -> bool:
+    """A live effect half the writer made for the game's outcome: its own
+    definition, ``EffectRecord.is_game_end_record``, not "an outcome-less half
+    with no mana produced", which also takes a mana ability that made no mana."""
     if not is_effect_half(record) or is_fork(record):
         return False
-    return payload_of(record).get("outcome") is None
+    if payload_of(record).get("outcome") is not None:
+        return False
+    return record_from_dict(record).is_game_end_record
 
 
 class RescueRecords(TallyCheck):
-    """Rescue records (an outcome-less effect half with no mana) holding more than the outcome."""
+    """Rescue records (the game-end records) holding more than the outcome."""
 
     NAMES = ("rescue-records-holding-more-than-the-outcome",)
 
@@ -45,9 +50,8 @@ class RescueRecords(TallyCheck):
         if not _is_live_rescue(record):
             return
         types = [e.get("type") for e in events_of(record)]
-        if "mana_produced" not in types:
-            extra = any(t not in OUTCOME_EVENTS for t in types)
-            self.add("rescue-records-holding-more-than-the-outcome", extra)
+        extra = any(t not in OUTCOME_EVENTS for t in types)
+        self.add("rescue-records-holding-more-than-the-outcome", extra)
 
 
 def _damage_hits(events: list[dict]) -> list[tuple[str, int, bool]]:
@@ -82,6 +86,26 @@ def _is_lethal(entity, amount: int, touched: bool) -> bool:
     if not _is_battlefield_creature(entity):
         return False
     return touched or amount >= entity.remaining_toughness
+
+
+def _is_indestructible(entity) -> bool:
+    """Whether the creature holds an Indestructible keyword line (702.12b: lethal damage
+    does not destroy it)."""
+    return any(
+        line.kind == "keyword" and str(line.fragment).startswith("Indestructible")
+        for line in entity.lines
+    )
+
+
+def _survivors(record: dict, lethal: set[str]) -> set[str]:
+    """Lethal creatures that legitimately stay in play: regenerated (701.19) or
+    indestructible (702.12b)."""
+    regenerated = {
+        subject for event in events_of(record) if event.get("type") == "regenerated"
+        for subject in event.get("subjects") or ()
+    }
+    state = record_from_dict(record).state
+    return {c for c in lethal if c in regenerated or _is_indestructible(state.entity(c))}
 
 
 def lethal_creatures(record: dict) -> set[str]:
@@ -119,5 +143,6 @@ class LethalCombat(TallyCheck):
         lost = any(e.get("type") == "player_lost" for e in events)
         group = "game-ending-combat" if lost else "other-combat"
         died = _left_play(events)
-        for creature in lethal_creatures(record):
+        lethal = lethal_creatures(record)
+        for creature in lethal - _survivors(record, lethal):
             self.add(f"lethal-creatures-without-death[{group}]", creature not in died)

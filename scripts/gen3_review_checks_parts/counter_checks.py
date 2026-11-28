@@ -4,12 +4,22 @@ from __future__ import annotations
 
 import re
 
-from .model import TallyCheck, entities_of, events_of, first_key, is_effect_half, state_of
+from .model import (
+    TallyCheck,
+    entities_of,
+    events_of,
+    first_key,
+    is_effect_half,
+    key_tuple,
+    state_of,
+)
 from .sidecars import Sidecars
 
 STACK_APIS = re.compile(
     r"\b(?:SP|AB|DB)\$ (?:Counter|CopySpellAbility|ChangeTargets|ControlSpell)\b"
 )
+#: "Counter ... unless its controller pays": a paid cost (118.12) leaves the spell uncountered.
+UNLESS_COST = re.compile(r"\bUnlessCost\$")
 
 TARGET_KINDS = ("stack-card-target", "spell-target")
 
@@ -48,16 +58,24 @@ class CounterHalves(TallyCheck):
     def feed(self, record: dict) -> None:
         if not _is_random_seat_live_half(record):
             return
-        if self._script_targets_the_stack(first_key(record)):
+        text = self._acting_line_text(first_key(record))
+        if STACK_APIS.search(text):
             countered = any(e.get("type") == "spell_countered" for e in events_of(record))
+            if not countered and UNLESS_COST.search(text):
+                return
             target = target_kind(record)
             self.add(f"counter-halves-random-seat-countered[{target}]", countered)
             self.add(f"counter-halves-random-seat-not-countered[{target}]", not countered)
 
-    def _script_targets_the_stack(self, key: dict) -> bool:
-        """Whether any line of the acting card's script holds a stack-targeting API, as the
-        review's scan of the card scripts selected them."""
+    def _acting_line_text(self, key: dict) -> str:
+        """The script text of the line ``key`` names, its sub-ability chain included;
+        empty where the sidecar does not hold the line. A card's other lines never
+        select it: a creature's tap ability is not its counterspell."""
         data = self.sidecars.get(key["script_file"]) if key else None
-        return data is not None and any(
-            STACK_APIS.search(line.get("script_text") or "") for line in data["lines"]
-        )
+        if data is None:
+            return ""
+        wanted = key_tuple(key)
+        return next((
+            line.get("script_text") or "" for line in data["lines"]
+            if any(key_tuple(declared) == wanted for declared in line["provenance"])
+        ), "")

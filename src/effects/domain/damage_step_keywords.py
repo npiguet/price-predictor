@@ -640,9 +640,29 @@ class KeywordResolver:
 
     def _keyword_for(self, key: ProvenanceKey) -> str | None:
         if key not in self._by_key:
-            line = self._sidecars.line_or_none(key)
-            self._by_key[key] = line.bare_keyword if line is not None else None
+            self._by_key[key] = self._keyword_on_board(key)
         return self._by_key[key]
+
+    def _keyword_on_board(self, key: ProvenanceKey) -> str | None:
+        """The bare keyword a board line of ``key`` names, read through the slots
+        the line stands for (``ProvenanceSidecar.board_keys``): a saga's, haunt's
+        or dungeon's bare keyword key names several lines by design, and asking
+        the join for it as one would count an ambiguous lookup that is no defect."""
+        for slot in self._board_slots(key):
+            line = self._sidecars.line_or_none(slot)
+            if line is not None and line.bare_keyword is not None:
+                return line.bare_keyword
+        return None
+
+    def _board_slots(self, key: ProvenanceKey) -> tuple[ProvenanceKey, ...]:
+        """``key``'s board slots; the key itself where no sidecar answers."""
+        get = getattr(self._sidecars, "get", None)
+        if get is None:
+            return (key,)
+        try:
+            return get(key.script_file).board_keys(key)
+        except KeyError:
+            return (key,)
 
     def keywords_of(self, entity) -> set[str]:
         # Already normalized by ``record_codec`` at parse time.
