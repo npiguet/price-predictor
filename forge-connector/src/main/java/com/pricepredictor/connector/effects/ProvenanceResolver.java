@@ -661,10 +661,20 @@ public final class ProvenanceResolver {
     /**
      * The ability that created the effect card ({@code Foo's Effect}) a trait
      * sits on; that ability is where the printed line lives.
+     *
+     * <p>An effect card's own trigger or replacement is parsed on the card
+     * the effect came from, so its state's card is that card and not the
+     * effect card, which is the trait's host: both are asked, the state's
+     * first.
      */
     private static StepResult effectSource(CardTraitBase trait) {
-        Card host = hostOf(trait);
-        return host == null ? Pass.PASS : hop(host.getEffectSourceAbility());
+        SpellAbility source = effectSourceOf(hostOf(trait));
+        return hop(source != null ? source : effectSourceOf(trait.getHostCard()));
+    }
+
+    /** The ability that created {@code card} when it is an effect card, or null. */
+    private static SpellAbility effectSourceOf(Card card) {
+        return card == null ? null : card.getEffectSourceAbility();
     }
 
     /** The card a trait sits on: its state's card, or its host when it has no state. */
