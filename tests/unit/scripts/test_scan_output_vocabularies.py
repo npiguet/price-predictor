@@ -5,11 +5,13 @@ from __future__ import annotations
 
 import json
 
+import pytest
 import scan_output_vocabularies as sov
 
 from effects.domain.effect_head_layout import OVERLAY_KEYWORDS
 from effects.domain.event_schema import Event, EventType
 from effects.domain.forge_vocabularies import SUBTYPES
+from effects.domain.keyword_names import normalize_keyword
 from effects.domain.output_list_survey import (
     keywords_named,
     ordered_keywords,
@@ -24,9 +26,38 @@ from tests.unit.effects.record_builders import make_record
 
 _KNOWN = frozenset({"flying", "toxic", "ward", "enchant", "protection"})
 
+_KEYWORD_ENUM = """\
+public enum Keyword {
+    UNDEFINED("", SimpleKeyword.class, false, ""),
+    FIRST_STRIKE("First strike", SimpleKeyword.class, true, "This creature deals combat damage."),
+    AURA_SWAP("Aura swap", KeywordWithCost.class, false, "%s: You may exchange this Aura."),
+    MAYFLASHCOST("MayFlashCost", KeywordWithCost.class, false, ""),
+    ;
+    protected final Class<? extends KeywordInstance<?>> type;
+}
+"""
+
+_TYPE_LISTS = """\
+[BasicTypes]
+Plains
+[CreatureTypes]
+Time Lord:Time Lords
+Human:Humans
+[ArtifactTypes]
+Treasure:Treasures
+"""
+
 
 def _resolution(*events):
     return make_record(payload=ResolutionPayload(events=tuple(events)))
+
+
+def _write_forge(root, type_lists=_TYPE_LISTS, keyword_enum=_KEYWORD_ENUM):
+    for relative, text in ((sov.TYPE_LISTS, type_lists), (sov.KEYWORD_ENUM, keyword_enum)):
+        path = root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    return root
 
 
 class TestReadingOneRecord:
@@ -68,79 +99,68 @@ class TestReadingOneRecord:
 
 
 class TestTheScan:
-    def test_a_survey_orders_subtypes_as_forge_does(self):
-        records = [_resolution(Event(
-            type=EventType.TYPE_CHANGE, subjects=("E1",),
-            params={"types_added": ["zombie", "plains"], "types_removed": []},
-        ))]
-        lists = sov.survey(records, _KNOWN)
-        assert lists["SUBTYPES_CHANGED"] == tuple(
-            sorted(("zombie", "plains"), key=SUBTYPES.index))
-        assert lists["KEYWORDS_CHANGED"] == OVERLAY_KEYWORDS
+    def test_the_subtypes_are_every_name_of_every_section_in_forges_order(self, tmp_path):
+        lists = sov.scan(_write_forge(tmp_path))
+        assert lists["SUBTYPES_CHANGED"] == ("plains", "time_lord", "human", "treasure")
+
+    def test_the_keywords_are_the_overlay_ones_then_every_forge_keyword_alphabetically(
+            self, tmp_path):
+        keywords = sov.scan(_write_forge(tmp_path))["KEYWORDS_CHANGED"]
+        assert keywords[: len(OVERLAY_KEYWORDS)] == OVERLAY_KEYWORDS
+        assert keywords[len(OVERLAY_KEYWORDS):] == ("aura_swap", "mayflashcost")
+
+    def test_a_forge_keyword_in_the_overlay_is_listed_once(self, tmp_path):
+        keywords = sov.scan(_write_forge(tmp_path))["KEYWORDS_CHANGED"]
+        assert keywords.count("first_strike") == 1
+
+    def test_the_enums_undefined_entry_is_no_keyword(self):
+        assert "" not in sov.forge_keywords(_KEYWORD_ENUM)
+
+    def test_forge_keywords_are_read_in_the_normalized_spelling(self):
+        assert sov.forge_keywords(_KEYWORD_ENUM) == {"first_strike", "aura_swap", "mayflashcost"}
 
     def test_the_written_module_reads_back(self, tmp_path):
         lists = {"SUBTYPES_CHANGED": ("goblin",), "KEYWORDS_CHANGED": ("flying",)}
         target = tmp_path / "vocabularies.py"
-        target.write_text(sov.render(lists, ["somewhere"]), encoding="utf-8")
+        target.write_text(sov.render(lists), encoding="utf-8")
         namespace: dict = {}
         exec(target.read_text(encoding="utf-8"), namespace)
         assert {name: namespace[name] for name in lists} == lists
 
-    def test_the_written_module_keeps_to_the_line_length_with_many_sources(self):
-        """The sources go one per line, so ruff's E501 holds however many there are."""
-        lists = {"SUBTYPES_CHANGED": ("goblin",), "KEYWORDS_CHANGED": ("flying",)}
-        sources = [f"output/effects/gen3/scratch/2026-11-15-stall-{n}" for n in range(5)]
-        rendered = sov.render(lists, sources)
-        assert max(len(line) for line in rendered.splitlines()) <= 100
-        assert all(f"``{source}``" in rendered for source in sources)
-
-    def test_forge_keywords_are_read_in_the_normalized_spelling(self, tmp_path):
-        definitions = tmp_path / "keywords.json"
-        definitions.write_text(json.dumps({"First Strike": {}, "Ward": {}}), encoding="utf-8")
-        assert sov.forge_keywords(definitions) == {"first_strike", "ward"}
+    def test_the_command_writes_the_module_it_renders(self, tmp_path):
+        forge = _write_forge(tmp_path / "forge")
+        target = tmp_path / "vocabularies.py"
+        sov.main(["--forge", str(forge), "--output", str(target)])
+        assert target.read_text(encoding="utf-8") == sov.render(sov.scan(forge))
 
 
 class TestTheCheckedInLists:
     def test_they_hold_every_name_the_gen3_fixture_sets(self):
-        """The fixture is cut from the pilots the module was surveyed from."""
+        """The fixture is cut from the pilots the head was first surveyed on."""
         from effects.infrastructure.shard_io import read_shard
         from tests.unit.effects.builders import GEN3_RECORDS
 
-        known = sov.forge_keywords(FIXTURE_KEYWORD_DEFINITIONS)
+        known = frozenset(
+            normalize_keyword(name)
+            for name in json.loads(FIXTURE_KEYWORD_DEFINITIONS.read_text(encoding="utf-8")))
         for record in read_shard(GEN3_RECORDS):
             assert subtypes_named(record) <= set(SUBTYPES_CHANGED), record.record_id
             assert keywords_named(record, known) <= set(KEYWORDS_CHANGED), record.record_id
 
-    def test_they_are_ordered_as_the_scan_writes_them(self):
+    def test_the_overlay_keywords_lead_the_keyword_list(self):
+        assert KEYWORDS_CHANGED[: len(OVERLAY_KEYWORDS)] == OVERLAY_KEYWORDS
         assert KEYWORDS_CHANGED == ordered_keywords(KEYWORDS_CHANGED)
-        assert list(SUBTYPES_CHANGED) == sorted(SUBTYPES_CHANGED, key=SUBTYPES.index)
+
+    def test_the_subtypes_are_the_inputs_subtypes(self):
+        assert SUBTYPES_CHANGED == SUBTYPES
+
+    def test_no_name_is_listed_twice(self):
+        assert len(set(SUBTYPES_CHANGED)) == len(SUBTYPES_CHANGED)
+        assert len(set(KEYWORDS_CHANGED)) == len(KEYWORDS_CHANGED)
 
 
-class TestFromAManifest:
-    def test_the_lists_a_gen3_manifest_recorded_are_copied(self, tmp_path):
-        manifest = {"subtypes": ["goblin"], "keywords": ["flying", "toxic"]}
-        path = tmp_path / "manifest.json"
-        path.write_text(json.dumps(_minimal_manifest() | manifest), encoding="utf-8")
-        assert sov.from_manifest(path) == {
-            "SUBTYPES_CHANGED": ("goblin",), "KEYWORDS_CHANGED": ("flying", "toxic")}
-
-    def test_a_manifest_without_the_lists_is_refused(self, tmp_path):
-        import pytest
-
-        path = tmp_path / "manifest.json"
-        path.write_text(json.dumps(_minimal_manifest()), encoding="utf-8")
-        with pytest.raises(SystemExit):
-            sov.from_manifest(path)
-
-
-def _minimal_manifest() -> dict:
-    from effects.domain.corpus_manifest import CorpusManifest
-
-    return CorpusManifest(
-        seed=1, surface="script", vocab_path="v", variant_scripts="", holdout_permille=20,
-        holdout_max_carriers=8,
-        text_cap=200, card_disjoint_text_cap=50, training_records=0, class_mix={},
-        delivered_mix={}, held_out_cards=(), held_out_texts=(), card_disjoint_games=(),
-        game_disjoint_games=(), rarity={}, sources=(), per_class={}, per_stratum={},
-        unique_texts={}, shortfall={},
-    ).as_dict()
+@pytest.mark.skipif(not sov.FORGE.is_dir(), reason="no ../forge checkout")
+def test_the_checked_in_module_is_the_scan_of_forge():
+    """Rerun ``python scripts/scan_output_vocabularies.py`` after a Forge move that adds
+    a type or a keyword; rewriting the module means retraining."""
+    assert sov.OUTPUT.read_text(encoding="utf-8") == sov.render(sov.scan(sov.FORGE))

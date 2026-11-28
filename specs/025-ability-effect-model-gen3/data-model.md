@@ -303,15 +303,15 @@ Parameters: stock `TransformerEncoderLayer` names plus `rel_k`, `rel_v` of shape
 ### Output layout (extended)
 
 The outputs of root § 11.2 and the § 11.3 extensions as `FieldSpec` rows (299 per-entity fields,
-1,634 columns with the 181 subtypes and 70 keywords of the pilot-generated lists, root § 11.3);
+2,668 columns with the 565 subtypes and 203 keywords Forge knows, root § 11.3);
 legality fields scored on a gate-free path; a new shipped `global` head (turn-structure
 changes, day/night change); the verdict head (169 columns) gains `timing`, one failed-check column per
 `PlayabilityCheck`, a cost-adjustment delta per mana symbol kind (on casts only),
 `resolution_outcome`, `effects_created` and `replacement_result`, each a `RecordField` with its own
 mask column; created-objects slots gain counters, an other-controller bit, a kind, subtypes and
 keywords. The subtype and keyword output lists are `output_vocabularies.py`, recorded in
-`layout_settings`; they, and with them the head widths, are fixed when they are generated from the
-collected corpus (the present lists come from pilot collections). Each count field gains a learned log-dispersion.
+`layout_settings`; they are every subtype and keyword Forge knows, written by
+`scripts/scan_output_vocabularies.py`, and with them the head widths change only with Forge. Each count field gains a learned log-dispersion.
 
 ### WeightAverage (new)
 

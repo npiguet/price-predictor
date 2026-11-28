@@ -2,9 +2,11 @@
 and a reader takes the silence for "none gained", so ``RecordTargets.unsupervised`` says how many
 were dropped.
 
-The records are hand-built: no gen-3 record names a value the checked-in lists
-lack until the lists are regenerated from a later corpus (``bard``, ``assist``,
-``dash`` and ``undying`` stand for those).
+The lists hold every subtype and keyword Forge knows, so a name outside them is one
+Forge does not know: the records here are hand-built with ``bard`` and ``assist`` struck
+from nothing but a spelling no Forge script uses (``notasubtype``, ``notakeyword``). An
+event's subtypes are read through Forge's subtype list, so only a continuous line's
+subtype can be outside the closed list.
 """
 
 from __future__ import annotations
@@ -33,21 +35,21 @@ def _continuous(contribution):
 
 
 def test_the_names_used_here_are_outside_the_checked_in_lists():
-    assert "bard" not in SUBTYPES_CHANGED
-    assert not {"assist", "dash", "undying"} & set(KEYWORDS_CHANGED)
+    assert "notasubtype" not in SUBTYPES_CHANGED
+    assert not {"notakeyword", "notakeyword2"} & set(KEYWORDS_CHANGED)
 
 
-def test_a_type_change_to_a_subtype_outside_the_list_is_counted():
+def test_an_events_subtype_outside_forges_list_is_no_subtype():
     targets = derive_targets(_resolution(
         Event(type=EventType.TYPE_CHANGE, subjects=("E1",),
-              params={"types_added": ["creature", "bard", "golem"], "types_removed": []})))
-    assert targets.unsupervised == {SUBTYPE_MISSED: 1}
+              params={"types_added": ["creature", "notasubtype", "golem"], "types_removed": []})))
+    assert targets.unsupervised == {}
 
 
 def test_a_keyword_change_outside_the_list_is_counted_and_a_listed_one_is_not():
     targets = derive_targets(_resolution(
         Event(type=EventType.KEYWORD_CHANGE, subjects=("E1",),
-              params={"keywords": ["assist", "flying"], "removed": False})))
+              params={"keywords": ["notakeyword", "flying"], "removed": False})))
     assert targets.unsupervised == {KEYWORD_MISSED: 1}
 
 
@@ -59,16 +61,17 @@ def test_a_hidden_keyword_is_not_counted_as_a_missing_keyword():
     assert targets.unsupervised == {"hidden_keyword_change": 1}
 
 
-def test_a_token_carrying_outside_values_is_counted():
+def test_a_token_carrying_a_keyword_outside_the_list_is_counted():
     targets = derive_targets(_resolution(
         Event(type=EventType.TOKEN_CREATED, subjects=("E1",),
-              params={"characteristics": {"types": "Creature - Bard", "keywords": ["dash"]}})))
-    assert targets.unsupervised == {SUBTYPE_MISSED: 1, KEYWORD_MISSED: 1}
+              params={"characteristics": {"types": "Creature - Bard",
+                                             "keywords": ["notakeyword"]}})))
+    assert targets.unsupervised == {KEYWORD_MISSED: 1}
 
 
 def test_a_continuous_records_outside_values_are_counted():
     targets = derive_targets(_continuous(
-        Contribution(entity="E1", keywords=("undying", "-flying"), types=("bard",))))
+        Contribution(entity="E1", keywords=("notakeyword2", "-flying"), types=("notasubtype",))))
     assert targets.unsupervised == {SUBTYPE_MISSED: 1, KEYWORD_MISSED: 1}
 
 

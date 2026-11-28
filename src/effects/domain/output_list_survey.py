@@ -1,13 +1,11 @@
-"""The closed lists the head's subtype and keyword outputs are drawn over.
+"""The subtypes and keywords one record's effects change.
 
-Root spec § 11.2 and § 11.3 size ``subtypes_gained``/``subtypes_lost``, the
-created-objects groups' subtypes and ``keywords_gained``/``keywords_lost`` by
-what the corpus's effects actually grant or remove, a closed list the corpus
-build records (FR-052, FR-053), rather than by every subtype and keyword Forge
-knows: an output column no record ever sets trains nothing and only widens the
-head. This module reads those names off one record; the head reads the lists
-checked in as :mod:`effects.domain.output_vocabularies`, which
-``scripts/scan_output_vocabularies.py`` writes from a records survey.
+``build-corpus`` records, in the manifest, every subtype and keyword its records name
+(FR-060), and ``train-effect-model`` refuses a manifest naming one the head's closed
+output lists lack. Those lists are every subtype and keyword Forge knows, checked in as
+:mod:`effects.domain.output_vocabularies` and written by
+``scripts/scan_output_vocabularies.py`` from Forge (FR-052, FR-053); this module reads
+the names off one record.
 """
 
 from __future__ import annotations

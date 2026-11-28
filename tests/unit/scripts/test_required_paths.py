@@ -48,9 +48,6 @@ COMMANDS = {
     "analyze_keyword_combat_avoidance": (
         ["scripts/analyze_keyword_combat_avoidance.py", "records"],
         ("--cards-folder", "--tokenscripts", "--variant-scripts")),
-    "scan_output_vocabularies": (
-        ["scripts/scan_output_vocabularies.py", "--records-dir", "records"],
-        ("--keyword-definitions",)),
     "effect_embedding_probes/build_texts": (
         ["scripts/effect_embedding_probes/build_texts.py"],
         ("--checkpoint", "--abilities-root", "--reports-dir", "--variant-scripts")),

@@ -354,17 +354,17 @@ $corpus = "$gen3\corpus\$corpusStart-curated"
 if (-not (Test-Path variable:freezeStart)) { $freezeStart = Run-Start "$gen3\reports" selection-set }
 $freeze = "$gen3\reports\$freezeStart-selection-set"
 Run-Logged $corpus "$py -u -m effects build-corpus --records-dir $gen3\records --output $corpus $cards --variant-scripts $variants $tokens --workers 10"
-& $py scripts\scan_output_vocabularies.py --manifest $corpus\manifest.json --keyword-definitions $kw
-& $py -m pytest tests\unit\effects\domain\test_layout_vocabularies.py
 Run-Logged $freeze "$py -u scripts\effect_knowledge_probes\run.py --freeze-probe-set --corpus $corpus $cards $tokens --reports-dir $freeze"
 ```
 
-`scan_output_vocabularies.py` rewrites `src/effects/domain/output_vocabularies.py`, the head's
-closed subtype and keyword lists, with the lists the manifest recorded. The lists checked in come
-from the 2026-11-15 pilot collections, and a checkpoint loads only against the lists it trained
-on, so this step comes before any training. `test_layout_vocabularies.py` pins the head widths
-those lists give (181 subtypes and 70 keywords, a per-entity head of 1,634 columns): when it
-fails, set its pinned counts and widths to the new lists', then commit both files.
+The head's closed subtype and keyword lists, `src/effects/domain/output_vocabularies.py`, are
+every subtype and keyword Forge knows, so no step of this run rewrites them. After a Forge move
+that adds a type or a keyword, `tests\unit\scripts\test_scan_output_vocabularies.py` fails and
+`& $py scripts\scan_output_vocabularies.py --forge ..\forge` rewrites the module. A checkpoint
+loads only against the lists it trained on, so the rewrite comes before any training.
+`test_layout_vocabularies.py` pins the head widths those lists give (565 subtypes and 203
+keywords, a per-entity head of 2,668 columns): when the lists move, set its pinned counts to the
+new lists', then commit both files.
 
 Check: the manifest gives, for every tagged rule in every class, share, written and shortfall per
 polarity and source, and names one-sided rules and conditions, unbudgeted rules and rules left out of

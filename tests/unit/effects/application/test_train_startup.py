@@ -607,13 +607,14 @@ def test_a_gen1_shard_among_gen3_ones_is_refused_naming_it(corpus, config, make_
 
 
 def test_a_manifest_naming_a_subtype_the_closed_lists_lack_is_refused(corpus, config, started):
-    """``bard`` is a subtype a record's effects change that no
+    """``notasubtype`` is a subtype a record's effects change that Forge does not know and no
     output column holds, so training on it would read the change as "none
     gained"; the refusal names it and the script that regenerates the lists."""
-    corpus.save(_manifest(subtypes=("golem", "bard"), keywords=("flying", "assist")))
-    with pytest.raises(ClosedListMismatchError, match="SUBTYPES_CHANGED lacks bard") as refused:
+    corpus.save(_manifest(subtypes=("golem", "notasubtype"), keywords=("flying", "notakeyword")))
+    with pytest.raises(
+            ClosedListMismatchError, match="SUBTYPES_CHANGED lacks notasubtype") as refused:
         run(config)
-    assert "KEYWORDS_CHANGED lacks assist" in str(refused.value)
+    assert "KEYWORDS_CHANGED lacks notakeyword" in str(refused.value)
     assert "scan_output_vocabularies.py" in str(refused.value)
     assert not started
 

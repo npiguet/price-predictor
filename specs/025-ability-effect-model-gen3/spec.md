@@ -1147,7 +1147,7 @@ and that the reporting half never enters the control score.
   values, `library_bottom` set, phasing in and out distinct; `library_events` setting `scry`,
   `surveil` and `tutor` only for their own events, plus `shuffle`; each created-objects group's
   other-controller binary, subtypes, counters per type and group kind; `keywords_gained` and
-  `keywords_lost` over the closed list `build-corpus` records; a signed-delta output for every named
+  `keywords_lost` over every keyword Forge knows (`scripts/scan_output_vocabularies.py`); a signed-delta output for every named
   counter other than a keyword counter; `tap_state` supervised on the anchor of an attackers record
   carrying `tapped_by_attack` (FR-037), tapped where it is true and unchanged where it is false,
   the record supervising no other output beside its legality outputs.
@@ -1316,7 +1316,7 @@ and that the reporting half never enters the control score.
 - **FR-060**: The manifest MUST add the per-rule counts (FR-008's shape, four sources), per class
   and rule, by polarity, a row of the records available (distinct tagged records, fork records left out: a report figure no budget decision reads), written (every copy, fork copies included), added (the copies the budgets drew) and drawn (those drawn for this rule), each split by the same sources, and the share and shortfall, which are not split by source (the share is null on `other` and on an unbudgeted rule), for the training stratum and for each validation stratum, the one-sided conditions
   and one-sided rules (FR-054a), the unbudgeted rules with their counts (FR-054), and the closed subtype
-  and keyword lists of FR-052/FR-053; per class, the kept records collected as forks,
+  and keyword lists the records name (the startup check's reference); per class, the kept records collected as forks,
   interventions, directed forks, aimed or degraded, and the resolutions acting only through
   runtime-only keys; the placement thresholds and the keyword-definition file's hash the build ran
   under; and, outside the digest, what the survey's reading met without stopping (values outside

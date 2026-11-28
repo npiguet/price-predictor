@@ -75,10 +75,10 @@ class TestMultiBinaryFields:
         assert fields["keywords_gained"][OVERLAY_KEYWORDS.index("ward")] == 1.0
         assert fields["keywords_lost"][OVERLAY_KEYWORDS.index("protection")] == 1.0
 
-    def test_an_untracked_keyword_sets_no_bit(self):
+    def test_a_keyword_outside_forges_list_sets_no_bit(self):
         targets = derive_targets(_resolution(
             Event(type=EventType.KEYWORD_CHANGE, subjects=("E1",),
-                  params={"keywords": ["cascade"]}),
+                  params={"keywords": ["notakeyword"]}),
         ))
         assert sum(targets["E1"].fields.get("keywords_gained", [0])) == 0
 

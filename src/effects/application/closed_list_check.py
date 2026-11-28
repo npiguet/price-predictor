@@ -1,11 +1,12 @@
 """``train-effect-model``'s check that the head's closed output lists cover the corpus.
 
 The head's subtype and keyword columns are drawn over the lists checked in as
-:mod:`effects.domain.output_vocabularies`; the corpus manifest records the lists
-its own records name (every subtype and keyword a record's effects grant,
-remove or give a token). A name the manifest lists and the module lacks is a
-target the head drops: no column holds it, and a reader takes the silence for
-"none gained". Training refuses such a corpus instead of reading it so.
+:mod:`effects.domain.output_vocabularies`, every subtype and keyword Forge knows;
+the corpus manifest records the lists its own records name (every subtype and
+keyword a record's effects grant, remove or give a token). A name the manifest
+lists and the module lacks is one Forge does not know (a spelling or a Forge-version
+mismatch): the head would drop it, no column holds it, and a reader takes the
+silence for "none gained". Training refuses such a corpus instead of reading it so.
 """
 
 from __future__ import annotations
@@ -13,10 +14,7 @@ from __future__ import annotations
 from effects.domain.corpus_manifest import CorpusManifest
 from effects.domain.output_vocabularies import KEYWORDS_CHANGED, SUBTYPES_CHANGED
 
-REGENERATE = (
-    "python scripts/scan_output_vocabularies.py --manifest <corpus>/manifest.json "
-    "--keyword-definitions <keyword-definitions.json>"
-)
+REGENERATE = "python scripts/scan_output_vocabularies.py --forge ../forge"
 
 
 class ClosedListMismatchError(ValueError):
@@ -43,6 +41,7 @@ def require_closed_lists(manifest: CorpusManifest) -> None:
     raise ClosedListMismatchError(
         f"the corpus manifest names subtypes or keywords the head's closed output "
         f"lists lack ({detail}): those changes would train as 'none gained'. "
-        f"Regenerate the lists with `{REGENERATE}`, which changes the output "
-        "widths and so needs a new training run, or rebuild the corpus."
+        "Forge does not know them, so the spelling or the Forge version differs: "
+        f"rebuild the corpus, or regenerate the lists with `{REGENERATE}`, which "
+        "changes the output widths and so needs a new training run."
     )

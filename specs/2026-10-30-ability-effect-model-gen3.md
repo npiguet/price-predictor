@@ -1059,7 +1059,7 @@ The outputs of `rules/gen3-fields.json` the model has, every one but `out.game_l
 | cost adjustment | verdict head, decision records | signed delta per mana symbol kind against the printed cost |
 | player state change | player | binary each for became the monarch, took the initiative, gained the city's blessing, ventured, completed a dungeon; count of speed gained |
 | combat status change | card | binary each for removed from combat, became blocked, put onto the battlefield attacking or blocking |
-| subtypes changed | card | multi-binary gained and lost over a closed list the manifest records; supertypes as a second pair |
+| subtypes changed | card | multi-binary gained and lost over every subtype Forge knows; supertypes as a second pair |
 | abilities changed | card | count of non-keyword abilities gained; binary for abilities lost; binary for text changed |
 | resolution outcome | verdict head, effect halves | categorical: resolved, fizzled, partially fizzled, declined (§ 8.14) |
 | turn structure change | global head | counts of extra turns, turns skipped, extra steps or phases, steps or phases skipped |
@@ -1092,13 +1092,14 @@ The outputs of `rules/gen3-fields.json` the model has, every one but `out.game_l
 - Each created-objects group carries a binary for being controlled by a player other than
   the actor, its subtypes, its counters per type, and a group kind for effect objects (an
   emblem is one) and cards made outside the game.
-- `keywords_gained` and `keywords_lost` cover every keyword an effect in the corpus grants
-  or removes, a closed list the manifest records.
-- The subtype and keyword lists, and with them the head widths, are fixed when the lists are
-  generated from the collected corpus. Until then they are generated from pilot collections:
-  181 subtypes and 70 keywords.
-- With those lists the per-entity head is 1,634 columns (299 fields, 932 of the columns for
-  the 233 counter fields), each created-objects slot 285 columns (1,141 for the head), the
+- `keywords_gained` and `keywords_lost` cover every keyword Forge knows.
+- The subtype list is every subtype of Forge's `TypeLists.txt`, in its order; the keyword list
+  is the overlay keywords, then every keyword of Forge's `Keyword` enum alphabetically.
+  Any subtype and any keyword can be gained or removed, so neither list depends on the corpus.
+  `scripts/scan_output_vocabularies.py` writes them from Forge, and with them the head widths
+  (565 subtypes and 203 keywords).
+- With those lists the per-entity head is 2,668 columns (299 fields, 932 of the columns for
+  the 233 counter fields), each created-objects slot 802 columns (3,209 for the head), the
   verdict head 169, the global head 7 and the value head 541.
 - Every named counter other than a keyword counter gets a signed-delta output.
 - `tap_state` is supervised on the anchor of an attackers record carrying
@@ -1587,7 +1588,7 @@ Startup validation
 - `collect-variants --round steered` refuses to start without `--rule-counts`, or with a
   counts file holding gen-2 records.
 - `train-effect-model` refuses a corpus whose manifest `subtypes` or `keywords` hold a name
-  the head's closed output lists lack, naming the missing names and the script that
+  the head's closed output lists lack (a name Forge does not know), naming the missing names and the script that
   regenerates the lists.
 - `evaluate-effect-model` refuses a `--variant-checkpoint NAME=PATH` whose checkpoint was
   trained as another variant than NAME, or records another corpus digest or withheld

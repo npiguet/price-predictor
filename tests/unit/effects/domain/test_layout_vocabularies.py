@@ -68,17 +68,20 @@ def test_the_generated_counter_fields_keep_their_names():
 
 
 def test_the_heads_keep_their_widths():
-    """Gen-3's widths (root spec § 11.3) with the pilot-generated lists of
-    181 subtypes and 70 keywords: the per-entity head's 1,634 columns are
-    932 for the 233 counter fields, a created-objects slot is 285 columns,
-    the verdict head's 169 are 136 for the cost adjustment's 34 mana symbols
-    and 4 for the resolution outcome (FR-052: resolved, fizzled, partially
-    fizzled, declined). The widths move only when the lists are regenerated
-    from the collected corpus."""
-    assert (len(SUBTYPES_CHANGED), len(KEYWORDS_CHANGED)) == (181, 70)
-    assert PER_ENTITY_WIDTH == 1634
-    assert CREATED_SLOT_WIDTH == 285
-    assert CREATED_OBJECTS_WIDTH == 1141
+    """Gen-3's widths (root spec § 11.3) over every subtype and keyword Forge
+    knows: 565 subtypes and 203 keywords. The per-entity head is 1,132 columns
+    beside the lists plus a gained and a lost column per subtype and keyword
+    (932 of the 1,132 for the 233 counter fields); a created-objects slot is 34
+    columns beside the lists plus one per subtype and keyword, and the head holds
+    four slots and one column besides. The verdict head's 169 are 136 for the
+    cost adjustment's 34 mana symbols and 4 for the resolution outcome (FR-052:
+    resolved, fizzled, partially fizzled, declined). The widths move only when
+    Forge adds a subtype or a keyword and the lists are regenerated."""
+    listed = len(SUBTYPES_CHANGED) + len(KEYWORDS_CHANGED)
+    assert (len(SUBTYPES_CHANGED), len(KEYWORDS_CHANGED)) == (565, 203)
+    assert PER_ENTITY_WIDTH == 1132 + 2 * listed
+    assert CREATED_SLOT_WIDTH == 34 + listed
+    assert CREATED_OBJECTS_WIDTH == 4 * CREATED_SLOT_WIDTH + 1
     assert VERDICT_WIDTH == 169
     assert GLOBAL_WIDTH == 7
     assert VALUE_WIDTH == 541
