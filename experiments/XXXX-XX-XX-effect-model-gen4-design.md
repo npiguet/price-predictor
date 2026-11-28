@@ -10,7 +10,8 @@ both players' hidden information, no output says which library cards a player kn
 fields learn only from the times they happened, checkpoint selection does not see how far a keyword
 moves a prediction, an effect half cannot see the mana its source was cast with, an ability Forge
 builds anew on a copy reaches the model with no text, Forge's AI can pay a sacrifice cost with the
-permanent it spent on mana, and keyword reminder text comes from a hand-written copy of Forge's
+permanent it spent on mana, an ability two saga chapters grant reaches the model with no text, and
+keyword reminder text comes from a hand-written copy of Forge's
 formatting.
 Nothing has run.
 
@@ -133,6 +134,20 @@ were paid this way, some with another untapped source of the paid colour. That c
 bound: collection keeps one record per kind of mana ability per game, so most such casts cannot be
 checked. Gen-3's random seat, a seat that draws its plays at random among the legal ones, pays its
 mana through the same AI code and inherits the fault. Gen-3 leaves Forge's payment code as it is.
+
+### An ability two saga chapters grant reaches the model with no text
+
+**When two chapters of a saga grant a permanent the same ability, gen-3's records cannot say which
+chapter granted it, and the model reads that ability with no text.** Song of Freyalise's chapters I
+and II both read "Until your next turn, creatures you control gain '{T}: Add one mana of any
+color.'" Forge builds the granted mana ability with no link back to the chapter that granted it.
+Both chapters' scripts name the same ability, so the connector's key resolver has nothing else to
+tell them apart by. A record of that mana ability therefore keys the saga's chapter keyword without
+naming a chapter. That key matches all three chapter lines, so the lookup of the line's text finds
+no single line and gives no text.
+
+**The gap is small.** One of the 104,875 ability keys in the 2026-11-28 pilot's records was such a
+key. An ability a single chapter grants, or an effect card a chapter makes, keys its chapter's line.
 
 ### Gen-3 leaves problems whose fix needs the cards converted again
 
@@ -273,6 +288,14 @@ checks that the cards decided for it are still where they were, and refuses the 
 refused spell's card goes back to the zone it was cast from, instead of staying in the stack zone
 with nothing on the stack, as it does in gen-3. The change is in Forge's AI and cost code, before gen-4's first collection, so that no
 corpus mixes casts paid both ways.
+
+### Forge records which ability granted an ability to a permanent
+
+**Gen-4's Forge keeps, on an ability an effect grants to a permanent, a link to the ability that
+granted it, and the connector's key resolver follows that link.** Song of Freyalise's mana ability
+then keys to the chapter that granted it and reads that chapter's text. The change is in Forge's
+grant code and the connector, and needs no new conversion. It goes in before gen-4's first
+collection, so that no corpus mixes records keyed both ways.
 
 ### The converter writes each keyword line's filled reminder text
 

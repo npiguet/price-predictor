@@ -2030,9 +2030,9 @@ how a card is scripted. About 90 need setup state that a starting-state file may
 as a designation or a turn's history. About 75 name a suspected Forge departure from the rules, such
 as connive 0 firing the "connives" trigger. `rules/FINDINGS.md` lists ten to test first.
 
-### Collection keeps eleven known limits, in mana counting, fork speed, games that crawl, two constant fields, one kind of cast, a sacrifice Forge's AI leaves unpaid, two rules the records cannot count, the rules without a detector and the rules no directed fork can record
+### Collection keeps twelve known limits, in mana counting, fork speed, games that crawl, two constant fields, one kind of cast, a sacrifice Forge's AI leaves unpaid, an ability two saga chapters grant, two rules the records cannot count, the rules without a detector and the rules no directed fork can record
 
-**Eleven limits of collection were found and left in place.**
+**Twelve limits of collection were found and left in place.**
 - The untapped mana production counts a mana ability with a mana cost of its own, such as a filter
   land's, without checking that its {1} can be paid.
 - The affordability check that decides whether a decision candidate's mana cost can be paid counts
@@ -2061,6 +2061,12 @@ as connive 0 firing the "connives" trigger. `rules/FINDINGS.md` lists ten to tes
   paid all the same. At least 17 of the 2026-11-23 pilot's 5,080 casts with a sacrifice cost were
   paid this way, in ordinary games of the AI against itself. Forge's payment code is left as it
   is.
+- An ability that two chapters of a saga grant to a permanent reaches the model with no text. Song
+  of Freyalise's chapters I and II both give creatures "{T}: Add one mana of any color." Forge
+  builds the granted ability with no link back to the chapter that granted it. A record of it
+  therefore keys the saga's chapter keyword without naming a chapter, and that key matches all
+  three chapter lines. One of the 104,875 ability keys in the 2026-11-28 pilot's records was such
+  a key.
 - About 150 rule scenarios have no detector although a record field holds what decides them. A
   detector is the declaration that says which records show a rule firing and which show it not
   firing. For these scenarios no detector parameter reads the field. `rule-counts` therefore
