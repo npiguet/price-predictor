@@ -57,6 +57,7 @@ final class ForcingSeatController extends PlayerControllerAi {
         return answer != null ? answer : super.confirmTrigger(wrapper);
     }
 
+    // @CodeScene(disable:"Excess Number of Function Arguments")
     @Override
     public boolean confirmAction(SpellAbility sa, PlayerActionConfirmMode mode, String message,
                                  List<String> options, Card cardToShow, Map<String, Object> params) {

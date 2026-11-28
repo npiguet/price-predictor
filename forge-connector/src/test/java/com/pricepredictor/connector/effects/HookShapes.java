@@ -81,6 +81,7 @@ final class HookShapes {
                 Map<AbilityKey, Object> after, ReplacementResult result,
                 SpellAbility replacedBy, SpellAbility buffered);
 
+        // @CodeScene(disable:"Excess Number of Function Arguments")
         default void onReplacement(ReplacementEffect effect, Map<AbilityKey, Object> before,
                 Map<AbilityKey, Object> after, ReplacementResult result,
                 SpellAbility replacedBy) {
