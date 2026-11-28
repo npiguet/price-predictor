@@ -107,6 +107,29 @@ class BecomesACopyLineTest {
     }
 
     /**
+     * Kiki-Jiki makes a token copy of Guardian Gladewalker, a changeling:
+     * the token's enters trigger keys into the Gladewalker's script and is
+     * printed.
+     */
+    @Test
+    void aTokenCopyOfAChangelingPrintsTheLineItCopies() {
+        CharacterizationBoard board = CharacterizationBoard.empty(PhaseType.MAIN1);
+        Card gladewalker = board.battlefield("Guardian Gladewalker", board.you);
+        Card kiki = board.battlefield("Kiki-Jiki, Mirror Breaker", board.you);
+        SpellAbility copy = board.ability(kiki, ApiType.CopyPermanent);
+        copy.resetTargets();
+        copy.getTargets().add(gladewalker);
+        board.resolve(copy, board.you);
+        board.game.getAction().checkStaticAbilities();
+        Card token = board.game.getCardsIn(ZoneType.Battlefield).stream()
+                .filter(card -> card.isToken() && "Guardian Gladewalker".equals(card.getName()))
+                .findFirst().orElseThrow();
+
+        assertPrintedInto("cardsfolder/g/guardian_gladewalker.txt",
+                only(linesOf(board, token), line -> "trigger".equals(line.get("kind"))));
+    }
+
+    /**
      * March from Velis Vel makes Azorius Guildgate, a Gate, a copy of
      * Littjara Glade-Warden with haste until end of turn: the Guildgate's
      * activated ability keys into the Warden's script and is printed, and the
