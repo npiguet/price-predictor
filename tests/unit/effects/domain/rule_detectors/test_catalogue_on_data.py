@@ -43,7 +43,12 @@ GENERAL = {
     # combat damage to a creature is marked on it, unless wither or infect
     "120.3e-1",
     # a player losing life to combat damage is what 704.5a's check reads: its
-    # near miss is every combat damage step to a player that leaves them alive
+    # near miss is every combat damage step to a player that leaves them alive.
+    # Not narrowed: 704.5a names no threshold above 0, so any bound on the life
+    # left (within one more hit, within the damage dealt) would be the
+    # detector's own invention, and the near miss is by definition life lost
+    # without crossing the line; 704.5a-1's resolution near miss is scoped by
+    # the resolution's own kind
     "704.5a-2",
     # combat damage to a creature in combat is a blocked attacker's to its
     # blockers (510.1c): 120.3e-1's records
