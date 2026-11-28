@@ -69,7 +69,7 @@ final class RunParamNormalizer {
     static EffectEvent describeParams(Object trait, Object params, String counterType) {
         String mode = modeOf(trait);
         Map<String, Object> byName = paramsByName(params);
-        ModeRow row = RunParamRows.rowOf(trait, mode);
+        ModeRow row = RunParamRows.rowOf(trait, mode).readingOf(byName);
         EffectEvent event = new EffectEvent(row.type());
         // The engine's own name for what happened, kept whether or not the
         // vocabulary has a member for it. Forge has some two hundred trigger

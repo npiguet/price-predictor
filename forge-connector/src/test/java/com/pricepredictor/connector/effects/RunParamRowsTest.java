@@ -13,7 +13,9 @@ import forge.game.combat.Combat;
 import forge.game.mana.Mana;
 import forge.game.phase.PhaseType;
 import forge.game.player.Player;
+import forge.game.replacement.ReplacementHandler;
 import forge.game.spellability.SpellAbility;
+import forge.game.trigger.TriggerHandler;
 import forge.game.zone.ZoneType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -353,5 +355,116 @@ class RunParamRowsTest {
             assertEquals(EventType.BLOCKERS_DECLARED, event.type(), event.toJson());
             assertEquals(1, event.subjects().size(), event.toJson());
         }
+    }
+
+    // ── counters ────────────────────────────────────────────────────────
+
+    /**
+     * A permanent of {@code you} with a Countered trigger and no restriction,
+     * which hears every countering. The cards that name a Countered trigger
+     * all restrict it to a spell, so no card reads a countered ability, and
+     * this one is parsed by hand.
+     */
+    private static Card triggeredByCounters(Game game) {
+        Card watcher = TestBoard.inPlay(game, you(game), "Grizzly Bears");
+        watcher.addTrigger(TriggerHandler.parseTrigger(
+                "Mode$ Countered | TriggerZones$ Battlefield | TriggerDescription$ under test",
+                watcher, true));
+        return watcher;
+    }
+
+    /**
+     * A permanent of {@code you} with a Counter replacement and no
+     * restriction, parsed by hand for the reason {@link #triggeredByCounters}
+     * is. It replaces nothing, so the countering still happens.
+     */
+    private static Card replacingCounters(Game game) {
+        Card watcher = TestBoard.inPlay(game, you(game), "Grizzly Bears");
+        watcher.addReplacementEffect(ReplacementHandler.parseReplacement(
+                "Event$ Counter | ActiveZones$ Battlefield | Description$ under test",
+                watcher, true));
+        return watcher;
+    }
+
+    /** Azorius Guildmage countering the ping of the opponent's Prodigal Sorcerer, which it has put on the stack. */
+    private static Runnable guildmageCountersThePing(
+            Game game, Card guildmage, Card sorcerer, SpellAbility[] ping) {
+        return () -> {
+            ping[0] = TestBoard.ability(sorcerer, ApiType.DealDamage);
+            ping[0].setActivatingPlayer(opponent(game));
+            ping[0].resetTargets();
+            ping[0].getTargets().add(you(game));
+            game.getStack().add(ping[0]);
+            SpellAbility counter = TestBoard.ability(guildmage, ApiType.Counter);
+            counter.setActivatingPlayer(you(game));
+            counter.resetTargets();
+            counter.getTargets().add(game.getStack().peekAbility());
+            game.getStack().add(counter);
+            game.getStack().resolveStack();
+        };
+    }
+
+    /**
+     * Countered, heard of an ability countered: the engine's map names the
+     * ability's host as {@code Card}, which was not countered, so the event is
+     * an {@code ability_countered} about no one, naming the ability's line.
+     */
+    @Test
+    void aCounteredAbilityIsNamedAsTheAbilityNotItsHost() {
+        Game game = game();
+        Card sorcerer = TestBoard.inPlay(game, opponent(game), "Prodigal Sorcerer");
+        Card watcher = triggeredByCounters(game);
+        Card guildmage = TestBoard.inPlay(game, you(game), "Azorius Guildmage");
+        SpellAbility[] ping = {null};
+
+        EffectEvent event = evaluated(watcher, "Countered",
+                guildmageCountersThePing(game, guildmage, sorcerer, ping)).get(0);
+
+        assertEquals(EventType.ABILITY_COUNTERED, event.type(), event.toJson());
+        assertEquals(List.of(), event.subjects(), event.toJson());
+        assertEquals(Map.of("mode", "Countered", "cause", Refs.of(guildmage),
+                        "ability", SnapshotLinks.lineEnd(sorcerer, ping[0])),
+                event.params(), event.toJson());
+    }
+
+    /** Counter, a replacement heard of an ability countered: the same event, as a rewrite's incoming. */
+    @Test
+    void aReplacementOnCounteringAnAbilityIsNamedAsTheAbilityToo() {
+        Game game = game();
+        Card sorcerer = TestBoard.inPlay(game, opponent(game), "Prodigal Sorcerer");
+        Card watcher = replacingCounters(game);
+        Card guildmage = TestBoard.inPlay(game, you(game), "Azorius Guildmage");
+        SpellAbility[] ping = {null};
+
+        EffectEvent event = replaced(watcher, "Counter",
+                guildmageCountersThePing(game, guildmage, sorcerer, ping)).get(0);
+
+        assertEquals(EventType.ABILITY_COUNTERED, event.type(), event.toJson());
+        assertEquals(List.of(), event.subjects(), event.toJson());
+        assertEquals(Map.of("mode", "Counter", "cause", Refs.of(guildmage),
+                        "ability", SnapshotLinks.lineEnd(sorcerer, ping[0])),
+                event.params(), event.toJson());
+    }
+
+    /** Countered and Counter, heard of a spell countered: still a {@code spell_countered} about the card. */
+    @Test
+    void aCounteredSpellIsStillNamedAsTheSpell() {
+        Game game = game();
+        Card watcher = triggeredByCounters(game);
+        Card counterspell = TestBoard.inHand(game, opponent(game), "Counterspell");
+        Card[] bolt = {null};
+        Runnable counterTheBolt = () -> {
+            bolt[0] = TestBoard.cast(game, TestBoard.inHand(game, you(game), "Lightning Bolt"),
+                    you(game), opponent(game)).getHostCard();
+            TestBoard.cast(game, counterspell, opponent(game), game.getStack().peekAbility());
+            game.getStack().resolveStack();
+        };
+
+        EffectEvent trigger = evaluated(watcher, "Countered", counterTheBolt).get(0);
+
+        assertEquals(EventType.SPELL_COUNTERED, trigger.type(), trigger.toJson());
+        assertEquals(List.of(Refs.of(bolt[0])), trigger.subjects(), trigger.toJson());
+        assertEquals(Map.of("mode", "Countered", "cause", Refs.of(counterspell)),
+                trigger.params(), trigger.toJson());
     }
 }

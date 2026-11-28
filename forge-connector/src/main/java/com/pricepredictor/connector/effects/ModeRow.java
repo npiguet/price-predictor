@@ -1,5 +1,7 @@
 package com.pricepredictor.connector.effects;
 
+import forge.game.spellability.SpellAbility;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -18,10 +20,25 @@ import java.util.Set;
  * @param subjects what the event is about, read off the map
  * @param slots    the parameters the event carries, each read off the map
  */
-record ModeRow(EventType type, Subjects subjects, List<Slot> slots) {
+record ModeRow(EventType type, Subjects subjects, List<Slot> slots, ModeRow ofAbility) {
 
     static ModeRow of(EventType type, Subjects subjects, Slot... slots) {
-        return new ModeRow(type, subjects, List.of(slots));
+        return new ModeRow(type, subjects, List.of(slots), null);
+    }
+
+    /** This row, read as {@code ability} where the run's {@code SpellAbility} is an ability, not a spell. */
+    ModeRow orForAbility(ModeRow ability) {
+        return new ModeRow(type, subjects, slots, ability);
+    }
+
+    /**
+     * The row this run's map is read by: {@link #ofAbility} where the map's
+     * {@code SpellAbility} is an ability (a countered ability's map names its
+     * host under the same keys a countered spell's names its card), else this.
+     */
+    ModeRow readingOf(Map<String, Object> byName) {
+        boolean ability = byName.get("SpellAbility") instanceof SpellAbility sa && sa.isAbility();
+        return ability && ofAbility != null ? ofAbility : this;
     }
 
     /** What an event is about: the entities the map names under the row's key. */

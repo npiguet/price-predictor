@@ -66,6 +66,19 @@ final class RunParamRows {
     /** A replacement's map is about the object or player it would affect. */
     private static final ModeRow.Subjects AFFECTED = about("Affected");
 
+    /**
+     * What a countering of an ability is: about no one, since the host named
+     * under {@code Card} and {@code Affected} was not countered, and naming
+     * the ability.
+     */
+    private static final ModeRow ABILITY_COUNTERED = ModeRow.of(
+            EventType.ABILITY_COUNTERED, byName -> Set.of(), RunParamSlots.COUNTERED_ABILITY);
+
+    /** A spell countered, or, where an ability is, {@link #ABILITY_COUNTERED}. */
+    private static ModeRow countered(ModeRow.Subjects subjects) {
+        return ModeRow.of(EventType.SPELL_COUNTERED, subjects).orForAbility(ABILITY_COUNTERED);
+    }
+
     /** A per-card or per-counter trigger: the card, else (Forge's player-side call sites) the player. */
     private static final ModeRow.Subjects CARD_OR_PLAYER = about("Card", "Player");
 
@@ -140,7 +153,7 @@ final class RunParamRows {
             Map.entry("SpellCast", ModeRow.of(EventType.SPELL_CAST, about("CardLKI"), RunParamSlots.CAST)),
             Map.entry("SpellAbilityCast", ModeRow.of(EventType.SPELL_CAST,
                     about("CardLKI"), RunParamSlots.CAST)),
-            Map.entry("Countered", ModeRow.of(EventType.SPELL_COUNTERED, about("Card"))),
+            Map.entry("Countered", countered(about("Card"))),
             Map.entry("TokenCreated", ModeRow.of(EventType.TOKEN_CREATED,
                     CARD_OR_PLAYER, count(RunParamAmount.ONE))),
             // The tokens made at once (CardZoneTable.triggerTokenCreatedOnce).
@@ -210,7 +223,7 @@ final class RunParamRows {
             Map.entry("Scry", ModeRow.of(EventType.CARD_LOOKED_AT, AFFECTED, count(RunParamAmount.key("Num")))),
             Map.entry("Untap", ModeRow.of(EventType.UNTAPPED, AFFECTED)),
             Map.entry("Tap", ModeRow.of(EventType.TAPPED, AFFECTED)),
-            Map.entry("Counter", ModeRow.of(EventType.SPELL_COUNTERED, AFFECTED)),
+            Map.entry("Counter", countered(AFFECTED)),
             Map.entry("CopySpell", ModeRow.of(EventType.SPELL_COPIED,
                     AFFECTED, count(RunParamAmount.key("Amount")))),
             Map.entry("ProduceMana", ModeRow.of(EventType.MANA_PRODUCED, AFFECTED, RunParamSlots.MANA)),

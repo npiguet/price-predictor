@@ -259,6 +259,17 @@ final class RunParamSlots {
      */
     static final ModeRow.Slot DEFENDER = RunParamSlots::defender;
 
+    /**
+     * {@code ability} of a countered ability: the {@code SpellAbility} the map
+     * names, as the link to it ends ({@link SnapshotLinks#lineEnd}); a
+     * counter map's {@code Card} is that ability's host, which was not countered.
+     */
+    static final ModeRow.Slot COUNTERED_ABILITY = (event, params) -> {
+        if (params.get("SpellAbility") instanceof SpellAbility ability) {
+            event.param(EventParam.ABILITY, SnapshotLinks.lineEnd(ability.getHostCard(), ability));
+        }
+    };
+
     /** {@code blocked}: the attacker a blocker blocks. */
     static final ModeRow.Slot BLOCKED = RunParamSlots::blocked;
 
