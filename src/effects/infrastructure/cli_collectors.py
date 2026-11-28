@@ -294,9 +294,10 @@ def _check_workers_can_start(command: str, config: Any) -> None:
 def _check_conversion(command: str, config: Any) -> None:
     """The conversion the ``--cards-folder`` trees come from, checked against
     the connector JAR before any worker starts and kept in the run's
-    ``run.json``: a tree naming no conversion, or one converted
-    at another Forge commit than the JAR's, or a records directory already
-    recording another conversion, exits 1 naming both."""
+    ``run.json`` with the JAR's collection version: a tree naming no
+    conversion, scripts on disk other than the ones it converted, or a
+    records directory already recording another conversion or collection
+    version, exits 1 naming both."""
     from price_predictor.domain.converted_provenance import ConversionRefused
     from price_predictor.infrastructure.records_conversion import record_collection
 

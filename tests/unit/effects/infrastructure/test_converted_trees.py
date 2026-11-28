@@ -16,6 +16,7 @@ from tests.unit.conversion_fixtures import (
     DIGEST,
     FORGE_COMMIT,
     OTHER_COMMIT,
+    SCRIPT_DIGEST,
     conversion_member,
     stand_in_checkout,
     write_conversion,
@@ -139,16 +140,26 @@ def test_both_card_trees_name_their_one_conversion(tmp_path) -> None:
     assert conversion.sidecar_digest == DIGEST
 
 
-def test_a_tree_converted_at_another_commit_is_refused_naming_both(tmp_path) -> None:
+def test_a_tree_converted_at_another_commit_of_the_same_scripts_is_collected(tmp_path) -> None:
     root = write_conversion(tmp_path / "converted", conversion_member(OTHER_COMMIT))
     jar = write_jar(tmp_path / "connector.jar", FORGE_COMMIT)
 
-    with pytest.raises(ConversionRefused) as refused:
-        _trees(root).conversion(jar=jar)
+    conversion = _trees(root).conversion(jar=jar)
 
-    assert FORGE_COMMIT in str(refused.value)
-    assert OTHER_COMMIT in str(refused.value)
-    assert str(jar) in str(refused.value)
+    assert (conversion.forge_commit, conversion.collection_version) == (OTHER_COMMIT, 1)
+
+
+def test_other_scripts_than_the_converted_ones_are_refused_naming_both(
+    tmp_path, monkeypatch,
+) -> None:
+    root = write_conversion(tmp_path / "converted")
+    stand_in_checkout(monkeypatch, scripts="6" * 64)
+
+    with pytest.raises(ConversionRefused) as refused:
+        _trees(root).conversion(jar=write_jar(tmp_path / "connector.jar"))
+
+    assert str(refused.value).startswith(
+        f"scripts: conversion {SCRIPT_DIGEST}, checkout {'6' * 64}")
 
 
 def test_trees_of_two_conversions_are_refused(tmp_path) -> None:

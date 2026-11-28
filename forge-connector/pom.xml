@@ -27,6 +27,15 @@
              Maven command line instead. -->
         <forge.dir>${project.basedir}/../../forge</forge.dir>
         <forge.version>2.0.15-SNAPSHOT</forge.version>
+        <!-- The collection version: what a collected effect record holds and
+             how it is keyed. Bump it with any change, in this connector or on
+             Forge's effect-record-hooks branch, that changes a record's
+             members, events, keys or a value's meaning. It is written into
+             the fat JAR's manifest as Collection-Version; every collecting
+             command records it, a records directory holds one, and the
+             workers' status line names it. CollectionVersionTest fails when
+             the expected outputs move while it stays. -->
+        <effects.collection.version>1</effects.collection.version>
         <!-- Extra test-JVM options; the jdk24-unsafe-memory-access profile
              fills it in. Empty by default, which surefire ignores. -->
         <surefire.jdkArgLine></surefire.jdkArgLine>
@@ -191,9 +200,9 @@
                 The Forge commit the connector is built against: the sibling
                 checkout's HEAD (git -C ${forge.dir} rev-parse HEAD) when this
                 build runs, written into the fat JAR's manifest as
-                Forge-Commit below. Every collecting command compares it with
-                the commit its converted tree was converted at, and refuses a
-                connector whose manifest names none. It is the checkout's HEAD
+                Forge-Commit below. Every collecting command requires the
+                Forge checkout its workers read card scripts from to be at it,
+                and refuses a connector whose manifest names none. It is the checkout's HEAD
                 at build time, so it names the Forge the JAR links against only
                 when Forge was installed from that same HEAD first (the build
                 order). The property is deliberately not declared under
@@ -246,6 +255,9 @@
                 <version>3.5.2</version>
                 <configuration>
                     <argLine>${surefire.jdkArgLine}</argLine>
+                    <systemPropertyVariables>
+                        <effects.collection.version>${effects.collection.version}</effects.collection.version>
+                    </systemPropertyVariables>
                     <excludedGroups>integration</excludedGroups>
                 </configuration>
             </plugin>
@@ -287,6 +299,7 @@
                                     <mainClass>com.pricepredictor.connector.ConvertMain</mainClass>
                                     <manifestEntries>
                                         <Forge-Commit>${forge.commit}</Forge-Commit>
+                                        <Collection-Version>${effects.collection.version}</Collection-Version>
                                     </manifestEntries>
                                 </transformer>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.AppendingTransformer">

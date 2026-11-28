@@ -248,26 +248,36 @@ def test_a_malformed_status_line_is_a_failure_line_of_its_own_kind(tmp_path):
     assert report.manifest_fields()["worker_engine"]["mode"] == "patched"
 
 
-def _record_conversion(run_dir: Path, commit: str) -> None:
+def _record_conversion(run_dir: Path, version: int, commit: str = "f" * 40) -> None:
     import json
 
     run_dir.mkdir(parents=True, exist_ok=True)
     (run_dir / "run.json").write_text(json.dumps({"invocations": [{"conversion": {
         "run": "converted", "forge_commit": commit, "forge_dirty": False,
-        "sidecar_digest": "d", "checkout_dirty": False}}]}), encoding="utf-8")
+        "sidecar_digest": "d", "checkout_dirty": False}, "collection_version": version}]}),
+        encoding="utf-8")
 
 
-def test_each_lifetime_is_judged_against_the_conversion_the_run_records(tmp_path):
-    """K2-7: the conversion the run's run.json records is the commit every
-    lifetime's builds must name; a JAR rebuilt at another one is refused."""
+def test_each_lifetime_is_judged_against_the_version_the_run_records(tmp_path):
+    """The collection version of the JAR the run checked, as its run.json
+    records it, is the one every lifetime's connector must name; a JAR
+    rebuilt at another one is refused. The conversion's Forge commit takes
+    no part."""
     from tests.unit.worker_status_line import FORGE_COMMIT
 
-    other = "fedcba9876543210fedcba9876543210fedcba98"
-    _record_conversion(tmp_path, other)
+    _record_conversion(tmp_path, 2)
     _, report = _report(tmp_path, status_line("a") + "\n", run_dir=tmp_path)
     report.scan()
     report.review_engine()
 
-    assert f"connector built at Forge {FORGE_COMMIT} differs from conversion at Forge {other}" \
-        in report.engine_refusal
+    assert "connector collection version 1 differs from the run's 2" in report.engine_refusal
     assert report.manifest_fields()["worker_engine"]["forge_build_commit"] == FORGE_COMMIT
+
+
+def test_a_run_at_its_version_on_another_forge_commit_than_the_conversion_runs_on(tmp_path):
+    _record_conversion(tmp_path, 1)
+    _, report = _report(tmp_path, status_line("a") + "\n", run_dir=tmp_path)
+    report.scan()
+    report.review_engine()
+
+    assert report.engine_refusal is None

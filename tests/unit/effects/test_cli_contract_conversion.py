@@ -1,12 +1,11 @@
 """The effects collectors are tied to the conversion their keys join against.
 
-Before, nothing tied a shard to the converted tree its provenance keys were
-computed against: a tree reconverted at another Forge commit joined keys to
-other lines silently. Now each collector reads the conversion's record from
-the ``--cards-folder`` trees, refuses to start (exit 1, the reason in
-``run.json``'s outcome) when the connector JAR was built at another Forge
-commit, names no commit, or a tree names no conversion, and keeps the
-conversion's commit and digest in its own ``run.json``.
+Each collector reads the conversion's record from the ``--cards-folder``
+trees, refuses to start (exit 1, the reason in ``run.json``'s outcome) when
+the card scripts its workers read are not the ones converted, when the
+connector JAR names no commit or no collection version, or a tree names no
+conversion, and keeps the conversion and the JAR's collection version in its
+own ``run.json``. The conversion's Forge commit takes no part.
 """
 
 from __future__ import annotations
@@ -25,6 +24,7 @@ from tests.unit.conversion_fixtures import (
     DIGEST,
     FORGE_COMMIT,
     OTHER_COMMIT,
+    SCRIPT_DIGEST,
     conversion_member,
     stand_in_checkout,
     write_conversion,
@@ -56,10 +56,15 @@ class Collector:
     monkeypatch: pytest.MonkeyPatch
     tmp_path: Path
 
-    def jar(self, commit: str | None = FORGE_COMMIT) -> Path:
-        jar = write_jar(self.tmp_path / "forge-connector.jar", commit)
+    def jar(
+        self, commit: str | None = FORGE_COMMIT, version: str | None = "1",
+        scripts: str = SCRIPT_DIGEST,
+    ) -> Path:
+        """The connector JAR at ``commit`` and collection ``version``, beside
+        a checkout at ``commit`` holding scripts of digest ``scripts``."""
+        jar = write_jar(self.tmp_path / "forge-connector.jar", commit, version)
         self.monkeypatch.setattr(forge_classpath, "resolve_connector_jar", lambda: jar)
-        stand_in_checkout(self.monkeypatch)
+        stand_in_checkout(self.monkeypatch, commit or FORGE_COMMIT, scripts=scripts)
         return jar
 
     def converted(self, *members: dict | None, omit: bool = False) -> Path:
@@ -92,22 +97,32 @@ def collector(request, monkeypatch, tmp_path) -> Collector:
     return Collector(command, module, monkeypatch, tmp_path)
 
 
-def test_a_tree_converted_at_another_commit_is_refused_with_both_commits(collector, caplog):
+def test_a_tree_converted_at_another_commit_of_the_same_scripts_collects(collector):
     converted = collector.converted(conversion_member(OTHER_COMMIT))
     collector.jar(FORGE_COMMIT)
+
+    code, _entry, collected = collector.run(converted)
+
+    assert (code, collected) == (0, True)
+
+
+def test_other_scripts_than_the_converted_ones_are_refused_with_both_digests(
+    collector, caplog,
+):
+    converted = collector.converted()
+    collector.jar(scripts="6" * 64)
 
     code, entry, collected = collector.run(converted)
 
     assert (code, collected) == (1, False)
-    assert FORGE_COMMIT in entry["outcome"]
-    assert OTHER_COMMIT in entry["outcome"]
-    assert FORGE_COMMIT in caplog.text
-    assert OTHER_COMMIT in caplog.text
+    assert SCRIPT_DIGEST in entry["outcome"]
+    assert "6" * 64 in entry["outcome"]
+    assert SCRIPT_DIGEST in caplog.text
 
 
-def test_the_run_keeps_the_conversions_commit_and_digest(collector):
+def test_the_run_keeps_the_conversion_and_the_collection_version(collector):
     converted = collector.converted()
-    collector.jar()
+    collector.jar(version="3")
 
     code, entry, collected = collector.run(converted)
 
@@ -115,8 +130,20 @@ def test_the_run_keeps_the_conversions_commit_and_digest(collector):
     assert entry["conversion"] == {
         "run": converted.as_posix(), "forge_commit": FORGE_COMMIT,
         "forge_dirty": False, "sidecar_digest": DIGEST, "checkout_dirty": False,
-        "connector_digest": "",
+        "connector_digest": "", "script_digest": SCRIPT_DIGEST,
     }
+    assert entry["collection_version"] == 3
+
+
+def test_a_connector_naming_no_collection_version_is_refused_naming_the_jar(collector):
+    converted = collector.converted()
+    jar = collector.jar(version=None)
+
+    code, entry, collected = collector.run(converted)
+
+    assert (code, collected) == (1, False)
+    assert entry["outcome"].startswith(f"exit 1: {collector.command}: rebuild the connector")
+    assert str(jar) in entry["outcome"]
 
 
 def test_a_connector_naming_no_commit_is_refused_naming_the_jar(collector):
@@ -151,28 +178,37 @@ def test_a_dirty_conversion_is_recorded_and_warned_about_not_refused(collector, 
     assert "uncommitted changes" in caplog.text
 
 
-# ── a records directory holds one conversion ───
+# ── a records directory holds one conversion at one version ───
 
 
-def _reconverted(collector, commit: str = FORGE_COMMIT, digest: str = DIGEST) -> Path:
+def _reconverted(
+    collector, commit: str = FORGE_COMMIT, digest: str = DIGEST, version: str = "1",
+) -> Path:
     """The tree reconverted into the same place at ``commit`` and ``digest``,
-    with a connector built at the same commit."""
-    collector.jar(commit)
-    stand_in_checkout(collector.monkeypatch, commit)
+    with a connector built at the same commit and collection ``version``."""
+    collector.jar(commit, version)
     member = conversion_member(commit) | {"sidecar_digest": digest}
     return collector.converted(member)
 
 
-def test_a_directory_recording_another_conversion_refuses_a_collection_with_both(collector):
-    first = _reconverted(collector, FORGE_COMMIT)
-    assert collector.run(first)[0] == 0
+def test_a_directory_recording_another_version_refuses_a_collection_with_both(collector):
+    assert collector.run(_reconverted(collector))[0] == 0
 
-    code, entry, collected = collector.run(_reconverted(collector, OTHER_COMMIT))
+    code, entry, collected = collector.run(_reconverted(collector, version="2"))
 
     assert (code, collected) == (1, False)
-    assert FORGE_COMMIT in entry["outcome"]
-    assert OTHER_COMMIT in entry["outcome"]
-    assert DIGEST in entry["outcome"]
+    assert " version 1; collection: sidecars " in entry["outcome"]
+    assert " version 2: " in entry["outcome"]
+
+
+def test_a_directory_recording_the_same_conversion_at_another_commit_accepts_a_run(
+    collector,
+):
+    assert collector.run(_reconverted(collector, FORGE_COMMIT))[0] == 0
+
+    code, _entry, collected = collector.run(_reconverted(collector, OTHER_COMMIT))
+
+    assert (code, collected) == (0, True)
 
 
 def test_a_directory_recording_another_digest_at_the_same_commit_is_refused(collector):

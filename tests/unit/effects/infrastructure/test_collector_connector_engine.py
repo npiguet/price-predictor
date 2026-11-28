@@ -131,7 +131,7 @@ class TestADegradedEngineStopsTheRun:
         assert entry["worker_engine"] == {
             "mode": "patched", "gaps": [GAP], "pinned_preferences": PINNED_PREFERENCES,
             "forge_build_commit": FORGE_COMMIT, "forge_build_dirty": False,
-            "connector_forge_commit": FORGE_COMMIT}
+            "connector_forge_commit": FORGE_COMMIT, "collection_version": 1}
 
     def test_an_engine_changing_under_the_run_is_refused_even_when_allowed(self, tmp_path):
         """A JAR reinstalled under a running collection: the next lifetime differs."""
@@ -146,16 +146,19 @@ class TestADegradedEngineStopsTheRun:
 OTHER_COMMIT = "fedcba9876543210fedcba9876543210fedcba98"
 
 
-def _record_conversion(run_dir, commit: str) -> None:
-    """``run_dir``'s ``run.json`` records a collection against a conversion at ``commit``."""
+def _record_conversion(run_dir, commit: str = OTHER_COMMIT, version: int = 1) -> None:
+    """``run_dir``'s ``run.json`` records a collection against a conversion at
+    ``commit``, checked against a connector at collection ``version``."""
     (run_dir / "run.json").write_text(json.dumps({"invocations": [{"conversion": {
         "run": "converted", "forge_commit": commit, "forge_dirty": False,
-        "sidecar_digest": "d", "checkout_dirty": False}}]}), encoding="utf-8")
+        "sidecar_digest": "d", "checkout_dirty": False}, "collection_version": version}]}),
+        encoding="utf-8")
 
 
 class TestTheForgeBuildTheWorkersLoad:
-    """A stale ../forge jar reads patched with no gap;
-    its build commit, against the connector's and the conversion's, tells it."""
+    """A stale ../forge jar reads patched with no gap; its build commit,
+    against the connector's, tells it; the connector's collection version,
+    against the JAR the run checked, tells a JAR rebuilt under the run."""
 
     def test_a_worker_on_another_forge_build_is_refused_naming_both_commits(self, tmp_path):
         _record_conversion(tmp_path, FORGE_COMMIT)
@@ -169,15 +172,20 @@ class TestTheForgeBuildTheWorkersLoad:
             f"the Forge workers' engine is not whole (worker lifetime a): Forge build "
             f"{OTHER_COMMIT} differs from connector built at Forge {FORGE_COMMIT}")
 
-    def test_a_connector_rebuilt_at_another_commit_than_the_conversion_is_refused(
-            self, tmp_path):
-        _record_conversion(tmp_path, OTHER_COMMIT)
+    def test_a_connector_of_another_version_than_the_run_checked_is_refused(self, tmp_path):
+        _record_conversion(tmp_path, version=2)
         round_ = _Round(tmp_path)
 
         with pytest.raises(WorkerEngineRefused, match=(
-                f"connector built at Forge {FORGE_COMMIT} differs from conversion at "
-                f"Forge {OTHER_COMMIT}")):
+                "connector collection version 1 differs from the run's 2")):
             round_.play(status_line("a"))
+
+    def test_a_conversion_at_another_commit_than_the_builds_runs_on(self, tmp_path):
+        _record_conversion(tmp_path, OTHER_COMMIT)
+        round_ = _Round(tmp_path)
+        round_.play(status_line("a"))
+
+        assert round_.stopped_at_status == [False]
 
     def test_a_worker_whose_build_names_no_commit_is_refused(self, tmp_path):
         _record_conversion(tmp_path, FORGE_COMMIT)

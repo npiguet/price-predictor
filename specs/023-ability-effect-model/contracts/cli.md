@@ -223,7 +223,7 @@ differing only in hyperparameters read the same records.
 
 | Flag | Default |
 |---|---|
-| `--records-dir` | required — raw corpus root; discovery recurses. Exit 1 when a `run.json` under it records a conversion (`sidecar_digest` or Forge commit) other than the `--cards-folder` trees', or when the `run.json` nearest above a shard records none |
+| `--records-dir` | required — raw corpus root; discovery recurses. Exit 1 when a `run.json` under it records a conversion (`sidecar_digest`, or `connector_digest` when both record one) other than the `--cards-folder` trees', when its collecting invocations name more than one `collection_version` or one names none, or when the `run.json` nearest above a shard records none |
 | `--output` | required |
 | `--cards-folder` | `output/effects/gen3/converted/cardsfolder/`, `output/effects/gen3/converted/tokenscripts/` — the conversion their `run.json` records is the one the records were collected against |
 | `--vocab-path` | required — `surface_of` reads the encoding surface from it, and the rarity table's text keys are built on that surface |

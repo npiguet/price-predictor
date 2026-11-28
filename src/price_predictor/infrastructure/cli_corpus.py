@@ -239,32 +239,64 @@ _UNTOUCHED_EXIT = 2
 def _converted(args: argparse.Namespace, convert: Callable[[], int]) -> int:
     """Run ``convert`` and keep, in this invocation's ``run.json`` entry, the
     conversion it left (``converted_provenance``): the commit of the Forge
-    checkout holding ``--cards-path`` as it stood at the start, the sidecars'
-    digest and the connector's key-code digest once it finished whole,
-    ``null`` when it may have changed the trees without finishing (a failed
-    script, a crash, Ctrl-C), nothing when it refused before touching them
-    (two checkouts included)."""
+    checkout holding ``--cards-path`` as it stood at the start, the digest of
+    the scripts read, the sidecars' digest and the connector's key-code
+    digest once it finished whole, ``null`` when it may have changed the
+    trees without finishing (a failed script, a crash, Ctrl-C, scripts that
+    changed while it ran: exit 1), nothing when it refused before touching
+    them (two checkouts included)."""
     from price_predictor.domain.converted_provenance import ConversionRefused
-    from price_predictor.infrastructure.converted_provenance import scripts_checkout
+    from price_predictor.infrastructure.converted_provenance import (
+        script_digest,
+        scripts_checkout,
+    )
 
     try:
         commit, dirty = scripts_checkout(Path(args.cards_path), Path(args.tokens_path))
     except ConversionRefused as refusal:
         logger.error("%s", refusal)
         return _UNTOUCHED_EXIT
+    scripts = script_digest(_source_roots(args))
     try:
         code = convert()
     except KeyboardInterrupt:
         _record_conversion(args, None)
         raise
     if code == 0:
-        _record_conversion(args, _conversion_record(args, commit, dirty))
-    elif code != _UNTOUCHED_EXIT:
+        return _recorded_whole(args, {"forge_commit": commit, "forge_dirty": dirty,
+                                      "script_digest": scripts})
+    if code != _UNTOUCHED_EXIT:
         _record_conversion(args, None)
     return code
 
 
-def _conversion_record(args: argparse.Namespace, commit: str | None, dirty: bool) -> dict:
+def _recorded_whole(args: argparse.Namespace, read: dict) -> int:
+    """Record the conversion of a ``ConvertMain`` that exited 0 from ``read``
+    (the commit, dirty flag and script digest read before it started): 0,
+    or 1 with ``null`` recorded when the scripts changed while it ran."""
+    from price_predictor.infrastructure.converted_provenance import script_digest
+
+    after = script_digest(_source_roots(args))
+    if after != read["script_digest"]:
+        logger.error(
+            "scripts: before %s, after %s: the card scripts changed while convert read "
+            "them, so the trees are no one conversion; reconvert with --replace",
+            read["script_digest"], after,
+        )
+        _record_conversion(args, None)
+        return 1
+    _record_conversion(args, _conversion_record(args, read))
+    return 0
+
+
+def _source_roots(args: argparse.Namespace) -> dict[str, Path]:
+    """``tree -> folder`` of the scripts ``convert`` reads."""
+    from price_predictor.infrastructure.converted_provenance import CARD_TREE, TOKEN_TREE
+
+    return {CARD_TREE: Path(args.cards_path), TOKEN_TREE: Path(args.tokens_path)}
+
+
+def _conversion_record(args: argparse.Namespace, read: dict) -> dict:
     from price_predictor.infrastructure.converted_provenance import (
         CARD_TREE,
         TOKEN_TREE,
@@ -272,9 +304,8 @@ def _conversion_record(args: argparse.Namespace, commit: str | None, dirty: bool
     )
 
     roots = {CARD_TREE: Path(args.output_path), TOKEN_TREE: Path(args.tokens_output_path)}
-    return {
-        "forge_commit": commit, "forge_dirty": dirty, "sidecar_digest": sidecar_digest(roots),
-        "connector_digest": _connector_digest(),
+    return read | {
+        "sidecar_digest": sidecar_digest(roots), "connector_digest": _connector_digest(),
     }
 
 

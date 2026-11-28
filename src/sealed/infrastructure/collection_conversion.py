@@ -2,9 +2,9 @@
 
 An effect record names its abilities by provenance keys that join against a
 converted tree's sidecars, so a collection names that tree, ``--cards-folder``,
-and refuses to start when the tree's conversion was made at another Forge
-commit than the connector JAR its workers run
-(``price_predictor.infrastructure.converted_provenance``). A plain
+and refuses to start when the card scripts its workers read are not the ones
+the tree's conversion converted, or the connector JAR names no collection
+version (``price_predictor.infrastructure.converted_provenance``). A plain
 ``match-outcomes`` run writes no keyed record, so it names no tree and
 nothing is checked.
 """
@@ -17,9 +17,9 @@ from pathlib import Path
 CARDS_FOLDER_HELP = (
     "The converted card tree the effect records' provenance keys join against"
     " (output/<module>/<gen>/converted/cardsfolder/): the conversion its"
-    " run.json records must be at the connector JAR's Forge commit, or the run"
-    " exits 1 before any worker starts. Required with --effect-records, and"
-    " only with it"
+    " run.json records must have converted the card scripts the workers read,"
+    " or the run exits 1 before any worker starts. Required with"
+    " --effect-records, and only with it"
 )
 
 
@@ -35,7 +35,7 @@ def cards_folder_error(args: argparse.Namespace) -> str | None:
         return (
             "--effect-records needs --cards-folder: the converted tree the records'"
             " provenance keys join against, whose conversion is checked against the"
-            " connector's Forge commit"
+            " card scripts the workers read"
         )
     if named and not collecting:
         return (
@@ -47,9 +47,10 @@ def cards_folder_error(args: argparse.Namespace) -> str | None:
 
 def check_conversion(args: argparse.Namespace, effect_records_dir: Path | None) -> None:
     """Refuse a collection whose ``--cards-folder`` names no conversion, or one
-    made at another Forge commit than the connector's, or into a records
-    directory already recording another conversion (``ConversionRefused``);
-    keep the conversion in the run's ``run.json``.
+    of other card scripts than the workers read, or into a records directory
+    already recording another conversion or collection version
+    (``ConversionRefused``); keep the conversion and the connector's
+    collection version in the run's ``run.json``.
     Nothing for a run collecting no effect records."""
     if effect_records_dir is None:
         return

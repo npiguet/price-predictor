@@ -100,12 +100,13 @@ committed.
 
 ## Prerequisites
 
-- `../forge` on `effect-record-hooks` at the commit the converted tree was converted at
-  (`conversion` in `$gen3\converted\run.json`), its modules installed with
+- `../forge` on `effect-record-hooks` holding the card scripts the converted tree was converted
+  from (`script_digest` of `conversion` in `$gen3\converted\run.json`), its modules installed with
   `mvn -pl forge-core,forge-game,forge-ai -am install -DskipTests` run from `../forge`; then
-  `mvn -f forge-connector\pom.xml install -DskipTests`. The connector JAR's manifest names that
-  commit (`Forge-Commit`): every collecting command refuses a tree converted at another commit, and
-  its workers refuse Forge jars built at another one (`Forge-Build-Commit`).
+  `mvn -f forge-connector\pom.xml install -DskipTests`. Every collecting command refuses scripts
+  whose digest differs from the conversion's, a `../forge` HEAD other than the connector JAR's
+  `Forge-Commit`, and workers on Forge jars built at another commit (`Forge-Build-Commit`) or a
+  connector at another `Collection-Version` than the one the run checked.
 - No Maven build or install of Forge or the connector while a collection's workers run: they load
   those jars. Python work, its tests included, may go on beside a collection.
 - Gen-2's raw shards and converted trees under `output\effects\gen2\`, for stage 1's counts; without
@@ -123,8 +124,8 @@ Run-Logged (Split-Path $holdout) "$py -u -m effects holdout-cards $cards --print
 
 Check: `$gen3\converted\` holds `run.json`, `console.log`, `cardsfolder\` and `tokenscripts\`, and
 every converted card has its `.provenance.json` sidecar; `run.json`'s entry holds `conversion` with
-the Forge commit, and that commit is the one the installed connector JAR's manifest names
-(`Forge-Commit`): every collection refuses a tree converted at another commit than its connector.
+the Forge commit and the `script_digest` of the scripts converted: every collection refuses a tree
+converted from other card scripts than its workers read.
 The generation is converted once, before its first record is collected: records name their
 abilities by provenance keys that join against these sidecars.
 

@@ -222,7 +222,7 @@ end it prints the run's totals, the hook-failure counts, the fork refusals and h
 ended, and records in
 its `run.json` entry, at start, the resolved `caps` (the collectors' members, so the three rates of every run can be compared), and at the end `run_id`, `matches` (outcome rows), `matches_played` (progress lines),
 `worker_failures`, `worker_failure_examples`, `hook_failures`, `fork_refusals`, `directed_fork_tally`, `worker_survivors`,
-`worker_stops`, `worker_engine`, `conversion`, `stop_timeout`, `recycle_seconds`, `match_outcomes` (the outcome file's path) and `final_directed_rule_probabilities` (each listed rule's probability as last recomputed; the caps' `directed_rule_probabilities` when the run was given no `--directed-fork-probabilities`). A run that played matches (outcome rows, progress lines or
+`worker_stops`, `worker_engine`, `conversion`, `collection_version`, `stop_timeout`, `recycle_seconds`, `match_outcomes` (the outcome file's path) and `final_directed_rule_probabilities` (each listed rule's probability as last recomputed; the caps' `directed_rule_probabilities` when the run was given no `--directed-fork-probabilities`). A run that played matches (outcome rows, progress lines or
 random-seat match errors, so a run of random-seat matches alone counts) and wrote no effect
 record exits 1. `match-outcomes.txt` and `cards-played.txt` go to `--outcomes-dir`, which defaults
 to `DIR`: a collection writes nothing outside its run directory. Their format and content do not
@@ -292,7 +292,7 @@ showed still count as shown). The running command's entry in `run.json`'s `invoc
 `run_id` (the supervisor's), `caps` (every `CollectionCaps` field, resolved), `stop_timeout`,
 `recycle_seconds`, `rounds`, `worker_failures` (kind to line count), `worker_failure_examples`
 (kind to its first line), `hook_failures`, `fork_refusals`, `directed_fork_tally`, `worker_engine`,
-`conversion` (§ The conversion a collection joins against), `worker_stops`, `worker_survivors` (PIDs) and
+`conversion` and `collection_version` (§ The conversion a collection joins against), `worker_stops`, `worker_survivors` (PIDs) and
 `cut_games` (`{"before_rounds": n, "by_round": [n, …], "total": n}`, the games the counts left
 out, the shards read before the first round apart). The castability consult and the sidecar
 pass are one-shot JVMs killed after `max(3600, 600 + 0.1 × scripts handed over)` seconds: the
@@ -452,14 +452,14 @@ the JVM:
 | Member | Value |
 |---|---|
 | `lifetime` | the JVM lifetime's token, the one its shard's name carries |
-| `hooks` | `{"mode": "patched" or "degraded", "gaps": [<gap>, …], "forge_build_commit": <commit>, "forge_build_dirty": <bool>, "connector_forge_commit": <commit>}`: one gap per required engine hook absent or whose listener is short of what the collectors read (`PatchHooks.gaps()`), `[]` when whole; the `Forge-Build-Commit` and `Forge-Build-Dirty` manifest entries of the jar `forge.game.Game` was loaded from, and the connector JAR's `Forge-Commit` (`LoadedBuilds`), each `null` when its manifest names none |
+| `hooks` | `{"mode": "patched" or "degraded", "gaps": [<gap>, …], "forge_build_commit": <commit>, "forge_build_dirty": <bool>, "connector_forge_commit": <commit>, "collection_version": <int>}`: one gap per required engine hook absent or whose listener is short of what the collectors read (`PatchHooks.gaps()`), `[]` when whole; the `Forge-Build-Commit` and `Forge-Build-Dirty` manifest entries of the jar `forge.game.Game` was loaded from, and the connector JAR's `Forge-Commit` and `Collection-Version` (`LoadedBuilds`), each `null` when its manifest names none (the version also when it is no positive integer) |
 | `pinned_preferences` | `{"mulligan_rule": …, "filtered_hands": …, "performance_mode": …, "ui_language": …, "load_nonlegal_cards": …, "load_unknown_cards": …}`, the six Forge preferences as the engine holds them (`PinnedForgePreferences.inEffect()`) |
 | `hook_failures` | `{"connector": {<hook>: <calls>}, "forge": {<slot>: <calls>}}`: the connector's failure counts (`HookFailures.counts()`), then Forge's own contained failures per hook slot, keys in name order |
 | `fork_refusals` | `{"<kind> <reason>": <forks>}`, keys in name order |
 | `directed` | the directed fork tally, `{}` while no rule has counted anything |
 
 Example:
-`Effect records: status: {"lifetime":"mf3k2a1b","hooks":{"mode":"patched","gaps":[],"forge_build_commit":"396b403122d80c6cb193e8c80c11e0259f78f9c3","forge_build_dirty":false,"connector_forge_commit":"396b403122d80c6cb193e8c80c11e0259f78f9c3"},"pinned_preferences":{"mulligan_rule":"London","filtered_hands":false,"performance_mode":false,"ui_language":"en-US"},"hook_failures":{"connector":{"game-end marker":1},"forge":{}},"fork_refusals":{"directed replace_card remembered, imprinted or exiled cards":2},"directed":{}}`.
+`Effect records: status: {"lifetime":"mf3k2a1b","hooks":{"mode":"patched","gaps":[],"forge_build_commit":"396b403122d80c6cb193e8c80c11e0259f78f9c3","forge_build_dirty":false,"connector_forge_commit":"396b403122d80c6cb193e8c80c11e0259f78f9c3","collection_version":1},"pinned_preferences":{"mulligan_rule":"London","filtered_hands":false,"performance_mode":false,"ui_language":"en-US"},"hook_failures":{"connector":{"game-end marker":1},"forge":{}},"fork_refusals":{"directed replace_card remembered, imprinted or exiled cards":2},"directed":{}}`.
 
 The directed fork tally maps each rule id that has
 counted anything, in name order, to an object holding all six counts, in this order: `matched` (a
@@ -495,9 +495,11 @@ status line's log scan and at each round's end (`price_predictor.domain.worker_s
 
 - The run's first status line names the engine: a `hooks.mode` other than `patched`, a
   non-empty `hooks.gaps`, a `forge_build_commit` or `connector_forge_commit` that is no full
-  commit, or a Forge build, connector and conversion (the `conversion` the run's `run.json`
-  records, when it records one) that do not all name one commit refuses the run. A line without
-  the build members names no commit.
+  commit, a Forge build and connector that do not name one commit, a `collection_version` that is
+  `null`, or one other than the `collection_version` the run's `run.json` records (the version of
+  the JAR the run checked, when it records one) refuses the run. A line without the build members
+  names no commit, and one without `collection_version` no version. The conversion's Forge commit
+  takes no part.
 - A later JVM lifetime whose `hooks` or `pinned_preferences` differ from the first's refuses the
   run, `--allow-degraded` or not.
 - Once a worker named its shard (`Effect records: <shard> [mode=<mode>]`) a scan before the last,
@@ -511,17 +513,19 @@ status line's log scan and at each round's end (`price_predictor.domain.worker_s
   run on an engine that is not whole go on, printing once
   `--allow-degraded: collecting on an engine that is not whole (worker lifetime <token>): <what is missing>`.
 - `run.json` records the first lifetime's engine as `worker_engine`: `{"mode", "gaps",
-  "pinned_preferences", "forge_build_commit", "forge_build_dirty", "connector_forge_commit"}` as
-  the status line carries them, `null` while no worker has printed one.
+  "pinned_preferences", "forge_build_commit", "forge_build_dirty", "connector_forge_commit",
+  "collection_version"}` as the status line carries them, `null` while no worker has printed one.
 
 The reason for an engine that is not whole:
-`the Forge workers' engine is not whole (worker lifetime <token>): <what is missing>. A run collecting effect records needs every hook, built at the Forge commit it converted at: install ../forge on its effect-record-hooks branch, then the connector JAR (src/effects/CLAUDE.md § The engine hooks), or pass --allow-degraded to collect anyway`,
+`the Forge workers' engine is not whole (worker lifetime <token>): <what is missing>. A run collecting effect records needs every hook, Forge and the connector built at one commit, and the connector the run checked: install ../forge on its effect-record-hooks branch, then the connector JAR (src/effects/CLAUDE.md § The engine hooks), or pass --allow-degraded to collect anyway`,
 `<what is missing>` being, joined by `; `: for a build naming no commit
 `the worker's Forge build names no commit (its forge-game jar's manifest has no Forge-Build-Commit: a Forge built before its pom wrote one, or without git)`
-or `the worker's connector JAR names no Forge-Commit in its manifest`; for the first of the Forge
-build, the connector and the conversion whose commit differs from the one before it
-`<first> differs from <second>: the workers' engine is not the Forge the run's keys were converted at`,
-each `Forge build <commit>`, `connector built at Forge <commit>` or `conversion at Forge <commit>`;
+or `the worker's connector JAR names no Forge-Commit in its manifest`; for a Forge build and a
+connector naming two commits
+`Forge build <commit> differs from connector built at Forge <commit>: the workers' engine is not the Forge the connector was built against`;
+for a connector naming no version `the worker's connector JAR names no Collection-Version in its manifest`,
+or another than the run's
+`connector collection version <version> differs from the run's <version>: the workers' connector is not the JAR the run checked`;
 `mode degraded (no effect-record hooks)` when the mode is not `patched`; then each gap. For
 workers that print no status line:
 `no worker lifetime printed a status line that parses (Effect records: status:), though the workers named their shards or played a match: the connector JAR was built before the line existed, or the line changed its shape, so the workers' engine cannot be judged. Rebuild the connector (mvn -f forge-connector/pom.xml install -DskipTests)`. For an engine that changed:
@@ -533,12 +537,13 @@ workers that print no status line:
 
 | Exit of `ConvertMain` | `conversion` |
 |---|---|
-| 0 | `{"forge_commit", "forge_dirty", "sidecar_digest", "connector_digest"}`: the full HEAD of the Forge checkout holding `--cards-path` and `--tokens-path` read before the JVM starts (the paths sitting in two checkouts is refused as a bad configuration, exit 2), whether it has uncommitted changes to tracked files, and the sha256 over every sidecar of both trees (tree, relative path and size per sidecar, sorted; `converted_provenance.sidecar_digest`, the digest `build-corpus` writes as `sidecar_digest`), and the sha256 over the name and CRC of the connector JAR's key-code classes (`converted_provenance.connector_digest`: `ProvenanceKey`, `AbilityId`, `ProvenanceRecorder`, `ProvenanceResolver`, `ProvenanceSidecar`, `TraitKind`, `TraitScript`, `TraitSignatures`, `CopiedTraits`, `GrantedTraits`, `BatchConverter`, `FaceParser`, `ConvertMain` and their nested classes), empty when no JAR is built |
+| 0, the scripts unchanged | `{"forge_commit", "forge_dirty", "script_digest", "sidecar_digest", "connector_digest"}`: the full HEAD of the Forge checkout holding `--cards-path` and `--tokens-path` read before the JVM starts (the paths sitting in two checkouts is refused as a bad configuration, exit 2), whether it has uncommitted changes to tracked files, the sha256 over every card script of both source trees (tree, relative path, size and content per `.txt` script, sorted; `converted_provenance.script_digest`), read before the JVM starts and again after it ends, and the sha256 over every sidecar of both trees (tree, relative path and size per sidecar, sorted; `converted_provenance.sidecar_digest`, the digest `build-corpus` writes as `sidecar_digest`), and the sha256 over the name and CRC of the connector JAR's key-code classes (`converted_provenance.connector_digest`: `ProvenanceKey`, `AbilityId`, `ProvenanceRecorder`, `ProvenanceResolver`, `ProvenanceSidecar`, `TraitKind`, `TraitScript`, `TraitSignatures`, `CopiedTraits`, `GrantedTraits`, `BatchConverter`, `FaceParser`, `ConvertMain` and their nested classes), empty when no JAR is built |
 | 2 (refused before touching either tree) | absent |
-| any other, or Ctrl-C | `null`: the trees may have changed and the conversion is not whole |
+| 0, the scripts changed while it ran (exit 1, `scripts: before <digest>, after <digest>: …`), any other, or Ctrl-C | `null`: the trees may have changed and the conversion is not whole |
 
 The connector build writes the `../forge` checkout's HEAD into the fat JAR's manifest as
-`Forge-Commit` (`forge-connector/pom.xml`).
+`Forge-Commit`, and the pom's `effects.collection.version` as `Collection-Version`
+(`forge-connector/pom.xml`).
 
 `collect-coverage`, `collect-variants` (over their `--cards-folder` trees) and `match-outcomes
 --effect-records` (over its `--cards-folder`), before any worker starts:
@@ -548,17 +553,23 @@ The connector build writes the `../forge` checkout's HEAD into the fat JAR's man
 - Exit 1, the message in `run.json`'s outcome, when a tree names no conversion
   (`the converted tree <tree> names no conversion: neither <tree>/run.json nor <parent>/run.json records one (the 'conversion' member convert writes). Reconvert it with 'python -m price_predictor convert'`),
   when the latest is `null` (`<run.json>: the last convert into this tree did not finish whole, …; reconvert it with --replace`)
-  or names no full commit, when the trees come from two conversions, when the JAR's manifest
-  names no `Forge-Commit` (`rebuild the connector: its JAR <jar> names no Forge commit in its manifest, …; mvn -f forge-connector/pom.xml install -DskipTests`),
-  when the two commits differ, when the conversion records a `connector_digest` and the JAR's differs
-  (`the converted tree was converted by connector key code <digest>, but the connector JAR <jar> has <digest>: …`; a conversion recorded without one is not compared), and when the Forge checkout the workers read scripts from (`../forge`) is at another commit than the JAR's or is no git checkout:
-  `the converted tree was converted at Forge <conversion commit>, but the connector was built at Forge <JAR commit>: the records' provenance keys would join against another conversion's lines (converted tree <run>, connector JAR <jar>). Reconvert the tree at the connector's commit, or install Forge at the conversion's commit and rebuild the connector`.
-    `the Forge checkout is at <checkout commit>, but the connector was built at Forge <JAR commit>: the workers would play card scripts another commit wrote than the ones the keys join against (checkout <path>, connector JAR <jar>). Check out the connector's commit, or reinstall Forge and rebuild the connector`;
-  `the Forge directory <path> is no git checkout, so the card scripts the workers read name no commit (connector JAR <jar>, built at Forge <JAR commit>); point ../forge at a checkout at the connector's commit`.
+  or names no full commit, when it names no `script_digest` (`<run.json>: its conversion names no script digest, so it was converted before the digest was recorded; reconvert the tree with --replace`),
+  when the trees come from two conversions, when the JAR's manifest
+  names no `Forge-Commit` (`rebuild the connector: its JAR <jar> names no Forge commit in its manifest, …; mvn -f forge-connector/pom.xml install -DskipTests`)
+  or no `Collection-Version` (`rebuild the connector: its JAR <jar> names no Collection-Version in its manifest, so it was built before the version was recorded; mvn -f forge-connector/pom.xml install -DskipTests`),
+  when the conversion records a `connector_digest` and the JAR's differs
+  (`the converted tree was converted by connector key code <digest>, but the connector JAR <jar> has <digest>: …`; a conversion recorded without one is not compared), when the Forge checkout the workers read scripts from (`../forge`) is at another commit than the JAR's or is no git checkout,
+  when its card tree holds a `cardsfolder.zip`, which Forge's card reader reads instead of the scripts beside it,
+  and when the `script_digest` of the scripts the workers read (`forge-gui/res/cardsfolder` and `forge-gui/res/tokenscripts` of `../forge`, the trees `convert` reads by default) differs from the conversion's:
+  `the Forge checkout is at <checkout commit>, but the connector was built at Forge <JAR commit>: the workers would play card scripts another commit wrote than the engine the JAR links (checkout <path>, connector JAR <jar>). Check out the connector's commit, or reinstall Forge and rebuild the connector`;
+  `the Forge directory <path> is no git checkout, so the card scripts the workers read name no commit (connector JAR <jar>, built at Forge <JAR commit>); point ../forge at a checkout at the connector's commit`;
+  `the Forge card tree holds <path>, which the workers read instead of the card scripts beside it, so no conversion names what they play; remove it`;
+  `scripts: conversion <digest>, checkout <digest>: the workers would play other card scripts than the keys were converted from (checkout <path>, converted tree <run>). Reconvert the tree from this checkout, or check out the scripts the tree was converted from`.
+  The conversion's Forge commit is compared with nothing: a Forge commit that changes no card script needs no reconversion.
   The collectors prefix the message with the command's name.
 - A conversion with `forge_dirty` true, and a checkout with uncommitted changes to tracked files, are collected against, with a warning.
 - The running command's `run.json` entry records `conversion`: `{"run", "forge_commit",
-  "forge_dirty", "sidecar_digest", "checkout_dirty", "connector_digest"}`, `run` the conversion's run directory, `checkout_dirty` whether the checkout is dirty.
+  "forge_dirty", "sidecar_digest", "checkout_dirty", "connector_digest", "script_digest"}`, `run` the conversion's run directory, `checkout_dirty` whether the checkout is dirty; and `collection_version`, the JAR's `Collection-Version`.
 
 A plain `match-outcomes` (no `--effect-records`) writes no keyed record and reads no conversion.
 

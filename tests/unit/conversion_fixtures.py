@@ -18,11 +18,19 @@ from price_predictor.domain.converted_provenance import Conversion
 FORGE_COMMIT = "a" * 40
 OTHER_COMMIT = "b" * 40
 DIGEST = "d" * 64
+#: The script digest of the trees a stand-in conversion converted, and of the
+#: stand-in checkout's scripts unless a test says otherwise.
+SCRIPT_DIGEST = "5" * 64
+#: The collection version a stand-in connector JAR names.
+COLLECTION_VERSION = 1
 
 
 def conversion_member(commit: str | None = FORGE_COMMIT, *, dirty: bool = False) -> dict:
     """The ``conversion`` member a whole conversion writes."""
-    return {"forge_commit": commit, "forge_dirty": dirty, "sidecar_digest": DIGEST}
+    return {
+        "forge_commit": commit, "forge_dirty": dirty, "script_digest": SCRIPT_DIGEST,
+        "sidecar_digest": DIGEST,
+    }
 
 
 def write_conversion(root: Path, *members: dict | None, omit: bool = False) -> Path:
@@ -43,11 +51,16 @@ def write_conversion(root: Path, *members: dict | None, omit: bool = False) -> P
     return root
 
 
-def write_jar(path: Path, commit: str | None = FORGE_COMMIT) -> Path:
-    """A connector JAR whose manifest names ``commit``, or none."""
+def write_jar(
+    path: Path, commit: str | None = FORGE_COMMIT, version: str | None = str(COLLECTION_VERSION),
+) -> Path:
+    """A connector JAR whose manifest names ``commit`` and the collection
+    ``version``, each None for none."""
     lines = ["Manifest-Version: 1.0", "Main-Class: com.pricepredictor.connector.ConvertMain"]
     if commit is not None:
         lines.append(f"Forge-Commit: {commit}")
+    if version is not None:
+        lines.append(f"Collection-Version: {version}")
     path.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(path, "w") as archive:
         archive.writestr("META-INF/MANIFEST.MF", "\r\n".join(lines) + "\r\n")
@@ -56,14 +69,20 @@ def write_jar(path: Path, commit: str | None = FORGE_COMMIT) -> Path:
 
 def stand_in_checkout(
     monkeypatch, commit: str | None = FORGE_COMMIT, *, dirty: bool = False,
+    scripts: str = SCRIPT_DIGEST,
 ) -> None:
     """The Forge checkout a collection reads its scripts from, standing at
-    ``commit`` (None: no checkout): a real one needs git history, and its own
+    ``commit`` (None: no checkout) and holding scripts of digest ``scripts``:
+    a real one needs git history and Forge's card tree, and its own
     behaviour is pinned with a real repository in
     ``tests/unit/infrastructure/test_converted_provenance.py``."""
     monkeypatch.setattr(
         "price_predictor.infrastructure.converted_provenance.forge_checkout",
         lambda _forge: (commit, dirty),
+    )
+    monkeypatch.setattr(
+        "price_predictor.infrastructure.converted_provenance.workers_script_digest",
+        lambda _forge: scripts,
     )
 
 
@@ -72,6 +91,7 @@ def stand_in_checkout(
 STAND_IN_CONVERSION = Conversion(
     manifest=Path("output/effects/gen3/converted/run.json"),
     forge_commit=FORGE_COMMIT, forge_dirty=False, sidecar_digest=DIGEST,
+    script_digest=SCRIPT_DIGEST, collection_version=COLLECTION_VERSION,
 )
 #: The patch target that stands :data:`STAND_IN_CONVERSION` in.
 TREES_CONVERSION = "effects.infrastructure.converted_trees.SourceTrees.conversion"

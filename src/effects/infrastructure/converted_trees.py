@@ -95,9 +95,11 @@ class SourceTrees:
     def conversion(self, *, jar: Path | None = None) -> Conversion:
         """The one conversion the card trees come from, read from its
         ``run.json`` and checked against the connector JAR (by default the
-        workers'): :class:`ConversionRefused` when a tree names none, the
-        trees name two, or the JAR was built at another Forge commit. The
-        variant tree is the collector's own, never converted."""
+        workers') and the scripts the workers read, with the JAR's
+        collection version: :class:`ConversionRefused` when a tree names
+        none, the trees name two, or the scripts are not the ones converted
+        (``collection_conversion``). The variant tree is the collector's
+        own, never converted."""
         return collection_conversion(self.cards_folders, jar=jar)
 
     def converted(self, *, sidecars: SidecarCache | None = None) -> ConvertedTrees:

@@ -16,14 +16,18 @@ PINNED_PREFERENCES = {
 
 #: The Forge commit a whole worker's builds name: its engine's and its connector's.
 FORGE_COMMIT = "0123456789abcdef0123456789abcdef01234567"
+#: The collection version a whole worker's connector names.
+COLLECTION_VERSION = 1
 
 
 def hooks_document(mode: str = "patched", gaps: tuple[str, ...] = (), **builds: object) -> dict:
-    """A status line's ``hooks``: ``mode``, ``gaps``, and both builds at
-    :data:`FORGE_COMMIT` from a clean checkout, ``builds`` replacing them."""
+    """A status line's ``hooks``: ``mode``, ``gaps``, both builds at
+    :data:`FORGE_COMMIT` from a clean checkout and the connector at
+    :data:`COLLECTION_VERSION`, ``builds`` replacing them."""
     return {
         "mode": mode, "gaps": list(gaps), "forge_build_commit": FORGE_COMMIT,
-        "forge_build_dirty": False, "connector_forge_commit": FORGE_COMMIT, **builds,
+        "forge_build_dirty": False, "connector_forge_commit": FORGE_COMMIT,
+        "collection_version": COLLECTION_VERSION, **builds,
     }
 
 

@@ -15,10 +15,11 @@ counts from; none of it is a failure line (``worker_failures``).
 The run's first line also names the engine its workers link, judged here
 once for every collecting supervisor (:func:`judge_engine`): one not
 ``patched`` with every hook, one whose Forge build names no commit or
-another than the connector's and the run's conversion, or one that changes
-under the run, stops the run (:class:`WorkerEngineRefused`), the first
-unless ``--allow-degraded``. So does a run whose workers named their shards
-or played a match while no lifetime printed a line that parses.
+another than the connector's, one whose connector names no collection
+version or another than the JAR the run checked, or one that changes under
+the run, stops the run (:class:`WorkerEngineRefused`), the first unless
+``--allow-degraded``. So does a run whose workers named their shards or
+played a match while no lifetime printed a line that parses.
 """
 
 from __future__ import annotations
@@ -29,7 +30,7 @@ from collections import Counter
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 
-from price_predictor.domain.converted_provenance import is_full_commit
+from price_predictor.domain.converted_provenance import collection_version, is_full_commit
 
 #: ``WorkerStatus.LINE``: how the status line starts; one JSON object follows.
 STATUS_PREFIX = "Effect records: status: "
@@ -52,6 +53,8 @@ class LoadedBuilds:
     forge_build_dirty: bool | None = None
     #: The connector JAR's ``Forge-Commit``: the Forge commit it was built at.
     connector_forge_commit: str | None = None
+    #: The connector JAR's ``Collection-Version``: what its records hold.
+    collection_version: int | None = None
 
 
 @dataclass(frozen=True)
@@ -101,7 +104,14 @@ def _builds(hooks: dict) -> LoadedBuilds:
         forge_build_commit=_optional(hooks.get("forge_build_commit"), str),
         forge_build_dirty=_optional(hooks.get("forge_build_dirty"), bool),
         connector_forge_commit=_optional(hooks.get("connector_forge_commit"), str),
+        collection_version=_version(hooks.get("collection_version")),
     )
+
+
+def _version(value: object) -> int | None:
+    if value is not None and collection_version(value) is None:
+        raise ValueError(f"not a collection version or null: {value!r}")
+    return value
 
 
 def _status(document: dict) -> WorkerStatus:
@@ -219,18 +229,18 @@ PATCHED = "patched"
 
 #: How the refusal says what to do, the same on every collecting command.
 _REMEDY = (
-    "A run collecting effect records needs every hook, built at the Forge commit "
-    "it converted at: install ../forge on its effect-record-hooks branch, then "
-    "the connector JAR (src/effects/CLAUDE.md § The engine hooks), or pass "
-    "--allow-degraded to collect anyway"
+    "A run collecting effect records needs every hook, Forge and the connector "
+    "built at one commit, and the connector the run checked: install ../forge on "
+    "its effect-record-hooks branch, then the connector JAR (src/effects/CLAUDE.md "
+    "§ The engine hooks), or pass --allow-degraded to collect anyway"
 )
 
 
 #: ``--allow-degraded``'s help, on every command that collects effect records.
 ALLOW_DEGRADED_HELP = (
     "Collect even when the Forge workers' engine is not patched with every "
-    "effect-record hook or was not built at the run's Forge commit (stock "
-    "Forge, a stale installed Forge jar): the run "
+    "effect-record hook, or its Forge and connector builds differ or are not "
+    "the run's (stock Forge, a stale installed Forge jar): the run "
     "warns once, naming what is missing, instead of stopping with exit 1. "
     "An engine that changes under the run still stops it"
 )
@@ -244,7 +254,7 @@ class WorkerEngineRefused(RuntimeError):
 def engine_document(status: WorkerStatus) -> dict[str, object]:
     """The engine a worker lifetime runs, as ``run.json``'s ``worker_engine``
     records it: ``{"mode", "gaps", "pinned_preferences", "forge_build_commit",
-    "forge_build_dirty", "connector_forge_commit"}``."""
+    "forge_build_dirty", "connector_forge_commit", "collection_version"}``."""
     return {
         "mode": status.mode,
         "gaps": list(status.gaps),
@@ -252,45 +262,52 @@ def engine_document(status: WorkerStatus) -> dict[str, object]:
         "forge_build_commit": status.builds.forge_build_commit,
         "forge_build_dirty": status.builds.forge_build_dirty,
         "connector_forge_commit": status.builds.connector_forge_commit,
+        "collection_version": status.builds.collection_version,
     }
 
 
 def engine_shortfall(
-    status: WorkerStatus, conversion_commit: str | None = None,
+    status: WorkerStatus, run_version: int | None = None,
 ) -> tuple[str, ...]:
-    """What the engine lacks: each build that names no commit or another than
-    the connector's and ``conversion_commit``'s (the run's conversion, when
-    it names one), its mode when not ``patched``, then each gap
-    ``PatchHooks.report()`` named; empty when it is whole."""
-    builds = build_shortfall(status.builds, conversion_commit)
+    """What the engine lacks: each build that names no commit or no
+    collection version, the Forge build's commit when it is not the
+    connector's, the connector's collection version when it is not
+    ``run_version`` (the JAR the run checked, when it names one), its mode
+    when not ``patched``, then each gap ``PatchHooks.report()`` named; empty
+    when it is whole."""
+    builds = build_shortfall(status.builds, run_version)
     if status.mode == PATCHED:
         return (*builds, *status.gaps)
     return (*builds, f"mode {status.mode} (no effect-record hooks)", *status.gaps)
 
 
-def build_shortfall(builds: LoadedBuilds, conversion_commit: str | None) -> tuple[str, ...]:
-    """Why ``builds`` are not the run's Forge, each commit named first: each
-    build that names no commit, then the first of the Forge build, the
-    connector and the conversion whose commit differs from the one before."""
-    named = [
-        (f"Forge build {builds.forge_build_commit}", builds.forge_build_commit, _NO_BUILD_COMMIT),
-        (f"connector built at Forge {builds.connector_forge_commit}",
-         builds.connector_forge_commit, _NO_CONNECTOR_COMMIT),
-    ]
-    missing = tuple(reason for _, commit, reason in named if not is_full_commit(commit))
-    if conversion_commit is not None:
-        named.append((f"conversion at Forge {conversion_commit}", conversion_commit, None))
-    present = [(label, commit) for label, commit, _ in named if is_full_commit(commit)]
-    return missing + _first_difference(present)
+def build_shortfall(builds: LoadedBuilds, run_version: int | None) -> tuple[str, ...]:
+    """Why ``builds`` are not the run's, each side named first: each build
+    that names no commit, then the Forge build's commit when it differs from
+    the connector's, then the connector naming no collection version or
+    another than ``run_version``."""
+    commits = (builds.forge_build_commit, builds.connector_forge_commit)
+    missing = tuple(
+        reason for commit, reason in zip(commits, (_NO_BUILD_COMMIT, _NO_CONNECTOR_COMMIT))
+        if not is_full_commit(commit)
+    )
+    if all(map(is_full_commit, commits)) and len(set(commits)) > 1:
+        missing += (
+            f"Forge build {commits[0]} differs from connector built at Forge {commits[1]}: "
+            "the workers' engine is not the Forge the connector was built against",
+        )
+    return missing + _version_shortfall(builds.collection_version, run_version)
 
 
-def _first_difference(present: list[tuple[str, str]]) -> tuple[str, ...]:
-    """``"<a> differs from <b>"`` for the first of ``present`` whose commit is
-    not the one before it; empty when all agree."""
-    for (before, commit), (label, later) in zip(present, present[1:]):
-        if later != commit:
-            return (f"{before} differs from {label}: the workers' engine is "
-                    "not the Forge the run's keys were converted at",)
+def _version_shortfall(version: int | None, run_version: int | None) -> tuple[str, ...]:
+    """The connector naming no collection version, or another than the run's."""
+    if version is None:
+        return (_NO_CONNECTOR_VERSION,)
+    if run_version is not None and version != run_version:
+        return (
+            f"connector collection version {version} differs from the run's {run_version}: "
+            "the workers' connector is not the JAR the run checked",
+        )
     return ()
 
 
@@ -301,6 +318,8 @@ _NO_BUILD_COMMIT = (
 )
 #: The shortfall of a worker whose connector JAR names no ``Forge-Commit``.
 _NO_CONNECTOR_COMMIT = "the worker's connector JAR names no Forge-Commit in its manifest"
+#: The shortfall of a worker whose connector JAR names no ``Collection-Version``.
+_NO_CONNECTOR_VERSION = "the worker's connector JAR names no Collection-Version in its manifest"
 
 
 def engine_change(first: WorkerStatus, later: WorkerStatus) -> tuple[str, ...]:
@@ -322,8 +341,8 @@ class EngineVerdict:
     first: WorkerStatus | None = None
     #: Per lifetime whose engine differs from the first's: how.
     changed: dict[str, tuple[str, ...]] = field(default_factory=dict)
-    #: The Forge commit of the run's conversion, None when it names none.
-    conversion_commit: str | None = None
+    #: The collection version of the JAR the run checked, None when it names none.
+    run_version: int | None = None
     #: Workers named their shards or played a match, and no lifetime's line parsed.
     silent: bool = False
 
@@ -332,7 +351,7 @@ class EngineVerdict:
         """What the first lifetime's engine lacks (:func:`engine_shortfall`)."""
         if self.first is None:
             return ()
-        return engine_shortfall(self.first, self.conversion_commit)
+        return engine_shortfall(self.first, self.run_version)
 
     def refusal(self, *, allow_degraded: bool) -> str | None:
         """Why the run must stop, or None: workers that print no status line
@@ -380,10 +399,11 @@ _SILENT_REFUSAL = (
 
 def judge_engine(
     first: WorkerStatus | None, slots: Iterable[SlotStatuses], *,
-    conversion_commit: str | None = None, silent: bool = False,
+    run_version: int | None = None, silent: bool = False,
 ) -> EngineVerdict:
     """The verdict on ``first``, the run's first status line, against the
-    run's ``conversion_commit``, and on every lifetime ``slots`` hold, each
+    collection version of the JAR the run checked (``run_version``), and on
+    every lifetime ``slots`` hold, each
     compared with it; ``silent`` when workers that should have printed a
     line printed none that parses (``first`` is then None)."""
     if first is None:
@@ -393,7 +413,7 @@ def judge_engine(
         for status in _latest(slots)
         if (change := engine_change(first, status))
     }
-    return EngineVerdict(first, changed, conversion_commit)
+    return EngineVerdict(first, changed, run_version)
 
 
 @dataclass

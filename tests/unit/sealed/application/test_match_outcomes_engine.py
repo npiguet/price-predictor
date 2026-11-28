@@ -103,7 +103,7 @@ def test_the_refused_run_still_records_its_totals_and_engine(tmp_path):
     assert entry["worker_engine"] == {
         "mode": "patched", "gaps": [GAP], "pinned_preferences": PINNED_PREFERENCES,
         "forge_build_commit": FORGE_COMMIT, "forge_build_dirty": False,
-        "connector_forge_commit": FORGE_COMMIT}
+        "connector_forge_commit": FORGE_COMMIT, "collection_version": 1}
     assert entry["matches"] == 1
 
 
@@ -121,17 +121,19 @@ def test_allow_degraded_lets_it_run_and_run_json_records_the_engine(tmp_path, ca
     assert out.count("Warning: --allow-degraded") == 1
 
 
-def test_a_worker_on_another_forge_build_than_the_conversion_is_refused(tmp_path):
-    """Judged against the conversion the run records."""
+def test_a_worker_on_another_collection_version_than_the_run_checked_is_refused(tmp_path):
+    """Judged against the collection version the run records beside its
+    conversion; the conversion's Forge commit takes no part."""
     other = "fedcba9876543210fedcba9876543210fedcba98"
     records = tmp_path / "records"
     records.mkdir()
     (records / "run.json").write_text(json.dumps({"invocations": [{"conversion": {
         "run": "converted", "forge_commit": other, "forge_dirty": False,
-        "sidecar_digest": "d", "checkout_dirty": False}}]}), encoding="utf-8")
+        "sidecar_digest": "d", "checkout_dirty": False}, "collection_version": 2}]}),
+        encoding="utf-8")
 
     with pytest.raises(WorkerEngineRefused, match=(
-            f"connector built at Forge {FORGE_COMMIT} differs from conversion at Forge {other}")):
+            "connector collection version 1 differs from the run's 2")):
         _run(tmp_path, status_line("a"))
 
 

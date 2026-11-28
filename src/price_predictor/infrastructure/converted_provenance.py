@@ -14,8 +14,10 @@ connector was built (``forge-connector/pom.xml``, manifest attribute
 ``Forge-Commit``): it names the Forge the JAR links against only when Forge
 was installed from that same HEAD before the connector (the build order).
 The workers read card scripts from the sibling Forge checkout's working tree
-at run time, so a collection also requires that checkout to still be at the
-JAR's commit.
+at run time, so a collection requires that checkout to still be at the JAR's
+commit, and its scripts to be the ones the tree was converted from (their
+digest, :func:`script_digest`). The JAR's ``Collection-Version`` names what
+its records hold; a collection records it beside the conversion.
 """
 
 from __future__ import annotations
@@ -31,15 +33,17 @@ from pathlib import Path
 from typing import Any
 
 from price_predictor.domain.converted_provenance import (
+    COLLECTION_VERSION_MEMBER,
     CONVERSION_MEMBER,
     REBUILD_CONNECTOR,
     Conversion,
     ConversionRefused,
     latest_conversion,
+    manifest_collection_version,
     manifest_forge_commit,
     require_checkout_at_jar_commit,
-    require_same_commit,
     require_same_connector_code,
+    require_same_scripts,
 )
 from price_predictor.infrastructure.run_manifest import MANIFEST_NAME, annotate_run, git_output
 
@@ -50,6 +54,11 @@ SIDECAR_SUFFIX = ".provenance.json"
 #: The source trees ``convert`` writes, as the sidecars' keys name them.
 CARD_TREE = "cardsfolder"
 TOKEN_TREE = "tokenscripts"
+#: The suffix of a Forge card or token script.
+SCRIPT_SUFFIX = ".txt"
+#: The archive Forge's card reader reads instead of a card tree's scripts
+#: when the tree holds one (``CardStorageReader``).
+CARD_ARCHIVE = "cardsfolder.zip"
 
 
 def sidecar_paths(folder: Path) -> list[Path]:
@@ -68,6 +77,40 @@ def sidecar_digest(roots: Mapping[str, Path]) -> str:
             relative = path.relative_to(root).as_posix()
             digest.update(f"{tree}/{relative}:{path.stat().st_size}\n".encode())
     return digest.hexdigest()
+
+
+def script_digest(roots: Mapping[str, Path]) -> str:
+    """sha256 over every card script under ``roots`` (``tree -> folder``, a
+    missing folder holding none): each script's tree, relative path, size and
+    content, sorted. One definition for ``convert``, which reads its source
+    trees before the JVM starts and after it ends, and every collection,
+    which reads the scripts its workers will play."""
+    digest = hashlib.sha256()
+    for tree, root in sorted(roots.items()):
+        for relative, path in _scripts(Path(root)):
+            content = path.read_bytes()
+            digest.update(f"{tree}/{relative}:{len(content)}\n".encode())
+            digest.update(content)
+    return digest.hexdigest()
+
+
+def _scripts(root: Path) -> list[tuple[str, Path]]:
+    """Every script under ``root`` by its relative path, sorted; none for a
+    missing ``root``."""
+    if not root.is_dir():
+        return []
+    return sorted(
+        (path.relative_to(root).as_posix(), path)
+        for path in root.rglob(f"*{SCRIPT_SUFFIX}") if path.is_file()
+    )
+
+
+def checkout_scripts(forge: Path) -> dict[str, Path]:
+    """``tree -> folder`` of the scripts the workers read from the Forge
+    checkout ``forge``: ``forge-gui/res/cardsfolder`` and ``tokenscripts``,
+    the trees ``convert`` reads by default."""
+    res = Path(forge) / "forge-gui" / "res"
+    return {CARD_TREE: res / CARD_TREE, TOKEN_TREE: res / TOKEN_TREE}
 
 
 def forge_checkout(forge_dir: Path) -> tuple[str | None, bool]:
@@ -121,25 +164,45 @@ def read_document(manifest: Path) -> dict[str, Any]:
     return document if isinstance(document, dict) else {}
 
 
-def connector_forge_commit(jar: Path) -> str:
-    """The Forge commit the connector JAR's manifest names; refused, naming
-    the JAR, when it names none."""
+def _jar_manifest(jar: Path) -> str:
+    """The connector JAR's manifest text; refused, naming the JAR, when it
+    cannot be read."""
     try:
         with zipfile.ZipFile(jar) as archive:
-            text = archive.read("META-INF/MANIFEST.MF").decode("utf-8", errors="replace")
+            return archive.read("META-INF/MANIFEST.MF").decode("utf-8", errors="replace")
     except (OSError, KeyError, zipfile.BadZipFile) as error:
         raise ConversionRefused(
             f"rebuild the connector: its JAR {jar} cannot be read ({error}); {REBUILD_CONNECTOR}"
         ) from error
-    commit = manifest_forge_commit(text)
-    if commit is None:
+
+
+def connector_forge_commit(jar: Path) -> str:
+    """The Forge commit the connector JAR's manifest names; refused, naming
+    the JAR, when it names none."""
+    return _named(jar, manifest_forge_commit(_jar_manifest(jar)), (
+        "Forge commit in its manifest, so it was built before the commit was "
+        "recorded or without git"
+    ))
+
+
+def connector_collection_version(jar: Path) -> int:
+    """The collection version the connector JAR's manifest names; refused,
+    naming the JAR, when it names none."""
+    return _named(jar, manifest_collection_version(_jar_manifest(jar)), (
+        "Collection-Version in its manifest, so it was built before the version "
+        "was recorded"
+    ))
+
+
+def _named[T](jar: Path, value: T | None, missing: str) -> T:
+    """``value``, read from ``jar``'s manifest; refused, saying it names no
+    ``missing``, when it is None."""
+    if value is None:
         # "rebuild the connector" first: run.json's outcome keeps 300 characters.
         raise ConversionRefused(
-            f"rebuild the connector: its JAR {jar} names no Forge commit in its "
-            "manifest, so it was built before the commit was recorded or without "
-            f"git; {REBUILD_CONNECTOR}"
+            f"rebuild the connector: its JAR {jar} names no {missing}; {REBUILD_CONNECTOR}"
         )
-    return commit
+    return value
 
 
 #: The connector classes that write the sidecars a conversion holds (and their
@@ -191,15 +254,17 @@ def collection_conversion(
 ) -> Conversion:
     """The one conversion ``trees`` come from, checked against the connector
     JAR and the Forge checkout the workers read their scripts from (by
-    default the ones the workers run): refused when a tree names none, when
-    they name two, when the JAR was built at another Forge commit, and when
-    the checkout is at another commit than the JAR's or is no checkout. A
-    conversion from a dirty checkout, or a dirty checkout now, is warned
+    default the ones the workers run), with the JAR's collection version:
+    refused when a tree names none, when they name two, when the JAR names
+    no Forge commit or no collection version, when its key code differs from
+    the conversion's, when the checkout is at another commit than the JAR's
+    or is no checkout, and when its card scripts are not the ones converted.
+    A conversion from a dirty checkout, or a dirty checkout now, is warned
     about, not refused; the result records whether the checkout is dirty."""
     conversion = trees_conversion(trees)
     jar = _connector_jar() if jar is None else Path(jar)
     jar_commit = connector_forge_commit(jar)
-    require_same_commit(conversion, jar_commit, jar)
+    version = connector_collection_version(jar)
     if conversion.connector_digest:
         require_same_connector_code(conversion, connector_digest(jar), jar)
     conversion = _checked_against_checkout(conversion, jar_commit, jar, forge)
@@ -209,7 +274,7 @@ def collection_conversion(
             "changes: commit %s does not pin the scripts it converted",
             conversion.run, conversion.forge_commit,
         )
-    return conversion
+    return replace(conversion, collection_version=version)
 
 
 def _checked_against_checkout(
@@ -218,12 +283,14 @@ def _checked_against_checkout(
     """``conversion`` with whether the checkout the workers read scripts from
     (``forge``, by default ``forge_dir()``: Forge's ``findForgeDir`` resolves
     the sibling ``forge`` of the workers' working directory) is dirty; refused
-    when it is at another commit than the JAR's."""
+    when it is at another commit than the JAR's, or its card scripts are not
+    the ones ``conversion`` converted."""
     from price_predictor.infrastructure.forge_classpath import forge_dir
 
     forge = forge_dir() if forge is None else Path(forge)
     commit, dirty = forge_checkout(forge)
     require_checkout_at_jar_commit(commit, jar_commit, forge, jar)
+    require_same_scripts(conversion, workers_script_digest(forge), forge)
     if dirty:
         logger.warning(
             "The Forge checkout %s has uncommitted changes to tracked files: commit %s "
@@ -231,6 +298,21 @@ def _checked_against_checkout(
             forge, commit,
         )
     return replace(conversion, checkout_dirty=dirty)
+
+
+def workers_script_digest(forge: Path) -> str:
+    """The :func:`script_digest` of the scripts the workers read from the
+    Forge checkout ``forge``; refused when its card tree holds
+    :data:`CARD_ARCHIVE`, which Forge's card reader reads instead of the
+    scripts beside it."""
+    roots = checkout_scripts(forge)
+    archive = roots[CARD_TREE] / CARD_ARCHIVE
+    if archive.exists():
+        raise ConversionRefused(
+            f"the Forge card tree holds {archive}, which the workers read instead of "
+            "the card scripts beside it, so no conversion names what they play; remove it"
+        )
+    return script_digest(roots)
 
 
 def _connector_jar() -> Path:
@@ -244,5 +326,9 @@ def _connector_jar() -> Path:
 
 def record_conversion(run_dir: Path, conversion: Conversion) -> None:
     """Keep ``conversion`` in ``run_dir``'s ``run.json`` entry as
-    ``conversion``: its run, Forge commit, dirty flag and sidecar digest."""
-    annotate_run(run_dir, **{CONVERSION_MEMBER: conversion.recorded()})
+    ``conversion`` (:meth:`Conversion.recorded`), and the collection version
+    it was checked at beside it as ``collection_version``."""
+    annotate_run(run_dir, **{
+        CONVERSION_MEMBER: conversion.recorded(),
+        COLLECTION_VERSION_MEMBER: conversion.collection_version,
+    })

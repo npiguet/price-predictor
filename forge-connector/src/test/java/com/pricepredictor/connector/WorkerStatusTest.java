@@ -39,7 +39,7 @@ class WorkerStatusTest {
 
     private static WorkerStatus status(List<String> gaps) {
         return new WorkerStatus("lifetime-1", new WorkerStatus.Engine(AttributionMode.PATCHED, gaps,
-                new LoadedBuilds(ENGINE_COMMIT, false, CONNECTOR_COMMIT)),
+                new LoadedBuilds(ENGINE_COMMIT, false, CONNECTOR_COMMIT, 3)),
                 PinnedForgePreferences.PINNED);
     }
 
@@ -78,7 +78,7 @@ class WorkerStatusTest {
         assertEquals("lifetime-1", decoded(members.get("lifetime")));
         assertEquals(Map.of("mode", "\"patched\"", "gaps", "[]",
                 "forge_build_commit", "\"" + ENGINE_COMMIT + "\"", "forge_build_dirty", "false",
-                "connector_forge_commit", "\"" + CONNECTOR_COMMIT + "\""),
+                "connector_forge_commit", "\"" + CONNECTOR_COMMIT + "\"", "collection_version", "3"),
                 JsonParts.fields(members.get("hooks")));
         assertEquals(Map.of("mulligan_rule", "London", "filtered_hands", false,
                 "performance_mode", false, "ui_language", "en-US",
@@ -216,6 +216,24 @@ class WorkerStatusTest {
 
         assertEquals(installed, decoded(hooks.get("forge_build_commit")));
         assertEquals("false", hooks.get("forge_build_dirty"), "../forge was built with uncommitted changes");
+    }
+
+    /**
+     * The connector's collection version reads as the manifest spells a
+     * positive integer, and as null otherwise: a connector built before the
+     * entry existed prints {@code null}, which the supervisor refuses.
+     */
+    @Test
+    void theCollectionVersionIsAPositiveIntegerOrNull() {
+        assertEquals(12, LoadedBuilds.version("12"));
+        for (String unreadable : Arrays.asList(null, "", "0", "-1", "1.0", " 1", "v1")) {
+            assertEquals(null, LoadedBuilds.version(unreadable), String.valueOf(unreadable));
+        }
+        WorkerStatus status = new WorkerStatus("lifetime-1", new WorkerStatus.Engine(AttributionMode.PATCHED,
+                List.of(), new LoadedBuilds(ENGINE_COMMIT, false, CONNECTOR_COMMIT, null)),
+                PinnedForgePreferences.PINNED);
+        Map<String, String> hooks = JsonParts.fields(members(stderrOf(status::atStartup)).get("hooks"));
+        assertEquals("null", hooks.get("collection_version"));
     }
 
     /** The forge-game jar on this JVM's classpath. */

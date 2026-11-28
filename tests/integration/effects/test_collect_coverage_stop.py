@@ -251,3 +251,4 @@ def test_each_worker_s_status_line_reads_back_with_the_engine_s_state(coverage_r
         assert (status.mode, status.gaps) == ("patched", ()), status
         assert status.pinned_preferences == PINNED_PREFERENCES, status
         assert status.builds.forge_build_commit == status.builds.connector_forge_commit, status
+        assert status.builds.collection_version is not None, status

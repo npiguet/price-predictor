@@ -260,7 +260,7 @@ def test_the_engine_document_is_the_members_run_json_keeps():
     assert engine_document(_status(**_hooks("patched", "g"))) == {
         "mode": "patched", "gaps": ["g"], "pinned_preferences": PINNED_PREFERENCES,
         "forge_build_commit": FORGE_COMMIT, "forge_build_dirty": False,
-        "connector_forge_commit": FORGE_COMMIT}
+        "connector_forge_commit": FORGE_COMMIT, "collection_version": 1}
 
 
 def test_the_check_keeps_its_first_refusal_and_warns_once():
@@ -288,19 +288,20 @@ def _built(**builds) -> dict:
     return {"hooks": hooks_document(**builds)}
 
 
-def _refusal(first, conversion_commit=None, *, allow_degraded=False):
-    return judge_engine(first, [], conversion_commit=conversion_commit).refusal(
+def _refusal(first, run_version=None, *, allow_degraded=False):
+    return judge_engine(first, [], run_version=run_version).refusal(
         allow_degraded=allow_degraded)
 
 
-def test_a_build_at_the_connector_s_and_the_conversion_s_commit_is_whole():
-    assert _refusal(_status(), FORGE_COMMIT) is None
+def test_a_build_at_the_connector_s_commit_and_the_run_s_version_is_whole():
+    assert _refusal(_status(), 1) is None
+    assert _refusal(_status()) is None, "a run recording no version compares none"
 
 
 def test_a_stale_forge_build_is_refused_naming_both_commits_first():
     """K1-1: a ../forge jar built before the connector's commit reads
     patched with no gap; its build commit tells it apart."""
-    refusal = _refusal(_status(**_built(forge_build_commit=OTHER_COMMIT)), FORGE_COMMIT)
+    refusal = _refusal(_status(**_built(forge_build_commit=OTHER_COMMIT)), 1)
 
     assert refusal.startswith(
         f"the Forge workers' engine is not whole (worker lifetime a): Forge build "
@@ -308,13 +309,37 @@ def test_a_stale_forge_build_is_refused_naming_both_commits_first():
     assert len(refusal.partition(FORGE_COMMIT)[0]) < 250, "both commits within run.json's 300"
 
 
-def test_a_connector_built_at_another_commit_than_the_conversion_is_refused():
-    """K2-7: the JAR rebuilt under the run, the build installed first."""
-    refusal = _refusal(_status(**_built(
-        forge_build_commit=OTHER_COMMIT, connector_forge_commit=OTHER_COMMIT)), FORGE_COMMIT)
+def test_a_build_and_connector_at_another_commit_than_the_conversion_are_whole():
+    """The conversion's Forge commit takes no part: its scripts are checked
+    by their digest before the workers start."""
+    assert _refusal(_status(**_built(
+        forge_build_commit=OTHER_COMMIT, connector_forge_commit=OTHER_COMMIT)), 1) is None
 
-    assert (f"connector built at Forge {OTHER_COMMIT} differs from conversion at "
-            f"Forge {FORGE_COMMIT}") in refusal
+
+def test_a_connector_of_another_version_than_the_run_checked_is_refused():
+    """The JAR rebuilt under the run at another collection version."""
+    refusal = _refusal(_status(**_built(collection_version=2)), 1)
+
+    assert refusal.startswith(
+        "the Forge workers' engine is not whole (worker lifetime a): connector collection "
+        "version 2 differs from the run's 1: the workers' connector is not the JAR the run "
+        "checked")
+
+
+@pytest.mark.parametrize("hooks", [
+    hooks_document(collection_version=None),
+    {key: value for key, value in hooks_document().items() if key != "collection_version"},
+], ids=["null", "a line from before the version"])
+def test_a_connector_that_names_no_version_is_refused(hooks):
+    refusal = _refusal(_status(hooks=hooks), 1)
+
+    assert "connector JAR names no Collection-Version" in refusal
+
+
+@pytest.mark.parametrize("version", ["1", True, 0])
+def test_a_line_whose_version_is_no_positive_integer_does_not_parse(version):
+    with pytest.raises(UnreadableStatusLine):
+        parse_status_line(status_line(hooks=hooks_document(collection_version=version)))
 
 
 @pytest.mark.parametrize("hooks", [
@@ -324,7 +349,7 @@ def test_a_connector_built_at_another_commit_than_the_conversion_is_refused():
 ], ids=["a line from before the builds", "null", "an unset Maven property"])
 def test_a_build_that_names_no_commit_is_refused(hooks):
     """No compatibility: a line without the commit is a build that names none."""
-    refusal = _refusal(_status(hooks=hooks), FORGE_COMMIT)
+    refusal = _refusal(_status(hooks=hooks), 1)
 
     assert "the worker's Forge build names no commit" in refusal
     assert "Forge-Build-Commit" in refusal
@@ -338,7 +363,7 @@ def test_a_connector_that_names_no_commit_is_refused():
 
 def test_allowed_a_build_shortfall_is_a_warning():
     verdict = judge_engine(
-        _status(**_built(forge_build_commit=OTHER_COMMIT)), [], conversion_commit=FORGE_COMMIT)
+        _status(**_built(forge_build_commit=OTHER_COMMIT)), [], run_version=1)
 
     assert verdict.refusal(allow_degraded=True) is None
     assert OTHER_COMMIT in verdict.warning()
@@ -349,8 +374,7 @@ def test_a_later_lifetime_on_another_build_is_refused_even_when_allowed():
     lifetime loads it."""
     later = status_line("b", hooks=hooks_document(forge_build_commit=OTHER_COMMIT))
 
-    verdict = judge_engine(_status("a"), [_slot(status_line("a"), later)],
-                           conversion_commit=FORGE_COMMIT)
+    verdict = judge_engine(_status("a"), [_slot(status_line("a"), later)], run_version=1)
 
     refusal = verdict.refusal(allow_degraded=True)
     assert refusal.startswith("worker lifetime b runs another engine than the run's first "

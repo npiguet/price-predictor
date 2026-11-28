@@ -26,8 +26,9 @@ import java.util.List;
  *       then the builds this JVM runs ({@link LoadedBuilds}):
  *       {@code forge_build_commit} and {@code forge_build_dirty}, the commit
  *       the loaded Forge engine was built at and whether its checkout was
- *       dirty, and {@code connector_forge_commit}, the connector JAR's
- *       {@code Forge-Commit}, each null when its manifest names none.</li>
+ *       dirty, {@code connector_forge_commit}, the connector JAR's
+ *       {@code Forge-Commit}, and {@code collection_version}, its
+ *       {@code Collection-Version}, each null when its manifest names none.</li>
  *   <li>{@code pinned_preferences}: the Forge preferences the engine
  *       runs with ({@link PinnedForgePreferences#inEffect()}).</li>
  *   <li>{@code hook_failures}: the connector's counts ({@link HookFailures#counts})
@@ -87,6 +88,7 @@ final class WorkerStatus {
                     .value("forge_build_commit", builds.forgeBuildCommit())
                     .value("forge_build_dirty", builds.forgeBuildDirty())
                     .value("connector_forge_commit", builds.connectorForgeCommit())
+                    .value("collection_version", builds.collectionVersion())
                     .render();
         }
     }

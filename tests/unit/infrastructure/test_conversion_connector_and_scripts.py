@@ -1,4 +1,4 @@
-"""What a conversion is tied to beyond the Forge commit: the connector's key
+"""What a conversion is tied to beyond its card scripts: the connector's key
 code (the classes that decide a provenance key), and the one Forge checkout
 that holds the scripts it read."""
 

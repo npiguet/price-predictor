@@ -36,7 +36,7 @@ from price_predictor.domain.worker_status import (
     hook_failure_document,
     judge_engine,
 )
-from price_predictor.infrastructure.records_conversion import recorded_forge_commit
+from price_predictor.infrastructure.records_conversion import recorded_collection_version
 
 if TYPE_CHECKING:
     from price_predictor.infrastructure.worker_log_files import WorkerLogFiles
@@ -80,15 +80,15 @@ class WorkerLogScan:
         return self._first
 
     def engine_verdict(
-        self, conversion_commit: str | None = None, *, silent: bool = False,
+        self, run_version: int | None = None, *, silent: bool = False,
     ) -> EngineVerdict:
-        """The first lifetime's engine against ``conversion_commit``, and
+        """The first lifetime's engine against ``run_version``, and
         every lifetime read so far whose engine differs from it
         (``worker_status.judge_engine``); ``silent`` when the caller saw
         workers that should have printed a status line by now."""
         return judge_engine(
             self._first, self._statuses.values(),
-            conversion_commit=conversion_commit, silent=silent,
+            run_version=run_version, silent=silent,
         )
 
     def hook_failures(self) -> dict[str, dict[str, int]]:
@@ -152,9 +152,10 @@ class WorkerLogReport:
         self.totals = WorkerFailures()
         #: The judgement of the workers' engine, at every scan.
         self._engine = EngineCheck(allow_degraded=allow_degraded)
-        #: The Forge commit of the conversion the run's ``run.json`` (in
-        #: ``run_dir``) records, every lifetime's engine judged against it.
-        self._conversion_commit = None if run_dir is None else recorded_forge_commit(run_dir)
+        #: The collection version of the connector JAR the run checked, as
+        #: its ``run.json`` (in ``run_dir``) records it, every lifetime's
+        #: engine judged against it.
+        self._run_version = None if run_dir is None else recorded_collection_version(run_dir)
 
     def scan(self) -> WorkerFailures:
         """The failure lines every slot's log gained since the last scan,
@@ -176,7 +177,7 @@ class WorkerLogReport:
         ended, so its log is whole), once one named its shard at all."""
         silent = played or self._scan.named_shard(before_the_last_scan=not ended)
         return self._engine.review(
-            self._scan.engine_verdict(self._conversion_commit, silent=silent))
+            self._scan.engine_verdict(self._run_version, silent=silent))
 
     @property
     def engine_refusal(self) -> str | None:

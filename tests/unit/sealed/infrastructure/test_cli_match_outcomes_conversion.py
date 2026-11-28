@@ -2,10 +2,11 @@
 against.
 
 The collection names its converted tree, ``--cards-folder``, and refuses to
-start (exit 1, the reason in ``run.json``'s outcome) when the connector JAR
-was built at another Forge commit than the tree's conversion, names none, or
-the tree names no conversion; it keeps the conversion's commit and digest in
-its ``run.json``. A plain run names no tree and checks nothing.
+start (exit 1, the reason in ``run.json``'s outcome) when the card scripts its
+workers read are not the ones the tree's conversion converted, when the
+connector JAR names no commit or no collection version, or the tree names no
+conversion; it keeps the conversion and the JAR's collection version in its
+``run.json``. A plain run names no tree and checks nothing.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from tests.unit.conversion_fixtures import (
     DIGEST,
     FORGE_COMMIT,
     OTHER_COMMIT,
+    SCRIPT_DIGEST,
     conversion_member,
     stand_in_checkout,
     write_conversion,
@@ -67,19 +69,28 @@ def _run(monkeypatch, tmp_path: Path, *argv: str) -> tuple[int, dict]:
     return exit_.value.code, document["invocations"][-1]
 
 
-def test_a_tree_converted_at_another_commit_is_refused_with_both_commits(
+def test_other_scripts_than_the_converted_ones_are_refused_with_both_digests(
     started, monkeypatch, tmp_path, capsys,
 ):
-    converted = write_conversion(tmp_path / "converted", conversion_member(OTHER_COMMIT))
+    converted = write_conversion(tmp_path / "converted")
+    stand_in_checkout(monkeypatch, scripts="6" * 64)
 
     code, entry = _run(monkeypatch, tmp_path, "--cards-folder", str(converted / "cardsfolder"))
 
     assert (code, started) == (1, [])
-    assert FORGE_COMMIT in entry["outcome"]
-    assert OTHER_COMMIT in entry["outcome"]
-    err = capsys.readouterr().err
-    assert FORGE_COMMIT in err
-    assert OTHER_COMMIT in err
+    assert SCRIPT_DIGEST in entry["outcome"]
+    assert "6" * 64 in entry["outcome"]
+    assert SCRIPT_DIGEST in capsys.readouterr().err
+
+
+def test_a_tree_converted_at_another_commit_of_the_same_scripts_collects(
+    started, monkeypatch, tmp_path,
+):
+    converted = write_conversion(tmp_path / "converted", conversion_member(OTHER_COMMIT))
+
+    code, _entry = _run(monkeypatch, tmp_path, "--cards-folder", str(converted / "cardsfolder"))
+
+    assert (code, len(started)) == (0, 1)
 
 
 def test_the_run_keeps_the_conversions_commit_and_digest(started, monkeypatch, tmp_path):
@@ -91,8 +102,9 @@ def test_the_run_keeps_the_conversions_commit_and_digest(started, monkeypatch, t
     assert entry["conversion"] == {
         "run": converted.as_posix(), "forge_commit": FORGE_COMMIT,
         "forge_dirty": False, "sidecar_digest": DIGEST, "checkout_dirty": False,
-        "connector_digest": "",
+        "connector_digest": "", "script_digest": SCRIPT_DIGEST,
     }
+    assert entry["collection_version"] == 1
 
 
 def test_a_connector_naming_no_commit_is_refused_naming_the_jar(
@@ -154,11 +166,25 @@ def test_a_directory_recording_another_conversion_is_refused_with_both(
     jar = write_jar(tmp_path / "forge-connector.jar", OTHER_COMMIT)
     monkeypatch.setattr(forge_classpath, "resolve_connector_jar", lambda: jar)
     stand_in_checkout(monkeypatch, OTHER_COMMIT)
-    other = write_conversion(tmp_path / "y", conversion_member(OTHER_COMMIT))
+    other = write_conversion(
+        tmp_path / "y", conversion_member(OTHER_COMMIT) | {"sidecar_digest": "e" * 64})
 
     code, entry = _run(monkeypatch, tmp_path, "--cards-folder", str(other / "cardsfolder"))
 
     assert (code, len(started)) == (1, 1)
-    assert FORGE_COMMIT in entry["outcome"]
-    assert OTHER_COMMIT in entry["outcome"]
     assert DIGEST in entry["outcome"]
+    assert "e" * 64 in entry["outcome"]
+
+
+def test_a_directory_recording_another_collection_version_is_refused(
+    started, monkeypatch, tmp_path,
+):
+    converted = write_conversion(tmp_path / "x")
+    assert _run(monkeypatch, tmp_path, "--cards-folder", str(converted / "cardsfolder"))[0] == 0
+    jar = write_jar(tmp_path / "forge-connector.jar", FORGE_COMMIT, "2")
+    monkeypatch.setattr(forge_classpath, "resolve_connector_jar", lambda: jar)
+
+    code, entry = _run(monkeypatch, tmp_path, "--cards-folder", str(converted / "cardsfolder"))
+
+    assert (code, len(started)) == (1, 1)
+    assert " version 1; collection: sidecars " in entry["outcome"]
