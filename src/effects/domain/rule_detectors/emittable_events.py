@@ -144,10 +144,11 @@ EMITTABLE: dict[RecordKind, frozenset[E]] = {
     RecordKind.PLAYABILITY: frozenset(),
 }
 
-#: Events only the engine hooks build on a resolution: missing on a degraded
-#: worker's records whatever happened. A forced resolution and a probe hear
-#: them as a live record does (``ForkHooks.clauseEvent``, ``ForkHooks.outcome``).
-HOOK_DERIVED: frozenset[E] = CLAUSE_HOOKS - BUS
+#: Events an engine hook can build on a resolution, whatever else builds them
+#: too (the bus): missing on a degraded worker's records whatever happened. A
+#: forced resolution and a probe hear them as a live record does
+#: (``ForkHooks.clauseEvent``, ``ForkHooks.outcome``).
+HOOK_DERIVED: frozenset[E] = CLAUSE_HOOKS
 
 
 def carries(kind: RecordKind | str, event: E | str, *, acting_line: bool = False,

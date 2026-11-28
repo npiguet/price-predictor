@@ -133,6 +133,16 @@ def test_every_fork_s_records_read_absences_as_any_patched_record_does():
     assert not absence_readable(degraded, EventType.TOKEN_CREATED)
 
 
+def test_an_event_a_clause_hook_builds_is_missing_on_a_degraded_record_whatever_the_bus_builds():
+    """``REMOVED_FROM_COMBAT`` is built by the bus (``ControlCorrection``) and
+    by a clause hook (Maze of Ith, ``ChangeCombatants``, Regeneration, Phases,
+    ``GainControl``); ``ABILITY_CHANGE`` and ``STATE_FLAG_CHANGE`` likewise."""
+    degraded = make_record(moment=Moment.RESOLUTION, mode=CollectionMode.DEGRADED)
+    for event in (EventType.REMOVED_FROM_COMBAT, EventType.ABILITY_CHANGE,
+                  EventType.STATE_FLAG_CHANGE):
+        assert not absence_readable(degraded, event), event
+
+
 def _source(name: str) -> str:
     path = _SOURCES / f"{name}.java"
     if not path.exists():
