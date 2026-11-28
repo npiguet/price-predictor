@@ -60,11 +60,13 @@ _API_KEYS: tuple[str, ...] = ("SP", "AB", "DB")
 SCRIPT_READING = "[SCRIPT]"
 
 #: Free text restating the card's printed wording, which a variant's
-#: perturbation leaves stating the original: every ``...Description$`` and
-#: ``TgtPrompt$``, and the four prompts found still stating the original value
-#: on perturbed lines of the gen-2 variant tree.
-_FREE_TEXT_KEY = re.compile(
-    r"\w*Description|TgtPrompt|SelectPrompt|ChoiceTitle|CostDesc|RepeatOptionalMessage")
+#: perturbation leaves stating the original: every ``...Desc$`` and
+#: ``...Description$`` (``ValidTgtsDesc$``, ``SpellDescription$``) and every
+#: ``...Title$``, ``...Prompt$``, ``...Message$`` and ``...Question$`` (``TgtPrompt$``,
+#: ``ChoiceTitle$``, ``SacMessage$``, ``OptionQuestion$``). A key that only
+#: contains one of these words (``ChoiceTitleAppend$``, ``PromptToSkipOptionalAbility$``)
+#: is a parameter and stays.
+_FREE_TEXT_KEY = re.compile(r"\w*Desc(?:ription)?|\w*(?:Title|Prompt|Message|Question)")
 
 
 def segments(text: str) -> list[str]:

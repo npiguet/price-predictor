@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import pytest
+
 from effects.domain.ability_tokenizer import AbilityTokenizer, Surface
 from effects.domain.keyword_definitions import KeywordDefinition
 from effects.domain.line_text import encoding_role_spans, encoding_text
@@ -56,6 +58,26 @@ class TestScriptReading:
                   "SelectPrompt$ Select two | CostDesc$ Pay 2 life: | "
                   "RepeatOptionalMessage$ Repeat two times?")
         assert script_reading(script) == f"{SCRIPT_READING} DB$ ChangeZone | ChangeNum$ 3"
+
+    def test_a_swapped_selector_loses_the_description_that_restates_it(self):
+        """``ValidTgtsDesc$`` states ``ValidTgts$``'s original value on a line a
+        selector swap rewrote."""
+        script = ("AB$ Destroy | Cost$ T | ValidTgts$ Creature.greatestPowerYouCtrl | "
+                  "ValidTgtsDesc$ creature with the greatest power | TgtPrompt$ Select target")
+        assert script_reading(script) == (
+            f"{SCRIPT_READING} AB$ Destroy | Cost$ T | ValidTgts$ Creature.greatestPowerYouCtrl")
+
+    @pytest.mark.parametrize("key", [
+        "ChangeTypeDesc", "PrecostDesc", "ListTitle", "AnnounceTitle", "OptionQuestion",
+        "OptionalAbilityPrompt", "SacMessage", "VoteMessage", "AdditionalDesc",
+    ])
+    def test_every_description_title_prompt_message_and_question_key_is_dropped(self, key):
+        script = f"DB$ ChangeZone | ChangeNum$ 3 | {key}$ some printed wording"
+        assert script_reading(script) == f"{SCRIPT_READING} DB$ ChangeZone | ChangeNum$ 3"
+
+    def test_a_key_that_only_contains_the_word_is_kept(self):
+        script = "DB$ Pump | ChoiceTitleAppend$ ChosenType | PromptToSkipOptionalAbility$ True"
+        assert script_reading(script) == f"{SCRIPT_READING} {script}"
 
     def test_a_keyword_script_is_kept_whole(self):
         assert script_reading("etbCounter:P1P1:2") == f"{SCRIPT_READING} etbCounter:P1P1:2"
