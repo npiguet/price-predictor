@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class SagaEffectCardKeyTest {
 
     private static final String KUMANO = "cardsfolder/k/kumano_faces_kakkazan_etching_of_kumano.txt";
+    private static final String URZA = "cardsfolder/u/urzas_saga.txt";
     private static final String SONG = "cardsfolder/s/song_of_freyalise.txt";
 
     private static Player you(Game game) {
@@ -90,5 +91,23 @@ class SagaEffectCardKeyTest {
         SpellAbility mana = TestBoard.ability(bears, ApiType.Mana);
 
         assertEquals(new ProvenanceKey(SONG, 0, TraitKind.KEYWORD, 0), ProvenanceResolver.of(mana));
+    }
+
+    /**
+     * Each of Urza's Saga's chapters I and II grants its own ability and only
+     * that chapter's chain names the ability's SVar, so the granted ability
+     * keys to the chapter's {@code built} trigger.
+     */
+    @Test
+    void urzasSagaGrantedAbilitiesKeyTheChapterWhoseChainNamesThem() {
+        Game game = TestBoard.startedTwoPlayerGame(PhaseType.MAIN1);
+        Card saga = TestBoard.onBattlefield(game, you(game), "Urza's Saga");
+        resolveChapter(game, chapter(saga, 1));
+        resolveChapter(game, chapter(saga, 2));
+
+        assertEquals(chapterKey(URZA, 0), ProvenanceResolver.of(TestBoard.ability(saga, ApiType.Mana)),
+                "chapter I's mana ability");
+        assertEquals(chapterKey(URZA, 1), ProvenanceResolver.of(TestBoard.ability(saga, ApiType.Token)),
+                "chapter II's Construct ability");
     }
 }

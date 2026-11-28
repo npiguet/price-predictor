@@ -57,7 +57,7 @@ final class GrantingLineSearch {
         Set<String> climbed = new HashSet<>();
         for (int hop = 0; svar != null && hop < ProvenanceResolver.MAX_HOPS && climbed.add(svar); hop++) {
             List<CardTraitBase> naming = linesNaming(state, svar);
-            if (!naming.isEmpty()) return oneLineOf(naming, depth);
+            if (!naming.isEmpty()) return BuiltChainNaming.narrow(oneLineOf(naming, depth), naming, svar);
             svar = soleSVarNaming(state, svar);
         }
         return null;
@@ -66,7 +66,9 @@ final class GrantingLineSearch {
     /**
      * The key of the one line every trait in {@code naming} keys to: their
      * key when they all key alike; the bare keyword key when they differ only
-     * in {@code built}; else null, refusing as {@link SoleMatch} refuses.
+     * in {@code built}, which {@link BuiltChainNaming#narrow} may narrow to the
+     * one built trait that grants the SVar; else null, refusing as
+     * {@link SoleMatch} refuses.
      *
      * <p>A keyword names its SVars in its own text, so each trait it built
      * names them: a Class level's static, which grants the level's lines,
@@ -84,7 +86,8 @@ final class GrantingLineSearch {
             bare.add(key == null ? null : key.withoutBuilt());
         }
         if (keys.size() == 1) return keys.iterator().next();
-        return bare.size() == 1 ? bare.iterator().next() : null;
+        if (bare.size() != 1) return null;
+        return bare.iterator().next();
     }
 
     /** The one other SVar of {@code state} whose text names {@code svar}, or null. */
@@ -102,7 +105,7 @@ final class GrantingLineSearch {
     }
 
     /** Whether an SVar's text is a script line whose parameters are {@code want}. */
-    private static boolean parsesTo(String text, Map<String, String> want) {
+    static boolean parsesTo(String text, Map<String, String> want) {
         return text != null && text.indexOf('$') >= 0 && want.equals(
                 FileSection.parseToMap(text, FileSection.DOLLAR_SIGN_KV_SEPARATOR));
     }
