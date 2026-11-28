@@ -1484,9 +1484,9 @@ python scripts/rules_catalogue.py directed-rules
 
 python -m effects rule-counts
     --records-dir DIR                    records to count; gen-2 or gen-3
-    [--output PATH]                      default output/effects/rule-counts.json
-    [--cards-folder DIR]                 repeatable; default as build-corpus; sidecars the detectors read
-    [--variant-scripts DIR]              default as build-corpus
+    --output PATH                        the counts file, inside an inputs run
+    [--cards-folder DIR]                 repeatable; default the gen-3 converted trees; sidecars the detectors read
+    --variant-scripts DIR                the variant sidecars; an empty value reads none
     [--rules-dir DIR]                    default rules; scenarios and their detectors
     [--workers N]                        default 12, 1 to 12, never the CPU count; parallel shard readers
 
@@ -1509,13 +1509,14 @@ python -m effects collect-coverage
 
 python scripts/effect_knowledge_probes/run.py --freeze-probe-set
     --corpus DIR                         the curated corpus the selection set is frozen for
-    [--probe-set-dir DIR]                default output/effects/reports/
+    --reports-dir DIR                    where the selection set is written, unless --probe-set-dir names another
+    [--probe-set-dir DIR]                default --reports-dir
 
 python scripts/effect_knowledge_probes/run.py --checkpoint PATH
     [--half both|selection|reporting]    default both; the selection set's halves read
 
 python -m effects train-effect-model
-    [--reports-dir DIR]                  default output/effects/reports/; where the selection set is found
+    --reports-dir DIR                    where the selection set is found
     [--e-dim D]                          default 256
     [--rule-mask hard|soft]              default hard
     [--deviance-floor F]                 default 0.04; constant-prediction loss, in nats

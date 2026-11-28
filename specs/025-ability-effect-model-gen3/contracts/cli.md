@@ -7,7 +7,7 @@ Base: [`../../024-ability-effect-model-gen2/contracts/cli.md`](../../024-ability
 Only flags and behaviour this feature adds, removes or changes. Defaults are contract. Every refusal
 happens before any game, training step or file write, exits 1 and names what failed; the reason is also written to the command's `run.json` outcome. Only an argparse usage error (a missing required flag, a value outside its range) exits 2.
 
-No flag names a default path under `output/` or `models/`: every flag that reads or writes one is required (artifact-layout rule 2), and `run.json` lists each path the command reads, those it takes from a corpus manifest or a checkpoint included.
+No `effects`, `sealed` or `draft` flag names a default path under `output/` or `models/` for a file the command writes or a checkpoint it reads: each is required (artifact-layout rule 2). The converted card trees are the one default, `--cards-folder`, the gen-3 `output/effects/gen3/converted/cardsfolder` and `tokenscripts`. The `price_predictor` commands keep their older defaults (`src/price_predictor/CLAUDE.md`). `run.json` lists each path the command reads, those it takes from a corpus manifest or a checkpoint (or, on a `--resume`, from the resumed checkpoint) included.
 
 ## `python scripts/rules_catalogue.py validate` (existing)
 
@@ -72,7 +72,7 @@ and the count: 0 when every side has reached the count, 1 when a side has none, 
 |---|---|---|
 | `--records-dir DIR` | required | shards to count; gen-2 or gen-3, not mixed |
 | `--output PATH` | required | counts file, inside an `inputs` run |
-| `--cards-folder DIR` | `output/cardsfolder` and `output/tokenscripts` | sidecars the detectors read; repeatable, as `build-corpus` |
+| `--cards-folder DIR` | `output/effects/gen3/converted/cardsfolder` and `tokenscripts` | sidecars the detectors read; repeatable, as `build-corpus` |
 | `--variant-scripts DIR` | required | variant sidecars; an empty value reads none |
 | `--rules-dir DIR` | `rules` | scenarios and their detector declarations |
 | `--workers N` | 12, as `build-corpus` | parallel shard readers, 1 to 12 (exit 2, usage); never the CPU count |
@@ -176,7 +176,7 @@ Every invariant prints the number it measured, passed or not.
 | `--directed-forks-per-game N` | 2 | directed-fork budget per game, beside the existing fork budgets |
 | `--directed-fork-probability P` | 0.25 | chance a matching boundary forks; must be in (0, 1] |
 | `--directed-fork-probabilities FILE` | none | each listed rule's records on its registered side and the count a side needs (`rules_catalogue.py directed-rules --probabilities-output` writes it, § `python scripts/rules_catalogue.py directed-rules`); the rule's own probability, recomputed during the run (below); a listed rule without an entry takes `--directed-fork-probability`, one at 0 is never forked |
-| `--outcomes-dir DIR` | `--effect-records DIR` when given, else `output/sealed/` | the directory `match-outcomes.txt` and `cards-played.txt` are appended to |
+| `--outcomes-dir DIR` | `--effect-records DIR` when given, else none: one of the two is required (exit 2, `outcomes_dir_error`) | the directory `match-outcomes.txt` and `cards-played.txt` are appended to |
 | `--cards-folder DIR` | none | the converted card tree the records' keys join against (§ The conversion a collection joins against); required with `--effect-records` and refused without it, exit 2 |
 
 Startup, exit 1 naming the rule when a listed rule:
@@ -227,7 +227,7 @@ random-seat match errors, so a run of random-seat matches alone counts) and wrot
 record exits 1. `match-outcomes.txt` and `cards-played.txt` go to `--outcomes-dir`, which defaults
 to `DIR`: a collection writes nothing outside its run directory. Their format and content do not
 depend on `--effect-records`. The run directory is `--effect-records` when given, else
-`--outcomes-dir`, else `output/sealed/`. No shard reader takes the two files for shards (each finds
+`--outcomes-dir`. No shard reader takes the two files for shards (each finds
 shards by suffix).
 
 ## `python -m effects collect-coverage` (existing)
@@ -684,7 +684,7 @@ epoch's training seconds. Shard line adds `rel_k_norm` and `rel_v_norm` (pre-cli
 | Flag | Default | Meaning |
 |---|---|---|
 | `--reports-dir DIR` | required | where the selection set frozen for the corpus is found, by the corpus digest, as on `train-effect-model` |
-| `--output DIR` | `<checkpoint stem>.evaluation/` beside `--checkpoint` | the directory the files the report names (the UMAP picture and its table) are written to, and the run directory |
+| `--output DIR` | required | the directory the files the report names (the UMAP picture and its table) are written to, and the run directory (a run under `output/effects/<gen>/reports/`) |
 | `--cards-folder DIR` | the folders `--checkpoint` recorded | the converted trees read; repeatable; refused, exit 1, when their sidecar digest is not the corpus manifest's `sidecar_digest`, naming both |
 | `--abilities-root DIR` | required | the cache run `encode-abilities` wrote; each variant's cache is read only when its stamp names the checkpoint of that variant (`--checkpoint`, or the `--variant-checkpoint` of that name; none needed for `taxonomy`, compared on everything but the checkpoint hash), the vocabulary surface, the vocabulary hash and the trees' sidecar digest. The shipping cache unstamped or stamped otherwise exits 1, naming both values of each member; a baseline's prints its comparison as a `[skip]` line |
 
@@ -729,19 +729,19 @@ reads there is named by a flag.
 
 | Command | Flag | Default | Meaning |
 |---|---|---|---|
-| `sealed train-encoder` | `--win-rates-output PATH` | `cards-win-rates.txt` in `--model-output` when that is given, else `output/sealed/cards-win-rates.txt` | the per-card win-rate table |
+| `sealed train-encoder` | `--win-rates-output PATH` | `cards-win-rates.txt` in `--model-output` | the per-card win-rate table |
 | `price_predictor check-convert` | `--report PATH` | `check_report.txt` in `--output-path` | the full report; its directory is the run directory |
 | `price_predictor predict sklearn` | `--model-path PATH` | `models/price-predictor/sklearn/latest.joblib` | the model predicted with |
 | `price_predictor predict transformer` | `--model-path DIR` | `models/price-predictor/transformer/` | the directory of the model's `latest.pt` |
 | `price_predictor serve` | `--transformer-path DIR` | `models/price-predictor/transformer/` | the optional transformer's directory |
 | `scripts/effect_embedding_probes/*.py` | `--output DIR` | `<reports-dir>/embedding-probes-<checkpoint>-<date>/`; one of `--reports-dir` and `--output` is required | the battery's report directory, shared by every script given it |
-| `scripts/effect_sweep_arm.py` | `--cache-dir DIR` | `abilities/` in `--run-dir` | the arm's ability cache |
-| `scripts/effect_sweep_arm.py` | `--reports-out DIR` | `reports/` in `--run-dir` | the arm's probe reports; when given, the evaluation's files go to `DIR/evaluation/` |
+| `scripts/effect_sweep_arm.py` | `--cache-dir DIR` | required, under `output/` | the arm's ability cache |
+| `scripts/effect_sweep_arm.py` | `--reports-out DIR` | required, under `output/` | the arm's probe reports; the evaluation's files go to `DIR/evaluation/` |
 | `sealed encode-cards` | `--embeddings-path DIR` | beside each card in `--cards-path` | the `.npz` card embeddings, laid out like `--cards-path` (a `cache` run directory); the run directory, made for it; `--clean` deletes the `.npz` files of this directory only |
 | `sealed build-decks`, `pick-decks`, `evaluate-scorer`, `train-scorer`, `train-picker`; `draft generate-draft-data`, `train-draft-agent`, `train-draft-agent-rl`, `train-draft-agent-online`, `validate-builder` | `--embeddings-path DIR` | beside the cards in `--cards-path` | where the `.npz` card embeddings are read; resumable on the four offline trainers |
-| `draft train-draft-agent`, `train-draft-agent-rl` | `--checkpoint-dir DIR` | `models/draft/agent/`; on `--resume`, the directory the resumed run recorded | `latest.pt` and `<timestamp>.pt`; the run directory; resumable |
-| `draft train-draft-agent-online` | `--checkpoint-dir DIR` | checkpoints in `models/draft/agent/`, `run.json` beside `--output-path`, the worker log in `output/draft/` | `latest.pt`, the snapshots and `best_<timestamp>.pt`; the run directory, holding `run.json` and the worker log under `logs/` |
-| `draft generate-draft-data` | `--logs-dir DIR` | `output/draft/` | the live-seat worker's `worker-<run id>.log` |
+| `draft train-draft-agent`, `train-draft-agent-rl` | `--checkpoint-dir DIR` | required; on `--resume`, the directory the resumed run recorded | `latest.pt` and `<timestamp>.pt`; the run directory; resumable |
+| `draft train-draft-agent-online` | `--checkpoint-dir DIR` | required | `latest.pt`, the snapshots and `best_<timestamp>.pt`; the run directory, holding `run.json` and the worker log under `logs/` |
+| `draft generate-draft-data` | `--logs-dir DIR` | required | the live-seat worker's `worker-<run id>.log` |
 
 `scripts/effect_sweep_arm.py` passes its `--probe-set-dir` to `evaluate-effect-model` as
 `--reports-dir`.

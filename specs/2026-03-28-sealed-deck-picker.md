@@ -199,15 +199,12 @@ text at training time.
 
 ```bash
 python -m sealed encode-cards \
-    --encoder-path [path] \
+    --encoder-checkpoint [path] \
     --vocab-path [path] \
     --cards-path [path]
 ```
 
-Defaults:
-- **--encoder-path**: models/price-predictor/transformer/latest.pt
-- **--vocab-path**: models/price-predictor/transformer/vocab.txt
-- **--cards-path**: output/cardsfolder/
+Each flag is required; paths follow `.claude/skills/artifact-layout`.
 
 ## Card Pool Composition
 

@@ -133,7 +133,7 @@ constant (0). Reports each truncated line by provenance key.
 | `--cards-folder` | `output/cardsfolder/`, `output/tokenscripts/` | repeatable; sidecar roots |
 | `--variant-scripts` | the tree the corpus manifest records | the perturbed-script tree |
 
-A checkpoint that records no curated corpus is refused (exit 2). Report adds: per-text card-disjoint results by rarity bucket and family (also averaged over
+A checkpoint that records no curated corpus is refused (exit 1). Report adds: per-text card-disjoint results by rarity bucket and family (also averaged over
 families); per-family memorization gap; random-seat slice; real-decision legality slice; withheld
 keyword zero-shot, beside trained keywords; "gate 1 skipped" when no identity variant is given; `[todo]` lines for the three unbuilt FR-116 checks.
 

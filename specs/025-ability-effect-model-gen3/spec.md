@@ -676,9 +676,9 @@ and that the reporting half never enters the control score.
   (FR-054), the rule mask (FR-061) and the rule tests (FR-073).
 - **FR-007**: Detectors MUST run over gen-3 records. A detector that needs a field the record
   lacks MUST report the rule as not countable, never as zero.
-- **FR-008**: `python -m effects rule-counts --records-dir DIR [--output PATH] [--cards-folder DIR …]
-  [--variant-scripts DIR] [--rules-dir DIR] [--workers N]` (the middle three for the sidecars and
-  catalogue the detectors read, defaulting as `build-corpus` does and to `rules`; `--cards-folder`
+- **FR-008**: `python -m effects rule-counts --records-dir DIR --output PATH [--cards-folder DIR …]
+  --variant-scripts DIR [--rules-dir DIR] [--workers N]` (`--cards-folder`, `--variant-scripts` and `--rules-dir` for the sidecars and
+  catalogue the detectors read, the converted trees and `rules` by default, an empty `--variant-scripts` reading none; `--cards-folder`
   repeatable, as on `build-corpus`; `--workers` the parallel shard readers) MUST count, per
   rule, the records of each polarity, split into four sources: natural records of random-seat
   games, natural records of games between two Forge AIs, aimed records (those carrying
