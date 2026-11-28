@@ -6,6 +6,7 @@ import forge.game.card.Card;
 import forge.game.event.GameEventGameFinished;
 import forge.game.phase.PhaseType;
 import forge.game.player.Player;
+import forge.util.MyRandom;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
@@ -13,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Random;
 import java.util.Map;
 import java.util.function.Predicate;
 
@@ -44,6 +46,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
  * or no registered rule at all ({@code keyword}, {@code colour_type}).
  */
 abstract class DirectedForkPlayedForwardSupport {
+
+    private static final long LIVE_SEED = 7L;
 
     @TempDir
     Path tempDir;
@@ -98,7 +102,7 @@ abstract class DirectedForkPlayedForwardSupport {
             if (step != null) {
                 TestBoard.enterStep(game, step);
             }
-            ForkPlayForwardTest.playTheTurnOut(game);
+            playTheTurnOutSeeded(game);
             if (game.isGameOver()) {
                 game.fireEvent(new GameEventGameFinished());
             }
@@ -108,6 +112,22 @@ abstract class DirectedForkPlayedForwardSupport {
         List<String> records = ShardRun.readShard(shard.path());
         dump(rule, records);
         return records;
+    }
+
+    /**
+     * The live turn played out with Forge's global random stream seeded: the
+     * live seats' choices (the AI's chance rolls) draw from it, and left to
+     * its default, a secure generator, the same board played twice cast
+     * different spells and wrote different records.
+     */
+    private static void playTheTurnOutSeeded(Game game) {
+        Random unseeded = MyRandom.getRandom();
+        MyRandom.setRandom(new Random(LIVE_SEED));
+        try {
+            ForkPlayForwardTest.playTheTurnOut(game);
+        } finally {
+            MyRandom.setRandom(unseeded);
+        }
     }
 
     /** How a case's decision candidates are sampled, live and in the fork alike. */
