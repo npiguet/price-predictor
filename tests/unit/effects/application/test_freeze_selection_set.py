@@ -596,7 +596,7 @@ def test_sc010_on_the_fixture_every_component_and_balance_holds(tmp_path) -> Non
         _assert_components_within_target(frozen, half, limits)
         _assert_polarities_and_probes_within_r(frozen, half, limits["r"])
     path = selection_set_path(tmp_path, manifest.digest())
-    from effects.domain.selection_set import write_selection_set
+    from effects.infrastructure.selection_set_store import write_selection_set
 
     write_selection_set(path, frozen)
     assert load_selection_set(path, manifest.digest()).rule_tests == frozen.rule_tests

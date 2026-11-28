@@ -56,7 +56,8 @@ def _context(tmp_path, selection_digest=None):
 
 
 def _freeze(tmp_path):
-    from effects.domain.selection_set import selection_set_path, write_selection_set
+    from effects.domain.selection_set import selection_set_path
+    from effects.infrastructure.selection_set_store import write_selection_set
     from tests.unit.effects.builders import curated_fixture_records
     from tests.unit.effects.selection_builders import fixture_selection_set
 

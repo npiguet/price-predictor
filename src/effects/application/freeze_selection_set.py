@@ -132,7 +132,6 @@ from effects.domain.selection_set import (
     grid_records_needed,
     item_key,
     selection_set_path,
-    write_selection_set,
 )
 from effects.domain.strata import VALIDATION_STRATA, Half
 from effects.domain.stratum_placement import (
@@ -142,6 +141,7 @@ from effects.domain.stratum_placement import (
     TEST_POLARITIES,
     rule_test_eligible,
 )
+from effects.infrastructure.selection_set_store import write_selection_set
 
 #: The rule-mask modes an output field's standard error is computed under
 #: (``rule_mask.RuleMask``'s values; FR-061).

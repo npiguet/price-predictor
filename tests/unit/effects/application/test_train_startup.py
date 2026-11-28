@@ -30,12 +30,12 @@ from effects.domain.selection_set import (
     SelectionSet,
     SelectionSetError,
     selection_set_path,
-    write_selection_set,
 )
 from effects.domain.shard_generation import UnacceptedGenerationError
 from effects.infrastructure.converted_trees import SourceTrees
 from effects.infrastructure.corpus_store import CorpusStore
 from effects.infrastructure.curated_shards import CorpusShardsError
+from effects.infrastructure.selection_set_store import write_selection_set
 from effects.infrastructure.shard_io import write_shard
 from tests.unit.effects.file_builders import write_vocabulary
 

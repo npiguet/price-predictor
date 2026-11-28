@@ -194,8 +194,8 @@ class TestFreezeSelectionSet:
             SelectionSet,
             TaggedRecord,
             selection_set_path,
-            write_selection_set,
         )
+        from effects.infrastructure.selection_set_store import write_selection_set
         from tests.unit.effects.builders import GEN3_RECORDS
 
         with gzip.open(GEN3_RECORDS, "rt", encoding="utf-8") as handle:

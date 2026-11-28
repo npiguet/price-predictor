@@ -29,8 +29,8 @@ from effects.domain.selection_set import (
     item_key,
     load_selection_set,
     selection_set_path,
-    write_selection_set,
 )
+from effects.infrastructure.selection_set_store import write_selection_set
 
 
 def _selection(**changes) -> SelectionSet:

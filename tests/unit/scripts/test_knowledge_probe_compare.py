@@ -32,7 +32,8 @@ class TestTheSelectionSet:
     corpus, and refuses any other (FR-071)."""
 
     def _write(self, directory, selection, name_digest=None):
-        from effects.domain.selection_set import selection_set_path, write_selection_set
+        from effects.domain.selection_set import selection_set_path
+        from effects.infrastructure.selection_set_store import write_selection_set
 
         return write_selection_set(
             selection_set_path(directory, name_digest or selection.corpus_digest), selection)
