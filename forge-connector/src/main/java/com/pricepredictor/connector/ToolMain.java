@@ -4,6 +4,8 @@ import java.io.FileDescriptor;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.io.PrintStream;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -36,17 +38,29 @@ final class ToolMain {
     private ToolMain() {
     }
 
-    /** Run {@code body}, then exit {@link ExitCode#OK}, or {@link ExitCode#FAILURE} if it throws. */
+    /**
+     * Run {@code body}, then exit {@link ExitCode#OK}, or {@link ExitCode#FAILURE}
+     * with the throwable on stderr if it throws anything, an {@link Error}
+     * included: left uncaught it would end only the main thread, and the JVM
+     * would stay up until Forge's non-daemon pool threads idled out.
+     */
     static void run(Body body) {
+        int status = runStatus(body);
+        System.out.flush();
+        System.err.flush();
+        System.exit(status);
+    }
+
+    /** The exit status {@link #run} ends the process with for {@code body}. */
+    static int runStatus(Body body) {
         try {
             body.run();
-            System.exit(ExitCode.OK.status());
+            return ExitCode.OK.status();
         } catch (Exit exit) {
-            System.exit(exit.status());
-        } catch (Exception e) {
-            System.err.println("Fatal error: " + e.getMessage());
-            e.printStackTrace(System.err);
-            System.exit(ExitCode.FAILURE.status());
+            return exit.status();
+        } catch (Throwable thrown) {
+            report(thrown);
+            return ExitCode.FAILURE.status();
         }
     }
 
@@ -85,10 +99,23 @@ final class ToolMain {
         } catch (Exit exit) {
             return OptionalInt.of(exit.status());
         } catch (Throwable thrown) {
-            System.err.println("Fatal error: " + thrown);
-            thrown.printStackTrace(System.err);
+            report(thrown);
             return OptionalInt.of(ExitCode.FAILURE.status());
         }
+    }
+
+    /**
+     * Print {@code thrown} on stderr: a {@code Fatal error: } line naming it,
+     * then its stack trace without the first line {@link Throwable#printStackTrace}
+     * would repeat it on, so the supervisor's failure scan counts one
+     * {@code jvm_error} per throwable (an {@code OutOfMemoryError}'s name
+     * matches on either line).
+     */
+    private static void report(Throwable thrown) {
+        System.err.println("Fatal error: " + thrown);
+        StringWriter trace = new StringWriter();
+        thrown.printStackTrace(new PrintWriter(trace));
+        trace.toString().lines().skip(1).forEach(System.err::println);
     }
 
     /**

@@ -135,6 +135,53 @@ class ToolMainExitTest {
                 captured.toString(StandardCharsets.UTF_8).lines().findFirst().orElse(""));
     }
 
+    /** A one-shot tool's {@link Error} ends it {@code FAILURE} with the throwable printed, as a worker's does. */
+    @Test
+    void aToolBodyThrowingAnErrorEndsFailureWithTheThrowablePrinted() {
+        String stderr = capturedStderr(() -> assertEquals(ExitCode.FAILURE.status(),
+                ToolMain.runStatus(() -> {
+                    throw new NoSuchMethodError("'void forge.game.Game.foo()'");
+                })));
+        assertTrue(stderr.startsWith(
+                "Fatal error: java.lang.NoSuchMethodError: 'void forge.game.Game.foo()'"), stderr);
+        assertEquals(ExitCode.OK.status(), ToolMain.runStatus(() -> { }));
+        assertEquals(ExitCode.BAD_CONFIG.status(), ToolMain.runStatus(() -> {
+            throw ToolMain.exit(ExitCode.BAD_CONFIG);
+        }));
+    }
+
+    /**
+     * An {@code OutOfMemoryError}'s name matches {@code worker_failures.JVM_ERROR}
+     * on any line, so the report names it once: on the {@code Fatal error:}
+     * line, not again on the stack trace's first line.
+     */
+    @Test
+    void anOutOfMemoryErrorIsNamedOnOneLineOnly() {
+        String stderr = capturedStderr(() -> ToolMain.guardedStatus(() -> {
+            throw new OutOfMemoryError("Java heap space");
+        }));
+        assertEquals(1, stderr.lines().filter(line -> line.contains("java.lang.OutOfMemoryError")).count(),
+                stderr);
+        String stdoutBody = capturedStderr(() -> ToolMain.runStatus(() -> {
+            throw new OutOfMemoryError("Java heap space");
+        }));
+        assertEquals(1, stdoutBody.lines().filter(line -> line.contains("java.lang.OutOfMemoryError")).count(),
+                stdoutBody);
+        assertTrue(stderr.lines().anyMatch(line -> line.startsWith("	at ")), stderr);
+    }
+
+    private static String capturedStderr(Runnable action) {
+        ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        PrintStream original = System.err;
+        System.setErr(new PrintStream(captured, true, StandardCharsets.UTF_8));
+        try {
+            action.run();
+        } finally {
+            System.setErr(original);
+        }
+        return captured.toString(StandardCharsets.UTF_8);
+    }
+
     private static OptionalInt guardedQuietly(Runnable main) {
         PrintStream original = System.err;
         System.setErr(new PrintStream(OutputStream.nullOutputStream()));

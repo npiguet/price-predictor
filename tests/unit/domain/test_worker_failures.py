@@ -226,25 +226,28 @@ def test_the_stop_protocol_s_lines_are_no_failure():
         assert classify(line) is None, line
 
 
-#: ``ToolMain.guardedStatus``'s real stderr for three throwables (captured from
-#: the connector's classes, finding L1-1): its first line names the throwable,
-#: then the stack trace, whose lines name no failure.
+#: ``ToolMain.guardedStatus``'s real stderr for four throwables (captured from
+#: the connector's classes): its first line names the throwable, then the stack
+#: trace without the first line it would repeat it on (an ``OutOfMemoryError``'s
+#: name is a failure on any line), whose remaining lines name no failure.
 GUARDED_STDERR = {
     "NoSuchMethodError": (
         "Fatal error: java.lang.NoSuchMethodError: 'void forge.game.Game.foo()'\n"
-        "java.lang.NoSuchMethodError: 'void forge.game.Game.foo()'\n"
         "\tat Guard.lambda$main$0(Guard.java:8)\n"
         "\tat com.pricepredictor.connector.ToolMain.guardedStatus(ToolMain.java:83)\n"
     ),
     "StackOverflowError": (
         "Fatal error: java.lang.StackOverflowError\n"
-        "java.lang.StackOverflowError\n"
         "\tat Guard.lambda$main$1(Guard.java:9)\n"
+        "\tat com.pricepredictor.connector.ToolMain.guardedStatus(ToolMain.java:83)\n"
+    ),
+    "OutOfMemoryError": (
+        "Fatal error: java.lang.OutOfMemoryError: Java heap space\n"
+        "\tat Guard.lambda$main$3(Guard.java:11)\n"
         "\tat com.pricepredictor.connector.ToolMain.guardedStatus(ToolMain.java:83)\n"
     ),
     "IllegalStateException": (
         "Fatal error: java.lang.IllegalStateException: holdout property unreadable\n"
-        "java.lang.IllegalStateException: holdout property unreadable\n"
         "\tat Guard.lambda$main$2(Guard.java:10)\n"
         "\tat com.pricepredictor.connector.ToolMain.guardedStatus(ToolMain.java:83)\n"
     ),
@@ -253,8 +256,8 @@ GUARDED_STDERR = {
 
 @pytest.mark.parametrize("throwable", sorted(GUARDED_STDERR))
 def test_a_worker_ended_by_the_guard_is_one_jvm_error(throwable):
-    """L1-1: a stale Forge jar's NoSuchMethodError, a StackOverflowError or a
-    main's IllegalStateException ends a guarded worker on ``Fatal error:``,
+    """A stale Forge jar's NoSuchMethodError, a StackOverflowError, an
+    OutOfMemoryError or a main's IllegalStateException ends a guarded worker on ``Fatal error:``,
     which counts once as ``jvm_error``."""
     failures = WorkerFailures()
     for line in GUARDED_STDERR[throwable].splitlines():
