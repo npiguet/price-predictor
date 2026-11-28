@@ -2030,9 +2030,9 @@ how a card is scripted. About 90 need setup state that a starting-state file may
 as a designation or a turn's history. About 75 name a suspected Forge departure from the rules, such
 as connive 0 firing the "connives" trigger. `rules/FINDINGS.md` lists ten to test first.
 
-### Collection keeps twelve known limits, in mana counting, fork speed, games that crawl, two constant fields, one kind of cast, a sacrifice Forge's AI leaves unpaid, an ability two saga chapters grant, two rules the records cannot count, the rules without a detector and the rules no directed fork can record
+### Collection keeps thirteen known limits, in mana counting, fork speed, games that crawl, two constant fields, one kind of cast, a sacrifice Forge's AI leaves unpaid, a trigger with no legal target, an ability two saga chapters grant, two rules the records cannot count, the rules without a detector and the rules no directed fork can record
 
-**Twelve limits of collection were found and left in place.**
+**Thirteen limits of collection were found and left in place.**
 - The untapped mana production counts a mana ability with a mana cost of its own, such as a filter
   land's, without checking that its {1} can be paid.
 - The affordability check that decides whether a decision candidate's mana cost can be paid counts
@@ -2067,6 +2067,13 @@ as connive 0 firing the "connives" trigger. `rules/FINDINGS.md` lists ten to tes
   therefore keys the saga's chapter keyword without naming a chapter, and that key matches all
   three chapter lines. One of the 104,875 ability keys in the 2026-11-28 pilot's records was such
   a key.
+- A mandatory triggered ability with no legal target can resolve and fizzle. Rule 603.3d removes
+  such a trigger from the stack when it is put there, so it never resolves. Forge's AI puts it on
+  the stack with no target instead, and it fizzles on resolution. Its record is a resolution
+  whose outcome is fizzled, with no target and no event, where the rules would leave no record.
+  The board ends the same either way. Cloudspire Skycycle returning to the battlefield with no
+  other creature or Vehicle to target is the one such record among the 50,496 resolution records
+  of the second 2026-11-28 pilot. Forge's trigger handling is left as it is.
 - About 150 rule scenarios have no detector although a record field holds what decides them. A
   detector is the declaration that says which records show a rule firing and which show it not
   firing. For these scenarios no detector parameter reads the field. `rule-counts` therefore
