@@ -314,9 +314,29 @@ public final class ProvenanceResolver {
         }
         CardCloneStates cloned = copyStatesOf(state);
         if (cloned != null) return lineOfCopyEffect(cloned, state, trait);
+        return keyOfStateTrait(host, state, trait, depth);
+    }
+
+    /**
+     * A trait of a state no copy effect's clone states hold, keyed where it
+     * stands ({@link #keyInState}), except one a token copy's copy effect
+     * added to the token's own state (an {@code AddTriggers$} trigger, the
+     * end-step trigger of an {@code AtEOTTrig$}, an {@code AddAbilities$}
+     * ability): that keys to the line that made the copy, as a copy's own
+     * copy effect's addition does ({@link #lineOfCopyEffect}). A token copy's
+     * copied traits keep the copied card's state, so they are not its own.
+     */
+    private static ProvenanceKey keyOfStateTrait(Card host, CardState state, CardTraitBase trait, int depth) {
         TraitKind kind = TraitKind.of(trait);
         if (kind == null) return null;
+        SpellAbility copyEffect = tokenCopyEffectOf(host);
+        if (copyEffect != null && ownTraitOf(state, trait)) return of(copyEffect);
         return keyInState(state, trait, kind, depth);
+    }
+
+    /** The copy effect that made a token copy ({@code CopyPermanent}); null for any other card. */
+    private static SpellAbility tokenCopyEffectOf(Card host) {
+        return KeywordPrinters.isStateCopy(host) ? host.getTokenSpawningAbility() : null;
     }
 
     /**
