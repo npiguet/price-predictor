@@ -7,7 +7,6 @@ import forge.game.card.Card;
 import forge.game.card.CounterEnumType;
 import forge.game.phase.PhaseType;
 import forge.game.player.Player;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
@@ -277,7 +276,6 @@ class ForkFidelityTest {
      * effect card keys its replacement line to that spell (the keyword's key
      * with the spell it built), in the copy as live.
      */
-    @Disabled("needs the n04b branch's Forge, installed after the round")
     @Test
     void aCopyKeepsTheReplacementLineOfAnEffectMadeByAnAwakenCast() {
         Game live = TestBoard.startedTwoPlayerGame(PhaseType.MAIN1);

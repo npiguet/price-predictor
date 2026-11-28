@@ -12,7 +12,6 @@ import forge.game.trigger.Trigger;
 import forge.game.trigger.TriggerType;
 import forge.game.trigger.WrappedAbility;
 import forge.game.zone.ZoneType;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
@@ -30,7 +29,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class ForkFidelityGrantedTriggerEffectTest {
 
     /** Gossip's Talent at level 2: its attack trigger makes an effect card that names the Class line. */
-    @Disabled("needs the n04b branch's Forge, installed after the round")
     @Test
     void aCopyKeepsTheLineOfAnEffectMadeByAClassLevelsTrigger() {
         Game live = TestBoard.startedTwoPlayerGame(PhaseType.COMBAT_DECLARE_ATTACKERS);
@@ -49,7 +47,6 @@ class ForkFidelityGrantedTriggerEffectTest {
     }
 
     /** Outpost Siege choosing Khans: its upkeep trigger's effect card names the static that granted the trigger. */
-    @Disabled("needs the n04b branch's Forge, installed after the round")
     @Test
     void aCopyKeepsTheLineOfAnEffectMadeByAStaticsGrantedTrigger() {
         Game live = TestBoard.startedTwoPlayerGame(PhaseType.UPKEEP);

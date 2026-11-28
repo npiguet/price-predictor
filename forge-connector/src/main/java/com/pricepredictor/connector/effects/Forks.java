@@ -518,10 +518,8 @@ final class Forks {
      * the stack resolves at the earliest in the main-loop step after the one
      * that put it there, once every other player has passed, so the check
      * before each step comes first, and is the one that acts. The other two
-     * are belts no game reaches: {@code GameCopier} copies no stack
-     * ({@code GameSimulator.COPY_STACK} is off, and copies spells only when
-     * on, while Karn's restart is a loyalty ability), and a forced line is
-     * never a restart ({@link InterventionScheduler}). {@link LiveMarks}
+     * are belts no game reaches: {@code GameCopier} copies no stack, and a
+     * forced line is never a restart ({@link InterventionScheduler}). {@link LiveMarks}
      * stays the backstop: it counts a fork whose game was restarted all the
      * same.
      */
