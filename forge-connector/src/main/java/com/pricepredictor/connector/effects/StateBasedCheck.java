@@ -27,6 +27,26 @@ final class StateBasedCheck {
     private StateBasedCheck() {
     }
 
+    /**
+     * The state-based loop a player gets priority after, as Forge's {@code
+     * PhaseHandler.checkStateBasedEffectsUnobserved} runs it: the check
+     * again for as long as triggers went onto the stack, so a death only a
+     * trigger's placing brought is found, and the stat changes of every pass
+     * published once at the end, unless the game ended.
+     */
+    static void settle(Game fork) {
+        Set<Card> affected = new HashSet<>();
+        do {
+            fork.getAction().checkStateEffects(false, affected);
+            if (fork.isGameOver()) {
+                return;
+            }
+        } while (fork.getStack().addAllTriggeredAbilitiesToStack());
+        if (!affected.isEmpty()) {
+            fork.fireEvent(new GameEventCardStatsChanged(affected));
+        }
+    }
+
     /** Let the deaths and the falls happen, and publish the stat changes they made. */
     static void run(Game fork) {
         Set<Card> affected = new HashSet<>();

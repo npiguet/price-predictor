@@ -358,6 +358,32 @@ class ForcedAndLiveHalvesTest {
     }
 
     /**
+     * Flame Slash killing the opponent's Goblin King, a Goblin Piker out
+     * beside it: the state-based check that kills the lord takes its +1/+1
+     * off the Goblin. The stat change is published by the check's loop live
+     * and forced alike ({@link StateBasedCheck#settle}), and no half holds
+     * it, since no resolution is open to take a consequence of the loop.
+     */
+    @Test
+    void aLordKilledInTheStateBasedCheck() throws Throwable {
+        Play play = new Play(declining -> {
+            Game game = game(declining);
+            Player opponent = game.getPlayers().get(1);
+            TestBoard.inPlay(game, opponent, "Goblin King");
+            TestBoard.inPlay(game, opponent, "Goblin Piker");
+            TestBoard.inHand(game, game.getPlayers().get(0), "Flame Slash");
+            game.getAction().checkStaticAbilities();
+            return game;
+        }, "Flame Slash", aimed -> {
+            aimed.resetTargets();
+            aimed.getTargets().add(aimed.getActivatingPlayer().getOpponents().get(0).getCreaturesInPlay().stream()
+                    .filter(creature -> creature.getName().equals("Goblin King")).findFirst().orElseThrow());
+        });
+        assertAlike(play, false, live -> assertTrue(
+                RecordEvents.eventTypes(live).contains("destroyed"), live));
+    }
+
+    /**
      * Silumgar's Command with the opponent's Phantasmal Bear the one
      * permanent out: its one legal pair of modes, return it and -3/-3, both
      * at the bear, which its own trigger sacrifices before the Command

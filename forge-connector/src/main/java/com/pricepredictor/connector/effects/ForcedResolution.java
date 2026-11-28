@@ -14,9 +14,7 @@ import forge.game.spellability.SpellAbilityStackInstance;
 import forge.game.zone.ZoneType;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 /**
  * One forced resolution, recorded by the live bracket's own code.
@@ -150,22 +148,19 @@ final class ForcedResolution {
     }
 
     /**
-     * Resolve the top of the stack, then the state-based check and the
-     * triggers, until the forced item is no longer on the stack or the game
+     * Resolve the top of the stack, then settle the state-based check and the
+     * triggers ({@link StateBasedCheck#settle}), until the forced item is no longer on the stack or the game
      * is over.
      */
     private static void untilItHasLeft(Game fork, int forcedId) {
-        Set<Card> affected = new HashSet<>();
-        fork.getAction().checkStateEffects(false, affected);
-        fork.getStack().addAllTriggeredAbilitiesToStack();
+        StateBasedCheck.settle(fork);
         while (holds(fork, forcedId) && !fork.isGameOver()) {
             // A belt (FR-010d): the copier copies no stack, so the copy's
             // holds only the forced line, never a restart, and what its cast
             // triggered.
             Forks.refuseARestart(fork);
             fork.getStack().resolveStack();
-            fork.getAction().checkStateEffects(false, affected);
-            fork.getStack().addAllTriggeredAbilitiesToStack();
+            StateBasedCheck.settle(fork);
         }
     }
 
