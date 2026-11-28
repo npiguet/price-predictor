@@ -33,6 +33,7 @@ from tests.unit.infrastructure.test_converted_provenance import _head, _reposito
 _KEY = "com/pricepredictor/connector/effects/ProvenanceKey.class"
 _NESTED = "com/pricepredictor/connector/effects/TraitScript$Root.class"
 _ELSEWHERE = "com/pricepredictor/connector/GamePlayer.class"
+_RESOLVER = "com/pricepredictor/connector/effects/ProvenanceResolver.class"
 
 
 def _jar_of(path: Path, entries: dict[str, bytes]) -> Path:
@@ -53,6 +54,13 @@ class TestTheConnectorsKeyCode:
         rebuilt = _jar_of(tmp_path / "b.jar", {_ELSEWHERE: b"two", _KEY: b"key"})
 
         assert connector_digest(built) == connector_digest(rebuilt)
+
+    def test_a_change_to_the_collection_time_resolver_leaves_the_digest(self, tmp_path):
+        """The resolver joins records against the sidecars and writes none."""
+        before = _jar_of(tmp_path / "a.jar", {_KEY: b"key", _RESOLVER: b"one"})
+        after = _jar_of(tmp_path / "b.jar", {_KEY: b"key", _RESOLVER: b"two"})
+
+        assert connector_digest(before) == connector_digest(after)
 
     @pytest.mark.parametrize("name", [_KEY, _NESTED])
     def test_a_changed_key_class_moves_it(self, tmp_path, name):

@@ -142,13 +142,15 @@ def connector_forge_commit(jar: Path) -> str:
     return commit
 
 
-#: The connector classes that decide a provenance key and render the sidecars
-#: a conversion writes (and their nested classes): the key and its parts, the
-#: trait listing and its renderer, and the converter that drives them.
+#: The connector classes that write the sidecars a conversion holds (and their
+#: nested classes): the key format, the trait listing and its renderer, and the
+#: converter that drives them. The collection-time resolver that joins a record
+#: against those sidecars (``ProvenanceResolver`` and its helpers) is left out:
+#: a fix there changes no sidecar, so it needs no new conversion.
 _KEY_CODE = re.compile(
-    r"com/pricepredictor/connector/(?:effects/(?:ProvenanceKey|AbilityId|ProvenanceRecorder"
-    r"|ProvenanceResolver|ProvenanceSidecar|TraitKind|TraitScript|TraitSignatures"
-    r"|CopiedTraits|GrantedTraits)|BatchConverter|FaceParser|ConvertMain)(?:\$[^/]*)?\.class"
+    r"com/pricepredictor/connector/(?:effects/(?:ProvenanceKey|ProvenanceRecorder"
+    r"|ProvenanceSidecar|TraitKind|TraitScript|GrantedTraits)"
+    r"|BatchConverter|FaceParser|ConvertMain)(?:\$[^/]*)?\.class"
 )
 
 
