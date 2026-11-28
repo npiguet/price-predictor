@@ -31,14 +31,15 @@ from effects.domain.records import (
     RewritePayload,
 )
 
-#: The types a draw, a mill, a discard or a life change writes one event per
-#: unit of (``count: 1``, the player as subject), so N cards are N identical
-#: events: their repeats are by design and are measured apart.
+#: The types a draw, a mill or a discard writes one event per unit of
+#: (``count: 1``, the player as subject), so N cards are N identical events:
+#: their repeats are by design and are measured apart. A life change is one
+#: event with a ``delta``, and lifelink (702.15b) gains once per source, each
+#: its own event.
 ONE_PER_UNIT_TYPES = frozenset({
     EventType.CARD_DRAWN,
     EventType.CARD_MILLED,
     EventType.CARD_DISCARDED,
-    EventType.LIFE_CHANGE,
 })
 
 
@@ -79,7 +80,7 @@ class DuplicateEvents:
     abilities deal their damage twice.
 
     The one-event-per-unit types (:data:`ONE_PER_UNIT_TYPES`) repeat on every
-    healthy mill or lifelink hit, so they are counted apart: the rest are
+    healthy mill, so they are counted apart: the rest are
     judged near zero, the others watched until a run measures their share.
     """
 
@@ -103,7 +104,7 @@ class DuplicateEvents:
             "events of the other types", limits.max_duplicate_event_rate)
         yield self.unit.finding(
             "one-event-per-unit types repeat inside a record",
-            "card_drawn, card_milled, card_discarded and life_change events",
+            "card_drawn, card_milled and card_discarded events",
             limits.max_unit_event_repeat_rate)
 
 

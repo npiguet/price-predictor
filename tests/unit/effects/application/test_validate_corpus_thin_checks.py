@@ -65,6 +65,18 @@ def test_a_mill_or_draw_of_many_cards_does_not_fail_the_run(tmp_path):
     assert "card_drawn" in " ".join(unit.detail)
 
 
+def test_a_life_change_written_twice_is_a_repeat_of_the_rest_not_a_unit_type(tmp_path):
+    """Lifelink gives one gain per source (702.15b), each its own event: a
+    life change repeated inside a record is not N units of one event."""
+    records = _fixture()
+    events, life = _events_with(records, "life_change")
+    events.extend(copy.deepcopy(life) for _ in range(40))
+    findings = _findings(tmp_path, records)
+    assert not _named(findings, REPEATS).ok
+    assert "life_change" in " ".join(_named(findings, REPEATS).detail)
+    assert "life_change" not in " ".join(_named(findings, UNIT_REPEATS).detail)
+
+
 def test_the_unit_types_are_judged_once_given_a_ceiling(tmp_path):
     records = _fixture()
     events, drawn = _events_with(records, "card_drawn")

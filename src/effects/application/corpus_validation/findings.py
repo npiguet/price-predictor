@@ -68,15 +68,15 @@ class Thresholds:
         "outcome fails the run (default: %(default)s)"
     )})
     max_duplicate_event_rate: float = field(default=0.02, metadata={"help": (
-        "Share of the events other than card_drawn, card_milled, card_discarded "
-        "and life_change that may repeat another event in the same record, which "
+        "Share of the events other than card_drawn, card_milled and "
+        "card_discarded that may repeat another event in the same record, which "
         "--max-duplicate-rate's whole-record comparison cannot see "
         "(default: %(default)s)"
     )})
-    #: A draw, a mill or a discard of N cards, and N life changes from one
-    #: source, are N identical events by design; no run measured their share.
+    #: A draw, a mill or a discard of N cards is N identical events by design;
+    #: no run measured their share.
     max_unit_event_repeat_rate: float | None = field(default=None, metadata={"help": (
-        "Share of the card_drawn, card_milled, card_discarded and life_change "
+        "Share of the card_drawn, card_milled and card_discarded "
         "events that may repeat another in the same record; unset, it is "
         "reported as [WATCH] without failing the run"
     )})
