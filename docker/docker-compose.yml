@@ -6,8 +6,6 @@ services:
     image: price-predictor-match:latest
     container_name: match-worker
     restart: unless-stopped
-    # hostname is baked into the per-machine output filename the supervisor
-    # writes to (match-outcomes-<hostname>.txt) — pick something distinctive.
     hostname: truenas
     volumes:
       - /mnt/tank/price-predictor/output:/app/output
@@ -15,10 +13,8 @@ services:
       - /mnt/tank/price-predictor/models:/app/models:ro
     command:
       - --workers=8
-      - --outcomes-dir=/app/output/sealed
-      # Self-play mode: uncomment both lines and set the label for this
-      # generation. Phase 0 (no generated-decks-path) uses the default CMD.
-      # - --generated-decks-path=/app/output/sealed/generated-decks.txt
-      # - --self-play-label=gen-2
+      # The run directory: <gen> and the dated <run> name are the operator's
+      # to set, one new run per start (artifact-layout).
+      - --outcomes-dir=/app/output/sealed/gen1/records/2026-01-01-example
     mem_limit: 12g
     cpus: 8.0

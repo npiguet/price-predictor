@@ -75,31 +75,34 @@
 # host. The container's WORKDIR is /app, so the in-image paths are
 # /app/output and /app/models.
 #
-# Default invocation runs `python -m sealed match-outcomes --workers 8 --outcomes-dir /app/output/sealed`
-# (the ENTRYPOINT + CMD set at the bottom of this Dockerfile). Run from a
-# host directory that contains output/ and models/ subdirs:
+# Default invocation runs `python -m sealed match-outcomes --workers 8` (the
+# ENTRYPOINT + CMD set at the bottom of this Dockerfile). The run directory is
+# the operator's to name: `--outcomes-dir /app/output/sealed/<gen>/records/<run>`
+# (`<run>` is `YYYY-MM-DD-<slug>`, the artifact-layout rule), because
+# match-outcomes refuses to start without `--outcomes-dir` or `--effect-records`.
+# Run from a host directory that contains output/ and models/ subdirs:
 #
 #   Linux / macOS / git-bash:
 #       docker run --rm \
 #           -v "$(pwd)/output:/app/output" \
 #           -v "$(pwd)/models:/app/models" \
-#           price-predictor
+#           price-predictor --outcomes-dir /app/output/sealed/gen1/records/2026-01-01-example
 #
 #   Windows PowerShell:
 #       docker run --rm `
 #           -v "${PWD}/output:/app/output" `
 #           -v "${PWD}/models:/app/models" `
-#           price-predictor
+#           price-predictor --outcomes-dir /app/output/sealed/gen1/records/2026-01-01-example
 #
 #   Windows cmd.exe:
 #       docker run --rm ^
 #           -v "%cd%\output:/app/output" ^
 #           -v "%cd%\models:/app/models" ^
-#           price-predictor
+#           price-predictor --outcomes-dir /app/output/sealed/gen1/records/2026-01-01-example
 #
 # Override the worker count (or any other match-outcomes flag) by passing
-# args after the image name — they recommplace CMD, not ENTRYPOINT:
-#       docker run --rm -v ... price-predictor --workers 4 --best-of 5 --outcomes-dir /app/output/sealed
+# args after the image name — they replace CMD, not ENTRYPOINT:
+#       docker run --rm -v ... price-predictor --workers 4 --best-of 5 --outcomes-dir /app/output/sealed/gen1/records/2026-01-01-example
 #
 # Run a different sealed/price_predictor subcommand by overriding the
 # entrypoint (same syntax on all shells, modulo the line-continuation
@@ -168,4 +171,4 @@ RUN pip install --no-cache-dir \
 VOLUME ["/app/output", "/app/models"]
 
 ENTRYPOINT ["python", "-m", "sealed", "match-outcomes"]
-CMD ["--workers", "8", "--outcomes-dir", "/app/output/sealed"]
+CMD ["--workers", "8"]
