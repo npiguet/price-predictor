@@ -31,14 +31,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The game's outcome in a real match, played through {@link
- * GamePlayer#playMatch} as a worker plays it: a random seat
- * that never passes while a non-mana ability is playable pays Mischievous
- * Poltergeist's "Pay 1 life" until it reaches 0 life, with the ability still
- * on the stack; the seat never draws a payment that leaves it at 0 life, so
- * these games end in combat. Each game still writes its loss and its win once and its marker
- * last. The match draws from a seeded Forge random stream, restored after, so
- * both games are the same whatever ran before in the JVM and each ends by the
- * life payment.
+ * GamePlayer#playMatch} as a worker plays it: a random seat that never
+ * passes while a non-mana ability is playable, with Mischievous Poltergeist's
+ * "Pay 1 life" in the deck. The seat never draws a payment that leaves it at
+ * 0 life, so these games end in combat, and a combat game-end record holds
+ * the damage beside the outcome. Each game writes its loss and its win once
+ * and its marker last. The match draws from a seeded Forge random stream,
+ * restored after, so both games are the same whatever ran before in the JVM.
  */
 @ExtendWith(ForgeExtension.class)
 class GameOutcomeRecordingTest {
@@ -53,7 +52,7 @@ class GameOutcomeRecordingTest {
     Path dir;
 
     @Test
-    void aSeatPayingLifeToZeroStillWritesTheOutcomeOnceAndTheMarkerLast() throws IOException {
+    void aGameEndingInCombatWritesTheOutcomeOnceAndTheMarkerLast() throws IOException {
         RecordShardWriter writer = new RecordShardWriter(dir, new ShardId("run", 0, "l1"));
         CollectionCaps randomSeat = TestCaps.caps().interventions(0).probes(0)
                 .randomSeat(new TestCaps.RandomSeat(1.0, 1.0)).build();

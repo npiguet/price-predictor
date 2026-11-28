@@ -391,7 +391,17 @@ public final class RandomSeatController extends MandatoryChoiceAi implements For
         // a bound across the targets that reads X (MaxTotalTargetCMC), are
         // read as the targets are drawn.
         choices.announceX(sa, player, 0);
+        // A life payment that reads X is judged at the X just drawn: the gate
+        // of the candidate's draw read it as 0.
+        if (paysLifeToZero(sa)) {
+            return false;
+        }
         return drawModeTargets(sa) && choices.chooseTargets(sa);
+    }
+
+    /** Whether {@code sa}, as drawn, pays the seat's life down to 0 or less ({@link LifeCostGate}). */
+    private boolean paysLifeToZero(SpellAbility sa) {
+        return LentActivator.holds(sa, player, () -> LifeCostGate.wouldLeaveNoLife(sa, player));
     }
 
     /** A charm's modes, drawn afresh as its chosen list; false when none can be drawn. */
