@@ -140,3 +140,64 @@ def test_lifelink_with_the_defender_gone_qualifies_nothing():
     assert _carriers("lifelink", _record(_board(gone))) == []
     there = dataclasses.replace(gone, combat=CombatStatus(attacking="E9"))
     assert _carriers("lifelink", _record(_board(there, _planeswalker()))) == ["A"]
+
+
+def _red(state, entity_id: str):
+    """``state`` with ``entity_id`` a red creature."""
+    return dataclasses.replace(state, entities=tuple(
+        dataclasses.replace(e, colors=("R",)) if e.id == entity_id else e
+        for e in state.entities))
+
+
+def _observable_effects(keyword: str, record, carrier_id: str) -> list[str]:
+    """The labels of the effects ``keyword``'s row can read at ``carrier_id``."""
+    found = qualifying_observations(record, (KEYWORDS_BY_NAME[keyword],), KeywordResolver())
+    return [effect.label for row, participant in found if participant.carrier.id == carrier_id
+            for effect in row.effects if effect.observable(participant)]
+
+
+class TestACarrierOfBothCounterKeywords:
+    def test_a_carrier_with_wither_and_infect_qualifies_neither_rows_counter_effects(self):
+        """702.80a and 702.90a: each deals its damage to a creature as -1/-1
+        counters, so stripping one leaves the other and no effect can move."""
+        both = _attacker_and_blockers(BlockedAttack(
+            attacker=(3, 3), blockers=((2, 5),), attacker_keywords=("wither", "infect")))[0]
+        assert _carriers("wither", _record(both)) == []
+        assert _carriers("infect", _record(both)) == []
+        for keyword in ("wither", "infect"):
+            alone = _attacker_and_blockers(BlockedAttack(
+                attacker=(3, 3), blockers=((2, 5),), attacker_keywords=(keyword,)))[0]
+            assert _carriers(keyword, _record(alone)) == ["A"], keyword
+
+
+class TestAFirstStrikeBlockerInAMultiBlock:
+    def _state(self, second_strikes_first: bool):
+        state, _attacker = _attacker_and_blockers(BlockedAttack(
+            attacker=(3, 3), blockers=((3, 3), (3, 3)),
+            blocker_keywords=("first_strike",), substep="first_strike"))
+        return state if second_strikes_first else _with_keywords(state, "B1")
+
+    def test_the_died_effect_needs_the_attacker_to_live_through_the_other_blockers(self):
+        """702.7: each first-striking blocker deals its damage in the step
+        (510.1c), so one of two that each kill the attacker leaves it dead
+        without the other's keyword removed: the strip moves no death."""
+        died = "opponent.zone_outcome/died"
+        assert died not in _observable_effects(
+            "first_strike", _record(self._state(True)), "B0")
+        assert died in _observable_effects(
+            "first_strike", _record(self._state(False)), "B0")
+
+
+class TestLifelinkAssignedToAProtectedBlocker:
+    def _state(self):
+        state, _attacker = _attacker_and_blockers(BlockedAttack(
+            attacker=(3, 3), blockers=((2, 5), (2, 5)), attacker_keywords=("lifelink",)))
+        return _with_keywords(_red(state, "A"), "B0", "protection_from_red")
+
+    def test_lifelink_reads_the_creatures_its_damage_is_assigned_to(self):
+        """510.1c assigns the damage; 702.16e prevents what is assigned to a
+        creature protected from the source, and 702.15b gains life only for
+        damage dealt: all of it to the protected blocker gains none."""
+        state = self._state()
+        assert _carriers("lifelink", _record(state, {"A": {"B0": 3}})) == []
+        assert _carriers("lifelink", _record(state, {"A": {"B1": 3}})) == ["A"]

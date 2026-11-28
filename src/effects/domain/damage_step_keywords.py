@@ -310,11 +310,12 @@ class CombatParticipant:
     def kills_outright(self) -> bool:
         """One hit from the carrier would kill the one creature it is fighting,
         deathtouch making one point lethal (702.2b); an indestructible creature
-        dies to neither (702.12b)."""
+        dies to neither (702.12b). Not one the step's other hits kill anyway
+        (510.1c): removing the keyword would then move no death."""
         opponent = self.lone_opponent
         if opponent is None or "indestructible" in self.keywords_of(opponent):
             return False
-        if not self.reaches(self.carrier, opponent):
+        if not self.reaches(self.carrier, opponent) or not self._survives_the_others(opponent, 0):
             return False
         power = self.carrier.power
         if self.carries("deathtouch"):
@@ -345,26 +346,37 @@ class CombatParticipant:
     def _survives_the_rest(self, opponent: EntityState) -> bool:
         """``opponent`` lives through the carrier's hit without deathtouch and
         through every other hit it is dealt in the step."""
+        return self._survives_the_others(opponent, self.carrier.power)
+
+    def _survives_the_others(self, opponent: EntityState, extra_damage: int) -> bool:
+        """``opponent`` lives through ``extra_damage`` and every hit but the
+        carrier's it is dealt in the step: no other deathtouch hitter, and
+        the damage the others assign it short of its toughness."""
         others = [h for h in self.hitters(opponent) if h.id != self.carrier.id]
         if any("deathtouch" in self.keywords_of(h) for h in others):
             return False
         incoming = sum(self.board.assigned(h, opponent) for h in others)
-        return opponent.remaining_toughness > self.carrier.power + incoming
+        return opponent.remaining_toughness > extra_damage + incoming
 
     def damages_a_creature(self) -> bool:
         """The carrier strikes, and its damage is dealt to a creature it fights
         (:attr:`dealt_opponents`), where an ``OPPONENT`` effect is read."""
         return self.carrier_strikes and bool(self.dealt_opponents)
 
+    def counters_a_creature_with_its_one_counter_keyword(self) -> bool:
+        """:meth:`damages_a_creature` with one of wither and infect alone: a
+        carrier of both deals -1/-1 counters whichever it loses (702.80a,
+        702.90a), so stripping one moves nothing."""
+        return self.damages_a_creature() and not _COUNTER_DAMAGE <= self.keywords_of(self.carrier)
+
     def damages_anything(self) -> bool:
-        """The carrier's damage reaches a creature it fights or what it attacks
-        (an unblocked attacker, or a trampler whose blockers left, 702.19e),
-        if that is still there (506.4c)."""
+        """The carrier's damage reaches a creature it is dealt to
+        (:attr:`dealt_opponents`) or what it attacks (an unblocked attacker,
+        or a trampler whose blockers left, 702.19e), if that is still there
+        (506.4c)."""
         if not self.carrier_strikes:
             return False
-        if self._hits_what_it_attacks():
-            return True
-        return any(self.reaches(self.carrier, opponent) for opponent in self.opponents)
+        return self._hits_what_it_attacks() or bool(self.dealt_opponents)
 
     def _hits_what_it_attacks(self) -> bool:
         runs_through = self.is_unblocked or (self.is_blockerless and self.carries("trample"))
@@ -544,11 +556,11 @@ def _counter_damage_effects() -> tuple[KeywordEffect, ...]:
     return (
         KeywordEffect(
             _M1M1_COUNTERS, Subject.OPPONENT, direction=1,
-            applies=CombatParticipant.damages_a_creature,
+            applies=CombatParticipant.counters_a_creature_with_its_one_counter_keyword,
         ),
         KeywordEffect(
             HeadField.DAMAGE_TAKEN, Subject.OPPONENT, direction=-1,
-            applies=CombatParticipant.damages_a_creature,
+            applies=CombatParticipant.counters_a_creature_with_its_one_counter_keyword,
         ),
     )
 
