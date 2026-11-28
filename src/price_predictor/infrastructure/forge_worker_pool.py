@@ -21,6 +21,11 @@ from price_predictor.infrastructure.worker_stops import GracefulStop, WorkerStop
 #: processes, and a Forge worker is one.
 MAX_WORKERS = 12
 
+#: The exit code of a worker whose effect-record shard cannot be written (the
+#: connector's ``ExitCode.SHARD_UNWRITABLE``): a restarted worker would meet
+#: the same full disk or lost share, so the run ends.
+SHARD_UNWRITABLE_EXIT = 3
+
 
 def worker_count(text: str) -> int:
     """``--workers`` as argparse reads it: 1 to :data:`MAX_WORKERS`. With
@@ -37,8 +42,9 @@ def worker_count(text: str) -> int:
 
 
 class WorkerStartError(RuntimeError):
-    """Every slot of a :class:`ForgeWorkerPool` failed to start a worker
-    ``max_failed_starts`` times in a row: the run cannot collect anything."""
+    """A :class:`ForgeWorkerPool` run cannot collect anything: every slot
+    failed to start a worker ``max_failed_starts`` times in a row, or a worker
+    ended on a shard it cannot write."""
 
 
 #: How much of a slot's log is read back for a worker's stop line: the line
@@ -209,6 +215,8 @@ class ForgeWorkerPool:
             options.quick_exit_seconds, self.QUICK_EXIT_SECONDS,
         )
         self._start_failure: str | None = None
+        #: Why the run must end at once: a worker could not write its shard.
+        self._fatal: str | None = None
 
     @property
     def interrupted(self) -> bool:
@@ -292,6 +300,8 @@ class ForgeWorkerPool:
                 t.join(timeout=10)
             self._remove_stop_files()
 
+        if self._fatal is not None:
+            raise WorkerStartError(self._fatal)
         if self._start_failure is not None:
             raise WorkerStartError(
                 f"every one of {self._worker_count} worker slot(s) failed to "
@@ -389,8 +399,20 @@ class ForgeWorkerPool:
             games == 0 if ending == "recycled"
             else self._failed_start(worker.process, lifetime=lifetime)
         )
+        self._note_unwritable_shard(worker)
         self._books.drop(worker, ending)
         return _Ended(ending, matches, games, lifetime, failed)
+
+    def _note_unwritable_shard(self, worker: PoolWorker) -> None:
+        """End the run when ``worker`` exited on an unwritable shard: whatever
+        its lifetime, the next worker would meet the same disk."""
+        if getattr(worker.process, "returncode", None) != SHARD_UNWRITABLE_EXIT:
+            return
+        self._fatal = (
+            f"worker {worker.slot} could not write its effect-record shard (exit code "
+            f"{SHARD_UNWRITABLE_EXIT}: a full disk or a lost share); see its log"
+        )
+        self._shutdown_event.set()
 
     def _restart_after(self, worker: PoolWorker, ended: _Ended) -> None:
         """Say why a slot's worker is restarted, and count a failed start or

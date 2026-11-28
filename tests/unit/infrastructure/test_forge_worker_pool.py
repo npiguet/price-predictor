@@ -15,6 +15,7 @@ from unittest.mock import patch
 import pytest
 
 from price_predictor.infrastructure.forge_worker_pool import (
+    SHARD_UNWRITABLE_EXIT,
     ForgeWorkerPool,
     LastStatus,
     PoolOptions,
@@ -389,6 +390,33 @@ class TestAWorkerThatCannotStart:
         with patch(KILL):
             _run_with_watchdog(pool, seconds=0.3)  # ends by the watchdog, no raise
         assert len(spawned) > 2
+
+    def test_a_worker_whose_shard_is_unwritable_ends_the_run_whatever_its_lifetime(self, tmp_path):
+        """A full disk or a lost share ends every JVM after about three games,
+        past the quick-exit window: restarted for ever, the run would write
+        nothing."""
+        spawned = []
+
+        def spawn(worker_id):
+            spawned.append(worker_id)
+            return _ExitingProc(1000 + len(spawned), code=SHARD_UNWRITABLE_EXIT)
+
+        pool = _pool(
+            tmp_path / "out.txt", worker_count=2, spawn_worker=spawn,
+            should_stop=lambda count: False, max_failed_starts=4,
+            restart_backoff=0.01, quick_exit_seconds=0.0,
+        )
+
+        with patch(KILL), pytest.raises(WorkerStartError, match="shard"):
+            elapsed = _run_with_watchdog(pool)
+            pytest.fail(f"run() returned after {elapsed:.1f}s instead of raising")
+        assert len(spawned) <= 4
+
+    def test_the_exit_code_is_the_connectors(self):
+        from tests.unit.forge_sources import connector_source
+
+        source = connector_source("ExitCode.java")
+        assert f"SHARD_UNWRITABLE({SHARD_UNWRITABLE_EXIT})" in source
 
     def test_a_recycled_worker_is_no_failed_start(self, tmp_path):
         pool = _pool(tmp_path / "out.txt", worker_count=1)

@@ -60,7 +60,7 @@ final class ToolMain {
             return exit.status();
         } catch (Throwable thrown) {
             report(thrown);
-            return ExitCode.FAILURE.status();
+            return failureStatus(thrown).status();
         }
     }
 
@@ -100,8 +100,23 @@ final class ToolMain {
             return OptionalInt.of(exit.status());
         } catch (Throwable thrown) {
             report(thrown);
-            return OptionalInt.of(ExitCode.FAILURE.status());
+            return OptionalInt.of(failureStatus(thrown).status());
         }
+    }
+
+    /**
+     * The exit code a throwable ends the process with: {@link ExitCode#SHARD_UNWRITABLE}
+     * when the effect-record shard writer gave up (the throwable or one of its
+     * causes), so the supervisor ends the run rather than restart a worker onto
+     * the same disk; else {@link ExitCode#FAILURE}.
+     */
+    private static ExitCode failureStatus(Throwable thrown) {
+        for (Throwable t = thrown; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            if (t instanceof com.pricepredictor.connector.effects.RecordShardWriter.ShardUnwritable) {
+                return ExitCode.SHARD_UNWRITABLE;
+            }
+        }
+        return ExitCode.FAILURE;
     }
 
     /**

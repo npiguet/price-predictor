@@ -424,6 +424,34 @@ class RecordShardWriterTest {
         writer.close();
     }
 
+    /**
+     * An append that fails with the file left in an unknown state (the cut-back
+     * fails too) ends the writer at once, not after {@code MAX_FAILED_APPENDS}
+     * tries: another block appended after a partial member makes every reader raise.
+     */
+    @Test
+    void aWriterWhoseCutBackFailsGivesUpAtTheFirstFailure() throws IOException {
+        RecordShardWriter writer = new RecordShardWriter(tempDir, new ShardId("run", 0, "l1"));
+        for (int i = 0; i < RecordShardWriter.BLOCK_RECORDS; i++) {
+            writer.write(new ShardLine("{\"game_id\":\"g1\",\"n\":" + i + "}", new RecordFacts("g1", null, null, false)));
+        }
+        java.io.File shard = writer.path().toFile();
+        assertTrue(shard.setReadOnly());
+        try {
+            for (int i = 0; i < RecordShardWriter.BLOCK_RECORDS - 1; i++) {
+                writer.write(new ShardLine("{\"game_id\":\"g1\",\"n\":" + i + "}", new RecordFacts("g1", null, null, false)));
+            }
+            assertThrows(RecordShardWriter.ShardUnwritable.class,
+                    () -> writer.write(new ShardLine("{\"game_id\":\"g1\"}", new RecordFacts("g1", null, null, false))));
+            assertEquals(0, writer.heldRecords());
+            assertThrows(RecordShardWriter.ShardUnwritable.class,
+                    () -> writer.write(new ShardLine("{\"game_id\":\"g1\"}", new RecordFacts("g1", null, null, false))));
+        } finally {
+            assertTrue(shard.setWritable(true));
+        }
+        writer.close();
+    }
+
     /** A channel that fails once, then works: nothing is lost and the writer never gives up. */
     @Test
     void aSingleFailedAppendFollowedBySuccessesNeverGivesUp() throws IOException {

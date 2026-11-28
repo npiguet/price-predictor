@@ -13,7 +13,9 @@ import java.nio.file.StandardOpenOption;
  * <p>A failed append may have written part of a member. A partial member with
  * members after it makes every reader raise, so the file is cut back to its
  * length before the append: it then holds whole members only, and the caller
- * keeps what it meant to write for the next try.
+ * keeps what it meant to write for the next try. When the cut-back itself
+ * fails the file may end in a partial member that a later append would bury,
+ * so the shard is given up at once ({@link RecordShardWriter.ShardUnwritable}).
  */
 final class ShardAppender {
 
@@ -43,6 +45,8 @@ final class ShardAppender {
      *
      * @throws IOException the append's failure, after the file is cut back to
      *                     the length it had before
+     * @throws RecordShardWriter.ShardUnwritable when the file could not be cut
+     *                     back, the append's failure suppressed on it
      */
     void append(byte[] member) throws IOException {
         boolean existed = Files.exists(path);
@@ -65,7 +69,11 @@ final class ShardAppender {
                 Files.deleteIfExists(path);
             }
         } catch (IOException cutFailed) {
-            failure.addSuppressed(cutFailed);
+            RecordShardWriter.ShardUnwritable gaveUp = new RecordShardWriter.ShardUnwritable(
+                    "effect-record shard " + path + " could not be cut back after a failed append: "
+                            + cutFailed, cutFailed);
+            gaveUp.addSuppressed(failure);
+            throw gaveUp;
         }
     }
 }

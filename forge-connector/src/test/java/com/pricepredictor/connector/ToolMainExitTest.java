@@ -170,6 +170,24 @@ class ToolMainExitTest {
         assertTrue(stderr.lines().anyMatch(line -> line.startsWith("	at ")), stderr);
     }
 
+    /** A worker whose shard cannot be written ends with its own code, which the pool reads as fatal. */
+    @Test
+    void aShardTheWriterGaveUpOnEndsWithItsOwnExitCode() {
+        java.io.IOException cause = new java.io.IOException("share dropped");
+        Error unwritable = new com.pricepredictor.connector.effects.RecordShardWriter.ShardUnwritable(
+                "effect-record shard x could not be appended to", cause);
+        assertEquals(OptionalInt.of(ExitCode.SHARD_UNWRITABLE.status()), guardedQuietly(() -> {
+            throw unwritable;
+        }));
+        assertEquals(OptionalInt.of(ExitCode.SHARD_UNWRITABLE.status()), guardedQuietly(() -> {
+            throw new IllegalStateException("wrapped", unwritable);
+        }));
+        assertEquals(OptionalInt.of(ExitCode.FAILURE.status()), guardedQuietly(() -> {
+            throw new IllegalStateException("not the shard", cause);
+        }));
+        assertTrue(ExitCode.SHARD_UNWRITABLE.status() > ExitCode.BAD_CONFIG.status());
+    }
+
     private static String capturedStderr(Runnable action) {
         ByteArrayOutputStream captured = new ByteArrayOutputStream();
         PrintStream original = System.err;

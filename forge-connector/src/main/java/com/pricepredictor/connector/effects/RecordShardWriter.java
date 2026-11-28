@@ -82,11 +82,13 @@ public final class RecordShardWriter implements AutoCloseable {
      * The writer can no longer append and has dropped what it held. An
      * {@link Error}, so it passes the game's, the match's and the worker
      * loop's {@code catch (Exception)} (and the engine's hook containment,
-     * which lets an {@code Error} through) and ends the worker, which the
-     * supervisor reports as a crash.
+     * which lets an {@code Error} through) and ends the worker with
+     * {@code ExitCode.SHARD_UNWRITABLE}, which the
+     * supervisor reads as the end of the run: a restarted worker would meet
+     * the same disk.
      */
     public static final class ShardUnwritable extends Error {
-        ShardUnwritable(String message, IOException last) {
+        public ShardUnwritable(String message, IOException last) {
             super(message, last);
         }
     }
@@ -274,20 +276,28 @@ public final class RecordShardWriter implements AutoCloseable {
                 gzip.write(block.toString().getBytes(StandardCharsets.UTF_8));
             }
             appender.append(member.toByteArray());
+        } catch (ShardUnwritable unwritable) {
+            throw giveUp(unwritable);
         } catch (IOException e) {
             games.values().forEach(game -> game.flushFailed = true);
             if (++failedAppends >= MAX_FAILED_APPENDS) {
-                block.setLength(0);
-                blockRecords = 0;
-                gaveUp = new ShardUnwritable("effect-record shard " + path + " could not be"
-                        + " appended to " + failedAppends + " times in a row; last failure: " + e, e);
-                throw gaveUp;
+                throw giveUp(new ShardUnwritable("effect-record shard " + path + " could not be"
+                        + " appended to " + failedAppends + " times in a row; last failure: " + e, e));
             }
             throw new UncheckedIOException("cannot append to " + path, e);
         }
         failedAppends = 0;
         block.setLength(0);
         blockRecords = 0;
+    }
+
+    /** Drop the block held and refuse every later write: the shard cannot be written. */
+    private ShardUnwritable giveUp(ShardUnwritable unwritable) {
+        games.values().forEach(game -> game.flushFailed = true);
+        block.setLength(0);
+        blockRecords = 0;
+        gaveUp = unwritable;
+        return unwritable;
     }
 
     /**

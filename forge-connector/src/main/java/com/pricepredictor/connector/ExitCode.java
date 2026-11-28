@@ -3,11 +3,12 @@ package com.pricepredictor.connector;
 /**
  * The process exit codes every main ends with.
  *
- * <p>The Python supervisors and connectors only ever test for zero versus
- * non-zero ({@code forge_jvm.py}, {@code evaluation_connector.py},
- * {@code pool_connector.py}, ...), so the non-zero codes are for the operator
- * reading a log: they tell "the worker was started wrong" apart from "the
- * work itself failed". A supervisor restarts the slot either way.
+ * <p>The Python supervisors and connectors test for zero versus non-zero
+ * ({@code evaluation_connector.py}, {@code pool_connector.py}, ...), so most
+ * non-zero codes are for the operator reading a log: they tell "the worker
+ * was started wrong" apart from "the work itself failed". A supervisor
+ * restarts the slot either way, except after {@link #SHARD_UNWRITABLE}, which
+ * {@code ForgeWorkerPool} reads as the end of the run.
  */
 enum ExitCode {
 
@@ -34,7 +35,16 @@ enum ExitCode {
      * supervisor tells exit codes apart only from zero; it is named on its
      * own so the call site says which failure it is.
      */
-    IO_FAILURE(2);
+    IO_FAILURE(2),
+
+    /**
+     * The effect-record shard cannot be written (a full disk, a lost share):
+     * the worker ended on {@code RecordShardWriter.ShardUnwritable}. A
+     * restarted worker would meet the same disk, so the pool ends the run;
+     * its value is {@code SHARD_UNWRITABLE_EXIT} in
+     * {@code forge_worker_pool.py}.
+     */
+    SHARD_UNWRITABLE(3);
 
     private final int status;
 
