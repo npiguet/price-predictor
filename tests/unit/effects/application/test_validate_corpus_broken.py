@@ -184,3 +184,24 @@ def test_validate_directory_and_field_coverage_refuse_a_mixed_directory_first(
     args = type("A", (), {"effect_records": root, "all": False})()
     assert cli.run_field_coverage(args) == 1
     assert len(called) == 2
+
+
+def _fork_share(tmp_path, records: list[dict]) -> Finding:
+    report = validate_directory(_write(tmp_path / "c", records))
+    return _named(report.findings, "fork records' events")
+
+
+def test_the_fixtures_fork_events_all_name_a_clause(tmp_path):
+    """A trigger's firing event and a rewrite's two sides name no clause by
+    design and are not in the share."""
+    finding = _fork_share(tmp_path, _fixture())
+    assert "(100.0%" in finding.measured, finding.measured
+
+
+def test_a_fork_record_with_one_listed_event_unstamped_lowers_the_share(tmp_path):
+    records = _fixture()
+    raw = next(raw for raw in records if raw["fork"] and raw["kind"] == "combat"
+               and raw["payload"]["events"])
+    raw["payload"]["events"][0]["attributed_to"] = None
+    finding = _fork_share(tmp_path, records)
+    assert "(100.0%" not in finding.measured, finding.measured

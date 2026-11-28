@@ -28,6 +28,7 @@ from effects.domain.event_schema import (
 from effects.domain.records import (
     EffectRecord,
     RecordKind,
+    RewritePayload,
 )
 
 #: The types a draw, a mill, a discard or a life change writes one event per
@@ -158,10 +159,17 @@ def resolution_events(record: EffectRecord) -> tuple[Event, ...]:
 
 
 def fork_events(record: EffectRecord) -> tuple[Event, ...]:
-    """Every event on a fork record, rated apart because the fork collectors
-    are different code, and a fork whose events name no clause cannot be
-    compared clause by clause with the record it mirrors."""
-    return record.payload.all_events() if record.fork else ()
+    """The events a fork record lists or buffers, rated apart because the fork
+    collectors are different code, and a fork whose events name no clause
+    cannot be compared clause by clause with the record it mirrors. A trigger's
+    firing ``event`` and a rewrite's ``incoming`` and ``outgoing`` name no
+    clause by design, so they are not counted."""
+    if not record.fork:
+        return ()
+    payload = record.payload
+    if isinstance(payload, RewritePayload):
+        return payload.buffered_events
+    return payload.listed_events()
 
 
 class Attribution:
