@@ -22,9 +22,9 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+from effects.application.corpus_validation.duplicate_checks import Duplicates
 from effects.application.corpus_validation.envelope_checks import (
     ActingLines,
-    Duplicates,
     GameBoundaries,
     GameEndMarkers,
     KindPresence,

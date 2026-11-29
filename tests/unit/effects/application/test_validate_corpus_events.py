@@ -62,6 +62,29 @@ class TestDuplicates:
         ]
         assert _named(validate_corpus(records), "duplicates").ok
 
+    def test_a_flood_in_a_cut_game_is_not_judged(self):
+        """build-corpus drops a game with no game-end marker whole: a loop a
+        recycled worker cut (two Faceless Butchers) says nothing of the corpus."""
+        records = _healthy() + [
+            _trigger(f"run.0-L1.{index}", game_id="run.0-L1.9", state=_snapshot(turn=4))
+            for index in range(700, 720)
+        ]
+        finding = _named(validate_corpus(records), "duplicates")
+        assert finding.ok, finding.measured
+        assert "20 records of 1 games without a game-end marker not judged" in finding.measured
+
+    def test_a_flood_is_judged_once_its_game_ends(self):
+        from tests.unit.effects.record_builders import game_end_marker
+
+        flood = [
+            _trigger(f"run.0-L1.{index}", game_id="run.0-L1.9", state=_snapshot(turn=4))
+            for index in range(700, 720)
+        ]
+        finding = _named(validate_corpus(_healthy() + flood + [game_end_marker(flood[-1])]),
+                         "duplicates")
+        assert not finding.ok
+        assert "0 records of 0 games without a game-end marker not judged" in finding.measured
+
     def test_the_identity_fields_do_not_hide_a_duplicate(self):
         """Two records differing only in id and timestamp are one observation."""
         records = _healthy() + [

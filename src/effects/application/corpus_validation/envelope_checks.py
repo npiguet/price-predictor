@@ -1,6 +1,6 @@
 """The checks that read a record's envelope or the record whole: ids, games,
-link halves, acting lines, collection mode, snapshot tiers, exact duplicates
-and forks."""
+link halves, acting lines, collection mode, snapshot tiers and forks; the
+exact-duplicate check is in ``duplicate_checks``."""
 
 from __future__ import annotations
 
@@ -20,8 +20,6 @@ from effects.application.corpus_validation.findings import (
     keep_example,
     share_of,
 )
-from effects.application.corpus_validation.ports import RecordRenderer
-from effects.domain.canonical_digest import canonical_digest
 from effects.domain.event_schema import countered_objects
 from effects.domain.provenance import ProvenanceKey
 from effects.domain.records import (
@@ -43,15 +41,8 @@ from effects.domain.records import (
     is_game_end,
 )
 
-#: Envelope fields that say when a record was written rather than what it says,
-#: blanked before hashing; ``mode`` is constant within a run.
-_IDENTITY_FIELDS = (
-    "record_id", "run_id", "timestamp", "game_id",
-    "link_id", "mirror_of", "variant_of", "mode",
-)
 
-
-def _kind_label(record: EffectRecord) -> str:
+def kind_label(record: EffectRecord) -> str:
     """``resolution/activation``, ``playability/decision``, or a bare kind:
     discriminated kinds are counted apart because their collectors are
     different code."""
@@ -68,16 +59,6 @@ def _labels_of(*kinds: RecordKind) -> tuple[str, ...]:
         _label(kind, discriminator)
         for kind, discriminator in PAYLOAD_TYPES if kind in kinds
     )
-
-
-def _digest(record: EffectRecord, render: RecordRenderer) -> bytes:
-    """A record's content, identity stripped, as 16 bytes. Rendered through the
-    writer (``render``), so a field added later is covered without being added
-    here."""
-    data = render(record)
-    for name in _IDENTITY_FIELDS:
-        data.pop(name, None)
-    return canonical_digest(data)
 
 
 def _is_deferred_mana_record(record: EffectRecord) -> bool:
@@ -233,7 +214,7 @@ class KindPresence:
 
     def add(self, record: EffectRecord) -> None:
         self.records += 1
-        label = _kind_label(record)
+        label = kind_label(record)
         if record.kind is RecordKind.TURN_ACTION and record.subkind is not None:
             label = f"{record.kind.value}/{record.subkind.value}"
         self.labels[label] += 1
@@ -517,7 +498,7 @@ class ActingLines:
         if record.is_game_end_record:
             self.game_end += 1
             return
-        label = _kind_label(record)
+        label = kind_label(record)
         counts = self.acting[label]
         counts.records += 1
         counts.present += record.ability is not None
@@ -626,7 +607,7 @@ class Tiers:
         self.tiers_by_kind: dict[str, Counter[tuple[int, ...]]] = defaultdict(Counter)
 
     def add(self, record: EffectRecord) -> None:
-        self.tiers_by_kind[_kind_label(record)][
+        self.tiers_by_kind[kind_label(record)][
             tuple(sorted(int(tier) for tier in record.state.tiers))
         ] += 1
 
@@ -649,47 +630,6 @@ class Tiers:
                 f"{len(self.tiers_by_kind)} kind groups"
             ),
             detail=tuple(detail) if len(seen) > 1 else (),
-        )
-
-
-class Duplicates:
-    """Records byte-identical to an earlier one in the same game, per kind."""
-
-    def __init__(self, render: RecordRenderer) -> None:
-        self.render = render
-        #: Per kind label: how many records repeat an earlier one of their game.
-        self.by_kind: dict[str, Share] = defaultdict(Share)
-        #: game_id -> the digest of every record it has shown.
-        self.digests: dict[str, set[bytes]] = defaultdict(set)
-
-    def add(self, record: EffectRecord) -> None:
-        digest = _digest(record, self.render)
-        game = self.digests[record.game_id]
-        self.by_kind[_kind_label(record)].note(digest in game)
-        game.add(digest)
-
-    def findings(self, limits: Thresholds) -> Iterator[Finding]:
-        kinds = sorted(self.by_kind.items())
-        # A kind of two records with one repeat reads 50%: only kinds holding
-        # enough records are judged, every kind is listed.
-        judged = [share for _, share in kinds if share.seen >= limits.min_duplicate_kind_records]
-        worst = max((share.rate for share in judged), default=0.0)
-        overall = Share.total(self.by_kind.values())
-        yield ceiling_finding(
-            report=RateReading(
-                name="exact duplicates within a game stay rare, per kind",
-                rate=worst,
-                measured=lambda limit: (
-                    f"{overall.hit}/{overall.seen} overall ({overall.rate:.1%}); "
-                    f"worst of the {len(judged)} kinds with at least "
-                    f"{limits.min_duplicate_kind_records} records {worst:.1%}, {limit}"
-                ),
-                detail=(
-                    f"{label}: {share.hit}/{share.seen} ({share.rate:.1%})"
-                    for label, share in kinds
-                ),
-            ),
-            ceiling=limits.max_duplicate_rate,
         )
 
 
