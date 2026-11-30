@@ -6,12 +6,14 @@ and the rules whose only outcome is the game's end are not learnable."""
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
-from rules_catalogue_parts import locations
 from rules_catalogue_parts.gen3_fields import GEN3_FIELDS_NAME, LEARNABLE
 from rules_catalogue_parts.gen3_lines import learnable_today
 from rules_catalogue_parts.reading import read_jsonl
 
+#: The committed catalogue.
+RULES = Path(__file__).resolve().parents[3] / "rules"
 #: The names a game's end was recorded under, which no output reads any more.
 GAME_END_NAMES = {"new:game_result", "record:event:player_removed", "record:event:player_won"}
 #: Rules that also train a real output: the game's end left their outcome, they stay trained.
@@ -19,13 +21,13 @@ STAYS_TRAINED = {"118.3b", "405.3", "603.4", "608.2a"}
 
 
 def _heads():
-    rows = [row for path in sorted((locations.RULES / "heads").glob("*.jsonl"))
+    rows = [row for path in sorted((RULES / "heads").glob("*.jsonl"))
             for row in read_jsonl(path)]
     return {row["id"]: row for row in rows}
 
 
 def _registry():
-    return json.loads((locations.RULES / GEN3_FIELDS_NAME).read_text(encoding="utf-8"))
+    return json.loads((RULES / GEN3_FIELDS_NAME).read_text(encoding="utf-8"))
 
 
 def test_no_heads_line_names_the_game_lost_output():

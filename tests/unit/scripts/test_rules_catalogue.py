@@ -19,7 +19,6 @@ from rules_catalogue_parts import (
     directed_exclusions,
     gen3_fields,
     gen3_lines,
-    locations,
     reading,
     validation,
 )
@@ -28,6 +27,8 @@ from rules_catalogue_parts import (
 )
 
 _UNIT = "704"
+#: The committed catalogue.
+RULES = Path(__file__).resolve().parents[3] / "rules"
 
 
 @pytest.fixture(scope="module")
@@ -38,7 +39,7 @@ def families():
 @pytest.fixture
 def declared():
     """704.3-1 as a fully declared gen-3 scenario: the edits start from it."""
-    doc = json.loads((locations.RULES / "scenarios" / f"{_UNIT}.json").read_text(encoding="utf-8"))
+    doc = json.loads((RULES / "scenarios" / f"{_UNIT}.json").read_text(encoding="utf-8"))
     scenario = copy.deepcopy(next(s for s in doc["scenarios"] if s["id"] == "704.3-1"))
     scenario["detector"] = {
         "family": "sba_zone_move", "record_kind": "resolution",
@@ -115,12 +116,12 @@ def test_the_registry_the_validator_reads_is_the_package_s(families):
 def test_the_real_tree_passes_every_check_but_the_gen3_fields():
     """The detector and operation passes fill in what the gen-3
     checks ask; every earlier check holds over the real tree already."""
-    rules = reading.load_rules()
+    rules = reading.load_rules(RULES)
     all_ids = {r["id"] for r in rules}
-    for path in sorted((locations.RULES / "scenarios").glob("*.json")):
+    for path in sorted((RULES / "scenarios").glob("*.json")):
         unit = path.stem
         errors, _ = validation.validate_scenarios(
-            reading.load_unit("scenarios", unit), reading.load_unit("triage", unit),
+            reading.load_unit(RULES, "scenarios", unit), reading.load_unit(RULES, "triage", unit),
             validation.ScenarioChecks(all_ids, validation._AnyName()))
         assert errors == [], (unit, errors[:3])
 
@@ -277,8 +278,8 @@ def test_each_rule_prints_its_counts_and_variants_lacking_polarity_first(catalog
 
 def test_the_subcommand_is_wired(catalogue, monkeypatch):
     monkeypatch.setattr(sys, "argv", [
-        "rules_catalogue.py", "directed-rules", "--counts", str(catalogue.counts),
-        "--cards-folder", str(catalogue.cards_folder), "--rules-dir", str(catalogue.rules_dir)])
+        "rules_catalogue.py", "--rules-dir", str(catalogue.rules_dir), "directed-rules",
+        "--counts", str(catalogue.counts), "--cards-folder", str(catalogue.cards_folder)])
     rc.main()
     assert (catalogue.rules_dir / "directed-fork-rules.txt").read_text(
         encoding="utf-8").splitlines()[0] == "121.2"
@@ -362,10 +363,10 @@ def test_the_regenerated_list_is_the_committed_one():
     """``directed-rules`` over the counts checked in beside the list writes
     the committed list, order included, on any machine, bar the rules the
     gen-2 counts could not show."""
-    counts = json.loads((locations.RULES / forks.DIRECTED_COUNTS).read_text(encoding="utf-8"))
-    chosen = forks.directed_rules(counts, reading.load_scenarios_by_rule(locations.RULES),
-                               forks.registered_sides(locations.RULES))
-    listed = (locations.RULES / "directed-fork-rules.txt").read_text(encoding="utf-8").split()
+    counts = json.loads((RULES / forks.DIRECTED_COUNTS).read_text(encoding="utf-8"))
+    chosen = forks.directed_rules(counts, reading.load_scenarios_by_rule(RULES),
+                               forks.registered_sides(RULES))
+    listed = (RULES / "directed-fork-rules.txt").read_text(encoding="utf-8").split()
     assert list(chosen) == listed
     assert not GEN3_ONLY_RULES & set(chosen), "unregistered, so never chosen"
 
@@ -541,7 +542,7 @@ def test_a_turn_action_only_rule_not_marked_recorded_fails_and_writes_nothing(
 
 def test_the_gen3_fields_subcommand_is_wired(mapped, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", [
-        "rules_catalogue.py", "gen3-fields", "--rules-dir", str(mapped.rules_dir)])
+        "rules_catalogue.py", "--rules-dir", str(mapped.rules_dir), "gen3-fields"])
     rc.main()
     assert _registry_on_disk(mapped)["learnable"] == ["500.1"]
     assert (mapped.rules_dir / "GEN3-FIELDS.md").exists()
@@ -610,9 +611,9 @@ def test_a_board_level_variant_needs_no_script_edit(declared, operation):
 
 
 def test_the_forge_script_index_reads_a_card_by_its_name():
-    script = reading.card_scripts()("Grizzly Bears")
+    script = reading.card_scripts(RULES)("Grizzly Bears")
     assert script is not None and "PT:2/2" in [line.strip() for line in script]
-    assert reading.card_scripts()("No Such Card Anywhere") is None
+    assert reading.card_scripts(RULES)("No Such Card Anywhere") is None
 
 
 MELD_FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "meld_pairs"

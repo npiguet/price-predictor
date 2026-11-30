@@ -2,7 +2,6 @@
 
 import json
 
-from .locations import RULES
 from .ordering import unit_sort_key
 from .reading import load_rules, units_with_sizes
 
@@ -30,12 +29,12 @@ def _pack(sizes, chapter_of, max_chars):
 
 
 def cmd_packets(args):
-    rules = load_rules()
+    rules = load_rules(args.rules_dir)
     sizes, counts = units_with_sizes(rules)
     chapter_of = {r["unit"]: r["chapter"] for r in rules}
     out = [{"id": f"p{i:03d}", "chapter": chapter_of[p[0]], "units": p,
             "rules": sum(counts[u] for u in p), "chars": sum(sizes[u] for u in p)}
            for i, p in enumerate(_pack(sizes, chapter_of, args.max_chars))]
-    (RULES / "packets.json").write_text(
+    (args.rules_dir / "packets.json").write_text(
         json.dumps(out, indent=1) + "\n", encoding="utf-8", newline="\n")
     print(f"{len(out)} packets; chars per packet max {max(p['chars'] for p in out)}")

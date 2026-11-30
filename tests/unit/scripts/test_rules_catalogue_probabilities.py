@@ -6,10 +6,14 @@ from __future__ import annotations
 
 import json
 import sys
+from pathlib import Path
 
 import rules_catalogue as rc
 from rules_catalogue_parts import directed_forks as forks
-from rules_catalogue_parts import locations, reading
+from rules_catalogue_parts import reading
+
+#: The committed catalogue.
+RULES = Path(__file__).resolve().parents[3] / "rules"
 
 
 def _row(counts, sides=("fires", "does_not_fire")):
@@ -57,14 +61,14 @@ def test_the_document_carries_the_count_per_side():
 
 
 def _real_chosen():
-    counts = json.loads((locations.RULES / forks.DIRECTED_COUNTS).read_text(encoding="utf-8"))
-    return counts, forks.directed_rules(counts, reading.load_scenarios_by_rule(locations.RULES),
-                                     forks.registered_sides(locations.RULES))
+    counts = json.loads((RULES / forks.DIRECTED_COUNTS).read_text(encoding="utf-8"))
+    return counts, forks.directed_rules(counts, reading.load_scenarios_by_rule(RULES),
+                                     forks.registered_sides(RULES))
 
 
 def test_the_chosen_rules_are_the_registered_listed_rules():
     _, chosen = _real_chosen()
-    listed = (locations.RULES / "directed-fork-rules.txt").read_text(encoding="utf-8").split()
+    listed = (RULES / "directed-fork-rules.txt").read_text(encoding="utf-8").split()
     assert list(chosen) == listed
 
 
@@ -112,8 +116,8 @@ def test_a_rule_at_1_filled_by_this_run_s_kept_forks_is_written_at_0_for_the_nex
 def test_701_24e_reaches_zero_once_its_fires_side_is_full(tmp_path):
     counts, _ = _real_chosen()
     counts["rules"].setdefault("701.24e", {}).setdefault("fires", {})["directed"] = 1000
-    chosen = forks.directed_rules(counts, reading.load_scenarios_by_rule(locations.RULES),
-                               forks.registered_sides(locations.RULES))
+    chosen = forks.directed_rules(counts, reading.load_scenarios_by_rule(RULES),
+                               forks.registered_sides(RULES))
     assert _real_needs(tmp_path, chosen).probabilities()["701.24e"] == 0.0
 
 
@@ -143,8 +147,8 @@ def test_the_subcommand_writes_the_file_when_asked(tmp_path, monkeypatch, capsys
     out = tmp_path / "probabilities.json"
     monkeypatch.setattr(forks, "NOT_DIRECTED", {})
     monkeypatch.setattr(sys, "argv", [
-        "rules_catalogue.py", "directed-rules", "--counts", str(counts),
-        "--cards-folder", str(cards), "--rules-dir", str(rules),
+        "rules_catalogue.py", "--rules-dir", str(rules), "directed-rules",
+        "--counts", str(counts), "--cards-folder", str(cards),
         "--probabilities-output", str(out), "--count-per-side", "100"])
     rc.main()
     assert json.loads(out.read_text(encoding="utf-8")) == {

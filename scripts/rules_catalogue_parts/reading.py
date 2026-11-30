@@ -3,12 +3,12 @@
 import json
 from collections import Counter, defaultdict
 
-from .locations import CARDSFOLDER, RULES
+from .locations import CARDSFOLDER
 from .ordering import unit_sort_key
 
 
-def load_rules():
-    with open(RULES / "rules.jsonl", encoding="utf-8") as f:
+def load_rules(rules_dir):
+    with open(rules_dir / "rules.jsonl", encoding="utf-8") as f:
         return [json.loads(line) for line in f]
 
 
@@ -20,7 +20,8 @@ def units_with_sizes(rules):
     return sizes, counts
 
 
-NAMES_CACHE = RULES / ".forge-card-names.txt"  # gitignored; delete it after updating Forge
+#: Beside the catalogue in the rules directory; gitignored; delete it after updating Forge.
+NAMES_CACHE = ".forge-card-names.txt"
 
 
 def _declared_names(path):
@@ -29,38 +30,41 @@ def _declared_names(path):
         return [line[5:].strip() for line in f if line.startswith("Name:")]
 
 
-def card_names():
-    if NAMES_CACHE.exists():
-        return set(NAMES_CACHE.read_text(encoding="utf-8").splitlines())
+def card_names(rules_dir):
+    cache = rules_dir / NAMES_CACHE
+    if cache.exists():
+        return set(cache.read_text(encoding="utf-8").splitlines())
     names = {name for p in CARDSFOLDER.rglob("*.txt") for name in _declared_names(p)}
-    NAMES_CACHE.write_text("\n".join(sorted(names)) + "\n", encoding="utf-8", newline="\n")
+    cache.write_text("\n".join(sorted(names)) + "\n", encoding="utf-8", newline="\n")
     return names
 
 
-SCRIPTS_CACHE = RULES / ".forge-card-scripts.tsv"  # gitignored; delete it after updating Forge
+#: Beside the catalogue in the rules directory; gitignored; delete it after updating Forge.
+SCRIPTS_CACHE = ".forge-card-scripts.tsv"
 
 
-def _scripts_index():
+def _scripts_index(rules_dir):
     """``name -> script path under the cardsfolder``, read from the cache or built and cached."""
-    if SCRIPTS_CACHE.exists():
+    cache = rules_dir / SCRIPTS_CACHE
+    if cache.exists():
         return dict(line.split("\t", 1)
-                    for line in SCRIPTS_CACHE.read_text(encoding="utf-8").splitlines() if line)
+                    for line in cache.read_text(encoding="utf-8").splitlines() if line)
     index = {}
     for p in sorted(CARDSFOLDER.rglob("*.txt")):
         for name in _declared_names(p):
             index.setdefault(name, p.relative_to(CARDSFOLDER).as_posix())
-    SCRIPTS_CACHE.write_text("".join(f"{n}\t{f}\n" for n, f in sorted(index.items())),
-                             encoding="utf-8", newline="\n")
+    cache.write_text("".join(f"{n}\t{f}\n" for n, f in sorted(index.items())),
+                     encoding="utf-8", newline="\n")
     return index
 
 
-def card_scripts():
+def card_scripts(rules_dir):
     """``card name -> the lines of its Forge script``, None for a name no script declares.
 
     Every ``Name:`` line of a script names it, so a face of a multi-faced card
     finds the card's file. The name-to-file index is cached beside the names.
     """
-    index = _scripts_index()
+    index = _scripts_index(rules_dir)
 
     def script(name):
         relative = index.get(name)
@@ -87,9 +91,9 @@ def read_jsonl(path):
 UNIT_FILES = {"triage": ".jsonl", "scenarios": ".json", "heads": ".jsonl"}
 
 
-def load_unit(kind, unit):
+def load_unit(rules_dir, kind, unit):
     """A unit's triage, scenarios or heads file, parsed; None while it is not written."""
-    p = RULES / kind / f"{unit}{UNIT_FILES[kind]}"
+    p = rules_dir / kind / f"{unit}{UNIT_FILES[kind]}"
     if not p.exists():
         return None
     return read_jsonl(p) if p.suffix == ".jsonl" else json.loads(p.read_text(encoding="utf-8"))

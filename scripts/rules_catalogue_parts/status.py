@@ -3,7 +3,6 @@
 import re
 from collections import Counter
 
-from .locations import RULES
 from .ordering import unit_sort_key
 from .reading import load_rules, load_unit, units_with_sizes
 from .triage import needs_scenario
@@ -11,10 +10,10 @@ from .triage import needs_scenario
 CATEGORY_ORDER = ("mechanical", "legality", "decision", "definitional", "out_of_scope")
 
 
-def _unit_titles():
+def _unit_titles(rules_dir):
     """``unit -> title`` from the rows of cr/index.md."""
     title = {}
-    for line in (RULES / "cr" / "index.md").read_text(encoding="utf-8").splitlines():
+    for line in (rules_dir / "cr" / "index.md").read_text(encoding="utf-8").splitlines():
         cells = [c.strip() for c in line.split("|")]
         if len(cells) > 3 and re.match(r"\d{3}", cells[1]):
             title[cells[1]] = cells[2]
@@ -73,15 +72,16 @@ def _status_lines(tally, n_units, rows):
             "|---|---|---|---|---|---|---|---|"] + rows
 
 
-def cmd_status(_args):
-    _, counts = units_with_sizes(load_rules())
-    titles = _unit_titles()
+def cmd_status(args):
+    rules_dir = args.rules_dir
+    _, counts = units_with_sizes(load_rules(rules_dir))
+    titles = _unit_titles(rules_dir)
     tally, rows = _Tally(), []
     for unit in sorted(counts, key=unit_sort_key):
-        tri, doc = load_unit("triage", unit), load_unit("scenarios", unit)
+        tri, doc = load_unit(rules_dir, "triage", unit), load_unit(rules_dir, "scenarios", unit)
         tally.add(tri, doc)
         rows.append(_row(f"| {unit} | {titles.get(unit, '')} | {counts[unit]} |", tri, doc))
     out = _status_lines(tally, len(counts), rows)
-    (RULES / "STATUS.md").write_text("\n".join(out) + "\n", encoding="utf-8", newline="\n")
+    (rules_dir / "STATUS.md").write_text("\n".join(out) + "\n", encoding="utf-8", newline="\n")
     print(f"triaged {tally.n_tri}/{len(counts)}, scenario units {tally.n_scen}, "
           f"scenarios {tally.n_pairs}")

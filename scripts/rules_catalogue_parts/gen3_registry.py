@@ -2,8 +2,7 @@
 
 import json
 from collections import defaultdict
-
-from .locations import RULES
+from functools import cache
 
 
 def requirement_closure(entries, ids):
@@ -17,18 +16,13 @@ def requirement_closure(entries, ids):
     return out
 
 
-_GEN3_IDS = None
-
-
-def gen3_ids():
-    global _GEN3_IDS
-    if _GEN3_IDS is None:
-        _GEN3_IDS = gen3_registry()[1].keys()
-    return _GEN3_IDS
+@cache
+def gen3_ids(rules_dir):
+    """Every entry id of the registry under ``rules_dir``, read once."""
+    return frozenset(gen3_registry(rules_dir / GEN3_FIELDS_NAME)[1])
 
 
 GEN3_FIELDS_NAME = "gen3-fields.json"
-GEN3_FIELDS = RULES / GEN3_FIELDS_NAME
 GEN3_KEYS = ("gen3_inputs", "gen3_outputs", "gen3_fixes", "gen3_dropped", "learnable_after_gen3")
 #: The registry's member listing the rules learnable at the last run, written by gen3-fields.
 LEARNABLE = "learnable"
@@ -74,7 +68,7 @@ def _context_lookup(context, names, reg):
     return lookup
 
 
-def gen3_registry(path=None):
+def gen3_registry(path):
     """``(entries by id, {context: {name: id or None}})`` from gen3-fields.json.
 
     A name is looked up in its own context: a missing input among the inputs, an
@@ -82,7 +76,7 @@ def gen3_registry(path=None):
     ``new:room_unlocked``) were proposed in both roles. Within a context a name maps
     to one entry; ``None`` is covered or dropped.
     """
-    reg = json.loads((path or GEN3_FIELDS).read_text(encoding="utf-8"))
+    reg = json.loads(path.read_text(encoding="utf-8"))
     entries, by_context = _index_names(reg)
     lookup = {c: _context_lookup(c, names, reg) for c, names in by_context.items()}
     overrides = {(o["rule"], o["name"]): o["to"] for o in reg["overrides"]}

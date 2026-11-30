@@ -1,6 +1,5 @@
-"""Where the catalogue and Forge's card scripts live."""
+"""Where Forge's card scripts live; the catalogue's own directory is ``--rules-dir``."""
 
-from _lib.paths import FORGE_RES, REPO
+from _lib.paths import FORGE_RES
 
-RULES = REPO / "rules"
 CARDSFOLDER = FORGE_RES / "cardsfolder"

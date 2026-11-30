@@ -4,11 +4,15 @@ a rule's side is lacking when only forks show it."""
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from rules_catalogue_parts import directed_forks as forks
-from rules_catalogue_parts import locations, reading
+from rules_catalogue_parts import reading
 
 from effects.domain.rule_catalogue import Polarity
 
+#: The committed catalogue.
+RULES = Path(__file__).resolve().parents[3] / "rules"
 RULE = "121.2"
 SCENARIOS = [{
     "id": "121.2-1", "rules": [RULE], "cards": ["Mind Rot"],
@@ -74,10 +78,10 @@ def test_the_probabilities_still_count_the_directed_forks_records():
 def test_the_committed_list_comes_out_unchanged_on_the_committed_counts():
     import json
 
-    counts = json.loads((locations.RULES / forks.DIRECTED_COUNTS).read_text(encoding="utf-8"))
-    chosen = forks.directed_rules(counts, reading.load_scenarios_by_rule(locations.RULES),
-                               forks.registered_sides(locations.RULES))
-    listed = (locations.RULES / "directed-fork-rules.txt").read_text(encoding="utf-8").split()
+    counts = json.loads((RULES / forks.DIRECTED_COUNTS).read_text(encoding="utf-8"))
+    chosen = forks.directed_rules(counts, reading.load_scenarios_by_rule(RULES),
+                               forks.registered_sides(RULES))
+    listed = (RULES / "directed-fork-rules.txt").read_text(encoding="utf-8").split()
     assert list(chosen) == listed
     assert all(row["natural"] == row["counts"] for row in chosen.values()), (
         "the committed gen-2 counts hold natural records only")

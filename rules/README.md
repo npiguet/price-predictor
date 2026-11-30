@@ -35,8 +35,9 @@ survives, the spell resolves or fizzles, the trigger fires or does not.
 | `FINDINGS.md` | implementation notes: the rules that need new record fields, by family; why rules were skipped; the writers' Forge notes by kind, the Forge departures and how its code settles them, and the causes of the records whose board and outcome disagree; the verifier's error types; limits of the scenarios as written | by hand, from the sidecars |
 | `RUN-NOTES.md` | per chunk of units, what the scenario writer flagged (interactions whose outcome depends on Forge's implementation, rules skipped as unreachable) and what the verifier fixed | from the workflow results |
 
-The subcommands are those of `python scripts/rules_catalogue.py`: `split`, `packets`,
-`validate [units...] [--no-cards] [--warnings]` and `status`.
+The subcommands are those of `python scripts/rules_catalogue.py [--rules-dir DIR]`: `split`,
+`packets`, `validate [units...] [--no-cards] [--warnings]` and `status`. Each reads and writes
+the catalogue in `--rules-dir`, this directory by default.
 
 **A unit** is a three-digit section (`704`), except in sections 701 (keyword actions) and 702 (keyword
 abilities), where each second-level rule is its own unit (`702.2` is deathtouch). Those two sections

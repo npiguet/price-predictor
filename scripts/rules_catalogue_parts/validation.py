@@ -94,49 +94,56 @@ class _AnyName:
         return True
 
 
-def _triage_errors(unit, unit_rule_ids):
-    """``(triage, errors)``: the unit's triage lines (None while unwritten) and what is wrong."""
-    try:
-        tri = load_unit("triage", unit)
-    except ValueError as e:
-        return None, [str(e)]
-    return tri, ([] if tri is None else validate_triage(tri, unit_rule_ids))
+@dataclass(frozen=True)
+class _UnitValidator:
+    """One ``validate`` run over the units of the catalogue at ``rules_dir``: their files
+    checked against ``checks``, and their heads files too when ``with_heads``."""
+
+    rules_dir: object
+    checks: ScenarioChecks
+    with_heads: bool
+
+    def report(self, unit, unit_rule_ids):
+        """``(errors, warnings)`` of one unit, in the order they print."""
+        tri, errs = self._triage_errors(unit, unit_rule_ids)
+        e2, warns = self._scenarios_errors(unit, tri)
+        errs += e2
+        if self.with_heads:
+            errs += self._heads_errors(unit, tri)
+        return errs, warns
+
+    def _triage_errors(self, unit, unit_rule_ids):
+        """``(triage, errors)``: the unit's triage lines (None while unwritten) and what is
+        wrong."""
+        try:
+            tri = load_unit(self.rules_dir, "triage", unit)
+        except ValueError as e:
+            return None, [str(e)]
+        return tri, ([] if tri is None else validate_triage(tri, unit_rule_ids))
+
+    def _scenarios_errors(self, unit, tri):
+        """``(errors, warnings)`` of the unit's scenario file, which needs its triage."""
+        try:
+            doc = load_unit(self.rules_dir, "scenarios", unit)
+        except json.JSONDecodeError as e:
+            return [f"scenarios json: {e}"], []
+        if doc is None or tri is None:
+            return [], []
+        return validate_scenarios(doc, tri, self.checks)
+
+    def _heads_errors(self, unit, tri):
+        if tri is None or not wanted_rules(tri):
+            return []
+        try:
+            heads = load_unit(self.rules_dir, "heads", unit)
+        except ValueError as e:
+            return [str(e)]
+        return ["no heads file"] if heads is None else validate_heads(heads, tri, self.rules_dir)
 
 
-def _scenarios_errors(unit, tri, checks):
-    """``(errors, warnings)`` of the unit's scenario file, which needs its triage."""
-    try:
-        doc = load_unit("scenarios", unit)
-    except json.JSONDecodeError as e:
-        return [f"scenarios json: {e}"], []
-    if doc is None or tri is None:
-        return [], []
-    return validate_scenarios(doc, tri, checks)
-
-
-def _heads_errors(unit, tri):
-    if tri is None or not wanted_rules(tri):
-        return []
-    try:
-        heads = load_unit("heads", unit)
-    except ValueError as e:
-        return [str(e)]
-    return ["no heads file"] if heads is None else validate_heads(heads, tri)
-
-
-def _unit_report(unit, unit_rule_ids, checks, with_heads):
-    """``(errors, warnings)`` of one unit, in the order they print."""
-    tri, errs = _triage_errors(unit, unit_rule_ids)
-    e2, warns = _scenarios_errors(unit, tri, checks)
-    errs += e2
-    if with_heads:
-        errs += _heads_errors(unit, tri)
-    return errs, warns
-
-
-def _scenario_checks(all_ids, no_cards):
-    names = None if no_cards else card_names()
-    scripts = None if no_cards else card_scripts()
+def _scenario_checks(rules_dir, all_ids, no_cards):
+    names = None if no_cards else card_names(rules_dir)
+    scripts = None if no_cards else card_scripts(rules_dir)
     return ScenarioChecks(all_ids, _AnyName() if names is None else names,
                           detector_families(), scripts)
 
@@ -149,15 +156,16 @@ def _print_report(unit, errs, warns):
 
 
 def cmd_validate(args):
-    rules = load_rules()
+    rules = load_rules(args.rules_dir)
     ids_by_unit = defaultdict(list)
     for r in rules:
         ids_by_unit[r["unit"]].append(r["id"])
-    checks = _scenario_checks({r["id"] for r in rules}, args.no_cards)
+    checks = _scenario_checks(args.rules_dir, {r["id"] for r in rules}, args.no_cards)
+    validator = _UnitValidator(args.rules_dir, checks, args.heads)
     units = args.units or sorted(ids_by_unit, key=unit_sort_key)
     n_err = 0
     for unit in units:
-        errs, warns = _unit_report(unit, ids_by_unit[unit], checks, args.heads)
+        errs, warns = validator.report(unit, ids_by_unit[unit])
         _print_report(unit, errs, warns if args.warnings else [])
         n_err += len(errs)
     print(f"{n_err} errors")

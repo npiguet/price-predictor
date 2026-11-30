@@ -1,6 +1,6 @@
 """``validate --heads``: one unit's heads lines against its triage and the gen-3 ids."""
 
-from .gen3_registry import GEN3_FIELDS, GEN3_KEYS, gen3_ids
+from .gen3_registry import GEN3_FIELDS_NAME, GEN3_KEYS, gen3_ids
 from .ordering import rule_sort_key
 from .triage import wanted_rules
 from .vocabulary import (
@@ -55,27 +55,27 @@ def _input_errors(rid, row):
     return errs
 
 
-def _gen3_id_errors(rid, row):
+def _gen3_id_errors(rid, row, rules_dir):
     """What ``gen3-fields`` adds to a line: its keys, and that every id it names exists."""
-    if not GEN3_FIELDS.exists():
+    if not (rules_dir / GEN3_FIELDS_NAME).exists():
         return []
     if any(k not in row for k in GEN3_KEYS):
         return [f"{rid}: gen3 fields missing; run gen3-fields"]
-    ids = set(gen3_ids())
+    ids = gen3_ids(rules_dir)
     return [f"{rid}: unknown {k} id {i!r}"
             for k in ("gen3_inputs", "gen3_outputs", "gen3_fixes")
             for i in row[k] if i not in ids]
 
 
-def _row_errors(row):
+def _row_errors(row, rules_dir):
     rid = row.get("id")
     return [*_output_errors(rid, row.get("output"), row.get("outputs") or []),
             *_input_errors(rid, row),
-            *_gen3_id_errors(rid, row)]
+            *_gen3_id_errors(rid, row, rules_dir)]
 
 
-def validate_heads(rows, triage):
+def validate_heads(rows, triage, rules_dir):
     errs = _coverage_errors(rows, triage)
     for r in rows:
-        errs += _row_errors(r)
+        errs += _row_errors(r, rules_dir)
     return errs

@@ -4,7 +4,6 @@ from collections import Counter
 
 from .gen3_lines import learnable_today
 from .gen3_registry import requirement_closure
-from .locations import RULES
 
 _COLUMNS = ["slot", "shape", "source", "what"]
 
@@ -93,7 +92,7 @@ def _dropped_lines(reg, rows):
     return out
 
 
-def write_gen3_summary(reg, entries, rows, rules_dir=RULES):
+def write_gen3_summary(reg, entries, rows, rules_dir):
     """rules/GEN3-FIELDS.md: each canonical field, with the rules it serves."""
     out, now, after = _header(reg, rows)
     out += _Tables(*_usage(entries, rows)).all(reg)
