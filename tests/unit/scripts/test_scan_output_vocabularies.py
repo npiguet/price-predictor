@@ -7,6 +7,7 @@ import json
 
 import pytest
 import scan_output_vocabularies as sov
+from _lib.generated_module import FORGE
 
 from effects.domain.effect_head_layout import OVERLAY_KEYWORDS
 from effects.domain.event_schema import Event, EventType
@@ -159,8 +160,8 @@ class TestTheCheckedInLists:
         assert len(set(KEYWORDS_CHANGED)) == len(KEYWORDS_CHANGED)
 
 
-@pytest.mark.skipif(not sov.FORGE.is_dir(), reason="no ../forge checkout")
+@pytest.mark.skipif(not FORGE.is_dir(), reason="no ../forge checkout")
 def test_the_checked_in_module_is_the_scan_of_forge():
     """Rerun ``python scripts/scan_output_vocabularies.py`` after a Forge move that adds
     a type or a keyword; rewriting the module means retraining."""
-    assert sov.OUTPUT.read_text(encoding="utf-8") == sov.render(sov.scan(sov.FORGE))
+    assert sov.OUTPUT.read_text(encoding="utf-8") == sov.render(sov.scan(FORGE))

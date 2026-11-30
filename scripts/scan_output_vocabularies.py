@@ -24,13 +24,13 @@ Usage: python scripts/scan_output_vocabularies.py [--forge DIR] [--output FILE]
 
 from __future__ import annotations
 
-import argparse
 import json
 import re
 from pathlib import Path
 
+from _lib.generated_module import TupleConstant, render_module, scan_parser, write_module
 from _lib.paths import REPO
-from scan_forge_vocabularies import FORGE, TYPE_LISTS, subtypes
+from scan_forge_vocabularies import TYPE_LISTS, subtypes
 
 from effects.domain.effect_head_layout import OVERLAY_KEYWORDS
 from effects.domain.keyword_names import normalize_keyword
@@ -65,34 +65,30 @@ _COMMENTS = {
 }
 
 
+_DOCSTRING = "\n".join((
+    "The head's closed output lists (FR-052, FR-053): generated, do not edit.",
+    "",
+    "Written by ``python scripts/scan_output_vocabularies.py`` from Forge: every subtype",
+    "of ``TypeLists.txt`` and every keyword of ``Keyword.java``, since any of them can be",
+    "gained or removed. A checkpoint records both lists and a loader refuses another, so",
+    "rewriting this module means retraining; its test fails when the module differs from",
+    "a fresh scan.",
+))
+
+
 def render(lists: dict[str, tuple[str, ...]]) -> str:
     """The checked-in module's text."""
-    lines = [
-        "\"\"\"The head's closed output lists (FR-052, FR-053): generated, do not edit.",
-        "",
-        "Written by ``python scripts/scan_output_vocabularies.py`` from Forge: every subtype",
-        "of ``TypeLists.txt`` and every keyword of ``Keyword.java``, since any of them can be",
-        "gained or removed. A checkpoint records both lists and a loader refuses another, so",
-        "rewriting this module means retraining; its test fails when the module differs from",
-        "a fresh scan.",
-        '"""',
-    ]
-    for name, values in lists.items():
-        lines += ["", f"#: {_COMMENTS[name]}", f"{name}: tuple[str, ...] = ("]
-        lines += [f"    {json.dumps(value, ensure_ascii=False)}," for value in values]
-        lines.append(")")
-    return "\n".join(lines) + "\n"
+    return render_module(_DOCSTRING, (
+        TupleConstant(name, "tuple[str, ...]",
+                      [json.dumps(value, ensure_ascii=False) for value in values],
+                      comment=_COMMENTS[name])
+        for name, values in lists.items()))
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--forge", type=Path, default=FORGE,
-                        help="the Forge checkout to scan (default: %(default)s)")
-    parser.add_argument("--output", type=Path, default=OUTPUT,
-                        help="the module to write (default: %(default)s)")
-    args = parser.parse_args(argv)
+    args = scan_parser(__doc__, OUTPUT).parse_args(argv)
     lists = scan(args.forge)
-    args.output.write_text(render(lists), encoding="utf-8", newline="\n")
+    write_module(args.output, render(lists))
     print(", ".join(f"{len(values)} {name}" for name, values in lists.items())
           + f"; wrote {args.output}")
 

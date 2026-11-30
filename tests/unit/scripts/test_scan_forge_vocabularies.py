@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 import scan_forge_vocabularies as sfv
+from _lib.generated_module import FORGE
 
 from effects.domain.forge_vocabularies import KEYWORD_COUNTERS, NAMED_COUNTERS, SUBTYPES
 
@@ -110,10 +111,10 @@ def test_the_checked_in_lists_hold_what_the_input_relies_on():
     assert len(KEYWORD_COUNTERS) == 15 and "first_strike" in KEYWORD_COUNTERS
 
 
-_REAL = pytest.mark.skipif(not sfv.FORGE.is_dir(), reason="no ../forge checkout")
+_REAL = pytest.mark.skipif(not FORGE.is_dir(), reason="no ../forge checkout")
 
 
 @_REAL
 def test_the_checked_in_module_is_the_scan_of_forge():
     """Rerun ``python scripts/scan_forge_vocabularies.py`` after a Forge merge."""
-    assert sfv.OUTPUT.read_text(encoding="utf-8") == sfv.render(sfv.scan(sfv.FORGE))
+    assert sfv.OUTPUT.read_text(encoding="utf-8") == sfv.render(sfv.scan(FORGE))

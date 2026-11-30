@@ -28,16 +28,15 @@ Usage: python scripts/scan_keyword_flags.py [--forge DIR] [--output FILE]
 
 from __future__ import annotations
 
-import argparse
 import re
 from collections import Counter
 from pathlib import Path
 
-from _lib.paths import FORGE_RES, REPO
+from _lib.generated_module import TupleConstant, render_module, scan_parser, write_module
+from _lib.paths import REPO
 
 from effects.domain.keyword_names import normalize_keyword
 
-FORGE = FORGE_RES.parents[1]
 OUTPUT = REPO / "src" / "effects" / "domain" / "kept_keyword_flags.py"
 KEYWORD_ENUM = Path("forge-game/src/main/java/forge/game/keyword/Keyword.java")
 CARD_SCRIPTS = Path("forge-gui/res/cardsfolder")
@@ -107,22 +106,32 @@ def card_script_keywords(forge: Path, displays: list[str]) -> Counter:
 
 
 def engine_keywords(source: str, names: dict[str, str], displays: list[str]) -> Counter:
-    """Keyword -> checks naming it in one Java source file."""
+    """Keyword -> checks naming it in one Java source file: queries by the enum or by
+    text, comparisons with an enum constant, and selectors in string literals."""
     found = Counter()
-    for name in _QUERY_ENUM.findall(source):
-        if name in names:
-            found[names[name]] += 1
-    for text in _QUERY_TEXT.findall(source):
-        display = named_keyword(text, displays)
-        if display is not None:
-            found[display] += 1
-    for pair in _COMPARED.findall(source):
-        name = pair[0] or pair[1]
-        if name in names:
-            found[names[name]] += 1
+    found.update(_enum_queries(source, names))
+    found.update(_text_queries(source, displays))
+    found.update(_comparisons(source, names))
     for literal in _STRING.findall(source):
         found += selector_keywords(literal, displays)
     return found
+
+
+def _enum_queries(source: str, names: dict[str, str]) -> list[str]:
+    """``hasKeyword(Keyword.TRAMPLE)`` and the like: the keywords queried by constant."""
+    return [names[name] for name in _QUERY_ENUM.findall(source) if name in names]
+
+
+def _text_queries(source: str, displays: list[str]) -> list[str]:
+    """``hasKeyword("Trample:Planeswalker")`` and the like: the keywords queried by text."""
+    named = (named_keyword(text, displays) for text in _QUERY_TEXT.findall(source))
+    return [display for display in named if display is not None]
+
+
+def _comparisons(source: str, names: dict[str, str]) -> list[str]:
+    """``inst.getKeyword() == Keyword.WARD``, either way round: the keywords compared."""
+    constants = (pair[0] or pair[1] for pair in _COMPARED.findall(source))
+    return [names[name] for name in constants if name in names]
 
 
 def rules_code(path: Path) -> bool:
@@ -156,25 +165,26 @@ def kept_flags(cards: Counter, engine: Counter) -> dict[str, tuple[int, int]]:
     return {name: (counts[0], counts[1]) for name, counts in sorted(kept.items())}
 
 
+_DOCSTRING = "\n".join((
+    "The keywords that keep a flag (M5, FR-044a): generated, do not edit.",
+    "",
+    "Written by ``python scripts/scan_keyword_flags.py`` from Forge's card scripts and",
+    "engine code. A keyword keeps its flag where a card-script selector or an engine check",
+    "names it; protection and split second keep theirs whatever the scan finds. Every",
+    "other keyword is read through its line alone. Each name's comment gives the",
+    "card-script selectors and engine checks the scan found naming it.",
+))
+
+
+def _why(cards: int, engine: int) -> str:
+    return "always kept" if cards == engine == 0 else f"scripts {cards}, engine {engine}"
+
+
 def render(kept: dict[str, tuple[int, int]]) -> str:
     """The checked-in module's text."""
-    lines = [
-        '"""The keywords that keep a flag (M5, FR-044a): generated, do not edit.',
-        "",
-        "Written by ``python scripts/scan_keyword_flags.py`` from Forge's card scripts and",
-        "engine code. A keyword keeps its flag where a card-script selector or an engine check",
-        "names it; protection and split second keep theirs whatever the scan finds. Every",
-        "other keyword is read through its line alone. Each name's comment gives the",
-        "card-script selectors and engine checks the scan found naming it.",
-        '"""',
-        "",
-        "KEPT_KEYWORD_FLAGS: tuple[str, ...] = (",
-    ]
-    for name, (cards, engine) in kept.items():
-        why = "always kept" if cards == engine == 0 else f"scripts {cards}, engine {engine}"
-        lines.append(f'    "{name}",  # {why}')
-    lines.append(")")
-    return "\n".join(lines) + "\n"
+    return render_module(_DOCSTRING, [TupleConstant(
+        "KEPT_KEYWORD_FLAGS", "tuple[str, ...]", [f'"{name}"' for name in kept],
+        notes=[_why(*counts) for counts in kept.values()])])
 
 
 def scan(forge: Path) -> dict[str, tuple[int, int]]:
@@ -185,14 +195,9 @@ def scan(forge: Path) -> dict[str, tuple[int, int]]:
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--forge", type=Path, default=FORGE,
-                        help="the Forge checkout to scan (default: %(default)s)")
-    parser.add_argument("--output", type=Path, default=OUTPUT,
-                        help="the module to write (default: %(default)s)")
-    args = parser.parse_args(argv)
+    args = scan_parser(__doc__, OUTPUT).parse_args(argv)
     kept = scan(args.forge)
-    args.output.write_text(render(kept), encoding="utf-8", newline="\n")
+    write_module(args.output, render(kept))
     print(f"{len(kept)} keywords keep a flag; wrote {args.output}")
 
 

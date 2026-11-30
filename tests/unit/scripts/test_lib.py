@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from _lib import corpora, jsonio, markdown, probe_run, stats
+from _lib import corpora, generated_module, jsonio, markdown, probe_run, stats
 
 
 class TestOlsCluster:
@@ -175,3 +175,17 @@ class TestProbeRun:
         assert manifest["status"] == "finished"
         assert "probe.py" in manifest["commands"][0]
         assert len(manifest["inputs"]) == 1 and manifest["inputs"][0].endswith("cards")
+
+
+def test_a_generated_module_is_its_docstring_then_each_tuple_with_its_comments():
+    text = generated_module.render_module("Lists: generated.\n\nMore.", [
+        generated_module.TupleConstant("A", "tuple[str, ...]", ['"x"', '"y"'], comment="The a."),
+        generated_module.TupleConstant("B", "tuple[str, ...]", ['"z"'], notes=["why"]),
+    ])
+
+    assert text.splitlines() == [
+        '"""Lists: generated.', "", "More.", '"""',
+        "", "#: The a.", "A: tuple[str, ...] = (", '    "x",', '    "y",', ")",
+        "", "B: tuple[str, ...] = (", '    "z",  # why', ")",
+    ]
+    assert text.endswith(")\n")

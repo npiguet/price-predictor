@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 import scan_keyword_flags as skf
+from _lib.generated_module import FORGE
 
 from effects.domain.damage_step_keywords import DAMAGE_STEP_KEYWORDS
 from effects.domain.kept_keyword_flags import KEPT_KEYWORD_FLAGS
@@ -120,12 +121,12 @@ def test_the_written_module_lists_the_scan_s_names(forge, tmp_path):
 
 # --- the real Forge checkout ------------------------------------------------------------
 
-_REAL = pytest.mark.skipif(not skf.FORGE.is_dir(), reason="no sibling ../forge checkout")
+_REAL = pytest.mark.skipif(not FORGE.is_dir(), reason="no sibling ../forge checkout")
 
 
 @pytest.fixture(scope="module")
 def real_scan():
-    return skf.scan(skf.FORGE)
+    return skf.scan(FORGE)
 
 
 @_REAL

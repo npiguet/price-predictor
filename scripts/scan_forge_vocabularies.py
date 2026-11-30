@@ -27,17 +27,16 @@ Usage: python scripts/scan_forge_vocabularies.py [--forge DIR] [--output FILE]
 
 from __future__ import annotations
 
-import argparse
 import json
 import re
 from pathlib import Path
 
-from _lib.paths import FORGE_RES, REPO
+from _lib.generated_module import TupleConstant, render_module, scan_parser, write_module
+from _lib.paths import REPO
 
 from effects.domain.keyword_names import normalize_keyword
 from effects.domain.state_snapshot import normalize_counter_type
 
-FORGE = FORGE_RES.parents[1]
 OUTPUT = REPO / "src" / "effects" / "domain" / "forge_vocabularies.py"
 TYPE_LISTS = Path("forge-gui/res/lists/TypeLists.txt")
 COUNTER_ENUM = Path("forge-game/src/main/java/forge/game/card/CounterEnumType.java")
@@ -155,22 +154,22 @@ _COMMENTS = {
 }
 
 
+_DOCSTRING = "\n".join((
+    "Forge's closed lists the effect head's input reads: generated, do not edit.",
+    "",
+    "Written by ``python scripts/scan_forge_vocabularies.py`` from Forge's type lists and",
+    "counter enums, in Forge's own order, so a Forge merge that appends to a list keeps",
+    "every earlier row. Rerun it after a Forge merge; its test fails when the module",
+    "differs from a fresh scan.",
+))
+
+
 def render(lists: dict[str, tuple]) -> str:
     """The checked-in module's text."""
-    lines = [
-        '"""Forge\'s closed lists the effect head\'s input reads: generated, do not edit.',
-        "",
-        "Written by ``python scripts/scan_forge_vocabularies.py`` from Forge's type lists and",
-        "counter enums, in Forge's own order, so a Forge merge that appends to a list keeps",
-        "every earlier row. Rerun it after a Forge merge; its test fails when the module",
-        "differs from a fresh scan.",
-        '"""',
-    ]
-    for name, values in lists.items():
-        lines += ["", f"#: {_COMMENTS[name]}", f"{name}: {_annotation(values)} = ("]
-        lines += [f"    {_literal(value)}," for value in values]
-        lines.append(")")
-    return "\n".join(lines) + "\n"
+    return render_module(_DOCSTRING, (
+        TupleConstant(name, _annotation(values), [_literal(value) for value in values],
+                      comment=_COMMENTS[name])
+        for name, values in lists.items()))
 
 
 def _annotation(values) -> str:
@@ -187,14 +186,9 @@ def _literal(value) -> str:
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--forge", type=Path, default=FORGE,
-                        help="the Forge checkout to scan (default: %(default)s)")
-    parser.add_argument("--output", type=Path, default=OUTPUT,
-                        help="the module to write (default: %(default)s)")
-    args = parser.parse_args(argv)
+    args = scan_parser(__doc__, OUTPUT).parse_args(argv)
     lists = scan(args.forge)
-    args.output.write_text(render(lists), encoding="utf-8", newline="\n")
+    write_module(args.output, render(lists))
     print(", ".join(f"{len(values)} {name}" for name, values in lists.items())
           + f"; wrote {args.output}")
 
