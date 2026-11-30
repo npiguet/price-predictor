@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -90,8 +91,8 @@ def test_a_key_declared_by_two_lines_is_flagged(tmp_path: Path) -> None:
 
 def test_report_line_names_the_check_its_count_and_its_total() -> None:
     line = Line("phase-skipped-with-unknown-phase", 3, 7)
-    assert grc.format_line(line).split() == [
-        "phase-skipped-with-unknown-phase", "count=3", "total=7"]
+    assert re.fullmatch(r"phase-skipped-with-unknown-phase +count= +3 total= +7",
+                        grc.format_line(line))
 
 
 PHASE_SKIPPED = (0, 1)
