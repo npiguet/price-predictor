@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from effects.domain.provenance import KeyResolution
 
-from .model import TallyCheck, entities_of
-from .sidecars import UNDESCRIBED, Sidecars
+from .model import entities_of
+from .sidecars import UNDESCRIBED, SidecarCheck, Sidecars
 
 POSITIONS = ("acting-keys", "board-lines")
 OUTCOMES = (*(resolution.value for resolution in KeyResolution), UNDESCRIBED)
@@ -27,14 +27,10 @@ def _board_keys(record: dict) -> list[dict]:
     ]
 
 
-class JoinedKeys(TallyCheck):
+class JoinedKeys(SidecarCheck):
     """Acting and board keys by the join's answer; a board key counts once per slot."""
 
     NAMES = tuple(f"{p}-{o}" for p in POSITIONS for o in OUTCOMES)
-
-    def __init__(self, sidecars: Sidecars) -> None:
-        super().__init__()
-        self.sidecars = sidecars
 
     def feed(self, record: dict) -> None:
         self._tally("acting-keys", record.get("ability") or ())

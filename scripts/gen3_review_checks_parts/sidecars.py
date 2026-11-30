@@ -9,7 +9,7 @@ from pathlib import Path
 from effects.domain.provenance import ProvenanceKey
 from effects.infrastructure.sidecar_io import SidecarCache
 
-from .model import Line, key_tuple
+from .model import Line, TallyCheck, key_tuple
 
 TREES = ("cardsfolder", "tokenscripts")
 UNDESCRIBED = "undescribed"
@@ -59,6 +59,14 @@ class Sidecars:
         data = self.get(script_file)
         index = line["line_index"]
         return data["_text"][index] if data and 0 <= index < len(data["_text"]) else ""
+
+
+class SidecarCheck(TallyCheck):
+    """A tally check that reads the converted tree's sidecars."""
+
+    def __init__(self, sidecars: Sidecars) -> None:
+        super().__init__()
+        self.sidecars = sidecars
 
 
 def _has_doubly_declared_key(data: dict) -> bool:

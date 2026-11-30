@@ -10,18 +10,17 @@ from .model import (
     events_of,
     first_key,
     is_effect_half,
+    is_live_effect_half,
     payload_of,
     state_of,
 )
-from .sidecars import Sidecars
+from .sidecars import SidecarCheck
 
 STAT_EVENTS = frozenset({"pt_change", "keyword_change", "ability_change", "control_change"})
 
 
 def _is_live_half_of(record: dict, trait_kind: str) -> bool:
-    if not is_effect_half(record) or record.get("fork"):
-        return False
-    return first_key(record).get("trait_kind") == trait_kind
+    return is_live_effect_half(record) and first_key(record).get("trait_kind") == trait_kind
 
 
 _EQUIPPED_STATIC = re.compile(r"Mode\$ Continuous")
@@ -41,7 +40,7 @@ def _equipped_static_adds_a_trait(script_text: str) -> bool:
     )
 
 
-class EquipHalves(TallyCheck):
+class EquipHalves(SidecarCheck):
     """Live keyword effect halves holding `attached`, with and without a stat change.
 
     The halves without one are counted only for Equipment whose script holds an
@@ -51,10 +50,6 @@ class EquipHalves(TallyCheck):
     """
 
     NAMES = ("equip-halves-with-stat-change", "equip-halves-without-stat-change")
-
-    def __init__(self, sidecars: Sidecars) -> None:
-        super().__init__()
-        self.sidecars = sidecars
 
     def feed(self, record: dict) -> None:
         if not _is_live_half_of(record, "keyword"):

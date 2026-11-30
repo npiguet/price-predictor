@@ -47,6 +47,18 @@ def is_fork(record: dict) -> bool:
     return bool(record.get("fork")) or bool(record.get("interventional"))
 
 
+def is_interventional_fork(record: dict) -> bool:
+    """A fork that intervened (an intervention or a protection fork), not a directed one."""
+    if not record.get("fork") or record.get("directed"):
+        return False
+    return bool(record.get("interventional"))
+
+
+def is_live_effect_half(record: dict) -> bool:
+    """An effect half whose record carries no ``fork`` flag."""
+    return is_effect_half(record) and not record.get("fork")
+
+
 def is_effect_half(record: dict) -> bool:
     return record.get("kind") == "resolution" and record.get("moment") == "resolution"
 

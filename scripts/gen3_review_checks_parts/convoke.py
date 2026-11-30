@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import re
 
-from .model import Line, TallyCheck, payload_of, state_of
-from .sidecars import Sidecars
+from .model import Line, payload_of, state_of
+from .sidecars import SidecarCheck, Sidecars
 
 BEFORE_ATTACKS = ("untap", "upkeep", "draw", "main1", "combat_begin")
 COST_LINE = re.compile(r"^mana cost: (.*)$", re.MULTILINE)
@@ -62,13 +62,12 @@ def whose_turn(record: dict) -> str:
     return "own-before-attacks" if state.get("phase") in BEFORE_ATTACKS else "own-later"
 
 
-class ConvokeCandidates(TallyCheck):
+class ConvokeCandidates(SidecarCheck):
     """Convoke spell candidates: by phase and affordability, and by turn, untapped creatures
     and whether the adjusted cost fell below the printed one."""
 
     def __init__(self, sidecars: Sidecars) -> None:
-        super().__init__()
-        self.sidecars = sidecars
+        super().__init__(sidecars)
         self.total = 0
 
     def feed(self, record: dict) -> None:

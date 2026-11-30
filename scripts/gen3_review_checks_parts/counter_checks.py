@@ -5,15 +5,14 @@ from __future__ import annotations
 import re
 
 from .model import (
-    TallyCheck,
     entities_of,
     events_of,
     first_key,
-    is_effect_half,
+    is_live_effect_half,
     key_tuple,
     state_of,
 )
-from .sidecars import Sidecars
+from .sidecars import SidecarCheck
 
 STACK_APIS = re.compile(
     r"\b(?:SP|AB|DB)\$ (?:Counter|CopySpellAbility|ChangeTargets|ControlSpell)\b"
@@ -37,12 +36,10 @@ def target_kind(record: dict) -> str:
 
 
 def _is_random_seat_live_half(record: dict) -> bool:
-    if not is_effect_half(record) or record.get("fork"):
-        return False
-    return bool(record.get("random_seat"))
+    return is_live_effect_half(record) and bool(record.get("random_seat"))
 
 
-class CounterHalves(TallyCheck):
+class CounterHalves(SidecarCheck):
     """Random-seat effect halves of stack-targeting scripts, with and without `spell_countered`."""
 
     NAMES = tuple(
@@ -50,10 +47,6 @@ class CounterHalves(TallyCheck):
         for target in TARGET_KINDS
         for outcome in ("countered", "not-countered")
     )
-
-    def __init__(self, sidecars: Sidecars) -> None:
-        super().__init__()
-        self.sidecars = sidecars
 
     def feed(self, record: dict) -> None:
         if not _is_random_seat_live_half(record):

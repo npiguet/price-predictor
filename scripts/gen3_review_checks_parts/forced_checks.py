@@ -11,10 +11,12 @@ from .model import (
     events_of,
     first_key,
     is_forced_half,
+    is_interventional_fork,
     payload_of,
     phase_of,
     state_of,
 )
+from .protection import has_granted_protection
 
 COMBAT_PHASES = (
     "combat_declare_attackers",
@@ -31,21 +33,6 @@ def _is_playable_forced(record: dict) -> bool:
     return first_key(record).get("trait_kind") not in NOT_FORCED_TRAITS
 
 
-def _is_protection_line(line: dict) -> bool:
-    if line.get("kind") != "keyword" or line.get("keys"):
-        return False
-    return bool(line.get("granted")) and str(line.get("fragment", "")).startswith("Protection")
-
-
-def _protection_mark(record: dict) -> bool:
-    return any(
-        _is_protection_line(line)
-        for entity in entities_of(record)
-        if entity.get("zone") == "battlefield"
-        for line in entity.get("lines") or ()
-    )
-
-
 def _active_library(record: dict) -> int | None:
     state = state_of(record)
     active = (state.get("global") or {}).get("active")
@@ -55,12 +42,6 @@ def _active_library(record: dict) -> int | None:
 
 def _turn_of(record: dict) -> tuple:
     return (record.get("game_id"), (state_of(record).get("global") or {}).get("turn"))
-
-
-def _is_interventional_fork(record: dict) -> bool:
-    if not record.get("fork") or record.get("directed"):
-        return False
-    return bool(record.get("interventional"))
 
 
 def _is_live_draw(record: dict) -> bool:
@@ -93,7 +74,7 @@ class ForcedHalves(TallyCheck):
         turn = _turn_of(record)
         if _is_live_draw(record):
             self.draw_library[turn] = _active_library(record)
-        if _is_interventional_fork(record) and _protection_mark(record):
+        if is_interventional_fork(record) and has_granted_protection(record):
             self.protection_turns.add(turn)
         self._note_live_combat(record, turn)
         if _is_playable_forced(record):

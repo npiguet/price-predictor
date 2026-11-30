@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
 
-from .model import Check, Line, entities_of, events_of, state_of
+from .model import Check, Line, entities_of, events_of, is_interventional_fork, state_of
 
 LEAVE_EVENTS = ("unattached", "zone_change", "destroyed", "sacrificed")
 
@@ -15,15 +16,25 @@ def _is_granted_protection(line: dict) -> bool:
     return bool(line.get("granted")) and str(line.get("fragment", "")).startswith("Protection")
 
 
-def _granted_protection(record: dict) -> tuple[str, str] | None:
-    """The creature carrying a granted, unkeyed Protection line, and that line's fragment."""
-    found = [
-        (entity["id"], line["fragment"])
+def _granted_protection_lines(record: dict) -> Iterator[tuple[dict, dict]]:
+    """``(entity, line)`` of every granted, unkeyed Protection line on the battlefield."""
+    return (
+        (entity, line)
         for entity in entities_of(record)
         if entity.get("zone") == "battlefield"
         for line in entity.get("lines") or ()
         if _is_granted_protection(line)
-    ]
+    )
+
+
+def has_granted_protection(record: dict) -> bool:
+    """Whether a battlefield permanent carries a granted, unkeyed Protection line."""
+    return any(True for _ in _granted_protection_lines(record))
+
+
+def _granted_protection(record: dict) -> tuple[str, str] | None:
+    """The creature carrying a granted, unkeyed Protection line, and that line's fragment."""
+    found = [(entity["id"], line["fragment"]) for entity, line in _granted_protection_lines(record)]
     return found[-1] if found else None
 
 
@@ -59,12 +70,6 @@ class _Fork:
         self.named.update(a for a in self.attachments if f'"{a}"' in text)
 
 
-def _is_protection_fork(record: dict) -> bool:
-    if not record.get("fork") or record.get("directed"):
-        return False
-    return bool(record.get("interventional"))
-
-
 class ProtectionForks(Check):
     """Protection forks whose attachment leaves with no event naming it."""
 
@@ -77,7 +82,7 @@ class ProtectionForks(Check):
             if entities_of(record):
                 self.live[record["game_id"]] = _attachments_to(record)
             return
-        grant = _granted_protection(record) if _is_protection_fork(record) else None
+        grant = _granted_protection(record) if is_interventional_fork(record) else None
         if grant is not None:
             self._fork_of(record, grant).see(record)
 
