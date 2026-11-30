@@ -21,7 +21,7 @@ import probe_lib as pl
 import s_common as S
 from _lib.jsonio import write_json
 from _lib.probe_run import run_probe
-from _lib.stats import oof_predict, wls
+from _lib.stats import CrossFit, oof_predict, wls
 from sklearn.linear_model import LinearRegression
 
 HEADS = ("score_play", "played_rate")
@@ -44,7 +44,7 @@ def cv_r2(data: CvData, model: str) -> float:
         est, Xd = S.gbm(250, 0.08, 0.12, data.cat_idx), X
     else:
         est, Xd = LinearRegression(fit_intercept=False), np.column_stack([np.ones(len(y)), X])
-    return pl._r2(y, oof_predict(est, Xd, y, S.permutation_folds(len(y)), weight=w), w)
+    return pl._r2(y, oof_predict(est, Xd, y, CrossFit(S.permutation_folds(len(y)), weight=w)), w)
 
 
 def weighted_var(v: np.ndarray, w: np.ndarray) -> float:

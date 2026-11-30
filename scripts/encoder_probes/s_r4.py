@@ -11,7 +11,7 @@ import probe_lib as pl
 import s_common as S
 from _lib.jsonio import write_json
 from _lib.probe_run import run_probe
-from _lib.stats import oof_predict, pearson_fisher_se, wcorr, wls
+from _lib.stats import CrossFit, oof_predict, pearson_fisher_se, wcorr, wls
 from sklearn.linear_model import LinearRegression
 
 OTHER_HEADS = ("score_play", "score_draw", "played_rate", "played_rate@logit")
@@ -50,7 +50,7 @@ def r2_of(X: np.ndarray, y: np.ndarray, w: np.ndarray) -> tuple[float, float]:
     """In-sample and 5-fold-CV weighted R² of the WLS fit."""
     ins = pl._r2(y, X @ wls(X, y, w).beta, w)
     pred = oof_predict(LinearRegression(fit_intercept=False), X, y,
-                       S.permutation_folds(len(y)), weight=w)
+                       CrossFit(S.permutation_folds(len(y)), weight=w))
     return ins, pl._r2(y, pred, w)
 
 

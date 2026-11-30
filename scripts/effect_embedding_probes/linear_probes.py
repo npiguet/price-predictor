@@ -59,7 +59,7 @@ from sklearn.preprocessing import StandardScaler
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from _lib.stats import auc, oof_predict, weighted_r2
+from _lib.stats import CrossFit, auc, oof_predict, weighted_r2
 
 from effect_embedding_probes.common import (  # noqa: E402
     BINARY_SCRIPT,
@@ -78,6 +78,7 @@ from effect_embedding_probes.common import (  # noqa: E402
     winsorized,
     write_markdown,
 )
+from effect_embedding_probes.effect_profiles import profile_columns  # noqa: E402
 
 FOLDS = 5
 MULTICLASS = {"API type": "api_c", "line kind": "line_kind",
@@ -116,8 +117,8 @@ def spaces_for(table: pd.DataFrame, key_columns: list[str],
 
 def probe_binary(X, y, groups) -> float:
     try:
-        pred = oof_predict(LogisticRegression(C=1.0, max_iter=1000), X, y, groups,
-                           folds=FOLDS, method="decision_function")
+        pred = oof_predict(LogisticRegression(C=1.0, max_iter=1000), X, y,
+                           CrossFit(groups, folds=FOLDS, method="decision_function"))
     except ValueError:
         # A training fold holding one class only: scikit-learn refuses to fit it.
         return float("nan")
@@ -125,7 +126,8 @@ def probe_binary(X, y, groups) -> float:
 
 
 def probe_multiclass(X, y, groups) -> float:
-    pred = oof_predict(LogisticRegression(C=1.0, max_iter=500), X, y, groups, folds=FOLDS)
+    pred = oof_predict(LogisticRegression(C=1.0, max_iter=500), X, y,
+                       CrossFit(groups, folds=FOLDS))
     return float((pred == y).mean())
 
 
@@ -133,7 +135,7 @@ def probe_numeric(X, y, groups, w=None) -> float:
     ok = np.isfinite(y)
     X, y, groups = X[ok], y[ok], groups[ok]
     w = np.ones(len(y)) if w is None else w[ok]
-    pred = oof_predict(Ridge(alpha=10.0), X, y, groups, folds=FOLDS, weight=w)
+    pred = oof_predict(Ridge(alpha=10.0), X, y, CrossFit(groups, folds=FOLDS, weight=w))
     return weighted_r2(y, pred, w)
 
 
@@ -155,11 +157,11 @@ def probe_nonlinear(fit: Fit, method: str) -> float:
     """Out-of-fold weighted R² of a k-nearest-neighbour or boosted-tree fit."""
     if method == "knn":
         # k-nearest-neighbour takes no sample weights: its fit is unweighted, only the score is.
-        pred = oof_predict(KNeighborsRegressor(n_neighbors=20), fit.X, fit.y, fit.groups,
-                           folds=FOLDS)
+        pred = oof_predict(KNeighborsRegressor(n_neighbors=20), fit.X, fit.y,
+                           CrossFit(fit.groups, folds=FOLDS))
     else:
         pred = oof_predict(HistGradientBoostingRegressor(max_iter=200, random_state=0),
-                           fit.X, fit.y, fit.groups, folds=FOLDS, weight=fit.w)
+                           fit.X, fit.y, CrossFit(fit.groups, folds=FOLDS, weight=fit.w))
     return weighted_r2(fit.y, pred, fit.w)
 
 
@@ -219,8 +221,7 @@ def script_tasks(table: pd.DataFrame, key_columns: list[str]) -> list:
 
 
 def profile_tasks(table: pd.DataFrame) -> list:
-    tasks = [profile_task(table, column) for column in table.columns
-             if column.startswith(("p_", "mean_", "share_opp", "kind_share_"))]
+    tasks = [profile_task(table, column) for column in profile_columns(table)]
     return [task for task in tasks if task is not None]
 
 

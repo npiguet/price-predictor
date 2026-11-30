@@ -36,7 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
-from _lib.stats import bootstrap_ci, wls  # noqa: E402
+from _lib.stats import Resample, bootstrap_ci, wls  # noqa: E402
 
 SEED = 11
 ACT_COST_RE = re.compile(
@@ -81,7 +81,7 @@ def set_act_cost(stripped: str, line_i: int, cost: str, effect: str) -> str:
 
 
 def head_ci(values: np.ndarray, lo_key: str, hi_key: str) -> dict:
-    lo, hi = bootstrap_ci(values, seed=7)
+    lo, hi = bootstrap_ci(values, Resample(seed=7))
     return {lo_key: lo, hi_key: hi}
 
 

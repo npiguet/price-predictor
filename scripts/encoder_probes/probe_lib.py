@@ -58,7 +58,7 @@ from price_predictor.infrastructure.tokenizer_store import load_tokenizer  # noq
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _lib.jsonio import plain, write_json  # noqa: E402
 from _lib.probe_run import add_out_dir_argument  # noqa: E402
-from _lib.stats import bootstrap_ci  # noqa: E402
+from _lib.stats import Resample, bootstrap_ci  # noqa: E402
 from probe_classes import (  # noqa: E402, F401
     equivalence_classes,
     token_key,
@@ -364,7 +364,7 @@ def score_variants(paths: EncoderPaths, variants: Sequence[Variant], frame: pd.D
 
 def mean_ci(delta: np.ndarray, key: str = "mean_sd", n_boot: int = 4000) -> dict:
     """``{key: mean, ci_lo, ci_hi}`` of a paired per-card difference."""
-    lo, hi = bootstrap_ci(delta, n_boot=n_boot, seed=7)
+    lo, hi = bootstrap_ci(delta, Resample(n_boot=n_boot, seed=7))
     return {key: float(np.mean(delta)), "ci_lo": lo, "ci_hi": hi}
 
 

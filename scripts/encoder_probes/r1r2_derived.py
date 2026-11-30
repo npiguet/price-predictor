@@ -21,7 +21,7 @@ from scipy.stats import wilcoxon
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import probe_lib as pl  # noqa: E402
 from _lib.probe_run import add_out_dir_argument, run_probe  # noqa: E402
-from _lib.stats import bootstrap_ci  # noqa: E402
+from _lib.stats import Resample, bootstrap_ci  # noqa: E402
 
 SD = pl.SD["score_play"]
 
@@ -68,7 +68,7 @@ def r1c(args: argparse.Namespace) -> None:
                 continue
             d_null = (nv.loc[common] - base.loc[common])
             adj = (d_flip.loc[common] - d_null).to_numpy()
-            lo, hi = bootstrap_ci(adj, seed=5)
+            lo, hi = bootstrap_ci(adj, Resample(seed=5))
             try:
                 _, p = wilcoxon(adj, alternative="less")
             except ValueError:

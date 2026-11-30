@@ -32,7 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
-from _lib.stats import bootstrap_ci  # noqa: E402
+from _lib.stats import Resample, bootstrap_ci  # noqa: E402
 
 GRANT_LINE = "spell[1]: target creature gains flying until end of turn."
 NEGATED_LINE = "static: CARDNAME can't block creatures with flying."
@@ -165,7 +165,7 @@ def run(args: argparse.Namespace) -> None:
         rec = {"n": int(len(sub))}
         for key, d in (("true_flying_premium", d_true), ("grant_spell", d_grant),
                        ("negated_static", d_neg)):
-            lo, hi = bootstrap_ci(d, seed=1)
+            lo, hi = bootstrap_ci(d, Resample(seed=1))
             rec[key] = {"mean": float(d.mean()), "mean_sd_units": float(d.mean() / SD_SCORE_PLAY),
                         "ci95": [lo, hi], "ci95_sd_units": [lo / SD_SCORE_PLAY, hi / SD_SCORE_PLAY],
                         "frac_positive": float((d > 0).mean())}
@@ -178,7 +178,7 @@ def run(args: argparse.Namespace) -> None:
     # family B / C: bidirectional
     B = wide[wide["family"] == "multi"].copy()
     d_rem = (B["score_play__i_original"] - B["score_play__ii_deleted"]).to_numpy()
-    lo, hi = bootstrap_ci(d_rem, seed=3)
+    lo, hi = bootstrap_ci(d_rem, Resample(seed=3))
     out["family_B_remove_from_real_fliers"] = {
         "n": int(len(B)), "mean": float(d_rem.mean()),
         "mean_sd_units": float(d_rem.mean() / SD_SCORE_PLAY), "ci95": [lo, hi],
@@ -187,7 +187,7 @@ def run(args: argparse.Namespace) -> None:
     }
     C = wide[wide["family"] == "nonfly"].copy()
     d_add = (C["score_play__ii_added"] - C["score_play__i_original"]).to_numpy()
-    lo, hi = bootstrap_ci(d_add, seed=4)
+    lo, hi = bootstrap_ci(d_add, Resample(seed=4))
     out["family_C_add_to_nonfliers"] = {
         "n": int(len(C)), "mean": float(d_add.mean()),
         "mean_sd_units": float(d_add.mean() / SD_SCORE_PLAY), "ci95": [lo, hi],

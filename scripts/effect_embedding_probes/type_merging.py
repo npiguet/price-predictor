@@ -37,7 +37,7 @@ from sklearn.preprocessing import StandardScaler
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from _lib.stats import oof_predict, weighted_r2
+from _lib.stats import CrossFit, oof_predict, weighted_r2
 
 from effect_embedding_probes.common import (  # noqa: E402
     MarkdownStyle,
@@ -60,7 +60,7 @@ def within_r2(X, y, api, groups) -> float:
     frame = pd.DataFrame({"y": y[ok], "api": api[ok]})
     yr = (frame.y - frame.groupby("api").y.transform("mean")).to_numpy()
     Xr = group_means_residual(X[ok], pd.Series(api[ok]))
-    return weighted_r2(yr, oof_predict(Ridge(alpha=10.0), Xr, yr, groups[ok]))
+    return weighted_r2(yr, oof_predict(Ridge(alpha=10.0), Xr, yr, CrossFit(groups[ok])))
 
 
 def confusion_note(y: np.ndarray, linear: np.ndarray, knn: np.ndarray, counts: pd.Series) -> str:
@@ -95,8 +95,8 @@ def write_api_confusion(paths, table: pd.DataFrame, groups: np.ndarray) -> None:
     """Which API types the embedding merges: the confusion pairs and per-type recall."""
     X = StandardScaler().fit_transform(matrix(table, "e_full"))
     y = table["api_c"].to_numpy(object)
-    linear = oof_predict(LogisticRegression(max_iter=500), X, y, groups)
-    knn = oof_predict(KNeighborsClassifier(n_neighbors=20), X, y, groups)
+    linear = oof_predict(LogisticRegression(max_iter=500), X, y, CrossFit(groups))
+    knn = oof_predict(KNeighborsClassifier(n_neighbors=20), X, y, CrossFit(groups))
     counts = pd.Series(y).value_counts()
     pairs = confused_pairs(y, linear, counts)
     style = MarkdownStyle(note=confusion_note(y, linear, knn, counts))

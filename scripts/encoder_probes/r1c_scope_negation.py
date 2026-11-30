@@ -33,7 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
-from _lib.stats import bootstrap_ci  # noqa: E402
+from _lib.stats import Resample, bootstrap_ci  # noqa: E402
 
 GATE = pl.MANIFOLD_GATE
 SD_SCORE_PLAY = pl.SD["score_play"]
@@ -130,7 +130,7 @@ def run(args: argparse.Namespace) -> None:
             if len(d) < 3:
                 continue
             # str hash() is salted per process; crc32 keeps the CI reproducible
-            lo, hi = bootstrap_ci(d, seed=zlib.crc32(variant.encode()) % 1000)
+            lo, hi = bootstrap_ci(d, Resample(seed=zlib.crc32(variant.encode()) % 1000))
             off = int((v.loc[common, "manifold_dist"] > GATE).sum())
             entry = {
                 "n": int(len(d)),

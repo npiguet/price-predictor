@@ -20,23 +20,31 @@ def plain(obj, digits: int | None = None):
         return plain(obj.tolist(), digits)
     if isinstance(obj, (list, tuple)):
         return [plain(v, digits) for v in obj]
+    return _plain_scalar(obj, digits)
+
+
+def _plain_scalar(obj, digits: int | None):
+    """A leaf value: a bool before an int (a bool is an int), a float rounded or
+    null when not finite, a path as its string, anything else as it is."""
     if isinstance(obj, (bool, np.bool_)):
         return bool(obj)
     if isinstance(obj, (int, np.integer)):
         return int(obj)
     if isinstance(obj, (float, np.floating)):
-        f = float(obj)
-        if not np.isfinite(f):
-            return None
-        return f if digits is None else round(f, digits)
+        return _plain_float(float(obj), digits)
     if isinstance(obj, Path):
         return str(obj)
     return obj
 
 
-def write_json(path: Path, obj, *, digits: int | None = None, indent: int = 2,
-               sort_keys: bool = False) -> None:
+def _plain_float(f: float, digits: int | None) -> float | None:
+    if not np.isfinite(f):
+        return None
+    return f if digits is None else round(f, digits)
+
+
+def write_json(path: Path, obj, *, digits: int | None = None, indent: int = 2) -> None:
     """Write ``plain(obj)`` to ``path``, creating its directory; never a bare NaN."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps(plain(obj, digits), indent=indent, sort_keys=sort_keys, allow_nan=False)
+    text = json.dumps(plain(obj, digits), indent=indent, allow_nan=False)
     path.write_text(text, encoding="utf-8")

@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
-from _lib.stats import bootstrap_ci  # noqa: E402
+from _lib.stats import Resample, bootstrap_ci  # noqa: E402
 from c1_keywords import CarrierGroups, bootstrap_scales, fit_scale  # noqa: E402
 
 MAX_PER_TRIBE = 250
@@ -83,7 +83,7 @@ def _headline_directions(T: pl.Scored, groups: list[np.ndarray],
         sel = groups[present.index(a)]
         d = T.sp[sel, present.index(b)] - T.sp[sel, present.index(a)]
         out[f"{a}->{b}"] = {"n": int(len(sel)), "mean_sd": float(d.mean()),
-                            "ci": list(bootstrap_ci(d, seed=7)),
+                            "ci": list(bootstrap_ci(d, Resample(seed=7))),
                             "frac_neg": float((d < 0).mean())}
     return out
 

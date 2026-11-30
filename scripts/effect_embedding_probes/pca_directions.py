@@ -43,7 +43,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _lib.markdown import md_table
-from _lib.stats import participation_ratio, pearson, ridge_cv_r2, wcorr  # noqa: E402
+from _lib.stats import CrossFit, participation_ratio, pearson, ridge_cv_r2, wcorr  # noqa: E402
 
 from effect_embedding_probes.common import (  # noqa: E402
     BINARY_SCRIPT,
@@ -65,6 +65,7 @@ from effect_embedding_probes.common import (  # noqa: E402
     resolve_paths,
     write_markdown,
 )
+from effect_embedding_probes.effect_profiles import profile_columns  # noqa: E402
 
 N_PCS = 10
 CATEGORICAL_FEATURES = {
@@ -226,8 +227,8 @@ def write_nested_r2(d: Decomposition) -> pd.DataFrame:
     Y = d.scores[:, :N_PCS]
     nested = []
     for name, X in nested_feature_sets(d).items():
-        scored = ridge_cv_r2(X, Y, groups, alpha=10.0)
-        whole = ridge_cv_r2(X, d.E - d.E.mean(axis=0), groups, alpha=10.0)[-1]
+        scored = ridge_cv_r2(X, Y, CrossFit(groups), alpha=10.0)
+        whole = ridge_cv_r2(X, d.E - d.E.mean(axis=0), CrossFit(groups), alpha=10.0)[-1]
         nested.append({"feature set": name, "columns": X.shape[1],
                        **per_pc(scored[:N_PCS]), "whole space": whole})
     frame = pd.DataFrame(nested)
@@ -263,8 +264,7 @@ def write_api_positions(d: Decomposition) -> None:
 def write_effect_correlations(d: Decomposition) -> None:
     """The observed-effect statistics most correlated with each component."""
     paths, space, table, scores = d.paths, d.space, d.table, d.scores
-    stats = [c for c in table.columns
-             if c.startswith(("p_", "mean_", "share_opp", "kind_share_"))]
+    stats = profile_columns(table)
     corr_rows = []
     for column in stats:
         values = table[column].to_numpy(float)

@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
-from _lib.stats import bootstrap_ci  # noqa: E402
+from _lib.stats import Resample, bootstrap_ci  # noqa: E402
 
 PIP_SWAPS = (
     ("{1}{W}", ["{W}{W}", "{2}"]),
@@ -39,7 +39,7 @@ PIP_SWAPS = (
 
 def sweep_table(col: str, values: list, S: pl.Scored) -> pd.DataFrame:
     """Mean read-off at each sweep value over the fixed bodies, with its CI."""
-    cis = [bootstrap_ci(S.sp[:, i], seed=7) for i in range(len(values))]
+    cis = [bootstrap_ci(S.sp[:, i], Resample(seed=7)) for i in range(len(values))]
     tab = pd.DataFrame({
         col: values,
         "score_play_sd": S.sp.mean(axis=0),

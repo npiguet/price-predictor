@@ -25,7 +25,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import probe_lib as pl  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
-from _lib.stats import bootstrap_ci  # noqa: E402
+from _lib.stats import Resample, bootstrap_ci  # noqa: E402
 from c7_labelside import with_predictions  # noqa: E402
 
 # (effect text, colour pip) — colour is held fixed across every arm.
@@ -132,11 +132,11 @@ def run(args: argparse.Namespace) -> None:
 
     v = bp["body_premium_etb_minus_sorcery"].to_numpy()
     out["body_premium_mean_sd"] = float(v.mean())
-    out["body_premium_ci"] = list(bootstrap_ci(v, seed=7))
+    out["body_premium_ci"] = list(bootstrap_ci(v, Resample(seed=7)))
     out["body_premium_frac_pos"] = float((v > 0).mean())
     vi = bp["instant_minus_sorcery"].to_numpy()
     out["instant_minus_sorcery_mean_sd"] = float(vi.mean())
-    out["instant_minus_sorcery_ci"] = list(bootstrap_ci(vi, seed=7))
+    out["instant_minus_sorcery_ci"] = list(bootstrap_ci(vi, Resample(seed=7)))
     out["shell_dist_p50"] = float(np.median(shells.dist))
     out["shell_dist_p95"] = float(np.quantile(shells.dist, 0.95))
     out["shell_off_manifold"] = float(shells.off.mean())

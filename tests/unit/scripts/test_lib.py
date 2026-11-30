@@ -36,7 +36,7 @@ def test_oof_predict_never_fits_on_the_group_it_predicts():
     X, y = np.zeros((20, 1)), groups.astype(float)
     from sklearn.dummy import DummyRegressor
 
-    pred = stats.oof_predict(DummyRegressor(), X, y, groups)
+    pred = stats.oof_predict(DummyRegressor(), X, y, stats.CrossFit(groups))
     assert np.allclose(pred, (y.sum() - 4 * y) / 16)
 
 

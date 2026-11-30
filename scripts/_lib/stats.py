@@ -6,6 +6,7 @@ raises, when there is too little left to compute on.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -52,15 +53,26 @@ def spearman(x, y, min_n: int = 3) -> float:
     return float(_scipy_stats.spearmanr(x, y).statistic)
 
 
-def bootstrap_ci(values, stat=np.mean, n_boot: int = 4000, seed: int = 0,
-                 alpha: float = 0.05) -> tuple[float, float]:
-    """Percentile bootstrap interval of ``stat`` over the finite ``values``."""
+@dataclass(frozen=True)
+class Resample:
+    """How :func:`bootstrap_ci` resamples: the statistic (taking ``axis``), the
+    number of draws, the seed and the two-sided level."""
+
+    stat: Callable = np.mean
+    n_boot: int = 4000
+    seed: int = 0
+    alpha: float = 0.05
+
+
+def bootstrap_ci(values, resample: Resample = Resample()) -> tuple[float, float]:
+    """Percentile bootstrap interval of ``resample.stat`` over the finite ``values``."""
     v = np.asarray(values, dtype=float)
     v = v[np.isfinite(v)]
     if len(v) < 2:
         return float("nan"), float("nan")
-    rng = np.random.default_rng(seed)
-    draws = stat(v[rng.integers(0, len(v), size=(n_boot, len(v)))], axis=1)
+    rng = np.random.default_rng(resample.seed)
+    draws = resample.stat(v[rng.integers(0, len(v), size=(resample.n_boot, len(v)))], axis=1)
+    alpha = resample.alpha
     return float(np.quantile(draws, alpha / 2)), float(np.quantile(draws, 1 - alpha / 2))
 
 
@@ -180,25 +192,35 @@ def js_distance(p, q) -> float:
     return float(np.sqrt(max(0.0, 0.5 * kl_divergence(p, m) + 0.5 * kl_divergence(q, m))))
 
 
-def ridge_cv_r2(X, Y, groups, alpha: float, n_splits: int = 5, **ridge_options) -> np.ndarray:
+def ridge_cv_r2(X, Y, cv: CrossFit, alpha: float) -> np.ndarray:
     """Out-of-fold R² of a grouped ridge fit: one per column of ``Y``, then pooled."""
     from sklearn.linear_model import Ridge
 
-    pred = oof_predict(Ridge(alpha=alpha, **ridge_options), X, Y, groups, folds=n_splits)
+    pred = oof_predict(Ridge(alpha=alpha), X, Y, cv)
     ss_res = ((Y - pred) ** 2).sum(axis=0)
     ss_tot = ((Y - Y.mean(axis=0)) ** 2).sum(axis=0)
     return np.append(1 - ss_res / ss_tot, 1 - ss_res.sum() / ss_tot.sum())
 
 
-def oof_predict(model, X, y, groups, *, folds: int = 5, weight=None,
-                method: str = "predict") -> np.ndarray:
-    """Out-of-fold predictions of ``model`` over ``GroupKFold`` folds, so no
-    group sits on both sides of a fit; ``weight`` is passed to every fit."""
+@dataclass(frozen=True, eq=False)
+class CrossFit:
+    """How :func:`oof_predict` splits and fits: the group of each row (no group sits
+    on both sides of a fit), the ``GroupKFold`` fold count, the per-row weight passed
+    to every fit, and the estimator method read."""
+
+    groups: np.ndarray
+    folds: int = 5
+    weight: np.ndarray | None = None
+    method: str = "predict"
+
+
+def oof_predict(model, X, y, cv: CrossFit) -> np.ndarray:
+    """Out-of-fold predictions of ``model`` over ``cv``'s grouped folds."""
     from sklearn.model_selection import GroupKFold, cross_val_predict
 
-    params = None if weight is None else {"sample_weight": weight}
-    return cross_val_predict(model, X, y, groups=groups, cv=GroupKFold(folds),
-                             method=method, params=params)
+    params = None if cv.weight is None else {"sample_weight": cv.weight}
+    return cross_val_predict(model, X, y, groups=cv.groups, cv=GroupKFold(cv.folds),
+                             method=cv.method, params=params)
 
 
 def ols_cluster(X, y, clusters) -> LinearFit:
