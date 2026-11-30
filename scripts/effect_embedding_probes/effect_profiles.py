@@ -55,17 +55,14 @@ from effects.domain.provenance import ProvenanceKey, first_text  # noqa: E402
 
 _KEYMAP: dict | None = None
 
-#: Event types whose per-record presence becomes a ``has_<type>`` share.
-PRESENCE_TYPES = (
-    "zone_change", "destroyed", "sacrificed", "token_created",
-    "permanent_copied", "life_change", "damage_dealt", "damage_prevented",
-    "energy_change", "poison_change", "mana_produced", "card_drawn",
-    "card_discarded", "card_milled", "card_revealed", "card_looked_at",
-    "library_shuffled", "counter_change", "pt_change", "keyword_change",
-    "type_change", "color_change", "ability_change", "control_change",
-    "attached", "tapped", "untapped", "spell_countered",
-    "continuous_effect_created", "delayed_trigger_created",
-)
+#: The prefixes of the observed-effect statistics ``effect_profiles.csv`` adds to a
+#: texts table.
+PROFILE_PREFIXES = ("p_", "mean_", "share_opp", "kind_share_")
+
+
+def profile_columns(table: pd.DataFrame) -> list[str]:
+    """The table's observed-effect statistic columns, in table order."""
+    return [column for column in table.columns if column.startswith(PROFILE_PREFIXES)]
 
 #: Zone transitions, ``(from, to)``, and the name of the share they feed.
 TRANSITIONS = {

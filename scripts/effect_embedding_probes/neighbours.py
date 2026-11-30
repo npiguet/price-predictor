@@ -72,6 +72,86 @@ def centred_unit(E: np.ndarray) -> np.ndarray:
     return centred / np.linalg.norm(centred, axis=1, keepdims=True)
 
 
+def neighbours_report(table: pd.DataFrame, full: np.ndarray, paths) -> str:
+    """``neighbours.md``: each well-known card's encoded lines with their eight
+    nearest texts by centred cosine."""
+    U = centred_unit(full)
+    index = {text: i for i, text in enumerate(table.text)}
+    lines = ["# Nearest neighbours of well-known abilities (centred cosine)", ""]
+    for card in CARDS:
+        rows = [index[t] for t in card_texts(card, paths) if t in index]
+        lines += card_section(table, U, card, rows)
+    return "\n".join(lines)
+
+
+def card_section(table: pd.DataFrame, U: np.ndarray, card: str, rows: list[int]) -> list[str]:
+    if not rows:
+        return [f"*{card}: no encoded line*\n"]
+    return [line for i in rows for line in neighbour_lines(table, U, card, i)]
+
+
+def neighbour_lines(table: pd.DataFrame, U: np.ndarray, card: str, i: int) -> list[str]:
+    """One encoded line of ``card``: its heading and its nearest texts."""
+    sims = U @ U[i]
+    sims[i] = -np.inf
+    return [
+        f"## {card} — `{table.text.iloc[i][:120]}`",
+        f"API {table.api.iloc[i]}, prose: {table.prose.iloc[i][:100]}\n",
+        md_table(["cosine", "card", "API", "prose"],
+                 [[f"{sims[j]:.3f}", table.card.iloc[j], table.api.iloc[j],
+                   _shown(table, j, 100)]
+                  for j in np.argsort(sims)[::-1][:8]], "rlll"),
+        "",
+    ]
+
+
+def _shown(table: pd.DataFrame, i: int, width: int) -> str:
+    """Row ``i``'s prose, or its script text where it has none, cut to ``width``."""
+    return (table.prose.iloc[i] or table.text.iloc[i])[:width]
+
+
+def embedding_spaces(table: pd.DataFrame, full: np.ndarray) -> dict[str, np.ndarray]:
+    """The spaces clustered: the full ``e``, its API-type residual, and the taxonomy
+    baseline's ``e`` only where that baseline's cache exists (FR-072)."""
+    spaces = {"full": full, "residual": group_means_residual(full, table["api"])}
+    if has_taxonomy(table):
+        spaces["taxonomy"] = matrix(table, "e_tax")
+    return spaces
+
+
+def nmi_row(table: pd.DataFrame, space: str, labels: np.ndarray) -> dict:
+    """Normalized mutual information of one space's clusters with each category."""
+    return {
+        "space": space,
+        "NMI with API type": normalized_mutual_info_score(table.api, labels),
+        "NMI with line kind": normalized_mutual_info_score(table.line_kind, labels),
+        "NMI with target type": normalized_mutual_info_score(table.target, labels),
+    }
+
+
+def clusters_report(table: pd.DataFrame, full: np.ndarray, nmi: pd.DataFrame,
+                    fit: KMeans) -> str:
+    """``clusters.md``: the agreement table, then each full-space cluster, largest first."""
+    order = pd.Series(fit.labels_).value_counts().index
+    rows = [cluster_row(table, full, fit, c) for c in order]
+    out = ["# k-means clusters (k = 40)", "", "## Agreement with script categories",
+           "", "Normalized mutual information between the cluster labels and "
+           "each category.", "", to_markdown(nmi), "", "## Full-space clusters", "",
+           md_table(["cluster", "texts", "top API types (share)",
+                     "texts nearest the centre"], rows, "rrll")]
+    return "\n".join(out) + "\n"
+
+
+def cluster_row(table: pd.DataFrame, full: np.ndarray, fit: KMeans, c: int) -> list:
+    """One cluster: its size, its three commonest API types and the three texts
+    nearest its centre."""
+    members = np.flatnonzero(fit.labels_ == c)
+    apis = table.api.iloc[members].value_counts(normalize=True).head(3)
+    dist = np.linalg.norm(full[members] - fit.cluster_centers_[c], axis=1)
+    examples = " // ".join(_shown(table, i, 70) for i in members[np.argsort(dist)[:3]])
+    return [c, len(members), ", ".join(f"{a} {s:.0%}" for a, s in apis.items()), examples]
+
+
 def main() -> None:
     parser = add_probe_arguments(
         argparse.ArgumentParser(description=__doc__.splitlines()[0]),
@@ -79,67 +159,13 @@ def main() -> None:
     paths = resolve_paths(parser.parse_args())
     table = load_texts(paths)
     full = matrix(table, "e_full")
-    U = centred_unit(full)
-    lines = ["# Nearest neighbours of well-known abilities (centred cosine)", ""]
-    index = {text: i for i, text in enumerate(table.text)}
-    for card in CARDS:
-        rows = [index[t] for t in card_texts(card, paths) if t in index]
-        if not rows:
-            lines.append(f"*{card}: no encoded line*\n")
-            continue
-        for i in rows:
-            lines.append(f"## {card} — `{table.text.iloc[i][:120]}`")
-            lines.append(f"API {table.api.iloc[i]}, prose: {table.prose.iloc[i][:100]}\n")
-            sims = U @ U[i]
-            sims[i] = -np.inf
-            lines += [md_table(
-                ["cosine", "card", "API", "prose"],
-                [[f"{sims[j]:.3f}", table.card.iloc[j], table.api.iloc[j],
-                  (table.prose.iloc[j] or table.text.iloc[j])[:100]]
-                 for j in np.argsort(sims)[::-1][:8]], "rlll"), ""]
-    (paths.out / "neighbours.md").write_text("\n".join(lines), encoding="utf-8")
-
-    spaces = {
-        "full": full,
-        "residual": group_means_residual(full, table["api"]),
-    }
-    # The taxonomy row only where that baseline's cache exists (FR-072).
-    if has_taxonomy(table):
-        spaces["taxonomy"] = matrix(table, "e_tax")
-    nmi_rows = []
-    labels = {}
-    for name, E in spaces.items():
-        km = KMeans(n_clusters=K, n_init=4, random_state=SEED).fit(E)
-        labels[name] = km.labels_
-        nmi_rows.append({
-            "space": name,
-            "NMI with API type": normalized_mutual_info_score(table.api, km.labels_),
-            "NMI with line kind": normalized_mutual_info_score(table.line_kind, km.labels_),
-            "NMI with target type": normalized_mutual_info_score(table.target, km.labels_),
-        })
-        if name == "full":
-            centres = km.cluster_centers_
-    nmi = pd.DataFrame(nmi_rows)
-    out = ["# k-means clusters (k = 40)", "", "## Agreement with script categories",
-           "", "Normalized mutual information between the cluster labels and "
-           "each category.", ""]
-    out.append(to_markdown(nmi))
-    out += ["", "## Full-space clusters", ""]
-    label = labels["full"]
-    rows = []
-    for c in pd.Series(label).value_counts().index:
-        members = np.flatnonzero(label == c)
-        apis = table.api.iloc[members].value_counts(normalize=True).head(3)
-        dist = np.linalg.norm(full[members] - centres[c], axis=1)
-        near = members[np.argsort(dist)[:3]]
-        examples = " // ".join(
-            (table.prose.iloc[i] or table.text.iloc[i])[:70]
-            for i in near)
-        api_text = ", ".join(f"{a} {s:.0%}" for a, s in apis.items())
-        rows.append([c, len(members), api_text, examples])
-    out.append(md_table(["cluster", "texts", "top API types (share)",
-                         "texts nearest the centre"], rows, "rrll"))
-    (paths.out / "clusters.md").write_text("\n".join(out) + "\n", encoding="utf-8")
+    (paths.out / "neighbours.md").write_text(neighbours_report(table, full, paths),
+                                              encoding="utf-8")
+    fits = {name: KMeans(n_clusters=K, n_init=4, random_state=SEED).fit(E)
+            for name, E in embedding_spaces(table, full).items()}
+    nmi = pd.DataFrame([nmi_row(table, name, fit.labels_) for name, fit in fits.items()])
+    (paths.out / "clusters.md").write_text(clusters_report(table, full, nmi, fits["full"]),
+                                            encoding="utf-8")
     write_markdown(nmi, paths.out / "clusters_nmi.md", "Cluster / category agreement")
     print(nmi.to_string(index=False))
 
