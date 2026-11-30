@@ -15,11 +15,12 @@ placebo-edit family from ``probe_lib`` where the card supports one, and a
 universal line-order permutation (the converted format is a field list,
 so line order is a formatting convention, not meaning).
 
-Outputs ``output/encoder-probes/r1c_*.csv`` + ``r1c_summary.json``.
+Outputs ``r1c_*.csv`` + ``r1c_summary.json`` in ``--out-dir``.
 """
 
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 import zlib
@@ -31,6 +32,7 @@ from scipy.stats import mannwhitneyu
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
+from _lib.probe_run import run_probe  # noqa: E402
 from _lib.stats import bootstrap_ci  # noqa: E402
 
 GATE = pl.MANIFOLD_GATE
@@ -83,12 +85,18 @@ def line_shuffle(t: str, rng: np.random.Generator) -> str:
     return "\n".join(lines[i] for i in order)
 
 
-def main() -> None:
-    join = pl.load_frame(features=False, text=True)
+def main() -> int | None:
+    args = pl.probe_parser(__doc__, encoder=True).parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    paths = pl.EncoderPaths.from_args(args)
+    join = pl.load_frame(paths, features=False, text=True)
     texts = {i: "\n".join(cc.lines(t)) for i, t in enumerate(join["text"])}
 
     rng = np.random.default_rng(SEED)
-    freq = pl.subtype_frequencies()
+    freq = pl.subtype_frequencies(paths.cards_path, paths.subtype_cache)
 
     specs: list[pl.Variant] = []
     for family, fn in FAMILIES.items():
@@ -105,8 +113,8 @@ def main() -> None:
                 if variant is not None:
                     specs.append(pl.Variant(family, i, f"null_{key}", variant))
 
-    frame = pl.score_variants(specs, join)
-    frame.to_csv(pl.SCRATCH / "r1c_variants.csv", index=False)
+    frame = pl.score_variants(paths, specs, join)
+    frame.to_csv(paths.out_dir / "r1c_variants.csv", index=False)
 
     out: dict = {"label_sd_score_play": SD_SCORE_PLAY, "gate": GATE, "families": {}}
     for family in FAMILIES:
@@ -169,8 +177,8 @@ def main() -> None:
             }
         out["families"][family] = rec
 
-    pl.write_summary(out, "r1c_summary.json")
+    pl.write_summary(out, paths.out_dir / "r1c_summary.json")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

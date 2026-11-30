@@ -23,6 +23,7 @@ readouts are the fidelity probes' ``score_play`` (winnability) and
 
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 from dataclasses import dataclass
@@ -34,6 +35,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
+from _lib.probe_run import run_probe  # noqa: E402
 from _lib.stats import bootstrap_ci, wls  # noqa: E402
 
 SEED = 11
@@ -204,18 +206,18 @@ def _cost_classes(C: cc.CardCorpus) -> dict[str, np.ndarray]:
     }
 
 
-def _cost_sweep(C: cc.CardCorpus, rng: np.random.Generator) -> None:
+def _cost_sweep(paths: pl.EncoderPaths, C: cc.CardCorpus, rng: np.random.Generator) -> None:
     """(i) mana-cost sweep."""
     stripped, parsed = C.text, C.parsed_cost
     curves, deltas = [], []
     for cls, mask in _cost_classes(C).items():
         idx = _sample(mask, Pick(150, "sweep", cls), rng)
-        S = pl.score_texts([cc.set_cost(stripped[r], cc.fmt_cost(k, parsed[r][1]))
+        S = pl.score_texts(paths, [cc.set_cost(stripped[r], cc.fmt_cost(k, parsed[r][1]))
                             for r in idx for k in SWEEP_K]).reshape(len(idx), len(SWEEP_K))
         curves += curve_rows(cls, SWEEP_K, S)
         deltas += delta_rows(cls, SWEEP_K, S, np.array([parsed[r][0] for r in idx]))
-    pl.write_table(curves, "c10_cost_curves.csv")
-    pl.write_table(deltas, "c10_cost_deltas.csv")
+    pl.write_table(curves, paths.out_dir / "c10_cost_curves.csv")
+    pl.write_table(deltas, paths.out_dir / "c10_cost_deltas.csv")
 
 
 def _activation_groups(C: cc.CardCorpus, acts: ActivatedAbilities) -> dict[str, np.ndarray]:
@@ -226,7 +228,7 @@ def _activation_groups(C: cc.CardCorpus, acts: ActivatedAbilities) -> dict[str, 
     }
 
 
-def _activation_sweep(C: cc.CardCorpus, acts: ActivatedAbilities,
+def _activation_sweep(paths: pl.EncoderPaths, C: cc.CardCorpus, acts: ActivatedAbilities,
                       rng: np.random.Generator) -> None:
     """(ii) activation-cost sweep on creatures."""
     curves, deltas = [], []
@@ -234,11 +236,11 @@ def _activation_sweep(C: cc.CardCorpus, acts: ActivatedAbilities,
         idx = _sample(mask, Pick(150, "activation", cls), rng)
         texts = acts.texts(C.text, idx, lambda _g, pips, tap: [
             fmt_act_cost(k, pips, tap) for k in ACT_K])
-        S = pl.score_texts(texts).reshape(len(idx), len(ACT_K))
+        S = pl.score_texts(paths, texts).reshape(len(idx), len(ACT_K))
         curves += curve_rows(cls, ACT_K, S)
         deltas += delta_rows(cls, ACT_K, S, np.array([acts.cost[r][0] for r in idx]))
-    pl.write_table(curves, "c10_ability_curves.csv")
-    pl.write_table(deltas, "c10_ability_deltas.csv")
+    pl.write_table(curves, paths.out_dir / "c10_ability_curves.csv")
+    pl.write_table(deltas, paths.out_dir / "c10_ability_deltas.csv")
 
 
 def _drop_tap_arms(g: int, pips: str, _tap: bool) -> tuple[str, str]:
@@ -253,7 +255,7 @@ def _bare_tap_arms(_g: int, _pips: str, _tap: bool) -> tuple[str, str]:
     return "{T}", "{1}"
 
 
-def _tap_contrasts(C: cc.CardCorpus, acts: ActivatedAbilities,
+def _tap_contrasts(paths: pl.EncoderPaths, C: cc.CardCorpus, acts: ActivatedAbilities,
                    rng: np.random.Generator) -> None:
     """(iii) the {T} contrasts."""
     groups = _activation_groups(C, acts)
@@ -267,15 +269,15 @@ def _tap_contrasts(C: cc.CardCorpus, acts: ActivatedAbilities,
     tap_rows = []
     for label, mask, arms in specs:
         idx = _sample(mask, Pick(400, "tap", label), rng)
-        S = pl.score_texts(acts.texts(C.text, idx, arms)).reshape(len(idx), 2)
+        S = pl.score_texts(paths, acts.texts(C.text, idx, arms)).reshape(len(idx), 2)
         for head, M in (("score_play", S.sp), ("played_rate", S.pr)):
             tap_rows.append(pl.contrast_row(
                 pl.ArmDelta(M[:, 1] - M[:, 0], off=S.off),
                 lead={"contrast": label, "head": head}))
-    pl.write_table(tap_rows, "c10_tap_contrasts.csv")
+    pl.write_table(tap_rows, paths.out_dir / "c10_tap_contrasts.csv")
 
 
-def _label_families(j: pd.DataFrame, C: cc.CardCorpus) -> None:
+def _label_families(paths: pl.EncoderPaths, j: pd.DataFrame, C: cc.CardCorpus) -> None:
     """(iv) label-side same-text families."""
     parsed = C.parsed_cost
     key = ["\n".join(ln for ln in cc.lines(s) if not ln.startswith("mana cost:"))
@@ -298,19 +300,25 @@ def _label_families(j: pd.DataFrame, C: cc.CardCorpus) -> None:
             ("noncreature families", fam[~fam["is_crea"]], ["key"]),
             ("same pips, generic differs", fam, ["key", "pips"])):
         fam_rows += [{"families": label, **row} for row in family_slope(sub, gcols)]
-    pl.write_table(fam_rows, "c10_label_families.csv")
+    pl.write_table(fam_rows, paths.out_dir / "c10_label_families.csv")
 
 
-def main() -> None:
-    j = pl.load_frame(text=True)
+def main() -> int | None:
+    args = pl.probe_parser(__doc__, encoder=True).parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    paths = pl.EncoderPaths.from_args(args)
+    j = pl.load_frame(paths, text=True)
     C = cc.CardCorpus.of(j)
     rng = np.random.default_rng(SEED)
-    _cost_sweep(C, rng)
+    _cost_sweep(paths, C, rng)
     acts = ActivatedAbilities.of(C.text)
-    _activation_sweep(C, acts, rng)
-    _tap_contrasts(C, acts, rng)
-    _label_families(j, C)
+    _activation_sweep(paths, C, acts, rng)
+    _tap_contrasts(paths, C, acts, rng)
+    _label_families(paths, j, C)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

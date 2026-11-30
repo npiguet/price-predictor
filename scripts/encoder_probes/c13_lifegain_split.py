@@ -11,6 +11,7 @@ for each, so the c3 arm can be compared against its actual reference.
 
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 from pathlib import Path
@@ -20,13 +21,20 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
+from _lib.probe_run import run_probe  # noqa: E402
 from c7_labelside import effect, spell_controls, with_predictions  # noqa: E402
 
 SOLE_RE = re.compile(r"spell\[1\]: (?:you gain|target player gains) \d+ life\.")
 
 
-def main() -> None:
-    j = with_predictions(pl.load_frame(text=True))
+def main() -> int | None:
+    args = pl.probe_parser(__doc__).parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    paths = pl.EncoderPaths.from_args(args)
+    j = with_predictions(paths, pl.load_frame(paths, text=True))
 
     spells = j[pl.flag(j, "is_instant") | pl.flag(j, "is_sorcery")].reset_index(drop=True)
 
@@ -58,8 +66,8 @@ def main() -> None:
             "raw_mean_pred": float(np.average(
                 np.nan_to_num(spells["pred_sp"]), weights=w)) if w.sum() else np.nan,
         })
-    pl.write_table(rows, "c13_lifegain_split.csv")
+    pl.write_table(rows, paths.out_dir / "c13_lifegain_split.csv")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

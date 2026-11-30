@@ -14,6 +14,7 @@ field-label words themselves).
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from collections import Counter
@@ -26,6 +27,7 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
+from _lib.probe_run import run_probe  # noqa: E402
 
 N_CARDS = 320
 BUCKETS = ("cost", "types", "pt", "keyword", "body", "label")
@@ -108,8 +110,14 @@ def pool_attention(runner: pl.EncoderRunner, texts: list[str]):
     return torch.stack(attns, dim=1).cpu().numpy(), torch.cat(outs, -1).cpu().numpy()
 
 
-def main() -> None:
-    join = pl.load_frame(text=True)
+def main() -> int | None:
+    args = pl.probe_parser(__doc__, encoder=True).parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    paths = pl.EncoderPaths.from_args(args)
+    join = pl.load_frame(paths, text=True)
     rng = np.random.default_rng(42)
     # A deliberately mixed sample: creatures, spells, lands, other permanents.
     strata = {
@@ -127,7 +135,7 @@ def main() -> None:
         picks.extend(rng.choice(idx, size=min(per, len(idx)), replace=False))
     picks = sorted(set(picks))
 
-    runner = pl.EncoderRunner()
+    runner = pl.EncoderRunner(*paths.encoder())
     tok = runner.tokenizer
     texts, buckets, kinds, names = [], [], [], []
     kind_of = {i: k for k, m in strata.items() for i in np.flatnonzero(m)}
@@ -182,7 +190,7 @@ def main() -> None:
     share = pd.DataFrame(mass / n, columns=list(BUCKETS))
     share.insert(0, "query", range(n_q))
     share.loc[len(share)] = ["token-share", *(counts / n)]
-    share.to_csv(pl.SCRATCH / "q2_bucket_share.csv", index=False)
+    share.to_csv(paths.out_dir / "q2_bucket_share.csv", index=False)
 
     ent_tab = pd.DataFrame({
         "query": range(n_q),
@@ -190,7 +198,7 @@ def main() -> None:
         "mean_entropy_norm": [float(np.mean(e)) for e in ent_norm],
         "mean_top1_mass": [float(np.mean(t)) for t in top1],
     })
-    ent_tab.to_csv(pl.SCRATCH / "q2_entropy.csv", index=False)
+    ent_tab.to_csv(paths.out_dir / "q2_entropy.csv", index=False)
 
     # Per-query token preference: mean attention weight a token receives,
     # relative to the uniform share it would get by chance.
@@ -204,7 +212,7 @@ def main() -> None:
         best = sorted(lift.items(), key=lambda kv: -kv[1])[:12]
         rows.append({"query": k, "top_tokens": ", ".join(
             f"{t}({v:.3f})" for t, v in best)})
-    pd.DataFrame(rows).to_csv(pl.SCRATCH / "q2_top_tokens.csv", index=False)
+    pd.DataFrame(rows).to_csv(paths.out_dir / "q2_top_tokens.csv", index=False)
 
     # Query-to-query similarity of the attention distribution, per card.
     cross = np.zeros((n_q, n_q))
@@ -214,9 +222,9 @@ def main() -> None:
         a = a / a.sum(axis=1, keepdims=True)
         cross += np.corrcoef(a)
     cross /= n
-    pd.DataFrame(cross).to_csv(pl.SCRATCH / "q2_query_corr.csv", index=False)
+    pd.DataFrame(cross).to_csv(paths.out_dir / "q2_query_corr.csv", index=False)
 
-    pd.DataFrame(per_card_rows).to_csv(pl.SCRATCH / "q2_per_card.csv", index=False)
+    pd.DataFrame(per_card_rows).to_csv(paths.out_dir / "q2_per_card.csv", index=False)
     summary = {
         "n_cards": n,
         "mean_tokens": float(np.mean([len(b) for b in buckets])),
@@ -225,7 +233,7 @@ def main() -> None:
         "query_attn_corr_offdiag_min": float(cross[np.triu_indices(n_q, 1)].min()),
         "replay_max_abs_diff": float(np.abs(pooled - cached).max()),
     }
-    with open(pl.SCRATCH / "q2_summary.json", "w", encoding="utf-8") as f:
+    with open(paths.out_dir / "q2_summary.json", "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2)
     print(share.round(4).to_string(index=False))
     print(ent_tab.round(4).to_string(index=False))
@@ -233,4 +241,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import argparse
 import json
+import sys
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import probe_lib as pl
 import s_common as S
 from _lib.jsonio import write_json
+from _lib.probe_run import run_probe
 from _lib.stats import wcorr, wls
 
 HEADS = ("score_play", "played_rate")
@@ -153,11 +157,11 @@ def blacklist(fr: S.ProbeFrame, resid: dict, base: np.ndarray) -> list[list]:
     return rows
 
 
-def neighbourhood(fr: S.ProbeFrame, resid: dict, n_in: np.ndarray) -> dict:
+def neighbourhood(fr: S.ProbeFrame, resid: dict, n_in: np.ndarray, out_dir: Path) -> dict:
     """Is the residual pulled toward the embedding neighbourhood's labels?
-    Saves the k=10 neighbour table ``s_r17b.py`` reuses."""
+    Saves the k=10 neighbour table ``s_r17b.py`` reuses into ``out_dir``."""
     nb_idx = S.top_k_cosine(fr.emb / np.linalg.norm(fr.emb, axis=1, keepdims=True), 10)
-    np.save(S.OUT / "s_r17_neighbours.npy", nb_idx)
+    np.save(out_dir / "s_r17_neighbours.npy", nb_idx)
 
     rare = {c: fr.num(c, 0) > 0 for c in S.flag_columns(fr.join)}
     rare = {c: v for c, v in rare.items() if 20 <= v.sum() < 200}
@@ -197,8 +201,13 @@ def neighbourhood(fr: S.ProbeFrame, resid: dict, n_in: np.ndarray) -> dict:
             "r17_neighbourhood": rows, "r17_rare_class_rows": rows_rc}
 
 
-def main() -> None:
-    fr = S.ProbeFrame()
+def main() -> int | None:
+    args = pl.probe_parser(__doc__).parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    fr = S.ProbeFrame(pl.EncoderPaths.from_args(args))
     n_in = fr.num("n_in_deck")
     dec = pd.qcut(n_in, 10, labels=False, duplicates="drop")
     base = S.base_controls(fr.join)
@@ -206,15 +215,15 @@ def main() -> None:
 
     out = residual_sds(fr, resid)
     div = divergence_table(fr, resid, features(fr, n_in, dec), base)
-    div.to_pickle(S.OUT / "s_r17_divergence.pkl")
+    div.to_pickle(args.out_dir / "s_r17_divergence.pkl")
     out |= hits(div)
     out["r17_decile_profile"] = decile_profile(fr, resid, n_in, dec)
     out["r17_blacklist"] = blacklist(fr, resid, base)
-    out |= neighbourhood(fr, resid, n_in)
+    out |= neighbourhood(fr, resid, n_in, args.out_dir)
 
-    write_json(S.OUT / "s_r17.json", out, indent=1)
+    write_json(args.out_dir / "s_r17.json", out, indent=1)
     print(json.dumps(out, indent=1, default=float)[:12000])
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

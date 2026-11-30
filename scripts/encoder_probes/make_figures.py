@@ -1,14 +1,16 @@
 """Render the figures embedded in experiments/2026-08-28-encoder-preferences.md.
 
-Reads the staged probe outputs in ``output/encoder-probes/`` (regenerate them
-with the probe scripts if absent) and writes ``2026-08-28-encoder-*.png`` /
-``.svg`` into ``experiments/images/``. Requires matplotlib.
+Reads the probe outputs in ``--probes-dir`` (the run directory the encoder
+probes wrote) and writes ``2026-08-28-encoder-*.png`` / ``.svg`` into
+``--images-dir`` (``experiments/images/`` for the record). Requires matplotlib.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -18,15 +20,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import probe_lib as pl  # noqa: E402
 from _lib.style import BLUE, GRAY, ORANGE, RED, figure_saver, plt, use_probe_style  # noqa: E402
 
-OUT = pl.SCRATCH
+PREFIX = "2026-08-28-encoder"
 LABEL_SD = pl.SD["score_play"]
 
-use_probe_style()
-save = figure_saver("2026-08-28-encoder")
 
-
-def fig_channels():
-    ch = pd.read_csv(OUT / "l_channels.csv")
+def fig_channels(probes: Path, save: Callable) -> None:
+    ch = pd.read_csv(probes / "l_channels.csv")
     names = {
         "creature (vs noncreature)": "creature",
         "combat trick (instant +N/+N eot)": "combat trick",
@@ -67,9 +66,9 @@ def fig_channels():
     save(fig, "channels")
 
 
-def fig_memorization():
-    r2 = json.load(open(OUT / "r2ab_summary.json"))["score_play"]
-    agg = pd.read_csv(OUT / "r1a_shuffle_r2_agg.csv")
+def fig_memorization(probes: Path, save: Callable) -> None:
+    r2 = json.load(open(probes / "r2ab_summary.json"))["score_play"]
+    agg = pd.read_csv(probes / "r1a_shuffle_r2_agg.csv")
     lines_destroyed = float(agg.loc[(agg["condition"] == "line_order")
                                     & (agg["head"] == "score_play"), "train_r2"].iloc[0])
     bars = [
@@ -93,8 +92,8 @@ def fig_memorization():
     save(fig, "memorization")
 
 
-def fig_shuffle():
-    surv = pd.read_csv(OUT / "r1a_survival_table.csv", index_col=0)
+def fig_shuffle(probes: Path, save: Callable) -> None:
+    surv = pd.read_csv(probes / "r1a_survival_table.csv", index_col=0)
     conds = ["none", "line_order", "within_line", "full"]
     cond_labels = ["intact text", "lines permuted", "words shuffled\nwithin lines",
                    "all words shuffled"]
@@ -119,9 +118,9 @@ def fig_shuffle():
     save(fig, "shuffle")
 
 
-def fig_keywords():
-    scale = pd.read_csv(OUT / "c1_scale.csv").set_index("keyword")
-    van = pd.read_csv(OUT / "c8_kw_vanilla.csv").set_index("keyword")
+def fig_keywords(probes: Path, save: Callable) -> None:
+    scale = pd.read_csv(probes / "c1_scale.csv").set_index("keyword")
+    van = pd.read_csv(probes / "c8_kw_vanilla.csv").set_index("keyword")
     kws = scale.index.tolist()
     kws.sort(key=lambda k: -scale.loc[k, "value_sp"])
     y = np.arange(len(kws))[::-1]
@@ -165,8 +164,8 @@ _SPELL_SHORT = [
 ]
 
 
-def fig_spells():
-    df = pd.read_csv(OUT / "c3_spell_ladder.csv").sort_values("value_sp")
+def fig_spells(probes: Path, save: Callable) -> None:
+    df = pd.read_csv(probes / "c3_spell_ladder.csv").sort_values("value_sp")
 
     def short(e):
         return next((s for frag, s in _SPELL_SHORT if frag in e), e[:28])
@@ -187,8 +186,8 @@ def fig_spells():
     save(fig, "spells")
 
 
-def fig_decode():
-    df = pd.read_csv(OUT / "q3_decodability.csv")
+def fig_decode(probes: Path, save: Callable) -> None:
+    df = pd.read_csv(probes / "q3_decodability.csv")
     r2 = df[df["kind"] == "R2"].sort_values("val_r2")
     auc = df[df["kind"] == "AUC"].sort_values("auc")
     heads = [("score_play", 0.370), ("cast_lift", 0.469), ("played_rate", 0.608)]
@@ -226,8 +225,8 @@ def fig_decode():
     save(fig, "decode")
 
 
-def fig_pairs():
-    df = (pd.read_csv(OUT / "c9_kw_pairs.csv")
+def fig_pairs(probes: Path, save: Callable) -> None:
+    df = (pd.read_csv(probes / "c9_kw_pairs.csv")
             .sort_values("interaction_centered_sd"))
     dt = df[(df["kw_a"] == "deathtouch") & (df["kw_b"] == "trample")]
     take = pd.concat([df.head(8), dt, df.tail(8)])
@@ -250,9 +249,9 @@ def fig_pairs():
     save(fig, "pairs")
 
 
-def fig_integers():
-    nn = pd.read_csv(OUT / "c2_nn_sweep.csv")
-    pw = pd.read_csv(OUT / "q3_power_ladder.csv")
+def fig_integers(probes: Path, save: Callable) -> None:
+    nn = pd.read_csv(probes / "c2_nn_sweep.csv")
+    pw = pd.read_csv(probes / "q3_power_ladder.csv")
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.6, 3.4))
     ax1.fill_between(nn["N"], nn["ci_lo"], nn["ci_hi"], color=BLUE, alpha=0.18)
@@ -276,9 +275,9 @@ def fig_integers():
     save(fig, "integers")
 
 
-def fig_cost():
-    dl = pd.read_csv(OUT / "c10_cost_deltas.csv")
-    ad = pd.read_csv(OUT / "c10_ability_deltas.csv")
+def fig_cost(probes: Path, save: Callable) -> None:
+    dl = pd.read_csv(probes / "c10_cost_deltas.csv")
+    ad = pd.read_csv(probes / "c10_ability_deltas.csv")
 
     # one combined activation-cost series (the two cost shapes behave alike)
     act = []
@@ -319,8 +318,8 @@ def fig_cost():
     save(fig, "cost")
 
 
-def fig_pip_ladder():
-    df = pd.read_csv(OUT / "c11_pip_ladder.csv")
+def fig_pip_ladder(probes: Path, save: Callable) -> None:
+    df = pd.read_csv(probes / "c11_pip_ladder.csv")
     classes = [("vanilla creature", BLUE), ("creature with text", ORANGE),
                ("noncreature spell", RED), ("other permanent", GRAY)]
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.2, 3.6), sharex=True)
@@ -363,8 +362,8 @@ def _hue_scale():
     return ListedColormap([colorsys.hsv_to_rgb(h, 0.45, 0.88) for h in hues])
 
 
-def fig_on_curve():
-    table = pd.read_csv(OUT / "c12_best_mv.csv", index_col="power")
+def fig_on_curve(probes: Path, save: Callable) -> None:
+    table = pd.read_csv(probes / "c12_best_mv.csv", index_col="power")
     powers, toughs = list(table.index), list(table.columns)
     best = table.to_numpy(float)
     fig, ax = plt.subplots(figsize=(4.4, 4.0))
@@ -387,15 +386,25 @@ def fig_on_curve():
     save(fig, "on-curve")
 
 
+FIGURES = [
+    fig_channels, fig_memorization, fig_shuffle, fig_keywords, fig_pairs, fig_spells, fig_decode,
+    fig_integers, fig_cost, fig_pip_ladder, fig_on_curve,
+]
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--probes-dir", type=Path, required=True,
+                    help="The run directory the encoder probes wrote their outputs to.")
+    ap.add_argument("--images-dir", type=Path, required=True,
+                    help="Where the figures go (experiments/images/ for the record).")
+    args = ap.parse_args()
+    use_probe_style()
+    save = figure_saver(PREFIX, args.images_dir)
+    for draw in FIGURES:
+        draw(args.probes_dir, save)
+    print("done ->", args.images_dir)
+
+
 if __name__ == "__main__":
-    fig_channels()
-    fig_memorization()
-    fig_shuffle()
-    fig_keywords()
-    fig_pairs()
-    fig_spells()
-    fig_decode()
-    fig_integers()
-    fig_cost()
-    fig_pip_ladder()
-    fig_on_curve()
+    main()

@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import argparse
 import json
+import sys
 from dataclasses import dataclass
 
 import numpy as np
 import probe_lib as pl
 import s_common as S
 from _lib.jsonio import write_json
+from _lib.probe_run import run_probe
 from _lib.stats import participation_ratio, pearson_fisher_se, wcorr, wls
 
 NOISE_SD = 0.0408  # l_report f: the play-draw difference's noise SD
@@ -177,8 +180,13 @@ def difference_correlates(fr: S.ProbeFrame, diff_lab: np.ndarray, w_both: np.nda
     return out
 
 
-def main() -> None:
-    fr = S.ProbeFrame()
+def main() -> int | None:
+    args = pl.probe_parser(__doc__).parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    fr = S.ProbeFrame(pl.EncoderPaths.from_args(args))
     play, draw = fr.label("score_play"), fr.label("score_draw")
     w_both = np.minimum(play.w, draw.w)
     n_in = fr.num("n_in_deck")
@@ -190,9 +198,9 @@ def main() -> None:
     out |= ridge_on_difference(fr, DifferenceLabel(diff_lab, w_both, n_in), play)
     out |= difference_correlates(fr, diff_lab, w_both, n_in)
 
-    write_json(S.OUT / "s_r3.json", out, indent=1)
+    write_json(args.out_dir / "s_r3.json", out, indent=1)
     print(json.dumps(out, indent=1, default=float))
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

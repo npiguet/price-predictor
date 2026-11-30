@@ -7,14 +7,11 @@ from collections import Counter
 from pathlib import Path
 
 from c_common import ABILITY_PREFIXES, subtypes
-from probe_paths import CARDS_PATH, SCRATCH
 
 
-def subtype_frequencies(
-    cards_path: Path = CARDS_PATH, *, cache: Path | None = None,
-) -> Counter:
-    """Corpus frequency of every creature subtype seen on a ``types:`` line."""
-    cache = cache or (SCRATCH / "subtype_freq.pkl")
+def subtype_frequencies(cards_path: Path, cache: Path) -> Counter:
+    """Corpus frequency of every creature subtype seen on a ``types:`` line,
+    cached in ``cache`` (read back when it exists)."""
     if cache.exists():
         with open(cache, "rb") as f:
             return pickle.load(f)
@@ -46,7 +43,7 @@ def _same_frequency_subtype(subtype: str, freq: Counter, exclude: set[str]) -> s
     return best
 
 
-def placebo_edits(text: str, freq: Counter | None = None) -> dict[str, str | None]:
+def placebo_edits(text: str, freq: Counter) -> dict[str, str | None]:
     """Meaning-preserving edits of one converted card's text.
 
     Three families, each ``None`` when the card cannot support it:
@@ -59,10 +56,9 @@ def placebo_edits(text: str, freq: Counter | None = None) -> dict[str, str | Non
     * ``swap_ability_lines`` — exchange two ability lines of different
       kinds (the strongest test of the bag-of-words null).
 
-    Their probe-prediction shifts are the null distribution any real
-    counterfactual edit has to clear.
+    ``freq`` is :func:`subtype_frequencies`. Their probe-prediction shifts are
+    the null distribution any real counterfactual edit has to clear.
     """
-    freq = subtype_frequencies() if freq is None else freq
     lines = text.splitlines()
     out: dict[str, str | None] = {
         "swap_static": None, "subtype_swap": None, "swap_ability_lines": None,

@@ -12,11 +12,12 @@ R2b characterises the 171 identical-text equivalence classes against the
 corpus (mana value, type mix, line count) so the ≤0.515 text-explainable
 bound can be quoted with its representativeness caveat.
 
-Outputs ``output/encoder-probes/r2a_*.csv`` + ``r2ab_summary.json``.
+Outputs ``r2a_*.csv`` + ``r2ab_summary.json`` in ``--out-dir``.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -27,6 +28,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
+from _lib.probe_run import run_probe  # noqa: E402
 from probe_lib import _r2 as wr2  # noqa: E402
 
 HEADS = ("score_play", "score_draw", "played_rate", "cast_lift")
@@ -54,8 +56,16 @@ def resid_sd(y, pred, w):
     return float(np.sqrt((w * (y - pred) ** 2).sum() / w.sum()))
 
 
-def main() -> None:
-    join = pl.load_frame(text=True)
+def main() -> int | None:
+    ap = pl.probe_parser(__doc__)
+    pl.add_encoder_arguments(ap, checkpoint=False)
+    args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    paths = pl.EncoderPaths.from_args(args)
+    join = pl.load_frame(paths, text=True)
     emb = pl.load_embedding_matrix(list(join["name"]), join)
 
     is_train = (join["split"] == "train").to_numpy()
@@ -73,8 +83,8 @@ def main() -> None:
     edges[0], edges[-1] = -np.inf, np.inf
     decile = np.clip(np.digitize(n_in_deck, edges[1:-1]), 0, N_DECILES - 1)
 
-    honest = pl.load_probes("honest", True)
-    fidelity = pl.load_probes("fidelity", True)
+    honest = pl.load_probes("honest", True, paths.out_dir)
+    fidelity = pl.load_probes("fidelity", True, paths.out_dir)
 
     rows: list[dict] = []
     summary: dict = {"n_fit_half": int(half.sum()),
@@ -138,10 +148,10 @@ def main() -> None:
             rows.append(rec)
 
     dec = pd.DataFrame(rows)
-    dec.to_csv(pl.SCRATCH / "r2a_decile_r2.csv", index=False)
+    dec.to_csv(paths.out_dir / "r2a_decile_r2.csv", index=False)
 
     # R2b: are the equivalence classes representative?
-    classes = pl.equivalence_classes(join)
+    classes = pl.equivalence_classes(join, args.vocab_path)
     member_names = {n for c in classes for n in c["names"]}
 
     def card_stats(text: str) -> dict:
@@ -163,12 +173,12 @@ def main() -> None:
     rep = stats.groupby("in_class")[cols].mean().T
     rep.columns = ["corpus", "class_members"]
     rep["diff"] = rep["class_members"] - rep["corpus"]
-    rep.to_csv(pl.SCRATCH / "r2b_class_representativeness.csv")
+    rep.to_csv(paths.out_dir / "r2b_class_representativeness.csv")
 
     rar = (stats.groupby("in_class")["rarity"].value_counts(normalize=True)
            .unstack(0).fillna(0.0))
     rar.columns = ["corpus", "class_members"]
-    rar.to_csv(pl.SCRATCH / "r2b_class_rarity.csv")
+    rar.to_csv(paths.out_dir / "r2b_class_rarity.csv")
 
     var0 = pl.variance_decomposition(classes, join)
     var800 = pl.variance_decomposition(classes, join, min_n=800)
@@ -181,7 +191,7 @@ def main() -> None:
         "rarity_mix": rar.to_dict(),
     }
 
-    with open(pl.SCRATCH / "r2ab_summary.json", "w") as f:
+    with open(paths.out_dir / "r2ab_summary.json", "w") as f:
         json.dump(summary, f, indent=2, default=float)
 
     print(json.dumps({h: summary[h] for h in HEADS}, indent=2, default=float))
@@ -192,4 +202,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

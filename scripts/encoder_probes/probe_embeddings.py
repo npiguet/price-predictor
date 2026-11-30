@@ -8,15 +8,11 @@ from typing import Sequence
 import numpy as np
 import pandas as pd
 from probe_encoder import TEXT_DIM
-from probe_join import build_join
-from probe_paths import CARDS_PATH, SCRATCH
 
 
-def load_embedding_matrix(
-    names: Sequence[str], join: pd.DataFrame | None = None,
-) -> np.ndarray:
-    """``(len(names), 512)`` float32 text vectors from the ``.npz`` cache."""
-    join = build_join() if join is None else join
+def load_embedding_matrix(names: Sequence[str], join: pd.DataFrame) -> np.ndarray:
+    """``(len(names), 512)`` float32 text vectors from the ``.npz`` cache, located
+    through the ``join`` table's ``npz_path``."""
     by_name = dict(zip(join["name"], join["npz_path"]))
     out = np.empty((len(names), TEXT_DIM), dtype=np.float32)
     for i, name in enumerate(names):
@@ -28,13 +24,11 @@ def load_embedding_matrix(
     return out
 
 
-CORPUS_MATRIX = SCRATCH / "corpus_embeddings.npz"
-
-
 def corpus_embedding_matrix(
-    *, force: bool = False, cards_path: Path = CARDS_PATH,
+    cards_path: Path, cache: Path, *, force: bool = False,
 ) -> tuple[list[str], np.ndarray]:
-    """Every cached ``.npz`` in the corpus → ``(keys, (N, 512))``.
+    """Every cached ``.npz`` in the corpus → ``(keys, (N, 512))``, cached in
+    ``cache`` (read back unless ``force``).
 
     A key is the extension-less path relative to the cards folder, e.g.
     ``s/serra_angel`` — join it against a row's ``txt_path`` with
@@ -42,8 +36,8 @@ def corpus_embedding_matrix(
     :func:`manifold_distance`: all 32,606 converted cards, not just the
     ~28k carrying winnability labels.
     """
-    if CORPUS_MATRIX.exists() and not force:
-        with np.load(CORPUS_MATRIX, allow_pickle=False) as f:
+    if cache.exists() and not force:
+        with np.load(cache, allow_pickle=False) as f:
             return list(f["names"]), f["matrix"]
     paths = sorted(cards_path.rglob("*.npz"))
     matrix = np.empty((len(paths), TEXT_DIM), dtype=np.float32)
@@ -52,11 +46,11 @@ def corpus_embedding_matrix(
         with np.load(path) as f:
             matrix[i] = f["embedding"][:TEXT_DIM]
         names.append(corpus_key(path, cards_path))
-    np.savez_compressed(CORPUS_MATRIX, names=np.array(names), matrix=matrix)
+    np.savez_compressed(cache, names=np.array(names), matrix=matrix)
     return names, matrix
 
 
-def corpus_key(path: Path | str, cards_path: Path = CARDS_PATH) -> str:
+def corpus_key(path: Path | str, cards_path: Path) -> str:
     """Extension-less corpus-relative key of a card file (``s/serra_angel``)."""
     rel = Path(path).resolve().relative_to(cards_path.resolve())
     return rel.with_suffix("").as_posix()
@@ -71,14 +65,15 @@ def _normalize(matrix: np.ndarray) -> np.ndarray:
 
 def manifold_distance(
     embeddings: np.ndarray,
-    reference: np.ndarray | None = None,
+    reference: np.ndarray,
     *,
     self_rows: np.ndarray | None = None,
     chunk: int = 512,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Cosine distance from each row to its nearest real-card embedding.
 
-    ``reference`` defaults to the full 512-dim corpus cache. ``self_rows``
+    ``reference`` is the real-card cloud (the full 512-dim corpus cache,
+    :func:`corpus_embedding_matrix`). ``self_rows``
     gives, per input row, the reference index to exclude (use it when the
     inputs *are* real cards, so the nearest neighbour is not the card
     itself). Returns ``(distance, nearest_index)``.
@@ -87,8 +82,6 @@ def manifold_distance(
     has left the manifold: whatever the probe reads off it is an
     extrapolation, not a counterfactual.
     """
-    if reference is None:
-        _, reference = corpus_embedding_matrix()
     ref = _normalize(np.asarray(reference, dtype=np.float32))
     query = _normalize(np.asarray(embeddings, dtype=np.float32))
     dist = np.empty(len(query), dtype=np.float32)

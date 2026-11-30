@@ -15,13 +15,16 @@ vector's noisy tail.
 
 from __future__ import annotations
 
+import argparse
 import json
+import sys
 
 import numpy as np
 import pandas as pd
 import probe_lib as pl
 import s_common as S
 from _lib.jsonio import write_json
+from _lib.probe_run import run_probe
 from _lib.stats import wls
 
 SD_PLAYED = pl.SD["played_rate"]
@@ -204,8 +207,13 @@ def deficit_errors(fr: S.ProbeFrame, rate: pl.Label, classes: dict,
     return rows
 
 
-def main() -> None:
-    fr = S.ProbeFrame()
+def main() -> int | None:
+    args = pl.probe_parser(__doc__).parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    fr = S.ProbeFrame(pl.EncoderPaths.from_args(args))
     rate = fr.label("played_rate")
     mv = fr.num("mv", 0)
     classes = S.hostile_classes(fr.join)
@@ -215,16 +223,16 @@ def main() -> None:
     out: dict = {"a_nested_r2": cost_share(fr, rate, mv)}
     out |= hostility(fr, rate, classes, cell, dirs)
     out |= direction_loadings(fr, rate)
-    write_json(S.OUT / "s_r8.json", out, indent=1)
+    write_json(args.out_dir / "s_r8.json", out, indent=1)
     print(json.dumps(out, indent=1, default=float))
 
     robust = direction_reliability(fr, classes, cell, dirs)
-    write_json(S.OUT / "s_r8b.json", robust, indent=1)
+    write_json(args.out_dir / "s_r8b.json", robust, indent=1)
     print(json.dumps(robust, indent=1, default=float))
 
-    write_json(S.OUT / "s_r8c.json",
+    write_json(args.out_dir / "s_r8c.json",
                {"matched_deficits_with_se": deficit_errors(fr, rate, classes, cell)}, indent=1)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

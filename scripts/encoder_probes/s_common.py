@@ -2,7 +2,7 @@
 
 Never loads the encoder and never touches the GPU: everything here reads the
 cached ``.npz`` embeddings and the fitted ridge probes that ``p0_build`` left
-in ``output/encoder-probes/``.
+in the run directory (``--out-dir``).
 """
 
 from __future__ import annotations
@@ -16,8 +16,6 @@ import probe_lib as pl
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.linear_model import LogisticRegression
 
-OUT = pl.SCRATCH
-
 COLORS = tuple("WUBRG")
 ALLIED = {frozenset(p) for p in (("W", "U"), ("U", "B"), ("B", "R"), ("R", "G"), ("G", "W"))}
 ENEMY = {frozenset(p) for p in (("W", "B"), ("U", "R"), ("B", "G"), ("R", "W"), ("G", "U"))}
@@ -28,11 +26,11 @@ class ProbeFrame:
     merged, with ``text`` if asked), the row-aligned ``emb``, both weighted
     probe sets with their predictions, and the encoder's split masks."""
 
-    def __init__(self, text: bool = False) -> None:
-        self.join = pl.load_frame(text=text)
+    def __init__(self, paths: pl.EncoderPaths, text: bool = False) -> None:
+        self.join = pl.load_frame(paths, text=text)
         self.emb = pl.load_embedding_matrix(list(self.join["name"]), self.join)
-        self.pf = pl.load_probes("fidelity", True)
-        self.ph = pl.load_probes("honest", True)
+        self.pf = pl.load_probes("fidelity", True, paths.out_dir)
+        self.ph = pl.load_probes("honest", True, paths.out_dir)
         self.val = (self.join["split"] == "val").to_numpy()
         self.train = (self.join["split"] == "train").to_numpy()
 

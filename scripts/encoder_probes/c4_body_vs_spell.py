@@ -15,6 +15,7 @@ table plus the grounding feature flags.
 
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -23,6 +24,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import probe_lib as pl  # noqa: E402
+from _lib.probe_run import run_probe  # noqa: E402
 from _lib.stats import bootstrap_ci  # noqa: E402
 from c7_labelside import with_predictions  # noqa: E402
 
@@ -66,9 +68,15 @@ def shell(kind: str, cost: str, effect: str) -> str:
     raise ValueError(kind)
 
 
-def main() -> None:
-    j = pl.load_frame()
-    keys = pl.reference_cloud()[0]
+def main() -> int | None:
+    args = pl.probe_parser(__doc__, encoder=True).parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    paths = pl.EncoderPaths.from_args(args)
+    j = pl.load_frame(paths)
+    keys = pl.reference_cloud(paths)[0]
     out: dict = {}
 
     kinds = ["sorcery", "instant", "creature_etb", "creature_bare"]
@@ -80,13 +88,13 @@ def main() -> None:
                 texts.append(shell(kind, cost, effect))
                 meta.append({"generic": gen, "effect": effect,
                              "colour": colour, "kind": kind})
-    shells = pl.score_texts(texts)
+    shells = pl.score_texts(paths, texts)
     m = pd.DataFrame(meta)
     m["score_play"] = shells.sp
     m["played_rate"] = shells.pr
     m["dist"] = shells.dist
     m["nearest"] = [keys[i] for i in shells.nearest]
-    m.to_csv(pl.SCRATCH / "c4_shells.csv", index=False)
+    m.to_csv(paths.out_dir / "c4_shells.csv", index=False)
 
     piv = m.pivot_table(index=["generic", "effect"], columns="kind",
                         values="score_play")
@@ -113,14 +121,14 @@ def main() -> None:
                 "max_dist": float(piv_d.loc[(gen, effect)].max()),
             })
     bp = pd.DataFrame(rows)
-    bp.to_csv(pl.SCRATCH / "c4_body_premium.csv", index=False)
+    bp.to_csv(paths.out_dir / "c4_body_premium.csv", index=False)
 
     agg = bp.groupby("effect")[[
         "body_premium_etb_minus_sorcery", "effect_on_body_etb_minus_bare",
         "effect_on_spell_vs_control", "instant_minus_sorcery",
     ]].mean().reset_index().sort_values(
         "body_premium_etb_minus_sorcery", ascending=False)
-    pl.write_table(agg, "c4_body_premium_agg.csv")
+    pl.write_table(agg, paths.out_dir / "c4_body_premium_agg.csv")
 
     v = bp["body_premium_etb_minus_sorcery"].to_numpy()
     out["body_premium_mean_sd"] = float(v.mean())
@@ -153,17 +161,17 @@ def main() -> None:
         "enchantment rock {2}": ("mana cost: {2}\ntypes: enchantment\n"
                                  "activated[1]: {T}: add {C}."),
     }
-    rocks = pl.score_texts(list(rock_shells.values()))
+    rocks = pl.score_texts(paths, list(rock_shells.values()))
     pl.write_table(pd.DataFrame({
         "shell": list(rock_shells),
         "score_play_sd": rocks.sp,
         "played_rate_sd": rocks.pr,
         "dist": rocks.dist,
         "nearest": [keys[i] for i in rocks.nearest],
-    }), "c4_rock_dork.csv")
+    }), paths.out_dir / "c4_rock_dork.csv")
 
     # real-card class anchors, MV-matched
-    j = with_predictions(j)
+    j = with_predictions(paths, j)
     mv = pl.num(j, "mv")
 
     def f(c: str) -> np.ndarray:
@@ -193,10 +201,10 @@ def main() -> None:
                       "label_sp": float(sub["label_sp"].mean()),
                       "pred_pr": float(sub["pred_pr"].mean())})
     print(f"[anchors] MV {mv_lo}-{mv_hi}")
-    pl.write_table(crows, "c4_class_anchors.csv")
+    pl.write_table(crows, paths.out_dir / "c4_class_anchors.csv")
 
-    pl.write_summary(out, "c4_summary.json")
+    pl.write_summary(out, paths.out_dir / "c4_summary.json")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

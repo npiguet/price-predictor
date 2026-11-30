@@ -17,11 +17,12 @@ encoder's own text interface):
 * ``within_line``   — line order kept, words shuffled inside each line.
 * ``line_order``    — lines permuted, word order inside lines intact.
 
-Outputs ``output/encoder-probes/r1a_*.{csv,json}``.
+Outputs ``r1a_*.{csv,json}`` in ``--out-dir``.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -31,6 +32,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import probe_lib as pl  # noqa: E402
+from _lib.probe_run import run_probe  # noqa: E402
 
 SEEDS = (11, 23)
 CONDITIONS = ("full", "within_line", "line_order")
@@ -86,20 +88,26 @@ def cosine_shift(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return 1.0 - (an * bn).sum(axis=1)
 
 
-def main() -> None:
-    join = pl.load_frame(features=False, text=True)
+def main() -> int | None:
+    args = pl.probe_parser(__doc__, encoder=True).parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    paths = pl.EncoderPaths.from_args(args)
+    join = pl.load_frame(paths, features=False, text=True)
     print(f"joined primary cards: {len(join)}", flush=True)
 
     texts = list(join["text"])
     base_emb = pl.load_embedding_matrix(list(join["name"]), join)
 
-    fidelity = pl.fidelity_probes()
+    fidelity = pl.fidelity_probes(paths)
     base_pred = pl.predict_labels(base_emb, fidelity)
 
-    runner = pl.runner()
+    runner = pl.runner(paths)
     print(f"encoder on {runner.device}, max_seq_len={runner.max_seq_len}", flush=True)
 
-    _, corpus_ref = pl.reference_cloud()
+    _, corpus_ref = pl.reference_cloud(paths)
     sample_idx = np.random.default_rng(7).choice(len(join), 2000, replace=False)
 
     rows: list[dict] = []
@@ -149,8 +157,8 @@ def main() -> None:
               f"cos={cos.mean():.4f}", flush=True)
 
     df = pd.DataFrame(rows)
-    df.to_csv(pl.SCRATCH / "r1a_shuffle_r2.csv", index=False)
-    pd.DataFrame(pred_rows).to_csv(pl.SCRATCH / "r1a_shuffle_pred_shift.csv", index=False)
+    df.to_csv(paths.out_dir / "r1a_shuffle_r2.csv", index=False)
+    pd.DataFrame(pred_rows).to_csv(paths.out_dir / "r1a_shuffle_pred_shift.csv", index=False)
 
     agg = (df.groupby(["condition", "head"])
              .agg(val_r2=("val_r2", "mean"), train_r2=("train_r2", "mean"),
@@ -158,13 +166,13 @@ def main() -> None:
                   cos=("mean_cosine_shift", "mean"),
                   off_manifold=("frac_off_manifold", "mean"))
              .reset_index())
-    agg.to_csv(pl.SCRATCH / "r1a_shuffle_r2_agg.csv", index=False)
+    agg.to_csv(paths.out_dir / "r1a_shuffle_r2_agg.csv", index=False)
     print(agg.to_string(index=False))
 
-    with open(pl.SCRATCH / "r1a_meta.json", "w") as f:
+    with open(paths.out_dir / "r1a_meta.json", "w") as f:
         json.dump({"seeds": list(SEEDS), "conditions": ["none", *CONDITIONS],
                    "n_cards": int(len(join)), "batch": BATCH}, f, indent=2)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

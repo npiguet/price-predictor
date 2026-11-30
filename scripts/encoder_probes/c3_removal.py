@@ -12,6 +12,7 @@ aura (the first is ``enchant creature``).
 
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -21,6 +22,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
+from _lib.probe_run import run_probe  # noqa: E402
 
 TEMPLATES = [
     "destroy target creature.",
@@ -54,8 +56,14 @@ def second_static(text: str) -> int:
     return st[1] if len(st) >= 2 else -1
 
 
-def main() -> None:
-    j = pl.load_frame(text=True)
+def main() -> int | None:
+    args = pl.probe_parser(__doc__, encoder=True).parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    paths = pl.EncoderPaths.from_args(args)
+    j = pl.load_frame(paths, text=True)
     C = cc.CardCorpus.of(j)
     stripped = C.text
     is_inst = pl.flag(j, "is_instant")
@@ -69,7 +77,7 @@ def main() -> None:
                           & np.isfinite(mv) & (mv >= 1) & (mv <= 5), 200, rng)
     print(f"[C3] {len(base)} base spells, {len(TEMPLATES)} arms", flush=True)
 
-    L = pl.score_arms(base, TEMPLATES, lambda r, tmpl: cc.replace_in_line(
+    L = pl.score_arms(paths, base, TEMPLATES, lambda r, tmpl: cc.replace_in_line(
         stripped[r], sl[r], f"spell[1]: {tmpl}"))
     grand = L.sp.mean(axis=1)
     ref = TEMPLATES.index("destroy target creature.")
@@ -85,7 +93,7 @@ def main() -> None:
             "off_manifold": float(L.off[:, i].mean()),
         })
     tab = pd.DataFrame(rows).sort_values("value_sp", ascending=False)
-    pl.write_table(tab, "c3_spell_ladder.csv")
+    pl.write_table(tab, paths.out_dir / "c3_spell_ladder.csv")
 
     # instant vs sorcery split of the same ladder
     inst = is_inst[base]
@@ -98,7 +106,7 @@ def main() -> None:
                            "sorcery_n": int((~inst).sum()),
                            "sorcery_sp": float(c[~inst].mean())})
     pd.DataFrame(split_rows).to_csv(
-        pl.SCRATCH / "c3_ladder_by_type.csv", index=False)
+        paths.out_dir / "c3_ladder_by_type.csv", index=False)
 
     # auras
     ss = np.array([second_static(s) for s in stripped])
@@ -106,7 +114,7 @@ def main() -> None:
     abase = cc.sample_rows(pl.flag(j, "is_aura") & has_ench & (ss >= 0)
                            & (C.n_abilities <= 3), 200, rng)
     print(f"[C3] {len(abase)} base auras", flush=True)
-    AU = pl.score_arms(abase, AURA_TEMPLATES, lambda r, tmpl: cc.replace_in_line(
+    AU = pl.score_arms(paths, abase, AURA_TEMPLATES, lambda r, tmpl: cc.replace_in_line(
         stripped[r], ss[r], f"static: {tmpl}"))
     atab = pd.DataFrame(pl.contrasts(
         AU, pl.ContrastPlan(
@@ -114,13 +122,13 @@ def main() -> None:
             ref=AURA_TEMPLATES.index("enchanted creature gets +2/+2."), field="aura_text",
             style=pl.ContrastStyle(key="vs_plus2_sp", pr_key="vs_plus2_pr"))
     )).sort_values("vs_plus2_sp", ascending=False)
-    pl.write_table(atab, "c3_aura.csv")
+    pl.write_table(atab, paths.out_dir / "c3_aura.csv")
 
     out["ladder_spread_sd"] = float(tab["value_sp"].max() - tab["value_sp"].min())
     out["off_manifold_ladder"] = float(L.off.mean())
     out["off_manifold_aura"] = float(AU.off.mean())
-    pl.write_summary(out, "c3_summary.json")
+    pl.write_summary(out, paths.out_dir / "c3_summary.json")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

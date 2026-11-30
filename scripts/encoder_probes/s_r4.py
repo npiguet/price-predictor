@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import argparse
 import json
+import sys
 
 import numpy as np
 import probe_lib as pl
 import s_common as S
 from _lib.jsonio import write_json
+from _lib.probe_run import run_probe
 from _lib.stats import oof_predict, pearson_fisher_se, wcorr, wls
 from sklearn.linear_model import LinearRegression
 
@@ -116,8 +119,13 @@ def incremental_validity(fr: S.ProbeFrame, cast: pl.Label, sel: np.ndarray,
     return out
 
 
-def main() -> None:
-    fr = S.ProbeFrame()
+def main() -> int | None:
+    args = pl.probe_parser(__doc__).parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    fr = S.ProbeFrame(pl.EncoderPaths.from_args(args))
     mv = fr.num("mv", 0)
     pips = fr.num("pips_total", 0)
     cast = fr.label("cast_lift")
@@ -133,9 +141,9 @@ def main() -> None:
     }
     out |= incremental_validity(fr, cast, sel, mv, pips)
 
-    write_json(S.OUT / "s_r4.json", out, indent=1)
+    write_json(args.out_dir / "s_r4.json", out, indent=1)
     print(json.dumps(out, indent=1, default=float))
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

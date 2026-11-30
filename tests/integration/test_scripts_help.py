@@ -20,23 +20,7 @@ pytestmark = pytest.mark.integration
 REPO = Path(__file__).resolve().parents[2]
 SCRIPTS = REPO / "scripts"
 
-# Their inputs are read at import or before any parsing, from pre-layout paths;
-# they gain a parser when the sealed, draft and encoder probe families move into
-# the artifact layout.
-_PRE_LAYOUT_PROBES = {
-    *(f"encoder_probes/{name}.py" for name in (
-        "c1_keywords", "c1b_interactions", "c2_statlines", "c3_removal",
-        "c4_body_vs_spell", "c5_types", "c6_spot", "c7_labelside", "c8_kw_vanilla",
-        "c9_kw_pairs", "c10_cost_sweep", "c11_pip_ladder", "c12_on_curve",
-        "c13_lifegain_split", "l_analyze", "make_figures", "p0b_card_table",
-        "q1_blocks", "q2_attention", "q3_decode", "q4_token_geometry", "r1a_shuffle",
-        "r1b_line_attribution", "r1c_scope_negation", "r1r2_derived",
-        "r2a_memorization", "r2c_placebo_split", "s_r3", "s_r4", "s_r5", "s_r8",
-        "s_r17", "s_r18")),
-}
-
 NO_HELP = {
-    **dict.fromkeys(_PRE_LAYOUT_PROBES, "reads pre-layout inputs before parsing"),
     "effect_gen2_report/build_data.py": "no parser: rewrites the gen-2 record's CSVs",
     "effect_gen2_report/make_diagrams.py": "no parser: draws every diagram",
     "effect_gen2_report/make_charts.py": "takes chart names, not flags",

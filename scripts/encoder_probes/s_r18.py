@@ -9,14 +9,18 @@ beside the union model, so the two numbers answer the same question
 
 from __future__ import annotations
 
+import argparse
 import json
+import sys
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import probe_lib as pl
 import s_common as S
 from _lib.jsonio import write_json
+from _lib.probe_run import run_probe
 from _lib.stats import oof_predict, wls
 from sklearn.linear_model import LinearRegression
 
@@ -47,9 +51,10 @@ def weighted_var(v: np.ndarray, w: np.ndarray) -> float:
     return float(np.average((v - np.average(v, weights=w)) ** 2, weights=w))
 
 
-def nameability_curve(fr: S.ProbeFrame) -> dict:
+def nameability_curve(fr: S.ProbeFrame, out_dir: Path) -> dict:
     """Both CV fits on the nameable blocks added one at a time, for each head's
-    label and the encoder's fidelity prediction of it."""
+    label and the encoder's fidelity prediction of it; the curve is also
+    pickled into ``out_dir``."""
     targets = {}
     for head in HEADS:
         y, w, have = fr.label(head)
@@ -73,7 +78,7 @@ def nameability_curve(fr: S.ProbeFrame) -> dict:
             print(f"{tname:42s} {bname:28s} k={len(cols):3d} gbm={r_gbm:.4f} "
                   f"lin={r_lin:.4f}", flush=True)
     curve = pd.DataFrame(rows)
-    curve.to_pickle(S.OUT / "s_r18_curve.pkl")
+    curve.to_pickle(out_dir / "s_r18_curve.pkl")
 
     out = {"curve": curve.to_dict("records")}
     pf, ph = fr.pf, fr.ph
@@ -158,13 +163,18 @@ def same_split(fr: S.ProbeFrame) -> dict:
     return {"n_features": len(cols), "same_split": rows}
 
 
-def main() -> None:
-    fr = S.ProbeFrame()
-    out = nameability_curve(fr)
-    write_json(S.OUT / "s_r18.json", out, indent=1)
+def main() -> int | None:
+    args = pl.probe_parser(__doc__).parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    fr = S.ProbeFrame(pl.EncoderPaths.from_args(args))
+    out = nameability_curve(fr, args.out_dir)
+    write_json(args.out_dir / "s_r18.json", out, indent=1)
     print(json.dumps(out["reference"], indent=1))
-    write_json(S.OUT / "s_r18b.json", same_split(fr), indent=1)
+    write_json(args.out_dir / "s_r18b.json", same_split(fr), indent=1)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

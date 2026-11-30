@@ -18,23 +18,26 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from collections import Counter
+from pathlib import Path
 
 import numpy as np
 import probe_lib as pl
 import s_common as S
 from _lib.jsonio import write_json
+from _lib.probe_run import run_probe
 from _lib.stats import wls
 
 K = 10
-BOW_CACHE = S.OUT / "s_r17c_bow_neighbours.npy"
+BOW_CACHE_NAME = "s_r17c_bow_neighbours.npy"
 
 
-def bow_neighbours(join) -> np.ndarray:
-    """k nearest cards by cosine over log-scaled bag-of-token counts (cached)."""
-    if BOW_CACHE.exists():
-        return np.load(BOW_CACHE)
-    tok = pl.load_tokenizer(pl.VOCAB_PATH)
+def bow_neighbours(join, vocab_path: Path, cache: Path) -> np.ndarray:
+    """k nearest cards by cosine over log-scaled bag-of-token counts (cached in ``cache``)."""
+    if cache.exists():
+        return np.load(cache)
+    tok = pl.load_tokenizer(vocab_path)
     seqs = [tok.tokenize_to_ids(t) for t in join["text"]]
     vocab = sorted({t for s in seqs for t in s})
     index = {t: i for i, t in enumerate(vocab)}
@@ -45,22 +48,31 @@ def bow_neighbours(join) -> np.ndarray:
     M = np.log1p(M)
     M /= np.maximum(np.linalg.norm(M, axis=1, keepdims=True), 1e-9)
     nb = S.top_k_cosine(M, K, chunk=512)
-    np.save(BOW_CACHE, nb)
+    np.save(cache, nb)
     print(f"bag-of-tokens vocab: {len(vocab)}", flush=True)
     return nb
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+def main() -> int | None:
+    ap = pl.probe_parser(__doc__.split("\n\n")[0])
+    pl.add_encoder_arguments(ap, checkpoint=False)
+    ap.add_argument("--s-r17-neighbours", type=Path, required=True,
+                    help="s_r17_neighbours.npy, the embedding neighbourhood s_r17.py saved.")
     ap.add_argument("--neighbours", choices=("embedding", "bow"), default="embedding")
-    bow = ap.parse_args().neighbours == "bow"
+    args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
 
-    fr = S.ProbeFrame(text=bow)
+
+def run(args: argparse.Namespace) -> None:
+    bow = args.neighbours == "bow"
+
+    fr = S.ProbeFrame(pl.EncoderPaths.from_args(args), text=bow)
     join, emb, val = fr.join, fr.emb, fr.val
     pred_f, pred_h = fr.pred_f, fr.pred_h
     n_in = fr.num("n_in_deck")
-    nb_emb = np.load(S.OUT / "s_r17_neighbours.npy")
-    nb_idx = bow_neighbours(join) if bow else nb_emb
+    nb_emb = np.load(args.s_r17_neighbours)
+    nb_idx = (bow_neighbours(join, args.vocab_path, args.out_dir / BOW_CACHE_NAME) if bow
+              else nb_emb)
 
     flag_cols = [c for c in join.columns if c.startswith(("kw_", "ph_"))]
     rare = {c: fr.num(c, 0) > 0 for c in flag_cols}
@@ -106,7 +118,7 @@ def main() -> None:
 
     if bow:
         out["controlled"] = rows
-        write_json(S.OUT / "s_r17c.json", out, indent=1)
+        write_json(args.out_dir / "s_r17c.json", out, indent=1)
         for r in rows:
             print(" | ".join(str(x) for x in r))
         print("overlap", out["mean_overlap_with_embedding_neighbourhood"])
@@ -114,7 +126,7 @@ def main() -> None:
 
     out["neighbourhood_controlled"] = rows
     out["naive_slope_vs_null"] = naive_slopes(fr, nb_idx)
-    write_json(S.OUT / "s_r17b.json", out, indent=1)
+    write_json(args.out_dir / "s_r17b.json", out, indent=1)
     print(json.dumps(out, indent=1, default=float))
 
 
@@ -143,4 +155,4 @@ def naive_slopes(fr: S.ProbeFrame, nb_idx: np.ndarray) -> list[list]:
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

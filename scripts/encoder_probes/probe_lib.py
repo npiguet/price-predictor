@@ -12,16 +12,18 @@ a nearest-neighbour manifold gate over the full embedding cache, and the
 read-off of edited texts in label-SD units.
 
 All probe scripts import from this module; importing it also puts
-``scripts/`` on the path, so a probe can reach ``_lib`` after it. Read-only
-with respect to the repo and the Y: drive; generated artifacts go to
-``output/encoder-probes/``. The paths, the join, the encoder, the embedding
-cache, the equivalence classes and the placebo edits live in the
-``probe_*`` modules beside this one; this module imports their names back,
-so a probe reaches all of them as ``probe_lib.<name>``.
+``scripts/`` on the path, so a probe can reach ``_lib`` after it. Every input
+and output path comes from the command line (``probe_parser``,
+``EncoderPaths.from_args``); generated artifacts go to ``--out-dir``, and
+nothing here reads or writes a fixed location. The paths, the join, the
+encoder, the embedding cache, the equivalence classes and the placebo edits
+live in the ``probe_*`` modules beside this one; this module imports their
+names back, so a probe reaches all of them as ``probe_lib.<name>``.
 """
 
 from __future__ import annotations
 
+import argparse
 import functools
 import json
 import pickle
@@ -55,7 +57,7 @@ from price_predictor.infrastructure.tokenizer_store import load_tokenizer  # noq
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _lib.jsonio import plain, write_json  # noqa: E402
-from _lib.paths import REPO  # noqa: E402, F401
+from _lib.probe_run import add_out_dir_argument  # noqa: E402
 from _lib.stats import bootstrap_ci  # noqa: E402
 from probe_classes import (  # noqa: E402, F401
     equivalence_classes,
@@ -63,7 +65,6 @@ from probe_classes import (  # noqa: E402, F401
     variance_decomposition,
 )
 from probe_embeddings import (  # noqa: E402, F401
-    CORPUS_MATRIX,
     corpus_embedding_matrix,
     corpus_key,
     load_embedding_matrix,
@@ -71,7 +72,6 @@ from probe_embeddings import (  # noqa: E402, F401
 )
 from probe_encoder import TEXT_DIM, EncoderRunner, read_text  # noqa: E402, F401
 from probe_join import (  # noqa: E402, F401
-    JOIN_TABLE,
     build_join,
     build_name_index,
     load_forge_hints,
@@ -82,14 +82,10 @@ from probe_join import (  # noqa: E402, F401
     resolve_card_file,
 )
 from probe_paths import (  # noqa: E402, F401
-    ALLPRINTINGS,
-    CARD_TABLE,
-    CARDS_PATH,
-    ENCODER_CKPT,
-    FORGE_HINTS,
-    SCRATCH,
-    VOCAB_PATH,
-    WIN_RATES,
+    EncoderPaths,
+    add_cards_arguments,
+    add_encoder_arguments,
+    add_join_arguments,
 )
 from probe_placebo import placebo_edits, subtype_frequencies  # noqa: E402, F401
 
@@ -104,9 +100,18 @@ SD = {"score_play": 0.06181, "played_rate": 0.1247, "color_lift": 0.024}
 MANIFOLD_GATE = 0.35325
 
 
+def probe_parser(description: str | None, *, encoder: bool = False) -> argparse.ArgumentParser:
+    """The flags every frame-reading probe takes: the join table's inputs, the
+    encoder's checkpoint and vocabulary when ``encoder``, and ``--out-dir``."""
+    parser = argparse.ArgumentParser(description=description)
+    add_join_arguments(parser)
+    if encoder:
+        add_encoder_arguments(parser)
+    add_out_dir_argument(parser)
+    return parser
 
 
-def load_frame(*, features: bool = True, text: bool = False) -> pd.DataFrame:
+def load_frame(paths: EncoderPaths, *, features: bool = True, text: bool = False) -> pd.DataFrame:
     """The primary rows of the join table — the frame every probe analyses.
 
     ``features`` merges in the ``card_table.pkl`` columns the join table
@@ -114,10 +119,10 @@ def load_frame(*, features: bool = True, text: bool = False) -> pd.DataFrame:
     adds ``text``: the card's converted text without its ``name:`` line,
     which is what the encoder reads.
     """
-    frame = build_join()
+    frame = build_join(paths)
     frame = frame[frame["is_primary"]].reset_index(drop=True)
     if features:
-        table = pd.read_pickle(CARD_TABLE)
+        table = pd.read_pickle(paths.card_table)
         extra = [c for c in table.columns if c not in set(frame.columns) | {"card_name"}]
         table = table[["card_name", *extra]].drop_duplicates("card_name")
         frame = frame.merge(table, left_on="name", right_on="card_name", how="left")
@@ -156,14 +161,14 @@ def label(frame: pd.DataFrame, head: str) -> Label:
     return Label(y, w, np.isfinite(y) & (w > 0))
 
 
-def save_probes(probe_set: ProbeSet, directory: Path = SCRATCH) -> Path:
+def save_probes(probe_set: ProbeSet, directory: Path) -> Path:
     path = directory / f"probes_{probe_set.key}.pkl"
     with open(path, "wb") as f:
         pickle.dump(probe_set, f)
     return path
 
 
-def load_probes(mode: str, weighted: bool, directory: Path = SCRATCH) -> ProbeSet:
+def load_probes(mode: str, weighted: bool, directory: Path) -> ProbeSet:
     key = f"{mode}_{'w' if weighted else 'u'}"
     with open(directory / f"probes_{key}.pkl", "rb") as f:
         return pickle.load(f)
@@ -261,24 +266,27 @@ def honest_ridge(X: np.ndarray, y: np.ndarray, split: HonestSplit) -> dict:
 # ── counterfactual read-off ─────────────────────────────────────────────
 
 
-@functools.cache
-def runner() -> EncoderRunner:
-    return EncoderRunner()
+# Memoized per ``EncoderPaths``: a script loads each of these once.
 
 
 @functools.cache
-def fidelity_probes() -> ProbeSet:
-    return load_probes("fidelity", True)
+def runner(paths: EncoderPaths) -> EncoderRunner:
+    return EncoderRunner(*paths.encoder())
 
 
 @functools.cache
-def reference_cloud() -> tuple[list[str], np.ndarray]:
-    return corpus_embedding_matrix()
+def fidelity_probes(paths: EncoderPaths) -> ProbeSet:
+    return load_probes("fidelity", True, paths.out_dir)
 
 
-def predict_sd(embeddings: np.ndarray) -> pd.DataFrame:
+@functools.cache
+def reference_cloud(paths: EncoderPaths) -> tuple[list[str], np.ndarray]:
+    return corpus_embedding_matrix(paths.cards_path, paths.corpus_matrix)
+
+
+def predict_sd(paths: EncoderPaths, embeddings: np.ndarray) -> pd.DataFrame:
     """Fidelity-probe predictions, ``score_play``/``played_rate`` in label-SD units."""
-    pred = predict_labels(embeddings, fidelity_probes())
+    pred = predict_labels(embeddings, fidelity_probes(paths))
     return pd.DataFrame({
         "score_play": pred["score_play"] / SD["score_play"],
         "played_rate": pred["played_rate"] / SD["played_rate"],
@@ -310,11 +318,11 @@ class Scored:
         return self.dist > MANIFOLD_GATE
 
 
-def score_texts(texts: Sequence[str]) -> Scored:
+def score_texts(paths: EncoderPaths, texts: Sequence[str]) -> Scored:
     """Encode edited card texts in one batched pass and read both heads off them."""
-    emb = runner().encode_texts(list(texts), batch_size=96)
-    pred = predict_sd(emb)
-    dist, nearest = manifold_distance(emb, reference_cloud()[1])
+    emb = runner(paths).encode_texts(list(texts), batch_size=96)
+    pred = predict_sd(paths, emb)
+    dist, nearest = manifold_distance(emb, reference_cloud(paths)[1])
     return Scored(pred["score_play"].to_numpy(), pred["played_rate"].to_numpy(),
                   dist, nearest)
 
@@ -330,17 +338,17 @@ class Variant:
     text: str
 
 
-def score_variants(variants: Sequence[Variant], frame: pd.DataFrame, *,
-                   distance: bool = True) -> pd.DataFrame:
+def score_variants(paths: EncoderPaths, variants: Sequence[Variant], frame: pd.DataFrame,
+                   *, distance: bool = True) -> pd.DataFrame:
     """Encode the variants in one batched pass and read the fidelity probes off them.
 
     One row per variant: ``family``, ``row``, ``variant``, the card's ``name``,
     ``score_play`` and ``played_rate`` in label units, and with ``distance``
     the ``manifold_dist`` of the edited embedding.
     """
-    emb = runner().encode_texts([v.text for v in variants], batch_size=96)
-    print(f"encoded {len(variants)} variants on {runner().device}", flush=True)
-    pred = predict_labels(emb, fidelity_probes())
+    emb = runner(paths).encode_texts([v.text for v in variants], batch_size=96)
+    print(f"encoded {len(variants)} variants on {runner(paths).device}", flush=True)
+    pred = predict_labels(emb, fidelity_probes(paths))
     rows = [v.row for v in variants]
     out = pd.DataFrame({
         "family": [v.family for v in variants], "row": rows,
@@ -350,7 +358,7 @@ def score_variants(variants: Sequence[Variant], frame: pd.DataFrame, *,
         "played_rate": pred["played_rate"].to_numpy(),
     })
     if distance:
-        out["manifold_dist"] = manifold_distance(emb, reference_cloud()[1])[0]
+        out["manifold_dist"] = manifold_distance(emb, reference_cloud(paths)[1])[0]
     return out
 
 
@@ -396,10 +404,10 @@ def contrast_row(arm: ArmDelta, style: ContrastStyle = ContrastStyle(),
     return row
 
 
-def score_arms(bases: Sequence[int], arms: Sequence, edit) -> Scored:
+def score_arms(paths: EncoderPaths, bases: Sequence[int], arms: Sequence, edit) -> Scored:
     """Every base card under every arm, read in one batch: ``edit(base, arm)``
     gives a text, and the result is shaped ``(len(bases), len(arms))``."""
-    return score_texts([edit(b, a) for b in bases for a in arms]).reshape(
+    return score_texts(paths, [edit(b, a) for b in bases for a in arms]).reshape(
         len(bases), len(arms))
 
 
@@ -429,14 +437,14 @@ def contrasts(S: Scored, plan: ContrastPlan) -> list[dict]:
             for c, label in zip(cols, plan.labels)]
 
 
-def write_table(tab: pd.DataFrame | Sequence[dict], name: str) -> None:
-    """Write a result table to ``SCRATCH/name`` and print it."""
+def write_table(tab: pd.DataFrame | Sequence[dict], path: Path) -> None:
+    """Write a result table to ``path`` and print it."""
     tab = pd.DataFrame(tab)
-    tab.to_csv(SCRATCH / name, index=False)
+    tab.to_csv(path, index=False)
     print(tab.to_string(index=False), flush=True)
 
 
-def write_summary(summary: dict, name: str, *, indent: int = 2) -> None:
-    """Write a summary JSON to ``SCRATCH/name`` and print it."""
-    write_json(SCRATCH / name, summary, indent=indent)
+def write_summary(summary: dict, path: Path, *, indent: int = 2) -> None:
+    """Write a summary JSON to ``path`` and print it."""
+    write_json(path, summary, indent=indent)
     print(json.dumps(plain(summary), indent=indent), flush=True)

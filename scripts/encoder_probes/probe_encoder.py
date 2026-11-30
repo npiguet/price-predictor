@@ -7,7 +7,6 @@ from typing import Sequence
 
 import numpy as np
 import torch
-from probe_paths import ENCODER_CKPT, VOCAB_PATH
 
 from price_predictor.domain.card_text import ConvertedCardText
 from price_predictor.infrastructure.tokenizer_store import load_tokenizer
@@ -37,8 +36,7 @@ class EncoderRunner:
     """
 
     def __init__(
-        self, device: str | None = None, checkpoint: Path = ENCODER_CKPT,
-        vocab_path: Path = VOCAB_PATH,
+        self, checkpoint: Path, vocab_path: Path, device: str | None = None,
     ) -> None:
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
         self.model, self.config = SealedEncoderStore().load_encoder(checkpoint)

@@ -10,6 +10,7 @@ Two things the per-probe scripts could not compute in place:
 
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -19,23 +20,24 @@ from scipy.stats import wilcoxon
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import probe_lib as pl  # noqa: E402
+from _lib.probe_run import add_out_dir_argument, run_probe  # noqa: E402
 from _lib.stats import bootstrap_ci  # noqa: E402
 
 SD = pl.SD["score_play"]
 
 
-def r1a() -> None:
-    agg = pd.read_csv(pl.SCRATCH / "r1a_shuffle_r2_agg.csv")
+def r1a(args: argparse.Namespace) -> None:
+    agg = pd.read_csv(args.r1a_r2_agg)
     base = agg[agg["condition"] == "none"].set_index("head")["val_r2"]
     agg["survival"] = [row.val_r2 / base[row.head] for row in agg.itertuples()]
     piv = agg.pivot(index="head", columns="condition", values="val_r2").round(4)
     surv = agg.pivot(index="head", columns="condition", values="survival").round(3)
     print("=== R1a val R² by condition\n", piv.to_string())
     print("\n=== R1a survival (fraction of control val R²)\n", surv.to_string())
-    piv.to_csv(pl.SCRATCH / "r1a_val_r2_table.csv")
-    surv.to_csv(pl.SCRATCH / "r1a_survival_table.csv")
+    piv.to_csv(args.out_dir / "r1a_val_r2_table.csv")
+    surv.to_csv(args.out_dir / "r1a_survival_table.csv")
 
-    shift = pd.read_csv(pl.SCRATCH / "r1a_shuffle_pred_shift.csv")
+    shift = pd.read_csv(args.r1a_pred_shift)
     s = (shift.groupby(["condition", "head"])
               .agg(mean_abs_delta=("mean_abs_delta", "mean"),
                    median_abs_delta=("median_abs_delta", "mean"),
@@ -44,14 +46,14 @@ def r1a() -> None:
     s["mean_abs_delta_sd"] = np.where(
         s["head"] == "played_rate", s["mean_abs_delta"] / pl.SD["played_rate"],
         s["mean_abs_delta"] / SD)
-    s.to_csv(pl.SCRATCH / "r1a_pred_shift_table.csv", index=False)
+    s.to_csv(args.out_dir / "r1a_pred_shift_table.csv", index=False)
     print("\n=== R1a fidelity-probe prediction shift\n",
           s[s["head"].isin(["score_play", "played_rate", "cast_lift"])]
           .round(4).to_string(index=False))
 
 
-def r1c() -> None:
-    v = pd.read_csv(pl.SCRATCH / "r1c_variants.csv")
+def r1c(args: argparse.Namespace) -> None:
+    v = pd.read_csv(args.r1c_variants)
     rows = []
     for family, sub in v.groupby("family"):
         base = sub[sub["variant"] == "base"].set_index("row")["score_play"]
@@ -82,11 +84,28 @@ def r1c() -> None:
                 "wilcoxon_p_less": float(p),
             })
     out = pd.DataFrame(rows)
-    out.to_csv(pl.SCRATCH / "r1c_null_adjusted.csv", index=False)
+    out.to_csv(args.out_dir / "r1c_null_adjusted.csv", index=False)
     print("\n=== R1c null-adjusted flip effect (label SD of score_play)\n",
           out.round(4).to_string(index=False))
 
 
+def main() -> int | None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--r1a-r2-agg", type=Path, required=True,
+                    help="r1a_shuffle_r2_agg.csv (r1a_shuffle.py).")
+    ap.add_argument("--r1a-pred-shift", type=Path, required=True,
+                    help="r1a_shuffle_pred_shift.csv (r1a_shuffle.py).")
+    ap.add_argument("--r1c-variants", type=Path, required=True,
+                    help="r1c_variants.csv (r1c_scope_negation.py).")
+    add_out_dir_argument(ap)
+    args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    r1a(args)
+    r1c(args)
+
+
 if __name__ == "__main__":
-    r1a()
-    r1c()
+    sys.exit(main())

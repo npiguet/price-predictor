@@ -21,6 +21,7 @@ base creatures) and prints the strongest interactions in both directions.
 
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -30,6 +31,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
+from _lib.probe_run import run_probe  # noqa: E402
 
 KEYWORDS = cc.KEYWORDS
 CONTROL = "fear"
@@ -37,8 +39,14 @@ N_BASE = 150
 SEED = 7
 
 
-def main() -> None:
-    C = cc.CardCorpus.of(pl.load_frame(text=True))
+def main() -> int | None:
+    args = pl.probe_parser(__doc__, encoder=True).parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    paths = pl.EncoderPaths.from_args(args)
+    C = cc.CardCorpus.of(pl.load_frame(paths, text=True))
     power, tough = C.power, C.toughness
     base = cc.sample_rows(C.is_creature & np.isfinite(power) & np.isfinite(tough)
                           & (C.kw_count == 0) & (C.n_abilities <= 1)
@@ -57,7 +65,7 @@ def main() -> None:
 
     print(f"encoding {len(base) * len(arms)} texts ({len(base)} bases x {len(arms)} arms)",
           flush=True)
-    scored = pl.score_arms(base, arms, lambda r, kk: cc.add_line(
+    scored = pl.score_arms(paths, base, arms, lambda r, kk: cc.add_line(
         cc.add_line(C.text[r], f"static: {kk[0]}"), f"static: {kk[1]}"))
     P = scored.sp
 
@@ -95,7 +103,7 @@ def main() -> None:
         r["interaction_sd"] - row_mean[r["kw_a"]] - row_mean[r["kw_b"]] + grand
         for r in rows]
     out = out.sort_values("interaction_sd", ascending=False)
-    out.to_csv(pl.SCRATCH / "c9_kw_pairs.csv", index=False)
+    out.to_csv(paths.out_dir / "c9_kw_pairs.csv", index=False)
 
     sig = out[(out["ci_lo"] > 0) | (out["ci_hi"] < 0)]
     print(f"\npairs with CI excluding zero: {len(sig)} of {len(out)}")
@@ -109,4 +117,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

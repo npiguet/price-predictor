@@ -3,26 +3,55 @@
 The probe battery behind
 [`experiments/2026-08-28-encoder-preferences.md`](../../experiments/2026-08-28-encoder-preferences.md)
 — label-side and inference-only analyses of the gen-4 production sealed card
-encoder. Scripts load the production checkpoint and cached embeddings via
-`probe_lib.py` and write their outputs to `output/encoder-probes/`
-(gitignored). The session that produced the document left its exact outputs
-there (`p0_report.md`, `l_report.md`, plus the CSV/JSON/pickle
-artifacts each script names); rerunning a script regenerates them.
+encoder. Scripts load the encoder checkpoint and cached embeddings via
+`probe_lib.py` and write their outputs to `--out-dir`, the run directory, with a
+`run.json` there (the **artifact-layout** skill). One battery is one run: every
+script gets the same `--out-dir`. The intermediates `p0_build.py` and
+`p0b_card_table.py` leave there (`join_table.pkl`, `unjoined.csv`,
+`printings.pkl`, `corpus_embeddings.npz`, `subtype_freq.pkl`, `probes_*.pkl`,
+`card_table.pkl`) are what every later probe reads from its own `--out-dir`;
+a script that reads another script's output file names that file by a flag of
+its own (`--card-table`, `--mediation-table`, `--c1-scale`, `--c1-pairwise-raw`,
+`--s-r17-neighbours`, `--r1a-r2-agg`, `--r1a-pred-shift`, `--r1c-variants`,
+`--probes-dir`).
 
 Run from the repo root with the repo venv:
-`.venv\Scripts\python.exe scripts\encoder_probes\<script>`. External inputs:
-the Y: corpus (`Y:\Nicolas\mtg\mtg-models-data\sealed\training-data\matches-bo1\`,
-read-only), `output/cardsfolder-512/`,
-`models/sealed/encoder/full-20260517-014759-attn-6l-8h-8q-0.1mlm-512d.pt`,
-`output/scorer-probes/forge_hints.csv` (from `scripts/scorer_probes/forge_hints.py`),
-and `resources/AllPrintings.json`.
+`.venv\Scripts\python.exe -u scripts\encoder_probes\<script> <flags>`. Every
+input path is a required flag; `--help` lists a script's. Every probe that
+reads the card frame takes the join table's inputs (`--cards-path`,
+`--win-rates`, `--forge-hints`, `--all-printings`): they are read only when
+`join_table.pkl` is not yet in `--out-dir`. The probes that re-encode text add
+`--encoder-checkpoint` and `--vocab-path`; `r2a_memorization.py` and
+`s_r17b.py` take `--vocab-path` alone.
+
+## Inputs
+
+The record's run read these (`NAS` is `Y:\Nicolas\mtg\mtg-models-data`):
+
+| flag | input | the record's file |
+|---|---|---|
+| `--encoder-checkpoint` | the gen-4 512-dimension sealed encoder | `NAS\models\sealed\gen4\encoder\2026-05-17-attn-6l8h8q-512d\full-20260517-014759-attn-6l-8h-8q-0.1mlm-512d.pt` |
+| `--vocab-path` | the vocabulary it tokenizes with | `NAS\output\sealed\gen4\inputs\2026-05-11-vocabulary\vocab.txt` |
+| `--cards-path` | converted cards with their 512-dimension embeddings beside them (`python -m price_predictor convert`, then `python -m sealed encode-cards --encoder-checkpoint` with the encoder above, without `--embeddings-path`) | not kept; rebuild |
+| `--win-rates` | per-card win-rate labels | `NAS\output\sealed\gen3\reports\2026-05-17-card-win-rates\cards-win-rates.txt` |
+| `--forge-hints` | Forge's AI blacklist flags and human draft ranks (`scripts/scorer_probes/forge_hints.py`); a missing file leaves the Forge columns out of the join table, but `l_analyze.py` needs it | not kept; rebuild |
+| `--all-printings` | MTGJSON dump, for earliest printings; a missing file leaves them out | `resources\AllPrintings.json` |
+| `--training-log` (p0_build) | the encoder training run's console, for its `Card-level split:` line | `NAS\models\sealed\gen4\encoder\2026-05-17-attn-6l8h8q-512d\console.log` |
+| `--corpus` (l_mediation) | the per-game cards-played corpus | `NAS\output\sealed\gen3\corpus\2026-05-11-bo1-cleaned\cards-played-bo1-embedding.cleaned.txt` |
+| `--card-table` (l_mediation, l_analyze) | `card_table.pkl` | this battery's `p0b_card_table.py` |
+| `--mediation-table` (l_analyze, c8) | `l_mediation_table.pkl` | this battery's `l_mediation.py` |
+| `--c1-scale` (c8), `--c1-pairwise-raw` (c1b) | `c1_scale.csv`, `c1_pairwise_raw.npz` | this battery's `c1_keywords.py` |
+| `--s-r17-neighbours` (s_r17b) | `s_r17_neighbours.npy` | this battery's `s_r17.py` |
+| `--r1a-r2-agg`, `--r1a-pred-shift`, `--r1c-variants` (r1r2_derived) | `r1a_shuffle_r2_agg.csv`, `r1a_shuffle_pred_shift.csv`, `r1c_variants.csv` | this battery's `r1a_shuffle.py`, `r1c_scope_negation.py` |
+| `--probes-dir` (make_figures) | the run directory the battery wrote | this battery's `--out-dir` |
+| `--images-dir` (make_figures) | where the figures go | `experiments\images\` |
 
 ## Script → document section
 
 | script(s) | document section it feeds | output |
 |---|---|---|
 | `probe_lib.py` | shared harness every probe imports: the card-table-merged frame every probe analyses, probe save/load and prediction, fidelity/honest ridge probes, read-off of edited texts in label-SD units and its paired contrasts, result writers; imports back every name of the `probe_*` modules below, so a probe reaches them all as `probe_lib.<name>` | — |
-| `probe_paths.py` | the harness's input and output locations (checkpoint, vocabulary, converted cards, AllPrintings, Forge hints, labels, `output/encoder-probes/`) | — |
+| `probe_paths.py` | the harness's input flags (`add_join_arguments`, `add_encoder_arguments`) and `EncoderPaths`, the paths one script reads and writes, with the intermediates it locates in `--out-dir` | — |
 | `probe_join.py` | label↔text↔printings join: name → converted-file resolution, seed-42 split reconstruction, Forge hints, earliest printings, the cached join table | — |
 | `probe_encoder.py` | checkpoint load + bit-exact re-encode (`EncoderRunner`), the converted-text reader | — |
 | `probe_embeddings.py` | the cached `.npz` text vectors: per-card matrix, corpus cloud, manifold gate | — |
@@ -55,16 +84,19 @@ and `resources/AllPrintings.json`.
 | `q1_blocks.py`, `q2_attention.py` | pool-query specialization (none) | `q1_*.csv`/`.json`/`.npy`, `q2_*.csv`/`.json` |
 | `q3_decode.py` | "The embedding is a card description first…" — decodability table, {X} as one pip, integer collapse | `q3_*.csv`/`.json` |
 | `q4_token_geometry.py` | the integer collapse is unordered tokens, not learned diminishing returns — number-line projections of the integer tokens plus the label utility curve by printed power | `q4_token_geometry.csv`, `q4_power_labels.csv` |
-| `make_figures.py` | renders the document's figures (channels, memorization, shuffle, keywords, spells, decode, integers) from the staged outputs | `experiments/images/2026-08-28-encoder-*.png/.svg` |
+| `make_figures.py` | renders the document's figures (channels, memorization, shuffle, keywords, pairs, spells, decode, integers, cost, pip ladder, on-curve) from `--probes-dir` | `2026-08-28-encoder-*.png/.svg` in `--images-dir` |
 
 ## Order for a from-scratch rerun
 
-1. `p0_build.py` (everything imports its caches), then `p0b_card_table.py` (the feature table the shared loader merges in)
+0. `scripts/scorer_probes/forge_hints.py` (for `--forge-hints`)
+1. `p0_build.py` (everything reads its caches), then `p0b_card_table.py` (the feature table the shared loader merges in)
 2. `l_mediation.py` → `l_analyze.py` (CPU; label side)
 3. `r1*` / `r2*` (GPU), then `r1r2_derived.py`; `s_*` (CPU; `s_r17.py` before `s_r17b.py`) — independent of each other
-4. `c1`–`c13` (GPU, except the label-side `c7`, `c8` and `c13`; `c1` before `c1b` and `c8`), `q1`–`q4`
+4. `c1`–`c13` (GPU, except the label-side `c7`, `c8` and `c13`; `c1` before `c1b` and `c8`; `l_mediation.py` before `c8`), `q1`–`q4`
+5. `make_figures.py`
 
-Probes and predictions are checkpoint-specific: repointing
-`probe_lib`'s checkpoint path and rerunning `p0_build.py --force` is the
-intended way to repeat the study on a future encoder generation. The
-label-side `l_*` scripts depend only on the corpus and rerun unchanged.
+Probes and predictions are checkpoint-specific: a new `--encoder-checkpoint`
+(with `--vocab-path`, and `--cards-path` encoded by that encoder) and a fresh
+`--out-dir` for `p0_build.py` and everything after it is the intended way to
+repeat the study on a future encoder generation. The label-side `l_*` scripts
+depend only on the corpus and the card table and rerun unchanged.

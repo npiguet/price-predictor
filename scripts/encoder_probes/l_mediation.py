@@ -19,7 +19,7 @@ One pass over ~974k game lines of
 Also accumulates per-set aggregates (mean raw score contribution, gold and
 pip density of the decks seen) and per-build-method win rates.
 
-CPU only.  Outputs ``output/encoder-probes/l_mediation_table.pkl``.
+CPU only.  Outputs ``l_mediation_table.pkl`` in ``--out-dir``.
 """
 
 from __future__ import annotations
@@ -36,12 +36,9 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from _lib.paths import OUTPUT, SEALED_TRAINING_DATA  # noqa: E402
+from _lib.probe_run import add_out_dir_argument, run_probe  # noqa: E402
 
-OUT = OUTPUT / "encoder-probes"
-DEFAULT_CORPUS = (SEALED_TRAINING_DATA / "matches-bo1"
-                  / "cards-played-bo1-embedding.cleaned.txt")
-DEFAULT_TABLE = OUT / "card_table.pkl"  # written by p0b_card_table.py
+OUT_NAME = "l_mediation_table.pkl"
 
 N_LEN_BUCKETS = 5
 LEN_BUCKET_LABELS = ["0-4", "5-6", "7-8", "9-11", "12+"]
@@ -93,15 +90,24 @@ def draw_score(df: pd.DataFrame, prefix: str = "", when: str = "") -> pd.Series:
             / (drawn("wins", "in_deck") + drawn("losses", "in_deck")))
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--corpus", type=Path, default=DEFAULT_CORPUS)
-    ap.add_argument("--card-table", type=Path, default=DEFAULT_TABLE)
+def main() -> int | None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--corpus", type=Path, required=True,
+                    help="cards-played-bo1-embedding.cleaned.txt, the per-game "
+                         "cards-played corpus.")
+    ap.add_argument("--card-table", type=Path, required=True,
+                    help="card_table.pkl, the per-card feature table (p0b_card_table.py).")
     ap.add_argument("--limit", type=int, default=0, help="stop after N lines (debug)")
-    ap.add_argument("--out", type=Path, default=OUT / "l_mediation_table.pkl")
+    add_out_dir_argument(ap)
+    ap.add_argument("--out", type=Path, default=None,
+                    help=f"output path (default: {OUT_NAME} in --out-dir)")
     args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
 
-    OUT.mkdir(parents=True, exist_ok=True)
+
+def run(args: argparse.Namespace) -> None:
+    out = args.out or args.out_dir / OUT_NAME
+    out.parent.mkdir(parents=True, exist_ok=True)
 
     tbl = pickle.load(open(args.card_table, "rb"))
     names = list(tbl["card_name"])
@@ -309,9 +315,9 @@ def main() -> None:
         "corpus": str(args.corpus),
     }
 
-    with open(args.out, "wb") as f:
+    with open(out, "wb") as f:
         pickle.dump({"cards": df, "meta": meta}, f)
-    print(f"wrote {args.out}  ({len(df):,} cards)")
+    print(f"wrote {out}  ({len(df):,} cards)")
 
     print(f"winner mean cards played {sum_played_w / n_games:.3f}  "
           f"loser {sum_played_l / n_games:.3f}")

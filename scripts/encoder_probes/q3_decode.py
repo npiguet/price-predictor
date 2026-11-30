@@ -10,6 +10,7 @@ collapses past 8 the way the 12/12 counterfactual sweep did.
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from dataclasses import dataclass
@@ -20,6 +21,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import probe_lib as pl  # noqa: E402
+from _lib.probe_run import run_probe  # noqa: E402
 from _lib.stats import auc  # noqa: E402
 
 REG_TARGETS = (
@@ -92,7 +94,8 @@ def _binary_targets(data: DecodeData) -> list[dict]:
     return rows
 
 
-def _mv_classification(mv: np.ndarray, r_mv: dict) -> tuple[dict, pd.DataFrame]:
+def _mv_classification(paths: pl.EncoderPaths,
+                       mv: np.ndarray, r_mv: dict) -> tuple[dict, pd.DataFrame]:
     """MV as a classification into 0..8+."""
     va = r_mv["val_mask"]
     mv_true = np.clip(mv[va], 0, 8)
@@ -105,7 +108,7 @@ def _mv_classification(mv: np.ndarray, r_mv: dict) -> tuple[dict, pd.DataFrame]:
     }
     by_mv = pd.DataFrame({"true": mv_true, "pred": r_mv["val_pred"][:]}) \
         .groupby("true")["pred"].agg(["count", "mean", "std"]).reset_index()
-    by_mv.to_csv(pl.SCRATCH / "q3_mv_by_class.csv", index=False)
+    by_mv.to_csv(paths.out_dir / "q3_mv_by_class.csv", index=False)
     return mv_cls, by_mv
 
 
@@ -136,7 +139,8 @@ def _x_cost_rows(x_val: np.ndarray, nox_val: np.ndarray, mv: np.ndarray,
     return x_rows
 
 
-def _x_question(data: DecodeData, mv: np.ndarray) -> tuple[pd.DataFrame, dict, int]:
+def _x_question(paths: pl.EncoderPaths,
+                data: DecodeData, mv: np.ndarray) -> tuple[pd.DataFrame, dict, int]:
     """The {X} question: decode MV from a no-X, MV<=7 fit."""
     has_x = pd.to_numeric(data.join["has_x"], errors="coerce").fillna(0).to_numpy(float) > 0
     fit_keep = np.isfinite(mv) & (~has_x) & (mv <= 7)
@@ -145,11 +149,11 @@ def _x_question(data: DecodeData, mv: np.ndarray) -> tuple[pd.DataFrame, dict, i
     x_val = has_x & data.is_val & np.isfinite(mv)
     nox_val = (~has_x) & data.is_val & np.isfinite(mv) & (mv <= 7)
     x_table = pd.DataFrame(_x_cost_rows(x_val, nox_val, mv, decoded))
-    x_table.to_csv(pl.SCRATCH / "q3_x_cost.csv", index=False)
+    x_table.to_csv(paths.out_dir / "q3_x_cost.csv", index=False)
     return x_table, r_nox, int(x_val.sum())
 
 
-def _power_ladder(data: DecodeData, r_pw: dict) -> pd.DataFrame:
+def _power_ladder(paths: pl.EncoderPaths, data: DecodeData, r_pw: dict) -> pd.DataFrame:
     """Decoded power vs printed power, real cards, 0..12+."""
     pw = data.column("power")
     pw_pred_all = data.emb @ r_pw["coef"] + r_pw["intercept"]
@@ -157,12 +161,18 @@ def _power_ladder(data: DecodeData, r_pw: dict) -> pd.DataFrame:
     bins = np.clip(pw[m], 0, 12)
     pw_tab = pd.DataFrame({"printed": bins, "decoded": pw_pred_all[m]}) \
         .groupby("printed")["decoded"].agg(["count", "mean", "std"]).reset_index()
-    pw_tab.to_csv(pl.SCRATCH / "q3_power_ladder.csv", index=False)
+    pw_tab.to_csv(paths.out_dir / "q3_power_ladder.csv", index=False)
     return pw_tab
 
 
-def main() -> None:
-    join = pl.load_frame()
+def main() -> int | None:
+    args = pl.probe_parser(__doc__).parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    paths = pl.EncoderPaths.from_args(args)
+    join = pl.load_frame(paths)
     emb = pl.load_embedding_matrix(list(join["name"]), join)
     is_train = (join["split"] == "train").to_numpy()
     is_val = (join["split"] == "val").to_numpy()
@@ -177,17 +187,17 @@ def main() -> None:
     rows, fits = _regression_targets(data)
     rows += _binary_targets(data)
     table = pd.DataFrame(rows)
-    table.to_csv(pl.SCRATCH / "q3_decodability.csv", index=False)
+    table.to_csv(paths.out_dir / "q3_decodability.csv", index=False)
 
     mv = data.column("mv")
-    mv_cls, by_mv = _mv_classification(mv, fits["mv"])
-    x_table, r_nox, n_x_val = _x_question(data, mv)
-    pw_tab = _power_ladder(data, fits["power"])
+    mv_cls, by_mv = _mv_classification(paths, mv, fits["mv"])
+    x_table, r_nox, n_x_val = _x_question(paths, data, mv)
+    pw_tab = _power_ladder(paths, data, fits["power"])
 
     summary = {"mv_classification": mv_cls,
                "n_x_cards_val": n_x_val,
                "mv_nox_fit_val_r2": r_nox["val_r2"]}
-    with open(pl.SCRATCH / "q3_summary.json", "w", encoding="utf-8") as f:
+    with open(paths.out_dir / "q3_summary.json", "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2)
     print(table.round(4).to_string(index=False))
     print(json.dumps(mv_cls, indent=2))
@@ -197,4 +207,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

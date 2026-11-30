@@ -9,6 +9,7 @@ information.
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from dataclasses import dataclass
@@ -19,6 +20,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import probe_lib as pl  # noqa: E402
+from _lib.probe_run import run_probe  # noqa: E402
 from _lib.stats import covariance_eigenvalues, participation_ratio  # noqa: E402
 
 N_BLOCKS = 8
@@ -70,7 +72,7 @@ def _block_probe_row(emb: np.ndarray, name: str, target: tuple[np.ndarray, np.nd
     return row
 
 
-def _per_block_probes(join: pd.DataFrame, emb: np.ndarray,
+def _per_block_probes(paths: pl.EncoderPaths, join: pd.DataFrame, emb: np.ndarray,
                       masks: tuple[np.ndarray, np.ndarray]) -> None:
     """(a) per-block ridge, plus the full 512 baseline."""
     rows = []
@@ -79,7 +81,7 @@ def _per_block_probes(join: pd.DataFrame, emb: np.ndarray,
         rows.append(row)
         print("block-probe", name, {k: round(v, 3) for k, v in row.items()
                                     if k.startswith(("b", "f"))}, flush=True)
-    pd.DataFrame(rows).to_csv(pl.SCRATCH / "q1_block_probe_r2.csv", index=False)
+    pd.DataFrame(rows).to_csv(paths.out_dir / "q1_block_probe_r2.csv", index=False)
 
 
 @dataclass(frozen=True)
@@ -110,25 +112,25 @@ def _ablation_row(data: AblationData, probe_name: str, probe) -> dict:
     return row
 
 
-def _block_ablation(join: pd.DataFrame, emb: np.ndarray,
+def _block_ablation(paths: pl.EncoderPaths, join: pd.DataFrame, emb: np.ndarray,
                     masks: tuple[np.ndarray, np.ndarray]) -> None:
     """(b) mean-substitution ablation against the honest probes."""
     is_train, is_val = masks
-    ps = pl.load_probes("honest", True)
+    ps = pl.load_probes("honest", True, paths.out_dir)
     data = AblationData(emb, join, is_val, emb[is_train].mean(axis=0))
     abl_rows = []
     for probe_name, probe in ps.probes.items():
         abl_rows.append(_ablation_row(data, probe_name, probe))
         print("ablation", probe_name, flush=True)
-    pd.DataFrame(abl_rows).to_csv(pl.SCRATCH / "q1_block_ablation.csv", index=False)
+    pd.DataFrame(abl_rows).to_csv(paths.out_dir / "q1_block_ablation.csv", index=False)
 
 
-def _redundancy(n_cards: int, emb: np.ndarray) -> None:
+def _redundancy(paths: pl.EncoderPaths, n_cards: int, emb: np.ndarray) -> None:
     """(d) The PC1 correlation matrix is the redundancy ask; a cross-block
     regression of one block's PC1 on another's 64 dims would be overkill."""
     pc_corr = np.corrcoef(np.stack([first_pc_scores(b) for b in blocks(emb)]))
-    np.save(pl.SCRATCH / "q1_pc_corr.npy", pc_corr)
-    pd.DataFrame(pc_corr).to_csv(pl.SCRATCH / "q1_pc_corr.csv", index=False)
+    np.save(paths.out_dir / "q1_pc_corr.npy", pc_corr)
+    pd.DataFrame(pc_corr).to_csv(paths.out_dir / "q1_pc_corr.csv", index=False)
     offdiag = np.abs(pc_corr[np.triu_indices(N_BLOCKS, 1)])
 
     summary = {
@@ -140,21 +142,27 @@ def _redundancy(n_cards: int, emb: np.ndarray) -> None:
         "pc1_abs_corr_offdiag_mean": float(offdiag.mean()),
         "pc1_abs_corr_offdiag_max": float(offdiag.max()),
     }
-    with open(pl.SCRATCH / "q1_summary.json", "w", encoding="utf-8") as f:
+    with open(paths.out_dir / "q1_summary.json", "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2)
     print(json.dumps(summary, indent=2))
 
 
-def main() -> None:
-    join = pl.load_frame()
+def main() -> int | None:
+    args = pl.probe_parser(__doc__).parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    paths = pl.EncoderPaths.from_args(args)
+    join = pl.load_frame(paths)
     emb = pl.load_embedding_matrix(list(join["name"]), join)
     is_train = (join["split"] == "train").to_numpy()
     is_val = (join["split"] == "val").to_numpy()
     print(f"cards={len(join)} train={is_train.sum()} val={is_val.sum()}", flush=True)
-    _per_block_probes(join, emb, (is_train, is_val))
-    _block_ablation(join, emb, (is_train, is_val))
-    _redundancy(int(len(join)), emb)
+    _per_block_probes(paths, join, emb, (is_train, is_val))
+    _block_ablation(paths, join, emb, (is_train, is_val))
+    _redundancy(paths, int(len(join)), emb)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -3,38 +3,39 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from pathlib import Path
 from typing import Sequence
 
 import numpy as np
 import pandas as pd
 from probe_encoder import read_text
-from probe_paths import VOCAB_PATH
 
 from price_predictor.domain.card_text import ConvertedCardText
 from price_predictor.infrastructure.tokenizer_store import load_tokenizer
 
 
-def token_key(text: str, tokenizer=None) -> tuple[int, ...]:
+def token_key(text: str, tokenizer) -> tuple[int, ...]:
     """Token-id tuple of name-stripped card text — the encoder's real input.
 
     Two cards with the same key are *indistinguishable to the encoder*:
     same ids, same padding, therefore the same embedding. Grouping on it
-    gives the functional-reprint equivalence classes.
+    gives the functional-reprint equivalence classes. ``tokenizer`` is the
+    encoder's (``load_tokenizer`` on its vocabulary).
     """
-    tokenizer = tokenizer or load_tokenizer(VOCAB_PATH)
     return tuple(tokenizer.tokenize_to_ids(ConvertedCardText(text).without_name_line()))
 
 
 def equivalence_classes(
-    join: pd.DataFrame, *, min_size: int = 2, primary_only: bool = True,
+    join: pd.DataFrame, vocab_path: Path, *, min_size: int = 2, primary_only: bool = True,
 ) -> list[dict]:
     """Group joined cards by identical name-stripped token sequence.
 
     Returns one dict per class of at least ``min_size`` members, with the
     member names, their ``shrunk_score_play`` / ``n_in_deck``, and their
-    split assignment. Sorted by size descending.
+    split assignment. Sorted by size descending. ``vocab_path`` is the
+    encoder's vocabulary.
     """
-    tokenizer = load_tokenizer(VOCAB_PATH)
+    tokenizer = load_tokenizer(vocab_path)
     frame = join[join["is_primary"]] if primary_only else join
     groups: dict[tuple[int, ...], list[int]] = defaultdict(list)
     for idx, path in zip(frame.index, frame["txt_path"]):

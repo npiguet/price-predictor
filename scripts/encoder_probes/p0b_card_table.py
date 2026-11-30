@@ -9,11 +9,12 @@ text-shape counts, and the big-tribe flag. This is the feature source behind
 the nameable-feature comparison in ``s_r18*.py`` and the flag columns
 ``probe_lib.load_frame`` and ``l_analyze`` merge into the join table.
 
-Reads the Y: label file and ``output/cardsfolder-512``; writes
-``output/encoder-probes/card_table.pkl``.
+Reads the label file (``--win-rates``) and the converted cards
+(``--cards-path``); writes ``card_table.pkl`` into ``--out-dir``.
 """
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 from pathlib import Path
@@ -23,10 +24,9 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import probe_lib as pl  # noqa: E402
-from _lib.paths import OUTPUT, SEALED_TRAINING_DATA  # noqa: E402
+from _lib.probe_run import add_out_dir_argument, run_probe  # noqa: E402
 
-WIN_RATES = SEALED_TRAINING_DATA / "matches-bo1" / "cards-win-rates.txt"
-OUT = OUTPUT / "encoder-probes"
+OUT_NAME = "card_table.pkl"
 
 # ---------------- mana cost parsing ----------------
 
@@ -233,11 +233,19 @@ def parse_card(text: str) -> dict:
     return f
 
 
-def main() -> None:
-    labels = pd.read_csv(WIN_RATES, sep=";", dtype={"card_name": str})
+def main() -> int | None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    pl.add_cards_arguments(ap)
+    add_out_dir_argument(ap)
+    args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    labels = pd.read_csv(args.win_rates, sep=";", dtype={"card_name": str})
     # The join table's own name index, not ConvertedCardLocator, whose
     # prefix search mis-joins a handful of names (see probe_lib).
-    exact, aggressive = pl.build_name_index()
+    exact, aggressive = pl.build_name_index(args.cards_path)
     rows = []
     miss = 0
     for name in labels["card_name"]:
@@ -257,8 +265,9 @@ def main() -> None:
     df["n_in_deck"] = df["wins_when_in_deck"] + df["losses_when_in_deck"]
     df["n_played"] = df["wins_when_played"] + df["losses_when_played"]
     print(f"cards in label file: {len(df)}   text not found: {miss}")
-    df.to_pickle(OUT / "card_table.pkl")
-    print("wrote", OUT / "card_table.pkl")
+    out = args.out_dir / OUT_NAME
+    df.to_pickle(out)
+    print("wrote", out)
     # prevalence sanity check
     flags = [c for c in df.columns
              if c.startswith(("kw_", "ph_", "is_")) and not c.endswith("_anywhere")]
@@ -268,4 +277,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

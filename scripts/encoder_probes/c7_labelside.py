@@ -13,6 +13,7 @@ correlational and counterfactual readings of the same encoder differ".
 
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -22,6 +23,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
+from _lib.probe_run import run_probe  # noqa: E402
 from _lib.stats import wls  # noqa: E402
 
 PHRASES = {
@@ -70,9 +72,9 @@ def spell_controls(df: pd.DataFrame) -> list[np.ndarray]:
     return mv_controls(df) + [pl.flag(df, "is_instant").astype(float)]
 
 
-def with_predictions(j: pd.DataFrame) -> pd.DataFrame:
+def with_predictions(paths: pl.EncoderPaths, j: pd.DataFrame) -> pd.DataFrame:
     j = j.copy()
-    P = pl.predict_sd(pl.load_embedding_matrix(j["name"].tolist(), j))
+    P = pl.predict_sd(paths, pl.load_embedding_matrix(j["name"].tolist(), j))
     j["pred_sp"] = P["score_play"].to_numpy()
     j["pred_pr"] = P["played_rate"].to_numpy()
     j["label_sp"] = pl.num(j, "shrunk_score_play") / pl.SD["score_play"]
@@ -90,8 +92,14 @@ def feature_row(family: str, feature: str, df: pd.DataFrame, is_feature: np.ndar
             "pred_sp": effect(df, is_feature, "pred_sp", ctrl)["beta"], "label_pr": labpr}
 
 
-def main() -> None:
-    j = with_predictions(pl.load_frame(text=True))
+def main() -> int | None:
+    args = pl.probe_parser(__doc__).parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    paths = pl.EncoderPaths.from_args(args)
+    j = with_predictions(paths, pl.load_frame(paths, text=True))
     crea = pl.flag(j, "is_creature")
     power, tough = pl.num(j, "power"), pl.num(j, "toughness")
     rows = []
@@ -130,7 +138,7 @@ def main() -> None:
                             pl.flag(spells, "is_instant"), mv_controls(spells), with_pr=False))
 
     pd.set_option("display.width", 250)
-    pl.write_table(rows, "c7_labelside.csv")
+    pl.write_table(rows, paths.out_dir / "c7_labelside.csv")
 
     # the P-T asymmetry, label side
     out = {}
@@ -155,8 +163,8 @@ def main() -> None:
         for ycol in ("label_sp", "pred_sp"):
             out[f"{name}_{ycol}"] = effect(creatures, pl.flag(creatures, col), ycol, c2)
 
-    pl.write_summary(out, "c7_labelside.json")
+    pl.write_summary(out, paths.out_dir / "c7_labelside.json")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

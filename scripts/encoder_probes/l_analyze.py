@@ -1,15 +1,16 @@
 """Label-side artifact / mediation analyses (a-h) on the P0.4 aggregate.
 
-Reads ``output/encoder-probes/l_mediation_table.pkl`` (written by
-``l_mediation.py``), joins the pre-built card feature table and the Forge
-hint table, and writes ``output/encoder-probes/l_report.md`` plus
-``l_channels.csv``, section b's three-channel decomposition as numbers.
+Reads ``l_mediation_table.pkl`` (written by ``l_mediation.py``), joins the
+pre-built card feature table and the Forge hint table, and writes
+``l_report.md`` plus ``l_channels.csv``, section b's three-channel
+decomposition as numbers, into ``--out-dir``.
 
 CPU only, seconds to run.
 """
 
 from __future__ import annotations
 
+import argparse
 import pickle
 import sys
 from pathlib import Path
@@ -20,14 +21,12 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import probe_lib as pl  # noqa: E402
 from _lib.markdown import md_table, utf8_console  # noqa: E402
-from _lib.paths import OUTPUT, SEALED_TRAINING_DATA  # noqa: E402
+from _lib.probe_run import add_out_dir_argument, run_probe  # noqa: E402
 from _lib.stats import wcorr, wls  # noqa: E402
 from l_mediation import draw_score, stratum_scores  # noqa: E402
 
-OUT = OUTPUT / "encoder-probes"
-TABLE = OUT / "card_table.pkl"  # written by p0b_card_table.py
-HINTS = OUTPUT / "scorer-probes" / "forge_hints.csv"
-CHANNELS = OUT / "l_channels.csv"
+CHANNELS_NAME = "l_channels.csv"
+REPORT_NAME = "l_report.md"
 SD_SCORE_PLAY = pl.SD["score_play"]
 K = 20.0
 MIN_N = 50
@@ -96,16 +95,16 @@ def mv_rows(frame: pd.DataFrame):
             yield (mv if mv < 8 else "8+"), g
 
 
-def load() -> tuple[pd.DataFrame, pd.DataFrame, dict]:
+def load(args: argparse.Namespace) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
     """``(df, med, meta)``: the aggregate joined to the card and hint tables,
     with every derived column the sections read."""
-    with open(OUT / "l_mediation_table.pkl", "rb") as f:
+    with open(args.mediation_table, "rb") as f:
         d = pickle.load(f)
     med, meta = d["cards"], d["meta"]
-    feat = pd.read_pickle(TABLE)
+    feat = pd.read_pickle(args.card_table)
     featcols = [c for c in feat.columns if c not in med.columns] + ["card_name"]
     df = med.merge(feat[featcols], on="card_name", how="left")
-    hints = pd.read_csv(HINTS)
+    hints = pd.read_csv(args.forge_hints)
     hints = hints.rename(columns={"name": "card_name"})[
         ["card_name", "ai_remove_deck", "draft_rank"]
     ].drop_duplicates("card_name")
@@ -175,11 +174,10 @@ def channel_effects(frame, col, scope, chan_cols, extra_ctrl=True):
     return out
 
 
-def verification(rep: Report, df: pd.DataFrame, med: pd.DataFrame) -> None:
+def verification(rep: Report, df: pd.DataFrame, med: pd.DataFrame, win_rates: Path) -> None:
     rep.say("## 0. Verification")
     rep.say()
-    snap = pd.read_csv(SEALED_TRAINING_DATA / "matches-bo1" / "cards-win-rates.txt",
-                       sep=";", dtype={"card_name": str})
+    snap = pd.read_csv(win_rates, sep=";", dtype={"card_name": str})
     mm = med.merge(snap, on="card_name", suffixes=("", "_s"))
     rows = []
     for c in ["wins_when_played", "wins_when_in_deck", "losses_when_played",
@@ -284,7 +282,7 @@ def artifacts(rep: Report, df: pd.DataFrame, C: pd.DataFrame, meta: dict) -> Non
     rep.say()
 
 
-def channels(rep: Report, C: pd.DataFrame, mbar: float, wbar: float) -> None:
+def channels(rep: Report, C: pd.DataFrame, mbar: float, wbar: float, out_csv: Path) -> None:
     """(b) the three-channel decomposition; also written to ``l_channels.csv``."""
     rep.say("## b. Three-channel decomposition (selection w / castability m / "
             "contribution d)")
@@ -323,7 +321,7 @@ def channels(rep: Report, C: pd.DataFrame, mbar: float, wbar: float) -> None:
                      "Δd (contribution)", "Δscore_overall", "Δscore in σ",
                      "w term 2m̄·Δw", "m term (2w̄−1)·Δm", "d term Δd/2",
                      "Σ terms ≈ Δscore"])
-    pd.DataFrame(records).to_csv(CHANNELS, index=False)
+    pd.DataFrame(records).to_csv(out_csv, index=False)
     rep.say("The last four columns are the linearised attribution of Δscore to each "
             "channel; they reconstruct Δscore up to the interaction term. The m "
             "channel is structurally near-dead: 2w̄−1 = "
@@ -723,9 +721,24 @@ def blacklist(rep: Report, C: pd.DataFrame, mbar: float) -> None:
         rep.say()
 
 
-def main() -> None:
+def main() -> int | None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--mediation-table", type=Path, required=True,
+                    help="l_mediation_table.pkl, the label-side aggregate (l_mediation.py).")
+    ap.add_argument("--card-table", type=Path, required=True,
+                    help="card_table.pkl, the per-card feature table (p0b_card_table.py).")
+    ap.add_argument("--forge-hints", type=Path, required=True,
+                    help="forge_hints.csv from scorer_probes/forge_hints.py.")
+    ap.add_argument("--win-rates", type=Path, required=True,
+                    help="cards-win-rates.txt, the label snapshot section 0 verifies against.")
+    add_out_dir_argument(ap)
+    args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
     utf8_console()
-    df, med, meta = load()
+    df, med, meta = load(args)
     C = df[df.n_in_deck >= MIN_N].copy()  # main analysis frame
     mbar, wbar = wmean(C.m, C.wt), wmean(C.w, C.wt)
 
@@ -738,9 +751,9 @@ def main() -> None:
             f"(cards with n_in_deck ≥ {MIN_N}: {len(C):,}).  ")
     rep.say(f"Effect sizes in label-SD units use SD(score_play) = {SD_SCORE_PLAY}.")
     rep.say()
-    verification(rep, df, med)
+    verification(rep, df, med, args.win_rates)
     artifacts(rep, df, C, meta)
-    channels(rep, C, mbar, wbar)
+    channels(rep, C, mbar, wbar, args.out_dir / CHANNELS_NAME)
     forge_mirror(rep, df, C)
     game_length(rep, C, meta)
     set_scores(rep, meta)
@@ -748,9 +761,10 @@ def main() -> None:
     cast_lift_anatomy(rep, C)
     blacklist(rep, C, mbar)
 
-    (OUT / "l_report.md").write_text("\n".join(rep.lines), encoding="utf-8")
-    print(f"\nwrote {OUT / 'l_report.md'}")
+    report = args.out_dir / REPORT_NAME
+    report.write_text("\n".join(rep.lines), encoding="utf-8")
+    print(f"\nwrote {report}")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

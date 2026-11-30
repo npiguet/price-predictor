@@ -17,11 +17,12 @@ C. **Matched non-fliers** — add ``static: flying`` to 300 non-flying
    creatures matched to (B) on mana value and power/toughness; the
    bidirectional check |Δadd| vs |Δremove|.
 
-Outputs ``output/encoder-probes/r1b_*.csv`` + ``r1b_summary.json``.
+Outputs ``r1b_*.csv`` + ``r1b_summary.json`` in ``--out-dir``.
 """
 
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -30,6 +31,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
+from _lib.probe_run import run_probe  # noqa: E402
 from _lib.stats import bootstrap_ci  # noqa: E402
 
 GRANT_LINE = "spell[1]: target creature gains flying until end of turn."
@@ -56,8 +58,14 @@ def ratio_boot_ci(num: np.ndarray, den: np.ndarray, n: int = 4000, seed: int = 0
     return float(np.percentile(draws, 2.5)), float(np.percentile(draws, 97.5))
 
 
-def main() -> None:
-    join = pl.load_frame(text=True)
+def main() -> int | None:
+    args = pl.probe_parser(__doc__, encoder=True).parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    paths = pl.EncoderPaths.from_args(args)
+    join = pl.load_frame(paths, text=True)
 
     lines_by_idx = {i: cc.lines(t) for i, t in enumerate(join["text"])}
 
@@ -129,14 +137,14 @@ def main() -> None:
             pl.Variant("nonfly", j, "ii_added", "\n".join(base + [FLY_LINE])),
         ]
 
-    frame = pl.score_variants(specs, join)
-    frame.to_csv(pl.SCRATCH / "r1b_variants.csv", index=False)
+    frame = pl.score_variants(paths, specs, join)
+    frame.to_csv(paths.out_dir / "r1b_variants.csv", index=False)
 
     wide = frame.pivot_table(index=["family", "row", "name"], columns="variant",
                              values=["score_play", "manifold_dist"])
     wide.columns = [f"{a}__{b}" for a, b in wide.columns]
     wide = wide.reset_index()
-    wide.to_csv(pl.SCRATCH / "r1b_wide.csv", index=False)
+    wide.to_csv(paths.out_dir / "r1b_wide.csv", index=False)
 
     out: dict = {"n_single": len(singles), "n_multi_pool": len(multi),
                  "n_multi_sampled": len(multi_s), "n_matched": len(matched),
@@ -188,8 +196,8 @@ def main() -> None:
     }
     out["bidirectional_ratio_add_over_remove"] = float(d_add.mean() / d_rem.mean())
 
-    pl.write_summary(out, "r1b_summary.json")
+    pl.write_summary(out, paths.out_dir / "r1b_summary.json")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

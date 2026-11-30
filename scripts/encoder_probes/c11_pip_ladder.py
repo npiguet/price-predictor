@@ -15,6 +15,7 @@ grand row (``class`` = ``all``, ``color`` = ``all``).
 
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -23,6 +24,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
+from _lib.probe_run import run_probe  # noqa: E402
 from c10_cost_sweep import head_ci  # noqa: E402
 
 SEED = 13
@@ -37,8 +39,14 @@ def arms(g: int, color: str) -> list[str]:
             cc.fmt_cost(g - 2, m * 3)]
 
 
-def main() -> None:
-    C = cc.CardCorpus.of(pl.load_frame(text=True))
+def main() -> int | None:
+    args = pl.probe_parser(__doc__, encoder=True).parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    paths = pl.EncoderPaths.from_args(args)
+    C = cc.CardCorpus.of(pl.load_frame(paths, text=True))
     is_crea, parsed = C.is_creature, C.parsed_cost
     types = [cc.get_field(s, "types:") or "" for s in C.text]
     is_spell = np.array([("instant" in t or "sorcery" in t) for t in types])
@@ -61,7 +69,7 @@ def main() -> None:
     color = np.array([parsed[r][1][1] for r in idx_all])
 
     # the four intensity arms differ per card, so the arm index picks from its own list
-    L = pl.score_arms(idx_all, range(4), lambda r, k: cc.set_cost(
+    L = pl.score_arms(paths, idx_all, range(4), lambda r, k: cc.set_cost(
         C.text[r], arms(parsed[r][0], parsed[r][1][1])[k]))
 
     groups = [(c, "all", cls == c) for c in CLASSES]
@@ -78,8 +86,8 @@ def main() -> None:
                 "d_played_rate_sd": float(dp.mean()), **head_ci(dp, "dp_ci_lo", "dp_ci_hi"),
                 "off_manifold": float(L.off[m][:, pips].mean()),
             })
-    pl.write_table(rows, "c11_pip_ladder.csv")
+    pl.write_table(rows, paths.out_dir / "c11_pip_ladder.csv")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

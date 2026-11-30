@@ -20,6 +20,7 @@ Writes ``c8_kw_vanilla.csv`` and prints the comparison against c1.
 
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -29,6 +30,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
+from _lib.probe_run import run_probe  # noqa: E402
 from _lib.stats import wls  # noqa: E402
 from c7_labelside import effect, mv_controls  # noqa: E402
 
@@ -37,10 +39,21 @@ W_BAR, M_BAR = 0.4654, 0.3169  # corpus means from l_report §a
 KW = cc.KEYWORD_FLAGS
 
 
-def main() -> None:
-    j = pl.load_frame()
+def main() -> int | None:
+    ap = pl.probe_parser(__doc__)
+    ap.add_argument("--mediation-table", type=Path, required=True,
+                    help="l_mediation_table.pkl, the label-side aggregate (l_mediation.py).")
+    ap.add_argument("--c1-scale", type=Path, required=True,
+                    help="c1_scale.csv, C1's keyword edit values (c1_keywords.py).")
+    args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    paths = pl.EncoderPaths.from_args(args)
+    j = pl.load_frame(paths)
     j["label_sp"] = pl.num(j, "shrunk_score_play") / SD
-    med = pd.read_pickle(pl.SCRATCH / "l_mediation_table.pkl")
+    med = pd.read_pickle(args.mediation_table)
     mc = med["cards"][["card_name", "w", "m", "d"]].rename(
         columns={"w": "ch_w", "m": "ch_m", "d": "ch_d"})
     j = j.merge(mc, on="card_name", how="left")
@@ -66,7 +79,7 @@ def main() -> None:
     errs = dict(zip(KW, fit.se[1:len(KW) + 1]))
     mean_v = float(np.mean(list(vals.values())))
 
-    edit = pd.read_csv(pl.SCRATCH / "c1_scale.csv").set_index("keyword")
+    edit = pd.read_csv(args.c1_scale).set_index("keyword")
     rows = []
     dkwn = pl.num(dfk, "kw_count", 0)
     for kw, col in KW.items():
@@ -85,7 +98,7 @@ def main() -> None:
             "contrib_term": chan["ch_d"] / 2 / SD,
         })
     out = pd.DataFrame(rows).sort_values("edit_zero_mean", ascending=False)
-    out.to_csv(pl.SCRATCH / "c8_kw_vanilla.csv", index=False)
+    out.to_csv(paths.out_dir / "c8_kw_vanilla.csv", index=False)
 
     sp = out["label_zero_mean"].rank().corr(out["edit_zero_mean"].rank())
     r = float(np.corrcoef(out["label_zero_mean"], out["edit_zero_mean"])[0, 1])
@@ -96,4 +109,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

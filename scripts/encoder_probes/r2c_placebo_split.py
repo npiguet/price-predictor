@@ -8,11 +8,12 @@ probe; if the *train* half's predictions move more under a
 meaning-preserving rewrite, the encoder is keying on the exact text
 fingerprint of the cards it memorised.
 
-Outputs ``output/encoder-probes/r2c_*.csv`` + ``r2c_summary.json``.
+Outputs ``r2c_*.csv`` + ``r2c_summary.json`` in ``--out-dir``.
 """
 
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -23,6 +24,7 @@ from scipy.stats import mannwhitneyu
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
+from _lib.probe_run import run_probe  # noqa: E402
 
 N_PAIRS = 500
 SEED = 31337
@@ -31,8 +33,14 @@ SD_SCORE_PLAY = pl.SD["score_play"]
 SD_PLAYED_RATE = pl.SD["played_rate"]
 
 
-def main() -> None:
-    join = pl.load_frame(features=False, text=True)
+def main() -> int | None:
+    args = pl.probe_parser(__doc__, encoder=True).parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    paths = pl.EncoderPaths.from_args(args)
+    join = pl.load_frame(paths, features=False, text=True)
     texts = ["\n".join(cc.lines(t)) for t in join["text"]]
     join["n_lines"] = [len(cc.lines(t)) for t in texts]
     join["n_ability_lines"] = [len(cc.ability_lines(t)) for t in texts]
@@ -65,7 +73,7 @@ def main() -> None:
                 break
     print(f"matched {len(pairs)} pairs", flush=True)
 
-    freq = pl.subtype_frequencies()
+    freq = pl.subtype_frequencies(paths.cards_path, paths.subtype_cache)
     specs: list[pl.Variant] = []
     for vi, ti, _ in pairs:
         for split, idx in (("val", vi), ("train", ti)):
@@ -75,10 +83,10 @@ def main() -> None:
                 if variant is not None:
                     specs.append(pl.Variant(split, idx, key, variant))
 
-    frame = pl.score_variants(specs, join, distance=False).rename(
+    frame = pl.score_variants(paths, specs, join, distance=False).rename(
         columns={"family": "split", "variant": "edit"})
     frame.insert(4, "n_in_deck", join["n_in_deck"].iloc[frame["row"]].astype(int).to_numpy())
-    frame.to_csv(pl.SCRATCH / "r2c_variants.csv", index=False)
+    frame.to_csv(paths.out_dir / "r2c_variants.csv", index=False)
 
     base = frame[frame["edit"] == "base"].set_index("row")
     out: dict = {"n_pairs": len(pairs), "label_sd_score_play": SD_SCORE_PLAY}
@@ -129,9 +137,9 @@ def main() -> None:
                                    float(np.percentile(draws, 97.5))]
         out[edit] = entry
 
-    pd.DataFrame(rec_rows).to_csv(pl.SCRATCH / "r2c_placebo_by_split.csv", index=False)
-    pl.write_summary(out, "r2c_summary.json")
+    pd.DataFrame(rec_rows).to_csv(paths.out_dir / "r2c_placebo_by_split.csv", index=False)
+    pl.write_summary(out, paths.out_dir / "r2c_summary.json")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

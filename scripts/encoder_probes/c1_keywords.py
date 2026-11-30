@@ -18,6 +18,7 @@ the ranking.
 
 from __future__ import annotations
 
+import argparse
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,6 +29,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
+from _lib.probe_run import run_probe  # noqa: E402
 
 KEYWORDS = cc.KEYWORDS
 MAX_PER_KW = 400
@@ -188,9 +190,10 @@ def _deletion_table(D: pl.Scored, own: np.ndarray, A: pl.Scored,
     return pd.DataFrame(del_rows).sort_values("premium_sp", ascending=False)
 
 
-def _score_keyword_swaps(C: cc.CardCorpus, hits: list, base_rows: np.ndarray) -> pl.Scored:
+def _score_keyword_swaps(paths: pl.EncoderPaths,
+                         C: cc.CardCorpus, hits: list, base_rows: np.ndarray) -> pl.Scored:
     print(f"[A] encoding {len(base_rows) * len(KEYWORDS)} texts", flush=True)
-    return pl.score_arms(base_rows, KEYWORDS, lambda r, k: cc.replace_in_line(
+    return pl.score_arms(paths, base_rows, KEYWORDS, lambda r, k: cc.replace_in_line(
         C.text[r], hits[r][0][0], f"static: {k}"))
 
 
@@ -203,34 +206,40 @@ def _solo_keyword_bases(C: cc.CardCorpus, hits: list,
     return base_rows, solo_kw[base_rows]
 
 
-def main() -> None:
+def main() -> int | None:
+    args = pl.probe_parser(__doc__, encoder=True).parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    paths = pl.EncoderPaths.from_args(args)
     rng = np.random.default_rng(SEED)
-    C = cc.CardCorpus.of(pl.load_frame(text=True))
+    C = cc.CardCorpus.of(pl.load_frame(paths, text=True))
 
     hits = [keyword_statics(s) for s in C.text]
     base_rows, own = _solo_keyword_bases(C, hits, rng)
     print(f"[A] base cards: {len(base_rows)}", flush=True)
 
-    A = _score_keyword_swaps(C, hits, base_rows)
+    A = _score_keyword_swaps(paths, C, hits, base_rows)
     carriers = CarrierGroups([np.flatnonzero(own == k) for k in KEYWORDS], KEYWORDS)
 
-    np.savez_compressed(pl.SCRATCH / "c1_pairwise_raw.npz",
+    np.savez_compressed(paths.out_dir / "c1_pairwise_raw.npz",
                         rows=base_rows, own=own, keywords=np.array(KEYWORDS),
                         sp=A.sp, pr=A.pr, dist=A.dist)
 
     pairs = _pairwise_table(A, carriers.groups)
-    pairs.to_csv(pl.SCRATCH / "c1_pairwise.csv", index=False)
+    pairs.to_csv(paths.out_dir / "c1_pairwise.csv", index=False)
 
     scale = fit_scale(pairs, KEYWORDS, "delta_sp")
     scale_pr = fit_scale(pairs, KEYWORDS, "delta_pr")
     boot_sp, boot_pr = bootstrap_scales([A.sp, A.pr], carriers, 600, seed=11)
     fit = _fit_summary(pairs, scale)
     pl.write_table(_scale_table(carriers, (scale, scale_pr), (boot_sp, boot_pr)),
-                   "c1_scale.csv")
+                   paths.out_dir / "c1_scale.csv")
 
-    D = pl.score_texts([cc.drop_line(C.text[r], hits[r][0][0]) for r in base_rows])
+    D = pl.score_texts(paths, [cc.drop_line(C.text[r], hits[r][0][0]) for r in base_rows])
     dele = _deletion_table(D, own, A, carriers.groups)
-    pl.write_table(dele, "c1_delete.csv")
+    pl.write_table(dele, paths.out_dir / "c1_delete.csv")
 
     rank_a = pd.Series([scale[k] for k in dele["keyword"]]).rank()
     summary = {
@@ -244,8 +253,8 @@ def main() -> None:
         "scale_sp": {k: float(scale[k]) for k in KEYWORDS},
         "scale_pr": {k: float(scale_pr[k]) for k in KEYWORDS},
     }
-    pl.write_summary(summary, "c1_summary.json")
+    pl.write_summary(summary, paths.out_dir / "c1_summary.json")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

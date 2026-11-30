@@ -16,7 +16,7 @@ from collections import defaultdict
 from pathlib import Path
 
 import pandas as pd
-from probe_paths import ALLPRINTINGS, CARDS_PATH, FORGE_HINTS, SCRATCH, WIN_RATES
+from probe_paths import EncoderPaths
 
 from price_predictor.application.ridge_probes import HEADS, head_effective_n, head_weight
 from price_predictor.application.ridge_probes import load_labels as _load_labels
@@ -24,12 +24,8 @@ from price_predictor.application.ridge_probes import load_labels as _load_labels
 # ── labels ──────────────────────────────────────────────────────────────
 
 
-def load_labels(path: Path = WIN_RATES) -> dict[str, dict]:
-    """``cards-win-rates.txt`` → ``name -> {column: value}``, from the NAS.
-
-    Default-path wrapper over ``ridge_probes.load_labels``, which takes the
-    path as a required argument so it can run without this drive mounted.
-    """
+def load_labels(path: Path) -> dict[str, dict]:
+    """``cards-win-rates.txt`` → ``name -> {column: value}`` (``ridge_probes.load_labels``)."""
     return _load_labels(path)
 
 
@@ -69,7 +65,7 @@ def read_name_line(path: Path) -> str:
     return ""
 
 
-def build_name_index(cards_path: Path = CARDS_PATH):
+def build_name_index(cards_path: Path):
     """Scan the converted corpus once → ``(exact_index, aggressive_index)``.
 
     ``exact_index`` maps ``_norm_name`` → path (the corpus is 1:1 on this
@@ -149,8 +145,8 @@ def reconstruct_split(labels: dict[str, dict]) -> tuple[set[str], set[str]]:
 # ── external metadata ───────────────────────────────────────────────────
 
 
-def load_forge_hints(path: Path = FORGE_HINTS) -> pd.DataFrame | None:
-    """The sibling scorer study's Forge-side hints, or None if absent.
+def load_forge_hints(path: Path) -> pd.DataFrame | None:
+    """The sibling scorer study's Forge-side hints, or None if ``path`` is absent.
 
     Columns: ``name``, ``ai_remove_deck`` (Forge's AI blacklist flag),
     ``ai_remove_deck_kind``, ``draft_rank`` / ``draft_rank_best`` /
@@ -201,16 +197,13 @@ def _iter_printing_sets(path: Path):
         yield code, obj
 
 
-def load_printing_metadata(
-    path: Path = ALLPRINTINGS, cache: Path | None = None,
-) -> dict[str, dict]:
+def load_printing_metadata(path: Path, cache: Path) -> dict[str, dict]:
     """``name -> {set_code, release_date, year, rarity}`` for the *earliest*
     printing of every card, keyed by both the full name and each face name.
 
-    Cached as a pickle in ``SCRATCH`` — the streaming scan takes a couple
+    Cached as a pickle in ``cache`` — the streaming scan takes a couple
     of minutes.
     """
-    cache = cache or (SCRATCH / "printings.pkl")
     if cache.exists():
         with open(cache, "rb") as f:
             return pickle.load(f)
@@ -247,13 +240,10 @@ def _printing(code: str, release: str, rarity: str) -> dict:
 
 # ── the join table ──────────────────────────────────────────────────────
 
-JOIN_TABLE = SCRATCH / "join_table.pkl"
-
-
 def build_join(
-    *, force: bool = False, with_printings: bool = True,
+    paths: EncoderPaths, *, force: bool = False, with_printings: bool = True,
 ) -> pd.DataFrame:
-    """Build (and cache) the one-row-per-label-card join table.
+    """Build (and cache in ``paths.join_table``) the one-row-per-label-card join table.
 
     Columns: ``name``, ``txt_path``, ``npz_path``, ``join_method``,
     ``split`` (``train``/``val``, the encoder's own seed-42 partition),
@@ -265,13 +255,13 @@ def build_join(
     member of such a pair — probes should filter on it).
 
     Unresolved label rows are *not* in the table; ``build_join`` writes
-    them to ``SCRATCH/unjoined.csv`` instead.
+    them to ``paths.unjoined`` instead.
     """
-    if JOIN_TABLE.exists() and not force:
-        return pd.read_pickle(JOIN_TABLE)
+    if paths.join_table.exists() and not force:
+        return pd.read_pickle(paths.join_table)
 
-    labels = load_labels()
-    exact, aggressive = build_name_index()
+    labels = load_labels(paths.win_rates)
+    exact, aggressive = build_name_index(paths.cards_path)
     train_names, val_names = reconstruct_split(labels)
 
     rows: list[dict] = []
@@ -286,12 +276,12 @@ def build_join(
 
     df = pd.DataFrame(rows)
     _mark_duplicates(df)
-    df = _merge_forge_hints(df)
-    _add_first_printings(df, with_printings)
+    df = _merge_forge_hints(df, paths.forge_hints)
+    _add_first_printings(df, with_printings, paths)
 
     df = df.sort_values("name").reset_index(drop=True)
-    df.to_pickle(JOIN_TABLE)
-    pd.DataFrame(unjoined).to_csv(SCRATCH / "unjoined.csv", index=False)
+    df.to_pickle(paths.join_table)
+    pd.DataFrame(unjoined).to_csv(paths.unjoined, index=False)
     return df
 
 
@@ -327,9 +317,9 @@ def _mark_duplicates(df: pd.DataFrame) -> None:
         df.loc[group.index.difference([keep]), "is_primary"] = False
 
 
-def _merge_forge_hints(df: pd.DataFrame) -> pd.DataFrame:
+def _merge_forge_hints(df: pd.DataFrame, path: Path) -> pd.DataFrame:
     """``df`` with the ``forge_hints`` columns and ``has_forge_hint``."""
-    hints = load_forge_hints()
+    hints = load_forge_hints(path)
     if hints is None:
         df["has_forge_hint"] = False
         return df
@@ -345,9 +335,10 @@ def _merge_forge_hints(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def _add_first_printings(df: pd.DataFrame, with_printings: bool) -> None:
+def _add_first_printings(df: pd.DataFrame, with_printings: bool, paths: EncoderPaths) -> None:
     """The earliest-printing ``first_*`` columns, None throughout without a scan."""
-    meta = load_printing_metadata() if with_printings and ALLPRINTINGS.exists() else None
+    meta = (load_printing_metadata(paths.all_printings, paths.printings_cache)
+            if with_printings and paths.all_printings.exists() else None)
     for col in ("set_code", "year", "rarity"):
         df[f"first_{col}"] = None if meta is None else _printing_column(meta, df["name"], col)
 

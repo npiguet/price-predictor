@@ -20,6 +20,7 @@ Scornful Egotist, Bayou Groff).
 
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 from collections import Counter
@@ -31,6 +32,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
+from _lib.probe_run import run_probe  # noqa: E402
 
 SEED = 17
 N_BASES = 100
@@ -40,8 +42,14 @@ TOUGHS = list(range(1, 9))
 GENERIC = list(range(0, 10))
 
 
-def main() -> None:
-    j = pl.load_frame(text=True)
+def main() -> int | None:
+    args = pl.probe_parser(__doc__, encoder=True).parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    paths = pl.EncoderPaths.from_args(args)
+    j = pl.load_frame(paths, text=True)
     C = cc.CardCorpus.of(j)
     stripped, parsed, power, tough = C.text, C.parsed_cost, C.power, C.toughness
     literal_creature = C.is_creature & C.literal_pt
@@ -78,7 +86,7 @@ def main() -> None:
                 for g in GENERIC:
                     c = f"{{{g}}}{{{m}}}" if g else f"{{{m}}}"
                     texts.append(cc.set_cost(body, c))
-    scored = pl.score_texts(texts).reshape(len(elig), len(POWERS), len(TOUGHS), len(GENERIC))
+    scored = pl.score_texts(paths, texts).reshape(len(elig), len(POWERS), len(TOUGHS), len(GENERIC))
 
     rows = []
     for pi, p in enumerate(POWERS):
@@ -91,14 +99,14 @@ def main() -> None:
                     "n_real": n_real.get((p, t, g + 1), 0),
                 })
     df = pd.DataFrame(rows)
-    df.to_csv(pl.SCRATCH / "c12_on_curve.csv", index=False)
+    df.to_csv(paths.out_dir / "c12_on_curve.csv", index=False)
 
     best = (df.loc[df.groupby(["power", "toughness"])["score_play_sd"].idxmax()]
             .pivot(index="power", columns="toughness", values="mv"))
     print("best MV by statline (rows P, cols T):", flush=True)
     print(best.to_string(), flush=True)
-    best.to_csv(pl.SCRATCH / "c12_best_mv.csv")
+    best.to_csv(paths.out_dir / "c12_best_mv.csv")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

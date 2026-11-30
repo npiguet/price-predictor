@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import argparse
 import json
+import sys
 from dataclasses import dataclass
 
 import numpy as np
 import probe_lib as pl
 import s_common as S
 from _lib.jsonio import write_json
+from _lib.probe_run import run_probe
 from _lib.stats import auc, pearson_fisher_se, wcorr, wls
 from sklearn.linear_model import LogisticRegression
 
@@ -144,8 +147,13 @@ def identity_share(fr: S.ProbeFrame, cards: ColourCards, labs) -> dict:
     return {"d_identity_readoff": rows_d1, "d_identity_share": rows_d2}
 
 
-def main() -> None:
-    fr = S.ProbeFrame()
+def main() -> int | None:
+    args = pl.probe_parser(__doc__).parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    fr = S.ProbeFrame(pl.EncoderPaths.from_args(args))
     own = S.card_colors(fr.join)                    # (N,5) bool: pip of that colour
     cards = ColourCards(own, fr.num("pips_total", 0), fr.num("n_colors", 0))
     labs = colour_labels(fr)
@@ -167,9 +175,9 @@ def main() -> None:
 
     out |= identity_share(fr, cards, labs)
 
-    write_json(S.OUT / "s_r5.json", out, indent=1)
+    write_json(args.out_dir / "s_r5.json", out, indent=1)
     print(json.dumps(out, indent=1, default=float))
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

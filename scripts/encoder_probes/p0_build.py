@@ -1,11 +1,12 @@
 """Tier-0 build: join table, split, probes, equivalence classes, gates.
 
 Runs every one-time computation the gen-4 encoder study's later probes
-depend on, caches the artifacts under ``output/encoder-probes/``, and
-writes the validation report to ``output/encoder-probes/p0_report.md``.
+depend on, caches the artifacts in ``--out-dir`` (the battery's run
+directory, which every later probe reads them from), and writes the
+validation report to ``p0_report.md`` there.
 
-    python -m scripts.encoder_probes.p0_build          # full build
-    .venv/Scripts/python.exe scripts/encoder_probes/p0_build.py --smoke
+    .venv/Scripts/python.exe -u scripts/encoder_probes/p0_build.py <flags>
+    .venv/Scripts/python.exe -u scripts/encoder_probes/p0_build.py <flags> --smoke
 
 ``--smoke`` runs the same pipeline on a 2,000-card sample, on CPU, with a
 tiny alpha grid — enough to prove the wiring without touching the GPU.
@@ -28,12 +29,9 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import probe_lib as pl  # noqa: E402
 from _lib.markdown import md_table, utf8_console  # noqa: E402
+from _lib.probe_run import run_probe  # noqa: E402
 
-TRAINING_LOG = pl.REPO / (
-    "models/sealed/encoder/full-20260517-014759-attn-6l-8h-8q-0.1mlm-512d-training.log"
-)
-REPORT = pl.SCRATCH / "p0_report.md"
-ENCODER_NAME = pl.ENCODER_CKPT.name
+REPORT_NAME = "p0_report.md"
 
 
 def _log(message: str) -> None:
@@ -67,9 +65,8 @@ def _frame_table(frame: pd.DataFrame, floatfmt: str = "{:.4f}") -> str:
 # ── sections ────────────────────────────────────────────────────────────
 
 
-def section_join(join: pd.DataFrame, labels: dict) -> str:
-    unjoined = pd.read_csv(pl.SCRATCH / "unjoined.csv") if (
-        pl.SCRATCH / "unjoined.csv").exists() else pd.DataFrame()
+def section_join(join: pd.DataFrame, labels: dict, unjoined_csv: Path) -> str:
+    unjoined = pd.read_csv(unjoined_csv) if unjoined_csv.exists() else pd.DataFrame()
     methods = join["join_method"].value_counts()
     lines = [
         "## Join rate",
@@ -107,8 +104,9 @@ def section_join(join: pd.DataFrame, labels: dict) -> str:
     return "\n".join(lines)
 
 
-def section_split(split: tuple[set[str], set[str]], join: pd.DataFrame) -> str:
-    logged = _split_sizes_from_log(TRAINING_LOG)
+def section_split(split: tuple[set[str], set[str]], join: pd.DataFrame,
+                  training_log: Path) -> str:
+    logged = _split_sizes_from_log(training_log)
     got = (len(split[0]), len(split[1]))
     counts = join["split"].value_counts()
     lines = [
@@ -348,10 +346,10 @@ def compute_embedding_identity(
     }
 
 
-def compute_manifold_stats(join: pd.DataFrame) -> dict:
-    keys, matrix = pl.corpus_embedding_matrix()
+def compute_manifold_stats(paths: pl.EncoderPaths, join: pd.DataFrame) -> dict:
+    keys, matrix = pl.corpus_embedding_matrix(paths.cards_path, paths.corpus_matrix)
     index = {k: i for i, k in enumerate(keys)}
-    rows = np.array([index[pl.corpus_key(p)] for p in join["txt_path"]])
+    rows = np.array([index[pl.corpus_key(p, paths.cards_path)] for p in join["txt_path"]])
     query = matrix[rows]
     dist, _ = pl.manifold_distance(query, matrix, self_rows=rows)
     qs = [0.5, 0.75, 0.9, 0.95, 0.99]
@@ -374,13 +372,13 @@ class PlaceboSample:
 
 
 def compute_placebo_null(
-    runner: pl.EncoderRunner, join: pd.DataFrame, probe: pl.HeadProbe,
+    paths: pl.EncoderPaths, runner: pl.EncoderRunner, join: pd.DataFrame, probe: pl.HeadProbe,
     *, sample: PlaceboSample = PlaceboSample(),
 ) -> dict:
     rng = random.Random(sample.seed)
-    paths = rng.sample(list(join["txt_path"]), min(sample.n_sample, len(join)))
-    freq = pl.subtype_frequencies()
-    base_texts = [Path(p).read_text(encoding="utf-8", errors="replace") for p in paths]
+    files = rng.sample(list(join["txt_path"]), min(sample.n_sample, len(join)))
+    freq = pl.subtype_frequencies(paths.cards_path, paths.subtype_cache)
+    base_texts = [Path(p).read_text(encoding="utf-8", errors="replace") for p in files]
     base = probe.predict(runner.encode_texts(base_texts, batch_size=sample.batch_size))
     out: dict[str, dict] = {}
     for kind in ("swap_static", "subtype_swap", "swap_ability_lines"):
@@ -401,7 +399,7 @@ def compute_placebo_null(
             "p95": float(np.quantile(delta, 0.95)),
             "max": float(delta.max()),
         }
-    return {"edits": out, "n_sampled": len(paths)}
+    return {"edits": out, "n_sampled": len(files)}
 
 
 # ── the build's steps ───────────────────────────────────────────────────
@@ -433,7 +431,10 @@ class Build:
 
 
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = pl.probe_parser(__doc__, encoder=True)
+    parser.add_argument("--training-log", type=Path, required=True,
+                        help="The encoder training run's console log, read for its "
+                             "'Card-level split:' line (a missing file reports '?').")
     parser.add_argument("--smoke", action="store_true",
                         help="2,000-card CPU sanity run; writes no report")
     parser.add_argument("--force", action="store_true",
@@ -443,12 +444,12 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def _build_join(args: argparse.Namespace) -> tuple[dict, pd.DataFrame]:
+def _build_join(args: argparse.Namespace, paths: pl.EncoderPaths) -> tuple[dict, pd.DataFrame]:
     _log("loading labels")
-    labels = pl.load_labels()
+    labels = pl.load_labels(paths.win_rates)
 
     _log("building join table")
-    join = pl.build_join(force=args.force, with_printings=not args.no_printings)
+    join = pl.build_join(paths, force=args.force, with_printings=not args.no_printings)
     if args.smoke:
         join = join.sample(2000, random_state=42).sort_values("name").reset_index(drop=True)
 
@@ -456,15 +457,17 @@ def _build_join(args: argparse.Namespace) -> tuple[dict, pd.DataFrame]:
     return labels, join
 
 
-def _check_encoder(join: pd.DataFrame, mode: BuildMode) -> tuple[pl.EncoderRunner, str]:
+def _check_encoder(paths: pl.EncoderPaths, join: pd.DataFrame,
+                   mode: BuildMode) -> tuple[pl.EncoderRunner, str]:
     _log("loading encoder")
-    runner = pl.EncoderRunner(device=mode.pick("cpu", None))
+    runner = pl.EncoderRunner(*paths.encoder(), device=mode.pick("cpu", None))
     bitexact = section_bitexact(runner, join, n=mode.pick(5, 20))
     print(bitexact)
     return runner, bitexact
 
 
-def _fit_probe_sets(join: pd.DataFrame, embeddings: np.ndarray, mode: BuildMode) -> list:
+def _fit_probe_sets(paths: pl.EncoderPaths, join: pd.DataFrame, embeddings: np.ndarray,
+                    mode: BuildMode) -> list:
     _log("fitting probes")
     folds = mode.pick(2, 5)
     alphas = mode.pick((1.0, 10.0), pl.ALPHA_GRID)
@@ -475,23 +478,24 @@ def _fit_probe_sets(join: pd.DataFrame, embeddings: np.ndarray, mode: BuildMode)
                 mode=probe_mode, weighted=weighted, folds=folds, alphas=alphas))
             probe_sets.append(ps)
             if not mode.smoke:
-                pl.save_probes(ps)
+                pl.save_probes(ps, paths.out_dir)
             _log(f"  {ps.key}: "
                  + " ".join(f"{k}={v.metrics.get('val_r2', float('nan')):.3f}"
                             for k, v in ps.probes.items()))
     return probe_sets
 
 
-def _probe_metrics(probe_sets: list, mode: BuildMode) -> pd.DataFrame:
+def _probe_metrics(paths: pl.EncoderPaths, probe_sets: list, mode: BuildMode) -> pd.DataFrame:
     metrics = pl.probe_metrics_frame(probe_sets)
     if not mode.smoke:
-        metrics.to_csv(pl.SCRATCH / "probe_metrics.csv", index=False)
+        metrics.to_csv(paths.out_dir / "probe_metrics.csv", index=False)
     return metrics
 
 
-def _build_classes(join: pd.DataFrame, mode: BuildMode) -> tuple[list[dict], list[dict], dict]:
+def _build_classes(paths: pl.EncoderPaths, join: pd.DataFrame,
+                   mode: BuildMode) -> tuple[list[dict], list[dict], dict]:
     _log("building equivalence classes")
-    classes = pl.equivalence_classes(join)
+    classes = pl.equivalence_classes(join, paths.vocab_path)
     variances = [
         pl.variance_decomposition(classes, join, min_n=floor)
         for floor in (0, 200, 800)
@@ -499,26 +503,27 @@ def _build_classes(join: pd.DataFrame, mode: BuildMode) -> tuple[list[dict], lis
     emb_check = compute_embedding_identity(classes, join,
                                            limit=mode.pick(20, 200))
     if not mode.smoke:
-        with open(pl.SCRATCH / "equivalence_classes.json", "w", encoding="utf-8") as f:
+        with open(paths.out_dir / "equivalence_classes.json", "w", encoding="utf-8") as f:
             json.dump(classes, f, indent=1)
     return classes, variances, emb_check
 
 
-def _build_manifold(join: pd.DataFrame, mode: BuildMode) -> dict:
+def _build_manifold(paths: pl.EncoderPaths, join: pd.DataFrame, mode: BuildMode) -> dict:
     _log("computing manifold distances")
-    manifold = compute_manifold_stats(join)
+    manifold = compute_manifold_stats(paths, join)
     if not mode.smoke:
-        np.save(pl.SCRATCH / "manifold_distance.npy", manifold["distances"])
+        np.save(paths.out_dir / "manifold_distance.npy", manifold["distances"])
     return manifold
 
 
 def _run_placebo(
-    runner: pl.EncoderRunner, join: pd.DataFrame, probe_sets: list, mode: BuildMode,
+    paths: pl.EncoderPaths, runner: pl.EncoderRunner, join: pd.DataFrame, probe_sets: list,
+    mode: BuildMode,
 ) -> dict:
     _log("running the placebo null")
     fidelity_w = next(p for p in probe_sets if p.key == "fidelity_w")
     placebo = compute_placebo_null(
-        runner, join, fidelity_w.probes["score_play"],
+        paths, runner, join, fidelity_w.probes["score_play"],
         sample=PlaceboSample(n_sample=mode.pick(40, 400), batch_size=mode.pick(16, 64)),
     )
     placebo["label_sd"] = float(
@@ -536,15 +541,16 @@ def _print_smoke(classes: list[dict], variances: list[dict], placebo: dict) -> N
     }, indent=1))
 
 
-def _write_report(build: Build) -> None:
+def _write_report(build: Build, paths: pl.EncoderPaths, training_log: Path) -> None:
+    checkpoint, _ = paths.encoder()
     report = "\n\n".join([
         "# Encoder probes — Tier 0 build report",
-        f"Checkpoint: `{ENCODER_NAME}`  \n"
-        f"Labels: `{pl.WIN_RATES}`  \n"
-        f"Cards: `{pl.CARDS_PATH}`  \n"
+        f"Checkpoint: `{checkpoint.name}`  \n"
+        f"Labels: `{paths.win_rates}`  \n"
+        f"Cards: `{paths.cards_path}`  \n"
         f"Generated: {time.strftime('%Y-%m-%d %H:%M')}",
-        section_join(build.join, build.labels),
-        section_split(pl.reconstruct_split(build.labels), build.join),
+        section_join(build.join, build.labels, paths.unjoined),
+        section_split(pl.reconstruct_split(build.labels), build.join, training_log),
         build.bitexact,
         section_probes(build.metrics),
         section_classes(build.classes, build.variances, build.emb_check),
@@ -552,29 +558,35 @@ def _write_report(build: Build) -> None:
         section_placebo(build.placebo),
         section_external(build.join),
     ])
-    REPORT.write_text(report, encoding="utf-8")
-    _log(f"wrote {REPORT}")
+    report_path = paths.out_dir / REPORT_NAME
+    report_path.write_text(report, encoding="utf-8")
+    _log(f"wrote {report_path}")
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None) -> int | None:
     args = _parse_args(argv)
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> int:
+    paths = pl.EncoderPaths.from_args(args)
     utf8_console()
     mode = BuildMode(smoke=args.smoke)
-    labels, join = _build_join(args)
+    labels, join = _build_join(args, paths)
     _log("loading embedding matrix")
     embeddings = pl.load_embedding_matrix(list(join["name"]), join)
-    runner, bitexact = _check_encoder(join, mode)
-    probe_sets = _fit_probe_sets(join, embeddings, mode)
-    metrics = _probe_metrics(probe_sets, mode)
-    classes, variances, emb_check = _build_classes(join, mode)
-    manifold = _build_manifold(join, mode)
-    placebo = _run_placebo(runner, join, probe_sets, mode)
+    runner, bitexact = _check_encoder(paths, join, mode)
+    probe_sets = _fit_probe_sets(paths, join, embeddings, mode)
+    metrics = _probe_metrics(paths, probe_sets, mode)
+    classes, variances, emb_check = _build_classes(paths, join, mode)
+    manifold = _build_manifold(paths, join, mode)
+    placebo = _run_placebo(paths, runner, join, probe_sets, mode)
     if mode.smoke:
         _print_smoke(classes, variances, placebo)
         return 0
     _write_report(Build(labels=labels, join=join, bitexact=bitexact, metrics=metrics,
                         classes=classes, variances=variances, emb_check=emb_check,
-                        manifold=manifold, placebo=placebo))
+                        manifold=manifold, placebo=placebo), paths, args.training_log)
     return 0
 
 
