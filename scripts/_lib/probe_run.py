@@ -18,12 +18,19 @@ def add_out_dir_argument(parser: argparse.ArgumentParser) -> None:
 
 
 def path_arguments(args: argparse.Namespace) -> Iterator[Path]:
-    """Every path the arguments hold, single or in a list, except ``--out-dir``."""
+    """Every path the arguments hold, single or inside lists and tuples, except
+    ``--out-dir``."""
     for name, value in vars(args).items():
-        if name == OUT_DIR:
-            continue
-        values = value if isinstance(value, list | tuple) else [value]
-        yield from (v for v in values if isinstance(v, Path))
+        if name != OUT_DIR:
+            yield from _paths_in(value)
+
+
+def _paths_in(value: object) -> Iterator[Path]:
+    if isinstance(value, Path):
+        yield value
+    elif isinstance(value, list | tuple):
+        for item in value:
+            yield from _paths_in(item)
 
 
 def run_probe(args: argparse.Namespace, body: Callable[[], int | None], script: str) -> int | None:

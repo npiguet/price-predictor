@@ -7,10 +7,12 @@ the d*-scripts if absent) and writes ``2026-08-29-draft-*.png`` / ``.svg`` into
 
 from __future__ import annotations
 
+import argparse
 import csv
 import json
 import sys
 from collections import defaultdict
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -18,10 +20,9 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _lib.style import BLUE, GRAY, GREEN, ORANGE, RED, figure_saver, plt, use_probe_style
-from draft_probes.probe_lib import OUT, WUBRG
+from draft_probes.probe_lib import WUBRG
 
-use_probe_style()
-save = figure_saver("2026-08-29-draft")
+PREFIX = "2026-08-29-draft"
 
 # Roughly the five colours as Magic prints them, darkened enough to read on white.
 PIE = {"W": "#c9b071", "U": "#2f6fb5", "B": "#4b4b55", "R": "#c0392b", "G": "#3f8f4f"}
@@ -31,13 +32,13 @@ GEN_LABEL = {"gen1": "gen-1", "gen3": "gen-3", "gen4": "gen-4",
 GEN_COLOUR = {"gen1": GRAY, "gen3": ORANGE, "gen4": BLUE, "gen4b": GREEN}
 
 
-def load(name: str) -> dict:
-    return json.loads((OUT / name).read_text(encoding="utf-8"))
+def load(probes: Path, name: str) -> dict:
+    return json.loads((probes / name).read_text(encoding="utf-8"))
 
 
-def fig_channels() -> None:
+def fig_channels(probes: Path, save: Callable) -> None:
     """Each block against a random substitution of its own size, by pack."""
-    rows = [r for r in csv.DictReader((OUT / "d1_placebo_table.csv").open())
+    rows = [r for r in csv.DictReader((probes / "d1_placebo_table.csv").open())
             if r["model"] == "gen4"]
     blocks = ["POOL", "PASSED", "TAKEN"]
     labels, obs, plc = [], [], []
@@ -71,11 +72,11 @@ def fig_channels() -> None:
     save(fig, "channels")
 
 
-def fig_colour_chain() -> None:
+def fig_colour_chain(probes: Path, save: Callable) -> None:
     """Where each colour ranks at every step from Forge's games to the pick."""
-    games = np.array(load("d11_winratecolour.json")
+    games = np.array(load(probes, "d11_winratecolour.json")
                      ["fits"]["+ Forge draft rank"]["beta"][:5])
-    d10 = load("d10_rewardcolour.json")
+    d10 = load(probes, "d10_rewardcolour.json")
     reward = np.array(d10["fits"]["colour only"]["beta"][:5])
     p1p1 = {gen: np.array(d10["p1p1_colour_mean"][gen]) for gen in ("gen1", "gen4")}
     series = [
@@ -111,9 +112,9 @@ def fig_colour_chain() -> None:
     save(fig, "colour-chain")
 
 
-def fig_pick_order() -> None:
+def fig_pick_order(probes: Path, save: Callable) -> None:
     """Agreement of each generation's pick order with the models below it."""
-    sp = load("d2_pickorder.json")["part3_attribution"]["spearman"]
+    sp = load(probes, "d2_pickorder.json")["part3_attribution"]["spearman"]
     x = np.arange(3)
     lines = [("the scorer's card values", "scorer_v_swap", BLUE, "-"),
              ("encoder PC2 (winnability)", "text_pc2", GREEN, "--"),
@@ -134,9 +135,9 @@ def fig_pick_order() -> None:
     save(fig, "pick-order")
 
 
-def fig_leverage() -> None:
+def fig_leverage(probes: Path, save: Callable) -> None:
     """Where in a pack the generations disagree."""
-    lev = load("d3_exchange.json")["leverage"]
+    lev = load(probes, "d3_exchange.json")["leverage"]
     by_pick: dict[int, list] = defaultdict(list)
     for r in lev:
         by_pick[r["pick"]].append(r)
@@ -172,9 +173,9 @@ def fig_leverage() -> None:
     save(fig, "leverage")
 
 
-def fig_commitment() -> None:
+def fig_commitment(probes: Path, save: Callable) -> None:
     """The pull toward the pool's colours, and the pool's share of the tokens."""
-    m = load("d4_commitment.json")["models"]
+    m = load(probes, "d4_commitment.json")["models"]
     fig, ax = plt.subplots(figsize=(6.6, 4.0))
     for gen in ("gen1", "gen3", "gen4", "gen4b"):
         rows = m.get(gen)
@@ -200,9 +201,9 @@ def fig_commitment() -> None:
     save(fig, "commitment")
 
 
-def fig_duplicates() -> None:
+def fig_duplicates(probes: Path, save: Callable) -> None:
     """The redundancy bonus: dose ladder, and by how alike the two cards are."""
-    m = load("d8_duplicates.json")["models"]
+    m = load(probes, "d8_duplicates.json")["models"]
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(9.4, 3.8))
     for gen in ("gen1", "gen3", "gen4", "gen4b"):
         d = m.get(gen)
@@ -235,9 +236,9 @@ def fig_duplicates() -> None:
     save(fig, "duplicates")
 
 
-def fig_context() -> None:
+def fig_context(probes: Path, save: Callable) -> None:
     """What a linear probe recovers from the trunk's summary token."""
-    m = load("d7_contextprobe.json")["models"]
+    m = load(probes, "d7_contextprobe.json")["models"]
     xs = np.arange(len(m["gen4"]))
     lab = [f"{r['pick_lo']}–{r['pick_hi']}" for r in m["gen4"]]
     fig, ax = plt.subplots(figsize=(6.8, 4.0))
@@ -266,11 +267,22 @@ def fig_context() -> None:
     save(fig, "context")
 
 
+FIGURES = [fig_channels, fig_colour_chain, fig_pick_order, fig_leverage, fig_commitment,
+           fig_duplicates, fig_context]
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--probes-dir", type=Path, required=True,
+                    help="The run directory the draft probes wrote their outputs to.")
+    ap.add_argument("--images-dir", type=Path, required=True,
+                    help="Where the figures go (experiments/images/ for the record).")
+    args = ap.parse_args()
+    use_probe_style()
+    save = figure_saver(PREFIX, args.images_dir)
+    for draw in FIGURES:
+        draw(args.probes_dir, save)
+
+
 if __name__ == "__main__":
-    fig_channels()
-    fig_colour_chain()
-    fig_pick_order()
-    fig_leverage()
-    fig_commitment()
-    fig_duplicates()
-    fig_context()
+    main()

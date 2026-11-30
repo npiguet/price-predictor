@@ -45,17 +45,12 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _lib.corpora import card_column
+from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import spearman
 from draft_corpus_common import ColourResolver
+from draft_probes import probe_lib as dpl
 from draft_probes.d2_pickorder import card_scalars, p1p1_samples, static_agreement
 from draft_probes.probe_lib import (
-    CARD_VALUES,
-    CARDS,
-    CORPUS,
-    G4,
-    HINTS,
-    MODELS,
-    OUT,
     TYPE_POOL,
     TYPE_TAKEN,
     CardTable,
@@ -66,47 +61,56 @@ from draft_probes.probe_lib import (
     mean_substitute,
 )
 
-# checkpoint -> (yardstick margin over gen-1, cumulative learner picks).
+# subject -> (its agent, yardstick margin over gen-1, cumulative learner picks).
 # Margins and per-generation pick counts are from
 # experiments/2026-08-09-draft-agent-gen4-online-grpo.md; gen-3's ~110k picks are
 # the shared warm start every gen-4 candidate inherits.
 SUBJECTS = {
-    "gen1": (MODELS["gen1"], 0.000, 0),
-    "gen3": (MODELS["gen3"], 0.824, 110_000),
-    "t3all": (G4 / "lr1e-5_t3all_decay0.3.pt", 1.152, 185_000),
-    "t3learner": (G4 / "lr1e-5_t3learner_t2field_decay0.3.pt", 1.276, 200_000),
-    "t2nodecay": (MODELS["gen4b"], 1.328, 205_000),
-    "t2decay": (MODELS["gen4"], 1.380, 515_000),
+    "gen1": ("gen1", 0.000, 0),
+    "gen3": ("gen3", 0.824, 110_000),
+    "t3all": ("t3all", 1.152, 185_000),
+    "t3learner": ("t3learner", 1.276, 200_000),
+    "t2nodecay": ("gen4b", 1.328, 205_000),
+    "t2decay": ("gen4", 1.380, 515_000),
 }
+AGENTS = ("gen1", "gen3", "t3all", "t3learner", "gen4b", "gen4")
 WG, UR = frozenset("WG"), frozenset("UR")
 
 
-def main() -> None:
+def main() -> int | None:
     ap = argparse.ArgumentParser()
+    dpl.add_corpus_arguments(ap)
+    dpl.add_agent_arguments(ap, AGENTS)
+    dpl.add_forge_hints_argument(ap)
+    dpl.add_card_values_argument(ap)
+    add_out_dir_argument(ap)
     ap.add_argument("--limit-drafts", type=int, default=500)
     ap.add_argument("--state-drafts", type=int, default=100)
     ap.add_argument("--batch", type=int, default=64)
     ap.add_argument("--min-appearances", type=int, default=5)
     args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
 
-    OUT.mkdir(parents=True, exist_ok=True)
-    table = CardTable()
-    colours = ColourResolver(CARDS)
+
+def run(args: argparse.Namespace) -> None:
+    table = CardTable(args.cards_path)
+    colours = ColourResolver(args.cards_path)
     # Forge's draft rank is "lower is picked earlier", so flip it to make every
     # grader point the same way.
-    human = card_column(HINTS, "draft_rank", -1.0)
-    vswap = card_column(CARD_VALUES, "v_swap")
+    human = card_column(args.forge_hints, "draft_rank", -1.0)
+    vswap = card_column(args.card_values, "v_swap")
     print(f"graders: human {len(human)}, v_swap {len(vswap)}")
 
-    p1p1 = p1p1_samples(table, args.limit_drafts)
-    states = list(iter_corpus_states(CORPUS, table, labels=["gen4"],
+    p1p1 = p1p1_samples(args.corpus, table, args.limit_drafts)
+    states = list(iter_corpus_states(args.corpus, table, labels=["gen4"],
                                      limit_drafts=args.state_drafts))
     print(f"{len(p1p1)} opening boosters, {len(states)} full states")
 
     mean_row = table.add_vector(table.matrix().mean(0), "<corpus-mean>")
 
     rows = []
-    checkpoints = {name: ckpt for name, (ckpt, _, _) in SUBJECTS.items()}
+    paths = dpl.agents(args, AGENTS)
+    checkpoints = {name: paths[agent] for name, (agent, _, _) in SUBJECTS.items()}
     for name, runner in iter_runners(table, args.batch, checkpoints):
         _, margin, picks = SUBJECTS[name]
         # Context-free card scalar: centre each booster, then average per card.
@@ -181,12 +185,12 @@ def main() -> None:
           f"{np.corrcoef(margin, lpicks)[0, 1]:.3f} over these checkpoints, "
           "so only the last column identifies anything on its own.")
 
-    (OUT / "d9_signatures.json").write_text(
+    (args.out_dir / "d9_signatures.json").write_text(
         json.dumps({"checkpoints": rows, "summary": summary,
                     "axis_correlation": float(np.corrcoef(margin, lpicks)[0, 1])},
                    indent=2), encoding="utf-8")
-    print(f"wrote {OUT / 'd9_signatures.json'}")
+    print(f"wrote {args.out_dir / 'd9_signatures.json'}")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -36,13 +36,11 @@ from sklearn.linear_model import Ridge
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import auc, weighted_r2
 from draft_corpus_common import ColourResolver
+from draft_probes import probe_lib as dpl
 from draft_probes.probe_lib import (
-    CARDS,
-    CORPUS,
-    MODELS,
-    OUT,
     WUBRG,
     CardTable,
     absolute_pick,
@@ -55,7 +53,7 @@ from draft_probes.probe_lib import (
 
 from draft.application.draft_training_common import leave_one_out_rewards
 
-PROBED = {gen: MODELS[gen] for gen in ("gen1", "gen3", "gen4")}
+PROBED = ("gen1", "gen3", "gen4")
 RIDGE_ALPHA = 30.0
 
 
@@ -64,21 +62,26 @@ def ridge_readout(X_tr: np.ndarray, y_tr: np.ndarray, X_va: np.ndarray) -> np.nd
     return Ridge(alpha=RIDGE_ALPHA).fit(X_tr, y_tr).predict(X_va)
 
 
-def main() -> None:
+def main() -> int | None:
     ap = argparse.ArgumentParser()
+    dpl.add_corpus_arguments(ap)
+    dpl.add_agent_arguments(ap, PROBED)
+    add_out_dir_argument(ap)
     ap.add_argument("--limit-drafts", type=int, default=300)
     ap.add_argument("--batch", type=int, default=64)
     ap.add_argument("--labels", default="gen4")
     args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
 
-    OUT.mkdir(parents=True, exist_ok=True)
+
+def run(args: argparse.Namespace) -> None:
     labels = args.labels.split(",")
-    colours = ColourResolver(CARDS)
+    colours = ColourResolver(args.cards_path)
 
     # Per-seat targets: eventual colours, and the pod-relative reward.
     final_colours: dict[tuple[str, int], np.ndarray] = {}
     reward: dict[tuple[str, int], float] = {}
-    for rec in iter_corpus_records(CORPUS, args.limit_drafts):
+    for rec in iter_corpus_records(args.corpus, args.limit_drafts):
         loo = leave_one_out_rewards(rec)
         for i, seat in enumerate(rec.seats):
             if not seat.deck or seat.deck_score is None:
@@ -88,10 +91,10 @@ def main() -> None:
                 [1.0 if c in top else 0.0 for c in WUBRG], dtype=np.float32)
             reward[(rec.draft_id, i)] = loo[i]
 
-    table = CardTable()
+    table = CardTable(args.cards_path)
     samples = [
         s for s in iter_corpus_states(
-            CORPUS, table, labels=labels, limit_drafts=args.limit_drafts)
+            args.corpus, table, labels=labels, limit_drafts=args.limit_drafts)
         if (s.draft_id, s.seat) in final_colours
     ]
     print(f"{len(samples)} states, {len(final_colours)} seats")
@@ -111,7 +114,7 @@ def main() -> None:
 
     buckets = [(1, 5), (6, 10), (11, 15), (16, 22), (23, 30), (31, 38), (39, 45)]
     results = {}
-    for gen, runner in iter_runners(table, args.batch, PROBED):
+    for gen, runner in iter_runners(table, args.batch, dpl.agents(args, PROBED)):
         ctx = runner.context_vectors(samples)
         ctx = (ctx - ctx.mean(0)) / (ctx.std(0) + 1e-6)
         rows = []
@@ -143,11 +146,11 @@ def main() -> None:
                   f"{r['colour_auc']:11.3f} {r['reward_r2']:10.3f} "
                   f"{r['pool_colour_r2']:8.3f}")
 
-    (OUT / "d7_contextprobe.json").write_text(
+    (args.out_dir / "d7_contextprobe.json").write_text(
         json.dumps({"n_states": len(samples), "buckets": buckets,
                     "models": results}, indent=2), encoding="utf-8")
-    print(f"\nwrote {OUT / 'd7_contextprobe.json'}")
+    print(f"\nwrote {args.out_dir / 'd7_contextprobe.json'}")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

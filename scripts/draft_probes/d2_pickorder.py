@@ -61,16 +61,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _lib.corpora import card_column
 from _lib.markdown import banner, print_table
+from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import ols, spearman
 from draft_corpus_common import WUBRG, ColourResolver
+from draft_probes import probe_lib as dpl
 from draft_probes.probe_lib import (
-    CARD_VALUES,
-    CARDS,
-    CORPUS,
-    HINTS,
-    MODELS,
-    OUT,
-    SCORER_OUT,
+    COMPARED,
     CardTable,
     PickSample,
     argmaxes,
@@ -85,8 +81,7 @@ from scorer_probes.probe_lib import card_features
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 
-GENS = list(MODELS)
-TEXT_PCA = SCORER_OUT / "text_pca_512.npz"
+GENS = list(COMPARED)
 COLOURS = list(WUBRG) + ["C"]
 
 
@@ -94,7 +89,7 @@ COLOURS = list(WUBRG) + ["C"]
 # Part 1 — the P1P1 states and the per-card scalar
 # --------------------------------------------------------------------------
 
-def p1p1_samples(table: CardTable, limit_drafts: int | None) -> list[PickSample]:
+def p1p1_samples(corpus: Path, table: CardTable, limit_drafts: int | None) -> list[PickSample]:
     """One sample per distinct opening booster, from every seat of every draft.
 
     Boosters are deduped on their (sorted) card multiset: the P1P1 state holds
@@ -103,7 +98,7 @@ def p1p1_samples(table: CardTable, limit_drafts: int | None) -> list[PickSample]
     """
     seen: set[tuple[str, ...]] = set()
     out: list[PickSample] = []
-    for sample in iter_corpus_states(CORPUS, table, limit_drafts=limit_drafts,
+    for sample in iter_corpus_states(corpus, table, limit_drafts=limit_drafts,
                                      clocks=[(1, 1)]):
         key = tuple(sorted(sample.pack_names))
         if key not in seen:
@@ -123,11 +118,11 @@ def card_scalars(samples, cent) -> tuple[dict[str, float], Counter]:
     return {k: total[k] / n[k] for k in total}, n
 
 
-def run_models(table, p1, allpicks, batch, seat_label) -> dict:
+def run_models(table, models, p1, allpicks, batch, seat_label) -> dict:
     """Every model over both state sets: centred P1P1 logits, per-card scalars,
     and the all-picks argmax."""
     runs = {"p1_cent": {}, "scalar": {}, "appear": Counter(), "ap_arg": {}, "replay": {}}
-    for gen, runner in iter_runners(table, batch):
+    for gen, runner in iter_runners(table, batch, models):
         runs["p1_cent"][gen] = centred(runner.logits(p1))
         runs["scalar"][gen], runs["appear"] = card_scalars(p1, runs["p1_cent"][gen])
         lg = runner.logits(allpicks)
@@ -138,8 +133,8 @@ def run_models(table, p1, allpicks, batch, seat_label) -> dict:
     return runs
 
 
-def write_logits_csv(p1, p1_cent, gens) -> None:
-    with (OUT / "d2_p1p1_logits.csv").open("w", encoding="utf-8", newline="") as fh:
+def write_logits_csv(out_dir: Path, p1, p1_cent, gens) -> None:
+    with (out_dir / "d2_p1p1_logits.csv").open("w", encoding="utf-8", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["booster", "set_code", "card", "taken_in_corpus"]
                    + [f"centred_logit_{g}" for g in gens])
@@ -153,9 +148,9 @@ def write_logits_csv(p1, p1_cent, gens) -> None:
 # Part 3 inputs — the exogenous card-value sources
 # --------------------------------------------------------------------------
 
-def read_forge_hints() -> dict[str, dict]:
+def read_forge_hints(path: Path) -> dict[str, dict]:
     rows = {}
-    with HINTS.open(encoding="utf-8", newline="") as fh:
+    with path.open(encoding="utf-8", newline="") as fh:
         for r in csv.DictReader(fh):
             rank = r.get("draft_rank") or ""
             rows[r["name"]] = {
@@ -177,14 +172,14 @@ def card_category(feats: dict) -> str:
     return "other"
 
 
-def card_meta(cards, table: CardTable, colour_of: ColourResolver) -> dict[str, dict]:
+def card_meta(args, cards, table: CardTable, colour_of: ColourResolver) -> dict[str, dict]:
     """Per card: colours, category, the exogenous card values, and its leading
     text axes plus deterministic features read off its embedding."""
-    locator = ConvertedCardLocator(CARDS)
-    hints = read_forge_hints()
-    v_swap = card_column(CARD_VALUES, "v_swap")
-    score_play = card_column(CARD_VALUES, "shrunk_score_play")
-    pca = np.load(TEXT_PCA)
+    locator = ConvertedCardLocator(args.cards_path)
+    hints = read_forge_hints(args.forge_hints)
+    v_swap = card_column(args.card_values, "v_swap")
+    score_play = card_column(args.card_values, "shrunk_score_play")
+    pca = np.load(args.text_pca)
     pc_mean, pc_comp = pca["mean"], pca["components"]
 
     mat = table.matrix()
@@ -210,11 +205,11 @@ def card_meta(cards, table: CardTable, colour_of: ColourResolver) -> dict[str, d
     return meta
 
 
-def write_values_csv(cards, meta, appear, scalar, gens) -> None:
+def write_values_csv(out_dir: Path, cards, meta, appear, scalar, gens) -> None:
     def cell(v, fmt):
         return "" if v is None else format(v, fmt)
 
-    with (OUT / "d2_p1p1_values.csv").open("w", encoding="utf-8", newline="") as fh:
+    with (out_dir / "d2_p1p1_values.csv").open("w", encoding="utf-8", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["card", "n_boosters", "colours", "category",
                     "human_value_neg_draft_rank", "ai_remove_deck", "v_swap",
@@ -493,8 +488,15 @@ def report(args, p1, cards, gens, runs, payload, y, source_names) -> None:
                 "l" + "r" * len(picks))
 
 
-def main() -> None:
+def main() -> int | None:
     ap = argparse.ArgumentParser()
+    dpl.add_corpus_arguments(ap)
+    dpl.add_agent_arguments(ap)
+    dpl.add_forge_hints_argument(ap)
+    dpl.add_card_values_argument(ap)
+    ap.add_argument("--text-pca", type=Path, required=True,
+                    help="text_pca_512.npz, written by scorer_probes/make_text_pca.py.")
+    add_out_dir_argument(ap)
     ap.add_argument("--limit-drafts", type=int, default=None,
                     help="drafts to read for the P1P1 sweep (default: all)")
     ap.add_argument("--part4-drafts", type=int, default=150,
@@ -505,38 +507,42 @@ def main() -> None:
     ap.add_argument("--seat-label", default="gen4")
     ap.add_argument("--bootstrap", type=int, default=2000)
     args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
 
-    OUT.mkdir(parents=True, exist_ok=True)
-    table = CardTable()
+
+def run(args: argparse.Namespace) -> None:
+    out = args.out_dir
+    models = dpl.agents(args)
+    table = CardTable(args.cards_path)
 
     print("building P1P1 states ...")
-    p1 = p1p1_samples(table, args.limit_drafts)
+    p1 = p1p1_samples(args.corpus, table, args.limit_drafts)
     print(f"  {len(p1)} distinct opening boosters, "
           f"{len({s.set_code for s in p1})} sets")
 
     print(f"building all-picks states for '{args.seat_label}' seats "
           f"({args.part4_drafts} drafts) ...")
     allpicks = list(iter_corpus_states(
-        CORPUS, table, labels=[args.seat_label], limit_drafts=args.part4_drafts))
+        args.corpus, table, labels=[args.seat_label], limit_drafts=args.part4_drafts))
     print(f"  {len(allpicks)} states")
 
-    runs = run_models(table, p1, allpicks, args.batch, args.seat_label)
+    runs = run_models(table, models, p1, allpicks, args.batch, args.seat_label)
     gens = [g for g in GENS if g in runs["scalar"]]
     appear, scalar = runs["appear"], runs["scalar"]
 
     cards = sorted(c for c in appear if appear[c] >= args.min_appearances)
     print(f"\n{len(cards)} cards with >= {args.min_appearances} appearances "
           f"(of {len(appear)} seen)")
-    write_logits_csv(p1, runs["p1_cent"], gens)
+    write_logits_csv(out, p1, runs["p1_cent"], gens)
 
-    colour_of = ColourResolver(CARDS)
-    meta = card_meta(cards, table, colour_of)
-    write_values_csv(cards, meta, appear, scalar, gens)
+    colour_of = ColourResolver(args.cards_path)
+    meta = card_meta(args, cards, table, colour_of)
+    write_values_csv(out, cards, meta, appear, scalar, gens)
     attr, y, source_names = attribution(cards, meta, scalar, gens, args.bootstrap)
 
     payload = {
         "meta": {
-            "corpus": str(CORPUS),
+            "corpus": str(args.corpus),
             "n_boosters_p1p1": len(p1),
             "n_sets": len({s.set_code for s in p1}),
             "n_cards_scalar": len(cards),
@@ -545,7 +551,7 @@ def main() -> None:
             "part4_drafts": args.part4_drafts,
             "part4_states": len(allpicks),
             "self_replay_fidelity": runs["replay"],
-            "checkpoints": {g: str(MODELS[g]) for g in gens},
+            "checkpoints": {g: str(models[g]) for g in gens},
             "note": "shrunk_score_play is the encoder's own training label and "
                     "is NOT an independent grader; human_value = -draft_rank "
                     "(Forge .rnk, lower rank = better, sign flipped).",
@@ -554,13 +560,13 @@ def main() -> None:
         "part3_attribution": attr,
         "part4_static_order": static_order(allpicks, scalar, runs["ap_arg"], gens),
     }
-    (OUT / "d2_pickorder.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    (out / "d2_pickorder.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
     report(args, p1, cards, gens, runs, payload, y, source_names)
-    print(f"\nwrote {OUT / 'd2_pickorder.json'}")
-    print(f"wrote {OUT / 'd2_p1p1_values.csv'}")
-    print(f"wrote {OUT / 'd2_p1p1_logits.csv'}")
+    print(f"\nwrote {out / 'd2_pickorder.json'}")
+    print(f"wrote {out / 'd2_p1p1_values.csv'}")
+    print(f"wrote {out / 'd2_p1p1_logits.csv'}")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -47,13 +47,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _lib.jsonio import write_json
 from _lib.markdown import num, print_table
+from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import mean_se
 from draft_corpus_common import ColourResolver
+from draft_probes import probe_lib as dpl
 from draft_probes.probe_lib import (
-    CARDS,
-    CORPUS,
-    MODELS,
-    OUT,
     PACK_SIZE,
     TYPE_POOL,
     CardTable,
@@ -78,22 +76,28 @@ def mean_se_n(values) -> dict:
     return {"mean": mean, "se": se, "n": n}
 
 
-def main() -> None:
+def main() -> int | None:
     ap = argparse.ArgumentParser()
+    dpl.add_corpus_arguments(ap)
+    dpl.add_agent_arguments(ap)
+    add_out_dir_argument(ap)
     ap.add_argument("--limit-drafts", type=int, default=150)
     ap.add_argument("--batch", type=int, default=64)
     ap.add_argument("--max-dose", type=int, default=3)
     ap.add_argument("--seed", type=int, default=17)
     args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
 
-    OUT.mkdir(parents=True, exist_ok=True)
+
+def run(args: argparse.Namespace) -> None:
+    models = dpl.agents(args)
     rng = random.Random(args.seed)
-    table = CardTable()
-    colours = ColourResolver(CARDS)
+    table = CardTable(args.cards_path)
+    colours = ColourResolver(args.cards_path)
 
     base_samples = [
         s for s in iter_corpus_states(
-            CORPUS, table, labels=["gen4"], limit_drafts=args.limit_drafts)
+            args.corpus, table, labels=["gen4"], limit_drafts=args.limit_drafts)
         if int((s.state.type_idx == TYPE_POOL).sum()) >= args.max_dose + 2
         and len(s.pack_names) >= 4
     ]
@@ -101,7 +105,7 @@ def main() -> None:
 
     # One reference model picks the X/Y pair, so every model is asked about the
     # same pair and the choice cannot favour any of them.
-    _, ref = next(iter_runners(table, args.batch, {"gen4": MODELS["gen4"]}))
+    _, ref = next(iter_runners(table, args.batch, {"gen4": models["gen4"]}))
     base_logits = ref.logits(base_samples)
     del ref
 
@@ -143,7 +147,7 @@ def main() -> None:
           f"median base-logit gap {np.median([j['gap'] for j in jobs]):.3f}")
 
     results = {}
-    for gen, runner in iter_runners(table, args.batch):
+    for gen, runner in iter_runners(table, args.batch, models):
         per_dose = {}
         for dose in range(1, args.max_dose + 1):
             arm_x, arm_y = [], []
@@ -210,9 +214,9 @@ def main() -> None:
                   + ", ".join(f"cos {r['cos_lo']:.2f}-{r['cos_hi']:.2f}: "
                               f"{r['mean']:+.4f}" for r in sim))
 
-    write_json(OUT / "d8_duplicates.json", {"n_states": len(jobs), "models": results})
-    print(f"\nwrote {OUT / 'd8_duplicates.json'}")
+    write_json(args.out_dir / "d8_duplicates.json", {"n_states": len(jobs), "models": results})
+    print(f"\nwrote {args.out_dir / 'd8_duplicates.json'}")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

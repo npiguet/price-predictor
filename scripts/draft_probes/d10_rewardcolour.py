@@ -47,36 +47,41 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _lib.corpora import card_column
+from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import ols, spearman
 from draft_corpus_common import ColourResolver
+from draft_probes import probe_lib as dpl
 from draft_probes.probe_lib import (
-    CARD_VALUES,
-    CARDS,
-    CORPUS,
-    OUT,
     WUBRG,
     deck_colour_shares,
     iter_corpus_records,
     wg_ur,
 )
 
-P1P1 = OUT / "d2_p1p1_values.csv"
 COLOURS = WUBRG
 
 
-def main() -> None:
+def main() -> int | None:
     ap = argparse.ArgumentParser()
+    dpl.add_corpus_arguments(ap)
+    dpl.add_card_values_argument(ap)
+    ap.add_argument("--p1p1-values", type=Path, required=True,
+                    help="d2_p1p1_values.csv, written by d2_pickorder.py "
+                         "(its P1P1 rows are skipped when the file is absent).")
+    add_out_dir_argument(ap)
     ap.add_argument("--limit-drafts", type=int, default=0)
     args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
 
-    OUT.mkdir(parents=True, exist_ok=True)
-    colours = ColourResolver(CARDS)
-    quality = card_column(CARD_VALUES, "shrunk_score_play")
-    swap = card_column(CARD_VALUES, "v_swap")
+
+def run(args: argparse.Namespace) -> None:
+    colours = ColourResolver(args.cards_path)
+    quality = card_column(args.card_values, "shrunk_score_play")
+    swap = card_column(args.card_values, "v_swap")
     print(f"card controls: win-rate label {len(quality)}, swap value {len(swap)}")
 
     pods: dict[str, list[dict]] = defaultdict(list)
-    for rec in iter_corpus_records(CORPUS):
+    for rec in iter_corpus_records(args.corpus):
         if args.limit_drafts and len(pods) >= args.limit_drafts:
             break
         for seat in rec.seats:
@@ -161,8 +166,8 @@ def main() -> None:
     # Does the reward's colour ordering match the policy's opening ranking? The
     # P1P1 scalars come from d2; gen-1 is the control that never saw the reward.
     ordering, p1p1_means = {}, {}
-    if P1P1.exists():
-        p1 = list(csv.DictReader(P1P1.open(encoding="utf-8")))
+    if args.p1p1_values.exists():
+        p1 = list(csv.DictReader(args.p1p1_values.open(encoding="utf-8")))
         beta = np.array(fits["colour only"]["beta"])
         print("\n=== colour order: the reward, then each policy's opening pick ===")
         print(f"  {'reward':12s} " + " > ".join(
@@ -184,13 +189,13 @@ def main() -> None:
             print(f"  {gen:12s} " + " > ".join(ordering[gen])
                   + f"    (rank corr with reward {rank_corr:+.2f})")
 
-    (OUT / "d10_rewardcolour.json").write_text(
+    (args.out_dir / "d10_rewardcolour.json").write_text(
         json.dumps({"n_seats": len(rows), "reward_sd": float(y.std()),
                     "fits": fits, "per_agent": per_agent,
                     "colour_order": ordering, "p1p1_colour_mean": p1p1_means},
                    indent=2), encoding="utf-8")
-    print(f"\nwrote {OUT / 'd10_rewardcolour.json'}")
+    print(f"\nwrote {args.out_dir / 'd10_rewardcolour.json'}")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

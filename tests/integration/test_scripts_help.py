@@ -24,7 +24,6 @@ SCRIPTS = REPO / "scripts"
 # they gain a parser when the sealed, draft and encoder probe families move into
 # the artifact layout.
 _PRE_LAYOUT_PROBES = {
-    "draft_probes/make_figures.py",
     *(f"encoder_probes/{name}.py" for name in (
         "c1_keywords", "c1b_interactions", "c2_statlines", "c3_removal",
         "c4_body_vs_spell", "c5_types", "c6_spot", "c7_labelside", "c8_kw_vanilla",

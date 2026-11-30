@@ -23,6 +23,7 @@ live tracker is pinned to, so a replayed state is the one the deployed policy sa
 
 from __future__ import annotations
 
+import argparse
 import csv
 from collections import Counter
 from collections.abc import Callable, Iterator, Sequence
@@ -31,8 +32,6 @@ from itertools import islice
 from pathlib import Path
 
 import numpy as np
-from _lib.paths import MODELS as MODEL_DIR
-from _lib.paths import OUTPUT, SEALED_TRAINING_DATA
 from draft_corpus_common import BASIC_LAND_TYPES, WUBRG, ColourResolver
 
 from draft.application.draft_pick_states import RawPickState
@@ -48,26 +47,67 @@ from draft.domain.draft_state import (  # the probes import the token types from
 from draft.infrastructure.draft_record_io import read_records
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 
-OUT = OUTPUT / "draft-probes"
-SCORER_OUT = OUTPUT / "scorer-probes"
-CARDS = OUTPUT / "cardsfolder-512"
-HINTS = SCORER_OUT / "forge_hints.csv"
-CARD_VALUES = SCORER_OUT / "t2_card_values.csv"
-BO1_DATA = SEALED_TRAINING_DATA / "matches-bo1"
-WIN_RATES = BO1_DATA / "cards-win-rates.txt"
-
-AGENTS = MODEL_DIR / "draft" / "agent"
-G4 = AGENTS / "gen4"
-CORPUS = G4 / "lr1e-5_t2all_decay0.3-yardstick-v-forge-drafts.jsonl"
-MODELS = {
-    "gen1": AGENTS / "gen1" / "l6_lr3e-4_decay_20260604_080249.pt",
-    "gen3": AGENTS / "gen3" / "temperature-on-all-agents" / "lr1e-5_t2_20260805_221050.pt",
-    "gen4": G4 / "lr1e-5_t2all_decay0.3.pt",
-    # A second gen-4 run from the same base and the same hyper-parameters. The
-    # gap between two siblings is the noise floor: a gen-4 − gen-1 residual no
-    # larger than it is training-run variation, not learning.
-    "gen4b": G4 / "lr1e-5_t2all_nodecay.pt",
+# The draft agents the probes compare, by name, and the flag naming each checkpoint.
+# gen4b is a second gen-4 run from the same base and the same hyper-parameters. The
+# gap between two siblings is the noise floor: a gen-4 − gen-1 residual no larger
+# than it is training-run variation, not learning.
+AGENT_FLAGS = {
+    "gen1": "--gen1-agent",
+    "gen3": "--gen3-agent",
+    "gen4": "--gen4-agent",
+    "gen4b": "--gen4b-agent",
+    "t3all": "--t3all-agent",
+    "t3learner": "--t3learner-agent",
 }
+# The four agents most probes compare.
+COMPARED = ("gen1", "gen3", "gen4", "gen4b")
+AGENT_HELP = {
+    "gen1": "The gen-1 draft agent (imitation).",
+    "gen3": "The gen-3 draft agent.",
+    "gen4": "The gen-4 draft agent (t2-all, decay 0.3), whose yardstick drafts are --corpus.",
+    "gen4b": "The sibling gen-4 run (t2-all, no decay): the noise floor.",
+    "t3all": "The gen-4 candidate trained against t3 opponents at every seat.",
+    "t3learner": "The gen-4 candidate with a t3 learner in a t2 field.",
+}
+
+
+def add_corpus_arguments(parser: argparse.ArgumentParser) -> None:
+    """The recorded drafts replayed, and the converted cards with their embeddings."""
+    parser.add_argument("--corpus", type=Path, required=True,
+                        help="The drafts.jsonl replayed (the gen-4 agent's yardstick drafts).")
+    add_cards_argument(parser)
+
+
+def add_cards_argument(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--cards-path", type=Path, required=True,
+                        help="Converted cards with their 512-dimension embeddings.")
+
+
+def add_agent_arguments(parser: argparse.ArgumentParser,
+                        names: Sequence[str] = COMPARED) -> None:
+    """One required checkpoint flag per agent in ``names``."""
+    for name in names:
+        parser.add_argument(AGENT_FLAGS[name], type=Path, required=True, help=AGENT_HELP[name])
+
+
+def agents(args: argparse.Namespace, names: Sequence[str] = COMPARED) -> dict[str, Path]:
+    """``name -> checkpoint`` for ``names``, in that order, from their flags."""
+    return {name: getattr(args, AGENT_FLAGS[name][2:].replace("-", "_")) for name in names}
+
+
+def add_forge_hints_argument(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--forge-hints", type=Path, required=True,
+                        help="forge_hints.csv, written by scorer_probes/forge_hints.py.")
+
+
+def add_card_values_argument(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--card-values", type=Path, required=True,
+                        help="t2_card_values.csv, written by scorer_probes/t2_marginal_values.py.")
+
+
+def add_win_rates_argument(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--win-rates", type=Path, required=True,
+                        help="cards-win-rates.txt, the per-card win-rate labels.")
 
 # Cards per booster in every corpus the battery reads.
 PACK_SIZE = 15
@@ -76,7 +116,7 @@ PACK_SIZE = 15
 class CardTable:
     """Lazy ``name -> row`` embedding table shared by every state in a run."""
 
-    def __init__(self, cards_path: Path = CARDS) -> None:
+    def __init__(self, cards_path: Path) -> None:
         self._locator = ConvertedCardLocator(cards_path)
         self._rows: list[np.ndarray] = []
         self.names: list[str] = []
@@ -136,7 +176,7 @@ class PickSample:
             return -1
 
 
-def iter_corpus_records(path: Path = CORPUS, limit: int | None = None) -> Iterator[DraftRecord]:
+def iter_corpus_records(path: Path, limit: int | None = None) -> Iterator[DraftRecord]:
     """The first ``limit`` records of a ``drafts.jsonl`` (all when None)."""
     return islice(read_records(path), limit)
 
@@ -476,7 +516,7 @@ class PolicyRunner:
         return x[:, 0, :].float().cpu().numpy()
 
 
-def iter_runners(table: CardTable, batch_size: int, models: dict[str, Path] = MODELS):
+def iter_runners(table: CardTable, batch_size: int, models: dict[str, Path]):
     """``(name, runner)`` per checkpoint on disk, one model resident at a time."""
     for name, ckpt in models.items():
         if not ckpt.exists():

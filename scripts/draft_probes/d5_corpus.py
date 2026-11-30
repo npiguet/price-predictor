@@ -63,6 +63,7 @@ import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 
@@ -70,21 +71,22 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _lib import stats
 from _lib.markdown import print_table
+from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import cluster_mean_se, ols_cluster
-from draft_probes.probe_lib import G4, HINTS, OUT, write_csv
+from draft_probes.probe_lib import write_csv
 
 from draft.application.draft_training_common import leave_one_out_rewards
 from draft.domain.draft_geometry import DraftGeometry
 from draft.infrastructure.draft_record_io import read_records
 
-RUNS = (
-    "lr1e-5_t2all_decay0.3",
-    "lr1e-5_t2all_nodecay",
-    "lr1e-5_t3all_decay0.3",
-    "lr1e-5_t3learner_t2field_decay0.3",
-)
-CORPUS_SUFFIX = "-yardstick-v-forge-drafts.jsonl"
-LOG_SUFFIX = "-training.log"
+
+class Run(NamedTuple):
+    """One gen-4 training run: its name, its yardstick-v-forge drafts and its log."""
+
+    name: str
+    corpus: Path
+    log: Path
+
 
 LABELS = ("gen4", "gen1", "forge-full")
 
@@ -145,13 +147,13 @@ def pass_neighbours(geo: DraftGeometry) -> tuple[list[int], list[int]]:
     return down, up
 
 
-def load_flagged() -> set[str]:
+def load_flagged(hints: Path) -> set[str]:
     """Card names carrying ``AI:RemoveDeck:Random`` (``RemRandomDecks``)."""
-    if not HINTS.exists():
+    if not hints.exists():
         raise SystemExit(
-            f"missing {HINTS}; run scripts/scorer_probes/forge_hints.py first"
+            f"missing {hints}; run scripts/scorer_probes/forge_hints.py first"
         )
-    with HINTS.open(encoding="utf-8", newline="") as handle:
+    with hints.open(encoding="utf-8", newline="") as handle:
         return {
             row["name"]
             for row in csv.DictReader(handle)
@@ -174,11 +176,10 @@ class PickStats:
     taken_in_deck: int = 0
 
 
-def build_tables(flagged: set[str]) -> tuple[list[SeatRow], dict[str, PickStats]]:
+def build_tables(flagged: set[str], runs: list[Run]) -> tuple[list[SeatRow], dict[str, PickStats]]:
     rows: list[SeatRow] = []
     stats: dict[str, PickStats] = defaultdict(PickStats)
-    for run in RUNS:
-        path = G4 / f"{run}{CORPUS_SUFFIX}"
+    for run, path, _log in runs:
         if not path.exists():
             raise SystemExit(f"missing corpus {path}")
         for record in read_records(path):
@@ -450,11 +451,10 @@ def parse_log(path: Path) -> tuple[list[dict], dict]:
     return rounds, meta
 
 
-def analysis3() -> dict:
+def analysis3(runs: list[Run]) -> dict:
     out = {"runs": {}, "pooled": {}}
     pooled: dict[str, list[float]] = defaultdict(list)
-    for run in RUNS:
-        path = G4 / f"{run}{LOG_SUFFIX}"
+    for run, _corpus, path in runs:
         if not path.exists():
             raise SystemExit(f"missing log {path}")
         rounds, meta = parse_log(path)
@@ -729,27 +729,36 @@ def write_a3_csv(out_dir: Path, a3: dict) -> Path:
     return p
 
 
-def main() -> None:
+def main() -> int | None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--out-dir", type=Path, default=OUT,
-                    help="where the d5_*.json / d5_*.csv staging files go")
+    ap.add_argument("--run", nargs=3, action="append", required=True,
+                    metavar=("NAME", "CORPUS", "LOG"), dest="runs",
+                    help="one gen-4 training run: its name, its yardstick-v-forge "
+                         "drafts.jsonl and its training log; repeated, in report order")
+    ap.add_argument("--forge-hints", type=Path, required=True,
+                    help="forge_hints.csv, written by scorer_probes/forge_hints.py.")
+    add_out_dir_argument(ap)
     ap.add_argument("--skip", nargs="*", default=[], choices=["a1", "a2", "a3"],
                     help="analyses to skip")
     args = ap.parse_args()
-    args.out_dir.mkdir(parents=True, exist_ok=True)
+    args.runs = [Run(name, Path(corpus), Path(log)) for name, corpus, log in args.runs]
+    return run_probe(args, lambda: run(args), __file__)
 
-    flagged = load_flagged()
+
+def run(args: argparse.Namespace) -> None:
+    runs: list[Run] = args.runs
+    flagged = load_flagged(args.forge_hints)
     print(f"flagged (RemRandomDecks) card names: {len(flagged)}", file=sys.stderr)
-    rows, stats = build_tables(flagged)
+    rows, stats = build_tables(flagged, runs)
     print(f"seat rows: {len(rows)}", file=sys.stderr)
 
     a1 = analysis1(rows) if "a1" not in args.skip else {}
     a2 = analysis2(rows, stats) if "a2" not in args.skip else {}
-    a3 = analysis3() if "a3" not in args.skip else {}
+    a3 = analysis3(runs) if "a3" not in args.skip else {}
 
     blob = {
-        "corpora": [str(G4 / f"{r}{CORPUS_SUFFIX}") for r in RUNS],
-        "logs": [str(G4 / f"{r}{LOG_SUFFIX}") for r in RUNS],
+        "corpora": [str(r.corpus) for r in runs],
+        "logs": [str(r.log) for r in runs],
         "n_flagged_names": len(flagged),
         "a1_seating_geometry": a1,
         "a2_build_around_traps": a2,
@@ -766,4 +775,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -5,17 +5,33 @@ The probe battery behind
 — inference-only analyses of the gen-4 production draft agent and its
 predecessors. Nothing here trains anything; every script replays picks that are
 already recorded and reads the policy's logits, optionally after editing the
-state. Outputs land in `output/draft-probes/` (gitignored).
+state. Every script writes to `--out-dir`, the run directory, with a `run.json`
+there (the **artifact-layout** skill); one battery is one run, every script
+getting the same `--out-dir`.
 
-Run from the repo root: `python scripts/draft_probes/<script>.py`.
+Run from the repo root:
+`.venv\Scripts\python.exe -u scripts\draft_probes\<script>.py <flags>`. Every
+input path is a required flag; `--help` lists a script's.
 
-External inputs: the yardstick corpora and checkpoints under
-`models/draft/agent/{gen1,gen3,gen4}/`, `output/cardsfolder-512/`, the staged
-scorer/encoder probe outputs (`output/scorer-probes/forge_hints.csv`,
-`t2_card_values.csv`, `text_pca_512.npz`), and two files under
-`Y:\Nicolas\mtg\mtg-models-data\sealed\training-data\matches-bo1\` —
-`cards-win-rates.txt` and, for `d11` only, the 1 GB sealed self-play corpus
-`match-outcomes-bo1-embedding.txt`. Both are read-only.
+## Inputs
+
+The record's run read these (`NAS` is `Y:\Nicolas\mtg\mtg-models-data`):
+
+| flag | input | the record's file |
+|---|---|---|
+| `--corpus` | the gen-4 agent's yardstick drafts | `NAS\output\draft\gen4\reports\2026-08-08-t2-all-decay0.3\lr1e-5_t2all_decay0.3-yardstick-v-forge-drafts.jsonl` |
+| `--cards-path` | converted cards with their 512-dimension embeddings (the scorer probes' `--cards-path`) | not kept; rebuild |
+| `--gen1-agent` | gen-1 | `NAS\models\draft\gen1\agent\2026-06-04-l6-lr-decay\l6_lr3e-4_decay_20260604_080249.pt` |
+| `--gen3-agent` | gen-3 | `NAS\models\draft\gen3\agent\2026-08-05-t2-all-lr1e-5\lr1e-5_t2_20260805_221050.pt` |
+| `--gen4-agent` | gen-4 | `NAS\models\draft\gen4\agent\2026-08-08-t2-all-decay0.3\lr1e-5_t2all_decay0.3.pt` |
+| `--gen4b-agent` | the gen-4 sibling | `NAS\models\draft\gen4\agent\2026-08-07-t2-all-no-decay\lr1e-5_t2all_nodecay.pt` |
+| `--t3all-agent`, `--t3learner-agent` (d9) | two gen-4 candidates | `NAS\models\draft\gen4\agent\2026-08-08-t3-all-decay0.3\`, `…\2026-08-09-t3-learner-t2-field\` |
+| `--forge-hints`, `--card-values`, `--text-pca` | the scorer probes' `forge_hints.csv`, `t2_card_values.csv`, `text_pca_512.npz` | that battery's run directory |
+| `--win-rates` | per-card win-rate labels | `NAS\output\sealed\gen3\reports\2026-05-17-card-win-rates\cards-win-rates.txt` |
+| `--matches` (d11) | the 1 GB sealed self-play corpus | `NAS\output\sealed\gen3\records\2026-05-10-bo1-embedding\match-outcomes-bo1-embedding.txt` |
+| `--p1p1-values` (d10), `--reward-colour` (d11) | d2's `d2_p1p1_values.csv`, d10's `d10_rewardcolour.json` (each optional: absent, its rows are left out) | this battery's run directory |
+| `--run NAME CORPUS LOG` (d5, four times) | each gen-4 run's yardstick drafts and training log | `lr1e-5_t2all_decay0.3`, `lr1e-5_t2all_nodecay`, `lr1e-5_t3all_decay0.3`, `lr1e-5_t3learner_t2field_decay0.3`: drafts under `NAS\output\draft\gen4\reports\<run dir>\`, log is `console.log` under `NAS\models\draft\gen4\agent\<run dir>\` |
+| `--probes-dir`, `--images-dir` (make_figures) | this battery's run directory; where the figures go | `experiments\images\` for the record |
 
 ## Three rules the battery is built around
 
@@ -45,8 +61,8 @@ scorer/encoder probe outputs (`output/scorer-probes/forge_hints.csv`,
 | `d8_duplicates.py` | "A card already in the pool is worth more, not less" — a two-arm pool edit copying one of two colour- and logit-matched pack cards, with a dose ladder, a third-card placebo and an embedding-similarity split | `d8_duplicates.json` |
 | `d9_signatures.py` | "The training step was set by the clip, not by the signal" — the same metrics over six checkpoints of known yardstick margin and cumulative learner picks | `d9_signatures.json` |
 | `d10_rewardcolour.py` | "The reward pays for the colours gen-4 takes" — the reward priced per unit of deck colour share, controlled for the deck's card quality by two independent yardsticks and repeated inside each drafting agent's own decks; corpus arithmetic only, no GPU | `d10_rewardcolour.json` |
-| `d11_winratecolour.py` | "The colour preference comes from Forge's games" — the same colour pricing on the sealed self-play corpus the encoder and scorer were fitted to, at the card level and at the deck level, against build-method fixed effects and Forge's shipped `draft_rank` as the one non-circular card-quality control; reads `Y:` and needs no GPU | `d11_winratecolour.json` |
-| `make_figures.py` | the seven figures embedded in the document, rendered from the JSON/CSV outputs above (needs `matplotlib`) | `experiments/images/2026-08-29-draft-*.png` / `.svg` |
+| `d11_winratecolour.py` | "The colour preference comes from Forge's games" — the same colour pricing on the sealed self-play corpus the encoder and scorer were fitted to, at the card level and at the deck level, against build-method fixed effects and Forge's shipped `draft_rank` as the one non-circular card-quality control; reads `--matches` and needs no GPU | `d11_winratecolour.json` |
+| `make_figures.py` | the seven figures embedded in the document, rendered from the JSON/CSV outputs in `--probes-dir` (needs `matplotlib`) | `2026-08-29-draft-*.png` / `.svg` in `--images-dir` |
 
 ## Replay fidelity
 

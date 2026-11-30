@@ -66,14 +66,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _lib.corpora import card_column
 from _lib.markdown import banner, num, print_table
+from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import cluster_mean_se, js_distance, kl_divergence, softmax, spearman
 from draft_corpus_common import score_play
+from draft_probes import probe_lib as dpl
 from draft_probes.probe_lib import (
-    CORPUS,
-    HINTS,
-    MODELS,
-    OUT,
-    WIN_RATES,
     CardTable,
     argmaxes,
     iter_corpus_states,
@@ -81,7 +78,7 @@ from draft_probes.probe_lib import (
     write_csv,
 )
 
-POLICIES = {gen: MODELS[gen] for gen in ("gen1", "gen3", "gen4")}
+POLICIES = ("gen1", "gen3", "gen4")
 SOURCES = ["gen4", "gen1", "forge-full"]
 FOREIGN = ["forge-full", "gen1"]  # state sources gen-4 never produced
 
@@ -90,41 +87,41 @@ def _kl(p: np.ndarray, q: np.ndarray) -> float:
     return kl_divergence(p, q, floor=1e-12)
 
 
-def load_win_rate_grader() -> dict[str, float]:
+def load_win_rate_grader(path: Path) -> dict[str, float]:
     """name -> shrunk_score_play, dropping blank cells (no signal)."""
-    if not WIN_RATES.exists():
-        print(f"WARNING: missing {WIN_RATES}")
+    if not path.exists():
+        print(f"WARNING: missing {path}")
         return {}
-    return score_play(WIN_RATES)
+    return score_play(path)
 
 
-def load_rank_grader() -> dict[str, float]:
+def load_rank_grader(path: Path) -> dict[str, float]:
     """name -> -draft_rank (Forge's human pick order; lower rank is better)."""
-    if not HINTS.exists():
-        print(f"WARNING: missing {HINTS}")
-    return card_column(HINTS, "draft_rank", -1.0)
+    if not path.exists():
+        print(f"WARNING: missing {path}")
+    return card_column(path, "draft_rank", -1.0)
 
 
 # ------------------------------------------------------------------ the probe
 
-def collect(limit: int) -> tuple[CardTable, dict[str, list]]:
-    table = CardTable()
+def collect(corpus: Path, cards_path: Path, limit: int) -> tuple[CardTable, dict[str, list]]:
+    table = CardTable(cards_path)
     buckets: dict[str, list] = {s: [] for s in SOURCES}
-    for s in iter_corpus_states(CORPUS, table, labels=SOURCES,
+    for s in iter_corpus_states(corpus, table, labels=SOURCES,
                                 limit_drafts=limit):
         buckets[s.label].append(s)
     return table, buckets
 
 
-def run_policies(table: CardTable, buckets: dict[str, list],
+def run_policies(table: CardTable, policies: dict[str, Path], buckets: dict[str, list],
                  batch: int) -> dict[str, dict[str, dict]]:
     """``runs[source][policy]``: per-sample softmax and argmax of every
     checkpoint on every source's states, each checkpoint loaded once."""
-    missing = [str(p) for p in POLICIES.values() if not p.exists()]
+    missing = [str(p) for p in policies.values() if not p.exists()]
     if missing:
         raise SystemExit(f"missing checkpoint {', '.join(missing)}")
     runs: dict[str, dict[str, dict]] = {src: {} for src in SOURCES if buckets[src]}
-    for name, runner in iter_runners(table, batch, POLICIES):
+    for name, runner in iter_runners(table, batch, policies):
         for src in runs:
             logits = runner.logits(buckets[src])
             runs[src][name] = {"probs": [softmax(ln) for ln in logits],
@@ -324,29 +321,36 @@ def report(agree, grades, lev, meta) -> None:
           f"draft_rank {meta['n_rank_cards']} cards")
 
 
-def main() -> None:
+def main() -> int | None:
     ap = argparse.ArgumentParser(description=__doc__)
+    dpl.add_corpus_arguments(ap)
+    dpl.add_agent_arguments(ap, POLICIES)
+    dpl.add_win_rates_argument(ap)
+    dpl.add_forge_hints_argument(ap)
+    add_out_dir_argument(ap)
     ap.add_argument("--limit-drafts", type=int, default=200)
     ap.add_argument("--batch", type=int, default=64)
-    ap.add_argument("--out", type=Path, default=OUT)
     args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
 
-    args.out.mkdir(parents=True, exist_ok=True)
-    print(f"corpus {CORPUS}")
-    table, buckets = collect(args.limit_drafts)
+
+def run(args: argparse.Namespace) -> None:
+    policies = dpl.agents(args, POLICIES)
+    print(f"corpus {args.corpus}")
+    table, buckets = collect(args.corpus, args.cards_path, args.limit_drafts)
     for s in SOURCES:
         print(f"  states[{s}] = {len(buckets[s])}")
 
-    runs = run_policies(table, buckets, args.batch)
+    runs = run_policies(table, policies, buckets, args.batch)
 
     graders = {
-        "shrunk_score_play": load_win_rate_grader(),
-        "-draft_rank": load_rank_grader(),
+        "shrunk_score_play": load_win_rate_grader(args.win_rates),
+        "-draft_rank": load_rank_grader(args.forge_hints),
     }
     meta = {
-        "corpus": str(CORPUS),
+        "corpus": str(args.corpus),
         "limit_drafts": args.limit_drafts,
-        "checkpoints": {n: str(p) for n, p in POLICIES.items()},
+        "checkpoints": {n: str(p) for n, p in policies.items()},
         "n_states": {s: len(buckets[s]) for s in SOURCES},
         "n_win_rate_cards": len(graders["shrunk_score_play"]),
         "n_rank_cards": len(graders["-draft_rank"]),
@@ -357,17 +361,17 @@ def main() -> None:
     grades = part2(buckets, runs, graders)
     lev = part3(buckets["gen4"], runs["gen4"])
 
-    (args.out / "d3_exchange.json").write_text(
+    (args.out_dir / "d3_exchange.json").write_text(
         json.dumps({"meta": meta, "agreement": agree, "grades": grades,
                     "leverage": lev}, indent=2), encoding="utf-8")
     for name, rows in (("d3_agreement", agree), ("d3_grades", grades),
                        ("d3_leverage", lev)):
         if rows:
-            write_csv(args.out / f"{name}.csv", rows)
+            write_csv(args.out_dir / f"{name}.csv", rows)
 
     report(agree, grades, lev, meta)
-    print(f"\nwrote {args.out / 'd3_exchange.json'} and d3_*.csv")
+    print(f"\nwrote {args.out_dir / 'd3_exchange.json'} and d3_*.csv")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

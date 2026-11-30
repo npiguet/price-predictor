@@ -43,13 +43,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _lib.corpora import card_column
 from _lib.jsonio import write_json
 from _lib.markdown import num, print_table
+from _lib.probe_run import add_out_dir_argument, run_probe
 from draft_corpus_common import ColourResolver, score_play
+from draft_probes import probe_lib as dpl
 from draft_probes.probe_lib import (
-    CARDS,
-    CORPUS,
-    HINTS,
-    OUT,
-    WIN_RATES,
     CardTable,
     deck_lane,
     iter_corpus_records,
@@ -59,31 +56,38 @@ from draft_probes.probe_lib import (
 from draft_probes.probe_lib import centred as centred_logits
 
 
-def main() -> None:
+def main() -> int | None:
     ap = argparse.ArgumentParser()
+    dpl.add_corpus_arguments(ap)
+    dpl.add_agent_arguments(ap)
+    dpl.add_forge_hints_argument(ap)
+    dpl.add_win_rates_argument(ap)
+    add_out_dir_argument(ap)
     ap.add_argument("--limit-drafts", type=int, default=200)
     ap.add_argument("--batch", type=int, default=64)
     args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
 
-    OUT.mkdir(parents=True, exist_ok=True)
-    table = CardTable()
-    colours = ColourResolver(CARDS)
-    rank = card_column(HINTS, "draft_rank")  # Forge's human pick order, lower = earlier
-    play = score_play(WIN_RATES) if WIN_RATES.exists() else {}
+
+def run(args: argparse.Namespace) -> None:
+    table = CardTable(args.cards_path)
+    colours = ColourResolver(args.cards_path)
+    rank = card_column(args.forge_hints, "draft_rank")  # Forge's human pick order, lower = earlier
+    play = score_play(args.win_rates) if args.win_rates.exists() else {}
     print(f"graders: draft_rank {len(rank)} cards, shrunk_score_play {len(play)}")
 
     lanes: dict[tuple[str, int], frozenset] = {}
-    for rec in iter_corpus_records(CORPUS, args.limit_drafts):
+    for rec in iter_corpus_records(args.corpus, args.limit_drafts):
         for i, seat in enumerate(rec.seats):
             if seat.deck:
                 lanes[(rec.draft_id, i)] = deck_lane(seat.deck, colours)
 
     samples = list(iter_corpus_states(
-        CORPUS, table, labels=["gen4"], limit_drafts=args.limit_drafts))
+        args.corpus, table, labels=["gen4"], limit_drafts=args.limit_drafts))
     print(f"{len(samples)} states")
 
     centred = {gen: centred_logits(runner.logits(samples))
-               for gen, runner in iter_runners(table, args.batch)}
+               for gen, runner in iter_runners(table, args.batch, dpl.agents(args))}
 
     # Per (state, card) records: the residual and each grader's within-pack rank.
     rows = []
@@ -167,9 +171,9 @@ def main() -> None:
             f"{r['pick']}:{r['abs_d41'] / r['abs_sib']:.2f}"
             if r["abs_sib"] > 0 else f"{r['pick']}:-" for r in vals))
 
-    write_json(OUT / "d6_buildfilter.json", {"n_states": len(samples), "report": report})
-    print(f"\nwrote {OUT / 'd6_buildfilter.json'}")
+    write_json(args.out_dir / "d6_buildfilter.json", {"n_states": len(samples), "report": report})
+    print(f"\nwrote {args.out_dir / 'd6_buildfilter.json'}")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

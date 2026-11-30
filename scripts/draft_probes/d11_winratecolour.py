@@ -46,30 +46,26 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _lib.corpora import card_column, iter_matches, load_win_rates
+from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import ols, spearman
 from draft_corpus_common import ColourResolver
+from draft_probes import probe_lib as dpl
 from draft_probes.probe_lib import (
-    BO1_DATA,
-    CARDS,
-    HINTS,
-    OUT,
-    WIN_RATES,
     WUBRG,
     deck_colour_shares,
     wg_ur,
 )
 
-MATCHES = BO1_DATA / "match-outcomes-bo1-embedding.txt"
 COLOURS = WUBRG
 
 
-def card_level(colours: ColourResolver) -> dict:
+def card_level(colours: ColourResolver, win_rates: Path) -> dict:
     """Raw win rate by colour, straight off the encoder's training table."""
     per: dict[str, list[float]] = {c: [] for c in COLOURS}
     wins: Counter[str] = Counter()
     losses: Counter[str] = Counter()
     n_cards = 0
-    for name, row in load_win_rates(WIN_RATES, min_in_deck=50).items():
+    for name, row in load_win_rates(win_rates, min_in_deck=50).items():
         ids = colours(name)
         if not ids:
             continue
@@ -96,21 +92,32 @@ def card_level(colours: ColourResolver) -> dict:
     return out
 
 
-def main() -> None:
+def main() -> int | None:
     ap = argparse.ArgumentParser()
+    dpl.add_cards_argument(ap)
+    dpl.add_forge_hints_argument(ap)
+    dpl.add_win_rates_argument(ap)
+    ap.add_argument("--matches", type=Path, required=True,
+                    help="match-outcomes-bo1-embedding.txt, the bo1 match corpus.")
+    ap.add_argument("--reward-colour", type=Path, required=True,
+                    help="d10_rewardcolour.json, written by d10_rewardcolour.py "
+                         "(its reward row is left out when the file is absent).")
+    add_out_dir_argument(ap)
     ap.add_argument("--stride", type=int, default=4,
                     help="keep every Nth match; the file is ordered by run, so "
                          "a stride samples every set rather than the first few")
     ap.add_argument("--max-matches", type=int, default=0)
     args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
 
-    OUT.mkdir(parents=True, exist_ok=True)
-    colours = ColourResolver(CARDS)
 
-    rank = card_column(HINTS, "draft_rank", -1.0)  # lower is picked earlier, so negate
+def run(args: argparse.Namespace) -> None:
+    colours = ColourResolver(args.cards_path)
+
+    rank = card_column(args.forge_hints, "draft_rank", -1.0)  # lower is picked earlier, so negate
     print(f"exogenous card grader: {len(rank)} names with a Forge draft rank")
 
-    results = {"card_level": card_level(colours)}
+    results = {"card_level": card_level(colours, args.win_rates)}
 
     def deck_vector(names: list[str]) -> tuple[np.ndarray, float, int] | None:
         """Colour shares, mean rank and coloured-card count; None for a deck
@@ -123,7 +130,7 @@ def main() -> None:
 
     rows: list[tuple] = []
     kept = seen = 0
-    for m in iter_matches(MATCHES):
+    for m in iter_matches(args.matches):
         seen += 1
         if seen % args.stride:
             continue
@@ -190,7 +197,7 @@ def main() -> None:
     order["games (deck level)"] = games.tolist()
     order["games (card level)"] = [results["card_level"]["mean_card_win_rate"][c]
                                    for c in COLOURS]
-    d10 = OUT / "d10_rewardcolour.json"
+    d10 = args.reward_colour
     if d10.exists():
         blob = json.loads(d10.read_text(encoding="utf-8"))
         order["reward"] = blob["fits"]["colour only"]["beta"][:5]
@@ -207,12 +214,12 @@ def main() -> None:
                         "rho_with_games": {k: spearman(v, ref)
                                            for k, v in order.items()}}
 
-    (OUT / "d11_winratecolour.json").write_text(
+    (args.out_dir / "d11_winratecolour.json").write_text(
         json.dumps({"n_games": kept, "n_scanned": seen, "stride": args.stride,
                     "a_win_rate": float(y.mean()), "fits": fits,
                     **results}, indent=2), encoding="utf-8")
-    print(f"\nwrote {OUT / 'd11_winratecolour.json'}")
+    print(f"\nwrote {args.out_dir / 'd11_winratecolour.json'}")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

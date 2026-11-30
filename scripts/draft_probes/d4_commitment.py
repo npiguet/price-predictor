@@ -37,11 +37,10 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from _lib.probe_run import add_out_dir_argument, run_probe
 from draft_corpus_common import ColourResolver
+from draft_probes import probe_lib as dpl
 from draft_probes.probe_lib import (
-    CARDS,
-    CORPUS,
-    OUT,
     PACK_SIZE,
     TYPE_POOL,
     WUBRG,
@@ -61,23 +60,28 @@ def clock_to_pp(t: int) -> tuple[int, int]:
     return (t - 1) // PACK_SIZE + 1, (t - 1) % PACK_SIZE + 1
 
 
-def main() -> None:
+def main() -> int | None:
     ap = argparse.ArgumentParser()
+    dpl.add_corpus_arguments(ap)
+    dpl.add_agent_arguments(ap)
+    add_out_dir_argument(ap)
     ap.add_argument("--limit-drafts", type=int, default=250)
     ap.add_argument("--receivers", type=int, default=250)
     ap.add_argument("--donors", type=int, default=8)
     ap.add_argument("--batch", type=int, default=64)
     ap.add_argument("--seed", type=int, default=42)
     args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
 
-    OUT.mkdir(parents=True, exist_ok=True)
+
+def run(args: argparse.Namespace) -> None:
     rng = random.Random(args.seed)
-    table = CardTable()
-    colours = ColourResolver(CARDS)
+    table = CardTable(args.cards_path)
+    colours = ColourResolver(args.cards_path)
 
     wanted_pp = sorted({clock_to_pp(t) for t in CLOCKS})
     by_clock: dict[tuple[int, int], list] = defaultdict(list)
-    for s in iter_corpus_states(CORPUS, table, clocks=wanted_pp,
+    for s in iter_corpus_states(args.corpus, table, clocks=wanted_pp,
                                 limit_drafts=args.limit_drafts):
         by_clock[(s.state.pack_number, s.state.pick_number)].append(s)
     print("states per clock: "
@@ -115,7 +119,7 @@ def main() -> None:
         return donor_map[id(sample)]
 
     results = {}
-    for gen, runner in iter_runners(table, args.batch):
+    for gen, runner in iter_runners(table, args.batch, dpl.agents(args)):
         logits = runner.logits(samples, transplant_pool(donor_of))
 
         # Per (state, card): the card's own-colour arm, and a placebo arm using
@@ -187,11 +191,11 @@ def main() -> None:
                   f"  (cells {r['cells']}, spread {r['mean_frac_spread']:.3f},"
                   f" POOL share of tokens {r['pool_token_share']:.3f})")
 
-    (OUT / "d4_commitment.json").write_text(
+    (args.out_dir / "d4_commitment.json").write_text(
         json.dumps({"clocks": CLOCKS, "n_pairs": len(work),
                     "models": results}, indent=2), encoding="utf-8")
-    print(f"\nwrote {OUT / 'd4_commitment.json'}")
+    print(f"\nwrote {args.out_dir / 'd4_commitment.json'}")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -157,10 +157,11 @@ class TestProbeRun:
     def test_the_inputs_are_every_path_argument_single_or_listed_but_the_run_directory(self):
         args = argparse.Namespace(
             cards_path=Path("cards"), match_files=[Path("a.txt"), Path("b.txt")],
+            runs=[("name", Path("c.jsonl"), Path("c.log"))],
             out_dir=Path("run"), smoke=True, label="x", optional=None)
 
         assert list(probe_run.path_arguments(args)) == [
-            Path("cards"), Path("a.txt"), Path("b.txt")]
+            Path("cards"), Path("a.txt"), Path("b.txt"), Path("c.jsonl"), Path("c.log")]
 
     def test_a_run_records_its_command_and_inputs_in_the_run_directory(self, tmp_path,
                                                                         monkeypatch):

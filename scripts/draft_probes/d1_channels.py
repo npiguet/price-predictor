@@ -42,11 +42,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _lib.markdown import print_table
+from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import js_distance, softmax
+from draft_probes import probe_lib as dpl
 from draft_probes.probe_lib import (
-    CORPUS,
-    MODELS,
-    OUT,
     TYPE_PACK,
     TYPE_PASSED,
     TYPE_POOL,
@@ -110,17 +109,23 @@ def placebo_table(results: dict, mean_size: dict[int, dict[str, float]]) -> list
     return rows
 
 
-def main() -> None:
+def main() -> int | None:
     ap = argparse.ArgumentParser()
+    dpl.add_corpus_arguments(ap)
+    dpl.add_agent_arguments(ap)
+    add_out_dir_argument(ap)
     ap.add_argument("--limit-drafts", type=int, default=150)
     ap.add_argument("--batch", type=int, default=128)
     ap.add_argument("--seat-label", default="gen4")
     args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
 
-    OUT.mkdir(parents=True, exist_ok=True)
-    table = CardTable()
+
+def run(args: argparse.Namespace) -> None:
+    models = dpl.agents(args)
+    table = CardTable(args.cards_path)
     samples = list(iter_corpus_states(
-        CORPUS, table, labels=[args.seat_label], limit_drafts=args.limit_drafts))
+        args.corpus, table, labels=[args.seat_label], limit_drafts=args.limit_drafts))
     mat = table.matrix()
     mean_row = table.add_vector(mat.mean(0), "<corpus-mean>")
 
@@ -166,7 +171,7 @@ def main() -> None:
         arms.append((f"placebo k={k}", placebo(k, mean_row, seed=100 + k)))
 
     results = {}
-    for gen, runner in iter_runners(table, args.batch):
+    for gen, runner in iter_runners(table, args.batch, models):
         base = runner.logits(samples)
         base_p = [softmax(ln) for ln in base]
         base_arg = argmaxes(base)
@@ -192,7 +197,7 @@ def main() -> None:
                     block_size[name.split()[0]].mean())
             rows.append(row)
         results[gen] = {
-            "checkpoint": str(MODELS[gen]),
+            "checkpoint": str(models[gen]),
             "n_states": len(samples),
             "replay_fidelity": fidelity,
             "arms": rows,
@@ -209,20 +214,20 @@ def main() -> None:
                           for name, sizes in block_size.items()}
                  for p in sorted(set(pack_no.tolist()))}
     meta = {
-        "corpus": str(CORPUS),
+        "corpus": str(args.corpus),
         "seat_label": args.seat_label,
         "limit_drafts": args.limit_drafts,
         "mean_block_size": {k: float(v.mean()) for k, v in block_size.items()},
         "mean_block_size_by_pack": mean_size,
         "placebo_ks": placebo_ks,
     }
-    (OUT / "d1_channels.json").write_text(
+    (args.out_dir / "d1_channels.json").write_text(
         json.dumps({"meta": meta, "models": results}, indent=2), encoding="utf-8")
     print(f"\nmean block sizes: {meta['mean_block_size']}")
-    print(f"wrote {OUT / 'd1_channels.json'}")
+    print(f"wrote {args.out_dir / 'd1_channels.json'}")
 
     rows = placebo_table(results, mean_size)
-    write_csv(OUT / "d1_placebo_table.csv", rows)
+    write_csv(args.out_dir / "d1_placebo_table.csv", rows)
     print("\nBlanking a block, against blanking the same number of random tokens.")
     print("ratio > 1: the block carries more than its size predicts.\n")
     for gen in results:
@@ -232,8 +237,8 @@ def main() -> None:
                       f"{r['observed_flip']:.3f}", f"{r['placebo_flip']:.3f}",
                       f"{r['ratio']:.2f}"] for r in rows if r["model"] == gen], "rlrrrr")
         print()
-    print(f"wrote {OUT / 'd1_placebo_table.csv'}")
+    print(f"wrote {args.out_dir / 'd1_placebo_table.csv'}")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
