@@ -1,6 +1,8 @@
 """``directed-rules``: the rules enabled for directed forks, from gen-3's per-rule counts."""
 
 import json
+from dataclasses import dataclass
+from typing import NamedTuple
 
 from effects.domain.variant_rounds import DEFAULT_STEER_FLOOR
 
@@ -9,6 +11,45 @@ from .ordering import rule_sort_key, rule_unit, unit_sort_key
 from .reading import load_scenarios_by_rule
 
 FIRES, DOES_NOT_FIRE = "fires", "does_not_fire"
+
+
+class SideCounts(NamedTuple):
+    """A rule's records on each side, over some sources of the counts."""
+
+    fires: int
+    does_not_fire: int
+
+
+class ForkableVariant(NamedTuple):
+    """A non-base variant a directed fork may play: its scenario, label, polarity and
+    board operation."""
+
+    scenario_id: str
+    label: str
+    polarity: str
+    operation: str
+
+
+@dataclass(frozen=True)
+class DirectedRule:
+    """One rule ``directed_rules`` enables. ``counts`` are over every source but
+    ``fork``, ``natural`` over ``DECIDING_SOURCES``, which decide ``lacking`` (each
+    None where the counts cannot speak for the rule); ``by_counts`` is False for a
+    rule listed only as one of ``ALWAYS_DIRECTED``; ``sides`` are the counted
+    polarities of the rule's registered variants."""
+
+    counts: SideCounts | None
+    natural: SideCounts | None
+    lacking: set
+    variants: list
+    by_counts: bool
+    sides: frozenset
+
+    @property
+    def why_listed(self):
+        """``rare`` and ``one-sided``, sorted, for the sides the counts lack."""
+        return ", ".join(sorted(({"rare"} if FIRES in self.lacking else set())
+                                | ({"one-sided"} if DOES_NOT_FIRE in self.lacking else set())))
 
 
 def has_detector(scenario):
@@ -48,11 +89,11 @@ def rule_counts(counts, rule, scenarios, sources=None):
     declared ``none``, or with no detector is not shown by them at all."""
     found = counts["rules"].get(rule)
     if found is not None:
-        return (side_records(found.get(FIRES, {}), sources),
-                side_records(found.get(DOES_NOT_FIRE, {}), sources))
+        return SideCounts(side_records(found.get(FIRES, {}), sources),
+                          side_records(found.get(DOES_NOT_FIRE, {}), sources))
     if rule in counts["not_countable"] or rule in counts["none"]:
         return None
-    return (0, 0) if any(has_detector(s) for s in scenarios) else None
+    return SideCounts(0, 0) if any(has_detector(s) for s in scenarios) else None
 
 
 def lacking_polarities(fires, does_not_fire):
@@ -62,13 +103,13 @@ def lacking_polarities(fires, does_not_fire):
 
 
 def forkable_variants(scenarios, lacking, registered):
-    """``(scenario id, label, polarity, operation)`` of every non-base variant
-    classified into an operation and in ``registered`` (the labels the Java
-    registry registers for the rule), those of a polarity the counts lack first."""
-    found = [(s["id"], v["label"], v["polarity"], v["operation"])
+    """The ``ForkableVariant`` of every non-base variant classified into an
+    operation and in ``registered`` (the labels the Java registry registers for
+    the rule), those of a polarity the counts lack first."""
+    found = [ForkableVariant(s["id"], v["label"], v["polarity"], v["operation"])
              for s in scenarios for v in s.get("variants", [])[1:]
              if isinstance(v.get("operation"), str) and v["label"] in registered]
-    return sorted(found, key=lambda f: f[2] not in lacking)
+    return sorted(found, key=lambda f: f.polarity not in lacking)
 
 
 def registered_sides(rules_dir):
@@ -90,13 +131,9 @@ def counted_sides(variants):
 
 
 def directed_rules(counts, by_rule, sides):
-    """The rules FR-014b enables, in unit order: ``rule -> {counts, natural,
-    lacking, variants, by_counts, sides}``; ``counts`` are over every source
-    but ``fork``, ``natural`` over ``DECIDING_SOURCES``, which decide
-    ``lacking``; ``by_counts`` is False for a rule listed only as one of
-    ``ALWAYS_DIRECTED``; ``sides`` are the counted polarities of the rule's
-    registered variants, ``sides`` being ``registered_sides``. A rule of
-    ``NOT_DIRECTED`` or one no variant is registered for is never listed."""
+    """The rules FR-014b enables, in unit order: ``rule -> DirectedRule``, the
+    argument ``sides`` being ``registered_sides``. A rule of ``NOT_DIRECTED`` or
+    one no variant is registered for is never listed."""
     out = {}
     for rule, scenarios in by_rule.items():
         if rule in NOT_DIRECTED or not sides.get(rule):
@@ -108,9 +145,8 @@ def directed_rules(counts, by_rule, sides):
             continue
         variants = forkable_variants(scenarios, lacking, sides[rule])
         if variants:
-            out[rule] = {"counts": rule_counts(counts, rule, scenarios), "natural": natural,
-                         "lacking": lacking, "variants": variants,
-                         "by_counts": by_counts, "sides": counted_sides(sides[rule])}
+            out[rule] = DirectedRule(rule_counts(counts, rule, scenarios), natural, lacking,
+                                     variants, by_counts, counted_sides(sides[rule]))
     return dict(sorted(out.items(), key=lambda item: (unit_sort_key(rule_unit(item[0])),
                                                       rule_sort_key(item[0]))))
 
@@ -155,7 +191,7 @@ def wording_cards(chosen, by_rule, card_of_face):
     converted card carries."""
     from effects.domain.card_names import fold_card_name
 
-    named = {fold_card_name(card) for rule, row in chosen.items() if row["by_counts"]
+    named = {fold_card_name(card) for rule, row in chosen.items() if row.by_counts
              for scenario in by_rule[rule] for card in scenario.get("cards", [])}
     unknown = sorted(name for name in named if name not in card_of_face)
     return sorted({card_of_face.get(name, name) for name in named}), unknown
@@ -194,9 +230,9 @@ def directed_side_records(chosen):
     ``collect-variants`` does."""
     out = {}
     for rule, row in chosen.items():
-        by_side = dict(zip((FIRES, DOES_NOT_FIRE), row["counts"] or (0, 0), strict=True))
-        if row["sides"]:
-            out[rule] = {side: by_side[side] for side in sorted(row["sides"])}
+        by_side = dict(zip((FIRES, DOES_NOT_FIRE), row.counts or (0, 0), strict=True))
+        if row.sides:
+            out[rule] = {side: by_side[side] for side in sorted(row.sides)}
     return out
 
 
@@ -227,30 +263,24 @@ def _write_probabilities(args, chosen):
                       encoding="utf-8", newline="\n")
 
 
-def _why_listed(row):
-    """``rare`` and ``one-sided``, sorted, for the sides the counts lack."""
-    return ", ".join(sorted(({"rare"} if FIRES in row["lacking"] else set())
-                            | ({"one-sided"} if DOES_NOT_FIRE in row["lacking"] else set())))
-
-
 def _print_rule(rule, row):
-    fires, does_not_fire = row["natural"] if row["natural"] is not None else ("?", "?")
+    fires, does_not_fire = row.natural if row.natural is not None else ("?", "?")
     print(f"{rule:12s} fires {fires:>9} does_not_fire {does_not_fire:>9}  "
-          f"{_why_listed(row) or 'always'}")
-    for scenario_id, label, polarity, operation in row["variants"]:
-        mark = "*" if polarity in row["lacking"] else " "
+          f"{row.why_listed or 'always'}")
+    for scenario_id, label, polarity, operation in row.variants:
+        mark = "*" if polarity in row.lacking else " "
         print(f"    {mark} {scenario_id} {label} ({polarity}): {operation}")
 
 
 def _print_summary(chosen, cards):
-    rare = sum(FIRES in row["lacking"] for row in chosen.values())
-    one_sided = sum(DOES_NOT_FIRE in row["lacking"] for row in chosen.values())
+    rare = sum(FIRES in row.lacking for row in chosen.values())
+    one_sided = sum(DOES_NOT_FIRE in row.lacking for row in chosen.values())
     for rule, reason in ALWAYS_DIRECTED.items():
         print(f"always listed {rule}: {reason}")
     for rule, reason in NOT_DIRECTED.items():
         print(f"left out {rule}: {reason}")
     print(f"{len(chosen)} rules ({rare} rare, {one_sided} one-sided, "
-          f"{sum(not row['by_counts'] for row in chosen.values())} always), {len(cards)} wording "
+          f"{sum(not row.by_counts for row in chosen.values())} always), {len(cards)} wording "
           f"cards; * marks a variant of a polarity the counts lack")
 
 

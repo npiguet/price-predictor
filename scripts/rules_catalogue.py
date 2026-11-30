@@ -44,25 +44,39 @@ from rules_catalogue_parts.validation import cmd_validate
 from effects.domain.variant_rounds import DEFAULT_STEER_FLOOR
 
 
-def main():
-    ap = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--rules-dir", type=Path, default=REPO / "rules",
-                    help="the catalogue every subcommand reads and writes (default: the "
-                    "repository's rules/, the committed catalogue)")
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("split")
+def _split(sub):
+    return sub.add_parser("split")
+
+
+def _packets(sub):
     p = sub.add_parser("packets")
     p.add_argument("--max-chars", type=int, default=16000)
+    return p
+
+
+def _validate(sub):
     p = sub.add_parser("validate")
     p.add_argument("units", nargs="*")
     p.add_argument("--no-cards", action="store_true")
     p.add_argument("--warnings", action="store_true")
     p.add_argument("--heads", action="store_true", help="also check rules/heads/")
-    sub.add_parser("status")
-    sub.add_parser("premark")
-    p = sub.add_parser("gen3-fields", help="write each heads line's gen-3 ids and "
-                       "learnable_after_gen3, and print the rules newly learnable (FR-016)")
+    return p
+
+
+def _status(sub):
+    return sub.add_parser("status")
+
+
+def _premark(sub):
+    return sub.add_parser("premark")
+
+
+def _gen3_fields(sub):
+    return sub.add_parser("gen3-fields", help="write each heads line's gen-3 ids and "
+                          "learnable_after_gen3, and print the rules newly learnable (FR-016)")
+
+
+def _directed_rules(sub):
     p = sub.add_parser("directed-rules", help="write the rules enabled for directed forks, "
                        "the cards of their scenarios and the counts they were decided from "
                        "(FR-014b, FR-038a)")
@@ -79,10 +93,32 @@ def main():
     p.add_argument("--count-per-side", type=int, default=DEFAULT_STEER_FLOOR,
                    help="records each side of a rule needs; its probability is 0 once both "
                    "have them (default: %(default)s)")
+    return p
+
+
+#: Each subcommand's parser and what runs it, in the order ``--help`` lists them.
+SUBCOMMANDS = (
+    (_split, cmd_split),
+    (_packets, cmd_packets),
+    (_validate, cmd_validate),
+    (_status, cmd_status),
+    (_premark, cmd_premark),
+    (_gen3_fields, cmd_gen3_fields),
+    (_directed_rules, cmd_directed_rules),
+)
+
+
+def main():
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--rules-dir", type=Path, default=REPO / "rules",
+                    help="the catalogue every subcommand reads and writes (default: the "
+                    "repository's rules/, the committed catalogue)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for add_parser, run in SUBCOMMANDS:
+        add_parser(sub).set_defaults(run=run)
     args = ap.parse_args()
-    {"split": cmd_split, "packets": cmd_packets, "validate": cmd_validate, "status": cmd_status,
-     "premark": cmd_premark, "gen3-fields": cmd_gen3_fields,
-     "directed-rules": cmd_directed_rules}[args.cmd](args)
+    args.run(args)
 
 
 if __name__ == "__main__":

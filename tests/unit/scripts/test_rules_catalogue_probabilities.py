@@ -17,8 +17,8 @@ RULES = Path(__file__).resolve().parents[3] / "rules"
 
 
 def _row(counts, sides=("fires", "does_not_fire")):
-    return {"counts": counts, "lacking": set(), "variants": [], "by_counts": True,
-            "sides": frozenset(sides)}
+    return forks.DirectedRule(counts=counts, natural=counts, lacking=set(), variants=[],
+                              by_counts=True, sides=frozenset(sides))
 
 
 def test_each_rule_gets_the_records_of_its_registered_sides():
@@ -90,9 +90,9 @@ def test_the_real_list_s_file_is_accepted_by_match_outcomes_at_its_counts_probab
     starting = _real_needs(tmp_path, chosen).probabilities()
     assert starting == {
         rule: directed_fork_probability(
-            [dict(zip(("fires", "does_not_fire"), row["counts"], strict=True))[side]
-             for side in sorted(row["sides"])], 100)
-        for rule, row in chosen.items() if row["sides"]
+            [dict(zip(("fires", "does_not_fire"), row.counts, strict=True))[side]
+             for side in sorted(row.sides)], 100)
+        for rule, row in chosen.items() if row.sides
     }
     assert (starting["118.12b"], starting["704.5f"]) == (1.0, 0.0)
 
