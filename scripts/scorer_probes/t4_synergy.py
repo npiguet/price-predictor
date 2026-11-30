@@ -70,6 +70,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _lib.jsonio import write_json
 from _lib.markdown import print_table
+from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import mean_se
 from scorer_probes import probe_lib as pl
 from scorer_probes.probe_lib import WUBRG, CardBook, DeckBank, Preset
@@ -77,7 +78,7 @@ from scorer_probes.probe_lib import WUBRG, CardBook, DeckBank, Preset
 SEED = 42
 
 PAIRS_JSON = pl.DATA_DIR / "synergy_pairs.json"
-OUT_JSON = pl.SCRATCH / "t4_results.json"
+OUT_NAME = "t4_results.json"
 
 PREFERRED_METHODS = ("forge-best", "forge-3sub", "gen4-512", "gen4-256")
 RUNGS = (-2, -1, 1, 2, 3)  # P-C removal-count steps away from the deck as built
@@ -182,7 +183,7 @@ def make_deck_record(book: CardBook, set_code: str, method: str,
     }
 
 
-def collect_context_decks(book: CardBook, sets_needed: set[str],
+def collect_context_decks(book: CardBook, match_files: list[Path], sets_needed: set[str],
                           cap_pref: int, cap_other: int) -> dict[str, list[dict]]:
     """Distinct decks of the wanted sets, capped per (set, preferred?)."""
     out: dict[str, list[dict]] = defaultdict(list)
@@ -197,7 +198,7 @@ def collect_context_decks(book: CardBook, sets_needed: set[str],
     def group(d: pl.MatchDeck):
         return (d.set_code, d.method in PREFERRED_METHODS) if d.set_code in sets_needed else None
 
-    for rec in pl.sample_match_decks(pl.MATCH_PATHS, lambda g: cap_pref if g[1] else cap_other,
+    for rec in pl.sample_match_decks(match_files, lambda g: cap_pref if g[1] else cap_other,
                                      group=group, make=make):
         out[rec["set"]].append(rec)
         kept += 1
@@ -883,8 +884,11 @@ SIZES = {
 }
 
 
-def main() -> None:
+def main() -> int | None:
     ap = argparse.ArgumentParser(description=__doc__)
+    pl.add_scorer_arguments(ap)
+    pl.add_match_files_argument(ap)
+    add_out_dir_argument(ap)
     ap.add_argument("--smoke", action="store_true",
                     help="tiny CPU run: 6 entries x 2 contexts, 4 P-B cards, "
                          "20 P-C decks")
@@ -901,10 +905,16 @@ def main() -> None:
     ap.add_argument("--cap-other", type=int, default=None)
     ap.add_argument("--batch", type=int, default=None)
     ap.add_argument("--device", default=None)
-    ap.add_argument("--out", type=Path, default=OUT_JSON)
+    ap.add_argument("--out", type=Path, default=None,
+                    help=f"Output file (default: {OUT_NAME} in --out-dir).")
     args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
 
+
+def run(args: argparse.Namespace) -> None:
     pl.apply_presets(args, SIZES)
+    if args.out is None:
+        args.out = args.out_dir / OUT_NAME
     smoke = args.smoke
     sections = set(args.only.upper())
     n_entries, n_ctx = args.entries, args.contexts
@@ -917,9 +927,9 @@ def main() -> None:
 
     print(f"t4_synergy: smoke={smoke} sections={''.join(sorted(sections))} "
           f"seed={SEED} entries={n_entries or 'all'} contexts={n_ctx}")
-    probe = pl.Probe(device=args.device)
+    probe = pl.Probe.from_args(args, device=args.device)
     print(f"device={probe.device} d_model={probe.d_model}", flush=True)
-    book = SynergyBook(probe, pl.load_win_rates(), q_fallback="median")
+    book = SynergyBook(probe, pl.load_win_rates(args.win_rates), q_fallback="median")
     print(f"label fallback (corpus median shrunk_score_play): {book.q_fallback:+.5f}")
 
     entries, dropped = prepare_entries(raw, book)
@@ -935,7 +945,8 @@ def main() -> None:
     sets_needed = sorted({e["set"] for e in entries})
     print(f"collecting context decks for {len(sets_needed)} sets "
           f"(cap {cap_pref} preferred + {cap_other} other per set) ...", flush=True)
-    decks_by_set = collect_context_decks(book, set(sets_needed), cap_pref, cap_other)
+    decks_by_set = collect_context_decks(book, args.match_files, set(sets_needed),
+                                         cap_pref, cap_other)
     pools = build_set_pools(decks_by_set)
     all_decks = [d for s in sorted(decks_by_set) for d in decks_by_set[s]]
 
@@ -947,8 +958,9 @@ def main() -> None:
         "n_contexts_per_entry": n_ctx, "b_cards": b_cards, "b_contexts": b_ctx,
         "c_decks": c_decks, "cap_pref": cap_pref, "cap_other": cap_other,
         "sets": sets_needed, "n_context_decks": len(all_decks),
-        "checkpoint": str(pl.SCORER_CKPT), "pairs_json": str(PAIRS_JSON),
-        "match_files": pl.MATCH_FILES, "preferred_methods": list(PREFERRED_METHODS),
+        "checkpoint": str(args.scorer_checkpoint), "pairs_json": str(PAIRS_JSON),
+        "match_files": [str(path) for path in args.match_files],
+        "preferred_methods": list(PREFERRED_METHODS),
     }}
 
     a_cells = a_skipped = None
@@ -998,4 +1010,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

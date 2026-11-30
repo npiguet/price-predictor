@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import argparse
 import gzip
 import json
 from pathlib import Path
 
 import numpy as np
 import pytest
-from _lib import corpora, jsonio, markdown, stats
+from _lib import corpora, jsonio, markdown, probe_run, stats
 
 
 class TestOlsCluster:
@@ -150,3 +151,26 @@ def test_card_column_finds_the_name_column_and_skips_blank_cells(tmp_path):
     path.write_text("card_name,score\nShock,0.5\nOpt,\n", encoding="utf-8")
     assert corpora.card_column(path, "score", sign=-1.0) == {"Shock": -0.5}
     assert corpora.card_column(path, "missing") == {}
+
+
+class TestProbeRun:
+    def test_the_inputs_are_every_path_argument_single_or_listed_but_the_run_directory(self):
+        args = argparse.Namespace(
+            cards_path=Path("cards"), match_files=[Path("a.txt"), Path("b.txt")],
+            out_dir=Path("run"), smoke=True, label="x", optional=None)
+
+        assert list(probe_run.path_arguments(args)) == [
+            Path("cards"), Path("a.txt"), Path("b.txt")]
+
+    def test_a_run_records_its_command_and_inputs_in_the_run_directory(self, tmp_path,
+                                                                        monkeypatch):
+        cards = tmp_path / "cards"
+        args = argparse.Namespace(cards_path=cards, out_dir=tmp_path / "run")
+        monkeypatch.setattr("sys.argv", ["probe.py", "--cards-path", str(cards)])
+
+        assert probe_run.run_probe(args, lambda: 0, "scripts/probe.py") == 0
+
+        manifest = json.loads((tmp_path / "run" / "run.json").read_text(encoding="utf-8"))
+        assert manifest["status"] == "finished"
+        assert "probe.py" in manifest["commands"][0]
+        assert len(manifest["inputs"]) == 1 and manifest["inputs"][0].endswith("cards")

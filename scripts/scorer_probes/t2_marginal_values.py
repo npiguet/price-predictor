@@ -31,14 +31,15 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from _lib.paths import REPO
+from _lib.probe_run import add_out_dir_argument, run_probe
 from scorer_probes import probe_lib as pl
 from scorer_probes.probe_lib import Preset
 
 from price_predictor.domain.value_objects import WUBRG
 from sealed.domain import card_embedding_layout as layout
 
-OUT_DEFAULT = pl.SCRATCH / "t2_card_values.csv"
+OUT_NAME = "t2_card_values.csv"
+SMOKE_OUT_NAME = "t2_card_values_smoke.csv"
 
 KEEP_METHODS = ("forge-best", "forge-3sub", "forge-8sub", "gen3-256", "gen4-512", "gen5")
 CONTEXT_METHOD = "forge-best"
@@ -57,10 +58,10 @@ LOO_GROUP = 128             # decks per scoring group (memory-bounded)
 SWAP_CHUNK = 2048           # swapped matrices built per scoring call
 
 
-def collect_decks(per_method_cap: int, max_lines: int | None = None):
+def collect_decks(match_files: list[Path], per_method_cap: int, max_lines: int | None = None):
     """Distinct decks of every kept method, capped per method. -> {method: [MatchDeck]}"""
     per_method: dict[str, list[pl.MatchDeck]] = {m: [] for m in KEEP_METHODS}
-    for d in pl.sample_match_decks(pl.MATCH_PATHS, per_method_cap, lines=max_lines,
+    for d in pl.sample_match_decks(match_files, per_method_cap, lines=max_lines,
                                    group=lambda d: d.method if d.method in per_method else None):
         per_method[d.method].append(d)
         if all(len(v) >= per_method_cap for v in per_method.values()):
@@ -321,13 +322,10 @@ COLUMNS = (
 )
 
 
-def load_rarity_map():
+def load_rarity_map(all_printings: Path, all_prices: Path):
     try:
         from price_predictor.infrastructure.mtgjson_loader import build_printing_data_map
-        metadata, _prices = build_printing_data_map(
-            REPO / "resources/AllPrintings.json",
-            REPO / "resources/AllPricesToday.json",
-        )
+        metadata, _prices = build_printing_data_map(all_printings, all_prices)
         print(f"rarity metadata: {len(metadata)} names", flush=True)
         return metadata
     # Missing files, a schema change, OOM: blank columns are fine.
@@ -431,10 +429,19 @@ SIZES = {
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
+    pl.add_scorer_arguments(ap)
+    pl.add_match_files_argument(ap)
+    ap.add_argument("--all-printings", type=Path, required=True,
+                    help="MTGJSON AllPrintings.json, for the rarity columns.")
+    ap.add_argument("--all-prices", type=Path, required=True,
+                    help="MTGJSON AllPricesToday.json, read beside AllPrintings.")
+    add_out_dir_argument(ap)
     ap.add_argument("--loo-decks", type=int, default=None)
     ap.add_argument("--swap-cap", type=int, default=8)
     ap.add_argument("--min-obs", type=int, default=30)
-    ap.add_argument("--out", type=Path, default=OUT_DEFAULT)
+    ap.add_argument("--out", type=Path, default=None,
+                    help=f"Output file (default: {OUT_NAME} in --out-dir, "
+                         f"{SMOKE_OUT_NAME} with --smoke).")
     ap.add_argument("--batch", type=int, default=None)
     ap.add_argument("--device", default=None)
     ap.add_argument("--contexts-per-pair", type=int, default=None)
@@ -442,22 +449,25 @@ def main():
     ap.add_argument("--smoke", action="store_true",
                     help="tiny CPU run: 30 decks, 200 cards, 1 context per pair")
     args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
 
+
+def run(args: argparse.Namespace) -> None:
     pl.apply_presets(args, SIZES)
-    if args.smoke and args.out == OUT_DEFAULT:
-        args.out = pl.SCRATCH / "t2_card_values_smoke.csv"
+    if args.out is None:
+        args.out = args.out_dir / (SMOKE_OUT_NAME if args.smoke else OUT_NAME)
 
     t_start = time.time()
     print(f"t2_marginal_values: loo_decks={args.loo_decks} swap_cap={args.swap_cap} "
           f"min_obs={args.min_obs} smoke={args.smoke}", flush=True)
 
-    probe = pl.Probe(device=args.device)
+    probe = pl.Probe.from_args(args, device=args.device)
     print(f"scorer on {probe.device}, d_model={probe.d_model}", flush=True)
-    wr = pl.load_win_rates()
+    wr = pl.load_win_rates(args.win_rates)
     print(f"win-rate labels: {len(wr)} cards", flush=True)
 
     per_method_cap = max(args.loo_decks, 400)
-    per_method = collect_decks(per_method_cap, args.max_lines)
+    per_method = collect_decks(args.match_files, per_method_cap, args.max_lines)
     loo_decks = round_robin(per_method, args.loo_decks)
     print(f"LOO sample: {len(loo_decks)} decks", flush=True)
 
@@ -477,10 +487,10 @@ def main():
               f"range=[{vals.min():+.4f}, {vals.max():+.4f}]", flush=True)
 
     print("--- metadata + output ---", flush=True)
-    rarity = load_rarity_map()
+    rarity = load_rarity_map(args.all_printings, args.all_prices)
     write_rows(args.out, probe, loo_acc, names, v_sum, v_cnt, wr, rarity)
     print(f"total {time.time() - t_start:.0f}s", flush=True)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

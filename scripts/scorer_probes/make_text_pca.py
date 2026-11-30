@@ -11,6 +11,7 @@ PC1/PC2 correlations that identify PC1 as the played-rate axis and PC2 as the
 winnability axis).
 """
 
+import argparse
 import glob
 import sys
 import time
@@ -21,17 +22,17 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _lib.jsonio import write_json
+from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import ols, participation_ratio
 from scorer_probes import probe_lib as pl
 
-OUT = pl.SCRATCH
 MAIN = ["shrunk_score_play", "shrunk_score_draw", "shrunk_played_rate",
         "shrunk_cast_lift"]
 COLOR = [f"shrunk_color_lift_{c}" for c in pl.WUBRG]
 KS = [1, 2, 4, 8, 32]
 
 
-def fit_pca(files: list[str]):
+def fit_pca(files: list[str], out_dir: Path):
     """``(X, mean, components)`` of the text blocks, saved to ``text_pca_512.npz``."""
     t = time.time()
     X = np.stack([np.load(f)["embedding"][:-pl.FC] for f in files]).astype(np.float32)
@@ -49,17 +50,18 @@ def fit_pca(files: list[str]):
     k99 = int(np.searchsorted(np.cumsum(share), 0.99) + 1)
     print("90%% of variance in", k90, "axes; 99%% in", k99)
 
-    np.savez_compressed(OUT / "text_pca_512.npz", mean=mu, components=Vt, explained=share)
-    print("saved", OUT / "text_pca_512.npz")
+    np.savez_compressed(out_dir / "text_pca_512.npz", mean=mu, components=Vt, explained=share)
+    print("saved", out_dir / "text_pca_512.npz")
     return X, mu, Vt
 
 
-def label_meaning(files: list[str], X: np.ndarray, mu: np.ndarray, Vt: np.ndarray) -> dict:
+def label_meaning(args: argparse.Namespace, files: list[str], X: np.ndarray, mu: np.ndarray,
+                  Vt: np.ndarray) -> dict:
     """What the leading axes mean: the encoder labels regressed on the top-k PCs."""
-    loc = pl.ConvertedCardLocator(pl.CARDS_PATH)
+    loc = pl.ConvertedCardLocator(args.cards_path)
     stems = {Path(f).stem: i for i, f in enumerate(files)}
     keep, rows = [], []
-    for name, rec in pl.load_win_rates().items():
+    for name, rec in pl.load_win_rates(args.win_rates).items():
         p = loc.embedding_path(name)
         i = stems.get(p.stem) if p is not None else None
         vals = [rec.get(k) for k in MAIN + COLOR]
@@ -92,13 +94,25 @@ def label_meaning(files: list[str], X: np.ndarray, mu: np.ndarray, Vt: np.ndarra
     return {"ks": KS, "n_cards": len(keep), "r2": table, "pc_corr": pc_corr}
 
 
-def main() -> None:
-    files = glob.glob(str(pl.CARDS_PATH / "*" / "*.npz"))
+def main() -> int | None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--cards-path", type=Path, required=True,
+                    help="Converted cards with their embeddings beside them.")
+    ap.add_argument("--win-rates", type=Path, required=True,
+                    help="cards-win-rates.txt, the per-card win-rate labels.")
+    add_out_dir_argument(ap)
+    args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    files = glob.glob(str(args.cards_path / "*" / "*.npz"))
     print(len(files), "npz files")
-    X, mu, Vt = fit_pca(files)
-    write_json(OUT / "text_pc_labels.json", label_meaning(files, X, mu, Vt), indent=1)
-    print("saved", OUT / "text_pc_labels.json")
+    X, mu, Vt = fit_pca(files, args.out_dir)
+    out = args.out_dir / "text_pc_labels.json"
+    write_json(out, label_meaning(args, files, X, mu, Vt), indent=1)
+    print("saved", out)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

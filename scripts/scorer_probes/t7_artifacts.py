@@ -51,6 +51,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _lib.jsonio import write_json
 from _lib.markdown import banner, print_table
 from _lib.markdown import num as fmt
+from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import auc, ols, pairwise_correct, pearson, spearman
 from scorer_probes import probe_lib as pl
 from scorer_probes.probe_lib import DeckBank, Preset, score_streaming
@@ -59,19 +60,13 @@ from sealed.domain import card_embedding_layout as layout
 
 SEED = 42
 
-T0_CSV = pl.SCRATCH / "t0_decks.csv"
-HINTS_CSV = pl.SCRATCH / "forge_hints.csv"
-POOLS = pl.YDATA / "pools" / "pools-gen4-256.txt"
-GEN_DECKS = pl.YDATA / "decks" / "generated-decks-gen4-256.txt"
-MATCH_FILE = pl.YDATA / "matches-b07" / "match-outcomes-gen5-vs-gen4-forge.txt"
-EXP_DIR = Path(r"Y:\Nicolas\mtg\mtg-models-data\sealed\trained-models"
-               r"\gen4\scorer\experiments")
-SIBLINGS = {
-    "prod_mwlog_ff2176": pl.SCORER_CKPT,
-    "unw_small_ff1088": EXP_DIR / "512-best_l6_h4_s4_ff1088_mlp256_lr1e-05.pt",
-    "unw_big_ff2176": EXP_DIR / "512-best_l6_h4_s4_ff2176_mlp512_lr1e-05.pt",
+OUT_NAME = "t7_results.json"
+# The production scorer, then its two unweighted siblings: the flag naming each.
+SIBLING_FLAGS = {
+    "prod_mwlog_ff2176": "scorer_checkpoint",
+    "unw_small_ff1088": "unweighted_small_checkpoint",
+    "unw_big_ff2176": "unweighted_big_checkpoint",
 }
-DEFAULT_OUT = pl.SCRATCH / "t7_results.json"
 
 FORGE_FAMILY = ("forge-best", "forge-3sub", "forge-8sub")
 GEN_FAMILY = ("gen3-128", "gen3-256", "gen4-256", "gen4-512", "gen5")
@@ -123,7 +118,7 @@ def score_name_lists(probe: pl.Probe, bank: DeckBank, lists: list[list[str]],
                            lambda i: np.stack([bank.emb[n] for n in lists[i]]), chunk)
 
 
-def load_aligned_pairs(bank: DeckBank, n_decks: int,
+def load_aligned_pairs(bank: DeckBank, corpus: pl.ContextCorpus, n_decks: int,
                        label_of, seed: int = SEED) -> tuple[list[dict], Counter]:
     """Sample line-aligned (pool, deck) pairs from the gen4-256 corpus.
 
@@ -131,7 +126,7 @@ def load_aligned_pairs(bank: DeckBank, n_decks: int,
     (never touched) and spells, plus the unused-pool spells that are legal
     additions. Records carry the labels used to pick the best/worst card.
     """
-    pools, decks = pl.read_pools(POOLS), pl.read_generated_decks(GEN_DECKS)
+    pools, decks = pl.read_pools(corpus.pools), pl.read_generated_decks(corpus.decks)
     n = min(len(pools), len(decks))
     stats: Counter = Counter(pool_lines=len(pools), deck_lines=len(decks))
     rng = np.random.default_rng(seed)
@@ -194,13 +189,13 @@ def load_aligned_pairs(bank: DeckBank, n_decks: int,
     return out, stats
 
 
-def load_t0(limit: int | None = None) -> list[dict]:
+def load_t0(path: Path, limit: int | None = None) -> list[dict]:
     """t0_decks.csv rows; a seeded random subsample when limited.
 
     The file is ordered by source match file, so the first N rows are all one
     era's builders -- limiting has to sample, not truncate.
     """
-    with open(T0_CSV, encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     if limit and limit < len(rows):
         rng = np.random.default_rng([SEED, 0])
@@ -609,13 +604,13 @@ def calibration(delta: np.ndarray, y: np.ndarray) -> tuple[list[dict], dict]:
                    "brier_raw": float(np.mean((p_raw - y) ** 2))}
 
 
-def probe_c(probe: pl.Probe, bank: DeckBank, limit: int | None,
+def probe_c(probe: pl.Probe, bank: DeckBank, match_file: Path, limit: int | None,
             chunk: int, min_n: int = 30) -> dict:
     banner("C -- PER-SET BLIND SPOTS + SCORE CALIBRATION (H-perset)")
-    raw, undecided, malformed = pl.decided_matches(MATCH_FILE, limit)
+    raw, undecided, malformed = pl.decided_matches(match_file, limit)
     print(f"parsed {len(raw)} decided matches "
           f"({undecided} undecided, {malformed} malformed) from "
-          f"{MATCH_FILE.name}")
+          f"{match_file.name}")
     recs, dropped, flipped = oriented_matches(bank, raw)
     print(f"kept {len(recs)} matches ({dropped} dropped for missing "
           f"embeddings, {flipped} orientation-flipped); "
@@ -652,7 +647,7 @@ def probe_c(probe: pl.Probe, bank: DeckBank, limit: int | None,
 
     calib, platt = calibration(delta, y)
     return {
-        "match_file": str(MATCH_FILE),
+        "match_file": str(match_file),
         "n_matches": len(recs), "n_dropped": dropped,
         "n_undecided": undecided, "n_distinct_decks": len(bank.keys),
         "overall_acc": float(correct.mean()),
@@ -751,7 +746,7 @@ def probe_d_swaps(probes: dict[str, pl.Probe], bank: DeckBank, pairs: list[dict]
 
     return {
         "n_decks": len(per_deck), "n_swaps_per_deck": n_swaps,
-        "models": {n: str(SIBLINGS[n]) for n in names},
+        "models": {n: str(probes[n].checkpoint) for n in names},
         "per_model": {n: {"base_mean": float(base_scores[n].mean()),
                           "base_sd": float(base_scores[n].std()),
                           "mean_abs_delta": float(np.abs(deltas[n]).mean()),
@@ -761,18 +756,18 @@ def probe_d_swaps(probes: dict[str, pl.Probe], bank: DeckBank, pairs: list[dict]
     }
 
 
-def load_hints() -> dict[str, dict]:
-    if not HINTS_CSV.exists():
+def load_hints(path: Path) -> dict[str, dict]:
+    if not path.exists():
         return {}
-    with open(HINTS_CSV, encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         return {r["name"]: r for r in csv.DictReader(f)}
 
 
-def probe_d_joins(wr: dict[str, dict]) -> dict:
+def probe_d_joins(wr: dict[str, dict], hints_csv: Path) -> dict:
     banner("D2 -- FORGE ANNOTATIONS vs WIN-RATE LABELS")
-    hints = load_hints()
+    hints = load_hints(hints_csv)
     if not hints:
-        print(f"missing {HINTS_CSV} -- run forge_hints.py first")
+        print(f"missing {hints_csv} -- run forge_hints.py first")
         return {}
     print(f"forge_hints rows {len(hints)}; win-rate rows {len(wr)}; "
           f"name overlap {len(set(hints) & set(wr))}")
@@ -888,13 +883,26 @@ SIZES = {
 }
 
 
-def main() -> None:
+def main() -> int | None:
     ap = argparse.ArgumentParser(description=__doc__)
+    pl.add_scorer_arguments(ap)
+    pl.add_context_corpus_arguments(ap)
+    pl.add_match_file_argument(ap)
+    ap.add_argument("--unweighted-small-checkpoint", type=Path, required=True,
+                    help="Section D: the unweighted ff1088 sibling scorer.")
+    ap.add_argument("--unweighted-big-checkpoint", type=Path, required=True,
+                    help="Section D: the unweighted ff2176 sibling scorer.")
+    ap.add_argument("--t0-decks", type=Path, required=True,
+                    help="Section A: t0_decks.csv, written by t0_landscape.py.")
+    ap.add_argument("--forge-hints", type=Path, required=True,
+                    help="Section D: forge_hints.csv, written by forge_hints.py.")
+    add_out_dir_argument(ap)
     ap.add_argument("--smoke", action="store_true",
                     help="CPU, tiny samples in every section")
     ap.add_argument("--only", default="ABCD",
                     help="subset of sections to run, e.g. 'AC'")
-    ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    ap.add_argument("--out", type=Path, default=None,
+                    help=f"JSON output path (default: {OUT_NAME} in --out-dir)")
     ap.add_argument("--b-decks", type=int, default=None)
     ap.add_argument("--c-limit", type=int, default=None,
                     help="max match lines for probe C (default: all)")
@@ -903,8 +911,15 @@ def main() -> None:
     ap.add_argument("--a-rows", type=int, default=None)
     ap.add_argument("--chunk", type=int, default=None)
     args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
 
+
+def run(args: argparse.Namespace) -> None:
     pl.apply_presets(args, SIZES)
+    if args.out is None:
+        args.out = args.out_dir / OUT_NAME
+    corpus = pl.ContextCorpus.from_args(args)
+    siblings = {name: getattr(args, flag) for name, flag in SIBLING_FLAGS.items()}
     smoke = args.smoke
     b_decks, d_decks, d_swaps = args.b_decks, args.d_decks, args.d_swaps
     c_limit, chunk = args.c_limit, args.chunk
@@ -917,24 +932,24 @@ def main() -> None:
         "seed": SEED, "smoke": smoke, "sections": sorted(sections),
         "b_decks": b_decks, "c_limit": c_limit,
         "d_decks": d_decks, "d_swaps": d_swaps,
-        "t0_csv": str(T0_CSV), "hints_csv": str(HINTS_CSV),
-        "pools": str(POOLS), "decks": str(GEN_DECKS),
-        "checkpoints": {k: str(v) for k, v in SIBLINGS.items()},
+        "t0_csv": str(args.t0_decks), "hints_csv": str(args.forge_hints),
+        "pools": str(corpus.pools), "decks": str(corpus.decks),
+        "checkpoints": {k: str(v) for k, v in siblings.items()},
     }}
 
     if "A" in sections:
-        results["A_builder_fingerprint"] = probe_a(load_t0(args.a_rows))
+        results["A_builder_fingerprint"] = probe_a(load_t0(args.t0_decks, args.a_rows))
 
     need_probe = bool({"B", "C", "D"} & sections)
     probe = bank = None
     if need_probe:
         print(f"\nloading production scorer (device={device or 'auto'}) ...")
-        probe = pl.Probe(device=device)
+        probe = pl.Probe.from_args(args, device=device)
         bank = DeckBank(probe.embedding)
         results["meta"]["device"] = probe.device
         print(f"device={probe.device}  d_model={probe.d_model}")
 
-    wr = pl.load_win_rates() if {"B", "D"} & sections else {}
+    wr = pl.load_win_rates(args.win_rates) if {"B", "D"} & sections else {}
     med = float("nan")
     if wr:
         vals = [r["shrunk_score_play"] for r in wr.values()
@@ -952,7 +967,7 @@ def main() -> None:
     if {"B", "D"} & sections:
         want = max(b_decks if "B" in sections else 0,
                    d_decks if "D" in sections else 0)
-        pairs, pstats = load_aligned_pairs(bank, want, label_of)
+        pairs, pstats = load_aligned_pairs(bank, corpus, want, label_of)
         print(f"aligned gen4-256 pairs: kept {len(pairs)} of {want} requested; "
               "skips " + str(dict((k, v) for k, v in pstats.items()
                                   if 'line' not in k and k != 'pairs_used')))
@@ -963,22 +978,22 @@ def main() -> None:
 
     if "C" in sections:
         results["C_per_set_calibration"] = probe_c(
-            probe, bank, c_limit, chunk, min_n=3 if smoke else 30)
+            probe, bank, args.match_file, c_limit, chunk, min_n=3 if smoke else 30)
 
     if "D" in sections:
         probes = {"prod_mwlog_ff2176": probe}
-        for name, ck in SIBLINGS.items():
+        for name, ck in siblings.items():
             if name in probes:
                 continue
             print(f"\nloading sibling scorer {name} ...")
-            probes[name] = pl.Probe(device=device, checkpoint=ck)
+            probes[name] = pl.Probe(ck, args.cards_path, device=device)
         results["D_sibling_agreement"] = probe_d_swaps(
             probes, bank, pairs[:d_decks], d_swaps, chunk)
-        results["D_forge_annotation_joins"] = probe_d_joins(wr)
+        results["D_forge_annotation_joins"] = probe_d_joins(wr, args.forge_hints)
 
     write_json(args.out, results)
     print(f"\nwrote {args.out}")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

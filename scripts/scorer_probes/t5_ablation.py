@@ -52,19 +52,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _lib.jsonio import write_json
 from _lib.markdown import banner, print_table
 from _lib.markdown import num as fmt
+from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import coin_flip_band, pairwise_correct
 from scorer_probes import probe_lib as pl
 from scorer_probes.probe_lib import DeckBank
 
 from sealed.domain import card_embedding_layout as layout
 
-MATCH_FILE = pl.YDATA / "matches-b07" / "match-outcomes-gen5-vs-gen4-forge.txt"
-POST_CUTOFF_FILES = [
-    MATCH_FILE,
-    pl.YDATA / "matches-b07" / "match-outcomes-gen4-vs-forge-best-gen3.txt",
-]
-DEFAULT_OUT = pl.SCRATCH / "t5_ablation.json"
-GROUPS_OUT = pl.SCRATCH / "t5_groups.json"
+DEFAULT_OUT = "t5_ablation.json"
+GROUPS_OUT = "t5_groups.json"
 SEED = 42
 BATCH = 1024
 
@@ -290,28 +286,39 @@ def load_matches(bank: DeckBank, files: list[Path], limit: int | None):
     return matches, counts, pair_counts
 
 
-def main() -> None:
+def main() -> int | None:
     ap = argparse.ArgumentParser(description=__doc__)
+    pl.add_scorer_arguments(ap, win_rates=False)
+    pl.add_match_file_argument(ap)
+    ap.add_argument("--groups-match-file", type=Path, default=None,
+                    help="With --groups: the other post-cutoff Bo7 match file "
+                         "(gen-4 against Forge's best and gen-3); required then.")
+    add_out_dir_argument(ap)
     ap.add_argument("--limit", type=int, default=None,
                     help="max matches to parse (default: all)")
     ap.add_argument("--out", type=Path, default=None,
-                    help=f"JSON output path (default {DEFAULT_OUT.name}, "
-                         f"{GROUPS_OUT.name} with --groups)")
+                    help=f"JSON output path (default {DEFAULT_OUT}, "
+                         f"{GROUPS_OUT} with --groups, in --out-dir)")
     ap.add_argument("--groups", action="store_true",
                     help="erase deterministic-feature groups over both post-cutoff corpora")
     ap.add_argument("--smoke", action="store_true",
                     help="CPU, 200 matches (unless --limit given)")
     ap.add_argument("--batch", type=int, default=BATCH)
     args = ap.parse_args()
+    if args.groups and args.groups_match_file is None:
+        ap.error("--groups needs --groups-match-file")
+    return run_probe(args, lambda: run(args), __file__)
 
+
+def run(args: argparse.Namespace) -> None:
     device = "cpu" if args.smoke else None
     limit = args.limit if args.limit is not None else (200 if args.smoke else None)
-    files = POST_CUTOFF_FILES if args.groups else [MATCH_FILE]
+    files = [args.match_file, args.groups_match_file] if args.groups else [args.match_file]
     conditions = ["full", *GROUPS] if args.groups else CONDITIONS
-    out = args.out or (GROUPS_OUT if args.groups else DEFAULT_OUT)
+    out = args.out or args.out_dir / (GROUPS_OUT if args.groups else DEFAULT_OUT)
 
     print(f"loading scorer (device={device or 'auto'}) ...")
-    probe = pl.Probe(device=device)
+    probe = pl.Probe.from_args(args, device=device)
     text_dim = probe.d_model - pl.layout.FEATURE_COUNT
     print(f"d_model={probe.d_model}  text[0:{text_dim}]  "
           f"det[{text_dim}:{probe.d_model}]  device={probe.device}")
@@ -368,7 +375,7 @@ def main() -> None:
             "device": probe.device,
             "seed": SEED,
             "limit": limit,
-            "checkpoint": str(pl.SCORER_CKPT),
+            "checkpoint": str(args.scorer_checkpoint),
             "pair_counts": dict(pair_counts),
             "group_features": {g: len(GROUPS[g]) for g in conditions if g in GROUPS},
         },
@@ -385,4 +392,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

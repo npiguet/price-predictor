@@ -3,6 +3,7 @@
 Writes ``labels_joined.csv`` (the input of ``rarity_probe.py`` and
 ``human_rank_probe.py``) and prints the label-level slices.
 """
+import argparse
 import re
 import sys
 from pathlib import Path
@@ -12,11 +13,12 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from _lib.probe_run import add_out_dir_argument, run_probe
 from scorer_probes import probe_lib as pl
 
 from sealed.domain import card_embedding_layout as layout
 
-OUT_CSV = pl.SCRATCH / "labels_joined.csv"
+OUT_NAME = "labels_joined.csv"
 FEATURES = ["mv", "pips", "colors", "creature", "instant", "sorcery", "artifact", "ench",
             "land", "colorless", "power", "tough", "evasive", "removal", "counter", "draw",
             "lifegain", "scry", "mill", "trick", "aura", "equip", "nkw", "hasx", "hybrid",
@@ -79,11 +81,11 @@ def props(txt: str, emb: np.ndarray) -> dict:
     return d
 
 
-def join_labels() -> pd.DataFrame:
+def join_labels(args: argparse.Namespace) -> pd.DataFrame:
     """One row per labelled card with converted text and an embedding."""
-    locator = pl.ConvertedCardLocator(pl.CARDS_PATH)
+    locator = pl.ConvertedCardLocator(args.cards_path)
     rows = []
-    for name, rec in pl.load_win_rates().items():
+    for name, rec in pl.load_win_rates(args.win_rates).items():
         text = locator.load_text(name)
         emb = locator.load_embedding(name)
         if text is None or emb is None:
@@ -166,8 +168,19 @@ def print_mv_slices(d: pd.DataFrame) -> None:
                   f"cl={s.cl.mean():+.4f}")
 
 
-def main() -> None:
-    df = join_labels()
+def main() -> int | None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--cards-path", type=Path, required=True,
+                    help="Converted cards with their embeddings.")
+    ap.add_argument("--win-rates", type=Path, required=True,
+                    help="cards-win-rates.txt, the per-card win-rate labels.")
+    add_out_dir_argument(ap)
+    args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    df = join_labels(args)
     print("joined:", len(df), " with n>=200:", (df.n >= 200).sum(),
           " n>=1000:", (df.n >= 1000).sum())
     print("n_in_deck quantiles:", df.n.quantile([.1, .25, .5, .75, .9]).round(0).to_dict())
@@ -176,9 +189,10 @@ def main() -> None:
     print_correlations(d)
     print_groups(d)
     print_mv_slices(d)
-    d.to_csv(OUT_CSV, index=False)
-    print("wrote", OUT_CSV)
+    out = args.out_dir / OUT_NAME
+    d.to_csv(out, index=False)
+    print("wrote", out)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

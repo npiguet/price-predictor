@@ -56,13 +56,23 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from _lib.paths import FORGE_RES, OUTPUT
+from _lib.probe_run import add_out_dir_argument, run_probe
 
-CARDSFOLDER = FORGE_RES / "cardsfolder"
-RANKINGS_DIR = FORGE_RES / "draft" / "rankings"
-# Not probe_lib.SCRATCH: importing probe_lib would load torch for a text scan.
-SCRATCH = OUTPUT / "scorer-probes"
-DEFAULT_OUT = SCRATCH / "forge_hints.csv"
+OUT_NAME = "forge_hints.csv"
+SMOKE_OUT_NAME = "forge_hints_smoke.csv"
+
+
+def cardsfolder(forge_res: Path) -> Path:
+    return forge_res / "cardsfolder"
+
+
+def rankings_dir(forge_res: Path) -> Path:
+    return forge_res / "draft" / "rankings"
+
+
+def add_forge_res_argument(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--forge-res", type=Path, required=True,
+                        help="Forge's forge-gui/res: its cardsfolder and draft rankings.")
 
 REMOVE_KINDS = ("All", "Random", "NonCommander")
 
@@ -102,11 +112,11 @@ def parse_mana_cost(cost: str) -> float | None:
     return total
 
 
-def scan_card_scripts(limit: int | None = None) -> tuple[list[dict], Counter]:
+def scan_card_scripts(folder: Path, limit: int | None = None) -> tuple[list[dict], Counter]:
     """Parse every card script; one record per script file."""
     stats: Counter = Counter()
     records: list[dict] = []
-    paths = sorted(CARDSFOLDER.rglob("*.txt"))
+    paths = sorted(folder.rglob("*.txt"))
     stats["files_found"] = len(paths)
     if limit:
         paths = paths[:limit]
@@ -167,7 +177,7 @@ class RankingEntry:
     rarity: str
 
 
-def read_ranking_entries() -> tuple[list[RankingEntry], Counter]:
+def read_ranking_entries(folder: Path) -> tuple[list[RankingEntry], Counter]:
     """Every entry of ``res/draft/rankings/*.rnk``.
 
     Mirrors ``ReadDraftRankings.readFile``: '//' comments skipped, parsing stops
@@ -175,7 +185,7 @@ def read_ranking_entries() -> tuple[list[RankingEntry], Counter]:
     """
     stats: Counter = Counter()
     entries: list[RankingEntry] = []
-    files = sorted(RANKINGS_DIR.glob("*.rnk"))
+    files = sorted(folder.glob("*.rnk"))
     stats["rnk_files"] = len(files)
     for path in files:
         with open(path, encoding="utf-8", errors="replace") as f:
@@ -207,10 +217,10 @@ def edition_sizes(entries: list[RankingEntry]) -> dict[str, int]:
     return sizes
 
 
-def read_rankings() -> tuple[dict[str, list[float]], Counter]:
+def read_rankings(folder: Path) -> tuple[dict[str, list[float]], Counter]:
     """``rank_key -> [normalized rank per set]``: Forge's ``rank / set size``,
     in (0, 1] with lower better."""
-    entries, stats = read_ranking_entries()
+    entries, stats = read_ranking_entries(folder)
     sizes = edition_sizes(entries)
     by_name: dict[str, list[float]] = defaultdict(list)
     for e in entries:
@@ -258,30 +268,37 @@ def build_rows(records: list[dict], ranks: dict[str, list[float]]) -> tuple[list
     return list(rows.values()), stats
 
 
-def main() -> None:
+def main() -> int | None:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--out", type=Path, default=None, help="CSV output path")
+    add_forge_res_argument(ap)
+    add_out_dir_argument(ap)
+    ap.add_argument("--out", type=Path, default=None,
+                    help=f"CSV output path (default: {OUT_NAME} in --out-dir, "
+                         f"{SMOKE_OUT_NAME} with --smoke)")
     ap.add_argument("--limit", type=int, default=None,
                     help="max card scripts to scan (default: all)")
     ap.add_argument("--smoke", action="store_true",
                     help="scan 2000 scripts, write forge_hints_smoke.csv")
     args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
 
+
+def run(args: argparse.Namespace) -> None:
     limit = args.limit if args.limit is not None else (2000 if args.smoke else None)
-    out = args.out or (SCRATCH / "forge_hints_smoke.csv" if args.smoke
-                       else DEFAULT_OUT)
+    out = args.out or args.out_dir / (SMOKE_OUT_NAME if args.smoke else OUT_NAME)
     out.parent.mkdir(parents=True, exist_ok=True)
 
-    print(f"cardsfolder : {CARDSFOLDER}")
-    print(f"rankings    : {RANKINGS_DIR}")
-    ranks, rstats = read_rankings()
+    cards, rankings = cardsfolder(args.forge_res), rankings_dir(args.forge_res)
+    print(f"cardsfolder : {cards}")
+    print(f"rankings    : {rankings}")
+    ranks, rstats = read_rankings(rankings)
     print(f"rankings    : {rstats['rnk_files']} .rnk files, "
           f"{rstats['ranking_entries']} entries, "
           f"{rstats['ranking_editions']} editions, "
           f"{rstats['ranking_distinct_names']} distinct names "
           f"(malformed {rstats['malformed']}, bad rank {rstats['bad_rank']})")
 
-    records, cstats = scan_card_scripts(limit)
+    records, cstats = scan_card_scripts(cards, limit)
     print(f"card scripts: {cstats['files_parsed']} parsed of "
           f"{cstats['files_found']} found"
           + (f" (limit {limit})" if limit else "")
@@ -317,4 +334,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -5,12 +5,14 @@ embedding matrix, a deduplicating bank of decks to score, memoized per-card
 facts (types, mana cost, keywords, empirical win-rate labels), and the readers
 of the match, pool and generated-deck corpora the probes sample from.
 
-All probe scripts import from this module. Read-only with respect to the repo
-and Y: drive.
+All probe scripts import from this module. Every input and output path comes
+from the command line (``add_scorer_arguments``, ``--out-dir``); nothing here
+reads or writes a fixed location.
 """
 
 from __future__ import annotations
 
+import argparse
 import random
 import re
 from collections import Counter
@@ -23,7 +25,6 @@ from typing import Any
 import numpy as np
 import torch
 from _lib import corpora
-from _lib.paths import MODELS, OUTPUT, SEALED_TRAINING_DATA
 
 from price_predictor.domain.value_objects import WUBRG
 from sealed.domain import card_embedding_layout as layout
@@ -38,27 +39,50 @@ from sealed.infrastructure.match_data_loader import MatchOutcome, parse_match_ou
 from sealed.infrastructure.pool_file_reader import GeneratedDeck, SealedPool
 from sealed.infrastructure.scorer_store import ScorerStore
 
-SCORER_CKPT = MODELS / "sealed/scorer/512-best_l6_h4_s4_ff2176_mlp512_lr1e-05_mwlog.pt"
-CARDS_PATH = OUTPUT / "cardsfolder-512"
-YDATA = SEALED_TRAINING_DATA
-WIN_RATES = YDATA / "matches-bo1" / "cards-win-rates.txt"
 DATA_DIR = Path(__file__).resolve().parent
-SCRATCH = OUTPUT / "scorer-probes"  # generated artifacts (gitignored)
-SCRATCH.mkdir(parents=True, exist_ok=True)
 
 FC = layout.FEATURE_COUNT
 
-# The Bo7 self-play corpora, oldest first, relative to ``YDATA``.
-MATCH_FILES = [
-    "matches-b07/match-outcomes-gen0.txt.gz",
-    "matches-b07/match-outcomes-gen1-vs-0.txt.gz",
-    "matches-b07/match-outcomes-gen2-vs-0-1.txt.gz",
-    "matches-b07/match-outcomes-gen3-vs-0-2.txt",
-    "matches-b07/match-outcomes-gen3-vs-forge-best.txt",
-    "matches-b07/match-outcomes-gen4-vs-forge-best-gen3.txt",
-    "matches-b07/match-outcomes-gen5-vs-gen4-forge.txt",
-]
-MATCH_PATHS = [YDATA / rel for rel in MATCH_FILES]
+
+def add_scorer_arguments(parser: argparse.ArgumentParser, *, win_rates: bool = True) -> None:
+    """The scorer checkpoint and the converted cards (with their embeddings)
+    every ``Probe`` loads, and the card win-rate labels."""
+    parser.add_argument("--scorer-checkpoint", type=Path, required=True,
+                        help="The scorer checkpoint probed.")
+    parser.add_argument("--cards-path", type=Path, required=True,
+                        help="Converted cards with the embeddings the scorer reads.")
+    if win_rates:
+        parser.add_argument("--win-rates", type=Path, required=True,
+                            help="cards-win-rates.txt, the per-card win-rate labels.")
+
+
+@dataclass(frozen=True)
+class ContextCorpus:
+    """A sealed pools file and the generated decks built from its pools."""
+
+    pools: Path
+    decks: Path
+
+    @classmethod
+    def from_args(cls, args: argparse.Namespace) -> ContextCorpus:
+        return cls(args.pools, args.decks)
+
+
+def add_context_corpus_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--pools", type=Path, required=True, help="The sealed pools file.")
+    parser.add_argument("--decks", type=Path, required=True,
+                        help="The generated decks built from those pools.")
+
+
+def add_match_file_argument(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--match-file", type=Path, required=True,
+                        help="The Bo7 match-outcome file the probe's decks come from "
+                             "(gen-5 against gen-4 and Forge).")
+
+
+def add_match_files_argument(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--match-files", type=Path, nargs="+", required=True,
+                        help="The Bo7 self-play match-outcome files, oldest first.")
 
 
 def is_basic(name: str) -> bool:
@@ -94,14 +118,20 @@ def apply_presets(args, presets: dict[str, Preset]) -> None:
 class Probe:
     """Production scorer + embedding locator, batched scoring."""
 
-    def __init__(self, device: str | None = None, checkpoint: Path = SCORER_CKPT):
+    def __init__(self, checkpoint: Path, cards_path: Path, device: str | None = None):
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+        self.checkpoint = checkpoint
         ck = ScorerStore().load_checkpoint(checkpoint)
         self.model = SetTransformerScorer(ck.config)
         self.model.load_state_dict(ck.model_state_dict)
         self.model.to(self.device).eval()
-        self.locator = ConvertedCardLocator(CARDS_PATH)
+        self.locator = ConvertedCardLocator(cards_path)
         self.d_model = ck.config.d_model
+
+    @classmethod
+    def from_args(cls, args: argparse.Namespace, device: str | None = None) -> Probe:
+        """The probe ``add_scorer_arguments``' flags name."""
+        return cls(args.scorer_checkpoint, args.cards_path, device=device)
 
     def embedding(self, name: str) -> np.ndarray | None:
         """Embedding for a card name; None for basics/missing."""
@@ -433,9 +463,9 @@ def card_features(text: str) -> dict:
     }
 
 
-def load_win_rates() -> dict[str, dict]:
+def load_win_rates(path: Path) -> dict[str, dict]:
     """cards-win-rates.txt -> name -> label dict (None for empty cells)."""
-    return corpora.load_win_rates(WIN_RATES)
+    return corpora.load_win_rates(path)
 
 
 def det_features(emb: np.ndarray) -> dict:

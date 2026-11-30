@@ -17,6 +17,7 @@ readability check but plays no part in the step. Perturbed vectors are
 synthetic but represent a typical card-to-card displacement.
 """
 
+import argparse
 import json
 import sys
 from itertools import islice
@@ -28,12 +29,12 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _lib.jsonio import write_json
+from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import ols
 from scorer_probes import probe_lib as pl
 
 N_DECKS = 300
-OUT_JSON = pl.SCRATCH / "t5c_results.json"
-MATCH_FILE = pl.YDATA / "matches-b07" / "match-outcomes-gen5-vs-gen4-forge.txt"
+OUT_NAME = "t5c_results.json"
 LABELS = ["shrunk_score_play", "shrunk_score_draw", "shrunk_played_rate", "shrunk_cast_lift"]
 RIDGE_LAMBDA = 10.0
 
@@ -42,8 +43,8 @@ def zscore(v: np.ndarray) -> np.ndarray:
     return (v - v.mean(0)) / v.std(0)
 
 
-def assoc_regression():
-    df = pd.read_csv(pl.SCRATCH / "t2_card_values.csv")
+def assoc_regression(card_values: Path):
+    df = pd.read_csv(card_values)
     d = df.dropna(subset=LABELS + ["v_swap"]).copy()
     d["winnability"] = (d.shrunk_score_play + d.shrunk_score_draw) / 2
     names = ["winnability", "shrunk_played_rate", "shrunk_cast_lift"]
@@ -62,11 +63,12 @@ def assoc_regression():
     return out
 
 
-def label_steps(probe: pl.Probe, text_dim: int) -> tuple[dict, dict]:
+def label_steps(probe: pl.Probe, text_dim: int, win_rates: dict,
+                text_pca: Path) -> tuple[dict, dict]:
     """``(steps, probe_r2)``: per label axis and leading PC, the mean raw
     text-space displacement per +1 sd, and the ridge probe's readability R²."""
     X_rows, Y_rows = [], []
-    for name, rec in pl.load_win_rates().items():
+    for name, rec in win_rates.items():
         vals = [rec.get(k) for k in LABELS]
         if any(v is None for v in vals):
             continue
@@ -94,7 +96,7 @@ def label_steps(probe: pl.Probe, text_dim: int) -> tuple[dict, dict]:
         print(f"probe {nm}: readability R2 = {probe_r2[nm]:.3f}, "
               f"step norm = {np.linalg.norm(steps[nm]):.3f}", flush=True)
 
-    pca = np.load(str(pl.SCRATCH / "text_pca_512.npz"))
+    pca = np.load(str(text_pca))
     comps = pca["components"]
     P = (X - pca["mean"]) @ comps.T
     for pc in (0, 1):
@@ -128,13 +130,27 @@ def deck_sensitivity(probe: pl.Probe, decks: list[np.ndarray], delta: np.ndarray
 
 
 def main():
-    probe = pl.Probe()
+    ap = argparse.ArgumentParser(description=__doc__)
+    pl.add_scorer_arguments(ap)
+    pl.add_match_file_argument(ap)
+    ap.add_argument("--card-values", type=Path, required=True,
+                    help="t2_card_values.csv, written by t2_marginal_values.py.")
+    ap.add_argument("--text-pca", type=Path, required=True,
+                    help="text_pca_512.npz, written by make_text_pca.py.")
+    add_out_dir_argument(ap)
+    args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    probe = pl.Probe.from_args(args)
     text_dim = probe.d_model - pl.FC
-    assoc = assoc_regression()
-    steps, probe_r2 = label_steps(probe, text_dim)
+    assoc = assoc_regression(args.card_values)
+    steps, probe_r2 = label_steps(probe, text_dim, pl.load_win_rates(args.win_rates),
+                                  args.text_pca)
 
     decks = list(islice(pl.sample_match_decks(
-        [MATCH_FILE], sides="A", make=lambda d: probe.deck_matrix_or_none(d.cards)), N_DECKS))
+        [args.match_file], sides="A", make=lambda d: probe.deck_matrix_or_none(d.cards)), N_DECKS))
     print(f"{len(decks)} context decks", flush=True)
 
     results = {}
@@ -147,9 +163,10 @@ def main():
         print(f"{nm:12s} dScore/+1sd = {per_deck.mean():+.4f} "
               f"+/- {results[nm]['se']:.4f}", flush=True)
 
-    write_json(OUT_JSON, {"assoc": assoc, "causal": results}, indent=1)
-    print("wrote", OUT_JSON)
+    out = args.out_dir / OUT_NAME
+    write_json(out, {"assoc": assoc, "causal": results}, indent=1)
+    print("wrote", out)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

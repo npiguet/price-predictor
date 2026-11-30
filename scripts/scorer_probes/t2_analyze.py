@@ -19,10 +19,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _lib import stats
 from _lib.markdown import md_table
-from _lib.paths import OUTPUT
-
-SCRATCH = OUTPUT / "scorer-probes"
-DEFAULT_CSV = SCRATCH / "t2_card_values.csv"
 
 RARITIES = ["common", "uncommon", "rare", "mythic"]
 MV_BUCKETS = [("0-1", 0, 1), ("2", 2, 2), ("3", 3, 3), ("4", 4, 4),
@@ -316,7 +312,8 @@ def section_extremes(df, k):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--csv", type=Path, default=DEFAULT_CSV)
+    ap.add_argument("--csv", type=Path, required=True,
+                    help="t2_card_values.csv, written by t2_marginal_values.py.")
     ap.add_argument("--top", type=int, default=30)
     args = ap.parse_args()
 

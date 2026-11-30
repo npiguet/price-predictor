@@ -2,6 +2,7 @@
 
 Reads ``labels_joined.csv`` from ``label_probe.py``.
 """
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -11,9 +12,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from _lib.paths import REPO
 from _lib.stats import LinearFit, ols
-from scorer_probes import probe_lib as pl
 
 RANK = {"common": 0, "uncommon": 1, "rare": 2, "mythic": 3}
 OLS_FEATURES = ["mv", "power", "tough", "creature", "rar_min", "kw_flying", "removal",
@@ -22,11 +21,11 @@ OLS_NAMES = ["const", "mv", "power", "tough", "creature", "rarity", "flying", "r
              "counter", "draw", "artifact", "instant", "sorcery", "pips", "colors"]
 
 
-def rarity_range() -> dict[str, list[int]]:
+def rarity_range(all_printings: Path) -> dict[str, list[int]]:
     """Per card name, the lowest and highest rarity it was ever printed at (the
     lowest is the limited-relevant one)."""
     best: dict[str, list[int]] = {}
-    with open(REPO / "resources" / "AllPrintings.json", encoding="utf-8") as f:
+    with open(all_printings, encoding="utf-8") as f:
         data = json.load(f)
     for _set, info in data.get("data", {}).items():
         cards = info if isinstance(info, list) else info.get("cards", [])
@@ -74,8 +73,14 @@ def print_gradients(d: pd.DataFrame) -> None:
 
 
 def main() -> None:
-    df = pd.read_csv(pl.SCRATCH / "labels_joined.csv")
-    best = rarity_range()
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--labels", type=Path, required=True,
+                    help="labels_joined.csv, written by label_probe.py.")
+    ap.add_argument("--all-printings", type=Path, required=True,
+                    help="MTGJSON AllPrintings.json.")
+    args = ap.parse_args()
+    df = pd.read_csv(args.labels)
+    best = rarity_range(args.all_printings)
     print("mtgjson names:", len(best))
     df["rar_min"] = df.name.map(lambda n: best.get(n, [np.nan, np.nan])[0])
     df["rar_max"] = df.name.map(lambda n: best.get(n, [np.nan, np.nan])[1])

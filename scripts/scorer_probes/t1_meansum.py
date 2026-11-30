@@ -32,19 +32,19 @@ from scipy import stats
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _lib.markdown import banner
+from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import mean_se
 from scorer_probes import probe_lib as pl
 from scorer_probes.probe_lib import CardBook, context_queue, resolve_context, score_streaming
 
-OUT = pl.SCRATCH / "t1_add_deltas.csv"
-POOLS = pl.YDATA / "pools" / "pools-gen4-256.txt"
-DECKS = pl.YDATA / "decks" / "generated-decks-gen4-256.txt"
+OUT_NAME = "t1_add_deltas.csv"
 SEED = 42
 
 
-def sample_contexts(book: CardBook, n_ctx: int, rng: random.Random) -> list[dict]:
+def sample_contexts(book: CardBook, corpus: pl.ContextCorpus, n_ctx: int,
+                    rng: random.Random) -> list[dict]:
     """(pool, deck) pairs spread over distinct sets, fully resolvable."""
-    pools, decks, queue = context_queue(POOLS, DECKS, rng)
+    pools, decks, queue = context_queue(corpus.pools, corpus.decks, rng)
     out: list[dict] = []
     skipped = 0
     for idx in queue:
@@ -270,33 +270,40 @@ def analyse(rows: list[dict]) -> None:
           f"{sum(any_pos_by_ctx.values())}/{n_ctx}")
 
 
-def main() -> None:
+def main() -> int | None:
     ap = argparse.ArgumentParser(description=__doc__)
+    pl.add_scorer_arguments(ap)
+    pl.add_context_corpus_arguments(ap)
+    add_out_dir_argument(ap)
     ap.add_argument("--smoke", action="store_true", help="20 contexts on CPU")
     ap.add_argument("--contexts", type=int, default=400)
     ap.add_argument("--max-cand", type=int, default=40)
     ap.add_argument("--device", default=None)
     args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
 
+
+def run(args: argparse.Namespace) -> None:
     n_ctx = 20 if args.smoke else args.contexts
     device = args.device or ("cpu" if args.smoke else None)
 
     rng = random.Random(SEED)
-    probe = pl.Probe(device=device)
+    probe = pl.Probe.from_args(args, device=device)
     print(f"device={probe.device} contexts={n_ctx} max_cand={args.max_cand}", flush=True)
-    book = CardBook(probe, pl.load_win_rates())
+    book = CardBook(probe, pl.load_win_rates(args.win_rates))
 
-    contexts = sample_contexts(book, n_ctx, rng)
+    contexts = sample_contexts(book, pl.ContextCorpus.from_args(args), n_ctx, rng)
     rows = build_rows(probe, book, contexts, args.max_cand, rng)
 
-    with open(OUT, "w", newline="", encoding="utf-8") as f:
+    out = args.out_dir / OUT_NAME
+    with open(out, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         w.writeheader()
         w.writerows(rows)
-    print(f"wrote {OUT} ({len(rows)} rows)", flush=True)
+    print(f"wrote {out} ({len(rows)} rows)", flush=True)
 
     analyse(rows)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -24,16 +24,15 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _lib.jsonio import write_json
+from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import ols
 from scorer_probes import probe_lib as pl
 
 from sealed.domain import card_embedding_layout as layout
 
-OUT = pl.SCRATCH
 
-
-def sec_t0():
-    df = pd.read_csv(OUT / "t0_decks.csv")
+def sec_t0(args: argparse.Namespace):
+    df = pd.read_csv(args.t0_decks)
     print("=== score by method ===")
     print(df.groupby("method")["score"].agg(["mean", "std", "count"]).round(3))
 
@@ -86,8 +85,8 @@ def _colors_of_deck(cards, loc, cache):
     return len(pres)
 
 
-def sec_decks():
-    loc = pl.ConvertedCardLocator(pl.CARDS_PATH)
+def sec_decks(args: argparse.Namespace):
+    loc = pl.ConvertedCardLocator(args.cards_path)
     typecache: dict = {}
 
     def is_nonbasic_land(name):
@@ -102,11 +101,11 @@ def sec_decks():
             typecache[name] = "land" in types
         return typecache[name]
 
-    for fname in ["generated-decks-gen4-512.txt", "generated-decks-gen4-256.txt",
-                  "generated-decks-gen5.txt"]:
+    for path in [args.decks_gen4_512, args.decks_gen4_256, args.decks_gen5]:
+        fname = path.name
         counts: Counter = Counter()
         tot = 0
-        for deck in pl.read_generated_decks(pl.YDATA / "decks" / fname, limit=3000):
+        for deck in pl.read_generated_decks(path, limit=3000):
             nb = sum(1 for c in deck.cards
                      if not pl.is_basic(c) and is_nonbasic_land(c))
             counts[nb] += 1
@@ -118,7 +117,7 @@ def sec_decks():
     cnt: Counter = Counter()
     snow = wastes = tot = 0
     per_set = defaultdict(list)
-    for deck in pl.read_generated_decks(pl.YDATA / "decks" / "generated-decks-gen4-512.txt"):
+    for deck in pl.read_generated_decks(args.decks_gen4_512):
         sc, cards = deck.set_code, deck.cards
         tot += 1
         if any("snow-covered" in c.lower() for c in cards):
@@ -139,10 +138,10 @@ def sec_decks():
           "highest", [(s, round(m, 2)) for s, m in rows[-5:]])
 
 
-def sec_t2class():
-    df = pd.read_csv(OUT / "t2_card_values.csv")
+def sec_t2class(args: argparse.Namespace):
+    df = pd.read_csv(args.card_values)
     df = df[df.v_swap.notna()].copy()
-    loc = pl.ConvertedCardLocator(pl.CARDS_PATH)
+    loc = pl.ConvertedCardLocator(args.cards_path)
     classes = pd.DataFrame([pl.card_classes(t.text if (t := loc.load_text(name)) else "")
                             for name in df.name], index=df.index)
     df = pd.concat([df, classes], axis=1)
@@ -183,8 +182,8 @@ def sec_t2class():
           f" controlling score_play/mv/is_creature (n={len(sub)})")
 
 
-def sec_t1color():
-    df = pd.read_csv(OUT / "t1_add_deltas.csv")
+def sec_t1color(args: argparse.Namespace):
+    df = pd.read_csv(args.t1_deltas)
     sp = df[df.is_land == False]  # noqa: E712
     for oc in [True, False]:
         s = sp[sp.on_color == oc]
@@ -203,13 +202,13 @@ def sec_t1color():
               f" mean={g.delta_add.mean():+.3f} mean q={g.q.mean():+.4f}")
 
 
-def sec_addrobust():
-    probe = pl.Probe()
-    wr = pl.load_win_rates()
+def sec_addrobust(args: argparse.Namespace):
+    probe = pl.Probe.from_args(args)
+    wr = pl.load_win_rates(args.win_rates)
     # Each context needs its own deck plus the five next same-set builds to
     # draw add candidates from.
     decks_by_set: dict[str, list[tuple[str, ...]]] = {}
-    match_file = pl.YDATA / "matches-b07" / "match-outcomes-gen0.txt.gz"
+    match_file = args.gen0_match_file
     for d in pl.sample_match_decks(
             [match_file], 6, group=lambda d: d.set_code if d.method == "forge-best" else None):
         decks_by_set.setdefault(d.set_code, []).append(d.cards)
@@ -263,12 +262,12 @@ def sec_addrobust():
           f" n={hi.sum()} frac>0={100 * (d[hi] > 0).mean():.1f}%")
 
 
-def sec_colors():
+def sec_colors(args: argparse.Namespace):
     """Splash economics in the gen4-512 builds: off-color vs main-color card
     labels by deck color count, exact color-count census, and the 5-color
     decks' set concentration and multicolor share."""
-    wr = pl.load_win_rates()
-    loc = pl.ConvertedCardLocator(pl.CARDS_PATH)
+    wr = pl.load_win_rates(args.win_rates)
+    loc = pl.ConvertedCardLocator(args.cards_path)
     pip_cache: dict = {}
 
     def pips(name):
@@ -282,7 +281,7 @@ def sec_colors():
     sets4: Counter = Counter()
     gold5 = []
     grp = defaultdict(lambda: {"main": [], "splash": [], "n_splash": []})
-    for deck in pl.read_generated_decks(pl.YDATA / "decks" / "generated-decks-gen4-512.txt"):
+    for deck in pl.read_generated_decks(args.decks_gen4_512):
         sc = deck.set_code
         nonbasic = pl.nonbasic(deck.cards)
         tot = np.zeros(5)
@@ -342,23 +341,46 @@ def sec_colors():
         print(f"mean multicolor-card share in 5-color decks: "
               f"{100 * np.mean(gold5):.0f}%")
     print("4-color decks, top sets:", dict(sets4.most_common(8)))
-    write_json(OUT / "post_hoc_colors.json",
+    write_json(args.out_dir / "post_hoc_colors.json",
                {"census": dict(sorted(census.items())), "by_colors": rows,
                 "sets5": dict(sets5.most_common()),
                 "gold_share_5c": (float(np.mean(gold5)) if gold5 else None),
                 "sets4_top": dict(sets4.most_common(8))}, indent=1)
-    print("saved", OUT / "post_hoc_colors.json")
+    print("saved", args.out_dir / "post_hoc_colors.json")
 
 
 SECTIONS = {"t0": sec_t0, "decks": sec_decks, "t2class": sec_t2class,
             "t1color": sec_t1color, "colors": sec_colors,
             "addrobust": sec_addrobust}
 
-if __name__ == "__main__":
+def main() -> int | None:
     ap = argparse.ArgumentParser()
+    pl.add_scorer_arguments(ap)
+    ap.add_argument("--decks-gen4-512", type=Path, required=True,
+                    help="generated-decks-gen4-512.txt")
+    ap.add_argument("--decks-gen4-256", type=Path, required=True,
+                    help="generated-decks-gen4-256.txt")
+    ap.add_argument("--decks-gen5", type=Path, required=True, help="generated-decks-gen5.txt")
+    ap.add_argument("--gen0-match-file", type=Path, required=True,
+                    help="match-outcomes-gen0.txt.gz, whose forge-best decks addrobust reads.")
+    ap.add_argument("--t0-decks", type=Path, required=True,
+                    help="t0_decks.csv, written by t0_landscape.py.")
+    ap.add_argument("--card-values", type=Path, required=True,
+                    help="t2_card_values.csv, written by t2_marginal_values.py.")
+    ap.add_argument("--t1-deltas", type=Path, required=True,
+                    help="t1_add_deltas.csv, written by t1_meansum.py.")
+    add_out_dir_argument(ap)
     ap.add_argument("--section", default="all", choices=["all", *SECTIONS])
     args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
     for name, fn in SECTIONS.items():
         if args.section in ("all", name):
             print(f"\n########## {name} ##########")
-            fn()
+            fn(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

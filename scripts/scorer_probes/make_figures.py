@@ -1,14 +1,17 @@
 """Render the figures embedded in experiments/2026-08-27-scorer-preferences.md.
 
-Reads the staged probe outputs in ``output/scorer-probes/`` (regenerate them
-with the t*-scripts if absent) and writes ``2026-08-27-scorer-*.png`` / ``.svg``
-into ``experiments/images/``. Requires matplotlib (``pip install matplotlib``).
+Reads the probe outputs in ``--probes-dir`` (the run directory the t*-scripts
+wrote) and writes ``2026-08-27-scorer-*.png`` / ``.svg`` into ``--images-dir``
+(``experiments/images/`` for the record). Requires matplotlib.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -16,17 +19,21 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from _lib.paths import EXPERIMENT_IMAGES as FIG
-from _lib.paths import OUTPUT
 from _lib.style import BLUE, GRAY, GREEN, ORANGE, RED, figure_saver, plt, use_probe_style
 
-OUT = OUTPUT / "scorer-probes"
-use_probe_style()
-save = figure_saver("2026-08-27-scorer")
+PREFIX = "2026-08-27-scorer"
 
 
-def fig_calibration():
-    c = json.load(open(OUT / "t7_results.json"))["C_per_set_calibration"]
+@dataclass(frozen=True)
+class Inputs:
+    """The probe run directory the figures read, and the converted cards."""
+
+    probes: Path
+    cards_path: Path
+
+
+def fig_calibration(inputs: Inputs, save: Callable) -> None:
+    c = json.load(open(inputs.probes / "t7_results.json"))["C_per_set_calibration"]
     cal, platt = c["calibration"], c["platt"]
     d = np.array([r["mean_delta"] for r in cal])
     emp = np.array([r["emp_p"] for r in cal])
@@ -46,8 +53,8 @@ def fig_calibration():
     save(fig, "calibration")
 
 
-def fig_ablation():
-    cond = json.load(open(OUT / "t5_ablation.json"))["conditions"]
+def fig_ablation(inputs: Inputs, save: Callable) -> None:
+    cond = json.load(open(inputs.probes / "t5_ablation.json"))["conditions"]
     rows = [("full model", cond["full"]["acc"], BLUE),
             ("text shuffled within deck", cond["text_shuffle"]["acc"], BLUE),
             ("det features → corpus mean", cond["det_mean"]["acc"], ORANGE),
@@ -69,8 +76,8 @@ def fig_ablation():
     save(fig, "ablation")
 
 
-def fig_pc_truncation():
-    rows = json.load(open(OUT / "t6_results.json"))["p1_pc_truncation"]["rows"]
+def fig_pc_truncation(inputs: Inputs, save: Callable) -> None:
+    rows = json.load(open(inputs.probes / "t6_results.json"))["p1_pc_truncation"]["rows"]
     ks = [r["k"] for r in rows]
     x = np.arange(len(ks))
     acc = [r["match_acc"] for r in rows]
@@ -90,8 +97,8 @@ def fig_pc_truncation():
     save(fig, "pc-truncation")
 
 
-def fig_builder_scores():
-    df = pd.read_csv(OUT / "t0_decks.csv")
+def fig_builder_scores(inputs: Inputs, save: Callable) -> None:
+    df = pd.read_csv(inputs.probes / "t0_decks.csv")
     order = ["random", "forge-8sub", "forge-3sub", "forge-best", "gen1", "gen2a",
              "gen2b1", "gen2ba", "gen3-128", "gen3-256", "gen4-256", "gen4-512", "gen5"]
     m = df.groupby("method")["score"].mean().reindex(order)
@@ -118,8 +125,8 @@ def fig_builder_scores():
     save(fig, "builder-scores")
 
 
-def fig_shape_ladders():
-    lad = pd.read_csv(OUT / "t3_ladders.csv")
+def fig_shape_ladders(inputs: Inputs, save: Callable) -> None:
+    lad = pd.read_csv(inputs.probes / "t3_ladders.csv")
 
     fig, axes = plt.subplots(1, 3, figsize=(12.6, 3.8))
 
@@ -164,13 +171,13 @@ def fig_shape_ladders():
     save(fig, "shape-ladders")
 
 
-def fig_card_values():
+def fig_card_values(inputs: Inputs, save: Callable) -> None:
     from scorer_probes import probe_lib as pl
 
-    df = pd.read_csv(OUT / "t2_card_values.csv")
+    df = pd.read_csv(inputs.probes / "t2_card_values.csv")
     df = df[df.v_swap.notna() & (df.det_is_land == 0)].copy()
 
-    loc = pl.ConvertedCardLocator(pl.CARDS_PATH)
+    loc = pl.ConvertedCardLocator(inputs.cards_path)
     classes = pd.DataFrame([pl.card_classes(t.text if (t := loc.load_text(name)) else "")
                             for name in df.name], index=df.index)
     df = pd.concat([df, classes], axis=1)
@@ -222,8 +229,8 @@ def fig_card_values():
     save(fig, "card-values")
 
 
-def fig_pc_labels():
-    data = json.load(open(OUT / "text_pc_labels.json"))
+def fig_pc_labels(inputs: Inputs, save: Callable) -> None:
+    data = json.load(open(inputs.probes / "text_pc_labels.json"))
     ks = data["ks"]
     x = np.arange(len(ks))
     series = [("played_rate", data["r2"]["shrunk_played_rate"], BLUE, "o", "-"),
@@ -245,8 +252,8 @@ def fig_pc_labels():
     save(fig, "pc-labels")
 
 
-def fig_label_weights():
-    data = json.load(open(OUT / "t5c_results.json"))
+def fig_label_weights(inputs: Inputs, save: Callable) -> None:
+    data = json.load(open(inputs.probes / "t5c_results.json"))
     axes_order = [("winnability", ORANGE), ("played_rate", BLUE), ("cast_lift", GREEN)]
     key = {"winnability": "winnability", "played_rate": "shrunk_played_rate",
            "cast_lift": "shrunk_cast_lift"}
@@ -281,8 +288,8 @@ def fig_label_weights():
     save(fig, "label-weights")
 
 
-def fig_det_groups():
-    data = json.load(open(OUT / "t5_groups.json"))
+def fig_det_groups(inputs: Inputs, save: Callable) -> None:
+    data = json.load(open(inputs.probes / "t5_groups.json"))
     n_features = data["meta"]["group_features"]
     rows = [{"group": g, **m} for g, m in data["conditions"].items() if g in n_features]
     subset_of_cost = {"color pips only", "mana value only"}
@@ -316,8 +323,8 @@ def fig_det_groups():
     save(fig, "det-groups")
 
 
-def fig_color_economics():
-    data = json.load(open(OUT / "post_hoc_colors.json"))["by_colors"]
+def fig_color_economics(inputs: Inputs, save: Callable) -> None:
+    data = json.load(open(inputs.probes / "post_hoc_colors.json"))["by_colors"]
     tiers = ["2", "3", "4+"]
     x = np.arange(len(tiers))
     main = [data[t]["main_q"] for t in tiers]
@@ -343,8 +350,8 @@ def fig_color_economics():
 
 
 
-def fig_land_adds():
-    df = pd.read_csv(OUT / "t1_add_deltas.csv")
+def fig_land_adds(inputs: Inputs, save: Callable) -> None:
+    df = pd.read_csv(inputs.probes / "t1_add_deltas.csv")
     sp = df[df.is_land == False]  # noqa: E712
     groups = [
         ("land producing the deck's colors", df[df.land_class == "on_color_land"]),
@@ -371,8 +378,8 @@ def fig_land_adds():
     save(fig, "land-adds")
 
 
-def fig_synergy_dose():
-    a = json.load(open(OUT / "t4_results.json"))["A_dose_response"]["dose_curve"]
+def fig_synergy_dose(inputs: Inputs, save: Callable) -> None:
+    a = json.load(open(inputs.probes / "t4_results.json"))["A_dose_response"]["dose_curve"]
     ks = sorted(int(k) for k in a)
     pay = [a[str(k)]["m_pay"]["mean"] for k in ks]
     pay_se = [a[str(k)]["m_pay"]["se"] for k in ks]
@@ -393,14 +400,14 @@ def fig_synergy_dose():
     save(fig, "synergy-dose")
 
 
-def _t8():
-    df = pd.read_csv(OUT / "t8_noncreature_mix.csv")
+def _t8(probes: Path):
+    df = pd.read_csv(probes / "t8_noncreature_mix.csv")
     return df.assign(family=df.family.replace({"utility removal": "artifact/ench/land removal",
                                                "buff": "aura / equipment"}))
 
 
-def fig_noncreature_mix():
-    df = _t8()
+def fig_noncreature_mix(inputs: Inputs, save: Callable) -> None:
+    df = _t8(inputs.probes)
     g = df.groupby("family").agg(avail=("avail", "sum"), taken=("taken", "sum"),
                                  exp=("expected", "sum"))
     g["lift"] = g.taken / g.exp
@@ -434,8 +441,8 @@ def fig_noncreature_mix():
     save(fig, "noncreature-mix")
 
 
-def fig_noncreature_colors():
-    df = _t8()
+def fig_noncreature_colors(inputs: Inputs, save: Callable) -> None:
+    df = _t8(inputs.probes)
     df = df[df.colors.str.len() <= 1]
     piv = df.pivot_table(index="colors", columns="family", values="taken",
                          aggfunc="sum").fillna(0)
@@ -473,19 +480,30 @@ def fig_noncreature_colors():
     save(fig, "noncreature-colors")
 
 
+FIGURES = [
+    fig_calibration, fig_ablation, fig_pc_truncation, fig_pc_labels, fig_label_weights,
+    fig_det_groups, fig_builder_scores, fig_shape_ladders, fig_color_economics,
+    fig_land_adds, fig_card_values, fig_synergy_dose, fig_noncreature_mix,
+    fig_noncreature_colors,
+]
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--probes-dir", type=Path, required=True,
+                    help="The run directory the scorer probes wrote their outputs to.")
+    ap.add_argument("--cards-path", type=Path, required=True,
+                    help="Converted cards, for the card-values figure's card classes.")
+    ap.add_argument("--images-dir", type=Path, required=True,
+                    help="Where the figures go (experiments/images/ for the record).")
+    args = ap.parse_args()
+    use_probe_style()
+    save = figure_saver(PREFIX, args.images_dir)
+    inputs = Inputs(args.probes_dir, args.cards_path)
+    for draw in FIGURES:
+        draw(inputs, save)
+    print("done ->", args.images_dir)
+
+
 if __name__ == "__main__":
-    fig_calibration()
-    fig_ablation()
-    fig_pc_truncation()
-    fig_pc_labels()
-    fig_label_weights()
-    fig_det_groups()
-    fig_builder_scores()
-    fig_shape_ladders()
-    fig_color_economics()
-    fig_land_adds()
-    fig_card_values()
-    fig_synergy_dose()
-    fig_noncreature_mix()
-    fig_noncreature_colors()
-    print("done ->", FIG)
+    main()

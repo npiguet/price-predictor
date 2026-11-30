@@ -7,6 +7,7 @@ downstream statistical cuts.
 
 from __future__ import annotations
 
+import argparse
 import csv
 import sys
 from collections import Counter
@@ -16,14 +17,15 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from _lib.probe_run import add_out_dir_argument, run_probe
 from scorer_probes import probe_lib as pl
 
-OUT = pl.SCRATCH / "t0_decks.csv"
+OUT_NAME = "t0_decks.csv"
 PER_METHOD_CAP = 4000
 
 
-def collect_decks() -> list[pl.MatchDeck]:
-    decks = list(pl.sample_match_decks(pl.MATCH_PATHS, PER_METHOD_CAP))
+def collect_decks(match_files: list[Path]) -> list[pl.MatchDeck]:
+    decks = list(pl.sample_match_decks(match_files, PER_METHOD_CAP))
     print("collected:", dict(Counter(d.method for d in decks)))
     return decks
 
@@ -87,10 +89,23 @@ def deck_features(probe: pl.Probe, deck: list[str], text_cache: dict) -> dict | 
     }
 
 
+def parse_args() -> argparse.Namespace:
+    ap = argparse.ArgumentParser(description=__doc__)
+    pl.add_scorer_arguments(ap)
+    pl.add_match_files_argument(ap)
+    add_out_dir_argument(ap)
+    return ap.parse_args()
+
+
 def main():
-    probe = pl.Probe()
-    wr = pl.load_win_rates()
-    decks = collect_decks()
+    args = parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    probe = pl.Probe.from_args(args)
+    wr = pl.load_win_rates(args.win_rates)
+    decks = collect_decks(args.match_files)
 
     text_cache: dict = {}
     rows, mats = [], []
@@ -123,12 +138,13 @@ def main():
         r["score"] = float(s)
 
     cols = list(rows[0].keys())
-    with open(OUT, "w", newline="", encoding="utf-8") as f:
+    out = args.out_dir / OUT_NAME
+    with open(out, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=cols)
         w.writeheader()
         w.writerows(rows)
-    print("wrote", OUT, len(rows), "rows")
+    print("wrote", out, len(rows), "rows")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

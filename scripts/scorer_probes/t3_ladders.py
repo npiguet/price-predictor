@@ -33,6 +33,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _lib.markdown import banner
+from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import mean_se
 from scorer_probes import probe_lib as pl
 from scorer_probes.probe_lib import (
@@ -44,9 +45,7 @@ from scorer_probes.probe_lib import (
     resolve_context,
 )
 
-OUT = pl.SCRATCH / "t3_ladders.csv"
-POOLS = pl.YDATA / "pools" / "pools-gen4-256.txt"
-DECKS = pl.YDATA / "decks" / "generated-decks-gen4-256.txt"
+OUT_NAME = "t3_ladders.csv"
 SEED = 42
 
 
@@ -58,8 +57,8 @@ def ef_eligible(ctx: dict, book: CardBook) -> tuple[bool, bool]:
             _splash_setup(ctx, book, require_land=True) is not None)
 
 
-def sample_contexts(book: CardBook, n_ctx: int, n_ef: int, scan_cap: int,
-                    rng: random.Random) -> tuple[list[dict], list[dict]]:
+def sample_contexts(book: CardBook, corpus: pl.ContextCorpus, n_ctx: int, n_ef: int,
+                    scan_cap: int, rng: random.Random) -> tuple[list[dict], list[dict]]:
     """Return (base contexts for ladders A-D, extra contexts for E/F only).
 
     Ladders E and F are conditioned on the deck being exactly 2-colour (and, for
@@ -68,7 +67,7 @@ def sample_contexts(book: CardBook, n_ctx: int, n_ef: int, scan_cap: int,
     scanning past the base block for eligible contexts until each ladder hits
     its target or `scan_cap` contexts have been examined.
     """
-    pools, decks, queue = context_queue(POOLS, DECKS, rng)
+    pools, decks, queue = context_queue(corpus.pools, corpus.decks, rng)
     base: list[dict] = []
     extra: list[dict] = []
     need_e = need_f = n_ef
@@ -571,23 +570,30 @@ def report(all_rows: list[dict], attempted: dict, kept: dict) -> None:
             print("     [>0 = the fixer land makes the splash less bad (they cooperate)]")
 
 
-def main() -> None:
+def main() -> int | None:
     ap = argparse.ArgumentParser(description=__doc__)
+    pl.add_scorer_arguments(ap)
+    pl.add_context_corpus_arguments(ap)
+    add_out_dir_argument(ap)
     ap.add_argument("--smoke", action="store_true", help="20 contexts on CPU")
     ap.add_argument("--contexts", type=int, default=250)
     ap.add_argument("--scan", type=int, default=0,
                     help="max contexts to examine while filling E/F (default 12x)")
     ap.add_argument("--device", default=None)
     args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
 
+
+def run(args: argparse.Namespace) -> None:
     n_ctx = 20 if args.smoke else args.contexts
     device = args.device or ("cpu" if args.smoke else None)
 
     rng = random.Random(SEED)
-    probe = pl.Probe(device=device)
+    probe = pl.Probe.from_args(args, device=device)
     print(f"device={probe.device} contexts={n_ctx}", flush=True)
-    book = CardBook(probe, pl.load_win_rates(), q_fallback=0.0)
-    base, extra = sample_contexts(book, n_ctx, n_ctx, args.scan or 12 * n_ctx, rng)
+    book = CardBook(probe, pl.load_win_rates(args.win_rates), q_fallback=0.0)
+    base, extra = sample_contexts(book, pl.ContextCorpus.from_args(args), n_ctx, n_ctx,
+                                  args.scan or 12 * n_ctx, rng)
 
     variants: list[dict] = []
     attempted: dict[str, int] = {}
@@ -642,15 +648,16 @@ def main() -> None:
                      "rung": v["rung"], "realized_x": round(v["realized_x"], 4),
                      "score": round(v["score"], 6), "delta": round(v["score"] - b, 6)})
 
-    with open(OUT, "w", newline="", encoding="utf-8") as f:
+    out = args.out_dir / OUT_NAME
+    with open(out, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=["ladder", "context_id", "rung",
                                           "realized_x", "score", "delta"])
         w.writeheader()
         w.writerows(rows)
-    print(f"wrote {OUT} ({len(rows)} rows)", flush=True)
+    print(f"wrote {out} ({len(rows)} rows)", flush=True)
 
     report(rows, attempted, kept)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

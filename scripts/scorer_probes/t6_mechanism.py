@@ -69,15 +69,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _lib.jsonio import write_json
 from _lib.markdown import banner, print_table
 from _lib.markdown import num as fmt
+from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import coin_flip_band, pairwise_correct
 from scorer_probes import probe_lib as pl
 from scorer_probes.probe_lib import DeckBank, Preset
 
 from sealed.domain import card_embedding_layout as layout
 
-MATCH_FILE = pl.YDATA / "matches-b07" / "match-outcomes-gen5-vs-gen4-forge.txt"
-PCA_PATH = pl.SCRATCH / "text_pca_512.npz"
-DEFAULT_OUT = pl.SCRATCH / "t6_results.json"
+OUT_NAME = "t6_results.json"
 
 SEED = 42
 SAMPLE_LINES = 700          # deck_A of the first N match lines feeds the sample
@@ -105,11 +104,14 @@ def pct_rank(ref: np.ndarray, x: float) -> float:
 
 
 class Ctx:
-    """What the probes share: the scorer, the bank of distinct decks, batching
-    and the rng."""
+    """What the probes share: the scorer, the bank of distinct decks, batching,
+    the rng and the input files."""
 
     def __init__(self, args):
-        self.probe = pl.Probe(device=args.device)
+        self.probe = pl.Probe.from_args(args, device=args.device)
+        self.match_file: Path = args.match_file
+        self.text_pca: Path = args.text_pca
+        self.win_rates: Path = args.win_rates
         self.model = self.probe.model
         self.device = self.probe.device
         self.d_model = self.probe.d_model
@@ -142,7 +144,7 @@ def build_sample(ctx, n_decks: int) -> tuple[list[int], int, int]:
         dropped += i is None
         return None if i is None else (d.line, i)
 
-    picked = list(islice(pl.sample_match_decks([MATCH_FILE], sides="A", lines=SAMPLE_LINES,
+    picked = list(islice(pl.sample_match_decks([ctx.match_file], sides="A", lines=SAMPLE_LINES,
                                                make=make), n_decks))
     lines_read = picked[-1][0] + 1 if len(picked) == n_decks else SAMPLE_LINES
     return [i for _, i in picked], lines_read, dropped
@@ -171,12 +173,12 @@ def truncate_text(emb: np.ndarray, k: int, mean: np.ndarray,
 def probe1(ctx, sample: list[int], full_scores: np.ndarray,
            matches: list[tuple[int, int]], ks: list[int]) -> dict:
     banner("## P1 -- PC-truncation of the text block")
-    pca = np.load(PCA_PATH)
+    pca = np.load(ctx.text_pca)
     mean = pca["mean"].astype(np.float32)
     comps = pca["components"].astype(np.float32)
     explained = pca["explained"].astype(np.float64)
     cum = np.cumsum(explained)
-    print(f"PCA: {PCA_PATH.name}  components={comps.shape}  "
+    print(f"PCA: {ctx.text_pca.name}  components={comps.shape}  "
           f"orthonormality err={np.abs(comps @ comps.T - np.eye(comps.shape[0])).max():.2e}")
 
     win = np.array([w for w, _ in matches], dtype=np.int64)
@@ -524,7 +526,7 @@ def probe4(ctx, sample: list[int], full_scores: np.ndarray,
           "network cannot count copies.)")
 
     lo, hi = MID_SCORE_RANGE
-    wr = pl.load_win_rates()
+    wr = pl.load_win_rates(ctx.win_rates)
     cands = sorted((n for n, r in wr.items()
                     if r.get("shrunk_score_play") is not None
                     and lo <= r["shrunk_score_play"] <= hi),
@@ -566,7 +568,7 @@ def probe4(ctx, sample: list[int], full_scores: np.ndarray,
 def probe5(ctx, sample: list[int], full_scores: np.ndarray,
            n_trunc: int, n_land_samples: int) -> dict:
     banner("## P5 -- OOD envelope")
-    wr = pl.load_win_rates()
+    wr = pl.load_win_rates(ctx.win_rates)
     scored = [(n, r["shrunk_score_play"]) for n, r in wr.items()
               if r.get("shrunk_score_play") is not None]
     thresh = float(np.percentile([v for _, v in scored], 90))
@@ -659,9 +661,14 @@ SIZES = {
 }
 
 
-def main() -> None:
+def main() -> int | None:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
+    pl.add_scorer_arguments(ap)
+    pl.add_match_file_argument(ap)
+    ap.add_argument("--text-pca", type=Path, required=True,
+                    help="text_pca_512.npz, written by make_text_pca.py.")
+    add_out_dir_argument(ap)
     ap.add_argument("--smoke", action="store_true",
                     help="CPU, 40 decks, k subset, 200 matches")
     ap.add_argument("--device", default=None, help="cpu | cuda (default: auto)")
@@ -671,8 +678,15 @@ def main() -> None:
     ap.add_argument("--batch", type=int, default=None, help="decks per forward")
     ap.add_argument("--probes", default="all",
                     help="comma-separated subset of p1,p2,p3,p4,p5")
-    ap.add_argument("--out", type=Path, default=DEFAULT_OUT, help="JSON output path")
+    ap.add_argument("--out", type=Path, default=None,
+                    help=f"JSON output path (default: {OUT_NAME} in --out-dir)")
     args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
+    if args.out is None:
+        args.out = args.out_dir / OUT_NAME
 
     pl.apply_presets(args, SIZES)
 
@@ -687,7 +701,7 @@ def main() -> None:
     banner("# T6 -- mechanism probes of the gen-4 sealed scorer")
     print(f"loading scorer (device={args.device or 'auto'}) ...")
     ctx = Ctx(args)
-    print(f"checkpoint : {pl.SCORER_CKPT.name}")
+    print(f"checkpoint : {args.scorer_checkpoint.name}")
     print(f"d_model={ctx.d_model}  text[0:{ctx.text_dim}]  "
           f"det[{ctx.text_dim}:{ctx.d_model}]  layers={len(ctx.model.sab_layers)}  "
           f"seeds={ctx.model.pma.seeds.shape[1]}  device={ctx.device}  "
@@ -712,7 +726,7 @@ def main() -> None:
     matches: list[tuple[int, int]] = []
     m_meta = {}
     if "p1" in want:
-        rows, undecided, malformed = pl.decided_matches(MATCH_FILE, args.matches)
+        rows, undecided, malformed = pl.decided_matches(args.match_file, args.matches)
         m_dropped = 0
         for m, winner in rows:
             ia, ib = ctx.bank.add(m.deck_a.cards), ctx.bank.add(m.deck_b.cards)
@@ -728,8 +742,8 @@ def main() -> None:
               f"{undecided} undecided)")
 
     res = {"meta": {
-        "checkpoint": str(pl.SCORER_CKPT), "match_file": str(MATCH_FILE),
-        "pca_file": str(PCA_PATH), "device": ctx.device, "seed": SEED,
+        "checkpoint": str(args.scorer_checkpoint), "match_file": str(args.match_file),
+        "pca_file": str(args.text_pca), "device": ctx.device, "seed": SEED,
         "smoke": bool(args.smoke), "batch": ctx.batch,
         "d_model": ctx.d_model, "text_dim": ctx.text_dim,
         "det_dim": pl.FC,
@@ -766,4 +780,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

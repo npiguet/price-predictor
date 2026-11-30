@@ -41,13 +41,12 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from _lib.probe_run import add_out_dir_argument, run_probe
 from scorer_probes import probe_lib as pl
 from scorer_probes.probe_lib import WUBRG, CardBook
 
-POOLS = pl.YDATA / "pools" / "pools-gen4-512.txt"
-DECKS = pl.YDATA / "decks" / "generated-decks-gen4-512.txt"
-OUT_CSV = pl.SCRATCH / "t8_noncreature_mix.csv"
-OUT_MD = pl.SCRATCH / "t8_report.md"
+OUT_CSV = "t8_noncreature_mix.csv"
+OUT_MD = "t8_report.md"
 
 # Archetype classification, applied to noncreature nonland cards only, first
 # match wins. Ordering matters: a pump aura that also pacifies is removal, an
@@ -199,10 +198,10 @@ class Book(CardBook):
         return info
 
 
-def collect(book: Book, limit: int | None):
+def collect(book: Book, corpus: pl.ContextCorpus, limit: int | None):
     """One row per (deck, eligible noncreature pool card): taken or not."""
-    pools = pl.read_pools(POOLS, limit=limit)
-    decks = pl.read_generated_decks(DECKS, limit=limit)
+    pools = pl.read_pools(corpus.pools, limit=limit)
+    decks = pl.read_generated_decks(corpus.decks, limit=limit)
     if len(pools) != len(decks):
         raise SystemExit(f"corpus misalignment: {len(pools)} pools vs {len(decks)} decks")
 
@@ -349,16 +348,24 @@ def archetype_table(out, slots=None, total_slots=None):
 
 def main():
     ap = argparse.ArgumentParser()
+    pl.add_scorer_arguments(ap)
+    pl.add_context_corpus_arguments(ap)
+    add_out_dir_argument(ap)
     ap.add_argument("--limit", type=int, default=None, help="pool/deck pairs to read")
     ap.add_argument("--smoke", action="store_true", help="300 pairs, CPU")
     ap.add_argument("--audit", type=int, default=0,
                     help="print the N most-available cards still classed 'other'")
     args = ap.parse_args()
+    return run_probe(args, lambda: run(args), __file__)
+
+
+def run(args: argparse.Namespace) -> None:
     limit = 300 if args.smoke else args.limit
 
-    probe = pl.Probe(device="cpu")      # no scoring here, only the locator
-    book = Book(probe, pl.load_win_rates())
-    rows, slots, slots_by_color, shape, creatures = collect(book, limit)
+    probe = pl.Probe.from_args(args, device="cpu")      # no scoring here, only the locator
+    book = Book(probe, pl.load_win_rates(args.win_rates))
+    rows, slots, slots_by_color, shape, creatures = collect(
+        book, pl.ContextCorpus.from_args(args), limit)
     add_expected(rows)
 
     if args.audit:
@@ -412,15 +419,16 @@ def main():
         md.append(f"\n### {col} (n={len(sub)} choices, {sum(cs.values())} slots filled)\n")
         md.append(archetype_table(table(sub, "family", min_avail=100), cfam, sum(cs.values())))
 
-    OUT_MD.write_text("\n".join(md), encoding="utf-8")
+    out_md, out_csv = args.out_dir / OUT_MD, args.out_dir / OUT_CSV
+    out_md.write_text("\n".join(md), encoding="utf-8")
     print("\n".join(md))
 
-    with open(OUT_CSV, "w", newline="", encoding="utf-8") as f:
+    with open(out_csv, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         w.writeheader()
         w.writerows(rows)
-    print(f"\nwrote {OUT_CSV} ({len(rows)} rows) and {OUT_MD}")
+    print(f"\nwrote {out_csv} ({len(rows)} rows) and {out_md}")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

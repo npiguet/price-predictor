@@ -34,9 +34,6 @@ _PRE_LAYOUT_PROBES = {
         "r1b_line_attribution", "r1c_scope_negation", "r1r2_derived",
         "r2a_memorization", "r2c_placebo_split", "s_r3", "s_r4", "s_r5", "s_r8",
         "s_r17", "s_r18")),
-    *(f"scorer_probes/{name}.py" for name in (
-        "human_rank_probe", "label_probe", "make_figures", "make_text_pca",
-        "rarity_probe", "t0_landscape", "t5c_label_weights")),
 }
 
 NO_HELP = {

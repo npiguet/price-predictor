@@ -3,6 +3,7 @@
 Reads ``labels_joined.csv`` from ``label_probe.py`` and the rankings through
 ``forge_hints``, normalized the way Forge normalizes them.
 """
+import argparse
 import sys
 from pathlib import Path
 
@@ -13,17 +14,16 @@ from scipy import stats
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scorer_probes import forge_hints
-from scorer_probes import probe_lib as pl
 
 MIN_SET_SIZE = 100  # smaller rankings are partial lists, not a set's pick order
 LABEL_COLUMNS = ["sp", "pr", "cl", "n", "mv", "creature", "removal", "counter", "kw_flying",
                  "instant", "sorcery", "artifact", "land", "power", "tough", "draw", "trick"]
 
 
-def ranking_table() -> pd.DataFrame:
+def ranking_table(forge_res: Path) -> pd.DataFrame:
     """One row per ranked card per set; ``pct`` is 1 - Forge's normalized rank,
     so 1.0 is the best human pick."""
-    entries, _ = forge_hints.read_ranking_entries()
+    entries, _ = forge_hints.read_ranking_entries(forge_hints.rankings_dir(forge_res))
     sizes = forge_hints.edition_sizes(entries)
     r = pd.DataFrame([{"set": e.edition.upper(), "rank": e.rank, "n_set": sizes[e.edition],
                        "name": e.name.lower(), "rarity": e.rarity.upper()}
@@ -73,9 +73,14 @@ def print_residuals(j: pd.DataFrame) -> None:
 
 
 def main() -> None:
-    lab = pd.read_csv(pl.SCRATCH / "labels_joined.csv")
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--labels", type=Path, required=True,
+                    help="labels_joined.csv, written by label_probe.py.")
+    forge_hints.add_forge_res_argument(ap)
+    args = ap.parse_args()
+    lab = pd.read_csv(args.labels)
     lab["key"] = lab.name.str.lower()
-    r = ranking_table()
+    r = ranking_table(args.forge_res)
     print("rank rows:", len(r), "sets:", r.set.nunique())
 
     j = r.join(lab.set_index("key")[LABEL_COLUMNS], on="name", how="inner")
