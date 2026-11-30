@@ -50,7 +50,6 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from _lib.stats import auc, oof_predict, weighted_r2
 from joblib import Parallel, delayed
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.exceptions import ConvergenceWarning
@@ -59,6 +58,8 @@ from sklearn.neighbors import KNeighborsRegressor
 from sklearn.preprocessing import StandardScaler
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from _lib.stats import auc, oof_predict, weighted_r2
 
 from effect_embedding_probes.common import (  # noqa: E402
     BINARY_SCRIPT,

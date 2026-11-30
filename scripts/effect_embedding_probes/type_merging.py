@@ -30,13 +30,14 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from _lib.stats import oof_predict, weighted_r2
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.preprocessing import StandardScaler
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from _lib.stats import oof_predict, weighted_r2
 
 from effect_embedding_probes.common import (  # noqa: E402
     MarkdownStyle,

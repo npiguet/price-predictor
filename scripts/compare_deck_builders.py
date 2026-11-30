@@ -212,13 +212,14 @@ def _run(args: argparse.Namespace) -> int:
              f"{len(kept)} pools; forge-best.txt may not be pool-aligned.")
 
     _log("Building deck-builder (scorer greedy/SA) decks...")
-    builder_decks = _build_builder_decks(kept, builder, scorer, locator, bd_config)
+    builder_decks = _build_builder_decks(
+        kept, BuilderSetup(use_case=builder, scorer=scorer, locator=locator, config=bd_config))
 
     _log("Building deck-picker decks...")
-    picker_decks = _build_picker_decks(
-        kept, picker_uc, picker, picker_dim, locator, device,
-        args.picker_checkpoint, args.cards_path,
-    )
+    picker_decks = _build_picker_decks(kept, PickerSetup(
+        use_case=picker_uc, picker=picker, picker_dim=picker_dim, locator=locator,
+        device=device, picker_checkpoint=args.picker_checkpoint, cards_path=args.cards_path,
+    ))
 
     _log("\nScoring all decks with the teacher scorer and writing files:")
     for name, decks in (
