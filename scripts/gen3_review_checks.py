@@ -1,8 +1,8 @@
 """Print the gen-3 review's data checks over a records directory and a converted tree.
 
-One line per check: its name, the count it flags, the total it looked at, and the
-count the review reported, for comparison. The script only reports; no count makes it
-exit non-zero, and it writes no file. Progress, one line per shard, goes to stderr.
+One line per check: its name, the count it flags and the total it looked at. The
+script only reports; no count makes it exit non-zero, and it writes no file. Progress,
+one line per shard, goes to stderr.
 
 Usage: python -u scripts/gen3_review_checks.py [--records-dir DIR] --converted-dir DIR
 
@@ -19,13 +19,12 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from gen3_review_checks_parts.model import Line
-from gen3_review_checks_parts.reviews import review_for
 from gen3_review_checks_parts.runner import run_checks, run_tree_checks, shards_of
 
 
 def format_line(line: Line) -> str:
     name = f"{line.name:<62}"
-    return f"{name} count={line.count:>9} total={line.total:>9} review={review_for(line.name)}"
+    return f"{name} count={line.count:>9} total={line.total:>9}"
 
 
 def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:

@@ -88,11 +88,10 @@ def test_a_key_declared_by_two_lines_is_flagged(tmp_path: Path) -> None:
     assert (line.count, line.total) == (1, 1)
 
 
-def test_report_line_names_the_review_count() -> None:
-    line = Line("phase-skipped-with-unknown-phase", 3, 3)
-    assert grc.format_line(line).split()[0] == "phase-skipped-with-unknown-phase"
-    assert "review=101 of 101" in grc.format_line(line)
-    assert "review=n/a" in grc.format_line(Line("no-such-check", 0, 0))
+def test_report_line_names_the_check_its_count_and_its_total() -> None:
+    line = Line("phase-skipped-with-unknown-phase", 3, 7)
+    assert grc.format_line(line).split() == [
+        "phase-skipped-with-unknown-phase", "count=3", "total=7"]
 
 
 PHASE_SKIPPED = (0, 1)
