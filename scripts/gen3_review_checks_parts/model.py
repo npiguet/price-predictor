@@ -1,4 +1,5 @@
-"""What every check shares: the report line, the tally base class and record predicates."""
+"""What every check shares: the report line and the tally base class. The checks read a
+record through ``_lib.raw_records``, the lenient reads."""
 
 from __future__ import annotations
 
@@ -41,65 +42,3 @@ class TallyCheck(Check):
 
     def lines(self) -> list[Line]:
         return [Line(name, pair[0], pair[1]) for name, pair in sorted(self.pairs.items())]
-
-
-def is_fork(record: dict) -> bool:
-    return bool(record.get("fork")) or bool(record.get("interventional"))
-
-
-def is_interventional_fork(record: dict) -> bool:
-    """A fork that intervened (an intervention or a protection fork), not a directed one."""
-    if not record.get("fork") or record.get("directed"):
-        return False
-    return bool(record.get("interventional"))
-
-
-def is_live_effect_half(record: dict) -> bool:
-    """An effect half whose record carries no ``fork`` flag."""
-    return is_effect_half(record) and not record.get("fork")
-
-
-def is_effect_half(record: dict) -> bool:
-    return record.get("kind") == "resolution" and record.get("moment") == "resolution"
-
-
-def is_forced_half(record: dict) -> bool:
-    """An interventional fork's effect half with no partner cost half: a forced play."""
-    if record.get("directed") or not is_effect_half(record):
-        return False
-    if record.get("link_id") is not None:
-        return False
-    return bool(record.get("fork") and record.get("interventional"))
-
-
-def payload_of(record: dict) -> dict:
-    return record.get("payload") or {}
-
-
-def events_of(record: dict) -> list[dict]:
-    return payload_of(record).get("events") or []
-
-
-def state_of(record: dict) -> dict:
-    return record.get("state") or {}
-
-
-def entities_of(record: dict) -> list[dict]:
-    return state_of(record).get("entities") or []
-
-
-def phase_of(record: dict) -> str | None:
-    return (state_of(record).get("global") or {}).get("phase")
-
-
-def first_key(record: dict) -> dict:
-    """The record's first acting key, or an empty dict."""
-    keys = record.get("ability") or []
-    return keys[0] if keys else {}
-
-
-def key_tuple(key: dict) -> tuple:
-    """A key's identity within its script file; ``built`` is part of it."""
-    built = key.get("built")
-    return (key["face"], key["trait_kind"], key["index_within_kind"], key.get("option"),
-            None if built is None else (built["kind"], built["index"]))

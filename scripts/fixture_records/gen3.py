@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from _lib.raw_records import Test, events, is_playability
+
 from effects.domain.rule_detectors.combat_keyword_effect import FAMILY as COMBAT_KEYWORD
 from effects.infrastructure.record_codec import record_from_dict
 from fixture_records.acceptance import (
@@ -17,7 +19,7 @@ from fixture_records.acceptance import (
 )
 from fixture_records.members import snapshot_member_categories
 from fixture_records.resolutions import resolution_categories
-from fixture_records.shapes import candidate, events, failed_checks
+from fixture_records.shapes import candidate, failed_checks
 from fixture_records.sidecars import Sidecars
 
 #: Gen-3 ``turn_action`` subkinds and decision ``failed_checks`` identifiers,
@@ -28,7 +30,6 @@ _FAILED_CHECKS = ("split_second", "casting_speed", "whose_turn", "phase", "comba
                   "activation_limit", "land_play_limit", "script_condition", "zone",
                   "static_prohibition", "cost", "script_restriction")
 
-Test = Callable[[dict], bool]
 
 
 def _turn_action(subkind: str) -> Test:
@@ -79,7 +80,7 @@ def _no_defender(payload: dict, anchor: dict) -> bool:
 
 
 def _blockers_must_block(record: dict) -> bool:
-    return (record["kind"] == "playability" and record.get("subkind") == "blockers"
+    return (is_playability(record, "blockers")
             and bool(record["payload"].get("must_block")))
 
 

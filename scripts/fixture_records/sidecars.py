@@ -9,6 +9,8 @@ import shutil
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
+from _lib.raw_records import key_position
+
 _KEY_FIELDS = frozenset({"script_file", "face", "trait_kind", "index_within_kind"})
 _SIDECAR_SUFFIX = ".provenance.json"
 
@@ -28,14 +30,6 @@ def _keys_in_dict(obj: dict) -> Iterator[dict]:
         return
     for value in obj.values():
         yield from keys_in(value)
-
-
-def _position(key: dict) -> tuple:
-    """Where a key sits on its card, ``built`` included: a saga's chapters
-    share their keyword's key and differ only there."""
-    built = key.get("built") or {}
-    return (key["face"], key["trait_kind"], key["index_within_kind"],
-            built.get("kind"), built.get("index"))
 
 
 def _sidecar_path(root: Path, relative: str) -> Path:
@@ -70,9 +64,9 @@ class Sidecars:
         sidecar = self.get(key["script_file"])
         if sidecar is None:
             return None
-        wanted = _position(key)
+        wanted = key_position(key)
         return next((line for line in sidecar["lines"]
-                     if any(_position(found) == wanted for found in line["provenance"])),
+                     if any(key_position(found) == wanted for found in line["provenance"])),
                     None)
 
     def api_type(self, key: dict) -> str | None:

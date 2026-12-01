@@ -7,21 +7,18 @@ Matched first, since each is rare in a pilot."""
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
 
-from gen3_review_checks_parts.model import is_forced_half
-
-from fixture_records.shapes import (
+from _lib.raw_records import (
+    Test,
     acting_key,
     entities,
     events,
-    is_effect_resolution,
-    lines,
-    players,
+    is_forced_half,
+    is_observed_effect_half,
 )
-from fixture_records.sidecars import Sidecars
 
-Test = Callable[[dict], bool]
+from fixture_records.shapes import lines, players
+from fixture_records.sidecars import Sidecars
 
 #: The resolution outcomes other than ``resolved`` an effect half writes.
 _OUTCOMES = ("fizzled", "partially_fizzled", "declined")
@@ -31,7 +28,7 @@ _CLASS_PREFIX = "class:"
 
 def _outcome(outcome: str) -> Test:
     """An observed effect half whose item came to ``outcome``."""
-    return lambda record: (is_effect_resolution(record)
+    return lambda record: (is_observed_effect_half(record)
                            and record["payload"].get("outcome") == outcome)
 
 
@@ -61,7 +58,7 @@ def _saga_chapter(sidecars: Sidecars, chapter: str) -> Test:
     """An observed effect half whose acting key names a chapter line with ``chapter``."""
     def test(record: dict) -> bool:
         key = acting_key(record)
-        return (is_effect_resolution(record) and key is not None
+        return (is_observed_effect_half(record) and key is not None
                 and chapter in _chapters(sidecars.line(key)))
     return test
 

@@ -4,18 +4,18 @@ from __future__ import annotations
 
 from collections import Counter
 
-from .model import (
-    Line,
-    TallyCheck,
+from _lib.raw_records import (
+    acting_key_or_empty,
     entities_of,
     events_of,
-    first_key,
     is_forced_half,
     is_interventional_fork,
     payload_of,
     phase_of,
     state_of,
 )
+
+from .model import Line, TallyCheck
 from .protection import has_granted_protection
 
 COMBAT_PHASES = (
@@ -30,7 +30,7 @@ NOT_FORCED_TRAITS = ("trigger", "static", "replacement")
 def _is_playable_forced(record: dict) -> bool:
     if not is_forced_half(record) or payload_of(record).get("outcome") is None:
         return False
-    return first_key(record).get("trait_kind") not in NOT_FORCED_TRAITS
+    return acting_key_or_empty(record).get("trait_kind") not in NOT_FORCED_TRAITS
 
 
 def _active_library(record: dict) -> int | None:
@@ -130,7 +130,7 @@ def _has_unattached(record: dict) -> bool:
 def _is_resolved_forced_effect(record: dict) -> bool:
     if not is_forced_half(record) or payload_of(record).get("outcome") != "resolved":
         return False
-    return first_key(record).get("trait_kind") != "trigger"
+    return acting_key_or_empty(record).get("trait_kind") != "trigger"
 
 
 class ForcedUnattached(TallyCheck):

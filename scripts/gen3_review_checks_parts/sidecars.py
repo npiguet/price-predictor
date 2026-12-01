@@ -6,10 +6,12 @@ import json
 from collections import Counter
 from pathlib import Path
 
+from _lib.raw_records import key_identity
+
 from effects.domain.provenance import ProvenanceKey
 from effects.infrastructure.sidecar_io import SidecarCache
 
-from .model import Line, TallyCheck, key_tuple
+from .model import Line, TallyCheck
 
 TREES = ("cardsfolder", "tokenscripts")
 UNDESCRIBED = "undescribed"
@@ -70,7 +72,7 @@ class SidecarCheck(TallyCheck):
 
 
 def _has_doubly_declared_key(data: dict) -> bool:
-    counts = Counter(key_tuple(k) for line in data["lines"] for k in line["provenance"])
+    counts = Counter(key_identity(k) for line in data["lines"] for k in line["provenance"])
     return any(n > 1 for n in counts.values())
 
 

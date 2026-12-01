@@ -5,21 +5,14 @@ whose host stays (704.5m's near miss)."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass, field
+
+from _lib.raw_records import Test, events, is_observed_effect_half
 
 from effects.domain.rule_catalogue import Polarity
 from effects.domain.rule_detectors.sba_zone_move import FAMILY as SBA_ZONE_MOVE
 from effects.infrastructure.record_codec import record_from_dict
-from fixture_records.shapes import (
-    entities_by_id,
-    events,
-    is_creature,
-    is_death,
-    is_effect_resolution,
-    params,
-    subjects,
-)
+from fixture_records.shapes import entities_by_id, is_creature, is_death, params, subjects
 
 
 def toughness(entity: dict) -> int | None:
@@ -90,7 +83,7 @@ def toughness_after(record: dict) -> dict[str, tuple[int, bool, bool]]:
 
 def toughness_zero_death(record: dict) -> bool:
     """704.5f fires: a creature dies in the check at toughness 0 or less, undamaged."""
-    return is_effect_resolution(record) and any(
+    return is_observed_effect_half(record) and any(
         after <= 0 and died and not damaged
         for after, damaged, died in toughness_after(record).values())
 
@@ -104,7 +97,7 @@ def _lowered(record: dict) -> set[str]:
 
 def left_at_toughness_one(record: dict) -> bool:
     """704.5f does not fire: a creature's toughness is lowered to 1 and it stays."""
-    if not is_effect_resolution(record):
+    if not is_observed_effect_half(record):
         return False
     lowered = _lowered(record)
     return any(entity_id in lowered and after == 1 and not died
@@ -113,7 +106,7 @@ def left_at_toughness_one(record: dict) -> bool:
 
 def lethal_damage_death(record: dict) -> bool:
     """704.5g fires: a creature dealt damage by the resolution dies in the check."""
-    return is_effect_resolution(record) and any(
+    return is_observed_effect_half(record) and any(
         damaged and died and after > 0
         for after, damaged, died in toughness_after(record).values())
 
@@ -123,13 +116,13 @@ def _has_unresolved_zone_change(record: dict) -> bool:
                for event in events(record))
 
 
-def sba_fires(check: str) -> Callable[[dict], bool]:
+def sba_fires(check: str) -> Test:
     """A death the ``sba_zone_move`` detector puts on the rule's fires side and
     sees happen: the detector itself picks the record, so the fixture holds
     what the family test reads. Only effect halves with an unresolved
     battlefield death are parsed, which keeps the scan cheap."""
     def test(record: dict) -> bool:
-        if not is_effect_resolution(record) or not _has_unresolved_zone_change(record):
+        if not is_observed_effect_half(record) or not _has_unresolved_zone_change(record):
             return False
         found = SBA_ZONE_MOVE.match(record_from_dict(record), None, {"check": check})
         return found is not None and found.polarity is Polarity.FIRES and found.observed
@@ -145,7 +138,7 @@ def aura_host_stays(record: dict) -> bool:
     """704.5m's near miss as the ``sba_zone_move`` detector reads it: an effect
     half touching an enchanted permanent that stays, so its Aura stays legal.
     Only effect halves naming a host in an event are parsed."""
-    if not is_effect_resolution(record) or not _touches_an_enchanted_host(record):
+    if not is_observed_effect_half(record) or not _touches_an_enchanted_host(record):
         return False
     found = SBA_ZONE_MOVE.match(record_from_dict(record), None, {"check": "aura_illegal"})
     return found is not None and found.polarity is Polarity.DOES_NOT_FIRE

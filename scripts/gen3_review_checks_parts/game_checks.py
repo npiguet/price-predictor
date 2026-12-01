@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from collections import Counter
 
+from _lib.raw_records import events_of, is_effect_half, is_fork, payload_of
+
 from effects.infrastructure.record_codec import record_from_dict
 
-from .model import Check, Line, TallyCheck, events_of, is_effect_half, is_fork, payload_of
+from .model import Check, Line, TallyCheck
 
 OUTCOME_EVENTS = ("player_lost", "player_won")
 

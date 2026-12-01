@@ -5,17 +5,15 @@ which take only what no other category took."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from pathlib import Path
+
+from _lib.raw_records import Test, acting_key
 
 from effects.infrastructure.converted_trees import SourceTrees
 from fixture_records.detector_categories import detector_categories
 from fixture_records.gen3 import gen3_categories
 from fixture_records.rare_members import rare_member_categories
-from fixture_records.shapes import acting_key
 from fixture_records.sidecars import Sidecars
-
-Test = Callable[[dict], bool]
 
 
 def _is_kind(kind: str, discriminator: str | None = None) -> Test:

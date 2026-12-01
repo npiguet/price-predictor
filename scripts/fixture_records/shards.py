@@ -10,9 +10,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import orjson
+from _lib.raw_records import is_game_end
 
 from effects.infrastructure.shard_io import iter_shard_lines, iter_shards
-from fixture_records.shapes import is_game_end
 
 
 @dataclass

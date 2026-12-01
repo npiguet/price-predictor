@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from _lib.raw_records import entities_of
+
 from effects.domain.provenance import KeyResolution
 
-from .model import entities_of
 from .sidecars import UNDESCRIBED, SidecarCheck, Sidecars
 
 POSITIONS = ("acting-keys", "board-lines")

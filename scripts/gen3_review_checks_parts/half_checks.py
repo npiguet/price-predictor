@@ -4,23 +4,26 @@ from __future__ import annotations
 
 import re
 
-from .model import (
-    TallyCheck,
+from _lib.raw_records import (
+    acting_key_or_empty,
     entities_of,
     events_of,
-    first_key,
     is_effect_half,
     is_live_effect_half,
     payload_of,
     state_of,
 )
+
+from .model import TallyCheck
 from .sidecars import SidecarCheck
 
 STAT_EVENTS = frozenset({"pt_change", "keyword_change", "ability_change", "control_change"})
 
 
 def _is_live_half_of(record: dict, trait_kind: str) -> bool:
-    return is_live_effect_half(record) and first_key(record).get("trait_kind") == trait_kind
+    if not is_live_effect_half(record):
+        return False
+    return acting_key_or_empty(record).get("trait_kind") == trait_kind
 
 
 _EQUIPPED_STATIC = re.compile(r"Mode\$ Continuous")
@@ -63,7 +66,7 @@ class EquipHalves(SidecarCheck):
 
     def _grants_a_trait(self, record: dict) -> bool:
         """Whether the Equipment's script has a static unconditionally adding a trait."""
-        data = self.sidecars.get(first_key(record).get("script_file", ""))
+        data = self.sidecars.get(acting_key_or_empty(record).get("script_file", ""))
         return data is not None and any(
             line.get("line_kind") == "static"
             and _equipped_static_adds_a_trait(line.get("script_text") or "")

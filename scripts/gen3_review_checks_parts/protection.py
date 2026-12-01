@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 from collections.abc import Iterator
 
-from .model import Check, Line, entities_of, events_of, is_interventional_fork, state_of
+from _lib.raw_records import entities_of, events_of, is_interventional_fork, state_of
+
+from .model import Check, Line
 
 LEAVE_EVENTS = ("unattached", "zone_change", "destroyed", "sacrificed")
 

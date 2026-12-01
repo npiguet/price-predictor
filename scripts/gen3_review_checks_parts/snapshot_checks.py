@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from .model import TallyCheck, entities_of, state_of
+from _lib.raw_records import entities_of, state_of
+
+from .model import TallyCheck
 
 
 def _linked(record: dict, link_type: str) -> set[str]:

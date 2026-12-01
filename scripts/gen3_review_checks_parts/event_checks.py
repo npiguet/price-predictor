@@ -4,15 +4,9 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from .model import (
-    Check,
-    Line,
-    TallyCheck,
-    events_of,
-    is_effect_half,
-    payload_of,
-    state_of,
-)
+from _lib.raw_records import events_of, is_effect_half, payload_of, state_of
+
+from .model import Check, Line, TallyCheck
 
 SUBJECTLESS_MODES = ("DamageDealtOnce", "DamageAll")
 MANA_EVENTS = ("tapped", "mana_produced")

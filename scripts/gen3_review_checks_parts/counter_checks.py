@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import re
 
-from .model import (
+from _lib.raw_records import (
+    acting_key_or_empty,
     entities_of,
     events_of,
-    first_key,
     is_live_effect_half,
-    key_tuple,
+    key_identity,
     state_of,
 )
+
 from .sidecars import SidecarCheck
 
 STACK_APIS = re.compile(
@@ -51,7 +52,7 @@ class CounterHalves(SidecarCheck):
     def feed(self, record: dict) -> None:
         if not _is_random_seat_live_half(record):
             return
-        text = self._acting_line_text(first_key(record))
+        text = self._acting_line_text(acting_key_or_empty(record))
         if STACK_APIS.search(text):
             countered = any(e.get("type") == "spell_countered" for e in events_of(record))
             if not countered and UNLESS_COST.search(text):
@@ -67,8 +68,8 @@ class CounterHalves(SidecarCheck):
         data = self.sidecars.get(key["script_file"]) if key else None
         if data is None:
             return ""
-        wanted = key_tuple(key)
+        wanted = key_identity(key)
         return next((
             line.get("script_text") or "" for line in data["lines"]
-            if any(key_tuple(declared) == wanted for declared in line["provenance"])
+            if any(key_identity(declared) == wanted for declared in line["provenance"])
         ), "")

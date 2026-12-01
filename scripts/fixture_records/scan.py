@@ -8,11 +8,11 @@ from __future__ import annotations
 
 import sys
 from collections import defaultdict, deque
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import orjson
+from _lib.raw_records import Test
 
 from effects.infrastructure.shard_io import iter_shard_lines
 from fixture_records.acceptance import burn_kill
@@ -35,7 +35,7 @@ class Selection:
     categories in the order the scan first looked at each, which is the order
     the summary prints them in."""
 
-    categories: dict[str, Callable[[dict], bool]]
+    categories: dict[str, Test]
     per_category: int
     forge_ai_wanted: bool
     chosen: dict[str, list[dict]] = field(default_factory=lambda: defaultdict(list))

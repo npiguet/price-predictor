@@ -5,20 +5,12 @@ fixture too."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from _lib.raw_records import Test, entities, events, is_observed_effect_half, is_playability
 
-from fixture_records.shapes import (
-    entities,
-    events,
-    global_state,
-    is_effect_resolution,
-    lines,
-    players,
-)
+from fixture_records.shapes import global_state, lines, players
 
 _EXTRA_ROLES = ("library_card", "exiled_with", "mutate_component", "last_known")
 
-Test = Callable[[dict], bool]
 
 
 def _floating(prefix: str) -> Test:
@@ -90,13 +82,13 @@ def _rewrite_buffered_events(record: dict) -> bool:
 def _forbidden_blocker(member: str) -> Test:
     """A blockers record with a forbidden blocker whose ``member`` is set."""
     def test(record: dict) -> bool:
-        return (record["kind"] == "playability" and record.get("subkind") == "blockers"
+        return (is_playability(record, "blockers")
                 and any(entry.get(member) for entry in record["payload"].get("forbidden") or ()))
     return test
 
 
 def _effect_object_created(record: dict) -> bool:
-    return is_effect_resolution(record) and sum(
+    return is_observed_effect_half(record) and sum(
         event["type"] in ("continuous_effect_created", "delayed_trigger_created")
         for event in events(record)) == 1
 

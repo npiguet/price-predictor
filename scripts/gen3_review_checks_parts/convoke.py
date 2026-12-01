@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import re
 
-from .model import Line, payload_of, state_of
+from _lib.raw_records import first_or_empty, payload_of, state_of
+
+from .model import Line
 from .sidecars import SidecarCheck, Sidecars
 
 BEFORE_ATTACKS = ("untap", "upkeep", "draw", "main1", "combat_begin")
@@ -74,7 +76,7 @@ class ConvokeCandidates(SidecarCheck):
         if record.get("subkind") != "decision":
             return
         for candidate in payload_of(record).get("candidates") or ():
-            key = (candidate.get("ability") or [{}])[0]
+            key = first_or_empty(candidate.get("ability"))
             if self._is_convoke_spell(key):
                 self._count(record, candidate, key["script_file"])
 

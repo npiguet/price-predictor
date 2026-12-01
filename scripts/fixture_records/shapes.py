@@ -1,14 +1,12 @@
 """Reading a raw record dict (as the collector wrote it) the way every
-category reads it: its events, its acting key, its decision candidate, the
-lines and keywords of its entities."""
+category reads it, beyond the strict reads of ``_lib.raw_records``: its acting
+key's kind, its decision candidate, the lines and keywords of its entities."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator
 
-
-def events(record: dict) -> list[dict]:
-    return record["payload"].get("events") or []
+from _lib.raw_records import acting_key, entities, first_or_none, is_playability
 
 
 def subjects(event: dict) -> list[str]:
@@ -17,10 +15,6 @@ def subjects(event: dict) -> list[str]:
 
 def params(event: dict) -> dict:
     return event.get("params") or {}
-
-
-def entities(record: dict) -> list[dict]:
-    return record["state"]["entities"]
 
 
 def entities_by_id(record: dict) -> dict[str, dict]:
@@ -35,33 +29,14 @@ def global_state(record: dict) -> dict:
     return record["state"]["global"]
 
 
-def first_key(keys: list[dict] | None) -> dict | None:
-    return keys[0] if keys else None
-
-
-def acting_key(record: dict) -> dict | None:
-    """The first provenance key of the ability the record is about."""
-    return first_key(record.get("ability"))
-
-
 def acting_kind(record: dict) -> str | None:
     key = acting_key(record)
     return key["trait_kind"] if key is not None else None
 
 
-def is_effect_resolution(record: dict) -> bool:
-    """An observed effect half: a resolution record at its resolution moment."""
-    return (record["kind"] == "resolution" and record.get("moment") == "resolution"
-            and not record["fork"])
-
-
-def is_game_end(record: dict) -> bool:
-    return record["kind"] == "turn_action" and record.get("subkind") == "game_end"
-
-
 def candidate(record: dict) -> dict | None:
     """A decision record's one candidate."""
-    if record["kind"] != "playability" or record.get("subkind") != "decision":
+    if not is_playability(record, "decision"):
         return None
     candidates = record["payload"].get("candidates") or ()
     return candidates[0] if candidates else None
@@ -70,7 +45,7 @@ def candidate(record: dict) -> dict | None:
 def candidate_key(record: dict) -> dict | None:
     """A decision record's one candidate's first key."""
     found = candidate(record)
-    return first_key(found.get("ability")) if found is not None else None
+    return first_or_none(found.get("ability")) if found is not None else None
 
 
 def failed_checks(found: dict) -> list[str]:

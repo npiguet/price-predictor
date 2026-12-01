@@ -4,19 +4,18 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from _lib.raw_records import Test, entities, events, is_observed_effect_half, is_playability
+
 from fixture_records.shapes import (
     acting_kind,
     battlefield,
     candidate,
     deaths,
-    entities,
-    events,
     failed_checks,
     fragments,
     global_state,
     has_keyword,
     is_creature,
-    is_effect_resolution,
     lines,
     on_battlefield,
     subjects,
@@ -86,7 +85,7 @@ def granted_by_other_static(record: dict, keyword: str = "flying") -> bool:
     return any(_carries_granted(entity, keyword) for entity in battlefield(record))
 
 
-def fragment_prefix(prefix: str) -> Callable[[dict], bool]:
+def fragment_prefix(prefix: str) -> Test:
     """Acceptance 4 and 5: a permanent with a keyword fragment like ``ward:``."""
     return lambda record: any(
         fragment.startswith(prefix)
@@ -118,7 +117,7 @@ def first_strike_combat(record: dict) -> bool:
 def burn_kill(record: dict) -> set[str]:
     """Acceptance 7's first half: a spell's effect half dealing damage to a
     creature that then dies in the state-based check; the dead subjects."""
-    if not is_effect_resolution(record) or acting_kind(record) != "spell":
+    if not is_observed_effect_half(record) or acting_kind(record) != "spell":
         return set()
     damaged = {subject for event in events(record) if event["type"] == "damage_dealt"
                for subject in subjects(event)}
@@ -166,18 +165,18 @@ def other_seat_candidate(record: dict) -> bool:
 
 def condition_unmet(record: dict) -> bool:
     """Acceptance 9: an effect half one of whose conditions was not met."""
-    return is_effect_resolution(record) and any(
+    return is_observed_effect_half(record) and any(
         entry.get("met") is False for entry in record["payload"].get("conditions_met") or ())
 
 
 def _anchor(record: dict) -> dict | None:
-    if record["kind"] != "playability" or record.get("subkind") != "attackers":
+    if not is_playability(record, "attackers"):
         return None
     anchor = record["payload"].get("anchor_attacker")
     return next((entity for entity in entities(record) if entity["id"] == anchor), None)
 
 
-def anchored_attackers(test: Callable[[dict, dict], bool]) -> Callable[[dict], bool]:
+def anchored_attackers(test: Callable[[dict, dict], bool]) -> Test:
     """Acceptance 11 and the anchored legality shapes: an attackers record
     whose payload and anchor attacker pass ``test``."""
     def check(record: dict) -> bool:
@@ -194,7 +193,7 @@ def _vigilant_untapped(payload: dict, anchor: dict) -> bool:
     return payload.get("tapped_by_attack") is False and has_keyword(anchor, "vigilance")
 
 
-def acceptance_categories(sidecars: Sidecars) -> dict[str, Callable[[dict], bool]]:
+def acceptance_categories(sidecars: Sidecars) -> dict[str, Test]:
     """Acceptance 1 to 9, in the order they are matched."""
     return {
         "a1-static-trigger-replacement": static_trigger_replacement,
@@ -212,7 +211,7 @@ def acceptance_categories(sidecars: Sidecars) -> dict[str, Callable[[dict], bool
     }
 
 
-def attacker_tapped_categories() -> dict[str, Callable[[dict], bool]]:
+def attacker_tapped_categories() -> dict[str, Test]:
     """Acceptance 11: a declared anchor tapped, and one with vigilance."""
     return {
         "a11-attacker-tapped": anchored_attackers(_tapped_by_attack),

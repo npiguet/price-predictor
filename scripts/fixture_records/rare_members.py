@@ -18,20 +18,19 @@ no other category took."""
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
 
-from fixture_records.shapes import (
+from _lib.raw_records import (
+    Test,
     acting_key,
     entities,
     events,
-    global_state,
-    is_effect_resolution,
-    players,
+    is_observed_effect_half,
+    is_playability,
 )
+
+from fixture_records.shapes import global_state, players
 from fixture_records.sidecars import Sidecars
 from fixture_records.state_based import aura_host_stays
-
-Test = Callable[[dict], bool]
 
 _CANT_BLOCK = re.compile(r"Mode\$ CantBlock(?!By)\b")
 _DAMAGE_REPLACEMENT = "Event$ DamageDone"
@@ -41,7 +40,7 @@ def _event_made_or_lasting(event: dict) -> bool:
     return event.get("attributed_to") != "unresolved" or event.get("duration") != "instant"
 
 
-def _kind_event(kind: str, test: Callable[[dict], bool]) -> Test:
+def _kind_event(kind: str, test: Test) -> Test:
     return lambda record: record["kind"] == kind and any(test(event) for event in events(record))
 
 
@@ -56,9 +55,9 @@ def _outgoing_other_than_damage(record: dict) -> bool:
     return outgoing is not None and outgoing["type"] != "damage_dealt"
 
 
-def _blockers(test: Callable[[dict], bool]) -> Test:
-    return lambda record: (record["kind"] == "playability"
-                           and record.get("subkind") == "blockers" and test(record["payload"]))
+def _blockers(test: Test) -> Test:
+    return lambda record: (is_playability(record, "blockers")
+                           and test(record["payload"]))
 
 
 def _needs_two_blockers(payload: dict) -> bool:
@@ -132,7 +131,7 @@ def _no_legal_attacker(record: dict) -> bool:
     """An anchored attackers record listing no legal attacker, its anchor the
     first forbidden one, on a board where the active player controls a
     noncreature permanent: the record that judges the unlisted permanents."""
-    return (record["kind"] == "playability" and record.get("subkind") == "attackers"
+    return (is_playability(record, "attackers")
             and _first_forbidden_anchor(record["payload"]) and _active_noncreature(record))
 
 
@@ -166,7 +165,7 @@ class _FamilyShapes:
         key = acting_key(record)
         line = self.sidecars.line(key) if key is not None else None
         script = (line.get("script_text") or "") if line is not None else ""
-        return (is_effect_resolution(record) and line is not None
+        return (is_observed_effect_half(record) and line is not None
                 and line.get("line_kind") == "activated"
                 and script.startswith("AB$ DealDamage") and "ValidTgts$ Any" in script)
 

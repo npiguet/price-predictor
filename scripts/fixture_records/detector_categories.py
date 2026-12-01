@@ -3,22 +3,13 @@ the shapes the detector families' parameters read."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from _lib.raw_records import Test, acting_key, entities, events, is_observed_effect_half
 
 from effects.domain.rule_detectors.continuous_contribution import condition_counter_types
 from effects.domain.rule_detectors.rewrite_event import PREVENTS
 from effects.domain.script_text import params as params_of
 from effects.domain.script_text import root as root_of
-from fixture_records.shapes import (
-    acting_key,
-    candidate_key,
-    entities,
-    entities_by_id,
-    events,
-    is_effect_resolution,
-    params,
-    subjects,
-)
+from fixture_records.shapes import candidate_key, entities_by_id, params, subjects
 from fixture_records.sidecars import Sidecars
 from fixture_records.state_based import (
     left_at_toughness_one,
@@ -32,7 +23,7 @@ _PREDEFINED_TOKENS = frozenset({"treasure", "food", "clue", "blood", "map", "gol
                                 "powerstone", "shard", "incubator", "junk"})
 
 
-def _keyword_trigger(fired: bool) -> Callable[[dict], bool]:
+def _keyword_trigger(fired: bool) -> Test:
     """A trigger a keyword generates: its acting key is the keyword's trait."""
     def test(record: dict) -> bool:
         key = acting_key(record)
@@ -52,7 +43,7 @@ def _makes_predefined_token(event: dict) -> bool:
 
 
 def _predefined_token_made(record: dict) -> bool:
-    return is_effect_resolution(record) and any(
+    return is_observed_effect_half(record) and any(
         event["type"] == "token_created" and _makes_predefined_token(event)
         for event in events(record))
 
@@ -63,7 +54,7 @@ def _is_predefined_token(entity: dict) -> bool:
 
 
 def _predefined_token_source(record: dict) -> bool:
-    if not is_effect_resolution(record):
+    if not is_observed_effect_half(record):
         return False
     source = (record["state"].get("refs") or {}).get("source")
     return any(entity["id"] == source and _is_predefined_token(entity)
@@ -81,7 +72,7 @@ def _in_combat(entity: dict | None) -> bool:
 
 def combatant_leaves(record: dict) -> bool:
     """An effect half moving a creature that is attacking or blocking off the battlefield."""
-    if not is_effect_resolution(record):
+    if not is_observed_effect_half(record):
         return False
     found = entities_by_id(record)
     return any(_in_combat(found.get(subject)) for event in events(record)
@@ -102,7 +93,7 @@ def _targeting_decision(record: dict) -> bool:
 
 def _keyword_resolution(record: dict) -> bool:
     key = acting_key(record)
-    return (is_effect_resolution(record) and key is not None
+    return (is_observed_effect_half(record) and key is not None
             and key["trait_kind"] == "keyword" and bool(events(record)))
 
 
@@ -143,7 +134,7 @@ class _DetectorShapes:
                 and bool(condition_counter_types(self.sidecars.script(key))))
 
 
-def detector_shapes(sidecars: Sidecars) -> dict[str, Callable[[dict], bool]]:
+def detector_shapes(sidecars: Sidecars) -> dict[str, Test]:
     """Records the detector families' parameters read: a keyword's own line
     acting, a candidate's card printing a keyword, a cost part, targets, a
     prevention shield, a combatant leaving, a token's or a counter-conditioned
@@ -170,7 +161,7 @@ def _random_seat(record: dict) -> bool:
     return record.get("random_seat") is True
 
 
-def detector_categories(sidecars: Sidecars) -> dict[str, Callable[[dict], bool]]:
+def detector_categories(sidecars: Sidecars) -> dict[str, Test]:
     """The detector categories, matched before the shared ones."""
     return {
         **detector_shapes(sidecars),
