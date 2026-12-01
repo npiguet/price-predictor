@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -43,6 +44,7 @@ from draft_probes import probe_lib as dpl
 from draft_probes.probe_lib import (
     WUBRG,
     CardTable,
+    PickSample,
     absolute_pick,
     deck_lane,
     iter_corpus_records,
@@ -55,6 +57,15 @@ from draft.application.draft_training_common import leave_one_out_rewards
 
 PROBED = ("gen1", "gen3", "gen4")
 RIDGE_ALPHA = 30.0
+# What this script writes into --out-dir.
+OUTPUT = "d7_contextprobe.json"
+# The absolute-pick windows the probes are fitted and read in, inclusive.
+BUCKETS = [(1, 5), (6, 10), (11, 15), (16, 22), (23, 30), (31, 38), (39, 45)]
+# Every VAL_EVERY-th draft (in draft-id order) is held out: a draft-disjoint
+# 25 % validation split.
+VAL_EVERY = 4
+# A window is fitted only with at least this many train and validation states.
+MIN_TRAIN, MIN_VAL = 200, 100
 
 
 def ridge_readout(X_tr: np.ndarray, y_tr: np.ndarray, X_va: np.ndarray) -> np.ndarray:
@@ -74,81 +85,122 @@ def main() -> int | None:
     return run_probe(args, lambda: run(args), __file__)
 
 
+SeatKey = tuple[str, int]
+
+
+@dataclass(frozen=True)
+class SeatTargets:
+    """Per scored seat: its eventual two colours (a WUBRG 0/1 vector) and its
+    pod-relative reward."""
+
+    final_colours: dict[SeatKey, np.ndarray]
+    reward: dict[SeatKey, float]
+
+
+def seat_targets(args: argparse.Namespace, colours: ColourResolver) -> SeatTargets:
+    targets = SeatTargets({}, {})
+    for rec in iter_corpus_records(args.corpus, args.limit_drafts):
+        loo = leave_one_out_rewards(rec)
+        scored = [(i, seat) for i, seat in enumerate(rec.seats)
+                  if seat.deck and seat.deck_score is not None]
+        for i, seat in scored:
+            top = deck_lane(seat.deck, colours)
+            targets.final_colours[(rec.draft_id, i)] = np.array(
+                [1.0 if c in top else 0.0 for c in WUBRG], dtype=np.float32)
+            targets.reward[(rec.draft_id, i)] = loo[i]
+    return targets
+
+
+@dataclass(frozen=True)
+class ProbeData:
+    """Per state: the three targets, its absolute pick, and whether its draft is
+    held out."""
+
+    y_col: np.ndarray
+    y_rew: np.ndarray
+    pool_frac: np.ndarray
+    pick_abs: np.ndarray
+    is_val: np.ndarray
+
+    @classmethod
+    def of(cls, samples: list[PickSample], targets: SeatTargets,
+           colour_of_row: list[frozenset]) -> ProbeData:
+        draft_ids = sorted({s.draft_id for s in samples})
+        val_ids = set(draft_ids[::VAL_EVERY])
+        return cls(
+            y_col=np.stack([targets.final_colours[(s.draft_id, s.seat)] for s in samples]),
+            y_rew=np.array([targets.reward[(s.draft_id, s.seat)] for s in samples],
+                           dtype=np.float32),
+            pool_frac=np.array([pool_colour_fraction(s.state, colour_of_row) for s in samples],
+                               dtype=np.float32),
+            pick_abs=np.array([absolute_pick(s.state) for s in samples]),
+            is_val=np.array([s.draft_id in val_ids for s in samples]),
+        )
+
+
+def bucket_row(ctx: np.ndarray, data: ProbeData, lo: int, hi: int) -> dict | None:
+    """The three probes fitted and read in one pick window; None when it holds
+    too few train or validation states."""
+    m = (data.pick_abs >= lo) & (data.pick_abs <= hi)
+    tr, va = m & ~data.is_val, m & data.is_val
+    if tr.sum() < MIN_TRAIN or va.sum() < MIN_VAL:
+        return None
+    aucs = [auc(data.y_col[va, c], ridge_readout(ctx[tr], data.y_col[tr, c], ctx[va]))
+            for c in range(5)]
+    r2_rew = weighted_r2(data.y_rew[va], ridge_readout(ctx[tr], data.y_rew[tr], ctx[va]))
+    r2_pool = float(np.mean([
+        weighted_r2(data.pool_frac[va, c],
+                    ridge_readout(ctx[tr], data.pool_frac[tr, c], ctx[va]))
+        for c in range(5)
+    ]))
+    return {
+        "pick_lo": lo, "pick_hi": hi, "n_train": int(tr.sum()),
+        "n_val": int(va.sum()),
+        "colour_auc": float(np.nanmean(aucs)),
+        "reward_r2": r2_rew,
+        "pool_colour_r2": r2_pool,
+    }
+
+
+def model_rows(ctx: np.ndarray, data: ProbeData) -> list[dict]:
+    """Every window's row for one model's CONTEXT vectors, standardised first."""
+    ctx = (ctx - ctx.mean(0)) / (ctx.std(0) + 1e-6)
+    rows = (bucket_row(ctx, data, lo, hi) for lo, hi in BUCKETS)
+    return [row for row in rows if row is not None]
+
+
+def print_model(gen: str, rows: list[dict]) -> None:
+    print(f"\n=== {gen} — probes on the CONTEXT token ===")
+    print(f"{'picks':>8s} {'n_val':>7s} {'colour AUC':>11s} "
+          f"{'reward R2':>10s} {'pool R2':>8s}")
+    for r in rows:
+        print(f"{r['pick_lo']:3d}-{r['pick_hi']:<4d} {r['n_val']:7d} "
+              f"{r['colour_auc']:11.3f} {r['reward_r2']:10.3f} "
+              f"{r['pool_colour_r2']:8.3f}")
+
+
 def run(args: argparse.Namespace) -> None:
     labels = args.labels.split(",")
     colours = ColourResolver(args.cards_path)
-
-    # Per-seat targets: eventual colours, and the pod-relative reward.
-    final_colours: dict[tuple[str, int], np.ndarray] = {}
-    reward: dict[tuple[str, int], float] = {}
-    for rec in iter_corpus_records(args.corpus, args.limit_drafts):
-        loo = leave_one_out_rewards(rec)
-        for i, seat in enumerate(rec.seats):
-            if not seat.deck or seat.deck_score is None:
-                continue
-            top = deck_lane(seat.deck, colours)
-            final_colours[(rec.draft_id, i)] = np.array(
-                [1.0 if c in top else 0.0 for c in WUBRG], dtype=np.float32)
-            reward[(rec.draft_id, i)] = loo[i]
+    targets = seat_targets(args, colours)
 
     table = CardTable(args.cards_path)
     samples = [
         s for s in iter_corpus_states(args.corpus, table, dpl.StateFilter(
             labels=labels, limit_drafts=args.limit_drafts))
-        if (s.draft_id, s.seat) in final_colours
+        if (s.draft_id, s.seat) in targets.final_colours
     ]
-    print(f"{len(samples)} states, {len(final_colours)} seats")
+    print(f"{len(samples)} states, {len(targets.final_colours)} seats")
+    data = ProbeData.of(samples, targets, [colours(n) for n in table.names])
 
-    table.matrix()
-    colour_of_row = [colours(n) for n in table.names]
-    pool_frac = np.array([pool_colour_fraction(s.state, colour_of_row) for s in samples],
-                         dtype=np.float32)
-
-    y_col = np.stack([final_colours[(s.draft_id, s.seat)] for s in samples])
-    y_rew = np.array([reward[(s.draft_id, s.seat)] for s in samples],
-                     dtype=np.float32)
-    pick_abs = np.array([absolute_pick(s.state) for s in samples])
-    draft_ids = sorted({s.draft_id for s in samples})
-    val_ids = set(draft_ids[::4])            # draft-disjoint 25 % validation
-    is_val = np.array([s.draft_id in val_ids for s in samples])
-
-    buckets = [(1, 5), (6, 10), (11, 15), (16, 22), (23, 30), (31, 38), (39, 45)]
     results = {}
     for gen, runner in iter_runners(table, args.batch, dpl.agents(args, PROBED)):
-        ctx = runner.context_vectors(samples)
-        ctx = (ctx - ctx.mean(0)) / (ctx.std(0) + 1e-6)
-        rows = []
-        for lo, hi in buckets:
-            m = (pick_abs >= lo) & (pick_abs <= hi)
-            tr, va = m & ~is_val, m & is_val
-            if tr.sum() < 200 or va.sum() < 100:
-                continue
-            aucs = [auc(y_col[va, c], ridge_readout(ctx[tr], y_col[tr, c], ctx[va]))
-                    for c in range(5)]
-            r2_rew = weighted_r2(y_rew[va], ridge_readout(ctx[tr], y_rew[tr], ctx[va]))
-            r2_pool = float(np.mean([
-                weighted_r2(pool_frac[va, c], ridge_readout(ctx[tr], pool_frac[tr, c], ctx[va]))
-                for c in range(5)
-            ]))
-            rows.append({
-                "pick_lo": lo, "pick_hi": hi, "n_train": int(tr.sum()),
-                "n_val": int(va.sum()),
-                "colour_auc": float(np.nanmean(aucs)),
-                "reward_r2": r2_rew,
-                "pool_colour_r2": r2_pool,
-            })
-        results[gen] = rows
-        print(f"\n=== {gen} — probes on the CONTEXT token ===")
-        print(f"{'picks':>8s} {'n_val':>7s} {'colour AUC':>11s} "
-              f"{'reward R2':>10s} {'pool R2':>8s}")
-        for r in rows:
-            print(f"{r['pick_lo']:3d}-{r['pick_hi']:<4d} {r['n_val']:7d} "
-                  f"{r['colour_auc']:11.3f} {r['reward_r2']:10.3f} "
-                  f"{r['pool_colour_r2']:8.3f}")
+        results[gen] = model_rows(runner.context_vectors(samples), data)
+        print_model(gen, results[gen])
 
-    write_json(args.out_dir / "d7_contextprobe.json",
-               {"n_states": len(samples), "buckets": buckets, "models": results})
-    print(f"\nwrote {args.out_dir / 'd7_contextprobe.json'}")
+    write_json(args.out_dir / OUTPUT,
+               {"n_states": len(samples), "buckets": BUCKETS, "models": results})
+    print(f"\nwrote {args.out_dir / OUTPUT}")
 
 
 if __name__ == "__main__":
