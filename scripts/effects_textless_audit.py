@@ -106,8 +106,7 @@ def main() -> int:
         # and this script exists to be compared across runs.
         print(f"no training shards under {store.training_dir}", file=sys.stderr)
         return 2
-    random.seed(args.seed)
-    files = random.sample(files, min(args.shards, len(files)))
+    files = random.Random(args.seed).sample(files, min(args.shards, len(files)))
 
     audit = Audit(sidecars)
     for path in files:
