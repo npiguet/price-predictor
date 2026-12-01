@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from price_predictor.domain.value_objects import ManaCost
 from sealed.application.deck_assembly import (
     assemble_full_deck,
     load_pool_embeddings,
@@ -188,32 +189,11 @@ class EvaluateScorerUseCase:
         write_decks_file(work_dir / "decks-forge.txt", b_decks, locator, b_scores)
 
 
-_MANA_BRACE_RE = re.compile(r"\{([^}]+)\}")
-_VARIABLE_MANA_TOKENS = frozenset({"X", "Y", "Z"})
-
-
 def _mana_value(cost: str) -> int:
-    """Compute mana value (a.k.a. CMC) from a cost string like ``{2}{R}{R}``.
-
-    Lands and other zero-cost cards return 0. Variable costs ({X}/{Y}/{Z})
-    contribute 0. Hybrid/split tokens with digits use the larger digit;
-    pure-color hybrids contribute 1.
-    """
-    if not cost:
-        return 0
-    total = 0
-    for match in _MANA_BRACE_RE.finditer(cost):
-        token = match.group(1)
-        if token.isdigit():
-            total += int(token)
-        elif token in _VARIABLE_MANA_TOKENS:
-            continue
-        elif "/" in token:
-            digits = [int(p) for p in token.split("/") if p.isdigit()]
-            total += max(digits) if digits else 1
-        else:
-            total += 1
-    return total
+    """The mana value (CR 202.3) of a cost string like ``{2}{R}{R}``; 0 for a
+    card without one."""
+    mana = ManaCost.parse_braces(cost)
+    return int(mana.total_mana_value) if mana is not None else 0
 
 
 def format_decks_for_display(
