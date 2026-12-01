@@ -563,11 +563,6 @@ def absolute_pick(state: RawPickState) -> int:
     return (state.pack_number - 1) * PACK_SIZE + state.pick_number
 
 
-def colour_weights(ids: frozenset) -> list[tuple[str, float]]:
-    """A card's share of each colour, a gold card split evenly; ``C`` if colourless."""
-    return [(c, 1.0 / len(ids)) for c in ids] if ids else [("C", 1.0)]
-
-
 def colour_split(ids: frozenset) -> np.ndarray:
     """A card's WUBRG weight vector, a gold card split evenly; zeros if colourless."""
     split = np.zeros(len(WUBRG))

@@ -74,7 +74,7 @@ from draft_probes.probe_lib import (
     PickSample,
     argmaxes,
     centred,
-    colour_weights,
+    colour_split,
     iter_corpus_states,
     iter_runners,
     replay_fidelity,
@@ -235,25 +235,40 @@ def write_values_csv(out_dir: Path, cards, meta, appear, scalar, gens) -> None:
 # Part 2 — the unconditional colour prior
 # --------------------------------------------------------------------------
 
+def identity_weights(ids: frozenset) -> np.ndarray:
+    """A card's weight on each of ``COLOURS``: its colours split evenly
+    (``colour_split``), or all of it on ``C`` when it is colourless."""
+    return np.append(colour_split(ids), 0.0 if ids else 1.0)
+
+
+def _per_colour(weights: np.ndarray) -> dict[str, float]:
+    return dict(zip(COLOURS, weights.tolist()))
+
+
+def _colour_sums(p1, cent, colour_of) -> tuple[dict, dict, dict]:
+    """Per colour, over one model's P1P1 states: the weighted sum of the
+    centred logits, the summed weight, and the weight of the argmax picks."""
+    wsum, wn, taken = (np.zeros(len(COLOURS)) for _ in range(3))
+    for s, cvec in zip(p1, cent):
+        for name, v in zip(s.pack_names, cvec):
+            weights = identity_weights(colour_of(name))
+            wsum += float(v) * weights
+            wn += weights
+        taken += identity_weights(colour_of(s.pack_names[int(np.argmax(cvec))]))
+    return _per_colour(wsum), _per_colour(wn), _per_colour(taken)
+
+
 def colour_prior(p1, p1_cent, gens, colour_of) -> dict:
-    supply = dict.fromkeys(COLOURS, 0.0)
-    for s in p1:
-        for name in s.pack_names:
-            for c, w in colour_weights(colour_of(name)):
-                supply[c] += w
+    supply = np.zeros(len(COLOURS))
+    for name in (name for s in p1 for name in s.pack_names):
+        supply += identity_weights(colour_of(name))
+    supply = _per_colour(supply)
     supply_tot = sum(supply.values())
     supply_share = {c: 100.0 * supply[c] / supply_tot for c in COLOURS}
 
     colour_logit, colour_lean = {}, {}
     for g in gens:
-        wsum, wn, taken = (dict.fromkeys(COLOURS, 0.0) for _ in range(3))
-        for s, cvec in zip(p1, p1_cent[g]):
-            for name, v in zip(s.pack_names, cvec):
-                for c, w in colour_weights(colour_of(name)):
-                    wsum[c] += float(v) * w
-                    wn[c] += w
-            for c, w in colour_weights(colour_of(s.pack_names[int(np.argmax(cvec))])):
-                taken[c] += w
+        wsum, wn, taken = _colour_sums(p1, p1_cent[g], colour_of)
         tot = sum(taken.values())
         colour_logit[g] = {c: wsum[c] / wn[c] if wn[c] else float("nan") for c in COLOURS}
         colour_lean[g] = {c: 100.0 * taken[c] / tot - supply_share[c] for c in COLOURS}
