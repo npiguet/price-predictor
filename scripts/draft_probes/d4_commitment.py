@@ -81,8 +81,8 @@ def run(args: argparse.Namespace) -> None:
 
     wanted_pp = sorted({clock_to_pp(t) for t in CLOCKS})
     by_clock: dict[tuple[int, int], list] = defaultdict(list)
-    for s in iter_corpus_states(args.corpus, table, clocks=wanted_pp,
-                                limit_drafts=args.limit_drafts):
+    for s in iter_corpus_states(args.corpus, table, dpl.StateFilter(
+            clocks=wanted_pp, limit_drafts=args.limit_drafts)):
         by_clock[(s.state.pack_number, s.state.pick_number)].append(s)
     print("states per clock: "
           + ", ".join(f"{k}:{len(v)}" for k, v in sorted(by_clock.items())))

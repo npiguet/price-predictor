@@ -107,8 +107,8 @@ def load_rank_grader(path: Path) -> dict[str, float]:
 def collect(corpus: Path, cards_path: Path, limit: int) -> tuple[CardTable, dict[str, list]]:
     table = CardTable(cards_path)
     buckets: dict[str, list] = {s: [] for s in SOURCES}
-    for s in iter_corpus_states(corpus, table, labels=SOURCES,
-                                limit_drafts=limit):
+    for s in iter_corpus_states(corpus, table,
+                                dpl.StateFilter(labels=SOURCES, limit_drafts=limit)):
         buckets[s.label].append(s)
     return table, buckets
 

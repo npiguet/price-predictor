@@ -93,8 +93,8 @@ def run(args: argparse.Namespace) -> None:
 
     table = CardTable(args.cards_path)
     samples = [
-        s for s in iter_corpus_states(
-            args.corpus, table, labels=labels, limit_drafts=args.limit_drafts)
+        s for s in iter_corpus_states(args.corpus, table, dpl.StateFilter(
+            labels=labels, limit_drafts=args.limit_drafts))
         if (s.draft_id, s.seat) in final_colours
     ]
     print(f"{len(samples)} states, {len(final_colours)} seats")

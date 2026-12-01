@@ -100,8 +100,8 @@ def p1p1_samples(corpus: Path, table: CardTable, limit_drafts: int | None) -> li
     """
     seen: set[tuple[str, ...]] = set()
     out: list[PickSample] = []
-    for sample in iter_corpus_states(corpus, table, limit_drafts=limit_drafts,
-                                     clocks=[(1, 1)]):
+    for sample in iter_corpus_states(corpus, table, dpl.StateFilter(
+            limit_drafts=limit_drafts, clocks=[(1, 1)])):
         key = tuple(sorted(sample.pack_names))
         if key not in seen:
             seen.add(key)
@@ -527,8 +527,8 @@ def run(args: argparse.Namespace) -> None:
 
     print(f"building all-picks states for '{args.seat_label}' seats "
           f"({args.part4_drafts} drafts) ...")
-    allpicks = list(iter_corpus_states(
-        args.corpus, table, labels=[args.seat_label], limit_drafts=args.part4_drafts))
+    allpicks = list(iter_corpus_states(args.corpus, table, dpl.StateFilter(
+        labels=[args.seat_label], limit_drafts=args.part4_drafts)))
     print(f"  {len(allpicks)} states")
 
     runs = run_models(table, models, p1, allpicks, args.batch, args.seat_label)

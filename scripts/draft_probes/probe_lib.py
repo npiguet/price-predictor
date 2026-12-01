@@ -11,8 +11,8 @@ and the small colour and logit helpers several of them use:
 - :class:`CardTable` — one shared ``name -> row`` embedding table over the
   corpus, built lazily from the ``.npz`` cache, plus the reverse ``row -> name``
   the analyses need (``draft_pick_states`` keeps only rows).
-- :func:`iter_corpus_states` — every recorded pick of every seat matching a
-  label filter, as :class:`PickSample` (a ``RawPickState`` plus provenance).
+- :func:`iter_corpus_states` — every recorded pick a :class:`StateFilter`
+  keeps, as :class:`PickSample` (a ``RawPickState`` plus provenance).
 - :class:`PolicyRunner` — batched forward passes returning per-PACK logits, with
   an optional per-sample :class:`Intervention`.
 
@@ -31,18 +31,13 @@ from itertools import islice
 from pathlib import Path
 
 import numpy as np
-from draft_corpus_common import BASIC_LAND_TYPES, WUBRG, ColourResolver
+from draft_corpus_common import BASIC_LAND_TYPES, ColourResolver, ranked_colours
 
 from draft.application.draft_pick_states import RawPickState
-from draft.domain.draft_geometry import DraftGeometry, DraftRecord
-from draft.domain.draft_state import (  # the probes import the token types from here
-    TYPE_PACK,
-    TYPE_PASSED,  # noqa: F401
-    TYPE_POOL,
-    TYPE_TAKEN,  # noqa: F401
-    build_state,
-)
+from draft.domain.draft_geometry import DraftGeometry, DraftRecord, Seat
+from draft.domain.draft_state import TYPE_PACK, TYPE_POOL, DraftState, build_state
 from draft.infrastructure.draft_record_io import read_records
+from price_predictor.domain.value_objects import WUBRG
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 
 # The draft agents the probes compare, by name, and the flag naming each checkpoint.
@@ -124,33 +119,40 @@ class CardTable:
 
     def index(self, name: str) -> int | None:
         """Row of ``name``, loading its ``.npz`` once; ``None`` if it has none."""
-        cached = self._index.get(name, -1)
-        if cached != -1:
-            return cached
+        if name in self._index:
+            return self._index[name]
         emb = self._locator.load_embedding(name)
         if emb is None:
-            self._index[name] = None
             self.missing.add(name)
-            return None
-        if self.dim is None:
-            self.dim = int(emb.shape[0])
-        row = len(self._rows)
-        self._rows.append(np.asarray(emb, dtype=np.float32))
-        self.names.append(name)
+            row = None
+        else:
+            row = self._append(emb, name)
         self._index[name] = row
         return row
 
     def add_vector(self, vec: np.ndarray, name: str = "<synthetic>") -> int:
         """Stage a synthetic card vector (a block mean, an edited card) as a row."""
+        return self._append(vec, name)
+
+    def _append(self, vec: np.ndarray, name: str) -> int:
         if self.dim is None:
             self.dim = int(vec.shape[0])
-        row = len(self._rows)
         self._rows.append(np.asarray(vec, dtype=np.float32))
         self.names.append(name)
-        return row
+        return len(self._rows) - 1
 
     def matrix(self) -> np.ndarray:
         return np.stack(self._rows).astype(np.float32)
+
+
+@dataclass(frozen=True, slots=True)
+class SeatRef:
+    """Which seat of which draft a state belongs to, and who sat there."""
+
+    draft_id: str
+    seat: int
+    label: str
+    set_code: str
 
 
 @dataclass(slots=True)
@@ -174,68 +176,77 @@ class PickSample:
             return -1
 
 
+@dataclass(frozen=True)
+class StateFilter:
+    """Which recorded picks :func:`iter_corpus_states` replays.
+
+    ``labels`` keeps the seats whose agent label is among them (every seat when
+    None); ``limit_drafts`` reads only the corpus's first drafts (all when None);
+    ``clocks`` keeps only those ``(pack, pick)`` pairs that exist in a draft's
+    geometry (every pick when None).
+    """
+
+    labels: Sequence[str] | None = None
+    limit_drafts: int | None = None
+    clocks: Sequence[tuple[int, int]] | None = None
+
+    def keeps(self, seat: Seat) -> bool:
+        return self.labels is None or seat.agent in self.labels
+
+    def clocks_of(self, geo: DraftGeometry) -> list[tuple[int, int]]:
+        """The ``(pack, pick)`` pairs walked in a draft of this geometry."""
+        if self.clocks is None:
+            return [(p, i) for p in range(1, geo.packs + 1) for i in range(1, geo.pack_size + 1)]
+        return [(p, i) for p, i in self.clocks if 1 <= p <= geo.packs and 1 <= i <= geo.pack_size]
+
+
 def iter_corpus_records(path: Path, limit: int | None = None) -> Iterator[DraftRecord]:
     """The first ``limit`` records of a ``drafts.jsonl`` (all when None)."""
     return islice(read_records(path), limit)
 
 
-def _sample_from_state(
-    record: DraftRecord, table: CardTable, seat_idx: int, label: str,
-    set_code: str, state,
-) -> PickSample | None:
-    """Turn a :func:`build_state` ``DraftState`` into a tensorizable sample."""
-    idx: list[int] = []
-    types: list[int] = []
-    packs_ago: list[int] = []
-    pick_ago: list[int] = []
-    pack_names: list[str] = []
-    action_position = -1
-    taken_name = state.pack_actions[state.target_index]
-    for card in state.cards:
-        row = table.index(card.name)
-        if row is None:
-            continue
-        if card.token_type == TYPE_PACK:
-            if card.name == taken_name:
-                action_position = len(idx)
-            pack_names.append(card.name)
-        idx.append(row)
-        types.append(card.token_type)
-        packs_ago.append(card.packs_ago)
-        pick_ago.append(card.pick_ago)
+def _sample_from_state(seat: SeatRef, table: CardTable, state: DraftState) -> PickSample | None:
+    """Turn a :func:`build_state` ``DraftState`` into a tensorizable sample.
+
+    Cards without an embedding are dropped; a state left with no PACK card is
+    None. The action is the last PACK token carrying the taken card's name.
+    """
+    tokens = [(card, row) for card in state.cards if (row := table.index(card.name)) is not None]
+    pack_names = [card.name for card, _ in tokens if card.token_type == TYPE_PACK]
     if not pack_names:
         return None
-    raw = RawPickState(
-        card_idx=np.asarray(idx, dtype=np.int32),
-        type_idx=np.asarray(types, dtype=np.int8),
-        packs_ago=np.asarray(packs_ago, dtype=np.int8),
-        pick_ago=np.asarray(pick_ago, dtype=np.int8),
+    taken_name = state.pack_actions[state.target_index]
+    return PickSample(
+        draft_id=seat.draft_id, seat=seat.seat, label=seat.label,
+        set_code=seat.set_code, state=_raw_state(state, tokens, taken_name),
+        pack_names=pack_names, taken_name=taken_name,
+    )
+
+
+def _raw_state(state: DraftState, tokens: list[tuple], taken_name: str) -> RawPickState:
+    """The embedded ``tokens`` of ``state`` (``(card, row)`` pairs) as arrays."""
+    return RawPickState(
+        card_idx=np.asarray([row for _, row in tokens], dtype=np.int32),
+        type_idx=np.asarray([card.token_type for card, _ in tokens], dtype=np.int8),
+        packs_ago=np.asarray([card.packs_ago for card, _ in tokens], dtype=np.int8),
+        pick_ago=np.asarray([card.pick_ago for card, _ in tokens], dtype=np.int8),
         pack_number=state.pack_number,
         pick_number=state.pick_number,
-        action_position=action_position,
-    )
-    return PickSample(
-        draft_id=record.draft_id, seat=seat_idx, label=label,
-        set_code=set_code, state=raw, pack_names=pack_names,
-        taken_name=taken_name,
+        action_position=max((j for j, (card, _) in enumerate(tokens)
+                             if card.token_type == TYPE_PACK and card.name == taken_name),
+                            default=-1),
     )
 
 
 def iter_corpus_states(
-    path: Path,
-    table: CardTable,
-    *,
-    labels: Sequence[str] | None = None,
-    limit_drafts: int | None = None,
-    require_deck: bool = False,
-    clocks: Sequence[tuple[int, int]] | None = None,
+    path: Path, table: CardTable, states: StateFilter = StateFilter(),
 ) -> Iterator[PickSample]:
-    """Yield every recorded pick of every seat whose agent label is in ``labels``.
+    """Yield every recorded pick ``states`` keeps, draft by draft, seat by seat.
 
-    ``clocks`` restricts the walk to a list of ``(pack, pick)`` pairs. Building a
-    state is the dominant cost of a probe that only wants a few of them, so a
-    probe reading one pick per booster passes that pick rather than filtering 45
-    states per seat afterwards.
+    ``StateFilter.clocks`` restricts the walk to a list of ``(pack, pick)``
+    pairs. Building a state is the dominant cost of a probe that only wants a
+    few of them, so a probe reading one pick per booster passes that pick
+    rather than filtering 45 states per seat afterwards.
 
     States come from :func:`draft.domain.draft_state.build_state`, the full-record
     oracle the live :class:`OnlineDraftStateTracker` is pinned to. That matters:
@@ -245,29 +256,21 @@ def iter_corpus_states(
     the moment it left the pack instead of recomputing it — the two disagree only
     when a card name recurs in a later pack.
     """
-    wanted = set(labels) if labels is not None else None
-    for record in iter_corpus_records(path, limit_drafts):
-        geo = DraftGeometry.from_record(record)
-        set_code = record.boosters[0].set_code if record.boosters else ""
-        for seat_idx, seat in enumerate(record.seats):
-            if wanted is not None and seat.agent not in wanted:
-                continue
-            if require_deck and not seat.deck:
-                continue
-            wanted_clocks = (
-                [(p, i) for p in range(1, geo.packs + 1)
-                 for i in range(1, geo.pack_size + 1)]
-                if clocks is None else
-                [(p, i) for p, i in clocks
-                 if 1 <= p <= geo.packs and 1 <= i <= geo.pack_size]
-            )
-            for p, i in wanted_clocks:
-                state = build_state(record, geo, seat_idx, p, i)
-                sample = _sample_from_state(
-                    record, table, seat_idx, seat.agent, set_code, state,
-                )
-                if sample is not None:
-                    yield sample
+    for record in iter_corpus_records(path, states.limit_drafts):
+        yield from _record_states(record, table, states)
+
+
+def _record_states(record: DraftRecord, table: CardTable,
+                   states: StateFilter) -> Iterator[PickSample]:
+    geo = DraftGeometry.from_record(record)
+    clocks = states.clocks_of(geo)
+    set_code = record.boosters[0].set_code if record.boosters else ""
+    kept = [(i, seat) for i, seat in enumerate(record.seats) if states.keeps(seat)]
+    for seat_idx, seat in kept:
+        ref = SeatRef(record.draft_id, seat_idx, seat.agent, set_code)
+        built = (_sample_from_state(ref, table, build_state(record, geo, seat_idx, p, i))
+                 for p, i in clocks)
+        yield from (sample for sample in built if sample is not None)
 
 
 Intervention = Callable[[PickSample], RawPickState]
@@ -388,6 +391,33 @@ def load_agent(path: Path, device=None):
     return model, model.config
 
 
+# The per-token arrays of a state, in the order the model reads them.
+TOKEN_FIELDS = ("card_idx", "type_idx", "packs_ago", "pick_ago")
+
+
+def _pad_rows(rows: Sequence[np.ndarray], width: int) -> np.ndarray:
+    out = np.zeros((len(rows), width), dtype=np.int64)
+    for i, row in enumerate(rows):
+        out[i, :row.shape[0]] = row
+    return out
+
+
+def pad_batch(states: Sequence[RawPickState]) -> tuple[np.ndarray, ...]:
+    """A batch of states as the model's int64 inputs, padded to its longest state.
+
+    ``(card_idx, type_idx, packs_ago, pick_ago, mask, pack_number, pick_number)``:
+    the four token arrays zero-padded to ``(batch, longest)``, the boolean mask
+    true on each state's own tokens, and the two clock numbers, one per state.
+    """
+    lengths = np.array([int(st.card_idx.shape[0]) for st in states])
+    width = int(lengths.max())
+    tokens = [_pad_rows([getattr(st, field) for st in states], width) for field in TOKEN_FIELDS]
+    mask = np.arange(width)[None, :] < lengths[:, None]
+    pack_number = np.array([st.pack_number for st in states], dtype=np.int64)
+    pick_number = np.array([st.pick_number for st in states], dtype=np.int64)
+    return (*tokens, mask, pack_number, pick_number)
+
+
 class PolicyRunner:
     """Batched policy forward passes over :class:`PickSample` states."""
 
@@ -401,6 +431,11 @@ class PolicyRunner:
         self._device = device or next(model.parameters()).device
         self._batch_size = batch_size
         self._emb: "torch.Tensor | None" = None
+
+    def close(self) -> None:
+        """Drop the model and the staged embeddings, so their memory can go."""
+        self._model = None
+        self._emb = None
 
     def _embedding_matrix(self):
         torch = self._torch
@@ -421,7 +456,7 @@ class PolicyRunner:
         the natural place to ask what the trunk has worked out about the draft:
         a probe fitted on it is reading the model's own state, not its choice.
         """
-        return np.stack(self._run(samples, intervention, want="context"))
+        return np.stack(self._run(samples, intervention, self._contexts))
 
     def logits(
         self,
@@ -429,10 +464,10 @@ class PolicyRunner:
         intervention: Intervention | None = None,
     ) -> list[np.ndarray]:
         """Per-sample PACK logits, in PACK-token order, one array per sample."""
-        return self._run(samples, intervention, want="logits")
+        return self._run(samples, intervention, self._pack_logits)
 
-    def _run(self, samples, intervention, want) -> list[np.ndarray]:
-        """One output per sample, in sample order.
+    def _run(self, samples, intervention, forward) -> list[np.ndarray]:
+        """One output of ``forward`` per sample, in sample order.
 
         A state grows from ~15 tokens at pack 1 pick 1 to a few hundred by pack
         3, and each batch is padded to its longest member, so the batches are
@@ -446,42 +481,26 @@ class PolicyRunner:
         out: list = [None] * len(states)
         for start in range(0, len(order), self._batch_size):
             batch = order[start:start + self._batch_size]
-            for i, result in zip(batch, self._forward([states[i] for i in batch], want)):
+            for i, result in zip(batch, forward([states[i] for i in batch])):
                 out[i] = result
         return out
 
-    def _forward(self, states, want) -> list[np.ndarray]:
-        """One batch of states through the policy: per-state PACK logits, or
-        per-state CONTEXT-token outputs."""
-        torch = self._torch
-        emb = self._embedding_matrix()
-        n_max = max(int(st.card_idx.shape[0]) for st in states)
-        b = len(states)
-        card_idx = np.zeros((b, n_max), dtype=np.int64)
-        type_idx = np.zeros((b, n_max), dtype=np.int64)
-        packs_ago = np.zeros((b, n_max), dtype=np.int64)
-        pick_ago = np.zeros((b, n_max), dtype=np.int64)
-        mask = np.zeros((b, n_max), dtype=bool)
-        pack_no = np.zeros(b, dtype=np.int64)
-        pick_no = np.zeros(b, dtype=np.int64)
-        for i, st in enumerate(states):
-            n = int(st.card_idx.shape[0])
-            card_idx[i, :n] = st.card_idx
-            type_idx[i, :n] = st.type_idx
-            packs_ago[i, :n] = st.packs_ago
-            pick_ago[i, :n] = st.pick_ago
-            mask[i, :n] = True
-            pack_no[i] = st.pack_number
-            pick_no[i] = st.pick_number
+    def _inputs(self, states):
+        """The padded batch on the device: card vectors, then the other inputs."""
+        tensors = [self._torch.from_numpy(a).to(self._device) for a in pad_batch(states)]
+        return self._embedding_matrix()[tensors[0]], tensors[1:]
 
-        dev = self._device
-        t = lambda a: torch.from_numpy(a).to(dev)  # noqa: E731
-        inputs = (t(type_idx), t(packs_ago), t(pick_ago), t(mask), t(pack_no), t(pick_no))
-        with torch.no_grad():
-            card_emb = emb[t(card_idx)]
-            if want == "context":
-                context = self._model.forward_features(card_emb, *inputs)[:, 0, :]
-                return list(context.float().cpu().numpy())
+    def _contexts(self, states) -> list[np.ndarray]:
+        """Per-state CONTEXT-token outputs of the trunk."""
+        with self._torch.no_grad():
+            card_emb, inputs = self._inputs(states)
+            context = self._model.forward_features(card_emb, *inputs)[:, 0, :]
+        return list(context.float().cpu().numpy())
+
+    def _pack_logits(self, states) -> list[np.ndarray]:
+        """Per-state policy logits at the PACK positions."""
+        with self._torch.no_grad():
+            card_emb, inputs = self._inputs(states)
             logits, _ = self._model(card_emb, *inputs)
         logits = logits.float().cpu().numpy()
         return [logits[i, np.flatnonzero(st.type_idx == TYPE_PACK)]
@@ -489,14 +508,18 @@ class PolicyRunner:
 
 
 def iter_runners(table: CardTable, batch_size: int, models: dict[str, Path]):
-    """``(name, runner)`` per checkpoint on disk, one model resident at a time."""
+    """``(name, runner)`` per checkpoint on disk, one model resident at a time.
+
+    Each runner is closed when the loop asks for the next one, before the next
+    checkpoint loads, so a caller must not use a runner past its own iteration.
+    """
     for name, ckpt in models.items():
         if not ckpt.exists():
             print(f"skip {name}: {ckpt} missing")
             continue
-        model, _ = load_agent(ckpt)
-        yield name, PolicyRunner(model, table, batch_size=batch_size)
-        del model
+        runner = PolicyRunner(load_agent(ckpt)[0], table, batch_size=batch_size)
+        yield name, runner
+        runner.close()
 
 
 def argmaxes(logits: Sequence[np.ndarray]) -> np.ndarray:
@@ -524,18 +547,28 @@ def colour_weights(ids: frozenset) -> list[tuple[str, float]]:
     return [(c, 1.0 / len(ids)) for c in ids] if ids else [("C", 1.0)]
 
 
+def colour_split(ids: frozenset) -> np.ndarray:
+    """A card's WUBRG weight vector, a gold card split evenly; zeros if colourless."""
+    split = np.zeros(len(WUBRG))
+    for c in ids:
+        split[WUBRG.index(c)] = 1.0 / len(ids)
+    return split
+
+
+def _summed(splits) -> np.ndarray:
+    """Element-wise sum of WUBRG vectors, added in order (zeros when empty)."""
+    total = np.zeros(len(WUBRG))
+    for split in splits:
+        total += split
+    return total
+
+
 def deck_colour_shares(deck: Sequence[str], colours: ColourResolver) -> tuple[np.ndarray, int]:
     """A deck's WUBRG colour shares over its coloured cards, and how many those
     are; basics and other colourless cards carry no lane."""
-    acc: Counter[str] = Counter()
-    n = 0
-    for name in deck:
-        ids = colours(name)
-        if ids:
-            n += 1
-            for c, w in colour_weights(ids):
-                acc[c] += w
-    return np.array([acc[c] / n if n else 0.0 for c in WUBRG]), n
+    coloured = [ids for ids in map(colours, deck) if ids]
+    total = _summed(map(colour_split, coloured))
+    return (total / len(coloured) if coloured else total), len(coloured)
 
 
 def wg_ur(beta) -> float:
@@ -547,29 +580,18 @@ def wg_ur(beta) -> float:
 def deck_lane(deck: Sequence[str], colours: ColourResolver) -> frozenset:
     """A built deck's top two colours by colour weight, basics excluded.
 
-    Ties are broken by colour letter, like ``draft_corpus_common.top_two_colours``:
-    first-met order would follow frozenset iteration, which string hashing
-    randomizes per process.
+    Ties are broken by colour letter, like ``draft_corpus_common.top_two_colours``
+    (through the same ``ranked_colours``); the two differ in what they weigh: a
+    gold card splits its one card here and counts once per colour there.
     """
-    acc: dict[str, float] = {}
-    for name in deck:
-        if name in BASIC_LAND_TYPES:
-            continue
-        ids = colours(name)
-        for c in ids:
-            acc[c] = acc.get(c, 0.0) + 1.0 / len(ids)
-    return frozenset(c for c, _ in sorted(acc.items(), key=lambda kv: (-kv[1], kv[0]))[:2])
+    total = _summed(colour_split(colours(name)) for name in deck if name not in BASIC_LAND_TYPES)
+    weights = Counter({c: w for c, w in zip(WUBRG, total) if w > 0})
+    return frozenset(c for c, _ in ranked_colours(weights)[:2])
 
 
 def pool_colour_fraction(state: RawPickState, colour_of_row: Sequence[frozenset]) -> np.ndarray:
     """The POOL block's WUBRG colour weight per pool card (colourless cards count
     in the denominator only); zeros for an empty pool."""
     rows = state.card_idx[state.type_idx == TYPE_POOL]
-    frac = np.zeros(len(WUBRG))
-    for r in rows:
-        ids = colour_of_row[r]
-        for c in ids:
-            frac[WUBRG.index(c)] += 1.0 / len(ids)
+    frac = _summed(colour_split(colour_of_row[r]) for r in rows)
     return frac / rows.size if rows.size else frac
-
-

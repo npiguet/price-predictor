@@ -82,8 +82,8 @@ def run(args: argparse.Namespace) -> None:
             if seat.deck:
                 lanes[(rec.draft_id, i)] = deck_lane(seat.deck, colours)
 
-    samples = list(iter_corpus_states(
-        args.corpus, table, labels=["gen4"], limit_drafts=args.limit_drafts))
+    samples = list(iter_corpus_states(args.corpus, table, dpl.StateFilter(
+        labels=["gen4"], limit_drafts=args.limit_drafts)))
     print(f"{len(samples)} states")
 
     centred = {gen: centred_logits(runner.logits(samples))

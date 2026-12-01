@@ -96,8 +96,8 @@ def run(args: argparse.Namespace) -> None:
     colours = ColourResolver(args.cards_path)
 
     base_samples = [
-        s for s in iter_corpus_states(
-            args.corpus, table, labels=["gen4"], limit_drafts=args.limit_drafts)
+        s for s in iter_corpus_states(args.corpus, table, dpl.StateFilter(
+            labels=["gen4"], limit_drafts=args.limit_drafts))
         if int((s.state.type_idx == TYPE_POOL).sum()) >= args.max_dose + 2
         and len(s.pack_names) >= 4
     ]

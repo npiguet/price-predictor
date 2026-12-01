@@ -51,8 +51,6 @@ from draft_corpus_common import ColourResolver
 from draft_probes import probe_lib as dpl
 from draft_probes.d2_pickorder import card_scalars, p1p1_samples, static_agreement
 from draft_probes.probe_lib import (
-    TYPE_POOL,
-    TYPE_TAKEN,
     CardTable,
     argmaxes,
     centred,
@@ -60,6 +58,8 @@ from draft_probes.probe_lib import (
     iter_runners,
     mean_substitute,
 )
+
+from draft.domain.draft_state import TYPE_POOL, TYPE_TAKEN
 
 # subject -> (its agent, yardstick margin over gen-1, cumulative learner picks).
 # Margins and per-generation pick counts are from
@@ -102,8 +102,8 @@ def run(args: argparse.Namespace) -> None:
     print(f"graders: human {len(human)}, v_swap {len(vswap)}")
 
     p1p1 = p1p1_samples(args.corpus, table, args.limit_drafts)
-    states = list(iter_corpus_states(args.corpus, table, labels=["gen4"],
-                                     limit_drafts=args.state_drafts))
+    states = list(iter_corpus_states(args.corpus, table, dpl.StateFilter(
+        labels=["gen4"], limit_drafts=args.state_drafts)))
     print(f"{len(p1p1)} opening boosters, {len(states)} full states")
 
     mean_row = table.add_vector(table.matrix().mean(0), "<corpus-mean>")

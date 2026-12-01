@@ -47,10 +47,6 @@ from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import js_distance, softmax
 from draft_probes import probe_lib as dpl
 from draft_probes.probe_lib import (
-    TYPE_PACK,
-    TYPE_PASSED,
-    TYPE_POOL,
-    TYPE_TAKEN,
     CardTable,
     PickSample,
     argmaxes,
@@ -62,6 +58,8 @@ from draft_probes.probe_lib import (
     set_context,
     zero_recency,
 )
+
+from draft.domain.draft_state import TYPE_PACK, TYPE_PASSED, TYPE_POOL, TYPE_TAKEN
 
 BLOCKS = {"POOL": TYPE_POOL, "PASSED": TYPE_PASSED, "TAKEN": TYPE_TAKEN}
 
@@ -124,8 +122,8 @@ def main() -> int | None:
 def run(args: argparse.Namespace) -> None:
     models = dpl.agents(args)
     table = CardTable(args.cards_path)
-    samples = list(iter_corpus_states(
-        args.corpus, table, labels=[args.seat_label], limit_drafts=args.limit_drafts))
+    samples = list(iter_corpus_states(args.corpus, table, dpl.StateFilter(
+        labels=[args.seat_label], limit_drafts=args.limit_drafts)))
     mat = table.matrix()
     mean_row = table.add_vector(mat.mean(0), "<corpus-mean>")
 
