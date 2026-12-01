@@ -502,13 +502,13 @@ def print_terms(res: dict, title: str) -> None:
     print_table(["term", "beta", "se", "t", ""], terms_rows(res), "lrrrl")
 
 
-def report(a1: dict, a2: dict, a3: dict) -> None:
+def report(a1: dict, a2: dict, a3: dict, n_corpora: int) -> None:
     line = "=" * 78
     print(line)
     print("D5 - corpus probes: seating geometry, build-around traps, step size")
     print(line)
     if a1:
-        report_a1(a1)
+        report_a1(a1, n_corpora)
     if a2:
         report_a2(a2)
     if a3:
@@ -516,9 +516,9 @@ def report(a1: dict, a2: dict, a3: dict) -> None:
     print("\n" + line)
 
 
-def report_a1(a1: dict) -> None:
+def report_a1(a1: dict, n_corpora: int) -> None:
     print("\n[A1] THE GEOMETRY THE MODEL CANNOT SEE")
-    print(f"  pooled over 4 yardstick corpora: {a1['n_all_seats']} seats, "
+    print(f"  pooled over {n_corpora} yardstick corpora: {a1['n_all_seats']} seats, "
           f"{a1['n_gen4_seats']} of them gen-4")
     m = a1["gen4_mean_loo"]
     print(f"  gen-4 mean pod-relative deck_score: {fmt_pm(m['mean'], m['se'])}")
@@ -722,7 +722,7 @@ def run(args: argparse.Namespace) -> None:
     write_json(out_json, blob)
     written = write_csvs(args.out_dir, a1, a2, a3)
 
-    report(a1, a2, a3)
+    report(a1, a2, a3, len(runs))
     print(f"wrote {out_json}")
     for p in written:
         print(f"wrote {p}")
