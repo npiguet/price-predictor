@@ -49,6 +49,7 @@ from __future__ import annotations
 import argparse
 import sys
 from collections import Counter
+from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -64,6 +65,10 @@ from scorer_probes.forge_rankings import (
 
 OUT_NAME = "forge_hints.csv"
 SMOKE_OUT_NAME = "forge_hints_smoke.csv"
+SMOKE_LIMIT = 2000
+# The CSV's column contract: d3/d5/d6/d9 and the encoder probes read these.
+COLUMNS = ["name", "ai_remove_deck", "ai_remove_deck_kind", "draft_rank",
+           "draft_rank_best", "draft_rank_n_sets", "mv", "is_creature"]
 
 
 def cardsfolder(forge_res: Path) -> Path:
@@ -97,58 +102,75 @@ def parse_mana_cost(cost: str) -> float | None:
     return total
 
 
+def first(current: str | None, value: str) -> str:
+    """A field a script gives once: its first line wins."""
+    return value.strip() if current is None else current
+
+
+@dataclass
+class ScriptLines:
+    """What one card script says: its face names, its first ``ManaCost:`` and
+    ``Types:`` lines, and the ``RemoveDeck`` kinds of its ``AI:`` lines."""
+
+    names: list[str] = field(default_factory=list)
+    mana: str | None = None
+    types: str | None = None
+    kinds: list[str] = field(default_factory=list)
+
+    def read(self, line: str, stats: Counter) -> None:
+        if line.startswith("Name:"):
+            self.names.append(line[5:].strip())
+        elif line.startswith("ManaCost:"):
+            self.mana = first(self.mana, line[9:])
+        elif line.startswith("Types:"):
+            self.types = first(self.types, line[6:])
+        elif line.startswith("AI:"):
+            self.read_ai(line[3:].strip(), stats)
+
+    def read_ai(self, body: str, stats: Counter) -> None:
+        """e.g. ``RemoveDeck:All``; DeckHas/DeckHints are separate keys and
+        deliberately ignored."""
+        self.kinds.extend(kind for kind in REMOVE_KINDS if body == f"RemoveDeck:{kind}")
+        stats[f"ai_line:{body}"] += 1
+
+    def record(self) -> dict:
+        return {
+            "primary": self.names[0],
+            "faces": self.names,
+            "kind": self.kinds[0] if self.kinds else "",
+            "mv": parse_mana_cost(self.mana or ""),
+            "is_creature": int("creature" in (self.types or "").lower()),
+        }
+
+
+def parse_script(path: Path, stats: Counter) -> dict | None:
+    """One script's record; None when it is unreadable or names no card."""
+    lines = ScriptLines()
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                lines.read(line.rstrip("\n").rstrip("\r"), stats)
+    except OSError:
+        stats["unreadable"] += 1
+        return None
+    stats["files_parsed"] += 1
+    if not lines.names:
+        stats["no_name_line"] += 1
+        return None
+    if lines.kinds:
+        stats["scripts_with_removedeck"] += 1
+        stats[f"removedeck_{lines.kinds[0]}"] += 1
+    return lines.record()
+
+
 def scan_card_scripts(folder: Path, limit: int | None = None) -> tuple[list[dict], Counter]:
     """Parse every card script; one record per script file."""
     stats: Counter = Counter()
-    records: list[dict] = []
     paths = sorted(folder.rglob("*.txt"))
     stats["files_found"] = len(paths)
     if limit:
         paths = paths[:limit]
-
-    for path in paths:
-        names: list[str] = []
-        mana: str | None = None
-        types: str | None = None
-        kinds: list[str] = []
-        try:
-            with open(path, encoding="utf-8", errors="replace") as f:
-                for line in f:
-                    line = line.rstrip("\n").rstrip("\r")
-                    if line.startswith("Name:"):
-                        names.append(line[5:].strip())
-                    elif line.startswith("ManaCost:") and mana is None:
-                        mana = line[9:].strip()
-                    elif line.startswith("Types:") and types is None:
-                        types = line[6:].strip()
-                    elif line.startswith("AI:"):
-                        # e.g. "AI:RemoveDeck:All"; DeckHas/DeckHints are
-                        # separate keys and deliberately ignored.
-                        body = line[3:]
-                        for kind in REMOVE_KINDS:
-                            if body.strip() == f"RemoveDeck:{kind}":
-                                kinds.append(kind)
-                        stats[f"ai_line:{body.strip()}"] += 1
-        except OSError:
-            stats["unreadable"] += 1
-            continue
-
-        stats["files_parsed"] += 1
-        if not names:
-            stats["no_name_line"] += 1
-            continue
-        if kinds:
-            stats["scripts_with_removedeck"] += 1
-            stats[f"removedeck_{kinds[0]}"] += 1
-
-        rec = {
-            "primary": names[0],
-            "faces": names,
-            "kind": kinds[0] if kinds else "",
-            "mv": parse_mana_cost(mana or ""),
-            "is_creature": int("creature" in (types or "").lower()),
-        }
-        records.append(rec)
+    records = [rec for path in paths if (rec := parse_script(path, stats)) is not None]
     return records, stats
 
 
@@ -198,13 +220,13 @@ def main() -> int | None:
     ap.add_argument("--limit", type=int, default=None,
                     help="max card scripts to scan (default: all)")
     ap.add_argument("--smoke", action="store_true",
-                    help="scan 2000 scripts, write forge_hints_smoke.csv")
+                    help=f"scan {SMOKE_LIMIT} scripts, write {SMOKE_OUT_NAME}")
     args = ap.parse_args()
     return run_probe(args, lambda: run(args), __file__)
 
 
 def run(args: argparse.Namespace) -> None:
-    limit = args.limit if args.limit is not None else (2000 if args.smoke else None)
+    limit = args.limit if args.limit is not None else (SMOKE_LIMIT if args.smoke else None)
     out = args.out or args.out_dir / (SMOKE_OUT_NAME if args.smoke else OUT_NAME)
     out.parent.mkdir(parents=True, exist_ok=True)
 
@@ -225,27 +247,28 @@ def run(args: argparse.Namespace) -> None:
           + f"; {cstats['no_name_line']} with no Name: line")
 
     rows, bstats = build_rows(records, ranks)
-    write_csv(out, rows, [
-        "name", "ai_remove_deck", "ai_remove_deck_kind", "draft_rank",
-        "draft_rank_best", "draft_rank_n_sets", "mv", "is_creature"])
+    write_csv(out, rows, COLUMNS)
+    print_summary(out, rows, bstats)
 
+
+def share(n: int, rows: list[dict]) -> str:
+    return f"{n} ({100 * n / max(len(rows), 1):.1f}%)"
+
+
+def print_summary(out: Path, rows: list[dict], bstats: Counter) -> None:
     n_rem = sum(r["ai_remove_deck"] for r in rows)
     n_rank = sum(1 for r in rows if r["draft_rank"] != "")
-    n_creat = sum(r["is_creature"] for r in rows)
     print(f"\nwrote {out}  ({len(rows)} rows)")
-    print(f"  ai_remove_deck=1        : {n_rem} "
-          f"({100 * n_rem / max(len(rows), 1):.1f}%)")
+    print(f"  ai_remove_deck=1        : {share(n_rem, rows)}")
     for kind in REMOVE_KINDS:
         n = sum(1 for r in rows if r["ai_remove_deck_kind"] == kind)
         print(f"    RemoveDeck:{kind:<13}: {n}")
-    print(f"  draft_rank present      : {n_rank} "
-          f"({100 * n_rank / max(len(rows), 1):.1f}%)")
-    print(f"  is_creature=1           : {n_creat}")
+    print(f"  draft_rank present      : {share(n_rank, rows)}")
+    print(f"  is_creature=1           : {sum(r['is_creature'] for r in rows)}")
     print(f"  mv present              : {sum(1 for r in rows if r['mv'] != '')}")
     print(f"  joined 'A // B' rows    : {bstats['joined_face_rows']}")
     print(f"  ranking names with no card script: "
           f"{bstats['ranking_names_unmatched']}")
-
     both = [r for r in rows if r["ai_remove_deck"] and r["draft_rank"] != ""]
     print(f"  ranked AND blacklisted  : {len(both)}")
 
