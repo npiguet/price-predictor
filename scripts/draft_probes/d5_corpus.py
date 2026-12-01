@@ -57,7 +57,6 @@ from __future__ import annotations
 import argparse
 import csv
 import math
-import re
 import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass
@@ -76,6 +75,7 @@ from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import cluster_mean_se, ols_cluster
 
 from draft.application.draft_training_common import leave_one_out_rewards
+from draft.application.online_round_log import parse_round_log
 from draft.domain.draft_geometry import DraftGeometry
 from draft.infrastructure.draft_record_io import read_records
 
@@ -395,60 +395,14 @@ def analysis2(rows: list[SeatRow], stats: dict[str, PickStats]) -> dict:
     return {"per_agent": per_agent, "by_flagged_count": by_bucket, "contrasts": diffs}
 
 
-_ROUND = re.compile(r"^\[[^\]]+\]\s+round (\d+) \|")
-_REWARD = re.compile(
-    r"reward\s+: learner seats=(\d+) R mean=([-+][\d.]+) std=([\d.]+) \| "
-    r"A std=([\d.]+) \|A\|<0\.1=([\d.]+)% \|A\|>0\.5=([\d.]+)% max\|A\|=([\d.]+)")
-_EXPLORE = re.compile(
-    r"explore\s+: H=([\d.]+) ppl=([\d.]+) off-argmax=([\d.]+)%")
-_MOVE = re.compile(
-    r"movement\s+: mean logpi=([-+][\d.]+) policy_loss=([-+][\d.]+) "
-    r"grad_norm=([\d.]+) KL\(prev\|\|new\)=([\d.]+) KL\(init\|\|new\)=([\d.]+) "
-    r"lr=([\d.eE+-]+)")
-_PROGRESS = re.compile(r"progress\s+: anchor margin=([-+][\d.]+).*window=(\d+) drafts")
-_BEST = re.compile(r"best anchor margin: ([-+][\d.]+) at round (\d+)")
-
-
 def parse_log(path: Path) -> tuple[list[dict], dict]:
-    """Parse one online-GRPO training log into per-round dicts.
-
-    Rounds are keyed by round number and the **first** occurrence wins: at least
-    one of these logs has a hand-written annotation at the bottom that re-quotes
-    two earlier rounds verbatim, and those must not become duplicate rows.
-    """
-    seen: dict[int, dict] = {}
-    cur: dict | None = None
+    """One online-GRPO training log as ``(per-round dicts, meta)``
+    (``draft.application.online_round_log``: the first block of a round wins)."""
+    log = parse_round_log(path.read_text(encoding="utf-8", errors="replace").splitlines())
     meta: dict = {"path": str(path)}
-    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-        m = _ROUND.search(line)
-        if m:
-            rnd = int(m.group(1))
-            cur = None if rnd in seen else {"round": rnd}
-            if cur is not None:
-                seen[rnd] = cur
-            continue
-        if (m := _BEST.search(line)):
-            meta.setdefault("best_margin", float(m.group(1)))
-            meta.setdefault("best_round", int(m.group(2)))
-            continue
-        if cur is None:
-            continue
-        if (m := _REWARD.search(line)):
-            cur.update(seats=int(m.group(1)), r_mean=float(m.group(2)),
-                       r_std=float(m.group(3)), a_std=float(m.group(4)),
-                       a_near0=float(m.group(5)) / 100, a_big=float(m.group(6)) / 100,
-                       a_max=float(m.group(7)))
-        elif (m := _EXPLORE.search(line)):
-            cur.update(entropy=float(m.group(1)), ppl=float(m.group(2)),
-                       off_argmax=float(m.group(3)) / 100)
-        elif (m := _MOVE.search(line)):
-            cur.update(mean_logpi=float(m.group(1)), policy_loss=float(m.group(2)),
-                       grad_norm=float(m.group(3)), kl_step=float(m.group(4)),
-                       kl_init=float(m.group(5)), lr=float(m.group(6)))
-        elif (m := _PROGRESS.search(line)):
-            cur.update(margin=float(m.group(1)), window=int(m.group(2)))
-    rounds = [seen[r] for r in sorted(seen) if "kl_step" in seen[r]]
-    return rounds, meta
+    if log.best_margin is not None:
+        meta.update(best_margin=log.best_margin, best_round=log.best_round)
+    return log.rounds, meta
 
 
 def analysis3(runs: list[Run]) -> dict:
