@@ -95,14 +95,19 @@ def _pt_asymmetry(paths: pl.EncoderPaths, C: cc.CardCorpus, rng: np.random.Gener
     return out
 
 
+def _plain_cost(cost: str) -> bool:
+    """No cost, or a plain one (``cc.parse_cost``) whose generic is one digit."""
+    parsed = cc.parse_cost(cost)
+    return cost == "" or (parsed is not None and parsed[0] <= 9)
+
+
 def _sweeps(paths: pl.EncoderPaths,
             j: pd.DataFrame, C: cc.CardCorpus, rng: np.random.Generator) -> dict:
     """(ii) the N/N integer sweep and (iii) the generic-cost sweep, on the same
     fixed vanilla bodies."""
     cost = np.array(C.cost)
     bodies = cc.sample_rows(C.is_creature & C.literal_pt & (C.n_abilities == 0)
-                            & np.array([bool(re.fullmatch(r"(\{\d\})?(\{[WUBRG]\})*", c))
-                                        for c in cost]), 40, rng)
+                            & np.array([_plain_cost(c) for c in cost]), 40, rng)
     print(f"[sweeps] {len(bodies)} vanilla bodies: "
           f"{list(j.loc[bodies, 'name'][:8])}", flush=True)
 

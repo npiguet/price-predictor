@@ -24,6 +24,8 @@ from typing import Sequence
 import numpy as np
 import pandas as pd
 
+from price_predictor.domain.value_objects import mana_cost_symbols
+
 ABILITY_PREFIXES = ("static:", "spell[", "activated[", "triggered", "replacement")
 
 TYPE_WORDS = frozenset({
@@ -55,7 +57,6 @@ TRIBES = [
 ]
 
 PT_RE = re.compile(r"^power toughness:\s*(-?\d+)/(-?\d+)\s*$")
-COST_RE = re.compile(r"^(?:\{(\d+)\})?((?:\{[WUBRG]\})*)$")
 
 
 def lines(text: str) -> list[str]:
@@ -154,11 +155,16 @@ def sole_tribe(text: str) -> tuple[int, str] | None:
 
 
 def parse_cost(cost: str) -> tuple[int, str] | None:
-    """``(generic, pips)`` for a plain generic+coloured-pips cost, else None."""
-    m = COST_RE.match(cost)
-    if not m or (not m.group(1) and not m.group(2)):
+    """``(generic, pips)`` for a plain cost (one optional generic symbol first,
+    then single-colour pips, nothing else), else None: ``{2}{W}{U}`` is
+    ``(2, "{W}{U}")``."""
+    symbols = mana_cost_symbols(cost)
+    if not symbols or "".join(f"{{{s}}}" for s in symbols) != cost:
         return None
-    return int(m.group(1) or 0), m.group(2) or ""
+    generic = int(symbols.pop(0)) if symbols[0].isdigit() else 0
+    if not all(s in ("W", "U", "B", "R", "G") for s in symbols):
+        return None
+    return generic, "".join(f"{{{s}}}" for s in symbols)
 
 
 def fmt_cost(k: int, pips: str) -> str:

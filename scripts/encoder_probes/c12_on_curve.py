@@ -21,7 +21,6 @@ Scornful Egotist, Bayou Groff).
 from __future__ import annotations
 
 import argparse
-import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -74,7 +73,7 @@ def run(args: argparse.Namespace) -> None:
     elig = cc.sample_rows(strict_vanilla & np.array([p is not None and p[1] != ""
                                                      for p in parsed]),
                           N_BASES, np.random.default_rng(SEED))
-    pip = [re.match(r"\{([WUBRG])\}", parsed[r][1]).group(1) for r in elig]
+    pip = [parsed[r][1][1] for r in elig]  # the first pip's colour: "{W}..." -> "W"
     print(f"{len(elig)} vanilla bases: {list(j.loc[elig, 'name'][:8])}",
           flush=True)
 
