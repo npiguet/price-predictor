@@ -58,18 +58,22 @@ from collections import Counter
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import NamedTuple
 
 from _lib.markdown import banner
+from _lib.rates import Rate
 from draft_corpus_common import (
+    PREFIX_AGENTS,
+    ModelPaths,
+    ScoringKit,
     iter_prefix_records,
-    load_labeler_and_scorer,
+    load_scoring_kit,
     prefix_curves,
     read_prefix_scores,
     read_records,
 )
 
-DECK = 23           # NONLAND_DECK_SIZE: at and above this the builder must choose
-AGENTS = ("forge-full", "gen1", "gen3", "gen4")
+from sealed.domain.greedy_deck_builder import NONLAND_DECK_SIZE as DECK  # the builder chooses
 
 
 def _hms(seconds: float) -> str:
@@ -87,22 +91,38 @@ def load_raw(path: Path, want: str = "greedy") -> set[tuple[str, int, int]]:
     for r in iter_prefix_records(path):
         done.add((r["draft_id"], r["seat"], r["n_picks"]))
         methods.add(r.get("build_method", "picker"))
-    if len(methods) > 1:
-        raise SystemExit(f"{path} mixes builders {sorted(methods)}; scores are not comparable")
-    if methods and want not in methods:
-        raise SystemExit(
-            f"{path} was built with {methods.pop()!r} but --build-method is {want!r}. "
-            "Delete the file or pass the matching builder; the two are not comparable.")
+    _check_same_builder(methods, want, path)
     return done
 
 
-def _seat_jobs(record, geo, index: int, done: set[tuple[str, int, int]]) -> Iterator[tuple]:
+def _check_same_builder(methods: set[str], want: str, path: Path) -> None:
+    """Refuse a file scored by more than one builder, or by another than ``want``."""
+    if len(methods) > 1:
+        raise SystemExit(f"{path} mixes builders {sorted(methods)}; scores are not comparable")
+    if methods and want not in methods:
+        (found,) = methods
+        raise SystemExit(
+            f"{path} was built with {found!r} but --build-method is {want!r}. "
+            "Delete the file or pass the matching builder; the two are not comparable.")
+
+
+class PrefixJob(NamedTuple):
+    """One prefix of one seat's pool, to be scored."""
+
+    draft_id: str
+    seat: int
+    agent: str
+    n_picks: int
+    pool: list[str]
+
+
+def _seat_jobs(record, geo, index: int, done: set[tuple[str, int, int]]) -> Iterator[PrefixJob]:
     """The not-yet-scored prefixes of one seat's pool, shortest first."""
     pool = geo.drafted_pool(record, index)
     agent = record.seats[index].agent
     for t in range(1, len(pool) + 1):
         if (record.draft_id, index, t) not in done:
-            yield (record.draft_id, index, agent, t, pool[:t])
+            yield PrefixJob(record.draft_id, index, agent, t, pool[:t])
 
 
 def _pending_jobs(corpus: Path, done: set[tuple[str, int, int]]) -> tuple[list, list]:
@@ -111,7 +131,7 @@ def _pending_jobs(corpus: Path, done: set[tuple[str, int, int]]) -> tuple[list, 
     for record, geo in read_records(corpus):
         for i in range(len(record.seats)):
             for job in _seat_jobs(record, geo, i, done):
-                (late if job[3] >= DECK else early).append(job)
+                (late if job.n_picks >= DECK else early).append(job)
     return early, late
 
 
@@ -127,19 +147,31 @@ def _announce_pending(done: set[tuple[str, int, int]], early: list, late: list) 
 
 
 @dataclass(frozen=True)
+class ScoreSettings:
+    """How a scoring run builds and scores: the builder, the two batch sizes, the
+    builder's seed and the seconds between progress lines."""
+
+    build_method: str
+    batch: int
+    score_batch: int
+    seed: int
+    progress_every: float
+
+
+@dataclass(frozen=True)
 class Phase:
     """One scoring phase: its jobs, the batch size and how a chunk of jobs is scored."""
 
     label: str
-    jobs: list
+    jobs: list[PrefixJob]
     batch: int
-    score: Callable[[list], list[float]]
+    score: Callable[[list[PrefixJob]], list[float]]
 
 
-def _write_chunk(out, build_method: str, chunk: list, scores: list[float]) -> None:
-    for (draft_id, seat, agent, t, _), score in zip(chunk, scores):
-        out.write(json.dumps({"draft_id": draft_id, "seat": seat, "agent": agent,
-                              "n_picks": t, "deck_score": score,
+def _write_chunk(out, build_method: str, chunk: list[PrefixJob], scores: list[float]) -> None:
+    for job, score in zip(chunk, scores):
+        out.write(json.dumps({"draft_id": job.draft_id, "seat": job.seat, "agent": job.agent,
+                              "n_picks": job.n_picks, "deck_score": score,
                               "build_method": build_method}) + "\n")
     out.flush()          # a kill mid-run costs one batch, not the run
 
@@ -147,11 +179,11 @@ def _write_chunk(out, build_method: str, chunk: list, scores: list[float]) -> No
 def _progress_line(label: str, n: int, total: int, elapsed: float) -> str:
     rate = n / max(elapsed, 1e-9)
     eta = (total - n) / rate if rate else 0.0
-    return (f"  {label} {n}/{total} ({100 * n / total:.1f} %)  "
+    return (f"  {label} {n}/{total} ({Rate(n, total).percent(sign=' %')})  "
             f"{rate:.1f}/s  elapsed {_hms(elapsed)}  eta {_hms(eta)}")
 
 
-def _run_phase(phase: Phase, out, args) -> None:
+def _run_phase(phase: Phase, out, settings: ScoreSettings) -> None:
     jobs = phase.jobs
     if not jobs:
         return
@@ -160,18 +192,34 @@ def _run_phase(phase: Phase, out, args) -> None:
     phase_start = last_tick = time.time()
     for s in range(0, len(jobs), phase.batch):
         chunk = jobs[s:s + phase.batch]
-        _write_chunk(out, args.build_method, chunk, phase.score(chunk))
+        _write_chunk(out, settings.build_method, chunk, phase.score(chunk))
         n = s + len(chunk)
         now = time.time()
-        if now - last_tick >= args.progress_every or n == len(jobs):
+        if now - last_tick >= settings.progress_every or n == len(jobs):
             last_tick = now
             print(_progress_line(phase.label, n, len(jobs), now - phase_start), flush=True)
 
 
-def build_missing(corpus: Path, raw_path: Path, args) -> None:
-    from sealed.application.evaluate_scorer import score_decks
+@dataclass(frozen=True)
+class PoolScorer:
+    """Scores a chunk of prefixes: directly below deck size, through the
+    builder at and above it."""
 
-    done = load_raw(raw_path, args.build_method)
+    kit: ScoringKit
+
+    def direct(self, chunk: list[PrefixJob]) -> list[float]:
+        from sealed.application.evaluate_scorer import score_decks
+
+        return score_decks(self.kit.scorer, [job.pool for job in chunk], self.kit.locator)
+
+    def built(self, chunk: list[PrefixJob]) -> list[float]:
+        pools = [job.pool for job in chunk]
+        return [sc for _, sc in self.kit.labeler.build_and_score_many(pools)]
+
+
+def build_missing(corpus: Path, raw_path: Path, settings: ScoreSettings,
+                  models: ModelPaths) -> None:
+    done = load_raw(raw_path, settings.build_method)
     early, late = _pending_jobs(corpus, done)
     _announce_pending(done, early, late)
     if not early and not late:
@@ -182,24 +230,13 @@ def build_missing(corpus: Path, raw_path: Path, args) -> None:
     # random.Random(seed) instance, so the corpora were built unseeded and their
     # deck_scores are not reproducible. Seeding here makes THIS run repeatable; it
     # does not recover the corpora's exact values, only the same distribution.
-    random.seed(args.seed)
+    random.seed(settings.seed)
 
-    labeler, scorer, locator = load_labeler_and_scorer(
-        args.cards_path, args.scorer, args.picker, args.build_method)
+    scorer = PoolScorer(load_scoring_kit(models, settings.build_method))
     raw_path.parent.mkdir(parents=True, exist_ok=True)
-
-    def pools_of(chunk: list) -> list:
-        return [p for *_, p in chunk]
-
-    def score_direct(chunk: list) -> list[float]:
-        return score_decks(scorer, pools_of(chunk), locator)
-
-    def score_built(chunk: list) -> list[float]:
-        return [sc for _, sc in labeler.build_and_score_many(pools_of(chunk))]
-
     with raw_path.open("a", encoding="utf-8") as out:
-        _run_phase(Phase("direct", early, args.score_batch, score_direct), out, args)
-        _run_phase(Phase("build", late, args.batch, score_built), out, args)
+        _run_phase(Phase("direct", early, settings.score_batch, scorer.direct), out, settings)
+        _run_phase(Phase("build", late, settings.batch, scorer.built), out, settings)
 
 
 @dataclass(frozen=True)
@@ -248,7 +285,7 @@ def _print_beyond(curves: Curves, lengths: Counter, n_seats: int, cap: int) -> N
         return
     print("")
     print(f"Picks past {cap} exist only for {beyond} of {n_seats} seats "
-          f"({100 * beyond / n_seats:.1f} %), drafted from sets with more or larger")
+          f"({Rate(beyond, n_seats).percent(sign=' %')}), drafted from sets with more or larger")
     print("packs. Levels and gaps below are a different population from the table above,")
     print("not a continuation of it: the jump at the boundary is the sample changing.")
     print("Only the added column stays within-seat and comparable.")
@@ -278,7 +315,8 @@ def _print_marginal(curves: Curves, cap: int) -> None:
         pos = [x for x in allv if x > 0]
         if not allv:
             continue
-        print(f"  {a:<12} mean {st.fmean(allv):+.4f}  improves {100*len(pos)/len(allv):.0f}% "
+        print(f"  {a:<12} mean {st.fmean(allv):+.4f}  "
+              f"improves {Rate(len(pos), len(allv)).percent('.0f')} "
               f"of the time by {st.fmean(pos):+.3f} when it does  n={len(allv)}")
 
 
@@ -286,7 +324,8 @@ def report(raw_paths: list[Path], title: str, cap: int | None) -> None:
     rows, agent_of = read_prefix_scores(raw_paths)
     level, delta = prefix_curves(rows, agent_of)
 
-    present = [a for a in AGENTS if any(level[(a, t)] for t in range(1, 200))]
+    seen = {a for a, _t in level}
+    present = [a for a in PREFIX_AGENTS if a in seen]
     refs = [a for a in present if a != "gen4"]
     lengths = Counter(max(by_t) for by_t in rows.values())
     modal = lengths.most_common(1)[0][0]
@@ -332,7 +371,10 @@ def main() -> None:
     if not args.report_only:
         if args.drafts is None:
             ap.error("--drafts is required unless --report-only is given")
-        build_missing(args.drafts, args.raw[0], args)
+        settings = ScoreSettings(args.build_method, args.batch, args.score_batch, args.seed,
+                                 args.progress_every)
+        build_missing(args.drafts, args.raw[0], settings,
+                      ModelPaths(args.cards_path, args.scorer, args.picker))
     report(args.raw, args.title, args.max_picks)
 
 

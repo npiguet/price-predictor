@@ -45,9 +45,11 @@ import argparse
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
+from enum import StrEnum
 from pathlib import Path
 
 from _lib.markdown import md_table
+from _lib.rates import Rate
 
 from effects.domain.damage_step_keywords import KeywordResolver
 from effects.domain.records import PlayabilitySubkind, RecordKind
@@ -56,13 +58,39 @@ from effects.infrastructure.sidecar_io import SidecarCache
 
 STRIKES_FIRST = {"first_strike", "double_strike"}
 
+
+class AttackClass(StrEnum):
+    """The worst block a legal attacker faces."""
+
+    NO_BLOCKER = "no blocker"
+    SURVIVES = "only blockers it survives"
+    ORDINARY_FREE_KILL = "ordinary blocker kills it and survives"
+    ORDINARY_TRADE = "ordinary blocker trades with it"
+    INDESTRUCTIBLE_KILLS = "indestructible blocker kills it"
+    DEATHTOUCH_DECIDES = "deathtouch blocker kills it (survives it otherwise)"
+    DEATHTOUCH_KILLS = "deathtouch blocker kills it (dies anyway)"
+
+
+class BlockClass(StrEnum):
+    """What a legal block would do, and whether the attacker's keyword turns it."""
+
+    DEATHTOUCH_TRADE = "trade, only because the attacker has deathtouch"
+    DEATHTOUCH_CHUMP = "chump, only because the attacker has deathtouch"
+    INDESTRUCTIBLE_BLOCKER_DIES = "blocker dies, attacker saved by indestructible"
+    INDESTRUCTIBLE_NOBODY_DIES = "nobody dies, attacker saved by indestructible"
+    TRADE = "ordinary trade"
+    FREE_KILL = "ordinary free kill for the blocker"
+    CHUMP = "ordinary chump block"
+    NOBODY_DIES = "ordinary, nobody dies"
+
+
 #: What a block does when neither side's keyword turns it, by
 #: (the blocker kills the attacker, the attacker kills the blocker).
 _ORDINARY_BLOCKS = {
-    (True, True): "ordinary trade",
-    (True, False): "ordinary free kill for the blocker",
-    (False, True): "ordinary chump block",
-    (False, False): "ordinary, nobody dies",
+    (True, True): BlockClass.TRADE,
+    (True, False): BlockClass.FREE_KILL,
+    (False, True): BlockClass.CHUMP,
+    (False, False): BlockClass.NOBODY_DIES,
 }
 
 
@@ -77,52 +105,49 @@ def _kills(hitter, hit, kw_hitter, kw_hit) -> bool:
     return "deathtouch" in kw_hitter or hitter.power >= hit.remaining_toughness
 
 
-def attack_class(attacker, blockers, kw) -> str:
-    """The worst block ``attacker`` faces, as one label."""
+def attack_class(attacker, blockers, kw) -> AttackClass:
+    """The worst block ``attacker`` faces."""
     if not blockers:
-        return "no blocker"
+        return AttackClass.NO_BLOCKER
     ka = kw(attacker)
     killers = [b for b in blockers if _kills(b, attacker, kw(b), ka)]
     if not killers:
-        return "only blockers it survives"
+        return AttackClass.SURVIVES
     ordinary = [b for b in killers if not ({"deathtouch", "indestructible"} & kw(b))]
     if ordinary:
         return _ordinary_attack_class(attacker, ordinary, ka, kw)
     return _keyword_attack_class(attacker, killers, kw)
 
 
-def _ordinary_attack_class(attacker, ordinary, ka, kw) -> str:
+def _ordinary_attack_class(attacker, ordinary, ka, kw) -> AttackClass:
     """The worst block when keyword-less creatures can kill ``attacker``."""
     if any(not _kills(attacker, b, ka, kw(b)) for b in ordinary):
-        return "ordinary blocker kills it and survives"
-    return "ordinary blocker trades with it"
+        return AttackClass.ORDINARY_FREE_KILL
+    return AttackClass.ORDINARY_TRADE
 
 
-def _keyword_attack_class(attacker, killers, kw) -> str:
+def _keyword_attack_class(attacker, killers, kw) -> AttackClass:
     """The worst block when only deathtouch or indestructible creatures kill it."""
     if any("indestructible" in kw(b) for b in killers):
-        return "indestructible blocker kills it"
+        return AttackClass.INDESTRUCTIBLE_KILLS
     # Only deathtouch creatures can kill it. Split by whether it would have
     # survived them without the keyword, which is the case deathtouch decides.
     if all(b.power < attacker.remaining_toughness for b in killers):
-        return "deathtouch blocker kills it (survives it otherwise)"
-    return "deathtouch blocker kills it (dies anyway)"
+        return AttackClass.DEATHTOUCH_DECIDES
+    return AttackClass.DEATHTOUCH_KILLS
 
 
-def block_class(attacker, blocker, kw) -> str:
+def block_class(attacker, blocker, kw) -> BlockClass:
+    """What blocking ``attacker`` with ``blocker`` would do."""
     ka, kb = kw(attacker), kw(blocker)
     blocker_kills = _kills(blocker, attacker, kb, ka)
     attacker_kills = _kills(attacker, blocker, ka, kb)
     if _deathtouch_decides(attacker, blocker, ka, attacker_kills):
-        return (
-            "trade, only because the attacker has deathtouch" if blocker_kills
-            else "chump, only because the attacker has deathtouch"
-        )
+        return (BlockClass.DEATHTOUCH_TRADE if blocker_kills
+                else BlockClass.DEATHTOUCH_CHUMP)
     if _indestructible_saves(attacker, blocker, ka, blocker_kills):
-        return (
-            "blocker dies, attacker saved by indestructible" if attacker_kills
-            else "nobody dies, attacker saved by indestructible"
-        )
+        return (BlockClass.INDESTRUCTIBLE_BLOCKER_DIES if attacker_kills
+                else BlockClass.INDESTRUCTIBLE_NOBODY_DIES)
     return _ORDINARY_BLOCKS[(blocker_kills, attacker_kills)]
 
 
@@ -152,22 +177,24 @@ def _potential_blocker(entity, active, kw) -> bool:
             and not (STRIKES_FIRST & kw(entity)))
 
 
-def _not_the_attack_decision(record) -> bool:
+def _two_players_at(record, phase: str) -> bool:
+    """A two-player game, at ``phase``."""
+    state = record.state
+    return len(state.players) == 2 and state.global_.phase == phase
+
+
+def _is_attack_decision(record) -> bool:
     """The hook also fires while the AI simulates a combat it is only
     considering; the real decision is the active player's, at
     declare-attackers."""
-    state = record.state
-    return (
-        len(state.players) != 2
-        or state.global_.phase != "combat_declare_attackers"
-        or record.actor_player != state.global_.active
-    )
+    return (_two_players_at(record, "combat_declare_attackers")
+            and record.actor_player == record.state.global_.active)
 
 
-def _not_declared(attacker, kw) -> bool:
+def _is_declared(attacker, kw) -> bool:
     """Only an attacker actually declared this turn is a real blocking
     decision; the rest are the attacking AI's hypotheticals."""
-    return bool(
+    return not (
         attacker is None or attacker.combat is None
         or attacker.combat.attacking is None or STRIKES_FIRST & kw(attacker)
     )
@@ -192,28 +219,33 @@ class _Fresh:
 
 
 class Tally:
+    """The attack and block rates per class, over every game read."""
+
     def __init__(self) -> None:
-        self.attack = defaultdict(Counter)  # class -> {n, attacked}
-        self.block = defaultdict(Counter)   # class -> {n, blocked}
+        self.attack: dict[AttackClass, Rate] = defaultdict(Rate)  # hit: it attacked
+        self.block: dict[BlockClass, Rate] = defaultdict(Rate)    # hit: it blocked
         self.turns_with_decision = 0
         self.turns_with_combat = 0
         self.phases = Counter()
 
-    def game(self, decisions, blocks, combats, kw) -> None:
-        # combats: turn -> (attacking ids, set of (blocker, attacker) pairs)
+    def game(self, game: _Game, kw) -> None:
         fresh_attack, fresh_block = _Fresh(kw), _Fresh(kw)
-        for record in decisions:
-            self._attack_decision(record, combats, fresh_attack)
-        for record in blocks:
-            self._block_decision(record, combats, fresh_block)
+        for record in game.decisions:
+            self._attack_decision(record, game.combats, fresh_attack)
+        for record in game.blocks:
+            self._block_decision(record, game.combats, fresh_block)
+
+    def _note_phase(self, decision: str, record) -> None:
+        """Count the phase a decision record was written at, and by whom."""
+        g = record.state.global_
+        self.phases[(decision, g.phase, record.actor_player == g.active)] += 1
 
     def _attack_decision(self, record, combats, fresh: _Fresh) -> None:
+        self._note_phase("attackers", record)
+        if not _is_attack_decision(record):
+            return
         state = record.state
         turn = state.global_.turn
-        g = state.global_
-        self.phases[("attackers", g.phase, record.actor_player == g.active)] += 1
-        if _not_the_attack_decision(record):
-            return
         attacked, _pairs = combats.get(turn, (set(), set()))
         self.turns_with_decision += 1
         self.turns_with_combat += bool(attacked)
@@ -223,26 +255,22 @@ class Tally:
         for attacker_id, attacker in fresh.entities(
                 state, record.payload.legal_attackers, (turn,)):
             can_block = [b for b in potential if not _evades(attacker, b, kw)]
-            c = self.attack[attack_class(attacker, can_block, kw)]
-            c["n"] += 1
-            c["attacked"] += attacker_id in attacked
+            self.attack[attack_class(attacker, can_block, kw)].add(attacker_id in attacked)
 
     def _block_decision(self, record, combats, fresh: _Fresh) -> None:
+        self._note_phase("blockers", record)
+        if not _two_players_at(record, "combat_declare_blockers"):
+            return
         state = record.state
         turn = state.global_.turn
-        g = state.global_
-        self.phases[("blockers", g.phase, record.actor_player == g.active)] += 1
-        if len(state.players) != 2 or state.global_.phase != "combat_declare_blockers":
-            return
         _attacked, pairs = combats.get(turn, (set(), set()))
         attacker = state.entity(record.payload.anchor_attacker)
-        if _not_declared(attacker, fresh.kw):
+        if not _is_declared(attacker, fresh.kw):
             return
         for blocker_id, blocker in fresh.entities(
                 state, record.payload.legal_blockers, (turn, attacker.id)):
-            c = self.block[block_class(attacker, blocker, fresh.kw)]
-            c["n"] += 1
-            c["blocked"] += (blocker_id, attacker.id) in pairs
+            self.block[block_class(attacker, blocker, fresh.kw)].add(
+                (blocker_id, attacker.id) in pairs)
 
 
 @dataclass
@@ -300,13 +328,14 @@ def run(directories: list[Path], sidecar_roots: dict[str, Path]) -> Tally:
     tally = Tally()
     for directory in directories:
         for game in _games(read_records(directory)):
-            tally.game(game.decisions, game.blocks, game.combats, kw)
+            tally.game(game, kw)
     return tally
 
 
-def _table(title, rows, outcome) -> str:
-    ranked = sorted(rows.items(), key=lambda kv: -kv[1][outcome] / max(kv[1]["n"], 1))
-    body = [(name, c["n"], f"{c[outcome] / c['n']:.1%}") for name, c in ranked]
+def _table(title: str, rates: dict[str, Rate], outcome: str) -> str:
+    """One class per row, the highest rate first."""
+    ranked = sorted(rates.items(), key=lambda kv: -kv[1].hits / max(kv[1].total, 1))
+    body = [(name, rate.total, f"{rate.hits / rate.total:.1%}") for name, rate in ranked]
     return f"\n{title}\n" + md_table(["class", "n", outcome], body, align="lrr")
 
 

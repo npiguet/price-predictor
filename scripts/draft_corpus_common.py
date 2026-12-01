@@ -177,20 +177,22 @@ def iter_prefix_records(path: Path) -> Iterator[dict]:
                 continue
 
 
-def read_prefix_scores(paths: Iterable[Path], key_by_file: bool = False):
+#: The agents the gen-4 prefix-deck-score corpora seat, in the order the prefix
+#: report and its chart list them.
+PREFIX_AGENTS = ("forge-full", "gen1", "gen3", "gen4")
+
+
+def read_prefix_scores(paths: Iterable[Path]):
     """``(rows, agent_of)`` from prefix-deck-scores JSONL files.
 
-    ``rows`` maps a seat to ``{n_picks: deck_score}`` and ``agent_of`` the seat to
-    its agent. A seat is ``(draft_id, seat)``, prefixed by the file name when
-    ``key_by_file`` (corpora whose draft ids may collide).
+    ``rows`` maps a seat, ``(draft_id, seat)``, to ``{n_picks: deck_score}`` and
+    ``agent_of`` the seat to its agent.
     """
     rows: dict = defaultdict(dict)
     agent_of: dict = {}
     for path in map(Path, paths):
         for r in iter_prefix_records(path):
             key = (r["draft_id"], r["seat"])
-            if key_by_file:
-                key = (path.name, *key)
             rows[key][r["n_picks"]] = r["deck_score"]
             agent_of[key] = r["agent"]
     return rows, agent_of
@@ -214,25 +216,42 @@ def prefix_curves(rows: dict, agent_of: dict) -> tuple[dict, dict]:
     return level, added
 
 
-def load_labeler_and_scorer(cards_path: Path, scorer_path: Path, picker_path: Path,
-                            build_method: str):
-    """The deck labeler for full pools and the bare scorer for scoring a pool as is,
-    over one shared card locator: ``(labeler, scorer, locator)``."""
+@dataclass(frozen=True)
+class ModelPaths:
+    """The converted cards and the two checkpoints a pool is scored with."""
+
+    cards_path: Path
+    scorer: Path
+    picker: Path
+
+
+@dataclass(frozen=True)
+class ScoringKit:
+    """The deck labeler for full pools and the bare scorer for scoring a pool as
+    is, over one shared card locator."""
+
+    labeler: object
+    scorer: object
+    locator: ConvertedCardLocator
+
+
+def load_scoring_kit(models: ModelPaths, build_method: str) -> ScoringKit:
+    """The :class:`ScoringKit` over ``models``, building decks by ``build_method``."""
     import torch
 
     from draft.application.generate_draft_data import GenerateDraftDataConfig, build_labeler
     from sealed.infrastructure.scorer_store import ScorerStore
 
-    locator = ConvertedCardLocator(cards_path)
+    locator = ConvertedCardLocator(models.cards_path)
     labeler = build_labeler(GenerateDraftDataConfig(
-        n_drafts=0, agent_mix=[], scorer_checkpoint=scorer_path,
-        picker_checkpoint=picker_path, cards_path=cards_path,
+        n_drafts=0, agent_mix=[], scorer_checkpoint=models.scorer,
+        picker_checkpoint=models.picker, cards_path=models.cards_path,
         build_method=build_method,     # never leave this defaulted: it defaults to picker
         # The labeler writes nothing; the config's output paths have no default.
         output_path=Path(os.devnull), worker_log_dir=Path(os.devnull),
     ), locator=locator)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    return labeler, ScorerStore().load_model(scorer_path, device), locator
+    return ScoringKit(labeler, ScorerStore().load_model(models.scorer, device), locator)
 
 
 def win_rate_axes(path: Path, columns: Mapping[str, str],
@@ -264,12 +283,18 @@ def top_two_colours(pool: list[str], colours: ColourResolver) -> set[str]:
     for card in pool:
         for colour in colours(card):
             counts[colour] += 1
-    # Ties are broken by colour letter, not by Counter insertion order: the
-    # latter derives from frozenset iteration, whose order follows per-process
-    # randomized string hashing, and would make the whole report irreproducible
-    # for any seat whose 2nd and 3rd colours are level.
-    ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
-    return {colour for colour, _ in ranked[:2]}
+    return {colour for colour, _ in ranked_colours(counts)[:2]}
+
+
+def ranked_colours(counts: Counter) -> list[tuple[str, int]]:
+    """``(colour, count)`` pairs, the most-drafted colour first.
+
+    Ties are broken by colour letter, not by Counter insertion order: the
+    latter derives from frozenset iteration, whose order follows per-process
+    randomized string hashing, and would make the whole report irreproducible
+    for any seat whose 2nd and 3rd colours are level.
+    """
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
 
 def mana_base_width(deck: list[str]) -> int:
@@ -291,8 +316,7 @@ def effective_colour_count(counts: Counter, coverage: float = 0.8) -> int:
     if total == 0:
         return 0
     running = 0
-    ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
-    for rank, (_, n) in enumerate(ranked, start=1):
+    for rank, (_, n) in enumerate(ranked_colours(counts), start=1):
         running += n
         if running >= coverage * total:
             return rank
