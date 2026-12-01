@@ -62,7 +62,6 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from scipy.stats import pearsonr, spearmanr
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -71,7 +70,7 @@ from _lib.jsonio import write_json
 from _lib.markdown import banner, print_table
 from _lib.markdown import num as fmt
 from _lib.probe_run import add_out_dir_argument, run_probe
-from _lib.stats import coin_flip_band, pairwise_correct
+from _lib.stats import coin_flip_band, pairwise_correct, pearson, spearman
 from scorer_probes import probe_lib as pl
 from scorer_probes.probe_lib import DeckBank, Preset
 
@@ -90,13 +89,6 @@ TRUNC_SIZES = [5, 10, 15, 20]
 MID_SCORE_RANGE = (0.05, 0.15)   # shrunk_score_play window for the k-copies probe
 PERCENTILES = [1, 5, 25, 50, 75, 95, 99]
 ALL_PROBES = ["p1", "p2", "p3", "p4", "p5"]
-
-
-def corr(a: np.ndarray, b: np.ndarray) -> tuple[float, float]:
-    """(pearson r, spearman rho); nan when either side is constant."""
-    if len(a) < 3 or np.std(a) == 0 or np.std(b) == 0:
-        return float("nan"), float("nan")
-    return float(pearsonr(a, b)[0]), float(spearmanr(a, b)[0])
 
 
 def pct_rank(ref: np.ndarray, x: float) -> float:
@@ -197,7 +189,7 @@ def probe1(ctx, sample: list[int], full_scores: np.ndarray,
             return truncate_text(mat, k, mean, comps, ctx.text_dim)
 
         s = ctx.score(ctx.mats(sample, trunc))
-        r, rho = corr(s, full_scores)
+        r, rho = pearson(s, full_scores), spearman(s, full_scores)
         row = {
             "k": k,
             "explained_var": float(cum[k - 1]) if k > 0 else 0.0,
@@ -482,7 +474,7 @@ def probe3(ctx, sample: list[int], full_scores: np.ndarray, n_decks: int) -> dic
             s = ctx.score(mats)
         finally:
             handle.remove()
-        r, rho = corr(s, ref)
+        r, rho = pearson(s, ref), spearman(s, ref)
         rows.append({"alpha": alpha, "pearson_vs_full": r, "spearman_vs_full": rho,
                      "mean_abs_dscore": float(np.abs(s - ref).mean()),
                      "max_abs_dscore": float(np.abs(s - ref).max()),
@@ -516,7 +508,7 @@ def probe4(ctx, sample: list[int], full_scores: np.ndarray,
         rep_rows.append({"k": k, "mean_abs_dscore": float(np.abs(s - ref).mean()),
                          "max_abs_dscore": float(np.abs(s - ref).max()),
                          "mean_signed_dscore": float((s - ref).mean()),
-                         "spearman_vs_base": corr(s, ref)[1]})
+                         "spearman_vs_base": spearman(s, ref)})
     print_table(["k", "mean abs dScore", "max abs dScore", "spearman vs D",
                  "mean dScore (signed)"],
                 [[r["k"], fmt(r["mean_abs_dscore"], 5), fmt(r["max_abs_dscore"], 5),

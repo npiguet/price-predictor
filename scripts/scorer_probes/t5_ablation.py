@@ -45,7 +45,6 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 import numpy as np
-from scipy.stats import pearsonr, spearmanr
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -53,7 +52,7 @@ from _lib.jsonio import write_json
 from _lib.markdown import banner, print_table
 from _lib.markdown import num as fmt
 from _lib.probe_run import add_out_dir_argument, run_probe
-from _lib.stats import coin_flip_band, pairwise_correct
+from _lib.stats import coin_flip_band, pairwise_correct, pearson, spearman
 from scorer_probes import probe_lib as pl
 from scorer_probes.probe_lib import DeckBank
 
@@ -148,13 +147,9 @@ def condition_metrics(scores: np.ndarray, full: np.ndarray,
         "z": float(paired.mean() / paired_se) if paired_se > 0 else 0.0,
         "flip_rate": float((paired != 0).mean()),
         "per_pair": per_pair,
+        "pearson_vs_full": pearson(scores, full),
+        "spearman_vs_full": spearman(scores, full),
     }
-    if np.std(scores) > 0 and np.std(full) > 0:
-        m["pearson_vs_full"] = float(pearsonr(scores, full)[0])
-        m["spearman_vs_full"] = float(spearmanr(scores, full)[0])
-    else:  # degenerate (constant) condition scores
-        m["pearson_vs_full"] = float("nan")
-        m["spearman_vs_full"] = float("nan")
     return m
 
 
