@@ -1,8 +1,9 @@
 """PCA of the text block (all but the trailing deterministic features) of every
-card embedding in cardsfolder-512.
+card embedding in ``--cards-path``.
 
 Writes ``text_pca_512.npz`` (keys: mean, components, explained) into
-``output/scorer-probes/`` — the input ``t6_mechanism.py`` P1 needs — and prints
+``--out-dir`` — the input ``t6_mechanism.py`` P1 needs — and
+``text_pc_labels.json`` (``make_figures.py``'s PC-labels figure), and prints
 the numbers quoted in ``experiments/2026-08-27-scorer-preferences.md``
 ("Two numbers per card ..."): the variance concentration (PC1 share, top-k
 shares, participation ratio) and the meaning of the leading axes (R² of each
@@ -51,7 +52,7 @@ def fit_pca(files: list[str], out_dir: Path):
     print("effective rank (participation ratio): %.1f" % participation_ratio(var))
     k90 = int(np.searchsorted(np.cumsum(share), 0.90) + 1)
     k99 = int(np.searchsorted(np.cumsum(share), 0.99) + 1)
-    print("90%% of variance in", k90, "axes; 99%% in", k99)
+    print("90% of variance in", k90, "axes; 99% in", k99)
 
     np.savez_compressed(out_dir / "text_pca_512.npz", mean=mu, components=Vt, explained=share)
     print("saved", out_dir / "text_pca_512.npz")
