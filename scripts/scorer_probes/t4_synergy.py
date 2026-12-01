@@ -198,27 +198,31 @@ def build_set_pools(decks_by_set: dict[str, list[dict]]) -> dict[str, Counter]:
 
 
 def prepare_entries(raw: list[dict], book: CardBook) -> tuple[list[dict], list[dict]]:
-    """Resolve entries, drop the ones with LAND enablers (Guildgates)."""
+    """Resolve entries, drop the ones with LAND enablers (Guildgates).
+
+    A dropped entry's ``reason`` names every reason it is dropped for, joined
+    with ``"; "``."""
     entries, dropped = [], []
     for i, e in enumerate(raw):
         cards = {}
-        bad = None
+        reasons = []
         for role, nm in [("payoff", e["payoff"]), ("control", e["control"])]:
             info = book.get(nm)
             if info is None:
-                bad = f"unresolvable {role} {nm!r}"
+                reasons.append(f"unresolvable {role} {nm!r}")
             cards[role] = info
         enablers, land_enablers = [], []
         for nm in e["enablers"]:
             info = book.get(nm)
             if info is None:
-                bad = bad or f"unresolvable enabler {nm!r}"
+                reasons.append(f"unresolvable enabler {nm!r}")
                 continue
             (land_enablers if info.is_land else enablers).append(nm)
         if land_enablers:
-            bad = f"land enablers {land_enablers}"
-        if not bad and len(enablers) < 1:
-            bad = "no usable enablers"
+            reasons.append(f"land enablers {land_enablers}")
+        if not enablers:
+            reasons.append("no usable enablers")
+        bad = "; ".join(reasons)
         rec = {
             "idx": i, "set": e["set"], "payoff": e["payoff"], "control": e["control"],
             "enablers": enablers, "mechanism": e["mechanism"],
