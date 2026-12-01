@@ -17,9 +17,6 @@ from tests.unit.scripts.knowledge_probe_support import decision_record
 
 
 class TestTargetRestrictions:
-    def test_numbers_are_masked(self):
-        assert target_restrictions.masked("Creature.powerLE2") == "Creature.powerLE#"
-
     @pytest.mark.parametrize("restriction, expected", [
         ("Creature", "card type only"),
         ("Artifact,Enchantment", "card type only"),

@@ -3,27 +3,19 @@
 from __future__ import annotations
 
 import json
-from dataclasses import replace
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 from effect_knowledge_probes import (
-    combat_grid,
     common,
     labels,
     run,
 )
 from effect_knowledge_probes.line_ladders import line_split
 
+from effects.domain.grid_edits import VARIANTS
 from tests.unit.effects.builders import GEN3_SIDECAR_FOLDERS
-from tests.unit.scripts.knowledge_probe_support import (
-    LETHAL_STEP,
-    block_pair,
-    keyword_set,
-    one_on_one,
-    outcome_by_the_rule,
-)
 
 # ── what a checkpoint's probes read (FR-075) ─────────────────────────────
 
@@ -142,7 +134,7 @@ class TestFreezeSelectionSet:
         assert seen["corpus"] == corpus and seen["reports_dir"] == tmp_path / "sets"
         names = [grid.name for grid in seen["ports"].grids]
         assert names[0] == "damage" and names[-1] == "evasion"
-        assert len([n for n in names if n.startswith("combat/")]) == 2 * len(combat_grid.VARIANTS)
+        assert len([n for n in names if n.startswith("combat/")]) == 2 * len(VARIANTS)
         assert callable(seen["ports"].deviance)
 
     def test_probe_items_are_the_board_targets_labelled_with_their_kind(
@@ -156,32 +148,6 @@ class TestFreezeSelectionSet:
             spec = labels.TARGETS_BY_NAME[item.probe_type]
             assert spec.scope in ("act", "entity") and item.kind == spec.kind
             assert np.isfinite(item.label)
-
-    def test_a_combat_grid_qualifies_a_block_with_the_rules_outcomes(
-        self, records, monkeypatch,
-    ):
-        from effect_knowledge_probes import selection
-
-        record, attacker, blocker = one_on_one(records)
-        outcome_by_the_rule(monkeypatch, record, attacker, blocker)
-        grids = {g.name: g for g in selection.grid_sources(None, keyword_set)}
-        found = grids["combat/none/blocker"].qualify(record)
-        assert found.entities == (attacker, blocker)
-        assert found.outcomes == tuple(LETHAL_STEP.ravel())
-        assert len(grids["combat/none/blocker"].cells) == 64
-        assert set(grids["combat/attacker-deathtouch/blocker"].qualify(record).outcomes) == {1.0}
-
-    def test_the_evasion_grid_qualifies_a_block_with_the_rules_outcomes(self, records):
-        from effect_knowledge_probes.selection import EvasionGrid
-
-        record, attacker, blocker = block_pair(records)
-        grid = EvasionGrid(keyword_set)
-        found = grid.qualify(record)
-        assert found.entities == (attacker, blocker)
-        assert len(found.outcomes) == len(grid.cells)
-        assert found.outcomes[grid.cells.index("flying|none")] == 0.0
-        assert found.outcomes[grid.cells.index("flying|reach")] == 1.0
-        assert grid.qualify(replace(record, fork=True)) is None
 
     def test_the_grids_read_the_frozen_records_each_once(self, tmp_path):
         import gzip

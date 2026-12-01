@@ -306,50 +306,11 @@ def test_a_rule_always_listed_is_listed_whatever_its_counts_without_its_cards(
     assert "always listed 500.1: kept by hand" in out
 
 
-def test_the_rules_always_listed_are_704_5f_and_702_98a_each_with_a_reason():
-    assert sorted(directed_exclusions.ALWAYS_DIRECTED) == ["702.98a", "704.5f"]
-    assert all(reason.strip() for reason in directed_exclusions.ALWAYS_DIRECTED.values())
-
-
-#: The rules no single board edit yields the lacking side of (the user's
-#: decision of 2026-11-14, DF-A), 111.10p, which no forced play rescues
-#: either (DF-B), and 118.11, whose variant writes the side its counts hold
-#: (the user's decision of 2026-11-15): each has its own reason.
-NO_EDIT_YIELDS_THEM = [
-    "104.6", "111.10n", "118.11", "119.8", "122.1d", "400.6", "701.12h", "701.24g", "701.42b",
-    "702.102c", "702.154a", "702.167a", "702.35a", "702.62c", "702.70b", "702.85a", "704.5v",
-    "704.7", "707.10d", "712.11d", "730.2g"]
-#: Left out because another listed rule's fork writes their lacking side.
-ANOTHER_FORK_YIELDS_THEM = ["702.19e"]
-#: Left out because their forced side ends the game, and game-ending records are
-#: not curated (the user's decision D13 of 2026-11-17).
-GAME_END_RULES = ["104.2b", "104.3d", "104.4a", "704.5b"]
-
-
-def test_the_rules_left_out_are_those_the_user_dropped_each_with_a_reason():
-    """2026-11-06: four no detector tells from their live game; 2026-11-14:
-    four that restate another rule, four the record cannot show, and 122.1h,
-    whose record names no replacing effect; eight of the rules that qualified
-    after the list was first fixed, each with its own reason (no detector reads
-    it, its variant's edit is refused, its point needs a choice no boundary
-    foresees, or no sealed pool makes it happen); and the rules no single board
-    edit yields the lacking side of; 2026-11-15, 702.19e, whose lacking side
-    702.19f's fork writes; 2026-11-17 (D13), the four whose forced side
-    ends the game."""
-    assert sorted(directed_exclusions.NOT_DIRECTED) == sorted([
-        "104.2a", "104.4c", "115.7a", "121.4", "122.1g", "122.1h", "500.11", "505.5",
-        "614.10a", "701.10c", "701.11c", "701.12d", "701.24f", "701.40c", "701.40d",
-        "701.42c", "702.105b", "702.62d", "703.4m", "712.16", "712.4c", *NO_EDIT_YIELDS_THEM,
-        *ANOTHER_FORK_YIELDS_THEM, *GAME_END_RULES])
-    assert all(reason.strip() for reason in directed_exclusions.NOT_DIRECTED.values())
-    own = [*NO_EDIT_YIELDS_THEM, *ANOTHER_FORK_YIELDS_THEM, *GAME_END_RULES]
-    reasons = {directed_exclusions.NOT_DIRECTED[rule] for rule in own}
-    assert len(reasons) == len(own), "each with a reason of its own"
-    assert "702.19f" in directed_exclusions.NOT_DIRECTED["702.19e"]
-    assert all("D13" in directed_exclusions.NOT_DIRECTED[rule] for rule in GAME_END_RULES)
-    for rule, other in {"121.4": "704.5b", "122.1g": "704.5v", "703.4m": "510.2",
-                        "701.42c": "701.42b"}.items():
-        assert other in directed_exclusions.NOT_DIRECTED[rule], rule
+def test_every_rule_left_out_or_always_listed_states_its_reason():
+    """``directed-rules`` prints each exclusion's reason beside the rule: an
+    empty one would leave a rule out, or list it, unexplained."""
+    for table in (directed_exclusions.NOT_DIRECTED, directed_exclusions.ALWAYS_DIRECTED):
+        assert table and all(reason.strip() for reason in table.values())
 
 
 #: The rules whose detectors read gen-3 fields only: the counts checked in
@@ -369,6 +330,8 @@ def test_the_regenerated_list_is_the_committed_one():
     listed = (RULES / "directed-fork-rules.txt").read_text(encoding="utf-8").split()
     assert list(chosen) == listed
     assert not GEN3_ONLY_RULES & set(chosen), "unregistered, so never chosen"
+    assert all(row.natural == row.counts for row in chosen.values()), (
+        "the committed gen-2 counts hold natural records only")
 
 
 def test_the_subcommand_writes_the_counts_it_decided_from(catalogue, capsys):

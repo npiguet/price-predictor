@@ -16,13 +16,11 @@ from pathlib import Path
 import pytest
 from gen3_review_checks_parts.counter_checks import CounterHalves
 from gen3_review_checks_parts.forced_checks import ForcedHalves
-from gen3_review_checks_parts.game_checks import LethalCombat, RescueRecords
+from gen3_review_checks_parts.game_checks import LethalCombat, RescueRecords, lethal_creatures
 from gen3_review_checks_parts.half_checks import EquipHalves
 from gen3_review_checks_parts.sidecars import Sidecars
 
 RECORDS = Path(__file__).resolve().parents[2] / "fixtures" / "effects" / "gen3-records.jsonl.gz"
-LETHAL_COMBAT = 105
-MANA_RECORD = 74
 GAME_ENDING_COMBAT = "lethal-creatures-without-death[game-ending-combat]"
 
 
@@ -32,9 +30,31 @@ def rows() -> list[dict]:
         return [json.loads(line) for line in stream]
 
 
+def _event_types(record: dict) -> list[str]:
+    return [event["type"] for event in record["payload"].get("events") or []]
+
+
+def _mana_record(rows: list[dict]) -> dict:
+    """The fixture's first natural mana ability's half: a tap and the mana it made."""
+    return next(r for r in rows if r["kind"] == "resolution" and not r["fork"]
+                and _event_types(r) == ["tapped", "mana_produced"])
+
+
+def _lethal_combat(rows: list[dict]) -> dict:
+    """The fixture's first natural combat a player lost the game in."""
+    return next(r for r in rows if r["kind"] == "combat" and not r["fork"]
+                and "player_lost" in _event_types(r))
+
+
+def _lethal_creature(record: dict) -> str:
+    """The one creature of ``record`` whose damage is lethal."""
+    (creature,) = lethal_creatures(record)
+    return creature
+
+
 def _event(rows: list[dict], kind: str, *subjects: str) -> dict:
     """An event of ``kind``, shaped from the fixture's first mana event."""
-    event = copy.deepcopy(rows[MANA_RECORD]["payload"]["events"][0])
+    event = copy.deepcopy(_mana_record(rows)["payload"]["events"][0])
     event.update(type=kind, subjects=list(subjects))
     return event
 
@@ -49,18 +69,19 @@ def _tally(check, *records: dict) -> dict[str, tuple[int, int]]:
 
 
 def test_a_lethal_creature_that_stayed_in_play_is_counted(rows):
-    assert _tally(LethalCombat(), rows[LETHAL_COMBAT])[GAME_ENDING_COMBAT] == (1, 1)
+    assert _tally(LethalCombat(), _lethal_combat(rows))[GAME_ENDING_COMBAT] == (1, 1)
 
 
 def test_a_regenerated_lethal_creature_is_not_counted(rows):
-    record = copy.deepcopy(rows[LETHAL_COMBAT])
-    record["payload"]["events"].append(_event(rows, "regenerated", "E218"))
+    record = copy.deepcopy(_lethal_combat(rows))
+    record["payload"]["events"].append(_event(rows, "regenerated", _lethal_creature(record)))
     assert _tally(LethalCombat(), record)[GAME_ENDING_COMBAT] == (0, 0)
 
 
 def test_an_indestructible_lethal_creature_is_not_counted(rows):
-    record = copy.deepcopy(rows[LETHAL_COMBAT])
-    creature = next(e for e in record["state"]["entities"] if e["id"] == "E218")
+    record = copy.deepcopy(_lethal_combat(rows))
+    lethal = _lethal_creature(record)
+    creature = next(e for e in record["state"]["entities"] if e["id"] == lethal)
     creature["lines"] = [{"keys": [], "kind": "keyword", "granted": False,
                           "fragment": "Indestructible"}]
     assert _tally(LethalCombat(), record)[GAME_ENDING_COMBAT] == (0, 0)
@@ -71,7 +92,7 @@ def test_an_indestructible_lethal_creature_is_not_counted(rows):
 
 def _game_end_record(rows: list[dict], *events: str) -> dict:
     """A game-end record shaped from the fixture's mana record: no key, no cost half."""
-    record = copy.deepcopy(rows[MANA_RECORD])
+    record = copy.deepcopy(_mana_record(rows))
     record["ability"] = []
     record["payload"]["events"] = [_event(rows, kind) for kind in events]
     return record
@@ -79,7 +100,7 @@ def _game_end_record(rows: list[dict], *events: str) -> dict:
 
 def test_a_mana_record_that_made_no_mana_is_no_rescue_record(rows):
     """A mana ability that tapped for nothing keeps its key, so it is not the game's end."""
-    record = copy.deepcopy(rows[MANA_RECORD])
+    record = copy.deepcopy(_mana_record(rows))
     record["payload"]["events"] = [_event(rows, "tapped")]
     assert _tally(RescueRecords(), record)[
         "rescue-records-holding-more-than-the-outcome"] == (0, 0)
@@ -101,7 +122,7 @@ def test_a_game_end_record_holding_more_is_flagged(rows):
 
 
 def _forced(rows: list[dict], phase: str, turn: int, *, combatant: bool) -> dict:
-    record = copy.deepcopy(rows[LETHAL_COMBAT])
+    record = copy.deepcopy(_lethal_combat(rows))
     record.update(fork=True, interventional=True, link_id=None, kind="resolution",
                   moment="resolution", directed=False, ability=[{
                       "script_file": "cardsfolder/s/shock.txt", "face": 0,
@@ -115,7 +136,7 @@ def _forced(rows: list[dict], phase: str, turn: int, *, combatant: bool) -> dict
 
 
 def _natural(rows: list[dict], phase: str, turn: int) -> dict:
-    record = copy.deepcopy(rows[LETHAL_COMBAT])
+    record = copy.deepcopy(_lethal_combat(rows))
     record["state"]["global"].update(phase=phase, turn=turn)
     return record
 
@@ -158,7 +179,7 @@ def _key(script: str, kind: str) -> dict:
 
 
 def _equip_half(rows: list[dict], script: str, *events: str) -> dict:
-    record = copy.deepcopy(rows[MANA_RECORD])
+    record = copy.deepcopy(_mana_record(rows))
     record["ability"] = [_key(script, "keyword")]
     record["payload"]["events"] = [_event(rows, kind) for kind in events]
     return record
@@ -186,7 +207,7 @@ def test_equipment_that_changes_nothing_on_attaching_is_not_counted(rows, tmp_pa
 
 
 def _counter_half(rows: list[dict], script: str, kind: str, *events: str) -> dict:
-    record = copy.deepcopy(rows[MANA_RECORD])
+    record = copy.deepcopy(_mana_record(rows))
     record.update(random_seat=True, ability=[_key(script, kind)])
     record["payload"]["events"] = [_event(rows, e) for e in events]
     return record

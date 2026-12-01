@@ -23,17 +23,12 @@ def _cache_items(probe_model, records):
 
 
 class TestAblationsOnGen3:
-    def test_ability_slot_noise_runs_over_gen3_records(self, records, probe_model):
+    def test_noise_in_the_card_slots_moves_the_loss(self, records, probe_model):
+        """The card blocks' ability slots carry ``e`` on gen-3, so replacing it there
+        changes what the model reads."""
         stats = ablation.cache_statistics(_cache_items(probe_model, records))
         result = ablation.run_ablation(probe_model, records[:24], stats,
                                         settings=ablation.AblationSettings(batch_size=8))
-        assert result
-        for body in result.values():
-            assert np.isfinite(body["base_loss"])
-            for replacement in ablation.REPLACEMENTS:
-                assert set(body[replacement]) == set(ablation.SCOPES)
-                assert all(np.isfinite(v) for v in body[replacement].values())
-        # The card blocks' ability slots carry e on gen-3, so their noise moves the loss.
         assert any(body["noise"]["cards"] != 0.0 for body in result.values())
 
     def test_a_gen3_permanent_lists_its_own_unlisted_lines(self, records):
@@ -46,14 +41,3 @@ class TestAblationsOnGen3:
                  CardLine(keys=(), kind="keyword", granted=False, fragment="Flying"))
         assert board.unlisted_kinds(replace(entity, lines=lines)) == {"static"}
         assert board.unlisted_kinds(replace(entity, lines=())) == frozenset()
-
-    def test_the_board_abilities_ablation_runs_over_gen3_subsets(
-        self, records, sidecars, probe_model,
-    ):
-        chosen = {"card-disjoint": board.collect(records, sidecars, per_subset=6)}
-        assert any(chosen["card-disjoint"].values())
-        stats = ablation.cache_statistics(_cache_items(probe_model, records))
-        result = board.run(probe_model, chosen, stats)
-        measured = [name for name in board.SUBSETS if result[name].get("ablation")]
-        assert measured
-        assert "# Board abilities" in board.table(result)

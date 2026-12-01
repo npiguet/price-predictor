@@ -1,7 +1,11 @@
-"""``validate --heads``: one unit's heads lines against its triage and the gen-3 ids."""
+"""``validate --heads``: one unit's heads lines against its triage and the gen-3 ids,
+and the rules no output learns because their only outcome is the game's end."""
+
+from pathlib import Path
 
 from .gen3_registry import GEN3_FIELDS_NAME, GEN3_KEYS, gen3_ids
 from .ordering import rule_sort_key
+from .reading import read_jsonl
 from .triage import wanted_rules
 from .vocabulary import (
     HEAD_OUTPUT_PREFIXES,
@@ -79,3 +83,24 @@ def validate_heads(rows, triage, rules_dir):
     for r in rows:
         errs += _row_errors(r, rules_dir)
     return errs
+
+
+#: The note a heads line carries when the rule's only outcome is the game's end, which
+#: no output reads since game-ending records are not curated (the user's decision D13).
+GAME_END_NOTE = "game-ending records are not curated (D13)"
+
+
+def game_end_only_rules(rules_dir) -> list[str]:
+    """The rules whose heads line carries :data:`GAME_END_NOTE`, in rule order."""
+    rows = [row for path in sorted((Path(rules_dir) / "heads").glob("*.jsonl"))
+            for row in read_jsonl(path)]
+    return sorted((row["id"] for row in rows if GAME_END_NOTE in (row.get("note") or "")),
+                  key=rule_sort_key)
+
+
+def game_end_only_line(rules_dir) -> str:
+    """``validate --heads``'s report of the rules no output learns for D13: a count to
+    read, never an error."""
+    rules = game_end_only_rules(rules_dir)
+    return (f"{len(rules)} rules end only in the game's end and train nothing (D13): "
+            f"{', '.join(rules)}")

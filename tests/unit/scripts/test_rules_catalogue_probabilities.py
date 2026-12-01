@@ -66,12 +66,6 @@ def _real_chosen():
                                      forks.registered_sides(RULES))
 
 
-def test_the_chosen_rules_are_the_registered_listed_rules():
-    _, chosen = _real_chosen()
-    listed = (RULES / "directed-fork-rules.txt").read_text(encoding="utf-8").split()
-    assert list(chosen) == listed
-
-
 def _real_needs(tmp_path, chosen):
     from sealed.infrastructure.directed_fork_probabilities_file import read_directed_fork_needs
 

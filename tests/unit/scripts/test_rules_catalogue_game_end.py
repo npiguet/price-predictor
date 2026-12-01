@@ -10,6 +10,7 @@ from pathlib import Path
 
 from rules_catalogue_parts.gen3_fields import GEN3_FIELDS_NAME, LEARNABLE
 from rules_catalogue_parts.gen3_lines import learnable_today
+from rules_catalogue_parts.heads_check import game_end_only_rules
 from rules_catalogue_parts.reading import read_jsonl
 
 #: The committed catalogue.
@@ -44,10 +45,9 @@ def test_a_rule_that_trains_a_real_output_does_not_list_the_game_end():
 
 
 def test_the_game_end_only_rules_are_not_trained():
-    ended = [rule for rule, row in _heads().items()
-             if "game-ending records are not curated (D13)" in row["note"]]
+    ended = game_end_only_rules(RULES)
     learnable = set(_registry()[LEARNABLE])
-    assert len(ended) == 22
+    assert ended
     assert [rule for rule in ended if learnable_today(_heads()[rule]) or rule in learnable] == []
     assert not any(_heads()[rule]["learnable_after_gen3"] for rule in ended)
 

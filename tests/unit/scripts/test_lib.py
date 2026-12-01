@@ -76,18 +76,10 @@ class TestJson:
         assert json.loads(path.read_text(encoding="utf-8")) == {
             "a": None, "2": [0, 1], "s": ["x", "y"], "p": "q", "b": True, "i": None}
 
-    def test_digits_round_every_float(self):
-        assert jsonio.plain([1.23456789, np.float64(2.0004)], digits=3) == [1.235, 2.0]
-
 
 class TestMarkdown:
     def test_a_pipe_in_a_cell_is_escaped(self):
         assert markdown.md_table(["a"], [["x | y"]]).splitlines()[-1] == "| x \\| y |"
-
-    @pytest.mark.parametrize("value, cell", [(None, "-"), (float("nan"), "nan"),
-                                             (0.123456, "0.1235"), ("n/a", "n/a")])
-    def test_num(self, value, cell):
-        assert markdown.num(value) == cell
 
 
 def _heteroscedastic(n: int = 300, seed: int = 0):

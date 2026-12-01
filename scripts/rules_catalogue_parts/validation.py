@@ -5,7 +5,7 @@ import sys
 from collections import defaultdict
 from dataclasses import dataclass
 
-from .heads_check import validate_heads
+from .heads_check import game_end_only_line, validate_heads
 from .ordering import rule_sort_key, unit_sort_key
 from .reading import card_names, card_scripts, load_rules, load_unit
 from .scenario_fields import validate_gen3_fields
@@ -168,5 +168,7 @@ def cmd_validate(args):
         errs, warns = validator.report(unit, ids_by_unit[unit])
         _print_report(unit, errs, warns if args.warnings else [])
         n_err += len(errs)
+    if args.heads:
+        print(game_end_only_line(args.rules_dir))
     print(f"{n_err} errors")
     sys.exit(1 if n_err else 0)

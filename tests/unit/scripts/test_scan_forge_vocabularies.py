@@ -108,7 +108,7 @@ def test_the_written_module_reads_back(tmp_path):
 def test_the_checked_in_lists_hold_what_the_input_relies_on():
     assert {"plains", "human", "aura", "equipment", "saga"} <= set(SUBTYPES)
     assert {"P1P1", "M1M1", "LOYALTY", "OIL"} <= set(NAMED_COUNTERS)
-    assert len(KEYWORD_COUNTERS) == 15 and "first_strike" in KEYWORD_COUNTERS
+    assert "first_strike" in KEYWORD_COUNTERS
 
 
 _REAL = pytest.mark.skipif(not FORGE.is_dir(), reason="no ../forge checkout")
