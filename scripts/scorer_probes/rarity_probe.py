@@ -88,8 +88,7 @@ def main() -> None:
     print("joined w/ rarity:", len(d))
     print_gradients(d)
 
-    print("\n--- OLS: sp ~ mv + power + tough + creature + rarity + flying + removal "
-          "(n>=200, nonland) ---")
+    print(f"\n--- OLS: sp ~ {' + '.join(OLS_NAMES[1:])} (n>=200, nonland) ---")
     sub = d[(d.land == 0)].dropna(subset=["sp", "mv", "creature", "rar_min"]).copy()
     sub["power"] = sub.power.fillna(0)
     sub["tough"] = sub.tough.fillna(0)
