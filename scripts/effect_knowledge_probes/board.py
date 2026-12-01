@@ -100,7 +100,7 @@ def _resolution_subset(record) -> str | None:
     source = record.state.refs.source
     kinds = frozenset().union(*(
         unlisted_kinds(entity) for entity in record.state.entities
-        if entity.zone == "battlefield" and entity.id != source))
+        if entity.on_battlefield and entity.id != source))
     if "replacement" in kinds:
         return "resolution-replacement"
     if "static" in kinds:

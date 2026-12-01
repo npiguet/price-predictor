@@ -254,7 +254,7 @@ def _legal_on_battlefield(record, entity: str, legal: bool) -> bool:
     if not legal:
         return False
     target = record.state.entity(entity)
-    return target is not None and target.zone == "battlefield"
+    return target is not None and target.on_battlefield
 
 
 def flip_items(chosen) -> list[tuple[Flip, str, object, object]]:

@@ -196,7 +196,7 @@ def set_untapped_lands(record, player_id: str, pips: list[str], amount: int):
     wanted = [*coloured[:amount], *[None] * max(0, amount - len(coloured))]
     entities = list(record.state.entities)
     lands = [index for index, entity in enumerate(entities)
-             if entity.zone == "battlefield" and entity.controller == player_id
+             if entity.on_battlefield and entity.controller == player_id
              and "land" in entity.types]
     untapped, added = _plan_lands(entities, lands, wanted, coloured)
     for index in lands:
@@ -277,7 +277,7 @@ def affordability_ready(record, sidecars) -> bool:
     if not _first_candidate_payable(record):
         return False
     mine = [e for e in record.state.entities
-            if e.zone == "battlefield" and e.controller == record.actor_player]
+            if e.on_battlefield and e.controller == record.actor_player]
     if _candidate_is_land_ability(record, mine):
         return False
     return not any(_has_mana_ability(e, sidecars) for e in mine
@@ -296,7 +296,7 @@ def _candidate_is_land_ability(record, mine: list) -> bool:
 
 def opposing_creatures(record) -> list:
     return [e for e in record.state.entities
-            if e.zone == "battlefield" and e.is_creature
+            if e.on_battlefield and e.is_creature
             and e.controller != record.actor_player]
 
 
@@ -344,7 +344,7 @@ def _is_damaged_creature(entity, targets: dict) -> bool:
 
 
 def _is_battlefield_creature(entity) -> bool:
-    return entity.zone == "battlefield" and entity.is_creature
+    return entity.on_battlefield and entity.is_creature
 
 
 def _damaged_creature(record):

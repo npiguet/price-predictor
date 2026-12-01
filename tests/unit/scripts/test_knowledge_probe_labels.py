@@ -191,6 +191,27 @@ class TestRecordLabels:
         for record, item in fires:
             assert item.label == float(record.payload.fired)
 
+    def test_a_phased_out_or_last_known_permanent_is_no_board_item(self, records, sidecars,
+                                                                   acting):
+        """A phased-out permanent is treated as though it does not exist (702.26b),
+        and a last-known copy is no object the rules see now: neither is an item."""
+        from effects.domain.records import Moment, RecordKind
+        from effects.domain.state_snapshot import EntityRole
+
+        record = next(r for r in records if r.kind is RecordKind.RESOLUTION
+                      and r.moment is Moment.RESOLUTION and any(
+                          e.on_battlefield for e in r.state.entities))
+        entity = next(e for e in record.state.entities if e.on_battlefield)
+        join = join_triggers(records)
+        before = {i.entity for i in labels.record_items(record, sidecars, join, acting)}
+        assert entity.id in before
+        for changed in (replace(entity, designations=("phased_out",)),
+                        replace(entity, role=EntityRole.LAST_KNOWN)):
+            board = tuple(changed if e.id == entity.id else e for e in record.state.entities)
+            edited = replace(record, state=replace(record.state, entities=board))
+            found = {i.entity for i in labels.record_items(edited, sidecars, join, acting)}
+            assert entity.id not in found
+
     def test_affected_items_cover_the_battlefield_of_an_effect_half(self, items):
         from effects.domain.effect_targets import derive_targets
 

@@ -736,7 +736,7 @@ def _group_of(acting_text, keys) -> str:
 
 
 def _battlefield(record) -> list:
-    return [entity for entity in record.state.entities if entity.zone == "battlefield"]
+    return [entity for entity in record.state.entities if entity.on_battlefield]
 
 
 def _resolution_items(record) -> list[RecordItem]:
