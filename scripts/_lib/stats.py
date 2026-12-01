@@ -255,6 +255,44 @@ def logistic_irls(X: np.ndarray, y: np.ndarray, lam: float = 1e-3,
     return w
 
 
+@dataclass(frozen=True)
+class Matching:
+    """Exact-cell matching of a class against its controls: each row's
+    ``cell``, whether it is in the class, and the fewest class rows and
+    control rows a cell must hold to count."""
+
+    cell: np.ndarray
+    is_class: np.ndarray
+    min_class: int = 1
+    min_control: int = 5
+
+
+def matched_deficit(matching: Matching, values, weights=None) -> tuple[float, int]:
+    """Cell-weighted mean difference, class − control, over the cells holding
+    at least ``min_class`` class rows and ``min_control`` controls with a
+    finite value (and a positive weight); each cell counts
+    ``min(n_class, n_control)``. Means are weighted by ``weights`` when given.
+    Returns ``(deficit, cells used)``, NaN when no cell qualifies."""
+    cell, is_class = matching.cell, matching.is_class
+    usable = np.isfinite(values) if weights is None else np.isfinite(values) & (weights > 0)
+
+    def mean(m):
+        return values[m].mean() if weights is None else np.average(values[m], weights=weights[m])
+
+    tot = tot_w = 0.0
+    n_cells = 0
+    for c in np.unique(cell):
+        m = (cell == c) & usable
+        a, b = m & is_class, m & ~is_class
+        if a.sum() < matching.min_class or b.sum() < matching.min_control:
+            continue
+        k = min(a.sum(), b.sum())
+        tot += k * (mean(a) - mean(b))
+        tot_w += k
+        n_cells += 1
+    return (tot / tot_w if tot_w else np.nan), n_cells
+
+
 def match_without_replacement(queries, pool, weights=None) -> list[tuple[int, int, float]]:
     """Greedy nearest-neighbour matching on (``weights``-scaled) L1 distance.
 

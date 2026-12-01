@@ -133,6 +133,23 @@ def flag(frame: pd.DataFrame, col: str) -> np.ndarray:
     return frame[col].fillna(False).astype(bool).to_numpy()
 
 
+def mv_controls(frame: pd.DataFrame, *, creature: bool = False, statline: bool = False,
+                instant: bool = False) -> list[np.ndarray]:
+    """The mana-value controls of a feature regression: MV and MV² (a missing
+    MV read as 0), then with ``creature`` the creature flag, with
+    ``statline`` power and toughness (missing read as 0), with ``instant``
+    the instant flag."""
+    mv = num(frame, "mv", 0)
+    out = [mv, mv ** 2]
+    if creature:
+        out.append(num(frame, "is_creature", 0))
+    if statline:
+        out += [num(frame, "power", 0), num(frame, "toughness", 0)]
+    if instant:
+        out.append(flag(frame, "is_instant").astype(float))
+    return out
+
+
 @dataclass(frozen=True)
 class Label:
     """One head's shrunk label, its sample weight, and the rows carrying both."""

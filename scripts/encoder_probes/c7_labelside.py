@@ -58,20 +58,6 @@ def effect(df: pd.DataFrame, is_feature: np.ndarray, ycol: str,
     return {"n": int(is_feature[ok].sum()), "beta": float(fit.beta[1]), "se": float(fit.se[1])}
 
 
-def mv_controls(df: pd.DataFrame, statline: bool = False) -> list[np.ndarray]:
-    """MV and MV²; with ``statline``, power and toughness too (missing read as 0)."""
-    mv = pl.num(df, "mv", 0)
-    out = [mv, mv ** 2]
-    if statline:
-        out += [pl.num(df, "power", 0), pl.num(df, "toughness", 0)]
-    return out
-
-
-def spell_controls(df: pd.DataFrame) -> list[np.ndarray]:
-    """MV, MV² and instant-vs-sorcery: the controls of a fit over spells."""
-    return mv_controls(df) + [pl.flag(df, "is_instant").astype(float)]
-
-
 def with_predictions(paths: pl.EncoderPaths, j: pd.DataFrame) -> pd.DataFrame:
     j = j.copy()
     P = pl.predict_sd(paths, pl.load_embedding_matrix(j["name"].tolist(), j))
@@ -115,7 +101,7 @@ def run(args: argparse.Namespace) -> None:
 
     # spell-effect phrases, within noncreature spells
     spells = j[pl.flag(j, "is_instant") | pl.flag(j, "is_sorcery")].reset_index(drop=True)
-    pctrl = spell_controls(spells)
+    pctrl = pl.mv_controls(spells, instant=True)
     for label, col in PHRASES.items():
         if col in spells.columns:
             rows.append(feature_row("spell effect", label, spells, pl.flag(spells, col), pctrl,
@@ -133,9 +119,9 @@ def run(args: argparse.Namespace) -> None:
     for label, col in (("artifact creature (vs creature)", "is_artifact"),
                        ("enchantment creature (vs creature)", "is_enchantment")):
         rows.append(feature_row("type", label, creatures, pl.flag(creatures, col),
-                                mv_controls(creatures, statline=True), with_pr=False))
+                                pl.mv_controls(creatures, statline=True), with_pr=False))
     rows.append(feature_row("type", "instant (vs sorcery)", spells,
-                            pl.flag(spells, "is_instant"), mv_controls(spells), with_pr=False))
+                            pl.flag(spells, "is_instant"), pl.mv_controls(spells), with_pr=False))
 
     pd.set_option("display.width", 250)
     pl.write_table(rows, paths.out_dir / "c7_labelside.csv")
@@ -157,7 +143,7 @@ def run(args: argparse.Namespace) -> None:
     for ycol in ("label_sp", "pred_sp"):
         out[f"tapland_{ycol}"] = effect(lands, tapped, ycol, [np.zeros(len(lands))])
     # dies vs etb triggers and the sacrifice-self drawback, label side
-    c2 = mv_controls(creatures, statline=True)
+    c2 = pl.mv_controls(creatures, statline=True)
     for name, col in (("dies_trigger", "ph_dies_trigger"), ("etb_trigger", "ph_etb"),
                       ("sacrifice_self", "ph_sacrifice_self")):
         for ycol in ("label_sp", "pred_sp"):

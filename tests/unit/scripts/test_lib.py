@@ -437,3 +437,11 @@ class TestRate:
         assert f"{r.pct():>7.1f}" == f"{100 * hits / max(total, 1):>7.1f}"
         # analyze_pick_quality: 0 before any trial
         assert f"{r.pct():9.1f}" == f"{(100 * hits / total if total else 0):9.1f}"
+
+
+def test_matched_deficit_weights_each_qualifying_cell_by_its_smaller_side():
+    cell = np.array([0] * 7 + [1] * 7 + [2] * 3)
+    is_class = np.array([1, 1, 0, 0, 0, 0, 0] * 2 + [1, 0, 0], bool)
+    values = np.array([3.0, 3.0, 1, 1, 1, 1, 1, 5.0, 5.0, 1, 1, 1, 1, 1, 9.0, 0, 0])
+    assert stats.matched_deficit(stats.Matching(cell, is_class), values) == (3.0, 2)  # not cell 2
+    assert stats.matched_deficit(stats.Matching(cell, is_class, min_class=3), values)[1] == 0

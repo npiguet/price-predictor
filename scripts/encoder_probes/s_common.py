@@ -86,8 +86,7 @@ def card_colors(join: pd.DataFrame) -> np.ndarray:
 def base_controls(join: pd.DataFrame) -> np.ndarray:
     """The ``[1, MV, MV², creature]`` design every feature regression extends
     (missing values read as 0)."""
-    mv = pl.num(join, "mv", 0)
-    return np.column_stack([np.ones(len(join)), mv, mv ** 2, pl.num(join, "is_creature", 0)])
+    return np.column_stack([np.ones(len(join))] + pl.mv_controls(join, creature=True))
 
 
 def flag_columns(join: pd.DataFrame) -> list[str]:
@@ -152,28 +151,11 @@ def control_cells(join: pd.DataFrame) -> np.ndarray:
     return np.clip(col("mv"), 0, 8).astype(int) * 10 + type_cell
 
 
-def matched_deficit(cell, is_class, values, weights=None) -> tuple[float, int]:
-    """Cell-weighted mean difference, class − control, over the cells holding
-    at least one class card and five controls; each cell counts
-    ``min(n_class, n_control)``. Means are weighted by ``weights`` when given.
-    Returns ``(deficit, cells used)``."""
-    usable = np.isfinite(values) if weights is None else np.isfinite(values) & (weights > 0)
-
-    def mean(m):
-        return values[m].mean() if weights is None else np.average(values[m], weights=weights[m])
-
-    tot = tot_w = 0.0
-    n_cells = 0
-    for c in np.unique(cell):
-        m = (cell == c) & usable
-        a, b = m & is_class, m & ~is_class
-        if a.sum() == 0 or b.sum() < 5:
-            continue
-        k = min(a.sum(), b.sum())
-        tot += k * (mean(a) - mean(b))
-        tot_w += k
-        n_cells += 1
-    return (tot / tot_w if tot_w else np.nan), n_cells
+def mv_creature_cells(frame: pd.DataFrame) -> np.ndarray:
+    """Matching cell per card: mana value (clipped to 8) × creature; NaN for
+    a card missing either."""
+    return (np.clip(frame["mv"].to_numpy(float), 0, 8) * 10
+            + frame["is_creature"].to_numpy(float))
 
 
 # ── R18: the hand-built nameable feature table ──────────────────────────

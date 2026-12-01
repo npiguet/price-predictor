@@ -142,9 +142,7 @@ def channel_effects(frame, col, scope, chan_cols, extra_ctrl=True):
         if scope != "creatures only":
             ctrl.append(f.is_creature.fillna(0).to_numpy(dtype=float))
     elif extra_ctrl:
-        ctrl += [f.mv.to_numpy(dtype=float), f.mv2.to_numpy(dtype=float)]
-        if scope != "creatures only" and col != "is_creature":
-            ctrl.append(f.is_creature.fillna(0).to_numpy(dtype=float))
+        ctrl += pl.mv_controls(f, creature=scope != "creatures only" and col != "is_creature")
     X = np.column_stack(ctrl + [x])
     out = {"n_feat": int(np.nansum(x)), "n": len(f)}
     wt = f.wt.to_numpy(dtype=float)
@@ -561,8 +559,7 @@ def noise_floor(rep: Report, df: pd.DataFrame) -> None:
         if col == "mv":
             X = np.column_stack([np.ones(len(D)), D.is_creature.fillna(0), x])
         else:
-            X = np.column_stack([np.ones(len(D)), D.mv, D.mv2,
-                                 D.is_creature.fillna(0), x])
+            X = np.column_stack([np.ones(len(D)), *pl.mv_controls(D, creature=True), x])
         fit = wls(X, D.dif, D.wt)
         b, se = fit.beta, fit.se
         rows.append([lab, int(np.nansum(x)) if col != "mv" else fit.n,

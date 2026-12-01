@@ -34,7 +34,7 @@ import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
 from _lib.stats import wls  # noqa: E402
-from c7_labelside import effect, mv_controls  # noqa: E402
+from c7_labelside import effect  # noqa: E402
 
 SD = pl.SD["score_play"]
 W_BAR, M_BAR = 0.4654, 0.3169  # corpus means from l_report §a
@@ -72,7 +72,7 @@ def run(args: argparse.Namespace) -> None:
     X = np.column_stack(
         [np.ones(len(dfk))]
         + [pl.flag(dfk, c).astype(float) for c in KW.values()]
-        + mv_controls(dfk, statline=True))
+        + pl.mv_controls(dfk, statline=True))
     y = dfk["label_sp"].to_numpy(float)
     w = dfk["w_score_play"].to_numpy(float)
     ok = np.isfinite(y) & np.isfinite(X).all(axis=1) & (w > 0)
@@ -87,7 +87,7 @@ def run(args: argparse.Namespace) -> None:
     for kw, col in KW.items():
         # channels vs vanilla only: this keyword's carriers + keywordless creatures
         dfg = dfk[(dkwn == 0) | pl.flag(dfk, col)].reset_index(drop=True)
-        chan = {c: effect(dfg, pl.flag(dfg, col), c, mv_controls(dfg, statline=True))["beta"]
+        chan = {c: effect(dfg, pl.flag(dfg, col), c, pl.mv_controls(dfg, statline=True))["beta"]
                 for c in ("ch_w", "ch_m", "ch_d")}
         rows.append({
             "keyword": kw,

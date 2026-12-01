@@ -66,23 +66,24 @@ def incremental_validity(fr: S.ProbeFrame, cast: pl.Label, sel: np.ndarray,
     """(c) what the cast_lift head adds over score_play, MV and played_rate,
     in both directions, and how much of its weight vector the other heads span."""
     p = fr.pred_h
+    mvc = pl.mv_controls(fr.join)
 
     def design(cols):
         return np.column_stack([np.ones(int(sel.sum()))]
                                + [np.asarray(c, float)[sel] for c in cols])
 
     y, w = cast.y[sel], cast.w[sel]
-    core = [p["score_play"], mv, mv**2, p["played_rate"]]
+    core = [p["score_play"], *mvc, p["played_rate"]]
     blocks = {
-        "MV, MV²": [mv, mv**2],
+        "MV, MV²": [*mvc],
         "pred score_play": [p["score_play"]],
-        "pred score_play + MV, MV²": [p["score_play"], mv, mv**2],
+        "pred score_play + MV, MV²": [p["score_play"], *mvc],
         "pred score_play + MV, MV² + pred played_rate": core,
         "… + pred cast_lift": core + [p["cast_lift"]],
         "… + pred score_draw too":
-            [p["score_play"], p["score_draw"], mv, mv**2, p["played_rate"], p["cast_lift"]],
+            [p["score_play"], p["score_draw"], *mvc, p["played_rate"], p["cast_lift"]],
         "pred cast_lift alone": [p["cast_lift"]],
-        "pred cast_lift + MV, MV²": [p["cast_lift"], mv, mv**2],
+        "pred cast_lift + MV, MV²": [p["cast_lift"], *mvc],
     }
     out: dict = {}
     rows, prev = [], None
@@ -108,12 +109,12 @@ def incremental_validity(fr: S.ProbeFrame, cast: pl.Label, sel: np.ndarray,
     yp = np.asarray(p["cast_lift"], float)[sel]
     rows_m = []
     for name, cols in (("pred score_play", [p["score_play"]]),
-                       ("+ MV, MV²", [p["score_play"], mv, mv**2]),
+                       ("+ MV, MV²", [p["score_play"], *mvc]),
                        ("+ pred played_rate", core),
                        ("+ pred score_draw",
-                        [p["score_play"], p["score_draw"], mv, mv**2, p["played_rate"]]),
+                        [p["score_play"], p["score_draw"], *mvc, p["played_rate"]]),
                        ("+ total pips",
-                        [p["score_play"], p["score_draw"], mv, mv**2, p["played_rate"], pips])):
+                        [p["score_play"], p["score_draw"], *mvc, p["played_rate"], pips])):
         X = design(cols)
         rows_m.append([name, f"{pl.r_squared(yp, X @ wls(X, yp, w).beta, w):.4f}"])
     out["c_pred_cast_reencoding"] = rows_m

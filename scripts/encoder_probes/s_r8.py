@@ -25,7 +25,7 @@ import probe_lib as pl
 import s_common as S
 from _lib.jsonio import write_json
 from _lib.probe_run import run_probe
-from _lib.stats import wls
+from _lib.stats import Matching, matched_deficit, wls
 
 SD_PLAYED = pl.SD["played_rate"]
 TYPE_FLAGS = ("is_creature", "is_instant", "is_sorcery", "is_artifact", "is_enchantment",
@@ -35,10 +35,11 @@ TYPE_FLAGS = ("is_creature", "is_instant", "is_sorcery", "is_artifact", "is_ench
 
 def cost_share(fr: S.ProbeFrame, rate: pl.Label, mv: np.ndarray) -> list[list]:
     """(a) nested WLS R² of played_rate on ever more of the card's nameable text."""
+    mvc = pl.mv_controls(fr.join)
     def col(c):
         return fr.num(c, 0)
 
-    cost = [mv, mv**2, col("pips_total"), col("generic"), col("n_colors"),
+    cost = [*mvc, col("pips_total"), col("generic"), col("n_colors"),
             col("is_colorless_cost"), col("has_x"), col("hybrid")]
     types = [col(c) for c in TYPE_FLAGS]
     pt = [col("power"), col("toughness"), np.isfinite(fr.num("power")).astype(float)]
@@ -48,7 +49,7 @@ def cost_share(fr: S.ProbeFrame, rate: pl.Label, mv: np.ndarray) -> list[list]:
     y, w = rate.y, rate.w
 
     rows = []
-    for name, cols in (("MV, MV² only", [mv, mv**2]),
+    for name, cols in (("MV, MV² only", [*mvc]),
                        ("cost line (MV, MV², pips, generic, colours, X, hybrid)", cost),
                        ("cost + type flags", cost + types),
                        ("cost + type + P/T", cost + types + pt),
@@ -77,7 +78,7 @@ def hostility(fr: S.ProbeFrame, rate: pl.Label, classes: dict, cell: np.ndarray,
     for name, members in classes.items():
         row = [name, int(members.sum())]
         for vals in targets.values():
-            dfc, _ = S.matched_deficit(cell, members, vals, rate.w)
+            dfc, _ = matched_deficit(Matching(cell, members), vals, rate.w)
             row += [f"{dfc:+.4f}", f"{dfc / SD_PLAYED:+.2f}"]
         rows.append(row)
     out: dict = {"b_matched_deficits": rows}
@@ -106,8 +107,8 @@ def hostility(fr: S.ProbeFrame, rate: pl.Label, classes: dict, cell: np.ndarray,
     pred_def2 = (emb - np.outer(emb @ pc_pr, pc_pr)) @ probe.coef + probe.intercept
     rows_def = []
     for name, members in classes.items():
-        base, _ = S.matched_deficit(cell, members, pred_raw, rate.w)
-        defl, _ = S.matched_deficit(cell, members, pred_def, rate.w)
+        base, _ = matched_deficit(Matching(cell, members), pred_raw, rate.w)
+        defl, _ = matched_deficit(Matching(cell, members), pred_def, rate.w)
         rows_def.append([name, f"{base:+.4f}", f"{defl:+.4f}",
                          f"{(1 - defl / base) * 100:+.0f}%" if base else "—"])
     out["b_deflation"] = rows_def
@@ -177,7 +178,7 @@ def direction_reliability(fr: S.ProbeFrame, classes: dict, cell: np.ndarray,
         proj = fr.emb @ dirs[a]
         row = [a]
         for members in classes.values():
-            diff, n_cells = S.matched_deficit(cell, members, proj)
+            diff, n_cells = matched_deficit(Matching(cell, members), proj)
             row.append(f"{diff / proj.std():+.2f}" if n_cells else "—")
         rows_tr.append(row)
     return {"split_half_cosine": rows_rel, "random_set_cosine": null,
@@ -188,7 +189,7 @@ def deficit_errors(fr: S.ProbeFrame, rate: pl.Label, classes: dict,
                    cell: np.ndarray) -> list[list]:
     """The matched played_rate deficits with a 200-draw card bootstrap SE."""
     def deficit(members, vals, idx):
-        return S.matched_deficit(cell[idx], members[idx], vals[idx], rate.w[idx])[0]
+        return matched_deficit(Matching(cell[idx], members[idx]), vals[idx], rate.w[idx])[0]
 
     rng = np.random.default_rng(42)
     n = len(fr)
