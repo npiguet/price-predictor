@@ -17,6 +17,7 @@ import random
 from collections import Counter
 from collections.abc import Callable, Hashable, Iterable, Iterator
 from dataclasses import dataclass
+from enum import Enum
 from itertools import islice
 from pathlib import Path
 from typing import Any
@@ -24,7 +25,6 @@ from typing import Any
 import numpy as np
 import torch
 from _domain.card import Card
-from _domain.card_features import card_features
 from _lib import corpora
 
 from price_predictor.domain.value_objects import WUBRG
@@ -364,77 +364,150 @@ def det_features(emb: np.ndarray) -> dict:
     }
 
 
+class ColourSource(Enum):
+    """Where ``CardInfo.colors`` reads a card's colours from."""
+
+    FLAGS = "flags"   # the colour flags (devoid cards are colourless)
+    PIPS = "pips"     # the colours that carry a cost pip
+
+
+def _flagged(slots, threshold: float) -> frozenset[str]:
+    return frozenset(c for c, f in zip(WUBRG, slots) if float(f) > threshold)
+
+
+@dataclass(frozen=True)
+class DetBlock:
+    """The deterministic features that trail a card embedding, by name."""
+
+    values: np.ndarray
+
+    @classmethod
+    def of(cls, emb: np.ndarray) -> DetBlock:
+        return cls(emb[-FC:])
+
+    @property
+    def is_land(self) -> bool:
+        return float(self.values[layout.IS_LAND]) > 0.5
+
+    @property
+    def mana_value(self) -> float:
+        return float(self.values[layout.MANA_VALUE])
+
+    @property
+    def pips(self) -> np.ndarray:
+        """The W, U, B, R, G pip counts."""
+        return np.asarray(self.values[layout.COLOR_PIPS], dtype=np.float64)
+
+    def colours(self, source: ColourSource) -> frozenset[str]:
+        if source is ColourSource.PIPS:
+            return _flagged(self.values[layout.COLOR_PIPS], 0.0)
+        return _flagged(self.values[layout.COLOR_FLAGS], 0.5)
+
+    @property
+    def produces(self) -> frozenset[str]:
+        """The colours of mana the card produces."""
+        return _flagged(self.values[layout.PRODUCES_COLORS], 0.5)
+
+
+@dataclass(frozen=True, eq=False)
+class CardInfo:
+    """One card as the scorer probes read it: its ``Card``, its embedding,
+    the facts its deterministic block holds and its win-rate label.
+
+    ``q`` is the card's ``shrunk_score_play`` label (None when blank); ``qv``
+    is the label or the book's fallback where it is blank, None when the book
+    has no fallback.
+    """
+
+    name: str
+    card: Card
+    emb: np.ndarray
+    is_land: bool          # the deterministic block's land flag
+    mv: float
+    pips: np.ndarray
+    colors: frozenset[str]
+    produces: frozenset[str]
+    # '/' in the mana cost line == hybrid or phyrexian; those contaminate pip
+    # counting, so every probe excludes them as swap candidates.
+    hybrid: bool
+    # split / adventure / transform / meld: the converted text marks the second
+    # face with a bare 'ALTERNATE' line ('alternate cost:' is a different thing --
+    # madness and friends -- and must not match).
+    is_multiface: bool
+    q: float | None
+    qv: float | None = None
+
+    @property
+    def is_creature(self) -> bool:
+        return self.card.is_creature
+
+    @property
+    def is_removal(self) -> bool:
+        """``Card.is_removal``: creatures with removal text included."""
+        return self.card.is_removal
+
+
+def median_label(win_rates: dict) -> float:
+    """The median ``shrunk_score_play`` over the labelled cards, 0 when none is."""
+    vals = [r["shrunk_score_play"] for r in win_rates.values()
+            if r.get("shrunk_score_play") is not None]
+    return float(np.median(vals)) if vals else 0.0
+
+
 class CardBook:
-    """Memoized per-name card facts: embedding + classification + label.
+    """Memoized per-name ``CardInfo``.
 
     ``get`` returns None for an unusable card (basic land, missing ``.npz`` or
-    missing ``.txt``). ``q`` is the card's ``shrunk_score_play`` label; with a
-    ``q_fallback`` (a number, or ``"median"`` for the median label) each entry
-    also carries ``qv``, the label or the fallback where it is blank, for the
-    probes that order cards by it. ``colors`` reads the colour flags, or with
-    ``colors_from="pips"`` the colours that carry a cost pip.
+    missing ``.txt``). With a ``q_fallback`` (a number, or ``"median"`` for
+    ``median_label``) each entry carries ``qv``, for the probes that order
+    cards by label. ``colors`` reads ``colors_from``.
     """
 
     def __init__(self, probe: Probe, win_rates: dict, q_fallback=None,
-                 colors_from: str = "flags"):
+                 colors_from: ColourSource = ColourSource.FLAGS):
         self.probe = probe
         self.wr = win_rates
         if q_fallback == "median":
-            vals = [r["shrunk_score_play"] for r in win_rates.values()
-                    if r.get("shrunk_score_play") is not None]
-            q_fallback = float(np.median(vals)) if vals else 0.0
+            q_fallback = median_label(win_rates)
         self.q_fallback = q_fallback
         self.colors_from = colors_from
-        self._cache: dict[str, dict | None] = {}
+        self._cache: dict[str, CardInfo | None] = {}
 
-    def get(self, name: str) -> dict | None:
+    def get(self, name: str) -> CardInfo | None:
         if name not in self._cache:
             self._cache[name] = self._build(name)
         return self._cache[name]
 
-    def _build(self, name: str) -> dict | None:
+    def _card(self, name: str) -> Card | None:
+        """The card with its embedding; None for a basic or a missing file."""
         if is_basic(name):
             return None
         emb = self.probe.embedding(name)
-        if emb is None:
-            return None
-        text = self.probe.locator.load_text(name)
-        if text is None:
-            return None
-        card = Card(text, emb)
-        d = emb[-FC:]
-        mana_cost = card.cost_text
-        feats = card_features(card)
+        text = None if emb is None else self.probe.locator.load_text(name)
+        return None if text is None else Card(text, emb)
+
+    def _label(self, name: str) -> tuple[float | None, float | None]:
+        """``(q, qv)``."""
         q = (self.wr.get(name) or {}).get("shrunk_score_play")
-        color_slots = d[layout.COLOR_PIPS] if self.colors_from == "pips" else d[layout.COLOR_FLAGS]
-        threshold = 0.0 if self.colors_from == "pips" else 0.5
-        info = {
-            "name": name,
-            "text": text.text,
-            "feats": feats,
-            "emb": np.ascontiguousarray(emb, dtype=np.float32),
-            "is_land": float(d[layout.IS_LAND]) > 0.5,
-            "mv": float(d[layout.MANA_VALUE]),
-            "pips": np.asarray(d[layout.COLOR_PIPS], dtype=np.float64),
-            "colors": frozenset(c for c, f in zip(WUBRG, color_slots) if float(f) > threshold),
-            "produces": frozenset(
-                c for c, f in zip(WUBRG, d[layout.PRODUCES_COLORS]) if float(f) > 0.5
-            ),
-            # '/' in the mana cost line == hybrid or phyrexian; those contaminate
-            # pip counting, so every probe excludes them as swap candidates.
-            "hybrid": bool(mana_cost and "/" in mana_cost),
-            "is_creature": bool(feats["is_creature"]),
-            # split / adventure / transform / meld: the converted text marks the
-            # second face with a bare 'ALTERNATE' line ('alternate cost:' is a
-            # different thing -- madness and friends -- and must not match).
-            "is_multiface": " // " in name or card.has_second_face,
-            "type_line": feats["type_line"],
-            "mana_cost": (mana_cost or "").lower(),
-            "q": q,
-        }
-        if self.q_fallback is not None:
-            info["qv"] = self.q_fallback if q is None else float(q)
-        return info
+        if self.q_fallback is None:
+            return q, None
+        return q, self.q_fallback if q is None else float(q)
+
+    def _build(self, name: str) -> CardInfo | None:
+        card = self._card(name)
+        if card is None:
+            return None
+        det = DetBlock.of(card.embedding)
+        q, qv = self._label(name)
+        return CardInfo(
+            name=name, card=card,
+            emb=np.ascontiguousarray(card.embedding, dtype=np.float32),
+            is_land=det.is_land, mv=det.mana_value, pips=det.pips,
+            colors=det.colours(self.colors_from), produces=det.produces,
+            hybrid="/" in (card.cost_text or ""),
+            is_multiface=" // " in name or card.has_second_face,
+            q=q, qv=qv,
+        )
 
 
 def deck_pips(book: CardBook, deck: list[str]) -> np.ndarray:
@@ -442,7 +515,7 @@ def deck_pips(book: CardBook, deck: list[str]) -> np.ndarray:
     for n in deck:
         info = book.get(n)
         if info is not None:
-            pips += info["pips"]
+            pips += info.pips
     return pips
 
 

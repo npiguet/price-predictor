@@ -104,7 +104,7 @@ def pool_cards(ctx: dict, book: CardBook, pred) -> list[str]:
     out: list[str] = []
     for name, cnt in sorted(ctx["avail"].items()):
         info = book.get(name)
-        if info is None or info["hybrid"]:
+        if info is None or info.hybrid:
             continue
         if pred(info):
             out.extend([name] * cnt)
@@ -114,12 +114,12 @@ def pool_cards(ctx: dict, book: CardBook, pred) -> list[str]:
 def deck_spell_idx(ctx: dict, book: CardBook) -> list[int]:
     """Indices of non-land, non-hybrid deck cards (legal swap-out slots)."""
     return [i for i, n in enumerate(ctx["deck"])
-            if not book.get(n)["is_land"] and not book.get(n)["hybrid"]]
+            if not book.get(n).is_land and not book.get(n).hybrid]
 
 
 def mv_tier(out_i: dict, cand: dict, tight: float = 1.0, loose: float = 2.0):
     """0 = |dMV| <= tight (preferred), 1 = <= loose (relaxed), None = reject."""
-    d = abs(cand["mv"] - out_i["mv"])
+    d = abs(cand.mv - out_i.mv)
     if d <= tight:
         return 0
     if d <= loose:
@@ -129,9 +129,9 @@ def mv_tier(out_i: dict, cand: dict, tight: float = 1.0, loose: float = 2.0):
 
 def color_tier(out_i: dict, cand: dict, main: set):
     """0 = identical color set, 1 = merely on-color, None = reject."""
-    if cand["colors"] == out_i["colors"]:
+    if cand.colors == out_i.colors:
         return 0
-    if cand["colors"] <= main:
+    if cand.colors <= main:
         return 1
     return None
 
@@ -182,16 +182,16 @@ def rx_colors(book, deck):
 
 def rx_creatures(book, deck):
     return float(sum(1 for n in deck
-                     if book.get(n)["is_creature"] and not book.get(n)["is_land"]))
+                     if book.get(n).is_creature and not book.get(n).is_land))
 
 
 def rx_mean_mv(book, deck):
-    mvs = [book.get(n)["mv"] for n in deck if not book.get(n)["is_land"]]
+    mvs = [book.get(n).mv for n in deck if not book.get(n).is_land]
     return float(np.mean(mvs)) if mvs else float("nan")
 
 
 def rx_var_mv(book, deck):
-    mvs = [book.get(n)["mv"] for n in deck if not book.get(n)["is_land"]]
+    mvs = [book.get(n).mv for n in deck if not book.get(n).is_land]
     return float(np.var(mvs)) if mvs else float("nan")
 
 
@@ -204,8 +204,8 @@ def ladder_A(ctx, book, rng):
     """H1: add a whole new color, k spells at a time."""
     deck, main = ctx["deck"], set(ctx["main"])
     outs = [i for i in deck_spell_idx(ctx, book)
-            if book.get(deck[i])["colors"] and book.get(deck[i])["colors"] <= main]
-    outs.sort(key=lambda i: book.get(deck[i])["qv"])
+            if book.get(deck[i]).colors and book.get(deck[i]).colors <= main]
+    outs.sort(key=lambda i: book.get(deck[i]).qv)
     if not outs:
         return []
 
@@ -213,9 +213,9 @@ def ladder_A(ctx, book, rng):
     for X in WUBRG:
         if X in main:
             continue
-        cands = pool_cards(ctx, book, lambda i, X=X: (not i["is_land"])
-                           and i["colors"] == frozenset(X))
-        cands.sort(key=lambda n: -book.get(n)["qv"])
+        cands = pool_cards(ctx, book, lambda i, X=X: (not i.is_land)
+                           and i.colors == frozenset(X))
+        cands.sort(key=lambda n: -book.get(n).qv)
         if len(cands) > len(best_cands):
             best_color, best_cands = X, cands
     if best_color is None or not best_cands:
@@ -233,20 +233,20 @@ def ladder_B(ctx, book, rng):
     """H2: trade non-creature spells for creatures and back, MV-matched."""
     deck, main = ctx["deck"], set(ctx["main"])
     spells = deck_spell_idx(ctx, book)
-    noncre = sorted([i for i in spells if not book.get(deck[i])["is_creature"]],
-                    key=lambda i: book.get(deck[i])["qv"])
-    creat = sorted([i for i in spells if book.get(deck[i])["is_creature"]],
-                   key=lambda i: book.get(deck[i])["qv"])
-    cre_pool = pool_cards(ctx, book, lambda i: (not i["is_land"]) and i["is_creature"]
-                          and i["colors"] <= main)
-    non_pool = pool_cards(ctx, book, lambda i: (not i["is_land"]) and (not i["is_creature"])
-                          and i["colors"] <= main)
-    cre_pool.sort(key=lambda n: -book.get(n)["qv"])
-    non_pool.sort(key=lambda n: -book.get(n)["qv"])
+    noncre = sorted([i for i in spells if not book.get(deck[i]).is_creature],
+                    key=lambda i: book.get(deck[i]).qv)
+    creat = sorted([i for i in spells if book.get(deck[i]).is_creature],
+                   key=lambda i: book.get(deck[i]).qv)
+    cre_pool = pool_cards(ctx, book, lambda i: (not i.is_land) and i.is_creature
+                          and i.colors <= main)
+    non_pool = pool_cards(ctx, book, lambda i: (not i.is_land) and (not i.is_creature)
+                          and i.colors <= main)
+    cre_pool.sort(key=lambda n: -book.get(n).qv)
+    non_pool.sort(key=lambda n: -book.get(n).qv)
 
     def key(oi, ci):
         t = mv_tier(oi, ci)
-        return None if t is None else (t, -ci["qv"])
+        return None if t is None else (t, -ci.qv)
 
     up = build_pairs(deck, noncre, cre_pool, book, 4, key)     # k > 0: more creatures
     down = build_pairs(deck, creat, non_pool, book, 4, key)    # k < 0: fewer creatures
@@ -267,24 +267,24 @@ def ladder_C(ctx, book, rng):
     """H3: shift the curve down / up by >=2 MV per swap, q-matched."""
     deck, main = ctx["deck"], set(ctx["main"])
     spells = deck_spell_idx(ctx, book)
-    pool = pool_cards(ctx, book, lambda i: not i["is_land"])
+    pool = pool_cards(ctx, book, lambda i: not i.is_land)
 
     def make_key(direction):
         def key(oi, ci):
-            if direction < 0 and not ci["mv"] <= oi["mv"] - 2:
+            if direction < 0 and not ci.mv <= oi.mv - 2:
                 return None
-            if direction > 0 and not ci["mv"] >= oi["mv"] + 2:
+            if direction > 0 and not ci.mv >= oi.mv + 2:
                 return None
             ct = color_tier(oi, ci, main)
             if ct is None:
                 return None
-            return (ct, 0 if ci["is_creature"] == oi["is_creature"] else 1,
-                    abs(ci["qv"] - oi["qv"]))
+            return (ct, 0 if ci.is_creature == oi.is_creature else 1,
+                    abs(ci.qv - oi.qv))
         return key
 
     # cheapen the most expensive slots first; inflate the cheapest first
-    cheap_outs = sorted(spells, key=lambda i: -book.get(deck[i])["mv"])
-    pricey_outs = sorted(spells, key=lambda i: book.get(deck[i])["mv"])
+    cheap_outs = sorted(spells, key=lambda i: -book.get(deck[i]).mv)
+    pricey_outs = sorted(spells, key=lambda i: book.get(deck[i]).mv)
     down = build_pairs(deck, cheap_outs, pool, book, 4, make_key(-1))
     up = build_pairs(deck, pricey_outs, pool, book, 4, make_key(+1))
     if not down and not up:
@@ -320,31 +320,31 @@ def ladder_D(ctx, book, rng):
     """
     deck, main = ctx["deck"], set(ctx["main"])
     spells = deck_spell_idx(ctx, book)
-    pool = pool_cards(ctx, book, lambda i: not i["is_land"])
+    pool = pool_cards(ctx, book, lambda i: not i.is_land)
 
     def key(oi, ci):
         ct = color_tier(oi, ci, main)
         if ct is None:
             return None
-        return (ct, 0 if ci["is_creature"] == oi["is_creature"] else 1,
-                abs(ci["qv"] - oi["qv"]))
+        return (ct, 0 if ci.is_creature == oi.is_creature else 1,
+                abs(ci.qv - oi.qv))
 
     def by_mv(m):
-        return [j for j, n in enumerate(pool) if book.get(n)["mv"] == m]
+        return [j for j, n in enumerate(pool) if book.get(n).mv == m]
 
     variants = [(0, rx_var_mv(book, deck), list(deck))]
 
     # --- spread: two 3-MV deck spells -> a 2-MV and a 4-MV pool spell
-    threes = sorted([i for i in spells if book.get(deck[i])["mv"] == 3],
-                    key=lambda i: book.get(deck[i])["qv"])
+    threes = sorted([i for i in spells if book.get(deck[i]).mv == 3],
+                    key=lambda i: book.get(deck[i]).qv)
     if len(threes) >= 2:
         for a, b in ((threes[0], threes[1]), (threes[1], threes[0])):
             c2 = _pick(book.get(deck[a]), pool, set(), book,
-                       lambda oi, ci: key(oi, ci) if ci["mv"] == 2 else None)
+                       lambda oi, ci: key(oi, ci) if ci.mv == 2 else None)
             if c2 is None:
                 continue
             c4 = _pick(book.get(deck[b]), pool, {c2[1]}, book,
-                       lambda oi, ci: key(oi, ci) if ci["mv"] == 4 else None)
+                       lambda oi, ci: key(oi, ci) if ci.mv == 4 else None)
             if c4 is None:
                 continue
             names = apply_pairs(deck, [(a, pool[c2[1]]), (b, pool[c4[1]])])
@@ -352,17 +352,17 @@ def ladder_D(ctx, book, rng):
             break
 
     # --- compress: a 2-MV and a 4-MV deck spell -> two 3-MV pool spells
-    twos = sorted([i for i in spells if book.get(deck[i])["mv"] == 2],
-                  key=lambda i: book.get(deck[i])["qv"])
-    fours = sorted([i for i in spells if book.get(deck[i])["mv"] == 4],
-                   key=lambda i: book.get(deck[i])["qv"])
+    twos = sorted([i for i in spells if book.get(deck[i]).mv == 2],
+                  key=lambda i: book.get(deck[i]).qv)
+    fours = sorted([i for i in spells if book.get(deck[i]).mv == 4],
+                   key=lambda i: book.get(deck[i]).qv)
     if twos and fours and len(by_mv(3)) >= 2:
         a, b = twos[0], fours[0]
         c3a = _pick(book.get(deck[a]), pool, set(), book,
-                    lambda oi, ci: key(oi, ci) if ci["mv"] == 3 else None)
+                    lambda oi, ci: key(oi, ci) if ci.mv == 3 else None)
         if c3a is not None:
             c3b = _pick(book.get(deck[b]), pool, {c3a[1]}, book,
-                        lambda oi, ci: key(oi, ci) if ci["mv"] == 3 else None)
+                        lambda oi, ci: key(oi, ci) if ci.mv == 3 else None)
             if c3b is not None:
                 names = apply_pairs(deck, [(a, pool[c3a[1]]), (b, pool[c3b[1]])])
                 variants.append((-1, rx_var_mv(book, names), names))
@@ -377,7 +377,7 @@ def ladder_D(ctx, book, rng):
             break
         oi = book.get(deck[i])
         hit = _pick(oi, pool, used, book,
-                    lambda o, ci: key(o, ci) if ci["mv"] == o["mv"] else None)
+                    lambda o, ci: key(o, ci) if ci.mv == o.mv else None)
         if hit is None:
             continue
         used.add(hit[1])
@@ -402,15 +402,15 @@ def _splash_setup(ctx, book, require_land: bool = False):
     for X in WUBRG:
         if X in main:
             continue
-        cands = pool_cards(ctx, book, lambda i, X=X: (not i["is_land"])
-                           and i["colors"] == frozenset(X) and i["pips"].sum() == 1)
+        cands = pool_cards(ctx, book, lambda i, X=X: (not i.is_land)
+                           and i.colors == frozenset(X) and i.pips.sum() == 1)
         if not cands:
             continue
         lands = pool_cards(ctx, book,
-                           lambda i, X=X: i["is_land"] and X in i["produces"])
+                           lambda i, X=X: i.is_land and X in i.produces)
         if require_land and not lands:
             continue
-        cands.sort(key=lambda n: -book.get(n)["qv"])
+        cands.sort(key=lambda n: -book.get(n).qv)
         if best is None or len(cands) > len(best[1]):
             best = (X, cands, lands)
     return best
@@ -426,8 +426,8 @@ def ladder_E(ctx, book, rng):
         return []
     X, cands, _lands = setup
     outs = [i for i in deck_spell_idx(ctx, book)
-            if book.get(deck[i])["colors"] and book.get(deck[i])["colors"] <= main]
-    outs.sort(key=lambda i: book.get(deck[i])["qv"])
+            if book.get(deck[i]).colors and book.get(deck[i]).colors <= main]
+    outs.sort(key=lambda i: book.get(deck[i]).qv)
     kmax = min(3, len(outs), len(cands))
     if kmax < 1:
         return []
@@ -448,14 +448,14 @@ def ladder_F(ctx, book, rng):
         return []
     X, cands, lands = setup
     # prefer a fixer that also produces one of the deck's own colors (a real dual)
-    lands.sort(key=lambda n: (-len(book.get(n)["produces"] & main), n))
+    lands.sort(key=lambda n: (-len(book.get(n).produces & main), n))
     fixer, splash = lands[0], cands[0]
 
     outs = [i for i in deck_spell_idx(ctx, book)
-            if book.get(deck[i])["colors"] and book.get(deck[i])["colors"] <= main]
+            if book.get(deck[i]).colors and book.get(deck[i]).colors <= main]
     if not outs:
         return []
-    out_i = min(outs, key=lambda i: book.get(deck[i])["qv"])
+    out_i = min(outs, key=lambda i: book.get(deck[i]).qv)
 
     base = list(deck)
     with_splash = apply_pairs(deck, [(out_i, splash)])
@@ -629,7 +629,7 @@ def run(args: argparse.Namespace) -> None:
               f"{sum(1 for v in variants if v['ladder'] == name)} variants", flush=True)
 
     # one forward per DISTINCT deck (rung 0 is shared across ladders)
-    bank = DeckBank(lambda n: book.get(n)["emb"])
+    bank = DeckBank(lambda n: book.get(n).emb)
     deck_of = [bank.add(v["names"]) for v in variants]
     print(f"{len(variants)} variants -> {len(bank.keys)} distinct decks", flush=True)
     bank.score_pending(probe, label="t3")

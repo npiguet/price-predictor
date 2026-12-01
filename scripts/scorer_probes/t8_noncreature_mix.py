@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import sys
 from collections import Counter, defaultdict
+from dataclasses import dataclass, fields
 from pathlib import Path
 
 import numpy as np
@@ -44,8 +45,9 @@ from _domain.card_rules import interaction_kind, residual_trick, trick_rule, val
 from _lib.csvio import write_csv
 from _lib.probe_run import add_out_dir_argument, run_probe
 from scorer_probes import probe_lib as pl
-from scorer_probes.probe_lib import WUBRG, CardBook
+from scorer_probes.probe_lib import CardBook, CardInfo, ColourSource
 
+from price_predictor.domain.value_objects import WUBRG
 from sealed.infrastructure.pool_file_reader import parse_generated_decks, parse_pools
 
 OUT_CSV = "t8_noncreature_mix.csv"
@@ -110,26 +112,30 @@ def _non_removal(card: Card) -> str:
     return "other"
 
 
+@dataclass(frozen=True, eq=False)
+class NoncreatureInfo(CardInfo):
+    """A ``CardInfo`` with ``is_land`` read from the (front face's) type line
+    and the card's archetype: "creature", "land" or its ``classify`` class."""
+
+    detail: str = ""
+
+
 class Book(CardBook):
     """Card facts as this probe reads them: colours from the cost pips, kind from
     the (front face's) type line, and the noncreature archetype."""
 
     def __init__(self, probe: pl.Probe, win_rates: dict):
-        super().__init__(probe, win_rates, colors_from="pips")
+        super().__init__(probe, win_rates, colors_from=ColourSource.PIPS)
 
-    def _build(self, name: str) -> dict | None:
+    def _build(self, name: str) -> NoncreatureInfo | None:
         info = super()._build(name)
         if info is None:
             return None
-        card = Card.of(info["text"])
-        info.update(
-            is_creature=card.is_creature,
-            is_land=card.is_land,
-            label=info["q"],
-            detail=("creature" if card.is_creature else
-                    "land" if card.is_land else classify(card)),
-        )
-        return info
+        card = info.card
+        facts = {f.name: getattr(info, f.name) for f in fields(info)}
+        return NoncreatureInfo(**{**facts, "is_land": card.is_land},
+                               detail=("creature" if card.is_creature else
+                                       "land" if card.is_land else classify(card)))
 
 
 def collect(book: Book, corpus: pl.ContextCorpus, limit: int | None):
@@ -157,36 +163,36 @@ def collect(book: Book, corpus: pl.ContextCorpus, limit: int | None):
             f = book.get(name)
             if f is None:
                 continue
-            deck_colors |= f["colors"]
-            if f["is_land"]:
+            deck_colors |= f.colors
+            if f.is_land:
                 continue
-            if f["is_creature"]:
+            if f.is_creature:
                 n_creature += k
             else:
                 n_noncreature += k
-                slots[f["detail"]] += k
+                slots[f.detail] += k
                 # per-color tables use mono-colored cards only, so that a color's
                 # slot shares and its take rates are counted over the same cards
-                if len(f["colors"]) <= 1:
-                    slots_by_color["".join(f["colors"]) or "C"][f["detail"]] += k
+                if len(f.colors) <= 1:
+                    slots_by_color["".join(f.colors) or "C"][f.detail] += k
         deck_shape.append((n_creature, n_noncreature))
 
         for name, avail in Counter(pool).items():
             f = book.get(name)
-            if f is None or f["is_land"]:
+            if f is None or f.is_land:
                 continue
-            if not f["colors"] <= deck_colors:
+            if not f.colors <= deck_colors:
                 continue            # uncastable in this deck: not a real choice
             taken = min(deck_counts.get(name, 0), avail)
-            if f["is_creature"]:
+            if f.is_creature:
                 creatures[0] += avail
                 creatures[1] += taken
                 continue
             rows.append({
-                "deck": i, "set": pset, "name": name, "detail": f["detail"],
-                "family": DETAIL_TO_FAMILY[f["detail"]],
-                "colors": "".join(sorted(f["colors"])) or "C",
-                "n_colors": len(f["colors"]), "mv": f["mv"], "label": f["label"],
+                "deck": i, "set": pset, "name": name, "detail": f.detail,
+                "family": DETAIL_TO_FAMILY[f.detail],
+                "colors": "".join(sorted(f.colors)) or "C",
+                "n_colors": len(f.colors), "mv": f.mv, "label": f.q,
                 "avail": avail, "taken": taken,
                 "deck_colors": "".join(sorted(deck_colors)),
             })

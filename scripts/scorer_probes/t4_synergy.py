@@ -126,35 +126,22 @@ def mean_pm(s: dict) -> str:
     return f"{s['mean']:+.4f} +/- {s['se']:.4f}"
 
 
-class SynergyBook(CardBook):
-    """``CardBook`` plus the removal classification probe C counts
-    (``Card.is_removal``, creatures included)."""
-
-    def _build(self, name: str) -> dict | None:
-        info = super()._build(name)
-        if info is None:
-            return None
-        info["is_removal"] = bool(info["feats"]["is_removal"])
-        info["removal_creature"] = info["is_creature"] and info["is_removal"]
-        return info
-
-
 def make_deck_record(book: CardBook, set_code: str, method: str,
                      names: list[str], did: int) -> dict | None:
     nonbasic = pl.nonbasic(names)
     infos = [book.get(c) for c in nonbasic]
     if any(i is None for i in infos):
         return None
-    spell_idx = [i for i, inf in enumerate(infos) if not inf["is_land"]]
+    spell_idx = [i for i, inf in enumerate(infos) if not inf.is_land]
     if len(spell_idx) < 8:
         return None
     pips = np.zeros(5)
     for i in spell_idx:
-        pips += infos[i]["pips"]
+        pips += infos[i].pips
     colors = frozenset(c for c, p in zip(WUBRG, pips) if p > 0)
     # filler slots: the deck's nonland spells ranked by shrunk_score_play
     # (corpus-median fallback for unlabeled cards); bottom-k are the fillers.
-    fillers = sorted(spell_idx, key=lambda i: (infos[i]["qv"], nonbasic[i], i))
+    fillers = sorted(spell_idx, key=lambda i: (infos[i].qv, nonbasic[i], i))
     return {
         "did": did,
         "set": set_code,
@@ -165,7 +152,7 @@ def make_deck_record(book: CardBook, set_code: str, method: str,
         "colors": colors,
         "spell_idx": spell_idx,
         "fillers": fillers,
-        "n_removal": sum(1 for i in spell_idx if infos[i]["is_removal"]),
+        "n_removal": sum(1 for i in spell_idx if infos[i].is_removal),
         "preferred": method in PREFERRED_METHODS,
     }
 
@@ -232,7 +219,7 @@ def prepare_entries(raw: list[dict], book: CardBook) -> tuple[list[dict], list[d
             if info is None:
                 bad = bad or f"unresolvable enabler {nm!r}"
                 continue
-            (land_enablers if info["is_land"] else enablers).append(nm)
+            (land_enablers if info.is_land else enablers).append(nm)
         if land_enablers:
             bad = f"land enablers {land_enablers}"
         if not bad and len(enablers) < 1:
@@ -241,9 +228,9 @@ def prepare_entries(raw: list[dict], book: CardBook) -> tuple[list[dict], list[d
             "idx": i, "set": e["set"], "payoff": e["payoff"], "control": e["control"],
             "enablers": enablers, "mechanism": e["mechanism"],
             "family": mechanism_family(e["mechanism"]), "strength": e["strength"],
-            "payoff_colors": cards["payoff"]["colors"] if cards["payoff"] else frozenset(),
-            "control_colors": cards["control"]["colors"] if cards["control"] else frozenset(),
-            "enabler_q": float(np.mean([book.get(n)["qv"] for n in enablers]))
+            "payoff_colors": cards["payoff"].colors if cards["payoff"] else frozenset(),
+            "control_colors": cards["control"].colors if cards["control"] else frozenset(),
+            "enabler_q": float(np.mean([book.get(n).qv for n in enablers]))
                          if enablers else float("nan"),
         }
         if bad:
@@ -286,7 +273,7 @@ def probe_a(entries: list[dict], decks_by_set: dict[str, list[dict]],
         enablers = e["enablers"][:kmax]
         mis = pick_mismatch(entries, ei, kmax)
         block = {e["payoff"], e["control"]} | set(enablers)
-        enab_colors = frozenset().union(*[book.get(n)["colors"] for n in enablers])
+        enab_colors = frozenset().union(*[book.get(n).colors for n in enablers])
 
         pool = decks_by_set.get(e["set"], [])
         why: Counter = Counter()
@@ -496,11 +483,11 @@ def pick_b_cards(pools: dict[str, Counter], book: CardBook,
         cands = []
         for name, freq in pools[s].items():
             info = book.get(name)
-            if info is None or info["is_land"] or info["hybrid"]:
+            if info is None or info.is_land or info.hybrid:
                 continue
-            if not info["is_creature"] or info["q"] is None:
+            if not info.is_creature or info.q is None:
                 continue
-            if 0.03 <= info["q"] <= 0.10:
+            if 0.03 <= info.q <= 0.10:
                 cands.append((-freq, name))
         cands.sort()
         per_set[s] = [n for _, n in cands[:2]]
@@ -521,7 +508,7 @@ def probe_b_prepass(cards: list[dict], decks_by_set: dict[str, list[dict]],
         ainfo = book.get(A)
         decks = [d for d in decks_by_set.get(c["set"], [])
                  if A not in d["nameset"] and len(d["fillers"]) >= 3
-                 and ainfo["colors"] <= d["colors"]]
+                 and ainfo.colors <= d["colors"]]
         decks.sort(key=lambda d: (not d["preferred"], d["did"]))
         for ctx in decks[:n_ctx]:
             cands = []
@@ -529,9 +516,9 @@ def probe_b_prepass(cards: list[dict], decks_by_set: dict[str, list[dict]],
                 if name == A or name in ctx["nameset"]:
                     continue
                 info = book.get(name)
-                if info is None or info["is_land"] or info["hybrid"]:
+                if info is None or info.is_land or info.hybrid:
                     continue
-                if not (info["colors"] <= ctx["colors"]):
+                if not (info.colors <= ctx["colors"]):
                     continue
                 cands.append((-freq, name))
             cands.sort()
@@ -606,7 +593,7 @@ def q_match(out_q: float, pool: list[str], used: set[str], book: CardBook) -> st
     for n in pool:
         if n in used:
             continue
-        d = abs(book.get(n)["qv"] - out_q)
+        d = abs(book.get(n).qv - out_q)
         if bd is None or d < bd:
             best, bd = n, d
     return best
@@ -623,10 +610,10 @@ def probe_c(decks: list[dict], pools: dict[str, Counter], book: CardBook,
         if len(units) >= n_decks:
             break
         infos, names = ctx["infos"], ctx["names"]
-        rem_slots = sorted([i for i in ctx["spell_idx"] if infos[i]["is_removal"]],
-                           key=lambda i: (infos[i]["qv"], names[i], i))
-        non_slots = sorted([i for i in ctx["spell_idx"] if not infos[i]["is_removal"]],
-                          key=lambda i: (infos[i]["qv"], names[i], i))
+        rem_slots = sorted([i for i in ctx["spell_idx"] if infos[i].is_removal],
+                           key=lambda i: (infos[i].qv, names[i], i))
+        non_slots = sorted([i for i in ctx["spell_idx"] if not infos[i].is_removal],
+                          key=lambda i: (infos[i].qv, names[i], i))
         if len(rem_slots) < 2 or len(non_slots) < 3:
             continue
         r_pool, n_pool = [], []
@@ -634,11 +621,11 @@ def probe_c(decks: list[dict], pools: dict[str, Counter], book: CardBook,
             if name in ctx["nameset"]:
                 continue
             info = book.get(name)
-            if info is None or info["is_land"] or info["hybrid"]:
+            if info is None or info.is_land or info.hybrid:
                 continue
-            if not (info["colors"] <= ctx["colors"]):
+            if not (info.colors <= ctx["colors"]):
                 continue
-            (r_pool if info["is_removal"] else n_pool).append(name)
+            (r_pool if info.is_removal else n_pool).append(name)
         r_pool.sort()
         n_pool.sort()
         if len(r_pool) < 3 or len(n_pool) < 6:
@@ -649,7 +636,7 @@ def probe_c(decks: list[dict], pools: dict[str, Counter], book: CardBook,
         used: set[str] = set()
         repl: dict[int, str] = {}
         for j in range(3):
-            pick = q_match(infos[non_slots[j]]["qv"], r_pool, used, book)
+            pick = q_match(infos[non_slots[j]].qv, r_pool, used, book)
             if pick is None:
                 break
             used.add(pick)
@@ -658,7 +645,7 @@ def probe_c(decks: list[dict], pools: dict[str, Counter], book: CardBook,
         # r < 0: worst removal slots -> q-matched non-removal from the same set
         used, repl = set(), {}
         for j in range(2):
-            pick = q_match(infos[rem_slots[j]]["qv"], n_pool, used, book)
+            pick = q_match(infos[rem_slots[j]].qv, n_pool, used, book)
             if pick is None:
                 break
             used.add(pick)
@@ -668,7 +655,7 @@ def probe_c(decks: list[dict], pools: dict[str, Counter], book: CardBook,
         neutral: dict[int, tuple] = {}
         used, repl = set(), {}
         for j in range(3):
-            pick = q_match(infos[non_slots[j]]["qv"], n_pool, used, book)
+            pick = q_match(infos[non_slots[j]].qv, n_pool, used, book)
             if pick is None:
                 break
             used.add(pick)
@@ -685,7 +672,7 @@ def probe_c(decks: list[dict], pools: dict[str, Counter], book: CardBook,
 
 def count_removal(key: tuple, book: CardBook) -> int:
     return sum(1 for n in key
-               if not book.get(n)["is_land"] and book.get(n)["is_removal"])
+               if not book.get(n).is_land and book.get(n).is_removal)
 
 
 def analyze_c(units: list[dict], bank: DeckBank, book: CardBook) -> dict:
@@ -916,7 +903,7 @@ def run(args: argparse.Namespace) -> None:
           f"seed={SEED} entries={n_entries or 'all'} contexts={n_ctx}")
     probe = pl.Probe.from_args(args, device=args.device)
     print(f"device={probe.device} d_model={probe.d_model}", flush=True)
-    book = SynergyBook(probe, pl.load_win_rates(args.win_rates), q_fallback="median")
+    book = CardBook(probe, pl.load_win_rates(args.win_rates), q_fallback="median")
     print(f"label fallback (corpus median shrunk_score_play): {book.q_fallback:+.5f}")
 
     entries, dropped = prepare_entries(raw, book)
@@ -937,7 +924,7 @@ def run(args: argparse.Namespace) -> None:
     pools = build_set_pools(decks_by_set)
     all_decks = [d for s in sorted(decks_by_set) for d in decks_by_set[s]]
 
-    bank = DeckBank(lambda n: book.get(n)["emb"])
+    bank = DeckBank(lambda n: book.get(n).emb)
     results: dict = {"meta": {
         "seed": SEED, "smoke": smoke, "device": probe.device,
         "sections": sorted(sections), "n_entries_file": len(raw),

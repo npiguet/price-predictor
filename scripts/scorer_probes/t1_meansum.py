@@ -83,7 +83,7 @@ def build_rows(probe: pl.Probe, book: CardBook, contexts: list[dict],
     cand_lists: list[list[str]] = []
 
     for ci, ctx in enumerate(contexts):
-        base_mats.append(np.stack([book.get(n)["emb"] for n in ctx["deck"]]))
+        base_mats.append(np.stack([book.get(n).emb for n in ctx["deck"]]))
         cands = sorted(ctx["avail"])           # distinct names; dupes score identically
         if len(cands) > max_cand:
             cands = sorted(rng.sample(cands, max_cand))
@@ -96,7 +96,7 @@ def build_rows(probe: pl.Probe, book: CardBook, contexts: list[dict],
         base = base_mats[ci]
         if cand is None:
             return base
-        return np.concatenate([base, book.get(cand)["emb"][None, :]], axis=0)
+        return np.concatenate([base, book.get(cand).emb[None, :]], axis=0)
 
     print(f"scoring {len(specs)} decks ({len(contexts)} bases + adds)...", flush=True)
     scores = score_streaming(probe, len(specs), build, label="t1")
@@ -113,17 +113,17 @@ def build_rows(probe: pl.Probe, book: CardBook, contexts: list[dict],
         ctx = contexts[ci]
         deck = ctx["deck"]
         main = set(ctx["main"])
-        qs = [book.get(n)["q"] for n in deck if not book.get(n)["is_land"]]
+        qs = [book.get(n).q for n in deck if not book.get(n).is_land]
         qs = [q for q in qs if q is not None]
         qbar = float(np.mean(qs)) if qs else float("nan")
         info = book.get(cand)
         s0 = base_score[ci]
 
         land_class = ""
-        if info["is_land"]:
-            if info["produces"] & main:
+        if info.is_land:
+            if info.produces & main:
                 land_class = "on_color_land"
-            elif info["produces"]:
+            elif info.produces:
                 land_class = "off_color_land"
             else:
                 land_class = "colorless_land"
@@ -135,13 +135,13 @@ def build_rows(probe: pl.Probe, book: CardBook, contexts: list[dict],
             "s0": round(float(s0), 6),
             "qbar": round(qbar, 6) if np.isfinite(qbar) else "",
             "card": cand,                      # candidate card NAME
-            "q": "" if info["q"] is None else round(float(info["q"]), 6),
-            "is_land": int(info["is_land"]),
-            "is_creature": int(info["is_creature"]),
-            "hybrid": int(info["hybrid"]),
-            "is_multiface": int(info["is_multiface"]),
-            "on_color": int(info["colors"] <= main),
-            "mv": info["mv"],
+            "q": "" if info.q is None else round(float(info.q), 6),
+            "is_land": int(info.is_land),
+            "is_creature": int(info.is_creature),
+            "hybrid": int(info.hybrid),
+            "is_multiface": int(info.is_multiface),
+            "on_color": int(info.colors <= main),
+            "mv": info.mv,
             "land_class": land_class,
             "main_colors": "".join(sorted(main)),
             "score": round(float(scores[i]), 6),
