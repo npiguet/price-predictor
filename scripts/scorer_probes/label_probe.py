@@ -21,6 +21,9 @@ from scorer_probes.card_store import FC, CardStore
 from sealed.domain import card_embedding_layout as layout
 
 OUT_NAME = "labels_joined.csv"
+MIN_IN_DECK = 200      # decks a card was in (wins + losses), for its labels to be used
+MIN_CORR_CARDS = 31    # cards with both values, for a correlation
+MIN_GROUP_CARDS = 15   # cards in a group, for its means
 FEATURES = ["mv", "pips", "colors", "creature", "instant", "sorcery", "artifact", "ench",
             "land", "colorless", "power", "tough", "evasive", "removal", "counter", "draw",
             "lifegain", "scry", "mill", "trick", "aura", "equip", "nkw", "hasx", "hybrid",
@@ -116,22 +119,24 @@ def join_labels(args: argparse.Namespace) -> pd.DataFrame:
 
 def print_correlations(d: pd.DataFrame) -> None:
     targets = ["sp", "sd", "pr", "cl"]
-    print("\n--- Pearson r (n>=200) ---")
+    print(f"\n--- Pearson r, cards in n>={MIN_IN_DECK} decks "
+          f"(n/a under {MIN_CORR_CARDS} cards) ---")
     print(f"{'feature':18s}" + "".join(f"{t:>9s}" for t in targets))
     for f in FEATURES:
         line = f"{f:18s}"
         for t in targets:
             sub = d[[f, t]].dropna()
-            line += f"{sub[f].corr(sub[t]):9.3f}" if len(sub) > 30 else "      n/a"
+            line += f"{sub[f].corr(sub[t]):9.3f}" if len(sub) >= MIN_CORR_CARDS else "      n/a"
         print(line)
 
 
 def print_groups(d: pd.DataFrame) -> None:
-    print("\n--- group means (n>=200) ---")
+    print(f"\n--- group means, cards in n>={MIN_IN_DECK} decks "
+          f"(too few under {MIN_GROUP_CARDS} cards) ---")
 
     def grp(mask, label):
         s = d[mask]
-        if len(s) < 15:
+        if len(s) < MIN_GROUP_CARDS:
             print(f"{label:28s} n={len(s):5d}  (too few)")
             return
         print(f"{label:28s} n={len(s):5d}  sp={s.sp.mean():+.4f} sd={s.sd.mean():+.4f} "
@@ -195,10 +200,10 @@ def main() -> int | None:
 
 def run(args: argparse.Namespace) -> None:
     df = join_labels(args)
-    print("joined:", len(df), " with n>=200:", (df.n >= 200).sum(),
+    print("joined:", len(df), f" with n>={MIN_IN_DECK}:", (df.n >= MIN_IN_DECK).sum(),
           " n>=1000:", (df.n >= 1000).sum())
     print("n_in_deck quantiles:", df.n.quantile([.1, .25, .5, .75, .9]).round(0).to_dict())
-    d = df[(df.n >= 200) & df.sp.notna()].copy()
+    d = df[(df.n >= MIN_IN_DECK) & df.sp.notna()].copy()
     print("\n=== N used:", len(d))
     print_correlations(d)
     print_groups(d)
