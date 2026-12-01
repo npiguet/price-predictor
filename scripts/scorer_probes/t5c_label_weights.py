@@ -20,7 +20,7 @@ synthetic but represent a typical card-to-card displacement.
 import argparse
 import json
 import sys
-from itertools import islice
+from itertools import islice, product
 from pathlib import Path
 
 import numpy as np
@@ -31,23 +31,30 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _lib import corpora
 from _lib.jsonio import write_json
 from _lib.probe_run import add_out_dir_argument, run_probe
-from _lib.stats import ols
+from _lib.stats import Summary, ols
 from scorer_probes import probe_lib as pl
 
 N_DECKS = 300
 OUT_NAME = "t5c_results.json"
 LABELS = ["shrunk_score_play", "shrunk_score_draw", "shrunk_played_rate", "shrunk_cast_lift"]
 RIDGE_LAMBDA = 10.0
+DECK_CHUNK = 50          # decks whose perturbed copies are scored in one call
+SIGNS = (+1.0, -1.0)     # the two sides of the central difference
 
 
 def zscore(v: np.ndarray) -> np.ndarray:
     return (v - v.mean(0)) / v.std(0)
 
 
+def winnability(score_play, score_draw):
+    """The winnability axis: the mean of the play and draw win-rate labels."""
+    return (score_play + score_draw) / 2
+
+
 def assoc_regression(card_values: Path):
     df = pd.read_csv(card_values)
     d = df.dropna(subset=LABELS + ["v_swap"]).copy()
-    d["winnability"] = (d.shrunk_score_play + d.shrunk_score_draw) / 2
+    d["winnability"] = winnability(d.shrunk_score_play, d.shrunk_score_draw)
     names = ["winnability", "shrunk_played_rate", "shrunk_cast_lift"]
     Xs = zscore(d[names].values)
     y = (d.v_swap.values - d.v_swap.mean()) / d.v_swap.std()
@@ -80,7 +87,7 @@ def label_steps(probe: pl.Probe, text_dim: int, win_rates: dict,
         Y_rows.append(vals)
     X = np.array(X_rows, dtype=np.float64)
     Y = np.array(Y_rows)
-    Y = np.column_stack([(Y[:, 0] + Y[:, 1]) / 2, Y[:, 2], Y[:, 3]])
+    Y = np.column_stack([winnability(Y[:, 0], Y[:, 1]), Y[:, 2], Y[:, 3]])
     print(f"{len(X)} labeled cards for probes", flush=True)
 
     mu = X.mean(0)
@@ -111,23 +118,29 @@ def deck_sensitivity(probe: pl.Probe, decks: list[np.ndarray], delta: np.ndarray
     """Per deck, the mean over its cards of the central difference
     ``(s(card + delta) - s(card - delta)) / 2``, one card perturbed at a time."""
     deck_means = []
-    for lo in range(0, len(decks), 50):
-        mats, index = [], []
-        for di, m in enumerate(decks[lo:lo + 50]):
-            for ci in range(m.shape[0]):
-                for sign in (+1.0, -1.0):
-                    mm = m.copy()
-                    mm[ci, :text_dim] += sign * delta
-                    mats.append(mm.astype(np.float32))
-                    index.append((di, ci, sign))
-        acc = {}
-        for (di, ci, sign), v in zip(index, probe.score_matrices(mats)):
-            acc.setdefault((di, ci), {})[sign] = v
-        per_deck = {}
-        for (di, ci), pair in acc.items():
-            per_deck.setdefault(di, []).append((pair[1.0] - pair[-1.0]) / 2)
-        deck_means.extend(float(np.mean(v)) for v in per_deck.values())
+    for lo in range(0, len(decks), DECK_CHUNK):
+        chunk = decks[lo:lo + DECK_CHUNK]
+        cards = [(m, ci) for m in chunk for ci in range(m.shape[0])]
+        mats = [perturbed(m, ci, sign * delta, text_dim)
+                for (m, ci), sign in product(cards, SIGNS)]
+        plus, minus = probe.score_matrices(mats).reshape(-1, len(SIGNS)).T
+        central = (plus - minus) / 2
+        ends = np.cumsum([m.shape[0] for m in chunk])[:-1]
+        deck_means.extend(float(np.mean(v)) for v in np.split(central, ends))
     return np.array(deck_means)
+
+
+def perturbed(m: np.ndarray, ci: int, step: np.ndarray, text_dim: int) -> np.ndarray:
+    """A copy of deck matrix ``m`` with card ``ci``'s text block moved by ``step``."""
+    mm = m.copy()
+    mm[ci, :text_dim] += step
+    return mm.astype(np.float32)
+
+
+def sensitivity(per_deck: np.ndarray, r2: float | None) -> dict:
+    """The mean central difference over decks, its SE and the probe's R²."""
+    s = Summary.of(per_deck)
+    return {"mean_dscore_per_sd": s.mean, "se": s.se, "n_decks": s.n, "probe_r2": r2}
 
 
 def main():
@@ -157,12 +170,9 @@ def run(args: argparse.Namespace) -> None:
 
     results = {}
     for nm, delta in steps.items():
-        per_deck = deck_sensitivity(probe, decks, delta, text_dim)
-        results[nm] = {"mean_dscore_per_sd": float(per_deck.mean()),
-                       "se": float(per_deck.std(ddof=1) / np.sqrt(len(per_deck))),
-                       "n_decks": int(len(per_deck)),
-                       "probe_r2": probe_r2[nm]}
-        print(f"{nm:12s} dScore/+1sd = {per_deck.mean():+.4f} "
+        results[nm] = sensitivity(deck_sensitivity(probe, decks, delta, text_dim),
+                                  probe_r2[nm])
+        print(f"{nm:12s} dScore/+1sd = {results[nm]['mean_dscore_per_sd']:+.4f} "
               f"+/- {results[nm]['se']:.4f}", flush=True)
 
     out = args.out_dir / OUT_NAME
