@@ -103,8 +103,6 @@ def main() -> None:
         s = d[(d.n >= lo) & (d.n < hi)]
         print(f"n in [{lo},{hi}): cards={len(s):5d} sd(sp)={s.sp.std():.4f} "
               f"mean|sp|={s.sp.abs().mean():.4f}")
-    s = df[(df.n < 200) & df.sp.notna()]
-    print(f"n<200 (excluded above): cards={len(s):5d} sd(sp)={s.sp.std():.4f}")
 
 
 if __name__ == "__main__":
