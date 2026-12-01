@@ -24,17 +24,18 @@ from effect_knowledge_probes.line_labelling import RecordObservers
 from effect_knowledge_probes.line_ladders import MIN_LADDER_ITEMS
 from effect_knowledge_probes.method_c_probe import method_c
 from effect_knowledge_probes.progress import progress
+from effect_knowledge_probes.run_options import ProbeRunOptions
 from effect_knowledge_probes.scorecard import Scorecard
 from effect_knowledge_probes.vocabulary import Half, Sweep, TargetKind
 
 
-def selected_families(args) -> set[str]:
-    return set(args.families or labels.FAMILIES)
+def selected_families(options: ProbeRunOptions) -> set[str]:
+    return set(options.families or labels.FAMILIES)
 
 
-def selected_targets(args) -> list:
+def selected_targets(options: ProbeRunOptions) -> list:
     """The probe targets of the families the run asked for."""
-    families = selected_families(args)
+    families = selected_families(options)
     return [spec for spec in labels.TARGETS if spec.family in families]
 
 
@@ -44,25 +45,25 @@ def selected_targets(args) -> list:
 class _HalfReader:
     """Reads one stratum's half of the selection set (``halves.read_half``)."""
 
-    def __init__(self, args, context: common.ProbeContext, selection,
+    def __init__(self, options, context: common.ProbeContext, selection,
                  observers: RecordObservers) -> None:
         from effects.domain.damage_step_keywords import KeywordResolver
 
         sidecars = context.sidecars()
-        self.args, self.context, self.selection = args, context, selection
+        self.options, self.context, self.selection = options, context, selection
         self.observe = observers.observe
         self.acting_text = common.acting_text_function(
             sidecars, common.manifest_surface(context.manifest))
         self.keywords_of = KeywordResolver(sidecars).keywords_of
         self.board_targets = frozenset(
-            spec.name for spec in selected_targets(args) if spec.scope.board_dependent)
+            spec.name for spec in selected_targets(options) if spec.scope.board_dependent)
 
     def read(self, stratum: str, half: str) -> halves.HalfRead:
-        args = self.args
+        options = self.options
         settings = halves.ReadSettings(
-            probe_types=self.board_targets, gen3_probes=not args.no_gen3_probes,
-            sweeps=not args.no_sweeps and half == Half.REPORTING,
-            limit=args.probe_records, per_game=args.probe_per_game)
+            probe_types=self.board_targets, gen3_probes=options.gen3_probes,
+            sweeps=options.sweeps and half == Half.REPORTING,
+            limit=options.probe_records, per_game=options.probe_per_game)
         progress(f"reading {stratum}/{half}: "
                  f"{len(self.selection.halves[stratum].get(half, ()))} games")
         request = halves.HalfRequest(stratum, half, settings, self.acting_text,
@@ -73,35 +74,37 @@ class _HalfReader:
         return read
 
 
-def read_halves(args, context: common.ProbeContext, selection,
+def read_halves(options: ProbeRunOptions, context: common.ProbeContext, selection,
                 observers: RecordObservers) -> list[halves.HalfRead]:
     """Each stratum's halves, read once each (``halves.read_half``)."""
-    reader = _HalfReader(args, context, selection, observers)
+    reader = _HalfReader(options, context, selection, observers)
     reads = [reader.read(stratum, half)
-             for stratum in sorted(selection.halves) for half in Half.chosen(args.half)]
+             for stratum in sorted(selection.halves) for half in Half.chosen(options.half)]
     if not any(read.records for read in reads):
         raise SystemExit("no record the selection set names was found in the corpus's "
                          "validation strata")
     return reads
 
 
-def _scan_stratum(args, context: common.ProbeContext, stratum: str) -> dict[str, list]:
+def _scan_stratum(options: ProbeRunOptions, context: common.ProbeContext,
+                  stratum: str) -> dict[str, list]:
     progress(f"board subsets: scanning {stratum}")
     subsets = board_probe.collect(
         record_walk.records(
             context.stratum_shards(stratum)[
-                :args.board_shards or board_probe.SHARDS_PER_STRATUM]),
+                :options.board_shards or board_probe.SHARDS_PER_STRATUM]),
         context.sidecars(),
-        per_subset=args.board_records or board_probe.RECORDS_PER_SUBSET)
+        per_subset=options.board_records or board_probe.RECORDS_PER_SUBSET)
     progress("  " + ", ".join(f"{name} {len(rows)}" for name, rows in subsets.items()))
     return subsets
 
 
-def board_subsets(args, context: common.ProbeContext) -> dict[str, dict[str, list]]:
+def board_subsets(options: ProbeRunOptions,
+                  context: common.ProbeContext) -> dict[str, dict[str, list]]:
     """Each validation stratum's board-abilities subsets (``board.py``), unless skipped."""
-    if args.no_board:
+    if not options.board:
         return {}
-    return {stratum: _scan_stratum(args, context, stratum)
+    return {stratum: _scan_stratum(options, context, stratum)
             for stratum in common.STRATA if context.stratum_shards(stratum)}
 
 
@@ -159,7 +162,7 @@ class _LadderRun:
             entry["strata"][read.name] = ladder.run_ladder(data).to_json()
 
 
-def board_ladder(args, scorecard: Scorecard, probe_model,
+def board_ladder(options: ProbeRunOptions, scorecard: Scorecard, probe_model,
                  reads: list[halves.HalfRead]) -> dict[str, list]:
     """Every frozen probe type's ladder, per stratum and half; returns
     ``[ACT]`` by text.
@@ -167,7 +170,7 @@ def board_ladder(args, scorecard: Scorecard, probe_model,
     The trunk's ``[ACT]`` output is gathered from the same forward pass, by
     acting text, for the line ladder's rung 2.
     """
-    run = _LadderRun(scorecard, probe_model, args.per_layer)
+    run = _LadderRun(scorecard, probe_model, options.per_layer)
     for read in reads:
         run.read(read)
     return run.act_hidden
@@ -224,9 +227,10 @@ class AblationInputs:
     training_shards: tuple[Path, ...]
 
 
-def _method_b(args, scorecard: Scorecard, probe_model, inputs: AblationInputs) -> None:
+def _method_b(options: ProbeRunOptions, scorecard: Scorecard, probe_model,
+              inputs: AblationInputs) -> None:
     stats = ablation.cache_statistics(inputs.line_cache)
-    if not args.no_ablation and inputs.samples:
+    if options.ablation and inputs.samples:
         progress(f"ablation over {len(inputs.samples)} records")
         scorecard.ablation = ablation.run_ablation(probe_model, inputs.samples, stats)
     if inputs.board_subsets:
@@ -234,17 +238,19 @@ def _method_b(args, scorecard: Scorecard, probe_model, inputs: AblationInputs) -
         scorecard.board_abilities = board_probe.run(probe_model, inputs.board_subsets, stats)
 
 
-def run_ablations(args, scorecard: Scorecard, probe_model, inputs: AblationInputs) -> None:
+def run_ablations(options: ProbeRunOptions, scorecard: Scorecard, probe_model,
+                  inputs: AblationInputs) -> None:
     """Method B over the validation samples and the board subsets, and method C.
 
     Both ablations draw their replacements for ``e`` from the ability cache,
     so a checkpoint whose cache was never encoded runs neither.
     """
-    wanted = bool(inputs.board_subsets) or not args.no_ablation
+    wanted = bool(inputs.board_subsets) or options.ablation
     if wanted and not inputs.line_cache:
-        progress(f"no ability cache under {args.abilities_root}: both ablations skipped")
+        progress(f"no ability cache under {options.abilities_root}: both ablations skipped")
     elif wanted:
-        _method_b(args, scorecard, probe_model, inputs)
-    if args.method_c and inputs.samples:
+        _method_b(options, scorecard, probe_model, inputs)
+    if options.method_c and inputs.samples:
         progress("method C: a shallow trunk on frozen e")
-        scorecard.method_c = method_c(args, probe_model, inputs.training_shards, inputs.samples)
+        scorecard.method_c = method_c(options.method_c, probe_model, inputs.training_shards,
+                                      inputs.samples)

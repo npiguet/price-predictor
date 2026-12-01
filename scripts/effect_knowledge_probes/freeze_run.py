@@ -5,11 +5,11 @@ Nothing here does work at import time.
 
 from __future__ import annotations
 
-import argparse
 from pathlib import Path
 
 from effect_knowledge_probes import common
 from effect_knowledge_probes.progress import progress
+from effect_knowledge_probes.run_options import ProbeRunOptions
 
 
 def _deviance_reader(corpus: Path, cards_folders: tuple):
@@ -24,7 +24,7 @@ def _deviance_reader(corpus: Path, cards_folders: tuple):
     return deviance
 
 
-def freeze_selection(args: argparse.Namespace) -> int:
+def freeze_selection(options: ProbeRunOptions) -> int:
     """Freeze the corpus's selection set with no checkpoint (research E1): 0
     once written, 1 when a half or a component misses its target."""
     from effect_knowledge_probes import selection
@@ -33,9 +33,9 @@ def freeze_selection(args: argparse.Namespace) -> int:
     from effects.domain.grid_edits import grid_sources
     from effects.infrastructure.corpus_store import CorpusStore
 
-    corpus = Path(args.corpus)
+    corpus = Path(options.corpus)
     manifest = CorpusStore(corpus).load()
-    cards_folders = tuple(args.cards_folder or common.DEFAULT_CARDS_FOLDERS)
+    cards_folders = tuple(options.cards_folders or common.DEFAULT_CARDS_FOLDERS)
     variant_scripts = common.rooted(manifest.variant_scripts) if manifest.variant_scripts else None
     sidecars = common.sidecar_cache(cards_folders, variant_scripts)
     surface = common.manifest_surface(manifest)
@@ -44,7 +44,7 @@ def freeze_selection(args: argparse.Namespace) -> int:
 
     progress(f"freezing the selection set of {corpus}")
     return freeze_selection_set.run(
-        corpus, reports_dir=args.probe_set_dir or args.reports_dir,
+        corpus, reports_dir=options.selection_dir,
         ports=freeze_selection_set.FreezeRunPorts(
             lines=sidecars,
             probes=selection.ProbeItems(sidecars, common.acting_text_function(sidecars, surface)),

@@ -55,6 +55,7 @@ if __package__ in (None, ""):
 from effect_knowledge_probes import common, halves, labels  # noqa: E402
 from effect_knowledge_probes.freeze_run import freeze_selection  # noqa: E402
 from effect_knowledge_probes.probing import probe  # noqa: E402
+from effect_knowledge_probes.run_options import ProbeRunOptions  # noqa: E402
 from effect_knowledge_probes.tables import write_tables  # noqa: E402
 from effect_knowledge_probes.vocabulary import BOTH_HALVES, Half  # noqa: E402
 from price_predictor.infrastructure.run_manifest import ScriptRun, run_script  # noqa: E402
@@ -131,7 +132,7 @@ def _check_freeze_args(parser: argparse.ArgumentParser, args: argparse.Namespace
                      "--probe-set-dir (or --reports-dir): drop --output")
 
 
-def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> ProbeRunOptions:
     parser = _build_parser()
     args = parser.parse_args(argv)
     unknown = set(args.families or ()) - set(labels.FAMILIES)
@@ -143,7 +144,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         parser.error("--checkpoint is required (or --freeze-probe-set --corpus DIR)")
     elif args.abilities_root is None:
         parser.error("--abilities-root is required unless --freeze-probe-set")
-    return args
+    return ProbeRunOptions.of(args)
 
 
 def report_dir(reports_dir: Path, checkpoint: Path, date: str) -> Path:
@@ -151,68 +152,72 @@ def report_dir(reports_dir: Path, checkpoint: Path, date: str) -> Path:
     return Path(reports_dir) / f"knowledge-probes-{label}-{date.replace('-', '')}"
 
 
-def output_dir(args: argparse.Namespace, date: str) -> Path:
+def output_dir(options: ProbeRunOptions, date: str) -> Path:
     """A probing run's report directory: ``--output``, else the one dated
     ``date`` under ``--reports-dir``."""
-    if args.output is not None:
-        return Path(args.output)
-    return report_dir(args.reports_dir, args.checkpoint, date)
+    if options.output is not None:
+        return Path(options.output)
+    return report_dir(options.reports_dir, options.checkpoint, date)
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = parse_args(argv)
-    if args.freeze_probe_set:
+    options = parse_args(argv)
+    if options.freeze_probe_set:
         # Its output is the selection set, in the probe-set directory.
         return run_script(
-            args.probe_set_dir or args.reports_dir, lambda: freeze_selection(args),
-            ScriptRun(script=__file__, argv=argv, inputs=_freeze_inputs(args)),
+            options.selection_dir, lambda: freeze_selection(options),
+            ScriptRun(script=__file__, argv=argv, inputs=_freeze_inputs(options)),
         )
     # The report directory is named for today, as the scorecard is dated.
     today = datetime.now(UTC).strftime("%Y-%m-%d")
     return run_script(
-        output_dir(args, today), lambda: _probe_run(args),
-        ScriptRun(script=__file__, argv=argv, inputs=_probe_inputs(args)),
+        output_dir(options, today), lambda: _probe_run(options),
+        ScriptRun(script=__file__, argv=argv, inputs=_probe_inputs(options)),
     )
 
 
-def _freeze_inputs(args: argparse.Namespace) -> list[Path]:
+def _freeze_inputs(options: ProbeRunOptions) -> list[Path]:
     """What the freeze reads: the corpus, the variant tree its manifest records
     and the converted trees (the defaults without ``--cards-folder``)."""
     from effects.infrastructure.recorded_inputs import corpus_variant_tree
 
-    corpus = Path(args.corpus)
+    corpus = Path(options.corpus)
     return [
         corpus, *corpus_variant_tree(corpus, None),
-        *(args.cards_folder or common.DEFAULT_CARDS_FOLDERS),
+        *(options.cards_folders or common.DEFAULT_CARDS_FOLDERS),
     ]
 
 
-def _probe_inputs(args: argparse.Namespace) -> list[Path]:
+def _probe_inputs(options: ProbeRunOptions) -> list[Path]:
     """What a probing run reads: the checkpoint and what it records (corpus,
     variant tree, converted trees, vocabulary, keyword table) unless a flag
     names it, the cache and the selection set."""
     from effects.infrastructure.recorded_inputs import CheckpointFlags, checkpoint_reads
 
     return [
-        *checkpoint_reads(args.checkpoint, CheckpointFlags(
-            corpus=args.corpus, cards_folders=args.cards_folder,
-            vocab=args.vocab_path, keywords=args.keyword_definitions,
+        *checkpoint_reads(options.checkpoint, CheckpointFlags(
+            corpus=options.corpus, cards_folders=_listed(options.cards_folders),
+            vocab=options.vocab_path, keywords=options.keyword_definitions,
         )),
-        args.abilities_root, args.probe_set_dir or args.reports_dir,
+        options.abilities_root, options.selection_dir,
     ]
 
 
-def _probe_run(args: argparse.Namespace) -> int:
+def _listed(folders: tuple[Path, ...] | None) -> list[Path] | None:
+    return None if folders is None else list(folders)
+
+
+def _probe_run(options: ProbeRunOptions) -> int:
     from effects.domain.shard_generation import UnacceptedGenerationError
 
     context = common.probe_context(
-        args.checkpoint, corpus=args.corpus, cards_folders=args.cards_folder)
-    selection = halves.load_selection(context, args.probe_set_dir or args.reports_dir)
+        options.checkpoint, corpus=options.corpus, cards_folders=_listed(options.cards_folders))
+    selection = halves.load_selection(context, options.selection_dir)
     try:
-        scorecard = probe(args, context, selection)
+        scorecard = probe(options, context, selection)
     except UnacceptedGenerationError as error:
         raise SystemExit(str(error)) from None
-    out_dir = output_dir(args, scorecard.date)
+    out_dir = output_dir(options, scorecard.date)
     common.write_json(out_dir / "scorecard.json", scorecard.to_json())
     write_tables(out_dir, scorecard)
     peak = scorecard.runtime["peak_gpu_bytes"] / 2**30

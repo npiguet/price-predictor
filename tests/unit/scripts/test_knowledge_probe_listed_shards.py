@@ -56,7 +56,7 @@ def test_a_stale_shard_is_refused_by_name_by_every_walk(context, records, stratu
         lambda: context.validation_shards(),
         lambda: context.stratum_shards("training"),
         lambda: probing._Probing._observe_training(SimpleNamespace(  # noqa: SLF001
-            args=SimpleNamespace(profile_shards=None), context=context,
+            options=SimpleNamespace(profile_shards=None), context=context,
             outcomes=ObservedOutcomes(lambda _: None))),
         lambda: next(method_c_probe._stream(context.stratum_shards("training"))),  # noqa: SLF001
     ]

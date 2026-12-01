@@ -11,6 +11,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from effect_knowledge_probes import ablation, record_walk
+from effect_knowledge_probes.run_options import MethodC
 
 
 class _NoTrunk:
@@ -66,7 +67,8 @@ def _train_step(shallow, optimizer, probe_model, chunk: list) -> None:
     optimizer.step()
 
 
-def method_c(args, probe_model, training_shards: Sequence[Path], eval_records: list) -> dict:
+def method_c(settings: MethodC, probe_model, training_shards: Sequence[Path],
+             eval_records: list) -> dict:
     """Train a shallow trunk on frozen ``e`` and score it beside the full model.
 
     It trains on the training stratum as curated, copies included: method C
@@ -74,12 +76,12 @@ def method_c(args, probe_model, training_shards: Sequence[Path], eval_records: l
     """
     import torch
 
-    layers = args.method_c_layers
+    layers = settings.layers
     shallow = _shallow_model(probe_model, layers)
     optimizer = torch.optim.AdamW(shallow.parameters(), lr=3e-4, weight_decay=1e-4)
     records, steps, started = _stream(training_shards), 0, time.time()
     shallow.train()
-    while steps < args.method_c_steps:
+    while steps < settings.steps:
         _train_step(shallow, optimizer, probe_model, [next(records) for _ in range(16)])
         steps += 1
     shallow.eval()

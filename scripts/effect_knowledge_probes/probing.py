@@ -30,6 +30,7 @@ from effect_knowledge_probes.probe_stages import (
     validation_samples,
 )
 from effect_knowledge_probes.progress import progress
+from effect_knowledge_probes.run_options import ProbeRunOptions
 from effect_knowledge_probes.scorecard import Scorecard
 from effect_knowledge_probes.vocabulary import Family, Half
 
@@ -37,10 +38,11 @@ from effect_knowledge_probes.vocabulary import Family, Half
 class _HalfScoring:
     """Scores the rule tests, the grids and the gen-3 probes of each half read."""
 
-    def __init__(self, args, context: common.ProbeContext, selection, probe_model) -> None:
-        self.args, self.selection, self.probe_model = args, selection, probe_model
+    def __init__(self, options: ProbeRunOptions, context: common.ProbeContext, selection,
+                 probe_model) -> None:
+        self.options, self.selection, self.probe_model = options, selection, probe_model
         self.tests = {}
-        for half in Half.chosen(args.half):
+        for half in Half.chosen(options.half):
             progress(f"rule tests, {half} half")
             self.tests[half] = halves.score_rule_tests(context, selection, probe_model, half)
 
@@ -50,17 +52,17 @@ class _HalfScoring:
         body["grids"] = halves.score_grids(self.probe_model, self.selection, read)
         body["rule_tests"] = self.tests[read.half].get(
             read.stratum, halves.RuleTestScore()).to_json()
-        if not self.args.no_gen3_probes:
+        if self.options.gen3_probes:
             body.update(halves.score_gen3_probes(self.probe_model, read))
 
 
 class _Probing:
     """The stages of one run, in order, filling one scorecard."""
 
-    def __init__(self, args, context: common.ProbeContext, selection) -> None:
-        self.args, self.context, self.selection = args, context, selection
-        self.families = selected_families(args)
-        self.targets = selected_targets(args)
+    def __init__(self, options: ProbeRunOptions, context: common.ProbeContext, selection) -> None:
+        self.options, self.context, self.selection = options, context, selection
+        self.families = selected_families(options)
+        self.targets = selected_targets(options)
         sidecars = context.sidecars()
         acting_text = common.acting_text_function(
             sidecars, common.manifest_surface(context.manifest))
@@ -71,13 +73,13 @@ class _Probing:
         every = [r for read in reads for r in read.records.values()]
         every += [r for by_subset in subsets.values() for rows in by_subset.values()
                   for r in rows]
-        progress(f"loading {self.args.checkpoint}")
-        return self.context.model(every, vocab_path=self.args.vocab_path,
-                                  keyword_path=self.args.keyword_definitions)
+        progress(f"loading {self.options.checkpoint}")
+        return self.context.model(every, vocab_path=self.options.vocab_path,
+                                  keyword_path=self.options.keyword_definitions)
 
     def _new_scorecard(self, probe_model) -> Scorecard:
         return Scorecard(
-            checkpoint=str(self.args.checkpoint), selection_set_digest=self.selection.digest,
+            checkpoint=str(self.options.checkpoint), selection_set_digest=self.selection.digest,
             corpus_digest=self.selection.corpus_digest,
             date=datetime.now(UTC).strftime("%Y-%m-%d"),
             e_dim=probe_model.e_dim, surface=probe_model.surface,
@@ -87,14 +89,14 @@ class _Probing:
 
     def _score_halves(self, scorecard: Scorecard, probe_model,
                       reads: list[halves.HalfRead]) -> None:
-        scoring = _HalfScoring(self.args, self.context, self.selection, probe_model)
+        scoring = _HalfScoring(self.options, self.context, self.selection, probe_model)
         for read in reads:
             scoring.score(read, scorecard.half(read.stratum, read.half))
 
     def _observe_training(self) -> None:
         """The first ``--profile-shards`` training shards, for the observed-outcome labels."""
         for record in record_walk.records(
-                self.context.stratum_shards("training")[:self.args.profile_shards]):
+                self.context.stratum_shards("training")[:self.options.profile_shards]):
             self.outcomes.observe(record)
 
     def _line_level(self, scorecard: Scorecard, probe_model, act_hidden: dict) -> list:
@@ -102,7 +104,7 @@ class _Probing:
         progress("line-level probes over the ability cache")
         self._observe_training()
         sidecars = self.context.sidecars()
-        checked = common.checked_cache(self.context, self.args.abilities_root,
+        checked = common.checked_cache(self.context, self.options.abilities_root,
                                        probe_model.surface)
         items = common.line_items(self.context.cards_folders, probe_model.surface, checked)
         cache = (items, common.acting_text_function(sidecars, probe_model.surface))
@@ -122,23 +124,23 @@ class _Probing:
     def run(self) -> Scorecard:
         import torch
 
-        args, context = self.args, self.context
+        options, context = self.options, self.context
         started = time.time()
         if torch.cuda.is_available():
             torch.cuda.reset_peak_memory_stats()
-        reads = read_halves(args, context, self.selection,
+        reads = read_halves(options, context, self.selection,
                             RecordObservers(self.games, self.outcomes))
-        subsets = board_subsets(args, context)
+        subsets = board_subsets(options, context)
         probe_model = self._load_model(reads, subsets)
         scorecard = self._new_scorecard(probe_model)
-        act_hidden = board_ladder(args, scorecard, probe_model, reads)
+        act_hidden = board_ladder(options, scorecard, probe_model, reads)
         self._score_halves(scorecard, probe_model, reads)
         items = self._line_level(scorecard, probe_model, act_hidden)
-        if not args.no_sweeps:
+        if options.sweeps:
             progress("board sweeps")
             scorecard.sweeps = run_sweeps(reads, probe_model)
-        run_ablations(args, scorecard, probe_model, AblationInputs(
-            validation_samples(context, args.ablation_records), items, subsets,
+        run_ablations(options, scorecard, probe_model, AblationInputs(
+            validation_samples(context, options.ablation_records), items, subsets,
             context.stratum_shards("training")))
         scorecard.runtime = {
             "wall_seconds": time.time() - started,
@@ -147,7 +149,7 @@ class _Probing:
         return scorecard
 
 
-def probe(args, context: common.ProbeContext, selection) -> Scorecard:
+def probe(options: ProbeRunOptions, context: common.ProbeContext, selection) -> Scorecard:
     """Run every selected probe over the selection set's halves, the line
     ladders, the sweeps and the ablations; return the scorecard."""
-    return _Probing(args, context, selection).run()
+    return _Probing(options, context, selection).run()

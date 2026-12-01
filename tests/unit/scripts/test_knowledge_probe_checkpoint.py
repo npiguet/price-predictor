@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-
 import numpy as np
 import pytest
 from effect_knowledge_probes import (
@@ -15,6 +13,7 @@ from effect_knowledge_probes import (
     sweeps,
 )
 from effect_knowledge_probes.method_c_probe import method_c
+from effect_knowledge_probes.run_options import MethodC
 
 from tests.unit.effects.builders import (
     GEN3_SIDECAR_FOLDERS,
@@ -172,9 +171,8 @@ class TestExtraction:
 
         (tmp_path / "training").mkdir()
         write_shard(tmp_path / "training" / "shard-00001.jsonl.gz", records[:24])
-        args = SimpleNamespace(method_c_layers=layers, method_c_steps=2)
-        result = method_c(args, loaded, [tmp_path / "training" / "shard-00001.jsonl.gz"],
-                          records[:16])
+        shard = tmp_path / "training" / "shard-00001.jsonl.gz"
+        result = method_c(MethodC(layers=layers, steps=2), loaded, [shard], records[:16])
         assert result["steps"] == 2 and result["layers"] == layers
         assert set(result["shallow"]) == set(result["full"])
         assert all(np.isfinite(v) for v in result["shallow"].values())
