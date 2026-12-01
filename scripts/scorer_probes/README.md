@@ -50,6 +50,7 @@ The record's run read these (`NAS` is `Y:\Nicolas\mtg\mtg-models-data`):
 | `t4_synergy.py` | all of "Synergy and interactions" (dose-response ΔΔ, duplicates, removal ladder) | `t4_results.json`; the report on stdout (kept as `t4_report.md`) |
 | `t4_synergy_parts/` | t4's modules: context decks, curated entries, one per probe (P-A, P-B, P-C), the report | — |
 | `t7_artifacts.py` | "The ruler" calibration; builder fingerprint; 22/23/24-spell preference; sibling-checkpoint agreement; draft-rank and blacklist joins | `t7_results.json`; the report on stdout (kept as `t7_report.md`) |
+| `t7_artifacts_parts/` | t7's modules: the aligned pairs, scoring kit and quantile bins (`common`), one per probe (A `fingerprint`, B `land_count`, C `calibration`, D1 `siblings`, D2 `forge_joins`) | — |
 | `t8_noncreature_mix.py` | "Half of every noncreature slot goes to removal…" and "Removal takes the plurality in every color but blue and green" — archetype take rates and quality-matched lift over the 10,000 aligned pool/deck pairs, overall, by removal subtype, by color, and by within-pool label rank (the depth check reconciling this with t4's flat removal-share ladder). `--audit N` lists the most-available cards still landing in the residual class | `t8_noncreature_mix.csv`, `t8_report.md` |
 | `forge_hints.py` | Forge `AI:RemoveDeck` + human draft-rank extraction (input to t7-D2) | `forge_hints.csv` |
 | `forge_rankings.py` | Forge's draft-ranking readers that `forge_hints.py` and `human_rank_probe.py` share | — |
