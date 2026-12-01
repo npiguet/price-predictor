@@ -335,7 +335,7 @@ def run(directories: list[Path], sidecar_roots: dict[str, Path]) -> Tally:
 def _table(title: str, rates: dict[str, Rate], outcome: str) -> str:
     """One class per row, the highest rate first."""
     ranked = sorted(rates.items(), key=lambda kv: -kv[1].hits / max(kv[1].total, 1))
-    body = [(name, rate.total, f"{rate.hits / rate.total:.1%}") for name, rate in ranked]
+    body = [(name, rate.total, rate.percent()) for name, rate in ranked]
     return f"\n{title}\n" + md_table(["class", "n", outcome], body, align="lrr")
 
 
