@@ -37,7 +37,7 @@ def test_swapped_replaces_the_named_slots():
 
 def test_pool_pick_takes_the_lowest_key_and_the_first_on_a_tie():
     book = Book({"p": _card(qv=0.1), "q": _card(qv=0.3), "r": _card(qv=0.3), "o": _card()})
-    pool = t3.Pool(book, ["p", "q", "r"])
+    pool = pl.Pool(book, ["p", "q", "r"])
     by_qv = lambda oi, ci: -ci.qv  # noqa: E731
     assert pool.pick(book.get("o"), by_qv) == 1
     assert pool.pick(book.get("o"), by_qv, {1}) == 2
@@ -47,7 +47,7 @@ def test_pool_pick_takes_the_lowest_key_and_the_first_on_a_tie():
 def test_pool_pairs_skip_an_unmatched_slot_and_stop_at_kmax():
     book = Book({"d0": _card(mv=9), "d1": _card(mv=2), "d2": _card(mv=3), "d3": _card(mv=2),
                  "p": _card(mv=2), "q": _card(mv=3)})
-    pool = t3.Pool(book, ["p", "q"])
+    pool = pl.Pool(book, ["p", "q"])
     pairs = pool.pairs(["d0", "d1", "d2", "d3"], [0, 1, 2, 3], 2, t3.mv_matched)
     assert pairs == [(1, "p"), (2, "q")]
 

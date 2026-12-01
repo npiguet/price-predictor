@@ -214,6 +214,39 @@ def swapped(names: Sequence[str], repl: Mapping[int, str]) -> list[str]:
     return out
 
 
+class Pool:
+    """Swap-in candidates: pool card names, picked greedily by a swap key."""
+
+    def __init__(self, book: CardBook, names: list[str]):
+        self.book, self.names = book, names
+
+    def pick(self, out_info: CardInfo, key, used: set[int] = frozenset()) -> int | None:
+        """The index of the best unused candidate for ``out_info`` (the first on
+        a tie), None when the key rejects them all."""
+        found = [(k, j) for k, j in ((key(out_info, self.book.get(n)), j)
+                                     for j, n in enumerate(self.names) if j not in used)
+                 if k is not None]
+        return min(found)[1] if found else None
+
+    def pairs(self, deck: list[str], outs: list[int], kmax: int, key) -> list[tuple[int, str]]:
+        """Greedily match swap-out slots to candidates. Out slots are consumed in
+        the order given; one with no legal candidate is skipped (the next is
+        tried) rather than ending the matching."""
+        used: set[int] = set()
+        pairs: list[tuple[int, str]] = []
+        for i in outs:
+            if len(pairs) >= kmax:
+                break
+            j = self.pick(self.book.get(deck[i]), key, used)
+            if j is not None:
+                used.add(j)
+                pairs.append((i, self.names[j]))
+        return pairs
+
+    def count_mv(self, mv: float) -> int:
+        return sum(1 for n in self.names if self.book.get(n).mv == mv)
+
+
 class DeckBank:
     """Distinct decks, keyed by their sorted card multiset, each scored once.
 
