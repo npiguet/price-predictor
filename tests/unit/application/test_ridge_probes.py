@@ -287,6 +287,7 @@ class TestFitProbes:
         probes = fit_probes(table, X, config=THREE_FOLDS)
         metrics = probes.probes["score_play"].metrics
         assert metrics["train_n"] + metrics["val_n"] == len(table)
+        assert {"train_r2", "train_pearson", "val_r2", "val_pearson"} <= set(metrics)
 
     def test_honest_mode_fits_on_the_train_split_only(self):
         table, X = self._table_and_embeddings()

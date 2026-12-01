@@ -421,8 +421,8 @@ class _ProbeFitter:
                 continue
             pred = self.embeddings[m] @ coef + b
             mw = cells.w_all[m] if self.config.weighted else np.ones(int(m.sum()))
-            metrics[f"{split_name}r_squared"] = r_squared(target[m], pred, mw)
-            metrics[f"{split_name}pearson"] = pearson(target[m], pred)
+            metrics[f"{split_name}_r2"] = r_squared(target[m], pred, mw)
+            metrics[f"{split_name}_pearson"] = pearson(target[m], pred)
             metrics[f"{split_name}_n"] = int(m.sum())
         return metrics
 
