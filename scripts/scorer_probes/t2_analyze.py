@@ -90,34 +90,54 @@ def group_stats(df, col, mask, label):
     return [label, len(s), fmt(s.mean()), fmt(se)]
 
 
-def prepare(path: Path) -> pd.DataFrame:
+NUMERIC = ["v_swap", "v_loo_rel", "v_loo_raw", "mean_deck_score", "mv", "colors",
+           "power", "toughness", "det_power", "det_toughness", "combat_kw_count",
+           "shrunk_score_play", "shrunk_score_draw", "shrunk_played_rate",
+           "shrunk_cast_lift", "n_obs", "n_loo_contexts", "n_swap_contexts",
+           "release_year", "printings_count"]
+FLAGS = ["is_creature", "is_instant", "is_sorcery", "is_artifact", "is_enchantment",
+         "is_planeswalker", "is_aura", "is_equipment", "has_evasion", "has_flying",
+         "is_removal", "draws_cards", "vanilla"]
+ZERO_FILLED = FLAGS + ["combat_kw_count", "n_loo_contexts", "n_swap_contexts"]
+
+
+def numeric(df: pd.DataFrame, col) -> pd.Series:
+    return pd.to_numeric(df.get(col), errors="coerce")
+
+
+def read_rows(path: Path) -> pd.DataFrame:
+    """The rows with a v_swap value; exits on a file without the column."""
     df = pd.read_csv(path)
     n_raw = len(df)
     if "v_swap" not in df.columns:
         sys.exit(f"{path} has no v_swap column -- wrong input file?")
-    keep = pd.to_numeric(df["v_swap"], errors="coerce").notna()
-    loo_only = int((~keep & pd.to_numeric(df.get("v_loo_rel"), errors="coerce").notna()).sum())
+    keep = numeric(df, "v_swap").notna()
+    loo_only = int((~keep & numeric(df, "v_loo_rel").notna()).sum())
     df = df[keep].copy()
+    print(f"_loaded {n_raw} rows; {len(df)} with a usable v_swap; {loo_only} further rows "
+          f"carry only a LOO value (lands and 3+ colour cards have no eligible "
+          f"two-colour swap context) and are dropped._\n")
+    return df
 
-    numeric = ["v_swap", "v_loo_rel", "v_loo_raw", "mean_deck_score", "mv", "colors",
-               "power", "toughness", "det_power", "det_toughness", "combat_kw_count",
-               "shrunk_score_play", "shrunk_score_draw", "shrunk_played_rate",
-               "shrunk_cast_lift", "n_obs", "n_loo_contexts", "n_swap_contexts",
-               "release_year", "printings_count"]
-    flags = ["is_creature", "is_instant", "is_sorcery", "is_artifact", "is_enchantment",
-             "is_planeswalker", "is_aura", "is_equipment", "has_evasion", "has_flying",
-             "is_removal", "draws_cards", "vanilla"]
-    for c in numeric + flags:
-        if c not in df.columns:
-            df[c] = np.nan
-        df[c] = pd.to_numeric(df[c], errors="coerce")
-    for c in flags + ["combat_kw_count", "n_loo_contexts", "n_swap_contexts"]:
+
+def coerce(df: pd.DataFrame) -> None:
+    """Every numeric and flag column as numbers (a missing one all NaN), the
+    flags and counts NaN-free."""
+    for c in NUMERIC + FLAGS:
+        df[c] = numeric(df, c) if c in df.columns else np.nan
+    for c in ZERO_FILLED:
         df[c] = df[c].fillna(0.0)
 
+
+def mv_bucket(mv: float) -> str:
+    return next((lab for lab, lo, hi in MV_BUCKETS if lo <= mv <= hi), "6+")
+
+
+def derive(df: pd.DataFrame) -> None:
+    """The regression terms and the grouping columns."""
     # power/toughness: text value, falling back to the deterministic block, then 0
     for c, d in (("power", "det_power"), ("toughness", "det_toughness")):
         df[c] = df[c].fillna(df[d]).fillna(0.0)
-
     df["n_colors"] = df["colors"].fillna(0.0)
     df["mv"] = df["mv"].fillna(0.0)
     df["mv2"] = df["mv"] ** 2
@@ -127,28 +147,16 @@ def prepare(path: Path) -> pd.DataFrame:
     for r in RARITIES[1:]:
         df[f"rar_{r}"] = (df["rarity"] == r).astype(float)
     df["rar_unknown"] = (~df["rarity"].isin(RARITIES)).astype(float)
+    df["mv_bucket"] = df["mv"].map(mv_bucket)
+    df["category"] = np.select(
+        [df["is_creature"] > 0.5, df["is_removal"] > 0.5, df["draws_cards"] > 0.5],
+        ["creature", "removal", "card draw"], default="other noncreature")
 
-    def bucket(mv):
-        for lab, lo, hi in MV_BUCKETS:
-            if lo <= mv <= hi:
-                return lab
-        return "6+"
 
-    df["mv_bucket"] = df["mv"].map(bucket)
-
-    def cat(row):
-        if row["is_creature"] > 0.5:
-            return "creature"
-        if row["is_removal"] > 0.5:
-            return "removal"
-        if row["draws_cards"] > 0.5:
-            return "card draw"
-        return "other noncreature"
-
-    df["category"] = df.apply(cat, axis=1)
-    print(f"_loaded {n_raw} rows; {len(df)} with a usable v_swap; {loo_only} further rows "
-          f"carry only a LOO value (lands and 3+ colour cards have no eligible "
-          f"two-colour swap context) and are dropped._\n")
+def prepare(path: Path) -> pd.DataFrame:
+    df = read_rows(path)
+    coerce(df)
+    derive(df)
     return df
 
 
@@ -194,23 +202,48 @@ OLS_TERMS = ["mv", "mv2", "is_creature", "has_flying", "evasion_nonflying",
              "n_colors", "rar_uncommon", "rar_rare", "rar_mythic", "rar_unknown"]
 
 
+def fit(df: pd.DataFrame, terms: list[str]):
+    return ols_standardized(df[terms].to_numpy(float), df["v_swap"].to_numpy(float), terms)
+
+
+def models_agree(res_a, res_a2) -> bool:
+    """Whether model A' fits the same rows as model A (every row is labelled)."""
+    return res_a is not None and res_a2 is not None and res_a["n"] == res_a2["n"]
+
+
+def shrink_cell(a: float, b: float) -> str:
+    """How much of ``a``'s size ``b`` loses, as a signed percentage."""
+    shrink = 1 - abs(b) / abs(a) if abs(a) > 1e-9 else np.nan
+    return "--" if not np.isfinite(shrink) else f"{100 * shrink:+.0f}%"
+
+
+def print_shrinkage(res_a2, res_b, terms: list[str]) -> None:
+    """Model B's gain in R^2 over A', and each term's coefficient in both."""
+    print(f"\n**delta R^2 from adding shrunk_score_play: "
+          f"{res_b['r2'] - res_a2['r2']:+.4f}** "
+          f"({res_a2['r2']:.4f} -> {res_b['r2']:.4f}, N = {res_b['n']})\n")
+    ba = dict(zip(res_a2["names"], res_a2["beta"]))
+    bb = dict(zip(res_b["names"], res_b["beta"]))
+    rows = [[t, fmt(ba[t]), fmt(bb[t]), shrink_cell(ba[t], bb[t])]
+            for t in terms if t in ba and t in bb]
+    rows.sort(key=lambda r: -abs(float(r[1])) if r[1] != "--" else 0)
+    print("Does the label eat the flags' coefficients?\n")
+    print(md_table(["term", "beta A'", "beta B", "shrinkage"], rows))
+
+
 def section_ols(df):
     print("\n\n## 2. OLS on v_swap (standardized coefficients)\n")
     terms = [t for t in OLS_TERMS if t in df.columns]
-    X = df[terms].to_numpy(float)
-    res_a = ols_standardized(X, df["v_swap"].to_numpy(float), terms)
+    res_a = fit(df, terms)
     print_ols("Model A -- card properties only", res_a)
 
     sub = df[df["shrunk_score_play"].notna()]
     if len(sub) < len(terms) + 10:
         print("\n_too few rows with a score_play label for model B._")
         return
-    res_a2 = ols_standardized(sub[terms].to_numpy(float),
-                              sub["v_swap"].to_numpy(float), terms)
-    terms_b = terms + ["shrunk_score_play"]
-    res_b = ols_standardized(sub[terms_b].to_numpy(float),
-                             sub["v_swap"].to_numpy(float), terms_b)
-    if res_a and res_a2 and res_a["n"] == res_a2["n"]:
+    res_a2 = fit(sub, terms)
+    res_b = fit(sub, terms + ["shrunk_score_play"])
+    if models_agree(res_a, res_a2):
         print("\n**Model A' -- same terms, restricted to rows with a score_play label**\n")
         print("_identical to model A: every scored card carries an empirical label._")
     else:
@@ -218,20 +251,7 @@ def section_ols(df):
                   res_a2)
     print_ols("Model B -- A' + empirical shrunk_score_play", res_b)
     if res_a2 and res_b:
-        print(f"\n**delta R^2 from adding shrunk_score_play: "
-              f"{res_b['r2'] - res_a2['r2']:+.4f}** "
-              f"({res_a2['r2']:.4f} -> {res_b['r2']:.4f}, N = {res_b['n']})\n")
-        ba = dict(zip(res_a2["names"], res_a2["beta"]))
-        bb = dict(zip(res_b["names"], res_b["beta"]))
-        rows = []
-        for t in terms:
-            if t in ba and t in bb:
-                shrink = 1 - abs(bb[t]) / abs(ba[t]) if abs(ba[t]) > 1e-9 else np.nan
-                rows.append([t, fmt(ba[t]), fmt(bb[t]),
-                             "--" if not np.isfinite(shrink) else f"{100 * shrink:+.0f}%"])
-        rows.sort(key=lambda r: -abs(float(r[1])) if r[1] != "--" else 0)
-        print("Does the label eat the flags' coefficients?\n")
-        print(md_table(["term", "beta A'", "beta B", "shrinkage"], rows))
+        print_shrinkage(res_a2, res_b, terms)
 
 
 def section_groups(df):
