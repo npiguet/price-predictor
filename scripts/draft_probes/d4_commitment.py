@@ -26,7 +26,6 @@ Usage
 from __future__ import annotations
 
 import argparse
-import copy
 import random
 import sys
 from collections import defaultdict
@@ -47,6 +46,7 @@ from draft_probes.probe_lib import (
     CardTable,
     iter_corpus_states,
     iter_runners,
+    payload_of,
     pool_colour_fraction,
     transplant_pool,
 )
@@ -94,33 +94,28 @@ def run(args: argparse.Namespace) -> None:
         return dict(zip(WUBRG, pool_colour_fraction(state, colour_of_row).tolist()))
 
     # Build the (receiver, donor) work list once; every model sees the same one.
-    work: list[tuple] = []          # (clock, receiver, donor_state, frac)
+    work: list[tuple] = []          # (clock, receiver, donor_state, frac, receiver_no)
     for t in CLOCKS:
         pool = by_clock[clock_to_pp(t)]
         if len(pool) < args.donors + 1:
             continue
         receivers = pool if len(pool) <= args.receivers else rng.sample(
             pool, args.receivers)
-        for recv in receivers:
+        for receiver_no, recv in enumerate(receivers):
             others = [d for d in pool if d.draft_id != recv.draft_id]
             if len(others) < args.donors:
                 continue
             for donor in rng.sample(others, args.donors):
-                work.append((t, recv, donor.state, pool_fraction(donor.state)))
+                work.append((t, recv, donor.state, pool_fraction(donor.state), receiver_no))
     print(f"{len(work)} (receiver, donor) pairs")
 
-    # One work item = one receiver state with one donor POOL spliced in. The
-    # same receiver recurs across donors, so each item gets its own shallow copy
-    # and the donor is looked up by object identity.
-    samples = [copy.copy(w[1]) for w in work]
-    donor_map = {id(s): w[2] for s, w in zip(samples, work)}
-
-    def donor_of(sample):
-        return donor_map[id(sample)]
+    # One work item = one receiver state carrying the donor state whose POOL is
+    # spliced in. The same receiver recurs across donors, one item per donor.
+    samples = [w[1].carrying(w[2]) for w in work]
 
     results = {}
     for gen, runner in iter_runners(table, args.batch, dpl.agents(args)):
-        logits = runner.logits(samples, transplant_pool(donor_of))
+        logits = runner.logits(samples, transplant_pool(payload_of))
 
         # Per (state, card): the card's own-colour arm, and a placebo arm using
         # the pool share of a colour the card does not have. The placebo shares
@@ -134,7 +129,7 @@ def run(args: argparse.Namespace) -> None:
             t: defaultdict(list) for t in CLOCKS
         }
         share: dict[int, list[float]] = {t: [] for t in CLOCKS}
-        for (t, recv, dstate, frac), lg in zip(work, logits):
+        for (t, recv, dstate, frac, receiver_no), lg in zip(work, logits):
             centred = lg - lg.mean()
             n_tok = int(dstate.type_idx.shape[0])
             n_pool = int((dstate.type_idx == TYPE_POOL).sum())
@@ -143,7 +138,7 @@ def run(args: argparse.Namespace) -> None:
                 ids = colours(name)
                 if not ids:
                     continue  # colourless: no colour to match on
-                key = (recv.draft_id, recv.seat, id(recv), j)
+                key = (recv.draft_id, recv.seat, receiver_no, j)
                 f = sum(frac[c] for c in ids) / len(ids)
                 obs[t][key].append((f, float(centred[j])))
                 off = [c for c in WUBRG if c not in ids]

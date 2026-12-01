@@ -157,7 +157,11 @@ class SeatRef:
 
 @dataclass(slots=True)
 class PickSample:
-    """One recorded pick: its state, plus who made it and in what draft."""
+    """One recorded pick: its state, plus who made it and in what draft.
+
+    ``payload`` is the side data one work item carries for its intervention
+    (a donor state, a substitute row): see :meth:`carrying`.
+    """
 
     draft_id: str
     seat: int
@@ -166,6 +170,7 @@ class PickSample:
     state: RawPickState
     pack_names: list[str]
     taken_name: str
+    payload: object = None
 
     @property
     def target(self) -> int:
@@ -174,6 +179,22 @@ class PickSample:
             return self.pack_names.index(self.taken_name)
         except ValueError:
             return -1
+
+    def carrying(self, payload: object) -> PickSample:
+        """This pick as one work item holding ``payload``, for an intervention
+        to read back with :func:`payload_of`.
+
+        A shallow copy: the state's arrays are shared, so one recorded pick can
+        be several work items (one per donor, per arm) without copying them.
+        A payload that is itself a ``RawPickState`` makes :func:`payload_of`
+        the intervention: the work item is run on that state.
+        """
+        return replace(self, payload=payload)
+
+
+def payload_of(sample: PickSample):
+    """The side data a work item carries (see :meth:`PickSample.carrying`)."""
+    return sample.payload
 
 
 @dataclass(frozen=True)

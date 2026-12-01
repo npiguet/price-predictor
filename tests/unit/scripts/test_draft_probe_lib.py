@@ -148,3 +148,26 @@ def test_each_runner_is_closed_before_the_next_checkpoint_loads(tmp_path, monkey
         runners.append((name, runner))
     assert [name for name, _ in runners] == ["a", "b"]
     assert seen == [[], [None]]
+
+
+def _sample(state: RawPickState) -> pl.PickSample:
+    return pl.PickSample("d0", 0, "gen4", "TST", state, ["a"], "a")
+
+
+def test_a_work_item_carries_its_own_side_data_and_shares_the_recorded_state():
+    recorded = _sample(_state([4, 5, 6], [TYPE_POOL, TYPE_POOL, TYPE_PACK]))
+    first, second = recorded.carrying(7), recorded.carrying(8)
+    assert (recorded.payload, pl.payload_of(first), pl.payload_of(second)) == (None, 7, 8)
+    assert first.state is recorded.state
+    blank = pl.mean_substitute(TYPE_POOL, mean_row=pl.payload_of)
+    assert blank(first).card_idx.tolist() == [7, 7, 6]
+    assert blank(second).card_idx.tolist() == [8, 8, 6]
+    assert recorded.state.card_idx.tolist() == [4, 5, 6]
+
+
+def test_a_carried_donor_state_feeds_the_pool_transplant():
+    receiver = _sample(_state([4, 5, 6], [TYPE_POOL, TYPE_PACK, TYPE_PACK]))
+    donor = _state([9, 8, 7], [TYPE_POOL, TYPE_POOL, TYPE_PACK])
+    moved = pl.transplant_pool(pl.payload_of)(receiver.carrying(donor))
+    assert moved.card_idx.tolist() == [9, 8, 5, 6]
+    assert pl.payload_of(receiver.carrying(donor)) is donor  # a state payload is its own edit

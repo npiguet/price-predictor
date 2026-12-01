@@ -53,6 +53,7 @@ from draft_probes.probe_lib import (
     iter_corpus_states,
     iter_runners,
     mean_substitute,
+    payload_of,
     replay_fidelity,
     retype,
     set_context,
@@ -122,18 +123,18 @@ def main() -> int | None:
 def run(args: argparse.Namespace) -> None:
     models = dpl.agents(args)
     table = CardTable(args.cards_path)
-    samples = list(iter_corpus_states(args.corpus, table, dpl.StateFilter(
+    recorded = list(iter_corpus_states(args.corpus, table, dpl.StateFilter(
         labels=[args.seat_label], limit_drafts=args.limit_drafts)))
     mat = table.matrix()
     mean_row = table.add_vector(mat.mean(0), "<corpus-mean>")
 
-    # One row per sample holding that sample's own POOL mean: the arm that keeps
+    # Each sample carries one row holding its own POOL mean: the arm that keeps
     # the pool's average and destroys everything else about it.
-    pool_row: dict[int, int] = {}
-    for s in samples:
+    samples = []
+    for s in recorded:
         sel = s.state.type_idx == TYPE_POOL
         vec = mat[s.state.card_idx[sel]].mean(0) if sel.any() else mat.mean(0)
-        pool_row[id(s)] = table.add_vector(vec, "<pool-mean>")
+        samples.append(s.carrying(table.add_vector(vec, "<pool-mean>")))
 
     block_size = {
         name: np.array([int((s.state.type_idx == tt).sum()) for s in samples])
@@ -145,7 +146,7 @@ def run(args: argparse.Namespace) -> None:
     arms: list[tuple[str, object]] = [
         ("POOL identity", mean_substitute(TYPE_POOL, mean_row=mean_row)),
         ("POOL beyond its mean",
-         mean_substitute(TYPE_POOL, mean_row=lambda s: pool_row[id(s)])),
+         mean_substitute(TYPE_POOL, mean_row=payload_of)),
         ("PASSED identity", mean_substitute(TYPE_PASSED, mean_row=mean_row)),
         ("TAKEN identity", mean_substitute(TYPE_TAKEN, mean_row=mean_row)),
         ("PASSED+TAKEN identity",
