@@ -88,7 +88,10 @@ The record's run read these (`NAS` is `Y:\Nicolas\mtg\mtg-models-data`):
 
 ## Order for a from-scratch rerun
 
-0. `scripts/scorer_probes/forge_hints.py` (for `--forge-hints`)
+0. `scripts/scorer_probes/forge_hints.py` (for `--forge-hints`), with its
+   `--out-dir` a run directory of the encoder's own module tree, such as
+   `output/sealed/<gen>/inputs/<YYYY-MM-DD-slug>/`; the battery never reads
+   another battery's scorer-probe run
 1. `p0_build.py` (everything reads its caches), then `p0b_card_table.py` (the feature table the shared loader merges in)
 2. `l_mediation.py` → `l_analyze.py` (CPU; label side)
 3. `r1*` / `r2*` (GPU), then `r1r2_derived.py`; `s_*` (CPU; `s_r17.py` before `s_r17b.py`) — independent of each other
