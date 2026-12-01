@@ -1,0 +1,97 @@
+"""``_domain.card.Card``: one converted card text, parsed once."""
+
+import numpy as np
+from _domain.card import Card, Line, subtypes
+
+FINKS = """name: kitchen finks
+mana cost: {1}{G/W}{G/W}
+types: creature ouphe
+power toughness: 3/2
+triggered: persist
+triggered: when CARDNAME enters, you gain 2 life."""
+
+FIRE_ICE = """layout: split
+name: fire
+mana cost: {1}{R}
+types: instant
+spell[1]: CARDNAME deals 2 damage divided as you choose among one or two targets.
+
+ALTERNATE
+
+name: ice
+mana cost: {1}{U}
+types: instant
+spell[1]: tap target permanent. draw a card."""
+
+ISLAND = """name: island
+types: basic land island"""
+
+SERRA = """name: serra angel
+mana cost: {3}{W}{W}
+types: creature angel
+power toughness: 4/4
+static: flying
+static: vigilance"""
+
+
+def test_line_parse_drops_the_ability_index():
+    assert Line.parse("spell[1]: draw a card.") == Line("spell", "draw a card.")
+    assert Line.parse("ALTERNATE") == Line("", "ALTERNATE")
+    assert Line.parse("planeswalker[2]: [-1]: x") == Line("planeswalker", "[-1]: x")
+
+
+def test_name_types_and_cost():
+    card = Card.of(FINKS)
+    assert card.name == "kitchen finks"
+    assert card.type_words == ("creature", "ouphe")
+    assert card.subtypes == ["ouphe"]
+    assert card.is_creature and not card.is_land
+    assert card.cost_text == "{1}{G/W}{G/W}"
+    assert card.mana_value == 3
+    assert card.colours == frozenset("GW")
+    assert card.statline == (3, 2)
+
+
+def test_types_are_words_not_substrings():
+    card = Card.of(ISLAND)
+    assert card.is_land
+    assert card.has_type("island")
+    assert not card.has_type("is")
+    assert subtypes(card.type_words) == ["island"]
+    assert card.cost_text is None and card.mana_cost is None and card.mana_value == 0
+
+
+def test_front_face_fields_and_every_face_lines():
+    card = Card.of(FIRE_ICE)
+    assert card.name == "fire"
+    assert card.cost_text == "{1}{R}"
+    assert card.has_second_face
+    assert card.values("name") == ("fire", "ice")
+    assert "alternate" in card.lines and "" not in card.lines
+    assert not Card.of(FINKS).has_second_face
+
+
+def test_body_drops_the_header_lines_only():
+    body = Card.of(FIRE_ICE).body
+    assert "layout: split" in body and "power" not in body
+    assert "name:" not in body and "types:" not in body and "mana cost:" not in body
+    assert "\n\nalternate\n\n" in body
+
+
+def test_statics_and_keywords():
+    card = Card.of(SERRA)
+    assert card.statics == ("flying", "vigilance")
+    assert card.has_keyword("flying") and not card.has_keyword("reach")
+
+
+def test_statline_reads_a_plain_numeric_pt_only():
+    assert Card.of("types: creature\npower toughness: */1+*").statline is None
+    assert Card.of("types: creature\npower toughness: -1/2").statline == (-1, 2)
+    assert Card.of("types: creature").pt is None
+
+
+def test_carries_the_embedding_without_comparing_it():
+    emb = np.ones(3)
+    card = Card.of(SERRA, emb)
+    assert card.embedding is emb
+    assert "embedding" not in repr(card)
