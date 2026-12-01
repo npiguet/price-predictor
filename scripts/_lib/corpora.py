@@ -15,7 +15,7 @@ from pathlib import Path
 
 from price_predictor.application.ridge_probes import load_labels
 from sealed.domain.match import Side, match_winner
-from sealed.infrastructure.match_data_loader import MatchOutcome, parse_match_outcome
+from sealed.infrastructure.match_outcome_reader import MatchOutcome, parse_match_outcome
 
 __all__ = ["MatchOutcome", "Side", "card_column", "decided_winner", "iter_matches",
            "load_win_rates", "open_text"]

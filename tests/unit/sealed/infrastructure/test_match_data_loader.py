@@ -13,10 +13,12 @@ from sealed.domain.deck import Deck
 from sealed.infrastructure.converted_card_locator import BASIC_LAND_NAMES
 from sealed.infrastructure.match_data_loader import (
     EmbeddingTable,
-    MatchOutcome,
     MatchTrainingExample,
     build_training_examples,
     collate_training_examples,
+)
+from sealed.infrastructure.match_outcome_reader import (
+    MatchOutcome,
     load_match_outcomes,
     parse_match_outcome,
 )

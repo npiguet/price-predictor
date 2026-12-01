@@ -34,7 +34,7 @@ from sealed.infrastructure.converted_card_locator import (
     BASIC_LAND_NAMES,
     ConvertedCardLocator,
 )
-from sealed.infrastructure.match_data_loader import MatchOutcome, parse_match_outcome
+from sealed.infrastructure.match_outcome_reader import MatchOutcome, parse_match_outcome
 from sealed.infrastructure.pool_file_reader import (
     GeneratedDeck,
     SealedPool,

@@ -19,8 +19,8 @@ from sealed.infrastructure.match_data_loader import (
     MatchTrainingExample,
     build_training_examples,
     collate_training_examples,
-    load_match_outcomes,
 )
+from sealed.infrastructure.match_outcome_reader import load_match_outcomes
 
 if TYPE_CHECKING:
     from sealed.application.train_scorer import TrainScorerConfig
