@@ -33,7 +33,7 @@ from __future__ import annotations
 import argparse
 import sys
 from collections import Counter, defaultdict
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 
 import numpy as np
@@ -84,32 +84,56 @@ DETAIL_TO_FAMILY = {
 }
 
 
+def _planeswalker(card: Card) -> str | None:
+    return "planeswalker" if card.is_planeswalker else None
+
+
+def _removal(card: Card) -> str | None:
+    return card.removal_kind
+
+
+def _interaction(card: Card) -> str | None:
+    return interaction_kind(card.body)
+
+
+def _trick(card: Card) -> str | None:
+    hit = trick_rule(card.body, card.is_instant, card.is_artifact_or_enchantment)
+    return "combat trick" if hit else None
+
+
+def _buff(card: Card) -> str | None:
+    return "buff (aura/equipment)" if card.is_creature_buff else None
+
+
+def _value(card: Card) -> str | None:
+    return value_kind(card.body)
+
+
+def _residual_trick(card: Card) -> str | None:
+    return "combat trick" if card.is_instant and residual_trick(card.body) else None
+
+
+# Each rule gives the card's archetype or None; the first that gives one wins.
+ARCHETYPE_RULES = (
+    ("planeswalker", _planeswalker),
+    # Card.removal_kind: sweeper, destroy/exile, fight, damage, shrink, edict,
+    # lockdown, in that order (mass before spot, kill before shrink)
+    ("removal", _removal),
+    # utility removal, counterspell, bounce, recursion, fog, mill
+    ("interaction", _interaction),
+    ("combat trick", _trick),
+    ("buff", _buff),                       # any creature aura left is a buff
+    # card draw, discard, token maker, ramp / fixing, lifegain
+    ("value", _value),
+    # an instant targeting a creature that nothing above claimed
+    ("residual trick", _residual_trick),
+)
+
+
 def classify(card: Card) -> str:
-    """One archetype per noncreature nonland card, first match wins: a
-    planeswalker, then the card's removal kind (``Card.removal_kind``: mass
-    before spot, kill before shrink), then the rest in the order below, which
-    encodes the tie-breaks (shrink before pump)."""
-    if card.is_planeswalker:
-        return "planeswalker"
-    return card.removal_kind or _non_removal(card)
-
-
-def _non_removal(card: Card) -> str:
-    t = card.body
-    found = interaction_kind(t)
-    if found:
-        return found
-    if trick_rule(t, card.is_instant, card.is_artifact_or_enchantment):
-        return "combat trick"
-    if card.is_creature_buff:
-        return "buff (aura/equipment)"              # any creature aura left is a buff
-
-    found = value_kind(t)
-    if found:
-        return found
-    if card.is_instant and residual_trick(t):
-        return "combat trick"
-    return "other"
+    """One archetype per noncreature nonland card: the first of
+    ``ARCHETYPE_RULES`` that matches, "other" when none does."""
+    return next((kind for _, rule in ARCHETYPE_RULES if (kind := rule(card))), "other")
 
 
 @dataclass(frozen=True, eq=False)
@@ -138,65 +162,123 @@ class Book(CardBook):
                                        "land" if card.is_land else classify(card)))
 
 
-def collect(book: Book, corpus: pl.ContextCorpus, limit: int | None):
-    """One row per (deck, eligible noncreature pool card): taken or not."""
+def _ratio(num: float, den: float) -> float:
+    """``num / den``, NaN for an empty tally (no cards, or none expected taken)."""
+    return num / den if den else float("nan")
+
+
+@dataclass
+class TakeTally:
+    """Pool copies available, copies taken and copies expected taken."""
+
+    avail: int = 0
+    taken: int = 0
+    expected: float = 0.0
+
+    def add(self, row: dict) -> None:
+        self.avail += row["avail"]
+        self.taken += row["taken"]
+        self.expected += row["expected"]
+
+    @property
+    def rate(self) -> float:
+        return _ratio(self.taken, self.avail)
+
+    @property
+    def lift(self) -> float:
+        return _ratio(self.taken, self.expected)
+
+
+@dataclass(frozen=True)
+class DeckView:
+    """One built deck as the pool loop reads it."""
+
+    index: int
+    set_code: str
+    counts: Counter
+    colors: frozenset[str]
+
+
+@dataclass
+class Collected:
+    """What ``collect`` reads off the aligned pairs.
+
+    ``rows`` holds one row per (deck, eligible noncreature pool card); ``slots``
+    the noncreature deck slots by detail archetype, ``slots_by_color`` the same
+    over mono-coloured and colourless cards only, so that a colour's slot shares
+    and its take rates are counted over the same cards; ``deck_shape`` each
+    deck's (creatures, noncreature spells); ``creatures`` the on-colour creature
+    availability and inclusions.
+    """
+
+    rows: list[dict] = field(default_factory=list)
+    slots: Counter = field(default_factory=Counter)
+    slots_by_color: defaultdict = field(default_factory=lambda: defaultdict(Counter))
+    deck_shape: list[tuple[int, int]] = field(default_factory=list)
+    creatures: TakeTally = field(default_factory=TakeTally)
+
+    def add_pair(self, book: Book, index: int, pool: list[str], deck_rec) -> None:
+        counts = Counter(pl.nonbasic(deck_rec.cards))
+        deck = DeckView(index, deck_rec.set_code, counts, self._count_deck(book, counts))
+        for name, avail in Counter(pool).items():
+            self._add_choice(book.get(name), name, avail, deck)
+
+    def _count_deck(self, book: Book, counts: Counter) -> frozenset[str]:
+        """Count the deck's slots and shape; return its colours."""
+        colors: set[str] = set()
+        shape = [0, 0]
+        for name, k in counts.items():
+            f = book.get(name)
+            if f is None:
+                continue
+            colors |= f.colors
+            if not f.is_land:
+                shape[0 if f.is_creature else 1] += k
+                self._count_slot(f, k)
+        self.deck_shape.append((shape[0], shape[1]))
+        return frozenset(colors)
+
+    def _count_slot(self, f: NoncreatureInfo, k: int) -> None:
+        if f.is_creature:
+            return
+        self.slots[f.detail] += k
+        if len(f.colors) <= 1:
+            self.slots_by_color["".join(f.colors) or "C"][f.detail] += k
+
+    def _add_choice(self, f: NoncreatureInfo | None, name: str, avail: int,
+                    deck: DeckView) -> None:
+        if f is None or f.is_land:
+            return
+        if not f.colors <= deck.colors:
+            return              # uncastable in this deck: not a real choice
+        taken = min(deck.counts.get(name, 0), avail)
+        if f.is_creature:
+            self.creatures.avail += avail
+            self.creatures.taken += taken
+            return
+        self.rows.append({
+            "deck": deck.index, "set": deck.set_code, "name": name, "detail": f.detail,
+            "family": DETAIL_TO_FAMILY[f.detail],
+            "colors": "".join(sorted(f.colors)) or "C",
+            "n_colors": len(f.colors), "mv": f.mv, "label": f.q,
+            "avail": avail, "taken": taken,
+            "deck_colors": "".join(sorted(deck.colors)),
+        })
+
+
+def collect(book: Book, corpus: pl.ContextCorpus, limit: int | None) -> Collected:
+    """Read the aligned (pool, deck) pairs into a ``Collected``."""
     pools = parse_pools(corpus.pools, limit=limit)
     decks = parse_generated_decks(corpus.decks, limit=limit)
     if len(pools) != len(decks):
         raise SystemExit(f"corpus misalignment: {len(pools)} pools vs {len(decks)} decks")
-
-    rows = []
-    slots = Counter()          # noncreature deck slots by detail archetype
-    slots_by_color = defaultdict(Counter)
-    deck_shape = []
-    creatures = [0, 0]         # on-color creature availability / inclusions
+    out = Collected()
     for i, (pool_rec, deck_rec) in enumerate(zip(pools, decks)):
-        pset, pool, dset, deck = (pool_rec.set_code, pool_rec.cards,
-                                  deck_rec.set_code, deck_rec.cards)
-        if pset != dset:
-            raise SystemExit(f"line {i}: pool set {pset} != deck set {dset}")
-
-        deck_counts = Counter(pl.nonbasic(deck))
-        deck_colors: set[str] = set()
-        n_creature = n_noncreature = 0
-        for name, k in deck_counts.items():
-            f = book.get(name)
-            if f is None:
-                continue
-            deck_colors |= f.colors
-            if f.is_land:
-                continue
-            if f.is_creature:
-                n_creature += k
-            else:
-                n_noncreature += k
-                slots[f.detail] += k
-                # per-color tables use mono-colored cards only, so that a color's
-                # slot shares and its take rates are counted over the same cards
-                if len(f.colors) <= 1:
-                    slots_by_color["".join(f.colors) or "C"][f.detail] += k
-        deck_shape.append((n_creature, n_noncreature))
-
-        for name, avail in Counter(pool).items():
-            f = book.get(name)
-            if f is None or f.is_land:
-                continue
-            if not f.colors <= deck_colors:
-                continue            # uncastable in this deck: not a real choice
-            taken = min(deck_counts.get(name, 0), avail)
-            if f.is_creature:
-                creatures[0] += avail
-                creatures[1] += taken
-                continue
-            rows.append({
-                "deck": i, "set": pset, "name": name, "detail": f.detail,
-                "family": DETAIL_TO_FAMILY[f.detail],
-                "colors": "".join(sorted(f.colors)) or "C",
-                "n_colors": len(f.colors), "mv": f.mv, "label": f.q,
-                "avail": avail, "taken": taken,
-                "deck_colors": "".join(sorted(deck_colors)),
-            })
-    return rows, slots, slots_by_color, deck_shape, creatures
+        if pool_rec.set_code != deck_rec.set_code:
+            raise SystemExit(f"line {i}: pool set {pool_rec.set_code} != deck set "
+                             f"{deck_rec.set_code}")
+        out.add_pair(book, i, pool_rec.cards, deck_rec)
+    return out
 
 
 def add_expected(rows):
@@ -226,22 +308,13 @@ def add_expected(rows):
     return rows
 
 
-def table(rows, key, order=None, min_avail=200):
-    agg = defaultdict(lambda: [0, 0, 0.0])
+def table(rows, key, min_avail=200) -> list[tuple[str, TakeTally]]:
+    """The rows tallied by ``key``, keys with ``min_avail`` copies, best take rate first."""
+    tallies: dict[str, TakeTally] = {}
     for r in rows:
-        a = agg[r[key]]
-        a[0] += r["avail"]
-        a[1] += r["taken"]
-        a[2] += r["expected"]
-    out = []
-    for k, (av, tk, ex) in agg.items():
-        if av < min_avail:
-            continue
-        out.append((k, av, tk, tk / av, (tk / ex) if ex else float("nan")))
-    if order:
-        out.sort(key=lambda r: order.index(r[0]) if r[0] in order else 99)
-    else:
-        out.sort(key=lambda r: -r[3])
+        tallies.setdefault(r[key], TakeTally()).add(r)
+    out = [(k, t) for k, t in tallies.items() if t.avail >= min_avail]
+    out.sort(key=lambda kt: -kt[1].rate)
     return out
 
 
@@ -256,38 +329,41 @@ def by_label_rank(rows, depth=6):
     for r in rows:
         if r["label"] is not None:
             per_deck[r["deck"]].append(r)
-    agg = defaultdict(lambda: defaultdict(lambda: [0, 0, 0.0]))
+    ranks = {key: [TakeTally() for _ in range(depth)] for key in ("removal", "rest")}
     for rs in per_deck.values():
-        for key in ("removal", "rest"):
-            sub = [r for r in rs if (r["family"] == "removal") == (key == "removal")]
-            sub.sort(key=lambda r: -r["label"])
-            for i, r in enumerate(sub[:depth], 1):
-                a = agg[key][i]
-                a[0] += r["avail"]
-                a[1] += r["taken"]
-                a[2] += r["expected"]
+        _tally_ranks(rs, ranks)
     lines = ["| label rank in pool | removal take | removal lift | other take | other lift |",
              "|---|---|---|---|---|"]
-    for i in range(1, depth + 1):
-        a, b = agg["removal"][i], agg["rest"][i]
-        lines.append(f"| {i} | {100 * _ratio(a[1], a[0]):.1f}% | {_ratio(a[1], a[2]):.2f} | "
-                     f"{100 * _ratio(b[1], b[0]):.1f}% | {_ratio(b[1], b[2]):.2f} |")
+    for i, (a, b) in enumerate(zip(ranks["removal"], ranks["rest"]), 1):
+        lines.append(f"| {i} | {_ratio(100 * a.taken, a.avail):.1f}% | {a.lift:.2f} | "
+                     f"{_ratio(100 * b.taken, b.avail):.1f}% | {b.lift:.2f} |")
     return "\n".join(lines)
 
 
-def _ratio(num: float, den: float) -> float:
-    """``num / den``, NaN for an empty rank (no cards, or none expected taken)."""
-    return num / den if den else float("nan")
+def _tally_ranks(deck_rows: list[dict], ranks: dict[str, list[TakeTally]]) -> None:
+    """Add one deck's removal and other cards, best label first, to ``ranks``."""
+    for key, tallies in ranks.items():
+        sub = sorted((r for r in deck_rows if (r["family"] == "removal") == (key == "removal")),
+                     key=lambda r: -r["label"])
+        for tally, r in zip(tallies, sub):
+            tally.add(r)
 
 
-def archetype_table(out, slots=None, total_slots=None):
+def family_slots(slots: Counter) -> Counter:
+    """Detail-archetype slot counts summed by family."""
+    out = Counter()
+    for d, k in slots.items():
+        out[DETAIL_TO_FAMILY[d]] += k
+    return out
+
+
+def archetype_table(out: list[tuple[str, TakeTally]], slots: Counter, total_slots: int) -> str:
     lines = ["| archetype | available | taken | take rate | lift | share of slots |",
              "|---|---|---|---|---|---|"]
-    for k, av, tk, rate, lift in out:
-        share = ""
-        if slots is not None and total_slots:
-            share = f"{100 * slots.get(k, 0) / total_slots:.1f}%"
-        lines.append(f"| {k} | {av} | {tk} | {100 * rate:.1f}% | {lift:.2f} | {share} |")
+    for k, t in out:
+        share = f"{100 * slots.get(k, 0) / total_slots:.1f}%" if total_slots else ""
+        lines.append(f"| {k} | {t.avail} | {t.taken} | {100 * t.rate:.1f}% | {t.lift:.2f} "
+                     f"| {share} |")
     return "\n".join(lines)
 
 
@@ -309,67 +385,74 @@ def run(args: argparse.Namespace) -> None:
 
     probe = pl.Probe.from_args(args, device="cpu")      # no scoring here, only the locator
     book = Book.from_args(probe, args)
-    rows, slots, slots_by_color, shape, creatures = collect(
-        book, pl.ContextCorpus.from_args(args), limit)
-    add_expected(rows)
+    got = collect(book, pl.ContextCorpus.from_args(args), limit)
+    add_expected(got.rows)
 
     if args.audit:
-        seen = Counter()
-        for r in rows:
-            if r["detail"] == "other":
-                seen[r["name"]] += r["avail"]
-        print(f"=== {len(seen)} distinct cards still 'other' ===")
-        for name, n in seen.most_common(args.audit):
-            rec = probe.locator.load_text(name)
-            body = " / ".join(ln.split(":", 1)[1].strip()
-                              for ln in rec.text.lower().splitlines()
-                              if ln.startswith(("spell", "static", "triggered", "activated")))
-            print(f"{n:5d} {name:<34} {body[:120]}")
+        print_audit(probe, got.rows, args.audit)
         return
 
-    n_decks = len(shape)
-    mean_cr = np.mean([c for c, _ in shape])
-    mean_nc = np.mean([n for _, n in shape])
-    total_slots = sum(slots.values())
-
-    fam_slots = Counter()
-    for d, k in slots.items():
-        fam_slots[DETAIL_TO_FAMILY[d]] += k
-
-    nc_av = sum(r["avail"] for r in rows)
-    nc_tk = sum(r["taken"] for r in rows)
-    md = ["# T8: what fills the noncreature slots\n",
-          f"{n_decks} gen4-512 decks, {len(rows)} (deck, eligible card) choices.",
-          f"Mean deck: {mean_cr:.1f} creatures, {mean_nc:.1f} noncreature spells.",
-          f"On-color take rate: creatures {100 * creatures[1] / creatures[0]:.1f}% "
-          f"({creatures[1]}/{creatures[0]}), noncreature spells "
-          f"{100 * nc_tk / nc_av:.1f}% ({nc_tk}/{nc_av}).\n",
-          "## By family\n",
-          archetype_table(table(rows, "family"), fam_slots, total_slots),
-          "\n## By archetype\n",
-          archetype_table(table(rows, "detail"), slots, total_slots),
-          "\n## Removal's edge by depth (does the preference front-load?)\n",
-          by_label_rank(rows)]
-
-    # per-color: mono-colored cards only, so a color's row is that color's cards
-    md.append("\n## By color (mono-colored noncreature cards, and colorless)\n")
-    for col in list(WUBRG) + ["C"]:
-        sub = [r for r in rows if r["colors"] == (col if col != "C" else "C")]
-        if not sub:
-            continue
-        cs = Counter({d: n for d, n in slots_by_color[col].items()})
-        cfam = Counter()
-        for d, k in cs.items():
-            cfam[DETAIL_TO_FAMILY[d]] += k
-        md.append(f"\n### {col} (n={len(sub)} choices, {sum(cs.values())} slots filled)\n")
-        md.append(archetype_table(table(sub, "family", min_avail=100), cfam, sum(cs.values())))
-
+    md = report(got)
     out_md, out_csv = args.out_dir / OUT_MD, args.out_dir / OUT_CSV
     out_md.write_text("\n".join(md), encoding="utf-8")
     print("\n".join(md))
 
-    write_csv(out_csv, rows)
-    print(f"\nwrote {out_csv} ({len(rows)} rows) and {out_md}")
+    write_csv(out_csv, got.rows)
+    print(f"\nwrote {out_csv} ({len(got.rows)} rows) and {out_md}")
+
+
+def print_audit(probe: pl.Probe, rows: list[dict], n: int) -> None:
+    """The ``n`` most-available cards still classed 'other', with their text."""
+    seen = Counter()
+    for r in rows:
+        if r["detail"] == "other":
+            seen[r["name"]] += r["avail"]
+    print(f"=== {len(seen)} distinct cards still 'other' ===")
+    for name, k in seen.most_common(n):
+        rec = probe.locator.load_text(name)
+        body = " / ".join(ln.split(":", 1)[1].strip()
+                          for ln in rec.text.lower().splitlines()
+                          if ln.startswith(("spell", "static", "triggered", "activated")))
+        print(f"{k:5d} {name:<34} {body[:120]}")
+
+
+def report(got: Collected) -> list[str]:
+    """The report's markdown lines."""
+    rows, shape, slots = got.rows, got.deck_shape, got.slots
+    mean_cr = np.mean([c for c, _ in shape])
+    mean_nc = np.mean([n for _, n in shape])
+    total_slots = sum(slots.values())
+    cr = got.creatures
+    nc_av = sum(r["avail"] for r in rows)
+    nc_tk = sum(r["taken"] for r in rows)
+    return ["# T8: what fills the noncreature slots\n",
+            f"{len(shape)} gen4-512 decks, {len(rows)} (deck, eligible card) choices.",
+            f"Mean deck: {mean_cr:.1f} creatures, {mean_nc:.1f} noncreature spells.",
+            f"On-color take rate: creatures {100 * cr.taken / cr.avail:.1f}% "
+            f"({cr.taken}/{cr.avail}), noncreature spells "
+            f"{100 * nc_tk / nc_av:.1f}% ({nc_tk}/{nc_av}).\n",
+            "## By family\n",
+            archetype_table(table(rows, "family"), family_slots(slots), total_slots),
+            "\n## By archetype\n",
+            archetype_table(table(rows, "detail"), slots, total_slots),
+            "\n## Removal's edge by depth (does the preference front-load?)\n",
+            by_label_rank(rows),
+            # per-color: mono-colored cards only, so a color's row is that color's cards
+            "\n## By color (mono-colored noncreature cards, and colorless)\n",
+            *color_sections(rows, got.slots_by_color)]
+
+
+def color_sections(rows: list[dict], slots_by_color: defaultdict) -> list[str]:
+    md = []
+    for col in list(WUBRG) + ["C"]:
+        sub = [r for r in rows if r["colors"] == col]
+        if not sub:
+            continue
+        cs = slots_by_color[col]
+        n_slots = sum(cs.values())
+        md.append(f"\n### {col} (n={len(sub)} choices, {n_slots} slots filled)\n")
+        md.append(archetype_table(table(sub, "family", min_avail=100), family_slots(cs), n_slots))
+    return md
 
 
 if __name__ == "__main__":
