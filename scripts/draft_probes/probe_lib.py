@@ -577,6 +577,11 @@ def wg_ur(beta) -> float:
     return (beta[0] + beta[4]) / 2 - (beta[1] + beta[3]) / 2
 
 
+def colours_best_first(values) -> list[str]:
+    """The colours of a WUBRG-ordered vector, its highest entry's first."""
+    return [WUBRG[i] for i in np.argsort(-np.array(values))]
+
+
 def deck_lane(deck: Sequence[str], colours: ColourResolver) -> frozenset:
     """A built deck's top two colours by colour weight, basics excluded.
 
