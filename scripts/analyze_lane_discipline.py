@@ -364,9 +364,10 @@ def main() -> None:
 
 
 def reported_agents(walk, wanted: str | None) -> tuple[str, ...]:
-    """The ``--agents`` labels, else every label the corpus seated, in name order."""
+    """The ``--agents`` labels the corpus seated, in their order, else every label
+    it seated, in name order. A label it never seated has no row."""
     if wanted:
-        return tuple(a.strip() for a in wanted.split(","))
+        return tuple(a for a in (a.strip() for a in wanted.split(",")) if a in walk.seats)
     return tuple(sorted(walk.seats))
 
 

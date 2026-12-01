@@ -27,6 +27,11 @@ def test_agents_narrows_the_lane_report():
         "gen1", "gen4")
 
 
+def test_an_agent_the_corpus_never_seated_has_no_lane_row():
+    # It used to be reported, and its per-draft rates divided by zero seats.
+    assert lanes.reported_agents(_walk({"gen4": 2, "gen1": 1}), "gen4,nobody") == ("gen4",)
+
+
 def test_the_quality_scale_states_the_median_of_an_even_count(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(quality, "_require_winrates", lambda path: None)
     monkeypatch.setattr(quality, "score_play",
