@@ -1,0 +1,43 @@
+"""The draft analysers: the lane report covers the agents the corpus seated, the
+quality scale states its true median, and a missing match file is an error."""
+
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+from types import SimpleNamespace
+
+import analyze_lane_discipline as lanes
+import analyze_pick_quality as quality
+import analyze_winrates as winrates
+import pytest
+
+
+def _walk(seats: dict[str, int]) -> SimpleNamespace:
+    return SimpleNamespace(seats=Counter(seats))
+
+
+def test_the_reported_agents_are_those_the_corpus_seated_in_name_order():
+    assert lanes.reported_agents(_walk({"gen4": 2, "forge-full": 1, "gen3": 1}), None) == (
+        "forge-full", "gen3", "gen4")
+
+
+def test_agents_narrows_the_lane_report():
+    assert lanes.reported_agents(_walk({"gen4": 2, "gen1": 1}), "gen1, gen4") == (
+        "gen1", "gen4")
+
+
+def test_the_quality_scale_states_the_median_of_an_even_count(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(quality, "_require_winrates", lambda path: None)
+    monkeypatch.setattr(quality, "score_play",
+                        lambda path: {"a": 0.0, "b": 0.2, "c": 0.4, "d": 0.6})
+    quality._quality_scale(argparse.Namespace(quality="winrates", winrates=tmp_path), [])
+    assert "median +0.300" in capsys.readouterr().out
+
+
+def test_a_missing_match_file_exits_non_zero(tmp_path, monkeypatch):
+    monkeypatch.setattr("sys.argv", ["analyze_winrates.py", str(tmp_path / "none.txt"),
+                                     "--cards-path", str(tmp_path)])
+    with pytest.raises(SystemExit) as exit_:
+        winrates.main()
+    assert "Not found" in str(exit_.value.code)

@@ -72,7 +72,6 @@ from draft_corpus_common import (
 from draft.application.draft_training_common import leave_one_out_rewards
 from draft.domain.draft_geometry import DraftGeometry, DraftRecord
 
-AGENTS = ("forge-full", "gen1", "gen4")
 # Gap buckets on shrunk_score_play: best off-lane card minus best on-lane card.
 BUCKETS = [(-9.0, -0.05, "much worse"), (-0.05, -0.01, "worse"),
            (-0.01, 0.01, "level"), (0.01, 0.05, "better"), (0.05, 9.0, "much better")]
@@ -274,12 +273,12 @@ def pct(cell) -> str:
     return f"{100 * cell[0] / cell[1]:.1f} %" if cell[1] else "-"
 
 
-def report_scope(w) -> None:
+def report_scope(w, agents: tuple[str, ...]) -> None:
     print("\n1. what fraction of picks offer a colour choice (picks with a running lane)\n")
-    print(f"{'':<28}" + "".join(f"{a:>22}" for a in AGENTS))
+    print(f"{'':<28}" + "".join(f"{a:>22}" for a in agents))
     for k in ("both available", "no on-lane card (forced)", "no off-lane card", "nothing scored"):
         row = ""
-        for a in AGENTS:
+        for a in agents:
             tot = sum(w.scope[a].values())
             row += f"{100 * w.scope[a][k] / tot:>13.1f}%{w.scope[a][k] / w.seats[a]:>9.1f}"
         print(f"{k:<28}{row}")
@@ -295,26 +294,26 @@ def _leave_row(w, a: str, pack: int) -> str:
     return f"{a + ', pack ' + str(pack):<22}{cells}{ratio:>8.1f}x"
 
 
-def report_leave_lane(w) -> None:
+def report_leave_lane(w, agents: tuple[str, ...]) -> None:
     print(f"\n2. P(leave the lane) by the gap, per pack   (picks 1-{GAP_PICK_CAP})\n")
     head = "".join(f"{n:>13}" for _, _, n in BUCKETS)
     print(f"{'agent and pack':<22}{head}{'ratio':>9}")
-    for a in AGENTS:
+    for a in agents:
         for pack in (1, 2, 3):
             print(_leave_row(w, a, pack))
     print("\n   breaks on a worse card per draft, and how often they reach the deck:")
-    for a in AGENTS:
+    for a in agents:
         conv_w, conv_b = w.break_conv[(a, "worse")], w.break_conv[(a, "better")]
         print(f"     {a:<12}{w.breaks[a] / w.seats[a]:>6.2f} per draft   "
               f"reaches deck {pct(conv_w):>7} (against {pct(conv_b)} for breaks on a better card)")
 
 
-def report_quality(w) -> None:
+def report_quality(w, agents: tuple[str, ...]) -> None:
     print("\n3. the off-lane card taken: mean score, and how often it was the pack's best\n")
     print(f"{'agent':<14}" + "".join(f"{k:>34}" for k in ("chosen", "forced")))
     print(f"{'':<14}"
           + "".join(f"{'score':>13}{'took best':>11}{'per draft':>10}" for _ in range(2)))
-    for a in AGENTS:
+    for a in agents:
         row = ""
         for k in ("chosen", "forced"):
             row += (f"{st.fmean(w.qual[(a, k)]):>+13.4f}{pct(w.best[(a, k)]):>11}"
@@ -322,24 +321,24 @@ def report_quality(w) -> None:
         print(f"{a:<14}{row}")
 
 
-def report_conversion(w) -> None:
+def report_conversion(w, agents: tuple[str, ...]) -> None:
     print("\n4. share of picks that reach the built deck\n")
     print(f"{'agent':<14}" + "".join(f"{k:>18}" for k in ("on lane", "chosen", "forced"))
           + f"{'mana base':>12}{'forced, 2-colour decks':>24}")
-    for a in AGENTS:
+    for a in agents:
         row = "".join(f"{pct(w.conv[(a, k)]):>18}" for k in ("on lane", "chosen", "forced"))
         print(f"{a:<14}{row}{st.fmean(w.width[a]):>12.2f}{pct(w.conv2[a]):>24}")
 
 
-def report_forced_deck(w) -> None:
+def report_forced_deck(w, agents: tuple[str, ...]) -> None:
     print("\n5. pod-relative deck_score by how many forced picks the seat played\n")
     print(f"{'agent':<14}"
           + "".join(f"{k:>16}" for k in ("played none", "played one", "two or more")))
-    for a in AGENTS:
+    for a in agents:
         print(f"{a:<14}" + "".join(
             f"{st.fmean(w.by_forced[a][k]):>+16.3f}" if w.by_forced[a][k] else f"{'-':>16}"
             for k in (0, 1, 2)))
-    for a in AGENTS:
+    for a in agents:
         print(f"     {a:<12} n = " + ", ".join(str(len(w.by_forced[a][k])) for k in (0, 1, 2)))
 
 
@@ -359,6 +358,8 @@ def main() -> None:
     ap.add_argument("--min-second", type=int, default=2,
                     help="cards required in the seat's second colour")
     ap.add_argument("--report", choices=sorted(REPORTS), action="append")
+    ap.add_argument("--agents", default=None,
+                    help="comma-separated mix labels to report (default: every label seen)")
     args = ap.parse_args()
 
     scores = score_play(args.winrates, args.min_obs)
@@ -366,8 +367,16 @@ def main() -> None:
     colours = ColourResolver(args.cards_path)
     walk = Walk(colours, scores, args)
     walk.run([parse_drafts_arg(d)[1] for d in args.drafts])
-    for name in (args.report or sorted(REPORTS, key=list(REPORTS).index)):
-        REPORTS[name](walk)
+    agents = reported_agents(walk, args.agents)
+    for name in (args.report or list(REPORTS)):
+        REPORTS[name](walk, agents)
+
+
+def reported_agents(walk, wanted: str | None) -> tuple[str, ...]:
+    """The ``--agents`` labels, else every label the corpus seated, in name order."""
+    if wanted:
+        return tuple(a.strip() for a in wanted.split(","))
+    return tuple(sorted(walk.seats))
 
 
 if __name__ == "__main__":

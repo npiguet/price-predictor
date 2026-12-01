@@ -190,7 +190,7 @@ def _quality_scale(args: argparse.Namespace, corpora: list[tuple[str, Path]]) ->
         print(
             f"quality: {QUALITY_COLUMN} for {len(quality)} cards "
             f"(range {values[0]:+.3f} .. {values[-1]:+.3f}, "
-            f"median {values[len(values) // 2]:+.3f})\n"
+            f"median {median(values):+.3f})\n"
         )
         return quality
     references = tuple(a.strip() for a in args.reference_agents.split(","))

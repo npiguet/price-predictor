@@ -291,8 +291,7 @@ def main() -> None:
     path: Path = args.path
 
     if not path.exists():
-        print(f"Not found: {path}")
-        return
+        raise SystemExit(f"Not found: {path}")
 
     tally = Tally(card_reader(args.cards_path))
     for match in iter_matches(path):
