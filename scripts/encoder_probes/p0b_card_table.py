@@ -65,6 +65,11 @@ KW_COL = {k: "kw_" + re.sub(r"[^a-z]+", "_", k).strip("_") for k in KEYWORDS}
 COMBAT_KW = ["flying", "lifelink", "vigilance", "first strike", "double strike",
              "deathtouch", "trample", "haste", "reach", "menace"]
 
+# What follows "add" in a mana ability: a mana symbol, maybe after a count or
+# "that much" ({G}, six {G}), or mana in words (one mana, X mana, mana equal
+# to ...), or "an amount of {G}".
+MANA_PRODUCED = r"(?:(?:\w+ ){0,2}\{|(?:\w+ )?mana\b|an amount of)"
+
 PHRASES = {
     # ---- removal / interaction ----
     "ph_destroy_target_creature": [r"destroy target (?:\w+ )*creature"],
@@ -100,7 +105,7 @@ PHRASES = {
     # ---- tokens ----
     "ph_create_token": [r"create (?:a|an|one|two|three|x|\d+) .*token"],
     # ---- mana ----
-    "ph_add_mana": [r":\s*add \{"],
+    "ph_add_mana": [r":\s*add " + MANA_PRODUCED],
     "ph_search_basic_land": [r"search your library for a (?:basic )?land"],
     # ---- triggers ----
     "ph_etb": [r"when cardname enters"],
@@ -127,7 +132,7 @@ PHRASE_RE = {k: [re.compile(p) for p in v] for k, v in PHRASES.items()}
 LINE_PHRASES = {
     "ph_fog": [r"prevent all combat damage", r"prevent all damage that would be dealt"],
     "ph_prevent_damage": [r"\bprevent\b.*\bdamage\b"],
-    "ph_tap_for_mana": [r"\{t\}[^\n]*:\s*add \{"],
+    "ph_tap_for_mana": [r"\{t\}[^\n]*:\s*add " + MANA_PRODUCED],
     "ph_flying_grant": [r"gains? flying", r"has flying", r"have flying"],
 }
 LINE_PHRASE_RE = {k: [re.compile(p) for p in v] for k, v in LINE_PHRASES.items()}
