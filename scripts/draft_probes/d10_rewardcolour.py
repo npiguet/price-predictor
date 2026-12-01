@@ -147,7 +147,7 @@ def run(args: argparse.Namespace) -> None:
     print("\n=== the same premium inside each drafting agent's own decks ===")
     per_agent = {}
     agents = sorted({r[0] for r in rows if r[0]},
-                    key=lambda a: -sum(1 for r in rows if r[0] == a))
+                    key=lambda a: (-sum(1 for r in rows if r[0] == a), a))
     for a in agents:
         sel = np.array([r[0] == a for r in rows])
         if sel.sum() < 200:
