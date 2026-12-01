@@ -22,6 +22,7 @@ from pathlib import Path
 
 from effects.domain.provenance import KeyResolution
 from effects.domain.records import RecordKind
+from effects.infrastructure.converted_trees import SourceTrees
 from effects.infrastructure.corpus_store import CorpusStore
 from effects.infrastructure.curated_shards import require_listed_shards
 from effects.infrastructure.shard_io import read_shard
@@ -90,10 +91,7 @@ def _parse_args() -> argparse.Namespace:
 
 
 def _sidecars(args: argparse.Namespace) -> SidecarCache:
-    roots = {folder.name: folder for folder in args.cards_folder}
-    if args.variant_scripts:
-        roots["variant-scripts"] = args.variant_scripts
-    return SidecarCache(roots)
+    return SourceTrees.of(args.cards_folder, args.variant_scripts).sidecar_cache()
 
 
 def main() -> int:
