@@ -55,7 +55,6 @@ pass into a crawl without ever raising an OOM.
 from __future__ import annotations
 
 import argparse
-import json
 import math
 import sys
 from pathlib import Path
@@ -65,6 +64,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _lib.corpora import card_column
+from _lib.csvio import write_csv
+from _lib.jsonio import write_json
 from _lib.markdown import banner, num, print_table
 from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import cluster_mean_se, js_distance, kl_divergence, softmax, spearman
@@ -75,7 +76,6 @@ from draft_probes.probe_lib import (
     argmaxes,
     iter_corpus_states,
     iter_runners,
-    write_csv,
 )
 
 POLICIES = ("gen1", "gen3", "gen4")
@@ -361,9 +361,8 @@ def run(args: argparse.Namespace) -> None:
     grades = part2(buckets, runs, graders)
     lev = part3(buckets["gen4"], runs["gen4"])
 
-    (args.out_dir / "d3_exchange.json").write_text(
-        json.dumps({"meta": meta, "agreement": agree, "grades": grades,
-                    "leverage": lev}, indent=2), encoding="utf-8")
+    write_json(args.out_dir / "d3_exchange.json",
+               {"meta": meta, "agreement": agree, "grades": grades, "leverage": lev})
     for name, rows in (("d3_agreement", agree), ("d3_grades", grades),
                        ("d3_leverage", lev)):
         if rows:

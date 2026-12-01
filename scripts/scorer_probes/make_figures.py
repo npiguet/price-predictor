@@ -8,7 +8,6 @@ wrote) and writes ``2026-08-27-scorer-*.png`` / ``.svg`` into ``--images-dir``
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -19,6 +18,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from _lib.jsonio import read_json
 from _lib.style import BLUE, GRAY, GREEN, ORANGE, RED, figure_saver, plt, use_probe_style
 
 PREFIX = "2026-08-27-scorer"
@@ -33,7 +33,7 @@ class Inputs:
 
 
 def fig_calibration(inputs: Inputs, save: Callable) -> None:
-    c = json.load(open(inputs.probes / "t7_results.json"))["C_per_set_calibration"]
+    c = read_json(inputs.probes / "t7_results.json")["C_per_set_calibration"]
     cal, platt = c["calibration"], c["platt"]
     d = np.array([r["mean_delta"] for r in cal])
     emp = np.array([r["emp_p"] for r in cal])
@@ -54,7 +54,7 @@ def fig_calibration(inputs: Inputs, save: Callable) -> None:
 
 
 def fig_ablation(inputs: Inputs, save: Callable) -> None:
-    cond = json.load(open(inputs.probes / "t5_ablation.json"))["conditions"]
+    cond = read_json(inputs.probes / "t5_ablation.json")["conditions"]
     rows = [("full model", cond["full"]["acc"], BLUE),
             ("text shuffled within deck", cond["text_shuffle"]["acc"], BLUE),
             ("det features → corpus mean", cond["det_mean"]["acc"], ORANGE),
@@ -77,7 +77,7 @@ def fig_ablation(inputs: Inputs, save: Callable) -> None:
 
 
 def fig_pc_truncation(inputs: Inputs, save: Callable) -> None:
-    rows = json.load(open(inputs.probes / "t6_results.json"))["p1_pc_truncation"]["rows"]
+    rows = read_json(inputs.probes / "t6_results.json")["p1_pc_truncation"]["rows"]
     ks = [r["k"] for r in rows]
     x = np.arange(len(ks))
     acc = [r["match_acc"] for r in rows]
@@ -230,7 +230,7 @@ def fig_card_values(inputs: Inputs, save: Callable) -> None:
 
 
 def fig_pc_labels(inputs: Inputs, save: Callable) -> None:
-    data = json.load(open(inputs.probes / "text_pc_labels.json"))
+    data = read_json(inputs.probes / "text_pc_labels.json")
     ks = data["ks"]
     x = np.arange(len(ks))
     series = [("played_rate", data["r2"]["shrunk_played_rate"], BLUE, "o", "-"),
@@ -253,7 +253,7 @@ def fig_pc_labels(inputs: Inputs, save: Callable) -> None:
 
 
 def fig_label_weights(inputs: Inputs, save: Callable) -> None:
-    data = json.load(open(inputs.probes / "t5c_results.json"))
+    data = read_json(inputs.probes / "t5c_results.json")
     axes_order = [("winnability", ORANGE), ("played_rate", BLUE), ("cast_lift", GREEN)]
     key = {"winnability": "winnability", "played_rate": "shrunk_played_rate",
            "cast_lift": "shrunk_cast_lift"}
@@ -289,7 +289,7 @@ def fig_label_weights(inputs: Inputs, save: Callable) -> None:
 
 
 def fig_det_groups(inputs: Inputs, save: Callable) -> None:
-    data = json.load(open(inputs.probes / "t5_groups.json"))
+    data = read_json(inputs.probes / "t5_groups.json")
     n_features = data["meta"]["group_features"]
     rows = [{"group": g, **m} for g, m in data["conditions"].items() if g in n_features]
     subset_of_cost = {"color pips only", "mana value only"}
@@ -324,7 +324,7 @@ def fig_det_groups(inputs: Inputs, save: Callable) -> None:
 
 
 def fig_color_economics(inputs: Inputs, save: Callable) -> None:
-    data = json.load(open(inputs.probes / "post_hoc_colors.json"))["by_colors"]
+    data = read_json(inputs.probes / "post_hoc_colors.json")["by_colors"]
     tiers = ["2", "3", "4+"]
     x = np.arange(len(tiers))
     main = [data[t]["main_q"] for t in tiers]
@@ -379,7 +379,7 @@ def fig_land_adds(inputs: Inputs, save: Callable) -> None:
 
 
 def fig_synergy_dose(inputs: Inputs, save: Callable) -> None:
-    a = json.load(open(inputs.probes / "t4_results.json"))["A_dose_response"]["dose_curve"]
+    a = read_json(inputs.probes / "t4_results.json")["A_dose_response"]["dose_curve"]
     ks = sorted(int(k) for k in a)
     pay = [a[str(k)]["m_pay"]["mean"] for k in ks]
     pay_se = [a[str(k)]["m_pay"]["se"] for k in ks]

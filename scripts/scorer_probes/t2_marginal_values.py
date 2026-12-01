@@ -21,7 +21,6 @@ Read-only w.r.t. the repo and Y:. GPU-friendly; --smoke runs tiny on CPU.
 from __future__ import annotations
 
 import argparse
-import csv
 import sys
 import time
 from collections import defaultdict
@@ -31,6 +30,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from _lib.csvio import write_csv
 from _lib.probe_run import add_out_dir_argument, run_probe
 from scorer_probes import probe_lib as pl
 from scorer_probes.probe_lib import Preset
@@ -409,10 +409,7 @@ def write_rows(out: Path, probe: pl.Probe, loo_acc, names, v_sum, v_cnt, wr, rar
 
         rows.append(row)
 
-    with open(out, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=COLUMNS)
-        w.writeheader()
-        w.writerows(rows)
+    write_csv(out, rows, COLUMNS)
     print(f"wrote {out} -- {len(rows)} rows "
           f"({n_no_emb} without embedding, {n_no_text} without card text)", flush=True)
 

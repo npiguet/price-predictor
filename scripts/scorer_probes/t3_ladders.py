@@ -23,7 +23,6 @@ prints one summary table per ladder. Read-only w.r.t. the repo and Y:.
 from __future__ import annotations
 
 import argparse
-import csv
 import random
 import sys
 from pathlib import Path
@@ -32,6 +31,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from _lib.csvio import write_csv
 from _lib.markdown import banner
 from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import mean_se
@@ -649,11 +649,7 @@ def run(args: argparse.Namespace) -> None:
                      "score": round(v["score"], 6), "delta": round(v["score"] - b, 6)})
 
     out = args.out_dir / OUT_NAME
-    with open(out, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=["ladder", "context_id", "rung",
-                                          "realized_x", "score", "delta"])
-        w.writeheader()
-        w.writerows(rows)
+    write_csv(out, rows, ["ladder", "context_id", "rung", "realized_x", "score", "delta"])
     print(f"wrote {out} ({len(rows)} rows)", flush=True)
 
     report(rows, attempted, kept)

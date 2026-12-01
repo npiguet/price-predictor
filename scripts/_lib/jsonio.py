@@ -48,3 +48,8 @@ def write_json(path: Path, obj, *, digits: int | None = None, indent: int = 2) -
     path.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(plain(obj, digits), indent=indent, allow_nan=False)
     path.write_text(text, encoding="utf-8")
+
+
+def read_json(path: Path):
+    """The JSON value in the UTF-8 file at ``path``."""
+    return json.loads(path.read_text(encoding="utf-8"))

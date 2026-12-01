@@ -56,7 +56,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import json
 import math
 import re
 import sys
@@ -70,10 +69,11 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _lib import stats
+from _lib.csvio import write_csv
+from _lib.jsonio import write_json
 from _lib.markdown import print_table
 from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import cluster_mean_se, ols_cluster
-from draft_probes.probe_lib import write_csv
 
 from draft.application.draft_training_common import leave_one_out_rewards
 from draft.domain.draft_geometry import DraftGeometry
@@ -765,7 +765,7 @@ def run(args: argparse.Namespace) -> None:
         "a3_step_vs_signal": a3,
     }
     out_json = args.out_dir / "d5_corpus.json"
-    out_json.write_text(json.dumps(blob, indent=2), encoding="utf-8")
+    write_json(out_json, blob)
     written = write_csvs(args.out_dir, a1, a2, a3)
 
     report(a1, a2, a3)

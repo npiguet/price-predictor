@@ -47,7 +47,6 @@ Read-only with respect to the Forge repo. CPU only, ~30s for the full scan.
 from __future__ import annotations
 
 import argparse
-import csv
 import sys
 import unicodedata
 from collections import Counter, defaultdict
@@ -56,6 +55,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from _lib.csvio import write_csv
 from _lib.probe_run import add_out_dir_argument, run_probe
 
 OUT_NAME = "forge_hints.csv"
@@ -305,12 +305,9 @@ def run(args: argparse.Namespace) -> None:
           + f"; {cstats['no_name_line']} with no Name: line")
 
     rows, bstats = build_rows(records, ranks)
-    with open(out, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=[
-            "name", "ai_remove_deck", "ai_remove_deck_kind", "draft_rank",
-            "draft_rank_best", "draft_rank_n_sets", "mv", "is_creature"])
-        w.writeheader()
-        w.writerows(rows)
+    write_csv(out, rows, [
+        "name", "ai_remove_deck", "ai_remove_deck_kind", "draft_rank",
+        "draft_rank_best", "draft_rank_n_sets", "mv", "is_creature"])
 
     n_rem = sum(r["ai_remove_deck"] for r in rows)
     n_rank = sum(1 for r in rows if r["draft_rank"] != "")

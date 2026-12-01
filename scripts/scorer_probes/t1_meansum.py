@@ -21,7 +21,6 @@ analysis. Read-only w.r.t. the repo and the Y: drive.
 from __future__ import annotations
 
 import argparse
-import csv
 import random
 import sys
 from pathlib import Path
@@ -31,6 +30,7 @@ from scipy import stats
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from _lib.csvio import write_csv
 from _lib.markdown import banner
 from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import mean_se
@@ -296,10 +296,7 @@ def run(args: argparse.Namespace) -> None:
     rows = build_rows(probe, book, contexts, args.max_cand, rng)
 
     out = args.out_dir / OUT_NAME
-    with open(out, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
-        w.writeheader()
-        w.writerows(rows)
+    write_csv(out, rows)
     print(f"wrote {out} ({len(rows)} rows)", flush=True)
 
     analyse(rows)

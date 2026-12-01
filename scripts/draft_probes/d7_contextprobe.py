@@ -27,7 +27,6 @@ Usage
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from pathlib import Path
 
@@ -36,6 +35,7 @@ from sklearn.linear_model import Ridge
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from _lib.jsonio import write_json
 from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import auc, weighted_r2
 from draft_corpus_common import ColourResolver
@@ -146,9 +146,8 @@ def run(args: argparse.Namespace) -> None:
                   f"{r['colour_auc']:11.3f} {r['reward_r2']:10.3f} "
                   f"{r['pool_colour_r2']:8.3f}")
 
-    (args.out_dir / "d7_contextprobe.json").write_text(
-        json.dumps({"n_states": len(samples), "buckets": buckets,
-                    "models": results}, indent=2), encoding="utf-8")
+    write_json(args.out_dir / "d7_contextprobe.json",
+               {"n_states": len(samples), "buckets": buckets, "models": results})
     print(f"\nwrote {args.out_dir / 'd7_contextprobe.json'}")
 
 

@@ -8,7 +8,6 @@ probes wrote) and writes ``2026-08-28-encoder-*.png`` / ``.svg`` into
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -18,6 +17,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import probe_lib as pl  # noqa: E402
+from _lib.jsonio import read_json  # noqa: E402
 from _lib.style import BLUE, GRAY, ORANGE, RED, figure_saver, plt, use_probe_style  # noqa: E402
 
 PREFIX = "2026-08-28-encoder"
@@ -67,7 +67,7 @@ def fig_channels(probes: Path, save: Callable) -> None:
 
 
 def fig_memorization(probes: Path, save: Callable) -> None:
-    r2 = json.load(open(probes / "r2ab_summary.json"))["score_play"]
+    r2 = read_json(probes / "r2ab_summary.json")["score_play"]
     agg = pd.read_csv(probes / "r1a_shuffle_r2_agg.csv")
     lines_destroyed = float(agg.loc[(agg["condition"] == "line_order")
                                     & (agg["head"] == "score_play"), "train_r2"].iloc[0])

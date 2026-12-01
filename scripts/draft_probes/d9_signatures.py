@@ -36,7 +36,6 @@ Usage
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from pathlib import Path
 
@@ -45,6 +44,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _lib.corpora import card_column
+from _lib.jsonio import write_json
 from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import spearman
 from draft_corpus_common import ColourResolver
@@ -185,10 +185,9 @@ def run(args: argparse.Namespace) -> None:
           f"{np.corrcoef(margin, lpicks)[0, 1]:.3f} over these checkpoints, "
           "so only the last column identifies anything on its own.")
 
-    (args.out_dir / "d9_signatures.json").write_text(
-        json.dumps({"checkpoints": rows, "summary": summary,
-                    "axis_correlation": float(np.corrcoef(margin, lpicks)[0, 1])},
-                   indent=2), encoding="utf-8")
+    write_json(args.out_dir / "d9_signatures.json",
+               {"checkpoints": rows, "summary": summary,
+                "axis_correlation": float(np.corrcoef(margin, lpicks)[0, 1])})
     print(f"wrote {args.out_dir / 'd9_signatures.json'}")
 
 

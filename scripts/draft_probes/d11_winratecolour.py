@@ -46,6 +46,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _lib.corpora import card_column, iter_matches, load_win_rates
+from _lib.jsonio import write_json
 from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import ols, spearman
 from draft_corpus_common import ColourResolver
@@ -214,10 +215,9 @@ def run(args: argparse.Namespace) -> None:
                         "rho_with_games": {k: spearman(v, ref)
                                            for k, v in order.items()}}
 
-    (args.out_dir / "d11_winratecolour.json").write_text(
-        json.dumps({"n_games": kept, "n_scanned": seen, "stride": args.stride,
-                    "a_win_rate": float(y.mean()), "fits": fits,
-                    **results}, indent=2), encoding="utf-8")
+    write_json(args.out_dir / "d11_winratecolour.json",
+               {"n_games": kept, "n_scanned": seen, "stride": args.stride,
+                "a_win_rate": float(y.mean()), "fits": fits, **results})
     print(f"\nwrote {args.out_dir / 'd11_winratecolour.json'}")
 
 

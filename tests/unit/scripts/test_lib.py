@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import gzip
 import json
 from pathlib import Path
 
 import numpy as np
 import pytest
-from _lib import corpora, generated_module, jsonio, markdown, probe_run, stats
+from _lib import corpora, csvio, generated_module, jsonio, markdown, probe_run, stats
 
 
 class TestOlsCluster:
@@ -75,6 +76,95 @@ class TestJson:
                                  "p": Path("q"), "b": np.bool_(True), "i": float("inf")})
         assert json.loads(path.read_text(encoding="utf-8")) == {
             "a": None, "2": [0, 1], "s": ["x", "y"], "p": "q", "b": True, "i": None}
+
+    # What the probe scripts wrote before they went through write_json (D4): a
+    # payload of plain values, numpy floats and non-ASCII text.
+    PAYLOAD = {"meta": {"corpus": "C:/x", "n": 3, "note": "Lim-Dûl — æther"},
+               "models": {"gen4": {"r": np.float64(0.125), "rows": [1, 2.5, None, True]}},
+               "keys": {1: "a", 2.5: "b"}}
+
+    def test_its_bytes_are_the_draft_probes_dumps_and_write_text(self, tmp_path):
+        old, new = tmp_path / "old.json", tmp_path / "new.json"
+        old.write_text(json.dumps(self.PAYLOAD, indent=2), encoding="utf-8")
+        jsonio.write_json(new, self.PAYLOAD)
+        assert new.read_bytes() == old.read_bytes()
+
+    def test_its_bytes_are_the_encoder_probes_dump(self, tmp_path):
+        old, new = tmp_path / "old.json", tmp_path / "new.json"
+        with open(old, "w", encoding="utf-8") as f:
+            json.dump(self.PAYLOAD, f, indent=1)
+        jsonio.write_json(new, self.PAYLOAD, indent=1)
+        assert new.read_bytes() == old.read_bytes()
+
+    def test_a_float_default_wrote_the_same_numpy_floats(self, tmp_path):
+        payload = {"r2": np.float32(0.25), "rows": {"x": np.float64(1 / 3)}}
+        old, new = tmp_path / "old.json", tmp_path / "new.json"
+        with open(old, "w") as f:
+            json.dump(payload, f, indent=2, default=float)
+        jsonio.write_json(new, payload)
+        assert new.read_bytes() == old.read_bytes()
+
+    def test_nan_is_the_one_byte_change(self, tmp_path):
+        old, new = tmp_path / "old.json", tmp_path / "new.json"
+        old.write_text(json.dumps({"slope": float("nan")}, indent=2), encoding="utf-8")
+        jsonio.write_json(new, {"slope": float("nan")})
+        assert old.read_text(encoding="utf-8").replace("NaN", "null") == new.read_text(
+            encoding="utf-8")
+
+    def test_read_json_reads_what_write_json_wrote(self, tmp_path):
+        jsonio.write_json(tmp_path / "r.json", {"a": [1, 2.5], "b": "æ"})
+        assert jsonio.read_json(tmp_path / "r.json") == {"a": [1, 2.5], "b": "æ"}
+
+
+ROWS = [{"name": "Lim-Dûl's Vault", "n": 3, "x": 0.1 + 0.2, "flag": True, "none": None},
+        {"name": 'a "quoted", line', "n": -1, "x": float("nan"), "flag": False, "none": ""}]
+
+
+def _old_dict_writer(path: Path, rows, columns, **kwargs) -> None:
+    """The writer the scripts each carried before ``csvio.write_csv``."""
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=columns, **kwargs)
+        w.writeheader()
+        w.writerows(rows)
+
+
+class TestCsv:
+    def test_first_row_columns_are_the_old_writer_bytes(self, tmp_path):
+        _old_dict_writer(tmp_path / "old.csv", ROWS, list(ROWS[0].keys()))
+        csvio.write_csv(tmp_path / "new.csv", iter(ROWS))
+        assert (tmp_path / "new.csv").read_bytes() == (tmp_path / "old.csv").read_bytes()
+
+    def test_explicit_columns_leave_a_missing_key_empty(self, tmp_path):
+        columns = ["n", "name", "absent"]
+        rows = [{"n": r["n"], "name": r["name"]} for r in ROWS]
+        _old_dict_writer(tmp_path / "old.csv", rows, columns)
+        csvio.write_csv(tmp_path / "out" / "new.csv", rows, columns)
+        assert ((tmp_path / "out" / "new.csv").read_bytes()
+                == (tmp_path / "old.csv").read_bytes())
+
+    def test_extra_keys_raise_unless_ignored(self, tmp_path):
+        with pytest.raises(ValueError):
+            csvio.write_csv(tmp_path / "r.csv", ROWS, ("name",))
+        _old_dict_writer(tmp_path / "old.csv", ROWS, ("name", "n"), extrasaction="ignore")
+        csvio.write_csv(tmp_path / "new.csv", ROWS, ("name", "n"), extrasaction="ignore")
+        assert (tmp_path / "new.csv").read_bytes() == (tmp_path / "old.csv").read_bytes()
+
+    def test_list_rows_zipped_with_the_header_are_the_old_csv_writer_bytes(self, tmp_path):
+        header = ["booster", "card", "logit"]
+        lists = [[0, "Island", f"{0.5:.6f}"], [1, "Lim-Dûl", ""]]
+        with open(tmp_path / "old.csv", "w", encoding="utf-8", newline="") as fh:
+            w = csv.writer(fh)
+            w.writerow(header)
+            for row in lists:
+                w.writerow(row)
+        csvio.write_csv(tmp_path / "new.csv", (dict(zip(header, r)) for r in lists), header)
+        assert (tmp_path / "new.csv").read_bytes() == (tmp_path / "old.csv").read_bytes()
+
+    def test_read_csv_reads_the_rows_back_as_text(self, tmp_path):
+        csvio.write_csv(tmp_path / "r.csv", ROWS)
+        back = csvio.read_csv(tmp_path / "r.csv")
+        assert [r["name"] for r in back] == [r["name"] for r in ROWS]
+        assert back[0]["flag"] == "True" and back[0]["none"] == ""
 
 
 class TestMarkdown:

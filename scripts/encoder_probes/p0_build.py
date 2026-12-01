@@ -28,6 +28,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import probe_lib as pl  # noqa: E402
+from _lib.jsonio import write_json  # noqa: E402
 from _lib.markdown import md_table, utf8_console  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
 
@@ -503,8 +504,7 @@ def _build_classes(paths: pl.EncoderPaths, join: pd.DataFrame,
     emb_check = compute_embedding_identity(classes, join,
                                            limit=mode.pick(20, 200))
     if not mode.smoke:
-        with open(paths.out_dir / "equivalence_classes.json", "w", encoding="utf-8") as f:
-            json.dump(classes, f, indent=1)
+        write_json(paths.out_dir / "equivalence_classes.json", classes, indent=1)
     return classes, variances, emb_check
 
 

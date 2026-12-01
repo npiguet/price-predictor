@@ -28,7 +28,6 @@ outputs are record-level and reported per record.
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import logging
 import sys
@@ -37,6 +36,8 @@ from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from _lib.csvio import write_csv
 
 from effects.domain.aux_head_targets import (
     created_objects_targets,
@@ -501,13 +502,6 @@ def _effective_mark(audit: Audit, rule: str, output: str) -> str:
     return "yes" if output in audit.effective.get(rule, ()) else "no"
 
 
-def write_csv(path: Path, rows: Iterable[dict], columns: tuple[str, ...]) -> None:
-    with path.open("w", newline="", encoding="utf-8") as out:
-        writer = csv.DictWriter(out, fieldnames=columns, extrasaction="ignore")
-        writer.writeheader()
-        writer.writerows(rows)
-
-
 @dataclass(frozen=True, slots=True)
 class Miss:
     """One (rule, family, polarity)'s per-entity outputs, summarized."""
@@ -847,7 +841,8 @@ def _write_reports(args: argparse.Namespace, audit: Audit, verdicts: Mapping[str
                    started: float) -> None:
     """``rule-outputs.csv`` and ``summary.txt``, and the unsupported list when asked."""
     args.output.mkdir(parents=True, exist_ok=True)
-    write_csv(args.output / "rule-outputs.csv", csv_rows(audit), CSV_COLUMNS)
+    write_csv(args.output / "rule-outputs.csv", csv_rows(audit), CSV_COLUMNS,
+              extrasaction="ignore")
     lines = summary_lines(audit, verdicts)
     lines.append(f"\nRun time {time.monotonic() - started:.0f} s.")
     (args.output / "summary.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")

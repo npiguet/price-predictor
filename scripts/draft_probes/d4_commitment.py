@@ -27,7 +27,6 @@ from __future__ import annotations
 
 import argparse
 import copy
-import json
 import random
 import sys
 from collections import defaultdict
@@ -37,6 +36,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from _lib.jsonio import write_json
 from _lib.probe_run import add_out_dir_argument, run_probe
 from draft_corpus_common import ColourResolver
 from draft_probes import probe_lib as dpl
@@ -191,9 +191,8 @@ def run(args: argparse.Namespace) -> None:
                   f"  (cells {r['cells']}, spread {r['mean_frac_spread']:.3f},"
                   f" POOL share of tokens {r['pool_token_share']:.3f})")
 
-    (args.out_dir / "d4_commitment.json").write_text(
-        json.dumps({"clocks": CLOCKS, "n_pairs": len(work),
-                    "models": results}, indent=2), encoding="utf-8")
+    write_json(args.out_dir / "d4_commitment.json",
+               {"clocks": CLOCKS, "n_pairs": len(work), "models": results})
     print(f"\nwrote {args.out_dir / 'd4_commitment.json'}")
 
 

@@ -8,7 +8,6 @@ the d*-scripts if absent) and writes ``2026-08-29-draft-*.png`` / ``.svg`` into
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import sys
 from collections import defaultdict
@@ -19,6 +18,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from _lib.csvio import read_csv
 from _lib.style import BLUE, GRAY, GREEN, ORANGE, RED, figure_saver, plt, use_probe_style
 from draft_probes.probe_lib import WUBRG
 
@@ -38,8 +38,7 @@ def load(probes: Path, name: str) -> dict:
 
 def fig_channels(probes: Path, save: Callable) -> None:
     """Each block against a random substitution of its own size, by pack."""
-    rows = [r for r in csv.DictReader((probes / "d1_placebo_table.csv").open())
-            if r["model"] == "gen4"]
+    rows = [r for r in read_csv(probes / "d1_placebo_table.csv") if r["model"] == "gen4"]
     blocks = ["POOL", "PASSED", "TAKEN"]
     labels, obs, plc = [], [], []
     for b in blocks:

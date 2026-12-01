@@ -28,6 +28,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
+from _lib.jsonio import write_json  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
 from probe_lib import _r2 as wr2  # noqa: E402
 
@@ -191,8 +192,7 @@ def run(args: argparse.Namespace) -> None:
         "rarity_mix": rar.to_dict(),
     }
 
-    with open(paths.out_dir / "r2ab_summary.json", "w") as f:
-        json.dump(summary, f, indent=2, default=float)
+    write_json(paths.out_dir / "r2ab_summary.json", summary)
 
     print(json.dumps({h: summary[h] for h in HEADS}, indent=2, default=float))
     print()

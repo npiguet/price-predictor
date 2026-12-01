@@ -23,7 +23,6 @@ Outputs ``r1a_*.{csv,json}`` in ``--out-dir``.
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from pathlib import Path
 
@@ -32,6 +31,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import probe_lib as pl  # noqa: E402
+from _lib.jsonio import write_json  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
 
 SEEDS = (11, 23)
@@ -169,9 +169,9 @@ def run(args: argparse.Namespace) -> None:
     agg.to_csv(paths.out_dir / "r1a_shuffle_r2_agg.csv", index=False)
     print(agg.to_string(index=False))
 
-    with open(paths.out_dir / "r1a_meta.json", "w") as f:
-        json.dump({"seeds": list(SEEDS), "conditions": ["none", *CONDITIONS],
-                   "n_cards": int(len(join)), "batch": BATCH}, f, indent=2)
+    write_json(paths.out_dir / "r1a_meta.json",
+               {"seeds": list(SEEDS), "conditions": ["none", *CONDITIONS],
+                "n_cards": int(len(join)), "batch": BATCH})
 
 
 if __name__ == "__main__":

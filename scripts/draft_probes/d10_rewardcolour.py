@@ -36,8 +36,6 @@ Usage
 from __future__ import annotations
 
 import argparse
-import csv
-import json
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -47,6 +45,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _lib.corpora import card_column
+from _lib.csvio import read_csv
+from _lib.jsonio import write_json
 from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import ols, spearman
 from draft_corpus_common import ColourResolver
@@ -167,7 +167,7 @@ def run(args: argparse.Namespace) -> None:
     # P1P1 scalars come from d2; gen-1 is the control that never saw the reward.
     ordering, p1p1_means = {}, {}
     if args.p1p1_values.exists():
-        p1 = list(csv.DictReader(args.p1p1_values.open(encoding="utf-8")))
+        p1 = read_csv(args.p1p1_values)
         beta = np.array(fits["colour only"]["beta"])
         print("\n=== colour order: the reward, then each policy's opening pick ===")
         print(f"  {'reward':12s} " + " > ".join(
@@ -189,11 +189,10 @@ def run(args: argparse.Namespace) -> None:
             print(f"  {gen:12s} " + " > ".join(ordering[gen])
                   + f"    (rank corr with reward {rank_corr:+.2f})")
 
-    (args.out_dir / "d10_rewardcolour.json").write_text(
-        json.dumps({"n_seats": len(rows), "reward_sd": float(y.std()),
-                    "fits": fits, "per_agent": per_agent,
-                    "colour_order": ordering, "p1p1_colour_mean": p1p1_means},
-                   indent=2), encoding="utf-8")
+    write_json(args.out_dir / "d10_rewardcolour.json",
+               {"n_seats": len(rows), "reward_sd": float(y.std()),
+                "fits": fits, "per_agent": per_agent,
+                "colour_order": ordering, "p1p1_colour_mean": p1p1_means})
     print(f"\nwrote {args.out_dir / 'd10_rewardcolour.json'}")
 
 

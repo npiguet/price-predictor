@@ -31,7 +31,6 @@ the Y: drive.
 from __future__ import annotations
 
 import argparse
-import csv
 import re
 import sys
 from collections import Counter, defaultdict
@@ -41,6 +40,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from _lib.csvio import write_csv
 from _lib.probe_run import add_out_dir_argument, run_probe
 from scorer_probes import probe_lib as pl
 from scorer_probes.probe_lib import WUBRG, CardBook
@@ -423,10 +423,7 @@ def run(args: argparse.Namespace) -> None:
     out_md.write_text("\n".join(md), encoding="utf-8")
     print("\n".join(md))
 
-    with open(out_csv, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
-        w.writeheader()
-        w.writerows(rows)
+    write_csv(out_csv, rows)
     print(f"\nwrote {out_csv} ({len(rows)} rows) and {out_md}")
 
 

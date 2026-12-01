@@ -20,6 +20,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import probe_lib as pl  # noqa: E402
+from _lib.jsonio import write_json  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
 from _lib.stats import covariance_eigenvalues, participation_ratio  # noqa: E402
 
@@ -142,8 +143,7 @@ def _redundancy(paths: pl.EncoderPaths, n_cards: int, emb: np.ndarray) -> None:
         "pc1_abs_corr_offdiag_mean": float(offdiag.mean()),
         "pc1_abs_corr_offdiag_max": float(offdiag.max()),
     }
-    with open(paths.out_dir / "q1_summary.json", "w", encoding="utf-8") as f:
-        json.dump(summary, f, indent=2)
+    write_json(paths.out_dir / "q1_summary.json", summary)
     print(json.dumps(summary, indent=2))
 
 

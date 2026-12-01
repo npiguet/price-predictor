@@ -50,7 +50,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import json
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -60,6 +59,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _lib.corpora import card_column
+from _lib.csvio import write_csv
+from _lib.jsonio import write_json
 from _lib.markdown import banner, print_table
 from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import ols, spearman
@@ -134,14 +135,13 @@ def run_models(table, models, p1, allpicks, batch, seat_label) -> dict:
 
 
 def write_logits_csv(out_dir: Path, p1, p1_cent, gens) -> None:
-    with (out_dir / "d2_p1p1_logits.csv").open("w", encoding="utf-8", newline="") as fh:
-        w = csv.writer(fh)
-        w.writerow(["booster", "set_code", "card", "taken_in_corpus"]
-                   + [f"centred_logit_{g}" for g in gens])
-        for i, s in enumerate(p1):
-            for j, name in enumerate(s.pack_names):
-                w.writerow([i, s.set_code, name, int(j == s.target)]
-                           + [f"{p1_cent[g][i][j]:.6f}" for g in gens])
+    columns = (["booster", "set_code", "card", "taken_in_corpus"]
+               + [f"centred_logit_{g}" for g in gens])
+    write_csv(out_dir / "d2_p1p1_logits.csv",
+              (dict(zip(columns, [i, s.set_code, name, int(j == s.target)]
+                        + [f"{p1_cent[g][i][j]:.6f}" for g in gens]))
+               for i, s in enumerate(p1) for j, name in enumerate(s.pack_names)),
+              columns)
 
 
 # --------------------------------------------------------------------------
@@ -205,25 +205,29 @@ def card_meta(args, cards, table: CardTable, colour_of: ColourResolver) -> dict[
     return meta
 
 
-def write_values_csv(out_dir: Path, cards, meta, appear, scalar, gens) -> None:
-    def cell(v, fmt):
-        return "" if v is None else format(v, fmt)
+def _cell(v, fmt):
+    return "" if v is None else format(v, fmt)
 
-    with (out_dir / "d2_p1p1_values.csv").open("w", encoding="utf-8", newline="") as fh:
-        w = csv.writer(fh)
-        w.writerow(["card", "n_boosters", "colours", "category",
-                    "human_value_neg_draft_rank", "ai_remove_deck", "v_swap",
-                    "shrunk_score_play_NOT_INDEPENDENT", "text_pc1", "text_pc2"]
-                   + [f"p1p1_{g}" for g in gens])
-        for name in cards:
-            m = meta[name]
-            w.writerow([
-                name, appear[name], "".join(m["colours"]) or "C", m["category"],
-                cell(m["human_value"], ".6f"),
-                "" if m["ai_remove_deck"] is None else m["ai_remove_deck"],
-                cell(m["v_swap"], ".6f"), cell(m["shrunk_score_play"], ".6f"),
-                cell(m["pc1"], ".4f"), cell(m["pc2"], ".4f"),
-            ] + [f"{scalar[g][name]:.6f}" for g in gens])
+
+def _values_row(name: str, m: dict, appear, scalar, gens) -> list:
+    return [
+        name, appear[name], "".join(m["colours"]) or "C", m["category"],
+        _cell(m["human_value"], ".6f"),
+        "" if m["ai_remove_deck"] is None else m["ai_remove_deck"],
+        _cell(m["v_swap"], ".6f"), _cell(m["shrunk_score_play"], ".6f"),
+        _cell(m["pc1"], ".4f"), _cell(m["pc2"], ".4f"),
+    ] + [f"{scalar[g][name]:.6f}" for g in gens]
+
+
+def write_values_csv(out_dir: Path, cards, meta, appear, scalar, gens) -> None:
+    columns = (["card", "n_boosters", "colours", "category",
+                "human_value_neg_draft_rank", "ai_remove_deck", "v_swap",
+                "shrunk_score_play_NOT_INDEPENDENT", "text_pc1", "text_pc2"]
+               + [f"p1p1_{g}" for g in gens])
+    write_csv(out_dir / "d2_p1p1_values.csv",
+              (dict(zip(columns, _values_row(name, meta[name], appear, scalar, gens)))
+               for name in cards),
+              columns)
 
 
 # --------------------------------------------------------------------------
@@ -560,7 +564,7 @@ def run(args: argparse.Namespace) -> None:
         "part3_attribution": attr,
         "part4_static_order": static_order(allpicks, scalar, runs["ap_arg"], gens),
     }
-    (out / "d2_pickorder.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    write_json(out / "d2_pickorder.json", payload)
 
     report(args, p1, cards, gens, runs, payload, y, source_names)
     print(f"\nwrote {out / 'd2_pickorder.json'}")

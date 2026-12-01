@@ -109,7 +109,7 @@ def run(args: argparse.Namespace) -> None:
     out = args.out or args.out_dir / OUT_NAME
     out.parent.mkdir(parents=True, exist_ok=True)
 
-    tbl = pickle.load(open(args.card_table, "rb"))
+    tbl = pickle.loads(args.card_table.read_bytes())
     names = list(tbl["card_name"])
     idmap: dict[str, int] = {n: i for i, n in enumerate(names)}
     cap = len(names) + 20000

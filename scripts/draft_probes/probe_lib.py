@@ -24,7 +24,6 @@ live tracker is pinned to, so a replayed state is the one the deployed policy sa
 from __future__ import annotations
 
 import argparse
-import csv
 from collections import Counter
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, replace
@@ -600,8 +599,3 @@ def pool_colour_fraction(state: RawPickState, colour_of_row: Sequence[frozenset]
     return frac / rows.size if rows.size else frac
 
 
-def write_csv(path: Path, rows: Sequence[dict]) -> None:
-    with path.open("w", encoding="utf-8", newline="") as fh:
-        writer = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
-        writer.writeheader()
-        writer.writerows(rows)

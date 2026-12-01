@@ -32,7 +32,6 @@ Usage
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from dataclasses import replace
 from pathlib import Path
@@ -41,6 +40,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from _lib.csvio import write_csv
+from _lib.jsonio import write_json
 from _lib.markdown import print_table
 from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import js_distance, softmax
@@ -59,7 +60,6 @@ from draft_probes.probe_lib import (
     replay_fidelity,
     retype,
     set_context,
-    write_csv,
     zero_recency,
 )
 
@@ -221,8 +221,7 @@ def run(args: argparse.Namespace) -> None:
         "mean_block_size_by_pack": mean_size,
         "placebo_ks": placebo_ks,
     }
-    (args.out_dir / "d1_channels.json").write_text(
-        json.dumps({"meta": meta, "models": results}, indent=2), encoding="utf-8")
+    write_json(args.out_dir / "d1_channels.json", {"meta": meta, "models": results})
     print(f"\nmean block sizes: {meta['mean_block_size']}")
     print(f"wrote {args.out_dir / 'd1_channels.json'}")
 

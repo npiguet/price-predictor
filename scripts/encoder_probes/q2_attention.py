@@ -27,6 +27,7 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
+from _lib.jsonio import write_json  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
 
 N_CARDS = 320
@@ -233,8 +234,7 @@ def run(args: argparse.Namespace) -> None:
         "query_attn_corr_offdiag_min": float(cross[np.triu_indices(n_q, 1)].min()),
         "replay_max_abs_diff": float(np.abs(pooled - cached).max()),
     }
-    with open(paths.out_dir / "q2_summary.json", "w", encoding="utf-8") as f:
-        json.dump(summary, f, indent=2)
+    write_json(paths.out_dir / "q2_summary.json", summary)
     print(share.round(4).to_string(index=False))
     print(ent_tab.round(4).to_string(index=False))
     print(json.dumps(summary, indent=2))

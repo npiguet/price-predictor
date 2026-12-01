@@ -8,7 +8,6 @@ downstream statistical cuts.
 from __future__ import annotations
 
 import argparse
-import csv
 import sys
 from collections import Counter
 from pathlib import Path
@@ -17,6 +16,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from _lib.csvio import write_csv
 from _lib.probe_run import add_out_dir_argument, run_probe
 from scorer_probes import probe_lib as pl
 
@@ -137,12 +137,8 @@ def run(args: argparse.Namespace) -> None:
     for r, s in zip(rows, scores):
         r["score"] = float(s)
 
-    cols = list(rows[0].keys())
     out = args.out_dir / OUT_NAME
-    with open(out, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=cols)
-        w.writeheader()
-        w.writerows(rows)
+    write_csv(out, rows)
     print("wrote", out, len(rows), "rows")
 
 

@@ -55,7 +55,6 @@ CPU. Results land in t4_results.json plus a printed markdown summary.
 from __future__ import annotations
 
 import argparse
-import json
 import random
 import re
 import sys
@@ -68,7 +67,7 @@ from scipy import stats
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from _lib.jsonio import write_json
+from _lib.jsonio import read_json, write_json
 from _lib.markdown import print_table
 from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import mean_se
@@ -923,7 +922,7 @@ def run(args: argparse.Namespace) -> None:
 
     t_start = time.time()
     rng = random.Random(SEED)
-    raw = json.load(open(PAIRS_JSON, encoding="utf-8"))
+    raw = read_json(PAIRS_JSON)
 
     print(f"t4_synergy: smoke={smoke} sections={''.join(sorted(sections))} "
           f"seed={SEED} entries={n_entries or 'all'} contexts={n_ctx}")

@@ -21,6 +21,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import probe_lib as pl  # noqa: E402
+from _lib.jsonio import write_json  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
 from _lib.stats import auc  # noqa: E402
 
@@ -197,8 +198,7 @@ def run(args: argparse.Namespace) -> None:
     summary = {"mv_classification": mv_cls,
                "n_x_cards_val": n_x_val,
                "mv_nox_fit_val_r2": r_nox["val_r2"]}
-    with open(paths.out_dir / "q3_summary.json", "w", encoding="utf-8") as f:
-        json.dump(summary, f, indent=2)
+    write_json(paths.out_dir / "q3_summary.json", summary)
     print(table.round(4).to_string(index=False))
     print(json.dumps(mv_cls, indent=2))
     print(by_mv.round(3).to_string(index=False))
