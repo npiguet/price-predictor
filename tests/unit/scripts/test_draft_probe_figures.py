@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 
+import numpy as np
 from draft_probes import make_figures as figures
 
 
@@ -31,3 +32,10 @@ def test_only_the_generations_a_probe_has_results_for_are_drawn():
     assert figures.drawn_gens({"gen4b": [1], "gen1": [2], "gen3": []}) == ["gen1", "gen4b"]
     assert figures.gen_line_style("gen4b") == "--"
     assert figures.gen_line_style("gen4") == "-"
+
+
+def test_a_null_in_the_leverage_rows_is_read_as_nan():
+    leverage = [{"pick": 15, "kl": None}, {"pick": 14, "kl": 0.5}, {"pick": 15, "kl": None}]
+    picks, means = figures._per_pick_means(leverage, "kl")
+    assert picks == [14, 15]
+    assert means[0] == 0.5 and np.isnan(means[1])

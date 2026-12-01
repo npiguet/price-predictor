@@ -194,10 +194,11 @@ def fig_pick_order(probes: Path, save: Callable) -> None:
 
 
 def _per_pick_means(leverage: list[dict], key: str) -> tuple[list[int], list[float]]:
-    """The picks within the pack, and the mean of ``key`` at each."""
+    """The picks within the pack, and the mean of ``key`` at each. A null (the
+    probe writes a NaN as null) counts as NaN, so a pick holding one is not drawn."""
     by_pick: dict[int, list[float]] = defaultdict(list)
     for r in leverage:
-        by_pick[r["pick"]].append(r[key])
+        by_pick[r["pick"]].append(np.nan if r[key] is None else r[key])
     picks = sorted(by_pick)
     return picks, [float(np.mean(by_pick[p])) for p in picks]
 
