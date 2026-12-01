@@ -210,6 +210,11 @@ class CardCorpus:
         return [Card.of(t) for t in self.text]
 
     @functools.cached_property
+    def is_vanilla(self) -> np.ndarray:
+        """Vanilla creatures (``Card.is_vanilla``)."""
+        return np.array([c.is_vanilla for c in self.cards])
+
+    @functools.cached_property
     def is_spell(self) -> np.ndarray:
         """Instants and sorceries."""
         return np.array([c.is_instant or c.is_sorcery for c in self.cards])

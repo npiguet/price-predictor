@@ -199,8 +199,8 @@ def _cost_classes(C: cc.CardCorpus) -> dict[str, np.ndarray]:
     is_spell = C.is_spell
     has_cost = np.array([p is not None for p in C.parsed_cost])
     return {
-        "vanilla creature": has_cost & C.is_creature & (C.n_abilities == 0),
-        "creature with text": has_cost & C.is_creature & (C.n_abilities > 0),
+        "vanilla creature": has_cost & C.is_vanilla,
+        "creature with text": has_cost & C.is_creature & ~C.is_vanilla,
         "noncreature spell": has_cost & is_spell,
     }
 

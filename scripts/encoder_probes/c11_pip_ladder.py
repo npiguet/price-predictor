@@ -52,7 +52,7 @@ def run(args: argparse.Namespace) -> None:
     single_pip = np.array([
         p is not None and p[1].count("{") == 1 and 2 <= p[0] <= 6
         for p in parsed])
-    card_class = np.where(is_crea & (C.n_abilities == 0), "vanilla creature",
+    card_class = np.where(C.is_vanilla, "vanilla creature",
                           np.where(is_crea, "creature with text",
                                    np.where(is_spell, "noncreature spell",
                                             "other permanent")))

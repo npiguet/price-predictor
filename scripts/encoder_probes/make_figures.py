@@ -140,7 +140,7 @@ def fig_keywords(probes: Path, save: Callable) -> None:
     ax.set_title("Edits and labels agree on the keyword order;\n"
                  "haste, flash and indestructible read better than they play")
     ax.plot([], [], "o", color=BLUE, label="encoder, counterfactual edit")
-    ax.plot([], [], "o", color=ORANGE, label="label, vs vanilla creatures")
+    ax.plot([], [], "o", color=ORANGE, label="label, vs keywordless creatures")
     ax.legend(frameon=False, fontsize=9, loc="center right")
     save(fig, "keywords")
 

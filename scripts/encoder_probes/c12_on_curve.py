@@ -35,7 +35,6 @@ from _lib.probe_run import run_probe  # noqa: E402
 
 SEED = 17
 N_BASES = 100
-CORE = ("mana cost:", "types:", "power toughness:")
 POWERS = list(range(0, 9))
 TOUGHS = list(range(1, 9))
 GENERIC = list(range(0, 10))
@@ -52,10 +51,7 @@ def run(args: argparse.Namespace) -> None:
     C = cc.CardCorpus.of(j)
     stripped, parsed, power, tough = C.text, C.parsed_cost, C.power, C.toughness
     literal_creature = C.is_creature & C.literal_pt
-    strict_vanilla = np.array([
-        len(ls := cc.lines(s)) == 3
-        and all(any(ln.startswith(p) for ln in ls) for p in CORE)
-        for s in stripped]) & literal_creature
+    strict_vanilla = C.is_vanilla
     loose = literal_creature & (C.n_abilities == 0)
     print(f"{int(strict_vanilla.sum())} strict-vanilla creatures "
           f"({int((loose & ~strict_vanilla).sum())} looser no-ability cards "

@@ -107,3 +107,15 @@ def test_a_mana_rock_is_a_noncreature_nonland_artifact_tapping_for_mana():
     assert Card.of(MANALITH.replace("artifact", "artifact creature")).is_mana_rock is False
     assert not Card.of(MANALITH.replace("{T}: add", "sacrifice a creature: add")).is_mana_rock
     assert Card.of(MANALITH.replace("add one mana of any color", "add {C}{C}")).is_mana_rock
+
+
+GRIZZLY = "mana cost: {1}{G}\ntypes: creature bear\npower toughness: 2/2"
+
+
+def test_a_vanilla_creature_has_no_rules_text():
+    assert Card.of("name: x\n" + GRIZZLY).is_vanilla
+    assert not Card.of(GRIZZLY + "\nreplacement: CARDNAME enters tapped.").is_vanilla
+    assert not Card.of(GRIZZLY + "\nalternate cost: {G}").is_vanilla
+    assert not Card.of(GRIZZLY.replace("2/2", "*/2")).is_vanilla
+    assert not Card.of(GRIZZLY.replace("creature", "artifact")).is_vanilla
+    assert not Card.of(SERRA).is_vanilla

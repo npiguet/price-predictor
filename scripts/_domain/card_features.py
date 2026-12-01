@@ -21,7 +21,6 @@ REMOVAL_PATTERNS = ("destroy target creature", "exile target creature",
                     "gets -", "fights target", "deals damage equal to its power to target",
                     "exile target permanent", "destroy target permanent",
                     "tap target creature", "pacifism")
-_ABILITY_PREFIXES = ("spell", "triggered", "activated")
 
 _CLASS_TRICK = re.compile(r"gets? \+\d+/\+\d+ until end of turn")
 _CLASS_TOKENS = re.compile(r"create.{0,60}token")
@@ -41,12 +40,6 @@ def statline_numbers(card: Card) -> tuple[float | None, float | None]:
         return None, None
     power, tough = card.pt.split("/", 1)
     return _stat(power), _stat(tough)
-
-
-def is_text_vanilla(card: Card) -> bool:
-    """A creature with no static, spell, triggered or activated line."""
-    return card.is_creature and not any(card.statics) and not any(
-        ln.startswith(_ABILITY_PREFIXES) for ln in card.lines)
 
 
 def _creature_keywords(card: Card, body: str) -> dict:
@@ -80,7 +73,7 @@ def card_features(card: Card) -> dict:
         **_creature_keywords(card, body),
         "is_removal": not card.is_creature and any(p in body for p in REMOVAL_PATTERNS),
         "draws_cards": "draw" in body and "card" in body,
-        "vanilla": is_text_vanilla(card),
+        "vanilla": card.is_vanilla,
     }
 
 

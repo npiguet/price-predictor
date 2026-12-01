@@ -183,7 +183,7 @@ def run(args: argparse.Namespace) -> None:
         "ramp sorcery (search basic land)": f("ph_search_basic_land") & ~f("is_creature"),
         "token creature (creature that makes tokens)": f("ph_create_token") & f("is_creature"),
         "token spell (noncreature token maker)": f("ph_create_token") & ~f("is_creature"),
-        "vanilla-ish creature": f("is_creature") & (pl.num(j, "n_abilities", 9) == 0),
+        "vanilla creature": f("vanilla"),
         "all creatures": f("is_creature"),
         "all noncreature spells": f("is_instant") | f("is_sorcery"),
         "corpus": np.ones(len(j), dtype=bool),

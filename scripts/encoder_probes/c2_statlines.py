@@ -106,8 +106,7 @@ def _sweeps(paths: pl.EncoderPaths,
     """(ii) the N/N integer sweep and (iii) the generic-cost sweep, on the same
     fixed vanilla bodies."""
     cost = np.array(C.cost)
-    bodies = cc.sample_rows(C.is_creature & C.literal_pt & (C.n_abilities == 0)
-                            & np.array([_plain_cost(c) for c in cost]), 40, rng)
+    bodies = cc.sample_rows(C.is_vanilla & np.array([_plain_cost(c) for c in cost]), 40, rng)
     print(f"[sweeps] {len(bodies)} vanilla bodies: "
           f"{list(j.loc[bodies, 'name'][:8])}", flush=True)
 

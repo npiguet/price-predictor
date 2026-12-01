@@ -37,6 +37,8 @@ HEADER_KEYS = ("name", "mana cost", "types")
 _HEADER_PREFIXES = tuple(f"{key}:" for key in HEADER_KEYS)
 _STATLINE = re.compile(r"^(-?\d+)/(-?\d+)$")
 _SECOND_FACE = "alternate"
+# The lines of a vanilla creature besides its name: nothing but what it is.
+_VANILLA_KEYS = ("mana cost", "power toughness", "types")
 
 
 def subtypes(type_words: tuple[str, ...] | list[str]) -> list[str]:
@@ -220,6 +222,13 @@ class Card:
     @property
     def is_noncreature_nonland(self) -> bool:
         return not self.is_creature and not self.is_land
+
+    @cached_property
+    def is_vanilla(self) -> bool:
+        """A vanilla creature in the MTG sense: no rules text, only its name,
+        mana cost, types and a numeric P/T line."""
+        keys = sorted(e.key for e in self.entries if e.key != "name")
+        return self.is_creature and self.statline is not None and keys == list(_VANILLA_KEYS)
 
     @cached_property
     def is_mana_rock(self) -> bool:
