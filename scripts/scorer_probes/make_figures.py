@@ -3,6 +3,10 @@
 Reads the probe outputs in ``--probes-dir`` (the run directory the t*-scripts
 wrote) and writes ``2026-08-27-scorer-*.png`` / ``.svg`` into ``--images-dir``
 (``experiments/images/`` for the record). Requires matplotlib.
+
+The titles state that record's findings on its run's data; they are written
+here, not computed, so they stay when the figures are drawn from another run.
+The axis labels and bar values are computed from ``--probes-dir``.
 """
 
 from __future__ import annotations
@@ -23,6 +27,27 @@ from _lib.style import BLUE, GRAY, GREEN, ORANGE, RED, figure_saver, plt, use_pr
 from scorer_probes.card_store import CardStore
 
 PREFIX = "2026-08-27-scorer"
+
+BUILDER_ORDER = ["random", "forge-8sub", "forge-3sub", "forge-best", "gen1", "gen2a",
+                 "gen2b1", "gen2ba", "gen3-128", "gen3-256", "gen4-256", "gen4-512", "gen5"]
+MIN_CREATURE_RUNG = 30   # ladder decks at a creature count, for its point
+MIN_CURVE_RUNG = 20      # ladder decks at a quarter-MV curve, for its point
+MV_BUCKETS = [(0, 1.5, "0–1"), (1.5, 2.5, "2"), (2.5, 3.5, "3"),
+              (3.5, 4.5, "4"), (4.5, 5.5, "5"), (5.5, 99, "6+")]
+VALUE_BANDS = (-0.05, -0.2)  # card-class bars: blue above the first, red below the second
+LABEL_AXES = [("winnability", ORANGE), ("played_rate", BLUE), ("cast_lift", GREEN)]
+LABEL_KEYS = {"winnability": "winnability", "played_rate": "shrunk_played_rate",
+              "cast_lift": "shrunk_cast_lift"}
+SUBSET_OF_COST = {"color pips only", "mana value only"}
+COST_TIERS = ["2", "3", "4+"]
+MIN_FAMILY_AVAIL = 800   # noncreature family offers, for its bar
+LIFT_BANDS = (1.05, 0.95)    # take-rate lift: preferred above, refused below, at par between
+FAMILY_ORDER = ["removal", "aura / equipment", "token maker", "card draw", "bounce",
+                "counterspell", "combat trick", "ramp / fixing"]
+COLOR_NAMES = {"W": "White", "U": "Blue", "B": "Black", "R": "Red", "G": "Green",
+               "C": "Colorless"}
+FAMILY_PALETTE = [RED, GREEN, "#c9a227", BLUE, "#6fa8d6", "#8e7cc3", ORANGE, "#a0714f", GRAY]
+MIN_SEGMENT_LABEL = 6.5  # percent: narrower stacked segments get no number
 
 
 @dataclass(frozen=True)
@@ -98,62 +123,76 @@ def fig_pc_truncation(inputs: Inputs, save: Callable) -> None:
     save(fig, "pc-truncation")
 
 
+def signed_bar_label(ax, i: int, v: float) -> None:
+    """The bar's value just past its end, on the side it points to."""
+    side = 1 if v >= 0 else -1
+    ax.text(v + 0.06 * side, i, f"{v:+.2f}", va="center",
+            ha="left" if side > 0 else "right", fontsize=8)
+
+
+@dataclass(frozen=True)
+class Span:
+    """A labelled stretch of the score axis."""
+
+    lo: float
+    hi: float
+    label: str
+    colour: str
+
+
+def span_arrow(ax, span: Span, y: tuple[float, float]) -> None:
+    """A two-headed arrow over the span at ``y[0]``, labelled at ``y[1]``."""
+    ax.annotate("", xy=(span.hi, y[0]), xytext=(span.lo, y[0]),
+                arrowprops=dict(arrowstyle="<->", color=span.colour, lw=1))
+    ax.text((span.lo + span.hi) / 2, y[1], span.label, color=span.colour, ha="center",
+            fontsize=8)
+
+
 def fig_builder_scores(inputs: Inputs, save: Callable) -> None:
     df = pd.read_csv(inputs.probes / "t0_decks.csv")
-    order = ["random", "forge-8sub", "forge-3sub", "forge-best", "gen1", "gen2a",
-             "gen2b1", "gen2ba", "gen3-128", "gen3-256", "gen4-256", "gen4-512", "gen5"]
+    order = BUILDER_ORDER
     m = df.groupby("method")["score"].mean().reindex(order)
 
     fig, ax = plt.subplots(figsize=(6.6, 4.2))
     cols = [GRAY if x.startswith(("random", "forge")) else BLUE for x in order]
-    cols[3] = ORANGE
+    cols[order.index("forge-best")] = ORANGE
     ax.barh(order, m.values, color=cols, height=0.62)
     for i, v in enumerate(m.values):
-        ax.text(v + (0.06 if v >= 0 else -0.06), i, f"{v:+.2f}", va="center",
-                ha="left" if v >= 0 else "right", fontsize=8)
+        signed_bar_label(ax, i, v)
     fb, g5, rd = m["forge-best"], m["gen5"], m["random"]
     ax.set_ylim(-1.9, 13.9)
-    ax.annotate("", xy=(fb, -1.1), xytext=(rd, -1.1),
-                arrowprops=dict(arrowstyle="<->", color=RED, lw=1))
-    ax.text((rd + fb) / 2, -1.75, f"coherence: {fb - rd:.1f} units", color=RED,
-            ha="center", fontsize=8)
-    ax.annotate("", xy=(g5, 13.1), xytext=(fb, 13.1),
-                arrowprops=dict(arrowstyle="<->", color=GREEN, lw=1))
-    ax.text((fb + g5) / 2, 13.45, f"quality: {g5 - fb:.1f}", color=GREEN,
-            ha="center", fontsize=8)
+    span_arrow(ax, Span(rd, fb, f"coherence: {fb - rd:.1f} units", RED), (-1.1, -1.75))
+    span_arrow(ax, Span(fb, g5, f"quality: {g5 - fb:.1f}", GREEN), (13.1, 13.45))
     n_decks = int(df[df.method.isin(order)]["score"].count())
     ax.set_xlabel(f"mean score of the builder's decks ({n_decks:,} decks)")
     ax.set_title("Three quarters of the score range separates incoherent decks from coherent ones")
     save(fig, "builder-scores")
 
 
-def fig_shape_ladders(inputs: Inputs, save: Callable) -> None:
-    lad = pd.read_csv(inputs.probes / "t3_ladders.csv")
-
-    fig, axes = plt.subplots(1, 3, figsize=(12.6, 3.8))
-
-    ax = axes[0]
-    b = lad[lad.ladder == "B_creature"].copy()
-    b["cc"] = b.realized_x.round().astype(int)
-    g = b.groupby("cc")["delta"].agg(["mean", "sem", "count"])
-    g = g[g["count"] >= 30]
+def plot_rungs(ax, rows: pd.DataFrame, x: pd.Series, min_count: int) -> None:
+    """Mean Δscore (± SEM) per ladder position with ``min_count`` decks."""
+    g = rows.groupby(x)["delta"].agg(["mean", "sem", "count"])
+    g = g[g["count"] >= min_count]
     ax.errorbar(g.index, g["mean"], yerr=g["sem"], fmt="o-", color=BLUE, capsize=2)
     ax.axhline(0, color=GRAY, lw=0.6)
+
+
+def creature_panel(ax, lad: pd.DataFrame) -> None:
+    b = lad[lad.ladder == "B_creature"]
+    plot_rungs(ax, b, b.realized_x.round().astype(int), MIN_CREATURE_RUNG)
     ax.set_xlabel("creatures among 23 spells")
     ax.set_ylabel("Δscore vs as-built deck")
     ax.set_title("Creature optimum: 19–20;\ntoo few punished harder")
 
-    ax = axes[1]
-    c = lad[lad.ladder == "C_curve"].copy()
-    c["mv"] = (c.realized_x * 4).round() / 4
-    g = c.groupby("mv")["delta"].agg(["mean", "sem", "count"])
-    g = g[g["count"] >= 20]
-    ax.errorbar(g.index, g["mean"], yerr=g["sem"], fmt="o-", color=BLUE, capsize=2)
-    ax.axhline(0, color=GRAY, lw=0.6)
+
+def curve_panel(ax, lad: pd.DataFrame) -> None:
+    c = lad[lad.ladder == "C_curve"]
+    plot_rungs(ax, c, (c.realized_x * 4).round() / 4, MIN_CURVE_RUNG)
     ax.set_xlabel("mean spell mana value")
     ax.set_title("Curve optimum: MV 3.2–3.3;\ncheap punished harder than expensive")
 
-    ax = axes[2]
+
+def colour_panel(ax, lad: pd.DataFrame) -> None:
     width = 0.38
     for off, name, colr, lbl in ((-width / 2, "A_color", BLUE, "any card of a new color"),
                                  (width / 2, "E_splash", ORANGE, "single-pip splash card")):
@@ -168,59 +207,76 @@ def fig_shape_ladders(inputs: Inputs, save: Callable) -> None:
     ax.set_title("Color penalty is a threshold:\nthe first off-color card pays it")
     ax.legend(frameon=False, fontsize=8)
 
+
+def fig_shape_ladders(inputs: Inputs, save: Callable) -> None:
+    lad = pd.read_csv(inputs.probes / "t3_ladders.csv")
+    fig, axes = plt.subplots(1, 3, figsize=(12.6, 3.8))
+    creature_panel(axes[0], lad)
+    curve_panel(axes[1], lad)
+    colour_panel(axes[2], lad)
     fig.suptitle("")
     fig.tight_layout()
     save(fig, "shape-ladders")
+
+
+def flying_panel(ax, cre: pd.DataFrame) -> None:
+    xs = np.arange(len(MV_BUCKETS))
+    for off, mask, colr, lbl in ((-0.19, cre.has_flying.eq(0), GRAY, "ground creature"),
+                                 (0.19, cre.has_flying.eq(1), BLUE, "flying creature")):
+        vals = [cre[mask & (cre.mv >= lo) & (cre.mv < hi)].v_swap.mean()
+                for lo, hi, _ in MV_BUCKETS]
+        ax.bar(xs + off, vals, 0.38, color=colr, label=lbl)
+    ax.axhline(0, color=GRAY, lw=0.6)
+    ax.set_xticks(xs, [b[2] for b in MV_BUCKETS])
+    ax.set_xlabel("mana value")
+    ax.set_ylabel("mean swap-in value (0 = median deck card)")
+    ax.set_title("Expensive preferred at the margin;\nthe flying premium grows with size")
+    ax.legend(frameon=False, fontsize=9, loc="upper left")
+
+
+def class_values(df: pd.DataFrame, cre: pd.DataFrame) -> list[tuple[str, pd.Series]]:
+    """Each card class's swap values, lowest mean first."""
+    ncre = df[df.is_creature.eq(0)]
+    classes = [
+        ("creature", cre.v_swap),
+        ("planeswalker", df[df.is_pw].v_swap),
+        ("removal (instant or sorcery)", ncre[ncre.is_removal.eq(1)].v_swap),
+        ("counterspell", df[df.is_counter].v_swap),
+        ("vehicle", df[df.is_vehicle].v_swap),
+        ("X-cost spell", df[df.x_cost].v_swap),
+        ("card draw", ncre[ncre.draws_cards.eq(1)].v_swap),
+        ("combat trick", df[df.is_trick].v_swap),
+        ("other noncreature", ncre[ncre.is_removal.eq(0) & ncre.draws_cards.eq(0)].v_swap),
+    ]
+    classes.sort(key=lambda t: t[1].mean())
+    return classes
+
+
+def value_colour(v: float) -> str:
+    high, low = VALUE_BANDS
+    if v > high:
+        return BLUE
+    return ORANGE if v > low else RED
+
+
+def class_panel(ax, classes: list[tuple[str, pd.Series]]) -> None:
+    names = [f"{n}  (n={len(v)})" for n, v in classes]
+    vals = [v.mean() for _, v in classes]
+    ax.barh(names, vals, color=[value_colour(v) for v in vals], height=0.62)
+    ax.axvline(0, color=GRAY, lw=0.8)
+    ax.set_xlabel("mean swap-in value")
+    ax.set_title("Creatures and planeswalkers on top;\ntricks and durdle at the bottom")
 
 
 def fig_card_values(inputs: Inputs, save: Callable) -> None:
     df = pd.read_csv(inputs.probes / "t2_card_values.csv")
     df = df[df.v_swap.notna() & (df.det_is_land == 0)].copy()
     df = pd.concat([df, CardStore(inputs.cards_path).class_frame(df.name)], axis=1)
+    cre = df[df.is_creature.eq(1)]
 
     fig, axes = plt.subplots(1, 2, figsize=(11.6, 4.0))
-
-    ax = axes[0]
-    buckets = [(0, 1.5, "0–1"), (1.5, 2.5, "2"), (2.5, 3.5, "3"),
-               (3.5, 4.5, "4"), (4.5, 5.5, "5"), (5.5, 99, "6+")]
-    cre = df[df.is_creature == True]  # noqa: E712
-    xs = np.arange(len(buckets))
-    for off, mask, colr, lbl in ((-0.19, cre.has_flying == False, GRAY, "ground creature"),  # noqa: E712
-                                 (0.19, cre.has_flying == True, BLUE, "flying creature")):  # noqa: E712
-        vals = [cre[mask & (cre.mv >= lo) & (cre.mv < hi)].v_swap.mean()
-                for lo, hi, _ in buckets]
-        ax.bar(xs + off, vals, 0.38, color=colr, label=lbl)
-    ax.axhline(0, color=GRAY, lw=0.6)
-    ax.set_xticks(xs, [b[2] for b in buckets])
-    ax.set_xlabel("mana value")
-    ax.set_ylabel("mean swap-in value (0 = median deck card)")
-    ax.set_title("Expensive preferred at the margin;\nthe flying premium grows with size")
-    ax.legend(frameon=False, fontsize=9, loc="upper left")
-
-    ax = axes[1]
-    ncre = df[df.is_creature == False]  # noqa: E712
-    classes = [
-        ("creature", cre.v_swap),
-        ("planeswalker", df[df.is_pw].v_swap),
-        ("removal (instant or sorcery)",
-         ncre[(ncre.is_removal == True)].v_swap),  # noqa: E712
-        ("counterspell", df[df.is_counter].v_swap),
-        ("vehicle", df[df.is_vehicle].v_swap),
-        ("X-cost spell", df[df.x_cost].v_swap),
-        ("card draw", ncre[ncre.draws_cards == True].v_swap),  # noqa: E712
-        ("combat trick", df[df.is_trick].v_swap),
-        ("other noncreature", ncre[(ncre.is_removal == False)  # noqa: E712
-                                   & (ncre.draws_cards == False)].v_swap),  # noqa: E712
-    ]
-    classes.sort(key=lambda t: t[1].mean())
-    names = [f"{n}  (n={len(v)})" for n, v in classes]
-    vals = [v.mean() for _, v in classes]
-    cols = [BLUE if v > -0.05 else (ORANGE if v > -0.2 else RED) for v in vals]
-    ax.barh(names, vals, color=cols, height=0.62)
-    ax.axvline(0, color=GRAY, lw=0.8)
-    ax.set_xlabel("mean swap-in value")
-    ax.set_title("Creatures and planeswalkers on top;\ntricks and durdle at the bottom")
-
+    flying_panel(axes[0], cre)
+    class_panel(axes[1], class_values(df, cre))
     fig.tight_layout()
     save(fig, "card-values")
 
@@ -248,67 +304,65 @@ def fig_pc_labels(inputs: Inputs, save: Callable) -> None:
     save(fig, "pc-labels")
 
 
-def fig_label_weights(inputs: Inputs, save: Callable) -> None:
-    data = read_json(inputs.probes / "t5c_results.json")
-    axes_order = [("winnability", ORANGE), ("played_rate", BLUE), ("cast_lift", GREEN)]
-    key = {"winnability": "winnability", "played_rate": "shrunk_played_rate",
-           "cast_lift": "shrunk_cast_lift"}
-
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.6, 3.8))
-
-    betas = [data["assoc"]["beta"][key[n]] for n, _ in axes_order]
-    ax1.bar([n for n, _ in axes_order], betas, color=[c for _, c in axes_order],
-            width=0.55)
+def association_panel(ax, data: dict) -> None:
+    betas = [data["assoc"]["beta"][LABEL_KEYS[n]] for n, _ in LABEL_AXES]
+    ax.bar([n for n, _ in LABEL_AXES], betas, color=[c for _, c in LABEL_AXES], width=0.55)
     for i, v in enumerate(betas):
-        ax1.text(i, v + 0.015, f"{v:+.2f}", ha="center", fontsize=9)
-    ax1.set_ylabel("standardized β on card values")
-    ax1.set_ylim(0, 0.8)
-    ax1.set_title(f"association\n(joint regression, "
-                  f"{data['assoc']['n_cards']:,} cards)")
+        ax.text(i, v + 0.015, f"{v:+.2f}", ha="center", fontsize=9)
+    ax.set_ylabel("standardized β on card values")
+    ax.set_ylim(0, 0.8)
+    ax.set_title(f"association\n(joint regression, "
+                 f"{data['assoc']['n_cards']:,} cards)")
 
-    names2 = [n for n, _ in axes_order] + ["PC1", "PC2"]
-    cols2 = [c for _, c in axes_order] + [GRAY, GRAY]
-    caus = [data["causal"][n] for n in names2]
+
+def causal_panel(ax, data: dict) -> None:
+    names = [n for n, _ in LABEL_AXES] + ["PC1", "PC2"]
+    cols = [c for _, c in LABEL_AXES] + [GRAY, GRAY]
+    caus = [data["causal"][n] for n in names]
     vals = [c["mean_dscore_per_sd"] for c in caus]
     errs = [2 * c["se"] for c in caus]
-    ax2.bar(names2, vals, yerr=errs, color=cols2, width=0.55,
-            error_kw=dict(lw=1, capsize=3, ecolor="#333333"))
+    ax.bar(names, vals, yerr=errs, color=cols, width=0.55,
+           error_kw=dict(lw=1, capsize=3, ecolor="#333333"))
     for i, (v, e) in enumerate(zip(vals, errs)):
-        ax2.text(i, v + e + 0.002, f"{v:+.3f}", ha="center", fontsize=8)
-    ax2.set_ylabel("Δscore per +1 sd on one card")
-    ax2.set_title(f"causal\n(text-direction perturbation, "
-                  f"{caus[0]['n_decks']} decks)")
+        ax.text(i, v + e + 0.002, f"{v:+.3f}", ha="center", fontsize=8)
+    ax.set_ylabel("Δscore per +1 sd on one card")
+    ax.set_title(f"causal\n(text-direction perturbation, "
+                 f"{caus[0]['n_decks']} decks)")
 
+
+def fig_label_weights(inputs: Inputs, save: Callable) -> None:
+    data = read_json(inputs.probes / "t5c_results.json")
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.6, 3.8))
+    association_panel(ax1, data)
+    causal_panel(ax2, data)
     fig.suptitle("The scorer pulls hardest on the winnability axis", y=1.04)
     fig.tight_layout()
     save(fig, "label-weights")
+
+
+def det_group_label(name: str, n_features: dict) -> str:
+    label = f"{name}  [{n_features[name]}]"
+    return "   └ " + label if name in SUBSET_OF_COST else label
+
+
+def det_group_colour(row: dict) -> str:
+    """Orange for all 32 features, blue for a group at |z| >= 2, gray otherwise."""
+    if row["group"] == "all 32":
+        return ORANGE
+    return BLUE if abs(row["z"]) >= 2 else GRAY
 
 
 def fig_det_groups(inputs: Inputs, save: Callable) -> None:
     data = read_json(inputs.probes / "t5_groups.json")
     n_features = data["meta"]["group_features"]
     rows = [{"group": g, **m} for g, m in data["conditions"].items() if g in n_features]
-    subset_of_cost = {"color pips only", "mana value only"}
     rows = sorted(rows, key=lambda r: r["d_acc"])
-
-    labels, vals, errs, cols = [], [], [], []
-    for r in rows:
-        name = r["group"]
-        label = f"{name}  [{n_features[name]}]"
-        if name in subset_of_cost:
-            label = "   └ " + label
-        labels.append(label)
-        vals.append(100 * r["d_acc"])
-        errs.append(200 * r["paired_se"])
-        if name == "all 32":
-            cols.append(ORANGE)
-        elif abs(r["z"]) >= 2:
-            cols.append(BLUE)
-        else:
-            cols.append(GRAY)
+    labels = [det_group_label(r["group"], n_features) for r in rows]
+    vals = [100 * r["d_acc"] for r in rows]
+    errs = [200 * r["paired_se"] for r in rows]
 
     fig, ax = plt.subplots(figsize=(7.2, 4.0))
-    ax.barh(labels, vals, xerr=errs, color=cols, height=0.62,
+    ax.barh(labels, vals, xerr=errs, color=[det_group_colour(r) for r in rows], height=0.62,
             error_kw=dict(lw=1, capsize=2.5, ecolor="#333333"))
     for i, (v, e) in enumerate(zip(vals, errs)):
         ax.text(min(v - e, 0) - 0.06, i, f"{v:+.2f}", va="center", ha="right", fontsize=8)
@@ -321,23 +375,22 @@ def fig_det_groups(inputs: Inputs, save: Callable) -> None:
 
 def fig_color_economics(inputs: Inputs, save: Callable) -> None:
     data = read_json(inputs.probes / "post_hoc_colors.json")["by_colors"]
-    tiers = ["2", "3", "4+"]
-    x = np.arange(len(tiers))
-    main = [data[t]["main_q"] for t in tiers]
-    splash = [data[t]["splash_q"] for t in tiers]
+    x = np.arange(len(COST_TIERS))
+    main = [data[t]["main_q"] for t in COST_TIERS]
+    splash = [data[t]["splash_q"] for t in COST_TIERS]
 
     fig, ax = plt.subplots(figsize=(6.0, 3.8))
     ax.bar(x - 0.19, main, 0.38, color=BLUE, label="main-color cards")
     ax.bar([xi + 0.19 for xi, s in zip(x, splash) if s is not None],
            [s for s in splash if s is not None], 0.38, color=ORANGE,
            label="off-color cards")
-    for xi, (m, s, t) in enumerate(zip(main, splash, tiers)):
+    for xi, (m, s, t) in enumerate(zip(main, splash, COST_TIERS)):
         ax.text(xi - 0.19, m + 0.001, f"{m:.3f}", ha="center", fontsize=8)
         if s is not None:
             ax.text(xi + 0.19, s + 0.001, f"{s:.3f}", ha="center", fontsize=8)
         ax.text(xi, -0.008, f"n={data[t]['decks']:,}", ha="center", fontsize=8,
                 color=GRAY)
-    ax.set_xticks(x, [t + " colors" for t in tiers])
+    ax.set_xticks(x, [t + " colors" for t in COST_TIERS])
     ax.set_ylabel("mean win-rate label (shrunk_score_play)")
     ax.set_ylim(-0.012, 0.085)
     ax.set_title("A color is added only for better-than-average cards")
@@ -345,16 +398,15 @@ def fig_color_economics(inputs: Inputs, save: Callable) -> None:
     save(fig, "color-economics")
 
 
-
 def fig_land_adds(inputs: Inputs, save: Callable) -> None:
     df = pd.read_csv(inputs.probes / "t1_add_deltas.csv")
-    sp = df[df.is_land == False]  # noqa: E712
+    sp = df[df.is_land.eq(0)]
     groups = [
         ("land producing the deck's colors", df[df.land_class == "on_color_land"]),
         ("off-color land", df[df.land_class == "off_color_land"]),
         ("colorless-producing land", df[df.land_class == "colorless_land"]),
-        ("on-color spell", sp[sp.on_color == True]),  # noqa: E712
-        ("off-color spell", sp[sp.on_color == False]),  # noqa: E712
+        ("on-color spell", sp[sp.on_color.eq(1)]),
+        ("off-color spell", sp[sp.on_color.eq(0)]),
     ]
     labels = [g[0] for g in groups][::-1]
     vals = [g[1].delta_add.mean() for g in groups][::-1]
@@ -403,16 +455,30 @@ def _t8(probes: Path):
                                                "buff": "aura / equipment"}))
 
 
-def fig_noncreature_mix(inputs: Inputs, save: Callable) -> None:
-    df = _t8(inputs.probes)
+def lift_colour(v: float) -> str:
+    """Three bands, so the colors say what the prose says: preferred, at par, refused."""
+    high, low = LIFT_BANDS
+    if v > high:
+        return BLUE
+    return GRAY if v >= low else ORANGE
+
+
+def family_lifts(probes: Path) -> pd.DataFrame:
+    """Per noncreature family offered ``MIN_FAMILY_AVAIL`` times: its take-rate
+    lift over expectation and its share of the taken slots, lowest lift first."""
+    df = _t8(probes)
     g = df.groupby("family").agg(avail=("avail", "sum"), taken=("taken", "sum"),
                                  exp=("expected", "sum"))
     g["lift"] = g.taken / g.exp
     g["share"] = 100 * g.taken / g.taken.sum()
-    g = g[g.avail >= 800].sort_values("lift")
+    g = g[g.avail >= MIN_FAMILY_AVAIL].sort_values("lift")
     g.index = [f"{k}  (n={v:,})" for k, v in zip(g.index, g.avail)]
-    # three bands, so the colors say what the prose says: preferred, at par, refused
-    cols = [BLUE if v > 1.05 else GRAY if v >= 0.95 else ORANGE for v in g.lift]
+    return g
+
+
+def fig_noncreature_mix(inputs: Inputs, save: Callable) -> None:
+    g = family_lifts(inputs.probes)
+    cols = [lift_colour(v) for v in g.lift]
 
     fig, axes = plt.subplots(1, 2, figsize=(10.8, 5.0), sharey=True,
                              gridspec_kw={"width_ratios": [1.4, 1]})
@@ -438,35 +504,41 @@ def fig_noncreature_mix(inputs: Inputs, save: Callable) -> None:
     save(fig, "noncreature-mix")
 
 
-def fig_noncreature_colors(inputs: Inputs, save: Callable) -> None:
-    df = _t8(inputs.probes)
+def colour_shares(probes: Path) -> pd.DataFrame:
+    """Per mono-colour or colorless deck colour, each family's percent of the
+    taken noncreature slots (``FAMILY_ORDER``, then everything else)."""
+    df = _t8(probes)
     df = df[df.colors.str.len() <= 1]
     piv = df.pivot_table(index="colors", columns="family", values="taken",
                          aggfunc="sum").fillna(0)
     piv = 100 * piv.div(piv.sum(axis=1), axis=0)
-    order = ["removal", "aura / equipment", "token maker", "card draw", "bounce",
-             "counterspell", "combat trick", "ramp / fixing"]
-    rest = piv.drop(columns=order).sum(axis=1)
-    piv = piv[order]
+    rest = piv.drop(columns=FAMILY_ORDER).sum(axis=1)
+    piv = piv[FAMILY_ORDER]
     piv["everything else"] = rest
-    names = {"W": "White", "U": "Blue", "B": "Black", "R": "Red", "G": "Green",
-             "C": "Colorless"}
+    return piv
+
+
+def label_segments(ax, vals: np.ndarray, left: np.ndarray) -> None:
+    """Each segment's percent at its centre, when it is wide enough."""
+    for i, (v, l0) in enumerate(zip(vals, left)):
+        if v >= MIN_SEGMENT_LABEL:
+            ax.text(l0 + v / 2, i, f"{v:.0f}", ha="center", va="center",
+                    fontsize=8, color="white")
+
+
+def fig_noncreature_colors(inputs: Inputs, save: Callable) -> None:
+    piv = colour_shares(inputs.probes)
     rows = ["W", "U", "B", "R", "G", "C"][::-1]
-    palette = [RED, GREEN, "#c9a227", BLUE, "#6fa8d6", "#8e7cc3", ORANGE,
-               "#a0714f", GRAY]
 
     fig, ax = plt.subplots(figsize=(9.6, 4.4))
     left = np.zeros(len(rows))
-    for col, color in zip(piv.columns, palette):
+    for col, color in zip(piv.columns, FAMILY_PALETTE):
         vals = piv.loc[rows, col].values
         ax.barh(range(len(rows)), vals, left=left, color=color, height=0.68,
                 label=col, edgecolor="white", lw=0.6)
-        for i, (v, l0) in enumerate(zip(vals, left)):
-            if v >= 6.5:
-                ax.text(l0 + v / 2, i, f"{v:.0f}", ha="center", va="center",
-                        fontsize=8, color="white")
+        label_segments(ax, vals, left)
         left += vals
-    ax.set_yticks(range(len(rows)), [names[r] for r in rows])
+    ax.set_yticks(range(len(rows)), [COLOR_NAMES[r] for r in rows])
     ax.set_xlim(0, 100)
     ax.set_xlabel("share of that color's noncreature deck slots (%)")
     ax.set_title("Removal takes the plurality in every color but blue and green:\n"
