@@ -45,6 +45,8 @@ from _lib.probe_run import add_out_dir_argument, run_probe
 from scorer_probes import probe_lib as pl
 from scorer_probes.probe_lib import WUBRG, CardBook
 
+from sealed.infrastructure.pool_file_reader import parse_generated_decks, parse_pools
+
 OUT_CSV = "t8_noncreature_mix.csv"
 OUT_MD = "t8_report.md"
 
@@ -200,8 +202,8 @@ class Book(CardBook):
 
 def collect(book: Book, corpus: pl.ContextCorpus, limit: int | None):
     """One row per (deck, eligible noncreature pool card): taken or not."""
-    pools = pl.read_pools(corpus.pools, limit=limit)
-    decks = pl.read_generated_decks(corpus.decks, limit=limit)
+    pools = parse_pools(corpus.pools, limit=limit)
+    decks = parse_generated_decks(corpus.decks, limit=limit)
     if len(pools) != len(decks):
         raise SystemExit(f"corpus misalignment: {len(pools)} pools vs {len(decks)} decks")
 

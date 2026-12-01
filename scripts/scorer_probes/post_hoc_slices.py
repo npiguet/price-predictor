@@ -29,6 +29,7 @@ from _lib.stats import ols
 from scorer_probes import probe_lib as pl
 
 from sealed.domain import card_embedding_layout as layout
+from sealed.infrastructure.pool_file_reader import parse_generated_decks
 
 
 def sec_t0(args: argparse.Namespace):
@@ -105,7 +106,7 @@ def sec_decks(args: argparse.Namespace):
         fname = path.name
         counts: Counter = Counter()
         tot = 0
-        for deck in pl.read_generated_decks(path, limit=3000):
+        for deck in parse_generated_decks(path, limit=3000):
             nb = sum(1 for c in deck.cards
                      if not pl.is_basic(c) and is_nonbasic_land(c))
             counts[nb] += 1
@@ -117,7 +118,7 @@ def sec_decks(args: argparse.Namespace):
     cnt: Counter = Counter()
     snow = wastes = tot = 0
     per_set = defaultdict(list)
-    for deck in pl.read_generated_decks(args.decks_gen4_512):
+    for deck in parse_generated_decks(args.decks_gen4_512):
         sc, cards = deck.set_code, deck.cards
         tot += 1
         if any("snow-covered" in c.lower() for c in cards):
@@ -281,7 +282,7 @@ def sec_colors(args: argparse.Namespace):
     sets4: Counter = Counter()
     gold5 = []
     grp = defaultdict(lambda: {"main": [], "splash": [], "n_splash": []})
-    for deck in pl.read_generated_decks(args.decks_gen4_512):
+    for deck in parse_generated_decks(args.decks_gen4_512):
         sc = deck.set_code
         nonbasic = pl.nonbasic(deck.cards)
         tot = np.zeros(5)

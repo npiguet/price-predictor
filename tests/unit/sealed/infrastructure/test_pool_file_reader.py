@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from sealed.infrastructure.pool_file_reader import SealedPool, parse_pools
+from sealed.infrastructure.pool_file_reader import SealedPool, parse_generated_decks, parse_pools
 
 
 class TestParsePools:
@@ -54,3 +54,23 @@ class TestParsePools:
         f = tmp_path / "pools.txt"
         f.write_text("", encoding="utf-8")
         assert parse_pools(f) == []
+
+
+class TestLimit:
+    """``limit`` reads the head of a file and never the lines after it."""
+
+    def test_parse_pools_stops_after_limit_pools(self, tmp_path):
+        f = tmp_path / "pools.txt"
+        f.write_text("\nMH3;A|B\n\nBLB;C\nno separator here\n", encoding="utf-8")
+        assert parse_pools(f, limit=2) == [SealedPool("MH3", ["A", "B"]), SealedPool("BLB", ["C"])]
+        with pytest.raises(ValueError, match="separator"):
+            parse_pools(f)
+
+    def test_parse_generated_decks_stops_after_limit_decks(self, tmp_path):
+        f = tmp_path / "decks.txt"
+        f.write_text("gen-1;MH3;A|B\ngen-2;BLB;C\nbroken\n", encoding="utf-8")
+        (deck,) = parse_generated_decks(f, limit=1)
+        assert (deck.label, deck.set_code, deck.cards) == ("gen-1", "MH3", ("A", "B"))
+        assert len(parse_generated_decks(f, limit=2)) == 2
+        with pytest.raises(ValueError, match="label/set-code"):
+            parse_generated_decks(f)

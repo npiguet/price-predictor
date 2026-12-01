@@ -28,14 +28,12 @@ from _lib import corpora
 
 from price_predictor.domain.value_objects import WUBRG
 from sealed.domain import card_embedding_layout as layout
-from sealed.domain.deck import Deck
 from sealed.infrastructure.converted_card_locator import (
     BASIC_LAND_NAMES,
     ConvertedCardLocator,
 )
-from sealed.infrastructure.delimited import parse_pipe_list
 from sealed.infrastructure.match_data_loader import MatchOutcome, parse_match_outcome
-from sealed.infrastructure.pool_file_reader import GeneratedDeck, SealedPool
+from sealed.infrastructure.pool_file_reader import parse_generated_decks, parse_pools
 from sealed.infrastructure.scorer_store import ScorerStore
 
 DATA_DIR = Path(__file__).resolve().parent
@@ -261,34 +259,6 @@ class DeckBank:
 
     def score(self, i: int) -> float:
         return float(self.scores[i])
-
-
-def _head(path: Path, parse: Callable[[str], Any], limit: int | None) -> list:
-    """``parse`` of each of the first ``limit`` (all when falsy) non-blank lines,
-    read lazily: the corpora run to hundreds of MB and some callers want a head."""
-    with open(path, encoding="utf-8") as handle:
-        return [parse(line) for line in islice(filter(None, map(str.strip, handle)),
-                                               limit or None)]
-
-
-def _pool(line: str) -> SealedPool:
-    set_code, _, names = line.partition(";")
-    return SealedPool(set_code, parse_pipe_list(names))
-
-
-def _generated_deck(line: str) -> GeneratedDeck:
-    label, set_code, names = line.split(";", 2)
-    return GeneratedDeck(label=label, set_code=set_code, deck=Deck.of(parse_pipe_list(names)))
-
-
-def read_pools(path: Path, limit: int | None = None) -> list[SealedPool]:
-    """The first ``limit`` (all when falsy) pools of a pools file."""
-    return _head(path, _pool, limit)
-
-
-def read_generated_decks(path: Path, limit: int | None = None) -> list[GeneratedDeck]:
-    """The first ``limit`` (all when falsy) decks of a generated-decks file."""
-    return _head(path, _generated_deck, limit)
 
 
 def decided_matches(path: Path, limit: int | None = None):
@@ -576,8 +546,8 @@ def context_queue(pools_path: Path, decks_path: Path, rng: random.Random):
     indices of their same-set lines in a seeded round-robin over sets, so a
     sample drawn from the head of the queue spreads over sets instead of
     clumping in one."""
-    pools = read_pools(pools_path)
-    decks = read_generated_decks(decks_path)
+    pools = parse_pools(pools_path)
+    decks = parse_generated_decks(decks_path)
     if len(pools) != len(decks):
         raise SystemExit(f"corpus misalignment: {len(pools)} pools vs {len(decks)} decks")
 

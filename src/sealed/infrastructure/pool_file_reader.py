@@ -11,15 +11,19 @@ generation-method tag passed to ``build-decks --label``.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from itertools import islice
 from pathlib import Path
+from typing import TypeVar
 
 from price_predictor.infrastructure.append_only import (
     count_complete_lines_and_truncate_partial as _count_and_truncate,
 )
 from sealed.domain.deck import Deck
 from sealed.infrastructure.delimited import parse_pipe_list
+
+_Row = TypeVar("_Row")
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,33 +53,27 @@ class GeneratedDeck:
         return self.deck.cards
 
 
-def parse_pools(pools_file: Path) -> list[SealedPool]:
-    """Parse a pools.txt file into ``SealedPool`` objects.
+def _parse_head(path: Path, parse: Callable[[str], _Row], limit: int | None) -> list[_Row]:
+    """``parse`` of each of the first ``limit`` (all when None) non-blank lines of
+    ``path``, stripped, read lazily: a corpus runs to hundreds of MB and some
+    callers want a head."""
+    with path.open(encoding="utf-8") as handle:
+        return [parse(line) for line in islice(filter(None, map(str.strip, handle)), limit)]
 
-    The file format is one pool per line:
-    ``SET_CODE;Card1|Card2|...|CardN``. Blank lines are ignored.
 
-    Args:
-        pools_file: Path to the pools.txt file.
-
-    Returns:
-        One ``SealedPool`` per pool line. Order matches the source file.
-
-    Raises:
-        ValueError: If a non-blank line does not contain a ``;`` separator.
+def parse_pools(pools_file: Path, limit: int | None = None) -> list[SealedPool]:
+    """The pools of a pools.txt file (``SET_CODE;Card1|...|CardN`` per line,
+    blank lines ignored), in file order; only the first ``limit`` when given,
+    the rest of the file unread. A line without ``;`` raises ``ValueError``.
     """
-    pools: list[SealedPool] = []
-    for line in pools_file.read_text(encoding="utf-8").splitlines():
-        stripped = line.strip()
-        if not stripped:
-            continue
-        if ";" not in stripped:
-            raise ValueError(
-                f"Pool line missing ';' set code separator: {stripped!r}"
-            )
-        set_code, _, names_field = stripped.partition(";")
-        pools.append(SealedPool(set_code, parse_pipe_list(names_field)))
-    return pools
+    return _parse_head(pools_file, _parse_pool, limit)
+
+
+def _parse_pool(line: str) -> SealedPool:
+    if ";" not in line:
+        raise ValueError(f"Pool line missing ';' set code separator: {line!r}")
+    set_code, _, names_field = line.partition(";")
+    return SealedPool(set_code, parse_pipe_list(names_field))
 
 
 def format_generated_deck(label: str, set_code: str, cards: Sequence[str]) -> str:
@@ -100,34 +98,19 @@ def count_complete_lines_and_truncate_partial(path: Path) -> int:
     return _count_and_truncate(path)
 
 
-def parse_generated_decks(decks_file: Path) -> list[GeneratedDeck]:
-    """Parse a generated-decks file into ``GeneratedDeck`` objects.
-
-    The file format is one deck per line:
-    ``LABEL;SET_CODE;Card1|Card2|...|Card40``. Blank lines are ignored.
-
-    Args:
-        decks_file: Path to the generated-decks file.
-
-    Returns:
-        One ``GeneratedDeck`` per non-blank line, in source-file order.
-
-    Raises:
-        ValueError: If a non-blank line does not contain at least two ``;``
-            separators (label and set code).
+def parse_generated_decks(decks_file: Path, limit: int | None = None) -> list[GeneratedDeck]:
+    """Every deck of a generated-decks file, one ``LABEL;SET_CODE;Card1|...|Card40``
+    per non-blank line, or its first ``limit`` decks. ``ValueError`` names a line
+    missing the label or set-code separator.
     """
-    decks: list[GeneratedDeck] = []
-    for line in decks_file.read_text(encoding="utf-8").splitlines():
-        stripped = line.strip()
-        if not stripped:
-            continue
-        parts = stripped.split(";", 2)
-        if len(parts) < 3:
-            raise ValueError(
-                f"Generated-decks line missing label/set-code separators: "
-                f"{stripped!r}"
-            )
-        label, set_code, names_field = parts
-        deck = Deck.of(parse_pipe_list(names_field))
-        decks.append(GeneratedDeck(label=label, set_code=set_code, deck=deck))
-    return decks
+    return _parse_head(decks_file, _parse_generated_deck, limit)
+
+
+def _parse_generated_deck(line: str) -> GeneratedDeck:
+    parts = line.split(";", 2)
+    if len(parts) < 3:
+        raise ValueError(
+            f"Generated-decks line missing label/set-code separators: {line!r}"
+        )
+    label, set_code, names_field = parts
+    return GeneratedDeck(label=label, set_code=set_code, deck=Deck.of(parse_pipe_list(names_field)))

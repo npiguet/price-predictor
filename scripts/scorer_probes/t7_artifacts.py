@@ -65,6 +65,7 @@ from scorer_probes import probe_lib as pl
 from scorer_probes.probe_lib import DeckBank, Preset, score_streaming
 
 from sealed.domain import card_embedding_layout as layout
+from sealed.infrastructure.pool_file_reader import parse_generated_decks, parse_pools
 
 SEED = 42
 
@@ -103,7 +104,7 @@ def load_aligned_pairs(bank: DeckBank, corpus: pl.ContextCorpus, n_decks: int,
     (never touched) and spells, plus the unused-pool spells that are legal
     additions. Records carry the labels used to pick the best/worst card.
     """
-    pools, decks = pl.read_pools(corpus.pools), pl.read_generated_decks(corpus.decks)
+    pools, decks = parse_pools(corpus.pools), parse_generated_decks(corpus.decks)
     n = min(len(pools), len(decks))
     stats: Counter = Counter(pool_lines=len(pools), deck_lines=len(decks))
     rng = np.random.default_rng(seed)
