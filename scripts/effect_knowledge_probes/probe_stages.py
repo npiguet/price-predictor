@@ -16,9 +16,7 @@ from effect_knowledge_probes.line_ladders import MIN_LADDER_ITEMS
 from effect_knowledge_probes.method_c_probe import method_c
 from effect_knowledge_probes.progress import progress
 from effect_knowledge_probes.scorecard import Scorecard
-
-HALF_CHOICES = {"both": halves.HALVES, "selection": (halves.SELECTION,),
-                "reporting": (halves.REPORTING,)}
+from effect_knowledge_probes.vocabulary import Half, Sweep, TargetKind
 
 
 def selected_families(args) -> set[str]:
@@ -48,13 +46,13 @@ class _HalfReader:
             sidecars, common.manifest_surface(context.manifest))
         self.keywords_of = KeywordResolver(sidecars).keywords_of
         self.board_targets = frozenset(
-            spec.name for spec in selected_targets(args) if spec.scope in ("act", "entity"))
+            spec.name for spec in selected_targets(args) if spec.scope.board_dependent)
 
     def read(self, stratum: str, half: str) -> halves.HalfRead:
         args = self.args
         settings = halves.ReadSettings(
             probe_types=self.board_targets, gen3_probes=not args.no_gen3_probes,
-            sweeps=not args.no_sweeps and half == halves.REPORTING,
+            sweeps=not args.no_sweeps and half == Half.REPORTING,
             limit=args.probe_records, per_game=args.probe_per_game)
         progress(f"reading {stratum}/{half}: "
                  f"{len(self.selection.halves[stratum].get(half, ()))} games")
@@ -71,7 +69,7 @@ def read_halves(args, context: common.ProbeContext, selection,
     """Each stratum's halves, read once each (``halves.read_half``)."""
     reader = _HalfReader(args, context, selection, observers)
     reads = [reader.read(stratum, half)
-             for stratum in sorted(selection.halves) for half in HALF_CHOICES[args.half]]
+             for stratum in sorted(selection.halves) for half in Half.chosen(args.half)]
     if not any(read.records for read in reads):
         raise SystemExit("no record the selection set names was found in the corpus's "
                          "validation strata")
@@ -116,7 +114,7 @@ def _probe_scores(inputs: dict) -> dict[str, dict]:
         readable = np.isfinite(np.asarray(data.y, dtype=np.float64))
         out[name] = {"kind": data.kind, "n": int(len(data.y)), "score": value,
                      "non_finite": non_finite(np.asarray(data.rung3)[readable]),
-                     "rescaled": rescaled_auc(value) if data.kind == labels.BINARY else value}
+                     "rescaled": rescaled_auc(value) if data.kind == TargetKind.BINARY else value}
     return out
 
 
@@ -148,7 +146,7 @@ class _LadderRun:
             progress(f"{read.name}: ladder {position}/{len(inputs)} {name} (n={len(data.y)})")
             spec = labels.TARGETS_BY_NAME[name]
             entry = self.scorecard.target(spec.family, name, scope=spec.scope, kind=spec.kind)
-            entry["strata"][read.name] = ladder.run_ladder(data)
+            entry["strata"][read.name] = ladder.run_ladder(data).to_json()
 
 
 def board_ladder(args, scorecard: Scorecard, probe_model,
@@ -174,7 +172,7 @@ def _sweep_cases(read: halves.HalfRead):
     for name, row in rows:
         record = read.records.get(row["record_id"])
         if record is not None:
-            yield (f"damage_{row['host']}" if name == "damage" else name), name, record, row
+            yield (f"damage_{row['host']}" if name == Sweep.DAMAGE else name), name, record, row
 
 
 def run_sweeps(reads: list[halves.HalfRead], probe_model) -> dict:

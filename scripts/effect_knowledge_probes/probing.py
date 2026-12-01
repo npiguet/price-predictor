@@ -19,7 +19,6 @@ from effect_knowledge_probes.line_labelling import (
 from effect_knowledge_probes.line_ladders import LineSources, line_ladder
 from effect_knowledge_probes.pair_ladders import pair_ladder
 from effect_knowledge_probes.probe_stages import (
-    HALF_CHOICES,
     AblationInputs,
     board_ladder,
     board_subsets,
@@ -32,6 +31,7 @@ from effect_knowledge_probes.probe_stages import (
 )
 from effect_knowledge_probes.progress import progress
 from effect_knowledge_probes.scorecard import Scorecard
+from effect_knowledge_probes.vocabulary import Family, Half
 
 
 class _HalfScoring:
@@ -40,7 +40,7 @@ class _HalfScoring:
     def __init__(self, args, context: common.ProbeContext, selection, probe_model) -> None:
         self.args, self.selection, self.probe_model = args, selection, probe_model
         self.tests = {}
-        for half in HALF_CHOICES[args.half]:
+        for half in Half.chosen(args.half):
             progress(f"rule tests, {half} half")
             self.tests[half] = halves.score_rule_tests(context, selection, probe_model, half)
 
@@ -48,7 +48,8 @@ class _HalfScoring:
         body["games"] = read.games
         progress(f"{read.name}: {len(read.grids)} grids")
         body["grids"] = halves.score_grids(self.probe_model, self.selection, read)
-        body["rule_tests"] = self.tests[read.half].get(read.stratum, halves.NO_RULE_TESTS)
+        body["rule_tests"] = self.tests[read.half].get(
+            read.stratum, halves.RuleTestScore()).to_json()
         if not self.args.no_gen3_probes:
             body.update(halves.score_gen3_probes(self.probe_model, read))
 
@@ -113,7 +114,7 @@ class _Probing:
             scorecard.put(labels.TARGETS_BY_NAME[name].family, name, entry)
         pairs, joined = interaction_pairs(self.games, items)
         scorecard.join_rate = joined.join_rate
-        if "interactions" in self.families:
+        if Family.INTERACTIONS in self.families:
             scorecard.put(labels.TARGETS_BY_NAME["fires_pair"].family, "fires_pair",
                           pair_ladder(pairs, probe_model, cache))
         return items

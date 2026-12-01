@@ -5,6 +5,7 @@ from __future__ import annotations
 from effect_knowledge_probes import (
     sweeps,
 )
+from effect_knowledge_probes.vocabulary import Wording
 
 from effects.domain.records import Moment, RecordKind
 from tests.unit.scripts.knowledge_probe_support import probabilities
@@ -58,7 +59,7 @@ class TestActivatedDamageSweep:
         curve = sweeps.run_sweep("activated_damage", probe_model, record,
                                  {"record_id": record.record_id, "entity": creature.id})
         assert len(curve) == 2 * len(sweeps.TOUGHNESS_VALUES)
-        assert {p["wording"] for p in curve} == set(sweeps.WORDINGS)
+        assert {p["wording"] for p in curve} == set(Wording)
         probabilities([p["prediction"] for p in curve] + [p["affected"] for p in curve])
         summary = sweeps.summarize([curve])
         assert [(row["wording"], row["value"]) for row in summary][:2] == [

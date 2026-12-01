@@ -12,19 +12,20 @@ import numpy as np
 
 from effect_knowledge_probes import ladder
 from effect_knowledge_probes.line_labelling import LineLabels
+from effect_knowledge_probes.vocabulary import LineSplit, Rung, Scope
 
 #: Items a ladder needs in one stratum and half.
 MIN_LADDER_ITEMS = 20
 
 
-def line_split(carriers: set[str], held_out_cards: set[str]) -> str:
+def line_split(carriers: set[str], held_out_cards: set[str]) -> LineSplit:
     """``held-out`` when every card printing the text is held out, else ``trained``.
 
     Every game naming a held-out card is kept out of training, so a text printed
     on one held-out card and one trained card was still trained on, through the
     trained card. Only a text no trained card prints was never seen.
     """
-    return "held-out" if carriers and carriers <= held_out_cards else "trained"
+    return LineSplit.HELD_OUT if carriers and carriers <= held_out_cards else LineSplit.TRAINED
 
 
 @dataclass(frozen=True)
@@ -46,7 +47,7 @@ class _Row(NamedTuple):
     e: np.ndarray
     label: float
     weight: float
-    split: str
+    split: LineSplit
 
 
 def _line_rows(spec, line_labels: list[LineLabels], sources: LineSources) -> list[_Row]:
@@ -67,22 +68,21 @@ def _line_rows(spec, line_labels: list[LineLabels], sources: LineSources) -> lis
     return rows
 
 
-def _acting_rungs(result: dict, data: ladder.LadderInput, texts: list[str],
-                  act_mean: dict) -> None:
-    """Add rung 2 (``[ACT]``) and rung 1 over the lines that were seen acting."""
+def _acting_rungs(result: ladder.LadderResult, data: ladder.LadderInput, texts: list[str],
+                  act_mean: dict) -> ladder.LadderResult:
+    """``result`` with rung 2 (``[ACT]``) and rung 1 over the lines that were seen acting."""
     acted = [i for i, t in enumerate(texts) if t in act_mean]
     if len(acted) < MIN_LADDER_ITEMS:
-        return
+        return result
     subset = ladder.LadderInput(
         kind=data.kind, y=data.y[acted], groups=data.groups[acted],
-        features={"1": data.features["1"][acted],
-                  "2": np.stack([act_mean[texts[i]] for i in acted])},
+        features={Rung.E: data.features[Rung.E][acted],
+                  Rung.TRUNK: np.stack([act_mean[texts[i]] for i in acted])},
         weight=data.weight[acted],
     )
-    sub = ladder.run_ladder(subset, rungs=("1", "2"))
-    result["rungs"]["2"] = sub["rungs"]["2"]
-    result["rungs"]["1-acting"] = sub["rungs"]["1"]
-    result["n_acting"] = sub["n"]
+    sub = ladder.run_ladder(subset, rungs=(Rung.E, Rung.TRUNK))
+    return result.with_rungs({Rung.TRUNK: sub.rungs[Rung.TRUNK],
+                              Rung.E_ACTING: sub.rungs[Rung.E]}, n_acting=sub.n)
 
 
 def _stratum_ladder(spec, chosen: list[_Row], e_dim: int, act_mean: dict) -> dict:
@@ -91,22 +91,21 @@ def _stratum_ladder(spec, chosen: list[_Row], e_dim: int, act_mean: dict) -> dic
     data = ladder.LadderInput(
         kind=spec.kind, y=np.array([r.label for r in chosen], dtype=np.float64),
         groups=np.array(texts, dtype=object),
-        features={"1": np.stack([r.e for r in chosen]),
-                  "1w": np.stack([ladder.width_vector(t, e_dim) for t in texts])},
+        features={Rung.E: np.stack([r.e for r in chosen]),
+                  Rung.WIDTH: np.stack([ladder.width_vector(t, e_dim) for t in texts])},
         weight=np.array([r.weight for r in chosen], dtype=np.float64),
     )
-    result = ladder.run_ladder(data, rungs=("1", "1w"))
-    _acting_rungs(result, data, texts, act_mean)
-    return result
+    result = ladder.run_ladder(data, rungs=(Rung.E, Rung.WIDTH))
+    return _acting_rungs(result, data, texts, act_mean).to_json()
 
 
 def _target_ladder(spec, rows: list[_Row], e_dim: int, act_mean: dict) -> dict:
     strata = {}
-    for split in ("held-out", "trained"):
+    for split in LineSplit:
         chosen = [r for r in rows if r.split == split]
         if len(chosen) >= MIN_LADDER_ITEMS:
             strata[split] = _stratum_ladder(spec, chosen, e_dim, act_mean)
-    return {"scope": "line", "kind": spec.kind, "strata": strata}
+    return {"scope": Scope.LINE, "kind": spec.kind, "strata": strata}
 
 
 def line_ladder(line_labels: list[LineLabels], probe_model, targets,
@@ -115,4 +114,4 @@ def line_ladder(line_labels: list[LineLabels], probe_model, targets,
     act_mean = {text: np.mean(rows, axis=0) for text, rows in sources.act_hidden.items()}
     return {spec.name: _target_ladder(spec, _line_rows(spec, line_labels, sources),
                                       probe_model.e_dim, act_mean)
-            for spec in targets if spec.scope == "line"}
+            for spec in targets if spec.scope == Scope.LINE}

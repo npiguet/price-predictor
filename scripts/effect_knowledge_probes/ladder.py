@@ -26,13 +26,14 @@ Nothing here does work at import time.
 
 from __future__ import annotations
 
-import zlib
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
 from effect_knowledge_probes import readout
+from effect_knowledge_probes.common import stable_hash
+from effect_knowledge_probes.vocabulary import PROBE_TYPES, ProbeType, Rung, TargetKind
 from effects.domain.probe_readouts import item_score
 
 # ── constants fixed in code (research.md § Constants fixed in code) ─────
@@ -52,8 +53,7 @@ MLP_EPOCHS = 30
 BOOTSTRAP_RESAMPLES = 1000
 CI_LEVEL = 0.95
 
-PROBED_RUNGS: tuple[str, ...] = ("0", "1", "1w", "1o", "2")
-PROBE_MODELS: tuple[str, ...] = ("linear", "mlp")
+PROBED_RUNGS: tuple[Rung, ...] = (Rung.RAW, Rung.E, Rung.WIDTH, Rung.VALUES, Rung.TRUNK)
 
 
 # ── folds, the width control, scores ────────────────────────────────────
@@ -82,13 +82,8 @@ def width_vector(text: str, width: int, seed: int = SEED) -> np.ndarray:
     target's card instead, so there one acting text can sit on both sides of a
     split and the vector names it, letting a probe learn that text's usual answer.
     """
-    rng = np.random.default_rng([seed, zlib.crc32(text.encode("utf-8"))])
+    rng = np.random.default_rng([seed, stable_hash(text)])
     return rng.standard_normal(width).astype(np.float32)
-
-
-#: An item's score, AUC for a yes/no target and R² for an amount; NaN where
-#: undefined. The package's, so rung 3 scores as the control score does.
-score = item_score
 
 
 #: Standardized features are clipped here, as the embedding probes clip theirs:
@@ -107,7 +102,6 @@ def _standardize(train: np.ndarray, test: np.ndarray) -> tuple[np.ndarray, np.nd
 # ── the two probes ──────────────────────────────────────────────────────
 
 
-
 @dataclass(frozen=True)
 class ProbeProblem:
     """One probe fit's data: features, labels, fold per item, kind and sample weights."""
@@ -115,7 +109,7 @@ class ProbeProblem:
     X: np.ndarray
     y: np.ndarray
     folds: np.ndarray
-    kind: str
+    kind: TargetKind
     weight: np.ndarray | None = None
 
 
@@ -128,7 +122,7 @@ class _Fold:
     ytr: np.ndarray
     weight: np.ndarray | None
     number: int
-    kind: str
+    kind: TargetKind
 
 
 @dataclass(frozen=True)
@@ -153,7 +147,7 @@ def _out_of_fold(problem: ProbeProblem, fit) -> np.ndarray:
 
 def _single_class_rate(fold: _Fold) -> float | None:
     """The base rate of a yes/no training fold holding one class, else None."""
-    if fold.kind != "binary" or len(np.unique(fold.ytr)) >= 2:
+    if fold.kind != TargetKind.BINARY or len(np.unique(fold.ytr)) >= 2:
         return None
     return float(fold.ytr.mean()) if len(fold.ytr) else 0.5
 
@@ -164,7 +158,7 @@ def _linear_fit(fold: _Fold):
     constant = _single_class_rate(fold)
     if constant is not None:
         return constant
-    if fold.kind == "binary":
+    if fold.kind == TargetKind.BINARY:
         model = LogisticRegression(C=LINEAR_C, max_iter=1000)
         model.fit(fold.Xtr, fold.ytr, sample_weight=fold.weight)
         return model.decision_function(fold.Xte)
@@ -175,16 +169,15 @@ def _linear_fit(fold: _Fold):
 def linear_oof(problem: ProbeProblem) -> np.ndarray:
     """Out-of-fold predictions of the linear probe, features standardized per fold.
 
-
     Logistic regression (L2, C = 1) for a yes/no target, ridge (α = 1) for an
     amount. A training fold holding one class predicts that class's base rate.
     """
     return _out_of_fold(problem, _linear_fit)
 
 
-def _target_scale(kind: str, ytr: np.ndarray) -> tuple[float, float]:
+def _target_scale(kind: TargetKind, ytr: np.ndarray) -> tuple[float, float]:
     """The mean and spread an amount is trained in; a yes/no target is not scaled."""
-    if kind == "binary":
+    if kind == TargetKind.BINARY:
         return 0.0, 1.0
     return ytr.mean(), ytr.std() or 1.0
 
@@ -192,7 +185,7 @@ def _target_scale(kind: str, ytr: np.ndarray) -> tuple[float, float]:
 class _Trainer:
     """One MLP and its optimizer, trained on one fold's tensors."""
 
-    def __init__(self, model, tensors, kind: str) -> None:
+    def __init__(self, model, tensors, kind: TargetKind) -> None:
         import torch
 
         self.model = model
@@ -213,7 +206,7 @@ class _Trainer:
     def _loss(self, logits, index):
         from torch import nn
 
-        if self.kind == "binary":
+        if self.kind == TargetKind.BINARY:
             return nn.functional.binary_cross_entropy_with_logits(
                 logits, self.yt[index], weight=self.wt[index])
         return (self.wt[index] * (logits - self.yt[index]) ** 2).mean()
@@ -279,12 +272,11 @@ class _MlpFit:
         with torch.no_grad():
             pred = model(self._tensor(fold.Xte))
         prediction = pred.squeeze(-1).cpu().numpy() * scale[1] + scale[0]
-        return prediction if fold.kind == "binary" else _clip_to_training(prediction, ytr)
+        return prediction if fold.kind == TargetKind.BINARY else _clip_to_training(prediction, ytr)
 
 
 def mlp_oof(problem: ProbeProblem, options: MlpOptions = MlpOptions()) -> np.ndarray:
     """Out-of-fold predictions of the MLP probe.
-
 
     Two hidden layers of ``hidden`` units with ReLU, AdamW at a fixed learning
     rate and weight decay, fixed batch and epoch counts. Tests pass a small
@@ -293,10 +285,11 @@ def mlp_oof(problem: ProbeProblem, options: MlpOptions = MlpOptions()) -> np.nda
     return _out_of_fold(problem, _MlpFit(options))
 
 
-def probe(problem: ProbeProblem, probe_type: str = "linear",
-          mlp_options: MlpOptions = MlpOptions()) -> np.ndarray:
-    """The linear or the MLP probe on ``problem``; ``mlp_options`` go to the MLP only."""
-    if probe_type == "linear":
+def probe_oof(problem: ProbeProblem, probe_type: ProbeType = ProbeType.LINEAR,
+              mlp_options: MlpOptions = MlpOptions()) -> np.ndarray:
+    """The linear or the MLP probe's out-of-fold predictions on ``problem``;
+    ``mlp_options`` go to the MLP only."""
+    if probe_type == ProbeType.LINEAR:
         return linear_oof(problem)
     return mlp_oof(problem, mlp_options)
 
@@ -333,7 +326,7 @@ class BootstrapColumns:
     rung 1's out-of-fold predictions, rung 3's prediction, each item's group and
     the sample weights. :meth:`share_at` reads the share on a resample."""
 
-    kind: str
+    kind: TargetKind
     y: np.ndarray
     oof0: np.ndarray
     oof1: np.ndarray
@@ -344,9 +337,9 @@ class BootstrapColumns:
     def share_at(self, index: np.ndarray) -> float | None:
         w = None if self.weight is None else self.weight[index]
         y = self.y[index]
-        return share(score(self.kind, y, self.oof0[index], w),
-                     score(self.kind, y, self.oof1[index], w),
-                     score(self.kind, y, self.pred3[index], w))
+        return share(item_score(self.kind, y, self.oof0[index], w),
+                     item_score(self.kind, y, self.oof1[index], w),
+                     item_score(self.kind, y, self.pred3[index], w))
 
 
 def _resampled_shares(sample: BootstrapColumns, options: BootstrapOptions) -> list[float]:
@@ -387,10 +380,10 @@ def bootstrap_share(columns: BootstrapColumns,
 class LadderInput:
     """One target's items in one stratum: features per rung and the labels."""
 
-    kind: str
+    kind: TargetKind
     y: np.ndarray
     groups: np.ndarray
-    features: dict[str, np.ndarray]
+    features: dict[Rung, np.ndarray]
     rung3: np.ndarray | None = None
     weight: np.ndarray | None = None
     #: Per-layer trunk outputs, when ``--per-layer`` asked for them.
@@ -408,12 +401,12 @@ class _Fitter:
     def predictions(self, X: np.ndarray) -> dict[str, np.ndarray]:
         data = self.data
         problem = ProbeProblem(X, data.y, self.folds, data.kind, data.weight)
-        return {probe_type: probe(problem, probe_type, self.mlp_options)
-                for probe_type in PROBE_MODELS}
+        return {probe_type: probe_oof(problem, probe_type, self.mlp_options)
+                for probe_type in PROBE_TYPES}
 
     def scores(self, predictions: dict[str, np.ndarray]) -> dict[str, float]:
         data = self.data
-        return {probe_type: score(data.kind, data.y, prediction, data.weight)
+        return {probe_type: item_score(data.kind, data.y, prediction, data.weight)
                 for probe_type, prediction in predictions.items()}
 
 
@@ -434,15 +427,15 @@ def _share_entry(data: LadderInput, scores: tuple, oofs: tuple, bootstrap: int) 
     return {"value": value, "ci": list(ci) if ci else None}
 
 
-def _shares(data: LadderInput, result: dict, oof: dict, bootstrap: int) -> dict:
+def _shares(data: LadderInput, rungs: dict, oof: dict, bootstrap: int) -> dict:
     """Each probe type's share, pairing rungs 0 and 1 of that type with rung 3."""
-    rung3 = result["rungs"]["3"]["model"]
+    if Rung.RAW not in oof or Rung.E not in oof:
+        return {}
+    rung3 = rungs[Rung.HEAD][HEAD_SCORE]
     shares = {}
-    for probe_type in PROBE_MODELS:
-        if "0" not in oof or "1" not in oof:
-            continue
-        scores = (result["rungs"]["0"][probe_type], result["rungs"]["1"][probe_type], rung3)
-        oofs = (oof["0"][probe_type], oof["1"][probe_type])
+    for probe_type in PROBE_TYPES:
+        scores = (rungs[Rung.RAW][probe_type], rungs[Rung.E][probe_type], rung3)
+        oofs = (oof[Rung.RAW][probe_type], oof[Rung.E][probe_type])
         shares[probe_type] = _share_entry(data, scores, oofs, bootstrap)
     return shares
 
@@ -452,9 +445,49 @@ def _per_layer(data: LadderInput, fitter: _Fitter) -> list[dict]:
             for depth, X in enumerate(data.layers)]
 
 
+#: Rung 3's one score, the model's own, under this name beside the probe types'.
+HEAD_SCORE = "model"
+
+
+@dataclass(frozen=True)
+class LadderResult:
+    """One ladder's scores: ``rungs`` maps each rung to its scores by probe type
+    (rung 3's by :data:`HEAD_SCORE`), ``share`` each probe type's share of the
+    gap closed by ``e`` (None where no type has one). A line ladder adds rung 2
+    over the lines seen acting (``n_acting``), the pair ladder its ``grouping``."""
+
+    n: int
+    rungs: dict[Rung, dict[str, float]]
+    share: dict | None = None
+    per_layer: list[dict] | None = None
+    n_acting: int | None = None
+    grouping: str | None = None
+
+    def to_json(self) -> dict:
+        """The result as the scorecard files it, optional members only when set."""
+        out = {"n": self.n, "rungs": self.rungs, "share": self.share}
+        for name in ("per_layer", "n_acting", "grouping"):
+            value = getattr(self, name)
+            if value is not None:
+                out[name] = value
+        return out
+
+    def with_rungs(self, rungs: dict, **changes) -> LadderResult:
+        """This result with ``rungs`` added to its own, and ``changes`` made."""
+        return replace(self, rungs={**self.rungs, **rungs}, **changes)
+
+
+def _head_rungs(data: LadderInput, rungs: dict, oof: dict, bootstrap: int):
+    """``(rungs, share)``: rung 3's score added, and the shares where any is defined."""
+    rungs = {**rungs, Rung.HEAD: {HEAD_SCORE: item_score(data.kind, data.y, data.rung3,
+                                                       data.weight)}}
+    shares = _shares(data, rungs, oof, bootstrap)
+    return rungs, (shares if any(v is not None for v in shares.values()) else None)
+
+
 def run_ladder(data: LadderInput, *, rungs=PROBED_RUNGS,
                mlp_options: MlpOptions = MlpOptions(),
-               bootstrap: int = BOOTSTRAP_RESAMPLES) -> dict:
+               bootstrap: int = BOOTSTRAP_RESAMPLES) -> LadderResult:
     """Every probed rung's two scores, rung 3's, and each probe type's share.
 
     The share pairs rung 0 and rung 1 of the **same** probe type with rung 3;
@@ -463,16 +496,12 @@ def run_ladder(data: LadderInput, *, rungs=PROBED_RUNGS,
     fitter = _Fitter(data, mlp_options)
     oof = {rung: fitter.predictions(data.features[rung])
            for rung in rungs if rung in data.features}
-    result: dict = {"n": int(len(data.y)), "rungs": {}, "share": None}
-    result["rungs"] = {rung: fitter.scores(predictions) for rung, predictions in oof.items()}
+    scored = {rung: fitter.scores(predictions) for rung, predictions in oof.items()}
+    share = None
     if data.rung3 is not None:
-        result["rungs"]["3"] = {"model": score(data.kind, data.y, data.rung3, data.weight)}
-        shares = _shares(data, result, oof, bootstrap)
-        if any(v is not None for v in shares.values()):
-            result["share"] = shares
-    if data.layers:
-        result["per_layer"] = _per_layer(data, fitter)
-    return result
+        scored, share = _head_rungs(data, scored, oof, bootstrap)
+    return LadderResult(n=int(len(data.y)), rungs=scored, share=share,
+                        per_layer=_per_layer(data, fitter) if data.layers else None)
 
 
 # ── rung features from one forward pass ─────────────────────────────────

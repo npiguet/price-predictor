@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from effect_knowledge_probes import (
-    labels,
-    ladder,
-)
+from effect_knowledge_probes import labels, ladder
+from effect_knowledge_probes.vocabulary import TargetKind
+
+from effects.domain.probe_readouts import item_score
 
 # ── the share and its minimum gap ───────────────────────────────────────
 
@@ -34,8 +34,9 @@ class TestShare:
         oof0 = rng.normal(size=n)
         oof1 = y + rng.normal(scale=1.0, size=n)
         pred3 = y + rng.normal(scale=0.5, size=n)
-        point = ladder.share(ladder.score("binary", y, oof0), ladder.score("binary", y, oof1),
-                             ladder.score("binary", y, pred3))
+        binary = TargetKind.BINARY
+        point = ladder.share(item_score(binary, y, oof0), item_score(binary, y, oof1),
+                             item_score(binary, y, pred3))
         low, high = ladder.bootstrap_share(
             ladder.BootstrapColumns("binary", y, oof0, oof1, pred3, groups),
             ladder.BootstrapOptions(resamples=200))
@@ -55,9 +56,9 @@ class TestShare:
         result = ladder.run_ladder(data, rungs=("0", "1"),
                                    mlp_options=ladder.MlpOptions(hidden=8, epochs=3, device="cpu"),
                                    bootstrap=50)
-        assert set(result["rungs"]) == {"0", "1", "3"}
-        assert set(result["share"]) == {"linear", "mlp"}
-        assert 0.0 < result["share"]["linear"]["value"] < 1.5
+        assert set(result.rungs) == {"0", "1", "3"}
+        assert set(result.share) == {"linear", "mlp"}
+        assert 0.0 < result.share["linear"]["value"] < 1.5
 
     def test_no_share_is_reported_when_the_model_knows_nothing_more(self):
         rng = np.random.default_rng(2)
@@ -75,7 +76,7 @@ class TestShare:
                                    mlp_options=ladder.MlpOptions(
                                        hidden=16, epochs=150, device="cpu"),
                                    bootstrap=0)
-        assert result["share"] is None
+        assert result.share is None
 
 
 # ── folds ───────────────────────────────────────────────────────────────
@@ -124,8 +125,8 @@ class TestProbes:
         mlp = ladder.mlp_oof(ladder.ProbeProblem(X, y, folds, "binary"),
                              ladder.MlpOptions(hidden=32, epochs=60, device="cpu"))
         linear = ladder.linear_oof(ladder.ProbeProblem(X, y, folds, "binary"))
-        assert ladder.score("binary", y, mlp) > 0.8
-        assert ladder.score("binary", y, linear) < 0.65
+        assert item_score(TargetKind.BINARY, y, mlp) > 0.8
+        assert item_score(TargetKind.BINARY, y, linear) < 0.65
 
     def test_an_mlp_amount_stays_within_a_span_of_the_training_range(self):
         rng = np.random.default_rng(5)
@@ -145,4 +146,4 @@ class TestProbes:
         y = 2 * X[:, 0] + rng.normal(scale=0.1, size=300)
         folds = ladder.fold_assignment([str(i) for i in range(300)])
         prediction = ladder.linear_oof(ladder.ProbeProblem(X, y, folds, "amount"))
-        assert ladder.score("amount", y, prediction) > 0.95
+        assert item_score(TargetKind.AMOUNT, y, prediction) > 0.95

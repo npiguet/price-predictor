@@ -16,6 +16,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from effect_knowledge_probes import common, labels
+from effect_knowledge_probes.vocabulary import Half
 
 
 @dataclass
@@ -37,7 +38,7 @@ class ProbeItems:
         for record in records:
             for item in labels.record_items(record, self.sidecars, joined, self.acting_text):
                 spec = labels.TARGETS_BY_NAME[item.target]
-                if spec.scope not in ("act", "entity"):
+                if not spec.scope.board_dependent:
                     continue
                 yield ProbeItem(item.target, spec.kind, item.record_id, item.entity,
                                 float(item.label))
@@ -45,7 +46,7 @@ class ProbeItems:
 
 #: The halves a grid script reads by default: a selected checkpoint is
 #: reported on the half selection never read (FR-070).
-REPORTING = ("reporting",)
+REPORTING = (Half.REPORTING,)
 
 
 def frozen_grid_records(context, prefix: str, *, reports_dir, halves: Sequence[str] = REPORTING,

@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import numpy as np
 from effect_knowledge_probes import common, ladder
+from effect_knowledge_probes.line_labelling import InteractionPair
 from effect_knowledge_probes.line_ladders import MIN_LADDER_ITEMS
 from effect_knowledge_probes.pair_ladders import pair_ladder
 
@@ -29,11 +30,11 @@ def test_a_pair_keyed_by_a_built_key_of_a_one_line_keyword_is_kept_with_its_line
 
     def keep(data, rungs):
         seen.append(data)
-        return {"rungs": {}, "n": len(data.y)}
+        return ladder.LadderResult(n=len(data.y), rungs={})
 
     monkeypatch.setattr(ladder, "run_ladder", keep)
     for item in items:
         item.e = np.zeros(4, dtype=np.float32)
-    pairs = [{"a": built, "b": KEYWORD, "label": i % 2} for i in range(MIN_LADDER_ITEMS)]
+    pairs = [InteractionPair(built, KEYWORD, i % 2, "join") for i in range(MIN_LADDER_ITEMS)]
     out = pair_ladder(pairs, SimpleNamespace(e_dim=4), (items, acting_text))
     assert out["strata"]["all"]["n"] == MIN_LADDER_ITEMS

@@ -11,7 +11,9 @@ from pathlib import Path
 from _lib.markdown import md_table
 
 from effect_knowledge_probes import ablation, board_table, common
+from effect_knowledge_probes.ladder import HEAD_SCORE
 from effect_knowledge_probes.scorecard import Scorecard
+from effect_knowledge_probes.vocabulary import ProbeType
 
 fmt = common.fmt
 
@@ -84,8 +86,8 @@ def _share_row(target: str, stratum: str, probe_type: str, value: dict) -> list:
 
 def _stratum_rows(target: str, stratum: str, result: dict) -> tuple[list, list]:
     """One target's rung rows and share-of-gap rows in one stratum."""
-    rungs = [[target, stratum, result["n"], rung, fmt(scores.get("linear")),
-              fmt(scores.get("mlp")), fmt(scores.get("model"))]
+    rungs = [[target, stratum, result["n"], rung, fmt(scores.get(ProbeType.LINEAR)),
+              fmt(scores.get(ProbeType.MLP)), fmt(scores.get(HEAD_SCORE))]
              for rung, scores in result["rungs"].items()]
     shares = [_share_row(target, stratum, probe_type, value)
               for probe_type, value in (result.get("share") or {}).items() if value]

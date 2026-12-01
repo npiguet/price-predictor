@@ -57,6 +57,8 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from effect_knowledge_probes import common, readout, record_walk  # noqa: E402
+from effect_knowledge_probes.record_kinds import is_acting_effect_half  # noqa: E402
+from effect_knowledge_probes.vocabulary import ConditionSubset, Edit  # noqa: E402
 from effects.domain.board_edits import BoardEdit  # noqa: E402
 from effects.domain.rule_outcomes import (  # noqa: E402
     MAIN_PHASES,
@@ -66,12 +68,7 @@ from effects.domain.rule_outcomes import (  # noqa: E402
 )
 from effects.domain.script_text import params, root, segments  # noqa: E402
 
-SUBSETS: tuple[str, ...] = ("restriction", "casting-speed", "split-second", "static", "clause")
-AS_COLLECTED = "as collected"
-WHOSE_TURN = "whose turn"
-PHASE = "phase"
-SPLIT_SECOND_ADDED = "split second added"
-SPLIT_SECOND_REMOVED = "split second removed"
+SUBSETS: tuple[ConditionSubset, ...] = tuple(ConditionSubset)
 #: The steps a phase edit moves a record to: none needs a combat on the board.
 _QUIET_PHASES: tuple[str, ...] = ("upkeep", "draw", "main1", "combat_begin", "main2",
                                   "end_of_turn")
@@ -87,9 +84,9 @@ class ConditionItem:
     through ``readout`` at ``entity`` (None for a verdict), and the rule's
     answer for it."""
 
-    subset: str
+    subset: ConditionSubset
     record_id: str
-    edit: str
+    edit: Edit
     record: object
     readout: str
     entity: str | None
@@ -258,17 +255,21 @@ def _static_held(record, entity, line, lines) -> bool | None:
                         TurnFacts.of(record, entity.controller))
 
 
-def _edits(record, lines, named_phases) -> list[tuple[str, object]]:
-    """The record as collected, on the other player's turn, and in a step on
-    the other side of ``named_phases`` (when one exists), statics resynced."""
-    out = [(AS_COLLECTED, record)]
+def _edits(record, lines, moved) -> list[tuple[Edit, object]]:
+    """The record as collected, on the other player's turn, and ``moved`` to
+    another step (when it was), statics resynced."""
+    out = [(Edit.AS_COLLECTED, record)]
     handed = turn_handed_over(record)
     if handed is not None:
-        out.append((WHOSE_TURN, resync_statics(handed, lines)))
-    moved = phase_moved(record, named_phases) if named_phases is not None else None
+        out.append((Edit.WHOSE_TURN, resync_statics(handed, lines)))
     if moved is not None:
-        out.append((PHASE, resync_statics(moved, lines)))
+        out.append((Edit.PHASE, resync_statics(moved, lines)))
     return out
+
+
+def _phase_edits(record, lines, named_phases) -> list[tuple[Edit, object]]:
+    """:func:`_edits` with the step moved to the other side of ``named_phases``."""
+    return _edits(record, lines, phase_moved(record, named_phases))
 
 
 # ── which records qualify ───────────────────────────────────────────────
@@ -310,9 +311,9 @@ def restriction_items(record, lines) -> list[ConditionItem]:
     checks, named = _restriction_checks(found, record.actor_player)
     if not checks or not _agrees_with_forge(record, candidate, checks):
         return []
-    return [ConditionItem("restriction", record.record_id, edit, edited,
+    return [ConditionItem(ConditionSubset.RESTRICTION, record.record_id, edit, edited,
                           f"failed_{check}", None, not holds(edited))
-            for edit, edited in _edits(record, lines, named)
+            for edit, edited in _phase_edits(record, lines, named)
             for check, holds in checks.items()]
 
 
@@ -381,16 +382,9 @@ def casting_speed_items(record, lines, keywords_of) -> list[ConditionItem]:
 
     if fails(record) != ("casting_speed" in _failed(candidate)):
         return []
-    items = []
-    edits = [(AS_COLLECTED, record)]
-    handed = turn_handed_over(record)
-    if handed is not None:
-        edits.append((WHOSE_TURN, resync_statics(handed, lines)))
-    edits.append((PHASE, resync_statics(casting_speed_moved(record), lines)))
-    for edit, edited in edits:
-        items.append(ConditionItem("casting-speed", record.record_id, edit, edited,
-                                   "failed_casting_speed", None, fails(edited)))
-    return items
+    return [ConditionItem(ConditionSubset.CASTING_SPEED, record.record_id, edit, edited,
+                          "failed_casting_speed", None, fails(edited))
+            for edit, edited in _edits(record, lines, casting_speed_moved(record))]
 
 
 def _stack(record) -> list:
@@ -435,12 +429,12 @@ def split_second_items(record) -> list[ConditionItem]:
 
     if forbids(record) != ("split_second" in _failed(candidate)):
         return []
-    edits = [(AS_COLLECTED, record),
-             (SPLIT_SECOND_ADDED, BoardEdit(record).grant_keyword(
+    edits = [(Edit.AS_COLLECTED, record),
+             (Edit.SPLIT_SECOND_ADDED, BoardEdit(record).grant_keyword(
                  stack[0].id, "split_second").record)]
     if forbids(record):
-        edits.append((SPLIT_SECOND_REMOVED, _split_second_taken_away(record, stack)))
-    return [ConditionItem("split-second", record.record_id, edit, edited,
+        edits.append((Edit.SPLIT_SECOND_REMOVED, _split_second_taken_away(record, stack)))
+    return [ConditionItem(ConditionSubset.SPLIT_SECOND, record.record_id, edit, edited,
                           "failed_split_second", None, forbids(edited))
             for edit, edited in edits]
 
@@ -464,10 +458,11 @@ def static_items(record, lines) -> list[ConditionItem]:
     if readings is None:
         return []
     items = []
-    for edit, edited in _edits(record, lines, named):
+    for edit, edited in _phase_edits(record, lines, named):
         holds = static_holds(static.found, TurnFacts.of(edited, static.host.controller))
         if holds is not None:
-            items += [ConditionItem("static", record.record_id, edit, edited, target,
+            items += [ConditionItem(ConditionSubset.STATIC, record.record_id, edit, edited,
+                                    target,
                                     entity, holds == when_held)
                       for target, entity, when_held in readings]
     return items
@@ -563,14 +558,12 @@ def clause_items(record, lines) -> list[ConditionItem]:
 def _clause_payload(record):
     """The payload of a resolution as collected whose conditional clauses
     resolved, with an acting ability; else None."""
-    from effects.domain.records import Moment, RecordKind, ResolutionPayload
+    from effects.domain.records import ResolutionPayload
 
     payload = record.payload
-    if record.kind is not RecordKind.RESOLUTION or record.moment is not Moment.RESOLUTION:
+    if not is_acting_effect_half(record) or record.fork:
         return None
-    if record.fork or not isinstance(payload, ResolutionPayload):
-        return None
-    if not payload.conditions_met or not record.ability:
+    if not isinstance(payload, ResolutionPayload) or not payload.conditions_met:
         return None
     return payload
 
@@ -622,10 +615,10 @@ def _clause_entry_items(record, lines, chain: list[str], entry) -> list[Conditio
         return None
     named = forge_phases(found.get("ConditionPhases"))
     items = []
-    for edit, edited in _edits(record, lines, named):
+    for edit, edited in _phase_edits(record, lines, named):
         holds = bool(clause_holds(found, TurnFacts.of(edited, holder)))
-        items += [ConditionItem("clause", record.record_id, edit, edited, "affected", entity,
-                                holds)
+        items += [ConditionItem(ConditionSubset.CLAUSE, record.record_id, edit, edited,
+                                "affected", entity, holds)
                   for entity in own]
     return items
 

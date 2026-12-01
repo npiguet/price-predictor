@@ -31,12 +31,18 @@ if __package__ in (None, ""):
 from _lib.markdown import md_table, utf8_console  # noqa: E402
 
 from effect_knowledge_probes.common import fmt  # noqa: E402
+from effect_knowledge_probes.ladder import HEAD_SCORE  # noqa: E402
 from effect_knowledge_probes.scorecard import Scorecard  # noqa: E402
+from effect_knowledge_probes.vocabulary import (  # noqa: E402
+    PROBE_TYPES,
+    Rung,
+    Scope,
+    TargetKind,
+)
 from price_predictor.infrastructure.run_manifest import ScriptRun, run_script  # noqa: E402
 
-PROBE_MODELS = ("linear", "mlp")
 #: The score each target kind is read by, which names its ranking.
-METRICS = {"binary": "AUC", "amount": "R²"}
+METRICS = {TargetKind.BINARY: "AUC", TargetKind.AMOUNT: "R²"}
 
 
 def load(paths: list[Path]) -> list[Scorecard]:
@@ -68,7 +74,7 @@ def _cells(card: Scorecard):
 
 
 def _board_dependent(entry: dict, kind: str) -> bool:
-    return entry.get("scope") in ("act", "entity") and entry.get("kind") == kind
+    return entry.get("scope") in (Scope.ACT, Scope.ENTITY) and entry.get("kind") == kind
 
 
 def _comparable(one, width) -> bool:
@@ -81,8 +87,8 @@ def _stratum_gains(entry: dict, probe_type: str):
     """Rung 1 − rung 1w of each stratum of ``entry`` where both are real numbers."""
     for result in entry.get("strata", {}).values():
         rungs = result.get("rungs", {})
-        one = rungs.get("1", {}).get(probe_type)
-        width = rungs.get("1w", {}).get(probe_type)
+        one = rungs.get(Rung.E, {}).get(probe_type)
+        width = rungs.get(Rung.WIDTH, {}).get(probe_type)
         if _comparable(one, width):
             yield one - width
 
@@ -104,7 +110,7 @@ def ranking(cards: list[Scorecard]) -> dict[str, list[tuple[str, float]]]:
     """Per probe type and score (``mlp AUC``, ``linear R²``), the checkpoints
     from largest width gain to smallest."""
     out = {}
-    for probe_type in PROBE_MODELS:
+    for probe_type in PROBE_TYPES:
         for kind, metric in METRICS.items():
             scored = [(card.checkpoint or f"#{i}", width_gain(card, probe_type, kind))
                       for i, card in enumerate(cards)]
@@ -184,12 +190,12 @@ def _gather_tables(cards: list[Scorecard]) -> dict[str, dict[tuple, dict[int, fl
 
 def _family_lines(family: str, table: dict, names: list[str], n_cards: int) -> list[str]:
     header = ["target", "stratum", "rung"] + [
-        f"{name} {probe_type}" for name in names for probe_type in (*PROBE_MODELS, "model")
+        f"{name} {probe_type}" for name in names for probe_type in (*PROBE_TYPES, HEAD_SCORE)
     ]
     rows = [[target, stratum, rung] + [
                 fmt(values.get((column, probe_type)))
                 for column in range(n_cards)
-                for probe_type in (*PROBE_MODELS, "model")]
+                for probe_type in (*PROBE_TYPES, HEAD_SCORE)]
             for (target, stratum, rung), values in sorted(table.items())]
     return [f"## {family}", "", md_table(header, rows, "lll" + "r" * (len(header) - 3)), ""]
 

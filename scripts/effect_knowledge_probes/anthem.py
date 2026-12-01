@@ -29,18 +29,18 @@ from __future__ import annotations
 import sys
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import NamedTuple
 
 if __package__ in (None, ""):
     # Run by path: put scripts/ on the path so the suite imports as a package.
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from effect_knowledge_probes import common, readout, record_walk  # noqa: E402
+from effect_knowledge_probes.record_kinds import is_effect_half  # noqa: E402
+from effect_knowledge_probes.vocabulary import Edit  # noqa: E402
 from effects.domain.board_edits import BoardEdit  # noqa: E402
 from effects.domain.rule_outcomes import damage_lethal  # noqa: E402
 from effects.domain.script_text import params, root  # noqa: E402
-
-AS_COLLECTED = "as collected"
-DESTROYED = "anthem destroyed"
 
 
 @dataclass(frozen=True, slots=True)
@@ -140,13 +140,11 @@ def destroyed(record, anthem: Anthem):
 
 def _effect_half_or_combat(record) -> bool:
     """A non-fork, non-interventional resolution's effect half or combat damage step."""
-    from effects.domain.records import Moment, RecordKind
+    from effects.domain.records import RecordKind
 
     if record.fork or record.interventional:
         return False
-    if record.kind is RecordKind.COMBAT:
-        return True
-    return record.kind is RecordKind.RESOLUTION and record.moment is Moment.RESOLUTION
+    return record.kind is RecordKind.COMBAT or is_effect_half(record)
 
 
 def _kept_alive(record, anthem: Anthem) -> list[str]:
@@ -183,12 +181,21 @@ def chosen(record, lines):
     return None
 
 
-def items(record, anthem: Anthem) -> list[tuple[str, object, str, bool]]:
-    """``(edit, record, creature, rule says it dies)`` for every creature the
-    anthem reached, as collected and with the anthem destroyed."""
+class AnthemItem(NamedTuple):
+    """One creature an anthem reached, on the board as collected or with the
+    anthem destroyed, and whether the rule says it dies there."""
+
+    edit: Edit
+    record: object
+    creature: str
+    dies: bool
+
+
+def items(record, anthem: Anthem) -> list[AnthemItem]:
+    """Every creature the anthem reached, as collected and with the anthem destroyed."""
     edited = destroyed(record, anthem)
-    return [*((AS_COLLECTED, record, e, False) for e in anthem.affected),
-            *((DESTROYED, edited, e, dies_without(record, anthem, e))
+    return [*(AnthemItem(Edit.AS_COLLECTED, record, e, False) for e in anthem.affected),
+            *(AnthemItem(Edit.ANTHEM_DESTROYED, edited, e, dies_without(record, anthem, e))
               for e in anthem.affected)]
 
 
@@ -199,8 +206,8 @@ def predict_items(probe_model, rows, *, chunk: int = 32) -> list[float]:
     out: list[float] = []
     for start in range(0, len(rows), chunk):
         part = rows[start : start + chunk]
-        out += common.predict(probe_model, [row[1] for row in part],
-                              readout.at_cards("dies", [row[2] for row in part]))
+        out += common.predict(probe_model, [row.record for row in part],
+                              readout.at_cards("dies", [row.creature for row in part]))
     return out
 
 
@@ -209,19 +216,20 @@ def score(rows, predictions) -> dict:
     as collected and after the edit, where the rule kills and where it spares."""
     import numpy as np
 
-    labels = [row[3] for row in rows]
+    labels = [row.dies for row in rows]
 
     def mean(keep) -> float | None:
         values = [p for row, p in zip(rows, predictions) if keep(row)]
         return float(np.mean(values)) if values else None
 
     return {
-        "creatures": sum(1 for row in rows if row[0] == AS_COLLECTED),
+        "creatures": sum(1 for row in rows if row.edit == Edit.AS_COLLECTED),
         "auc": float(common.auc(labels, list(predictions))) if rows else float("nan"),
-        "as_collected": mean(lambda row: row[0] == AS_COLLECTED),
-        "destroyed_dies": mean(lambda row: row[0] == DESTROYED and row[3]),
-        "destroyed_survives": mean(lambda row: row[0] == DESTROYED and not row[3]),
-        "rule_dies": sum(1 for row in rows if row[0] == DESTROYED and row[3]),
+        "as_collected": mean(lambda row: row.edit == Edit.AS_COLLECTED),
+        "destroyed_dies": mean(lambda row: row.edit == Edit.ANTHEM_DESTROYED and row.dies),
+        "destroyed_survives": mean(
+            lambda row: row.edit == Edit.ANTHEM_DESTROYED and not row.dies),
+        "rule_dies": sum(1 for row in rows if row.edit == Edit.ANTHEM_DESTROYED and row.dies),
     }
 
 
@@ -244,7 +252,7 @@ def main() -> None:
         context.validation_shards(args.shards), lambda record: chosen(record, sidecars),
         args.records, per_game=args.per_game)
     rows = [row for record, anthem in found for row in items(record, anthem)]
-    probe_model = context.model([row[1] for row in rows])
+    probe_model = context.model([row.record for row in rows])
     common.heading(args, context, f"{len(found)} validation boards with an anthem keeping "
                    "a damaged creature alive")
     report(score(rows, predict_items(probe_model, rows)), len(found))

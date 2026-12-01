@@ -53,6 +53,7 @@ from _lib.markdown import print_table  # noqa: E402
 
 from effect_knowledge_probes import common, record_walk, sweeps  # noqa: E402
 from effect_knowledge_probes.common import auc  # noqa: E402
+from effect_knowledge_probes.record_kinds import is_acting_effect_half  # noqa: E402
 from effects.domain.script_text import api_of, params, segments  # noqa: E402
 
 ZONE_APIS = frozenset({
@@ -91,15 +92,22 @@ def retargeted(record, old: str, new: str):
 
 def _is_plain_resolution(record) -> bool:
     """Whether ``record`` is a real (unforked) resolution that names an ability."""
-    from effects.domain.records import Moment, RecordKind
-
-    if record.kind is not RecordKind.RESOLUTION or record.moment is not Moment.RESOLUTION:
-        return False
-    return not record.fork and bool(record.ability)
+    return is_acting_effect_half(record) and not record.fork
 
 
-def chosen_record(record, sidecars):
-    """``(record, apis, script text, targets)`` for a qualifying resolution, or None."""
+@dataclass(frozen=True)
+class ZoneResolution:
+    """A qualifying resolution: the zone-moving APIs its acting chain names, its
+    script text and what ``derive_targets`` says each entity took."""
+
+    record: object
+    apis: set[str]
+    text: str | None
+    targets: dict
+
+
+def chosen_record(record, sidecars) -> ZoneResolution | None:
+    """The qualifying resolution ``record`` is, or None."""
     from effects.domain.effect_targets import derive_targets
 
     if not _is_plain_resolution(record):
@@ -109,7 +117,7 @@ def chosen_record(record, sidecars):
     apis = chain_apis(text) & ZONE_APIS
     if not apis:
         return None
-    return record, apis, text, derive_targets(record)
+    return ZoneResolution(record, apis, text, derive_targets(record))
 
 
 # ── reading the model ───────────────────────────────────────────────────
@@ -123,15 +131,16 @@ def _read(outputs, surface, row) -> dict:
     ``stayed``-or-unaffected mass is ``1 - sum`` of the moved outcomes.
     """
     from effects.domain.head_decoding import HeadReading
+    from effects.domain.input_layout import SlotKind
 
     players, cards = {}, {}
     for index, slot in enumerate(surface.slots):
         reading = HeadReading(outputs[row, index])
-        if slot.kind.name == "PLAYER":
+        if slot.kind is SlotKind.PLAYER:
             players[slot.player_id] = {
                 field: float(reading.expected(field)) for field in COUNT_FIELDS.values()
             }
-        elif slot.kind.name == "CARD" and slot.entity_id is not None:
+        elif slot.kind is SlotKind.CARD and slot.entity_id is not None:
             cards[slot.entity_id] = reading.zone_probabilities().cpu().numpy()
     return {"players": players, "cards": cards}
 
@@ -201,8 +210,8 @@ def report_counts(chosen, readings) -> None:
     table = []
     for api, field in COUNT_FIELDS.items():
         tally = CountTally(api, field)
-        for (record, apis, _, targets), reading in zip(chosen, readings):
-            tally.add(record, apis, targets, reading)
+        for found, reading in zip(chosen, readings):
+            tally.add(found.record, found.apis, found.targets, reading)
         table.append(tally.row())
     print("\ncard counts at each player: every player slot of every chosen record")
     print_table(["field", "player items", "affected", "AUC", "records naming the API",
@@ -277,8 +286,8 @@ class ZoneTally:
 
 def report_zones(chosen, readings) -> None:
     tally = ZoneTally()
-    for (record, _, _, targets), reading in zip(chosen, readings):
-        tally.add(record, targets, reading)
+    for found, reading in zip(chosen, readings):
+        tally.add(found.record, found.targets, reading)
     tally.print_moved()
     tally.print_destinations()
 
@@ -325,10 +334,10 @@ def _one_literal_count(api, apis, text) -> bool:
 
 def _amount_curves(count: CountApi, chosen, probe_model, per_sweep: int) -> list:
     rows = []
-    for record, apis, text, targets in chosen:
-        if not _one_literal_count(count.api, apis, text):
+    for found in chosen:
+        if not _one_literal_count(count.api, found.apis, found.text):
             continue
-        curve = _amount_curve(record, targets, count.field, probe_model)
+        curve = _amount_curve(found.record, found.targets, count.field, probe_model)
         if curve is None:
             continue
         rows.append(curve)
@@ -348,13 +357,14 @@ def report_amounts(chosen, probe_model, per_sweep: int) -> None:
     print_table(["API", "records", *AMOUNTS], table, "lr" + "r" * len(AMOUNTS))
 
 
-def _handed_player(record, apis, targets, count: CountApi):
+def _handed_player(found: ZoneResolution, count: CountApi):
     """The affected player of a two-player ``api`` record whose one player target is
     that player, or None."""
-    if count.api not in apis or len(record.state.players) != 2:
+    record = found.record
+    if count.api not in found.apis or len(record.state.players) != 2:
         return None
     aimed = player_targets(record)
-    player = _affected_player(record, targets, count.field)
+    player = _affected_player(record, found.targets, count.field)
     if len(aimed) != 1 or player != aimed[0]:
         return None
     return player
@@ -364,10 +374,11 @@ def _handed_edits(count: CountApi, chosen, readings):
     """``(edited records, [(reading before, player, other)])`` of the records the
     target is handed over in."""
     edited, index = [], []
-    for (record, apis, _, targets), reading in zip(chosen, readings):
-        player = _handed_player(record, apis, targets, count)
+    for found, reading in zip(chosen, readings):
+        player = _handed_player(found, count)
         if player is None:
             continue
+        record = found.record
         other = next(p.id for p in record.state.players if p.id != player)
         edited.append(retargeted(record, player, other))
         index.append((reading, player, other))
@@ -409,11 +420,11 @@ def main() -> None:
     chosen = record_walk.qualifying(
         context.validation_shards(args.shards), lambda record: chosen_record(record, sidecars),
         args.records, per_game=args.per_game)
-    probe_model = context.model([c[0] for c in chosen])
+    probe_model = context.model([c.record for c in chosen])
     common.heading(args, context,
                    f"{len(chosen)} validation resolutions naming a zone-moving API")
 
-    readings = predict_all(probe_model, [c[0] for c in chosen])
+    readings = predict_all(probe_model, [c.record for c in chosen])
     report_counts(chosen, readings)
     report_zones(chosen, readings)
     report_amounts(chosen, probe_model, args.per_sweep)

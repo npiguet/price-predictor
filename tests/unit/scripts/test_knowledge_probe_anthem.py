@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from effect_knowledge_probes import (
     anthem,
 )
+from effect_knowledge_probes.vocabulary import Edit
 
 from effects.domain.board_edits import BoardEdit
 from effects.domain.records import Moment, RecordKind
@@ -69,9 +70,10 @@ class TestAnthem:
     ):
         record, found, creature = _anthem_board(records, sidecars)
         rows = anthem.items(*anthem.chosen(record, sidecars))
-        assert {row[0] for row in rows} == {anthem.AS_COLLECTED, anthem.DESTROYED}
-        assert all(not row[3] for row in rows if row[0] == anthem.AS_COLLECTED)
-        assert any(row[3] for row in rows if row[0] == anthem.DESTROYED and row[2] == creature)
+        assert {row.edit for row in rows} == {Edit.AS_COLLECTED, Edit.ANTHEM_DESTROYED}
+        assert all(not row.dies for row in rows if row.edit == Edit.AS_COLLECTED)
+        assert any(row.dies for row in rows
+                   if row.edit == Edit.ANTHEM_DESTROYED and row.creature == creature)
         predictions = anthem.predict_items(probe_model, rows)
         probabilities(predictions)
         result = anthem.score(rows, predictions)

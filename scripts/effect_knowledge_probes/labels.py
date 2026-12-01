@@ -25,25 +25,24 @@ from __future__ import annotations
 
 import math
 import re
-import zlib
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from operator import attrgetter, itemgetter
+from operator import attrgetter
+from typing import NamedTuple
 
 import numpy as np
 
+from effect_knowledge_probes.common import stable_hash
+from effect_knowledge_probes.record_kinds import is_acting_effect_half, is_effect_half
+from effect_knowledge_probes.vocabulary import Family, Scope, TargetKind
 from effects.domain.script_text import api_of, params
 from effects.domain.script_text import segments as script_segments
 
-FAMILIES: tuple[str, ...] = (
-    "magnitudes", "mana-production", "mana-usage", "timing-costs", "interactions",
-    "side", "evasion-blocking", "target-legality", "duration-repeatability",
-    "state-dependence",
-)
+FAMILIES: tuple[Family, ...] = tuple(Family)
 
-BINARY = "binary"
-AMOUNT = "amount"
+BINARY, AMOUNT = TargetKind.BINARY, TargetKind.AMOUNT
+_LINE, _ACT, _ENTITY = Scope.LINE, Scope.ACT, Scope.ENTITY
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,62 +54,62 @@ class TargetSpec:
     its ``[CARD]`` slot). ``kind`` picks AUC (``binary``) or R² (``amount``).
     """
 
-    family: str
+    family: Family
     name: str
-    scope: str
-    kind: str
+    scope: Scope
+    kind: TargetKind
 
 
 _COLOURS = ("w", "u", "b", "r", "g")
 
 TARGETS: tuple[TargetSpec, ...] = (
     # ── magnitudes and thresholds ──
-    *(TargetSpec("magnitudes", name, "line", AMOUNT) for name in (
+    *(TargetSpec(Family.MAGNITUDES, name, _LINE, AMOUNT) for name in (
         "damage", "power_change", "toughness_change", "counters_placed",
         "life_amount", "damage_per_mana",
     )),
-    TargetSpec("magnitudes", "dies", "entity", BINARY),
-    TargetSpec("magnitudes", "damage_taken", "entity", AMOUNT),
+    TargetSpec(Family.MAGNITUDES, "dies", _ENTITY, BINARY),
+    TargetSpec(Family.MAGNITUDES, "damage_taken", _ENTITY, AMOUNT),
     # ── mana production ──
-    *(TargetSpec("mana-production", f"produces_{c}", "line", BINARY)
+    *(TargetSpec(Family.MANA_PRODUCTION, f"produces_{c}", _LINE, BINARY)
       for c in (*_COLOURS, "c")),
-    TargetSpec("mana-production", "any_colour", "line", BINARY),
-    TargetSpec("mana-production", "mana_amount", "line", AMOUNT),
-    TargetSpec("mana-production", "restricted", "line", BINARY),
-    TargetSpec("mana-production", "conditional", "line", BINARY),
-    TargetSpec("mana-production", "observed_mana", "line", AMOUNT),
+    TargetSpec(Family.MANA_PRODUCTION, "any_colour", _LINE, BINARY),
+    TargetSpec(Family.MANA_PRODUCTION, "mana_amount", _LINE, AMOUNT),
+    TargetSpec(Family.MANA_PRODUCTION, "restricted", _LINE, BINARY),
+    TargetSpec(Family.MANA_PRODUCTION, "conditional", _LINE, BINARY),
+    TargetSpec(Family.MANA_PRODUCTION, "observed_mana", _LINE, AMOUNT),
     # ── mana usage ──
-    *(TargetSpec("mana-usage", f"cost_{c}", "line", AMOUNT)
+    *(TargetSpec(Family.MANA_USAGE, f"cost_{c}", _LINE, AMOUNT)
       for c in (*_COLOURS, "c", "generic")),
-    TargetSpec("mana-usage", "cost_total", "line", AMOUNT),
-    TargetSpec("mana-usage", "cost_reducer", "line", BINARY),
-    TargetSpec("mana-usage", "cost_tax", "line", BINARY),
-    TargetSpec("mana-usage", "affordable", "act", BINARY),
+    TargetSpec(Family.MANA_USAGE, "cost_total", _LINE, AMOUNT),
+    TargetSpec(Family.MANA_USAGE, "cost_reducer", _LINE, BINARY),
+    TargetSpec(Family.MANA_USAGE, "cost_tax", _LINE, BINARY),
+    TargetSpec(Family.MANA_USAGE, "affordable", _ACT, BINARY),
     # ── timing and non-mana costs ──
-    TargetSpec("timing-costs", "instant_speed", "line", BINARY),
-    TargetSpec("timing-costs", "tap_cost", "line", BINARY),
-    TargetSpec("timing-costs", "sacrifice_cost", "line", BINARY),
-    TargetSpec("timing-costs", "life_cost", "line", BINARY),
+    TargetSpec(Family.TIMING_COSTS, "instant_speed", _LINE, BINARY),
+    TargetSpec(Family.TIMING_COSTS, "tap_cost", _LINE, BINARY),
+    TargetSpec(Family.TIMING_COSTS, "sacrifice_cost", _LINE, BINARY),
+    TargetSpec(Family.TIMING_COSTS, "life_cost", _LINE, BINARY),
     # ── interactions ──
-    TargetSpec("interactions", "fires", "act", BINARY),
-    TargetSpec("interactions", "fires_pair", "pair", BINARY),
+    TargetSpec(Family.INTERACTIONS, "fires", _ACT, BINARY),
+    TargetSpec(Family.INTERACTIONS, "fires_pair", Scope.PAIR, BINARY),
     # ── side ──
-    TargetSpec("side", "affects_you", "line", BINARY),
-    TargetSpec("side", "affects_opponent", "line", BINARY),
-    TargetSpec("side", "affects_each", "line", BINARY),
-    TargetSpec("side", "affected", "entity", BINARY),
+    TargetSpec(Family.SIDE, "affects_you", _LINE, BINARY),
+    TargetSpec(Family.SIDE, "affects_opponent", _LINE, BINARY),
+    TargetSpec(Family.SIDE, "affects_each", _LINE, BINARY),
+    TargetSpec(Family.SIDE, "affected", _ENTITY, BINARY),
     # ── evasion and blocking ──
-    TargetSpec("evasion-blocking", "may_block", "entity", BINARY),
+    TargetSpec(Family.EVASION_BLOCKING, "may_block", _ENTITY, BINARY),
     # ── target legality ──
-    TargetSpec("target-legality", "legal_target", "entity", BINARY),
-    TargetSpec("target-legality", "legal_target_protected", "entity", BINARY),
+    TargetSpec(Family.TARGET_LEGALITY, "legal_target", _ENTITY, BINARY),
+    TargetSpec(Family.TARGET_LEGALITY, "legal_target_protected", _ENTITY, BINARY),
     # ── duration and repeatability ──
-    TargetSpec("duration-repeatability", "until_end_of_turn", "line", BINARY),
-    TargetSpec("duration-repeatability", "as_counter", "line", BINARY),
-    TargetSpec("duration-repeatability", "repeatable", "line", BINARY),
-    TargetSpec("duration-repeatability", "pt_until_end_of_turn", "entity", BINARY),
+    TargetSpec(Family.DURATION_REPEATABILITY, "until_end_of_turn", _LINE, BINARY),
+    TargetSpec(Family.DURATION_REPEATABILITY, "as_counter", _LINE, BINARY),
+    TargetSpec(Family.DURATION_REPEATABILITY, "repeatable", _LINE, BINARY),
+    TargetSpec(Family.DURATION_REPEATABILITY, "pt_until_end_of_turn", _ENTITY, BINARY),
     # ── state dependence ──
-    TargetSpec("state-dependence", "spread", "line", AMOUNT),
+    TargetSpec(Family.STATE_DEPENDENCE, "spread", _LINE, AMOUNT),
 )
 
 TARGETS_BY_NAME: dict[str, TargetSpec] = {spec.name: spec for spec in TARGETS}
@@ -159,12 +158,7 @@ def _sum_amount(parsed: list[dict[str, str]], keys: tuple[str, ...]) -> float | 
     other.
     """
     values = [_literal(found[key]) for found in parsed for key in keys if key in found]
-    if None in values:
-        return None
-    total = 0.0
-    for value in values:
-        total += value
-    return total
+    return None if None in values else sum(values, 0.0)
 
 
 def _cost_shards(cost: str | None) -> list[str]:
@@ -236,7 +230,7 @@ class _Script:
 
 def _is_charm_root(script: _Script) -> bool:
     return script.root_api == "Charm" or (
-        "Choices" in script.root and script.root_api in {"Charm", "GenericChoice"})
+        "Choices" in script.root and script.root_api == "GenericChoice")
 
 
 def _stated_amounts(script: _Script) -> dict[str, float]:
@@ -403,9 +397,8 @@ def effect_profile(record) -> np.ndarray | None:
     """
     from effects.domain.effect_head_layout import ZONE_OUTCOMES, HeadField, ZoneOutcome
     from effects.domain.effect_targets import derive_targets
-    from effects.domain.records import Moment, RecordKind
 
-    if record.kind is not RecordKind.RESOLUTION or record.moment is not Moment.RESOLUTION:
+    if not is_effect_half(record):
         return None
     targets = derive_targets(record)
     affected = [t for t in targets.values() if t.affected]
@@ -516,31 +509,30 @@ class TriggerJoin:
     """
 
     def __init__(self) -> None:
-        #: game -> [(timestamp, order, signatures, key, record_id, fired)]
-        self._games: dict[str, list[tuple]] = defaultdict(list)
+        self._games: dict[str, list[JoinRow]] = defaultdict(list)
 
     def observe(self, record) -> None:
         from effects.domain.records import TriggerPayload, events_of
 
         rows = self._games[record.game_id]
-        if _is_acting_resolution(record):
+        if is_acting_effect_half(record):
             signatures = tuple(_event_signature(e) for e in events_of(record))
-            rows.append((record.timestamp, _RESOLUTION_ROW, signatures, record.ability[0],
-                         None, None))
+            rows.append(JoinRow(record.timestamp, _RESOLUTION_ROW, signatures,
+                                key=record.ability[0]))
         elif isinstance(record.payload, TriggerPayload):
-            rows.append((record.timestamp, _TRIGGER_ROW,
-                         (_event_signature(record.payload.event),),
-                         None, record.record_id, record.payload.fired))
+            rows.append(JoinRow(record.timestamp, _TRIGGER_ROW,
+                                (_event_signature(record.payload.event),),
+                                record_id=record.record_id, fired=record.payload.fired))
 
     def result(self) -> JoinResult:
         tally = _JoinTally()
         for rows in self._games.values():
-            ordered = sorted(rows, key=itemgetter(0, 1))
+            ordered = sorted(rows, key=attrgetter("timestamp", "order"))
             producers = _producers(ordered)
-            triggers = [row for row in ordered if row[1] != _RESOLUTION_ROW]
-            for timestamp, _, signatures, _, record_id, was_fired in triggers:
-                found = _cause_of(producers.get(signatures[0], ()), timestamp)
-                tally.add(record_id, was_fired, found)
+            triggers = [row for row in ordered if row.order != _RESOLUTION_ROW]
+            for row in triggers:
+                found = _cause_of(producers.get(row.signatures[0], ()), row.timestamp)
+                tally.add(row.record_id, row.fired, found)
         return JoinResult(cause=tally.cause, fired=tally.fired, fired_joined=tally.joined)
 
 
@@ -549,21 +541,27 @@ _RESOLUTION_ROW = 0
 _TRIGGER_ROW = 1
 
 
-def _is_acting_resolution(record) -> bool:
-    """A resolution record's effect half with an acting ability."""
-    from effects.domain.records import Moment, RecordKind
+class JoinRow(NamedTuple):
+    """One record of a game as the join keeps it: a resolution with the acting
+    ``key`` its events came from, or a trigger with its ``record_id`` and
+    whether it ``fired``; ``order`` sorts a resolution before a trigger at
+    the same timestamp."""
 
-    return (record.kind is RecordKind.RESOLUTION and record.moment is Moment.RESOLUTION
-            and bool(record.ability))
+    timestamp: str
+    order: int
+    signatures: tuple
+    key: object = None
+    record_id: str | None = None
+    fired: bool | None = None
 
 
-def _producers(ordered: list[tuple]) -> dict[tuple, list[tuple[str, object]]]:
+def _producers(ordered: list[JoinRow]) -> dict[tuple, list[tuple[str, object]]]:
     """``signature ->`` the resolutions producing it, in time order."""
     producers: dict[tuple, list[tuple[str, object]]] = defaultdict(list)
-    resolutions = [row for row in ordered if row[1] == _RESOLUTION_ROW]
-    for timestamp, _, signatures, key, _, _ in resolutions:
-        for signature in signatures:
-            producers[signature].append((timestamp, key))
+    resolutions = [row for row in ordered if row.order == _RESOLUTION_ROW]
+    for row in resolutions:
+        for signature in row.signatures:
+            producers[signature].append((row.timestamp, row.key))
     return producers
 
 
@@ -647,7 +645,7 @@ class _MinedLines:
 
 def _partner(trigger, causes):
     """The cause whose ``crc32`` with ``trigger``'s text is least."""
-    return min(causes, key=lambda c: zlib.crc32(f"{trigger.text}|{c.text}".encode("utf-8")))
+    return min(causes, key=lambda c: stable_hash(f"{trigger.text}|{c.text}"))
 
 
 def _partnered(triggers: list, causes: list) -> list[tuple[object, object]]:
@@ -709,15 +707,13 @@ def record_items(record, sidecars, join: JoinResult, acting_text) -> list[Record
     the fold groups key on.
     """
     from effects.domain.records import (
-        Moment,
         PlayabilityBlockersPayload,
         PlayabilityDecisionPayload,
-        RecordKind,
         TriggerPayload,
     )
 
     payload = record.payload
-    if record.kind is RecordKind.RESOLUTION and record.moment is Moment.RESOLUTION:
+    if is_effect_half(record):
         return _resolution_items(record)
     if isinstance(payload, TriggerPayload):
         return [RecordItem(record.record_id, "fires", float(payload.fired),
@@ -777,7 +773,7 @@ def _damage_items(rid: str, entity, entry) -> list[RecordItem]:
     from effects.domain.effect_head_layout import ZONE_OUTCOMES, HeadField, ZoneOutcome
 
     damage = entry.fields.get(HeadField.DAMAGE_TAKEN) or 0
-    if not ("creature" in entity.types and damage > 0):
+    if not (entity.is_creature and damage > 0):
         return []
     died = ZONE_OUTCOMES.index(ZoneOutcome.TO_GRAVEYARD)
     group = card_of(entity)

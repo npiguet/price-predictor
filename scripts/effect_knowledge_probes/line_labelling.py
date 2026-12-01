@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from effect_knowledge_probes import common, labels
+from effect_knowledge_probes.record_kinds import is_effect_half
 
 
 class ObservedOutcomes:
@@ -32,9 +33,7 @@ class ObservedOutcomes:
 
     def _resolution_text(self, record) -> str | None:
         """The acting text of a resolution record's ability, or None."""
-        from effects.domain.records import Moment, RecordKind
-
-        if record.kind is not RecordKind.RESOLUTION or record.moment is not Moment.RESOLUTION:
+        if not is_effect_half(record):
             return None
         return self._acting_text(record.ability[0]) if record.ability else None
 
@@ -143,18 +142,31 @@ def _joined_labels(games: ProbeGames, joined: labels.JoinResult) -> dict[tuple, 
     return pair_labels
 
 
-def _mined(line_items, pair_labels: dict[tuple, float], limit: int) -> list[dict]:
+@dataclass(frozen=True, slots=True)
+class InteractionPair:
+    """A trigger line ``a`` and the line ``b`` whose event fired it (or failed to),
+    each as its provenance key's dict; ``source`` is ``join`` for a pair the
+    games showed and ``mined`` for one read off the scripts."""
+
+    a: dict
+    b: dict
+    label: float
+    source: str
+
+
+def _mined(line_items, pair_labels: dict[tuple, float], limit: int) -> list[InteractionPair]:
     """The first ``limit`` mined pairs, by stable hash, that the join did not find."""
     mined = []
     for a, b in labels.mined_pairs(line_items):
         signature = _signature(a, b)
         if signature not in pair_labels:
             mined.append((common.stable_hash("|".join(signature)), a, b))
-    return [{"a": a.as_dict(), "b": b.as_dict(), "label": 1.0, "source": "mined"}
+    return [InteractionPair(a.as_dict(), b.as_dict(), 1.0, "mined")
             for _, a, b in sorted(mined, key=lambda row: row[0])[:limit]]
 
 
-def interaction_pairs(games: ProbeGames, line_items) -> tuple[list[dict], labels.JoinResult]:
+def interaction_pairs(games: ProbeGames,
+                      line_items) -> tuple[list[InteractionPair], labels.JoinResult]:
     """Trigger lines with their causes: joined from the games, then mined from scripts.
 
     Mined pairs are positives by construction and far outnumber the joined
@@ -163,6 +175,6 @@ def interaction_pairs(games: ProbeGames, line_items) -> tuple[list[dict], labels
     """
     joined = games.join.result()
     pair_labels = _joined_labels(games, joined)
-    pairs = [{"a": json.loads(a), "b": json.loads(b), "label": label, "source": "join"}
+    pairs = [InteractionPair(json.loads(a), json.loads(b), label, "join")
              for (a, b), label in sorted(pair_labels.items())]
     return pairs + _mined(line_items, pair_labels, len(pairs)), joined

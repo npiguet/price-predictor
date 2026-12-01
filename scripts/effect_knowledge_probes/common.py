@@ -21,6 +21,7 @@ import json
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 from _lib.paths import REPO
@@ -36,6 +37,15 @@ from effect_embedding_probes.common import (  # noqa: F401
 
 from effects.domain.ability_tokenizer import Surface
 from effects.domain.seeded_draw import id_hash
+
+if TYPE_CHECKING:
+    import torch
+
+    from effects.application.surface_batching import SurfaceBatcher
+    from effects.domain.ability_encoder import AbilityEncoder
+    from effects.domain.effect_head_layout import FieldSpec
+    from effects.domain.effect_model import EffectModel
+    from effects.infrastructure.effect_model_store import EffectCheckpoint
 
 #: The two validation strata, as the corpus names its directories.
 STRATA: tuple[str, ...] = ("card-disjoint", "game-disjoint")
@@ -261,14 +271,15 @@ def read_games(
 
 @dataclass
 class ProbeModel:
-    """A checkpoint rebuilt for inference, with everything the probes read."""
+    """A checkpoint rebuilt for inference, with everything the probes read; no
+    checkpoint where a test builds the modules itself."""
 
-    checkpoint: object
-    encoder: object
-    model: object
-    batcher: object
-    fields: tuple
-    device: object
+    checkpoint: EffectCheckpoint | None
+    encoder: AbilityEncoder
+    model: EffectModel
+    batcher: SurfaceBatcher
+    fields: tuple[FieldSpec, ...]
+    device: torch.device
     surface: Surface
     e_dim: int
 

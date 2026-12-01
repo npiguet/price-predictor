@@ -39,6 +39,8 @@ from _lib.markdown import print_table  # noqa: E402
 from _lib.stats import spearman  # noqa: E402
 
 from effect_knowledge_probes import common, halves, labels, ladder  # noqa: E402
+from effect_knowledge_probes.vocabulary import Half, ProbeType, TargetKind  # noqa: E402
+from effects.domain.probe_readouts import item_score  # noqa: E402
 
 
 def recalibrated(prediction, y, folds, kind) -> np.ndarray:
@@ -47,7 +49,7 @@ def recalibrated(prediction, y, folds, kind) -> np.ndarray:
     A yes/no answer is left as it is: a monotone refit of one score cannot change
     its AUC.
     """
-    if kind == "binary":
+    if kind == TargetKind.BINARY:
         return prediction
     return ladder.linear_oof(ladder.ProbeProblem(prediction.reshape(-1, 1), y, folds, kind))
 
@@ -60,7 +62,7 @@ def within_record_auc(y, prediction, records) -> float:
     for members in by.values():
         labels_here = y[members]
         if 0 < labels_here.sum() < len(members):
-            values.append(ladder.score("binary", labels_here, prediction[members]))
+            values.append(item_score(TargetKind.BINARY, labels_here, prediction[members]))
     return float(np.nanmean(values)) if values else float("nan")
 
 
@@ -72,13 +74,13 @@ def _predictions(data, games, kind) -> dict[str, np.ndarray]:
 
     def rung2(folds, probe_type):
         problem = ladder.ProbeProblem(data.features["2"], y, folds, kind)
-        return ladder.probe(problem, probe_type)
+        return ladder.probe_oof(problem, probe_type)
 
     return {
-        "rung 2 linear, folds by card (published)": rung2(card_folds, "linear"),
-        "rung 2 MLP, folds by card (published)": rung2(card_folds, "mlp"),
-        "rung 2 linear, folds by game": rung2(game_folds, "linear"),
-        "rung 2 MLP, folds by game": rung2(game_folds, "mlp"),
+        "rung 2 linear, folds by card (published)": rung2(card_folds, ProbeType.LINEAR),
+        "rung 2 MLP, folds by card (published)": rung2(card_folds, ProbeType.MLP),
+        "rung 2 linear, folds by game": rung2(game_folds, ProbeType.LINEAR),
+        "rung 2 MLP, folds by game": rung2(game_folds, ProbeType.MLP),
         "rung 3, the head (published)": data.rung3,
         "rung 3 recalibrated, folds by game": recalibrated(data.rung3, y, game_folds, kind),
     }
@@ -97,10 +99,10 @@ class _Scoring:
         self.alone = np.array([counts[r] == 1 for r in records])
 
     def row(self, prediction) -> dict:
-        row = {"all": ladder.score(self.kind, self.y, prediction),
-               "records with one item": ladder.score(
+        row = {"all": item_score(self.kind, self.y, prediction),
+               "records with one item": item_score(
                    self.kind, self.y[self.alone], prediction[self.alone])}
-        if self.kind == "binary":
+        if self.kind == TargetKind.BINARY:
             row["within records"] = within_record_auc(self.y, prediction, self.records)
         else:
             row["Spearman"] = spearman(self.y, prediction)
@@ -131,7 +133,7 @@ def _read_halves(context, selection, args: argparse.Namespace) -> list:
                                    gen3_probes=False, sweeps=False)
     acting_text = common.acting_text_function(context.sidecars(),
                                              common.manifest_surface(context.manifest))
-    chosen = halves.HALVES if args.half == "both" else (args.half,)
+    chosen = Half.chosen(args.half)
     reads = []
     for stratum in sorted(selection.halves):
         for half in chosen:
@@ -169,7 +171,7 @@ class _ReadReport:
         singles = sum(1 for r in record_ids if per_record[r] == 1)
         print(f"\n{target}, {self.read.name}: {len(items)} items, {len(set(record_ids))} "
               f"records, {len(set(games))} games, {singles} items alone in their record "
-              f"({'AUC' if kind == 'binary' else 'R²'})")
+              f"({'AUC' if kind == TargetKind.BINARY else 'R²'})")
         columns = list(rows[0][1])
         print_table(["read-out", *columns],
                     [[name, *(f"{row[c]:.3f}" for c in columns)] for name, row in rows],

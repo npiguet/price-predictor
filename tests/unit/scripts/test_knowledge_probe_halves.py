@@ -18,6 +18,7 @@ from effect_knowledge_probes import (
 )
 from effect_knowledge_probes.line_labelling import ObservedOutcomes
 from effect_knowledge_probes.tables import write_tables
+from effect_knowledge_probes.vocabulary import Half
 
 from tests.unit.effects.builders import (
     GEN3_SIDECAR_FOLDERS,
@@ -172,28 +173,26 @@ class TestRuleTests:
         context = _context(frozen_corpus, sidecars, probe_model)
         return {half: halves.score_rule_tests(context, frozen_corpus.selection, probe_model,
                                               half)
-                for half in halves.HALVES}
+                for half in tuple(Half)}
 
     def test_every_frozen_rule_is_scored_or_left_out(self, scored, frozen_corpus):
         frozen = frozen_corpus.selection
         for half, by_stratum in scored.items():
             assert set(by_stratum) == {GD}
             tests = by_stratum[GD]
-            assert set(tests["rules"]) | set(tests["left_out"]) == set(
-                frozen.rule_tests[GD][half])
-            assert not set(tests["rules"]) & set(tests["left_out"])
+            assert set(tests.rules) | set(tests.left_out) == set(frozen.rule_tests[GD][half])
+            assert not set(tests.rules) & set(tests.left_out)
 
     def test_a_rule_scores_on_the_control_scores_scale(self, scored):
         scores = [value for by_stratum in scored.values()
-                  for value in by_stratum[GD]["rules"].values()]
+                  for value in by_stratum[GD].rules.values()]
         assert scores and all(-1.0 <= value <= 1.0 for value in scores)
         for by_stratum in scored.values():
             tests = by_stratum[GD]
-            if tests["rules"]:
-                assert tests["component"] == pytest.approx(
-                    np.mean(list(tests["rules"].values())))
+            if tests.rules:
+                assert tests.component == pytest.approx(np.mean(list(tests.rules.values())))
             else:
-                assert np.isnan(tests["component"])
+                assert np.isnan(tests.component)
 
     def test_the_scores_are_the_scorers_own(self, scored, frozen_corpus, probe_model):
         from effects.application.control_score import (
@@ -214,7 +213,7 @@ class TestRuleTests:
                              {rule: tuple(entry.outputs) for rule, entry in load_heads().items()}),
             ControlFlags(None, 0.5, 0.0), HalfScope("reporting", (RULE_TESTS,)))
         assert dict(direct.strata[GD].items[RULE_TESTS]) == pytest.approx(
-            scored["reporting"][GD]["rules"])
+            scored["reporting"][GD].rules)
 
 
 class TestGridsOfAHalf:
@@ -227,7 +226,7 @@ class TestGridsOfAHalf:
                                        sweeps=False)
         reads = [halves.read_half(context, frozen, halves.HalfRequest(
                      GD, half, settings, lambda key: None, keywords_of))
-                 for half in halves.HALVES]
+                 for half in tuple(Half)]
         scored = [(read, halves.score_grids(probe_model, frozen, read)) for read in reads]
         assert any(found for _, found in scored)
         for read, found in scored:
@@ -253,7 +252,7 @@ class TestTheProbingRun:
     def test_probes_and_rule_tests_are_reported_per_half(self, scorecard, frozen_corpus):
         frozen = frozen_corpus.selection
         assert set(scorecard.halves) == {GD}
-        assert set(scorecard.halves[GD]) == set(halves.HALVES)
+        assert set(scorecard.halves[GD]) == set(tuple(Half))
         for half, body in scorecard.halves[GD].items():
             assert body["games"] == len(frozen.halves[GD][half])
             assert body["probes"] and set(body["probes"]) <= set(frozen.probe_kinds)
@@ -269,7 +268,7 @@ class TestTheProbingRun:
         names = {stratum for body in scorecard.families.values()
                  for entry in body["targets"].values() for stratum in entry["strata"]
                  if entry["scope"] in ("act", "entity")}
-        assert names <= {f"{GD}/{half}" for half in halves.HALVES}
+        assert names <= {f"{GD}/{half}" for half in tuple(Half)}
 
     def test_the_gen3_probes_are_reported(self, scorecard):
         reported = {name for body in scorecard.halves[GD].values() for name in body}
@@ -288,7 +287,7 @@ class TestTheProbingRun:
     def test_compare_ranks_each_half_s_scores_apart(self, scorecard):
         ranked = compare.half_ranking([scorecard, scorecard])
         assert ranked
-        wheres = {f"{GD}/{half}" for half in halves.HALVES}
+        wheres = {f"{GD}/{half}" for half in tuple(Half)}
         for name in ranked:
             where, score = name.split(" ", 1)
             assert where in wheres

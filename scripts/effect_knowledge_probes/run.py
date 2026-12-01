@@ -54,9 +54,9 @@ if __package__ in (None, ""):
 
 from effect_knowledge_probes import common, halves, labels  # noqa: E402
 from effect_knowledge_probes.freeze_run import freeze_selection  # noqa: E402
-from effect_knowledge_probes.probe_stages import HALF_CHOICES  # noqa: E402
 from effect_knowledge_probes.probing import probe  # noqa: E402
 from effect_knowledge_probes.tables import write_tables  # noqa: E402
+from effect_knowledge_probes.vocabulary import BOTH_HALVES, Half  # noqa: E402
 from price_predictor.infrastructure.run_manifest import ScriptRun, run_script  # noqa: E402
 
 #: Training shards read for the observed-outcome line labels.
@@ -84,7 +84,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--freeze-probe-set", action="store_true")
     parser.add_argument("--families", type=lambda s: [f.strip() for f in s.split(",") if f],
                         help=f"comma list from: {', '.join(labels.FAMILIES)}")
-    parser.add_argument("--half", choices=tuple(HALF_CHOICES), default="both",
+    parser.add_argument("--half", choices=(BOTH_HALVES, *Half), default=BOTH_HALVES,
                         help="the selection set's halves read and reported")
     parser.add_argument("--per-layer", action="store_true")
     parser.add_argument("--method-c", action="store_true")

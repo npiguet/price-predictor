@@ -39,10 +39,6 @@ import numpy as np
 
 from effect_knowledge_probes import common, readout
 
-#: The two halves of a validation stratum, as the selection set names them.
-SELECTION, REPORTING = "selection", "reporting"
-HALVES: tuple[str, ...] = (SELECTION, REPORTING)
-
 #: Qualifying records each gen-3 probe reads per half, and from one game.
 PROBE_RECORDS = 1000
 PROBE_PER_GAME = 3
@@ -332,13 +328,23 @@ def score_grids(probe_model, selection, read: HalfRead) -> dict[str, dict]:
 # ── the rule tests ──────────────────────────────────────────────────────
 
 
-#: A stratum's rule tests where the half holds none.
-NO_RULE_TESTS: dict = {"rules": {}, "left_out": [], "left_out_outputs": [],
-                       "component": float("nan")}
+@dataclass(frozen=True)
+class RuleTestScore:
+    """One stratum's rule tests in one half: each rule's score, the rules and
+    the ``rule/output`` names left out, and their mean, the ``component``."""
+
+    rules: dict[str, float] = field(default_factory=dict)
+    left_out: list[str] = field(default_factory=list)
+    left_out_outputs: list[str] = field(default_factory=list)
+    component: float = float("nan")
+
+    def to_json(self) -> dict:
+        return {"rules": dict(self.rules), "left_out": list(self.left_out),
+                "left_out_outputs": list(self.left_out_outputs), "component": self.component}
 
 
-def score_rule_tests(context, selection, probe_model, half: str) -> dict[str, dict]:
-    """``{stratum: {"rules", "left_out", "component"}}`` for the frozen rule
+def score_rule_tests(context, selection, probe_model, half: str) -> dict[str, RuleTestScore]:
+    """``{stratum: RuleTestScore}`` for the frozen rule
     tests of ``half`` of every stratum the selection set halves, scored by the
     control score's own scorer (FR-073, FR-074): ``rules`` each rule's mean
     over the map's outputs a head reads of ``2·AUC − 1`` (``fires`` ranked
@@ -366,12 +372,12 @@ def score_rule_tests(context, selection, probe_model, half: str) -> dict[str, di
         ScoredCheckpoint(probe_model.encoder, probe_model.model, probe_model.batcher,
                          context.manifest.effective_rule_outputs),
         ControlFlags(None, 0.5, 0.0), HalfScope(half, (RULE_TESTS,)))
-    return {stratum: {"rules": dict(score.items.get(RULE_TESTS, {})),
-                      "left_out": [name for name in score.left_out.get(RULE_TESTS, ())
-                                   if "/" not in name],
-                      "left_out_outputs": [name for name in score.left_out.get(RULE_TESTS, ())
-                                           if "/" in name],
-                      "component": score.components[RULE_TESTS]}
+    return {stratum: RuleTestScore(
+                rules=dict(score.items.get(RULE_TESTS, {})),
+                left_out=[name for name in score.left_out.get(RULE_TESTS, ()) if "/" not in name],
+                left_out_outputs=[name for name in score.left_out.get(RULE_TESTS, ())
+                                  if "/" in name],
+                component=score.components[RULE_TESTS])
             for stratum, score in scored.strata.items()}
 
 

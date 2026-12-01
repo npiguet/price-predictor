@@ -8,6 +8,7 @@ import numpy as np
 from effect_knowledge_probes import (
     conditions,
 )
+from effect_knowledge_probes.vocabulary import Edit
 
 from effects.domain.board_edits import BoardEdit
 from tests.unit.effects.builders import (
@@ -18,9 +19,9 @@ from tests.unit.scripts.knowledge_probe_support import probabilities
 
 def _assert_restriction_item(item, record, failed) -> None:
     assert item.subset == "restriction" and item.entity is None
-    if item.edit == conditions.AS_COLLECTED:
+    if item.edit == Edit.AS_COLLECTED:
         assert item.rule == (item.readout.removeprefix("failed_") in failed)
-    if item.edit == conditions.WHOSE_TURN:
+    if item.edit == Edit.WHOSE_TURN:
         assert item.record.state.global_.active != record.state.global_.active
 
 
@@ -86,10 +87,10 @@ class TestConditions:
         found = [items for r in records if (items := conditions.split_second_items(r))]
         assert found
         edits = {item.edit: item.rule for items in found for item in items}
-        assert edits[conditions.SPLIT_SECOND_ADDED] is True
-        assert edits[conditions.SPLIT_SECOND_REMOVED] is False
+        assert edits[Edit.SPLIT_SECOND_ADDED] is True
+        assert edits[Edit.SPLIT_SECOND_REMOVED] is False
         removed = next(item for items in found for item in items
-                       if item.edit == conditions.SPLIT_SECOND_REMOVED)
+                       if item.edit == Edit.SPLIT_SECOND_REMOVED)
         assert not any(conditions.has_split_second(e) for e in conditions._stack(removed.record))
 
     def test_an_edit_resyncs_a_turn_conditioned_static(self, records, sidecars):

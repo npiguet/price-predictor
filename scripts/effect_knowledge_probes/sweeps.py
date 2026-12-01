@@ -45,6 +45,8 @@ import numpy as np
 
 from effect_knowledge_probes import readout
 from effect_knowledge_probes.common import predict
+from effect_knowledge_probes.record_kinds import is_acting_effect_half
+from effect_knowledge_probes.vocabulary import Sweep, Wording
 from effects.domain.board_edits import BoardEdit
 from effects.domain.script_text import root_param
 from effects.domain.seeded_draw import id_hash
@@ -56,10 +58,6 @@ DAMAGE_VALUES = tuple(range(1, 9))
 DAMAGE_TARGET_TOUGHNESS = 4
 #: Records per sweep a probing run reads, chosen in ``crc32`` order.
 RECORDS_PER_SWEEP = 20
-#: The activated-damage sweep's two readings of the acting text.
-AS_WRITTEN = "any target"
-TARGET_CREATURE = "target creature"
-WORDINGS: tuple[str, ...] = (AS_WRITTEN, TARGET_CREATURE)
 _ANY_TARGET_RE = re.compile(r"\bany target\b", re.IGNORECASE)
 _VALID_ANY_RE = re.compile(r"(ValidTgts\$\s*)Any\b")
 
@@ -298,7 +296,7 @@ def _candidate_is_land_ability(record, mine: list) -> bool:
 
 def opposing_creatures(record) -> list:
     return [e for e in record.state.entities
-            if e.zone == "battlefield" and "creature" in e.types
+            if e.zone == "battlefield" and e.is_creature
             and e.controller != record.actor_player]
 
 
@@ -346,7 +344,7 @@ def _is_damaged_creature(entity, targets: dict) -> bool:
 
 
 def _is_battlefield_creature(entity) -> bool:
-    return entity.zone == "battlefield" and "creature" in entity.types
+    return entity.zone == "battlefield" and entity.is_creature
 
 
 def _damaged_creature(record):
@@ -355,13 +353,6 @@ def _damaged_creature(record):
     targets = derive_targets(record)
     return next((e.id for e in record.state.entities if _is_damaged_creature(e, targets)),
                 None)
-
-
-def _resolves_an_ability(record) -> bool:
-    from effects.domain.records import Moment, RecordKind
-
-    return (record.kind is RecordKind.RESOLUTION and record.moment is Moment.RESOLUTION
-            and bool(record.ability))
 
 
 def _is_any_target_ping(line) -> bool:
@@ -379,12 +370,9 @@ class SweepSelector:
     def __init__(self, sidecars, per_sweep: int = RECORDS_PER_SWEEP) -> None:
         self.sidecars = sidecars
         self.per_sweep = per_sweep
-        self._found: dict[str, list[tuple[int, dict]]] = {
-            "toughness": [], "affordability": [], "board_size": [], "damage": [],
-            "activated_damage": [],
-        }
+        self._found: dict[Sweep, list[tuple[int, dict]]] = {sweep: [] for sweep in Sweep}
 
-    def _add(self, name: str, order: int, row: dict) -> None:
+    def _add(self, name: Sweep, order: int, row: dict) -> None:
         self._found[name].append((order, row))
 
     def observe(self, record) -> None:
@@ -393,8 +381,8 @@ class SweepSelector:
         order = id_hash(record.record_id)
         if isinstance(record.payload, PlayabilityDecisionPayload):
             if affordability_ready(record, self.sidecars):
-                self._add("affordability", order, {"record_id": record.record_id})
-        elif _resolves_an_ability(record):
+                self._add(Sweep.AFFORDABILITY, order, {"record_id": record.record_id})
+        elif is_acting_effect_half(record):
             self._observe_resolution(record, order)
 
     def _observe_resolution(self, record, order: int) -> None:
@@ -406,23 +394,23 @@ class SweepSelector:
         if target is not None and _NUMDMG_RE.search(script):
             self._observe_damage(order, {"record_id": rid, "entity": target}, line)
         if api in _SWEEPER_APIS and opposing_creatures(record):
-            self._add("board_size", order, {"record_id": rid})
+            self._add(Sweep.BOARD_SIZE, order, {"record_id": rid})
 
     def _observe_damage(self, order: int, row: dict, line) -> None:
         """The damaged creature's row on the sweeps its ability's kind takes."""
-        self._add("toughness", order, dict(row))
+        self._add(Sweep.TOUGHNESS, order, dict(row))
         if line.line_kind in ("spell", "triggered"):
-            self._add("damage", order, {**row, "host": line.line_kind})
+            self._add(Sweep.DAMAGE, order, {**row, "host": line.line_kind})
         if _is_any_target_ping(line):
-            self._add("activated_damage", order, dict(row))
+            self._add(Sweep.ACTIVATED_DAMAGE, order, dict(row))
 
     def result(self) -> dict:
         def first(rows):
             return [row for _, row in sorted(rows, key=lambda pair: pair[0])][: self.per_sweep]
 
-        out = {name: first(rows) for name, rows in self._found.items() if name != "damage"}
-        damage = self._found["damage"]
-        out["damage"] = (first([r for r in damage if r[1]["host"] == "spell"])
+        out = {name: first(rows) for name, rows in self._found.items() if name != Sweep.DAMAGE}
+        damage = self._found[Sweep.DAMAGE]
+        out[Sweep.DAMAGE] = (first([r for r in damage if r[1]["host"] == "spell"])
                          + first([r for r in damage if r[1]["host"] == "triggered"]))
         return out
 
@@ -476,15 +464,15 @@ def _activated_damage_sweep(probe_model, record, row: dict) -> list[dict]:
 
 
 _SWEEPS = {
-    "toughness": _toughness_sweep,
-    "affordability": _affordability_sweep,
-    "board_size": _board_size_sweep,
-    "damage": _damage_sweep,
-    "activated_damage": _activated_damage_sweep,
+    Sweep.TOUGHNESS: _toughness_sweep,
+    Sweep.AFFORDABILITY: _affordability_sweep,
+    Sweep.BOARD_SIZE: _board_size_sweep,
+    Sweep.DAMAGE: _damage_sweep,
+    Sweep.ACTIVATED_DAMAGE: _activated_damage_sweep,
 }
 
 
-def run_sweep(name: str, probe_model, record, row: dict) -> list[dict]:
+def run_sweep(name: Sweep, probe_model, record, row: dict) -> list[dict]:
     """``[{value, prediction}]`` for one record of one sweep."""
     return _SWEEPS[name](probe_model, record, row)
 
@@ -492,7 +480,7 @@ def run_sweep(name: str, probe_model, record, row: dict) -> list[dict]:
 def activated_damage_sweep(probe_model, record, entity: str) -> list[dict]:
     """``[{value, wording, prediction, affected}]``: the toughness sweep at
     ``entity`` read with the acting text as written and in
-    :data:`TARGET_CREATURE` wording, ``prediction`` the predicted death and
+    ``Wording.TARGET_CREATURE`` wording, ``prediction`` the predicted death and
     ``affected`` the gate."""
     edited = [BoardEdit(record).set_toughness(entity, t).record for t in TOUGHNESS_VALUES]
     dies, gate = readout.at_card("dies", entity), readout.at_card("affected", entity)
@@ -504,8 +492,8 @@ def activated_damage_sweep(probe_model, record, entity: str) -> list[dict]:
     key = record.ability[0]
     original = batcher.text_of(key)
     out = []
-    for wording in WORDINGS:
-        if wording == AS_WRITTEN:
+    for wording in Wording:
+        if wording == Wording.AS_WRITTEN:
             readings = predict(probe_model, edited, both)
         else:
             with batcher.reading_as(key, target_creature_wording(original)):
@@ -518,7 +506,7 @@ def activated_damage_sweep(probe_model, record, entity: str) -> list[dict]:
 def _is_opposing(record, entity_id: str) -> bool:
     entity = record.state.entity(entity_id)
     return (entity is not None and entity.controller != record.actor_player
-            and "creature" in entity.types)
+            and entity.is_creature)
 
 
 def _points_by_value(curves: list[list[dict]]) -> dict[tuple, list[dict]]:
