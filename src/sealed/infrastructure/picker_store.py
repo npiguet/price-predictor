@@ -20,7 +20,7 @@ from price_predictor.infrastructure.torch_checkpoint import (
     load_checkpoint,
     save_checkpoint,
 )
-from sealed.domain.picker_model import PickerConfig
+from sealed.domain.picker_model import PickerConfig, PickerModel
 
 
 @dataclass(frozen=True)
@@ -71,3 +71,11 @@ class PickerStore:
             config=config,
             train_config=payload.get("train_config"),
         )
+
+    def load_model(self, path: Path, device: torch.device | str) -> PickerModel:
+        """The picker at ``path``, ready for inference: built from its config,
+        its weights loaded, in ``eval()`` mode, on ``device``."""
+        checkpoint = self.load_checkpoint(path)
+        model = PickerModel(checkpoint.config)
+        model.load_state_dict(checkpoint.model_state_dict)
+        return model.eval().to(device)

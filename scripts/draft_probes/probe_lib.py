@@ -381,16 +381,11 @@ def load_agent(path: Path, device=None):
     """Load a checkpoint into an eval-mode model on ``device``; return (model, cfg)."""
     import torch
 
-    from draft.domain.draft_agent_model import DraftAgentModel
     from draft.infrastructure.draft_agent_store import DraftAgentStore
 
-    ckpt = DraftAgentStore().load_checkpoint(path)
-    model = DraftAgentModel(ckpt.config)
-    model.load_state_dict(ckpt.model_state_dict)
-    model.eval()
     device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model.to(device)
-    return model, ckpt.config
+    model = DraftAgentStore().load_model(path, device)
+    return model, model.config
 
 
 class PolicyRunner:

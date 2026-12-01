@@ -48,21 +48,16 @@ class AgentPickService:
     ) -> None:
         import torch
 
-        from draft.domain.draft_agent_model import DraftAgentModel
         from draft.infrastructure.draft_agent_store import DraftAgentStore
 
-        ckpt = DraftAgentStore().load_checkpoint(checkpoint_path)
-        model = DraftAgentModel(ckpt.config)
-        model.load_state_dict(ckpt.model_state_dict)
-        # This constructor owns the model it just built, so it also owns its
-        # mode and placement (``from_model`` deliberately does not).
-        model.eval()
+        # This constructor owns the model it loads, so it also owns its mode
+        # and placement (``from_model`` deliberately does not).
         device = device or torch.device(
             "cuda" if torch.cuda.is_available() else "cpu"
         )
-        model.to(device)
+        model = DraftAgentStore().load_model(checkpoint_path, device)
         self._init(
-            model, ckpt.config, locator, device=device,
+            model, model.config, locator, device=device,
             pick_mode=pick_mode, temperature=temperature, seed=seed,
         )
 

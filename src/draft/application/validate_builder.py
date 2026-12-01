@@ -134,8 +134,7 @@ def run_validate(config: ValidateBuilderConfig) -> BuilderDiagnostic:
     )
     from sealed.application.evaluate_scorer import score_decks
     from sealed.domain.greedy_deck_builder import NONLAND_DECK_SIZE, GreedyDeckBuilder
-    from sealed.domain.picker_model import PickerModel, decompose_picks
-    from sealed.domain.scorer_model import SetTransformerScorer
+    from sealed.domain.picker_model import decompose_picks
     from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
     from sealed.infrastructure.picker_store import PickerStore
     from sealed.infrastructure.scorer_store import ScorerStore
@@ -143,15 +142,8 @@ def run_validate(config: ValidateBuilderConfig) -> BuilderDiagnostic:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     locator = ConvertedCardLocator(config.cards_path, embeddings_path=config.embeddings_path)
 
-    scorer_ckpt = ScorerStore().load_checkpoint(config.scorer_checkpoint)
-    scorer = SetTransformerScorer(scorer_ckpt.config)
-    scorer.load_state_dict(scorer_ckpt.model_state_dict)
-    scorer.eval().to(device)
-
-    picker_ckpt = PickerStore().load_checkpoint(config.picker_checkpoint)
-    picker = PickerModel(picker_ckpt.config)
-    picker.load_state_dict(picker_ckpt.model_state_dict)
-    picker.eval().to(device)
+    scorer = ScorerStore().load_model(config.scorer_checkpoint, device)
+    picker = PickerStore().load_model(config.picker_checkpoint, device)
     _log(f"Loaded scorer + picker on {device}")
 
     pools = _source_pools(config)

@@ -161,3 +161,22 @@ class TestFileNaming:
         loaded_best = store.load_checkpoint(best)
         assert loaded_latest.epoch == 1
         assert loaded_best.epoch == 2
+
+
+def test_load_model_is_the_saved_scorer_in_eval_mode_on_the_device(tmp_path):
+    model = _make_model()
+    store = ScorerStore()
+    path = tmp_path / "scorer.pt"
+    store.save_checkpoint(
+        model, torch.optim.Adam(model.parameters()), epoch=0, best_val_accuracy=0.5,
+        config=ScorerConfig(), path=path,
+    )
+
+    loaded = store.load_model(path, "cpu")
+
+    assert isinstance(loaded, SetTransformerScorer)
+    assert not loaded.training
+    assert loaded.config == ScorerConfig()
+    for name, tensor in model.state_dict().items():
+        assert torch.equal(loaded.state_dict()[name], tensor)
+        assert loaded.state_dict()[name].device.type == "cpu"

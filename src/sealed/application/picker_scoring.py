@@ -4,30 +4,18 @@ every sampled deck and every deterministic chosen deck.
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import numpy as np
 import torch
 
 from sealed.application.picker_pools import PreparedPool
 from sealed.application.picker_sampling import SampledDecks
 from sealed.domain.scorer_model import SetTransformerScorer
-from sealed.infrastructure.scorer_store import ScorerStore
 
 _SCORE_CHUNK = 256  # sub-batch size for frozen-scorer forwards over many decks.
 
 
 def _select_device() -> torch.device:
     return torch.device("cuda" if torch.cuda.is_available() else "cpu")
-
-
-def _load_scorer(path: Path, device: torch.device) -> SetTransformerScorer:
-    checkpoint = ScorerStore().load_checkpoint(path)
-    model = SetTransformerScorer(checkpoint.config)
-    model.load_state_dict(checkpoint.model_state_dict)
-    model.eval()
-    model.to(device)
-    return model
 
 
 def _score_sampled(

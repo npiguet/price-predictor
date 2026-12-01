@@ -328,10 +328,6 @@ def test_build_labeler_uses_a_supplied_locator(monkeypatch) -> None:
     sentinel = object()
     captured: dict = {}
 
-    class _StubScorerStore:
-        def load_checkpoint(self, path):
-            raise AssertionError("not reached")
-
     def fake_greedy(scorer, locator):
         captured["locator"] = locator
         return "labeler"
@@ -340,9 +336,6 @@ def test_build_labeler_uses_a_supplied_locator(monkeypatch) -> None:
     monkeypatch.setattr(
         "sealed.infrastructure.scorer_store.ScorerStore",
         lambda: _FakeScorerStore(),
-    )
-    monkeypatch.setattr(
-        "sealed.domain.scorer_model.SetTransformerScorer", _FakeScorer,
     )
 
     gdd.build_labeler(_config(build_method="greedy"), locator=sentinel)
@@ -363,9 +356,6 @@ def test_build_labeler_constructs_its_own_locator_when_absent(monkeypatch) -> No
         "sealed.infrastructure.scorer_store.ScorerStore",
         lambda: _FakeScorerStore(),
     )
-    monkeypatch.setattr(
-        "sealed.domain.scorer_model.SetTransformerScorer", _FakeScorer,
-    )
 
     gdd.build_labeler(_config(build_method="greedy"))
 
@@ -373,25 +363,6 @@ def test_build_labeler_constructs_its_own_locator_when_absent(monkeypatch) -> No
     assert isinstance(captured["locator"], ConvertedCardLocator)
 
 
-class _FakeCheckpoint:
-    config = object()
-    model_state_dict: dict = {}
-
-
 class _FakeScorerStore:
-    def load_checkpoint(self, path):
-        return _FakeCheckpoint()
-
-
-class _FakeScorer:
-    def __init__(self, config) -> None:
-        pass
-
-    def load_state_dict(self, state) -> None:
-        pass
-
-    def eval(self) -> None:
-        pass
-
-    def to(self, device) -> None:
-        pass
+    def load_model(self, path, device):
+        return object()

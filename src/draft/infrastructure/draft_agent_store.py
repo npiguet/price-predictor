@@ -18,7 +18,7 @@ from typing import Any
 import torch.nn as nn
 import torch.optim
 
-from draft.domain.draft_agent_model import DraftAgentConfig
+from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
 from price_predictor.infrastructure.torch_checkpoint import (
     load_checkpoint,
     save_checkpoint,
@@ -93,3 +93,11 @@ class DraftAgentStore:
             lr_decay_count=payload.get("lr_decay_count", 0),
             rl_metadata=payload.get("rl_metadata"),
         )
+
+    def load_model(self, path: Path, device: torch.device | str) -> DraftAgentModel:
+        """The draft agent at ``path``, ready for inference: built from its
+        config, its weights loaded, in ``eval()`` mode, on ``device``."""
+        checkpoint = self.load_checkpoint(path)
+        model = DraftAgentModel(checkpoint.config)
+        model.load_state_dict(checkpoint.model_state_dict)
+        return model.eval().to(device)

@@ -190,7 +190,6 @@ def load_labeler_and_scorer(cards_path: Path, scorer_path: Path, picker_path: Pa
     import torch
 
     from draft.application.generate_draft_data import GenerateDraftDataConfig, build_labeler
-    from sealed.domain.scorer_model import SetTransformerScorer
     from sealed.infrastructure.scorer_store import ScorerStore
 
     locator = ConvertedCardLocator(cards_path)
@@ -201,12 +200,8 @@ def load_labeler_and_scorer(cards_path: Path, scorer_path: Path, picker_path: Pa
         # The labeler writes nothing; the config's output paths have no default.
         output_path=Path(os.devnull), worker_log_dir=Path(os.devnull),
     ), locator=locator)
-    ckpt = ScorerStore().load_checkpoint(scorer_path)
-    scorer = SetTransformerScorer(ckpt.config)
-    scorer.load_state_dict(ckpt.model_state_dict)
-    scorer.eval()
-    scorer.to(torch.device("cuda" if torch.cuda.is_available() else "cpu"))
-    return labeler, scorer, locator
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    return labeler, ScorerStore().load_model(scorer_path, device), locator
 
 
 def score_play(path: Path, min_in_deck: int = 0) -> dict[str, float]:

@@ -599,12 +599,13 @@ class TestAuditorEndToEnd:
             encoding="utf-8",
         )
         from sealed.application.picker_pools import _prepare_pools
-        from sealed.application.picker_scoring import _load_scorer, _select_device
+        from sealed.application.picker_scoring import _select_device
         from sealed.application.picker_validation import ValidationContext, _validate
         from sealed.application.train_picker import TrainPickerUseCase
         from sealed.domain.picker_model import PickerConfig, PickerModel
         from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
         from sealed.infrastructure.pool_file_reader import parse_pools
+        from sealed.infrastructure.scorer_store import ScorerStore
 
         # The use case runs cleanly with an auditor configured.
         config = TrainPickerConfig(
@@ -617,8 +618,8 @@ class TestAuditorEndToEnd:
         # And _validate reports an audit_corr when an auditor is supplied, None
         # when it is not (FR-030).
         device = _select_device()
-        scorer = _load_scorer(scorer_path, device)
-        auditor = _load_scorer(auditor_path, device)
+        scorer = ScorerStore().load_model(scorer_path, device)
+        auditor = ScorerStore().load_model(auditor_path, device)
         prepared = _prepare_pools(parse_pools(pools_path), ConvertedCardLocator(cards_dir))
         picker = PickerModel(PickerConfig(embedding_dim=WIDTH, d_model=WIDTH, n_heads=8))
         picker.to(device)

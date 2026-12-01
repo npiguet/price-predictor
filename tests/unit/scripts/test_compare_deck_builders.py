@@ -13,19 +13,23 @@ import pytest
 POOLS = [[f"Card {pool} {card}" for card in range(30)] for pool in range(3)]
 
 
-class _FakeBuilderUseCase:
-    def _load_model(self, checkpoint):
+class _FakeScorerStore:
+    def load_model(self, checkpoint, device):
         return "scorer"
 
+
+class _FakePickerStore:
+    def load_model(self, checkpoint, device):
+        return SimpleNamespace(config=SimpleNamespace(embedding_dim=4))
+
+
+class _FakeBuilderUseCase:
     def _build_one_deck(self, model, names, locator, config):
         assert model == "scorer"
         return SimpleNamespace(cards=names[:2])
 
 
 class _FakePickerUseCase:
-    def _load_picker(self, checkpoint, device):
-        return "picker", 4
-
     @staticmethod
     def _check_width(embedding_dim, cache_width, source, cards_path):
         assert embedding_dim == cache_width
@@ -47,6 +51,8 @@ def _embeddings(names, locator):
 def faked(monkeypatch):
     pools = [SimpleNamespace(cards=cards) for cards in POOLS]
     monkeypatch.setattr(cdb, "_load_pools", lambda args: (Path("pools.txt"), pools))
+    monkeypatch.setattr(cdb, "ScorerStore", _FakeScorerStore)
+    monkeypatch.setattr(cdb, "PickerStore", _FakePickerStore)
     monkeypatch.setattr(cdb, "BuildDecksUseCase", _FakeBuilderUseCase)
     monkeypatch.setattr(cdb, "PickDecksUseCase", _FakePickerUseCase)
     monkeypatch.setattr(cdb, "EvaluationConnector", _FakeForge)

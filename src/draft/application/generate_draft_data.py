@@ -367,7 +367,6 @@ def build_labeler(
     """
     import torch
 
-    from sealed.domain.scorer_model import SetTransformerScorer
     from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
     from sealed.infrastructure.scorer_store import ScorerStore
 
@@ -377,11 +376,7 @@ def build_labeler(
             config.cards_path, embeddings_path=config.embeddings_path,
         )
 
-    scorer_ckpt = ScorerStore().load_checkpoint(config.scorer_checkpoint)
-    scorer = SetTransformerScorer(scorer_ckpt.config)
-    scorer.load_state_dict(scorer_ckpt.model_state_dict)
-    scorer.eval()
-    scorer.to(device)
+    scorer = ScorerStore().load_model(config.scorer_checkpoint, device)
 
     if config.build_method == "greedy":
         return _GreedyLabeler(scorer, locator)
@@ -432,16 +427,10 @@ class _PickerLabeler:
     def __init__(self, picker_checkpoint, scorer, locator, device) -> None:
         import torch
 
-        from sealed.domain.picker_model import PickerModel
         from sealed.infrastructure.picker_store import PickerStore
 
-        ckpt = PickerStore().load_checkpoint(picker_checkpoint)
-        model = PickerModel(ckpt.config)
-        model.load_state_dict(ckpt.model_state_dict)
-        model.eval()
-        model.to(device)
         self._torch = torch
-        self._model = model
+        self._model = PickerStore().load_model(picker_checkpoint, device)
         self._scorer = scorer
         self._locator = locator
         self._device = device

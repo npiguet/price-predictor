@@ -29,7 +29,6 @@ from _lib import corpora
 from price_predictor.domain.value_objects import WUBRG
 from sealed.domain import card_embedding_layout as layout
 from sealed.domain.deck import Deck
-from sealed.domain.scorer_model import SetTransformerScorer
 from sealed.infrastructure.converted_card_locator import (
     BASIC_LAND_NAMES,
     ConvertedCardLocator,
@@ -121,12 +120,9 @@ class Probe:
     def __init__(self, checkpoint: Path, cards_path: Path, device: str | None = None):
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
         self.checkpoint = checkpoint
-        ck = ScorerStore().load_checkpoint(checkpoint)
-        self.model = SetTransformerScorer(ck.config)
-        self.model.load_state_dict(ck.model_state_dict)
-        self.model.to(self.device).eval()
+        self.model = ScorerStore().load_model(checkpoint, self.device)
         self.locator = ConvertedCardLocator(cards_path)
-        self.d_model = ck.config.d_model
+        self.d_model = self.model.config.d_model
 
     @classmethod
     def from_args(cls, args: argparse.Namespace, device: str | None = None) -> Probe:

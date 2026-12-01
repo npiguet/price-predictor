@@ -38,7 +38,7 @@ from sealed.application.picker_resume import (
     _restored_optimizer,
     _resume_or_build_picker,
 )
-from sealed.application.picker_scoring import _load_scorer, _select_device
+from sealed.application.picker_scoring import _select_device
 from sealed.application.picker_training_loop import PickerTrainingLoop, _log
 from sealed.application.picker_training_run import (
     BestSoFar,
@@ -52,6 +52,7 @@ from sealed.domain.scorer_model import SetTransformerScorer
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 from sealed.infrastructure.picker_store import PickerStore
 from sealed.infrastructure.pool_file_reader import parse_pools
+from sealed.infrastructure.scorer_store import ScorerStore
 
 RANDOM_SEED = 42  # hardcoded (FR-018); governs init, shuffle, sampling, split.
 
@@ -146,7 +147,7 @@ def _load_auditor(
     cache's width; else None."""
     if config.auditor_scorer_checkpoint is None:
         return None
-    auditor = _load_scorer(config.auditor_scorer_checkpoint, device)
+    auditor = ScorerStore().load_model(config.auditor_scorer_checkpoint, device)
     _check_picker_width(
         auditor.config.d_model, cache_width,
         f"--auditor-scorer-checkpoint {config.auditor_scorer_checkpoint}",
@@ -175,7 +176,7 @@ class TrainPickerUseCase:
         store = PickerStore()
 
         t0 = time.monotonic()
-        scorer = _load_scorer(config.scorer_checkpoint, device)
+        scorer = ScorerStore().load_model(config.scorer_checkpoint, device)
         embedding_dim = scorer.config.d_model
         _log(f"Loaded training scorer (d_model={embedding_dim}) on {device}")
 

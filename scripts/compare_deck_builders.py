@@ -46,8 +46,10 @@ from sealed.application.pick_decks import LoadedPicker, PickDecksUseCase
 from sealed.domain.greedy_deck_builder import NONLAND_DECK_SIZE
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 from sealed.infrastructure.evaluation_connector import EvaluationConnector
+from sealed.infrastructure.picker_store import PickerStore
 from sealed.infrastructure.pool_connector import PoolConnector
 from sealed.infrastructure.pool_file_reader import SealedPool, parse_pools
+from sealed.infrastructure.scorer_store import ScorerStore
 
 
 def _log(msg: str) -> None:
@@ -194,9 +196,10 @@ def _run(args: argparse.Namespace) -> int:
     # One teacher scorer instance both builds the deck-builder decks and scores
     # every method's decks, so the score headers are directly comparable.
     builder = BuildDecksUseCase()
-    scorer = builder._load_model(args.scorer_checkpoint)
+    scorer = ScorerStore().load_model(args.scorer_checkpoint, device)
     picker_uc = PickDecksUseCase()
-    picker, picker_dim = picker_uc._load_picker(args.picker_checkpoint, device)
+    picker = PickerStore().load_model(args.picker_checkpoint, device)
+    picker_dim = picker.config.embedding_dim
     bd_config = BuildDecksConfig(
         pools_path=pools_file, label="deck-builder",
         checkpoint=args.scorer_checkpoint, cards_path=args.cards_path,

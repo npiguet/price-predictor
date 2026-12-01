@@ -161,12 +161,8 @@ class PickDecksUseCase:
     def _load_picker(
         self, checkpoint_path: Path, device: torch.device,
     ) -> tuple[PickerModel, int]:
-        checkpoint = PickerStore().load_checkpoint(checkpoint_path)
-        model = PickerModel(checkpoint.config)
-        model.load_state_dict(checkpoint.model_state_dict)
-        model.eval()
-        model.to(device)
-        return model, checkpoint.config.embedding_dim
+        model = PickerStore().load_model(checkpoint_path, device)
+        return model, model.config.embedding_dim
 
     @staticmethod
     def _check_width(

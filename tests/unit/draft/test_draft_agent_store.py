@@ -160,3 +160,23 @@ def test_resume_and_checkpoint_mutually_exclusive() -> None:
         ["train-draft-agent", "--resume", "a.pt", "--checkpoint", "b.pt"],
     )
     assert run_train_draft_agent(args) == 2
+
+
+def test_load_model_is_the_saved_agent_in_eval_mode_on_the_device(tmp_path: Path) -> None:
+    cfg = DraftAgentConfig(embedding_dim=8, packs=3, P=15)
+    model = DraftAgentModel(cfg)
+    store = DraftAgentStore()
+    path = tmp_path / "agent.pt"
+    store.save_checkpoint(
+        model, torch.optim.AdamW(model.parameters()), epoch=0, best_val_loss=0.5,
+        config=cfg, path=path, critic_mean=0.0, critic_std=1.0,
+    )
+
+    loaded = store.load_model(path, "cpu")
+
+    assert isinstance(loaded, DraftAgentModel)
+    assert not loaded.training
+    assert loaded.config == cfg
+    for name, tensor in model.state_dict().items():
+        assert torch.equal(loaded.state_dict()[name], tensor)
+        assert loaded.state_dict()[name].device.type == "cpu"

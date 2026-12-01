@@ -109,3 +109,22 @@ class TestFileNaming:
         assert loaded_best.epoch == 2
         assert loaded_latest.best_val_reward == pytest.approx(2.0)
         assert loaded_best.best_val_reward == pytest.approx(3.5)
+
+
+def test_load_model_is_the_saved_picker_in_eval_mode_on_the_device(tmp_path):
+    model = _make_model()
+    store = PickerStore()
+    path = tmp_path / "picker.pt"
+    store.save_checkpoint(
+        model, torch.optim.Adam(model.parameters()), epoch=0, best_val_reward=0.5,
+        config=model.config, path=path,
+    )
+
+    loaded = store.load_model(path, "cpu")
+
+    assert isinstance(loaded, PickerModel)
+    assert not loaded.training
+    assert loaded.config == model.config
+    for name, tensor in model.state_dict().items():
+        assert torch.equal(loaded.state_dict()[name], tensor)
+        assert loaded.state_dict()[name].device.type == "cpu"
