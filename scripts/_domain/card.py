@@ -231,6 +231,18 @@ class Card:
         return self.is_creature and self.statline is not None and keys == list(_VANILLA_KEYS)
 
     @cached_property
+    def removal_kind(self) -> str | None:
+        """The kind of removal the card's text is, by the first rule it
+        matches (sweeper, destroy/exile/steal, fight, damage, shrink, edict,
+        lockdown; ``card_rules.REMOVAL_RULES``), None for no removal."""
+        return card_rules.removal_kind(self.body, self.is_artifact or self.is_enchantment)
+
+    @property
+    def is_removal(self) -> bool:
+        """Removal of any kind, on any card (creatures included)."""
+        return self.removal_kind is not None
+
+    @cached_property
     def is_mana_rock(self) -> bool:
         """A noncreature, nonland artifact with a ``{T}`` ability that adds mana."""
         return (self.is_artifact and self.is_noncreature_nonland

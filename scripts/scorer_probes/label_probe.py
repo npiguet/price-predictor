@@ -33,8 +33,6 @@ EVASION = ("flying", "menace", "can't be blocked", "fear", "intimidate", "shadow
 TYPE_COLUMNS = {"creature": "creature", "instant": "instant", "sorcery": "sorcery",
                 "artifact": "artifact", "ench": "enchantment", "land": "land",
                 "pw": "planeswalker"}
-_REMOVAL = re.compile(r"destroy target (creature|permanent)|exile target (creature|permanent)"
-                      r"|deals \d+ damage to (target|any target)|target creature gets -")
 _PT = re.compile(r"^power toughness:\s*(-?\d+|\*)/(-?\d+|\*)", re.M)
 
 
@@ -60,13 +58,14 @@ def statline(txt: str) -> tuple[float, float]:
         return np.nan, np.nan
 
 
-def text_props(txt: str, instant: int) -> dict:
-    """The keyword and phrase flags, read anywhere in the text; a trick is an
-    instant pumping a target creature."""
+def text_props(card: Card, instant: int) -> dict:
+    """The keyword and phrase flags, read anywhere in the text; removal is
+    ``Card.is_removal``, a trick an instant pumping a target creature."""
+    txt = card.lower
     d = {"kw_" + kw.replace(" ", "_"): 1 if kw in txt else 0 for kw in KEYWORDS}
     d.update(
         evasive=1 if any(k in txt for k in EVASION) else 0,
-        removal=1 if _REMOVAL.search(txt) else 0,
+        removal=int(card.is_removal),
         counter=1 if "counter target spell" in txt else 0,
         draw=1 if re.search(r"draw (a|one|two|three|\w+) card", txt) else 0,
         lifegain=1 if re.search(r"gain \d+ life|gains? \d+ life", txt) else 0,
@@ -87,7 +86,7 @@ def props(card: Card) -> dict:
     d.update({col: int(card.has_type(word)) for col, word in TYPE_COLUMNS.items()})
     d["colorless"] = 1 if d["pips"] == 0 and not d["land"] else 0
     d["power"], d["tough"] = statline(txt)
-    d.update(text_props(txt, d["instant"]))
+    d.update(text_props(card, d["instant"]))
     d["nkw"] = sum(v for k, v in d.items() if k.startswith("kw_"))
     d["ntok"] = len(txt.split())
     return d

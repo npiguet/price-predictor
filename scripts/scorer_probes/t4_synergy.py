@@ -56,7 +56,6 @@ from __future__ import annotations
 
 import argparse
 import random
-import re
 import sys
 import time
 from collections import Counter, defaultdict
@@ -80,11 +79,6 @@ OUT_NAME = "t4_results.json"
 
 PREFERRED_METHODS = ("forge-best", "forge-3sub", "gen4-512", "gen4-256")
 RUNGS = (-2, -1, 1, 2, 3)  # P-C removal-count steps away from the deck as built
-
-# loose removal regex, applied to the whole converted text (P-C, creatures)
-REMOVAL_TEXT_RE = re.compile(
-    r"destroy target|exile target|deals? \d+ damage to", re.IGNORECASE
-)
 
 # mechanism -> family, first keyword hit wins (order matters)
 MECH_FAMILIES: list[tuple[str, tuple[str, ...]]] = [
@@ -133,17 +127,15 @@ def mean_pm(s: dict) -> str:
 
 
 class SynergyBook(CardBook):
-    """``CardBook`` plus the removal classification probe C counts."""
+    """``CardBook`` plus the removal classification probe C counts
+    (``Card.is_removal``, creatures included)."""
 
     def _build(self, name: str) -> dict | None:
         info = super()._build(name)
         if info is None:
             return None
-        regex_hit = bool(REMOVAL_TEXT_RE.search(info["text"].lower()))
-        is_creature = info["is_creature"]
-        info["is_removal"] = regex_hit if is_creature else (
-            bool(info["feats"]["is_removal"]) or regex_hit)
-        info["removal_creature"] = is_creature and regex_hit
+        info["is_removal"] = bool(info["feats"]["is_removal"])
+        info["removal_creature"] = info["is_creature"] and info["is_removal"]
         return info
 
 

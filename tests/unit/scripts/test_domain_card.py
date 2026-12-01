@@ -119,3 +119,21 @@ def test_a_vanilla_creature_has_no_rules_text():
     assert not Card.of(GRIZZLY.replace("2/2", "*/2")).is_vanilla
     assert not Card.of(GRIZZLY.replace("creature", "artifact")).is_vanilla
     assert not Card.of(SERRA).is_vanilla
+
+
+def test_removal_kind_is_the_first_removal_rule_matched():
+    def kind(body, types="instant"):
+        return Card.of(f"name: x\ntypes: {types}\n{body}").removal_kind
+
+    assert kind("spell[1]: destroy all creatures. draw a card.") == "sweeper"
+    assert kind("spell[1]: destroy target nonblack creature.") == "removal (destroy/exile)"
+    assert kind("spell[1]: target creature you control fights target creature.") == (
+        "removal (fight)")
+    assert kind("spell[1]: CARDNAME deals 3 damage to any target.") == "removal (damage)"
+    assert kind("spell[1]: target creature gets -3/-3 until end of turn.") == "removal (shrink)"
+    assert kind("spell[1]: target player sacrifices a creature.") == "removal (edict)"
+    assert kind("static: enchanted creature can't attack or block.",
+                "enchantment aura") == "removal (lockdown)"
+    assert kind("static: enchanted creature can't attack or block.") is None
+    assert kind("triggered: when CARDNAME enters, exile target creature.", "creature")
+    assert not Card.of(GRIZZLY).is_removal

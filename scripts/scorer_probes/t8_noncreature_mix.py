@@ -40,6 +40,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from _domain.card import Card
+from _domain.card_rules import TARGET
 from _lib.csvio import write_csv
 from _lib.probe_run import add_out_dir_argument, run_probe
 from scorer_probes import probe_lib as pl
@@ -80,12 +82,6 @@ DETAIL_TO_FAMILY = {
     "other": "other",
 }
 
-# A creature-targeting clause can carry a long qualifier ("target nonartifact,
-# nonblack creature"), so the patterns allow filler between verb and noun. The
-# order below is the classification order and encodes the tie-breaks: mass
-# before spot, kill before shrink, shrink before pump.
-CREATURE = r"[^.]{0,70}(creature|permanent)"
-TARGET = r"(?:another |up to \w+ |\w+ )?target "
 RETURN = r"return " + TARGET
 TRICK_GRANTS = (r"gets \+\d+/[+-]\d+|gains? (indestructible|hexproof|protection|flying|"
                 r"first strike|double strike|deathtouch|trample|lifelink|vigilance|menace)|"
@@ -93,45 +89,20 @@ TRICK_GRANTS = (r"gets \+\d+/[+-]\d+|gains? (indestructible|hexproof|protection|
                 r"has (indestructible|hexproof|protection|flying|first strike|deathtouch|trample)")
 
 
-def classify(text: str, types: str, mana_cost: str) -> str:
-    """One archetype per noncreature nonland card, first match wins."""
-    t = text
-    is_instant = "instant" in types
-    aura = "aura" in types
-    equip = "equipment" in types
-    permanent = aura or equip or "artifact" in types or "enchantment" in types
-
-    if "planeswalker" in types:
+def classify(card: Card) -> str:
+    """One archetype per noncreature nonland card, first match wins: a
+    planeswalker, then the card's removal kind (``Card.removal_kind``: mass
+    before spot, kill before shrink), then the rest in the order below, which
+    encodes the tie-breaks (shrink before pump)."""
+    if card.is_planeswalker:
         return "planeswalker"
+    return card.removal_kind or _non_removal(card)
 
-    # --- mass effects first: "destroy all creatures" also matches "destroy" ---
-    if re.search(r"(destroy|exile) all|destroy each|exile each creature", t) \
-            or re.search(r"(each|all) creatures? gets? -", t) \
-            or re.search(r"all creatures get -", t) \
-            or re.search(r"deals? [^.]{0,40}damage to each (creature|other creature)", t) \
-            or re.search(r"tap all|all creatures? [^.]{0,20}don't untap", t):
-        return "sweeper"
 
-    # --- spot removal ---
-    if re.search(r"(destroy|exile|gain control of) " + TARGET + CREATURE, t):
-        return "removal (destroy/exile)"
-    if re.search(r"fights?\b", t):
-        return "removal (fight)"
-    if re.search(r"deals? [^.]{0,40}damage", t) and \
-            re.search(r"any target|target" + CREATURE + r"|divided|among", t):
-        return "removal (damage)"
-    if re.search(r"(target|enchanted) creature gets -\d|"
-                 r"(target|enchanted) creature gets [+-]\d+/-\d", t):
-        return "removal (shrink)"
-    if re.search(r"sacrifices? a creature", t):
-        return "removal (edict)"
-    if re.search(r"can't attack or block|can't attack, block|can't block|"
-                 r"can't attack|doesn't untap|loses all abilities", t) and \
-            (permanent or re.search(r"tap target creature", t)):
-        return "removal (lockdown)"
+def _interaction(t: str) -> str | None:
+    """Utility removal, counterspell, bounce, recursion, fog or mill."""
     if re.search(r"(destroy|exile) " + TARGET + r"[^.]{0,40}(artifact|enchantment|land)", t):
         return "utility removal (artifact/ench/land)"
-
     if re.search(r"counter " + TARGET + r"[^.]{0,40}spell", t):
         return "counterspell"
     if re.search(RETURN + r"[^.]{0,120}to (its|their) owner.{0,3} hands?", t) \
@@ -145,17 +116,11 @@ def classify(text: str, types: str, mana_cost: str) -> str:
         return "fog"
     if re.search(r"mills? \w+ cards?|puts? the top \w+ cards? [^.]{0,30}graveyard", t):
         return "mill"
+    return None
 
-    counters = re.search(r"put .{0,40}\+1/\+1 counters? on " + TARGET, t)
-    if is_instant and (re.search(TRICK_GRANTS, t) or counters):
-        return "combat trick"
-    if re.search(r"creatures you control (get \+\d|have )", t):
-        return "combat trick"                       # mass pump (Inspired Charge)
-    if not permanent and re.search(r"can't block this turn", t):
-        return "combat trick"                       # Falter-style evasion enabler
-    if (aura and "enchant creature" in t) or equip or counters:
-        return "buff (aura/equipment)"              # any creature aura left is a buff
 
+def _value(t: str) -> str | None:
+    """Card draw, discard, token maker, ramp or lifegain."""
     if re.search(r"draws? [^.]{0,20}cards?|draw a card", t) \
             or re.search(r"look at the top .{0,140}into your hand", t):
         return "card draw"
@@ -168,6 +133,32 @@ def classify(text: str, types: str, mana_cost: str) -> str:
         return "ramp / fixing"
     if re.search(r"gains? \d+ life|gain \d+ life|gains? life equal|gains x life", t):
         return "lifegain"
+    return None
+
+
+def _non_removal(card: Card) -> str:
+    t = card.body
+    is_instant = card.is_instant
+    aura = card.has_type("aura")
+    equip = card.has_type("equipment")
+    permanent = card.is_artifact or card.is_enchantment
+
+    found = _interaction(t)
+    if found:
+        return found
+    counters = re.search(r"put .{0,40}\+1/\+1 counters? on " + TARGET, t)
+    if is_instant and (re.search(TRICK_GRANTS, t) or counters):
+        return "combat trick"
+    if re.search(r"creatures you control (get \+\d|have )", t):
+        return "combat trick"                       # mass pump (Inspired Charge)
+    if not permanent and re.search(r"can't block this turn", t):
+        return "combat trick"                       # Falter-style evasion enabler
+    if (aura and "enchant creature" in t) or equip or counters:
+        return "buff (aura/equipment)"              # any creature aura left is a buff
+
+    found = _value(t)
+    if found:
+        return found
     if is_instant and re.search(r"target creature", t):
         return "combat trick"   # residual instants that target one creature
     return "other"
@@ -184,18 +175,13 @@ class Book(CardBook):
         info = super()._build(name)
         if info is None:
             return None
-        raw = info["text"].lower()
-        types, mana_cost = info["type_line"], info["mana_cost"]
-        body = "\n".join(ln for ln in raw.splitlines()
-                         if not ln.startswith(("name:", "mana cost:", "types:")))
-        is_creature = "creature" in types
-        is_land = "land" in types
+        card = Card.of(info["text"])
         info.update(
-            is_creature=is_creature,
-            is_land=is_land,
+            is_creature=card.is_creature,
+            is_land=card.is_land,
             label=info["q"],
-            detail=("creature" if is_creature else
-                    "land" if is_land else classify(body, types, mana_cost)),
+            detail=("creature" if card.is_creature else
+                    "land" if card.is_land else classify(card)),
         )
         return info
 

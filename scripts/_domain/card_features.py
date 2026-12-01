@@ -15,12 +15,6 @@ EVASION_KEYWORDS = ("flying", "menace", "fear", "intimidate", "shadow",
                     "horsemanship", "skulk", "unblockable", "can't be blocked")
 COMBAT_KEYWORDS = ("first strike", "double strike", "deathtouch", "lifelink",
                    "trample", "vigilance", "haste", "reach")
-REMOVAL_PATTERNS = ("destroy target creature", "exile target creature",
-                    "destroy target attacking", "destroy target blocking",
-                    "damage to any target", "damage to target creature",
-                    "gets -", "fights target", "deals damage equal to its power to target",
-                    "exile target permanent", "destroy target permanent",
-                    "tap target creature", "pacifism")
 
 _CLASS_TRICK = re.compile(r"gets? \+\d+/\+\d+ until end of turn")
 _CLASS_TOKENS = re.compile(r"create.{0,60}token")
@@ -71,7 +65,7 @@ def card_features(card: Card) -> dict:
         "power": power,
         "toughness": tough,
         **_creature_keywords(card, body),
-        "is_removal": not card.is_creature and any(p in body for p in REMOVAL_PATTERNS),
+        "is_removal": card.is_removal,
         "draws_cards": "draw" in body and "card" in body,
         "vanilla": card.is_vanilla,
     }
