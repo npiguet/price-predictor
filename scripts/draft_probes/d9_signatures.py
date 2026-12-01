@@ -79,6 +79,12 @@ AGENTS = ("gen1", "gen3", "t3all", "t3learner", "gen4b", "gen4")
 WG, UR = frozenset("WG"), frozenset("UR")
 
 
+def pair_cell(value: float | None, width: int) -> str:
+    """One model of the t2 pair in the summary table; n/a when its checkpoint
+    was missing and the model was skipped."""
+    return f"{'n/a':>{width}s}" if value is None else f"{value:{width}.3f}"
+
+
 def main() -> int | None:
     ap = argparse.ArgumentParser()
     dpl.add_corpus_arguments(ap)
@@ -180,7 +186,7 @@ def run(args: argparse.Namespace) -> None:
         }
         summary.append(rec)
         print(f"{m:>14s} {rec['r_margin']:12.3f} {rec['r_picks']:12.3f} "
-              f"{rec['t2nodecay']:10.3f} {rec['t2decay']:9.3f} "
+              f"{pair_cell(rec['t2nodecay'], 10)} {pair_cell(rec['t2decay'], 9)} "
               f"{rec['pair_gap_over_range']:10.3f}")
 
     print(f"\nThe two axes correlate at "
