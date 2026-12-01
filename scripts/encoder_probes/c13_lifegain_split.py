@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
-from c7_labelside import effect, spell_controls, with_predictions  # noqa: E402
+from c7_labelside import effect, with_predictions  # noqa: E402
 
 SOLE_RE = re.compile(r"spell\[1\]: (?:you gain|target player gains) \d+ life\.")
 
@@ -49,7 +49,7 @@ def run(args: argparse.Namespace) -> None:
     print(f"sole-clause lifegain spells ({int(sole.sum())}): "
           f"{sorted(spells.loc[sole, 'name'])}", flush=True)
 
-    pctrl = spell_controls(spells)
+    pctrl = pl.mv_controls(spells, instant=True)
     rows = []
     for label, flag in (("gain life, any clause", gain),
                         ("gain life, sole clause", sole),
