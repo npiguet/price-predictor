@@ -699,19 +699,11 @@ class Built:
                 f"kept {self.kept}, attrition {attrition:.1%})")
 
 
-def try_build(ladder: Ladder, ctx: Context, kit: Kit) -> list[Rung]:
-    try:
-        return ladder.build(ctx, kit)
-    except Exception as exc:                      # noqa: BLE001
-        print(f"  !! {ladder.name} ctx {ctx.cid}: {exc}", flush=True)
-        return []
-
-
 def build_ladder(ladder: Ladder, contexts: list[Context], kit: Kit) -> Built:
     variants: list[Variant] = []
     kept = 0
     for ctx in contexts:
-        rungs = try_build(ladder, ctx, kit)
+        rungs = ladder.build(ctx, kit)
         if len(rungs) >= 2:
             kept += 1
             variants += [Variant(ladder.name, ctx.cid, r.rung, float(r.realized_x),
