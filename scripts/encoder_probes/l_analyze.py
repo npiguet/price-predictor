@@ -20,10 +20,11 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import probe_lib as pl  # noqa: E402
+import s_common as S  # noqa: E402
 from _lib.markdown import md_table, utf8_console  # noqa: E402
 from _lib.probe_run import add_out_dir_argument, run_probe  # noqa: E402
+from _lib.stats import Matching, matched_deficit, wcorr, wls  # noqa: E402
 from _lib.stats import spearman_brown as sb  # noqa: E402
-from _lib.stats import wcorr, wls  # noqa: E402
 from _lib.stats import weighted_mean as wmean  # noqa: E402
 from l_mediation import draw_score, stratum_scores  # noqa: E402
 
@@ -663,19 +664,12 @@ def blacklist(rep: Report, C: pd.DataFrame, mbar: float) -> None:
     rep.say("Matched comparison — exact cells on (MV clipped 0-8) × creature, "
             "cell weights = harmonic-style min(n_black, n_control), then "
             "cell-weighted mean difference:")
-    acc = {c: [0.0, 0.0] for c in CH}
-    for _, g in B.groupby([B.mv.clip(0, 8), "is_creature"]):
-        gb = g[g.ai_remove_deck == 1]
-        gc = g[g.ai_remove_deck == 0]
-        if len(gb) < 5 or len(gc) < 5:
-            continue
-        cw = min(len(gb), len(gc))
-        for c in acc:
-            acc[c][0] += cw * (wmean(gb[c], gb.wt) - wmean(gc[c], gc.wt))
-            acc[c][1] += cw
-    rows = [[c, f3(acc[c][0] / acc[c][1]),
-             f"{acc[c][0] / acc[c][1] / SD_SCORE_PLAY:+.2f}σ"
-             if c.startswith("score") else "—"]
+    matching = Matching(S.mv_creature_cells(B), (B.ai_remove_deck == 1).to_numpy(),
+                        min_class=5)
+    wt = B.wt.to_numpy(dtype=float)
+    deficit = {c: matched_deficit(matching, B[c].to_numpy(dtype=float), wt)[0] for c in CH}
+    rows = [[c, f3(deficit[c]),
+             f"{deficit[c] / SD_SCORE_PLAY:+.2f}σ" if c.startswith("score") else "—"]
             for c in CH]
     rep.table(rows, ["channel", "matched Δ (blacklisted − control)", "σ"])
     e = channel_effects(B, "ai_remove_deck", "all", CH)
