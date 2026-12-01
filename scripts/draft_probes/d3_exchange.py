@@ -20,15 +20,17 @@ Part 1 — agreement matrix.
     picks, and likewise gen-1 on gen-1's.
 
 Part 2 — does gen-4 pick *better* on foreign states?
-    On the states the ``forge-full`` and ``gen1`` seats actually faced, compare
-    the card each policy would take against the card actually taken, graded by
-    two independent card-value graders:
+    On every seat label's states, compare the card each policy would take
+    against the card actually taken. The foreign states, the ones gen-4 never
+    produced, are those the ``forge-full`` and ``gen1`` seats faced (``FOREIGN``,
+    listed in the output's meta); gen-4's own states are graded beside them.
+    Two independent card-value graders:
       (a) ``shrunk_score_play`` from the sealed win-rate labels. This is the
           encoder's own training target and the scorer's card values track it at
           Spearman 0.68, so agreement with it is partly circular.
-      (b) Forge's bundled human draft rank (``draft_rank`` in
-          ``output/scorer-probes/forge_hints.csv``), normalized position in a
-          set's human pick order, **lower is better** — so the probe grades with
+      (b) Forge's bundled human draft rank (``draft_rank`` in the
+          ``--forge-hints`` file), normalized position in a set's human pick
+          order, **lower is better** — so the probe grades with
           ``-draft_rank``, making higher better for both graders. This one is
           exogenous to all three models and is the better grader.
     Deltas are paired per state; standard errors are clustered on ``draft_id``
@@ -57,6 +59,7 @@ from __future__ import annotations
 import argparse
 import math
 import sys
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import numpy as np
@@ -73,6 +76,7 @@ from draft_corpus_common import score_play
 from draft_probes import probe_lib as dpl
 from draft_probes.probe_lib import (
     CardTable,
+    PickSample,
     argmaxes,
     iter_corpus_states,
     iter_runners,
@@ -81,6 +85,15 @@ from draft_probes.probe_lib import (
 POLICIES = ("gen1", "gen3", "gen4")
 SOURCES = ["gen4", "gen1", "forge-full"]
 FOREIGN = ["forge-full", "gen1"]  # state sources gen-4 never produced
+# What this script writes into --out-dir.
+OUTPUT = "d3_exchange.json"
+# Picks up to this one are a pack's early half; the late half is the rest.
+EARLY_LAST_PICK = 8
+# The slices part 1 reports, in column order.
+SLICES = ("all", "pack1", "pack2", "pack3", "early(<=8)", "late(>=9)")
+GRADERS = ("shrunk_score_play", "-draft_rank")
+# The leverage metrics whose trend across the pick index the report prints.
+TREND_KEYS = ("kl_gen1_gen4", "kl_gen3_gen4", "disagree_gen1_gen4", "disagree_over_baseline")
 
 
 def _kl(p: np.ndarray, q: np.ndarray) -> float:
@@ -102,6 +115,58 @@ def load_rank_grader(path: Path) -> dict[str, float]:
     return card_column(path, "draft_rank", -1.0)
 
 
+@dataclass(frozen=True)
+class Agreement:
+    """Part 1: how often ``a`` picks what ``b`` picks (``b`` a policy or the
+    recorded pick) on one source's states in one slice, and their mean JS
+    distance (NaN against the recorded pick)."""
+
+    state_source: str
+    a: str
+    b: str
+    slice: str
+    n: int
+    agreement: float
+    js: float
+
+
+@dataclass(frozen=True)
+class Grade:
+    """Part 2: one policy's chosen card against the recorded one, by one grader,
+    on one source's states."""
+
+    state_source: str
+    grader: str
+    policy: str
+    n: int
+    mean_delta: float
+    se_clustered: float
+    t: float
+    mean_grade_policy: float
+    mean_grade_recorded: float
+    agree_with_recorded: float
+    frac_better: float
+    frac_worse: float
+    n_clusters: int
+
+
+@dataclass(frozen=True)
+class Leverage:
+    """Part 3: how far the policies move apart at one ``(pack, pick)``."""
+
+    pack: int
+    pick: int
+    n: int
+    pack_size: float
+    kl_gen1_gen4: float
+    kl_gen3_gen4: float
+    disagree_gen1_gen4: float
+    disagree_gen3_gen4: float
+    random_baseline: float
+    disagree_over_baseline: float
+    disagree_over_logk: float
+
+
 # ------------------------------------------------------------------ the probe
 
 def collect(corpus: Path, cards_path: Path, limit: int) -> tuple[CardTable, dict[str, list]]:
@@ -116,7 +181,11 @@ def collect(corpus: Path, cards_path: Path, limit: int) -> tuple[CardTable, dict
 def run_policies(table: CardTable, policies: dict[str, Path], buckets: dict[str, list],
                  batch: int) -> dict[str, dict[str, dict]]:
     """``runs[source][policy]``: per-sample softmax and argmax of every
-    checkpoint on every source's states, each checkpoint loaded once."""
+    checkpoint on every source's states, each checkpoint loaded once.
+
+    Every checkpoint must exist (part 3 compares all three on one state set),
+    so a missing one stops the run before any loads rather than being skipped.
+    """
     missing = [str(p) for p in policies.values() if not p.exists()]
     if missing:
         raise SystemExit(f"missing checkpoint {', '.join(missing)}")
@@ -136,187 +205,215 @@ def slices(samples: list) -> dict[str, np.ndarray]:
     return {
         "all": np.ones(len(samples), dtype=bool),
         "pack1": pack == 1, "pack2": pack == 2, "pack3": pack == 3,
-        "early(<=8)": pick <= 8, "late(>=9)": pick >= 9,
+        "early(<=8)": pick <= EARLY_LAST_PICK, "late(>=9)": pick > EARLY_LAST_PICK,
     }
 
 
-def part1(buckets: dict[str, list], runs: dict[str, dict[str, dict]]) -> list[dict]:
-    rows: list[dict] = []
-    for src in SOURCES:
-        samples = buckets[src]
-        if not samples:
-            continue
-        sl = slices(samples)
-        target = np.array([s.target for s in samples])
-        valid = target >= 0
-        names = list(POLICIES)
-        # policy vs recorded
-        for p in names:
-            arg = runs[src][p]["argmax"]
-            for sname, mask in sl.items():
-                m = mask & valid
-                rows.append({
-                    "state_source": src, "a": p, "b": "recorded", "slice": sname,
-                    "n": int(m.sum()),
-                    "agreement": float((arg[m] == target[m]).mean()) if m.any()
-                    else float("nan"),
-                    "js": float("nan"),
-                })
-        # policy vs policy
-        for i, a in enumerate(names):
-            for b in names[i + 1:]:
-                aa, ab = runs[src][a]["argmax"], runs[src][b]["argmax"]
-                pa, pb = runs[src][a]["probs"], runs[src][b]["probs"]
-                js = np.array([js_distance(x, y) for x, y in zip(pa, pb)])
-                for sname, mask in sl.items():
-                    rows.append({
-                        "state_source": src, "a": a, "b": b, "slice": sname,
-                        "n": int(mask.sum()),
-                        "agreement": float((aa[mask] == ab[mask]).mean()),
-                        "js": float(js[mask].mean()),
-                    })
+def _recorded_rows(src: str, samples: list, run: dict, sl: dict) -> list[Agreement]:
+    """Each policy's argmax against the recorded pick, where one was embedded."""
+    target = np.array([s.target for s in samples])
+    valid = target >= 0
+    rows = []
+    for p in POLICIES:
+        arg = run[p]["argmax"]
+        for sname, mask in sl.items():
+            m = mask & valid
+            agreement = float((arg[m] == target[m]).mean()) if m.any() else float("nan")
+            rows.append(Agreement(src, p, "recorded", sname, int(m.sum()), agreement,
+                                  float("nan")))
     return rows
+
+
+def _pair_rows(src: str, run: dict, sl: dict, pair: tuple[str, str]) -> list[Agreement]:
+    """Two policies' argmax agreement and mean JS distance, per slice."""
+    a, b = pair
+    aa, ab = run[a]["argmax"], run[b]["argmax"]
+    js = np.array([js_distance(x, y) for x, y in zip(run[a]["probs"], run[b]["probs"])])
+    return [Agreement(src, a, b, sname, int(mask.sum()), float((aa[mask] == ab[mask]).mean()),
+                      float(js[mask].mean()))
+            for sname, mask in sl.items()]
+
+
+def part1(buckets: dict[str, list], runs: dict[str, dict[str, dict]]) -> list[Agreement]:
+    rows: list[Agreement] = []
+    pairs = [(a, b) for i, a in enumerate(POLICIES) for b in POLICIES[i + 1:]]
+    for src in runs:  # the sources with states, in SOURCES order
+        sl = slices(buckets[src])
+        rows += _recorded_rows(src, buckets[src], runs[src], sl)
+        for pair in pairs:
+            rows += _pair_rows(src, runs[src], sl, pair)
+    return rows
+
+
+def graded_states(samples: list[PickSample], run: dict, grade: dict[str, float]) -> list[int]:
+    """The states where ``grade`` grades the recorded card and every policy's choice."""
+    def graded(i: int, s: PickSample) -> bool:
+        return (s.target >= 0 and s.taken_name in grade
+                and all(s.pack_names[run[p]["argmax"][i]] in grade for p in POLICIES))
+
+    return [i for i, s in enumerate(samples) if graded(i, s)]
+
+
+@dataclass(frozen=True)
+class GradedStates:
+    """One source's states where one grader grades the recorded card and every
+    policy's choice (``keep``, indices into ``samples``)."""
+
+    src: str
+    grader: str
+    samples: list[PickSample]
+    grade: dict[str, float]
+    keep: list[int]
+
+    def row(self, policy: str, arg: np.ndarray) -> Grade:
+        """``policy``'s chosen card graded against the recorded one."""
+        samples, keep = self.samples, self.keep
+        clusters = [samples[i].draft_id for i in keep]
+        rec = np.array([self.grade[samples[i].taken_name] for i in keep])
+        pol = np.array([self.grade[samples[i].pack_names[arg[i]]] for i in keep])
+        d = pol - rec
+        same = np.array([arg[i] == samples[i].target for i in keep])
+        _, se = cluster_mean_se(d, clusters)
+        return Grade(self.src, self.grader, policy, len(keep), float(d.mean()), se,
+                     float(d.mean() / se) if se > 0 else float("nan"),
+                     float(pol.mean()), float(rec.mean()), float(same.mean()),
+                     float((d > 0).mean()), float((d < 0).mean()), len(set(clusters)))
 
 
 def part2(buckets: dict[str, list], runs: dict[str, dict[str, dict]],
-          graders: dict[str, dict[str, float]]) -> list[dict]:
-    rows: list[dict] = []
-    names = list(POLICIES)
-    for src in SOURCES:
-        samples = buckets[src]
-        if not samples:
-            continue
-        for gname, grade in graders.items():
-            if not grade:
-                continue
-            # common subset: every policy's choice AND the recorded card graded
-            keep: list[int] = []
-            for i, s in enumerate(samples):
-                if s.target < 0 or s.taken_name not in grade:
-                    continue
-                if all(samples[i].pack_names[runs[src][p]["argmax"][i]] in grade
-                       for p in names):
-                    keep.append(i)
-            if not keep:
-                continue
-            clusters = [samples[i].draft_id for i in keep]
-            rec = np.array([grade[samples[i].taken_name] for i in keep])
-            for p in names:
-                arg = runs[src][p]["argmax"]
-                pol = np.array([
-                    grade[samples[i].pack_names[arg[i]]] for i in keep
-                ])
-                d = pol - rec
-                same = np.array([arg[i] == samples[i].target for i in keep])
-                _, se = cluster_mean_se(d, clusters)
-                rows.append({
-                    "state_source": src, "grader": gname, "policy": p,
-                    "n": len(keep),
-                    "mean_delta": float(d.mean()),
-                    "se_clustered": se,
-                    "t": float(d.mean() / se) if se > 0 else float("nan"),
-                    "mean_grade_policy": float(pol.mean()),
-                    "mean_grade_recorded": float(rec.mean()),
-                    "agree_with_recorded": float(same.mean()),
-                    "frac_better": float((d > 0).mean()),
-                    "frac_worse": float((d < 0).mean()),
-                    "n_clusters": len(set(clusters)),
-                })
+          graders: dict[str, dict[str, float]]) -> list[Grade]:
+    rows: list[Grade] = []
+    active = {gname: grade for gname, grade in graders.items() if grade}
+    for src in runs:  # the sources with states, in SOURCES order
+        for gname, grade in active.items():
+            keep = graded_states(buckets[src], runs[src], grade)
+            graded = GradedStates(src, gname, buckets[src], grade, keep)
+            if graded.keep:
+                rows += [graded.row(p, runs[src][p]["argmax"]) for p in POLICIES]
     return rows
 
 
-def part3(samples: list, runs: dict[str, dict]) -> list[dict]:
+def _movement(samples: list, runs: dict[str, dict]) -> dict[str, np.ndarray]:
+    """Per state: its pack size, and how far gen-1 and gen-3 sit from gen-4."""
+    p1, p3, p4 = runs["gen1"]["probs"], runs["gen3"]["probs"], runs["gen4"]["probs"]
+    return {
+        "size": np.array([len(s.pack_names) for s in samples], dtype=float),
+        "kl14": np.array([_kl(a, b) for a, b in zip(p1, p4)]),
+        "kl34": np.array([_kl(a, b) for a, b in zip(p3, p4)]),
+        "dis": (runs["gen1"]["argmax"] != runs["gen4"]["argmax"]).astype(float),
+        "dis34": (runs["gen3"]["argmax"] != runs["gen4"]["argmax"]).astype(float),
+    }
+
+
+def _leverage_row(pk: int, pi: int, m: np.ndarray, move: dict[str, np.ndarray]) -> Leverage:
+    k = float(move["size"][m].mean())
+    dis = move["dis"][m].mean()
+    # Both scales need more than one card to choose from; NaN divides to NaN.
+    baseline, log_k = (1.0 - 1.0 / k, math.log(k)) if k > 1 else (float("nan"),) * 2
+    return Leverage(
+        pack=int(pk), pick=int(pi), n=int(m.sum()), pack_size=k,
+        kl_gen1_gen4=float(move["kl14"][m].mean()),
+        kl_gen3_gen4=float(move["kl34"][m].mean()),
+        disagree_gen1_gen4=float(dis),
+        disagree_gen3_gen4=float(move["dis34"][m].mean()),
+        random_baseline=baseline,
+        disagree_over_baseline=float(dis / baseline),
+        disagree_over_logk=float(dis / log_k),
+    )
+
+
+def part3(samples: list, runs: dict[str, dict]) -> list[Leverage]:
     """Per-(pack, pick) policy movement on ONE fixed state set."""
     pack = np.array([s.state.pack_number for s in samples])
     pick = np.array([s.state.pick_number for s in samples])
-    size = np.array([len(s.pack_names) for s in samples], dtype=float)
-    p1, p3, p4 = runs["gen1"]["probs"], runs["gen3"]["probs"], runs["gen4"]["probs"]
-    kl14 = np.array([_kl(a, b) for a, b in zip(p1, p4)])
-    kl34 = np.array([_kl(a, b) for a, b in zip(p3, p4)])
-    dis = (runs["gen1"]["argmax"] != runs["gen4"]["argmax"]).astype(float)
-    dis34 = (runs["gen3"]["argmax"] != runs["gen4"]["argmax"]).astype(float)
+    move = _movement(samples, runs)
+    cells = [(pk, pi) for pk in sorted(set(pack.tolist())) for pi in sorted(set(pick.tolist()))]
+    masks = (((pk, pi), (pack == pk) & (pick == pi)) for pk, pi in cells)
+    return [_leverage_row(pk, pi, m, move) for (pk, pi), m in masks if m.any()]
 
-    rows: list[dict] = []
-    for pk in sorted(set(pack.tolist())):
-        for pi in sorted(set(pick.tolist())):
-            m = (pack == pk) & (pick == pi)
-            if not m.any():
-                continue
-            k = float(size[m].mean())
-            base = 1.0 - 1.0 / k if k > 1 else float("nan")
-            rows.append({
-                "pack": int(pk), "pick": int(pi), "n": int(m.sum()),
-                "pack_size": k,
-                "kl_gen1_gen4": float(kl14[m].mean()),
-                "kl_gen3_gen4": float(kl34[m].mean()),
-                "disagree_gen1_gen4": float(dis[m].mean()),
-                "disagree_gen3_gen4": float(dis34[m].mean()),
-                "random_baseline": base,
-                "disagree_over_baseline": float(dis[m].mean() / base)
-                if base and base == base and base > 0 else float("nan"),
-                "disagree_over_logk": float(dis[m].mean() / math.log(k))
-                if k > 1 else float("nan"),
-            })
-    return rows
+
+def per_pick(lev: list[Leverage], key: str) -> list[tuple[int, float]]:
+    """One leverage metric at each pick within the pack: its mean over the
+    packs, weighted by their state counts, NaN cells left out (a pick where
+    every cell is NaN is left out too)."""
+    by_pick: dict[int, list] = {}
+    for r in lev:
+        by_pick.setdefault(r.pick, []).append((r.n, getattr(r, key)))
+    ok = []
+    for pick in sorted(by_pick):
+        ws = [(n, v) for n, v in by_pick[pick] if v == v]
+        if ws:
+            ok.append((pick, sum(n * v for n, v in ws) / sum(n for n, _ in ws)))
+    return ok
+
+
+def pick_trend(lev: list[Leverage], key: str) -> list:
+    """One leverage metric across the pick index: its mean over the early and
+    the late picks, and its Spearman with the pick."""
+    ok = per_pick(lev, key)
+    rho = (spearman(np.array([p for p, _ in ok]), np.array([v for _, v in ok]))
+           if len(ok) > 2 else float("nan"))
+    return [key, num(np.mean([v for p, v in ok if p <= EARLY_LAST_PICK])),
+            num(np.mean([v for p, v in ok if p > EARLY_LAST_PICK])), f"{rho:+.3f}"]
 
 
 # --------------------------------------------------------------------- report
 
-def report(agree, grades, lev, meta) -> None:
+def _print_agreement(agree: list[Agreement]) -> None:
     banner("PART 1 - agreement matrix (state exchange)")
-    cols = ("all", "pack1", "pack2", "pack3", "early(<=8)", "late(>=9)")
     for src in SOURCES:
-        rs = [r for r in agree if r["state_source"] == src]
+        rs = [r for r in agree if r.state_source == src]
         if not rs:
             continue
-        n = next((r["n"] for r in rs if r["slice"] == "all"), 0)
+        n = next((r.n for r in rs if r.slice == "all"), 0)
         print(f"\nstates from seat label '{src}'   n={n}")
-        rows = []
-        for key in dict.fromkeys((r["a"], r["b"]) for r in rs):
-            by = {x["slice"]: x for x in rs if (x["a"], x["b"]) == key}
-            rows.append([f"{key[0]} vs {key[1]}"]
-                        + [num(by[c]["agreement"]) for c in cols] + [num(by["all"]["js"])])
         print_table(["pair", "all", "pack1", "pack2", "pack3", "early", "late", "JS(all)"],
-                    rows, "l" + "r" * 7)
+                    _agreement_rows(rs), "l" + "r" * 7)
 
+
+def _agreement_rows(rs: list[Agreement]) -> list[list]:
+    """One table row per pair of one source's rows, its slices as columns."""
+    rows = []
+    for key in dict.fromkeys((r.a, r.b) for r in rs):
+        by = {x.slice: x for x in rs if (x.a, x.b) == key}
+        rows.append([f"{key[0]} vs {key[1]}"]
+                    + [num(by[c].agreement) for c in SLICES] + [num(by["all"].js)])
+    return rows
+
+
+def _print_grades(grades: list[Grade]) -> None:
     banner("PART 2 - grade of the policy's card minus grade of the card taken\n"
            "        (paired per state; SE clustered on draft_id; higher = better)")
-    for gname in ("shrunk_score_play", "-draft_rank"):
-        rs = [r for r in grades if r["grader"] == gname]
+    for gname in GRADERS:
+        rs = [r for r in grades if r.grader == gname]
         if not rs:
             continue
         print(f"\ngrader: {gname}")
         print_table(["states", "policy", "n", "dmean", "SE", "t", "agree", "better", "worse"],
-                    [[r["state_source"], r["policy"], r["n"], num(r["mean_delta"], 5),
-                      num(r["se_clustered"], 5), num(r["t"], 2),
-                      num(r["agree_with_recorded"], 3), num(r["frac_better"], 3),
-                      num(r["frac_worse"], 3)] for r in rs], "llrrrrrrr")
+                    [[r.state_source, r.policy, r.n, num(r.mean_delta, 5),
+                      num(r.se_clustered, 5), num(r.t, 2),
+                      num(r.agree_with_recorded, 3), num(r.frac_better, 3),
+                      num(r.frac_worse, 3)] for r in rs], "llrrrrrrr")
 
+
+def _print_leverage(lev: list[Leverage]) -> None:
     banner("PART 3 - leverage profile on gen-4's own states")
     print_table(["pack", "pick", "n", "|pack|", "KL(1||4)", "KL(3||4)", "dis14", "dis34",
                  "rand", "dis/rand"],
-                [[r["pack"], r["pick"], r["n"], num(r["pack_size"], 2),
-                  num(r["kl_gen1_gen4"]), num(r["kl_gen3_gen4"]),
-                  num(r["disagree_gen1_gen4"], 3), num(r["disagree_gen3_gen4"], 3),
-                  num(r["random_baseline"]), num(r["disagree_over_baseline"])]
+                [[r.pack, r.pick, r.n, num(r.pack_size, 2),
+                  num(r.kl_gen1_gen4), num(r.kl_gen3_gen4),
+                  num(r.disagree_gen1_gen4, 3), num(r.disagree_gen3_gen4, 3),
+                  num(r.random_baseline), num(r.disagree_over_baseline)]
                  for r in lev], "r" * 10)
     print("\ntrend across pick index (mean over packs, weighted by n):")
-    trend = []
-    for key in ("kl_gen1_gen4", "kl_gen3_gen4", "disagree_gen1_gen4",
-                "disagree_over_baseline"):
-        by_pick: dict[int, list] = {}
-        for r in lev:
-            by_pick.setdefault(r["pick"], []).append((r["n"], r[key]))
-        ok = []
-        for pick in sorted(by_pick):
-            ws = [(n, v) for n, v in by_pick[pick] if v == v]
-            if ws:
-                ok.append((pick, sum(n * v for n, v in ws) / sum(n for n, _ in ws)))
-        rho = (spearman(np.array([p for p, _ in ok]), np.array([v for _, v in ok]))
-               if len(ok) > 2 else float("nan"))
-        trend.append([key, num(np.mean([v for p, v in ok if p <= 8])),
-                      num(np.mean([v for p, v in ok if p >= 9])), f"{rho:+.3f}"])
-    print_table(["metric", "picks 1-8", "picks 9-15", "spearman(pick, value)"], trend, "lrrr")
+    print_table(["metric", "picks 1-8", "picks 9-15", "spearman(pick, value)"],
+                [pick_trend(lev, key) for key in TREND_KEYS], "lrrr")
+
+
+def report(agree, grades, lev, meta) -> None:
+    _print_agreement(agree)
+    _print_grades(grades)
+    _print_leverage(lev)
     print(f"\ngrader coverage: win-rate {meta['n_win_rate_cards']} cards, "
           f"draft_rank {meta['n_rank_cards']} cards")
 
@@ -334,6 +431,14 @@ def main() -> int | None:
     return run_probe(args, lambda: run(args), __file__)
 
 
+def write_outputs(out_dir: Path, meta: dict, tables: dict[str, list]) -> None:
+    """The JSON holding the meta and every table, and one CSV per non-empty table."""
+    rows = {name: [asdict(r) for r in table] for name, table in tables.items()}
+    write_json(out_dir / OUTPUT, {"meta": meta, **rows})
+    for name in (name for name, table in rows.items() if table):
+        write_csv(out_dir / f"d3_{name}.csv", rows[name])
+
+
 def run(args: argparse.Namespace) -> None:
     policies = dpl.agents(args, POLICIES)
     print(f"corpus {args.corpus}")
@@ -343,10 +448,8 @@ def run(args: argparse.Namespace) -> None:
 
     runs = run_policies(table, policies, buckets, args.batch)
 
-    graders = {
-        "shrunk_score_play": load_win_rate_grader(args.win_rates),
-        "-draft_rank": load_rank_grader(args.forge_hints),
-    }
+    graders = dict(zip(GRADERS, (load_win_rate_grader(args.win_rates),
+                                 load_rank_grader(args.forge_hints))))
     meta = {
         "corpus": str(args.corpus),
         "limit_drafts": args.limit_drafts,
@@ -360,16 +463,9 @@ def run(args: argparse.Namespace) -> None:
     agree = part1(buckets, runs)
     grades = part2(buckets, runs, graders)
     lev = part3(buckets["gen4"], runs["gen4"])
-
-    write_json(args.out_dir / "d3_exchange.json",
-               {"meta": meta, "agreement": agree, "grades": grades, "leverage": lev})
-    for name, rows in (("d3_agreement", agree), ("d3_grades", grades),
-                       ("d3_leverage", lev)):
-        if rows:
-            write_csv(args.out_dir / f"{name}.csv", rows)
-
+    write_outputs(args.out_dir, meta, {"agreement": agree, "grades": grades, "leverage": lev})
     report(agree, grades, lev, meta)
-    print(f"\nwrote {args.out_dir / 'd3_exchange.json'} and d3_*.csv")
+    print(f"\nwrote {args.out_dir / OUTPUT} and d3_*.csv")
 
 
 if __name__ == "__main__":
