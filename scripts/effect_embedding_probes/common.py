@@ -35,10 +35,12 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from _domain.card import Card
 from _lib.markdown import md_table
 from _lib.paths import REPO
 
 from effects.domain import default_paths
+from price_predictor.domain.card_text import ConvertedCardText
 from price_predictor.domain.value_objects import ManaCost
 
 # The converted trees are sources, the one default these scripts keep; every
@@ -472,27 +474,14 @@ def card_facts(converted_txt: Path) -> dict[str, object]:
     facts: dict[str, object] = {"type_line": "", "mana_cost": "", "is_token": 0}
     if not converted_txt.exists():
         return facts
-    facts["type_line"], facts["mana_cost"] = _first_face(
-        converted_txt.read_text(encoding="utf-8").splitlines())
+    card = Card(ConvertedCardText(converted_txt.read_text(encoding="utf-8")))
+    facts["type_line"], facts["mana_cost"] = card.type_line, card.cost_text or ""
     mana_value, colours = _mana_value_and_colours(str(facts["mana_cost"]))
     facts["cmc"] = mana_value
     for colour in "WUBRG":
         facts[f"colour_{colour}"] = int(colour in colours)
     facts["n_colours"] = len(colours)
     return facts
-
-
-def _first_face(lines: list[str]) -> tuple[str, str]:
-    """``(type line, mana cost)`` of the converted text's first face."""
-    type_line = mana_cost = ""
-    for line in lines:
-        if line == "ALTERNATE":
-            break
-        if line.startswith("types: ") and not type_line:
-            type_line = line[len("types: "):]
-        elif line.startswith("mana cost: ") and not mana_cost:
-            mana_cost = line[len("mana cost: "):]
-    return type_line, mana_cost
 
 
 def _mana_value_and_colours(mana_cost: str) -> tuple[int, set[str]]:
