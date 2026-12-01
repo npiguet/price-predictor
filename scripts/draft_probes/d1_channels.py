@@ -82,6 +82,12 @@ def placebo(k: int, mean_row: int, seed: int):
     return apply
 
 
+def placebo_arms(ks, mean_row: int) -> list[tuple[str, object]]:
+    """One placebo arm per size in ``ks``, each with a freshly seeded generator,
+    so every model is run on the same random tokens."""
+    return [(f"placebo k={k}", placebo(k, mean_row, seed=100 + k)) for k in ks]
+
+
 def placebo_table(results: dict, mean_size: dict[int, dict[str, float]]) -> list[dict]:
     """Per model, pack and block: the block's flip rate against the placebo
     ladder's, interpolated at the block's mean size in that pack."""
@@ -166,8 +172,6 @@ def run(args: argparse.Namespace) -> None:
         ("pick_number -> 15", set_context(pick_number=15)),
     ]
     placebo_ks = [1, 2, 5, 10, 20, 40, 80, 160]
-    for k in placebo_ks:
-        arms.append((f"placebo k={k}", placebo(k, mean_row, seed=100 + k)))
 
     results = {}
     for gen, runner in iter_runners(table, args.batch, models):
@@ -177,7 +181,7 @@ def run(args: argparse.Namespace) -> None:
         fidelity = replay_fidelity(samples, base)
 
         rows = []
-        for name, interv in arms:
+        for name, interv in arms + placebo_arms(placebo_ks, mean_row):
             alt = runner.logits(samples, interv)
             flip = np.array([int(np.argmax(a) != b)
                              for a, b in zip(alt, base_arg)])
