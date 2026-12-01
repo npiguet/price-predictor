@@ -3,6 +3,8 @@ readings become the effect, the placebo and the buckets."""
 
 from __future__ import annotations
 
+from dataclasses import asdict
+
 import numpy as np
 import pytest
 from draft_probes import d8_duplicates as d8
@@ -48,9 +50,9 @@ def test_the_effect_is_read_from_both_cards_and_the_placebo_from_the_third():
     # centred: X arm [1, -1, 0], Y arm [-1, 0, 1]
     assert (readings.eff_x, readings.eff_y, readings.placebo) == ([2.0], [1.0], [-1.0])
     row = d8.dose_result(readings, n_pairs=1)
-    assert (row["effect_mean"], row["effect_x"], row["effect_y"]) == (1.5, 2.0, 1.0)
-    assert row["placebo_mean"] == -1.0
-    assert (row["by_pack"], row["by_similarity"]) == ({}, [])  # too few readings
+    assert (row.effect_mean, row.effect_x, row.effect_y) == (1.5, 2.0, 1.0)
+    assert row.placebo_mean == -1.0
+    assert (row.by_pack, row.by_similarity) == ({}, [])  # too few readings
 
 
 def test_a_pack_or_similarity_bucket_needs_more_than_fifty_readings():
@@ -62,6 +64,12 @@ def test_a_pack_or_similarity_bucket_needs_more_than_fifty_readings():
     assert d8.by_pack(eff[:100], picks[:100]) == {"pack 1": packs["pack 1"]}
     sims = np.linspace(0.0, 1.0, 220)
     rows = d8.by_similarity(np.ones(220), sims)
-    assert [(r["cos_lo"], r["cos_hi"]) for r in rows] == [
+    assert [(b.cos_lo, b.cos_hi) for b in rows] == [
         (0.0, 0.25), (0.25, 0.5), (0.5, 0.75), (0.75, 1.0)]
     assert d8.by_similarity(np.ones(180), np.linspace(0.0, 1.0, 180)) == []
+
+
+def test_a_dose_row_reads_back_from_the_output_with_its_buckets_typed():
+    row = d8.DoseRow(0.1, 0.01, 0.2, 0.0, 0.0, 0.02, 7, {"pack 1": {"mean": 0.1}},
+                     [d8.SimilarityBucket(0.0, 0.3, 0.05, 0.01, 60)])
+    assert d8.DoseRow.read(asdict(row)) == row

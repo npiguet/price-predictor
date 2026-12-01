@@ -29,6 +29,8 @@ from draft_probes import d1_channels as d1
 from draft_probes import d2_pickorder as d2
 from draft_probes import d3_exchange as d3
 from draft_probes import d4_commitment as d4
+from draft_probes import d7_contextprobe as d7
+from draft_probes import d8_duplicates as d8
 from draft_probes import d10_rewardcolour as d10
 from draft_probes import d11_winratecolour as d11
 from draft_probes.probe_lib import colours_best_first
@@ -268,29 +270,30 @@ def fig_commitment(probes: Path, save: Callable) -> None:
 DOSES = [1, 2, 3]
 
 
-def _dose_ladder(ax, gen: str, d: dict) -> None:
-    ax.errorbar(DOSES, [d[str(k)]["effect_mean"] for k in DOSES],
-                yerr=[d[str(k)]["effect_se"] for k in DOSES], fmt="o",
+def _dose_ladder(ax, gen: str, d: dict[int, d8.DoseRow]) -> None:
+    ax.errorbar(DOSES, [d[k].effect_mean for k in DOSES],
+                yerr=[d[k].effect_se for k in DOSES], fmt="o",
                 color=GEN_COLOUR[gen], lw=2.0, ms=6, capsize=3,
                 ls=gen_line_style(gen), label=GEN_LABEL[gen])
 
 
-def _similarity_curve(ax, gen: str, d: dict) -> None:
-    buckets = d["1"]["by_similarity"]
-    ax.plot([0.5 * (b["cos_lo"] + b["cos_hi"]) for b in buckets],
-            [b["mean"] for b in buckets], "o", color=GEN_COLOUR[gen],
+def _similarity_curve(ax, gen: str, d: dict[int, d8.DoseRow]) -> None:
+    buckets = d[1].by_similarity
+    ax.plot([0.5 * (b.cos_lo + b.cos_hi) for b in buckets],
+            [b.mean for b in buckets], "o", color=GEN_COLOUR[gen],
             lw=2.0, ms=6, ls=gen_line_style(gen))
 
 
 def fig_duplicates(probes: Path, save: Callable) -> None:
     """The redundancy bonus: dose ladder, and by how alike the two cards are."""
-    m = load(probes, "d8_duplicates.json")["models"]
+    m = {gen: {int(dose): d8.DoseRow.read(row) for dose, row in per_dose.items()}
+         for gen, per_dose in load(probes, d8.OUTPUT)["models"].items()}
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(9.4, 3.8))
     for gen in drawn_gens(m):
         _dose_ladder(a1, gen, m[gen])
         _similarity_curve(a2, gen, m[gen])
     a1.axhline(0, color=GRAY, lw=0.8)
-    a1.plot(DOSES, [m["gen4"][str(k)]["placebo_mean"] for k in DOSES],
+    a1.plot(DOSES, [m["gen4"][k].placebo_mean for k in DOSES],
             ":", color=RED, lw=1.8, label="a third card nobody copied")
     a1.set_xticks(DOSES)
     a1.set_xlabel("copies already in the pool")
@@ -309,11 +312,12 @@ def fig_duplicates(probes: Path, save: Callable) -> None:
 
 def fig_context(probes: Path, save: Callable) -> None:
     """What a linear probe recovers from the trunk's summary token."""
-    m = load(probes, "d7_contextprobe.json")["models"]
+    m = {gen: [d7.Window(**r) for r in rows]
+         for gen, rows in load(probes, d7.OUTPUT)["models"].items()}
     xs = np.arange(len(m["gen4"]))
-    lab = [f"{r['pick_lo']}–{r['pick_hi']}" for r in m["gen4"]]
+    lab = [f"{r.pick_lo}–{r.pick_hi}" for r in m["gen4"]]
     fig, ax = plt.subplots(figsize=(6.8, 4.0))
-    ax.plot(xs, [r["colour_auc"] for r in m["gen4"]], "-o", color=GREEN, lw=2.4,
+    ax.plot(xs, [r.colour_auc for r in m["gen4"]], "-o", color=GREEN, lw=2.4,
             ms=6, label="the two colours the seat finishes in (AUC)")
     ax.axhline(0.5, color=GRAY, lw=0.8, ls=":")
     ax.set_ylim(*CONTEXT_AUC_YLIM)
@@ -321,7 +325,7 @@ def fig_context(probes: Path, save: Callable) -> None:
     ax.tick_params(axis="y", colors=GREEN)
     ax2 = ax.twinx()
     for gen, col in (("gen4", BLUE), ("gen1", ORANGE)):
-        ax2.plot(xs, [r["reward_r2"] for r in m[gen]], "-s", color=col, lw=2.0,
+        ax2.plot(xs, [r.reward_r2 for r in m[gen]], "-s", color=col, lw=2.0,
                  ms=5, label=f"{GEN_LABEL[gen]}: the seat's final score (R²)")
     ax2.set_ylabel("R²")
     ax2.set_ylim(0, CONTEXT_R2_YMAX)

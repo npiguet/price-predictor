@@ -47,7 +47,6 @@ def test_a_full_window_reports_its_counts_and_the_three_probes():
                         pool_frac=rng.random((n, 5)), pick_abs=np.full(n, 3),
                         is_val=np.arange(n) < d7.MIN_VAL)
     (row,) = d7.model_rows(rng.normal(size=(n, 4)), data)
-    assert (row["pick_lo"], row["pick_hi"], row["n_train"], row["n_val"]) == (
+    assert (row.pick_lo, row.pick_hi, row.n_train, row.n_val) == (
         1, 5, d7.MIN_TRAIN, d7.MIN_VAL)
-    assert 0.0 <= row["colour_auc"] <= 1.0
-    assert set(row) >= {"reward_r2", "pool_colour_r2"}
+    assert 0.0 <= row.colour_auc <= 1.0

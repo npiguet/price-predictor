@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import argparse
 import sys
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import numpy as np
@@ -138,7 +138,20 @@ class ProbeData:
         )
 
 
-def bucket_row(ctx: np.ndarray, data: ProbeData, lo: int, hi: int) -> dict | None:
+@dataclass(frozen=True)
+class Window:
+    """One model's probes in one pick window: a row of the output."""
+
+    pick_lo: int
+    pick_hi: int
+    n_train: int
+    n_val: int
+    colour_auc: float
+    reward_r2: float
+    pool_colour_r2: float
+
+
+def bucket_row(ctx: np.ndarray, data: ProbeData, lo: int, hi: int) -> Window | None:
     """The three probes fitted and read in one pick window; None when it holds
     too few train or validation states."""
     m = (data.pick_abs >= lo) & (data.pick_abs <= hi)
@@ -153,30 +166,25 @@ def bucket_row(ctx: np.ndarray, data: ProbeData, lo: int, hi: int) -> dict | Non
                     ridge_readout(ctx[tr], data.pool_frac[tr, c], ctx[va]))
         for c in range(5)
     ]))
-    return {
-        "pick_lo": lo, "pick_hi": hi, "n_train": int(tr.sum()),
-        "n_val": int(va.sum()),
-        "colour_auc": float(np.nanmean(aucs)),
-        "reward_r2": r2_rew,
-        "pool_colour_r2": r2_pool,
-    }
+    return Window(lo, hi, int(tr.sum()), int(va.sum()), float(np.nanmean(aucs)),
+                  r2_rew, r2_pool)
 
 
-def model_rows(ctx: np.ndarray, data: ProbeData) -> list[dict]:
+def model_rows(ctx: np.ndarray, data: ProbeData) -> list[Window]:
     """Every window's row for one model's CONTEXT vectors, standardised first."""
     ctx = (ctx - ctx.mean(0)) / (ctx.std(0) + 1e-6)
     rows = (bucket_row(ctx, data, lo, hi) for lo, hi in BUCKETS)
     return [row for row in rows if row is not None]
 
 
-def print_model(gen: str, rows: list[dict]) -> None:
+def print_model(gen: str, rows: list[Window]) -> None:
     print(f"\n=== {gen} — probes on the CONTEXT token ===")
     print(f"{'picks':>8s} {'n_val':>7s} {'colour AUC':>11s} "
           f"{'reward R2':>10s} {'pool R2':>8s}")
     for r in rows:
-        print(f"{r['pick_lo']:3d}-{r['pick_hi']:<4d} {r['n_val']:7d} "
-              f"{r['colour_auc']:11.3f} {r['reward_r2']:10.3f} "
-              f"{r['pool_colour_r2']:8.3f}")
+        print(f"{r.pick_lo:3d}-{r.pick_hi:<4d} {r.n_val:7d} "
+              f"{r.colour_auc:11.3f} {r.reward_r2:10.3f} "
+              f"{r.pool_colour_r2:8.3f}")
 
 
 def run(args: argparse.Namespace) -> None:
@@ -195,8 +203,9 @@ def run(args: argparse.Namespace) -> None:
 
     results = {}
     for gen, runner in iter_runners(table, args.batch, dpl.agents(args, PROBED)):
-        results[gen] = model_rows(runner.context_vectors(samples), data)
-        print_model(gen, results[gen])
+        rows = model_rows(runner.context_vectors(samples), data)
+        print_model(gen, rows)
+        results[gen] = [asdict(r) for r in rows]
 
     write_json(args.out_dir / OUTPUT,
                {"n_states": len(samples), "buckets": BUCKETS, "models": results})

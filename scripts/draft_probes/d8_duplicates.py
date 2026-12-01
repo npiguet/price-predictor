@@ -37,7 +37,7 @@ from __future__ import annotations
 import argparse
 import random
 import sys
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from itertools import combinations
 from pathlib import Path
 
@@ -234,7 +234,18 @@ def by_pack(eff: np.ndarray, picks: np.ndarray) -> dict[str, dict]:
             if (pack_of == k).sum() > MIN_BUCKET}
 
 
-def by_similarity(eff: np.ndarray, sims: np.ndarray) -> list[dict]:
+@dataclass(frozen=True)
+class SimilarityBucket:
+    """The effect of one copy over the pairs in one X/Y cosine range."""
+
+    cos_lo: float
+    cos_hi: float
+    mean: float
+    se: float
+    n: int
+
+
+def by_similarity(eff: np.ndarray, sims: np.ndarray) -> list[SimilarityBucket]:
     """The effect per quartile of the X/Y cosine.
 
     Arm Y writes a colour- and logit-matched card, not an embedding twin, so
@@ -245,26 +256,47 @@ def by_similarity(eff: np.ndarray, sims: np.ndarray) -> list[dict]:
     """
     qs = np.quantile(sims, SIMILARITY_QUANTILES)
     masks = [(lo, hi, (sims >= lo) & (sims <= hi)) for lo, hi in zip(qs[:-1], qs[1:])]
-    return [{"cos_lo": float(lo), "cos_hi": float(hi), **mean_se_n(eff[m])}
+    return [SimilarityBucket(float(lo), float(hi), *mean_se(eff[m]))
             for lo, hi, m in masks if m.sum() > MIN_BUCKET]
 
 
-def dose_result(r: Readings, n_pairs: int) -> dict:
+@dataclass(frozen=True)
+class DoseRow:
+    """One model at one dose: a row of the output."""
+
+    effect_mean: float
+    effect_se: float
+    effect_x: float
+    effect_y: float
+    placebo_mean: float
+    placebo_se: float
+    n_pairs: int
+    by_pack: dict[str, dict]
+    by_similarity: list[SimilarityBucket]
+
+    @classmethod
+    def read(cls, row: dict) -> DoseRow:
+        """A row as the output holds it, its similarity buckets typed again."""
+        return cls(**{**row, "by_similarity": [SimilarityBucket(**b)
+                                                for b in row["by_similarity"]]})
+
+
+def dose_result(r: Readings, n_pairs: int) -> DoseRow:
     """One dose's row: the pooled X and Y effect, its parts, the placebo, and
     the effect by pack and by X/Y similarity."""
     eff = np.array(r.eff_x + r.eff_y)
     effect, placebo = mean_se_n(eff), mean_se_n(r.placebo)
-    return {
-        "effect_mean": effect["mean"],
-        "effect_se": effect["se"],
-        "effect_x": float(np.mean(r.eff_x)),
-        "effect_y": float(np.mean(r.eff_y)),
-        "placebo_mean": placebo["mean"],
-        "placebo_se": placebo["se"],
-        "n_pairs": n_pairs,
-        "by_pack": by_pack(eff, np.array(r.picks + r.picks)),
-        "by_similarity": by_similarity(eff, np.array(r.sims + r.sims)),
-    }
+    return DoseRow(
+        effect_mean=effect["mean"],
+        effect_se=effect["se"],
+        effect_x=float(np.mean(r.eff_x)),
+        effect_y=float(np.mean(r.eff_y)),
+        placebo_mean=placebo["mean"],
+        placebo_se=placebo["se"],
+        n_pairs=n_pairs,
+        by_pack=by_pack(eff, np.array(r.picks + r.picks)),
+        by_similarity=by_similarity(eff, np.array(r.sims + r.sims)),
+    )
 
 
 def _pack_cells(by_pack_row: dict[str, dict]) -> list[str]:
@@ -272,18 +304,18 @@ def _pack_cells(by_pack_row: dict[str, dict]) -> list[str]:
             for k in ("pack 1", "pack 2", "pack 3")]
 
 
-def print_model(gen: str, per_dose: dict[int, dict]) -> None:
+def print_model(gen: str, per_dose: dict[int, DoseRow]) -> None:
     print(f"\n=== {gen} — logit change on a card already in the pool ===")
     print_table(["copies", "effect", "se", "from X", "from Y", "placebo", "p1", "p2", "p3"],
-                [[dose, f"{r['effect_mean']:+.4f}", num(r["effect_se"]),
-                  f"{r['effect_x']:+.4f}", f"{r['effect_y']:+.4f}",
-                  f"{r['placebo_mean']:+.4f}"] + _pack_cells(r["by_pack"])
+                [[dose, f"{r.effect_mean:+.4f}", num(r.effect_se),
+                  f"{r.effect_x:+.4f}", f"{r.effect_y:+.4f}",
+                  f"{r.placebo_mean:+.4f}"] + _pack_cells(r.by_pack)
                  for dose, r in per_dose.items()], "r" * 9)
-    sim = per_dose[1]["by_similarity"]
+    sim = per_dose[1].by_similarity
     if sim:
         print("  one copy, by how close the control card sits to it: "
-              + ", ".join(f"cos {r['cos_lo']:.2f}-{r['cos_hi']:.2f}: "
-                          f"{r['mean']:+.4f}" for r in sim))
+              + ", ".join(f"cos {b.cos_lo:.2f}-{b.cos_hi:.2f}: "
+                          f"{b.mean:+.4f}" for b in sim))
 
 
 def run(args: argparse.Namespace) -> None:
@@ -293,9 +325,10 @@ def run(args: argparse.Namespace) -> None:
 
     results = {}
     for gen, runner in iter_runners(table, args.batch, models):
-        results[gen] = {dose: dose_result(read_dose(runner, pairs, dose), len(pairs))
-                        for dose in range(1, args.max_dose + 1)}
-        print_model(gen, results[gen])
+        per_dose = {dose: dose_result(read_dose(runner, pairs, dose), len(pairs))
+                    for dose in range(1, args.max_dose + 1)}
+        print_model(gen, per_dose)
+        results[gen] = {dose: asdict(row) for dose, row in per_dose.items()}
 
     write_json(args.out_dir / OUTPUT, {"n_states": len(pairs), "models": results})
     print(f"\nwrote {args.out_dir / OUTPUT}")
