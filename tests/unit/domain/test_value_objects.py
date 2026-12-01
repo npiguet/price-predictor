@@ -122,3 +122,33 @@ class TestManaCostParse:
         assert mc is not None
         with pytest.raises(AttributeError):
             mc.r = 5
+
+
+class TestSlashedAndCompactShards:
+    """A shard reads the same with the converted text's slashes (``convert_mana_cost``
+    keeps them: ``{W/U}`` -> ``W/U``) as in Forge's compact spelling; mana value
+    by CR 202.3 (a hybrid symbol's largest component, a Phyrexian symbol 1)."""
+
+    #: shards -> (mana value, generic, colours, has_hybrid, has_phyrexian)
+    @pytest.mark.parametrize(("shards", "expected"), [
+        ("2 W/U W/U", (4.0, 2, "WU", True, False)),
+        ("2 WU WU", (4.0, 2, "WU", True, False)),
+        ("2/W 2/W 2/W", (6.0, 0, "W", True, False)),
+        ("2W 2W 2W", (6.0, 0, "W", True, False)),       # Forge's two-generic hybrid
+        ("W2", (2.0, 0, "W", True, False)),
+        ("1 W/P W/P", (3.0, 1, "W", False, True)),
+        ("1 G G/W/P W", (4.0, 1, "WG", True, True)),     # hybrid Phyrexian
+        ("1 G GWP W", (4.0, 1, "WG", True, True)),
+        ("C/W C/U C/B C/R C/G", (5.0, 0, "WUBRG", True, False)),  # colourless hybrid
+        ("X G/U G/U", (2.0, 0, "UG", True, False)),
+    ])
+    def test_value_colours_and_kind(self, shards, expected):
+        mc = ManaCost.parse(shards)
+        colours = "".join(c for c in "WUBRG" if getattr(mc, c.lower()))
+        got = (mc.total_mana_value, mc.generic_mana, colours, mc.has_hybrid, mc.has_phyrexian)
+        assert got == expected
+        assert mc.color_count == len(colours)
+
+    def test_a_hybrid_marks_its_colours_present_without_counting_them(self):
+        mc = ManaCost.parse("W/U W/U")
+        assert (mc.w, mc.u, mc.total_mana_value) == (1, 1, 2.0)

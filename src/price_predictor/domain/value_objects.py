@@ -69,16 +69,32 @@ class PrintingData:
         YEAR_BASE/YEAR_RANGE."""
         return min(max((self.cheapest_printing_year - YEAR_BASE) / YEAR_RANGE, 0.0), 1.0)
 
-# Two-character hybrid pairs (e.g., WU, WB, UB, UR, UG, BR, BG, RG, RW, GW, GU)
-_HYBRID_PAIRS = {
-    a + b for a in COLORS for b in COLORS if a != b
+@dataclass(frozen=True)
+class _MixedShard:
+    """What one hybrid or Phyrexian shard adds: its mana value, its colours and
+    which of the two kinds it is (a hybrid Phyrexian shard is both)."""
+
+    value: int
+    colors: str
+    hybrid: bool = False
+    phyrexian: bool = False
+
+
+_COLOR_PAIRS = [a + b for a in WUBRG for b in WUBRG if a != b]
+
+#: Every hybrid or Phyrexian shard, in Forge's compact spelling with the
+#: converted text's slashes removed (``W/U`` and ``WU`` alike): two-colour
+#: hybrid, Phyrexian, hybrid Phyrexian, two-generic hybrid (``2/W``, Forge's
+#: ``2W``) and colourless hybrid (``C/W``). A hybrid symbol's mana value is its
+#: largest component and it has each of its colours (CR 202.3, 105.2).
+_MIXED_SHARDS: dict[str, _MixedShard] = {
+    **{pair: _MixedShard(1, pair, hybrid=True) for pair in _COLOR_PAIRS},
+    **{c + "P": _MixedShard(1, c, phyrexian=True) for c in WUBRG},
+    **{pair + "P": _MixedShard(1, pair, hybrid=True, phyrexian=True) for pair in _COLOR_PAIRS},
+    **{c + "2": _MixedShard(2, c, hybrid=True) for c in WUBRG},
+    **{"2" + c: _MixedShard(2, c, hybrid=True) for c in WUBRG},
+    **{"C" + c: _MixedShard(1, c, hybrid=True) for c in WUBRG},
 }
-
-# Phyrexian mana (e.g., WP, UP, BP, RP, GP)
-_PHYREXIAN = {c + "P" for c in COLORS}
-
-# Two-or-colored hybrid (e.g., W2, U2, R2)
-_TWO_HYBRID = {c + "2" for c in COLORS}
 
 
 class _ShardTally:
@@ -94,7 +110,7 @@ class _ShardTally:
         self.has_phyrexian = False
 
     def add(self, shard: str) -> None:
-        upper = shard.upper()
+        upper = shard.upper().replace("/", "")
         if upper == "X":
             self.has_x = True  # X contributes 0 to CMC
         elif upper in COLORS:
@@ -108,23 +124,19 @@ class _ShardTally:
             self._add_generic(shard)
 
     def _add_mixed(self, upper: str) -> bool:
-        """Count a hybrid or Phyrexian shard; False when ``upper`` is neither."""
-        if upper in _HYBRID_PAIRS:
-            self.has_hybrid = True
-            self.total_cmc += 1
-            # Each color is tracked as present (1) for the multi-hot encoding
-            for c in upper:
-                self._mark_present(c)
-        elif upper in _PHYREXIAN:
-            self.has_phyrexian = True
-            self.total_cmc += 1
-            self._mark_present(upper[0])
-        elif upper in _TWO_HYBRID:
-            self.has_hybrid = True
-            self.total_cmc += 2
-            self._mark_present(upper[0])
-        else:
+        """Count a hybrid or Phyrexian shard; False when ``upper`` is neither.
+
+        Each of its colours is marked present (1) for the multi-hot encoding,
+        not counted.
+        """
+        mixed = _MIXED_SHARDS.get(upper)
+        if mixed is None:
             return False
+        self.has_hybrid |= mixed.hybrid
+        self.has_phyrexian |= mixed.phyrexian
+        self.total_cmc += mixed.value
+        for c in mixed.colors:
+            self._mark_present(c)
         return True
 
     def _mark_present(self, color: str) -> None:
@@ -144,7 +156,9 @@ class _ShardTally:
 class ManaCost:
     """Parsed representation of a mana cost in Forge format.
 
-    Forge mana costs are space-separated shards like "2 W W" or "X R".
+    Forge mana costs are space-separated shards like "2 W W" or "X R". A shard
+    may also carry the converted text's slashes, as ``convert_mana_cost`` leaves
+    them (``2 W/U W/P``): ``W/U`` and Forge's ``WU`` read alike.
     """
 
     total_mana_value: float
