@@ -57,7 +57,6 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from effect_knowledge_probes import common, readout, record_walk  # noqa: E402
-from effect_knowledge_probes.record_kinds import is_acting_effect_half  # noqa: E402
 from effect_knowledge_probes.vocabulary import ConditionSubset, Edit  # noqa: E402
 from effects.domain.board_edits import BoardEdit  # noqa: E402
 from effects.domain.rule_outcomes import (  # noqa: E402
@@ -561,7 +560,7 @@ def _clause_payload(record):
     from effects.domain.records import ResolutionPayload
 
     payload = record.payload
-    if not is_acting_effect_half(record) or record.fork:
+    if not record.is_acting_effect_half or record.fork:
         return None
     if not isinstance(payload, ResolutionPayload) or not payload.conditions_met:
         return None

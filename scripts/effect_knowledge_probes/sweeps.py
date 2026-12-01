@@ -45,7 +45,6 @@ import numpy as np
 
 from effect_knowledge_probes import readout
 from effect_knowledge_probes.common import predict
-from effect_knowledge_probes.record_kinds import is_acting_effect_half
 from effect_knowledge_probes.vocabulary import Sweep, Wording
 from effects.domain.board_edits import BoardEdit
 from effects.domain.script_text import root_param
@@ -382,7 +381,7 @@ class SweepSelector:
         if isinstance(record.payload, PlayabilityDecisionPayload):
             if affordability_ready(record, self.sidecars):
                 self._add(Sweep.AFFORDABILITY, order, {"record_id": record.record_id})
-        elif is_acting_effect_half(record):
+        elif record.is_acting_effect_half:
             self._observe_resolution(record, order)
 
     def _observe_resolution(self, record, order: int) -> None:

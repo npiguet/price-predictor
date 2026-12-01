@@ -1092,6 +1092,17 @@ class EffectRecord:
                 and self.link_id is None and self._seeks_no_line)
 
     @property
+    def is_effect_half(self) -> bool:
+        """Whether the record is a resolution's effect half: a resolution
+        record at its resolution moment, a fork's included."""
+        return self.kind is RecordKind.RESOLUTION and self.moment is Moment.RESOLUTION
+
+    @property
+    def is_acting_effect_half(self) -> bool:
+        """Whether the record is an effect half that names the ability it resolves."""
+        return self.is_effect_half and bool(self.ability)
+
+    @property
     def _seeks_no_line(self) -> bool:
         """``ability`` is the empty tuple and says nothing about why."""
         return self.ability == () and self.ability_unresolved is None

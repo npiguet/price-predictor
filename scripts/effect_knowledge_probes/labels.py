@@ -34,7 +34,6 @@ from typing import NamedTuple
 import numpy as np
 
 from effect_knowledge_probes.common import stable_hash
-from effect_knowledge_probes.record_kinds import is_acting_effect_half, is_effect_half
 from effect_knowledge_probes.vocabulary import Family, Scope, TargetKind
 from effects.domain.script_text import api_of, params
 from effects.domain.script_text import segments as script_segments
@@ -398,7 +397,7 @@ def effect_profile(record) -> np.ndarray | None:
     from effects.domain.effect_head_layout import ZONE_OUTCOMES, HeadField, ZoneOutcome
     from effects.domain.effect_targets import derive_targets
 
-    if not is_effect_half(record):
+    if not record.is_effect_half:
         return None
     targets = derive_targets(record)
     affected = [t for t in targets.values() if t.affected]
@@ -515,7 +514,7 @@ class TriggerJoin:
         from effects.domain.records import TriggerPayload, events_of
 
         rows = self._games[record.game_id]
-        if is_acting_effect_half(record):
+        if record.is_acting_effect_half:
             signatures = tuple(_event_signature(e) for e in events_of(record))
             rows.append(JoinRow(record.timestamp, _RESOLUTION_ROW, signatures,
                                 key=record.ability[0]))
@@ -713,7 +712,7 @@ def record_items(record, sidecars, join: JoinResult, acting_text) -> list[Record
     )
 
     payload = record.payload
-    if is_effect_half(record):
+    if record.is_effect_half:
         return _resolution_items(record)
     if isinstance(payload, TriggerPayload):
         return [RecordItem(record.record_id, "fires", float(payload.fired),

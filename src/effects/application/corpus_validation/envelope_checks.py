@@ -393,7 +393,7 @@ class Links:
         self.countered: set[tuple[str, str]] = set()
 
     def add(self, record: EffectRecord) -> None:
-        if record.kind is RecordKind.RESOLUTION and record.moment is Moment.RESOLUTION:
+        if record.is_effect_half:
             self.countered.update(
                 (record.game_id, ref) for event in record.payload.listed_events()
                 for ref in countered_objects(event))

@@ -53,7 +53,6 @@ from _lib.markdown import print_table  # noqa: E402
 
 from effect_knowledge_probes import common, record_walk, sweeps  # noqa: E402
 from effect_knowledge_probes.common import auc  # noqa: E402
-from effect_knowledge_probes.record_kinds import is_acting_effect_half  # noqa: E402
 from effects.domain.script_text import api_of, params, segments  # noqa: E402
 
 ZONE_APIS = frozenset({
@@ -92,7 +91,7 @@ def retargeted(record, old: str, new: str):
 
 def _is_plain_resolution(record) -> bool:
     """Whether ``record`` is a real (unforked) resolution that names an ability."""
-    return is_acting_effect_half(record) and not record.fork
+    return record.is_acting_effect_half and not record.fork
 
 
 @dataclass(frozen=True)

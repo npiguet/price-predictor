@@ -36,7 +36,6 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from effect_knowledge_probes import common, readout, record_walk  # noqa: E402
-from effect_knowledge_probes.record_kinds import is_effect_half  # noqa: E402
 from effect_knowledge_probes.vocabulary import Edit  # noqa: E402
 from effects.domain.board_edits import BoardEdit  # noqa: E402
 from effects.domain.rule_outcomes import damage_lethal  # noqa: E402
@@ -144,7 +143,7 @@ def _effect_half_or_combat(record) -> bool:
 
     if record.fork or record.interventional:
         return False
-    return record.kind is RecordKind.COMBAT or is_effect_half(record)
+    return record.kind is RecordKind.COMBAT or record.is_effect_half
 
 
 def _kept_alive(record, anthem: Anthem) -> list[str]:

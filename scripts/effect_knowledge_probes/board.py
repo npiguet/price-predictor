@@ -35,8 +35,6 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 
-from effect_knowledge_probes.record_kinds import is_effect_half
-
 SUBSETS: tuple[str, ...] = (
     "legality-static", "legality-keyword", "legality-none",
     "resolution-replacement", "resolution-static", "resolution-none",
@@ -115,7 +113,7 @@ def subset_of(record, sidecars) -> str | None:
     if record.kind is RecordKind.PLAYABILITY and record.subkind in (
             PlayabilitySubkind.ATTACKERS, PlayabilitySubkind.BLOCKERS):
         return _legality_subset(record, sidecars)
-    if is_effect_half(record):
+    if record.is_effect_half:
         return _resolution_subset(record)
     return None
 

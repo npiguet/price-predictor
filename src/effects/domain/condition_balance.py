@@ -14,7 +14,6 @@ from effects.domain.record_reading import RecordReading
 from effects.domain.records import (
     Candidate,
     EffectRecord,
-    Moment,
     PlayabilityAttackersPayload,
     PlayabilityBlockersPayload,
     PlayabilityCheck,
@@ -88,7 +87,7 @@ def turn_step_condition(
     """
     if lines is None:
         return None
-    if record.kind is RecordKind.RESOLUTION and record.moment is Moment.RESOLUTION:
+    if record.is_effect_half:
         return _clause_condition(record, record.payload, lines)
     if record.kind is RecordKind.CONTINUOUS:
         return _static_condition(record, record.ability or (), lines)

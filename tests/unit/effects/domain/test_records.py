@@ -542,3 +542,17 @@ class TestGameEndRecord:
                           link_id=None)
         assert not unkeyed.is_game_end_record
         assert replace(unkeyed, ability_unresolved=None).is_game_end_record
+
+
+class TestEffectHalf:
+    """``is_effect_half``: a resolution record at its resolution moment."""
+
+    def test_the_golden_game_has_two_effect_halves_one_acting(self):
+        """A cost half, its effect half, the game-end record (an effect half
+        that names no line) and the marker."""
+        game = TestGameEndRecord()._game()
+        assert [record.is_effect_half for record in game] == [False, True, True, False]
+        assert [record.is_acting_effect_half for record in game] == [False, True, False, False]
+
+    def test_a_fork_half_is_one(self):
+        assert _golden("record-intervention.jsonl", fork=True).is_effect_half

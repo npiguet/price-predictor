@@ -48,7 +48,7 @@ from effects.domain.provenance import (
     SidecarLookup,
     SourceTree,
 )
-from effects.domain.records import EffectRecord, Moment, RecordKind, events_of
+from effects.domain.records import EffectRecord, events_of
 from effects.domain.rule_outcomes import EffectKind, damage_lethal, lethal, shrink_lethal
 from effects.domain.script_text import (
     api_of,
@@ -443,7 +443,7 @@ def qualify(record: EffectRecord, line: SidecarLine | None, targets: dict[str, E
 def _natural_resolution(record: EffectRecord) -> bool:
     """Whether ``record`` is a resolution's effect half that no fork,
     intervention, directed fork or synthesis made."""
-    if record.kind is not RecordKind.RESOLUTION or record.moment is not Moment.RESOLUTION:
+    if not record.is_effect_half:
         return False
     return not (record.fork or record.interventional or record.synthetic
                 or record.directed is not None)

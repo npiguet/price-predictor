@@ -12,7 +12,6 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from effect_knowledge_probes import common, labels
-from effect_knowledge_probes.record_kinds import is_effect_half
 
 
 class ObservedOutcomes:
@@ -33,7 +32,7 @@ class ObservedOutcomes:
 
     def _resolution_text(self, record) -> str | None:
         """The acting text of a resolution record's ability, or None."""
-        if not is_effect_half(record):
+        if not record.is_effect_half:
             return None
         return self._acting_text(record.ability[0]) if record.ability else None
 

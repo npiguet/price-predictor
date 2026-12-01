@@ -38,7 +38,7 @@ from typing import Any
 
 from effects.domain.event_schema import EventType
 from effects.domain.provenance import SidecarLookup
-from effects.domain.records import EffectRecord, Moment, RecordKind
+from effects.domain.records import EffectRecord, RecordKind
 from effects.domain.rule_detectors import (
     EventlessFamily,
     FamilyMatch,
@@ -154,8 +154,7 @@ class GameLossMatcher:
     side_of: Callable[[_Toll], bool | None]
 
     def __call__(self, record: EffectRecord, lines: SidecarLookup | None) -> FamilyMatch | None:
-        effect_half = record.kind is RecordKind.RESOLUTION and record.moment is Moment.RESOLUTION
-        if not effect_half and record.kind is not RecordKind.COMBAT:
+        if not record.is_effect_half and record.kind is not RecordKind.COMBAT:
             return None
         if record.is_game_end_record:
             return None
