@@ -72,7 +72,7 @@ def fig_ablation(inputs: Inputs, save: Callable) -> None:
     ax.axvline(0.5, color=RED, lw=1, ls=":")
     ax.text(0.501, -0.45, "coin flip", color=RED, fontsize=8)
     ax.set_xlim(0.45, 0.76)
-    ax.set_xlabel("held-out accuracy (4,708 Bo7 matches)")
+    ax.set_xlabel(f"held-out accuracy ({cond['full']['n_matches']:,} Bo7 matches)")
     ax.set_title("Erasing card text costs 9 points; erasing the 32 hand features costs 2")
     save(fig, "ablation")
 
@@ -121,7 +121,8 @@ def fig_builder_scores(inputs: Inputs, save: Callable) -> None:
                 arrowprops=dict(arrowstyle="<->", color=GREEN, lw=1))
     ax.text((fb + g5) / 2, 13.45, f"quality: {g5 - fb:.1f}", color=GREEN,
             ha="center", fontsize=8)
-    ax.set_xlabel("mean score of the builder's decks (42,525 decks)")
+    n_decks = int(df[df.method.isin(order)]["score"].count())
+    ax.set_xlabel(f"mean score of the builder's decks ({n_decks:,} decks)")
     ax.set_title("Three quarters of the score range separates incoherent decks from coherent ones")
     save(fig, "builder-scores")
 
@@ -367,7 +368,8 @@ def fig_land_adds(inputs: Inputs, save: Callable) -> None:
                 va="center", ha="right", fontsize=8)
     ax.axvline(0, color=GRAY, lw=0.8)
     ax.set_xlim(-0.75, 0.1)
-    ax.set_xlabel("mean Δscore from adding the card to a built deck (400 contexts)")
+    ax.set_xlabel(f"mean Δscore from adding the card to a built deck "
+                  f"({df.context_id.nunique()} contexts)")
     ax.set_title("Lands are the least-refused addition, and land classes are\n"
                  "priced correctly inside the size prior")
     save(fig, "land-adds")
