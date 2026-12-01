@@ -34,6 +34,8 @@ from __future__ import annotations
 import re
 import sys
 from collections import defaultdict
+from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 
 import numpy as np
@@ -110,36 +112,57 @@ def family(restriction: str) -> str:
 # ── the flips ───────────────────────────────────────────────────────────
 
 
-def flip_for(restriction: str) -> str | None:
+class FlipKind(StrEnum):
+    """What a flip changes about one target."""
+
+    TO_ACTING_PLAYER = "to the acting player"
+    TO_OPPONENT = "to the opponent"
+    MADE_LEGENDARY = "made legendary"
+    LOSES_TYPE = "loses"
+
+
+@dataclass(frozen=True)
+class Flip:
+    """The change to one target that breaks the single condition its restriction
+    states; a lost type names the card type it takes away."""
+
+    kind: FlipKind
+    card_type: str | None = None
+
+    def __str__(self) -> str:
+        """The flip as the report names it: ``to the opponent``, ``loses creature``."""
+        return f"{self.kind} {self.card_type}" if self.card_type else str(self.kind)
+
+
+#: The restriction's one qualifier each flip breaks.
+_QUALIFIER_FLIPS = {"OppCtrl": FlipKind.TO_ACTING_PLAYER, "YouCtrl": FlipKind.TO_OPPONENT,
+                    "nonLegendary": FlipKind.MADE_LEGENDARY}
+
+
+def flip_for(restriction: str) -> Flip | None:
     """The single condition a restriction states that a flip can break, or None."""
     if "," in restriction:
         return None
     base, *qualifiers = re.split(r"[.+]", restriction)
-    if qualifiers == ["OppCtrl"]:
-        return "to the acting player"
-    if qualifiers == ["YouCtrl"]:
-        return "to the opponent"
-    if qualifiers == ["nonLegendary"]:
-        return "made legendary"
+    if len(qualifiers) == 1 and qualifiers[0] in _QUALIFIER_FLIPS:
+        return Flip(_QUALIFIER_FLIPS[qualifiers[0]])
     if not qualifiers and base in BASE_TYPES:
-        return f"loses {BASE_TYPES[base]}"
+        return Flip(FlipKind.LOSES_TYPE, BASE_TYPES[base])
     return None
 
 
-def flipped(record, entity_id: str, flip: str):
+def flipped(record, entity_id: str, flip: Flip):
     """``record`` with one target changed so the restriction no longer holds."""
     actor = record.actor_player
     board = BoardEdit(record)
-    if flip == "to the acting player":
+    if flip.kind is FlipKind.TO_ACTING_PLAYER:
         return board.set_controller(entity_id, actor).record
-    if flip == "to the opponent":
+    if flip.kind is FlipKind.TO_OPPONENT:
         other = next(p.id for p in record.state.players if p.id != actor)
         return board.set_controller(entity_id, other).record
-    if flip == "made legendary":
+    if flip.kind is FlipKind.MADE_LEGENDARY:
         return board.add_supertype(entity_id, "legendary").record
-    if flip.startswith("loses "):
-        return board.remove_type(entity_id, flip.removeprefix("loses ")).record
-    raise ValueError(flip)
+    return board.remove_type(entity_id, flip.card_type).record
 
 
 # ── which records qualify ───────────────────────────────────────────────
@@ -234,7 +257,7 @@ def _legal_on_battlefield(record, entity: str, legal: bool) -> bool:
     return target is not None and target.zone == "battlefield"
 
 
-def flip_items(chosen) -> list[tuple[str, str, object, object]]:
+def flip_items(chosen) -> list[tuple[Flip, str, object, object]]:
     """``(flip, entity, record, flipped record)`` for every legal battlefield
     target of a single-condition restriction."""
     out = []

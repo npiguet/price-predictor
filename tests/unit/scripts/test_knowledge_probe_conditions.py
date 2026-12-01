@@ -11,6 +11,7 @@ from effect_knowledge_probes import (
     target_restrictions,
     zone_effects,
 )
+from effect_knowledge_probes.target_restrictions import Flip, FlipKind
 
 from tests.unit.effects.record_builders import player_of
 from tests.unit.scripts.knowledge_probe_support import decision_record
@@ -34,20 +35,22 @@ class TestTargetRestrictions:
     def test_flips_break_exactly_the_stated_condition(self, records):
         from effects.domain.records import PlayabilityDecisionPayload
 
-        assert target_restrictions.flip_for("Creature.OppCtrl") == "to the acting player"
-        assert target_restrictions.flip_for("Artifact") == "loses artifact"
+        assert str(target_restrictions.flip_for("Creature.OppCtrl")) == "to the acting player"
+        assert str(target_restrictions.flip_for("Artifact")) == "loses artifact"
         assert target_restrictions.flip_for("Artifact,Creature") is None
         assert target_restrictions.flip_for("Creature.OppCtrl+nonLegendary") is None
         record = next(r for r in records if isinstance(r.payload, PlayabilityDecisionPayload)
                       and r.payload.candidates and r.payload.candidates[0].legal_targets)
         entity = next(e for e in record.state.entities if e.zone == "battlefield")
-        mine = target_restrictions.flipped(record, entity.id, "to the acting player")
+        mine = target_restrictions.flipped(record, entity.id, Flip(FlipKind.TO_ACTING_PLAYER))
         assert mine.state.entity(entity.id).controller == record.actor_player
-        theirs = target_restrictions.flipped(record, entity.id, "to the opponent")
+        theirs = target_restrictions.flipped(record, entity.id, Flip(FlipKind.TO_OPPONENT))
         assert theirs.state.entity(entity.id).controller != record.actor_player
-        legendary = target_restrictions.flipped(record, entity.id, "made legendary")
+        legendary = target_restrictions.flipped(record, entity.id,
+                                                Flip(FlipKind.MADE_LEGENDARY))
         assert "legendary" in legendary.state.entity(entity.id).supertypes
-        lost = target_restrictions.flipped(record, entity.id, "loses creature")
+        lost = target_restrictions.flipped(record, entity.id,
+                                           Flip(FlipKind.LOSES_TYPE, "creature"))
         assert "creature" not in lost.state.entity(entity.id).types
 
 
