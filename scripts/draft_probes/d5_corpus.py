@@ -28,8 +28,8 @@ A2 — build-around traps
     showed up. ``LimitedDeckBuilder`` reads it; Forge's *drafter* never does, so
     Forge takes such cards on raw power and then cannot play them. The flag is
     already staged as the ``ai_remove_deck_kind == "Random"`` column of
-    ``output/scorer-probes/forge_hints.csv`` (scripts/scorer_probes/forge_hints.py),
-    so nothing is re-extracted here.
+    ``--forge-hints`` (``forge_hints.csv``, written by
+    ``scripts/scorer_probes/forge_hints.py``), so nothing is re-extracted here.
 
     The question is whether the RL taught gen-4 to stop taking cards its reward
     pays nothing for. A gen-4 number alone cannot answer that: gen-1 is a
@@ -48,8 +48,12 @@ A3 — did the training signal drive the training steps?
 
 Usage
 -----
-    python scripts/draft_probes/d5_corpus.py
-    python scripts/draft_probes/d5_corpus.py --out-dir output/draft-probes
+    python scripts/draft_probes/d5_corpus.py --forge-hints FORGE_HINTS_CSV
+        --run NAME DRAFTS_JSONL TRAINING_LOG   (once per gen-4 run, in report order)
+        --out-dir BATTERY_RUN_DIR [--skip a1 a2 a3]
+
+The record's four runs, their files and the battery's run directory are in
+``scripts/draft_probes/README.md``.
 """
 
 from __future__ import annotations
@@ -76,7 +80,7 @@ from _lib.stats import cluster_mean_se, ols_cluster
 
 from draft.application.draft_training_common import leave_one_out_rewards
 from draft.application.online_round_log import parse_round_log
-from draft.domain.draft_geometry import DraftGeometry
+from draft.domain.draft_geometry import DraftGeometry, DraftRecord
 from draft.infrastructure.draft_record_io import read_records
 
 
@@ -89,6 +93,27 @@ class Run(NamedTuple):
 
 
 LABELS = ("gen4", "gen1", "forge-full")
+# The label every neighbour and own-label dummy is read against.
+BASE = "forge-full"
+# What this script writes into --out-dir.
+OUTPUT = "d5_corpus.json"
+A1_CSV = "d5_a1_neighbour_terms.csv"
+A2_CSV = "d5_a2_flagged_rates.csv"
+A3_CSV = "d5_a3_run_summary.csv"
+# Significance marks by |t| (or |z|): the two-sided 1 %, 5 % and 10 % normal quantiles.
+STARS = ((2.58, "***"), (1.96, "**"), (1.64, "*"))
+# A seat's flagged cards are counted 0, 1, 2, 3, then this many or more.
+FLAGGED_TOP_BUCKET = 4
+# A within-count cell is printed only when it holds at least this many gen-4 seats.
+MIN_PRINTED_CELL = 40
+# The gradient-norm clip the gen-4 runs trained with (``clip=1.0`` in their logs' headers).
+GRAD_CLIP = 1.0
+# A round's KL step is floored here before its log is taken.
+KL_FLOOR = 1e-12
+# KL(pi_0||pi_k)'s accumulation is read only over more rounds than this.
+MIN_ACCUMULATION_ROUNDS = 5
+# A3's per-run share of rounds whose pre-clip gradient norm exceeded the clip.
+CLIPPED = f"frac_rounds_clipped_at_{GRAD_CLIP}"
 
 
 def fmt_pm(mean: float, se: float, digits: int = 3) -> str:
@@ -101,7 +126,7 @@ def stars(beta: float, se: float) -> str:
     if se <= 0 or math.isnan(se):
         return ""
     t = abs(beta / se)
-    return "***" if t > 2.58 else "**" if t > 1.96 else "*" if t > 1.64 else ""
+    return next((mark for t_min, mark in STARS if t > t_min), "")
 
 
 def pearson(a: np.ndarray, b: np.ndarray) -> tuple[float, float]:
@@ -175,65 +200,74 @@ class PickStats:
     taken_total: int = 0
     taken_in_deck: int = 0
 
+    def observe(self, card: str, legal: list[str], flagged: set[str]) -> bool:
+        """Count one pick of ``card`` from ``legal``, the cards left in its
+        pack; True when it took a flagged card."""
+        self.picks += 1
+        n_flag = sum(1 for c in legal if c in flagged)
+        if n_flag == 0:
+            return False
+        is_flag = card in flagged
+        self.avail += 1
+        self.took += is_flag
+        if len(legal) > 1:                    # not the last card
+            self.avail_choice += 1
+            self.took_choice += is_flag
+        if n_flag < len(legal):               # an unflagged alt existed
+            self.avail_alt += 1
+            self.took_alt += is_flag
+        return is_flag
+
+    def observe_seat(self, taken_flagged: Counter, deck: Counter) -> None:
+        """Count a seat's flagged picks, and how many of them its deck plays."""
+        self.taken_total += sum(taken_flagged.values())
+        self.taken_in_deck += sum(min(c, deck[name]) for name, c in taken_flagged.items())
+
+
+class TableBuilder:
+    """The seat rows and the per-agent pick counters, one draft at a time."""
+
+    def __init__(self, flagged: set[str]) -> None:
+        self.flagged = flagged
+        self.rows: list[SeatRow] = []
+        self.pick_stats: dict[str, PickStats] = defaultdict(PickStats)
+
+    def _taken_flagged(self, record: DraftRecord, geo: DraftGeometry,
+                       agents: list[str]) -> list[Counter]:
+        """Every pick counted for its agent; per seat, the flagged cards it took."""
+        taken: list[Counter] = [Counter() for _ in agents]
+        for k, booster in enumerate(record.boosters):
+            for j, card in enumerate(booster.picks):
+                seat = geo.seat_of_pick(k, j)
+                if self.pick_stats[agents[seat]].observe(card, booster.picks[j:], self.flagged):
+                    taken[seat][card] += 1
+        return taken
+
+    def add(self, run: str, record: DraftRecord) -> None:
+        geo = DraftGeometry.from_record(record)
+        down, up = pass_neighbours(geo)
+        agents = [s.agent for s in record.seats]
+        loo = leave_one_out_rewards(record)
+        pod_gen4 = sum(1 for a in agents if a == "gen4")
+        taken = self._taken_flagged(record, geo, agents)
+        for seat, agent in enumerate(agents):
+            self.pick_stats[agent].observe_seat(taken[seat], Counter(record.seats[seat].deck))
+            self.rows.append(SeatRow(
+                corpus=run, draft_id=record.draft_id, seat=seat, agent=agent,
+                score=record.seats[seat].deck_score, loo=loo[seat],
+                up_agent=agents[up[seat]], down_agent=agents[down[seat]],
+                pod_gen4=pod_gen4, n_flagged=sum(taken[seat].values()),
+            ))
+
 
 def build_tables(flagged: set[str], runs: list[Run]) -> tuple[list[SeatRow], dict[str, PickStats]]:
-    rows: list[SeatRow] = []
-    stats: dict[str, PickStats] = defaultdict(PickStats)
+    builder = TableBuilder(flagged)
     for run, path, _log in runs:
         if not path.exists():
             raise SystemExit(f"missing corpus {path}")
         for record in read_records(path):
-            geo = DraftGeometry.from_record(record)
-            down, up = pass_neighbours(geo)
-            agents = [s.agent for s in record.seats]
-            loo = leave_one_out_rewards(record)
-            pod_gen4 = sum(1 for a in agents if a == "gen4")
-
-            taken_flagged: list[Counter] = [Counter() for _ in agents]
-            for k, booster in enumerate(record.boosters):
-                picks = booster.picks
-                n = len(picks)
-                for j in range(n):
-                    seat = geo.seat_of_pick(k, j)
-                    agent = agents[seat]
-                    st = stats[agent]
-                    st.picks += 1
-                    card = picks[j]
-                    legal = picks[j:]
-                    n_flag = sum(1 for c in legal if c in flagged)
-                    if n_flag == 0:
-                        continue
-                    is_flag = card in flagged
-                    st.avail += 1
-                    st.took += is_flag
-                    if len(legal) > 1:                    # not the last card
-                        st.avail_choice += 1
-                        st.took_choice += is_flag
-                    if n_flag < len(legal):               # an unflagged alt existed
-                        st.avail_alt += 1
-                        st.took_alt += is_flag
-                    if is_flag:
-                        taken_flagged[seat][card] += 1
-
-            for seat, agent in enumerate(agents):
-                deck = Counter(record.seats[seat].deck)
-                tf = taken_flagged[seat]
-                st = stats[agent]
-                st.taken_total += sum(tf.values())
-                st.taken_in_deck += sum(min(c, deck[name]) for name, c in tf.items())
-                rows.append(SeatRow(
-                    corpus=run,
-                    draft_id=record.draft_id,
-                    seat=seat,
-                    agent=agent,
-                    score=record.seats[seat].deck_score,
-                    loo=loo[seat],
-                    up_agent=agents[up[seat]],
-                    down_agent=agents[down[seat]],
-                    pod_gen4=pod_gen4,
-                    n_flagged=sum(tf.values()),
-                ))
-    return rows, dict(stats)
+            builder.add(run, record)
+    return builder.rows, dict(builder.pick_stats)
 
 
 def pods(rows: list[SeatRow]) -> list[str]:
@@ -241,46 +275,61 @@ def pods(rows: list[SeatRow]) -> list[str]:
     return [f"{r.corpus}/{r.draft_id}" for r in rows]
 
 
-def dummies(values: list[str], base: str, levels: tuple[str, ...]) -> np.ndarray:
+def dummies(values: list[str], base: str, levels: tuple[str, ...]) -> tuple[np.ndarray, list[str]]:
     cols = [ln for ln in levels if ln != base]
     return np.array(
         [[1.0 if v == c else 0.0 for c in cols] for v in values], dtype=float
     ), cols
 
 
-def regress(
-    rows: list[SeatRow],
-    neigh: str | tuple[str, ...],
-    base: str = "forge-full",
-    with_own: bool = False,
-    control_crowding: bool = True,
-) -> dict:
+@dataclass(frozen=True)
+class Spec:
+    """One A1 regression of the pod-relative score: dummies for the neighbour
+    label(s), optionally for the seat's own label, and the pod's gen-4 count
+    as the crowding control unless it is switched off."""
+
+    neigh: tuple[str, ...]
+    with_own: bool = False
+    control_crowding: bool = True
+
+
+Block = tuple[np.ndarray, list[str]]
+
+
+def _label_block(rows: list[SeatRow], field: str, prefix: str) -> Block:
+    """Dummies for a label column against ``BASE``, named ``prefix=label``."""
+    D, cols = dummies([getattr(r, field) for r in rows], BASE, LABELS)
+    return D, [f"{prefix}={c}" for c in cols]
+
+
+def _crowding_block(rows: list[SeatRow]) -> Block:
+    return np.array([[float(r.pod_gen4)] for r in rows]), ["pod_gen4_count"]
+
+
+def design(rows: list[SeatRow], spec: Spec) -> Block:
+    """The regression's design matrix (intercept first) and its term names."""
+    blocks = [(np.ones((len(rows), 1)), [])]
+    blocks += [_label_block(rows, nb, nb) for nb in spec.neigh]
+    if spec.with_own:
+        blocks.append(_label_block(rows, "agent", "own"))
+    if spec.control_crowding:
+        blocks.append(_crowding_block(rows))
+    return np.hstack([b for b, _ in blocks]), [name for _, names in blocks for name in names]
+
+
+def _term(name: str, b: float, s: float) -> dict:
+    return {"name": name, "beta": float(b), "se": float(s), "t": float(b / s) if s else None}
+
+
+def regress(rows: list[SeatRow], spec: Spec) -> dict:
     y = np.array([r.loo for r in rows], dtype=float)
-    neighs = (neigh,) if isinstance(neigh, str) else neigh
-    blocks = [np.ones((len(rows), 1))]
-    names: list[str] = []
-    for nb in neighs:
-        D, cols = dummies([getattr(r, nb) for r in rows], base, LABELS)
-        blocks.append(D)
-        names += [f"{nb}={c}" for c in cols]
-    if with_own:
-        opp, ocols = dummies([r.agent for r in rows], "forge-full", LABELS)
-        blocks.append(opp)
-        names += [f"own={c}" for c in ocols]
-    if control_crowding:
-        blocks.append(np.array([[float(r.pod_gen4)] for r in rows]))
-        names.append("pod_gen4_count")
-    X = np.hstack(blocks)
+    X, names = design(rows, spec)
     fit = ols_cluster(X, y, pods(rows))
-    beta, se = fit.beta, fit.se
     return {
         "n": len(rows),
         "n_clusters": len(set(pods(rows))),
-        "base": "+".join(neighs) + f"={base}",
-        "terms": [
-            {"name": nm, "beta": float(b), "se": float(s), "t": float(b / s) if s else None}
-            for nm, b, s in zip(["intercept"] + names, beta, se)
-        ],
+        "base": "+".join(spec.neigh) + f"={BASE}",
+        "terms": [_term(nm, b, s) for nm, b, s in zip(["intercept"] + names, fit.beta, fit.se)],
     }
 
 
@@ -304,6 +353,9 @@ def within_count_table(rows: list[SeatRow], neigh: str) -> list[dict]:
     return out
 
 
+UP, DOWN = ("up_agent",), ("down_agent",)
+
+
 def analysis1(rows: list[SeatRow]) -> dict:
     g4 = [r for r in rows if r.agent == "gen4" and r.loo is not None]
     allr = [r for r in rows if r.loo is not None]
@@ -317,17 +369,16 @@ def analysis1(rows: list[SeatRow]) -> dict:
         "n_all_seats": len(allr),
         "gen4_mean_loo": dict(zip(("mean", "se"), cluster_mean_se(crowd_y, pods(g4)))),
         "crowding_only": {"slope": float(crowd.beta[1]), "se": float(crowd.se[1])},
-        "upstream_gen4seats": regress(g4, "up_agent"),
-        "downstream_gen4seats": regress(g4, "down_agent"),
-        "joint_gen4seats": regress(g4, ("up_agent", "down_agent")),
-        "upstream_gen4seats_nocontrol": regress(g4, "up_agent", control_crowding=False),
-        "downstream_gen4seats_nocontrol": regress(
-            g4, "down_agent", control_crowding=False),
+        "upstream_gen4seats": regress(g4, Spec(UP)),
+        "downstream_gen4seats": regress(g4, Spec(DOWN)),
+        "joint_gen4seats": regress(g4, Spec(UP + DOWN)),
+        "upstream_gen4seats_nocontrol": regress(g4, Spec(UP, control_crowding=False)),
+        "downstream_gen4seats_nocontrol": regress(g4, Spec(DOWN, control_crowding=False)),
         "upstream_within_count": within_count_table(g4, "up_agent"),
         "downstream_within_count": within_count_table(g4, "down_agent"),
-        "mirror_all_seats_upstream": regress(allr, "up_agent", with_own=True),
+        "mirror_all_seats_upstream": regress(allr, Spec(UP, with_own=True)),
         "mirror_all_seats_upstream_nocontrol": regress(
-            allr, "up_agent", with_own=True, control_crowding=False),
+            allr, Spec(UP, with_own=True, control_crowding=False)),
     }
 
 
@@ -338,61 +389,82 @@ def rate(num: int, den: int) -> dict:
     return {"n": den, "k": num, "rate": p, "se": math.sqrt(p * (1 - p) / den)}
 
 
-def analysis2(rows: list[SeatRow], stats: dict[str, PickStats]) -> dict:
-    per_agent = {}
-    for label in LABELS:
-        st = stats.get(label)
-        if st is None:
-            continue
-        per_agent[label] = {
-            "picks": st.picks,
-            "take_rate_when_available": rate(st.took, st.avail),
-            "take_rate_real_choice": rate(st.took_choice, st.avail_choice),
-            "take_rate_unflagged_alt": rate(st.took_alt, st.avail_alt),
-            "flagged_taken": st.taken_total,
-            "flagged_taken_played": rate(st.taken_in_deck, st.taken_total),
-        }
+# A2's per-agent rates, in output order, and the agent pairs they are contrasted over.
+RATE_KEYS = ("take_rate_when_available", "take_rate_real_choice",
+             "take_rate_unflagged_alt", "flagged_taken_played")
+CONTRAST_PAIRS = (("gen4", "gen1"), ("gen1", "forge-full"), ("gen4", "forge-full"))
 
-    # mean pod-relative score by how many flagged cards the seat drafted
-    by_bucket: dict[str, list[dict]] = {}
-    for label in LABELS:
-        sub = [r for r in rows if r.agent == label and r.loo is not None]
-        buckets: dict[str, list[SeatRow]] = defaultdict(list)
-        for r in sub:
-            n = r.n_flagged
-            key = str(n) if n <= 3 else "4+"
-            buckets[key].append(r)
-        cells = []
-        for key in sorted(buckets, key=lambda k: (k == "4+", k)):
-            grp = buckets[key]
-            m, s = cluster_mean_se([r.loo for r in grp], pods(grp))
-            cells.append({"flagged_drafted": key, "n": len(grp), "mean": m, "se": s})
-        # within-agent slope of loo on flagged count, clustered
-        v = np.array([r.loo for r in sub], dtype=float)
-        X = np.column_stack([
-            np.ones(len(sub)),
-            [r.n_flagged for r in sub],
-            [r.pod_gen4 for r in sub],
-        ])
-        slope = ols_cluster(X, v, pods(sub))
-        by_bucket[label] = {
-            "cells": cells,
-            "mean_flagged_drafted": float(np.mean([r.n_flagged for r in sub])),
-            "slope_per_flagged_card": {"beta": float(slope.beta[1]),
-                                       "se": float(slope.se[1])},
-        }
 
-    diffs = {}
-    for key in ("take_rate_when_available", "take_rate_real_choice",
-                "take_rate_unflagged_alt", "flagged_taken_played"):
-        for a, b in (("gen4", "gen1"), ("gen1", "forge-full"), ("gen4", "forge-full")):
-            ra, rb = per_agent[a][key], per_agent[b][key]
-            if ra["rate"] is None or rb["rate"] is None:
-                continue
-            d = ra["rate"] - rb["rate"]
-            se = math.sqrt(ra["se"] ** 2 + rb["se"] ** 2)
-            diffs[f"{key}:{a}-{b}"] = {"diff": d, "se": se, "z": d / se if se else None}
-    return {"per_agent": per_agent, "by_flagged_count": by_bucket, "contrasts": diffs}
+def agent_rates(st: PickStats) -> dict:
+    return {
+        "picks": st.picks,
+        "take_rate_when_available": rate(st.took, st.avail),
+        "take_rate_real_choice": rate(st.took_choice, st.avail_choice),
+        "take_rate_unflagged_alt": rate(st.took_alt, st.avail_alt),
+        "flagged_taken": st.taken_total,
+        "flagged_taken_played": rate(st.taken_in_deck, st.taken_total),
+    }
+
+
+def flagged_bucket(n: int) -> str:
+    """A seat's flagged-card count as its bucket: the count, or ``4+``."""
+    return str(n) if n < FLAGGED_TOP_BUCKET else f"{FLAGGED_TOP_BUCKET}+"
+
+
+def flagged_cells(sub: list[SeatRow]) -> list[dict]:
+    """Mean pod-relative score per flagged-count bucket, the top bucket last."""
+    buckets: dict[str, list[SeatRow]] = defaultdict(list)
+    for r in sub:
+        buckets[flagged_bucket(r.n_flagged)].append(r)
+    top = flagged_bucket(FLAGGED_TOP_BUCKET)
+    cells = []
+    for key in sorted(buckets, key=lambda k: (k == top, k)):
+        grp = buckets[key]
+        m, s = cluster_mean_se([r.loo for r in grp], pods(grp))
+        cells.append({"flagged_drafted": key, "n": len(grp), "mean": m, "se": s})
+    return cells
+
+
+def flagged_count_table(rows: list[SeatRow], label: str) -> dict:
+    """One agent's score by flagged cards drafted, and the within-agent slope
+    of the score on that count, net of crowding and clustered by pod."""
+    sub = [r for r in rows if r.agent == label and r.loo is not None]
+    v = np.array([r.loo for r in sub], dtype=float)
+    X = np.column_stack([
+        np.ones(len(sub)),
+        [r.n_flagged for r in sub],
+        [r.pod_gen4 for r in sub],
+    ])
+    slope = ols_cluster(X, v, pods(sub))
+    return {
+        "cells": flagged_cells(sub),
+        "mean_flagged_drafted": float(np.mean([r.n_flagged for r in sub])),
+        "slope_per_flagged_card": {"beta": float(slope.beta[1]),
+                                   "se": float(slope.se[1])},
+    }
+
+
+def _contrast(ra: dict, rb: dict) -> dict | None:
+    """Rate a minus rate b with its SE; None when either rate is undefined."""
+    if ra["rate"] is None or rb["rate"] is None:
+        return None
+    d = ra["rate"] - rb["rate"]
+    se = math.sqrt(ra["se"] ** 2 + rb["se"] ** 2)
+    return {"diff": d, "se": se, "z": d / se if se else None}
+
+
+def contrasts(per_agent: dict[str, dict]) -> dict[str, dict]:
+    cells = ((f"{key}:{a}-{b}", _contrast(per_agent[a][key], per_agent[b][key]))
+             for key in RATE_KEYS for a, b in CONTRAST_PAIRS)
+    return {name: c for name, c in cells if c is not None}
+
+
+def analysis2(rows: list[SeatRow], pick_stats: dict[str, PickStats]) -> dict:
+    per_agent = {label: agent_rates(pick_stats[label]) for label in LABELS
+                 if label in pick_stats}
+    return {"per_agent": per_agent,
+            "by_flagged_count": {label: flagged_count_table(rows, label) for label in LABELS},
+            "contrasts": contrasts(per_agent)}
 
 
 def parse_log(path: Path) -> tuple[list[dict], dict]:
@@ -405,6 +477,116 @@ def parse_log(path: Path) -> tuple[list[dict], dict]:
     return log.rounds, meta
 
 
+# The per-round series A3 reads; one missing from any round is left out.
+SERIES = ("round", "kl_step", "kl_init", "r_std", "a_near0", "a_big", "a_max",
+          "grad_norm", "lr", "margin", "entropy", "off_argmax", "a_std", "r_mean")
+# What the KL step is correlated with, by output name, and the series it is.
+KL_CORRELATES = (("reward_std", "r_std"), ("adv_near_zero_frac", "a_near0"),
+                 ("adv_frac_gt_0.5", "a_big"), ("adv_max_abs", "a_max"),
+                 ("adv_std", "a_std"), ("grad_norm_preclip", "grad_norm"), ("lr", "lr"))
+# A log that predates this series reads it as zeros.
+OPTIONAL_SERIES = ("a_std",)
+# The series pooled across runs (each z-scored within its run first); the KL
+# step is correlated with the rest.
+POOLED = ("kl_step", "r_std", "a_near0", "a_big", "a_max", "grad_norm")
+
+
+def run_series(rounds: list[dict]) -> dict[str, np.ndarray]:
+    return {k: np.array([r[k] for r in rounds], dtype=float)
+            for k in SERIES if all(k in r for r in rounds)}
+
+
+def _correlate(arr: dict[str, np.ndarray], key: str) -> np.ndarray:
+    if key in OPTIONAL_SERIES:
+        return arr.get(key, np.zeros(len(arr["kl_step"])))
+    return arr[key]
+
+
+def _kl_correlation(kl: np.ndarray, log_kl: np.ndarray, x: np.ndarray) -> dict:
+    r_p, se_p = pearson(kl, x)
+    r_s = spearman(kl, x)
+    r_l, se_l = pearson(log_kl, x)
+    return {
+        "pearson_r": r_p, "pearson_se": se_p,
+        "spearman_rho": r_s,
+        "pearson_r_logKL": r_l, "pearson_se_logKL": se_l,
+        "x_mean": float(x.mean()), "x_std": float(x.std()),
+    }
+
+
+def kl_correlations(arr: dict[str, np.ndarray]) -> dict[str, dict]:
+    """The KL step (and its log) against each round-level signal."""
+    log_kl = np.log(np.maximum(arr["kl_step"], KL_FLOOR))
+    return {name: _kl_correlation(arr["kl_step"], log_kl, _correlate(arr, key))
+            for name, key in KL_CORRELATES}
+
+
+def _kl_init_at(arr: dict[str, np.ndarray], best_round: int) -> float:
+    """KL(pi_0||pi_k) at the parsed round nearest ``best_round``."""
+    return float(arr["kl_init"][np.argmin(np.abs(arr["round"] - best_round))])
+
+
+def kl_accumulation(arr: dict[str, np.ndarray], meta: dict) -> dict:
+    """KL(pi_0||pi_k) accumulation: is it ~linear (constant drift) in rounds?
+    Empty for a run of too few rounds."""
+    if len(arr["round"]) <= MIN_ACCUMULATION_ROUNDS:
+        return {}
+    acc = {"kl_init_final": float(arr["kl_init"][-1]),
+           "kl_init_at_best": (_kl_init_at(arr, meta["best_round"])
+                               if "best_round" in meta else None),
+           "r_vs_round_linear": pearson(arr["round"], arr["kl_init"])[0],
+           "r_vs_sqrt_round": pearson(np.sqrt(arr["round"] + 1), arr["kl_init"])[0],
+           "mean_kl_step": float(arr["kl_step"].mean()),
+           "sum_kl_step": float(arr["kl_step"].sum())}
+    acc["kl_init_over_sum_kl_step"] = (
+        acc["kl_init_final"] / acc["sum_kl_step"] if acc["sum_kl_step"] else None)
+    acc["frac_rounds_after_lr_drop"] = float((arr["lr"] != arr["lr"][0]).mean())
+    return acc
+
+
+def run_summary(arr: dict[str, np.ndarray], meta: dict, n_rounds: int) -> dict:
+    """One run's A3 row: its gradient norms, its KL steps, its best round, and
+    the step against the signal."""
+    best_round = meta.get("best_round")
+    grad = arr["grad_norm"]
+    return {
+        "n_rounds_parsed": n_rounds,
+        "first_round": int(arr["round"][0]),
+        "last_round": int(arr["round"][-1]),
+        "grad_norm_mean": float(grad.mean()),
+        "grad_norm_p10_p90": [float(np.percentile(grad, 10)),
+                              float(np.percentile(grad, 90))],
+        CLIPPED: float((grad > GRAD_CLIP).mean()),
+        "kl_step_mean": float(arr["kl_step"].mean()),
+        "kl_step_cv": float(arr["kl_step"].std() / arr["kl_step"].mean()),
+        "best_margin": meta.get("best_margin"),
+        "best_round": best_round,
+        "best_round_frac_of_run": (best_round / arr["round"][-1]
+                                   if best_round is not None else None),
+        "margin_final": float(arr["margin"][-1]),
+        "correlations_kl_step_vs": kl_correlations(arr),
+        "kl_init_accumulation": kl_accumulation(arr, meta),
+    }
+
+
+def zscored(v: np.ndarray) -> np.ndarray:
+    """Within a run, before pooling: runs differ in LR schedule."""
+    return (v - v.mean()) / (v.std() or 1.0)
+
+
+def pooled_summary(pooled: dict[str, list[float]]) -> dict:
+    pk = {k: np.array(v) for k, v in pooled.items()}
+    return {
+        "n_rounds": len(pk["kl_step"]),
+        "note": "each series z-scored within run before pooling",
+        "correlations_kl_step_vs": {
+            name: dict(zip(("pearson_r", "pearson_se"),
+                           pearson(pk["kl_step"], pk[name])))
+            for name in POOLED[1:]
+        },
+    }
+
+
 def analysis3(runs: list[Run]) -> dict:
     out = {"runs": {}, "pooled": {}}
     pooled: dict[str, list[float]] = defaultdict(list)
@@ -412,82 +594,11 @@ def analysis3(runs: list[Run]) -> dict:
         if not path.exists():
             raise SystemExit(f"missing log {path}")
         rounds, meta = parse_log(path)
-        arr = {k: np.array([r[k] for r in rounds], dtype=float)
-               for k in ("round", "kl_step", "kl_init", "r_std", "a_near0",
-                         "a_big", "a_max", "grad_norm", "lr", "margin",
-                         "entropy", "off_argmax", "a_std", "r_mean")
-               if all(k in r for r in rounds)}
-        n = len(rounds)
-        log_kl = np.log(np.maximum(arr["kl_step"], 1e-12))
-        corrs = {}
-        for name, x in (("reward_std", arr["r_std"]),
-                        ("adv_near_zero_frac", arr["a_near0"]),
-                        ("adv_frac_gt_0.5", arr["a_big"]),
-                        ("adv_max_abs", arr["a_max"]),
-                        ("adv_std", arr.get("a_std", np.zeros(n))),
-                        ("grad_norm_preclip", arr["grad_norm"]),
-                        ("lr", arr["lr"])):
-            r_p, se_p = pearson(arr["kl_step"], x)
-            r_s = spearman(arr["kl_step"], x)
-            r_l, se_l = pearson(log_kl, x)
-            corrs[name] = {
-                "pearson_r": r_p, "pearson_se": se_p,
-                "spearman_rho": r_s,
-                "pearson_r_logKL": r_l, "pearson_se_logKL": se_l,
-                "x_mean": float(x.mean()), "x_std": float(x.std()),
-            }
-        # KL(pi_0||pi_k) accumulation: is it ~linear (constant drift) in rounds?
-        acc = {}
-        if n > 5:
-            lr_change = arr["lr"] != arr["lr"][0]
-            acc["kl_init_final"] = float(arr["kl_init"][-1])
-            acc["kl_init_at_best"] = (
-                float(arr["kl_init"][np.argmin(np.abs(arr["round"] - meta.get(
-                    "best_round", arr["round"][-1])))])
-                if "best_round" in meta else None)
-            acc["r_vs_round_linear"] = pearson(arr["round"], arr["kl_init"])[0]
-            acc["r_vs_sqrt_round"] = pearson(
-                np.sqrt(arr["round"] + 1), arr["kl_init"])[0]
-            acc["mean_kl_step"] = float(arr["kl_step"].mean())
-            acc["sum_kl_step"] = float(arr["kl_step"].sum())
-            acc["kl_init_over_sum_kl_step"] = (
-                acc["kl_init_final"] / acc["sum_kl_step"]
-                if acc["sum_kl_step"] else None)
-            acc["frac_rounds_after_lr_drop"] = float(lr_change.mean())
-        best_round = meta.get("best_round")
-        frac = (best_round / arr["round"][-1]) if best_round is not None else None
-        out["runs"][run] = {
-            "n_rounds_parsed": n,
-            "first_round": int(arr["round"][0]),
-            "last_round": int(arr["round"][-1]),
-            "grad_norm_mean": float(arr["grad_norm"].mean()),
-            "grad_norm_p10_p90": [float(np.percentile(arr["grad_norm"], 10)),
-                                  float(np.percentile(arr["grad_norm"], 90))],
-            "frac_rounds_clipped_at_1.0": float((arr["grad_norm"] > 1.0).mean()),
-            "kl_step_mean": float(arr["kl_step"].mean()),
-            "kl_step_cv": float(arr["kl_step"].std() / arr["kl_step"].mean()),
-            "best_margin": meta.get("best_margin"),
-            "best_round": best_round,
-            "best_round_frac_of_run": frac,
-            "margin_final": float(arr["margin"][-1]),
-            "correlations_kl_step_vs": corrs,
-            "kl_init_accumulation": acc,
-        }
-        for key in ("kl_step", "r_std", "a_near0", "a_big", "a_max", "grad_norm"):
-            # z-score within run before pooling: runs differ in LR schedule
-            v = arr[key]
-            pooled[key].extend(((v - v.mean()) / (v.std() or 1.0)).tolist())
-
-    pk = {k: np.array(v) for k, v in pooled.items()}
-    out["pooled"] = {
-        "n_rounds": len(pk["kl_step"]),
-        "note": "each series z-scored within run before pooling",
-        "correlations_kl_step_vs": {
-            name: dict(zip(("pearson_r", "pearson_se"),
-                           pearson(pk["kl_step"], pk[name])))
-            for name in ("r_std", "a_near0", "a_big", "a_max", "grad_norm")
-        },
-    }
+        arr = run_series(rounds)
+        out["runs"][run] = run_summary(arr, meta, len(rounds))
+        for key in POOLED:
+            pooled[key].extend(zscored(arr[key]).tolist())
+    out["pooled"] = pooled_summary(pooled)
     return out
 
 
@@ -542,7 +653,8 @@ def report_a1(a1: dict, n_corpora: int) -> None:
                      + ["n/a" if not cell[ln] else
                         f"{cell[ln]['mean']:+.3f}+-{cell[ln]['se']:.3f} (n={cell[ln]['n']})"
                         for ln in LABELS]
-                     for cell in a1[key] if cell["n"] >= 40], "rr" + "r" * len(LABELS))
+                     for cell in a1[key] if cell["n"] >= MIN_PRINTED_CELL],
+                    "rr" + "r" * len(LABELS))
 
     print("\n  -- mirror: ALL seats, own label + pod gen-4 count controlled --")
     print_terms(a1["mirror_all_seats_upstream"],
@@ -598,7 +710,7 @@ def report_a3(a3: dict) -> None:
               f"pre-clip grad norm mean {d['grad_norm_mean']:.2f} "
               f"(p10-p90 {d['grad_norm_p10_p90'][0]:.2f}-"
               f"{d['grad_norm_p10_p90'][1]:.2f}); "
-              f"{100*d['frac_rounds_clipped_at_1.0']:.1f}% of rounds clipped")
+              f"{100*d[CLIPPED]:.1f}% of rounds clipped")
         print(f"    KL(pi_k||pi_k+1) mean {d['kl_step_mean']:.5f} "
               f"(CV {d['kl_step_cv']:.2f})")
         print_table(["vs", "r", "rho", "r(logKL)"],
@@ -636,7 +748,7 @@ def write_csvs(out_dir: Path, a1: dict, a2: dict, a3: dict) -> list[Path]:
 
 
 def write_a1_csv(out_dir: Path, a1: dict) -> Path:
-    p = out_dir / "d5_a1_neighbour_terms.csv"
+    p = out_dir / A1_CSV
     write_csv(p, [
         {"model": key, "base": a1[key]["base"], "n": a1[key]["n"],
          "n_clusters": a1[key]["n_clusters"], "term": t["name"],
@@ -650,19 +762,18 @@ def write_a1_csv(out_dir: Path, a1: dict) -> Path:
 
 
 def write_a2_csv(out_dir: Path, a2: dict) -> Path:
-    p = out_dir / "d5_a2_flagged_rates.csv"
+    p = out_dir / A2_CSV
     write_csv(p, [
         {"agent": label, "metric": key, "k": d[key]["k"], "n": d[key]["n"],
          "rate": "" if d[key]["rate"] is None else f"{d[key]['rate']:.6f}",
          "se": "" if d[key]["se"] is None else f"{d[key]['se']:.6f}"}
         for label, d in a2["per_agent"].items()
-        for key in ("take_rate_when_available", "take_rate_real_choice",
-                    "take_rate_unflagged_alt", "flagged_taken_played")])
+        for key in RATE_KEYS])
     return p
 
 
 def write_a3_csv(out_dir: Path, a3: dict) -> Path:
-    p = out_dir / "d5_a3_run_summary.csv"
+    p = out_dir / A3_CSV
     rows = []
     for run, d in a3["runs"].items():
         c = d["correlations_kl_step_vs"]
@@ -703,11 +814,11 @@ def run(args: argparse.Namespace) -> None:
     runs: list[Run] = args.runs
     flagged = load_flagged(args.forge_hints)
     print(f"flagged (RemRandomDecks) card names: {len(flagged)}", file=sys.stderr)
-    rows, stats = build_tables(flagged, runs)
+    rows, pick_stats = build_tables(flagged, runs)
     print(f"seat rows: {len(rows)}", file=sys.stderr)
 
     a1 = analysis1(rows) if "a1" not in args.skip else {}
-    a2 = analysis2(rows, stats) if "a2" not in args.skip else {}
+    a2 = analysis2(rows, pick_stats) if "a2" not in args.skip else {}
     a3 = analysis3(runs) if "a3" not in args.skip else {}
 
     blob = {
@@ -718,7 +829,7 @@ def run(args: argparse.Namespace) -> None:
         "a2_build_around_traps": a2,
         "a3_step_vs_signal": a3,
     }
-    out_json = args.out_dir / "d5_corpus.json"
+    out_json = args.out_dir / OUTPUT
     write_json(out_json, blob)
     written = write_csvs(args.out_dir, a1, a2, a3)
 
