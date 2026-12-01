@@ -44,6 +44,7 @@ from draft_probes.probe_lib import (
     TYPE_POOL,
     WUBRG,
     CardTable,
+    colour_split,
     iter_corpus_states,
     iter_runners,
     payload_of,
@@ -90,8 +91,8 @@ def run(args: argparse.Namespace) -> None:
     table.matrix()
     colour_of_row = [colours(n) for n in table.names]
 
-    def pool_fraction(state) -> dict[str, float]:
-        return dict(zip(WUBRG, pool_colour_fraction(state, colour_of_row).tolist()))
+    def pool_fraction(state) -> np.ndarray:
+        return pool_colour_fraction(state, colour_of_row)
 
     # Build the (receiver, donor) work list once; every model sees the same one.
     work: list[tuple] = []          # (clock, receiver, donor_state, frac, receiver_no)
@@ -139,11 +140,11 @@ def run(args: argparse.Namespace) -> None:
                 if not ids:
                     continue  # colourless: no colour to match on
                 key = (recv.draft_id, recv.seat, receiver_no, j)
-                f = sum(frac[c] for c in ids) / len(ids)
+                f = float(colour_split(ids) @ frac)
                 obs[t][key].append((f, float(centred[j])))
                 off = [c for c in WUBRG if c not in ids]
                 if off:
-                    fp = sum(frac[c] for c in off) / len(off)
+                    fp = float(colour_split(frozenset(off)) @ frac)
                     plc[t][key].append((fp, float(centred[j])))
 
         def slope_of(cells) -> tuple[float, int, float]:
