@@ -178,8 +178,7 @@ def run(args: argparse.Namespace) -> None:
         return pl.flag(j, c)
 
     classes = {
-        "mana rock (noncreature artifact, add mana)":
-            f("ph_add_mana") & f("is_artifact") & ~f("is_creature"),
+        "mana rock (noncreature nonland artifact, {T}: add mana)": f("mana_rock"),
         "mana dork (creature, add mana)": f("ph_add_mana") & f("is_creature"),
         "ramp sorcery (search basic land)": f("ph_search_basic_land") & ~f("is_creature"),
         "token creature (creature that makes tokens)": f("ph_create_token") & f("is_creature"),

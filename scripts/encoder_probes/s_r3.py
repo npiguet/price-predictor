@@ -18,7 +18,7 @@ NOISE_SD = 0.0408  # l_report f: the play-draw difference's noise SD
 CORRELATES = {
     "haste": "kw_haste", "sweeper": "ph_sweeper", "counterspell": "ph_counterspell",
     "flash": "kw_flash", "defender": "kw_defender", "card-draw spell": "ph_draw_a_card",
-    "unconditional removal": "ph_uncond_removal", "mana rock": "ph_tap_for_mana",
+    "unconditional removal": "ph_uncond_removal", "taps for mana": "ph_tap_for_mana",
     "kicker": "ph_kicker", "fight": "ph_fight",
 }
 

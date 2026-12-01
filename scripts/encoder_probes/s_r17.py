@@ -50,7 +50,7 @@ def features(fr: S.ProbeFrame, n_in: np.ndarray, dec: np.ndarray) -> dict[str, n
     hostile = S.hostile_classes(join)
     extra = {
         "ai_remove_deck": fr.num("ai_remove_deck", 0) > 0,
-        "mana rock (noncreature artifact, taps for mana)": hostile["mana rock"],
+        "mana rock (noncreature nonland artifact, taps for mana)": hostile["mana rock"],
         "fog / prevent damage": hostile["fog / prevent damage"],
     }
     for r_ in ("common", "uncommon", "rare", "mythic"):

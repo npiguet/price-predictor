@@ -95,3 +95,15 @@ def test_carries_the_embedding_without_comparing_it():
     card = Card.of(SERRA, emb)
     assert card.embedding is emb
     assert "embedding" not in repr(card)
+
+
+MANALITH = ("name: manalith\nmana cost: {3}\ntypes: artifact\n"
+            "activated[1]: {T}: add one mana of any color.")
+
+
+def test_a_mana_rock_is_a_noncreature_nonland_artifact_tapping_for_mana():
+    assert Card.of(MANALITH).is_mana_rock
+    assert Card.of(MANALITH.replace("artifact", "artifact land")).is_mana_rock is False
+    assert Card.of(MANALITH.replace("artifact", "artifact creature")).is_mana_rock is False
+    assert not Card.of(MANALITH.replace("{T}: add", "sacrifice a creature: add")).is_mana_rock
+    assert Card.of(MANALITH.replace("add one mana of any color", "add {C}{C}")).is_mana_rock

@@ -128,8 +128,7 @@ def hostile_classes(join: pd.DataFrame) -> dict[str, np.ndarray]:
         "sweeper": col("ph_sweeper") > 0,
         "counterspell": col("ph_counterspell") > 0,
         "morph": col("ph_morph") > 0,
-        "mana rock": (col("is_artifact") > 0) & (col("is_creature") == 0)
-                     & (col("ph_tap_for_mana") > 0),
+        "mana rock": col("mana_rock") > 0,
     }
 
 

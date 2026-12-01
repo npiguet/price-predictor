@@ -42,7 +42,7 @@ FEATURES = [
     ("MV 7+ (base 0-2)", "mv_b3", "all"),
     ("unconditional removal", "ph_uncond_removal", "all"),
     ("combat trick (instant +N/+N eot)", "combat_trick", "all"),
-    ("mana rock (noncreature artifact {T}: add)", "mana_rock", "all"),
+    ("mana rock (noncreature nonland artifact {T}: add)", "mana_rock", "all"),
     ("sweeper", "ph_sweeper", "all"),
     ("counterspell", "ph_counterspell", "all"),
     ("morph", "ph_morph", "all"),
@@ -106,9 +106,6 @@ def load(args: argparse.Namespace) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
     noncreature = 1 - df.is_creature.fillna(0)
     nonland = 1 - df.is_land.fillna(0)
     df["is_nonland_noncreature"] = (noncreature * nonland).astype(int)
-    df["mana_rock"] = (df.is_artifact.fillna(0).astype(int)
-                       * df.ph_tap_for_mana.fillna(0).astype(int)
-                       * noncreature.astype(int) * nonland.astype(int))
     df["combat_trick"] = df.ph_pump_eot.fillna(0).astype(int) * df.is_instant.fillna(0).astype(int)
     df["draw_spell"] = (df.ph_draw_a_card.fillna(0).astype(int)
                         * noncreature.astype(int) * nonland.astype(int))

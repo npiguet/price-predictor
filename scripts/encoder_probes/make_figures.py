@@ -29,7 +29,7 @@ def fig_channels(probes: Path, save: Callable) -> None:
     names = {
         "creature (vs noncreature)": "creature",
         "combat trick (instant +N/+N eot)": "combat trick",
-        "mana rock (noncreature artifact {T}: add)": "mana rock",
+        "mana rock (noncreature nonland artifact {T}: add)": "mana rock",
         "card-draw spell (noncreature)": "card-draw spell",
         "MV 3-4 (base 0-2)": "MV 3–4", "MV 5-6 (base 0-2)": "MV 5–6",
         "MV 7+ (base 0-2)": "MV 7+",

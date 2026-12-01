@@ -19,6 +19,7 @@ from functools import cached_property
 
 import numpy as np
 
+from _domain import card_rules
 from price_predictor.domain.card_text import ConvertedCardText
 from price_predictor.domain.value_objects import ManaCost, cost_colours
 
@@ -208,3 +209,20 @@ class Card:
     def has_keyword(self, keyword: str) -> bool:
         """Whether a static line holds ``keyword`` (lower-case)."""
         return any(keyword in s for s in self.statics)
+
+    @cached_property
+    def unnamed(self) -> str:
+        """:attr:`lines` without the name lines, joined by newlines."""
+        return "\n".join(ln for ln in self.lines if not ln.startswith("name:"))
+
+    # ── card classes ─────────────────────────────────────────────────────
+
+    @property
+    def is_noncreature_nonland(self) -> bool:
+        return not self.is_creature and not self.is_land
+
+    @cached_property
+    def is_mana_rock(self) -> bool:
+        """A noncreature, nonland artifact with a ``{T}`` ability that adds mana."""
+        return (self.is_artifact and self.is_noncreature_nonland
+                and card_rules.taps_for_mana(self.unnamed))

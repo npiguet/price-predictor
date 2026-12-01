@@ -25,6 +25,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import probe_lib as pl  # noqa: E402
 from _domain.card import Card  # noqa: E402
+from _domain.card_rules import MANA_PRODUCED  # noqa: E402
 from _lib.probe_run import add_out_dir_argument, run_probe  # noqa: E402
 
 from price_predictor.domain.card_text import ConvertedCardText  # noqa: E402
@@ -64,11 +65,6 @@ KW_COL = {k: "kw_" + re.sub(r"[^a-z]+", "_", k).strip("_") for k in KEYWORDS}
 # canonical combat keywords used for the count feature
 COMBAT_KW = ["flying", "lifelink", "vigilance", "first strike", "double strike",
              "deathtouch", "trample", "haste", "reach", "menace"]
-
-# What follows "add" in a mana ability: a mana symbol, maybe after a count or
-# "that much" ({G}, six {G}), or mana in words (one mana, X mana, mana equal
-# to ...), or "an amount of {G}".
-MANA_PRODUCED = r"(?:(?:\w+ ){0,2}\{|(?:\w+ )?mana\b|an amount of)"
 
 PHRASES = {
     # ---- removal / interaction ----
@@ -195,6 +191,11 @@ def phrase_columns(card: Card) -> dict:
     return f
 
 
+def class_columns(card: Card) -> dict:
+    """The card classes ``_domain.Card`` names, for the probes that cut on them."""
+    return {"mana_rock": int(card.is_mana_rock)}
+
+
 def colour_columns(f: dict) -> dict:
     """The colour counts of a row's cost columns."""
     n_colors = sum(1 for c in "wubrg" if f[f"pip_{c}"] > 0)
@@ -212,6 +213,7 @@ def parse_card(card: Card) -> dict:
     f.update(shape_columns(card))
     f.update(phrase_columns(card))
     f.update(colour_columns(f))
+    f.update(class_columns(card))
     return f
 
 
