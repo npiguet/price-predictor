@@ -16,7 +16,7 @@ import argparse
 import math
 import random
 from collections import Counter
-from collections.abc import Callable, Hashable, Iterable, Iterator
+from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
 from itertools import islice
@@ -204,6 +204,14 @@ def deck_key(cards: Iterable[str]) -> tuple[str, ...]:
     """A deck's sorted nonbasic multiset: what the scorer sees of it, and what
     ``DeckBank`` scores it by."""
     return tuple(sorted(nonbasic(cards)))
+
+
+def swapped(names: Sequence[str], repl: Mapping[int, str]) -> list[str]:
+    """``names`` with the card at each index of ``repl`` replaced by its value."""
+    out = list(names)
+    for i, name in repl.items():
+        out[i] = name
+    return out
 
 
 class DeckBank:

@@ -70,7 +70,7 @@ from _lib.markdown import print_table
 from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import Summary, mean_se
 from scorer_probes import probe_lib as pl
-from scorer_probes.probe_lib import CardBook, DeckBank, Preset
+from scorer_probes.probe_lib import CardBook, DeckBank, Preset, swapped
 
 from price_predictor.domain.value_objects import WUBRG
 
@@ -195,13 +195,6 @@ def build_set_pools(decks_by_set: dict[str, list[dict]]) -> dict[str, Counter]:
                 c[n] += 1
         pools[s] = c
     return pools
-
-
-def swapped(names: tuple, repl: dict[int, str]) -> tuple:
-    lst = list(names)
-    for i, n in repl.items():
-        lst[i] = n
-    return tuple(lst)
 
 
 def prepare_entries(raw: list[dict], book: CardBook) -> tuple[list[dict], list[dict]]:
