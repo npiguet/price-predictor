@@ -255,13 +255,28 @@ class Card:
         """Removal of any kind, on any card (creatures included)."""
         return self.removal_kind is not None
 
+    @property
+    def is_creature_buff(self) -> bool:
+        """A creature aura, an equipment, or +1/+1 counters put on a target."""
+        aura = self.has_type("aura") and "enchant creature" in self.body
+        return (aura or self.has_type("equipment")
+                or bool(card_rules.PLUS_COUNTERS.search(self.body)))
+
     @cached_property
     def is_combat_trick(self) -> bool:
         """A noncreature, nonland, non-planeswalker card that is no removal and
-        meets T8's combat-trick rules (``card_rules.trick_rule``)."""
+        meets T8's combat-trick rules (``card_rules.trick_rule``), or T8's
+        residual rule: an instant targeting a creature that is no creature buff
+        and no other archetype (``card_rules.residual_trick``)."""
         return (self.is_noncreature_nonland and not self.is_planeswalker and not self.is_removal
-                and card_rules.trick_rule(self.body, self.is_instant,
-                                          self.is_artifact_or_enchantment))
+                and (card_rules.trick_rule(self.body, self.is_instant,
+                                           self.is_artifact_or_enchantment)
+                     or self._is_residual_trick))
+
+    @property
+    def _is_residual_trick(self) -> bool:
+        return (self.is_instant and not self.is_creature_buff
+                and card_rules.residual_trick(self.body))
 
     @cached_property
     def is_mana_rock(self) -> bool:

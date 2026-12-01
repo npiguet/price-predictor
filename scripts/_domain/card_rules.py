@@ -97,3 +97,56 @@ def trick_rule(text: str, instant: bool, carrier: bool) -> bool:
     if instant and _instant_trick(text):
         return True
     return bool(MASS_PUMP.search(text) or (not carrier and FALTER.search(text)))
+
+
+# T8's other noncreature archetypes, which its residual trick rule defers to.
+RETURN = r"return " + TARGET
+
+
+# Each kind's pattern, in T8's first-match order.
+INTERACTION_KINDS = (
+    ("utility removal (artifact/ench/land)",
+     re.compile(r"(destroy|exile) " + TARGET + r"[^.]{0,40}(artifact|enchantment|land)")),
+    ("counterspell", re.compile(r"counter " + TARGET + r"[^.]{0,40}spell")),
+    ("bounce", re.compile(RETURN + r"[^.]{0,120}to (its|their) owner.{0,3} hands?|"
+                          + RETURN + r"[^.]{0,60}to the top of|"
+                          r"put " + TARGET + r"[^.]{0,50}on top of")),
+    ("recursion", re.compile(RETURN + r"[^.]{0,70}from (your|a) graveyard|"
+                             r"return [^.]{0,50}cards? from your graveyard")),
+    ("fog", re.compile(r"prevent all combat damage")),
+    ("mill", re.compile(r"mills? \w+ cards?|puts? the top \w+ cards? [^.]{0,30}graveyard")),
+)
+VALUE_KINDS = (
+    ("card draw", re.compile(r"draws? [^.]{0,20}cards?|draw a card|"
+                             r"look at the top .{0,140}into your hand")),
+    ("discard", re.compile(r"discards? (a|two|three|that|their|his|\d+) cards?")),
+    ("token maker", re.compile(r"create[s]? [^.]{0,90}token")),
+    ("ramp / fixing", re.compile(r"\badd (\{|one mana|two mana|\w+ mana)|"
+                                 r"search your library for [^.]{0,60}land card")),
+    ("lifegain", re.compile(r"gains? \d+ life|gain \d+ life|gains? life equal|gains x life")),
+)
+
+
+def _first_kind(kinds, text: str) -> str | None:
+    return next((kind for kind, pattern in kinds if pattern.search(text)), None)
+
+
+def interaction_kind(text: str) -> str | None:
+    """Utility removal, counterspell, bounce, recursion, fog or mill."""
+    return _first_kind(INTERACTION_KINDS, text)
+
+
+def value_kind(text: str) -> str | None:
+    """Card draw, discard, token maker, ramp or lifegain."""
+    return _first_kind(VALUE_KINDS, text)
+
+
+TARGET_CREATURE = re.compile(r"target creature")
+
+
+def residual_trick(text: str) -> bool:
+    """T8's last trick rule, for an instant no other archetype claims: it
+    targets a creature (X-sized pumps, regeneration and other saves). Callers
+    check first that the card is no removal, trick or creature buff."""
+    return bool(TARGET_CREATURE.search(text) and not interaction_kind(text)
+                and not value_kind(text))

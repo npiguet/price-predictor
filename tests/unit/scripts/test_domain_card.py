@@ -153,6 +153,17 @@ def test_a_combat_trick_is_no_removal_and_meets_the_trick_rules():
     assert not trick("static: creatures you control get +1/+1.", "creature")
 
 
+def test_an_instant_targeting_a_creature_that_no_other_archetype_claims_is_a_trick():
+    def trick(body, types="instant"):
+        return Card.of(f"name: x\ntypes: {types}\n{body}").is_combat_trick
+
+    assert trick("spell[1]: target creature gets +x/+x until end of turn.")       # Untamed Might
+    assert trick("spell[1]: regenerate target creature.")
+    assert not trick("spell[1]: regenerate target creature.", "sorcery")
+    assert not trick("spell[1]: return target creature to its owner's hand.")      # bounce
+    assert not trick("spell[1]: target creature's controller draws a card.")       # card draw
+
+
 def test_single_valued_fields_come_from_the_front_face_only():
     town = Card.of("name: zanarkand\ntypes: land town\n\nALTERNATE\n\n"
                    "name: lasting fayth\nmana cost: {4}{G}{G}\ntypes: sorcery\n"

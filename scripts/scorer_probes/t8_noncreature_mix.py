@@ -31,7 +31,6 @@ the Y: drive.
 from __future__ import annotations
 
 import argparse
-import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -41,7 +40,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _domain.card import Card
-from _domain.card_rules import PLUS_COUNTERS, TARGET, trick_rule
+from _domain.card_rules import interaction_kind, residual_trick, trick_rule, value_kind
 from _lib.csvio import write_csv
 from _lib.probe_run import add_out_dir_argument, run_probe
 from scorer_probes import probe_lib as pl
@@ -82,8 +81,6 @@ DETAIL_TO_FAMILY = {
     "other": "other",
 }
 
-RETURN = r"return " + TARGET
-
 
 def classify(card: Card) -> str:
     """One archetype per noncreature nonland card, first match wins: a
@@ -95,65 +92,21 @@ def classify(card: Card) -> str:
     return card.removal_kind or _non_removal(card)
 
 
-def _interaction(t: str) -> str | None:
-    """Utility removal, counterspell, bounce, recursion, fog or mill."""
-    if re.search(r"(destroy|exile) " + TARGET + r"[^.]{0,40}(artifact|enchantment|land)", t):
-        return "utility removal (artifact/ench/land)"
-    if re.search(r"counter " + TARGET + r"[^.]{0,40}spell", t):
-        return "counterspell"
-    if re.search(RETURN + r"[^.]{0,120}to (its|their) owner.{0,3} hands?", t) \
-            or re.search(RETURN + r"[^.]{0,60}to the top of", t) \
-            or re.search(r"put " + TARGET + r"[^.]{0,50}on top of", t):
-        return "bounce"
-    if re.search(RETURN + r"[^.]{0,70}from (your|a) graveyard|"
-                 r"return [^.]{0,50}cards? from your graveyard", t):
-        return "recursion"
-    if re.search(r"prevent all combat damage", t):
-        return "fog"
-    if re.search(r"mills? \w+ cards?|puts? the top \w+ cards? [^.]{0,30}graveyard", t):
-        return "mill"
-    return None
-
-
-def _value(t: str) -> str | None:
-    """Card draw, discard, token maker, ramp or lifegain."""
-    if re.search(r"draws? [^.]{0,20}cards?|draw a card", t) \
-            or re.search(r"look at the top .{0,140}into your hand", t):
-        return "card draw"
-    if re.search(r"discards? (a|two|three|that|their|his|\d+) cards?", t):
-        return "discard"
-    if re.search(r"create[s]? [^.]{0,90}token", t):
-        return "token maker"
-    if re.search(r"\badd (\{|one mana|two mana|\w+ mana)|"
-                 r"search your library for [^.]{0,60}land card", t):
-        return "ramp / fixing"
-    if re.search(r"gains? \d+ life|gain \d+ life|gains? life equal|gains x life", t):
-        return "lifegain"
-    return None
-
-
-def _buff(card: Card) -> bool:
-    """A creature aura, an equipment, or +1/+1 counters put on a target."""
-    t = card.body
-    aura = card.has_type("aura") and "enchant creature" in t
-    return aura or card.has_type("equipment") or bool(PLUS_COUNTERS.search(t))
-
-
 def _non_removal(card: Card) -> str:
     t = card.body
-    found = _interaction(t)
+    found = interaction_kind(t)
     if found:
         return found
     if trick_rule(t, card.is_instant, card.is_artifact_or_enchantment):
         return "combat trick"
-    if _buff(card):
+    if card.is_creature_buff:
         return "buff (aura/equipment)"              # any creature aura left is a buff
 
-    found = _value(t)
+    found = value_kind(t)
     if found:
         return found
-    if card.is_instant and re.search(r"target creature", t):
-        return "combat trick"   # residual instants that target one creature
+    if card.is_instant and residual_trick(t):
+        return "combat trick"
     return "other"
 
 
