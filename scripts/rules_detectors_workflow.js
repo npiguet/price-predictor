@@ -7,7 +7,8 @@ export const meta = {
   ],
 }
 
-const WT = 'C:/Users/nicol/IdeaProjects/price-predictor'
+// The checkout the agents work in; pass args.root to run against a worktree.
+const WT = (args && args.root) || 'C:/Users/nicol/IdeaProjects/price-predictor'
 // Batches of units, one declaring and one verifying agent each: args.batches as
 // [{id, units}], or args.units, one unit per batch.
 const BATCHES = args && args.batches
