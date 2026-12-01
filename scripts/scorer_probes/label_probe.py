@@ -13,6 +13,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from _domain.card import Card
 from _lib.probe_run import add_out_dir_argument, run_probe
 from scorer_probes import probe_lib as pl
 
@@ -26,58 +27,69 @@ FEATURES = ["mv", "pips", "colors", "creature", "instant", "sorcery", "artifact"
             "kw_trample", "kw_haste", "kw_defender", "kw_vigilance", "kw_menace", "kw_flash"]
 
 
-def props(txt: str, emb: np.ndarray) -> dict:
-    """Card properties from lower-cased converted text; mana value, coloured
-    pips and colours from the embedding's deterministic block."""
-    det = emb[-pl.FC:]
-    d = {}
-    mc = re.search(r"^mana cost:\s*(.+)$", txt, re.M)
-    cost = mc.group(1) if mc else ""
-    pips = int(round(float(det[layout.COLOR_PIPS].sum())))
-    d["mv"] = int(round(float(det[layout.MANA_VALUE])))
-    d["pips"] = pips
-    d["colors"] = len(layout.card_colors(emb))
-    d["hasx"] = 1 if det[layout.X_COUNT] > 0 else 0
-    d["hybrid"] = 1 if re.search(r"\{[wubrg2]/[wubrg]\}", cost) else 0
-    d["phyrex"] = 1 if re.search(r"\{[wubrg]/p\}", cost) else 0
-    ty = re.search(r"^types:\s*(.+)$", txt, re.M)
-    types = ty.group(1) if ty else ""
-    d["creature"] = 1 if "creature" in types else 0
-    d["instant"] = 1 if "instant" in types else 0
-    d["sorcery"] = 1 if "sorcery" in types else 0
-    d["artifact"] = 1 if "artifact" in types else 0
-    d["ench"] = 1 if "enchantment" in types else 0
-    d["land"] = 1 if "land" in types else 0
-    d["pw"] = 1 if "planeswalker" in types else 0
-    d["colorless"] = 1 if pips == 0 and not d["land"] else 0
-    pt = re.search(r"^power toughness:\s*(-?\d+|\*)/(-?\d+|\*)", txt, re.M)
-    if pt:
-        try:
-            d["power"] = int(pt.group(1))
-            d["tough"] = int(pt.group(2))
-        except ValueError:
-            d["power"] = d["tough"] = np.nan
-    else:
-        d["power"] = d["tough"] = np.nan
-    body = txt
-    for kw in ["flying", "deathtouch", "lifelink", "first strike", "double strike", "trample",
-               "menace", "vigilance", "haste", "hexproof", "reach", "defender", "flash"]:
-        d["kw_" + kw.replace(" ", "_")] = 1 if kw in body else 0
-    d["evasive"] = 1 if ("flying" in body or "menace" in body or "can't be blocked" in body
-                         or "fear" in body or "intimidate" in body or "shadow" in body) else 0
-    d["removal"] = 1 if re.search(
-        r"destroy target (creature|permanent)|exile target (creature|permanent)"
-        r"|deals \d+ damage to (target|any target)|target creature gets -", body) else 0
-    d["counter"] = 1 if "counter target spell" in body else 0
-    d["draw"] = 1 if re.search(r"draw (a|one|two|three|\w+) card", body) else 0
-    d["lifegain"] = 1 if re.search(r"gain \d+ life|gains? \d+ life", body) else 0
-    d["scry"] = 1 if "scry" in body else 0
-    d["mill"] = 1 if "mill" in body else 0
-    d["trick"] = 1 if (d["instant"] and re.search(r"target creature gets \+", body)) else 0
-    d["aura"] = 1 if "enchant creature" in body else 0
-    d["equip"] = 1 if "equip" in body else 0
+KEYWORDS = ("flying", "deathtouch", "lifelink", "first strike", "double strike", "trample",
+            "menace", "vigilance", "haste", "hexproof", "reach", "defender", "flash")
+EVASION = ("flying", "menace", "can't be blocked", "fear", "intimidate", "shadow")
+TYPE_COLUMNS = {"creature": "creature", "instant": "instant", "sorcery": "sorcery",
+                "artifact": "artifact", "ench": "enchantment", "land": "land",
+                "pw": "planeswalker"}
+_REMOVAL = re.compile(r"destroy target (creature|permanent)|exile target (creature|permanent)"
+                      r"|deals \d+ damage to (target|any target)|target creature gets -")
+_PT = re.compile(r"^power toughness:\s*(-?\d+|\*)/(-?\d+|\*)", re.M)
+
+
+def cost_props(card: Card) -> dict:
+    """Mana value, coloured pips, colours and {X} from the embedding's
+    deterministic block; hybrid and Phyrexian from the cost text."""
+    det = card.embedding[-pl.FC:]
+    cost = (card.cost_text or "").lower()
+    return {"mv": int(round(float(det[layout.MANA_VALUE]))),
+            "pips": int(round(float(det[layout.COLOR_PIPS].sum()))),
+            "colors": len(layout.card_colors(card.embedding)),
+            "hasx": 1 if det[layout.X_COUNT] > 0 else 0,
+            "hybrid": 1 if re.search(r"\{[wubrg2]/[wubrg]\}", cost) else 0,
+            "phyrex": 1 if re.search(r"\{[wubrg]/p\}", cost) else 0}
+
+
+def statline(txt: str) -> tuple[float, float]:
+    """``(power, toughness)`` of a numeric statline, NaN otherwise (``*``)."""
+    pt = _PT.search(txt)
+    try:
+        return int(pt.group(1)), int(pt.group(2))
+    except (AttributeError, ValueError):
+        return np.nan, np.nan
+
+
+def text_props(txt: str, instant: int) -> dict:
+    """The keyword and phrase flags, read anywhere in the text; a trick is an
+    instant pumping a target creature."""
+    d = {"kw_" + kw.replace(" ", "_"): 1 if kw in txt else 0 for kw in KEYWORDS}
+    d.update(
+        evasive=1 if any(k in txt for k in EVASION) else 0,
+        removal=1 if _REMOVAL.search(txt) else 0,
+        counter=1 if "counter target spell" in txt else 0,
+        draw=1 if re.search(r"draw (a|one|two|three|\w+) card", txt) else 0,
+        lifegain=1 if re.search(r"gain \d+ life|gains? \d+ life", txt) else 0,
+        scry=1 if "scry" in txt else 0,
+        mill=1 if "mill" in txt else 0,
+        trick=1 if (instant and re.search(r"target creature gets \+", txt)) else 0,
+        aura=1 if "enchant creature" in txt else 0,
+        equip=1 if "equip" in txt else 0,
+    )
+    return d
+
+
+def props(card: Card) -> dict:
+    """Card properties from the lower-cased converted text; mana value,
+    coloured pips and colours from the embedding's deterministic block."""
+    txt = card.lower
+    d = cost_props(card)
+    d.update({col: int(card.has_type(word)) for col, word in TYPE_COLUMNS.items()})
+    d["colorless"] = 1 if d["pips"] == 0 and not d["land"] else 0
+    d["power"], d["tough"] = statline(txt)
+    d.update(text_props(txt, d["instant"]))
     d["nkw"] = sum(v for k, v in d.items() if k.startswith("kw_"))
-    d["ntok"] = len(body.split())
+    d["ntok"] = len(txt.split())
     return d
 
 
@@ -98,7 +110,7 @@ def join_labels(args: argparse.Namespace) -> pd.DataFrame:
              "sp": g("shrunk_score_play"), "sd": g("shrunk_score_draw"),
              "pr": g("shrunk_played_rate"), "cl": g("shrunk_cast_lift"),
              "rsp": g("raw_score_play")}
-        r.update(props(text.text.lower(), emb))
+        r.update(props(Card(text, emb)))
         rows.append(r)
     return pd.DataFrame(rows)
 
@@ -150,6 +162,17 @@ def print_groups(d: pd.DataFrame) -> None:
 
 
 def print_mv_slices(d: pd.DataFrame) -> None:
+    print_creature_vs_spell(d)
+    print("\n--- by MV: played_rate & score_play (creatures only) ---")
+    c = d[d.creature == 1]
+    for mv in range(0, 9):
+        s = c[c.mv == mv]
+        if len(s) > 20:
+            print(f"MV {mv}: n={len(s):4d} sp={s.sp.mean():+.4f} pr={s.pr.mean():.3f} "
+                  f"cl={s.cl.mean():+.4f}")
+
+
+def print_creature_vs_spell(d: pd.DataFrame) -> None:
     print("\n--- creature vs noncreature spell, matched MV ---")
     for mv in range(1, 8):
         a = d[(d.creature == 1) & (d.mv == mv)]
@@ -158,14 +181,6 @@ def print_mv_slices(d: pd.DataFrame) -> None:
             print(f"MV {mv}: creature sp={a.sp.mean():+.4f} (n={len(a):4d})  "
                   f"noncreature sp={b.sp.mean():+.4f} (n={len(b):4d})"
                   f"   pr: {a.pr.mean():.3f} vs {b.pr.mean():.3f}")
-
-    print("\n--- by MV: played_rate & score_play (creatures only) ---")
-    c = d[d.creature == 1]
-    for mv in range(0, 9):
-        s = c[c.mv == mv]
-        if len(s) > 20:
-            print(f"MV {mv}: n={len(s):4d} sp={s.sp.mean():+.4f} pr={s.pr.mean():.3f} "
-                  f"cl={s.cl.mean():+.4f}")
 
 
 def main() -> int | None:

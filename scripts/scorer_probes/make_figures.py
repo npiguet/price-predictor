@@ -172,13 +172,15 @@ def fig_shape_ladders(inputs: Inputs, save: Callable) -> None:
 
 
 def fig_card_values(inputs: Inputs, save: Callable) -> None:
+    from _domain.card import Card
+    from _domain.card_features import card_classes
     from scorer_probes import probe_lib as pl
 
     df = pd.read_csv(inputs.probes / "t2_card_values.csv")
     df = df[df.v_swap.notna() & (df.det_is_land == 0)].copy()
 
     loc = pl.ConvertedCardLocator(inputs.cards_path)
-    classes = pd.DataFrame([pl.card_classes(t.text if (t := loc.load_text(name)) else "")
+    classes = pd.DataFrame([card_classes(Card(t) if (t := loc.load_text(name)) else Card.of(""))
                             for name in df.name], index=df.index)
     df = pd.concat([df, classes], axis=1)
 

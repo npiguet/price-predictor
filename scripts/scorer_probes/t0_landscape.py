@@ -16,6 +16,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from _domain.card import Card
+from _domain.card_features import card_features
 from _lib.csvio import write_csv
 from _lib.probe_run import add_out_dir_argument, run_probe
 from scorer_probes import probe_lib as pl
@@ -40,7 +42,7 @@ def deck_features(probe: pl.Probe, deck: list[str], text_cache: dict) -> dict | 
         mats.append(e)
         if name not in text_cache:
             t = probe.locator.load_text(name)
-            text_cache[name] = pl.card_features(t.text) if t else None
+            text_cache[name] = card_features(Card(t)) if t else None
         feats.append(text_cache[name])
     if any(f is None for f in feats):
         return None

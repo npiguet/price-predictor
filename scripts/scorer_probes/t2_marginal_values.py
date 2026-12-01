@@ -30,6 +30,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from _domain.card import Card
+from _domain.card_features import card_features
 from _lib.csvio import write_csv
 from _lib.probe_run import add_out_dir_argument, run_probe
 from scorer_probes import probe_lib as pl
@@ -389,7 +391,7 @@ def write_rows(out: Path, probe: pl.Probe, loo_acc, names, v_sum, v_cnt, wr, rar
         if text is None:
             n_no_text += 1
         else:
-            feats = pl.card_features(text.text)
+            feats = card_features(Card(text))
             for k in FEAT_KEYS:
                 row[k] = csv_cell(feats[k])
 

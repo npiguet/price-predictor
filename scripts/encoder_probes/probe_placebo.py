@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import pickle
+import sys
 from collections import Counter
 from pathlib import Path
 
-from c_common import ABILITY_PREFIXES, subtypes
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from _domain.card import Card, Line, subtypes  # noqa: E402
+from c_common import ABILITY_PREFIXES  # noqa: E402
+
+from price_predictor.domain.card_text import ConvertedCardText  # noqa: E402
 
 
 def subtype_frequencies(cards_path: Path, cache: Path) -> Counter:
@@ -17,13 +22,9 @@ def subtype_frequencies(cards_path: Path, cache: Path) -> Counter:
             return pickle.load(f)
     freq: Counter = Counter()
     for path in cards_path.rglob("*.txt"):
-        with open(path, encoding="utf-8", errors="replace") as f:
-            for line in f:
-                if not line.startswith("types:"):
-                    continue
-                words = line[6:].split()
-                if "creature" not in words:
-                    continue
+        for types in Card(ConvertedCardText.from_file(path)).values("types"):
+            words = types.split()
+            if "creature" in words:
                 freq.update(subtypes(words))
     with open(cache, "wb") as f:
         pickle.dump(freq, f)
@@ -101,7 +102,7 @@ def _swapped_types_line(line: str, freq: Counter) -> str | None:
     corpus-frequency-matched other subtype; None when the line cannot take one."""
     if not line.startswith("types:"):
         return None
-    words = line[6:].split()
+    words = Line.parse(line).value.split()
     if "creature" not in words:
         return None
     subs = subtypes(words)

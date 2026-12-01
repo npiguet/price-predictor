@@ -18,24 +18,20 @@ from __future__ import annotations
 
 import functools
 import re
+import sys
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Sequence
 
 import numpy as np
 import pandas as pd
 
-from price_predictor.domain.value_objects import mana_cost_symbols
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from _domain.card import Card, Line, subtypes  # noqa: E402
+
+from price_predictor.domain.value_objects import mana_cost_symbols  # noqa: E402
 
 ABILITY_PREFIXES = ("static:", "spell[", "activated[", "triggered", "replacement")
-
-TYPE_WORDS = frozenset({
-    "artifact", "battle", "conspiracy", "creature", "dungeon", "emblem",
-    "enchantment", "instant", "kindred", "land", "phenomenon", "plane",
-    "planeswalker", "scheme", "sorcery", "tribal", "vanguard",
-})
-SUPERTYPE_WORDS = frozenset({
-    "basic", "elite", "host", "legendary", "ongoing", "snow", "world",
-})
 
 # The sixteen keywords the battery substitutes, and the card-table flag of each.
 KEYWORD_FLAGS = {
@@ -111,17 +107,19 @@ def replace_in_line(text: str, index: int, new_line: str) -> str:
     return "\n".join(ls)
 
 
+def _static_slot(ls: Sequence[str]) -> int:
+    """Where a new static line goes: after the last static, else after the
+    statline, types or mana cost line, else at the end."""
+    st = [i for i, ln in enumerate(ls) if ln.startswith("static:")]
+    if st:
+        return st[-1] + 1
+    found = (find_line(ls, pref) for pref in ("power toughness:", "types:", "mana cost:"))
+    return next((i + 1 for i in found if i >= 0), len(ls))
+
+
 def _insert_slot(ls: Sequence[str], new_line: str) -> int:
     """Canonical insertion index for ``new_line``: statics stay in field order."""
-    if new_line.startswith("static:"):
-        st = [i for i, ln in enumerate(ls) if ln.startswith("static:")]
-        if st:
-            return st[-1] + 1
-        for pref in ("power toughness:", "types:", "mana cost:"):
-            i = find_line(ls, pref)
-            if i >= 0:
-                return i + 1
-    return len(ls)
+    return _static_slot(ls) if new_line.startswith("static:") else len(ls)
 
 
 def add_line(text: str, new_line: str) -> str:
@@ -136,8 +134,13 @@ def drop_line(text: str, index: int) -> str:
     return "\n".join(ls)
 
 
-def subtypes(type_words: Sequence[str]) -> list[str]:
-    return [w for w in type_words if w not in TYPE_WORDS and w not in SUPERTYPE_WORDS]
+def type_words(types_line: str) -> list[str]:
+    """The words of a ``types:`` line."""
+    return Line.parse(types_line).value.split()
+
+
+def _one_tribe(subs: list[str]) -> bool:
+    return len(subs) == 1 and subs[0] in TRIBES
 
 
 def sole_tribe(text: str) -> tuple[int, str] | None:
@@ -146,9 +149,9 @@ def sole_tribe(text: str) -> tuple[int, str] | None:
     for i, ln in enumerate(lines(text)):
         if not ln.startswith("types:"):
             continue
-        words = ln[6:].split()
+        words = type_words(ln)
         subs = subtypes(words)
-        if "creature" in words and len(subs) == 1 and subs[0] in TRIBES:
+        if "creature" in words and _one_tribe(subs):
             return i, subs[0]
         return None
     return None
@@ -201,6 +204,15 @@ class CardCorpus:
             kw_count=pd.to_numeric(frame["kw_count"], errors="coerce").fillna(0).to_numpy(),
             cost=[get_field(t, "mana cost:") or "" for t in text],
         )
+
+    @functools.cached_property
+    def cards(self) -> list[Card]:
+        return [Card.of(t) for t in self.text]
+
+    @functools.cached_property
+    def is_spell(self) -> np.ndarray:
+        """Instants and sorceries."""
+        return np.array([c.is_instant or c.is_sorcery for c in self.cards])
 
     @functools.cached_property
     def n_abilities(self) -> np.ndarray:

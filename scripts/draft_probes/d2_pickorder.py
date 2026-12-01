@@ -58,6 +58,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from _domain.card import Card
+from _domain.card_features import card_features
 from _lib.corpora import card_column
 from _lib.csvio import write_csv
 from _lib.jsonio import write_json
@@ -77,7 +79,6 @@ from draft_probes.probe_lib import (
     iter_runners,
     replay_fidelity,
 )
-from scorer_probes.probe_lib import card_features
 
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
@@ -195,7 +196,7 @@ def card_meta(args, cards, table: CardTable, colour_of: ColourResolver) -> dict[
         h = hints.get(name, {})
         meta[name] = {
             "colours": sorted(colour_of(name)),
-            "category": card_category(card_features(text.text) if text else {}),
+            "category": card_category(card_features(Card(text)) if text else {}),
             "human_value": h.get("human_value"),
             "ai_remove_deck": h.get("ai_remove_deck"),
             "v_swap": v_swap.get(name),

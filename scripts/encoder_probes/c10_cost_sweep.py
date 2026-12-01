@@ -196,8 +196,7 @@ class ActivatedAbilities:
 
 
 def _cost_classes(C: cc.CardCorpus) -> dict[str, np.ndarray]:
-    types = [cc.get_field(s, "types:") or "" for s in C.text]
-    is_spell = np.array([("instant" in t or "sorcery" in t) for t in types])
+    is_spell = C.is_spell
     has_cost = np.array([p is not None for p in C.parsed_cost])
     return {
         "vanilla creature": has_cost & C.is_creature & (C.n_abilities == 0),

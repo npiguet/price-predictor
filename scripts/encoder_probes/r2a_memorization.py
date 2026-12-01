@@ -28,6 +28,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
+from _domain.card import Card  # noqa: E402
 from _lib.jsonio import write_json  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
 from probe_lib import r_squared as wr2  # noqa: E402
@@ -155,11 +156,10 @@ def run(args: argparse.Namespace) -> None:
     member_names = {n for c in classes for n in c["names"]}
 
     def card_stats(text: str) -> dict:
-        lines = cc.lines(text)
-        types = next((ln for ln in lines if ln.startswith("types:")), "")
-        return {"n_lines": len(lines), "n_ability_lines": len(cc.ability_lines(text)),
-                "is_creature": "creature" in types, "is_land": "land" in types,
-                "is_instant_sorcery": ("instant" in types or "sorcery" in types)}
+        card = Card.of(text)
+        return {"n_lines": len(cc.lines(text)), "n_ability_lines": len(cc.ability_lines(text)),
+                "is_creature": card.is_creature, "is_land": card.is_land,
+                "is_instant_sorcery": card.is_instant or card.is_sorcery}
 
     stats = pd.DataFrame([card_stats(t) for t in join["text"]])
     stats.insert(0, "mv", pl.num(join, "mv"))

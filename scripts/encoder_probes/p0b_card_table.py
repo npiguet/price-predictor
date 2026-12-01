@@ -24,8 +24,10 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import probe_lib as pl  # noqa: E402
+from _domain.card import Card  # noqa: E402
 from _lib.probe_run import add_out_dir_argument, run_probe  # noqa: E402
 
+from price_predictor.domain.card_text import ConvertedCardText  # noqa: E402
 from price_predictor.domain.value_objects import ManaCost, mana_cost_symbols  # noqa: E402
 
 OUT_NAME = "card_table.pkl"
@@ -133,82 +135,78 @@ LINE_PHRASE_RE = {k: [re.compile(p) for p in v] for k, v in LINE_PHRASES.items()
 BIG_TRIBES = ("dragon", "angel", "demon", "sphinx", "hydra", "giant", "wurm", "titan")
 
 
-def parse_card(text: str) -> dict:
-    t = text.lower()
-    lines = [ln.rstrip() for ln in t.splitlines() if ln.strip()]
-    fields = {}
-    body_lines = []
-    for ln in lines:
-        if ":" not in ln:
-            body_lines.append(ln)
-            continue
-        head, val = ln.split(":", 1)
-        head = head.strip()
-        val = val.strip()
-        base = head.split("[")[0]
-        fields.setdefault(base, []).append(val)
-        if base not in ("name", "mana cost", "types", "power toughness"):
-            body_lines.append(val)
+TYPE_FLAGS = ("creature", "land", "instant", "sorcery", "artifact", "enchantment",
+              "planeswalker", "aura", "equipment", "vehicle", "legendary", "basic")
+# The lines that say what a card is rather than what it does.
+STAT_KEYS = ("name", "mana cost", "types", "power toughness")
+ABILITY_KEYS = ("spell", "triggered", "activated", "static")
+_LEADING_NUMBER = re.compile(r"^-?\d+")
 
-    types = (fields.get("types", [""])[0]).split()
-    cost_line = fields.get("mana cost", [None])[0]
-    f = parse_cost(cost_line)
-    f["has_cost_line"] = int(cost_line is not None)
 
-    pt = fields.get("power toughness", [None])[0]
-    power = tough = np.nan
-    if pt and "/" in pt:
-        p, tt = pt.split("/", 1)
-        def num(s):
-            s = s.strip()
-            m = re.match(r"^-?\d+", s)
-            return float(m.group(0)) if m else 0.0
-        power, tough = num(p), num(tt)
+def _leading_number(value: str) -> float:
+    """A power or toughness's leading integer (``1+*`` reads 1), else 0."""
+    m = _LEADING_NUMBER.match(value.strip())
+    return float(m.group(0)) if m else 0.0
 
-    statics = " ".join(fields.get("static", []))
-    body = " ".join(body_lines)
-    full = " ".join(lines)
 
-    is_creature = "creature" in types
-    f.update(
-        n_types=len(types),
-        is_creature=int(is_creature),
-        is_land=int("land" in types),
-        is_instant=int("instant" in types),
-        is_sorcery=int("sorcery" in types),
-        is_artifact=int("artifact" in types),
-        is_enchantment=int("enchantment" in types),
-        is_planeswalker=int("planeswalker" in types),
-        is_aura=int("aura" in types),
-        is_equipment=int("equipment" in types),
-        is_vehicle=int("vehicle" in types),
-        is_legendary=int("legendary" in types),
-        is_basic=int("basic" in types),
-        power=power, toughness=tough,
-        big_tribe=int(any(tr in types for tr in BIG_TRIBES)),
-        n_lines=len(lines),
-        n_body_lines=len(body_lines),
-        n_words=len(full.split()),
-        n_body_words=len(body.split()),
-        n_abilities=len(fields.get("spell", [])) + len(fields.get("triggered", []))
-                    + len(fields.get("activated", [])) + len(fields.get("static", [])),
-    )
-    # keyword flags: match in static lines (the keyword as the card's own
-    # ability) plus an anywhere-in-text version (catches grants and conditionals)
+def statline(card: Card) -> tuple[float, float]:
+    """``(power, toughness)`` by leading integer; NaN without a P/T."""
+    if not card.pt or "/" not in card.pt:
+        return np.nan, np.nan
+    power, tough = card.pt.split("/", 1)
+    return _leading_number(power), _leading_number(tough)
+
+
+def type_columns(card: Card) -> dict:
+    """The type-class flags, the type-word count and the big-tribe flag."""
+    return dict(n_types=len(card.type_words),
+                **{f"is_{t}": int(card.has_type(t)) for t in TYPE_FLAGS},
+                big_tribe=int(any(card.has_type(tr) for tr in BIG_TRIBES)))
+
+
+def shape_columns(card: Card) -> dict:
+    """The text-shape counts: lines, words, ability lines."""
+    body_lines = [e.value for e in card.entries if e.key not in STAT_KEYS]
+    return dict(n_lines=len(card.lines), n_body_lines=len(body_lines),
+                n_words=len(" ".join(card.lines).split()),
+                n_body_words=len(" ".join(body_lines).split()),
+                n_abilities=sum(len(card.values(k)) for k in ABILITY_KEYS))
+
+
+def phrase_columns(card: Card) -> dict:
+    """The keyword flags (on the card's own static lines, and anywhere in its
+    text), the combat-keyword count and the phrase flags."""
+    statics = " ".join(card.statics)
+    full = " ".join(card.lines)
+    unnamed = "\n".join(ln for ln in card.lines if not ln.startswith("name:"))
+    f = {}
     for k, col in KW_COL.items():
         f[col] = int(k in statics)
         f[col + "_anywhere"] = int(k in full)
     f["kw_count"] = sum(1 for k in COMBAT_KW if k in statics)
-    for col, pats in PHRASE_RE.items():
-        f[col] = int(any(p.search(full) for p in pats))
-    unnamed = "\n".join(ln for ln in lines if not ln.startswith("name:"))
-    for col, pats in LINE_PHRASE_RE.items():
-        f[col] = int(any(p.search(unnamed) for p in pats))
-    # colors
-    f["n_colors"] = sum(1 for c in "wubrg" if f[f"pip_{c}"] > 0)
-    f["pips_total"] = sum(f[f"pip_{c}"] for c in "wubrg")
-    f["is_gold"] = int(f["n_colors"] >= 2)
-    f["is_colorless_cost"] = int(f["n_colors"] == 0)
+    f.update({col: int(any(p.search(full) for p in pats)) for col, pats in PHRASE_RE.items()})
+    f.update({col: int(any(p.search(unnamed) for p in pats))
+              for col, pats in LINE_PHRASE_RE.items()})
+    return f
+
+
+def colour_columns(f: dict) -> dict:
+    """The colour counts of a row's cost columns."""
+    n_colors = sum(1 for c in "wubrg" if f[f"pip_{c}"] > 0)
+    return dict(n_colors=n_colors, pips_total=sum(f[f"pip_{c}"] for c in "wubrg"),
+                is_gold=int(n_colors >= 2), is_colorless_cost=int(n_colors == 0))
+
+
+def parse_card(card: Card) -> dict:
+    """The card's row of the card table."""
+    cost_line = card.field("mana cost")
+    f = parse_cost(cost_line)
+    f["has_cost_line"] = int(cost_line is not None)
+    f.update(type_columns(card))
+    f["power"], f["toughness"] = statline(card)
+    f.update(shape_columns(card))
+    f.update(phrase_columns(card))
+    f.update(colour_columns(f))
     return f
 
 
@@ -220,26 +218,39 @@ def main() -> int | None:
     return run_probe(args, lambda: run(args), __file__)
 
 
+def card_rows(labels: pd.DataFrame, cards_path: Path) -> list[dict | None]:
+    """Each labelled card's row, None for a card without converted text.
+
+    The join table's own name index, not ConvertedCardLocator, whose prefix
+    search mis-joins a handful of names (see probe_lib).
+    """
+    exact, aggressive = pl.build_name_index(cards_path)
+    paths = [pl.resolve_card_file(name, exact, aggressive)[0] for name in labels["card_name"]]
+    return [None if p is None else parse_card(Card(ConvertedCardText.from_file(p)))
+            for p in paths]
+
+
+def feature_frame(rows: list[dict | None], index: pd.Index) -> pd.DataFrame:
+    """The rows as columns in sorted order, NaN where a row lacks one."""
+    keys = sorted({k for r in rows if r for k in r})
+    return pd.DataFrame([{k: (r.get(k, np.nan) if r else np.nan) for k in keys} for r in rows],
+                        index=index)
+
+
+def print_prevalence(df: pd.DataFrame) -> None:
+    """The share of found cards carrying each flag."""
+    flags = [c for c in df.columns
+             if c.startswith(("kw_", "ph_", "is_")) and not c.endswith("_anywhere")]
+    prev = df.loc[df.found, flags].mean().sort_values(ascending=False)
+    print("\nflag prevalence (found cards, n=%d):" % df.found.sum())
+    print(prev.to_string())
+
+
 def run(args: argparse.Namespace) -> None:
     labels = pd.read_csv(args.win_rates, sep=";", dtype={"card_name": str})
-    # The join table's own name index, not ConvertedCardLocator, whose
-    # prefix search mis-joins a handful of names (see probe_lib).
-    exact, aggressive = pl.build_name_index(args.cards_path)
-    rows = []
-    miss = 0
-    for name in labels["card_name"]:
-        p, _ = pl.resolve_card_file(name, exact, aggressive)
-        if p is None:
-            miss += 1
-            rows.append(None)
-            continue
-        rows.append(parse_card(p.read_text(encoding="utf-8", errors="replace")))
-    keys = sorted({k for r in rows if r for k in r})
-    feat = pd.DataFrame(
-        [{k: (r.get(k, np.nan) if r else np.nan) for k in keys} for r in rows],
-        index=labels.index,
-    )
-    df = pd.concat([labels, feat], axis=1)
+    rows = card_rows(labels, args.cards_path)
+    miss = sum(r is None for r in rows)
+    df = pd.concat([labels, feature_frame(rows, labels.index)], axis=1)
     df["found"] = [r is not None for r in rows]
     df["n_in_deck"] = df["wins_when_in_deck"] + df["losses_when_in_deck"]
     df["n_played"] = df["wins_when_played"] + df["losses_when_played"]
@@ -247,12 +258,7 @@ def run(args: argparse.Namespace) -> None:
     out = args.out_dir / OUT_NAME
     df.to_pickle(out)
     print("wrote", out)
-    # prevalence sanity check
-    flags = [c for c in df.columns
-             if c.startswith(("kw_", "ph_", "is_")) and not c.endswith("_anywhere")]
-    prev = df.loc[df.found, flags].mean().sort_values(ascending=False)
-    print("\nflag prevalence (found cards, n=%d):" % df.found.sum())
-    print(prev.to_string())
+    print_prevalence(df)
 
 
 if __name__ == "__main__":

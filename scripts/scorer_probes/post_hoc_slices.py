@@ -23,6 +23,8 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from _domain.card import Card
+from _domain.card_features import card_classes
 from _lib.jsonio import write_json
 from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import ols
@@ -93,13 +95,7 @@ def sec_decks(args: argparse.Namespace):
     def is_nonbasic_land(name):
         if name not in typecache:
             t = loc.load_text(name)
-            types = ""
-            if t is not None:
-                for ln in t.text.splitlines():
-                    if ln.startswith("types:"):
-                        types = ln
-                        break
-            typecache[name] = "land" in types
+            typecache[name] = t is not None and Card(t).is_land
         return typecache[name]
 
     for path in [args.decks_gen4_512, args.decks_gen4_256, args.decks_gen5]:
@@ -143,7 +139,7 @@ def sec_t2class(args: argparse.Namespace):
     df = pd.read_csv(args.card_values)
     df = df[df.v_swap.notna()].copy()
     loc = pl.ConvertedCardLocator(args.cards_path)
-    classes = pd.DataFrame([pl.card_classes(t.text if (t := loc.load_text(name)) else "")
+    classes = pd.DataFrame([card_classes(Card(t) if (t := loc.load_text(name)) else Card.of(""))
                             for name in df.name], index=df.index)
     df = pd.concat([df, classes], axis=1)
     base = df[df.det_is_land == 0]

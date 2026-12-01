@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import argparse
 import random
-import re
 from collections import Counter
 from collections.abc import Callable, Hashable, Iterable, Iterator
 from dataclasses import dataclass
@@ -24,6 +23,8 @@ from typing import Any
 
 import numpy as np
 import torch
+from _domain.card import Card
+from _domain.card_features import card_features
 from _lib import corpora
 
 from price_predictor.domain.value_objects import WUBRG
@@ -341,94 +342,6 @@ def sample_match_decks(files: Iterable[Path], cap: int | Callable[[Hashable], in
                 yield out
 
 
-_CLASS_TRICK = re.compile(r"gets? \+\d+/\+\d+ until end of turn")
-_CLASS_TOKENS = re.compile(r"create.{0,60}token")
-
-
-def card_classes(text: str) -> dict:
-    """The card classes the T2 card-value slices cut on, from converted card
-    text ("" for a card without one)."""
-    txt = text.lower()
-    types = re.search(r"types:.*", txt)
-    types = types.group(0) if types else ""
-    cost = re.search(r"mana cost:.*", txt)
-    cost = cost.group(0) if cost else ""
-    return {
-        "is_trick": bool("instant" in types and _CLASS_TRICK.search(txt)),
-        "is_counter": "counter target" in txt and "spell" in txt,
-        "is_pw": "planeswalker" in types,
-        "is_vehicle": "vehicle" in types,
-        "makes_tokens": bool(_CLASS_TOKENS.search(txt)),
-        "x_cost": "{x}" in cost,
-        "hyb": "/" in cost,
-        "tok_len": len(txt.split()),
-    }
-
-EVASION_KEYWORDS = ("flying", "menace", "fear", "intimidate", "shadow",
-                    "horsemanship", "skulk", "unblockable", "can't be blocked")
-COMBAT_KEYWORDS = ("first strike", "double strike", "deathtouch", "lifelink",
-                   "trample", "vigilance", "haste", "reach")
-REMOVAL_PATTERNS = ("destroy target creature", "exile target creature",
-                    "destroy target attacking", "destroy target blocking",
-                    "damage to any target", "damage to target creature",
-                    "gets -", "fights target", "deals damage equal to its power to target",
-                    "exile target permanent", "destroy target permanent",
-                    "tap target creature", "pacifism")
-
-
-def card_features(text: str) -> dict:
-    """Heuristic per-card features from converted card text (lowercase)."""
-    t = text.lower()
-    lines = t.splitlines()
-
-    def line_val(prefix):
-        for ln in lines:
-            if ln.startswith(prefix):
-                return ln.split(":", 1)[1].strip()
-        return None
-
-    type_line = line_val("types") or ""
-    types = type_line.split()
-    pt = line_val("power toughness")
-    power = tough = None
-    if pt and "/" in pt:
-        p, tt = pt.split("/", 1)
-        try:
-            power = float(p)
-        except ValueError:
-            power = 0.0
-        try:
-            tough = float(tt)
-        except ValueError:
-            tough = 0.0
-
-    statics = " ".join(ln.split(":", 1)[1] for ln in lines if ln.startswith("static:"))
-    body = " ".join(ln for ln in lines if not ln.startswith(("name:", "mana cost:", "types:")))
-
-    is_creature = "creature" in types
-    return {
-        "type_line": type_line,
-        "is_creature": is_creature,
-        "is_land": "land" in types,
-        "is_instant": "instant" in types,
-        "is_sorcery": "sorcery" in types,
-        "is_artifact": "artifact" in types,
-        "is_enchantment": "enchantment" in types,
-        "is_planeswalker": "planeswalker" in types,
-        "is_aura": "aura" in types,
-        "is_equipment": "equipment" in types,
-        "power": power,
-        "toughness": tough,
-        "has_evasion": is_creature and any(k in statics or k in body for k in EVASION_KEYWORDS),
-        "has_flying": is_creature and "flying" in statics,
-        "combat_kw_count": sum(1 for k in COMBAT_KEYWORDS if k in statics) if is_creature else 0,
-        "is_removal": (not is_creature) and any(p in body for p in REMOVAL_PATTERNS),
-        "draws_cards": "draw" in body and "card" in body,
-        "vanilla": is_creature and not statics.strip()
-                   and not any(ln.startswith(("spell", "triggered", "activated")) for ln in lines),
-    }
-
-
 def load_win_rates(path: Path) -> dict[str, dict]:
     """cards-win-rates.txt -> name -> label dict (None for empty cells)."""
     return corpora.load_win_rates(path)
@@ -488,9 +401,10 @@ class CardBook:
         text = self.probe.locator.load_text(name)
         if text is None:
             return None
+        card = Card(text, emb)
         d = emb[-FC:]
-        mana_cost = text.mana_cost_line()
-        feats = card_features(text.text)
+        mana_cost = card.cost_text
+        feats = card_features(card)
         q = (self.wr.get(name) or {}).get("shrunk_score_play")
         color_slots = d[layout.COLOR_PIPS] if self.colors_from == "pips" else d[layout.COLOR_FLAGS]
         threshold = 0.0 if self.colors_from == "pips" else 0.5
@@ -513,9 +427,7 @@ class CardBook:
             # split / adventure / transform / meld: the converted text marks the
             # second face with a bare 'ALTERNATE' line ('alternate cost:' is a
             # different thing -- madness and friends -- and must not match).
-            "is_multiface": " // " in name or any(
-                ln.strip() == "ALTERNATE" for ln in text.text.splitlines()
-            ),
+            "is_multiface": " // " in name or card.has_second_face,
             "type_line": feats["type_line"],
             "mana_cost": (mana_cost or "").lower(),
             "q": q,

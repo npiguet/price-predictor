@@ -31,6 +31,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
+from _domain.card import Card  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
 from _lib.stats import Resample, bootstrap_ci, match_without_replacement  # noqa: E402
 
@@ -71,8 +72,7 @@ def run(args: argparse.Namespace) -> None:
 
     singles, multi, nonfly = [], [], []
     for i, lines in lines_by_idx.items():
-        types = next((ln for ln in lines if ln.startswith("types:")), "")
-        if "creature" not in types:
+        if not Card.of(join["text"][i]).is_creature:
             continue
         ab = [ln for ln in lines if ln.startswith(cc.ABILITY_PREFIXES)]
         has_fly = any(ln.strip() == FLY_LINE for ln in ab)

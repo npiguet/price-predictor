@@ -48,8 +48,7 @@ def run(args: argparse.Namespace) -> None:
     paths = pl.EncoderPaths.from_args(args)
     C = cc.CardCorpus.of(pl.load_frame(paths, text=True))
     is_crea, parsed = C.is_creature, C.parsed_cost
-    types = [cc.get_field(s, "types:") or "" for s in C.text]
-    is_spell = np.array([("instant" in t or "sorcery" in t) for t in types])
+    is_spell = C.is_spell
     single_pip = np.array([
         p is not None and p[1].count("{") == 1 and 2 <= p[0] <= 6
         for p in parsed])

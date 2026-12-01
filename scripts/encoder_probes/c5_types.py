@@ -41,7 +41,7 @@ class TypeSwap:
 
 def _swap_tribe(text: str, found: tuple[int, str], new: str) -> str:
     i, old = found
-    words = cc.lines(text)[i][6:].split()
+    words = cc.type_words(cc.lines(text)[i])
     return cc.replace_in_line(text, i,
                               "types: " + " ".join(new if w == old else w for w in words))
 
@@ -122,7 +122,7 @@ def _swapped_types(text: str, edit: bool, swap: TypeSwap) -> str:
     if not edit:
         return text
     i = cc.find_line(cc.lines(text), "types:")
-    words = cc.lines(text)[i][6:].split()
+    words = cc.type_words(cc.lines(text)[i])
     if swap.old == "creature" and swap.new == "artifact creature":
         new_words = ["artifact"] + words
     else:
