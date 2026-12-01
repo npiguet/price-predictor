@@ -5,10 +5,10 @@ each deck is sliced by, and the drop of cards with no converted text.
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field
 from typing import Iterable
 
+from price_predictor.domain.value_objects import cost_colours
 from sealed.application.encoder_training_common import _log
 from sealed.domain.encoder_model import COLOR_ORDER
 from sealed.domain.match import Side
@@ -55,28 +55,6 @@ class CardCounters:
 
 
 # ── Color extraction helper (FR-010b, Decision D-16) ────────────────────
-
-_MANA_SYMBOL_PATTERN = re.compile(r"\{[^}]+\}")
-_COLOR_LETTERS: frozenset[str] = frozenset(COLOR_ORDER)
-
-
-def _colors_from_mana_cost(line: str | None) -> set[str]:
-    """Return the WUBRG colors present in a converted ``mana cost:`` line.
-
-    Hybrid (``{W/U}``), Phyrexian (``{W/P}``), and mono-hybrid (``{2/W}``)
-    symbols all contribute their color letter. Generic (``{2}``),
-    colorless (``{C}``), and `X` (``{X}``) contribute nothing. Cards with
-    no ``mana cost:`` line (``line is None``) contribute no colors.
-    """
-    if not line:
-        return set()
-    colors: set[str] = set()
-    for symbol in _MANA_SYMBOL_PATTERN.findall(line):
-        for ch in symbol.upper():
-            if ch in _COLOR_LETTERS:
-                colors.add(ch)
-    return colors
-
 
 # ── Aggregation (FR-010: primary + @play + per-color counters) ─────────
 
@@ -185,7 +163,7 @@ def _aggregate(
             return cached
         converted = locator.load_text(name)
         cost_line = converted.mana_cost_line() if converted is not None else None
-        result = frozenset(_COLOR_INDEX[c] for c in _colors_from_mana_cost(cost_line))
+        result = frozenset(_COLOR_INDEX[c] for c in cost_colours(cost_line))
         color_cache[name] = result
         return result
 

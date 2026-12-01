@@ -7,12 +7,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-import pytest
-
 from sealed.application.encoder_counters import (
     CardCounters,
     _aggregate,
-    _colors_from_mana_cost,
     _drop_missing_cards,
 )
 from sealed.domain.encoder_model import COLOR_ORDER
@@ -186,31 +183,6 @@ class TestAggregate:
         c = counters["Mystery Card"]
         assert c.wins_when_played == 1
         assert all(v == 0 for v in c.wins_when_in_deck_with)
-
-
-# ── Color extraction ─────────────────────────────────────────────────
-
-
-class TestColorsFromManaCost:
-    @pytest.mark.parametrize(
-        "line,expected",
-        [
-            ("{R}", {"R"}),
-            ("{1}{G}", {"G"}),
-            ("{2}{U}{U}", {"U"}),
-            ("{W/U}", {"W", "U"}),         # hybrid
-            ("{W/P}", {"W"}),               # Phyrexian
-            ("{2/W}", {"W"}),               # mono-hybrid
-            ("{2}", set()),
-            ("{C}", set()),
-            ("{X}", set()),
-            ("{2}{R}{G}", {"R", "G"}),
-            ("", set()),
-            (None, set()),
-        ],
-    )
-    def test_dispatches_correctly(self, line, expected):
-        assert _colors_from_mana_cost(line) == expected
 
 
 # ── Missing-card handling (report-but-don't-block) ───────────────────

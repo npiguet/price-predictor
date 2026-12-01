@@ -2,7 +2,7 @@
 
 import pytest
 
-from price_predictor.domain.value_objects import ManaCost
+from price_predictor.domain.value_objects import ManaCost, cost_colours, mana_cost_symbols
 
 
 class TestManaCostParse:
@@ -152,3 +152,42 @@ class TestSlashedAndCompactShards:
     def test_a_hybrid_marks_its_colours_present_without_counting_them(self):
         mc = ManaCost.parse("W/U W/U")
         assert (mc.w, mc.u, mc.total_mana_value) == (1, 1, 2.0)
+
+
+class TestBraceNotation:
+    """``ManaCost.parse_braces`` and ``cost_colours`` read the converted cards'
+    ``mana cost:`` value. Pinned rows from the equivalence table over every
+    mana-cost line of a converted tree (scripts review B4)."""
+
+    @pytest.mark.parametrize(("cost", "colours"), [
+        ("{R}", "R"),
+        ("{1}{G}", "G"),
+        ("{2}{U}{U}", "U"),
+        ("{W/U}", "WU"),                          # hybrid: each colour
+        ("{2}{W/B}{U}", "WUB"),                   # hybrid beside a coloured pip
+        ("{W/P}", "W"),                           # Phyrexian
+        ("{W}{U}{B/P}{R}{G}", "WUBRG"),
+        ("{2/W}", "W"),                           # two-generic hybrid
+        ("{1}{G}{G/W/P}{W}", "WG"),               # hybrid Phyrexian
+        ("{C/W}{C/U}{C/B}{C/R}{C/G}", "WUBRG"),   # colourless hybrid
+        ("{X}{G/U}{G/U}", "UG"),
+        ("{2}", ""), ("{C}", ""), ("{S}", ""), ("{X}", ""), ("{0}", ""),
+        ("", ""), (None, ""),
+    ])
+    def test_cost_colours(self, cost, colours):
+        assert cost_colours(cost) == frozenset(colours)
+
+    @pytest.mark.parametrize(("cost", "value"), [
+        ("{2}{R}{R}", 4), ("{X}{R}", 1), ("{2/W}{2/W}{2/W}", 6), ("{1}{2/U}{2/R}", 5),
+        ("{2}{W/U}", 3), ("{1}{B/P}{B/P}", 3), ("{2}{R}{R/G/P}{G}", 5),
+        ("{C/W}{C/U}{C/B}{C/R}{C/G}", 5), ("{S}", 1), ("{C}", 1), ("{10}", 10),
+    ])
+    def test_mana_value(self, cost, value):
+        assert ManaCost.parse_braces(cost).total_mana_value == value
+
+    def test_no_cost_is_none(self):
+        assert ManaCost.parse_braces("") is None
+        assert ManaCost.parse_braces(None) is None
+
+    def test_symbols_in_order(self):
+        assert mana_cost_symbols("{2}{W/U}{X}") == ["2", "W/U", "X"]

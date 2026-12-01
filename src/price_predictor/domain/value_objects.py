@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 from price_predictor.domain.card_taxonomy import VALID_RARITIES
@@ -204,3 +205,35 @@ class ManaCost:
             has_hybrid=tally.has_hybrid,
             has_phyrexian=tally.has_phyrexian,
         )
+
+    @staticmethod
+    def parse_braces(cost: str | None) -> ManaCost | None:
+        """Parse a mana cost in the converted cards' brace notation
+        (``{2}{W/U}{W/P}``); None for an empty one."""
+        return ManaCost.parse(" ".join(mana_cost_symbols(cost or "")))
+
+    @property
+    def colours(self) -> frozenset[str]:
+        """The cost's colours: every colour one of its symbols has."""
+        return frozenset(c for c in WUBRG if getattr(self, c.lower()) > 0)
+
+
+_MANA_SYMBOL_RE = re.compile(r"\{([^}]+)\}")
+
+
+def mana_cost_symbols(cost: str) -> list[str]:
+    """The symbols of a brace-notation mana cost, in order:
+    ``{2}{W/U}`` -> ``["2", "W/U"]``."""
+    return _MANA_SYMBOL_RE.findall(cost)
+
+
+def cost_colours(cost: str | None) -> frozenset[str]:
+    """The colours of a brace-notation mana cost (CR 105.2, 202.2).
+
+    A coloured symbol gives its colour, a hybrid or Phyrexian symbol each of
+    its colours (``{W/U}`` white and blue, ``{2/W}``, ``{W/P}`` and ``{C/W}``
+    white); generic, ``{C}``, ``{S}`` and ``{X}`` give none. Empty for a card
+    without a mana cost.
+    """
+    mana = ManaCost.parse_braces(cost)
+    return mana.colours if mana is not None else frozenset()

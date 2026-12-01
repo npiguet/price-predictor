@@ -10,7 +10,7 @@ from typing import NamedTuple
 from price_predictor.domain.card_taxonomy import KNOWN_CARD_TYPES, KNOWN_SUPERTYPES
 from price_predictor.domain.card_text import ConvertedCardText
 from price_predictor.domain.entities import Card
-from price_predictor.domain.value_objects import WUBRG, ManaCost
+from price_predictor.domain.value_objects import WUBRG, ManaCost, mana_cost_symbols
 
 logger = logging.getLogger(__name__)
 
@@ -33,8 +33,7 @@ def convert_mana_cost(raw: str) -> str:
 
     E.g. ``{2}{U}{U}`` becomes ``2 U U``.
     """
-    shards = MANA_BRACE_RE.findall(raw)
-    return " ".join(shards)
+    return " ".join(mana_cost_symbols(raw))
 
 
 def _classify_types(types_str: str) -> tuple[list[str], list[str], list[str]]:
