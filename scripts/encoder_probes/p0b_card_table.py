@@ -193,7 +193,8 @@ def phrase_columns(card: Card) -> dict:
 
 def class_columns(card: Card) -> dict:
     """The card classes ``_domain.Card`` names, for the probes that cut on them."""
-    return {"mana_rock": int(card.is_mana_rock), "vanilla": int(card.is_vanilla)}
+    return {"mana_rock": int(card.is_mana_rock), "vanilla": int(card.is_vanilla),
+            "combat_trick": int(card.is_combat_trick)}
 
 
 def colour_columns(f: dict) -> dict:

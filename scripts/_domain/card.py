@@ -223,6 +223,12 @@ class Card:
     def is_noncreature_nonland(self) -> bool:
         return not self.is_creature and not self.is_land
 
+    @property
+    def is_artifact_or_enchantment(self) -> bool:
+        """An artifact or enchantment (an equipment, an aura): a card that
+        can hold a creature down on its own."""
+        return self.is_artifact or self.is_enchantment
+
     @cached_property
     def is_vanilla(self) -> bool:
         """A vanilla creature in the MTG sense: no rules text, only its name,
@@ -235,12 +241,20 @@ class Card:
         """The kind of removal the card's text is, by the first rule it
         matches (sweeper, destroy/exile/steal, fight, damage, shrink, edict,
         lockdown; ``card_rules.REMOVAL_RULES``), None for no removal."""
-        return card_rules.removal_kind(self.body, self.is_artifact or self.is_enchantment)
+        return card_rules.removal_kind(self.body, self.is_artifact_or_enchantment)
 
     @property
     def is_removal(self) -> bool:
         """Removal of any kind, on any card (creatures included)."""
         return self.removal_kind is not None
+
+    @cached_property
+    def is_combat_trick(self) -> bool:
+        """A noncreature, nonland, non-planeswalker card that is no removal and
+        meets T8's combat-trick rules (``card_rules.trick_rule``)."""
+        return (self.is_noncreature_nonland and not self.is_planeswalker and not self.is_removal
+                and card_rules.trick_rule(self.body, self.is_instant,
+                                          self.is_artifact_or_enchantment))
 
     @cached_property
     def is_mana_rock(self) -> bool:

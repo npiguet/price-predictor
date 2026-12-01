@@ -41,7 +41,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _domain.card import Card
-from _domain.card_rules import TARGET
+from _domain.card_rules import PLUS_COUNTERS, TARGET, trick_rule
 from _lib.csvio import write_csv
 from _lib.probe_run import add_out_dir_argument, run_probe
 from scorer_probes import probe_lib as pl
@@ -83,10 +83,6 @@ DETAIL_TO_FAMILY = {
 }
 
 RETURN = r"return " + TARGET
-TRICK_GRANTS = (r"gets \+\d+/[+-]\d+|gains? (indestructible|hexproof|protection|flying|"
-                r"first strike|double strike|deathtouch|trample|lifelink|vigilance|menace)|"
-                r"gains? protection|can't be blocked|indestructible until|"
-                r"has (indestructible|hexproof|protection|flying|first strike|deathtouch|trample)")
 
 
 def classify(card: Card) -> str:
@@ -136,30 +132,27 @@ def _value(t: str) -> str | None:
     return None
 
 
+def _buff(card: Card) -> bool:
+    """A creature aura, an equipment, or +1/+1 counters put on a target."""
+    t = card.body
+    aura = card.has_type("aura") and "enchant creature" in t
+    return aura or card.has_type("equipment") or bool(PLUS_COUNTERS.search(t))
+
+
 def _non_removal(card: Card) -> str:
     t = card.body
-    is_instant = card.is_instant
-    aura = card.has_type("aura")
-    equip = card.has_type("equipment")
-    permanent = card.is_artifact or card.is_enchantment
-
     found = _interaction(t)
     if found:
         return found
-    counters = re.search(r"put .{0,40}\+1/\+1 counters? on " + TARGET, t)
-    if is_instant and (re.search(TRICK_GRANTS, t) or counters):
+    if trick_rule(t, card.is_instant, card.is_artifact_or_enchantment):
         return "combat trick"
-    if re.search(r"creatures you control (get \+\d|have )", t):
-        return "combat trick"                       # mass pump (Inspired Charge)
-    if not permanent and re.search(r"can't block this turn", t):
-        return "combat trick"                       # Falter-style evasion enabler
-    if (aura and "enchant creature" in t) or equip or counters:
+    if _buff(card):
         return "buff (aura/equipment)"              # any creature aura left is a buff
 
     found = _value(t)
     if found:
         return found
-    if is_instant and re.search(r"target creature", t):
+    if card.is_instant and re.search(r"target creature", t):
         return "combat trick"   # residual instants that target one creature
     return "other"
 

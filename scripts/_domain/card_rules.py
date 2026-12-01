@@ -74,3 +74,26 @@ REMOVAL_RULES = (
 def removal_kind(text: str, carrier: bool) -> str | None:
     """The first removal rule ``text`` matches, None when none does."""
     return next((kind for kind, rule in REMOVAL_RULES if rule(text, carrier)), None)
+
+
+TRICK_GRANTS = re.compile(
+    r"gets \+\d+/[+-]\d+|gains? (indestructible|hexproof|protection|flying|"
+    r"first strike|double strike|deathtouch|trample|lifelink|vigilance|menace)|"
+    r"gains? protection|can't be blocked|indestructible until|"
+    r"has (indestructible|hexproof|protection|flying|first strike|deathtouch|trample)")
+PLUS_COUNTERS = re.compile(r"put .{0,40}\+1/\+1 counters? on " + TARGET)
+MASS_PUMP = re.compile(r"creatures you control (get \+\d|have )")
+FALTER = re.compile(r"can't block this turn")
+
+
+def _instant_trick(text: str) -> bool:
+    return bool(TRICK_GRANTS.search(text) or PLUS_COUNTERS.search(text))
+
+
+def trick_rule(text: str, instant: bool, carrier: bool) -> bool:
+    """T8's combat-trick rules: an instant pumping, protecting or growing a
+    creature, a mass pump (Inspired Charge), or a non-artifact,
+    non-enchantment "can't block this turn" (Falter)."""
+    if instant and _instant_trick(text):
+        return True
+    return bool(MASS_PUMP.search(text) or (not carrier and FALTER.search(text)))

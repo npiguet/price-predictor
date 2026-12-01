@@ -58,9 +58,9 @@ def statline(txt: str) -> tuple[float, float]:
         return np.nan, np.nan
 
 
-def text_props(card: Card, instant: int) -> dict:
+def text_props(card: Card) -> dict:
     """The keyword and phrase flags, read anywhere in the text; removal is
-    ``Card.is_removal``, a trick an instant pumping a target creature."""
+    ``Card.is_removal``, a trick ``Card.is_combat_trick``."""
     txt = card.lower
     d = {"kw_" + kw.replace(" ", "_"): 1 if kw in txt else 0 for kw in KEYWORDS}
     d.update(
@@ -71,7 +71,7 @@ def text_props(card: Card, instant: int) -> dict:
         lifegain=1 if re.search(r"gain \d+ life|gains? \d+ life", txt) else 0,
         scry=1 if "scry" in txt else 0,
         mill=1 if "mill" in txt else 0,
-        trick=1 if (instant and re.search(r"target creature gets \+", txt)) else 0,
+        trick=int(card.is_combat_trick),
         aura=1 if "enchant creature" in txt else 0,
         equip=1 if "equip" in txt else 0,
     )
@@ -86,7 +86,7 @@ def props(card: Card) -> dict:
     d.update({col: int(card.has_type(word)) for col, word in TYPE_COLUMNS.items()})
     d["colorless"] = 1 if d["pips"] == 0 and not d["land"] else 0
     d["power"], d["tough"] = statline(txt)
-    d.update(text_props(card, d["instant"]))
+    d.update(text_props(card))
     d["nkw"] = sum(v for k, v in d.items() if k.startswith("kw_"))
     d["ntok"] = len(txt.split())
     return d
@@ -144,7 +144,7 @@ def print_groups(d: pd.DataFrame) -> None:
     grp((d.sorcery == 1) & (d.removal == 1), "sorcery removal")
     grp((d.creature == 0) & (d.removal == 1) & (d.land == 0), "noncreature removal (any)")
     grp(d.counter == 1, "counterspell")
-    grp(d.trick == 1, "combat trick (instant pump)")
+    grp(d.trick == 1, "combat trick")
     grp((d.creature == 0) & (d.draw == 1) & (d.land == 0), "noncreature card draw")
     grp((d.artifact == 1) & (d.creature == 0), "noncreature artifact")
     grp(d.colorless == 1, "colorless (nonland)")

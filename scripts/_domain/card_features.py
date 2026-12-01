@@ -16,7 +16,6 @@ EVASION_KEYWORDS = ("flying", "menace", "fear", "intimidate", "shadow",
 COMBAT_KEYWORDS = ("first strike", "double strike", "deathtouch", "lifelink",
                    "trample", "vigilance", "haste", "reach")
 
-_CLASS_TRICK = re.compile(r"gets? \+\d+/\+\d+ until end of turn")
 _CLASS_TOKENS = re.compile(r"create.{0,60}token")
 
 
@@ -76,7 +75,7 @@ def card_classes(card: Card) -> dict:
     txt = card.lower
     cost = card.cost_text or ""
     return {
-        "is_trick": bool(card.is_instant and _CLASS_TRICK.search(txt)),
+        "is_trick": card.is_combat_trick,
         "is_counter": "counter target" in txt and "spell" in txt,
         "is_pw": card.is_planeswalker,
         "is_vehicle": card.has_type("vehicle"),

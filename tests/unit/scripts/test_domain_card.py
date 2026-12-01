@@ -137,3 +137,17 @@ def test_removal_kind_is_the_first_removal_rule_matched():
     assert kind("static: enchanted creature can't attack or block.") is None
     assert kind("triggered: when CARDNAME enters, exile target creature.", "creature")
     assert not Card.of(GRIZZLY).is_removal
+
+
+def test_a_combat_trick_is_no_removal_and_meets_the_trick_rules():
+    def trick(body, types="instant"):
+        return Card.of(f"name: x\ntypes: {types}\n{body}").is_combat_trick
+
+    assert trick("spell[1]: target creature gets +3/+3 until end of turn.")
+    assert trick("spell[1]: target creature gains indestructible until end of turn.")
+    assert trick("spell[1]: creatures you control get +1/+0 until end of turn.", "sorcery")
+    assert trick("spell[1]: target creature can't block this turn.", "sorcery")
+    assert not trick("spell[1]: target creature can't block this turn.", "enchantment")
+    assert not trick("spell[1]: target creature gets +2/-2 until end of turn.")   # a shrink
+    assert not trick("spell[1]: target creature gains flying.", "sorcery")
+    assert not trick("static: creatures you control get +1/+1.", "creature")

@@ -149,7 +149,7 @@ def sec_t2class(args: argparse.Namespace):
         print(f"{label:34s} n={len(g):5d}  v_swap={g.v_swap.mean():+.3f}"
               f"  score_play={g.shrunk_score_play.mean():+.3f}  mv={g.mv.mean():.1f}")
 
-    grp(base.is_trick, "combat trick (pump instant)")
+    grp(base.is_trick, "combat trick")
     grp(base.is_counter, "counterspell")
     grp((base.is_instant == True) & (~base.is_trick) & (~base.is_counter)  # noqa: E712
         & (base.is_removal == True), "instant removal")  # noqa: E712
