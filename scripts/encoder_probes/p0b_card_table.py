@@ -26,47 +26,26 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import probe_lib as pl  # noqa: E402
 from _lib.probe_run import add_out_dir_argument, run_probe  # noqa: E402
 
+from price_predictor.domain.value_objects import ManaCost, mana_cost_symbols  # noqa: E402
+
 OUT_NAME = "card_table.pkl"
 
 # ---------------- mana cost parsing ----------------
 
-SYM = re.compile(r"\{([^}]*)\}")
-
-
-def parse_cost(cost: str) -> dict:
-    """MV, pip counts, generic, X, hybrid/phyrexian flags from a mana cost line."""
-    out = dict(mv=0.0, generic=0.0, has_x=0, n_sym=0,
-               pip_w=0, pip_u=0, pip_b=0, pip_r=0, pip_g=0, pip_c=0,
-               hybrid=0, phyrexian=0)
-    if cost is None:
-        return out
-    for raw in SYM.findall(cost.lower()):
-        out["n_sym"] += 1
-        s = raw.strip()
-        if s.isdigit():
-            out["generic"] += int(s)
-            out["mv"] += int(s)
-            continue
-        if s == "x" or s == "y" or s == "z":
-            out["has_x"] = 1
-            continue  # X counts 0 toward MV
-        # non-generic symbol: contributes 1 to MV
-        out["mv"] += 1
-        parts = s.split("/")
-        if len(parts) > 1:
-            if "p" in parts:
-                out["phyrexian"] = 1
-            else:
-                out["hybrid"] = 1
-        for p in parts:
-            if p in "wubrg" and len(p) == 1:
-                out[f"pip_{p}"] += 1
-            elif p == "c":
-                out["pip_c"] += 1
-            elif p.isdigit():
-                # 2/W style hybrid: generic side, don't add generic to mv again
-                pass
-    return out
+def parse_cost(cost: str | None) -> dict:
+    """MV (CR 202.3), generic, X, symbol count, pips per colour (each symbol
+    toward each of its colours, as devotion counts them, CR 700.5; ``pip_c``
+    the symbols payable with {C}) and the hybrid/Phyrexian flags of a mana
+    cost line."""
+    symbols = mana_cost_symbols(cost or "")
+    mana = ManaCost.parse_braces(cost)
+    if mana is None:
+        mana = ManaCost.parse("0")
+    parts = [set(s.upper().split("/")) for s in symbols]
+    return dict(mv=mana.total_mana_value, generic=float(mana.generic_mana),
+                has_x=int(mana.has_x), n_sym=len(symbols),
+                **{f"pip_{c.lower()}": sum(c in p for p in parts) for c in "WUBRGC"},
+                hybrid=int(mana.has_hybrid), phyrexian=int(mana.has_phyrexian))
 
 
 # ---------------- text features ----------------
