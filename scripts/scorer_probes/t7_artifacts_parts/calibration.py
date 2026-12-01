@@ -51,7 +51,7 @@ def oriented_matches(bank: DeckBank, raw: list) -> tuple[list[ScoredMatch], int,
         if ia is None or ib is None:
             dropped += 1
             continue
-        recs.append(ScoredMatch(m.set_code, " vs ".join(sorted((m_a, m_b))), ia, ib,
+        recs.append(ScoredMatch(m.set_code, pl.method_pair(m_a, m_b), ia, ib,
                                 1.0 if winner == "A" else 0.0))
     return recs, dropped, flipped
 
@@ -169,14 +169,6 @@ def biggest_cells(correct: np.ndarray, sets: list[str], pairs: list[str]) -> lis
     return per_cell
 
 
-def per_pair_accuracy(correct: np.ndarray, pairs: list[str]) -> dict[str, dict]:
-    out = {}
-    for pr in sorted(set(pairs)):
-        ix = [i for i, p in enumerate(pairs) if p == pr]
-        out[pr] = {"n": len(ix), "acc": float(correct[ix].mean())}
-    return out
-
-
 def _load_matches(bank: DeckBank, match_file: Path, limit: int | None) -> tuple:
     """``(matches, undecided, dropped)``, reporting what was parsed and kept."""
     raw, undecided, malformed = pl.decided_matches(match_file, limit)
@@ -210,7 +202,7 @@ def probe_c(scoring: Scoring, match_file: Path, limit: int | None, min_n: int = 
           f"(n={len(correct)}, ties {100 * (delta == 0).mean():.1f}%)")
     per_set, elig, order, spread = per_set_accuracy(correct, delta, sets, min_n)
     per_cell = biggest_cells(correct, sets, pairs)
-    per_pair = per_pair_accuracy(correct, pairs)
+    per_pair = pl.per_pair_accuracy(correct, pairs)
     calib, platt = calibration(delta, y)
     return {
         "match_file": str(match_file),

@@ -155,6 +155,40 @@ def test_deck_bank_scores_each_distinct_deck_once_and_only_pending_ones():
     assert bank.score_all(probe, [1, 0], transform=lambda m, i: m * i).tolist() == [8.0, 0.0]
 
 
+def test_bank_matches_orients_winner_first_and_counts_refused_matches(tmp_path):
+    rows = [*ROWS, ("S2", "gen4", "forge", ["Bad"], ["Murder"])]
+    path = tmp_path / "m.txt"
+    games = ["AAB", "BBA", "ABB", "AAA"]
+    path.write_text("\n".join(f"t;r;{s};{ma};{mb};{'|'.join(a)};{'|'.join(b)};{g};ABA;10"
+                              for (s, ma, mb, a, b), g in zip(rows, games)) + "\n",
+                    encoding="utf-8")
+    decided, _, _ = pl.decided_matches(path)
+    bank = pl.DeckBank(lambda n: None if n == "Bad" else np.zeros(2))
+    kept, dropped = pl.bank_matches(bank, decided)
+    assert dropped == 1
+    murder, shivan, finks, fire, both = (bank.add(d) for d in (
+        ["Murder"], ["Shivan Dragon"], ["Kitchen Finks"], ["Fire // Ice"],
+        ["Shivan Dragon", "Murder"]))
+    assert kept == [pl.BankedMatch(murder, shivan, "forge vs gen4"),
+                    pl.BankedMatch(finks, murder, "gen4 vs gen4"),
+                    pl.BankedMatch(both, fire, "forge vs gen4")]
+
+
+def test_match_index_positions_each_side_among_the_sorted_distinct_decks():
+    matches = [pl.BankedMatch(7, 3, "a"), pl.BankedMatch(3, 9, "b"), pl.BankedMatch(9, 7, "a")]
+    index = pl.MatchIndex.of(matches)
+    assert index.decks == [3, 7, 9] and len(index) == 3
+    assert index.win.tolist() == [1, 0, 2] and index.lose.tolist() == [0, 2, 1]
+    assert index.margin(np.array([1.0, 2.0, 4.0])).tolist() == [1.0, -3.0, 2.0]
+
+
+def test_per_pair_accuracy_is_sorted_by_pair_with_counts():
+    got = pl.per_pair_accuracy(np.array([1.0, 0.0, 0.5, 1.0]), ["b", "a", "b", "b"])
+    assert list(got) == ["a", "b"]
+    assert got == {"a": {"n": 1, "acc": 0.0}, "b": {"n": 3, "acc": 2.5 / 3}}
+    assert pl.method_pair("gen4", "forge") == pl.method_pair("forge", "gen4") == "forge vs gen4"
+
+
 def test_round_robin_deals_one_line_per_set_in_turn():
     pools = [SimpleNamespace(set_code=s) for s in "AABBBC"]
     decks = [SimpleNamespace(set_code=s) for s in "AABBXC"]

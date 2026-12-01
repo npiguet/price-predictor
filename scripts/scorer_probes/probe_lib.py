@@ -341,6 +341,71 @@ def decided_matches(path: Path, limit: int | None = None):
     return rows, undecided, malformed
 
 
+def method_pair(method_a: str, method_b: str) -> str:
+    """The builder methods of a match, side-free: ``"a vs b"`` in sorted order."""
+    return " vs ".join(sorted((method_a, method_b)))
+
+
+@dataclass(frozen=True)
+class BankedMatch:
+    """A decided match with both decks in a ``DeckBank``: the winner's and the
+    loser's deck index and the ``method_pair``."""
+
+    win: int
+    lose: int
+    pair: str
+
+
+def bank_matches(bank: DeckBank, rows) -> tuple[list[BankedMatch], int]:
+    """``(matches, dropped)``: the ``decided_matches`` rows whose two decks
+    ``bank`` accepts, in order, and the number it refused."""
+    kept: list[BankedMatch] = []
+    dropped = 0
+    for m, winner in rows:
+        ia, ib = bank.add(m.deck_a.cards), bank.add(m.deck_b.cards)
+        if ia is None or ib is None:
+            dropped += 1
+            continue
+        win, lose = (ia, ib) if winner == "A" else (ib, ia)
+        kept.append(BankedMatch(win, lose, method_pair(m.method_a, m.method_b)))
+    return kept, dropped
+
+
+@dataclass(frozen=True)
+class MatchIndex:
+    """The distinct decks of some matches, in bank order, and each match's
+    winner and loser as positions into them: score ``decks`` once, then
+    ``margin`` reads every match."""
+
+    decks: list[int]
+    win: np.ndarray
+    lose: np.ndarray
+
+    @classmethod
+    def of(cls, matches: Sequence[BankedMatch]) -> MatchIndex:
+        decks = sorted({i for m in matches for i in (m.win, m.lose)})
+        pos = {d: j for j, d in enumerate(decks)}
+        return cls(decks, np.array([pos[m.win] for m in matches], dtype=np.int64),
+                   np.array([pos[m.lose] for m in matches], dtype=np.int64))
+
+    def __len__(self) -> int:
+        """The number of matches."""
+        return len(self.win)
+
+    def margin(self, scores: np.ndarray) -> np.ndarray:
+        """Per match, the winner's score minus the loser's, from the scores of ``decks``."""
+        return scores[self.win] - scores[self.lose]
+
+
+def per_pair_accuracy(correct: np.ndarray, pairs: list[str]) -> dict[str, dict]:
+    """Per method pair, in sorted order, its match count and mean of ``correct``."""
+    out = {}
+    for pr in sorted(set(pairs)):
+        ix = [i for i, p in enumerate(pairs) if p == pr]
+        out[pr] = {"n": len(ix), "acc": float(correct[ix].mean())}
+    return out
+
+
 @dataclass(frozen=True)
 class MatchDeck:
     """One side of a match line: the deck a builder method built for a set."""

@@ -41,7 +41,8 @@ from __future__ import annotations
 
 import argparse
 import sys
-from collections import Counter, defaultdict
+from collections import Counter
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -52,9 +53,9 @@ from _lib.jsonio import write_json
 from _lib.markdown import banner, print_table
 from _lib.markdown import num as fmt
 from _lib.probe_run import add_out_dir_argument, run_probe
-from _lib.stats import coin_flip_band, pairwise_correct, pearson, spearman
+from _lib.stats import Summary, coin_flip_band, pairwise_correct, pearson, spearman
 from scorer_probes import probe_lib as pl
-from scorer_probes.probe_lib import DeckBank
+from scorer_probes.probe_lib import DeckBank, Preset
 
 from sealed.domain import card_embedding_layout as layout
 
@@ -79,78 +80,117 @@ GROUPS = {
 }
 
 
-def corpus_means(reg: DeckBank, used: set[int], text_dim: int):
-    """Raw-space mean vector over distinct cards of the used decks."""
-    names = {c for i in used for c in reg.keys[i]}
-    mean = np.stack([reg.emb[n] for n in sorted(names)]).mean(axis=0)
-    return mean[:text_dim].copy(), mean[text_dim:].copy(), len(names)
+SIZES = {
+    "device": Preset(None, "cpu"),
+    "limit": Preset(None, 200),
+}
 
 
-def apply_condition(mat: np.ndarray, cond: str, idx: int, text_dim: int,
-                    mean_text: np.ndarray, mean_det: np.ndarray) -> np.ndarray:
-    """Transform one deck's raw card matrix in place (mat is already a copy)."""
-    if cond == "full":
+@dataclass(frozen=True)
+class CorpusMeans:
+    """The raw-space mean card vector over the distinct cards of the scored
+    decks, one vote per card, split into its text and deterministic blocks."""
+
+    text: np.ndarray
+    det: np.ndarray
+    n_cards: int
+
+    @classmethod
+    def of(cls, bank: DeckBank, decks: list[int], text_dim: int) -> CorpusMeans:
+        names = {c for i in decks for c in bank.keys[i]}
+        mean = np.stack([bank.emb[n] for n in sorted(names)]).mean(axis=0)
+        return cls(mean[:text_dim].copy(), mean[text_dim:].copy(), len(names))
+
+
+@dataclass(frozen=True)
+class Condition:
+    """One inference-time edit of every card of every deck: a ``CONDITIONS``
+    name, or a ``GROUPS`` label erasing that group's slots to the corpus means."""
+
+    name: str
+    means: CorpusMeans
+
+    def apply(self, mat: np.ndarray, idx: int) -> np.ndarray:
+        """Edit deck ``idx``'s fresh raw card matrix in place."""
+        if self.name == "full":
+            return mat
+        if self.name in GROUPS:
+            return self._erase_group(mat)
+        return self._erase_blocks(mat, idx)
+
+    def _erase_group(self, mat: np.ndarray) -> np.ndarray:
+        idx = GROUPS[self.name]
+        text_dim = len(self.means.text)
+        mat[:, [text_dim + i for i in idx]] = self.means.det[idx]
         return mat
-    if cond in GROUPS:
-        idx = GROUPS[cond]
-        mat[:, [text_dim + i for i in idx]] = mean_det[idx]
+
+    def _erase_blocks(self, mat: np.ndarray, idx: int) -> np.ndarray:
+        text_dim = len(self.means.text)
+        if self.name in ("text_mean", "both_mean"):
+            mat[:, :text_dim] = self.means.text
+        if self.name in ("det_mean", "both_mean"):
+            mat[:, text_dim:] = self.means.det
+        if self.name == "text_shuffle":
+            perm = np.random.default_rng([SEED, idx]).permutation(mat.shape[0])
+            mat[:, :text_dim] = mat[perm, :text_dim]
         return mat
-    if cond in ("text_mean", "both_mean"):
-        mat[:, :text_dim] = mean_text
-    if cond in ("det_mean", "both_mean"):
-        mat[:, text_dim:] = mean_det
-    if cond == "text_shuffle":
-        rng = np.random.default_rng([SEED, idx])
-        perm = rng.permutation(mat.shape[0])
-        mat[:, :text_dim] = mat[perm, :text_dim]
-    return mat
 
 
-def score_condition(probe: pl.Probe, reg: DeckBank, order: list[int],
-                    cond: str, text_dim: int, mean_text, mean_det,
-                    batch: int = BATCH) -> np.ndarray:
-    """Score every distinct deck under one condition (built batch by batch)."""
-    return reg.score_all(probe, order, batch, transform=lambda mat, i: apply_condition(
-        mat, cond, i, text_dim, mean_text, mean_det))
+@dataclass
+class HeldOut:
+    """The decided matches of the match files whose decks are all embeddable,
+    the bank holding their decks, and the parse/drop tallies."""
+
+    files: list[Path]
+    bank: DeckBank
+    matches: list[pl.BankedMatch] = field(default_factory=list)
+    counts: Counter = field(default_factory=Counter)
+
+    def load(self, limit: int | None) -> None:
+        for path in self.files:
+            rows, undecided, malformed = pl.decided_matches(path, limit)
+            self.counts.update(parsed=len(rows), undecided=undecided, malformed=malformed)
+            print(f"{path.name}: {len(rows)} decided matches "
+                  f"({undecided} undecided, {malformed} malformed)")
+            kept, dropped = pl.bank_matches(self.bank, rows)
+            self.counts["dropped"] += dropped
+            self.matches += kept
+
+    @property
+    def pair_counts(self) -> Counter:
+        return Counter(m.pair for m in self.matches)
 
 
-def condition_metrics(scores: np.ndarray, full: np.ndarray,
-                      win_idx: np.ndarray, lose_idx: np.ndarray,
+def paired_stats(correct: np.ndarray, full_correct: np.ndarray) -> dict:
+    """The accuracy change against the full model, paired per match: its SE
+    is set by the flip rate alone (0 with a single match)."""
+    paired = correct - full_correct
+    s = Summary.of(paired)
+    se = s.se if s.n > 1 else 0.0
+    return {"d_acc": float(paired.mean()), "paired_se": se,
+            "z": float(paired.mean() / se) if se > 0 else 0.0,
+            "flip_rate": float((paired != 0).mean())}
+
+
+def condition_metrics(scores: np.ndarray, full: np.ndarray, index: pl.MatchIndex,
                       pairs: list[str]) -> dict:
-    diff = scores[win_idx] - scores[lose_idx]
+    diff, full_diff = index.margin(scores), index.margin(full)
     correct = pairwise_correct(diff)
-    full_diff = full[win_idx] - full[lose_idx]
-    agree = pairwise_correct(diff * full_diff)  # same sign as full's ranking
-    # paired against the full model: its SE is set by the flip rate alone
-    paired = correct - pairwise_correct(full_diff)
-    paired_se = float(paired.std(ddof=1) / np.sqrt(len(paired))) if len(paired) > 1 else 0.0
-
-    per_pair = {}
-    by_pair: dict[str, list[int]] = defaultdict(list)
-    for i, p in enumerate(pairs):
-        by_pair[p].append(i)
-    for p, rows in sorted(by_pair.items()):
-        sel = correct[rows]
-        per_pair[p] = {"n": len(rows), "acc": float(sel.mean())}
-
-    m = {
+    return {
         "n_matches": int(len(diff)),
         "acc": float(correct.mean()),
         "acc_strict": float((diff > 0).mean()),
         "tie_rate": float((diff == 0).mean()),
-        "rank_agree_with_full": float(agree.mean()),
+        # same sign as the full model's ranking
+        "rank_agree_with_full": float(pairwise_correct(diff * full_diff).mean()),
         "mean_abs_score_shift": float(np.abs(scores - full).mean()),
         "score_mean": float(scores.mean()),
         "score_std": float(scores.std()),
-        "d_acc": float(paired.mean()),
-        "paired_se": paired_se,
-        "z": float(paired.mean() / paired_se) if paired_se > 0 else 0.0,
-        "flip_rate": float((paired != 0).mean()),
-        "per_pair": per_pair,
+        **paired_stats(correct, pairwise_correct(full_diff)),
+        "per_pair": pl.per_pair_accuracy(correct, pairs),
         "pearson_vs_full": pearson(scores, full),
         "spearman_vs_full": spearman(scores, full),
     }
-    return m
 
 
 def print_meta(meta: dict) -> None:
@@ -181,10 +221,10 @@ def print_groups_report(res: dict) -> None:
 
 
 def print_report(res: dict) -> None:
-    meta, cond = res["meta"], res["conditions"]
+    cond = res["conditions"]
 
     banner("T5 ABLATION SUMMARY")
-    print_meta(meta)
+    print_meta(res["meta"])
 
     print("\n### Condition summary\n")
     print_table(["condition", "acc", "acc(strict)", "tie%", "pearson vs full",
@@ -200,7 +240,10 @@ def print_report(res: dict) -> None:
                 [[p, full_pairs[p]["n"]]
                  + [fmt(cond[c]["per_pair"][p]["acc"], 3) for c in PAIR_TABLE_CONDITIONS]
                  for p in sorted(full_pairs, key=lambda p: -full_pairs[p]["n"])])
+    print_interpretation(cond)
 
+
+def print_interpretation(cond: dict) -> None:
     a = {c: cond[c]["acc"] for c in CONDITIONS}
     print("\n### Interpretation\n")
     print(f"acc(full)                          = {fmt(a['full'])}")
@@ -219,9 +262,21 @@ def print_report(res: dict) -> None:
     n = cond["full"]["n_matches"]
     band = coin_flip_band(n)
     print(f"\n(noise band: +/-{band:.4f} = 2 SE at n={n})")
+    print_pairing_reading(a, band)
+    print_floor_reading(a["both_mean"], band)
+    print(f"  (tie rate under both_mean = "
+          f"{100 * cond['both_mean']['tie_rate']:.1f}%, scored 0.5 each; "
+          "equal-size decks are exactly tied by construction, so `acc` is the "
+          "meaningful column here and `acc_strict` is not.)")
 
-    ts, fu = a["text_shuffle"], a["full"]
-    if abs(ts - fu) <= band:
+    print("\n- Score fidelity: mean |dScore| vs full is "
+          + ", ".join(f"{c}={fmt(cond[c]['mean_abs_score_shift'], 3)}"
+                      for c in CONDITIONS[1:])
+          + f"; full score std = {fmt(cond['full']['score_std'], 3)}.")
+
+
+def print_pairing_reading(a: dict, band: float) -> None:
+    if abs(a["text_shuffle"] - a["full"]) <= band:
         print("\n- text_shuffle ~= full (within noise): the scorer reads the "
               "deck's BAG of text vectors, not which card each vector is "
               "attached to -- the per-card text/det pairing carries little "
@@ -231,7 +286,8 @@ def print_report(res: dict) -> None:
               "per-card pairing of text with deterministic features, not just "
               "the deck-level bag of text vectors.")
 
-    bm = a["both_mean"]
+
+def print_floor_reading(bm: float, band: float) -> None:
     if abs(bm - 0.5) <= band:
         print(f"- both_mean = {fmt(bm)} ~ 0.5 (within noise): with all card "
               "content erased, deck size alone carries no held-out signal, so "
@@ -247,38 +303,6 @@ def print_report(res: dict) -> None:
               "alone ANTI-predicts the winner -- the scorer's size preference "
               "points the wrong way on held-out data. Also a size leak, with "
               "inverted sign; the honest floor is |acc-0.5| either way.")
-    print(f"  (tie rate under both_mean = "
-          f"{100 * cond['both_mean']['tie_rate']:.1f}%, scored 0.5 each; "
-          "equal-size decks are exactly tied by construction, so `acc` is the "
-          "meaningful column here and `acc_strict` is not.)")
-
-    print("\n- Score fidelity: mean |dScore| vs full is "
-          + ", ".join(f"{c}={fmt(cond[c]['mean_abs_score_shift'], 3)}"
-                      for c in CONDITIONS[1:])
-          + f"; full score std = {fmt(cond['full']['score_std'], 3)}.")
-
-
-def load_matches(bank: DeckBank, files: list[Path], limit: int | None):
-    """``(matches, counts)``: per kept match ``(win_idx, lose_idx, pair_label)``
-    into ``bank``, and the parse/drop tallies over ``files``."""
-    counts: Counter = Counter()
-    pair_counts: Counter = Counter()
-    matches = []
-    for path in files:
-        rows, undecided, malformed = pl.decided_matches(path, limit)
-        counts.update(parsed=len(rows), undecided=undecided, malformed=malformed)
-        print(f"{path.name}: {len(rows)} decided matches "
-              f"({undecided} undecided, {malformed} malformed)")
-        for m, winner in rows:
-            ia, ib = bank.add(m.deck_a.cards), bank.add(m.deck_b.cards)
-            if ia is None or ib is None:
-                counts["dropped"] += 1
-                continue
-            pair = " vs ".join(sorted((m.method_a, m.method_b)))
-            pair_counts[pair] += 1
-            win, lose = (ia, ib) if winner == "A" else (ib, ia)
-            matches.append((win, lose, pair))
-    return matches, counts, pair_counts
 
 
 def main() -> int | None:
@@ -305,80 +329,88 @@ def main() -> int | None:
     return run_probe(args, lambda: run(args), __file__)
 
 
-def run(args: argparse.Namespace) -> None:
-    device = "cpu" if args.smoke else None
-    limit = args.limit if args.limit is not None else (200 if args.smoke else None)
-    files = [args.match_file, args.groups_match_file] if args.groups else [args.match_file]
-    conditions = ["full", *GROUPS] if args.groups else CONDITIONS
-    out = args.out or args.out_dir / (GROUPS_OUT if args.groups else DEFAULT_OUT)
-
-    print(f"loading scorer (device={device or 'auto'}) ...")
-    probe = pl.Probe.from_args(args, device=device)
+def load_probe(args: argparse.Namespace) -> tuple[pl.Probe, int]:
+    """The scorer and its text width, reported."""
+    print(f"loading scorer (device={args.device or 'auto'}) ...")
+    probe = pl.Probe.from_args(args, device=args.device)
     text_dim = probe.d_model - pl.layout.FEATURE_COUNT
     print(f"d_model={probe.d_model}  text[0:{text_dim}]  "
           f"det[{text_dim}:{probe.d_model}]  device={probe.device}")
+    return probe, text_dim
 
+
+def load_held_out(args: argparse.Namespace, probe: pl.Probe) -> HeldOut:
+    """The held-out matches, reported; exits when none is usable."""
+    files = [args.match_file, args.groups_match_file] if args.groups else [args.match_file]
     # Decks are canonicalized to sorted order, which both dedups more and makes
     # the text_shuffle permutation reproducible.
-    reg = DeckBank(probe.embedding)
-    matches, counts, pair_counts = load_matches(reg, files, limit)
-    print(f"kept {len(matches)} matches ({counts['dropped']} dropped for missing "
-          f"embeddings); {len(reg.keys)} distinct decks; "
-          f"{len(reg.emb)} distinct cards; {len(reg.missing)} cards unembeddable")
-    if not matches:
+    held = HeldOut(files, DeckBank(probe.embedding))
+    held.load(args.limit)
+    bank = held.bank
+    print(f"kept {len(held.matches)} matches ({held.counts['dropped']} dropped for missing "
+          f"embeddings); {len(bank.keys)} distinct decks; "
+          f"{len(bank.emb)} distinct cards; {len(bank.missing)} cards unembeddable")
+    if not held.matches:
         raise SystemExit("no usable matches")
 
     print("\nmatches per method pair:")
-    for p, n in pair_counts.most_common():
+    for p, n in held.pair_counts.most_common():
         print(f"  {p:<28} {n}")
+    return held
 
-    used = {i for w, ln, _ in matches for i in (w, ln)}
-    order = sorted(used)
-    pos = {d: k for k, d in enumerate(order)}
-    win_idx = np.array([pos[w] for w, _, _ in matches])
-    lose_idx = np.array([pos[ln] for _, ln, _ in matches])
-    pairs = [p for _, _, p in matches]
 
-    mean_text, mean_det, n_mean_cards = corpus_means(reg, used, text_dim)
-    print(f"\ncorpus mean over {n_mean_cards} distinct cards "
-          f"(|text|={np.linalg.norm(mean_text):.3f}, "
-          f"|det|={np.linalg.norm(mean_det):.3f})")
+def build_meta(args: argparse.Namespace, probe: pl.Probe, held: HeldOut,
+               means: CorpusMeans) -> dict:
+    counts, bank = held.counts, held.bank
+    return {
+        "match_files": [str(p) for p in held.files],
+        "matches_parsed": counts["parsed"],
+        "matches_undecided": counts["undecided"],
+        "matches_malformed": counts["malformed"],
+        "matches_dropped_missing": counts["dropped"],
+        "matches_scored": len(held.matches),
+        "deck_instances": 2 * len(held.matches),
+        "distinct_decks": len({i for m in held.matches for i in (m.win, m.lose)}),
+        "distinct_cards": len(bank.emb),
+        "missing_cards": sorted(bank.missing)[:50],
+        "n_missing_cards": len(bank.missing),
+        "mean_over_cards": means.n_cards,
+        "d_model": probe.d_model,
+        "text_dim": len(means.text),
+        "det_dim": pl.layout.FEATURE_COUNT,
+        "device": probe.device,
+        "seed": SEED,
+        "limit": args.limit,
+        "checkpoint": str(args.scorer_checkpoint),
+        "pair_counts": dict(held.pair_counts),
+        "group_features": {g: len(GROUPS[g]) for g in GROUPS} if args.groups else {},
+    }
+
+
+def run(args: argparse.Namespace) -> None:
+    pl.apply_presets(args, SIZES)
+    conditions = ["full", *GROUPS] if args.groups else CONDITIONS
+    out = args.out or args.out_dir / (GROUPS_OUT if args.groups else DEFAULT_OUT)
+
+    probe, text_dim = load_probe(args)
+    held = load_held_out(args, probe)
+    index = pl.MatchIndex.of(held.matches)
+    means = CorpusMeans.of(held.bank, index.decks, text_dim)
+    print(f"\ncorpus mean over {means.n_cards} distinct cards "
+          f"(|text|={np.linalg.norm(means.text):.3f}, "
+          f"|det|={np.linalg.norm(means.det):.3f})")
 
     scores: dict[str, np.ndarray] = {}
     for cond in conditions:
-        print(f"scoring {len(order)} decks under condition {cond!r} ...")
-        scores[cond] = score_condition(probe, reg, order, cond, text_dim,
-                                       mean_text, mean_det, args.batch)
+        print(f"scoring {len(index.decks)} decks under condition {cond!r} ...")
+        scores[cond] = held.bank.score_all(probe, index.decks, args.batch,
+                                           transform=Condition(cond, means).apply)
 
+    pairs = [m.pair for m in held.matches]
     res = {
-        "meta": {
-            "match_files": [str(p) for p in files],
-            "matches_parsed": counts["parsed"],
-            "matches_undecided": counts["undecided"],
-            "matches_malformed": counts["malformed"],
-            "matches_dropped_missing": counts["dropped"],
-            "matches_scored": len(matches),
-            "deck_instances": 2 * len(matches),
-            "distinct_decks": len(order),
-            "distinct_cards": len(reg.emb),
-            "missing_cards": sorted(reg.missing)[:50],
-            "n_missing_cards": len(reg.missing),
-            "mean_over_cards": n_mean_cards,
-            "d_model": probe.d_model,
-            "text_dim": text_dim,
-            "det_dim": pl.layout.FEATURE_COUNT,
-            "device": probe.device,
-            "seed": SEED,
-            "limit": limit,
-            "checkpoint": str(args.scorer_checkpoint),
-            "pair_counts": dict(pair_counts),
-            "group_features": {g: len(GROUPS[g]) for g in conditions if g in GROUPS},
-        },
-        "conditions": {
-            c: condition_metrics(scores[c], scores["full"],
-                                 win_idx, lose_idx, pairs)
-            for c in conditions
-        },
+        "meta": build_meta(args, probe, held, means),
+        "conditions": {c: condition_metrics(scores[c], scores["full"], index, pairs)
+                       for c in conditions},
     }
     write_json(out, res)
     print(f"\nwrote {out}")
