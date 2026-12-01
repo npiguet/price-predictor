@@ -5,7 +5,7 @@ fixture file itself."""
 from __future__ import annotations
 
 import gzip
-import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -67,20 +67,17 @@ def joined(shard: Path, shard_no: int, games: set[str], partners: Partners) -> d
     marker, wherever it sits in its game, a cost half before its effect half
     included. A game never spans shards, so its partners are all here."""
     found: dict[str, dict] = {}
-    needles = [f'"game_id":"{game}"' for game in games]
+    if not games:
+        return found
+    needles = re.compile("|".join(re.escape(f'"game_id":"{game}"') for game in games))
     for number, line in enumerate(iter_shard_lines(shard)):
-        if not any(needle in line for needle in needles):
+        if not needles.search(line):
             continue
         record = orjson.loads(line)
         if partners.joins(record):
             tag_line(record, line, shard_no, number)
             found[record["record_id"]] = record
     return found
-
-
-def read_fixture(path: Path) -> dict[str, dict]:
-    with gzip.open(path, "rt", encoding="utf-8") as handle:
-        return {r["record_id"]: r for r in (json.loads(line) for line in handle if line.strip())}
 
 
 def write_fixture(output: Path, records: dict[str, dict]) -> None:

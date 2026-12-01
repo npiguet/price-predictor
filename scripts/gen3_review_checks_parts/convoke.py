@@ -71,6 +71,9 @@ class ConvokeCandidates(SidecarCheck):
     def __init__(self, sidecars: Sidecars) -> None:
         super().__init__(sidecars)
         self.total = 0
+        #: Per script file, read once: whether the card has Convoke, and its printed cost.
+        self._convoke: dict[str, bool] = {}
+        self._printed: dict[str, str | None] = {}
 
     def feed(self, record: dict) -> None:
         if record.get("subkind") != "decision":
@@ -83,7 +86,10 @@ class ConvokeCandidates(SidecarCheck):
     def _is_convoke_spell(self, key: dict) -> bool:
         if key.get("trait_kind") != "spell":
             return False
-        return card_has_convoke(self.sidecars, key["script_file"])
+        script_file = key["script_file"]
+        if script_file not in self._convoke:
+            self._convoke[script_file] = card_has_convoke(self.sidecars, script_file)
+        return self._convoke[script_file]
 
     def _count(self, record: dict, candidate: dict, script_file: str) -> None:
         self.total += 1
@@ -93,9 +99,14 @@ class ConvokeCandidates(SidecarCheck):
         self.add(f"convoke-by-phase[{phase},{label}]", True)
         creatures = _untapped_creatures(record, record.get("actor_player"))
         adjusted = (candidate.get("cost_after_adjustment") or {}).get("mana")
-        change = reduction(adjusted, printed_cost(self.sidecars, script_file))
+        change = reduction(adjusted, self._printed_cost(script_file))
         crew = "untapped-creature" if creatures else "no-untapped-creature"
         self.add(f"convoke-by-turn[{whose_turn(record)},{crew},{change}]", True)
+
+    def _printed_cost(self, script_file: str) -> str | None:
+        if script_file not in self._printed:
+            self._printed[script_file] = printed_cost(self.sidecars, script_file)
+        return self._printed[script_file]
 
     def lines(self) -> list[Line]:
         found = [Line(name, pair[0], self.total) for name, pair in sorted(self.pairs.items())]

@@ -42,6 +42,7 @@ class Sidecars:
     def __init__(self, roots: dict[str, Path]) -> None:
         self.roots = roots
         self._cache: dict[str, dict | None] = {}
+        self._lines: dict[tuple, dict | None] = {}
 
     def path(self, script_file: str) -> Path | None:
         tree, _, relative = script_file.partition("/")
@@ -64,10 +65,13 @@ class Sidecars:
         sidecar = self.get(key["script_file"])
         if sidecar is None:
             return None
-        wanted = key_position(key)
-        return next((line for line in sidecar["lines"]
-                     if any(key_position(found) == wanted for found in line["provenance"])),
-                    None)
+        wanted = (key["script_file"], key_position(key))
+        if wanted not in self._lines:
+            self._lines[wanted] = next(
+                (line for line in sidecar["lines"]
+                 if any(key_position(found) == wanted[1] for found in line["provenance"])),
+                None)
+        return self._lines[wanted]
 
     def api_type(self, key: dict) -> str | None:
         line = self.line(key)

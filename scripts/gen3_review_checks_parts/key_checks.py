@@ -6,17 +6,10 @@ from _lib.raw_records import entities_of
 
 from effects.domain.provenance import KeyResolution
 
-from .sidecars import UNDESCRIBED, SidecarCheck, Sidecars
+from .sidecars import UNDESCRIBED, SidecarCheck
 
 POSITIONS = ("acting-keys", "board-lines")
 OUTCOMES = (*(resolution.value for resolution in KeyResolution), UNDESCRIBED)
-
-
-def classify(sidecars: Sidecars, key: dict) -> str:
-    """What the join answers for ``key``: a ``KeyResolution`` value (``line``,
-    ``ambiguous``, ``dropped``, ``runtime-only``, ``unconverted``, ``unconfigured-tree``),
-    or ``undescribed``."""
-    return sidecars.resolution_of(key)
 
 
 def _board_keys(record: dict) -> list[dict]:
@@ -40,6 +33,6 @@ class JoinedKeys(SidecarCheck):
 
     def _tally(self, position: str, keys) -> None:
         for key in keys:
-            answer = classify(self.sidecars, key)
+            answer = self.sidecars.resolution_of(key)
             for outcome in OUTCOMES:
                 self.add(f"{position}-{outcome}", answer == outcome)

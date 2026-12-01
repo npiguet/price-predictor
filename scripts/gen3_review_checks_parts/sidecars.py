@@ -57,11 +57,6 @@ class Sidecars:
             return [key]
         return [slot.as_dict() for slot in slots]
 
-    def line_text(self, script_file: str, line: dict) -> str:
-        data = self.get(script_file)
-        index = line["line_index"]
-        return data["_text"][index] if data and 0 <= index < len(data["_text"]) else ""
-
 
 class SidecarCheck(TallyCheck):
     """A tally check that reads the converted tree's sidecars."""
