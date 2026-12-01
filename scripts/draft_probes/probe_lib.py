@@ -547,8 +547,9 @@ def wg_ur(beta) -> float:
 def deck_lane(deck: Sequence[str], colours: ColourResolver) -> frozenset:
     """A built deck's top two colours by colour weight, basics excluded.
 
-    A tie keeps the colour met first in deck order, unlike
-    ``draft_corpus_common.top_two_colours``, which breaks ties by letter.
+    Ties are broken by colour letter, like ``draft_corpus_common.top_two_colours``:
+    first-met order would follow frozenset iteration, which string hashing
+    randomizes per process.
     """
     acc: dict[str, float] = {}
     for name in deck:
@@ -557,7 +558,7 @@ def deck_lane(deck: Sequence[str], colours: ColourResolver) -> frozenset:
         ids = colours(name)
         for c in ids:
             acc[c] = acc.get(c, 0.0) + 1.0 / len(ids)
-    return frozenset(c for c, _ in sorted(acc.items(), key=lambda kv: -kv[1])[:2])
+    return frozenset(c for c, _ in sorted(acc.items(), key=lambda kv: (-kv[1], kv[0]))[:2])
 
 
 def pool_colour_fraction(state: RawPickState, colour_of_row: Sequence[frozenset]) -> np.ndarray:

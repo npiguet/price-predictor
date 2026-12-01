@@ -4,6 +4,7 @@ quality scale states its true median, and a missing match file is an error."""
 from __future__ import annotations
 
 import argparse
+import sys
 from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
@@ -64,3 +65,23 @@ def test_the_colour_resolver_reads_every_symbol_of_the_cost(cost, colours):
     resolver = ColourResolver(Path("."))
     resolver._locator = SimpleNamespace(load_text=lambda name: text)
     assert resolver("Some Card") == frozenset(colours)
+
+
+def _draft_probe_lib():
+    import importlib.util
+
+    path = Path(__file__).parents[3] / "scripts" / "draft_probes" / "probe_lib.py"
+    spec = importlib.util.spec_from_file_location("draft_probe_lib", path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # its dataclasses look their module up there
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_a_deck_lane_tie_is_broken_by_colour_letter_not_deck_order():
+    colours = {"red one": frozenset("R"), "blue one": frozenset("U"),
+               "white one": frozenset("W"), "green one": frozenset("G")}
+    deck = ["red one", "red one", "green one", "blue one", "white one"]
+    # R leads; G, U and W tie for second: the letter order picks G.
+    assert _draft_probe_lib().deck_lane(deck, colours.__getitem__) == frozenset("RG")
+    assert _draft_probe_lib().deck_lane(deck[::-1], colours.__getitem__) == frozenset("RG")
