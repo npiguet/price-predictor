@@ -8,8 +8,8 @@ import pytest
 from effect_knowledge_probes import (
     sweeps,
 )
-from effect_knowledge_probes.board_edits import BoardEdit
 
+from effects.domain.board_edits import BoardEdit
 from tests.unit.effects.domain.grid_fixture_support import differences
 from tests.unit.effects.record_builders import player_of
 from tests.unit.scripts.knowledge_probe_support import (

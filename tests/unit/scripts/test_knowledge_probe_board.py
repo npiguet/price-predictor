@@ -5,7 +5,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
-from effect_knowledge_probes import board, readout
+from effect_knowledge_probes import board, board_table, readout
 
 # ── board abilities ─────────────────────────────────────────────────────
 
@@ -95,7 +95,7 @@ class TestBoard:
             "legality-static": {"n": {"card-disjoint": 3}, "ablation": {"blocker_legal": body}},
             "legality-none": {"n": {"card-disjoint": 4}, "ablation": {"blocker_legal": body}},
         }
-        text = board.table(result)
+        text = board_table.render(result)
         assert "| field | legality-static | legality-none |" in text
         assert "| blocker_legal | 0.500 | 0.500 |" in text
         assert "| blocker_legal | 0.010 | 0.010 |" in text
@@ -105,7 +105,7 @@ class TestBoard:
         zero = {"base_loss": 0.0, "noise": {"cards": 0.0}}
         result = {"legality-none": {"n": {"card-disjoint": 1},
                                     "ablation": {"colors_lost": zero}}}
-        assert "colors_lost" not in board.table(result)
+        assert "colors_lost" not in board_table.render(result)
 
 
 class TestRung3ReadsTheRightOutput:

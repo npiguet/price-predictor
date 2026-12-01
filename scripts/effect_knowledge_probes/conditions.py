@@ -57,7 +57,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from effect_knowledge_probes import common, readout, record_walk  # noqa: E402
-from effect_knowledge_probes.board_edits import BoardEdit  # noqa: E402
+from effects.domain.board_edits import BoardEdit  # noqa: E402
 from effects.domain.rule_outcomes import (  # noqa: E402
     MAIN_PHASES,
     forge_phases,

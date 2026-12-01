@@ -16,13 +16,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from effect_knowledge_probes import common, labels
-from effects.domain.grid_edits import (  # noqa: F401  (the suite's names for them)
-    VALUES,
-    CombatGrid,
-    DamageGrid,
-    EvasionGrid,
-    grid_sources,
-)
 
 
 @dataclass

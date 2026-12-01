@@ -30,6 +30,7 @@ def freeze_selection(args: argparse.Namespace) -> int:
     from effect_knowledge_probes import selection
     from effects.application import freeze_selection_set
     from effects.domain.damage_step_keywords import KeywordResolver
+    from effects.domain.grid_edits import grid_sources
     from effects.infrastructure.corpus_store import CorpusStore
 
     corpus = Path(args.corpus)
@@ -47,7 +48,7 @@ def freeze_selection(args: argparse.Namespace) -> int:
         ports=freeze_selection_set.FreezeRunPorts(
             lines=sidecars,
             probes=selection.ProbeItems(sidecars, common.acting_text_function(sidecars, surface)),
-            grids=selection.grid_sources(sidecars, keywords_of), deviance=deviance,
+            grids=grid_sources(sidecars, keywords_of), deviance=deviance,
             echo=progress,
         ),
     )

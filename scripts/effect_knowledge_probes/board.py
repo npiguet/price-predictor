@@ -75,8 +75,17 @@ def _legality_subset(record, sidecars) -> str | None:
     forbidden = record.payload.forbidden
     if not forbidden:
         return "legality-none"
-    verdicts = [_keyword_static(entry.responsible_static, sidecars)
-                for entry in forbidden if entry.responsible_static]
+    return _verdicts_subset(_static_verdicts(forbidden, sidecars))
+
+
+def _static_verdicts(forbidden, sidecars) -> list[bool | None]:
+    """Whether each creature kept out is kept out by a keyword line (None: unresolved)."""
+    return [_keyword_static(entry.responsible_static, sidecars)
+            for entry in forbidden if entry.responsible_static]
+
+
+def _verdicts_subset(verdicts: list[bool | None]) -> str | None:
+    """A non-keyword static anywhere, else keyword lines only, else no subset."""
     if any(verdict is False for verdict in verdicts):
         return "legality-static"
     if verdicts and all(verdict is True for verdict in verdicts):
@@ -144,10 +153,3 @@ def run(probe_model, chosen: Mapping[str, Mapping[str, list]], stats) -> dict:
         if records:
             out[name]["ablation"] = ablation.run_ablation(probe_model, records, stats)
     return out
-
-
-def table(result: Mapping[str, dict]) -> str:
-    """Per field, each subset's loss and the cost of noise in the card slots."""
-    from effect_knowledge_probes.board_table import render
-
-    return render(result)

@@ -8,8 +8,8 @@ import numpy as np
 from effect_knowledge_probes import (
     conditions,
 )
-from effect_knowledge_probes.board_edits import BoardEdit
 
+from effects.domain.board_edits import BoardEdit
 from tests.unit.effects.builders import (
     GEN3_SIDECAR_FOLDERS,
 )

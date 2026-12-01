@@ -45,7 +45,7 @@ if __package__ in (None, ""):
 from _lib.markdown import print_table  # noqa: E402
 
 from effect_knowledge_probes import common, readout, record_walk  # noqa: E402
-from effect_knowledge_probes.board_edits import BoardEdit  # noqa: E402
+from effects.domain.board_edits import BoardEdit  # noqa: E402
 from effects.domain.script_text import root_param  # noqa: E402
 
 BASE_TYPES = {"Artifact": "artifact", "Creature": "creature", "Enchantment": "enchantment",

@@ -10,8 +10,7 @@ from pathlib import Path
 
 from _lib.markdown import md_table
 
-from effect_knowledge_probes import ablation, common
-from effect_knowledge_probes import board as board_probe
+from effect_knowledge_probes import ablation, board_table, common
 from effect_knowledge_probes.scorecard import Scorecard
 
 fmt = common.fmt
@@ -146,4 +145,4 @@ def write_tables(out_dir: Path, scorecard: Scorecard) -> None:
         _write(out_dir / "ablation.md", _ablation_lines(scorecard))
     if scorecard.board_abilities:
         (out_dir / "board-abilities.md").write_text(
-            board_probe.table(scorecard.board_abilities), encoding="utf-8")
+            board_table.render(scorecard.board_abilities), encoding="utf-8")

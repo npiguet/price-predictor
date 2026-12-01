@@ -49,6 +49,7 @@ def frozen_corpus(tmp_path_factory, records, sidecars, keywords_of):
         stratum_reader,
     )
     from effects.domain.corpus_manifest import ClassCounts, CorpusManifest, SourceShard
+    from effects.domain.grid_edits import grid_sources
     from effects.infrastructure.rules_catalogue_io import load_scenarios
     from effects.infrastructure.shard_io import write_shard
 
@@ -79,7 +80,7 @@ def frozen_corpus(tmp_path_factory, records, sidecars, keywords_of):
                 rules=rules,
                 probes=selection.ProbeItems(
                     sidecars, common.acting_text_function(sidecars, "script")),
-                grids=selection.grid_sources(sidecars, keywords_of), deviance=_NoDeviance()),
+                grids=grid_sources(sidecars, keywords_of), deviance=_NoDeviance()),
             thresholds=FreezeThresholds(min_games_per_half=1, max_item_error=10.0,
                                         max_component_error=10.0))
     except SelectionSetRefused as refused:

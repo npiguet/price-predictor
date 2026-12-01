@@ -62,34 +62,14 @@ if __package__ in (None, ""):
 from _lib.markdown import print_table  # noqa: E402
 
 from effect_knowledge_probes import common, readout, record_walk  # noqa: E402
-from effects.domain.grid_edits import (  # noqa: E402, F401  (the suite's names for them)
+from effects.domain.grid_edits import (  # noqa: E402
     BLOCKS,
-    COMBAT_KEYWORDS,
     GRID_PREFIX,
     VALUES,
     VARIANTS,
     grid_block,
     grid_records,
-    side_of,
 )
-from effects.domain.rule_outcomes import step_deaths  # noqa: E402, F401
-
-
-def single_block(record, keywords_of) -> tuple[str, str] | None:
-    """``(attacker, blocker)`` when the record is a qualifying one-on-one block.
-
-    ``keywords_of(entity)`` is the entity's keywords from both channels
-    (``KeywordResolver.keywords_of``), so a printed keyword disqualifies as well as a
-    granted one.
-    """
-    return grid_block(record, keywords_of, "one")
-
-
-def several_blocks(record, keywords_of) -> tuple[str, str] | None:
-    """``(attacker, blocker)`` of the pair a several-blocker grid edits: a combat
-    with two or more blocked attackers, each pair qualifying as a one-on-one
-    block does; the pair is the one whose attacker comes first in id order."""
-    return grid_block(record, keywords_of, "several")
 
 
 def score(grid: np.ndarray, rule: np.ndarray) -> str:

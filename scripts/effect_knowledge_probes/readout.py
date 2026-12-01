@@ -12,14 +12,7 @@ Nothing here does work at import time.
 
 from __future__ import annotations
 
-from effects.domain.probe_readouts import (  # noqa: F401  (re-exported for the probes)
-    READOUTS,
-    ReadAt,
-    Readout,
-    card_slots,
-    entity_slots,
-    read,
-)
+from effects.domain.probe_readouts import ReadAt, card_slots, entity_slots, read
 
 
 def at_card(target: str, entity_id: str):

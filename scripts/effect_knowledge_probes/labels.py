@@ -29,6 +29,7 @@ import zlib
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from operator import attrgetter, itemgetter
 
 import numpy as np
 
@@ -395,12 +396,6 @@ def line_labels(
 
 # ── observed outcomes: effect profiles, state dependence, mana ──────────
 
-PROFILE_NAMES: tuple[str, ...] = (
-    "log_affected", "died", "damaged", "zone_changed", "pt_changed", "countered",
-    "life", "drawn",
-)
-
-
 def effect_profile(record) -> np.ndarray | None:
     """One resolution's outcome summary, the embedding probes' profile shares.
 
@@ -540,7 +535,7 @@ class TriggerJoin:
     def result(self) -> JoinResult:
         tally = _JoinTally()
         for rows in self._games.values():
-            ordered = sorted(rows, key=_row_order)
+            ordered = sorted(rows, key=itemgetter(0, 1))
             producers = _producers(ordered)
             triggers = [row for row in ordered if row[1] != _RESOLUTION_ROW]
             for timestamp, _, signatures, _, record_id, was_fired in triggers:
@@ -560,10 +555,6 @@ def _is_acting_resolution(record) -> bool:
 
     return (record.kind is RecordKind.RESOLUTION and record.moment is Moment.RESOLUTION
             and bool(record.ability))
-
-
-def _row_order(row: tuple) -> tuple:
-    return (row[0], row[1])
 
 
 def _producers(ordered: list[tuple]) -> dict[tuple, list[tuple[str, object]]]:
@@ -654,10 +645,6 @@ class _MinedLines:
             self.lifegain_trigger.append(item)
 
 
-def _text_of(item) -> str:
-    return item.text
-
-
 def _partner(trigger, causes):
     """The cause whose ``crc32`` with ``trigger``'s text is least."""
     return min(causes, key=lambda c: zlib.crc32(f"{trigger.text}|{c.text}".encode("utf-8")))
@@ -667,7 +654,7 @@ def _partnered(triggers: list, causes: list) -> list[tuple[object, object]]:
     if not causes:
         return []
     return [(trigger.key, _partner(trigger, causes).key)
-            for trigger in sorted(triggers, key=_text_of)]
+            for trigger in sorted(triggers, key=attrgetter("text"))]
 
 
 # ── record items ────────────────────────────────────────────────────────

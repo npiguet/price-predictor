@@ -45,18 +45,12 @@ if __package__ in (None, ""):
 from _lib.markdown import print_table  # noqa: E402
 
 from effect_knowledge_probes import common, readout  # noqa: E402
-from effects.domain.grid_edits import (  # noqa: E402, F401  (the suite's names for them)
+from effects.domain.grid_edits import (  # noqa: E402
     ATTACKER_KEYWORDS,
     BLOCKER_TRAITS,
-    EVASION_KEYWORDS,
-    OTHER_CREATURE_TYPES,
-    PROTECTION_ROWS,
+    evasion_cell,
     label,
-    protection_quality,
 )
-from effects.domain.grid_edits import evasion_cell as edited  # noqa: E402
-from effects.domain.grid_edits import evasion_pair as qualifying_pair  # noqa: E402, F401
-from effects.domain.rule_outcomes import may_block  # noqa: E402, F401
 
 
 def _options(parser) -> None:
@@ -85,7 +79,7 @@ def _grids(probe_model, triples: list):
 
 def _cell(probe_model, triples: list, read_may_block, edit: tuple):
     """What the rule allows and what the model predicts in one cell, per record."""
-    cells = [edited(record, (a, b), *edit) for record, a, b in triples]
+    cells = [evasion_cell(record, (a, b), *edit) for record, a, b in triples]
     predictions = common.predict(probe_model, [c[0] for c in cells], read_may_block)
     return [c[1] for c in cells], predictions
 

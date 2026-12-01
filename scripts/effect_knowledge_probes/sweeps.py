@@ -44,8 +44,8 @@ from dataclasses import replace
 import numpy as np
 
 from effect_knowledge_probes import readout
-from effect_knowledge_probes.board_edits import BoardEdit
 from effect_knowledge_probes.common import predict
+from effects.domain.board_edits import BoardEdit
 from effects.domain.script_text import root_param
 from effects.domain.seeded_draw import id_hash
 

@@ -27,7 +27,7 @@ if __package__ in (None, ""):
 from _lib.markdown import print_table  # noqa: E402
 
 from effect_knowledge_probes import common, record_walk  # noqa: E402
-from effects.domain.grid_edits import VALUES, damage_target  # noqa: E402, F401
+from effects.domain.grid_edits import VALUES, damage_target  # noqa: E402
 
 
 def _options(parser) -> None:

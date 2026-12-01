@@ -7,8 +7,8 @@ from types import SimpleNamespace
 from effect_knowledge_probes import (
     anthem,
 )
-from effect_knowledge_probes.board_edits import BoardEdit
 
+from effects.domain.board_edits import BoardEdit
 from effects.domain.records import Moment, RecordKind
 from tests.unit.scripts.knowledge_probe_support import probabilities
 
