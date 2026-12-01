@@ -38,7 +38,7 @@ if __package__ in (None, ""):
 from _lib.markdown import print_table  # noqa: E402
 from _lib.stats import spearman  # noqa: E402
 
-from effect_knowledge_probes import common, halves, labels, ladder  # noqa: E402
+from effect_knowledge_probes import common, halves, labels, ladder, ladder_features  # noqa: E402
 from effect_knowledge_probes.vocabulary import Half, ProbeType, TargetKind  # noqa: E402
 from effects.domain.probe_readouts import item_score  # noqa: E402
 
@@ -154,11 +154,10 @@ class _ReadReport:
         self.game_of = {r.record_id: r.game_id for r in self.records}
 
     def run(self, probe_model) -> None:
-        extracted = ladder.extract_features(probe_model, self.records, self.read.probe_items)
-        by_target = defaultdict(list)
-        for item in extracted:
-            by_target[item.target].append(item)
-        inputs = ladder.ladder_inputs(extracted, self.kinds)
+        extracted = ladder_features.extract_features(probe_model, self.records,
+                                                     self.read.probe_items)
+        by_target = ladder_features.by_target(extracted)
+        inputs = ladder_features.ladder_inputs(extracted, self.kinds)
         for target in sorted(inputs):
             self._target(target, inputs[target], by_target[target])
 

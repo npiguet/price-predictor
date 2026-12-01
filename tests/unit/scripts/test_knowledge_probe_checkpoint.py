@@ -10,6 +10,7 @@ from effect_knowledge_probes import (
     common,
     labels,
     ladder,
+    ladder_features,
     record_walk,
     sweeps,
 )
@@ -129,14 +130,14 @@ def _assert_one_width(rows) -> None:
 
 
 class TestExtraction:
-    """``ladder.extract_features`` on a gen-3 checkpoint loaded from disk."""
+    """``ladder_features.extract_features`` on a gen-3 checkpoint loaded from disk."""
 
     def test_every_rung_has_one_width_per_target(self, loaded, records, items_by_record):
         chosen = [r for r in records if r.record_id in items_by_record]
         act_hidden: dict = {}
-        extracted = ladder.extract_features(
+        extracted = ladder_features.extract_features(
             loaded, chosen, items_by_record,
-            ladder.ExtractionOptions(batch_size=8, act_hidden=act_hidden))
+            ladder_features.ExtractionOptions(batch_size=8, act_hidden=act_hidden))
         assert extracted and act_hidden
         assert loaded.device.type == "cpu"
         for target in {i.target for i in extracted}:
@@ -144,9 +145,9 @@ class TestExtraction:
 
     def test_the_per_layer_view_reads_every_trunk_layer(self, loaded, records, items_by_record):
         record = next(r for r in records if r.record_id in items_by_record)
-        extracted = ladder.extract_features(
+        extracted = ladder_features.extract_features(
             loaded, [record], {record.record_id: items_by_record[record.record_id]},
-            ladder.ExtractionOptions(per_layer=True))
+            ladder_features.ExtractionOptions(per_layer=True))
         depth = len(loaded.model.trunk.layers)
         assert depth == 2
         assert all(len(item.layers) == depth for item in extracted)

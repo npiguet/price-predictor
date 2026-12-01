@@ -9,7 +9,16 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from effect_knowledge_probes import ablation, common, halves, labels, ladder, record_walk, sweeps
+from effect_knowledge_probes import (
+    ablation,
+    common,
+    halves,
+    labels,
+    ladder,
+    ladder_features,
+    record_walk,
+    sweeps,
+)
 from effect_knowledge_probes import board as board_probe
 from effect_knowledge_probes.line_labelling import RecordObservers
 from effect_knowledge_probes.line_ladders import MIN_LADDER_ITEMS
@@ -132,10 +141,11 @@ class _LadderRun:
     def read(self, read: halves.HalfRead) -> None:
         chosen = read.probe_records()
         progress(f"{read.name}: extracting rung features over {len(chosen)} records")
-        extracted = ladder.extract_features(
+        extracted = ladder_features.extract_features(
             self.probe_model, chosen, read.probe_items,
-            ladder.ExtractionOptions(per_layer=self.per_layer, act_hidden=self.act_hidden))
-        inputs = ladder.ladder_inputs(extracted, self.kinds)
+            ladder_features.ExtractionOptions(per_layer=self.per_layer,
+                                              act_hidden=self.act_hidden))
+        inputs = ladder_features.ladder_inputs(extracted, self.kinds)
         self.scorecard.half(read.stratum, read.half)["probes"] = _probe_scores(inputs)
         self._ladders(read, inputs)
 
