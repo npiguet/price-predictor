@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -48,12 +49,50 @@ from draft_corpus_common import ColourResolver, score_play
 from draft_probes import probe_lib as dpl
 from draft_probes.probe_lib import (
     CardTable,
+    PickSample,
     deck_lane,
     iter_corpus_records,
     iter_corpus_states,
     iter_runners,
 )
 from draft_probes.probe_lib import centred as centred_logits
+
+# What this script writes into --out-dir.
+OUTPUT = "d6_buildfilter.json"
+# A pack is graded only when the grader knows at least this many of its cards.
+MIN_KNOWN = 4
+# The within-pack percentile bins, best card at 1.0 (the last edge is past 1.0
+# so the best card falls in the top bin).
+QUALITY_BINS = [0.0, 0.2, 0.4, 0.6, 0.8, 1.01]
+# A (pack, pick) cell enters the position profile only with this many cards.
+MIN_PICK_CELL = 50
+# The model-pair residuals, by column: gen-4 − gen-1, gen-4 − gen-3, gen-3 −
+# gen-1, and gen-4 − its sibling (the noise floor).
+RESIDUALS = {"d41": ("gen4", "gen1"), "d43": ("gen4", "gen3"),
+             "d31": ("gen3", "gen1"), "sib": ("gen4", "gen4b")}
+
+
+@dataclass(frozen=True)
+class Grader:
+    """A within-pack card grader: its name in the output, its per-card value,
+    and which way is better."""
+
+    name: str
+    values: dict[str, float]
+    higher_is_better: bool
+
+    def percentiles(self, pack_names: list[str]) -> np.ndarray | None:
+        """Each pack card's rank within the pack, 1.0 = best card present and
+        NaN where the grader has no value; None when it knows too few cards."""
+        vals = np.array([self.values.get(nm, np.nan) for nm in pack_names], dtype=float)
+        known = np.isfinite(vals)
+        if known.sum() < MIN_KNOWN:
+            return None
+        order = rankdata(-vals[known] if self.higher_is_better else vals[known],
+                         method="ordinal")
+        pctl = np.full(len(vals), np.nan)
+        pctl[known] = 1.0 - (order - 1) / max(1, known.sum() - 1)
+        return pctl
 
 
 def main() -> int | None:
@@ -69,18 +108,149 @@ def main() -> int | None:
     return run_probe(args, lambda: run(args), __file__)
 
 
+def graders(args: argparse.Namespace) -> list[Grader]:
+    """Forge's human pick order (lower is earlier) and the win-rate label."""
+    rank = card_column(args.forge_hints, "draft_rank")
+    play = score_play(args.win_rates) if args.win_rates.exists() else {}
+    print(f"graders: draft_rank {len(rank)} cards, shrunk_score_play {len(play)}")
+    return [Grader("human", rank, higher_is_better=False),
+            Grader("play", play, higher_is_better=True)]
+
+
+SeatKey = tuple[str, int]
+
+
+def seat_lanes(args: argparse.Namespace, colours: ColourResolver) -> dict[SeatKey, frozenset]:
+    """Each built deck's two colours, by (draft, seat)."""
+    return {(rec.draft_id, i): deck_lane(seat.deck, colours)
+            for rec in iter_corpus_records(args.corpus, args.limit_drafts)
+            for i, seat in enumerate(rec.seats) if seat.deck}
+
+
+@dataclass(frozen=True)
+class GradedPack:
+    """One state (``k``-th of the run) as one grader ranks its pack, with the
+    lane its seat ends up in."""
+
+    k: int
+    sample: PickSample
+    grader: str
+    pctl: np.ndarray
+    lane: frozenset
+
+
+@dataclass(frozen=True)
+class CardRows:
+    """What each (state, card, grader) record is built from."""
+
+    centred: dict[str, list[np.ndarray]]
+    lanes: dict[SeatKey, frozenset]
+    colours: ColourResolver
+
+    def of_state(self, k: int, s: PickSample, grader: Grader) -> list[dict]:
+        pctl = grader.percentiles(s.pack_names)
+        if pctl is None:
+            return []
+        pack = GradedPack(k, s, grader.name, pctl,
+                          self.lanes.get((s.draft_id, s.seat), frozenset()))
+        return [self._row(pack, j) for j in range(len(s.pack_names)) if not np.isnan(pctl[j])]
+
+    def _row(self, pack: GradedPack, j: int) -> dict:
+        k, s = pack.k, pack.sample
+        ids = self.colours(s.pack_names[j])
+        residuals = {col: float(self.centred[a][k][j] - self.centred[b][k][j])
+                     for col, (a, b) in RESIDUALS.items()}
+        return {"grader": pack.grader, "pack": s.state.pack_number,
+                "pick": s.state.pick_number, "pctl": float(pack.pctl[j]),
+                "on_lane": bool(not ids or ids <= pack.lane),
+                **residuals, "g4": float(self.centred["gen4"][k][j])}
+
+
+def _sd(v) -> float:
+    return float(np.std(v))
+
+
+def quality_rows(sub: pd.DataFrame) -> list[dict]:
+    """The residual by within-pack percentile bin."""
+    bins = pd.cut(sub["pctl"], QUALITY_BINS, right=False)
+    quality = sub.groupby(bins, observed=True).agg(
+        n=("pctl", "size"), abs_d41=("abs_d41", "mean"), abs_d31=("abs_d31", "mean"),
+        abs_sib=("abs_sib", "mean"), mean_d41=("d41", "mean"),
+        sd_g4=("g4", _sd))
+    return [{"pctl_lo": iv.left, "pctl_hi": iv.right, **r}
+            for iv, r in zip(quality.index, quality.to_dict("records"))]
+
+
+def lane_rows(sub: pd.DataFrame) -> list[dict]:
+    """The residual on and off the seat's eventual lane, on-lane first."""
+    lane = sub.groupby("on_lane").agg(n=("d41", "size"), abs_d41=("abs_d41", "mean"),
+                                      mean_d41=("d41", "mean"))
+    return [{"on_lane": bool(on), **r}
+            for on, r in sorted(lane.to_dict("index").items(), reverse=True)]
+
+
+def _ratio(r: dict) -> float:
+    return r["abs_d41"] / r["abs_sib"] if r["abs_sib"] > 0 else float("nan")
+
+
+def print_grader(grader: str, table_rows: list[dict], lanes: list[dict]) -> None:
+    print(f"\n=== residual by within-pack quality ({grader} grader) ===")
+    print_table(["pctl", "n", "|g4-g1|", "|g3-g1|", "|sibling|", "ratio", "g4-g1",
+                 "sd(g4)"],
+                [[f"{r['pctl_lo']:.1f}-{r['pctl_hi']:.1f}", r["n"], num(r["abs_d41"], 3),
+                  num(r["abs_d31"], 3), num(r["abs_sib"], 3), num(_ratio(r), 2),
+                  num(r["mean_d41"], 3), num(r["sd_g4"], 3)] for r in table_rows],
+                "l" + "r" * 7)
+    print("  by lane: " + ", ".join(
+        f"{'on' if r['on_lane'] else 'off'}-lane abs={r['abs_d41']:.3f} "
+        f"(mean {r['mean_d41']:+.3f}, n={r['n']})" for r in lanes))
+
+
+def pick_rows(cards: pd.DataFrame) -> list[dict]:
+    """The same residual by position in the draft — the leverage profile at
+    card level — on the human grader's cards."""
+    human = cards[cards["grader"] == "human"]
+    cells = human.groupby(["pick", "pack"]).agg(
+        n=("d41", "size"), abs_d41=("abs_d41", "mean"), abs_d31=("abs_d31", "mean"),
+        abs_sib=("abs_sib", "mean")).to_dict("index")
+    return [{"pack": int(pn), "pick": int(pk), **r}
+            for (pk, pn), r in cells.items() if r["n"] >= MIN_PICK_CELL]
+
+
+def _pick_cell(r: dict) -> str:
+    """``pick:ratio`` of the gen-4 − gen-1 residual over the sibling floor."""
+    if r["abs_sib"] > 0:
+        return f"{r['pick']}:{r['abs_d41'] / r['abs_sib']:.2f}"
+    return f"{r['pick']}:-"
+
+
+def print_by_pick(by_pick: list[dict]) -> None:
+    print("\n=== residual size by position in the draft "
+          "(gen4-gen1 over the sibling floor) ===")
+    for pn in (1, 2, 3):
+        print(f"  pack {pn}: " + " ".join(_pick_cell(r) for r in by_pick if r["pack"] == pn))
+
+
+def report(cards: pd.DataFrame) -> dict:
+    """Per grader the residual by quality and by lane, then by pick; printed as
+    it is computed."""
+    out = {}
+    for grader in ("human", "play"):
+        sub = cards[cards["grader"] == grader]
+        if sub.empty:
+            continue
+        out[grader] = {"by_quality": quality_rows(sub), "by_lane": lane_rows(sub)}
+        print_grader(grader, out[grader]["by_quality"], out[grader]["by_lane"])
+    out["by_pick"] = pick_rows(cards)
+    print_by_pick(out["by_pick"])
+    return out
+
+
 def run(args: argparse.Namespace) -> None:
     table = CardTable(args.cards_path)
     colours = ColourResolver(args.cards_path)
-    rank = card_column(args.forge_hints, "draft_rank")  # Forge's human pick order, lower = earlier
-    play = score_play(args.win_rates) if args.win_rates.exists() else {}
-    print(f"graders: draft_rank {len(rank)} cards, shrunk_score_play {len(play)}")
-
-    lanes: dict[tuple[str, int], frozenset] = {}
-    for rec in iter_corpus_records(args.corpus, args.limit_drafts):
-        for i, seat in enumerate(rec.seats):
-            if seat.deck:
-                lanes[(rec.draft_id, i)] = deck_lane(seat.deck, colours)
+    grading = graders(args)
+    lanes = seat_lanes(args, colours)
 
     samples = list(iter_corpus_states(args.corpus, table, dpl.StateFilter(
         labels=["gen4"], limit_drafts=args.limit_drafts)))
@@ -90,89 +260,16 @@ def run(args: argparse.Namespace) -> None:
                for gen, runner in iter_runners(table, args.batch, dpl.agents(args))}
 
     # Per (state, card) records: the residual and each grader's within-pack rank.
-    rows = []
-    for k, s in enumerate(samples):
-        lane = lanes.get((s.draft_id, s.seat), frozenset())
-        for grader, tbl in (("human", rank), ("play", play)):
-            vals = np.array([tbl.get(nm, np.nan) for nm in s.pack_names], dtype=float)
-            known = np.isfinite(vals)
-            if known.sum() < 4:
-                continue
-            # Rank within the pack, 1.0 = best card present. Human draft_rank is
-            # "lower is better", the win-rate label is "higher is better".
-            order = rankdata(vals[known] if grader == "human" else -vals[known],
-                             method="ordinal")
-            pctl = np.full(len(vals), np.nan)
-            pctl[known] = 1.0 - (order - 1) / max(1, known.sum() - 1)
-            for j, nm in enumerate(s.pack_names):
-                if np.isnan(pctl[j]):
-                    continue
-                ids = colours(nm)
-                rows.append({
-                    "grader": grader,
-                    "pack": s.state.pack_number,
-                    "pick": s.state.pick_number,
-                    "pctl": float(pctl[j]),
-                    "on_lane": bool(not ids or ids <= lane),
-                    "d41": float(centred["gen4"][k][j] - centred["gen1"][k][j]),
-                    "d43": float(centred["gen4"][k][j] - centred["gen3"][k][j]),
-                    "d31": float(centred["gen3"][k][j] - centred["gen1"][k][j]),
-                    "sib": float(centred["gen4"][k][j] - centred["gen4b"][k][j]),
-                    "g4": float(centred["gen4"][k][j]),
-                })
-
+    build = CardRows(centred, lanes, colours)
+    rows = [row for k, s in enumerate(samples) for grader in grading
+            for row in build.of_state(k, s, grader)]
     print(f"{len(rows)} (state, card, grader) records")
     cards = pd.DataFrame(rows)
     for col in ("d41", "d31", "sib"):
         cards[f"abs_{col}"] = cards[col].abs()
-    report = {}
-    for grader in ("human", "play"):
-        sub = cards[cards["grader"] == grader]
-        if sub.empty:
-            continue
-        bins = pd.cut(sub["pctl"], [0.0, 0.2, 0.4, 0.6, 0.8, 1.01], right=False)
-        quality = sub.groupby(bins, observed=True).agg(
-            n=("pctl", "size"), abs_d41=("abs_d41", "mean"), abs_d31=("abs_d31", "mean"),
-            abs_sib=("abs_sib", "mean"), mean_d41=("d41", "mean"),
-            sd_g4=("g4", lambda v: float(np.std(v))))
-        table_rows = [{"pctl_lo": iv.left, "pctl_hi": iv.right, **r}
-                      for iv, r in zip(quality.index, quality.to_dict("records"))]
-        lane = sub.groupby("on_lane").agg(n=("d41", "size"), abs_d41=("abs_d41", "mean"),
-                                          mean_d41=("d41", "mean"))
-        lane_rows = [{"on_lane": bool(on), **r}
-                     for on, r in sorted(lane.to_dict("index").items(), reverse=True)]
-        report[grader] = {"by_quality": table_rows, "by_lane": lane_rows}
-        print(f"\n=== residual by within-pack quality ({grader} grader) ===")
-        print_table(["pctl", "n", "|g4-g1|", "|g3-g1|", "|sibling|", "ratio", "g4-g1",
-                     "sd(g4)"],
-                    [[f"{r['pctl_lo']:.1f}-{r['pctl_hi']:.1f}", r["n"], num(r["abs_d41"], 3),
-                      num(r["abs_d31"], 3), num(r["abs_sib"], 3),
-                      num(r["abs_d41"] / r["abs_sib"] if r["abs_sib"] > 0 else float("nan"), 2),
-                      num(r["mean_d41"], 3), num(r["sd_g4"], 3)] for r in table_rows],
-                    "l" + "r" * 7)
-        print("  by lane: " + ", ".join(
-            f"{'on' if r['on_lane'] else 'off'}-lane abs={r['abs_d41']:.3f} "
-            f"(mean {r['mean_d41']:+.3f}, n={r['n']})" for r in lane_rows))
 
-    # The same residual by pick index — the leverage profile at card level.
-    human = cards[cards["grader"] == "human"]
-    by_pick = [
-        {"pack": int(pn), "pick": int(pk), **r}
-        for (pk, pn), r in human.groupby(["pick", "pack"]).agg(
-            n=("d41", "size"), abs_d41=("abs_d41", "mean"), abs_d31=("abs_d31", "mean"),
-            abs_sib=("abs_sib", "mean")).to_dict("index").items()
-        if r["n"] >= 50]
-    report["by_pick"] = by_pick
-    print("\n=== residual size by position in the draft "
-          "(gen4-gen1 over the sibling floor) ===")
-    for pn in (1, 2, 3):
-        vals = [r for r in by_pick if r["pack"] == pn]
-        print(f"  pack {pn}: " + " ".join(
-            f"{r['pick']}:{r['abs_d41'] / r['abs_sib']:.2f}"
-            if r["abs_sib"] > 0 else f"{r['pick']}:-" for r in vals))
-
-    write_json(args.out_dir / "d6_buildfilter.json", {"n_states": len(samples), "report": report})
-    print(f"\nwrote {args.out_dir / 'd6_buildfilter.json'}")
+    write_json(args.out_dir / OUTPUT, {"n_states": len(samples), "report": report(cards)})
+    print(f"\nwrote {args.out_dir / OUTPUT}")
 
 
 if __name__ == "__main__":
