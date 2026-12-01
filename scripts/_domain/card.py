@@ -100,9 +100,15 @@ class Card:
         """The value of every line with this key, in order."""
         return tuple(e.value for e in self.entries if e.key == key)
 
+    @cached_property
+    def front_entries(self) -> tuple[Line, ...]:
+        """:attr:`entries` of the front face: those before an ``ALTERNATE`` line."""
+        cut = self.lines.index(_SECOND_FACE) if self.has_second_face else len(self.lines)
+        return self.entries[:cut]
+
     def field(self, key: str) -> str | None:
-        """The first value under ``key`` (the front face's), or None."""
-        return next((e.value for e in self.entries if e.key == key), None)
+        """The front face's value under ``key``, or None when it has none."""
+        return next((e.value for e in self.front_entries if e.key == key), None)
 
     @cached_property
     def body(self) -> str:
@@ -173,7 +179,8 @@ class Card:
     def cost_text(self) -> str | None:
         """The front face's ``mana cost:`` value as written (``{2}{W/U}``),
         None when missing or empty."""
-        return self.text.mana_cost_line()
+        front = self.text.text.split("\nALTERNATE\n", 1)[0]
+        return ConvertedCardText(front).mana_cost_line()
 
     @cached_property
     def mana_cost(self) -> ManaCost | None:

@@ -151,3 +151,11 @@ def test_a_combat_trick_is_no_removal_and_meets_the_trick_rules():
     assert not trick("spell[1]: target creature gets +2/-2 until end of turn.")   # a shrink
     assert not trick("spell[1]: target creature gains flying.", "sorcery")
     assert not trick("static: creatures you control get +1/+1.", "creature")
+
+
+def test_single_valued_fields_come_from_the_front_face_only():
+    town = Card.of("name: zanarkand\ntypes: land town\n\nALTERNATE\n\n"
+                   "name: lasting fayth\nmana cost: {4}{G}{G}\ntypes: sorcery\n"
+                   "power toughness: 1/1")
+    assert town.cost_text is None and town.mana_value == 0 and town.pt is None
+    assert town.field("mana cost") is None and town.values("mana cost") == ("{4}{g}{g}",)
