@@ -51,7 +51,7 @@ from __future__ import annotations
 import argparse
 import csv
 import sys
-from collections import Counter, defaultdict
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -74,11 +74,14 @@ from draft_probes.probe_lib import (
     CardTable,
     PickSample,
     argmaxes,
+    card_scalars,
     centred,
     colour_split,
     iter_corpus_states,
     iter_runners,
+    p1p1_samples,
     replay_fidelity,
+    static_agreement,
 )
 
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
@@ -109,35 +112,7 @@ MIN_DET_STD = 1e-9
 # --------------------------------------------------------------------------
 # Part 1 — the P1P1 states and the per-card scalar
 # --------------------------------------------------------------------------
-
-def p1p1_samples(corpus: Path, table: CardTable, limit_drafts: int | None) -> list[PickSample]:
-    """One sample per distinct opening booster, from every seat of every draft.
-
-    Boosters are deduped on their (sorted) card multiset: the P1P1 state holds
-    nothing but the pack, so two seats opening the same 15 cards are the same
-    state and would double-count in the per-card average.
-    """
-    seen: set[tuple[str, ...]] = set()
-    out: list[PickSample] = []
-    for sample in iter_corpus_states(corpus, table, dpl.StateFilter(
-            limit_drafts=limit_drafts, clocks=[(1, 1)])):
-        key = tuple(sorted(sample.pack_names))
-        if key not in seen:
-            seen.add(key)
-            out.append(sample)
-    return out
-
-
-def card_scalars(samples, cent) -> tuple[dict[str, float], Counter]:
-    """Per-card mean centred P1P1 logit, plus how many boosters it appeared in."""
-    total: defaultdict[str, float] = defaultdict(float)
-    n: Counter = Counter()
-    for s, c in zip(samples, cent):
-        for name, v in zip(s.pack_names, c):
-            total[name] += float(v)
-            n[name] += 1
-    return {k: total[k] / n[k] for k in total}, n
-
+# (``probe_lib.p1p1_samples`` and ``probe_lib.card_scalars``, shared with d9)
 
 @dataclass(frozen=True)
 class StateSets:
@@ -494,18 +469,7 @@ def attribution(grades: Grades, n_boot: int) -> dict:
 # --------------------------------------------------------------------------
 # Part 4 — how much of the policy is the fixed order
 # --------------------------------------------------------------------------
-
-def static_agreement(states, scalar: dict[str, float], argmax) -> np.ndarray:
-    """Per state: 1.0 when the best pack card by the context-free ``scalar`` is
-    the policy's ``argmax`` pick, 0.0 when it is not, NaN when a pack card has
-    no scalar."""
-    agree = np.full(len(states), np.nan)
-    for i, s in enumerate(states):
-        vals = [scalar.get(n) for n in s.pack_names]
-        if all(v is not None for v in vals):
-            agree[i] = float(int(np.argmax(vals)) == argmax[i])
-    return agree
-
+# (``probe_lib.static_agreement``, shared with d9)
 
 def _mean_by(agree: np.ndarray, m: np.ndarray, values: np.ndarray) -> dict[int, float]:
     return {int(v): float(agree[m & (values == v)].mean()) for v in sorted(set(values.tolist()))}

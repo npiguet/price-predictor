@@ -49,14 +49,16 @@ from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import spearman
 from draft_corpus_common import ColourResolver
 from draft_probes import probe_lib as dpl
-from draft_probes.d2_pickorder import card_scalars, p1p1_samples, static_agreement
 from draft_probes.probe_lib import (
     CardTable,
     argmaxes,
+    card_scalars,
     centred,
     iter_corpus_states,
     iter_runners,
     mean_substitute,
+    p1p1_samples,
+    static_agreement,
 )
 
 from draft.domain.draft_state import TYPE_POOL, TYPE_TAKEN

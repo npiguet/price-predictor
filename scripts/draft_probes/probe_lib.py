@@ -16,6 +16,9 @@ and the small colour and logit helpers several of them use:
 - :class:`PolicyRunner` — batched forward passes returning per-PACK logits, with
   an optional per-sample :class:`Intervention`.
 
+The context-free pick order d2 measures and d9 tracks across checkpoints is
+here too: :func:`p1p1_samples`, :func:`card_scalars`, :func:`static_agreement`.
+
 States come from :func:`draft.domain.draft_state.build_state`, the oracle the
 live tracker is pinned to, so a replayed state is the one the deployed policy saw
 (see :func:`iter_corpus_states`).
@@ -24,7 +27,7 @@ live tracker is pinned to, so a replayed state is the one the deployed policy sa
 from __future__ import annotations
 
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from itertools import islice
@@ -556,6 +559,47 @@ def replay_fidelity(samples: Sequence[PickSample], logits: Sequence[np.ndarray])
     """Share of recorded picks the policy's argmax reproduces."""
     return float(np.mean([int(np.argmax(ln) == s.target)
                           for s, ln in zip(samples, logits) if s.target >= 0]))
+
+
+def p1p1_samples(corpus: Path, table: CardTable, limit_drafts: int | None) -> list[PickSample]:
+    """One sample per distinct opening booster, from every seat of every draft.
+
+    Boosters are deduped on their (sorted) card multiset: the P1P1 state holds
+    nothing but the pack, so two seats opening the same 15 cards are the same
+    state and would double-count in the per-card average.
+    """
+    seen: set[tuple[str, ...]] = set()
+    out: list[PickSample] = []
+    for sample in iter_corpus_states(corpus, table, StateFilter(
+            limit_drafts=limit_drafts, clocks=[(1, 1)])):
+        key = tuple(sorted(sample.pack_names))
+        if key not in seen:
+            seen.add(key)
+            out.append(sample)
+    return out
+
+
+def card_scalars(samples, cent) -> tuple[dict[str, float], Counter]:
+    """Per-card mean centred P1P1 logit, plus how many boosters it appeared in."""
+    total: defaultdict[str, float] = defaultdict(float)
+    n: Counter = Counter()
+    for s, c in zip(samples, cent):
+        for name, v in zip(s.pack_names, c):
+            total[name] += float(v)
+            n[name] += 1
+    return {k: total[k] / n[k] for k in total}, n
+
+
+def static_agreement(states, scalar: dict[str, float], argmax) -> np.ndarray:
+    """Per state: 1.0 when the best pack card by the context-free ``scalar`` is
+    the policy's ``argmax`` pick, 0.0 when it is not, NaN when a pack card has
+    no scalar."""
+    agree = np.full(len(states), np.nan)
+    for i, s in enumerate(states):
+        vals = [scalar.get(n) for n in s.pack_names]
+        if all(v is not None for v in vals):
+            agree[i] = float(int(np.argmax(vals)) == argmax[i])
+    return agree
 
 
 def absolute_pick(state: RawPickState) -> int:

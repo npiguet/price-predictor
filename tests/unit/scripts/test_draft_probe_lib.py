@@ -171,3 +171,30 @@ def test_a_carried_donor_state_feeds_the_pool_transplant():
     moved = pl.transplant_pool(pl.payload_of)(receiver.carrying(donor))
     assert moved.card_idx.tolist() == [9, 8, 5, 6]
     assert pl.payload_of(receiver.carrying(donor)) is donor  # a state payload is its own edit
+
+
+def test_the_opening_boosters_are_read_once_per_distinct_pack(tmp_path):
+    # Every seat opens its own booster at pack 1 pick 1; both drafts open the same two.
+    samples = pl.p1p1_samples(_corpus(tmp_path), _table(), limit_drafts=None)
+    assert [(s.draft_id, s.seat, sorted(s.pack_names)) for s in samples] == [
+        ("d0", 0, ["c0a", "c0b"]), ("d0", 1, ["c1a", "c1b"])]
+    assert len(pl.p1p1_samples(_corpus(tmp_path), _table(), limit_drafts=1)) == 2
+
+
+def _pack(*names: str) -> pl.PickSample:
+    return pl.PickSample("d0", 0, "gen4", "TST", _state(range(len(names)), [TYPE_PACK] * len(names)),
+                         list(names), names[0])
+
+
+def test_a_card_scalar_is_its_mean_centred_logit_over_the_packs_it_appears_in():
+    scalar, appear = pl.card_scalars([_pack("a", "b"), _pack("b", "c")],
+                                     [np.array([1.0, -1.0]), np.array([2.0, -2.0])])
+    assert scalar == {"a": 1.0, "b": 0.5, "c": -2.0}
+    assert appear == {"a": 1, "b": 2, "c": 1}
+
+
+def test_the_static_order_agrees_when_its_best_card_is_the_pick_and_is_nan_on_an_unknown_card():
+    states = [_pack("a", "b"), _pack("b", "c"), _pack("a", "x")]
+    agree = pl.static_agreement(states, {"a": 1.0, "b": 0.5, "c": -2.0}, [0, 1, 0])
+    assert agree[:2].tolist() == [1.0, 0.0]
+    assert np.isnan(agree[2])
