@@ -303,7 +303,7 @@ def run(args: argparse.Namespace) -> None:
     limit = 300 if args.smoke else args.limit
 
     probe = pl.Probe.from_args(args, device="cpu")      # no scoring here, only the locator
-    book = Book(probe, pl.load_win_rates(args.win_rates))
+    book = Book.from_args(probe, args)
     rows, slots, slots_by_color, shape, creatures = collect(
         book, pl.ContextCorpus.from_args(args), limit)
     add_expected(rows)

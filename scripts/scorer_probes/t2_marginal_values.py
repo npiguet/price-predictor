@@ -32,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _domain.card import Card
 from _domain.card_features import card_features
+from _lib import corpora
 from _lib.csvio import write_csv
 from _lib.probe_run import add_out_dir_argument, run_probe
 from scorer_probes import probe_lib as pl
@@ -63,8 +64,9 @@ SWAP_CHUNK = 2048           # swapped matrices built per scoring call
 def collect_decks(match_files: list[Path], per_method_cap: int, max_lines: int | None = None):
     """Distinct decks of every kept method, capped per method. -> {method: [MatchDeck]}"""
     per_method: dict[str, list[pl.MatchDeck]] = {m: [] for m in KEEP_METHODS}
-    for d in pl.sample_match_decks(match_files, per_method_cap, lines=max_lines,
-                                   group=lambda d: d.method if d.method in per_method else None):
+    quota = pl.DeckQuota(per_method_cap,
+                         group=lambda d: d.method if d.method in per_method else None)
+    for d in pl.sample_match_decks(pl.match_decks(match_files, lines=max_lines), quota):
         per_method[d.method].append(d)
         if all(len(v) >= per_method_cap for v in per_method.values()):
             break
@@ -462,7 +464,7 @@ def run(args: argparse.Namespace) -> None:
 
     probe = pl.Probe.from_args(args, device=args.device)
     print(f"scorer on {probe.device}, d_model={probe.d_model}", flush=True)
-    wr = pl.load_win_rates(args.win_rates)
+    wr = corpora.load_win_rates(args.win_rates)
     print(f"win-rate labels: {len(wr)} cards", flush=True)
 
     per_method_cap = max(args.loo_decks, 400)

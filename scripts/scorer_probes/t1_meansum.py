@@ -35,17 +35,17 @@ from _lib.markdown import banner
 from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import mean_se
 from scorer_probes import probe_lib as pl
-from scorer_probes.probe_lib import CardBook, context_queue, resolve_context, score_streaming
+from scorer_probes.probe_lib import CardBook, Context, context_queue, resolve_context
 
 OUT_NAME = "t1_add_deltas.csv"
 SEED = 42
 
 
 def sample_contexts(book: CardBook, corpus: pl.ContextCorpus, n_ctx: int,
-                    rng: random.Random) -> list[dict]:
+                    rng: random.Random) -> list[Context]:
     """(pool, deck) pairs spread over distinct sets, fully resolvable."""
     pools, decks, queue = context_queue(corpus.pools, corpus.decks, rng)
-    out: list[dict] = []
+    out: list[Context] = []
     skipped = 0
     for idx in queue:
         if len(out) >= n_ctx:
@@ -55,7 +55,7 @@ def sample_contexts(book: CardBook, corpus: pl.ContextCorpus, n_ctx: int,
             skipped += 1
         else:
             out.append(ctx)
-    print(f"sampled {len(out)} contexts over {len({c['set_code'] for c in out})} sets "
+    print(f"sampled {len(out)} contexts over {len({c.set_code for c in out})} sets "
           f"({skipped} skipped as unresolvable)", flush=True)
     return out
 
@@ -75,7 +75,7 @@ def report_fit(tag: str, x, y) -> None:
           f"slope={slope:+.5f}  intercept={intercept:+.6f}  resid_sd={resid.std():.5f}")
 
 
-def build_rows(probe: pl.Probe, book: CardBook, contexts: list[dict],
+def build_rows(probe: pl.Probe, book: CardBook, contexts: list[Context],
                max_cand: int, rng: random.Random) -> list[dict]:
     """One row per (context, candidate); scores base + all adds in one pass."""
     specs: list[tuple[int, str | None]] = []   # (ctx position, candidate or None=base)
@@ -83,8 +83,8 @@ def build_rows(probe: pl.Probe, book: CardBook, contexts: list[dict],
     cand_lists: list[list[str]] = []
 
     for ci, ctx in enumerate(contexts):
-        base_mats.append(np.stack([book.get(n).emb for n in ctx["deck"]]))
-        cands = sorted(ctx["avail"])           # distinct names; dupes score identically
+        base_mats.append(np.stack([book.get(n).emb for n in ctx.deck]))
+        cands = sorted(ctx.avail)           # distinct names; dupes score identically
         if len(cands) > max_cand:
             cands = sorted(rng.sample(cands, max_cand))
         cand_lists.append(cands)
@@ -99,7 +99,7 @@ def build_rows(probe: pl.Probe, book: CardBook, contexts: list[dict],
         return np.concatenate([base, book.get(cand).emb[None, :]], axis=0)
 
     print(f"scoring {len(specs)} decks ({len(contexts)} bases + adds)...", flush=True)
-    scores = score_streaming(probe, len(specs), build, label="t1")
+    scores = probe.score_streaming(len(specs), build, label="t1")
 
     base_score = {}
     for i, (ci, cand) in enumerate(specs):
@@ -111,8 +111,8 @@ def build_rows(probe: pl.Probe, book: CardBook, contexts: list[dict],
         if cand is None:
             continue
         ctx = contexts[ci]
-        deck = ctx["deck"]
-        main = set(ctx["main"])
+        deck = ctx.deck
+        main = set(ctx.main)
         qs = [book.get(n).q for n in deck if not book.get(n).is_land]
         qs = [q for q in qs if q is not None]
         qbar = float(np.mean(qs)) if qs else float("nan")
@@ -129,8 +129,8 @@ def build_rows(probe: pl.Probe, book: CardBook, contexts: list[dict],
                 land_class = "colorless_land"
 
         rows.append({
-            "context_id": ctx["cid"],
-            "set_code": ctx["set_code"],
+            "context_id": ctx.cid,
+            "set_code": ctx.set_code,
             "n": len(deck),
             "s0": round(float(s0), 6),
             "qbar": round(qbar, 6) if np.isfinite(qbar) else "",
@@ -290,7 +290,7 @@ def run(args: argparse.Namespace) -> None:
     rng = random.Random(SEED)
     probe = pl.Probe.from_args(args, device=device)
     print(f"device={probe.device} contexts={n_ctx} max_cand={args.max_cand}", flush=True)
-    book = CardBook(probe, pl.load_win_rates(args.win_rates))
+    book = CardBook.from_args(probe, args)
 
     contexts = sample_contexts(book, pl.ContextCorpus.from_args(args), n_ctx, rng)
     rows = build_rows(probe, book, contexts, args.max_cand, rng)

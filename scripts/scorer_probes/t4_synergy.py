@@ -70,7 +70,9 @@ from _lib.markdown import print_table
 from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import Summary, mean_se
 from scorer_probes import probe_lib as pl
-from scorer_probes.probe_lib import WUBRG, CardBook, DeckBank, Preset
+from scorer_probes.probe_lib import CardBook, DeckBank, Preset
+
+from price_predictor.domain.value_objects import WUBRG
 
 SEED = 42
 
@@ -172,8 +174,8 @@ def collect_context_decks(book: CardBook, match_files: list[Path], sets_needed: 
     def group(d: pl.MatchDeck):
         return (d.set_code, d.method in PREFERRED_METHODS) if d.set_code in sets_needed else None
 
-    for rec in pl.sample_match_decks(match_files, lambda g: cap_pref if g[1] else cap_other,
-                                     group=group, make=make):
+    quota = pl.DeckQuota(lambda g: cap_pref if g[1] else cap_other, group=group)
+    for rec in pl.sample_match_decks(pl.match_decks(match_files), quota, make=make):
         out[rec["set"]].append(rec)
         kept += 1
     for s in out:
@@ -903,7 +905,7 @@ def run(args: argparse.Namespace) -> None:
           f"seed={SEED} entries={n_entries or 'all'} contexts={n_ctx}")
     probe = pl.Probe.from_args(args, device=args.device)
     print(f"device={probe.device} d_model={probe.d_model}", flush=True)
-    book = CardBook(probe, pl.load_win_rates(args.win_rates), q_fallback="median")
+    book = CardBook.from_args(probe, args, q_fallback="median")
     print(f"label fallback (corpus median shrunk_score_play): {book.q_fallback:+.5f}")
 
     entries, dropped = prepare_entries(raw, book)

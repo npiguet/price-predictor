@@ -14,6 +14,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _domain.card import Card
+from _lib import corpora
 from _lib.probe_run import add_out_dir_argument, run_probe
 from scorer_probes import probe_lib as pl
 
@@ -96,7 +97,7 @@ def join_labels(args: argparse.Namespace) -> pd.DataFrame:
     """One row per labelled card with converted text and an embedding."""
     locator = pl.ConvertedCardLocator(args.cards_path)
     rows = []
-    for name, rec in pl.load_win_rates(args.win_rates).items():
+    for name, rec in corpora.load_win_rates(args.win_rates).items():
         text = locator.load_text(name)
         emb = locator.load_embedding(name)
         if text is None or emb is None:

@@ -48,6 +48,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from _lib import corpora
 from _lib.jsonio import write_json
 from _lib.markdown import banner, print_table
 from _lib.markdown import num as fmt
@@ -62,7 +63,7 @@ from _lib.stats import (
     spearman,
 )
 from scorer_probes import probe_lib as pl
-from scorer_probes.probe_lib import DeckBank, Preset, score_streaming
+from scorer_probes.probe_lib import DeckBank, Preset
 
 from sealed.domain import card_embedding_layout as layout
 from sealed.infrastructure.pool_file_reader import parse_generated_decks, parse_pools
@@ -92,8 +93,8 @@ def resid(y: np.ndarray, controls: np.ndarray) -> np.ndarray:
 def score_name_lists(probe: pl.Probe, bank: DeckBank, lists: list[list[str]],
                      chunk: int = 256) -> np.ndarray:
     """Score decks given as name lists, building matrices chunk by chunk."""
-    return score_streaming(probe, len(lists),
-                           lambda i: np.stack([bank.emb[n] for n in lists[i]]), chunk)
+    return probe.score_streaming(len(lists),
+                                 lambda i: np.stack([bank.emb[n] for n in lists[i]]), chunk)
 
 
 def load_aligned_pairs(bank: DeckBank, corpus: pl.ContextCorpus, n_decks: int,
@@ -927,7 +928,7 @@ def run(args: argparse.Namespace) -> None:
         results["meta"]["device"] = probe.device
         print(f"device={probe.device}  d_model={probe.d_model}")
 
-    wr = pl.load_win_rates(args.win_rates) if {"B", "D"} & sections else {}
+    wr = corpora.load_win_rates(args.win_rates) if {"B", "D"} & sections else {}
     med = float("nan")
     if wr:
         vals = [r["shrunk_score_play"] for r in wr.values()

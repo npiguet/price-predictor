@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _domain.card import Card
 from _domain.card_features import card_classes
+from _lib import corpora
 from _lib.jsonio import write_json
 from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import ols
@@ -201,13 +202,13 @@ def sec_t1color(args: argparse.Namespace):
 
 def sec_addrobust(args: argparse.Namespace):
     probe = pl.Probe.from_args(args)
-    wr = pl.load_win_rates(args.win_rates)
+    wr = corpora.load_win_rates(args.win_rates)
     # Each context needs its own deck plus the five next same-set builds to
     # draw add candidates from.
     decks_by_set: dict[str, list[tuple[str, ...]]] = {}
     match_file = args.gen0_match_file
-    for d in pl.sample_match_decks(
-            [match_file], 6, group=lambda d: d.set_code if d.method == "forge-best" else None):
+    quota = pl.DeckQuota(6, group=lambda d: d.set_code if d.method == "forge-best" else None)
+    for d in pl.sample_match_decks(pl.match_decks([match_file]), quota):
         decks_by_set.setdefault(d.set_code, []).append(d.cards)
     base_mats, adds = [], []
     for s in [s for s, v in decks_by_set.items() if len(v) >= 6][:50]:
@@ -263,7 +264,7 @@ def sec_colors(args: argparse.Namespace):
     """Splash economics in the gen4-512 builds: off-color vs main-color card
     labels by deck color count, exact color-count census, and the 5-color
     decks' set concentration and multicolor share."""
-    wr = pl.load_win_rates(args.win_rates)
+    wr = corpora.load_win_rates(args.win_rates)
     loc = pl.ConvertedCardLocator(args.cards_path)
     pip_cache: dict = {}
 

@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _domain.card import Card
 from _domain.card_features import card_features
+from _lib import corpora
 from _lib.csvio import write_csv
 from _lib.probe_run import add_out_dir_argument, run_probe
 from scorer_probes import probe_lib as pl
@@ -27,7 +28,8 @@ PER_METHOD_CAP = 4000
 
 
 def collect_decks(match_files: list[Path]) -> list[pl.MatchDeck]:
-    decks = list(pl.sample_match_decks(match_files, PER_METHOD_CAP))
+    decks = list(pl.sample_match_decks(pl.match_decks(match_files),
+                                       pl.DeckQuota(PER_METHOD_CAP)))
     print("collected:", dict(Counter(d.method for d in decks)))
     return decks
 
@@ -106,7 +108,7 @@ def main():
 
 def run(args: argparse.Namespace) -> None:
     probe = pl.Probe.from_args(args)
-    wr = pl.load_win_rates(args.win_rates)
+    wr = corpora.load_win_rates(args.win_rates)
     decks = collect_decks(args.match_files)
 
     text_cache: dict = {}

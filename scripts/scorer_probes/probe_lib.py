@@ -13,6 +13,7 @@ reads or writes a fixed location.
 from __future__ import annotations
 
 import argparse
+import math
 import random
 from collections import Counter
 from collections.abc import Callable, Hashable, Iterable, Iterator
@@ -34,7 +35,12 @@ from sealed.infrastructure.converted_card_locator import (
     ConvertedCardLocator,
 )
 from sealed.infrastructure.match_data_loader import MatchOutcome, parse_match_outcome
-from sealed.infrastructure.pool_file_reader import parse_generated_decks, parse_pools
+from sealed.infrastructure.pool_file_reader import (
+    GeneratedDeck,
+    SealedPool,
+    parse_generated_decks,
+    parse_pools,
+)
 from sealed.infrastructure.scorer_store import ScorerStore
 
 DATA_DIR = Path(__file__).resolve().parent
@@ -177,22 +183,27 @@ class Probe:
                 on_batch(batch, mask)
         return out
 
+    def score_streaming(self, n: int, build: Callable[[int], np.ndarray],
+                        batch_size: int = 1024, label: str = "") -> np.ndarray:
+        """Score ``n`` decks whose matrices ``build(i)`` materializes one batch at a time.
 
-def score_streaming(probe: Probe, n: int, build: Callable[[int], np.ndarray],
-                    batch_size: int = 1024, label: str = "") -> np.ndarray:
-    """Score ``n`` decks whose matrices ``build(i)`` materializes one batch at a time.
+        Stacking every matrix first would hold a whole corpus resident (gigabytes);
+        building per batch is numerically identical and stays at a few MB.
+        """
+        out = np.empty(n, dtype=np.float64)
+        for lo in range(0, n, batch_size):
+            hi = min(n, lo + batch_size)
+            out[lo:hi] = self.score_matrices([build(i) for i in range(lo, hi)],
+                                             batch_size=batch_size)
+            if label:
+                print(f"  {label} scored {hi}/{n}", flush=True)
+        return out
 
-    Stacking every matrix first would hold a whole corpus resident (gigabytes);
-    building per batch is numerically identical and stays at a few MB.
-    """
-    out = np.empty(n, dtype=np.float64)
-    for lo in range(0, n, batch_size):
-        hi = min(n, lo + batch_size)
-        out[lo:hi] = probe.score_matrices([build(i) for i in range(lo, hi)],
-                                          batch_size=batch_size)
-        if label:
-            print(f"  {label} scored {hi}/{n}", flush=True)
-    return out
+
+def deck_key(cards: Iterable[str]) -> tuple[str, ...]:
+    """A deck's sorted nonbasic multiset: what the scorer sees of it, and what
+    ``DeckBank`` scores it by."""
+    return tuple(sorted(nonbasic(cards)))
 
 
 class DeckBank:
@@ -225,7 +236,7 @@ class DeckBank:
 
     def add(self, deck: Iterable[str]) -> int | None:
         """The deck's index; None if it is empty or holds an unusable card."""
-        key = tuple(sorted(nonbasic(deck)))
+        key = deck_key(deck)
         if not key:
             return None
         hit = self.index.get(key)
@@ -242,20 +253,21 @@ class DeckBank:
         return np.stack([self.emb[c] for c in self.keys[i]])
 
     def score_all(self, probe: Probe, which: list[int], batch: int = 1024,
-                  transform: Callable[[np.ndarray, int], np.ndarray] | None = None,
-                  label: str = "") -> np.ndarray:
+                  transform: Callable[[np.ndarray, int], np.ndarray] | None = None
+                  ) -> np.ndarray:
         """Score decks ``which``; ``transform(matrix, i)`` edits a deck's fresh
         matrix before it is scored."""
         def build(j: int) -> np.ndarray:
             mat = self.matrix(which[j])
             return mat if transform is None else transform(mat, which[j])
 
-        return score_streaming(probe, len(which), build, batch, label)
+        return probe.score_streaming(len(which), build, batch)
 
     def score_pending(self, probe: Probe, batch: int = 1024, label: str = "") -> None:
         """Score every deck added since the last call."""
-        done = len(self.scores)
-        new = self.score_all(probe, list(range(done, len(self.keys))), batch, label=label)
+        start = len(self.scores)
+        new = probe.score_streaming(len(self.keys) - start,
+                                    lambda j: self.matrix(start + j), batch, label)
         self.scores = np.concatenate([self.scores, new])
 
     def score(self, i: int) -> float:
@@ -299,52 +311,74 @@ class MatchDeck:
 
     @property
     def key(self) -> tuple[str, ...]:
-        """The sorted nonbasic multiset: what ``DeckBank`` scores the deck by."""
-        return tuple(sorted(nonbasic(self.cards)))
+        """``deck_key`` of the deck."""
+        return deck_key(self.cards)
+
+    @classmethod
+    def side_of(cls, match: MatchOutcome, side: str, line: int) -> MatchDeck:
+        """Side ``"A"`` or ``"B"`` of a match on ``line``."""
+        method, deck = (match.method_a, match.deck_a) if side == "A" else (match.method_b,
+                                                                            match.deck_b)
+        return cls(method, match.set_code, tuple(deck.cards), line)
 
 
-def sample_match_decks(files: Iterable[Path], cap: int | Callable[[Hashable], int] | None = None,
-                       *, group: Callable[[MatchDeck], Hashable | None] = lambda d: d.method,
-                       make: Callable[[MatchDeck], Any] | None = None, sides: str = "AB",
-                       lines: int | None = None) -> Iterator:
-    """The distinct decks of match files, in file order, at most ``cap`` per group.
-
-    Two decks are the same when their ``MatchDeck.key`` is: the scorer never
-    sees basics, so builds differing only in their basics count once.
-    ``group(deck)`` names the cap a deck counts towards, or None to skip it;
-    ``cap`` is one number for every group or a ``cap(group)`` callable.
-    ``make(deck)`` turns a deck into what is yielded, or None to reject it: a
-    rejected deck counts towards no cap and is not offered again. ``sides``
-    picks the match sides read, ``lines`` the head of each file read (all
-    when falsy). A missing file is reported and skipped.
-    """
-    seen: set[tuple[str, ...]] = set()
-    taken: Counter = Counter()
+def match_decks(files: Iterable[Path], sides: str = "AB",
+                lines: int | None = None) -> Iterator[MatchDeck]:
+    """Every deck of the match files, in file order: ``sides`` picks the match
+    sides read, ``lines`` the head of each file read (all when falsy). A
+    missing file is reported and skipped."""
     for path in files:
         if not path.exists():
             print("missing:", path, flush=True)
             continue
         for line, m in enumerate(islice(corpora.iter_matches(path), lines or None)):
-            for side in sides:
-                method, deck = (m.method_a, m.deck_a) if side == "A" else (m.method_b, m.deck_b)
-                d = MatchDeck(method, m.set_code, tuple(deck.cards), line)
-                g = group(d)
-                if g is None or (cap is not None
-                                 and taken[g] >= (cap(g) if callable(cap) else cap)):
-                    continue
-                if d.key in seen:
-                    continue
-                seen.add(d.key)
-                out = d if make is None else make(d)
-                if out is None:
-                    continue
-                taken[g] += 1
-                yield out
+            yield from (MatchDeck.side_of(m, side, line) for side in sides)
 
 
-def load_win_rates(path: Path) -> dict[str, dict]:
-    """cards-win-rates.txt -> name -> label dict (None for empty cells)."""
-    return corpora.load_win_rates(path)
+def by_method(deck: MatchDeck) -> Hashable:
+    return deck.method
+
+
+@dataclass(frozen=True)
+class DeckQuota:
+    """At most ``cap`` decks per group. ``group(deck)`` names the group a deck
+    counts towards, or None to skip it; ``cap`` is one number for every group,
+    a ``cap(group)`` callable, or None for no cap."""
+
+    cap: int | Callable[[Hashable], int] | None = None
+    group: Callable[[MatchDeck], Hashable | None] = by_method
+
+    def limit(self, group: Hashable) -> float:
+        if self.cap is None:
+            return math.inf
+        return self.cap(group) if callable(self.cap) else self.cap
+
+    def has_room(self, group: Hashable | None, taken: Counter) -> bool:
+        """Whether a deck of ``group`` may still be taken."""
+        return group is not None and taken[group] < self.limit(group)
+
+
+def sample_match_decks(decks: Iterable[MatchDeck], quota: DeckQuota = DeckQuota(),
+                       make: Callable[[MatchDeck], Any] | None = None) -> Iterator:
+    """The distinct ``decks`` (``match_decks``), in order, within ``quota``.
+
+    Two decks are the same when their ``MatchDeck.key`` is: the scorer never
+    sees basics, so builds differing only in their basics count once.
+    ``make(deck)`` turns a deck into what is yielded, or None to reject it: a
+    rejected deck counts towards no cap and is not offered again.
+    """
+    seen: set[tuple[str, ...]] = set()
+    taken: Counter = Counter()
+    for d in decks:
+        g = quota.group(d)
+        if not quota.has_room(g, taken) or d.key in seen:
+            continue
+        seen.add(d.key)
+        out = d if make is None else make(d)
+        if out is None:
+            continue
+        taken[g] += 1
+        yield out
 
 
 def det_features(emb: np.ndarray) -> dict:
@@ -473,6 +507,11 @@ class CardBook:
         self.colors_from = colors_from
         self._cache: dict[str, CardInfo | None] = {}
 
+    @classmethod
+    def from_args(cls, probe: Probe, args: argparse.Namespace, **kwargs) -> CardBook:
+        """The book over ``--win-rates``' labels."""
+        return cls(probe, corpora.load_win_rates(args.win_rates), **kwargs)
+
     def get(self, name: str) -> CardInfo | None:
         if name not in self._cache:
             self._cache[name] = self._build(name)
@@ -526,6 +565,25 @@ def main_colors(book: CardBook, deck: list[str], k: int = 2) -> tuple[str, ...]:
     return tuple(WUBRG[i] for i in order[:k] if pips[i] > 0)
 
 
+def lines_by_set(pools: list[SealedPool], decks: list[GeneratedDeck]) -> dict[str, list[int]]:
+    """The indices of the lines whose pool and deck share a set, by set."""
+    by_set: dict[str, list[int]] = {}
+    for i, (pool, deck) in enumerate(zip(pools, decks)):
+        if pool.set_code == deck.set_code:
+            by_set.setdefault(pool.set_code, []).append(i)
+    return by_set
+
+
+def round_robin(by_set: dict[str, list[int]], rng: random.Random) -> list[int]:
+    """Each set's lines shuffled, then dealt one per set in a shuffled set order."""
+    for v in by_set.values():
+        rng.shuffle(v)
+    set_order = sorted(by_set)
+    rng.shuffle(set_order)
+    depth = max((len(v) for v in by_set.values()), default=0)
+    return [by_set[s][d] for d in range(depth) for s in set_order if d < len(by_set[s])]
+
+
 def context_queue(pools_path: Path, decks_path: Path, rng: random.Random):
     """``(pools, decks, queue)``: the line-aligned pool and deck corpora, and the
     indices of their same-set lines in a seeded round-robin over sets, so a
@@ -535,36 +593,50 @@ def context_queue(pools_path: Path, decks_path: Path, rng: random.Random):
     decks = parse_generated_decks(decks_path)
     if len(pools) != len(decks):
         raise SystemExit(f"corpus misalignment: {len(pools)} pools vs {len(decks)} decks")
-
-    by_set: dict[str, list[int]] = {}
-    for i, (pool, deck) in enumerate(zip(pools, decks)):
-        if pool.set_code == deck.set_code:
-            by_set.setdefault(pool.set_code, []).append(i)
-    for v in by_set.values():
-        rng.shuffle(v)
-    set_order = sorted(by_set)
-    rng.shuffle(set_order)
-
-    queue = [by_set[s][depth]
-             for depth in range(max((len(v) for v in by_set.values()), default=0))
-             for s in set_order if depth < len(by_set[s])]
-    return pools, decks, queue
+    return pools, decks, round_robin(lines_by_set(pools, decks), rng)
 
 
-def resolve_context(book: CardBook, pools, decks, idx: int) -> dict | None:
-    """The (pool, deck) context at line ``idx``; None unless every card resolves
-    and the pool holds a card the deck did not take."""
+@dataclass(frozen=True)
+class Context:
+    """A (pool, deck) line of the corpus: the deck's nonbasic cards, the pool
+    cards it left (with multiplicity), its top-two pip colours and how many
+    colours carry a pip."""
+
+    cid: int
+    set_code: str
+    deck: list[str]
+    avail: Counter
+    main: tuple[str, ...]
+    n_colors: int
+
+
+def resolve_context(book: CardBook, pools, decks, idx: int) -> Context | None:
+    """The context at line ``idx``; None unless every card resolves and the
+    pool holds a card the deck did not take."""
     pool = pools[idx].cards
     deck = nonbasic(decks[idx].cards)
-    if any(book.get(n) is None for n in pool) or any(book.get(n) is None for n in deck):
+    if not all(book.get(n) is not None for n in [*pool, *deck]):
         return None
     avail = Counter(pool) - Counter(deck)
     if not avail:
         return None
-    return {
-        "cid": idx,
-        "set_code": pools[idx].set_code,
-        "deck": deck,
-        "avail": avail,
-        "main": main_colors(book, deck),
-    }
+    return Context(cid=idx, set_code=pools[idx].set_code, deck=deck, avail=avail,
+                   main=main_colors(book, deck), n_colors=int((deck_pips(book, deck) > 0).sum()))
+
+
+class ContextStream:
+    """The resolvable contexts of a pool and deck corpus, in ``context_queue``
+    order; ``skipped`` counts the unresolvable lines passed so far."""
+
+    def __init__(self, book: CardBook, corpus: ContextCorpus, rng: random.Random):
+        self.book = book
+        self.pools, self.decks, self.queue = context_queue(corpus.pools, corpus.decks, rng)
+        self.skipped = 0
+
+    def __iter__(self) -> Iterator[Context]:
+        for idx in self.queue:
+            ctx = resolve_context(self.book, self.pools, self.decks, idx)
+            if ctx is None:
+                self.skipped += 1
+            else:
+                yield ctx

@@ -28,6 +28,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from _lib import corpora
 from _lib.jsonio import write_json
 from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import ols
@@ -146,11 +147,12 @@ def run(args: argparse.Namespace) -> None:
     probe = pl.Probe.from_args(args)
     text_dim = probe.d_model - pl.FC
     assoc = assoc_regression(args.card_values)
-    steps, probe_r2 = label_steps(probe, text_dim, pl.load_win_rates(args.win_rates),
+    steps, probe_r2 = label_steps(probe, text_dim, corpora.load_win_rates(args.win_rates),
                                   args.text_pca)
 
     decks = list(islice(pl.sample_match_decks(
-        [args.match_file], sides="A", make=lambda d: probe.deck_matrix_or_none(d.cards)), N_DECKS))
+        pl.match_decks([args.match_file], sides="A"),
+        make=lambda d: probe.deck_matrix_or_none(d.cards)), N_DECKS))
     print(f"{len(decks)} context decks", flush=True)
 
     results = {}

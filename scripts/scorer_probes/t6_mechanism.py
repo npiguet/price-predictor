@@ -66,6 +66,7 @@ from scipy.stats import pearsonr, spearmanr
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from _lib import corpora
 from _lib.jsonio import write_json
 from _lib.markdown import banner, print_table
 from _lib.markdown import num as fmt
@@ -144,8 +145,8 @@ def build_sample(ctx, n_decks: int) -> tuple[list[int], int, int]:
         dropped += i is None
         return None if i is None else (d.line, i)
 
-    picked = list(islice(pl.sample_match_decks([ctx.match_file], sides="A", lines=SAMPLE_LINES,
-                                               make=make), n_decks))
+    decks = pl.match_decks([ctx.match_file], sides="A", lines=SAMPLE_LINES)
+    picked = list(islice(pl.sample_match_decks(decks, make=make), n_decks))
     lines_read = picked[-1][0] + 1 if len(picked) == n_decks else SAMPLE_LINES
     return [i for _, i in picked], lines_read, dropped
 
@@ -526,7 +527,7 @@ def probe4(ctx, sample: list[int], full_scores: np.ndarray,
           "network cannot count copies.)")
 
     lo, hi = MID_SCORE_RANGE
-    wr = pl.load_win_rates(ctx.win_rates)
+    wr = corpora.load_win_rates(ctx.win_rates)
     cands = sorted((n for n, r in wr.items()
                     if r.get("shrunk_score_play") is not None
                     and lo <= r["shrunk_score_play"] <= hi),
@@ -568,7 +569,7 @@ def probe4(ctx, sample: list[int], full_scores: np.ndarray,
 def probe5(ctx, sample: list[int], full_scores: np.ndarray,
            n_trunc: int, n_land_samples: int) -> dict:
     banner("## P5 -- OOD envelope")
-    wr = pl.load_win_rates(ctx.win_rates)
+    wr = corpora.load_win_rates(ctx.win_rates)
     scored = [(n, r["shrunk_score_play"]) for n, r in wr.items()
               if r.get("shrunk_score_play") is not None]
     thresh = float(np.percentile([v for _, v in scored], 90))

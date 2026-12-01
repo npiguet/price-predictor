@@ -37,7 +37,6 @@ from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import Summary, mean_se
 from scorer_probes import probe_lib as pl
 from scorer_probes.probe_lib import (
-    WUBRG,
     CardBook,
     DeckBank,
     context_queue,
@@ -45,21 +44,24 @@ from scorer_probes.probe_lib import (
     resolve_context,
 )
 
+from price_predictor.domain.value_objects import WUBRG
+
 OUT_NAME = "t3_ladders.csv"
 SEED = 42
 
 
 def ef_eligible(ctx: dict, book: CardBook) -> tuple[bool, bool]:
     """(ladder-E eligible, ladder-F eligible) for this context."""
-    if ctx["n_colors"] != 2:
+    if ctx.n_colors != 2:
         return False, False
     return (_splash_setup(ctx, book) is not None,
             _splash_setup(ctx, book, require_land=True) is not None)
 
 
 def sample_contexts(book: CardBook, corpus: pl.ContextCorpus, n_ctx: int, n_ef: int,
-                    scan_cap: int, rng: random.Random) -> tuple[list[dict], list[dict]]:
-    """Return (base contexts for ladders A-D, extra contexts for E/F only).
+                    scan_cap: int, rng: random.Random):
+    """Return (base contexts for ladders A-D, extra contexts for E/F only,
+    each context's (E eligible, F eligible) by id).
 
     Ladders E and F are conditioned on the deck being exactly 2-colour (and, for
     F, on a 3rd-colour fixer land surviving in the pool) -- only ~23% and ~10%
@@ -70,6 +72,7 @@ def sample_contexts(book: CardBook, corpus: pl.ContextCorpus, n_ctx: int, n_ef: 
     pools, decks, queue = context_queue(corpus.pools, corpus.decks, rng)
     base: list[dict] = []
     extra: list[dict] = []
+    eligible: dict[int, tuple[bool, bool]] = {}
     need_e = need_f = n_ef
     scanned = skipped = 0
     for idx in queue:
@@ -82,9 +85,8 @@ def sample_contexts(book: CardBook, corpus: pl.ContextCorpus, n_ctx: int, n_ef: 
             skipped += 1
             continue
         scanned += 1
-        ctx["n_colors"] = int((deck_pips(book, ctx["deck"]) > 0).sum())
         e_ok, f_ok = ef_eligible(ctx, book)
-        ctx["e_ok"], ctx["f_ok"] = e_ok, f_ok
+        eligible[ctx.cid] = e_ok, f_ok
         if len(base) < n_ctx:
             base.append(ctx)
         elif (e_ok and need_e > 0) or (f_ok and need_f > 0):
@@ -94,15 +96,15 @@ def sample_contexts(book: CardBook, corpus: pl.ContextCorpus, n_ctx: int, n_ef: 
         need_e -= int(e_ok)
         need_f -= int(f_ok)
     print(f"sampled {len(base)} base contexts (+{len(extra)} extra for E/F) over "
-          f"{len({c['set_code'] for c in base + extra})} sets; scanned {scanned}, "
+          f"{len({c.set_code for c in base + extra})} sets; scanned {scanned}, "
           f"{skipped} unresolvable", flush=True)
-    return base, extra
+    return base, extra, eligible
 
 
 def pool_cards(ctx: dict, book: CardBook, pred) -> list[str]:
     """Remaining-pool names WITH multiplicity, non-hybrid, matching pred."""
     out: list[str] = []
-    for name, cnt in sorted(ctx["avail"].items()):
+    for name, cnt in sorted(ctx.avail.items()):
         info = book.get(name)
         if info is None or info.hybrid:
             continue
@@ -113,7 +115,7 @@ def pool_cards(ctx: dict, book: CardBook, pred) -> list[str]:
 
 def deck_spell_idx(ctx: dict, book: CardBook) -> list[int]:
     """Indices of non-land, non-hybrid deck cards (legal swap-out slots)."""
-    return [i for i, n in enumerate(ctx["deck"])
+    return [i for i, n in enumerate(ctx.deck)
             if not book.get(n).is_land and not book.get(n).hybrid]
 
 
@@ -202,7 +204,7 @@ def rx_pips_of(book, deck, color):
 
 def ladder_A(ctx, book, rng):
     """H1: add a whole new color, k spells at a time."""
-    deck, main = ctx["deck"], set(ctx["main"])
+    deck, main = ctx.deck, set(ctx.main)
     outs = [i for i in deck_spell_idx(ctx, book)
             if book.get(deck[i]).colors and book.get(deck[i]).colors <= main]
     outs.sort(key=lambda i: book.get(deck[i]).qv)
@@ -231,7 +233,7 @@ def ladder_A(ctx, book, rng):
 
 def ladder_B(ctx, book, rng):
     """H2: trade non-creature spells for creatures and back, MV-matched."""
-    deck, main = ctx["deck"], set(ctx["main"])
+    deck, main = ctx.deck, set(ctx.main)
     spells = deck_spell_idx(ctx, book)
     noncre = sorted([i for i in spells if not book.get(deck[i]).is_creature],
                     key=lambda i: book.get(deck[i]).qv)
@@ -265,7 +267,7 @@ def ladder_B(ctx, book, rng):
 
 def ladder_C(ctx, book, rng):
     """H3: shift the curve down / up by >=2 MV per swap, q-matched."""
-    deck, main = ctx["deck"], set(ctx["main"])
+    deck, main = ctx.deck, set(ctx.main)
     spells = deck_spell_idx(ctx, book)
     pool = pool_cards(ctx, book, lambda i: not i.is_land)
 
@@ -318,7 +320,7 @@ def ladder_D(ctx, book, rng):
 
     rung 0 = base, +1 = spread, -1 = compress, +2 = same-MV q-matched control.
     """
-    deck, main = ctx["deck"], set(ctx["main"])
+    deck, main = ctx.deck, set(ctx.main)
     spells = deck_spell_idx(ctx, book)
     pool = pool_cards(ctx, book, lambda i: not i.is_land)
 
@@ -397,7 +399,7 @@ def _splash_setup(ctx, book, require_land: bool = False):
     the same colour, so the colour must be picked jointly rather than by spell
     count alone (picking it by spells first strands F on colours with no fixer).
     """
-    main = set(ctx["main"])
+    main = set(ctx.main)
     best = None
     for X in WUBRG:
         if X in main:
@@ -418,9 +420,9 @@ def _splash_setup(ctx, book, require_land: bool = False):
 
 def ladder_E(ctx, book, rng):
     """H27: 1..3 single-pip splash cards into an exactly-2-color deck."""
-    if ctx["n_colors"] != 2:
+    if ctx.n_colors != 2:
         return []
-    deck, main = ctx["deck"], set(ctx["main"])
+    deck, main = ctx.deck, set(ctx.main)
     setup = _splash_setup(ctx, book)
     if setup is None:
         return []
@@ -440,9 +442,9 @@ def ladder_E(ctx, book, rng):
 
 def ladder_F(ctx, book, rng):
     """H7: 2x2 of one splash spell x one fixer land (the land is ADDED)."""
-    if ctx["n_colors"] != 2:
+    if ctx.n_colors != 2:
         return []
-    deck, main = ctx["deck"], set(ctx["main"])
+    deck, main = ctx.deck, set(ctx.main)
     setup = _splash_setup(ctx, book, require_land=True)
     if setup is None:
         return []
@@ -590,8 +592,8 @@ def run(args: argparse.Namespace) -> None:
     rng = random.Random(SEED)
     probe = pl.Probe.from_args(args, device=device)
     print(f"device={probe.device} contexts={n_ctx}", flush=True)
-    book = CardBook(probe, pl.load_win_rates(args.win_rates), q_fallback=0.0)
-    base, extra = sample_contexts(book, pl.ContextCorpus.from_args(args), n_ctx, n_ctx,
+    book = CardBook.from_args(probe, args, q_fallback=0.0)
+    base, extra, eligible = sample_contexts(book, pl.ContextCorpus.from_args(args), n_ctx, n_ctx,
                                   args.scan or 12 * n_ctx, rng)
 
     variants: list[dict] = []
@@ -604,9 +606,9 @@ def run(args: argparse.Namespace) -> None:
         # contexts -- otherwise the attempt cap fills up with contexts the
         # ladder can never use, and 'attrition' reports eligibility instead.
         if name == "E_splash":
-            pool_ctx = [c for c in base + extra if c["e_ok"]]
+            pool_ctx = [c for c in base + extra if eligible[c.cid][0]]
         elif name == "F_fixing":
-            pool_ctx = [c for c in base + extra if c["f_ok"]]
+            pool_ctx = [c for c in base + extra if eligible[c.cid][1]]
         else:
             pool_ctx = base
         for ctx in pool_ctx:
@@ -616,13 +618,13 @@ def run(args: argparse.Namespace) -> None:
             try:
                 vs = fn(ctx, book, rng)
             except Exception as exc:                      # noqa: BLE001
-                print(f"  !! {name} ctx {ctx['cid']}: {exc}", flush=True)
+                print(f"  !! {name} ctx {ctx.cid}: {exc}", flush=True)
                 vs = []
             if len(vs) < 2:
                 continue
             n_keep += 1
             for rung, rx, names in vs:
-                variants.append({"ladder": name, "context_id": ctx["cid"], "rung": rung,
+                variants.append({"ladder": name, "context_id": ctx.cid, "rung": rung,
                                  "realized_x": float(rx), "names": tuple(sorted(names))})
         attempted[name], kept[name] = n_try, n_keep
         print(f"built {name}: {n_keep}/{n_try} contexts, "

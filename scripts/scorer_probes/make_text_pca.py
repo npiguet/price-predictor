@@ -21,14 +21,17 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from _lib import corpora
 from _lib.jsonio import write_json
 from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import ols, participation_ratio
 from scorer_probes import probe_lib as pl
 
+from price_predictor.domain.value_objects import WUBRG
+
 MAIN = ["shrunk_score_play", "shrunk_score_draw", "shrunk_played_rate",
         "shrunk_cast_lift"]
-COLOR = [f"shrunk_color_lift_{c}" for c in pl.WUBRG]
+COLOR = [f"shrunk_color_lift_{c}" for c in WUBRG]
 KS = [1, 2, 4, 8, 32]
 
 
@@ -61,7 +64,7 @@ def label_meaning(args: argparse.Namespace, files: list[str], X: np.ndarray, mu:
     loc = pl.ConvertedCardLocator(args.cards_path)
     stems = {Path(f).stem: i for i, f in enumerate(files)}
     keep, rows = [], []
-    for name, rec in pl.load_win_rates(args.win_rates).items():
+    for name, rec in corpora.load_win_rates(args.win_rates).items():
         p = loc.embedding_path(name)
         i = stems.get(p.stem) if p is not None else None
         vals = [rec.get(k) for k in MAIN + COLOR]
