@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+from pathlib import Path
 from types import SimpleNamespace
 
 import analyze_lane_discipline as lanes
@@ -46,3 +47,20 @@ def test_a_missing_match_file_exits_non_zero(tmp_path, monkeypatch):
     with pytest.raises(SystemExit) as exit_:
         winrates.main()
     assert "Not found" in str(exit_.value.code)
+
+
+@pytest.mark.parametrize(("cost", "colours"), [
+    ("{2}{W/B}{U}", "WUB"),          # a hybrid beside a coloured pip: every colour
+    ("{W}{U}{B/P}{R}{G}", "WUBRG"),
+    ("{2/W}{2/W}{2/W}", "W"),
+    ("{2}", ""),
+])
+def test_the_colour_resolver_reads_every_symbol_of_the_cost(cost, colours):
+    from draft_corpus_common import ColourResolver
+
+    from price_predictor.domain.card_text import ConvertedCardText
+
+    text = ConvertedCardText(f"name: some card\nmana cost: {cost}\ntypes: instant")
+    resolver = ColourResolver(Path("."))
+    resolver._locator = SimpleNamespace(load_text=lambda name: text)
+    assert resolver("Some Card") == frozenset(colours)

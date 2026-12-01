@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
@@ -25,25 +24,15 @@ from _lib.corpora import load_win_rates
 
 from draft.domain.draft_geometry import DraftGeometry, DraftRecord
 from draft.infrastructure import draft_record_io
-from price_predictor.domain.value_objects import WUBRG
+from price_predictor.domain.value_objects import (  # noqa: F401 (WUBRG re-exported)
+    WUBRG,
+    cost_colours,
+)
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 
 BASIC_LAND_TYPES = frozenset(
     {"Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes"}
 )
-
-
-def _cost_colours(cost: str) -> frozenset:
-    """The WUBRG colours in an upper-cased mana cost line; empty for no cost."""
-    if not cost:
-        return frozenset()
-    out = frozenset(c for c in WUBRG if "{%s}" % c in cost)
-    if out:
-        return out
-    # hybrid / phyrexian pips ({W/U}, {W/P}) miss the exact-pip test above, so
-    # fall back to scanning inside the braces.
-    inner = "".join(re.findall(r"\{([^}]*)\}", cost))
-    return frozenset(c for c in WUBRG if c in inner)
 
 
 class ColourResolver:
@@ -68,7 +57,7 @@ class ColourResolver:
             self.unresolved[card_name] += 1
             out: frozenset = frozenset()
         else:
-            out = _cost_colours((text.mana_cost_line() or "").upper())
+            out = cost_colours(text.mana_cost_line())
         self._cache[card_name] = out
         return out
 
