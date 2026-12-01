@@ -25,6 +25,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _lib.csvio import read_csv
 from _lib.style import BLUE, GRAY, GREEN, ORANGE, RED, figure_saver, plt, use_probe_style
+from draft_probes import d1_channels as d1
+from draft_probes import d2_pickorder as d2
+from draft_probes import d3_exchange as d3
+from draft_probes import d4_commitment as d4
 from draft_probes import d10_rewardcolour as d10
 from draft_probes import d11_winratecolour as d11
 from draft_probes.probe_lib import colours_best_first
@@ -76,9 +80,9 @@ def twin_legend(ax, ax2, **kwargs) -> None:
 
 def _channel_cells(probes: Path) -> list[dict]:
     """gen-4's rows of d1's placebo table (one per block and pack), POOL to TAKEN, pack 1 to 3."""
-    rows = {(r["block"], r["pack"]): r for r in read_csv(probes / "d1_placebo_table.csv")
+    rows = {(r["block"], r["pack"]): r for r in read_csv(probes / d1.PLACEBO_TABLE)
             if r["model"] == "gen4"}
-    return [rows[(b, p)] for b in ("POOL", "PASSED", "TAKEN") for p in ("1", "2", "3")]
+    return [rows[(b, str(p))] for b in d1.BLOCKS for p in d1.PACKS]
 
 
 def _channel_rows(probes: Path) -> tuple[list[str], list[float], list[float]]:
@@ -172,11 +176,11 @@ def fig_colour_chain(probes: Path, save: Callable) -> None:
 
 def fig_pick_order(probes: Path, save: Callable) -> None:
     """Agreement of each generation's pick order with the models below it."""
-    sp = load(probes, "d2_pickorder.json")["part3_attribution"]["spearman"]
+    sp = load(probes, d2.OUTPUT)["part3_attribution"]["spearman"]
     x = np.arange(3)
-    lines = [("the scorer's card values", "scorer_v_swap", BLUE, "-"),
-             ("encoder PC2 (winnability)", "text_pc2", GREEN, "--"),
-             ("encoder PC1 (played rate)", "text_pc1", ORANGE, "--")]
+    lines = [("the scorer's card values", d2.SCORER_SOURCE, BLUE, "-"),
+             ("encoder PC2 (winnability)", d2.PC2_SOURCE, GREEN, "--"),
+             ("encoder PC1 (played rate)", d2.PC1_SOURCE, ORANGE, "--")]
     fig, ax = plt.subplots(figsize=(6.4, 3.8))
     for label, key, col, ls in lines:
         v = [sp[g][key]["spearman"] for g in GENS]
@@ -193,22 +197,24 @@ def fig_pick_order(probes: Path, save: Callable) -> None:
     save(fig, "pick-order")
 
 
-def _per_pick_means(leverage: list[dict], key: str) -> tuple[list[int], list[float]]:
-    """The picks within the pack, and the mean of ``key`` at each. A null (the
+def _per_pick_means(leverage: list[d3.Leverage],
+                    value: Callable[[d3.Leverage], float | None]) -> tuple[list[int], list[float]]:
+    """The picks within the pack, and the mean of ``value`` at each. A null (the
     probe writes a NaN as null) counts as NaN, so a pick holding one is not drawn."""
     by_pick: dict[int, list[float]] = defaultdict(list)
     for r in leverage:
-        by_pick[r["pick"]].append(np.nan if r[key] is None else r[key])
+        v = value(r)
+        by_pick[r.pick].append(np.nan if v is None else v)
     picks = sorted(by_pick)
     return picks, [float(np.mean(by_pick[p])) for p in picks]
 
 
 def fig_leverage(probes: Path, save: Callable) -> None:
     """Where in a pack the generations disagree."""
-    lev = load(probes, "d3_exchange.json")["leverage"]
-    picks, kl = _per_pick_means(lev, "kl_gen1_gen4")
-    _, over = _per_pick_means(lev, "disagree_over_baseline")
-    _, raw = _per_pick_means(lev, "disagree_gen1_gen4")
+    lev = [d3.Leverage(**r) for r in load(probes, d3.OUTPUT)["leverage"]]
+    picks, kl = _per_pick_means(lev, lambda r: r.kl_gen1_gen4)
+    _, over = _per_pick_means(lev, lambda r: r.disagree_over_baseline)
+    _, raw = _per_pick_means(lev, lambda r: r.disagree_gen1_gen4)
 
     fig, ax = plt.subplots(figsize=(6.6, 4.0))
     ax.plot(picks, raw, "-o", color=GRAY, lw=1.8, ms=5,
@@ -235,10 +241,11 @@ def fig_leverage(probes: Path, save: Callable) -> None:
 
 def fig_commitment(probes: Path, save: Callable) -> None:
     """The pull toward the pool's colours, and the pool's share of the tokens."""
-    m = load(probes, "d4_commitment.json")["models"]
+    m = {gen: [d4.ClockSlope(**r) for r in rows]
+         for gen, rows in load(probes, d4.OUTPUT)["models"].items()}
     fig, ax = plt.subplots(figsize=(6.6, 4.0))
     for gen in drawn_gens(m):
-        ax.plot([r["clock"] for r in m[gen]], [r["slope"] for r in m[gen]], "o",
+        ax.plot([r.clock for r in m[gen]], [r.slope for r in m[gen]], "o",
                 color=GEN_COLOUR[gen], lw=2.0, ms=5, label=GEN_LABEL[gen],
                 ls=gen_line_style(gen))
     ax.set_xlabel("pick number in the draft")
@@ -247,8 +254,8 @@ def fig_commitment(probes: Path, save: Callable) -> None:
     ax.legend(frameon=False, fontsize=9, loc="lower right", ncol=2)
     ax2 = ax.twinx()
     rows = m["gen4"]
-    ax2.fill_between([r["clock"] for r in rows],
-                     [r["pool_token_share"] for r in rows], color=GRAY, alpha=0.13)
+    ax2.fill_between([r.clock for r in rows],
+                     [r.pool_token_share for r in rows], color=GRAY, alpha=0.13)
     ax2.set_ylabel("pool's share of the tokens (shaded)", color=GRAY)
     ax2.set_ylim(0, POOL_SHARE_YMAX)
     ax2.tick_params(axis="y", colors=GRAY)
