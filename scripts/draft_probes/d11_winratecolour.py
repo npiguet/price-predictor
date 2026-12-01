@@ -59,12 +59,15 @@ from _lib.jsonio import read_json, write_json
 from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import ols, spearman
 from draft_corpus_common import ColourResolver
+from draft_probes import d10_rewardcolour as d10
 from draft_probes import probe_lib as dpl
 from draft_probes.probe_lib import colours_best_first, deck_colour_shares, wg_ur
 
 from price_predictor.domain.value_objects import WUBRG
 
 COLOURS = WUBRG
+# What this script writes into --out-dir.
+OUTPUT = "d11_winratecolour.json"
 # The card level reads the cards with at least this many games in a deck.
 MIN_CARD_GAMES = 50
 # A deck enters only with this many coloured cards and this many Forge-ranked ones.
@@ -329,7 +332,8 @@ def colour_chain(fits: dict[str, dict], card: dict, reward_colour: Path) -> dict
     order = {"games (deck level)": fits[CHAIN_FIT]["beta"],
              "games (card level)": [card["mean_card_win_rate"][c] for c in COLOURS]}
     if reward_colour.exists():
-        order["reward"] = read_json(reward_colour)["fits"]["colour only"]["beta"][:len(COLOURS)]
+        reward = read_json(reward_colour)["fits"][d10.REWARD_FIT]["beta"]
+        order["reward"] = reward[:len(COLOURS)]
     return order
 
 
@@ -361,12 +365,12 @@ def run(args: argparse.Namespace) -> None:
     order = colour_chain(fits, card, args.reward_colour)
     print_colour_chain(order)
     ref = order["games (deck level)"]
-    write_json(args.out_dir / "d11_winratecolour.json",
+    write_json(args.out_dir / OUTPUT,
                {"n_games": len(scan.rows), "n_scanned": scan.seen, "stride": args.stride,
                 "a_win_rate": float(design.y.mean()), "fits": fits, "card_level": card,
                 "chain": {"values": order,
                           "rho_with_games": {k: spearman(v, ref) for k, v in order.items()}}})
-    print(f"\nwrote {args.out_dir / 'd11_winratecolour.json'}")
+    print(f"\nwrote {args.out_dir / OUTPUT}")
 
 
 if __name__ == "__main__":

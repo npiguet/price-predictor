@@ -1,8 +1,13 @@
 """Render the figures embedded in experiments/2026-08-29-draft-agent-behaviour.md.
 
-Reads the staged probe outputs in ``output/draft-probes/`` (regenerate them with
-the d*-scripts if absent) and writes ``2026-08-29-draft-*.png`` / ``.svg`` into
-``experiments/images/``. Requires matplotlib (``pip install matplotlib``).
+Reads the probe outputs the d-scripts wrote into one battery's run directory
+(``--probes-dir``) and writes ``2026-08-29-draft-*.png`` / ``.svg`` into
+``--images-dir`` (``experiments/images/`` for the record). Requires matplotlib
+(``pip install matplotlib``).
+
+The titles state that record's findings, and the axis ranges (the constants at
+the top of this script) were fitted to its numbers: a battery re-run for
+another record needs its own.
 """
 
 from __future__ import annotations
@@ -20,33 +25,80 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _lib.csvio import read_csv
 from _lib.style import BLUE, GRAY, GREEN, ORANGE, RED, figure_saver, plt, use_probe_style
-from draft_probes.probe_lib import WUBRG
+from draft_probes import d10_rewardcolour as d10
+from draft_probes import d11_winratecolour as d11
+from draft_probes.probe_lib import colours_best_first
+
+from price_predictor.domain.value_objects import WUBRG
 
 PREFIX = "2026-08-29-draft"
 
 # Roughly the five colours as Magic prints them, darkened enough to read on white.
 PIE = {"W": "#c9b071", "U": "#2f6fb5", "B": "#4b4b55", "R": "#c0392b", "G": "#3f8f4f"}
 GENS = ["gen1", "gen3", "gen4"]
+# The four agents the per-generation figures draw; gen4b dashed.
+ALL_GENS = ("gen1", "gen3", "gen4", "gen4b")
 GEN_LABEL = {"gen1": "gen-1", "gen3": "gen-3", "gen4": "gen-4",
              "gen4b": "gen-4 sibling"}
 GEN_COLOUR = {"gen1": GRAY, "gen3": ORANGE, "gen4": BLUE, "gen4b": GREEN}
+
+# Axis ranges fitted to the numbers of the record's run
+# (experiments/2026-08-29-draft-agent-behaviour.md).
+CHANNELS_XMAX = 0.56
+PICK_ORDER_YLIM = (0.1, 0.78)
+LEVERAGE_YMAX = 0.68
+COMMITMENT_YMAX = 22
+POOL_SHARE_YMAX = 0.42
+CONTEXT_AUC_YLIM = (0.42, 1.0)
+CONTEXT_R2_YMAX = 0.72
 
 
 def load(probes: Path, name: str) -> dict:
     return json.loads((probes / name).read_text(encoding="utf-8"))
 
 
+def gen_line_style(gen: str) -> str:
+    """The sibling run is dashed beside the solid generations."""
+    return "--" if gen == "gen4b" else "-"
+
+
+def drawn_gens(models: dict) -> list[str]:
+    """The agents of ``ALL_GENS`` a probe output holds results for."""
+    return [gen for gen in ALL_GENS if models.get(gen)]
+
+
+def twin_legend(ax, ax2, **kwargs) -> None:
+    """One legend on ``ax`` holding the lines of both it and its twin."""
+    h1, l1 = ax.get_legend_handles_labels()
+    h2, l2 = ax2.get_legend_handles_labels()
+    ax.legend(h1 + h2, l1 + l2, **kwargs)
+
+
+def _channel_cells(probes: Path) -> list[dict]:
+    """gen-4's rows of d1's placebo table (one per block and pack), POOL to TAKEN, pack 1 to 3."""
+    rows = {(r["block"], r["pack"]): r for r in read_csv(probes / "d1_placebo_table.csv")
+            if r["model"] == "gen4"}
+    return [rows[(b, p)] for b in ("POOL", "PASSED", "TAKEN") for p in ("1", "2", "3")]
+
+
+def _channel_rows(probes: Path) -> tuple[list[str], list[float], list[float]]:
+    """gen-4's blocks by pack: a label, the observed and the placebo flip rate."""
+    cells = _channel_cells(probes)
+    labels = [f"{r['block']}  pack {r['pack']}\n({float(r['mean_size']):.0f} cards)"
+              for r in cells]
+    return (labels, [float(r["observed_flip"]) for r in cells],
+            [float(r["placebo_flip"]) for r in cells])
+
+
+def _ratio_labels(ax, y, obs, plc) -> None:
+    for yi, o, p in zip(y, obs, plc):
+        ax.text(max(o, p) + 0.008, yi, f"×{o / p:.1f}", va="center", fontsize=9,
+                color=BLUE if o / p > 1.5 else GRAY)
+
+
 def fig_channels(probes: Path, save: Callable) -> None:
     """Each block against a random substitution of its own size, by pack."""
-    rows = [r for r in read_csv(probes / "d1_placebo_table.csv") if r["model"] == "gen4"]
-    blocks = ["POOL", "PASSED", "TAKEN"]
-    labels, obs, plc = [], [], []
-    for b in blocks:
-        for p in ("1", "2", "3"):
-            r = next(x for x in rows if x["block"] == b and x["pack"] == p)
-            labels.append(f"{b}  pack {p}\n({float(r['mean_size']):.0f} cards)")
-            obs.append(float(r["observed_flip"]))
-            plc.append(float(r["placebo_flip"]))
+    labels, obs, plc = _channel_rows(probes)
     y = np.arange(len(labels))[::-1]
 
     fig, ax = plt.subplots(figsize=(7.0, 4.6))
@@ -54,13 +106,11 @@ def fig_channels(probes: Path, save: Callable) -> None:
             label="blanking the block")
     ax.barh(y - 0.19, plc, height=0.36, color="none", edgecolor=RED, hatch="///",
             label="blanking that many random cards")
-    for yi, o, p in zip(y, obs, plc):
-        ax.text(max(o, p) + 0.008, yi, f"×{o / p:.1f}", va="center", fontsize=9,
-                color=BLUE if o / p > 1.5 else GRAY)
+    _ratio_labels(ax, y, obs, plc)
     ax.set_yticks(y)
     ax.set_yticklabels(labels, fontsize=8.5)
     ax.set_xlabel("share of picks that change")
-    ax.set_xlim(0, 0.56)
+    ax.set_xlim(0, CHANNELS_XMAX)
     # Below the axes: the bars fill the plot area at every height, so any
     # in-axes corner collides with one of them.
     ax.legend(frameon=False, fontsize=9, loc="upper center", ncol=2,
@@ -71,31 +121,40 @@ def fig_channels(probes: Path, save: Callable) -> None:
     save(fig, "channels")
 
 
-def fig_colour_chain(probes: Path, save: Callable) -> None:
-    """Where each colour ranks at every step from Forge's games to the pick."""
-    games = np.array(load(probes, "d11_winratecolour.json")
-                     ["fits"]["+ Forge draft rank"]["beta"][:5])
-    d10 = load(probes, "d10_rewardcolour.json")
-    reward = np.array(d10["fits"]["colour only"]["beta"][:5])
-    p1p1 = {gen: np.array(d10["p1p1_colour_mean"][gen]) for gen in ("gen1", "gen4")}
-    series = [
+def _colour_chain_series(probes: Path) -> list[tuple[str, np.ndarray]]:
+    """Each step's WUBRG values: the games, the reward, two policies' first picks."""
+    games = np.array(load(probes, d11.OUTPUT)["fits"][d11.CHAIN_FIT]["beta"][:len(WUBRG)])
+    reward_colour = load(probes, d10.OUTPUT)
+    reward = np.array(reward_colour["fits"][d10.REWARD_FIT]["beta"][:len(WUBRG)])
+    p1p1 = {gen: np.array(reward_colour["p1p1_colour_mean"][gen]) for gen in ("gen1", "gen4")}
+    return [
         ("Forge's\nself-play games", games),
         ("the scorer's\nreward", reward),
         ("gen-4's\nfirst pick", p1p1["gen4"]),
         ("gen-1's\nfirst pick", p1p1["gen1"]),
     ]
+
+
+def _colour_path(ax, xs: list[float], colour: str, ranks: list[int]) -> None:
+    """One colour's ranks: a line through the chain, a lone dot for the control."""
+    marker = dict(color=PIE[colour], ms=9, markeredgecolor="white", markeredgewidth=1.2,
+                  zorder=3)
+    ax.plot(xs[:3], ranks[:3], "-o", lw=2.4, **marker)
+    ax.plot(xs[3], ranks[3], "o", **marker)
+    ax.text(xs[0] - 0.12, ranks[0], colour, ha="right", va="center",
+            fontsize=11, fontweight="bold", color=PIE[colour])
+    ax.text(xs[-1] + 0.14, ranks[-1], colour, ha="left", va="center",
+            fontsize=11, fontweight="bold", color=PIE[colour])
+
+
+def fig_colour_chain(probes: Path, save: Callable) -> None:
+    """Where each colour ranks at every step from Forge's games to the pick."""
+    series = _colour_chain_series(probes)
+    orders = [colours_best_first(v) for _, v in series]
     fig, ax = plt.subplots(figsize=(7.0, 4.2))
     xs = [0, 1, 2, 3.55]
-    for i, c in enumerate(WUBRG):
-        ranks = [1 + list(np.argsort(-v)).index(i) for _, v in series]
-        ax.plot(xs[:3], ranks[:3], "-o", color=PIE[c], lw=2.4, ms=9,
-                markeredgecolor="white", markeredgewidth=1.2, zorder=3)
-        ax.plot(xs[3], ranks[3], "o", color=PIE[c], ms=9,
-                markeredgecolor="white", markeredgewidth=1.2, zorder=3)
-        ax.text(xs[0] - 0.12, ranks[0], c, ha="right", va="center",
-                fontsize=11, fontweight="bold", color=PIE[c])
-        ax.text(xs[-1] + 0.14, ranks[-1], c, ha="left", va="center",
-                fontsize=11, fontweight="bold", color=PIE[c])
+    for c in WUBRG:
+        _colour_path(ax, xs, c, [1 + order.index(c) for order in orders])
     ax.axvline(2.78, color=GRAY, lw=0.8, ls=":")
     ax.text(3.55, 5.42, "control: never trained on a game result",
             fontsize=8, color=GRAY, va="bottom", ha="center")
@@ -126,7 +185,7 @@ def fig_pick_order(probes: Path, save: Callable) -> None:
     ax.set_xticks(x)
     ax.set_xticklabels([GEN_LABEL[g] for g in GENS])
     ax.set_xlim(-0.15, 2.45)
-    ax.set_ylim(0.1, 0.78)
+    ax.set_ylim(*PICK_ORDER_YLIM)
     ax.set_ylabel("Spearman with the first-pick card ranking")
     ax.legend(frameon=False, fontsize=9, loc="lower right")
     ax.set_title("Every generation's pick order moves toward the two models\n"
@@ -134,18 +193,21 @@ def fig_pick_order(probes: Path, save: Callable) -> None:
     save(fig, "pick-order")
 
 
+def _per_pick_means(leverage: list[dict], key: str) -> tuple[list[int], list[float]]:
+    """The picks within the pack, and the mean of ``key`` at each."""
+    by_pick: dict[int, list[float]] = defaultdict(list)
+    for r in leverage:
+        by_pick[r["pick"]].append(r[key])
+    picks = sorted(by_pick)
+    return picks, [float(np.mean(by_pick[p])) for p in picks]
+
+
 def fig_leverage(probes: Path, save: Callable) -> None:
     """Where in a pack the generations disagree."""
     lev = load(probes, "d3_exchange.json")["leverage"]
-    by_pick: dict[int, list] = defaultdict(list)
-    for r in lev:
-        by_pick[r["pick"]].append(r)
-    picks = sorted(by_pick)
-    kl = [float(np.mean([r["kl_gen1_gen4"] for r in by_pick[p]])) for p in picks]
-    over = [float(np.mean([r["disagree_over_baseline"] for r in by_pick[p]]))
-            for p in picks]
-    raw = [float(np.mean([r["disagree_gen1_gen4"] for r in by_pick[p]]))
-           for p in picks]
+    picks, kl = _per_pick_means(lev, "kl_gen1_gen4")
+    _, over = _per_pick_means(lev, "disagree_over_baseline")
+    _, raw = _per_pick_means(lev, "disagree_gen1_gen4")
 
     fig, ax = plt.subplots(figsize=(6.6, 4.0))
     ax.plot(picks, raw, "-o", color=GRAY, lw=1.8, ms=5,
@@ -154,7 +216,7 @@ def fig_leverage(probes: Path, save: Callable) -> None:
             label="the same, divided by what chance would give")
     ax.set_xlabel("pick within the pack")
     ax.set_ylabel("share of picks")
-    ax.set_ylim(0, 0.68)
+    ax.set_ylim(0, LEVERAGE_YMAX)
     ax.set_xticks(range(1, 16, 2))
     ax2 = ax.twinx()
     ax2.plot(picks, kl, "--", color=ORANGE, lw=2.0,
@@ -164,9 +226,7 @@ def fig_leverage(probes: Path, save: Callable) -> None:
     ax2.grid(False)
     ax2.spines["right"].set_visible(True)
     ax2.spines["right"].set_color(ORANGE)
-    h1, l1 = ax.get_legend_handles_labels()
-    h2, l2 = ax2.get_legend_handles_labels()
-    ax.legend(h1 + h2, l1 + l2, frameon=False, fontsize=9, loc="lower left")
+    twin_legend(ax, ax2, frameon=False, fontsize=9, loc="lower left")
     ax.set_title("The generations diverge where the pack still offers a choice,\n"
                  "and agree once it is down to the last few cards")
     save(fig, "leverage")
@@ -176,23 +236,20 @@ def fig_commitment(probes: Path, save: Callable) -> None:
     """The pull toward the pool's colours, and the pool's share of the tokens."""
     m = load(probes, "d4_commitment.json")["models"]
     fig, ax = plt.subplots(figsize=(6.6, 4.0))
-    for gen in ("gen1", "gen3", "gen4", "gen4b"):
-        rows = m.get(gen)
-        if not rows:
-            continue
-        ax.plot([r["clock"] for r in rows], [r["slope"] for r in rows], "o",
+    for gen in drawn_gens(m):
+        ax.plot([r["clock"] for r in m[gen]], [r["slope"] for r in m[gen]], "o",
                 color=GEN_COLOUR[gen], lw=2.0, ms=5, label=GEN_LABEL[gen],
-                ls="--" if gen == "gen4b" else "-")
+                ls=gen_line_style(gen))
     ax.set_xlabel("pick number in the draft")
     ax.set_ylabel("logit pull per unit of the pool's own colour")
-    ax.set_ylim(0, 22)
+    ax.set_ylim(0, COMMITMENT_YMAX)
     ax.legend(frameon=False, fontsize=9, loc="lower right", ncol=2)
     ax2 = ax.twinx()
     rows = m["gen4"]
     ax2.fill_between([r["clock"] for r in rows],
                      [r["pool_token_share"] for r in rows], color=GRAY, alpha=0.13)
     ax2.set_ylabel("pool's share of the tokens (shaded)", color=GRAY)
-    ax2.set_ylim(0, 0.42)
+    ax2.set_ylim(0, POOL_SHARE_YMAX)
     ax2.tick_params(axis="y", colors=GRAY)
     ax2.grid(False)
     ax.set_title("Commitment to the pool's colours nearly triples across a draft,\n"
@@ -200,27 +257,34 @@ def fig_commitment(probes: Path, save: Callable) -> None:
     save(fig, "commitment")
 
 
+DOSES = [1, 2, 3]
+
+
+def _dose_ladder(ax, gen: str, d: dict) -> None:
+    ax.errorbar(DOSES, [d[str(k)]["effect_mean"] for k in DOSES],
+                yerr=[d[str(k)]["effect_se"] for k in DOSES], fmt="o",
+                color=GEN_COLOUR[gen], lw=2.0, ms=6, capsize=3,
+                ls=gen_line_style(gen), label=GEN_LABEL[gen])
+
+
+def _similarity_curve(ax, gen: str, d: dict) -> None:
+    buckets = d["1"]["by_similarity"]
+    ax.plot([0.5 * (b["cos_lo"] + b["cos_hi"]) for b in buckets],
+            [b["mean"] for b in buckets], "o", color=GEN_COLOUR[gen],
+            lw=2.0, ms=6, ls=gen_line_style(gen))
+
+
 def fig_duplicates(probes: Path, save: Callable) -> None:
     """The redundancy bonus: dose ladder, and by how alike the two cards are."""
     m = load(probes, "d8_duplicates.json")["models"]
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(9.4, 3.8))
-    for gen in ("gen1", "gen3", "gen4", "gen4b"):
-        d = m.get(gen)
-        if not d:
-            continue
-        ks = [1, 2, 3]
-        a1.errorbar(ks, [d[str(k)]["effect_mean"] for k in ks],
-                    yerr=[d[str(k)]["effect_se"] for k in ks], fmt="o",
-                    color=GEN_COLOUR[gen], lw=2.0, ms=6, capsize=3,
-                    ls="--" if gen == "gen4b" else "-", label=GEN_LABEL[gen])
-        buckets = d["1"]["by_similarity"]
-        a2.plot([0.5 * (b["cos_lo"] + b["cos_hi"]) for b in buckets],
-                [b["mean"] for b in buckets], "o", color=GEN_COLOUR[gen],
-                lw=2.0, ms=6, ls="--" if gen == "gen4b" else "-")
+    for gen in drawn_gens(m):
+        _dose_ladder(a1, gen, m[gen])
+        _similarity_curve(a2, gen, m[gen])
     a1.axhline(0, color=GRAY, lw=0.8)
-    a1.plot([1, 2, 3], [m["gen4"][str(k)]["placebo_mean"] for k in (1, 2, 3)],
+    a1.plot(DOSES, [m["gen4"][str(k)]["placebo_mean"] for k in DOSES],
             ":", color=RED, lw=1.8, label="a third card nobody copied")
-    a1.set_xticks([1, 2, 3])
+    a1.set_xticks(DOSES)
     a1.set_xlabel("copies already in the pool")
     a1.set_ylabel("change in the card's centred logit")
     a1.legend(frameon=False, fontsize=8.5, loc="upper left", ncol=2)
@@ -244,7 +308,7 @@ def fig_context(probes: Path, save: Callable) -> None:
     ax.plot(xs, [r["colour_auc"] for r in m["gen4"]], "-o", color=GREEN, lw=2.4,
             ms=6, label="the two colours the seat finishes in (AUC)")
     ax.axhline(0.5, color=GRAY, lw=0.8, ls=":")
-    ax.set_ylim(0.42, 1.0)
+    ax.set_ylim(*CONTEXT_AUC_YLIM)
     ax.set_ylabel("AUC", color=GREEN)
     ax.tick_params(axis="y", colors=GREEN)
     ax2 = ax.twinx()
@@ -252,14 +316,12 @@ def fig_context(probes: Path, save: Callable) -> None:
         ax2.plot(xs, [r["reward_r2"] for r in m[gen]], "-s", color=col, lw=2.0,
                  ms=5, label=f"{GEN_LABEL[gen]}: the seat's final score (R²)")
     ax2.set_ylabel("R²")
-    ax2.set_ylim(0, 0.72)
+    ax2.set_ylim(0, CONTEXT_R2_YMAX)
     ax2.grid(False)
     ax.set_xticks(xs)
     ax.set_xticklabels(lab)
     ax.set_xlabel("picks made so far")
-    h1, l1 = ax.get_legend_handles_labels()
-    h2, l2 = ax2.get_legend_handles_labels()
-    ax.legend(h1 + h2, l1 + l2, frameon=False, fontsize=9, loc="lower right")
+    twin_legend(ax, ax2, frameon=False, fontsize=9, loc="lower right")
     ax.set_title("The colours are settled by pick 10, and gen-1 — the one "
                  "generation\nwhose value head was trained — reads the final "
                  "score better")

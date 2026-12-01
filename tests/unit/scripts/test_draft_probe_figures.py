@@ -1,0 +1,33 @@
+"""The draft-probe figures read their inputs as the d-scripts write them."""
+
+from __future__ import annotations
+
+import csv
+
+from draft_probes import make_figures as figures
+
+
+def test_the_channel_rows_are_gen4s_blocks_in_pack_order(tmp_path):
+    with (tmp_path / "d1_placebo_table.csv").open("w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["model", "block", "pack", "mean_size", "observed_flip", "placebo_flip"])
+        for model in ("gen1", "gen4"):
+            for block in ("TAKEN", "PASSED", "POOL"):
+                for pack in (3, 2, 1):
+                    w.writerow([model, block, pack, 12.4, pack / 10, 0.1 if model == "gen4" else 9])
+    labels, observed, placebo = figures._channel_rows(tmp_path)
+    assert labels[:2] == ["POOL  pack 1\n(12 cards)", "POOL  pack 2\n(12 cards)"]
+    assert labels[-1] == "TAKEN  pack 3\n(12 cards)"
+    assert observed == [0.1, 0.2, 0.3] * 3
+    assert placebo == [0.1] * 9
+
+
+def test_leverage_is_averaged_per_pick_within_the_pack():
+    leverage = [{"pick": 2, "kl": 1.0}, {"pick": 1, "kl": 0.5}, {"pick": 2, "kl": 3.0}]
+    assert figures._per_pick_means(leverage, "kl") == ([1, 2], [0.5, 2.0])
+
+
+def test_only_the_generations_a_probe_has_results_for_are_drawn():
+    assert figures.drawn_gens({"gen4b": [1], "gen1": [2], "gen3": []}) == ["gen1", "gen4b"]
+    assert figures.gen_line_style("gen4b") == "--"
+    assert figures.gen_line_style("gen4") == "-"

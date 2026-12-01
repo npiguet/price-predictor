@@ -73,6 +73,10 @@ from draft.domain.draft_geometry import Seat
 from price_predictor.domain.value_objects import WUBRG
 
 COLOURS = WUBRG
+# What this script writes into --out-dir.
+OUTPUT = "d10_rewardcolour.json"
+# The fit whose colour coefficients are the reward's colour prices.
+REWARD_FIT = "colour only"
 # A seat enters only when its deck holds this many coloured cards, and this many
 # cards graded by each of the two quality yardsticks.
 MIN_GRADED_CARDS = 10
@@ -80,7 +84,7 @@ MIN_GRADED_CARDS = 10
 MIN_AGENT_SEATS = 200
 # The card-quality controls entered beside the colour shares, by fit label.
 CONTROLS = (
-    ("colour only", ()),
+    (REWARD_FIT, ()),
     ("+ win-rate label", ("q",)),
     ("+ swap value", ("v",)),
     ("+ both", ("q", "v")),
@@ -262,7 +266,7 @@ def print_fits(fits: dict[str, dict]) -> None:
               + f"   WG-UR {wg_ur(beta):+.3f}  R2 {fit['r2']:.3f}")
         print(f"  {'':18s} "
               + " ".join(f"{' ' * len(n)}({se[i]:.3f})" for i, n in enumerate(names)))
-    base = fits["colour only"]["wg_ur"]
+    base = fits[REWARD_FIT]["wg_ur"]
     print(f"  premium retained: label {fits['+ win-rate label']['wg_ur'] / base:.0%},"
           f" swap {fits['+ swap value']['wg_ur'] / base:.0%},"
           f" both {fits['+ both']['wg_ur'] / base:.0%}")
@@ -311,17 +315,17 @@ def run(args: argparse.Namespace) -> None:
     print_per_agent(design, masks, per_agent)
 
     # Does the reward's colour ordering match the policy's opening ranking?
-    beta = fits["colour only"]["beta"]
+    beta = fits[REWARD_FIT]["beta"]
     means = p1p1_colour_means(args.p1p1_values)
     ordering = colour_order(beta, means) if args.p1p1_values.exists() else {}
     if ordering:
         print_colour_order(ordering, beta, means)
 
-    write_json(args.out_dir / "d10_rewardcolour.json",
+    write_json(args.out_dir / OUTPUT,
                {"n_seats": len(design.y), "reward_sd": float(design.y.std()),
                 "fits": fits, "per_agent": per_agent,
                 "colour_order": ordering, "p1p1_colour_mean": means})
-    print(f"\nwrote {args.out_dir / 'd10_rewardcolour.json'}")
+    print(f"\nwrote {args.out_dir / OUTPUT}")
 
 
 if __name__ == "__main__":
