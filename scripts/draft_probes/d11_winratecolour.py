@@ -60,6 +60,40 @@ from draft_probes.probe_lib import (
 COLOURS = WUBRG
 
 
+def ranked(values) -> list[str]:
+    """The colours, best first, of a WUBRG-ordered vector."""
+    return [COLOURS[i] for i in np.argsort(-np.array(values))]
+
+
+def order_agreement(games: list[str], reward: list[str]) -> str:
+    """One sentence on where two best-first colour orders agree and differ.
+
+    It names the colours both put on top, then either the one pair of colours
+    the reward swaps or both orders of the rest.
+    """
+    if games == reward:
+        return "the games and the reward rank the colours in the same order."
+    differ = [i for i, (g, r) in enumerate(zip(games, reward)) if g != r]
+    first, last = differ[0], differ[-1]
+    agreed = _agreed_top(games[:first])
+    if len(differ) == 2 and (games[first], games[last]) == (reward[last], reward[first]):
+        at = (" at the bottom" if last - first == 1 and last == len(games) - 1
+              else f" (places {first + 1} and {last + 1})")
+        return f"the games and the reward{agreed} swap {games[first]} and {games[last]}{at}."
+    rest = "the rest" if first else "the colours"
+    return (f"the games and the reward{agreed} order {rest} differently:"
+            f" {' > '.join(games[first:])} in the games, {' > '.join(reward[first:])}"
+            " in the reward.")
+
+
+def _agreed_top(top: list[str]) -> str:
+    """The clause naming the colours both orders put on top; empty for none."""
+    if not top:
+        return ""
+    what = "colour" if len(top) == 1 else f"{len(top)} colours"
+    return f" agree on the top {what} ({' > '.join(top)}) and"
+
+
 def card_level(colours: ColourResolver, win_rates: Path) -> dict:
     """Raw win rate by colour, straight off the encoder's training table."""
     per: dict[str, list[float]] = {c: [] for c in COLOURS}
@@ -206,11 +240,10 @@ def run(args: argparse.Namespace) -> None:
     print("\n=== colour order at each step of the chain ===")
     ref = order["games (deck level)"]
     for label, v in order.items():
-        seq = " > ".join(COLOURS[i] for i in np.argsort(-np.array(v)))
+        seq = " > ".join(ranked(v))
         print(f"  {label:22s} {seq}    (rank corr with the games {spearman(v, ref):+.2f})")
     if "reward" in order:
-        print("  the games and the reward agree on the top of the order and "
-              "swap U and R at the bottom.")
+        print("  " + order_agreement(ranked(ref), ranked(order["reward"])))
     results["chain"] = {"values": order,
                         "rho_with_games": {k: spearman(v, ref)
                                            for k, v in order.items()}}
