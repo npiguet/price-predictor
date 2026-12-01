@@ -1,7 +1,7 @@
 """Human draft pick-order (Forge .rnk) vs Forge-AI empirical labels (read-only).
 
 Reads ``labels_joined.csv`` from ``label_probe.py`` and the rankings through
-``forge_hints``, normalized the way Forge normalizes them.
+``forge_rankings``, normalized the way Forge normalizes them.
 """
 import argparse
 import sys
@@ -13,7 +13,7 @@ from scipy import stats
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scorer_probes import forge_hints
+from scorer_probes import forge_rankings
 
 MIN_SET_SIZE = 100  # smaller rankings are partial lists, not a set's pick order
 LABEL_COLUMNS = ["sp", "pr", "cl", "n", "mv", "creature", "removal", "counter", "kw_flying",
@@ -23,8 +23,8 @@ LABEL_COLUMNS = ["sp", "pr", "cl", "n", "mv", "creature", "removal", "counter", 
 def ranking_table(forge_res: Path) -> pd.DataFrame:
     """One row per ranked card per set; ``pct`` is 1 - Forge's normalized rank,
     so 1.0 is the best human pick."""
-    entries, _ = forge_hints.read_ranking_entries(forge_hints.rankings_dir(forge_res))
-    sizes = forge_hints.edition_sizes(entries)
+    entries, _ = forge_rankings.read_ranking_entries(forge_rankings.rankings_dir(forge_res))
+    sizes = forge_rankings.edition_sizes(entries)
     r = pd.DataFrame([{"set": e.edition.upper(), "rank": e.rank, "n_set": sizes[e.edition],
                        "name": e.name.lower(), "rarity": e.rarity.upper()}
                       for e in entries if sizes[e.edition] >= MIN_SET_SIZE])
@@ -76,7 +76,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--labels", type=Path, required=True,
                     help="labels_joined.csv, written by label_probe.py.")
-    forge_hints.add_forge_res_argument(ap)
+    forge_rankings.add_forge_res_argument(ap)
     args = ap.parse_args()
     lab = pd.read_csv(args.labels)
     lab["key"] = lab.name.str.lower()
