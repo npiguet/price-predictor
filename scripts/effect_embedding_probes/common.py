@@ -39,6 +39,7 @@ from _lib.markdown import md_table
 from _lib.paths import REPO
 
 from effects.domain import default_paths
+from price_predictor.domain.value_objects import ManaCost
 
 # The converted trees are sources, the one default these scripts keep; every
 # path they write or read from a run (checkpoint, cache, reports) is a flag.
@@ -466,9 +467,6 @@ def count_amounts(pairs: dict[str, str], api: str) -> dict[str, float]:
 
 # ── card facts from the converted text ──────────────────────────────────
 
-_PIP_RE = re.compile(r"\{([^}]+)\}")
-
-
 def card_facts(converted_txt: Path) -> dict[str, object]:
     """Type line, mana value and colours of a card's first face."""
     facts: dict[str, object] = {"type_line": "", "mana_cost": "", "is_token": 0}
@@ -498,15 +496,11 @@ def _first_face(lines: list[str]) -> tuple[str, str]:
 
 
 def _mana_value_and_colours(mana_cost: str) -> tuple[int, set[str]]:
-    """The mana value a cost spells and the colours its pips name."""
-    mana_value, colours = 0, set()
-    for pip in _PIP_RE.findall(mana_cost):
-        if pip.isdigit():
-            mana_value += int(pip)
-        elif pip != "X":
-            mana_value += 1
-            colours.update(c for c in pip if c in "WUBRG")
-    return mana_value, colours
+    """The mana value a cost spells (CR 202.3) and the colours its symbols name."""
+    mana = ManaCost.parse_braces(mana_cost)
+    if mana is None:
+        return 0, set()
+    return int(mana.total_mana_value), set(mana.colours)
 
 
 CARD_TYPES = ("creature", "instant", "sorcery", "land", "artifact",

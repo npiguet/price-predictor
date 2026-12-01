@@ -9,9 +9,26 @@ from __future__ import annotations
 import importlib
 
 import pytest
+from effect_embedding_probes.common import _mana_value_and_colours
 from encoder_probes.c_common import parse_cost
 
 from tests.unit.scripts.conftest import SCRIPTS
+
+ROWS = [  # cost, mana value, colours
+    ("{2}{R}{R}", 4, "R"),
+    ("{X}{G/U}{G/U}", 2, "UG"),
+    ("{2/U}{2/U}{2/U}", 6, "U"),
+    ("{1}{B/P}{B/P}", 3, "B"),
+    ("{1}{G}{G/W/P}{W}", 4, "WG"),
+    ("{C/W}{C/U}{C/B}{C/R}{C/G}", 5, "WUBRG"),
+    ("{S}", 1, ""),
+    ("{C}", 1, ""),
+]
+
+
+@pytest.mark.parametrize(("cost", "value", "colours"), ROWS)
+def test_the_embedding_probes_card_facts(cost, value, colours):
+    assert _mana_value_and_colours(cost) == (value, set(colours))
 
 
 @pytest.mark.parametrize(("cost", "parsed"), [
