@@ -57,8 +57,8 @@ def cost_share(fr: S.ProbeFrame, rate: pl.Label, mv: np.ndarray) -> list[list]:
                         cost + types + pt + kws + phs)):
         X = np.column_stack([np.ones(len(fr))] + cols)
         b = wls(X[tr], y[tr], w[tr]).beta
-        rows.append([name, len(cols), f"{pl._r2(y[tr], X[tr] @ b, w[tr]):.4f}",
-                     f"{pl._r2(y[va], X[va] @ b, w[va]):.4f}"])
+        rows.append([name, len(cols), f"{pl.r_squared(y[tr], X[tr] @ b, w[tr]):.4f}",
+                     f"{pl.r_squared(y[va], X[va] @ b, w[va]):.4f}"])
     rows.append(["512-dim embedding, honest ridge probe", 512, "0.9009",
                  f"{fr.ph.probes['played_rate'].metrics['val_r2']:.4f}"])
     return rows

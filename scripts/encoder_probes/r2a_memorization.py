@@ -30,7 +30,7 @@ import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
 from _lib.jsonio import write_json  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
-from probe_lib import _r2 as wr2  # noqa: E402
+from probe_lib import r_squared as wr2  # noqa: E402
 
 HEADS = ("score_play", "score_draw", "played_rate", "cast_lift")
 SEED = 2024
@@ -96,8 +96,7 @@ def run(args: argparse.Namespace) -> None:
         y, w, have = pl.label(join, head)
 
         fit = half & have
-        alpha, _ = pl._choose_alpha(emb[fit], y[fit], w[fit])
-        coef, b = pl._ridge_solve(emb[fit], y[fit], w[fit], [alpha])[alpha]
+        alpha, _, coef, b = pl.ridge_fit(emb[fit], y[fit], w[fit])
         pred_half = emb @ coef + b
 
         pred_honest = honest.probes[head].predict(emb)

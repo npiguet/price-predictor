@@ -15,15 +15,15 @@ from price_predictor.application.ridge_probes import (
     HEADS,
     AlphaSearch,
     ProbeConfig,
-    _choose_alpha,
-    _pearson,
-    _r2,
-    _ridge_solve,
     build_label_table,
+    choose_alpha,
     fit_probes,
     head_effective_n,
     head_weight,
     load_labels,
+    pearson,
+    r_squared,
+    ridge_solve,
     to_logit,
 )
 
@@ -66,7 +66,7 @@ def synthetic():
 class TestRidgeSolve:
     def test_matches_the_closed_form_solution(self, synthetic):
         X, y, w = synthetic
-        fits = _ridge_solve(X, y, w, ALPHA_GRID)
+        fits = ridge_solve(X, y, w, ALPHA_GRID)
         for alpha in ALPHA_GRID:
             coef, intercept = fits[alpha]
             want_coef, want_intercept = _closed_form_ridge(X, y, w, alpha)
@@ -75,12 +75,12 @@ class TestRidgeSolve:
 
     def test_solves_every_alpha_in_one_call(self, synthetic):
         X, y, w = synthetic
-        fits = _ridge_solve(X, y, w, ALPHA_GRID)
+        fits = ridge_solve(X, y, w, ALPHA_GRID)
         assert sorted(fits) == sorted(float(a) for a in ALPHA_GRID)
 
     def test_a_larger_penalty_shrinks_the_coefficients(self, synthetic):
         X, y, w = synthetic
-        fits = _ridge_solve(X, y, w, ALPHA_GRID)
+        fits = ridge_solve(X, y, w, ALPHA_GRID)
         norms = [np.linalg.norm(fits[a][0]) for a in ALPHA_GRID]
         assert norms == sorted(norms, reverse=True)
 
@@ -90,7 +90,7 @@ class TestRidgeSolve:
         true_coef = np.array([0.7, -1.2, 0.4])
         y = X @ true_coef + 2.5
         w = np.ones(200)
-        coef, intercept = _ridge_solve(X, y, w, [1e-8])[1e-8]
+        coef, intercept = ridge_solve(X, y, w, [1e-8])[1e-8]
         np.testing.assert_allclose(coef, true_coef, atol=1e-5)
         assert intercept == pytest.approx(2.5, abs=1e-5)
 
@@ -98,24 +98,24 @@ class TestRidgeSolve:
 class TestMetrics:
     def test_r2_is_one_for_an_exact_fit(self):
         y = np.array([1.0, 2.0, 3.0, 4.0])
-        assert _r2(y, y) == pytest.approx(1.0)
+        assert r_squared(y, y) == pytest.approx(1.0)
 
     def test_r2_is_zero_for_the_weighted_mean_predictor(self):
         y = np.array([1.0, 2.0, 3.0, 4.0])
         w = np.array([1.0, 1.0, 1.0, 1.0])
         pred = np.full_like(y, y.mean())
-        assert _r2(y, pred, w) == pytest.approx(0.0)
+        assert r_squared(y, pred, w) == pytest.approx(0.0)
 
     def test_r2_is_nan_when_the_target_has_no_variance(self):
         y = np.full(5, 2.0)
-        assert np.isnan(_r2(y, np.zeros(5)))
+        assert np.isnan(r_squared(y, np.zeros(5)))
 
     def test_pearson_of_a_line_is_one(self):
         a = np.array([1.0, 2.0, 3.0])
-        assert _pearson(a, 2 * a + 1) == pytest.approx(1.0)
+        assert pearson(a, 2 * a + 1) == pytest.approx(1.0)
 
     def test_pearson_needs_two_points(self):
-        assert np.isnan(_pearson(np.array([1.0]), np.array([2.0])))
+        assert np.isnan(pearson(np.array([1.0]), np.array([2.0])))
 
 
 class TestToLogit:
@@ -131,19 +131,19 @@ class TestToLogit:
 class TestChooseAlpha:
     def test_picks_a_grid_member(self, synthetic):
         X, y, w = synthetic
-        alpha, cv_r2 = _choose_alpha(X, y, w, AlphaSearch(folds=3))
+        alpha, cv_r2 = choose_alpha(X, y, w, AlphaSearch(folds=3))
         assert alpha in [float(a) for a in ALPHA_GRID]
         assert cv_r2 > 0.9  # the target is nearly noiseless
 
     def test_honours_an_explicit_grid(self, synthetic):
         X, y, w = synthetic
-        alpha, _ = _choose_alpha(X, y, w, AlphaSearch(folds=3, alphas=(1.0, 10.0)))
+        alpha, _ = choose_alpha(X, y, w, AlphaSearch(folds=3, alphas=(1.0, 10.0)))
         assert alpha in (1.0, 10.0)
 
     def test_is_deterministic_under_a_fixed_seed(self, synthetic):
         X, y, w = synthetic
         search = AlphaSearch(folds=3)
-        assert _choose_alpha(X, y, w, search) == _choose_alpha(X, y, w, search)
+        assert choose_alpha(X, y, w, search) == choose_alpha(X, y, w, search)
 
 
 class TestHeadWeighting:

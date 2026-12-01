@@ -44,7 +44,8 @@ def cv_r2(data: CvData, model: str) -> float:
         est, Xd = S.gbm(250, 0.08, 0.12, data.cat_idx), X
     else:
         est, Xd = LinearRegression(fit_intercept=False), np.column_stack([np.ones(len(y)), X])
-    return pl._r2(y, oof_predict(est, Xd, y, CrossFit(S.permutation_folds(len(y)), weight=w)), w)
+    oof = oof_predict(est, Xd, y, CrossFit(S.permutation_folds(len(y)), weight=w))
+    return pl.r_squared(y, oof, w)
 
 
 def nameability_curve(fr: S.ProbeFrame, out_dir: Path) -> dict:
@@ -153,8 +154,8 @@ def same_split(fr: S.ProbeFrame) -> dict:
         for vname, v in variants.items():
             p_tr, p_va = _predict_split(v, h)
             rows.append([head, vname, int(h.tr.sum()), int(h.va.sum()),
-                         f"{pl._r2(y[h.tr], p_tr, w[h.tr]):.4f}",
-                         f"{pl._r2(y[h.va], p_va, w[h.va]):.4f}"])
+                         f"{pl.r_squared(y[h.tr], p_tr, w[h.tr]):.4f}",
+                         f"{pl.r_squared(y[h.va], p_va, w[h.va]):.4f}"])
             print(rows[-1], flush=True)
     return {"n_features": len(cols), "same_split": rows}
 

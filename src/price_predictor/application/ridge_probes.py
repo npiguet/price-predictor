@@ -264,7 +264,7 @@ class ProbeSet:
         return f"{self.mode}_{'w' if self.weighted else 'u'}"
 
 
-def _ridge_solve(
+def ridge_solve(
     X: np.ndarray, y: np.ndarray, w: np.ndarray, alphas: Sequence[float],
 ) -> dict[float, tuple[np.ndarray, float]]:
     """Weighted ridge for every alpha at once (one eigendecomposition).
@@ -290,7 +290,9 @@ def _ridge_solve(
     return out
 
 
-def _r2(y: np.ndarray, pred: np.ndarray, w: np.ndarray | None = None) -> float:
+def r_squared(y: np.ndarray, pred: np.ndarray, w: np.ndarray | None = None) -> float:
+    """The coefficient of determination of ``pred`` for ``y`` under the weights
+    ``w`` (equal when None); NaN when ``y`` is constant."""
     if w is None:
         w = np.ones_like(y)
     mean = float((w * y).sum() / w.sum())
@@ -299,7 +301,8 @@ def _r2(y: np.ndarray, pred: np.ndarray, w: np.ndarray | None = None) -> float:
     return 1.0 - ss_res / ss_tot if ss_tot > 0 else float("nan")
 
 
-def _pearson(a: np.ndarray, b: np.ndarray) -> float:
+def pearson(a: np.ndarray, b: np.ndarray) -> float:
+    """The Pearson correlation of ``a`` and ``b``; NaN below two points."""
     if a.size < 2:
         return float("nan")
     return float(np.corrcoef(a, b)[0, 1])
@@ -314,7 +317,7 @@ class AlphaSearch:
     alphas: Sequence[float] = ALPHA_GRID
 
 
-def _choose_alpha(
+def choose_alpha(
     X: np.ndarray, y: np.ndarray, w: np.ndarray,
     search: AlphaSearch = AlphaSearch(),
 ) -> tuple[float, float]:
@@ -330,10 +333,10 @@ def _choose_alpha(
     for part in parts:
         mask = np.ones(len(y), dtype=bool)
         mask[part] = False
-        fits = _ridge_solve(X[mask], y[mask], w[mask], alphas)
+        fits = ridge_solve(X[mask], y[mask], w[mask], alphas)
         for alpha, (coef, b) in fits.items():
             pred = X[part] @ coef + b
-            scores[alpha] += _r2(y[part], pred, w[part]) / folds
+            scores[alpha] += r_squared(y[part], pred, w[part]) / folds
     best = max(scores, key=lambda a: scores[a])
     return best, scores[best]
 
@@ -398,9 +401,9 @@ class _ProbeFitter:
         X, y = self.embeddings[fit_mask], target[fit_mask]
         w = cells.w_all[fit_mask] if config.weighted else np.ones(fit_mask.sum())
         search = AlphaSearch(folds=config.folds, alphas=config.alphas)
-        alpha, cv_r2 = _choose_alpha(X, y, w, search)
-        coef, b = _ridge_solve(X, y, w, [alpha])[alpha]
-        metrics = {"cv_r2": cv_r2, "in_sample_r2": _r2(y, X @ coef + b, w)}
+        alpha, cv_r2 = choose_alpha(X, y, w, search)
+        coef, b = ridge_solve(X, y, w, [alpha])[alpha]
+        metrics = {"cv_r2": cv_r2, "in_sample_r2": r_squared(y, X @ coef + b, w)}
         metrics.update(self._split_metrics(target, (coef, b), cells))
         return HeadProbe(
             head=head, space=space, coef=coef, intercept=b, alpha=alpha,
@@ -418,8 +421,8 @@ class _ProbeFitter:
                 continue
             pred = self.embeddings[m] @ coef + b
             mw = cells.w_all[m] if self.config.weighted else np.ones(int(m.sum()))
-            metrics[f"{split_name}_r2"] = _r2(target[m], pred, mw)
-            metrics[f"{split_name}_pearson"] = _pearson(target[m], pred)
+            metrics[f"{split_name}r_squared"] = r_squared(target[m], pred, mw)
+            metrics[f"{split_name}pearson"] = pearson(target[m], pred)
             metrics[f"{split_name}_n"] = int(m.sum())
         return metrics
 

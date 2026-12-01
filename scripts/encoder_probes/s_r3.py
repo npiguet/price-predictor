@@ -140,9 +140,9 @@ def ridge_on_difference(fr: S.ProbeFrame, label: DifferenceLabel, play: pl.Label
                      wcorr(pred, diff_lab[vam])])
         y_sh = diff_lab[trm].copy()
         np.random.default_rng(0).shuffle(y_sh)
-        coef2, b2 = pl._ridge_solve(emb[trm], y_sh, w_both[trm], [alpha])[alpha]
+        coef2, b2 = pl.ridge_solve(emb[trm], y_sh, w_both[trm], [alpha])[alpha]
         rows.append([tag + " (shuffled target)", int(trm.sum()), int(vam.sum()), alpha,
-                     pl._r2(diff_lab[vam], emb[vam] @ coef2 + b2),
+                     pl.r_squared(diff_lab[vam], emb[vam] @ coef2 + b2),
                      wcorr(emb[vam] @ coef2 + b2, diff_lab[vam])])
     r2p, _, _, _ = pl.ridge_fit_eval(
         pl.RidgeSplit(emb[tr], play.y[tr], emb[va], play.y[va], play.w[tr]))

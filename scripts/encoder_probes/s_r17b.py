@@ -109,8 +109,8 @@ def run(args: argparse.Namespace) -> None:
                 XA = np.column_stack([one, y[m]])
                 XB = np.column_stack([one, y[m], nb_mean[m]])
                 fA, fB = wls(XA, p[m], w[m]), wls(XB, p[m], w[m])
-                r2A = pl._r2(p[m], XA @ fA.beta, w[m])
-                r2B = pl._r2(p[m], XB @ fB.beta, w[m])
+                r2A = pl.r_squared(p[m], XA @ fA.beta, w[m])
+                r2B = pl.r_squared(p[m], XB @ fB.beta, w[m])
                 rows.append([head, tag, sub_name, int(m.sum()),
                              f"{fA.beta[1]:+.3f}", f"{fB.beta[1]:+.3f}", f"{fB.beta[2]:+.3f}",
                              f"{fB.se[2]:.3f}", f"{fB.t[2]:+.1f}", f"{r2A:.4f}", f"{r2B:.4f}"]

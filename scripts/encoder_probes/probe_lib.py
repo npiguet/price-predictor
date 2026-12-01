@@ -38,18 +38,15 @@ import pandas as pd
 
 from price_predictor.application.ridge_probes import (  # noqa: F401
     ALPHA_GRID,
-    HEADS,
     AlphaSearch,
     HeadProbe,
     ProbeConfig,
     ProbeSet,
-    _choose_alpha,
-    _pearson,
-    _r2,
-    _ridge_solve,
+    choose_alpha,
     fit_probes,
-    head_effective_n,
-    head_weight,
+    pearson,
+    r_squared,
+    ridge_solve,
     to_logit,
 )
 from price_predictor.domain.card_text import ConvertedCardText
@@ -59,11 +56,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _lib.jsonio import plain, write_json  # noqa: E402
 from _lib.probe_run import add_out_dir_argument  # noqa: E402
 from _lib.stats import Resample, bootstrap_ci  # noqa: E402
-from probe_classes import (  # noqa: E402, F401
-    equivalence_classes,
-    token_key,
-    variance_decomposition,
-)
+from probe_classes import equivalence_classes, variance_decomposition  # noqa: E402, F401
 from probe_embeddings import (  # noqa: E402, F401
     corpus_embedding_matrix,
     corpus_key,
@@ -74,10 +67,7 @@ from probe_encoder import TEXT_DIM, EncoderRunner, read_text  # noqa: E402, F401
 from probe_join import (  # noqa: E402, F401
     build_join,
     build_name_index,
-    load_forge_hints,
     load_labels,
-    load_printing_metadata,
-    read_name_line,
     reconstruct_split,
     resolve_card_file,
 )
@@ -204,8 +194,8 @@ def ridge_fit(X: np.ndarray, y: np.ndarray, w: np.ndarray | None = None):
     Returns ``(alpha, cv_r2, coef, intercept)``.
     """
     w = np.ones(len(y)) if w is None else w
-    alpha, cv_r2 = _choose_alpha(X, y, w, AlphaSearch(folds=5))
-    coef, b = _ridge_solve(X, y, w, [alpha])[alpha]
+    alpha, cv_r2 = choose_alpha(X, y, w, AlphaSearch(folds=5))
+    coef, b = ridge_solve(X, y, w, [alpha])[alpha]
     return alpha, cv_r2, coef, b
 
 
@@ -223,7 +213,7 @@ class RidgeSplit:
 def ridge_fit_eval(split: RidgeSplit):
     """Ridge fitted on the train part; returns ``(r2_te, alpha, coef, b)``."""
     alpha, _, coef, b = ridge_fit(split.X_tr, split.y_tr, split.w_tr)
-    return _r2(split.y_te, split.X_te @ coef + b), alpha, coef, b
+    return r_squared(split.y_te, split.X_te @ coef + b), alpha, coef, b
 
 
 @dataclass(frozen=True)
@@ -251,9 +241,9 @@ def honest_ridge(X: np.ndarray, y: np.ndarray, split: HonestSplit) -> dict:
     return {
         "alpha": alpha,
         "cv_r2": cv_r2,
-        "train_r2": _r2(y[tr], X[tr] @ coef + b),
-        "val_r2": _r2(y[va], pred_va),
-        "val_pearson": _pearson(y[va], pred_va),
+        "train_r2": r_squared(y[tr], X[tr] @ coef + b),
+        "val_r2": r_squared(y[va], pred_va),
+        "val_pearson": pearson(y[va], pred_va),
         "n_train": int(tr.sum()),
         "n_val": int(va.sum()),
         "coef": coef,

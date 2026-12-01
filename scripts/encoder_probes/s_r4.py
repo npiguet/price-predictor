@@ -55,10 +55,10 @@ def output_correlations(fr: S.ProbeFrame, cast: pl.Label, sel: np.ndarray,
 
 def r2_of(X: np.ndarray, y: np.ndarray, w: np.ndarray) -> tuple[float, float]:
     """In-sample and 5-fold-CV weighted R² of the WLS fit."""
-    ins = pl._r2(y, X @ wls(X, y, w).beta, w)
+    ins = pl.r_squared(y, X @ wls(X, y, w).beta, w)
     pred = oof_predict(LinearRegression(fit_intercept=False), X, y,
                        CrossFit(S.permutation_folds(len(y)), weight=w))
-    return ins, pl._r2(y, pred, w)
+    return ins, pl.r_squared(y, pred, w)
 
 
 def incremental_validity(fr: S.ProbeFrame, cast: pl.Label, sel: np.ndarray,
@@ -115,7 +115,7 @@ def incremental_validity(fr: S.ProbeFrame, cast: pl.Label, sel: np.ndarray,
                        ("+ total pips",
                         [p["score_play"], p["score_draw"], mv, mv**2, p["played_rate"], pips])):
         X = design(cols)
-        rows_m.append([name, f"{pl._r2(yp, X @ wls(X, yp, w).beta, w):.4f}"])
+        rows_m.append([name, f"{pl.r_squared(yp, X @ wls(X, yp, w).beta, w):.4f}"])
     out["c_pred_cast_reencoding"] = rows_m
 
     # what fraction of the cast head's 512 weights is spanned by the other heads?

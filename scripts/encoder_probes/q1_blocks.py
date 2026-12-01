@@ -103,13 +103,13 @@ def _ablation_row(data: AblationData, probe_name: str, probe) -> dict:
     if probe.space == "logit":
         y = pl.to_logit(y)
     m = data.is_val & have
-    base = pl._r2(y[m], probe.predict(emb[m]), w_all[m])
+    base = pl.r_squared(y[m], probe.predict(emb[m]), w_all[m])
     row = {"probe": probe_name, "base_val_r2": base}
     for k in range(N_BLOCKS):
         sl = slice(k * BLOCK, (k + 1) * BLOCK)
         x = emb[m].copy()
         x[:, sl] = data.train_mean[sl]
-        row[f"d_b{k}"] = pl._r2(y[m], probe.predict(x), w_all[m]) - base
+        row[f"d_b{k}"] = pl.r_squared(y[m], probe.predict(x), w_all[m]) - base
     return row
 
 

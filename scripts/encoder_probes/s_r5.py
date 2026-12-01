@@ -40,7 +40,7 @@ def ridge_vs_gbm(fr: S.ProbeFrame) -> dict:
             pl.RidgeSplit(emb[tr], lab.y[tr], emb[va], lab.y[va], lab.w[tr]))
         g = S.gbm(400, 0.06, 0.15)
         g.fit(emb[tr], lab.y[tr], sample_weight=lab.w[tr])
-        r2_gb = pl._r2(lab.y[va], g.predict(emb[va]), lab.w[va])
+        r2_gb = pl.r_squared(lab.y[va], g.predict(emb[va]), lab.w[va])
         rows.append([c, int(tr.sum()), int(va.sum()), alpha,
                      f"{r2_ridge:.4f}", f"{r2_gb:.4f}", f"{r2_gb - r2_ridge:+.4f}",
                      g.n_iter_])
@@ -53,7 +53,7 @@ def ridge_vs_gbm(fr: S.ProbeFrame) -> dict:
         g = S.gbm(400, 0.06, 0.15)
         g.fit(emb[tr], lab.y[tr], sample_weight=lab.w[tr])
         ref.append([head, f"{r2_ridge:.4f}",
-                    f"{pl._r2(lab.y[va], g.predict(emb[va]), lab.w[va]):.4f}"])
+                    f"{pl.r_squared(lab.y[va], g.predict(emb[va]), lab.w[va]):.4f}"])
     return {"a_ridge_vs_gbm": rows, "a_reference_heads": ref}
 
 
@@ -135,9 +135,9 @@ def identity_share(fr: S.ProbeFrame, cards: ColourCards, labs) -> dict:
     for c, lab in zip(S.COLORS, labs):
         y, w = lab.y, lab.w
         tr, va = lab.have & train, lab.have & val
-        r2_id = pl._r2(y[va], X_id[va] @ wls(X_id[tr], y[tr], w[tr]).beta, w[va])
+        r2_id = pl.r_squared(y[va], X_id[va] @ wls(X_id[tr], y[tr], w[tr]).beta, w[va])
         b2 = wls(X_id2[tr], y[tr], w[tr]).beta
-        r2_id2 = pl._r2(y[va], X_id2[va] @ b2, w[va])
+        r2_id2 = pl.r_squared(y[va], X_id2[va] @ b2, w[va])
         # embedding ridge, and embedding ridge on the identity-residual
         r2_emb, _, _, _ = pl.ridge_fit_eval(pl.RidgeSplit(emb[tr], y[tr], emb[va], y[va], w[tr]))
         resid = y - X_id2 @ b2
