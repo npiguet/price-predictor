@@ -160,6 +160,10 @@ def _sum_amount(parsed: list[dict[str, str]], keys: tuple[str, ...]) -> float | 
     return None if None in values else sum(values, 0.0)
 
 
+#: A ``Cost$`` hybrid or Phyrexian pip: ``WB``, ``2W``, ``WP``, ``GWP``.
+_HYBRID_SHARD = re.compile(r"[WUBRG2][WUBRG]P?|[WUBRG]P")
+
+
 def _cost_shards(cost: str | None) -> list[str]:
     return re.sub(r"<[^>]*>", lambda m: m.group(0).replace(" ", "_"), cost or "").split()
 
@@ -167,8 +171,9 @@ def _cost_shards(cost: str | None) -> list[str]:
 def mana_of_cost(cost: str | None) -> dict[str, float] | None:
     """A ``Cost$``'s mana by colour, colourless and generic; None for ``X``.
 
-    A hybrid pip counts for its first colour and a ``2/W`` pip as generic, so
-    the colours sum to the mana the cost asks for.
+    Forge writes a hybrid pip compactly: ``WB``, ``2W``, Phyrexian ``WP``,
+    hybrid Phyrexian ``GWP``. It counts for its first colour, and a ``2W`` pip
+    as one generic, so the colours sum to the mana the cost asks for.
     """
     out = {f"cost_{c}": 0.0 for c in (*_COLOURS, "c", "generic")}
     for shard in _cost_shards(cost):
@@ -178,7 +183,7 @@ def mana_of_cost(cost: str | None) -> dict[str, float] | None:
             out["cost_generic"] += int(shard)
         elif shard in ("W", "U", "B", "R", "G", "C"):
             out[f"cost_{shard.lower()}"] += 1
-        elif re.fullmatch(r"[WUBRG2]/[WUBRGP]", shard):
+        elif _HYBRID_SHARD.fullmatch(shard):
             first = shard[0]
             out["cost_generic" if first == "2" else f"cost_{first.lower()}"] += 1
     return out

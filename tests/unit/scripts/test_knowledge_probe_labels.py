@@ -291,3 +291,15 @@ class TestRecordLabels:
         for trigger, cause in pairs:
             assert by_key[trigger].line_kind == "triggered"
         assert len({t for t, _ in pairs}) == len(pairs)
+
+
+@pytest.mark.parametrize(("cost", "colour", "generic"), [
+    ("WB WB", {"cost_w": 2.0}, 0.0),             # Alesha, Who Smiles at Death
+    ("1 GP T Sac<1/Creature>", {"cost_g": 1.0}, 1.0),  # Birthing Pod
+    ("2U", {}, 1.0),                             # Tazri: a 2-hybrid pays one generic
+    ("GWP", {"cost_g": 1.0}, 0.0),               # hybrid Phyrexian
+])
+def test_a_cost_reads_forges_compact_hybrid_and_phyrexian_pips(cost, colour, generic):
+    found = labels.mana_of_cost(cost)
+    assert found["cost_generic"] == generic
+    assert {k: v for k, v in found.items() if v and k != "cost_generic"} == colour
