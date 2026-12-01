@@ -58,6 +58,9 @@ class DraftAgentConfig:
             self.d_model = self.concat_width
         if self.ff_dim is None:
             self.ff_dim = 4 * self.d_model
+        self._check_widths()
+
+    def _check_widths(self) -> None:
         if self.d_model <= 0:
             raise ValueError(f"d_model must be positive, got {self.d_model}")
         if self.n_layers <= 0:
@@ -117,14 +120,22 @@ class DraftAgentModel(nn.Module):
         ``policy_logits`` is meaningful only at ``PACK`` positions; the caller
         masks the rest before softmax/CE. ``critic`` reads the ``CONTEXT`` token.
         """
-        type_onehot = F.one_hot(type_idx, NUM_TYPES).to(card_emb.dtype)
-        card_feat = torch.cat(
-            [card_emb, type_onehot, self.packs_ago_embed(packs_ago),
-             self.pick_ago_embed(pick_ago)],
-            dim=-1,
-        )
-        card_tok = self.input_projection(card_feat)  # (B, N, d_model)
+        x = self.forward_features(card_emb, type_idx, packs_ago, pick_ago, card_mask,
+                                  pack_number, pick_number)
+        critic = self.critic_head(x[:, 0, :]).squeeze(-1)        # (B,)
+        policy_logits = self.policy_head(x[:, 1:, :]).squeeze(-1)  # (B, N)
+        return policy_logits, critic
 
+    def forward_features(self, card_emb: torch.Tensor, *state: torch.Tensor) -> torch.Tensor:
+        """The trunk's output, ``(B, 1+N, d_model)``: the ``CONTEXT`` token at
+        position 0, then the card tokens; the front half of :meth:`forward`,
+        which reads its two heads off it.
+
+        ``state`` is :meth:`forward`'s other six inputs, in its order:
+        ``type_idx, packs_ago, pick_ago, card_mask, pack_number, pick_number``.
+        """
+        type_idx, packs_ago, pick_ago, card_mask, pack_number, pick_number = state
+        card_tok = self._card_tokens(card_emb, type_idx, packs_ago, pick_ago)
         context_tok = (
             self.pack_number_embed(pack_number) + self.pick_number_embed(pick_number)
         ).unsqueeze(1)  # (B, 1, d_model)
@@ -136,7 +147,18 @@ class DraftAgentModel(nn.Module):
         attn_padding_mask = torch.cat([ctx_real, ~card_mask], dim=1)
         for sab in self.sab_layers:
             x = sab(x, attn_padding_mask=attn_padding_mask)
+        return x
 
-        critic = self.critic_head(x[:, 0, :]).squeeze(-1)        # (B,)
-        policy_logits = self.policy_head(x[:, 1:, :]).squeeze(-1)  # (B, N)
-        return policy_logits, critic
+    def _card_tokens(
+        self, card_emb: torch.Tensor, type_idx: torch.Tensor,
+        packs_ago: torch.Tensor, pick_ago: torch.Tensor,
+    ) -> torch.Tensor:
+        """Each card's vector, type one-hot and recency embeddings, projected
+        to ``(B, N, d_model)``."""
+        type_onehot = F.one_hot(type_idx, NUM_TYPES).to(card_emb.dtype)
+        card_feat = torch.cat(
+            [card_emb, type_onehot, self.packs_ago_embed(packs_ago),
+             self.pick_ago_embed(pick_ago)],
+            dim=-1,
+        )
+        return self.input_projection(card_feat)

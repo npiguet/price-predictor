@@ -91,3 +91,47 @@ def test_padding_does_not_change_real_token_outputs() -> None:
 
     assert torch.allclose(logits_a, logits_b[:, :n], atol=1e-5)
     assert torch.allclose(critic_a, critic_b, atol=1e-5)
+
+
+def _reference_trunk(model: DraftAgentModel, card_emb, *state):
+    """The trunk as ``forward`` computed it before ``forward_features`` existed,
+    and as the draft probes re-ran it."""
+    import torch.nn.functional as F
+
+    type_idx, packs_ago, pick_ago, card_mask, pack_number, pick_number = state
+    type_onehot = F.one_hot(type_idx, NUM_TYPES).to(card_emb.dtype)
+    card_feat = torch.cat([card_emb, type_onehot, model.packs_ago_embed(packs_ago),
+                           model.pick_ago_embed(pick_ago)], dim=-1)
+    x = model.input_projection(card_feat)
+    ctx = (model.pack_number_embed(pack_number)
+           + model.pick_number_embed(pick_number)).unsqueeze(1)
+    x = torch.cat([ctx, x], dim=1)
+    ctx_real = torch.zeros(x.size(0), 1, dtype=torch.bool, device=x.device)
+    pad = torch.cat([ctx_real, ~card_mask], dim=1)
+    for sab in model.sab_layers:
+        x = sab(x, attn_padding_mask=pad)
+    return x
+
+
+@pytest.mark.parametrize("d_model", [None, 32])
+def test_forward_features_is_the_trunk_forward_reads_its_heads_off(d_model) -> None:
+    """Same tensors, bit for bit, with and without the input projection, on a
+    padded batch."""
+    torch.manual_seed(1)
+    cfg = DraftAgentConfig(embedding_dim=12, packs=3, P=5, d_model=d_model,
+                           n_layers=2, n_heads=4)
+    model = DraftAgentModel(cfg).to("cpu").eval()
+    b, n = 3, 7
+    card_emb = torch.randn(b, n, cfg.embedding_dim)
+    card_mask = torch.ones(b, n, dtype=torch.bool)
+    card_mask[0, 5:] = False
+    state = (torch.randint(0, NUM_TYPES, (b, n)), torch.randint(0, 3, (b, n)),
+             torch.randint(0, cfg.P, (b, n)), card_mask,
+             torch.randint(1, cfg.packs + 1, (b,)), torch.randint(1, cfg.P + 1, (b,)))
+    with torch.no_grad():
+        features = model.forward_features(card_emb, *state)
+        logits, critic = model(card_emb, *state)
+        reference = _reference_trunk(model, card_emb, *state)
+    assert torch.equal(features, reference)
+    assert torch.equal(critic, model.critic_head(reference[:, 0, :]).squeeze(-1))
+    assert torch.equal(logits, model.policy_head(reference[:, 1:, :]).squeeze(-1))

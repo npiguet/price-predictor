@@ -36,7 +36,6 @@ from draft_corpus_common import BASIC_LAND_TYPES, WUBRG, ColourResolver
 from draft.application.draft_pick_states import RawPickState
 from draft.domain.draft_geometry import DraftGeometry, DraftRecord
 from draft.domain.draft_state import (  # the probes import the token types from here
-    NUM_TYPES,
     TYPE_PACK,
     TYPE_PASSED,  # noqa: F401
     TYPE_POOL,
@@ -486,33 +485,12 @@ class PolicyRunner:
         with torch.no_grad():
             card_emb = emb[t(card_idx)]
             if want == "context":
-                return list(self._trunk_context(card_emb, *inputs))
+                context = self._model.forward_features(card_emb, *inputs)[:, 0, :]
+                return list(context.float().cpu().numpy())
             logits, _ = self._model(card_emb, *inputs)
         logits = logits.float().cpu().numpy()
         return [logits[i, np.flatnonzero(st.type_idx == TYPE_PACK)]
                 for i, st in enumerate(states)]
-
-    def _trunk_context(self, card_emb, type_idx, packs_ago, pick_ago,
-                       card_mask, pack_number, pick_number) -> np.ndarray:
-        """Re-run ``DraftAgentModel.forward`` up to the CONTEXT token's output."""
-        torch = self._torch
-        import torch.nn.functional as F
-
-        model = self._model
-        type_onehot = F.one_hot(type_idx, NUM_TYPES).to(card_emb.dtype)
-        card_feat = torch.cat(
-            [card_emb, type_onehot, model.packs_ago_embed(packs_ago),
-             model.pick_ago_embed(pick_ago)], dim=-1,
-        )
-        x = model.input_projection(card_feat)
-        ctx = (model.pack_number_embed(pack_number)
-               + model.pick_number_embed(pick_number)).unsqueeze(1)
-        x = torch.cat([ctx, x], dim=1)
-        ctx_real = torch.zeros(x.size(0), 1, dtype=torch.bool, device=x.device)
-        pad = torch.cat([ctx_real, ~card_mask], dim=1)
-        for sab in model.sab_layers:
-            x = sab(x, attn_padding_mask=pad)
-        return x[:, 0, :].float().cpu().numpy()
 
 
 def iter_runners(table: CardTable, batch_size: int, models: dict[str, Path]):
