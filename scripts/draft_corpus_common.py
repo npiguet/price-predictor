@@ -2,7 +2,8 @@
 
 Imported by the draft-corpus scripts beside it and by ``draft_probes/``.
 
-What lives here: parsing ``--drafts LABEL=PATH`` arguments, streaming
+What lives here: the corpus arguments the draft-corpus CLIs share
+(``--drafts LABEL=PATH``, ``--cards-path``, ``--agents``, ``--winrates``), streaming
 ``drafts.jsonl`` with each record's geometry and a seat's pick decisions, the
 prefix-deck-scores reader, the per-pick curves built from it and the models that
 produce those scores, the ``shrunk_score_play`` card grader, resolving a card's
@@ -13,12 +14,14 @@ width, effective colour count).
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import NamedTuple
 
 from _lib.corpora import load_win_rates
 
@@ -97,13 +100,52 @@ class Lane:
         return bool(c) and not c <= self.colours
 
 
-def parse_drafts_arg(value: str) -> tuple[str, Path]:
-    """``LABEL=PATH`` -> (label, path); a bare ``PATH`` labels by file stem."""
+class Corpus(NamedTuple):
+    """One ``--drafts`` corpus: the label its report is headed by, and its
+    ``drafts.jsonl``."""
+
+    label: str
+    path: Path
+
+
+def parse_drafts_arg(value: str) -> Corpus:
+    """``LABEL=PATH`` -> its corpus; a bare ``PATH`` labels by file stem."""
     if "=" in value:
         label, _, raw = value.partition("=")
-        return label.strip(), Path(raw.strip())
+        return Corpus(label.strip(), Path(raw.strip()))
     path = Path(value)
-    return path.stem, path
+    return Corpus(path.stem, path)
+
+
+DRAFTS_HELP = "corpus to analyze; repeatable. Bare PATH labels by file stem."
+
+
+def add_corpus_arguments(parser: argparse.ArgumentParser, *,
+                         drafts_help: str = DRAFTS_HELP) -> None:
+    """``--drafts LABEL=PATH`` (repeatable, read as :class:`Corpus`) and
+    ``--cards-path``, the converted cards the corpora's colours are read from."""
+    parser.add_argument("--drafts", action="append", required=True, metavar="LABEL=PATH",
+                        type=parse_drafts_arg, help=drafts_help)
+    parser.add_argument("--cards-path", type=Path, required=True)
+
+
+def add_agents_argument(parser: argparse.ArgumentParser, *, default_text: str = "all seen") -> None:
+    """``--agents``, the mix labels to report; read it with :func:`agents_from`."""
+    parser.add_argument("--agents", default=None,
+                        help=f"comma-separated mix labels to report (default: {default_text})")
+
+
+def agents_from(args: argparse.Namespace) -> tuple[str, ...] | None:
+    """The ``--agents`` labels, in their order; None when every agent is reported."""
+    return tuple(a.strip() for a in args.agents.split(",")) if args.agents else None
+
+
+def add_winrates_arguments(parser: argparse.ArgumentParser, *, required: bool = True,
+                           help: str | None = None) -> None:
+    """``--winrates`` (a ``cards-win-rates.txt``) and ``--min-obs``, the in-deck
+    observations a card needs before its label counts."""
+    parser.add_argument("--winrates", type=Path, required=required, help=help)
+    parser.add_argument("--min-obs", type=int, default=20)
 
 
 def read_records(path: Path) -> Iterator[tuple[DraftRecord, DraftGeometry]]:
@@ -193,12 +235,21 @@ def load_labeler_and_scorer(cards_path: Path, scorer_path: Path, picker_path: Pa
     return labeler, ScorerStore().load_model(scorer_path, device), locator
 
 
+def win_rate_axes(path: Path, columns: Mapping[str, str],
+                  min_in_deck: int = 0) -> dict[str, dict[str, float]]:
+    """card -> ``{key: value}`` for each ``key -> column`` of ``cards-win-rates.txt``,
+    for cards seen in at least ``min_in_deck`` decks; blank cells (no signal) are
+    left out of a card's dict."""
+    return {name: {key: row[column] for key, column in columns.items()
+                   if row[column] is not None}
+            for name, row in load_win_rates(path, min_in_deck).items()}
+
+
 def score_play(path: Path, min_in_deck: int = 0) -> dict[str, float]:
-    """card -> ``shrunk_score_play`` from ``cards-win-rates.txt``, for cards seen in
-    at least ``min_in_deck`` decks; blank cells (no signal) are skipped."""
-    return {name: row["shrunk_score_play"]
-            for name, row in load_win_rates(path, min_in_deck).items()
-            if row["shrunk_score_play"] is not None}
+    """card -> ``shrunk_score_play``, for cards seen in at least ``min_in_deck``
+    decks; a card with a blank cell is skipped."""
+    axes = win_rate_axes(path, {"score_play": "shrunk_score_play"}, min_in_deck)
+    return {name: row["score_play"] for name, row in axes.items() if row}
 
 
 def top_two_colours(pool: list[str], colours: ColourResolver) -> set[str]:

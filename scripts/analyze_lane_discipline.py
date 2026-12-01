@@ -56,15 +56,17 @@ import argparse
 import statistics as st
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from pathlib import Path
 
 from _lib.rates import Rate
 from draft_corpus_common import (
     ColourResolver,
     Decision,
     Lane,
+    add_agents_argument,
+    add_corpus_arguments,
+    add_winrates_arguments,
+    agents_from,
     mana_base_width,
-    parse_drafts_arg,
     read_records,
     score_play,
     seat_decisions,
@@ -340,34 +342,33 @@ REPORTS = {"scope": report_scope, "leave-lane": report_leave_lane, "quality": re
 def main() -> None:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--drafts", action="append", required=True, metavar="PATH")
-    ap.add_argument("--cards-path", type=Path, required=True)
-    ap.add_argument("--winrates", type=Path, required=True)
-    ap.add_argument("--min-obs", type=int, default=20)
+    add_corpus_arguments(ap, drafts_help=(
+        "corpus to pool into the reports; repeatable. The reports pool every corpus, "
+        "so a LABEL= prefix is accepted and unused."))
+    add_winrates_arguments(ap)
     ap.add_argument("--min-pool", type=int, default=5,
                     help="coloured cards the seat must hold before it has a lane")
     ap.add_argument("--min-second", type=int, default=2,
                     help="cards required in the seat's second colour")
     ap.add_argument("--report", choices=sorted(REPORTS), action="append")
-    ap.add_argument("--agents", default=None,
-                    help="comma-separated mix labels to report (default: every label seen)")
+    add_agents_argument(ap, default_text="every label seen")
     args = ap.parse_args()
 
     scores = score_play(args.winrates, args.min_obs)
     print(f"{len(scores)} cards scored with >= {args.min_obs} in-deck observations")
     colours = ColourResolver(args.cards_path)
     walk = Walk(colours, scores, args)
-    walk.run([parse_drafts_arg(d)[1] for d in args.drafts])
-    agents = reported_agents(walk, args.agents)
+    walk.run([corpus.path for corpus in args.drafts])
+    agents = reported_agents(walk, agents_from(args))
     for name in (args.report or list(REPORTS)):
         REPORTS[name](walk, agents)
 
 
-def reported_agents(walk, wanted: str | None) -> tuple[str, ...]:
+def reported_agents(walk, wanted: tuple[str, ...] | None) -> tuple[str, ...]:
     """The ``--agents`` labels the corpus seated, in their order, else every label
     it seated, in name order. A label it never seated has no row."""
     if wanted:
-        return tuple(a for a in (a.strip() for a in wanted.split(",")) if a in walk.seats)
+        return tuple(a for a in wanted if a in walk.seats)
     return tuple(sorted(walk.seats))
 
 

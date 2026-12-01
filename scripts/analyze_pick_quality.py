@@ -57,8 +57,12 @@ from _lib.markdown import banner
 from _lib.rates import Rate
 from draft_corpus_common import (
     ColourResolver,
+    Corpus,
     Lane,
-    parse_drafts_arg,
+    add_agents_argument,
+    add_corpus_arguments,
+    add_winrates_arguments,
+    agents_from,
     read_records,
     score_play,
     seat_decisions,
@@ -80,13 +84,13 @@ def _count_corpus(path: Path, references: tuple[str, ...], seen: Counter,
 
 
 def build_pickrate_quality(
-    corpora: list[tuple[str, Path]], references: tuple[str, ...], min_obs: int
+    corpora: list[Corpus], references: tuple[str, ...], min_obs: int
 ) -> dict[str, float]:
     """P(taken | available) over reference seats, pooled across every corpus."""
     seen: Counter = Counter()
     taken: Counter = Counter()
-    for _, path in corpora:
-        _count_corpus(path, references, seen, taken)
+    for corpus in corpora:
+        _count_corpus(corpus.path, references, seen, taken)
     return {c: taken[c] / n for c, n in seen.items() if n >= min_obs}
 
 
@@ -153,13 +157,14 @@ class QualityTally:
         )
 
 
-def analyze(label: str, path: Path, setup: Setup) -> None:
+def analyze(corpus: Corpus, setup: Setup) -> None:
     tally = QualityTally(setup)
-    for record, geometry in read_records(path):
+    for record, geometry in read_records(corpus.path):
         tally.add_record(record, geometry)
 
     coverage = tally.scored_slots.pct()
-    banner(f"{label}   ({coverage:.1f}% of drafted card slots carry a quality label)", width=96)
+    banner(f"{corpus.label}   ({coverage:.1f}% of drafted card slots carry a quality label)",
+           width=96)
     print(
         f"     {'agent':<12} {'best-card':>10} {'n':>8} {'mean prem':>11} "
         f"{'median':>9} {'share>0':>9}"
@@ -177,7 +182,7 @@ def _require_winrates(winrates: Path | None) -> None:
         )
 
 
-def _quality_scale(args: argparse.Namespace, corpora: list[tuple[str, Path]]) -> dict[str, float]:
+def _quality_scale(args: argparse.Namespace, corpora: list[Corpus]) -> dict[str, float]:
     """The card -> quality map the chosen ``--quality`` names, announced on stdout."""
     if args.quality == "winrates":
         _require_winrates(args.winrates)
@@ -202,33 +207,22 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument(
-        "--drafts", action="append", required=True, metavar="LABEL=PATH",
-        help="corpus to analyze; repeatable. Bare PATH labels by file stem.",
-    )
-    parser.add_argument("--cards-path", type=Path, required=True)
+    add_corpus_arguments(parser)
     parser.add_argument("--quality", choices=("winrates", "pickrate"), default="winrates")
-    parser.add_argument("--winrates", type=Path, default=None,
-                        help="Required with --quality winrates")
+    add_winrates_arguments(parser, required=False, help="Required with --quality winrates")
     parser.add_argument(
         "--reference-agents", default="gen1,forge-full",
         help="seats defining the pickrate scale (--quality pickrate only)",
     )
-    parser.add_argument("--min-obs", type=int, default=20)
-    parser.add_argument(
-        "--agents", default=None,
-        help="comma-separated mix labels to report (default: all seen)",
-    )
+    add_agents_argument(parser)
     args = parser.parse_args()
 
-    corpora = [parse_drafts_arg(raw) for raw in args.drafts]
-    agents = tuple(a.strip() for a in args.agents.split(",")) if args.agents else None
-
-    quality = _quality_scale(args, corpora)
+    quality = _quality_scale(args, args.drafts)
 
     colours = ColourResolver(args.cards_path)
-    for label, path in corpora:
-        analyze(label, path, Setup(colours, quality, agents))
+    setup = Setup(colours, quality, agents_from(args))
+    for corpus in args.drafts:
+        analyze(corpus, setup)
 
 
 if __name__ == "__main__":

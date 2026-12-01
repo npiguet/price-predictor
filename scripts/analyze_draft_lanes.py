@@ -54,7 +54,6 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
-from pathlib import Path
 
 from _lib.markdown import banner
 from _lib.rates import Rate
@@ -62,11 +61,14 @@ from _lib.stats import mean_se
 from draft_corpus_common import (
     WUBRG,
     ColourResolver,
+    Corpus,
     Decision,
     Lane,
+    add_agents_argument,
+    add_corpus_arguments,
+    agents_from,
     effective_colour_count,
     mana_base_width,
-    parse_drafts_arg,
     read_records,
     seat_decisions,
     top_two_colours,
@@ -276,20 +278,15 @@ def report_off_lane_colour(stats: LaneStats, reported: list[str]) -> None:
     print()
 
 
-def analyze(
-    label: str,
-    path: Path,
-    colours: ColourResolver,
-    agents: tuple[str, ...] | None,
-) -> None:
+def analyze(corpus: Corpus, colours: ColourResolver, agents: tuple[str, ...] | None) -> None:
     stats = LaneStats(colours)
-    for record, geometry in read_records(path):
+    for record, geometry in read_records(corpus.path):
         for index, seat in enumerate(record.seats):
             if agents is None or seat.agent in agents:
                 stats.add_seat(record, geometry, index)
 
     reported = sorted(stats.seats_seen)
-    banner(f"{label}   seats: " + ", ".join(f"{a}={stats.seats_seen[a]}" for a in reported),
+    banner(f"{corpus.label}   seats: " + ", ".join(f"{a}={stats.seats_seen[a]}" for a in reported),
            width=96)
     report_width(stats, reported)
     report_concentration(stats, reported)
@@ -301,22 +298,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument(
-        "--drafts", action="append", required=True, metavar="LABEL=PATH",
-        help="corpus to analyze; repeatable. Bare PATH labels by file stem.",
-    )
-    parser.add_argument("--cards-path", type=Path, required=True)
-    parser.add_argument(
-        "--agents", default=None,
-        help="comma-separated mix labels to report (default: all seen)",
-    )
+    add_corpus_arguments(parser)
+    add_agents_argument(parser)
     args = parser.parse_args()
 
-    agents = tuple(a.strip() for a in args.agents.split(",")) if args.agents else None
+    agents = agents_from(args)
     colours = ColourResolver(args.cards_path)
-    for raw in args.drafts:
-        label, path = parse_drafts_arg(raw)
-        analyze(label, path, colours, agents)
+    for corpus in args.drafts:
+        analyze(corpus, colours, agents)
 
     if colours.unresolved:
         print(

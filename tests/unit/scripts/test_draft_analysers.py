@@ -25,13 +25,13 @@ def test_the_reported_agents_are_those_the_corpus_seated_in_name_order():
 
 
 def test_agents_narrows_the_lane_report():
-    assert lanes.reported_agents(_walk({"gen4": 2, "gen1": 1}), "gen1, gen4") == (
+    assert lanes.reported_agents(_walk({"gen4": 2, "gen1": 1}), ("gen1", "gen4")) == (
         "gen1", "gen4")
 
 
 def test_an_agent_the_corpus_never_seated_has_no_lane_row():
     # It used to be reported, and its per-draft rates divided by zero seats.
-    assert lanes.reported_agents(_walk({"gen4": 2, "gen1": 1}), "gen4,nobody") == ("gen4",)
+    assert lanes.reported_agents(_walk({"gen4": 2, "gen1": 1}), ("gen4", "nobody")) == ("gen4",)
 
 
 def test_the_quality_scale_states_the_median_of_an_even_count(tmp_path, monkeypatch, capsys):
@@ -85,3 +85,19 @@ def test_a_deck_lane_tie_is_broken_by_colour_letter_not_deck_order():
     # R leads; G, U and W tie for second: the letter order picks G.
     assert _draft_probe_lib().deck_lane(deck, colours.__getitem__) == frozenset("RG")
     assert _draft_probe_lib().deck_lane(deck[::-1], colours.__getitem__) == frozenset("RG")
+
+
+def test_the_corpus_arguments_read_each_drafts_value_as_a_labelled_corpus():
+    import argparse
+
+    from draft_corpus_common import Corpus, add_corpus_arguments, agents_from
+
+    parser = argparse.ArgumentParser()
+    add_corpus_arguments(parser)
+    parser.add_argument("--agents")
+    args = parser.parse_args(["--drafts", "field at T = runs/a.jsonl", "--drafts", "runs/b.jsonl",
+                              "--cards-path", "cards", "--agents", "gen4, gen1"])
+    assert args.drafts == [Corpus("field at T", Path("runs/a.jsonl")),
+                           Corpus("b", Path("runs/b.jsonl"))]
+    assert agents_from(args) == ("gen4", "gen1")
+    assert agents_from(argparse.Namespace(agents=None)) is None
