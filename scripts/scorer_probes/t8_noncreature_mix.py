@@ -270,9 +270,14 @@ def by_label_rank(rows, depth=6):
              "|---|---|---|---|---|"]
     for i in range(1, depth + 1):
         a, b = agg["removal"][i], agg["rest"][i]
-        lines.append(f"| {i} | {100 * a[1] / a[0]:.1f}% | {a[1] / a[2]:.2f} | "
-                     f"{100 * b[1] / b[0]:.1f}% | {b[1] / b[2]:.2f} |")
+        lines.append(f"| {i} | {100 * _ratio(a[1], a[0]):.1f}% | {_ratio(a[1], a[2]):.2f} | "
+                     f"{100 * _ratio(b[1], b[0]):.1f}% | {_ratio(b[1], b[2]):.2f} |")
     return "\n".join(lines)
+
+
+def _ratio(num: float, den: float) -> float:
+    """``num / den``, NaN for an empty rank (no cards, or none expected taken)."""
+    return num / den if den else float("nan")
 
 
 def archetype_table(out, slots=None, total_slots=None):
