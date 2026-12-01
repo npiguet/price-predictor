@@ -77,10 +77,9 @@ def _board_dependent(entry: dict, kind: str) -> bool:
     return entry.get("scope") in (Scope.ACT, Scope.ENTITY) and entry.get("kind") == kind
 
 
-def _comparable(one, width) -> bool:
-    if one is None or width is None:
-        return False
-    return not (math.isnan(one) or math.isnan(width))
+def finite(value) -> bool:
+    """A score that is there and a number."""
+    return value is not None and not math.isnan(value)
 
 
 def _stratum_gains(entry: dict, probe_type: str):
@@ -89,7 +88,7 @@ def _stratum_gains(entry: dict, probe_type: str):
         rungs = result.get("rungs", {})
         one = rungs.get(Rung.E, {}).get(probe_type)
         width = rungs.get(Rung.WIDTH, {}).get(probe_type)
-        if _comparable(one, width):
+        if finite(one) and finite(width):
             yield one - width
 
 
@@ -114,15 +113,17 @@ def ranking(cards: list[Scorecard]) -> dict[str, list[tuple[str, float]]]:
         for kind, metric in METRICS.items():
             scored = [(card.checkpoint or f"#{i}", width_gain(card, probe_type, kind))
                       for i, card in enumerate(cards)]
-            out[f"{probe_type} {metric}"] = sorted(
-                scored, key=lambda kv: -kv[1] if not math.isnan(kv[1]) else math.inf)
+            out[f"{probe_type} {metric}"] = _ranked(scored)
     return out
 
 
+def _ranked(scored: list[tuple[str, float]]) -> list[tuple[str, float]]:
+    """Largest first, an undefined score last."""
+    return sorted(scored, key=lambda kv: -kv[1] if not math.isnan(kv[1]) else math.inf)
+
+
 def _probe_scored(item: dict, kind: str) -> bool:
-    if item.get("kind") != kind or item.get("score") is None:
-        return False
-    return not math.isnan(item["score"])
+    return item.get("kind") == kind and finite(item.get("score"))
 
 
 def _mean_probe_score(body: dict, kind: str) -> float | None:
@@ -152,7 +153,7 @@ def _one_half_scores(where: str, body: dict) -> dict[str, float]:
     if grids is not None:
         out[f"{where} grids"] = grids
     component = (body.get("rule_tests") or {}).get("component")
-    if component is not None and not math.isnan(component):
+    if finite(component):
         out[f"{where} rule tests"] = component
     return out
 
@@ -175,7 +176,7 @@ def half_ranking(cards: list[Scorecard]) -> dict[str, list[tuple[str, float]]]:
     for name in sorted({key for found in scores for key in found}):
         scored = [(card.checkpoint or f"#{i}", found.get(name, math.nan))
                   for i, (card, found) in enumerate(zip(cards, scores))]
-        out[name] = sorted(scored, key=lambda kv: -kv[1] if not math.isnan(kv[1]) else math.inf)
+        out[name] = _ranked(scored)
     return out
 
 
@@ -200,23 +201,22 @@ def _family_lines(family: str, table: dict, names: list[str], n_cards: int) -> l
     return [f"## {family}", "", md_table(header, rows, "lll" + "r" * (len(header) - 3)), ""]
 
 
+def _bullets(rankings: dict[str, list[tuple[str, float]]]) -> list[str]:
+    """One line per ranking: the checkpoints by run directory, each with its score."""
+    return [f"- {name}: " + ", ".join(
+                f"{Path(card).parent.name or card} ({fmt(value)})" for card, value in ranked)
+            for name, ranked in rankings.items()]
+
+
 def _ranking_lines(cards: list[Scorecard]) -> list[str]:
-    lines = ["## Ranking on rung 1 − rung 1w", ""]
-    for probe_type, ranked in ranking(cards).items():
-        lines.append(f"- {probe_type}: " + ", ".join(
-            f"{Path(name).parent.name or name} ({fmt(gain)})" for name, gain in ranked))
-    return lines
+    return ["## Ranking on rung 1 − rung 1w", "", *_bullets(ranking(cards))]
 
 
 def _half_lines(cards: list[Scorecard]) -> list[str]:
     by_half = half_ranking(cards)
     if not by_half:
         return []
-    lines = ["", "## Ranking per stratum and half", ""]
-    for name, ranked in by_half.items():
-        lines.append(f"- {name}: " + ", ".join(
-            f"{Path(card).parent.name or card} ({fmt(value)})" for card, value in ranked))
-    return lines
+    return ["", "## Ranking per stratum and half", "", *_bullets(by_half)]
 
 
 def render(cards: list[Scorecard]) -> str:

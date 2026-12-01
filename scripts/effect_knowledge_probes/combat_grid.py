@@ -92,10 +92,7 @@ def _options(parser) -> None:
                         help="one blocked attacker, or several")
     parser.add_argument("--variant", choices=(*VARIANTS, "all"), nargs="+",
                         default=["all"])
-    parser.add_argument("--half", choices=("reporting", "selection", "both"),
-                        default="reporting")
-    parser.add_argument("--probe-set-dir", type=Path, required=True,
-                        help="where the corpus's selection set is")
+    common.add_selection_options(parser)
 
 
 def _triples(args, context, resolver) -> list:
@@ -108,12 +105,10 @@ def _triples(args, context, resolver) -> list:
             record_walk.with_record(
                 lambda r: grid_block(r, resolver.keywords_of, args.blocks)),
             args.records)
-    from effect_knowledge_probes.selection import frozen_grid_records
+    from effect_knowledge_probes.selection import chosen_grid_records
 
-    halves = ("selection", "reporting") if args.half == "both" else (args.half,)
-    return [(record, *entities) for record, entities in frozen_grid_records(
-        context, GRID_PREFIX[args.blocks], halves=halves,
-        reports_dir=args.probe_set_dir)]
+    return [(record, *entities)
+            for record, entities in chosen_grid_records(context, GRID_PREFIX[args.blocks], args)]
 
 
 def _mean_grids(probe_model, triples: list, variant: str, which: str):
@@ -136,7 +131,8 @@ def _mean_grids(probe_model, triples: list, variant: str, which: str):
     blank[held] = False
     grid[blank] = rule[blank] = np.nan
     count = max(len(shown), 1)
-    return np.reshape(grid / count, (8, 8)), np.reshape(rule / count, (8, 8))
+    shape = (len(VALUES), len(VALUES))
+    return np.reshape(grid / count, shape), np.reshape(rule / count, shape)
 
 
 def _print_grid(variant: str, which: str, grid: np.ndarray, rule: np.ndarray) -> None:
@@ -145,7 +141,7 @@ def _print_grid(variant: str, which: str, grid: np.ndarray, rule: np.ndarray) ->
     print(f"\n{variant}, {struck}'s death: {score(grid, rule)}")
     print_table([f"{striker} power \\ {struck} toughness", *VALUES],
                 [[power, *(f"{v:.2f}" for v in row)] for power, row in zip(VALUES, grid)],
-                "l" + "r" * 8)
+                "l" + "r" * len(VALUES))
     sys.stdout.flush()
 
 

@@ -161,6 +161,16 @@ def read_half(context, selection, request: HalfRequest) -> HalfRead:
     return _HalfScan(context, selection, request).run()
 
 
+def read_each(context, selection, chosen: Sequence[str],
+              request_of: Callable[[str, str], HalfRequest]) -> Iterator[HalfRead]:
+    """:func:`read_half` over the ``chosen`` halves of every stratum the
+    selection set halves, strata in name order; ``request_of(stratum, half)``
+    is asked right before each read."""
+    for stratum in sorted(selection.halves):
+        for half in chosen:
+            yield read_half(context, selection, request_of(stratum, half))
+
+
 def _frozen_probes(selection, request: HalfRequest) -> dict:
     """``record_id -> {(probe type, entity): frozen label}`` of the probe
     types the run reads."""

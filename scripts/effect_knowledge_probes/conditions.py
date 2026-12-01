@@ -633,20 +633,17 @@ def record_items(record, lines, keywords_of) -> list[ConditionItem]:
 # ── reading the model ───────────────────────────────────────────────────
 
 
+def _reader(item: ConditionItem):
+    """The read of ``item``'s output: at its entity's card, or the record's verdict."""
+    if item.readout in _ENTITY_READOUTS:
+        return readout.at_card(item.readout, item.entity)
+    return readout.of_record(item.readout)
+
+
 def predict_items(probe_model, items: list[ConditionItem], *, chunk: int = 32) -> list[float]:
     """Each item's reading, ``chunk`` records a forward pass."""
-    out: list[float] = []
-    for start in range(0, len(items), chunk):
-        part = items[start : start + chunk]
-
-        def read(outputs, verdict, surface, row, part=part):
-            item = part[row]
-            if item.readout in _ENTITY_READOUTS:
-                return readout.at_card(item.readout, item.entity)(outputs, verdict, surface, row)
-            return readout.read(item.readout, outputs, verdict, readout.ReadAt(row, 0))
-
-        out += common.predict(probe_model, [item.record for item in part], read)
-    return out
+    return common.predict_each(probe_model, [item.record for item in items],
+                               lambda i: _reader(items[i]), chunk=chunk)
 
 
 def score(items: Iterable[ConditionItem], predictions: Iterable[float]) -> dict:

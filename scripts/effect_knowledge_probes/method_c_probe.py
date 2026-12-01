@@ -49,13 +49,12 @@ def _train_step(shallow, optimizer, probe_model, chunk: list) -> None:
     import torch
 
     from effects.domain.effect_losses import EntityLossScoring, per_entity_loss
-    from effects.domain.surface_collation import per_entity_targets
 
     fields = probe_model.fields
     with torch.no_grad():
-        batch, surfaces, _encoded = probe_model.batcher.build(chunk, probe_model.encoder)
-    targets = per_entity_targets(chunk, surfaces, fields)
-    hidden = shallow(batch)
+        built = ablation.built_chunk(probe_model, chunk)
+    targets = built.targets
+    hidden = shallow(built.batch)
     device = hidden.device
     gathered = shallow.per_entity_at(hidden, targets.index.to(device))
     loss, _ = per_entity_loss(

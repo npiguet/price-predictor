@@ -53,13 +53,6 @@ from effects.domain.grid_edits import (  # noqa: E402
 )
 
 
-def _options(parser) -> None:
-    parser.add_argument("--half", choices=("reporting", "selection", "both"),
-                        default="reporting")
-    parser.add_argument("--probe-set-dir", type=Path, required=True,
-                        help="where the corpus's selection set is")
-
-
 def _grids(probe_model, triples: list):
     """The predicted and the rule's may-block grids, and each attacker row's
     ``(allowed, predicted)`` cells pooled over the records."""
@@ -111,12 +104,11 @@ def _print_ranking(per_row: dict) -> None:
 
 
 def main() -> None:
-    from effect_knowledge_probes.selection import frozen_grid_records
+    from effect_knowledge_probes.selection import chosen_grid_records
 
-    args, context = common.grid_run(__doc__, records=40, options=_options)
-    halves = ("selection", "reporting") if args.half == "both" else (args.half,)
-    triples = [(record, *entities) for record, entities in frozen_grid_records(
-        context, "evasion", halves=halves, reports_dir=args.probe_set_dir)]
+    args, context = common.grid_run(__doc__, records=40, options=common.add_selection_options)
+    triples = [(record, *entities)
+               for record, entities in chosen_grid_records(context, "evasion", args)]
     probe_model = context.model([r for r, _, _ in triples])
     common.heading(args, context, f"{len(triples)} validation attacker-blocker pairs")
     grid, rule, per_row = _grids(probe_model, triples)

@@ -66,9 +66,12 @@ def scope_mask(slot_kinds, scope: str):
     """Which slots a scope replaces: ``[ACT]`` is slot 1, cards are ABILITY slots."""
     from effects.domain.input_layout import SlotKind
 
-    act = slot_kinds == int(SlotKind.ACT)
-    cards = slot_kinds == int(SlotKind.ABILITY)
-    return {"all": act | cards, "act": act, "cards": cards}[scope]
+    kinds = {"all": (SlotKind.ACT, SlotKind.ABILITY), "act": (SlotKind.ACT,),
+             "cards": (SlotKind.ABILITY,)}[scope]
+    mask = slot_kinds == int(kinds[0])
+    for kind in kinds[1:]:
+        mask = mask | (slot_kinds == int(kind))
+    return mask
 
 
 @dataclass(frozen=True)
@@ -133,7 +136,7 @@ class AblationSettings:
 
 
 @dataclass
-class _Chunk:
+class Chunk:
     """One batch of records as the model reads it, with its targets."""
 
     records: list
@@ -142,6 +145,16 @@ class _Chunk:
     encoded: object
     targets: object
     rows: object = None
+
+
+def built_chunk(probe_model, records: list) -> Chunk:
+    """``records`` built into one batch by the probe's batcher, with the
+    per-entity targets the loss reads."""
+    from effects.domain.surface_collation import per_entity_targets
+
+    batch, surfaces, encoded = probe_model.batcher.build(records, probe_model.encoder)
+    targets = per_entity_targets(records, surfaces, probe_model.fields)
+    return Chunk(records, batch, surfaces, encoded, targets)
 
 
 class _Ablation:
@@ -164,27 +177,22 @@ class _Ablation:
                 self._add_chunk(records[start : start + size])
         return self._report()
 
-    def _losses(self, chunk: _Chunk, e_vectors) -> dict[str, float]:
+    def _losses(self, chunk: Chunk, e_vectors) -> dict[str, float]:
         batch = replace(chunk.batch, e_vectors=e_vectors)
         return entity_loss_parts(self.probe_model.model, batch, chunk.targets,
                                  self.probe_model.fields)
 
     def _add_chunk(self, records: list) -> None:
-        from effects.domain.surface_collation import per_entity_targets
-
-        probe_model = self.probe_model
-        batch, surfaces, encoded = probe_model.batcher.build(records, probe_model.encoder)
-        targets = per_entity_targets(records, surfaces, probe_model.fields)
-        chunk = _Chunk(records, batch, surfaces, encoded, targets)
-        for name, value in self._losses(chunk, batch.e_vectors).items():
+        chunk = built_chunk(self.probe_model, records)
+        for name, value in self._losses(chunk, chunk.batch.e_vectors).items():
             self.totals[(name, "base", "")] += value * len(records)
-        if encoded.matrix is not None:
+        if chunk.encoded.matrix is not None:
             chunk.rows = _e_rows(chunk)
             for replacement in REPLACEMENTS:
                 self._score_replacement(chunk, replacement)
         self.count += len(records)
 
-    def _score_replacement(self, chunk: _Chunk, replacement: str) -> None:
+    def _score_replacement(self, chunk: Chunk, replacement: str) -> None:
         import torch
 
         batch, encoded = chunk.batch, chunk.encoded
@@ -195,7 +203,7 @@ class _Ablation:
         for scope in SCOPES:
             self._score_scope(chunk, replacement, scope, substitute)
 
-    def _score_scope(self, chunk: _Chunk, replacement: str, scope: str, substitute) -> None:
+    def _score_scope(self, chunk: Chunk, replacement: str, scope: str, substitute) -> None:
         batch, rows = chunk.batch, chunk.rows
         chosen = scope_mask(batch.slot_kinds, scope) & (rows >= 0)
         e_vectors = batch.e_vectors.clone()
@@ -219,7 +227,7 @@ class _Ablation:
         return out
 
 
-def _e_rows(chunk: _Chunk):
+def _e_rows(chunk: Chunk):
     """Each slot's row of the batch's ``e`` matrix, ``-1`` where it has none."""
     import torch
 
@@ -267,17 +275,13 @@ def field_losses(model, probe_model, records: list, *, batch_size: int = 32) -> 
     """
     import torch
 
-    from effects.domain.surface_collation import per_entity_targets
-
     totals: dict[str, float] = defaultdict(float)
     count = 0
     with torch.no_grad():
         for start in range(0, len(records), batch_size):
-            chunk = records[start : start + batch_size]
-            batch, surfaces, _encoded = probe_model.batcher.build(chunk, probe_model.encoder)
-            targets = per_entity_targets(chunk, surfaces, probe_model.fields)
-            parts = entity_loss_parts(model, batch, targets, probe_model.fields)
+            chunk = built_chunk(probe_model, records[start : start + batch_size])
+            parts = entity_loss_parts(model, chunk.batch, chunk.targets, probe_model.fields)
             for name, value in parts.items():
-                totals[name] += value * len(chunk)
-            count += len(chunk)
+                totals[name] += value * len(chunk.records)
+            count += len(chunk.records)
     return {name: value / max(count, 1) for name, value in totals.items()}

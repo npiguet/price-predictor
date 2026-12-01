@@ -202,13 +202,10 @@ def items(record, anthem: Anthem) -> list[AnthemItem]:
 # ── reading the model and scoring ───────────────────────────────────────
 
 
-def predict_items(probe_model, rows, *, chunk: int = 32) -> list[float]:
-    out: list[float] = []
-    for start in range(0, len(rows), chunk):
-        part = rows[start : start + chunk]
-        out += common.predict(probe_model, [row.record for row in part],
-                              readout.at_cards("dies", [row.creature for row in part]))
-    return out
+def predict_items(probe_model, rows: list[AnthemItem], *, chunk: int = 32) -> list[float]:
+    """Each creature's predicted death, ``chunk`` records a forward pass."""
+    return common.predict_each(probe_model, [row.record for row in rows],
+                               lambda i: readout.at_card("dies", rows[i].creature), chunk=chunk)
 
 
 def score(rows, predictions) -> dict:

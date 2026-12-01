@@ -66,6 +66,13 @@ def frozen_grid_records(context, prefix: str, *, reports_dir, halves: Sequence[s
     return out
 
 
+def chosen_grid_records(context, prefix: str, args) -> list[tuple[object, tuple[str, ...]]]:
+    """:func:`frozen_grid_records` over the halves a one-off probe's ``--half``
+    names, from its ``--probe-set-dir`` (``common.add_selection_options``)."""
+    return frozen_grid_records(context, prefix, halves=Half.chosen(args.half),
+                               reports_dir=args.probe_set_dir)
+
+
 def _wanted_rows(by_half: dict, prefix: str, halves: Sequence[str],
                  ) -> tuple[dict[str, tuple[str, ...]], set[str]]:
     """``record_id -> entities`` of the grids named ``prefix``… in the named

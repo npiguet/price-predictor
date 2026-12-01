@@ -341,6 +341,12 @@ def predict_all(probe_model, records: list, read, *, chunk: int = 32) -> list:
     """:func:`predict` over ``records`` a chunk at a time, to bound the batch,
     through the package's one chunked forward (``record_forward``), so a probe
     reads the model at the precision the control score selects on."""
+    return predict_each(probe_model, records, lambda _: read, chunk=chunk)
+
+
+def predict_each(probe_model, records: list, read_of, *, chunk: int = 32) -> list:
+    """:func:`predict_all` where record ``i`` is read by ``read_of(i)``: a probe
+    whose question differs from record to record (another entity, another output)."""
     from effects.application.record_forward import RecordForward
 
     forward = RecordForward(probe_model.encoder, probe_model.model,
@@ -349,7 +355,7 @@ def predict_all(probe_model, records: list, read, *, chunk: int = 32) -> list:
     for part in forward.records(records, probe_model.batcher, size=chunk):
         outputs = part.outputs.per_entity()
         verdict = part.outputs.verdict()
-        out += [read(outputs, verdict, surface, row)
+        out += [read_of(len(out) + row)(outputs, verdict, surface, row)
                 for row, surface in enumerate(part.surfaces)]
     return out
 
@@ -512,6 +518,17 @@ def grid_run(doc: str, *, records: int, per_game: int | None = None,
         options(parser)
     args = parser.parse_args()
     return args, probe_context(args.checkpoint)
+
+
+def add_selection_options(parser: argparse.ArgumentParser, *,
+                          probe_set_help: str = "where the corpus's selection set is") -> None:
+    """``--half`` and ``--probe-set-dir``: which halves of the frozen selection
+    set a one-off probe reads (the reporting half by default), and where it is."""
+    from effect_knowledge_probes.vocabulary import BOTH_HALVES, Half
+
+    parser.add_argument("--half", choices=(Half.REPORTING, Half.SELECTION, BOTH_HALVES),
+                        default=Half.REPORTING)
+    parser.add_argument("--probe-set-dir", type=Path, required=True, help=probe_set_help)
 
 
 def heading(args, context: ProbeContext, what: str) -> None:

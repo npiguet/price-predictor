@@ -58,7 +58,7 @@ class _HalfReader:
         self.board_targets = frozenset(
             spec.name for spec in selected_targets(options) if spec.scope.board_dependent)
 
-    def read(self, stratum: str, half: str) -> halves.HalfRead:
+    def request(self, stratum: str, half: str) -> halves.HalfRequest:
         options = self.options
         settings = halves.ReadSettings(
             probe_types=self.board_targets, gen3_probes=options.gen3_probes,
@@ -66,20 +66,23 @@ class _HalfReader:
             limit=options.probe_records, per_game=options.probe_per_game)
         progress(f"reading {stratum}/{half}: "
                  f"{len(self.selection.halves[stratum].get(half, ()))} games")
-        request = halves.HalfRequest(stratum, half, settings, self.acting_text,
-                                     self.keywords_of, self.observe)
-        read = halves.read_half(self.context, self.selection, request)
-        progress(f"  {len(read.records)} records kept, {len(read.probe_items)} with "
-                 f"probe items, {len(read.grids)} grids")
-        return read
+        return halves.HalfRequest(stratum, half, settings, self.acting_text,
+                                  self.keywords_of, self.observe)
+
+    def read_all(self) -> list[halves.HalfRead]:
+        reads = []
+        for read in halves.read_each(self.context, self.selection,
+                                     Half.chosen(self.options.half), self.request):
+            progress(f"  {len(read.records)} records kept, {len(read.probe_items)} with "
+                     f"probe items, {len(read.grids)} grids")
+            reads.append(read)
+        return reads
 
 
 def read_halves(options: ProbeRunOptions, context: common.ProbeContext, selection,
                 observers: RecordObservers) -> list[halves.HalfRead]:
     """Each stratum's halves, read once each (``halves.read_half``)."""
-    reader = _HalfReader(options, context, selection, observers)
-    reads = [reader.read(stratum, half)
-             for stratum in sorted(selection.halves) for half in Half.chosen(options.half)]
+    reads = _HalfReader(options, context, selection, observers).read_all()
     if not any(read.records for read in reads):
         raise SystemExit("no record the selection set names was found in the corpus's "
                          "validation strata")

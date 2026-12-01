@@ -120,27 +120,24 @@ def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("checkpoint", type=Path)
     parser.add_argument("--targets", default="damage_taken,may_block,dies")
-    parser.add_argument("--half", choices=("reporting", "selection", "both"),
-                        default="reporting")
-    parser.add_argument("--probe-set-dir", type=Path, required=True,
-                        help="where the corpus's selection set is")
+    common.add_selection_options(parser)
     return parser.parse_args()
 
 
-def _read_halves(context, selection, args: argparse.Namespace) -> list:
-    """Every chosen half of every stratum, read for the targets asked for."""
-    settings = halves.ReadSettings(probe_types=frozenset(args.targets.split(",")),
+def _read_halves(context, selection, targets: str, half: str) -> list:
+    """The ``half`` choice's halves of every stratum, read for the ``targets`` asked for."""
+    settings = halves.ReadSettings(probe_types=frozenset(targets.split(",")),
                                    gen3_probes=False, sweeps=False)
     acting_text = common.acting_text_function(context.sidecars(),
                                              common.manifest_surface(context.manifest))
-    chosen = Half.chosen(args.half)
+
+    def request_of(stratum: str, name: str) -> halves.HalfRequest:
+        return halves.HalfRequest(stratum, name, settings, acting_text, None)
+
     reads = []
-    for stratum in sorted(selection.halves):
-        for half in chosen:
-            request = halves.HalfRequest(stratum, half, settings, acting_text, None)
-            read = halves.read_half(context, selection, request)
-            print(f"{read.name}: {len(read.probe_items)} records", flush=True)
-            reads.append(read)
+    for read in halves.read_each(context, selection, Half.chosen(half), request_of):
+        print(f"{read.name}: {len(read.probe_items)} records", flush=True)
+        reads.append(read)
     return reads
 
 
@@ -182,7 +179,7 @@ def main() -> None:
     context = common.probe_context(args.checkpoint)
     selection = halves.load_selection(context, args.probe_set_dir)
     kinds = {s.name: s.kind for s in labels.TARGETS}
-    reads = _read_halves(context, selection, args)
+    reads = _read_halves(context, selection, args.targets, args.half)
     every = [r for read in reads for r in read.probe_records()]
     probe_model = context.model(every)
     common.heading(args, context, f"{len(every)} selection-set records")
