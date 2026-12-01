@@ -25,7 +25,7 @@ from _lib import corpora
 from _lib.jsonio import write_json
 from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import ols, participation_ratio
-from scorer_probes import probe_lib as pl
+from scorer_probes.card_store import FC, CardStore
 
 from price_predictor.domain.value_objects import WUBRG
 
@@ -38,7 +38,7 @@ KS = [1, 2, 4, 8, 32]
 def fit_pca(files: list[str], out_dir: Path):
     """``(X, mean, components)`` of the text blocks, saved to ``text_pca_512.npz``."""
     t = time.time()
-    X = np.stack([np.load(f)["embedding"][:-pl.FC] for f in files]).astype(np.float32)
+    X = np.stack([np.load(f)["embedding"][:-FC] for f in files]).astype(np.float32)
     print(f"loaded in {time.time() - t:.0f}s")
 
     mu = X.mean(0)
@@ -61,7 +61,7 @@ def fit_pca(files: list[str], out_dir: Path):
 def label_meaning(args: argparse.Namespace, files: list[str], X: np.ndarray, mu: np.ndarray,
                   Vt: np.ndarray) -> dict:
     """What the leading axes mean: the encoder labels regressed on the top-k PCs."""
-    loc = pl.ConvertedCardLocator(args.cards_path)
+    loc = CardStore(args.cards_path).locator
     stems = {Path(f).stem: i for i, f in enumerate(files)}
     keep, rows = [], []
     for name, rec in corpora.load_win_rates(args.win_rates).items():

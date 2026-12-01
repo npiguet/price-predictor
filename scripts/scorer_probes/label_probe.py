@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _domain.card import Card
 from _lib import corpora
 from _lib.probe_run import add_out_dir_argument, run_probe
-from scorer_probes import probe_lib as pl
+from scorer_probes.card_store import FC, CardStore
 
 from sealed.domain import card_embedding_layout as layout
 
@@ -40,7 +40,7 @@ _PT = re.compile(r"^power toughness:\s*(-?\d+|\*)/(-?\d+|\*)", re.M)
 def cost_props(card: Card) -> dict:
     """Mana value, coloured pips, colours and {X} from the embedding's
     deterministic block; hybrid and Phyrexian from the cost text."""
-    det = card.embedding[-pl.FC:]
+    det = card.embedding[-FC:]
     cost = (card.cost_text or "").lower()
     return {"mv": int(round(float(det[layout.MANA_VALUE]))),
             "pips": int(round(float(det[layout.COLOR_PIPS].sum()))),
@@ -95,12 +95,11 @@ def props(card: Card) -> dict:
 
 def join_labels(args: argparse.Namespace) -> pd.DataFrame:
     """One row per labelled card with converted text and an embedding."""
-    locator = pl.ConvertedCardLocator(args.cards_path)
+    store = CardStore(args.cards_path)
     rows = []
     for name, rec in corpora.load_win_rates(args.win_rates).items():
-        text = locator.load_text(name)
-        emb = locator.load_embedding(name)
-        if text is None or emb is None:
+        card = store.embedded_card(name)
+        if card is None:
             continue
 
         def g(col, rec=rec):
@@ -110,7 +109,7 @@ def join_labels(args: argparse.Namespace) -> pd.DataFrame:
              "sp": g("shrunk_score_play"), "sd": g("shrunk_score_draw"),
              "pr": g("shrunk_played_rate"), "cl": g("shrunk_cast_lift"),
              "rsp": g("raw_score_play")}
-        r.update(props(Card(text, emb)))
+        r.update(props(card))
         rows.append(r)
     return pd.DataFrame(rows)
 

@@ -39,10 +39,11 @@ The record's run read these (`NAS` is `Y:\Nicolas\mtg\mtg-models-data`):
 | script | document section(s) it feeds | output |
 |---|---|---|
 | `probe_lib.py` | shared harness (checkpoint load, batched scoring, corpus readers, card features, win-rate labels) | — |
+| `card_store.py` | the converted cards, their embeddings and the basic-land test without torch, for the scripts that never score a deck (`label_probe`, `make_text_pca`, `make_figures`, the card sections of `post_hoc_slices`) | — |
 | `t0_landscape.py` | "Three quarters of the score range…"; builder means; inputs to T7-A | `t0_decks.csv` |
 | `t5_ablation.py` | "The card-text embedding carries the signal…" (ablation table, bag-of-text); with `--groups`, the per-group ablation of the 32 deterministic features (paired stats, both post-cutoff corpora) — "Inside the deterministic features…" | `t5_ablation.json`; `t5_groups.json` |
 | `t5c_label_weights.py` | how heavily the scorer weights each label axis: regression on the T2 card values + text-direction perturbation — "The scorer pulls hardest…" (needs t2's CSV and the PCA) | `t5c_results.json` |
-| `make_text_pca.py` | PC1/top-k variance shares; label regression naming the leading axes (PC1 = played-rate, PC2 = winnability); input for t6 P1 | `text_pca_512.npz` |
+| `make_text_pca.py` | PC1/top-k variance shares; label regression naming the leading axes (PC1 = played-rate, PC2 = winnability); input for t6 P1 | `text_pca_512.npz`, `text_pc_labels.json` |
 | `t6_mechanism.py` | "The pooling layer is a plain average…", "Two numbers per card…", OOD envelope | `t6_results.json`; the report on stdout (the record's run kept it as `t6_report.md`) |
 | `t6_mechanism_parts/` | t6's modules: the scorer kit, deck sample and fidelity row (`common`), one per probe (P1 `truncation`, P2 `smoothing`, P3 `magnitude`, P4 `replication`, P5 `ood`) | — |
 | `t1_meansum.py` | add-a-card penalty; land-class deltas ("…wants 22 spells and 18 lands") | `t1_add_deltas.csv`; the report on stdout (kept as `t1_report.md`) |
@@ -55,7 +56,8 @@ The record's run read these (`NAS` is `Y:\Nicolas\mtg\mtg-models-data`):
 | `t8_noncreature_mix.py` | "Half of every noncreature slot goes to removal…" and "Removal takes the plurality in every color but blue and green" — archetype take rates and quality-matched lift over the 10,000 aligned pool/deck pairs, overall, by removal subtype, by color, and by within-pool label rank (the depth check reconciling this with t4's flat removal-share ladder). `--audit N` lists the most-available cards still landing in the residual class | `t8_noncreature_mix.csv`, `t8_report.md` |
 | `forge_hints.py` | Forge `AI:RemoveDeck` + human draft-rank extraction (input to t7-D2) | `forge_hints.csv` |
 | `forge_rankings.py` | Forge's draft-ranking readers that `forge_hints.py` and `human_rank_probe.py` share | — |
-| `post_hoc_slices.py` | prose numbers with no t-script: within-set correlations, set offsets, dynamic range, nonbasic-land counts, gen4-512 color distribution, card-class slices (tricks/counterspells/planeswalkers/vehicles/X/hybrid), text-length null, on/off-color add decomposition, multi-face slice, splash economics + 5-color census, forge-best add robustness | stdout |
+| `post_hoc_slices.py` | prose numbers with no t-script: within-set correlations, set offsets, dynamic range, nonbasic-land counts, gen4-512 color distribution, card-class slices (tricks/counterspells/planeswalkers/vehicles/X/hybrid), text-length null, on/off-color add decomposition, multi-face slice, splash economics + 5-color census, forge-best add robustness | stdout; `post_hoc_colors.json` (section `colors`) |
+| `post_hoc_slices_parts/` | post_hoc's sections, one module each (`t0`, `decks`, `t2class`, `t1color`, `colors`, `addrobust`) | — |
 | `make_figures.py` | renders the document's figures (calibration, ablation, PC-truncation, PC-label meanings, label weights, det groups, builder scores, shape ladders, color economics, land adds, card values, synergy dose, noncreature mix, noncreature colors) from `--probes-dir` | `2026-08-27-scorer-*.png/.svg` in `--images-dir` |
 | `label_probe.py` → `rarity_probe.py` / `human_rank_probe.py` | label-level numbers ("0.57 sd above human pick order", power-vs-toughness, rarity gradient) — run in that order (`labels_joined.csv` feeds the other two) | `labels_joined.csv`, stdout |
 | `synergy_pairs.json` | the curated 60-triple synergy dataset used by t4 | — |

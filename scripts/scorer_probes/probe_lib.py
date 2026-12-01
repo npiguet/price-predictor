@@ -27,13 +27,11 @@ import numpy as np
 import torch
 from _domain.card import Card
 from _lib import corpora
+from scorer_probes.card_store import FC, is_basic, nonbasic
 
 from price_predictor.domain.value_objects import WUBRG
 from sealed.domain import card_embedding_layout as layout
-from sealed.infrastructure.converted_card_locator import (
-    BASIC_LAND_NAMES,
-    ConvertedCardLocator,
-)
+from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 from sealed.infrastructure.match_outcome_reader import MatchOutcome, parse_match_outcome
 from sealed.infrastructure.pool_file_reader import (
     GeneratedDeck,
@@ -44,8 +42,6 @@ from sealed.infrastructure.pool_file_reader import (
 from sealed.infrastructure.scorer_store import ScorerStore
 
 DATA_DIR = Path(__file__).resolve().parent
-
-FC = layout.FEATURE_COUNT
 
 
 def add_scorer_arguments(parser: argparse.ArgumentParser, *, win_rates: bool = True) -> None:
@@ -87,14 +83,6 @@ def add_match_file_argument(parser: argparse.ArgumentParser) -> None:
 def add_match_files_argument(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--match-files", type=Path, nargs="+", required=True,
                         help="The Bo7 self-play match-outcome files, oldest first.")
-
-
-def is_basic(name: str) -> bool:
-    return name.lower() in BASIC_LAND_NAMES
-
-
-def nonbasic(deck: Iterable[str]) -> list[str]:
-    return [c for c in deck if not is_basic(c)]
 
 
 def land_mask(mat):

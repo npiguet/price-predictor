@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _lib.jsonio import read_json
 from _lib.style import BLUE, GRAY, GREEN, ORANGE, RED, figure_saver, plt, use_probe_style
+from scorer_probes.card_store import CardStore
 
 PREFIX = "2026-08-27-scorer"
 
@@ -172,17 +173,9 @@ def fig_shape_ladders(inputs: Inputs, save: Callable) -> None:
 
 
 def fig_card_values(inputs: Inputs, save: Callable) -> None:
-    from _domain.card import Card
-    from _domain.card_features import card_classes
-    from scorer_probes import probe_lib as pl
-
     df = pd.read_csv(inputs.probes / "t2_card_values.csv")
     df = df[df.v_swap.notna() & (df.det_is_land == 0)].copy()
-
-    loc = pl.ConvertedCardLocator(inputs.cards_path)
-    classes = pd.DataFrame([card_classes(Card(t) if (t := loc.load_text(name)) else Card.of(""))
-                            for name in df.name], index=df.index)
-    df = pd.concat([df, classes], axis=1)
+    df = pd.concat([df, CardStore(inputs.cards_path).class_frame(df.name)], axis=1)
 
     fig, axes = plt.subplots(1, 2, figsize=(11.6, 4.0))
 
