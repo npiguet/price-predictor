@@ -35,10 +35,10 @@ Usage
 from __future__ import annotations
 
 import argparse
-import copy
 import random
 import sys
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
@@ -53,12 +53,26 @@ from draft_corpus_common import ColourResolver
 from draft_probes import probe_lib as dpl
 from draft_probes.probe_lib import (
     PACK_SIZE,
-    TYPE_POOL,
     CardTable,
+    PickSample,
     absolute_pick,
     iter_corpus_states,
     iter_runners,
+    payload_of,
 )
+
+from draft.domain.draft_state import TYPE_POOL
+
+# What this script writes into --out-dir.
+OUTPUT = "d8_duplicates.json"
+# The one model whose base logits choose every state's X/Y pair.
+REFERENCE = "gen4"
+# A pack or similarity bucket is reported only when it holds more than this
+# many readings (each pair gives two: from X and from Y).
+MIN_BUCKET = 50
+PACKS = (1, 2, 3)
+# The similarity buckets' edges: the quartiles of the X/Y cosine.
+SIMILARITY_QUANTILES = (0.0, 0.25, 0.5, 0.75, 1.0)
 
 
 def write_slots(slots: list[int], row: int):
@@ -89,133 +103,202 @@ def main() -> int | None:
     return run_probe(args, lambda: run(args), __file__)
 
 
-def run(args: argparse.Namespace) -> None:
-    models = dpl.agents(args)
-    rng = random.Random(args.seed)
-    table = CardTable(args.cards_path)
-    colours = ColourResolver(args.cards_path)
+@dataclass(frozen=True)
+class Pair:
+    """One state's two-arm edit: the matched pack cards X and Y (indices into
+    its pack), the placebo card Z, and the pool slots either arm overwrites."""
 
-    base_samples = [
+    sample: PickSample
+    x: int
+    y: int
+    z: int
+    gap: float
+    cos: float
+    slots: list[int]
+    x_row: int
+    y_row: int
+    pick: int
+
+    def arm(self, dose: int, row: int) -> PickSample:
+        """The state with its first ``dose`` slots holding card ``row``, as a
+        work item :func:`payload_of` runs."""
+        return self.sample.carrying(write_slots(self.slots[:dose], row)(self.sample))
+
+
+def choose_pair(ids: list[frozenset], logits: np.ndarray) -> tuple[float, int, int] | None:
+    """The coloured pack pair of one colour identity closest in base logit, as
+    ``(gap, i, j)``; the first in pack order wins a tie. None when no two
+    coloured cards share an identity."""
+    pairs = ((abs(float(logits[i] - logits[j])), i, j)
+             for i, j in combinations(range(len(ids)), 2)
+             if ids[i] and ids[j] == ids[i])
+    return min(pairs, key=lambda p: p[0], default=None)
+
+
+def cosine(a: np.ndarray, b: np.ndarray) -> float:
+    return float(a @ b / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-9))
+
+
+@dataclass
+class PairMaker:
+    """Builds each state's :class:`Pair`; the slot shuffles draw from ``rng``
+    in state order, one per state that has a pair and a placebo."""
+
+    table: CardTable
+    colours: ColourResolver
+    rng: random.Random
+    max_dose: int
+
+    def __post_init__(self) -> None:
+        self.mat = self.table.matrix()
+
+    def pair(self, s: PickSample, logits: np.ndarray) -> Pair | None:
+        best = choose_pair([self.colours(n) for n in s.pack_names], logits)
+        if best is None:
+            return None
+        gap, i, j = best
+        z = next((k for k in range(len(s.pack_names))
+                  if k not in (i, j) and self.colours(s.pack_names[k])), None)
+        if z is None:
+            return None
+        pool_slots = list(np.flatnonzero(s.state.type_idx == TYPE_POOL))
+        self.rng.shuffle(pool_slots)
+        xr = int(self.table.index(s.pack_names[i]))
+        yr = int(self.table.index(s.pack_names[j]))
+        return Pair(s, i, j, z, gap, cosine(self.mat[xr], self.mat[yr]),
+                    [int(p) for p in pool_slots[:self.max_dose]], xr, yr,
+                    absolute_pick(s.state))
+
+
+def candidate_states(args: argparse.Namespace, table: CardTable) -> list[PickSample]:
+    """The gen-4 states with pool slots for every dose plus two, and four pack cards."""
+    return [
         s for s in iter_corpus_states(args.corpus, table, dpl.StateFilter(
             labels=["gen4"], limit_drafts=args.limit_drafts))
         if int((s.state.type_idx == TYPE_POOL).sum()) >= args.max_dose + 2
         and len(s.pack_names) >= 4
     ]
-    print(f"{len(base_samples)} candidate states")
 
+
+def build_pairs(args: argparse.Namespace, table: CardTable, models: dict[str, Path]) -> list[Pair]:
+    """Every candidate state's pair, chosen on the reference model's logits."""
+    base_samples = candidate_states(args, table)
+    print(f"{len(base_samples)} candidate states")
     # One reference model picks the X/Y pair, so every model is asked about the
     # same pair and the choice cannot favour any of them.
-    _, ref = next(iter_runners(table, args.batch, {"gen4": models["gen4"]}))
+    _, ref = next(iter_runners(table, args.batch, {REFERENCE: models[REFERENCE]}))
     base_logits = ref.logits(base_samples)
     del ref
+    maker = PairMaker(table, ColourResolver(args.cards_path), random.Random(args.seed),
+                      args.max_dose)
+    pairs = [p for s, lg in zip(base_samples, base_logits)
+             if (p := maker.pair(s, lg)) is not None]
+    print(f"{len(pairs)} states with a colour-matched pack pair; "
+          f"median base-logit gap {np.median([p.gap for p in pairs]):.3f}")
+    return pairs
 
-    # Build the work list: per state, a colour-matched pair closest in base logit.
-    mat = table.matrix()
-    jobs = []
-    for s, lg in zip(base_samples, base_logits):
-        ids = [colours(n) for n in s.pack_names]
-        best = None
-        for i in range(len(s.pack_names)):
-            if not ids[i]:
-                continue  # colourless: no colour to match on
-            for j in range(i + 1, len(s.pack_names)):
-                if ids[j] != ids[i]:
-                    continue
-                gap = abs(float(lg[i] - lg[j]))
-                if best is None or gap < best[0]:
-                    best = (gap, i, j)
-        if best is None:
-            continue
-        gap, i, j = best
-        z = next((k for k in range(len(s.pack_names))
-                  if k not in (i, j) and colours(s.pack_names[k])), None)
-        if z is None:
-            continue
-        pool_slots = list(np.flatnonzero(s.state.type_idx == TYPE_POOL))
-        rng.shuffle(pool_slots)
-        xr = int(table.index(s.pack_names[i]))
-        yr = int(table.index(s.pack_names[j]))
-        vx, vy = mat[xr], mat[yr]
-        cos = float(vx @ vy / (np.linalg.norm(vx) * np.linalg.norm(vy) + 1e-9))
-        jobs.append({
-            "sample": s, "x": i, "y": j, "z": z, "gap": gap, "cos": cos,
-            "slots": [int(p) for p in pool_slots[:args.max_dose]],
-            "x_row": xr, "y_row": yr,
-            "pick": absolute_pick(s.state),
-        })
-    print(f"{len(jobs)} states with a colour-matched pack pair; "
-          f"median base-logit gap {np.median([j['gap'] for j in jobs]):.3f}")
+
+@dataclass
+class Readings:
+    """One model at one dose: the duplicate effect read from X and from Y, the
+    placebo on Z, and each pair's pick and X/Y similarity."""
+
+    eff_x: list[float] = field(default_factory=list)
+    eff_y: list[float] = field(default_factory=list)
+    placebo: list[float] = field(default_factory=list)
+    picks: list[int] = field(default_factory=list)
+    sims: list[float] = field(default_factory=list)
+
+    def add(self, pair: Pair, lx: np.ndarray, ly: np.ndarray) -> None:
+        ca, cb = lx - lx.mean(), ly - ly.mean()
+        self.eff_x.append(float(ca[pair.x] - cb[pair.x]))
+        self.eff_y.append(float(cb[pair.y] - ca[pair.y]))
+        self.placebo.append(float(ca[pair.z] - cb[pair.z]))
+        self.picks.append(pair.pick)
+        self.sims.append(pair.cos)
+
+
+def read_dose(runner, pairs: list[Pair], dose: int) -> Readings:
+    """Both arms of every pair at ``dose`` copies through one model."""
+    lx = runner.logits([p.arm(dose, p.x_row) for p in pairs], payload_of)
+    ly = runner.logits([p.arm(dose, p.y_row) for p in pairs], payload_of)
+    readings = Readings()
+    for pair, a, b in zip(pairs, lx, ly):
+        readings.add(pair, a, b)
+    return readings
+
+
+def by_pack(eff: np.ndarray, picks: np.ndarray) -> dict[str, dict]:
+    pack_of = (picks - 1) // PACK_SIZE + 1
+    return {f"pack {k}": mean_se_n(eff[pack_of == k]) for k in PACKS
+            if (pack_of == k).sum() > MIN_BUCKET}
+
+
+def by_similarity(eff: np.ndarray, sims: np.ndarray) -> list[dict]:
+    """The effect per quartile of the X/Y cosine.
+
+    Arm Y writes a colour- and logit-matched card, not an embedding twin, so
+    part of the rise on X could be "my pool now looks more like X" rather than
+    "I already own X". Splitting by how close Y sits to X in embedding space
+    separates the two: a pure similarity effect has to shrink toward zero as Y
+    approaches X.
+    """
+    qs = np.quantile(sims, SIMILARITY_QUANTILES)
+    masks = [(lo, hi, (sims >= lo) & (sims <= hi)) for lo, hi in zip(qs[:-1], qs[1:])]
+    return [{"cos_lo": float(lo), "cos_hi": float(hi), **mean_se_n(eff[m])}
+            for lo, hi, m in masks if m.sum() > MIN_BUCKET]
+
+
+def dose_result(r: Readings, n_pairs: int) -> dict:
+    """One dose's row: the pooled X and Y effect, its parts, the placebo, and
+    the effect by pack and by X/Y similarity."""
+    eff = np.array(r.eff_x + r.eff_y)
+    effect, placebo = mean_se_n(eff), mean_se_n(r.placebo)
+    return {
+        "effect_mean": effect["mean"],
+        "effect_se": effect["se"],
+        "effect_x": float(np.mean(r.eff_x)),
+        "effect_y": float(np.mean(r.eff_y)),
+        "placebo_mean": placebo["mean"],
+        "placebo_se": placebo["se"],
+        "n_pairs": n_pairs,
+        "by_pack": by_pack(eff, np.array(r.picks + r.picks)),
+        "by_similarity": by_similarity(eff, np.array(r.sims + r.sims)),
+    }
+
+
+def _pack_cells(by_pack_row: dict[str, dict]) -> list[str]:
+    return [f"{by_pack_row[k]['mean']:+.4f}" if k in by_pack_row else "-"
+            for k in ("pack 1", "pack 2", "pack 3")]
+
+
+def print_model(gen: str, per_dose: dict[int, dict]) -> None:
+    print(f"\n=== {gen} — logit change on a card already in the pool ===")
+    print_table(["copies", "effect", "se", "from X", "from Y", "placebo", "p1", "p2", "p3"],
+                [[dose, f"{r['effect_mean']:+.4f}", num(r["effect_se"]),
+                  f"{r['effect_x']:+.4f}", f"{r['effect_y']:+.4f}",
+                  f"{r['placebo_mean']:+.4f}"] + _pack_cells(r["by_pack"])
+                 for dose, r in per_dose.items()], "r" * 9)
+    sim = per_dose[1]["by_similarity"]
+    if sim:
+        print("  one copy, by how close the control card sits to it: "
+              + ", ".join(f"cos {r['cos_lo']:.2f}-{r['cos_hi']:.2f}: "
+                          f"{r['mean']:+.4f}" for r in sim))
+
+
+def run(args: argparse.Namespace) -> None:
+    models = dpl.agents(args)
+    table = CardTable(args.cards_path)
+    pairs = build_pairs(args, table, models)
 
     results = {}
     for gen, runner in iter_runners(table, args.batch, models):
-        per_dose = {}
-        for dose in range(1, args.max_dose + 1):
-            arm_x, arm_y = [], []
-            for job in jobs:
-                slots = job["slots"][:dose]
-                sx = copy.copy(job["sample"])
-                sy = copy.copy(job["sample"])
-                sx.state = write_slots(slots, job["x_row"])(job["sample"])
-                sy.state = write_slots(slots, job["y_row"])(job["sample"])
-                arm_x.append(sx)
-                arm_y.append(sy)
-            lx = runner.logits(arm_x)
-            ly = runner.logits(arm_y)
-            eff_x, eff_y, plc, picks, sims = [], [], [], [], []
-            for job, a, b in zip(jobs, lx, ly):
-                ca, cb = a - a.mean(), b - b.mean()
-                eff_x.append(float(ca[job["x"]] - cb[job["x"]]))
-                eff_y.append(float(cb[job["y"]] - ca[job["y"]]))
-                plc.append(float(ca[job["z"]] - cb[job["z"]]))
-                picks.append(job["pick"])
-                sims.append(job["cos"])
-            eff = np.array(eff_x + eff_y)
-            picks2 = np.array(picks + picks)
-            sims2 = np.array(sims + sims)
-            pack_of = (picks2 - 1) // PACK_SIZE + 1
-            buckets = {f"pack {k}": mean_se_n(eff[pack_of == k]) for k in (1, 2, 3)
-                       if (pack_of == k).sum() > 50}
-            # Similarity control. Arm Y writes a colour- and logit-matched card,
-            # not an embedding twin, so part of the rise on X could be "my pool
-            # now looks more like X" rather than "I already own X". Splitting by
-            # how close Y sits to X in embedding space separates the two: a pure
-            # similarity effect has to shrink toward zero as Y approaches X.
-            sim_rows = []
-            qs = np.quantile(sims2, [0.0, 0.25, 0.5, 0.75, 1.0])
-            for lo, hi in zip(qs[:-1], qs[1:]):
-                m = (sims2 >= lo) & (sims2 <= hi)
-                if m.sum() > 50:
-                    sim_rows.append({"cos_lo": float(lo), "cos_hi": float(hi),
-                                     **mean_se_n(eff[m])})
-            effect, placebo = mean_se_n(eff), mean_se_n(plc)
-            per_dose[dose] = {
-                "effect_mean": effect["mean"],
-                "effect_se": effect["se"],
-                "effect_x": float(np.mean(eff_x)),
-                "effect_y": float(np.mean(eff_y)),
-                "placebo_mean": placebo["mean"],
-                "placebo_se": placebo["se"],
-                "n_pairs": len(jobs),
-                "by_pack": buckets,
-                "by_similarity": sim_rows,
-            }
-        results[gen] = per_dose
-        print(f"\n=== {gen} — logit change on a card already in the pool ===")
-        print_table(["copies", "effect", "se", "from X", "from Y", "placebo", "p1", "p2", "p3"],
-                    [[dose, f"{r['effect_mean']:+.4f}", num(r["effect_se"]),
-                      f"{r['effect_x']:+.4f}", f"{r['effect_y']:+.4f}",
-                      f"{r['placebo_mean']:+.4f}"]
-                     + [f"{r['by_pack'][k]['mean']:+.4f}" if k in r["by_pack"] else "-"
-                        for k in ("pack 1", "pack 2", "pack 3")]
-                     for dose, r in per_dose.items()], "r" * 9)
-        sim = per_dose[1]["by_similarity"]
-        if sim:
-            print("  one copy, by how close the control card sits to it: "
-                  + ", ".join(f"cos {r['cos_lo']:.2f}-{r['cos_hi']:.2f}: "
-                              f"{r['mean']:+.4f}" for r in sim))
+        results[gen] = {dose: dose_result(read_dose(runner, pairs, dose), len(pairs))
+                        for dose in range(1, args.max_dose + 1)}
+        print_model(gen, results[gen])
 
-    write_json(args.out_dir / "d8_duplicates.json", {"n_states": len(jobs), "models": results})
-    print(f"\nwrote {args.out_dir / 'd8_duplicates.json'}")
+    write_json(args.out_dir / OUTPUT, {"n_states": len(pairs), "models": results})
+    print(f"\nwrote {args.out_dir / OUTPUT}")
 
 
 if __name__ == "__main__":
