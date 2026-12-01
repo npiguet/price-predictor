@@ -29,6 +29,9 @@ so every series is direct-labelled as well as being in the legend. A gap line
 wears the hue of the opponent it measures, so a colour means one entity
 throughout.
 
+The charts are the gen-4 draft-agent record's
+(``experiments/2026-08-09-draft-agent-gen4-online-grpo.md``).
+
 Usage
 -----
     G=models/draft/agent/gen4
@@ -48,10 +51,12 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from _lib.style import BLUE, GREEN, ORANGE
+from _lib.style import BG, BLUE, GREEN, INK, INK2, MUTED, ORANGE, RULE
+from draft_corpus_common import PREFIX_AGENTS as ORDER
 from draft_corpus_common import prefix_curves, read_prefix_scores
 
-DECK = 23
+from sealed.domain.greedy_deck_builder import NONLAND_DECK_SIZE as DECK
+
 # entity -> (light, dark, slot). Colour follows the entity everywhere, including
 # the gap panel, where a line wears the hue of the opponent it measures. The
 # shared palette has one value per hue, so it serves both modes.
@@ -59,8 +64,6 @@ COLOR = {"forge-full": (BLUE, BLUE, 1),
          "gen1":       (ORANGE, ORANGE, 2),
          "gen4":       (GREEN, GREEN, 3),
          "gen3":       ("#eda100", "#c98500", 4)}
-ORDER = ("forge-full", "gen1", "gen3", "gen4")
-INK, INK2, MUTED, RULE, BG = "#0b0b0b", "#52514e", "#898781", "#c3c2b7", "#fcfcfb"
 W, ML, MR = 940, 62, 130
 MIN_BIN = 300          # a level bin below this is too thin to mean anything
 # Below -3 the bins are the tail of the distribution: they clear MIN_BIN but the
@@ -69,6 +72,8 @@ LEVEL_FLOOR = -3.0
 # Shaded regimes. Neutral tints, not hues: a coloured band would read as a
 # category and compete with the series. One step off the surface in each mode.
 REGION_FILL = ("#f2f1ee", "#232320")
+LEADER_GAP = 15        # the closest two end labels may sit, in px
+DIRECT_LABELS = 4      # past this many series, direct labels are clutter
 
 
 def curves(rows, agent_of, cap):
@@ -78,12 +83,12 @@ def curves(rows, agent_of, cap):
             {k: st.fmean(v) for k, v in delta.items() if v and k[1] <= cap})
 
 
-def step_by_level(rows, agent_of, lo_pick, hi_pick, width=0.5):
-    """Mean step, binned by the level the pick started from."""
+def step_by_level(rows, agent_of, picks: range, width=0.5):
+    """Mean step over ``picks``, binned by the level the pick started from."""
     bins = defaultdict(list)
     for key, by_t in rows.items():
         a = agent_of[key]
-        for t in range(lo_pick, hi_pick + 1):
+        for t in picks:
             cur, prev = by_t.get(t), by_t.get(t - 1)
             if cur is None or prev is None:
                 continue
@@ -100,205 +105,360 @@ def nice_ticks(lo, hi, n=5):
             if lo - step / 2 <= start + i * step <= hi + step / 2]
 
 
+@dataclass(frozen=True)
+class Series:
+    """One line of a panel: the entity it plots, its css colour class and label."""
+
+    key: str
+    cls: str
+    text: str
+
+
+def agent_series(agent: str, text: str) -> Series:
+    """The line of ``agent``, in the agent's colour slot."""
+    return Series(agent, f"a{COLOR[agent][2]}", text)
+
+
+@dataclass(frozen=True)
+class Panel:
+    """One panel: its heading, its points ``{(key, x): y}`` and its lines.
+
+    ``zero`` darkens the zero gridline; ``base0`` anchors a magnitude panel at
+    zero.
+    """
+
+    label: str
+    data: dict
+    series: list[Series]
+    zero: bool
+    base0: bool
+
+
+@dataclass(frozen=True)
+class Mark:
+    """A dashed vertical line across every panel, named over the first."""
+
+    x: float
+    name: str
+
+
+@dataclass(frozen=True)
+class Region:
+    """A shaded band from ``lo`` to ``hi`` (None: the plot's edge), labelled in
+    the first panel by one line, or one per item of a list."""
+
+    lo: float | None
+    hi: float | None
+    label: str | list[str] | None = None
+
+
+@dataclass
+class EndLabel:
+    """A series' label in the right margin, ``y`` nudged off its neighbours."""
+
+    y: float
+    end_x: float
+    slot: str
+    text: str
+    light: str
+    end_y: float
+
+
+def _default_palette() -> dict:
+    return {f"a{n}": (lt, d) for lt, d, n in COLOR.values()}
+
+
+def _default_legend() -> list:
+    return [(f"a{COLOR[e][2]}", e) for e in ORDER]
+
+
 @dataclass
 class ChartSpec:
     """One chart: its panels, layout and labels.
 
-    A panel is ``(label, {(key, x): y}, [(key, cls, text)], zero_line, base0)``;
-    ``geom`` holds one ``(top, height)`` per panel. ``palette`` maps a css class to
-    ``(light, dark)`` and ``legend`` is ``[(cls, text)]``; both default to the
-    categorical agent palette. ``regions`` are shaded ``(x_lo, x_hi, label)`` bands.
+    ``geom`` holds one ``(top, height)`` per panel. ``palette`` maps a css class
+    to ``(light, dark)`` and ``legend`` is ``[(cls, text)]``; both default to
+    the categorical agent palette.
     """
 
-    panels: list
-    geom: list
+    panels: list[Panel]
+    geom: list[tuple[int, int]]
     xdom: tuple
     xticks: list
     xlabel: str
     title: str
-    subtitle: list
-    marks: list
-    palette: dict = field(
-        default_factory=lambda: {f"a{n}": (lt, d) for lt, d, n in COLOR.values()})
-    legend: list = field(default_factory=lambda: [(f"a{COLOR[e][2]}", e) for e in ORDER])
-    regions: tuple = ()
+    subtitle: list[str]
+    marks: list[Mark]
+    palette: dict = field(default_factory=_default_palette)
+    legend: list = field(default_factory=_default_legend)
+    regions: tuple[Region, ...] = ()
+
+
+def _y_range(panel: Panel) -> tuple[float, float]:
+    """The panel's y-range: its data, padded by 8 %, except at a zero anchor."""
+    vals = list(panel.data.values())
+    lo, hi = min(vals), max(vals)
+    if panel.base0:
+        # A magnitude panel is anchored at zero: a floating baseline
+        # exaggerates every difference drawn on it.
+        lo, hi = min(lo, 0.0), max(hi, 0.0)
+    pad = (hi - lo) * 0.08
+    lo = lo if (panel.base0 and lo == 0.0) else lo - pad
+    hi = hi if (panel.base0 and hi == 0.0) else hi + pad
+    return lo, hi
+
+
+@dataclass(frozen=True)
+class YScale:
+    """A panel's value -> pixel row."""
+
+    top: float
+    height: float
+    lo: float
+    hi: float
+
+    def __call__(self, v: float) -> float:
+        return self.top + self.height - (v - self.lo) / (self.hi - self.lo) * self.height
+
+    def holds(self, y: float) -> bool:
+        return self.top - 1 <= y <= self.top + self.height + 1
+
+
+def _nudge(ends: list[EndLabel]) -> list[EndLabel]:
+    """End labels in row order, each at least ``LEADER_GAP`` below the last."""
+    ends.sort(key=lambda e: e.y)
+    for prev, cur in zip(ends, ends[1:]):
+        if cur.y - prev.y < LEADER_GAP:
+            cur.y = prev.y + LEADER_GAP
+    return ends
+
+
+class SvgChart:
+    """Renders a :class:`ChartSpec` as SVG text, one element per line."""
+
+    def __init__(self, spec: ChartSpec) -> None:
+        self.spec = spec
+        self.height_total = spec.geom[-1][0] + spec.geom[-1][1] + 78
+        self.plot_w = W - ML - MR
+        self.x_lo, self.x_hi = spec.xdom
+        self.out: list[str] = []
+
+    def xs(self, v: float) -> float:
+        return ML + (v - self.x_lo) / (self.x_hi - self.x_lo) * self.plot_w
+
+    def add(self, line: str) -> None:
+        self.out.append(line)
+
+    def render(self) -> str:
+        self._head()
+        for pi, panel in enumerate(self.spec.panels):
+            self._panel(pi, panel)
+        self._x_axis()
+        self._legend()
+        return "\n".join(self.out)
+
+    def _head(self) -> None:
+        spec, h = self.spec, self.height_total
+        self.add(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {h}" '
+                 f'width="{W}" height="{h}" font-family="ui-sans-serif,system-ui,'
+                 f'Segoe UI,Helvetica,Arial,sans-serif" role="img" aria-label="{spec.title}">')
+        # Literal colours are the base so the chart survives a consumer that strips
+        # <style> or cannot resolve var(); CSS only overrides them for dark mode.
+        dark = "".join(f".s{c}{{stroke:{v[1]}}}.d{c}{{fill:{v[1]}}}"
+                       for c, v in spec.palette.items())
+        self.add("<style>"
+                 ".ln{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}"
+                 "@media (prefers-color-scheme:dark){"
+                 ".bg{fill:#1a1a19}.t{fill:#ffffff}.t2{fill:#c3c2b7}.rule{stroke:#383835}"
+                 ".reg{fill:" + REGION_FILL[1] + "}"
+                 + dark + "}</style>")
+        self.add(f'<rect class="bg" width="{W}" height="{h}" fill="{BG}"/>')
+        self.add(f'<text x="{ML}" y="28" class="t" fill="{INK}" font-size="15" '
+                 f'font-weight="600">{spec.title}</text>')
+        for i, line in enumerate(spec.subtitle):
+            self.add(f'<text x="{ML}" y="{48 + i * 15}" class="t2" fill="{INK2}" '
+                     f'font-size="11.5">{line}</text>')
+
+    def _panel(self, pi: int, panel: Panel) -> None:
+        top, height = self.spec.geom[pi]
+        ys = YScale(top, height, *_y_range(panel))
+        for region in self.spec.regions:
+            self._region(region, ys, first=pi == 0)
+        self.add(f'<text x="{ML}" y="{top - 30}" class="t2" fill="{INK2}" font-size="12" '
+                 f'font-weight="600">{panel.label}</text>')
+        self._ticks(panel, ys)
+        for mark in self.spec.marks:
+            self._mark(mark, ys, first=pi == 0)
+        ends = [end for series in panel.series
+                if (end := self._series(series, panel.data, ys)) is not None]
+        if len(panel.series) > DIRECT_LABELS:
+            ends = []
+        for end in _nudge(ends):
+            self._end_label(end)
+
+    def _region(self, region: Region, ys: YScale, *, first: bool) -> None:
+        x0 = self.xs(max(region.lo, self.x_lo)) if region.lo is not None else ML
+        x1 = self.xs(min(region.hi, self.x_hi)) if region.hi is not None else ML + self.plot_w
+        self.add(f'<rect class="reg" x="{x0:.1f}" y="{ys.top}" width="{x1 - x0:.1f}" '
+                 f'height="{ys.height}" fill="{REGION_FILL[0]}"/>')
+        if region.label and first:
+            # A narrow band cannot hold a long label on one line.
+            label = region.label
+            rows = label if isinstance(label, (list, tuple)) else [label]
+            for li, text in enumerate(rows):
+                self.add(f'<text x="{(x0 + x1) / 2:.1f}" y="{ys.top + 16 + li * 13}" '
+                         f'fill="{MUTED}" font-size="10.5" text-anchor="middle">'
+                         f'{text}</text>')
+
+    def _ticks(self, panel: Panel, ys: YScale) -> None:
+        for tick in nice_ticks(ys.lo, ys.hi):
+            y = ys(tick)
+            if not ys.holds(y):
+                continue
+            op = 0.9 if (panel.zero and abs(tick) < 1e-9) else 0.35
+            self.add(f'<line x1="{ML}" y1="{y:.1f}" x2="{ML + self.plot_w}" y2="{y:.1f}" '
+                     f'class="rule" stroke="{RULE}" stroke-width="1" opacity="{op}"/>')
+            self.add(f'<text x="{ML - 8}" y="{y + 4:.1f}" fill="{MUTED}" font-size="11" '
+                     f'text-anchor="end">{tick:+.1f}</text>')
+
+    def _mark(self, mark: Mark, ys: YScale, *, first: bool) -> None:
+        x = self.xs(mark.x)
+        self.add(f'<line x1="{x:.1f}" y1="{ys.top}" x2="{x:.1f}" '
+                 f'y2="{ys.top + ys.height}" stroke="{MUTED}" stroke-width="1" '
+                 f'stroke-dasharray="3 3" opacity="0.7"/>')
+        if first:
+            self.add(f'<text x="{x:.1f}" y="{ys.top - 8}" fill="{MUTED}" '
+                     f'font-size="10.5" text-anchor="middle">{mark.name}</text>')
+
+    def _series(self, series: Series, data: dict, ys: YScale) -> EndLabel | None:
+        """Draw one line with its hover points; its end label, if it has points."""
+        points = [(x, y) for (k, x), y in data.items() if k == series.key]
+        pts = sorted((self.xs(x), ys(y)) for x, y in points)
+        if not pts:
+            return None
+        light, slot = self.spec.palette[series.cls][0], series.cls
+        self.add('<path d="M' + " L".join(f"{x:.1f},{y:.1f}" for x, y in pts)
+                 + f'" class="ln s{slot}" stroke="{light}"/>')
+        for x, y in points:
+            self.add(f'<circle cx="{self.xs(x):.1f}" cy="{ys(y):.1f}" r="6" '
+                     f'fill="transparent"><title>{series.text} at {x:g}: {y:+.3f}</title>'
+                     f'</circle>')
+        return EndLabel(pts[-1][1], pts[-1][0], slot, series.text, light, pts[-1][1])
+
+    def _end_label(self, end: EndLabel) -> None:
+        # Series can end at different x. Park every label in the right
+        # margin and run a hairline leader back to the line, so no label
+        # lands on top of the plot.
+        anchor = ML + self.plot_w
+        if anchor - end.end_x > 6 or abs(end.y - end.end_y) > 1:
+            self.add(f'<path d="M{end.end_x:.1f},{end.end_y:.1f} L{anchor:.1f},{end.y:.1f}" '
+                     f'fill="none" stroke="{end.light}" stroke-width="1" opacity="0.45"/>')
+        self.add(f'<circle cx="{anchor + 10:.1f}" cy="{end.y:.1f}" r="3.5" class="d{end.slot}" '
+                 f'fill="{end.light}"/>')
+        self.add(f'<text x="{anchor + 18:.1f}" y="{end.y + 4:.1f}" class="t" fill="{INK}" '
+                 f'font-size="11.5">{end.text}</text>')
+
+    def _x_axis(self) -> None:
+        geom = self.spec.geom
+        base = geom[-1][0] + geom[-1][1]
+        self.add(f'<line x1="{ML}" y1="{base}" x2="{ML + self.plot_w}" y2="{base}" '
+                 f'class="rule" stroke="{RULE}" stroke-width="1"/>')
+        for tv, tl in self.spec.xticks:
+            self.add(f'<text x="{self.xs(tv):.1f}" y="{base + 18}" fill="{MUTED}" '
+                     f'font-size="11" text-anchor="middle">{tl}</text>')
+        self.add(f'<text x="{ML + self.plot_w / 2:.1f}" y="{base + 38}" class="t2" '
+                 f'fill="{INK2}" font-size="12" text-anchor="middle">{self.spec.xlabel}</text>')
+
+    def _legend(self) -> None:
+        lx = ML
+        self.add(f'<g transform="translate(0,{self.height_total - 16})">')
+        for cls, text in self.spec.legend:
+            self.add(f'<circle cx="{lx + 4}" cy="-4" r="4" class="d{cls}" '
+                     f'fill="{self.spec.palette[cls][0]}"/>')
+            self.add(f'<text x="{lx + 14}" y="0" class="t2" fill="{INK2}" font-size="11.5">'
+                     f'{text}</text>')
+            lx += 30 + len(text) * 6.4
+        self.add("</g></svg>")
 
 
 def build(spec: ChartSpec) -> str:
-    panels, geom, xdom, xticks = spec.panels, spec.geom, spec.xdom, spec.xticks
-    xlabel, title, subtitle, marks = spec.xlabel, spec.title, spec.subtitle, spec.marks
-    palette, legend, regions = spec.palette, spec.legend, spec.regions
-    height_total = geom[-1][0] + geom[-1][1] + 78
-    plot_w = W - ML - MR
-    x_lo, x_hi = xdom
-    xs = lambda v: ML + (v - x_lo) / (x_hi - x_lo) * plot_w              # noqa: E731
-    out = []
-    add = out.append
-
-    add(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {height_total}" '
-        f'width="{W}" height="{height_total}" font-family="ui-sans-serif,system-ui,'
-        f'Segoe UI,Helvetica,Arial,sans-serif" role="img" aria-label="{title}">')
-    # Literal colours are the base so the chart survives a consumer that strips
-    # <style> or cannot resolve var(); CSS only overrides them for dark mode.
-    dark = "".join(f".s{c}{{stroke:{v[1]}}}.d{c}{{fill:{v[1]}}}"
-                   for c, v in palette.items())
-    add("<style>"
-        ".ln{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}"
-        "@media (prefers-color-scheme:dark){"
-        ".bg{fill:#1a1a19}.t{fill:#ffffff}.t2{fill:#c3c2b7}.rule{stroke:#383835}"
-        ".reg{fill:" + REGION_FILL[1] + "}"
-        + dark + "}</style>")
-    add(f'<rect class="bg" width="{W}" height="{height_total}" fill="{BG}"/>')
-    add(f'<text x="{ML}" y="28" class="t" fill="{INK}" font-size="15" '
-        f'font-weight="600">{title}</text>')
-    for i, line in enumerate(subtitle):
-        add(f'<text x="{ML}" y="{48 + i * 15}" class="t2" fill="{INK2}" '
-            f'font-size="11.5">{line}</text>')
-
-    for pi, (label, data, series, zero, base0) in enumerate(panels):
-        top, height = geom[pi]
-        vals = [v for _k, v in data.items()]
-        lo, hi = min(vals), max(vals)
-        if base0:
-            # A magnitude panel is anchored at zero: a floating baseline
-            # exaggerates every difference drawn on it.
-            lo, hi = min(lo, 0.0), max(hi, 0.0)
-        pad = (hi - lo) * 0.08
-        lo = lo if (base0 and lo == 0.0) else lo - pad
-        hi = hi if (base0 and hi == 0.0) else hi + pad
-        def ys(v, top=top, height=height, lo=lo, hi=hi):
-            return top + height - (v - lo) / (hi - lo) * height
-
-        for r_lo, r_hi, r_label in regions:
-            x0 = xs(max(r_lo, x_lo)) if r_lo is not None else ML
-            x1 = xs(min(r_hi, x_hi)) if r_hi is not None else ML + plot_w
-            add(f'<rect class="reg" x="{x0:.1f}" y="{top}" width="{x1 - x0:.1f}" '
-                f'height="{height}" fill="{REGION_FILL[0]}"/>')
-            if r_label and pi == 0:
-                # A narrow band cannot hold a long label on one line.
-                rows_ = r_label if isinstance(r_label, (list, tuple)) else [r_label]
-                for li, text_ in enumerate(rows_):
-                    add(f'<text x="{(x0 + x1) / 2:.1f}" y="{top + 16 + li * 13}" '
-                        f'fill="{MUTED}" font-size="10.5" text-anchor="middle">'
-                        f'{text_}</text>')
-        add(f'<text x="{ML}" y="{top - 30}" class="t2" fill="{INK2}" font-size="12" '
-            f'font-weight="600">{label}</text>')
-        for tick in nice_ticks(lo, hi):
-            y = ys(tick)
-            if not (top - 1 <= y <= top + height + 1):
-                continue
-            op = 0.9 if (zero and abs(tick) < 1e-9) else 0.35
-            add(f'<line x1="{ML}" y1="{y:.1f}" x2="{ML + plot_w}" y2="{y:.1f}" '
-                f'class="rule" stroke="{RULE}" stroke-width="1" opacity="{op}"/>')
-            add(f'<text x="{ML - 8}" y="{y + 4:.1f}" fill="{MUTED}" font-size="11" '
-                f'text-anchor="end">{tick:+.1f}</text>')
-        for mx, name in marks:
-            add(f'<line x1="{xs(mx):.1f}" y1="{top}" x2="{xs(mx):.1f}" '
-                f'y2="{top + height}" stroke="{MUTED}" stroke-width="1" '
-                f'stroke-dasharray="3 3" opacity="0.7"/>')
-            if pi == 0:
-                add(f'<text x="{xs(mx):.1f}" y="{top - 8}" fill="{MUTED}" '
-                    f'font-size="10.5" text-anchor="middle">{name}</text>')
-
-        ends = []
-        for key, cls, text in series:
-            pts = sorted((xs(x), ys(y)) for (k, x), y in data.items() if k == key)
-            if not pts:
-                continue
-            light, slot = palette[cls][0], cls
-            add('<path d="M' + " L".join(f"{x:.1f},{y:.1f}" for x, y in pts)
-                + f'" class="ln s{slot}" stroke="{light}"/>')
-            ends.append([pts[-1][1], pts[-1][0], slot, text, light, pts[-1][1]])
-            for (k, x), y in data.items():
-                if k != key:
-                    continue
-                add(f'<circle cx="{xs(x):.1f}" cy="{ys(y):.1f}" r="6" fill="transparent">'
-                    f'<title>{text} at {x:g}: {y:+.3f}</title></circle>')
-
-        if len(series) > 4:                    # past 4, direct labels are clutter
-            ends = []
-        ends.sort(key=lambda e: e[0])          # nudge colliding end labels apart
-        for i in range(1, len(ends)):
-            if ends[i][0] - ends[i - 1][0] < 15:
-                ends[i][0] = ends[i - 1][0] + 15
-        for ly, lx_, slot, text, light, ey in ends:
-            # Series can end at different x. Park every label in the right
-            # margin and run a hairline leader back to the line, so no label
-            # lands on top of the plot.
-            anchor = ML + plot_w
-            if anchor - lx_ > 6 or abs(ly - ey) > 1:
-                add(f'<path d="M{lx_:.1f},{ey:.1f} L{anchor:.1f},{ly:.1f}" fill="none" '
-                    f'stroke="{light}" stroke-width="1" opacity="0.45"/>')
-            add(f'<circle cx="{anchor + 10:.1f}" cy="{ly:.1f}" r="3.5" class="d{slot}" '
-                f'fill="{light}"/>')
-            add(f'<text x="{anchor + 18:.1f}" y="{ly + 4:.1f}" class="t" fill="{INK}" '
-                f'font-size="11.5">{text}</text>')
-
-    base = geom[-1][0] + geom[-1][1]
-    add(f'<line x1="{ML}" y1="{base}" x2="{ML + plot_w}" y2="{base}" class="rule" '
-        f'stroke="{RULE}" stroke-width="1"/>')
-    for tv, tl in xticks:
-        add(f'<text x="{xs(tv):.1f}" y="{base + 18}" fill="{MUTED}" font-size="11" '
-            f'text-anchor="middle">{tl}</text>')
-    add(f'<text x="{ML + plot_w / 2:.1f}" y="{base + 38}" class="t2" fill="{INK2}" '
-        f'font-size="12" text-anchor="middle">{xlabel}</text>')
-
-    lx = ML
-    add(f'<g transform="translate(0,{height_total - 16})">')
-    for cls, text in legend:
-        add(f'<circle cx="{lx + 4}" cy="-4" r="4" class="d{cls}" fill="{palette[cls][0]}"/>')
-        add(f'<text x="{lx + 14}" y="0" class="t2" fill="{INK2}" font-size="11.5">'
-            f'{text}</text>')
-        lx += 30 + len(text) * 6.4
-    add("</g></svg>")
-    return chr(10).join(out)
+    return SvgChart(spec).render()
 
 
-def view_by_pick(rows_f, ag_f, rows_g, ag_g, cap):
-    lvl_f, step_f = curves(rows_f, ag_f, cap)
-    lvl_g, step_g = curves(rows_g, ag_g, cap) if rows_g else ({}, {})
-    level, step = dict(lvl_f), dict(step_f)
-    level.update({k: v for k, v in lvl_g.items() if k[0] == "gen3"})
-    step.update({k: v for k, v in step_g.items() if k[0] == "gen3"})
+@dataclass(frozen=True)
+class ViewData:
+    """The prefix scores a view reads: the v-forge and the v-gen3 corpora's
+    ``(rows, agent_of)``, and the last pick the x-axis shows."""
+
+    rows_f: dict
+    ag_f: dict
+    rows_g: dict
+    ag_g: dict
+    cap: int
+
+
+def _gaps(lvl_f: dict, lvl_g: dict, cap: int) -> dict:
+    """gen-4's lead over each reference at each pick, within the reference's corpus."""
     gap = {}
     for t in range(1, cap + 1):
         for opp, src in (("forge-full", lvl_f), ("gen1", lvl_f), ("gen3", lvl_g)):
             if ("gen4", t) in src and (opp, t) in src:
                 gap[(opp, t)] = src[("gen4", t)] - src[(opp, t)]
-    four = [(a, f"a{COLOR[a][2]}", a) for a in ORDER]
-    gaps = [(a, f"a{COLOR[a][2]}", f"vs {a}")
-            for a in ("forge-full", "gen1", "gen3")]
-    panels = [("deck score", level, four, False, False),
-              ("gain from the pick", step, four, True, False),
-              ("gen-4's lead over each reference", gap, gaps, True, True)]
-    ticks = [(t, str(t)) for t in (1, 5, 10, 15, 20, 25, 30, 35, 40, 45) if t <= cap]
-    return ChartSpec(panels, [(98, 250), (416, 144), (682, 152)], (1, cap), ticks,
+    return gap
+
+
+def _with_gen3(own: dict, other: dict) -> dict:
+    """``own``, plus the gen3 points of ``other``."""
+    merged = dict(own)
+    merged.update({k: v for k, v in other.items() if k[0] == "gen3"})
+    return merged
+
+
+def view_by_pick(view: ViewData) -> ChartSpec:
+    lvl_f, step_f = curves(view.rows_f, view.ag_f, view.cap)
+    lvl_g, step_g = curves(view.rows_g, view.ag_g, view.cap) if view.rows_g else ({}, {})
+    four = [agent_series(a, a) for a in ORDER]
+    gaps = [agent_series(a, f"vs {a}") for a in ("forge-full", "gen1", "gen3")]
+    panels = [Panel("deck score", _with_gen3(lvl_f, lvl_g), four, False, False),
+              Panel("gain from the pick", _with_gen3(step_f, step_g), four, True, False),
+              Panel("gen-4's lead over each reference", _gaps(lvl_f, lvl_g, view.cap), gaps,
+                    True, True)]
+    ticks = [(t, str(t)) for t in (1, 5, 10, 15, 20, 25, 30, 35, 40, 45) if t <= view.cap]
+    return ChartSpec(panels, [(98, 250), (416, 144), (682, 152)], (1, view.cap), ticks,
                      "picks taken", "The deck the builder makes from the first t picks", [],
-                     [(16, "pack 2"), (DECK, "deck size"), (31, "pack 3")])
+                     [Mark(16, "pack 2"), Mark(DECK, "deck size"), Mark(31, "pack 3")])
 
 
-def view_by_level(rows_f, ag_f, rows_g, ag_g, cap):
+def _tagged(f: dict, g: dict) -> dict:
+    """The two corpora's per-seat dicts in one, each key prefixed by its corpus."""
+    return {**{("vf",) + k: v for k, v in f.items()},
+            **{("g3",) + k: v for k, v in g.items()}}
+
+
+def _half_ticks(lo_x: float, hi_x: float) -> list[tuple[float, str]]:
+    """A tick at every whole level between ``lo_x`` and ``hi_x``."""
+    halves = range(int(lo_x * 2), int(hi_x * 2) + 1)
+    return [(v / 2, f"{v / 2:+.0f}") for v in halves if v % 2 == 0]
+
+
+def view_by_level(view: ViewData) -> ChartSpec:
     """One panel: the mean step against the level the pick started from.
 
     Picks 24-45 pooled. Below deck size the pool is the deck, so a level bin
     there would mix seats holding different numbers of cards and the step would
     be dominated by set size rather than by the card.
     """
-    rows = {**{("vf",) + k: v for k, v in rows_f.items()},
-            **{("g3",) + k: v for k, v in rows_g.items()}}
-    agents = {**{("vf",) + k: v for k, v in ag_f.items()},
-              **{("g3",) + k: v for k, v in ag_g.items()}}
-    data = {k: v for k, v in step_by_level(rows, agents, DECK + 1, cap).items()
-            if k[1] >= LEVEL_FLOOR}
+    steps = step_by_level(_tagged(view.rows_f, view.rows_g), _tagged(view.ag_f, view.ag_g),
+                          range(DECK + 1, view.cap + 1))
+    data = {k: v for k, v in steps.items() if k[1] >= LEVEL_FLOOR}
     lo_x = min(x for _a, x in data)
     hi_x = max(x for _a, x in data)
-    series = [(a, f"a{COLOR[a][2]}", a) for a in ORDER]
-    ticks = [(v / 2, f"{v / 2:+.0f}") for v in range(int(lo_x * 2), int(hi_x * 2) + 1)
-             if v % 2 == 0]
-    return ChartSpec([("", data, series, True, True)], [(104, 420)],
-                     (lo_x - 0.25, hi_x + 0.25), ticks, "deck score before the pick",
+    series = [agent_series(a, a) for a in ORDER]
+    return ChartSpec([Panel("", data, series, True, True)], [(104, 420)],
+                     (lo_x - 0.25, hi_x + 0.25), _half_ticks(lo_x, hi_x),
+                     "deck score before the pick",
                      "Mean gain from one pick, by the deck score before it", [], [],
-                     regions=((None, -1.0, None), (3.0, None, None)))
+                     regions=(Region(None, -1.0), Region(3.0, None)))
 
 
 def main() -> None:
@@ -315,7 +475,7 @@ def main() -> None:
     rows_f, ag_f = read_prefix_scores(args.raw)
     rows_g, ag_g = read_prefix_scores(args.raw_gen3)
     fn = view_by_pick if args.view == "by-pick" else view_by_level
-    args.out.write_text(build(fn(rows_f, ag_f, rows_g, ag_g, args.max_picks)),
+    args.out.write_text(build(fn(ViewData(rows_f, ag_f, rows_g, ag_g, args.max_picks))),
                         encoding="utf-8")
     print(f"wrote {args.out}  ({len(rows_f)} v-forge + {len(rows_g)} v-gen3 seats)")
     if args.png:

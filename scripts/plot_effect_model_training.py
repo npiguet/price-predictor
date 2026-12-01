@@ -37,6 +37,11 @@ Colours are the blue/orange/green of ``_lib.style``, the palette every
 experiment figure shares -- this script never puts more than three colours on
 one panel.
 
+The charts are the gen-1 effect-model record's
+(``experiments/2026-09-04-ability-effect-model-design.md``, runs of
+2026-09-17): ``TOP_FIELDS`` and the per-field note's "epoch 39" are that
+record's full model at its best epoch.
+
 Usage
 -----
     python scripts/plot_effect_model_training.py \\
@@ -51,13 +56,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import matplotlib.pyplot as plt
-from _lib.style import BLUE, GREEN, ORANGE
+from _lib.style import BG, BLUE, GREEN, INK, INK2, MUTED, ORANGE, RULE
 from matplotlib.lines import Line2D
 from matplotlib.ticker import MultipleLocator
 
 from effects.application.training_log import EpochSummary, parse_epoch_summaries
 
-INK, INK2, MUTED, RULE, BG = "#0b0b0b", "#52514e", "#898781", "#c3c2b7", "#fcfcfb"
 GRID = "#e1e0d9"
 
 VARIANTS = (
@@ -98,6 +102,13 @@ def style_axis(ax) -> None:
     ax.tick_params(colors=MUTED, labelsize=9, length=3)
     ax.grid(axis="y", color=GRID, linewidth=0.8, zorder=0)
     ax.set_axisbelow(True)
+
+
+def _curriculum_axis(ax, max_epoch: int) -> None:
+    """The dashed curriculum line, the epoch range and a tick every ten epochs."""
+    ax.axvline(CURRICULUM_EPOCH, color=MUTED, linewidth=1, linestyle=(0, (3, 3)), zorder=1)
+    ax.set_xlim(0.5, max_epoch + 0.5)
+    ax.xaxis.set_major_locator(MultipleLocator(10))
 
 
 @dataclass(frozen=True)
@@ -173,27 +184,30 @@ def _loss_panel(ax, rows: list[EpochSummary], title: str, y_range: tuple[float, 
         xs = [r.epoch for r in rows]
         ys = [getattr(r, skey) for r in rows]
         ax.plot(xs, ys, color=color, linewidth=2, solid_capstyle="round", zorder=3)
-    ax.axvline(CURRICULUM_EPOCH, color=MUTED, linewidth=1, linestyle=(0, (3, 3)), zorder=1)
+    _curriculum_axis(ax, max(r.epoch for r in rows))
     ax.set_ylim(y_lo, y_hi)
-    ax.set_xlim(0.5, max(r.epoch for r in rows) + 0.5)
-    ax.xaxis.set_major_locator(MultipleLocator(10))
     ax.set_xlabel("epoch", fontsize=9.5, color=INK2)
     _annotate_epoch_one(ax, rows[0], y_hi)
 
 
-def _loss_legend(fig) -> None:
-    handles = [
-        Line2D([0], [0], color=color, linewidth=2, label=slabel) for _k, slabel, color in STRATA
-    ]
+def _legend(fig, entries, *, linewidth: float, x: float) -> None:
+    """A frameless legend centred at ``x`` along the figure's foot, one column
+    per ``(label, colour)``."""
+    handles = [Line2D([0], [0], color=color, linewidth=linewidth, label=label)
+               for label, color in entries]
     fig.legend(
         handles=handles,
         loc="lower center",
-        ncol=3,
+        ncol=len(handles),
         frameon=False,
         fontsize=10,
         labelcolor=INK2,
-        bbox_to_anchor=(0.5, 0.01),
+        bbox_to_anchor=(x, 0.01),
     )
+
+
+def _loss_legend(fig) -> None:
+    _legend(fig, [(slabel, color) for _k, slabel, color in STRATA], linewidth=2, x=0.5)
 
 
 def chart_losses(runs: dict[str, list[EpochSummary]], out_stub: Path) -> None:
@@ -232,11 +246,9 @@ def _field_panel(ax, rows: list[EpochSummary], fname: str, max_epoch: int) -> No
     style_axis(ax)
     xs, ys = _field_series(rows, fname)
     ax.plot(xs, ys, color=BLUE, linewidth=2, solid_capstyle="round", zorder=3)
-    ax.axvline(CURRICULUM_EPOCH, color=MUTED, linewidth=1, linestyle=(0, (3, 3)), zorder=1)
+    _curriculum_axis(ax, max_epoch)
     ax.set_title(fname, fontsize=10.5, color=INK, fontweight="bold", loc="left")
     ax.set_ylim(-10, 100)
-    ax.set_xlim(0.5, max_epoch + 0.5)
-    ax.xaxis.set_major_locator(MultipleLocator(10))
     ax.axhline(0, color=RULE, linewidth=0.8, zorder=1)
     if ys:
         ax.annotate(
@@ -286,24 +298,10 @@ def chart_paired(full_best: EpochSummary, identity_best: EpochSummary, out_stub:
     ax.barh([v - h / 2 for v in y], ident_vals, height=h, color=ORANGE, zorder=3)
     for v, fv, iv in zip(y, full_vals, ident_vals):
         # Labels for a tied pair would otherwise print on top of each other:
-        # stagger them left/right of the bar end instead of both flush.
-        tied = fv == iv
-        ax.text(
-            fv + 1,
-            v + h / 2 + (0.03 if tied else 0),
-            f"{fv:g}%",
-            va="center",
-            fontsize=8.5,
-            color=INK2,
-        )
-        ax.text(
-            iv + 1,
-            v - h / 2 - (0.03 if tied else 0),
-            f"{iv:g}%",
-            va="center",
-            fontsize=8.5,
-            color=INK2,
-        )
+        # stagger them away from each other instead of both on the bar's centre.
+        stagger = 0.03 if fv == iv else 0
+        _bar_label(ax, fv, v + h / 2 + stagger)
+        _bar_label(ax, iv, v - h / 2 - stagger)
 
     ax.set_yticks(y)
     ax.set_yticklabels(fields, fontsize=10, color=INK)
@@ -312,38 +310,19 @@ def chart_paired(full_best: EpochSummary, identity_best: EpochSummary, out_stub:
     ax.set_xlim(min(0, min(ident_vals) - 5), max(max(full_vals), max(ident_vals)) + 10)
     ax.set_xlabel("explained % at the run's own best epoch", fontsize=9.5, color=INK2)
 
-    handles = [
-        Line2D([0], [0], color=BLUE, linewidth=8, label="full model"),
-        Line2D([0], [0], color=ORANGE, linewidth=8, label="identity baseline"),
-    ]
-    fig.legend(
-        handles=handles,
-        loc="lower center",
-        ncol=2,
-        frameon=False,
-        fontsize=10,
-        labelcolor=INK2,
-        bbox_to_anchor=(0.55, 0.01),
-    )
-    fig.suptitle(
+    _legend(fig, [("full model", BLUE), ("identity baseline", ORANGE)], linewidth=8, x=0.55)
+    _heading(fig, Heading(
         "Full vs identity: where reading the ability text helps",
-        x=0.03,
-        y=0.965,
-        ha="left",
-        fontsize=13,
-        color=INK,
-        fontweight="bold",
-    )
-    fig.text(
-        0.03,
-        0.885,
         f"full model best epoch {full_best.epoch}; "
         f"identity baseline best epoch {identity_best.epoch}.",
-        fontsize=9,
-        color=INK2,
-        va="top",
-    )
+        x=0.03, title_y=0.965, note_y=0.885,
+    ))
     _save(fig, out_stub)
+
+
+def _bar_label(ax, value: float, y: float) -> None:
+    """``value`` as a percentage just past the end of its bar."""
+    ax.text(value + 1, y, f"{value:g}%", va="center", fontsize=8.5, color=INK2)
 
 
 def _save(fig, out_stub: Path) -> None:
@@ -358,9 +337,10 @@ def _save(fig, out_stub: Path) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--runs-dir", type=Path, required=True)
-    ap.add_argument("--prefix", default="2026-09-17")
-    ap.add_argument("--out-dir", type=Path, default=Path("experiments/images"))
-    ap.add_argument("--name-prefix", default="2026-09-19-effect-model-")
+    ap.add_argument("--prefix", required=True,
+                    help="the runs' shared name prefix: <runs-dir>/<prefix>-<variant>/train.log")
+    ap.add_argument("--out-dir", type=Path, required=True)
+    ap.add_argument("--name-prefix", required=True, help="prefixes every chart's file name")
     args = ap.parse_args()
 
     runs = {}

@@ -43,7 +43,8 @@ COMMANDS = {
     "effect_sweep_arm": (
         ["scripts/effect_sweep_arm.py"],
         ("--vocab-path", "--variant-scripts", "--probe-set-dir")),
-    "plot_effect_model_training": (["scripts/plot_effect_model_training.py"], ("--runs-dir",)),
+    "plot_effect_model_training": (
+        ["scripts/plot_effect_model_training.py"], ("--runs-dir", "--out-dir")),
     "rule_entity_audit": (["scripts/rule_entity_audit.py"], ("--corpus", "--output")),
     "analyze_keyword_combat_avoidance": (
         ["scripts/analyze_keyword_combat_avoidance.py", "records"],
