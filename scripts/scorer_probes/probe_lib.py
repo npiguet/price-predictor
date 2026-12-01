@@ -422,23 +422,6 @@ def sample_match_decks(decks: Iterable[MatchDeck], quota: DeckQuota = DeckQuota(
         yield out
 
 
-def det_features(emb: np.ndarray) -> dict:
-    """Named deterministic features from the trailing block of an embedding."""
-    d = emb[-FC:]
-    pips = d[layout.COLOR_PIPS]
-    return {
-        "is_land": d[layout.IS_LAND],
-        "pips_w": pips[0], "pips_u": pips[1], "pips_b": pips[2], "pips_r": pips[3],
-        "pips_g": pips[4],
-        "generic": d[layout.GENERIC],
-        "mv": d[layout.MANA_VALUE],
-        "colors": int(sum(d[layout.COLOR_FLAGS])),
-        "power": d[layout.POWER],
-        "toughness": d[layout.TOUGHNESS],
-        "produces_any": float(d[layout.PRODUCES_COLORS].sum() + d[layout.PRODUCES_COLORLESS]) > 0,
-    }
-
-
 class ColourSource(Enum):
     """Where ``CardInfo.colors`` reads a card's colours from."""
 
@@ -472,6 +455,29 @@ class DetBlock:
     def pips(self) -> np.ndarray:
         """The W, U, B, R, G pip counts."""
         return np.asarray(self.values[layout.COLOR_PIPS], dtype=np.float64)
+
+    @property
+    def generic(self) -> float:
+        return float(self.values[layout.GENERIC])
+
+    @property
+    def power(self) -> float:
+        return float(self.values[layout.POWER])
+
+    @property
+    def toughness(self) -> float:
+        return float(self.values[layout.TOUGHNESS])
+
+    @property
+    def n_colours(self) -> int:
+        """How many colour flags are set."""
+        return int(sum(self.values[layout.COLOR_FLAGS]))
+
+    @property
+    def produces_any(self) -> bool:
+        """Whether the card produces mana of any colour, or colourless."""
+        v = self.values
+        return float(v[layout.PRODUCES_COLORS].sum() + v[layout.PRODUCES_COLORLESS]) > 0
 
     def colours(self, source: ColourSource) -> frozenset[str]:
         if source is ColourSource.PIPS:

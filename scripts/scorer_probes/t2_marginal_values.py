@@ -24,6 +24,7 @@ import argparse
 import sys
 import time
 from collections import defaultdict
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -36,7 +37,7 @@ from _lib import corpora
 from _lib.csvio import write_csv
 from _lib.probe_run import add_out_dir_argument, run_probe
 from scorer_probes import probe_lib as pl
-from scorer_probes.probe_lib import Preset
+from scorer_probes.probe_lib import DetBlock, Preset
 
 from price_predictor.domain.value_objects import WUBRG
 from sealed.domain import card_embedding_layout as layout
@@ -57,8 +58,22 @@ MIN_DECK_CARDS = 15         # skip degenerate / truncated decks (~3% of forge-* 
 MAX_DECK_CARDS = 60
 CONTEXT_MIN_CARDS = 21      # contexts must sit in the training-distribution shape
 CONTEXT_MAX_CARDS = 26
+CONTEXT_MIN_SPELLS = 4      # a context's median-LOO slot is picked among its spells
 LOO_GROUP = 128             # decks per scoring group (memory-bounded)
 SWAP_CHUNK = 2048           # swapped matrices built per scoring call
+PER_METHOD_FLOOR = 400      # decks collected per method, at the least
+PROGRESS_EVERY = 5000       # cards between metadata progress lines
+
+
+@dataclass(frozen=True)
+class Scoring:
+    """The scorer and the batch size every scoring call uses."""
+
+    probe: pl.Probe
+    batch: int
+
+    def score(self, mats: list[np.ndarray]) -> np.ndarray:
+        return self.probe.score_matrices(mats, batch_size=self.batch)
 
 
 def collect_decks(match_files: list[Path], per_method_cap: int, max_lines: int | None = None):
@@ -76,19 +91,9 @@ def collect_decks(match_files: list[Path], per_method_cap: int, max_lines: int |
 
 def round_robin(per_method: dict[str, list], total_cap: int):
     """Interleave methods so the LOO sample is balanced. -> [MatchDeck]"""
-    out = []
-    i = 0
-    while len(out) < total_cap:
-        added = False
-        for m in KEEP_METHODS:
-            bucket = per_method.get(m, [])
-            if i < len(bucket) and len(out) < total_cap:
-                out.append(bucket[i])
-                added = True
-        if not added:
-            break
-        i += 1
-    return out
+    buckets = [per_method.get(m, []) for m in KEEP_METHODS]
+    depth = max(map(len, buckets), default=0)
+    return [b[i] for i in range(depth) for b in buckets if i < len(b)][:total_cap]
 
 
 def deck_color_identity(mat: np.ndarray) -> frozenset:
@@ -106,207 +111,277 @@ def build_deck_matrix(probe: pl.Probe, deck: list[str]):
     names = pl.nonbasic(deck)
     if not (MIN_DECK_CARDS <= len(names) <= MAX_DECK_CARDS):
         return None
-    try:
-        return names, probe.deck_matrix(names)
-    except KeyError:
-        return None
+    mat = probe.deck_matrix_or_none(names)
+    return None if mat is None else (names, mat)
 
 
-def loo_deltas(probe: pl.Probe, mat: np.ndarray, rows: np.ndarray | None = None,
-               batch: int = 1024):
-    """(base_score, deltas) where deltas[k] = s(D) - s(D minus rows[k])."""
+def loo_matrices(mat: np.ndarray, rows=None) -> list[np.ndarray]:
+    """The deck, then the deck without each of ``rows`` (every row when None)."""
     idx = np.arange(mat.shape[0]) if rows is None else np.asarray(rows)
-    mats = [mat] + [np.delete(mat, i, axis=0) for i in idx]
-    s = probe.score_matrices(mats, batch_size=batch)
+    return [mat] + [np.delete(mat, i, axis=0) for i in idx]
+
+
+def loo_deltas(scoring: Scoring, mat: np.ndarray, rows: np.ndarray | None = None):
+    """(base_score, deltas) where deltas[k] = s(D) - s(D minus rows[k])."""
+    s = scoring.score(loo_matrices(mat, rows))
     return float(s[0]), s[0] - s[1:]
 
 
-def stage1_loo(probe: pl.Probe, decks, batch: int):
-    """-> {name: [sum_drel, sum_delta, count, sum_deck_score]}"""
-    acc: dict[str, list] = defaultdict(lambda: [0.0, 0.0, 0, 0.0])
-    t0 = time.time()
-    n_ok = n_skip = n_fwd = 0
+@dataclass
+class LooTally:
+    """A card's leave-one-out sums over the decks holding it."""
 
+    drel: float = 0.0
+    delta: float = 0.0
+    n: int = 0
+    deck_score: float = 0.0
+
+    def add(self, drel: float, delta: float, deck_score: float) -> None:
+        self.drel += drel
+        self.delta += delta
+        self.n += 1
+        self.deck_score += deck_score
+
+
+@dataclass
+class LooRun:
+    """Stage 1's per-card tallies and its deck and forward-pass counts."""
+
+    scoring: Scoring
+    n_decks: int
+    acc: dict[str, LooTally] = field(default_factory=lambda: defaultdict(LooTally))
+    n_ok: int = 0
+    n_skip: int = 0
+    n_fwd: int = 0
+    t0: float = field(default_factory=time.time)
+
+    def tally(self, names: list[str], scores: np.ndarray) -> None:
+        """One deck's scores, the deck first, then without each card."""
+        base = float(scores[0])
+        deltas = base - scores[1:]
+        drel = deltas - deltas.mean()
+        for name, d, dr in zip(names, deltas, drel):
+            self.acc[name].add(float(dr), float(d), base)
+        self.n_ok += 1
+
+    def group(self, decks) -> bool:
+        """Score one group of decks; False when none of it resolves."""
+        prepared = [b for b in (build_deck_matrix(self.scoring.probe, d.cards) for d in decks)
+                    if b is not None]
+        self.n_skip += len(decks) - len(prepared)
+        if not prepared:
+            return False
+        mats = [m for _, mat in prepared for m in loo_matrices(mat)]
+        scores = self.scoring.score(mats)
+        self.n_fwd += len(mats)
+        pos = 0
+        for names, mat in prepared:
+            self.tally(names, scores[pos:pos + 1 + mat.shape[0]])
+            pos += 1 + mat.shape[0]
+        return True
+
+    def progress(self, done: int) -> None:
+        el = time.time() - self.t0
+        print(f"  LOO {done}/{self.n_decks} decks  ok={self.n_ok} skip={self.n_skip} "
+              f"fwd={self.n_fwd}  {el:.0f}s  ({self.n_fwd / max(el, 1e-6):.0f} fwd/s)",
+              flush=True)
+
+
+def stage1_loo(scoring: Scoring, decks) -> dict[str, LooTally]:
+    run = LooRun(scoring, len(decks))
     for start in range(0, len(decks), LOO_GROUP):
         group = decks[start:start + LOO_GROUP]
-        prepared, mats = [], []
-        for d in group:
-            built = build_deck_matrix(probe, d.cards)
-            if built is None:
-                n_skip += 1
-                continue
-            names, mat = built
-            prepared.append((names, mat.shape[0]))
-            mats.append(mat)
-            for i in range(mat.shape[0]):
-                mats.append(np.delete(mat, i, axis=0))
-        if not mats:
-            continue
-        scores = probe.score_matrices(mats, batch_size=batch)
-        n_fwd += len(mats)
-
-        pos = 0
-        for names, n in prepared:
-            base = float(scores[pos])
-            deltas = base - scores[pos + 1: pos + 1 + n]
-            pos += 1 + n
-            drel = deltas - deltas.mean()
-            for name, d, dr in zip(names, deltas, drel):
-                a = acc[name]
-                a[0] += float(dr)
-                a[1] += float(d)
-                a[2] += 1
-                a[3] += base
-            n_ok += 1
-
-        el = time.time() - t0
-        done = start + len(group)
-        print(f"  LOO {done}/{len(decks)} decks  ok={n_ok} skip={n_skip} "
-              f"fwd={n_fwd}  {el:.0f}s  ({n_fwd / max(el, 1e-6):.0f} fwd/s)", flush=True)
-
-    print(f"stage 1 done: {n_ok} decks, {n_skip} skipped, {n_fwd} forwards, "
-          f"{len(acc)} distinct cards, {time.time() - t0:.0f}s", flush=True)
-    return acc
+        if run.group(group):
+            run.progress(start + len(group))
+    print(f"stage 1 done: {run.n_ok} decks, {run.n_skip} skipped, {run.n_fwd} forwards, "
+          f"{len(run.acc)} distinct cards, {time.time() - run.t0:.0f}s", flush=True)
+    return run.acc
 
 
-def pick_contexts(probe: pl.Probe, forge_best, per_pair: int, batch: int):
+@dataclass(frozen=True)
+class SwapContext:
+    """A fixed two-colour context deck and its median-LOO-delta spell slot."""
+
+    pair: str
+    pair_set: frozenset[str]
+    set_code: str
+    matrix: np.ndarray
+    slot: int
+    base: float
+
+
+class PairBuckets:
+    """Context decks by colour pair, at most ``per_pair`` each, one per set."""
+
+    def __init__(self, per_pair: int):
+        self.per_pair = per_pair
+        self.buckets: dict[tuple, list] = {p: [] for p in PAIRS}
+
+    def full(self) -> bool:
+        return all(len(v) >= self.per_pair for v in self.buckets.values())
+
+    def pair_of(self, mat: np.ndarray) -> tuple[str, ...] | None:
+        """The deck's colour pair; None off the context shape or not two colours."""
+        if not (CONTEXT_MIN_CARDS <= mat.shape[0] <= CONTEXT_MAX_CARDS):
+            return None
+        ident = deck_color_identity(mat)
+        return tuple(c for c in WUBRG if c in ident) if len(ident) == 2 else None
+
+    def offer(self, set_code: str, names: list[str], mat: np.ndarray) -> None:
+        pair = self.pair_of(mat)
+        bucket = self.buckets[pair] if pair else None
+        if bucket is None or len(bucket) >= self.per_pair:
+            return
+        if all(s != set_code for s, _, _ in bucket):
+            bucket.append((set_code, names, mat))
+
+
+def swap_context(scoring: Scoring, pair: tuple, deck: tuple) -> SwapContext | None:
+    """The context with its median-LOO-delta spell slot; None with too few spells."""
+    set_code, names, mat = deck
+    spells = np.flatnonzero(~pl.land_mask(mat))
+    if len(spells) < CONTEXT_MIN_SPELLS:
+        return None
+    base, deltas = loo_deltas(scoring, mat, spells)
+    order = np.argsort(deltas, kind="stable")
+    mid = order[len(order) // 2]
+    slot = int(spells[mid])
+    print(f"  context {''.join(pair)} {set_code} n={mat.shape[0]} "
+          f"base={base:+.4f} slot={slot} ({names[slot]}) "
+          f"med_delta={float(deltas[mid]):+.4f}", flush=True)
+    return SwapContext("".join(pair), frozenset(pair), set_code, mat, slot, base)
+
+
+def pick_contexts(scoring: Scoring, forge_best, per_pair: int) -> list[SwapContext]:
     """Choose per_pair context decks per colour pair, each from a different set."""
-    buckets: dict[tuple, list] = {p: [] for p in PAIRS}
-    used_sets: dict[tuple, set] = {p: set() for p in PAIRS}
+    buckets = PairBuckets(per_pair)
     n_seen = 0
     for d in forge_best:
-        if all(len(v) >= per_pair for v in buckets.values()):
+        if buckets.full():
             break
-        set_code = d.set_code
-        built = build_deck_matrix(probe, d.cards)
+        built = build_deck_matrix(scoring.probe, d.cards)
         n_seen += 1
-        if built is None:
-            continue
-        names, mat = built
-        if not (CONTEXT_MIN_CARDS <= mat.shape[0] <= CONTEXT_MAX_CARDS):
-            continue
-        ident = deck_color_identity(mat)
-        if len(ident) != 2:
-            continue
-        pair = tuple(c for c in WUBRG if c in ident)
-        b = buckets.get(pair)
-        if b is None or len(b) >= per_pair or set_code in used_sets[pair]:
-            continue
-        used_sets[pair].add(set_code)
-        b.append((set_code, names, mat))
-
-    contexts = []
-    for pair in PAIRS:
-        for set_code, names, mat in buckets[pair]:
-            spells = np.flatnonzero(~pl.land_mask(mat))
-            if len(spells) < 4:
-                continue
-            base, deltas = loo_deltas(probe, mat, spells, batch)
-            order = np.argsort(deltas, kind="stable")
-            slot = int(spells[order[len(order) // 2]])
-            contexts.append({
-                "pair": "".join(pair),
-                "pair_set": frozenset(pair),
-                "set_code": set_code,
-                "matrix": mat,
-                "slot": slot,
-                "slot_card": names[slot],
-                "base": base,
-                "median_delta": float(deltas[order[len(order) // 2]]),
-            })
-            print(f"  context {contexts[-1]['pair']} {set_code} n={mat.shape[0]} "
-                  f"base={base:+.4f} slot={slot} ({names[slot]}) "
-                  f"med_delta={contexts[-1]['median_delta']:+.4f}", flush=True)
+        if built is not None:
+            buckets.offer(d.set_code, *built)
+    contexts = [swap_context(scoring, pair, deck)
+                for pair in PAIRS for deck in buckets.buckets[pair]]
+    contexts = [c for c in contexts if c is not None]
     print(f"picked {len(contexts)} contexts from {n_seen} forge-best decks", flush=True)
     return contexts
 
 
-def build_universe(probe: pl.Probe, wr: dict, min_obs: int, limit: int | None):
+def n_obs(rec: dict) -> float:
+    """Games a card was in deck for: its in-deck wins plus losses."""
+    return (rec.get("wins_when_in_deck") or 0.0) + (rec.get("losses_when_in_deck") or 0.0)
+
+
+@dataclass
+class Universe:
+    """The cards stage 2 swaps in, with their embeddings and colour flags, and
+    how many offered cards had no embedding or were lands."""
+
+    names: list[str] = field(default_factory=list)
+    embs: list[np.ndarray] = field(default_factory=list)
+    colors: list[frozenset] = field(default_factory=list)
+    n_missing: int = 0
+    n_land: int = 0
+
+    def offer(self, name: str, emb: np.ndarray | None) -> None:
+        if emb is None:
+            self.n_missing += 1
+        elif layout.is_land_embedding(emb):
+            self.n_land += 1
+        else:
+            self.names.append(name)
+            self.embs.append(emb.astype(np.float32))
+            self.colors.append(layout.card_colors(emb))
+
+
+def build_universe(probe: pl.Probe, wr: dict, min_obs: int, limit: int | None) -> Universe:
     """Non-land cards with enough empirical observations and a resolvable embedding."""
-    scored = []
-    for name, rec in wr.items():
-        w = rec.get("wins_when_in_deck") or 0.0
-        ln = rec.get("losses_when_in_deck") or 0.0
-        n_obs = w + ln
-        if n_obs >= min_obs:
-            scored.append((-n_obs, name))
-    scored.sort()
-
-    names, embs, colors = [], [], []
-    n_missing = n_land = 0
+    scored = sorted((-n_obs(rec), name) for name, rec in wr.items() if n_obs(rec) >= min_obs)
+    universe = Universe()
     for _neg, name in scored:
-        e = probe.embedding(name)
-        if e is None:
-            n_missing += 1
-            continue
-        if layout.is_land_embedding(e):
-            n_land += 1
-            continue
-        names.append(name)
-        embs.append(e.astype(np.float32))
-        colors.append(layout.card_colors(e))
-        if limit and len(names) >= limit:
+        if limit and len(universe.names) >= limit:
             break
-    print(f"universe: {len(names)} cards (min_obs={min_obs}; "
-          f"{n_missing} unresolvable, {n_land} lands dropped)", flush=True)
-    return names, embs, colors
+        universe.offer(name, probe.embedding(name))
+    print(f"universe: {len(universe.names)} cards (min_obs={min_obs}; "
+          f"{universe.n_missing} unresolvable, {universe.n_land} lands dropped)", flush=True)
+    return universe
 
 
-def stage2_swap(probe: pl.Probe, contexts, names, embs, colors, swap_cap: int, batch: int):
-    """-> (sum_v, count) arrays aligned with `names`."""
-    n = len(names)
-    v_sum = np.zeros(n)
-    v_cnt = np.zeros(n, dtype=np.int32)
-    if not contexts:
-        print("no contexts available -- skipping stage 2", flush=True)
-        return v_sum, v_cnt
+@dataclass
+class SwapTally:
+    """Stage 2's per-card sums of v_swap and context counts, aligned with the
+    universe's names."""
 
-    # eligibility: context pair must cover the card's colour flags
+    names: list[str]
+    v_sum: np.ndarray
+    v_cnt: np.ndarray
+
+    @classmethod
+    def empty(cls, names: list[str]) -> SwapTally:
+        return cls(names, np.zeros(len(names)), np.zeros(len(names), dtype=np.int32))
+
+    def covered(self) -> np.ndarray:
+        """The mean v_swap of every card swapped into at least one context."""
+        seen = self.v_cnt > 0
+        return self.v_sum[seen] / self.v_cnt[seen]
+
+
+def eligible(contexts: list[SwapContext], universe: Universe, swap_cap: int) -> list[list[int]]:
+    """Per context, the universe cards swapped into it: each card goes to the
+    first ``swap_cap`` contexts whose pair covers its colour flags."""
     per_context: list[list[int]] = [[] for _ in contexts]
     n_ineligible = 0
-    for ci in range(n):
-        cc = colors[ci]
-        used = 0
-        for k, ctx in enumerate(contexts):
-            if cc <= ctx["pair_set"]:
-                per_context[k].append(ci)
-                used += 1
-                if used >= swap_cap:
-                    break
-        if used == 0:
-            n_ineligible += 1
+    for ci, cc in enumerate(universe.colors):
+        fits = [k for k, ctx in enumerate(contexts) if cc <= ctx.pair_set][:swap_cap]
+        for k in fits:
+            per_context[k].append(ci)
+        n_ineligible += not fits
     print(f"eligibility: {n_ineligible} cards have no eligible context "
           f"(3+ colours); total swaps = {sum(len(x) for x in per_context)}", flush=True)
+    return per_context
 
+
+def swap_into(scoring: Scoring, ctx: SwapContext, universe: Universe,
+              chunk: list[int]) -> np.ndarray:
+    """``chunk``'s v_swap in ``ctx``: the score with each card in its slot, less the base."""
+    mats = []
+    for ci in chunk:
+        m = ctx.matrix.copy()
+        m[ctx.slot] = universe.embs[ci]
+        mats.append(m)
+    return scoring.score(mats) - ctx.base
+
+
+def stage2_swap(scoring: Scoring, contexts: list[SwapContext], universe: Universe,
+                swap_cap: int) -> SwapTally:
+    tally = SwapTally.empty(universe.names)
+    if not contexts:
+        print("no contexts available -- skipping stage 2", flush=True)
+        return tally
+    per_context = eligible(contexts, universe, swap_cap)
     t0 = time.time()
     done = 0
     total = sum(len(x) for x in per_context)
-    for k, ctx in enumerate(contexts):
-        cand = per_context[k]
+    for k, (ctx, cand) in enumerate(zip(contexts, per_context)):
         if not cand:
             continue
-        mat, slot, base = ctx["matrix"], ctx["slot"], ctx["base"]
         for lo in range(0, len(cand), SWAP_CHUNK):
             chunk = cand[lo:lo + SWAP_CHUNK]
-            mats = []
-            for ci in chunk:
-                m = mat.copy()
-                m[slot] = embs[ci]
-                mats.append(m)
-            s = probe.score_matrices(mats, batch_size=batch)
-            v_sum[chunk] += s - base
-            v_cnt[chunk] += 1
+            tally.v_sum[chunk] += swap_into(scoring, ctx, universe, chunk)
+            tally.v_cnt[chunk] += 1
             done += len(chunk)
         el = time.time() - t0
-        print(f"  swap ctx {k + 1}/{len(contexts)} {ctx['pair']}/{ctx['set_code']} "
+        print(f"  swap ctx {k + 1}/{len(contexts)} {ctx.pair}/{ctx.set_code} "
               f"cards={len(cand)}  {done}/{total}  {el:.0f}s "
               f"({done / max(el, 1e-6):.0f} fwd/s)", flush=True)
-    return v_sum, v_cnt
+    return tally
 
 
-DET_KEYS = ["is_land", "pips_w", "pips_u", "pips_b", "pips_r", "pips_g",
-            "generic", "mv", "colors", "power", "toughness", "produces_any"]
-DET_RENAME = {"is_land": "det_is_land", "power": "det_power", "toughness": "det_toughness"}
+DET_COLUMNS = ["det_is_land", "pips_w", "pips_u", "pips_b", "pips_r", "pips_g",
+               "generic", "mv", "colors", "det_power", "det_toughness", "produces_any"]
 
 FEAT_KEYS = ["is_creature", "is_land", "is_instant", "is_sorcery", "is_artifact",
              "is_enchantment", "is_planeswalker", "is_aura", "is_equipment",
@@ -319,11 +394,17 @@ LABEL_KEYS = ["shrunk_score_play", "shrunk_score_draw", "shrunk_played_rate",
 COLUMNS = (
     ["name", "n_loo_contexts", "v_loo_rel", "v_loo_raw", "mean_deck_score",
      "n_swap_contexts", "v_swap"]
-    + [DET_RENAME.get(k, k) for k in DET_KEYS]
+    + DET_COLUMNS
     + FEAT_KEYS
     + LABEL_KEYS
     + ["n_obs", "rarity", "release_year", "printings_count"]
 )
+
+
+def det_cells(det: DetBlock) -> list:
+    """The ``DET_COLUMNS`` values of a card's deterministic block."""
+    return [float(det.is_land), *det.pips, det.generic, det.mana_value, det.n_colours,
+            det.power, det.toughness, det.produces_any]
 
 
 def load_rarity_map(all_printings: Path, all_prices: Path):
@@ -353,69 +434,93 @@ def csv_cell(v):
     return round(f, 6)
 
 
-def write_rows(out: Path, probe: pl.Probe, loo_acc, names, v_sum, v_cnt, wr, rarity):
-    swap_idx = {n: i for i, n in enumerate(names)}
-    all_names = sorted(set(loo_acc) | set(names))
+def cells(columns: list[str], values) -> dict:
+    return {c: csv_cell(v) for c, v in zip(columns, values)}
 
-    rows = []
-    n_no_text = n_no_emb = 0
-    for i, name in enumerate(all_names):
-        if i and i % 5000 == 0:
-            print(f"  metadata {i}/{len(all_names)}", flush=True)
-        row = {c: "" for c in COLUMNS}
-        row["name"] = name
 
-        a = loo_acc.get(name)
-        if a and a[2] > 0:
-            row["n_loo_contexts"] = a[2]
-            row["v_loo_rel"] = csv_cell(a[0] / a[2])
-            row["v_loo_raw"] = csv_cell(a[1] / a[2])
-            row["mean_deck_score"] = csv_cell(a[3] / a[2])
-        else:
-            row["n_loo_contexts"] = 0
+def loo_cells(a: LooTally | None) -> dict:
+    if a is None:
+        return {"n_loo_contexts": 0}
+    return {"n_loo_contexts": a.n,
+            **cells(["v_loo_rel", "v_loo_raw", "mean_deck_score"],
+                    [a.drel / a.n, a.delta / a.n, a.deck_score / a.n])}
 
-        i = swap_idx.get(name)
-        if i is not None and v_cnt[i] > 0:
-            row["n_swap_contexts"] = int(v_cnt[i])
-            row["v_swap"] = csv_cell(v_sum[i] / v_cnt[i])
-        else:
-            row["n_swap_contexts"] = 0
 
-        emb = probe.embedding(name)
-        if emb is None:
-            n_no_emb += 1
-        else:
-            det = pl.det_features(emb)
-            for k in DET_KEYS:
-                row[DET_RENAME.get(k, k)] = csv_cell(det[k])
+def label_cells(rec: dict | None) -> dict:
+    if not rec:
+        return {}
+    return {**cells(LABEL_KEYS, [rec.get(k) for k in LABEL_KEYS]), "n_obs": int(n_obs(rec))}
 
-        text = probe.locator.load_text(name)
+
+def rarity_cells(pdata) -> dict:
+    if pdata is None:
+        return {}
+    return {"rarity": getattr(pdata, "rarity", ""),
+            "release_year": getattr(pdata, "cheapest_printing_year", ""),
+            "printings_count": getattr(pdata, "printings_count", "")}
+
+
+@dataclass(frozen=True)
+class Tallies:
+    """Both stages' per-card results."""
+
+    loo: dict[str, LooTally]
+    swap: SwapTally
+
+
+class RowBuilder:
+    """One CSV row per card, counting the cards without an embedding or text."""
+
+    def __init__(self, probe: pl.Probe, tallies: Tallies, wr: dict, rarity: dict):
+        self.probe, self.tallies, self.wr, self.rarity = probe, tallies, wr, rarity
+        self.swap_idx = {n: i for i, n in enumerate(tallies.swap.names)}
+        self.n_no_emb = self.n_no_text = 0
+
+    def swap_cells(self, name: str) -> dict:
+        swap, i = self.tallies.swap, self.swap_idx.get(name)
+        if i is None or swap.v_cnt[i] == 0:
+            return {"n_swap_contexts": 0}
+        return {"n_swap_contexts": int(swap.v_cnt[i]),
+                "v_swap": csv_cell(swap.v_sum[i] / swap.v_cnt[i])}
+
+    def det_cells(self, name: str) -> dict:
+        emb = self.probe.embedding(name)
+        self.n_no_emb += emb is None
+        return {} if emb is None else cells(DET_COLUMNS, det_cells(DetBlock.of(emb)))
+
+    def feat_cells(self, name: str) -> dict:
+        text = self.probe.locator.load_text(name)
+        self.n_no_text += text is None
         if text is None:
-            n_no_text += 1
-        else:
-            feats = card_features(Card(text))
-            for k in FEAT_KEYS:
-                row[k] = csv_cell(feats[k])
+            return {}
+        feats = card_features(Card(text))
+        return cells(FEAT_KEYS, [feats[k] for k in FEAT_KEYS])
 
-        rec = wr.get(name)
-        if rec:
-            for k in LABEL_KEYS:
-                row[k] = csv_cell(rec.get(k))
-            w = rec.get("wins_when_in_deck") or 0.0
-            ln = rec.get("losses_when_in_deck") or 0.0
-            row["n_obs"] = int(w + ln)
+    def row(self, name: str) -> dict:
+        return {"name": name, **loo_cells(self.tallies.loo.get(name)), **self.swap_cells(name),
+                **self.det_cells(name), **self.feat_cells(name),
+                **label_cells(self.wr.get(name)), **rarity_cells(self.rarity.get(name))}
 
-        pdata = rarity.get(name)
-        if pdata is not None:
-            row["rarity"] = getattr(pdata, "rarity", "")
-            row["release_year"] = getattr(pdata, "cheapest_printing_year", "")
-            row["printings_count"] = getattr(pdata, "printings_count", "")
 
-        rows.append(row)
+def each_with_progress(names: list[str], every: int, label: str):
+    """``names`` in order, printing ``label i/total`` before every ``every``-th."""
+    for i, name in enumerate(names):
+        if i and i % every == 0:
+            print(f"  {label} {i}/{len(names)}", flush=True)
+        yield name
 
+
+def write_rows(out: Path, probe: pl.Probe, tallies: Tallies, labels: tuple[dict, dict]) -> None:
+    """The CSV over every card either stage measured; ``labels`` are the win
+    rates and the rarity metadata."""
+    builder = RowBuilder(probe, tallies, *labels)
+    all_names = sorted(set(tallies.loo) | set(tallies.swap.names))
+    rows = [builder.row(name) for name in each_with_progress(all_names, PROGRESS_EVERY,
+                                                               "metadata")]
     write_csv(out, rows, COLUMNS)
     print(f"wrote {out} -- {len(rows)} rows "
-          f"({n_no_emb} without embedding, {n_no_text} without card text)", flush=True)
+          f"({builder.n_no_emb} without embedding, {builder.n_no_text} without card text)",
+          flush=True)
 
 
 SIZES = {
@@ -453,6 +558,18 @@ def main():
     return run_probe(args, lambda: run(args), __file__)
 
 
+def stage2(args: argparse.Namespace, scoring: Scoring, per_method: dict, wr: dict) -> SwapTally:
+    print("--- stage 2: fixed contexts ---", flush=True)
+    contexts = pick_contexts(scoring, per_method.get(CONTEXT_METHOD, []), args.contexts_per_pair)
+    universe = build_universe(scoring.probe, wr, args.min_obs, args.universe_limit)
+    swap = stage2_swap(scoring, contexts, universe, args.swap_cap)
+    vals = swap.covered()
+    if len(vals):
+        print(f"v_swap: {len(vals)} cards, mean={vals.mean():+.4f} sd={vals.std():.4f} "
+              f"range=[{vals.min():+.4f}, {vals.max():+.4f}]", flush=True)
+    return swap
+
+
 def run(args: argparse.Namespace) -> None:
     pl.apply_presets(args, SIZES)
     if args.out is None:
@@ -464,32 +581,22 @@ def run(args: argparse.Namespace) -> None:
 
     probe = pl.Probe.from_args(args, device=args.device)
     print(f"scorer on {probe.device}, d_model={probe.d_model}", flush=True)
+    scoring = Scoring(probe, args.batch)
     wr = corpora.load_win_rates(args.win_rates)
     print(f"win-rate labels: {len(wr)} cards", flush=True)
 
-    per_method_cap = max(args.loo_decks, 400)
-    per_method = collect_decks(args.match_files, per_method_cap, args.max_lines)
+    per_method = collect_decks(args.match_files, max(args.loo_decks, PER_METHOD_FLOOR),
+                               args.max_lines)
     loo_decks = round_robin(per_method, args.loo_decks)
     print(f"LOO sample: {len(loo_decks)} decks", flush=True)
 
     print("--- stage 1: leave-one-out ---", flush=True)
-    loo_acc = stage1_loo(probe, loo_decks, args.batch)
-
-    print("--- stage 2: fixed contexts ---", flush=True)
-    contexts = pick_contexts(probe, per_method.get(CONTEXT_METHOD, []),
-                             args.contexts_per_pair, args.batch)
-    names, embs, colors = build_universe(probe, wr, args.min_obs, args.universe_limit)
-    v_sum, v_cnt = stage2_swap(probe, contexts, names, embs, colors,
-                               args.swap_cap, args.batch)
-    covered = int((v_cnt > 0).sum())
-    if covered:
-        vals = v_sum[v_cnt > 0] / v_cnt[v_cnt > 0]
-        print(f"v_swap: {covered} cards, mean={vals.mean():+.4f} sd={vals.std():.4f} "
-              f"range=[{vals.min():+.4f}, {vals.max():+.4f}]", flush=True)
+    loo = stage1_loo(scoring, loo_decks)
+    swap = stage2(args, scoring, per_method, wr)
 
     print("--- metadata + output ---", flush=True)
     rarity = load_rarity_map(args.all_printings, args.all_prices)
-    write_rows(args.out, probe, loo_acc, names, v_sum, v_cnt, wr, rarity)
+    write_rows(args.out, probe, Tallies(loo, swap), (wr, rarity))
     print(f"total {time.time() - t_start:.0f}s", flush=True)
 
 

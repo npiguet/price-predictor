@@ -87,6 +87,15 @@ def test_colours_from_flags_or_from_pips():
     assert block.colours(pl.ColourSource.FLAGS) == frozenset()
 
 
+def test_det_block_reads_the_statline_generic_colour_count_and_mana_production():
+    det = parse_deterministic_features(ConvertedCardText(TEXTS["Shivan Dragon"]))
+    block = pl.DetBlock.of(np.concatenate([np.ones(3), det]))
+    assert (block.generic, block.mana_value, block.power, block.toughness) == (4, 6, 5, 5)
+    assert (block.n_colours, block.produces_any, block.is_land) == (1, False, False)
+    gate = parse_deterministic_features(ConvertedCardText(TEXTS["Boros Guildgate"]))
+    assert pl.DetBlock.of(gate).produces_any and pl.DetBlock.of(gate).is_land
+
+
 def _match_file(tmp_path, rows):
     path = tmp_path / "matches.txt"
     lines = [f"t;r;{s};{ma};{mb};{'|'.join(a)};{'|'.join(b)};AAB;ABA;10"
