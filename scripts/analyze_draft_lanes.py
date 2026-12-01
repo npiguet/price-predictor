@@ -57,6 +57,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from _lib.markdown import banner
+from _lib.rates import Rate
 from _lib.stats import mean_se
 from draft_corpus_common import (
     WUBRG,
@@ -73,10 +74,6 @@ from draft_corpus_common import (
 
 WINDOWS = (("1-5", 1, 5), ("6-10", 6, 10), ("11-15", 11, 15))
 LEAN_COLOURS = frozenset("GBW")
-
-
-def _pct(numerator: int, denominator: int) -> str:
-    return f"{100 * numerator / denominator:5.1f}%" if denominator else "    -"
 
 
 def _lean_count(colours: frozenset) -> float:
@@ -100,10 +97,10 @@ class LaneStats:
             lambda: defaultdict(Counter))
         self.top2_share: dict[str, dict[int, list[float]]] = defaultdict(
             lambda: defaultdict(list))
-        self.off_lane: dict[str, dict[tuple[int, str], list[int]]] = defaultdict(
-            lambda: defaultdict(lambda: [0, 0]))
-        self.voluntary: dict[str, dict[tuple[int, str], list[int]]] = defaultdict(
-            lambda: defaultdict(lambda: [0, 0]))
+        self.off_lane: dict[str, dict[tuple[int, str], Rate]] = defaultdict(
+            lambda: defaultdict(Rate))
+        self.voluntary: dict[str, dict[tuple[int, str], Rate]] = defaultdict(
+            lambda: defaultdict(Rate))
         self.lean_taken: dict[str, Counter] = defaultdict(Counter)
         self.lean_avail: dict[str, Counter] = defaultdict(Counter)
         self.lean_diff: dict[str, list[float]] = defaultdict(list)
@@ -171,15 +168,12 @@ class LaneStats:
         window = _window(decision.pick)
         if window is None:
             return
-        slot = self.off_lane[agent][(decision.pack, window)]
-        slot[1] += 1
-        if not lane.off(decision.taken):
+        off = lane.off(decision.taken)
+        self.off_lane[agent][(decision.pack, window)].add(off)
+        if not off:
             return
-        slot[0] += 1
-        declined = self.voluntary[agent][(decision.pack, window)]
-        declined[1] += 1
-        if any(lane.on(card) for card in decision.legal[1:]):
-            declined[0] += 1
+        self.voluntary[agent][(decision.pack, window)].add(
+            any(lane.on(card) for card in decision.legal[1:]))
 
 
 def _width_cell(stats: LaneStats, agent: str, n: int, total: int) -> str:
@@ -199,7 +193,7 @@ def report_width(stats: LaneStats, reported: list[str]) -> None:
             continue
         cells = [_width_cell(stats, agent, n, total) for n in range(1, 6)]
         wide = sum(v for k, v in counts.items() if k >= 4)
-        print(f"     {agent:<12} " + " ".join(cells) + f"  {_pct(wide, total)}")
+        print(f"     {agent:<12} " + " ".join(cells) + f"  {Rate(wide, total).percent('5.1f')}")
 
 
 def report_concentration(stats: LaneStats, reported: list[str]) -> None:
@@ -219,10 +213,8 @@ def report_concentration(stats: LaneStats, reported: list[str]) -> None:
 
 
 def _off_lane_cell(stats: LaneStats, agent: str, pack: int, name: str) -> str:
-    off, total = stats.off_lane[agent][(pack, name)]
-    vol, vol_total = stats.voluntary[agent][(pack, name)]
-    rate = f"{100 * off / total:4.1f}%" if total else "   - "
-    share = f"{100 * vol / vol_total:4.1f}%" if vol_total else "   - "
+    rate = stats.off_lane[agent][(pack, name)].percent("4.1f", missing="   - ")
+    share = stats.voluntary[agent][(pack, name)].percent("4.1f", missing="   - ")
     return f"{rate} ({share})"
 
 

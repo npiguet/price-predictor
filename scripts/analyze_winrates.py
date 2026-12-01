@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from _lib.corpora import iter_matches
+from _lib.rates import Rate
 
 from price_predictor.domain.entities import Card
 from price_predictor.domain.value_objects import WUBRG
@@ -84,10 +85,11 @@ def deck_features(names: tuple[str, ...], card: Callable[[str], Card | None]) ->
     }
 
 
-def rate_cell(matches: int, wins: int) -> str:
-    if matches == 0:
+def rate_cell(wins: Rate) -> str:
+    """A win rate and its match count, or a dash with no match."""
+    if wins.total == 0:
         return f"{'-':>{CELL}}"
-    return f"{100 * wins / matches:>6.1f}% (n={matches:>5})"
+    return f"{wins.percent('>6.1f')} (n={wins.total:>5})"
 
 
 @dataclass(frozen=True)
@@ -100,9 +102,9 @@ class BucketTable:
     note: str | None = None
 
 
-def _pooled(tally: dict, methods: list[str], bucket) -> list[int]:
-    """``[matches, wins]`` of one bucket, summed over every method."""
-    return [sum(tally[(m, bucket)][i] for m in methods) for i in (0, 1)]
+def _pooled(tally: dict, methods: list[str], bucket) -> Rate:
+    """The wins of one bucket, summed over every method."""
+    return sum((tally[(m, bucket)] for m in methods), Rate())
 
 
 def print_bucket_table(table: BucketTable, tally: dict, methods: list[str]) -> None:
@@ -115,10 +117,10 @@ def print_bucket_table(table: BucketTable, tally: dict, methods: list[str]) -> N
     print(f"{'method':<14}" + "".join(f"{label:>{CELL}}" for label in table.labels))
     print(rule)
     for method in methods:
-        print(f"{method:<14}" + "".join(rate_cell(*tally[(method, b)]) for b in buckets))
+        print(f"{method:<14}" + "".join(rate_cell(tally[(method, b)]) for b in buckets))
     print(rule)
     print(f"{'Overall':<14}" + "".join(
-        rate_cell(*_pooled(tally, methods, b)) for b in buckets))
+        rate_cell(_pooled(tally, methods, b)) for b in buckets))
     print()
 
 
@@ -140,14 +142,14 @@ class Tally:
         self.card = card
         self.n = 0
         self.games_length_counts: dict[int, int] = defaultdict(int)
-        # method -> best_of -> [matches, match_wins]
-        self.method_stats: dict[str, dict[int, list[int]]] = defaultdict(
-            lambda: {bo: [0, 0] for bo in BEST_OFS})
+        # method -> best_of -> match wins
+        self.method_stats: dict[str, dict[int, Rate]] = defaultdict(
+            lambda: {bo: Rate() for bo in BEST_OFS})
         self.flip_counts = {bo: 0 for bo in BEST_OFS if bo != 7}
-        # (first, second) -> [matches, wins_for_first], Bo7 only
-        self.h2h: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0])
-        # feature -> (method, bucket) -> [matches, wins]
-        self.deck_tallies: dict[str, dict] = defaultdict(lambda: defaultdict(lambda: [0, 0]))
+        # (first, second) -> wins for first, Bo7 only
+        self.h2h: dict[tuple[str, str], Rate] = defaultdict(Rate)
+        # feature -> (method, bucket) -> wins
+        self.deck_tallies: dict[str, dict] = defaultdict(lambda: defaultdict(Rate))
 
     def add(self, match) -> None:
         method_a, method_b, games = match.method_a, match.method_b, match.games
@@ -164,9 +166,8 @@ class Tally:
     def _add_best_ofs(self, method_a: str, method_b: str, games: str, bo7_winner: str) -> None:
         for bo in BEST_OFS:
             w = winner_at_threshold(games, (bo + 1) // 2)  # Bo1 -> 1 ... Bo7 -> 4
-            self.method_stats[method_a][bo][0] += 1
-            self.method_stats[method_b][bo][0] += 1
-            self.method_stats[method_a if w == "A" else method_b][bo][1] += 1
+            self.method_stats[method_a][bo].add(w == "A")
+            self.method_stats[method_b][bo].add(w != "A")
             if bo != 7 and w != bo7_winner:
                 self.flip_counts[bo] += 1
 
@@ -174,18 +175,14 @@ class Tally:
         # Mirror matches arbitrarily credit the A side so the cell reads near
         # the ~50% baseline.
         first = min(method_a, method_b)
-        cell = self.h2h[(first, max(method_a, method_b))]
-        cell[0] += 1
         winning_method = method_a if bo7_winner == "A" else method_b
-        if (bo7_winner == "A") if method_a == method_b else winning_method == first:
-            cell[1] += 1
+        self.h2h[(first, max(method_a, method_b))].add(
+            (bo7_winner == "A") if method_a == method_b else winning_method == first)
 
     def _add_deck(self, method: str, cards, won: int) -> None:
         for feature, value in deck_features(cards, self.card).items():
             for bucket in _bucket_values(feature, value):
-                tally = self.deck_tallies[feature][(method, bucket)]
-                tally[0] += 1
-                tally[1] += won
+                self.deck_tallies[feature][(method, bucket)].add(won)
 
 
 def report_lengths(t: Tally) -> None:
@@ -204,13 +201,12 @@ def report_best_of(t: Tally) -> None:
     print(f"{'method':<14} {'instances':>10}"
           + "".join(f"  {'Bo' + str(bo):>8}" for bo in BEST_OFS))
     print("-" * (14 + 10 + len(BEST_OFS) * 10))
-    methods_sorted = sorted(
-        t.method_stats, key=lambda m: -t.method_stats[m][7][1] / max(t.method_stats[m][7][0], 1)
-    )
+    bo7 = {m: stats[7] for m, stats in t.method_stats.items()}
+    methods_sorted = sorted(bo7, key=lambda m: -bo7[m].hits / max(bo7[m].total, 1))
     for method in methods_sorted:
         stats = t.method_stats[method]
-        print(f"{method:<14} {stats[7][0]:>10}" + "".join(
-            f"  {100 * stats[bo][1] / max(stats[bo][0], 1):>7.1f}%" for bo in BEST_OFS))
+        print(f"{method:<14} {stats[7].total:>10}" + "".join(
+            f"  {stats[bo].pct():>7.1f}%" for bo in BEST_OFS))
     print()
 
     print("=== Bo-N vs Bo7 flip rate ===")
@@ -228,9 +224,9 @@ def report_head_to_head(t: Tally, methods: list[str]) -> None:
         cells = [f"{row:<14}"]
         for col in methods:
             first = min(row, col)
-            matches, wins_for_first = t.h2h.get((first, max(row, col)), (0, 0))
-            wins_for_row = wins_for_first if first == row else matches - wins_for_first
-            cells.append(rate_cell(matches, wins_for_row))
+            first_wins = t.h2h.get((first, max(row, col)), Rate())
+            row_wins = first_wins.hits if first == row else first_wins.total - first_wins.hits
+            cells.append(rate_cell(Rate(row_wins, first_wins.total)))
         print("".join(cells))
     print()
 

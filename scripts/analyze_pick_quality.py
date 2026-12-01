@@ -54,6 +54,7 @@ from pathlib import Path
 from statistics import mean, median
 
 from _lib.markdown import banner
+from _lib.rates import Rate
 from draft_corpus_common import (
     ColourResolver,
     Lane,
@@ -103,16 +104,15 @@ class QualityTally:
 
     def __init__(self, setup: Setup) -> None:
         self.setup = setup
-        self.best_hit: Counter = Counter()
-        self.best_total: Counter = Counter()
+        self.best: dict[str, Rate] = defaultdict(Rate)
         self.premiums: dict[str, list[float]] = defaultdict(list)
-        self.scored_slots = [0, 0]
+        self.scored_slots = Rate()
 
     def add_record(self, record, geometry) -> None:
         quality = self.setup.quality
         for booster in record.boosters:
-            self.scored_slots[1] += len(booster.picks)
-            self.scored_slots[0] += sum(card in quality for card in booster.picks)
+            self.scored_slots.add(sum(card in quality for card in booster.picks),
+                                  len(booster.picks))
         agents = self.setup.agents
         for index, seat in enumerate(record.seats):
             if agents is None or seat.agent in agents:
@@ -132,9 +132,7 @@ class QualityTally:
         got = decision.taken
         scored = [quality[c] for c in decision.legal if c in quality]
         if len(scored) >= 2:
-            self.best_total[agent] += 1
-            if quality[got] >= max(scored):
-                self.best_hit[agent] += 1
+            self.best[agent].add(quality[got] >= max(scored))
         if not lane.off(got):
             return
         on_lane = [quality[card] for card in decision.legal[1:]
@@ -145,8 +143,7 @@ class QualityTally:
     def row(self, agent: str) -> str:
         """One agent's line of the report."""
         values = self.premiums[agent]
-        total = self.best_total[agent]
-        rate = 100 * self.best_hit[agent] / total if total else 0
+        rate = self.best[agent].pct()
         if not values:
             return f"     {agent:<12} {rate:9.1f}% {0:8d} {'-':>11} {'-':>9} {'-':>9}"
         above = 100 * sum(1 for v in values if v > 0) / len(values)
@@ -161,14 +158,13 @@ def analyze(label: str, path: Path, setup: Setup) -> None:
     for record, geometry in read_records(path):
         tally.add_record(record, geometry)
 
-    slots = tally.scored_slots
-    coverage = 100 * slots[0] / slots[1] if slots[1] else 0
+    coverage = tally.scored_slots.pct()
     banner(f"{label}   ({coverage:.1f}% of drafted card slots carry a quality label)", width=96)
     print(
         f"     {'agent':<12} {'best-card':>10} {'n':>8} {'mean prem':>11} "
         f"{'median':>9} {'share>0':>9}"
     )
-    for agent in sorted(set(tally.best_total) | set(tally.premiums)):
+    for agent in sorted(set(tally.best) | set(tally.premiums)):
         print(tally.row(agent))
     print()
 

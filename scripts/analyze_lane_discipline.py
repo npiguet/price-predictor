@@ -58,6 +58,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
+from _lib.rates import Rate
 from draft_corpus_common import (
     ColourResolver,
     Decision,
@@ -151,14 +152,14 @@ class Walk:
         self.colours, self.scores, self.args = colours, scores, args
         self.seats: Counter = Counter()
         self.scope: dict = defaultdict(Counter)
-        self.gap: dict = defaultdict(lambda: [0, 0])        # (agent,pack,bucket)
+        self.gap: dict = defaultdict(Rate)                  # (agent,pack,bucket)
         self.breaks: Counter = Counter()                    # break on a worse card
-        self.break_conv: dict = defaultdict(lambda: [0, 0])  # (agent, worse/better)
+        self.break_conv: dict = defaultdict(Rate)           # (agent, worse/better)
         self.qual: dict = defaultdict(list)                 # (agent, chosen/forced)
-        self.best: dict = defaultdict(lambda: [0, 0])
+        self.best: dict = defaultdict(Rate)
         self.kind_n: Counter = Counter()
-        self.conv: dict = defaultdict(lambda: [0, 0])       # (agent, on/chosen/forced)
-        self.conv2: dict = defaultdict(lambda: [0, 0])      # two-colour decks only
+        self.conv: dict = defaultdict(Rate)                 # (agent, on/chosen/forced)
+        self.conv2: dict = defaultdict(Rate)                # two-colour decks only
         self.width: dict = defaultdict(list)
         self.by_forced: dict = defaultdict(lambda: defaultdict(list))
 
@@ -202,9 +203,7 @@ class Walk:
             return
         state.played_forced += in_deck
         if state.width == 2:
-            c = self.conv2[state.agent]
-            c[0] += in_deck
-            c[1] += 1
+            self.conv2[state.agent].add(in_deck)
 
     def _has_on_lane(self, cards, lane: Lane) -> bool:
         return any(lane.on(x) and x in self.scores for x in cards)
@@ -226,9 +225,7 @@ class Walk:
         a, decision = view.agent, view.decision
         gap = max(self.scores[x] for x in view.off) - max(self.scores[x] for x in view.on)
         b = next(k for k, (lo, hi, _) in enumerate(BUCKETS) if lo <= gap < hi)
-        cell = self.gap[(a, decision.pack, b)]
-        cell[0] += view.broke
-        cell[1] += 1
+        self.gap[(a, decision.pack, b)].add(view.broke)
         if view.broke:
             self._break_conversion(a, gap, view.in_deck)
 
@@ -240,9 +237,7 @@ class Walk:
             side = "better"
         else:
             return
-        c = self.break_conv[(a, side)]
-        c[0] += in_deck
-        c[1] += 1
+        self.break_conv[(a, side)].add(in_deck)
 
     def _classify(self, view: PickView) -> None:
         a, decision = view.agent, view.decision
@@ -252,9 +247,7 @@ class Walk:
             k = "chosen" if self._has_on_lane(decision.legal[1:], view.lane) else "forced"
             self._record_quality(view, k)
         self.kind_n[(a, k)] += 1
-        c = self.conv[(a, k)]
-        c[0] += view.in_deck
-        c[1] += 1
+        self.conv[(a, k)].add(view.in_deck)
 
     def _record_quality(self, view: PickView, k: str) -> None:
         card = view.decision.taken
@@ -264,13 +257,11 @@ class Walk:
         self.qual[(a, k)].append(self.scores[card])
         scored = [self.scores[x] for x in view.scored_legal]
         if len(scored) >= 2:
-            bc = self.best[(a, k)]
-            bc[0] += self.scores[card] >= max(scored)
-            bc[1] += 1
+            self.best[(a, k)].add(self.scores[card] >= max(scored))
 
 
-def pct(cell) -> str:
-    return f"{100 * cell[0] / cell[1]:.1f} %" if cell[1] else "-"
+def pct(rate: Rate) -> str:
+    return rate.percent(sign=" %")
 
 
 def report_scope(w, agents: tuple[str, ...]) -> None:
@@ -287,10 +278,10 @@ def report_scope(w, agents: tuple[str, ...]) -> None:
 
 def _leave_row(w, a: str, pack: int) -> str:
     cells = "".join(f"{pct(w.gap[(a, pack, k)]):>13}" for k in range(len(BUCKETS)))
-    good = [sum(w.gap[(a, pack, k)][j] for k in (3, 4)) for j in (0, 1)]
-    bad = [sum(w.gap[(a, pack, k)][j] for k in (0, 1)) for j in (0, 1)]
-    ratio = ((good[0] / good[1]) / (bad[0] / bad[1])
-             if good[1] and bad[1] and bad[0] else float("nan"))
+    good = w.gap[(a, pack, 3)] + w.gap[(a, pack, 4)]
+    bad = w.gap[(a, pack, 0)] + w.gap[(a, pack, 1)]
+    ratio = ((good.hits / good.total) / (bad.hits / bad.total)
+             if good.total and bad.total and bad.hits else float("nan"))
     return f"{a + ', pack ' + str(pack):<22}{cells}{ratio:>8.1f}x"
 
 

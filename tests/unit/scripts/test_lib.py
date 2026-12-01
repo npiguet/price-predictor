@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from _lib import corpora, csvio, generated_module, jsonio, markdown, probe_run, stats
+from _lib.rates import Rate
 
 
 class TestOlsCluster:
@@ -405,3 +406,34 @@ class TestMatchWithoutReplacement:
                                                np.array([1.0, 3.0, 1.0]))]
         assert new == _old_r2c_matching(feats[val_idx], val_idx, feats[train_pool], train_pool)
         assert len(new) == len(train_pool)
+
+
+# The percentages the draft analysers formatted by hand before ``Rate`` (Q52).
+_COUNTS = [(h, n) for n in (0, 1, 3, 7, 40, 999) for h in range(0, n + 1, max(1, n // 6))]
+
+
+class TestRate:
+    def test_add_counts_a_hit_or_a_miss_and_batches(self):
+        r = Rate()
+        r.add(True)
+        r.add(False)
+        r.add(3, 5)
+        assert (r.hits, r.total) == (4, 7) and isinstance(r.hits, int)
+        assert Rate(1, 2) + Rate(3, 4) == Rate(4, 6)
+
+    @pytest.mark.parametrize(("hits", "total"), _COUNTS)
+    def test_it_formats_as_each_analyser_did(self, hits, total):
+        r = Rate(hits, total)
+        # analyze_lane_discipline.pct
+        assert r.percent(sign=" %") == (f"{100 * hits / total:.1f} %" if total else "-")
+        # analyze_draft_lanes._pct and its off-lane cells
+        assert r.percent("5.1f", missing="    -") == (
+            f"{100 * hits / total:5.1f}%" if total else "    -")
+        assert r.percent("4.1f", missing="   - ") == (
+            f"{100 * hits / total:4.1f}%" if total else "   - ")
+        # analyze_winrates.rate_cell's rate, and its best-of table
+        if total:
+            assert r.percent(">6.1f") == f"{100 * hits / total:>6.1f}%"
+        assert f"{r.pct():>7.1f}" == f"{100 * hits / max(total, 1):>7.1f}"
+        # analyze_pick_quality: 0 before any trial
+        assert f"{r.pct():9.1f}" == f"{(100 * hits / total if total else 0):9.1f}"
