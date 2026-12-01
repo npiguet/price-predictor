@@ -5,7 +5,8 @@ Two measurements, one associational and one causal, written to
 
 Associational: regress the T2 swap-in card values (``t2_card_values.csv``) on
 the label axes jointly — standardized coefficients and unique R² per axis.
-Winnability is the mean of ``score_play`` and ``score_draw`` (r = 0.83).
+Winnability is the mean of ``score_play`` and ``score_draw``; their Pearson
+correlation over the regressed cards is reported as ``play_draw_r``.
 
 Causal: for each label axis, the step is the average text-space displacement
 that accompanies a one-standard-deviation increase of the label — the
@@ -31,7 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _lib import corpora
 from _lib.jsonio import write_json
 from _lib.probe_run import add_out_dir_argument, run_probe
-from _lib.stats import Summary, ols
+from _lib.stats import Summary, ols, pearson
 from scorer_probes import probe_lib as pl
 
 N_DECKS = 300
@@ -51,6 +52,12 @@ def winnability(score_play, score_draw):
     return (score_play + score_draw) / 2
 
 
+def play_draw_r(cards: pd.DataFrame) -> float:
+    """Pearson r of the play and draw win-rate labels over ``cards``: how much
+    averaging them into winnability loses."""
+    return pearson(cards.shrunk_score_play.values, cards.shrunk_score_draw.values)
+
+
 def assoc_regression(card_values: Path):
     df = pd.read_csv(card_values)
     d = df.dropna(subset=LABELS + ["v_swap"]).copy()
@@ -66,7 +73,8 @@ def assoc_regression(card_values: Path):
     uniq = {nm: float(full.r2 - fit([j for j in range(len(names)) if j != i]).r2)
             for i, nm in enumerate(names)}
     out = {"n_cards": int(len(d)), "r2": float(full.r2),
-           "beta": dict(zip(names, map(float, full.beta[1:]))), "unique_r2": uniq}
+           "beta": dict(zip(names, map(float, full.beta[1:]))), "unique_r2": uniq,
+           "play_draw_r": play_draw_r(d)}
     print("associational:", json.dumps(out, indent=1))
     return out
 

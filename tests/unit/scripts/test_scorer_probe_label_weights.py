@@ -7,6 +7,7 @@ import math
 from types import SimpleNamespace
 
 import numpy as np
+import pandas as pd
 from scorer_probes import t5c_label_weights as t5c
 
 
@@ -35,3 +36,9 @@ def test_sensitivity_reports_the_mean_se_and_count():
     assert row == {"mean_dscore_per_sd": 2.0, "se": 1.0, "n_decks": 2, "probe_r2": 0.4}
     empty = t5c.sensitivity(np.array([]), None)
     assert math.isnan(empty["mean_dscore_per_sd"]) and empty["n_decks"] == 0
+
+
+def test_play_draw_r_is_the_pearson_correlation_of_the_two_labels():
+    cards = pd.DataFrame({"shrunk_score_play": [0.1, 0.2, 0.3, 0.4],
+                          "shrunk_score_draw": [0.4, 0.3, 0.2, 0.1]})
+    assert math.isclose(t5c.play_draw_r(cards), -1.0)
