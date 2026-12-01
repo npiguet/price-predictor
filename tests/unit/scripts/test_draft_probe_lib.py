@@ -182,8 +182,8 @@ def test_the_opening_boosters_are_read_once_per_distinct_pack(tmp_path):
 
 
 def _pack(*names: str) -> pl.PickSample:
-    return pl.PickSample("d0", 0, "gen4", "TST", _state(range(len(names)), [TYPE_PACK] * len(names)),
-                         list(names), names[0])
+    state = _state(range(len(names)), [TYPE_PACK] * len(names))
+    return pl.PickSample("d0", 0, "gen4", "TST", state, list(names), names[0])
 
 
 def test_a_card_scalar_is_its_mean_centred_logit_over_the_packs_it_appears_in():

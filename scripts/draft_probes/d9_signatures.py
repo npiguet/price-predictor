@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -51,6 +52,7 @@ from draft_corpus_common import ColourResolver
 from draft_probes import probe_lib as dpl
 from draft_probes.probe_lib import (
     CardTable,
+    PickSample,
     argmaxes,
     card_scalars,
     centred,
@@ -63,20 +65,38 @@ from draft_probes.probe_lib import (
 
 from draft.domain.draft_state import TYPE_POOL, TYPE_TAKEN
 
-# subject -> (its agent, yardstick margin over gen-1, cumulative learner picks).
+
+@dataclass(frozen=True)
+class Subject:
+    """One checkpoint d9 reads: the agent flag naming it, its yardstick margin
+    over gen-1, and the cumulative learner picks that produced it."""
+
+    agent: str
+    margin: float
+    picks: int
+
+
 # Margins and per-generation pick counts are from
 # experiments/2026-08-09-draft-agent-gen4-online-grpo.md; gen-3's ~110k picks are
 # the shared warm start every gen-4 candidate inherits.
 SUBJECTS = {
-    "gen1": ("gen1", 0.000, 0),
-    "gen3": ("gen3", 0.824, 110_000),
-    "t3all": ("t3all", 1.152, 185_000),
-    "t3learner": ("t3learner", 1.276, 200_000),
-    "t2nodecay": ("gen4b", 1.328, 205_000),
-    "t2decay": ("gen4", 1.380, 515_000),
+    "gen1": Subject("gen1", 0.000, 0),
+    "gen3": Subject("gen3", 0.824, 110_000),
+    "t3all": Subject("t3all", 1.152, 185_000),
+    "t3learner": Subject("t3learner", 1.276, 200_000),
+    "t2nodecay": Subject("gen4b", 1.328, 205_000),
+    "t2decay": Subject("gen4", 1.380, 515_000),
 }
 AGENTS = ("gen1", "gen3", "t3all", "t3learner", "gen4b", "gen4")
+# The pair that breaks the tie between the two axes: level on the yardstick,
+# about 2.5x apart in training length.
+SHORT, LONG = "t2nodecay", "t2decay"
 WG, UR = frozenset("WG"), frozenset("UR")
+# The metrics computed on every checkpoint, in report order.
+METRICS = ("p1p1_sd", "colour_lean", "rho_human", "rho_vswap",
+           "context_free", "pool_flip", "taken_flip")
+# What this script writes into --out-dir.
+OUTPUT = "d9_signatures.json"
 
 
 def pair_cell(value: float | None, width: int) -> str:
@@ -100,8 +120,21 @@ def main() -> int | None:
     return run_probe(args, lambda: run(args), __file__)
 
 
-def run(args: argparse.Namespace) -> None:
-    table = CardTable(args.cards_path)
+@dataclass(frozen=True)
+class Inputs:
+    """What every checkpoint is measured on: the opening boosters, the full
+    gen-4 states, the corpus-mean card row, and the two graders."""
+
+    p1p1: list[PickSample]
+    states: list[PickSample]
+    mean_row: int
+    colours: ColourResolver
+    human: dict[str, float]
+    vswap: dict[str, float]
+    min_appearances: int
+
+
+def read_inputs(args: argparse.Namespace, table: CardTable) -> Inputs:
     colours = ColourResolver(args.cards_path)
     # Forge's draft rank is "lower is picked earlier", so flip it to make every
     # grader point the same way.
@@ -115,88 +148,132 @@ def run(args: argparse.Namespace) -> None:
     print(f"{len(p1p1)} opening boosters, {len(states)} full states")
 
     mean_row = table.add_vector(table.matrix().mean(0), "<corpus-mean>")
+    return Inputs(p1p1, states, mean_row, colours, human, vswap, args.min_appearances)
+
+
+def colour_lean(scalar: dict[str, float], colours: ColourResolver) -> float:
+    """Mean scalar of the white/green cards minus that of the blue/red ones."""
+    lean_wg = [v for k, v in scalar.items() if colours(k) and colours(k) <= WG]
+    lean_ur = [v for k, v in scalar.items() if colours(k) and colours(k) <= UR]
+    return float(np.mean(lean_wg) - np.mean(lean_ur))
+
+
+def rho(scalar: dict[str, float], grader: dict[str, float]) -> float:
+    """Spearman of the scalar against a grader over the cards both cover."""
+    common = [k for k in scalar if k in grader]
+    return spearman(np.array([scalar[k] for k in common]),
+                    np.array([grader[k] for k in common]))
+
+
+def context_free(states: list[PickSample], scalar: dict[str, float], base_arg) -> float:
+    """How often the context-free ranking already decides the real pick, over
+    the picks that are a choice at all."""
+    agree = static_agreement(states, scalar, base_arg)
+    decided = agree[np.isfinite(agree) & (np.array([len(s.pack_names) for s in states]) >= 2)]
+    return float(decided.mean()) if decided.size else float("nan")
+
+
+def flip_rate(runner, states: list[PickSample], intervention, base_arg) -> float:
+    """Share of the states whose argmax pick the intervention changes."""
+    alt = runner.logits(states, intervention)
+    return float(np.mean([int(np.argmax(a) != b) for a, b in zip(alt, base_arg)]))
+
+
+def checkpoint_row(name: str, runner, inputs: Inputs) -> dict:
+    """Every metric of one checkpoint, with its two axes."""
+    subject = SUBJECTS[name]
+    # Context-free card scalar: centre each booster, then average per card.
+    scalar, appear = card_scalars(inputs.p1p1, centred(runner.logits(inputs.p1p1)))
+    scalar = {k: v for k, v in scalar.items() if appear[k] >= inputs.min_appearances}
+    base_arg = argmaxes(runner.logits(inputs.states))
+    return {
+        "model": name, "margin": subject.margin, "picks": subject.picks,
+        "p1p1_sd": float(np.array(list(scalar.values())).std()),
+        "colour_lean": colour_lean(scalar, inputs.colours),
+        "rho_human": rho(scalar, inputs.human),
+        "rho_vswap": rho(scalar, inputs.vswap),
+        "context_free": context_free(inputs.states, scalar, base_arg),
+        "pool_flip": flip_rate(runner, inputs.states,
+                               mean_substitute(TYPE_POOL, mean_row=inputs.mean_row), base_arg),
+        "taken_flip": flip_rate(runner, inputs.states,
+                                mean_substitute(TYPE_TAKEN, mean_row=inputs.mean_row), base_arg),
+        "n_cards": len(scalar),
+    }
+
+
+@dataclass(frozen=True)
+class Axes:
+    """The two known axes over the checkpoints that ran: yardstick margin and
+    log10 of the cumulative learner picks."""
+
+    margin: np.ndarray
+    log_picks: np.ndarray
+
+    @classmethod
+    def of(cls, rows: list[dict]) -> Axes:
+        return cls(np.array([r["margin"] for r in rows]),
+                   np.log10(np.array([r["picks"] for r in rows], dtype=float) + 1.0))
+
+    def correlation(self) -> float:
+        return float(np.corrcoef(self.margin, self.log_picks)[0, 1])
+
+
+def _pair_gap(by_name: dict[str, dict], metric: str) -> float:
+    """The long minus the short t2 run on ``metric``; NaN when either was skipped."""
+    if SHORT in by_name and LONG in by_name:
+        return by_name[LONG][metric] - by_name[SHORT][metric]
+    return float("nan")
+
+
+def metric_summary(metric: str, rows: list[dict], axes: Axes) -> dict:
+    """One metric read against both axes, and the t2 pair's gap over its range."""
+    v = np.array([r[metric] for r in rows])
+    spread = float(v.max() - v.min())
+    by_name = {r["model"]: r for r in rows}
+    pair = _pair_gap(by_name, metric)
+    return {
+        "metric": metric,
+        "r_margin": float(np.corrcoef(v, axes.margin)[0, 1]),
+        "r_picks": float(np.corrcoef(v, axes.log_picks)[0, 1]),
+        SHORT: by_name.get(SHORT, {}).get(metric),
+        LONG: by_name.get(LONG, {}).get(metric),
+        "pair_gap_over_range": pair / spread if spread > 0 else float("nan"),
+    }
+
+
+def print_summary(summary: list[dict], n_checkpoints: int, axes: Axes) -> None:
+    print("\n=== metric against each axis, over "
+          f"{n_checkpoints} checkpoints ===")
+    print(f"{'metric':>14s} {'r(strength)':>12s} {'r(training)':>12s} "
+          f"{SHORT:>10s} {LONG:>9s} {'gap/range':>10s}")
+    for rec in summary:
+        print(f"{rec['metric']:>14s} {rec['r_margin']:12.3f} {rec['r_picks']:12.3f} "
+              f"{pair_cell(rec[SHORT], 10)} {pair_cell(rec[LONG], 9)} "
+              f"{rec['pair_gap_over_range']:10.3f}")
+    print(f"\nThe two axes correlate at "
+          f"{axes.correlation():.3f} over these checkpoints, "
+          "so only the last column identifies anything on its own.")
+
+
+def run(args: argparse.Namespace) -> None:
+    table = CardTable(args.cards_path)
+    inputs = read_inputs(args, table)
 
     rows = []
     paths = dpl.agents(args, AGENTS)
-    checkpoints = {name: paths[agent] for name, (agent, _, _) in SUBJECTS.items()}
+    checkpoints = {name: paths[subject.agent] for name, subject in SUBJECTS.items()}
     for name, runner in iter_runners(table, args.batch, checkpoints):
-        _, margin, picks = SUBJECTS[name]
-        # Context-free card scalar: centre each booster, then average per card.
-        scalar, appear = card_scalars(p1p1, centred(runner.logits(p1p1)))
-        scalar = {k: v for k, v in scalar.items() if appear[k] >= args.min_appearances}
-
-        vals = np.array(list(scalar.values()))
-        lean_wg = [v for k, v in scalar.items() if colours(k) and colours(k) <= WG]
-        lean_ur = [v for k, v in scalar.items() if colours(k) and colours(k) <= UR]
-
-        common_h = [k for k in scalar if k in human]
-        common_v = [k for k in scalar if k in vswap]
-
-        # How often the context-free ranking already decides the real pick,
-        # over the picks that are a choice at all.
-        base = runner.logits(states)
-        base_arg = argmaxes(base)
-        agree = static_agreement(states, scalar, base_arg)
-        decided = agree[np.isfinite(agree) & (np.array([len(s.pack_names) for s in states]) >= 2)]
-
-        def flip(interv) -> float:
-            alt = runner.logits(states, interv)
-            return float(np.mean([int(np.argmax(a) != b)
-                                  for a, b in zip(alt, base_arg)]))
-
-        rows.append({
-            "model": name, "margin": margin, "picks": picks,
-            "p1p1_sd": float(vals.std()),
-            "colour_lean": float(np.mean(lean_wg) - np.mean(lean_ur)),
-            "rho_human": spearman(np.array([scalar[k] for k in common_h]),
-                                  np.array([human[k] for k in common_h])),
-            "rho_vswap": spearman(np.array([scalar[k] for k in common_v]),
-                                  np.array([vswap[k] for k in common_v])),
-            "context_free": float(decided.mean()) if decided.size else float("nan"),
-            "pool_flip": flip(mean_substitute(TYPE_POOL, mean_row=mean_row)),
-            "taken_flip": flip(mean_substitute(TYPE_TAKEN, mean_row=mean_row)),
-            "n_cards": len(scalar),
-        })
+        rows.append(checkpoint_row(name, runner, inputs))
         print(f"  {name}: {rows[-1]}")
 
-    metrics = ["p1p1_sd", "colour_lean", "rho_human", "rho_vswap",
-               "context_free", "pool_flip", "taken_flip"]
-    margin = np.array([r["margin"] for r in rows])
-    lpicks = np.log10(np.array([r["picks"] for r in rows], dtype=float) + 1.0)
+    axes = Axes.of(rows)
+    summary = [metric_summary(m, rows, axes) for m in METRICS]
+    print_summary(summary, len(rows), axes)
 
-    print("\n=== metric against each axis, over "
-          f"{len(rows)} checkpoints ===")
-    print(f"{'metric':>14s} {'r(strength)':>12s} {'r(training)':>12s} "
-          f"{'t2nodecay':>10s} {'t2decay':>9s} {'gap/range':>10s}")
-    summary = []
-    by_name = {r["model"]: r for r in rows}
-    for m in metrics:
-        v = np.array([r[m] for r in rows])
-        rng = float(v.max() - v.min())
-        pair = float("nan")
-        if "t2nodecay" in by_name and "t2decay" in by_name:
-            pair = by_name["t2decay"][m] - by_name["t2nodecay"][m]
-        rec = {
-            "metric": m,
-            "r_margin": float(np.corrcoef(v, margin)[0, 1]),
-            "r_picks": float(np.corrcoef(v, lpicks)[0, 1]),
-            "t2nodecay": by_name.get("t2nodecay", {}).get(m),
-            "t2decay": by_name.get("t2decay", {}).get(m),
-            "pair_gap_over_range": pair / rng if rng > 0 else float("nan"),
-        }
-        summary.append(rec)
-        print(f"{m:>14s} {rec['r_margin']:12.3f} {rec['r_picks']:12.3f} "
-              f"{pair_cell(rec['t2nodecay'], 10)} {pair_cell(rec['t2decay'], 9)} "
-              f"{rec['pair_gap_over_range']:10.3f}")
-
-    print(f"\nThe two axes correlate at "
-          f"{np.corrcoef(margin, lpicks)[0, 1]:.3f} over these checkpoints, "
-          "so only the last column identifies anything on its own.")
-
-    write_json(args.out_dir / "d9_signatures.json",
+    write_json(args.out_dir / OUTPUT,
                {"checkpoints": rows, "summary": summary,
-                "axis_correlation": float(np.corrcoef(margin, lpicks)[0, 1])})
-    print(f"wrote {args.out_dir / 'd9_signatures.json'}")
+                "axis_correlation": axes.correlation()})
+    print(f"wrote {args.out_dir / OUTPUT}")
 
 
 if __name__ == "__main__":
