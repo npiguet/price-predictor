@@ -34,7 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _lib.csvio import write_csv
 from _lib.markdown import banner
 from _lib.probe_run import add_out_dir_argument, run_probe
-from _lib.stats import mean_se
+from _lib.stats import Summary, mean_se
 from scorer_probes import probe_lib as pl
 from scorer_probes.probe_lib import (
     WUBRG,
@@ -485,10 +485,9 @@ def rung_table(rows: list[dict], rx_label: str) -> None:
           f"{'mean ' + rx_label:>28}")
     for k in rungs:
         sel = [r for r in rows if r["rung"] == k]
-        m, se, n = mean_se([r["delta"] for r in sel])
+        s = Summary.of([r["delta"] for r in sel])
         rx = float(np.mean([r["realized_x"] for r in sel]))
-        t = m / se if se and np.isfinite(se) and se > 0 else float("nan")
-        print(f"  {k:>5} {n:>5} {m:>+10.4f} {se:>9.4f} {t:>8.2f} {rx:>28.3f}")
+        print(f"  {k:>5} {s.n:>5} {s.mean:>+10.4f} {s.se:>9.4f} {s.t:>8.2f} {rx:>28.3f}")
 
 
 def by_realized(rows: list[dict], label: str, binw: float | None = None) -> None:
@@ -543,9 +542,9 @@ def report(all_rows: list[dict], attempted: dict, kept: dict) -> None:
                 pair = [abs(r["delta"]) - abs(ctrl[r["context_id"]])
                         for r in rows if r["rung"] == k and r["context_id"] in ctrl]
                 if pair:
-                    m, se, n = mean_se(pair)
-                    print(f"     |{lab}| - |control| paired: n={n:>4} {m:>+8.4f} "
-                          f"+/- {se:.4f}  t={m / se if se else float('nan'):+.2f}")
+                    s = Summary.of(pair)
+                    print(f"     |{lab}| - |control| paired: n={s.n:>4} {s.mean:>+8.4f} "
+                          f"+/- {s.se:.4f}  t={s.t:+.2f}")
         elif name == "E_splash":
             print("  -- marginal delta of the k-th splash card (paired within context)")
             per_ctx: dict[int, dict[int, float]] = {}
@@ -554,9 +553,9 @@ def report(all_rows: list[dict], attempted: dict, kept: dict) -> None:
             for k in (1, 2, 3):
                 marg = [d[k] - d[k - 1] for d in per_ctx.values() if k in d and k - 1 in d]
                 if marg:
-                    m, se, n = mean_se(marg)
-                    print(f"     card {k}: n={n:>4}  marginal={m:>+8.4f} +/- {se:.4f}  "
-                          f"t={m / se if se else float('nan'):+.2f}")
+                    s = Summary.of(marg)
+                    print(f"     card {k}: n={s.n:>4}  marginal={s.mean:>+8.4f} +/- {s.se:.4f}  "
+                          f"t={s.t:+.2f}")
             print("     [first card much worse than later ones => threshold;"
                   " roughly equal => linear]")
         elif name == "F_fixing":
@@ -564,9 +563,9 @@ def report(all_rows: list[dict], attempted: dict, kept: dict) -> None:
             for r in rows:
                 per_ctx.setdefault(r["context_id"], {})[r["rung"]] = r["score"]
             inter = [c[3] - c[2] - c[1] + c[0] for c in per_ctx.values() if len(c) == 4]
-            m, se, n = mean_se(inter)
-            print(f"  -- interaction (both - fixer - splash + base): n={n}  "
-                  f"{m:>+.4f} +/- {se:.4f}  t={m / se if se else float('nan'):+.2f}")
+            s = Summary.of(inter)
+            print(f"  -- interaction (both - fixer - splash + base): n={s.n}  "
+                  f"{s.mean:>+.4f} +/- {s.se:.4f}  t={s.t:+.2f}")
             print("     [>0 = the fixer land makes the splash less bad (they cooperate)]")
 
 

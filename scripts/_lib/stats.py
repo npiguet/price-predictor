@@ -85,6 +85,53 @@ def mean_se(values) -> tuple[float, float, int]:
     return float(a.mean()), se, int(a.size)
 
 
+@dataclass(frozen=True)
+class Summary:
+    """A one-sample mean with its standard error, count, and the t test of
+    "the mean is zero" (for paired differences: "no effect")."""
+
+    mean: float
+    se: float
+    n: int
+
+    @classmethod
+    def of(cls, values) -> Summary:
+        """The :func:`mean_se` of ``values``."""
+        return cls(*mean_se(values))
+
+    @property
+    def t(self) -> float:
+        """``mean / se``; NaN without a positive, finite SE."""
+        if self.se > 0 and np.isfinite(self.se):
+            return self.mean / self.se
+        return float("nan")
+
+    @property
+    def p(self) -> float:
+        """The two-sided p-value of :attr:`t` on ``n - 1`` degrees of freedom."""
+        t = self.t
+        if self.n > 1 and np.isfinite(t):
+            return float(2 * _scipy_stats.t.sf(abs(t), self.n - 1))
+        return float("nan")
+
+    def as_dict(self) -> dict:
+        return {"mean": self.mean, "se": self.se, "n": self.n, "t": self.t, "p": self.p}
+
+
+def pearson_n(x, y, min_n: int = 3) -> tuple[float, int]:
+    """:func:`pearson` and the number of rows finite in both, which it ran on."""
+    x, y = finite_pair(x, y)
+    return pearson(x, y, min_n), len(x)
+
+
+def spearman_brown(r_half: float) -> float:
+    """Spearman-Brown: the reliability of a full-length measure from the
+    correlation ``r_half`` of its two halves, ``2r / (1 + r)``."""
+    if not np.isfinite(r_half) or 1.0 + r_half == 0.0:
+        return float("nan")
+    return 2.0 * r_half / (1.0 + r_half)
+
+
 def wcorr(x, y, w=None) -> float:
     """Weighted Pearson correlation over the rows finite in ``x``, ``y`` and ``w``."""
     x = np.asarray(x, dtype=float)
@@ -99,6 +146,28 @@ def wcorr(x, y, w=None) -> float:
     cxx = np.average((x - mx) ** 2, weights=w)
     cyy = np.average((y - my) ** 2, weights=w)
     return float(cxy / np.sqrt(cxx * cyy)) if cxx > 0 and cyy > 0 else float("nan")
+
+
+def weighted_mean(x, w) -> float:
+    """The ``w``-weighted mean over the rows finite in ``x`` and ``w``; NaN with none."""
+    x = np.asarray(x, dtype=float)
+    w = np.asarray(w, dtype=float)
+    ok = np.isfinite(x) & np.isfinite(w)
+    if not ok.any():
+        return np.nan
+    return float(np.average(x[ok], weights=w[ok]))
+
+
+def weighted_var(v: np.ndarray, w: np.ndarray) -> float:
+    """The ``w``-weighted variance of ``v`` about its weighted mean (no
+    small-sample correction)."""
+    return float(np.average((v - np.average(v, weights=w)) ** 2, weights=w))
+
+
+def weighted_rms(x: np.ndarray, w: np.ndarray) -> float:
+    """The ``w``-weighted root mean square of ``x`` (of residuals: their weighted SD
+    about zero)."""
+    return float(np.sqrt(np.average(x ** 2, weights=w)))
 
 
 @dataclass(frozen=True)
@@ -152,6 +221,57 @@ def ols(X, y) -> LinearFit:
     cov = float(resid @ resid) / (len(y) - rank) * np.linalg.pinv(X.T @ X)
     return LinearFit(beta, np.sqrt(np.abs(np.diag(cov))),
                      1.0 - float(resid.var() / y.var()), len(y), int(rank))
+
+
+def sigmoid(z: np.ndarray) -> np.ndarray:
+    """The logistic function, its argument clipped to [-60, 60] against overflow."""
+    return 1.0 / (1.0 + np.exp(-np.clip(z, -60, 60)))
+
+
+def logistic_irls(X: np.ndarray, y: np.ndarray, lam: float = 1e-3,
+                  iters: int = 60) -> np.ndarray:
+    """Ridge-penalized logistic regression by Newton/IRLS.
+
+    ``X`` must already carry an intercept column at index 0; the intercept is
+    left unpenalized. Penalty is ``0.5 * lam * ||w[1:]||^2`` on the summed
+    negative log-likelihood. Kept over sklearn's ``LogisticRegression(C=1/lam)``,
+    the same objective, because a linearly separable fit (t7's deck fingerprint)
+    has its optimum at very large weights, which Newton steps reach and lbfgs's
+    default tolerance stops short of, moving the reported coefficients.
+    """
+    n, d = X.shape
+    w = np.zeros(d)
+    pen = np.full(d, lam)
+    pen[0] = 0.0
+    for _ in range(iters):
+        p = sigmoid(X @ w)
+        g = X.T @ (y - p) - pen * w
+        wgt = np.clip(p * (1 - p), 1e-9, None)
+        H = X.T @ (X * wgt[:, None]) + np.diag(pen) + 1e-9 * np.eye(d)
+        step = np.linalg.solve(H, g)
+        w = w + step
+        if np.max(np.abs(step)) < 1e-10:
+            break
+    return w
+
+
+def match_without_replacement(queries, pool, weights=None) -> list[tuple[int, int, float]]:
+    """Greedy nearest-neighbour matching on (``weights``-scaled) L1 distance.
+
+    Each row of ``queries`` in turn takes the closest row of ``pool`` not yet
+    taken, ties in ``np.argsort``'s order; once the pool is spent, the rest
+    match nothing. Returns ``(query row, pool row, distance)`` per match.
+    """
+    taken: set[int] = set()
+    matches = []
+    for qi, query in enumerate(queries):
+        gap = np.abs(pool - query)
+        d = (gap if weights is None else gap * weights).sum(axis=1)
+        j = next((int(j) for j in np.argsort(d) if int(j) not in taken), None)
+        if j is not None:
+            taken.add(j)
+            matches.append((qi, j, float(d[j])))
+    return matches
 
 
 def participation_ratio(eigenvalues) -> float:

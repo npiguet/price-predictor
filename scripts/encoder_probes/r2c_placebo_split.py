@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
+from _lib.stats import match_without_replacement  # noqa: E402
 
 N_PAIRS = 500
 SEED = 31337
@@ -59,18 +60,11 @@ def run(args: argparse.Namespace) -> None:
         join["n_ability_lines"].to_numpy(float)[train_pool],
         join["n_lines"].to_numpy(float)[train_pool],
     ])
-    used, pairs = set(), []
-    for vi in val_idx:
-        f = np.array([np.log1p(float(join["n_in_deck"].iloc[vi])),
-                      float(join["n_ability_lines"].iloc[vi]),
-                      float(join["n_lines"].iloc[vi])])
-        d = (np.abs(tp_feat - f) * np.array([1.0, 3.0, 1.0])).sum(axis=1)
-        for k in np.argsort(d):
-            ti = int(train_pool[k])
-            if ti not in used:
-                used.add(ti)
-                pairs.append((int(vi), ti, float(d[k])))
-                break
+    vp_feat = np.array([[np.log1p(float(join["n_in_deck"].iloc[vi])),
+                         float(join["n_ability_lines"].iloc[vi]),
+                         float(join["n_lines"].iloc[vi])] for vi in val_idx])
+    pairs = [(int(val_idx[q]), int(train_pool[k]), d) for q, k, d in
+             match_without_replacement(vp_feat, tp_feat, np.array([1.0, 3.0, 1.0]))]
     print(f"matched {len(pairs)} pairs", flush=True)
 
     freq = pl.subtype_frequencies(paths.cards_path, paths.subtype_cache)

@@ -37,7 +37,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from _lib.stats import pearson
+from _lib.stats import pearson, spearman_brown
 
 from sealed.application.encoder_counters import _aggregate
 from sealed.application.encoder_heads import (
@@ -48,12 +48,6 @@ from sealed.application.encoder_heads import (
 from sealed.application.encoder_labels import _build_label_map
 from sealed.infrastructure.cards_played_reader import CardsPlayedRow, iter_rows
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
-
-
-def _spearman_brown(r_half: float) -> float:
-    if not np.isfinite(r_half) or 1.0 + r_half == 0.0:
-        return float("nan")
-    return 2.0 * r_half / (1.0 + r_half)
 
 
 def _labels_for(
@@ -133,7 +127,7 @@ def main() -> int:
             print()
         xs, ys = _paired_values(common, labels_a, labels_b, h)
         r = pearson(xs, ys, min_n=2)
-        rf = _spearman_brown(r)
+        rf = spearman_brown(r)
         r_s = f"{r:+.3f}" if np.isfinite(r) else "--"
         rf_s = f"{rf:+.3f}" if np.isfinite(rf) else "--"
         print(f"{name:<16}{len(xs):>10}{r_s:>10}{rf_s:>14}")

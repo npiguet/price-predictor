@@ -11,7 +11,14 @@ import probe_lib as pl
 import s_common as S
 from _lib.jsonio import write_json
 from _lib.probe_run import run_probe
-from _lib.stats import CrossFit, oof_predict, pearson_fisher_se, wcorr, wls
+from _lib.stats import (
+    CrossFit,
+    oof_predict,
+    pearson_fisher_se,
+    wcorr,
+    weighted_rms,
+    wls,
+)
 from sklearn.linear_model import LinearRegression
 
 OTHER_HEADS = ("score_play", "score_draw", "played_rate", "played_rate@logit")
@@ -95,7 +102,7 @@ def incremental_validity(fr: S.ProbeFrame, cast: pl.Label, sel: np.ndarray,
     for name, cols in (("without cast head", core), ("with cast head", core + [p["cast_lift"]])):
         X = design(cols)
         beta = wls(X, y, w).beta
-        out[f"c_resid_sd_{name}"] = float(np.sqrt(np.average((y - X @ beta) ** 2, weights=w)))
+        out[f"c_resid_sd_{name}"] = weighted_rms(y - X @ beta, w)
 
     # the mirror question: is the *predicted* cast_lift a re-encoding?
     yp = np.asarray(p["cast_lift"], float)[sel]

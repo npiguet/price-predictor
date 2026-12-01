@@ -271,3 +271,137 @@ def test_a_generated_module_is_its_docstring_then_each_tuple_with_its_comments()
         "", "B: tuple[str, ...] = (", '    "z",  # why', ")",
     ]
     assert text.endswith(")\n")
+
+
+# The arithmetic the scripts carried before it moved into ``_lib.stats`` (Q10),
+# kept here so each helper is checked against it with ``==``.
+
+def _old_t4_summarize(xs) -> dict:
+    from scipy import stats as scipy_stats
+
+    m, se, n = stats.mean_se(xs)
+    t = m / se if se and np.isfinite(se) and se > 0 else float("nan")
+    p = float(2 * scipy_stats.t.sf(abs(t), n - 1)) if n > 1 and np.isfinite(t) else float("nan")
+    return {"mean": m, "se": se, "n": n, "t": t, "p": p}
+
+
+def _same(a, b) -> bool:
+    """Equal, NaN equal to NaN."""
+    return a == b or (a != a and b != b)
+
+
+def _samples():
+    rng = np.random.default_rng(7)
+    yield from ([], [1.5], [2.0, 2.0, 2.0], [0.1, np.nan, None, 0.4],
+                [-1e-3, 2e-3], list(rng.normal(size=40)), list(rng.normal(0.3, 2, size=7)))
+
+
+class TestSummary:
+    @pytest.mark.parametrize("values", list(_samples()))
+    def test_it_is_t4s_summarize(self, values):
+        new, old = stats.Summary.of(values).as_dict(), _old_t4_summarize(values)
+        assert list(new) == list(old)
+        assert all(_same(new[k], old[k]) for k in old)
+
+    @pytest.mark.parametrize("values", list(_samples()))
+    def test_its_t_is_t3s_hand_written_ratio(self, values):
+        m, se, _ = stats.mean_se(values)
+        assert _same(stats.Summary.of(values).t, m / se if se else float("nan"))
+
+
+def test_pearson_n_is_t2_analyzes_pair():
+    rng = np.random.default_rng(3)
+    x, y = rng.normal(size=60), rng.normal(size=60)
+    x[[3, 9]] = np.nan
+    y[20] = np.inf
+    assert stats.pearson_n(x, y) == (stats.pearson(x, y), len(stats.finite_pair(x, y)[0]))
+    assert stats.pearson_n(x, y)[1] == 57
+
+
+def test_spearman_brown_is_both_old_copies():
+    for r in np.random.default_rng(5).uniform(-0.99, 1, size=50):
+        r = float(r)
+        assert stats.spearman_brown(r) == 2 * r / (1 + r) == 2.0 * r / (1.0 + r)
+    assert np.isnan(stats.spearman_brown(-1.0)) and np.isnan(stats.spearman_brown(np.nan))
+
+
+class TestWeighted:
+    rng = np.random.default_rng(11)
+    x = rng.normal(size=200)
+    w = rng.uniform(0.1, 3.0, size=200)
+
+    def test_weighted_mean_is_l_analyzes_wmean(self):
+        x, w = self.x.copy(), self.w.copy()
+        x[5], w[7] = np.nan, np.inf
+        ok = np.isfinite(x) & np.isfinite(w)
+        assert stats.weighted_mean(x, w) == float(np.average(x[ok], weights=w[ok]))
+        assert np.isnan(stats.weighted_mean([np.nan], [1.0]))
+
+    def test_weighted_var_is_s_r18s(self):
+        old = float(np.average((self.x - np.average(self.x, weights=self.w)) ** 2,
+                               weights=self.w))
+        assert stats.weighted_var(self.x, self.w) == old
+
+    def test_weighted_rms_is_the_inline_root_mean_square(self):
+        assert stats.weighted_rms(self.x, self.w) == float(
+            np.sqrt(np.average(self.x ** 2, weights=self.w)))
+
+
+def test_logistic_irls_recovers_the_link_it_was_drawn_from():
+    rng = np.random.default_rng(2)
+    z = rng.normal(size=4000)
+    y = (rng.uniform(size=4000) < stats.sigmoid(0.5 + 1.5 * z)).astype(float)
+    a, b = stats.logistic_irls(np.column_stack([np.ones_like(z), z]), y, lam=1e-6)
+    assert a == pytest.approx(0.5, abs=0.15) and b == pytest.approx(1.5, abs=0.15)
+
+
+def _old_r1b_matching(stats_rows, multi_s, pool_idx, pool_feats):
+    used, matched = set(), []
+    for i in multi_s:
+        f = stats_rows[i]
+        if not np.isfinite(f).all():
+            continue
+        d = np.abs(pool_feats - f).sum(axis=1)
+        for j in np.argsort(d):
+            if int(pool_idx[j]) not in used:
+                used.add(int(pool_idx[j]))
+                matched.append((i, int(pool_idx[j]), float(d[j])))
+                break
+    return matched
+
+
+def _old_r2c_matching(val_feats, val_idx, tp_feat, train_pool):
+    used, pairs = set(), []
+    for vi, f in zip(val_idx, val_feats):
+        d = (np.abs(tp_feat - f) * np.array([1.0, 3.0, 1.0])).sum(axis=1)
+        for k in np.argsort(d):
+            ti = int(train_pool[k])
+            if ti not in used:
+                used.add(ti)
+                pairs.append((int(vi), ti, float(d[k])))
+                break
+    return pairs
+
+
+class TestMatchWithoutReplacement:
+    def test_it_is_r1bs_matching(self):
+        rng = np.random.default_rng(4)
+        rows = rng.integers(0, 4, size=(80, 3)).astype(float)   # many ties
+        rows[[5, 17], 1] = np.nan
+        multi_s = [1, 5, 9, 17, 30, 31, 32, 40]
+        pool_idx = np.array([i for i in range(41, 80) if i % 3])
+        queries = [i for i in multi_s if np.isfinite(rows[i]).all()]
+        new = [(queries[q], int(pool_idx[j]), d) for q, j, d in
+               stats.match_without_replacement(rows[queries], rows[pool_idx])]
+        assert new == _old_r1b_matching(rows, multi_s, pool_idx, rows[pool_idx])
+
+    def test_it_is_r2cs_matching_until_the_pool_runs_out(self):
+        rng = np.random.default_rng(6)
+        feats = np.column_stack([np.log1p(rng.integers(0, 50, size=30).astype(float)),
+                                 rng.integers(2, 5, size=30), rng.integers(3, 9, size=30)])
+        val_idx, train_pool = np.arange(0, 18), np.arange(18, 30)
+        new = [(int(val_idx[q]), int(train_pool[k]), d) for q, k, d in
+               stats.match_without_replacement(feats[val_idx], feats[train_pool],
+                                               np.array([1.0, 3.0, 1.0]))]
+        assert new == _old_r2c_matching(feats[val_idx], val_idx, feats[train_pool], train_pool)
+        assert len(new) == len(train_pool)

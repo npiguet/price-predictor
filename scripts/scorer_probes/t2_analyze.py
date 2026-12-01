@@ -37,14 +37,6 @@ def fmt(v, nd=4):
     return f"{f:+.{nd}f}" if abs(f) < 1e6 else f"{f:.3g}"
 
 
-def pearson(x, y):
-    return stats.pearson(x, y), len(stats.finite_pair(x, y)[0])
-
-
-def spearman(x, y):
-    return stats.spearman(x, y), len(stats.finite_pair(x, y)[0])
-
-
 def ols_standardized(X, y, names):
     """OLS on z-scored X and y. Returns dict with betas, t-stats, R^2."""
     X = np.asarray(X, dtype=float)
@@ -175,8 +167,8 @@ CORR_VARS = [
 def section_correlations(df):
     print("\n## 1. Correlations of the two marginal-value measures\n")
     both = df[df["v_loo_rel"].notna()]
-    r, n = pearson(both["v_swap"], both["v_loo_rel"])
-    rho, _ = spearman(both["v_swap"], both["v_loo_rel"])
+    r, n = stats.pearson_n(both["v_swap"], both["v_loo_rel"])
+    rho = stats.spearman(both["v_swap"], both["v_loo_rel"])
     print(f"Agreement between the measures: pearson r = {fmt(r)}, "
           f"spearman rho = {fmt(rho)} (n = {n}).\n")
 
@@ -187,8 +179,8 @@ def section_correlations(df):
         sub = df[df["is_creature"] > 0.5] if col == "pt_per_mv" else df
         cells = [label]
         for target in ("v_swap", "v_loo_rel"):
-            r, n = pearson(sub[target], sub[col])
-            rho, _ = spearman(sub[target], sub[col])
+            r, n = stats.pearson_n(sub[target], sub[col])
+            rho = stats.spearman(sub[target], sub[col])
             cells += [fmt(r, 3), fmt(rho, 3), n]
         rows.append(cells)
     print(md_table(

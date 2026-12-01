@@ -32,7 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
-from _lib.stats import Resample, bootstrap_ci  # noqa: E402
+from _lib.stats import Resample, bootstrap_ci, match_without_replacement  # noqa: E402
 
 GRANT_LINE = "spell[1]: target creature gains flying until end of turn."
 NEGATED_LINE = "static: CARDNAME can't block creatures with flying."
@@ -97,18 +97,9 @@ def run(args: argparse.Namespace) -> None:
     ok = np.isfinite(feats).all(axis=1)
     pool_idx = np.array(nonfly)[ok]
     pool_feats = feats[ok]
-    used = set()
-    matched = []
-    for i in multi_s:
-        f = stats[i]
-        if not np.isfinite(f).all():
-            continue
-        d = np.abs(pool_feats - f).sum(axis=1)
-        for j in np.argsort(d):
-            if int(pool_idx[j]) not in used:
-                used.add(int(pool_idx[j]))
-                matched.append((i, int(pool_idx[j]), float(d[j])))
-                break
+    queries = [i for i in multi_s if np.isfinite(stats[i]).all()]
+    matched = [(queries[q], int(pool_idx[j]), d)
+               for q, j, d in match_without_replacement(stats[queries], pool_feats)]
 
     print(f"single-line fliers {len(singles)} | multi-line fliers {len(multi)} "
           f"(sampled {len(multi_s)}) | matched non-fliers {len(matched)}", flush=True)

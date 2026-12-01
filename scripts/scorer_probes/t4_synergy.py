@@ -63,14 +63,13 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 import numpy as np
-from scipy import stats
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from _lib.jsonio import read_json, write_json
 from _lib.markdown import print_table
 from _lib.probe_run import add_out_dir_argument, run_probe
-from _lib.stats import mean_se
+from _lib.stats import Summary, mean_se
 from scorer_probes import probe_lib as pl
 from scorer_probes.probe_lib import WUBRG, CardBook, DeckBank, Preset
 
@@ -120,10 +119,7 @@ def mechanism_family(mech: str) -> str:
 
 def summarize(xs) -> dict:
     """mean / SE / n / t / two-sided p of a one-sample (paired) mean."""
-    m, se, n = mean_se(xs)
-    t = m / se if se and np.isfinite(se) and se > 0 else float("nan")
-    p = float(2 * stats.t.sf(abs(t), n - 1)) if n > 1 and np.isfinite(t) else float("nan")
-    return {"mean": m, "se": se, "n": n, "t": t, "p": p}
+    return Summary.of(xs).as_dict()
 
 
 def summary_cell(s: dict) -> str:

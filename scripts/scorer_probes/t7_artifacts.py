@@ -52,7 +52,15 @@ from _lib.jsonio import write_json
 from _lib.markdown import banner, print_table
 from _lib.markdown import num as fmt
 from _lib.probe_run import add_out_dir_argument, run_probe
-from _lib.stats import auc, ols, pairwise_correct, pearson, spearman
+from _lib.stats import (
+    auc,
+    logistic_irls,
+    ols,
+    pairwise_correct,
+    pearson,
+    sigmoid,
+    spearman,
+)
 from scorer_probes import probe_lib as pl
 from scorer_probes.probe_lib import DeckBank, Preset, score_streaming
 
@@ -72,37 +80,6 @@ FORGE_FAMILY = ("forge-best", "forge-3sub", "forge-8sub")
 GEN_FAMILY = ("gen3-128", "gen3-256", "gen4-256", "gen4-512", "gen5")
 FP_FEATURES = ["n_cards", "n_colors", "n_creatures", "avg_mv",
                "primary_pip_share", "n_nonbasic_lands"]
-
-
-def sigmoid(z: np.ndarray) -> np.ndarray:
-    return 1.0 / (1.0 + np.exp(-np.clip(z, -60, 60)))
-
-
-def logistic_irls(X: np.ndarray, y: np.ndarray, lam: float = 1e-3,
-                  iters: int = 60) -> np.ndarray:
-    """Ridge-penalized logistic regression by Newton/IRLS.
-
-    ``X`` must already carry an intercept column at index 0; the intercept is
-    left unpenalized. Penalty is ``0.5 * lam * ||w[1:]||^2`` on the summed
-    negative log-likelihood. Kept over sklearn's ``LogisticRegression(C=1/lam)``,
-    the same objective, because the specified fingerprint fit is linearly
-    separable: its optimum sits at very large weights, which Newton steps reach
-    and lbfgs's default tolerance stops short of, moving the reported coefficients.
-    """
-    n, d = X.shape
-    w = np.zeros(d)
-    pen = np.full(d, lam)
-    pen[0] = 0.0
-    for _ in range(iters):
-        p = sigmoid(X @ w)
-        g = X.T @ (y - p) - pen * w
-        wgt = np.clip(p * (1 - p), 1e-9, None)
-        H = X.T @ (X * wgt[:, None]) + np.diag(pen) + 1e-9 * np.eye(d)
-        step = np.linalg.solve(H, g)
-        w = w + step
-        if np.max(np.abs(step)) < 1e-10:
-            break
-    return w
 
 
 def resid(y: np.ndarray, controls: np.ndarray) -> np.ndarray:

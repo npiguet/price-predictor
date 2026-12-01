@@ -22,7 +22,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import probe_lib as pl  # noqa: E402
 from _lib.markdown import md_table, utf8_console  # noqa: E402
 from _lib.probe_run import add_out_dir_argument, run_probe  # noqa: E402
+from _lib.stats import spearman_brown as sb  # noqa: E402
 from _lib.stats import wcorr, wls  # noqa: E402
+from _lib.stats import weighted_mean as wmean  # noqa: E402
 from l_mediation import draw_score, stratum_scores  # noqa: E402
 
 CHANNELS_NAME = "l_channels.csv"
@@ -63,20 +65,6 @@ class Report:
     def table(self, rows, header) -> None:
         self.say(md_table(header, rows))
         self.say()
-
-
-def wmean(x, w):
-    x = np.asarray(x, dtype=float)
-    w = np.asarray(w, dtype=float)
-    ok = np.isfinite(x) & np.isfinite(w)
-    if not ok.any():
-        return np.nan
-    return float(np.average(x[ok], weights=w[ok]))
-
-
-def sb(r: float) -> float:
-    """Spearman-Brown: half-length reliability -> full-length reliability."""
-    return 2 * r / (1 + r) if np.isfinite(r) else np.nan
 
 
 def f3(x):

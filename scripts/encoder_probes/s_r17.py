@@ -13,7 +13,7 @@ import probe_lib as pl
 import s_common as S
 from _lib.jsonio import write_json
 from _lib.probe_run import run_probe
-from _lib.stats import wcorr, wls
+from _lib.stats import wcorr, weighted_rms, wls
 
 HEADS = ("score_play", "played_rate")
 NAMED = ["ph_cycling", "ph_morph", "ph_sweeper", "ph_counterspell", "ai_remove_deck",
@@ -36,9 +36,8 @@ def residual_sds(fr: S.ProbeFrame, resid: dict) -> dict:
     for head, r in resid.items():
         hv = r["have"]
         out[f"resid_sd_{head}"] = {
-            "fidelity, all": float(np.sqrt(np.average(r["f"][hv] ** 2, weights=r["w"][hv]))),
-            "honest, val": float(np.sqrt(np.average(r["h"][hv & fr.val] ** 2,
-                                                    weights=r["w"][hv & fr.val]))),
+            "fidelity, all": weighted_rms(r["f"][hv], r["w"][hv]),
+            "honest, val": weighted_rms(r["h"][hv & fr.val], r["w"][hv & fr.val]),
             "label SD": pl.SD[head],
         }
     return out
