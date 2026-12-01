@@ -6,6 +6,8 @@ import re
 
 from _lib.raw_records import first_or_empty, payload_of, state_of
 
+from price_predictor.domain.value_objects import ManaCost
+
 from .model import Line
 from .sidecars import SidecarCheck, Sidecars
 
@@ -26,11 +28,11 @@ def card_has_convoke(sidecars: Sidecars, script_file: str) -> bool:
 
 
 def mana_value(cost: str | None) -> int | None:
-    """Mana value of a printed cost such as ``{2}{R}{R}``; ``X`` counts 0, any symbol 1."""
+    """Mana value (CR 202.3) of a printed cost such as ``{2}{R}{R}``; None for no cost."""
     if not cost or cost == "no cost":
         return None
-    symbols = re.findall(r"\{([^}]+)\}", cost)
-    return sum(int(s) if s.isdigit() else (0 if s == "X" else 1) for s in symbols)
+    mana = ManaCost.parse_braces(cost)
+    return int(mana.total_mana_value) if mana is not None else 0
 
 
 def printed_cost(sidecars: Sidecars, script_file: str) -> str | None:

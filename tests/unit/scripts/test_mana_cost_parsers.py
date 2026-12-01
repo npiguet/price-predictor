@@ -11,6 +11,7 @@ import importlib
 import pytest
 from effect_embedding_probes.common import _mana_value_and_colours
 from encoder_probes.c_common import parse_cost
+from gen3_review_checks_parts.convoke import mana_value
 
 from tests.unit.scripts.conftest import SCRIPTS
 
@@ -29,6 +30,15 @@ ROWS = [  # cost, mana value, colours
 @pytest.mark.parametrize(("cost", "value", "colours"), ROWS)
 def test_the_embedding_probes_card_facts(cost, value, colours):
     assert _mana_value_and_colours(cost) == (value, set(colours))
+
+
+@pytest.mark.parametrize(("cost", "value", "colours"), ROWS)
+def test_the_convoke_check_mana_value(cost, value, colours):
+    assert mana_value(cost) == value
+
+
+def test_the_convoke_check_reads_no_cost_as_none():
+    assert mana_value("") is None and mana_value("no cost") is None
 
 
 @pytest.mark.parametrize(("cost", "parsed"), [
