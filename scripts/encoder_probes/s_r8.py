@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
@@ -31,9 +32,28 @@ SD_PLAYED = pl.SD["played_rate"]
 TYPE_FLAGS = ("is_creature", "is_instant", "is_sorcery", "is_artifact", "is_enchantment",
               "is_land", "is_planeswalker", "is_aura", "is_equipment", "is_vehicle",
               "is_legendary")
+# A flag loads in (c) when at least this many cards carry it.
+MIN_FLAG_CARDS = 40
+# The (c) tables' length at each end, and the bootstrap draws of s_r8c.
+N_EXTREMES = 18
+N_BOOT = 200
 
 
-def cost_share(fr: S.ProbeFrame, rate: pl.Label, mv: np.ndarray) -> list[list]:
+@dataclass(frozen=True)
+class HostileClasses:
+    """The AI-hostile classes' members, each card's MV × broad-type matching
+    cell, and each class's direction in the embedding."""
+
+    members: dict[str, np.ndarray]
+    cell: np.ndarray
+    dirs: dict[str, np.ndarray]
+
+    def deficit(self, members: np.ndarray, values: np.ndarray, weights=None) -> tuple[float, int]:
+        """``members``' matched deficit of ``values`` against their cell controls."""
+        return matched_deficit(Matching(self.cell, members), values, weights)
+
+
+def cost_share(fr: S.ProbeFrame, rate: pl.Label) -> list[list]:
     """(a) nested WLS R² of played_rate on ever more of the card's nameable text."""
     mvc = pl.mv_controls(fr.join)
     def col(c):
@@ -65,40 +85,43 @@ def cost_share(fr: S.ProbeFrame, rate: pl.Label, mv: np.ndarray) -> list[list]:
     return rows
 
 
-def hostility(fr: S.ProbeFrame, rate: pl.Label, classes: dict, cell: np.ndarray,
-              dirs: dict[str, np.ndarray]) -> dict:
-    """(b) the classes' matched deficits, whether their directions share an
-    axis, and what deflating that axis does to the played_rate probe."""
-    targets = {
-        "label played_rate": rate.y,
-        "fidelity pred played_rate": np.asarray(fr.pred_f["played_rate"], float),
-        "honest pred played_rate": np.asarray(fr.pred_h["played_rate"], float),
-    }
+def matched_deficit_rows(fr: S.ProbeFrame, rate: pl.Label, hc: HostileClasses) -> list[list]:
+    """Each class's matched deficit in the label and both probe sets' predictions."""
+    targets = (rate.y, np.asarray(fr.pred_f["played_rate"], float),
+               np.asarray(fr.pred_h["played_rate"], float))
     rows = []
-    for name, members in classes.items():
+    for name, members in hc.members.items():
         row = [name, int(members.sum())]
-        for vals in targets.values():
-            dfc, _ = matched_deficit(Matching(cell, members), vals, rate.w)
+        for vals in targets:
+            dfc, _ = hc.deficit(members, vals, rate.w)
             row += [f"{dfc:+.4f}", f"{dfc / SD_PLAYED:+.2f}"]
         rows.append(row)
-    out: dict = {"b_matched_deficits": rows}
+    return rows
 
-    names = list(dirs)
-    D = np.stack([dirs[n] for n in names])
-    out["b_direction_cosines"] = [
+
+def shared_direction(fr: S.ProbeFrame, hc: HostileClasses) -> tuple[dict, np.ndarray]:
+    """Whether the class directions share an axis: their cosines, the variance
+    share of each singular direction, and the leading one ``u`` against the
+    probes. Returns the results and ``u``."""
+    names = list(hc.dirs)
+    D = np.stack([hc.dirs[n] for n in names])
+    out: dict = {"b_direction_cosines": [
         [names[i]] + [f"{float(D[i] @ D[j]):+.3f}" for j in range(len(names))]
         for i in range(len(names))
-    ]
+    ]}
     out["b_direction_names"] = names
     _, s_svd, vt_svd = np.linalg.svd(D, full_matrices=False)
     out["b_shared_component_var_share"] = [float(x) for x in (s_svd**2 / (s_svd**2).sum())]
     u = vt_svd[0]
     out["b_cos_shared_vs_played_probe"] = S.cosine(u, fr.ph.probes["played_rate"].coef)
     out["b_cos_shared_vs_score_probe"] = S.cosine(u, fr.ph.probes["score_play"].coef)
-    out["b_loadings_on_shared"] = {n: float(dirs[n] @ u) for n in names}
+    out["b_loadings_on_shared"] = {n: float(hc.dirs[n] @ u) for n in names}
+    return out, u
 
-    # deflate the shared direction out of the embeddings and re-read the probe;
-    # also the single best-aligned direction, the played_rate probe itself
+
+def deflation(fr: S.ProbeFrame, rate: pl.Label, hc: HostileClasses, u: np.ndarray) -> dict:
+    """Deflate the shared direction ``u`` out of the embeddings and re-read the
+    played_rate probe; also the single best-aligned direction, the probe itself."""
     emb = fr.emb
     probe = fr.ph.probes["played_rate"]
     pred_raw = emb @ probe.coef + probe.intercept
@@ -106,14 +129,23 @@ def hostility(fr: S.ProbeFrame, rate: pl.Label, classes: dict, cell: np.ndarray,
     pc_pr = probe.coef / np.linalg.norm(probe.coef)
     pred_def2 = (emb - np.outer(emb @ pc_pr, pc_pr)) @ probe.coef + probe.intercept
     rows_def = []
-    for name, members in classes.items():
-        base, _ = matched_deficit(Matching(cell, members), pred_raw, rate.w)
-        defl, _ = matched_deficit(Matching(cell, members), pred_def, rate.w)
+    for name, members in hc.members.items():
+        base, _ = hc.deficit(members, pred_raw, rate.w)
+        defl, _ = hc.deficit(members, pred_def, rate.w)
         rows_def.append([name, f"{base:+.4f}", f"{defl:+.4f}",
                          f"{(1 - defl / base) * 100:+.0f}%" if base else "—"])
-    out["b_deflation"] = rows_def
-    out["b_pred_sd_before_after"] = [float(pred_raw.std()), float(pred_def.std()),
-                                     float(pred_def2.std())]
+    return {"b_deflation": rows_def,
+            "b_pred_sd_before_after": [float(pred_raw.std()), float(pred_def.std()),
+                                       float(pred_def2.std())]}
+
+
+def hostility(fr: S.ProbeFrame, rate: pl.Label, hc: HostileClasses) -> dict:
+    """(b) the classes' matched deficits, whether their directions share an
+    axis, and what deflating that axis does to the played_rate probe."""
+    out: dict = {"b_matched_deficits": matched_deficit_rows(fr, rate, hc)}
+    shared, u = shared_direction(fr, hc)
+    out |= shared
+    out |= deflation(fr, rate, hc, u)
     return out
 
 
@@ -125,7 +157,7 @@ def direction_loadings(fr: S.ProbeFrame, rate: pl.Label) -> dict:
     rows = []
     for c in S.flag_columns(fr.join):
         fv = fr.num(c, 0)
-        if fv.min() == fv.max() or ((fv > 0).sum() < 40):
+        if fv.min() == fv.max() or ((fv > 0).sum() < MIN_FLAG_CARDS):
             continue
         X = np.column_stack([base, (fv > 0).astype(float)])
         fp = wls(X[rate.have], pred[rate.have], rate.w[rate.have])
@@ -139,67 +171,81 @@ def direction_loadings(fr: S.ProbeFrame, rate: pl.Label) -> dict:
         return [[r.feature, int(r.n), f"{r.pred_sd:+.3f}", f"{r.pred_t:+.1f}",
                  f"{r.label_sd:+.3f}", f"{r.label_t:+.1f}"] for r in frame.itertuples()]
 
-    return {"c_bottom": cells(rc.head(18)), "c_top": cells(rc.tail(18).iloc[::-1]),
+    return {"c_bottom": cells(rc.head(N_EXTREMES)), "c_top": cells(rc.tail(N_EXTREMES).iloc[::-1]),
             "c_corr_pred_label_effects": float(np.corrcoef(rc.pred_sd, rc.label_sd)[0, 1]),
             "c_n_features": int(len(rc))}
 
 
-def direction_reliability(fr: S.ProbeFrame, classes: dict, cell: np.ndarray,
-                          dirs: dict[str, np.ndarray]) -> dict:
+def mask_of(n: int, rows) -> np.ndarray:
+    """An ``n``-row mask holding ``rows``."""
+    m = np.zeros(n, bool)
+    m[rows] = True
+    return m
+
+
+def split_half_rows(emb: np.ndarray, hc: HostileClasses, rng: np.random.Generator) -> list[list]:
+    """The cosine between the directions of each class's two random halves."""
+    rows = []
+    for name, members in hc.members.items():
+        idx = np.where(members)[0]
+        perm = rng.permutation(len(idx))
+        v1 = S.class_direction(emb, mask_of(len(emb), idx[perm[: len(idx) // 2]]))
+        v2 = S.class_direction(emb, mask_of(len(emb), idx[perm[len(idx) // 2:]]))
+        rows.append([name, int(members.sum()), f"{float(v1 @ v2):+.3f}"])
+    return rows
+
+
+def random_set_rows(emb: np.ndarray, hc: HostileClasses, rng: np.random.Generator) -> list[list]:
+    """The cosine between the directions of two random sets as large as each class."""
+    n = len(emb)
+    rows = []
+    for name, members in hc.members.items():
+        k = int(members.sum())
+        va = S.class_direction(emb, mask_of(n, rng.choice(n, k, replace=False)))
+        vb = S.class_direction(emb, mask_of(n, rng.choice(n, k, replace=False)))
+        rows.append([name, k, f"{float(va @ vb):+.3f}"])
+    return rows
+
+
+def transfer_rows(emb: np.ndarray, hc: HostileClasses) -> list[list]:
+    """Class b's cards scored with class a's direction: the matched mean
+    projection difference, class b against its MV×type controls."""
+    rows = []
+    for a in hc.members:
+        proj = emb @ hc.dirs[a]
+        row = [a]
+        for members in hc.members.values():
+            diff, n_cells = hc.deficit(members, proj)
+            row.append(f"{diff / proj.std():+.2f}" if n_cells else "—")
+        rows.append(row)
+    return rows
+
+
+def direction_reliability(fr: S.ProbeFrame, hc: HostileClasses) -> dict:
     """Split-half reliability of each class direction against two random
     same-sized sets, and the transfer matrix in prediction space."""
     rng = np.random.default_rng(42)
-    n = len(fr)
-
-    def mask_of(rows) -> np.ndarray:
-        m = np.zeros(n, bool)
-        m[rows] = True
-        return m
-
-    rows_rel = []
-    for name, members in classes.items():
-        idx = np.where(members)[0]
-        perm = rng.permutation(len(idx))
-        v1 = S.class_direction(fr.emb, mask_of(idx[perm[: len(idx) // 2]]))
-        v2 = S.class_direction(fr.emb, mask_of(idx[perm[len(idx) // 2:]]))
-        rows_rel.append([name, int(members.sum()), f"{float(v1 @ v2):+.3f}"])
-
-    null = []
-    for name, members in classes.items():
-        k = int(members.sum())
-        va = S.class_direction(fr.emb, mask_of(rng.choice(n, k, replace=False)))
-        vb = S.class_direction(fr.emb, mask_of(rng.choice(n, k, replace=False)))
-        null.append([name, k, f"{float(va @ vb):+.3f}"])
-
-    # score class b's cards with class a's direction: matched mean projection
-    # difference, class b vs its MV×type controls
-    rows_tr = []
-    for a in classes:
-        proj = fr.emb @ dirs[a]
-        row = [a]
-        for members in classes.values():
-            diff, n_cells = matched_deficit(Matching(cell, members), proj)
-            row.append(f"{diff / proj.std():+.2f}" if n_cells else "—")
-        rows_tr.append(row)
+    rows_rel = split_half_rows(fr.emb, hc, rng)
+    null = random_set_rows(fr.emb, hc, rng)
     return {"split_half_cosine": rows_rel, "random_set_cosine": null,
-            "transfer_matrix_sd_units": rows_tr, "transfer_names": list(classes)}
+            "transfer_matrix_sd_units": transfer_rows(fr.emb, hc),
+            "transfer_names": list(hc.members)}
 
 
-def deficit_errors(fr: S.ProbeFrame, rate: pl.Label, classes: dict,
-                   cell: np.ndarray) -> list[list]:
+def deficit_errors(fr: S.ProbeFrame, rate: pl.Label, hc: HostileClasses) -> list[list]:
     """The matched played_rate deficits with a 200-draw card bootstrap SE."""
     def deficit(members, vals, idx):
-        return matched_deficit(Matching(cell[idx], members[idx]), vals[idx], rate.w[idx])[0]
+        return matched_deficit(Matching(hc.cell[idx], members[idx]), vals[idx], rate.w[idx])[0]
 
     rng = np.random.default_rng(42)
     n = len(fr)
     rows = []
-    for name, members in classes.items():
+    for name, members in hc.members.items():
         row = [name, int(members.sum())]
         for vals in (rate.y, np.asarray(fr.pred_f["played_rate"], float)):
             point = deficit(members, vals, np.arange(n))
             boots = np.array([deficit(members, vals, rng.integers(0, n, n))
-                              for _ in range(200)])
+                              for _ in range(N_BOOT)])
             se = float(np.nanstd(boots))
             row += [f"{point:+.4f}", f"{se:.4f}", f"{point / SD_PLAYED:+.2f}",
                     f"{se / SD_PLAYED:.2f}"]
@@ -216,23 +262,23 @@ def main() -> int | None:
 def run(args: argparse.Namespace) -> None:
     fr = S.ProbeFrame(pl.EncoderPaths.from_args(args))
     rate = fr.label("played_rate")
-    mv = fr.num("mv", 0)
     classes = S.hostile_classes(fr.join)
-    cell = S.control_cells(fr.join)
-    dirs = {name: S.class_direction(fr.emb, members) for name, members in classes.items()}
+    hc = HostileClasses(classes, S.control_cells(fr.join),
+                        {name: S.class_direction(fr.emb, members)
+                         for name, members in classes.items()})
 
-    out: dict = {"a_nested_r2": cost_share(fr, rate, mv)}
-    out |= hostility(fr, rate, classes, cell, dirs)
+    out: dict = {"a_nested_r2": cost_share(fr, rate)}
+    out |= hostility(fr, rate, hc)
     out |= direction_loadings(fr, rate)
     write_json(args.out_dir / "s_r8.json", out, indent=1)
     print(json.dumps(out, indent=1, default=float))
 
-    robust = direction_reliability(fr, classes, cell, dirs)
+    robust = direction_reliability(fr, hc)
     write_json(args.out_dir / "s_r8b.json", robust, indent=1)
     print(json.dumps(robust, indent=1, default=float))
 
     write_json(args.out_dir / "s_r8c.json",
-               {"matched_deficits_with_se": deficit_errors(fr, rate, classes, cell)}, indent=1)
+               {"matched_deficits_with_se": deficit_errors(fr, rate, hc)}, indent=1)
 
 
 if __name__ == "__main__":
