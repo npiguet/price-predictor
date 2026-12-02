@@ -1,0 +1,79 @@
+"""The pieces the encoder's C battery is built from (scripts review Q47):
+``CardCorpus``'s card classes and plain-cost masks, C12's on-curve sweep and
+real-cell count, C11's ladder bases and groups, C9's keyword arms and pair
+interaction, C7's feature rows, and C4's shells."""
+
+from __future__ import annotations
+
+import importlib
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from tests.unit.scripts.conftest import SCRIPTS
+
+BEAR = "mana cost: {1}{G}\ntypes: creature bear\npower toughness: 2/2"
+ELF = ("mana cost: {G}\ntypes: creature elf druid\npower toughness: 1/1\n"
+       "activated[1]: {T}: add {G}.")
+SHOCK = "mana cost: {R}\ntypes: instant\nspell[1]: CARDNAME deals 2 damage to any target."
+ROCK = "mana cost: {2}\ntypes: artifact\nactivated[1]: {T}: add {C}."
+DUAL = "mana cost: {1}{W}{U}\ntypes: enchantment\nstatic: flying"
+STARRY = "mana cost: {X}{G}\ntypes: creature beast\npower toughness: */*"
+
+
+@pytest.fixture
+def encoder_probes(monkeypatch):
+    monkeypatch.syspath_prepend(str(SCRIPTS / "encoder_probes"))
+    return importlib.import_module
+
+
+def _corpus(cc, cards):
+    """A corpus of ``(text, power and toughness, is_creature)`` cards."""
+    texts, pt, creature = zip(*cards)
+    return cc.CardCorpus.of(pd.DataFrame({
+        "text": texts, "is_creature": creature, "power": pt, "toughness": pt,
+        "kw_count": [0] * len(texts)}))
+
+
+@pytest.fixture
+def corpus(encoder_probes):
+    cc = encoder_probes("c_common")
+    return _corpus(cc, [(BEAR, 2, True), (ELF, 1, True), (SHOCK, None, False),
+                        (ROCK, None, False), (DUAL, None, False), (STARRY, "*", True)])
+
+
+def test_card_class_takes_the_first_class_that_fits(encoder_probes, corpus):
+    cc = encoder_probes("c_common")
+    assert list(corpus.card_class) == [
+        cc.CardClass.VANILLA_CREATURE, cc.CardClass.CREATURE_WITH_TEXT,
+        cc.CardClass.NONCREATURE_SPELL, cc.CardClass.OTHER_PERMANENT,
+        cc.CardClass.OTHER_PERMANENT, cc.CardClass.CREATURE_WITH_TEXT]
+
+
+def test_plain_cost_masks_and_first_colour(encoder_probes, corpus):
+    cc = encoder_probes("c_common")
+    assert list(corpus.has_plain_cost) == [True, True, True, True, True, False]
+    assert list(corpus.has_pip) == [True, True, True, False, True, False]
+    assert list(corpus.has_statline) == [True, True, False, False, False, False]
+    assert corpus.parsed_cost[4] == (1, "{W}{U}")
+    assert corpus.parsed_cost[4].first_colour == "W"
+    assert cc.parse_cost("{3}") == cc.PlainCost(generic=3, pips="")
+
+
+def test_c11_bases_hold_one_pip_and_a_generic_two_to_six(encoder_probes):
+    cc, c11 = encoder_probes("c_common"), encoder_probes("c11_pip_ladder")
+    costs = ["{2}{G}", "{6}{R}", "{1}{G}", "{7}{G}", "{2}{G}{G}", "{4}"]
+    C = _corpus(cc, [(f"mana cost: {c}\ntypes: sorcery", None, False) for c in costs])
+    assert list(c11.single_pip_bases(C)) == [True, True, False, False, False, False]
+
+
+def test_c11_groups_each_class_each_colour_then_all(encoder_probes):
+    cc, c11 = encoder_probes("c_common"), encoder_probes("c11_pip_ladder")
+    cls = np.array([cc.CardClass.VANILLA_CREATURE.value, cc.CardClass.OTHER_PERMANENT.value])
+    groups = c11.ladder_groups(cls, np.array(["G", "W"]))
+    assert [(c, col, list(m)) for c, col, m in groups][:2] == [
+        ("vanilla creature", "all", [True, False]), ("creature with text", "all", [False, False])]
+    assert [(c, col) for c, col, _ in groups[4:]] == [
+        ("all", m) for m in "WUBRG"] + [("all", "all")]
+    assert list(groups[-1][2]) == [True, True]

@@ -11,7 +11,8 @@ biased, token substitutions are clean. So every contrast is built as a
 *paired same-card difference between two arms with identical layout*.
 
 :class:`CardCorpus` holds the per-card fields the battery picks its base cards
-on, and :func:`sample_rows` caps a pick at a seeded random subset.
+on, among them each card's :class:`CardClass`, and :func:`sample_rows` caps a
+pick at a seeded random subset.
 """
 
 from __future__ import annotations
@@ -20,8 +21,9 @@ import functools
 import re
 import sys
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
-from typing import Sequence
+from typing import NamedTuple, Sequence
 
 import numpy as np
 import pandas as pd
@@ -155,7 +157,20 @@ def sole_tribe(text: str) -> tuple[int, str] | None:
     return None
 
 
-def parse_cost(cost: str) -> tuple[int, str] | None:
+class PlainCost(NamedTuple):
+    """A plain mana cost: its generic amount and its single-colour pips as
+    written (``{W}{U}``, empty for a generic-only cost)."""
+
+    generic: int
+    pips: str
+
+    @property
+    def first_colour(self) -> str:
+        """The colour letter of the first pip: ``W`` for ``{W}{U}``."""
+        return self.pips[1]
+
+
+def parse_cost(cost: str) -> PlainCost | None:
     """``(generic, pips)`` for a plain cost (one optional generic symbol first,
     then single-colour pips, nothing else), else None: ``{2}{W}{U}`` is
     ``(2, "{W}{U}")``."""
@@ -165,13 +180,24 @@ def parse_cost(cost: str) -> tuple[int, str] | None:
     generic = int(symbols.pop(0)) if symbols[0].isdigit() else 0
     if not all(s in ("W", "U", "B", "R", "G") for s in symbols):
         return None
-    return generic, "".join(f"{{{s}}}" for s in symbols)
+    return PlainCost(generic, "".join(f"{{{s}}}" for s in symbols))
 
 
 def fmt_cost(k: int, pips: str) -> str:
     if k == 0:
         return pips if pips else "{0}"
     return f"{{{k}}}{pips}"
+
+
+class CardClass(StrEnum):
+    """The class a cost sweep reads a card in (C10, C11): the first that fits
+    of a vanilla creature (``Card.is_vanilla``), any other creature, an instant
+    or sorcery, and anything else."""
+
+    VANILLA_CREATURE = "vanilla creature"
+    CREATURE_WITH_TEXT = "creature with text"
+    NONCREATURE_SPELL = "noncreature spell"
+    OTHER_PERMANENT = "other permanent"
 
 
 @dataclass(frozen=True)
@@ -218,6 +244,19 @@ class CardCorpus:
         return np.array([c.is_instant or c.is_sorcery for c in self.cards])
 
     @functools.cached_property
+    def card_class(self) -> np.ndarray:
+        """Each card's :class:`CardClass` value."""
+        return np.where(self.is_vanilla, CardClass.VANILLA_CREATURE.value,
+                        np.where(self.is_creature, CardClass.CREATURE_WITH_TEXT.value,
+                                 np.where(self.is_spell, CardClass.NONCREATURE_SPELL.value,
+                                          CardClass.OTHER_PERMANENT.value)))
+
+    @property
+    def has_statline(self) -> np.ndarray:
+        """Cards whose card-table power and toughness are both numbers."""
+        return np.isfinite(self.power) & np.isfinite(self.toughness)
+
+    @functools.cached_property
     def n_abilities(self) -> np.ndarray:
         return np.array([len(ability_lines(t)) for t in self.text])
 
@@ -226,9 +265,20 @@ class CardCorpus:
         return np.array([has_literal_pt(t) for t in self.text])
 
     @functools.cached_property
-    def parsed_cost(self) -> list[tuple[int, str] | None]:
+    def parsed_cost(self) -> list[PlainCost | None]:
         """``(generic, pips)`` per card for a plain cost, else None."""
         return [parse_cost(c) if c else None for c in self.cost]
+
+    @functools.cached_property
+    def has_plain_cost(self) -> np.ndarray:
+        """Cards whose mana cost is plain (:func:`parse_cost`)."""
+        return np.array([p is not None for p in self.parsed_cost], dtype=bool)
+
+    @functools.cached_property
+    def has_pip(self) -> np.ndarray:
+        """Cards whose plain cost holds at least one coloured pip."""
+        return np.array([p is not None and p.pips != "" for p in self.parsed_cost],
+                        dtype=bool)
 
 
 def sample_rows(mask: np.ndarray, cap: int, rng: np.random.Generator) -> np.ndarray:

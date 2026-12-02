@@ -44,6 +44,8 @@ ACT_COST_RE = re.compile(
     r"^(?:\{(\d+)\})?((?:\{[WUBRG]\})*)(, \{T\})?$|^(\{T\})$")
 SWEEP_K = list(range(0, 9))
 ACT_K = list(range(0, 7))
+SWEPT_CLASSES = (cc.CardClass.VANILLA_CREATURE, cc.CardClass.CREATURE_WITH_TEXT,
+                 cc.CardClass.NONCREATURE_SPELL)
 
 
 def parse_activated(stripped: str) -> tuple[int, str, str] | None:
@@ -192,13 +194,8 @@ class ActivatedAbilities:
 
 
 def _cost_classes(C: cc.CardCorpus) -> dict[str, np.ndarray]:
-    is_spell = C.is_spell
-    has_cost = np.array([p is not None for p in C.parsed_cost])
-    return {
-        "vanilla creature": has_cost & C.is_vanilla,
-        "creature with text": has_cost & C.is_creature & ~C.is_vanilla,
-        "noncreature spell": has_cost & is_spell,
-    }
+    """The cards with a plain cost in each class the cost sweep reads."""
+    return {str(c): C.has_plain_cost & (C.card_class == c) for c in SWEPT_CLASSES}
 
 
 def _cost_sweep(paths: pl.EncoderPaths, C: cc.CardCorpus, rng: np.random.Generator) -> None:
