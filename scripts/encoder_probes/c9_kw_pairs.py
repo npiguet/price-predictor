@@ -126,7 +126,8 @@ def report(out: pd.DataFrame) -> None:
     print("\nstrongest negative interactions:")
     print(out.tail(10).round(3).to_string(index=False))
     dt = out[(out["kw_a"] == "deathtouch") & (out["kw_b"] == "trample")]
-    print("\nsanity (c1b measured +0.14 with vigilance/reach controls):")
+    print("\nsanity: deathtouch x trample, the pair c1b's 2x2 reads with vigilance/reach "
+          "controls:")
     print(dt.round(3).to_string(index=False))
 
 
