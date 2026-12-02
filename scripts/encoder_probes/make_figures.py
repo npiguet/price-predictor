@@ -79,7 +79,7 @@ def fig_memorization(probes: Path, save: Callable) -> None:
 
     fig, ax = plt.subplots(figsize=(7.0, 3.0))
     ax.set_ylim(-0.45, 2.5)
-    for yi, (lab, v) in zip(y, bars):
+    for yi, (_, v) in zip(y, bars):
         ax.barh(yi, v, height=0.6, color=BLUE, edgecolor="white",
                 linewidth=1.2, zorder=2)
         ax.text(v + 0.012, yi, f"{v:.2f}", va="center", fontsize=9)

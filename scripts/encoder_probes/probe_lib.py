@@ -38,6 +38,7 @@ import pandas as pd
 
 from price_predictor.application.ridge_probes import (  # noqa: F401
     ALPHA_GRID,
+    HEADS,
     AlphaSearch,
     HeadProbe,
     ProbeConfig,

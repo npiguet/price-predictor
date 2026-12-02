@@ -316,7 +316,7 @@ def _mark_duplicates(df: pd.DataFrame) -> None:
     counts = df.groupby("txt_path")["name"].transform("size")
     df["dup_group"] = counts > 1
     df["is_primary"] = True
-    for path, group in df[df["dup_group"]].groupby("txt_path"):
+    for _, group in df[df["dup_group"]].groupby("txt_path"):
         keep = group["n_in_deck"].idxmax()
         df.loc[group.index.difference([keep]), "is_primary"] = False
 

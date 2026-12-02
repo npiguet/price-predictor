@@ -36,13 +36,10 @@ from _lib.probe_run import run_probe  # noqa: E402
 
 SEEDS = (11, 23)
 CONDITIONS = ("full", "within_line", "line_order")
-HEADS = ("score_play", "score_draw", "played_rate", "cast_lift",
-         "color_lift_W", "color_lift_U", "color_lift_B", "color_lift_R",
-         "color_lift_G")
 BATCH = 96
 
 
-def _unshuffled(lines: list[str], rng: np.random.Generator) -> str:
+def _unshuffled(lines: list[str], _rng: np.random.Generator) -> str:
     return "\n".join(lines)
 
 
@@ -76,10 +73,7 @@ DEGRADERS = {
 
 def degrade(text: str, condition: str, rng: np.random.Generator) -> str:
     """One degraded variant of a name-stripped card text."""
-    lines = [ln for ln in text.splitlines() if ln.strip()]
-    if condition not in DEGRADERS:
-        raise ValueError(condition)
-    return DEGRADERS[condition](lines, rng)
+    return DEGRADERS[condition]([ln for ln in text.splitlines() if ln.strip()], rng)
 
 
 def cosine_shift(a: np.ndarray, b: np.ndarray) -> np.ndarray:
@@ -126,7 +120,7 @@ def run(args: argparse.Namespace) -> None:
 
         # 2. how far the *prediction* moved through the unshuffled probe
         pred = pl.predict_labels(emb, fidelity)
-        for head in HEADS:
+        for head in pl.HEADS:
             d = (pred[head] - base_pred[head]).to_numpy()
             pred_rows.append({
                 "condition": condition, "seed": seed, "head": head,
@@ -137,9 +131,9 @@ def run(args: argparse.Namespace) -> None:
             })
 
         # 3. refit honest probes on the degraded embeddings
-        config = pl.ProbeConfig(mode="honest", weighted=True, heads=HEADS)
+        config = pl.ProbeConfig(mode="honest", weighted=True, heads=pl.HEADS)
         ps = pl.fit_probes(join, emb, config=config)
-        for head in HEADS:
+        for head in pl.HEADS:
             m = ps.probes[head].metrics
             rows.append({
                 "condition": condition, "seed": seed, "head": head,
