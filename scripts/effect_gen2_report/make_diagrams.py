@@ -60,81 +60,119 @@ def canvas(width: float, height: float, scale: float = 0.62, bottom: float = 0.0
     return fig, ax
 
 
-def box(ax, x, y, w, h, *, fc=WHITE, ec=RULE, lw=1.0, ls="-", radius=0.18, z=2):
-    """A rounded rectangle with its lower-left corner at ``(x, y)``."""
-    patch = FancyBboxPatch((x, y), w, h, boxstyle=f"round,pad=0,rounding_size={radius}",
-                           fc=fc, ec=ec, lw=lw, ls=ls, zorder=z)
+#: A box's style: a white rounded rectangle with a thin rule edge.
+BOX = dict(fc=WHITE, ec=RULE, lw=1.0, ls="-", radius=0.18, z=2)
+#: A text's style: ink, centred, sans-serif.
+TEXT = dict(size=10, colour=INK, weight="normal", ha="center", va="center", mono=False,
+            style="normal", z=6)
+#: An arrow's style: soft ink, a filled head.
+ARROW = dict(colour=SOFT, lw=1.3, ls="-", head=9, rad=0.0, shrink=2.0, z=4, style="-|>")
+#: A badge's style: a rose circle, as where a probe reads.
+BADGE = dict(colour=PROBE, r=0.26, size=9.5, z=8)
+#: A tag's style; its colour is always given.
+TAG = dict(size=8.5, ha="left", z=7)
+#: A titled box's text layout: the title ``title_gap`` below the top edge, the body
+#: ``body_gap`` below it, both ``pad`` in from the left; the rest of its style is BOX's.
+TITLED = dict(pad=0.22, title_gap=0.35, body_gap=0.7, title_size=9.6, body_size=8.1,
+              linespacing=1.28)
+
+
+def box(ax, rect, **style):
+    """A rounded rectangle ``(x, y, w, h)``, its lower-left corner at ``(x, y)``; ``style``
+    overrides ``BOX``."""
+    o = {**BOX, **style}
+    patch = FancyBboxPatch(rect[:2], *rect[2:],
+                           boxstyle=f"round,pad=0,rounding_size={o['radius']}",
+                           fc=o["fc"], ec=o["ec"], lw=o["lw"], ls=o["ls"], zorder=o["z"])
     ax.add_patch(patch)
     return patch
 
 
-def text(ax, x, y, s, *, size=10, colour=INK, weight="normal", ha="center",
-         va="center", mono=False, style="normal", z=6, **kw):
-    family = "monospace" if mono else "sans-serif"
+def text(ax, xy, s, **style):
+    """``s`` at ``xy``; ``style`` overrides ``TEXT``, and any other keyword goes to
+    ``ax.text``."""
+    o = {**TEXT, **style}
+    extra = {k: v for k, v in o.items() if k not in TEXT}
     # Forge's script keys end in "$", which matplotlib would read as mathtext.
-    return ax.text(x, y, s.replace("$", r"\$"), fontsize=size, color=colour,
-                   fontweight=weight, ha=ha, va=va, family=family, fontstyle=style,
-                   zorder=z, **kw)
+    return ax.text(*xy, s.replace("$", r"\$"), fontsize=o["size"], color=o["colour"],
+                   fontweight=o["weight"], ha=o["ha"], va=o["va"],
+                   family="monospace" if o["mono"] else "sans-serif", fontstyle=o["style"],
+                   zorder=o["z"], **extra)
 
 
-def arrow(ax, start, end, *, colour=SOFT, lw=1.3, ls="-", head=9, rad=0.0,
-          shrink=2.0, z=4, style="-|>"):
-    patch = FancyArrowPatch(start, end, arrowstyle=style, mutation_scale=head,
-                            color=colour, lw=lw, ls=ls, shrinkA=shrink, shrinkB=shrink,
-                            connectionstyle=f"arc3,rad={rad}", zorder=z,
-                            capstyle="round", joinstyle="round")
+def arrow(ax, start, end, **style):
+    """An arrow from ``start`` to ``end``; ``style`` overrides ``ARROW``."""
+    o = {**ARROW, **style}
+    patch = FancyArrowPatch(start, end, arrowstyle=o["style"], mutation_scale=o["head"],
+                            color=o["colour"], lw=o["lw"], ls=o["ls"], shrinkA=o["shrink"],
+                            shrinkB=o["shrink"], connectionstyle=f"arc3,rad={o['rad']}",
+                            zorder=o["z"], capstyle="round", joinstyle="round")
     ax.add_patch(patch)
     return patch
 
 
-def badge(ax, x, y, label, colour=PROBE, *, r=0.26, size=9.5, z=8):
-    """A filled circle carrying a short label, such as a probe rung."""
-    ax.add_patch(Circle((x, y), r, fc=colour, ec=WHITE, lw=1.4, zorder=z))
-    text(ax, x, y - 0.01, label, size=size, colour=WHITE, weight="bold", z=z + 1)
+def badge(ax, xy, label, **style):
+    """A filled circle carrying a short label, such as a probe rung; ``style`` overrides
+    ``BADGE``."""
+    o = {**BADGE, **style}
+    ax.add_patch(Circle(xy, o["r"], fc=o["colour"], ec=WHITE, lw=1.4, zorder=o["z"]))
+    text(ax, (xy[0], xy[1] - 0.01), label, size=o["size"], colour=WHITE, weight="bold",
+         z=o["z"] + 1)
 
 
-def tag(ax, x, y, label, colour, *, size=8.5, ha="left", z=7):
-    """A small pill naming the kind of a part, such as "training only"."""
-    return ax.text(x, y, label, fontsize=size, color=colour, ha=ha, va="center",
-                   fontweight="bold", zorder=z,
+def tag(ax, xy, label, **style):
+    """A small pill naming the kind of a part, such as "training only"; ``style`` gives its
+    ``colour`` and overrides ``TAG``."""
+    o = {**TAG, **style}
+    return ax.text(*xy, label, fontsize=o["size"], color=o["colour"], ha=o["ha"],
+                   va="center", fontweight="bold", zorder=o["z"],
                    bbox=dict(boxstyle="round,pad=0.22,rounding_size=0.5",
-                             fc=tint(colour, 0.12), ec="none"))
+                             fc=tint(o["colour"], 0.12), ec="none"))
 
 
-def titled_box(ax, x, y, w, h, title, body, *, pad=0.22, title_gap=0.35, body_gap=0.7,
-               title_size=9.6, body_size=8.1, linespacing=1.28, fc=WHITE, ec=RULE, lw=1.0,
-               radius=0.18):
-    """A box with a bold title ``title_gap`` below its top edge and a soft body ``body_gap``
-    below it, both ``pad`` in from the left."""
-    box(ax, x, y, w, h, fc=fc, ec=ec, lw=lw, radius=radius)
-    text(ax, x + pad, y + h - title_gap, title, size=title_size, weight="bold", ha="left")
-    text(ax, x + pad, y + h - body_gap, body, size=body_size, colour=SOFT, ha="left",
-         va="top", linespacing=linespacing)
+def titled_box(ax, rect, texts: tuple[str, str], **style):
+    """A box ``(x, y, w, h)`` holding ``(title, body)``: a bold title and a soft body below
+    it; ``style`` overrides ``TITLED`` and ``BOX``."""
+    o = {**TITLED, **style}
+    box(ax, rect, **{k: v for k, v in o.items() if k not in TITLED})
+    x, y, _, h = rect
+    title, body = texts
+    text(ax, (x + o["pad"], y + h - o["title_gap"]), title, size=o["title_size"],
+         weight="bold", ha="left")
+    text(ax, (x + o["pad"], y + h - o["body_gap"]), body, size=o["body_size"], colour=SOFT,
+         ha="left", va="top", linespacing=o["linespacing"])
 
 
 # ── 1. the model, and where each probe reads it ─────────────────────────
 
 
-def _slot(ax, x, y, w, h, label, body=None, *, fc=PANEL, ec=STRUCT, lw=1.0):
-    """One token of the trunk's input: a bold name and, below it, what it holds."""
-    box(ax, x, y, w, h, fc=fc, ec=ec, lw=lw, radius=0.16)
+def _slot(ax, rect, label: tuple[str, str | None], **style):
+    """One token of the trunk's input, ``label`` its ``(name, body)``: a bold name and,
+    below it, what it holds; ``style`` sets the box's ``fc``, ``ec`` and ``lw``."""
+    x, y, w, h = rect
+    label, body = label
+    box(ax, rect, **{"fc": PANEL, "ec": STRUCT, "lw": 1.0, **style}, radius=0.16)
     if body is None:
-        text(ax, x + w / 2, y + h / 2, label, size=12, weight="bold", style="italic")
+        text(ax, (x + w / 2, y + h / 2), label, size=12, weight="bold", style="italic")
         return
-    text(ax, x + w / 2, y + h - 0.36, label, size=9.3, weight="bold", mono=True)
-    text(ax, x + w / 2, y + h - 0.68, body, size=8.1, colour=SOFT, va="top",
+    text(ax, (x + w / 2, y + h - 0.36), label, size=9.3, weight="bold", mono=True)
+    text(ax, (x + w / 2, y + h - 0.68), body, size=8.1, colour=SOFT, va="top",
          linespacing=1.28)
 
 
-def _width_bars(ax, x, y, step=0.3, unit=0.0115):
+#: The width bars' spacing, and their length per unit of width.
+WIDTH_BAR_STEP, WIDTH_BAR_UNIT = 0.3, 0.0115
+
+
+def _width_bars(ax, x, y):
     """Three bars, one per width of ``e``, each as long as its width."""
     for i, width in enumerate(WIDTHS):
-        yy = y - i * step
-        ax.add_patch(FancyBboxPatch((x, yy), width * unit, 0.17,
+        yy = y - i * WIDTH_BAR_STEP
+        ax.add_patch(FancyBboxPatch((x, yy), width * WIDTH_BAR_UNIT, 0.17,
                                     boxstyle="round,pad=0,rounding_size=0.06",
                                     fc=WIDTH_COLOUR[width], ec="none", zorder=5))
-        text(ax, x + width * unit + 0.12, yy + 0.08, str(width), size=8.3, colour=SOFT,
-             ha="left")
+        text(ax, (x + width * WIDTH_BAR_UNIT + 0.12, yy + 0.08), str(width), size=8.3,
+             colour=SOFT, ha="left")
 
 
 #: The trunk's input slots: the bottom edge and the height of the row.
@@ -148,54 +186,54 @@ def _encoder_row(ax) -> tuple[float, float, float, float]:
     """Script → tokenizer → encoder → e, the training-only parts beside it; returns the
     noise box's ``(x, width, y, height)``."""
     ty = 14.3
-    box(ax, 0.3, ty - 0.95, 5.0, 1.9, fc=PANEL, ec="none")
-    text(ax, 2.8, ty + 0.55, "an ability's Forge script", size=10.3, weight="bold")
-    text(ax, 2.8, ty - 0.12, "SP$ DealDamage | NumDmg$ 3\n| ValidTgts$ Creature",
+    box(ax, (0.3, ty - 0.95, 5.0, 1.9), fc=PANEL, ec="none")
+    text(ax, (2.8, ty + 0.55), "an ability's Forge script", size=10.3, weight="bold")
+    text(ax, (2.8, ty - 0.12), "SP$ DealDamage | NumDmg$ 3\n| ValidTgts$ Creature",
          size=8.8, mono=True, colour=SOFT, linespacing=1.35)
-    text(ax, 2.8, ty - 1.25, "gen-2 reads the whole chain, joined by [SEG]", size=8.2,
+    text(ax, (2.8, ty - 1.25), "gen-2 reads the whole chain, joined by [SEG]", size=8.2,
          colour=MUTED, style="italic")
-    badge(ax, 5.3, ty + 0.95, "1o")
+    badge(ax, (5.3, ty + 0.95), "1o")
 
-    box(ax, 6.1, ty - 0.7, 2.7, 1.4, ec=STRUCT, lw=1.2)
-    text(ax, 7.45, ty + 0.25, "tokenizer", size=10.3, weight="bold")
-    text(ax, 7.45, ty - 0.27, "word, role and\nnumber of each token", size=8.1,
+    box(ax, (6.1, ty - 0.7, 2.7, 1.4), ec=STRUCT, lw=1.2)
+    text(ax, (7.45, ty + 0.25), "tokenizer", size=10.3, weight="bold")
+    text(ax, (7.45, ty - 0.27), "word, role and\nnumber of each token", size=8.1,
          colour=SOFT, linespacing=1.25)
 
-    box(ax, 9.6, ty - 0.95, 3.6, 1.9, fc=tint(STRUCT, 0.10), ec=STRUCT, lw=1.3)
-    text(ax, 11.4, ty + 0.4, "ability encoder", size=10.3, weight="bold")
-    text(ax, 11.4, ty - 0.32, "transformer, 4 layers,\nwidth 256, pooled at [CLS]",
+    box(ax, (9.6, ty - 0.95, 3.6, 1.9), fc=tint(STRUCT, 0.10), ec=STRUCT, lw=1.3)
+    text(ax, (11.4, ty + 0.4), "ability encoder", size=10.3, weight="bold")
+    text(ax, (11.4, ty - 0.32), "transformer, 4 layers,\nwidth 256, pooled at [CLS]",
          size=8.1, colour=SOFT, linespacing=1.25)
 
     ex = 14.1
-    text(ax, ex, ty + 0.62, "e", size=17, weight="bold", style="italic", ha="left")
-    text(ax, ex + 0.5, ty + 0.58, "one vector per ability line", size=8.3, colour=MUTED,
+    text(ax, (ex, ty + 0.62), "e", size=17, weight="bold", style="italic", ha="left")
+    text(ax, (ex + 0.5, ty + 0.58), "one vector per ability line", size=8.3, colour=MUTED,
          ha="left")
     _width_bars(ax, ex, ty + 0.0)
-    badge(ax, ex + 3.95, ty + 0.25, "1")
-    badge(ax, ex + 4.62, ty + 0.25, "1w")
+    badge(ax, (ex + 3.95, ty + 0.25), "1")
+    badge(ax, (ex + 4.62, ty + 0.25), "1w")
 
     arrow(ax, (5.3, ty), (6.1, ty))
     arrow(ax, (8.8, ty), (9.6, ty))
     arrow(ax, (13.2, ty), (13.95, ty))
 
     # The MLM head reads the encoder's token outputs, not e.
-    box(ax, 9.6, 11.15, 3.6, 1.15, ec=TRAIN_ONLY, ls=DASHED, lw=1.1)
-    text(ax, 11.4, 11.95, "MLM head", size=9.2, weight="bold")
-    text(ax, 11.4, 11.5, "masked words, from the\nencoder's token outputs", size=7.9,
+    box(ax, (9.6, 11.15, 3.6, 1.15), ec=TRAIN_ONLY, ls=DASHED, lw=1.1)
+    text(ax, (11.4, 11.95), "MLM head", size=9.2, weight="bold")
+    text(ax, (11.4, 11.5), "masked words, from the\nencoder's token outputs", size=7.9,
          colour=SOFT, linespacing=1.2)
     arrow(ax, (11.4, ty - 0.95), (11.4, 12.3), colour=TRAIN_ONLY, ls=(0, (3, 2)))
 
     # Noise sits on the way from e to everything that reads it in training.
     nx, nw, ny, nh = 14.1, 3.6, 11.15, 1.15
-    box(ax, nx, ny, nw, nh, ec=TRAIN_ONLY, ls=DASHED, lw=1.1)
-    text(ax, nx + nw / 2, ny + 0.8, "+ Gaussian noise", size=9.2, weight="bold")
-    text(ax, nx + nw / 2, ny + 0.36, "covariance r²Σ of e itself", size=7.9,
+    box(ax, (nx, ny, nw, nh), ec=TRAIN_ONLY, ls=DASHED, lw=1.1)
+    text(ax, (nx + nw / 2, ny + 0.8), "+ Gaussian noise", size=9.2, weight="bold")
+    text(ax, (nx + nw / 2, ny + 0.36), "covariance r²Σ of e itself", size=7.9,
          colour=SOFT)
     arrow(ax, (ex + 1.0, ty - 0.82), (ex + 1.0, ny + nh), colour=SOFT)
 
     hx, hw, hy, hh = 18.55, 5.35, 10.75, 1.95
-    box(ax, hx, hy, hw, hh, ec=TRAIN_ONLY, ls=DASHED, lw=1.1)
-    text(ax, hx + 0.22, hy + hh - 0.33, "heads that read e alone", size=9.2,
+    box(ax, (hx, hy, hw, hh), ec=TRAIN_ONLY, ls=DASHED, lw=1.1)
+    text(ax, (hx + 0.22, hy + hh - 0.33), "heads that read e alone", size=9.2,
          weight="bold", ha="left")
     for i, (name, what) in enumerate([
         ("value", "amounts and costs the script states"),
@@ -203,10 +241,10 @@ def _encoder_row(ax) -> tuple[float, float, float, float]:
         ("parameter keys", "which keys the script sets"),
     ]):
         yy = hy + hh - 0.78 - i * 0.4
-        text(ax, hx + 0.22, yy, name, size=8.1, weight="bold", ha="left", colour=SOFT)
-        text(ax, hx + 1.75, yy, what, size=8.1, ha="left", colour=SOFT)
+        text(ax, (hx + 0.22, yy), name, size=8.1, weight="bold", ha="left", colour=SOFT)
+        text(ax, (hx + 1.75, yy), what, size=8.1, ha="left", colour=SOFT)
     arrow(ax, (nx + nw, ny + nh / 2), (hx, ny + nh / 2), colour=TRAIN_ONLY)
-    tag(ax, hx + hw, hy + hh + 0.32, "dashed: training only", TRAIN_ONLY, ha="right")
+    tag(ax, (hx + hw, hy + hh + 0.32), "dashed: training only", colour=TRAIN_ONLY, ha="right")
     return nx, nw, ny, nh
 
 
@@ -214,36 +252,36 @@ def _trunk_input(ax) -> list[tuple[float, float]]:
     """The slots the trunk reads, and the blocks of objects; returns the ``(x, width)`` of
     each ability slot of the object block."""
     sy, sh = SLOT_Y, SLOT_H
-    text(ax, 0.3, 11.35, "trunk input: one token per slot", size=10.3,
+    text(ax, (0.3, 11.35), "trunk input: one token per slot", size=10.3,
          weight="bold", ha="left")
-    badge(ax, 0.3, sy + sh, "0")
-    _slot(ax, 0.3, sy, 2.0, sh, "[GLOBAL]", "turn, phase,\nstep, kind of\nrecord")
-    _slot(ax, 2.45, sy, 2.55, sh, "[ACT]", "acting line's e\n+ X, targets,\nmodes, "
-          "outcome;\nempty in combat", fc=WHITE, lw=1.4)
-    _slot(ax, 5.15, sy, 1.9, sh, "[PLAYER]", "life, cards,\nmana by\ncolour")
-    _slot(ax, 7.2, sy, 1.9, sh, "[PLAYER]", "life, cards,\nmana by\ncolour")
+    badge(ax, (0.3, sy + sh), "0")
+    _slot(ax, (0.3, sy, 2.0, sh), ("[GLOBAL]", "turn, phase,\nstep, kind of\nrecord"))
+    _slot(ax, (2.45, sy, 2.55, sh), ("[ACT]", "acting line's e\n+ X, targets,\nmodes, "
+          "outcome;\nempty in combat"), fc=WHITE, lw=1.4)
+    _slot(ax, (5.15, sy, 1.9, sh), ("[PLAYER]", "life, cards,\nmana by\ncolour"))
+    _slot(ax, (7.2, sy, 1.9, sh), ("[PLAYER]", "life, cards,\nmana by\ncolour"))
     # One object's block: [CARD], then one slot per spell or activated line.
     bx0, bx1 = 9.25, 13.55
-    box(ax, bx0 - 0.1, sy - 1.55, bx1 - bx0 + 0.2, sh + 1.65, fc=tint(STRUCT, 0.05),
+    box(ax, (bx0 - 0.1, sy - 1.55, bx1 - bx0 + 0.2, sh + 1.65), fc=tint(STRUCT, 0.05),
         ec=RULE, lw=0.9, radius=0.22, z=1)
-    _slot(ax, bx0, sy, 2.2, sh, "[CARD]", "types, P/T,\ndamage, keyword\nflags, "
-          "combat")
+    _slot(ax, (bx0, sy, 2.2, sh), ("[CARD]", "types, P/T,\ndamage, keyword\nflags, "
+          "combat"))
     e_slots = [(11.6, 0.9), (12.6, 0.9)]
     for x, w in e_slots:
-        _slot(ax, x, sy, w, sh, "e", fc=tint(STRUCT, 0.16))
-    text(ax, bx0 + 0.08, sy - 0.18, "one block per object in the snapshot:\n[CARD], "
+        _slot(ax, (x, sy, w, sh), ("e", None), fc=tint(STRUCT, 0.16))
+    text(ax, (bx0 + 0.08, sy - 0.18), "one block per object in the snapshot:\n[CARD], "
          "then the e of each spell or\nactivated line it prints or an\nattachment "
          "grants it", size=8.0, colour=SOFT, ha="left", va="top", linespacing=1.27)
     # The ability kinds a block never holds.
     gx = 13.85
     for i, kind in enumerate(("static", "trigger", "replace-\nment")):
         x = gx + i * 0.95
-        box(ax, x, sy + 0.2, 0.85, sh - 0.4, fc=WHITE, ec=DEFECT, ls=(0, (2, 1.6)),
+        box(ax, (x, sy + 0.2, 0.85, sh - 0.4), fc=WHITE, ec=DEFECT, ls=(0, (2, 1.6)),
             lw=1.0, radius=0.12)
-        text(ax, x + 0.425, sy + sh - 0.48, "×", size=12, colour=DEFECT, weight="bold")
-        text(ax, x + 0.425, sy + sh / 2 - 0.3, kind, size=7.6, colour=DEFECT,
+        text(ax, (x + 0.425, sy + sh - 0.48), "×", size=12, colour=DEFECT, weight="bold")
+        text(ax, (x + 0.425, sy + sh / 2 - 0.3), kind, size=7.6, colour=DEFECT,
              rotation=90, linespacing=1.0)
-    text(ax, gx, sy - 0.18, "never in a block: the\nmodel sees a static,\ntrigger or "
+    text(ax, (gx, sy - 0.18), "never in a block: the\nmodel sees a static,\ntrigger or "
          "replacement\nonly through what it\nhas done to the board", size=8.0,
          colour=DEFECT, ha="left", va="top", linespacing=1.27)
     return e_slots
@@ -257,21 +295,21 @@ def _e_bus(ax, noise: tuple, e_slots: list[tuple[float, float]]) -> None:
             zorder=3, solid_joinstyle="round")
     for x in (3.72, *(x + w / 2 for x, w in e_slots)):
         arrow(ax, (x, bus_y), (x, SLOT_Y + SLOT_H), colour=E_FEED, lw=1.3, head=8, shrink=0)
-    text(ax, 4.0, bus_y + 0.22, "each line's e: the acting line's into [ACT], each "
+    text(ax, (4.0, bus_y + 0.22), "each line's e: the acting line's into [ACT], each "
          "object's own lines into its block", size=8.1, colour=MUTED, ha="left", style="italic")
 
 
 def _trunk_and_heads(ax) -> None:
     """The trunk under the slots, and the output heads under the trunk."""
     tr_y, tr_h = 4.75, 1.15
-    box(ax, 0.3, tr_y, 13.25, tr_h, fc=tint(STRUCT, 0.10), ec=STRUCT, lw=1.3)
-    text(ax, 6.93, tr_y + tr_h / 2, "trunk: transformer, 6 layers, width 256 — "
+    box(ax, (0.3, tr_y, 13.25, tr_h), fc=tint(STRUCT, 0.10), ec=STRUCT, lw=1.3)
+    text(ax, (6.93, tr_y + tr_h / 2), "trunk: transformer, 6 layers, width 256 — "
          "every slot attends to every other", size=10.2, weight="bold")
     for x in (1.3, 3.72, 6.1, 8.15):
         arrow(ax, (x, SLOT_Y), (x, tr_y + tr_h), colour=E_FEED, lw=1.1, head=7, shrink=1)
     arrow(ax, (12.4, SLOT_Y - 1.45), (12.4, tr_y + tr_h), colour=E_FEED, lw=1.1, head=7,
           shrink=1)
-    badge(ax, 13.55, tr_y + tr_h / 2, "2")
+    badge(ax, (13.55, tr_y + tr_h / 2), "2")
 
     oy, oh = 1.55, 2.4
     heads = [
@@ -284,19 +322,19 @@ def _trunk_and_heads(ax) -> None:
          "drawn; a legal target, may\nattack, may block"),
     ]
     for x, w, title, body in heads:
-        titled_box(ax, x, oy, w, oh, title, body, ec=STRUCT, lw=1.1)
+        titled_box(ax, (x, oy, w, oh), (title, body), ec=STRUCT, lw=1.1)
         arrow(ax, (x + w / 2, tr_y), (x + w / 2, oy + oh), colour=STRUCT, lw=1.1, head=8,
               shrink=1)
-    badge(ax, 13.55, oy + oh, "3")
+    badge(ax, (13.55, oy + oh), "3")
 
 
 def _read_out_ladder(ax) -> None:
     """The side panel: the read-out ladder and the ablation."""
     px, py, pw, ph = 17.1, 1.55, 6.8, 8.95
-    box(ax, px, py, pw, ph, fc=PANEL, ec="none")
-    text(ax, px + 0.3, py + ph - 0.45, "Read-out ladder", size=11, weight="bold",
+    box(ax, (px, py, pw, ph), fc=PANEL, ec="none")
+    text(ax, (px + 0.3, py + ph - 0.45), "Read-out ladder", size=11, weight="bold",
          ha="left")
-    text(ax, px + 0.3, py + ph - 0.85, "a small probe fitted to each input; rung 3 is "
+    text(ax, (px + 0.3, py + ph - 0.85), "a small probe fitted to each input; rung 3 is "
          "the\nmodel's own answer", size=8.1, colour=MUTED, ha="left", va="top",
          linespacing=1.25)
     rungs = [
@@ -309,15 +347,15 @@ def _read_out_ladder(ax) -> None:
     ]
     yy = py + ph - 1.8
     for label, body in rungs:
-        badge(ax, px + 0.6, yy, label, r=0.25, size=8.8)
-        text(ax, px + 1.1, yy, body, size=8.4, colour=SOFT, ha="left", linespacing=1.25)
+        badge(ax, (px + 0.6, yy), label, r=0.25, size=8.8)
+        text(ax, (px + 1.1, yy), body, size=8.4, colour=SOFT, ha="left", linespacing=1.25)
         yy -= 0.66 if "\n" in body else 0.5
-    text(ax, px + 0.3, yy - 0.05, "e's share = (rung 1 − rung 0) / (rung 3 − rung 0)",
+    text(ax, (px + 0.3, yy - 0.05), "e's share = (rung 1 − rung 0) / (rung 3 − rung 0)",
          size=8.6, weight="bold", ha="left")
 
     yy -= 0.7
-    text(ax, px + 0.3, yy, "Ablation", size=11, weight="bold", ha="left")
-    text(ax, px + 0.3, yy - 0.3, "in the frozen model, swap e for noise, its API\ntype's "
+    text(ax, (px + 0.3, yy), "Ablation", size=11, weight="bold", ha="left")
+    text(ax, (px + 0.3, yy - 0.3), "in the frozen model, swap e for noise, its API\ntype's "
          "mean or the nearest other text's e:", size=8.1,
          colour=MUTED, ha="left", va="top", linespacing=1.25)
     mini = [("every slot", {1, 5, 6}), ("[ACT] only", {1}), ("card slots only", {5, 6})]
@@ -326,17 +364,17 @@ def _read_out_ladder(ax) -> None:
     yy -= 1.15
     xx = px + 0.35
     for name, w in cells:
-        text(ax, xx + w / 2, yy, name, size=7.2, colour=MUTED)
+        text(ax, (xx + w / 2, yy), name, size=7.2, colour=MUTED)
         xx += w + 0.07
     yy -= 0.4
     for name, hit in mini:
         xx = px + 0.35
         for j, (_, w) in enumerate(cells):
             on = j in hit
-            box(ax, xx, yy - 0.15, w, 0.3, fc=ABLATE if on else WHITE,
+            box(ax, (xx, yy - 0.15, w, 0.3), fc=ABLATE if on else WHITE,
                 ec=ABLATE if on else RULE, lw=0.8, radius=0.06, z=5)
             xx += w + 0.07
-        text(ax, xx + 0.15, yy, name, size=8.4, colour=SOFT, ha="left")
+        text(ax, (xx + 0.15, yy), name, size=8.4, colour=SOFT, ha="left")
         yy -= 0.42
 
 
@@ -354,10 +392,16 @@ def model_and_probes() -> None:
 # ── 2. the validation strata ────────────────────────────────────────────
 
 
-def _game_tile(ax, x, y, dest: str | None, *, w=0.62, h=0.44):
+#: A game tile's size.
+TILE_W, TILE_H = 0.62, 0.44
+
+
+def _game_tile(ax, xy, dest: str | None):
     """One game: a tile of record dots, outlined by the stratum it goes to."""
+    x, y = xy
+    w, h = TILE_W, TILE_H
     colour = {"card": PROBE, "game": ABLATE}.get(dest, RULE)
-    box(ax, x, y, w, h, fc=WHITE, ec=colour, lw=1.3 if dest else 0.8, radius=0.08, z=3)
+    box(ax, (x, y, w, h), fc=WHITE, ec=colour, lw=1.3 if dest else 0.8, radius=0.08, z=3)
     for i in range(3):
         dot = PROBE if dest == "card" and i == 1 else tint(STRUCT, 0.35)
         ax.add_patch(Circle((x + 0.15 + i * 0.16, y + h / 2), 0.055, fc=dot, ec="none",
@@ -370,18 +414,18 @@ STRATUM = {"card": PROBE, "game": ABLATE, "train": STRUCT}
 
 def _corpus_grid(ax) -> None:
     """The corpus as one tile per game, each outlined by the stratum it goes to."""
-    text(ax, 0.3, 11.95, "the corpus, one tile per game", size=10.5, weight="bold",
+    text(ax, (0.3, 11.95), "the corpus, one tile per game", size=10.5, weight="bold",
          ha="left")
-    text(ax, 0.3, 11.5, "each dot a record; a rose dot names a held-out card",
+    text(ax, (0.3, 11.5), "each dot a record; a rose dot names a held-out card",
          size=8.3, colour=MUTED, ha="left")
     where = {(0, 2): "card", (1, 4): "card", (3, 1): "card", (4, 5): "card",
              (6, 3): "card", (2, 0): "game", (5, 2): "game"}
     for r in range(8):
         for c in range(6):
-            _game_tile(ax, 0.3 + c * 0.74, 10.4 - r * 0.6, where.get((r, c)))
-    text(ax, 0.3, 5.95, "outline: rose, the card-disjoint stratum;\nviolet, hashed to the "
+            _game_tile(ax, (0.3 + c * 0.74, 10.4 - r * 0.6), where.get((r, c)))
+    text(ax, (0.3, 5.95), "outline: rose, the card-disjoint stratum;\nviolet, hashed to the "
          "game-disjoint one", size=8.3, colour=MUTED, ha="left", va="top", linespacing=1.3)
-    text(ax, 0.3, 5.0, "Held-out texts are picked by a hash of each\ntext's masked "
+    text(ax, (0.3, 5.0), "Held-out texts are picked by a hash of each\ntext's masked "
          "template; a card carrying one\nis a held-out card. Training games are "
          "played\nwithout any held-out card, and a separate\ncollection plays them.",
          size=8.3, colour=SOFT, ha="left", va="top", linespacing=1.3)
@@ -389,25 +433,29 @@ def _corpus_grid(ax) -> None:
 
 def _stratum_questions(ax) -> tuple[tuple, tuple]:
     """The two questions asked of a whole game; returns each one's ``(x, y, w, h)``."""
-    def question(x, y, w, h, body):
-        box(ax, x, y, w, h, fc=PANEL, ec=STRUCT, lw=1.1, radius=0.3)
-        text(ax, x + w / 2, y + h / 2, body, size=9.0, linespacing=1.3)
+    def question(rect, body):
+        x, y, w, h = rect
+        box(ax, rect, fc=PANEL, ec=STRUCT, lw=1.1, radius=0.3)
+        text(ax, (x + w / 2, y + h / 2), body, size=9.0, linespacing=1.3)
 
     q1 = (5.9, 9.4, 4.3, 1.75)
     q2 = (5.9, 6.0, 4.3, 1.75)
-    question(*q1, "does any record of the game\nname a held-out card, acting\nor "
+    question(q1, "does any record of the game\nname a held-out card, acting\nor "
              "anywhere on the board?")
-    question(*q2, "does the game's id hash\ninto a small fixed share?")
+    question(q2, "does the game's id hash\ninto a small fixed share?")
     arrow(ax, (4.75, q1[1] + q1[3] / 2), (q1[0], q1[1] + q1[3] / 2), colour=SOFT)
     arrow(ax, (q1[0] + q1[2] / 2, q1[1]), (q2[0] + q2[2] / 2, q2[1] + q2[3]),
           colour=SOFT)
-    text(ax, q1[0] + q1[2] / 2 + 0.15, q1[1] - 0.6, "no", size=8.6, colour=MUTED,
+    text(ax, (q1[0] + q1[2] / 2 + 0.15, q1[1] - 0.6), "no", size=8.6, colour=MUTED,
          ha="left", weight="bold")
     return q1, q2
 
 
-def _stratum_destinations(ax, dx: float, dw: float, q1: tuple, q2: tuple) -> None:
-    """The three destinations, the column of which is at ``dx``, each reached from a question."""
+def _stratum_destinations(ax, column: tuple[float, float], questions: tuple) -> None:
+    """The three destinations, in the column ``(x, width)``, each reached from one of the
+    two questions."""
+    dx, dw = column
+    q1, q2 = questions
     dests = [
         ("card", 9.25, 2.05, "card-disjoint stratum",
          "games holding a held-out card, whose\nability texts the model never "
@@ -419,7 +467,7 @@ def _stratum_destinations(ax, dx: float, dw: float, q1: tuple, q2: tuple) -> Non
     ]
     for key, y, dh, title, body in dests:
         colour = STRATUM[key]
-        titled_box(ax, dx, y, dw, dh, title, body, pad=0.4, title_gap=0.4, body_gap=0.8,
+        titled_box(ax, (dx, y, dw, dh), (title, body), pad=0.4, title_gap=0.4, body_gap=0.8,
                    title_size=10.3, body_size=8.4, linespacing=1.3, fc=tint(colour, 0.08),
                    ec=colour, lw=1.4)
         ax.add_patch(FancyBboxPatch((dx, y), 0.16, dh,
@@ -427,15 +475,15 @@ def _stratum_destinations(ax, dx: float, dw: float, q1: tuple, q2: tuple) -> Non
                                     fc=colour, ec="none", zorder=4))
     arrow(ax, (q1[0] + q1[2], q1[1] + q1[3] / 2), (dx, 9.25 + 2.05 / 2),
           colour=STRATUM["card"], lw=1.5)
-    text(ax, (q1[0] + q1[2] + dx) / 2, q1[1] + q1[3] / 2 + 0.25, "yes", size=8.6,
+    text(ax, ((q1[0] + q1[2] + dx) / 2, q1[1] + q1[3] / 2 + 0.25), "yes", size=8.6,
          colour=STRATUM["card"], weight="bold")
     arrow(ax, (q2[0] + q2[2], q2[1] + q2[3] / 2), (dx, 5.85 + 2.05 / 2),
           colour=STRATUM["game"], lw=1.5)
-    text(ax, (q2[0] + q2[2] + dx) / 2, q2[1] + q2[3] / 2 + 0.25, "yes", size=8.6,
+    text(ax, ((q2[0] + q2[2] + dx) / 2, q2[1] + q2[3] / 2 + 0.25), "yes", size=8.6,
          colour=STRATUM["game"], weight="bold")
     arrow(ax, (q2[0] + q2[2] / 2, q2[1]), (dx, 3.05 + 1.35 / 2), colour=STRATUM["train"],
           lw=1.5, rad=0.3)
-    text(ax, q2[0] + q2[2] / 2 - 0.15, q2[1] - 0.5, "no", size=8.6, colour=MUTED,
+    text(ax, (q2[0] + q2[2] / 2 - 0.15, q2[1] - 0.5), "no", size=8.6, colour=MUTED,
          weight="bold", ha="right")
 
 
@@ -457,28 +505,28 @@ def _validation_outputs(ax, dx: float, dw: float) -> None:
     for y, title, body in outs:
         arrow(ax, (dx + dw + 0.3, (top + bottom) / 2), (ox, y + oh / 2), colour=SOFT,
               rad=0.0)
-        titled_box(ax, ox, y, ow, oh, title, body, pad=0.25, body_gap=0.72, title_size=9.8,
+        titled_box(ax, (ox, y, ow, oh), (title, body), pad=0.25, body_gap=0.72, title_size=9.8,
                    body_size=8.3, linespacing=1.3, ec=SOFT, lw=1.1)
 
 
 def _strata_table(ax) -> None:
     """The vocabulary, as a table: what each stratum tests."""
     tx, ty = 0.3, 0.45
-    box(ax, tx, ty - 0.25, 10.0, 2.25, fc=PANEL, ec="none")
+    box(ax, (tx, ty - 0.25, 10.0, 2.25), fc=PANEL, ec="none")
     cols = [("the game in training?", 5.4), ("its ability texts in training?", 8.35)]
     hy = ty + 1.55
-    text(ax, tx + 0.3, hy, "what each stratum tests", size=9.8, weight="bold", ha="left")
+    text(ax, (tx + 0.3, hy), "what each stratum tests", size=9.8, weight="bold", ha="left")
     for label, x in cols:
-        text(ax, x, hy, label, size=8.3, colour=MUTED)
+        text(ax, (x, hy), label, size=8.3, colour=MUTED)
     rows = [("game-disjoint", STRATUM["game"], "no", "yes"),
             ("card-disjoint", STRATUM["card"], "no", "not the held-out card's")]
     for i, (name, colour, a, b) in enumerate(rows):
         y = hy - 0.6 - i * 0.55
         ax.add_patch(Circle((tx + 0.42, y), 0.1, fc=colour, ec="none", zorder=4))
-        text(ax, tx + 0.65, y, name, size=9.0, ha="left", weight="bold")
-        text(ax, cols[0][1], y, a, size=9.0, colour=SOFT)
-        text(ax, cols[1][1], y, b, size=9.0, colour=SOFT)
-    text(ax, 11.6, 2.35, "a whole game goes one way, never single records:\nrecords "
+        text(ax, (tx + 0.65, y), name, size=9.0, ha="left", weight="bold")
+        text(ax, (cols[0][1], y), a, size=9.0, colour=SOFT)
+        text(ax, (cols[1][1], y), b, size=9.0, colour=SOFT)
+    text(ax, (11.6, 2.35), "a whole game goes one way, never single records:\nrecords "
          "of one game share a board, so a held-out\ncard beside a training record "
          "would leak into it", size=8.2, colour=MUTED, ha="left", va="top",
          style="italic", linespacing=1.3)
@@ -490,7 +538,7 @@ def validation_strata() -> None:
     dx, dw = 11.6, 5.1
     _corpus_grid(ax)
     q1, q2 = _stratum_questions(ax)
-    _stratum_destinations(ax, dx, dw, q1, q2)
+    _stratum_destinations(ax, (dx, dw), (q1, q2))
     _validation_outputs(ax, dx, dw)
     _strata_table(ax)
     save(fig, "diagram-validation-strata")
@@ -499,9 +547,9 @@ def validation_strata() -> None:
 # ── 3. one combat damage step, and what a gen-2 combat record captures ──
 
 
-def _hatch_box(ax, x, y, w, h, colour):
-    """A box whose fill is diagonal hatching: something the corpus lost."""
-    patch = FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=0.14",
+def _hatch_box(ax, rect, colour):
+    """A box ``(x, y, w, h)`` whose fill is diagonal hatching: something the corpus lost."""
+    patch = FancyBboxPatch(rect[:2], *rect[2:], boxstyle="round,pad=0,rounding_size=0.14",
                            fc="none", ec=colour, lw=0.0, hatch="////", zorder=3)
     patch.set_edgecolor(tint(colour, 0.22))
     ax.add_patch(patch)
@@ -526,20 +574,20 @@ def _damage_lanes(ax) -> None:
         (17.35, 2.55, "step ends", "Forge clears the\nassignment table"),
     ]
     lanes = [("first-strike\ndamage step", FIRST_Y), ("regular\ndamage step", REGULAR_Y)]
-    text(ax, 0.3, 13.45, "One combat: a first-strike step, then a regular step",
+    text(ax, (0.3, 13.45), "One combat: a first-strike step, then a regular step",
          size=11.5, weight="bold", ha="left")
-    text(ax, 0.3, 12.95, "the first-strike step happens only when an attacking or "
+    text(ax, (0.3, 12.95), "the first-strike step happens only when an attacking or "
          "blocking creature has first strike or double strike; each step is its own "
          "combat record",
          size=8.6, colour=MUTED, ha="left")
 
     for name, y in lanes:
-        box(ax, 0.3, y - 0.15, END_X - 0.3 + 0.2, LANE_H + 0.3, fc=PANEL, ec="none",
+        box(ax, (0.3, y - 0.15, END_X - 0.3 + 0.2, LANE_H + 0.3), fc=PANEL, ec="none",
             radius=0.25, z=1)
-        text(ax, 0.6, y + LANE_H / 2, name, size=10, weight="bold", ha="left",
+        text(ax, (0.6, y + LANE_H / 2), name, size=10, weight="bold", ha="left",
              linespacing=1.2)
         for sx, sw, title, detail in stages:
-            titled_box(ax, sx, y + 0.12, sw, LANE_H - 0.24, title.replace("\n", " "), detail,
+            titled_box(ax, (sx, y + 0.12, sw, LANE_H - 0.24), (title.replace("\n", " "), detail),
                        pad=0.18, title_gap=0.3, body_gap=0.6, title_size=8.9, body_size=7.8,
                        linespacing=1.2, ec=RULE, lw=0.9, radius=0.14)
         for (sx, sw, *_), (nx, *_) in zip(stages, stages[1:]):
@@ -550,7 +598,7 @@ def _damage_lanes(ax) -> None:
                 zorder=4, solid_capstyle="round")
     arrow(ax, (1.2, FIRST_Y - 0.2), (1.2, REGULAR_Y + LANE_H + 0.2), colour=MUTED, lw=1.2,
           head=8)
-    text(ax, 1.4, (FIRST_Y + REGULAR_Y + LANE_H) / 2, "then", size=8.4, colour=MUTED,
+    text(ax, (1.4, (FIRST_Y + REGULAR_Y + LANE_H) / 2), "then", size=8.4, colour=MUTED,
          ha="left", style="italic")
 
 
@@ -560,52 +608,52 @@ def _record_extents(ax) -> None:
     top = ry + LANE_H + 0.32
     ax.plot([FIRST_DAMAGE, FIRST_DAMAGE, END_X, END_X], [top - 0.12, top, top, top - 0.12],
             color=STRUCT, lw=2.0, zorder=5, solid_capstyle="round")
-    text(ax, FIRST_DAMAGE + 0.1, top + 0.3, "gen-2 combat record: every event until "
+    text(ax, (FIRST_DAMAGE + 0.1, top + 0.3), "gen-2 combat record: every event until "
          "the phase changes", size=8.7, weight="bold", ha="left", colour=STRUCT)
     # Gen-3 stops the record where the stack starts.
     ax.plot([12.55, 12.55], [ry - 0.3, top + 0.1], color=ABLATE, lw=1.6, zorder=6,
             ls=(0, (3, 2)))
-    text(ax, 12.7, ry - 0.3, "gen-3 ends the record at the first\nability to go on the stack",
+    text(ax, (12.7, ry - 0.3), "gen-3 ends the record at the first\nability to go on the stack",
          size=7.9, colour=ABLATE, ha="left", va="top", linespacing=1.2, weight="bold")
 
     # Snapshots: gen-2 takes it at the first damage event; the gen-3 draft moves it.
     for y in (ry, fy):
         ax.plot([FIRST_DAMAGE, FIRST_DAMAGE], [y - 0.1, y + LANE_H + 0.1], color=STRUCT,
                 lw=2.0, zorder=6, solid_capstyle="round")
-    text(ax, FIRST_DAMAGE + 0.42, ry - 0.42, "gen-2 snapshot, at the\nstep's first damage "
+    text(ax, (FIRST_DAMAGE + 0.42, ry - 0.42), "gen-2 snapshot, at the\nstep's first damage "
          "event", size=7.9, colour=STRUCT, weight="bold", ha="left", va="top",
          linespacing=1.2)
     ax.plot([STEP_X0 + 0.06, STEP_X0 + 0.06], [ry - 0.1, ry + LANE_H + 0.1], color=ABLATE,
             lw=1.6, zorder=6, ls=(0, (3, 2)))
-    text(ax, STEP_X0 + 0.06, ry - 0.3, "step begins; the gen-3\ndraft's snapshot",
+    text(ax, (STEP_X0 + 0.06, ry - 0.3), "step begins; the gen-3\ndraft's snapshot",
          size=7.9, colour=ABLATE, weight="bold", ha="left", va="top", linespacing=1.2)
 
     # The first-strike step: what reached a gen-2 record.
-    _hatch_box(ax, 6.85, fy + 0.12, 5.4, LANE_H - 0.24, DEFECT)
+    _hatch_box(ax, (6.85, fy + 0.12, 5.4, LANE_H - 0.24), DEFECT)
     ftop = fy + LANE_H + 0.32
     ax.plot([FIRST_DAMAGE, FIRST_DAMAGE, END_X, END_X],
             [ftop - 0.12, ftop, ftop, ftop - 0.12], color=DEFECT, lw=2.0, zorder=5,
             ls=(0, (4, 2)))
-    text(ax, FIRST_DAMAGE + 0.1, ftop + 0.3, "gen-2: a record only when a player was "
+    text(ax, (FIRST_DAMAGE + 0.1, ftop + 0.3), "gen-2: a record only when a player was "
          "hit, holding that damage alone; the hatched parts reached no record", size=8.7,
          weight="bold", ha="left", colour=DEFECT)
 
     # Defect badges, placed where each defect lives.
-    badge(ax, 9.55, fy + LANE_H + 0.05, "1", DEFECT)
-    badge(ax, 6.55, ry + LANE_H - 0.05, "2", DEFECT)
-    badge(ax, FIRST_DAMAGE + 0.35, ry + 0.2, "3", DEFECT)
-    badge(ax, 16.85, ry + LANE_H - 0.05, "4", DEFECT)
-    badge(ax, FIRST_DAMAGE + 0.17, ry - 0.62, "5", DEFECT, r=0.22, size=8.5)
+    badge(ax, (9.55, fy + LANE_H + 0.05), "1", colour=DEFECT)
+    badge(ax, (6.55, ry + LANE_H - 0.05), "2", colour=DEFECT)
+    badge(ax, (FIRST_DAMAGE + 0.35, ry + 0.2), "3", colour=DEFECT)
+    badge(ax, (16.85, ry + LANE_H - 0.05), "4", colour=DEFECT)
+    badge(ax, (FIRST_DAMAGE + 0.17, ry - 0.62), "5", colour=DEFECT, r=0.22, size=8.5)
 
 
 def _record_contents(ax) -> None:
     """What a combat record holds."""
     fy, ry = FIRST_Y, REGULAR_Y
     cx, cw = 20.55, 3.65
-    box(ax, cx, ry - 0.15, cw, fy + LANE_H + 0.15 - ry + 0.15, fc=WHITE, ec=STRUCT, lw=1.2)
-    text(ax, cx + 0.25, fy + LANE_H - 0.25, "a combat record", size=10, weight="bold",
+    box(ax, (cx, ry - 0.15, cw, fy + LANE_H + 0.15 - ry + 0.15), fc=WHITE, ec=STRUCT, lw=1.2)
+    text(ax, (cx + 0.25, fy + LANE_H - 0.25), "a combat record", size=10, weight="bold",
          ha="left")
-    text(ax, cx + 0.25, fy + LANE_H - 0.65, "one damage step", size=8.3, colour=MUTED,
+    text(ax, (cx + 0.25, fy + LANE_H - 0.65), "one damage step", size=8.3, colour=MUTED,
          ha="left")
     items = [
         "the board snapshot",
@@ -617,10 +665,10 @@ def _record_contents(ax) -> None:
     yy = fy + LANE_H - 1.2
     for item in items:
         ax.add_patch(Circle((cx + 0.35, yy), 0.07, fc=STRUCT, ec="none", zorder=5))
-        text(ax, cx + 0.6, yy + 0.15, item, size=8.4, colour=SOFT, ha="left", va="top",
+        text(ax, (cx + 0.6, yy + 0.15), item, size=8.4, colour=SOFT, ha="left", va="top",
              linespacing=1.2)
         yy -= 0.85 if "\n" in item else 0.5
-    text(ax, cx + 0.25, yy - 0.05, "No line acts, so [ACT]\nis empty. The model\n"
+    text(ax, (cx + 0.25, yy - 0.05), "No line acts, so [ACT]\nis empty. The model\n"
          "predicts what this step\nalone does to every\ncard and player.", size=8.3,
          colour=INK, ha="left", va="top", linespacing=1.25)
 
@@ -628,9 +676,9 @@ def _record_contents(ax) -> None:
 def _defect_list(ax) -> None:
     """The collector defects of the gen-2 corpus, each beside what gen-3 collects instead."""
     ly = 3.15
-    text(ax, 0.3, ly + 0.35, "Collector defects in the gen-2 corpus", size=10,
+    text(ax, (0.3, ly + 0.35), "Collector defects in the gen-2 corpus", size=10,
          weight="bold", ha="left", colour=DEFECT)
-    text(ax, 11.3, ly + 0.35, "what gen-3 collects instead", size=10, weight="bold",
+    text(ax, (11.3, ly + 0.35), "what gen-3 collects instead", size=10, weight="bold",
          ha="left", colour=ABLATE)
     rows = [
         ("1", "Forge's first-strike step went unrecognised: creature damage, life "
@@ -647,11 +695,11 @@ def _defect_list(ax) -> None:
     ]
     yy = ly - 0.3
     for label, body, fix in rows:
-        badge(ax, 0.6, yy - (0.17 if "\n" in body else 0), label, DEFECT, r=0.22,
+        badge(ax, (0.6, yy - (0.17 if "\n" in body else 0)), label, colour=DEFECT, r=0.22,
               size=8.5)
-        text(ax, 1.05, yy, body, size=8.3, colour=SOFT, ha="left", va="top" if "\n"
+        text(ax, (1.05, yy), body, size=8.3, colour=SOFT, ha="left", va="top" if "\n"
              in body else "center", linespacing=1.25)
-        text(ax, 11.3, yy, fix, size=8.3, colour=ABLATE, ha="left", va="center")
+        text(ax, (11.3, yy), fix, size=8.3, colour=ABLATE, ha="left", va="center")
         yy -= 0.95 if "\n" in body else 0.55
 
 
@@ -723,8 +771,9 @@ class Mono:
         self.char = extent.width / 40
         self.line = extent.height * 1.32
 
-    def block(self, x, y_top, lines, *, colour=INK, marks=()):
-        """Draw ``lines`` from ``y_top`` down; ``marks`` are (substring, colour) pairs."""
+    def block(self, xy_top, lines, marks=()):
+        """Draw ``lines`` from ``xy_top``'s y down; ``marks`` are (substring, colour) pairs."""
+        x, y_top = xy_top
         for i, line in enumerate(lines):
             y = y_top - (i + 0.5) * self.line
             for word, mark in marks:
@@ -736,25 +785,31 @@ class Mono:
                         boxstyle="round,pad=0,rounding_size=0.06",
                         fc=tint(mark, 0.2), ec="none", zorder=5))
                     start = line.find(word, start + 1)
-            text(self.ax, x, y, line, size=self.size, colour=colour, ha="left", mono=True)
+            text(self.ax, (x, y), line, size=self.size, colour=INK, ha="left", mono=True)
         return len(lines) * self.line
 
     def width(self, lines) -> float:
         return max(len(line) for line in lines) * self.char
 
+    def segment(self, xy_top, lines, **style):
+        """A rounded box around a block of monospaced lines, its top-left corner at
+        ``xy_top``; ``style`` gives its ``fc`` and ``ec``, and may set ``marks``, ``ls``
+        and ``pad``. Returns its width and height."""
+        o = {"marks": (), "ls": "-", "pad": 0.22, **style}
+        x, y_top = xy_top
+        pad = o["pad"]
+        h = len(lines) * self.line + 2 * pad
+        w = self.width(lines) + 2 * pad
+        box(self.ax, (x, y_top - h, w, h), fc=o["fc"], ec=o["ec"], lw=1.1, ls=o["ls"],
+            radius=0.14)
+        self.block((x + pad, y_top - pad), lines, marks=o["marks"])
+        return w, h
 
-def _segment(ax, mono, x, y_top, lines, *, fc, ec, marks=(), ls="-", pad=0.22):
-    """A rounded box around a block of monospaced lines; returns its height."""
-    h = len(lines) * mono.line + 2 * pad
-    w = mono.width(lines) + 2 * pad
-    box(ax, x, y_top - h, w, h, fc=fc, ec=ec, lw=1.1, ls=ls, radius=0.14)
-    mono.block(x + pad, y_top - pad, lines, marks=marks)
-    return w, h
 
-
-def _seg_chip(ax, x, y):
-    box(ax, x - 0.42, y - 0.17, 0.84, 0.34, fc=STRUCT, ec=STRUCT, radius=0.1, z=6)
-    text(ax, x, y, "[SEG]", size=7.6, colour=WHITE, weight="bold", mono=True, z=7)
+def _seg_chip(ax, xy):
+    x, y = xy
+    box(ax, (x - 0.42, y - 0.17, 0.84, 0.34), fc=STRUCT, ec=STRUCT, radius=0.1, z=6)
+    text(ax, (x, y), "[SEG]", size=7.6, colour=WHITE, weight="bold", mono=True, z=7)
 
 
 def _pridemate_script_and_encodings(ax, mono: Mono) -> tuple[float, float, float]:
@@ -762,48 +817,48 @@ def _pridemate_script_and_encodings(ax, mono: Mono) -> tuple[float, float, float
     returns the x of the two columns and the lowest y the
     chain drawn in the second reaches."""
     root_fc, effect_fc, label = WHITE, tint(STRUCT, 0.07), ABLATE
-    text(ax, 0.3, 17.1, "Ajani's Pridemate in Forge's script: a trigger line and the "
+    text(ax, (0.3, 17.1), "Ajani's Pridemate in Forge's script: a trigger line and the "
          "SVar its Execute$ names", size=10.5, weight="bold", ha="left")
-    sw, sh = _segment(ax, mono, 0.3, 16.75, PRIDEMATE_SCRIPT, fc=PANEL, ec="none",
+    sw, sh = mono.segment((0.3, 16.75), PRIDEMATE_SCRIPT, fc=PANEL, ec="none",
                       marks=[("TrigPutCounter", MUTED)], pad=0.3)
-    text(ax, 0.3 + sw + 0.35, 16.75 - 0.3 - 1.4 * mono.line, "the trigger: when it "
+    text(ax, (0.3 + sw + 0.35, 16.75 - 0.3 - 1.4 * mono.line), "the trigger: when it "
          "fires, and\nthe label of the ability it executes", size=8.3, colour=SOFT,
          ha="left", va="center", linespacing=1.25)
-    text(ax, 0.3 + sw + 0.35, 16.75 - 0.3 - 4.0 * mono.line, "the SVar that label "
+    text(ax, (0.3 + sw + 0.35, 16.75 - 0.3 - 4.0 * mono.line), "the SVar that label "
          "names: the\neffect, which puts the counter", size=8.3, colour=SOFT, ha="left",
          va="center", linespacing=1.25)
 
     top = 16.75 - sh - 0.75
     gx1, gx2 = 0.3, 12.35
-    text(ax, gx1, top, "gen-1 encodes the root line only", size=10.3, weight="bold",
+    text(ax, (gx1, top), "gen-1 encodes the root line only", size=10.3, weight="bold",
          ha="left")
-    text(ax, gx2, top, "gen-2 encodes the whole chain, in resolution order", size=10.3,
+    text(ax, (gx2, top), "gen-2 encodes the whole chain, in resolution order", size=10.3,
          weight="bold", ha="left")
     y = top - 0.4
-    w1, h1 = _segment(ax, mono, gx1, y, PRIDEMATE_ROOT_GEN1, fc=root_fc, ec=STRUCT,
+    w1, h1 = mono.segment((gx1, y), PRIDEMATE_ROOT_GEN1, fc=root_fc, ec=STRUCT,
                       marks=[("TrigPutCounter", MUTED)])
     ghost_y = y - h1 - 0.45
-    w_ghost, h_ghost = _segment(ax, mono, gx1, ghost_y, ["DB$ PutCounter | Defined$ Self | "
+    w_ghost, h_ghost = mono.segment((gx1, ghost_y), ["DB$ PutCounter | Defined$ Self | "
                                 "CounterType$ P1P1 | CounterNum$ 1"], fc=WHITE, ec=DEFECT,
                                 ls=(0, (3, 2)))
-    text(ax, gx1 + w_ghost + 0.25, ghost_y - h_ghost / 2, "not in the text: the counter\n"
+    text(ax, (gx1 + w_ghost + 0.25, ghost_y - h_ghost / 2), "not in the text: the counter\n"
          "type and count reach the\nmodel only as the English\nof the description", size=8.2,
          colour=DEFECT, ha="left", va="center", linespacing=1.25)
     ax.plot([gx1 + 0.2, gx1 + w_ghost - 0.2], [ghost_y - h_ghost / 2] * 2,
             color=tint(DEFECT, 0.6), lw=1.0, zorder=7)
 
-    w2, h2 = _segment(ax, mono, gx2, y, PRIDEMATE_ROOT_GEN2, fc=root_fc, ec=STRUCT,
+    w2, h2 = mono.segment((gx2, y), PRIDEMATE_ROOT_GEN2, fc=root_fc, ec=STRUCT,
                       marks=[("SV1", label)])
     chip_y = y - h2 - 0.3
-    _seg_chip(ax, gx2 + 0.75, chip_y)
-    w3, h3 = _segment(ax, mono, gx2, chip_y - 0.3, PRIDEMATE_EFFECT_GEN2, fc=effect_fc,
+    _seg_chip(ax, (gx2 + 0.75, chip_y))
+    w3, h3 = mono.segment((gx2, chip_y - 0.3), PRIDEMATE_EFFECT_GEN2, fc=effect_fc,
                       ec=STRUCT, marks=[("SV1", label)])
     note_x = gx2 + max(w2, w3) + 0.3
-    text(ax, note_x, y - 0.25, "root segment:\nthe trigger", size=8.2, colour=SOFT,
+    text(ax, (note_x, y - 0.25), "root segment:\nthe trigger", size=8.2, colour=SOFT,
          ha="left", va="top", linespacing=1.25)
-    text(ax, note_x, chip_y - 0.3 - h3 / 2, "the effect, opened\nby its label", size=8.2,
+    text(ax, (note_x, chip_y - 0.3 - h3 / 2), "the effect, opened\nby its label", size=8.2,
          colour=SOFT, ha="left", va="center", linespacing=1.25)
-    text(ax, gx2, chip_y - 0.3 - h3 - 0.45, "TrigPutCounter is renamed SV1: chain "
+    text(ax, (gx2, chip_y - 0.3 - h3 - 0.45), "TrigPutCounter is renamed SV1: chain "
          "labels are numbered SV1, SV2, …\nby first appearance, restarting on every "
          "line, so a reference and the segment\nit names still match while the "
          "author's name for it is dropped.", size=8.2, colour=label, ha="left",
@@ -811,43 +866,45 @@ def _pridemate_script_and_encodings(ax, mono: Mono) -> tuple[float, float, float
     return gx1, gx2, min(ghost_y - h_ghost, chip_y - 0.3 - h3 - 1.35)
 
 
-def _inset_chain_and_charm(ax, small: Mono, gx1: float, gx2: float, iy: float,
-                           width: float) -> None:
-    """The bottom insets: a sub-ability chain, and a charm's modes."""
+def _inset_chain(ax, small: Mono, gx1: float, iy: float) -> None:
+    """The bottom-left inset: a sub-ability chain."""
     root_fc, effect_fc, label = WHITE, tint(STRUCT, 0.07), ABLATE
-    ax.plot([0.3, width - 0.3], [iy + 0.35, iy + 0.35], color=RULE, lw=1.0)
-    text(ax, gx1, iy - 0.15, "A SubAbility$ adds a segment: Inspiring Overseer, gen-2",
+    text(ax, (gx1, iy - 0.15), "A SubAbility$ adds a segment: Inspiring Overseer, gen-2",
          size=9.8, weight="bold", ha="left")
     yy = iy - 0.6
     for k, seg in enumerate(OVERSEER_GEN2):
-        w, h = _segment(ax, small, gx1, yy, seg, fc=root_fc if k == 0 else effect_fc,
+        w, h = small.segment((gx1, yy), seg, fc=root_fc if k == 0 else effect_fc,
                         ec=STRUCT, marks=[("SV1", label), ("SV2", label)], pad=0.18)
         yy -= h
         if k < len(OVERSEER_GEN2) - 1:
-            _seg_chip(ax, gx1 + 0.75, yy - 0.27)
+            _seg_chip(ax, (gx1 + 0.75, yy - 0.27))
             yy -= 0.54
-    text(ax, gx1 + 5.3, iy - 1.55 - small.line * 4, "trigger, then the\nExecute$ effect, "
+    text(ax, (gx1 + 5.3, iy - 1.55 - small.line * 4), "trigger, then the\nExecute$ effect, "
          "then\nits SubAbility$", size=8.2, colour=SOFT, ha="left", va="top",
          linespacing=1.25)
 
-    text(ax, gx2, iy - 0.15, "A charm: each mode its own line, its own e — Barbed "
+
+def _inset_charm(ax, small: Mono, gx2: float, iy: float) -> None:
+    """The bottom-right inset: a charm's modes, each its own line and its own e."""
+    root_fc, effect_fc, label = WHITE, tint(STRUCT, 0.07), ABLATE
+    text(ax, (gx2, iy - 0.15), "A charm: each mode its own line, its own e — Barbed "
          "Lightning, gen-2", size=9.8, weight="bold", ha="left")
     yy = iy - 0.6
     for name, seg in CHARM_GEN2:
-        w, h = _segment(ax, small, gx2 + 1.5, yy, seg, fc=root_fc if name == "spell"
+        w, h = small.segment((gx2 + 1.5, yy), seg, fc=root_fc if name == "spell"
                         else effect_fc, ec=STRUCT, marks=[("SV1", label), ("SV2", label)],
                         pad=0.18)
-        text(ax, gx2 + 1.3, yy - h / 2, name, size=8.4, colour=SOFT, ha="right",
+        text(ax, (gx2 + 1.3, yy - h / 2), name, size=8.4, colour=SOFT, ha="right",
              weight="bold")
         ex_x = gx2 + 1.5 + w + 0.25
         arrow(ax, (ex_x, yy - h / 2), (ex_x + 0.6, yy - h / 2), colour=MUTED, lw=1.0,
               head=7, shrink=0)
-        box(ax, ex_x + 0.65, yy - h / 2 - 0.25, 0.55, 0.5, fc=tint(STRUCT, 0.16),
+        box(ax, (ex_x + 0.65, yy - h / 2 - 0.25, 0.55, 0.5), fc=tint(STRUCT, 0.16),
             ec=STRUCT, lw=1.0, radius=0.1)
-        text(ax, ex_x + 0.925, yy - h / 2, "e", size=10.5, style="italic",
+        text(ax, (ex_x + 0.925, yy - h / 2), "e", size=10.5, style="italic",
              weight="bold")
         yy -= h + 0.25
-    text(ax, gx2 + 1.5, yy - 0.05, "The root line keeps only its own segment, the choice. "
+    text(ax, (gx2 + 1.5, yy - 0.05), "The root line keeps only its own segment, the choice. "
          "Each mode's line\nopens with SV1, because the numbering restarts on every "
          "line.",
          size=8.2, colour=label, ha="left", va="top", linespacing=1.3)
@@ -859,7 +916,10 @@ def encoder_reads() -> None:
     mono = Mono(fig, ax, 8.6)
     small = Mono(fig, ax, 7.9)
     gx1, gx2, lowest = _pridemate_script_and_encodings(ax, mono)
-    _inset_chain_and_charm(ax, small, gx1, gx2, lowest - 0.8, W)
+    iy = lowest - 0.8
+    ax.plot([0.3, W - 0.3], [iy + 0.35, iy + 0.35], color=RULE, lw=1.0)
+    _inset_chain(ax, small, gx1, iy)
+    _inset_charm(ax, small, gx2, iy)
     save(fig, "diagram-encoder-reads")
 
 
@@ -878,73 +938,105 @@ def _cloud(n: int = 260, seed: int = 7):
     return points, rot @ scale @ scale @ rot.T
 
 
-def _ellipse(ax, centre, cov, k, **kw):
-    """The ``k``-sigma ellipse of ``cov`` around ``centre``."""
+def _ellipse(ax, centre, shape: tuple, **kw):
+    """The ``k``-sigma ellipse of ``cov`` around ``centre``, ``shape`` being ``(cov, k)``."""
+    cov, k = shape
     values, vectors = np.linalg.eigh(cov)
     angle = np.degrees(np.arctan2(vectors[1, 1], vectors[0, 1]))
     ax.add_patch(Ellipse(centre, 2 * k * np.sqrt(values[1]), 2 * k * np.sqrt(values[0]),
                          angle=angle, **kw))
 
 
-def noise_shapes() -> None:
-    """One panel per shape of the noise; the cloud is schematic, the noise exaggerated."""
-    points, cov = _cloud()
-    ratio = 0.35  # drawn far above gen-2's 0.1 so that every shape is visible
+#: Each panel: its title, its caption and the shape of its noise.
+NOISE_PANELS = [
+    ("gen-1: a fixed noise", "0.05 per coordinate, whatever the\nspread. In gen-1's "
+     "cache the noise\nis 0.40 long against vectors 53\nlong: under a hundredth",
+     "fixed"),
+    ("each e normalized to\none length first", "the noise cannot be escaped, but\nlength "
+     "is lost and every consumer\nof the cache reads a new e", "sphere"),
+    ("one level, sized to\nthe average spread", "rescaling e changes nothing, but\nthe "
+     "long direction outruns the\nnoise and can carry a text key", "iso"),
+    ("each coordinate sized\nto its own spread", "widening one axis no longer helps,\nbut "
+     "a diagonal direction still\noutruns the noise", "axis"),
+    ("the covariance of the\ne vectors (gen-2)", "the same noise-to-spread ratio\nalong "
+     "every direction: no\nreshaping of e escapes it", "cov"),
+]
+#: The noise is drawn at this ratio, far above gen-2's 0.1, so that every shape is visible.
+NOISE_RATIO = 0.35
+#: One text's e, the vector the noise is drawn around.
+ANCHOR = np.array([2.2, 1.25])
+
+
+def _noise_style() -> dict:
+    return dict(fc=tint(NOISE, 0.28), ec=NOISE, lw=1.6, zorder=4, alpha=0.9)
+
+
+def _fixed_noise(ax, centre, cov) -> None:
+    ax.add_patch(Circle(centre, 0.14, **_noise_style()))
+    ax.annotate("noise", centre, xytext=(26, 18), textcoords="offset points",
+                fontsize=8.2, color=NOISE, arrowprops=dict(arrowstyle="-", color=NOISE,
+                                                          lw=0.8))
+
+
+def _sphere_noise(ax, centre, cov) -> None:
+    ax.add_patch(Circle(centre, 0.6, **_noise_style()))
+
+
+def _iso_noise(ax, centre, cov) -> None:
+    ax.add_patch(Circle(centre, NOISE_RATIO * 2 * np.sqrt(np.trace(cov) / 2),
+                        **_noise_style()))
+
+
+def _axis_noise(ax, centre, cov) -> None:
     std = np.sqrt(np.diag(cov))
-    panels = [
-        ("gen-1: a fixed noise", "0.05 per coordinate, whatever the\nspread. In gen-1's "
-         "cache the noise\nis 0.40 long against vectors 53\nlong: under a hundredth",
-         "fixed"),
-        ("each e normalized to\none length first", "the noise cannot be escaped, but\nlength "
-         "is lost and every consumer\nof the cache reads a new e", "sphere"),
-        ("one level, sized to\nthe average spread", "rescaling e changes nothing, but\nthe "
-         "long direction outruns the\nnoise and can carry a text key", "iso"),
-        ("each coordinate sized\nto its own spread", "widening one axis no longer helps,\nbut "
-         "a diagonal direction still\noutruns the noise", "axis"),
-        ("the covariance of the\ne vectors (gen-2)", "the same noise-to-spread ratio\nalong "
-         "every direction: no\nreshaping of e escapes it", "cov"),
-    ]
-    fig, axes = plt.subplots(1, 5, figsize=(15.6, 4.9), dpi=150)
-    fig.subplots_adjust(left=0.01, right=0.99, top=0.78, bottom=0.27, wspace=0.08)
-    anchor = np.array([2.2, 1.25])  # one text's e, the vector the noise is drawn around
-    for ax, (title, body, kind) in zip(axes, panels):
-        ax.set_aspect("equal")
-        ax.set_xlim(-6.2, 6.2)
-        ax.set_ylim(-4.6, 4.6)
-        ax.axis("off")
-        ax.axhline(0, color=RULE, lw=0.8, zorder=0)
-        ax.axvline(0, color=RULE, lw=0.8, zorder=0)
-        if kind == "sphere":
-            directions = points / np.linalg.norm(points, axis=1, keepdims=True)
-            shown, centre = 3.2 * directions, 3.2 * anchor / np.linalg.norm(anchor)
-            ax.add_patch(Circle((0, 0), 3.2, fc="none", ec=RULE, lw=0.8, ls="--", zorder=1))
-        else:
-            shown, centre = points, anchor
-            _ellipse(ax, (0, 0), cov, 2.0, fc="none", ec=MUTED, lw=0.9, ls="--", zorder=1)
-        ax.scatter(shown[:, 0], shown[:, 1], s=5, color=tint(STRUCT, 0.4), lw=0, zorder=2)
-        noise = dict(fc=tint(NOISE, 0.28), ec=NOISE, lw=1.6, zorder=4, alpha=0.9)
-        if kind == "fixed":
-            ax.add_patch(Circle(centre, 0.14, **noise))
-            ax.annotate("noise", centre, xytext=(26, 18), textcoords="offset points",
-                        fontsize=8.2, color=NOISE, arrowprops=dict(arrowstyle="-", color=NOISE,
-                                                                  lw=0.8))
-        elif kind == "sphere":
-            ax.add_patch(Circle(centre, 0.6, **noise))
-        elif kind == "iso":
-            ax.add_patch(Circle(centre, ratio * 2 * np.sqrt(np.trace(cov) / 2), **noise))
-        elif kind == "axis":
-            ax.add_patch(Ellipse(centre, 2 * ratio * 2 * std[0], 2 * ratio * 2 * std[1],
-                                 **noise))
-        else:
-            _ellipse(ax, centre, cov, ratio * 2, **noise)
-        ax.plot(*centre, "o", ms=3.5, color=INK, zorder=5)
-        if kind == "cov":
-            ax.add_patch(FancyBboxPatch((-6.0, -4.4), 12.0, 8.8, boxstyle="round,pad=0,"
-                                        "rounding_size=0.5", fc="none", ec=ABLATE, lw=1.6,
-                                        zorder=0))
-        ax.set_title(title, fontsize=10, color=INK, fontweight="bold", pad=6)
-        ax.text(0.5, -0.03, body, transform=ax.transAxes, ha="center", va="top", fontsize=8.6,
-                color=SOFT, linespacing=1.3)
+    ax.add_patch(Ellipse(centre, 2 * NOISE_RATIO * 2 * std[0], 2 * NOISE_RATIO * 2 * std[1],
+                         **_noise_style()))
+
+
+def _cov_noise(ax, centre, cov) -> None:
+    _ellipse(ax, centre, (cov, NOISE_RATIO * 2), **_noise_style())
+
+
+#: How each shape's noise is drawn around one e: ``draw(ax, centre, cov)``.
+NOISE_DRAWERS = {"fixed": _fixed_noise, "sphere": _sphere_noise, "iso": _iso_noise,
+                 "axis": _axis_noise, "cov": _cov_noise}
+
+
+def _shown_cloud(ax, kind: str, cloud: tuple):
+    """The cloud as the panel shows it, with its outline, and the e the noise sits on:
+    normalized to one length on the sphere panel, as it is everywhere else."""
+    points, cov = cloud
+    if kind == "sphere":
+        directions = points / np.linalg.norm(points, axis=1, keepdims=True)
+        ax.add_patch(Circle((0, 0), 3.2, fc="none", ec=RULE, lw=0.8, ls="--", zorder=1))
+        return 3.2 * directions, 3.2 * ANCHOR / np.linalg.norm(ANCHOR)
+    _ellipse(ax, (0, 0), (cov, 2.0), fc="none", ec=MUTED, lw=0.9, ls="--", zorder=1)
+    return points, ANCHOR
+
+
+def _noise_panel(ax, panel: tuple, cloud: tuple) -> None:
+    """One shape's panel: the cloud, one e and the noise around it, the title and caption."""
+    title, body, kind = panel
+    ax.set_aspect("equal")
+    ax.set_xlim(-6.2, 6.2)
+    ax.set_ylim(-4.6, 4.6)
+    ax.axis("off")
+    ax.axhline(0, color=RULE, lw=0.8, zorder=0)
+    ax.axvline(0, color=RULE, lw=0.8, zorder=0)
+    shown, centre = _shown_cloud(ax, kind, cloud)
+    ax.scatter(shown[:, 0], shown[:, 1], s=5, color=tint(STRUCT, 0.4), lw=0, zorder=2)
+    NOISE_DRAWERS[kind](ax, centre, cloud[1])
+    ax.plot(*centre, "o", ms=3.5, color=INK, zorder=5)
+    if kind == "cov":
+        ax.add_patch(FancyBboxPatch((-6.0, -4.4), 12.0, 8.8, boxstyle="round,pad=0,"
+                                    "rounding_size=0.5", fc="none", ec=ABLATE, lw=1.6,
+                                    zorder=0))
+    ax.set_title(title, fontsize=10, color=INK, fontweight="bold", pad=6)
+    ax.text(0.5, -0.03, body, transform=ax.transAxes, ha="center", va="top", fontsize=8.6,
+            color=SOFT, linespacing=1.3)
+
+
+def _noise_legend(fig) -> None:
     handles = [plt.Line2D([], [], marker="o", ls="none", ms=4, color=tint(STRUCT, 0.4),
                           label="e vectors (schematic cloud)"),
                plt.Line2D([], [], ls="--", color=MUTED, lw=0.9,
@@ -956,6 +1048,16 @@ def noise_shapes() -> None:
                                               "3.5 times gen-2's ratio of 0.1")]
     fig.legend(handles=handles, loc="lower center", ncol=4, fontsize=8.4, frameon=False,
                bbox_to_anchor=(0.5, 0.0))
+
+
+def noise_shapes() -> None:
+    """One panel per shape of the noise; the cloud is schematic, the noise exaggerated."""
+    cloud = _cloud()
+    fig, axes = plt.subplots(1, 5, figsize=(15.6, 4.9), dpi=150)
+    fig.subplots_adjust(left=0.01, right=0.99, top=0.78, bottom=0.27, wspace=0.08)
+    for ax, panel in zip(axes, NOISE_PANELS):
+        _noise_panel(ax, panel, cloud)
+    _noise_legend(fig)
     fig.text(0.01, 0.97, "Five shapes for the training noise on e, and how the encoder can "
              "still escape each", fontsize=12, fontweight="bold", color=INK, va="top")
     fig.text(0.01, 0.905, "A length penalty in the loss, the sixth option, has no shape of "
@@ -1008,48 +1110,69 @@ DESIGN_STAGES = [
 ]
 
 
+#: A stage column's width, the gap between columns, and the stage boxes' bottom edge.
+STAGE_W, STAGE_GAP, STAGE_TOP = 3.9, 0.4, 11.6
+#: The fill of a change fixed when the corpus is collected.
+COLLECT_FC = tint(PROBE, 0.12)
+
+
+def _change_box(ax, x: float, y: float, change: tuple) -> float:
+    """One change's box, its top at ``y``; returns the top of the next one."""
+    body, at_collection, in_run = change
+    h = 0.5 + 0.42 * body.count("\n") + 0.42
+    fc = COLLECT_FC if at_collection else WHITE
+    ec = PROBE if at_collection else RULE
+    box(ax, (x, y - h, STAGE_W, h), fc=fc, ec=DEFECT if in_run else ec,
+        lw=1.5 if in_run else 1.0, ls=(0, (3, 2)) if in_run else "-", radius=0.14)
+    text(ax, (x + 0.2, y - h / 2), body, size=9.2, ha="left", linespacing=1.25)
+    if in_run:
+        tag(ax, (x + STAGE_W - 0.12, y - 0.02), "during the runs", colour=DEFECT, size=7.0,
+            ha="right")
+    return y - (h + 0.22)
+
+
+def _stage_column(ax, i: int, stage: tuple) -> float:
+    """One stage's box, its arrow to the next, and its changes below; returns the y below
+    the last change."""
+    name, sub, changes = stage
+    x = 0.3 + i * (STAGE_W + STAGE_GAP)
+    box(ax, (x, STAGE_TOP, STAGE_W, 1.15), fc=STRUCT, ec=STRUCT, radius=0.22, z=3)
+    text(ax, (x + STAGE_W / 2, STAGE_TOP + 0.75), name, size=10.5, colour=WHITE,
+         weight="bold")
+    text(ax, (x + STAGE_W / 2, STAGE_TOP + 0.35), sub, size=8.2, colour=WHITE)
+    if i < len(DESIGN_STAGES) - 1:
+        arrow(ax, (x + STAGE_W, STAGE_TOP + 0.575), (x + STAGE_W + STAGE_GAP, STAGE_TOP + 0.575),
+              colour=STRUCT, lw=1.6, shrink=0.5)
+    y = STAGE_TOP - 0.35
+    for change in changes:
+        y = _change_box(ax, x, y, change)
+    return y
+
+
+def _design_key(ax, ly: float) -> None:
+    """The three kinds of box, side by side at ``ly``."""
+    box(ax, (0.3, ly - 0.25, 0.7, 0.5), fc=COLLECT_FC, ec=PROBE, radius=0.1)
+    text(ax, (1.15, ly), "fixed when the corpus is collected: changing it means collecting "
+         "again", size=8.8, ha="left", colour=SOFT)
+    box(ax, (9.6, ly - 0.25, 0.7, 0.5), fc=WHITE, ec=RULE, radius=0.1)
+    text(ax, (10.45, ly), "acts after collection", size=8.8, ha="left", colour=SOFT)
+    box(ax, (14.0, ly - 0.25, 0.7, 0.5), fc=WHITE, ec=DEFECT, lw=1.5, ls=(0, (3, 2)),
+        radius=0.1)
+    text(ax, (14.85, ly), "came during the runs; the design sections do not describe it",
+         size=8.8, ha="left", colour=SOFT)
+
+
 def design_changes() -> None:
     """Gen-2's pipeline, each design change pinned under the stage where it acts."""
     W = 6 * 4.3 + 0.4
     H = 13.6
     fig, ax = canvas(W, H, scale=0.62, bottom=0.0)
-    collect_fc = tint(PROBE, 0.12)
-    col_w, gap = 3.9, 0.4
-    top = 11.6
-    lowest = top
-    for i, (name, sub, changes) in enumerate(DESIGN_STAGES):
-        x = 0.3 + i * (col_w + gap)
-        box(ax, x, top, col_w, 1.15, fc=STRUCT, ec=STRUCT, radius=0.22, z=3)
-        text(ax, x + col_w / 2, top + 0.75, name, size=10.5, colour=WHITE, weight="bold")
-        text(ax, x + col_w / 2, top + 0.35, sub, size=8.2, colour=WHITE)
-        if i < len(DESIGN_STAGES) - 1:
-            arrow(ax, (x + col_w, top + 0.575), (x + col_w + gap, top + 0.575),
-                  colour=STRUCT, lw=1.6, shrink=0.5)
-        y = top - 0.35
-        for body, at_collection, in_run in changes:
-            h = 0.5 + 0.42 * body.count("\n") + 0.42
-            fc = collect_fc if at_collection else WHITE
-            ec = PROBE if at_collection else RULE
-            box(ax, x, y - h, col_w, h, fc=fc, ec=DEFECT if in_run else ec,
-                lw=1.5 if in_run else 1.0, ls=(0, (3, 2)) if in_run else "-", radius=0.14)
-            text(ax, x + 0.2, y - h / 2, body, size=9.2, ha="left", linespacing=1.25)
-            if in_run:
-                tag(ax, x + col_w - 0.12, y - 0.02, "during the runs", DEFECT, size=7.0,
-                    ha="right")
-            y -= h + 0.22
-        lowest = min(lowest, y)
-    text(ax, 0.3, H - 0.35, "Where each of gen-2's design changes acts", size=13,
+    lowest = min([STAGE_TOP] + [_stage_column(ax, i, stage)
+                                for i, stage in enumerate(DESIGN_STAGES)])
+    text(ax, (0.3, H - 0.35), "Where each of gen-2's design changes acts", size=13,
          weight="bold", ha="left", va="top")
     ly = lowest - 0.55
-    box(ax, 0.3, ly - 0.25, 0.7, 0.5, fc=collect_fc, ec=PROBE, radius=0.1)
-    text(ax, 1.15, ly, "fixed when the corpus is collected: changing it means collecting again",
-         size=8.8, ha="left", colour=SOFT)
-    box(ax, 9.6, ly - 0.25, 0.7, 0.5, fc=WHITE, ec=RULE, radius=0.1)
-    text(ax, 10.45, ly, "acts after collection", size=8.8, ha="left", colour=SOFT)
-    box(ax, 14.0, ly - 0.25, 0.7, 0.5, fc=WHITE, ec=DEFECT, lw=1.5, ls=(0, (3, 2)),
-        radius=0.1)
-    text(ax, 14.85, ly, "came during the runs; the design sections do not describe it",
-         size=8.8, ha="left", colour=SOFT)
+    _design_key(ax, ly)
     bottom = ly - 0.5
     ax.set_ylim(bottom, H)
     fig.set_size_inches(W * 0.62, (H - bottom) * 0.62)
