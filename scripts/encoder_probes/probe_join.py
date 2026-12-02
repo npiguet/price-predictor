@@ -240,6 +240,10 @@ def _printing(code: str, release: str, rarity: str) -> dict:
 
 # ── the join table ──────────────────────────────────────────────────────
 
+# The columns of ``unjoined.csv``, written even when every label row joins.
+UNJOINED_COLUMNS = ("name", "reason", "n_in_deck")
+
+
 def build_join(
     paths: EncoderPaths, *, force: bool = False, with_printings: bool = True,
 ) -> pd.DataFrame:
@@ -281,7 +285,7 @@ def build_join(
 
     df = df.sort_values("name").reset_index(drop=True)
     df.to_pickle(paths.join_table)
-    pd.DataFrame(unjoined).to_csv(paths.unjoined, index=False)
+    pd.DataFrame(unjoined, columns=UNJOINED_COLUMNS).to_csv(paths.unjoined, index=False)
     return df
 
 
