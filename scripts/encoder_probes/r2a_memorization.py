@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -33,18 +34,24 @@ from _lib.jsonio import write_json  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
 from probe_lib import r_squared as wr2  # noqa: E402
 
-HEADS = ("score_play", "score_draw", "played_rate", "cast_lift")
+# The heads R2a decomposes: every head but the five colour lifts.
+NON_COLOUR_HEADS = tuple(h for h in pl.HEADS if not h.startswith("color_lift"))
 SEED = 2024
 N_DECILES = 10
+MIN_DECILE_CARDS = 30   # labelled cards a decile cell's statistics are computed over
+REPRESENTATIVENESS_COLUMNS = ["mv", "n_lines", "n_ability_lines", "is_creature", "is_land",
+                              "is_instant_sorcery", "n_in_deck"]
 
-# l_report.md §f — Spearman-Brown split-half reliability of score_play by
-# min-half observation count. Halves are ~n_in_deck/2 each, so the bucket
-# edges are doubled to land on the n_in_deck scale.
+# Spearman-Brown split-half reliability of score_play by min-half observation
+# count: l_report.md §f of the record's battery
+# (experiments/2026-08-28-encoder-preferences.md; the report is not kept).
+# Halves are ~n_in_deck/2 each, so the bucket edges are doubled to land on the
+# n_in_deck scale.
 RELIABILITY_BUCKETS = [
     (50, 200, 0.533), (200, 500, 0.731), (500, 1000, 0.797),
     (1000, 2000, 0.818), (2000, 6000, 0.877), (6000, np.inf, 0.933),
 ]
-RELIABILITY_PLAYED_RATE = 0.988  # corpus-wide; the head is nearly noise-free
+RELIABILITY_PLAYED_RATE = 0.988  # the same report, corpus-wide; the head is nearly noise-free
 
 
 def reliability_at(n: float) -> float:
@@ -58,6 +65,198 @@ def resid_sd(y, pred, w):
     return float(np.sqrt((w * (y - pred) ** 2).sum() / w.sum()))
 
 
+@dataclass(frozen=True)
+class Splits:
+    """The encoder's train and val rows, the random half of train the half
+    probe is fitted on, and the other half of train it is scored on."""
+
+    is_train: np.ndarray
+    is_val: np.ndarray
+    half: np.ndarray
+    train_holdout: np.ndarray
+
+    @classmethod
+    def draw(cls, join: pd.DataFrame) -> Splits:
+        is_train = (join["split"] == "train").to_numpy()
+        rng = np.random.default_rng(SEED)
+        half = np.zeros(len(join), dtype=bool)
+        tr_idx = np.flatnonzero(is_train)
+        half[rng.choice(tr_idx, len(tr_idx) // 2, replace=False)] = True
+        return cls(is_train, (join["split"] == "val").to_numpy(), half, is_train & ~half)
+
+
+def n_in_deck_deciles(n_in_deck: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """``(edges, decile)``: the decile edges of ``n_in_deck`` over the whole
+    joined corpus (open at both ends) and each row's decile, 0-based."""
+    edges = np.quantile(n_in_deck, np.linspace(0, 1, N_DECILES + 1))
+    edges[0], edges[-1] = -np.inf, np.inf
+    return edges, np.clip(np.digitize(n_in_deck, edges[1:-1]), 0, N_DECILES - 1)
+
+
+def fit_half_probe(emb: np.ndarray, label: pl.Label, fit: np.ndarray) -> tuple[float, np.ndarray]:
+    """``(alpha, predictions over every row)`` of a weighted ridge probe fitted on ``fit``."""
+    alpha, _, coef, b = pl.ridge_fit(emb[fit], label.y[fit], label.w[fit])
+    return alpha, emb @ coef + b
+
+
+@dataclass(frozen=True)
+class HeadFit:
+    """One head's label and every row's prediction by the half probe, the
+    honest probe and the fidelity probe; ``fit`` is the half probe's rows."""
+
+    label: pl.Label
+    fit: np.ndarray
+    alpha: float
+    half: np.ndarray
+    honest: np.ndarray
+    fidelity: np.ndarray
+
+    def r2(self, pred: np.ndarray, mask: np.ndarray) -> float:
+        return wr2(self.label.y[mask], pred[mask], self.label.w[mask])
+
+    def resid_sd(self, mask: np.ndarray) -> float:
+        return resid_sd(self.label.y[mask], self.half[mask], self.label.w[mask])
+
+
+def fit_head(emb: np.ndarray, label: pl.Label, splits: Splits,
+             probes: tuple[pl.HeadProbe, pl.HeadProbe]) -> HeadFit:
+    """The half probe fitted on the labelled fit half; ``probes`` is the
+    head's ``(honest, fidelity)`` probe."""
+    fit = splits.half & label.have
+    alpha, pred_half = fit_half_probe(emb, label, fit)
+    honest, fidelity = (probe.predict(emb) for probe in probes)
+    return HeadFit(label, fit, alpha, pred_half, honest, fidelity)
+
+
+def head_record(hf: HeadFit, splits: Splits, fidelity_cv_r2: float) -> dict:
+    """The half probe's R² and residual SD on each group, the honest probe's
+    train and val R², and the two gaps they decompose into."""
+    have = hf.label.have
+    groups = {"train_holdout": splits.train_holdout & have, "val": splits.is_val & have,
+              "fit_half": hf.fit}
+    rec: dict = {"alpha_half_probe": float(hf.alpha)}
+    for gname, mask in groups.items():
+        rec[f"halfprobe_r2_{gname}"] = hf.r2(hf.half, mask)
+        rec[f"halfprobe_residsd_{gname}"] = hf.resid_sd(mask)
+    rec["honest_r2_train"] = hf.r2(hf.honest, splits.is_train & have)
+    rec["honest_r2_val"] = hf.r2(hf.honest, splits.is_val & have)
+    rec["fidelity_cv_r2"] = fidelity_cv_r2
+    rec["encoder_memorization_gap"] = rec["halfprobe_r2_train_holdout"] - rec["halfprobe_r2_val"]
+    rec["probe_overfit_gap"] = rec["fidelity_cv_r2"] - rec["halfprobe_r2_train_holdout"]
+    return rec
+
+
+def add_half_probe_cells(rec: dict, hf: HeadFit, splits: Splits, in_d: np.ndarray) -> None:
+    """The half probe on the decile's held-out train half and val cards, each
+    as a fraction of the decile's explainable variance."""
+    for gname, base in (("train_holdout", splits.train_holdout), ("val", splits.is_val)):
+        m = in_d & base & hf.label.have
+        if m.sum() < MIN_DECILE_CARDS:
+            continue
+        rec[f"r2_{gname}"] = hf.r2(hf.half, m)
+        rec[f"residsd_{gname}"] = hf.resid_sd(m)
+        rec[f"n_{gname}"] = int(m.sum())
+        rec[f"frac_explainable_{gname}"] = rec[f"r2_{gname}"] / rec["reliability"]
+
+
+@dataclass(frozen=True)
+class Decile:
+    """One ``n_in_deck`` decile: its 0-based index, its rows and their ``n_in_deck``."""
+
+    index: int
+    rows: np.ndarray
+    n_in_deck: np.ndarray
+
+
+def decile_record(head: str, hf: HeadFit, splits: Splits, decile: Decile) -> dict:
+    """One ``n_in_deck`` decile's row of ``r2a_decile_r2.csv``."""
+    in_d = decile.rows
+    rec = {"head": head, "decile": decile.index + 1,
+           "n_lo": float(decile.n_in_deck.min()),
+           "n_hi": float(decile.n_in_deck.max()),
+           "n_median": float(np.median(decile.n_in_deck))}
+    rec["reliability"] = (RELIABILITY_PLAYED_RATE if head == "played_rate"
+                          else reliability_at(rec["n_median"]))
+    add_half_probe_cells(rec, hf, splits, in_d)
+    m = in_d & splits.is_val & hf.label.have
+    if m.sum() >= MIN_DECILE_CARDS:
+        rec["honest_r2_val"] = hf.r2(hf.honest, m)
+    m = in_d & hf.label.have
+    if m.sum() >= MIN_DECILE_CARDS:
+        rec["fidelity_r2_all"] = hf.r2(hf.fidelity, m)
+    return rec
+
+
+def card_stats(text: str) -> dict:
+    card = Card.of(text)
+    return {"n_lines": len(cc.lines(text)), "n_ability_lines": len(cc.ability_lines(text)),
+            "is_creature": card.is_creature, "is_land": card.is_land,
+            "is_instant_sorcery": card.is_instant or card.is_sorcery}
+
+
+def class_members_table(join: pd.DataFrame, classes: list[dict]) -> pd.DataFrame:
+    """Per card: its text statistics, mana value, ``n_in_deck``, earliest
+    rarity and whether it belongs to an equivalence class."""
+    member_names = {n for c in classes for n in c["names"]}
+    stats = pd.DataFrame([card_stats(t) for t in join["text"]])
+    stats.insert(0, "mv", pl.num(join, "mv"))
+    stats["name"] = join["name"].to_numpy()
+    stats["n_in_deck"] = join["n_in_deck"].to_numpy(float)
+    stats["rarity"] = join["first_rarity"].to_numpy()
+    stats["in_class"] = stats["name"].isin(member_names)
+    return stats
+
+
+def representativeness(stats: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """``(means, rarity mix)``: the corpus against the class members."""
+    rep = stats.groupby("in_class")[REPRESENTATIVENESS_COLUMNS].mean().T
+    rep.columns = ["corpus", "class_members"]
+    rep["diff"] = rep["class_members"] - rep["corpus"]
+    rar = (stats.groupby("in_class")["rarity"].value_counts(normalize=True)
+           .unstack(0).fillna(0.0))
+    rar.columns = ["corpus", "class_members"]
+    return rep, rar
+
+
+def memorization(join: pd.DataFrame, paths: pl.EncoderPaths) -> tuple[dict, pd.DataFrame]:
+    """R2a: the summary's split counts, deciles and per-head records, and the decile table."""
+    emb = pl.load_embedding_matrix(list(join["name"]), join)
+    splits = Splits.draw(join)
+    n_in_deck = join["n_in_deck"].to_numpy(float)
+    edges, decile = n_in_deck_deciles(n_in_deck)
+    honest = pl.load_probes("honest", True, paths.out_dir)
+    fidelity = pl.load_probes("fidelity", True, paths.out_dir)
+    summary: dict = {"n_fit_half": int(splits.half.sum()),
+                     "n_train_holdout": int(splits.train_holdout.sum()),
+                     "n_val": int(splits.is_val.sum()), "deciles": list(map(float, edges[1:-1]))}
+    rows: list[dict] = []
+    deciles = [Decile(d, decile == d, n_in_deck[decile == d]) for d in range(N_DECILES)]
+    for head in NON_COLOUR_HEADS:
+        head_probes = (honest.probes[head], fidelity.probes[head])
+        hf = fit_head(emb, pl.label(join, head), splits, head_probes)
+        summary[head] = head_record(hf, splits, fidelity.probes[head].metrics["cv_r2"])
+        rows += [decile_record(head, hf, splits, d) for d in deciles]
+    return summary, pd.DataFrame(rows)
+
+
+def class_summary(join: pd.DataFrame, vocab_path: Path, out_dir: Path) -> tuple[dict, pd.DataFrame]:
+    """R2b: are the equivalence classes representative? The summary's ``r2b``
+    entry and the means table, with both tables written to ``out_dir``."""
+    classes = pl.equivalence_classes(join, vocab_path)
+    stats = class_members_table(join, classes)
+    rep, rar = representativeness(stats)
+    rep.to_csv(out_dir / "r2b_class_representativeness.csv")
+    rar.to_csv(out_dir / "r2b_class_rarity.csv")
+    return {
+        "n_classes": len(classes),
+        "n_members": int(stats["in_class"].sum()),
+        "variance_min_n_0": pl.variance_decomposition(classes, join),
+        "variance_min_n_800": pl.variance_decomposition(classes, join, min_n=800),
+        "representativeness": rep.to_dict(),
+        "rarity_mix": rar.to_dict(),
+    }, rep
+
+
 def main() -> int | None:
     ap = pl.probe_parser(__doc__)
     pl.add_encoder_arguments(ap, checkpoint=False)
@@ -68,132 +267,13 @@ def main() -> int | None:
 def run(args: argparse.Namespace) -> None:
     paths = pl.EncoderPaths.from_args(args)
     join = pl.load_frame(paths, text=True)
-    emb = pl.load_embedding_matrix(list(join["name"]), join)
 
-    is_train = (join["split"] == "train").to_numpy()
-    is_val = (join["split"] == "val").to_numpy()
-    n_in_deck = join["n_in_deck"].to_numpy(float)
-
-    rng = np.random.default_rng(SEED)
-    half = np.zeros(len(join), dtype=bool)
-    tr_idx = np.flatnonzero(is_train)
-    half[rng.choice(tr_idx, len(tr_idx) // 2, replace=False)] = True   # fit half
-    train_holdout = is_train & ~half
-
-    # n_in_deck deciles over the whole joined corpus
-    edges = np.quantile(n_in_deck, np.linspace(0, 1, N_DECILES + 1))
-    edges[0], edges[-1] = -np.inf, np.inf
-    decile = np.clip(np.digitize(n_in_deck, edges[1:-1]), 0, N_DECILES - 1)
-
-    honest = pl.load_probes("honest", True, paths.out_dir)
-    fidelity = pl.load_probes("fidelity", True, paths.out_dir)
-
-    rows: list[dict] = []
-    summary: dict = {"n_fit_half": int(half.sum()),
-                     "n_train_holdout": int(train_holdout.sum()),
-                     "n_val": int(is_val.sum()), "deciles": list(map(float, edges[1:-1]))}
-
-    for head in HEADS:
-        y, w, have = pl.label(join, head)
-
-        fit = half & have
-        alpha, _, coef, b = pl.ridge_fit(emb[fit], y[fit], w[fit])
-        pred_half = emb @ coef + b
-
-        pred_honest = honest.probes[head].predict(emb)
-        pred_fid = fidelity.probes[head].predict(emb)
-
-        groups = {
-            "train_holdout": train_holdout & have,
-            "val": is_val & have,
-            "fit_half": fit,
-        }
-        head_rec: dict = {"alpha_half_probe": float(alpha)}
-        for gname, mask in groups.items():
-            head_rec[f"halfprobe_r2_{gname}"] = wr2(y[mask], pred_half[mask], w[mask])
-            head_rec[f"halfprobe_residsd_{gname}"] = resid_sd(y[mask], pred_half[mask], w[mask])
-        head_rec["honest_r2_train"] = wr2(y[is_train & have], pred_honest[is_train & have],
-                                          w[is_train & have])
-        head_rec["honest_r2_val"] = wr2(y[is_val & have], pred_honest[is_val & have],
-                                        w[is_val & have])
-        head_rec["fidelity_cv_r2"] = fidelity.probes[head].metrics["cv_r2"]
-        head_rec["encoder_memorization_gap"] = (head_rec["halfprobe_r2_train_holdout"]
-                                                - head_rec["halfprobe_r2_val"])
-        head_rec["probe_overfit_gap"] = (head_rec["fidelity_cv_r2"]
-                                         - head_rec["halfprobe_r2_train_holdout"])
-        summary[head] = head_rec
-
-        for d in range(N_DECILES):
-            in_d = decile == d
-            rec = {"head": head, "decile": d + 1,
-                   "n_lo": float(n_in_deck[in_d].min()),
-                   "n_hi": float(n_in_deck[in_d].max()),
-                   "n_median": float(np.median(n_in_deck[in_d]))}
-            rel = (RELIABILITY_PLAYED_RATE if head == "played_rate"
-                   else reliability_at(rec["n_median"]))
-            rec["reliability"] = rel
-            for gname, base in (("train_holdout", train_holdout), ("val", is_val)):
-                m = in_d & base & have
-                if m.sum() < 30:
-                    continue
-                rec[f"r2_{gname}"] = wr2(y[m], pred_half[m], w[m])
-                rec[f"residsd_{gname}"] = resid_sd(y[m], pred_half[m], w[m])
-                rec[f"n_{gname}"] = int(m.sum())
-                rec[f"frac_explainable_{gname}"] = rec[f"r2_{gname}"] / rel
-            m = in_d & is_val & have
-            if m.sum() >= 30:
-                rec["honest_r2_val"] = wr2(y[m], pred_honest[m], w[m])
-            m = in_d & have
-            if m.sum() >= 30:
-                rec["fidelity_r2_all"] = wr2(y[m], pred_fid[m], w[m])
-            rows.append(rec)
-
-    dec = pd.DataFrame(rows)
+    summary, dec = memorization(join, paths)
     dec.to_csv(paths.out_dir / "r2a_decile_r2.csv", index=False)
-
-    # R2b: are the equivalence classes representative?
-    classes = pl.equivalence_classes(join, args.vocab_path)
-    member_names = {n for c in classes for n in c["names"]}
-
-    def card_stats(text: str) -> dict:
-        card = Card.of(text)
-        return {"n_lines": len(cc.lines(text)), "n_ability_lines": len(cc.ability_lines(text)),
-                "is_creature": card.is_creature, "is_land": card.is_land,
-                "is_instant_sorcery": card.is_instant or card.is_sorcery}
-
-    stats = pd.DataFrame([card_stats(t) for t in join["text"]])
-    stats.insert(0, "mv", pl.num(join, "mv"))
-    stats["name"] = join["name"].to_numpy()
-    stats["n_in_deck"] = n_in_deck
-    stats["rarity"] = join["first_rarity"].to_numpy()
-    stats["in_class"] = stats["name"].isin(member_names)
-
-    cols = ["mv", "n_lines", "n_ability_lines", "is_creature", "is_land",
-            "is_instant_sorcery", "n_in_deck"]
-    rep = stats.groupby("in_class")[cols].mean().T
-    rep.columns = ["corpus", "class_members"]
-    rep["diff"] = rep["class_members"] - rep["corpus"]
-    rep.to_csv(paths.out_dir / "r2b_class_representativeness.csv")
-
-    rar = (stats.groupby("in_class")["rarity"].value_counts(normalize=True)
-           .unstack(0).fillna(0.0))
-    rar.columns = ["corpus", "class_members"]
-    rar.to_csv(paths.out_dir / "r2b_class_rarity.csv")
-
-    var0 = pl.variance_decomposition(classes, join)
-    var800 = pl.variance_decomposition(classes, join, min_n=800)
-    summary["r2b"] = {
-        "n_classes": len(classes),
-        "n_members": int(stats["in_class"].sum()),
-        "variance_min_n_0": var0,
-        "variance_min_n_800": var800,
-        "representativeness": rep.to_dict(),
-        "rarity_mix": rar.to_dict(),
-    }
-
+    summary["r2b"], rep = class_summary(join, args.vocab_path, paths.out_dir)
     write_json(paths.out_dir / "r2ab_summary.json", summary)
 
-    print(json.dumps({h: summary[h] for h in HEADS}, indent=2, default=float))
+    print(json.dumps({h: summary[h] for h in NON_COLOUR_HEADS}, indent=2, default=float))
     print()
     print(rep.to_string())
     print()

@@ -1,6 +1,6 @@
 """The pieces the encoder's R1/R2/Q2 counterfactual probes are built from
 (scripts review Q45): r1b's flier pools and family-A summary, r1c's per-family
-record, r2c's train-vs-val edit statistics."""
+record, r2c's train-vs-val edit statistics, r2a's splits and decile rows."""
 
 from __future__ import annotations
 
@@ -129,3 +129,43 @@ def test_r2c_edit_stats_leave_out_a_split_below_the_floor(encoder_probes):
     entry, rows = r2c.edit_stats(frame, base, "swap_static")
 
     assert list(entry) == ["train"] and len(rows) == 1
+
+
+def test_r2a_splits_halve_the_train_split(encoder_probes):
+    r2a = encoder_probes("r2a_memorization")
+    join = pd.DataFrame({"split": ["train"] * 9 + ["val"] * 3})
+
+    splits = r2a.Splits.draw(join)
+
+    assert splits.half.sum() == 4 and not (splits.half & ~splits.is_train).any()
+    assert (splits.train_holdout == (splits.is_train & ~splits.half)).all()
+    assert splits.is_val.sum() == 3
+
+
+def test_r2a_deciles_cover_every_row(encoder_probes):
+    r2a = encoder_probes("r2a_memorization")
+    edges, decile = r2a.n_in_deck_deciles(np.arange(1.0, 101.0))
+    assert np.isinf(edges[0]) and np.isinf(edges[-1])
+    assert np.bincount(decile).tolist() == [10] * 10
+
+
+def test_r2a_decile_record_leaves_out_a_thin_cell(encoder_probes):
+    r2a, pl = encoder_probes("r2a_memorization"), encoder_probes("probe_lib")
+    n = 80
+    rng = np.random.default_rng(4)
+    y = rng.normal(size=n)
+    label = pl.Label(y, np.ones(n), np.ones(n, dtype=bool))
+    pred = y + 0.1 * rng.normal(size=n)
+    hf = r2a.HeadFit(label, np.zeros(n, dtype=bool), 1.0, pred, pred, pred)
+    is_train = np.arange(n) < 70
+    splits = r2a.Splits(is_train, ~is_train, np.zeros(n, dtype=bool), is_train)
+    n_in_deck = np.full(n, 300.0)
+
+    rec = r2a.decile_record("score_play", hf, splits,
+                            r2a.Decile(0, np.ones(n, dtype=bool), n_in_deck))
+
+    assert rec["reliability"] == 0.731
+    assert rec["n_train_holdout"] == 70 and "r2_val" not in rec
+    assert rec["frac_explainable_train_holdout"] == pytest.approx(
+        rec["r2_train_holdout"] / 0.731)
+    assert "honest_r2_val" not in rec and rec["fidelity_r2_all"] > 0.9
