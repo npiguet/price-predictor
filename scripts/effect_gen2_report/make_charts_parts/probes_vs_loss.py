@@ -1,5 +1,8 @@
 """The probes against the validation losses: each checkpoint's probe mean against each loss,
-an arrow per continuation run."""
+an arrow per continuation run.
+
+Its figures are drawn for the gen-2 record; their titles state that record's findings.
+"""
 
 from __future__ import annotations
 

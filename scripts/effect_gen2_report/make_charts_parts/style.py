@@ -1,6 +1,6 @@
 """The gen-2 charts' shared style: rcParams, inks, the stage encodings and the colour maps.
 
-Imported first by every other module, so the rcParams are set before any figure."""
+Importing it sets the rcParams, before any chart is drawn."""
 
 from __future__ import annotations
 

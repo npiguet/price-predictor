@@ -1,4 +1,7 @@
-"""The stage-0 noise pilots: validation measures, cache measures and the value head."""
+"""The stage-0 noise pilots: validation measures, cache measures and the value head.
+
+Its figures are drawn for the gen-2 record; their titles state that record's findings.
+"""
 
 from __future__ import annotations
 

@@ -1,4 +1,7 @@
-"""Diagram 3: one combat damage step, and what a gen-2 combat record captures."""
+"""Diagram 3: one combat damage step, and what a gen-2 combat record captures.
+
+Drawn for the gen-2 record; its labels state that record's design.
+"""
 
 from __future__ import annotations
 

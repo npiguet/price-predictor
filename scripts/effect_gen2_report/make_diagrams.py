@@ -6,7 +6,10 @@ Writes one PNG per diagram into ``experiments/2026-09-18-effect-model-gen2/chart
 beside the charts ``make_charts.py`` draws. The diagrams read no data: every box,
 arrow and label is fixed in ``make_diagrams_parts/``, one module per diagram, from the
 two records and the code under ``src/effects/``, so they are redrawn only when the model
-or the collector changes.
+or the collector changes. The diagrams feed the gen-2 record
+(``experiments/2026-09-18-effect-model-gen2-improvements-design.md``), and the first two
+the knowledge-probes record (``experiments/2026-09-19-effect-knowledge-probes-design.md``)
+too; their labels state those records' design.
 """
 
 from __future__ import annotations

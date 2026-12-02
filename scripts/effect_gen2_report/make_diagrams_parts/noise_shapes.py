@@ -1,4 +1,7 @@
-"""Diagram 5: the five shapes the training noise on e could take."""
+"""Diagram 5: the five shapes the training noise on e could take.
+
+Drawn for the gen-2 record; its labels state that record's design.
+"""
 
 from __future__ import annotations
 
@@ -46,7 +49,9 @@ NOISE_PANELS = [
     ("the covariance of the\ne vectors (gen-2)", "the same noise-to-spread ratio\nalong "
      "every direction: no\nreshaping of e escapes it", "cov"),
 ]
-#: The noise is drawn at this ratio, far above gen-2's 0.1, so that every shape is visible.
+#: Gen-2's noise ratio: the noise's spread over e's (the gen-2 record's noise design).
+GEN2_NOISE_RATIO = 0.1
+#: The noise is drawn at this ratio, far above gen-2's, so that every shape is visible.
 NOISE_RATIO = 0.35
 #: One text's e, the vector the noise is drawn around.
 ANCHOR = np.array([2.2, 1.25])
@@ -130,7 +135,8 @@ def _noise_legend(fig) -> None:
                           label="one text's e"),
                matplotlib.patches.Patch(fc=tint(NOISE, 0.28), ec=NOISE,
                                         label="the noise added to it in training, drawn at "
-                                              "3.5 times gen-2's ratio of 0.1")]
+                                              f"{NOISE_RATIO / GEN2_NOISE_RATIO:g} times "
+                                              f"gen-2's ratio of {GEN2_NOISE_RATIO:g}")]
     fig.legend(handles=handles, loc="lower center", ncol=4, fontsize=8.4, frameon=False,
                bbox_to_anchor=(0.5, 0.0))
 

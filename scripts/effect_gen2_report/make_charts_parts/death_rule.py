@@ -1,5 +1,8 @@
 """The death rule: every checkpoint's damage grid, the toughness sweep and the lethal
-boundary by epoch."""
+boundary by epoch.
+
+Its figures are drawn for the gen-2 record; their titles state that record's findings.
+"""
 
 from __future__ import annotations
 

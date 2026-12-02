@@ -1,4 +1,7 @@
-"""Where each continuation run's card-disjoint rise comes from, field by field."""
+"""Where each continuation run's card-disjoint rise comes from, field by field.
+
+Its figures are drawn for the gen-2 record; their titles state that record's findings.
+"""
 
 from __future__ import annotations
 

@@ -1,4 +1,8 @@
-"""Where knowledge lives: the probe ladder, rung by rung, and the share e carries."""
+"""Where knowledge lives: the probe ladder, rung by rung, and the share e carries.
+
+Its figures are drawn for the knowledge-probes record; their titles state that record's
+findings.
+"""
 
 from __future__ import annotations
 

@@ -1,4 +1,7 @@
-"""Diagram 4: what the encoder reads, gen-1 against gen-2."""
+"""Diagram 4: what the encoder reads, gen-1 against gen-2.
+
+Drawn for the gen-2 record; its labels state that record's design.
+"""
 
 from __future__ import annotations
 

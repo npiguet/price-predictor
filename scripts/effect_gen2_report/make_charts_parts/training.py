@@ -1,4 +1,7 @@
-"""The training charts: losses by epoch, their swing, and the explained deviance by field."""
+"""The training charts: losses by epoch, their swing, and the explained deviance by field.
+
+Its figures are drawn for the gen-2 record; their titles state that record's findings.
+"""
 
 from __future__ import annotations
 

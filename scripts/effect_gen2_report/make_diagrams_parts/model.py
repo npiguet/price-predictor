@@ -1,4 +1,8 @@
-"""Diagram 1: the model, and where each probe reads it."""
+"""Diagram 1: the model, and where each probe reads it.
+
+Drawn for the gen-2 record and the knowledge-probes record; its labels state each
+record's design.
+"""
 
 from __future__ import annotations
 

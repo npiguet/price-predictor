@@ -1,4 +1,7 @@
-"""The first arm against gen-1 on the loss terms they share, by epoch and field by field."""
+"""The first arm against gen-1 on the loss terms they share, by epoch and field by field.
+
+Its figures are drawn for the gen-2 record; their titles state that record's findings.
+"""
 
 from __future__ import annotations
 

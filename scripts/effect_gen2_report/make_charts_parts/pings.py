@@ -1,4 +1,7 @@
-"""Activated pings: the affected gate under edits and the predicted death at toughness 1."""
+"""Activated pings: the affected gate under edits and the predicted death at toughness 1.
+
+Its figures are drawn for the gen-2 record; their titles state that record's findings.
+"""
 
 from __future__ import annotations
 

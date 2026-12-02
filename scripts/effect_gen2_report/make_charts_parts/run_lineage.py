@@ -1,4 +1,8 @@
-"""The run lineage: every run as a bar over its epochs, with its probed checkpoints."""
+"""The run lineage: every run as a bar over its epochs, with its probed checkpoints.
+
+Its figures are drawn for the gen-2 record and the knowledge-probes record; their titles
+state each record's findings.
+"""
 
 from __future__ import annotations
 
@@ -13,7 +17,7 @@ from lineage import RUN_LIST
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch, Rectangle
 
-from make_charts_parts.checkpoints import checkpoint_marker, gen2, run_colour, short
+from make_charts_parts.checkpoints import UNKEPT_BEST, checkpoint_marker, gen2, run_colour, short
 from make_charts_parts.data import csv, number_word
 from make_charts_parts.strips import grouped_positions, width_groups
 from make_charts_parts.style import INK, INK_SOFT, NO_COPIES_GRAY, darker
@@ -88,7 +92,7 @@ def draw_probed_checkpoints(ax, lin: LineageRows) -> None:
     """The probed checkpoints on their runs' bars, labelled with the names every other chart
     uses; an arm's checkpoint is its row's name, so it is labelled by its epoch alone."""
     runs, ck, ys, height = lin.runs, lin.ck, lin.ys, lin.height
-    names = {"B256 best": "B256 best, not kept"}
+    names = {UNKEPT_BEST: f"{UNKEPT_BEST}, not kept"}
     for _, c in ck.iterrows():
         yy = ys.get(c.run)
         if c.checkpoint == "A256 last" or yy is None:
@@ -97,7 +101,7 @@ def draw_probed_checkpoints(ax, lin: LineageRows) -> None:
         ax.plot(c.epoch, yy, zorder=5, **lineage_marker(c.checkpoint, c.role, width))
         label = (f"epoch {c.epoch}" if c.checkpoint == c.run
                  else names.get(c.checkpoint, short(c.checkpoint)))
-        below = c.checkpoint == "B256 best"  # clear of the kept epoch's label beside it
+        below = c.checkpoint == UNKEPT_BEST  # clear of the kept epoch's label beside it
         # The y axis runs downward: yy − height / 2 is the bar's top edge.
         ax.annotate(label, (c.epoch, yy + (height if below else -height) / 2),
                     xytext=(3, -2 if below else 2), textcoords="offset points", ha="left",

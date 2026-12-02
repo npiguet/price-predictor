@@ -19,6 +19,10 @@ from make_charts_parts.style import (
     STAGE_MARKER,
 )
 
+#: Run B256's own lowest card-disjoint epoch, probed but not kept: the run never went
+#: below the checkpoint it started from, so it keeps run A256's epoch 53 (the gen-2
+#: record's run lineage). Drawn half filled.
+UNKEPT_BEST = "B256 best"
 #: The arms trained without lethality copies, earliest first.
 NO_COPY_RUNS = [r.name for r in RUN_LIST if not r.copies]
 
@@ -61,7 +65,7 @@ def checkpoint_marker(checkpoint: str, ms: float = 6.5) -> dict:
                                                                           else 1.0), ls="none")
     if is_hollow(checkpoint):
         style["mfc"] = "white"
-    elif checkpoint == "B256 best":
+    elif checkpoint == UNKEPT_BEST:
         style.update(fillstyle="left", mfcalt="white")
     return style
 

@@ -1,4 +1,7 @@
-"""Combat: the combat grids, the keyword checks and gate 2 by keyword."""
+"""Combat: the combat grids, the keyword checks and gate 2 by keyword.
+
+Its figures are drawn for the gen-2 record; their titles state that record's findings.
+"""
 
 from __future__ import annotations
 
@@ -16,11 +19,14 @@ from make_charts_parts.data import WRONG_STEP_CHECKPOINT, WRONG_STEP_KEYWORDS, b
 from make_charts_parts.strips import Callout, StripChart, StripPanel, StripRow, strip_chart
 from make_charts_parts.style import DIVERGING_CMAP, INK
 
+#: The checkpoint whose combat grids the gen-2 record's combat section describes.
+COMBAT_GRID_CHECKPOINT = "B64 last"
+
 
 def combat_grids() -> None:
     """Plain grids on the death map; keyword grids as their change from the plain ones."""
     c = csv("combat_grids.csv")
-    name = "B64 last"  # the checkpoint the gen-2 record's combat section describes
+    name = COMBAT_GRID_CHECKPOINT
 
     def grid(variant: str, reads: str) -> np.ndarray:
         d = c[(c.checkpoint == name) & (c.variant == variant) & (c.reads == reads)]

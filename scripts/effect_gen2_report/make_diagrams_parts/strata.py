@@ -1,4 +1,8 @@
-"""Diagram 2: the validation strata, and how a whole game is assigned to one."""
+"""Diagram 2: the validation strata, and how a whole game is assigned to one.
+
+Drawn for the gen-2 record and the knowledge-probes record; its labels state each
+record's design.
+"""
 
 from __future__ import annotations
 

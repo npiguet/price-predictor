@@ -1,4 +1,8 @@
-"""Blocking, targeting and mana: evasion, target flips and colour pips."""
+"""Blocking, targeting and mana: evasion, target flips and colour pips.
+
+Its figures are drawn for the knowledge-probes record; their titles state that record's
+findings.
+"""
 
 from __future__ import annotations
 

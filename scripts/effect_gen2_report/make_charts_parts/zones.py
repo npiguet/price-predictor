@@ -1,4 +1,8 @@
-"""Zone changes: where a moved card goes, how many cards and to whom."""
+"""Zone changes: where a moved card goes, how many cards and to whom.
+
+Its figures are drawn for the knowledge-probes record; their titles state that record's
+findings.
+"""
 
 from __future__ import annotations
 

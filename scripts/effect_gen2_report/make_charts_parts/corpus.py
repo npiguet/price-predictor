@@ -1,4 +1,8 @@
-"""Counts from the corpus: planned-block labels, lethal hits and rule families."""
+"""Counts from the corpus: planned-block labels, lethal hits and rule families.
+
+Its figures are drawn for the gen-2 record, and planned-block-labels for the
+knowledge-probes record too; their titles state each record's findings.
+"""
 
 from __future__ import annotations
 

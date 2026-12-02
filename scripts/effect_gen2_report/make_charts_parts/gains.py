@@ -1,4 +1,8 @@
-"""e against a random vector of its width, per target and checkpoint."""
+"""e against a random vector of its width, per target and checkpoint.
+
+Its figures are drawn for the knowledge-probes record; their titles state that record's
+findings.
+"""
 
 from __future__ import annotations
 

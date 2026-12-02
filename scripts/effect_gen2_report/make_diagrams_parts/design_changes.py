@@ -1,4 +1,7 @@
-"""Diagram 6: where each of gen-2's design changes acts."""
+"""Diagram 6: where each of gen-2's design changes acts.
+
+Drawn for the gen-2 record; its labels state that record's design.
+"""
 
 from __future__ import annotations
 

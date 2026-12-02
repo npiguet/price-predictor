@@ -14,6 +14,14 @@ plus a second channel: the marker shape for a point (arm ▲, A run ■, B run �
 line style for a line (arm dotted, A run dashed, B run solid). A run's kept epoch is a
 filled marker and its last epoch a hollow one. Arms trained without lethality copies
 are grey.
+
+The charts feed two records, the gen-2 record
+(``experiments/2026-09-18-effect-model-gen2-improvements-design.md``) and the
+knowledge-probes record (``experiments/2026-09-19-effect-knowledge-probes-design.md``);
+each module of ``make_charts_parts`` names the one its charts appear in. Their titles state
+those records' findings: a later record reuses the drawing functions with titles and
+label offsets of its own. This script is the gen-2 configuration: it binds the gen-2
+record's hand-placed label offsets to the two charts that take them.
 """
 
 from __future__ import annotations

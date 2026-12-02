@@ -1,4 +1,8 @@
-"""The share e carries against how much the trunk relies on it, per board question."""
+"""The share e carries against how much the trunk relies on it, per board question.
+
+Its figures are drawn for the knowledge-probes record; their titles state that record's
+findings.
+"""
 
 from __future__ import annotations
 

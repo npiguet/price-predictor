@@ -1,4 +1,7 @@
-"""The scorecard: measure × checkpoint, coloured by the distance toward the rule."""
+"""The scorecard: measure × checkpoint, coloured by the distance toward the rule.
+
+Its figures are drawn for the gen-2 record; their titles state that record's findings.
+"""
 
 from __future__ import annotations
 

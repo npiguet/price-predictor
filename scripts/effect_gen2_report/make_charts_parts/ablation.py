@@ -1,5 +1,9 @@
 """Replacing e and restricting abilities: the ablation, the board-abilities ratios and the
-widths at each stage."""
+widths at each stage.
+
+Its figures are drawn for the knowledge-probes record (board-abilities, ablation) and
+the gen-2 record (width); their titles state each record's findings.
+"""
 
 from __future__ import annotations
 

@@ -1,4 +1,8 @@
-"""The sweeps: damage on a spell and a trigger, affordability and board size."""
+"""The sweeps: damage on a spell and a trigger, affordability and board size.
+
+Its figures are drawn for the gen-2 record (the damage sweeps) and the knowledge-probes
+record (other-sweeps); their titles state each record's findings.
+"""
 
 from __future__ import annotations
 

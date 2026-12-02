@@ -1,4 +1,8 @@
-"""What probes read from e alone: line properties and the linear probes against gen-1."""
+"""What probes read from e alone: line properties and the linear probes against gen-1.
+
+Its figures are drawn for the knowledge-probes record (line-properties) and the gen-2
+record (embedding-probes); their titles state each record's findings.
+"""
 
 from __future__ import annotations
 
