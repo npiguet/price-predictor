@@ -26,7 +26,7 @@ from _lib.probe_run import add_out_dir_argument, run_probe  # noqa: E402
 from _lib.stats import Matching, matched_deficit, wcorr, wls  # noqa: E402
 from _lib.stats import spearman_brown as sb  # noqa: E402
 from _lib.stats import weighted_mean as wmean  # noqa: E402
-from l_mediation import draw_score, stratum_scores  # noqa: E402
+from mediation_table import Stratum, draw_score, stratum_scores  # noqa: E402
 
 CHANNELS_NAME = "l_channels.csv"
 REPORT_NAME = "l_report.md"
@@ -111,7 +111,7 @@ def load(args: argparse.Namespace) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
                         * noncreature.astype(int) * nonland.astype(int))
 
     for tag in ("fb", "ff"):
-        df[f"n_{tag}"], df[f"score_{tag}"], _ = stratum_scores(df, f"{tag}_")
+        df[f"n_{tag}"], df[f"score_{tag}"], _ = stratum_scores(df, Stratum(f"{tag}_"))
         with np.errstate(divide="ignore", invalid="ignore"):
             df[f"w_{tag}"] = df[f"{tag}_wins_in_deck"] / df[f"n_{tag}"]
             a = df[f"{tag}_wins_played"] / df[f"{tag}_wins_in_deck"]
@@ -122,12 +122,12 @@ def load(args: argparse.Namespace) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
     for pre in ("gl", "og", "tg"):
         for b_ in range(len(meta["len_bucket_labels"])):
             df[f"n_{pre}{b_}"], df[f"score_{pre}{b_}"], df[f"pr_{pre}{b_}"] = stratum_scores(
-                df, f"{pre}{b_}_")
+                df, Stratum(f"{pre}{b_}_"))
     for h in (0, 1):
         pre = f"h{h}_"
-        df[f"{pre}n"], df[f"{pre}score"], df[f"{pre}played_rate"] = stratum_scores(df, pre)
-        df[f"{pre}np"], df[f"{pre}score_play"], _ = stratum_scores(df, pre, "_play")
-        df[f"{pre}score_draw"] = draw_score(df, pre)
+        df[f"{pre}n"], df[f"{pre}score"], df[f"{pre}played_rate"] = stratum_scores(df, Stratum(pre))
+        df[f"{pre}np"], df[f"{pre}score_play"], _ = stratum_scores(df, Stratum(pre, "_play"))
+        df[f"{pre}score_draw"] = draw_score(df, Stratum(pre))
         df[f"dif{h}"] = df[f"{pre}score_play"] - df[f"{pre}score_draw"]
     return df.copy(), med, meta  # copy de-fragments the wide column build-out
 

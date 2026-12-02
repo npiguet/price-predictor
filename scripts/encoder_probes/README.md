@@ -60,6 +60,7 @@ The record's run read these (`NAS` is `Y:\Nicolas\mtg\mtg-models-data`):
 | `probe_pairwise_scale.py` | the one-dimensional additive scale fitted to pairwise swap differences, and its cluster bootstrap (C1, C5) | — |
 | `probe_vocabulary.py` | the keyword vocabulary and `kw_*` flag names of the card table, which `p0b_card_table.py` writes and `c_common.py` reads | — |
 | `c_common.py` | converted-card text surgery and the keyword/tribe vocabularies the C battery edits | — |
+| `mediation_table.py` | the column layout of `l_mediation_table.pkl` (a `Stratum` names its four counters) and the per-stratum score, played rate and draw score read from it | — |
 | `s_common.py` | CPU-only helpers of the `s_*` scripts: the `ProbeFrame` (frame, embeddings, both probe sets and their predictions), the AI-hostile classes and their matched deficit, neighbour search, the nameable feature table | — |
 | `p0_build.py` | builds/caches everything the harness serves; validation tables | `p0_report.md`, `join_table.pkl`, `probes_*.pkl`, `equivalence_classes.json` |
 | `p0b_card_table.py` | the per-card nameable-feature table (mana-cost breakdown, type/keyword/phrase flags, text-shape counts) joined to the labels; the feature source for `probe_lib.load_frame`, `l_analyze.py` and the nameable-feature comparison in `s_r18.py` | `card_table.pkl` |
