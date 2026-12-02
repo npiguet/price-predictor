@@ -721,8 +721,7 @@ def run(args: argparse.Namespace) -> None:
     rep.say("# Label-side artifact & mediation analysis (P0.4 + R3/R4/R9 label halves)")
     rep.say()
     rep.say(f"Corpus: `{meta['corpus']}`  ")
-    rep.say(f"Games: **{meta['n_games']:,}**, malformed lines: {meta['bad_lines']}, "
-            f"distinct cards: **{len(df):,}** "
+    rep.say(f"Games: **{meta['n_games']:,}**, distinct cards: **{len(df):,}** "
             f"(cards with n_in_deck ≥ {MIN_N}: {len(C):,}).  ")
     rep.say(f"Effect sizes in label-SD units use SD(score_play) = {SD_SCORE_PLAY}.")
     rep.say()

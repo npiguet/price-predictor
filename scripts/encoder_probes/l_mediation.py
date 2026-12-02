@@ -19,6 +19,10 @@ One pass over ~974k game lines of
 Also accumulates per-set aggregates (mean raw score contribution, gold and
 pip density of the decks seen) and per-build-method win rates.
 
+Reads the corpus through ``sealed``'s ``cards_played_reader``: a malformed
+line stops the run, and an unterminated last line (a crash mid-write) is
+dropped.
+
 CPU only.  Outputs ``l_mediation_table.pkl`` in ``--out-dir``.
 """
 
@@ -30,6 +34,7 @@ import pickle
 import sys
 import time
 from collections import Counter
+from itertools import islice
 from pathlib import Path
 
 import numpy as np
@@ -37,6 +42,8 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _lib.probe_run import add_out_dir_argument, run_probe  # noqa: E402
+
+from sealed.infrastructure.cards_played_reader import iter_rows  # noqa: E402
 
 OUT_NAME = "l_mediation_table.pkl"
 
@@ -97,7 +104,7 @@ def main() -> int | None:
                          "cards-played corpus.")
     ap.add_argument("--card-table", type=Path, required=True,
                     help="card_table.pkl, the per-card feature table (p0b_card_table.py).")
-    ap.add_argument("--limit", type=int, default=0, help="stop after N lines (debug)")
+    ap.add_argument("--limit", type=int, default=0, help="stop after N games (debug)")
     add_out_dir_argument(ap)
     ap.add_argument("--out", type=Path, default=None,
                     help=f"output path (default: {OUT_NAME} in --out-dir)")
@@ -140,32 +147,19 @@ def run(args: argparse.Namespace) -> None:
     sum_played_w = 0
     sum_played_l = 0
     n_games = 0
-    bad_lines = 0
     unknown = Counter()
 
     t0 = time.time()
-    fh = open(args.corpus, "r", encoding="utf-8", errors="replace")
-    for lineno, line in enumerate(fh):
-        if args.limit and lineno >= args.limit:
-            break
-        f = line.rstrip("\n").split(";")
-        if len(f) != 11:
-            bad_lines += 1
-            continue
-        _ts, _run, sc, mA, mB, pA, pB, nA, nB, winner, starter = f
-        if winner not in ("A", "B") or starter not in ("A", "B"):
-            bad_lines += 1
-            continue
-
+    rows = iter_rows(args.corpus)
+    for lineno, row in enumerate(islice(rows, args.limit) if args.limit else rows):
+        sc, mA, mB = row.set_code, row.method_a, row.method_b
+        winner, starter = row.winner.value, row.starter.value
         if winner == "A":
-            wp_s, wn_s, lp_s, ln_s = pA, nA, pB, nB
+            wp, wn = row.cards_played_a, row.cards_not_played_a
+            lp, ln = row.cards_played_b, row.cards_not_played_b
         else:
-            wp_s, wn_s, lp_s, ln_s = pB, nB, pA, nA
-
-        wp = wp_s.split("|") if wp_s else []
-        wn = wn_s.split("|") if wn_s else []
-        lp = lp_s.split("|") if lp_s else []
-        ln = ln_s.split("|") if ln_s else []
+            wp, wn = row.cards_played_b, row.cards_not_played_b
+            lp, ln = row.cards_played_a, row.cards_not_played_a
 
         try:
             iwp = [idmap[c] for c in wp]
@@ -251,11 +245,10 @@ def run(args: argparse.Namespace) -> None:
         if lineno % 100000 == 0 and lineno:
             el = time.time() - t0
             print(f"  {lineno:,} lines  {el:.0f}s", flush=True)
-    fh.close()
 
     n_cards = len(idmap)
     all_names = names + extra_names
-    print(f"read {n_games:,} games, {bad_lines} bad lines, "
+    print(f"read {n_games:,} games, "
           f"{n_cards:,} card ids ({len(extra_names)} new), "
           f"{time.time() - t0:.0f}s", flush=True)
 
@@ -298,7 +291,6 @@ def run(args: argparse.Namespace) -> None:
 
     meta = {
         "n_games": n_games,
-        "bad_lines": bad_lines,
         "sum_played_winner": sum_played_w,
         "sum_played_loser": sum_played_l,
         "set_num": dict(set_num),
