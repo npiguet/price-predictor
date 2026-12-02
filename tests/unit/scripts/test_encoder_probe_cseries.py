@@ -92,3 +92,33 @@ def test_c12_counts_real_vanilla_cells_by_statline_and_mana_value(encoder_probes
     cc, c12 = encoder_probes("c_common"), encoder_probes("c12_on_curve")
     C = _corpus(cc, [(BEAR, 2, True), (BEAR, 2, True), (ELF, 1, True), (STARRY, None, True)])
     assert c12.real_cells(C, np.array([2.0, 2.0, 1.0, 1.0])) == {(2, 2, 2): 2}
+
+
+def _pair_reads(c9, pl):
+    pairs = c9.keyword_pairs()
+    arms = c9.keyword_arms(pairs)
+    column = {arm: i for i, arm in enumerate(arms)}
+    # additive keyword values plus a +1 bonus for flying with trample in either order
+    value = {k: 0.1 * i for i, k in enumerate(c9.KEYWORDS)} | {c9.CONTROL: 0.0}
+    sp = np.array([[value[a] + value[b] + (1.0 if {a, b} == {"flying", "trample"} else 0.0)
+                    for a, b in arms]] * 3)
+    zeros = np.zeros_like(sp)
+    return pairs, arms, c9.PairReads(pl.Scored(sp, zeros, zeros, zeros), column)
+
+
+def test_c9_encodes_every_pair_in_both_orders_beside_the_singles(encoder_probes):
+    c9, pl = encoder_probes("c9_kw_pairs"), encoder_probes("probe_lib")
+    pairs, arms, _ = _pair_reads(c9, pl)
+    n = len(c9.KEYWORDS)
+    assert len(pairs) == n * (n - 1) // 2
+    assert len(arms) == 1 + 2 * n + 2 * len(pairs) == len(set(arms))
+
+
+def test_c9_interaction_cancels_additive_values(encoder_probes):
+    c9, pl = encoder_probes("c9_kw_pairs"), encoder_probes("probe_lib")
+    _, _, reads = _pair_reads(c9, pl)
+    assert reads.interaction("flying", "trample") == pytest.approx([1.0] * 3)
+    assert reads.interaction("haste", "reach") == pytest.approx([0.0] * 3)
+    row = reads.pair_row("flying", "trample")
+    assert row["interaction_sd"] == pytest.approx(1.0) and row["order_gap_sd"] == 0.0
+    assert row["n"] == 3 and row["frac_pos"] == 1.0
