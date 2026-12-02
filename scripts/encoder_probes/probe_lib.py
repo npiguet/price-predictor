@@ -90,8 +90,10 @@ from probe_placebo import placebo_edits, subtype_frequencies  # noqa: E402, F401
 # battery can import them too; the probe scripts reach them through here.
 
 # Label SDs every probe quotes effects in (one shared figure for the five
-# color_lift heads), and the real-card p95 nearest-neighbour cosine distance
-# (p0_report) beyond which an edit is off-manifold.
+# color_lift heads): the corpus SDs of the shrunk labels, the "label-SD ruler"
+# of experiments/2026-08-28-encoder-preferences.md. And the real-card p95
+# nearest-neighbour cosine distance (p0_report) beyond which an edit is
+# off-manifold.
 SD = {"score_play": 0.06181, "played_rate": 0.1247, "color_lift": 0.024}
 MANIFOLD_GATE = 0.35325
 
