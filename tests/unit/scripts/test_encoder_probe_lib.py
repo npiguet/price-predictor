@@ -1,11 +1,12 @@
 """The helpers the encoder probe scripts share through ``probe_lib`` instead of
 importing each other (scripts review Q12): the pairwise scale C1 and C5 fit,
-C7's label-side effect, C10's per-head CI, and the keyword flags the battery
-reads from the card table."""
+C7's label-side effect, C10's per-head CI, the keyword flags the battery
+reads from the card table, and the placebo variants R1c and R2c share (Q45)."""
 
 from __future__ import annotations
 
 import importlib
+from collections import Counter
 
 import numpy as np
 import pandas as pd
@@ -94,3 +95,19 @@ def test_every_substituted_keyword_reads_a_card_table_flag(encoder_probes):
     assert list(cc.KEYWORD_FLAGS) == list(cc.SUBSTITUTED_KEYWORDS)
     assert set(cc.KEYWORD_FLAGS.values()) <= set(vocabulary.KW_COL.values())
     assert cc.KEYWORD_FLAGS["ward {2}"] == "kw_ward"
+
+
+def test_placebo_variants_keep_the_card_and_name_each_applicable_edit(encoder_probes):
+    pl = encoder_probes("probe_lib")
+    text = ("mana cost: {1}{G}\ntypes: creature bear\npower toughness: 2/2\n"
+            "static: vigilance\nstatic: trample")
+    base = pl.Variant("b_removal", 7, "base", text)
+
+    variants = pl.placebo_variants(base, Counter({"bear": 3, "elf": 3}), prefix="null_")
+
+    assert [v.variant for v in variants] == [
+        "null_swap_static", "null_subtype_swap", "null_swap_ability_lines"]
+    assert {(v.family, v.row) for v in variants} == {("b_removal", 7)}
+    assert "types: creature elf" in variants[1].text
+    assert pl.placebo_variants(base, Counter())[0].variant == "swap_static"
+    assert len(pl.placebo_variants(base, Counter())) == 2

@@ -24,9 +24,11 @@ import argparse
 import re
 import sys
 import zlib
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 from scipy.stats import mannwhitneyu
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -39,6 +41,10 @@ GATE = pl.MANIFOLD_GATE
 SD_SCORE_PLAY = pl.SD["score_play"]
 SEED = 909
 MAX_PER_FAMILY = 400
+# The fewest cards an edit's shift is computed over, and the fewest a
+# flip-vs-null comparison or the on-manifold flip is.
+MIN_EDITED = 3
+MIN_PAIRED = 5
 
 LOCKDOWN = re.compile(r"enchanted creature can't attack or block", re.I)
 REMOVAL = re.compile(r"(destroy target (?:[a-z]+ )?creature)\.", re.I)
@@ -85,6 +91,125 @@ def line_shuffle(t: str, rng: np.random.Generator) -> str:
     return "\n".join(lines[i] for i in order)
 
 
+def family_hits(texts: dict[int, str], edit, rng: np.random.Generator) -> list[int]:
+    """The rows whose text ``edit`` applies to, at most ``MAX_PER_FAMILY`` of them."""
+    hits = [i for i, t in texts.items() if edit(t) is not None]
+    if len(hits) > MAX_PER_FAMILY:
+        hits = sorted(rng.choice(hits, MAX_PER_FAMILY, replace=False))
+    return hits
+
+
+def family_variants(family: str, texts: dict[int, str], rng: np.random.Generator,
+                    freq: Counter) -> list[pl.Variant]:
+    """The family's hits (:func:`family_hits`), each with its base, flipped and
+    line-shuffled text and its placebo edits."""
+    edit = FAMILIES[family]
+    hits = family_hits(texts, edit, rng)
+    print(f"{family}: {len(hits)} cards", flush=True)
+    specs: list[pl.Variant] = []
+    for i in hits:
+        base = texts[i]
+        base_variant = pl.Variant(family, i, "base", base)
+        specs.append(base_variant)
+        specs.append(pl.Variant(family, i, "flip", edit(base)))
+        specs.append(pl.Variant(family, i, "null_line_order", line_shuffle(base, rng)))
+        specs += pl.placebo_variants(base_variant, freq, prefix="null_")
+    return specs
+
+
+def by_row(sub: pd.DataFrame, variant: str) -> pd.DataFrame:
+    return sub[sub["variant"] == variant].set_index("row")
+
+
+def variant_entry(d: np.ndarray, variant: str, n_off_manifold: int) -> dict:
+    """One edit's shift of ``score_play`` from the base text, in label-SD units."""
+    # str hash() is salted per process; crc32 keeps the CI reproducible
+    lo, hi = bootstrap_ci(d, Resample(seed=zlib.crc32(variant.encode()) % 1000))
+    return {
+        "n": int(len(d)),
+        "mean_delta": float(d.mean()),
+        "mean_delta_sd_units": float(d.mean() / SD_SCORE_PLAY),
+        "ci95_sd_units": [lo / SD_SCORE_PLAY, hi / SD_SCORE_PLAY],
+        "median_abs_delta_sd_units": float(np.median(np.abs(d)) / SD_SCORE_PLAY),
+        "frac_negative": float((d < 0).mean()),
+        "n_off_manifold": n_off_manifold,
+    }
+
+
+def add_variant_entries(rec: dict, sub: pd.DataFrame, base: pd.DataFrame) -> None:
+    """``rec["flip"]`` and ``rec["nulls"][variant]``: every edit with at least
+    ``MIN_EDITED`` cards against its base text."""
+    for variant in sorted(sub["variant"].unique()):
+        if variant == "base":
+            continue
+        v = by_row(sub, variant)
+        common = base.index.intersection(v.index)
+        d = (v.loc[common, "score_play"] - base.loc[common, "score_play"]).to_numpy()
+        if len(d) < MIN_EDITED:
+            continue
+        entry = variant_entry(d, variant, int((v.loc[common, "manifold_dist"] > GATE).sum()))
+        if variant != "flip":
+            rec.setdefault("nulls", {})[variant] = entry
+        else:
+            rec["flip"] = entry
+
+
+def flip_vs_null(d_flip: pd.Series, d_null: pd.Series) -> dict:
+    """|flip shift| against |null shift| on the cards both apply to."""
+    common = d_null.index
+    _, p = mannwhitneyu(d_flip.loc[common], d_null, alternative="greater")
+    return {
+        "n_paired": int(len(common)),
+        "median_abs_flip_sd": float(d_flip.loc[common].median() / SD_SCORE_PLAY),
+        "median_abs_null_sd": float(d_null.median() / SD_SCORE_PLAY),
+        "frac_flip_exceeds_null": float((d_flip.loc[common].to_numpy()
+                                         > d_null.to_numpy()).mean()),
+        "mannwhitney_p": float(p),
+    }
+
+
+def flip_vs_nulls(sub: pd.DataFrame, base: pd.DataFrame, flip: pd.DataFrame) -> dict:
+    """:func:`flip_vs_null` per null edit sharing at least ``MIN_PAIRED`` cards with the flip."""
+    d_flip = (flip["score_play"] - base.loc[flip.index, "score_play"]).abs()
+    out = {}
+    for variant in sub["variant"].unique():
+        if not variant.startswith("null_"):
+            continue
+        v = by_row(sub, variant)
+        common = v.index.intersection(flip.index)
+        if len(common) < MIN_PAIRED:
+            continue
+        d_null = (v.loc[common, "score_play"] - base.loc[common, "score_play"]).abs()
+        out[variant] = flip_vs_null(d_flip, d_null)
+    return out
+
+
+def flip_on_manifold_only(base: pd.DataFrame, flip: pd.DataFrame) -> dict | None:
+    """The flip recomputed on its on-manifold cards, None below ``MIN_PAIRED`` of them."""
+    keep = flip["manifold_dist"] <= GATE
+    if keep.sum() < MIN_PAIRED:
+        return None
+    d = (flip.loc[keep, "score_play"] - base.loc[flip.index[keep], "score_play"]).to_numpy()
+    return {
+        "n": int(keep.sum()),
+        "mean_delta_sd_units": float(d.mean() / SD_SCORE_PLAY),
+        "frac_negative": float((d < 0).mean()),
+    }
+
+
+def family_record(frame: pd.DataFrame, family: str) -> dict:
+    sub = frame[frame["family"] == family]
+    base = by_row(sub, "base")
+    rec: dict = {"n": int(len(base))}
+    add_variant_entries(rec, sub, base)
+    flip = by_row(sub, "flip")
+    rec["vs_nulls"] = flip_vs_nulls(sub, base, flip)
+    on_manifold = flip_on_manifold_only(base, flip)
+    if on_manifold is not None:
+        rec["flip_on_manifold_only"] = on_manifold
+    return rec
+
+
 def main() -> int | None:
     args = pl.probe_parser(__doc__, encoder=True).parse_args()
     return run_probe(args, lambda: run(args), __file__)
@@ -99,84 +224,14 @@ def run(args: argparse.Namespace) -> None:
     freq = pl.subtype_frequencies(paths.cards_path, paths.subtype_cache)
 
     specs: list[pl.Variant] = []
-    for family, fn in FAMILIES.items():
-        hits = [i for i, t in texts.items() if fn(t) is not None]
-        if len(hits) > MAX_PER_FAMILY:
-            hits = sorted(rng.choice(hits, MAX_PER_FAMILY, replace=False))
-        print(f"{family}: {len(hits)} cards", flush=True)
-        for i in hits:
-            base = texts[i]
-            specs.append(pl.Variant(family, i, "base", base))
-            specs.append(pl.Variant(family, i, "flip", fn(base)))
-            specs.append(pl.Variant(family, i, "null_line_order", line_shuffle(base, rng)))
-            for key, variant in pl.placebo_edits(base, freq).items():
-                if variant is not None:
-                    specs.append(pl.Variant(family, i, f"null_{key}", variant))
+    for family in FAMILIES:
+        specs += family_variants(family, texts, rng, freq)
 
     frame = pl.score_variants(paths, specs, join)
     frame.to_csv(paths.out_dir / "r1c_variants.csv", index=False)
 
-    out: dict = {"label_sd_score_play": SD_SCORE_PLAY, "gate": GATE, "families": {}}
-    for family in FAMILIES:
-        sub = frame[frame["family"] == family]
-        base = sub[sub["variant"] == "base"].set_index("row")
-        rec: dict = {"n": int(len(base))}
-        for variant in sorted(sub["variant"].unique()):
-            if variant == "base":
-                continue
-            v = sub[sub["variant"] == variant].set_index("row")
-            common = base.index.intersection(v.index)
-            d = (v.loc[common, "score_play"] - base.loc[common, "score_play"]).to_numpy()
-            if len(d) < 3:
-                continue
-            # str hash() is salted per process; crc32 keeps the CI reproducible
-            lo, hi = bootstrap_ci(d, Resample(seed=zlib.crc32(variant.encode()) % 1000))
-            off = int((v.loc[common, "manifold_dist"] > GATE).sum())
-            entry = {
-                "n": int(len(d)),
-                "mean_delta": float(d.mean()),
-                "mean_delta_sd_units": float(d.mean() / SD_SCORE_PLAY),
-                "ci95_sd_units": [lo / SD_SCORE_PLAY, hi / SD_SCORE_PLAY],
-                "median_abs_delta_sd_units": float(np.median(np.abs(d)) / SD_SCORE_PLAY),
-                "frac_negative": float((d < 0).mean()),
-                "n_off_manifold": off,
-            }
-            if variant != "flip":
-                rec.setdefault("nulls", {})[variant] = entry
-            else:
-                rec["flip"] = entry
-        # flip vs each null, on the cards where both exist
-        flip = sub[sub["variant"] == "flip"].set_index("row")
-        d_flip = (flip["score_play"] - base.loc[flip.index, "score_play"]).abs()
-        rec["vs_nulls"] = {}
-        for variant in sub["variant"].unique():
-            if not variant.startswith("null_"):
-                continue
-            v = sub[sub["variant"] == variant].set_index("row")
-            common = v.index.intersection(flip.index)
-            if len(common) < 5:
-                continue
-            d_null = (v.loc[common, "score_play"] - base.loc[common, "score_play"]).abs()
-            u, p = mannwhitneyu(d_flip.loc[common], d_null, alternative="greater")
-            rec["vs_nulls"][variant] = {
-                "n_paired": int(len(common)),
-                "median_abs_flip_sd": float(d_flip.loc[common].median() / SD_SCORE_PLAY),
-                "median_abs_null_sd": float(d_null.median() / SD_SCORE_PLAY),
-                "frac_flip_exceeds_null": float((d_flip.loc[common].to_numpy()
-                                                 > d_null.to_numpy()).mean()),
-                "mannwhitney_p": float(p),
-            }
-        # on-manifold-only recompute of the flip
-        keep = flip["manifold_dist"] <= GATE
-        if keep.sum() >= 5:
-            d = (flip.loc[keep, "score_play"] - base.loc[flip.index[keep], "score_play"]).to_numpy()
-            rec["flip_on_manifold_only"] = {
-                "n": int(keep.sum()),
-                "mean_delta_sd_units": float(d.mean() / SD_SCORE_PLAY),
-                "frac_negative": float((d < 0).mean()),
-            }
-        out["families"][family] = rec
-
+    out: dict = {"label_sd_score_play": SD_SCORE_PLAY, "gate": GATE,
+                 "families": {family: family_record(frame, family) for family in FAMILIES}}
     pl.write_summary(out, paths.out_dir / "r1c_summary.json")
 
 

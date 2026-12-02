@@ -28,6 +28,7 @@ import functools
 import json
 import pickle
 import sys
+from collections import Counter
 from dataclasses import dataclass, fields
 from dataclasses import field as dataclass_field
 from pathlib import Path
@@ -387,6 +388,13 @@ class Variant:
     row: int
     variant: str
     text: str
+
+
+def placebo_variants(base: Variant, freq: Counter, prefix: str = "") -> list[Variant]:
+    """The placebo edits (:func:`placebo_edits`) that apply to ``base``'s text, each a
+    variant of the same card named ``prefix`` and the edit's name."""
+    return [Variant(base.family, base.row, f"{prefix}{key}", text)
+            for key, text in placebo_edits(base.text, freq).items() if text is not None]
 
 
 def score_variants(paths: EncoderPaths, variants: Sequence[Variant], frame: pd.DataFrame,

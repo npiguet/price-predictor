@@ -1,5 +1,6 @@
 """The pieces the encoder's R1/R2/Q2 counterfactual probes are built from
-(scripts review Q45): r1b's flier pools and family-A summary."""
+(scripts review Q45): r1b's flier pools and family-A summary, r1c's per-family
+record."""
 
 from __future__ import annotations
 
@@ -55,3 +56,40 @@ def test_family_a_summaries_skip_a_thin_family_and_count_off_manifold_cards(enco
     assert out["family_A_on_manifold"]["n_off_manifold_any"] == 1
     assert r1b.family_a_summaries(wide.iloc[1:6]).keys() == {"family_A_all"}
     assert r1b.family_a_summaries(wide.iloc[4:]) == {}
+
+
+def _r1c_frame(r1c, n: int) -> pd.DataFrame:
+    """Scored variants of ``n`` cards of one family: the flip moves every card down
+    by 1 label unit, the line-order null by a little, one card is off-manifold."""
+    rng = np.random.default_rng(1)
+    rows = []
+    for i in range(n):
+        base = rng.normal()
+        for variant, shift in (("base", 0.0), ("flip", -1.0), ("null_line_order", 0.01)):
+            rows.append({"family": "a", "row": i, "variant": variant,
+                         "score_play": base + shift * r1c.SD_SCORE_PLAY,
+                         "manifold_dist": r1c.GATE + 1 if (i, variant) == (0, "flip") else 0.0})
+    return pd.DataFrame(rows)
+
+
+def test_r1c_family_record_reads_the_flip_against_its_nulls(encoder_probes):
+    r1c = encoder_probes("r1c_scope_negation")
+
+    rec = r1c.family_record(_r1c_frame(r1c, 6), "a")
+
+    assert rec["n"] == 6
+    assert rec["flip"]["mean_delta_sd_units"] == pytest.approx(-1.0)
+    assert rec["flip"]["frac_negative"] == 1.0 and rec["flip"]["n_off_manifold"] == 1
+    assert list(rec["nulls"]) == ["null_line_order"]
+    assert rec["vs_nulls"]["null_line_order"]["frac_flip_exceeds_null"] == 1.0
+    assert rec["flip_on_manifold_only"]["n"] == 5
+
+
+def test_r1c_family_record_leaves_out_what_too_few_cards_carry(encoder_probes):
+    r1c = encoder_probes("r1c_scope_negation")
+
+    rec = r1c.family_record(_r1c_frame(r1c, 4), "a")
+
+    assert rec["flip"]["n"] == 4
+    assert rec["vs_nulls"] == {} and "flip_on_manifold_only" not in rec
+    assert r1c.family_record(_r1c_frame(r1c, 2), "a").keys() == {"n", "vs_nulls"}
