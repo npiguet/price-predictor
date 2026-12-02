@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from dataclasses import dataclass
 
 import numpy as np
 import probe_lib as pl
@@ -24,10 +25,21 @@ from sklearn.linear_model import LinearRegression
 OTHER_HEADS = ("score_play", "score_draw", "played_rate", "played_rate@logit")
 
 
-def output_correlations(fr: S.ProbeFrame, cast: pl.Label, sel: np.ndarray,
-                        mv: np.ndarray, pips: np.ndarray) -> list[list]:
+@dataclass(frozen=True)
+class CastRows:
+    """The cast_lift label, the val cards carrying it (``sel``), and each card's
+    mana value and total pips."""
+
+    cast: pl.Label
+    sel: np.ndarray
+    mv: np.ndarray
+    pips: np.ndarray
+
+
+def output_correlations(fr: S.ProbeFrame, cast_rows: CastRows) -> list[list]:
     """(a) the honest cast_lift prediction and label against the other heads,
     MV and pips, on val cards."""
+    cast, sel, mv, pips = cast_rows.cast, cast_rows.sel, cast_rows.mv, cast_rows.pips
     pred_h, n = fr.pred_h, int(sel.sum())
     lab_play, lab_rate = fr.label("score_play").y, fr.label("played_rate").y
     pairs = {
@@ -61,10 +73,10 @@ def r2_of(X: np.ndarray, y: np.ndarray, w: np.ndarray) -> tuple[float, float]:
     return ins, pl.r_squared(y, pred, w)
 
 
-def incremental_validity(fr: S.ProbeFrame, cast: pl.Label, sel: np.ndarray,
-                         mv: np.ndarray, pips: np.ndarray) -> dict:
+def incremental_validity(fr: S.ProbeFrame, cast_rows: CastRows) -> dict:
     """(c) what the cast_lift head adds over score_play, MV and played_rate,
     in both directions, and how much of its weight vector the other heads span."""
+    cast, sel, pips = cast_rows.cast, cast_rows.sel, cast_rows.pips
     p = fr.pred_h
     mvc = pl.mv_controls(fr.join)
 
@@ -138,16 +150,17 @@ def run(args: argparse.Namespace) -> None:
     pips = fr.num("pips_total", 0)
     cast = fr.label("cast_lift")
     sel = fr.val & cast.have
+    cast_rows = CastRows(cast, sel, mv, pips)
 
     out: dict = {"a_n_val": int(sel.sum()),
-                 "a_corr": output_correlations(fr, cast, sel, mv, pips)}
+                 "a_corr": output_correlations(fr, cast_rows)}
     # (b) probe-weight cosines
     out["b_cosines"] = {
         f"{tag} cast_lift·{other}": S.cosine(ps.probes["cast_lift"].coef, ps.probes[other].coef)
         for tag, ps in (("honest", fr.ph), ("fidelity", fr.pf))
         for other in OTHER_HEADS
     }
-    out |= incremental_validity(fr, cast, sel, mv, pips)
+    out |= incremental_validity(fr, cast_rows)
 
     write_json(args.out_dir / "s_r4.json", out, indent=1)
     print(json.dumps(out, indent=1, default=float))

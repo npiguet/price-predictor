@@ -25,6 +25,11 @@ from _lib.stats import CrossFit, oof_predict, weighted_var, wls
 from sklearn.linear_model import LinearRegression
 
 HEADS = ("score_play", "played_rate")
+# The upper bound on the text-explainable share of shrunk_score_play's variance,
+# from the identical-text equivalence classes: p0_report.md's "explainable
+# (vs members)" on the record's run (r2a_memorization's docstring quotes the
+# same <=0.515; that report is not kept). s_r18 reprints it beside its curve.
+EXPLAINABLE_VS_MEMBERS = 0.515
 
 
 @dataclass(frozen=True)
@@ -80,7 +85,7 @@ def nameability_curve(fr: S.ProbeFrame, out_dir: Path) -> dict:
     out = {"curve": curve.to_dict("records")}
     pf, ph = fr.pf, fr.ph
     out["reference"] = {
-        "equivalence_class_text_explainable_vs_members": 0.515,
+        "equivalence_class_text_explainable_vs_members": EXPLAINABLE_VS_MEMBERS,
         "honest_val_r2_score_play": ph.probes["score_play"].metrics["val_r2"],
         "honest_val_r2_played_rate": ph.probes["played_rate"].metrics["val_r2"],
         "fidelity_insample_r2_score_play": pf.probes["score_play"].metrics["in_sample_r2"],
@@ -105,7 +110,7 @@ class HeadSplit:
 
 
 @dataclass(frozen=True)
-class Variant:
+class FeatureModel:
     """A feature matrix, how it is fitted (``gbm``, ``lin`` or ``ridge``) and,
     for a GBM, its categorical columns."""
 
@@ -114,7 +119,7 @@ class Variant:
     cat: list[int]
 
 
-def _predict_split(v: Variant, h: HeadSplit) -> tuple[np.ndarray, np.ndarray]:
+def _predict_split(v: FeatureModel, h: HeadSplit) -> tuple[np.ndarray, np.ndarray]:
     """The variant fitted on the train rows, predicted on train and val."""
     X, tr, va = v.X, h.tr, h.va
     if v.kind == "gbm":
@@ -130,12 +135,12 @@ def _predict_split(v: Variant, h: HeadSplit) -> tuple[np.ndarray, np.ndarray]:
     return X[tr] @ coef + b0, X[va] @ coef + b0
 
 
-def _variants(emb: np.ndarray, F: np.ndarray, cat: list[int]) -> dict[str, Variant]:
+def _feature_models(emb: np.ndarray, F: np.ndarray, cat: list[int]) -> dict[str, FeatureModel]:
     return {
-        "nameable features (GBM)": Variant(F, "gbm", cat),
-        "nameable features (linear)": Variant(F, "lin", cat),
-        "512-d embedding (ridge probe)": Variant(emb, "ridge", cat),
-        "embedding + nameable features (GBM)": Variant(
+        "nameable features (GBM)": FeatureModel(F, "gbm", cat),
+        "nameable features (linear)": FeatureModel(F, "lin", cat),
+        "512-d embedding (ridge probe)": FeatureModel(emb, "ridge", cat),
+        "embedding + nameable features (GBM)": FeatureModel(
             np.column_stack([emb, F]), "gbm", [c + emb.shape[1] for c in cat]),
     }
 
@@ -146,12 +151,12 @@ def same_split(fr: S.ProbeFrame) -> dict:
     cols = [c for _, block in S.nameable_blocks(fr.join) for c in block]
     cat = S.categorical_indices(cols)
     F = np.column_stack([c for _, c in cols])
-    variants = _variants(fr.emb, F, cat)
+    models = _feature_models(fr.emb, F, cat)
     rows = []
     for head in HEADS:
         y, w, have = fr.label(head)
         h = HeadSplit(y, w, have & fr.train, have & fr.val)
-        for vname, v in variants.items():
+        for vname, v in models.items():
             p_tr, p_va = _predict_split(v, h)
             rows.append([head, vname, int(h.tr.sum()), int(h.va.sum()),
                          f"{pl.r_squared(y[h.tr], p_tr, w[h.tr]):.4f}",

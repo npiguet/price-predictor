@@ -29,31 +29,44 @@ def colour_labels(fr: S.ProbeFrame) -> list[pl.Label]:
     return [fr.label(f"color_lift_{c}") for c in S.COLORS]
 
 
+@dataclass(frozen=True)
+class RidgeVsGbm:
+    """One head's ridge probe and GBM, both fitted on the train cards and scored
+    (val R²) on the val cards."""
+
+    n_train: int
+    n_val: int
+    alpha: float
+    ridge: float
+    gbm: float
+    gbm_iterations: int
+
+
+def ridge_and_gbm(fr: S.ProbeFrame, lab: pl.Label) -> RidgeVsGbm:
+    """The ridge probe and the early-stopped GBM of one head's label."""
+    emb = fr.emb
+    tr, va = lab.have & fr.train, lab.have & fr.val
+    r2_ridge, alpha, _, _ = pl.ridge_fit_eval(
+        pl.RidgeSplit(emb[tr], lab.y[tr], emb[va], lab.y[va], lab.w[tr]))
+    g = S.gbm(400, 0.06, 0.15)
+    g.fit(emb[tr], lab.y[tr], sample_weight=lab.w[tr])
+    r2_gb = pl.r_squared(lab.y[va], g.predict(emb[va]), lab.w[va])
+    return RidgeVsGbm(int(tr.sum()), int(va.sum()), alpha, r2_ridge, r2_gb, g.n_iter_)
+
+
 def ridge_vs_gbm(fr: S.ProbeFrame) -> dict:
     """(a) the ridge ceiling of each colour head against a nonlinear upper
     bound, and the same GBM on score_play and played_rate for reference."""
-    emb = fr.emb
     rows = []
     for c, lab in zip(S.COLORS, colour_labels(fr)):
-        tr, va = lab.have & fr.train, lab.have & fr.val
-        r2_ridge, alpha, _, _ = pl.ridge_fit_eval(
-            pl.RidgeSplit(emb[tr], lab.y[tr], emb[va], lab.y[va], lab.w[tr]))
-        g = S.gbm(400, 0.06, 0.15)
-        g.fit(emb[tr], lab.y[tr], sample_weight=lab.w[tr])
-        r2_gb = pl.r_squared(lab.y[va], g.predict(emb[va]), lab.w[va])
-        rows.append([c, int(tr.sum()), int(va.sum()), alpha,
-                     f"{r2_ridge:.4f}", f"{r2_gb:.4f}", f"{r2_gb - r2_ridge:+.4f}",
-                     g.n_iter_])
+        f = ridge_and_gbm(fr, lab)
+        rows.append([c, f.n_train, f.n_val, f.alpha,
+                     f"{f.ridge:.4f}", f"{f.gbm:.4f}", f"{f.gbm - f.ridge:+.4f}",
+                     f.gbm_iterations])
     ref = []
     for head in ("score_play", "played_rate"):
-        lab = fr.label(head)
-        tr, va = lab.have & fr.train, lab.have & fr.val
-        r2_ridge, _, _, _ = pl.ridge_fit_eval(
-            pl.RidgeSplit(emb[tr], lab.y[tr], emb[va], lab.y[va], lab.w[tr]))
-        g = S.gbm(400, 0.06, 0.15)
-        g.fit(emb[tr], lab.y[tr], sample_weight=lab.w[tr])
-        ref.append([head, f"{r2_ridge:.4f}",
-                    f"{pl.r_squared(lab.y[va], g.predict(emb[va]), lab.w[va]):.4f}"])
+        f = ridge_and_gbm(fr, fr.label(head))
+        ref.append([head, f"{f.ridge:.4f}", f"{f.gbm:.4f}"])
     return {"a_ridge_vs_gbm": rows, "a_reference_heads": ref}
 
 
@@ -89,25 +102,25 @@ def off_diagonal(fr: S.ProbeFrame, cards: ColourCards, lab, prd) -> dict:
             "b_mean_off_lab": float(np.nanmean(mean_off_lab))}
 
 
+def pair_relation(a: str, b: str) -> int:
+    """1 for an allied colour pair, -1 for an enemy pair, 0 for a colour with itself."""
+    pair = frozenset((a, b))
+    return 1 if pair in S.ALLIED else -1 if pair in S.ENEMY else 0
+
+
+# PAIR_RELATION[i, k]: how colour k stands to colour i.
+PAIR_RELATION = np.array([[pair_relation(a, b) for b in S.COLORS] for a in S.COLORS])
+
+
 def allied_enemy(mat: np.ndarray, own: np.ndarray, mono: np.ndarray):
     """Doubly-centre the off-diagonal cells of mono-colour cards, then split."""
     M = np.where(~own, mat, np.nan)[mono]
     M = M - np.nanmean(M, 1, keepdims=True)          # per-card centring
     M = M - np.nanmean(M, 0, keepdims=True)          # per-column centring
-    ocol = np.argmax(own[mono], 1)
-    a_vals, e_vals = [], []
-    for r in range(M.shape[0]):
-        src = S.COLORS[ocol[r]]
-        for k, c in enumerate(S.COLORS):
-            v = M[r, k]
-            if not np.isfinite(v):
-                continue
-            pair = frozenset((src, c))
-            if pair in S.ALLIED:
-                a_vals.append(v)
-            elif pair in S.ENEMY:
-                e_vals.append(v)
-    a, e = np.array(a_vals), np.array(e_vals)
+    relation = PAIR_RELATION[np.argmax(own[mono], 1)]
+    finite = np.isfinite(M)
+    # boolean indexing reads the cells row by row, the order the per-card loop read them
+    a, e = M[finite & (relation == 1)], M[finite & (relation == -1)]
     diff = a.mean() - e.mean()
     se = np.sqrt(a.var(ddof=1) / len(a) + e.var(ddof=1) / len(e))
     return len(a), len(e), a.mean(), e.mean(), diff, se
