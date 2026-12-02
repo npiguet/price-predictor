@@ -147,7 +147,6 @@ def run(args: argparse.Namespace) -> None:
     sum_played_w = 0
     sum_played_l = 0
     n_games = 0
-    unknown = Counter()
 
     t0 = time.time()
     rows = iter_rows(args.corpus)
@@ -177,7 +176,6 @@ def run(args: argparse.Namespace) -> None:
                             raise RuntimeError("card id capacity exceeded")
                         idmap[c] = j
                         extra_names.append(c)
-                        unknown[c] += 1
                     dst.append(j)
 
         IWP = np.array(iwp, dtype=np.int64)
@@ -248,6 +246,9 @@ def run(args: argparse.Namespace) -> None:
 
     n_cards = len(idmap)
     all_names = names + extra_names
+    # in-deck appearances of each name the card table lacks
+    unknown = {c: int(C[ALL, :, IN_DECK, len(names) + i].sum())
+               for i, c in enumerate(extra_names)}
     print(f"read {n_games:,} games, "
           f"{n_cards:,} card ids ({len(extra_names)} new), "
           f"{time.time() - t0:.0f}s", flush=True)
@@ -301,7 +302,7 @@ def run(args: argparse.Namespace) -> None:
         "method_wins": dict(meth_w),
         "method_losses": dict(meth_l),
         "pair_counts": {f"{a}|{b}": c for (a, b), c in pair_ct.items()},
-        "unknown_names": dict(unknown),
+        "unknown_names": unknown,
         "len_bucket_labels": LEN_BUCKET_LABELS,
         "tot_bucket_labels": TOT_BUCKET_LABELS,
         "corpus": str(args.corpus),
