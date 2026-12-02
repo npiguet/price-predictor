@@ -80,8 +80,9 @@ def cost_share(fr: S.ProbeFrame, rate: pl.Label) -> list[list]:
         b = wls(X[tr], y[tr], w[tr]).beta
         rows.append([name, len(cols), f"{pl.r_squared(y[tr], X[tr] @ b, w[tr]):.4f}",
                      f"{pl.r_squared(y[va], X[va] @ b, w[va]):.4f}"])
-    rows.append(["512-dim embedding, honest ridge probe", 512, "0.9009",
-                 f"{fr.ph.probes['played_rate'].metrics['val_r2']:.4f}"])
+    probe = fr.ph.probes["played_rate"].metrics
+    rows.append(["512-dim embedding, honest ridge probe", 512, f"{probe['train_r2']:.4f}",
+                 f"{probe['val_r2']:.4f}"])
     return rows
 
 
