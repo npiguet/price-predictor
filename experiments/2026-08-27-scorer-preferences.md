@@ -131,7 +131,7 @@ Marginal value rises monotonically with mana value, from −0.19 for 0–1 MV ca
 
 Cheapness is not a per-card virtue anywhere in the model. Castability is priced at the deck level, through the splash thresholds and pip support above. The labels agree: `score_play` rises with MV while `played_rate` falls, and the scorer follows the winnability axis.
 
-Statline composition matters more than efficiency. Conditioned on MV and total stats, the label regression (`label_probe.py`) prices +1 power at +0.004 and +1 toughness at −0.002. Stats-per-mana carries almost no signal (correlation with v_swap: 0.04). Creatures with a combat keyword average +0.08 over keyword-less ones; vanilla creatures score the same as creatures whose text has no combat keyword.
+Statline composition matters more than efficiency. Conditioned on MV and total stats, the label regression (`rarity_probe.py`) prices +1 power at +0.004 and +1 toughness at −0.002. Stats-per-mana carries almost no signal (correlation with v_swap: 0.04). Creatures with a combat keyword average +0.08 over keyword-less ones; vanilla creatures score the same as creatures whose text has no combat keyword.
 
 ### Only mythics carry a rarity premium, and rarity is inferred from text alone
 
