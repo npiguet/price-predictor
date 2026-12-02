@@ -78,6 +78,8 @@ BETTER_CMAP = matplotlib.colors.LinearSegmentedColormap.from_list(
 #: Diverging map for "e against a random vector": red below zero, purple above.
 GAIN_CMAP = matplotlib.colors.LinearSegmentedColormap.from_list(
     "gain", ["#b2342f", "#e8a49c", "#f3f3f3", "#b9a6d8", "#4b2a86"])
+#: Hand-placed label offsets of one record's chart: ``(dx, dy, ha)`` in points per key.
+LabelOffsets = dict[object, tuple[float, float, str]]
 #: Non-width colours for categories that are not checkpoints (rungs, scopes, distances).
 PURPLE, PURPLE_SOFT, SLATE = "#5b3a8e", "#b39ddb", "#3d3d3d"
 
@@ -694,37 +696,13 @@ def merged_labels(names: list[str]) -> list[tuple[str, str]]:
     return [(n, short(n)) for n in names if not (n.endswith(" last") and is_merged(n))]
 
 
-#: Label offsets in points, per panel and checkpoint or run, around the crowded corners:
-#: ``(dx, dy, ha)``. A run's label sits beside its arrow's midpoint.
-PROBE_LABEL_OFFSETS = {
-    ("card_disjoint", "e64"): (-8, 3, "right"),
-    ("card_disjoint", "e128"): (-8, 0, "right"),
-    ("card_disjoint", "e64 (earlier inputs)"): (-8, 0, "right"),
-    ("card_disjoint", "e64-lethality"): (8, -3, "left"),
-    ("card_disjoint", "e128-lethality"): (8, 0, "left"),
-    ("card_disjoint", "e256-lethality"): (8, -6, "left"),
-    ("card_disjoint", "A256 best"): (0, 10, "center"),
-    ("card_disjoint", "A64"): (55, 8, "center"),
-    ("card_disjoint", "B64"): (58, -9, "center"),
-    ("card_disjoint", "B256"): (-4, 9, "center"),
-    ("card_disjoint", "A128"): (12, 0, "left"),
-    ("card_disjoint", "B128"): (-4, 9, "center"),
-    ("game_disjoint", "e64"): (8, 4, "left"),
-    ("game_disjoint", "e128"): (-8, 0, "right"),
-    ("game_disjoint", "e64 (earlier inputs)"): (-8, 0, "right"),
-    ("game_disjoint", "e64-lethality"): (8, 0, "left"),
-    ("game_disjoint", "e128-lethality"): (8, -6, "left"),
-    ("game_disjoint", "e256-lethality"): (-8, 0, "right"),
-    ("game_disjoint", "A256 best"): (-8, 2, "right"),
-    ("game_disjoint", "A64"): (10, 6, "left"),
-    ("game_disjoint", "B64"): (0, 9, "center"),
-    ("game_disjoint", "B256"): (-8, 6, "right"),
-    ("game_disjoint", "A128"): (10, -2, "left"),
-    ("game_disjoint", "B128"): (-10, 0, "right"),
-}
+def draw_probes_vs_loss(label_offsets: LabelOffsets) -> None:
+    """Each checkpoint's probe mean against each validation loss, an arrow per run from
+    its lowest card-disjoint epoch to its last.
 
-
-def probes_vs_loss() -> None:
+    ``label_offsets`` places a label by hand, ``(dx, dy, ha)`` in points keyed by
+    ``(panel's loss, checkpoint or run)``: the record's own corners crowd.
+    """
     ck = csv("checkpoints.csv").set_index("checkpoint")
     ck["probe"] = probe_mean()
     # A checkpoint whose probes have not run yet has no point to draw.
@@ -740,7 +718,7 @@ def probes_vs_loss() -> None:
                             arrowprops=dict(arrowstyle="-|>", color=run_colour(run), lw=1.4,
                                             shrinkA=5, shrinkB=5, mutation_scale=11))
                 mid = ((b[loss] + la[loss]) / 2, (b.probe + la.probe) / 2)
-                dx, dy, ha = PROBE_LABEL_OFFSETS.get((loss, run), (0, 7, "center"))
+                dx, dy, ha = label_offsets.get((loss, run), (0, 7, "center"))
                 ax.annotate(run, mid, xytext=(dx, dy), textcoords="offset points", fontsize=7.5,
                             ha=ha, va="center", fontweight="bold",
                             color=WIDTH_COLOUR[WIDTH_OF[run]])
@@ -748,12 +726,12 @@ def probes_vs_loss() -> None:
             r = ck.loc[name]
             ax.plot(r[loss], r.probe, zorder=4, **checkpoint_marker(name, 7.5))
             if stage_of(name) in ("arm", "none"):
-                dx, dy, ha = PROBE_LABEL_OFFSETS.get((loss, name), (8, 0, "left"))
+                dx, dy, ha = label_offsets.get((loss, name), (8, 0, "left"))
                 ax.annotate(name, (r[loss], r.probe), xytext=(dx, dy),
                             textcoords="offset points", fontsize=7.5, color=INK_SOFT,
                             ha=ha, va="center")
             elif name == "A256 best":
-                dx, dy, ha = PROBE_LABEL_OFFSETS.get((loss, name), (0, -11, "center"))
+                dx, dy, ha = label_offsets.get((loss, name), (0, -11, "center"))
                 ax.annotate("A256 best = last", (r[loss], r.probe), xytext=(dx, dy),
                             textcoords="offset points", fontsize=7.5, ha=ha, va="center",
                             color=WIDTH_COLOUR[256], fontweight="bold")
@@ -2918,20 +2896,15 @@ SHARE_RELIANCE = [("pt_until_end_of_turn", "pt_duration", "pump lasts until end 
                   ("damage_taken", "damage_taken", "damage taken\n(damage_taken)", SLATE)]
 
 
-#: Label offsets in points for the crowded medians: ``(dx, dy, ha)``.
-SHARE_LABEL_OFFSETS = {"dies": (-30, 52, "center"), "affected": (60, -48, "left"),
-                       "pt_until_end_of_turn": (40, -62, "left"),
-                       "damage_taken": (95, 22, "left")}
-
-
-def share_vs_reliance() -> None:
+def draw_share_vs_reliance(label_offsets: LabelOffsets) -> None:
     """Median share carried by e against the loss the trunk loses without the acting e.
 
     Share: the probes record's (rung 1 − rung 0) / (rung 3 − rung 0), MLP probes,
     card-disjoint records. Reliance: the loss increase when matched noise replaces e at
     the ``[ACT]`` slot alone, divided by the field's own loss. Both over the gen-2
     checkpoints trained with lethality copies, a run whose last epoch is its kept one
-    counted once.
+    counted once. ``label_offsets`` places each median's label by hand, ``(dx, dy, ha)``
+    in points keyed by board question.
     """
     t = ladder_table()
     names = gen2(t.index.get_level_values("checkpoint"))
@@ -2949,7 +2922,7 @@ def share_vs_reliance() -> None:
         mx, my = share.median(), r.median()
         ax.plot(mx, my, "o", ms=14, mec=colour, mew=2.2, color=colour if read else "white",
                 zorder=5)
-        dx, dy, ha = SHARE_LABEL_OFFSETS.get(target, (14, 0, "left"))
+        dx, dy, ha = label_offsets.get(target, (14, 0, "left"))
         ax.annotate(f"{label}\nshare {mx:.2f}, +{my:.0%}", (mx, my), xytext=(dx, dy),
                     textcoords="offset points", fontsize=8.2, va="center", ha=ha, color=INK,
                     zorder=6, arrowprops=dict(arrowstyle="-", color=INK_SOFT, lw=0.6,
@@ -3186,6 +3159,54 @@ def rule_families() -> None:
     fig.suptitle("Rule families in the rarity table span nearly three orders of magnitude, in "
                  "texts and in games; cypher has none", x=0.01, ha="left", y=1.02)
     save(fig, "rule-families")
+
+
+# ── the gen-2 record's chart configuration ─────────────────────────────────
+
+#: probes-vs-loss's label offsets, ``(dx, dy, ha)`` in points per panel and checkpoint or
+#: run, around the gen-2 record's crowded corners. A run's label sits beside its arrow's
+#: midpoint.
+PROBE_LABEL_OFFSETS = {
+    ("card_disjoint", "e64"): (-8, 3, "right"),
+    ("card_disjoint", "e128"): (-8, 0, "right"),
+    ("card_disjoint", "e64 (earlier inputs)"): (-8, 0, "right"),
+    ("card_disjoint", "e64-lethality"): (8, -3, "left"),
+    ("card_disjoint", "e128-lethality"): (8, 0, "left"),
+    ("card_disjoint", "e256-lethality"): (8, -6, "left"),
+    ("card_disjoint", "A256 best"): (0, 10, "center"),
+    ("card_disjoint", "A64"): (55, 8, "center"),
+    ("card_disjoint", "B64"): (58, -9, "center"),
+    ("card_disjoint", "B256"): (-4, 9, "center"),
+    ("card_disjoint", "A128"): (12, 0, "left"),
+    ("card_disjoint", "B128"): (-4, 9, "center"),
+    ("game_disjoint", "e64"): (8, 4, "left"),
+    ("game_disjoint", "e128"): (-8, 0, "right"),
+    ("game_disjoint", "e64 (earlier inputs)"): (-8, 0, "right"),
+    ("game_disjoint", "e64-lethality"): (8, 0, "left"),
+    ("game_disjoint", "e128-lethality"): (8, -6, "left"),
+    ("game_disjoint", "e256-lethality"): (-8, 0, "right"),
+    ("game_disjoint", "A256 best"): (-8, 2, "right"),
+    ("game_disjoint", "A64"): (10, 6, "left"),
+    ("game_disjoint", "B64"): (0, 9, "center"),
+    ("game_disjoint", "B256"): (-8, 6, "right"),
+    ("game_disjoint", "A128"): (10, -2, "left"),
+    ("game_disjoint", "B128"): (-10, 0, "right"),
+}
+#: share-vs-reliance's label offsets, ``(dx, dy, ha)`` in points, for the gen-2 record's
+#: crowded medians.
+SHARE_LABEL_OFFSETS = {"dies": (-30, 52, "center"), "affected": (60, -48, "left"),
+                       "pt_until_end_of_turn": (40, -62, "left"),
+                       "damage_taken": (95, 22, "left")}
+
+
+def probes_vs_loss() -> None:
+    """probes-vs-loss with the gen-2 record's label offsets."""
+    draw_probes_vs_loss(PROBE_LABEL_OFFSETS)
+
+
+def share_vs_reliance() -> None:
+    """share-vs-reliance with the gen-2 record's label offsets."""
+    draw_share_vs_reliance(SHARE_LABEL_OFFSETS)
 
 
 def main() -> None:
