@@ -11,11 +11,11 @@ The best-value table is the unrestricted argmax over the full sweep; each
 occupy it (``n_real``), for readers who want to know which cells the game
 has actually printed.
 
-Vanilla here is strict: exactly the three core lines (mana cost, types,
-power toughness). The looser ``no ability lines`` test used elsewhere in
-the battery lets through cards whose converted text carries uncounted
-``text:`` / ``alternate cost:`` / ``additional cost:`` lines (Myr Superion,
-Scornful Egotist, Bayou Groff).
+Vanilla is ``Card.is_vanilla``, the battery's one vanilla: no line besides
+the name, mana cost, types and a numeric power toughness. The run also
+prints how many cards a looser ``no ability lines`` test would add: cards
+whose converted text carries uncounted ``text:`` / ``alternate cost:`` /
+``additional cost:`` lines (Scornful Egotist, Bayou Groff).
 """
 
 from __future__ import annotations
