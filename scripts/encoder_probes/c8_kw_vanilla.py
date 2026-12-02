@@ -34,7 +34,7 @@ import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
 from _lib.stats import wls  # noqa: E402
-from c7_labelside import effect  # noqa: E402
+from probe_lib import effect  # noqa: E402
 
 SD = pl.SD["score_play"]
 W_BAR, M_BAR = 0.4654, 0.3169  # corpus means from l_report §a
@@ -87,8 +87,8 @@ def run(args: argparse.Namespace) -> None:
     for kw, col in KW.items():
         # channels vs vanilla only: this keyword's carriers + keywordless creatures
         dfg = dfk[(dkwn == 0) | pl.flag(dfk, col)].reset_index(drop=True)
-        chan = {c: effect(dfg, pl.flag(dfg, col), c, pl.mv_controls(dfg, statline=True))["beta"]
-                for c in ("ch_w", "ch_m", "ch_d")}
+        design = pl.FeatureDesign(pl.flag(dfg, col), pl.mv_controls(dfg, statline=True))
+        chan = {c: effect(dfg, design, c)["beta"] for c in ("ch_w", "ch_m", "ch_d")}
         rows.append({
             "keyword": kw,
             "n_solo": int(pl.flag(sub[kwn == 1], col).sum()),

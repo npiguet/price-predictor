@@ -27,6 +27,7 @@ import probe_lib as pl  # noqa: E402
 from _domain.card import Card  # noqa: E402
 from _domain.card_rules import MANA_PRODUCED  # noqa: E402
 from _lib.probe_run import add_out_dir_argument, run_probe  # noqa: E402
+from probe_vocabulary import KW_COL  # noqa: E402
 
 from price_predictor.domain.card_text import ConvertedCardText  # noqa: E402
 from price_predictor.domain.value_objects import ManaCost, mana_cost_symbols  # noqa: E402
@@ -52,15 +53,6 @@ def parse_cost(cost: str | None) -> dict:
 
 
 # ---------------- text features ----------------
-
-KEYWORDS = [
-    "flying", "lifelink", "vigilance", "first strike", "double strike",
-    "deathtouch", "trample", "haste", "reach", "defender", "menace",
-    "hexproof", "indestructible", "ward", "protection from", "flash",
-    "shroud", "prowess", "fear", "intimidate", "shadow", "skulk",
-    "horsemanship", "can't be blocked",
-]
-KW_COL = {k: "kw_" + re.sub(r"[^a-z]+", "_", k).strip("_") for k in KEYWORDS}
 
 # canonical combat keywords used for the count feature
 COMBAT_KW = ["flying", "lifelink", "vigilance", "first strike", "double strike",

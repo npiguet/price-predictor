@@ -55,7 +55,7 @@ from price_predictor.infrastructure.tokenizer_store import load_tokenizer  # noq
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _lib.jsonio import plain, write_json  # noqa: E402
 from _lib.probe_run import add_out_dir_argument  # noqa: E402
-from _lib.stats import Resample, bootstrap_ci  # noqa: E402
+from _lib.stats import Resample, bootstrap_ci, wls  # noqa: E402
 from probe_classes import equivalence_classes, variance_decomposition  # noqa: E402, F401
 from probe_embeddings import (  # noqa: E402, F401
     corpus_embedding_matrix,
@@ -70,6 +70,12 @@ from probe_join import (  # noqa: E402, F401
     load_labels,
     reconstruct_split,
     resolve_card_file,
+)
+from probe_pairwise_scale import (  # noqa: E402, F401
+    CarrierGroups,
+    bootstrap_scales,
+    fit_scale,
+    scale_from_matrix,
 )
 from probe_paths import (  # noqa: E402, F401
     EncoderPaths,
@@ -166,6 +172,41 @@ def label(frame: pd.DataFrame, head: str) -> Label:
     y = num(frame, f"shrunk_{head}")
     w = num(frame, f"w_{head}")
     return Label(y, w, np.isfinite(y) & (w > 0))
+
+
+@dataclass(frozen=True)
+class FeatureDesign:
+    """A feature flag per row and the control columns its effect is fitted over."""
+
+    is_feature: np.ndarray
+    controls: list[np.ndarray]
+
+
+def effect(df: pd.DataFrame, design: FeatureDesign, ycol: str,
+           wcol: str = "w_score_play") -> dict:
+    """WLS coefficient (HC0 SE) of the design's feature on ``ycol`` over its
+    controls, rows weighted by ``wcol``."""
+    is_feature = design.is_feature
+    y = num(df, ycol)
+    w = df[wcol].to_numpy(float)
+    X = np.column_stack([np.ones(len(df)), is_feature.astype(float)] + design.controls)
+    ok = np.isfinite(y) & np.isfinite(X).all(axis=1) & (w > 0)
+    if ok.sum() < 30 or is_feature[ok].sum() < 10:
+        return {"n": int(is_feature[ok].sum()), "beta": np.nan, "se": np.nan}
+    fit = wls(X[ok], y[ok], w[ok])
+    return {"n": int(is_feature[ok].sum()), "beta": float(fit.beta[1]), "se": float(fit.se[1])}
+
+
+def with_predictions(paths: EncoderPaths, j: pd.DataFrame) -> pd.DataFrame:
+    """``j`` with the fidelity probes' predictions (``pred_sp``, ``pred_pr``) and
+    the shrunk labels (``label_sp``, ``label_pr``), all in label-SD units."""
+    j = j.copy()
+    P = predict_sd(paths, load_embedding_matrix(j["name"].tolist(), j))
+    j["pred_sp"] = P["score_play"].to_numpy()
+    j["pred_pr"] = P["played_rate"].to_numpy()
+    j["label_sp"] = num(j, "shrunk_score_play") / SD["score_play"]
+    j["label_pr"] = num(j, "shrunk_played_rate") / SD["played_rate"]
+    return j
 
 
 def save_probes(probe_set: ProbeSet, directory: Path) -> Path:
@@ -367,6 +408,12 @@ def score_variants(paths: EncoderPaths, variants: Sequence[Variant], frame: pd.D
     if distance:
         out["manifold_dist"] = manifold_distance(emb, reference_cloud(paths)[1])[0]
     return out
+
+
+def head_ci(values: np.ndarray, lo_key: str, hi_key: str) -> dict:
+    """The seeded bootstrap CI of ``values``' mean, as ``{lo_key: lo, hi_key: hi}``."""
+    lo, hi = bootstrap_ci(values, Resample(seed=7))
+    return {lo_key: lo, hi_key: hi}
 
 
 def mean_ci(delta: np.ndarray, key: str = "mean_sd", n_boot: int = 4000) -> dict:

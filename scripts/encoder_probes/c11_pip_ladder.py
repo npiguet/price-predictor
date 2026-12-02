@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
-from c10_cost_sweep import head_ci  # noqa: E402
+from probe_lib import head_ci  # noqa: E402
 
 SEED = 13
 CAP = 300

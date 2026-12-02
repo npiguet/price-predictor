@@ -32,6 +32,8 @@ SUPERTYPE_WORDS = frozenset({
     "basic", "elite", "host", "legendary", "ongoing", "snow", "world",
 })
 
+# The prefixes of the lines that hold a card's abilities.
+ABILITY_PREFIXES = ("static:", "spell[", "activated[", "triggered", "replacement")
 # The lines that name a card rather than say what it does.
 HEADER_KEYS = ("name", "mana cost", "types")
 _HEADER_PREFIXES = tuple(f"{key}:" for key in HEADER_KEYS)

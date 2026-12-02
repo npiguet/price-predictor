@@ -25,6 +25,7 @@ import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
 from _lib.stats import wls  # noqa: E402
+from probe_lib import effect, with_predictions  # noqa: E402
 
 PHRASES = {
     "destroy target creature.": "ph_destroy_target_creature",
@@ -45,37 +46,15 @@ PHRASES = {
 }
 
 
-def effect(df: pd.DataFrame, is_feature: np.ndarray, ycol: str,
-           controls: list[np.ndarray], wcol: str = "w_score_play") -> dict:
-    """WLS coefficient (HC0 SE) of ``is_feature`` on ``ycol`` over ``controls``."""
-    y = pl.num(df, ycol)
-    w = df[wcol].to_numpy(float)
-    X = np.column_stack([np.ones(len(df)), is_feature.astype(float)] + controls)
-    ok = np.isfinite(y) & np.isfinite(X).all(axis=1) & (w > 0)
-    if ok.sum() < 30 or is_feature[ok].sum() < 10:
-        return {"n": int(is_feature[ok].sum()), "beta": np.nan, "se": np.nan}
-    fit = wls(X[ok], y[ok], w[ok])
-    return {"n": int(is_feature[ok].sum()), "beta": float(fit.beta[1]), "se": float(fit.se[1])}
-
-
-def with_predictions(paths: pl.EncoderPaths, j: pd.DataFrame) -> pd.DataFrame:
-    j = j.copy()
-    P = pl.predict_sd(paths, pl.load_embedding_matrix(j["name"].tolist(), j))
-    j["pred_sp"] = P["score_play"].to_numpy()
-    j["pred_pr"] = P["played_rate"].to_numpy()
-    j["label_sp"] = pl.num(j, "shrunk_score_play") / pl.SD["score_play"]
-    j["label_pr"] = pl.num(j, "shrunk_played_rate") / pl.SD["played_rate"]
-    return j
-
-
 def feature_row(family: str, feature: str, df: pd.DataFrame, is_feature: np.ndarray,
                 ctrl: list[np.ndarray], with_pr: bool) -> dict:
-    lab = effect(df, is_feature, "label_sp", ctrl)
-    labpr = (effect(df, is_feature, "label_pr", ctrl, wcol="w_played_rate")["beta"]
+    design = pl.FeatureDesign(is_feature, ctrl)
+    lab = effect(df, design, "label_sp")
+    labpr = (effect(df, design, "label_pr", wcol="w_played_rate")["beta"]
              if with_pr else np.nan)
     return {"family": family, "feature": feature, "n": lab["n"],
             "label_sp": lab["beta"], "label_se": lab["se"],
-            "pred_sp": effect(df, is_feature, "pred_sp", ctrl)["beta"], "label_pr": labpr}
+            "pred_sp": effect(df, design, "pred_sp")["beta"], "label_pr": labpr}
 
 
 def main() -> int | None:
@@ -139,15 +118,16 @@ def run(args: argparse.Namespace) -> None:
                                       "se": float(fit.se[1]), "n": int(m.sum())}
     # taplands, label side
     lands = j[pl.flag(j, "is_land")].reset_index(drop=True)
-    tapped = pl.flag(lands, "ph_enters_tapped")
+    tapped = pl.FeatureDesign(pl.flag(lands, "ph_enters_tapped"), [np.zeros(len(lands))])
     for ycol in ("label_sp", "pred_sp"):
-        out[f"tapland_{ycol}"] = effect(lands, tapped, ycol, [np.zeros(len(lands))])
+        out[f"tapland_{ycol}"] = effect(lands, tapped, ycol)
     # dies vs etb triggers and the sacrifice-self drawback, label side
     c2 = pl.mv_controls(creatures, statline=True)
     for name, col in (("dies_trigger", "ph_dies_trigger"), ("etb_trigger", "ph_etb"),
                       ("sacrifice_self", "ph_sacrifice_self")):
         for ycol in ("label_sp", "pred_sp"):
-            out[f"{name}_{ycol}"] = effect(creatures, pl.flag(creatures, col), ycol, c2)
+            design = pl.FeatureDesign(pl.flag(creatures, col), c2)
+            out[f"{name}_{ycol}"] = effect(creatures, design, ycol)
 
     pl.write_summary(out, paths.out_dir / "c7_labelside.json")
 

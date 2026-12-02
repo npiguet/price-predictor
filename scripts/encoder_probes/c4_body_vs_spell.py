@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import probe_lib as pl  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
 from _lib.stats import Resample, bootstrap_ci  # noqa: E402
-from c7_labelside import with_predictions  # noqa: E402
+from probe_lib import with_predictions  # noqa: E402
 
 # (effect text, colour pip) — colour is held fixed across every arm.
 EFFECTS: list[tuple[str, str]] = [

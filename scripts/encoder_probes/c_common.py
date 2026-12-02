@@ -26,24 +26,22 @@ from typing import Sequence
 import numpy as np
 import pandas as pd
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from _domain.card import Card, Line, subtypes  # noqa: E402
+from _domain.card import ABILITY_PREFIXES, Card, Line, subtypes  # noqa: E402
+from probe_vocabulary import KW_COL  # noqa: E402
 
 from price_predictor.domain.value_objects import mana_cost_symbols  # noqa: E402
 
-ABILITY_PREFIXES = ("static:", "spell[", "activated[", "triggered", "replacement")
-
-# The sixteen keywords the battery substitutes, and the card-table flag of each.
-KEYWORD_FLAGS = {
-    "flying": "kw_flying", "lifelink": "kw_lifelink",
-    "deathtouch": "kw_deathtouch", "vigilance": "kw_vigilance",
-    "first strike": "kw_first_strike", "double strike": "kw_double_strike",
-    "trample": "kw_trample", "haste": "kw_haste", "reach": "kw_reach",
-    "menace": "kw_menace", "defender": "kw_defender",
-    "hexproof": "kw_hexproof", "shroud": "kw_shroud",
-    "indestructible": "kw_indestructible", "flash": "kw_flash",
-    "ward {2}": "kw_ward",
-}
+# The sixteen keywords the battery substitutes (ward with a cost, as a card
+# carries it), and the card-table flag of each: the flag of the keyword
+# without its cost.
+SUBSTITUTED_KEYWORDS = (
+    "flying", "lifelink", "deathtouch", "vigilance", "first strike", "double strike",
+    "trample", "haste", "reach", "menace", "defender", "hexproof", "shroud",
+    "indestructible", "flash", "ward {2}",
+)
+KEYWORD_FLAGS = {kw: KW_COL[kw.split(" {")[0]] for kw in SUBSTITUTED_KEYWORDS}
 KEYWORDS = list(KEYWORD_FLAGS)
 
 TRIBES = [

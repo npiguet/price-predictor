@@ -50,13 +50,15 @@ The record's run read these (`NAS` is `Y:\Nicolas\mtg\mtg-models-data`):
 
 | script(s) | document section it feeds | output |
 |---|---|---|
-| `probe_lib.py` | shared harness every probe imports: the card-table-merged frame every probe analyses, probe save/load and prediction, fidelity/honest ridge probes, read-off of edited texts in label-SD units and its paired contrasts, result writers; imports back every name of the `probe_*` modules below, so a probe reaches them all as `probe_lib.<name>` | — |
+| `probe_lib.py` | shared harness every probe imports: the card-table-merged frame every probe analyses, probe save/load and prediction, fidelity/honest ridge probes, read-off of edited texts in label-SD units and its paired contrasts, the per-head bootstrap CI, the label-side feature effect (`effect`, `FeatureDesign`, `with_predictions`), result writers; imports back every name of the `probe_*` modules below, so a probe reaches them all as `probe_lib.<name>` | — |
 | `probe_paths.py` | the harness's input flags (`add_join_arguments`, `add_encoder_arguments`) and `EncoderPaths`, the paths one script reads and writes, with the intermediates it locates in `--out-dir` | — |
 | `probe_join.py` | label↔text↔printings join: name → converted-file resolution, seed-42 split reconstruction, Forge hints, earliest printings, the cached join table | — |
 | `probe_encoder.py` | checkpoint load + bit-exact re-encode (`EncoderRunner`), the converted-text reader | — |
 | `probe_embeddings.py` | the cached `.npz` text vectors: per-card matrix, corpus cloud, manifold gate | — |
 | `probe_classes.py` | functional-reprint equivalence classes and their label variance decomposition | — |
 | `probe_placebo.py` | placebo edits and the corpus subtype frequencies they draw on | — |
+| `probe_pairwise_scale.py` | the one-dimensional additive scale fitted to pairwise swap differences, and its cluster bootstrap (C1, C5) | — |
+| `probe_vocabulary.py` | the keyword vocabulary and `kw_*` flag names of the card table, which `p0b_card_table.py` writes and `c_common.py` reads | — |
 | `c_common.py` | converted-card text surgery and the keyword/tribe vocabularies the C battery edits | — |
 | `s_common.py` | CPU-only helpers of the `s_*` scripts: the `ProbeFrame` (frame, embeddings, both probe sets and their predictions), the AI-hostile classes and their matched deficit, neighbour search, the nameable feature table | — |
 | `p0_build.py` | builds/caches everything the harness serves; validation tables | `p0_report.md`, `join_table.pkl`, `probes_*.pkl`, `equivalence_classes.json` |

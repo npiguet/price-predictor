@@ -8,8 +8,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from _domain.card import Card, Line, subtypes  # noqa: E402
-from c_common import ABILITY_PREFIXES  # noqa: E402
+from _domain.card import ABILITY_PREFIXES, Card, Line, subtypes  # noqa: E402
 
 from price_predictor.domain.card_text import ConvertedCardText  # noqa: E402
 

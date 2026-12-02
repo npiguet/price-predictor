@@ -24,7 +24,7 @@ import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
 from _lib.stats import Resample, bootstrap_ci  # noqa: E402
-from c1_keywords import CarrierGroups, bootstrap_scales, fit_scale  # noqa: E402
+from probe_lib import CarrierGroups, bootstrap_scales, fit_scale  # noqa: E402
 
 MAX_PER_TRIBE = 250
 TAPPED = "replacement: CARDNAME enters tapped."
@@ -130,11 +130,9 @@ def _swapped_types(text: str, edit: bool, swap: TypeSwap) -> str:
     return cc.replace_in_line(text, i, "types: " + " ".join(new_words))
 
 
-def _type_swap_rows(paths: pl.EncoderPaths, C: cc.CardCorpus, mask: np.ndarray, swap: TypeSwap,
-                    rng: np.random.Generator) -> list[dict]:
-    if not mask.any():
-        return []
-    S = pl.score_arms(paths, cc.sample_rows(mask, 400, rng), [False, True],
+def _type_swap_rows(paths: pl.EncoderPaths, C: cc.CardCorpus, bases: np.ndarray,
+                    swap: TypeSwap) -> list[dict]:
+    S = pl.score_arms(paths, bases, [False, True],
                       lambda r, edit: _swapped_types(C.text[r], edit, swap))
     return pl.contrasts(S, pl.ContrastPlan([swap.label]))
 
@@ -154,7 +152,8 @@ def _type_swaps(paths: pl.EncoderPaths,
     ]
     tr_rows = []
     for mask, swap in specs:
-        tr_rows.extend(_type_swap_rows(paths, C, mask, swap, rng))
+        if mask.any():
+            tr_rows.extend(_type_swap_rows(paths, C, cc.sample_rows(mask, 400, rng), swap))
     pl.write_table(tr_rows, paths.out_dir / "c5_type_swaps.csv")
 
 

@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
-from c7_labelside import effect, with_predictions  # noqa: E402
+from probe_lib import effect, with_predictions  # noqa: E402
 
 SOLE_RE = re.compile(r"spell\[1\]: (?:you gain|target player gains) \d+ life\.")
 
@@ -54,8 +54,8 @@ def run(args: argparse.Namespace) -> None:
     for label, flag in (("gain life, any clause", gain),
                         ("gain life, sole clause", sole),
                         ("gain life, rider", rider)):
-        lab = effect(spells, flag, "label_sp", pctrl)
-        prd = effect(spells, flag, "pred_sp", pctrl)
+        lab = effect(spells, pl.FeatureDesign(flag, pctrl), "label_sp")
+        prd = effect(spells, pl.FeatureDesign(flag, pctrl), "pred_sp")
         w = spells["w_score_play"].to_numpy(float) * flag
         rows.append({
             "population": label, "n": int(flag.sum()),

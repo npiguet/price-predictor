@@ -36,7 +36,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
-from _lib.stats import Resample, bootstrap_ci, wls  # noqa: E402
+from _lib.stats import wls  # noqa: E402
+from probe_lib import head_ci  # noqa: E402
 
 SEED = 11
 ACT_COST_RE = re.compile(
@@ -78,11 +79,6 @@ def fmt_act_cost(k: int, pips: str, tap: bool) -> str:
 
 def set_act_cost(stripped: str, line_i: int, cost: str, effect: str) -> str:
     return cc.replace_in_line(stripped, line_i, f"activated[1]: {cost}: {effect}")
-
-
-def head_ci(values: np.ndarray, lo_key: str, hi_key: str) -> dict:
-    lo, hi = bootstrap_ci(values, Resample(seed=7))
-    return {lo_key: lo, hi_key: hi}
 
 
 def curve_rows(cls: str, ks, S: pl.Scored) -> list[dict]:
