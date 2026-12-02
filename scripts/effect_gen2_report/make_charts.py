@@ -207,13 +207,14 @@ def band(ax, y: float, colour: str = "#f6f6f6", half: float = 0.42) -> None:
 
 
 def strip_frame(ax, labels: list[str], refs=(), xlim=None, top: float = 0.1,
-                bottom: float = -0.5, ref_lw: float = 1.2, **tick_style) -> None:
+                bottom: float = -0.5, ref_lw: float = 1.2, ref_colour: str = "black",
+                **tick_style) -> None:
     """Finish a chart of rows drawn by ``top_down``: the row labels, each reference line
     ``(x, label)`` named above the top row, and no grid across the rows."""
     n = len(labels)
     for x, label in refs:
         ax.axvline(x, color="black", lw=ref_lw)
-        ax.text(x, n - 0.45, label, ha="center", va="bottom", fontsize=8)
+        ax.text(x, n - 0.45, label, ha="center", va="bottom", fontsize=8, color=ref_colour)
     ax.set_yticks(range(n), list(labels)[::-1], **tick_style)
     ax.set_ylim(bottom, n - top)
     if xlim is not None:
@@ -261,6 +262,7 @@ class StripPanel:
     top: float = 0.1
     bottom: float = -0.5
     ref_lw: float = 1.2
+    ref_colour: str = "black"  # the reference lines' labels
     tick_style: dict = dataclass_field(default_factory=dict)
     setup: Callable | None = None  # ``setup(ax)`` before the rows
     finish: Callable | None = None  # ``finish(ax)`` after the frame
@@ -280,7 +282,7 @@ def draw_strip_panel(ax, panel: StripPanel) -> None:
             if c.checkpoint in points:
                 callout(ax, *points[c.checkpoint], c.text or c.checkpoint, c.dx, c.dy, c.ha)
     strip_frame(ax, [row.label for row in panel.rows], panel.refs, panel.xlim, panel.top,
-                panel.bottom, panel.ref_lw, **panel.tick_style)
+                panel.bottom, panel.ref_lw, panel.ref_colour, **panel.tick_style)
     for tick, row in zip(ax.get_yticklabels()[::-1], panel.rows):
         if row.tick_colour:
             tick.set_color(row.tick_colour)
@@ -1178,7 +1180,8 @@ def combat_keywords() -> None:
             callouts = (Callout("e64 (earlier inputs)", 10, 6),)
         rows.append(StripRow(label, ((k - p) / (rule - p)).dropna(), callouts=callouts))
     panel = StripPanel(rows, names, refs=((0, "keyword ignored"), (1, "the rule's full change")),
-                       xlim=(-0.15, 1.12), ref_lw=1.0, tick_style=dict(fontsize=8.5))
+                       xlim=(-0.15, 1.12), ref_lw=1.0, ref_colour=INK,
+                       tick_style=dict(fontsize=8.5))
     strip_chart("combat-keywords", panel, (10.4, 5.6),
                 "share of the rule's change the keyword produces: (with − without) / "
                 "(rule − without),\nmean predicted death over the cells where the keyword "
