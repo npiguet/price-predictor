@@ -1,15 +1,18 @@
 """The pieces the encoder's R1/R2/Q2 counterfactual probes are built from
 (scripts review Q45): r1b's flier pools and family-A summary, r1c's per-family
-record, r2c's train-vs-val edit statistics, r2a's splits and decile rows."""
+record, r2c's train-vs-val edit statistics, r2a's splits and decile rows, q2's
+line buckets and attention statistics."""
 
 from __future__ import annotations
 
 import importlib
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
 import pytest
 
+from price_predictor.domain.tokenizer import MtgTokenizer
 from tests.unit.scripts.conftest import SCRIPTS
 
 BEAR = "mana cost: {1}{G}\ntypes: creature bear\npower toughness: 2/2"
@@ -169,3 +172,44 @@ def test_r2a_decile_record_leaves_out_a_thin_cell(encoder_probes):
     assert rec["frac_explainable_train_holdout"] == pytest.approx(
         rec["r2_train_holdout"] / 0.731)
     assert "honest_r2_val" not in rec and rec["fidelity_r2_all"] > 0.9
+
+
+def test_q2_line_buckets_follow_the_line_key(encoder_probes):
+    q2 = encoder_probes("q2_attention")
+    assert [q2.line_bucket(ln) for ln in (
+        "mana cost: {1}{G}", "types: creature bear", "power toughness: 2/2",
+        "static: flying", "spell[1]: draw a card.", "ALTERNATE",
+    )] == ["cost", "types", "pt", "keyword", "body", "body"]
+    assert q2.normalize_text("types: land\n\nstatic: flying").endswith("\nmana cost: none")
+    assert q2.normalize_text(BEAR) == BEAR
+
+
+def test_q2_tokenised_cards_drop_a_card_longer_than_the_encoder_reads(encoder_probes):
+    q2 = encoder_probes("q2_attention")
+    tokenizer = MtgTokenizer({"[PAD]": 0, "[UNK]": 1})
+    join = pd.DataFrame({"name": ["Bear", "Big"],
+                         "text": [BEAR, BEAR + "\nstatic: flying\nstatic: vigilance"]})
+    runner = SimpleNamespace(tokenizer=tokenizer,
+                             max_seq_len=len(tokenizer.tokenize(BEAR)))
+
+    cards = q2.tokenised_cards(join, ([0, 1], {0: "creature", 1: "creature"}), runner)
+
+    assert cards.names == ["Bear"] and cards.dropped == 1
+    assert cards.buckets[0][:3] == ["label", "label", "label"]
+    assert set(cards.buckets[0]) == {"label", "cost", "types", "pt"}
+
+
+def test_q2_attention_stats_of_uniform_attention(encoder_probes):
+    q2 = encoder_probes("q2_attention")
+    stats = q2.AttentionStats(2)
+    b = ["label", "cost", "body", "body"]
+    toks = ["mana", "{G}", "draw", "draw"]
+    for _ in range(q2.MIN_TOKEN_COUNT // 2):
+        stats.add(np.full((2, 4), 0.25), b, toks, {"name": "x", "kind": "spell"})
+
+    share = stats.bucket_share(q2.MIN_TOKEN_COUNT // 2)
+    assert share.loc[0, "body"] == pytest.approx(0.5)
+    assert share.iloc[-1]["query"] == "token-share"
+    assert stats.entropy_table()["mean_entropy_norm"].tolist() == pytest.approx([1.0, 1.0])
+    assert stats.top_tokens().loc[0, "top_tokens"] == "draw(0.250)"
+    assert list(stats.per_card_rows[0]) == ["name", "kind", "n_tok", "ent0", "ent1"]
