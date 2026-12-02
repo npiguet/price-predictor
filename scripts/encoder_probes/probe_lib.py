@@ -77,7 +77,6 @@ from probe_pairwise_scale import (  # noqa: E402, F401
     CarrierGroups,
     bootstrap_scales,
     fit_scale,
-    scale_from_matrix,
 )
 from probe_paths import (  # noqa: E402, F401
     EncoderPaths,
