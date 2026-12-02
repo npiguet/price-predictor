@@ -122,3 +122,22 @@ def test_c9_interaction_cancels_additive_values(encoder_probes):
     row = reads.pair_row("flying", "trample")
     assert row["interaction_sd"] == pytest.approx(1.0) and row["order_gap_sd"] == 0.0
     assert row["n"] == 3 and row["frac_pos"] == 1.0
+
+
+def test_c7_feature_row_reads_labels_and_predictions(encoder_probes):
+    c7 = encoder_probes("c7_labelside")
+    rng = np.random.default_rng(0)
+    n = 200
+    feature = np.arange(n) % 4 == 0
+    control = rng.normal(size=n)
+    df = pd.DataFrame({"label_sp": 0.5 * feature + control, "pred_sp": 0.2 * feature,
+                       "label_pr": 0.3 * feature, "w_score_play": np.ones(n),
+                       "w_played_rate": np.ones(n)})
+    spec = c7.FeatureSpec("keyword", "flying", feature, [control])
+
+    row = c7.feature_row(spec, df, with_pr=True)
+
+    assert (row["family"], row["feature"], row["n"]) == ("keyword", "flying", 50)
+    assert row["label_sp"] == pytest.approx(0.5)
+    assert row["pred_sp"] == pytest.approx(0.2) and row["label_pr"] == pytest.approx(0.3)
+    assert np.isnan(c7.feature_row(spec, df, with_pr=False)["label_pr"])
