@@ -77,3 +77,18 @@ def test_c11_groups_each_class_each_colour_then_all(encoder_probes):
     assert [(c, col) for c, col, _ in groups[4:]] == [
         ("all", m) for m in "WUBRG"] + [("all", "all")]
     assert list(groups[-1][2]) == [True, True]
+
+
+def test_c12_sweeps_statline_then_cost_keeping_one_pip(encoder_probes):
+    c12 = encoder_probes("c12_on_curve")
+    texts = c12.sweep_texts(BEAR, "G")
+    assert len(texts) == len(c12.POWERS) * len(c12.TOUGHS) * len(c12.GENERIC)
+    assert texts[0] == "mana cost: {G}\ntypes: creature bear\npower toughness: 0/1"
+    assert texts[1] == "mana cost: {1}{G}\ntypes: creature bear\npower toughness: 0/1"
+    assert texts[len(c12.GENERIC)].endswith("power toughness: 0/2")
+
+
+def test_c12_counts_real_vanilla_cells_by_statline_and_mana_value(encoder_probes):
+    cc, c12 = encoder_probes("c_common"), encoder_probes("c12_on_curve")
+    C = _corpus(cc, [(BEAR, 2, True), (BEAR, 2, True), (ELF, 1, True), (STARRY, None, True)])
+    assert c12.real_cells(C, np.array([2.0, 2.0, 1.0, 1.0])) == {(2, 2, 2): 2}

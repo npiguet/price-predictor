@@ -21,6 +21,7 @@ Scornful Egotist, Bayou Groff).
 from __future__ import annotations
 
 import argparse
+import itertools
 import sys
 from collections import Counter
 from pathlib import Path
@@ -45,55 +46,57 @@ def main() -> int | None:
     return run_probe(args, lambda: run(args), __file__)
 
 
+def report_vanilla(C: cc.CardCorpus) -> None:
+    """Print the vanilla count and the looser no-ability cards it leaves out."""
+    loose = C.is_creature & C.literal_pt & (C.n_abilities == 0)
+    print(f"{int(C.is_vanilla.sum())} strict-vanilla creatures "
+          f"({int((loose & ~C.is_vanilla).sum())} looser no-ability cards "
+          "excluded for text:/alternate cost:/additional cost: lines)",
+          flush=True)
+
+
+def real_cells(C: cc.CardCorpus, mv: np.ndarray) -> Counter:
+    """How many real vanilla creatures occupy each (P, T, MV) cell."""
+    rows = np.flatnonzero(C.is_vanilla & C.has_plain_cost & C.has_statline)
+    return Counter((int(C.power[r]), int(C.toughness[r]), int(mv[r])) for r in rows)
+
+
+def sweep_texts(text: str, colour: str) -> list[str]:
+    """``text`` at every statline and generic cost, one ``colour`` pip kept,
+    in (power, toughness, generic) order."""
+    texts = []
+    for p, t in itertools.product(POWERS, TOUGHS):
+        body = cc.set_pt(text, p, t)
+        texts += [cc.set_cost(body, cc.fmt_cost(g, f"{{{colour}}}")) for g in GENERIC]
+    return texts
+
+
+def curve_rows(scored: pl.Scored, n_real: Counter) -> list[dict]:
+    """Per (P, T, MV) cell: the mean read over the bases and the real count."""
+    return [{
+        "power": p, "toughness": t, "mv": g + 1,
+        "score_play_sd": float(scored.sp[:, pi, ti, gi].mean()),
+        "off_manifold": float(scored.off[:, pi, ti, gi].mean()),
+        "n_real": n_real.get((p, t, g + 1), 0),
+    } for (pi, p), (ti, t), (gi, g)
+        in itertools.product(enumerate(POWERS), enumerate(TOUGHS), enumerate(GENERIC))]
+
+
 def run(args: argparse.Namespace) -> None:
     paths = pl.EncoderPaths.from_args(args)
     j = pl.load_frame(paths, text=True)
     C = cc.CardCorpus.of(j)
-    stripped, parsed, power, tough = C.text, C.parsed_cost, C.power, C.toughness
-    literal_creature = C.is_creature & C.literal_pt
-    strict_vanilla = C.is_vanilla
-    loose = literal_creature & (C.n_abilities == 0)
-    print(f"{int(strict_vanilla.sum())} strict-vanilla creatures "
-          f"({int((loose & ~strict_vanilla).sum())} looser no-ability cards "
-          "excluded for text:/alternate cost:/additional cost: lines)",
-          flush=True)
+    report_vanilla(C)
+    n_real = real_cells(C, pl.num(j, "mv"))
 
-    # how many real strict-vanilla creatures occupy each (P, T, MV) cell
-    mv = pl.num(j, "mv")
-    n_real: Counter = Counter()
-    for r in np.flatnonzero(strict_vanilla):
-        if parsed[r] is None or not np.isfinite(power[r]) or not np.isfinite(tough[r]):
-            continue
-        n_real[(int(power[r]), int(tough[r]), int(mv[r]))] += 1
-
-    elig = cc.sample_rows(strict_vanilla & np.array([p is not None and p[1] != ""
-                                                     for p in parsed]),
-                          N_BASES, np.random.default_rng(SEED))
-    pip = [parsed[r][1][1] for r in elig]  # the first pip's colour: "{W}..." -> "W"
+    elig = cc.sample_rows(C.is_vanilla & C.has_pip, N_BASES, np.random.default_rng(SEED))
     print(f"{len(elig)} vanilla bases: {list(j.loc[elig, 'name'][:8])}",
           flush=True)
 
-    texts = []
-    for r, m in zip(elig, pip):
-        for p in POWERS:
-            for t in TOUGHS:
-                body = cc.set_pt(stripped[r], p, t)
-                for g in GENERIC:
-                    c = f"{{{g}}}{{{m}}}" if g else f"{{{m}}}"
-                    texts.append(cc.set_cost(body, c))
+    texts = [t for r in elig for t in sweep_texts(C.text[r], C.parsed_cost[r].first_colour)]
     scored = pl.score_texts(paths, texts).reshape(len(elig), len(POWERS), len(TOUGHS), len(GENERIC))
 
-    rows = []
-    for pi, p in enumerate(POWERS):
-        for ti, t in enumerate(TOUGHS):
-            for gi, g in enumerate(GENERIC):
-                rows.append({
-                    "power": p, "toughness": t, "mv": g + 1,
-                    "score_play_sd": float(scored.sp[:, pi, ti, gi].mean()),
-                    "off_manifold": float(scored.off[:, pi, ti, gi].mean()),
-                    "n_real": n_real.get((p, t, g + 1), 0),
-                })
-    df = pd.DataFrame(rows)
+    df = pd.DataFrame(curve_rows(scored, n_real))
     df.to_csv(paths.out_dir / "c12_on_curve.csv", index=False)
 
     best = (df.loc[df.groupby(["power", "toughness"])["score_play_sd"].idxmax()]
