@@ -19,6 +19,10 @@ from sklearn.linear_model import LogisticRegression
 COLORS = tuple("WUBRG")
 ALLIED = {frozenset(p) for p in (("W", "U"), ("U", "B"), ("B", "R"), ("R", "G"), ("G", "W"))}
 ENEMY = {frozenset(p) for p in (("W", "B"), ("U", "R"), ("B", "G"), ("R", "W"), ("G", "U"))}
+# A rare mechanic: a keyword or phrase flag on at least RARE_MIN and fewer
+# than RARE_MAX cards.
+RARE_MIN = 20
+RARE_MAX = 200
 
 
 class ProbeFrame:
@@ -87,6 +91,15 @@ def base_controls(join: pd.DataFrame) -> np.ndarray:
     """The ``[1, MV, MV², creature]`` design every feature regression extends
     (missing values read as 0)."""
     return np.column_stack([np.ones(len(join))] + pl.mv_controls(join, creature=True))
+
+
+def rare_mechanic_flags(fr: ProbeFrame) -> dict[str, np.ndarray]:
+    """Each rare mechanic's card mask, in column-name order: a keyword
+    (``kw_*``) or phrase (``ph_*``) flag on at least RARE_MIN and fewer than
+    RARE_MAX cards. Type flags and cost shapes are not mechanics."""
+    flags = {c: fr.num(c, 0) > 0 for c in sorted(fr.join.columns)
+             if c.startswith(("kw_", "ph_"))}
+    return {c: v for c, v in flags.items() if RARE_MIN <= v.sum() < RARE_MAX}
 
 
 def flag_columns(join: pd.DataFrame) -> list[str]:

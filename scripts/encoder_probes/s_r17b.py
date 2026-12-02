@@ -34,9 +34,6 @@ from _lib.stats import wls
 K = 10
 BOW_CACHE_NAME = "s_r17c_bow_neighbours.npy"
 HEADS = ("score_play", "played_rate")
-# A rare mechanic: a keyword or phrase flag on at least RARE_MIN and fewer than RARE_MAX cards.
-RARE_MIN = 20
-RARE_MAX = 200
 # The thin- and the well-observed strata's n_in_deck bounds, and the fewest rows a
 # controlled regression is fitted on.
 THIN_N_IN_DECK = 200
@@ -109,9 +106,8 @@ def head_neighbourhoods(fr: S.ProbeFrame, nb_idx: np.ndarray) -> list[HeadNeighb
 
 
 def rare_cards(fr: S.ProbeFrame) -> np.ndarray:
-    """The cards carrying any rare-mechanic keyword or phrase flag."""
-    rare = {c: fr.num(c, 0) > 0 for c in fr.join.columns if c.startswith(("kw_", "ph_"))}
-    return np.any(np.stack([v for v in rare.values() if RARE_MIN <= v.sum() < RARE_MAX]), 0)
+    """The cards carrying any rare mechanic (``s_common.rare_mechanic_flags``)."""
+    return np.any(np.stack(list(S.rare_mechanic_flags(fr).values())), 0)
 
 
 @dataclass(frozen=True)

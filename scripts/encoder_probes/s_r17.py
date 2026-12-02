@@ -35,10 +35,6 @@ MIN_DECILE_ROWS = 10
 # A divergence is a hit when its raw effect is this large and this clear.
 HIT_SD = 0.10
 HIT_T = 3
-# A rare mechanic: a flag on at least RARE_MIN and fewer than RARE_MAX cards;
-# a rare class's own row needs RARE_MIN labelled cards.
-RARE_MIN = 20
-RARE_MAX = 200
 # The neighbourhood's size, and the thin-observation stratum's n_in_deck ceiling.
 K_NEIGHBOURS = 10
 THIN_N_IN_DECK = 200
@@ -218,12 +214,6 @@ def blacklist(fr: S.ProbeFrame, resid: dict[str, HeadResidual], base: np.ndarray
     return rows
 
 
-def rare_flags(fr: S.ProbeFrame) -> dict[str, np.ndarray]:
-    """The card-table flags of a rare mechanic."""
-    flags = {c: fr.num(c, 0) > 0 for c in S.flag_columns(fr.join)}
-    return {c: v for c, v in flags.items() if RARE_MIN <= v.sum() < RARE_MAX}
-
-
 def pull_row(r: HeadResidual, scope: Scope, subset: tuple[str, np.ndarray],
              pull: np.ndarray) -> list | None:
     """The fit's residual regressed on the neighbourhood pull over one subset of
@@ -253,7 +243,7 @@ def rare_class_rows(r: HeadResidual, rare: dict[str, np.ndarray],
     rows = []
     for c, v in sorted(rare.items(), key=lambda kv: -kv[1].sum()):
         m = r.have & v
-        if m.sum() < RARE_MIN:
+        if m.sum() < S.RARE_MIN:   # a rare class's own row needs RARE_MIN labelled cards
             continue
         nb_mean = S.neighbour_mean(r.y, nb_idx[m])
         rows.append([c, int(m.sum()),
@@ -270,7 +260,7 @@ def neighbourhood(fr: S.ProbeFrame, resid: dict[str, HeadResidual], n_in: np.nda
                             K_NEIGHBOURS)
     np.save(out_dir / "s_r17_neighbours.npy", nb_idx)
 
-    rare = rare_flags(fr)
+    rare = S.rare_mechanic_flags(fr)
     any_rare = (np.any(np.stack(list(rare.values())), 0) if rare
                 else np.zeros(len(fr), bool))
     subsets = (("all cards", np.ones(len(fr), bool)), ("rare-mechanic cards", any_rare),
