@@ -151,3 +151,75 @@ def test_c4_writes_every_effect_on_every_kind_at_every_generic(encoder_probes):
                        "kind": "sorcery"}
     assert texts[0] == ("mana cost: {2}{W}\ntypes: sorcery\n"
                         "spell[1]: create a 1/1 white soldier creature token.")
+
+
+# Real converted cards, copied verbatim from the gen-3 converted cardsfolder
+# (output/effects/gen3/converted/cardsfolder), which unit tests cannot read.
+RAMP = ("search your library for a basic land card, put it onto the battlefield tapped, "
+        "then shuffle.")
+DIVINATION = "name: divination\nmana cost: {2}{U}\ntypes: sorcery\nspell[1]: draw two cards."
+SHOCK_CARD = ("name: shock\nmana cost: {R}\ntypes: instant\n"
+              "spell[1]: CARDNAME deals 2 damage to any target.")
+NATURAL_CONNECTION = ("name: natural connection\nmana cost: {2}{G}\ntypes: instant\n"
+                      f"spell[1]: {RAMP}")
+ELVISH_VISIONARY = ("name: elvish visionary\nmana cost: {1}{G}\ntypes: creature elf shaman\n"
+                    "power toughness: 1/1\ntriggered: when CARDNAME enters, draw a card.")
+FLAMETONGUE_KAVU = ("name: flametongue kavu\nmana cost: {3}{R}\ntypes: creature kavu\n"
+                    "power toughness: 4/2\n"
+                    "triggered: when CARDNAME enters, it deals 4 damage to target creature.")
+GRIZZLY_BEARS = "name: grizzly bears\nmana cost: {1}{G}\ntypes: creature bear\npower toughness: 2/2"
+MIND_STONE = ("name: mind stone\nmana cost: {2}\ntypes: artifact\nactivated[1]: {T}: add {C}.\n"
+              "activated[2]: {1}, {T}, sacrifice CARDNAME: draw a card.")
+LLANOWAR_ELVES = ("name: llanowar elves\nmana cost: {G}\ntypes: creature elf druid\n"
+                  "power toughness: 1/1\nactivated[1]: {T}: add {G}.")
+MANAKIN = ("name: manakin\nmana cost: {2}\ntypes: artifact creature construct\n"
+           "power toughness: 1/1\nactivated[1]: {T}: add {C}.")
+
+# c4's creature shells: a 2/2 human soldier.
+SOLDIER = {"types": "creature human soldier", "power toughness": "2/2"}
+
+
+def as_encoded(card: str, fields: dict | None = None, keep: int | None = None) -> str:
+    """A converted card as the encoder reads it (no name line), cut to its
+    first ``keep`` lines, with the ``fields`` lines' values rewritten."""
+    fields = fields or {}
+    lines = card.splitlines()[1:][:keep]
+    for i, line in enumerate(lines):
+        key = line.split(":", 1)[0]
+        if key in fields:
+            lines[i] = f"{key}: {fields[key]}"
+    return "\n".join(lines)
+
+
+@pytest.mark.parametrize(("shell_args", "converted"), [
+    (("sorcery", "{2}{U}", "draw two cards."), as_encoded(DIVINATION)),
+    (("instant", "{R}", "CARDNAME deals 2 damage to any target."), as_encoded(SHOCK_CARD)),
+    (("instant", "{2}{G}", RAMP), as_encoded(NATURAL_CONNECTION)),
+    (("creature_etb", "{1}{G}", "draw a card."), as_encoded(ELVISH_VISIONARY, SOLDIER)),
+    (("creature_etb", "{3}{R}", "CARDNAME deals 4 damage to target creature."),
+     as_encoded(FLAMETONGUE_KAVU, SOLDIER)),
+    (("creature_bare", "{1}{G}", "draw a card."), as_encoded(GRIZZLY_BEARS, SOLDIER)),
+])
+def test_c4_shells_are_written_as_the_converter_writes_cards(encoder_probes, shell_args,
+                                                             converted):
+    """Each kind at a real card's cost with one of c4's effects is that card's
+    converted text (on a creature, with the soldier body): a creature's own
+    trigger says ``it deals`` where a spell says ``CARDNAME deals``."""
+    c4 = encoder_probes("c4_body_vs_spell")
+    assert c4.shell(*shell_args) == converted
+
+
+@pytest.mark.parametrize(("label", "converted"), [
+    ("artifact rock {2}", as_encoded(MIND_STONE, keep=3)),
+    ("artifact creature rock {2} 1/1", as_encoded(MANAKIN)),
+    ("creature dork {2} 1/1", as_encoded(MANAKIN, {"types": "creature elf druid"})),
+    ("creature dork colour {2} 1/1", as_encoded(LLANOWAR_ELVES, {"mana cost": "{2}"})),
+    ("bare creature {2} 1/1", as_encoded(LLANOWAR_ELVES, {"mana cost": "{2}"}, keep=3)),
+    ("bare artifact {2}", as_encoded(MIND_STONE, keep=2)),
+    ("ramp sorcery {2}",
+     as_encoded(NATURAL_CONNECTION, {"mana cost": "{2}", "types": "sorcery"})),
+    ("enchantment rock {2}", as_encoded(MIND_STONE, {"types": "enchantment"}, keep=3)),
+])
+def test_c4_rock_shells_are_real_cards_cut_or_retyped(encoder_probes, label, converted):
+    c4 = encoder_probes("c4_body_vs_spell")
+    assert c4.ROCK_SHELLS[label] == converted

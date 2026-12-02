@@ -1,11 +1,12 @@
 """C4 (R14) — body vs spell, on matched synthetic shells.
 
 The same effect text E is placed on (a) a sorcery, (a') an instant,
-(b) a 2/2 creature's enter-the-battlefield trigger, against (c) the bare
-2/2 creature and (d) a do-nothing sorcery ("you gain 1 life."). Cost and
-colour are held fixed across every arm of an effect, so (b)-(a) is the
-body premium and (b)-(c) / (a)-(d) are the effect's marginal on each
-chassis.
+(b) a 2/2 creature's enter-the-battlefield trigger (worded as the converter
+words a creature's own trigger: a spell's "CARDNAME deals" is "it deals"
+there), against (c) the bare 2/2 creature and (d) a do-nothing sorcery
+("you gain 1 life."). Cost and colour are held fixed across every arm of
+an effect, so (b)-(a) is the body premium and (b)-(c) / (a)-(d) are the
+effect's marginal on each chassis.
 
 These shells are synthetic, so this is a **mechanism probe**: it is gated
 by the manifold distance, its nearest real neighbours are reported, and
@@ -16,6 +17,7 @@ table plus the grounding feature flags.
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from dataclasses import dataclass
 from functools import partial
@@ -61,7 +63,7 @@ SHELLS = {
     "sorcery": "mana cost: {cost}\ntypes: sorcery\nspell[1]: {effect}",
     "instant": "mana cost: {cost}\ntypes: instant\nspell[1]: {effect}",
     "creature_etb": ("mana cost: {cost}\ntypes: creature human soldier\n"
-                     "power toughness: 2/2\ntriggered: when CARDNAME enters, {effect}"),
+                     "power toughness: 2/2\ntriggered: when CARDNAME enters, {trigger}"),
     "creature_bare": ("mana cost: {cost}\ntypes: creature human soldier\n"
                       "power toughness: 2/2"),
 }
@@ -89,9 +91,17 @@ ANCHOR_MV = (1, 4)  # the mana values the real-card anchors are matched over
 MIN_ANCHOR_CARDS = 10
 
 
+def trigger_effect(effect: str) -> str:
+    """``effect`` as a creature's own enters trigger words it: the converter
+    writes a spell's ``CARDNAME deals`` as ``it deals`` there (Flametongue
+    Kavu; 123 gen-3 enters-trigger lines open with ``it deals``, none with
+    ``CARDNAME deals``)."""
+    return re.sub(r"^CARDNAME deals", "it deals", effect)
+
+
 def shell(kind: str, cost: str, effect: str) -> str:
     """The converted text of a ``kind`` shell at ``cost`` doing ``effect``."""
-    return SHELLS[kind].format(cost=cost, effect=effect)
+    return SHELLS[kind].format(cost=cost, effect=effect, trigger=trigger_effect(effect))
 
 
 def shell_texts() -> tuple[list[str], list[dict]]:
