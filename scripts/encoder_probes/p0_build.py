@@ -372,10 +372,19 @@ class PlaceboSample:
     seed: int = 42
 
 
+@dataclass(frozen=True)
+class PlaceboInputs:
+    """What the placebo null reads: the run's paths, the encoder and the joined cards."""
+
+    paths: pl.EncoderPaths
+    runner: pl.EncoderRunner
+    join: pd.DataFrame
+
+
 def compute_placebo_null(
-    paths: pl.EncoderPaths, runner: pl.EncoderRunner, join: pd.DataFrame, probe: pl.HeadProbe,
-    *, sample: PlaceboSample = PlaceboSample(),
+    inputs: PlaceboInputs, probe: pl.HeadProbe, *, sample: PlaceboSample = PlaceboSample(),
 ) -> dict:
+    paths, runner, join = inputs.paths, inputs.runner, inputs.join
     rng = random.Random(sample.seed)
     files = rng.sample(list(join["txt_path"]), min(sample.n_sample, len(join)))
     freq = pl.subtype_frequencies(paths.cards_path, paths.subtype_cache)
@@ -516,18 +525,15 @@ def _build_manifold(paths: pl.EncoderPaths, join: pd.DataFrame, mode: BuildMode)
     return manifold
 
 
-def _run_placebo(
-    paths: pl.EncoderPaths, runner: pl.EncoderRunner, join: pd.DataFrame, probe_sets: list,
-    mode: BuildMode,
-) -> dict:
+def _run_placebo(inputs: PlaceboInputs, probe_sets: list, mode: BuildMode) -> dict:
     _log("running the placebo null")
     fidelity_w = next(p for p in probe_sets if p.key == "fidelity_w")
     placebo = compute_placebo_null(
-        paths, runner, join, fidelity_w.probes["score_play"],
+        inputs, fidelity_w.probes["score_play"],
         sample=PlaceboSample(n_sample=mode.pick(40, 400), batch_size=mode.pick(16, 64)),
     )
     placebo["label_sd"] = float(
-        pd.to_numeric(join["shrunk_score_play"], errors="coerce").std()
+        pd.to_numeric(inputs.join["shrunk_score_play"], errors="coerce").std()
     )
     return placebo
 
@@ -580,7 +586,7 @@ def run(args: argparse.Namespace) -> int:
     metrics = _probe_metrics(paths, probe_sets, mode)
     classes, variances, emb_check = _build_classes(paths, join, mode)
     manifold = _build_manifold(paths, join, mode)
-    placebo = _run_placebo(paths, runner, join, probe_sets, mode)
+    placebo = _run_placebo(PlaceboInputs(paths, runner, join), probe_sets, mode)
     if mode.smoke:
         _print_smoke(classes, variances, placebo)
         return 0
