@@ -50,7 +50,7 @@ The record's run read these (`NAS` is `Y:\Nicolas\mtg\mtg-models-data`):
 
 | script(s) | document section it feeds | output |
 |---|---|---|
-| `probe_lib.py` | shared harness every probe imports: the card-table-merged frame every probe analyses, probe save/load and prediction, fidelity/honest ridge probes, read-off of edited texts in label-SD units and its paired contrasts, the per-head bootstrap CI, the label-side feature effect (`effect`, `FeatureDesign`, `with_predictions`), result writers; imports back every name of the `probe_*` modules below, so a probe reaches them all as `probe_lib.<name>` | — |
+| `probe_lib.py` | shared harness every probe imports: the card-table-merged frame every probe analyses, probe save/load and prediction, fidelity/honest ridge probes, read-off of edited texts in label-SD units and its paired contrasts, a card's placebo variants (`placebo_variants`, R1c and R2c), the per-head bootstrap CI, the label-side feature effect (`effect`, `FeatureDesign`, `with_predictions`), result writers; imports back every name of the `probe_*` modules below, so a probe reaches them all as `probe_lib.<name>` | — |
 | `probe_paths.py` | the harness's input flags (`add_join_arguments`, `add_encoder_arguments`) and `EncoderPaths`, the paths one script reads and writes, with the intermediates it locates in `--out-dir` | — |
 | `probe_join.py` | label↔text↔printings join: name → converted-file resolution, seed-42 split reconstruction, Forge hints, earliest printings, the cached join table | — |
 | `probe_encoder.py` | checkpoint load + bit-exact re-encode (`EncoderRunner`), the converted-text reader | — |

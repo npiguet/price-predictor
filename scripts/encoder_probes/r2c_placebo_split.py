@@ -32,6 +32,106 @@ SEED = 31337
 N_BOOT = 4000
 SD_SCORE_PLAY = pl.SD["score_play"]
 SD_PLAYED_RATE = pl.SD["played_rate"]
+# The pair-matching features and their weights: log n_in_deck, ability lines, lines.
+MATCH_WEIGHTS = np.array([1.0, 3.0, 1.0])
+PLACEBO_EDITS = ("swap_static", "subtype_swap", "swap_ability_lines")
+# The fewest edited cards of one split an edit's statistics are computed over.
+MIN_EDITED = 5
+
+
+def match_features(join: pd.DataFrame, rows: np.ndarray) -> np.ndarray:
+    """Per row: log(1 + n_in_deck), its ability-line count and its line count."""
+    return np.column_stack([
+        np.log1p(join["n_in_deck"].to_numpy(float)[rows]),
+        join["n_ability_lines"].to_numpy(float)[rows],
+        join["n_lines"].to_numpy(float)[rows],
+    ])
+
+
+def match_pairs(join: pd.DataFrame, is_train: np.ndarray, is_val: np.ndarray) -> list[tuple]:
+    """``(val row, train row, distance)``: up to ``N_PAIRS`` sampled val cards,
+    each matched to its own nearest train card."""
+    rng = np.random.default_rng(SEED)
+    val_idx = rng.choice(np.flatnonzero(is_val), min(N_PAIRS, int(is_val.sum())),
+                         replace=False)
+    train_pool = np.flatnonzero(is_train)
+    return [(int(val_idx[q]), int(train_pool[k]), d) for q, k, d in
+            match_without_replacement(match_features(join, val_idx),
+                                      match_features(join, train_pool), MATCH_WEIGHTS)]
+
+
+def pair_variants(pairs: list[tuple], texts: list[str], freq) -> list[pl.Variant]:
+    """Each paired card's base text and its placebo edits, ``family`` its split."""
+    specs: list[pl.Variant] = []
+    for vi, ti, _ in pairs:
+        for split, idx in (("val", vi), ("train", ti)):
+            base = pl.Variant(split, idx, "base", texts[idx])
+            specs.append(base)
+            specs += pl.placebo_variants(base, freq)
+    return specs
+
+
+def match_balance(join: pd.DataFrame, pairs: list[tuple]) -> dict:
+    balance = {}
+    for split in ("train", "val"):
+        rows = [p[1] if split == "train" else p[0] for p in pairs]
+        balance[split] = {
+            "median_n_in_deck": float(join["n_in_deck"].iloc[rows].median()),
+            "mean_n_ability_lines": float(join["n_ability_lines"].iloc[rows].mean()),
+            "mean_n_lines": float(join["n_lines"].iloc[rows].mean()),
+        }
+    return balance
+
+
+def abs_shift(s: pd.DataFrame, base: pd.DataFrame, column: str) -> np.ndarray:
+    """|edited − base| of ``column`` per edited card."""
+    return np.abs(s[column].to_numpy() - base.loc[s["row"], column].to_numpy())
+
+
+def split_stats(d: np.ndarray, dp: np.ndarray) -> dict:
+    """One split's |shift| of ``score_play`` (``d``) and ``played_rate`` (``dp``)."""
+    return {
+        "n": int(len(d)),
+        "median_abs_delta": float(np.median(d)),
+        "median_abs_delta_sd_units": float(np.median(d) / SD_SCORE_PLAY),
+        "mean_abs_delta_sd_units": float(d.mean() / SD_SCORE_PLAY),
+        "p95_abs_delta_sd_units": float(np.percentile(d, 95) / SD_SCORE_PLAY),
+        "played_rate_median_abs_sd_units": float(np.median(dp) / SD_PLAYED_RATE),
+    }
+
+
+def median_ratio_ci(tr: np.ndarray, va: np.ndarray) -> list[float]:
+    """Bootstrap CI of median(tr)/median(va), both halves resampled per draw."""
+    rng = np.random.default_rng(7)
+    draws = (np.median(tr[rng.integers(0, len(tr), (N_BOOT, len(tr)))], axis=1)
+             / np.median(va[rng.integers(0, len(va), (N_BOOT, len(va)))], axis=1))
+    return [float(np.percentile(draws, 2.5)), float(np.percentile(draws, 97.5))]
+
+
+def train_vs_val(tr: np.ndarray, va: np.ndarray) -> dict:
+    _, p = mannwhitneyu(tr, va, alternative="two-sided")
+    return {"mannwhitney_p_two_sided": float(p),
+            "ratio_train_over_val_median": float(np.median(tr) / np.median(va)),
+            "ratio_ci95": median_ratio_ci(tr, va)}
+
+
+def edit_stats(frame: pd.DataFrame, base: pd.DataFrame, edit: str) -> tuple[dict, list[dict]]:
+    """One placebo edit's per-split statistics and, when both splits have
+    them, the train-vs-val comparison; with the edit's table rows."""
+    sub = frame[frame["edit"] == edit]
+    entry: dict = {}
+    samples = {}
+    rows = []
+    for split in ("train", "val"):
+        s = sub[sub["split"] == split]
+        if len(s) < MIN_EDITED:
+            continue
+        samples[split] = abs_shift(s, base, "score_play")
+        entry[split] = split_stats(samples[split], abs_shift(s, base, "played_rate"))
+        rows.append({"edit": edit, "split": split, **entry[split]})
+    if len(samples) == 2:
+        entry.update(train_vs_val(samples["train"], samples["val"]))
+    return entry, rows
 
 
 def main() -> int | None:
@@ -50,86 +150,22 @@ def run(args: argparse.Namespace) -> None:
     is_train = (join["split"] == "train").to_numpy() & ok
     is_val = (join["split"] == "val").to_numpy() & ok
     print(f"eligible: {is_train.sum()} train / {is_val.sum()} val", flush=True)
-
-    rng = np.random.default_rng(SEED)
-    val_idx = rng.choice(np.flatnonzero(is_val), min(N_PAIRS, int(is_val.sum())),
-                         replace=False)
-    train_pool = np.flatnonzero(is_train)
-    tp_feat = np.column_stack([
-        np.log1p(join["n_in_deck"].to_numpy(float)[train_pool]),
-        join["n_ability_lines"].to_numpy(float)[train_pool],
-        join["n_lines"].to_numpy(float)[train_pool],
-    ])
-    vp_feat = np.array([[np.log1p(float(join["n_in_deck"].iloc[vi])),
-                         float(join["n_ability_lines"].iloc[vi]),
-                         float(join["n_lines"].iloc[vi])] for vi in val_idx])
-    pairs = [(int(val_idx[q]), int(train_pool[k]), d) for q, k, d in
-             match_without_replacement(vp_feat, tp_feat, np.array([1.0, 3.0, 1.0]))]
+    pairs = match_pairs(join, is_train, is_val)
     print(f"matched {len(pairs)} pairs", flush=True)
 
     freq = pl.subtype_frequencies(paths.cards_path, paths.subtype_cache)
-    specs: list[pl.Variant] = []
-    for vi, ti, _ in pairs:
-        for split, idx in (("val", vi), ("train", ti)):
-            base = texts[idx]
-            specs.append(pl.Variant(split, idx, "base", base))
-            for key, variant in pl.placebo_edits(base, freq).items():
-                if variant is not None:
-                    specs.append(pl.Variant(split, idx, key, variant))
-
-    frame = pl.score_variants(paths, specs, join, distance=False).rename(
-        columns={"family": "split", "variant": "edit"})
+    frame = pl.score_variants(paths, pair_variants(pairs, texts, freq), join,
+                              distance=False).rename(columns={"family": "split", "variant": "edit"})
     frame.insert(4, "n_in_deck", join["n_in_deck"].iloc[frame["row"]].astype(int).to_numpy())
     frame.to_csv(paths.out_dir / "r2c_variants.csv", index=False)
 
     base = frame[frame["edit"] == "base"].set_index("row")
-    out: dict = {"n_pairs": len(pairs), "label_sd_score_play": SD_SCORE_PLAY}
-    balance = {}
-    for split in ("train", "val"):
-        rows = [p[1] if split == "train" else p[0] for p in pairs]
-        balance[split] = {
-            "median_n_in_deck": float(join["n_in_deck"].iloc[rows].median()),
-            "mean_n_ability_lines": float(join["n_ability_lines"].iloc[rows].mean()),
-            "mean_n_lines": float(join["n_lines"].iloc[rows].mean()),
-        }
-    out["match_balance"] = balance
-
+    out: dict = {"n_pairs": len(pairs), "label_sd_score_play": SD_SCORE_PLAY,
+                 "match_balance": match_balance(join, pairs)}
     rec_rows = []
-    for edit in ("swap_static", "subtype_swap", "swap_ability_lines"):
-        sub = frame[frame["edit"] == edit]
-        entry: dict = {}
-        samples = {}
-        for split in ("train", "val"):
-            s = sub[sub["split"] == split]
-            if len(s) < 5:
-                continue
-            d = np.abs(s["score_play"].to_numpy()
-                       - base.loc[s["row"], "score_play"].to_numpy())
-            dp = np.abs(s["played_rate"].to_numpy()
-                        - base.loc[s["row"], "played_rate"].to_numpy())
-            samples[split] = d
-            entry[split] = {
-                "n": int(len(d)),
-                "median_abs_delta": float(np.median(d)),
-                "median_abs_delta_sd_units": float(np.median(d) / SD_SCORE_PLAY),
-                "mean_abs_delta_sd_units": float(d.mean() / SD_SCORE_PLAY),
-                "p95_abs_delta_sd_units": float(np.percentile(d, 95) / SD_SCORE_PLAY),
-                "played_rate_median_abs_sd_units": float(np.median(dp) / SD_PLAYED_RATE),
-            }
-            rec_rows.append({"edit": edit, "split": split, **entry[split]})
-        if len(samples) == 2:
-            u, p = mannwhitneyu(samples["train"], samples["val"], alternative="two-sided")
-            entry["mannwhitney_p_two_sided"] = float(p)
-            entry["ratio_train_over_val_median"] = float(
-                np.median(samples["train"]) / np.median(samples["val"]))
-            # bootstrap CI on the median ratio, both halves resampled per draw
-            rng2 = np.random.default_rng(7)
-            tr, va = samples["train"], samples["val"]
-            draws = (np.median(tr[rng2.integers(0, len(tr), (N_BOOT, len(tr)))], axis=1)
-                     / np.median(va[rng2.integers(0, len(va), (N_BOOT, len(va)))], axis=1))
-            entry["ratio_ci95"] = [float(np.percentile(draws, 2.5)),
-                                   float(np.percentile(draws, 97.5))]
-        out[edit] = entry
+    for edit in PLACEBO_EDITS:
+        out[edit], rows = edit_stats(frame, base, edit)
+        rec_rows += rows
 
     pd.DataFrame(rec_rows).to_csv(paths.out_dir / "r2c_placebo_by_split.csv", index=False)
     pl.write_summary(out, paths.out_dir / "r2c_summary.json")
