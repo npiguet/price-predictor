@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import argparse
 import sys
+from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -53,19 +55,180 @@ EFFECTS: list[tuple[str, str]] = [
 CONTROL_EFFECT = "you gain 1 life."
 GENERICS = ["2", "4"]
 
+# The converted text of each shell kind (name line stripped, as the encoder
+# reads it), with its cost and effect left open.
+SHELLS = {
+    "sorcery": "mana cost: {cost}\ntypes: sorcery\nspell[1]: {effect}",
+    "instant": "mana cost: {cost}\ntypes: instant\nspell[1]: {effect}",
+    "creature_etb": ("mana cost: {cost}\ntypes: creature human soldier\n"
+                     "power toughness: 2/2\ntriggered: when CARDNAME enters, {effect}"),
+    "creature_bare": ("mana cost: {cost}\ntypes: creature human soldier\n"
+                      "power toughness: 2/2"),
+}
+KINDS = list(SHELLS)
+
+# The mana-rock vs mana-dork case: each shell's converted text by its label.
+ROCK_SHELLS = {
+    "artifact rock {2}": "mana cost: {2}\ntypes: artifact\nactivated[1]: {T}: add {C}.",
+    "artifact creature rock {2} 1/1": ("mana cost: {2}\ntypes: artifact creature construct\n"
+                                       "power toughness: 1/1\nactivated[1]: {T}: add {C}."),
+    "creature dork {2} 1/1": ("mana cost: {2}\ntypes: creature elf druid\n"
+                              "power toughness: 1/1\nactivated[1]: {T}: add {C}."),
+    "creature dork colour {2} 1/1": ("mana cost: {2}\ntypes: creature elf druid\n"
+                                     "power toughness: 1/1\nactivated[1]: {T}: add {G}."),
+    "bare creature {2} 1/1": ("mana cost: {2}\ntypes: creature elf druid\n"
+                              "power toughness: 1/1"),
+    "bare artifact {2}": "mana cost: {2}\ntypes: artifact",
+    "ramp sorcery {2}": ("mana cost: {2}\ntypes: sorcery\nspell[1]: search your library "
+                         "for a basic land card, put it onto the battlefield tapped, "
+                         "then shuffle."),
+    "enchantment rock {2}": ("mana cost: {2}\ntypes: enchantment\n"
+                             "activated[1]: {T}: add {C}."),
+}
+ANCHOR_MV = (1, 4)  # the mana values the real-card anchors are matched over
+MIN_ANCHOR_CARDS = 10
+
 
 def shell(kind: str, cost: str, effect: str) -> str:
-    if kind == "sorcery":
-        return f"mana cost: {cost}\ntypes: sorcery\nspell[1]: {effect}"
-    if kind == "instant":
-        return f"mana cost: {cost}\ntypes: instant\nspell[1]: {effect}"
-    if kind == "creature_etb":
-        return (f"mana cost: {cost}\ntypes: creature human soldier\n"
-                f"power toughness: 2/2\ntriggered: when CARDNAME enters, {effect}")
-    if kind == "creature_bare":
-        return (f"mana cost: {cost}\ntypes: creature human soldier\n"
-                f"power toughness: 2/2")
-    raise ValueError(kind)
+    """The converted text of a ``kind`` shell at ``cost`` doing ``effect``."""
+    return SHELLS[kind].format(cost=cost, effect=effect)
+
+
+def shell_texts() -> tuple[list[str], list[dict]]:
+    """Every effect (and the control) on every kind at every generic, with
+    each text's ``(generic, effect, colour, kind)``."""
+    texts, meta = [], []
+    for gen in GENERICS:
+        for effect, colour in EFFECTS + [(CONTROL_EFFECT, "W")]:
+            cost = f"{{{gen}}}{{{colour}}}"
+            texts += [shell(kind, cost, effect) for kind in KINDS]
+            meta += [{"generic": gen, "effect": effect, "colour": colour, "kind": kind}
+                     for kind in KINDS]
+    return texts, meta
+
+
+def read_shells(paths: pl.EncoderPaths, keys: list[str]) -> tuple[pl.Scored, pd.DataFrame]:
+    """Every shell scored, and one row per shell with its reads and nearest card."""
+    texts, meta = shell_texts()
+    shells = pl.score_texts(paths, texts)
+    m = pd.DataFrame(meta)
+    m["score_play"] = shells.sp
+    m["played_rate"] = shells.pr
+    m["dist"] = shells.dist
+    m["nearest"] = [keys[i] for i in shells.nearest]
+    return shells, m
+
+
+@dataclass(frozen=True)
+class ShellPivots:
+    """The shell reads by ``(generic, effect)`` row and kind column."""
+
+    sp: pd.DataFrame
+    pr: pd.DataFrame
+    dist: pd.DataFrame
+
+    @classmethod
+    def of(cls, m: pd.DataFrame) -> ShellPivots:
+        pivot = partial(m.pivot_table, index=["generic", "effect"], columns="kind")
+        return cls(pivot(values="score_play"), pivot(values="played_rate"),
+                   pivot(values="dist"))
+
+    def premium_row(self, gen: str, effect: str) -> dict:
+        """One effect's body premium and marginals at one generic."""
+        ctrl = self.sp.loc[(gen, CONTROL_EFFECT)]
+        r = self.sp.loc[(gen, effect)]
+        rpr = self.pr.loc[(gen, effect)]
+        return {
+            "generic": gen, "effect": effect,
+            "body_premium_etb_minus_sorcery": r["creature_etb"] - r["sorcery"],
+            "effect_on_body_etb_minus_bare": r["creature_etb"] - r["creature_bare"],
+            "effect_on_spell_vs_control": r["sorcery"] - ctrl["sorcery"],
+            "instant_minus_sorcery": r["instant"] - r["sorcery"],
+            "sorcery_sp": r["sorcery"], "etb_sp": r["creature_etb"],
+            "bare_sp": r["creature_bare"],
+            "body_premium_pr": rpr["creature_etb"] - rpr["sorcery"],
+            "max_dist": float(self.dist.loc[(gen, effect)].max()),
+        }
+
+
+def body_premium(m: pd.DataFrame) -> pd.DataFrame:
+    """Every effect's premium row at every generic."""
+    pivots = ShellPivots.of(m)
+    return pd.DataFrame([pivots.premium_row(gen, effect)
+                         for gen in GENERICS for effect, _ in EFFECTS])
+
+
+def premium_by_effect(bp: pd.DataFrame) -> pd.DataFrame:
+    """The premium and marginals per effect, averaged over the generics."""
+    return bp.groupby("effect")[[
+        "body_premium_etb_minus_sorcery", "effect_on_body_etb_minus_bare",
+        "effect_on_spell_vs_control", "instant_minus_sorcery",
+    ]].mean().reset_index().sort_values(
+        "body_premium_etb_minus_sorcery", ascending=False)
+
+
+def premium_summary(bp: pd.DataFrame, shells: pl.Scored, m: pd.DataFrame) -> dict:
+    """The body premium and instant-minus-sorcery with their CIs, and how far
+    the shells sit from the real cards."""
+    v = bp["body_premium_etb_minus_sorcery"].to_numpy()
+    vi = bp["instant_minus_sorcery"].to_numpy()
+    return {
+        "body_premium_mean_sd": float(v.mean()),
+        "body_premium_ci": list(bootstrap_ci(v, Resample(seed=7))),
+        "body_premium_frac_pos": float((v > 0).mean()),
+        "instant_minus_sorcery_mean_sd": float(vi.mean()),
+        "instant_minus_sorcery_ci": list(bootstrap_ci(vi, Resample(seed=7))),
+        "shell_dist_p50": float(np.median(shells.dist)),
+        "shell_dist_p95": float(np.quantile(shells.dist, 0.95)),
+        "shell_off_manifold": float(shells.off.mean()),
+        "nearest_examples": m.sample(8, random_state=1)[
+            ["kind", "effect", "dist", "nearest"]].to_dict("records"),
+    }
+
+
+def rock_dork_table(paths: pl.EncoderPaths, keys: list[str]) -> pd.DataFrame:
+    """Each rock/dork shell's reads and nearest real card."""
+    rocks = pl.score_texts(paths, list(ROCK_SHELLS.values()))
+    return pd.DataFrame({
+        "shell": list(ROCK_SHELLS),
+        "score_play_sd": rocks.sp,
+        "played_rate_sd": rocks.pr,
+        "dist": rocks.dist,
+        "nearest": [keys[i] for i in rocks.nearest],
+    })
+
+
+def anchor_classes(j: pd.DataFrame) -> dict[str, np.ndarray]:
+    """The real-card classes the shells are anchored by, as row masks."""
+    f = partial(pl.flag, j)
+    return {
+        "mana rock (noncreature nonland artifact, {T}: add mana)": f("mana_rock"),
+        "mana dork (creature, add mana)": f("ph_add_mana") & f("is_creature"),
+        "ramp sorcery (search basic land)": f("ph_search_basic_land") & ~f("is_creature"),
+        "token creature (creature that makes tokens)": f("ph_create_token") & f("is_creature"),
+        "token spell (noncreature token maker)": f("ph_create_token") & ~f("is_creature"),
+        "vanilla creature": f("vanilla"),
+        "all creatures": f("is_creature"),
+        "all noncreature spells": f("is_instant") | f("is_sorcery"),
+        "corpus": np.ones(len(j), dtype=bool),
+    }
+
+
+def class_anchors(j: pd.DataFrame) -> list[dict]:
+    """Each class's mean prediction and label within the anchor MV band, for
+    a class with at least ``MIN_ANCHOR_CARDS`` cards there."""
+    mv = pl.num(j, "mv")
+    band = (mv >= ANCHOR_MV[0]) & (mv <= ANCHOR_MV[1])
+    crows = []
+    for name, mask in anchor_classes(j).items():
+        sub = j[mask & band]
+        if len(sub) < MIN_ANCHOR_CARDS:
+            continue
+        crows.append({"class": name, "n": len(sub), "mean_mv": float(mv[mask & band].mean()),
+                      "pred_sp": float(sub["pred_sp"].mean()),
+                      "label_sp": float(sub["label_sp"].mean()),
+                      "pred_pr": float(sub["pred_pr"].mean())})
+    return crows
 
 
 def main() -> int | None:
@@ -77,129 +240,19 @@ def run(args: argparse.Namespace) -> None:
     paths = pl.EncoderPaths.from_args(args)
     j = pl.load_frame(paths)
     keys = pl.reference_cloud(paths)[0]
-    out: dict = {}
 
-    kinds = ["sorcery", "instant", "creature_etb", "creature_bare"]
-    texts, meta = [], []
-    for gen in GENERICS:
-        for effect, colour in EFFECTS + [(CONTROL_EFFECT, "W")]:
-            cost = f"{{{gen}}}{{{colour}}}"
-            for kind in kinds:
-                texts.append(shell(kind, cost, effect))
-                meta.append({"generic": gen, "effect": effect,
-                             "colour": colour, "kind": kind})
-    shells = pl.score_texts(paths, texts)
-    m = pd.DataFrame(meta)
-    m["score_play"] = shells.sp
-    m["played_rate"] = shells.pr
-    m["dist"] = shells.dist
-    m["nearest"] = [keys[i] for i in shells.nearest]
+    shells, m = read_shells(paths, keys)
     m.to_csv(paths.out_dir / "c4_shells.csv", index=False)
-
-    piv = m.pivot_table(index=["generic", "effect"], columns="kind",
-                        values="score_play")
-    piv_pr = m.pivot_table(index=["generic", "effect"], columns="kind",
-                           values="played_rate")
-    piv_d = m.pivot_table(index=["generic", "effect"], columns="kind",
-                          values="dist")
-
-    rows = []
-    for gen in GENERICS:
-        ctrl = piv.loc[(gen, CONTROL_EFFECT)]
-        for effect, _ in EFFECTS:
-            r = piv.loc[(gen, effect)]
-            rpr = piv_pr.loc[(gen, effect)]
-            rows.append({
-                "generic": gen, "effect": effect,
-                "body_premium_etb_minus_sorcery": r["creature_etb"] - r["sorcery"],
-                "effect_on_body_etb_minus_bare": r["creature_etb"] - r["creature_bare"],
-                "effect_on_spell_vs_control": r["sorcery"] - ctrl["sorcery"],
-                "instant_minus_sorcery": r["instant"] - r["sorcery"],
-                "sorcery_sp": r["sorcery"], "etb_sp": r["creature_etb"],
-                "bare_sp": r["creature_bare"],
-                "body_premium_pr": rpr["creature_etb"] - rpr["sorcery"],
-                "max_dist": float(piv_d.loc[(gen, effect)].max()),
-            })
-    bp = pd.DataFrame(rows)
+    bp = body_premium(m)
     bp.to_csv(paths.out_dir / "c4_body_premium.csv", index=False)
+    pl.write_table(premium_by_effect(bp), paths.out_dir / "c4_body_premium_agg.csv")
+    out = premium_summary(bp, shells, m)
 
-    agg = bp.groupby("effect")[[
-        "body_premium_etb_minus_sorcery", "effect_on_body_etb_minus_bare",
-        "effect_on_spell_vs_control", "instant_minus_sorcery",
-    ]].mean().reset_index().sort_values(
-        "body_premium_etb_minus_sorcery", ascending=False)
-    pl.write_table(agg, paths.out_dir / "c4_body_premium_agg.csv")
-
-    v = bp["body_premium_etb_minus_sorcery"].to_numpy()
-    out["body_premium_mean_sd"] = float(v.mean())
-    out["body_premium_ci"] = list(bootstrap_ci(v, Resample(seed=7)))
-    out["body_premium_frac_pos"] = float((v > 0).mean())
-    vi = bp["instant_minus_sorcery"].to_numpy()
-    out["instant_minus_sorcery_mean_sd"] = float(vi.mean())
-    out["instant_minus_sorcery_ci"] = list(bootstrap_ci(vi, Resample(seed=7)))
-    out["shell_dist_p50"] = float(np.median(shells.dist))
-    out["shell_dist_p95"] = float(np.quantile(shells.dist, 0.95))
-    out["shell_off_manifold"] = float(shells.off.mean())
-    out["nearest_examples"] = m.sample(8, random_state=1)[
-        ["kind", "effect", "dist", "nearest"]].to_dict("records")
-
-    # the mana-rock vs mana-dork case
-    rock_shells = {
-        "artifact rock {2}": "mana cost: {2}\ntypes: artifact\nactivated[1]: {T}: add {C}.",
-        "artifact creature rock {2} 1/1": ("mana cost: {2}\ntypes: artifact creature construct\n"
-                                           "power toughness: 1/1\nactivated[1]: {T}: add {C}."),
-        "creature dork {2} 1/1": ("mana cost: {2}\ntypes: creature elf druid\n"
-                                  "power toughness: 1/1\nactivated[1]: {T}: add {C}."),
-        "creature dork colour {2} 1/1": ("mana cost: {2}\ntypes: creature elf druid\n"
-                                         "power toughness: 1/1\nactivated[1]: {T}: add {G}."),
-        "bare creature {2} 1/1": ("mana cost: {2}\ntypes: creature elf druid\n"
-                                  "power toughness: 1/1"),
-        "bare artifact {2}": "mana cost: {2}\ntypes: artifact",
-        "ramp sorcery {2}": ("mana cost: {2}\ntypes: sorcery\nspell[1]: search your library "
-                             "for a basic land card, put it onto the battlefield tapped, "
-                             "then shuffle."),
-        "enchantment rock {2}": ("mana cost: {2}\ntypes: enchantment\n"
-                                 "activated[1]: {T}: add {C}."),
-    }
-    rocks = pl.score_texts(paths, list(rock_shells.values()))
-    pl.write_table(pd.DataFrame({
-        "shell": list(rock_shells),
-        "score_play_sd": rocks.sp,
-        "played_rate_sd": rocks.pr,
-        "dist": rocks.dist,
-        "nearest": [keys[i] for i in rocks.nearest],
-    }), paths.out_dir / "c4_rock_dork.csv")
+    pl.write_table(rock_dork_table(paths, keys), paths.out_dir / "c4_rock_dork.csv")
 
     # real-card class anchors, MV-matched
-    j = with_predictions(paths, j)
-    mv = pl.num(j, "mv")
-
-    def f(c: str) -> np.ndarray:
-        return pl.flag(j, c)
-
-    classes = {
-        "mana rock (noncreature nonland artifact, {T}: add mana)": f("mana_rock"),
-        "mana dork (creature, add mana)": f("ph_add_mana") & f("is_creature"),
-        "ramp sorcery (search basic land)": f("ph_search_basic_land") & ~f("is_creature"),
-        "token creature (creature that makes tokens)": f("ph_create_token") & f("is_creature"),
-        "token spell (noncreature token maker)": f("ph_create_token") & ~f("is_creature"),
-        "vanilla creature": f("vanilla"),
-        "all creatures": f("is_creature"),
-        "all noncreature spells": f("is_instant") | f("is_sorcery"),
-        "corpus": np.ones(len(j), dtype=bool),
-    }
-    mv_lo, mv_hi = 1, 4
-    band = (mv >= mv_lo) & (mv <= mv_hi)
-    crows = []
-    for name, mask in classes.items():
-        sub = j[mask & band]
-        if len(sub) < 10:
-            continue
-        crows.append({"class": name, "n": len(sub), "mean_mv": float(mv[mask & band].mean()),
-                      "pred_sp": float(sub["pred_sp"].mean()),
-                      "label_sp": float(sub["label_sp"].mean()),
-                      "pred_pr": float(sub["pred_pr"].mean())})
-    print(f"[anchors] MV {mv_lo}-{mv_hi}")
+    crows = class_anchors(with_predictions(paths, j))
+    print(f"[anchors] MV {ANCHOR_MV[0]}-{ANCHOR_MV[1]}")
     pl.write_table(crows, paths.out_dir / "c4_class_anchors.csv")
 
     pl.write_summary(out, paths.out_dir / "c4_summary.json")

@@ -141,3 +141,13 @@ def test_c7_feature_row_reads_labels_and_predictions(encoder_probes):
     assert row["label_sp"] == pytest.approx(0.5)
     assert row["pred_sp"] == pytest.approx(0.2) and row["label_pr"] == pytest.approx(0.3)
     assert np.isnan(c7.feature_row(spec, df, with_pr=False)["label_pr"])
+
+
+def test_c4_writes_every_effect_on_every_kind_at_every_generic(encoder_probes):
+    c4 = encoder_probes("c4_body_vs_spell")
+    texts, meta = c4.shell_texts()
+    assert len(texts) == len(meta) == len(c4.GENERICS) * (len(c4.EFFECTS) + 1) * len(c4.KINDS)
+    assert meta[0] == {"generic": "2", "effect": c4.EFFECTS[0][0], "colour": "W",
+                       "kind": "sorcery"}
+    assert texts[0] == ("mana cost: {2}{W}\ntypes: sorcery\n"
+                        "spell[1]: create a 1/1 white soldier creature token.")
