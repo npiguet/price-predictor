@@ -33,6 +33,8 @@ REPORT_NAME = "l_report.md"
 SD_SCORE_PLAY = pl.SD["score_play"]
 K = 20.0
 MIN_N = 50
+# Below this, the identity's largest residual is rounding.
+FLOAT_NOISE = 1e-9
 CH = ["w", "m", "d", "score_overall", "score_play"]
 MV_BUCKETS = ["mv_b1", "mv_b2", "mv_b3"]
 FEATURES = [
@@ -163,26 +165,33 @@ def verification(rep: Report, df: pd.DataFrame, med: pd.DataFrame, win_rates: Pa
     snap = pd.read_csv(win_rates, sep=";", dtype={"card_name": str})
     mm = med.merge(snap, on="card_name", suffixes=("", "_s"))
     rows = []
+    every = np.ones(len(mm), dtype=bool)
     for c in ["wins_when_played", "wins_when_in_deck", "losses_when_played",
               "losses_when_in_deck"]:
-        rows.append([c, f"{(mm[c] == mm[c + '_s']).mean():.6f}",
-                     int((mm[c] - mm[c + "_s"]).abs().max())])
+        same = mm[c] == mm[c + "_s"]
+        every &= same.to_numpy()
+        rows.append([c, f"{same.mean():.6f}", int((mm[c] - mm[c + "_s"]).abs().max())])
     for c, s in [("score_play", "raw_score_play"), ("score_draw", "raw_score_draw"),
                  ("played_rate", "raw_played_rate"), ("cast_lift", "raw_cast_lift")]:
         ok = np.isclose(mm[c], mm[s], atol=6e-6, equal_nan=True)
+        every &= np.asarray(ok)
         rows.append([f"{c} vs {s}", f"{ok.mean():.6f}", "—"])
     rep.table(rows, ["quantity", "exact-match fraction vs snapshot", "max abs diff"])
-    rep.say(f"All {len(mm):,} snapshot cards reproduce **exactly**; the recomputed "
-            f"corpus additionally contains {len(df) - len(mm)} card(s) the snapshot "
-            f"omits: {', '.join(sorted(set(med.card_name) - set(snap.card_name)))} "
-            "(n_in_deck = 1 each).")
+    omitted = med[~med.card_name.isin(set(snap.card_name))].sort_values("card_name")
+    extra = (f"the recomputed corpus additionally contains {len(omitted)} card(s) the "
+             "snapshot omits: " + ", ".join(f"{r.card_name} (n_in_deck = {r.n_in_deck})"
+                                             for r in omitted.itertuples()) + "."
+             if len(omitted) else "the snapshot holds every card of the recomputed corpus.")
+    rep.say(f"{int(every.sum()):,} of the {len(snap):,} snapshot cards reproduce every "
+            f"quantity above (counters equal, rates within 6e-6); {extra}")
     rep.say()
 
     ident = df.m * (2 * df.w - 1) + df.d / 2
     res = (ident - df.score_overall).abs()
     rep.say(f"Identity `score = m·(2w−1) + d/2`: max |residual| over all "
             f"{res.notna().sum():,} cards with both counters = "
-            f"**{np.nanmax(res):.3e}** (floating-point noise).")
+            f"**{np.nanmax(res):.3e}** "
+            f"({'' if np.nanmax(res) < FLOAT_NOISE else '**above** '}floating-point noise).")
     rep.say()
 
 
@@ -193,7 +202,8 @@ def artifacts(rep: Report, df: pd.DataFrame, C: pd.DataFrame, meta: dict) -> Non
     rep.say()
     viol = (df.score_overall.abs() > df.played_rate + 1e-12).sum()
     rep.say(f"**A1 ceiling** `|score| ≤ played_rate`: violations = **{viol}** / "
-            f"{df.score_overall.notna().sum():,} cards (exact, as the identity forces).")
+            f"{df.score_overall.notna().sum():,} cards (the definitions allow none: "
+            "|wp − lp| ≤ wp + lp).")
     rep.say()
     bins = [0, .05, .10, .15, .20, .30, .40, .50, .60, .80, 1.001]
     rows = []
@@ -207,12 +217,14 @@ def artifacts(rep: Report, df: pd.DataFrame, C: pd.DataFrame, meta: dict) -> Non
     rep.table(rows, ["played_rate bin", "n cards", "mean played_rate",
                      "max |score|", "SD(score_overall)", "SD(score_play)"])
     lo = C[C.played_rate < .05].score_overall.std()
-    hi = C[C.played_rate >= .80].score_overall.std()
-    mid = C[(C.played_rate >= .50) & (C.played_rate < .60)].score_overall.std()
+    top = C[C.played_rate >= .80]
+    hi = top.score_overall.std()
+    mid_bin = C[(C.played_rate >= .50) & (C.played_rate < .60)]
+    mid = mid_bin.score_overall.std()
     rep.say(f"Heteroscedasticity: SD(score) = {lo:.4f} in the bottom played_rate bin "
             f"vs {hi:.4f} in the top — a **{hi / lo:.0f}×** spread (the top bin holds "
-            f"only 5 cards; against the last well-populated bin [0.5,0.6) at "
-            f"{mid:.4f} it is still {mid / lo:.0f}×). Low-played_rate classes are "
+            f"{len(top):,} cards; against the [0.5,0.6) bin, {len(mid_bin):,} cards at "
+            f"{mid:.4f}, it is {mid / lo:.0f}×). Low-played_rate classes are "
             "algebraically barred from expressing a large score.")
     rep.say()
 
@@ -270,10 +282,10 @@ def channels(rep: Report, C: pd.DataFrame, mbar: float, wbar: float, out_csv: Pa
     rep.say("## b. Three-channel decomposition (selection w / castability m / "
             "contribution d)")
     rep.say()
-    rep.say("`score = m·(2w−1) + d/2`. Because corpus mean w ≈ 0.5, the `m` channel "
-            "carries almost no score at the margin: linearised, "
+    rep.say(f"`score = m·(2w−1) + d/2`. Corpus mean w̄ = {wbar:.4f}, so at the margin "
+            f"the `m` channel enters with weight 2w̄−1 = {2 * wbar - 1:+.4f}: linearised, "
             "`Δscore ≈ 2·m̄·Δw + (2w̄−1)·Δm + Δd/2`. Coefficients are WLS "
-            "(weights `n/(n+20)`, cards with n_in_deck ≥ 50), controlling for "
+            f"(weights `n/(n+{K:g})`, cards with n_in_deck ≥ {MIN_N}), controlling for "
             "MV, MV² and creature-ness unless the feature *is* that control. "
             "HC0 SEs in parentheses.")
     rep.say()
@@ -305,13 +317,16 @@ def channels(rep: Report, C: pd.DataFrame, mbar: float, wbar: float, out_csv: Pa
                      "w term 2m̄·Δw", "m term (2w̄−1)·Δm", "d term Δd/2",
                      "Σ terms ≈ Δscore"])
     pd.DataFrame(records).to_csv(out_csv, index=False)
+    dm_morph = effects["morph"]["m"][0]
+    largest = {t: max(records, key=lambda r, t=t: abs(r[t]))
+               for t in ("w_term", "m_term", "d_term")}
     rep.say("The last four columns are the linearised attribution of Δscore to each "
-            "channel; they reconstruct Δscore up to the interaction term. The m "
-            "channel is structurally near-dead: 2w̄−1 = "
-            f"{2 * wbar - 1:+.4f}, so even a −0.19 castability hit (morph) moves "
-            "score by only "
-            f"{(2 * wbar - 1) * -0.1993:+.4f}. **Selection (w) and in-game "
-            "contribution (d) are the only two channels that carry score.**")
+            "channel; they reconstruct Δscore up to the interaction term. With "
+            f"2w̄−1 = {2 * wbar - 1:+.4f}, morph's castability change "
+            f"(Δm = {dm_morph:+.4f}) moves score by {(2 * wbar - 1) * dm_morph:+.4f}. "
+            "Largest |term| over the features: "
+            + "; ".join(f"{t[0]} {abs(r[t]):.4f} ({r['feature']})" for t, r in largest.items())
+            + ".")
     rep.say()
     rep.say("Unadjusted differences (no MV/type control), for reference:")
     rows = []
@@ -460,22 +475,25 @@ def set_scores(rep: Report, meta: dict) -> None:
     sets = sets[sets.games >= 500].sort_values("score", ascending=False)
     rep.say(f"{len(sets)} sets with ≥ 500 games. "
             f"Per-set score = Σ_cards[(played∧win) − (played∧loss)] / Σ in-deck obs "
-            "— the corpus-level analogue of score_overall. Every set is positive "
-            "because winners simply cast more cards than losers (A5); the "
-            f"corpus-wide value is {grand:+.4f}, and the `centred` column subtracts "
-            "it, which is the scale the grounding pass reported.")
+            f"— the corpus-level analogue of score_overall. {int((sets.score > 0).sum())} "
+            f"of the {len(sets)} sets are positive (winners cast "
+            f"{meta['sum_played_winner'] / meta['n_games']:.3f} distinct cards a game, "
+            f"losers {meta['sum_played_loser'] / meta['n_games']:.3f}: A5); the "
+            f"corpus-wide value is {grand:+.4f}, and the `centred` column subtracts it.")
     rep.say()
-    noarb = sets[sets.set != "ARB"]
+    gold_top = sets.set[sets.gold_density.idxmax()] if len(sets) else "—"
+    noarb = sets[sets.set != gold_top]
     rk = sets[["score", "gold_density", "pip_density"]].rank()
     rep.say(f"r(set score, gold density) = "
             f"**{np.corrcoef(sets.score, sets.gold_density)[0, 1]:+.3f}** (games-weighted "
             f"{wcorr(sets.score, sets.gold_density, sets.games):+.3f}; Spearman "
             f"{np.corrcoef(rk.score, rk.gold_density)[0, 1]:+.3f}; excluding the "
-            f"all-gold outlier ARB {np.corrcoef(noarb.score, noarb.gold_density)[0, 1]:+.3f}); "
+            f"highest-gold-density set {gold_top} "
+            f"{np.corrcoef(noarb.score, noarb.gold_density)[0, 1]:+.3f}); "
             f"r(set score, pip density) = "
             f"**{np.corrcoef(sets.score, sets.pip_density)[0, 1]:+.3f}** (games-weighted "
             f"{wcorr(sets.score, sets.pip_density, sets.games):+.3f}; Spearman "
-            f"{np.corrcoef(rk.score, rk.pip_density)[0, 1]:+.3f}; ex-ARB "
+            f"{np.corrcoef(rk.score, rk.pip_density)[0, 1]:+.3f}; ex-{gold_top} "
             f"{np.corrcoef(noarb.score, noarb.pip_density)[0, 1]:+.3f}). "
             f"SD across sets of set score = {sets.score.std():.4f} "
             f"({sets.score.std() / SD_SCORE_PLAY:.2f}σ of the per-card label SD); "
@@ -592,7 +610,7 @@ def cast_lift_anatomy(rep: Report, C: pd.DataFrame) -> None:
              f3(wmean(g.d, g.wt)), f3(wmean(g.score_play, g.wt))] for mv, g in mv_rows(G)]
     rep.table(rows, ["MV", "cards", "mean cast_lift", "mean played_rate", "mean d",
                      "mean score_play"])
-    rep.say("Negative tail by class (weighted means; corpus row for reference):")
+    rep.say("cast_lift by class (weighted means; corpus row for reference):")
     classes = [
         ("corpus", np.ones(len(G), dtype=bool)),
         ("fog / damage prevention", G.ph_fog == 1),
@@ -661,11 +679,12 @@ def blacklist(rep: Report, C: pd.DataFrame, mbar: float) -> None:
                      f3(wmean(g.score_play, g.wt)), f3u(wmean(g.mv, g.wt))])
     rep.table(rows, ["group", "cards", "median n_in_deck", "w", "m", "d",
                      "score_overall", "score_play", "mean MV"])
-    rep.say("Matched comparison — exact cells on (MV clipped 0-8) × creature, "
-            "cell weights = harmonic-style min(n_black, n_control), then "
-            "cell-weighted mean difference:")
     matching = Matching(S.mv_creature_cells(B), (B.ai_remove_deck == 1).to_numpy(),
                         min_class=5)
+    rep.say("Matched comparison — exact cells on (MV clipped 0-8) × creature holding "
+            f"≥ {matching.min_class} blacklisted and ≥ {matching.min_control} control "
+            "cards with a value, cell weights = min(n_black, n_control), then "
+            "cell-weighted mean difference:")
     wt = B.wt.to_numpy(dtype=float)
     deficit = {c: matched_deficit(matching, B[c].to_numpy(dtype=float), wt)[0] for c in CH}
     rows = [[c, f3(deficit[c]),
