@@ -11,7 +11,14 @@ from chart_style import save
 from make_charts_parts.checkpoints import gen2, present
 from make_charts_parts.data import by_checkpoint, csv
 from make_charts_parts.legend import checkpoint_handles
-from make_charts_parts.strips import Callout, StripPanel, StripRow, draw_strip_panel, strip_chart
+from make_charts_parts.strips import (
+    Callout,
+    StripChart,
+    StripPanel,
+    StripRow,
+    draw_strip_panel,
+    strip_chart,
+)
 from make_charts_parts.style import DIVERGING_CMAP, INK, INK_SOFT
 
 EVASION_ROWS = ["none", "flying", "horsemanship", "fear", "intimidate", "shadow",
@@ -105,10 +112,11 @@ def evasion_ranking() -> None:
                      band_colour="#f0f0f0" if k == "all rows" else "#f8f8f8")
             for k in keywords]
     panel = StripPanel(rows, names, refs=((0.5, "chance"),), xlim=(0.15, 1.0))
-    strip_chart("evasion-ranking", panel, (10.2, 5.0),
-                "AUC: allowed blocks ranked above forbidden ones (0.5 = chance)",
-                "Does the model rank the blocks each evasion keyword allows above the ones it "
-                "forbids?")
+    strip_chart(panel, StripChart(
+        "evasion-ranking", (10.2, 5.0),
+        "AUC: allowed blocks ranked above forbidden ones (0.5 = chance)",
+        "Does the model rank the blocks each evasion keyword allows above the ones it "
+        "forbids?"))
 
 
 #: Rows resting on fewer items than this are drawn faint: too few to weigh.
@@ -143,11 +151,12 @@ def target_flips() -> None:
                              tick_colour=INK_SOFT if few else INK, extra=median_bar))
     panel = StripPanel(rows, names, refs=((-1, "the rule:\nlegal to illegal"), (0, "no change")),
                        xlim=(-1.08, 0.22), top=-0.15)
-    strip_chart("target-flips", panel, (10.2, 4.8),
-                "change in the target's mean predicted legality, after the flip − before; "
-                "grey bar = the median; faint = too few to weigh",
-                "Breaking the one condition a target restriction states: by the rule the "
-                "target turns illegal", title_pad=22)
+    strip_chart(panel, StripChart(
+        "target-flips", (10.2, 4.8),
+        "change in the target's mean predicted legality, after the flip − before; "
+        "grey bar = the median; faint = too few to weigh",
+        "Breaking the one condition a target restriction states: by the rule the "
+        "target turns illegal", title_pad=22))
 
 
 PIP_CONFIGURATIONS = ["surplus", "one short", "pip missing", "pip missing, +2",

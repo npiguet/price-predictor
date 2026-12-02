@@ -34,31 +34,29 @@ from make_charts_parts.blocking import (  # noqa: E402
     target_flips,
 )
 from make_charts_parts.combat import combat_grids, combat_keywords, gate2_heatmap  # noqa: E402
-from make_charts_parts.corpus import (  # noqa: E402
-    lethal_hits,
-    noise_pilot,
-    planned_block_labels,
-    rule_families,
-)
+from make_charts_parts.corpus import lethal_hits, planned_block_labels, rule_families  # noqa: E402
 from make_charts_parts.death_rule import (  # noqa: E402
     boundary_by_epoch,
     damage_grids,
     toughness_sweep_records,
 )
 from make_charts_parts.gains import e_over_random  # noqa: E402
-from make_charts_parts.ladder import draw_share_vs_reliance, ladder  # noqa: E402
+from make_charts_parts.gen1_gap import gen1_vs_first_arm  # noqa: E402
+from make_charts_parts.ladder import ladder  # noqa: E402
 from make_charts_parts.line_probes import embedding_probes_gen1, line_properties  # noqa: E402
-from make_charts_parts.loss_fields import gen1_vs_first_arm, loss_rise_by_field  # noqa: E402
+from make_charts_parts.loss_fields import loss_rise_by_field  # noqa: E402
+from make_charts_parts.pilots import noise_pilot  # noqa: E402
 from make_charts_parts.pings import ping_deaths, ping_gate_edits  # noqa: E402
+from make_charts_parts.probes_vs_loss import draw_probes_vs_loss  # noqa: E402
 from make_charts_parts.run_lineage import run_lineage  # noqa: E402
 from make_charts_parts.scorecard import scorecard  # noqa: E402
+from make_charts_parts.share_reliance import draw_share_vs_reliance  # noqa: E402
 from make_charts_parts.sweeps import (  # noqa: E402
     damage_sweep,
     damage_sweep_triggered,
     other_sweeps,
 )
 from make_charts_parts.training import (  # noqa: E402
-    draw_probes_vs_loss,
     field_explained,
     loss_noise,
     training_losses,

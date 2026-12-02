@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass, replace
+
 import matplotlib.pyplot as plt
 import pandas as pd
 from _lib.style import GRAY
@@ -12,6 +14,7 @@ from make_charts_parts.checkpoints import checkpoint_marker, gen2, present, run_
 from make_charts_parts.data import csv
 from make_charts_parts.legend import checkpoint_handles
 from make_charts_parts.strips import (
+    StripFrame,
     StripPanel,
     StripRow,
     band,
@@ -35,6 +38,49 @@ LINE_AMOUNTS = [("cost_total", "total mana cost"), ("damage", "damage amount"),
 LINE_STATE = [("spread", "outcome spread\nacross boards")]
 
 
+@dataclass(frozen=True)
+class LineScores:
+    """Mean probe scores by ``(target, checkpoint, stratum, rung)``, the checkpoints drawn and
+    a panel's left edge, on which a value below it is drawn."""
+
+    score: pd.Series
+    names: list[str]
+    lo: float = 0.0
+
+
+def draw_line_row(ax, y: float, target: str, scores: LineScores) -> None:
+    """Per checkpoint, a line from its trained-line score to its held-out one, and the
+    random vector's held-out score as a grey tick."""
+    where = offsets(scores.names, 0.36)
+    for name in scores.names:
+        yy = y + where[name]
+        trained = scores.score.get((target, name, "trained", "1"))
+        held = scores.score.get((target, name, "held-out", "1"))
+        width = scores.score.get((target, name, "held-out", "1w"))
+        colour = run_colour(name)
+        ax.plot([trained, held], [yy, yy], color=colour, lw=1.6, zorder=2)
+        ax.plot(trained, yy, "o", ms=3.5, color=colour, zorder=3)
+        ax.plot(max(held, scores.lo), yy, zorder=4, **checkpoint_marker(name, 6.5))
+        ax.plot(max(width, scores.lo), yy, "|", ms=7, mew=1.8, color=GRAY, zorder=3)
+
+
+def draw_line_panel(ax, targets: list[tuple[str, str]], scores: LineScores,
+                    chance: float) -> None:
+    """One panel of targets, alternate rows shaded; the outcome spread, a label of the
+    text's outcomes rather than a stated amount, set apart below a rule."""
+    if targets[-1] in LINE_STATE:
+        ax.axhline(0.5, color=INK_SOFT, lw=0.8)
+        ax.text(1.0, 0.47, "state dependence", fontsize=7.8, color=INK_SOFT,
+                style="italic", va="top", ha="right")
+    for i, (y, (target, _)) in enumerate(top_down(targets)):
+        band(ax, y, "#f6f6f6" if i % 2 else "white", half=0.45)
+        draw_line_row(ax, y, target, scores)
+    strip_frame(ax, [t[1] for t in targets],
+                StripFrame(xlim=(scores.lo, 1.01), top=0.5,
+                           tick_style=dict(fontsize=9.5, fontweight="bold")))
+    ax.axvline(chance, color="black", lw=1.2)
+
+
 def line_properties() -> None:
     """Trained-line score to held-out-line score per checkpoint, the random vector beside."""
     lad = csv("probe_ladder.csv")
@@ -42,33 +88,14 @@ def line_properties() -> None:
             & lad.rung.isin(["1", "1w"])]
     names = present(["gen-1", "e64-lethality", "e128-lethality", "e256-lethality", "B64 last",
                      "B128 last", "B256 last"], d.checkpoint)
-    score = d.groupby(["target", "checkpoint", "stratum", "rung"]).score.mean()
+    scores = LineScores(d.groupby(["target", "checkpoint", "stratum", "rung"]).score.mean(),
+                        names)
     fig, axes = plt.subplots(1, 2, figsize=(12.4, 7.2),
                              gridspec_kw={"width_ratios": [1, 1.15], "wspace": 0.38})
     for ax, targets, lo, chance in ((axes[0], LINE_TARGETS, 0.42, 0.5),
                                     (axes[1], LINE_AMOUNTS + LINE_STATE, -0.55, 0.0)):
         targets = [t for t in targets if t[0] in set(d.target)]
-        if targets[-1] in LINE_STATE:
-            # The outcome spread is a label of the text's outcomes, not a stated amount.
-            ax.axhline(0.5, color=INK_SOFT, lw=0.8)
-            ax.text(1.0, 0.47, "state dependence", fontsize=7.8, color=INK_SOFT,
-                    style="italic", va="top", ha="right")
-        for i, (y, (target, _)) in enumerate(top_down(targets)):
-            band(ax, y, "#f6f6f6" if i % 2 else "white", half=0.45)
-            where = offsets(names, 0.36)
-            for name in names:
-                yy = y + where[name]
-                trained = score.get((target, name, "trained", "1"))
-                held = score.get((target, name, "held-out", "1"))
-                width = score.get((target, name, "held-out", "1w"))
-                colour = run_colour(name)
-                ax.plot([trained, held], [yy, yy], color=colour, lw=1.6, zorder=2)
-                ax.plot(trained, yy, "o", ms=3.5, color=colour, zorder=3)
-                ax.plot(max(held, lo), yy, zorder=4, **checkpoint_marker(name, 6.5))
-                ax.plot(max(width, lo), yy, "|", ms=7, mew=1.8, color=GRAY, zorder=3)
-        strip_frame(ax, [t[1] for t in targets], xlim=(lo, 1.01), top=0.5, fontsize=9.5,
-                    fontweight="bold")
-        ax.axvline(chance, color="black", lw=1.2)
+        draw_line_panel(ax, targets, replace(scores, lo=lo), chance)
     axes[0].set_xlabel("AUC (0.5 = chance)")
     axes[1].set_xlabel("R² (0 = the amount's mean)")
     axes[0].set_title("Yes/no properties")

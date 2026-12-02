@@ -6,7 +6,7 @@ from chart_style import WIDTH_COLOUR
 from lineage import WIDTH_OF
 from matplotlib.lines import Line2D
 
-from make_charts_parts.checkpoints import is_merged, run_of, stage_of
+from make_charts_parts.checkpoints import is_hollow, run_of, stage_of
 from make_charts_parts.style import (
     EARLIER_GRAY,
     GEN1_GRAY,
@@ -23,29 +23,47 @@ def side_legend(ax, names, anchor=(1.01, 1.0), extra_handles=()) -> None:
               loc="upper left", bbox_to_anchor=anchor)
 
 
+def point_handle(label: str, **style) -> Line2D:
+    """A legend entry drawn as one marker, no line."""
+    return Line2D([], [], ls="none", label=label, **style)
+
+
+def colour_handles(names, stages: set[str]) -> list:
+    """One entry per width of e among ``names``, then one per stage shape they hold."""
+    widths = sorted({WIDTH_OF[run_of(n)] for n in names if stage_of(n) in ("arm", "A", "B")})
+    handles = [point_handle(f"{w}-wide e", marker="s", ms=8, color=WIDTH_COLOUR[w])
+               for w in widths]
+    return handles + [point_handle(STAGE_NAME[s], marker=STAGE_MARKER[s], ms=7, mfc=INK_SOFT,
+                                   mec=INK_SOFT) for s in ("arm", "A", "B") if s in stages]
+
+
+def grey_handles(names, stages: set[str]) -> list:
+    """The grey markers among ``names``: arms without copies, the earlier inputs, gen-1."""
+    handles = []
+    if "none" in stages:
+        handles.append(point_handle("arm without copies", marker="^", ms=7,
+                                    color=NO_COPIES_GRAY, mec="#666666"))
+    if "e64 (earlier inputs)" in names:
+        handles.append(point_handle("e64 (earlier inputs)", marker="^", ms=7,
+                                    color=EARLIER_GRAY, mec="#666666"))
+    if "gen-1" in stages:
+        handles.append(point_handle("gen-1", marker="X", ms=7, color=GEN1_GRAY))
+    return handles
+
+
+def fill_handles() -> list:
+    """Kept epoch filled, last epoch hollow."""
+    return [point_handle("kept epoch: filled", marker="o", ms=7, mfc=INK_SOFT, mec=INK_SOFT),
+            point_handle("last epoch: hollow", marker="o", ms=7, mfc="white", mec=INK_SOFT,
+                         mew=1.2)]
+
+
 def checkpoint_handles(names, fill: bool = True) -> list:
     """Legend entries explaining the markers of ``names``: widths, stages, kept and last."""
     stages = {stage_of(n) for n in names}
-    widths = sorted({WIDTH_OF[run_of(n)] for n in names if stage_of(n) in ("arm", "A", "B")})
-    handles = [Line2D([], [], marker="s", ls="none", ms=8, color=WIDTH_COLOUR[w],
-                      label=f"{w}-wide e") for w in widths]
-    handles += [Line2D([], [], marker=STAGE_MARKER[s], ls="none", ms=7, mfc=INK_SOFT,
-                       mec=INK_SOFT, label=STAGE_NAME[s]) for s in ("arm", "A", "B")
-                if s in stages]
-    if "none" in stages:
-        handles.append(Line2D([], [], marker="^", ls="none", ms=7, color=NO_COPIES_GRAY,
-                              mec="#666666", label="arm without copies"))
-    if "e64 (earlier inputs)" in names:
-        handles.append(Line2D([], [], marker="^", ls="none", ms=7, color=EARLIER_GRAY,
-                              mec="#666666", label="e64 (earlier inputs)"))
-    if "gen-1" in stages:
-        handles.append(Line2D([], [], marker="X", ls="none", ms=7, color=GEN1_GRAY,
-                              label="gen-1"))
-    if fill and any(n.endswith(" last") and not is_merged(n) for n in names):
-        handles += [Line2D([], [], marker="o", ls="none", ms=7, mfc=INK_SOFT, mec=INK_SOFT,
-                           label="kept epoch: filled"),
-                    Line2D([], [], marker="o", ls="none", ms=7, mfc="white", mec=INK_SOFT,
-                           mew=1.2, label="last epoch: hollow")]
+    handles = colour_handles(names, stages) + grey_handles(names, stages)
+    if fill and any(is_hollow(n) for n in names):
+        handles += fill_handles()
     return handles
 
 

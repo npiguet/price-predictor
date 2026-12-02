@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import lineage
 import matplotlib.pyplot as plt
 import numpy as np
@@ -45,11 +47,22 @@ def lineage_marker(name: str, role: str, width: int | None) -> dict:
     return style
 
 
-def draw_run_bars(ax, runs: pd.DataFrame, rows: list, ys: dict[str, float],
-                  height: float) -> None:
+@dataclass(frozen=True)
+class LineageRows:
+    """The runs and probed checkpoints of the lineage, each run's row y and the bars'
+    height. The y axis runs downward."""
+
+    runs: pd.DataFrame
+    ck: pd.DataFrame
+    ys: dict[str, float]
+    height: float = 0.36
+
+
+def draw_run_bars(ax, lin: LineageRows, rows: list) -> None:
     """A bar over each run's epochs, named at its left, an arrow from the epoch it resumes."""
+    ys, height = lin.ys, lin.height
     for width, run, note in rows:
-        r, yy = runs.loc[run], ys[run]
+        r, yy = lin.runs.loc[run], ys[run]
         first, last = int(r.first_epoch), int(r.last_epoch)
         if run == "e64 (earlier inputs)":
             face, edge, hatch = "white", NO_COPIES_GRAY, "////"
@@ -71,10 +84,10 @@ def draw_run_bars(ax, runs: pd.DataFrame, rows: list, ys: dict[str, float],
                                         connectionstyle="arc3,rad=0.3"), zorder=4)
 
 
-def draw_probed_checkpoints(ax, runs: pd.DataFrame, ck: pd.DataFrame, ys: dict[str, float],
-                            height: float) -> None:
+def draw_probed_checkpoints(ax, lin: LineageRows) -> None:
     """The probed checkpoints on their runs' bars, labelled with the names every other chart
     uses; an arm's checkpoint is its row's name, so it is labelled by its epoch alone."""
+    runs, ck, ys, height = lin.runs, lin.ck, lin.ys, lin.height
     names = {"B256 best": "B256 best, not kept"}
     for _, c in ck.iterrows():
         yy = ys.get(c.run)
@@ -113,9 +126,9 @@ def run_lineage() -> None:
     ys = {run: yy for (_, run, _), yy in zip(rows, positions)}
     y = positions[-1] + 1
     fig, ax = plt.subplots(figsize=(10.5, 7.2))
-    height = 0.36
-    draw_run_bars(ax, runs, rows, ys, height)
-    draw_probed_checkpoints(ax, runs, ck, ys, height)
+    lin = LineageRows(runs, ck, ys)
+    draw_run_bars(ax, lin, rows)
+    draw_probed_checkpoints(ax, lin)
     for width, members in width_groups([w for w, _, _ in rows], positions):
         ax.text(-23.5, np.mean(members), f"e width {width}", rotation=90, ha="center",
                 va="center", fontsize=9.5, fontweight="bold", color=WIDTH_COLOUR[width])

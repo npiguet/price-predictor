@@ -13,12 +13,12 @@ from make_charts_parts.checkpoints import checkpoint_marker
 from make_charts_parts.style import DEATH_CMAP, INK
 
 
-def rule_staircase(ax, offset: float = 0.0) -> None:
+def rule_staircase(ax) -> None:
     """Outline the cells where the hit reaches the toughness (row ≥ column)."""
     xs, ys = [-0.5], [-0.5]
     for k in range(8):
         xs += [k + 0.5, k + 0.5]
-        ys += [k - 0.5 + offset, k + 0.5 + offset]
+        ys += [k - 0.5, k + 0.5]
     ax.plot(xs, ys, color="black", lw=1.2)
 
 
@@ -28,16 +28,28 @@ def colourbar(fig, axes, **kwargs) -> None:
                  **kwargs)
 
 
-def heatmap(ax, grid: np.ndarray, title: str = "", xlabel: str = "", ylabel: str = "",
-            cmap=DEATH_CMAP, norm=None):
-    """An 8×8 grid indexed from 1; on the predicted-death scale unless ``norm`` is given."""
-    scale = dict(norm=norm) if norm is not None else dict(vmin=0, vmax=1)
-    image = ax.imshow(grid, cmap=cmap, origin="upper", **scale)
+@dataclass(frozen=True)
+class GridLabels:
+    """A heatmap's title and axis labels."""
+
+    title: str = ""
+    xlabel: str = ""
+    ylabel: str = ""
+
+
+#: The predicted-death scale every death grid is drawn on.
+DEATH_SCALE = dict(cmap=DEATH_CMAP, vmin=0, vmax=1)
+
+
+def heatmap(ax, grid: np.ndarray, labels: GridLabels = GridLabels(), scale: dict | None = None):
+    """An 8×8 grid indexed from 1; on the predicted-death scale unless ``scale`` gives the
+    ``imshow`` colour keywords."""
+    image = ax.imshow(grid, origin="upper", **(scale or DEATH_SCALE))
     ax.set_xticks(range(8), range(1, 9))
     ax.set_yticks(range(8), range(1, 9))
-    ax.set_xlabel(xlabel)
-    ax.set_ylabel(ylabel)
-    ax.set_title(title)
+    ax.set_xlabel(labels.xlabel)
+    ax.set_ylabel(labels.ylabel)
+    ax.set_title(labels.title)
     ax.grid(False)
     return image
 
@@ -52,27 +64,53 @@ class HeatCell:
     bold: bool = False
 
 
-def heat_row(ax, y: float, xs: list[float], cells: list[HeatCell | None], size: float,
-             edge_lw: float, missing_edge: str, missing_lw: float, missing_glyph: str = "") -> None:
-    """One row of unit cells at ``xs``; a ``None`` cell is an empty white one."""
-    for x, cell in zip(xs, cells):
+@dataclass(frozen=True)
+class HeatRowStyle:
+    """How a table's cells are drawn: text size, white edge, and a missing cell's look."""
+
+    size: float
+    edge_lw: float
+    missing_edge: str
+    missing_lw: float
+    missing_glyph: str = ""
+
+
+def missing_cell(ax, x: float, y: float, style: HeatRowStyle) -> None:
+    """An empty white cell, with the style's glyph if it has one."""
+    ax.add_patch(Rectangle((x - 0.5, y - 0.5), 1, 1, facecolor="white",
+                           edgecolor=style.missing_edge, lw=style.missing_lw))
+    if style.missing_glyph:
+        ax.text(x, y, style.missing_glyph, ha="center", va="center", fontsize=8, color=GRAY)
+
+
+def heat_row(ax, y: float, cells, style: HeatRowStyle) -> None:
+    """One row of unit cells, ``cells`` holding ``(x, cell)``; a ``None`` cell is an empty
+    white one."""
+    for x, cell in cells:
         if cell is None:
-            ax.add_patch(Rectangle((x - 0.5, y - 0.5), 1, 1, facecolor="white",
-                                   edgecolor=missing_edge, lw=missing_lw))
-            if missing_glyph:
-                ax.text(x, y, missing_glyph, ha="center", va="center", fontsize=8, color=GRAY)
+            missing_cell(ax, x, y, style)
             continue
         ax.add_patch(Rectangle((x - 0.5, y - 0.5), 1, 1, facecolor=cell.colour,
-                               edgecolor="white", lw=edge_lw))
-        ax.text(x, y, cell.text, ha="center", va="center", fontsize=size,
+                               edgecolor="white", lw=style.edge_lw))
+        ax.text(x, y, cell.text, ha="center", va="center", fontsize=style.size,
                 fontweight="bold" if cell.bold else "normal",
                 color="white" if cell.white_text else INK)
 
 
-def column_headers(ax, columns: list[tuple[str, str]], xs: list[float], label_y: float,
-                   marker_y: float, marker_ms: float, size: float) -> None:
-    """Over each ``(checkpoint, label)`` column, its marker and its label read upward."""
-    for (name, label), x in zip(columns, xs):
-        ax.plot(x, marker_y, clip_on=False, **checkpoint_marker(name, marker_ms))
-        ax.text(x, label_y, label, rotation=90, ha="center", va="bottom", fontsize=size,
-                color=INK)
+@dataclass(frozen=True)
+class HeaderStyle:
+    """Where a table's column headers sit: the label's and the marker's y, their sizes."""
+
+    label_y: float
+    marker_y: float
+    marker_ms: float
+    size: float
+
+
+def column_headers(ax, columns, style: HeaderStyle) -> None:
+    """Over each column, ``columns`` holding ``((checkpoint, label), x)``, its marker and its
+    label read upward."""
+    for (name, label), x in columns:
+        ax.plot(x, style.marker_y, clip_on=False, **checkpoint_marker(name, style.marker_ms))
+        ax.text(x, style.label_y, label, rotation=90, ha="center", va="bottom",
+                fontsize=style.size, color=INK)

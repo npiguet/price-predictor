@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import matplotlib.pyplot as plt
 import pandas as pd
 from chart_style import WIDTH_COLOUR, save
@@ -21,7 +23,7 @@ from make_charts_parts.checkpoints import (
 )
 from make_charts_parts.data import csv, on_rule
 from make_charts_parts.legend import line_handles
-from make_charts_parts.strips import callout
+from make_charts_parts.strips import Callout, callout
 from make_charts_parts.style import GEN1_GRAY, INK, INK_SOFT, NO_COPIES_GRAY, darker
 
 #: The damage sweep's arms without copies, one grey each, lightest the earliest inputs.
@@ -64,14 +66,25 @@ SWEEP_KEY = ("✓ and bold: every point on the rule's side of an even chance\n(d
              "dashed ■ A run, solid ● B run; filled the kept epoch, hollow the last)")
 
 
-def sweep_chart(sweep: str, chart: str, xlabel: str, title: str, title_y: float) -> None:
+@dataclass(frozen=True)
+class SweepChart:
+    """A damage sweep's chart: the sweep it draws, its file name, x label and title."""
+
+    sweep: str
+    chart: str
+    xlabel: str
+    title: str
+    title_y: float
+
+
+def sweep_chart(spec: SweepChart) -> None:
     """A damage sweep of every checkpoint, one panel per width and one for no copies.
 
     The rule kills a toughness-4 target from 4 damage up, so a curve is on the right
     side below one half left of the step and above one half right of it, however soft.
     """
     s = csv("sweeps.csv")
-    s = s[s.sweep == sweep]
+    s = s[s.sweep == spec.sweep]
     available = set(s.checkpoint)
     panels = [("without lethality copies", None, present(["gen-1", *NO_COPY_RUNS], available))]
     for width in WIDTHS:
@@ -85,17 +98,17 @@ def sweep_chart(sweep: str, chart: str, xlabel: str, title: str, title_y: float)
     for ax in list(axes.flat)[len(panels):]:
         ax.axis("off")
     for ax in axes[1]:
-        ax.set_xlabel(xlabel)
+        ax.set_xlabel(spec.xlabel)
     for ax in axes[:, 0]:
         ax.set_ylabel("predicted death,\ntoughness-4 target")
     fig.subplots_adjust(wspace=0.55, hspace=0.25)
-    fig.suptitle(title, x=0.01, ha="left", y=title_y)
-    save(fig, chart)
+    fig.suptitle(spec.title, x=0.01, ha="left", y=spec.title_y)
+    save(fig, spec.chart)
 
 
 def damage_sweep() -> None:
-    sweep_chart("damage_spell", "damage-sweep", "NumDmg$ of the spell",
-                f"Damage sweep: the rule kills from 4 damage up. {SWEEP_KEY}", 0.98)
+    sweep_chart(SweepChart("damage_spell", "damage-sweep", "NumDmg$ of the spell",
+                           f"Damage sweep: the rule kills from 4 damage up. {SWEEP_KEY}", 0.98))
 
 
 def damage_sweep_triggered() -> None:
@@ -106,11 +119,11 @@ def damage_sweep_triggered() -> None:
     it was collected with. The target's toughness is fixed at 4, so the rule's step is
     between 3 and 4 damage, as on the spell.
     """
-    sweep_chart("damage_triggered", "damage-sweep-triggered",
-                "NumDmg$ in the trigger's sub-ability line",
-                "Damage sweep on a triggered ability, whose amount sits in a sub-ability's "
-                "script line: with copies, every checkpoint's\npredicted death rises with it. "
-                f"The rule kills from 4 damage up. {SWEEP_KEY}", 1.0)
+    sweep_chart(SweepChart(
+        "damage_triggered", "damage-sweep-triggered", "NumDmg$ in the trigger's sub-ability line",
+        "Damage sweep on a triggered ability, whose amount sits in a sub-ability's "
+        "script line: with copies, every checkpoint's\npredicted death rises with it. "
+        f"The rule kills from 4 damage up. {SWEEP_KEY}", 1.0))
 
 
 def other_sweeps() -> None:
@@ -129,8 +142,9 @@ def other_sweeps() -> None:
     top = affordability[affordability.checkpoint.isin(names)]
     top = top.loc[top.prediction.idxmax()]
     if top.prediction >= 0.5:
-        callout(ax, top.value, top.prediction, f"{top.checkpoint}: {top.prediction:.3f}", dx=-14,
-                dy=14, ha="right")
+        callout(ax, (top.value, top.prediction),
+                Callout(top.checkpoint, -14, 14, "right",
+                        f"{top.checkpoint}: {top.prediction:.3f}"))
     ax.set_ylim(-0.1, 1)
     ax.set_xlabel("untapped mana given to the acting player (items per point below)")
     ax.set_ylabel("predicted affordable verdict")

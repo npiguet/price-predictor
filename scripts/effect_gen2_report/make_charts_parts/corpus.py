@@ -1,17 +1,78 @@
-"""Counts from the corpus and the pilots: planned-block labels, lethal hits, rule families
-and the noise pilots."""
+"""Counts from the corpus: planned-block labels, lethal hits and rule families."""
 
 from __future__ import annotations
 
 import matplotlib
 import matplotlib.pyplot as plt
-import numpy as np
-from _lib.style import GRAY
-from chart_style import save, shade
+from chart_style import save
 from matplotlib.patches import Patch
 
 from make_charts_parts.data import csv
-from make_charts_parts.style import GEN1_GRAY, INK, INK_SOFT, PURPLE, PURPLE_SOFT, SLATE
+from make_charts_parts.style import INK, INK_SOFT, PURPLE, PURPLE_SOFT
+
+#: The planned-block chart's three meanings: the AI's block plan, a refusal the rules
+#: make, and a creature no static restricts.
+PLAN, RULE, NEUTRAL = "#b8336a", "#4b2a86", "#a9a9a9"
+#: Each total of ``legality_planned_blocks.csv``, its title, and the counts drawn against it:
+#: ``(count, label, colour)``.
+BLOCK_LABEL_GROUPS = [
+    ("forbidden blockers listed", "of the {:,} \"may not block\" labels in real decisions", [
+        ("naming a creature the snapshot shows blocking",
+         "name a creature the AI already planned to block with", PLAN),
+        ("naming no restricting static", "name a creature no static restricts", NEUTRAL),
+        ("naming a tapped creature", "name a tapped creature, which the rules forbid",
+         RULE)]),
+    ("blockers records", "of the {:,} real block-legality records", [
+        ("whose snapshot shows blocks the AI had already planned",
+         "show blocks the AI had already planned on the board", PLAN)]),
+    ("attackers anchoring a record, per game and turn",
+     "of the {:,} attackers anchoring a record in a game's turn, where the AI's blocking "
+     "code asks\nabout each attacker again at every stage of filling in its plan", [
+         ("anchoring more than one real record",
+          "anchor more than one \"real\" decision", PLAN)]),
+]
+
+
+def block_label_bars(count: dict[str, int]) -> list[tuple]:
+    """``(kind, label, share, (count, colour))`` per line: a title per total the CSV holds,
+    then a bar per count of it the CSV holds."""
+    bars = []
+    for total_key, title, parts in BLOCK_LABEL_GROUPS:
+        if total_key in count:
+            bars.append(("title", title.format(count[total_key]), None, None))
+            bars += [("bar", label, count[key] / count[total_key], (count[key], colour))
+                     for key, label, colour in parts if key in count]
+    return bars
+
+
+def draw_group_title(ax, label: str, y: float) -> float:
+    """A group's title, capitalised, at ``y``; returns the y of the bar below it."""
+    y += 0.2 + 0.2 * label.count("\n")
+    ax.text(-0.86, y, label[0].upper() + label[1:], fontsize=9, fontweight="bold",
+            color=INK, va="center")
+    return y + 0.7 + 0.2 * label.count("\n")
+
+
+def draw_share_bar(ax, y: float, bar: tuple) -> None:
+    """One count's share of its total, over a grey full bar, named at its left."""
+    _, label, share, (n, colour) = bar
+    ax.barh(y, 1, height=0.62, color="#eeeeee", lw=0)
+    ax.barh(y, share, height=0.62, color=colour, lw=0)
+    ax.text(share + 0.012, y, f"{share:.0%}", va="center", fontsize=10, fontweight="bold",
+            color=INK)
+    ax.text(-0.03, y, f"{label}  ({n:,})", va="center", ha="right", fontsize=8.4, color=INK)
+
+
+def draw_block_bars(ax, bars: list[tuple]) -> float:
+    """Every title and bar, top down; returns the y below the last."""
+    y = 0.0
+    for bar in bars:
+        if bar[0] == "title":
+            y = draw_group_title(ax, bar[1], y)
+        else:
+            draw_share_bar(ax, y, bar)
+            y += 0.8
+    return y
 
 
 def planned_block_labels() -> None:
@@ -22,134 +83,25 @@ def planned_block_labels() -> None:
     """
     t = csv("legality_planned_blocks.csv")
     t.columns = ["what", "count"]
-    count = {w.strip(): c for w, c in zip(t.what, t["count"])}
-    plan, rule, neutral = "#b8336a", "#4b2a86", "#a9a9a9"
-    groups = [
-        ("forbidden blockers listed", "of the {:,} \"may not block\" labels in real decisions", [
-            ("naming a creature the snapshot shows blocking",
-             "name a creature the AI already planned to block with", plan),
-            ("naming no restricting static", "name a creature no static restricts", neutral),
-            ("naming a tapped creature", "name a tapped creature, which the rules forbid",
-             rule)]),
-        ("blockers records", "of the {:,} real block-legality records", [
-            ("whose snapshot shows blocks the AI had already planned",
-             "show blocks the AI had already planned on the board", plan)]),
-        ("attackers anchoring a record, per game and turn",
-         "of the {:,} attackers anchoring a record in a game's turn, where the AI's blocking "
-         "code asks\nabout each attacker again at every stage of filling in its plan", [
-             ("anchoring more than one real record",
-              "anchor more than one \"real\" decision", plan)]),
-    ]
-    bars = []
-    for total_key, title, parts in groups:
-        if total_key not in count:
-            continue
-        bars.append(("title", title.format(count[total_key]), None, None))
-        for key, label, colour in parts:
-            if key in count:
-                bars.append(("bar", label, count[key] / count[total_key], (count[key], colour)))
+    bars = block_label_bars({w.strip(): c for w, c in zip(t.what, t["count"])})
     extra_lines = sum(label.count("\n") for kind, label, _, _ in bars if kind == "title")
     height = 0.42 * (len(bars) + extra_lines) + 1.45
     fig = plt.figure(figsize=(9.0, height))
     ax = fig.add_axes([0.43, 0.8 / height, 0.5, 1 - 1.5 / height])
-    y = 0.0
-    for kind, label, share, extra in bars:
-        if kind == "title":
-            y += 0.2 + 0.2 * label.count("\n")
-            ax.text(-0.86, y, label[0].upper() + label[1:], fontsize=9, fontweight="bold",
-                    color=INK, va="center")
-            y += 0.7 + 0.2 * label.count("\n")
-            continue
-        n, colour = extra
-        ax.barh(y, 1, height=0.62, color="#eeeeee", lw=0)
-        ax.barh(y, share, height=0.62, color=colour, lw=0)
-        ax.text(share + 0.012, y, f"{share:.0%}", va="center", fontsize=10, fontweight="bold",
-                color=INK)
-        ax.text(-0.03, y, f"{label}  ({n:,})", va="center", ha="right", fontsize=8.4,
-                color=INK)
-        y += 0.8
+    y = draw_block_bars(ax, bars)
     ax.set_ylim(y - 0.3, -0.3)
     ax.set_xlim(0, 1)
     ax.axis("off")
     fig.text(0.005, 1 - 0.12 / height, "In the game-disjoint validation stratum, most \"may not "
              "block\" labels are the AI's own block plan;\na tapped creature, a refusal the rules "
              "make, is one label in fourteen", ha="left", va="top", fontsize=10.5, color=INK)
-    fig.legend(handles=[Patch(color=plan, label="the AI's block plan"),
-                        Patch(color=rule, label="a refusal the rules make"),
-                        Patch(color=neutral, label="no static ability restricts the creature")],
+    fig.legend(handles=[Patch(color=PLAN, label="the AI's block plan"),
+                        Patch(color=RULE, label="a refusal the rules make"),
+                        Patch(color=NEUTRAL, label="no static ability restricts the creature")],
                loc="lower left", bbox_to_anchor=(0.0, 0.3 / height), ncol=3, fontsize=8)
     fig.text(0.005, 0.1 / height, "Decisions the collector counted as real. The sub-counts may "
              "overlap, so they are not stacked.", fontsize=7.6, color=INK_SOFT)
     save(fig, "planned-block-labels")
-
-
-def values_above(ax, xs, ys) -> None:
-    for x, y in zip(xs, ys):
-        ax.annotate(f"{y:g}", (x, y), xytext=(0, 7), textcoords="offset points", ha="center",
-                    fontsize=7.6)
-
-
-def noise_pilot() -> None:
-    """The three stage-0 pilots: validation measures as a change from ratio 0.1, then the
-    cache measures and the value head beside gen-1's shipped cache."""
-    p = csv("noise_pilot.csv").set_index("measure")
-    g3 = csv("gate3.csv").set_index("checkpoint")
-    ratios = ["0.05", "0.1", "0.2"]
-    xs = np.arange(3)
-    fig, axes = plt.subplots(1, 5, figsize=(15.5, 3.9),
-                             gridspec_kw={"width_ratios": [1.5, 1, 1, 1, 1], "wspace": 0.42})
-    val = [("card-disjoint loss, epoch 3", "card-disjoint loss", "o"),
-           ("game-disjoint loss, epoch 3", "game-disjoint loss", "s"),
-           ("gate F1, epoch 3", "the affected gate's F1", "D"),
-           ("zone accuracy, epoch 3", "zone accuracy", "^")]
-    ax = axes[0]
-    for k, (row, label, marker) in enumerate(val):
-        v = p.loc[row, [f"ratio {r}" for r in ratios]].astype(float).values
-        change = 100 * (v / v[1] - 1)
-        ax.plot(xs + (k - 1.5) * 0.04, change, marker=marker, ms=5, lw=1.2,
-                color=[PURPLE, PURPLE_SOFT, SLATE, GRAY][k], label=label)
-    ax.axhline(0, color=INK, lw=0.8)
-    ax.axhspan(-2, 2, color="#f0f0f0", lw=0, zorder=0)
-    ax.set_ylim(-6, 6)
-    ax.set_ylabel("% change from ratio 0.1")
-    ax.set_title("validation, epoch 3", fontsize=10)
-    ax.legend(fontsize=7.5, loc="upper left", ncol=1)
-    ax.text(2.25, -5.6, "grey band: ±2%", fontsize=7.5, color=INK_SOFT, ha="right")
-    cache = [("top_component_share", "top component's share\nof e's variance", 0.30,
-              "gate 3's limit"),
-             ("participation_ratio", "participation ratio of e", None, None),
-             ("mean_pairwise_cosine", "mean pairwise cosine of e", None, None)]
-    for ax, (col, label, limit, limit_label) in zip(axes[1:4], cache):
-        v = [g3.loc[f"noise pilot {r}", col] for r in ratios]
-        ax.plot(xs, v, color=PURPLE, lw=1.4, marker="o", ms=6, zorder=3)
-        ax.axhline(g3.loc["gen-1", col], color=GEN1_GRAY, lw=1.0, ls="--")
-        ax.text(2.3, g3.loc["gen-1", col], f"gen-1's cache\n{g3.loc['gen-1', col]:g}",
-                fontsize=7.3, color=GEN1_GRAY, ha="right", va="bottom")
-        if limit is not None:
-            ax.axhline(limit, color=INK, lw=1.0)
-            ax.text(2.3, 0.02, f"solid line: {limit_label}, {limit:.2f}", fontsize=7.3,
-                    color=INK, va="bottom", ha="right")
-        values_above(ax, xs, v)
-        top = max(max(v), g3.loc["gen-1", col], limit or 0)
-        ax.set_ylim(0, top * 1.3)
-        ax.set_title(label, fontsize=10)
-    v = p.loc["value-head training loss, epoch 3", [f"ratio {r}" for r in ratios]].astype(float)
-    ax = axes[4]
-    ax.plot(xs, v.values, color=PURPLE, lw=1.4, marker="o", ms=6)
-    values_above(ax, xs, v.values)
-    ax.set_ylim(0, 2.6)
-    ax.set_title("value-head training loss,\nepoch 3", fontsize=10)
-    for ax in axes:
-        ax.set_xticks(xs, ratios)
-        ax.set_xlim(-0.4, 2.4)
-        ax.set_xlabel("noise ratio")
-        ax.grid(axis="x", visible=False)
-        ax.axvspan(0.75, 1.25, color=shade(PURPLE, 0.1), lw=0, zorder=0)
-    fig.suptitle("Noise pilots, three epochs on gen-1's corpus: the losses differ by about 2%, "
-                 "while ratio 0.1 (shaded) gives e the smallest top\ncomponent and the most "
-                 "directions, 0.2 breaks gate 3's limit, and the value head worsens as the "
-                 "noise grows", x=0.01, ha="left", y=1.08)
-    save(fig, "noise-pilot")
 
 
 def lethal_hits() -> None:

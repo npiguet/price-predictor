@@ -10,10 +10,10 @@ from _lib.style import GRAY
 from chart_style import save
 from matplotlib.patches import Patch, Rectangle
 
-from make_charts_parts.cells import colourbar, heatmap, rule_staircase
+from make_charts_parts.cells import GridLabels, colourbar, heatmap, rule_staircase
 from make_charts_parts.checkpoints import gen2, present
 from make_charts_parts.data import WRONG_STEP_CHECKPOINT, WRONG_STEP_KEYWORDS, by_checkpoint, csv
-from make_charts_parts.strips import Callout, StripPanel, StripRow, strip_chart
+from make_charts_parts.strips import Callout, StripChart, StripPanel, StripRow, strip_chart
 from make_charts_parts.style import DIVERGING_CMAP, INK
 
 
@@ -33,8 +33,8 @@ def combat_grids() -> None:
              "blocker's toughness"),
             (axes[0][1], "attacker", "Attacker's death, no keyword", "blocker's power",
              "attacker's toughness")):
-        heatmap(ax, grid("none", reads), title + "\n(rule: dies below the staircase)",
-                xlabel, ylabel)
+        heatmap(ax, grid("none", reads),
+                GridLabels(title + "\n(rule: dies below the staircase)", xlabel, ylabel))
         rule_staircase(ax)
     norm = matplotlib.colors.TwoSlopeNorm(0, -1, 1)
     for ax, variant, reads, title, ylabel, xlabel in (
@@ -45,7 +45,8 @@ def combat_grids() -> None:
              "Attacker has first strike, first-strike\nstep: change in its death (rule: −1\n"
              "below the staircase, 0 above)", "blocker's power", "attacker's toughness")):
         diff = grid(variant, reads) - grid("none", reads)
-        im = heatmap(ax, diff, "", xlabel, ylabel, cmap=DIVERGING_CMAP, norm=norm)
+        im = heatmap(ax, diff, GridLabels("", xlabel, ylabel),
+                     dict(cmap=DIVERGING_CMAP, norm=norm))
         ax.set_title(title, fontsize=9.5)
         for i in range(8):
             for j in range(8):
@@ -103,12 +104,13 @@ def combat_keywords() -> None:
     panel = StripPanel(rows, names, refs=((0, "keyword ignored"), (1, "the rule's full change")),
                        xlim=(-0.15, 1.12), ref_lw=1.0, ref_colour=INK,
                        tick_style=dict(fontsize=8.5))
-    strip_chart("combat-keywords", panel, (10.4, 5.6),
-                "share of the rule's change the keyword produces: (with − without) / "
-                "(rule − without),\nmean predicted death over the cells where the keyword "
-                "changes the rule's answer",
-                "Does a keyword move the predicted death as far as the rule says? One marker "
-                "per checkpoint")
+    strip_chart(panel, StripChart(
+        "combat-keywords", (10.4, 5.6),
+        "share of the rule's change the keyword produces: (with − without) / "
+        "(rule − without),\nmean predicted death over the cells where the keyword "
+        "changes the rule's answer",
+        "Does a keyword move the predicted death as far as the rule says? One marker "
+        "per checkpoint"))
 
 
 def gate2_heatmap() -> None:
@@ -142,11 +144,11 @@ def gate2_heatmap() -> None:
         ax.axvline(70, color="black", lw=1.2)
         ax.text(70, len(kws) - 0.4, " gate passes from 70%", fontsize=8, va="bottom")
 
-    strip_chart("gate2-keywords", StripPanel(rows, names, xlim=(40, 101), bottom=-0.6,
-                                             finish=gate_line), (10.4, 5.2),
-                "direction agreement, %: how often a keyword moves the prediction the way it "
-                "moves the real outcome",
-                "Gate 2 by keyword, one marker per checkpoint: a spread wider than the grey band "
-                "is the model's, not sampling's",
-                extra_handles=[Patch(color="#dedede", label="median ± 95% sampling "
-                                                            "half-width")])
+    strip_chart(StripPanel(rows, names, xlim=(40, 101), bottom=-0.6, finish=gate_line),
+                StripChart("gate2-keywords", (10.4, 5.2),
+                           "direction agreement, %: how often a keyword moves the prediction "
+                           "the way it moves the real outcome",
+                           "Gate 2 by keyword, one marker per checkpoint: a spread wider than "
+                           "the grey band is the model's, not sampling's",
+                           extra_handles=(Patch(color="#dedede",
+                                                label="median ± 95% sampling half-width"),)))

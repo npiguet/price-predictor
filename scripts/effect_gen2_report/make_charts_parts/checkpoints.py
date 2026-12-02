@@ -59,7 +59,7 @@ def checkpoint_marker(checkpoint: str, ms: float = 6.5) -> dict:
         marker = STAGE_MARKER[stage]
     style = dict(marker=marker, color=colour, mec=edge, mew=1.2, ms=ms * (0.92 if marker == "s"
                                                                           else 1.0), ls="none")
-    if checkpoint.endswith(" last") and not is_merged(checkpoint):
+    if is_hollow(checkpoint):
         style["mfc"] = "white"
     elif checkpoint == "B256 best":
         style.update(fillstyle="left", mfcalt="white")
@@ -81,18 +81,30 @@ def present(names, available) -> list[str]:
 def merged_pairs() -> dict[str, str]:
     """``{"X best": "X last"}`` for each run whose last epoch is its kept one."""
     ck = csv("checkpoints.csv").set_index("checkpoint")
-    out = {}
-    for name in ck.index:
-        best = name.replace(" last", " best")
-        if name.endswith(" last") and best in ck.index and ck.loc[best, "epoch"] == ck.loc[
-                name, "epoch"]:
-            out[best] = name
-    return out
+    pairs = {name.replace(" last", " best"): name for name in ck.index if is_last(name)}
+    return {best: last for best, last in pairs.items() if best in ck.index
+            and ck.loc[best, "epoch"] == ck.loc[last, "epoch"]}
+
+
+def is_last(checkpoint: str) -> bool:
+    """Whether ``checkpoint`` names a continuation run's last epoch."""
+    return checkpoint.endswith(" last")
 
 
 def is_merged(checkpoint: str) -> bool:
     """Whether ``checkpoint`` is one half of a run whose last epoch is its kept one."""
     return checkpoint in merged_pairs() or checkpoint in merged_pairs().values()
+
+
+def is_merged_last(checkpoint: str) -> bool:
+    """Whether ``checkpoint`` is a run's last epoch that is also its kept one: drawn once,
+    as the kept epoch."""
+    return is_last(checkpoint) and is_merged(checkpoint)
+
+
+def is_hollow(checkpoint: str) -> bool:
+    """Whether ``checkpoint`` is a run's last epoch apart from its kept one: a hollow marker."""
+    return is_last(checkpoint) and not is_merged(checkpoint)
 
 
 def short(name: str) -> str:
@@ -104,8 +116,7 @@ def short(name: str) -> str:
 
 def gen2(available, copies_only: bool = False) -> list[str]:
     """The gen-2 checkpoints in ``available``, in lineage order, each merged run once."""
-    names = [n for n in present(CHECKPOINTS, available)
-             if not (n.endswith(" last") and is_merged(n))]
+    names = [n for n in present(CHECKPOINTS, available) if not is_merged_last(n)]
     return [n for n in names if stage_of(n) != "none"] if copies_only else names
 
 
@@ -118,4 +129,4 @@ def gen2_checkpoints(available) -> list[tuple[int, str, str]]:
 
 def merged_labels(names: list[str]) -> list[tuple[str, str]]:
     """``(checkpoint, label)`` for ``names``, a run's last epoch dropped when it is its best."""
-    return [(n, short(n)) for n in names if not (n.endswith(" last") and is_merged(n))]
+    return [(n, short(n)) for n in names if not is_merged_last(n)]
