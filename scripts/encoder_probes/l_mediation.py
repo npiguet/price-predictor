@@ -295,11 +295,12 @@ class Aggregate:
 
 
 def card_features(tbl: pd.DataFrame, capacity: int) -> tuple[np.ndarray, np.ndarray]:
-    """``(gold, pips)`` per card id, for the per-set density sums; 0 past the table."""
+    """``(gold, pips)`` per card id, for the per-set density sums: 0 past the
+    table and for a row without converted text (no colours, no pips)."""
     n = len(tbl)
     pips = np.zeros(capacity, dtype=np.float64)
     gold = np.zeros(capacity, dtype=np.float64)
-    pips[:n] = tbl["pips_total"].to_numpy(dtype=np.float64)
+    pips[:n] = tbl["pips_total"].fillna(0.0).to_numpy(dtype=np.float64)
     gold[:n] = (tbl["n_colors"].to_numpy(dtype=np.float64) >= 2).astype(float)
     return gold, pips
 
