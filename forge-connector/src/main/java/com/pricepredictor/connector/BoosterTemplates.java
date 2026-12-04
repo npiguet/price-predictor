@@ -34,7 +34,7 @@ final class BoosterTemplates {
      */
     static final int MIN_BOOSTER_CARDS = 12;
 
-    /** The edition types no sealed-legal set has: digital-only sets and un-sets. */
+    /** The edition types no sealed-legal set has: online sets and un-sets. */
     private static final Set<CardEdition.Type> NOT_SEALED_LEGAL_TYPES =
             EnumSet.of(CardEdition.Type.ONLINE, CardEdition.Type.FUNNY);
 
@@ -59,11 +59,14 @@ final class BoosterTemplates {
      * The codes of the sealed-legal sets, in Forge's edition order: the one
      * place the rule lives, and the list every random set is drawn from.
      *
-     * <p>A sealed-legal set is a paper set that is not an un-set and whose
-     * {@link #DRAFT_BOOSTER} template holds at least {@link #MIN_BOOSTER_CARDS}
-     * cards. Paper is read off the edition's {@code Type}: {@code ONLINE} marks
-     * the digital-only sets (the MTGO Masters Editions and Remastered sets,
-     * the Arena Alchemy sets), {@code FUNNY} the un-sets. Kept beside
+     * <p>A sealed-legal set is one whose edition {@code Type} is neither
+     * {@code ONLINE} (the Magic Online and Arena releases: the MTGO Masters
+     * Editions and Remastered sets, the Alchemy sets) nor {@code FUNNY} (the
+     * un-sets), and whose {@link #DRAFT_BOOSTER} template holds at least
+     * {@link #MIN_BOOSTER_CARDS} cards. The {@code ONLINE} exclusion keeps out
+     * digital-only cards; a digital release Forge types otherwise, such as
+     * Pioneer Masters ({@code REPRINT}, Arena reprints of paper cards), is
+     * sealed-legal. Kept beside
      * {@link #forSet} because both answer which booster a worker opens: every
      * set listed here is one {@code forSet} finds a template for.
      */

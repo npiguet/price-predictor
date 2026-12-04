@@ -11,7 +11,7 @@ The card pool one player opens for a sealed event: six boosters of one set, reco
 _Avoid_: booster pool, card pool (that is the general term, which also covers a draft pool)
 
 **Sealed-legal set**:
-A set a sealed pool can be opened from: a paper set, not an Un-set, whose draft booster or play booster (for an old set with only one kind of booster, that booster) holds at least twelve cards. Digital-only sets (Magic Online, Arena and Alchemy releases) are not sealed-legal. Set boosters, collector boosters and every other kind of booster do not count.
+A set a sealed pool can be opened from: a set that is neither an Un-set nor one Forge types as an online set, whose draft booster or play booster (for an old set with only one kind of booster, that booster) holds at least twelve cards. Forge's online sets (Magic Online and Arena releases, Alchemy) are excluded to keep out digital-only cards; a digital release Forge types otherwise, such as Pioneer Masters, an Arena set of paper reprints, is sealed-legal. Set boosters, collector boosters and every other kind of booster do not count.
 _Avoid_: eligible set, sealed-viable set
 
 **Excluded card**:

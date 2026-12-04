@@ -84,19 +84,29 @@ class BoosterTemplatesTest {
     }
 
     /**
-     * Digital-only sets are not sealed-legal, whatever their booster: the
-     * MTGO-only Vintage Masters and Amonkhet Remastered, and Arena's
-     * Alchemy: Murders at Karlov Manor.
+     * Sets Forge types {@code ONLINE} are not sealed-legal, whatever their
+     * booster: the MTGO-only Vintage Masters and Amonkhet Remastered, and
+     * Arena's Alchemy: Murders at Karlov Manor.
      */
     @Test
-    void eligibleSetsExcludeDigitalOnlySets() {
+    void eligibleSetsExcludeOnlineSets() {
         List<String> eligibleSets = BoosterTemplates.eligibleSealedSets();
 
         for (String set : List.of("VMA", "AKR", "YMKM")) {
             assertTrue(BoosterTemplates.forSet(set).isPresent(), set + " has a booster in Forge");
             assertFalse(eligibleSets.contains(set),
-                    "Digital-only set " + set + " must not be in eligible sets");
+                    "Online set " + set + " must not be in eligible sets");
         }
+    }
+
+    /**
+     * A digital release Forge types otherwise is sealed-legal: Pioneer
+     * Masters, Arena reprints of paper cards, is typed {@code REPRINT}.
+     */
+    @Test
+    void eligibleSetsKeepPioneerMasters() {
+        assertTrue(BoosterTemplates.eligibleSealedSets().contains("PIO"),
+                "PIO must be in eligible sets");
     }
 
     /**
