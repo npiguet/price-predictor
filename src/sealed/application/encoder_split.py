@@ -131,7 +131,7 @@ def _split_cards(
 ) -> tuple[list[str], list[str]]:
     """Card-level disjoint split, stratified by ``play_score`` quartile
     with the FR-018 fallback chain for cards whose ``play_score`` cell
-    is empty. Cards with no non-empty signed-head cell go into a single
+    is empty. Cards with no non-empty signed-label cell go into a single
     catch-all stratum.
     """
     if not labels:

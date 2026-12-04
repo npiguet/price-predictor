@@ -19,7 +19,7 @@ has (steep drop, low effective rank), the dimensionality budget is *not*
 the bottleneck — widening `d_model` / the pool is pointless. If it's
 spread across most dims, the representation may be cramped.
 
-With `--cards-played`, it also computes, per label-head output, the R² of
+With `--cards-played`, it also computes, per winnability label, the R² of
 `(shrunk label ~ first k principal components)` for a grid of k — if R²
 plateaus early, the spectrum's tail is genuinely dead *for the task*, not
 just low-variance. (Caveat: variance ≠ usefulness; this supervised view
@@ -195,8 +195,8 @@ def _pc_scores(X: np.ndarray) -> np.ndarray:
     return Xc @ vt.T  # (N, d)
 
 
-def _head_targets(h: int, stem_to_row: dict[str, int], labels: dict, stem_to_name: dict):
-    """The rows of the encoded cards labelled on head ``h``, and their values."""
+def _label_targets(h: int, stem_to_row: dict[str, int], labels: dict, stem_to_name: dict):
+    """The rows of the encoded cards with a value for label ``h``, and the values."""
     from sealed.application.encoder_heads import _label_value
 
     rows: list[int] = []
@@ -236,28 +236,28 @@ def _k_grid(d: int) -> list[int]:
 
 def _print_r2_header(matched: int, total: int, k_grid: list[int]) -> None:
     print(
-        f"\n--- per-head R²(shrunk label ~ top-k PCs) ---"
+        f"\n--- per-label R²(shrunk label ~ top-k PCs) ---"
         f"\n  matched {matched} / {total} encoded cards to a labelled card"
         f"   (k grid: {k_grid})"
     )
-    print(f"  {'head':<16}" + "".join(f"k={k:<7d}" for k in k_grid))
+    print(f"  {'label':<16}" + "".join(f"k={k:<7d}" for k in k_grid))
 
 
 def _label_r2_report(X: np.ndarray, stems: list[str], sources: LabelSources) -> None:
-    from sealed.application.encoder_heads import _ALL_HEAD_NAMES
+    from sealed.application.encoder_heads import _LABEL_NAMES
 
     labels, stem_to_name = _label_maps(sources)
     stem_to_row = {stem: i for i, stem in enumerate(stems)}
     scores = _pc_scores(X)
     k_grid = _k_grid(scores.shape[1])
     _print_r2_header(sum(1 for st in stems if st in stem_to_name), len(stems), k_grid)
-    for h, head_name in enumerate(_ALL_HEAD_NAMES):
-        rows, ys = _head_targets(h, stem_to_row, labels, stem_to_name)
+    for h, label_name in enumerate(_LABEL_NAMES):
+        rows, ys = _label_targets(h, stem_to_row, labels, stem_to_name)
         if len(rows) < 2:
-            print(f"  {head_name:<16}" + "".join("  --   " for _ in k_grid))
+            print(f"  {label_name:<16}" + "".join("  --   " for _ in k_grid))
             continue
         cells = _r2_cells(scores[rows], ys, k_grid)
-        print(f"  {head_name:<16}" + "".join(f"{c:<8}" for c in cells))
+        print(f"  {label_name:<16}" + "".join(f"{c:<8}" for c in cells))
 
 
 def main() -> int:
@@ -278,7 +278,7 @@ def main() -> int:
     )
     parser.add_argument(
         "--cards-played", type=Path, default=None,
-        help="if given, also report per-head R²(shrunk label ~ top-k PCs)",
+        help="if given, also report per-label R²(shrunk label ~ top-k PCs)",
     )
     parser.add_argument("--shrinkage-k", type=float, default=20.0)
     args = parser.parse_args()

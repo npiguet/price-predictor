@@ -1,5 +1,5 @@
 """The ``train-encoder`` validation pass: its losses, the MLM perplexity and
-top-1 accuracy, and the per-head prediction-to-target correlation.
+top-1 accuracy, and the per-label prediction-to-target correlation.
 """
 
 from __future__ import annotations
@@ -11,25 +11,25 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
-from sealed.application.encoder_heads import _ALL_HEAD_NAMES, N_HEADS
+from sealed.application.encoder_heads import _LABEL_NAMES, N_LABELS
 from sealed.application.encoder_training_loop import _Batch, _forward_batch, _TrainContext
 from sealed.domain.encoder_model import COLOR_ORDER, SealedEncoderModel
 
-# ── Per-head prediction↔target correlation (validation-set diagnostics) ───────
+# ── Per-label prediction↔target correlation (validation-set diagnostics) ──────
 
 
-class _HeadCorrAccumulator:
+class _LabelCorrAccumulator:
     """Streaming Pearson correlation between predicted and target values,
-    per label-head output, over the cells a card actually contributes to.
+    per winnability label, over the cells a card actually contributes to.
 
-    Pearson r is the most legible "is the encoder learning this head's
+    Pearson r is the most legible "is the encoder learning this label's
     signal?" metric: ~0 means it's predicting the mean (the aggregate
     MSE looks fine because the labels are shrunk toward neutral), ~0.3+
     means it's tracking the per-card signal.
     """
 
     def __init__(self) -> None:
-        z = lambda: np.zeros(N_HEADS, dtype=np.float64)  # noqa: E731
+        z = lambda: np.zeros(N_LABELS, dtype=np.float64)  # noqa: E731
         self._n = z()
         self._sx, self._sy = z(), z()
         self._sxx, self._syy, self._sxy = z(), z(), z()
@@ -38,12 +38,12 @@ class _HeadCorrAccumulator:
         self,
         preds: torch.Tensor,    # (B, 9)
         targets: torch.Tensor,  # (B, 9) — shrunk values, 0.0 at empty cells
-        head_mask: torch.Tensor,  # (B, 9) — 1.0 where the cell is non-empty
+        label_mask: torch.Tensor,  # (B, 9) — 1.0 where the cell is non-empty
     ) -> None:
-        mask = head_mask.detach().cpu().numpy().astype(bool)
+        mask = label_mask.detach().cpu().numpy().astype(bool)
         p = preds.detach().cpu().numpy().astype(np.float64)
         t = targets.detach().cpu().numpy().astype(np.float64)
-        for h in range(N_HEADS):
+        for h in range(N_LABELS):
             sel = mask[:, h]
             if not sel.any():
                 continue
@@ -57,7 +57,7 @@ class _HeadCorrAccumulator:
 
     def correlations(self) -> dict[str, float | None]:
         out: dict[str, float | None] = {}
-        for h, name in enumerate(_ALL_HEAD_NAMES):
+        for h, name in enumerate(_LABEL_NAMES):
             n = self._n[h]
             if n < 2:
                 out[name] = None
@@ -80,11 +80,11 @@ class _EvalMetrics:
     total: float        # reg + mlm_weight * mlm — the best-checkpoint metric
     mlm_perplexity: float          # exp(mlm)
     mlm_top1_accuracy: float       # fraction of masked tokens predicted correctly
-    head_correlations: dict[str, float | None]  # Pearson r per head, None if undefined
+    label_correlations: dict[str, float | None]  # Pearson r per label, None if undefined
 
 
-def _format_head_corrs(corrs: dict[str, float | None]) -> str:
-    """Render the per-head validation correlations as one compact log line."""
+def _format_label_corrs(corrs: dict[str, float | None]) -> str:
+    """Render the per-label validation correlations as one compact log line."""
     def fmt(value: float | None) -> str:
         return f"{value:+.2f}" if value is not None else "  --"
 
@@ -106,7 +106,7 @@ def _eval_loss(
 
     Returns the loss components (``reg``/``mlm``/``total`` — the last is
     the best-checkpoint metric per FR-019) plus diagnostics: MLM
-    perplexity and top-1 masked-token accuracy, and the per-head
+    perplexity and top-1 masked-token accuracy, and the per-label
     Pearson correlation between predictions and (shrunk) targets. The
     MLM mask is drawn at validation time too (same ``--mlm-mask-prob``) so the
     numbers stay comparable across epochs (Decision D-12).
@@ -116,7 +116,7 @@ def _eval_loss(
     n_batches = 0
     mlm_correct = 0
     mlm_total = 0
-    corr = _HeadCorrAccumulator()
+    corr = _LabelCorrAccumulator()
     for collated in loader:
         batch = _Batch.on_device(collated, ctx.device)
         result = _forward_batch(model, batch, ctx)
@@ -130,8 +130,8 @@ def _eval_loss(
                 (result.mlm_logits_at_mask.argmax(dim=-1) == result.mask_targets).sum()
             )
             mlm_total += int(result.mask_targets.numel())
-        # Per-head prediction↔target correlation over non-empty cells.
-        corr.add(result.head_preds, batch.labels, batch.head_mask)
+        # Per-label prediction↔target correlation over non-empty cells.
+        corr.add(result.label_preds, batch.labels, batch.label_mask)
     n = max(n_batches, 1)
     mlm_avg = sum_mlm / n
     return _EvalMetrics(
@@ -140,5 +140,5 @@ def _eval_loss(
         total=sum_total / n,
         mlm_perplexity=math.exp(mlm_avg),
         mlm_top1_accuracy=(mlm_correct / mlm_total) if mlm_total else 0.0,
-        head_correlations=corr.correlations(),
+        label_correlations=corr.correlations(),
     )

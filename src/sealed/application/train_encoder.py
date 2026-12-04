@@ -26,7 +26,7 @@ from sealed.application.encoder_counters import _aggregate, _drop_missing_cards
 from sealed.application.encoder_evaluation import (
     _eval_loss,
     _EvalMetrics,
-    _format_head_corrs,
+    _format_label_corrs,
 )
 from sealed.application.encoder_labels import WinnabilityLabelMap, _build_label_map
 from sealed.application.encoder_mlm import _MASK_TOKEN
@@ -238,7 +238,7 @@ def _train_epochs(
         validation = _eval_loss(model, setup.validation_loader, ctx)
         improved = best.update(model, epoch, validation.total)
         _log(_epoch_line(f"Epoch {epoch}/{config.epochs}", train, validation, improved))
-        _log("  " + _format_head_corrs(validation.head_correlations))
+        _log("  " + _format_label_corrs(validation.label_correlations))
         _log("  " + _format_trunk_grads(train, ctx.mlm_weight))
         epochs_since_best = 0 if improved else epochs_since_best + 1
         if not improved and epochs_since_best >= config.patience:

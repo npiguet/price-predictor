@@ -14,10 +14,10 @@ from sealed.domain.encoder_model import COLOR_ORDER
 class WinnabilityLabels:
     """One card's nine raw and nine shrunk winnability labels.
 
-    ``None`` cells signal that the head's slice denominator was zero
+    ``None`` cells signal that the label's slice denominator was zero
     (FR-012). Such cells are written as the empty string in
     ``cards-win-rates.txt`` and contribute zero loss at training time
-    via the per-card head_mask. ``raw_color_lift`` and
+    via the per-card label_mask. ``raw_color_lift`` and
     ``shrunk_color_lift`` are dicts keyed by WUBRG letter so the table
     layout stays explicit; mapping to tensor positions happens in
     ``_WinnabilityDataset``.

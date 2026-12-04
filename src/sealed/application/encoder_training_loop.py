@@ -14,7 +14,7 @@ import torch
 import torch.nn.functional as F
 from torch.utils.data import DataLoader
 
-from sealed.application.encoder_losses import _per_batch_weighted_mse, _stack_head_preds
+from sealed.application.encoder_losses import _per_batch_weighted_mse, _stack_label_preds
 from sealed.application.encoder_mlm import MlmMaskSpec, _draw_mlm_mask
 from sealed.domain.encoder_model import SealedEncoderModel
 
@@ -90,19 +90,19 @@ class _Batch:
     attention_mask: torch.Tensor
     labels: torch.Tensor
     weights: torch.Tensor
-    head_mask: torch.Tensor
+    label_mask: torch.Tensor
 
     @classmethod
     def on_device(
         cls, collated: tuple[torch.Tensor, ...], device: torch.device,
     ) -> _Batch:
-        """Move the loader's ``(ids, mask, labels, weights, head_mask)`` to
+        """Move the loader's ``(ids, mask, labels, weights, label_mask)`` to
         ``device``, in that order.
         """
-        ids, mask, labels, weights, head_mask = collated
+        ids, mask, labels, weights, label_mask = collated
         return cls(
             ids.to(device), mask.to(device), labels.to(device),
-            weights.to(device), head_mask.to(device),
+            weights.to(device), label_mask.to(device),
         )
 
 
@@ -119,7 +119,7 @@ class _BatchResult:
     """The loss components plus the small tensors the eval loop needs.
 
     Deliberately does *not* hold the full prediction dict — only the
-    stacked ``(B, 9)`` head predictions (for the validation correlation) and,
+    stacked ``(B, 9)`` label predictions (for the validation correlation) and,
     when any position was masked, the ``(N, vocab)`` MLM logits at those
     positions and their targets (for the validation top-1 accuracy). The big
     ``(B, T, vocab)`` tensor of the old "logits everywhere" path never
@@ -129,7 +129,7 @@ class _BatchResult:
     l_reg: torch.Tensor
     l_mlm: torch.Tensor
     l_total: torch.Tensor
-    head_preds: torch.Tensor                   # (B, 9)
+    label_preds: torch.Tensor                   # (B, 9)
     mlm_logits_at_mask: torch.Tensor | None    # (N, vocab) — None if nothing masked
     mask_targets: torch.Tensor                 # (N,) — original ids at masked positions
 
@@ -152,9 +152,9 @@ def _forward_batch(
         ids, batch.attention_mask, ctx.mlm_mask,
     )
     predictions = model(masked_ids, batch.attention_mask)
-    head_preds = _stack_head_preds(predictions)                 # (B, 9)
+    label_preds = _stack_label_preds(predictions)                 # (B, 9)
     l_reg = _per_batch_weighted_mse(
-        predictions, batch.labels, batch.weights, batch.head_mask,
+        predictions, batch.labels, batch.weights, batch.label_mask,
     )
     contextualized = predictions["contextualized"]              # (B, T, d_model)
     if mask_positions.any():
@@ -167,7 +167,7 @@ def _forward_batch(
         l_mlm = contextualized.new_zeros(())
     l_total = l_reg + ctx.mlm_weight * l_mlm
     return _BatchResult(
-        l_reg, l_mlm, l_total, head_preds, mlm_logits_at_mask, mask_targets,
+        l_reg, l_mlm, l_total, label_preds, mlm_logits_at_mask, mask_targets,
     )
 
 

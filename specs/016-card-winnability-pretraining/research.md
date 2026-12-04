@@ -22,7 +22,7 @@ are explicitly *replaced* below.
 | `_shrink` (toward 0.5) | `src/sealed/application/train_encoder.py:106` | **Replace** | Hardcodes shrinkage toward 0.5 (a probability). FR-011 has five neutral points (0 for the four signed labels, 0.5 for `played_rate`); the closed-form expressions live inline in the new `_build_label_map` since each label has a slightly different numerator/denominator pattern. |
 | `_build_winnability_map` | `src/sealed/application/train_encoder.py:111` | **Replace** | Computes one shrunk scalar per card. New version computes 9 raw + 9 shrunk labels per card with FR-012 zero-denominator handling (cell present-but-empty rather than dropped to neutral). |
 | `_split_cards` | `src/sealed/application/train_encoder.py:178` | **Extend** | Card-level disjoint split with quartile stratification — exactly what FR-018 wants. The stratification key changes from `shrunk_label` to `play_score`, with FR-018's fallback chain (use whichever non-empty signed cell the card carries; catch-all stratum if none) added at the front. |
-| `_WinnabilityDataset` | `src/sealed/application/train_encoder.py:215` | **Extend** | Already strips the `name:` line via `ConvertedCardText.without_name_line()` per FR-014a. Returns `(input_ids, attention_mask, label)` today; needs to return `(input_ids, attention_mask, labels[9], weights[9], head_mask[9])` so the per-head per-batch sum-to-1 weighted MSE has everything it needs (FR-017, FR-017a). |
+| `_WinnabilityDataset` | `src/sealed/application/train_encoder.py:215` | **Extend** | Already strips the `name:` line via `ConvertedCardText.without_name_line()` per FR-014a. Returns `(input_ids, attention_mask, label)` today; needs to return `(input_ids, attention_mask, labels[9], weights[9], label_mask[9])` so the per-head per-batch sum-to-1 weighted MSE has everything it needs (FR-017, FR-017a). |
 | `_BestCheckpoint` | `src/sealed/application/train_encoder.py:359` | **Reuse** | Tracks best-by-val-loss state. Spec FR-019 keeps `min` selection; only the metric changes from regression-MSE-only to full loss `L_reg + (--mlm-weight) · L_mlm` (Clarification 2026-05-10). The existing follow-up note ("extract when a third loss-driven trainer arrives") still stands. |
 | `_make_optimizer` | `src/sealed/application/train_encoder.py:383` | **Extend** | Already uses AdamW with linear warmup over `total_steps // 20` (= 5%) and constant after that — matches Clarification 2026-05-10 verbatim. The new requirement is per-parameter-group max-norm 1.0 gradient clipping (FR-022); a single `clip_grad_norm_(model.parameters(), max_norm=1.0)` call inside `_train_epoch` between `loss.backward()` and `optimizer.step()` covers it. |
 | `SealedEncoderModel` | `src/sealed/domain/encoder_model.py:157` | **Extend** | Replace the single `regression_head` (Sequential[Linear, Sigmoid]) with `label_heads: nn.ModuleDict` of five linear projections (`play_score`, `draw_score`, `played_rate`, `cast_lift` each `Linear(2*d_model, 1)`; `color_lift` `Linear(2*d_model, 5)`); add `mlm_head: nn.Linear(d_model, vocab_size)` reading the contextualized token sequence (output of the transformer-layer stack, before the pool layer — FR-015a). The existing `_encode_and_pool` stays; `forward` is widened to return both the pooled vector → heads predictions *and* the pre-pool token sequence → MLM logits. |
@@ -68,10 +68,10 @@ spec mandates a different schema; their identifiers do not survive.
 #### Per-batch per-head sum-to-1 weight normalization (no prior art)
 
 - Nothing in the codebase normalizes per-head loss contributions per batch. The price-side trainer uses unweighted `MSELoss`; the scorer trainer uses BCE on win/loss labels.
-- **New helper**, lives inline in `train_encoder.py`. For a batch with B cards and 9 heads, build `(B, 9)` weights and `(B, 9)` head_mask tensors. For each head h:
+- **New helper**, lives inline in `train_encoder.py`. For a batch with B cards and 9 heads, build `(B, 9)` weights and `(B, 9)` label_mask tensors. For each head h:
   ```
-  L_h = sum( per_card_mse[:, h] * weights[:, h] * head_mask[:, h] )
-        / max( sum(weights[:, h] * head_mask[:, h]), 1e-8 )
+  L_h = sum( per_card_mse[:, h] * weights[:, h] * label_mask[:, h] )
+        / max( sum(weights[:, h] * label_mask[:, h]), 1e-8 )
   ```
   `L_reg` is the unweighted sum of the four signed-head averages plus `(1/5)` times the sum of the five color-lift averages (FR-017). The `1e-8` clamp covers FR-017's "if a head's total sample weight in a batch is zero, that head's term in `L_reg` is zero for that batch" — when the numerator is also zero, any non-zero denominator yields zero contribution.
 
@@ -307,7 +307,7 @@ so the same card sees many distinct masks across an epoch.
 **Decision**: Per-head per-batch sum-to-1 weighted average (formula in
 "Adjacent prior art § Per-batch per-head sum-to-1 weight normalization"
 above). `1e-8` clamp on the denominator prevents NaN when no card in a
-batch contributes to a head; the head_mask zeroes the numerator in the
+batch contributes to a head; the label_mask zeroes the numerator in the
 same case so the result is exactly 0.
 
 **Rationale**: Clarification 2026-05-10 selected per-head per-batch

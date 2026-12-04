@@ -7,7 +7,7 @@ from __future__ import annotations
 import torch
 
 from sealed.application.encoder_batches import _LengthBucketBatchSampler, _pad_collate
-from sealed.application.encoder_heads import N_HEADS
+from sealed.application.encoder_heads import N_LABELS
 
 # ── Length-bucketed batching + per-batch padding ─────────────────────
 
@@ -16,14 +16,14 @@ def _item(length: int) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.
     """A dataset-shaped item: input_ids of the given length + zero label tensors."""
     return (
         torch.arange(1, length + 1, dtype=torch.long),
-        torch.zeros(N_HEADS), torch.zeros(N_HEADS), torch.zeros(N_HEADS),
+        torch.zeros(N_LABELS), torch.zeros(N_LABELS), torch.zeros(N_LABELS),
     )
 
 
 class TestPadCollate:
     def test_pads_to_batch_max_and_builds_mask(self):
         batch = [_item(2), _item(5), _item(3)]
-        ids, mask, labels, weights, head_mask = _pad_collate(batch)
+        ids, mask, labels, weights, label_mask = _pad_collate(batch)
         assert ids.shape == (3, 5)        # padded to the longest item
         assert mask.shape == (3, 5)
         # row 0: real positions 0,1 then PAD(=0); mask 1,1,0,0,0.
@@ -31,9 +31,9 @@ class TestPadCollate:
         assert mask[0].tolist() == [1, 1, 0, 0, 0]
         assert ids[1].tolist() == [1, 2, 3, 4, 5]
         assert mask[1].tolist() == [1, 1, 1, 1, 1]
-        assert labels.shape == (3, N_HEADS)
-        assert weights.shape == (3, N_HEADS)
-        assert head_mask.shape == (3, N_HEADS)
+        assert labels.shape == (3, N_LABELS)
+        assert weights.shape == (3, N_LABELS)
+        assert label_mask.shape == (3, N_LABELS)
 
     def test_single_item_batch(self):
         ids, mask, *_ = _pad_collate([_item(4)])

@@ -140,7 +140,7 @@ the encoder weights (FR-014, FR-016, FR-017, FR-020).
    unpadded id list; `max_seq_len` = the longest card's token count
    rounded up to a multiple of 8 (FR-022) and sizes the position
    embedding table. The per-card `(input_ids, labels, weights,
-   head_mask)` training tuples are assembled here too — nothing is
+   label_mask)` training tuples are assembled here too — nothing is
    re-read or re-tokenized per epoch.
 
 8. **Construct a fresh `SealedEncoderModel(SealedEncoderConfig(...))`**

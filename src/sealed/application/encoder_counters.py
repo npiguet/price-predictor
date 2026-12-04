@@ -18,7 +18,7 @@ from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 # ── Per-card counters ───────────────────────────────────────────────────
 
 # Letter → index into the per-color counter lists (WUBRG order). Note
-# that for a color-lift head, ``head_idx - _COLOR_LIFT_OFFSET`` already
+# that for a color-lift label, ``label_idx - _COLOR_LIFT_OFFSET`` already
 # equals this index.
 _COLOR_INDEX: dict[str, int] = {color: i for i, color in enumerate(COLOR_ORDER)}
 _N_COLORS: int = len(COLOR_ORDER)

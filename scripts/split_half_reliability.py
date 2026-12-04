@@ -7,10 +7,10 @@ so even a perfect model cannot correlate with the noise in the labels
 themselves. This script splits the *games* randomly into two halves,
 recomputes the nine per-card shrunk labels on each half independently
 (the same aggregation + ``--shrinkage-k`` the trainer uses), and reports
-per head:
+per label:
 
   r_half  Pearson r between half A's and half B's shrunk labels, over the
-          cards present in both halves with a non-empty cell on that head
+          cards present in both halves with a non-empty cell for that label
           (unweighted, one row per card — mirrors the trainer's val-corr).
   r_full  Spearman-Brown projection ``2 r / (1 + r)``. Each half holds
           only ~half the games, so its labels are noisier than the
@@ -20,7 +20,7 @@ per head:
 
 Compare your latest ``val corr`` line against ``r_full``: a model corr
 already near ``r_full`` means there is essentially no signal left to
-chase, and a low ``r_full`` on a colour head explains a low model corr
+chase, and a low ``r_full`` on a colour lift explains a low model corr
 without anything being wrong.
 
     python scripts/split_half_reliability.py \
@@ -41,8 +41,8 @@ from _lib.stats import pearson, spearman_brown
 
 from sealed.application.encoder_counters import _aggregate
 from sealed.application.encoder_heads import (
-    _ALL_HEAD_NAMES,
     _COLOR_LIFT_OFFSET,
+    _LABEL_NAMES,
     _label_value,
 )
 from sealed.application.encoder_labels import _build_label_map
@@ -64,7 +64,7 @@ def _labels_for(
 
 
 def _paired_values(common: list[str], labels_a: dict, labels_b: dict, h: int):
-    """Head ``h``'s value in each half for the cards both halves label on it."""
+    """Label ``h``'s value in each half for the cards both halves label on it."""
     xs: list[float] = []
     ys: list[float] = []
     for cn in common:
@@ -119,10 +119,10 @@ def main() -> int:
         f"shrinkage-k={args.shrinkage_k:g}\n"
     )
 
-    header = f"{'head':<16}{'n_cards':>10}{'r_half':>10}{'r_full (SB)':>14}"
+    header = f"{'label':<16}{'n_cards':>10}{'r_half':>10}{'r_full (SB)':>14}"
     print(header)
     print("-" * len(header))
-    for h, name in enumerate(_ALL_HEAD_NAMES):
+    for h, name in enumerate(_LABEL_NAMES):
         if h == _COLOR_LIFT_OFFSET:
             print()
         xs, ys = _paired_values(common, labels_a, labels_b, h)
@@ -137,7 +137,7 @@ def main() -> int:
         "'val corr (pred vs target)' line from train-encoder:\n"
         "  model corr near r_full  -> at the ceiling; little signal left.\n"
         "  model corr well below   -> headroom remains.\n"
-        "  low r_full (esp. colour heads) -> the label itself is noisy; "
+        "  low r_full (esp. colour lifts) -> the label itself is noisy; "
         "a low model corr there is expected."
     )
     return 0

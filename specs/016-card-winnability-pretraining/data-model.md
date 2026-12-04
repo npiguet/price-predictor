@@ -237,7 +237,7 @@ Validation:
   from the map entirely (FR-012).
 - Cells whose slice denominator is zero are stored as `None` in both the
   raw and shrunk column for that head (FR-012). At training time these
-  cells produce a head_mask of 0 and contribute zero loss; at write time
+  cells produce a label_mask of 0 and contribute zero loss; at write time
   they produce empty strings in `cards-win-rates.txt`.
 - Map keys are canonical card names as they appear in `cards-played.txt`.
 - Not persisted across runs (FR-013); the `cards-win-rates.txt` snapshot

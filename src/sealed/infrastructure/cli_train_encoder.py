@@ -117,10 +117,10 @@ def _add_encoder_label_and_mlm_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--shrinkage-k", type=float, default=20.0,
         help=(
-            "Bayesian shrinkage strength toward each head's neutral point "
+            "Bayesian shrinkage strength toward each label's neutral point "
             "(default: 20). 0 = raw labels; higher = more aggressive "
             "shrinkage on low-observation cells. Drives both label "
-            "shrinkage and FR-017a per-head sample weighting."
+            "shrinkage and FR-017a per-label sample weighting."
         ),
     )
     parser.add_argument(

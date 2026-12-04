@@ -12,7 +12,7 @@ import torch
 from torch.utils.data import Dataset, Sampler
 
 from price_predictor.domain.tokenizer import MtgTokenizer
-from sealed.application.encoder_heads import N_HEADS, _label_value, _per_head_weight
+from sealed.application.encoder_heads import N_LABELS, _label_value, _per_label_weight
 from sealed.application.encoder_labels import WinnabilityLabelMap
 from sealed.application.encoder_training_common import RANDOM_SEED
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
@@ -57,13 +57,13 @@ def _tokenize_corpus(
 class _WinnabilityDataset(Dataset):
     """Pre-built per-card training tuples for the multi-head + MLM encoder.
 
-    Each item is ``(input_ids[L], labels[9], weights[9], head_mask[9])``,
+    Each item is ``(input_ids[L], labels[9], weights[9], label_mask[9])``,
     assembled once in ``__init__`` from the pre-tokenized corpus and the
     winnability-label map — ``__getitem__`` is a pure index (no disk I/O, no
     re-tokenization per epoch). ``input_ids`` is unpadded;
     :func:`_pad_collate` pads each batch to its own max length.
-    ``labels`` carries the shrunk value at each head position (0.0 at
-    empty cells); ``weights`` follows FR-017a; ``head_mask`` is 1.0 at
+    ``labels`` carries the shrunk value at each label position (0.0 at
+    empty cells); ``weights`` follows FR-017a; ``label_mask`` is 1.0 at
     non-empty cells. ``lengths[i] == len(input_ids)`` for item ``i`` —
     consumed by :class:`_LengthBucketBatchSampler`.
     """
@@ -82,19 +82,19 @@ class _WinnabilityDataset(Dataset):
         for name in card_names:
             ids = tokenized_by_name[name]
             lbl = labels[name]
-            labels_v = torch.zeros(N_HEADS, dtype=torch.float32)
-            weights_v = torch.zeros(N_HEADS, dtype=torch.float32)
-            head_mask_v = torch.zeros(N_HEADS, dtype=torch.float32)
-            for h in range(N_HEADS):
+            labels_v = torch.zeros(N_LABELS, dtype=torch.float32)
+            weights_v = torch.zeros(N_LABELS, dtype=torch.float32)
+            label_mask_v = torch.zeros(N_LABELS, dtype=torch.float32)
+            for h in range(N_LABELS):
                 v = _label_value(lbl, h)
                 if v is None:
                     continue
                 labels_v[h] = float(v)
-                weights_v[h] = _per_head_weight(lbl, h, shrinkage_k)
-                head_mask_v[h] = 1.0
+                weights_v[h] = _per_label_weight(lbl, h, shrinkage_k)
+                label_mask_v[h] = 1.0
             self._items.append((
                 torch.tensor(ids, dtype=torch.long),
-                labels_v, weights_v, head_mask_v,
+                labels_v, weights_v, label_mask_v,
             ))
             self.lengths.append(len(ids))
 
@@ -112,7 +112,7 @@ class _WinnabilityDataset(Dataset):
 
 _TrainBatch = tuple[
     torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor,
-]  # (input_ids[B,T], attention_mask[B,T], labels[B,9], weights[B,9], head_mask[B,9])
+]  # (input_ids[B,T], attention_mask[B,T], labels[B,9], weights[B,9], label_mask[B,9])
 
 
 def _pad_collate(
@@ -124,7 +124,7 @@ def _pad_collate(
     ``seq_len`` and ``attention_mask`` marks the padding — so each batch
     only pays for its own longest card, not the global longest.
     """
-    ids_list, labels, weights, head_mask = zip(*items)
+    ids_list, labels, weights, label_mask = zip(*items)
     lengths = torch.tensor([t.size(0) for t in ids_list], dtype=torch.long)
     input_ids = torch.nn.utils.rnn.pad_sequence(
         list(ids_list), batch_first=True, padding_value=MtgTokenizer.PAD_ID,
@@ -138,7 +138,7 @@ def _pad_collate(
         attention_mask,
         torch.stack(labels),
         torch.stack(weights),
-        torch.stack(head_mask),
+        torch.stack(label_mask),
     )
 
 
@@ -152,7 +152,7 @@ class _LengthBucketBatchSampler(Sampler[list[int]]):
     cards of similar length batch together (≈10× fewer padded positions
     on typical batches) while the SGD still sees a fresh batch order each
     epoch. The FR-017 per-batch sum-to-1 weighting is composition-robust
-    by design, and token length doesn't correlate with the per-head
+    by design, and token length doesn't correlate with the per-label
     sample weights, so bucketing does not bias training.
     """
 
