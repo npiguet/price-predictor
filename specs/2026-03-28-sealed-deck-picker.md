@@ -699,21 +699,21 @@ forward pass.
 
 1. Generate thousands of pools
 2. For each pool, run the search-based builder (heuristic + scorer + hill-climbing) to produce the best deck found
-3. Train a one-shot model to reproduce those selections via supervised learning
+3. Train a deck picker to reproduce those selections via supervised learning
 
-The one-shot model takes all ~85 card embeddings as input, runs them through a transformer, and outputs a probability
+The deck picker takes all ~85 card embeddings as input, runs them through a transformer, and outputs a probability
 per card (include or not). Train with binary cross-entropy against the search-produced labels.
 
 ## Why Distill
 
-- The search process evaluates hundreds of candidate decks; the one-shot model amortizes this into a single pass
+- The search process evaluates hundreds of candidate decks; the deck picker amortizes this into a single pass
 - The model can generalize patterns the search finds repeatedly ("in pools with strong red and blue, build red-blue")
   as implicit rules rather than rediscovering them every time
 - It can learn from non-deck search labels (simulated annealing, beam search) that escape local optima
 
 ## Optional RL Fine-Tuning
 
-After distillation, fine-tune the one-shot model using RL with the **scorer as the reward signal**. The model proposes
+After distillation, fine-tune the deck picker using RL with the **scorer as the reward signal**. The model proposes
 a deck, the scorer evaluates it, and gradients improve the policy. This can exceed the search-produced labels if the
 model finds better solutions.
 

@@ -1,5 +1,5 @@
-"""The ``train-picker`` start: a fresh picker, a resumed run or a bootstrap
-from another picker's checkpoint, its optimizer and its reference picker.
+"""The ``train-picker`` start: a fresh picker, a resumed run or a start from a
+starting checkpoint (another picker's checkpoint), its optimizer and its reference picker.
 
 The reference picker is the ``--picker-checkpoint`` a run started from. A
 resumed run inherits that path from its checkpoint's ``train_config`` like

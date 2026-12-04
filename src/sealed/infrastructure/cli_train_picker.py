@@ -75,7 +75,7 @@ def _add_picker_start_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--picker-checkpoint", default=None,
         help=(
-            "Bootstrap a fresh run from this checkpoint's weights only; it is "
+            "The starting checkpoint of a fresh run: its weights only. It is "
             "also the KL penalty's reference picker. Architecture flags "
             "forbidden. Required when --kl-coef is non-zero. Mutually exclusive "
             "with --resume, which inherits the run's own."
@@ -99,7 +99,7 @@ _PICKER_ARCHITECTURE_FLAG_SPECS: tuple[tuple[str, str, type, str], ...] = (
 
 
 def _add_picker_architecture_flags(parser: argparse.ArgumentParser) -> None:
-    """The picker's shape, which a resumed or bootstrapped run inherits."""
+    """The picker's shape, which a resumed run or a run from a starting checkpoint inherits."""
     for flag, dest, kind, text in _PICKER_ARCHITECTURE_FLAG_SPECS:
         parser.add_argument(
             flag, type=kind, default=None, dest=dest,
@@ -243,8 +243,8 @@ def _resume_with_picker_checkpoint(args: argparse.Namespace) -> str | None:
     if args.resume is not None and args.picker_checkpoint is not None:
         return (
             "Error: --resume and --picker-checkpoint are mutually exclusive: "
-            "--resume continues an existing run; --picker-checkpoint bootstraps "
-            "a fresh run from another picker's weights."
+            "--resume continues an existing run; --picker-checkpoint starts "
+            "a fresh run from the weights of a starting checkpoint."
         )
     return None
 

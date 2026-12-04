@@ -8,15 +8,15 @@ sealed encoder and Set Transformer scorer (the production build selected in
 checkpoint `512-best_l6_h4_s4_ff2176_mlp512_lr1e-05_mwlog.pt`) and changes
 the **deck builder**. Where gen-1 through gen-4 built decks with an explicit
 per-pool search (`build-decks`: greedy + simulated annealing against the
-scorer, up to 200 swap iterations with restarts), gen-5 trains a one-shot
-learned policy — the **picker** — that ranks a whole pool in a single forward
+scorer, up to 200 swap iterations with restarts), gen-5 trains a
+learned deck picker, called the **picker**, that ranks a whole pool in a single forward
 pass and reads off a deck via a deterministic walk (spec
 [`017-one-shot-deck-picker`](../specs/017-one-shot-deck-picker/spec.md)).
 
 The framing that organizes everything below: the picker is an **amortized
 optimizer** and the SA builder is an **explicit** one. The builder refines
 per pool at inference; the picker pays that cost once at training time and
-then builds in one shot. A one-shot policy is not expected to beat an
+then builds in one shot. A deck picker is not expected to beat an
 explicit per-instance search outright — the bar is to come close while being
 far cheaper, and ideally to generalize patterns the search rediscovers from
 scratch on every pool.
@@ -154,7 +154,7 @@ This is the cheap, no-Forge-games version of the validation: the question
 "is the picker a better scorer-maximizer than greedy?" is answered directly
 by these scores, since both maximize the same scorer. At the baseline the
 answer was "close, slightly behind," which is already a strong result for a
-one-shot policy against an explicit search and motivated the improvement work
+deck picker against an explicit search and motivated the improvement work
 below. The
 remaining job for actual match-play is only to confirm the score gap reflects
 real win rate, which — per the gen-4 match-play evaluation — it reliably does

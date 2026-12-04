@@ -489,7 +489,7 @@ the ≈0.19 median gap matches what the picker showed against SA at its *initial
 training, before the (time-consuming) fine-tuning runs
 (`experiments/2026-05-22-gen5-picker-initial-training.md`). So the
 ~60–90-card-sealed → 45-card-draft distribution shift did **not** meaningfully
-degrade the picker — the gap is its intrinsic one-shot-vs-search deficit, not
+degrade the picker — the gap is its intrinsic deck-picker-vs-search deficit, not
 draft-specific — and pod-relative leave-one-out reward absorbs the roughly
 uniform component of that gap. Good enough for the first training round.
 
