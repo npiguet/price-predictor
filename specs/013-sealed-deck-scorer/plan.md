@@ -6,7 +6,7 @@
 
 ## Summary
 
-Train a Set Transformer-based deck scorer on pairwise match outcomes using Bradley-Terry loss. The scorer assigns a scalar quality score to any sealed deck (spells + non-basic lands only), enabling downstream search-based deck building. This feature extends the existing `encode-cards` command to produce 544-dimensional card vectors (512 text embedding + 32 deterministic game features), implements the scorer model and training loop, adds validation metrics, provides a Forge baseline evaluation pipeline, and supports embedding fine-tuning.
+Train a Set Transformer-based deck scorer on pairwise match outcomes using Bradley-Terry loss. The scorer assigns a deck score to any sealed deck (spells + non-basic lands only), enabling downstream search-based deck building. This feature extends the existing `encode-cards` command to produce 544-dimensional card vectors (512 text embedding + 32 deterministic game features), implements the scorer model and training loop, adds validation metrics, provides a Forge baseline evaluation pipeline, and supports embedding fine-tuning.
 
 ## Technical Context
 
@@ -69,7 +69,7 @@ src/sealed/
 ├── domain/
 │   ├── card_encoder.py              # EXISTING — extend to produce 544-dim vectors
 │   ├── deterministic_features.py    # NEW — parse 32 deterministic features from card text
-│   └── scorer_model.py              # NEW — Set Transformer scorer (nn.Module)
+│   └── deck_scorer.py              # NEW — Set Transformer scorer (nn.Module)
 ├── application/
 │   ├── encode_cards.py              # EXISTING — update skip logic for dimension check
 │   ├── train_scorer.py              # NEW — training use case (data loading, training loop, validation)
@@ -77,7 +77,7 @@ src/sealed/
 └── infrastructure/
     ├── cli.py                       # EXISTING — add train-scorer and evaluate-scorer subcommands
     ├── embedding_store.py           # EXISTING — no changes needed
-    ├── match_data_loader.py         # NEW — parse match-outcomes.txt, build PyTorch datasets
+    ├── match_outcomes_loader.py         # NEW — parse match-outcomes.txt, build PyTorch datasets
     ├── scorer_store.py              # NEW — save/load model checkpoints (.pt files)
     └── evaluation_connector.py      # NEW — launch/manage Java ValidationWorkerMain processes
 
@@ -89,13 +89,13 @@ tests/unit/sealed/
 ├── domain/
 │   ├── test_card_encoder.py               # EXISTING — extend with 544-dim tests
 │   ├── test_deterministic_features.py     # NEW — unit tests for feature parsing
-│   └── test_scorer_model.py               # NEW — forward pass, permutation invariance, masking
+│   └── test_deck_scorer.py               # NEW — forward pass, permutation invariance, masking
 ├── application/
 │   ├── test_encode_cards.py               # EXISTING — add 544-dim / skip-logic tests
 │   ├── test_train_scorer.py               # NEW — training loop, loss computation, validation
 │   └── test_evaluate_scorer.py            # NEW — deck search, result aggregation
 └── infrastructure/
-    ├── test_match_data_loader.py          # NEW — parsing, dataset construction, batching
+    ├── test_match_outcomes_loader.py          # NEW — parsing, dataset construction, batching
     ├── test_scorer_store.py               # NEW — checkpoint save/load round-trip
     └── test_evaluation_connector.py       # NEW — worker command construction
 

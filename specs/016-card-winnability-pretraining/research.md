@@ -99,9 +99,9 @@ spec mandates a different schema; their identifiers do not survive.
 
 The sibling module to mirror is `sealed/` itself:
 
-- Domain models live in `src/sealed/domain/*.py` (e.g., `scorer_model.py`, `encoder_model.py`, `card_encoder.py`).
+- Domain models live in `src/sealed/domain/*.py` (e.g., `deck_scorer.py`, `encoder_model.py`, `card_encoder.py`).
 - Use cases live in `src/sealed/application/*.py` and follow the pattern `<config dataclass> + run(config) -> result`. See `train_encoder.py:448` and `train_scorer.py` for the canonical shape (`run(config)`, `_log()` for stdout progress, custom exit-code carrying exceptions for pre-flight failures).
-- Infrastructure adapters live in `src/sealed/infrastructure/*.py` and own all I/O (`encoder_store.py`, `cards_played_reader.py`, `match_data_loader.py`).
+- Infrastructure adapters live in `src/sealed/infrastructure/*.py` and own all I/O (`encoder_store.py`, `cards_played_reader.py`, `match_outcomes_loader.py`).
 - CLI wiring lives in `src/sealed/infrastructure/cli.py`. Each subcommand has a private `_build_<name>_parser(subparsers)` and a module-level `run_<name>(args)` handler. `run_train_encoder` (line 1085) maps custom exceptions to exit codes.
 - Tests mirror the source layout under `tests/unit/sealed/{domain, application, infrastructure}/test_*.py`. Java tests live under `forge-connector/src/test/java/.../`.
 

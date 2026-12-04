@@ -2,7 +2,7 @@
 
 ## Background
 
-The **sealed deck scorer** (see `src/sealed/domain/scorer_model.py`) is a Set Transformer
+The **sealed deck scorer** (see `src/sealed/domain/deck_scorer.py`) is a Set Transformer
 that takes a 40-card deck as an unordered set of card embeddings and outputs a scalar
 "deck quality" score. It is trained pairwise on a match-outcomes file: each row is a
 Bo7 match between two decks, and the model learns to assign a higher score to the

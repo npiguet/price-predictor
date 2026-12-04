@@ -23,8 +23,8 @@ representation*, the two-headed *model*, the *training loop*, and a Java
 | Existing concept | File / symbol | Decision |
 |---|---|---|
 | `DeckPickerConfig` / `DeckPicker` (SAB trunk + per-card head + aux head, `embedding_dim`→`d_model`, optional input projection, fail-fast `d_model % n_heads`) | `sealed/domain/deck_picker.py` | **Reuse as the template** for `DraftAgentConfig` / `DraftAgentModel`. The draft model is the same SAB-trunk-over-a-card-set shape with a per-`PACK`-token policy head (identical to the picker's per-card head) plus a `CONTEXT`-token critic head. The `d_model`/`n_heads` validation and optional-input-projection logic are copied verbatim in spirit. New sibling justified: the draft model adds typed tokens, recency/context embedding tables, and a second head — too divergent to extend `DeckPicker` in place, but it follows its conventions exactly. |
-| `SAB` self-attention block | `sealed/domain/scorer_model.py:26` | **Reuse** — import `from sealed.domain.scorer_model import SAB`, exactly as `deck_picker.py:20` does. No re-implementation. |
-| `ScorerConfig` / `SetTransformerScorer` | `sealed/domain/scorer_model.py` | **Reuse as a frozen labeler** via `ScorerStore`. The draft critic is a *separate* head; it does not subclass the scorer. The scorer's `score_decks` batched-forward helper (`evaluate_scorer.py:45`) is reused to label decks. |
+| `SAB` self-attention block | `sealed/domain/deck_scorer.py:26` | **Reuse** — import `from sealed.domain.deck_scorer import SAB`, exactly as `deck_picker.py:20` does. No re-implementation. |
+| `ScorerConfig` / `DeckScorer` | `sealed/domain/deck_scorer.py` | **Reuse as a frozen labeler** via `ScorerStore`. The draft critic is a *separate* head; it does not subclass the scorer. The scorer's `score_decks` batched-forward helper (`evaluate_scorer.py:45`) is reused to label decks. |
 | Deck "score" / pod-relative reward | `match_outcomes`, scorer outputs | **Extend** — the scorer's scalar is the per-seat `deck_score`; the new *pod-relative reward* (leave-one-out mean subtraction) is computed at load time in the trainer, not stored. New concept, but a thin derived value, not a parallel entity. |
 | "pool" / drafted pool | sealed pools (`pool_file_reader.py`, `parse_pools`) | **Distinguish** — a sealed *pool* is 6 boosters' worth of cards in one file line; a draft *seat pool* is the 45 cards one seat drafted, reconstructed from the booster transcript. Same builder code path (`load_pool_embeddings` + picker/greedy) consumes both. Kept as distinct record shapes (sealed `pools.txt` vs draft `drafts.jsonl`) because their provenance and geometry differ. |
 
@@ -57,7 +57,7 @@ The feature mirrors **`sealed`** in every structural respect:
   one-way `sealed → price_predictor` rule documented in CLAUDE.md.
 - **Domain purity**: model/state/geometry in `draft/domain` (no torch-free
   rule — `sealed/domain` already imports torch, so the draft model lives in
-  `domain` like `deck_picker.py`/`scorer_model.py`); supervisor, worker
+  `domain` like `deck_picker.py`/`deck_scorer.py`); supervisor, worker
   connector, stores, CLI in `application`/`infrastructure`.
 - **Java worker**: `DraftWorkerMain` joins the existing
   `forge-connector` main classes (`PoolMain`, `MatchWorkerMain`,

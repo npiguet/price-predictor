@@ -44,7 +44,7 @@ repeated here.
 Given the current-round checkpoint and a small batch of self-play drafts that this
 checkpoint generated in sample mode, the system applies one pass of a critic-free
 GRPO policy-gradient update — advantage-weighted policy gradient only, each learner
-seat's advantage being its pod-relative leave-one-out deck-quality score
+seat's advantage being its pod-relative leave-one-out deck score
 standardised over the batch — and produces the next checkpoint, logging per-round
 exploration and movement diagnostics.
 
@@ -89,7 +89,7 @@ rounds.
 **Acceptance Scenarios**:
 
 1. **Given** the current checkpoint and a fixed generation mix (gen-3 learner seats + a frozen gen-1 anchor + a Forge/random-bot field), **When** the loop runs a round, **Then** it generates a fresh small batch in sample mode with the *current* policy piloting the learner seats, applies exactly one pass over it (US1), and drafts the next round with the updated policy — driving a single resident Forge worker (started once, kept alive across rounds) and never re-showing a batch.
-2. **Given** an accumulating self-play corpus, **When** the operator reads progress, **Then** they obtain the per-agent mean deck-quality score over a recent window and compute the **anchor margin** = mean(gen-3 seats) − mean(frozen gen-1 seats).
+2. **Given** an accumulating self-play corpus, **When** the operator reads progress, **Then** they obtain the per-agent mean deck score over a recent window and compute the **anchor margin** = mean(gen-3 seats) − mean(frozen gen-1 seats).
 3. **Given** the loop's per-round diagnostics, **When** exploration decays (perplexity / off-argmax rate drifting below the target band at fixed `T`), **Then** it is visible in the logs so the operator can raise `T`.
 4. **Given** the run, **When** it proceeds, **Then** the reference anchor in the mix stays fixed for the whole run (never swapped to a later generation or to "previous round").
 5. **Given** the loop running in one process, **When** it advances from one round to the next, **Then** the optimiser state and learning-rate schedule continue in-process across rounds (a single warmup at the start, then constant) rather than resetting each round; periodic checkpoints are written only for snapshotting/recovery, not to carry per-round training state.
@@ -109,7 +109,7 @@ code (reuses the gen-2 yardstick).
 
 **Independent Test**: Take a gen-3 candidate and its base, run the greedy fixed-mix
 generation pass followed by the per-agent analysis, and confirm the report gives a
-per-agent mean deck-quality score on one shared absolute scale.
+per-agent mean deck score on one shared absolute scale.
 
 **Acceptance Scenarios**:
 
@@ -150,7 +150,7 @@ per-agent mean deck-quality score on one shared absolute scale.
 **Online GRPO update contract**
 
 - **FR-007**: For each learner seat and pick, the system MUST reconstruct the typed-token state exactly as the gen-1 loader builds it for that `(seat, pack, pick)`, and the action MUST be the card recorded as taken at that pick.
-- **FR-008**: The reward for a learner seat MUST be its pod-relative leave-one-out deck-quality score, where a seat's score is the training scorer's `deck_score` on that seat's built deck (FR-005): the seat's score minus the mean score of the other non-failed seats in its pod. The reward is terminal (γ=1); the same scalar applies to all of that seat's picks.
+- **FR-008**: The reward for a learner seat MUST be its pod-relative leave-one-out deck score, where a seat's score is the training scorer's `deck_score` on that seat's built deck (FR-005): the seat's score minus the mean score of the other non-failed seats in its pod. The reward is terminal (γ=1); the same scalar applies to all of that seat's picks.
 - **FR-009**: The advantage MUST be the batch-standardised pod-relative reward — the round's learner-seat rewards centred and scaled to unit variance over the round — with no learned critic and no GAE.
 - **FR-010**: The training loss MUST be the single term `−A·logπ_T(a|s)` averaged over learner-seat picks, where `logπ_T` is the trained policy's temperature-`T` log-probability of the taken action. No critic/value term, GAE, KL anchor, or entropy bonus is present.
 - **FR-011**: Each round MUST take exactly one pass over its fresh batch; no batch is ever reused across rounds.
@@ -194,7 +194,7 @@ diagnostics MUST at minimum cover four axes each round: **reward signal**,
 
 **Cross-generation evaluation & promotion** *(the gen-2 yardstick reused — no new code)*
 
-- **FR-030**: Comparing generations MUST be done as in gen-2: a single greedy (deterministic) self-play data-generation pass using the existing command, with one fixed agent mix holding every generation being compared (the candidate, its base, Forge, and the random-bot minority), each randomly co-seated into shared pods over a large pod count; the metric is the per-agent mean deck-quality score on the training scorer's raw absolute scale, read from the existing per-agent deck-composition analysis. Promotion is a manual operator judgment; the system does not auto-promote.
+- **FR-030**: Comparing generations MUST be done as in gen-2: a single greedy (deterministic) self-play data-generation pass using the existing command, with one fixed agent mix holding every generation being compared (the candidate, its base, Forge, and the random-bot minority), each randomly co-seated into shared pods over a large pod count; the metric is the per-agent mean deck score on the training scorer's raw absolute scale, read from the existing per-agent deck-composition analysis. Promotion is a manual operator judgment; the system does not auto-promote.
 
 **Run termination & determinism**
 
@@ -223,7 +223,7 @@ current policy by roughly half that span.
 - **Frozen anchor seat**: a fixed-strength reference seat (frozen gen-1, plus the Forge bots) held in the generation mix; supplies opponents and the anchor-margin baseline. Never enters the gradient and never changes generation during a run.
 - **Per-pick training quantity**: for each learner pick — state, action (taken card), temperature-`T` policy log-prob, and the seat's shared batch-standardised advantage.
 - **Anchor margin**: mean deck-quality of gen-3 seats minus mean deck-quality of the frozen reference seats over a recent window.
-- **Cross-generation yardstick run**: the gen-2 greedy fixed-mix, randomly co-seated evaluation producing each agent's mean deck-quality score for the promotion decision.
+- **Cross-generation yardstick run**: the gen-2 greedy fixed-mix, randomly co-seated evaluation producing each agent's mean deck score for the promotion decision.
 
 ## Success Criteria *(mandatory)*
 
@@ -236,8 +236,8 @@ run-to-run noise band SC-001 compares against is the one the yardstick itself
 measures (a repeat of the same fixed-mix run). The remaining criteria are
 verifiable from the build.
 
-- **SC-001**: On the cross-generation yardstick, a promoted gen-3 candidate achieves a higher mean deck-quality score than its base generation by more than the measured run-to-run noise band.
-- **SC-002**: On the same yardstick, the promoted generation's mean deck-quality score also exceeds Forge's (gen-0).
+- **SC-001**: On the cross-generation yardstick, a promoted gen-3 candidate achieves a higher mean deck score than its base generation by more than the measured run-to-run noise band.
+- **SC-002**: On the same yardstick, the promoted generation's mean deck score also exceeds Forge's (gen-0).
 - **SC-003**: Every round that takes an optimizer step emits to stdout a reward-signal line (reward mean/std + advantage spread and near-zero fraction), an exploration line (entropy / perplexity / off-argmax rate), a movement line (mean logπ, policy-loss term, gradient norm, KL-to-previous-round), a live anchor-margin line (margin + raw component means + window size), and a consolidated round-summary line — so the four diagnostic axes are all present in the log for every such round. A degenerate round (FR-023) emits its round-summary line marked as skipped-with-no-signal, carrying the anchor margin, in place of the four detail lines — so no round is ever silent.
 - **SC-004**: From the stdout log alone (no external tool, no checkpoint load, no training pause) an operator can distinguish, per round: (a) healthy progress — anchor margin rising; (b) no progress — anchor margin flat and/or advantages collapsing toward zero; and (c) collapse — perplexity → 1 / off-argmax → 0 / entropy → 0. In particular a policy collapse cannot occur silently.
 - **SC-005**: The live anchor margin logged each round tracks the direction of the eventual greedy yardstick (sample-mode and argmax deck-quality move together), so the in-loop signal is a valid stand-in for the external check between yardsticks.
@@ -249,11 +249,11 @@ verifiable from the build.
 
 ## Assumptions
 
-- **Reward unit**: the pod-relative leave-one-out deck-quality score (the training scorer scalar) is both the reward and the promotion metric, unchanged from gen-2.
+- **Reward unit**: the pod-relative leave-one-out deck score (the training scorer scalar) is both the reward and the promotion metric, unchanged from gen-2.
 - **Advantage baseline is the group mean, not a critic**: the pod-relative leave-one-out reward is the RLOO/group baseline; batch standardisation is a variance-reducing rescale on top, not a second learned baseline.
 - **On-policy by construction**: each round generates fresh from the current checkpoint and immediately trains it, so the corpus is on-policy without provenance bookkeeping. No corpus schema change and no behaviour-anomaly reject.
 - **Exploration comes only from `T`**: sample-mode generation at temperature `T` is the sole exploration lever; no entropy bonus (a small fixed one may be reconsidered later if entropy crashes, never a decaying schedule).
-- **Anchor margin is computed live in-loop and also recomputable externally**: the loop computes and prints the sliding-window anchor margin each round (FR-017) from the deck-quality scores it already has; the same figure is recomputable post-hoc by running the existing per-agent deck-composition analysis over the accumulated corpus. The in-loop read adds only arithmetic over scores already in hand — no new analysis engine.
+- **Anchor margin is computed live in-loop and also recomputable externally**: the loop computes and prints the sliding-window anchor margin each round (FR-017) from the deck scores it already has; the same figure is recomputable post-hoc by running the existing per-agent deck-composition analysis over the accumulated corpus. The in-loop read adds only arithmetic over scores already in hand — no new analysis engine.
 - **Unchanged components**: model architecture, typed-token state, recency scheme, embedding cache, and corpus schema are reused from gen-1 / gen-2 / live-play. The live-play generation *mechanism* is reused (sample mode for rounds, greedy for the yardstick); the only change is worker lifetime — the online loop keeps a single Forge worker resident across rounds (FR-005), while the greedy yardstick still uses the one-shot command.
 - **Single worker suffices**: draft generation plays no games, so one resident Forge worker keeps up with the ~10-draft rounds; parallel workers (Forge's answer to slow game-playing) are unnecessary here.
 - **Phase A only**: the encoder is frozen; no joint encoder fine-tuning and no picker/scorer changes.
@@ -264,7 +264,7 @@ verifiable from the build.
 
 - The offline gen-1 draft agent (two-headed policy + critic) and its checkpoint format; optionally a gen-2 checkpoint as an alternate base.
 - The live-play self-play data generation that lets a trained agent pilot live seats and emit the corpus (typed-token state reconstruction + online state tracker), reused unchanged for both the sample-mode rounds and the greedy yardstick.
-- The frozen deck scorer that produces each seat's deck-quality score (the reward source), plus the deck builder (greedy SA builder or picker) that turns each drafted pool into the deck the scorer scores — both reused from the sealed pipeline as live-play generation already does.
+- The frozen deck scorer that produces each seat's deck score (the reward source), plus the deck builder (greedy SA builder or picker) that turns each drafted pool into the deck the scorer scores — both reused from the sealed pipeline as live-play generation already does.
 - The existing per-agent deck-composition analysis tooling (for the live anchor margin and the yardstick).
 
 ## Out of Scope
@@ -274,6 +274,6 @@ verifiable from the build.
 - Any corpus schema change or stored corpus-checkpoint provenance.
 - In-draft live use of a critic to pick (the policy alone picks during rollouts; there is no critic in the gen-3 loss).
 - PPO/clipped-ratio and vine/pack-2-forking advantage estimation.
-- The Bradley-Terry "beat the pod" objective — the reward stays the pod-relative deck-quality score.
+- The Bradley-Terry "beat the pod" objective — the reward stays the pod-relative deck score.
 - Joint encoder fine-tuning, picker/scorer changes.
 - Shipping the agent into the Forge client (a separate deployment concern).

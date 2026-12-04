@@ -11,8 +11,8 @@
 |---|---|---|---|
 | `DeckSearch` | `src/sealed/domain/deck_search.py:15` | **Reuse** | Already builds 23-card nonland decks from pools using scorer. `build-decks` will call this directly. |
 | `compute_basic_lands()` | `src/sealed/domain/manabase.py:20` | **Reuse** | Deterministic land assignment from nonland card texts. Already used in `evaluate_scorer._build_a_decks()`. |
-| `SetTransformerScorer` | `src/sealed/domain/scorer_model.py:66` | **Reuse** | The scorer model. `build-decks` loads a checkpoint and feeds it to `DeckSearch`. |
-| `ScorerConfig` | `src/sealed/domain/scorer_model.py:13` | **Reuse** | Immutable config dataclass stored in checkpoints. |
+| `DeckScorer` | `src/sealed/domain/deck_scorer.py:66` | **Reuse** | The scorer model. `build-decks` loads a checkpoint and feeds it to `DeckSearch`. |
+| `ScorerConfig` | `src/sealed/domain/deck_scorer.py:13` | **Reuse** | Immutable config dataclass stored in checkpoints. |
 | `ConvertedCardLocator` | `src/sealed/infrastructure/converted_card_locator.py:27` | **Reuse** | Card name → embedding/text file lookup with sanitization. Already used in evaluate_scorer. |
 | `LoadedScorerCheckpoint` | `src/sealed/infrastructure/scorer_store.py:19` | **Reuse** | Typed checkpoint record. `ScorerStore.load_checkpoint()` returns this. |
 | `PoolConnector` | `src/sealed/infrastructure/pool_connector.py:10` | **Extend** | Needs to support omitting `--set` so Java can do random set selection. |
@@ -79,7 +79,7 @@ No parallel concepts introduced. All new functionality extends or composes exist
 
 | Sub-problem | Instance 1 | Instance 2 | Action |
 |---|---|---|---|
-| Pool parsing | `evaluate_scorer._parse_pools()` (line 182) — `Card1\|Card2\|...` per line | `match_data_loader.parse_match_outcome()` (line 102) — semicolons between fields, pipes within | **Not a third instance**. The new `build-decks` will parse the new `SET_CODE;Card1\|Card2\|...` format. `_parse_pools()` must be updated to handle the set code prefix, but no new parser is needed — it's the same function, extended. |
+| Pool parsing | `evaluate_scorer._parse_pools()` (line 182) — `Card1\|Card2\|...` per line | `match_outcomes_loader.parse_match_outcome()` (line 102) — semicolons between fields, pipes within | **Not a third instance**. The new `build-decks` will parse the new `SET_CODE;Card1\|Card2\|...` format. `_parse_pools()` must be updated to handle the set code prefix, but no new parser is needed — it's the same function, extended. |
 | Random set selection | `MatchGenerator.java:75` — Java-side, picks from `eligibleSets` | `PoolMain.java` — currently no random selection | Feature 014 adds random selection to `PoolMain.java`, drawing from `BoosterTemplates.eligibleSealedSets()`: one set per pool by default, one set for every pool under `--one-random-set` (what evaluate-scorer asks for). Every random set is drawn in Java, from the one sealed-legal set rule. |
 | Deck building from pools | `_build_a_decks()` in `evaluate_scorer.py:191` | (none) | Feature 014 adds a second call site in `BuildDecksUseCase`. This is the first duplication — extract shared logic if a third appears. For now, the new use case can call the same helper or inline the same pattern. |
 

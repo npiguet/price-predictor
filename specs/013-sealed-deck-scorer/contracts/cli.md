@@ -23,7 +23,7 @@ python -m sealed encode-cards [OPTIONS]
 
 ## train-scorer (NEW)
 
-Train the deck scorer model on match outcome data.
+Train the deck scorer model on the match-outcomes corpus.
 
 ```
 python -m sealed train-scorer [OPTIONS]

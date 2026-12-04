@@ -159,7 +159,7 @@ Mirrors `DeckPickerConfig` (`sealed/domain/deck_picker.py`).
 | Component | Shape / rule |
 |---|---|
 | input projection | `Identity` by default, else `Linear(concat_width, d_model)` (FR-025). |
-| trunk | `n_layers` × `SAB` (imported from `scorer_model`), all-tokens-attend-all (FR-024). |
+| trunk | `n_layers` × `SAB` (imported from `deck_scorer`), all-tokens-attend-all (FR-024). |
 | policy head | shared `Linear(d_model, 1)` over each `PACK` token → masked softmax over PACK only; `argmax` at inference (FR-027). |
 | critic head | `Linear(d_model, 1)` over the `CONTEXT` token → scalar pod-relative reward (FR-028). |
 | embedding tables | `packs_ago`, `pick_ago`, `pack_number`, `pick_number` (learned). Type is a one-hot, **not** a learned table (FR-040). |

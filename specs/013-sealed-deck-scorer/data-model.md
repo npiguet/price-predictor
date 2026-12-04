@@ -72,7 +72,7 @@ A single training sample derived from one MatchOutcome.
 
 **Batching**: Winner and loser decks are batched separately. Within each batch, shorter decks are padded to the longest deck in that batch. A boolean mask of shape `(batch, max_cards)` marks real cards as `True` (attend) and padding as `False` (ignore). Note: PyTorch's `nn.MultiheadAttention` `key_padding_mask` uses the **inverted** convention (`True` = ignore), so the mask must be inverted (`~mask`) before passing to the attention layer.
 
-### SetTransformerScorer (nn.Module)
+### DeckScorer (nn.Module)
 
 The core model.
 
@@ -128,7 +128,7 @@ MatchOutcome ──reads──→ match-outcomes.txt (feature 012 output)
     │
     └──produces──→ TrainingExample (winner_cards, loser_cards)
                        │
-                       └──trains──→ SetTransformerScorer
+                       └──trains──→ DeckScorer
                                         │
                                         ├──saves──→ ScorerCheckpoint (latest.pt, best.pt)
                                         │

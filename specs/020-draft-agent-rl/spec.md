@@ -47,11 +47,11 @@ An operator has a candidate checkpoint from User Story 1 and wants to know wheth
 
 **Why this priority**: Without an apples-to-apples yardstick, an operator cannot tell improvement from noise, and promotion would be guesswork. It depends on US1 producing a candidate but is independently demonstrable on any two checkpoints, and it ships as an operator convention over commands that already exist.
 
-**Independent Test**: Take any two checkpoints (e.g. gen-1 and a candidate), run the greedy fixed-mix data-generation pass followed by the per-agent analysis, and confirm the report gives a per-agent mean deck-quality score on one shared absolute scale, plus a clear "beats / does not beat beyond noise" verdict for the candidate vs the champion.
+**Independent Test**: Take any two checkpoints (e.g. gen-1 and a candidate), run the greedy fixed-mix data-generation pass followed by the per-agent analysis, and confirm the report gives a per-agent mean deck score on one shared absolute scale, plus a clear "beats / does not beat beyond noise" verdict for the candidate vs the champion.
 
 **Acceptance Scenarios**:
 
-1. **Given** a candidate, the champion, Forge, and a random-bot minority in one fixed agent mix, **When** the operator runs the data generator in greedy mode and the per-agent analysis, **Then** every agent is randomly co-seated across a large pod count (so each faces the same opponent distribution and the opponent-strength confound cancels) and the report shows each agent's raw mean deck-quality score on the same absolute scale.
+1. **Given** a candidate, the champion, Forge, and a random-bot minority in one fixed agent mix, **When** the operator runs the data generator in greedy mode and the per-agent analysis, **Then** every agent is randomly co-seated across a large pod count (so each faces the same opponent distribution and the opponent-strength confound cancels) and the report shows each agent's raw mean deck score on the same absolute scale.
 2. **Given** the yardstick report, **When** the operator inspects the per-agent means, **Then** they make a manual promotion judgment (the system does not auto-promote) — keeping the candidate as the new champion only if its edge over the incumbent looks convincing against run-to-run noise.
 3. **Given** the evaluation procedure, **When** it is run, **Then** it uses only the existing data-generation and deck-composition-analysis commands (it introduces no new evaluation engine).
 
@@ -101,7 +101,7 @@ An operator wants to advance the agent one generation end to end: freeze the ref
 - **FR-007**: For each learner seat and pick, the system MUST reconstruct the typed-token state exactly as the gen-1 loader builds it for that `(seat, pack, pick)`.
 - **FR-008**: The action for each pick MUST be the card recorded as taken at that pick.
 - **FR-009**: The system MUST recompute, from the reference checkpoint at the corpus's rollout pick-mode/temperature, the behaviour distribution for the recorded picks. It MUST surface a warning summarizing anomalous picks (e.g. near-zero probability of the recorded action — a possible wrong-checkpoint/wrong-temperature pairing) but MUST proceed to train regardless (no hard reject). On-policy correctness is the operator's responsibility (pairing the matching checkpoint, corpus, and temperature). The recomputed behaviour log-prob is used only for this warning, not as a gradient input.
-- **FR-010**: The reward for a learner seat MUST be its pod-relative leave-one-out deck-quality score: the seat's score minus the mean score of the other non-failed seats in its pod (the same terminal reward the gen-1 critic regressed). The draft reward is terminal.
+- **FR-010**: The reward for a learner seat MUST be its pod-relative leave-one-out deck score: the seat's score minus the mean score of the other non-failed seats in its pod (the same terminal reward the gen-1 critic regressed). The draft reward is terminal.
 - **FR-011**: The system MUST compute a GAE(λ) advantage and a discounted-to-terminal return per learner pick from the critic value and the terminal reward, with λ operator-configurable.
 - **FR-012**: The training loss MUST be the sum of: an advantage-weighted policy-gradient term (using the trained policy's log-prob of the taken action, over the on-policy corpus only), a critic regression term toward the return, an entropy bonus, and a KL-divergence anchor to the reference policy.
 - **FR-013**: The policy-gradient term MUST draw only from the on-policy corpus; the critic regression term MAY additionally draw from the off-policy critic-only corpora.
@@ -127,7 +127,7 @@ An operator wants to advance the agent one generation end to end: freeze the ref
 
 - **FR-022**: Comparing generations MUST be done as a single self-play data-generation pass, run in greedy (deterministic, no added sampling temperature) mode using the existing data-generation command, with one fixed agent mix holding every generation being compared (the candidate, the prior champion, Forge, and the random-bot minority), each randomly co-seated into shared pods over a large pod count.
 - **FR-023**: The fixed-mix single shared run with randomized co-seating is the load-bearing property: every compared agent MUST face the same opponent distribution (so the opponent-strength confound cancels in the difference). Comparing each generation over its own training corpus MUST NOT be used.
-- **FR-024**: The evaluation metric MUST be the per-agent mean deck-quality score on the training scorer's raw absolute scale, obtained by running the existing deck-composition analysis command once per agent label over the single yardstick corpus.
+- **FR-024**: The evaluation metric MUST be the per-agent mean deck score on the training scorer's raw absolute scale, obtained by running the existing deck-composition analysis command once per agent label over the single yardstick corpus.
 - **FR-025**: Promotion is a **manual operator judgment**, not a codified rule the system enforces. The procedure's job is to surface the comparison (the per-agent mean `deck_score` on a shared scale from one fixed-mix run); the operator decides whether the candidate's edge over the champion is convincing enough — typically by eyeballing it against the run-to-run noise — and which checkpoint becomes the next champion. The system does not auto-promote.
 - **FR-026**: Descriptive cross-generation composition (creature count, colour balance, curve) MUST be inspectable with the same existing deck-composition analysis command (descriptive only, not a promotion gate).
 
@@ -140,19 +140,19 @@ An operator wants to advance the agent one generation end to end: freeze the ref
 ### Key Entities *(include if data involved)*
 
 - **Reference checkpoint (πₖ)**: the frozen agent (gen-1 or current champion) that warm-starts the candidate, anchors the KL penalty, and must have generated the on-policy corpus. Carries policy + critic + recency/context tables, config, and (for RL-produced ones) generation index, reference identity, and RL hyper-parameters.
-- **On-policy self-play corpus**: a per-cycle file of draft records generated by πₖ piloting one or more learner seats against Forge and a random-bot minority, with exploration sampling. Each record reconstructs every seat's full pick sequence, the piloting agent per seat, and each seat's built deck and deck-quality score. The sole source of the policy gradient.
+- **On-policy self-play corpus**: a per-cycle file of draft records generated by πₖ piloting one or more learner seats against Forge and a random-bot minority, with exploration sampling. Each record reconstructs every seat's full pick sequence, the piloting agent per seat, and each seat's built deck and deck score. The sole source of the policy gradient.
 - **Critic-only (off-policy) corpus**: an earlier-generation corpus supplied for value-regression coverage; never enters the policy gradient.
 - **Learner seat**: a seat whose mix label is in the learner whitelist — the generation being trained. Its picks and pod-relative reward drive the policy and critic updates.
 - **Per-pick training quantity**: for each learner pick — state, action, recomputed behaviour distribution (anomaly-warning only, not a gradient input), current critic value, terminal pod-relative reward, GAE advantage, and return.
 - **Candidate checkpoint (πₖ₊₁)**: the trainer's output — the next generation, evaluated against the champion before promotion.
-- **Cross-generation yardstick run**: a single fixed-mix, randomly co-seated evaluation producing each agent's mean deck-quality score for the promotion decision.
+- **Cross-generation yardstick run**: a single fixed-mix, randomly co-seated evaluation producing each agent's mean deck score for the promotion decision.
 
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 
-- **SC-001**: On the cross-generation yardstick, a trained gen-2 candidate achieves a higher mean deck-quality score than gen-1 by more than the measured run-to-run noise band.
-- **SC-002**: On the same yardstick, the promoted generation's mean deck-quality score also exceeds Forge's (gen-0).
+- **SC-001**: On the cross-generation yardstick, a trained gen-2 candidate achieves a higher mean deck score than gen-1 by more than the measured run-to-run noise band.
+- **SC-002**: On the same yardstick, the promoted generation's mean deck score also exceeds Forge's (gen-0).
 - **SC-003**: 100% of runs with an invalid startup configuration (missing/architecture-mismatched checkpoint, empty learner whitelist, or a missing/non-positive rollout temperature) fail fast before any training step, with a clear message.
 - **SC-004**: For every run, the trainer reports a summary of behaviour-distribution anomalies (count/fraction of learner picks the reference checkpoint assigns implausibly low probability), so the operator can spot a wrong corpus/checkpoint/temperature pairing; training proceeds regardless.
 - **SC-005**: Learner seats with failed builds are excluded from reward, pod mean, and gradient in 100% of cases, and their presence never aborts an otherwise valid run.
@@ -161,7 +161,7 @@ An operator wants to advance the agent one generation end to end: freeze the ref
 
 ## Assumptions
 
-- **Reward unit**: the established pod-relative leave-one-out **deck-quality score** (the training scorer scalar the gen-1 critic regressed) is the reward and the promotion metric. The Bradley-Terry temperature fit and the "beat the whole pod" product objective are explicitly out of scope; the reward stays the gen-1 pod-relative **mean** form.
+- **Reward unit**: the established pod-relative leave-one-out **deck score** (the training scorer scalar the gen-1 critic regressed) is the reward and the promotion metric. The Bradley-Terry temperature fit and the "beat the whole pod" product objective are explicitly out of scope; the reward stays the gen-1 pod-relative **mean** form.
 - **On-policy estimator**: gen-2 uses REINFORCE with a GAE baseline. PPO (clipped-ratio, multi-epoch corpus reuse) and vine/pack-2-forking advantage estimation are deferred to later generations.
 - **Provenance mechanism**: pairing a corpus to its generating checkpoint is handled by **operator convention** (corpus filename + per-run id) — no provenance field is added to the corpus and the trainer performs no hard provenance check. Its only safeguard is the FR-009 behaviour-anomaly warning. (Clarified 2026-06-13.)
 - **Unchanged components**: the model architecture, typed-token state representation, recency scheme, embedding cache, and corpus schema (no change at all) are reused from gen-1 / live-play. The live-play rollout command is reused as-is.
@@ -174,7 +174,7 @@ An operator wants to advance the agent one generation end to end: freeze the ref
 
 - The offline gen-1 draft agent (two-headed policy + critic) and its checkpoint format.
 - The live-play self-play data generation that lets a trained agent pilot live seats and emit the corpus (including the typed-token state reconstruction and the online state tracker used to rebuild any `(seat, pack, pick)` state).
-- The frozen deck scorer that produces each seat's deck-quality score (the reward source).
+- The frozen deck scorer that produces each seat's deck score (the reward source).
 - The existing deck-composition analysis tooling (descriptive cross-generation inspection).
 
 ## Out of Scope

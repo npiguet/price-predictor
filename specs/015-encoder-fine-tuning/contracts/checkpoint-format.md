@@ -15,7 +15,7 @@ keys:
 
 | Key | Type | Phase A | Phase B | Source |
 |---|---|---|---|---|
-| `model_state_dict` | `dict[str, Tensor]` | required | required | Scorer (`SetTransformerScorer`). |
+| `model_state_dict` | `dict[str, Tensor]` | required | required | Scorer (`DeckScorer`). |
 | `optimizer_state_dict` | `dict` | required | required | `AdamW`. Phase A: single param group. Phase B: two groups (scorer, encoder). |
 | `epoch` | `int` | required | required | Last completed epoch (0-indexed in `start_epoch + epoch_idx`). |
 | `best_val_accuracy` | `float` | required | required | Peak validation accuracy seen so far. |

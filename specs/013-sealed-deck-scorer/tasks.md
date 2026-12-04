@@ -65,17 +65,17 @@
 
 > **NOTE: Write these tests FIRST, ensure they FAIL before implementation**
 
-- [X] T008 [P] [US2] Write unit tests for Set Transformer scorer model in tests/unit/sealed/domain/test_scorer_model.py — cover: forward pass with synthetic data produces scalar output, permutation invariance (same cards in different order produce identical score), padding mask prevents padded cards from influencing score, normalization buffers (feat_mean/feat_std) transform indices 512-543 correctly, shared weights (same model instance scores both decks)
-- [X] T009 [P] [US2] Write unit tests for match data loader in tests/unit/sealed/infrastructure/test_match_data_loader.py — cover: parse match-outcomes.txt format (`deckA_card1|...|card40;deckB_card1|...|card40;winsA;winsB`), identify winner (deck with 2 wins), filter basic lands from deck card lists, look up 544-dim embeddings per card, build PyTorch dataset, variable-length collate function with padding and boolean masks, error on missing card embedding
+- [X] T008 [P] [US2] Write unit tests for Set Transformer scorer model in tests/unit/sealed/domain/test_deck_scorer.py — cover: forward pass with synthetic data produces scalar output, permutation invariance (same cards in different order produce identical score), padding mask prevents padded cards from influencing score, normalization buffers (feat_mean/feat_std) transform indices 512-543 correctly, shared weights (same model instance scores both decks)
+- [X] T009 [P] [US2] Write unit tests for match data loader in tests/unit/sealed/infrastructure/test_match_outcomes_loader.py — cover: parse match-outcomes.txt format (`deckA_card1|...|card40;deckB_card1|...|card40;winsA;winsB`), identify winner (deck with 2 wins), filter basic lands from deck card lists, look up 544-dim embeddings per card, build PyTorch dataset, variable-length collate function with padding and boolean masks, error on missing card embedding
 - [X] T010 [P] [US2] Write unit tests for scorer checkpoint save/load round-trip in tests/unit/sealed/infrastructure/test_scorer_store.py — cover: save checkpoint dict (model_state_dict, optimizer_state_dict, epoch, best_val_loss, config), load checkpoint and verify all fields match, feat_mean/feat_std buffers survive round-trip, latest.pt vs best.pt file naming
 - [X] T011 [P] [US2] Write unit tests for training use case in tests/unit/sealed/application/test_train_scorer.py — cover: normalization stats computed from training corpus (mean and std of deterministic features), Bradley-Terry loss computation (BCE on score difference with target=1), training step reduces loss on synthetic data, validation split by match (80/20, all games from a match in same split), best checkpoint saved only when validation loss improves, latest checkpoint saved every validation interval
 
 ### Implementation for User Story 2
 
-- [X] T012 [P] [US2] Implement Set Transformer scorer model in src/sealed/domain/scorer_model.py — SAB blocks (nn.MultiheadAttention + feedforward + LayerNorm), PMA pooling with learned seed vectors, scoring MLP (Linear→ReLU→Linear→ReLU→Linear→scalar), register_buffer for feat_mean and feat_std, normalize indices 512-543 in forward pass; use config from CLI contract (n_layers, n_heads, n_seeds, d_ff, mlp_hidden, d_model=544)
-- [X] T013 [P] [US2] Implement match data loader in src/sealed/infrastructure/match_data_loader.py — parse match-outcomes.txt line by line, identify winner/loser from win counts, load card embeddings from .npz files in cards-path, filter out basic land cards, build TrainingExample (winner_cards tensor, loser_cards tensor), implement collate_fn for variable-length batching with padding and boolean masks, raise clear error for missing card embeddings
+- [X] T012 [P] [US2] Implement Set Transformer scorer model in src/sealed/domain/deck_scorer.py — SAB blocks (nn.MultiheadAttention + feedforward + LayerNorm), PMA pooling with learned seed vectors, scoring MLP (Linear→ReLU→Linear→ReLU→Linear→scalar), register_buffer for feat_mean and feat_std, normalize indices 512-543 in forward pass; use config from CLI contract (n_layers, n_heads, n_seeds, d_ff, mlp_hidden, d_model=544)
+- [X] T013 [P] [US2] Implement match data loader in src/sealed/infrastructure/match_outcomes_loader.py — parse match-outcomes.txt line by line, identify winner/loser from win counts, load card embeddings from .npz files in cards-path, filter out basic land cards, build TrainingExample (winner_cards tensor, loser_cards tensor), implement collate_fn for variable-length batching with padding and boolean masks, raise clear error for missing card embeddings
 - [X] T014 [P] [US2] Implement scorer checkpoint store in src/sealed/infrastructure/scorer_store.py — save_checkpoint(model, optimizer, epoch, best_val_loss, config, path) using torch.save, load_checkpoint(path) returning dict with all fields, handle latest.pt and best.pt file naming
-- [X] T015 [US2] Implement training use case in src/sealed/application/train_scorer.py — load match outcomes and card embeddings via match_data_loader, split 80/20 by match into train/validation sets, compute per-feature mean/std for indices 512-543 across training set, set normalization buffers on model, training loop: score both decks with shared model, compute Bradley-Terry loss (BCE with logits on score_winner - score_loser), backprop and step, validate every val_interval epochs computing validation loss, save latest.pt after each validation and best.pt when validation loss improves via scorer_store
+- [X] T015 [US2] Implement training use case in src/sealed/application/train_scorer.py — load match outcomes and card embeddings via match_outcomes_loader, split 80/20 by match into train/validation sets, compute per-feature mean/std for indices 512-543 across training set, set normalization buffers on model, training loop: score both decks with shared model, compute Bradley-Terry loss (BCE with logits on score_winner - score_loser), backprop and step, validate every val_interval epochs computing validation loss, save latest.pt after each validation and best.pt when validation loss improves via scorer_store
 - [X] T016 [US2] Add train-scorer CLI subcommand in src/sealed/infrastructure/cli.py — wire all options from CLI contract (--outcomes-path, --cards-path, --checkpoint-dir, --resume, --epochs, --batch-size, --lr, --n-layers, --n-heads, --n-seeds, --d-ff, --mlp-hidden, --val-interval), delegate to train_scorer use case
 
 **Checkpoint**: Scorer trains on match data, saves checkpoints, validation loss drives best-checkpoint selection. US2 is independently testable.
@@ -217,14 +217,14 @@ Note: US4 and US5 can run in parallel after US2 completes. US3 is a prerequisite
 
 ```bash
 # Launch all US2 tests in parallel (4 different test files):
-Task T008: "scorer model tests in tests/unit/sealed/domain/test_scorer_model.py"
-Task T009: "match data loader tests in tests/unit/sealed/infrastructure/test_match_data_loader.py"
+Task T008: "scorer model tests in tests/unit/sealed/domain/test_deck_scorer.py"
+Task T009: "match data loader tests in tests/unit/sealed/infrastructure/test_match_outcomes_loader.py"
 Task T010: "scorer store tests in tests/unit/sealed/infrastructure/test_scorer_store.py"
 Task T011: "training use case tests in tests/unit/sealed/application/test_train_scorer.py"
 
 # Then launch all US2 domain/infrastructure modules in parallel (3 different source files):
-Task T012: "scorer_model.py in src/sealed/domain/"
-Task T013: "match_data_loader.py in src/sealed/infrastructure/"
+Task T012: "deck_scorer.py in src/sealed/domain/"
+Task T013: "match_outcomes_loader.py in src/sealed/infrastructure/"
 Task T014: "scorer_store.py in src/sealed/infrastructure/"
 
 # Then sequentially:

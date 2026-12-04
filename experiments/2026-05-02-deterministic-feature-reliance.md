@@ -98,7 +98,7 @@ Two ablation runs answer different questions about the transformer dims.
 The cheaper one runs first and may obviate the second.
 
 **1a. Inference-only zero-ablation.** Mask indices 0-511 of every
-per-card embedding to zero at the scorer's input (in `match_data_loader`
+per-card embedding to zero at the scorer's input (in `match_outcomes_loader`
 when loading `.npz` files, so eval and any later retrain go through the
 same code path). Reload an unchanged gen2a Phase A checkpoint and run
 `evaluate-scorer` / play ~100 matches against forge-best. Compare win

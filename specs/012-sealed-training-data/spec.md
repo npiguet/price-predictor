@@ -13,7 +13,7 @@ As a model trainer, I want to generate a large dataset of sealed-format game out
 
 The user runs a single command that spawns multiple parallel workers. Each worker independently and repeatedly: picks a random sealed-legal expansion set, generates two booster pools (6 boosters each), builds a deck from each pool, plays a best-of-3 match via the Forge AI, and appends the outcome to a shared results file. The process runs indefinitely until the user stops it.
 
-**Why this priority**: Without match outcome data, no subsequent phase of the sealed deck project can proceed. This is the foundational data generation step.
+**Why this priority**: Without the match-outcomes corpus, no subsequent phase of the sealed deck project can proceed. This is the foundational data generation step.
 
 **Independent Test**: Can be fully tested by running the command, letting it produce a few dozen outcomes, and verifying the output file contains well-formed records with valid card names and plausible win counts.
 

@@ -103,7 +103,7 @@ Location: `src/sealed/application/train_scorer.py:96`
 
 | Field | Type | Notes |
 |---|---|---|
-| `model` | `SetTransformerScorer` | Existing; constructed from the resumed/bootstrap checkpoint's `ScorerConfig`. |
+| `model` | `DeckScorer` | Existing; constructed from the resumed/bootstrap checkpoint's `ScorerConfig`. |
 | `start_epoch` | `int` | Existing. |
 | `best_val_accuracy` | `float` | Existing. |
 | `optimizer_state` | `dict \| None` | Existing. **Cleared** when the bootstrap path (`scorer_checkpoint`) is used (FR-003a). |
@@ -116,7 +116,7 @@ Location: `src/sealed/application/train_scorer.py:111`
 
 | Field | Type | Notes |
 |---|---|---|
-| `model` | `SetTransformerScorer` | Existing. |
+| `model` | `DeckScorer` | Existing. |
 | `optimizer` | `torch.optim.AdamW` | Existing field; **class change** (FR-005a). |
 | `embedding_table` | `EmbeddingTable` | Existing. **Role change**: in Phase B its rows are overwritten each batch from encoder output (Decision §8). |
 | `train_loader`, `val_loader` | `DataLoader` | Existing. |
@@ -165,7 +165,7 @@ Location: `src/sealed/infrastructure/scorer_store.py:19`
 
 ### `EmbeddingTable` (modified)
 
-Location: `src/sealed/infrastructure/match_data_loader.py:78`
+Location: `src/sealed/infrastructure/match_outcomes_loader.py:78`
 
 | API | Status | Notes |
 |---|---|---|
@@ -197,7 +197,7 @@ helper. Keys:
 
 | Key | Phase A | Phase B | Notes |
 |---|---|---|---|
-| `model_state_dict` | ✓ | ✓ | Scorer (`SetTransformerScorer`). |
+| `model_state_dict` | ✓ | ✓ | Scorer (`DeckScorer`). |
 | `optimizer_state_dict` | ✓ | ✓ | AdamW (FR-005a). Phase A: single group; Phase B: two groups. |
 | `encoder_state_dict` | — | ✓ | Trainable encoder (`CardPriceTransformerModel`). FR-009. |
 | `epoch` | ✓ | ✓ | Last completed epoch. |

@@ -115,7 +115,7 @@ src/sealed/
     ├── scorer_store.py          # MODIFIED:
     │                            #   - LoadedScorerCheckpoint: + encoder_state_dict, train_config (both Optional)
     │                            #   - save_checkpoint: persist encoder_state_dict (when supplied) and train_config
-    └── match_data_loader.py     # MODIFIED: remove EmbeddingTable.freeze/unfreeze/is_frozen;
+    └── match_outcomes_loader.py     # MODIFIED: remove EmbeddingTable.freeze/unfreeze/is_frozen;
                                  #   add EmbeddingTable.set_text_vectors(indices, text_vectors)
 
 tests/unit/sealed/
@@ -134,7 +134,7 @@ tests/unit/sealed/
 │   └── test_encode_cards.py     # MODIFIED: existing tests stay (use case unchanged); CLI-layer tests below
 ├── infrastructure/
 │   ├── test_scorer_store.py     # MODIFIED: round-trip Phase B save/load with encoder_state_dict + train_config
-│   ├── test_match_data_loader.py # MODIFIED: drop freeze/unfreeze tests; add EmbeddingTable.set_text_vectors test
+│   ├── test_match_outcomes_loader.py # MODIFIED: drop freeze/unfreeze tests; add EmbeddingTable.set_text_vectors test
 │   └── test_cli.py              # MODIFIED:
 │                                #   - rename test cases referencing --encoder-path → --encoder-checkpoint
 │                                #   - new: encode-cards mutual-exclusivity (only when both explicit)

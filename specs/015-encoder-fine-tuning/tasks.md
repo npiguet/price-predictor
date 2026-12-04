@@ -38,7 +38,7 @@ Single Python project with hexagonal layout under `src/`:
 
 ### Domain & infrastructure shape changes
 
-- [X] T002 [P] Remove `EmbeddingTable.freeze()`, `EmbeddingTable.unfreeze()`, `EmbeddingTable.is_frozen()` and add `EmbeddingTable.set_text_vectors(indices: LongTensor, text_vectors: FloatTensor) -> None` (writes the leading `2 * d_model` columns of the rows at `indices` from `text_vectors` through a non-leaf assignment so autograd flows back) in `src/sealed/infrastructure/match_data_loader.py`. Prior art: existing `EmbeddingTable.__init__`/`forward` in the same file (research.md `EmbeddingTable` row).
+- [X] T002 [P] Remove `EmbeddingTable.freeze()`, `EmbeddingTable.unfreeze()`, `EmbeddingTable.is_frozen()` and add `EmbeddingTable.set_text_vectors(indices: LongTensor, text_vectors: FloatTensor) -> None` (writes the leading `2 * d_model` columns of the rows at `indices` from `text_vectors` through a non-leaf assignment so autograd flows back) in `src/sealed/infrastructure/match_outcomes_loader.py`. Prior art: existing `EmbeddingTable.__init__`/`forward` in the same file (research.md `EmbeddingTable` row).
 
 - [X] T003 [P] Extend `LoadedScorerCheckpoint` in `src/sealed/infrastructure/scorer_store.py` with optional fields `encoder_state_dict: dict[str, Any] | None = None`, `encoder_config: dict[str, Any] | None = None`, and `train_config: dict[str, Any] | None = None`. Prior art: existing `LoadedScorerCheckpoint` dataclass in the same file (research.md, data-model.md §LoadedScorerCheckpoint).
 
@@ -66,7 +66,7 @@ Single Python project with hexagonal layout under `src/`:
 
 - [X] T011 [P] Update `tests/unit/sealed/application/test_train_scorer.py`: drop fixtures and assertions referencing `--unfreeze-embeddings` and `--val-interval`; rename uses to `--embedding-lr 0` (Phase A) where the prior `unfreeze_embeddings=False` semantics apply. Existing Phase A behavior tests stay green; new Phase B tests land in Phase 3.
 
-- [X] T012 [P] Update `tests/unit/sealed/infrastructure/test_match_data_loader.py`: drop tests covering `EmbeddingTable.freeze/unfreeze/is_frozen`. Add a focused unit test for `EmbeddingTable.set_text_vectors` asserting (a) the leading `2 * d_model` columns of the rows at `indices` are overwritten, (b) the trailing deterministic-feature slice is untouched, (c) gradient flows from a downstream loss back through `text_vectors` to its source tensor. Depends on T002.
+- [X] T012 [P] Update `tests/unit/sealed/infrastructure/test_match_outcomes_loader.py`: drop tests covering `EmbeddingTable.freeze/unfreeze/is_frozen`. Add a focused unit test for `EmbeddingTable.set_text_vectors` asserting (a) the leading `2 * d_model` columns of the rows at `indices` are overwritten, (b) the trailing deterministic-feature slice is untouched, (c) gradient flows from a downstream loss back through `text_vectors` to its source tensor. Depends on T002.
 
 - [X] T013 [P] Update `tests/unit/sealed/infrastructure/test_cli.py`: drop `--unfreeze-embeddings` and `--val-interval` references in `train-scorer` test fixtures. (The `--encoder-path` → `--encoder-checkpoint` rename for `encode-cards` test fixtures lands in Phase 4 alongside the actual flag rename — see T049.)
 
@@ -253,7 +253,7 @@ US4 has no incremental implementation beyond US1's drift metric (T029) and Phase
 
 ```bash
 # Three different files, no shared edit surface — run together:
-Task: "Remove EmbeddingTable.freeze/unfreeze/is_frozen and add set_text_vectors in src/sealed/infrastructure/match_data_loader.py"  # T002
+Task: "Remove EmbeddingTable.freeze/unfreeze/is_frozen and add set_text_vectors in src/sealed/infrastructure/match_outcomes_loader.py"  # T002
 Task: "Extend LoadedScorerCheckpoint in src/sealed/infrastructure/scorer_store.py"                                                  # T003
 Task: "Drop --unfreeze-embeddings/--val-interval references in tests/unit/sealed/application/test_train_scorer.py"                  # T011
 ```
@@ -299,7 +299,7 @@ US1 and US2 are both P1 because Phase B improvements are invisible without `enco
 
 With multiple developers post-Foundational:
 
-- Developer A: US1 (`train_scorer.py`, `card_encoder.py`, `match_data_loader.py`)
+- Developer A: US1 (`train_scorer.py`, `card_encoder.py`, `match_outcomes_loader.py`)
 - Developer B: US2 (`cli.py` `encode-cards` surface)
 - Developer C: US4 tests (read-only; depend on US1 implementation landing).
 - Developer D (optional): Phase 7 polish in parallel with US3.

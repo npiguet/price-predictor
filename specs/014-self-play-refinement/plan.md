@@ -72,7 +72,7 @@ src/sealed/
 ├── domain/
 │   ├── deck_search.py   # UNCHANGED (reused)
 │   ├── manabase.py              # UNCHANGED (reused)
-│   └── scorer_model.py          # UNCHANGED (reused)
+│   └── deck_scorer.py          # UNCHANGED (reused)
 └── infrastructure/
     ├── cli.py                   # MODIFIED: add build-decks parser, update generate-pools/evaluate-scorer/match-outcomes
     ├── match_worker_connector.py # MODIFIED: add generated_decks_path parameter

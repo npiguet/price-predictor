@@ -40,7 +40,7 @@ the per-card head, and the auxiliary pool-quality head.
 | Submodule | Type | Shape / role |
 |---|---|---|
 | `input_projection` | `nn.Linear(embedding_dim, d_model)` \| `nn.Identity` | Inserted iff `d_model != embedding_dim` (FR-002). |
-| `sab_layers` | `nn.ModuleList[SAB]` | `n_layers` blocks, imported from `sealed.domain.scorer_model` (research §D1). |
+| `sab_layers` | `nn.ModuleList[SAB]` | `n_layers` blocks, imported from `sealed.domain.deck_scorer` (research §D1). |
 | `per_card_head` | `nn.Linear(d_model, 1)` | Applied per-token; produces one logit per pool card (FR-004). |
 | `aux_head` | `nn.Linear(d_model, 1)` | Applied to masked mean-pool of token outputs; produces one scalar per pool (FR-005, § 1.2). |
 
@@ -48,7 +48,7 @@ the per-card head, and the auxiliary pool-quality head.
 `forward(pool_cards: (B, max_N, embedding_dim), pool_mask: (B, max_N)) -> (logits: (B, max_N), aux_pred: (B,))`.
 
 The `pool_mask` boolean indicates real-card positions (True) vs. padding
-(False), following `SetTransformerScorer`'s convention.
+(False), following `DeckScorer`'s convention.
 
 **Lifecycle**: Constructed from `DeckPickerConfig`. Moved to the training device.
 State-dict-only persistence (FR-037).
@@ -201,9 +201,9 @@ this feature without modification (research § "Adjacent prior art"):
 
 | Entity | File | Use |
 |---|---|---|
-| `SetTransformerScorer` | `src/sealed/domain/scorer_model.py:78` | Loaded frozen, in `.eval()`. Reward source (training scorer); optional second instance (auditor scorer). |
-| `ScorerConfig` | `src/sealed/domain/scorer_model.py:14` | Read for `d_model` (= picker's `embedding_dim` default). |
-| `SAB` | `src/sealed/domain/scorer_model.py:26` | Imported into `deck_picker.py` for the trunk. |
+| `DeckScorer` | `src/sealed/domain/deck_scorer.py:78` | Loaded frozen, in `.eval()`. Reward source (training scorer); optional second instance (auditor scorer). |
+| `ScorerConfig` | `src/sealed/domain/deck_scorer.py:14` | Read for `d_model` (= picker's `embedding_dim` default). |
+| `SAB` | `src/sealed/domain/deck_scorer.py:26` | Imported into `deck_picker.py` for the trunk. |
 | `LoadedScorerCheckpoint`, `ScorerStore` | `src/sealed/infrastructure/scorer_store.py` | Loads training and auditor scorers. |
 | `ConvertedCardLocator` | `src/sealed/infrastructure/converted_card_locator.py:27` | Per-card `.npz` lookup; per-card `.txt` lookup for `compute_basic_lands`. |
 | `parse_pools` | `src/sealed/infrastructure/pool_file_reader.py:32` | Reads the input pools file. |

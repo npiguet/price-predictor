@@ -61,7 +61,7 @@ Required code changes (tracked separately):
 
 1. `match_outcomes.py` — derive the default output path from the hostname,
    accept `--output-file` override.
-2. `match_data_loader.py` — glob `match-outcomes*.txt` instead of reading
+2. `match_outcomes_loader.py` — glob `match-outcomes*.txt` instead of reading
    one hard-coded path, sort merged lines by the ISO-8601 timestamp column.
 
 ## Docker image
