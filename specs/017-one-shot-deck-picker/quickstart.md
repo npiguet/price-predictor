@@ -218,7 +218,7 @@ resulting `match-outcomes.txt` rows feed the next `train-scorer` run.
 |---|---|---|
 | `Error: ...expects {N}-wide card embeddings, but the .npz cache under <path> is {M}-wide` | Picker / scorer trained against a different encoder than the one that produced the current cache | Re-run `sealed encode-cards` with the right encoder, or load a picker that matches the cache. |
 | `Error: --n-heads {H} does not divide --d-model {D}` | Bad CLI flag combination | Pick `n_heads` that divides `d_model`. |
-| `Error: ...--kl-coef ... requires --picker-checkpoint` | Non-zero KL coef without a reference checkpoint | Either pass `--picker-checkpoint` or set `--kl-coef 0`. |
+| `Error: --kl-coef is ... but there is no --picker-checkpoint ...` | Non-zero KL coef without a reference checkpoint, given or recorded by the resumed run | Pass `--picker-checkpoint` on a fresh run, or set `--kl-coef 0`. |
 | `Error: --resume and --picker-checkpoint are mutually exclusive` | Both flags passed | Pick one — resume continues an existing run; picker-checkpoint bootstraps a fresh one. |
 | Validation reward flat / NaN from epoch 0 | Degenerate reward landscape at random init | Re-run the cold-start sanity check (Step 1). If `sigma_random_band` swamps the per-pool std, the contingency plan (Option A — SA warmstart) is needed; out of scope for this spec. |
 | `audit_corr` drifts far below the corpus baseline | Possible reward hacking | Restart from an earlier checkpoint with a higher `--entropy-coef`; if it continues, run the end-of-training Forge validation (Step 4) to confirm. |

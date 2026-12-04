@@ -99,7 +99,7 @@ Dataclass capturing every CLI knob for `train-picker`. Mirror of
 - `resume` and `picker_checkpoint` mutually exclusive (FR-024).
 - Architecture flags (`n_layers`, `n_heads`, `d_ff`, `dropout`, `d_model`)
   forbidden alongside either `resume` or `picker_checkpoint` (FR-022, FR-023).
-- `kl_coef != 0` requires `picker_checkpoint` to be set (FR-025).
+- `kl_coef != 0` requires `picker_checkpoint` to be set, given or inherited from the resumed checkpoint's `train_config` (FR-025).
 - `scorer_checkpoint` must exist at startup or be omitted (default path must
   exist if no flag passed) (FR-036).
 

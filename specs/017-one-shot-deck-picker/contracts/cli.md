@@ -18,8 +18,8 @@ Train a one-shot picker from scratch using REINFORCE against a frozen scorer.
 | `--auditor-scorer-checkpoint` | path | _(none)_ | When set, enables the FR-030 cross-scorer audit: validation decks are also scored with this checkpoint and the rank correlation between training and auditor scores is logged each epoch. Must have the same `.npz` cache width as the training scorer (validated at startup). |
 | `--cards-path` | path | `output/cardsfolder/` | Directory of `.npz` card-embedding files. |
 | `--checkpoint-dir` | path | `models/sealed/picker/` | Output directory for `latest.pt` and `best_{timestamp}.pt`. |
-| `--resume` | path | _(none)_ | Continue a stopped run from this checkpoint. Loads picker weights, optimizer state, epoch counter, and `best_val_reward`. Architecture flags forbidden when set (FR-022). Mutually exclusive with `--picker-checkpoint` (FR-024). |
-| `--picker-checkpoint` | path | _(none)_ | Bootstrap a fresh run from this checkpoint's picker weights only; optimizer state, epoch counter, and validation metadata discarded. Architecture flags forbidden (FR-023). Required when `--kl-coef` is non-zero (FR-025). Mutually exclusive with `--resume`. |
+| `--resume` | path | _(none)_ | Continue a stopped run from this checkpoint. Loads picker weights, optimizer state, epoch counter, and `best_val_reward`. Inherits the run's recorded `--picker-checkpoint` and reloads it as the KL reference (FR-025). Architecture flags forbidden when set (FR-022). Mutually exclusive with `--picker-checkpoint` (FR-024). |
+| `--picker-checkpoint` | path | _(none)_ | Bootstrap a fresh run from this checkpoint's picker weights only; optimizer state, epoch counter, and validation metadata discarded. Also the KL penalty's reference picker; recorded in `train_config`. Architecture flags forbidden (FR-023). Required when `--kl-coef` is non-zero (FR-025). Mutually exclusive with `--resume`, which inherits the recorded one. |
 | `--d-model` | int | _(derived = `embedding_dim`)_ | Picker internal width. When unset, defaults to the cache embedding width and no input projection is inserted. When set to a value other than `embedding_dim`, a single `Linear(embedding_dim, d_model)` projection is inserted ahead of the first SAB (FR-002). Forbidden alongside `--resume` / `--picker-checkpoint`. |
 | `--n-layers` | int | `4` | Number of SAB layers (FR-021). Forbidden alongside `--resume` / `--picker-checkpoint`. |
 | `--n-heads` | int | `8` | Attention heads per SAB. `d_model` must be divisible by this (FR-033). Forbidden alongside `--resume` / `--picker-checkpoint`. |
@@ -40,7 +40,7 @@ Train a one-shot picker from scratch using REINFORCE against a frozen scorer.
 | `--val-fraction` | float | `0.2` | Validation slice: first this fraction of the pools file. Excluded from training shuffles and reused identically across epochs (FR-018). |
 | `--evals-per-epoch` | int | `1` | Validations per epoch, at evenly spaced step intervals (default 1 = once at epoch end). Each runs the full val set and updates `latest.pt` + `best_*.pt`; the interval between two validations is a "mini-epoch" (FR-019). Resumable. |
 | `--patience` | int | `10` | Early-stop after this many evals (mini-epochs) without validation-reward improvement (FR-020). Equals epochs when `--evals-per-epoch=1`. |
-| `--kl-coef` | float | `0.0` | KL penalty coefficient against `--picker-checkpoint`'s frozen reference distribution. `0.0` disables (default for REINFORCE-from-random). Non-zero requires `--picker-checkpoint` (FR-025). |
+| `--kl-coef` | float | `0.0` | KL penalty coefficient against `--picker-checkpoint`'s frozen reference distribution. `0.0` disables (default for REINFORCE-from-random). Non-zero requires `--picker-checkpoint`, given or inherited on `--resume` (FR-025). |
 
 ### Exit codes
 
@@ -79,7 +79,7 @@ Architecture flags (`--d-model`, `--n-layers`, `--n-heads`, `--ff-dim`, `--dropo
 |---|---|---|
 | `--resume` and `--picker-checkpoint` both set | Exit 2 with "mutually exclusive" message | FR-024 |
 | Architecture flag set alongside `--resume` or `--picker-checkpoint` | Exit 2 naming the offending flag | FR-022, FR-023 |
-| `--kl-coef != 0` without `--picker-checkpoint` | Exit 2 directing user to pass `--picker-checkpoint` | FR-025 |
+| `--kl-coef != 0` without `--picker-checkpoint`, given or recorded by the `--resume` checkpoint | Exit 2 directing the user to pass `--picker-checkpoint` on a fresh run or `--kl-coef 0` on a resume | FR-025 |
 | `--scorer-checkpoint` path does not exist (default or explicit) | Exit 2 directing user to train a scorer first or pass an explicit path | FR-036 |
 | `--auditor-scorer-checkpoint` width disagrees with `.npz` cache | Exit 2 with width-mismatch error citing both widths and the cache path | FR-035 (analogue) |
 | `--n-heads` does not divide resolved `d_model` | Exit 6 with divisibility error before any model construction | FR-033 |
