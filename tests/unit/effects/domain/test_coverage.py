@@ -154,6 +154,15 @@ class TestDeckCandidateFromConvertedText:
 
         assert DeckCandidate.from_converted_text("x", text).mana_cost is None
 
+    def test_a_back_faces_cost_is_not_the_cards(self):
+        from effects.domain.coverage import DeckCandidate
+
+        ishgard = (
+            "name: ishgard, the holy see\ntypes: land town\n\nALTERNATE\n\n"
+            "name: faith & grief\nmana cost: {3}{W}{W}\ntypes: sorcery adventure\n"
+        )
+        assert DeckCandidate.from_converted_text("ishgard", ishgard).mana_cost is None
+
 
 _ANTHEM = "cardsfolder/g/glorious_anthem.txt"
 

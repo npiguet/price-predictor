@@ -87,6 +87,8 @@ class DeckCandidate:
     @classmethod
     def from_converted_text(cls, name: str, converted_text: str) -> DeckCandidate:
         for line in converted_text.splitlines():
+            if line.strip() == "ALTERNATE":
+                break  # a back face's cost (Ishgard's Faith & Grief) is not the card's
             if line.strip().lower().startswith("mana cost:"):
                 return cls(name, line.split(":", 1)[1].strip() or None)
         return cls(name, None)
