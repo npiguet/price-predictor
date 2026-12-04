@@ -83,6 +83,36 @@ class BoosterTemplatesTest {
         }
     }
 
+    /**
+     * Digital-only sets are not sealed-legal, whatever their booster: the
+     * MTGO-only Vintage Masters and Amonkhet Remastered, and Arena's
+     * Alchemy: Murders at Karlov Manor.
+     */
+    @Test
+    void eligibleSetsExcludeDigitalOnlySets() {
+        List<String> eligibleSets = BoosterTemplates.eligibleSealedSets();
+
+        for (String set : List.of("VMA", "AKR", "YMKM")) {
+            assertTrue(BoosterTemplates.forSet(set).isPresent(), set + " has a booster in Forge");
+            assertFalse(eligibleSets.contains(set),
+                    "Digital-only set " + set + " must not be in eligible sets");
+        }
+    }
+
+    /**
+     * A play-booster set (Murders at Karlov Manor, which has no draft
+     * booster) and an old paper set whose only booster is its default one
+     * (Limited Edition Alpha) are sealed-legal.
+     */
+    @Test
+    void eligibleSetsIncludePlayBoosterAndOldPaperSets() {
+        List<String> eligibleSets = BoosterTemplates.eligibleSealedSets();
+
+        for (String set : List.of("MKM", "LEA")) {
+            assertTrue(eligibleSets.contains(set), set + " should be in eligible sets");
+        }
+    }
+
     @Test
     void eligibleSetsExcludeSmallBoosterSets() {
         List<String> eligibleSets = BoosterTemplates.eligibleSealedSets();

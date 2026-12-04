@@ -5,8 +5,10 @@ import forge.card.CardEdition;
 import forge.item.SealedTemplate;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /** Which booster a set's packs are opened from, for the pool, match and draft workers. */
 final class BoosterTemplates {
@@ -15,19 +17,26 @@ final class BoosterTemplates {
     }
 
     /**
-     * The booster type every worker opens: Forge keys an edition's templates
-     * by type, and the draft booster is what a sealed pool or a draft pod is
-     * opened from in paper.
+     * The booster type every worker opens. Forge keys an edition's templates
+     * by type and files the edition's {@code Booster=} line under this one:
+     * the set's draft booster, its play booster, or (old sets) its only
+     * booster, overridden by a {@code DraftBooster=} line where the edition
+     * has one. Set and collector boosters have keys of their own, so no
+     * worker ever opens one.
      */
     static final String DRAFT_BOOSTER = "Draft";
 
     /**
-     * Minimum booster size for a set to be considered sealed-viable. Matches the
-     * rule Forge itself uses in {@code AdventureEventData.isValidDraftBlock()};
-     * excludes historical sets (DRK, FEM, …) whose 8-card boosters are too small
-     * to yield a real sealed pool.
+     * Minimum booster size of a sealed-legal set. Matches the rule Forge
+     * itself uses in {@code AdventureEventData.isValidDraftBlock()}; excludes
+     * historical sets (DRK, FEM, …) whose 8-card boosters are too small to
+     * yield a real sealed pool.
      */
     static final int MIN_BOOSTER_CARDS = 12;
+
+    /** The edition types no sealed-legal set has: digital-only sets and un-sets. */
+    private static final Set<CardEdition.Type> NOT_SEALED_LEGAL_TYPES =
+            EnumSet.of(CardEdition.Type.ONLINE, CardEdition.Type.FUNNY);
 
     /**
      * The set's draft booster template, or empty.
@@ -47,19 +56,21 @@ final class BoosterTemplates {
     }
 
     /**
-     * The codes of every set a sealed pool can be opened from, in Forge's
-     * edition order.
+     * The codes of the sealed-legal sets, in Forge's edition order: the one
+     * place the rule lives, and the list every random set is drawn from.
      *
-     * <p>Eligible sets have a draft booster template, are not un-sets
-     * ({@code Type.FUNNY}), and have at least {@link #MIN_BOOSTER_CARDS} cards
-     * per booster. Kept beside {@link #forSet} because both answer which
-     * booster a worker opens: every set listed here is one {@code forSet}
-     * finds a template for.
+     * <p>A sealed-legal set is a paper set that is not an un-set and whose
+     * {@link #DRAFT_BOOSTER} template holds at least {@link #MIN_BOOSTER_CARDS}
+     * cards. Paper is read off the edition's {@code Type}: {@code ONLINE} marks
+     * the digital-only sets (the MTGO Masters Editions and Remastered sets,
+     * the Arena Alchemy sets), {@code FUNNY} the un-sets. Kept beside
+     * {@link #forSet} because both answer which booster a worker opens: every
+     * set listed here is one {@code forSet} finds a template for.
      */
     static List<String> eligibleSealedSets() {
         List<String> eligible = new ArrayList<>();
         for (CardEdition edition : StaticData.instance().getEditions().getOrderedEditions()) {
-            if (edition.getType() == CardEdition.Type.FUNNY) {
+            if (NOT_SEALED_LEGAL_TYPES.contains(edition.getType())) {
                 continue;
             }
             SealedTemplate template = edition.getBoosterTemplate(DRAFT_BOOSTER);
