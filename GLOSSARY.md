@@ -15,7 +15,7 @@ A card rewritten from its Forge card script into the project's own plain-text fo
 _Avoid_: LLM-friendly format, output card, card text file
 
 **Header line**:
-A converted card line stating one characteristic: name, mana cost, colors, types, power and toughness, loyalty, defense or layout. A face has a colors line only when its colors are not its mana cost's, as with a color indicator, a token or a characteristic-defining ability (Ghostfire is colorless).
+A converted card line stating one characteristic: name, mana cost, colors, types, power and toughness, loyalty, defense or layout, or the card's text that no ability carries (a text line: "CARDNAME can be your commander", "cast CARDNAME only during combat after blockers are declared"). A face has a colors line only when its colors are not its mana cost's, as with a color indicator, a token or a characteristic-defining ability (Ghostfire is colorless).
 _Avoid_: property line, metadata line
 
 **Ability line**:
