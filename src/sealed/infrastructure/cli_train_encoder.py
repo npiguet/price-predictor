@@ -98,7 +98,7 @@ def _add_encoder_architecture_flags(parser: argparse.ArgumentParser) -> None:
         "--n-pool-queries", type=int, default=4,
         help=(
             "Number of multi-query attention pool queries (default: 4). "
-            "Must divide d_model (256)."
+            "Must divide --d-model."
         ),
     )
     parser.add_argument(
