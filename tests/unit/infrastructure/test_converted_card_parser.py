@@ -330,3 +330,82 @@ def test_a_front_faces_header_lines_win_over_the_back_faces():
     assert card.toughness == "1"
     assert card.mana_cost is not None
     assert card.mana_cost.u == 1
+
+
+# --- Ability line kinds, read from the gen3 converted tree ---
+
+_AANGS_ICEBERG = """name: aang's iceberg
+mana cost: {2}{W}
+types: enchantment
+static: flash
+activated[1]: waterbend {3}: sacrifice this enchantment. if you do, scry 2.
+triggered: when this enchantment enters, exile up to one other target nonland permanent until this enchantment leaves the battlefield."""
+
+_ADVANCED_FLORAL_INVOCATIONS = """name: advanced floral invocations
+mana cost: {B/G}
+types: enchantment class
+level[1]: landfall — whenever a land you control enters, mill two cards.
+level[2]: {B/G}: whenever a land you control enters, creature cards in your graveyard perpetually get +1/+1.
+level[3]: {4}{B/G}{B/G}: you may play lands and cast creature spells from your graveyard. if you cast a spell this way, that creature enters with a finality counter on it."""
+
+_ABIDING_GRACE = """name: abiding grace
+mana cost: {2}{W}
+types: enchantment
+triggered: at the beginning of your end step, choose one
+option[1]: you gain 1 life.
+option[2]: return target creature card with mana value 1 from your graveyard to the battlefield."""
+
+_AETHER_SEARCHER = """name: aether searcher
+mana cost: {7}
+types: artifact creature construct
+power toughness: 6/4
+draft: reveal CARDNAME as you draft it.
+draft: reveal the next card you draft and note its name.
+triggered: when CARDNAME enters, you may search your hand and/or library for a card with a name noted as you drafted cards named CARDNAME. you may cast it without paying its mana cost. if you searched your library this way, shuffle."""
+
+
+def test_an_indexed_activated_line_counts():
+    card = parse_converted_text(ConvertedCardText(_AANGS_ICEBERG))
+
+    assert card.ability_count == 3
+    assert "waterbend {3}: sacrifice this enchantment" in card.converted_ability_text
+
+
+def test_every_level_line_of_a_leveler_counts():
+    card = parse_converted_text(ConvertedCardText(_ADVANCED_FLORAL_INVOCATIONS))
+
+    assert card.ability_count == 3
+    assert card.converted_ability_text.startswith("landfall")
+
+
+def test_every_option_line_of_a_modal_spell_counts():
+    card = parse_converted_text(ConvertedCardText(_ABIDING_GRACE))
+
+    assert card.ability_count == 3
+    assert "you gain 1 life." in card.converted_ability_text
+
+
+def test_draft_lines_count():
+    card = parse_converted_text(ConvertedCardText(_AETHER_SEARCHER))
+
+    assert card.ability_count == 3
+
+
+@pytest.mark.parametrize(
+    "text",
+    [_AANGS_ICEBERG, _ADVANCED_FLORAL_INVOCATIONS, _ABIDING_GRACE, _AETHER_SEARCHER],
+)
+def test_header_lines_are_never_counted(text: str):
+    card = parse_converted_text(ConvertedCardText(text))
+    values = card.converted_ability_text.splitlines()
+
+    for header_value in ("aang's iceberg", "{2}{W}", "enchantment", "6/4", "{7}"):
+        assert header_value not in values
+
+
+def test_a_text_line_is_a_header_line_not_an_ability():
+    card = parse_converted_text(
+        ConvertedCardText(_AETHER_SEARCHER + "\ntext: CARDNAME can be your commander.")
+    )
+
+    assert card.ability_count == 3

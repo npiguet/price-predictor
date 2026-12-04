@@ -14,14 +14,19 @@ from price_predictor.domain.value_objects import WUBRG, ManaCost, mana_cost_symb
 
 logger = logging.getLogger(__name__)
 
+# The ability line kinds the converter writes: the prefixes of `AbilityType`
+# in forge-connector, without `text`, which is a header line. A kind that
+# numbers its lines writes `kind[N]:` (activated, spell, planeswalker, level,
+# option), the others `kind:`.
+ABILITY_LINE_KINDS = (
+    "activated", "triggered", "static", "replacement", "chapter", "level",
+    "alternate cost", "cost reduction", "additional cost", "draft", "spell",
+    "planeswalker", "option",
+)
+
 # Lines whose values contribute to converted_ability_text and ability_count.
-# Matches prefixes like spell[1]:, triggered:, activated:, planeswalker[2]:,
-# replacement:, keyword[1]:, static:, etc.
 _ABILITY_LINE_RE = re.compile(
-    r"^(spell\[\d+\]|triggered|activated|planeswalker\[\d+\]"
-    r"|replacement|keyword\[\d+\]|static|etb|ltb|mana\[\d+\]"
-    r"|cost reduction|mode\[\d+\]|chapter \w+|level \S+):",
-    re.IGNORECASE,
+    rf"^(?:{'|'.join(map(re.escape, ABILITY_LINE_KINDS))})(?:\[\d+\])?:"
 )
 
 # Pattern for the {X}{Y}{Z} mana cost format.
