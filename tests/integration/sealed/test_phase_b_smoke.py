@@ -1,7 +1,7 @@
 """Phase B end-to-end smoke test (slow integration suite).
 
 Runs Phase A for one epoch, Phase B for two epochs against a tiny synthetic
-corpus + tiny encoder, then refreshes the `.npz` cache from the resulting
+corpus + tiny encoder, then refreshes stored card embeddings from the resulting
 Phase B checkpoint and confirms every fixture card got a new vector that
 differs from the pre-Phase-B baseline. (Spec § Phase B integration test.)
 """
@@ -153,7 +153,7 @@ def _assert_encode_cards_rewrites(fixture: _Fixture, phase_b_best: Path) -> None
         scorer_checkpoint=str(phase_b_best),
         vocab_path=str(fixture.encoder_dir / "vocab.txt"),
         cards_path=str(fixture.cards_dir),
-        embeddings_path=None,
+        card_embeddings_path=None,
         clean=True,
     ))
     assert rc == 0

@@ -110,7 +110,7 @@ No third instances found. No shared abstraction extraction needed.
 **Rationale**: Phase A trained against `.npz` files produced by a specific encoder checkpoint. The fresh Phase B bootstrap MUST start from the *same* encoder so the first scorer forward pass matches the cached `.npz` rows the scorer learned to score. The price-predictor's `latest.pt` is the stable pointer to that encoder; default-resolving it eliminates an easy-to-forget user step.
 
 **Alternatives considered**:
-- Bake the encoder weights into the Phase A checkpoint: rejected — Phase A doesn't run the encoder, so persisting weights it never updates is misleading and would mask the moment Phase A's `.npz` cache and the price-predictor's encoder diverge.
+- Bake the encoder weights into the Phase A checkpoint: rejected — Phase A doesn't run the encoder, so persisting weights it never updates is misleading and would mask the moment Phase A's stored card embeddings and the price-predictor's encoder diverge.
 - Make `--encoder-checkpoint` mandatory on Phase B: rejected — every Phase B kickoff would repeat the same path; defaulting is more ergonomic and the spec explicitly authorizes a default (FR-003).
 
 ### Decision 3 — Mutual-exclusivity rule for `--encoder-checkpoint` in Phase B `--resume`

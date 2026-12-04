@@ -78,7 +78,7 @@ def _load_phase_b_encoder(
     _check_encoder_width(encoder, embedding_table.embedding_dim, config)
     encoder.to(device)
     locator = ConvertedCardLocator(
-        config.cards_path, embeddings_path=config.embeddings_path,
+        config.cards_path, card_embeddings_path=config.card_embeddings_path,
     )
     idx_to_name = {
         idx: name for name, idx in embedding_table.name_to_idx.items()

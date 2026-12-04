@@ -20,7 +20,7 @@ A sealed-ML practitioner has a trained deck scorer and a corpus of pre-generated
 1. **Given** a training scorer checkpoint and a pools file with at least the validation fraction + a few training pools, **When** the practitioner runs `train-picker` with default flags, **Then** the run completes at least one epoch, writes `latest.pt` and a run-stamped `best_{timestamp}.pt` to `models/sealed/picker/`, and reports per-epoch training loss decomposition (policy / entropy / aux) plus validation reward.
 2. **Given** a training run in progress that produced one or more checkpoints, **When** the practitioner interrupts the run and re-runs `train-picker --resume <checkpoint>`, **Then** training continues from the saved epoch counter, best-validation-reward metadata, and optimizer state, and architecture flags passed alongside `--resume` are rejected with a clear error.
 3. **Given** a pools file but no available scorer at the default path and no explicit `--scorer-checkpoint`, **When** the practitioner runs `train-picker`, **Then** the run fails fast with a message directing them to train a scorer first or pass `--scorer-checkpoint` explicitly.
-4. **Given** an `.npz` embedding cache whose width disagrees with a checkpoint passed via `--resume` or `--picker-checkpoint`, **When** the practitioner runs `train-picker`, **Then** the run fails fast at startup with a clear width-mismatch error rather than a downstream torch shape error.
+4. **Given** the stored card embeddings whose width disagrees with a checkpoint passed via `--resume` or `--picker-checkpoint`, **When** the practitioner runs `train-picker`, **Then** the run fails fast at startup with a clear width-mismatch error rather than a downstream torch shape error.
 
 ---
 
@@ -63,7 +63,7 @@ While a picker is training, the sealed-ML practitioner needs visibility into whe
 - **All sampled decks in a pool receive an identical reward.** The per-pool baseline equals every reward, the advantage is zero, and the gradient contribution from that pool is zero. Training continues on the other pools in the batch. This is the degenerate-reward-landscape failure mode the cold-start sanity check is designed to detect before a full training run.
 - **Validation reward stalls.** Early stopping fires after `--patience` epochs without validation improvement. Best-checkpoint metadata still points at the last improving epoch, and the run exits cleanly with that checkpoint as the artifact.
 - **`--n-heads` does not divide `--d-model` (resolved from the scorer width).** The run fails fast at startup with a clear divisibility error rather than producing an invalid model and crashing during the first forward pass.
-- **Scorer width changes between training and inference.** A picker trained against an `.npz` cache of width W cannot consume a cache of width W' ≠ W. The inference path rejects mismatched caches at load time with a clear error.
+- **Scorer width changes between training and inference.** A picker trained against stored card embeddings of width W cannot consume stored card embeddings of width W' ≠ W. The inference path rejects mismatched card embeddings at load time with a clear error.
 
 ## Clarifications
 
@@ -81,7 +81,7 @@ While a picker is training, the sealed-ML practitioner needs visibility into whe
 
 #### Architecture and inference
 
-- **FR-001**: The picker MUST accept a sealed pool as a tensor of per-card embeddings drawn from the same `.npz` embedding cache that the scorer consumes, and MUST produce a vector of N real-valued logits — one per pool card — in a single forward pass.
+- **FR-001**: The picker MUST accept a sealed pool as a tensor of per-card embeddings drawn from the same stored card embeddings that the scorer consumes, and MUST produce a vector of N real-valued logits — one per pool card — in a single forward pass.
 - **FR-002**: The picker's internal width MUST default to the embedding width derived from the configured scorer checkpoint. When the user requests a different internal width, the picker MUST insert a single linear projection from the embedding width to the requested internal width ahead of its transformer stack; when the requested width equals the embedding width, no projection layer is inserted.
 - **FR-003**: The picker's transformer trunk MUST treat the pool as an unordered set: there is no positional encoding, and the architecture MUST be consistent with the project's existing set-input transformer primitives so that scorer and picker can share an encoder family.
 - **FR-004**: The picker MUST produce one logit per pool card via a shared per-card head applied to each token output. Basic lands are not part of the pool input and MUST NOT be scored by the picker.
@@ -94,7 +94,7 @@ While a picker is training, the sealed-ML practitioner needs visibility into whe
 
 - **FR-009**: The system MUST provide a new `train-picker` subcommand that trains a picker from random initialization using REINFORCE with a per-pool empirical-mean baseline, scoring sampled decks against a training scorer.
 - **FR-010**: The training loop MUST stream pools from a user-provided pre-generated pools file. One epoch is one shuffled pass through the training portion of the file (the file minus the held-out validation slice). The pool-source path MUST be a required flag.
-- **FR-011**: For each training step the loop MUST: draw a batch of pools, run one picker forward per pool, sample multiple decks per pool from the picker's distribution, score every sampled deck with the training scorer in one batched forward, compute the configured objective's loss (REINFORCE baseline/advantage by default; reward-ranked top-k per FR-039) plus the entropy + auxiliary terms, and step AdamW on the picker parameters only. The scorer and the encoder used to produce the `.npz` cache MUST remain frozen throughout training.
+- **FR-011**: For each training step the loop MUST: draw a batch of pools, run one picker forward per pool, sample multiple decks per pool from the picker's distribution, score every sampled deck with the training scorer in one batched forward, compute the configured objective's loss (REINFORCE baseline/advantage by default; reward-ranked top-k per FR-039) plus the entropy + auxiliary terms, and step AdamW on the picker parameters only. The scorer and the encoder used to produce stored card embeddings MUST remain frozen throughout training.
 - **FR-012**: Deck sampling MUST be sequential categorical sampling without replacement over the full pool under softmax-of-logits at the configured temperature, halting when the 23-spell quota is met. Each sampled "deck" passed to the scorer is the chosen spells + nonbasic lands only — basic lands MUST NOT be scored. (Basic lands are added deterministically by FR-007 only when materializing the final 40-card deck for output; the scorer was trained on the chosen-card representation, identical to the input `DeckSearch` feeds it, so adding basics to the scoring input would be off-distribution noise.)
 - **FR-013**: The sampling loop MUST be implemented on GPU in a batched fashion: each loop iteration is one vectorized categorical-sample call (plus a mask update) across the full `(batch_size × samples_per_pool, N)` probability tensor. Per-sample Python loops dispatching individual GPU calls are forbidden.
 - **FR-014**: The policy-gradient loss MUST use the Plackett-Luce log-probability of the sampled deck under the current picker distribution: the sum, across pick steps, of `logit_picked − logsumexp(remaining_logits)`. Backpropagation MUST flow through `log_prob`, the entropy term, and the auxiliary head's prediction; the advantage MUST NOT have gradient flow.
@@ -107,7 +107,7 @@ While a picker is training, the sealed-ML practitioner needs visibility into whe
 
 #### CLI flags and modes
 
-- **FR-021**: The `train-picker` subcommand MUST expose flags for: scorer checkpoint path, auditor-scorer checkpoint path (off by default; when set, enables the FR-030 auditor scorer audit), embedding cache path, pools file path (required), picker internal width (derived by default), number of attention layers, number of attention heads, feed-forward dimension (computed from width by default), dropout, auxiliary-loss weight, batch size, samples per pool, sampling temperature, entropy coefficient initial value, entropy decay-after epoch count, learning rate, gradient-norm cap, max epochs, validation fraction, early-stopping patience, resume checkpoint, prior-picker bootstrap checkpoint, and KL coefficient against the prior picker.
+- **FR-021**: The `train-picker` subcommand MUST expose flags for: scorer checkpoint path, auditor-scorer checkpoint path (off by default; when set, enables the FR-030 auditor scorer audit), card embeddings path, pools file path (required), picker internal width (derived by default), number of attention layers, number of attention heads, feed-forward dimension (computed from width by default), dropout, auxiliary-loss weight, batch size, samples per pool, sampling temperature, entropy coefficient initial value, entropy decay-after epoch count, learning rate, gradient-norm cap, max epochs, validation fraction, early-stopping patience, resume checkpoint, prior-picker bootstrap checkpoint, and KL coefficient against the prior picker.
 - **FR-022**: The system MUST support resuming a stopped training run from a checkpoint, restoring picker weights, optimizer state, epoch counter, and best-validation-reward metadata. Architecture flags MUST be forbidden when resuming; architecture MUST be inherited from the checkpoint.
 - **FR-023**: The system MUST support bootstrapping a fresh training run from another picker checkpoint's weights only, discarding optimizer state, epoch counter, and validation metadata. Architecture flags MUST be forbidden in this mode; architecture MUST be inherited from the checkpoint.
 - **FR-024**: The resume mode and the prior-picker-bootstrap mode MUST be mutually exclusive.
@@ -126,8 +126,8 @@ While a picker is training, the sealed-ML practitioner needs visibility into whe
 #### Failure modes
 
 - **FR-033**: At startup, the system MUST fail fast with a clear error if the picker's resolved internal width is not divisible by the number of attention heads.
-- **FR-034**: At startup, the system MUST fail fast with a clear error if the `.npz` embedding cache width disagrees with the width carried by a checkpoint loaded via resume or prior-picker-bootstrap.
-- **FR-035**: At inference, the system MUST fail fast with a clear error if the picker checkpoint's input width disagrees with the embedding cache width.
+- **FR-034**: At startup, the system MUST fail fast with a clear error if the stored card embeddings width disagrees with the width carried by a checkpoint loaded via resume or prior-picker-bootstrap.
+- **FR-035**: At inference, the system MUST fail fast with a clear error if the picker checkpoint's input width disagrees with card embeddings width.
 - **FR-036**: At startup, when no scorer checkpoint is provided and the default scorer path does not exist, the run MUST fail fast with a message directing the user to train a scorer first or pass `--scorer-checkpoint` explicitly.
 
 #### Artifact layout
@@ -141,7 +141,7 @@ While a picker is training, the sealed-ML practitioner needs visibility into whe
 
 ### Key Entities
 
-- **Sealed pool**: An unordered set of cards from one MTG set, sized ~60–90, drawn from booster packs. Each card is represented in training and inference by its row in the `.npz` embedding cache (encoder-pooled text vector concatenated with deterministic game features). Basic lands are not part of the pool.
+- **Sealed pool**: An unordered set of cards from one MTG set, sized ~60–90, drawn from booster packs. Each card is represented in training and inference by its row in the stored card embeddings (encoder-pooled text vector concatenated with deterministic game features). Basic lands are not part of the pool.
 - **Pool corpus**: A pre-generated file containing many sealed pools, one pool per line, set-code-prefixed. Consumed by `train-picker`, `pick-decks`, and the existing deck search. The first slice is the validation set; the rest is the training set.
 - **Picker**: The new policy model — a transformer over a pool that emits one logit per pool card. Held in `models/sealed/picker/`.
 - **Scorer (frozen, training reward)**: An existing trained deck scorer. Its evaluations of sampled decks are the picker's training reward signal. Held in `models/sealed/scorer/` and not modified by this feature.
@@ -163,7 +163,7 @@ While a picker is training, the sealed-ML practitioner needs visibility into whe
 
 ## Assumptions
 
-- The `.npz` embedding cache is already populated for the cards in every pool the picker will see during training and inference. Re-running the existing `encode-cards` is a prerequisite that this feature does not duplicate.
+- The the stored card embeddings are already populated for the cards in every pool the picker will see during training and inference. Re-running the existing `encode-cards` is a prerequisite that this feature does not duplicate.
 - A trained scorer checkpoint is available in `models/sealed/scorer/`. This feature does not retrain or modify scorers; it consumes them frozen.
 - A pre-generated pools file of sufficient size (the spec assumes 100k+ pools as a baseline) is available. Pool generation is the existing `generate-pools` subcommand's responsibility, not this feature's.
 - The existing manabase heuristic (`compute_basic_lands`) is reused unchanged. It already accepts a list of chosen cards and computes a basic-land distribution from their mana-pip histogram; lands in the chosen list contribute no pips.

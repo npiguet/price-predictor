@@ -15,7 +15,7 @@ from the checkpoint on resume / bootstrap.
 
 | Field | Type | Default | Notes |
 |---|---|---|---|
-| `embedding_dim` | int | _(required)_ | Width of the `.npz` cache rows the picker consumes. Set at construction time from the loaded scorer's `ScorerConfig.d_model` (FR-002). |
+| `embedding_dim` | int | _(required)_ | Width of stored card embedding rows the picker consumes. Set at construction time from the loaded scorer's `ScorerConfig.d_model` (FR-002). |
 | `d_model` | int | `embedding_dim` | Picker internal width. When equal to `embedding_dim`, no input projection is inserted; otherwise a single `Linear(embedding_dim, d_model)` is inserted ahead of the first SAB (FR-002, § 1 step 2). |
 | `n_layers` | int | `4` | Number of SAB layers (FR-021). |
 | `n_heads` | int | `8` | Attention heads per layer. `d_model % n_heads == 0` enforced in `__post_init__` (FR-033). |
@@ -120,7 +120,7 @@ Dataclass for the `pick-decks` CLI.
 
 - `label` rejected if it contains `;`, `\|`, or whitespace (reuses
   `_parse_label` from `src/sealed/infrastructure/cli.py:35`).
-- Width compatibility between picker checkpoint and `.npz` cache enforced
+- Width compatibility between picker checkpoint and stored card embeddings enforced
   at load time (FR-035).
 
 ### 1.5 Runtime tensors (training step)
@@ -243,7 +243,7 @@ TrainPickerUseCase.execute()
     │
     ├─ load scorer (frozen)
     ├─ load auditor scorer (frozen, optional)
-    ├─ load .npz cache (frozen)
+    ├─ load stored card embeddings (frozen)
     ├─ load pool file
     ├─ build DeckPicker (or load via --resume / --picker-checkpoint)
     │
@@ -268,7 +268,7 @@ PickDecksConfig (from CLI)
 PickDecksUseCase.execute()
     │
     ├─ load picker (frozen)
-    ├─ load .npz cache (frozen)
+    ├─ load stored card embeddings (frozen)
     ├─ load pool file
     │
     ▼

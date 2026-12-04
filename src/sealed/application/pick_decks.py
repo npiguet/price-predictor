@@ -46,7 +46,7 @@ class PickDecksConfig:
     output: Path
     #: The ``.npz`` embeddings' tree, laid out like ``cards_path``; None
     #: reads them beside the cards.
-    embeddings_path: Path | None = None
+    card_embeddings_path: Path | None = None
     resume: bool = False
 
 
@@ -112,7 +112,7 @@ class PickDecksUseCase:
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         model, embedding_dim = self._load_picker(config.picker_checkpoint, device)
         locator = ConvertedCardLocator(
-            config.cards_path, embeddings_path=config.embeddings_path,
+            config.cards_path, card_embeddings_path=config.card_embeddings_path,
         )
 
         config.output.parent.mkdir(parents=True, exist_ok=True)
@@ -148,7 +148,7 @@ class PickDecksUseCase:
         if not progress.width_checked:
             self._check_width(
                 run.picker.embedding_dim, embeddings[valid_names[0]].shape[0],
-                run.config.picker_checkpoint, locator.embeddings_root,
+                run.config.picker_checkpoint, locator.card_embeddings_dir,
             )
             progress.width_checked = True
         deck = self._build_one_deck(run.picker, embeddings, valid_names)
@@ -171,7 +171,7 @@ class PickDecksUseCase:
         if embedding_dim != cache_width:
             raise ValueError(
                 f"Picker checkpoint {source} expects {embedding_dim}-wide card "
-                f"embeddings, but the .npz cache under {cards_path} is "
+                f"embeddings, but stored card embeddings under {cards_path} are "
                 f"{cache_width}-wide. Re-run `sealed encode-cards` with the "
                 "encoder this picker was trained on."
             )

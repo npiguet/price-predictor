@@ -16,7 +16,7 @@ Spec `specs/2026-04-27-encoder-fine-tuning.md` (and the implementation in
 `specs/015-encoder-fine-tuning/`) defines this as **Phase B**: a non-zero
 `--embedding-lr` puts the encoder in the training graph alongside the
 scorer, jointly trained on match outcomes. Phase A keeps the encoder
-frozen (the existing `.npz` cache feeds the scorer); Phase B unfreezes it.
+frozen (the existing stored card embeddings feed the scorer); Phase B unfreezes it.
 
 Starting point for the runs below: the gen2 best Phase A checkpoint —
 6 SAB layers, dropout 0.2, AdamW, `--lr 1e-5`, trained on

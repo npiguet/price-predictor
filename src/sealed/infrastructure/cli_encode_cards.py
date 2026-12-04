@@ -45,9 +45,9 @@ def _build_encode_cards_parser(subparsers) -> None:
         help="Directory containing .txt card script files (searched recursively)",
     )
     encode_parser.add_argument(
-        "--embeddings-path", default=None,
+        "--card-embeddings-path", default=None,
         help=(
-            "Directory the .npz embeddings are written to, laid out like "
+            "Directory the card embeddings are written to, laid out like "
             "--cards-path (a cache run directory); default: beside each card "
             "in --cards-path. --clean empties this directory's .npz files only."
         ),
@@ -188,14 +188,14 @@ def run_encode_cards(args: argparse.Namespace) -> int:
 
     vocab_path = Path(args.vocab_path)
     cards_path = Path(args.cards_path)
-    embeddings_path = Path(args.embeddings_path) if args.embeddings_path else None
+    card_embeddings_path = Path(args.card_embeddings_path) if args.card_embeddings_path else None
     input_err = _missing_input_error(vocab_path, cards_path)
     if input_err is not None:
         return input_err
 
     print(f"Encoding cards in {cards_path}")
-    if embeddings_path is not None:
-        print(f"Writing their embeddings to {embeddings_path}")
+    if card_embeddings_path is not None:
+        print(f"Writing their embeddings to {card_embeddings_path}")
 
     model.eval()
     tokenizer = load_tokenizer(vocab_path)
@@ -206,7 +206,7 @@ def run_encode_cards(args: argparse.Namespace) -> int:
 
     result = use_case.execute(
         EncodeCardsConfig(
-            cards_path=cards_path, clean=args.clean, embeddings_path=embeddings_path,
+            cards_path=cards_path, clean=args.clean, card_embeddings_path=card_embeddings_path,
         ),
         encoder,
         store,

@@ -34,7 +34,7 @@ progress logging, JSONL append, crash-restart — is reused unchanged from gen-1
 `../forge` checkout.
 **Storage**: append-only JSONL corpus (`output/draft/drafts.jsonl`, **unchanged
 schema**); reads existing agent checkpoints (`models/draft/agent/*.pt`) and the
-`.npz` card-embedding cache (`output/cardsfolder/`). Writes **no** new model
+`.npz` card embeddings (`output/cardsfolder/`). Writes **no** new model
 artifacts (FR-015).
 **Testing**: pytest (`tests/unit/draft/`, `tests/integration/`); JUnit 5 for the
 worker pick-protocol (Forge-dependent tests `@Tag("integration")`).

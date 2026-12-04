@@ -7,8 +7,9 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from sealed.infrastructure.cli_common import _add_embeddings_path, _missing_paths_error
+from sealed.infrastructure.cli_common import _add_card_embeddings_path, _missing_paths_error
 from sealed.infrastructure.cli_resume import (
+    require_resumed_card_embeddings_path,
     require_resumed_validation_fraction,
     resolve_resumable_args,
 )
@@ -54,7 +55,7 @@ def _add_picker_path_flags(parser: argparse.ArgumentParser) -> None:
         "--cards-path", default=None,
         help="Directory of .npz card embeddings. Required unless --resume. Resumable.",
     )
-    _add_embeddings_path(parser, resumable=True)
+    _add_card_embeddings_path(parser, resumable=True)
     parser.add_argument(
         "--checkpoint-dir", default=None,
         help=(
@@ -225,7 +226,7 @@ _TRAIN_PICKER_ARCHITECTURE_FLAGS: tuple[str, ...] = (
 )
 _RESUMABLE_PICKER_FLAG_NAMES: tuple[str, ...] = (
     "pools_path", "scorer_checkpoint", "auditor_scorer_checkpoint",
-    "cards_path", "embeddings_path", "checkpoint_dir",
+    "cards_path", "card_embeddings_path", "checkpoint_dir",
     "d_model", "n_layers", "n_heads", "d_ff", "dropout",
     "aux_weight", "normalize_advantage", "objective", "topk",
     "batch_size", "n_samples", "temperature",
@@ -235,7 +236,7 @@ _RESUMABLE_PICKER_FLAG_NAMES: tuple[str, ...] = (
 )
 _PICKER_PATH_FIELDS: frozenset[str] = frozenset({
     "pools_path", "scorer_checkpoint", "auditor_scorer_checkpoint",
-    "cards_path", "embeddings_path", "checkpoint_dir", "picker_checkpoint",
+    "cards_path", "card_embeddings_path", "checkpoint_dir", "picker_checkpoint",
 })
 
 
@@ -364,6 +365,7 @@ def _load_resumed_picker(args: argparse.Namespace) -> _ResumedPicker | int:
     try:
         resumed = PickerStore().load_checkpoint(Path(args.resume))
         require_resumed_validation_fraction(resumed.train_config, Path(args.resume))
+        require_resumed_card_embeddings_path(resumed.train_config, Path(args.resume))
     except (FileNotFoundError, MissingCheckpointEntry) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2

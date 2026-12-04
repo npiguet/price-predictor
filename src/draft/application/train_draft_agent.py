@@ -48,7 +48,7 @@ class TrainDraftAgentConfig:
     cards_path: Path
     #: The ``.npz`` embeddings' tree, laid out like ``cards_path``; None
     #: reads them beside the cards.
-    embeddings_path: Path | None = None
+    card_embeddings_path: Path | None = None
     #: Where the checkpoints (``latest.pt``, ``<timestamp>.pt``) go.
     checkpoint_dir: Path
     d_model: int | None = None

@@ -1,4 +1,4 @@
-"""EncodeCardsUseCase: encode card scripts to .npz embeddings."""
+"""EncodeCardsUseCase: encode card scripts to card embeddings."""
 
 from __future__ import annotations
 
@@ -15,11 +15,11 @@ class EncodeCardsConfig:
     clean: bool = False
     #: Where the ``.npz`` files go, laid out like ``cards_path``; None puts
     #: each beside its card.
-    embeddings_path: Path | None = None
+    card_embeddings_path: Path | None = None
 
     @property
-    def embeddings_root(self) -> Path:
-        return self.cards_path if self.embeddings_path is None else self.embeddings_path
+    def card_embeddings_dir(self) -> Path:
+        return self.cards_path if self.card_embeddings_path is None else self.card_embeddings_path
 
 
 @dataclass
@@ -30,10 +30,10 @@ class EncodeCardsResult:
 
 
 class EncodeCardsUseCase:
-    """Scan a directory of .txt card scripts and produce .npz embeddings.
+    """Scan a directory of .txt card scripts and produce card embeddings.
 
     Each card's ``.npz`` sits at the card's place in the embeddings tree
-    (beside the card unless ``embeddings_path`` names another tree).
+    (beside the card unless ``card_embeddings_path`` names another tree).
     Already-encoded cards (where a matching .npz exists) are skipped, and
     ``clean`` deletes every ``.npz`` of the embeddings tree first.
     Errors in individual cards are collected; processing continues.
@@ -46,7 +46,7 @@ class EncodeCardsUseCase:
         store,
         progress: Callable[[int, int], None] | None = None,
     ) -> EncodeCardsResult:
-        root = config.embeddings_root
+        root = config.card_embeddings_dir
         if config.clean:
             for f in root.rglob("*.npz"):
                 f.unlink()

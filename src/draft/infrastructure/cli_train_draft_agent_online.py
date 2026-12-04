@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from draft.infrastructure.cli_common import (
-    _add_embeddings_path,
+    _add_card_embeddings_path,
     _optional_path,
     _picker_checkpoint_missing,
 )
@@ -75,9 +75,9 @@ def _add_online_reward_flags(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--cards-path", required=True,
-        help=".npz embedding cache; fixes the model/scorer input width.",
+        help="Converted cards with the stored card embeddings beside them; fixes the model/scorer input width.",
     )
-    _add_embeddings_path(parser)
+    _add_card_embeddings_path(parser)
     parser.add_argument(
         "--checkpoint-dir", required=True,
         help="The run directory: latest.pt, the snapshots and best_*.pt, run.json, and "
@@ -248,7 +248,7 @@ def _online_config(args: argparse.Namespace, agents: _OnlineAgents):
         build_method=args.build_method,
         picker_checkpoint=_optional_path(args.picker_checkpoint),
         cards_path=Path(args.cards_path),
-        embeddings_path=_optional_path(args.embeddings_path),
+        card_embeddings_path=_optional_path(args.card_embeddings_path),
         agent_temperatures=agents.agent_temperatures,
         lr=args.lr,
         drafts_per_round=args.drafts_per_round,

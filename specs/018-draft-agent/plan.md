@@ -31,7 +31,7 @@ Forge seat (gen 2).
 `../forge` checkout.
 **Storage**: append-only JSONL corpus (`output/draft/drafts.jsonl`); torch
 checkpoints (`models/draft/agent/{timestamp}.pt` + `latest.pt`); reuses the
-`.npz` card-embedding cache (`output/cardsfolder/`).
+`.npz` card embeddings (`output/cardsfolder/`).
 **Testing**: pytest (`tests/unit/draft/`, `tests/integration/`); JUnit 5 for
 `DraftWorkerMain` (Forge-dependent tests `@Tag("integration")`).
 **Target Platform**: Linux/Windows dev workstation, single GPU (CUDA 12.6) or

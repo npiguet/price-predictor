@@ -20,7 +20,7 @@ def _parse(*argv: str):
 
 
 def test_a_scorer_resume_lists_the_outcomes_cards_and_embeddings_it_recorded(monkeypatch):
-    recorded = {"outcomes_path": "o.txt", "cards_path": "cards", "embeddings_path": "emb"}
+    recorded = {"outcomes_path": "o.txt", "cards_path": "cards", "card_embeddings_path": "emb"}
     monkeypatch.setattr(ScorerStore, "load_checkpoint", lambda _self, _path: _Loaded(recorded))
     args = _parse("train-scorer", "--resume", "run/latest.pt", "--cards-path", "given")
 

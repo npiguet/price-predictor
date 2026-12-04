@@ -194,7 +194,7 @@ class TestEncodeCardsSaveArgs:
 
 
 class TestEmbeddingsApartFromTheCards:
-    """``embeddings_path``: the ``.npz`` files go to a tree of their own, laid
+    """``card_embeddings_path``: the ``.npz`` files go to a tree of their own, laid
     out like the cards, and ``--clean`` empties only that tree."""
 
     def _trees(self, tmp_path):
@@ -209,7 +209,7 @@ class TestEmbeddingsApartFromTheCards:
         from sealed.infrastructure.embedding_store import EmbeddingStore
 
         return EncodeCardsUseCase().execute(
-            EncodeCardsConfig(cards_path=cards, clean=clean, embeddings_path=embeddings),
+            EncodeCardsConfig(cards_path=cards, clean=clean, card_embeddings_path=embeddings),
             _mock_encoder(np.ones(4, dtype=np.float32)), EmbeddingStore(),
         )
 
@@ -304,7 +304,7 @@ class TestEncodeCardsScorerCheckpointHappyPath:
             scorer_checkpoint=str(ckpt),
             vocab_path=str(vocab_path),
             cards_path=str(cards_dir),
-            embeddings_path=None,
+            card_embeddings_path=None,
             clean=True,
         )
         rc = run_encode_cards(ns)

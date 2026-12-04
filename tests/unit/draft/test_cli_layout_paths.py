@@ -134,11 +134,11 @@ class TestTheOnlineTrainersRunDirectory:
         config = TrainDraftAgentOnlineConfig(
             learner_label="gen-3", scorer_checkpoint=Path("s.pt"), cards_path=Path("cards"),
             output_path=Path("d.jsonl"), checkpoint_dir=Path(_RUN),
-            worker_log_dir=Path(_RUN) / "logs", embeddings_path=Path(_CACHE),
+            worker_log_dir=Path(_RUN) / "logs", card_embeddings_path=Path(_CACHE),
         )
         generation = TrainDraftAgentOnlineUseCase._generation_config(config, 2.0)
         assert generation.worker_log_dir == Path(_RUN) / "logs"
-        assert generation.embeddings_path == Path(_CACHE)
+        assert generation.card_embeddings_path == Path(_CACHE)
 
     def test_its_checkpoints_are_written_in_the_config_s_directory(self, tmp_path):
         """``_snapshot`` and ``_write_best`` name files in ``checkpoint_dir``."""
@@ -206,39 +206,39 @@ class TestGenerateDraftDataWorkerLogs:
 
 
 # --------------------------------------------------------------------------- #
-# --embeddings-path on every reader of the .npz cache
+# --card-embeddings-path on every reader of stored card embeddings
 # --------------------------------------------------------------------------- #
 
 class TestEmbeddingsPath:
     def test_the_offline_trainers_read_them_where_the_flag_says(self):
         assert _resolve_train_agent_config(
             _args("train-draft-agent", *_FRESH, "--checkpoint-dir", _RUN,
-                  "--embeddings-path", _CACHE), None,
-        ).embeddings_path == Path(_CACHE)
+                  "--card-embeddings-path", _CACHE), None,
+        ).card_embeddings_path == Path(_CACHE)
         assert _resolve_train_agent_rl_config(
-            _rl("--checkpoint-dir", _RUN, "--embeddings-path", _CACHE), None,
-        ).embeddings_path == Path(_CACHE)
+            _rl("--checkpoint-dir", _RUN, "--card-embeddings-path", _CACHE), None,
+        ).card_embeddings_path == Path(_CACHE)
 
     def test_a_resumed_offline_trainer_keeps_them(self):
         args = _args("train-draft-agent", "--resume", "x.pt")
         assert _resolve_train_agent_config(
-            args, {"embeddings_path": _CACHE}).embeddings_path == Path(_CACHE)
+            args, {"card_embeddings_path": _CACHE}).card_embeddings_path == Path(_CACHE)
 
     def test_unset_they_are_read_beside_the_cards(self):
         fresh = _args("train-draft-agent", *_FRESH, "--checkpoint-dir", _RUN)
-        assert _resolve_train_agent_config(fresh, None).embeddings_path is None
+        assert _resolve_train_agent_config(fresh, None).card_embeddings_path is None
         assert _resolve_train_agent_rl_config(
-            _rl("--checkpoint-dir", _RUN), None).embeddings_path is None
+            _rl("--checkpoint-dir", _RUN), None).card_embeddings_path is None
 
     def test_generate_draft_data_reads_them_where_the_flag_says(self, monkeypatch):
         config = TestGenerateDraftDataWorkerLogs()._config(
-            monkeypatch, "--embeddings-path", _CACHE)
-        assert config.embeddings_path == Path(_CACHE)
+            monkeypatch, "--card-embeddings-path", _CACHE)
+        assert config.card_embeddings_path == Path(_CACHE)
 
     def test_the_online_trainer_reads_them_where_the_flag_says(self, monkeypatch):
         config = TestTheOnlineTrainersRunDirectory()._config(
-            monkeypatch, "--checkpoint-dir", _RUN, "--embeddings-path", _CACHE)
-        assert config.embeddings_path == Path(_CACHE)
+            monkeypatch, "--checkpoint-dir", _RUN, "--card-embeddings-path", _CACHE)
+        assert config.card_embeddings_path == Path(_CACHE)
 
     def test_validate_builder_reads_them_where_the_flag_says(self, monkeypatch):
         from draft.application import validate_builder
@@ -248,9 +248,9 @@ class TestEmbeddingsPath:
         monkeypatch.setattr(validate_builder, "format_diagnostic", lambda _diagnostic: "")
         args = _args("validate-builder", "--pools-from", "d.jsonl", "--scorer-checkpoint", "s.pt",
                      "--picker-checkpoint", "p.pt", "--cards-path", "cards",
-                     "--embeddings-path", _CACHE)
+                     "--card-embeddings-path", _CACHE)
         assert args.func(args) == 0
-        assert seen[0].embeddings_path == Path(_CACHE)
+        assert seen[0].card_embeddings_path == Path(_CACHE)
 
     def test_the_online_width_probe_reads_the_embeddings_tree(self, tmp_path):
         import numpy as np
@@ -270,5 +270,5 @@ class TestEmbeddingsPath:
          "--cards-path", "cards", "--output-path", "o/d.jsonl", "--checkpoint-dir", _RUN],
     ])
     def test_every_writer_lists_the_embeddings_it_read(self, argv):
-        args = _args(*argv, "--embeddings-path", _CACHE)
+        args = _args(*argv, "--card-embeddings-path", _CACHE)
         assert Path(_CACHE) in cli.RUN_MANIFESTS[argv[0]].input_paths(args)

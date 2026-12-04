@@ -555,7 +555,7 @@ loss, smaller). Combining the ablations:
 **Caveat — the runtime win requires a downstream change.** Currently
 `sealed/domain/card_embedding_layout.text_dim(d) = 2·d` is the canonical
 text-vector width, baked into `deck_scorer.SealedScorerConfig.d_model` (=
-`total_dim(256) = 544`), the `.npz` cache split, and the Phase-B text-vec
+`total_dim(256) = 544`), stored card embeddings split, and the Phase-B text-vec
 splice in `match_outcomes_loader.py`. Until `card_embedding_layout` /
 `deck_scorer` / `match_outcomes_loader` derive the text dim from the actual
 saved encoder's `pooled_dim` instead of assuming `2·d_model`, training a

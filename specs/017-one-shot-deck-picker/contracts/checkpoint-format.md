@@ -67,13 +67,13 @@ upstream (FR-022, FR-023). The two configs serve different roles:
 ## Width validation
 
 At training-run startup, `train-picker` validates the picker checkpoint's
-`config.embedding_dim` against the loaded `.npz` cache's row width (read
+`config.embedding_dim` against the loaded stored card embeddings' row width (read
 from the first cache file by `ConvertedCardLocator.load_embedding(...).shape[-1]`).
 On mismatch, raises a `ValueError` with the same shape as `_check_scorer_width`
 (`train_scorer.py:430`):
 
 ```
---resume <path> expects {N}-wide card embeddings, but the .npz cache under
+--resume <path> expects {N}-wide card embeddings, but stored card embeddings under
 <cards-path> is {M}-wide. Re-run `sealed encode-cards` with the encoder
 this picker was trained on, or start a fresh picker (drop --resume).
 ```
@@ -81,7 +81,7 @@ this picker was trained on, or start a fresh picker (drop --resume).
 (FR-034.)
 
 Inference path (`pick-decks`) performs the same check against the picker
-checkpoint loaded via `--picker-checkpoint` and the `.npz` cache (FR-035).
+checkpoint loaded via `--picker-checkpoint` and stored card embeddings (FR-035).
 
 ## Backwards / forwards compatibility
 

@@ -95,7 +95,7 @@ class TrainDraftAgentOnlineConfig:
     cards_path: Path
     #: The ``.npz`` embeddings' tree, laid out like ``cards_path``; None
     #: reads them beside the cards.
-    embeddings_path: Path | None = None
+    card_embeddings_path: Path | None = None
 
     # Rollout & optimisation (FR-004, FR-006, FR-025)
     agent_temperatures: dict[str, float] | None = None
@@ -226,7 +226,7 @@ class TrainDraftAgentOnlineUseCase:
         # One memoizing locator for the labeler, every pick service, and the
         # trainer, so each card's .npz is decompressed once for the whole run.
         locator = ConvertedCardLocator(
-            config.cards_path, embeddings_path=config.embeddings_path,
+            config.cards_path, card_embeddings_path=config.card_embeddings_path,
         )
         loader = RoundLoader(locator)
         generation = base_generation(loaded.base.rl_metadata)
@@ -317,7 +317,7 @@ class TrainDraftAgentOnlineUseCase:
             build_method=config.build_method,
             picker_checkpoint=config.picker_checkpoint,
             cards_path=config.cards_path,
-            embeddings_path=config.embeddings_path,
+            card_embeddings_path=config.card_embeddings_path,
             output_path=config.output_path,
             resume=True,
             agent_checkpoints=dict(config.frozen),

@@ -156,7 +156,7 @@ Single Python project with hexagonal layout under `src/`:
 
 - [X] T039 [US2] In `run_encode_cards` (`src/sealed/infrastructure/cli.py`), when the user supplied `--scorer-checkpoint`, construct `CardPriceTransformerModel` from `TransformerConfig(**loaded.encoder_config)` and call `model.load_state_dict(loaded.encoder_state_dict)` to populate weights — **the Phase B checkpoint is self-contained**, the price-predictor `latest.pt` is not touched in this path. The `EncodeCardsUseCase` itself remains unchanged (it only sees a configured `CardEncoder`) per research.md "Reuse" note. Depends on T038.
 
-**Checkpoint**: User Stories 1 AND 2 work independently. The Phase B checkpoint produced by US1 can be fed straight into `encode-cards --scorer-checkpoint` to refresh the `.npz` cache.
+**Checkpoint**: User Stories 1 AND 2 work independently. The Phase B checkpoint produced by US1 can be fed straight into `encode-cards --scorer-checkpoint` to refresh stored card embeddings.
 
 ---
 
@@ -164,7 +164,7 @@ Single Python project with hexagonal layout under `src/`:
 
 **Goal**: Use the existing `evaluate-scorer` to compare Phase A and Phase B checkpoints head-to-head on the same pool set; reverting to Phase A if Phase B regresses requires no code changes (SC-003).
 
-**Independent Test**: Given two checkpoints (`best_phaseA.pt`, `best_phaseB.pt`) and a refreshed `.npz` cache for each, `evaluate-scorer --checkpoint <ckpt> --set <SET>` runs against each and reports win rate, match counts, and per-checkpoint statistics in a directly comparable form.
+**Independent Test**: Given two checkpoints (`best_phaseA.pt`, `best_phaseB.pt`) and refreshed stored card embeddings for each, `evaluate-scorer --checkpoint <ckpt> --set <SET>` runs against each and reports win rate, match counts, and per-checkpoint statistics in a directly comparable form.
 
 ### Implementation for User Story 3
 
@@ -216,7 +216,7 @@ US4 has no incremental implementation beyond US1's drift metric (T029) and Phase
 - **Foundational (Phase 2)**: Depends on Setup. **BLOCKS all user stories.**
 - **User Story 1 (Phase 3)**: Depends on Foundational complete.
 - **User Story 2 (Phase 4)**: Depends on Foundational complete. Independent of US1 (its tests use hand-crafted Phase B payloads).
-- **User Story 3 (Phase 5)**: Depends on US1 + US2 complete (needs a real Phase B checkpoint and a refreshed `.npz` cache to verify the deployment metric).
+- **User Story 3 (Phase 5)**: Depends on US1 + US2 complete (needs a real Phase B checkpoint and refreshed stored card embeddings to verify the deployment metric).
 - **User Story 4 (Phase 6)**: Depends on Foundational + US1 (US1 implements the drift metric and encoder grad-norm logging that US4's tests assert on).
 - **Polish (Phase 7)**: Depends on all four user stories.
 
@@ -278,7 +278,7 @@ Task: "train_config-in-checkpoint test in tests/unit/sealed/application/test_tra
 
 ### MVP First (User Story 1 + User Story 2)
 
-US1 and US2 are both P1 because Phase B improvements are invisible without `encode-cards` refreshing the `.npz` cache. The MVP slice is: Phase 1 → Phase 2 → US1 + US2 in parallel → Phase 7 §T043 (smoke test).
+US1 and US2 are both P1 because Phase B improvements are invisible without `encode-cards` refreshing stored card embeddings. The MVP slice is: Phase 1 → Phase 2 → US1 + US2 in parallel → Phase 7 §T043 (smoke test).
 
 1. Phase 1: Setup.
 2. Phase 2: Foundational (CRITICAL — blocks all stories).

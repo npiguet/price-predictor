@@ -39,7 +39,7 @@ python -m draft train-draft-agent-rl \
 | `--entropy-coef` | no | `0.01` | yes | Initial entropy-bonus coefficient (val-driven schedule). |
 | `--value-weight` | no | `1.0` | yes | Critic-MSE coefficient. |
 | `--lr`, `--warmup-frac`, `--batch-size`, `--max-grad-norm`, `--epochs`, `--validation-fraction`, `--evals-per-epoch`, `--patience`, `--lr-decay-patience`, `--lr-decay-factor`, `--min-lr` | no | gen-1 defaults | yes | Identical semantics to `train-draft-agent`. |
-| `--cards-path` | no | `output/cardsfolder/` | yes | `.npz` cache. |
+| `--cards-path` | no | `output/cardsfolder/` | yes | stored card embeddings. |
 | `--resume` | yes (xor `--checkpoint`) | — | — | Continue an RL run (weights+optimizer+epoch+best+anneal). Architecture + RL hyper-params inherited; CLI flags override resumable ones. |
 
 **Not accepted**: architecture flags (`--d-model/--n-layers/--n-heads/--ff-dim/--dropout`)
@@ -58,7 +58,7 @@ Each failure prints `Error: …` to stderr and exits nonzero:
 | `--rollout-temperature` missing (required) | 2 |
 | `--rollout-temperature <= 0` | 2 |
 | `--checkpoint`/`--resume` file missing | 2 |
-| Checkpoint `embedding_dim` ≠ `.npz` cache width | (raised `ValueError`, nonzero) |
+| Checkpoint `embedding_dim` ≠ stored card embeddings width | (raised `ValueError`, nonzero) |
 | Corpus empty / no usable examples | (raised `ValueError`, nonzero) |
 | Architecture inconsistency in loaded config | 6 (`DraftAgentArchitectureError`, as gen-1) |
 

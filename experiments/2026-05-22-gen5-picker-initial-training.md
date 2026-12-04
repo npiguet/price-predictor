@@ -21,7 +21,7 @@ explicit per-instance search outright — the bar is to come close while being
 far cheaper, and ideally to generalize patterns the search rediscovers from
 scratch on every pool.
 
-Gen-5 retrains nothing upstream: the scorer and the `.npz` embedding cache
+Gen-5 retrains nothing upstream: the scorer and the stored card embeddings
 are frozen. That makes the picker's quality **upper-bounded by the gen-4
 scorer** — the picker maximizes the scorer's deck score, so it can be no
 better than the scorer's judgment of what a good deck is. This bound matters
@@ -54,7 +54,7 @@ not the policy.
   layers (the scorer's self-attention block, reused), a per-card head (one
   logit per pool card), and an auxiliary pool-quality head (one scalar per
   pool). Default 4 layers / 8 heads; internal width inherits the 544-wide
-  `.npz` cache.
+  stored card embeddings.
 - **Training.** REINFORCE from random init against the training scorer.
   Per step: sample `--n-samples` (64) decks per pool with a GPU-batched
   without-replacement sampler, score them with the training scorer, and

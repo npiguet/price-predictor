@@ -15,7 +15,7 @@ participating in self-play matches.
    ```
 2. A trained sealed encoder checkpoint at `models/sealed/encoder/latest.pt`
    (produced by `python -m sealed train-encoder`, spec 016).
-3. The card-embedding `.npz` cache populated under `output/cardsfolder/`
+3. The stored card embeddings populated under `output/cardsfolder/`
    (produced by `python -m sealed encode-cards`).
 4. A trained deck scorer at `models/sealed/scorer/latest.pt` (produced by
    `python -m sealed train-scorer`, specs 011 / 015). This is the picker's
@@ -216,7 +216,7 @@ resulting `match-outcomes.txt` rows feed the next `train-scorer` run.
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| `Error: ...expects {N}-wide card embeddings, but the .npz cache under <path> is {M}-wide` | Picker / scorer trained against a different encoder than the one that produced the current cache | Re-run `sealed encode-cards` with the right encoder, or load a picker that matches the cache. |
+| `Error: ...expects {N}-wide card embeddings, but stored card embeddings under <path> are {M}-wide` | Picker / scorer trained against a different encoder than the one that produced the current stored card embeddings | Re-run `sealed encode-cards` with the right encoder, or load a picker that matches the cache. |
 | `Error: --n-heads {H} does not divide --d-model {D}` | Bad CLI flag combination | Pick `n_heads` that divides `d_model`. |
 | `Error: --kl-coef is ... but there is no --picker-checkpoint ...` | Non-zero KL coef without a reference checkpoint, given or recorded by the resumed run | Pass `--picker-checkpoint` on a fresh run, or set `--kl-coef 0`. |
 | `Error: --resume and --picker-checkpoint are mutually exclusive` | Both flags passed | Pick one — resume continues an existing run; picker-checkpoint bootstraps a fresh one. |

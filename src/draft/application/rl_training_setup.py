@@ -48,7 +48,7 @@ def load_corpus(config: TrainDraftAgentRLConfig) -> RLCorpus:
     """Read and convert the corpora; refuse one with nothing for the learner."""
     on_policy, critic_only = _read_corpora(config)
     locator = ConvertedCardLocator(
-        config.cards_path, embeddings_path=config.embeddings_path,
+        config.cards_path, card_embeddings_path=config.card_embeddings_path,
     )
     loader = _Loader(locator, set(config.learner_agents))
     examples, trajectories = loader.build(on_policy, critic_only)

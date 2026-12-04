@@ -36,7 +36,7 @@ def _load_dataset(
 
     t1 = time.monotonic()
     examples, embedding_table = build_training_examples(
-        outcomes, config.cards_path, embeddings_path=config.embeddings_path,
+        outcomes, config.cards_path, card_embeddings_path=config.card_embeddings_path,
     )
     _log(
         f"  built {len(examples)} training examples "

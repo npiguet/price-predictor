@@ -79,7 +79,7 @@ An operator wants to advance the agent one generation end to end: freeze the ref
 - **Failed builds among learner seats**: seats with an empty deck / null score must drop out of reward, pod mean, and gradient without aborting the run.
 - **A pod where only one non-failed seat remains**: the leave-one-out pod mean has no "other seats" to average → that seat's reward is undefined and it is excluded.
 - **Critic-only (off-policy) corpora supplied**: must contribute to the value regression and coverage but never to the policy gradient.
-- **Architecture / embedding-width mismatch**: a reference checkpoint whose architecture disagrees with the embedding cache must fail fast with a clear message, not a low-level shape error.
+- **Architecture / embedding-width mismatch**: a reference checkpoint whose architecture disagrees with card embeddings must fail fast with a clear message, not a low-level shape error.
 - **Empty learner whitelist**: no learner seats → reject at startup.
 - **Trailing partial line in a corpus** (a generator crash mid-write) → tolerated by the reader, as in the existing corpus format.
 
@@ -111,7 +111,7 @@ An operator wants to advance the agent one generation end to end: freeze the ref
 
 - **FR-015**: Learner seats with a failed build MUST be excluded from the reward, the pod mean, and the gradient, without aborting the run.
 - **FR-016**: On-policy pairing is an **operator responsibility**: because no generating-checkpoint provenance is stored in the corpus (operator convention only — see FR-021), the system MUST NOT attempt to hard-reject a corpus on a provenance mismatch. Its only safeguard is the FR-009 anomaly warning.
-- **FR-017**: At startup the system MUST validate that the reference checkpoint exists and its architecture matches the embedding-cache width, that the learner whitelist is non-empty, and that a rollout temperature is **supplied explicitly and positive** (the corpus stores none — FR-021 — so it cannot be read back and MUST be provided by the operator); failures exit nonzero with a clear message.
+- **FR-017**: At startup the system MUST validate that the reference checkpoint exists and its architecture matches card embeddings width, that the learner whitelist is non-empty, and that a rollout temperature is **supplied explicitly and positive** (the corpus stores none — FR-021 — so it cannot be read back and MUST be provided by the operator); failures exit nonzero with a clear message.
 
 **Optimisation & checkpoints**
 
@@ -164,7 +164,7 @@ An operator wants to advance the agent one generation end to end: freeze the ref
 - **Reward unit**: the established pod-relative leave-one-out **deck score** (the training scorer scalar the gen-1 critic regressed) is the reward and the promotion metric. The Bradley-Terry temperature fit and the "beat the whole pod" product objective are explicitly out of scope; the reward stays the gen-1 pod-relative **mean** form.
 - **On-policy estimator**: gen-2 uses REINFORCE with a GAE baseline. PPO (clipped-ratio, multi-epoch corpus reuse) and vine/pack-2-forking advantage estimation are deferred to later generations.
 - **Provenance mechanism**: pairing a corpus to its generating checkpoint is handled by **operator convention** (corpus filename + per-run id) — no provenance field is added to the corpus and the trainer performs no hard provenance check. Its only safeguard is the FR-009 behaviour-anomaly warning. (Clarified 2026-06-13.)
-- **Unchanged components**: the model architecture, typed-token state representation, recency scheme, embedding cache, and corpus schema (no change at all) are reused from gen-1 / live-play. The live-play rollout command is reused as-is.
+- **Unchanged components**: the model architecture, typed-token state representation, recency scheme, card embeddings, and corpus schema (no change at all) are reused from gen-1 / live-play. The live-play rollout command is reused as-is.
 - **Phase A only**: the encoder is frozen; no joint encoder fine-tuning and no picker/scorer changes.
 - **Only new code is the trainer and its multi-corpus input**: the genuinely new artifacts in this feature are User Story 1's RL trainer and the trainer's multi-corpus (critic-only) input. No corpus schema change and no provenance field are added (pairing is by operator convention). The cross-generation yardstick (US2) and the self-play loop (US3) introduce **no new code** — they are operator runbooks/conventions over **existing** commands (the data generator in greedy or sample mode, and the per-agent deck-composition analysis) plus the US1 trainer, run by hand. They are kept in the spec so they flow into the quickstart documentation, not because they require a build.
 - **Yardstick is greedy, single shared run**: the evaluation pass runs the data generator in greedy/deterministic mode (measuring deployed strength, no sampling noise) as one fixed-mix run with randomized co-seating; per-agent mean raw `deck_score` is read from the existing analysis command. Greedy mode for the yardstick is an inferred evaluation convention (the design rationale mandates the fixed-mix randomized co-seating explicitly but does not literally pin the pick-mode).

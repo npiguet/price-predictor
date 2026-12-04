@@ -45,7 +45,7 @@ class BuildDecksConfig:
     output: Path
     #: The ``.npz`` embeddings' tree, laid out like ``cards_path``; None
     #: reads them beside the cards.
-    embeddings_path: Path | None = None
+    card_embeddings_path: Path | None = None
     sa_temperature: float = 0.8
     sa_cooling: float = 0.85
     sa_max_iterations: int = 200
@@ -134,7 +134,7 @@ class BuildDecksUseCase:
         pools = parse_pools(config.pools_path)
         model = self._load_model(config.checkpoint)
         locator = ConvertedCardLocator(
-            config.cards_path, embeddings_path=config.embeddings_path,
+            config.cards_path, card_embeddings_path=config.card_embeddings_path,
         )
 
         config.output.parent.mkdir(parents=True, exist_ok=True)

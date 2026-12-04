@@ -61,7 +61,7 @@ separate, later specs.
 - Live use of the critic head for in-draft decisions — only the policy selects;
   the critic is at most logged.
 - Changes to the offline training command (`train-draft-agent`), the model
-  architecture, the `.npz` embedding cache, or the `drafts.jsonl` schema.
+  architecture, the stored card embeddings, or the `drafts.jsonl` schema.
 - Parallel/multi-worker draft throughput — one worker per invocation, as today;
   the supervisor still restarts it on JVM crash.
 
@@ -191,7 +191,7 @@ run continues toward `--n-drafts` (the abandoned draft does not count). No
 Forge/first-card/random substitute is ever written. Faults that trigger this:
 
 - A Python-side policy or state-tracking error, or a request whose legal actions
-  are *entirely* un-embeddable (not expected with a complete `.npz` cache — note
+  are *entirely* un-embeddable (not expected with a complete stored card embeddings — note
   that dropping *individual* un-embeddable cards from the action set is normal,
   matching offline training, not a fault).
 - A malformed or mismatched `<<DRAFT-PICK-RESPONSE>>` (a protocol desync).

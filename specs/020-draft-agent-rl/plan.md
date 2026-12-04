@@ -15,7 +15,7 @@ KL-anchored policy-gradient + critic-MSE + entropy update (REINFORCE+GAE, not
 PPO). It writes the next-generation checkpoint with self-describing RL metadata.
 
 Everything else is reuse: the model, typed-token state, corpus schema, frozen
-encoder/`.npz` cache, and the deck-score reward are unchanged. The
+encoder/stored card embeddings, and the deck-score reward are unchanged. The
 cross-generation **yardstick** (US2) and the **self-play loop** (US3) introduce
 no code — they are operator runbooks over the existing `generate-draft-data`
 (greedy vs sample) and `analyze-generated-decks`, with promotion as a manual
@@ -30,7 +30,7 @@ backward-compatible checkpoint RL-metadata extension.
 `draft_state`/`draft_geometry`, `ConvertedCardLocator`, `cli_resume`, and the
 REINFORCE helper patterns from `train_picker`)
 **Storage**: `.pt` checkpoints under `models/draft/agent/`; reads `drafts.jsonl`
-corpora and the `.npz` embedding cache. No new on-disk schema (corpus unchanged;
+corpora and the stored card embeddings. No new on-disk schema (corpus unchanged;
 checkpoint gains optional `rl_metadata`)
 **Testing**: `pytest` — fast unit tests under `tests/unit/draft/`, an integration
 smoke test under `tests/integration/`; `ruff check`

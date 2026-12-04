@@ -8,13 +8,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
-def _add_embeddings_path(parser: argparse.ArgumentParser, *, resumable: bool = False) -> None:
+def _add_card_embeddings_path(parser: argparse.ArgumentParser, *, resumable: bool = False) -> None:
     """Where the ``.npz`` card embeddings ``sealed encode-cards`` wrote are read."""
     parser.add_argument(
-        "--embeddings-path", default=None,
+        "--card-embeddings-path", default=None,
         help=(
             "Directory of the .npz card embeddings, laid out like --cards-path "
-            "(sealed encode-cards --embeddings-path); default: beside the cards "
+            "(sealed encode-cards --card-embeddings-path); default: beside the cards "
             "in --cards-path." + (" Resumable." if resumable else "")
         ),
     )
@@ -51,11 +51,15 @@ def _load_resumed_run(args: argparse.Namespace) -> _ResumedRun | None:
         return _ResumedRun(train_config=None)
     from draft.infrastructure.draft_agent_store import DraftAgentStore
     from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
-    from sealed.infrastructure.cli_resume import require_resumed_validation_fraction
+    from sealed.infrastructure.cli_resume import (
+        require_resumed_card_embeddings_path,
+        require_resumed_validation_fraction,
+    )
 
     try:
         resumed = DraftAgentStore().load_checkpoint(Path(args.resume))
         require_resumed_validation_fraction(resumed.train_config, Path(args.resume))
+        require_resumed_card_embeddings_path(resumed.train_config, Path(args.resume))
     except (FileNotFoundError, MissingCheckpointEntry) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return None

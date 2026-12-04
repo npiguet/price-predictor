@@ -330,7 +330,7 @@ def resolve_min_lr(lr: float, min_lr: float | None) -> float:
 
 
 def probe_embedding_width(cards_path: Path) -> int | None:
-    """Width of the ``.npz`` cache, read from the first cached card found.
+    """Width of the stored card embeddings, read from the first cached card found.
 
     The trainers that read a corpus learn this from the loader after ingesting
     it; an online run has no corpus at startup, so the cache is probed directly
@@ -348,14 +348,14 @@ def probe_embedding_width(cards_path: Path) -> int | None:
 def check_embedding_width(
     agent_config: Any, config: TrainDraftAgentOnlineConfig,
 ) -> int:
-    """Fail fast when the checkpoint and the ``.npz`` cache disagree (rule 7).
+    """Fail fast when the checkpoint and the stored card embeddings disagree (rule 7).
 
     Without this the mismatch would surface as a torch shape error deep inside
     the first round's forward — after Forge has already started and drafted.
     """
     from draft.application.imitation_model_setup import _check_dims
 
-    embeddings = config.embeddings_path or config.cards_path
+    embeddings = config.card_embeddings_path or config.cards_path
     width = probe_embedding_width(embeddings)
     if width is None:
         raise OnlineConfigError(

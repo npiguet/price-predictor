@@ -8,8 +8,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from sealed.application.train_scorer import TrainScorerConfig
-from sealed.infrastructure.cli_common import _add_embeddings_path, _missing_paths_error
+from sealed.infrastructure.cli_common import _add_card_embeddings_path, _missing_paths_error
 from sealed.infrastructure.cli_resume import (
+    require_resumed_card_embeddings_path,
     require_resumed_validation_fraction,
     resolve_resumable_args,
 )
@@ -56,7 +57,7 @@ def _add_scorer_path_flags(train_parser: argparse.ArgumentParser) -> None:
             "Resumable."
         ),
     )
-    _add_embeddings_path(train_parser, resumable=True)
+    _add_card_embeddings_path(train_parser, resumable=True)
     train_parser.add_argument(
         "--checkpoint-dir",
         default=None,
@@ -144,7 +145,7 @@ def _add_scorer_phase_flags(train_parser: argparse.ArgumentParser) -> None:
         "--embedding-lr", type=float, default=None,
         help=(
             "Encoder parameter group's learning rate (default: 0.0). "
-            "0 = Phase A (encoder frozen, consumes the .npz cache). "
+            "0 = Phase A (encoder frozen, consumes stored card embeddings). "
             "Non-zero = Phase B (encoder fine-tuned alongside the scorer); "
             "Phase B requires --scorer-checkpoint xor --resume."
         ),
@@ -209,14 +210,14 @@ def _add_scorer_schedule_flags(train_parser: argparse.ArgumentParser) -> None:
 
 
 _RESUMABLE_FLAG_NAMES: tuple[str, ...] = (
-    "outcomes_path", "cards_path", "embeddings_path", "checkpoint_dir",
+    "outcomes_path", "cards_path", "card_embeddings_path", "checkpoint_dir",
     "epochs", "batch_size", "lr",
     "n_layers", "n_heads", "n_seeds", "d_ff", "mlp_hidden", "dropout",
     "embedding_lr", "patience", "validation_fraction", "random_seed",
     "encoder_chunk_size", "max_grad_norm", "margin_weighting",
 )
 _PATH_FIELDS: frozenset[str] = frozenset({
-    "outcomes_path", "cards_path", "embeddings_path", "checkpoint_dir",
+    "outcomes_path", "cards_path", "card_embeddings_path", "checkpoint_dir",
     "encoder_checkpoint", "scorer_checkpoint", "resume",
 })
 #: The path flags a fresh run must give: a resumed run inherits them from its checkpoint.
@@ -420,6 +421,7 @@ def _load_scorer_checkpoints(args: argparse.Namespace) -> _ResumedScorer | int:
         if args.resume is not None:
             loaded = ScorerStore().load_checkpoint(Path(args.resume))
             require_resumed_validation_fraction(loaded.train_config, Path(args.resume))
+            require_resumed_card_embeddings_path(loaded.train_config, Path(args.resume))
             resumed = _ResumedScorer(loaded.train_config, loaded.encoder_state_dict is not None)
         if args.scorer_checkpoint is not None:
             ScorerStore().load_checkpoint(Path(args.scorer_checkpoint))

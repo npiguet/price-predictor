@@ -14,7 +14,7 @@ python -m sealed train-scorer [options]
 
 Two valid invocation shapes:
 
-1. **Phase A** — encoder frozen (consumes `.npz` cache), scorer trained from scratch or resumed.
+1. **Phase A** — encoder frozen (consumes stored card embeddings), scorer trained from scratch or resumed.
 2. **Phase B** — encoder fine-tuned alongside the scorer; bootstrapped from a Phase A checkpoint or resumed from a Phase B checkpoint.
 
 The current run's phase is determined by `--embedding-lr`:

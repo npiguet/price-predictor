@@ -12,7 +12,7 @@ Rules to respect when running or changing `build-vocab`, `train-encoder`, `train
 
 ## Scorer and picker
 
-- `train-scorer` Phase A (the default, `--embedding-lr 0`) reads the `.npz` cache with the encoder frozen. Phase B (`--embedding-lr` nonzero) fine-tunes the encoder jointly and needs either `--scorer-checkpoint <phaseA>.pt` (fresh start, encoder from the then-required `--encoder-checkpoint`) or `--resume <phaseB>.pt`.
+- `train-scorer` Phase A (the default, `--embedding-lr 0`) reads stored card embeddings with the encoder frozen. Phase B (`--embedding-lr` nonzero) fine-tunes the encoder jointly and needs either `--scorer-checkpoint <phaseA>.pt` (fresh start, encoder from the then-required `--encoder-checkpoint`) or `--resume <phaseB>.pt`.
 - A Phase B checkpoint carries `encoder_state_dict` and `encoder_config`, so the file is self-contained.
 - Architecture flags configure a fresh run only. On `--resume`, `--scorer-checkpoint` or `--picker-checkpoint` they are forbidden; the architecture comes from the checkpoint.
 - The best scorer checkpoint is selected by scorer accuracy; the best picker checkpoint by validation reward.

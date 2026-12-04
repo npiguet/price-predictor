@@ -33,7 +33,7 @@ def _check_dims(ckpt_config: DraftAgentConfig, embedding_dim: int, cards_path: P
     if ckpt_config.embedding_dim != embedding_dim:
         raise ValueError(
             f"Checkpoint expects {ckpt_config.embedding_dim}-wide card "
-            f"embeddings, but the .npz cache under {cards_path} is "
+            f"embeddings, but stored card embeddings under {cards_path} are "
             f"{embedding_dim}-wide. Re-run `sealed encode-cards` with the "
             "encoder this agent was trained on."
         )
@@ -51,7 +51,7 @@ def _resume_or_build(
     source = config.resume if config.resume is not None else config.checkpoint
     assert source is not None  # CLI guarantees exactly one
     ckpt = store.load_checkpoint(source)
-    _check_dims(ckpt.config, embedding_dim, config.embeddings_path or config.cards_path)
+    _check_dims(ckpt.config, embedding_dim, config.card_embeddings_path or config.cards_path)
     model = DraftAgentModel(ckpt.config)
     model.load_state_dict(ckpt.model_state_dict)
     reference = DraftAgentModel(ckpt.config)

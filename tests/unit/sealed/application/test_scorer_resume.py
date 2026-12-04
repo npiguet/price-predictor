@@ -143,7 +143,7 @@ def _resumed_train_config(tmp_path: Path) -> dict:
 def _resume_args(ckpt: Path, *, lr: float | None) -> Namespace:
     """`train-scorer --resume <ckpt>` with no other flag but ``--lr`` when given."""
     return Namespace(
-        outcomes_path=None, cards_path=None, embeddings_path=None, checkpoint_dir=None,
+        outcomes_path=None, cards_path=None, card_embeddings_path=None, checkpoint_dir=None,
         resume=str(ckpt), scorer_checkpoint=None, encoder_checkpoint=None,
         epochs=None, batch_size=None, lr=lr,
         n_layers=None, n_heads=None, n_seeds=None,
@@ -202,10 +202,10 @@ def _tiny_sealed_encoder(d_model: int, *, pool_mode: str = "attn") -> SealedEnco
 
 
 class TestEmbeddingWidth:
-    """The scorer's d_model is derived from the .npz cache width, not fixed at
+    """The scorer's d_model is derived from stored card embeddings width, not fixed at
     544; a loaded scorer / Phase-B encoder whose width disagrees fails fast."""
 
-    def test_fresh_scorer_sized_to_embedding_cache(self, tmp_path):
+    def test_fresh_scorer_sized_to_loaded_rows(self, tmp_path):
         # An attn-128 encoder produces a 128 + FEATURE_COUNT wide embedding.
         embedding_dim = 128 + FEATURE_COUNT
         config = _config(

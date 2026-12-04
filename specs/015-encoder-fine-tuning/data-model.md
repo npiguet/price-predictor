@@ -281,7 +281,7 @@ encode-cards --scorer-checkpoint best_phaseB.pt --clean
         ▼ for each .txt under output/cardsfolder/:
         │    .npz ← encoder.encode(converted) (deterministic features concat)
         ▼
-[refreshed .npz cache]
+[refreshed stored card embeddings]
 ```
 
 ## Validation Rules Cross-Reference

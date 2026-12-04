@@ -148,7 +148,7 @@ class TestLoadEmbedding:
 
 
 class TestEmbeddingsApartFromTheCards:
-    """``embeddings_path``: the ``.npz`` tree laid out like the cards, elsewhere."""
+    """``card_embeddings_path``: the ``.npz`` tree laid out like the cards, elsewhere."""
 
     def _trees(self, tmp_path):
         cards, embeddings = tmp_path / "converted" / "cardsfolder", tmp_path / "cache"
@@ -160,16 +160,16 @@ class TestEmbeddingsApartFromTheCards:
         cards, embeddings = self._trees(tmp_path)
         emb = np.arange(4, dtype=np.float32)
         path = _write_npz(embeddings / "l", "lightning_bolt", emb)
-        loc = ConvertedCardLocator(cards, embeddings_path=embeddings)
+        loc = ConvertedCardLocator(cards, card_embeddings_path=embeddings)
         assert loc.embedding_path("Lightning Bolt") == path
         np.testing.assert_array_equal(loc.load_embedding("Lightning Bolt"), emb)
         assert loc.text_path("Lightning Bolt") == cards / "l" / "lightning_bolt.txt"
-        assert loc.embeddings_root == embeddings
+        assert loc.card_embeddings_dir == embeddings
 
     def test_an_embedding_beside_the_cards_is_not_read(self, tmp_path):
         cards, embeddings = self._trees(tmp_path)
         _write_npz(cards / "l", "lightning_bolt", np.zeros(4, dtype=np.float32))
-        loc = ConvertedCardLocator(cards, embeddings_path=embeddings)
+        loc = ConvertedCardLocator(cards, card_embeddings_path=embeddings)
         assert loc.embedding_path("Lightning Bolt") is None
 
     def test_a_prefix_hit_is_checked_against_the_cards_own_name_line(self, tmp_path):
@@ -183,13 +183,13 @@ class TestEmbeddingsApartFromTheCards:
         (cards / "f" / "fire_ice.txt").write_text("name: fire\n", encoding="utf-8")
         _write_npz(embeddings / "u", "undercity_dire_rat", np.zeros(4, dtype=np.float32))
         fire = _write_npz(embeddings / "f", "fire_ice", np.zeros(4, dtype=np.float32))
-        loc = ConvertedCardLocator(cards, embeddings_path=embeddings)
+        loc = ConvertedCardLocator(cards, card_embeddings_path=embeddings)
         assert loc.embedding_path("Undercity") is None
         assert loc.embedding_path("Fire") == fire
 
     def test_the_expected_embedding_path_is_in_the_embeddings_tree(self, tmp_path):
         cards, embeddings = self._trees(tmp_path)
-        loc = ConvertedCardLocator(cards, embeddings_path=embeddings)
+        loc = ConvertedCardLocator(cards, card_embeddings_path=embeddings)
         bolt = Path("l") / "lightning_bolt"
         assert loc.expected_path("Lightning Bolt", ".npz") == embeddings / f"{bolt}.npz"
         assert loc.expected_path("Lightning Bolt", ".txt") == cards / f"{bolt}.txt"
@@ -198,7 +198,7 @@ class TestEmbeddingsApartFromTheCards:
         cards, _ = self._trees(tmp_path)
         path = _write_npz(cards / "l", "lightning_bolt", np.zeros(4, dtype=np.float32))
         loc = ConvertedCardLocator(cards)
-        assert loc.embeddings_root == cards
+        assert loc.card_embeddings_dir == cards
         assert loc.embedding_path("Lightning Bolt") == path
 
 

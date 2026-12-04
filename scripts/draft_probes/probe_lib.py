@@ -9,7 +9,7 @@ Three pieces, plus the inputs every probe shares (corpus, checkpoints, graders)
 and the small colour and logit helpers several of them use:
 
 - :class:`CardTable` — one shared ``name -> row`` embedding table over the
-  corpus, built lazily from the ``.npz`` cache, plus the reverse ``row -> name``
+  corpus, built lazily from the stored card embeddings, plus the reverse ``row -> name``
   the analyses need (``draft_pick_states`` keeps only rows).
 - :func:`iter_corpus_states` — every recorded pick a :class:`StateFilter`
   keeps, as :class:`PickSample` (a ``RawPickState`` plus provenance).

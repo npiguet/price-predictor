@@ -56,7 +56,7 @@ def _load_checked(
 ) -> tuple[LoadedDraftAgentCheckpoint, DraftAgentModel]:
     """The checkpoint at ``path``, width-checked, and the model it holds."""
     ckpt = store.load_checkpoint(path)
-    _check_dims(ckpt.config, embedding_dim, config.embeddings_path or config.cards_path)
+    _check_dims(ckpt.config, embedding_dim, config.card_embeddings_path or config.cards_path)
     model = DraftAgentModel(ckpt.config)
     model.load_state_dict(ckpt.model_state_dict)
     return ckpt, model
@@ -112,7 +112,7 @@ def _check_dims(
     if ckpt_config.embedding_dim != embedding_dim:
         raise ValueError(
             f"Checkpoint expects {ckpt_config.embedding_dim}-wide card "
-            f"embeddings, but the .npz cache under {cards_path} is "
+            f"embeddings, but stored card embeddings under {cards_path} are "
             f"{embedding_dim}-wide. Re-run `sealed encode-cards` with the "
             "encoder this agent was trained on."
         )

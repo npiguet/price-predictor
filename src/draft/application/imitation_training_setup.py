@@ -73,7 +73,7 @@ def _convert_records(config: TrainDraftAgentConfig) -> tuple[_Loader, list[Draft
         raise ValueError(f"No records in {config.drafts_path}")
 
     locator = ConvertedCardLocator(
-        config.cards_path, embeddings_path=config.embeddings_path,
+        config.cards_path, card_embeddings_path=config.card_embeddings_path,
     )
     loader = _Loader(locator, set(config.imitation_agents))
     examples = loader.build(records)

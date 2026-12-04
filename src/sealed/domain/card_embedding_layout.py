@@ -11,7 +11,7 @@ price-predictor encoder and the sealed encoder's dual pool, ``encoder_d_model``
 for the sealed encoder's attention-only pool (``--pool-mode attn``). The
 ``text_dim`` / ``total_dim`` helpers below give the *dual-pool* arithmetic and
 serve as the legacy default for ``ScorerConfig.d_model``; the **live** total
-width is always read from the loaded ``.npz`` cache (or the encoder config),
+width is always read from the loaded stored card embeddings (or the encoder config),
 never assumed from these helpers.
 
 The deterministic feature vector has a fixed named layout (see constants
@@ -48,7 +48,7 @@ def text_dim(encoder_d_model: int) -> int:
     """Pooled-text width for a *dual-pool* encoder (``2 * d_model``).
 
     Not valid for ``--pool-mode attn`` encoders (those produce ``d_model``);
-    the live width is read from the ``.npz`` cache, not from this function.
+    the live width is read from the stored card embeddings, not from this function.
     """
     return 2 * encoder_d_model
 
@@ -57,7 +57,7 @@ def total_dim(encoder_d_model: int) -> int:
     """Card-embedding width for a *dual-pool* encoder (= ``text_dim`` + features).
 
     Used as the legacy default for ``ScorerConfig.d_model``; ``train-scorer``
-    derives the actual value from the embedding cache.
+    derives the actual value from card embeddings.
     """
     return text_dim(encoder_d_model) + FEATURE_COUNT
 

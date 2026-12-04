@@ -13,7 +13,7 @@ from sealed.domain.card_embedding_layout import DET_FEATURE_DIM, total_dim
 @dataclass
 class ScorerConfig:
     # Default = dual-pool 2*256 text + 32 features; train-scorer derives the
-    # actual width from the .npz embedding cache instead.
+    # actual width from the stored card embeddings instead.
     d_model: int = total_dim(256)
     n_layers: int = 6
     n_heads: int = 4

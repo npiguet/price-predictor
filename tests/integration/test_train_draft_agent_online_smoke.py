@@ -87,7 +87,7 @@ class _VaryingLabeler:
 
 @pytest.fixture
 def cards_path(tmp_path: Path) -> Path:
-    """A .npz embedding cache covering every card the fake boosters use.
+    """The stored card embeddings covering every card the fake boosters use.
 
     Letter-keyed, as ``ConvertedCardLocator`` reads a ``cardsfolder``: every
     ``c*`` card sits under ``c/``.

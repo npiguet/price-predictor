@@ -77,7 +77,7 @@ def _offline_training_inputs(args: argparse.Namespace) -> list[str | Path | None
 
     recorded = recorded_train_config(DraftAgentStore().load_checkpoint, args.resume)
     return [
-        *inherited_paths(args, ("drafts_path", "cards_path", "embeddings_path"), recorded),
+        *inherited_paths(args, ("drafts_path", "cards_path", "card_embeddings_path"), recorded),
         args.resume, args.checkpoint,
     ]
 
@@ -88,7 +88,7 @@ RUN_MANIFESTS: ManifestTable = {
     "generate-draft-data": Writes(
         "output_path", file=True,
         inputs=(
-            "scorer_checkpoint", "picker_checkpoint", "cards_path", "embeddings_path",
+            "scorer_checkpoint", "picker_checkpoint", "cards_path", "card_embeddings_path",
             lambda args: labelled_paths(args.agent_checkpoints),
         ),
     ),
@@ -105,7 +105,7 @@ RUN_MANIFESTS: ManifestTable = {
         inputs=(
             lambda args: labelled_paths(args.learner),
             lambda args: labelled_paths(args.frozen),
-            "scorer_checkpoint", "picker_checkpoint", "cards_path", "embeddings_path",
+            "scorer_checkpoint", "picker_checkpoint", "cards_path", "card_embeddings_path",
         ),
     ),
     "validate-builder": READ_ONLY,

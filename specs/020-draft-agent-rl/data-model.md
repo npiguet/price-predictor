@@ -23,7 +23,7 @@ Dataclass mirroring `TrainDraftAgentConfig`, in
 | **`entropy_coef`** | `float` | `0.01`* | Initial entropy-bonus coefficient (scheduled, research D8). |
 | `entropy_decay_after` | `int` | `5` | Evals of monotone val improvement before coefficient decay arms (picker pattern). |
 | **`value_weight`** | `float` | `1.0` | Critic-MSE coefficient. |
-| `cards_path` | `Path` | `output/cardsfolder/` | `.npz` cache. |
+| `cards_path` | `Path` | `output/cardsfolder/` | stored card embeddings. |
 | `lr`, `warmup_frac`, `batch_size`, `max_grad_norm`, `epochs`, `validation_fraction`, `evals_per_epoch`, `patience`, `lr_decay_*` | — | gen-1 defaults | Same semantics as `train-draft-agent`; resumable. |
 | `resume` | `Path \| None` | `None` | Continue an RL run (xor `checkpoint`). |
 

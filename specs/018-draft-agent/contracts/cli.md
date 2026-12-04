@@ -20,7 +20,7 @@ scores a deck per seat and appends one JSONL record.
 | `--scorer-checkpoint` | `models/sealed/scorer/latest.pt` | training scorer labeling decks (FR-007). |
 | `--build-method` | `picker` | `picker` or `greedy` (FR-007, FR-008, §4.3). |
 | `--picker-checkpoint` | `models/sealed/picker/latest.pt` | Picker used when `--build-method picker`; ignored otherwise (FR-008). |
-| `--cards-path` | `output/cardsfolder/` | `.npz` embedding cache. |
+| `--cards-path` | `output/cardsfolder/` | the stored card embeddings. |
 | `--output-path` | `output/draft/drafts.jsonl` | Destination JSONL; appended; created if missing (FR-012). |
 | `--resume` | off | Append + count pre-existing drafts toward `--n-drafts` (FR-012). |
 
@@ -42,7 +42,7 @@ Trains policy + critic jointly on a recorded corpus.
 | Flag | Default | Meaning |
 |---|---|---|
 | `--drafts-path` | `output/draft/drafts.jsonl` | Recorded corpus (§4). |
-| `--cards-path` | `output/cardsfolder/` | `.npz` cache. |
+| `--cards-path` | `output/cardsfolder/` | stored card embeddings. |
 | `--d-model` | derived (`embedding_dim` + feature widths) | Non-default inserts a `Linear` (FR-025). |
 | `--n-layers` | 4 | SAB layers. |
 | `--n-heads` | 8 | `d_model % n_heads == 0`, fail fast (FR-026, SC-006). |

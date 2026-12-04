@@ -119,7 +119,7 @@ def build_training_examples(
     outcomes: list[MatchOutcome],
     cards_path: Path,
     *,
-    embeddings_path: Path | None = None,
+    card_embeddings_path: Path | None = None,
 ) -> tuple[list[MatchTrainingExample], EmbeddingTable]:
     """Build a shared embedding table and per-match training examples.
 
@@ -128,9 +128,9 @@ def build_training_examples(
     table instead of repeating the full card vectors. Matches that reference
     cards without an embedding on disk are skipped with a warning to stderr.
 
-    ``embeddings_path`` is the ``.npz`` tree when it is not ``cards_path``.
+    ``card_embeddings_path`` is the ``.npz`` tree when it is not ``cards_path``.
     """
-    builder = _ExampleBuilder(ConvertedCardLocator(cards_path, embeddings_path=embeddings_path))
+    builder = _ExampleBuilder(ConvertedCardLocator(cards_path, card_embeddings_path=card_embeddings_path))
     examples = builder.build(outcomes)
     return examples, builder.into_table()
 

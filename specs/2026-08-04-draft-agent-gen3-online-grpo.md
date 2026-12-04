@@ -43,7 +43,7 @@ checkpoint that beats its base (and Forge) on that yardstick.
 
 **Out of scope** (reused unchanged, or deferred)
 
-- Model architecture, typed-token state, recency scheme, `.npz` cache,
+- Model architecture, typed-token state, recency scheme, stored card embeddings,
   `drafts.jsonl` schema — reused from gen-1 / live-play.
 - Forge draft-driving (worker protocol, pick service, state reconstruction), the
   deck builder, and the scorer — reused; the loop changes only worker *lifetime*
@@ -371,7 +371,7 @@ per-round `generate-draft-data` subprocess.
 | `--scorer-checkpoint` | `models/sealed/scorer/latest.pt` | training scorer → each deck's `deck_score` (the reward). Required. |
 | `--build-method` | `greedy` | Pool → deck before scoring: `greedy` (SA) or `picker`. |
 | `--picker-checkpoint` | `models/sealed/picker/latest.pt` | Used only when `--build-method picker`. |
-| `--cards-path` | `output/cardsfolder/` | The `.npz` embedding cache (fixes model/scorer input width). |
+| `--cards-path` | `output/cardsfolder/` | The the stored card embeddings (fixes model/scorer input width). |
 
 **Rollout & optimisation:**
 

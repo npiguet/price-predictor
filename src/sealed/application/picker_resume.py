@@ -36,7 +36,7 @@ def _check_picker_width(
     if checkpoint_dim != embedding_dim:
         raise ValueError(
             f"{source} expects {checkpoint_dim}-wide card embeddings, but the "
-            f".npz cache under {cards_path} is {embedding_dim}-wide. {remedy}"
+            f"stored card embeddings under {cards_path} are {embedding_dim}-wide. {remedy}"
         )
 
 
@@ -66,7 +66,7 @@ def _resume_or_build_picker(
         ckpt = store.load_checkpoint(config.resume)
         _check_picker_width(
             ckpt.config.embedding_dim, embedding_dim,
-            f"--resume {config.resume}", config.embeddings_path or config.cards_path,
+            f"--resume {config.resume}", config.card_embeddings_path or config.cards_path,
             _PICKER_REMEDY,
         )
         model = DeckPicker(ckpt.config)
@@ -84,7 +84,7 @@ def _resume_or_build_picker(
         _check_picker_width(
             ckpt.config.embedding_dim, embedding_dim,
             f"--picker-checkpoint {config.picker_checkpoint}",
-            config.embeddings_path or config.cards_path,
+            config.card_embeddings_path or config.cards_path,
             _PICKER_REMEDY,
         )
         model = DeckPicker(ckpt.config)

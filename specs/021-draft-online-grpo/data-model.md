@@ -24,7 +24,7 @@ echoed at startup (FR-013). Home: `draft/application/train_draft_agent_online.py
 | `scorer_checkpoint` | `Path` | `models/sealed/scorer/latest.pt` | must exist; produces `deck_score` = reward |
 | `build_method` | `"greedy" \| "picker"` | `"greedy"` | pool → deck before scoring |
 | `picker_checkpoint` | `Path` | `models/sealed/picker/latest.pt` | must exist only when `build_method == "picker"` |
-| `cards_path` | `Path` | `output/cardsfolder/` | `.npz` cache; fixes the model input width |
+| `cards_path` | `Path` | `output/cardsfolder/` | stored card embeddings; fixes the model input width |
 | `agent_temperatures` | `dict[str, float] \| None` | `None` | **required**; per-label sampling temperature, omitted label ⇒ argmax (`0`). MUST name the learner with a positive value, MUST NOT name a Forge built-in or an unknown label, MUST carry no negative value. |
 | `rollout_temperature` | `float` | _derived_ | `agent_temperatures[learner_label]` — the learner's own temperature; sampling *and* every policy distribution use it |
 | `lr` | `float` | `1e-4` | AdamW |
@@ -66,7 +66,7 @@ held-out loss — none exists.
 5. `agent_temperatures` supplied; it names the learner label with a value `> 0`; every other key is a `--frozen` label (never a Forge built-in, never unknown); no value is negative.
 6. `scorer_checkpoint` exists; `picker_checkpoint` exists when
    `build_method == "picker"`.
-7. Learner checkpoint architecture matches the `.npz` cache width
+7. Learner checkpoint architecture matches stored card embeddings width
    (`_check_dims`) and the live geometry (`config.packs == PACKS`); same for
    every frozen checkpoint.
 8. `drafts_per_round ≥ 1`, `anchor_window ≥ 1`, `batch_size ≥ 1`,

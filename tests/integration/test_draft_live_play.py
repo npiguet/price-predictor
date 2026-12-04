@@ -3,7 +3,7 @@
 Drives the real Java ``DraftWorkerMain`` with a model-piloted seat: the trained
 policy answers every pick over the live side-channel, and the completed draft is
 labeled + scored and appended to ``drafts.jsonl``. Skips when the built JAR, the
-agent/scorer/picker checkpoints, or the .npz cache are absent (so the fast suite
+agent/scorer/picker checkpoints, or stored card embeddings are absent (so the fast suite
 and CI without Forge stay green).
 """
 

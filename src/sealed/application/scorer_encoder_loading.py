@@ -1,7 +1,7 @@
 """The Phase B encoder of ``train-scorer``: rebuilt from a resumed
 checkpoint or loaded from ``--encoder-checkpoint`` (a sealed or a
 price-predictor encoder, told apart by its saved config), its tokenizer,
-and the check that its text width matches the ``.npz`` cache."""
+and the check that its text width matches the stored card embeddings."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ def _check_encoder_width(
     if enc_width != text_width:
         raise ValueError(
             f"Phase B encoder produces a {enc_width}-wide text vector, but the "
-            f".npz cache under {config.embeddings_path or config.cards_path} has a "
+            f"stored card embeddings under {config.card_embeddings_path or config.cards_path} have a "
             f"{text_width}-wide text "
             f"slice ({embedding_dim}-wide total). Pass --encoder-checkpoint for "
             "the encoder that produced the cache, or re-run `sealed encode-cards` "

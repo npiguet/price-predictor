@@ -8,7 +8,7 @@ from pathlib import Path
 
 from draft.infrastructure.cli_common import (
     _add_checkpoint_dir,
-    _add_embeddings_path,
+    _add_card_embeddings_path,
     _load_resumed_run,
     _require_trainer_paths,
 )
@@ -25,7 +25,7 @@ _TRAIN_AGENT_ARCHITECTURE_FLAGS: tuple[str, ...] = (
 # separately (CLI string -> tuple); architecture flags are inherited from the
 # checkpoint's stored config, not train_config.
 _RESUMABLE_TRAIN_FLAGS: tuple[str, ...] = (
-    "drafts_path", "cards_path", "embeddings_path", "checkpoint_dir",
+    "drafts_path", "cards_path", "card_embeddings_path", "checkpoint_dir",
     "imitation_weight", "critic_weight",
     "lr", "warmup_frac", "batch_size", "max_grad_norm", "epochs",
     "validation_fraction", "evals_per_epoch", "patience",
@@ -34,7 +34,7 @@ _RESUMABLE_TRAIN_FLAGS: tuple[str, ...] = (
 
 
 _TRAIN_PATH_FIELDS = frozenset({
-    "drafts_path", "cards_path", "embeddings_path", "checkpoint_dir",
+    "drafts_path", "cards_path", "card_embeddings_path", "checkpoint_dir",
 })
 
 
@@ -101,9 +101,9 @@ def _add_train_path_flags(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--cards-path", default=None,
-        help=".npz cache. Required on a fresh run; Resumable.",
+        help="Converted cards with the stored card embeddings beside them. Required on a fresh run; Resumable.",
     )
-    _add_embeddings_path(parser, resumable=True)
+    _add_card_embeddings_path(parser, resumable=True)
     _add_checkpoint_dir(parser, help_text=(
         "Directory of latest.pt and <timestamp>.pt, and the run's run.json. "
         "Required on a fresh run; Resumable."

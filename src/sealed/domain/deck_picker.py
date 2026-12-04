@@ -28,7 +28,7 @@ class PickerArchitectureError(ValueError):
 class DeckPickerConfig:
     """Architecture record for one picker instance.
 
-    ``embedding_dim`` is the width of the ``.npz`` cache rows the picker
+    ``embedding_dim`` is the width of the stored card embedding rows the picker
     consumes (the scorer's ``ScorerConfig.d_model``). ``d_model`` is the
     picker's internal width: when it equals ``embedding_dim`` no input
     projection is inserted, otherwise a single ``Linear(embedding_dim,

@@ -14,8 +14,8 @@ Ajani's Pridemate is ``cardsfolder/a/ajanis_pridemate.txt`` on one side and
 tree at construction. ``cardsfolder`` is the default, which is what every
 existing sealed caller means.
 
-The ``.npz`` embeddings may live in a tree of their own (``embeddings_path``,
-``encode-cards --embeddings-path``), laid out like the cards tree; without
+The ``.npz`` embeddings may live in a tree of their own (``card_embeddings_path``,
+``encode-cards --card-embeddings-path``), laid out like the cards tree; without
 one they sit beside the cards.
 """
 
@@ -62,13 +62,13 @@ class ConvertedCardLocator:
 
     ``tree`` names which converted source tree ``cards_path`` holds, which fixes
     the directory layout to search and prefixes the paths
-    :meth:`script_file` returns. ``embeddings_path`` is the root of the
+    :meth:`script_file` returns. ``card_embeddings_path`` is the root of the
     ``.npz`` tree, laid out like ``cards_path``; None means ``cards_path``.
     """
 
     def __init__(
         self, cards_path: Path, *, tree: str = "cardsfolder",
-        embeddings_path: Path | None = None,
+        card_embeddings_path: Path | None = None,
     ) -> None:
         if tree not in SOURCE_TREE_LAYOUTS:
             raise ValueError(
@@ -76,12 +76,12 @@ class ConvertedCardLocator:
                 f"known trees: {sorted(SOURCE_TREE_LAYOUTS)}"
             )
         self._cards_path = cards_path
-        self._embeddings_path = cards_path if embeddings_path is None else embeddings_path
+        self._card_embeddings_path = cards_path if card_embeddings_path is None else card_embeddings_path
         self._tree = tree
         self._layout = SOURCE_TREE_LAYOUTS[tree]
         #: Per root, each directory's entries by filename.
         self._letter_index: dict[Path, dict[str, dict[str, Path]]] = {}
-        self._embedding_cache: dict[str, np.ndarray | None] = {}
+        self._loaded_rows: dict[str, np.ndarray | None] = {}
         self._text_cache: dict[str, ConvertedCardText | None] = {}
 
     @property
@@ -89,9 +89,9 @@ class ConvertedCardLocator:
         return self._tree
 
     @property
-    def embeddings_root(self) -> Path:
+    def card_embeddings_dir(self) -> Path:
         """The root of the ``.npz`` tree: ``cards_path`` unless given apart."""
-        return self._embeddings_path
+        return self._card_embeddings_path
 
     def script_file(self, card_name: str) -> str | None:
         """The tree-prefixed path a provenance key names, or None if unresolved.
@@ -142,14 +142,14 @@ class ConvertedCardLocator:
         memoize-by-name technique as ``MatchDataLoader._intern`` and
         ``picker_pools._prepare_pools``.
         """
-        if card_name not in self._embedding_cache:
+        if card_name not in self._loaded_rows:
             path = self.embedding_path(card_name)
             if path is None:
-                self._embedding_cache[card_name] = None
+                self._loaded_rows[card_name] = None
             else:
                 with np.load(path) as f:
-                    self._embedding_cache[card_name] = f["embedding"].copy()
-        cached = self._embedding_cache[card_name]
+                    self._loaded_rows[card_name] = f["embedding"].copy()
+        cached = self._loaded_rows[card_name]
         return None if cached is None else cached.copy()
 
     def expected_path(self, card_name: str, ext: str) -> Path:
@@ -161,7 +161,7 @@ class ConvertedCardLocator:
 
     def _root_for(self, ext: str) -> Path:
         """The tree a file of this extension is looked up in."""
-        return self._embeddings_path if ext == ".npz" else self._cards_path
+        return self._card_embeddings_path if ext == ".npz" else self._cards_path
 
     def _find_file(self, card_name: str, ext: str) -> Path | None:
         hit = self._find_exact_or_prefix(card_name, ext)

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from draft.infrastructure.cli_common import (
     _add_checkpoint_dir,
-    _add_embeddings_path,
+    _add_card_embeddings_path,
     _load_resumed_run,
     _require_trainer_paths,
 )
@@ -16,7 +16,7 @@ from draft.infrastructure.cli_common import (
 # RL trainer resumable scalar flags (resolved CLI > resumed train_config >
 # dataclass default). learner_agents / critic_corpus / paths handled specially.
 _RL_RESUMABLE_TRAIN_FLAGS: tuple[str, ...] = (
-    "drafts_path", "cards_path", "embeddings_path", "checkpoint_dir",
+    "drafts_path", "cards_path", "card_embeddings_path", "checkpoint_dir",
     "rollout_temperature", "gae_lambda",
     "kl_coef", "entropy_coef", "entropy_decay_after", "value_weight",
     "lr", "warmup_frac", "batch_size", "max_grad_norm", "epochs",
@@ -26,7 +26,7 @@ _RL_RESUMABLE_TRAIN_FLAGS: tuple[str, ...] = (
 
 
 _RL_TRAIN_PATH_FIELDS = frozenset({
-    "drafts_path", "cards_path", "embeddings_path", "checkpoint_dir",
+    "drafts_path", "cards_path", "card_embeddings_path", "checkpoint_dir",
 })
 
 
@@ -125,9 +125,9 @@ def _add_rl_path_flags(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--cards-path", default=None,
-        help=".npz embedding cache. Required on a fresh run; Resumable.",
+        help="Converted cards with the stored card embeddings beside them. Required on a fresh run; Resumable.",
     )
-    _add_embeddings_path(parser, resumable=True)
+    _add_card_embeddings_path(parser, resumable=True)
     _add_checkpoint_dir(parser, help_text=(
         "Directory of latest.pt and <timestamp>.pt, and the run's run.json. "
         "Required on a fresh run; Resumable."

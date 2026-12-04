@@ -34,7 +34,7 @@ arrive in gen 2.
 |----------|-----------|
 | Sealed scorer (`models/sealed/scorer/latest.pt`) | Labels each finished drafted deck with a scalar score. |
 | One-shot picker (`models/sealed/picker/latest.pt`) | Builds a 40-card deck from each seat's drafted pool for scoring. |
-| `.npz` cache from `encode-cards` (`output/cardsfolder/`) | Per-card vectors of width `embedding_dim = pooled_dim + FEATURE_COUNT`. |
+| stored card embeddings from `encode-cards` (`output/cardsfolder/`) | Per-card vectors of width `embedding_dim = pooled_dim + FEATURE_COUNT`. |
 | `DeckSearch` + `compute_basic_lands` | Fallback (SA) deck builder for labeling. |
 | Forge-connector pattern (Python supervisor + Java worker) | Same as `generate-pools` / `match-outcomes`. |
 
@@ -344,7 +344,7 @@ lost; on worker JVM crash the supervisor restarts and continues.
 | `--scorer-checkpoint` | `models/sealed/scorer/latest.pt` | training scorer used to label finished decks. |
 | `--build-method` | `picker` | `picker` (default) or `greedy`. See § 4.3. |
 | `--picker-checkpoint` | `models/sealed/picker/latest.pt` | Picker used when `--build-method picker`; ignored otherwise. |
-| `--cards-path` | `output/cardsfolder/` | `.npz` cache. |
+| `--cards-path` | `output/cardsfolder/` | stored card embeddings. |
 | `--output-path` | `output/draft/drafts.jsonl` | Destination JSONL; appended; created if missing. |
 | `--resume` | off | Append to existing files and continue toward `--n-drafts`, counting drafts already present. |
 
@@ -355,7 +355,7 @@ Trains policy + critic jointly on a recorded corpus.
 | Flag | Default | Meaning |
 |------|---------|---------|
 | `--drafts-path` | `output/draft/drafts.jsonl` | JSONL of recorded drafts (§ 4). |
-| `--cards-path` | `output/cardsfolder/` | `.npz` cache. |
+| `--cards-path` | `output/cardsfolder/` | stored card embeddings. |
 | `--d-model` | _derived: `embedding_dim` + feature widths_ | Default = concatenated token width, no input projection; a different value inserts a `Linear`. |
 | `--n-layers` | `4` | SAB layers. |
 | `--n-heads` | `8` | Attention heads; `d_model` must be divisible by this (fails fast at startup otherwise). |

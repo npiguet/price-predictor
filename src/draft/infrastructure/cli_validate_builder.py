@@ -6,7 +6,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from draft.infrastructure.cli_common import _add_embeddings_path, _optional_path
+from draft.infrastructure.cli_common import _add_card_embeddings_path, _optional_path
 
 
 def _build_validate_builder_parser(subparsers) -> None:
@@ -51,9 +51,9 @@ def _build_validate_builder_parser(subparsers) -> None:
     )
     parser.add_argument(
         "--cards-path", required=True,
-        help=".npz cache.",
+        help="Converted cards with the stored card embeddings beside them.",
     )
-    _add_embeddings_path(parser)
+    _add_card_embeddings_path(parser)
 
 
 def run_validate_builder(args: argparse.Namespace) -> int:
@@ -72,7 +72,7 @@ def run_validate_builder(args: argparse.Namespace) -> int:
         scorer_checkpoint=Path(args.scorer_checkpoint),
         picker_checkpoint=Path(args.picker_checkpoint),
         cards_path=Path(args.cards_path),
-        embeddings_path=_optional_path(args.embeddings_path),
+        card_embeddings_path=_optional_path(args.card_embeddings_path),
     )
     try:
         diagnostic = run_validate(config)

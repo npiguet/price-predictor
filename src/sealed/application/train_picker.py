@@ -67,7 +67,7 @@ class TrainPickerConfig:
     auditor_scorer_checkpoint: Path | None = None
     #: The ``.npz`` embeddings' tree, laid out like ``cards_path``; None
     #: reads them beside the cards.
-    embeddings_path: Path | None = None
+    card_embeddings_path: Path | None = None
     resume: Path | None = None
     picker_checkpoint: Path | None = None
     d_model: int | None = None
@@ -124,26 +124,26 @@ def _prepare_training_pools(
     """Every usable pool, and the embeddings root they were read from; refuse
     a pools file with none, or a cache the scorer's width does not match."""
     locator = ConvertedCardLocator(
-        config.cards_path, embeddings_path=config.embeddings_path,
+        config.cards_path, card_embeddings_path=config.card_embeddings_path,
     )
     prepared = _prepare_pools(parse_pools(config.pools_path), locator)
     if not prepared:
         raise ValueError(
             f"No usable pools in {config.pools_path} (every pool had fewer "
-            f"than {NONLAND_DECK_SIZE} embeddable cards under {locator.embeddings_root})."
+            f"than {NONLAND_DECK_SIZE} embeddable cards under {locator.card_embeddings_dir})."
         )
     cache_width = prepared[0].dim
     _check_picker_width(
         scorer.config.d_model, cache_width,
-        f"--scorer-checkpoint {config.scorer_checkpoint}", locator.embeddings_root,
+        f"--scorer-checkpoint {config.scorer_checkpoint}", locator.card_embeddings_dir,
         _SCORER_REMEDY,
     )
-    return prepared, locator.embeddings_root
+    return prepared, locator.card_embeddings_dir
 
 
 def _load_auditor(
     config: TrainPickerConfig, device: torch.device, cache_width: int,
-    embeddings_root: Path,
+    card_embeddings_dir: Path,
 ) -> DeckScorer | None:
     """The auditor scorer when one is configured, checked against the
     cache's width; else None."""
@@ -153,7 +153,7 @@ def _load_auditor(
     _check_picker_width(
         auditor.config.d_model, cache_width,
         f"--auditor-scorer-checkpoint {config.auditor_scorer_checkpoint}",
-        embeddings_root, _SCORER_REMEDY,
+        card_embeddings_dir, _SCORER_REMEDY,
     )
     _log("Auditor scorer loaded; auditor-scorer audit enabled")
     return auditor
@@ -182,8 +182,8 @@ class TrainPickerUseCase:
         embedding_dim = scorer.config.d_model
         _log(f"Loaded training scorer (d_model={embedding_dim}) on {device}")
 
-        prepared, embeddings_root = _prepare_training_pools(config, scorer)
-        auditor = _load_auditor(config, device, prepared[0].dim, embeddings_root)
+        prepared, card_embeddings_dir = _prepare_training_pools(config, scorer)
+        auditor = _load_auditor(config, device, prepared[0].dim, card_embeddings_dir)
 
         validation_pools, training_pools = _split_pools(prepared, config.validation_fraction)
         _log(

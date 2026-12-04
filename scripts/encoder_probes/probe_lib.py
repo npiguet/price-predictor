@@ -8,7 +8,7 @@ probes from the 512-dim text vector to each of the nine shrunk labels.
 Also provides the counterfactual scaffolding the later probes need:
 re-encoding of edited card text (bit-exact against the cache in ``exact``
 mode), a placebo-edit family that changes text without changing meaning,
-a nearest-neighbour manifold gate over the full embedding cache, and the
+a nearest-neighbour manifold gate over the full card embeddings, and the
 read-off of edited texts in label-SD units.
 
 All probe scripts import from this module; importing it also puts
@@ -16,7 +16,7 @@ All probe scripts import from this module; importing it also puts
 and output path comes from the command line (``probe_parser``,
 ``EncoderPaths.from_args``); generated artifacts go to ``--out-dir``, and
 nothing here reads or writes a fixed location. The paths, the join, the
-encoder, the embedding cache, the equivalence classes and the placebo edits
+encoder, card embeddings, the equivalence classes and the placebo edits
 live in the ``probe_*`` modules beside this one; this module imports their
 names back, so a probe reaches all of them as ``probe_lib.<name>``.
 """

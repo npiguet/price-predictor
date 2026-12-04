@@ -1,6 +1,6 @@
 """What a ``train-scorer`` run starts from: a ``--resume`` checkpoint, a
 ``--scorer-checkpoint`` starting checkpoint or a fresh scorer, each checked against
-the width of the ``.npz`` cache, and the AdamW optimizer over the scorer's
+the width of the stored card embeddings, and the AdamW optimizer over the scorer's
 (and in Phase B the encoder's) parameter groups."""
 
 from __future__ import annotations
@@ -33,12 +33,12 @@ def _check_scorer_width(
     checkpoint_d_model: int, embedding_dim: int, source: str, cards_path: Path,
 ) -> None:
     """Raise if a loaded scorer expects a different card-embedding width than
-    the ``.npz`` cache currently provides — almost always a sign the cache
+    the stored card embeddings currently provide — almost always a sign they
     was re-encoded with a different encoder than the scorer was trained on."""
     if checkpoint_d_model != embedding_dim:
         raise ValueError(
             f"{source} expects {checkpoint_d_model}-wide card embeddings, but "
-            f"the .npz cache under {cards_path} is {embedding_dim}-wide. "
+            f"stored card embeddings under {cards_path} are {embedding_dim}-wide. "
             "Re-run `sealed encode-cards` with the encoder this scorer was "
             "trained on, or start a fresh scorer (drop --scorer-checkpoint)."
         )
@@ -49,7 +49,7 @@ def _resume_or_build_model(
 ) -> ResumeState:
     """Build the scorer model and decide what to seed it (and the encoder)
     from. ``embedding_dim`` is the width of the cached card embeddings (read
-    off the ``.npz`` cache); a fresh scorer is sized to it, and a loaded
+    off the stored card embeddings); a fresh scorer is sized to it, and a loaded
     scorer is validated against it. Cross-phase resume MUST raise per FR-004
     (the CLI catches that earlier; this is the second layer of defense)."""
     requested_phase = config.phase
@@ -68,7 +68,7 @@ def _resume_or_build_model(
             )
         _check_scorer_width(
             checkpoint.config.d_model, embedding_dim,
-            f"--resume {config.resume}", config.embeddings_path or config.cards_path,
+            f"--resume {config.resume}", config.card_embeddings_path or config.cards_path,
         )
         model = DeckScorer(checkpoint.config)
         model.load_state_dict(checkpoint.model_state_dict)
@@ -87,7 +87,7 @@ def _resume_or_build_model(
         _check_scorer_width(
             checkpoint.config.d_model, embedding_dim,
             f"--scorer-checkpoint {config.scorer_checkpoint}",
-            config.embeddings_path or config.cards_path,
+            config.card_embeddings_path or config.cards_path,
         )
         model = DeckScorer(checkpoint.config)
         model.load_state_dict(checkpoint.model_state_dict)

@@ -1,4 +1,4 @@
-"""``--embeddings-path``: where ``encode-cards`` writes the ``.npz`` card
+"""``--card-embeddings-path``: where ``encode-cards`` writes the ``.npz`` card
 embeddings and where every reader of them looks; unset, beside the cards."""
 
 from __future__ import annotations
@@ -57,15 +57,15 @@ def _config_of(monkeypatch, argv, use_case, run):
 @pytest.mark.parametrize("command", sorted(_READERS))
 def test_a_reader_looks_for_the_embeddings_where_the_flag_says(monkeypatch, command):
     argv, use_case, run = _READERS[command]
-    config = _config_of(monkeypatch, [*argv, "--embeddings-path", _CACHE], use_case, run)
-    assert config.embeddings_path == Path(_CACHE)
+    config = _config_of(monkeypatch, [*argv, "--card-embeddings-path", _CACHE], use_case, run)
+    assert config.card_embeddings_path == Path(_CACHE)
     assert config.cards_path == Path(_CARDS)
 
 
 @pytest.mark.parametrize("command", sorted(_READERS))
 def test_unset_a_reader_looks_beside_the_cards(monkeypatch, command):
     argv, use_case, run = _READERS[command]
-    assert _config_of(monkeypatch, argv, use_case, run).embeddings_path is None
+    assert _config_of(monkeypatch, argv, use_case, run).card_embeddings_path is None
 
 
 def test_train_picker_reads_the_embeddings_where_the_flag_says(monkeypatch, tmp_path):
@@ -74,11 +74,11 @@ def test_train_picker_reads_the_embeddings_where_the_flag_says(monkeypatch, tmp_
     config = _config_of(
         monkeypatch,
         ["train-picker", "--pools-path", "p.txt", "--scorer-checkpoint", str(scorer),
-         "--cards-path", _CARDS, "--embeddings-path", _CACHE,
+         "--cards-path", _CARDS, "--card-embeddings-path", _CACHE,
          "--checkpoint-dir", "run"],
         "sealed.application.train_picker.TrainPickerUseCase", cli_train_picker.run_train_picker,
     )
-    assert config.embeddings_path == Path(_CACHE)
+    assert config.card_embeddings_path == Path(_CACHE)
 
 
 def test_a_resumed_trainer_keeps_the_embeddings_it_ran_on():
@@ -88,11 +88,11 @@ def test_a_resumed_trainer_keeps_the_embeddings_it_ran_on():
     args = cli.build_parser().parse_args(["train-scorer"])
     resolved = resolve_resumable_args(
         args, flag_names=cli_train_scorer._RESUMABLE_FLAG_NAMES, config_cls=TrainScorerConfig,
-        path_fields=cli_train_scorer._PATH_FIELDS, resumed_config={"embeddings_path": _CACHE},
+        path_fields=cli_train_scorer._PATH_FIELDS, resumed_config={"card_embeddings_path": _CACHE},
     )
-    assert resolved["embeddings_path"] == Path(_CACHE)
-    assert "embeddings_path" in cli_train_picker._RESUMABLE_PICKER_FLAG_NAMES
-    assert "embeddings_path" in cli_train_picker._PICKER_PATH_FIELDS
+    assert resolved["card_embeddings_path"] == Path(_CACHE)
+    assert "card_embeddings_path" in cli_train_picker._RESUMABLE_PICKER_FLAG_NAMES
+    assert "card_embeddings_path" in cli_train_picker._PICKER_PATH_FIELDS
 
 
 class TestEncodeCardsWritesWhereTheFlagSays:
@@ -103,7 +103,7 @@ class TestEncodeCardsWritesWhereTheFlagSays:
         ])
 
     def test_the_run_directory_is_the_embeddings_tree_made_for_it(self):
-        args = self._args("--embeddings-path", _CACHE)
+        args = self._args("--card-embeddings-path", _CACHE)
         writes = cli.RUN_MANIFESTS["encode-cards"]
         assert writes.run_dir(args) == Path(_CACHE)
         assert writes.create(args) is True
@@ -112,7 +112,7 @@ class TestEncodeCardsWritesWhereTheFlagSays:
     def test_unset_it_records_in_the_cards_tree_and_creates_nothing(self):
         args = self._args()
         writes = cli.RUN_MANIFESTS["encode-cards"]
-        assert args.embeddings_path is None
+        assert args.card_embeddings_path is None
         assert writes.run_dir(args) == Path(_CARDS)
         assert writes.create(args) is False
 
@@ -131,7 +131,7 @@ class TestEncodeCardsWritesWhereTheFlagSays:
                              "--checkpoint-dir", "run"],
         }.get(command, [])
         args = cli.build_parser().parse_args(
-            [command, *argv, "--cards-path", _CARDS, "--embeddings-path", _CACHE])
+            [command, *argv, "--cards-path", _CARDS, "--card-embeddings-path", _CACHE])
         assert Path(_CACHE) in cli.RUN_MANIFESTS[command].input_paths(args)
 
 
@@ -161,10 +161,10 @@ def test_encode_cards_writes_the_embeddings_into_the_flag_s_tree(tmp_path, monke
     encoder.write_bytes(b"")
     args = cli.build_parser().parse_args([
         "encode-cards", "--encoder-checkpoint", str(encoder), "--vocab-path", str(vocab),
-        "--cards-path", str(cards), "--embeddings-path", str(cache),
+        "--cards-path", str(cards), "--card-embeddings-path", str(cache),
     ])
     assert cli_encode_cards.run_encode_cards(args) == 0
-    assert seen[0].embeddings_path == cache and seen[0].cards_path == cards
+    assert seen[0].card_embeddings_path == cache and seen[0].cards_path == cards
 
 
 def _stub_encoder(_path):

@@ -14,7 +14,7 @@ None of these loads by itself. Read a topic file in full when its condition is m
 
 | Read | Before |
 |---|---|
-| `docs/embedding-cache.md` | running or changing `encode-cards`, or anything that reads the `.npz` card embeddings |
+| `docs/card-embeddings.md` | running or changing `encode-cards`, or anything that reads the `.npz` card embeddings |
 | `docs/match-outcomes.md` | running or changing `match-outcomes`, its supervisor or its workers |
 | `docs/training.md` | running or changing `build-vocab`, `train-encoder`, `train-scorer` or `train-picker` |
 
@@ -22,7 +22,7 @@ None of these loads by itself. Read a topic file in full when its condition is m
 
 - `build-vocab` — writes the sealed-side tokenizer vocabulary (`docs/training.md`).
 - `train-encoder` — trains the card encoder on per-card winnability labels aggregated from `cards-played.txt`, with an MLM auxiliary loss (`docs/training.md`).
-- `encode-cards` — writes one `.npz` embedding per converted card, beside it or in the `--embeddings-path` tree (`docs/embedding-cache.md`).
+- `encode-cards` — writes one `.npz` embedding per converted card, beside it or in the `--card-embeddings-path` tree (`docs/card-embeddings.md`).
 - `generate-pools` — Java `PoolMain`; writes sealed pools (§ Pools and decks).
 - `build-decks` — deck search with the scorer builds one 40-card deck per pool (§ Pools and decks).
 - `match-outcomes` — long-running supervisor over Java `MatchWorkerMain` workers; plays matches and appends the two corpora (`docs/match-outcomes.md`).
@@ -36,9 +36,9 @@ None of these loads by itself. Read a topic file in full when its condition is m
 
 - `sealed` never imports `effects`. The two places they meet are plain data: the `--exclude-cards` name list that `python -m effects holdout-cards` writes, and the collection caps, whose values, defaults and property names are defined once in `domain/collection_caps.py` (`CollectionCaps`) and whose flags are in `infrastructure/effect_collection_flags.py`, both imported by `effects`.
 - The composition engine in `application/analyze_generated_decks.py` is reused by `draft analyze-generated-decks`.
-- Every subcommand that writes files keeps a `run.json` run manifest in its run directory (`.claude/skills/artifact-layout/SKILL.md`), declared in `RUN_MANIFESTS` in `infrastructure/cli.py`: `match-outcomes` records in `--effect-records` when given, else in `--outcomes-dir`, and `encode-cards` in its `--embeddings-path` directory, else in the `--cards-path` tree it writes beside.
+- Every subcommand that writes files keeps a `run.json` run manifest in its run directory (`.claude/skills/artifact-layout/SKILL.md`), declared in `RUN_MANIFESTS` in `infrastructure/cli.py`: `match-outcomes` records in `--effect-records` when given, else in `--outcomes-dir`, and `encode-cards` in its `--card-embeddings-path` directory, else in the `--cards-path` tree it writes beside.
 - Paths follow the `artifact-layout` skill: every input and output path is a required flag, and no flag defaults to a location under `output/` or `models/`. A resumable trainer (`train-scorer`, `train-picker`) inherits the paths it needs from its `--resume` checkpoint, and refuses a fresh run without them (exit 2, naming the flags). `encode-cards` takes exactly one of `--encoder-checkpoint` and `--scorer-checkpoint`; `match-outcomes` takes `--outcomes-dir` or `--effect-records`.
-- The scorer's and the picker's input width is the width of the `.npz` cache, never a flag (`docs/embedding-cache.md`).
+- The scorer's and the picker's input width is the width of stored card embeddings, never a flag (`docs/card-embeddings.md`).
 - A random set is drawn by a Java worker, never in Python, so the package keeps no sealed-legal set list: where the rule lives is in `forge-connector/CLAUDE.md`.
 
 ## Pools and decks

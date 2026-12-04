@@ -12,7 +12,7 @@ Forge build + scorer/picker prerequisites.
 - A trained draft-agent checkpoint at `models/draft/agent/latest.pt` (from
   `python -m draft train-draft-agent`).
 - A training scorer + picker for deck labeling (`models/sealed/scorer/latest.pt`,
-  `models/sealed/picker/latest.pt`) and the `.npz` cache under
+  `models/sealed/picker/latest.pt`) and stored card embeddings under
   `output/cardsfolder/` (from `sealed encode-cards`).
 
 ## Workflow 1 — produce a self-play corpus (US1, P1)

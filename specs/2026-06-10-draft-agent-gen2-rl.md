@@ -60,7 +60,7 @@ on a cross-generation evaluation yardstick (§ 6).
 **Out of scope (later specs / unchanged):**
 
 - The model architecture, the typed-token state representation, the recency
-  scheme, the `.npz` embedding cache, and the `drafts.jsonl` schema — all
+  scheme, the stored card embeddings, and the `drafts.jsonl` schema — all
   **unchanged** from gen-1 / live-play.
 - The live-play rollout mechanism itself (`generate-draft-data --agent-checkpoint`)
   — **reused as-is** to produce rollouts; this spec adds no new data-generation

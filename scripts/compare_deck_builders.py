@@ -71,7 +71,7 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("--picker-checkpoint", required=True, type=Path,
                     help="Trained picker checkpoint for the deck-picker method.")
     ap.add_argument("--cards-path", type=Path, required=True,
-                    help="Converted-card / .npz cache dir (must match the "
+                    help="Converted-card / stored card embeddings dir (must match the "
                          "encoder the scorer and picker were trained on).")
     ap.add_argument("--output-dir", type=Path, required=True,
                     help="Directory for the three output files (the run directory).")

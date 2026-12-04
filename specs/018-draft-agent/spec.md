@@ -52,7 +52,7 @@ state at any pick from the record alone.
 
 **Acceptance Scenarios**:
 
-1. **Given** a training scorer and picker checkpoint and a populated `.npz` card cache,
+1. **Given** a training scorer and picker checkpoint and populated stored card embeddings,
    **When** the researcher runs `generate-draft-data --n-drafts 10`, **Then** the
    output file contains 10 self-contained JSON records, one per line, each with
    `pod_size` seats and `pod_size × packs` fully-drained boosters.

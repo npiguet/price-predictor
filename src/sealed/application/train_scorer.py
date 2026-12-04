@@ -35,7 +35,7 @@ class TrainScorerConfig:
     checkpoint_dir: Path
     #: The ``.npz`` embeddings' tree, laid out like ``cards_path``; None
     #: reads them beside the cards.
-    embeddings_path: Path | None = None
+    card_embeddings_path: Path | None = None
     resume: Path | None = None
     scorer_checkpoint: Path | None = None
     #: Where a fresh Phase B run takes its encoder weights; None on Phase A.

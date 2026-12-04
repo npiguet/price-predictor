@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from sealed.domain.deck_search import COLOR_PAIRS_STRATEGY
-from sealed.infrastructure.cli_common import _add_cards_path, _add_embeddings_path, _embeddings_path
+from sealed.infrastructure.cli_common import _add_cards_path, _add_card_embeddings_path, _card_embeddings_path
 
 
 def _parse_restarts(value: str) -> int | str:
@@ -118,7 +118,7 @@ def _add_build_decks_io_flags(build_parser: argparse.ArgumentParser) -> None:
         help="Scorer model checkpoint",
     )
     _add_cards_path(build_parser)
-    _add_embeddings_path(build_parser)
+    _add_card_embeddings_path(build_parser)
     build_parser.add_argument(
         "--output",
         required=True,
@@ -211,7 +211,7 @@ def _build_pick_decks_parser(subparsers) -> None:
         help="Picker weights.",
     )
     _add_cards_path(parser)
-    _add_embeddings_path(parser)
+    _add_card_embeddings_path(parser)
     parser.add_argument(
         "--label", type=_parse_label, required=True,
         help=(
@@ -241,7 +241,7 @@ def run_build_decks(args: argparse.Namespace) -> int:
         label=args.label,
         checkpoint=Path(args.checkpoint),
         cards_path=Path(args.cards_path),
-        embeddings_path=_embeddings_path(args),
+        card_embeddings_path=_card_embeddings_path(args),
         output=Path(args.output),
         sa_temperature=args.sa_temperature,
         sa_cooling=args.sa_cooling,
@@ -273,7 +273,7 @@ def run_pick_decks(args: argparse.Namespace) -> int:
         pools_path=Path(args.pools_path),
         picker_checkpoint=Path(args.picker_checkpoint),
         cards_path=Path(args.cards_path),
-        embeddings_path=_embeddings_path(args),
+        card_embeddings_path=_card_embeddings_path(args),
         label=args.label,
         output=Path(args.output),
         resume=args.resume,

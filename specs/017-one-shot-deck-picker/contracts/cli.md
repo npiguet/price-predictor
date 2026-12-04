@@ -15,7 +15,7 @@ Train a deck picker from scratch using REINFORCE against a training scorer.
 |---|---|---|---|
 | `--pools-path` | path | _(required)_ | Pre-generated pools file (produced by `sealed generate-pools`). Format: `SET_CODE;Card1\|...\|CardN` per line. (FR-010, FR-021) |
 | `--scorer-checkpoint` | path | `models/sealed/scorer/latest.pt` | training scorer used as the reward function. Default must exist or the run fails fast (FR-036). |
-| `--auditor-scorer-checkpoint` | path | _(none)_ | When set, enables the FR-030 auditor scorer audit: validation decks are also scored with this checkpoint and the rank correlation between training and auditor scores is logged each epoch. Must have the same `.npz` cache width as the training scorer (validated at startup). |
+| `--auditor-scorer-checkpoint` | path | _(none)_ | When set, enables the FR-030 auditor scorer audit: validation decks are also scored with this checkpoint and the rank correlation between training and auditor scores is logged each epoch. Must have the same stored card embeddings width as the training scorer (validated at startup). |
 | `--cards-path` | path | `output/cardsfolder/` | Directory of `.npz` card-embedding files. |
 | `--checkpoint-dir` | path | `models/sealed/picker/` | Output directory for `latest.pt` and `best_{timestamp}.pt`. |
 | `--resume` | path | _(none)_ | Continue a stopped run from this checkpoint. Loads picker weights, optimizer state, epoch counter, and `best_validation_reward`. Inherits the run's recorded `--picker-checkpoint` and reloads it as the KL reference (FR-025). Architecture flags forbidden when set (FR-022). Mutually exclusive with `--picker-checkpoint` (FR-024). |
@@ -81,9 +81,9 @@ Architecture flags (`--d-model`, `--n-layers`, `--n-heads`, `--ff-dim`, `--dropo
 | Architecture flag set alongside `--resume` or `--picker-checkpoint` | Exit 2 naming the offending flag | FR-022, FR-023 |
 | `--kl-coef != 0` without `--picker-checkpoint`, given or recorded by the `--resume` checkpoint | Exit 2 directing the user to pass `--picker-checkpoint` on a fresh run or `--kl-coef 0` on a resume | FR-025 |
 | `--scorer-checkpoint` path does not exist (default or explicit) | Exit 2 directing user to train a scorer first or pass an explicit path | FR-036 |
-| `--auditor-scorer-checkpoint` width disagrees with `.npz` cache | Exit 2 with width-mismatch error citing both widths and the cache path | FR-035 (analogue) |
+| `--auditor-scorer-checkpoint` width disagrees with stored card embeddings | Exit 2 with width-mismatch error citing both widths and the card embeddings path | FR-035 (analogue) |
 | `--n-heads` does not divide resolved `d_model` | Exit 6 with divisibility error before any model construction | FR-033 |
-| `.npz` cache width disagrees with checkpoint loaded via `--resume` / `--picker-checkpoint` | Exit 2 at startup with width-mismatch error | FR-034 |
+| stored card embeddings width disagrees with checkpoint loaded via `--resume` / `--picker-checkpoint` | Exit 2 at startup with width-mismatch error | FR-034 |
 | Pools file does not exist or is unparseable | Exit 2 with file path + parse error | (general) |
 
 ## `sealed pick-decks`

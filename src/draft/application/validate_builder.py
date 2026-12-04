@@ -106,7 +106,7 @@ class ValidateBuilderConfig:
     cards_path: Path
     #: The ``.npz`` embeddings' tree, laid out like ``cards_path``; None
     #: reads them beside the cards.
-    embeddings_path: Path | None = None
+    card_embeddings_path: Path | None = None
 
 
 def drafted_pools_from_corpus(path: Path, limit: int) -> list[list[str]]:
@@ -140,7 +140,7 @@ def run_validate(config: ValidateBuilderConfig) -> BuilderDiagnostic:
     from sealed.infrastructure.scorer_store import ScorerStore
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    locator = ConvertedCardLocator(config.cards_path, embeddings_path=config.embeddings_path)
+    locator = ConvertedCardLocator(config.cards_path, card_embeddings_path=config.card_embeddings_path)
 
     scorer = ScorerStore().load_model(config.scorer_checkpoint, device)
     picker = PickerStore().load_model(config.picker_checkpoint, device)

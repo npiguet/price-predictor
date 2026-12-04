@@ -50,6 +50,21 @@ def require_resumed_validation_fraction(
         )
 
 
+def require_resumed_card_embeddings_path(
+    train_config: Mapping[str, Any] | None, path: Path,
+) -> None:
+    """Raise :class:`MissingCheckpointEntry` naming ``card_embeddings_path`` when
+    the resumed checkpoint stores a ``train_config`` without it, so the resumed
+    run never falls back to reading the card embeddings beside the cards."""
+    from price_predictor.infrastructure.torch_checkpoint import required_entry
+
+    if train_config is not None:
+        required_entry(
+            dict(train_config), "card_embeddings_path", path,
+            "Train again instead of resuming it.",
+        )
+
+
 def resolve_resumable_args(
     args: Namespace,
     *,

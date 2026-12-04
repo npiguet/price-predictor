@@ -39,7 +39,7 @@ rationale and tradeoffs are deferred to later sections.
 ## 1. Architecture
 
 The picker is a **per-card classifier with pool context**. It consumes the
-same per-card embedding format as the scorer (the `.npz` cache populated by
+same per-card embedding format as the scorer (stored card embeddings populated by
 `sealed encode-cards`), so any encoder the scorer accepts also feeds the
 picker.
 
@@ -49,12 +49,12 @@ set; the pool file already excludes basic lands per the
 
 1. Stack the N card embeddings into a single `(N, embedding_dim)` tensor,
    where `embedding_dim` matches the scorer's `ScorerConfig.d_model` (the
-   width of the `.npz` cache — pooled encoder output plus the trailing
+   width of stored card embeddings — pooled encoder output plus the trailing
    `FEATURE_COUNT` deterministic features).
 2. The picker's internal width `d_model` defaults to `embedding_dim`,
    in which case the transformer operates directly on the cache
    embeddings with no projection layer. A larger sealed encoder (or a
-   wider `.npz` cache) therefore produces a proportionally wider — and
+   wider stored card embeddings) therefore produces a proportionally wider — and
    more capable — picker by default. The default derivation happens
    at startup from the `--scorer-checkpoint`'s `ScorerConfig`. A
    `--d-model` CLI flag (§ 4.1) overrides this default for cases
@@ -245,7 +245,7 @@ the ~15s Forge JVM startup cost from the training loop entirely
 and gives a natural, reproducible definition of "epoch" that does
 not require a separate `--steps-per-epoch` knob.
 
-The encoder used to produce the `.npz` cache is also frozen at this
+The encoder used to produce stored card embeddings is also frozen at this
 stage — the picker is trained against fixed card embeddings. A later
 Phase B (analogous to scorer Phase B) could jointly fine-tune the
 encoder with the picker, but is out of scope for the initial spec.
@@ -478,7 +478,7 @@ training scorer.
 | Flag | Default | Meaning |
 |------|---------|---------|
 | `--scorer-checkpoint` | `models/sealed/scorer/latest.pt` | training scorer used as the reward function. The picker's default input width is derived from this checkpoint's `ScorerConfig.d_model`. |
-| `--cards-path` | `output/cardsfolder/` | Path to the `.npz` embedding cache. |
+| `--cards-path` | `output/cardsfolder/` | Path to the stored card embeddings. |
 | `--pools-path` | _(required)_ | Pre-generated pools file (produced by a prior `sealed generate-pools` run). The training loop shuffles and streams from this file; one full pass = one epoch (§ 3.1 "Pool source"). |
 | `--d-model` | _(derived = `embedding_dim`)_ | Picker internal width. When unset, defaults to the cache embedding width and no input projection is inserted (§ 1 step 2). When set to a value other than `embedding_dim`, a single `Linear(embedding_dim, d_model)` projection layer is inserted ahead of the first SAB layer, letting the picker be wider or narrower than its input. |
 | `--n-layers` | `4` | Number of SAB layers. |
@@ -524,7 +524,7 @@ format (`LABEL;SET_CODE;Card1|Card2|...|Card40` per line).
 |------|---------|---------|
 | `--pools-path` | _(required)_ | Input pools file. |
 | `--picker-checkpoint` | `models/sealed/picker/latest.pt` | Picker weights. |
-| `--cards-path` | `output/cardsfolder/` | `.npz` embedding cache. |
+| `--cards-path` | `output/cardsfolder/` | the stored card embeddings. |
 | `--label` | _(required)_ | Generation-method tag (mirrors `build-decks --label`). Used as `method_A`/`method_B` when these decks feed `match-outcomes`. |
 | `--output` | `output/sealed/generated-decks.txt` | Output deck file. |
 | `--resume` | off | Append-and-skip semantics matching `build-decks --resume`. |
@@ -547,7 +547,7 @@ Each checkpoint contains:
 
 - `model_state_dict` — picker weights only. Scorer and encoder
   weights are not embedded; the picker is paired at inference time
-  with whichever scorer's `.npz` cache produced its training input
+  with whichever scorer's stored card embeddings produced its training input
   width.
 - `config` — `DeckPickerConfig` (architecture hyperparameters,
   including the input width derived from the training scorer).

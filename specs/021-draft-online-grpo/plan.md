@@ -41,7 +41,7 @@ reused unchanged.
 `AgentPickService`/`AgentRegistry`, `ConvertedCardLocator`, `draft_record_io`)
 **Storage**: `.pt` checkpoints under `models/draft/agent/` (`latest.pt` + periodic
 `{timestamp}.pt`); appends draft records to the shared
-`output/draft/drafts.jsonl`; reads the `.npz` embedding cache. No new on-disk
+`output/draft/drafts.jsonl`; reads the stored card embeddings. No new on-disk
 schema — the corpus is unchanged and `rl_metadata` is an existing optional
 checkpoint field
 **Testing**: `pytest` — fast unit tests under `tests/unit/draft/`, one integration

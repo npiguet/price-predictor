@@ -29,7 +29,7 @@ least once. Concrete pointers below.
 | `compute_basic_lands` (manabase heuristic) | `src/sealed/domain/manabase.py:20` | Computes `40 − N_chosen` basics from a chosen-nonland mana-pip histogram | **Reuse unmodified.** Per FR-007 the picker uses this exact helper. Lands in the chosen list silently contribute no pips. |
 | `is_land_embedding` (deterministic-feature partition flag) | `src/sealed/domain/card_embedding_layout.py:65` | Reads the `IS_LAND` slot of the trailing feature block | **Reuse unmodified.** FR-008 mandates identical semantics. |
 | `TrainScorerConfig` / `TrainScorerUseCase` (scorer training loop) | `src/sealed/application/train_scorer.py:40, 235` | Provides the resume/bootstrap/persist patterns the picker needs: `--resume` mutually exclusive with bootstrap, architecture-flag rejection on resume, best-vs-latest dual-file persistence, fail-fast width checks | **Mirror, do not share.** The training loops differ structurally (pairwise BCE vs. REINFORCE; matched-pair batch vs. pool batch with N_samples). Reuse the *patterns* — same CLI ergonomics, same dataclass-config shape, same `--random-seed 42` convention — but each trainer keeps its own file. |
-| `ScorerConfig.d_model` derived from `.npz` cache width | `train_scorer.py:96`, `_resume_or_build_model:521` | Picker has the same constraint (FR-002, FR-034) | **Replicate the same `_check_*_width` fail-fast pattern** for both the scorer-checkpoint width and the picker-checkpoint width vs. embedding cache. |
+| `ScorerConfig.d_model` derived from stored card embeddings width | `train_scorer.py:96`, `_resume_or_build_model:521` | Picker has the same constraint (FR-002, FR-034) | **Replicate the same `_check_*_width` fail-fast pattern** for both the scorer-checkpoint width and the picker-checkpoint width vs. card embeddings. |
 
 **Outcome**: 11 vocabulary overlaps surveyed. Of these, 9 are reused as-is or
 mirrored at the pattern level; 2 (`DeckSearch` and `BuildDecksUseCase`)
@@ -45,7 +45,7 @@ silently duplicated.
 | Pool-batch padding (variable N across pools) | `_concat_batches` in `deck_search.py:322` zero-pads `(B, max_len)` indices and a separate boolean mask | **Reuse pattern.** Picker training batches `B = batch_size` pools with variable N; same `(B, max_N, d_model)` plus `(B, max_N)` real-card mask. nn.MultiheadAttention's `key_padding_mask` convention is already followed by `DeckScorer.forward_prenormalized` — same convention here. |
 | Per-card embedding lookup from a name list | `BuildDecksUseCase._build_one_deck` (`build_decks.py:166`) loads `pool_embeddings[name]` via `ConvertedCardLocator.load_embedding` | **Reuse.** Identical pool-loading code path. |
 | Scoring sampled decks with a training scorer in a batched forward | `_score_batch` in `deck_search.py:516` packs `(B, max_len)` index + mask, calls `model.forward_prenormalized`, runs under `torch.no_grad()` + autocast fp16 on CUDA | **Reuse pattern.** REINFORCE step 4 needs exactly this: stack `batch_size × N_samples` decks, pad to `max_len`, one frozen forward. The pool array is normalized once per batch (not per call) — same trick. |
-| Frozen-encoder embedding cache (`.npz` per card, width = pooled text + features) | `EmbeddingStore` (`embedding_store.py`) saves; `ConvertedCardLocator.load_embedding` loads | **Reuse unmodified.** The picker consumes the cache the scorer already consumes. |
+| Frozen-encoder card embeddings (`.npz` per card, width = pooled text + features) | `EmbeddingStore` (`embedding_store.py`) saves; `ConvertedCardLocator.load_embedding` loads | **Reuse unmodified.** The picker consumes the cache the scorer already consumes. |
 | `.pt` checkpoint serialization with a dataclass config | `torch_checkpoint.save_checkpoint`/`load_checkpoint` (`torch_checkpoint.py:14, 20`) — used by both encoder and scorer stores | **Reuse.** `PickerStore` is a thin wrapper, same as `ScorerStore`. |
 | Resume-precedence resolution (CLI > stored `train_config` > dataclass default) | `_RESUMABLE_FLAG_NAMES` + `_dataclass_default` in `cli.py:882, 902` | **Reuse pattern.** Identical resume semantics expected of `train-picker`. |
 | Per-parameter-group AdamW + per-group gradient-norm clip | `_build_optimizer` + `_clip_per_group` in `train_scorer.py:591, 817` | **Reuse pattern.** Picker uses a single "picker" parameter group; the clip helper works as-is. |
@@ -64,7 +64,7 @@ diagnostic, distributional summaries). No reimplementation of solved problems.
 The picker mirrors the scorer's conventions in the sealed package — they are
 the closest sibling because both are end-stage models trained against an
 upstream artifact (encoder for the scorer; scorer for the picker), both load
-a frozen `.npz` cache, both have Phase A / Phase B distinction (the picker
+frozen stored card embeddings, both have Phase A / Phase B distinction (the picker
 only ships Phase A; Phase B is explicit OOS in the spec), and both expose
 roughly the same CLI ergonomics.
 
@@ -248,7 +248,7 @@ since that fill is deterministic and post-hoc, feeding basics into the scorer
 would be off-distribution noise with zero upside.
 
 Width check at startup: `scorer.config.d_model == embedding_dim` (where
-`embedding_dim` is read from the first `.npz` in the cache via
+`embedding_dim` is read from the first stored card embedding via
 `ConvertedCardLocator.load_embedding(...).shape[-1]`). On mismatch, raise
 `ValueError` with the same message shape as `_check_scorer_width` in
 `train_scorer.py:430` (FR-034, FR-035).
@@ -267,7 +267,7 @@ auditor_scores)` over the validation set and log the correlation alongside
 mean validation reward.
 
 **Width compatibility note**: the auditor scorer must have been trained on
-the same `.npz` cache width as the training scorer (otherwise the same
+the same stored card embeddings width as the training scorer (otherwise the same
 sampled-deck embedding tensor can't feed both). Enforced by a width check
 at startup; mismatch raises with the same error shape as the training-scorer
 width check.
@@ -381,7 +381,7 @@ project lifetime; building it as a pytest integration target would violate
 the documented "this isn't CLI infrastructure" decision.
 
 **Rationale**: Unit tests cover every functional requirement that's
-testable without a real GPU, real Forge JVM, or real `.npz` cache. Constitution
+testable without a real GPU, real Forge JVM, or real stored card embeddings. Constitution
 Principle I (Fast Automated Tests) is satisfied: every test in this list
 runs in milliseconds on CPU.
 

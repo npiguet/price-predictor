@@ -92,7 +92,7 @@ class GenerateDraftDataConfig:
     cards_path: Path
     #: The ``.npz`` embeddings' tree, laid out like ``cards_path``; None
     #: reads them beside the cards.
-    embeddings_path: Path | None = None
+    card_embeddings_path: Path | None = None
     output_path: Path
     resume: bool = False
     # Live model-pilot additions (all optional; defaults preserve gen-1, SC-004).
@@ -373,7 +373,7 @@ def build_labeler(
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     if locator is None:
         locator = ConvertedCardLocator(
-            config.cards_path, embeddings_path=config.embeddings_path,
+            config.cards_path, card_embeddings_path=config.card_embeddings_path,
         )
 
     scorer = ScorerStore().load_model(config.scorer_checkpoint, device)
@@ -580,7 +580,7 @@ class GenerateDraftDataSupervisor:
         from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 
         locator = ConvertedCardLocator(
-            self._config.cards_path, embeddings_path=self._config.embeddings_path,
+            self._config.cards_path, card_embeddings_path=self._config.card_embeddings_path,
         )
         mix_labels = {label for label, _ in self._config.agent_mix}
         return AgentRegistry.build(

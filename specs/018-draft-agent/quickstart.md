@@ -11,7 +11,7 @@ no live Forge seat, no RL (those are gen 2).
   ```bash
   cd forge-connector && mvn package -DskipTests
   ```
-- A populated `.npz` card cache from a prior `encode-cards` run
+- populated stored card embeddings from a prior `encode-cards` run
   (`output/cardsfolder/*.npz`).
 - A frozen sealed **scorer** (`models/sealed/scorer/latest.pt`) and **picker**
   (`models/sealed/picker/latest.pt`) whose `.npz` width matches the cache.

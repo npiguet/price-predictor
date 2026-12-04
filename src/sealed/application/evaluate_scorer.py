@@ -41,7 +41,7 @@ class EvaluateScorerConfig:
     resume: bool = False
     #: The ``.npz`` embeddings' tree, laid out like ``cards_path``; None
     #: reads them beside the cards.
-    embeddings_path: Path | None = None
+    card_embeddings_path: Path | None = None
 
 
 def score_decks(
@@ -110,7 +110,7 @@ class EvaluateScorerUseCase:
         else:
             model = self._load_model(config.checkpoint)
             locator = ConvertedCardLocator(
-                config.cards_path, embeddings_path=config.embeddings_path,
+                config.cards_path, card_embeddings_path=config.card_embeddings_path,
             )
 
             pools = self._generate_pools(config.pools, work_dir, config.set_code)

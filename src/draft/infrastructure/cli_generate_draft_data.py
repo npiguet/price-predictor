@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from draft.infrastructure.cli_common import (
-    _add_embeddings_path,
+    _add_card_embeddings_path,
     _optional_path,
     _picker_checkpoint_missing,
 )
@@ -67,9 +67,9 @@ def _add_generate_labeling_flags(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--cards-path", required=True,
-        help=".npz embedding cache.",
+        help="Converted cards with the stored card embeddings beside them.",
     )
-    _add_embeddings_path(parser)
+    _add_card_embeddings_path(parser)
 
 
 def _add_generate_output_flags(parser: argparse.ArgumentParser) -> None:
@@ -181,7 +181,7 @@ def run_generate_draft_data(args: argparse.Namespace) -> int:
         build_method=args.build_method,
         picker_checkpoint=_optional_path(args.picker_checkpoint),
         cards_path=Path(args.cards_path),
-        embeddings_path=_optional_path(args.embeddings_path),
+        card_embeddings_path=_optional_path(args.card_embeddings_path),
         output_path=Path(args.output_path),
         resume=args.resume,
         agent_checkpoints=agent_checkpoints,

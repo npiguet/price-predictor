@@ -135,7 +135,7 @@ comparison.
    higher-win-rate checkpoint.
 2. **Given** Phase B regresses on win rate compared with Phase A, **When**
    the user reverts to using the Phase A checkpoint and its corresponding
-   `.npz` cache, **Then** all downstream tools function as they did before
+   stored card embeddings, **Then** all downstream tools function as they did before
    Phase B was attempted.
 
 ---
@@ -185,7 +185,7 @@ it. Without this signal, the user only finds out after eval-scorer.
   B run via `--scorer-checkpoint <phaseA>` carries scorer weights only;
   encoder weights come from `--encoder-checkpoint` (default points at
   `models/price-predictor/transformer/latest.pt`) so the encoder is
-  consistent with the `.npz` cache Phase A trained against.
+  consistent with stored card embeddings Phase A trained against.
 - **Combining `--resume` and `--scorer-checkpoint`**: rejected as
   mutually exclusive. `--resume` is for same-phase full-state restoration;
   `--scorer-checkpoint` is for fresh-run weight initialization.
@@ -384,7 +384,7 @@ it. Without this signal, the user only finds out after eval-scorer.
   first Phase B training batch, with their post-encoder vectors captured
   during that batch's forward pass before the first optimizer step. Reused
   across the run as the step-0 baseline for `embedding_drift`.
-- **`.npz` embedding cache**: One file per card under `output/cardsfolder/`,
+- **the stored card embeddings**: One file per card under `output/cardsfolder/`,
   each holding a `float32` array of shape `(2 * d_model,)` under key
   `"embedding"`. Refreshed by `encode-cards` after Phase B; consumed by
   `build-decks`, `evaluate-scorer`, and `match-outcomes`.
@@ -402,7 +402,7 @@ it. Without this signal, the user only finds out after eval-scorer.
   against the Phase A baseline using the same pool set, and the comparison
   decides whether to keep the Phase B checkpoint.
 - **SC-003**: When Phase B regresses on the deployment metric, reverting to
-  the Phase A checkpoint and its `.npz` cache restores the prior behavior
+  the Phase A checkpoint and its stored card embeddings restores the prior behavior
   with no required code changes.
 - **SC-004**: After Phase B finishes and `encode-cards` runs, every card in
   `output/cardsfolder/` has a refreshed `.npz` file and downstream tools
@@ -415,7 +415,7 @@ it. Without this signal, the user only finds out after eval-scorer.
 ## Assumptions
 
 - The price-predictor `models/price-predictor/transformer/latest.pt` is the
-  encoder checkpoint that produced the existing `.npz` cache the Phase A
+  encoder checkpoint that produced the existing stored card embeddings the Phase A
   scorer trained against; this consistency is required for a fresh Phase B
   bootstrap to be meaningful.
 - The match-outcomes corpus and Bradley-Terry pairwise loss are the same
@@ -453,7 +453,7 @@ it. Without this signal, the user only finds out after eval-scorer.
   single training loop that flips a switch when Phase A plateaus.
 - **Inference-time encoding.** Downstream tools continue to consume `.npz`
   files directly; they do not load the encoder at inference time.
-- **Embedding cache staleness detection.** A future enhancement may embed a
+- **Stored card embeddings staleness detection.** A future enhancement may embed a
   checkpoint-hash reference into `.npz` files so downstream tools can detect
   a mismatch with the active scorer; this feature does not include that
   mechanism.

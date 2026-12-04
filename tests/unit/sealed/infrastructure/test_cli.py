@@ -149,7 +149,7 @@ def _train_args(**overrides) -> Namespace:
     defaults: dict[str, object | None] = {
         "outcomes_path": "o.txt",
         "cards_path": "cards",
-        "embeddings_path": None,
+        "card_embeddings_path": None,
         "checkpoint_dir": "run",
         "resume": None,
         "scorer_checkpoint": None,
@@ -359,7 +359,7 @@ def _encode_cards_args(**overrides) -> Namespace:
         "scorer_checkpoint": None,
         "vocab_path": "vocab.txt",
         "cards_path": "cards",
-        "embeddings_path": None,
+        "card_embeddings_path": None,
         "clean": False,
     }
     defaults.update(overrides)

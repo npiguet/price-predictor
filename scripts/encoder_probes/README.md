@@ -32,7 +32,7 @@ The record's run read these (`NAS` is `Y:\Nicolas\mtg\mtg-models-data`):
 |---|---|---|
 | `--encoder-checkpoint` | the gen-4 512-dimension sealed encoder | `NAS\models\sealed\gen4\encoder\2026-05-17-attn-6l8h8q-512d\full-20260517-014759-attn-6l-8h-8q-0.1mlm-512d.pt` |
 | `--vocab-path` | the vocabulary it tokenizes with | `NAS\output\sealed\gen4\inputs\2026-05-11-vocabulary\vocab.txt` |
-| `--cards-path` | converted cards with their 512-dimension embeddings beside them (`python -m price_predictor convert`, then `python -m sealed encode-cards --encoder-checkpoint` with the encoder above, without `--embeddings-path`) | not kept; rebuild |
+| `--cards-path` | converted cards with their 512-dimension embeddings beside them (`python -m price_predictor convert`, then `python -m sealed encode-cards --encoder-checkpoint` with the encoder above, without `--card-embeddings-path`) | not kept; rebuild |
 | `--win-rates` | per-card win-rate labels | `NAS\output\sealed\gen3\reports\2026-05-17-card-win-rates\cards-win-rates.txt` |
 | `--forge-hints` | Forge's AI blacklist flags and human draft ranks (`scripts/scorer_probes/forge_hints.py`); a missing file leaves the Forge columns out of the join table, but `l_analyze.py` needs it | not kept; rebuild |
 | `--all-printings` | MTGJSON dump, for earliest printings; a missing file leaves them out | `resources\AllPrintings.json` |

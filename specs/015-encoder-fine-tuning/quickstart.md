@@ -38,7 +38,7 @@ python -m sealed train-scorer \
 What this does:
 
 - Loads scorer weights from the Phase A checkpoint (`--scorer-checkpoint`); discards the Phase A optimizer state, epoch, and `best_scorer_accuracy`.
-- Loads encoder weights from the price-predictor's `latest.pt` (the same file that produced the existing `.npz` cache).
+- Loads encoder weights from the price-predictor's `latest.pt` (the same file that produced the existing stored card embeddings).
 - Constructs a single `AdamW` optimizer with two parameter groups: scorer at `--lr` (default `1e-5`), encoder at `--embedding-lr` (`1e-7`).
 - Trains until scorer accuracy plateaus per `--patience` (default 5) or `--epochs` (default 100), whichever fires first.
 
@@ -65,7 +65,7 @@ python -m sealed train-scorer \
 The resumed checkpoint already contains encoder weights; passing
 `--encoder-checkpoint` explicitly here is a hard error.
 
-## Step 2 — Refresh the `.npz` cache
+## Step 2 — Refresh stored card embeddings
 
 ```bash
 python -m sealed encode-cards \
@@ -102,10 +102,10 @@ python -m sealed evaluate-scorer \
 ```
 
 Then evaluate Phase A against the same pool set, switching back to the
-Phase A `.npz` cache first:
+Phase A stored card embeddings first:
 
 ```bash
-# Restore the Phase A .npz cache (saved before Step 2's --clean), then:
+# Restore the Phase A stored card embeddings (saved before Step 2's --clean), then:
 python -m sealed evaluate-scorer \
     --checkpoint models/sealed/scorer/best_l6_h4_s4_ff1088_mlp256_lr1e-05.pt \
     --set BLB
@@ -113,7 +113,7 @@ python -m sealed evaluate-scorer \
 
 Compare the two win rates. If Phase B wins (or matches with reasonable
 confidence), it ships. If Phase B regresses, revert to Phase A by
-restoring the Phase A `.npz` cache and using the Phase A checkpoint —
+restoring the Phase A stored card embeddings and using the Phase A checkpoint —
 no code changes needed (SC-003).
 
 ## Common Errors and Their Fixes

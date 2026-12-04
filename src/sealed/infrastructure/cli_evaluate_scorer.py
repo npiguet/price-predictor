@@ -8,7 +8,7 @@ from pathlib import Path
 
 from price_predictor.infrastructure.cli_helpers import add_dataclass_arg
 from sealed.application.evaluate_scorer import EvaluateScorerConfig
-from sealed.infrastructure.cli_common import _add_cards_path, _add_embeddings_path, _embeddings_path
+from sealed.infrastructure.cli_common import _add_cards_path, _add_card_embeddings_path, _card_embeddings_path
 
 
 def _build_evaluate_scorer_parser(subparsers) -> None:
@@ -23,7 +23,7 @@ def _build_evaluate_scorer_parser(subparsers) -> None:
         help="Model checkpoint to evaluate (e.g. best_l2_h4_s4_ff1088_mlp256.pt)",
     )
     _add_cards_path(eval_parser)
-    _add_embeddings_path(eval_parser)
+    _add_card_embeddings_path(eval_parser)
     add_dataclass_arg(
         eval_parser, EvaluateScorerConfig, "pools",
         help_text="Number of sealed pools to generate for evaluation",
@@ -81,7 +81,7 @@ def run_evaluate_scorer(args: argparse.Namespace) -> int:
     config = EvaluateScorerConfig(
         checkpoint=Path(args.checkpoint),
         cards_path=Path(args.cards_path),
-        embeddings_path=_embeddings_path(args),
+        card_embeddings_path=_card_embeddings_path(args),
         pools=args.pools,
         best_of=args.best_of,
         workers=args.workers,

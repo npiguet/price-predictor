@@ -11,7 +11,7 @@ from probe_encoder import TEXT_DIM
 
 
 def load_embedding_matrix(names: Sequence[str], join: pd.DataFrame) -> np.ndarray:
-    """``(len(names), 512)`` float32 text vectors from the ``.npz`` cache, located
+    """``(len(names), 512)`` float32 text vectors from the stored card embeddings, located
     through the ``join`` table's ``npz_path``."""
     by_name = dict(zip(join["name"], join["npz_path"]))
     out = np.empty((len(names), TEXT_DIM), dtype=np.float32)

@@ -2,7 +2,7 @@
 
 Drives the real Java ``DraftWorkerMain`` through the supervisor and the real
 picker/scorer labeler, then checks the corpus is parseable and FR-016
-reconstructable. Skips when the built JAR, model checkpoints, or .npz cache are
+reconstructable. Skips when the built JAR, model checkpoints, or stored card embeddings are
 absent (so the fast suite and CI without Forge stay green).
 """
 
