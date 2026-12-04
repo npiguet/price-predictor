@@ -34,7 +34,7 @@ No parallel concepts introduced. All new functionality extends or composes exist
 - **Java**: `PoolMain.java` accepts `--set`, `--size`, `--pools-path`. Writes `pools.txt` with pipe-separated card names, one pool per line.
 - **Current format**: `Card1|Card2|...|CardN` (no set code prefix)
 - **New format**: `SET_CODE;Card1|Card2|...|CardN` (set code always present)
-- **Change needed**: `PoolMain.java` must prepend `setCode + ";"` to each line. When `--set` is omitted, `PoolMain` must select a random set per pool using `MatchGenerator.computeEligibleSets()`.
+- **Change needed**: `PoolMain.java` must prepend `setCode + ";"` to each line. When `--set` is omitted, `PoolMain` must select a random set per pool from `BoosterTemplates.eligibleSealedSets()`; under `--one-random-set` it draws one set for every pool.
 
 #### Match generation pipeline
 - **Python**: `cli.py:358-375` → `MatchOutcomeSupervisor.run()` → `MatchWorkerConnector.start()` → Java `MatchWorkerMain`
@@ -80,7 +80,7 @@ No parallel concepts introduced. All new functionality extends or composes exist
 | Sub-problem | Instance 1 | Instance 2 | Action |
 |---|---|---|---|
 | Pool parsing | `evaluate_scorer._parse_pools()` (line 182) — `Card1\|Card2\|...` per line | `match_data_loader.parse_match_outcome()` (line 102) — semicolons between fields, pipes within | **Not a third instance**. The new `build-decks` will parse the new `SET_CODE;Card1\|Card2\|...` format. `_parse_pools()` must be updated to handle the set code prefix, but no new parser is needed — it's the same function, extended. |
-| Random set selection | `MatchGenerator.java:75` — Java-side, picks from `eligibleSets` | `PoolMain.java` — currently no random selection | Feature 014 adds random selection to `PoolMain.java` (reusing `MatchGenerator.computeEligibleSets()`) and to `evaluate_scorer.py` (Python-side). The Java selection reuses existing `computeEligibleSets()`. The Python selection for evaluate-scorer is a new call site but the logic is trivial (one random choice from a list). **Not a pattern warranting extraction** — the two call sites serve different purposes (per-pool vs per-evaluation-run). |
+| Random set selection | `MatchGenerator.java:75` — Java-side, picks from `eligibleSets` | `PoolMain.java` — currently no random selection | Feature 014 adds random selection to `PoolMain.java`, drawing from `BoosterTemplates.eligibleSealedSets()`: one set per pool by default, one set for every pool under `--one-random-set` (what evaluate-scorer asks for). Every random set is drawn in Java, from the one sealed-legal set rule. |
 | Deck building from pools | `_build_a_decks()` in `evaluate_scorer.py:191` | (none) | Feature 014 adds a second call site in `BuildDecksUseCase`. This is the first duplication — extract shared logic if a third appears. For now, the new use case can call the same helper or inline the same pattern. |
 
 No third instances found. No shared abstraction extraction needed.
@@ -128,15 +128,13 @@ No third instances found. No shared abstraction extraction needed.
 
 ### Decision 5: Eligible set selection for evaluate-scorer
 
-**Decision**: Add an optional `set_code` field to `EvaluateScorerConfig`. When `None`, Python calls `PoolMain` with a randomly selected set code. The set list is obtained by parsing `AllPrintings.json` using the same criteria as Java (`hasDraftBoosterTemplate && type != "funny"`).
+**Decision**: Add an optional `set_code` field to `EvaluateScorerConfig`. When `None`, Python calls `PoolMain` without `--set` and with `--one-random-set`: the Java worker draws one sealed-legal set from `BoosterTemplates.eligibleSealedSets()` and opens every pool from it. Python reads the drawn set back from the `SET_CODE` prefix of the pool lines and logs it.
 
-**Rationale**: Python needs the set code before calling `PoolConnector` (to pass `--set` to Java). Getting the eligible set list in Python avoids a separate Java round-trip just for set enumeration.
+**Rationale**: The sealed-legal set rule lives in one place, `BoosterTemplates.eligibleSealedSets()`, applied to Forge's edition files. A second list in Python would drift from it, and Forge can only open a set it has a booster template for. The pools file already carries the set code, so no response channel is needed.
 
 **Alternatives considered**:
-- Have Java select the set and report it back: rejected — `PoolConnector.generate()` is a fire-and-forget call; adding a response channel for the chosen set code adds unnecessary complexity.
-- Hardcode a list of eligible sets in Python: rejected — the list changes with Forge updates. Parsing `AllPrintings.json` keeps it in sync.
-
-**Implementation detail**: A shared `eligible_sealed_sets()` function in `sealed/infrastructure/` can parse `AllPrintings.json` once and return the list. This is used by evaluate-scorer. The generate-pools Java path uses `MatchGenerator.computeEligibleSets()` directly.
+- Enumerate the sets in Python from `AllPrintings.json`: rejected — a second rule over a different data source, which disagrees with Forge's editions (play-booster sets, digital-only sets, sets Forge cannot open).
+- Hardcode a list of eligible sets in Python: rejected — the list changes with Forge updates.
 
 ### Decision 6: Method 5 deck selection (re-roll on same deck)
 

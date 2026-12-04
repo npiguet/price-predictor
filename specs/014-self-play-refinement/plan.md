@@ -75,13 +75,13 @@ src/sealed/
 │   └── scorer_model.py          # UNCHANGED (reused)
 └── infrastructure/
     ├── cli.py                   # MODIFIED: add build-decks parser, update generate-pools/evaluate-scorer/match-outcomes
-    ├── eligible_sets.py         # NEW: eligible_sealed_sets() from AllPrintings.json
     ├── match_worker_connector.py # MODIFIED: add generated_decks_path parameter
-    ├── pool_connector.py        # MODIFIED: support set_code=None
+    ├── pool_connector.py        # MODIFIED: support set_code=None, one_random_set
     └── converted_card_locator.py # UNCHANGED (reused)
 
 forge-connector/src/main/java/com/pricepredictor/connector/
-├── PoolMain.java                # MODIFIED: random set selection when --set omitted, set code prefix in output
+├── PoolMain.java                # MODIFIED: random set per pool when --set omitted, one random set for every pool under --one-random-set, set code prefix in output
+├── BoosterTemplates.java        # UNCHANGED (reused): eligibleSealedSets(), the one sealed-legal set rule
 ├── MatchWorkerMain.java         # MODIFIED: read -Dgenerated.decks.file, switch to SelfPlayMatchGenerator
 ├── SelfPlayMatchGenerator.java  # NEW: self-play match generation with methods 1-5
 ├── GeneratedDecksIndex.java     # NEW: in-memory index of generated-decks file
@@ -93,10 +93,9 @@ tests/unit/sealed/
 ├── application/
 │   ├── test_build_decks.py      # NEW
 │   ├── test_generate_pools.py   # MODIFIED: add tests for set_code=None
-│   ├── test_evaluate_scorer.py  # MODIFIED: add tests for random set selection
+│   ├── test_evaluate_scorer.py  # MODIFIED: add tests for the worker-drawn set
 │   └── test_match_outcomes.py   # MODIFIED: add tests for generated_decks_path
 ├── infrastructure/
-│   ├── test_eligible_sets.py    # NEW
 │   ├── test_pool_connector.py   # MODIFIED
 │   └── test_match_worker_connector.py # MODIFIED
 └── conftest.py                  # MODIFIED: add fixtures for generated-decks files

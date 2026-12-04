@@ -9,7 +9,6 @@
 - Sibling Forge checkout at `../forge` built with `mvn install -DskipTests`
 - Card embeddings generated (`python -m sealed encode-cards`)
 - A trained scorer checkpoint (e.g. `models/sealed/scorer/best_*.pt` or `latest.pt`)
-- `resources/AllPrintings.json` present (needed for eligible set enumeration)
 
 ## Self-Play Refinement Loop
 

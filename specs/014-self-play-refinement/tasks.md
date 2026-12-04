@@ -17,12 +17,12 @@
 
 ## Phase 1: Setup (Shared Infrastructure)
 
-**Purpose**: New shared module that multiple user stories depend on (eligible set enumeration).
+**Purpose**: Random sealed-legal set selection in the Java pool worker, which multiple user stories depend on.
 
-- [X] T001 [P] Create `eligible_sealed_sets(all_printings_path: Path = Path("resources/AllPrintings.json"))` function in `src/sealed/infrastructure/eligible_sets.py` — parse `AllPrintings.json` to return `list[str]` of set codes matching `hasDraftBoosterTemplate && type != "funny"`, mirroring `MatchGenerator.computeEligibleSets()` (Java). The path parameter enables testing with trimmed fixtures. Prior art: `src/sealed/infrastructure/pool_connector.py` for infrastructure-layer conventions.
-- [X] T002 [P] Create unit tests for `eligible_sealed_sets()` in `tests/unit/sealed/infrastructure/test_eligible_sets.py` — test with a trimmed `AllPrintings.json` fixture containing eligible sets, un-sets, and sets without draft templates. Prior art: `tests/unit/sealed/infrastructure/test_pool_connector.py`.
+- [X] T001 [P] Add a `--one-random-set` switch to `forge-connector/src/main/java/com/pricepredictor/connector/PoolMain.java`: with no `--set`, draw one set from `BoosterTemplates.eligibleSealedSets()` (the one sealed-legal set rule) and open every pool from it; refuse `--set` beside it. Add `one_random_set` to `PoolConnector.generate()` in `src/sealed/infrastructure/pool_connector.py`, passing the switch.
+- [X] T002 [P] Test it: `PoolMainTest` (every pool from one sealed-legal set), `ToolMainExitTest` (`--set` with `--one-random-set` refused), and `tests/unit/sealed/infrastructure/test_pool_connector.py` (the switch reaches the worker).
 
-**Checkpoint**: Eligible set enumeration available for US1 (evaluate-scorer) and US4 (generate-pools random selection).
+**Checkpoint**: A single random sealed-legal set for a whole pools file is available for US4 (evaluate-scorer).
 
 ---
 
@@ -120,11 +120,11 @@
 
 ### Tests for User Story 4
 
-- [X] T030 [P] [US4] Add unit tests in `tests/unit/sealed/application/test_evaluate_scorer.py` for random set selection — test that when `set_code` is `None`, `eligible_sealed_sets()` is called and a random set is passed to `PoolConnector.generate()`. Test that when `set_code` is given, it is used directly.
+- [X] T030 [P] [US4] Add unit tests in `tests/unit/sealed/application/test_evaluate_scorer.py` for random set selection — test that when `set_code` is `None`, `PoolConnector.generate()` is called with `one_random_set=True` and the pools come back from the file the worker wrote. Test that when `set_code` is given, it is passed as given.
 
 ### Implementation for User Story 4
 
-- [X] T031 [US4] Add `set_code: str | None = None` field to `EvaluateScorerConfig` in `src/sealed/application/evaluate_scorer.py:27`. Modify `_generate_pools()` at line 134 to use `config.set_code` when provided, or call `eligible_sealed_sets()` and `random.choice()` when `None`. Import `eligible_sealed_sets` from `src/sealed/infrastructure/eligible_sets.py` (created in T001).
+- [X] T031 [US4] Add `set_code: str | None = None` field to `EvaluateScorerConfig` in `src/sealed/application/evaluate_scorer.py:27`. Modify `_generate_pools()` to pass `config.set_code` when provided, or `one_random_set=True` when `None` (T001), and log the set the pool lines record.
 - [X] T032 [US4] Add `--set` argument to `_build_evaluate_scorer_parser()` in `src/sealed/infrastructure/cli.py:162-191` — optional, default `None`. Pass it to `EvaluateScorerConfig` as `set_code`. Update help text per FR-012/FR-013.
 
 **Checkpoint**: `evaluate-scorer` without `--set` picks a random sealed-legal set. With `--set BLB`, all pools are BLB. All tests pass.
@@ -152,7 +152,7 @@
 - **US1 (Phase 3)**: Depends on Phase 2 (pool format change) being complete
 - **US2 (Phase 4)**: Depends on Phase 2 (pool format change for `_parse_pools()`)
 - **US3 (Phase 5)**: Depends on Phase 2 (pool format). Java implementation (T023-T025) can start after Phase 2. Python wiring (T026-T028) is independent of US1/US2.
-- **US4 (Phase 6)**: Depends on Phase 1 (`eligible_sealed_sets()`) and Phase 2 (pool format)
+- **US4 (Phase 6)**: Depends on Phase 1 (`PoolMain --one-random-set`) and Phase 2 (pool format)
 - **Polish (Phase 7)**: Depends on all story phases being complete
 
 ### User Story Dependencies
@@ -160,7 +160,7 @@
 - **US1 (P1)**: Depends on Phase 2 only. No dependencies on other stories.
 - **US2 (P2)**: Depends on Phase 2 only. No dependencies on other stories.
 - **US3 (P3)**: Depends on Phase 2 only. No dependencies on US1/US2 for implementation, but end-to-end usage requires US1 (pool generation) and US2 (build-decks) to produce input files.
-- **US4 (P4)**: Depends on Phase 1 (`eligible_sealed_sets`). No dependencies on other stories.
+- **US4 (P4)**: Depends on Phase 1 (`PoolMain --one-random-set`). No dependencies on other stories.
 
 ### Within Each User Story
 
@@ -199,7 +199,7 @@ Stream D (US4): (after Phase 1 + Phase 2) T030 → T031 → T032
 
 ### MVP First (User Story 1 Only)
 
-1. Complete Phase 1: Setup (eligible sets)
+1. Complete Phase 1: Setup (one random set)
 2. Complete Phase 2: Foundational (pool format change)
 3. Complete Phase 3: US1 (random-set pool generation)
 4. **STOP and VALIDATE**: Generate pools without `--set`, verify multi-set output
