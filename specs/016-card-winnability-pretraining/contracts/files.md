@@ -66,7 +66,7 @@ flag-configurable, FR-013a).
 **Header**:
 
 ```
-card_name;wins_when_played;wins_when_in_deck;losses_when_played;losses_when_in_deck;raw_score_play;shrunk_score_play;raw_score_draw;shrunk_score_draw;raw_played_rate;shrunk_played_rate;raw_cast_lift;shrunk_cast_lift;raw_color_lift_W;shrunk_color_lift_W;raw_color_lift_U;shrunk_color_lift_U;raw_color_lift_B;shrunk_color_lift_B;raw_color_lift_R;shrunk_color_lift_R;raw_color_lift_G;shrunk_color_lift_G
+card_name;wins_when_played;wins_when_in_deck;losses_when_played;losses_when_in_deck;raw_play_score;shrunk_play_score;raw_draw_score;shrunk_draw_score;raw_played_rate;shrunk_played_rate;raw_cast_lift;shrunk_cast_lift;raw_color_lift_W;shrunk_color_lift_W;raw_color_lift_U;shrunk_color_lift_U;raw_color_lift_B;shrunk_color_lift_B;raw_color_lift_R;shrunk_color_lift_R;raw_color_lift_G;shrunk_color_lift_G
 ```
 
 **Example data rows**:
@@ -90,10 +90,10 @@ columns for that head.)
 | 3 | `wins_when_in_deck` | int | Pass 1 primary counter. |
 | 4 | `losses_when_played` | int | Pass 1 primary counter. |
 | 5 | `losses_when_in_deck` | int | Pass 1 primary counter. |
-| 6 | `raw_score_play` | float in [-1, +1] or empty | FR-011 raw form. |
-| 7 | `shrunk_score_play` | float in [-1, +1] or empty | FR-011 shrunk form with `k = --shrinkage-k`. |
-| 8 | `raw_score_draw` | float in [-1, +1] or empty | FR-011. |
-| 9 | `shrunk_score_draw` | float in [-1, +1] or empty | FR-011. |
+| 6 | `raw_play_score` | float in [-1, +1] or empty | FR-011 raw form. |
+| 7 | `shrunk_play_score` | float in [-1, +1] or empty | FR-011 shrunk form with `k = --shrinkage-k`. |
+| 8 | `raw_draw_score` | float in [-1, +1] or empty | FR-011. |
+| 9 | `shrunk_draw_score` | float in [-1, +1] or empty | FR-011. |
 | 10 | `raw_played_rate` | float in [0, 1] or empty | FR-011. |
 | 11 | `shrunk_played_rate` | float in [0, 1] or empty | FR-011. |
 | 12 | `raw_cast_lift` | float in [-1, +1] or empty | FR-011. |
@@ -108,8 +108,8 @@ Total: **23 columns** (1 `card_name` + 4 primary counters + 9 heads × 2 raw/shr
 - One header row + one data row per card included in the training label
   map (cards excluded by FR-012 — those with zero total
   `wins_when_in_deck + losses_when_in_deck` — are absent).
-- Sorted by `shrunk_score_play` descending (Decision D-15). Cards with
-  empty `shrunk_score_play` sort to the end.
+- Sorted by `shrunk_play_score` descending (Decision D-15). Cards with
+  empty `shrunk_play_score` sort to the end.
 - Floats formatted with five decimal places.
 - Counters formatted as plain integers (no thousands separators).
 - Cells whose slice denominator is zero are written as the empty string

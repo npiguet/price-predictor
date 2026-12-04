@@ -7,7 +7,7 @@
 
 Replace the current single-`shrunk_label` sealed encoder pretraining target with a
 9-head per-card winnability target plus an MLM auxiliary objective. Each card now
-contributes (a) `score_play` and `score_draw` (per-side winning influence), (b)
+contributes (a) `play_score` and `draw_score` (per-side winning influence), (b)
 `played_rate` (cast probability conditioned on being in deck), (c) `cast_lift`
 (win-rate delta when actually played vs. dead in hand), and (d) `color_lift_X`
 for each WUBRG color (color-conditioned winning influence) — totalling nine
@@ -54,20 +54,20 @@ lands at `cards-played.txt` write time (FR-004a, satisfied by
 
 Full survey: [research.md#codebase-survey](research.md#codebase-survey).
 
-- **Overlapping vocabulary**: 11 existing concepts surveyed. 8 reused as-is or extended; 3 (`CardLabel`, `WinnabilityMap`, `_aggregate_counts`) replaced because the spec changes their schema (single-scalar → 9-cell label, single-pass → two-pass aggregation). 0 parallel concepts introduced.
+- **Overlapping vocabulary**: 11 existing concepts surveyed. 8 reused as-is or extended; 3 (`WinnabilityLabel`, `WinnabilityMap`, `_aggregate_counts`) replaced because the spec changes their schema (single-scalar → 9-cell label, single-pass → two-pass aggregation). 0 parallel concepts introduced.
 - **Adjacent prior art**: 5 prior-art areas reused (cards-played streaming reader, converted-card text/mana-cost lookup, tokenizer + vocab loader, encoder save filter, linear-warmup schedule helper). The MLM head and the per-batch sum-to-1 weight normalization have no prior art; both are implemented inline in `train_encoder.py` as small private helpers.
 - **Convention alignment**: Mirrors existing `sealed` package conventions for CLI registration (`_build_*_parser` + `set_defaults(func=run_*)`), application-layer signatures (`run(config: TrainEncoderConfig) -> Path`), dataclass-backed config, persistence helper (`SealedEncoderStore`), and timestamped logging (`_log`). No deviations.
 - **Third-instance check**: `_BestCheckpoint` already exists in two trainers (price-side `train_transformer.py` and sealed `train_encoder.py`); `train_scorer.py` uses a different metric (scorer accuracy, not validation_loss) so it isn't a third instance of the *same* pattern. The existing follow-up note in `train_encoder.py` (extract when a third loss-driven trainer arrives) still stands; this feature does not introduce that third instance.
 
 **Follow-up tasks from survey** (carry into `tasks.md`):
 
-- *Replace* the single-scalar `CardLabel` dataclass with a 9-cell `CardCounters` + `CardLabels` pair (research.md §1.1).
-- *Replace* `_aggregate_counts` with `_aggregate_pass_one` (primary + @play counters) and `_aggregate_pass_two` (per-color counters keyed off `mana cost:`).
+- *Replace* the single-scalar `WinnabilityLabel` dataclass with a 9-cell `CardCounters` + `WinnabilityLabels` pair (research.md §1.1).
+- *Replace* `_aggregate_counts` with `_aggregate_pass_one` (primary + played-first counters) and `_aggregate_pass_two` (per-color counters keyed off `mana cost:`).
 - *Add* `[MASK]` to `_seed_special_tokens` in `price_predictor.application.build_vocabulary` (FR-009a) — a one-line addition, but it must precede `train-encoder` development so the vocab-build path produces the token.
 - *Extend* `SealedEncoderModel` with a `nn.ModuleDict` of label heads + an MLM head (`Linear(d_model, vocab_size)`) that reads the contextualized token sequence (pre-pool).
 - *Update* `SealedEncoderStore._ENCODER_PREFIXES` documentation and assertion error message to name the new head prefixes that are intentionally filtered out (`label_heads.`, `mlm_head.`).
 - *Add* `--mlm-weight` (default 0.1) and `--mlm-mask-prob` (default 0.15) flags to `_build_train_encoder_parser` and the `TrainEncoderConfig` dataclass.
-- *Update* `cards-win-rates.txt` writer: header row, 23 columns per row, sort key changes from raw_ratio to `shrunk_score_play`.
+- *Update* `cards-win-rates.txt` writer: header row, 23 columns per row, sort key changes from raw_ratio to `shrunk_play_score`.
 
 ## Project Structure
 
@@ -92,16 +92,16 @@ specs/016-card-winnability-pretraining/
 src/sealed/
 ├── application/
 │   ├── train_encoder.py          # MODIFIED:
-│   │                             #   - CardLabel (single-scalar) → CardCounters (8 primary +
-│   │                             #     5 per-color counter sets) and CardLabels (9 raw + 9 shrunk)
-│   │                             #   - WinnabilityMap → CardLabelMap (rename for clarity;
+│   │                             #   - WinnabilityLabel (single-scalar) → CardCounters (8 primary +
+│   │                             #     5 per-color counter sets) and WinnabilityLabels (9 raw + 9 shrunk)
+│   │                             #   - WinnabilityMap → WinnabilityLabelMap (rename for clarity;
 │   │                             #     payload changes)
 │   │                             #   - _aggregate_counts → _aggregate_pass_one (8 primary
-│   │                             #     counters incl. @play subset) + _aggregate_pass_two
+│   │                             #     counters incl. played-first subset) + _aggregate_pass_two
 │   │                             #     (per-color counters from mana cost: line)
 │   │                             #   - _build_winnability_map → _build_label_map (FR-011 9-label
 │   │                             #     formulae, raw + shrunk; FR-012 zero-denominator handling)
-│   │                             #   - _split_cards: stratification key score_play (was
+│   │                             #   - _split_cards: stratification key play_score (was
 │   │                             #     shrunk_label) with FR-018 fallback
 │   │                             #   - _WinnabilityDataset: returns (input_ids, attention_mask,
 │   │                             #     labels[9], weights[9]) per FR-017a
@@ -113,7 +113,7 @@ src/sealed/
 │   │                             #   - _eval_loss: full loss for early stopping & best-checkpoint
 │   │                             #     selection (FR-019)
 │   │                             #   - _write_win_rates: header row + 23-column schema
-│   │                             #     (FR-013a), sort by shrunk_score_play
+│   │                             #     (FR-013a), sort by shrunk_play_score
 │   │                             #   - TrainEncoderConfig: + mlm_weight (0.1), mlm_mask_prob
 │   │                             #     (0.15)
 │   └── build_vocab.py            # UNCHANGED — already delegates to price-side build_vocabulary;
@@ -122,7 +122,7 @@ src/sealed/
 │   ├── encoder_model.py          # MODIFIED:
 │   │                             #   - SealedEncoderModel: regression_head (single Sequential)
 │   │                             #     replaced with nn.ModuleDict of five heads
-│   │                             #     (score_play, score_draw, played_rate, cast_lift, color_lift)
+│   │                             #     (play_score, draw_score, played_rate, cast_lift, color_lift)
 │   │                             #     each Linear(2*d_model, 1 or 5); + mlm_head =
 │   │                             #     nn.Linear(d_model, vocab_size) reading the
 │   │                             #     contextualized token sequence
@@ -152,7 +152,7 @@ src/price_predictor/
 tests/unit/sealed/
 ├── application/
 │   ├── test_train_encoder.py     # NEW (currently no unit tests for this module):
-│   │                             #   - aggregator pass 1 (primary + @play subset)
+│   │                             #   - aggregator pass 1 (primary + played-first subset)
 │   │                             #   - aggregator pass 2 (mana cost → colors;
 │   │                             #     hybrid {W/U}, Phyrexian {W/P}, generic {2}, {X})
 │   │                             #   - label arithmetic (raw vs shrunk for all 9 heads;
@@ -163,8 +163,8 @@ tests/unit/sealed/
 │   │                             #     (single-card batch, mixed-card batch with one head all-zero)
 │   │                             #   - FR-014b mask draw (probability + non-special-token mask
 │   │                             #     positions only; [PAD]/[UNK]/cardname/[MASK] never become [MASK])
-│   │                             #   - stratification fallback for degenerate score_play
-│   │                             #     distributions and for cards with empty score_play cell
+│   │                             #   - stratification fallback for degenerate play_score
+│   │                             #     distributions and for cards with empty play_score cell
 │   │                             #   - cards-win-rates.txt header + 23 columns + sort order
 │   │                             #   - corpus-consistency error names missing cards (capped)
 │   └── test_build_vocab.py       # MODIFIED: assert [MASK] present in emitted vocab

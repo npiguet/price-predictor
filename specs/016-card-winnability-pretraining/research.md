@@ -16,20 +16,20 @@ are explicitly *replaced* below.
 
 | Existing concept | Location | Decision | Notes |
 |---|---|---|---|
-| `CardLabel` (single-scalar) | `src/sealed/application/train_encoder.py:64` | **Replace** | Holds three scalars (`wins_when_played`, `wins_when_in_deck`, `shrunk_label`). FR-010a/-011 require 8 primary + 4×5 per-color counters and 9 raw + 9 shrunk labels per card. Splitting into `CardCounters` (raw counts) + `CardLabels` (derived metrics) keeps each focused and matches the two-pass aggregator. |
-| `WinnabilityMap` alias | `src/sealed/application/train_encoder.py:78` | **Reuse with rename** | The `dict[str, X]` shape is right; the value type changes. Rename to `CardLabelMap` to match the new entity name. |
-| `_aggregate_counts` (winning-side, single-pass) | `src/sealed/application/train_encoder.py:81` | **Replace** | Counts only the winning side and tracks one denominator. FR-010a demands counters for both sides plus a `@play` subset (so `losses_*` and `*@draw` are derivable). FR-010b demands a second pass that resolves color identity from each card's `mana cost:` line and increments per-color counters. |
+| `WinnabilityLabel` (single-scalar) | `src/sealed/application/train_encoder.py:64` | **Replace** | Holds three scalars (`wins_when_played`, `wins_when_in_deck`, `shrunk_label`). FR-010a/-011 require 8 primary + 4×5 per-color counters and 9 raw + 9 shrunk labels per card. Splitting into `CardCounters` (raw counts) + `WinnabilityLabels` (derived metrics) keeps each focused and matches the two-pass aggregator. |
+| `WinnabilityMap` alias | `src/sealed/application/train_encoder.py:78` | **Reuse with rename** | The `dict[str, X]` shape is right; the value type changes. Rename to `WinnabilityLabelMap` to match the new entity name. |
+| `_aggregate_counts` (winning-side, single-pass) | `src/sealed/application/train_encoder.py:81` | **Replace** | Counts only the winning side and tracks one denominator. FR-010a demands counters for both sides plus a played-first subset (so `losses_*` and `*drew-first` are derivable). FR-010b demands a second pass that resolves color identity from each card's `mana cost:` line and increments per-color counters. |
 | `_shrink` (toward 0.5) | `src/sealed/application/train_encoder.py:106` | **Replace** | Hardcodes shrinkage toward 0.5 (a probability). FR-011 has five neutral points (0 for the four signed labels, 0.5 for `played_rate`); the closed-form expressions live inline in the new `_build_label_map` since each label has a slightly different numerator/denominator pattern. |
 | `_build_winnability_map` | `src/sealed/application/train_encoder.py:111` | **Replace** | Computes one shrunk scalar per card. New version computes 9 raw + 9 shrunk labels per card with FR-012 zero-denominator handling (cell present-but-empty rather than dropped to neutral). |
-| `_split_cards` | `src/sealed/application/train_encoder.py:178` | **Extend** | Card-level disjoint split with quartile stratification — exactly what FR-018 wants. The stratification key changes from `shrunk_label` to `score_play`, with FR-018's fallback chain (use whichever non-empty signed cell the card carries; catch-all stratum if none) added at the front. |
+| `_split_cards` | `src/sealed/application/train_encoder.py:178` | **Extend** | Card-level disjoint split with quartile stratification — exactly what FR-018 wants. The stratification key changes from `shrunk_label` to `play_score`, with FR-018's fallback chain (use whichever non-empty signed cell the card carries; catch-all stratum if none) added at the front. |
 | `_WinnabilityDataset` | `src/sealed/application/train_encoder.py:215` | **Extend** | Already strips the `name:` line via `ConvertedCardText.without_name_line()` per FR-014a. Returns `(input_ids, attention_mask, label)` today; needs to return `(input_ids, attention_mask, labels[9], weights[9], head_mask[9])` so the per-head per-batch sum-to-1 weighted MSE has everything it needs (FR-017, FR-017a). |
 | `_BestCheckpoint` | `src/sealed/application/train_encoder.py:359` | **Reuse** | Tracks best-by-val-loss state. Spec FR-019 keeps `min` selection; only the metric changes from regression-MSE-only to full loss `L_reg + (--mlm-weight) · L_mlm` (Clarification 2026-05-10). The existing follow-up note ("extract when a third loss-driven trainer arrives") still stands. |
 | `_make_optimizer` | `src/sealed/application/train_encoder.py:383` | **Extend** | Already uses AdamW with linear warmup over `total_steps // 20` (= 5%) and constant after that — matches Clarification 2026-05-10 verbatim. The new requirement is per-parameter-group max-norm 1.0 gradient clipping (FR-022); a single `clip_grad_norm_(model.parameters(), max_norm=1.0)` call inside `_train_epoch` between `loss.backward()` and `optimizer.step()` covers it. |
-| `SealedEncoderModel` | `src/sealed/domain/encoder_model.py:157` | **Extend** | Replace the single `regression_head` (Sequential[Linear, Sigmoid]) with `label_heads: nn.ModuleDict` of five linear projections (`score_play`, `score_draw`, `played_rate`, `cast_lift` each `Linear(2*d_model, 1)`; `color_lift` `Linear(2*d_model, 5)`); add `mlm_head: nn.Linear(d_model, vocab_size)` reading the contextualized token sequence (output of the transformer-layer stack, before the pool layer — FR-015a). The existing `_encode_and_pool` stays; `forward` is widened to return both the pooled vector → heads predictions *and* the pre-pool token sequence → MLM logits. |
+| `SealedEncoderModel` | `src/sealed/domain/encoder_model.py:157` | **Extend** | Replace the single `regression_head` (Sequential[Linear, Sigmoid]) with `label_heads: nn.ModuleDict` of five linear projections (`play_score`, `draw_score`, `played_rate`, `cast_lift` each `Linear(2*d_model, 1)`; `color_lift` `Linear(2*d_model, 5)`); add `mlm_head: nn.Linear(d_model, vocab_size)` reading the contextualized token sequence (output of the transformer-layer stack, before the pool layer — FR-015a). The existing `_encode_and_pool` stays; `forward` is widened to return both the pooled vector → heads predictions *and* the pre-pool token sequence → MLM logits. |
 | `SealedEncoderConfig` | `src/sealed/domain/encoder_model.py:17` | **Reuse** | Existing fields cover the full new architecture. `vocab_size` already accommodates the `[MASK]` token because it's derived from the loaded vocab. The `d_model % n_pool_queries == 0` invariant (line 47) is the divisibility rule from FR-015. |
 | `SealedEncoderStore._ENCODER_PREFIXES` | `src/sealed/infrastructure/encoder_store.py:23` | **Reuse** | The `("token_encoder.", "card_encoder.")` filter already excludes everything outside the saved encoder. The new heads (`label_heads.*`, `mlm_head.*`) live outside the filter so the saved file remains head-free per FR-020. The error path docstring is updated to mention the new head prefixes for clarity. |
 
-No parallel domain concepts introduced. Three concepts (`CardLabel`,
+No parallel domain concepts introduced. Three concepts (`WinnabilityLabel`,
 `_aggregate_counts`, `_build_winnability_map`) are *replaced* because the
 spec mandates a different schema; their identifiers do not survive.
 
@@ -39,7 +39,7 @@ spec mandates a different schema; their identifiers do not survive.
 
 - `iter_rows(path)` (`src/sealed/infrastructure/cards_played_reader.py:75`) yields `CardsPlayedRow` records, tolerates a trailing partial line for JVM-crash recovery, and rejects mid-file malformed lines.
 - **Reuse**: The new two-pass aggregator iterates twice over the same file; both passes consume `iter_rows`. No reader-side change needed.
-- The existing reader already exposes `winner` and `starter`, which pass 1 needs for the win/loss split and the `@play` subset. Pass 2 reads both decks (so per-color counters increment for the loser's deck too).
+- The existing reader already exposes `winner` and `starter`, which pass 1 needs for the win/loss split and the played-first subset. Pass 2 reads both decks (so per-color counters increment for the loser's deck too).
 
 #### Converted-card text and mana-cost lookup
 
@@ -168,21 +168,21 @@ needed because:
 This decision has shipped and the implementation now lives in
 `forge-connector/.../PlayedCardCollector.java`.
 
-### D-4: Train/val split stratified by `score_play` quartile with FR-018 fallback
+### D-4: Train/val split stratified by `play_score` quartile with FR-018 fallback
 
 **Decision**: After computing the per-card label map, stratify cards into
-four quantiles by their `score_play` cell value. For cards whose
-`score_play` cell is empty (zero `@play` denominator), fall back to
+four quantiles by their `play_score` cell value. For cards whose
+`play_score` cell is empty (zero played-first denominator), fall back to
 whichever non-empty signed-head cell the card carries, in order:
-`score_play` → `score_draw` → `cast_lift` → `color_lift_W` →
+`play_score` → `draw_score` → `cast_lift` → `color_lift_W` →
 `color_lift_U` → `color_lift_B` → `color_lift_R` → `color_lift_G`. Cards
 with no non-empty signed cell at all go into a single catch-all stratum.
 Sample 20% of each stratum (rounded) into the validation set with
 `random_seed=42`.
 
-**Rationale**: FR-018 mandates stratification by `score_play` quartile and
+**Rationale**: FR-018 mandates stratification by `play_score` quartile and
 defines the fallback chain. The any-signed-cell fallback is robust against
-cards that have data on some heads but not on `@play` (e.g., a card only
+cards that have data on some heads but none from played-first games (e.g., a card only
 ever observed in decks on the draw). The catch-all stratum handles
 fully-degenerate cards (all signed cells empty) without dropping them —
 they still have signal on heads where their cell is non-empty.
@@ -194,7 +194,7 @@ they still have signal on heads where their cell is non-empty.
 - Random 80/20 with no stratification: rejected because under a long-tail
   label distribution, a random val set can underrepresent
   high-winning-influence cards and inflate val loss noise.
-- Drop cards without a `score_play` value: rejected — they still have
+- Drop cards without a `play_score` value: rejected — they still have
   trainable signal on the heads where their cells are non-empty.
 
 ### D-5: Encoder checkpoint format excludes label heads AND the MLM head
@@ -244,7 +244,7 @@ stdout channel and mirrors the existing per-match write pattern.
 
 **Decision**: The five label-head families live in one `nn.ModuleDict`
 attribute on `SealedEncoderModel`, keyed by head name. Four are
-`Linear(2*d_model, 1)` (`score_play`, `score_draw`, `played_rate`,
+`Linear(2*d_model, 1)` (`play_score`, `draw_score`, `played_rate`,
 `cast_lift`); one is `Linear(2*d_model, 5)` (`color_lift`, with one column
 per WUBRG letter).
 
@@ -259,7 +259,7 @@ mapping explicit and self-documenting.
 **Alternatives rejected**:
 - Single fused `Linear(2*d_model, 9)`: gradient leakage through zero-mask
   heads, harder to extend per-head later.
-- Five separate top-level attributes (`self.score_play_head`, ...): the
+- Five separate top-level attributes (`self.play_score_head`, ...): the
   `_ENCODER_PREFIXES` filter on `SealedEncoderStore` would need a longer
   prefix list, vs. the single new prefix `label_heads.` for the
   dict-based version.
@@ -338,7 +338,7 @@ recommended option but the user picked B. No further analysis needed.
 
 **Decision**: Pass 1 makes one full streaming sweep through
 `cards-played.txt` and accumulates 8 counters per card (4 primary + 4
-`@play`). The corpus-consistency check (FR-023d) runs between passes 1
+played-first). The corpus-consistency check (FR-023d) runs between passes 1
 and 2. Pass 2 makes a second full streaming sweep, looks up each card's
 color set on first encounter (cached in a dict), computes each game's
 deck-color set as the union over each side's deck contents, and
@@ -377,15 +377,15 @@ clipping call needs adding.
 - No clipping: rejected — random-init transformer training is sensitive
   to early-step gradient spikes.
 
-### D-15: `cards-win-rates.txt` schema — header row + 24 columns + sort by `shrunk_score_play`
+### D-15: `cards-win-rates.txt` schema — header row + 24 columns + sort by `shrunk_play_score`
 
 **Decision** (FR-013a + Clarification 2026-05-10): The file begins with
 one header row naming each column in declaration order, followed by N
-data rows sorted by `shrunk_score_play` descending. Columns:
+data rows sorted by `shrunk_play_score` descending. Columns:
 
 ```
 card_name; wins_when_played; wins_when_in_deck; losses_when_played; losses_when_in_deck;
-raw_score_play; shrunk_score_play; raw_score_draw; shrunk_score_draw;
+raw_play_score; shrunk_play_score; raw_draw_score; shrunk_draw_score;
 raw_played_rate; shrunk_played_rate; raw_cast_lift; shrunk_cast_lift;
 raw_color_lift_W; shrunk_color_lift_W; raw_color_lift_U; shrunk_color_lift_U;
 raw_color_lift_B; shrunk_color_lift_B; raw_color_lift_R; shrunk_color_lift_R;
@@ -399,7 +399,7 @@ as the empty string in both the raw and shrunk columns.
 
 **Rationale**: The clarification picked Option A (header row included);
 FR-013a defines the column order and zero-denominator handling. Sorting
-by `shrunk_score_play` descending puts the highest winning-influence
+by `shrunk_play_score` descending puts the highest winning-influence
 cards first, which is the natural inspection order for SC-005.
 
 **Alternatives rejected**:

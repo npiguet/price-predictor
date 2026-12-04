@@ -34,11 +34,11 @@ Every per-card target derives from the same per-game play counters in
 |--------------------|--------------------------------------------------------------------------------------------------|
 | `played` / `not_played` | the card was cast in the game / was in the deck but never cast                              |
 | `won` / `lost`     | side that owned the card won / lost the game                                                     |
-| `@play` / `@draw`  | side that owned the card was the starter / was not the starter                                   |
+| `played_first` / `drew_first` | side that owned the card was the starter / was not the starter                             |
 | `with_X`           | the card's owner ran at least one card with color X ∈ {W, U, B, R, G} in its mana cost           |
 
-Counter shorthand: `W_played@play` is the count of games where the
-owning side won, was on the play, and cast the card. `n_in_deck@play`
+Counter shorthand: `W_played_played_first` is the count of games where the
+owning side won, was on the play, and cast the card. `n_in_deck_played_first`
 is the count of games where the card was in the owner's deck and the
 owner was on the play. Equivalent definitions for the other axes; an
 unsubscripted counter sums over all games.
@@ -47,14 +47,14 @@ Five head families:
 
 | Head                       | Formula                                                                                                                                                              | Range      | Activation | Captures                                                  |
 |----------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------|------------|-----------------------------------------------------------|
-| `score_play`               | `(W_played@play - L_played@play) / n_in_deck@play`                                                                                                                   | [-1, +1]   | tanh       | net winning influence on the play (tempo-card value)      |
-| `score_draw`               | `(W_played@draw - L_played@draw) / n_in_deck@draw`                                                                                                                   | [-1, +1]   | tanh       | net winning influence on the draw (reactive-card value)   |
+| `play_score`               | `(W_played_played_first - L_played_played_first) / n_in_deck_played_first`                                                                                                                   | [-1, +1]   | tanh       | net winning influence on the play (tempo-card value)      |
+| `draw_score`               | `(W_played_drew_first - L_played_drew_first) / n_in_deck_drew_first`                                                                                                                   | [-1, +1]   | tanh       | net winning influence on the draw (reactive-card value)   |
 | `played_rate`              | `(W_played + L_played) / n_in_deck`                                                                                                                                  | [0, 1]     | sigmoid    | cast frequency when in a deck                             |
 | `cast_lift`                | `p_play - p_dead`, where `p_play = W_played / (W_played + L_played)` and `p_dead = W_not_played / (W_not_played + L_not_played)`                                     | [-1, +1]   | tanh       | causal lift from casting (independent of which deck)      |
 | `color_lift_X` (X ∈ WUBRG) | `score_with_X − score_overall`, where `score_with_X = (W_played_with_X − L_played_with_X) / n_in_deck_with_X` and `score_overall = (W_played − L_played) / n_in_deck`| [-1, +1]   | tanh       | per-color affinity (cross-color synergy at deck level)    |
 
 Cards with `n_in_deck == 0` are excluded entirely. For per-slice heads,
-cells where the slice denominator is zero (`n_in_deck@play == 0`,
+cells where the slice denominator is zero (`n_in_deck_played_first == 0`,
 `n_in_deck_with_X == 0`, etc.) contribute zero loss — not a zero label.
 The raw forms above are for label-inspection diagnostics; training uses
 the shrunk forms in *Low-n regularization*.
@@ -64,7 +64,7 @@ the shrunk forms in *Low-n regularization*.
 Each head targets a distinct axis of card behavior. Together they span
 the information available in `cards-played.txt` without redundancy.
 
-## `score_play` / `score_draw`: play/draw split of winning influence
+## `play_score` / `draw_score`: play/draw split of winning influence
 
 Sealed has a structural play/draw asymmetry — tempo cards (one-drops,
 hasty creatures, curve plays) gain value on the play; reactive cards
@@ -77,9 +77,9 @@ opposite vectors in embedding space, and the downstream scorer can
 balance tempo and reactive cards in a deck deliberately (sealed decks
 mix both because game-1 play/draw is unknown).
 
-A combined unsplit head is *not* trained alongside: with `n@play ≈
-n@draw` per card (starter assignment is approximately uniform across
-games), `unsplit ≈ 0.5·score_play + 0.5·score_draw` carries no
+A combined unsplit head is *not* trained alongside: with `n_played_first ≈
+n_drew_first` per card (starter assignment is approximately uniform across
+games), `unsplit ≈ 0.5·play_score + 0.5·draw_score` carries no
 information the split heads don't already carry, and supervising on it
 would just double the gradient pressure on the winning-influence axis
 relative to played rate.
@@ -210,7 +210,7 @@ timestamp;run_id;set_code;method_A;method_B;cards_played_A;cards_played_B;cards_
 | `cards_played_X`       | pipe-separated names | Non-basic cards from side X's deck that entered the battlefield or stack during this game.                                                                 |
 | `cards_not_played_X`   | pipe-separated names | Remaining non-basic cards in side X's deck. `cards_played_X ∪ cards_not_played_X` reconstructs side X's full deck *minus basic lands*.                     |
 | `winner`               | `A` or `B`           | Game winner.                                                                                                                                               |
-| `starter`              | `A` or `B`           | First-turn side. Drives the play/draw split for `score_play` and `score_draw`.                                                                             |
+| `starter`              | `A` or `B`           | First-turn side. Drives the play/draw split for `play_score` and `draw_score`.                                                                             |
 
 A card "is played" iff it enters the battlefield or the stack during the
 game, controlled by the side that owns it.
@@ -253,20 +253,20 @@ for c in winner_deck:
     wins_when_in_deck[c] += 1
     if c in winner_played: wins_when_played[c] += 1
     if winner_was_starter:
-        wins_when_in_deck@play[c]  += 1
-        if c in winner_played: wins_when_played@play[c] += 1
+        wins_when_in_deck_played_first[c]  += 1
+        if c in winner_played: wins_when_played_played_first[c] += 1
 
 for c in loser_deck:
     losses_when_in_deck[c] += 1
     if c in loser_played: losses_when_played[c] += 1
     if not winner_was_starter:
-        losses_when_in_deck@play[c]  += 1
-        if c in loser_played: losses_when_played@play[c] += 1
+        losses_when_in_deck_played_first[c]  += 1
+        if c in loser_played: losses_when_played_played_first[c] += 1
 ```
 
-`@draw` counters are derived by subtraction:
-`wins_when_played@draw = wins_when_played − wins_when_played@play`,
-`losses_when_in_deck@draw = losses_when_in_deck − losses_when_in_deck@play`,
+The drew-first counters are derived by subtraction:
+`wins_when_played_drew_first = wins_when_played − wins_when_played_played_first`,
+`losses_when_in_deck_drew_first = losses_when_in_deck − losses_when_in_deck_played_first`,
 etc.
 
 `cast_lift` reuses the four primary counters:
@@ -296,7 +296,7 @@ disjoint and do not sum to the primary counters.
 
 `train-encoder` writes the per-card label map to
 `output/sealed/cards-win-rates.txt` after aggregation and before
-training, sorted by `shrunk_score_play` descending. The file is
+training, sorted by `shrunk_play_score` descending. The file is
 overwritten on every run. Its purpose is to make the shrinkage effect
 (and the label distribution generally) human-readable without
 persisting the label map for cross-run reuse — diffing two runs with
@@ -309,8 +309,8 @@ Schema (one row per card, semicolon-separated, no trailing `;`):
 ```
 card_name;
 wins_when_played;wins_when_in_deck;losses_when_played;losses_when_in_deck;
-raw_score_play;shrunk_score_play;
-raw_score_draw;shrunk_score_draw;
+raw_play_score;shrunk_play_score;
+raw_draw_score;shrunk_draw_score;
 raw_played_rate;shrunk_played_rate;
 raw_cast_lift;shrunk_cast_lift;
 raw_color_lift_W;shrunk_color_lift_W;
@@ -328,8 +328,8 @@ head's neutral point:
 
 | Head             | Shrunk form                                                                                                                                            | Prior                          |
 |------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------|
-| `score_play`     | `(W_played@play − L_played@play) / (n_in_deck@play + k)`                                                                                               | 0   (neutral influence)        |
-| `score_draw`     | `(W_played@draw − L_played@draw) / (n_in_deck@draw + k)`                                                                                               | 0   (neutral influence)        |
+| `play_score`     | `(W_played_played_first − L_played_played_first) / (n_in_deck_played_first + k)`                                                                                               | 0   (neutral influence)        |
+| `draw_score`     | `(W_played_drew_first − L_played_drew_first) / (n_in_deck_drew_first + k)`                                                                                               | 0   (neutral influence)        |
 | `played_rate`    | `(played_total + k/2) / (n_in_deck + k)`                                                                                                               | 0.5 (no information either way)|
 | `cast_lift`      | `(W_played + k/2) / (played_total + k) − (W_not_played + k/2) / ((n_in_deck − played_total) + k)`                                                      | 0   (casting changes nothing)  |
 | `color_lift_X`   | `(W_played_with_X − L_played_with_X) / (n_in_deck_with_X + k) − (W_played − L_played) / (n_in_deck + k)`                                               | 0   (no color affinity)        |
@@ -338,9 +338,9 @@ A single `--shrinkage-k` flag drives every head. `k` is the prior
 weight — conceptually, the equivalent number of neutral observations
 baked into the estimate. Higher `k` shrinks more aggressively.
 
-Worked example for `score_play` at `k = 20`:
+Worked example for `play_score` at `k = 20`:
 
-| `n_in_deck@play` | `W_played@play` | `L_played@play` | raw   | shrunk |
+| `n_in_deck_played_first` | `W_played_played_first` | `L_played_played_first` | raw   | shrunk |
 |------------------|-----------------|-----------------|-------|--------|
 | 2                | 2               | 0               | +1.00 | +0.091 |
 | 20               | 15              | 5               | +0.50 | +0.250 |
@@ -351,8 +351,8 @@ smaller-side denominator near zero have their loss contribution pulled
 down regardless of the shrunk value's magnitude:
 
 ```
-weight_score_play   = n_in_deck@play / (n_in_deck@play + k)
-weight_score_draw   = n_in_deck@draw / (n_in_deck@draw + k)
+weight_play_score   = n_in_deck_played_first / (n_in_deck_played_first + k)
+weight_draw_score   = n_in_deck_drew_first / (n_in_deck_drew_first + k)
 weight_played_rate  = n_in_deck      / (n_in_deck      + k)
 weight_cast_lift    = m / (m + k),  m = min(played_total, n_in_deck − played_total)
 weight_color_lift_X = n_in_deck_with_X / (n_in_deck_with_X + k)
@@ -395,8 +395,8 @@ input: tokenized card text (sequence of token IDs, ~15% replaced with [MASK])
     ↓
 pooled card vector (d_card)
     ↓                                training-only:
-    ├──→ [score_play head]           →  ∈ [-1, +1]
-    ├──→ [score_draw head]           →  ∈ [-1, +1]
+    ├──→ [play_score head]           →  ∈ [-1, +1]
+    ├──→ [draw_score head]           →  ∈ [-1, +1]
     ├──→ [played_rate head]          →  ∈ [0, 1]
     ├──→ [cast_lift head]            →  ∈ [-1, +1]
     └──→ [color_lift head]           →  5 outputs ∈ [-1, +1] (one per WUBRG)
@@ -485,8 +485,8 @@ vector, with activation matched to each head's range:
 
 | Head           | Projection            | Activation       |
 |----------------|-----------------------|------------------|
-| `score_play`   | `Linear(d_card, 1)`   | tanh             |
-| `score_draw`   | `Linear(d_card, 1)`   | tanh             |
+| `play_score`   | `Linear(d_card, 1)`   | tanh             |
+| `draw_score`   | `Linear(d_card, 1)`   | tanh             |
 | `played_rate`  | `Linear(d_card, 1)`   | sigmoid          |
 | `cast_lift`    | `Linear(d_card, 1)`   | tanh             |
 | `color_lift`   | `Linear(d_card, 5)`   | tanh (per output)|
@@ -513,7 +513,7 @@ The encoder and all heads are trained jointly from random initialization
 on the per-card label map produced by aggregation. The training loss is:
 
 ```
-L_reg = MSE(score_play) + MSE(score_draw) + MSE(played_rate) + MSE(cast_lift)
+L_reg = MSE(play_score) + MSE(draw_score) + MSE(played_rate) + MSE(cast_lift)
       + (1/5) · Σ_{X ∈ WUBRG} MSE(color_lift_X)
 
 L_mlm = mean over masked positions of CE(token_logits, true_token)
@@ -561,12 +561,12 @@ responsibility — re-run `python -m sealed build-vocab` after any
 material corpus change.
 
 The train/val split is at the *card* level (held-out cards, never shared
-with the train set) and stratified by `score_play` quartile so each
+with the train set) and stratified by `play_score` quartile so each
 split covers the full winning-influence range. Without stratification a
 random per-card split risks under-representing the tails (the strongest
 and weakest cards), which are the most informative to evaluate on.
 Stratification on a single axis is sufficient in practice; the other
-heads' ranges are wide enough across `score_play` quartiles that they
+heads' ranges are wide enough across `play_score` quartiles that they
 cover their tails too.
 
 Masking is randomized per training step: each card's tokenized sequence
@@ -634,7 +634,7 @@ Remaining knobs are hardcoded:
 | `max_seq_len`        | computed from corpus           | matches price-predictor; max card length rounded up to multiple of 8  |
 | `loss`               | weighted sum (above)           | label heads + MLM auxiliary, weights as specified                |
 | `val_split`          | 0.2                            | 20% held-out cards                                                    |
-| `val_stratification` | `score_play` quartiles         | each split covers the full winning-influence range                    |
+| `val_stratification` | `play_score` quartiles         | each split covers the full winning-influence range                    |
 | `seed`               | 42                             | matches price-predictor                                               |
 
 Aggregation (cards-played.txt → per-card label map) runs inline at

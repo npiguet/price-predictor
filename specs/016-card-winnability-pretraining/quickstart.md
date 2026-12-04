@@ -99,7 +99,7 @@ Verify the new `cards-win-rates.txt` schema:
 
 ```powershell
 (Get-Content output/sealed/cards-win-rates.txt | Select-Object -First 1)
-# Expected first line (header): card_name;wins_when_played;wins_when_in_deck;losses_when_played;losses_when_in_deck;raw_score_play;shrunk_score_play;raw_score_draw;...
+# Expected first line (header): card_name;wins_when_played;wins_when_in_deck;losses_when_played;losses_when_in_deck;raw_play_score;shrunk_play_score;raw_draw_score;...
 (Get-Content output/sealed/cards-win-rates.txt | Select-Object -Skip 1 -First 1).Split(';').Count
 # Expected: 23
 ```
@@ -178,7 +178,7 @@ fresh `train-scorer` run, then re-running `evaluate-scorer`.
 # Top-10 highest-shrunk-score-play cards (skipping the header row)
 Get-Content output/sealed/cards-win-rates.txt | Select-Object -Skip 1 -First 10 | ForEach-Object { $_.Split(';')[0,6] -join "`t" }
 
-# Cards with no @play observations (empty raw_score_play column 6)
+# Cards with no played-first observations (empty raw_play_score column 6)
 Get-Content output/sealed/cards-win-rates.txt | Select-Object -Skip 1 | Where-Object { $_.Split(';')[5] -eq "" } | Measure-Object | Select-Object -ExpandProperty Count
 ```
 
@@ -189,7 +189,7 @@ import csv
 with open("output/sealed/cards-win-rates.txt", encoding="utf-8") as f:
     reader = csv.DictReader(f, delimiter=";")
     rows = list(reader)
-print(rows[0]["card_name"], rows[0]["shrunk_score_play"], rows[0]["shrunk_color_lift_W"])
+print(rows[0]["card_name"], rows[0]["shrunk_play_score"], rows[0]["shrunk_color_lift_W"])
 ```
 
 ## Reverting to the price-encoder

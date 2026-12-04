@@ -100,7 +100,7 @@ Card-level values come from two probes that agree with each other (r = 0.78). Th
 
 ### The card ranking is learned winnability first
 
-The scorer's per-card value tracks the encoder's empirical win-rate labels more strongly than any visible card property: Spearman 0.68 against `shrunk_score_play`. A regression on visible properties (type, cost, stats, keywords, rarity) explains 40% of the value variance; adding the empirical label lifts it to 58% and dwarfs every other coefficient. Before anything else, the scorer reads "this card won games in the self-play corpus". The deck-shape terms above are layered on top.
+The scorer's per-card value tracks the encoder's empirical win-rate labels more strongly than any visible card property: Spearman 0.68 against `shrunk_play_score`. A regression on visible properties (type, cost, stats, keywords, rarity) explains 40% of the value variance; adding the empirical label lifts it to 58% and dwarfs every other coefficient. Before anything else, the scorer reads "this card won games in the self-play corpus". The deck-shape terms above are layered on top.
 
 ### The category order is creatures, then removal, then everything else, not BREAD's
 
@@ -129,7 +129,7 @@ Marginal value rises monotonically with mana value, from −0.19 for 0–1 MV ca
 
 *Source: `t2_marginal_values.py` data; figure by `make_figures.py`. Classes in the right panel overlap where a card qualifies for more than one.*
 
-Cheapness is not a per-card virtue anywhere in the model. Castability is priced at the deck level, through the splash thresholds and pip support above. The labels agree: `score_play` rises with MV while `played_rate` falls, and the scorer follows the winnability axis.
+Cheapness is not a per-card virtue anywhere in the model. Castability is priced at the deck level, through the splash thresholds and pip support above. The labels agree: `play_score` rises with MV while `played_rate` falls, and the scorer follows the winnability axis.
 
 Statline composition matters more than efficiency. Conditioned on MV and total stats, the label regression (`rarity_probe.py`) prices +1 power at +0.004 and +1 toughness at −0.002. Stats-per-mana carries almost no signal (correlation with v_swap: 0.04). Creatures with a combat keyword average +0.08 over keyword-less ones; vanilla creatures score the same as creatures whose text has no combat keyword.
 
@@ -265,7 +265,7 @@ Training pairs are always same-set, so the Bradley-Terry graph is disconnected a
 
 ### Part of the card ranking is inherited human taste, and part of the blacklist is inherited too
 
-Forge's own builder picks by a bundled human pick-order file, and 40% of the original training decks were built that way. The labels therefore partially encode human taste rather than independently rediscovering it: human draft rank correlates with `shrunk_score_play` at Spearman 0.45.
+Forge's own builder picks by a bundled human pick-order file, and 40% of the original training decks were built that way. The labels therefore partially encode human taste rather than independently rediscovering it: human draft rank correlates with `shrunk_play_score` at Spearman 0.45.
 
 Forge's hand-written `AI:RemoveDeck` blacklist (4.7K cards its builder refuses to play) leaves a direct corpus footprint. Blacklisted cards show a played-rate label 0.15 below matched controls, against a quality-label difference of only −0.03. The scorer's dislike of those cards is annotation inheritance, not game evidence.
 
@@ -353,7 +353,7 @@ Keeping only the top two principal components of every card's pooled card vector
 
 The encoder's card cloud is this compressible because it is low-rank to begin with: PC1 carries 55% of card-to-card variance, the top 8 carry 75%, and the participation ratio is 3.2. The gen-3 encoders measured the same way in [`2026-05-11-sealed-encoder-hparam-sweep.md`](2026-05-11-sealed-encoder-hparam-sweep.md) had the same shape.
 
-The two leading axes have measured meanings. Regressing the encoder's own training labels on the PC coordinates, over the 25,441 cards that carry every label, identifies PC1 as the played-rate axis and PC2 as the winnability axis. PC1 correlates +0.84 with the played-rate label and near zero with the quality labels; adding PC2 lifts the quality labels from near nothing to most of their variance. The score_draw curve coincides with the score_play curve: winning on the play and winning on the draw are one axis to the encoder.
+The two leading axes have measured meanings. Regressing the encoder's own training labels on the PC coordinates, over the 25,441 cards that carry every label, identifies PC1 as the played-rate axis and PC2 as the winnability axis. PC1 correlates +0.84 with the played-rate label and near zero with the quality labels; adding PC2 lifts the quality labels from near nothing to most of their variance. The draw_score curve coincides with the play_score curve: winning on the play and winning on the draw are one axis to the encoder.
 
 ![R² of each encoder label on the top-k text principal components](images/2026-08-27-scorer-pc-labels.png)
 
@@ -365,7 +365,7 @@ Each card therefore reaches the scorer as a short list of meaningful numbers: ca
 
 ### The scorer pulls hardest on the winnability axis
 
-Knowing which labels reach the scorer does not say how hard each one is used. Two measurements answer that, one associational and one causal. The associational measurement regresses the scorer's per-card values (`v_swap`, defined under Cards above) on the three label axes at once, winnability being the mean of the near-identical score_play and score_draw. In that regression, winnability carries about three times the weight of played-rate. Cast_lift adds nothing once the other two are held fixed (unique R² 0.003).
+Knowing which labels reach the scorer does not say how hard each one is used. Two measurements answer that, one associational and one causal. The associational measurement regresses the scorer's per-card values (`v_swap`, defined under Cards above) on the three label axes at once, winnability being the mean of the near-identical play_score and draw_score. In that regression, winnability carries about three times the weight of played-rate. Cast_lift adds nothing once the other two are held fixed (unique R² 0.003).
 
 The causal measurement perturbs one card inside a real deck and reads the score response. The perturbation step is the average change in a card's pooled card vector that accompanies a one-standard-deviation increase of one label. Each step is applied to every card of 300 held-out decks, one card at a time, in both directions.
 

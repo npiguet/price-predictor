@@ -79,7 +79,7 @@ dimensions: `n_heads × n_pool_queries`.*
 All runs: 512d · `--pool-mode attn` · `mlm_weight=0.1`, on the same
 corpus gen3 used; 6 layers unless noted.
 
-| run | layers | heads | pool-q | best ep | validation_loss | validation reg | MLM ppl / acc | score_play | score_draw | played_rate | cast_lift | color_lift W/U/B/R/G |
+| run | layers | heads | pool-q | best ep | validation_loss | validation reg | MLM ppl / acc | play_score | draw_score | played_rate | cast_lift | color_lift W/U/B/R/G |
 |-----|-------:|------:|-------:|--------:|---------:|--------:|---------------|-----------:|-----------:|------------:|----------:|----------------------|
 | G4-1 | 6 | 4 | 4 | 93 | 0.0579 | 0.0195 | 1.5 / 88.6% | +0.57 | +0.56 | +0.63 | +0.59 | .42/.54/.46/.49/.48 |
 | G4-2 | 6 | 2 | 2 | 110 | 0.0593 | 0.0202 | 1.5 / 88.3% | +0.58 | +0.56 | +0.62 | +0.59 | .42/.54/.45/.50/.50 |
@@ -105,7 +105,7 @@ corpus gen3 used; 6 layers unless noted.
   count alone (2 vs 8, fixing heads) moves nothing systematically.
   Pushing further to **16h/16q (G4-8)** doesn't continue the colour-head
   trend — its colour avg (~0.48) ties 8h/8q (~0.48), and `played_rate`
-  and `score_play` are fractionally *lower* (+0.62 / +0.56 vs the
+  and `play_score` are fractionally *lower* (+0.62 / +0.56 vs the
   middle of the table's +0.63–0.64 / +0.57–0.58). This replicates the
   gen3 256d sweep's run F finding (16h/16q strictly worse than 4h/4q
   on the label heads), suggesting the per-head / per-pool-query
@@ -130,7 +130,7 @@ where the label heads show consistent mild degradation.
 G4-9 holds 8h/8q/512d fixed and pushes layers from 6 → 8. Result:
 `validation_loss` 0.0583 vs G4-7's 0.0575 (slightly *worse*), `validation_reg` 0.0199
 vs 0.0201 (tied), MLM acc 88.7 % vs 89.3 % (slightly worse), every
-`validation_corr` head within ±0.01 (`score_play` +0.56 vs +0.57; everything
+`validation_corr` head within ±0.01 (`play_score` +0.56 vs +0.57; everything
 else identical). Adding two more transformer blocks at 512d buys
 nothing on any encoder metric and may cost a hair on MLM. This is the
 same pattern gen3 showed under attn pooling — depth past ~4L tightens
@@ -145,7 +145,7 @@ reason to expect 512d shifts that.)
 Same corpus, same labels, same validation split — only `d_model` differs. The
 nearest architectural twins:
 
-| architecture | gen | d_model | validation_loss | validation_reg | MLM acc | score_play | played_rate | cast_lift |
+| architecture | gen | d_model | validation_loss | validation_reg | MLM acc | play_score | played_rate | cast_lift |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | 6L · 4h/4q · attn (gen3 H, G4-1) | gen3 | 256 | 0.0649 | 0.0194 | 86.6 % | +0.57 | +0.63 | +0.60 |
 | 6L · 4h/4q · attn (gen3 H, G4-1) | gen4 | 512 | 0.0579 | 0.0195 | 88.6 % | +0.57 | +0.63 | +0.59 |

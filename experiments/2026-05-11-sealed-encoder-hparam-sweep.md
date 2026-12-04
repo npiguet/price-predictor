@@ -11,7 +11,7 @@ between predicted and (shrunk) target labels on the held-out cards.*
 - The encoder is **card-text-saturated**. Depth past ~4 layers (~2 under
   attn pool), more attention heads / pool queries, and `--mlm-weight`
   changes don't move `validation corr`. Best main-head correlations land at
-  ~0.58 (`score_play`), ~0.65 (`played_rate`), ~0.61 (`cast_lift`),
+  ~0.58 (`play_score`), ~0.65 (`played_rate`), ~0.61 (`cast_lift`),
   ~0.45 (`color_lift_*`).
 - **Drop the max-pool** (`--pool-mode attn`): same endpoint as the dual
   attention‖max pool but *faster to converge* (~1.5× fewer epochs to the
@@ -53,8 +53,8 @@ with themselves.
 
 | head          | n_cards | r_half | r_full (Spearman–Brown) |
 |---------------|--------:|-------:|------------------------:|
-| score_play    |  27,955 |  0.641 |               **0.782** |
-| score_draw    |  27,948 |  0.627 |               **0.771** |
+| play_score    |  27,955 |  0.641 |               **0.782** |
+| draw_score    |  27,948 |  0.627 |               **0.771** |
 | played_rate   |  27,959 |  0.953 |               **0.976** |
 | cast_lift     |  25,108 |  0.646 |               **0.785** |
 | color_lift_W  |  27,957 |  0.429 |                   0.600 |
@@ -98,7 +98,7 @@ default), 100-epoch cap, AdamW `lr=1e-4`, 5%-warmup-then-constant, best
 checkpoint by full validation loss `reg + mlm_weight·mlm`, `--pool-mode
 dual` (attention ‖ max-pool) unless noted. Best-epoch validation numbers:
 
-| run | layers | heads | pool-q | d_model | mlm_w | pool | best ep | validation_loss | validation reg | MLM ppl / acc | score_play | score_draw | played_rate | cast_lift | color_lift W/U/B/R/G |
+| run | layers | heads | pool-q | d_model | mlm_w | pool | best ep | validation_loss | validation reg | MLM ppl / acc | play_score | draw_score | played_rate | cast_lift | color_lift W/U/B/R/G |
 |-----|-------:|------:|-------:|--------:|------:|------|--------:|---------:|--------:|---------------|-----------:|-----------:|------------:|----------:|----------------------|
 | **A** | 6 | 4 | 4 | 256 | 0.1 | dual | 100 | 0.0685 | 0.0193 | 1.6 / 85.5% | **+0.58** | +0.56 | **+0.65** | **+0.61** | .40/.52/.46/.49/.46 |
 | B | 4 | 4 | 4 | 256 | 0.1 | dual | 99 | 0.0721 | 0.0191 | 1.7 / 84.2% | +0.57 | +0.56 | +0.64 | +0.60 | .40/.52/.44/.48/.45 |
@@ -135,7 +135,7 @@ A clean, well-behaved curve with sharply diminishing returns:
 - `validation reg` is essentially **flat** (0.0191–0.0207); 4L and 6L are within
   noise of each other. Depth does ~nothing for the regression MSE.
 - `validation corr` rises but **barely**: ~+0.03 on the main heads over the full
-  1→6 range (`score_play` 0.55→0.58, `played_rate` 0.61→0.65), ~+0.01 per
+  1→6 range (`play_score` 0.55→0.58, `played_rate` 0.61→0.65), ~+0.01 per
   doubling; `color_lift_*` flat (~0.45). **4 layers reaches ≈ all of 6
   layers' correlation** (0.57/0.64 vs 0.58/0.65).
 
@@ -175,7 +175,7 @@ max-pool branch buys nothing.
 **But it converges *faster* without max-pool** — H is ahead of A at every
 checkpoint:
 
-| epoch | A `validation_loss` | H `validation_loss` | A `score_play` / `played_rate` | H `score_play` / `played_rate` |
+| epoch | A `validation_loss` | H `validation_loss` | A `play_score` / `played_rate` | H `play_score` / `played_rate` |
 |------:|-------------:|-------------:|--------------------------------|--------------------------------|
 | 5  | 0.403 | **0.331** | +0.30 / +0.40 | **+0.49 / +0.44** |
 | 10 | 0.304 | **0.199** | +0.44 / +0.47 | **+0.51 / +0.50** |
@@ -212,12 +212,12 @@ saturation point on `validation corr` is **even earlier**:
 | 1L (K) | 0.0197 | 2.1 / 79.1% | .55 | .55 | .61 | .59 | .44 |
 
 Under attn pooling **2L is essentially tied with 6L on the signed heads**
-(`score_play` .57=.57, `played_rate` .63=.63, `cast_lift` .60=.60); only
+(`play_score` .57=.57, `played_rate` .63=.63, `cast_lift` .60=.60); only
 the colour heads lose ~0.02 going from 6L → 2L. Compare to the dual
 ladder, where 2L → 6L bought a clear (if small) `validation corr` lift on every
 head. So removing max-pool concentrates the regression pressure into the
 attention pool *and* tightens the depth-saturation point. 1L still drops
-~0.02 on `score_play` / `played_rate` — depth past 1 is needed, but 2 is
+~0.02 on `play_score` / `played_rate` — depth past 1 is needed, but 2 is
 enough for the main heads.
 
 ### `d_model` under attn pool (runs H, L, M — fixed 6L, 4h/4q, mlm 0.1)
@@ -254,7 +254,7 @@ Halving heads/queries at every d_model:
 | 64 | run M | run P | .52/.56/.55 vs .52/.55/.55 | .32 vs .34 |
 
 `2h/2q` is ±0.01 of `4h/4q` everywhere — at 256d it's marginally the
-*best* run on the entire board (run N, `validation_loss` 0.0664, `score_play`
+*best* run on the entire board (run N, `validation_loss` 0.0664, `play_score`
 .58, `cast_lift` .61). So the earlier "4 heads / 4 pool queries is fine"
 verdict is really "could go *down* to 2/2 with no measurable loss" — even
 more parsimonious, fewer params. (At 64d the underfit isn't fixed; that
@@ -266,7 +266,7 @@ Lowering `mlm_weight` from 0.1 to 0.02 made the regression task **slightly
 worse**, not better — the opposite of the "turn down MLM to concentrate
 picker-useful signal in the encoder" hypothesis:
 
-- `played_rate` 0.60 (down from 0.65), `score_play` 0.56 (down from 0.58),
+- `played_rate` 0.60 (down from 0.65), `play_score` 0.56 (down from 0.58),
   `cast_lift` 0.58–0.59 (down from 0.61), `validation reg` 0.0202 (up from 0.0193).
 - The gradient-norm probe confirms the mechanism: at `mlm_weight=0.1` the
   shared-encoder gradient is ~1:1 regression-vs-(weighted-)MLM
@@ -309,12 +309,12 @@ convergence (250-epoch cap, best checkpoint ~ep 170–190) — differ only in
 width: `d_model = 256` (256-wide embedding; `validation_loss` 0.0600, MLM
 accuracy 87.8 %) vs `d_model = 128` (128-wide; `validation_loss` 0.0717, MLM
 84.3 %). And on the regression task they perform **identically**:
-`score_play` +0.57, `score_draw` +0.57, `played_rate` +0.64, `cast_lift`
+`play_score` +0.57, `draw_score` +0.57, `played_rate` +0.64, `cast_lift`
 +0.60, `color_lift_*` ≈ 0.45–0.50 for both — the only thing the bigger
 model does better is the auxiliary masked-language objective, which the
 scorer never sees. (Quick reminder of what the heads mean: `played_rate` =
-fraction of decks containing the card that actually cast it; `score_play` /
-`score_draw` = the card's win-rate signal when it got cast, on the play /
+fraction of decks containing the card that actually cast it; `play_score` /
+`draw_score` = the card's win-rate signal when it got cast, on the play /
 on the draw; `cast_lift` = how much more its deck wins when the card got
 cast vs. when it sat in hand; `color_lift_X` = how the card does
 specifically in decks running colour X, relative to its overall average.)
@@ -385,7 +385,7 @@ spread out than the narrower one."
 Analysis 1 says the embedding lives in ~a handful of directions; it
 doesn't say those directions are *useful*. A direction could have lots of
 spread and still be irrelevant to whether a card is good in sealed. So:
-take each label we actually care about (`played_rate`, `score_play`, …)
+take each label we actually care about (`played_rate`, `play_score`, …)
 and ask how well you can predict it using just the first `k` of the
 encoder's natural axes (the top-`k` principal components). The score is
 **R²**, the standard "fraction explained" — like a report-card grade from
@@ -397,8 +397,8 @@ of them" so you can see *how many* axes a given label needs.
 | label | 256d: top-2 axes | 256d: all 256 axes | 128d: top-2 axes | 128d: all 128 axes |
 |-------|-----------------:|-------------------:|-----------------:|-------------------:|
 | played_rate | 0.72 | 0.79 | 0.55 | 0.60 |
-| score_play  | 0.53 | 0.61 | 0.33 | 0.42 |
-| score_draw  | 0.53 | 0.60 | 0.33 | 0.41 |
+| play_score  | 0.53 | 0.61 | 0.33 | 0.42 |
+| draw_score  | 0.53 | 0.60 | 0.33 | 0.41 |
 | cast_lift   | 0.63 | 0.70 | 0.47 | 0.49 |
 | color_lift (avg of the 5) | 0.11 | 0.32 | 0.08 | 0.27 |
 
@@ -412,7 +412,7 @@ What this says:
   biggest "way cards differ" that the encoder learned is, basically, "how
   playable is this card." Which makes sense — `played_rate` is the most
   direct, lowest-noise label in the set.
-- **The win-rate heads need more axes.** `score_play` keeps climbing as you
+- **The win-rate heads need more axes.** `play_score` keeps climbing as you
   add directions — 0.53 with the top 2, 0.61 with all 256 — so there's
   real signal spread out past the dominant couple of axes, just thinner.
 - **The per-colour heads live in the noisy tail.** `color_lift_W` goes
@@ -430,7 +430,7 @@ What this says:
 ### A caveat: these R² numbers flatter the bigger model
 
 Notice the 256d embedding looks much more "label-decodable" in the table —
-`played_rate` 0.79 vs 0.60, `score_play` 0.61 vs 0.42 — even though the two
+`played_rate` 0.79 vs 0.60, `play_score` 0.61 vs 0.42 — even though the two
 models score *identically* on held-out cards (`validation corr`). Two reasons the
 table over-credits the 256d model:
 
@@ -544,7 +544,7 @@ the colour heads benefit a little); use `--pool-mode attn` (halves
 loss, smaller). Combining the ablations:
 
 - `6L · 2h/2q · 128d · attn` (run O) — `pooled_dim = 128` (versus the
-  default 512 = 2·256). `validation corr`: `score_play` .56, `played_rate` .63,
+  default 512 = 2·256). `validation corr`: `play_score` .56, `played_rate` .63,
   `cast_lift` .58 — within ±0.02 of the best on the board (run N at
   256d-2h/2q: .58/.63/.61) on signed heads; colour avg .45 vs N's .47.
 - For the smallest *single change* off run A's baseline: `6L · 2h/2q ·

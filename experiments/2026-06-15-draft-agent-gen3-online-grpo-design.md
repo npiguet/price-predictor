@@ -588,7 +588,7 @@ might sensibly learn to grab power and sort the colours out later.
 
 That predicts a positive quality premium: when the agent breaks colour, the card it
 takes should beat the best on-colour card it passed. Every card is scored by
-`shrunk_score_play` from the sealed win-rate labels. That scale is independent of the
+`shrunk_play_score` from the sealed win-rate labels. That scale is independent of the
 question, being built from real game outcomes rather than from anyone's pick
 behaviour, and it covers 98 % of drafted card slots.
 

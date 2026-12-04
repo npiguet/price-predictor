@@ -321,7 +321,7 @@ objective potential when Forge pilots it than a non-creature spell of
 equivalent objective strength does. The per-card labels the encoder's
 label heads fit (derived from `cards-played.txt`) encode this
 piloting asymmetry directly: creatures win more games in Forge's
-hands, so creatures' `score_play` and `cast_lift` labels go up, and
+hands, so creatures' `play_score` and `cast_lift` labels go up, and
 the scorer learns to prefer them. W and G concentrate the effect
 because they are the creature-heaviest colors; U and R suffer because
 they are spell-heavy.

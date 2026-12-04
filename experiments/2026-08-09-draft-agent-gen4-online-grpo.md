@@ -580,7 +580,7 @@ off-lane picks, and a failing one should not. The reward prices exactly this tra
 charges a one-time fee for each colour a deck plays, and a new colour pays off only when its
 cards' gains over the cards they displace exceed it
 ([`2026-08-27-scorer-preferences.md`](2026-08-27-scorer-preferences.md), *Color count*). A
-policy showing the premium is reproducing its reward's splash economics. Cards are scored by `shrunk_score_play`, net
+policy showing the premium is reproducing its reward's splash economics. Cards are scored by `shrunk_play_score`, net
 winning influence on the play, which covers 98 % of drafted card slots. The table below comes
 from `scripts/analyze_pick_quality.py`.
 
@@ -645,10 +645,10 @@ against gen-4's 0.11, and after the build that is a difference of 0.07 picks out
 Read these tables as a signature of the judgement the premium already measures, not as a second
 mechanism behind gen-4's decks.
 
-One limit. `shrunk_score_play` decides which card was better, and gen-4 follows that axis more
+One limit. `shrunk_play_score` decides which card was better, and gen-4 follows that axis more
 closely than either reference, so part of the gap is agreement with the scoring label rather
 than better judgement. The circularity is real: the scorer's own card values track
-`shrunk_score_play` at Spearman 0.68
+`shrunk_play_score` at Spearman 0.68
 ([`2026-08-27-scorer-preferences.md`](2026-08-27-scorer-preferences.md), *The card ranking is
 learned winnability first*), so agreeing with the label is agreeing with the reward. Gen-4's breaks on a worse card reach its deck more often than its breaks
 on a better one, 55 % against 46 %, which is what mislabelled picks would look like.
@@ -730,7 +730,7 @@ from `scripts/analyze_lane_discipline.py`, run against the same bo1 `cards-win-r
 Sometimes the pack still holds a card in the seat's colours and the seat passes it over.
 Sometimes nothing on-colour is left and the seat takes what remains. Only the first is a
 decision, and the two kinds hold different cards. Each cell below gives the mean
-`shrunk_score_play` of the card taken, then how often that card was the highest-scoring one in
+`shrunk_play_score` of the card taken, then how often that card was the highest-scoring one in
 the pack.
 
 | Agent        | chosen: score / took best | forced: score / took best |
@@ -791,8 +791,8 @@ Gen-4 comes closest and still leaves the best card behind on three fifths of its
 ### The `cast_lift` lead is winnability tracked more closely, not a second axis
 
 Gen-4's largest percentile movement over gen-3 is on the `cast_lift` axis, and the scorer study
-reads that movement as `score_play` tracked more closely rather than a taste of its own.
-Hypothesis 2 scores cards on `score_play` alone, and the encoder is trained on five axes
+reads that movement as `play_score` tracked more closely rather than a taste of its own.
+Hypothesis 2 scores cards on `play_score` alone, and the encoder is trained on five axes
 ([`../specs/2026-05-03-card-winnability-pretraining.md`](../specs/2026-05-03-card-winnability-pretraining.md)).
 This test covers every pick rather than only the off-lane ones. It asks where the taken card sat
 among the cards still in the pack under each axis, as a percentile. An agent indifferent to an
@@ -820,8 +820,8 @@ gen-1, measured the same way in its corpus.
 
 | Axis          | `t2all_decay0.3`       | `t2all_nodecay`        | `t3learner_t2field`    | `t3all_decay0.3`       | gen-3 incumbent | gen-1       | forge-full  |
 |---------------|------------------------|------------------------|------------------------|------------------------|-----------------|-------------|-------------|
-| `score_play`  | 0.703 (+0.041, +0.100) | 0.688 (+0.026, +0.080) | 0.684 (+0.022, +0.078) | 0.679 (+0.017, +0.073) | 0.662 (+0.052)  | 0.603–0.610 | 0.593–0.610 |
-| `score_draw`  | 0.698 (+0.039, +0.097) | 0.685 (+0.026, +0.079) | 0.683 (+0.024, +0.082) | 0.675 (+0.016, +0.072) | 0.659 (+0.053)  | 0.601–0.606 | 0.592–0.607 |
+| `play_score`  | 0.703 (+0.041, +0.100) | 0.688 (+0.026, +0.080) | 0.684 (+0.022, +0.078) | 0.679 (+0.017, +0.073) | 0.662 (+0.052)  | 0.603–0.610 | 0.593–0.610 |
+| `draw_score`  | 0.698 (+0.039, +0.097) | 0.685 (+0.026, +0.079) | 0.683 (+0.024, +0.082) | 0.675 (+0.016, +0.072) | 0.659 (+0.053)  | 0.601–0.606 | 0.592–0.607 |
 | `played_rate` | 0.643 (+0.011, +0.056) | 0.653 (+0.021, +0.064) | 0.644 (+0.012, +0.055) | 0.636 (+0.004, +0.047) | 0.632 (+0.050)  | 0.583–0.589 | 0.573–0.583 |
 | `cast_lift`   | 0.604 (+0.043, +0.079) | 0.588 (+0.027, +0.064) | 0.588 (+0.027, +0.062) | 0.581 (+0.020, +0.057) | 0.561 (+0.032)  | 0.523–0.529 | 0.518–0.530 |
 | `color_lift`  | 0.508 (−0.021, −0.053) | 0.512 (−0.017, −0.046) | 0.517 (−0.012, −0.046) | 0.530 (+0.001, −0.027) | 0.529 (−0.033)  | 0.557–0.563 | 0.559–0.568 |
@@ -829,12 +829,12 @@ gen-1, measured the same way in its corpus.
 Read down a column, not across a row. A noisier or more tied label regresses towards 0.5 on its
 own, so the axes are not on a common scale. Gen-1 and `forge-full` agree to within 0.01 on every
 axis, so the references are one baseline, and every trained agent sits above it on the four
-quality axes and below it on the colour axis. `score_play` and `score_draw` correlate at Spearman
+quality axes and below it on the colour axis. `play_score` and `draw_score` correlate at Spearman
 0.72 and every agent tracks them equally, so they are one finding rather than two.
 
 The largest movement is on `cast_lift`, where gen-3's incumbent led gen-1 by +0.032 and gen-4
 leads by up to +0.079. `cast_lift` measures the effect of casting a card, net of the quality of
-the deck it was cast in, and it correlates with `score_play` at 0.64 in this data. The scorer
+the deck it was cast in, and it correlates with `play_score` at 0.64 in this data. The scorer
 study argues the shared part is close to the whole of it
 ([`2026-08-27-scorer-preferences.md`](2026-08-27-scorer-preferences.md), *The scorer pulls
 hardest on the winnability axis*). Held at fixed winnability and played-rate, `cast_lift`
@@ -845,16 +845,16 @@ of any class while the scorer ranks them lowest. The reward the policy trained o
 this axis on its own, so the reading that survives is that gen-4 tracks winnability more
 closely than gen-3 did, and `cast_lift` moves with it as a correlated label.
 
-Two axes order the four candidates as the yardstick does, `score_play` and `cast_lift`. On
+Two axes order the four candidates as the yardstick does, `play_score` and `cast_lift`. On
 `cast_lift` only the paired figure resolves it, since `t2all_nodecay` and `t3learner_t2field`
 are tied on the raw percentile and separate against the seats they actually drafted alongside.
 Neither ordering carries much weight on its own. The middle two candidates sit 0.001 apart on
-`score_play` and 0.003 apart on `cast_lift`, against a standard error of 0.002 on both, so each
+`play_score` and 0.003 apart on `cast_lift`, against a standard error of 0.002 on both, so each
 ordering rests on a gap it cannot resolve. Four candidates ordering correctly by chance is a
 one-in-twenty-four event, so this is worth another generation's data rather than a conclusion.
 
 The colour axis is confounded and settles nothing. Its labels correlate negatively with
-`score_play` (−0.13 to −0.28) and more strongly negatively with `played_rate` (−0.27 to −0.41),
+`play_score` (−0.13 to −0.28) and more strongly negatively with `played_rate` (−0.27 to −0.41),
 so an agent climbing the power axes is pushed down the colour axis mechanically. It is also not
 the colour prior of Hypothesis 3, which is about which of WUBRG the agent prefers, where
 `color_lift` asks whether a card pairs with the colours already committed to. The scorer study

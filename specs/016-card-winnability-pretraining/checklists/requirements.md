@@ -44,8 +44,8 @@
   with ML and MTG vocabulary, so explanations of *why* a design choice
   exists are kept, while jargon-heavy implementation detail is avoided.
 - **2026-05-10 re-validation**: spec amended to fold in the parent
-  spec's expansion to five label head families (`score_play`,
-  `score_draw`, `played_rate`, `cast_lift`, `color_lift_X` × 5), the
+  spec's expansion to five label head families (`play_score`,
+  `draw_score`, `played_rate`, `cast_lift`, `color_lift_X` × 5), the
   MLM auxiliary loss, two-pass aggregation (primary + per-color), and
   per-head sample weighting. All checklist items re-checked against
   the amended FRs, edge cases, and success criteria; no new

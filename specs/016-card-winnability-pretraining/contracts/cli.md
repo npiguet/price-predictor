@@ -81,7 +81,7 @@ the encoder weights (FR-014, FR-016, FR-017, FR-020).
 
 - `d_model = 256`, `ff_dim = 1024`
 - `validation_fraction = 0.2`, `random_seed = 42`
-- `stratification = score_play quartiles` with FR-018 fallback chain
+- `stratification = play_score quartiles` with FR-018 fallback chain
 - `loss formula = L_reg + (--mlm-weight) · L_mlm` per FR-017
 - Per-head per-batch sum-to-1 weight normalization on `L_reg`
 - `optimizer = AdamW with per-parameter-group max-norm 1.0 gradient clipping`
@@ -101,7 +101,7 @@ the encoder weights (FR-014, FR-016, FR-017, FR-020).
    For every card observed in either side's deck, increment:
    - the 4 primary counters (`wins_when_played`, `wins_when_in_deck`,
      `losses_when_played`, `losses_when_in_deck`);
-   - the 4 `@play` subset counters (same four, restricted to games
+   - the 4 played-first subset counters (same four, restricted to games
      where the card's owner was the starter); and
    - the 4×5 per-color counters — each game's deck-color set is the
      union of every card's `mana cost:` colors (Decision D-16), and a
@@ -128,11 +128,11 @@ the encoder weights (FR-014, FR-016, FR-017, FR-020).
 
 5. **Write `output/sealed/cards-win-rates.txt`** (FR-013a, Decision D-15):
    one header row + one row per included card, 23 columns each, sorted by
-   `shrunk_score_play` descending. Empty cells are written as the empty
+   `shrunk_play_score` descending. Empty cells are written as the empty
    string in both raw and shrunk columns.
 
 6. **Build the training/validation split** (FR-018, Decision D-4): card-level
-   disjoint, stratified on `score_play` quartile with the fallback chain;
+   disjoint, stratified on `play_score` quartile with the fallback chain;
    `validation_fraction = 0.2`, `random_seed = 42`.
 
 7. **Tokenize the corpus once**: every card's converted text (with the
@@ -188,7 +188,7 @@ human-readable diagnostics line:
 
 ```
 [2026-05-10 14:22:01] Epoch 1/100  training_loss=0.9194 (reg=0.1910, mlm=7.2841 ppl=1456.1)  validation_loss=0.6419 (reg=0.0483, mlm=5.9355 ppl=378.5 acc=4.7%)  best=*
-[2026-05-10 14:22:01]   val corr (pred vs target): score_play=+0.18 score_draw=+0.11 played_rate=+0.42 cast_lift=+0.06 | color_lift W=+0.03 U=-0.01 B=+0.09 R=+0.04 G=+0.02
+[2026-05-10 14:22:01]   val corr (pred vs target): play_score=+0.18 draw_score=+0.11 played_rate=+0.42 cast_lift=+0.06 | color_lift W=+0.03 U=-0.01 B=+0.09 R=+0.04 G=+0.02
 ...
 [2026-05-10 14:35:02] Early stop after 21 epochs without improvement.
 [2026-05-10 14:35:02] Best epoch: 24, validation_loss: 0.3812. Saved models/sealed/encoder/2026-05-10T14-22-01.pt

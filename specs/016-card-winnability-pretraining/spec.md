@@ -23,7 +23,7 @@
 - Q: Should `cards-played.txt` lines be joinable to `match-outcomes.txt` by an explicit key, or rely on positional alignment? → A: Prepend `timestamp;run_id;` to every line, mirroring `match-outcomes.txt`. Eleven fields total. `run_id` matches the parent match's `run_id`; positional offset within a single `(run_id, set_code, method_A, method_B)` group identifies which match the game belongs to.
 - Q: Should `train-encoder` validate that `vocab.txt` covers the current corpus, or accept silent UNK fallback for tokens introduced after the last `build-vocab` run? → A: No check. UNK fallback is silent. Keeping vocab in sync with the corpus is the user's responsibility — re-run `build-vocab` after material corpus changes.
 - Q: Does `train-encoder` strip the `name:` line from each converted card before tokenizing, matching `encode-cards`'s inference behavior? → A: Yes. The `name:` line MUST be stripped at training time, identical to `encode-cards`. This keeps train and inference inputs identically shaped and prevents the encoder from shortcutting on `name → label` (which would otherwise generalize poorly given the card-level train/val split).
-- Q: How does the user inspect the per-card winnability label map to verify SC-005 (shrinkage effect)? → A: At train start, `train-encoder` writes the entire label map to `output/sealed/cards-win-rates.txt`, sorted by `shrunk_score_play` descending (per FR-013a). No flag, always emitted. The file is overwritten each run.
+- Q: How does the user inspect the per-card winnability label map to verify SC-005 (shrinkage effect)? → A: At train start, `train-encoder` writes the entire label map to `output/sealed/cards-win-rates.txt`, sorted by `shrunk_play_score` descending (per FR-013a). No flag, always emitted. The file is overwritten each run.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -126,7 +126,7 @@ is selected by validation loss.
 6. **Given** the train/val split is built, **When** the user inspects
    which cards are in each side, **Then** every card in the validation
    set is absent from the training set, and both sides cover the full
-   label range (stratified by `score_play` quartile).
+   label range (stratified by `play_score` quartile).
 7. **Given** training is in progress, **When** a forward pass runs,
    **Then** approximately `--mlm-mask-prob` fraction of each card's
    non-special tokens are replaced with the reserved `[MASK]` token
@@ -230,7 +230,7 @@ observations but is nearly identical for cards with many.
 
 1. **Given** a card with two in-deck observations both won-and-played,
    **When** the labels are computed with `k = 20`, **Then** the shrunk
-   `score_play`/`score_draw`/`cast_lift`/`color_lift_X` cells are
+   `play_score`/`draw_score`/`cast_lift`/`color_lift_X` cells are
    meaningfully closer to 0 (and `played_rate` closer to 0.5) than
    their raw counterparts.
 2. **Given** a card with a thousand in-deck observations, **When** the
@@ -293,13 +293,13 @@ observations but is nearly identical for cards with many.
   in `cards_played_X` and not at all in `cards_not_played_X`. If no copy
   was played, the name appears once in `cards_not_played_X` and not at
   all in `cards_played_X`.
-- **Stratification on a degenerate `score_play` distribution**: if all
+- **Stratification on a degenerate `play_score` distribution**: if all
   cards happen to fall in fewer than four distinct quartiles (small
   corpus or extreme distribution), stratification falls back to as
   many strata as there are distinct quantile bins, while still
   producing a card-level disjoint train/val split.
-- **A card with no `score_play` cell at all** (zero `@play`
-  denominator) cannot be assigned a `score_play` quartile for
+- **A card with no `play_score` cell at all** (zero played-first
+  denominator) cannot be assigned a `play_score` quartile for
   stratification: the system MUST fall back to whichever non-empty
   signed-head cell the card carries, and to a single catch-all
   stratum if no signed-head cell is non-empty (per FR-018).
@@ -377,12 +377,12 @@ observations but is nearly identical for cards with many.
   counters `wins_when_played`, `wins_when_in_deck`,
   `losses_when_played`, `losses_when_in_deck` over all games where the
   card appeared in *either* the winning or the losing side's deck,
-  AND the play-restricted subsets `wins_when_played@play`,
-  `wins_when_in_deck@play`, `losses_when_played@play`,
-  `losses_when_in_deck@play` (counters restricted to games where the
+  AND the play-restricted subsets `wins_when_played_played_first`,
+  `wins_when_in_deck_played_first`, `losses_when_played_played_first`,
+  `losses_when_in_deck_played_first` (counters restricted to games where the
   card's owner was the starter, as recorded in the `starter` field).
-  The `@draw` counterparts MUST be derivable by subtraction from the
-  primary and `@play` counters. The cast-lift counters
+  The drew-first counterparts MUST be derivable by subtraction from the
+  primary and played-first counters. The cast-lift counters
   (`wins_when_not_played`, `losses_when_not_played`) MUST be derivable
   from the primary counters by subtraction; they MUST NOT be tracked
   as independent variables.
@@ -402,8 +402,8 @@ observations but is nearly identical for cards with many.
 - **FR-011**: The system MUST compute, per card, the following labels
   in both raw and shrunk form, where `k = --shrinkage-k`:
 
-  - **`score_play`** (raw): `(wins_when_played@play - losses_when_played@play) / (wins_when_in_deck@play + losses_when_in_deck@play)`. Shrunk: numerator unchanged, denominator `+ k`. Range `[-1, +1]`. Neutral point 0.
-  - **`score_draw`** (raw, shrunk): same form as `score_play` over the `@draw` slice.
+  - **`play_score`** (raw): `(wins_when_played_played_first - losses_when_played_played_first) / (wins_when_in_deck_played_first + losses_when_in_deck_played_first)`. Shrunk: numerator unchanged, denominator `+ k`. Range `[-1, +1]`. Neutral point 0.
+  - **`draw_score`** (raw, shrunk): same form as `play_score` over the drew-first slice.
   - **`played_rate`** (raw): `(wins_when_played + losses_when_played) / (wins_when_in_deck + losses_when_in_deck)`. Shrunk: numerator `+ k/2`, denominator `+ k`. Range `[0, 1]`. Neutral point 0.5.
   - **`cast_lift`** (raw): `wins_when_played / (wins_when_played + losses_when_played) - wins_when_not_played / (wins_when_not_played + losses_when_not_played)`. Shrunk: each rate gets `+ k/2` in its numerator and `+ k` in its denominator, then subtracted. Range `[-1, +1]`. Neutral point 0.
   - **`color_lift_X`** for each `X ∈ {W, U, B, R, G}` (raw): `(wins_when_played_with_X - losses_when_played_with_X) / (wins_when_in_deck_with_X + losses_when_in_deck_with_X) - (wins_when_played - losses_when_played) / (wins_when_in_deck + losses_when_in_deck)`. Shrunk: each conditional and overall score is computed with `+ k` in its denominator, then subtracted. Range `[-1, +1]`. Neutral point 0.
@@ -414,8 +414,8 @@ observations but is nearly identical for cards with many.
   (`wins_when_in_deck + losses_when_in_deck == 0`) MUST be excluded
   from the training label map entirely. For cards that are included,
   cells whose slice denominator is zero (e.g.,
-  `wins_when_in_deck@play + losses_when_in_deck@play == 0` for
-  `score_play`, or `wins_when_in_deck_with_X + losses_when_in_deck_with_X == 0`
+  `wins_when_in_deck_played_first + losses_when_in_deck_played_first == 0` for
+  `play_score`, or `wins_when_in_deck_with_X + losses_when_in_deck_with_X == 0`
   for `color_lift_X`) MUST contribute zero loss for that head, not a
   zero label. The card's other heads continue to receive gradient.
 - **FR-013**: Aggregation MUST run inline at train start. The system
@@ -428,15 +428,15 @@ observations but is nearly identical for cards with many.
   one header row naming each column in the order given below,
   followed by one data row per card included in the training label
   map (i.e., excluding cards filtered out per FR-012), sorted by
-  `shrunk_score_play` descending. The file MUST be semicolon-separated,
+  `shrunk_play_score` descending. The file MUST be semicolon-separated,
   with no trailing `;`. The header row and each data row MUST
   contain, in this order:
 
   ```
   card_name;
   wins_when_played; wins_when_in_deck; losses_when_played; losses_when_in_deck;
-  raw_score_play; shrunk_score_play;
-  raw_score_draw; shrunk_score_draw;
+  raw_play_score; shrunk_play_score;
+  raw_draw_score; shrunk_draw_score;
   raw_played_rate; shrunk_played_rate;
   raw_cast_lift; shrunk_cast_lift;
   raw_color_lift_W; shrunk_color_lift_W;
@@ -460,8 +460,8 @@ observations but is nearly identical for cards with many.
   embedding table plus positional encoding, no cross-token mixing),
   (b) a card encoder (a stack of `--n-layers` transformer encoder
   blocks with self-attention and FFN, followed by a single pool
-  layer), (c) five label head families (`score_play`,
-  `score_draw`, `played_rate`, `cast_lift` — each a linear
+  layer), (c) five label head families (`play_score`,
+  `draw_score`, `played_rate`, `cast_lift` — each a linear
   projection to a scalar — plus `color_lift` — a single linear
   projection to five scalars, one per WUBRG color), and (d) a masked
   language modeling (MLM) head (a linear projection from each
@@ -504,12 +504,12 @@ observations but is nearly identical for cards with many.
   since the goal is an encoder shaped entirely by the per-card
   play-data signals defined in this spec.
 - **FR-017**: Each per-card output activation MUST match its label's
-  range: `tanh` for `score_play`, `score_draw`, `cast_lift`, and each
+  range: `tanh` for `play_score`, `draw_score`, `cast_lift`, and each
   `color_lift_X`; `sigmoid` for `played_rate`. The training loss MUST
   be:
 
   ```
-  L_reg  = MSE(score_play) + MSE(score_draw) + MSE(played_rate) + MSE(cast_lift)
+  L_reg  = MSE(play_score) + MSE(draw_score) + MSE(played_rate) + MSE(cast_lift)
          + (1/5) · Σ_{X ∈ WUBRG} MSE(color_lift_X)
   L_mlm  = mean over masked positions of CE(token_logits, true_token)
   loss   = L_reg + (--mlm-weight) · L_mlm
@@ -529,8 +529,8 @@ observations but is nearly identical for cards with many.
   for that batch.
 - **FR-017a**: Per-head sample weights MUST be:
 
-  - `weight_score_play  = n_in_deck@play / (n_in_deck@play + k)`
-  - `weight_score_draw  = n_in_deck@draw / (n_in_deck@draw + k)`
+  - `weight_play_score  = n_in_deck_played_first / (n_in_deck_played_first + k)`
+  - `weight_draw_score  = n_in_deck_drew_first / (n_in_deck_drew_first + k)`
   - `weight_played_rate = n_in_deck      / (n_in_deck      + k)`
   - `weight_cast_lift   = m / (m + k)`, where `m = min(played_total, n_in_deck − played_total)`
   - `weight_color_lift_X = n_in_deck_with_X / (n_in_deck_with_X + k)`
@@ -540,9 +540,9 @@ observations but is nearly identical for cards with many.
   slice, and `played_total = wins_when_played + losses_when_played`.
 - **FR-018**: The train/val split MUST be at the card level (a
   held-out card never appears in the training set) and stratified by
-  `score_play` quartile so each split covers the full
+  `play_score` quartile so each split covers the full
   winning-influence range. The held-out fraction MUST be 20%. Cards
-  whose `score_play` cell is empty (zero `@play` denominator) MUST be
+  whose `play_score` cell is empty (zero played-first denominator) MUST be
   assigned to a stratum based on whichever non-empty signed-head cell
   the card carries, falling back to a single catch-all stratum if
   none.
@@ -571,7 +571,7 @@ observations but is nearly identical for cards with many.
 - **FR-022**: The following knobs MUST be hardcoded constants in
   `train-encoder`: `d_model = 256`, `ff_dim = 1024`, loss formula =
   weighted sum per FR-017, `val_split = 0.2`, stratification =
-  `score_play` quartiles, seed = 42, optimizer = AdamW with
+  `play_score` quartiles, seed = 42, optimizer = AdamW with
   per-parameter-group max-norm 1.0 gradient clipping (matching the
   train-scorer convention in spec 015), learning-rate schedule =
   linear warmup over the first 5% of `--epochs × batches_per_epoch`
@@ -622,7 +622,7 @@ observations but is nearly identical for cards with many.
   joinable to `match-outcomes.txt` by `run_id`, and a match's game lines
   appear contiguously in game order within its `run_id` group.
 - **Per-card label map**: An in-memory dict from card name to a tuple
-  of nine scalar labels (`score_play`, `score_draw`, `played_rate`,
+  of nine scalar labels (`play_score`, `draw_score`, `played_rate`,
   `cast_lift`, and `color_lift_X` for each of WUBRG), built at train
   start by aggregating `cards-played.txt`. Cards with zero total
   in-deck observations are absent from the map. Cells whose slice
@@ -632,7 +632,7 @@ observations but is nearly identical for cards with many.
   label map, written at train start to
   `output/sealed/cards-win-rates.txt`. Begins with one header row
   naming each column, followed by one data row per card included in
-  training, sorted by `shrunk_score_play` descending.
+  training, sorted by `shrunk_play_score` descending.
   Semicolon-separated; per-card columns are `card_name`, the four
   primary counters, and raw + shrunk pairs for each of the nine
   regression labels (see FR-013a for the full schema). Overwritten

@@ -49,7 +49,7 @@ row per card included in the training label map.
 **Header row** (23 columns, semicolon-separated, no trailing `;`):
 
 ```
-card_name;wins_when_played;wins_when_in_deck;losses_when_played;losses_when_in_deck;raw_score_play;shrunk_score_play;raw_score_draw;shrunk_score_draw;raw_played_rate;shrunk_played_rate;raw_cast_lift;shrunk_cast_lift;raw_color_lift_W;shrunk_color_lift_W;raw_color_lift_U;shrunk_color_lift_U;raw_color_lift_B;shrunk_color_lift_B;raw_color_lift_R;shrunk_color_lift_R;raw_color_lift_G;shrunk_color_lift_G
+card_name;wins_when_played;wins_when_in_deck;losses_when_played;losses_when_in_deck;raw_play_score;shrunk_play_score;raw_draw_score;shrunk_draw_score;raw_played_rate;shrunk_played_rate;raw_cast_lift;shrunk_cast_lift;raw_color_lift_W;shrunk_color_lift_W;raw_color_lift_U;shrunk_color_lift_U;raw_color_lift_B;shrunk_color_lift_B;raw_color_lift_R;shrunk_color_lift_R;raw_color_lift_G;shrunk_color_lift_G
 ```
 
 **Data rows**: same 23 columns. Counters are integers; raw/shrunk values
@@ -63,8 +63,8 @@ Validation rules:
 - One data row per card included in the label map (cards excluded by
   FR-012 — those with zero total `wins_when_in_deck + losses_when_in_deck`
   — are absent).
-- Sorted by `shrunk_score_play` descending (FR-013a / Decision D-15).
-  Cards with empty `shrunk_score_play` sort to the end.
+- Sorted by `shrunk_play_score` descending (FR-013a / Decision D-15).
+  Cards with empty `shrunk_play_score` sort to the end.
 - Path is fixed (`output/sealed/cards-win-rates.txt`); not flag-configurable.
 
 Lifecycle: overwritten on every `train-encoder` invocation. Two runs
@@ -148,8 +148,8 @@ parentheses):
   multi-query attention pool + max pool, output dim `2 * d_model`. Saved.
 - `label_heads` (`label_heads.*`) — `nn.ModuleDict` with five
   members, **not saved** (filtered at save time):
-  - `score_play`: `Linear(2*d_model, 1)` followed by `Tanh`.
-  - `score_draw`: `Linear(2*d_model, 1)` followed by `Tanh`.
+  - `play_score`: `Linear(2*d_model, 1)` followed by `Tanh`.
+  - `draw_score`: `Linear(2*d_model, 1)` followed by `Tanh`.
   - `played_rate`: `Linear(2*d_model, 1)` followed by `Sigmoid`.
   - `cast_lift`: `Linear(2*d_model, 1)` followed by `Tanh`.
   - `color_lift`: `Linear(2*d_model, 5)` followed by `Tanh` (one column
@@ -164,7 +164,7 @@ Forward methods:
   inference path used by `CardEncoder` at inference; bypasses every head.
   Unchanged from v1.
 - `forward(input_ids, attention_mask) -> dict` — training path. Returns:
-  - `score_play: (B,)`, `score_draw: (B,)`, `played_rate: (B,)`,
+  - `play_score: (B,)`, `draw_score: (B,)`, `played_rate: (B,)`,
     `cast_lift: (B,)` — each from its own head.
   - `color_lift: (B, 5)` — from the shared 5-output head.
   - `mlm_logits: (B, T, vocab_size)` — from `mlm_head` reading the
@@ -186,7 +186,7 @@ Sub-module of the card encoder.
   from session 2026-05-03).
 - Padding-masked via the same `attention_mask` as the encoder.
 
-### Per-card counters and labels (in-memory only — replaces v1 `CardLabel`)
+### Per-card counters and labels (in-memory only — replaces v1 `WinnabilityLabel`)
 
 Built at the start of each `train-encoder` run. Two dataclasses, both
 private to `train_encoder.py`.
@@ -199,11 +199,11 @@ class CardCounters:
     losses_when_played: int
     wins_when_in_deck: int
     losses_when_in_deck: int
-    # Pass 1: @play subset (where the card's owner was the starter)
-    wins_when_played_at_play: int
-    losses_when_played_at_play: int
-    wins_when_in_deck_at_play: int
-    losses_when_in_deck_at_play: int
+    # Pass 1: played-first subset (where the card's owner was the starter)
+    wins_when_played_played_first: int
+    losses_when_played_played_first: int
+    wins_when_in_deck_played_first: int
+    losses_when_in_deck_played_first: int
     # Pass 2: per-color (one entry per X ∈ {W, U, B, R, G})
     wins_when_played_with: dict[str, int]      # {"W": int, "U": int, ...}
     losses_when_played_with: dict[str, int]
@@ -212,14 +212,14 @@ class CardCounters:
 
 
 @dataclass(frozen=True)
-class CardLabels:
+class WinnabilityLabels:
     card_name: str
     counters: CardCounters
     # Raw + shrunk per FR-011, with None for empty-denominator cells
-    raw_score_play: float | None
-    shrunk_score_play: float | None
-    raw_score_draw: float | None
-    shrunk_score_draw: float | None
+    raw_play_score: float | None
+    shrunk_play_score: float | None
+    raw_draw_score: float | None
+    shrunk_draw_score: float | None
     raw_played_rate: float | None
     shrunk_played_rate: float | None
     raw_cast_lift: float | None
@@ -228,7 +228,7 @@ class CardLabels:
     shrunk_color_lift: dict[str, float | None]
 
 
-CardLabelMap = dict[str, CardLabels]
+WinnabilityLabelMap = dict[str, WinnabilityLabels]
 ```
 
 Validation:
