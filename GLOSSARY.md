@@ -68,6 +68,28 @@ _Avoid_: test split, validation split, test set, val set
 The name a trained model is saved and reported under: the timestamp of its training run.
 _Avoid_: model id, checkpoint name
 
+### Agents, card pools and decks
+
+**Agent**:
+Whatever makes the choices of a role (drafter, builder or player): the Forge AI, a model the project trained, or a fixed procedure such as the random build method. One agent can fill several roles, and two drafters or two players can be independent instances of the same agent.
+_Avoid_: bot, AI (unqualified)
+
+**Player**:
+An agent playing a game of Magic. By extension, the game's own object for that participant, with its life total, hand and library.
+_Avoid_: seat (that is a draft term), bot
+
+**Card pool**:
+The cards a builder builds one deck from, which belong to one player of the event: the cards that player opened for a sealed event, or the cards one drafter picked in a draft, never the cards of several. Basic lands are not part of it. The sealed pool and the draft pool are its two kinds.
+_Avoid_: pool (unqualified, where a worker pool is also in play), card set
+
+**Builder**:
+An agent that builds a deck from a card pool: it chooses which of the pool's cards the deck plays, and adds as many basic lands, from outside the pool, as the deck needs.
+_Avoid_: deck generator, deckbuilder
+
+**Deck**:
+The cards, copies counted, that a player plays a game with.
+_Avoid_: decklist, list, card set
+
 ### Forge play
 
 **Forge AI**:

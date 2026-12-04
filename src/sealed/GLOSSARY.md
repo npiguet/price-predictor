@@ -7,8 +7,8 @@ Builds 40-card sealed decks from sealed pools. It collects Forge-played sealed m
 ### Pools and decks
 
 **Sealed pool**:
-The cards one player opens for a sealed event: six boosters of one set, recorded without their basic lands.
-_Avoid_: card pool, booster pool
+The card pool one player opens for a sealed event: six boosters of one set, recorded without their basic lands.
+_Avoid_: booster pool, card pool (that is the general term, which also covers a draft pool)
 
 **Sealed-legal set**:
 A set a sealed pool can be opened from: one whose draft booster holds at least twelve cards and that is not an Un-set.
@@ -19,7 +19,7 @@ A card no booster may contain. Each one drawn is replaced by another card from t
 _Avoid_: banned card, held-out card (that is the effects package's reason for excluding one)
 
 **Deck**:
-Forty cards: cards chosen from one sealed pool plus as many basic lands as the deck needs. A deck is identified by its cards and their copy counts, not by their order.
+In this package, always forty cards: cards chosen from one sealed pool plus as many basic lands as the deck needs. A deck is identified by its cards and their copy counts, not by their order.
 _Avoid_: build, list, decklist
 
 **Manabase heuristic**:
@@ -29,7 +29,7 @@ _Avoid_: land fill, basic-land balancer
 ### How decks are built
 
 **Build method**:
-How one deck in a match was built: one of the four Forge build methods, or, for a generated deck, its deck label.
+The name of the builder that built one deck in a match: one of the four Forge build methods, or, for a generated deck, its deck label.
 _Avoid_: generation method, deck method, method tag
 
 **Forge-built deck**:
@@ -59,12 +59,12 @@ _Avoid_: method tag, generation tag
 ### Matches and corpora
 
 **Match**:
-A best-of-N series of games, seven by default, between two decks of the same set, both piloted by the Forge AI.
+A best-of-N series of games between two decks of the same set, both piloted by the Forge AI.
 _Avoid_: game (one game of a match), duel
 
 **Side A, side B**:
 The two places in a match. Side A's deck is chosen first; side B's comes from a different sealed pool of side A's set and never has the same cards as side A's.
-_Avoid_: player 1 and player 2, seat (that is a draft term)
+_Avoid_: player 1 and player 2 (a player is the agent at a side), seat (that is a draft term)
 
 **Self-play match**:
 A match in which at least one deck is a generated deck, so that the next deck scorer learns from decks its predecessors built.
@@ -172,7 +172,7 @@ _Avoid_: unfrozen phase, joint training, Phase 2
 
 **Deck search**:
 Building a deck from a sealed pool with a deck scorer. Starting from 23 random nonland cards and no nonbasic lands, the search keeps making the single-card change the scorer scores highest (swapping a nonland card or a nonbasic land for one from the pool, adding a nonbasic land or removing one), then the manabase heuristic fills the deck.
-_Avoid_: greedy builder (the search anneals by default), greedy search
+_Avoid_: greedy builder, greedy search
 
 **Restart**:
 One of several deck searches over the same pool from different starting decks, of which the highest-scored result is kept.
