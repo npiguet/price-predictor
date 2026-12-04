@@ -288,6 +288,15 @@ class TestTrainScorerCliRejections:
         assert "--n-layers" in err
         assert "conflicts with --scorer-checkpoint" in err
 
+    def test_resume_with_architecture_flag_names_resume(self, tmp_path, capsys):
+        ckpt = tmp_path / "phase_a.pt"
+        _write_phase_a_checkpoint(ckpt)
+        rc = run_train_scorer(_train_args(resume=str(ckpt), n_layers=3))
+        assert rc == 2
+        err = capsys.readouterr().err
+        assert "--n-layers conflicts with --resume" in err
+        assert "--scorer-checkpoint" not in err
+
     def test_bare_phase_b_lr_without_bootstrap_rejected(self, capsys):
         rc = run_train_scorer(_train_args(embedding_lr=1e-7))
         assert rc == 2

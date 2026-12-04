@@ -237,11 +237,12 @@ def _validate_scorer_exclusive_flags(args: argparse.Namespace) -> int | None:
         return 2
 
     if args.resume is not None or args.scorer_checkpoint is not None:
+        trigger = "--resume" if args.resume is not None else "--scorer-checkpoint"
         for flag in _TRAIN_SCORER_ARCHITECTURE_FLAGS:
             if getattr(args, flag) is not None:
                 print(
                     f"Error: architecture flag --{flag.replace('_', '-')} "
-                    "conflicts with --scorer-checkpoint; architecture is "
+                    f"conflicts with {trigger}; architecture is "
                     "inherited from the checkpoint's stored config. "
                     "Omit the flag.",
                     file=sys.stderr,
