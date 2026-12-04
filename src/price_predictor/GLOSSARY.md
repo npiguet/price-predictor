@@ -103,15 +103,15 @@ How strongly training oversamples rare price buckets: each card is drawn with we
 _Avoid_: oversampling factor, sampling temperature
 
 **Top-20 overlap**:
-The share of the held-out split's most expensive fifth, by card price, that the model also places in its own most expensive fifth.
+The share of the validation set's most expensive fifth, by card price, that the model also places in its own most expensive fifth.
 _Avoid_: top-k accuracy, ranking accuracy
 
 **Median percentage error**:
-The median, over held-out cards, of the absolute prediction error as a percentage of the card price.
+The median, over the validation set's cards, of the absolute prediction error as a percentage of the card price.
 _Avoid_: MAPE (that is the mean)
 
 **Median log error**:
-The median, over held-out cards, of the absolute difference between predicted and actual shifted-log prices.
+The median, over the validation set's cards, of the absolute difference between predicted and actual shifted-log prices.
 _Avoid_: log MAE, median |log|
 
 **Signed log error**:

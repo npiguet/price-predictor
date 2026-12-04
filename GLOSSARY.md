@@ -60,9 +60,13 @@ _Avoid_: CLS vector, card embedding (in the sealed package that term also carrie
 
 ### Training
 
-**Held-out split**:
-The examples a model is never trained on, drawn reproducibly from a fixed seed, on which the model is scored and, for a model trained in epochs, its best checkpoint chosen.
-_Avoid_: test split, validation split, test set, val set
+**Training set**:
+The examples a model is trained on.
+_Avoid_: train split, training split, train set
+
+**Validation set**:
+The examples a model is never trained on, on which the model is scored and, for a model trained in epochs, its best checkpoint chosen.
+_Avoid_: held-out split, held-out set, test set, val set
 
 **Starting checkpoint**:
 The checkpoint whose weights a new training run starts from, with a fresh optimizer and its epochs counted from zero. Resuming a run instead continues that same run from its own last checkpoint.
@@ -89,6 +93,10 @@ _Avoid_: pool (unqualified, where a worker pool is also in play), card set
 **Builder**:
 An agent that builds a deck from a card pool: it chooses which of the pool's cards the deck plays, and adds as many basic lands, from outside the pool, as the deck needs.
 _Avoid_: deck generator, deckbuilder
+
+**Picked cards**:
+The cards of a card pool that a builder picked for a deck. They may include lands, but not the basic lands the builder adds from outside the card pool.
+_Avoid_: chosen cards, nonland cards (when lands are among them), spells
 
 **Deck**:
 The cards, copies counted, that a player plays a game with.

@@ -161,7 +161,7 @@ How many more games a match's winner won than its loser, by which scorer trainin
 _Avoid_: game margin, win margin
 
 **Scorer accuracy**:
-The share of the held-out split's matches in which the deck scorer scores the winner's deck above the loser's.
+The share of the validation set's matches in which the deck scorer scores the winner's deck above the loser's.
 _Avoid_: validation accuracy, val_acc
 
 **Phase A**:
@@ -204,9 +204,9 @@ _Avoid_: reward model, frozen scorer
 The deck score the training scorer gives one of the deck picker's decks, less its basic lands.
 _Avoid_: return, reward (unqualified)
 
-**Held-out reward**:
-The mean picker reward of the pick-walk decks of the held-out split's pools.
-_Avoid_: validation reward, val reward
+**Validation reward**:
+The mean picker reward of the pick-walk decks of the validation set's pools.
+_Avoid_: held-out reward, val reward
 
 **Auditor scorer**:
 A second deck scorer, never trained against, whose ranking of the deck picker's decks is compared with the training scorer's to catch a picker that pleases only its training scorer.
