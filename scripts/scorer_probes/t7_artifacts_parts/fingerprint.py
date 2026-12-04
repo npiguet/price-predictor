@@ -91,8 +91,8 @@ class Partials:
         rows = [[f"{subject}, raw", fmt(self.raw)]]
         if self.spearman_raw is not None:
             rows.append([f"{subject}, spearman", fmt(self.spearman_raw)])
-        rows += [[f"{subject}, partial | mean_score_play", fmt(self.partial_msp)],
-                 [f"{subject}, partial | mean_score_play + n_creatures + n_colors",
+        rows += [[f"{subject}, partial | mean_play_score", fmt(self.partial_msp)],
+                 [f"{subject}, partial | mean_play_score + n_creatures + n_colors",
                   fmt(self.partial_all)]]
         print_table([header, "pearson"], rows)
 
@@ -116,7 +116,7 @@ class FingerprintData:
     def of(cls, rows: list[dict]) -> FingerprintData:
         y = np.array([1.0 if r["method"] in GEN_FAMILY else 0.0 for r in rows])
         score, msp, n_creat, n_col = (_column(rows, c) for c in
-                                      ("score", "mean_score_play", "n_creatures", "n_colors"))
+                                      ("score", "mean_play_score", "n_creatures", "n_colors"))
         return cls(rows, y, score, msp, np.column_stack([msp, n_creat, n_col]))
 
     def partials(self, target: np.ndarray, with_spearman: bool = False) -> Partials:
@@ -177,7 +177,7 @@ def _complete(row: dict, cols: list[str]) -> bool:
 
 def complete_rows(rows: list[dict]) -> list[dict]:
     """The rows of either builder family with every feature, score and quality."""
-    cols = FP_FEATURES + ["score", "mean_score_play"]
+    cols = FP_FEATURES + ["score", "mean_play_score"]
     families = FORGE_FAMILY + GEN_FAMILY
     return [r for r in rows if r["method"] in families and _complete(r, cols)]
 
@@ -207,7 +207,7 @@ def probe_a(rows: list[dict]) -> dict:
     data = FingerprintData.of(keep)
     r_score_msp = pearson(data.score, data.msp)
     print("\n### Score vs recovered builder identity")
-    print(f"\nreference: pearson(score, mean_score_play) = {fmt(r_score_msp)}")
+    print(f"\nreference: pearson(score, mean_play_score) = {fmt(r_score_msp)}")
     main_fit = fit_fingerprint(data, FP_FEATURES, "specified 6 features")
 
     # The two size features encode n_spells (= n_cards - n_nonbasic_lands),
@@ -234,7 +234,7 @@ def probe_a(rows: list[dict]) -> dict:
         "n_rows": len(keep),
         "n_gen": int(data.y.sum()),
         "n_forge": int((1 - data.y).sum()),
-        "pearson_score_mean_score_play": r_score_msp,
+        "pearson_score_mean_play_score": r_score_msp,
         "fit_specified": main_fit,
         "fit_size_free": shape_fit,
         "true_label": {"pearson_raw": label.raw,

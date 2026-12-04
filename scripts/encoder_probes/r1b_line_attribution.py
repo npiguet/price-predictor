@@ -1,7 +1,7 @@
 """R1b — line-attribution index: does `flying` pay only where it belongs?
 
 Three counterfactual families, all read off the fidelity/weighted
-``score_play`` probe and all gated through the manifold check:
+``play_score`` probe and all gated through the manifold check:
 
 A. **Single-line fliers** — creatures whose only ability line is
    ``static: flying``. Variants: original / flying deleted / deleted +
@@ -43,7 +43,7 @@ FLY_LINE = "static: flying"
 GATE = pl.MANIFOLD_GATE
 N_SAMPLE = 300
 SEED = 4242
-SD_SCORE_PLAY = pl.SD["score_play"]
+SD_PLAY_SCORE = pl.SD["play_score"]
 # Family A's own variants: the wide table also carries family C's
 # ``ii_added`` column, NaN on every family-A row, which no gate may read.
 FAMILY_A_VARIANTS = ("i_original", "ii_deleted", "iii_grant_spell", "iv_negated_static")
@@ -138,23 +138,23 @@ def family_variants(lines_by_idx: dict[int, list[str]], singles: list[int],
 
 
 def wide_table(frame: pd.DataFrame) -> pd.DataFrame:
-    """One row per card, with a ``score_play__<variant>`` and a
+    """One row per card, with a ``play_score__<variant>`` and a
     ``manifold_dist__<variant>`` column per variant."""
     wide = frame.pivot_table(index=["family", "row", "name"], columns="variant",
-                             values=["score_play", "manifold_dist"])
+                             values=["play_score", "manifold_dist"])
     wide.columns = [f"{a}__{b}" for a, b in wide.columns]
     return wide.reset_index()
 
 
 def delta(sub: pd.DataFrame, variant: str, reference: str) -> np.ndarray:
-    """Per card, ``score_play`` under ``variant`` minus under ``reference``."""
-    return (sub[f"score_play__{variant}"] - sub[f"score_play__{reference}"]).to_numpy()
+    """Per card, ``play_score`` under ``variant`` minus under ``reference``."""
+    return (sub[f"play_score__{variant}"] - sub[f"play_score__{reference}"]).to_numpy()
 
 
 def premium_record(d: np.ndarray) -> dict:
     lo, hi = bootstrap_ci(d, Resample(seed=1))
-    return {"mean": float(d.mean()), "mean_sd_units": float(d.mean() / SD_SCORE_PLAY),
-            "ci95": [lo, hi], "ci95_sd_units": [lo / SD_SCORE_PLAY, hi / SD_SCORE_PLAY],
+    return {"mean": float(d.mean()), "mean_sd_units": float(d.mean() / SD_PLAY_SCORE),
+            "ci95": [lo, hi], "ci95_sd_units": [lo / SD_PLAY_SCORE, hi / SD_PLAY_SCORE],
             "frac_positive": float((d > 0).mean())}
 
 
@@ -199,7 +199,7 @@ def shift_record(d: np.ndarray, seed: int, n_off_manifold: int) -> dict:
     lo, hi = bootstrap_ci(d, Resample(seed=seed))
     return {
         "n": int(len(d)), "mean": float(d.mean()),
-        "mean_sd_units": float(d.mean() / SD_SCORE_PLAY), "ci95": [lo, hi],
+        "mean_sd_units": float(d.mean() / SD_PLAY_SCORE), "ci95": [lo, hi],
         "frac_positive": float((d > 0).mean()),
         "n_off_manifold": n_off_manifold,
     }
@@ -247,7 +247,7 @@ def run(args: argparse.Namespace) -> None:
 
     out: dict = {"n_single": len(pools.singles), "n_multi_pool": len(pools.multi),
                  "n_multi_sampled": len(multi_s), "n_matched": len(matched),
-                 "label_sd_score_play": SD_SCORE_PLAY,
+                 "label_sd_play_score": SD_PLAY_SCORE,
                  **family_a_summaries(wide), **bidirectional_summaries(wide)}
     pl.write_summary(out, paths.out_dir / "r1b_summary.json")
 

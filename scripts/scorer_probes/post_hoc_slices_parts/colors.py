@@ -78,7 +78,7 @@ class SplashTally:
         n_splash = 0
         for c, p in pips.per_card.items():
             cols = set(np.nonzero(p > 0)[0])
-            q = (self.win_rates.get(c) or {}).get("shrunk_score_play")
+            q = (self.win_rates.get(c) or {}).get("shrunk_play_score")
             if not cols or q is None:
                 continue
             on_main = cols <= primary

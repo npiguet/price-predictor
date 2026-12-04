@@ -8,7 +8,7 @@ experiments/2026-08-28-encoder-preferences.md:
    on value). A token that continues the line carries magnitude; the
    observed result is that every integer >= 8 projects to roughly "a four",
    in no consistent order.
-2. The label's own utility curve: mean shrunk_score_play of real creatures
+2. The label's own utility curve: mean shrunk_play_score of real creatures
    by printed power, which plateaus at 5-6 and declines past 8 - so
    training never paid the encoder to order the big numbers.
 
@@ -73,8 +73,8 @@ def power_label_curve(paths: pl.EncoderPaths) -> pd.DataFrame:
     join = pl.load_frame(paths, features=False, text=True)
     join = join.assign(power=[printed_power(t) for t in join["text"]])
     cr = join[join["power"].notna()]
-    g = (cr.groupby("power")["shrunk_score_play"]
-           .agg(mean_score_play="mean", n="count").reset_index())
+    g = (cr.groupby("power")["shrunk_play_score"]
+           .agg(mean_play_score="mean", n="count").reset_index())
     return g[(g["n"] >= 8) & (g["power"] <= 13)]
 
 
@@ -92,7 +92,7 @@ def run(args: argparse.Namespace) -> None:
 
     c = power_label_curve(paths)
     c.to_csv(paths.out_dir / "q4_power_labels.csv", index=False)
-    print("\nmean shrunk_score_play by printed power (creatures, n >= 8):")
+    print("\nmean shrunk_play_score by printed power (creatures, n >= 8):")
     print(c.round(4).to_string(index=False))
 
 

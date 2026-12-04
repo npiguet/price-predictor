@@ -1,5 +1,5 @@
 """Section g: what cast_lift tracks, by MV and by class, and whether it is a
-re-encoding of score_play, MV and played_rate (R4)."""
+re-encoding of play_score, MV and played_rate (R4)."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from l_analyze_parts.report import Report, f3, f3u, mv_rows
 MIN_PLAYED = 20      # played and not-played observations a card needs
 MIN_CLASS_CARDS = 5  # cards in a class, for its row
 MIN_PLAYED_RATE = .02  # floor of played_rate in 1/played_rate
-CORRELATES = (("MV", "mv"), ("played_rate", "played_rate"), ("score_play", "score_play"),
+CORRELATES = (("MV", "mv"), ("played_rate", "played_rate"), ("play_score", "play_score"),
               ("score_overall", "score_overall"),
               ("d = P(played|win) − P(played|loss)", "d"),
               ("w = P(win | in deck)", "w"), ("total pips", "pips_total"))
@@ -30,11 +30,11 @@ CLASS_FLAGS = [
     ("creature", "is_creature"),
 ]
 NESTED = [
-    ("score_play", ["score_play"]),
-    ("+ MV, MV²", ["score_play", "mv", "mv2"]),
-    ("+ played_rate", ["score_play", "mv", "mv2", "played_rate"]),
-    ("+ 1/played_rate", ["score_play", "mv", "mv2", "played_rate", "inv_pr"]),
-    ("+ d", ["score_play", "mv", "mv2", "played_rate", "inv_pr", "d"]),
+    ("play_score", ["play_score"]),
+    ("+ MV, MV²", ["play_score", "mv", "mv2"]),
+    ("+ played_rate", ["play_score", "mv", "mv2", "played_rate"]),
+    ("+ 1/played_rate", ["play_score", "mv", "mv2", "played_rate", "inv_pr"]),
+    ("+ d", ["play_score", "mv", "mv2", "played_rate", "inv_pr", "d"]),
     ("score_overall + played_rate + 1/played_rate (algebraic)",
      ["score_overall", "played_rate", "inv_pr"]),
 ]
@@ -42,9 +42,9 @@ NESTED = [
 
 def by_mv(rep: Report, G: pd.DataFrame) -> None:
     rows = [[mv, len(g), f3(wmean(g.cast_lift, g.wt)), f3u(wmean(g.played_rate, g.wt)),
-             f3(wmean(g.d, g.wt)), f3(wmean(g.score_play, g.wt))] for mv, g in mv_rows(G)]
+             f3(wmean(g.d, g.wt)), f3(wmean(g.play_score, g.wt))] for mv, g in mv_rows(G)]
     rep.table(rows, ["MV", "cards", "mean cast_lift", "mean played_rate", "mean d",
-                     "mean score_play"])
+                     "mean play_score"])
 
 
 def by_class(rep: Report, G: pd.DataFrame) -> None:
@@ -58,13 +58,13 @@ def by_class(rep: Report, G: pd.DataFrame) -> None:
             continue
         rows.append([lab, len(g), f3(wmean(g.cast_lift, g.wt)),
                      f3(wmean(g.d, g.wt)), f3u(wmean(g.played_rate, g.wt)),
-                     f3(wmean(g.score_play, g.wt)), f3u(wmean(g.mv, g.wt))])
-    rep.table(rows, ["class", "cards", "cast_lift", "d", "played_rate", "score_play",
+                     f3(wmean(g.play_score, g.wt)), f3u(wmean(g.mv, g.wt))])
+    rep.table(rows, ["class", "cards", "cast_lift", "d", "played_rate", "play_score",
                      "mean MV"])
 
 
 def nested_r2(rep: Report, G: pd.DataFrame) -> None:
-    rep.say("Is cast_lift a re-encoding of (score_play, MV, played_rate)? "
+    rep.say("Is cast_lift a re-encoding of (play_score, MV, played_rate)? "
             "Nested WLS R² for predicting cast_lift:")
     G["inv_pr"] = 1.0 / np.clip(G.played_rate, MIN_PLAYED_RATE, 1)
     rows = []
@@ -83,7 +83,7 @@ def nested_r2(rep: Report, G: pd.DataFrame) -> None:
 
 def cast_lift_anatomy(rep: Report, C: pd.DataFrame) -> None:
     """(g) what cast_lift tracks, by MV and class, and whether it is a
-    re-encoding of score_play, MV and played_rate."""
+    re-encoding of play_score, MV and played_rate."""
     rep.say("## g. cast_lift anatomy (R4)")
     rep.say()
     G = C[C.n_played >= MIN_PLAYED].copy()

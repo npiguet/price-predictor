@@ -28,7 +28,7 @@ def print_classes(base: pd.DataFrame) -> None:
     def grp(mask, label):
         g = base[mask]
         print(f"{label:34s} n={len(g):5d}  v_swap={g.v_swap.mean():+.3f}"
-              f"  score_play={g.shrunk_score_play.mean():+.3f}  mv={g.mv.mean():.1f}")
+              f"  play_score={g.shrunk_play_score.mean():+.3f}  mv={g.mv.mean():.1f}")
 
     grp(base.is_trick, "combat trick")
     grp(base.is_counter, "counterspell")
@@ -55,13 +55,13 @@ def print_planeswalkers(base: pd.DataFrame) -> None:
 
 
 def print_text_length(base: pd.DataFrame) -> None:
-    sub = base[base.shrunk_score_play.notna()]
-    X = np.column_stack([sub.shrunk_score_play, sub.mv, sub.is_creature.astype(float),
+    sub = base[base.shrunk_play_score.notna()]
+    X = np.column_stack([sub.shrunk_play_score, sub.mv, sub.is_creature.astype(float),
                          sub.tok_len])
     fit = ols(np.column_stack([np.ones(len(sub)), (X - X.mean(0)) / X.std(0)]),
               sub.v_swap.values)
     print(f"text-length std beta={fit.beta[4]:+.4f} (t={fit.t[4]:+.1f})"
-          f" controlling score_play/mv/is_creature (n={len(sub)})")
+          f" controlling play_score/mv/is_creature (n={len(sub)})")
 
 
 def run(args: argparse.Namespace) -> None:

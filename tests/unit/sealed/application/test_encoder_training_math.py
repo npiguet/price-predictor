@@ -25,8 +25,8 @@ def _predictions(values: list[float]) -> dict[str, torch.Tensor]:
     """
     assert len(values) == 9
     return {
-        "score_play": torch.tensor([values[0]]),
-        "score_draw": torch.tensor([values[1]]),
+        "play_score": torch.tensor([values[0]]),
+        "draw_score": torch.tensor([values[1]]),
         "played_rate": torch.tensor([values[2]]),
         "cast_lift": torch.tensor([values[3]]),
         "color_lift": torch.tensor([[values[4], values[5], values[6], values[7], values[8]]]),
@@ -35,7 +35,7 @@ def _predictions(values: list[float]) -> dict[str, torch.Tensor]:
 
 class TestPerBatchWeightedMSE:
     def test_single_card_single_active_head(self):
-        # Only score_play active (head 0). Pred = 0.5, label = 0.0,
+        # Only play_score active (head 0). Pred = 0.5, label = 0.0,
         # weight = 1.0, head_mask = 1.0.
         preds = _predictions([0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
         labels = torch.zeros(1, 9)
@@ -83,7 +83,7 @@ class TestHeadCorrAccumulator:
         preds = 3.0 * targets + 1.0  # perfectly (positively) linear
         acc.add(preds, targets, _all_active_mask(10))
         corrs = acc.correlations()
-        assert corrs["score_play"] == pytest.approx(1.0, abs=1e-6)
+        assert corrs["play_score"] == pytest.approx(1.0, abs=1e-6)
         assert corrs["color_lift_G"] == pytest.approx(1.0, abs=1e-6)
 
     def test_anti_correlation_is_minus_one(self):
@@ -91,7 +91,7 @@ class TestHeadCorrAccumulator:
         targets = torch.arange(8, dtype=torch.float32).unsqueeze(1).repeat(1, N_HEADS)
         preds = -2.0 * targets
         acc.add(preds, targets, _all_active_mask(8))
-        assert acc.correlations()["score_play"] == pytest.approx(-1.0, abs=1e-6)
+        assert acc.correlations()["play_score"] == pytest.approx(-1.0, abs=1e-6)
 
     def test_accumulates_across_calls(self):
         acc = _HeadCorrAccumulator()
@@ -100,14 +100,14 @@ class TestHeadCorrAccumulator:
         acc.add(t1 * 2.0, t1, _all_active_mask(3))
         acc.add(t2 * 2.0, t2, _all_active_mask(3))
         # Combined: pred = 2*target over 0..5 → perfectly correlated.
-        assert acc.correlations()["score_play"] == pytest.approx(1.0, abs=1e-6)
+        assert acc.correlations()["play_score"] == pytest.approx(1.0, abs=1e-6)
 
     def test_constant_target_gives_none(self):
         acc = _HeadCorrAccumulator()
         targets = torch.full((5, N_HEADS), 0.5)
         preds = torch.arange(5, dtype=torch.float32).unsqueeze(1).repeat(1, N_HEADS)
         acc.add(preds, targets, _all_active_mask(5))
-        assert acc.correlations()["score_play"] is None
+        assert acc.correlations()["play_score"] is None
 
     def test_too_few_active_cells_gives_none(self):
         acc = _HeadCorrAccumulator()
@@ -116,12 +116,12 @@ class TestHeadCorrAccumulator:
         head_mask = torch.zeros(3, N_HEADS)
         head_mask[0, 0] = 1.0  # only one active cell for head 0
         acc.add(preds, targets, head_mask)
-        assert acc.correlations()["score_play"] is None
+        assert acc.correlations()["play_score"] is None
 
     def test_empty_when_nothing_added(self):
         corrs = _HeadCorrAccumulator().correlations()
         assert set(corrs) == {
-            "score_play", "score_draw", "played_rate", "cast_lift",
+            "play_score", "draw_score", "played_rate", "cast_lift",
             *(f"color_lift_{c}" for c in COLOR_ORDER),
         }
         assert all(v is None for v in corrs.values())

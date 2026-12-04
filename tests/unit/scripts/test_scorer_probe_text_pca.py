@@ -39,8 +39,8 @@ def test_the_label_tables_read_the_pc_columns():
     Y = np.column_stack([P[:, 0], -P[:, 1], rng.normal(size=(40, 7))])
     table = tp.r2_table(P, Y)
     assert set(table) == {*tp.MAIN, "color_lift_avg"}
-    assert np.isclose(table["shrunk_score_play"][0], 1.0)
+    assert np.isclose(table["shrunk_play_score"][0], 1.0)
     assert len(table["color_lift_avg"]) == len(tp.KS)
     corr = tp.pc_correlations(P, Y)
-    assert np.isclose(corr["PC1"]["shrunk_score_play"], 1.0)
-    assert np.isclose(corr["PC2"]["shrunk_score_draw"], -1.0)
+    assert np.isclose(corr["PC1"]["shrunk_play_score"], 1.0)
+    assert np.isclose(corr["PC2"]["shrunk_draw_score"], -1.0)

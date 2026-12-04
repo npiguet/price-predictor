@@ -17,7 +17,7 @@ from _lib.jsonio import write_json
 from _lib.probe_run import run_probe
 from _lib.stats import wcorr, weighted_rms, wls
 
-HEADS = ("score_play", "played_rate")
+HEADS = ("play_score", "played_rate")
 NAMED = ["ph_cycling", "ph_morph", "ph_sweeper", "ph_counterspell", "ai_remove_deck",
          "ph_kicker", "kw_defender", "ph_uncond_removal"]
 RARITIES = ("common", "uncommon", "rare", "mythic")
@@ -269,7 +269,7 @@ def neighbourhood(fr: S.ProbeFrame, resid: dict[str, HeadResidual], n_in: np.nda
     # per rare class (fidelity): is each pulled toward its neighbourhood?
     return {"r17_rare_classes": {c: int(v.sum()) for c, v in rare.items()},
             "r17_neighbourhood": rows,
-            "r17_rare_class_rows": rare_class_rows(resid["score_play"], rare, nb_idx)}
+            "r17_rare_class_rows": rare_class_rows(resid["play_score"], rare, nb_idx)}
 
 
 def main() -> int | None:

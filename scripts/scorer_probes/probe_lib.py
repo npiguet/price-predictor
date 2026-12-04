@@ -550,7 +550,7 @@ class CardInfo:
     """One card as the scorer probes read it: its ``Card``, its embedding,
     the facts its deterministic block holds and its win-rate label.
 
-    ``q`` is the card's ``shrunk_score_play`` label (None when blank); ``qv``
+    ``q`` is the card's ``shrunk_play_score`` label (None when blank); ``qv``
     is the label or the book's fallback where it is blank, None when the book
     has no fallback.
     """
@@ -584,9 +584,9 @@ class CardInfo:
 
 
 def median_label(win_rates: dict) -> float:
-    """The median ``shrunk_score_play`` over the labelled cards, 0 when none is."""
-    vals = [r["shrunk_score_play"] for r in win_rates.values()
-            if r.get("shrunk_score_play") is not None]
+    """The median ``shrunk_play_score`` over the labelled cards, 0 when none is."""
+    vals = [r["shrunk_play_score"] for r in win_rates.values()
+            if r.get("shrunk_play_score") is not None]
     return float(np.median(vals)) if vals else 0.0
 
 
@@ -629,7 +629,7 @@ class CardBook:
 
     def _label(self, name: str) -> tuple[float | None, float | None]:
         """``(q, qv)``."""
-        q = (self.wr.get(name) or {}).get("shrunk_score_play")
+        q = (self.wr.get(name) or {}).get("shrunk_play_score")
         if self.q_fallback is None:
             return q, None
         return q, self.q_fallback if q is None else float(q)

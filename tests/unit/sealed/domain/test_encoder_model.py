@@ -67,7 +67,7 @@ class TestSealedEncoderModel:
         ids, mask = _ids_and_mask(3, cfg.max_seq_len, cfg.vocab_size)
         out = model(ids, mask)
         assert isinstance(out, dict)
-        for name in ("score_play", "score_draw", "played_rate", "cast_lift"):
+        for name in ("play_score", "draw_score", "played_rate", "cast_lift"):
             assert out[name].shape == (3,)
         assert out["color_lift"].shape == (3, len(COLOR_ORDER))
         # forward() returns the pre-pool contextualized sequence, not the
@@ -109,7 +109,7 @@ class TestSealedEncoderModel:
         model.eval()
         ids, mask = _ids_and_mask(4, cfg.max_seq_len, cfg.vocab_size)
         out = model(ids, mask)
-        for name in ("score_play", "score_draw", "cast_lift"):
+        for name in ("play_score", "draw_score", "cast_lift"):
             assert torch.all((out[name] >= -1) & (out[name] <= 1))
         assert torch.all((out["color_lift"] >= -1) & (out["color_lift"] <= 1))
 
@@ -164,11 +164,11 @@ class TestSealedEncoderModel:
         model = SealedEncoderModel(cfg)
         model.eval()
         # Label heads project from d_model, not 2*d_model.
-        assert model.label_heads["score_play"][0].in_features == cfg.d_model
+        assert model.label_heads["play_score"][0].in_features == cfg.d_model
         ids, mask = _ids_and_mask(3, cfg.max_seq_len, cfg.vocab_size)
         assert model.encode(ids, mask).shape == (3, cfg.d_model)
         out = model(ids, mask)
-        for name in ("score_play", "score_draw", "played_rate", "cast_lift"):
+        for name in ("play_score", "draw_score", "played_rate", "cast_lift"):
             assert out[name].shape == (3,)
         assert out["color_lift"].shape == (3, len(COLOR_ORDER))
 

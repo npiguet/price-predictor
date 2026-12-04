@@ -14,8 +14,8 @@ from _lib.markdown import banner, print_table
 from _lib.markdown import num as fmt
 from _lib.stats import spearman
 
-TASTE_LABELS = ("shrunk_score_play", "shrunk_played_rate", "shrunk_cast_lift")
-BLACKLIST_LABELS = ("shrunk_score_play", "shrunk_played_rate")
+TASTE_LABELS = ("shrunk_play_score", "shrunk_played_rate", "shrunk_cast_lift")
+BLACKLIST_LABELS = ("shrunk_play_score", "shrunk_played_rate")
 CELL_LABEL = "shrunk_played_rate"     # the label whose matched cells are printed
 MAX_MV_BUCKET = 7                     # mana values above share the top bucket
 

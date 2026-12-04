@@ -131,7 +131,7 @@ def test_c7_feature_row_reads_labels_and_predictions(encoder_probes):
     feature = np.arange(n) % 4 == 0
     control = rng.normal(size=n)
     df = pd.DataFrame({"label_sp": 0.5 * feature + control, "pred_sp": 0.2 * feature,
-                       "label_pr": 0.3 * feature, "w_score_play": np.ones(n),
+                       "label_pr": 0.3 * feature, "w_play_score": np.ones(n),
                        "w_played_rate": np.ones(n)})
     spec = c7.FeatureSpec("keyword", "flying", feature, [control])
 

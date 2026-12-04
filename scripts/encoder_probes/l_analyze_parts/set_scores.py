@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 from _lib.stats import wcorr
 
-from l_analyze_parts.report import SD_SCORE_PLAY, Report, f3
+from l_analyze_parts.report import SD_PLAY_SCORE, Report, f3
 
 MIN_SET_GAMES = 500
 N_EXTREME_SETS = 12  # sets shown at each end of the table
@@ -70,12 +70,12 @@ def set_scores(rep: Report, meta: dict) -> None:
     rep.say()
     rep.say(density_sentence(sets)
             + f"SD across sets of set score = {sets.score.std():.4f} "
-            f"({sets.score.std() / SD_SCORE_PLAY:.2f}σ of the per-card label SD); "
+            f"({sets.score.std() / SD_PLAY_SCORE:.2f}σ of the per-card label SD); "
             f"range {sets.score.min():+.4f} … {sets.score.max():+.4f}.")
     rep.say()
     ext = pd.concat([sets.head(N_EXTREME_SETS), sets.tail(N_EXTREME_SETS)])
     rows = [[s.set, f"{s.games:,}", f3(s.score), f3(s.score_c),
-             f"{s.score_c / SD_SCORE_PLAY:+.2f}",
+             f"{s.score_c / SD_PLAY_SCORE:+.2f}",
              f"{s.gold_density:.4f}", f"{s.pip_density:.4f}"]
             for s in ext.itertuples()]
     rep.table(rows, ["set", "games", "set score", "centred", "σ (centred)",

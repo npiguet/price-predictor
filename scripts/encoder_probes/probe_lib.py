@@ -95,7 +95,7 @@ from probe_placebo import placebo_edits, subtype_frequencies  # noqa: E402, F401
 # of experiments/2026-08-28-encoder-preferences.md. And the real-card p95
 # nearest-neighbour cosine distance (p0_report) beyond which an edit is
 # off-manifold.
-SD = {"score_play": 0.06181, "played_rate": 0.1247, "color_lift": 0.024}
+SD = {"play_score": 0.06181, "played_rate": 0.1247, "color_lift": 0.024}
 MANIFOLD_GATE = 0.35325
 
 
@@ -186,7 +186,7 @@ class FeatureDesign:
 
 
 def effect(df: pd.DataFrame, design: FeatureDesign, ycol: str,
-           wcol: str = "w_score_play") -> dict:
+           wcol: str = "w_play_score") -> dict:
     """WLS coefficient (HC0 SE) of the design's feature on ``ycol`` over its
     controls, rows weighted by ``wcol``."""
     is_feature = design.is_feature
@@ -205,9 +205,9 @@ def with_predictions(paths: EncoderPaths, j: pd.DataFrame) -> pd.DataFrame:
     the shrunk labels (``label_sp``, ``label_pr``), all in label-SD units."""
     j = j.copy()
     P = predict_sd(paths, load_embedding_matrix(j["name"].tolist(), j))
-    j["pred_sp"] = P["score_play"].to_numpy()
+    j["pred_sp"] = P["play_score"].to_numpy()
     j["pred_pr"] = P["played_rate"].to_numpy()
-    j["label_sp"] = num(j, "shrunk_score_play") / SD["score_play"]
+    j["label_sp"] = num(j, "shrunk_play_score") / SD["play_score"]
     j["label_pr"] = num(j, "shrunk_played_rate") / SD["played_rate"]
     return j
 
@@ -336,10 +336,10 @@ def reference_cloud(paths: EncoderPaths) -> tuple[list[str], np.ndarray]:
 
 
 def predict_sd(paths: EncoderPaths, embeddings: np.ndarray) -> pd.DataFrame:
-    """Fidelity-probe predictions, ``score_play``/``played_rate`` in label-SD units."""
+    """Fidelity-probe predictions, ``play_score``/``played_rate`` in label-SD units."""
     pred = predict_labels(embeddings, fidelity_probes(paths))
     return pd.DataFrame({
-        "score_play": pred["score_play"] / SD["score_play"],
+        "play_score": pred["play_score"] / SD["play_score"],
         "played_rate": pred["played_rate"] / SD["played_rate"],
         "cast_lift": pred["cast_lift"],
     })
@@ -374,7 +374,7 @@ def score_texts(paths: EncoderPaths, texts: Sequence[str]) -> Scored:
     emb = runner(paths).encode_texts(list(texts), batch_size=96)
     pred = predict_sd(paths, emb)
     dist, nearest = manifold_distance(emb, reference_cloud(paths)[1])
-    return Scored(pred["score_play"].to_numpy(), pred["played_rate"].to_numpy(),
+    return Scored(pred["play_score"].to_numpy(), pred["played_rate"].to_numpy(),
                   dist, nearest)
 
 
@@ -401,7 +401,7 @@ def score_variants(paths: EncoderPaths, variants: Sequence[Variant], frame: pd.D
     """Encode the variants in one batched pass and read the fidelity probes off them.
 
     One row per variant: ``family``, ``row``, ``variant``, the card's ``name``,
-    ``score_play`` and ``played_rate`` in label units, and with ``distance``
+    ``play_score`` and ``played_rate`` in label units, and with ``distance``
     the ``manifold_dist`` of the edited embedding.
     """
     emb = runner(paths).encode_texts([v.text for v in variants], batch_size=96)
@@ -412,7 +412,7 @@ def score_variants(paths: EncoderPaths, variants: Sequence[Variant], frame: pd.D
         "family": [v.family for v in variants], "row": rows,
         "variant": [v.variant for v in variants],
         "name": frame["name"].iloc[rows].to_numpy(),
-        "score_play": pred["score_play"].to_numpy(),
+        "play_score": pred["play_score"].to_numpy(),
         "played_rate": pred["played_rate"].to_numpy(),
     })
     if distance:

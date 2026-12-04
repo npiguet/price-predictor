@@ -36,7 +36,7 @@ def test_an_agent_the_corpus_never_seated_has_no_lane_row():
 
 def test_the_quality_scale_states_the_median_of_an_even_count(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(quality, "_require_winrates", lambda path: None)
-    monkeypatch.setattr(quality, "score_play",
+    monkeypatch.setattr(quality, "play_score",
                         lambda path: {"a": 0.0, "b": 0.2, "c": 0.4, "d": 0.6})
     quality._quality_scale(argparse.Namespace(quality="winrates", winrates=tmp_path), [])
     assert "median +0.300" in capsys.readouterr().out

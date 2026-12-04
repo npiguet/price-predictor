@@ -1,10 +1,10 @@
 """``train-encoder``: train a sealed encoder + five label heads + an
-MLM head on per-card winnability and an auxiliary mask-prediction
+MLM head on the cards' winnability labels and an auxiliary mask-prediction
 objective.
 
 The pipeline streams ``cards-played.txt`` once to aggregate per-card
-counters (primary, ``@play``, and per-color slices), computes nine raw
-and shrunk per-card labels per FR-011, splits cards into training/validation with
+counters (primary, played-first and per-color slices), computes nine raw
+and nine shrunk winnability labels per card per FR-011, splits cards into training/validation with
 FR-018 stratification, tokenizes the corpus once, then trains the
 dual-pool encoder + label heads + MLM head jointly under FR-017's
 weighted MSE + cross-entropy objective and saves only the encoder
@@ -28,7 +28,7 @@ from sealed.application.encoder_evaluation import (
     _EvalMetrics,
     _format_head_corrs,
 )
-from sealed.application.encoder_labels import CardLabelMap, _build_label_map
+from sealed.application.encoder_labels import WinnabilityLabelMap, _build_label_map
 from sealed.application.encoder_mlm import _MASK_TOKEN
 from sealed.application.encoder_split import CardSplit, _split_cards
 from sealed.application.encoder_training_common import (
@@ -62,7 +62,7 @@ class TrainEncoderConfig:
     cards_folder: Path
     vocab_path: Path
     model_output_dir: Path
-    #: The per-card label snapshot, a table for inspection that the effects
+    #: The winnability-label snapshot, a table for inspection that the effects
     #: package's decodability battery also reads (``--win-rates``).
     win_rates_path: Path
     batch_size: int = 64
@@ -170,7 +170,7 @@ def _run_preflight(config: TrainEncoderConfig) -> None:
 
 def _labels_from_corpus(
     config: TrainEncoderConfig, locator: ConvertedCardLocator,
-) -> CardLabelMap:
+) -> WinnabilityLabelMap:
     """Aggregate ``cards-played.txt``, drop cards with no converted text,
     build the label map and write its snapshot.
     """
@@ -190,11 +190,11 @@ def _labels_from_corpus(
 
     win_rates_path = Path(config.win_rates_path)
     _write_win_rates(labels, win_rates_path)
-    _log(f"Wrote per-card label snapshot to {win_rates_path}")
+    _log(f"Wrote winnability-label snapshot to {win_rates_path}")
     return labels
 
 
-def _card_split(config: TrainEncoderConfig, labels: CardLabelMap) -> CardSplit:
+def _card_split(config: TrainEncoderConfig, labels: WinnabilityLabelMap) -> CardSplit:
     """Split the labelled cards, refusing a split with an empty side."""
     training_names, validation_names = _split_cards(
         labels, validation_fraction=config.validation_fraction, seed=config.random_seed,

@@ -14,7 +14,15 @@ from effects.application.geometry_checks import (
     gate_three_verdict,
 )
 from effects.domain.evaluation_report import CheckStatus
+from price_predictor.application.ridge_probes import LABEL_FILE_COLUMNS
 from tests.unit.effects.selection_builders import read_cache
+
+_HEADER = ";".join(LABEL_FILE_COLUMNS)
+
+
+def _label_row(name: str, value: float = 0.5) -> str:
+    """One whole ``cards-win-rates.txt`` row: four counters, eighteen cells."""
+    return ";".join([name, "40", "60", "40", "60"] + [f"{value:.5f}"] * 18)
 
 
 class TestDecodability:
@@ -33,7 +41,7 @@ class TestDecodability:
     def test_it_skips_when_too_few_cards_overlap(self, cache, tmp_path):
         cards, abilities = cache
         win_rates = tmp_path / "cards-win-rates.txt"
-        win_rates.write_text("card_name;a\n", encoding="utf-8")
+        win_rates.write_text(_HEADER + "\n", encoding="utf-8")
         result = check_decodability(
             read_cache(abilities, cards, surface="script"), win_rates,
         )
@@ -44,7 +52,7 @@ class TestDecodability:
         """The threshold is on labelled cards, so that is the count to print."""
         win_rates = tmp_path / "cards-win-rates.txt"
         win_rates.write_text(
-            "card_name;a\n" + "".join(f"Storm Crow {i};0.5\n" for i in range(3)),
+            _HEADER + "\n" + "".join(_label_row(f"Storm Crow {i}") + "\n" for i in range(3)),
             encoding="utf-8",
         )
         by_card = {f"storm crow {i}": np.ones(4) for i in range(60)}
@@ -56,21 +64,12 @@ class TestDecodability:
         """A sidecar names its card in lowercase; the win-rate table in Forge's
         canonical case. A case-sensitive join labels no card at all, and every
         probe reads nan."""
-        header = (
-            "card_name;wins_when_played;wins_when_in_deck;losses_when_played;"
-            "losses_when_in_deck;raw_score_play;shrunk_score_play;raw_score_draw;"
-            "shrunk_score_draw;raw_played_rate;shrunk_played_rate;raw_cast_lift;"
-            "shrunk_cast_lift;raw_color_lift_W;shrunk_color_lift_W;raw_color_lift_U;"
-            "shrunk_color_lift_U;raw_color_lift_B;shrunk_color_lift_B;raw_color_lift_R;"
-            "shrunk_color_lift_R;raw_color_lift_G;shrunk_color_lift_G"
-        )
         rng = np.random.default_rng(3)
-        by_card, rows = {}, [header]
+        by_card, rows = {}, [_HEADER]
         for i in range(80):
             score = float(rng.uniform(0.2, 0.8))
             by_card[f"storm crow {i}"] = np.array([score, *rng.normal(size=3)])
-            cells = [f"Storm Crow {i}", "40", "60", "40", "60"] + [f"{score:.5f}"] * 18
-            rows.append(";".join(cells))
+            rows.append(_label_row(f"Storm Crow {i}", score))
         win_rates = tmp_path / "cards-win-rates.txt"
         win_rates.write_text("\n".join(rows) + "\n", encoding="utf-8")
 
@@ -79,7 +78,7 @@ class TestDecodability:
             held_out_cards=tuple(f"storm crow {i}" for i in range(20)),
         )
         assert result.status is CheckStatus.REPORTED
-        assert "score_play nan" not in result.detail, result.detail
+        assert "play_score nan" not in result.detail, result.detail
 
 class TestBaselineComparison:
     def test_it_skips_without_the_variant_cache(self, cache):

@@ -23,7 +23,7 @@ import probe_lib as pl  # noqa: E402
 from _lib.probe_run import add_out_dir_argument, run_probe  # noqa: E402
 from _lib.stats import Resample, bootstrap_ci  # noqa: E402
 
-SD = pl.SD["score_play"]
+SD = pl.SD["play_score"]
 
 
 def r1a(args: argparse.Namespace) -> None:
@@ -48,7 +48,7 @@ def r1a(args: argparse.Namespace) -> None:
         s["mean_abs_delta"] / SD)
     s.to_csv(args.out_dir / "r1a_pred_shift_table.csv", index=False)
     print("\n=== R1a fidelity-probe prediction shift\n",
-          s[s["head"].isin(["score_play", "played_rate", "cast_lift"])]
+          s[s["head"].isin(["play_score", "played_rate", "cast_lift"])]
           .round(4).to_string(index=False))
 
 
@@ -56,13 +56,13 @@ def r1c(args: argparse.Namespace) -> None:
     v = pd.read_csv(args.r1c_variants)
     rows = []
     for family, sub in v.groupby("family"):
-        base = sub[sub["variant"] == "base"].set_index("row")["score_play"]
-        flip = sub[sub["variant"] == "flip"].set_index("row")["score_play"]
+        base = sub[sub["variant"] == "base"].set_index("row")["play_score"]
+        flip = sub[sub["variant"] == "flip"].set_index("row")["play_score"]
         d_flip = (flip - base.loc[flip.index])
         for variant in sorted(sub["variant"].unique()):
             if not variant.startswith("null_"):
                 continue
-            nv = sub[sub["variant"] == variant].set_index("row")["score_play"]
+            nv = sub[sub["variant"] == variant].set_index("row")["play_score"]
             common = nv.index.intersection(flip.index)
             if len(common) < 5:
                 continue
@@ -85,7 +85,7 @@ def r1c(args: argparse.Namespace) -> None:
             })
     out = pd.DataFrame(rows)
     out.to_csv(args.out_dir / "r1c_null_adjusted.csv", index=False)
-    print("\n=== R1c null-adjusted flip effect (label SD of score_play)\n",
+    print("\n=== R1c null-adjusted flip effect (label SD of play_score)\n",
           out.round(4).to_string(index=False))
 
 

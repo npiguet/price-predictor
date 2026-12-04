@@ -6,7 +6,7 @@ What lives here: the corpus arguments the draft-corpus CLIs share
 (``--drafts LABEL=PATH``, ``--cards-path``, ``--agents``, ``--winrates``), streaming
 ``drafts.jsonl`` with each record's geometry and a seat's pick decisions, the
 prefix-deck-scores reader, the per-pick curves built from it and the models that
-produce those scores, the ``shrunk_score_play`` card grader, resolving a card's
+produce those scores, the ``shrunk_play_score`` card grader, resolving a card's
 WUBRG colour identity from its converted-card ``.txt``, a seat's colour lane,
 and the colour summaries the lane diagnostics share (top-two lane, mana-base
 width, effective colour count).
@@ -271,11 +271,11 @@ def win_rate_axes(path: Path, columns: Mapping[str, str],
             for name, row in load_win_rates(path, min_in_deck).items()}
 
 
-def score_play(path: Path, min_in_deck: int = 0) -> dict[str, float]:
-    """card -> ``shrunk_score_play``, for cards seen in at least ``min_in_deck``
+def play_score(path: Path, min_in_deck: int = 0) -> dict[str, float]:
+    """card -> ``shrunk_play_score``, for cards seen in at least ``min_in_deck``
     decks; a card with a blank cell is skipped."""
-    axes = win_rate_axes(path, {"score_play": "shrunk_score_play"}, min_in_deck)
-    return {name: row["score_play"] for name, row in axes.items() if row}
+    axes = win_rate_axes(path, {"play_score": "shrunk_play_score"}, min_in_deck)
+    return {name: row["play_score"] for name, row in axes.items() if row}
 
 
 def top_two_colours(pool: list[str], colours: ColourResolver) -> set[str]:

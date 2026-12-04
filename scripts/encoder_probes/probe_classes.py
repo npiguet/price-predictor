@@ -31,7 +31,7 @@ def equivalence_classes(
     """Group joined cards by identical name-stripped token sequence.
 
     Returns one dict per class of at least ``min_size`` members, with the
-    member names, their ``shrunk_score_play`` / ``n_in_deck``, and their
+    member names, their ``shrunk_play_score`` / ``n_in_deck``, and their
     split assignment. Sorted by size descending. ``vocab_path`` is the
     encoder's vocabulary.
     """
@@ -51,9 +51,9 @@ def equivalence_classes(
             "names": list(sub["name"]),
             "txt_paths": list(sub["txt_path"]),
             "splits": list(sub["split"]),
-            "score_play": [
+            "play_score": [
                 None if v is None or (isinstance(v, float) and np.isnan(v)) else float(v)
-                for v in sub["shrunk_score_play"]
+                for v in sub["shrunk_play_score"]
             ],
             "n_in_deck": [int(v) for v in sub["n_in_deck"]],
         })
@@ -63,7 +63,7 @@ def equivalence_classes(
 
 def variance_decomposition(
     classes: Sequence[dict], join: pd.DataFrame,
-    column: str = "shrunk_score_play", *, min_n: int = 0,
+    column: str = "shrunk_play_score", *, min_n: int = 0,
 ) -> dict:
     """Within- vs between-class variance for a label, over class members.
 

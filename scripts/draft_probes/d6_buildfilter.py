@@ -18,7 +18,7 @@ against each:
 
 - **human draft rank** — Forge's bundled pick-order file, exogenous to all three
   models and the only grader that is itself a pick order;
-- **`shrunk_score_play`** — the encoder's own training label, reported because
+- **`shrunk_play_score`** — the encoder's own training label, reported because
   the prior studies use it, and flagged as circular;
 - **the seat's eventual colours** — on-lane cards are the ones that could reach
   the deck at all.
@@ -45,7 +45,7 @@ from _lib.corpora import card_column
 from _lib.jsonio import write_json
 from _lib.markdown import num, print_table
 from _lib.probe_run import add_out_dir_argument, run_probe
-from draft_corpus_common import ColourResolver, score_play
+from draft_corpus_common import ColourResolver, play_score
 from draft_probes import probe_lib as dpl
 from draft_probes.probe_lib import (
     CardTable,
@@ -111,8 +111,8 @@ def main() -> int | None:
 def graders(args: argparse.Namespace) -> list[Grader]:
     """Forge's human pick order (lower is earlier) and the win-rate label."""
     rank = card_column(args.forge_hints, "draft_rank")
-    play = score_play(args.win_rates) if args.win_rates.exists() else {}
-    print(f"graders: draft_rank {len(rank)} cards, shrunk_score_play {len(play)}")
+    play = play_score(args.win_rates) if args.win_rates.exists() else {}
+    print(f"graders: draft_rank {len(rank)} cards, shrunk_play_score {len(play)}")
     return [Grader("human", rank, higher_is_better=False),
             Grader("play", play, higher_is_better=True)]
 

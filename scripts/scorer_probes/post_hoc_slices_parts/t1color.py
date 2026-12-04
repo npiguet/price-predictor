@@ -8,7 +8,7 @@ import argparse
 import numpy as np
 import pandas as pd
 
-HIGH_Q = 0.05          # a high-quality add: shrunk_score_play at least this
+HIGH_Q = 0.05          # a high-quality add: shrunk_play_score at least this
 
 
 def print_on_off_color(spells: pd.DataFrame) -> None:

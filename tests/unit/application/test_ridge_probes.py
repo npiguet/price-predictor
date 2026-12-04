@@ -13,6 +13,7 @@ import pytest
 from price_predictor.application.ridge_probes import (
     ALPHA_GRID,
     HEADS,
+    LABEL_FILE_COLUMNS,
     AlphaSearch,
     ProbeConfig,
     build_label_table,
@@ -23,16 +24,18 @@ from price_predictor.application.ridge_probes import (
     load_labels,
     pearson,
     r_squared,
+    require_label_file,
     ridge_solve,
     to_logit,
 )
+from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
 
-THREE_FOLDS = ProbeConfig(heads=("score_play",), folds=3)
+THREE_FOLDS = ProbeConfig(heads=("play_score",), folds=3)
 
 _WIN_RATE_HEADER = (
     "card_name;wins_when_played;wins_when_in_deck;losses_when_played;"
-    "losses_when_in_deck;raw_score_play;shrunk_score_play;raw_score_draw;"
-    "shrunk_score_draw;raw_played_rate;shrunk_played_rate;raw_cast_lift;"
+    "losses_when_in_deck;raw_play_score;shrunk_play_score;raw_draw_score;"
+    "shrunk_draw_score;raw_played_rate;shrunk_played_rate;raw_cast_lift;"
     "shrunk_cast_lift;raw_color_lift_W;shrunk_color_lift_W;raw_color_lift_U;"
     "shrunk_color_lift_U;raw_color_lift_B;shrunk_color_lift_B;raw_color_lift_R;"
     "shrunk_color_lift_R;raw_color_lift_G;shrunk_color_lift_G"
@@ -170,25 +173,25 @@ class TestHeadWeighting:
         # played = 15, not played = 35; the lift is limited by the smaller arm.
         assert head_effective_n(record, "cast_lift") == 15.0
 
-    def test_score_play_n_is_recovered_from_the_raw_shrunk_ratio(self):
+    def test_play_score_n_is_recovered_from_the_raw_shrunk_ratio(self):
         # shrunk / raw == n / (n + k); with k = 20 and n = 80 the ratio is 0.8.
         record = {
             "wins_when_in_deck": 200, "losses_when_in_deck": 200,
             "wins_when_played": 60, "losses_when_played": 40,
-            "raw_score_play": 0.5, "shrunk_score_play": 0.4,
-            "raw_score_draw": None, "shrunk_score_draw": None,
+            "raw_play_score": 0.5, "shrunk_play_score": 0.4,
+            "raw_draw_score": None, "shrunk_draw_score": None,
         }
-        assert head_effective_n(record, "score_play") == pytest.approx(80.0)
+        assert head_effective_n(record, "play_score") == pytest.approx(80.0)
 
-    def test_score_play_falls_back_to_half_the_in_deck_count(self):
+    def test_play_score_falls_back_to_half_the_in_deck_count(self):
         """A numerator at the rounding floor cannot carry the ratio identity."""
         record = {
             "wins_when_in_deck": 200, "losses_when_in_deck": 200,
             "wins_when_played": 60, "losses_when_played": 40,
-            "raw_score_play": 0.0, "shrunk_score_play": 0.0,
-            "raw_score_draw": None, "shrunk_score_draw": None,
+            "raw_play_score": 0.0, "shrunk_play_score": 0.0,
+            "raw_draw_score": None, "shrunk_draw_score": None,
         }
-        assert head_effective_n(record, "score_play") == 200.0
+        assert head_effective_n(record, "play_score") == 200.0
 
 
 class TestLoadLabelsAndTable:
@@ -199,7 +202,7 @@ class TestLoadLabelsAndTable:
 
     def _row(self, name: str) -> str:
         cells = [name, "60", "200", "40", "200"]
-        cells += ["0.50000", "0.40000", "0.30000", "0.24000"]   # score_play/draw
+        cells += ["0.50000", "0.40000", "0.30000", "0.24000"]   # play_score/draw
         cells += ["0.60000", "0.55000", "0.10000", "0.08000"]   # played_rate/cast_lift
         for _ in "WUBRG":
             cells += ["0.02000", "0.01500"]
@@ -211,15 +214,15 @@ class TestLoadLabelsAndTable:
         record = labels["Serra Angel"]
         assert record["wins_when_played"] == 60
         assert isinstance(record["wins_when_played"], int)
-        assert record["shrunk_score_play"] == pytest.approx(0.4)
+        assert record["shrunk_play_score"] == pytest.approx(0.4)
 
     def test_an_empty_cell_is_none_not_zero(self, tmp_path):
         row = self._row("Vanilla").split(";")
-        row[5] = row[6] = ""  # raw/shrunk score_play carry no signal
+        row[5] = row[6] = ""  # raw/shrunk play_score carry no signal
         path = self._write(tmp_path, [";".join(row)])
         record = load_labels(path)["Vanilla"]
-        assert record["raw_score_play"] is None
-        assert record["shrunk_score_play"] is None
+        assert record["raw_play_score"] is None
+        assert record["shrunk_play_score"] is None
 
     def test_a_short_row_is_skipped(self, tmp_path):
         path = self._write(tmp_path, [self._row("Good"), "Truncated;1;2"])
@@ -228,6 +231,21 @@ class TestLoadLabelsAndTable:
     def test_accented_names_survive_the_utf8_read(self, tmp_path):
         path = self._write(tmp_path, [self._row("Márton Stromgald")])
         assert "Márton Stromgald" in load_labels(path)
+
+    def test_the_header_is_every_label_file_column(self):
+        assert _WIN_RATE_HEADER.split(";") == list(LABEL_FILE_COLUMNS)
+
+    def test_a_file_under_other_column_names_is_refused_by_the_missing_names(
+        self, tmp_path,
+    ):
+        old_header = _WIN_RATE_HEADER.replace("play_score", "old_play")
+        path = tmp_path / "cards-win-rates.txt"
+        path.write_text(f"{old_header}\n{self._row('Serra Angel')}\n", encoding="utf-8")
+
+        with pytest.raises(MissingCheckpointEntry, match="'raw_play_score', 'shrunk_play_score'"):
+            load_labels(path)
+        with pytest.raises(MissingCheckpointEntry, match="'raw_play_score'"):
+            require_label_file(path)
 
     def test_the_table_is_row_aligned_with_the_requested_names(self, tmp_path):
         path = self._write(
@@ -258,7 +276,7 @@ class TestLoadLabelsAndTable:
 
 class TestFitProbes:
     def _table_and_embeddings(self, n: int = 120, dim: int = 5):
-        """A label table whose ``score_play`` is an exact linear function of X."""
+        """A label table whose ``play_score`` is an exact linear function of X."""
         import pandas as pd
 
         rng = np.random.default_rng(3)
@@ -280,22 +298,22 @@ class TestFitProbes:
     def test_recovers_a_linear_label_from_the_embedding(self):
         table, X = self._table_and_embeddings()
         probes = fit_probes(table, X, config=THREE_FOLDS)
-        assert probes.probes["score_play"].metrics["cv_r2"] > 0.99
+        assert probes.probes["play_score"].metrics["cv_r2"] > 0.99
 
     def test_reports_both_splits(self):
         table, X = self._table_and_embeddings()
         probes = fit_probes(table, X, config=THREE_FOLDS)
-        metrics = probes.probes["score_play"].metrics
+        metrics = probes.probes["play_score"].metrics
         assert metrics["train_n"] + metrics["val_n"] == len(table)
         assert {"train_r2", "train_pearson", "val_r2", "val_pearson"} <= set(metrics)
 
     def test_honest_mode_fits_on_the_train_split_only(self):
         table, X = self._table_and_embeddings()
         honest = fit_probes(
-            table, X, config=ProbeConfig(heads=("score_play",), mode="honest", folds=3),
+            table, X, config=ProbeConfig(heads=("play_score",), mode="honest", folds=3),
         )
         n_train = int((table["split"] == "train").sum())
-        assert honest.probes["score_play"].n_fit == n_train
+        assert honest.probes["play_score"].n_fit == n_train
 
     def test_played_rate_is_fitted_in_both_spaces(self):
         table, X = self._table_and_embeddings()
@@ -305,9 +323,9 @@ class TestFitProbes:
 
     def test_zero_weight_rows_are_dropped_from_the_fit(self):
         table, X = self._table_and_embeddings()
-        table.loc[:9, "w_score_play"] = 0.0
+        table.loc[:9, "w_play_score"] = 0.0
         probes = fit_probes(table, X, config=THREE_FOLDS)
-        assert probes.probes["score_play"].n_fit == len(table) - 10
+        assert probes.probes["play_score"].n_fit == len(table) - 10
 
     def test_an_unknown_mode_is_rejected(self):
         table, X = self._table_and_embeddings()
@@ -316,7 +334,7 @@ class TestFitProbes:
 
     def test_probe_predict_applies_coefficients_and_intercept(self):
         table, X = self._table_and_embeddings()
-        probe = fit_probes(table, X, config=THREE_FOLDS).probes["score_play"]
+        probe = fit_probes(table, X, config=THREE_FOLDS).probes["play_score"]
         np.testing.assert_allclose(
             probe.predict(X), X @ probe.coef + probe.intercept, atol=1e-12
         )
@@ -326,7 +344,7 @@ class TestFitProbes:
         weighted = fit_probes(table, X, config=THREE_FOLDS)
         unweighted = fit_probes(
             table, X,
-            config=ProbeConfig(heads=("score_play",), weighted=False, folds=3),
+            config=ProbeConfig(heads=("play_score",), weighted=False, folds=3),
         )
         assert weighted.key == "fidelity_w"
         assert unweighted.key == "fidelity_u"

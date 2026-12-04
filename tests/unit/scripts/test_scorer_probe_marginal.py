@@ -67,9 +67,9 @@ def test_csv_cells():
     tally = t2.LooTally(drel=0.3, delta=0.6, n=3, deck_score=-3.0)
     assert t2.loo_cells(tally) == {"n_loo_contexts": 3, "v_loo_rel": 0.1, "v_loo_raw": 0.2,
                                    "mean_deck_score": -1.0}
-    rec = {"shrunk_score_play": 0.05, "shrunk_cast_lift": float("nan"),
+    rec = {"shrunk_play_score": 0.05, "shrunk_cast_lift": float("nan"),
            "wins_when_in_deck": 10.0, "losses_when_in_deck": None}
-    assert t2.label_cells(rec) == {"shrunk_score_play": 0.05, "shrunk_score_draw": "",
+    assert t2.label_cells(rec) == {"shrunk_play_score": 0.05, "shrunk_draw_score": "",
                                    "shrunk_played_rate": "", "shrunk_cast_lift": "", "n_obs": 10}
     assert t2.label_cells(None) == {} and t2.rarity_cells(None) == {}
     assert [t2.csv_cell(v) for v in (True, np.bool_(False), 1.23456789, "x")] == [

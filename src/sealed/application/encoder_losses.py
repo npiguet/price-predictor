@@ -12,7 +12,7 @@ from sealed.domain.encoder_model import COLOR_ORDER
 # color_lift outputs sum with a 1/5 prefactor. _HEAD_LOSS_WEIGHT[h] gives
 # the prefactor used when combining head h's weighted-MSE term into L_reg.
 _HEAD_LOSS_WEIGHT: tuple[float, ...] = (
-    1.0, 1.0, 1.0, 1.0,           # score_play / score_draw / played_rate / cast_lift
+    1.0, 1.0, 1.0, 1.0,           # play_score / draw_score / played_rate / cast_lift
     0.2, 0.2, 0.2, 0.2, 0.2,      # color_lift_W..G
 )
 
@@ -22,13 +22,13 @@ _HEAD_LOSS_WEIGHT: tuple[float, ...] = (
 
 def _stack_head_preds(predictions: dict[str, torch.Tensor]) -> torch.Tensor:
     """Stack the 9 label-head outputs into a ``(B, 9)`` tensor in
-    the canonical head order (``score_play``, ``score_draw``,
+    the canonical head order (``play_score``, ``draw_score``,
     ``played_rate``, ``cast_lift``, then ``color_lift_{W,U,B,R,G}``) so it
     aligns with the ``labels`` / ``weights`` / ``head_mask`` tensors.
     """
     cols: list[torch.Tensor] = [
-        predictions["score_play"],
-        predictions["score_draw"],
+        predictions["play_score"],
+        predictions["draw_score"],
         predictions["played_rate"],
         predictions["cast_lift"],
     ]

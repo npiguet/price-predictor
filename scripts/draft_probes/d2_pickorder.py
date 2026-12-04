@@ -25,7 +25,7 @@ inferred one. Four parts, in order of what they let the next part say:
    Forge's bundled human draft rankings (itself a pick order, the best
    yardstick available), the scorer's own marginal card value ``v_swap``, and
    the encoder's leading text axes (PC1 = played-rate, PC2 = winnability) plus
-   the 32 deterministic dims. ``shrunk_score_play`` rides along as a column but
+   the 32 deterministic dims. ``shrunk_play_score`` rides along as a column but
    is the encoder's *training label* and therefore not an independent grader.
    Headline: does gen-4 sit closer to or further from the human order than
    gen-1? Then the gen4-minus-gen1 shift is cut by card category, because the
@@ -98,8 +98,8 @@ HUMAN_SOURCE = "human_draft_rank"
 SCORER_SOURCE = "scorer_v_swap"
 PC1_SOURCE = "text_pc1"
 PC2_SOURCE = "text_pc2"
-SCORE_PLAY_SOURCE = "shrunk_score_play (NOT independent)"
-SOURCES = (HUMAN_SOURCE, SCORER_SOURCE, PC1_SOURCE, PC2_SOURCE, SCORE_PLAY_SOURCE)
+PLAY_SCORE_SOURCE = "shrunk_play_score (NOT independent)"
+SOURCES = (HUMAN_SOURCE, SCORER_SOURCE, PC1_SOURCE, PC2_SOURCE, PLAY_SCORE_SOURCE)
 # The model every other one is compared with in the headline and the category shift.
 REFERENCE = "gen1"
 # Seeds the paired bootstrap of the headline.
@@ -216,7 +216,7 @@ def card_meta(args, cards, table: CardTable, colour_of: ColourResolver) -> dict[
     locator = ConvertedCardLocator(args.cards_path)
     hints = read_forge_hints(args.forge_hints)
     v_swap = card_column(args.card_values, "v_swap")
-    score_play = card_column(args.card_values, "shrunk_score_play")
+    play_score = card_column(args.card_values, "shrunk_play_score")
     pca = np.load(args.text_pca)
     pc_mean, pc_comp = pca["mean"], pca["components"]
 
@@ -237,7 +237,7 @@ def card_meta(args, cards, table: CardTable, colour_of: ColourResolver) -> dict[
             "human_value": h.get("human_value"),
             "ai_remove_deck": h.get("ai_remove_deck"),
             "v_swap": v_swap.get(name),
-            "shrunk_score_play": score_play.get(name),
+            "shrunk_play_score": play_score.get(name),
             "pc1": pcs[0], "pc2": pcs[1], "det": det,
         }
     return meta
@@ -252,7 +252,7 @@ def _values_row(name: str, m: dict, scalars: Scalars) -> list:
         name, scalars.appear[name], "".join(m["colours"]) or "C", m["category"],
         _cell(m["human_value"], ".6f"),
         "" if m["ai_remove_deck"] is None else m["ai_remove_deck"],
-        _cell(m["v_swap"], ".6f"), _cell(m["shrunk_score_play"], ".6f"),
+        _cell(m["v_swap"], ".6f"), _cell(m["shrunk_play_score"], ".6f"),
         _cell(m["pc1"], ".4f"), _cell(m["pc2"], ".4f"),
     ] + [f"{scalars.scalar[g][name]:.6f}" for g in scalars.gens]
 
@@ -260,7 +260,7 @@ def _values_row(name: str, m: dict, scalars: Scalars) -> list:
 def write_values_csv(out_dir: Path, scalars: Scalars, meta: dict[str, dict]) -> None:
     columns = (["card", "n_boosters", "colours", "category",
                 "human_value_neg_draft_rank", "ai_remove_deck", "v_swap",
-                "shrunk_score_play_NOT_INDEPENDENT", "text_pc1", "text_pc2"]
+                "shrunk_play_score_NOT_INDEPENDENT", "text_pc1", "text_pc2"]
                + [f"p1p1_{g}" for g in scalars.gens])
     write_csv(out_dir / VALUES,
               (dict(zip(columns, _values_row(name, meta[name], scalars)))
@@ -347,7 +347,7 @@ class Grades:
             return np.array([np.nan if meta[c][key] is None else meta[c][key]
                              for c in scalars.cards])
 
-        keys = ("human_value", "v_swap", "pc1", "pc2", "shrunk_score_play")
+        keys = ("human_value", "v_swap", "pc1", "pc2", "shrunk_play_score")
         det = np.array([meta[c]["det"] if meta[c]["det"] is not None
                         else np.full(FEATURE_COUNT, np.nan) for c in scalars.cards])
         return cls({name: col(key) for name, key in zip(SOURCES, keys)}, det,
@@ -683,7 +683,7 @@ def _meta(args, states: StateSets, scalars: Scalars, runs: Runs) -> dict:
         "part4_states": len(states.allpicks),
         "self_replay_fidelity": runs.replay,
         "checkpoints": runs.checkpoints,
-        "note": "shrunk_score_play is the encoder's own training label and "
+        "note": "shrunk_play_score is the encoder's own training label and "
                 "is NOT an independent grader; human_value = -draft_rank "
                 "(Forge .rnk, lower rank = better, sign flipped).",
     }

@@ -75,7 +75,7 @@ def curve_rows(scored: pl.Scored, n_real: Counter) -> list[dict]:
     """Per (P, T, MV) cell: the mean read over the bases and the real count."""
     return [{
         "power": p, "toughness": t, "mv": g + 1,
-        "score_play_sd": float(scored.sp[:, pi, ti, gi].mean()),
+        "play_score_sd": float(scored.sp[:, pi, ti, gi].mean()),
         "off_manifold": float(scored.off[:, pi, ti, gi].mean()),
         "n_real": n_real.get((p, t, g + 1), 0),
     } for (pi, p), (ti, t), (gi, g)
@@ -99,7 +99,7 @@ def run(args: argparse.Namespace) -> None:
     df = pd.DataFrame(curve_rows(scored, n_real))
     df.to_csv(paths.out_dir / "c12_on_curve.csv", index=False)
 
-    best = (df.loc[df.groupby(["power", "toughness"])["score_play_sd"].idxmax()]
+    best = (df.loc[df.groupby(["power", "toughness"])["play_score_sd"].idxmax()]
             .pivot(index="power", columns="toughness", values="mv"))
     print("best MV by statline (rows P, cols T):", flush=True)
     print(best.to_string(), flush=True)

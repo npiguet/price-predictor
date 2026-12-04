@@ -3,7 +3,7 @@
 Every battery holds a card's text fixed and rewrites only a cost, so the
 predicted change is the encoder's price for the mana itself. All edits are
 within-line token substitutions (the clean, mean-zero null family from R1c);
-readouts are the fidelity probes' ``score_play`` (winnability) and
+readouts are the fidelity probes' ``play_score`` (winnability) and
 ``played_rate`` (the castability/agency head), both in label-SD units.
 
 (i)   Mana-cost sweep: rewrite the generic component of the mana cost to
@@ -86,7 +86,7 @@ def set_act_cost(stripped: str, line_i: int, cost: str, effect: str) -> str:
 def curve_rows(cls: str, ks, S: pl.Scored) -> list[dict]:
     return [{
         "class": cls, "k": k, "n": S.sp.shape[0],
-        "score_play_sd": float(S.sp[:, i].mean()), **head_ci(S.sp[:, i], "sp_ci_lo", "sp_ci_hi"),
+        "play_score_sd": float(S.sp[:, i].mean()), **head_ci(S.sp[:, i], "sp_ci_lo", "sp_ci_hi"),
         "played_rate_sd": float(S.pr[:, i].mean()), **head_ci(S.pr[:, i], "pr_ci_lo", "pr_ci_hi"),
         "off_manifold": float(S.off[:, i].mean()),
     } for i, k in enumerate(ks)]
@@ -109,7 +109,7 @@ def delta_rows(cls: str, ks, S: pl.Scored, g_real: np.ndarray) -> list[dict]:
         dp = S.pr[r, col_t] - S.pr[r, col_0]
         rows.append({
             "class": cls, "delta_mana": dlt, "n": int(ok.sum()),
-            "d_score_play_sd": float(ds.mean()), **head_ci(ds, "ds_ci_lo", "ds_ci_hi"),
+            "d_play_score_sd": float(ds.mean()), **head_ci(ds, "ds_ci_lo", "ds_ci_hi"),
             "d_played_rate_sd": float(dp.mean()), **head_ci(dp, "dp_ci_lo", "dp_ci_hi"),
         })
     return rows
@@ -137,7 +137,7 @@ def family_slope(sub: pd.DataFrame, group_cols: list[str]) -> list[dict]:
 
     x = wdemean("mv")[:, None]
     rows = []
-    for head, col in (("score_play", "sp"), ("played_rate", "pr")):
+    for head, col in (("play_score", "sp"), ("played_rate", "pr")):
         fit = wls(x, wdemean(col), sub["w"].to_numpy())
         rows.append({
             "head": head, "n_families": int(g.ngroups), "n_cards": len(sub),
@@ -262,7 +262,7 @@ def _tap_contrasts(paths: pl.EncoderPaths, C: cc.CardCorpus, acts: ActivatedAbil
     for label, mask, arms in specs:
         idx = _sample(mask, Pick(400, "tap", label), rng)
         S = pl.score_texts(paths, acts.texts(C.text, idx, arms)).reshape(len(idx), 2)
-        for head, M in (("score_play", S.sp), ("played_rate", S.pr)):
+        for head, M in (("play_score", S.sp), ("played_rate", S.pr)):
             tap_rows.append(pl.contrast_row(
                 pl.ArmDelta(M[:, 1] - M[:, 0], off=S.off),
                 lead={"contrast": label, "head": head}))
@@ -280,9 +280,9 @@ def _label_families(paths: pl.EncoderPaths, j: pd.DataFrame, C: cc.CardCorpus) -
         "is_crea": C.is_creature,
         "generic": [p[0] if p else np.nan for p in parsed],
         "pips": [p[1] if p else None for p in parsed],
-        "sp": j["shrunk_score_play"].to_numpy(float) / pl.SD["score_play"],
+        "sp": j["shrunk_play_score"].to_numpy(float) / pl.SD["play_score"],
         "pr": j["shrunk_played_rate"].to_numpy(float) / pl.SD["played_rate"],
-        "w": j["w_score_play"].to_numpy(float),
+        "w": j["w_play_score"].to_numpy(float),
     })
     fam = fam[np.isfinite(fam["mv"]) & np.isfinite(fam["sp"]) & (fam["w"] > 0)].copy()
     fam_rows = []

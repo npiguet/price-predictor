@@ -24,11 +24,18 @@ from typing import Any
 import torch
 
 from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
-from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
+from sealed.domain.encoder_model import (
+    LABEL_HEAD_NAMES,
+    SealedEncoderConfig,
+    SealedEncoderModel,
+)
 
 _ENCODER_PREFIXES: tuple[str, ...] = ("token_encoder.", "card_encoder.")
-#: The training-only heads, kept in a Phase B scorer checkpoint's encoder.
-_HEAD_PREFIXES: tuple[str, ...] = ("label_heads.", "mlm_head.")
+#: The training-only heads, kept in a Phase B scorer checkpoint's encoder:
+#: each label head by its name, and the MLM head.
+_HEAD_PREFIXES: tuple[str, ...] = (
+    *(f"label_heads.{name}." for name in LABEL_HEAD_NAMES), "mlm_head.",
+)
 _LATEST_FILENAME: str = "latest.pt"
 
 
@@ -70,11 +77,11 @@ def require_sealed_encoder_entries(
     encoder_config: dict[str, Any], encoder_state: dict[str, Any], path: Path,
 ) -> None:
     """Raise :class:`MissingCheckpointEntry` naming every part of the sealed
-    encoder (``token_encoder.*``, ``card_encoder.*``, ``label_heads.*``,
-    ``mlm_head.*``) that the Phase B scorer checkpoint at ``path`` holds no
-    weights for, so an encoder saved under other names is refused rather
-    than loaded in part. A price encoder, told apart by its config having no
-    ``n_pool_queries``, is not checked."""
+    encoder (``token_encoder.*``, ``card_encoder.*``, each of the five
+    ``label_heads.<name>.*``, ``mlm_head.*``) that the Phase B scorer
+    checkpoint at ``path`` holds no weights for, so an encoder saved under
+    other names is refused rather than loaded in part. A price encoder, told
+    apart by its config having no ``n_pool_queries``, is not checked."""
     if "n_pool_queries" not in encoder_config:
         return
     missing = [

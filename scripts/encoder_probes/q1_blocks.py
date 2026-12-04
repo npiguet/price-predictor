@@ -26,7 +26,7 @@ from _lib.stats import covariance_eigenvalues, participation_ratio  # noqa: E402
 
 N_BLOCKS = 8
 BLOCK = pl.POOLED_VECTOR_DIM // N_BLOCKS  # 64
-LABEL_TARGETS = ("score_play", "played_rate", "cast_lift", "color_lift_U")
+LABEL_TARGETS = ("play_score", "played_rate", "cast_lift", "color_lift_U")
 FEATURE_TARGETS = ("mv", "power", "toughness", "pips_total", "is_creature")
 
 

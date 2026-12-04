@@ -5,7 +5,7 @@ Two measurements, one associational and one causal, written to
 
 Associational: regress the T2 swap-in card values (``t2_card_values.csv``) on
 the label axes jointly — standardized coefficients and unique R² per axis.
-Winnability is the mean of ``score_play`` and ``score_draw``; their Pearson
+Winnability is the mean of ``play_score`` and ``draw_score``; their Pearson
 correlation over the regressed cards is reported as ``play_draw_r``.
 
 Causal: for each label axis, the step is the average text-space displacement
@@ -37,7 +37,7 @@ from scorer_probes import probe_lib as pl
 
 N_DECKS = 300
 OUT_NAME = "t5c_results.json"
-LABELS = ["shrunk_score_play", "shrunk_score_draw", "shrunk_played_rate", "shrunk_cast_lift"]
+LABELS = ["shrunk_play_score", "shrunk_draw_score", "shrunk_played_rate", "shrunk_cast_lift"]
 RIDGE_LAMBDA = 10.0
 DECK_CHUNK = 50          # decks whose perturbed copies are scored in one call
 SIGNS = (+1.0, -1.0)     # the two sides of the central difference
@@ -47,21 +47,21 @@ def zscore(v: np.ndarray) -> np.ndarray:
     return (v - v.mean(0)) / v.std(0)
 
 
-def winnability(score_play, score_draw):
+def winnability(play_score, draw_score):
     """The winnability axis: the mean of the play and draw win-rate labels."""
-    return (score_play + score_draw) / 2
+    return (play_score + draw_score) / 2
 
 
 def play_draw_r(cards: pd.DataFrame) -> float:
     """Pearson r of the play and draw win-rate labels over ``cards``: how much
     averaging them into winnability loses."""
-    return pearson(cards.shrunk_score_play.values, cards.shrunk_score_draw.values)
+    return pearson(cards.shrunk_play_score.values, cards.shrunk_draw_score.values)
 
 
 def assoc_regression(card_values: Path):
     df = pd.read_csv(card_values)
     d = df.dropna(subset=LABELS + ["v_swap"]).copy()
-    d["winnability"] = winnability(d.shrunk_score_play, d.shrunk_score_draw)
+    d["winnability"] = winnability(d.shrunk_play_score, d.shrunk_draw_score)
     names = ["winnability", "shrunk_played_rate", "shrunk_cast_lift"]
     Xs = zscore(d[names].values)
     y = (d.v_swap.values - d.v_swap.mean()) / d.v_swap.std()

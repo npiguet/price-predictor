@@ -9,10 +9,11 @@ import numpy as np
 import pandas as pd
 
 from l_analyze_parts.report import FLOAT_NOISE, Corpus, Report
+from price_predictor.application.ridge_probes import require_label_columns
 
 COUNTERS = ["wins_when_played", "wins_when_in_deck", "losses_when_played",
             "losses_when_in_deck"]
-RATES = [("score_play", "raw_score_play"), ("score_draw", "raw_score_draw"),
+RATES = [("play_score", "raw_play_score"), ("draw_score", "raw_draw_score"),
          ("played_rate", "raw_played_rate"), ("cast_lift", "raw_cast_lift")]
 RATE_ATOL = 6e-6
 
@@ -57,6 +58,7 @@ def verification(rep: Report, corpus: Corpus, win_rates: Path) -> None:
     rep.say("## 0. Verification")
     rep.say()
     snap = pd.read_csv(win_rates, sep=";", dtype={"card_name": str})
+    require_label_columns(list(snap.columns), win_rates)
     mm = corpus.med.merge(snap, on="card_name", suffixes=("", "_s"))
     rows, every = snapshot_rows(mm)
     rep.table(rows, ["quantity", "exact-match fraction vs snapshot", "max abs diff"])

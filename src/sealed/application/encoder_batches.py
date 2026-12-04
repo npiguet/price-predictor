@@ -13,7 +13,7 @@ from torch.utils.data import Dataset, Sampler
 
 from price_predictor.domain.tokenizer import MtgTokenizer
 from sealed.application.encoder_heads import N_HEADS, _label_value, _per_head_weight
-from sealed.application.encoder_labels import CardLabelMap
+from sealed.application.encoder_labels import WinnabilityLabelMap
 from sealed.application.encoder_training_common import RANDOM_SEED
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 
@@ -59,7 +59,7 @@ class _WinnabilityDataset(Dataset):
 
     Each item is ``(input_ids[L], labels[9], weights[9], head_mask[9])``,
     assembled once in ``__init__`` from the pre-tokenized corpus and the
-    per-card label map — ``__getitem__`` is a pure index (no disk I/O, no
+    winnability-label map — ``__getitem__`` is a pure index (no disk I/O, no
     re-tokenization per epoch). ``input_ids`` is unpadded;
     :func:`_pad_collate` pads each batch to its own max length.
     ``labels`` carries the shrunk value at each head position (0.0 at
@@ -71,7 +71,7 @@ class _WinnabilityDataset(Dataset):
     def __init__(
         self,
         card_names: Sequence[str],
-        labels: CardLabelMap,
+        labels: WinnabilityLabelMap,
         tokenized_by_name: dict[str, list[int]],
         shrinkage_k: float,
     ) -> None:

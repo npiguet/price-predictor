@@ -25,7 +25,7 @@ Part 2 — does gen-4 pick *better* on foreign states?
     produced, are those the ``forge-full`` and ``gen1`` seats faced (``FOREIGN``,
     listed in the output's meta); gen-4's own states are graded beside them.
     Two independent card-value graders:
-      (a) ``shrunk_score_play`` from the sealed win-rate labels. This is the
+      (a) ``shrunk_play_score`` from the sealed win-rate labels. This is the
           encoder's own training target and the scorer's card values track it at
           Spearman 0.68, so agreement with it is partly circular.
       (b) Forge's bundled human draft rank (``draft_rank`` in the
@@ -72,7 +72,7 @@ from _lib.jsonio import write_json
 from _lib.markdown import banner, num, print_table
 from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import cluster_mean_se, js_distance, kl_divergence, softmax, spearman
-from draft_corpus_common import score_play
+from draft_corpus_common import play_score
 from draft_probes import probe_lib as dpl
 from draft_probes.probe_lib import (
     CardTable,
@@ -91,7 +91,7 @@ OUTPUT = "d3_exchange.json"
 EARLY_LAST_PICK = 8
 # The slices part 1 reports, in column order.
 SLICES = ("all", "pack1", "pack2", "pack3", "early(<=8)", "late(>=9)")
-GRADERS = ("shrunk_score_play", "-draft_rank")
+GRADERS = ("shrunk_play_score", "-draft_rank")
 # The leverage metrics whose trend across the pick index the report prints.
 TREND_KEYS = ("kl_gen1_gen4", "kl_gen3_gen4", "disagree_gen1_gen4", "disagree_over_baseline")
 
@@ -101,11 +101,11 @@ def _kl(p: np.ndarray, q: np.ndarray) -> float:
 
 
 def load_win_rate_grader(path: Path) -> dict[str, float]:
-    """name -> shrunk_score_play, dropping blank cells (no signal)."""
+    """name -> shrunk_play_score, dropping blank cells (no signal)."""
     if not path.exists():
         print(f"WARNING: missing {path}")
         return {}
-    return score_play(path)
+    return play_score(path)
 
 
 def load_rank_grader(path: Path) -> dict[str, float]:
@@ -455,7 +455,7 @@ def run(args: argparse.Namespace) -> None:
         "limit_drafts": args.limit_drafts,
         "checkpoints": {n: str(p) for n, p in policies.items()},
         "n_states": {s: len(buckets[s]) for s in SOURCES},
-        "n_win_rate_cards": len(graders["shrunk_score_play"]),
+        "n_win_rate_cards": len(graders["shrunk_play_score"]),
         "n_rank_cards": len(graders["-draft_rank"]),
         "foreign_sources": FOREIGN,
     }

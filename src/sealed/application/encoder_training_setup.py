@@ -20,7 +20,7 @@ from sealed.application.encoder_batches import (
     _tokenize_corpus,
     _WinnabilityDataset,
 )
-from sealed.application.encoder_labels import CardLabelMap
+from sealed.application.encoder_labels import WinnabilityLabelMap
 from sealed.application.encoder_mlm import MlmMaskSpec, _resolve_special_token_ids
 from sealed.application.encoder_split import CardSplit
 from sealed.application.encoder_training_common import _log
@@ -51,7 +51,7 @@ class _TrainingSetup:
 
 def _build_training_setup(
     config: TrainEncoderConfig,
-    labels: CardLabelMap,
+    labels: WinnabilityLabelMap,
     split: CardSplit,
     locator: ConvertedCardLocator,
 ) -> _TrainingSetup:

@@ -9,7 +9,7 @@ import pandas as pd
 from _lib.stats import weighted_mean as wmean
 from _lib.stats import wls
 
-from l_analyze_parts.report import SD_SCORE_PLAY, Corpus, K, Report, f3, f3u
+from l_analyze_parts.report import SD_PLAY_SCORE, Corpus, K, Report, f3, f3u
 
 MIN_BUCKET_N = 30  # a card's observations in a bucket, for that bucket's fit
 GRADIENTS = (("MV", "mv"), ("total coloured pips", "pips_total"))
@@ -123,8 +123,8 @@ def game_length(rep: Report, corpus: Corpus) -> None:
         gradient_table(rep, corpus, xname, xcol)
     mvslope = wls(np.column_stack([np.ones(len(C)), C.mv]), C.score_overall, C.wt).beta[1]
     rep.say(f"For scale: 1 MV point at the unstratified slope is "
-            f"{abs(mvslope) / SD_SCORE_PLAY:.2f}σ of score_play SD; "
-            f"MV 0→8 spans {abs(mvslope) * 8 / SD_SCORE_PLAY:.2f}σ.")
+            f"{abs(mvslope) / SD_PLAY_SCORE:.2f}σ of play_score SD; "
+            f"MV 0→8 spans {abs(mvslope) * 8 / SD_PLAY_SCORE:.2f}σ.")
     rep.say()
     for st in strata(corpus.meta):
         bucket_profile(rep, C, st)

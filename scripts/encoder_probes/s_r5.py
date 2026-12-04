@@ -56,7 +56,7 @@ def ridge_and_gbm(fr: S.ProbeFrame, lab: pl.Label) -> RidgeVsGbm:
 
 def ridge_vs_gbm(fr: S.ProbeFrame) -> dict:
     """(a) the ridge ceiling of each colour head against a nonlinear upper
-    bound, and the same GBM on score_play and played_rate for reference."""
+    bound, and the same GBM on play_score and played_rate for reference."""
     rows = []
     for c, lab in zip(S.COLORS, colour_labels(fr)):
         f = ridge_and_gbm(fr, lab)
@@ -64,7 +64,7 @@ def ridge_vs_gbm(fr: S.ProbeFrame) -> dict:
                      f"{f.ridge:.4f}", f"{f.gbm:.4f}", f"{f.gbm - f.ridge:+.4f}",
                      f.gbm_iterations])
     ref = []
-    for head in ("score_play", "played_rate"):
+    for head in ("play_score", "played_rate"):
         f = ridge_and_gbm(fr, fr.label(head))
         ref.append([head, f"{f.ridge:.4f}", f"{f.gbm:.4f}"])
     return {"a_ridge_vs_gbm": rows, "a_reference_heads": ref}
@@ -84,8 +84,8 @@ def off_diagonal(fr: S.ProbeFrame, cards: ColourCards, lab, prd) -> dict:
     rows = []
     for tag, y in (("predicted mean off-colour lift", mean_off_pred),
                    ("label mean off-colour lift", mean_off_lab)):
-        for xname, x in (("pred score_play", np.asarray(fr.pred_h["score_play"], float)),
-                         ("label score_play", fr.label("score_play").y),
+        for xname, x in (("pred play_score", np.asarray(fr.pred_h["play_score"], float)),
+                         ("label play_score", fr.label("play_score").y),
                          ("pred played_rate", np.asarray(fr.pred_h["played_rate"], float)),
                          ("label played_rate", fr.label("played_rate").y),
                          ("total pips", pips),

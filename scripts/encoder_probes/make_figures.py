@@ -21,7 +21,7 @@ from _lib.jsonio import read_json  # noqa: E402
 from _lib.style import BLUE, GRAY, ORANGE, RED, figure_saver, plt, use_probe_style  # noqa: E402
 
 PREFIX = "2026-08-28-encoder"
-LABEL_SD = pl.SD["score_play"]
+LABEL_SD = pl.SD["play_score"]
 
 
 def fig_channels(probes: Path, save: Callable) -> None:
@@ -58,7 +58,7 @@ def fig_channels(probes: Path, save: Callable) -> None:
             label="net label premium")
     ax.axvline(0, color=GRAY, lw=0.8)
     ax.set_yticks(y, [feats[i] for i in order])
-    ax.set_xlabel("contribution to the score_play premium (label SD)")
+    ax.set_xlabel("contribution to the play_score premium (label SD)")
     ax.set_title("The same premium comes from different places:\n"
                  "removal is builder taste, tricks and expensive cards are cast-gap")
     ax.legend(frameon=False, fontsize=9, loc="upper left")
@@ -66,10 +66,10 @@ def fig_channels(probes: Path, save: Callable) -> None:
 
 
 def fig_memorization(probes: Path, save: Callable) -> None:
-    r2 = read_json(probes / "r2ab_summary.json")["score_play"]
+    r2 = read_json(probes / "r2ab_summary.json")["play_score"]
     agg = pd.read_csv(probes / "r1a_shuffle_r2_agg.csv")
     lines_destroyed = float(agg.loc[(agg["condition"] == "line_order")
-                                    & (agg["head"] == "score_play"), "train_r2"].iloc[0])
+                                    & (agg["head"] == "play_score"), "train_r2"].iloc[0])
     bars = [
         ("cards in the training set", r2["honest_r2_train"]),
         ("training-set cards,\nline order destroyed", lines_destroyed),
@@ -101,7 +101,7 @@ def fig_shuffle(probes: Path, save: Callable) -> None:
     fig, ax = plt.subplots(figsize=(6.6, 3.2))
     for off, (head, color, lab) in zip(
             (0.19, -0.19),
-            (("score_play", BLUE, "winnability (score_play)"),
+            (("play_score", BLUE, "winnability (play_score)"),
              ("played_rate", ORANGE, "cast frequency (played_rate)"))):
         v = surv.loc[head, conds].to_numpy() * 100
         ax.barh(y + off, v, height=0.34, color=color, label=lab,
@@ -179,7 +179,7 @@ def fig_spells(probes: Path, save: Callable) -> None:
                 fmt="none", ecolor="black", elinewidth=1.0, capsize=0, alpha=0.6)
     ax.axvline(0, color=GRAY, lw=0.8)
     ax.set_yticks(y, [short(e) for e in df["effect"]])
-    ax.set_xlabel("predicted score_play vs the same base spells (label SD)")
+    ax.set_xlabel("predicted play_score vs the same base spells (label SD)")
     ax.set_title("The spell-effect ladder: burn and fight on top,\n"
                  "lifegain text at the bottom")
     save(fig, "spells")
@@ -189,7 +189,7 @@ def fig_decode(probes: Path, save: Callable) -> None:
     df = pd.read_csv(probes / "q3_decodability.csv")
     r2 = df[df["kind"] == "R2"].sort_values("val_r2")
     auc = df[df["kind"] == "AUC"].sort_values("auc")
-    heads = [("score_play", 0.370), ("cast_lift", 0.469), ("played_rate", 0.608)]
+    heads = [("play_score", 0.370), ("cast_lift", 0.469), ("played_rate", 0.608)]
 
     fig, (ax1, ax2) = plt.subplots(
         1, 2, figsize=(8.6, 3.8), gridspec_kw={"width_ratios": [3, 2]})
@@ -254,10 +254,10 @@ def fig_integers(probes: Path, save: Callable) -> None:
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.6, 3.4))
     ax1.fill_between(nn["N"], nn["ci_lo"], nn["ci_hi"], color=BLUE, alpha=0.18)
-    ax1.plot(nn["N"], nn["score_play_sd"], "-o", color=BLUE, ms=5)
+    ax1.plot(nn["N"], nn["play_score_sd"], "-o", color=BLUE, ms=5)
     ax1.axhline(0, color=GRAY, lw=0.8)
     ax1.set_xlabel("edited statline N/N on a fixed body")
-    ax1.set_ylabel("predicted score_play Δ (label SD)")
+    ax1.set_ylabel("predicted play_score Δ (label SD)")
     ax1.set_title("statline sweep: a 12/12 scores like a 0/0",
                   fontsize=10, color="#333333", pad=10)
 
@@ -284,7 +284,7 @@ def fig_cost(probes: Path, save: Callable) -> None:
         w = sub["n"].to_numpy(float)
         act.append({
             "delta_mana": d,
-            "d_score_play_sd": np.average(sub["d_score_play_sd"], weights=w),
+            "d_play_score_sd": np.average(sub["d_play_score_sd"], weights=w),
             "d_played_rate_sd": np.average(sub["d_played_rate_sd"], weights=w),
         })
     act = pd.DataFrame(act)
@@ -297,7 +297,7 @@ def fig_cost(probes: Path, save: Callable) -> None:
     ]
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.2, 3.6), sharex=True)
     for ax, col, sub_title in (
-            (ax1, "d_score_play_sd",
+            (ax1, "d_play_score_sd",
              "winnability: creatures read worse, spells read better"),
             (ax2, "d_played_rate_sd",
              "played rate: the card's cost matters, the ability's does not")):
@@ -323,7 +323,7 @@ def fig_pip_ladder(probes: Path, save: Callable) -> None:
                ("noncreature spell", RED), ("other permanent", GRAY)]
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.2, 3.6), sharex=True)
     for ax, col, sub_title in (
-            (ax1, "d_score_play_sd",
+            (ax1, "d_play_score_sd",
              "winnability: creatures' gain stops, spells' keeps climbing"),
             (ax2, "d_played_rate_sd",
              "played rate: falls with every pip, fastest for creatures")):

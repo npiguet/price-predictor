@@ -18,7 +18,7 @@ Colour share is chosen, not assigned: a seat that ends up in red may be a seat
 that was cut off and drafted a weak pool. The deck's own card quality is
 therefore entered as a control, using two yardsticks that were built without
 reference to each other — the win-rate label the encoder trains on
-(``shrunk_score_play``) and the scorer's own causal swap value (``v_swap``),
+(``shrunk_play_score``) and the scorer's own causal swap value (``v_swap``),
 both columns of ``--card-values`` (``t2_card_values.csv``). A colour premium
 that survives both is the scorer pricing the colour rather than the cards.
 
@@ -129,7 +129,7 @@ class DeckGraders:
 
     @classmethod
     def read(cls, cards_path: Path, card_values: Path) -> DeckGraders:
-        return cls(ColourResolver(cards_path), card_column(card_values, "shrunk_score_play"),
+        return cls(ColourResolver(cards_path), card_column(card_values, "shrunk_play_score"),
                    card_column(card_values, "v_swap"))
 
     def score(self, seat: Seat) -> ScoredSeat | None:

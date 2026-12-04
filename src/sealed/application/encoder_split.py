@@ -1,5 +1,5 @@
 """The card-disjoint training/validation split of ``train-encoder``,
-stratified by ``score_play`` quartile (FR-018).
+stratified by ``play_score`` quartile (FR-018).
 """
 
 from __future__ import annotations
@@ -8,27 +8,27 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from sealed.application.encoder_labels import CardLabelMap, CardLabels
+from sealed.application.encoder_labels import WinnabilityLabelMap, WinnabilityLabels
 from sealed.application.encoder_training_common import RANDOM_SEED, VALIDATION_FRACTION
 from sealed.domain.encoder_model import COLOR_ORDER
 
 # ── Training/validation split (FR-018, Decision D-4) ──────────────────────────────
 
 
-def _stratification_value(lbl: CardLabels) -> float | None:
+def _stratification_value(lbl: WinnabilityLabels) -> float | None:
     """Return the FR-018 fallback-chain stratification value for a card.
 
-    Order: ``score_play`` → ``score_draw`` → ``cast_lift`` →
+    Order: ``play_score`` → ``draw_score`` → ``cast_lift`` →
     ``color_lift_W`` → ``color_lift_U`` → ``color_lift_B`` →
     ``color_lift_R`` → ``color_lift_G``. Returns ``None`` when every
     signed cell is empty (the card is bound for the catch-all stratum).
     ``played_rate`` is not in the chain: its shrunk value is never empty,
     so with it no card would reach the catch-all stratum.
     """
-    if lbl.shrunk_score_play is not None:
-        return lbl.shrunk_score_play
-    if lbl.shrunk_score_draw is not None:
-        return lbl.shrunk_score_draw
+    if lbl.shrunk_play_score is not None:
+        return lbl.shrunk_play_score
+    if lbl.shrunk_draw_score is not None:
+        return lbl.shrunk_draw_score
     if lbl.shrunk_cast_lift is not None:
         return lbl.shrunk_cast_lift
     for color in COLOR_ORDER:
@@ -49,7 +49,7 @@ class CardSplit:
 @dataclass(frozen=True)
 class _Strata:
     """The labelled card names, sorted, and each one's stratum id: its
-    ``score_play`` quartile bin, or -1 for the catch-all stratum.
+    ``play_score`` quartile bin, or -1 for the catch-all stratum.
     """
 
     names: list[str]
@@ -63,12 +63,12 @@ class _Strata:
         return sorted(set(int(b) for b in self.bins.tolist()))
 
 
-def _stratify(labels: CardLabelMap) -> _Strata:
+def _stratify(labels: WinnabilityLabelMap) -> _Strata:
     """Bin the cards by quartile of their FR-018 stratification value."""
     names = sorted(labels.keys())
     # Use NaN as the sentinel for "card has no signed-cell signal" — a
-    # plain ``or`` on the FR-018 fallback value misroutes 0.0 (neutral
-    # signed score) into the catch-all stratum.
+    # plain ``or`` on the FR-018 fallback value misroutes 0.0 (a neutral
+    # score) into the catch-all stratum.
     strat_raw: list[float] = []
     for n in names:
         v = _stratification_value(labels[n])
@@ -125,12 +125,12 @@ def _take_validation_quota(
 
 
 def _split_cards(
-    labels: CardLabelMap,
+    labels: WinnabilityLabelMap,
     validation_fraction: float = VALIDATION_FRACTION,
     seed: int = RANDOM_SEED,
 ) -> tuple[list[str], list[str]]:
-    """Card-level disjoint split, stratified by ``score_play`` quartile
-    with the FR-018 fallback chain for cards whose ``score_play`` cell
+    """Card-level disjoint split, stratified by ``play_score`` quartile
+    with the FR-018 fallback chain for cards whose ``play_score`` cell
     is empty. Cards with no non-empty signed-head cell go into a single
     catch-all stratum.
     """

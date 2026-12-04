@@ -33,7 +33,7 @@ from _lib.stats import wls
 
 K = 10
 BOW_CACHE_NAME = "s_r17c_bow_neighbours.npy"
-HEADS = ("score_play", "played_rate")
+HEADS = ("play_score", "played_rate")
 # The thin- and the well-observed strata's n_in_deck bounds, and the fewest rows a
 # controlled regression is fitted on.
 THIN_N_IN_DECK = 200

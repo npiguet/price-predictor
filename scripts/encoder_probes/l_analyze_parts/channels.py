@@ -11,7 +11,7 @@ import pandas as pd
 from _lib.stats import weighted_mean as wmean
 
 from l_analyze_parts.effects import FEATURES, channel_effects
-from l_analyze_parts.report import CH, MIN_N, SD_SCORE_PLAY, Corpus, K, Report, f3
+from l_analyze_parts.report import CH, MIN_N, SD_PLAY_SCORE, Corpus, K, Report, f3
 
 TERMS = ("w_term", "m_term", "d_term")
 MIRROR_CHANNELS = ["w_fb", "m_fb", "d_fb", "score_fb"]
@@ -38,7 +38,7 @@ def feature_row(lab: str, e: dict, terms: dict, pred: float) -> list:
         f"{dm:+.4f} ({sm:.4f})",
         f"{dd:+.4f} ({sd:.4f})",
         f"{ds:+.4f} ({ss:.4f})",
-        f"{ds / SD_SCORE_PLAY:+.2f}σ",
+        f"{ds / SD_PLAY_SCORE:+.2f}σ",
         f"{terms['w_term']:+.4f}",
         f"{terms['m_term']:+.4f}",
         f"{terms['d_term']:+.4f}",
@@ -96,7 +96,7 @@ def say_unadjusted(rep: Report, effects: dict) -> None:
         e = effects[lab]
         rows.append([lab, f3(e["w_raw"]), f3(e["m_raw"]), f3(e["d_raw"]),
                      f3(e["score_overall_raw"]),
-                     f"{e['score_overall_raw'] / SD_SCORE_PLAY:+.2f}σ"])
+                     f"{e['score_overall_raw'] / SD_PLAY_SCORE:+.2f}σ"])
     rep.table(rows, ["feature", "Δw raw", "Δm raw", "Δd raw", "Δscore raw", "σ"])
 
 

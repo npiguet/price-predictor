@@ -20,7 +20,7 @@ power, it has simply stopped weighing colour.
 Two quality scales, because neither alone is conclusive:
 
 ``--quality winrates`` (default, preferred)
-    ``shrunk_score_play`` from a sealed ``cards-win-rates.txt``. Derived from
+    ``shrunk_play_score`` from a sealed ``cards-win-rates.txt``. Derived from
     real game outcomes, so it is independent of any agent's pick behaviour.
 
 ``--quality pickrate``
@@ -63,13 +63,13 @@ from draft_corpus_common import (
     add_corpus_arguments,
     add_winrates_arguments,
     agents_from,
+    play_score,
     read_records,
-    score_play,
     seat_decisions,
     top_two_colours,
 )
 
-QUALITY_COLUMN = "shrunk_score_play"
+QUALITY_COLUMN = "shrunk_play_score"
 
 
 def _count_corpus(path: Path, references: tuple[str, ...], seen: Counter,
@@ -186,7 +186,7 @@ def _quality_scale(args: argparse.Namespace, corpora: list[Corpus]) -> dict[str,
     """The card -> quality map the chosen ``--quality`` names, announced on stdout."""
     if args.quality == "winrates":
         _require_winrates(args.winrates)
-        quality = score_play(args.winrates)
+        quality = play_score(args.winrates)
         values = sorted(quality.values())
         print(
             f"quality: {QUALITY_COLUMN} for {len(quality)} cards "

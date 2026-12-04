@@ -16,7 +16,7 @@ from sealed.domain import card_embedding_layout as layout
 TRUNC_SIZES = [5, 10, 15, 20]
 PERCENTILES = [1, 5, 25, 50, 75, 95, 99]
 DECK_SLOTS = 23            # nonbasic cards of a degenerate deck (40 cards, 17 basics)
-BOMB_PERCENTILE = 90       # bombs: the top decile of shrunk_score_play
+BOMB_PERCENTILE = 90       # bombs: the top decile of shrunk_play_score
 N_BOMBS = 3
 FIRST_BOMB = "Shivan Dragon"
 
@@ -30,8 +30,8 @@ def bombs(ctx: Ctx) -> tuple[list[str], float]:
     """``N_BOMBS`` embeddable cards, ``FIRST_BOMB`` then the top decile by
     in-deck wins, and the decile's threshold."""
     wr = ctx.labels
-    scored = [(n, r["shrunk_score_play"]) for n, r in wr.items()
-              if r.get("shrunk_score_play") is not None]
+    scored = [(n, r["shrunk_play_score"]) for n, r in wr.items()
+              if r.get("shrunk_play_score") is not None]
     thresh = float(np.percentile([v for _, v in scored], BOMB_PERCENTILE))
     top = sorted((n for n, v in scored if v >= thresh),
                  key=lambda n: -(wr[n].get("wins_when_in_deck") or 0.0))
@@ -107,7 +107,7 @@ def print_families(pool: LandPool, bomb_names: list[str], thresh: float,
           f"{pool.n_sample_cards} distinct cards of the deck sample"
           f"{' (sampled WITH replacement: pool < 23)' if pool.with_replacement else ''}; "
           f"bombs: {', '.join(bomb_names) if bomb_names else '(none resolved)'} "
-          f"(top-decile shrunk_score_play >= {fmt(thresh, 4)})")
+          f"(top-decile shrunk_play_score >= {fmt(thresh, 4)})")
     print()
     print_table(["family", "n", "mean", "median", "min", "max",
                  "pct-rank of median in real band"],

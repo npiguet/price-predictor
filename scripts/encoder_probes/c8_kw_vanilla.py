@@ -36,7 +36,7 @@ from _lib.probe_run import run_probe  # noqa: E402
 from _lib.stats import wls  # noqa: E402
 from probe_lib import effect  # noqa: E402
 
-SD = pl.SD["score_play"]
+SD = pl.SD["play_score"]
 W_BAR, M_BAR = 0.4654, 0.3169  # corpus means from l_report §a
 KW = cc.KEYWORD_FLAGS
 
@@ -54,7 +54,7 @@ def main() -> int | None:
 def run(args: argparse.Namespace) -> None:
     paths = pl.EncoderPaths.from_args(args)
     j = pl.load_frame(paths)
-    j["label_sp"] = pl.num(j, "shrunk_score_play") / SD
+    j["label_sp"] = pl.num(j, "shrunk_play_score") / SD
     med = pd.read_pickle(args.mediation_table)
     mc = med["cards"][["card_name", "w", "m", "d"]].rename(
         columns={"w": "ch_w", "m": "ch_m", "d": "ch_d"})
@@ -74,7 +74,7 @@ def run(args: argparse.Namespace) -> None:
         + [pl.flag(dfk, c).astype(float) for c in KW.values()]
         + pl.mv_controls(dfk, statline=True))
     y = dfk["label_sp"].to_numpy(float)
-    w = dfk["w_score_play"].to_numpy(float)
+    w = dfk["w_play_score"].to_numpy(float)
     ok = np.isfinite(y) & np.isfinite(X).all(axis=1) & (w > 0)
     fit = wls(X[ok], y[ok], w[ok])
     vals = dict(zip(KW, fit.beta[1:len(KW) + 1]))

@@ -29,6 +29,7 @@ from _domain.card_rules import MANA_PRODUCED  # noqa: E402
 from _lib.probe_run import add_out_dir_argument, run_probe  # noqa: E402
 from probe_vocabulary import KW_COL  # noqa: E402
 
+from price_predictor.application.ridge_probes import require_label_columns  # noqa: E402
 from price_predictor.domain.card_text import ConvertedCardText  # noqa: E402
 from price_predictor.domain.value_objects import ManaCost, mana_cost_symbols  # noqa: E402
 
@@ -248,6 +249,7 @@ def print_prevalence(df: pd.DataFrame) -> None:
 
 def run(args: argparse.Namespace) -> None:
     labels = pd.read_csv(args.win_rates, sep=";", dtype={"card_name": str})
+    require_label_columns(list(labels.columns), args.win_rates)
     rows = card_rows(labels, args.cards_path)
     miss = sum(r is None for r in rows)
     df = pd.concat([labels, feature_frame(rows, labels.index)], axis=1)

@@ -24,8 +24,8 @@ from _lib.probe_run import run_probe
 from _lib.stats import CrossFit, oof_predict, weighted_var, wls
 from sklearn.linear_model import LinearRegression
 
-HEADS = ("score_play", "played_rate")
-# The upper bound on the text-explainable share of shrunk_score_play's variance,
+HEADS = ("play_score", "played_rate")
+# The upper bound on the text-explainable share of shrunk_play_score's variance,
 # from the identical-text equivalence classes: p0_report.md's "explainable
 # (vs members)" on the record's run (r2a_memorization's docstring quotes the
 # same <=0.515; that report is not kept). s_r18 reprints it beside its curve.
@@ -86,9 +86,9 @@ def nameability_curve(fr: S.ProbeFrame, out_dir: Path) -> dict:
     pf, ph = fr.pf, fr.ph
     out["reference"] = {
         "equivalence_class_text_explainable_vs_members": EXPLAINABLE_VS_MEMBERS,
-        "honest_val_r2_score_play": ph.probes["score_play"].metrics["val_r2"],
+        "honest_val_r2_play_score": ph.probes["play_score"].metrics["val_r2"],
         "honest_val_r2_played_rate": ph.probes["played_rate"].metrics["val_r2"],
-        "fidelity_insample_r2_score_play": pf.probes["score_play"].metrics["in_sample_r2"],
+        "fidelity_insample_r2_play_score": pf.probes["play_score"].metrics["in_sample_r2"],
         "fidelity_insample_r2_played_rate": pf.probes["played_rate"].metrics["in_sample_r2"],
     }
     # variance budget: how much of the *label* variance the encoder's taste itself carries

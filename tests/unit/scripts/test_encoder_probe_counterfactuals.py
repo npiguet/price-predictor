@@ -47,7 +47,7 @@ def test_family_a_summaries_skip_a_thin_family_and_count_off_manifold_cards(enco
     n = 8
     wide = pd.DataFrame({"family": ["single"] * n + ["multi"] * 2})
     for k, v in enumerate(r1b.FAMILY_A_VARIANTS):
-        wide[f"score_play__{v}"] = rng.normal(size=len(wide)) + (k == 0)
+        wide[f"play_score__{v}"] = rng.normal(size=len(wide)) + (k == 0)
         wide[f"manifold_dist__{v}"] = 0.1
     wide.loc[1, "manifold_dist__iii_grant_spell"] = r1b.GATE + 0.01
 
@@ -70,7 +70,7 @@ def _r1c_frame(r1c, n: int) -> pd.DataFrame:
         base = rng.normal()
         for variant, shift in (("base", 0.0), ("flip", -1.0), ("null_line_order", 0.01)):
             rows.append({"family": "a", "row": i, "variant": variant,
-                         "score_play": base + shift * r1c.SD_SCORE_PLAY,
+                         "play_score": base + shift * r1c.SD_PLAY_SCORE,
                          "manifold_dist": r1c.GATE + 1 if (i, variant) == (0, "flip") else 0.0})
     return pd.DataFrame(rows)
 
@@ -106,7 +106,7 @@ def _r2c_frame(n_train: int, n_val: int) -> tuple[pd.DataFrame, pd.DataFrame]:
             row = (0 if split == "train" else 100) + k
             for edit, move in (("base", 0.0), ("swap_static", shift)):
                 rows.append({"split": split, "row": row, "edit": edit,
-                             "score_play": 0.5 + move, "played_rate": 0.3 - move})
+                             "play_score": 0.5 + move, "played_rate": 0.3 - move})
     frame = pd.DataFrame(rows)
     return frame, frame[frame["edit"] == "base"].set_index("row")
 
@@ -164,7 +164,7 @@ def test_r2a_decile_record_leaves_out_a_thin_cell(encoder_probes):
     splits = r2a.Splits(is_train, ~is_train, np.zeros(n, dtype=bool), is_train)
     n_in_deck = np.full(n, 300.0)
 
-    rec = r2a.decile_record("score_play", hf, splits,
+    rec = r2a.decile_record("play_score", hf, splits,
                             r2a.Decile(0, np.ones(n, dtype=bool), n_in_deck))
 
     assert rec["reliability"] == 0.731

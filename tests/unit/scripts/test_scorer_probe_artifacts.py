@@ -32,7 +32,7 @@ def test_quantile_bins_merge_tied_edges_and_drop_empty_bins():
 
 
 def test_label_of_falls_back_for_unlabelled_cards():
-    label = LabelOf({"a": {"shrunk_score_play": 0.2}, "b": {"shrunk_score_play": None}}, 0.05)
+    label = LabelOf({"a": {"shrunk_play_score": 0.2}, "b": {"shrunk_play_score": None}}, 0.05)
     assert (label("a"), label("b"), label("c")) == (0.2, 0.05, 0.05)
 
 
@@ -77,7 +77,7 @@ def test_the_pair_sampler_keeps_usable_pairs_and_counts_skips(tmp_path):
 def test_complete_rows_keep_known_families_with_every_number():
     full = {"n_cards": "23", "n_colors": "2", "n_creatures": "15", "avg_mv": "3",
             "primary_pip_share": "0.6", "n_nonbasic_lands": "1", "score": "1",
-            "mean_score_play": "0.1"}
+            "mean_play_score": "0.1"}
     rows = [{**full, "method": "gen5"}, {**full, "method": "forge-best", "score": "nan"},
             {**full, "method": "forge-best", "avg_mv": ""}, {**full, "method": "other"},
             {**full, "method": "forge-3sub"}]

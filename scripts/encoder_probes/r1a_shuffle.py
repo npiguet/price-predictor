@@ -146,7 +146,7 @@ def run(args: argparse.Namespace) -> None:
                 "frac_off_manifold": float((mdist > pl.MANIFOLD_GATE).mean()),
             })
         print(f"[{condition} seed={seed}] "
-              f"score_play val_r2={ps.probes['score_play'].metrics['val_r2']:.4f} "
+              f"play_score val_r2={ps.probes['play_score'].metrics['val_r2']:.4f} "
               f"played_rate val_r2={ps.probes['played_rate'].metrics['val_r2']:.4f} "
               f"cos={cos.mean():.4f}", flush=True)
 

@@ -122,7 +122,7 @@ def read_shells(paths: pl.EncoderPaths, keys: list[str]) -> tuple[pl.Scored, pd.
     texts, meta = shell_texts()
     shells = pl.score_texts(paths, texts)
     m = pd.DataFrame(meta)
-    m["score_play"] = shells.sp
+    m["play_score"] = shells.sp
     m["played_rate"] = shells.pr
     m["dist"] = shells.dist
     m["nearest"] = [keys[i] for i in shells.nearest]
@@ -140,7 +140,7 @@ class ShellPivots:
     @classmethod
     def of(cls, m: pd.DataFrame) -> ShellPivots:
         pivot = partial(m.pivot_table, index=["generic", "effect"], columns="kind")
-        return cls(pivot(values="score_play"), pivot(values="played_rate"),
+        return cls(pivot(values="play_score"), pivot(values="played_rate"),
                    pivot(values="dist"))
 
     def premium_row(self, gen: str, effect: str) -> dict:
@@ -201,7 +201,7 @@ def rock_dork_table(paths: pl.EncoderPaths, keys: list[str]) -> pd.DataFrame:
     rocks = pl.score_texts(paths, list(ROCK_SHELLS.values()))
     return pd.DataFrame({
         "shell": list(ROCK_SHELLS),
-        "score_play_sd": rocks.sp,
+        "play_score_sd": rocks.sp,
         "played_rate_sd": rocks.pr,
         "dist": rocks.dist,
         "nearest": [keys[i] for i in rocks.nearest],

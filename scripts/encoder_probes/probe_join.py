@@ -114,23 +114,23 @@ def reconstruct_split(labels: dict[str, dict]) -> tuple[set[str], set[str]]:
     The snapshot ``cards-win-rates.txt`` *is* the label map the trainer
     split (it is written immediately before the split, after the
     missing-text drop), and the split only reads the shrunk signed cells,
-    so importing the real function on reconstructed ``CardLabels`` gives
+    so importing the real function on reconstructed ``WinnabilityLabels`` gives
     the run's own partition. ``p0_build`` asserts the sizes against the
     training log.
     """
     from sealed.application.encoder_counters import CardCounters
-    from sealed.application.encoder_labels import CardLabels
+    from sealed.application.encoder_labels import WinnabilityLabels
     from sealed.application.encoder_split import _split_cards
 
     label_map = {}
     for name, rec in labels.items():
-        label_map[name] = CardLabels(
+        label_map[name] = WinnabilityLabels(
             card_name=name,
             counters=CardCounters(),
-            raw_score_play=rec["raw_score_play"],
-            shrunk_score_play=rec["shrunk_score_play"],
-            raw_score_draw=rec["raw_score_draw"],
-            shrunk_score_draw=rec["shrunk_score_draw"],
+            raw_play_score=rec["raw_play_score"],
+            shrunk_play_score=rec["shrunk_play_score"],
+            raw_draw_score=rec["raw_draw_score"],
+            shrunk_draw_score=rec["shrunk_draw_score"],
             raw_played_rate=rec["raw_played_rate"],
             shrunk_played_rate=rec["shrunk_played_rate"],
             raw_cast_lift=rec["raw_cast_lift"],

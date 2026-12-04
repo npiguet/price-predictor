@@ -4,7 +4,7 @@ One pass over ~974k game lines of
 ``cards-played-bo1-embedding.cleaned.txt`` producing, per card:
 
 * the four primary counters (wins/losses x played/in-deck) and their
-  ``@play`` (owner was the starter) slices -- exactly the spec pseudocode
+  played-first (owner was the starter) slices -- exactly the spec pseudocode
   in ``specs/2026-05-03-card-winnability-pretraining.md``;
 * the mediation triple  w = P(win | in deck),  a = P(played | win),
   b = P(played | loss),  m = (a+b)/2,  d = a - b, with the exact identity
@@ -340,7 +340,7 @@ def counter_frame(agg: Aggregate) -> pd.DataFrame:
 def add_mediation_columns(df: pd.DataFrame) -> None:
     """The derived mediation quantities, from the counters."""
     n_in, score_overall, played_rate = stratum_scores(df, ALL_GAMES)
-    n_play, score_play, _ = stratum_scores(df, PLAY_GAMES)
+    n_play, play_score, _ = stratum_scores(df, PLAY_GAMES)
     df["n_in_deck"] = n_in
     df["n_played"] = df.wins_when_played + df.losses_when_played
     with np.errstate(divide="ignore", invalid="ignore"):
@@ -352,9 +352,9 @@ def add_mediation_columns(df: pd.DataFrame) -> None:
         df["played_rate"] = played_rate
         df["score_overall"] = score_overall
         df["n_in_deck_play"] = n_play
-        df["score_play"] = score_play
+        df["play_score"] = play_score
         df["n_in_deck_draw"] = n_in - n_play
-        df["score_draw"] = draw_score(df, ALL_GAMES)
+        df["draw_score"] = draw_score(df, ALL_GAMES)
         pp = df.wins_when_played / df.n_played
         pd_ = (df.wins_when_in_deck - df.wins_when_played) / (n_in - df.n_played)
         df["p_play"] = pp

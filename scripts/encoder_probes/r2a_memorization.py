@@ -42,7 +42,7 @@ MIN_DECILE_CARDS = 30   # labelled cards a decile cell's statistics are computed
 REPRESENTATIVENESS_COLUMNS = ["mv", "n_lines", "n_ability_lines", "is_creature", "is_land",
                               "is_instant_sorcery", "n_in_deck"]
 
-# Spearman-Brown split-half reliability of score_play by min-half observation
+# Spearman-Brown split-half reliability of play_score by min-half observation
 # count: l_report.md §f of the record's battery
 # (experiments/2026-08-28-encoder-preferences.md; the report is not kept).
 # Halves are ~n_in_deck/2 each, so the bucket edges are doubled to land on the
@@ -277,7 +277,7 @@ def run(args: argparse.Namespace) -> None:
     print()
     print(rep.to_string())
     print()
-    print(dec[dec["head"] == "score_play"].to_string(index=False))
+    print(dec[dec["head"] == "play_score"].to_string(index=False))
 
 
 if __name__ == "__main__":

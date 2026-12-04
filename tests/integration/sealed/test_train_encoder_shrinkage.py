@@ -46,7 +46,7 @@ def _build_synthetic_cards_played(
     """Two cards: ``low_card`` shows up in 2 games; ``high_card`` in 10000.
 
     Both cards "play and win" in every appearance so the raw
-    ``score_play`` cell is +1.0; with N=10000 and k=20 the shrunk
+    ``play_score`` cell is +1.0; with N=10000 and k=20 the shrunk
     shift on the high-n card is ~k/(N+k) ≈ 0.002, comfortably below
     SC-005's "few thousandths" bound.
     """
@@ -77,8 +77,8 @@ def _parse_win_rates(path: Path) -> dict[str, list[str]]:
 
 
 _SHRUNK_HEAD_INDICES = (
-    6,   # shrunk_score_play
-    8,   # shrunk_score_draw
+    6,   # shrunk_play_score
+    8,   # shrunk_draw_score
     10,  # shrunk_played_rate
     12,  # shrunk_cast_lift
     14,  # shrunk_color_lift_W

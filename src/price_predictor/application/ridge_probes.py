@@ -28,13 +28,18 @@ import pandas as pd
 # Head order matches ``sealed.application.encoder_heads``' head names and the
 # column order of ``cards-win-rates.txt``.
 HEADS: tuple[str, ...] = (
-    "score_play", "score_draw", "played_rate", "cast_lift",
+    "play_score", "draw_score", "played_rate", "cast_lift",
     "color_lift_W", "color_lift_U", "color_lift_B", "color_lift_R",
     "color_lift_G",
 )
 COUNTER_COLUMNS: tuple[str, ...] = (
     "wins_when_played", "wins_when_in_deck",
     "losses_when_played", "losses_when_in_deck",
+)
+#: Every column of ``cards-win-rates.txt``, in its order.
+LABEL_FILE_COLUMNS: tuple[str, ...] = (
+    "card_name", *COUNTER_COLUMNS,
+    *(f"{kind}_{head}" for head in HEADS for kind in ("raw", "shrunk")),
 )
 
 ALPHA_GRID: tuple[float, ...] = (0.1, 0.3, 1.0, 3.0, 10.0, 30.0, 100.0)
@@ -55,16 +60,41 @@ def load_labels(path: Path) -> dict[str, dict]:
 
     The path is a required argument: the table lives wherever the operator's
     training data does, which for this project is a NAS mount that a test run
-    must not depend on.
+    must not depend on. A file without every column of
+    :data:`LABEL_FILE_COLUMNS` is refused (:func:`require_label_columns`).
     """
     rows: dict[str, dict] = {}
     with open(path, encoding="utf-8") as handle:
         header = handle.readline().rstrip("\n").split(";")
+        require_label_columns(header, path)
         for line in handle:
             parts = line.rstrip("\n").split(";")
             if len(parts) == len(header):
                 rows[parts[0]] = _parse_record(header, parts)
     return rows
+
+
+def require_label_file(path: Path) -> None:
+    """Refuse the ``cards-win-rates.txt`` at ``path`` unless its header holds
+    every column of :data:`LABEL_FILE_COLUMNS`; reads the header only."""
+    with open(path, encoding="utf-8") as handle:
+        require_label_columns(handle.readline().rstrip("\n").split(";"), path)
+
+
+def require_label_columns(header: Sequence[str], path: Path) -> None:
+    """Raise ``MissingCheckpointEntry`` naming every column of
+    :data:`LABEL_FILE_COLUMNS` that the header of the ``cards-win-rates.txt``
+    at ``path`` lacks, so a file written under other column names is refused
+    rather than read in part."""
+    missing = [column for column in LABEL_FILE_COLUMNS if column not in header]
+    if missing:
+        from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
+
+        raise MissingCheckpointEntry(
+            f"Winnability-label file {path} has no column "
+            f"{', '.join(repr(column) for column in missing)}. "
+            "Write it again with `sealed train-encoder`."
+        )
 
 
 def _parse_cell(key: str, value: str) -> int | float | None:
@@ -84,14 +114,14 @@ def head_effective_n(record: dict, head: str, k: float = SHRINKAGE_K) -> float |
     """Effective observation count behind one head's cell, or None.
 
     ``played_rate`` and ``cast_lift`` read straight off the four counters. The
-    remaining seven heads use denominators (@play / @draw / per-color slices)
-    that ``cards-win-rates.txt`` does not carry, but every one of them is
+    remaining seven heads use denominators (the played-first, drew-first and
+    per-color slices) that ``cards-win-rates.txt`` does not carry, but every one of them is
     recoverable from the raw/shrunk pair: both share a numerator, so
     ``shrunk / raw == n / (n + k)`` and ``n = k · shrunk / (raw − shrunk)``.
     That identity degrades when the numerator is near zero (the cells are
     rounded to five decimals), so it is only used when ``|raw|`` is comfortably
-    above the rounding floor; the fallback is ``n_in_deck / 2`` for the two
-    @play/@draw heads (each game puts exactly one side on the play) and
+    above the rounding floor; the fallback is ``n_in_deck / 2`` for the play
+    score and the draw score (each game has exactly one side play first) and
     ``n_in_deck`` for a color lift.
     """
     in_deck = record["wins_when_in_deck"] + record["losses_when_in_deck"]
@@ -101,7 +131,7 @@ def head_effective_n(record: dict, head: str, k: float = SHRINKAGE_K) -> float |
         played = record["wins_when_played"] + record["losses_when_played"]
         return float(min(played, in_deck - played))
 
-    if head in ("score_play", "score_draw"):
+    if head in ("play_score", "draw_score"):
         cells = (record[f"raw_{head}"], record[f"shrunk_{head}"], in_deck / 2.0)
     else:
         cells = _color_cells(record, head, k)

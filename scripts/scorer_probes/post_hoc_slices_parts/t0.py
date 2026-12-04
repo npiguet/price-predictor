@@ -8,7 +8,7 @@ import argparse
 
 import pandas as pd
 
-FEATURES = ["mean_score_play", "n_colors", "n_creatures", "n_removal", "n_flying",
+FEATURES = ["mean_play_score", "n_colors", "n_creatures", "n_removal", "n_flying",
             "avg_mv", "n_instant", "n_sorcery", "n_carddraw", "n_dupes",
             "n_nonbasic_lands", "sum_power", "n_cards", "mean_played_rate",
             "splash_pips"]

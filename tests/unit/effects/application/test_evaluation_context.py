@@ -125,6 +125,26 @@ class TestVariantCheckpointFlag:
             parse_baseline_checkpoint("full=models/x/latest.pt")
 
 
+class TestWinRatesColumns:
+    """A ``--win-rates`` file without the winnability-label columns is refused
+    before any checkpoint is read, naming the columns it lacks."""
+
+    def test_a_file_under_other_column_names_is_refused_first(self, tmp_path):
+        from effects.application.evaluation_context import load_context
+        from price_predictor.application.ridge_probes import LABEL_FILE_COLUMNS
+        from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
+        from tests.unit.effects.configs import evaluation_config
+
+        rates = tmp_path / "cards-win-rates.txt"
+        header = ";".join(LABEL_FILE_COLUMNS).replace("draw_score", "old_draw")
+        rates.write_text(header + "\n", encoding="utf-8")
+
+        with pytest.raises(MissingCheckpointEntry, match="'raw_draw_score'"):
+            load_context(evaluation_config(
+                checkpoint=tmp_path / "absent.pt", win_rates=rates,
+            ))
+
+
 class TestVariantCheckpointRefusals:
     """``--variant-checkpoint NAME=PATH`` names a checkpoint trained as NAME on
     the corpus the main one read: ``identity=<a full model>``

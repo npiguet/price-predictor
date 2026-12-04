@@ -33,10 +33,10 @@ def output_correlations(fr: S.ProbeFrame, play: pl.Label, draw: pl.Label,
         n = int(have.sum())
         for label, series in (
             ("labels", (play.y[have], draw.y[have])),
-            ("fidelity preds", (fr.pred_f["score_play"].to_numpy()[have],
-                                fr.pred_f["score_draw"].to_numpy()[have])),
-            ("honest preds", (fr.pred_h["score_play"].to_numpy()[have],
-                              fr.pred_h["score_draw"].to_numpy()[have])),
+            ("fidelity preds", (fr.pred_f["play_score"].to_numpy()[have],
+                                fr.pred_f["draw_score"].to_numpy()[have])),
+            ("honest preds", (fr.pred_h["play_score"].to_numpy()[have],
+                              fr.pred_h["draw_score"].to_numpy()[have])),
         ):
             r_u = wcorr(*series)
             r_w = wcorr(*series, w=w_both[have])
@@ -52,9 +52,9 @@ def difference_spread(fr: S.ProbeFrame, diff_lab: np.ndarray, n_in: np.ndarray) 
         out[f"a_diff_sd_{tag}"] = float(np.std(diff_lab[mask & np.isfinite(diff_lab)]))
     out["a_diff_sd_n200"] = float(np.std(diff_lab[np.isfinite(diff_lab) & (n_in >= 200)]))
     out["a_diff_sd_pred_f"] = float(np.std(
-        (fr.pred_f["score_play"] - fr.pred_f["score_draw"]).to_numpy()))
+        (fr.pred_f["play_score"] - fr.pred_f["draw_score"]).to_numpy()))
     out["a_diff_sd_pred_h_val"] = float(np.std(
-        (fr.pred_h["score_play"] - fr.pred_h["score_draw"]).to_numpy()[fr.val]))
+        (fr.pred_h["play_score"] - fr.pred_h["draw_score"]).to_numpy()[fr.val]))
     return out
 
 
@@ -63,13 +63,13 @@ def probe_geometry(fr: S.ProbeFrame) -> dict:
     play·draw output correlation decomposed across its principal components."""
     pf, ph = fr.pf, fr.ph
     out = {"b_cosines": {
-        "fidelity play·draw": S.cosine(pf.probes["score_play"].coef,
-                                       pf.probes["score_draw"].coef),
-        "honest play·draw": S.cosine(ph.probes["score_play"].coef,
-                                     ph.probes["score_draw"].coef),
-        "fidelity play·played_rate": S.cosine(pf.probes["score_play"].coef,
+        "fidelity play·draw": S.cosine(pf.probes["play_score"].coef,
+                                       pf.probes["draw_score"].coef),
+        "honest play·draw": S.cosine(ph.probes["play_score"].coef,
+                                     ph.probes["draw_score"].coef),
+        "fidelity play·played_rate": S.cosine(pf.probes["play_score"].coef,
                                               pf.probes["played_rate"].coef),
-        "fidelity play·cast_lift": S.cosine(pf.probes["score_play"].coef,
+        "fidelity play·cast_lift": S.cosine(pf.probes["play_score"].coef,
                                             pf.probes["cast_lift"].coef),
     }}
 
@@ -88,8 +88,8 @@ def probe_geometry(fr: S.ProbeFrame) -> dict:
 
     # corr(w_p·x, w_d·x) = Σ_k λ_k a_k b_k / sqrt(Σ λ_k a_k² · Σ λ_k b_k²)
     for tag, ps in (("fidelity", pf), ("honest", ph)):
-        a = Vt @ ps.probes["score_play"].coef
-        b = Vt @ ps.probes["score_draw"].coef
+        a = Vt @ ps.probes["play_score"].coef
+        b = Vt @ ps.probes["draw_score"].coef
         ca, cb = evals * a * a, evals * b * b
         cab = evals * a * b
         denom = np.sqrt(ca.sum() * cb.sum())
@@ -125,7 +125,7 @@ class DifferenceLabel:
 
 def ridge_on_difference(fr: S.ProbeFrame, label: DifferenceLabel, play: pl.Label) -> dict:
     """(c) can ANY direction predict the label difference? Against a shuffled
-    target, and against the same pipeline on score_play itself."""
+    target, and against the same pipeline on play_score itself."""
     emb = fr.emb
     diff_lab, w_both, n_in = label.diff, label.w, label.n_in
     have = np.isfinite(diff_lab) & (w_both > 0)
@@ -146,7 +146,7 @@ def ridge_on_difference(fr: S.ProbeFrame, label: DifferenceLabel, play: pl.Label
                      wcorr(emb[vam] @ coef2 + b2, diff_lab[vam])])
     r2p, _, _, _ = pl.ridge_fit_eval(
         pl.RidgeSplit(emb[tr], play.y[tr], emb[va], play.y[va], play.w[tr]))
-    return {"c_ridge_on_difference": rows, "c_reference_score_play_val_r2": r2p}
+    return {"c_ridge_on_difference": rows, "c_reference_play_score_val_r2": r2p}
 
 
 def difference_correlates(fr: S.ProbeFrame, diff_lab: np.ndarray, w_both: np.ndarray,
@@ -155,8 +155,8 @@ def difference_correlates(fr: S.ProbeFrame, diff_lab: np.ndarray, w_both: np.nda
     base = S.base_controls(fr.join)
     targets = {
         "label diff": diff_lab,
-        "fidelity pred diff": (fr.pred_f["score_play"] - fr.pred_f["score_draw"]).to_numpy(),
-        "honest pred diff": (fr.pred_h["score_play"] - fr.pred_h["score_draw"]).to_numpy(),
+        "fidelity pred diff": (fr.pred_f["play_score"] - fr.pred_f["draw_score"]).to_numpy(),
+        "honest pred diff": (fr.pred_h["play_score"] - fr.pred_h["draw_score"]).to_numpy(),
     }
     sel = np.isfinite(diff_lab) & (n_in >= 200)
     rows = []
@@ -187,7 +187,7 @@ def main() -> int | None:
 
 def run(args: argparse.Namespace) -> None:
     fr = S.ProbeFrame(pl.EncoderPaths.from_args(args))
-    play, draw = fr.label("score_play"), fr.label("score_draw")
+    play, draw = fr.label("play_score"), fr.label("draw_score")
     w_both = np.minimum(play.w, draw.w)
     n_in = fr.num("n_in_deck")
     diff_lab = play.y - draw.y

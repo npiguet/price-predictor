@@ -10,10 +10,10 @@ import pandas as pd
 import probe_lib as pl
 from _lib.markdown import md_table
 
-SD_SCORE_PLAY = pl.SD["score_play"]
+SD_PLAY_SCORE = pl.SD["play_score"]
 K = 20.0       # a card's weight is n_in_deck / (n_in_deck + K)
 MIN_N = 50     # in-deck observations for a card to enter the analysis frame
-CH = ["w", "m", "d", "score_overall", "score_play"]
+CH = ["w", "m", "d", "score_overall", "play_score"]
 # Below this, the identity's largest residual is rounding.
 FLOAT_NOISE = 1e-9
 MIN_MV_ROW = 20  # cards in a mana value's row of a by-MV table

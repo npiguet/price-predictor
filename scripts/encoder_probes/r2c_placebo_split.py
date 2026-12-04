@@ -3,7 +3,7 @@
 Matched pairs of encoder-train and encoder-val cards (same ability-line
 count, same total line count, nearest ``log n_in_deck``), each carrying at
 least two ability lines so ``swap_ability_lines`` applies. Every placebo
-edit is re-encoded and read off the fidelity/weighted ``score_play``
+edit is re-encoded and read off the fidelity/weighted ``play_score``
 probe; if the *train* half's predictions move more under a
 meaning-preserving rewrite, the encoder is keying on the exact text
 fingerprint of the cards it memorised.
@@ -30,7 +30,7 @@ from _lib.stats import match_without_replacement  # noqa: E402
 N_PAIRS = 500
 SEED = 31337
 N_BOOT = 4000
-SD_SCORE_PLAY = pl.SD["score_play"]
+SD_PLAY_SCORE = pl.SD["play_score"]
 SD_PLAYED_RATE = pl.SD["played_rate"]
 # The pair-matching features and their weights: log n_in_deck, ability lines, lines.
 MATCH_WEIGHTS = np.array([1.0, 3.0, 1.0])
@@ -89,13 +89,13 @@ def abs_shift(s: pd.DataFrame, base: pd.DataFrame, column: str) -> np.ndarray:
 
 
 def split_stats(d: np.ndarray, dp: np.ndarray) -> dict:
-    """One split's |shift| of ``score_play`` (``d``) and ``played_rate`` (``dp``)."""
+    """One split's |shift| of ``play_score`` (``d``) and ``played_rate`` (``dp``)."""
     return {
         "n": int(len(d)),
         "median_abs_delta": float(np.median(d)),
-        "median_abs_delta_sd_units": float(np.median(d) / SD_SCORE_PLAY),
-        "mean_abs_delta_sd_units": float(d.mean() / SD_SCORE_PLAY),
-        "p95_abs_delta_sd_units": float(np.percentile(d, 95) / SD_SCORE_PLAY),
+        "median_abs_delta_sd_units": float(np.median(d) / SD_PLAY_SCORE),
+        "mean_abs_delta_sd_units": float(d.mean() / SD_PLAY_SCORE),
+        "p95_abs_delta_sd_units": float(np.percentile(d, 95) / SD_PLAY_SCORE),
         "played_rate_median_abs_sd_units": float(np.median(dp) / SD_PLAYED_RATE),
     }
 
@@ -126,7 +126,7 @@ def edit_stats(frame: pd.DataFrame, base: pd.DataFrame, edit: str) -> tuple[dict
         s = sub[sub["split"] == split]
         if len(s) < MIN_EDITED:
             continue
-        samples[split] = abs_shift(s, base, "score_play")
+        samples[split] = abs_shift(s, base, "play_score")
         entry[split] = split_stats(samples[split], abs_shift(s, base, "played_rate"))
         rows.append({"edit": edit, "split": split, **entry[split]})
     if len(samples) == 2:
@@ -160,7 +160,7 @@ def run(args: argparse.Namespace) -> None:
     frame.to_csv(paths.out_dir / "r2c_variants.csv", index=False)
 
     base = frame[frame["edit"] == "base"].set_index("row")
-    out: dict = {"n_pairs": len(pairs), "label_sd_score_play": SD_SCORE_PLAY,
+    out: dict = {"n_pairs": len(pairs), "label_sd_play_score": SD_PLAY_SCORE,
                  "match_balance": match_balance(join, pairs)}
     rec_rows = []
     for edit in PLACEBO_EDITS:

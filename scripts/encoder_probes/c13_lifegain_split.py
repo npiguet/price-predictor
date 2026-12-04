@@ -56,7 +56,7 @@ def run(args: argparse.Namespace) -> None:
                         ("gain life, rider", rider)):
         lab = effect(spells, pl.FeatureDesign(flag, pctrl), "label_sp")
         prd = effect(spells, pl.FeatureDesign(flag, pctrl), "pred_sp")
-        w = spells["w_score_play"].to_numpy(float) * flag
+        w = spells["w_play_score"].to_numpy(float) * flag
         rows.append({
             "population": label, "n": int(flag.sum()),
             "label_sp": lab["beta"], "label_se": lab["se"],

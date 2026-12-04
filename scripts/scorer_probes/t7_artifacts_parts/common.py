@@ -65,14 +65,14 @@ def quantile_bins(x: np.ndarray, cap: int, per_bin: int) -> list[QuantileBin]:
 
 @dataclass(frozen=True)
 class LabelOf:
-    """A card's ``shrunk_score_play`` label, ``fallback`` where it has none."""
+    """A card's ``shrunk_play_score`` label, ``fallback`` where it has none."""
 
     win_rates: dict
     fallback: float
 
     def __call__(self, name: str) -> float:
         r = self.win_rates.get(name)
-        v = r.get("shrunk_score_play") if r else None
+        v = r.get("shrunk_play_score") if r else None
         return self.fallback if v is None else float(v)
 
 

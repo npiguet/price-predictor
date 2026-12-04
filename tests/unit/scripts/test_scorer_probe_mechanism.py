@@ -90,9 +90,9 @@ def test_pma_weight_capture_restores_the_attention_forward():
 
 
 def test_mid_range_and_ood_helpers():
-    assert replication.in_mid_range({"shrunk_score_play": 0.05})
-    assert not replication.in_mid_range({"shrunk_score_play": None})
-    assert not replication.in_mid_range({"shrunk_score_play": 0.2})
+    assert replication.in_mid_range({"shrunk_play_score": 0.05})
+    assert not replication.in_mid_range({"shrunk_play_score": None})
+    assert not replication.in_mid_range({"shrunk_play_score": 0.2})
     ref = np.array([1.0, 2.0, 2.0, 3.0])
     assert ood.pct_rank(ref, 2.0) == 50.0 and ood.pct_rank(ref, 9.0) == 100.0
     row = ood.family_row("x", np.array([0.0, 4.0]), ref, {"99": 3.0, "1": 1.0})

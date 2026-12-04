@@ -29,7 +29,7 @@ TEXTS = {
     "No Embedding": "name: no embedding\nmana cost: {W}\ntypes: instant",
 }
 LABELS = {"Shivan Dragon": 0.08, "Murder": None, "Kitchen Finks": 0.02, "Fire // Ice": 0.04}
-WIN_RATES = {name: {"shrunk_score_play": q} for name, q in LABELS.items()}
+WIN_RATES = {name: {"shrunk_play_score": q} for name, q in LABELS.items()}
 
 
 def _probe():

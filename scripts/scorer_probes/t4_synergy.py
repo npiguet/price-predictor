@@ -242,7 +242,7 @@ def run(args: argparse.Namespace) -> None:
     probe = pl.Probe.from_args(args, device=args.device)
     print(f"device={probe.device} d_model={probe.d_model}", flush=True)
     book = CardBook.from_args(probe, args, q_fallback="median")
-    print(f"label fallback (corpus median shrunk_score_play): {book.q_fallback:+.5f}")
+    print(f"label fallback (corpus median shrunk_play_score): {book.q_fallback:+.5f}")
 
     entries, dropped = usable_entries(raw, book, args.entries)
     sets_needed = sorted({e.set for e in entries})

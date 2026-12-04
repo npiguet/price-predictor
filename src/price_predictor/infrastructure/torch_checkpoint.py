@@ -18,7 +18,8 @@ T = TypeVar("T")
 
 
 class MissingCheckpointEntry(ValueError):
-    """A checkpoint lacks an entry its reader requires."""
+    """A checkpoint, or a file a trainer wrote beside one, lacks an entry
+    its reader requires."""
 
 
 def required_entry(payload: dict[str, Any], key: str, path: Path, remedy: str) -> Any:

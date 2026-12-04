@@ -35,7 +35,7 @@ COUNTS_BEFORE_DRAW = (("n_creatures", "is_creature"), ("n_removal", "is_removal"
 COUNTS_AFTER_DRAW = (("n_instant", "is_instant"), ("n_sorcery", "is_sorcery"),
                      ("n_aura", "is_aura"), ("n_equipment", "is_equipment"))
 # (column, win-rate label) averaged over a deck's labelled nonbasic cards
-LABEL_MEANS = (("mean_score_play", "shrunk_score_play"), ("mean_cast_lift", "shrunk_cast_lift"),
+LABEL_MEANS = (("mean_play_score", "shrunk_play_score"), ("mean_cast_lift", "shrunk_cast_lift"),
                ("mean_played_rate", "shrunk_played_rate"))
 
 

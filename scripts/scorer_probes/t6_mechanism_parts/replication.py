@@ -14,7 +14,7 @@ from scorer_probes.t6_mechanism_parts.common import Ctx, DeckSample
 
 REPLICATION_KS = [2, 3]
 COPY_KS = [1, 5, 10, 23]
-MID_SCORE_RANGE = (0.05, 0.15)   # shrunk_score_play window for the k-copies probe
+MID_SCORE_RANGE = (0.05, 0.15)   # shrunk_play_score window for the k-copies probe
 
 
 def replication_rows(ctx: Ctx, which: list[int], ref: np.ndarray) -> list[dict]:
@@ -42,7 +42,7 @@ def print_replication(rep_rows: list[dict], ref: np.ndarray) -> None:
 
 
 def in_mid_range(label: dict) -> bool:
-    q = label.get("shrunk_score_play")
+    q = label.get("shrunk_play_score")
     return q is not None and MID_SCORE_RANGE[0] <= q <= MID_SCORE_RANGE[1]
 
 
@@ -57,8 +57,8 @@ def mid_score_cards(ctx: Ctx, n_cards: int) -> list[str]:
 
 def print_copies(picked: list[str], cs: np.ndarray, wr: dict) -> None:
     ks = [f"k={k}" for k in COPY_KS]
-    print_table(["card", "shrunk_score_play"] + ks + ["spread"],
-                [[n, fmt(wr[n]["shrunk_score_play"], 3)] + [fmt(v, 3) for v in row]
+    print_table(["card", "shrunk_play_score"] + ks + ["spread"],
+                [[n, fmt(wr[n]["shrunk_play_score"], 3)] + [fmt(v, 3) for v in row]
                  + [fmt(row.max() - row.min())] for n, row in zip(picked, cs)])
     print()
     print_table(["stat"] + ks,
@@ -76,7 +76,7 @@ def copy_decks(ctx: Ctx, picked: list[str]) -> tuple[dict, list]:
     reported; and the mean over cards per k."""
     lo, hi = MID_SCORE_RANGE
     print(f"\n### P4b -- decks of k identical copies "
-          f"({len(picked)} cards with shrunk_score_play in [{lo}, {hi}])\n")
+          f"({len(picked)} cards with shrunk_play_score in [{lo}, {hi}])\n")
     if not picked:
         print("_no mid-quality cards resolved_")
         return {}, []

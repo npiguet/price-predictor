@@ -418,6 +418,21 @@ class TestRunScript:
     def test_no_run_directory_runs_the_body_bare(self, repo: Path):
         assert run_script(None, lambda: 3, ScriptRun(script="s.py", argv=[])) == 3
 
+    def test_a_missing_entry_exits_2_with_its_message_and_is_recorded(
+        self, repo: Path, monkeypatch, capsys,
+    ):
+        from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
+
+        def body():
+            raise MissingCheckpointEntry("Checkpoint x.pt has no 'y' entry.")
+
+        monkeypatch.setattr(run_manifest, "repository_root", lambda: repo)
+        with pytest.raises(SystemExit) as exit_:
+            run_script(repo / "run", body, ScriptRun(script="s.py", argv=[]))
+        assert exit_.value.code == 2
+        assert "Error: Checkpoint x.pt has no 'y' entry." in capsys.readouterr().err
+        assert read(repo / "run")["outcome"] == "exit 2"
+
 
 class TestCommandLine:
     def test_a_module_command(self):

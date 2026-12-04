@@ -80,7 +80,7 @@ class ContextDeck:
         pips = np.zeros(5)
         for i in spell_idx:
             pips += infos[i].pips
-        # filler slots: the deck's nonland spells ranked by shrunk_score_play
+        # filler slots: the deck's nonland spells ranked by shrunk_play_score
         # (corpus-median fallback for unlabeled cards); bottom-k are the fillers.
         fillers = sorted(spell_idx, key=lambda i: (infos[i].qv, nonbasic[i], i))
         colors = frozenset(c for c, p in zip(WUBRG, pips) if p > 0)

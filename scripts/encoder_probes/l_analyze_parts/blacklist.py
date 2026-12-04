@@ -8,14 +8,14 @@ from _lib.stats import Matching, matched_deficit, wcorr
 from _lib.stats import weighted_mean as wmean
 
 from l_analyze_parts.effects import channel_effects
-from l_analyze_parts.report import CH, MIN_N, SD_SCORE_PLAY, Report, f3, f3u
+from l_analyze_parts.report import CH, MIN_N, SD_PLAY_SCORE, Report, f3, f3u
 
 MIN_CELL_BLACKLISTED = 5  # blacklisted cards a matching cell needs
 
 
 def in_sd(c: str, value: float) -> str:
     """A score channel's value in label SDs; the other channels have none."""
-    return f"{value / SD_SCORE_PLAY:+.2f}σ" if c.startswith("score") else "—"
+    return f"{value / SD_PLAY_SCORE:+.2f}σ" if "score" in c else "—"
 
 
 def group_table(rep: Report, B: pd.DataFrame) -> None:
@@ -26,9 +26,9 @@ def group_table(rep: Report, B: pd.DataFrame) -> None:
         rows.append([lab, len(g), f"{g.n_in_deck.median():.0f}",
                      f3u(wmean(g.w, g.wt)), f3u(wmean(g.m, g.wt)),
                      f3(wmean(g.d, g.wt)), f3(wmean(g.score_overall, g.wt)),
-                     f3(wmean(g.score_play, g.wt)), f3u(wmean(g.mv, g.wt))])
+                     f3(wmean(g.play_score, g.wt)), f3u(wmean(g.mv, g.wt))])
     rep.table(rows, ["group", "cards", "median n_in_deck", "w", "m", "d",
-                     "score_overall", "score_play", "mean MV"])
+                     "score_overall", "play_score", "mean MV"])
 
 
 def matched_table(rep: Report, B: pd.DataFrame) -> None:

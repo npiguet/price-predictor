@@ -1,4 +1,4 @@
-"""The ``cards-win-rates.txt`` writer: the per-card label snapshot
+"""The ``cards-win-rates.txt`` writer: the winnability-label snapshot
 ``train-encoder`` writes for inspection (FR-013a).
 """
 
@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from sealed.application.encoder_labels import CardLabelMap, CardLabels
+from sealed.application.encoder_labels import WinnabilityLabelMap, WinnabilityLabels
 from sealed.domain.encoder_model import COLOR_ORDER
 
 _WIN_RATES_FILENAME: str = "cards-win-rates.txt"
@@ -23,8 +23,8 @@ _WIN_RATES_HEADER_FIELDS: tuple[str, ...] = (
     "card_name",
     "wins_when_played", "wins_when_in_deck",
     "losses_when_played", "losses_when_in_deck",
-    "raw_score_play", "shrunk_score_play",
-    "raw_score_draw", "shrunk_score_draw",
+    "raw_play_score", "shrunk_play_score",
+    "raw_draw_score", "shrunk_draw_score",
     "raw_played_rate", "shrunk_played_rate",
     "raw_cast_lift", "shrunk_cast_lift",
     "raw_color_lift_W", "shrunk_color_lift_W",
@@ -36,20 +36,20 @@ _WIN_RATES_HEADER_FIELDS: tuple[str, ...] = (
 _WIN_RATES_HEADER: str = ";".join(_WIN_RATES_HEADER_FIELDS)
 
 
-def _sort_key(lbl: CardLabels) -> tuple[int, float, str]:
-    """Sort by ``shrunk_score_play`` descending, empty cells at the end.
+def _sort_key(lbl: WinnabilityLabels) -> tuple[int, float, str]:
+    """Sort by ``shrunk_play_score`` descending, empty cells at the end.
 
     Returned tuple is consumed with ``reverse=False``: the leading
     integer puts non-empty values first; the negated float reverses
     descending order; the trailing card name breaks ties stably.
     """
-    if lbl.shrunk_score_play is None:
+    if lbl.shrunk_play_score is None:
         return (1, 0.0, lbl.card_name)
-    return (0, -lbl.shrunk_score_play, lbl.card_name)
+    return (0, -lbl.shrunk_play_score, lbl.card_name)
 
 
-def _write_win_rates(labels: CardLabelMap, path: Path) -> None:
-    """Write the per-card label snapshot in the FR-013a 24-column schema."""
+def _write_win_rates(labels: WinnabilityLabelMap, path: Path) -> None:
+    """Write the winnability-label snapshot in the FR-013a 23-column schema."""
     path.parent.mkdir(parents=True, exist_ok=True)
     rows = sorted(labels.values(), key=_sort_key)
     lines = [_WIN_RATES_HEADER]
@@ -59,10 +59,10 @@ def _write_win_rates(labels: CardLabelMap, path: Path) -> None:
             lbl.card_name,
             str(c.wins_when_played), str(c.wins_when_in_deck),
             str(c.losses_when_played), str(c.losses_when_in_deck),
-            _format_cell(lbl.raw_score_play),
-            _format_cell(lbl.shrunk_score_play),
-            _format_cell(lbl.raw_score_draw),
-            _format_cell(lbl.shrunk_score_draw),
+            _format_cell(lbl.raw_play_score),
+            _format_cell(lbl.shrunk_play_score),
+            _format_cell(lbl.raw_draw_score),
+            _format_cell(lbl.shrunk_draw_score),
             _format_cell(lbl.raw_played_rate),
             _format_cell(lbl.shrunk_played_rate),
             _format_cell(lbl.raw_cast_lift),

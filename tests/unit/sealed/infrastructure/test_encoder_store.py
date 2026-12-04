@@ -90,7 +90,7 @@ class TestLoadStrictness:
         # Tamper: re-save with a label-head key sneaked in.
         from dataclasses import asdict
         raw = torch.load(ckpt, weights_only=False)
-        raw["model_state_dict"]["label_heads.score_play.0.weight"] = (
+        raw["model_state_dict"]["label_heads.play_score.0.weight"] = (
             torch.zeros(1, 2 * cfg.d_model)
         )
         raw["config"] = asdict(cfg)

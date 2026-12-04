@@ -501,11 +501,19 @@ def run_script(
 ) -> int | None:
     """:func:`run_recorded` for a script run by path (``python scripts/….py``):
     ``script`` names it and its arguments; a ``run_dir`` of None, an
-    invocation writing nothing, runs ``body`` bare."""
+    invocation writing nothing, runs ``body`` bare. Either way a checkpoint or
+    file missing an entry ``body`` needs ends the script with exit 2 and its
+    message, as it ends a CLI command."""
+    from price_predictor.infrastructure.torch_checkpoint import exit_2_on_missing_entry
+
+    def guarded() -> int | None:
+        with exit_2_on_missing_entry():
+            return body()
+
     if run_dir is None:
-        return body()
+        return guarded()
     return run_recorded(
-        run_dir, body,
+        run_dir, guarded,
         RunCommand(
             command_line(script.argv, script=script.script),
             inputs=script.inputs, create=script.create,

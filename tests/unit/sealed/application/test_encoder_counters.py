@@ -60,7 +60,7 @@ def _seed_card(folder: Path, card_name: str, mana_cost: str | None) -> None:
     )
 
 
-# ── Aggregation (primary + @play + per-color, single pass) ────────────
+# ── Aggregation (primary + played-first + per-color, single pass) ────────────
 
 
 class TestAggregate:
@@ -93,7 +93,7 @@ class TestAggregate:
         assert counters["GB"].wins_when_played == 0
         assert counters["GB"].wins_when_in_deck == 1
 
-    def test_starter_drives_at_play_subset(self, tmp_path: Path):
+    def test_starter_drives_played_first_subset(self, tmp_path: Path):
         # Card on side A is starter (at play); same card later on side A
         # but starter is B (at draw).
         rows = [
@@ -103,11 +103,11 @@ class TestAggregate:
                  winner="A", starter="B")),
         ]
         c = _aggregate(rows, ConvertedCardLocator(tmp_path))["LB"]
-        assert c.wins_when_played_at_play == 1   # only the first row
-        assert c.wins_when_in_deck_at_play == 1
+        assert c.wins_when_played_played_first == 1   # only the first row
+        assert c.wins_when_in_deck_played_first == 1
         # On-draw counterparts: derivable by subtraction (FR-010a).
-        assert c.wins_when_played - c.wins_when_played_at_play == 1
-        assert c.wins_when_in_deck - c.wins_when_in_deck_at_play == 1
+        assert c.wins_when_played - c.wins_when_played_played_first == 1
+        assert c.wins_when_in_deck - c.wins_when_in_deck_played_first == 1
 
     def test_multi_game_match_accumulates(self, tmp_path: Path):
         rows = [
@@ -173,7 +173,7 @@ class TestAggregate:
         assert counters["Plains-ish"].wins_when_in_deck_with[_CI["W"]] == 0
 
     def test_card_missing_from_corpus_is_still_counted(self, tmp_path: Path):
-        # A card with no .txt: still gets primary/@play counters (it's
+        # A card with no .txt: still gets primary/played-first counters (it's
         # dropped later by _drop_missing_cards), and an empty color set.
         rows = [
             _row(_Game(cp_a=["Mystery Card"], cp_b=[], cnp_a=[], cnp_b=[],

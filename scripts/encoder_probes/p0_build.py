@@ -114,7 +114,7 @@ def section_split(split: tuple[set[str], set[str]], join: pd.DataFrame,
         "## Train/val split reconstruction",
         "",
         "Rebuilt by importing `encoder_split._split_cards` and feeding it "
-        "`CardLabels` reconstructed from the label snapshot — the snapshot is "
+        "`WinnabilityLabels` reconstructed from the label snapshot — the snapshot is "
         "written immediately before the split, so it is the run's own label map.",
         "",
         md_table(["source", "train", "val"], [
@@ -169,7 +169,7 @@ def section_probes(metrics: pd.DataFrame) -> str:
         "`cv_r2` holds out probe folds drawn from every card, four fifths of "
         "which the *encoder* trained on — so the embedding itself already "
         "carries those labels. `val_r2` holds out cards the encoder never saw. "
-        "The gap between them (0.71 → 0.37 on `score_play`) is the R2 "
+        "The gap between them (0.71 → 0.37 on `play_score`) is the R2 "
         "memorization-vs-generalization result arriving early, not a bug: use "
         "the fidelity fit only to read off counterfactual *edits*, and the "
         "honest `val_r2` for any claim about unseen cards.",
@@ -218,7 +218,7 @@ def section_classes(classes: list[dict], variances: list[dict], emb_check: dict)
         "ids and the same padding must give the same vector, so anything else "
         "would mean the cache is stale relative to the checkpoint.",
         "",
-        "### Variance decomposition — `shrunk_score_play`",
+        "### Variance decomposition — `shrunk_play_score`",
         "",
         "`min_n` is an `n_in_deck` floor applied to class members. Raising it "
         "separates irreducible noise from mere under-observation: a card seen "
@@ -310,7 +310,7 @@ def section_placebo(placebo: dict) -> str:
         "(batched, GPU when present), so the ~5e-7 batching noise is inside "
         "every number below.",
         "",
-        md_table(["edit", "applicable cards", "median |Δscore_play|", "p95 |Δ|", "max |Δ|"],
+        md_table(["edit", "applicable cards", "median |Δplay_score|", "p95 |Δ|", "max |Δ|"],
                  [[kind, 0, "", "", ""] if s["n"] == 0 else
                   [kind, s["n"], f"{s['median']:.5f}", f"{s['p95']:.5f}", f"{s['max']:.5f}"]
                   for kind, s in placebo["edits"].items()]),
@@ -318,7 +318,7 @@ def section_placebo(placebo: dict) -> str:
     lines += [
         "",
         f"Sampled from {placebo['n_sampled']} cards; the fidelity/weighted "
-        f"`score_play` probe reads off the edit. Label SD for scale: "
+        f"`play_score` probe reads off the edit. Label SD for scale: "
         f"{placebo['label_sd']:.5f}.",
     ]
     return "\n".join(lines)
@@ -529,11 +529,11 @@ def _run_placebo(inputs: PlaceboInputs, probe_sets: list, mode: BuildMode) -> di
     _log("running the placebo null")
     fidelity_w = next(p for p in probe_sets if p.key == "fidelity_w")
     placebo = compute_placebo_null(
-        inputs, fidelity_w.probes["score_play"],
+        inputs, fidelity_w.probes["play_score"],
         sample=PlaceboSample(n_sample=mode.pick(40, 400), batch_size=mode.pick(16, 64)),
     )
     placebo["label_sd"] = float(
-        pd.to_numeric(inputs.join["shrunk_score_play"], errors="coerce").std()
+        pd.to_numeric(inputs.join["shrunk_play_score"], errors="coerce").std()
     )
     return placebo
 

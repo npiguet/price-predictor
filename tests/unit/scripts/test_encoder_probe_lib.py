@@ -70,7 +70,7 @@ def _effect_frame(n: int = 200):
     feature = rng.random(n) < 0.3
     control = rng.normal(size=n)
     frame = pd.DataFrame({"y": 0.25 * feature + 0.5 * control,
-                          "w_score_play": rng.uniform(0.5, 1.5, n),
+                          "w_play_score": rng.uniform(0.5, 1.5, n),
                           "w_zero": np.zeros(n)})
     return frame, feature, control
 

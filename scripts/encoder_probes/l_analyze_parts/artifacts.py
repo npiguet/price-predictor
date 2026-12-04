@@ -27,10 +27,10 @@ def played_rate_bins(rep: Report, C: pd.DataFrame) -> None:
             str(b_), len(g), f"{g.played_rate.mean():.3f}",
             f"{g.score_overall.abs().max():.4f}",
             f"{g.score_overall.std():.4f}",
-            f"{g.score_play.std():.4f}",
+            f"{g.play_score.std():.4f}",
         ])
     rep.table(rows, ["played_rate bin", "n cards", "mean played_rate",
-                     "max |score|", "SD(score_overall)", "SD(score_play)"])
+                     "max |score|", "SD(score_overall)", "SD(play_score)"])
 
 
 def heteroscedasticity(rep: Report, C: pd.DataFrame) -> None:
@@ -53,9 +53,9 @@ def mv_ratio(rep: Report, C: pd.DataFrame) -> None:
     for mv, g in mv_rows(C):
         pr = wmean(g.played_rate, g.wt)
         rows.append([mv, len(g), f"{pr:.3f}", f3(wmean(g.score_overall, g.wt)),
-                     f3(wmean(g.score_overall, g.wt) / pr), f3(wmean(g.score_play, g.wt) / pr)])
+                     f3(wmean(g.score_overall, g.wt) / pr), f3(wmean(g.play_score, g.wt) / pr)])
     rep.table(rows, ["MV", "n cards", "mean played_rate", "mean score_overall",
-                     "score/played_rate", "score_play/played_rate"])
+                     "score/played_rate", "play_score/played_rate"])
 
 
 def method_win_rates(rep: Report, meta: dict) -> None:
@@ -105,7 +105,7 @@ def cast_gap_and_means(rep: Report, C: pd.DataFrame, meta: dict) -> None:
     rep.say(f"Corpus weighted means: w = {wmean(C.w, C.wt):.4f}, "
             f"m = {wmean(C.m, C.wt):.4f}, d = {wmean(C.d, C.wt):+.4f}, "
             f"score_overall = {wmean(C.score_overall, C.wt):+.4f}, "
-            f"score_play = {wmean(C.score_play, C.wt):+.4f}, "
+            f"play_score = {wmean(C.play_score, C.wt):+.4f}, "
             f"cast_lift = {wmean(C.cast_lift, C.wt):+.4f}.")
     rep.say()
 

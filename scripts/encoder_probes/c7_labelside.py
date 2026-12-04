@@ -162,7 +162,7 @@ def pt_gradient(F: LabelFrames, ycol: str) -> dict:
     smv, _, power, tough, nkw = F.statline_controls
     tot = power + tough
     y = pl.num(sub, ycol)
-    w = sub["w_score_play"].to_numpy(float)
+    w = sub["w_play_score"].to_numpy(float)
     X = np.column_stack([np.ones(len(sub)), power - tough, tot, smv, smv ** 2, nkw])
     lo, hi = PT_TOTAL_RANGE
     m = np.isfinite(tot) & np.isfinite(y) & (w > 0) & (tot >= lo) & (tot <= hi)

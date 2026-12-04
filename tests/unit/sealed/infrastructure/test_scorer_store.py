@@ -190,7 +190,14 @@ class TestPhaseBSealedEncoderEntries:
         path = tmp_path / "phase_b.pt"
         self._save(path, rename=("label_heads.", "other_heads."))
 
-        with pytest.raises(MissingCheckpointEntry, match=r"'label_heads\.\*'"):
+        with pytest.raises(MissingCheckpointEntry, match=r"'label_heads\.play_score\.\*'"):
+            ScorerStore().load_checkpoint(path)
+
+    def test_a_label_head_under_another_name_is_refused_by_its_name(self, tmp_path):
+        path = tmp_path / "phase_b.pt"
+        self._save(path, rename=("label_heads.draw_score.", "label_heads.other_score."))
+
+        with pytest.raises(MissingCheckpointEntry, match=r"'label_heads\.draw_score\.\*'"):
             ScorerStore().load_checkpoint(path)
 
 

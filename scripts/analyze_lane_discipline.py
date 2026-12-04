@@ -27,7 +27,7 @@ only once the seat holds ``--min-pool`` coloured cards with ``--min-second`` in
 its second colour, and is skipped while its 2nd and 3rd colours are level, since
 the lane is then ambiguous. About a fifth of picks never qualify.
 
-*Scored card* -- carries ``shrunk_score_play`` and has at least ``--min-obs``
+*Scored card* -- carries ``shrunk_play_score`` and has at least ``--min-obs``
 in-deck observations. The threshold removes the basic lands, which fill booster
 slots but are taken at mean pick 14.6 of 15 and are nobody's choice.
 
@@ -67,16 +67,16 @@ from draft_corpus_common import (
     add_winrates_arguments,
     agents_from,
     mana_base_width,
+    play_score,
     ranked_colours,
     read_records,
-    score_play,
     seat_decisions,
 )
 
 from draft.application.draft_training_common import leave_one_out_rewards
 from draft.domain.draft_geometry import DraftGeometry, DraftRecord
 
-# Gap buckets on shrunk_score_play: best off-lane card minus best on-lane card.
+# Gap buckets on shrunk_play_score: best off-lane card minus best on-lane card.
 BUCKETS = [(-9.0, -0.05, "much worse"), (-0.05, -0.01, "worse"),
            (-0.01, 0.01, "level"), (0.01, 0.05, "better"), (0.05, 9.0, "much better")]
 GAP_PICK_CAP = 10   # the last third of a pack is leftovers; the gap means little there
@@ -396,7 +396,7 @@ def main() -> None:
     add_agents_argument(ap, default_text="every label seen")
     args = ap.parse_args()
 
-    scores = score_play(args.winrates, args.min_obs)
+    scores = play_score(args.winrates, args.min_obs)
     print(f"{len(scores)} cards scored with >= {args.min_obs} in-deck observations")
     colours = ColourResolver(args.cards_path)
     walk = Walk(colours, scores, LaneRule(args.min_pool, args.min_second))

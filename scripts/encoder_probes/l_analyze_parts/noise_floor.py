@@ -18,11 +18,11 @@ MIN_SIZE_CARDS = 30    # cards in a min-half-n bucket, for its row
 MIN_DIFF_N = 200       # in-deck observations, for the play−draw correlates
 MIN_RELIABILITY_N = 100  # observations per half, for the full-label reliability
 HALF_PAIRS = [
-    ("score_play", "h0_score_play", "h1_score_play"),
-    ("score_draw", "h0_score_draw", "h1_score_draw"),
+    ("play_score", "h0_play_score", "h1_play_score"),
+    ("draw_score", "h0_draw_score", "h1_draw_score"),
     ("score_overall", "h0_score", "h1_score"),
     ("played_rate", "h0_played_rate", "h1_played_rate"),
-    ("score_play − score_draw", "dif0", "dif1"),
+    ("play_score − draw_score", "dif0", "dif1"),
 ]
 SIZE_BUCKETS = [(25, 100), (100, 250), (250, 500), (500, 1000), (1000, 3000), (3000, 10**9)]
 CORRELATES = [("haste", "kw_haste"), ("sweeper", "ph_sweeper"),
@@ -68,19 +68,19 @@ def size_table(rep: Report, H: pd.DataFrame) -> None:
         g = H[(H.hw >= lo) & (H.hw < hi)]
         if len(g) < MIN_SIZE_CARDS:
             continue
-        r_sp = wcorr(g.h0_score_play, g.h1_score_play)
+        r_sp = wcorr(g.h0_play_score, g.h1_play_score)
         r_df = wcorr(g.dif0, g.dif1)
         rows.append([f"{lo}–{hi if hi < 10**8 else '∞'}", len(g),
                      f"{r_sp:+.3f}", f"{sb(r_sp):+.3f}",
                      f"{r_df:+.3f}", f"{sb(r_df):+.3f}"])
-    rep.table(rows, ["min-half n bucket", "cards", "r_half score_play",
-                     "r_full score_play", "r_half play−draw diff",
+    rep.table(rows, ["min-half n bucket", "cards", "r_half play_score",
+                     "r_full play_score", "r_half play−draw diff",
                      "r_full play−draw diff"])
 
 
 def play_draw_noise(df: pd.DataFrame, H: pd.DataFrame) -> PlayDrawNoise:
     D = df[df.n_in_deck >= MIN_DIFF_N].copy()
-    D["dif"] = D.score_play - D.score_draw
+    D["dif"] = D.play_score - D.draw_score
     D["wt"] = D.n_in_deck / (D.n_in_deck + K)
     Hd = H[(H.hw >= MIN_RELIABILITY_N)]
     return PlayDrawNoise(D, D.dif.std(), sb(wcorr(Hd.dif0, Hd.dif1)))

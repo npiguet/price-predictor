@@ -115,7 +115,7 @@ def shared_direction(fr: S.ProbeFrame, hc: HostileClasses) -> tuple[dict, np.nda
     out["b_shared_component_var_share"] = [float(x) for x in (s_svd**2 / (s_svd**2).sum())]
     u = vt_svd[0]
     out["b_cos_shared_vs_played_probe"] = S.cosine(u, fr.ph.probes["played_rate"].coef)
-    out["b_cos_shared_vs_score_probe"] = S.cosine(u, fr.ph.probes["score_play"].coef)
+    out["b_cos_shared_vs_score_probe"] = S.cosine(u, fr.ph.probes["play_score"].coef)
     out["b_loadings_on_shared"] = {n: float(hc.dirs[n] @ u) for n in names}
     return out, u
 

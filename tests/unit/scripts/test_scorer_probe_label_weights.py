@@ -39,6 +39,6 @@ def test_sensitivity_reports_the_mean_se_and_count():
 
 
 def test_play_draw_r_is_the_pearson_correlation_of_the_two_labels():
-    cards = pd.DataFrame({"shrunk_score_play": [0.1, 0.2, 0.3, 0.4],
-                          "shrunk_score_draw": [0.4, 0.3, 0.2, 0.1]})
+    cards = pd.DataFrame({"shrunk_play_score": [0.1, 0.2, 0.3, 0.4],
+                          "shrunk_draw_score": [0.4, 0.3, 0.2, 0.1]})
     assert math.isclose(t5c.play_draw_r(cards), -1.0)

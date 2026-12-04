@@ -26,7 +26,7 @@ from l_analyze_parts.channels import channels, forge_mirror  # noqa: E402
 from l_analyze_parts.frame import load  # noqa: E402
 from l_analyze_parts.game_length import game_length  # noqa: E402
 from l_analyze_parts.noise_floor import noise_floor  # noqa: E402
-from l_analyze_parts.report import MIN_N, SD_SCORE_PLAY, Corpus, Report  # noqa: E402
+from l_analyze_parts.report import MIN_N, SD_PLAY_SCORE, Corpus, Report  # noqa: E402
 from l_analyze_parts.set_scores import set_scores  # noqa: E402
 from l_analyze_parts.verification import verification  # noqa: E402
 
@@ -62,7 +62,7 @@ def header(rep: Report, corpus: Corpus) -> None:
     rep.say(f"Corpus: `{meta['corpus']}`  ")
     rep.say(f"Games: **{meta['n_games']:,}**, distinct cards: **{len(corpus.df):,}** "
             f"(cards with n_in_deck ≥ {MIN_N}: {len(corpus.C):,}).  ")
-    rep.say(f"Effect sizes in label-SD units use SD(score_play) = {SD_SCORE_PLAY}.")
+    rep.say(f"Effect sizes in label-SD units use SD(play_score) = {SD_PLAY_SCORE}.")
     rep.say()
 
 

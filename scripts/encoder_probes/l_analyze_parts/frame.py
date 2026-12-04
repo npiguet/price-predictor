@@ -72,9 +72,9 @@ def add_half_columns(df: pd.DataFrame) -> None:
         pre = f"h{h}_"
         df[f"{pre}n"], df[f"{pre}score"], df[f"{pre}played_rate"] = stratum_scores(
             df, Stratum(pre))
-        df[f"{pre}np"], df[f"{pre}score_play"], _ = stratum_scores(df, Stratum(pre, "_play"))
-        df[f"{pre}score_draw"] = draw_score(df, Stratum(pre))
-        df[f"dif{h}"] = df[f"{pre}score_play"] - df[f"{pre}score_draw"]
+        df[f"{pre}np"], df[f"{pre}play_score"], _ = stratum_scores(df, Stratum(pre, "_play"))
+        df[f"{pre}draw_score"] = draw_score(df, Stratum(pre))
+        df[f"dif{h}"] = df[f"{pre}play_score"] - df[f"{pre}draw_score"]
 
 
 def load(args: argparse.Namespace) -> tuple[pd.DataFrame, pd.DataFrame, dict]:

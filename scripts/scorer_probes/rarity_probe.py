@@ -71,7 +71,7 @@ def cell(s: pd.DataFrame, lab: str) -> str:
 
 
 def print_cells(d: pd.DataFrame, kind: str, mvs: list[int], mask: pd.Series) -> None:
-    """Mean score_play per rarity in each mana-value cell of the masked cards."""
+    """Mean play_score per rarity in each mana-value cell of the masked cards."""
     for mv in mvs:
         cells = [cell(d[(d.rar_min == r) & mask & (d.mv == mv)], lab)
                  for r, lab in enumerate(RARITY_LETTERS)]

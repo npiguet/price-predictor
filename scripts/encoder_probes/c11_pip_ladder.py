@@ -73,7 +73,7 @@ def ladder_row(L: pl.Scored, group: tuple[str, str, np.ndarray], pips: int) -> d
     dp = L.pr[m, pips] - L.pr[m, PRINTED_ARM]
     return {
         "class": cname, "color": cl, "n_pips": pips, "n": int(m.sum()),
-        "d_score_play_sd": float(ds.mean()), **head_ci(ds, "ds_ci_lo", "ds_ci_hi"),
+        "d_play_score_sd": float(ds.mean()), **head_ci(ds, "ds_ci_lo", "ds_ci_hi"),
         "d_played_rate_sd": float(dp.mean()), **head_ci(dp, "dp_ci_lo", "dp_ci_hi"),
         "off_manifold": float(L.off[m][:, pips].mean()),
     }

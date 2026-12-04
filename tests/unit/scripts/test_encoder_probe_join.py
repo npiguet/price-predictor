@@ -10,7 +10,7 @@ import pytest
 
 from tests.unit.scripts.conftest import SCRIPTS
 
-HEADS = ("score_play", "score_draw", "played_rate", "cast_lift",
+HEADS = ("play_score", "draw_score", "played_rate", "cast_lift",
          *(f"color_lift_{c}" for c in "WUBRG"))
 
 

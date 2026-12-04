@@ -1,5 +1,5 @@
-"""The nine raw and nine shrunk per-card labels ``train-encoder`` computes
-from the aggregated counters (FR-011, FR-012).
+"""The nine raw and nine shrunk winnability labels ``train-encoder`` computes
+per card from the aggregated counters (FR-011, FR-012).
 """
 
 from __future__ import annotations
@@ -11,8 +11,8 @@ from sealed.domain.encoder_model import COLOR_ORDER
 
 
 @dataclass(frozen=True)
-class CardLabels:
-    """Nine raw + nine shrunk labels per card.
+class WinnabilityLabels:
+    """One card's nine raw and nine shrunk winnability labels.
 
     ``None`` cells signal that the head's slice denominator was zero
     (FR-012). Such cells are written as the empty string in
@@ -25,10 +25,10 @@ class CardLabels:
 
     card_name: str
     counters: CardCounters
-    raw_score_play: float | None
-    shrunk_score_play: float | None
-    raw_score_draw: float | None
-    shrunk_score_draw: float | None
+    raw_play_score: float | None
+    shrunk_play_score: float | None
+    raw_draw_score: float | None
+    shrunk_draw_score: float | None
     raw_played_rate: float | None
     shrunk_played_rate: float | None
     raw_cast_lift: float | None
@@ -37,7 +37,7 @@ class CardLabels:
     shrunk_color_lift: dict[str, float | None]
 
 
-CardLabelMap = dict[str, CardLabels]
+WinnabilityLabelMap = dict[str, WinnabilityLabels]
 
 
 # ── Label arithmetic (FR-011 / FR-012) ──────────────────────────────────
@@ -47,32 +47,34 @@ def _safe_div(num: float, denom: float) -> float | None:
     return num / denom if denom > 0 else None
 
 
-def _score_play(c: CardCounters, k: float) -> tuple[float | None, float | None]:
-    """``score_play``: the signed played score over the ``@play`` games."""
-    in_deck_play = c.wins_when_in_deck_at_play + c.losses_when_in_deck_at_play
-    score_play_num = c.wins_when_played_at_play - c.losses_when_played_at_play
-    raw_score_play = _safe_div(score_play_num, in_deck_play)
-    shrunk_score_play = (
+def _play_score(c: CardCounters, k: float) -> tuple[float | None, float | None]:
+    """``play_score``: games won minus games lost with the card played, per
+    game, over the games its side played first."""
+    in_deck_play = c.wins_when_in_deck_played_first + c.losses_when_in_deck_played_first
+    play_score_num = c.wins_when_played_played_first - c.losses_when_played_played_first
+    raw_play_score = _safe_div(play_score_num, in_deck_play)
+    shrunk_play_score = (
         None if in_deck_play == 0
-        else score_play_num / (in_deck_play + k)
+        else play_score_num / (in_deck_play + k)
     )
-    return raw_score_play, shrunk_score_play
+    return raw_play_score, shrunk_play_score
 
 
-def _score_draw(c: CardCounters, k: float) -> tuple[float | None, float | None]:
-    """``score_draw``: the same over the ``@draw`` games (= primary - ``@play``)."""
-    wins_in_deck_draw = c.wins_when_in_deck - c.wins_when_in_deck_at_play
-    losses_in_deck_draw = c.losses_when_in_deck - c.losses_when_in_deck_at_play
-    wins_played_draw = c.wins_when_played - c.wins_when_played_at_play
-    losses_played_draw = c.losses_when_played - c.losses_when_played_at_play
+def _draw_score(c: CardCounters, k: float) -> tuple[float | None, float | None]:
+    """``draw_score``: the same over the games its side drew first (primary
+    minus played-first)."""
+    wins_in_deck_draw = c.wins_when_in_deck - c.wins_when_in_deck_played_first
+    losses_in_deck_draw = c.losses_when_in_deck - c.losses_when_in_deck_played_first
+    wins_played_draw = c.wins_when_played - c.wins_when_played_played_first
+    losses_played_draw = c.losses_when_played - c.losses_when_played_played_first
     in_deck_draw = wins_in_deck_draw + losses_in_deck_draw
-    score_draw_num = wins_played_draw - losses_played_draw
-    raw_score_draw = _safe_div(score_draw_num, in_deck_draw)
-    shrunk_score_draw = (
+    draw_score_num = wins_played_draw - losses_played_draw
+    raw_draw_score = _safe_div(draw_score_num, in_deck_draw)
+    shrunk_draw_score = (
         None if in_deck_draw == 0
-        else score_draw_num / (in_deck_draw + k)
+        else draw_score_num / (in_deck_draw + k)
     )
-    return raw_score_draw, shrunk_score_draw
+    return raw_draw_score, shrunk_draw_score
 
 
 def _played_rate(c: CardCounters, k: float) -> tuple[float, float]:
@@ -108,8 +110,9 @@ def _cast_lift(c: CardCounters, k: float) -> tuple[float | None, float | None]:
 def _color_lifts(
     c: CardCounters, k: float,
 ) -> tuple[dict[str, float | None], dict[str, float | None]]:
-    """``color_lift_X`` per WUBRG color: the signed played score in decks
-    of that color minus the card's overall (raw and shrunk) signed score.
+    """``color_lift_X`` per WUBRG color: the card's score in decks of that
+    color minus its overall (raw and shrunk) score, a score being games won
+    minus games lost with the card played, per game.
     """
     in_deck_total = c.wins_when_in_deck + c.losses_when_in_deck
     overall_num = c.wins_when_played - c.losses_when_played
@@ -140,20 +143,20 @@ def _color_lifts(
     return raw_color_lift, shrunk_color_lift
 
 
-def _card_labels(name: str, c: CardCounters, k: float) -> CardLabels:
-    """The nine raw and nine shrunk labels of one card seen in a deck."""
-    raw_score_play, shrunk_score_play = _score_play(c, k)
-    raw_score_draw, shrunk_score_draw = _score_draw(c, k)
+def _winnability_labels(name: str, c: CardCounters, k: float) -> WinnabilityLabels:
+    """The nine raw and nine shrunk winnability labels of one card seen in a deck."""
+    raw_play_score, shrunk_play_score = _play_score(c, k)
+    raw_draw_score, shrunk_draw_score = _draw_score(c, k)
     raw_played_rate, shrunk_played_rate = _played_rate(c, k)
     raw_cast_lift, shrunk_cast_lift = _cast_lift(c, k)
     raw_color_lift, shrunk_color_lift = _color_lifts(c, k)
-    return CardLabels(
+    return WinnabilityLabels(
         card_name=name,
         counters=c,
-        raw_score_play=raw_score_play,
-        shrunk_score_play=shrunk_score_play,
-        raw_score_draw=raw_score_draw,
-        shrunk_score_draw=shrunk_score_draw,
+        raw_play_score=raw_play_score,
+        shrunk_play_score=shrunk_play_score,
+        raw_draw_score=raw_draw_score,
+        shrunk_draw_score=shrunk_draw_score,
         raw_played_rate=raw_played_rate,
         shrunk_played_rate=shrunk_played_rate,
         raw_cast_lift=raw_cast_lift,
@@ -165,7 +168,7 @@ def _card_labels(name: str, c: CardCounters, k: float) -> CardLabels:
 
 def _build_label_map(
     counters: dict[str, CardCounters], shrinkage_k: float,
-) -> CardLabelMap:
+) -> WinnabilityLabelMap:
     """Compute 9 raw + 9 shrunk labels per card (FR-011, FR-012).
 
     Cards with zero total in-deck observations are excluded entirely.
@@ -176,7 +179,7 @@ def _build_label_map(
     """
     k = float(shrinkage_k)
     return {
-        name: _card_labels(name, c, k)
+        name: _winnability_labels(name, c, k)
         for name, c in counters.items()
         if c.wins_when_in_deck + c.losses_when_in_deck != 0
     }

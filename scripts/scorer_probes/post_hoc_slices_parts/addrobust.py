@@ -43,11 +43,11 @@ class AddSource:
     win_rates: dict
 
     def label(self, name: str) -> float | None:
-        """The card's shrunk_score_play when it is an embeddable nonland."""
+        """The card's shrunk_play_score when it is an embeddable nonland."""
         e = self.probe.embedding(name)
         if e is None or layout.is_land_embedding(e):
             return None
-        return (self.win_rates.get(name) or {}).get("shrunk_score_play")
+        return (self.win_rates.get(name) or {}).get("shrunk_play_score")
 
     def candidates(self, deck: list[str], others: list[tuple[str, ...]]) -> list:
         found = [(q, c) for other in others for c in nonbasic(other)

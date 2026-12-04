@@ -159,7 +159,7 @@ def _label_of(win_rates: dict) -> LabelOf:
         return LabelOf(win_rates, float("nan"))
     med = pl.median_label(win_rates)
     print(f"win-rate labels: {len(win_rates)} cards, "
-          f"median shrunk_score_play {med:+.4f} (fallback for unlabeled)")
+          f"median shrunk_play_score {med:+.4f} (fallback for unlabeled)")
     return LabelOf(win_rates, med)
 
 

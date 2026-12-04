@@ -15,7 +15,7 @@ from sealed.domain.match import Side
 from sealed.infrastructure.cards_played_reader import CardsPlayedRow
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 
-# ── Per-card counters and labels (replaces v1 CardLabel) ────────────────
+# ── Per-card counters ───────────────────────────────────────────────────
 
 # Letter → index into the per-color counter lists (WUBRG order). Note
 # that for a color-lift head, ``head_idx - _COLOR_LIFT_OFFSET`` already
@@ -32,10 +32,10 @@ def _empty_color_counts() -> list[int]:
 class CardCounters:
     """All raw counters maintained per card during aggregation.
 
-    The four primary counters and the four ``@play`` subset counters
+    The four primary counters and the four played-first subset counters
     track win/loss × played/in-deck; the four per-color counter lists
     hold the same, sliced by each of the WUBRG colors (indexed by
-    ``_COLOR_INDEX``). The ``@draw`` counterparts are derivable by
+    ``_COLOR_INDEX``). The drew-first counterparts are derivable by
     subtraction; the cast-lift "not played" counterparts are derivable
     from ``wins_when_in_deck - wins_when_played`` (and the loss analog).
     """
@@ -44,10 +44,10 @@ class CardCounters:
     losses_when_played: int = 0
     wins_when_in_deck: int = 0
     losses_when_in_deck: int = 0
-    wins_when_played_at_play: int = 0
-    losses_when_played_at_play: int = 0
-    wins_when_in_deck_at_play: int = 0
-    losses_when_in_deck_at_play: int = 0
+    wins_when_played_played_first: int = 0
+    losses_when_played_played_first: int = 0
+    wins_when_in_deck_played_first: int = 0
+    losses_when_in_deck_played_first: int = 0
     wins_when_played_with: list[int] = field(default_factory=_empty_color_counts)
     losses_when_played_with: list[int] = field(default_factory=_empty_color_counts)
     wins_when_in_deck_with: list[int] = field(default_factory=_empty_color_counts)
@@ -56,7 +56,7 @@ class CardCounters:
 
 # ── Color extraction helper (FR-010b, Decision D-16) ────────────────────
 
-# ── Aggregation (FR-010: primary + @play + per-color counters) ─────────
+# ── Aggregation (FR-010: primary + played-first + per-color counters) ──
 
 
 @dataclass(frozen=True)
@@ -67,14 +67,14 @@ class SideDeck:
     battlefield/stack; ``not_played`` lists distinct names that stayed
     in the deck (the two sets are disjoint per FR-004). ``colors`` is
     the deck's WUBRG color set as ``_COLOR_INDEX`` values. ``won`` and
-    ``at_play`` say whether this side won the game and went first.
+    ``played_first`` say whether this side won the game and played first.
     """
 
     played: list[str]
     not_played: list[str]
     colors: frozenset[int]
     won: bool
-    at_play: bool
+    played_first: bool
 
 
 def _counters_for(counters: dict[str, CardCounters], name: str) -> CardCounters:
@@ -95,42 +95,42 @@ def _count_colors(
             played_with[color] += 1
 
 
-def _record_win_at_play(c: CardCounters, played: bool) -> None:
-    c.wins_when_in_deck_at_play += 1
+def _record_win_played_first(c: CardCounters, played: bool) -> None:
+    c.wins_when_in_deck_played_first += 1
     if played:
-        c.wins_when_played_at_play += 1
+        c.wins_when_played_played_first += 1
 
 
-def _record_loss_at_play(c: CardCounters, played: bool) -> None:
-    c.losses_when_in_deck_at_play += 1
+def _record_loss_played_first(c: CardCounters, played: bool) -> None:
+    c.losses_when_in_deck_played_first += 1
     if played:
-        c.losses_when_played_at_play += 1
+        c.losses_when_played_played_first += 1
 
 
 def _record_win(c: CardCounters, played: bool, side: SideDeck) -> None:
-    """Fold one card of a winning deck: primary, ``@play``, per-color."""
+    """Fold one card of a winning deck: primary, played-first, per-color."""
     c.wins_when_in_deck += 1
     if played:
         c.wins_when_played += 1
-    if side.at_play:
-        _record_win_at_play(c, played)
+    if side.played_first:
+        _record_win_played_first(c, played)
     _count_colors(c.wins_when_in_deck_with, c.wins_when_played_with, side, played)
 
 
 def _record_loss(c: CardCounters, played: bool, side: SideDeck) -> None:
-    """Fold one card of a losing deck: primary, ``@play``, per-color."""
+    """Fold one card of a losing deck: primary, played-first, per-color."""
     c.losses_when_in_deck += 1
     if played:
         c.losses_when_played += 1
-    if side.at_play:
-        _record_loss_at_play(c, played)
+    if side.played_first:
+        _record_loss_played_first(c, played)
     _count_colors(c.losses_when_in_deck_with, c.losses_when_played_with, side, played)
 
 
 def _record_side(counters: dict[str, CardCounters], side: SideDeck) -> None:
     """Fold one side's deck of one game into ``counters``.
 
-    For each card the four primary counters, the four ``@play`` subset
+    For each card the four primary counters, the four played-first subset
     counters, and the four per-color counter slots (one per color in
     ``side.colors``) are incremented in a single pass over the deck.
     """
@@ -147,7 +147,7 @@ def _aggregate(
     """Single streaming pass over ``cards-played.txt`` (FR-010).
 
     For every card observed in either side's deck, fills the four
-    primary, four ``@play``, and 4×5 per-color counters. Each card's
+    primary, four played-first, and 4×5 per-color counters. Each card's
     color identity (as ``_COLOR_INDEX`` values) is resolved lazily from
     its converted ``mana cost:`` line and cached per card; each game's
     deck-color set is the union over its contents. Cards with no
@@ -177,16 +177,16 @@ def _aggregate(
 
     for row in rows:
         a_won = row.winner is Side.A
-        a_at_play = row.starter is Side.A
+        a_played_first = row.starter is Side.A
         _record_side(counters, SideDeck(
             played=row.cards_played_a, not_played=row.cards_not_played_a,
             colors=deck_color_set(row.cards_played_a, row.cards_not_played_a),
-            won=a_won, at_play=a_at_play,
+            won=a_won, played_first=a_played_first,
         ))
         _record_side(counters, SideDeck(
             played=row.cards_played_b, not_played=row.cards_not_played_b,
             colors=deck_color_set(row.cards_played_b, row.cards_not_played_b),
-            won=not a_won, at_play=not a_at_play,
+            won=not a_won, played_first=not a_played_first,
         ))
     return counters
 

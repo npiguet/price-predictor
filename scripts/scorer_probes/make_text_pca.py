@@ -31,7 +31,7 @@ from scorer_probes.card_store import FC, CardStore
 
 from price_predictor.domain.value_objects import WUBRG
 
-MAIN = ["shrunk_score_play", "shrunk_score_draw", "shrunk_played_rate",
+MAIN = ["shrunk_play_score", "shrunk_draw_score", "shrunk_played_rate",
         "shrunk_cast_lift"]
 COLOR = [f"shrunk_color_lift_{c}" for c in WUBRG]
 KS = [1, 2, 4, 8, 32]

@@ -388,7 +388,7 @@ FEAT_KEYS = ["is_creature", "is_land", "is_instant", "is_sorcery", "is_artifact"
              "power", "toughness", "has_evasion", "has_flying", "combat_kw_count",
              "is_removal", "draws_cards", "vanilla"]
 
-LABEL_KEYS = ["shrunk_score_play", "shrunk_score_draw", "shrunk_played_rate",
+LABEL_KEYS = ["shrunk_play_score", "shrunk_draw_score", "shrunk_played_rate",
               "shrunk_cast_lift"]
 
 COLUMNS = (

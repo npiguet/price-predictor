@@ -92,7 +92,7 @@ def group_stats(df, col, mask, label):
 
 NUMERIC = ["v_swap", "v_loo_rel", "v_loo_raw", "mean_deck_score", "mv", "colors",
            "power", "toughness", "det_power", "det_toughness", "combat_kw_count",
-           "shrunk_score_play", "shrunk_score_draw", "shrunk_played_rate",
+           "shrunk_play_score", "shrunk_draw_score", "shrunk_played_rate",
            "shrunk_cast_lift", "n_obs", "n_loo_contexts", "n_swap_contexts",
            "release_year", "printings_count"]
 FLAGS = ["is_creature", "is_instant", "is_sorcery", "is_artifact", "is_enchantment",
@@ -161,8 +161,8 @@ def prepare(path: Path) -> pd.DataFrame:
 
 
 CORR_VARS = [
-    ("shrunk_score_play", "empirical score_play label"),
-    ("shrunk_score_draw", "empirical score_draw label"),
+    ("shrunk_play_score", "empirical play_score label"),
+    ("shrunk_draw_score", "empirical draw_score label"),
     ("shrunk_played_rate", "empirical played_rate label"),
     ("shrunk_cast_lift", "empirical cast_lift label"),
     ("mv", "mana value"),
@@ -219,7 +219,7 @@ def shrink_cell(a: float, b: float) -> str:
 
 def print_shrinkage(res_a2, res_b, terms: list[str]) -> None:
     """Model B's gain in R^2 over A', and each term's coefficient in both."""
-    print(f"\n**delta R^2 from adding shrunk_score_play: "
+    print(f"\n**delta R^2 from adding shrunk_play_score: "
           f"{res_b['r2'] - res_a2['r2']:+.4f}** "
           f"({res_a2['r2']:.4f} -> {res_b['r2']:.4f}, N = {res_b['n']})\n")
     ba = dict(zip(res_a2["names"], res_a2["beta"]))
@@ -237,19 +237,19 @@ def section_ols(df):
     res_a = fit(df, terms)
     print_ols("Model A -- card properties only", res_a)
 
-    sub = df[df["shrunk_score_play"].notna()]
+    sub = df[df["shrunk_play_score"].notna()]
     if len(sub) < len(terms) + 10:
-        print("\n_too few rows with a score_play label for model B._")
+        print("\n_too few rows with a play_score label for model B._")
         return
     res_a2 = fit(sub, terms)
-    res_b = fit(sub, terms + ["shrunk_score_play"])
+    res_b = fit(sub, terms + ["shrunk_play_score"])
     if models_agree(res_a, res_a2):
-        print("\n**Model A' -- same terms, restricted to rows with a score_play label**\n")
+        print("\n**Model A' -- same terms, restricted to rows with a play_score label**\n")
         print("_identical to model A: every scored card carries an empirical label._")
     else:
-        print_ols("Model A' -- same terms, restricted to rows with a score_play label",
+        print_ols("Model A' -- same terms, restricted to rows with a play_score label",
                   res_a2)
-    print_ols("Model B -- A' + empirical shrunk_score_play", res_b)
+    print_ols("Model B -- A' + empirical shrunk_play_score", res_b)
     if res_a2 and res_b:
         print_shrinkage(res_a2, res_b, terms)
 
@@ -301,7 +301,7 @@ def section_groups(df):
 def section_extremes(df, k):
     print(f"\n\n## 4. Extremes: top/bottom {k} cards by v_swap\n")
     cols = ["name", "v_swap", "n_swap_contexts", "mv", "rarity",
-            "shrunk_score_play", "category"]
+            "shrunk_play_score", "category"]
     cols = [c for c in cols if c in df.columns]
     d = df.sort_values("v_swap", ascending=False)
 
@@ -313,8 +313,8 @@ def section_extremes(df, k):
             ctx = int(ctx) if pd.notna(ctx) else 0
             rows.append([r["name"], fmt(r["v_swap"]), ctx,
                          fmt(r.get("mv"), 1), r.get("rarity", "") or "--",
-                         fmt(r.get("shrunk_score_play"), 4), r.get("category", "")])
-        print(md_table(["name", "v_swap", "ctx", "mv", "rarity", "score_play", "category"],
+                         fmt(r.get("shrunk_play_score"), 4), r.get("category", "")])
+        print(md_table(["name", "v_swap", "ctx", "mv", "rarity", "play_score", "category"],
                        rows))
 
     block(d.head(k), f"top {k}")

@@ -42,13 +42,13 @@ def sweep_table(col: str, values: list, S: pl.Scored) -> pd.DataFrame:
     cis = [bootstrap_ci(S.sp[:, i], Resample(seed=7)) for i in range(len(values))]
     tab = pd.DataFrame({
         col: values,
-        "score_play_sd": S.sp.mean(axis=0),
+        "play_score_sd": S.sp.mean(axis=0),
         "ci_lo": [lo for lo, _ in cis],
         "ci_hi": [hi for _, hi in cis],
         "played_rate_sd": S.pr.mean(axis=0),
         "off_manifold": S.off.mean(axis=0),
     })
-    tab["marginal"] = tab["score_play_sd"].diff()
+    tab["marginal"] = tab["play_score_sd"].diff()
     return tab
 
 

@@ -287,8 +287,8 @@ def fig_pc_labels(inputs: Inputs, save: Callable) -> None:
     x = np.arange(len(ks))
     series = [("played_rate", data["r2"]["shrunk_played_rate"], BLUE, "o", "-"),
               ("cast_lift", data["r2"]["shrunk_cast_lift"], GREEN, "^", "-"),
-              ("score_play", data["r2"]["shrunk_score_play"], ORANGE, "s", "-"),
-              ("score_draw", data["r2"]["shrunk_score_draw"], ORANGE, "v", "--"),
+              ("play_score", data["r2"]["shrunk_play_score"], ORANGE, "s", "-"),
+              ("draw_score", data["r2"]["shrunk_draw_score"], ORANGE, "v", "--"),
               ("color_lift (avg of 5)", data["r2"]["color_lift_avg"], RED, "d", "-")]
 
     fig, ax = plt.subplots(figsize=(6.6, 4.0))
@@ -391,7 +391,7 @@ def fig_color_economics(inputs: Inputs, save: Callable) -> None:
         ax.text(xi, -0.008, f"n={data[t]['decks']:,}", ha="center", fontsize=8,
                 color=GRAY)
     ax.set_xticks(x, [t + " colors" for t in COST_TIERS])
-    ax.set_ylabel("mean win-rate label (shrunk_score_play)")
+    ax.set_ylabel("mean win-rate label (shrunk_play_score)")
     ax.set_ylim(-0.012, 0.085)
     ax.set_title("A color is added only for better-than-average cards")
     ax.legend(frameon=False, fontsize=9, loc="upper left")

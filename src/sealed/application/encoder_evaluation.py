@@ -90,7 +90,7 @@ def _format_head_corrs(corrs: dict[str, float | None]) -> str:
 
     signed = " ".join(
         f"{name}={fmt(corrs[name])}"
-        for name in ("score_play", "score_draw", "played_rate", "cast_lift")
+        for name in ("play_score", "draw_score", "played_rate", "cast_lift")
     )
     color = " ".join(f"{c}={fmt(corrs[f'color_lift_{c}'])}" for c in COLOR_ORDER)
     return f"validation corr (pred vs target): {signed} | color_lift {color}"

@@ -1,4 +1,4 @@
-"""R4 — cast_lift head anatomy: is it a (score_play, MV) re-encoding?"""
+"""R4 — cast_lift head anatomy: is it a (play_score, MV) re-encoding?"""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from _lib.stats import (
 )
 from sklearn.linear_model import LinearRegression
 
-OTHER_HEADS = ("score_play", "score_draw", "played_rate", "played_rate@logit")
+OTHER_HEADS = ("play_score", "draw_score", "played_rate", "played_rate@logit")
 
 
 @dataclass(frozen=True)
@@ -41,19 +41,19 @@ def output_correlations(fr: S.ProbeFrame, cast_rows: CastRows) -> list[list]:
     MV and pips, on val cards."""
     cast, sel, mv, pips = cast_rows.cast, cast_rows.sel, cast_rows.mv, cast_rows.pips
     pred_h, n = fr.pred_h, int(sel.sum())
-    lab_play, lab_rate = fr.label("score_play").y, fr.label("played_rate").y
+    lab_play, lab_rate = fr.label("play_score").y, fr.label("played_rate").y
     pairs = {
-        "pred cast_lift ↔ pred score_play": (pred_h["cast_lift"], pred_h["score_play"]),
-        "pred cast_lift ↔ pred score_draw": (pred_h["cast_lift"], pred_h["score_draw"]),
+        "pred cast_lift ↔ pred play_score": (pred_h["cast_lift"], pred_h["play_score"]),
+        "pred cast_lift ↔ pred draw_score": (pred_h["cast_lift"], pred_h["draw_score"]),
         "pred cast_lift ↔ pred played_rate": (pred_h["cast_lift"], pred_h["played_rate"]),
         "pred cast_lift ↔ MV": (pred_h["cast_lift"], mv),
         "pred cast_lift ↔ total pips": (pred_h["cast_lift"], pips),
         "pred cast_lift ↔ label cast_lift": (pred_h["cast_lift"], cast.y),
-        "label cast_lift ↔ label score_play": (cast.y, lab_play),
+        "label cast_lift ↔ label play_score": (cast.y, lab_play),
         "label cast_lift ↔ label played_rate": (cast.y, lab_rate),
         "label cast_lift ↔ MV": (cast.y, mv),
         "label cast_lift ↔ total pips": (cast.y, pips),
-        "pred score_play ↔ label score_play": (pred_h["score_play"], lab_play),
+        "pred play_score ↔ label play_score": (pred_h["play_score"], lab_play),
     }
     rows = []
     for name, (a, b) in pairs.items():
@@ -74,7 +74,7 @@ def r2_of(X: np.ndarray, y: np.ndarray, w: np.ndarray) -> tuple[float, float]:
 
 
 def incremental_validity(fr: S.ProbeFrame, cast_rows: CastRows) -> dict:
-    """(c) what the cast_lift head adds over score_play, MV and played_rate,
+    """(c) what the cast_lift head adds over play_score, MV and played_rate,
     in both directions, and how much of its weight vector the other heads span."""
     cast, sel, pips = cast_rows.cast, cast_rows.sel, cast_rows.pips
     p = fr.pred_h
@@ -85,15 +85,15 @@ def incremental_validity(fr: S.ProbeFrame, cast_rows: CastRows) -> dict:
                                + [np.asarray(c, float)[sel] for c in cols])
 
     y, w = cast.y[sel], cast.w[sel]
-    core = [p["score_play"], *mvc, p["played_rate"]]
+    core = [p["play_score"], *mvc, p["played_rate"]]
     blocks = {
         "MV, MV²": [*mvc],
-        "pred score_play": [p["score_play"]],
-        "pred score_play + MV, MV²": [p["score_play"], *mvc],
-        "pred score_play + MV, MV² + pred played_rate": core,
+        "pred play_score": [p["play_score"]],
+        "pred play_score + MV, MV²": [p["play_score"], *mvc],
+        "pred play_score + MV, MV² + pred played_rate": core,
         "… + pred cast_lift": core + [p["cast_lift"]],
-        "… + pred score_draw too":
-            [p["score_play"], p["score_draw"], *mvc, p["played_rate"], p["cast_lift"]],
+        "… + pred draw_score too":
+            [p["play_score"], p["draw_score"], *mvc, p["played_rate"], p["cast_lift"]],
         "pred cast_lift alone": [p["cast_lift"]],
         "pred cast_lift + MV, MV²": [p["cast_lift"], *mvc],
     }
@@ -103,7 +103,7 @@ def incremental_validity(fr: S.ProbeFrame, cast_rows: CastRows) -> dict:
         ins, cv = r2_of(design(cols), y, w)
         rows.append([name, len(cols), f"{ins:.4f}", f"{cv:.4f}",
                      "" if prev is None else f"{cv - prev:+.4f}"])
-        if name.startswith("pred score_play + MV, MV² + pred played_rate"):
+        if name.startswith("pred play_score + MV, MV² + pred played_rate"):
             prev = cv
         if name == "… + pred cast_lift":
             out["c_delta_cv_r2_from_cast_head"] = cv - prev
@@ -120,13 +120,13 @@ def incremental_validity(fr: S.ProbeFrame, cast_rows: CastRows) -> dict:
     # the mirror question: is the *predicted* cast_lift a re-encoding?
     yp = np.asarray(p["cast_lift"], float)[sel]
     rows_m = []
-    for name, cols in (("pred score_play", [p["score_play"]]),
-                       ("+ MV, MV²", [p["score_play"], *mvc]),
+    for name, cols in (("pred play_score", [p["play_score"]]),
+                       ("+ MV, MV²", [p["play_score"], *mvc]),
                        ("+ pred played_rate", core),
-                       ("+ pred score_draw",
-                        [p["score_play"], p["score_draw"], *mvc, p["played_rate"]]),
+                       ("+ pred draw_score",
+                        [p["play_score"], p["draw_score"], *mvc, p["played_rate"]]),
                        ("+ total pips",
-                        [p["score_play"], p["score_draw"], *mvc, p["played_rate"], pips])):
+                        [p["play_score"], p["draw_score"], *mvc, p["played_rate"], pips])):
         X = design(cols)
         rows_m.append([name, f"{pl.r_squared(yp, X @ wls(X, yp, w).beta, w):.4f}"])
     out["c_pred_cast_reencoding"] = rows_m

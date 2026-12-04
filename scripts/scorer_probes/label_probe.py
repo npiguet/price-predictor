@@ -109,9 +109,9 @@ def join_labels(args: argparse.Namespace) -> pd.DataFrame:
             return np.nan if rec[col] is None else float(rec[col])
 
         r = {"name": name, "n": g("wins_when_in_deck") + g("losses_when_in_deck"),
-             "sp": g("shrunk_score_play"), "sd": g("shrunk_score_draw"),
+             "sp": g("shrunk_play_score"), "sd": g("shrunk_draw_score"),
              "pr": g("shrunk_played_rate"), "cl": g("shrunk_cast_lift"),
-             "rsp": g("raw_score_play")}
+             "rsp": g("raw_play_score")}
         r.update(props(card))
         rows.append(r)
     return pd.DataFrame(rows)
@@ -167,7 +167,7 @@ def print_groups(d: pd.DataFrame) -> None:
 
 def print_mv_slices(d: pd.DataFrame) -> None:
     print_creature_vs_spell(d)
-    print("\n--- by MV: played_rate & score_play (creatures only) ---")
+    print("\n--- by MV: played_rate & play_score (creatures only) ---")
     c = d[d.creature == 1]
     for mv in range(0, 9):
         s = c[c.mv == mv]

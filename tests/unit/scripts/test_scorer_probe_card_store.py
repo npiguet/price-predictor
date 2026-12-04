@@ -95,10 +95,10 @@ def _pips(**cards) -> colors.DeckPips:
 
 
 def test_the_splash_tally_splits_main_and_off_colour_labels():
-    tally = colors.SplashTally({"A": {"shrunk_score_play": 0.1},
-                                "B": {"shrunk_score_play": 0.2},
-                                "C": {"shrunk_score_play": -0.1},
-                                "L": {"shrunk_score_play": 0.5}})
+    tally = colors.SplashTally({"A": {"shrunk_play_score": 0.1},
+                                "B": {"shrunk_play_score": 0.2},
+                                "C": {"shrunk_play_score": -0.1},
+                                "L": {"shrunk_play_score": 0.5}})
     tally.add("XYZ", _pips(A=[2, 0, 0, 0, 0], B=[0, 3, 0, 0, 0], C=[0, 0, 1, 0, 0],
                            L=[0, 0, 0, 0, 0]))
     group = tally.groups[3]

@@ -1,8 +1,8 @@
 """Sealed encoder: token encoder + card encoder block + label heads + MLM head.
 
 Trained from scratch under spec 016's multi-head + MLM objective: five
-label heads predict the nine winnability labels per card (``score_play``,
-``score_draw``, ``played_rate``, ``cast_lift``, and one ``color_lift`` per
+label heads predict the nine winnability labels per card (``play_score``,
+``draw_score``, ``played_rate``, ``cast_lift``, and one ``color_lift`` per
 WUBRG color, the last five from one five-output head) beside a
 masked-language modeling head reading the contextualized token sequence.
 The label heads and the MLM head are training-only and filtered out at
@@ -24,6 +24,11 @@ from price_predictor.domain.value_objects import WUBRG
 # ``card_embedding_layout``), re-exported here under the domain name the
 # sealed encoder and its label heads read.
 COLOR_ORDER: tuple[str, ...] = WUBRG
+
+#: The five label heads, by their name under ``label_heads`` in the state dict.
+LABEL_HEAD_NAMES: tuple[str, ...] = (
+    "play_score", "draw_score", "played_rate", "cast_lift", "color_lift",
+)
 
 
 @dataclass
@@ -193,14 +198,14 @@ def _build_label_heads(in_features: int) -> nn.ModuleDict:
     ``in_features`` is the pooled card vector width (``SealedEncoderConfig
     .pooled_dim`` — ``2 * d_model`` for the dual attention‖max pool,
     ``d_model`` for the attention-only pool). The four signed heads
-    (``score_play``, ``score_draw``, ``cast_lift``, ``color_lift``) project
+    (``play_score``, ``draw_score``, ``cast_lift``, ``color_lift``) project
     to ``[-1, +1]`` via ``Tanh``; ``played_rate`` projects to ``[0, 1]``
     via ``Sigmoid``. ``color_lift`` is one fused five-output projection
     with one column per WUBRG letter.
     """
     return nn.ModuleDict({
-        "score_play": nn.Sequential(nn.Linear(in_features, 1), nn.Tanh()),
-        "score_draw": nn.Sequential(nn.Linear(in_features, 1), nn.Tanh()),
+        "play_score": nn.Sequential(nn.Linear(in_features, 1), nn.Tanh()),
+        "draw_score": nn.Sequential(nn.Linear(in_features, 1), nn.Tanh()),
         "played_rate": nn.Sequential(nn.Linear(in_features, 1), nn.Sigmoid()),
         "cast_lift": nn.Sequential(nn.Linear(in_features, 1), nn.Tanh()),
         "color_lift": nn.Sequential(
@@ -275,7 +280,7 @@ class SealedEncoderModel(nn.Module):
         """Full training path.
 
         Returns a dict with keys:
-          * ``score_play``, ``score_draw``, ``played_rate``, ``cast_lift``
+          * ``play_score``, ``draw_score``, ``played_rate``, ``cast_lift``
             — each ``(B,)``, range-matched.
           * ``color_lift`` — ``(B, 5)`` (one column per WUBRG letter, in
             ``COLOR_ORDER``).
@@ -288,7 +293,7 @@ class SealedEncoderModel(nn.Module):
         """
         contextualized, pooled = self._encode(input_ids, attention_mask)
         out: dict[str, torch.Tensor] = {}
-        for name in ("score_play", "score_draw", "played_rate", "cast_lift"):
+        for name in ("play_score", "draw_score", "played_rate", "cast_lift"):
             out[name] = self.label_heads[name](pooled).squeeze(-1)
         out["color_lift"] = self.label_heads["color_lift"](pooled)
         out["contextualized"] = contextualized

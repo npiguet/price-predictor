@@ -1,6 +1,6 @@
 """Which per-card win-rate axis does an agent's pick order actually follow?
 
-``analyze_pick_quality.py`` scores picks on one quality scale, ``score_play``,
+``analyze_pick_quality.py`` scores picks on one quality scale, ``play_score``,
 which is a net-winning-influence measure and the closest thing in
 ``cards-win-rates.txt`` to raw card power. The encoder (spec
 2026-05-03-card-winnability-pretraining) is trained on five axes, and there is no
@@ -15,8 +15,8 @@ axis, as a percentile among the cards that were still available:
 
 Axes compared, all shrunk forms:
 
-  score_play   net winning influence on the play (the incumbent scale)
-  score_draw   net winning influence on the draw
+  play_score   net winning influence on the play (the incumbent scale)
+  draw_score   net winning influence on the draw
   played_rate  how often the card gets cast when it is in a deck
   cast_lift    how much casting it changes the result, net of deck quality
   color_lift   affinity for the colours this seat ended up in: the mean of
@@ -76,7 +76,7 @@ from draft_corpus_common import (
     top_two_colours,
 )
 
-AXES = ["score_play", "score_draw", "played_rate", "cast_lift"]
+AXES = ["play_score", "draw_score", "played_rate", "cast_lift"]
 ALL_AXES = AXES + ["color_lift"]
 
 
