@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 class ResumeState:
     model: DeckScorer
     start_epoch: int
-    best_val_accuracy: float
+    best_scorer_accuracy: float
     optimizer_state: dict | None
     encoder_state_dict: dict | None = None
     encoder_config: dict | None = None
@@ -75,7 +75,7 @@ def _resume_or_build_model(
         return ResumeState(
             model=model,
             start_epoch=checkpoint.epoch + 1,
-            best_val_accuracy=checkpoint.best_val_accuracy,
+            best_scorer_accuracy=checkpoint.best_scorer_accuracy,
             optimizer_state=checkpoint.optimizer_state_dict or None,
             encoder_state_dict=checkpoint.encoder_state_dict,
             encoder_config=checkpoint.encoder_config,
@@ -94,7 +94,7 @@ def _resume_or_build_model(
         return ResumeState(
             model=model,
             start_epoch=0,
-            best_val_accuracy=-1.0,
+            best_scorer_accuracy=-1.0,
             optimizer_state=None,  # a starting checkpoint resets training-loop state
             encoder_state_dict=None,  # encoder weights come from --encoder-checkpoint
             encoder_config=None,
@@ -104,7 +104,7 @@ def _resume_or_build_model(
     return ResumeState(
         model=DeckScorer(config.scorer_config(d_model=embedding_dim)),
         start_epoch=0,
-        best_val_accuracy=-1.0,
+        best_scorer_accuracy=-1.0,
         optimizer_state=None,
         phase=requested_phase,
     )

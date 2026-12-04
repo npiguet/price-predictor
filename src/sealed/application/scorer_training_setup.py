@@ -153,7 +153,7 @@ def _prepare(
         latest_path=config.checkpoint_dir / config.latest_checkpoint_name(),
         best_path=config.checkpoint_dir / config.best_checkpoint_name(),
         start_epoch=resume.start_epoch,
-        best_val_accuracy=resume.best_val_accuracy,
+        best_scorer_accuracy=resume.best_scorer_accuracy,
         device=device,
         train_config=train_config,
         encoder=phase_b.encoder,

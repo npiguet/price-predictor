@@ -150,7 +150,7 @@ def _add_scorer_phase_flags(train_parser: argparse.ArgumentParser) -> None:
         "--patience", type=int, default=None,
         help=(
             "Early-stop after this many consecutive epochs without a new "
-            "peak val_acc (default: 5). Resumable."
+            "peak scorer accuracy (default: 5). Resumable."
         ),
     )
 
@@ -408,7 +408,8 @@ class _ResumedScorer:
 
 def _load_scorer_checkpoints(args: argparse.Namespace) -> _ResumedScorer | int:
     """Load ``--resume``'s and ``--scorer-checkpoint``'s checkpoints; exit 2
-    when one is missing."""
+    when one is missing or lacks an entry the run needs."""
+    from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
     from sealed.infrastructure.scorer_store import ScorerStore
 
     resumed = _ResumedScorer()
@@ -418,7 +419,7 @@ def _load_scorer_checkpoints(args: argparse.Namespace) -> _ResumedScorer | int:
             resumed = _ResumedScorer(loaded.train_config, loaded.encoder_state_dict is not None)
         if args.scorer_checkpoint is not None:
             ScorerStore().load_checkpoint(Path(args.scorer_checkpoint))
-    except FileNotFoundError as exc:
+    except (FileNotFoundError, MissingCheckpointEntry) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
     return resumed

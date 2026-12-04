@@ -10,7 +10,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 import torch
 
-from sealed.domain.deck_scorer import ScorerConfig, DeckScorer
+from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.infrastructure.cli_decks import _parse_label, _parse_restarts
 from sealed.infrastructure.cli_encode_cards import run_encode_cards
 from sealed.infrastructure.cli_evaluate_scorer import run_evaluate_scorer
@@ -178,7 +178,7 @@ def _write_phase_a_checkpoint(path: Path) -> None:
     model = DeckScorer(cfg)
     optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
     ScorerStore().save_checkpoint(
-        model, optimizer, epoch=1, best_val_accuracy=0.5,
+        model, optimizer, epoch=1, best_scorer_accuracy=0.5,
         config=cfg, path=path,
         train_config={"lr": 1e-5, "embedding_lr": 0.0},
     )
@@ -190,7 +190,7 @@ def _write_phase_b_checkpoint(path: Path) -> None:
     model = DeckScorer(cfg)
     optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
     ScorerStore().save_checkpoint(
-        model, optimizer, epoch=2, best_val_accuracy=0.6,
+        model, optimizer, epoch=2, best_scorer_accuracy=0.6,
         config=cfg, path=path,
         encoder_state_dict={"layer.weight": torch.zeros(2, 3)},
         encoder_config={
@@ -223,6 +223,18 @@ class TestEvaluateScorerBestOf:
 class TestTrainScorerCliRejections:
     """The run_train_scorer CLI layer rejects every invalid
     invocation shape with the contract's exact error messages."""
+
+    def test_resume_without_best_scorer_accuracy_rejected(self, tmp_path, capsys):
+        ckpt = tmp_path / "no_metric.pt"
+        _write_phase_a_checkpoint(ckpt)
+        payload = torch.load(ckpt, weights_only=False)
+        del payload["best_scorer_accuracy"]
+        torch.save(payload, ckpt)
+        rc = run_train_scorer(_train_args(resume=str(ckpt)))
+        assert rc == 2
+        err = capsys.readouterr().err
+        assert "has no 'best_scorer_accuracy' entry" in err
+        assert "train-scorer" in err
 
     def test_resume_phase_a_with_phase_b_lr_rejected(self, tmp_path, capsys):
         ckpt = tmp_path / "phase_a.pt"

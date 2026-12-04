@@ -25,10 +25,10 @@ def _log(message: str) -> None:
 
 
 class _EntropySchedule:
-    """Val-reward-driven entropy-coefficient decay (FR-016).
+    """Validation-reward-driven entropy-coefficient decay (FR-016).
 
-    Held constant at ``initial`` until val reward has improved monotonically for
-    ``decay_after`` consecutive epochs; thereafter multiplied by ``factor`` at
+    Held constant at ``initial`` until the validation reward has improved
+    monotonically for ``decay_after`` consecutive epochs; thereafter multiplied by ``factor`` at
     the end of every epoch that fails to improve on the previous best.
     """
 
@@ -41,18 +41,18 @@ class _EntropySchedule:
         self.prev: float | None = None
         self.best = float("-inf")
 
-    def update(self, val_reward: float) -> float:
-        if self.prev is not None and val_reward > self.prev:
+    def update(self, validation_reward: float) -> float:
+        if self.prev is not None and validation_reward > self.prev:
             self.streak += 1
         else:
             self.streak = 0
         if self.streak >= self.decay_after:
             self.armed = True
-        improved_best = val_reward > self.best
+        improved_best = validation_reward > self.best
         if self.armed and not improved_best:
             self.coef *= self.factor
-        self.prev = val_reward
-        self.best = max(self.best, val_reward)
+        self.prev = validation_reward
+        self.best = max(self.best, validation_reward)
         return self.coef
 
 
@@ -91,7 +91,7 @@ def _log_epoch(at: EvalPoint, stats: _EpochStats, report: ValidationReport) -> N
         f"picker_loss={policy:.4f}",
         f"entropy_loss={entropy:.4f}",
         f"aux_loss={aux:.4f}",
-        f"val_reward={report.mean_reward:.4f}",
+        f"validation_reward={report.mean_reward:.4f}",
     ]
     if kl != 0.0:
         parts.append(f"kl={kl:.4f}")
@@ -174,7 +174,7 @@ class PickerTrainingLoop:
         if not _should_stop(self.best.evals_since, patience):
             return False
         _log(
-            f"Early stop: {self.best.evals_since} evals without val-reward "
+            f"Early stop: {self.best.evals_since} evals without validation reward "
             f"improvement (--patience={patience})"
         )
         return True

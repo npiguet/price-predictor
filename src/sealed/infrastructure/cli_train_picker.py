@@ -67,7 +67,7 @@ def _add_picker_start_flags(parser: argparse.ArgumentParser) -> None:
         "--resume", default=None,
         help=(
             "Continue a stopped run from this checkpoint (weights, optimizer, "
-            "epoch, best_val_reward). The run keeps the --picker-checkpoint it "
+            "epoch, best_validation_reward). The run keeps the --picker-checkpoint it "
             "started from as its reference picker. Architecture flags "
             "forbidden. Mutually exclusive with --picker-checkpoint."
         ),
@@ -110,7 +110,10 @@ def _add_picker_objective_flags(parser: argparse.ArgumentParser) -> None:
     """The loss: the aux weight, advantage normalization and the objective."""
     parser.add_argument(
         "--aux-weight", type=float, default=None, dest="aux_weight",
-        help="Coefficient on the MSE loss of the aux head that predicts a pool's mean picker reward (default: 0.1). Resumable.",
+        help=(
+            "Coefficient on the MSE loss of the aux head that predicts a pool's "
+            "mean picker reward (default: 0.1). Resumable."
+        ),
     )
     parser.add_argument(
         "--normalize-advantage", default=None,
@@ -199,7 +202,7 @@ def _add_picker_schedule_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--patience", type=int, default=None, dest="patience",
         help=(
-            "Early-stop after this many evals (mini-epochs) without val-reward "
+            "Early-stop after this many evals (mini-epochs) without validation reward "
             "improvement (default: 10). Equals epochs when --evals-per-epoch=1. "
             "Resumable."
         ),
@@ -348,14 +351,16 @@ class _ResumedPicker:
 
 
 def _load_resumed_picker(args: argparse.Namespace) -> _ResumedPicker | int:
-    """Load ``--resume``'s checkpoint; exit 2 when it is missing."""
+    """Load ``--resume``'s checkpoint; exit 2 when it is missing or lacks an
+    entry the run needs."""
+    from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
     from sealed.infrastructure.picker_store import PickerStore
 
     if args.resume is None:
         return _ResumedPicker()
     try:
         resumed = PickerStore().load_checkpoint(Path(args.resume))
-    except FileNotFoundError as exc:
+    except (FileNotFoundError, MissingCheckpointEntry) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
     return _ResumedPicker(resumed.train_config)

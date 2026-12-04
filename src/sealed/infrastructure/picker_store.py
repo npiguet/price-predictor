@@ -1,10 +1,10 @@
 """Save and load deck picker checkpoints (.pt files).
 
 Thin mirror of ``ScorerStore``: the same ``(model_state_dict,
-optimizer_state_dict, epoch, best_val_*, config, train_config)`` payload, with
-the metric renamed ``best_val_reward`` to reflect the deck picker's REINFORCE
-val-reward semantics. Picker checkpoints carry picker weights only — no scorer
-or encoder weights (FR-038).
+optimizer_state_dict, epoch, <best metric>, config, train_config)`` payload,
+whose best metric is ``best_validation_reward``, the best validation reward the
+run has reached. Picker checkpoints carry picker weights only — no scorer or
+encoder weights (FR-038).
 """
 
 from __future__ import annotations
@@ -18,9 +18,10 @@ import torch.optim
 
 from price_predictor.infrastructure.torch_checkpoint import (
     load_checkpoint,
+    required_entry,
     save_checkpoint,
 )
-from sealed.domain.deck_picker import DeckPickerConfig, DeckPicker
+from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
 
 
 @dataclass(frozen=True)
@@ -30,7 +31,7 @@ class LoadedPickerCheckpoint:
     model_state_dict: dict[str, Any]
     optimizer_state_dict: dict[str, Any]
     epoch: int
-    best_val_reward: float
+    best_validation_reward: float
     config: DeckPickerConfig
     train_config: dict[str, Any] | None = None
 
@@ -43,7 +44,7 @@ class PickerStore:
         model: nn.Module,
         optimizer: torch.optim.Optimizer,
         epoch: int,
-        best_val_reward: float,
+        best_validation_reward: float,
         config: DeckPickerConfig,
         path: Path,
         *,
@@ -53,7 +54,7 @@ class PickerStore:
             "model_state_dict": model.state_dict(),
             "optimizer_state_dict": optimizer.state_dict(),
             "epoch": epoch,
-            "best_val_reward": best_val_reward,
+            "best_validation_reward": best_validation_reward,
         }
         if train_config is not None:
             payload["train_config"] = train_config
@@ -67,7 +68,10 @@ class PickerStore:
             model_state_dict=payload["model_state_dict"],
             optimizer_state_dict=payload.get("optimizer_state_dict", {}),
             epoch=payload["epoch"],
-            best_val_reward=payload.get("best_val_reward", float("-inf")),
+            best_validation_reward=required_entry(
+                payload, "best_validation_reward", path,
+                "Train the deck picker again with `train-picker`.",
+            ),
             config=config,
             train_config=payload.get("train_config"),
         )

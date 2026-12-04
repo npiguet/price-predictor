@@ -1,7 +1,7 @@
 """Training use case for the deck picker.
 
 REINFORCE-from-random-init against the training scorer, with a per-pool
-empirical-mean baseline, an entropy bonus on a val-reward-driven decay
+empirical-mean baseline, an entropy bonus on a validation-reward-driven decay
 schedule, and an auxiliary head that predicts a pool's mean picker reward (spec 017).
 
 shared-trainer (resolved, spec 018): four trainers now share the resume /
@@ -47,9 +47,9 @@ from sealed.application.picker_training_run import (
     TrainingModels,
     TrainingRun,
 )
-from sealed.domain.deck_search import NONLAND_DECK_SIZE
-from sealed.domain.deck_picker import DeckPickerConfig, DeckPicker
+from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
 from sealed.domain.deck_scorer import DeckScorer
+from sealed.domain.deck_search import NONLAND_DECK_SIZE
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 from sealed.infrastructure.picker_store import PickerStore
 from sealed.infrastructure.pool_file_reader import parse_pools
@@ -113,7 +113,7 @@ def _build_train_config(config: TrainPickerConfig) -> dict[str, Any]:
 @dataclass
 class TrainPickerResult:
     model: DeckPicker
-    best_val_reward: float
+    best_validation_reward: float
     best_epoch: int
     best_path: Path
 
@@ -202,12 +202,12 @@ class TrainPickerUseCase:
             checkpoints=_checkpoint_targets(config, store),
             rng=random.Random(RANDOM_SEED), start_epoch=resume.start_epoch,
         )
-        best = BestSoFar(resume.best_val_reward, resume.start_epoch)
+        best = BestSoFar(resume.best_validation_reward, resume.start_epoch)
         last_epoch = PickerTrainingLoop(run, best).train()
 
         best_path = run.checkpoints.best_path
         _log(
-            f"Done (last epoch {last_epoch}). Best val_reward={best.reward:.4f} "
+            f"Done (last epoch {last_epoch}). Best validation_reward={best.reward:.4f} "
             f"at epoch {best.epoch}; best checkpoint: {best_path}"
         )
         return TrainPickerResult(picker, best.reward, best.epoch, best_path)

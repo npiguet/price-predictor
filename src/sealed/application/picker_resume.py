@@ -54,7 +54,7 @@ def _reference_state(
 class _PickerResume:
     model: DeckPicker
     start_epoch: int
-    best_val_reward: float
+    best_validation_reward: float
     optimizer_state: dict[str, Any] | None
     reference_state: dict[str, Any] | None  # the KL penalty's reference picker
 
@@ -74,7 +74,7 @@ def _resume_or_build_picker(
         return _PickerResume(
             model=model,
             start_epoch=ckpt.epoch + 1,
-            best_val_reward=ckpt.best_val_reward,
+            best_validation_reward=ckpt.best_validation_reward,
             optimizer_state=ckpt.optimizer_state_dict or None,
             reference_state=_reference_state(config, store),
         )
@@ -92,7 +92,7 @@ def _resume_or_build_picker(
         return _PickerResume(
             model=model,
             start_epoch=0,
-            best_val_reward=float("-inf"),
+            best_validation_reward=float("-inf"),
             optimizer_state=None,
             reference_state=_reference_state(config, store),
         )
@@ -101,7 +101,7 @@ def _resume_or_build_picker(
     return _PickerResume(
         model=model,
         start_epoch=0,
-        best_val_reward=float("-inf"),
+        best_validation_reward=float("-inf"),
         optimizer_state=None,
         reference_state=None,
     )

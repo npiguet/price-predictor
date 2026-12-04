@@ -22,7 +22,7 @@ from price_predictor.infrastructure.transformer_model import CardPriceTransforme
 from price_predictor.infrastructure.transformer_store import save_model
 from sealed.application.train_scorer import TrainScorerConfig, TrainScorerUseCase
 from sealed.domain.card_embedding_layout import FEATURE_COUNT, IS_LAND, total_dim
-from sealed.domain.deck_scorer import ScorerConfig, DeckScorer
+from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.infrastructure.cli_encode_cards import run_encode_cards
 from sealed.infrastructure.scorer_store import ScorerStore
 
@@ -117,7 +117,7 @@ def _save_phase_a_checkpoint(fixture: _Fixture, phase_a_dir: Path) -> Path:
     phase_a_dir.mkdir()
     phase_a_best = phase_a_dir / "phase_a.pt"
     ScorerStore().save_checkpoint(
-        scorer, optimizer, epoch=0, best_val_accuracy=0.5,
+        scorer, optimizer, epoch=0, best_scorer_accuracy=0.5,
         config=scorer_cfg, path=phase_a_best,
         train_config={
             "lr": 1e-5, "embedding_lr": 0.0, "patience": 5,

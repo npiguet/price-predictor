@@ -27,7 +27,7 @@ from sealed.domain.deck_scorer import DeckScorer
 class TrainingMetrics:
     train_losses: list[float] = field(default_factory=list)
     val_losses: list[float] = field(default_factory=list)
-    val_accuracies: list[float] = field(default_factory=list)
+    scorer_accuracies: list[float] = field(default_factory=list)
     embedding_drifts: list[float] = field(default_factory=list)
 
 
@@ -56,7 +56,7 @@ def _train_one_epoch(ctx: _TrainingContext) -> EpochStats:
         # stochasticity. The cached `.npz` files the Phase A scorer was tuned
         # against were produced under `encoder.eval()`; turning dropout on
         # here would feed the scorer noisier vectors than it learned to
-        # score against, dragging early Phase B val_acc down independently
+        # score against, dragging early Phase B scorer accuracy down independently
         # of any encoder weight movement. `eval()` no-ops dropout/BatchNorm
         # only — it does not disable autograd, so the encoder still trains.
         ctx.encoder.eval()
@@ -129,14 +129,14 @@ def _validate_epoch(ctx: _TrainingContext, metrics: TrainingMetrics) -> Validati
         PairScoring(ctx.embedding_table, ctx.device, ctx.margin_weighting),
     )
     metrics.val_losses.append(val.loss)
-    metrics.val_accuracies.append(val.accuracy)
+    metrics.scorer_accuracies.append(val.accuracy)
     if ctx.encoder is not None and ctx.reference_batch is not None:
         metrics.embedding_drifts.append(_embedding_drift(ctx))
     return val
 
 
 class _PeakPatience:
-    """The early stop: the epochs since the last new peak validation
+    """The early stop: the epochs since the last new peak scorer
     accuracy, and whether ``patience`` of them have passed."""
 
     def __init__(self, patience: int) -> None:
@@ -154,7 +154,7 @@ class _PeakPatience:
             return False
         _log(
             f"Early stop: {self.epochs_since_peak} epochs without "
-            f"new peak val_acc (--patience={self.patience})"
+            f"new peak scorer accuracy (--patience={self.patience})"
         )
         return True
 
@@ -177,7 +177,7 @@ def _print_epoch_report(
         f"train_loss={train_stats.loss:.4f}  "
         f"train_acc={train_stats.accuracy:.4f}  "
         f"val_loss={val.loss:.4f}  "
-        f"val_acc={val.accuracy:.4f}"
+        f"scorer_accuracy={val.accuracy:.4f}"
         f"{drift_str}"
     )
     _log(

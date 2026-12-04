@@ -82,8 +82,9 @@ def _load_encoder_for_encode_cards(encoder_path: Path):
 
 def _model_from_scorer(scorer_path: Path):
     """The encoder a Phase B scorer checkpoint carries, as ``(model, config)``;
-    exit 2 when the checkpoint is missing or Phase A."""
+    exit 2 when the checkpoint is missing, lacks an entry or is Phase A."""
     from price_predictor.domain.entities import TransformerConfig
+    from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
     from price_predictor.infrastructure.transformer_model import (
         CardPriceTransformerModel,
     )
@@ -92,7 +93,11 @@ def _model_from_scorer(scorer_path: Path):
     if not scorer_path.exists():
         print(f"Error: Scorer checkpoint not found: {scorer_path}", file=sys.stderr)
         return 2
-    loaded = ScorerStore().load_checkpoint(scorer_path)
+    try:
+        loaded = ScorerStore().load_checkpoint(scorer_path)
+    except MissingCheckpointEntry as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
     if loaded.encoder_state_dict is None:
         print(
             f"Error: {scorer_path} is a Phase A scorer checkpoint and "

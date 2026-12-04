@@ -16,8 +16,8 @@ from sealed.application.evaluate_scorer import (
     write_round_robin_matches,
 )
 from sealed.domain.card_embedding_layout import total_dim
+from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.domain.deck_search import DeckSearch
-from sealed.domain.deck_scorer import ScorerConfig, DeckScorer
 from sealed.infrastructure.scorer_store import ScorerStore
 
 D_MODEL = total_dim(256)
@@ -281,7 +281,7 @@ class TestEvaluateScorerToleratesPhaseBCheckpoints:
         encoder = CardPriceTransformerModel(encoder_cfg)
         path = tmp_path / "phase_b.pt"
         ScorerStore().save_checkpoint(
-            model, optimizer, epoch=3, best_val_accuracy=0.7,
+            model, optimizer, epoch=3, best_scorer_accuracy=0.7,
             config=scorer_cfg, path=path,
             encoder_state_dict=encoder.state_dict(),
             encoder_config=asdict(encoder_cfg),

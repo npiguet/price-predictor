@@ -11,9 +11,10 @@ import torch.optim
 
 from price_predictor.infrastructure.torch_checkpoint import (
     load_checkpoint,
+    required_entry,
     save_checkpoint,
 )
-from sealed.domain.deck_scorer import ScorerConfig, DeckScorer
+from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 
 
 @dataclass(frozen=True)
@@ -29,7 +30,7 @@ class LoadedScorerCheckpoint:
     model_state_dict: dict[str, Any]
     optimizer_state_dict: dict[str, Any]
     epoch: int
-    best_val_accuracy: float
+    best_scorer_accuracy: float
     config: ScorerConfig
     encoder_state_dict: dict[str, Any] | None = None
     encoder_config: dict[str, Any] | None = None
@@ -44,7 +45,7 @@ class ScorerStore:
         model: nn.Module,
         optimizer: torch.optim.Optimizer,
         epoch: int,
-        best_val_accuracy: float,
+        best_scorer_accuracy: float,
         config: ScorerConfig,
         path: Path,
         *,
@@ -56,7 +57,7 @@ class ScorerStore:
             "model_state_dict": model.state_dict(),
             "optimizer_state_dict": optimizer.state_dict(),
             "epoch": epoch,
-            "best_val_accuracy": best_val_accuracy,
+            "best_scorer_accuracy": best_scorer_accuracy,
         }
         if encoder_state_dict is not None:
             payload["encoder_state_dict"] = encoder_state_dict
@@ -74,7 +75,10 @@ class ScorerStore:
             model_state_dict=payload["model_state_dict"],
             optimizer_state_dict=payload.get("optimizer_state_dict", {}),
             epoch=payload["epoch"],
-            best_val_accuracy=payload.get("best_val_accuracy", -1.0),
+            best_scorer_accuracy=required_entry(
+                payload, "best_scorer_accuracy", path,
+                "Train the deck scorer again with `train-scorer`.",
+            ),
             config=config,
             encoder_state_dict=payload.get("encoder_state_dict"),
             encoder_config=payload.get("encoder_config"),

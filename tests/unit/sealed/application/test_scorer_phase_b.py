@@ -9,7 +9,7 @@ import torch
 
 from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
 from sealed.application.train_scorer import TrainScorerConfig
-from sealed.domain.deck_scorer import ScorerConfig, DeckScorer
+from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from tests.unit.sealed.application.train_scorer_support import _tiny_transformer_config
 
 
@@ -112,7 +112,7 @@ class TestPhaseBTraining:
             latest_path=Path("/tmp/_unused"),
             best_path=Path("/tmp/_unused2"),
             start_epoch=0,
-            best_val_accuracy=-1.0,
+            best_scorer_accuracy=-1.0,
             device=torch.device("cpu"),
             train_config={},
             encoder=encoder,

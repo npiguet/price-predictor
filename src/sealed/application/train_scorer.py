@@ -23,7 +23,7 @@ from sealed.application.scorer_training_loop import (
     _validate_epoch,
 )
 from sealed.application.scorer_training_setup import _prepare
-from sealed.domain.deck_scorer import ScorerConfig, DeckScorer
+from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.infrastructure.match_outcomes_loader import EmbeddingTable
 from sealed.infrastructure.scorer_store import ScorerStore
 
@@ -120,7 +120,7 @@ class TrainScorerUseCase:
         ctx = _prepare(config, store)
 
         metrics = TrainingMetrics()
-        best_val_accuracy = ctx.best_val_accuracy
+        best_scorer_accuracy = ctx.best_scorer_accuracy
         patience = _PeakPatience(config.patience)
 
         _log(f"Starting training loop ({config.epochs} epochs)")
@@ -130,8 +130,8 @@ class TrainScorerUseCase:
 
             val = _validate_epoch(ctx, metrics)
             _print_epoch_report(epoch, train_stats, val, metrics)
-            new_best, best_val_accuracy = _persist_checkpoint(
-                ctx, store, EpochAccuracy(epoch, val.accuracy, best_val_accuracy),
+            new_best, best_scorer_accuracy = _persist_checkpoint(
+                ctx, store, EpochAccuracy(epoch, val.accuracy, best_scorer_accuracy),
             )
             if patience.exhausted(new_best):
                 break

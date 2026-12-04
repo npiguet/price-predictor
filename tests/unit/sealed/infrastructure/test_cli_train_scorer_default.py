@@ -8,7 +8,7 @@ from pathlib import Path
 import torch
 
 from sealed.application.train_scorer import TrainScorerConfig
-from sealed.domain.deck_scorer import ScorerConfig, DeckScorer
+from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.infrastructure.scorer_store import ScorerStore
 
 
@@ -23,7 +23,7 @@ def _save_minimal_phase_a_checkpoint(path: Path) -> None:
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4)
     path.parent.mkdir(parents=True, exist_ok=True)
     ScorerStore().save_checkpoint(
-        model, optimizer, epoch=0, best_val_accuracy=0.0,
+        model, optimizer, epoch=0, best_scorer_accuracy=0.0,
         config=config, path=path,
     )
 
@@ -133,7 +133,7 @@ class TestResumeUnaffected:
         optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4)
         ckpt_path = tmp_path / "phaseB.pt"
         ScorerStore().save_checkpoint(
-            model, optimizer, epoch=0, best_val_accuracy=0.0,
+            model, optimizer, epoch=0, best_scorer_accuracy=0.0,
             config=scorer_config, path=ckpt_path,
             encoder_state_dict={"dummy": torch.zeros(1)},
             encoder_config={

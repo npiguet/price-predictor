@@ -5,7 +5,8 @@ from __future__ import annotations
 import pytest
 import torch
 
-from sealed.domain.deck_scorer import ScorerConfig, DeckScorer
+from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
+from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.infrastructure.scorer_store import ScorerStore
 
 
@@ -23,13 +24,13 @@ class TestCheckpointRoundTrip:
         path = tmp_path / "test.pt"
         store.save_checkpoint(
             model, optimizer,
-            epoch=5, best_val_accuracy=0.42, config=config, path=path,
+            epoch=5, best_scorer_accuracy=0.42, config=config, path=path,
             train_config={"lr": 1e-3, "epochs": 5},
         )
 
         loaded = store.load_checkpoint(path)
         assert loaded.epoch == 5
-        assert loaded.best_val_accuracy == pytest.approx(0.42)
+        assert loaded.best_scorer_accuracy == pytest.approx(0.42)
         assert loaded.config == config
         assert loaded.model_state_dict
         assert loaded.optimizer_state_dict
@@ -45,7 +46,7 @@ class TestCheckpointRoundTrip:
         path = tmp_path / "phase_a.pt"
         store.save_checkpoint(
             model, optimizer,
-            epoch=1, best_val_accuracy=0.5, config=ScorerConfig(), path=path,
+            epoch=1, best_scorer_accuracy=0.5, config=ScorerConfig(), path=path,
         )
 
         loaded = store.load_checkpoint(path)
@@ -65,7 +66,7 @@ class TestCheckpointRoundTrip:
 
         store.save_checkpoint(
             model, optimizer,
-            epoch=2, best_val_accuracy=0.6, config=ScorerConfig(), path=path,
+            epoch=2, best_scorer_accuracy=0.6, config=ScorerConfig(), path=path,
             encoder_state_dict=encoder_state_dict,
             encoder_config=encoder_config,
             train_config=train_config,
@@ -88,7 +89,7 @@ class TestCheckpointRoundTrip:
         path = tmp_path / "test.pt"
         store.save_checkpoint(
             model, optimizer,
-            epoch=1, best_val_accuracy=1.0, config=ScorerConfig(), path=path,
+            epoch=1, best_scorer_accuracy=1.0, config=ScorerConfig(), path=path,
         )
 
         loaded = store.load_checkpoint(path)
@@ -108,7 +109,7 @@ class TestCheckpointRoundTrip:
         path = tmp_path / "test.pt"
         store.save_checkpoint(
             model, optimizer,
-            epoch=1, best_val_accuracy=1.0, config=ScorerConfig(), path=path,
+            epoch=1, best_scorer_accuracy=1.0, config=ScorerConfig(), path=path,
         )
 
         loaded = store.load_checkpoint(path)
@@ -126,7 +127,7 @@ class TestCheckpointRoundTrip:
                 "model_state_dict": _make_model().state_dict(),
                 "optimizer_state_dict": {},
                 "epoch": 7,
-                "best_val_accuracy": 0.6,
+                "best_scorer_accuracy": 0.6,
                 "config": {"d_model": 544, "n_layers": 2, "n_heads": 4,
                            "n_seeds": 4, "d_ff": 1088, "mlp_hidden": 256},
             },
@@ -135,6 +136,21 @@ class TestCheckpointRoundTrip:
         loaded = ScorerStore().load_checkpoint(path)
         assert isinstance(loaded.config, ScorerConfig)
         assert loaded.config.n_layers == 2
+
+    def test_checkpoint_without_best_scorer_accuracy_refused(self, tmp_path):
+        path = tmp_path / "no_metric.pt"
+        torch.save(
+            {
+                "model_state_dict": _make_model().state_dict(),
+                "optimizer_state_dict": {},
+                "epoch": 7,
+                "config": {"d_model": 544, "n_layers": 2, "n_heads": 4,
+                           "n_seeds": 4, "d_ff": 1088, "mlp_hidden": 256},
+            },
+            path,
+        )
+        with pytest.raises(MissingCheckpointEntry, match="'best_scorer_accuracy'"):
+            ScorerStore().load_checkpoint(path)
 
 
 class TestFileNaming:
@@ -147,11 +163,11 @@ class TestFileNaming:
         best = tmp_path / "best.pt"
         store.save_checkpoint(
             model, optimizer,
-            epoch=1, best_val_accuracy=0.5, config=ScorerConfig(), path=latest,
+            epoch=1, best_scorer_accuracy=0.5, config=ScorerConfig(), path=latest,
         )
         store.save_checkpoint(
             model, optimizer,
-            epoch=2, best_val_accuracy=0.8, config=ScorerConfig(), path=best,
+            epoch=2, best_scorer_accuracy=0.8, config=ScorerConfig(), path=best,
         )
 
         assert latest.exists()
@@ -168,7 +184,7 @@ def test_load_model_is_the_saved_scorer_in_eval_mode_on_the_device(tmp_path):
     store = ScorerStore()
     path = tmp_path / "scorer.pt"
     store.save_checkpoint(
-        model, torch.optim.Adam(model.parameters()), epoch=0, best_val_accuracy=0.5,
+        model, torch.optim.Adam(model.parameters()), epoch=0, best_scorer_accuracy=0.5,
         config=ScorerConfig(), path=path,
     )
 

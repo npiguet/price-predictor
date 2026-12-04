@@ -453,7 +453,7 @@ WIDTH = 40  # 8 text + 32 deterministic features
 
 
 def _make_scorer_checkpoint(path, width=WIDTH):
-    from sealed.domain.deck_scorer import ScorerConfig, DeckScorer
+    from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
     from sealed.infrastructure.scorer_store import ScorerStore
     cfg = ScorerConfig(
         d_model=width, n_layers=1, n_heads=2, n_seeds=2, d_ff=32,
@@ -462,7 +462,7 @@ def _make_scorer_checkpoint(path, width=WIDTH):
     model = DeckScorer(cfg)
     opt = torch.optim.AdamW(model.parameters(), lr=1e-3)
     ScorerStore().save_checkpoint(
-        model, opt, epoch=0, best_val_accuracy=0.5, config=cfg, path=path,
+        model, opt, epoch=0, best_scorer_accuracy=0.5, config=cfg, path=path,
     )
 
 
@@ -484,7 +484,7 @@ def _make_cards(cards_dir, n_spells=25, n_lands=5):
 
 
 def _make_picker_checkpoint(path, *, train_config=None, seed=7):
-    from sealed.domain.deck_picker import DeckPickerConfig, DeckPicker
+    from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
     from sealed.infrastructure.picker_store import PickerStore
     torch.manual_seed(seed)
     cfg = DeckPickerConfig(embedding_dim=WIDTH, n_layers=1, n_heads=2, d_ff=32)
@@ -492,7 +492,7 @@ def _make_picker_checkpoint(path, *, train_config=None, seed=7):
     opt = torch.optim.AdamW(model.parameters(), lr=1e-3)
     path.parent.mkdir(parents=True, exist_ok=True)
     PickerStore().save_checkpoint(
-        model, opt, epoch=0, best_val_reward=0.0, config=cfg, path=path,
+        model, opt, epoch=0, best_validation_reward=0.0, config=cfg, path=path,
         train_config=train_config,
     )
     return model
@@ -534,7 +534,7 @@ class TestUseCaseEndToEnd:
         assert result.best_path.exists()
         loaded = PickerStore().load_checkpoint(latest)
         assert loaded.config.embedding_dim == WIDTH
-        assert np.isfinite(result.best_val_reward)
+        assert np.isfinite(result.best_validation_reward)
         assert loaded.train_config is not None
 
     def test_resumed_kl_run_keeps_its_reference_picker(self, tmp_path, monkeypatch):
@@ -674,7 +674,7 @@ class TestAuditorEndToEnd:
         from sealed.application.picker_scoring import _select_device
         from sealed.application.picker_validation import ValidationContext, _validate
         from sealed.application.train_picker import TrainPickerUseCase
-        from sealed.domain.deck_picker import DeckPickerConfig, DeckPicker
+        from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
         from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
         from sealed.infrastructure.pool_file_reader import parse_pools
         from sealed.infrastructure.scorer_store import ScorerStore

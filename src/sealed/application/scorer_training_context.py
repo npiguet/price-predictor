@@ -38,7 +38,7 @@ class _TrainingContext:
     latest_path: Path
     best_path: Path
     start_epoch: int
-    best_val_accuracy: float
+    best_scorer_accuracy: float
     device: torch.device
     train_config: dict[str, Any]
     encoder: torch.nn.Module | None = None

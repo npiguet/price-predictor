@@ -76,15 +76,15 @@ class TestPredictionAccuracy:
     def test_accuracy_reported_each_val_interval(self, three_epoch_run):
         result = three_epoch_run.result
 
-        assert len(result.metrics.val_accuracies) == 3
-        for acc in result.metrics.val_accuracies:
+        assert len(result.metrics.scorer_accuracies) == 3
+        for acc in result.metrics.scorer_accuracies:
             assert 0.0 <= acc <= 1.0
 
     def test_perfect_accuracy_on_trivial_data(self, tmp_path, scorer_corpus):
         result = _train(_config(scorer_corpus, tmp_path / "checkpoints", patience=10))
 
-        assert len(result.metrics.val_accuracies) > 0
-        assert 0.0 <= result.metrics.val_accuracies[0] <= 1.0
+        assert len(result.metrics.scorer_accuracies) > 0
+        assert 0.0 <= result.metrics.scorer_accuracies[0] <= 1.0
 
 
 class TestCheckpointing:
@@ -126,19 +126,19 @@ class TestEpochLoggingContract:
 
 class TestPatienceEarlyStopping:
     """Training stops after `patience` epochs without a new peak
-    val_acc; `best_*.pt` reflects the actual peak (FR-011)."""
+    scorer accuracy; `best_*.pt` reflects the actual peak (FR-011)."""
 
     def test_early_stop_after_patience_window(self, tmp_path, scorer_corpus):
         # Use a high-`epochs` budget but a small `patience` so we know the
         # break is patience-driven, not epoch-budget-driven.
         config = _config(
             scorer_corpus, tmp_path / "checkpoints",
-            epochs=20, patience=2, lr=1e-7,  # tiny LR → val_acc unlikely to improve much
+            epochs=20, patience=2, lr=1e-7,  # tiny LR → scorer accuracy unlikely to improve much
         )
         result = _train(config)
         # With patience=2, the loop must stop strictly before epochs=20 unless
-        # val_acc improves on every step (vanishingly unlikely with lr=1e-7).
-        assert len(result.metrics.val_accuracies) < 20
+        # scorer accuracy improves on every step (vanishingly unlikely with lr=1e-7).
+        assert len(result.metrics.scorer_accuracies) < 20
 
 
 class TestTrainConfigInCheckpoint:

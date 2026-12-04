@@ -1,5 +1,5 @@
 """What a ``train-scorer`` checkpoint holds: the rolling ``latest`` saved
-every epoch, the ``best`` saved on a new peak validation accuracy, the
+every epoch, the ``best`` saved on a new peak scorer accuracy, the
 Phase B encoder beside the scorer, and the flattened run config."""
 
 from __future__ import annotations
@@ -17,11 +17,11 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class EpochAccuracy:
-    """One epoch's validation accuracy beside the best one before it: what
+    """One epoch's scorer accuracy beside the best one before it: what
     decides whether the epoch's checkpoint is also the new best."""
 
     epoch: int
-    val_accuracy: float
+    scorer_accuracy: float
     best_so_far: float
 
 
@@ -44,9 +44,9 @@ def _persist_checkpoint(
         encoder_state_dict=encoder_state_dict,
         encoder_config=encoder_config,
     )
-    new_best = accuracy.val_accuracy > current_best
+    new_best = accuracy.scorer_accuracy > current_best
     if new_best:
-        current_best = accuracy.val_accuracy
+        current_best = accuracy.scorer_accuracy
         store.save_checkpoint(
             ctx.model, ctx.optimizer, epoch, current_best,
             ctx.model.config, ctx.best_path,
