@@ -86,8 +86,8 @@ class EvaluateEffectModelConfig:
     #: `--checkpoint` recorded (FR-147).
     corpus: Path | None = None
     abilities_root: Path = field(kw_only=True)
-    #: The per-card win-rate table the decodability battery reads (FR-070).
-    win_rates: Path = field(kw_only=True)
+    #: The winnability-label file the decodability battery reads (FR-070).
+    winnability_labels: Path = field(kw_only=True)
     #: Where the selection set frozen for the corpus is found, by its digest:
     #: ``--reports-dir``, as on ``train-effect-model``.
     reports_dir: Path = field(kw_only=True)
@@ -196,7 +196,7 @@ def with_checkpoint_defaults(
 
 def load_context(config: EvaluateEffectModelConfig) -> EvaluationContext:
     """The main checkpoint, hash-checked, with its corpus verified (FR-147).
-    A ``--win-rates`` file without the winnability-label columns is refused
+    A ``--winnability-labels`` file without the winnability-label columns is refused
     here, before any check runs; a missing one leaves its check skipped."""
     from effects.infrastructure.corpus_store import CorpusStore
     from effects.infrastructure.curated_shards import require_listed_shards
@@ -207,8 +207,8 @@ def load_context(config: EvaluateEffectModelConfig) -> EvaluationContext:
     from effects.infrastructure.shard_io import require_generation
     from price_predictor.application.ridge_probes import require_label_file
 
-    if Path(config.win_rates).exists():
-        require_label_file(Path(config.win_rates))
+    if Path(config.winnability_labels).exists():
+        require_label_file(Path(config.winnability_labels))
     main_path = Path(config.checkpoint)
     main = load_effect_checkpoint(main_path)
     files = inference_files(

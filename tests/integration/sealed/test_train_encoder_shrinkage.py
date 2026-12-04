@@ -66,8 +66,8 @@ def _build_synthetic_cards_played(
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def _parse_win_rates(path: Path) -> dict[str, list[str]]:
-    """Parse cards-win-rates.txt into {card_name: [field, ...]}."""
+def _parse_winnability_labels(path: Path) -> dict[str, list[str]]:
+    """Parse winnability-labels.txt into {card_name: [field, ...]}."""
     out: dict[str, list[str]] = {}
     rows = path.read_text(encoding="utf-8").splitlines()
     for row in rows[1:]:
@@ -138,7 +138,7 @@ def test_shrinkage_diff_across_heads(tmp_path: Path):
             cards_folder=cards_folder,
             vocab_path=vocab_path,
             model_output_dir=model_output,
-            win_rates_path=snapshot_k0_path,
+            winnability_labels_path=snapshot_k0_path,
             batch_size=2, epochs=1, lr=1e-3, patience=1,
             n_layers=2, n_heads=2, n_pool_queries=2,
             shrinkage_k=0.0,
@@ -151,15 +151,15 @@ def test_shrinkage_diff_across_heads(tmp_path: Path):
             cards_folder=cards_folder,
             vocab_path=vocab_path,
             model_output_dir=model_output,
-            win_rates_path=snapshot_k20_path,
+            winnability_labels_path=snapshot_k20_path,
             batch_size=2, epochs=1, lr=1e-3, patience=1,
             n_layers=2, n_heads=2, n_pool_queries=2,
             shrinkage_k=20.0,
         )
         run_train_encoder(cfg_k20)
 
-        rows_k0 = _parse_win_rates(snapshot_k0_path)
-        rows_k20 = _parse_win_rates(snapshot_k20_path)
+        rows_k0 = _parse_winnability_labels(snapshot_k0_path)
+        rows_k20 = _parse_winnability_labels(snapshot_k20_path)
 
         # (a) The low-observation card's shrunk values across the
         # populated head columns shift measurably between the two runs.

@@ -8,7 +8,7 @@ contributors and both *upstream* of every deck in the training corpus:
    these as a soft/hard blacklist -- ``CardRanker.getScores`` subtracts 20.0
    from a card's pick score when ``getRemAIDecks()`` is set. Any card the
    Forge builders systematically refuse to play is therefore under-represented
-   in the *played* half of the win-rate labels, which is how a human-authored
+   in the *played* half of the winnability labels, which is how a human-authored
    blacklist can leak into a learned scorer ("blacklist inheritance").
 
 2. The limited draft rankings under ``forge-gui/res/draft/rankings/*.rnk``,
@@ -21,13 +21,13 @@ contributors and both *upstream* of every deck in the training corpus:
 
    Forge normalizes these to ``rank / max_rank_in_that_set``, i.e. a number in
    (0, 1] where **lower is better** (#1 is the best card in the set). This is
-   distilled human limited taste; correlating it with the empirical win-rate
+   distilled human limited taste; correlating it with the winnability
    labels tests how much "borrowed human taste" the labels encode.
 
 Output: ``forge_hints.csv`` -- one row per referable card name with
 
     name                 Forge card name (primary face; split cards also get
-                         an "A // B" row so pool/win-rate spellings join)
+                         an "A // B" row so pool/winnability-label spellings join)
     ai_remove_deck       0/1
     ai_remove_deck_kind  All | Random | NonCommander | "" (which flavour)
     draft_rank           mean normalized rank over the sets the card is in

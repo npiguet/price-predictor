@@ -1,5 +1,5 @@
 """Unit tests for ``train-encoder``'s labels: label arithmetic, the
-``cards-win-rates.txt`` writer and the stratified split.
+``winnability-labels.txt`` writer and the stratified split.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from sealed.application.encoder_counters import (
 )
 from sealed.application.encoder_labels import WinnabilityLabels, _build_label_map
 from sealed.application.encoder_split import _split_cards
-from sealed.application.encoder_win_rates import _write_win_rates
+from sealed.application.encoder_winnability_labels import _write_winnability_labels
 from sealed.domain.encoder_model import COLOR_ORDER
 
 # Per-color counter lists on CardCounters are indexed by WUBRG position.
@@ -140,7 +140,7 @@ class TestBuildLabelMap:
         assert lbl.raw_color_lift["W"] is None
 
 
-# ── cards-win-rates.txt writer ───────────────────────────────────────
+# ── winnability-labels.txt writer ───────────────────────────────────────
 
 
 def _label(name: str, **overrides) -> WinnabilityLabels:
@@ -161,8 +161,8 @@ def _label(name: str, **overrides) -> WinnabilityLabels:
 class TestWriteWinRates:
     def test_header_matches_fr013a(self, tmp_path: Path):
         labels = {"X": _label("X")}
-        path = tmp_path / "cards-win-rates.txt"
-        _write_win_rates(labels, path)
+        path = tmp_path / "winnability-labels.txt"
+        _write_winnability_labels(labels, path)
         first = path.read_text(encoding="utf-8").splitlines()[0]
         assert first == (
             "card_name;wins_when_played;wins_when_in_deck;"
@@ -185,15 +185,15 @@ class TestWriteWinRates:
     def test_header_is_every_column_the_label_reader_requires(self, tmp_path: Path):
         from price_predictor.application.ridge_probes import LABEL_FILE_COLUMNS
 
-        path = tmp_path / "cards-win-rates.txt"
-        _write_win_rates({"X": _label("X")}, path)
+        path = tmp_path / "winnability-labels.txt"
+        _write_winnability_labels({"X": _label("X")}, path)
         first = path.read_text(encoding="utf-8").splitlines()[0]
         assert first.split(";") == list(LABEL_FILE_COLUMNS)
 
     def test_row_has_23_fields(self, tmp_path: Path):
         labels = {"X": _label("X")}
-        path = tmp_path / "cards-win-rates.txt"
-        _write_win_rates(labels, path)
+        path = tmp_path / "winnability-labels.txt"
+        _write_winnability_labels(labels, path)
         rows = path.read_text(encoding="utf-8").splitlines()
         assert len(rows[1].split(";")) == 23
 
@@ -205,8 +205,8 @@ class TestWriteWinRates:
             raw_color_lift={"W": None, "U": 0.1, "B": None, "R": None, "G": None},
             shrunk_color_lift={"W": None, "U": 0.1, "B": None, "R": None, "G": None},
         )
-        path = tmp_path / "cards-win-rates.txt"
-        _write_win_rates({"Y": no_play}, path)
+        path = tmp_path / "winnability-labels.txt"
+        _write_winnability_labels({"Y": no_play}, path)
         row = path.read_text(encoding="utf-8").splitlines()[1].split(";")
         # raw_play_score (idx 5) and shrunk_play_score (idx 6) should be empty.
         assert row[5] == ""
@@ -224,8 +224,8 @@ class TestWriteWinRates:
             "Bot": _label("Bot", shrunk_play_score=-0.4),
             "Empty": _label("Empty", shrunk_play_score=None),
         }
-        path = tmp_path / "cards-win-rates.txt"
-        _write_win_rates(labels, path)
+        path = tmp_path / "winnability-labels.txt"
+        _write_winnability_labels(labels, path)
         rows = path.read_text(encoding="utf-8").splitlines()
         assert rows[1].startswith("Top;")
         assert rows[2].startswith("Mid;")

@@ -192,7 +192,7 @@ src/effects/
 │   ├── training_loop.py              # NoiseState; all loss terms; epoch shares
 │   ├── train_effect_model.py         # rarity ceiling p99, within class; flags into config
 │   ├── encode_abilities.py           # shared expansion constant; truncation report
-│   ├── evaluate_effect_model.py      # breakdowns, slices, zero-shot, --win-rates
+│   ├── evaluate_effect_model.py      # breakdowns, slices, zero-shot, --winnability-labels
 │   ├── breakdowns.py                 # NEW: per-text/bucket/family/policy grouping
 │   ├── gate_one.py                   # measure returns per-record results
 │   ├── geometry_checks.py            # smoke cache key aligned with sealed

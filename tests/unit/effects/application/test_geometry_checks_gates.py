@@ -21,7 +21,7 @@ _HEADER = ";".join(LABEL_FILE_COLUMNS)
 
 
 def _label_row(name: str, value: float = 0.5) -> str:
-    """One whole ``cards-win-rates.txt`` row: four counters, eighteen cells."""
+    """One whole ``winnability-labels.txt`` row: four counters, eighteen cells."""
     return ";".join([name, "40", "60", "40", "60"] + [f"{value:.5f}"] * 18)
 
 
@@ -36,32 +36,32 @@ class TestDecodability:
             read_cache(abilities, cards, surface="script"), cards / "absent.txt",
         )
         assert result.status is CheckStatus.SKIPPED
-        assert "win-rate table" in result.detail
+        assert "winnability-label file" in result.detail
 
     def test_it_skips_when_too_few_cards_overlap(self, cache, tmp_path):
         cards, abilities = cache
-        win_rates = tmp_path / "cards-win-rates.txt"
-        win_rates.write_text(_HEADER + "\n", encoding="utf-8")
+        winnability_labels = tmp_path / "winnability-labels.txt"
+        winnability_labels.write_text(_HEADER + "\n", encoding="utf-8")
         result = check_decodability(
-            read_cache(abilities, cards, surface="script"), win_rates,
+            read_cache(abilities, cards, surface="script"), winnability_labels,
         )
         assert result.status is CheckStatus.SKIPPED
         assert "too few" in result.detail
 
     def test_the_skip_counts_the_cards_that_have_a_win_rate(self, tmp_path):
         """The threshold is on labelled cards, so that is the count to print."""
-        win_rates = tmp_path / "cards-win-rates.txt"
-        win_rates.write_text(
+        winnability_labels = tmp_path / "winnability-labels.txt"
+        winnability_labels.write_text(
             _HEADER + "\n" + "".join(_label_row(f"Storm Crow {i}") + "\n" for i in range(3)),
             encoding="utf-8",
         )
         by_card = {f"storm crow {i}": np.ones(4) for i in range(60)}
-        result = check_decodability(CachedVectors(by_card=by_card), win_rates)
+        result = check_decodability(CachedVectors(by_card=by_card), winnability_labels)
         assert result.status is CheckStatus.SKIPPED
-        assert "only 3 of 60 cached cards have a win rate" in result.detail
+        assert "only 3 of 60 cached cards have winnability labels" in result.detail
 
     def test_the_cache_s_lowercase_names_join_the_canonical_win_rate_names(self, tmp_path):
-        """A sidecar names its card in lowercase; the win-rate table in Forge's
+        """A sidecar names its card in lowercase; the winnability-label file in Forge's
         canonical case. A case-sensitive join labels no card at all, and every
         probe reads nan."""
         rng = np.random.default_rng(3)
@@ -70,11 +70,11 @@ class TestDecodability:
             score = float(rng.uniform(0.2, 0.8))
             by_card[f"storm crow {i}"] = np.array([score, *rng.normal(size=3)])
             rows.append(_label_row(f"Storm Crow {i}", score))
-        win_rates = tmp_path / "cards-win-rates.txt"
-        win_rates.write_text("\n".join(rows) + "\n", encoding="utf-8")
+        winnability_labels = tmp_path / "winnability-labels.txt"
+        winnability_labels.write_text("\n".join(rows) + "\n", encoding="utf-8")
 
         result = check_decodability(
-            CachedVectors(by_card=by_card), win_rates,
+            CachedVectors(by_card=by_card), winnability_labels,
             held_out_cards=tuple(f"storm crow {i}" for i in range(20)),
         )
         assert result.status is CheckStatus.REPORTED

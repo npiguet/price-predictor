@@ -126,7 +126,7 @@ the encoder weights (FR-014, FR-016, FR-017, FR-020).
    training time). Cards with `wins_when_in_deck + losses_when_in_deck
    == 0` are excluded entirely.
 
-5. **Write `output/sealed/cards-win-rates.txt`** (FR-013a, Decision D-15):
+5. **Write `output/sealed/winnability-labels.txt`** (FR-013a, Decision D-15):
    one header row + one row per included card, 23 columns each, sorted by
    `shrunk_play_score` descending. Empty cells are written as the empty
    string in both raw and shrunk columns.
@@ -224,7 +224,7 @@ those are reported via a log warning and dropped, per FR-023d.)
 
 - Writes `models/sealed/encoder/{timestamp}.pt`,
   `models/sealed/encoder/latest.pt`, and
-  `output/sealed/cards-win-rates.txt`.
+  `output/sealed/winnability-labels.txt`.
 - Does NOT touch `match-outcomes.txt` or `cards-played.txt`.
 
 ---

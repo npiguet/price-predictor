@@ -4,7 +4,7 @@ Runs a few epochs on a tiny synthetic corpus + tiny vocab + the fixture
 ``cards-played.sample.txt``. Asserts that ``latest.pt`` round-trips
 through ``SealedEncoderStore.load_encoder``, that the saved file
 contains no head/MLM keys (FR-020), that the new
-``cards-win-rates.txt`` schema is in place, and that the optimizer's
+``winnability-labels.txt`` schema is in place, and that the optimizer's
 LR schedule respects FR-022's 5%-warmup-then-constant shape.
 """
 
@@ -77,7 +77,7 @@ def test_train_encoder_smoke(tmp_path: Path, capsys):
             cards_folder=cards_folder,
             vocab_path=vocab_path,
             model_output_dir=model_output,
-            win_rates_path=model_output / "cards-win-rates.txt",
+            winnability_labels_path=model_output / "winnability-labels.txt",
             batch_size=4,
             epochs=3,
             lr=1e-3,
@@ -119,9 +119,9 @@ def test_train_encoder_smoke(tmp_path: Path, capsys):
         assert loaded_cfg.n_layers == 2
         assert loaded_cfg.n_pool_queries == 2
 
-        win_rates = model_output / "cards-win-rates.txt"
-        assert win_rates.exists(), "cards-win-rates.txt must be written"
-        rows = win_rates.read_text(encoding="utf-8").splitlines()
+        winnability_labels = model_output / "winnability-labels.txt"
+        assert winnability_labels.exists(), "winnability-labels.txt must be written"
+        rows = winnability_labels.read_text(encoding="utf-8").splitlines()
         assert len(rows) >= 2  # header + at least one card
         # Header schema (23 columns: 1 + 4 + 9×2).
         header = rows[0]

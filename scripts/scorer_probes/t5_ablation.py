@@ -307,7 +307,7 @@ def print_floor_reading(bm: float, band: float) -> None:
 
 def main() -> int | None:
     ap = argparse.ArgumentParser(description=__doc__)
-    pl.add_scorer_arguments(ap, win_rates=False)
+    pl.add_scorer_arguments(ap, winnability_labels=False)
     pl.add_match_file_argument(ap)
     ap.add_argument("--groups-match-file", type=Path, default=None,
                     help="With --groups: the other post-cutoff Bo7 match file "

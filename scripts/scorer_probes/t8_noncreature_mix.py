@@ -148,8 +148,8 @@ class Book(CardBook):
     """Card facts as this probe reads them: colours from the cost pips, kind from
     the (front face's) type line, and the noncreature archetype."""
 
-    def __init__(self, probe: pl.Probe, win_rates: dict):
-        super().__init__(probe, win_rates, colors_from=ColourSource.PIPS)
+    def __init__(self, probe: pl.Probe, winnability_labels: dict):
+        super().__init__(probe, winnability_labels, colors_from=ColourSource.PIPS)
 
     def _build(self, name: str) -> NoncreatureInfo | None:
         info = super()._build(name)

@@ -97,7 +97,7 @@ the encoder weights.
 contains only `token_encoder.*` / `card_encoder.*` keys (no heads, no
 MLM head); (b) the validation set is card-disjoint from the training
 set; (c) the best checkpoint is selected by full validation loss
-(`L_reg + (--mlm-weight) · L_mlm`); (d) `output/sealed/cards-win-rates.txt`
+(`L_reg + (--mlm-weight) · L_mlm`); (d) `output/sealed/winnability-labels.txt`
 has the 24-column header + sorted data rows.
 
 ### Tests for User Story 2 (MANDATORY) ✅
@@ -110,7 +110,7 @@ has the 24-column header + sorted data rows.
 
 - [X] T006 [US2] Extend `tests/unit/sealed/application/test_train_encoder.py` with label-arithmetic tests for `_build_label_map` (raw and shrunk values for all 9 head families with `k = 0` vs `k = 20`, FR-012 zero-denominator handling produces `None` cells, `wins_when_in_deck + losses_when_in_deck == 0` excludes the card entirely). (Depends on T005 — same file.) [Research D-15, FR-011, FR-012]
 
-- [X] T007 [US2] Extend `tests/unit/sealed/application/test_train_encoder.py` with cards-win-rates writer tests (header row matches the FR-013a column list verbatim; data rows contain 24 fields; cells with `None` raw/shrunk values render as the empty string in both columns; rows sorted by `shrunk_play_score` descending with empty values at the end). (Depends on T006 — same file.) [Research D-15, FR-013a]
+- [X] T007 [US2] Extend `tests/unit/sealed/application/test_train_encoder.py` with winnability-labels writer tests (header row matches the FR-013a column list verbatim; data rows contain 24 fields; cells with `None` raw/shrunk values render as the empty string in both columns; rows sorted by `shrunk_play_score` descending with empty values at the end). (Depends on T006 — same file.) [Research D-15, FR-013a]
 
 - [X] T008 [US2] Extend `tests/unit/sealed/application/test_train_encoder.py` with weighted-MSE + MLM mask + stratification tests: `_per_batch_weighted_mse` correctness on a single-card batch and on a mixed batch where one head has all-zero label_mask (returns 0 contribution, no NaN); `_draw_mlm_mask` masks at approximately the expected probability and never selects `[PAD]`/`[UNK]`/`cardname`/`[MASK]` positions; `_split_cards` stratification falls back through the FR-018 chain (`play_score` empty → `draw_score` → … → catch-all stratum) on a synthetic degenerate label distribution. (Depends on T007 — same file.) [Research D-10, D-11, D-4]
 
@@ -120,7 +120,7 @@ has the 24-column header + sorted data rows.
 
 - [X] T011 [P] [US2] Update `tests/unit/sealed/infrastructure/test_encoder_store.py` round-trip test to construct a `SealedEncoderModel` with the new heads + MLM head populated, save it, then assert the saved file's `model_state_dict` contains only `token_encoder.*` / `card_encoder.*` keys (no `label_heads.*`, no `mlm_head.*`). (Prior art: existing prefix-filter test — extend to cover the new prefixes.) [FR-020]
 
-- [X] T012 [P] [US2] Update `tests/integration/sealed/test_train_encoder_smoke.py` to use a tiny synthetic `cards-played.txt` + tiny corpus + tiny vocab (containing `[MASK]`); run `train-encoder` for ~3 epochs; assert (a) `latest.pt` loads via `SealedEncoderStore.load_encoder` without error, (b) the saved state_dict contains no head/MLM keys, (c) per-epoch log lines include the regression-only and MLM-only loss breakdowns, (d) the new `cards-win-rates.txt` header is present at line 1, (e) the saved `train_config` records no `init_from` / source-checkpoint field — guard against a future regression where `train-encoder` silently loads weights instead of training from random init (FR-016), (f) the LR schedule shape matches FR-022: with `total_steps = epochs × batches_per_epoch`, the optimizer's LR at step `ceil(0.05 × total_steps)` equals `--lr` to within float tolerance, the LR at every step `≥ ceil(0.05 × total_steps)` equals `--lr` (constant tail, no decay), and the LR at step 0 is strictly less than `--lr` (warmup is active). Drive the schedule directly via the `LambdaLR` (or equivalent) the trainer constructs; do not require a real 3-epoch run for (f).
+- [X] T012 [P] [US2] Update `tests/integration/sealed/test_train_encoder_smoke.py` to use a tiny synthetic `cards-played.txt` + tiny corpus + tiny vocab (containing `[MASK]`); run `train-encoder` for ~3 epochs; assert (a) `latest.pt` loads via `SealedEncoderStore.load_encoder` without error, (b) the saved state_dict contains no head/MLM keys, (c) per-epoch log lines include the regression-only and MLM-only loss breakdowns, (d) the new `winnability-labels.txt` header is present at line 1, (e) the saved `train_config` records no `init_from` / source-checkpoint field — guard against a future regression where `train-encoder` silently loads weights instead of training from random init (FR-016), (f) the LR schedule shape matches FR-022: with `total_steps = epochs × batches_per_epoch`, the optimizer's LR at step `ceil(0.05 × total_steps)` equals `--lr` to within float tolerance, the LR at every step `≥ ceil(0.05 × total_steps)` equals `--lr` (constant tail, no decay), and the LR at step 0 is strictly less than `--lr` (warmup is active). Drive the schedule directly via the `LambdaLR` (or equivalent) the trainer constructs; do not require a real 3-epoch run for (f).
 
 - [X] T013 [P] [US2] Add CLI argparse coverage for the two new flags in `tests/unit/sealed/infrastructure/test_cli_train_encoder_argparse.py`: `--mlm-weight` defaults to 0.1 and accepts user values; `--mlm-mask-prob` defaults to 0.15 and accepts user values; both are surfaced as fields on the resolved `TrainEncoderConfig`. (Prior art: existing argparse tests in this file for `--shrinkage-k` etc.)
 
@@ -146,7 +146,7 @@ has the 24-column header + sorted data rows.
 
 - [X] T023 [US2] Replace `_build_winnability_map` in `src/sealed/application/train_encoder.py` with `_build_label_map(counters: dict[str, CardCounters], shrinkage_k: float) -> WinnabilityLabelMap` that, per FR-011, computes 9 raw + 9 shrunk labels per card (cells with zero slice denominator stored as `None`; cards with `wins_when_in_deck + losses_when_in_deck == 0` excluded entirely per FR-012). Depends on T018, T020, T021. [FR-011, FR-012]
 
-- [X] T024 [US2] Replace `_write_win_rates` in `src/sealed/application/train_encoder.py` with the FR-013a 24-column writer: header row first; one data row per included card with the column order from `contracts/files.md`; floats formatted to five decimals; `None` cells render as the empty string in both raw and shrunk columns; rows sorted by `shrunk_play_score` descending with empty `shrunk_play_score` values pushed to the end. Depends on T023. [Research D-15, FR-013a]
+- [X] T024 [US2] Replace `_write_winnability_labels` in `src/sealed/application/train_encoder.py` with the FR-013a 24-column writer: header row first; one data row per included card with the column order from `contracts/files.md`; floats formatted to five decimals; `None` cells render as the empty string in both raw and shrunk columns; rows sorted by `shrunk_play_score` descending with empty `shrunk_play_score` values pushed to the end. Depends on T023. [Research D-15, FR-013a]
 
 - [X] T025 [US2] Update `_split_cards` in `src/sealed/application/train_encoder.py` to (a) stratify on `play_score` quartile when present, (b) fall back through the FR-018 chain (`draw_score` → `cast_lift` → `color_lift_W/U/B/R/G`) when `play_score` is `None`, (c) place fully-degenerate cards in a single catch-all stratum. The 20% val split + `random_seed=42` shuffle inside each stratum stays. Depends on T023. [Research D-4, FR-018]
 
@@ -168,7 +168,7 @@ has the 24-column header + sorted data rows.
 
 - [X] T034 [P] [US2] Add `--mlm-weight` (type=float, default 0.1) and `--mlm-mask-prob` (type=float, default 0.15) flags to `_build_train_encoder_parser` in `src/sealed/infrastructure/cli.py`; thread both through `run_train_encoder` into the `TrainEncoderConfig` constructor. Depends on T031.
 
-**Checkpoint**: At this point, US2 is fully functional. Running `python -m sealed train-encoder` against a populated `cards-played.txt` produces a multi-head + MLM-trained encoder whose saved file has only encoder weights, the new `cards-win-rates.txt` schema, and per-epoch logs that report both the regression and MLM components.
+**Checkpoint**: At this point, US2 is fully functional. Running `python -m sealed train-encoder` against a populated `cards-played.txt` produces a multi-head + MLM-trained encoder whose saved file has only encoder weights, the new `winnability-labels.txt` schema, and per-epoch logs that report both the regression and MLM components.
 
 ---
 
@@ -225,7 +225,7 @@ within a few thousandths of their raw counterparts.
 
 **Independent Test**: Run `python -m sealed train-encoder --shrinkage-k
 0` and `python -m sealed train-encoder --shrinkage-k 20` against the
-same corpus; diff `output/sealed/cards-win-rates.txt` between the two
+same corpus; diff `output/sealed/winnability-labels.txt` between the two
 runs.
 
 **Status**: The `--shrinkage-k` flag is already present and fully wired
@@ -243,9 +243,9 @@ test.
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [X] T037 [P] Update `CLAUDE.md`'s `train-encoder` description to reflect (a) the 5 label heads predicting 9 labels + MLM auxiliary head, (b) the new `--mlm-weight` / `--mlm-mask-prob` flags, (c) the new 24-column `cards-win-rates.txt` schema, (d) the AdamW + max-norm 1.0 + 5%-warmup-then-constant LR schedule + full-validation-loss best-checkpoint selection. Keep entries terse — match existing style.
+- [X] T037 [P] Update `CLAUDE.md`'s `train-encoder` description to reflect (a) the 5 label heads predicting 9 labels + MLM auxiliary head, (b) the new `--mlm-weight` / `--mlm-mask-prob` flags, (c) the new 24-column `winnability-labels.txt` schema, (d) the AdamW + max-norm 1.0 + 5%-warmup-then-constant LR schedule + full-validation-loss best-checkpoint selection. Keep entries terse — match existing style.
 
-- [X] T038 [P] Update `CLAUDE.md`'s `cards-win-rates.txt` paragraph (currently describes the v1 5-column schema) to describe the FR-013a 24-column schema with header row + sort by `shrunk_play_score`.
+- [X] T038 [P] Update `CLAUDE.md`'s `winnability-labels.txt` paragraph (currently describes the v1 5-column schema) to describe the FR-013a 24-column schema with header row + sort by `shrunk_play_score`.
 
 - [X] T039 Run `ruff check src/ tests/` on the entire repo and fix any issues introduced by this iteration.
 
@@ -350,7 +350,7 @@ pre-shipped; US4 and US5 are small follow-ons. The MVP is:
 1. Phase 2 (foundational): T001, T002, T003.
 2. Phase 4 (US2): T004…T034.
 3. **Stop and validate**: run `python -m sealed train-encoder` against
-   a real `cards-played.txt`; inspect the new `cards-win-rates.txt`;
+   a real `cards-played.txt`; inspect the new `winnability-labels.txt`;
    confirm the saved encoder loads via `SealedEncoderStore`; confirm
    `train-scorer` (US3, already wired) consumes it.
 

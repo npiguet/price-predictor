@@ -2,7 +2,7 @@
 
 Loads the gen-4 production scorer once, provides batched deck scoring by raw
 embedding matrix, a deduplicating bank of decks to score, memoized per-card
-facts (types, mana cost, keywords, empirical win-rate labels), and the readers
+facts (types, mana cost, keywords, empirical winnability labels), and the readers
 of the match, pool and generated-deck corpora the probes sample from.
 
 All probe scripts import from this module. Every input and output path comes
@@ -45,16 +45,18 @@ from sealed.infrastructure.scorer_store import ScorerStore
 DATA_DIR = Path(__file__).resolve().parent
 
 
-def add_scorer_arguments(parser: argparse.ArgumentParser, *, win_rates: bool = True) -> None:
+def add_scorer_arguments(
+    parser: argparse.ArgumentParser, *, winnability_labels: bool = True
+) -> None:
     """The scorer checkpoint and the converted cards (with their embeddings)
-    every ``Probe`` loads, and the card win-rate labels."""
+    every ``Probe`` loads, and the card winnability labels."""
     parser.add_argument("--scorer-checkpoint", type=Path, required=True,
                         help="The scorer checkpoint probed.")
     parser.add_argument("--cards-path", type=Path, required=True,
                         help="Converted cards with the embeddings the scorer reads.")
-    if win_rates:
-        parser.add_argument("--win-rates", type=Path, required=True,
-                            help="cards-win-rates.txt, the per-card win-rate labels.")
+    if winnability_labels:
+        parser.add_argument("--winnability-labels", type=Path, required=True,
+                            help="winnability-labels.txt, the winnability labels.")
 
 
 @dataclass(frozen=True)
@@ -548,7 +550,7 @@ class DetBlock:
 @dataclass(frozen=True, eq=False)
 class CardInfo:
     """One card as the scorer probes read it: its ``Card``, its embedding,
-    the facts its deterministic block holds and its win-rate label.
+    the facts its deterministic block holds and its winnability label.
 
     ``q`` is the card's ``shrunk_play_score`` label (None when blank); ``qv``
     is the label or the book's fallback where it is blank, None when the book
@@ -583,9 +585,9 @@ class CardInfo:
         return self.card.is_removal
 
 
-def median_label(win_rates: dict) -> float:
+def median_label(winnability_labels: dict) -> float:
     """The median ``shrunk_play_score`` over the labelled cards, 0 when none is."""
-    vals = [r["shrunk_play_score"] for r in win_rates.values()
+    vals = [r["shrunk_play_score"] for r in winnability_labels.values()
             if r.get("shrunk_play_score") is not None]
     return float(np.median(vals)) if vals else 0.0
 
@@ -599,20 +601,20 @@ class CardBook:
     cards by label. ``colors`` reads ``colors_from``.
     """
 
-    def __init__(self, probe: Probe, win_rates: dict, q_fallback=None,
+    def __init__(self, probe: Probe, winnability_labels: dict, q_fallback=None,
                  colors_from: ColourSource = ColourSource.FLAGS):
         self.probe = probe
-        self.wr = win_rates
+        self.wr = winnability_labels
         if q_fallback == "median":
-            q_fallback = median_label(win_rates)
+            q_fallback = median_label(winnability_labels)
         self.q_fallback = q_fallback
         self.colors_from = colors_from
         self._cache: dict[str, CardInfo | None] = {}
 
     @classmethod
     def from_args(cls, probe: Probe, args: argparse.Namespace, **kwargs) -> CardBook:
-        """The book over ``--win-rates``' labels."""
-        return cls(probe, corpora.load_win_rates(args.win_rates), **kwargs)
+        """The book over ``--winnability-labels``' labels."""
+        return cls(probe, corpora.load_winnability_labels(args.winnability_labels), **kwargs)
 
     def get(self, name: str) -> CardInfo | None:
         if name not in self._cache:

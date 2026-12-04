@@ -42,8 +42,8 @@ def main() -> int | None:
                     help="card_table.pkl, the per-card feature table (p0b_card_table.py).")
     ap.add_argument("--forge-hints", type=Path, required=True,
                     help="forge_hints.csv from scorer_probes/forge_hints.py.")
-    ap.add_argument("--win-rates", type=Path, required=True,
-                    help="cards-win-rates.txt, the label snapshot section 0 verifies against.")
+    ap.add_argument("--winnability-labels", type=Path, required=True,
+                    help="winnability-labels.txt, the label snapshot section 0 verifies against.")
     add_out_dir_argument(ap)
     args = ap.parse_args()
     return run_probe(args, lambda: run(args), __file__)
@@ -71,7 +71,7 @@ def run(args: argparse.Namespace) -> None:
     corpus = analysis_corpus(args)
     rep = Report()
     header(rep, corpus)
-    verification(rep, corpus, args.win_rates)
+    verification(rep, corpus, args.winnability_labels)
     artifacts(rep, corpus)
     channels(rep, corpus, args.out_dir / CHANNELS_NAME)
     forge_mirror(rep, corpus)

@@ -675,7 +675,7 @@ non-zero when a blocking gate fails.
 | **Gate 2** (damage-step canary), per keyword | Blocks nothing. Each of the eight keywords passes or is routed to a probe. On a corpus collected with probes on (the default), each routed keyword has engine-side branches to check the model-side perturbation against. |
 | Ward canary, nearest-neighbour / UMAP, decodability battery | Reported, not gating |
 
-The decodability battery needs `output/sealed/cards-win-rates.txt` from a `train-encoder` run; without
+The decodability battery needs `output/sealed/winnability-labels.txt` from a `train-encoder` run; without
 it that check is skipped rather than failed.
 
 ## Collecting less

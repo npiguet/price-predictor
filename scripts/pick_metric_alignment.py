@@ -1,8 +1,8 @@
-"""Which per-card win-rate axis does an agent's pick order actually follow?
+"""Which winnability-label axis does an agent's pick order actually follow?
 
 ``analyze_pick_quality.py`` scores picks on one quality scale, ``play_score``,
 which is a net-winning-influence measure and the closest thing in
-``cards-win-rates.txt`` to raw card power. The encoder (spec
+``winnability-labels.txt`` to raw card power. The encoder (spec
 2026-05-03-card-winnability-pretraining) is trained on five axes, and there is no
 reason the drafter's preferences should line up with that one.
 
@@ -50,7 +50,7 @@ Usage
 
     python scripts/pick_metric_alignment.py \
         --drafts "t2all_decay0.3=$G/lr1e-5_t2all_decay0.3-yardstick-v-forge-drafts.jsonl" \
-        --winrates <cards-win-rates.txt>
+        --winnability-labels <winnability-labels.txt>
 
 The write-up quotes each candidate's *paired* lead: its ``align`` minus the
 ``gen1`` align in the same corpus block, never against a gen-1 figure from
@@ -64,7 +64,7 @@ import argparse
 from collections import defaultdict
 from pathlib import Path
 
-from _lib.corpora import load_win_rates
+from _lib.corpora import load_winnability_labels
 from _lib.markdown import banner
 from _lib.stats import spearman
 from draft_corpus_common import (
@@ -80,12 +80,12 @@ AXES = ["play_score", "draw_score", "played_rate", "cast_lift"]
 ALL_AXES = AXES + ["color_lift"]
 
 
-def load_winrates(path: Path, min_obs: int) -> dict:
+def load_label_axes(path: Path, min_obs: int) -> dict:
     """card -> {axis: value}, keeping cards with enough in-deck observations."""
     columns = {**{axis: f"shrunk_{axis}" for axis in AXES},
                **{f"cl_{c}": f"shrunk_color_lift_{c}" for c in WUBRG}}
     return {name: {key: row[col] for key, col in columns.items() if row[col] is not None}
-            for name, row in load_win_rates(path, min_obs).items()}
+            for name, row in load_winnability_labels(path, min_obs).items()}
 
 
 def percentile(values: list, taken: float) -> float:
@@ -181,14 +181,14 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--drafts", action="append", required=True)
     ap.add_argument("--cards-path", type=Path, required=True)
-    ap.add_argument("--winrates", required=True)
+    ap.add_argument("--winnability-labels", required=True)
     ap.add_argument("--min-obs", type=int, default=20)
     ap.add_argument("--min-choices", type=int, default=5)
     args = ap.parse_args()
 
-    wr = load_winrates(Path(args.winrates), args.min_obs)
+    wr = load_label_axes(Path(args.winnability_labels), args.min_obs)
     colours = ColourResolver(args.cards_path)
-    print(f"win-rate labels: {len(wr)} cards with >= {args.min_obs} in-deck observations")
+    print(f"winnability labels: {len(wr)} cards with >= {args.min_obs} in-deck observations")
 
     for spec in args.drafts:
         label, path = parse_drafts_arg(spec)

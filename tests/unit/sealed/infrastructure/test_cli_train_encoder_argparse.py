@@ -60,7 +60,7 @@ class TestTrainEncoderArgs:
         cfg = TrainEncoderConfig(
             cards_played_path=Path("played.txt"), cards_folder=Path("cards"),
             vocab_path=Path("vocab.txt"), model_output_dir=Path("run"),
-            win_rates_path=Path("rates.txt"), mlm_weight=0.4, mlm_mask_prob=0.3,
+            winnability_labels_path=Path("rates.txt"), mlm_weight=0.4, mlm_mask_prob=0.3,
         )
         assert cfg.mlm_weight == 0.4
         assert cfg.mlm_mask_prob == 0.3
@@ -101,13 +101,13 @@ class TestTrainEncoderArgs:
         assert ns.n_pool_queries == 5
 
 
-class TestWhereTheWinRatesGo:
-    """``--win-rates-output`` names the per-card win-rate table's file. Unset,
+class TestWhereTheWinnabilityLabelsGo:
+    """``--winnability-labels-output`` names the winnability-label file's file. Unset,
     the table goes to ``--model-output``."""
 
     @pytest.mark.parametrize(("argv", "expected"), [
-        ((), "run/cards-win-rates.txt"),
-        (("--win-rates-output", "elsewhere/rates.txt"), "elsewhere/rates.txt"),
+        ((), "run/winnability-labels.txt"),
+        (("--winnability-labels-output", "elsewhere/rates.txt"), "elsewhere/rates.txt"),
     ])
     def test_the_pipeline_is_given_the_path_the_flags_name(self, monkeypatch, argv, expected):
         from pathlib import Path
@@ -118,4 +118,4 @@ class TestWhereTheWinRatesGo:
         seen = {}
         monkeypatch.setattr(module, "run", lambda config: seen.setdefault("config", config))
         assert run_train_encoder(_parse(["train-encoder", *argv])) == 0
-        assert seen["config"].win_rates_path == Path(expected)
+        assert seen["config"].winnability_labels_path == Path(expected)

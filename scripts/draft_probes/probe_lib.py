@@ -101,9 +101,9 @@ def add_card_values_argument(parser: argparse.ArgumentParser) -> None:
                         help="t2_card_values.csv, written by scorer_probes/t2_marginal_values.py.")
 
 
-def add_win_rates_argument(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--win-rates", type=Path, required=True,
-                        help="cards-win-rates.txt, the per-card win-rate labels.")
+def add_winnability_labels_argument(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--winnability-labels", type=Path, required=True,
+                        help="winnability-labels.txt, the winnability labels.")
 
 # Cards per booster in every corpus the battery reads.
 PACK_SIZE = 15

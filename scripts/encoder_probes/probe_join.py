@@ -1,6 +1,6 @@
 """The label-card join: names → converted files, the encoder's split, the join table.
 
-Resolves each ``cards-win-rates.txt`` row to its converted ``.txt`` through
+Resolves each ``winnability-labels.txt`` row to its converted ``.txt`` through
 the corpus's own ``name:`` lines, rebuilds the encoder's seed-42 train/val
 partition, adds the Forge-side hints and the earliest printing, and caches
 the one-row-per-label-card table every probe starts from.
@@ -25,7 +25,7 @@ from price_predictor.application.ridge_probes import load_labels as _load_labels
 
 
 def load_labels(path: Path) -> dict[str, dict]:
-    """``cards-win-rates.txt`` → ``name -> {column: value}`` (``ridge_probes.load_labels``)."""
+    """``winnability-labels.txt`` → ``name -> {column: value}`` (``ridge_probes.load_labels``)."""
     return _load_labels(path)
 
 
@@ -111,7 +111,7 @@ def resolve_card_file(
 def reconstruct_split(labels: dict[str, dict]) -> tuple[set[str], set[str]]:
     """Rebuild ``encoder_split._split_cards`` from the label snapshot.
 
-    The snapshot ``cards-win-rates.txt`` *is* the label map the trainer
+    The snapshot ``winnability-labels.txt`` *is* the label map the trainer
     split (it is written immediately before the split, after the
     missing-text drop), and the split only reads the shrunk signed cells,
     so importing the real function on reconstructed ``WinnabilityLabels`` gives
@@ -264,7 +264,7 @@ def build_join(
     if paths.join_table.exists() and not force:
         return pd.read_pickle(paths.join_table)
 
-    labels = load_labels(paths.win_rates)
+    labels = load_labels(paths.winnability_labels)
     exact, aggressive = build_name_index(paths.cards_path)
     train_names, val_names = reconstruct_split(labels)
 

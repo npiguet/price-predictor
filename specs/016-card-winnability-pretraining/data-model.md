@@ -41,7 +41,7 @@ Validation rules (already enforced by writers and reader):
 
 Lifecycle: append-only across runs. Never truncated by automation.
 
-### `output/sealed/cards-win-rates.txt` (overwritten per train run, **schema replaced** by this iteration)
+### `output/sealed/winnability-labels.txt` (overwritten per train run, **schema replaced** by this iteration)
 
 Written by `train-encoder` after label aggregation. One header row + one
 row per card included in the training label map.
@@ -65,7 +65,7 @@ Validation rules:
   — are absent).
 - Sorted by `shrunk_play_score` descending (FR-013a / Decision D-15).
   Cards with empty `shrunk_play_score` sort to the end.
-- Path is fixed (`output/sealed/cards-win-rates.txt`); not flag-configurable.
+- Path is fixed (`output/sealed/winnability-labels.txt`); not flag-configurable.
 
 Lifecycle: overwritten on every `train-encoder` invocation. Two runs
 differing only in `--shrinkage-k` produce diff-able snapshots, which is
@@ -238,9 +238,9 @@ Validation:
 - Cells whose slice denominator is zero are stored as `None` in both the
   raw and shrunk column for that head (FR-012). At training time these
   cells produce a label_mask of 0 and contribute zero loss; at write time
-  they produce empty strings in `cards-win-rates.txt`.
+  they produce empty strings in `winnability-labels.txt`.
 - Map keys are canonical card names as they appear in `cards-played.txt`.
-- Not persisted across runs (FR-013); the `cards-win-rates.txt` snapshot
+- Not persisted across runs (FR-013); the `winnability-labels.txt` snapshot
   is for inspection only, not a cache.
 
 ### `TrainEncoderConfig` (modified — two new fields)
@@ -341,7 +341,7 @@ worth noting:
   per Decision D-13).
 - `models/sealed/encoder/latest.pt`: rewritten on every `train-encoder`
   run with the best-by-full-validation-loss checkpoint.
-- `output/sealed/cards-win-rates.txt`: rewritten on every `train-encoder`
+- `output/sealed/winnability-labels.txt`: rewritten on every `train-encoder`
   run with the new 24-column schema.
 
 Concurrency:

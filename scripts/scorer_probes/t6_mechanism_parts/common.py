@@ -27,7 +27,7 @@ class Ctx:
         self.probe = pl.Probe.from_args(args, device=args.device)
         self.match_file: Path = args.match_file
         self.text_pca: Path = args.text_pca
-        self.win_rates: Path = args.win_rates
+        self.winnability_labels: Path = args.winnability_labels
         self.model = self.probe.model
         self.device = self.probe.device
         self.d_model = self.probe.d_model
@@ -39,8 +39,8 @@ class Ctx:
 
     @cached_property
     def labels(self) -> dict:
-        """The win-rate labels of ``win_rates``."""
-        return corpora.load_win_rates(self.win_rates)
+        """The winnability labels of ``winnability_labels``."""
+        return corpora.load_winnability_labels(self.winnability_labels)
 
     def mats(self, which: list[int], transform=None) -> list[np.ndarray]:
         """Raw matrices of bank decks ``which``, each passed through ``transform``."""

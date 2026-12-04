@@ -54,11 +54,11 @@ def identity(rep: Report, df: pd.DataFrame) -> None:
     rep.say()
 
 
-def verification(rep: Report, corpus: Corpus, win_rates: Path) -> None:
+def verification(rep: Report, corpus: Corpus, winnability_labels: Path) -> None:
     rep.say("## 0. Verification")
     rep.say()
-    snap = pd.read_csv(win_rates, sep=";", dtype={"card_name": str})
-    require_label_columns(list(snap.columns), win_rates)
+    snap = pd.read_csv(winnability_labels, sep=";", dtype={"card_name": str})
+    require_label_columns(list(snap.columns), winnability_labels)
     mm = corpus.med.merge(snap, on="card_name", suffixes=("", "_s"))
     rows, every = snapshot_rows(mm)
     rep.table(rows, ["quantity", "exact-match fraction vs snapshot", "max abs diff"])

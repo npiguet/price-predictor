@@ -20,7 +20,7 @@ power, it has simply stopped weighing colour.
 Two quality scales, because neither alone is conclusive:
 
 ``--quality winrates`` (default, preferred)
-    ``shrunk_play_score`` from a sealed ``cards-win-rates.txt``. Derived from
+    ``shrunk_play_score`` from a sealed ``winnability-labels.txt``. Derived from
     real game outcomes, so it is independent of any agent's pick behaviour.
 
 ``--quality pickrate``
@@ -36,13 +36,13 @@ Usage
 
     python scripts/analyze_pick_quality.py --cards-path output/cardsfolder-512 \\
         --drafts "field at argmax, T3=$G/lr1e-5_t3_20260806_144756-yardstick-drafts.jsonl" \\
-        --winrates output/sealed/cards-win-rates.txt
+        --winnability-labels output/sealed/winnability-labels.txt
 
-    # no win-rate labels on hand:
+    # no winnability labels on hand:
     python scripts/analyze_pick_quality.py --drafts corpus.jsonl --quality pickrate
 
-``cards-win-rates.txt`` is rewritten by every ``python -m sealed train-encoder``
-run; point ``--winrates`` at whichever snapshot matches the corpus.
+``winnability-labels.txt`` is rewritten by every ``python -m sealed train-encoder``
+run; point ``--winnability-labels`` at whichever snapshot matches the corpus.
 """
 
 from __future__ import annotations
@@ -61,7 +61,7 @@ from draft_corpus_common import (
     Lane,
     add_agents_argument,
     add_corpus_arguments,
-    add_winrates_arguments,
+    add_winnability_labels_arguments,
     agents_from,
     play_score,
     read_records,
@@ -174,10 +174,10 @@ def analyze(corpus: Corpus, setup: Setup) -> None:
     print()
 
 
-def _require_winrates(winrates: Path | None) -> None:
-    if winrates is None or not winrates.exists():
+def _require_winnability_labels(winnability_labels: Path | None) -> None:
+    if winnability_labels is None or not winnability_labels.exists():
         raise SystemExit(
-            f"--winrates PATH ({winrates}) not found — pass it, or use "
+            f"--winnability-labels PATH ({winnability_labels}) not found — pass it, or use "
             f"--quality pickrate to derive a scale from the corpus itself"
         )
 
@@ -185,8 +185,8 @@ def _require_winrates(winrates: Path | None) -> None:
 def _quality_scale(args: argparse.Namespace, corpora: list[Corpus]) -> dict[str, float]:
     """The card -> quality map the chosen ``--quality`` names, announced on stdout."""
     if args.quality == "winrates":
-        _require_winrates(args.winrates)
-        quality = play_score(args.winrates)
+        _require_winnability_labels(args.winnability_labels)
+        quality = play_score(args.winnability_labels)
         values = sorted(quality.values())
         print(
             f"quality: {QUALITY_COLUMN} for {len(quality)} cards "
@@ -209,7 +209,8 @@ def main() -> None:
     )
     add_corpus_arguments(parser)
     parser.add_argument("--quality", choices=("winrates", "pickrate"), default="winrates")
-    add_winrates_arguments(parser, required=False, help="Required with --quality winrates")
+    add_winnability_labels_arguments(
+        parser, required=False, help="Required with --quality winrates")
     parser.add_argument(
         "--reference-agents", default="gen1,forge-full",
         help="seats defining the pickrate scale (--quality pickrate only)",

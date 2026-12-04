@@ -48,12 +48,12 @@ def zscore(v: np.ndarray) -> np.ndarray:
 
 
 def winnability(play_score, draw_score):
-    """The winnability axis: the mean of the play and draw win-rate labels."""
+    """The winnability axis: the mean of the play and draw winnability labels."""
     return (play_score + draw_score) / 2
 
 
 def play_draw_r(cards: pd.DataFrame) -> float:
-    """Pearson r of the play and draw win-rate labels over ``cards``: how much
+    """Pearson r of the play and draw winnability labels over ``cards``: how much
     averaging them into winnability loses."""
     return pearson(cards.shrunk_play_score.values, cards.shrunk_draw_score.values)
 
@@ -79,12 +79,12 @@ def assoc_regression(card_values: Path):
     return out
 
 
-def label_steps(probe: pl.Probe, pooled_vector_dim: int, win_rates: dict,
+def label_steps(probe: pl.Probe, pooled_vector_dim: int, winnability_labels: dict,
                 text_pca: Path) -> tuple[dict, dict]:
     """``(steps, probe_r2)``: per label axis and leading PC, the mean raw
     text-space displacement per +1 sd, and the ridge probe's readability R²."""
     X_rows, Y_rows = [], []
-    for name, rec in win_rates.items():
+    for name, rec in winnability_labels.items():
         vals = [rec.get(k) for k in LABELS]
         if any(v is None for v in vals):
             continue
@@ -168,8 +168,8 @@ def run(args: argparse.Namespace) -> None:
     probe = pl.Probe.from_args(args)
     pooled_vector_dim = probe.d_model - pl.FC
     assoc = assoc_regression(args.card_values)
-    steps, probe_r2 = label_steps(probe, pooled_vector_dim, corpora.load_win_rates(args.win_rates),
-                                  args.text_pca)
+    labels = corpora.load_winnability_labels(args.winnability_labels)
+    steps, probe_r2 = label_steps(probe, pooled_vector_dim, labels, args.text_pca)
 
     decks = list(islice(pl.sample_match_decks(
         pl.match_decks([args.match_file], sides="A"),

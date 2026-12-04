@@ -83,7 +83,7 @@ Output artifacts:
 - `models/sealed/encoder/{timestamp}.pt` — best-by-full-validation-loss
   checkpoint (label heads and MLM head dropped at save time).
 - `models/sealed/encoder/latest.pt` — copy of the same.
-- `output/sealed/cards-win-rates.txt` — 23-column per-card label
+- `output/sealed/winnability-labels.txt` — 23-column per-card label
   snapshot used by SC-005 verification.
 
 Verify the encoder weights are present and contain only encoder modules
@@ -95,12 +95,12 @@ python -c "import torch; ckpt = torch.load('models/sealed/encoder/latest.pt', ma
 # (Notably absent: 'label_heads', 'mlm_head'.)
 ```
 
-Verify the new `cards-win-rates.txt` schema:
+Verify the new `winnability-labels.txt` schema:
 
 ```powershell
-(Get-Content output/sealed/cards-win-rates.txt | Select-Object -First 1)
+(Get-Content output/sealed/winnability-labels.txt | Select-Object -First 1)
 # Expected first line (header): card_name;wins_when_played;wins_when_in_deck;losses_when_played;losses_when_in_deck;raw_play_score;shrunk_play_score;raw_draw_score;...
-(Get-Content output/sealed/cards-win-rates.txt | Select-Object -Skip 1 -First 1).Split(';').Count
+(Get-Content output/sealed/winnability-labels.txt | Select-Object -Skip 1 -First 1).Split(';').Count
 # Expected: 23
 ```
 
@@ -167,26 +167,26 @@ fresh `train-scorer` run, then re-running `evaluate-scorer`.
 | SC-002 | Steps 2–4 above (three commands). |
 | SC-003 | Steps 5–7 above run unmodified after Step 3. |
 | SC-004 | Step 7 with and without `--encoder-checkpoint <price-encoder>` override. |
-| SC-005 | Run `train-encoder --shrinkage-k 0` and `train-encoder --shrinkage-k 20`, diff `output/sealed/cards-win-rates.txt`. Low-observation rows should differ visibly across all 9 head columns; high-observation rows should differ by only a few thousandths. |
+| SC-005 | Run `train-encoder --shrinkage-k 0` and `train-encoder --shrinkage-k 20`, diff `output/sealed/winnability-labels.txt`. Low-observation rows should differ visibly across all 9 head columns; high-observation rows should differ by only a few thousandths. |
 | SC-006 | `python -m sealed train-scorer --encoder-checkpoint models/price-predictor/transformer/latest.pt` runs without code changes. |
 
 ## Inspecting the per-card label map
 
-`cards-win-rates.txt` is human-readable. Quick examples (PowerShell):
+`winnability-labels.txt` is human-readable. Quick examples (PowerShell):
 
 ```powershell
 # Top-10 highest-shrunk-score-play cards (skipping the header row)
-Get-Content output/sealed/cards-win-rates.txt | Select-Object -Skip 1 -First 10 | ForEach-Object { $_.Split(';')[0,6] -join "`t" }
+Get-Content output/sealed/winnability-labels.txt | Select-Object -Skip 1 -First 10 | ForEach-Object { $_.Split(';')[0,6] -join "`t" }
 
 # Cards with no played-first observations (empty raw_play_score column 6)
-Get-Content output/sealed/cards-win-rates.txt | Select-Object -Skip 1 | Where-Object { $_.Split(';')[5] -eq "" } | Measure-Object | Select-Object -ExpandProperty Count
+Get-Content output/sealed/winnability-labels.txt | Select-Object -Skip 1 | Where-Object { $_.Split(';')[5] -eq "" } | Measure-Object | Select-Object -ExpandProperty Count
 ```
 
 Or via Python:
 
 ```python
 import csv
-with open("output/sealed/cards-win-rates.txt", encoding="utf-8") as f:
+with open("output/sealed/winnability-labels.txt", encoding="utf-8") as f:
     reader = csv.DictReader(f, delimiter=";")
     rows = list(reader)
 print(rows[0]["card_name"], rows[0]["shrunk_play_score"], rows[0]["shrunk_color_lift_W"])

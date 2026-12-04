@@ -12,12 +12,12 @@ VOCAB = Path("vocab.txt")
 VARIANTS = Path("variants")
 PROBE_SET = Path("probe-set")
 KEYWORDS = Path("keyword-definitions.json")
-WIN_RATES = Path("win-rates.json")
+WINNABILITY_LABELS = Path("winnability-labels.json")
 CACHE = Path("output/effects/gen3/cache/run")
 REPORTS = Path("output/effects/gen3/reports/run")
 REQUIRED = {
     "--vocab-path": VOCAB, "--variant-scripts": VARIANTS, "--probe-set-dir": PROBE_SET,
-    "--keyword-definitions": KEYWORDS, "--win-rates": WIN_RATES,
+    "--keyword-definitions": KEYWORDS, "--winnability-labels": WINNABILITY_LABELS,
     "--cache-dir": CACHE, "--reports-out": REPORTS,
 }
 
@@ -120,7 +120,8 @@ class TestPlanParses:
     def test_the_new_flags_reach_train_and_evaluate_only(self, tmp_path):
         steps = {s: c for s, c, _ in self._plan(tmp_path)}
         assert steps["train"][steps["train"].index("--keyword-definitions") + 1] == str(KEYWORDS)
-        assert steps["evaluate"][steps["evaluate"].index("--win-rates") + 1] == str(WIN_RATES)
+        evaluate = steps["evaluate"]
+        assert evaluate[evaluate.index("--winnability-labels") + 1] == str(WINNABILITY_LABELS)
         assert "--keyword-definitions" not in steps["freeze"]
 
     def test_the_scripts_parse(self, tmp_path):
@@ -239,7 +240,8 @@ class TestResume:
             "python scripts/effect_sweep_arm.py --run-dir "
             f"{tmp_path} --corpus c --vocab-path {VOCAB} --variant-scripts {VARIANTS} "
             f"--probe-set-dir {PROBE_SET} --keyword-definitions {KEYWORDS} "
-            f"--win-rates {WIN_RATES} --cache-dir {CACHE} --reports-out {REPORTS} "
+            f"--winnability-labels {WINNABILITY_LABELS} --cache-dir {CACHE} "
+            f"--reports-out {REPORTS} "
             "-- --e-dim 64",
         ]
         assert (manifest["status"], manifest["outcome"]) == ("finished", "exit 0")

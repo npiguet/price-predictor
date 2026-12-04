@@ -382,7 +382,7 @@ each new section and the "gate 1 skipped" line. Run each embedding-probe script 
    entity, beside the same fields on records carrying trained keywords.
 6. **Given** no `--variant-checkpoint identity`, **When** evaluation runs, **Then** gate 1 is
    reported as skipped.
-7. **Given** `--win-rates PATH`, **When** the decodability battery runs, **Then** it reads that
+7. **Given** `--winnability-labels PATH`, **When** the decodability battery runs, **Then** it reads that
    file.
 8. *(withdrawn: the `scorer-smoke-test` command is removed.)*
 9. **Given** any embedding-probe script and an arm's `--checkpoint` and `--abilities-root`,
@@ -1036,7 +1036,7 @@ the sweeps, the ablation, and the recorded digest. Run `compare.py` over two sco
   taken, and its death where the carrier's hit is lethal, or the defending player's life when the
   carrier attacks unblocked. With the keyword the carrier deals that damage in this step, and
   without it, none. The other six rows MUST stay unchanged.
-- **FR-070**: It MUST accept `--win-rates PATH` (default `output/sealed/cards-win-rates.txt`) as the
+- **FR-070**: It MUST accept `--winnability-labels PATH` (default `output/sealed/winnability-labels.txt`) as the
   per-card win-rate file the decodability battery reads.
 - **FR-071 (withdrawn)**: The `scorer-smoke-test` command is removed.
 

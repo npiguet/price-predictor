@@ -27,7 +27,7 @@ The record's run read these (`NAS` is `Y:\Nicolas\mtg\mtg-models-data`):
 | `--gen4b-agent` | the gen-4 sibling | `NAS\models\draft\gen4\agent\2026-08-07-t2-all-no-decay\lr1e-5_t2all_nodecay.pt` |
 | `--t3all-agent`, `--t3learner-agent` (d9) | two gen-4 candidates | `NAS\models\draft\gen4\agent\2026-08-08-t3-all-decay0.3\`, `…\2026-08-09-t3-learner-t2-field\` |
 | `--forge-hints`, `--card-values`, `--text-pca` | `forge_hints.csv`, `t2_card_values.csv`, `text_pca_512.npz`, made by three scorer-probe scripts into this module's tree (below) | that battery's run directory |
-| `--win-rates` | per-card win-rate labels | `NAS\output\sealed\gen3\reports\2026-05-17-card-win-rates\cards-win-rates.txt` |
+| `--winnability-labels` | winnability labels | `NAS\output\sealed\gen3\reports\2026-05-17-card-win-rates\winnability-labels.txt` |
 | `--matches` (d11) | the 1 GB sealed self-play corpus | `NAS\output\sealed\gen3\records\2026-05-10-bo1-embedding\match-outcomes-bo1-embedding.txt` |
 | `--p1p1-values` (d10), `--reward-colour` (d11) | d2's `d2_p1p1_values.csv`, d10's `d10_rewardcolour.json` (each optional: absent, its rows are left out) | this battery's run directory |
 | `--run NAME CORPUS LOG` (d5, four times) | each gen-4 run's yardstick drafts and training log | `lr1e-5_t2all_decay0.3`, `lr1e-5_t2all_nodecay`, `lr1e-5_t3all_decay0.3`, `lr1e-5_t3learner_t2field_decay0.3`: drafts under `NAS\output\draft\gen4\reports\<run dir>\`, log is `console.log` under `NAS\models\draft\gen4\agent\<run dir>\` |

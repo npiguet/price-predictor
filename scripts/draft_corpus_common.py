@@ -3,7 +3,7 @@
 Imported by the draft-corpus scripts beside it and by ``draft_probes/``.
 
 What lives here: the corpus arguments the draft-corpus CLIs share
-(``--drafts LABEL=PATH``, ``--cards-path``, ``--agents``, ``--winrates``), streaming
+(``--drafts LABEL=PATH``, ``--cards-path``, ``--agents``, ``--winnability-labels``), streaming
 ``drafts.jsonl`` with each record's geometry and a seat's pick decisions, the
 prefix-deck-scores reader, the per-pick curves built from it and the models that
 produce those scores, the ``shrunk_play_score`` card grader, resolving a card's
@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
-from _lib.corpora import load_win_rates
+from _lib.corpora import load_winnability_labels
 
 from draft.domain.draft_geometry import DraftGeometry, DraftRecord
 from draft.infrastructure import draft_record_io
@@ -140,11 +140,11 @@ def agents_from(args: argparse.Namespace) -> tuple[str, ...] | None:
     return tuple(a.strip() for a in args.agents.split(",")) if args.agents else None
 
 
-def add_winrates_arguments(parser: argparse.ArgumentParser, *, required: bool = True,
+def add_winnability_labels_arguments(parser: argparse.ArgumentParser, *, required: bool = True,
                            help: str | None = None) -> None:
-    """``--winrates`` (a ``cards-win-rates.txt``) and ``--min-obs``, the in-deck
+    """``--winnability-labels`` (a ``winnability-labels.txt``) and ``--min-obs``, the in-deck
     observations a card needs before its label counts."""
-    parser.add_argument("--winrates", type=Path, required=required, help=help)
+    parser.add_argument("--winnability-labels", type=Path, required=required, help=help)
     parser.add_argument("--min-obs", type=int, default=20)
 
 
@@ -261,20 +261,20 @@ def _scoring_kit(models: ModelPaths, build_method: str, locator) -> ScoringKit:
     return ScoringKit(labeler, ScorerStore().load_model(models.scorer, device), locator)
 
 
-def win_rate_axes(path: Path, columns: Mapping[str, str],
+def winnability_label_axes(path: Path, columns: Mapping[str, str],
                   min_in_deck: int = 0) -> dict[str, dict[str, float]]:
-    """card -> ``{key: value}`` for each ``key -> column`` of ``cards-win-rates.txt``,
+    """card -> ``{key: value}`` for each ``key -> column`` of ``winnability-labels.txt``,
     for cards seen in at least ``min_in_deck`` decks; blank cells (no signal) are
     left out of a card's dict."""
     return {name: {key: row[column] for key, column in columns.items()
                    if row[column] is not None}
-            for name, row in load_win_rates(path, min_in_deck).items()}
+            for name, row in load_winnability_labels(path, min_in_deck).items()}
 
 
 def play_score(path: Path, min_in_deck: int = 0) -> dict[str, float]:
     """card -> ``shrunk_play_score``, for cards seen in at least ``min_in_deck``
     decks; a card with a blank cell is skipped."""
-    axes = win_rate_axes(path, {"play_score": "shrunk_play_score"}, min_in_deck)
+    axes = winnability_label_axes(path, {"play_score": "shrunk_play_score"}, min_in_deck)
     return {name: row["play_score"] for name, row in axes.items() if row}
 
 

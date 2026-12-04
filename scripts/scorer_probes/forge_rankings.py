@@ -9,7 +9,7 @@
 
 Forge normalizes these to ``rank / max_rank_in_that_set``, a number in (0, 1]
 where **lower is better**. ``forge_hints.py`` joins them onto its card rows and
-``human_rank_probe.py`` compares them with the win-rate labels.
+``human_rank_probe.py`` compares them with the winnability labels.
 """
 
 from __future__ import annotations

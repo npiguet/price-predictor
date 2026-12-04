@@ -45,7 +45,7 @@ logger = logging.getLogger(__name__)
 #: A cached text whose sidecar line records no script API type.
 NO_API_TYPE = "none"
 
-#: Cached cards with a win rate the decodability battery needs before it fits
+#: Cached cards with winnability labels the decodability battery needs before it fits
 #: a probe: fewer, and a held-out R² measures the split rather than ``e``.
 MIN_DECODABILITY_CARDS = 50
 
@@ -361,49 +361,51 @@ def check_ward(cached: CachedVectors) -> CheckResult:
 
 def check_decodability(
     cached: CachedVectors,
-    win_rates_path: Path,
+    winnability_labels_path: Path,
     *,
     held_out_cards: tuple[str, ...] = (),
 ) -> CheckResult:
     """How much of each winnability label is linearly readable from pooled
     ``e``, validated on the checkpoint's held-out cards."""
-    unreadable = _decodability_unreadable(cached, win_rates_path)
+    unreadable = _decodability_unreadable(cached, winnability_labels_path)
     if unreadable is not None:
         return unreadable
     from price_predictor.application.ridge_probes import load_labels
 
     shared = sorted(cached.by_card)
-    # Sidecars name cards in lowercase, the win-rate table in Forge's case:
+    # Sidecars name cards in lowercase, the winnability-label file in Forge's case:
     # joined case-insensitively, in the cache's order.
-    canonical = {name.casefold(): name for name in load_labels(Path(win_rates_path))}
+    canonical = {name.casefold(): name for name in load_labels(Path(winnability_labels_path))}
     with_rate = sum(name.casefold() in canonical for name in shared)
     if with_rate < MIN_DECODABILITY_CARDS:
         return CheckResult(
             CheckName.DECODABILITY, CheckStatus.SKIPPED,
-            f"only {with_rate} of {len(shared)} cached cards have a win rate, "
+            f"only {with_rate} of {len(shared)} cached cards have winnability labels, "
             "too few to fit probes",
         )
-    return _fit_decodability(cached, canonical, Path(win_rates_path), held_out_cards)
+    return _fit_decodability(cached, canonical, Path(winnability_labels_path), held_out_cards)
 
 
-def _decodability_unreadable(cached: CachedVectors, win_rates_path: Path) -> CheckResult | None:
-    """The skip for a cache with no cards or a missing win-rate table; ``None``
+def _decodability_unreadable(
+    cached: CachedVectors, winnability_labels_path: Path,
+) -> CheckResult | None:
+    """The skip for a cache with no cards or a missing winnability-label file; ``None``
     when both can be read."""
     if not cached.by_card:
         return _uncached(CheckName.DECODABILITY, "the ability cache is empty")
-    if not Path(win_rates_path).exists():
+    if not Path(winnability_labels_path).exists():
         return CheckResult(
             CheckName.DECODABILITY, CheckStatus.SKIPPED,
-            f"no win-rate table at {win_rates_path}",
+            f"no winnability-label file at {winnability_labels_path}",
         )
     return None
 
 
 def _fit_decodability(
-    cached: CachedVectors, canonical: dict[str, str], win_rates_path: Path,
+    cached: CachedVectors, canonical: dict[str, str], winnability_labels_path: Path,
     held_out_cards: tuple[str, ...],
 ) -> CheckResult:
-    """The ridge probes over every cached card, each joined to its win-rate
+    """The ridge probes over every cached card, each joined to its winnability-label
     name through ``canonical`` (lowercase name to the table's), validated on
     ``held_out_cards``."""
     from price_predictor.application.ridge_probes import (
@@ -415,7 +417,7 @@ def _fit_decodability(
     shared = sorted(cached.by_card)
     table = build_label_table(
         [canonical.get(name.casefold(), name) for name in shared],
-        win_rates_path=win_rates_path,
+        winnability_labels_path=winnability_labels_path,
         val_names={canonical.get(name.casefold(), name) for name in held_out_cards},
     )
     effects_matrix = np.stack([cached.by_card[name] for name in shared])

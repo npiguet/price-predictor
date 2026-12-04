@@ -666,7 +666,7 @@ names, so a corpus built from records collected afterwards needs no repair.
 - A failed gate 1 or gate 3 is printed as `GATES FAILED: <gates>` and the command still
   exits 0. Only an error, such as a hash, split or corpus mismatch, exits non-zero.
 
-`--win-rates PATH` (default `output/sealed/cards-win-rates.txt`) names the per-card
+`--winnability-labels PATH` (default `output/sealed/winnability-labels.txt`) names the per-card
 win-rate file the decodability battery reads.
 
 # 11. Probe tooling
@@ -803,7 +803,7 @@ python -m effects encode-abilities
     [--cards-folder DIR ...]             default output/cardsfolder/, output/tokenscripts/
 
 python -m effects evaluate-effect-model
-    [--win-rates PATH]                   default output/sealed/cards-win-rates.txt
+    [--winnability-labels PATH]                   default output/sealed/winnability-labels.txt
     [--cards-folder DIR ...]             default output/cardsfolder/, output/tokenscripts/
     [--variant-scripts DIR]              default the tree the corpus manifest records
 

@@ -273,7 +273,7 @@ def _geometry_checks(
          lambda: check_nearest_neighbours(cached, NEIGHBOUR_QUERIES)),
         (CheckName.UMAP, lambda: check_umap(cached, context.config.output)),
         (CheckName.DECODABILITY, lambda: check_decodability(
-            cached, Path(context.config.win_rates),
+            cached, Path(context.config.winnability_labels),
             held_out_cards=context.main.provenance.held_out_cards)),
     ]
     for variant in (Baseline.NO_STATE, Baseline.TAXONOMY):

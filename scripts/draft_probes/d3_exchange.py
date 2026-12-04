@@ -25,7 +25,7 @@ Part 2 — does gen-4 pick *better* on foreign states?
     produced, are those the ``forge-full`` and ``gen1`` seats faced (``FOREIGN``,
     listed in the output's meta); gen-4's own states are graded beside them.
     Two independent card-value graders:
-      (a) ``shrunk_play_score`` from the sealed win-rate labels. This is the
+      (a) ``shrunk_play_score`` from the sealed winnability labels. This is the
           encoder's own training target and the scorer's card values track it at
           Spearman 0.68, so agreement with it is partly circular.
       (b) Forge's bundled human draft rank (``draft_rank`` in the
@@ -100,7 +100,7 @@ def _kl(p: np.ndarray, q: np.ndarray) -> float:
     return kl_divergence(p, q, floor=1e-12)
 
 
-def load_win_rate_grader(path: Path) -> dict[str, float]:
+def load_winnability_label_grader(path: Path) -> dict[str, float]:
     """name -> shrunk_play_score, dropping blank cells (no signal)."""
     if not path.exists():
         print(f"WARNING: missing {path}")
@@ -414,7 +414,7 @@ def report(agree, grades, lev, meta) -> None:
     _print_agreement(agree)
     _print_grades(grades)
     _print_leverage(lev)
-    print(f"\ngrader coverage: win-rate {meta['n_win_rate_cards']} cards, "
+    print(f"\ngrader coverage: winnability-label {meta['n_winnability_label_cards']} cards, "
           f"draft_rank {meta['n_rank_cards']} cards")
 
 
@@ -422,7 +422,7 @@ def main() -> int | None:
     ap = argparse.ArgumentParser(description=__doc__)
     dpl.add_corpus_arguments(ap)
     dpl.add_agent_arguments(ap, POLICIES)
-    dpl.add_win_rates_argument(ap)
+    dpl.add_winnability_labels_argument(ap)
     dpl.add_forge_hints_argument(ap)
     add_out_dir_argument(ap)
     ap.add_argument("--limit-drafts", type=int, default=200)
@@ -448,14 +448,14 @@ def run(args: argparse.Namespace) -> None:
 
     runs = run_policies(table, policies, buckets, args.batch)
 
-    graders = dict(zip(GRADERS, (load_win_rate_grader(args.win_rates),
+    graders = dict(zip(GRADERS, (load_winnability_label_grader(args.winnability_labels),
                                  load_rank_grader(args.forge_hints))))
     meta = {
         "corpus": str(args.corpus),
         "limit_drafts": args.limit_drafts,
         "checkpoints": {n: str(p) for n, p in policies.items()},
         "n_states": {s: len(buckets[s]) for s in SOURCES},
-        "n_win_rate_cards": len(graders["shrunk_play_score"]),
+        "n_winnability_label_cards": len(graders["shrunk_play_score"]),
         "n_rank_cards": len(graders["-draft_rank"]),
         "foreign_sources": FOREIGN,
     }

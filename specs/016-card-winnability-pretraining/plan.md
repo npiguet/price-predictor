@@ -19,7 +19,7 @@ non-special tokens to act as a regularizer. Spec § Clarifications fixes optimiz
 warmup over the first 5% of `--epochs × batches_per_epoch`, then constant),
 best-checkpoint selection (full validation loss `L_reg + (--mlm-weight) · L_mlm`),
 per-head per-batch sum-to-1 weight normalization, and a header row in
-`cards-win-rates.txt`. The feature ships entirely inside the existing
+`winnability-labels.txt`. The feature ships entirely inside the existing
 `src/sealed/` package — no new modules — and the Java side already filters basic
 lands at `cards-played.txt` write time (FR-004a, satisfied by
 `PlayedCardCollector`/`MatchGenerator`), so this plan touches only Python.
@@ -28,8 +28,8 @@ lands at `cards-played.txt` write time (FR-004a, satisfied by
 
 **Language/Version**: Python 3.14+ (`sealed` and `price_predictor` packages); Java 17+ for the unrelated `forge-connector` module — not touched by this feature (its `PlayedCardCollector` already implements FR-004a).
 **Primary Dependencies**: `torch` (PyTorch with CUDA 12.6 wheels), `numpy`. No new dependencies. The `MtgTokenizer` and the price-side `build_vocabulary` utility are reused; the latter gains a `[MASK]` token in its seeded specials.
-**Storage**: PyTorch `.pt` checkpoints under `models/sealed/encoder/` (extended `config` payload — `d_token`, `n_pool_queries`, plus the new auxiliary-loss config); flat-text `cards-played.txt` (already produced unchanged); new flat-text `cards-win-rates.txt` (overwritten per run, header + 23 columns); `models/sealed/encoder/vocab.txt` (extended with reserved `[MASK]` token, FR-009a).
-**Testing**: `pytest` for Python; new unit tests under `tests/unit/sealed/application/test_train_encoder.py` cover aggregation passes, label arithmetic, per-batch sum-to-1 weight normalization, MLM masking shape/positions, stratification fallback (FR-018), and corpus-consistency error path. `tests/unit/sealed/application/test_build_vocab.py` is extended with a `[MASK]` presence assertion. Existing slow `tests/integration/sealed/test_train_encoder_smoke.py` is updated to assert (a) `latest.pt` carries no head/MLM keys, (b) the new `cards-win-rates.txt` header, and (c) full validation loss is reported per epoch.
+**Storage**: PyTorch `.pt` checkpoints under `models/sealed/encoder/` (extended `config` payload — `d_token`, `n_pool_queries`, plus the new auxiliary-loss config); flat-text `cards-played.txt` (already produced unchanged); new flat-text `winnability-labels.txt` (overwritten per run, header + 23 columns); `models/sealed/encoder/vocab.txt` (extended with reserved `[MASK]` token, FR-009a).
+**Testing**: `pytest` for Python; new unit tests under `tests/unit/sealed/application/test_train_encoder.py` cover aggregation passes, label arithmetic, per-batch sum-to-1 weight normalization, MLM masking shape/positions, stratification fallback (FR-018), and corpus-consistency error path. `tests/unit/sealed/application/test_build_vocab.py` is extended with a `[MASK]` presence assertion. Existing slow `tests/integration/sealed/test_train_encoder_smoke.py` is updated to assert (a) `latest.pt` carries no head/MLM keys, (b) the new `winnability-labels.txt` header, and (c) full validation loss is reported per epoch.
 **Target Platform**: Local development (Windows 11) and any OS with Python 3.14 + an optional CUDA-capable GPU. Training is CPU-feasible at small `--epochs` budgets and ~5–20× faster on a commodity GPU.
 **Project Type**: CLI tool. Two existing subcommands — `python -m sealed train-encoder` and `python -m sealed build-vocab` — gain new flags / behaviors. No new top-level commands.
 **Performance Goals**: With the default flags (`--n-layers 6`, `--n-heads 4`, `--batch-size 64`) and the current ~25K-card corpus, one training epoch should complete in well under a minute on CPU and a few seconds on a CUDA GPU; `--patience 20` typically caps a full run at <2 hours wall-clock. The MLM head adds one `Linear(d_token, vocab_size)` per token position; with `vocab_size ≈ 5000` and `max_seq_len ≈ 256` the extra cost is negligible compared to the transformer stack.
@@ -47,7 +47,7 @@ lands at `cards-played.txt` write time (FR-004a, satisfied by
 | III. Data Integrity | **PASS** | The aggregator validates input via the existing `iter_rows` parser (rejects malformed lines mid-file, tolerates a final partial line for JVM-crash recovery). The corpus-consistency check (FR-023d) runs after pass 1 so the failure message can name the offending cards. The encoder checkpoint excludes regression and MLM heads at save time via the existing `_ENCODER_PREFIXES` filter on `SealedEncoderStore` — newly-added head modules use prefixes outside that set so no leakage is possible. Random seed is fixed at 42 (FR-022); aggregation is deterministic given a fixed input file. |
 | IV. Domain-Driven Design | **PASS** | Layering preserved: `domain/encoder_model.py` extends architecture only; `application/train_encoder.py` owns the use case (aggregation, label map, training/validation split, training loop); `infrastructure/encoder_store.py` and `cli.py` are extended for new payload fields and CLI flags. Aggregation never reaches into `infrastructure/`; corpus reads go through the existing `ConvertedCardLocator` adapter. The dependency graph stays inward-only (infra → app → domain). |
 | V. MTG Forge Interoperability | **PASS** | No Forge-facing or remote-API changes. The Java `forge-connector` module is untouched; its existing `PlayedCardCollector.shouldRecord()` and `MatchGenerator.BASIC_LAND_NAMES` already implement FR-004a (basic-land filtering). The `cards-played.txt` schema documented by spec 014 is unchanged. |
-| VI. Documentation | **PASS** | Two contract files (`contracts/cli.md` for the `train-encoder` and `build-vocab` CLI surface, `contracts/files.md` for the `cards-win-rates.txt` schema and the `{timestamp}.pt` / `latest.pt` payload) describe the user-visible artifacts. `quickstart.md` walks the build-vocab → match-outcomes → train-encoder → train-scorer pipeline end-to-end. CLAUDE.md already describes `train-encoder` and `build-vocab`; entries will be updated alongside implementation to mention the new heads, MLM head, and the new `cards-win-rates.txt` schema. |
+| VI. Documentation | **PASS** | Two contract files (`contracts/cli.md` for the `train-encoder` and `build-vocab` CLI surface, `contracts/files.md` for the `winnability-labels.txt` schema and the `{timestamp}.pt` / `latest.pt` payload) describe the user-visible artifacts. `quickstart.md` walks the build-vocab → match-outcomes → train-encoder → train-scorer pipeline end-to-end. CLAUDE.md already describes `train-encoder` and `build-vocab`; entries will be updated alongside implementation to mention the new heads, MLM head, and the new `winnability-labels.txt` schema. |
 | VII. Codebase-Aware Planning | **PASS** | Survey complete; outcome below. |
 
 ### Codebase Survey (Principle VII — required)
@@ -67,7 +67,7 @@ Full survey: [research.md#codebase-survey](research.md#codebase-survey).
 - *Extend* `SealedEncoderModel` with a `nn.ModuleDict` of label heads + an MLM head (`Linear(d_model, vocab_size)`) that reads the contextualized token sequence (pre-pool).
 - *Update* `SealedEncoderStore._ENCODER_PREFIXES` documentation and assertion error message to name the new head prefixes that are intentionally filtered out (`label_heads.`, `mlm_head.`).
 - *Add* `--mlm-weight` (default 0.1) and `--mlm-mask-prob` (default 0.15) flags to `_build_train_encoder_parser` and the `TrainEncoderConfig` dataclass.
-- *Update* `cards-win-rates.txt` writer: header row, 23 columns per row, sort key changes from raw_ratio to `shrunk_play_score`.
+- *Update* `winnability-labels.txt` writer: header row, 23 columns per row, sort key changes from raw_ratio to `shrunk_play_score`.
 
 ## Project Structure
 
@@ -81,7 +81,7 @@ specs/016-card-winnability-pretraining/
 ├── quickstart.md        # End-to-end build-vocab → train → use workflow
 ├── contracts/
 │   ├── cli.md                    # train-encoder & build-vocab CLI surface
-│   └── files.md                  # FR-013a cards-win-rates.txt schema +
+│   └── files.md                  # FR-013a winnability-labels.txt schema +
 │                                 #   {timestamp}.pt / latest.pt payload schema
 └── tasks.md             # Generated by /speckit.tasks (NOT created here)
 ```
@@ -112,7 +112,7 @@ src/sealed/
 │   │                             #     (FR-015a), full loss = L_reg + mlm_weight · L_mlm
 │   │                             #   - _eval_loss: full loss for early stopping & best-checkpoint
 │   │                             #     selection (FR-019)
-│   │                             #   - _write_win_rates: header row + 23-column schema
+│   │                             #   - _write_winnability_labels: header row + 23-column schema
 │   │                             #     (FR-013a), sort by shrunk_play_score
 │   │                             #   - TrainEncoderConfig: + mlm_weight (0.1), mlm_mask_prob
 │   │                             #     (0.15)
@@ -165,7 +165,7 @@ tests/unit/sealed/
 │   │                             #     positions only; [PAD]/[UNK]/cardname/[MASK] never become [MASK])
 │   │                             #   - stratification fallback for degenerate play_score
 │   │                             #     distributions and for cards with empty play_score cell
-│   │                             #   - cards-win-rates.txt header + 23 columns + sort order
+│   │                             #   - winnability-labels.txt header + 23 columns + sort order
 │   │                             #   - corpus-consistency error names missing cards (capped)
 │   └── test_build_vocab.py       # MODIFIED: assert [MASK] present in emitted vocab
 ├── domain/
@@ -186,7 +186,7 @@ tests/integration/sealed/
                                   #   - run train-encoder for ~3 epochs
                                   #   - assert: latest.pt loads via SealedEncoderStore (no leaked
                                   #     head/MLM keys), full validation_loss is monotonically reported,
-                                  #     cards-win-rates.txt has the header + non-empty rows
+                                  #     winnability-labels.txt has the header + non-empty rows
 
 forge-connector/                  # UNCHANGED — basic-land filtering already in
                                   #   PlayedCardCollector and MatchGenerator

@@ -11,7 +11,7 @@ from sealed.application.encoder_labels import WinnabilityLabels
 from sealed.domain.encoder_model import COLOR_ORDER
 
 # Label ordering — tensor index → label name. Matches the column order in
-# ``cards-win-rates.txt`` and the FR-017 / FR-017a label list.
+# ``winnability-labels.txt`` and the FR-017 / FR-017a label list.
 _SCALAR_LABEL_NAMES: tuple[str, ...] = (
     "play_score", "draw_score", "played_rate", "cast_lift",
 )

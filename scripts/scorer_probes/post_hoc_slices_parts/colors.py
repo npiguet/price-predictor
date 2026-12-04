@@ -54,7 +54,7 @@ class SplashTally:
     """Per deck color count (4 = four or more), the labels of the main-color
     and off-color cards and each deck's off-color card count; the census."""
 
-    win_rates: dict
+    winnability_labels: dict
     census: Counter = field(default_factory=Counter)
     sets5: Counter = field(default_factory=Counter)
     sets4: Counter = field(default_factory=Counter)
@@ -78,7 +78,7 @@ class SplashTally:
         n_splash = 0
         for c, p in pips.per_card.items():
             cols = set(np.nonzero(p > 0)[0])
-            q = (self.win_rates.get(c) or {}).get("shrunk_play_score")
+            q = (self.winnability_labels.get(c) or {}).get("shrunk_play_score")
             if not cols or q is None:
                 continue
             on_main = cols <= primary
@@ -119,7 +119,7 @@ class SplashTally:
 
 def run(args: argparse.Namespace) -> None:
     store = CardStore(args.cards_path)
-    tally = SplashTally(corpora.load_win_rates(args.win_rates))
+    tally = SplashTally(corpora.load_winnability_labels(args.winnability_labels))
     for deck in parse_generated_decks(args.decks_gen4_512):
         pips = DeckPips.of(store, nonbasic(deck.cards))
         if pips is not None:

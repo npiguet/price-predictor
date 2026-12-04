@@ -34,7 +34,7 @@ REQUIRED_FLAGS: dict[str, dict[str, str]] = {
     "encode-abilities": {"--output-root": "cache", "--checkpoint": "latest.pt"},
     "evaluate-effect-model": {
         "--checkpoint": "latest.pt", "--abilities-root": "cache",
-        "--win-rates": "rates.txt", "--reports-dir": "reports",
+        "--winnability-labels": "rates.txt", "--reports-dir": "reports",
         "--output": "evaluation",
     },
 }

@@ -32,7 +32,7 @@ from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEnt
 
 THREE_FOLDS = ProbeConfig(heads=("play_score",), folds=3)
 
-_WIN_RATE_HEADER = (
+_WINNABILITY_LABELS_HEADER = (
     "card_name;wins_when_played;wins_when_in_deck;losses_when_played;"
     "losses_when_in_deck;raw_play_score;shrunk_play_score;raw_draw_score;"
     "shrunk_draw_score;raw_played_rate;shrunk_played_rate;raw_cast_lift;"
@@ -196,8 +196,8 @@ class TestHeadWeighting:
 
 class TestLoadLabelsAndTable:
     def _write(self, tmp_path, rows: list[str]):
-        path = tmp_path / "cards-win-rates.txt"
-        path.write_text("\n".join([_WIN_RATE_HEADER, *rows]) + "\n", encoding="utf-8")
+        path = tmp_path / "winnability-labels.txt"
+        path.write_text("\n".join([_WINNABILITY_LABELS_HEADER, *rows]) + "\n", encoding="utf-8")
         return path
 
     def _row(self, name: str) -> str:
@@ -233,13 +233,13 @@ class TestLoadLabelsAndTable:
         assert "Márton Stromgald" in load_labels(path)
 
     def test_the_header_is_every_label_file_column(self):
-        assert _WIN_RATE_HEADER.split(";") == list(LABEL_FILE_COLUMNS)
+        assert _WINNABILITY_LABELS_HEADER.split(";") == list(LABEL_FILE_COLUMNS)
 
     def test_a_file_under_other_column_names_is_refused_by_the_missing_names(
         self, tmp_path,
     ):
-        old_header = _WIN_RATE_HEADER.replace("play_score", "old_play")
-        path = tmp_path / "cards-win-rates.txt"
+        old_header = _WINNABILITY_LABELS_HEADER.replace("play_score", "old_play")
+        path = tmp_path / "winnability-labels.txt"
         path.write_text(f"{old_header}\n{self._row('Serra Angel')}\n", encoding="utf-8")
 
         with pytest.raises(MissingCheckpointEntry, match="'raw_play_score', 'shrunk_play_score'"):
@@ -251,12 +251,12 @@ class TestLoadLabelsAndTable:
         path = self._write(
             tmp_path, [self._row("A"), self._row("B"), self._row("C")]
         )
-        table = build_label_table(["C", "A", "B"], win_rates_path=path)
+        table = build_label_table(["C", "A", "B"], winnability_labels_path=path)
         assert list(table["name"]) == ["C", "A", "B"]
 
     def test_an_unlabelled_name_gets_zero_weight_not_a_missing_row(self, tmp_path):
         path = self._write(tmp_path, [self._row("Known")])
-        table = build_label_table(["Known", "Unknown"], win_rates_path=path)
+        table = build_label_table(["Known", "Unknown"], winnability_labels_path=path)
         assert len(table) == 2
         assert bool(table.loc[1, "has_label"]) is False
         for head in HEADS:
@@ -265,12 +265,12 @@ class TestLoadLabelsAndTable:
 
     def test_val_names_choose_the_split(self, tmp_path):
         path = self._write(tmp_path, [self._row("A"), self._row("B")])
-        table = build_label_table(["A", "B"], win_rates_path=path, val_names={"B"})
+        table = build_label_table(["A", "B"], winnability_labels_path=path, val_names={"B"})
         assert list(table["split"]) == ["train", "val"]
 
     def test_a_repeated_name_is_primary_only_once(self, tmp_path):
         path = self._write(tmp_path, [self._row("A")])
-        table = build_label_table(["A", "A"], win_rates_path=path)
+        table = build_label_table(["A", "A"], winnability_labels_path=path)
         assert table["is_primary"].sum() == 1
 
 

@@ -56,7 +56,7 @@ Field-by-field:
 that group: the i-th game block of a match corresponds to the i-th
 `(run_id, set_code, method_A, method_B)` row of `match-outcomes.txt`.
 
-## `output/sealed/cards-win-rates.txt` (schema replaced by this iteration)
+## `output/sealed/winnability-labels.txt` (schema replaced by this iteration)
 
 Overwritten on each `train-encoder` run. Path is fixed (not
 flag-configurable, FR-013a).

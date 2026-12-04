@@ -41,7 +41,7 @@ def test_every_label_joined_still_writes_a_readable_unjoined_csv(encoder_probes,
     join_mod = encoder_probes("probe_join")
     _write_inputs(tmp_path, ["Grizzly Bears", "Balduvian Bears"])
     paths = paths_mod.EncoderPaths(
-        out_dir=tmp_path, cards_path=tmp_path / "cards", win_rates=tmp_path / "wr.txt",
+        out_dir=tmp_path, cards_path=tmp_path / "cards", winnability_labels=tmp_path / "wr.txt",
         forge_hints=tmp_path / "none.csv", all_printings=tmp_path / "none.json")
 
     join = join_mod.build_join(paths)

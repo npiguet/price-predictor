@@ -13,7 +13,7 @@
 - Q: Is the "validation loss" used for best-checkpoint selection and `--patience` early stopping the regression-only loss (`L_reg`) or the full loss (`L_reg + mlm_weight · L_mlm`)? → A: Full validation loss (`L_reg + mlm_weight · L_mlm`) for both best-checkpoint selection and `--patience` early stopping.
 - Q: How are FR-017a per-head sample weights normalized when accumulating the batch loss? → A: Per-head, per-batch sum-to-1 normalization (weighted average): each head's per-card MSE contributions are divided by that head's total sample weight in the batch, so loss magnitude is decoupled from how many high-weight cards land in a batch.
 - Q: What learning-rate schedule does `train-encoder` use? → A: Linear warmup over the first 5% of total scheduled steps (`--epochs × batches_per_epoch`), then constant `--lr` for the remainder. No decay. Early stopping may end the run before the constant phase completes.
-- Q: Does `cards-win-rates.txt` include a header row? → A: Yes, one header row with column names matching the FR-013a schema, followed by N data rows.
+- Q: Does `winnability-labels.txt` include a header row? → A: Yes, one header row with column names matching the FR-013a schema, followed by N data rows.
 
 ### Session 2026-05-03
 
@@ -23,7 +23,7 @@
 - Q: Should `cards-played.txt` lines be joinable to `match-outcomes.txt` by an explicit key, or rely on positional alignment? → A: Prepend `timestamp;run_id;` to every line, mirroring `match-outcomes.txt`. Eleven fields total. `run_id` matches the parent match's `run_id`; positional offset within a single `(run_id, set_code, method_A, method_B)` group identifies which match the game belongs to.
 - Q: Should `train-encoder` validate that `vocab.txt` covers the current corpus, or accept silent UNK fallback for tokens introduced after the last `build-vocab` run? → A: No check. UNK fallback is silent. Keeping vocab in sync with the corpus is the user's responsibility — re-run `build-vocab` after material corpus changes.
 - Q: Does `train-encoder` strip the `name:` line from each converted card before tokenizing, matching `encode-cards`'s inference behavior? → A: Yes. The `name:` line MUST be stripped at training time, identical to `encode-cards`. This keeps train and inference inputs identically shaped and prevents the encoder from shortcutting on `name → label` (which would otherwise generalize poorly given the card-level train/val split).
-- Q: How does the user inspect the per-card winnability label map to verify SC-005 (shrinkage effect)? → A: At train start, `train-encoder` writes the entire label map to `output/sealed/cards-win-rates.txt`, sorted by `shrunk_play_score` descending (per FR-013a). No flag, always emitted. The file is overwritten each run.
+- Q: How does the user inspect the per-card winnability label map to verify SC-005 (shrinkage effect)? → A: At train start, `train-encoder` writes the entire label map to `output/sealed/winnability-labels.txt`, sorted by `shrunk_play_score` descending (per FR-013a). No flag, always emitted. The file is overwritten each run.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -223,7 +223,7 @@ exists so the user can experiment without code changes.
 **Independent Test**: Run two `train-encoder` invocations differing
 only in `--shrinkage-k` (e.g. `0` vs `20`) on the same corpus and
 verify that the resulting per-card label snapshot
-(`output/sealed/cards-win-rates.txt`) differs for cards with few
+(`output/sealed/winnability-labels.txt`) differs for cards with few
 observations but is nearly identical for cards with many.
 
 **Acceptance Scenarios**:
@@ -424,7 +424,7 @@ observations but is nearly identical for cards with many.
   inspection file is emitted (see FR-013a).
 - **FR-013a**: After aggregation completes (and before training
   begins), `train-encoder` MUST write the entire per-card label map
-  to `output/sealed/cards-win-rates.txt`. The file MUST start with
+  to `output/sealed/winnability-labels.txt`. The file MUST start with
   one header row naming each column in the order given below,
   followed by one data row per card included in the training label
   map (i.e., excluding cards filtered out per FR-012), sorted by
@@ -628,9 +628,9 @@ observations but is nearly identical for cards with many.
   in-deck observations are absent from the map. Cells whose slice
   denominator is zero are present-but-empty and contribute zero loss
   during training. Not cached across runs.
-- **`cards-win-rates.txt`**: Human-readable snapshot of the per-card
+- **`winnability-labels.txt`**: Human-readable snapshot of the per-card
   label map, written at train start to
-  `output/sealed/cards-win-rates.txt`. Begins with one header row
+  `output/sealed/winnability-labels.txt`. Begins with one header row
   naming each column, followed by one data row per card included in
   training, sorted by `shrunk_play_score` descending.
   Semicolon-separated; per-card columns are `card_name`, the four
@@ -698,7 +698,7 @@ observations but is nearly identical for cards with many.
   documented CLI flags.
 - **SC-005**: The `--shrinkage-k` flag changes the per-card label map
   in a way the user can verify by inspecting
-  `output/sealed/cards-win-rates.txt` produced at the start of two
+  `output/sealed/winnability-labels.txt` produced at the start of two
   `train-encoder` runs differing only in `--shrinkage-k` (e.g., `0` vs
   `20`): for every label head, low-observation cards (e.g., a
   card with two in-deck games) shift visibly between runs while

@@ -45,7 +45,7 @@ Usage
     python scripts/analyze_lane_discipline.py \\
         --drafts $G/lr1e-5_t2all_decay0.3-yardstick-v-forge-drafts.jsonl \\
         --drafts $G/lr1e-5_t2all_nodecay-yardstick-v-forge-drafts.jsonl \\
-        --winrates <cards-win-rates.txt>
+        --winnability-labels <winnability-labels.txt>
 
 Pass ``--report`` to print one section instead of all of them.
 """
@@ -64,7 +64,7 @@ from draft_corpus_common import (
     Lane,
     add_agents_argument,
     add_corpus_arguments,
-    add_winrates_arguments,
+    add_winnability_labels_arguments,
     agents_from,
     mana_base_width,
     play_score,
@@ -387,7 +387,7 @@ def main() -> None:
     add_corpus_arguments(ap, drafts_help=(
         "corpus to pool into the reports; repeatable. The reports pool every corpus, "
         "so a LABEL= prefix is accepted and unused."))
-    add_winrates_arguments(ap)
+    add_winnability_labels_arguments(ap)
     ap.add_argument("--min-pool", type=int, default=5,
                     help="coloured cards the seat must hold before it has a lane")
     ap.add_argument("--min-second", type=int, default=2,
@@ -396,7 +396,7 @@ def main() -> None:
     add_agents_argument(ap, default_text="every label seen")
     args = ap.parse_args()
 
-    scores = play_score(args.winrates, args.min_obs)
+    scores = play_score(args.winnability_labels, args.min_obs)
     print(f"{len(scores)} cards scored with >= {args.min_obs} in-deck observations")
     colours = ColourResolver(args.cards_path)
     walk = Walk(colours, scores, LaneRule(args.min_pool, args.min_second))

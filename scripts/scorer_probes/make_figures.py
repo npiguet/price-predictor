@@ -391,7 +391,7 @@ def fig_color_economics(inputs: Inputs, save: Callable) -> None:
         ax.text(xi, -0.008, f"n={data[t]['decks']:,}", ha="center", fontsize=8,
                 color=GRAY)
     ax.set_xticks(x, [t + " colors" for t in COST_TIERS])
-    ax.set_ylabel("mean win-rate label (shrunk_play_score)")
+    ax.set_ylabel("mean winnability label (shrunk_play_score)")
     ax.set_ylim(-0.012, 0.085)
     ax.set_title("A color is added only for better-than-average cards")
     ax.legend(frameon=False, fontsize=9, loc="upper left")

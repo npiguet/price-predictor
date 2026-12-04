@@ -40,14 +40,14 @@ class AddContext:
 @dataclass(frozen=True)
 class AddSource:
     probe: pl.Probe
-    win_rates: dict
+    winnability_labels: dict
 
     def label(self, name: str) -> float | None:
         """The card's shrunk_play_score when it is an embeddable nonland."""
         e = self.probe.embedding(name)
         if e is None or layout.is_land_embedding(e):
             return None
-        return (self.win_rates.get(name) or {}).get("shrunk_play_score")
+        return (self.winnability_labels.get(name) or {}).get("shrunk_play_score")
 
     def candidates(self, deck: list[str], others: list[tuple[str, ...]]) -> list:
         found = [(q, c) for other in others for c in nonbasic(other)
@@ -98,7 +98,7 @@ def add_deltas(probe: pl.Probe, ctxs: list[AddContext]) -> tuple[np.ndarray, np.
 
 def run(args: argparse.Namespace) -> None:
     probe = pl.Probe.from_args(args)
-    source = AddSource(probe, corpora.load_win_rates(args.win_rates))
+    source = AddSource(probe, corpora.load_winnability_labels(args.winnability_labels))
     ctxs = contexts(source, forge_best_by_set(args.gen0_match_file))
     d, qv = add_deltas(probe, ctxs)
     print(f"forge-best contexts: {len(ctxs)}, adds: {len(d)}")

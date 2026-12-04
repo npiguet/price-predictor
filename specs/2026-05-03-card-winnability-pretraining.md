@@ -295,7 +295,7 @@ disjoint and do not sum to the primary counters.
 ## Label-inspection file
 
 `train-encoder` writes the per-card label map to
-`output/sealed/cards-win-rates.txt` after aggregation and before
+`output/sealed/winnability-labels.txt` after aggregation and before
 training, sorted by `shrunk_play_score` descending. The file is
 overwritten on every run. Its purpose is to make the shrinkage effect
 (and the label distribution generally) human-readable without

@@ -1,7 +1,7 @@
 """D11 — is the colour lean already in the games Forge played against itself?
 
 `d10_rewardcolour.py` puts the lean in the scorer's deck score. The scorer was
-fitted to match outcomes, and the encoder to per-card win rates from the same
+fitted to match outcomes, and the encoder to winnability labels from the same
 games, so a lean in the reward could be a lean in the corpus underneath it. If
 it is, the lean is not any model's: it is a property of Forge's own game
 simulation, and every model in the stack has distilled it faithfully.
@@ -17,7 +17,7 @@ blue and red ones when Forge pilots them. Because the regressor is a difference
 between two decks of one match, set, format and build method difference out of
 every row that shares them.
 
-The card level is ``--win-rates`` (``cards-win-rates.txt``), the table the
+The card level is ``--winnability-labels`` (``winnability-labels.txt``), the table the
 encoder trains on. Its raw columns are counts of games won and lost with the
 card in the deck, so a colour lean there needs no model at all to be visible.
 
@@ -25,7 +25,7 @@ Two confounds are handled. Deck-building method is entered as a fixed effect and
 the same-method subset is reported beside it, because `random` and `forge-best`
 decks differ in strength and could differ in colour. Card quality is controlled
 with Forge's bundled human `draft_rank`, which is the only grader in the project
-that was not itself fitted to this corpus — the win-rate label and the scorer's
+that was not itself fitted to this corpus — the winnability label and the scorer's
 swap value both were, and using either here would be circular.
 
 Feeds "The colour preference comes from Forge's games, not from the drafter" in
@@ -37,7 +37,7 @@ Run after ``d10_rewardcolour.py``, whose ``d10_rewardcolour.json`` is
 ``--reward-colour``::
 
     python scripts/draft_probes/d11_winratecolour.py --cards-path CARDS
-        --forge-hints FORGE_HINTS --win-rates CARDS_WIN_RATES --matches MATCHES
+        --forge-hints FORGE_HINTS --winnability-labels WINNABILITY_LABELS --matches MATCHES
         --reward-colour RUN/d10_rewardcolour.json --stride 4 --out-dir RUN
 """
 
@@ -54,7 +54,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from _lib.corpora import MatchOutcome, card_column, iter_matches, load_win_rates
+from _lib.corpora import MatchOutcome, card_column, iter_matches, load_winnability_labels
 from _lib.jsonio import read_json, write_json
 from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import ols, spearman
@@ -89,7 +89,7 @@ def main() -> int | None:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     dpl.add_cards_argument(ap)
     dpl.add_forge_hints_argument(ap)
-    dpl.add_win_rates_argument(ap)
+    dpl.add_winnability_labels_argument(ap)
     ap.add_argument("--matches", type=Path, required=True,
                     help="match-outcomes-bo1-embedding.txt, the bo1 match corpus.")
     ap.add_argument("--reward-colour", type=Path, required=True,
@@ -167,10 +167,11 @@ class CardTally:
         return self.wins[c] / (self.wins[c] + self.losses[c]) if self.wins[c] else None
 
 
-def card_level(colours: ColourResolver, win_rates: Path) -> dict:
+def card_level(colours: ColourResolver, winnability_labels: Path) -> dict:
     """Raw win rate by colour, straight off the encoder's training table."""
     tally = CardTally()
-    for name, row in load_win_rates(win_rates, min_in_deck=MIN_CARD_GAMES).items():
+    labels = load_winnability_labels(winnability_labels, min_in_deck=MIN_CARD_GAMES)
+    for name, row in labels.items():
         tally.add(colours(name), row["wins_when_in_deck"], row["losses_when_in_deck"])
     return tally.summary()
 
@@ -351,7 +352,7 @@ def run(args: argparse.Namespace) -> None:
     colours = ColourResolver(args.cards_path)
     rank = card_column(args.forge_hints, "draft_rank", -1.0)  # lower is picked earlier, so negate
     print(f"exogenous card grader: {len(rank)} names with a Forge draft rank")
-    card = card_level(colours, args.win_rates)
+    card = card_level(colours, args.winnability_labels)
     print_card_level(card)
 
     scan = GameScan(DeckGrader(colours, rank), args.stride, args.max_matches)

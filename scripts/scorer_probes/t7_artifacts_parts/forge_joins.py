@@ -42,7 +42,7 @@ def labelled(hints: dict[str, dict], wr: dict[str, dict], lab: str,
 
 def draft_taste(hints: dict[str, dict], wr: dict[str, dict]) -> dict[str, dict]:
     """Spearman of Forge's mean and best draft rank against each label."""
-    print("\n### Borrowed human taste: Forge draft rank vs win-rate labels\n")
+    print("\n### Borrowed human taste: Forge draft rank vs winnability labels\n")
     taste = {}
     for lab in TASTE_LABELS:
         xs, xb, ys = [], [], []
@@ -151,9 +151,9 @@ def probe_d_joins(wr: dict[str, dict], hints_csv: Path) -> dict:
         print(f"missing {hints_csv} -- run forge_hints.py first")
         return {}
     overlap = len(set(hints) & set(wr))
-    print(f"forge_hints rows {len(hints)}; win-rate rows {len(wr)}; "
+    print(f"forge_hints rows {len(hints)}; winnability-label rows {len(wr)}; "
           f"name overlap {overlap}")
-    out: dict = {"n_hints": len(hints), "n_win_rates": len(wr), "n_overlap": overlap}
+    out: dict = {"n_hints": len(hints), "n_winnability_labels": len(wr), "n_overlap": overlap}
     out["draft_rank_vs_labels"] = draft_taste(hints, wr)
     out["ai_remove_deck"] = blacklist(hints, wr)
     return out

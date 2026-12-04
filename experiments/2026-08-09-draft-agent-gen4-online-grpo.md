@@ -725,7 +725,7 @@ Playing a card the seat was forced to take marks a weak pool, and those picks ar
 draft. Hypothesis 2 cannot see them. Its premium and its leave-lane table both require an
 on-colour card to have been available, so a pick made when nothing on-colour was left enters
 neither, which leaves 7.2 of gen-4's 45 picks outside both. Every figure in this section comes
-from `scripts/analyze_lane_discipline.py`, run against the same bo1 `cards-win-rates.txt`.
+from `scripts/analyze_lane_discipline.py`, run against the same bo1 `winnability-labels.txt`.
 
 Sometimes the pack still holds a card in the seat's colours and the seat passes it over.
 Sometimes nothing on-colour is left and the seat takes what remains. Only the first is a
@@ -800,7 +800,7 @@ axis scores 0.5; one that always takes the pack's maximum scores 1.0. `color_lif
 of `color_lift_X` over the seat's eventual top-2 colours, so it measures how well the taken card
 pairs with the colours the seat committed to. The table below and every correlation quoted in
 this section come from `scripts/pick_metric_alignment.py`, run against the bo1
-`cards-win-rates.txt` fitted on about a million games.
+`winnability-labels.txt` fitted on about a million games.
 
 Two filters restrict the measure to picks that were real choices, and both matter to the levels
 below. A card carries a label only with at least 20 in-deck observations. That threshold removes

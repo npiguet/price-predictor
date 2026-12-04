@@ -271,7 +271,7 @@ RUN_MANIFESTS: ManifestTable = {
             "checkpoint",
             lambda args: [path for _name, path in (args.baseline_checkpoints or [])],
             _evaluated_trees, "variant_scripts", _evaluated_inputs, "abilities_root",
-            _cache_stamps, "win_rates", "reports_dir",
+            _cache_stamps, "winnability_labels", "reports_dir",
         ),
     ),
 }

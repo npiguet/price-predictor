@@ -72,7 +72,7 @@ def section_join(join: pd.DataFrame, labels: dict, unjoined_csv: Path) -> str:
     lines = [
         "## Join rate",
         "",
-        f"- Label rows in `cards-win-rates.txt`: **{len(labels)}**",
+        f"- Label rows in `winnability-labels.txt`: **{len(labels)}**",
         f"- Joined to a converted `.txt` + cached `.npz`: **{len(join)}** "
         f"({100 * len(join) / len(labels):.3f}%)",
         f"- Rows with a missing `.npz`: **{int(join['npz_path'].isna().sum())}**",
@@ -456,7 +456,7 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 def _build_join(args: argparse.Namespace, paths: pl.EncoderPaths) -> tuple[dict, pd.DataFrame]:
     _log("loading labels")
-    labels = pl.load_labels(paths.win_rates)
+    labels = pl.load_labels(paths.winnability_labels)
 
     _log("building join table")
     join = pl.build_join(paths, force=args.force, with_printings=not args.no_printings)
@@ -552,7 +552,7 @@ def _write_report(build: Build, paths: pl.EncoderPaths, training_log: Path) -> N
     report = "\n\n".join([
         "# Encoder probes — Tier 0 build report",
         f"Checkpoint: `{checkpoint.name}`  \n"
-        f"Labels: `{paths.win_rates}`  \n"
+        f"Labels: `{paths.winnability_labels}`  \n"
         f"Cards: `{paths.cards_path}`  \n"
         f"Generated: {time.strftime('%Y-%m-%d %H:%M')}",
         section_join(build.join, build.labels, paths.unjoined),

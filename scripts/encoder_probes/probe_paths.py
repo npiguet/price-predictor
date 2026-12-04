@@ -19,8 +19,8 @@ def add_cards_arguments(parser: argparse.ArgumentParser) -> None:
     """The converted cards (with their ``.npz`` embeddings) and the label file."""
     parser.add_argument("--cards-path", type=Path, required=True,
                         help="Converted cards, each .txt with its cached .npz embedding beside it.")
-    parser.add_argument("--win-rates", type=Path, required=True,
-                        help="cards-win-rates.txt, the per-card win-rate labels.")
+    parser.add_argument("--winnability-labels", type=Path, required=True,
+                        help="winnability-labels.txt, the winnability labels.")
 
 
 def add_join_arguments(parser: argparse.ArgumentParser) -> None:
@@ -50,7 +50,7 @@ class EncoderPaths:
 
     out_dir: Path
     cards_path: Path
-    win_rates: Path
+    winnability_labels: Path
     forge_hints: Path
     all_printings: Path
     encoder_checkpoint: Path | None = None
@@ -67,7 +67,8 @@ class EncoderPaths:
 
         return cls(
             out_dir=args.out_dir.resolve(), cards_path=args.cards_path.resolve(),
-            win_rates=args.win_rates.resolve(), forge_hints=args.forge_hints.resolve(),
+            winnability_labels=args.winnability_labels.resolve(),
+            forge_hints=args.forge_hints.resolve(),
             all_printings=args.all_printings.resolve(),
             encoder_checkpoint=optional("encoder_checkpoint"),
             vocab_path=optional("vocab_path"),

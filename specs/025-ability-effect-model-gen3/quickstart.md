@@ -404,11 +404,11 @@ $ckpt   = "$train\latest.pt"
 $cache  = "$gen3\cache\$(Split-Path -Leaf $train)"
 $report = "$gen3\reports\$(Split-Path -Leaf $train)"
 Run-Logged $cache  "$py -u -m effects encode-abilities --checkpoint $ckpt $cards --variant-scripts $variants $tokens --output-root $cache"
-Run-Logged "$report-evaluation" "$py -u -m effects evaluate-effect-model --checkpoint $ckpt $cards --variant-scripts $variants $tokens --corpus $corpus --abilities-root $cache --win-rates $gen3\inputs\cards-win-rates.txt --reports-dir $freeze --output $report-evaluation"
+Run-Logged "$report-evaluation" "$py -u -m effects evaluate-effect-model --checkpoint $ckpt $cards --variant-scripts $variants $tokens --corpus $corpus --abilities-root $cache --winnability-labels $gen3\inputs\winnability-labels.txt --reports-dir $freeze --output $report-evaluation"
 Run-Logged $report "$py -u scripts\effect_knowledge_probes\run.py --checkpoint $ckpt --corpus $corpus $cards $tokens --abilities-root $cache --probe-set-dir $freeze --reports-dir $gen3\reports --output $report"
 ```
 
-`evaluate-effect-model`'s decodability check reads a per-card win-rate table, which `--win-rates`
+`evaluate-effect-model`'s decodability check reads a per-card win-rate table, which `--winnability-labels`
 names and which has no default. No stage here writes one, so the command above names a path under
 `$gen3\inputs` where none exists and the check reports itself skipped (`no win-rate table at …`).
 Put a table at that path to run the check; the run reads nothing from another module's tree.

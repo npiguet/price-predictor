@@ -1,6 +1,6 @@
 """P0b — the per-card nameable-feature table: labels x parsed text features.
 
-One row per card in ``cards-win-rates.txt``, joining the label columns with
+One row per card in ``winnability-labels.txt``, joining the label columns with
 features parsed from the card's converted text: mana-cost breakdown (MV,
 per-color pips, generic, {X}, hybrid/Phyrexian), type-class flags, statline,
 keyword flags (one flag for the keyword on the card's own static lines and
@@ -9,7 +9,7 @@ text-shape counts, and the big-tribe flag. This is the feature source behind
 the nameable-feature comparison in ``s_r18*.py`` and the flag columns
 ``probe_lib.load_frame`` and ``l_analyze`` merge into the join table.
 
-Reads the label file (``--win-rates``) and the converted cards
+Reads the label file (``--winnability-labels``) and the converted cards
 (``--cards-path``); writes ``card_table.pkl`` into ``--out-dir``.
 """
 from __future__ import annotations
@@ -248,8 +248,8 @@ def print_prevalence(df: pd.DataFrame) -> None:
 
 
 def run(args: argparse.Namespace) -> None:
-    labels = pd.read_csv(args.win_rates, sep=";", dtype={"card_name": str})
-    require_label_columns(list(labels.columns), args.win_rates)
+    labels = pd.read_csv(args.winnability_labels, sep=";", dtype={"card_name": str})
+    require_label_columns(list(labels.columns), args.winnability_labels)
     rows = card_rows(labels, args.cards_path)
     miss = sum(r is None for r in rows)
     df = pd.concat([labels, feature_frame(rows, labels.index)], axis=1)

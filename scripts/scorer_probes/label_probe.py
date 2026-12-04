@@ -100,7 +100,7 @@ def join_labels(args: argparse.Namespace) -> pd.DataFrame:
     """One row per labelled card with converted text and an embedding."""
     store = CardStore(args.cards_path)
     rows = []
-    for name, rec in corpora.load_win_rates(args.win_rates).items():
+    for name, rec in corpora.load_winnability_labels(args.winnability_labels).items():
         card = store.embedded_card(name)
         if card is None:
             continue
@@ -191,8 +191,8 @@ def main() -> int | None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--cards-path", type=Path, required=True,
                     help="Converted cards with their embeddings.")
-    ap.add_argument("--win-rates", type=Path, required=True,
-                    help="cards-win-rates.txt, the per-card win-rate labels.")
+    ap.add_argument("--winnability-labels", type=Path, required=True,
+                    help="winnability-labels.txt, the winnability labels.")
     add_out_dir_argument(ap)
     args = ap.parse_args()
     return run_probe(args, lambda: run(args), __file__)

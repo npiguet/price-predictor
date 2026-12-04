@@ -17,7 +17,7 @@ Two confounds have to be cleared before the coefficients mean anything.
 Colour share is chosen, not assigned: a seat that ends up in red may be a seat
 that was cut off and drafted a weak pool. The deck's own card quality is
 therefore entered as a control, using two yardsticks that were built without
-reference to each other — the win-rate label the encoder trains on
+reference to each other — the winnability label the encoder trains on
 (``shrunk_play_score``) and the scorer's own causal swap value (``v_swap``),
 both columns of ``--card-values`` (``t2_card_values.csv``). A colour premium
 that survives both is the scorer pricing the colour rather than the cards.
@@ -85,7 +85,7 @@ MIN_AGENT_SEATS = 200
 # The card-quality controls entered beside the colour shares, by fit label.
 CONTROLS = (
     (REWARD_FIT, ()),
-    ("+ win-rate label", ("q",)),
+    ("+ winnability label", ("q",)),
     ("+ swap value", ("v",)),
     ("+ both", ("q", "v")),
 )
@@ -267,7 +267,7 @@ def print_fits(fits: dict[str, dict]) -> None:
         print(f"  {'':18s} "
               + " ".join(f"{' ' * len(n)}({se[i]:.3f})" for i, n in enumerate(names)))
     base = fits[REWARD_FIT]["wg_ur"]
-    print(f"  premium retained: label {fits['+ win-rate label']['wg_ur'] / base:.0%},"
+    print(f"  premium retained: label {fits['+ winnability label']['wg_ur'] / base:.0%},"
           f" swap {fits['+ swap value']['wg_ur'] / base:.0%},"
           f" both {fits['+ both']['wg_ur'] / base:.0%}")
 
@@ -301,7 +301,8 @@ def print_colour_order(ordering: dict[str, list[str]], beta: list[float],
 
 def run(args: argparse.Namespace) -> None:
     graders = DeckGraders.read(args.cards_path, args.card_values)
-    print(f"card controls: win-rate label {len(graders.quality)}, swap value {len(graders.swap)}")
+    print(f"card controls: winnability label {len(graders.quality)}, "
+          f"swap value {len(graders.swap)}")
     design = Design.of(read_pods(args.corpus, graders, args.limit_drafts))
     print(f"{len(design.y)} scored seats in {design.pods} pods, mean pod size "
           f"{len(design.y) / max(1, design.pods):.1f}")

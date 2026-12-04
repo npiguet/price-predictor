@@ -125,8 +125,8 @@ class TestVariantCheckpointFlag:
             parse_baseline_checkpoint("full=models/x/latest.pt")
 
 
-class TestWinRatesColumns:
-    """A ``--win-rates`` file without the winnability-label columns is refused
+class TestWinnabilityLabelsColumns:
+    """A ``--winnability-labels`` file without the winnability-label columns is refused
     before any checkpoint is read, naming the columns it lacks."""
 
     def test_a_file_under_other_column_names_is_refused_first(self, tmp_path):
@@ -135,13 +135,13 @@ class TestWinRatesColumns:
         from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
         from tests.unit.effects.configs import evaluation_config
 
-        rates = tmp_path / "cards-win-rates.txt"
+        rates = tmp_path / "winnability-labels.txt"
         header = ";".join(LABEL_FILE_COLUMNS).replace("draw_score", "old_draw")
         rates.write_text(header + "\n", encoding="utf-8")
 
         with pytest.raises(MissingCheckpointEntry, match="'raw_draw_score'"):
             load_context(evaluation_config(
-                checkpoint=tmp_path / "absent.pt", win_rates=rates,
+                checkpoint=tmp_path / "absent.pt", winnability_labels=rates,
             ))
 
 
@@ -164,7 +164,8 @@ class TestVariantCheckpointRefusals:
         monkeypatch.setattr(effect_model_store, "load_effect_checkpoint", lambda path: loaded)
         config = EvaluateEffectModelConfig(
             checkpoint=Path("main.pt"), abilities_root=Path("abilities"),
-            win_rates=Path("rates"), reports_dir=Path("reports"), output=Path("evaluation"),
+            winnability_labels=Path("rates"), reports_dir=Path("reports"),
+            output=Path("evaluation"),
             baseline_checkpoints={Baseline.IDENTITY: Path("identity.pt")},
         )
         main = SimpleNamespace(variant=Baseline.FULL, provenance=self._MAIN)
@@ -223,7 +224,7 @@ class TestTheTreesTheCheckpointRecorded:
         main = SimpleNamespace(cards_folders=(str(tree),))
         config = EvaluateEffectModelConfig(
             checkpoint=Path("main.pt"), abilities_root=Path("abilities"),
-            win_rates=Path("rates"), reports_dir=Path("reports"),
+            winnability_labels=Path("rates"), reports_dir=Path("reports"),
             output=Path("evaluation"), cards_folders=flag,
         )
         return with_checkpoint_defaults(config, main, manifest)

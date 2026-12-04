@@ -26,7 +26,7 @@ import numpy as np
 import pandas as pd
 
 # Head order matches ``sealed.application.encoder_heads``' head names and the
-# column order of ``cards-win-rates.txt``.
+# column order of ``winnability-labels.txt``.
 HEADS: tuple[str, ...] = (
     "play_score", "draw_score", "played_rate", "cast_lift",
     "color_lift_W", "color_lift_U", "color_lift_B", "color_lift_R",
@@ -36,7 +36,7 @@ COUNTER_COLUMNS: tuple[str, ...] = (
     "wins_when_played", "wins_when_in_deck",
     "losses_when_played", "losses_when_in_deck",
 )
-#: Every column of ``cards-win-rates.txt``, in its order.
+#: Every column of ``winnability-labels.txt``, in its order.
 LABEL_FILE_COLUMNS: tuple[str, ...] = (
     "card_name", *COUNTER_COLUMNS,
     *(f"{kind}_{head}" for head in HEADS for kind in ("raw", "shrunk")),
@@ -51,7 +51,7 @@ SHRINKAGE_K = 20.0  # train-encoder --shrinkage-k default, used for the labels
 
 
 def load_labels(path: Path) -> dict[str, dict]:
-    """``cards-win-rates.txt`` → ``name -> {column: value}``.
+    """``winnability-labels.txt`` → ``name -> {column: value}``.
 
     The four counters come back as ``int``; the eighteen raw/shrunk label cells
     as ``float`` or ``None`` (an empty cell means "no signal", not "neutral
@@ -75,7 +75,7 @@ def load_labels(path: Path) -> dict[str, dict]:
 
 
 def require_label_file(path: Path) -> None:
-    """Refuse the ``cards-win-rates.txt`` at ``path`` unless its header holds
+    """Refuse the ``winnability-labels.txt`` at ``path`` unless its header holds
     every column of :data:`LABEL_FILE_COLUMNS`; reads the header only."""
     with open(path, encoding="utf-8") as handle:
         require_label_columns(handle.readline().rstrip("\n").split(";"), path)
@@ -83,7 +83,7 @@ def require_label_file(path: Path) -> None:
 
 def require_label_columns(header: Sequence[str], path: Path) -> None:
     """Raise ``MissingCheckpointEntry`` naming every column of
-    :data:`LABEL_FILE_COLUMNS` that the header of the ``cards-win-rates.txt``
+    :data:`LABEL_FILE_COLUMNS` that the header of the ``winnability-labels.txt``
     at ``path`` lacks, so a file written under other column names is refused
     rather than read in part."""
     missing = [column for column in LABEL_FILE_COLUMNS if column not in header]
@@ -115,7 +115,7 @@ def head_effective_n(record: dict, head: str, k: float = SHRINKAGE_K) -> float |
 
     ``played_rate`` and ``cast_lift`` read straight off the four counters. The
     remaining seven heads use denominators (the played-first, drew-first and
-    per-color slices) that ``cards-win-rates.txt`` does not carry, but every one of them is
+    per-color slices) that ``winnability-labels.txt`` does not carry, but every one of them is
     recoverable from the raw/shrunk pair: both share a numerator, so
     ``shrunk / raw == n / (n + k)`` and ``n = k · shrunk / (raw − shrunk)``.
     That identity degrades when the numerator is near zero (the cells are
@@ -182,7 +182,7 @@ def head_weight(n: float | None, k: float = SHRINKAGE_K) -> float:
 def build_label_table(
     names: Sequence[str],
     *,
-    win_rates_path: Path,
+    winnability_labels_path: Path,
     val_names: Collection[str] = (),
     shrinkage_k: float = SHRINKAGE_K,
 ) -> pd.DataFrame:
@@ -190,7 +190,7 @@ def build_label_table(
 
     Row *i* describes ``names[i]``, so the table stays aligned with whatever
     embedding matrix the caller built from the same name list. A name with no
-    row in the win-rate table gets NaN labels and zero weights, which is
+    row in the winnability-label file gets NaN labels and zero weights, which is
     exactly the mask :func:`fit_probes` drops — the caller does not have to
     pre-filter its cards.
 
@@ -201,7 +201,7 @@ def build_label_table(
     something recomputed here, because the split that makes a comparison honest
     belongs to the model being probed.
     """
-    labels = load_labels(win_rates_path)
+    labels = load_labels(winnability_labels_path)
     val = set(val_names)
     rows = [
         _label_row(

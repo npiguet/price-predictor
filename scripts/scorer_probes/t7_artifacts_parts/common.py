@@ -1,5 +1,5 @@
 """What several T7 probes read: the seed, the scoring kit, quantile bins, the
-win-rate label lookup and the aligned gen4-256 (pool, deck) pairs."""
+winnability label lookup and the aligned gen4-256 (pool, deck) pairs."""
 
 from __future__ import annotations
 
@@ -67,11 +67,11 @@ def quantile_bins(x: np.ndarray, cap: int, per_bin: int) -> list[QuantileBin]:
 class LabelOf:
     """A card's ``shrunk_play_score`` label, ``fallback`` where it has none."""
 
-    win_rates: dict
+    winnability_labels: dict
     fallback: float
 
     def __call__(self, name: str) -> float:
-        r = self.win_rates.get(name)
+        r = self.winnability_labels.get(name)
         v = r.get("shrunk_play_score") if r else None
         return self.fallback if v is None else float(v)
 

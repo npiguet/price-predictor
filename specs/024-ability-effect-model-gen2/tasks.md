@@ -232,7 +232,7 @@ before this phase is complete.
 
 ## Phase 8: User Story 6 — Evaluation per text, per family and per policy (Priority: P6)
 
-**Goal**: breakdown reports, slices, zero-shot, `--win-rates`, scorer smoke test, checkpoint-aware embedding probes.
+**Goal**: breakdown reports, slices, zero-shot, `--winnability-labels`, scorer smoke test, checkpoint-aware embedding probes.
 
 **Independent Test**: spec Story 6 — evaluate a gen-2 arm with no identity variant; run each embedding probe with `--checkpoint`/`--abilities-root`; run `scorer-smoke-test` and check `output/cardsfolder/` unchanged.
 
@@ -240,7 +240,7 @@ before this phase is complete.
 - [X] T105 [P] [US6] Create `src/effects/application/breakdowns.py`: pure grouping of per-record results by text (per-text mean), `rarity_bucket`, `rule_family` (and the mean over families), `random_seat`, `what_if`; memorization gap per family = game-disjoint − card-disjoint on the same fields; withheld-keyword slice (keyword on the acting line or carried by an entity) beside trained keywords (FR-064–068) (prior art: none; `EvaluationReport` consumes its output)
 - [X] T106 [P] [US6] Test `breakdowns.py` in `tests/unit/effects/application/test_breakdowns.py` on per-record fixtures: spec Story 6 scenarios 1–5
 - [X] T107 [US6] Wire breakdowns into `src/effects/application/evaluate_effect_model.py` as `REPORTED` `CheckResult`s after the gate-2 block (`:837-842`); replace the zero-shot placeholder (`:863-873`); keep "gate 1 skipped" without an identity variant (`:825-830`, FR-069)
-- [X] T108 [US6] `--win-rates PATH` (default `output/sealed/cards-win-rates.txt`) in `src/effects/infrastructure/cli.py:1439-1499`, threaded into `check_decodability` (`evaluate_effect_model.py:848-851`) in place of `DEFAULT_WIN_RATES` (`:894`) (FR-070); test spec Story 6 scenario 7
+- [X] T108 [US6] `--winnability-labels PATH` (default `output/sealed/winnability-labels.txt`) in `src/effects/infrastructure/cli.py:1439-1499`, threaded into `check_decodability` (`evaluate_effect_model.py:848-851`) in place of `DEFAULT_WINNABILITY_LABELS` (`:894`) (FR-070); test spec Story 6 scenario 7
 - [X] T109 [US6] Create `src/effects/application/scorer_smoke_test.py` and the `scorer-smoke-test` subcommand: load pooled `e` per card from `--checkpoint`'s cache and the sealed vectors of `--sealed-encoder-checkpoint` via `sealed.infrastructure.embedding_store`; write them with `geometry_checks.write_scorer_smoke_cache` (`src/effects/application/geometry_checks.py:411-440`, key checked against `src/sealed/infrastructure/embedding_store.py:18`) under `--scratch-dir`; run `python -m sealed train-scorer` Phase A as a subprocess with `--cards-path` and `--checkpoint-dir` under `--scratch-dir` and `--card-encoder-lr 0` (FR-071) (prior art: `write_scorer_smoke_cache`, reused)
 - [X] T110 [US6] Test `scorer_smoke_test.py` in `tests/unit/effects/application/test_scorer_smoke_test.py` with the subprocess call mocked: argument vector, nothing written outside `--scratch-dir`, no import of `sealed.application` (SC-012, spec Story 6 scenario 8)
 - [X] T111 [US6] Embedding probes take `--checkpoint` and `--abilities-root` (FR-072): move the path constants of `scripts/effect_embedding_probes/common.py:21-24` into a `resolve_paths(args)` that reads the checkpoint's vocabulary and the cache's width of `e`; add the two flags to every script; output under `output/effects/reports/embedding-probes-<checkpoint stem>-<date>/`; `keyword_expansion.py` drops its hardcoded `CHECKPOINT` (`:80-83`)

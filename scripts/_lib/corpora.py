@@ -18,7 +18,7 @@ from sealed.domain.match import Side, match_winner
 from sealed.infrastructure.match_outcome_reader import MatchOutcome, parse_match_outcome
 
 __all__ = ["MatchOutcome", "Side", "card_column", "decided_winner", "iter_matches",
-           "load_win_rates", "open_text"]
+           "load_winnability_labels", "open_text"]
 
 
 def open_text(path: Path):
@@ -47,8 +47,8 @@ def decided_winner(match: MatchOutcome) -> Side | None:
     return match_winner(match.wins_a, match.wins_b)
 
 
-def load_win_rates(path: Path, min_in_deck: int = 0) -> dict[str, dict]:
-    """``cards-win-rates.txt`` as ``name -> {column: value}`` (see ``load_labels``),
+def load_winnability_labels(path: Path, min_in_deck: int = 0) -> dict[str, dict]:
+    """``winnability-labels.txt`` as ``name -> {column: value}`` (see ``load_labels``),
     keeping only cards seen in at least ``min_in_deck`` decks. A file without the
     winnability-label columns ends the script with exit 2 and its message."""
     from price_predictor.infrastructure.torch_checkpoint import exit_2_on_missing_entry

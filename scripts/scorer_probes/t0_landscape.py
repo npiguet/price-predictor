@@ -34,7 +34,7 @@ COUNTS_BEFORE_DRAW = (("n_creatures", "is_creature"), ("n_removal", "is_removal"
                       ("n_vanilla", "vanilla"))
 COUNTS_AFTER_DRAW = (("n_instant", "is_instant"), ("n_sorcery", "is_sorcery"),
                      ("n_aura", "is_aura"), ("n_equipment", "is_equipment"))
-# (column, win-rate label) averaged over a deck's labelled nonbasic cards
+# (column, winnability label) averaged over a deck's labelled nonbasic cards
 LABEL_MEANS = (("mean_play_score", "shrunk_play_score"), ("mean_cast_lift", "shrunk_cast_lift"),
                ("mean_played_rate", "shrunk_played_rate"))
 
@@ -184,7 +184,7 @@ def featurize(probe: pl.Probe, decks: list[pl.MatchDeck], wr: dict):
 
 def run(args: argparse.Namespace) -> None:
     probe = pl.Probe.from_args(args)
-    wr = corpora.load_win_rates(args.win_rates)
+    wr = corpora.load_winnability_labels(args.winnability_labels)
     rows, mats = featurize(probe, collect_decks(args.match_files), wr)
     scores = probe.score_matrices(mats)
     rows = [{**r, "score": float(s)} for r, s in zip(rows, scores)]

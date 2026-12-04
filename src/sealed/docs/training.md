@@ -8,7 +8,7 @@ Rules to respect when running or changing `build-vocab`, `train-encoder`, `train
 - `train-encoder` saves only the encoder weights; the label heads and the MLM head are filtered out at save time. The pool mode is recorded in the checkpoint's config.
 - Its train/validation split is card-disjoint.
 - A card referenced in `cards-played.txt` with no converted `.txt` is warned about and dropped. It does not block the run.
-- Every `train-encoder` run overwrites its win-rate table, `--win-rates-output` (by default `cards-win-rates.txt` in `--model-output`).
+- Every `train-encoder` run overwrites its winnability-label file, `--winnability-labels-output` (by default `winnability-labels.txt` in `--model-output`).
 
 ## Scorer and picker
 

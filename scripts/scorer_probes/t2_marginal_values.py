@@ -582,8 +582,8 @@ def run(args: argparse.Namespace) -> None:
     probe = pl.Probe.from_args(args, device=args.device)
     print(f"scorer on {probe.device}, d_model={probe.d_model}", flush=True)
     scoring = Scoring(probe, args.batch)
-    wr = corpora.load_win_rates(args.win_rates)
-    print(f"win-rate labels: {len(wr)} cards", flush=True)
+    wr = corpora.load_winnability_labels(args.winnability_labels)
+    print(f"winnability labels: {len(wr)} cards", flush=True)
 
     per_method = collect_decks(args.match_files, max(args.loo_decks, PER_METHOD_FLOOR),
                                args.max_lines)

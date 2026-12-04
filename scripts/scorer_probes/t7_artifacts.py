@@ -25,7 +25,7 @@ C -- Per-set blind spots + score->win-prob calibration (H-perset), GPU.
 
 D -- Sibling-checkpoint agreement (H-swap-resolution), GPU, plus two
     card-level joins against Forge's own annotations (forge_hints.csv):
-    "borrowed human taste" (draft rankings vs win-rate labels) and "blacklist
+    "borrowed human taste" (draft rankings vs winnability labels) and "blacklist
     inheritance" (AI:RemoveDeck cards vs matched controls).
     Three checkpoints trained on the same data with different bodies/weighting
     are asked to rank the same 20 single-card swaps per deck. High agreement on
@@ -124,11 +124,11 @@ def _device(args: argparse.Namespace) -> str | None:
 @dataclass(frozen=True)
 class Setup:
     """What sections B, C and D read: the arguments, the scorer kit, the
-    win-rate labels and the aligned pairs."""
+    winnability labels and the aligned pairs."""
 
     args: argparse.Namespace
     scoring: Scoring | None
-    win_rates: dict
+    winnability_labels: dict
     pairs: list[AlignedPair]
 
 
@@ -153,14 +153,14 @@ def _load_scoring(args: argparse.Namespace, meta: dict) -> Scoring:
     return Scoring(probe, DeckBank(probe.embedding), args.chunk)
 
 
-def _label_of(win_rates: dict) -> LabelOf:
+def _label_of(winnability_labels: dict) -> LabelOf:
     """The label lookup; the median label stands in for unlabelled cards."""
-    if not win_rates:
-        return LabelOf(win_rates, float("nan"))
-    med = pl.median_label(win_rates)
-    print(f"win-rate labels: {len(win_rates)} cards, "
+    if not winnability_labels:
+        return LabelOf(winnability_labels, float("nan"))
+    med = pl.median_label(winnability_labels)
+    print(f"winnability labels: {len(winnability_labels)} cards, "
           f"median shrunk_play_score {med:+.4f} (fallback for unlabeled)")
-    return LabelOf(win_rates, med)
+    return LabelOf(winnability_labels, med)
 
 
 def _aligned_pairs(args: argparse.Namespace, sections: set[str], sampler: PairSampler,
@@ -179,9 +179,9 @@ def _setup(args: argparse.Namespace, sections: set[str], meta: dict) -> Setup:
     scoring = _load_scoring(args, meta) if SCORED & sections else None
     if not PAIRED & sections:
         return Setup(args, scoring, {}, [])
-    win_rates = corpora.load_win_rates(args.win_rates)
-    sampler = PairSampler(scoring.bank, _label_of(win_rates))
-    return Setup(args, scoring, win_rates, _aligned_pairs(args, sections, sampler, meta))
+    winnability_labels = corpora.load_winnability_labels(args.winnability_labels)
+    sampler = PairSampler(scoring.bank, _label_of(winnability_labels))
+    return Setup(args, scoring, winnability_labels, _aligned_pairs(args, sections, sampler, meta))
 
 
 def _section_b(s: Setup) -> dict:
@@ -204,7 +204,7 @@ def _section_d(s: Setup) -> dict:
             probes[name] = pl.Probe(getattr(args, flag), args.cards_path, device=_device(args))
     return {"D_sibling_agreement": probe_d_swaps(probes, s.scoring, s.pairs[:args.d_decks],
                                                  args.d_swaps),
-            "D_forge_annotation_joins": probe_d_joins(s.win_rates, args.forge_hints)}
+            "D_forge_annotation_joins": probe_d_joins(s.winnability_labels, args.forge_hints)}
 
 
 # The sections that run after the scorer, labels and pairs are loaded.

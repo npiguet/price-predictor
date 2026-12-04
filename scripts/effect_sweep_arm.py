@@ -4,13 +4,13 @@ Usage::
 
     python -u scripts/effect_sweep_arm.py --run-dir models/effects/gen3/effect-model/<run>/ \\
         --corpus <curated corpus> --vocab-path <vocabulary> \\
-        --keyword-definitions <keyword table> --win-rates <win-rate table> \\
+        --keyword-definitions <keyword table> --winnability-labels <winnability-label file> \\
         --variant-scripts <variant tree> --probe-set-dir <selection-set directory> \\
         --cache-dir output/effects/<gen>/cache/<run> \\
         --reports-out output/effects/<gen>/reports/<run> \\
         -- <train-effect-model flags>
 
-``--keyword-definitions`` goes to ``train-effect-model`` and ``--win-rates`` to
+``--keyword-definitions`` goes to ``train-effect-model`` and ``--winnability-labels`` to
 ``evaluate-effect-model``; the freeze takes ``--probe-set-dir`` as its
 ``--reports-dir``. Every path is named, none defaults (the artifact layout).
 
@@ -129,7 +129,7 @@ def plan(args: argparse.Namespace, train_args: list[str]) -> list[tuple[str, lis
                              "--output-root", abilities],
          "encode.log"),
         ("evaluate", python + ["-m", "effects", "evaluate-effect-model", *probe, *variants,
-                               "--win-rates", str(args.win_rates),
+                               "--winnability-labels", str(args.winnability_labels),
                                "--reports-dir", str(args.probe_set_dir), *pictures],
          "evaluate.log"),
     ]
@@ -164,8 +164,8 @@ def parse_args(argv: list[str]) -> tuple[argparse.Namespace, list[str]]:
     parser.add_argument("--keyword-definitions", type=Path, required=True,
                         help="the keyword table build-corpus was given, passed to "
                              "train-effect-model")
-    parser.add_argument("--win-rates", type=Path, required=True,
-                        help="the win-rate table evaluate-effect-model reads")
+    parser.add_argument("--winnability-labels", type=Path, required=True,
+                        help="the winnability-label file evaluate-effect-model reads")
     parser.add_argument("--variant-scripts", type=Path,
                         required=True,
                         help="the variant tree build-corpus was given")
@@ -243,7 +243,7 @@ def main(argv: list[str] | None = None) -> int:
     return run_script(
         run_dir, lambda: _run(args, train_args, argv),
         ScriptRun(script=__file__, argv=argv, inputs=[
-            args.corpus, args.probe_set_dir, args.keyword_definitions, args.win_rates,
+            args.corpus, args.probe_set_dir, args.keyword_definitions, args.winnability_labels,
         ]),
     )
 

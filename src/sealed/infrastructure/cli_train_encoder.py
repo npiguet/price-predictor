@@ -41,9 +41,9 @@ def _add_encoder_io_flags(parser: argparse.ArgumentParser) -> None:
         help="Output directory for {timestamp}.pt + latest.pt (the run directory)",
     )
     parser.add_argument(
-        "--win-rates-output", default=None,
+        "--winnability-labels-output", default=None,
         help=(
-            f"The per-card win-rate table's file (default: {_WIN_RATES_NAME} in "
+            f"The winnability-label file's file (default: {_WINNABILITY_LABELS_NAME} in "
             "--model-output)"
         ),
     )
@@ -141,15 +141,15 @@ def _add_encoder_label_and_mlm_flags(parser: argparse.ArgumentParser) -> None:
     )
 
 
-_WIN_RATES_NAME = "cards-win-rates.txt"
+_WINNABILITY_LABELS_NAME = "winnability-labels.txt"
 
 
-def _win_rates_output(args: argparse.Namespace) -> Path:
-    """``train-encoder``'s win-rate table: ``--win-rates-output``, else the
+def _winnability_labels_output(args: argparse.Namespace) -> Path:
+    """``train-encoder``'s winnability-label file: ``--winnability-labels-output``, else the
     ``--model-output`` run directory."""
-    if args.win_rates_output:
-        return Path(args.win_rates_output)
-    return Path(args.model_output) / _WIN_RATES_NAME
+    if args.winnability_labels_output:
+        return Path(args.winnability_labels_output)
+    return Path(args.model_output) / _WINNABILITY_LABELS_NAME
 
 
 def run_train_encoder(args: argparse.Namespace) -> int:
@@ -168,7 +168,7 @@ def run_train_encoder(args: argparse.Namespace) -> int:
         cards_folder=Path(args.cards_folder),
         vocab_path=Path(args.vocab_path),
         model_output_dir=Path(args.model_output),
-        win_rates_path=_win_rates_output(args),
+        winnability_labels_path=_winnability_labels_output(args),
         batch_size=args.batch_size,
         epochs=args.epochs,
         lr=args.lr,

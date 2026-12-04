@@ -60,7 +60,7 @@ Append-only data contracts spanning the Java writers and the Python readers — 
 
 **Generated decks** (`build-decks --output`, `pick-decks --output`): one finished 40-card deck per line, `LABEL;SET_CODE;Card1|Card2|...|Card40`. Concatenating several generated-decks files with different labels into one self-play corpus is supported.
 
-**Cards win rates** (`train-encoder --win-rates-output`): a Python-only snapshot for inspection, with a header row. A cell whose slice denominator is zero is written as the empty string in both its raw and shrunk columns, which distinguishes "no signal" from "neutral signal". Cards never seen in a deck are excluded. Its readers outside `sealed` (`effects evaluate-effect-model --win-rates`, the probe scripts) go through `price_predictor.application.ridge_probes.load_labels`, which refuses a file whose header lacks any column of `LABEL_FILE_COLUMNS` (exit 2); that tuple and the writer's `_WIN_RATES_HEADER_FIELDS` in `application/encoder_win_rates.py` change together.
+**Winnability-label file** (`train-encoder --winnability-labels-output`): a Python-only snapshot for inspection, with a header row. A cell whose slice denominator is zero is written as the empty string in both its raw and shrunk columns, which distinguishes "no signal" from "neutral signal". Cards never seen in a deck are excluded. Its readers outside `sealed` (`effects evaluate-effect-model --winnability-labels`, the probe scripts) go through `price_predictor.application.ridge_probes.load_labels`, which refuses a file whose header lacks any column of `LABEL_FILE_COLUMNS` (exit 2); that tuple and the writer's `_WINNABILITY_LABELS_HEADER_FIELDS` in `application/encoder_winnability_labels.py` change together.
 
 ## Model artifacts
 

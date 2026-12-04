@@ -12,7 +12,7 @@ weights to its ``--model-output`` run directory.
 
 Per FR-013, aggregation is inline: there is no separate
 ``aggregate-labels`` subcommand. The human-readable label snapshot goes
-to ``TrainEncoderConfig.win_rates_path`` (``--win-rates-output``).
+to ``TrainEncoderConfig.winnability_labels_path`` (``--winnability-labels-output``).
 """
 
 from __future__ import annotations
@@ -48,7 +48,7 @@ from sealed.application.encoder_training_setup import (
     _build_training_setup,
     _TrainingSetup,
 )
-from sealed.application.encoder_win_rates import _write_win_rates
+from sealed.application.encoder_winnability_labels import _write_winnability_labels
 from sealed.infrastructure.cards_played_reader import iter_rows
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 from sealed.infrastructure.encoder_store import SealedEncoderStore
@@ -63,8 +63,8 @@ class TrainEncoderConfig:
     vocab_path: Path
     model_output_dir: Path
     #: The winnability-label snapshot, a table for inspection that the effects
-    #: package's decodability battery also reads (``--win-rates``).
-    win_rates_path: Path
+    #: package's decodability battery also reads (``--winnability-labels``).
+    winnability_labels_path: Path
     batch_size: int = 64
     epochs: int = 100
     lr: float = 1e-4
@@ -188,9 +188,9 @@ def _labels_from_corpus(
         f"wins_when_in_deck + losses_when_in_deck > 0",
     )
 
-    win_rates_path = Path(config.win_rates_path)
-    _write_win_rates(labels, win_rates_path)
-    _log(f"Wrote winnability-label snapshot to {win_rates_path}")
+    winnability_labels_path = Path(config.winnability_labels_path)
+    _write_winnability_labels(labels, winnability_labels_path)
+    _log(f"Wrote winnability-label snapshot to {winnability_labels_path}")
     return labels
 
 

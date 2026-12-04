@@ -740,7 +740,7 @@ reads there is named by a flag.
 
 | Command | Flag | Default | Meaning |
 |---|---|---|---|
-| `sealed train-encoder` | `--win-rates-output PATH` | `cards-win-rates.txt` in `--model-output` | the per-card win-rate table |
+| `sealed train-encoder` | `--winnability-labels-output PATH` | `winnability-labels.txt` in `--model-output` | the per-card win-rate table |
 | `price_predictor check-convert` | `--report PATH` | `check_report.txt` in `--output-path` | the full report; its directory is the run directory |
 | `price_predictor predict sklearn` | `--model-path PATH` | `models/price-predictor/sklearn/latest.joblib` | the model predicted with |
 | `price_predictor predict transformer` | `--model-path DIR` | `models/price-predictor/transformer/` | the directory of the model's `latest.pt` |

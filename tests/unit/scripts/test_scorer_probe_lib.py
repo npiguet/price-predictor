@@ -29,7 +29,7 @@ TEXTS = {
     "No Embedding": "name: no embedding\nmana cost: {W}\ntypes: instant",
 }
 LABELS = {"Shivan Dragon": 0.08, "Murder": None, "Kitchen Finks": 0.02, "Fire // Ice": 0.04}
-WIN_RATES = {name: {"shrunk_play_score": q} for name, q in LABELS.items()}
+WINNABILITY_LABELS = {name: {"shrunk_play_score": q} for name, q in LABELS.items()}
 
 
 def _probe():
@@ -41,7 +41,7 @@ def _probe():
 
 
 def test_an_entry_holds_the_card_its_deterministic_facts_and_its_label():
-    info = pl.CardBook(_probe(), WIN_RATES).get("Shivan Dragon")
+    info = pl.CardBook(_probe(), WINNABILITY_LABELS).get("Shivan Dragon")
     assert info.card.name == "shivan dragon"
     assert info.emb.dtype == np.float32 and info.emb.shape == (4 + layout.FEATURE_COUNT,)
     assert (info.is_land, info.mv, info.colors, info.produces) == (False, 6.0, {"R"}, frozenset())
@@ -51,14 +51,14 @@ def test_an_entry_holds_the_card_its_deterministic_facts_and_its_label():
 
 
 def test_unusable_cards_have_no_entry():
-    book = pl.CardBook(_probe(), WIN_RATES)
+    book = pl.CardBook(_probe(), WINNABILITY_LABELS)
     assert book.get("Plains") is None
     assert book.get("No Embedding") is None
     assert book.get("Not A Card") is None
 
 
 def test_hybrid_multiface_land_and_removal_flags():
-    book = pl.CardBook(_probe(), WIN_RATES)
+    book = pl.CardBook(_probe(), WINNABILITY_LABELS)
     assert book.get("Kitchen Finks").hybrid
     assert book.get("Fire // Ice").is_multiface
     gate = book.get("Boros Guildgate")
@@ -68,13 +68,13 @@ def test_hybrid_multiface_land_and_removal_flags():
 
 @pytest.mark.parametrize(("fallback", "murder_qv"), [(0.0, 0.0), ("median", 0.04)])
 def test_qv_falls_back_where_the_label_is_blank(fallback, murder_qv):
-    book = pl.CardBook(_probe(), WIN_RATES, q_fallback=fallback)
+    book = pl.CardBook(_probe(), WINNABILITY_LABELS, q_fallback=fallback)
     assert book.get("Murder").q is None and book.get("Murder").qv == murder_qv
     assert book.get("Shivan Dragon").qv == 0.08
 
 
 def test_median_label_skips_blank_labels():
-    assert pl.median_label(WIN_RATES) == 0.04
+    assert pl.median_label(WINNABILITY_LABELS) == 0.04
     assert pl.median_label({}) == 0.0
 
 
@@ -206,7 +206,7 @@ def test_contexts_resolve_and_the_stream_counts_the_skipped_lines(tmp_path):
         encoding="utf-8")
     (tmp_path / "decks.txt").write_text(
         "gen4;S1;Murder|Shivan Dragon|Swamp\ngen4;S1;Murder\ngen4;S1;Murder\n", encoding="utf-8")
-    book = pl.CardBook(_probe(), WIN_RATES)
+    book = pl.CardBook(_probe(), WINNABILITY_LABELS)
     stream = pl.ContextStream(book, pl.ContextCorpus(tmp_path / "pools.txt",
                                                      tmp_path / "decks.txt"),
                               random.Random(1))

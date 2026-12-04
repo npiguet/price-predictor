@@ -23,7 +23,7 @@ The record's run read these (`NAS` is `Y:\Nicolas\mtg\mtg-models-data`):
 |---|---|---|
 | `--scorer-checkpoint` | the production scorer | `NAS\models\sealed\gen4\scorer\2026-05-18-enc512-ff2176-mwlog\512-best_l6_h4_s4_ff2176_mlp512_lr1e-05_mwlog.pt` |
 | `--cards-path` | converted cards with their 512-dimension embeddings beside them (`python -m price_predictor convert`, then `python -m sealed encode-cards` with the gen-4 encoder) | not kept; rebuild |
-| `--win-rates` | per-card win-rate labels | `NAS\output\sealed\gen3\reports\2026-05-17-card-win-rates\cards-win-rates.txt` |
+| `--winnability-labels` | winnability labels | `NAS\output\sealed\gen3\reports\2026-05-17-card-win-rates\winnability-labels.txt` |
 | `--match-files` (t0, t2, t4) | the Bo7 match files, oldest first | `match-outcomes-gen0.txt.gz`, `-gen1-vs-0.txt.gz`, `-gen2-vs-0-1.txt.gz`, `-gen3-vs-0-2.txt`, `-gen3-vs-forge-best.txt`, `-gen4-vs-forge-best-gen3.txt`, `-gen5-vs-gen4-forge.txt`, under `NAS\output\sealed\gen{1..5}\records\` |
 | `--match-file` (t5, t5c, t6, t7) | the gen-5 match file | `NAS\output\sealed\gen5\records\2026-05-26-vs-gen4-forge\match-outcomes-gen5-vs-gen4-forge.txt` |
 | `--groups-match-file` (t5 `--groups`) | the other post-cutoff match file | `NAS\output\sealed\gen4\records\2026-05-21-vs-forge-best-gen3\match-outcomes-gen4-vs-forge-best-gen3.txt` |
@@ -38,7 +38,7 @@ The record's run read these (`NAS` is `Y:\Nicolas\mtg\mtg-models-data`):
 
 | script | document section(s) it feeds | output |
 |---|---|---|
-| `probe_lib.py` | shared harness (checkpoint load, batched scoring, corpus readers, card features, win-rate labels) | — |
+| `probe_lib.py` | shared harness (checkpoint load, batched scoring, corpus readers, card features, winnability labels) | — |
 | `card_store.py` | the converted cards, their embeddings and the basic-land test without torch, for the scripts that never score a deck (`label_probe`, `make_text_pca`, `make_figures`, the card sections of `post_hoc_slices`) | — |
 | `t0_landscape.py` | "Three quarters of the score range…"; builder means; inputs to T7-A | `t0_decks.csv` |
 | `t5_ablation.py` | "The card-text embedding carries the signal…" (ablation table, bag-of-text); with `--groups`, the per-group ablation of the 32 deterministic features (paired stats, both post-cutoff corpora) — "Inside the deterministic features…" | `t5_ablation.json`; `t5_groups.json` |

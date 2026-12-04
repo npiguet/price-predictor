@@ -100,7 +100,7 @@ def main() -> int | None:
     dpl.add_corpus_arguments(ap)
     dpl.add_agent_arguments(ap)
     dpl.add_forge_hints_argument(ap)
-    dpl.add_win_rates_argument(ap)
+    dpl.add_winnability_labels_argument(ap)
     add_out_dir_argument(ap)
     ap.add_argument("--limit-drafts", type=int, default=200)
     ap.add_argument("--batch", type=int, default=64)
@@ -109,9 +109,9 @@ def main() -> int | None:
 
 
 def graders(args: argparse.Namespace) -> list[Grader]:
-    """Forge's human pick order (lower is earlier) and the win-rate label."""
+    """Forge's human pick order (lower is earlier) and the winnability label."""
     rank = card_column(args.forge_hints, "draft_rank")
-    play = play_score(args.win_rates) if args.win_rates.exists() else {}
+    play = play_score(args.winnability_labels) if args.winnability_labels.exists() else {}
     print(f"graders: draft_rank {len(rank)} cards, shrunk_play_score {len(play)}")
     return [Grader("human", rank, higher_is_better=False),
             Grader("play", play, higher_is_better=True)]

@@ -129,7 +129,7 @@ constant (0). Reports each truncated line by provenance key.
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--win-rates` | `output/sealed/cards-win-rates.txt` | read by the decodability battery |
+| `--winnability-labels` | `output/sealed/winnability-labels.txt` | read by the decodability battery |
 | `--cards-folder` | `output/cardsfolder/`, `output/tokenscripts/` | repeatable; sidecar roots |
 | `--variant-scripts` | the tree the corpus manifest records | the perturbed-script tree |
 

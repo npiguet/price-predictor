@@ -57,8 +57,8 @@ def _evaluate_effect_model_parser(subparsers) -> None:
         help="The cache run encode-abilities wrote for this checkpoint",
     )
     parser.add_argument(
-        "--win-rates", type=Path, required=True,
-        help="Per-card win-rate table the decodability battery reads",
+        "--winnability-labels", type=Path, required=True,
+        help="Per-card winnability-label file the decodability battery reads",
     )
     parser.add_argument(
         "--reports-dir", type=Path, required=True,

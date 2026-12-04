@@ -141,7 +141,7 @@ but are never evicted. If `N` is smaller than the seed slot count, raise
 
 **Decision**: Aggregation runs inside `train-encoder` as the first step.
 There is no `python -m sealed aggregate-labels` subcommand. The
-human-readable snapshot (`output/sealed/cards-win-rates.txt`, FR-013a) is
+human-readable snapshot (`output/sealed/winnability-labels.txt`, FR-013a) is
 the only persistence.
 
 **Rationale**: Spec FR-013 is explicit. Honors Simplicity First (Principle
@@ -377,7 +377,7 @@ clipping call needs adding.
 - No clipping: rejected — random-init transformer training is sensitive
   to early-step gradient spikes.
 
-### D-15: `cards-win-rates.txt` schema — header row + 24 columns + sort by `shrunk_play_score`
+### D-15: `winnability-labels.txt` schema — header row + 24 columns + sort by `shrunk_play_score`
 
 **Decision** (FR-013a + Clarification 2026-05-10): The file begins with
 one header row naming each column in declaration order, followed by N
