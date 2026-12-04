@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from price_predictor.infrastructure.run_manifest import RunCommand, command_line, run_recorded
+from price_predictor.infrastructure.torch_checkpoint import exit_2_on_missing_entry
 
 logger = logging.getLogger(__name__)
 
@@ -160,6 +161,12 @@ def tag_subcommands(parser: argparse.ArgumentParser) -> None:
         leaf.set_defaults(**{SUBCOMMAND_DEST: name})
 
 
+def _run_handler(args: argparse.Namespace) -> int | None:
+    """``args.func(args)``; a checkpoint missing an entry the command needs exits 2."""
+    with exit_2_on_missing_entry():
+        return args.func(args)
+
+
 def dispatch(
     args: argparse.Namespace, table: ManifestTable, *, module: str,
     argv: Sequence[str] | None = None,
@@ -174,17 +181,17 @@ def dispatch(
     if not isinstance(entry, Writes):
         if entry is None:
             logger.warning("subcommand %r declares no run manifest", name)
-        return args.func(args)
+        return _run_handler(args)
     try:
         run_dir = entry.run_dir(args)
         inputs = entry.input_paths(args)
     except Exception as error:  # noqa: BLE001 — bookkeeping never stops a run
         logger.warning("run manifest of %s not resolved: %s", name, error)
-        return args.func(args)
+        return _run_handler(args)
     if run_dir is None:
-        return args.func(args)
+        return _run_handler(args)
     return run_recorded(
-        run_dir, lambda: args.func(args),
+        run_dir, lambda: _run_handler(args),
         RunCommand(
             command_line(sys.argv[1:] if argv is None else argv, module=module),
             inputs=inputs,

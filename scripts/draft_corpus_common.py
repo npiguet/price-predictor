@@ -237,12 +237,19 @@ class ScoringKit:
 
 def load_scoring_kit(models: ModelPaths, build_method: str) -> ScoringKit:
     """The :class:`ScoringKit` over ``models``, building decks by ``build_method``."""
+    from price_predictor.infrastructure.torch_checkpoint import exit_2_on_missing_entry
+
+    locator = ConvertedCardLocator(models.cards_path)
+    with exit_2_on_missing_entry():
+        return _scoring_kit(models, build_method, locator)
+
+
+def _scoring_kit(models: ModelPaths, build_method: str, locator) -> ScoringKit:
     import torch
 
     from draft.application.generate_draft_data import GenerateDraftDataConfig, build_labeler
     from sealed.infrastructure.scorer_store import ScorerStore
 
-    locator = ConvertedCardLocator(models.cards_path)
     labeler = build_labeler(GenerateDraftDataConfig(
         n_drafts=0, agent_mix=[], scorer_checkpoint=models.scorer,
         picker_checkpoint=models.picker, cards_path=models.cards_path,

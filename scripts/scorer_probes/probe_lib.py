@@ -30,6 +30,7 @@ from _lib import corpora
 from scorer_probes.card_store import FC, is_basic, nonbasic
 
 from price_predictor.domain.value_objects import WUBRG
+from price_predictor.infrastructure.torch_checkpoint import exit_2_on_missing_entry
 from sealed.domain import card_embedding_layout as layout
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 from sealed.infrastructure.match_outcome_reader import MatchOutcome, parse_match_outcome
@@ -113,7 +114,8 @@ class Probe:
     def __init__(self, checkpoint: Path, cards_path: Path, device: str | None = None):
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
         self.checkpoint = checkpoint
-        self.model = ScorerStore().load_model(checkpoint, self.device)
+        with exit_2_on_missing_entry():
+            self.model = ScorerStore().load_model(checkpoint, self.device)
         self.locator = ConvertedCardLocator(cards_path)
         self.d_model = self.model.config.d_model
 

@@ -39,6 +39,7 @@ from pathlib import Path
 import torch
 
 from price_predictor.infrastructure.run_manifest import ScriptRun, run_script
+from price_predictor.infrastructure.torch_checkpoint import exit_2_on_missing_entry
 from sealed.application.build_decks import BuildDecksConfig, BuildDecksUseCase
 from sealed.application.deck_assembly import load_pool_embeddings
 from sealed.application.evaluate_scorer import format_decks_for_display, score_decks
@@ -196,9 +197,10 @@ def _run(args: argparse.Namespace) -> int:
     # One teacher scorer instance both builds the deck-builder decks and scores
     # every method's decks, so the score headers are directly comparable.
     builder = BuildDecksUseCase()
-    scorer = ScorerStore().load_model(args.scorer_checkpoint, device)
+    with exit_2_on_missing_entry():
+        scorer = ScorerStore().load_model(args.scorer_checkpoint, device)
+        picker = PickerStore().load_model(args.picker_checkpoint, device)
     picker_uc = PickDecksUseCase()
-    picker = PickerStore().load_model(args.picker_checkpoint, device)
     picker_dim = picker.config.embedding_dim
     bd_config = BuildDecksConfig(
         pools_path=pools_file, label="deck-builder",

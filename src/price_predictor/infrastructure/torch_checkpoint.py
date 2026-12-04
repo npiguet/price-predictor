@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import shutil
+import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any, TypeVar
@@ -24,6 +27,17 @@ def required_entry(payload: dict[str, Any], key: str, path: Path, remedy: str) -
     if key not in payload:
         raise MissingCheckpointEntry(f"Checkpoint {path} has no '{key}' entry. {remedy}")
     return payload[key]
+
+
+@contextmanager
+def exit_2_on_missing_entry() -> Iterator[None]:
+    """Turn a :class:`MissingCheckpointEntry` raised inside the block into an
+    ``Error: <message>`` line on stderr and exit status 2."""
+    try:
+        yield
+    except MissingCheckpointEntry as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        raise SystemExit(2) from exc
 
 
 def copy_atomically(source: Path, target: Path) -> None:
