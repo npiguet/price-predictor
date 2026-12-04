@@ -72,3 +72,5 @@ When the user expressed that a particular term you used wasn't understood, take 
 When a term is resolved, update `GLOSSARY.md` right there. Don't batch these up: capture them as they happen. Use the format in [GLOSSARY-FORMAT.md](./GLOSSARY-FORMAT.md).
 
 `GLOSSARY.md` should be totally devoid of implementation details. Do not treat `GLOSSARY.md` as a spec, a scratch pad, or a repository for implementation decisions. It is a glossary and nothing else.
+
+Keep each definition to one or two plain sentences: what the term is and, if needed, the one distinction from its nearest neighbour. Cut every sentence that explains how or when rather than what: no walkthrough of cases, generations or computations. For example, "Policy loss: The term of a draft agent's training loss that trains its policy. The training loss may add other terms, so the two are equal only when the policy loss is the sole term." A five-sentence version that also described the imitation and RL forms and which generation does what was clearer once cut down to these two.
