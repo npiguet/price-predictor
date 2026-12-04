@@ -225,3 +225,67 @@ def test_printing_data_lines_produce_same_card():
     # The parser does NOT populate printing_data
     assert card_with_printing_data.printing_data is None
     assert card_base.printing_data is None
+
+
+# --- Stated colors: the colors: header line ---
+
+# What the converter writes for Forge's ancestral_vision.txt (Colors:blue, no cost).
+_ANCESTRAL_VISION = (
+    "name: ancestral vision\n"
+    "colors: blue\n"
+    "types: sorcery\n"
+    "alternate cost: suspend 4—{U}\n"
+    "spell[1]: target player draws three cards."
+)
+
+
+def test_colors_line_gives_the_stated_colors():
+    card = parse_converted_text(ConvertedCardText(_ANCESTRAL_VISION))
+
+    assert card.mana_cost is None
+    assert card.stated_colors == frozenset({"U"})
+    assert card.colors() == frozenset({"U"})
+    assert not card.is_colorless()
+
+
+def test_colors_line_with_several_colors_and_colorless():
+    several = "name: stained glass token\ncolors: white blue black red green\ntypes: artifact creature"
+    colorless = "name: construct\ncolors: colorless\ntypes: artifact creature construct"
+
+    assert parse_converted_text(ConvertedCardText(several)).stated_colors == frozenset("WUBRG")
+    assert parse_converted_text(ConvertedCardText(colorless)).stated_colors == frozenset()
+    assert parse_converted_text(ConvertedCardText(colorless)).is_colorless()
+
+
+def test_colors_line_naming_no_color_raises_value_error():
+    text = "name: odd\ncolors: purple\ntypes: sorcery"
+    with pytest.raises(ValueError, match="colors"):
+        parse_converted_text(ConvertedCardText(text))
+
+
+def test_no_colors_line_leaves_colors_to_the_mana_cost():
+    card = parse_converted_text(ConvertedCardText((FIXTURES / "grizzly_bears.txt").read_text()))
+
+    assert card.stated_colors is None
+    assert card.colors() == frozenset({"G"})
+
+
+def test_a_back_face_colors_line_is_not_the_cards():
+    # Westvale Abbey: a colorless land whose back face, Ormendahl, states black.
+    text = (
+        "layout: transform\n"
+        "name: westvale abbey\n"
+        "types: land\n"
+        "activated[1]: {T}: add {C}.\n"
+        "\n"
+        "ALTERNATE\n"
+        "\n"
+        "name: ormendahl, profane prince\n"
+        "colors: black\n"
+        "types: legendary creature demon\n"
+        "power toughness: 9/7"
+    )
+    card = parse_converted_text(ConvertedCardText(text))
+
+    assert card.stated_colors is None
+    assert card.is_colorless()

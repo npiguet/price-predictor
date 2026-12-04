@@ -35,7 +35,7 @@ SUPERTYPE_WORDS = frozenset({
 # The prefixes of the lines that hold a card's abilities.
 ABILITY_PREFIXES = ("static:", "spell[", "activated[", "triggered", "replacement")
 # The lines that name a card rather than say what it does.
-HEADER_KEYS = ("name", "mana cost", "types")
+HEADER_KEYS = ("name", "mana cost", "colors", "types")
 _HEADER_PREFIXES = tuple(f"{key}:" for key in HEADER_KEYS)
 _STATLINE = re.compile(r"^(-?\d+)/(-?\d+)$")
 _SECOND_FACE = "alternate"
@@ -114,8 +114,8 @@ class Card:
 
     @cached_property
     def body(self) -> str:
-        """The text without its name, mana cost and types lines (blank lines
-        kept), joined by newlines: what the card does."""
+        """The text without its name, mana cost, colors and types lines (blank
+        lines kept), joined by newlines: what the card does."""
         return "\n".join(ln for ln in self.raw_lines if not ln.startswith(_HEADER_PREFIXES))
 
     @cached_property
@@ -242,7 +242,7 @@ class Card:
     def is_vanilla(self) -> bool:
         """A vanilla creature in the MTG sense: no rules text, only its name,
         mana cost, types and a numeric P/T line."""
-        keys = sorted(e.key for e in self.entries if e.key != "name")
+        keys = sorted(e.key for e in self.entries if e.key not in ("name", "colors"))
         return self.is_creature and self.statline is not None and keys == list(_VANILLA_KEYS)
 
     @cached_property

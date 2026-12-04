@@ -9,6 +9,7 @@ triggered: at the beginning of each upkeep, if no spells were cast last turn, tr
 ALTERNATE
 
 name: nightfall predator
+colors: green
 types: creature werewolf
 power toughness: 4/4
 activated[1]: {R}, {T}: CARDNAME fights target creature.

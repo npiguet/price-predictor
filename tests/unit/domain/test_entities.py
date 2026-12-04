@@ -129,6 +129,26 @@ class TestCard:
         with pytest.raises(AttributeError):
             card.name = "Changed"
 
+    def test_colors_come_from_the_mana_cost_without_stated_colors(self):
+        card = Card(name="Boros Charm", types=["Instant"], mana_cost=ManaCost.parse("R W"))
+        assert card.colors() == frozenset({"R", "W"})
+        assert not card.is_colorless()
+
+    def test_devoid_or_no_mana_cost_is_colorless_without_stated_colors(self):
+        devoid = Card(name="Barrage Tyrant", types=["Creature"],
+                      mana_cost=ManaCost.parse("4 R"), converted_ability_text="devoid")
+        no_cost = Card(name="Ornithopter Token", types=["Artifact"])
+        assert devoid.is_colorless()
+        assert no_cost.is_colorless()
+
+    def test_stated_colors_win_over_the_mana_cost(self):
+        vision = Card(name="Ancestral Vision", types=["Sorcery"], stated_colors=frozenset({"U"}))
+        kobolds = Card(name="Crimson Kobolds", types=["Creature"],
+                       mana_cost=ManaCost.parse("0"), stated_colors=frozenset({"R"}))
+        assert vision.colors() == frozenset({"U"})
+        assert kobolds.colors() == frozenset({"R"})
+        assert not kobolds.is_colorless()
+
 
 # ---------------------------------------------------------------------------
 # PriceEstimate

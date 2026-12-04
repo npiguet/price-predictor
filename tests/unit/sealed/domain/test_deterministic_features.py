@@ -101,6 +101,69 @@ class TestDevoidHandling:
         assert feats[15] == 0.0  # is_colorless
 
 
+def _color_flags(feats: np.ndarray) -> tuple[float, ...]:
+    """The W, U, B, R, G color flags and is_colorless, in that order."""
+    return tuple(float(v) for v in feats[10:16])
+
+
+class TestStatedColors:
+    """A converted card's ``colors:`` line, written where the Forge script
+    states colors, decides the color flags; without one the mana cost does."""
+
+    def test_color_indicator_without_mana_cost(self):
+        """Ancestral Vision: no mana cost, stated blue."""
+        text = (
+            "name: ancestral vision\ncolors: blue\ntypes: sorcery\n"
+            "alternate cost: suspend 4—{U}\nspell[1]: target player draws three cards."
+        )
+        feats = parse_deterministic_features(ConvertedCardText(text))
+        assert _color_flags(feats) == (0.0, 1.0, 0.0, 0.0, 0.0, 0.0)
+        assert feats[9] == 0.0  # mana value: still no cost
+
+    def test_green_land(self):
+        """Dryad Arbor: a land creature, stated green."""
+        text = (
+            "name: dryad arbor\ncolors: green\ntypes: creature land forest dryad\n"
+            "power toughness: 1/1\nactivated[1]: {T}: add {G}."
+        )
+        feats = parse_deterministic_features(ConvertedCardText(text))
+        assert feats[0] == 1.0  # is_land
+        assert _color_flags(feats) == (0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
+
+    def test_token_script_with_colors(self):
+        """Forge's ajanis_pridemate token: no cost, stated white."""
+        text = (
+            "name: ajani's pridemate\ncolors: white\ntypes: creature cat soldier\n"
+            "power toughness: 2/2\n"
+            "triggered: whenever you gain life, put a +1/+1 counter on CARDNAME."
+        )
+        feats = parse_deterministic_features(ConvertedCardText(text))
+        assert _color_flags(feats) == (1.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+
+    def test_devoid_card_without_colors_line(self):
+        """Abstruse Interference: {2}{U} with devoid, no stated colors → colorless."""
+        text = (
+            "name: abstruse interference\nmana cost: {2}{U}\ntypes: instant\n"
+            "static: devoid\nspell[1]: counter target spell unless its controller pays {1}."
+        )
+        feats = parse_deterministic_features(ConvertedCardText(text))
+        assert feats[2] == 1.0  # U pip still counted
+        assert _color_flags(feats) == (0.0, 0.0, 0.0, 0.0, 0.0, 1.0)
+
+    def test_plain_card_unchanged(self):
+        """Grizzly Bears: no colors line, every feature as from the mana cost."""
+        text = "name: grizzly bears\nmana cost: {1}{G}\ntypes: creature bear\npower toughness: 2/2"
+        feats = parse_deterministic_features(ConvertedCardText(text))
+        expected = np.zeros(32, dtype=np.float32)
+        expected[5] = 1.0    # G pip
+        expected[7] = 1.0    # generic
+        expected[9] = 2.0    # mana value
+        expected[14] = 1.0   # is_G
+        expected[23] = 2.0   # power
+        expected[24] = 2.0   # toughness
+        np.testing.assert_array_equal(feats, expected)
+
+
 class TestManaProduction:
     def test_basic_land_produces_mana(self):
         text = "name: forest\ntypes: basic land forest\nactivated[1]: {T}: add {G}"

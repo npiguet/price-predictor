@@ -12,6 +12,7 @@ replacement: CARDNAME enters with a lore counter on it.
 ALTERNATE
 
 name: memory of toshiro
+colors: black
 types: enchantment creature human samurai
 power toughness: 2/3
 activated[1]: {T}, pay 1 life: add {B}. spend this mana only to cast an instant or sorcery spell.

@@ -6,6 +6,11 @@ import java.util.Objects;
 
 /**
  * A card face owns its identity fields and abilities, and renders itself as output lines.
+ *
+ * @param colors the colors the face states rather than takes from its mana
+ *               cost ({@link StatedColors}), spelled as
+ *               {@link StatedColors#spelled} spells them; null when they are
+ *               the mana cost's
  */
 public record CardFace(
         String name,
@@ -15,7 +20,8 @@ public record CardFace(
         String loyalty,
         String defense,
         String text,
-        List<Ability> abilities
+        List<Ability> abilities,
+        String colors
 ) {
 
     public CardFace {
@@ -29,10 +35,25 @@ public record CardFace(
         abilities = List.copyOf(abilities);
     }
 
+    /**
+     * A face whose colors are its mana cost's: what the face parser builds,
+     * the stated colors being added after ({@link StatedColors}).
+     */
+    public CardFace(String name, String manaCost, String types, String powerToughness,
+                    String loyalty, String defense, String text, List<Ability> abilities) {
+        this(name, manaCost, types, powerToughness, loyalty, defense, text, abilities, null);
+    }
+
     /** This face with its abilities replaced. */
     public CardFace withAbilities(List<Ability> replacement) {
         return new CardFace(name, manaCost, types, powerToughness, loyalty, defense,
-                text, replacement);
+                text, replacement, colors);
+    }
+
+    /** This face with the colors it states rather than takes from its mana cost. */
+    public CardFace withColors(String stated) {
+        return new CardFace(name, manaCost, types, powerToughness, loyalty, defense,
+                text, abilities, stated);
     }
 
     /**
@@ -48,6 +69,7 @@ public record CardFace(
         List<RenderedLine> lines = new ArrayList<>();
         addHeader(lines, face, "name", name);
         if (manaCost != null) addHeader(lines, face, "mana cost", manaCost);
+        if (colors != null) addHeader(lines, face, "colors", colors);
         addHeader(lines, face, "types", types);
         if (powerToughness != null) {
             addHeader(lines, face, "power toughness", powerToughness);

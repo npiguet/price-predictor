@@ -108,8 +108,8 @@ public class RulesParser {
         if (splitType == CardSplitType.None) {
             ICardFace main = rules.getMainPart();
             FaceParser parser = new FaceParser(card, main, nextRecorder(recorders), 0, scriptFile);
-            return MultiCard.singleFace(OwnNameScope.within(
-                    OwnName.of(main.getName(), main.getName()), parser::parse));
+            return MultiCard.singleFace(StatedColors.applyTo(OwnNameScope.within(
+                    OwnName.of(main.getName(), main.getName()), parser::parse), main));
         }
 
         String layout = splitType.name().toLowerCase(Locale.ROOT);
@@ -119,9 +119,10 @@ public class RulesParser {
         List<CardFace> faces = new ArrayList<>();
         for (Map.Entry<CardStateName, ICardFace> part : parts.entrySet()) {
             card.setState(part.getKey(), false);
-            faces.add(OwnNameScope.within(OwnName.of(part.getValue().getName(), wholeName),
+            CardFace face = OwnNameScope.within(OwnName.of(part.getValue().getName(), wholeName),
                     new FaceParser(card, part.getValue(), nextRecorder(recorders),
-                            faces.size(), scriptFile)::parse));
+                            faces.size(), scriptFile)::parse);
+            faces.add(StatedColors.applyTo(face, part.getValue()));
         }
 
         return MultiCard.multiFace(layout, faces);

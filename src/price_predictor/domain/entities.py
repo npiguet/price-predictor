@@ -26,6 +26,10 @@ class Card:
     layout: str = "normal"
     ability_count: int = 0
     printing_data: PrintingData | None = None
+    #: The WUBRG letters of the colors the converted card's ``colors:`` header
+    #: line states (empty for a stated colorless card), or None when it has
+    #: no such line and its colors are its mana cost's.
+    stated_colors: frozenset[str] | None = None
 
     def __post_init__(self) -> None:
         if not self.name:
@@ -45,10 +49,18 @@ class Card:
     def has_devoid(self) -> bool:
         return "devoid" in (self.converted_ability_text or "").lower()
 
-    def is_colorless(self) -> bool:
+    def colors(self) -> frozenset[str]:
+        """The card's colors as WUBRG letters: the stated colors when the
+        converted card has a ``colors:`` line, else none for a devoid card or
+        one with no mana cost, else the mana cost's."""
+        if self.stated_colors is not None:
+            return self.stated_colors
         if self.has_devoid() or self.mana_cost is None:
-            return True
-        return self.mana_cost.color_count == 0
+            return frozenset()
+        return self.mana_cost.colours
+
+    def is_colorless(self) -> bool:
+        return not self.colors()
 
 
 @dataclass(frozen=True)

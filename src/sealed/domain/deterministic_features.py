@@ -94,15 +94,11 @@ def _count_x_in_cost(converted: ConvertedCardText) -> int:
 
 
 def _fill_color_flags(feats: np.ndarray, card: Card) -> None:
-    if card.is_colorless():
+    colors = card.colors()
+    if not colors:
         feats[IS_COLORLESS] = 1.0
-        return
-
-    mana_cost = card.mana_cost
-    pip_counts = (mana_cost.w, mana_cost.u, mana_cost.b, mana_cost.r, mana_cost.g)
-    for color, pips in zip(WUBRG, pip_counts):
-        if pips > 0:
-            feats[_COLOR_FLAG_BY_COLOR[color]] = 1.0
+    for color in colors:
+        feats[_COLOR_FLAG_BY_COLOR[color]] = 1.0
 
 
 def _fill_mana_production(feats: np.ndarray, converted: ConvertedCardText) -> None:

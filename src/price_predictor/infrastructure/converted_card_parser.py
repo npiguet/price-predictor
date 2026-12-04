@@ -36,6 +36,36 @@ def convert_mana_cost(raw: str) -> str:
     return " ".join(mana_cost_symbols(raw))
 
 
+_COLOR_LETTER_BY_NAME: dict[str, str] = dict(
+    zip(("white", "blue", "black", "red", "green"), WUBRG)
+)
+_COLORLESS = "colorless"
+
+# The line between two faces of a multi-face converted card.
+_FACE_SEPARATOR = "ALTERNATE"
+
+# Header lines read from the front face only: a back face's stated colors
+# (Westvale Abbey's Ormendahl is black) are not the card's.
+_FRONT_FACE_KEYS = frozenset({"colors"})
+
+
+def _parse_stated_colors(colors_str: str | None) -> frozenset[str] | None:
+    """The WUBRG letters a ``colors:`` header line states (``blue``,
+    ``white blue``, ``colorless``), or None when the card has no such line.
+
+    Raises ValueError for a word that names no color.
+    """
+    if colors_str is None:
+        return None
+    words = colors_str.split()
+    if words == [_COLORLESS]:
+        return frozenset()
+    unknown = [word for word in words if word not in _COLOR_LETTER_BY_NAME]
+    if unknown:
+        raise ValueError(f"Unrecognized colors line: {colors_str!r}")
+    return frozenset(_COLOR_LETTER_BY_NAME[word] for word in words)
+
+
 def _classify_types(types_str: str) -> tuple[list[str], list[str], list[str]]:
     """Split a converted-format types line into (supertypes, card_types, subtypes).
 
@@ -68,10 +98,14 @@ def parse_converted_text(converted: ConvertedCardText) -> Card:
 
     fields: dict[str, str] = {}
     ability_lines: list[str] = []
+    in_front_face = True
 
     for line in converted.splitlines():
         line = line.strip()
         if not line:
+            continue
+        if line == _FACE_SEPARATOR:
+            in_front_face = False
             continue
 
         # Check for ability lines first — they contribute to converted_ability_text
@@ -89,7 +123,7 @@ def parse_converted_text(converted: ConvertedCardText) -> Card:
         if colon_idx > 0:
             key = line[:colon_idx].strip().lower()
             value = line[colon_idx + 1:].strip()
-            if key not in fields:
+            if key not in fields and (in_front_face or key not in _FRONT_FACE_KEYS):
                 fields[key] = value
 
     # --- Required fields ---
@@ -124,6 +158,9 @@ def parse_converted_text(converted: ConvertedCardText) -> Card:
     # --- Loyalty ---
     loyalty = fields.get("loyalty", "").strip() or None
 
+    # --- Stated colors ---
+    stated_colors = _parse_stated_colors(fields.get("colors"))
+
     # --- Converted ability text & ability count ---
     converted_ability_text: str | None = None
     ability_count = len(ability_lines)
@@ -143,6 +180,7 @@ def parse_converted_text(converted: ConvertedCardText) -> Card:
         loyalty=loyalty,
         layout="normal",
         ability_count=ability_count,
+        stated_colors=stated_colors,
     )
 
 
