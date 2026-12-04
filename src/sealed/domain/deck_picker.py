@@ -3,7 +3,7 @@
 The deck picker is a transformer over a sealed pool. It emits one logit per
 pool card (the per-card head) plus a single per-pool scalar (the aux head that
 predicts the per-pool mean picker reward). It mirrors ``ScorerConfig`` /
-``SetTransformerScorer`` but is a distinct model: no PMA, a per-token head
+``DeckScorer`` but is a distinct model: no PMA, a per-token head
 instead of a pooled scalar, and an extra aux head. The SAB primitive is
 imported from the scorer rather than re-implemented.
 """
@@ -17,7 +17,7 @@ import torch.nn as nn
 
 from sealed.domain.card_embedding_layout import is_land_embedding
 from sealed.domain.deck_search import NONLAND_DECK_SIZE
-from sealed.domain.scorer_model import SAB
+from sealed.domain.deck_scorer import SAB
 
 
 class PickerArchitectureError(ValueError):

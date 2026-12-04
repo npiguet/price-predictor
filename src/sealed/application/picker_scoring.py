@@ -9,7 +9,7 @@ import torch
 
 from sealed.application.picker_pools import PreparedPool
 from sealed.application.picker_sampling import SampledDecks
-from sealed.domain.scorer_model import SetTransformerScorer
+from sealed.domain.deck_scorer import DeckScorer
 
 _SCORE_CHUNK = 256  # sub-batch size for training-scorer forwards over many decks.
 
@@ -19,7 +19,7 @@ def _select_device() -> torch.device:
 
 
 def _score_sampled(
-    scorer: SetTransformerScorer,
+    scorer: DeckScorer,
     norm_pool: torch.Tensor,
     decks: SampledDecks,
     device: torch.device,
@@ -46,7 +46,7 @@ def _score_sampled(
 
 
 def _score_chosen_decks(
-    scorer: SetTransformerScorer,
+    scorer: DeckScorer,
     pools: list[PreparedPool],
     chosen: list[list[int]],
     device: torch.device,

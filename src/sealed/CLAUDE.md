@@ -26,7 +26,7 @@ None of these loads by itself. Read a topic file in full when its condition is m
 - `generate-pools` — Java `PoolMain`; writes sealed pools (§ Pools and decks).
 - `build-decks` — deck search with the scorer builds one 40-card deck per pool (§ Pools and decks).
 - `match-outcomes` — long-running supervisor over Java `MatchWorkerMain` workers; plays matches and appends the two corpora (`docs/match-outcomes.md`).
-- `train-scorer` — trains the Set Transformer deck scorer on `match-outcomes.txt` (`docs/training.md`).
+- `train-scorer` — trains the deck scorer on `match-outcomes.txt` (`docs/training.md`).
 - `evaluate-scorer` — plays the scorer's decks against Forge's own best builder on fresh pools.
 - `train-picker` — trains the deck picker by REINFORCE against the training scorer (`docs/training.md`).
 - `pick-decks` — the picker's inference counterpart to `build-decks` (§ Pools and decks).

@@ -10,8 +10,8 @@ from dataclasses import dataclass
 import torch
 import torch.nn.functional as F
 
-from sealed.domain.scorer_model import SetTransformerScorer
-from sealed.infrastructure.match_data_loader import EmbeddingTable, TrainingBatch
+from sealed.domain.deck_scorer import DeckScorer
+from sealed.infrastructure.match_outcomes_loader import EmbeddingTable, TrainingBatch
 
 
 @dataclass(frozen=True)
@@ -77,7 +77,7 @@ def _batch_to_device(batch: TrainingBatch, device: torch.device) -> TrainingBatc
 
 
 def _score_batch(
-    model: SetTransformerScorer,
+    model: DeckScorer,
     embedding_table: EmbeddingTable,
     batch: TrainingBatch,
 ) -> tuple[torch.Tensor, torch.Tensor]:
@@ -114,7 +114,7 @@ def _compute_margin_weights(
 
     ``"none"`` returns ``None`` so ``_pairwise_bce`` takes its unweighted path
     bit-for-bit identically to the pre-flag behavior. ``"linear"`` weights each
-    pair by its absolute game-win margin (Bo7: 1-4). ``"log"`` dampens with
+    pair by its absolute match margin (Bo7: 1-4). ``"log"`` dampens with
     ``log(1 + margin)`` and is the spec's recommended fallback if linear
     training proves unstable.
     """

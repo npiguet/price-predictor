@@ -5,12 +5,12 @@ from __future__ import annotations
 import pytest
 import torch
 
-from sealed.domain.scorer_model import ScorerConfig, SetTransformerScorer
+from sealed.domain.deck_scorer import ScorerConfig, DeckScorer
 from sealed.infrastructure.scorer_store import ScorerStore
 
 
-def _make_model() -> SetTransformerScorer:
-    return SetTransformerScorer(ScorerConfig())
+def _make_model() -> DeckScorer:
+    return DeckScorer(ScorerConfig())
 
 
 class TestCheckpointRoundTrip:
@@ -174,7 +174,7 @@ def test_load_model_is_the_saved_scorer_in_eval_mode_on_the_device(tmp_path):
 
     loaded = store.load_model(path, "cpu")
 
-    assert isinstance(loaded, SetTransformerScorer)
+    assert isinstance(loaded, DeckScorer)
     assert not loaded.training
     assert loaded.config == ScorerConfig()
     for name, tensor in model.state_dict().items():

@@ -94,7 +94,7 @@ def test_train_scorer_with_attn_sealed_encoder(tmp_path: Path):
     phase_a_best = phase_a_dir / cfg_a.best_checkpoint_name()
     assert phase_a_best.exists()
 
-    # --- Phase B: bootstrap from Phase A with the sealed encoder ------------
+    # --- Phase B: start from the Phase A starting checkpoint with the sealed encoder ------------
     phase_b_dir = tmp_path / "scorer_b"
     cfg_b = TrainScorerConfig(
         outcomes_path=outcomes, cards_path=cards_dir, checkpoint_dir=phase_b_dir,

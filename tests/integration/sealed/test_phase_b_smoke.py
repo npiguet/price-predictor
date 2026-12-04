@@ -22,7 +22,7 @@ from price_predictor.infrastructure.transformer_model import CardPriceTransforme
 from price_predictor.infrastructure.transformer_store import save_model
 from sealed.application.train_scorer import TrainScorerConfig, TrainScorerUseCase
 from sealed.domain.card_embedding_layout import FEATURE_COUNT, IS_LAND, total_dim
-from sealed.domain.scorer_model import ScorerConfig, SetTransformerScorer
+from sealed.domain.deck_scorer import ScorerConfig, DeckScorer
 from sealed.infrastructure.cli_encode_cards import run_encode_cards
 from sealed.infrastructure.scorer_store import ScorerStore
 
@@ -112,7 +112,7 @@ def _save_phase_a_checkpoint(fixture: _Fixture, phase_a_dir: Path) -> Path:
         d_model=total_dim(_ENCODER_D_MODEL), n_layers=1, n_heads=2, n_seeds=2,
         d_ff=64, mlp_hidden=32, dropout=0.0,
     )
-    scorer = SetTransformerScorer(scorer_cfg)
+    scorer = DeckScorer(scorer_cfg)
     optimizer = torch.optim.AdamW(scorer.parameters(), lr=1e-5)
     phase_a_dir.mkdir()
     phase_a_best = phase_a_dir / "phase_a.pt"
@@ -135,7 +135,7 @@ def _save_phase_a_checkpoint(fixture: _Fixture, phase_a_dir: Path) -> Path:
 
 
 def _phase_b_config(fixture: _Fixture, phase_a_best: Path, phase_b_dir: Path) -> TrainScorerConfig:
-    """Phase B — bootstrap from Phase A, 2 epochs."""
+    """Phase B — starting checkpoint from Phase A, 2 epochs."""
     return TrainScorerConfig(
         outcomes_path=fixture.outcomes, cards_path=fixture.cards_dir,
         checkpoint_dir=phase_b_dir,

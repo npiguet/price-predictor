@@ -15,7 +15,7 @@ from sealed.application.deck_assembly import (
 from sealed.application.evaluate_scorer import format_decks_for_display, score_decks
 from sealed.domain.deck import Deck
 from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch
-from sealed.domain.scorer_model import SetTransformerScorer
+from sealed.domain.deck_scorer import DeckScorer
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 from sealed.infrastructure.pool_file_reader import (
     count_complete_lines_and_truncate_partial,
@@ -100,7 +100,7 @@ def _log_start(config: BuildDecksConfig, total: int) -> None:
 class _BuildRun:
     """What one ``execute`` call builds with and where it writes."""
 
-    model: SetTransformerScorer
+    model: DeckScorer
     locator: ConvertedCardLocator
     config: BuildDecksConfig
     total: int
@@ -182,13 +182,13 @@ class BuildDecksUseCase:
         if run.config.print_decks:
             sink.built_decks.append(list(deck.cards))
 
-    def _load_model(self, checkpoint_path: Path) -> SetTransformerScorer:
+    def _load_model(self, checkpoint_path: Path) -> DeckScorer:
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         return ScorerStore().load_model(checkpoint_path, device)
 
     def _build_one_deck(
         self,
-        model: SetTransformerScorer,
+        model: DeckScorer,
         pool_names: list[str],
         locator: ConvertedCardLocator,
         config: BuildDecksConfig,

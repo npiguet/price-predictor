@@ -22,7 +22,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from draft.domain.draft_state import NUM_TYPES
-from sealed.domain.scorer_model import SAB
+from sealed.domain.deck_scorer import SAB
 
 
 class DraftAgentArchitectureError(ValueError):

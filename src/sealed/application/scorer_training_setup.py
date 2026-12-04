@@ -30,7 +30,7 @@ from sealed.application.scorer_resume import (
 )
 from sealed.application.scorer_training_context import _TrainingContext
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
-from sealed.infrastructure.match_data_loader import EmbeddingTable
+from sealed.infrastructure.match_outcomes_loader import EmbeddingTable
 from sealed.infrastructure.scorer_store import ScorerStore
 
 if TYPE_CHECKING:
@@ -52,11 +52,11 @@ class PhaseBEncoder:
 
 
 def _log_scorer_source(config: TrainScorerConfig, resume: ResumeState) -> None:
-    """Log what the run's scorer starts from: a resume, a bootstrap or a fresh build."""
+    """Log what the run's scorer starts from: a resume, a starting checkpoint or a fresh build."""
     if config.resume is not None:
         _log(f"Resumed from checkpoint at epoch {resume.start_epoch}")
     elif config.scorer_checkpoint is not None:
-        _log(f"Bootstrapped scorer from {config.scorer_checkpoint}")
+        _log(f"Scorer starts from checkpoint {config.scorer_checkpoint}")
     else:
         _log(
             f"Built fresh scorer model (d_model={resume.model.config.d_model}, "
@@ -171,5 +171,5 @@ def _prepare(
 
 def _select_device() -> torch.device:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    _log(f"Training scorer on device: {device}")
+    _log(f"Deck scorer training on device: {device}")
     return device

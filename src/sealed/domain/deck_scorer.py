@@ -1,4 +1,4 @@
-"""Set Transformer scorer: SAB + PMA + scoring MLP."""
+"""Deck scorer: SAB + PMA + scoring MLP."""
 
 from __future__ import annotations
 
@@ -75,8 +75,8 @@ class PMA(nn.Module):
         return self.norm(seeds + self.attn_dropout(attn_out))
 
 
-class SetTransformerScorer(nn.Module):
-    """Scores a deck (unordered set of card vectors) to produce a scalar quality score.
+class DeckScorer(nn.Module):
+    """Scores a deck (unordered set of card vectors) to produce a deck score.
 
     Architecture:
         1. Normalize deterministic features (the trailing ``DET_FEATURE_DIM`` dims)

@@ -19,7 +19,7 @@ _TRAIN_SCORER_ARCHITECTURE_FLAGS: tuple[str, ...] = (
 def _build_train_scorer_parser(subparsers) -> None:
     train_parser = subparsers.add_parser(
         "train-scorer",
-        help="Train the deck scorer model on match outcome data",
+        help="Train the deck scorer on the match-outcomes corpus",
     )
     train_parser.set_defaults(func=run_train_scorer)
     # Every resumable training flag registers with default=None (sentinel) so
@@ -80,7 +80,7 @@ def _add_scorer_start_flags(train_parser: argparse.ArgumentParser) -> None:
         "--scorer-checkpoint",
         default=None,
         help=(
-            "Bootstrap scorer weights from a Phase A checkpoint to start a "
+            "Start from the weights of a Phase A checkpoint (the starting checkpoint) for a "
             "fresh Phase B run (no default). Mutually exclusive with --resume "
             "and with any architecture flag (architecture is inherited from "
             "the checkpoint's stored config)."
@@ -127,7 +127,7 @@ _SCORER_ARCHITECTURE_FLAG_SPECS: tuple[tuple[str, type, str], ...] = (
 
 
 def _add_scorer_architecture_flags(train_parser: argparse.ArgumentParser) -> None:
-    """The scorer's shape, which a resumed or bootstrapped run inherits."""
+    """The scorer's shape, which a resumed run or one with a starting checkpoint inherits."""
     for flag, kind, text in _SCORER_ARCHITECTURE_FLAG_SPECS:
         train_parser.add_argument(
             flag, type=kind, default=None,
@@ -192,7 +192,7 @@ def _add_scorer_schedule_flags(train_parser: argparse.ArgumentParser) -> None:
         default=None,
         help=(
             "Weight each pairwise (winner, loser) example's contribution to "
-            "the loss by the match's |wins_A - wins_B| margin (Bo7: 1-4). "
+            "the loss by the match margin |wins_A - wins_B| (Bo7: 1-4). "
             "'linear' uses the margin directly; 'log' uses log(1 + margin) "
             "for a dampened version if linear training proves unstable. "
             "Absent = unweighted (every match contributes equally, "
@@ -230,7 +230,7 @@ def _validate_scorer_exclusive_flags(args: argparse.Namespace) -> int | None:
     if args.resume is not None and args.scorer_checkpoint is not None:
         print(
             "Error: --resume and --scorer-checkpoint are mutually exclusive: "
-            "--resume continues an existing run; --scorer-checkpoint bootstraps "
+            "--resume continues an existing run; --scorer-checkpoint starts "
             "a fresh Phase B run from a Phase A checkpoint.",
             file=sys.stderr,
         )

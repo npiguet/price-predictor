@@ -17,7 +17,7 @@ from torch.nn.utils.rnn import pad_sequence
 
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
 from sealed.domain.deck import Deck
-from sealed.domain.scorer_model import ScorerConfig
+from sealed.domain.deck_scorer import ScorerConfig
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 from sealed.infrastructure.match_outcome_reader import MatchOutcome
 

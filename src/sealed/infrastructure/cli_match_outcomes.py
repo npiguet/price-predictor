@@ -41,7 +41,7 @@ from sealed.infrastructure.match_worker_connector import DEFAULT_SIDE_B_DECKS_WE
 def _build_match_outcomes_parser(subparsers) -> None:
     match_parser = subparsers.add_parser(
         "match-outcomes",
-        help="Generate sealed match outcome training data using Forge AI",
+        help="Collect the match-outcomes corpus with Forge AI",
     )
     match_parser.set_defaults(func=run_match_outcomes)
     _add_pool_and_worker_flags(match_parser)

@@ -453,13 +453,13 @@ WIDTH = 40  # 8 text + 32 deterministic features
 
 
 def _make_scorer_checkpoint(path, width=WIDTH):
-    from sealed.domain.scorer_model import ScorerConfig, SetTransformerScorer
+    from sealed.domain.deck_scorer import ScorerConfig, DeckScorer
     from sealed.infrastructure.scorer_store import ScorerStore
     cfg = ScorerConfig(
         d_model=width, n_layers=1, n_heads=2, n_seeds=2, d_ff=32,
         mlp_hidden=16, dropout=0.0,
     )
-    model = SetTransformerScorer(cfg)
+    model = DeckScorer(cfg)
     opt = torch.optim.AdamW(model.parameters(), lr=1e-3)
     ScorerStore().save_checkpoint(
         model, opt, epoch=0, best_val_accuracy=0.5, config=cfg, path=path,

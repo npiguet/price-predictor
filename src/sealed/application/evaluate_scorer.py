@@ -18,7 +18,7 @@ from sealed.application.deck_assembly import (
 from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch
 from sealed.domain.round_robin_results import RoundRobinResults, aggregate_results
 from sealed.domain.round_robin_scheduling import row_major_pairings, split_evenly
-from sealed.domain.scorer_model import SetTransformerScorer
+from sealed.domain.deck_scorer import DeckScorer
 from sealed.infrastructure.converted_card_locator import (
     BASIC_LAND_NAMES,
     ConvertedCardLocator,
@@ -45,7 +45,7 @@ class EvaluateScorerConfig:
 
 
 def score_decks(
-    model: SetTransformerScorer,
+    model: DeckScorer,
     decks: list[list[str]],
     locator: ConvertedCardLocator,
 ) -> list[float]:
@@ -136,7 +136,7 @@ class EvaluateScorerUseCase:
         print(result.format_report())
         return result
 
-    def _load_model(self, checkpoint_path: Path) -> SetTransformerScorer:
+    def _load_model(self, checkpoint_path: Path) -> DeckScorer:
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         model = ScorerStore().load_model(checkpoint_path, device)
         print(f"Scorer model on device: {device}")
@@ -168,7 +168,7 @@ class EvaluateScorerUseCase:
     def _dump_decks(
         self,
         work_dir: Path,
-        model: SetTransformerScorer,
+        model: DeckScorer,
         a_decks: list[list[str]],
         b_decks: list[list[str]],
         locator: ConvertedCardLocator,
@@ -228,7 +228,7 @@ def write_decks_file(
 
 
 def build_deck_pairs(
-    model: SetTransformerScorer,
+    model: DeckScorer,
     pools: list[list[str]],
     locator: ConvertedCardLocator,
     eval_connector: EvaluationConnector,
@@ -266,7 +266,7 @@ def _usable_pools(
 
 
 def _build_a_decks(
-    model: SetTransformerScorer,
+    model: DeckScorer,
     pools: list[list[str]],
     locator: ConvertedCardLocator,
 ) -> list[list[str]]:

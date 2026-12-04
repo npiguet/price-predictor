@@ -37,7 +37,7 @@ class TestBestCheckpointName:
         assert "emblr1e-07" in config.best_checkpoint_name()
         assert config.latest_checkpoint_name() == "latest_phaseB.pt"
         # And it must not match the Phase A file the user typically
-        # bootstrapped from.
+        # started from.
         phase_a_config = TrainScorerConfig(
             outcomes_path=tmp_path / "outcomes.txt",
             cards_path=tmp_path / "cards",

@@ -266,7 +266,7 @@ class TestEncodeCardsScorerCheckpointHappyPath:
         from price_predictor.infrastructure.transformer_model import (
             CardPriceTransformerModel,
         )
-        from sealed.domain.scorer_model import ScorerConfig, SetTransformerScorer
+        from sealed.domain.deck_scorer import ScorerConfig, DeckScorer
         from sealed.infrastructure.cli_encode_cards import run_encode_cards
         from sealed.infrastructure.scorer_store import ScorerStore
 
@@ -277,7 +277,7 @@ class TestEncodeCardsScorerCheckpointHappyPath:
         encoder = CardPriceTransformerModel(encoder_cfg)
 
         scorer_cfg = ScorerConfig()
-        scorer = SetTransformerScorer(scorer_cfg)
+        scorer = DeckScorer(scorer_cfg)
         opt = torch.optim.AdamW(scorer.parameters(), lr=1e-3)
         ckpt = tmp_path / "phase_b.pt"
         ScorerStore().save_checkpoint(

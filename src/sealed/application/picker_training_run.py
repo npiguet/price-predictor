@@ -14,7 +14,7 @@ import torch
 
 from sealed.application.picker_pools import PreparedPool
 from sealed.domain.deck_picker import DeckPicker
-from sealed.domain.scorer_model import SetTransformerScorer
+from sealed.domain.deck_scorer import DeckScorer
 from sealed.infrastructure.picker_store import PickerStore
 
 if TYPE_CHECKING:
@@ -27,8 +27,8 @@ class TrainingModels:
     auditor, and the frozen reference picker of the KL penalty."""
 
     picker: DeckPicker
-    scorer: SetTransformerScorer
-    auditor: SetTransformerScorer | None
+    scorer: DeckScorer
+    auditor: DeckScorer | None
     reference: DeckPicker | None
     optimizer: torch.optim.Optimizer
 

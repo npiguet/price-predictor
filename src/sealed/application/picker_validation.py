@@ -20,7 +20,7 @@ from sealed.domain.card_embedding_layout import (
     TOUGHNESS,
 )
 from sealed.domain.deck_picker import DeckPicker, walk_pick_indices
-from sealed.domain.scorer_model import SetTransformerScorer
+from sealed.domain.deck_scorer import DeckScorer
 
 
 @dataclass
@@ -131,8 +131,8 @@ class ValidationContext:
     """What every validation scores with: the training scorer, the optional
     auditor, the inference batch size and the device."""
 
-    scorer: SetTransformerScorer
-    auditor: SetTransformerScorer | None
+    scorer: DeckScorer
+    auditor: DeckScorer | None
     batch_size: int
     device: torch.device
 

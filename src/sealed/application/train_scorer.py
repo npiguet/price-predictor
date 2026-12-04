@@ -23,8 +23,8 @@ from sealed.application.scorer_training_loop import (
     _validate_epoch,
 )
 from sealed.application.scorer_training_setup import _prepare
-from sealed.domain.scorer_model import ScorerConfig, SetTransformerScorer
-from sealed.infrastructure.match_data_loader import EmbeddingTable
+from sealed.domain.deck_scorer import ScorerConfig, DeckScorer
+from sealed.infrastructure.match_outcomes_loader import EmbeddingTable
 from sealed.infrastructure.scorer_store import ScorerStore
 
 
@@ -107,13 +107,13 @@ class TrainScorerConfig:
 
 @dataclass
 class TrainScorerResult:
-    model: SetTransformerScorer
+    model: DeckScorer
     metrics: TrainingMetrics
     embedding_table: EmbeddingTable
 
 
 class TrainScorerUseCase:
-    """Train the deck scorer on match outcome data."""
+    """Train the deck scorer on the match-outcomes corpus."""
 
     def execute(self, config: TrainScorerConfig) -> TrainScorerResult:
         store = ScorerStore()

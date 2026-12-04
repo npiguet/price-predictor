@@ -1,4 +1,4 @@
-"""Unit tests for the match data loader (parse match-outcomes.txt, build datasets)."""
+"""Unit tests for the match-outcomes loader (parse match-outcomes.txt, build datasets)."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import torch
 from sealed.domain.card_embedding_layout import total_dim
 from sealed.domain.deck import Deck
 from sealed.infrastructure.converted_card_locator import BASIC_LAND_NAMES
-from sealed.infrastructure.match_data_loader import (
+from sealed.infrastructure.match_outcomes_loader import (
     EmbeddingTable,
     MatchTrainingExample,
     build_training_examples,

@@ -25,7 +25,7 @@ import numpy as np
 import torch
 
 from sealed.domain.card_embedding_layout import card_colors, is_land_embedding
-from sealed.domain.scorer_model import SetTransformerScorer
+from sealed.domain.deck_scorer import DeckScorer
 
 NONLAND_DECK_SIZE = 23
 DECK_SIZE = 40
@@ -120,7 +120,7 @@ class DeckSearch:
 
     def __init__(
         self,
-        model: SetTransformerScorer,
+        model: DeckScorer,
         pool_embeddings: dict[str, np.ndarray],
         temperature: float = 0.0,
         cooling: float = 0.95,

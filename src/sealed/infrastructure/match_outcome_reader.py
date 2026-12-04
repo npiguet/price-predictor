@@ -1,4 +1,4 @@
-"""Read ``match-outcomes.txt``: one Bo7 match per line (torch-free).
+"""Read ``match-outcomes.txt``: one best-of-N match per line (torch-free).
 
 Format, one ``;``-separated record per line (see
 ``specs/2026-03-28-sealed-deck-picker.md``)::

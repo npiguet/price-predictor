@@ -1,19 +1,19 @@
-"""Unit tests for the Set Transformer scorer model."""
+"""Unit tests for the deck scorer."""
 
 from __future__ import annotations
 
 import torch
 
 from sealed.domain.card_embedding_layout import DET_FEATURE_DIM, text_dim, total_dim
-from sealed.domain.scorer_model import ScorerConfig, SetTransformerScorer
+from sealed.domain.deck_scorer import ScorerConfig, DeckScorer
 
 D_MODEL = total_dim(256)
 TEXT_DIM = text_dim(256)
 
 
-def _make_scorer(**overrides) -> SetTransformerScorer:
+def _make_scorer(**overrides) -> DeckScorer:
     config = ScorerConfig(**overrides) if overrides else ScorerConfig()
-    model = SetTransformerScorer(config)
+    model = DeckScorer(config)
     model.eval()
     return model
 

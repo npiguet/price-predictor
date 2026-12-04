@@ -9,14 +9,14 @@ import numpy as np
 
 from sealed.application.build_decks import BuildDecksConfig, BuildDecksUseCase
 from sealed.domain.card_embedding_layout import FEATURE_COUNT, IS_LAND, total_dim
-from sealed.domain.scorer_model import ScorerConfig, SetTransformerScorer
+from sealed.domain.deck_scorer import ScorerConfig, DeckScorer
 
 D_MODEL = total_dim(256)
 _IS_LAND_OFFSET = D_MODEL - FEATURE_COUNT + IS_LAND
 
 
-def _make_model() -> SetTransformerScorer:
-    model = SetTransformerScorer(ScorerConfig(
+def _make_model() -> DeckScorer:
+    model = DeckScorer(ScorerConfig(
         n_layers=1, n_heads=4, n_seeds=4, d_ff=544, mlp_hidden=64,
     ))
     model.eval()

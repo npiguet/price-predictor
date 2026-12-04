@@ -8,7 +8,7 @@ from pathlib import Path
 import torch
 
 from sealed.application.train_scorer import TrainScorerConfig
-from sealed.domain.scorer_model import ScorerConfig, SetTransformerScorer
+from sealed.domain.deck_scorer import ScorerConfig, DeckScorer
 from sealed.infrastructure.scorer_store import ScorerStore
 
 
@@ -19,7 +19,7 @@ def _save_minimal_phase_a_checkpoint(path: Path) -> None:
     Phase B kickoffs without running training.
     """
     config = ScorerConfig(n_layers=1, n_heads=2, n_seeds=2, d_ff=16, mlp_hidden=8)
-    model = SetTransformerScorer(config)
+    model = DeckScorer(config)
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4)
     path.parent.mkdir(parents=True, exist_ok=True)
     ScorerStore().save_checkpoint(
@@ -129,7 +129,7 @@ class TestResumeUnaffected:
         scorer_config = ScorerConfig(
             n_layers=1, n_heads=2, n_seeds=2, d_ff=16, mlp_hidden=8,
         )
-        model = SetTransformerScorer(scorer_config)
+        model = DeckScorer(scorer_config)
         optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4)
         ckpt_path = tmp_path / "phaseB.pt"
         ScorerStore().save_checkpoint(

@@ -50,7 +50,7 @@ def _build_phase_b_encoder(
     encoder is rebuilt from `encoder_config` and weights from
     `encoder_state_dict`, no dependency on the encoder file at
     `config.encoder_checkpoint` being unchanged. Otherwise (`--scorer-checkpoint`
-    bootstrap), encoder weights come from `config.encoder_checkpoint`.
+    starting checkpoint), encoder weights come from `config.encoder_checkpoint`.
 
     Dispatches between the sealed encoder and the price-predictor encoder by
     inspecting the saved config dict — sealed encoder configs carry

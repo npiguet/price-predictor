@@ -12,9 +12,9 @@ import torch
 from torch.utils.data import DataLoader
 
 from price_predictor.domain.tokenizer import MtgTokenizer
-from sealed.domain.scorer_model import SetTransformerScorer
+from sealed.domain.deck_scorer import DeckScorer
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
-from sealed.infrastructure.match_data_loader import EmbeddingTable
+from sealed.infrastructure.match_outcomes_loader import EmbeddingTable
 
 
 @dataclass
@@ -30,7 +30,7 @@ class ReferenceBatch:
 
 @dataclass
 class _TrainingContext:
-    model: SetTransformerScorer
+    model: DeckScorer
     optimizer: torch.optim.Optimizer
     embedding_table: EmbeddingTable
     train_loader: DataLoader

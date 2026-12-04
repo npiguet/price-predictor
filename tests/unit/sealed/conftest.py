@@ -15,7 +15,7 @@ from price_predictor.infrastructure.tokenizer_store import save_vocabulary
 from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
 from price_predictor.infrastructure.transformer_store import save_model
 from sealed.domain.card_embedding_layout import FEATURE_COUNT, IS_LAND, total_dim
-from sealed.domain.scorer_model import ScorerConfig, SetTransformerScorer
+from sealed.domain.deck_scorer import ScorerConfig, DeckScorer
 from sealed.infrastructure.scorer_store import ScorerStore
 
 
@@ -168,7 +168,7 @@ def phase_b_setup(tmp_path: Path):
     outcomes.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     scorer_cfg = ScorerConfig(d_model=card_dim)
-    scorer = SetTransformerScorer(scorer_cfg)
+    scorer = DeckScorer(scorer_cfg)
     optimizer = torch.optim.AdamW(scorer.parameters(), lr=1e-3)
     phase_a_path = tmp_path / "phase_a.pt"
     ScorerStore().save_checkpoint(

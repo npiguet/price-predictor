@@ -7,7 +7,7 @@ import torch
 
 from draft.application.generate_draft_data import _label_pools, _PickerLabeler
 from sealed.domain.deck_picker import DeckPickerConfig, DeckPicker
-from sealed.domain.scorer_model import ScorerConfig, SetTransformerScorer
+from sealed.domain.deck_scorer import ScorerConfig, DeckScorer
 
 _DIM = 64  # >= FEATURE_COUNT (32) and divisible by the head counts below
 
@@ -32,7 +32,7 @@ class _FakeLocator:
 def _picker_labeler() -> _PickerLabeler:
     torch.manual_seed(0)
     np.random.seed(0)
-    scorer = SetTransformerScorer(
+    scorer = DeckScorer(
         ScorerConfig(d_model=_DIM, n_heads=4, n_seeds=4, d_ff=128, mlp_hidden=32, dropout=0.0),
     ).eval()
     picker = DeckPicker(

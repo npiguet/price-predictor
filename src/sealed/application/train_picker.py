@@ -5,7 +5,7 @@ empirical-mean baseline, an entropy bonus on a val-reward-driven decay
 schedule, and an auxiliary head that predicts a pool's mean picker reward (spec 017).
 
 shared-trainer (resolved, spec 018): four trainers now share the resume /
-bootstrap / best-vs-latest persistence / fail-fast width-check / early-stop
+starting-checkpoint / best-vs-latest persistence / fail-fast width-check / early-stop
 scaffolding — ``train_encoder``, ``train_scorer``, ``train_picker``, and
 ``draft.application.train_draft_agent`` (supervised CE + MC-regression MSE).
 The fourth arrival was *not* REINFORCE-style (the original extraction trigger),
@@ -49,7 +49,7 @@ from sealed.application.picker_training_run import (
 )
 from sealed.domain.deck_search import NONLAND_DECK_SIZE
 from sealed.domain.deck_picker import DeckPickerConfig, DeckPicker
-from sealed.domain.scorer_model import SetTransformerScorer
+from sealed.domain.deck_scorer import DeckScorer
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 from sealed.infrastructure.picker_store import PickerStore
 from sealed.infrastructure.pool_file_reader import parse_pools
@@ -119,7 +119,7 @@ class TrainPickerResult:
 
 
 def _prepare_training_pools(
-    config: TrainPickerConfig, scorer: SetTransformerScorer,
+    config: TrainPickerConfig, scorer: DeckScorer,
 ) -> tuple[list[PreparedPool], Path]:
     """Every usable pool, and the embeddings root they were read from; refuse
     a pools file with none, or a cache the scorer's width does not match."""
@@ -144,7 +144,7 @@ def _prepare_training_pools(
 def _load_auditor(
     config: TrainPickerConfig, device: torch.device, cache_width: int,
     embeddings_root: Path,
-) -> SetTransformerScorer | None:
+) -> DeckScorer | None:
     """The auditor scorer when one is configured, checked against the
     cache's width; else None."""
     if config.auditor_scorer_checkpoint is None:

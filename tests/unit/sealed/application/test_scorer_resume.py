@@ -22,7 +22,7 @@ from sealed.application.scorer_resume import (
 from sealed.application.train_scorer import TrainScorerConfig, TrainScorerUseCase
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
 from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
-from sealed.domain.scorer_model import ScorerConfig, SetTransformerScorer
+from sealed.domain.deck_scorer import ScorerConfig, DeckScorer
 from sealed.infrastructure.cli_train_scorer import run_train_scorer
 from sealed.infrastructure.scorer_store import ScorerStore
 from tests.unit.sealed.application.train_scorer_support import (
@@ -35,7 +35,7 @@ from tests.unit.sealed.application.train_scorer_support import (
 def _save_phase_a_checkpoint(path: Path, *, scorer_config: ScorerConfig | None = None,
                               train_config: dict | None = None) -> None:
     cfg = scorer_config or ScorerConfig()
-    model = SetTransformerScorer(cfg)
+    model = DeckScorer(cfg)
     optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
     ScorerStore().save_checkpoint(
         model, optimizer, epoch=1, best_val_accuracy=0.4,
@@ -47,7 +47,7 @@ def _save_phase_b_checkpoint(
     path: Path, *, train_config: dict | None = None,
 ) -> tuple[TransformerConfig, CardPriceTransformerModel, ScorerConfig]:
     scorer_cfg = ScorerConfig()
-    scorer = SetTransformerScorer(scorer_cfg)
+    scorer = DeckScorer(scorer_cfg)
     optimizer = torch.optim.Adam(scorer.parameters(), lr=1e-3)
     encoder_cfg = _tiny_transformer_config()
     encoder = CardPriceTransformerModel(encoder_cfg)
@@ -63,7 +63,7 @@ def _save_phase_b_checkpoint(
 
 
 class TestArchitectureInheritance:
-    """When --scorer-checkpoint bootstraps a fresh Phase B run, the
+    """When --scorer-checkpoint gives a fresh Phase B run, the
     constructed scorer's architecture matches the checkpoint's stored config
     and the CLI architecture-flag defaults are ignored (FR-003a)."""
 
@@ -102,7 +102,7 @@ class TestAdamWTwoGroupDispatch:
             checkpoint_dir=tmp_path / "ckpt",
             embedding_lr=0.0,
         )
-        scorer = SetTransformerScorer(ScorerConfig())
+        scorer = DeckScorer(ScorerConfig())
         optimizer = _build_optimizer(scorer, config)
         assert isinstance(optimizer, torch.optim.AdamW)
         assert len(optimizer.param_groups) == 1
@@ -116,7 +116,7 @@ class TestAdamWTwoGroupDispatch:
             embedding_lr=1e-7,
             lr=1e-5,
         )
-        scorer = SetTransformerScorer(ScorerConfig())
+        scorer = DeckScorer(ScorerConfig())
         encoder = CardPriceTransformerModel(_tiny_transformer_config())
         optimizer = _build_optimizer(scorer, config, encoder=encoder)
         assert isinstance(optimizer, torch.optim.AdamW)

@@ -13,8 +13,8 @@ from sklearn.model_selection import train_test_split
 from torch.utils.data import DataLoader
 
 from sealed.application.scorer_log import _log
-from sealed.domain.scorer_model import SetTransformerScorer
-from sealed.infrastructure.match_data_loader import (
+from sealed.domain.deck_scorer import DeckScorer
+from sealed.infrastructure.match_outcomes_loader import (
     EmbeddingTable,
     MatchTrainingExample,
     build_training_examples,
@@ -74,7 +74,7 @@ def _make_loaders(
 
 
 def _set_normalization_stats(
-    model: SetTransformerScorer,
+    model: DeckScorer,
     examples: list[MatchTrainingExample],
     embedding_table: EmbeddingTable,
 ) -> None:

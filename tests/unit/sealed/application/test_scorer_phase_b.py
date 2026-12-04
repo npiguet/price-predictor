@@ -9,7 +9,7 @@ import torch
 
 from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
 from sealed.application.train_scorer import TrainScorerConfig
-from sealed.domain.scorer_model import ScorerConfig, SetTransformerScorer
+from sealed.domain.deck_scorer import ScorerConfig, DeckScorer
 from tests.unit.sealed.application.train_scorer_support import _tiny_transformer_config
 
 
@@ -66,7 +66,7 @@ class TestPhaseBTraining:
         once per unique card; gradients still accumulate from every reference."""
         from sealed.application.scorer_phase_b import _phase_b_inject_encoder
         from sealed.application.scorer_training_context import _TrainingContext
-        from sealed.infrastructure.match_data_loader import (
+        from sealed.infrastructure.match_outcomes_loader import (
             EmbeddingTable,
             TrainingBatch,
         )
@@ -216,7 +216,7 @@ class TestPerGroupClipping:
     def test_each_group_clipped_at_configured_max_norm(self):
         from price_predictor.infrastructure.torch_training import clip_per_group
 
-        scorer = SetTransformerScorer(ScorerConfig())
+        scorer = DeckScorer(ScorerConfig())
         encoder = CardPriceTransformerModel(_tiny_transformer_config())
         optimizer = torch.optim.AdamW([
             {"params": list(scorer.parameters()), "lr": 1e-5, "name": "scorer"},

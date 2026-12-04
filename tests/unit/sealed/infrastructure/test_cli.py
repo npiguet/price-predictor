@@ -10,7 +10,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 import torch
 
-from sealed.domain.scorer_model import ScorerConfig, SetTransformerScorer
+from sealed.domain.deck_scorer import ScorerConfig, DeckScorer
 from sealed.infrastructure.cli_decks import _parse_label, _parse_restarts
 from sealed.infrastructure.cli_encode_cards import run_encode_cards
 from sealed.infrastructure.cli_evaluate_scorer import run_evaluate_scorer
@@ -175,7 +175,7 @@ def _train_args(**overrides) -> Namespace:
 def _write_phase_a_checkpoint(path: Path) -> None:
     """Write a minimal Phase A checkpoint (no encoder fields)."""
     cfg = ScorerConfig()
-    model = SetTransformerScorer(cfg)
+    model = DeckScorer(cfg)
     optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
     ScorerStore().save_checkpoint(
         model, optimizer, epoch=1, best_val_accuracy=0.5,
@@ -187,7 +187,7 @@ def _write_phase_a_checkpoint(path: Path) -> None:
 def _write_phase_b_checkpoint(path: Path) -> None:
     """Write a minimal Phase B checkpoint (with encoder fields)."""
     cfg = ScorerConfig()
-    model = SetTransformerScorer(cfg)
+    model = DeckScorer(cfg)
     optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
     ScorerStore().save_checkpoint(
         model, optimizer, epoch=2, best_val_accuracy=0.6,

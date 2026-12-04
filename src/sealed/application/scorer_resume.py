@@ -1,5 +1,5 @@
 """What a ``train-scorer`` run starts from: a ``--resume`` checkpoint, a
-``--scorer-checkpoint`` bootstrap or a fresh scorer, each checked against
+``--scorer-checkpoint`` starting checkpoint or a fresh scorer, each checked against
 the width of the ``.npz`` cache, and the AdamW optimizer over the scorer's
 (and in Phase B the encoder's) parameter groups."""
 
@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 import torch
 
-from sealed.domain.scorer_model import SetTransformerScorer
+from sealed.domain.deck_scorer import DeckScorer
 from sealed.infrastructure.scorer_store import ScorerStore
 
 if TYPE_CHECKING:
@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
 @dataclass
 class ResumeState:
-    model: SetTransformerScorer
+    model: DeckScorer
     start_epoch: int
     best_val_accuracy: float
     optimizer_state: dict | None
@@ -70,7 +70,7 @@ def _resume_or_build_model(
             checkpoint.config.d_model, embedding_dim,
             f"--resume {config.resume}", config.embeddings_path or config.cards_path,
         )
-        model = SetTransformerScorer(checkpoint.config)
+        model = DeckScorer(checkpoint.config)
         model.load_state_dict(checkpoint.model_state_dict)
         return ResumeState(
             model=model,
@@ -89,20 +89,20 @@ def _resume_or_build_model(
             f"--scorer-checkpoint {config.scorer_checkpoint}",
             config.embeddings_path or config.cards_path,
         )
-        model = SetTransformerScorer(checkpoint.config)
+        model = DeckScorer(checkpoint.config)
         model.load_state_dict(checkpoint.model_state_dict)
         return ResumeState(
             model=model,
             start_epoch=0,
             best_val_accuracy=-1.0,
-            optimizer_state=None,  # scorer-checkpoint bootstrap resets training-loop state
+            optimizer_state=None,  # a starting checkpoint resets training-loop state
             encoder_state_dict=None,  # encoder weights come from --encoder-checkpoint
             encoder_config=None,
             phase=requested_phase,
         )
 
     return ResumeState(
-        model=SetTransformerScorer(config.scorer_config(d_model=embedding_dim)),
+        model=DeckScorer(config.scorer_config(d_model=embedding_dim)),
         start_epoch=0,
         best_val_accuracy=-1.0,
         optimizer_state=None,
@@ -111,7 +111,7 @@ def _resume_or_build_model(
 
 
 def _build_optimizer(
-    model: SetTransformerScorer,
+    model: DeckScorer,
     config: TrainScorerConfig,
     encoder: torch.nn.Module | None = None,
 ) -> torch.optim.Optimizer:

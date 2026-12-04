@@ -20,7 +20,7 @@ from sealed.application.scorer_pairwise_loss import (
 )
 from sealed.application.scorer_phase_b import _embedding_drift, _phase_b_inject_encoder
 from sealed.application.scorer_training_context import _TrainingContext
-from sealed.domain.scorer_model import SetTransformerScorer
+from sealed.domain.deck_scorer import DeckScorer
 
 
 @dataclass
@@ -95,7 +95,7 @@ def _train_one_epoch(ctx: _TrainingContext) -> EpochStats:
 
 
 def _validate(
-    model: SetTransformerScorer,
+    model: DeckScorer,
     val_loader: DataLoader,
     scoring: PairScoring,
 ) -> ValidationResult:
