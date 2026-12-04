@@ -180,7 +180,7 @@ def _write_phase_a_checkpoint(path: Path) -> None:
     ScorerStore().save_checkpoint(
         model, optimizer, epoch=1, best_scorer_accuracy=0.5,
         config=cfg, path=path,
-        train_config={"lr": 1e-5, "embedding_lr": 0.0, "validation_fraction": 0.2},
+        train_config={"lr": 1e-5, "embedding_lr": 0.0, "validation_fraction": 0.2, "card_embeddings_path": None},
     )
 
 
@@ -197,7 +197,7 @@ def _write_phase_b_checkpoint(path: Path) -> None:
             "d_model": 64, "n_layers": 1, "n_heads": 2, "ff_dim": 64,
             "max_seq_len": 16, "vocab_size": 32, "dropout": 0.0,
         },
-        train_config={"lr": 2e-5, "embedding_lr": 1e-7, "patience": 10, "validation_fraction": 0.2},
+        train_config={"lr": 2e-5, "embedding_lr": 1e-7, "patience": 10, "validation_fraction": 0.2, "card_embeddings_path": None},
     )
 
 
@@ -248,6 +248,19 @@ class TestTrainScorerCliRejections:
         rc = run_train_scorer(_train_args(resume=str(ckpt)))
         assert rc == 2
         assert "has no 'validation_fraction' entry" in capsys.readouterr().err
+
+    def test_resume_without_card_embeddings_path_rejected_by_name(self, tmp_path, capsys):
+        ckpt = tmp_path / "phase_a.pt"
+        cfg = ScorerConfig()
+        model = DeckScorer(cfg)
+        ScorerStore().save_checkpoint(
+            model, torch.optim.Adam(model.parameters(), lr=1e-3), epoch=1,
+            best_scorer_accuracy=0.5, config=cfg, path=ckpt,
+            train_config={"lr": 1e-5, "embedding_lr": 0.0, "validation_fraction": 0.2},
+        )
+        rc = run_train_scorer(_train_args(resume=str(ckpt)))
+        assert rc == 2
+        assert "has no 'card_embeddings_path' entry" in capsys.readouterr().err
 
     def test_resume_phase_a_with_phase_b_lr_rejected(self, tmp_path, capsys):
         ckpt = tmp_path / "phase_a.pt"

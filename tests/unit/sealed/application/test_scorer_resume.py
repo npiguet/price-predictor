@@ -134,7 +134,7 @@ class TestAdamWTwoGroupDispatch:
 def _resumed_train_config(tmp_path: Path) -> dict:
     """The training flags the resumed Phase B checkpoint carries."""
     return {
-        "lr": 2e-5, "embedding_lr": 1e-7, "patience": 10, "validation_fraction": 0.2,
+        "lr": 2e-5, "embedding_lr": 1e-7, "patience": 10, "validation_fraction": 0.2, "card_embeddings_path": None,
         "outcomes_path": "missing.txt", "cards_path": "cards",
         "checkpoint_dir": str(tmp_path / "out"),
     }
@@ -220,7 +220,7 @@ class TestEmbeddingWidth:
         assert config.scorer_config(d_model=160).d_model == 160
 
     def test_check_scorer_width_raises_on_mismatch(self, tmp_path):
-        with pytest.raises(ValueError, match="544-wide.*is 160-wide"):
+        with pytest.raises(ValueError, match="544-wide.*are 160-wide"):
             _check_scorer_width(544, 160, "--scorer-checkpoint foo.pt", tmp_path / "c")
         # equal widths: no error
         _check_scorer_width(160, 160, "--scorer-checkpoint foo.pt", tmp_path / "c")

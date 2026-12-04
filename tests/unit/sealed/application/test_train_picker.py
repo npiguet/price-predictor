@@ -418,7 +418,7 @@ class TestCliValidation:
         resumed = tmp_path / "run" / "latest.pt"
         _make_picker_checkpoint(resumed, train_config={
             "pools_path": "p.txt", "scorer_checkpoint": "s.pt", "cards_path": "c",
-            "checkpoint_dir": str(resumed.parent), "kl_coef": 0.1, "validation_fraction": 0.2,
+            "checkpoint_dir": str(resumed.parent), "kl_coef": 0.1, "validation_fraction": 0.2, "card_embeddings_path": None,
             "picker_checkpoint": None,
         })
         code = _run_cli(["train-picker", "--resume", str(resumed)])
