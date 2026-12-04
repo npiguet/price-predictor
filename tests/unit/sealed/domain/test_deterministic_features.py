@@ -140,6 +140,27 @@ class TestStatedColors:
         feats = parse_deterministic_features(ConvertedCardText(text))
         assert _color_flags(feats) == (1.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 
+    def test_characteristic_defining_colorless(self):
+        """Ghostfire: {2}{R}, "CARDNAME is colorless." → stated colorless."""
+        text = (
+            "name: ghostfire\nmana cost: {2}{R}\ncolors: colorless\ntypes: instant\n"
+            "spell[1]: CARDNAME deals 3 damage to any target.\n"
+            "static: CARDNAME is colorless."
+        )
+        feats = parse_deterministic_features(ConvertedCardText(text))
+        assert feats[4] == 1.0  # R pip still counted
+        assert _color_flags(feats) == (0.0, 0.0, 0.0, 0.0, 0.0, 1.0)
+
+    def test_characteristic_defining_all_colors(self):
+        """Transguild Courier: {4}, "CARDNAME is all colors." → all five flags."""
+        text = (
+            "name: transguild courier\nmana cost: {4}\n"
+            "colors: white blue black red green\ntypes: artifact creature golem\n"
+            "power toughness: 3/3\nstatic: CARDNAME is all colors."
+        )
+        feats = parse_deterministic_features(ConvertedCardText(text))
+        assert _color_flags(feats) == (1.0, 1.0, 1.0, 1.0, 1.0, 0.0)
+
     def test_devoid_card_without_colors_line(self):
         """Abstruse Interference: {2}{U} with devoid, no stated colors → colorless."""
         text = (

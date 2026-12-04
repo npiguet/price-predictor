@@ -66,12 +66,39 @@ class StatedColorsTest {
 
     @Test
     void aColoredCostStatedColorlessIsSpelledColorless() {
-        MultiCard ghostfire = cards.convert(
-                "Name:Test Ghostfire",
+        MultiCard spell = cards.convert(
+                "Name:Test Spell",
                 "ManaCost:2 R",
                 "Colors:colorless",
                 "Types:Instant");
-        assertEquals("colorless", ghostfire.faces().get(0).colors());
+        assertEquals("colorless", spell.faces().get(0).colors());
+    }
+
+    @Test
+    void aCharacteristicDefiningColorlessOverridesTheCost() {
+        // Ghostfire: {2}{R}, "CARDNAME is colorless." (SetColor$ Colorless).
+        assertEquals("colorless", cards.face("g/ghostfire.txt").colors());
+    }
+
+    @Test
+    void aCharacteristicDefiningAllColorsOverridesAGenericCost() {
+        // Transguild Courier: {4}, "CARDNAME is all colors." (SetColor$ All).
+        MultiCard courier = cards.convertFromFile("t/transguild_courier.txt");
+        assertEquals("white blue black red green", courier.faces().get(0).colors());
+        assertEquals("colors: white blue black red green", headerOf(courier).get(2));
+    }
+
+    @Test
+    void aBackFaceWithNoCostTakesItsCharacteristicDefiningColors() {
+        MultiCard alara = cards.convertFromFile("i/invasion_of_alara_awaken_the_maelstrom.txt");
+        assertNull(alara.faces().get(0).colors());
+        assertEquals("white blue black red green", alara.faces().get(1).colors());
+    }
+
+    @Test
+    void aChosenColorIsNoStatedColor() {
+        // Clara Oswald: SetColor$ ChosenColor, a color only a commander has.
+        assertNull(cards.face("c/clara_oswald.txt").colors());
     }
 
     @Test
