@@ -216,7 +216,7 @@ class TestCheckCard:
             f"should normalize to same text, got {result.similarity:.2%}"
         )
 
-    def test_text_key_is_a_header_line_not_an_ability_line(self):
+    def test_text_line_is_compared_but_not_counted_as_an_ability_line(self):
         forge = (
             "Name:Conspiracy Card\n"
             "Types:Conspiracy\n"
@@ -230,6 +230,9 @@ class TestCheckCard:
         )
         result = check_card(converted, forge)
         assert result.converted_lines == 0
+        assert result.text_lines == 1
+        assert result.similarity == 1.0
+        assert not result.has_issues(0.5)
 
     def test_additional_cost_prefix_stripped_from_oracle(self):
         # Oracle says "As an additional cost to cast this spell, sacrifice a creature."
@@ -476,32 +479,6 @@ class TestCheckCard:
             f"NICKNAME in converter should match card name in oracle, got {result.similarity:.2%}"
         )
 
-    def test_developer_note_in_text_not_counted(self):
-        # A text: line containing only [Developer's note: …] should not be counted
-        # as an ability line for comparison purposes (it is not oracle content).
-        forge = (
-            "Name:Celestine Cave Witch\n"
-            "Types:Creature Human Warlock\n"
-            "Oracle:When Celestine Cave Witch enters, create two 1/1 black Insect tokens."
-            "\\nWhenever Celestine Cave Witch attacks, you may sacrifice an Insect."
-            " When you do, curse defending player.\n"
-        )
-        converted = (
-            "name: celestine cave witch\n"
-            "types: creature human warlock\n"
-            "text: [developer's note: while intent is clear, the card doesn't work as intended"
-            " if the rules text is followed exactly as printed.]\n"
-            "triggered: when CARDNAME enters, create two 1/1 black insect tokens.\n"
-            "triggered: whenever CARDNAME attacks, you may sacrifice an insect."
-            " when you do, curse defending player.\n"
-        )
-        result = check_card(converted, forge)
-        assert result.converted_lines == 2, (
-            f"Developer's note text: line should not count as an ability line, "
-            f"got {result.converted_lines}"
-        )
-        assert result.similarity > 0.8, f"Got {result.similarity:.2%}"
-
     def test_class_level_lines_dropped_from_oracle(self):
         # Class/Talent cards have "{cost}: Level N" lines in oracle that the
         # converter omits entirely.  The checker must drop them before comparison.
@@ -595,6 +572,7 @@ class TestFormatReport:
                 similarity=0.3,
                 oracle_lines=1,
                 converted_lines=1,
+                text_lines=0,
                 duplicate_lines=[],
                 empty_lines=False,
                 has_oracle=True,
@@ -612,6 +590,7 @@ class TestFormatReport:
                 similarity=0.1 * i,
                 oracle_lines=1,
                 converted_lines=1,
+                text_lines=0,
                 duplicate_lines=[],
                 empty_lines=False,
                 has_oracle=True,

@@ -16,6 +16,9 @@ _HEADER_KEYS = frozenset({
     "name", "mana cost", "types", "power toughness",
     "loyalty", "defense", "colors", "layout", "text",
 })
+# The text line is a header line, but it carries card text that no ability carries
+# (casting restrictions, conspiracy effects), so its content is compared with Oracle.
+_TEXT_KEY = "text"
 
 _REMINDER_TEXT = re.compile(r"\s*\([^)]*\)")
 _WHITESPACE = re.compile(r"\s+")
@@ -111,6 +114,7 @@ class CardCheckResult:
     similarity: float
     oracle_lines: int
     converted_lines: int
+    text_lines: int
     duplicate_lines: list[str]
     empty_lines: bool
     has_oracle: bool
@@ -127,8 +131,13 @@ class CardCheckResult:
             self.similarity < threshold
             or (bool(self.duplicate_lines) and self.similarity < 1.0)
             or self.empty_lines
-            or (self.has_oracle and self.converted_lines == 0)
+            or self.nothing_compared
         )
+
+    @property
+    def nothing_compared(self) -> bool:
+        """True when the card has Oracle text but neither an ability line nor a text line."""
+        return self.has_oracle and self.converted_lines == 0 and self.text_lines == 0
 
 
 def _is_keyword_token(token: str) -> bool:
@@ -322,13 +331,26 @@ def _extract_oracle(forge_text: str) -> tuple[str | None, str | None]:
     return card_name, oracle
 
 
-def _extract_converted_ability_text(converted_text: str) -> tuple[list[str], list[str]]:
-    """Extract ability description lines from a converted output file.
+@dataclass(frozen=True)
+class _ComparedText:
+    """The first face's lines that are compared with Oracle text."""
 
-    Returns (ability_lines, duplicate_lines).
+    ability_lines: list[str]
+    text_lines: list[str]
+    duplicates: list[str]
+
+    @property
+    def all_lines(self) -> list[str]:
+        return [*self.ability_lines, *self.text_lines]
+
+
+def _extract_compared_text(converted_text: str) -> _ComparedText:
+    """Extract the ability lines and text lines of a converted card's first face.
+
     Only processes the first face (stops at first ALTERNATE line).
     """
-    lines: list[str] = []
+    ability_lines: list[str] = []
+    text_lines: list[str] = []
     seen: set[str] = set()
     duplicates: list[str] = []
 
@@ -346,7 +368,7 @@ def _extract_converted_ability_text(converted_text: str) -> tuple[list[str], lis
         key = raw_line[:colon].strip()
         # Strip action number suffix like "spell[1]" -> "spell"
         base_key = re.sub(r"\[\d+\]$", "", key)
-        if base_key in _HEADER_KEYS:
+        if base_key in _HEADER_KEYS and base_key != _TEXT_KEY:
             continue
 
         value = raw_line[colon + 1:].strip()
@@ -356,16 +378,16 @@ def _extract_converted_ability_text(converted_text: str) -> tuple[list[str], lis
             cost_stripped = re.sub(r"^(\{[^}]+\})+:\s*", "", value)
             if cost_stripped:
                 value = cost_stripped
-        lines.append(value)
+        (text_lines if base_key == _TEXT_KEY else ability_lines).append(value)
         if value in seen:
             duplicates.append(value)
         seen.add(value)
 
-    return lines, duplicates
+    return _ComparedText(ability_lines, text_lines, duplicates)
 
 
 def _word_bag_jaccard(
-    oracle: str, ability_lines: list[str], card_name: str | None,
+    oracle: str, converted_lines: list[str], card_name: str | None,
 ) -> float:
     """Multiset Jaccard similarity over normalized oracle vs converted lines."""
     oracle_words: Counter[str] = Counter()
@@ -373,7 +395,7 @@ def _word_bag_jaccard(
         oracle_words.update(_normalize(ln, card_name).split())
 
     converted_words: Counter[str] = Counter()
-    for ln in ability_lines:
+    for ln in converted_lines:
         converted_words.update(_normalize(ln, card_name).split())
 
     intersection = sum((oracle_words & converted_words).values())
@@ -392,29 +414,31 @@ def _display_name_from_converted(converted_text: str, fallback: str | None) -> s
 def check_card(converted_text: str, forge_text: ForgeCardScript) -> CardCheckResult:
     """Check a single converted card against its Forge source."""
     card_name, oracle = _extract_oracle(forge_text)
-    ability_lines, duplicates = _extract_converted_ability_text(converted_text)
+    compared = _extract_compared_text(converted_text)
+    compared_lines = compared.all_lines
 
     display_name = _display_name_from_converted(converted_text, card_name)
     has_oracle = oracle is not None and oracle.strip() != ""
-    empty_lines = any(not ln.strip() for ln in ability_lines)
+    empty_lines = any(not ln.strip() for ln in compared_lines)
 
     # Word-bag (multiset) Jaccard similarity is order-independent, robust to
     # different line groupings between oracle and converter, and degenerates
     # to 1.0 when there's nothing to compare on either side.
     if not has_oracle:
         similarity = 1.0
-    elif not ability_lines:
+    elif not compared_lines:
         similarity = 0.0
     else:
-        similarity = _word_bag_jaccard(oracle, ability_lines, card_name)
+        similarity = _word_bag_jaccard(oracle, compared_lines, card_name)
 
     return CardCheckResult(
         filename="",
         card_name=display_name,
         similarity=similarity,
         oracle_lines=len(oracle.split("\n")) if oracle else 0,
-        converted_lines=len(ability_lines),
-        duplicate_lines=duplicates,
+        converted_lines=len(compared.ability_lines),
+        text_lines=len(compared.text_lines),
+        duplicate_lines=compared.duplicates,
         empty_lines=empty_lines,
         has_oracle=has_oracle,
     )
@@ -474,13 +498,13 @@ def format_report(results: list[CardCheckResult], *, limit: int = 0) -> str:
             flags.append(f"duplicates={len(r.duplicate_lines)}")
         if r.empty_lines:
             flags.append("has_empty_lines")
-        if r.has_oracle and r.converted_lines == 0:
+        if r.nothing_compared:
             flags.append("no_ability_lines")
 
         flag_str = f"  [{', '.join(flags)}]" if flags else ""
         lines.append(
             f"{r.similarity:.2%}  {r.card_name:<40s}  "
-            f"oracle={r.oracle_lines} converted={r.converted_lines}"
+            f"oracle={r.oracle_lines} converted={r.converted_lines} text={r.text_lines}"
             f"{flag_str}  ({r.filename})"
         )
 
