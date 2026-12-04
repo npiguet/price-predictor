@@ -72,6 +72,9 @@ _Avoid_: held-out split, held-out set, test set, val set
 The checkpoint whose weights a new training run starts from, with a fresh optimizer and its epochs counted from zero. Resuming a run instead continues that same run from its own last checkpoint.
 _Avoid_: bootstrap, warm start, seed checkpoint
 
+**Head**:
+An output layer that a model puts on top of what it computes in common; each of its outputs is one prediction, and one head can have several.
+
 **Model version**:
 The name a trained model is saved and reported under: the timestamp of its training run.
 _Avoid_: model id, checkpoint name

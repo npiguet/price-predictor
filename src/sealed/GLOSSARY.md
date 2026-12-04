@@ -134,6 +134,10 @@ _Avoid_: BERT, text encoder
 The card encoder the sealed package trains for itself, by predicting each card's winnability labels and the tokens masked out of its converted card text. It pools a card's tokens by attention, alone or beside an element-wise maximum.
 _Avoid_: sealed BERT, winnability encoder, card encoder (when this one is meant)
 
+**Label head**:
+A head of the sealed encoder whose outputs predict winnability labels: one head for each of the four scalar labels, and one with five outputs for the color lifts.
+_Avoid_: regression head, head (for a single label)
+
 **Card embedding**:
 What the deck scorer and the deck picker read a card as: the card encoder's pooled card vector for the card without its name line, followed by the card's deterministic features.
 _Avoid_: card vector, embedding (unqualified), npz, embedding cache (that is the effects package's ability embeddings)
