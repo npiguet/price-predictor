@@ -67,7 +67,7 @@ Expected behavior:
 
 - Loads the training scorer and (if configured) the auditor scorer. Both
   frozen, `.eval()`, on GPU.
-- Loads the entire pools file; reserves the first 20% (`--val-fraction
+- Loads the entire pools file; reserves the first 20% (`--validation-fraction
   0.2`) as the validation slice.
 - Builds a fresh picker (defaults: `d_model=embedding_dim`, `n_layers=4`,
   `n_heads=8`).

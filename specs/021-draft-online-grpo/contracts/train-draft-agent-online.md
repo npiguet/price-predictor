@@ -61,7 +61,7 @@ the learner label when the independent draw produces none
 
 **Not offered** (spec FR-006 / Out of Scope): `--value-weight`, `--gae-lambda`,
 `--kl-coef`, `--entropy-coef` and any **loss-coefficient** schedule,
-`--val-fraction`, `--epochs`, `--resume`, `--pick-mode` (fixed per category —
+`--validation-fraction`, `--epochs`, `--resume`, `--pick-mode` (fixed per category —
 the learner samples at its `--agent-temp`, every other label plays argmax unless
 the map names it; research D5),
 `--num-workers` (one resident worker suffices).

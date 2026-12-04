@@ -164,7 +164,7 @@ has the 24-column header + sorted data rows.
 
 - [X] T032 [US2] Extend `_run_preflight` in `src/sealed/application/train_encoder.py` to read the vocab and assert `[MASK]` is present; raise `_PreFlightError` with exit code 2 and a message naming `python -m sealed build-vocab` if absent (FR-023a). Depends on T001 (foundational).
 
-- [X] T033 [US2] Update `_log` per-epoch line format in `src/sealed/application/train_encoder.py` to include the `(reg=…, mlm=…)` breakdown alongside the full `train_loss` and `val_loss` numbers used for best-checkpoint selection. Depends on T029, T030.
+- [X] T033 [US2] Update `_log` per-epoch line format in `src/sealed/application/train_encoder.py` to include the `(reg=…, mlm=…)` breakdown alongside the full `training_loss` and `validation_loss` numbers used for best-checkpoint selection. Depends on T029, T030.
 
 - [X] T034 [P] [US2] Add `--mlm-weight` (type=float, default 0.1) and `--mlm-mask-prob` (type=float, default 0.15) flags to `_build_train_encoder_parser` in `src/sealed/infrastructure/cli.py`; thread both through `run_train_encoder` into the `TrainEncoderConfig` constructor. Depends on T031.
 

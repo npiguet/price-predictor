@@ -23,16 +23,16 @@ over-confidence problem.
 
 The runs analyzed below are a depth sweep over `--n-layers ∈ {2, 3, 4, 5, 6}` on the
 combined corpus (`match-outcomes-all.txt`, ~20,373 matches). All runs share
-`--lr 1e-5`, default 80/20 train/val split, default optimizer (Adam, no weight decay),
+`--lr 1e-5`, default 80/20 training/validation split, default optimizer (Adam, no weight decay),
 no dropout, and no gradient clipping. Each run was manually interrupted via Ctrl+C
-once the val-loss curve had clearly turned the corner; epoch counts at interrupt were
+once the validation-loss curve had clearly turned the corner; epoch counts at interrupt were
 22, 25, 27, 31, and 42 for the 4-, 3-, 6-, 5-, and 2-layer runs respectively.
 
 ### How to read the metrics
 
-- `train_loss`, `val_loss` — pairwise binary cross-entropy on (winner, loser) pairs.
+- `training_loss`, `validation_loss` — pairwise binary cross-entropy on (winner, loser) pairs.
   Random guessing ≈ 0.693.
-- `train_acc`, `scorer_accuracy` — fraction of pairs where `score(winner) > score(loser)`.
+- `training_acc`, `scorer_accuracy` — fraction of pairs where `score(winner) > score(loser)`.
   Random ≈ 0.50.
 - `winner=X±Y / loser=X±Y` — mean and std of the model's raw output score on the
   validation set's winners and losers.
@@ -40,17 +40,17 @@ once the val-loss curve had clearly turned the corner; epoch counts at interrupt
 
 ## Headline numbers
 
-| n_layers | Peak scorer accuracy | Peak epoch | Min val_loss | Min-loss epoch | Train_acc at peak | Notes                                                         |
+| n_layers | Peak scorer accuracy | Peak epoch | Min validation_loss | Min-loss epoch | Train_acc at peak | Notes                                                         |
 |----------|--------------|------------|--------------|----------------|-------------------|---------------------------------------------------------------|
 | 2        | 0.6970       | 15         | 0.5788       | 14             | 0.7431            | min-loss epoch within 1 of peak-acc epoch — clean convergence |
-| 3        | 0.6875       | 16         | 0.5824       | 7              | 0.7724            | val_loss had already turned up before peak scorer accuracy            |
+| 3        | 0.6875       | 16         | 0.5824       | 7              | 0.7724            | validation_loss had already turned up before peak scorer accuracy            |
 | 4        | 0.6910       | 12         | 0.5779       | 7              | 0.7515            | similar shape to 3-layer                                      |
-| **5**    | **0.7017**   | **12**     | **0.5753**   | **6**          | **0.7591**        | best peak scorer accuracy and best min val_loss in the sweep          |
-| 6        | 0.6963       | 12         | 0.5795       | 4              | 0.7591            | nearly tied with 5-layer; min val_loss reached fastest        |
+| **5**    | **0.7017**   | **12**     | **0.5753**   | **6**          | **0.7591**        | best peak scorer accuracy and best min validation_loss in the sweep          |
+| 6        | 0.6963       | 12         | 0.5795       | 4              | 0.7591            | nearly tied with 5-layer; min validation_loss reached fastest        |
 
 The five depths cluster within 1.4 percentage points of scorer accuracy (0.6875 → 0.7017),
 which is well inside the run-to-run noise floor of small validation samples. **5
-layers nominally wins** on both peak scorer accuracy (0.7017) and best min val_loss (0.5753),
+layers nominally wins** on both peak scorer accuracy (0.7017) and best min validation_loss (0.5753),
 but the sweep does not separate the architectures by a meaningful margin.
 
 ## What happened in every run
@@ -61,30 +61,30 @@ The shape is the same across all five depths:
    by epoch 4. The full ~20K-match dataset has plenty of signal that the model picks
    up immediately.
 2. **Peak scorer accuracy by epoch ~12–16, then plateau or decline.** After the peak, scorer accuracy
-   wanders within a 2–4 pp band while train_acc keeps rising.
+   wanders within a 2–4 pp band while training_acc keeps rising.
 3. **Train loss collapses.** From 0.69 (random) down to 0.10–0.27 by the time each
    run was interrupted. Train_acc reaches 0.85–0.97 in the same window.
 4. **Val loss bottoms out very early — usually epochs 4–7 — and then rises
    monotonically.** This is the cleaner signal that overfitting has begun. By
-   interrupt, val_loss is 1.4–1.9× its minimum.
+   interrupt, validation_loss is 1.4–1.9× its minimum.
 5. **Score magnitudes explode.** The std of raw scores grows from ~0.5 → ~5 over 30
    epochs while the winner-vs-loser score *gap* stays around 0.5–2.0. The scoring
    head is using its full unbounded range without anything regularizing it.
 
-The fact that **min val_loss precedes peak scorer accuracy by several epochs** in every run is
+The fact that **min validation_loss precedes peak scorer accuracy by several epochs** in every run is
 worth noting — the model becomes more confident on the training set in ways that
 sometimes flip a few borderline validation pairs the right way (raising scorer accuracy) while
-making the average validation log-likelihood worse (raising val_loss). The val_loss
+making the average validation log-likelihood worse (raising validation_loss). The validation_loss
 minimum is the more conservative early-stop signal.
 
 ## Best model
 
 **5 layers** is the nominal pick: highest peak scorer accuracy (0.7017 at epoch 12) and lowest
-min val_loss (0.5753 at epoch 6). But the gap to the runners-up (2-layer at 0.6970,
+min validation_loss (0.5753 at epoch 6). But the gap to the runners-up (2-layer at 0.6970,
 6-layer at 0.6963) is only ~0.5 pp on scorer accuracy — squarely within sample noise on a
 ~4K-example validation set.
 
-If you only need *a* checkpoint to deploy as gen2, take the 5-layer best-by-val-acc
+If you only need *a* checkpoint to deploy as gen2, take the 5-layer best-by-scorer-accuracy
 checkpoint (saved automatically by the trainer at epoch 12). If you want a more
 defensible architecture pick, run a same-pool head-to-head evaluation (see
 recommendations below) — the scorer accuracy numbers alone do not justify a strong preference.
@@ -122,8 +122,8 @@ In rough order of expected impact:
 2. **Switch to AdamW with `weight_decay` in the 1e-4 to 1e-2 range.** Penalizes large
    weights, which keeps the score magnitudes from exploding and biases the model
    toward smoother decision functions.
-3. **Use `val_loss` (not `scorer_accuracy`) as the early-stopping signal**, with patience
-   ~5 epochs. In every run here, `val_loss` bottomed out 5–10 epochs before `scorer_accuracy`
+3. **Use `validation_loss` (not `scorer_accuracy`) as the early-stopping signal**, with patience
+   ~5 epochs. In every run here, `validation_loss` bottomed out 5–10 epochs before `scorer_accuracy`
    peaked, and the trainer's "best by scorer accuracy" checkpoint policy lets the model train
    well past its loss-optimal point.
 4. **Add `clip_grad_norm_(1.0)`** to suppress the sporadic gradient spikes
@@ -134,19 +134,19 @@ In rough order of expected impact:
    architecture quality.
 6. **For final architecture selection, supplement scorer accuracy with same-pool head-to-head
    evaluation** (`python -m sealed evaluate-scorer --set <SET>` against a fixed pool
-   set for each candidate). The pairwise val metric does not directly measure
+   set for each candidate). The pairwise validation metric does not directly measure
    deck-building strength against Forge-AI.
 
 ## Bottom line
 
 With the full ~20K-match dataset, every architecture lands in a tight 0.687–0.702
 scorer accuracy band — a clear improvement on prior incomplete data, and good enough that the
-5-layer best-by-val-acc checkpoint (epoch 12) is a defensible candidate for gen2.
+5-layer best-by-scorer-accuracy checkpoint (epoch 12) is a defensible candidate for gen2.
 
-The dominant signal across the sweep is overfitting: train_acc climbs past 0.75 while
-val_loss starts rising by epoch 7, and architecture choice barely moves the needle
+The dominant signal across the sweep is overfitting: training_acc climbs past 0.75 while
+validation_loss starts rising by epoch 7, and architecture choice barely moves the needle
 inside that overfit ceiling. The next iteration's biggest win will come from
-regularization (dropout + weight decay + val_loss-based early stopping), not from
+regularization (dropout + weight decay + validation_loss-based early stopping), not from
 further depth tuning.
 
 # Dropout sweep
@@ -161,7 +161,7 @@ interaction.
 
 6-layer at varying dropout:
 
-| n_layers | dropout | Peak scorer accuracy | Peak epoch | train_acc at e50 |
+| n_layers | dropout | Peak scorer accuracy | Peak epoch | training_acc at e50 |
 |----------|---------|--------------|------------|------------------|
 | 6        | 0.1     | 0.6963       | 12         | 0.969            |
 | 6        | **0.2** | **0.7015**   | 14         | 0.941            |
@@ -180,13 +180,13 @@ above):
 
 1. **Textbook inverted-U on dropout strength.** Scorer accuracy peaks at dropout=0.2 and
    falls off monotonically on both sides. The full spread across all four dropout
-   values is only 5.2 pp (0.6963 → 0.7015), barely above seed noise on a ~4K val set.
+   values is only 5.2 pp (0.6963 → 0.7015), barely above seed noise on a ~4K validation set.
 2. **Peak epoch shifts later as dropout increases** (12 → 14 → 20 → 19 across the
    four settings). This is the canonical regularization signature: stronger
    regularization slows convergence and pushes the optimum later.
-3. **train_acc at epoch 50 drops monotonically and predictably** — roughly 3–5 pp
+3. **training_acc at epoch 50 drops monotonically and predictably** — roughly 3–5 pp
    lost per +0.1 of dropout. By dropout=0.4 the model can no longer reach even 0.85
-   train_acc at epoch 50, confirming the regularization is genuinely engaging (not a
+   training_acc at epoch 50, confirming the regularization is genuinely engaging (not a
    wiring bug) and that 0.4 is into mild-underfit territory.
 4. **Dropout helps deeper models more.** 6-layer was overfitting harder than 5-layer
    in the no-dropout baseline (5-layer was already in its sweet spot). Dropout 0.2
@@ -219,7 +219,7 @@ What dropout does buy, despite the flat scorer accuracy:
   highly because the scorer was over-confident on OOD inputs. Dropout's payoff for
   this issue is invisible to scorer accuracy (which is measured in-distribution) but should
   show up in `evaluate-scorer` head-to-head matches against forge-best.
-- **More useful epochs.** The val_loss minimum shifts from epoch 4–7 (no dropout) to
+- **More useful epochs.** The validation_loss minimum shifts from epoch 4–7 (no dropout) to
   epoch 14 (dropout 0.2) — roughly 2× more training is "useful" before overfit
   takes over.
 
@@ -288,7 +288,7 @@ actually use.
 Three runs at 6-layer, dropout 0.2, on `match-outcomes.txt` (~27K matches at run
 time):
 
-| Run                                 | Peak scorer accuracy | Peak epoch | Epoch-1 train_acc |
+| Run                                 | Peak scorer accuracy | Peak epoch | Epoch-1 training_acc |
 |---|---|---|---|
 | Multi-pool + deck-stats (×1)        | 0.6952       | 14         | 0.6049            |
 | Multi-pool + deck-stats (×50)       | 0.6956       | 13         | 0.6352            |
@@ -324,7 +324,7 @@ just a magnitude problem.
 ## Why the scaling didn't help either
 
 At ×50, the deck stats are no longer magnitude-starved. The diagnostic was visible
-in the training logs: epoch-1 train_acc jumped from 0.605 → 0.635 (a real +3pp
+in the training logs: epoch-1 training_acc jumped from 0.605 → 0.635 (a real +3pp
 effect), confirming the model was now actively using the deck stats. At ×200, MLP
 gradient norms grew to 10–15 (vs ~3–5 in the unscaled run), and SAB-stack gradient
 norms shrank — the MLP was clearly being forced to attend to the loud deck-stats
@@ -345,7 +345,7 @@ explicit channels). With enough training epochs, gradient descent has the SAB st
 hand-coded into the deck-stats vector.
 
 Adding the deck stats as a separate input gave the model a faster path to the same
-information (visible in the +3pp epoch-1 train_acc bump), but didn't add any new
+information (visible in the +3pp epoch-1 training_acc bump), but didn't add any new
 generalizable signal that the slower path couldn't eventually figure out by itself.
 Same with multi-view pooling: max and mean of the LayerNorm'd SAB output are
 heavily correlated with what PMA can already produce, since PMA can mimic any

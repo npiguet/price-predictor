@@ -98,8 +98,8 @@ by epoch 33 when patience fired. The trajectory is informative:
 - Climbed monotonically over 13 epochs to peak at 0.6956 — Phase B did
   real work, encoder genuinely contributed, but only got *near* the
   baseline that converged Phase A reaches in 1 epoch.
-- After epoch 13, classic overfitting: train_loss 0.61 → 0.30 (cut in
-  half), val_loss 0.61 → 0.80 (31% up), gap between training and scorer accuracy 0pp →
+- After epoch 13, classic overfitting: training_loss 0.61 → 0.30 (cut in
+  half), validation_loss 0.61 → 0.80 (31% up), gap between training and scorer accuracy 0pp →
   18pp.
 - Drift hit 1.0 at epoch 31 — exactly the spec's "lower
   `--embedding-lr` and restart" alarm threshold. Scorer accuracy dropped from

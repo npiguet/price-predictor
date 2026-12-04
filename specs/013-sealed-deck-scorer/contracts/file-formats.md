@@ -56,7 +56,7 @@ Saved by training, loaded by evaluation and resumed training.
     'model_state_dict': model.state_dict(),     # includes feat_mean, feat_std buffers
     'optimizer_state_dict': optimizer.state_dict(),
     'epoch': int,
-    'best_val_loss': float,
+    'best_validation_loss': float,
     'config': {
         'd_model': 544,
         'n_layers': int,

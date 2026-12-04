@@ -64,7 +64,7 @@ Two gen3 scorers were trained side-by-side on different encoder widths
 (128-d trunk and 256-d trunk). Both use the same recipe — `--epochs 200
 --patience 20`, batch size 64, AdamW with per-parameter-group max-norm 1.0
 grad clipping, 6 SAB layers, dropout 0.2, `--lr 1e-5`, on the same
-`match-outcomes-all.txt` corpus (41,359 matches → 33,087 train + 8,272 val,
+`match-outcomes-all.txt` corpus (41,359 matches → 33,087 training + 8,272 validation,
 27,119 unique cards). The scorer input dim is
 `encoder_trunk + 32 deterministic features`, giving `d_model = 288` for
 the 256-d run and `d_model = 160` for the 128-d run. **Both checkpoints
@@ -73,7 +73,7 @@ generation — having two scorers with different per-card priors is a
 feature for self-play, not a wart, since the match corpus benefits from
 deck diversity beyond what a single "best" scorer would produce.
 
-| Encoder | d_model | Peak scorer accuracy | Peak epoch | Min val_loss | Min-loss epoch | Stopped at | Wall time |
+| Encoder | d_model | Peak scorer accuracy | Peak epoch | Min validation_loss | Min-loss epoch | Stopped at | Wall time |
 |---------|---------|--------------|------------|--------------|----------------|------------|-----------|
 | 128-d   | 160     | 0.7170       | 23         | 0.5454       | 25             | e43        | ~21 min   |
 | 256-d   | 288     | 0.7337       | 16         | 0.5304       | 14             | e36        | ~20 min   |
@@ -126,10 +126,10 @@ total improvement, and that slice at least is clean. The remaining +1.55 pp
 (gen2 best → gen3 128-d) sits in the three-way confound and would need a
 gen2-recipe rerun on the 41K corpus to disentangle.
 
-### Min val_loss and peak scorer accuracy nearly coincide
+### Min validation_loss and peak scorer accuracy nearly coincide
 
-In every gen2 run, min val_loss preceded peak scorer accuracy by 5–10 epochs, and
-gen2 explicitly recommended switching the early-stop criterion to val_loss
+In every gen2 run, min validation_loss preceded peak scorer accuracy by 5–10 epochs, and
+gen2 explicitly recommended switching the early-stop criterion to validation_loss
 because scorer accuracy kept climbing past the loss-optimal point. In gen3, the two
 metrics travel together — 2 epochs apart in either direction (256-d:
 loss-min e14, acc-peak e16; 128-d: acc-peak e23, loss-min e25).

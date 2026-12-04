@@ -46,7 +46,7 @@ echoed at startup (FR-013). Home: `draft/application/train_draft_agent_online.py
 
 **Absent by design** (spec FR-006, Out of Scope): `--value-weight`,
 `--gae-lambda`, `--kl-coef`, `--entropy-coef`, any **loss-coefficient** decay knob,
-`--val-fraction`, `--epochs`, `--resume`, `--pick-mode` (derived per label from
+`--validation-fraction`, `--epochs`, `--resume`, `--pick-mode` (derived per label from
 `--agent-temp`: `sample` at `T` when named, `argmax` when omitted; the learner is
 always named — research D5), and `-T` / `--rollout-temperature` (replaced by
 `--agent-temp`).

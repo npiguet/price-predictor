@@ -2,21 +2,21 @@
 
 *Runs: 2026-05-11. Dataset: `output/sealed/cards-played.txt` (the cleaned
 974,028-game corpus → 27,983 cards after dropping the 2 with no converted
-`.txt`; 22,387 train / 5,596 val, card-disjoint). Spec 016 multi-head + MLM
-encoder; metric of interest is the per-head **`val corr`** = Pearson r
+`.txt`; 22,387 training / 5,596 validation, card-disjoint). Spec 016 multi-head + MLM
+encoder; metric of interest is the per-head **`validation corr`** = Pearson r
 between predicted and (shrunk) target labels on the held-out cards.*
 
 ## TL;DR
 
 - The encoder is **card-text-saturated**. Depth past ~4 layers (~2 under
   attn pool), more attention heads / pool queries, and `--mlm-weight`
-  changes don't move `val corr`. Best main-head correlations land at
+  changes don't move `validation corr`. Best main-head correlations land at
   ~0.58 (`score_play`), ~0.65 (`played_rate`), ~0.61 (`cast_lift`),
   ~0.45 (`color_lift_*`).
 - **Drop the max-pool** (`--pool-mode attn`): same endpoint as the dual
   attention‖max pool but *faster to converge* (~1.5× fewer epochs to the
-  same `val_loss`), fewer params, and the pooled/shipped embedding halves.
-- **`d_model = 128` is essentially free on `val corr`; `d_model = 64` is
+  same `validation_loss`), fewer params, and the pooled/shipped embedding halves.
+- **`d_model = 128` is essentially free on `validation corr`; `d_model = 64` is
   not** — 64d collapses the colour heads and tanks MLM. 128 is the floor.
 - **`n_heads = n_pool_queries = 2` is as good as 4** — the 256d · 2h/2q ·
   attn run is marginally the best on the entire board.
@@ -30,8 +30,8 @@ between predicted and (shrunk) target labels on the held-out cards.*
   `encode-cards` (free at inference) so keep it high; `pooled_dim`
   determines the scorer's input width (and, when downstream code reads it
   from the encoder config, the scorer's own `d_model`), so shrink it as
-  far as `val corr` allows — 128 here. For the conservative
-  best-`val corr` pick, **run N (`6L · 2h/2q · 256d · attn`)** instead.
+  far as `validation corr` allows — 128 here. For the conservative
+  best-`validation corr` pick, **run N (`6L · 2h/2q · 256d · attn`)** instead.
 - Cheap diagnostics worth running before any bigger change: an
   effective-rank / PCA probe of the learned card embeddings (are the
   pooled dims even being used?) and a temporary MLP-head probe (is the
@@ -47,7 +47,7 @@ halves, recomputes the nine per-card shrunk labels on each half
 independently (same aggregation, same `--shrinkage-k 20`), and reports the
 Pearson r between half A's and half B's labels (`r_half`) plus the
 Spearman–Brown projection `2r/(1+r)` to the full game count (`r_full`).
-`r_full` is the ceiling the model's `val corr` should be read against — a
+`r_full` is the ceiling the model's `validation corr` should be read against — a
 predictor cannot be more correlated with the labels than the labels are
 with themselves.
 
@@ -72,7 +72,7 @@ Reading it:
 - The signed heads (`score_*`, `cast_lift`) cap around ~0.78–0.79 — model
   at ~0.58–0.61, so meaningful but smaller headroom.
 - The `color_lift_*` heads have *genuinely lower ceilings* (~0.60–0.67) —
-  the per-colour slices are sparse and noisy, so a lower model `val corr`
+  the per-colour slices are sparse and noisy, so a lower model `validation corr`
   there (~0.45) is partly "the label itself is fuzzy," not just "the model
   is weak." Even so there's headroom relative to *their* ceiling.
 - `cast_lift` has fewer cards (25,108 vs ~27,955): ~2,800 cards were always
@@ -87,7 +87,7 @@ is a mixture over every sealed environment it appeared in, and a card's
 playability genuinely differs by set — the encoder sees only set-agnostic
 card text (no set code, no printing side-channel). Forge-AI quirks ("the AI
 never casts card X") are also reliable but not in the card text. So the gap
-between the model's `val corr` and `r_full` is *ambiguous*: part is "the
+between the model's `validation corr` and `r_full` is *ambiguous*: part is "the
 encoder hasn't extracted it," part is "it isn't in the card text." The
 sweep below strongly suggests the first part is small.
 
@@ -98,7 +98,7 @@ default), 100-epoch cap, AdamW `lr=1e-4`, 5%-warmup-then-constant, best
 checkpoint by full validation loss `reg + mlm_weight·mlm`, `--pool-mode
 dual` (attention ‖ max-pool) unless noted. Best-epoch validation numbers:
 
-| run | layers | heads | pool-q | d_model | mlm_w | pool | best ep | val_loss | val reg | MLM ppl / acc | score_play | score_draw | played_rate | cast_lift | color_lift W/U/B/R/G |
+| run | layers | heads | pool-q | d_model | mlm_w | pool | best ep | validation_loss | validation reg | MLM ppl / acc | score_play | score_draw | played_rate | cast_lift | color_lift W/U/B/R/G |
 |-----|-------:|------:|-------:|--------:|------:|------|--------:|---------:|--------:|---------------|-----------:|-----------:|------------:|----------:|----------------------|
 | **A** | 6 | 4 | 4 | 256 | 0.1 | dual | 100 | 0.0685 | 0.0193 | 1.6 / 85.5% | **+0.58** | +0.56 | **+0.65** | **+0.61** | .40/.52/.46/.49/.46 |
 | B | 4 | 4 | 4 | 256 | 0.1 | dual | 99 | 0.0721 | 0.0191 | 1.7 / 84.2% | +0.57 | +0.56 | +0.64 | +0.60 | .40/.52/.44/.48/.45 |
@@ -117,24 +117,24 @@ dual` (attention ‖ max-pool) unless noted. Best-epoch validation numbers:
 | O | 6 | **2** | **2** | **128** | 0.1 | attn | 100 | 0.0839 | 0.0190 | 1.9 / 81.2% | +0.56 | +0.56 | +0.63 | +0.58 | .39/.51/.42/.47/.46 |
 | P | 6 | **2** | **2** | **64** | 0.1 | attn | 98 | 0.1492 | 0.0211 | 3.6 / 65.7% | +0.52 | +0.52 | +0.55 | +0.55 | .27/.38/.33/.34/.38 |
 
-`val_loss` is the quantity the best-checkpoint selector minimises, but it
-isn't comparable across `mlm_weight` (`val_loss = reg + mlm_weight·mlm`, and
+`validation_loss` is the quantity the best-checkpoint selector minimises, but it
+isn't comparable across `mlm_weight` (`validation_loss = reg + mlm_weight·mlm`, and
 the MLM term dominates): non-G runs sit at 0.065–0.164, run G at 0.034 —
 that lower number is purely the smaller MLM coefficient, not a better model.
-Compare `val reg` (or the per-head `val corr`) when ranking runs that differ
+Compare `validation reg` (or the per-head `validation corr`) when ranking runs that differ
 in `mlm_weight`.
 
 ### Depth (runs A–D, fixed 4 heads / 4 queries / mlm_weight 0.1)
 
 A clean, well-behaved curve with sharply diminishing returns:
 
-- `val_loss`: 0.097 (1L) → 0.080 (2L) → 0.072 (4L) → 0.069 (6L). 1→2 buys
+- `validation_loss`: 0.097 (1L) → 0.080 (2L) → 0.072 (4L) → 0.069 (6L). 1→2 buys
   0.017, 2→4 buys 0.008, 4→6 buys 0.004.
 - **Almost all of that is MLM**: ppl 2.1 → 1.8 → 1.7 → 1.6; acc 78% → 82% →
   84% → 85.5%. More layers ⇒ a better masked-token model.
-- `val reg` is essentially **flat** (0.0191–0.0207); 4L and 6L are within
+- `validation reg` is essentially **flat** (0.0191–0.0207); 4L and 6L are within
   noise of each other. Depth does ~nothing for the regression MSE.
-- `val corr` rises but **barely**: ~+0.03 on the main heads over the full
+- `validation corr` rises but **barely**: ~+0.03 on the main heads over the full
   1→6 range (`score_play` 0.55→0.58, `played_rate` 0.61→0.65), ~+0.01 per
   doubling; `color_lift_*` flat (~0.45). **4 layers reaches ≈ all of 6
   layers' correlation** (0.57/0.64 vs 0.58/0.65).
@@ -149,7 +149,7 @@ splits the (fixed-size) attention-pooled vector the same way. Both are
 *reallocations* of a fixed parameter budget, not capacity additions — and
 that's what the runs show:
 
-- **8 heads / 8 queries ≈ 4 heads / 4 queries** — `val corr` identical to
+- **8 heads / 8 queries ≈ 4 heads / 4 queries** — `validation corr` identical to
   ±0.01 on every head, MLM identical (ppl 1.6, acc ~85%).
 - **16 heads / 16 queries is *worse*** — `played_rate` 0.62 vs 0.65,
   `cast_lift` 0.60 vs 0.61, MLM acc 84.4% vs 85.5%, and it had to early-stop
@@ -169,13 +169,13 @@ encoder *trunk* gets the same random init (the heads are constructed after
 it), so this is a fairly clean A/B.
 
 **At the endpoint, indistinguishable** (run H vs A in the table): every
-`val corr` head within ±0.02, `val reg` identical (0.0194 vs 0.0193). The
+`validation corr` head within ±0.02, `validation reg` identical (0.0194 vs 0.0193). The
 max-pool branch buys nothing.
 
 **But it converges *faster* without max-pool** — H is ahead of A at every
 checkpoint:
 
-| epoch | A `val_loss` | H `val_loss` | A `score_play` / `played_rate` | H `score_play` / `played_rate` |
+| epoch | A `validation_loss` | H `validation_loss` | A `score_play` / `played_rate` | H `score_play` / `played_rate` |
 |------:|-------------:|-------------:|--------------------------------|--------------------------------|
 | 5  | 0.403 | **0.331** | +0.30 / +0.40 | **+0.49 / +0.44** |
 | 10 | 0.304 | **0.199** | +0.44 / +0.47 | **+0.51 / +0.50** |
@@ -184,15 +184,15 @@ checkpoint:
 | 64 | 0.080 | **0.073** | +0.57 / +0.64 | +0.56 / +0.63 |
 | 100| 0.069 | **0.065** | +0.58 / +0.65 | +0.57 / +0.63 |
 
-H reaches A's *final* `val_loss` (~0.069) around epoch ~64 — roughly 1.5×
+H reaches A's *final* `validation_loss` (~0.069) around epoch ~64 — roughly 1.5×
 fewer epochs to the same quality. Likely mechanism: max-pool over the token
 outputs is a noisy, redundant channel; early on the linear heads can
 partly "explain" the labels through it, so the gradient into the
 *attention* pool (the half doing the useful work) is diluted, and the
 heads spend early epochs learning to discount the max-pool noise. Strip it
 out and 100 % of the regression pressure goes into the attention pool. This
-isn't an MLM-init artifact (`val_loss` is mostly MLM and the two runs got
-different MLM-head inits) — `val reg` and `val corr`, which don't touch the
+isn't an MLM-init artifact (`validation_loss` is mostly MLM and the two runs got
+different MLM-head inits) — `validation reg` and `validation corr`, which don't touch the
 MLM head, show the same faster-convergence pattern. Caveat: one run each,
 so the "1.5×" is approximate; a second seed would pin it down. Verdict:
 `--pool-mode attn` is strictly better — same endpoint, faster, fewer params,
@@ -201,10 +201,10 @@ and the shipped/pooled embedding halves (`2·d_model → d_model`).
 ### Depth under attn pool (runs H, I, J, K — fixed 4h/4q, 256d, mlm 0.1)
 
 Re-running the depth ladder with `--pool-mode attn` for the same 1L → 6L
-range. The same diminishing-returns curve appears in `val_loss` — and the
-saturation point on `val corr` is **even earlier**:
+range. The same diminishing-returns curve appears in `validation_loss` — and the
+saturation point on `validation corr` is **even earlier**:
 
-| depth | val_reg | MLM ppl / acc | sp | sd | pr | cl | colour avg |
+| depth | validation_reg | MLM ppl / acc | sp | sd | pr | cl | colour avg |
 |------:|--------:|---------------|----|----|----|----|-----------:|
 | 6L (H) | 0.0194 | 1.6 / 86.6% | .57 | .57 | .63 | .60 | .48 |
 | 4L (I) | 0.0195 | 1.6 / 85.1% | .57 | .56 | .62 | .59 | .46 |
@@ -214,7 +214,7 @@ saturation point on `val corr` is **even earlier**:
 Under attn pooling **2L is essentially tied with 6L on the signed heads**
 (`score_play` .57=.57, `played_rate` .63=.63, `cast_lift` .60=.60); only
 the colour heads lose ~0.02 going from 6L → 2L. Compare to the dual
-ladder, where 2L → 6L bought a clear (if small) `val corr` lift on every
+ladder, where 2L → 6L bought a clear (if small) `validation corr` lift on every
 head. So removing max-pool concentrates the regression pressure into the
 attention pool *and* tightens the depth-saturation point. 1L still drops
 ~0.02 on `score_play` / `played_rate` — depth past 1 is needed, but 2 is
@@ -225,20 +225,20 @@ enough for the main heads.
 Shrinking `d_model` (with `ff_dim = 4·d_model` and `n_heads=n_pool_queries=4`
 holding):
 
-| d_model | val_reg | MLM ppl / acc | sp | sd | pr | cl | colour avg |
+| d_model | validation_reg | MLM ppl / acc | sp | sd | pr | cl | colour avg |
 |--------:|--------:|---------------|----|----|----|----|-----------:|
 | 256 (H) | 0.0194 | 1.6 / 86.6% | .57 | .57 | .63 | .60 | .48 |
 | 128 (L) | 0.0192 | 1.9 / 80.6% | .56 | .55 | .63 | .59 | .45 |
 |  64 (M) | 0.0213 | 4.2 / 62.8% | .52 | .52 | .56 | .55 | .32 |
 
-**128d is essentially free on `val corr`** — every signed head within
+**128d is essentially free on `validation corr`** — every signed head within
 ±0.01, colour avg down ~0.03 — even though MLM degrades clearly
 (ppl 1.6 → 1.9, acc 87 → 81 %). The capacity-sensitive auxiliary task
 loses, but the regression task barely notices. ("Representation analysis"
 below probes the 128d and 256d embeddings directly and confirms this.)
 
-**64d falls off a cliff.** `val corr` drops 0.04–0.07 on every signed head,
-the colour heads collapse (W: .42 → .22), `val reg` ticks up (0.0194 →
+**64d falls off a cliff.** `validation corr` drops 0.04–0.07 on every signed head,
+the colour heads collapse (W: .42 → .22), `validation reg` ticks up (0.0194 →
 0.0213) — genuine underfit — and MLM tanks (acc 87 → 63 %, ppl 1.6 → 4.2).
 So `d_model = 64` is below the "useful capacity floor" for this corpus;
 128 is the smallest size that retains the task signal.
@@ -254,7 +254,7 @@ Halving heads/queries at every d_model:
 | 64 | run M | run P | .52/.56/.55 vs .52/.55/.55 | .32 vs .34 |
 
 `2h/2q` is ±0.01 of `4h/4q` everywhere — at 256d it's marginally the
-*best* run on the entire board (run N, `val_loss` 0.0664, `score_play`
+*best* run on the entire board (run N, `validation_loss` 0.0664, `score_play`
 .58, `cast_lift` .61). So the earlier "4 heads / 4 pool queries is fine"
 verdict is really "could go *down* to 2/2 with no measurable loss" — even
 more parsimonious, fewer params. (At 64d the underfit isn't fixed; that
@@ -267,7 +267,7 @@ worse**, not better — the opposite of the "turn down MLM to concentrate
 picker-useful signal in the encoder" hypothesis:
 
 - `played_rate` 0.60 (down from 0.65), `score_play` 0.56 (down from 0.58),
-  `cast_lift` 0.58–0.59 (down from 0.61), `val reg` 0.0202 (up from 0.0193).
+  `cast_lift` 0.58–0.59 (down from 0.61), `validation reg` 0.0202 (up from 0.0193).
 - The gradient-norm probe confirms the mechanism: at `mlm_weight=0.1` the
   shared-encoder gradient is ~1:1 regression-vs-(weighted-)MLM
   (`raw_mlm ≈ 10× reg`, the 0.1 weight roughly cancelling that — the
@@ -275,8 +275,8 @@ picker-useful signal in the encoder" hypothesis:
   the ratio drops to ~0.3–0.6× — regression now dominates the trunk by
   ~2–3×.
 - And the low-`mlm_weight` run shows **mild overfitting**: best at epoch 95,
-  then `val_loss` bounces (0.0341 → 0.0352 → 0.0341 → 0.0349 → 0.0345) and
-  `val reg` creeps *up* (0.0202 → 0.0215 → …) while `train reg` keeps
+  then `validation_loss` bounces (0.0341 → 0.0352 → 0.0341 → 0.0349 → 0.0345) and
+  `validation reg` creeps *up* (0.0202 → 0.0215 → …) while `train reg` keeps
   dropping. The MLM term at 0.1 is acting as a useful regularizer on the
   shared trunk; turning it down lets the encoder chase the noisy, shrunk
   regression labels.
@@ -306,8 +306,8 @@ questions:
 We have an unusually clean way to look at this: the two final encoders —
 both `6L · 2 heads · 2 pool queries · --pool-mode attn`, trained to
 convergence (250-epoch cap, best checkpoint ~ep 170–190) — differ only in
-width: `d_model = 256` (256-wide embedding; `val_loss` 0.0600, MLM
-accuracy 87.8 %) vs `d_model = 128` (128-wide; `val_loss` 0.0717, MLM
+width: `d_model = 256` (256-wide embedding; `validation_loss` 0.0600, MLM
+accuracy 87.8 %) vs `d_model = 128` (128-wide; `validation_loss` 0.0717, MLM
 84.3 %). And on the regression task they perform **identically**:
 `score_play` +0.57, `score_draw` +0.57, `played_rate` +0.64, `cast_lift`
 +0.60, `color_lift_*` ≈ 0.45–0.50 for both — the only thing the bigger
@@ -431,7 +431,7 @@ What this says:
 
 Notice the 256d embedding looks much more "label-decodable" in the table —
 `played_rate` 0.79 vs 0.60, `score_play` 0.61 vs 0.42 — even though the two
-models score *identically* on held-out cards (`val corr`). Two reasons the
+models score *identically* on held-out cards (`validation corr`). Two reasons the
 table over-credits the 256d model:
 
 1. **It's graded on practice problems.** The encoder was trained on ~22k
@@ -443,7 +443,7 @@ table over-credits the 256d model:
    "top-128 axes", the 256d model gets to keep its *best* 128 of 256 axes,
    while the 128d model is stuck with *all* 128 of its.
 
-The number that isn't fooled by either of these is `val corr` — the
+The number that isn't fooled by either of these is `validation corr` — the
 correlation between predictions and labels on the card-disjoint validation
 split, with the actual trained heads. And there the 128d and 256d encoders
 are dead even. So treat this section as "shape and structure of what the
@@ -454,7 +454,7 @@ encoder learned", not as a head-to-head — for the head-to-head, 128d = 256d.
 This is the obvious follow-up — if 99 % of the 128d model's spread fits in
 55 axes (and its effective rank is ~5–9), surely 64 dimensions is plenty?
 Yet the sweep showed `d_model = 64` collapsing: every signed head dropped
-0.04–0.07, the colour heads cratered (`color_lift_W` 0.43 → 0.22), `val
+0.04–0.07, the colour heads cratered (`color_lift_W` 0.43 → 0.22), `validation
 reg` rose (genuine underfit), and MLM accuracy fell off a cliff (88 % →
 81 % at 128d → 63 % at 64d). The resolution is a distinction worth
 remembering:
@@ -502,7 +502,7 @@ though the colour-head collapse at 64 makes "stay at 128" the safe call.
   narrower — but 64d collapses, because `d_model` is the network's internal
   workspace, not just the output width; see the subsection above. 128 is
   the floor.)
-- **128d and 256d are equivalent for the deck-picker** — same held-out
+- **128d and 256d are equivalent for the deck-picker** — same validation set
   performance, so the smaller one is the obvious choice (half the
   embedding width fed downstream).
 - **The encoder's representation is dominated by "playability."** Its
@@ -538,17 +538,17 @@ scorer body — that's where the real runtime win lives. Conversely, encoder
 fewer layers buys nothing.
 
 **Implication for the Pareto choice:** pick the smallest `pooled_dim` that
-doesn't lose `val corr`; keep `n_layers` high (it's free at inference, and
+doesn't lose `validation corr`; keep `n_layers` high (it's free at inference, and
 the colour heads benefit a little); use `--pool-mode attn` (halves
 `pooled_dim` *and* converges faster); drop heads/queries to 2 (no signal
 loss, smaller). Combining the ablations:
 
 - `6L · 2h/2q · 128d · attn` (run O) — `pooled_dim = 128` (versus the
-  default 512 = 2·256). `val corr`: `score_play` .56, `played_rate` .63,
+  default 512 = 2·256). `validation corr`: `score_play` .56, `played_rate` .63,
   `cast_lift` .58 — within ±0.02 of the best on the board (run N at
   256d-2h/2q: .58/.63/.61) on signed heads; colour avg .45 vs N's .47.
 - For the smallest *single change* off run A's baseline: `6L · 2h/2q ·
-  256d · attn` (run N) — `pooled_dim = 256`, `val corr` ≥ run A on every
+  256d · attn` (run N) — `pooled_dim = 256`, `validation corr` ≥ run A on every
   head. No `d_model` reduction, but the attn pool already halves the
   shipped embedding (512 → 256).
 
@@ -567,7 +567,7 @@ regardless; the runtime payoff needs that follow-up.
 
 1. **Architecture size is not the bottleneck.** Nothing in the sweep —
    depth past 4 (or even 2 under attn pool), 2×/4× the heads, 2×/4× the
-   pool queries — moves `val corr` on the picker-relevant heads, and a
+   pool queries — moves `validation corr` on the picker-relevant heads, and a
    1-layer encoder is within ~0.03 of a 6-layer one. Widening `d_model` or
    the pool would be more of the same.
 2. **The gap to the split-half ceiling is the label-mixing / missing-
@@ -583,11 +583,11 @@ regardless; the runtime payoff needs that follow-up.
 4. **The max-pool branch is dead weight** — `--pool-mode attn` (attention
    pool only) lands at the same endpoint as the default dual pool but gets
    there ~1.5× faster and ships a half-width embedding. No reason to keep it.
-5. **`d_model = 128` is essentially free on `val corr`; `d_model = 64` is
+5. **`d_model = 128` is essentially free on `validation corr`; `d_model = 64` is
    not.** Going 256 → 128 (run H → L, `--pool-mode attn`) costs at most
    ~0.01 on any signed head and ~0.03 on the colour avg, while halving the
    pooled embedding and roughly quartering per-layer FLOPs. Going 128 → 64
-   collapses the colour heads (W: .43 → .22), drops `val corr` 0.04–0.07
+   collapses the colour heads (W: .43 → .22), drops `validation corr` 0.04–0.07
    on every signed head, and tanks MLM. 128 is the floor.
 6. **`n_heads = n_pool_queries = 2` ≈ 4.** Run N (256d, 2h/2q, attn) is
    marginally the best run on the board; runs O and P confirm 2/2 ≈ 4/4 at
@@ -596,7 +596,7 @@ regardless; the runtime payoff needs that follow-up.
    `pooled_dim = 128`). Pareto choice for the deck-building workload: keep
    layers high (free at inference, helps the colour heads), shrink
    everything that costs `pooled_dim`. For the conservative pick that
-   maximises `val corr` instead, `6L · 2h/2q · 256d · attn` (run N) is the
+   maximises `validation corr` instead, `6L · 2h/2q · 256d · attn` (run N) is the
    best-on-board model — `pooled_dim = 256`. The runtime difference between
    the two only materialises once the scorer side reads the encoder's
    actual `pooled_dim` instead of hardwiring 544 (see "Deployment economics"
@@ -621,7 +621,7 @@ itself.
    if every set's cards occupy nearly the same low-dim subspace, that's a
    sign the encoder is collapsing distinctions, not running out of room.)
 2. **MLP-head probe (one throwaway run).** Temporarily replace the linear
-   regression heads with 2-layer MLPs and re-train. If `val corr` jumps,
+   regression heads with 2-layer MLPs and re-train. If `validation corr` jumps,
    the *readout* was the limit and a richer pooled vector might help; if it
    doesn't move, the *representation* genuinely doesn't contain more
    decodable signal → no encoder-size change matters. You would *not* ship

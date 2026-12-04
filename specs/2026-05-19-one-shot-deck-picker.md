@@ -494,7 +494,7 @@ training scorer.
 | `--lr` | `3e-4` | AdamW learning rate. |
 | `--max-grad-norm` | `1.0` | Per-parameter-group gradient norm cap. |
 | `--epochs` | `100` | Maximum number of epochs. One epoch = one shuffled pass through the training portion of `--pools-path` (i.e., the file minus the held-out validation fraction). |
-| `--val-fraction` | `0.2` | Fraction of `--pools-path` reserved as the validation set, taken from the front of the file. Excluded from training shuffles and reused identically across epochs (see "Validation reward during training" under Evaluation). Matches the existing convention used by `train-encoder` and `train-scorer`. |
+| `--validation-fraction` | `0.2` | Fraction of `--pools-path` reserved as the validation set, taken from the front of the file. Excluded from training shuffles and reused identically across epochs (see "Validation reward during training" under Evaluation). Matches the existing convention used by `train-encoder` and `train-scorer`. |
 | `--patience` | `10` | Early-stop after this many epochs without validation improvement. |
 | `--resume` | _(none)_ | Continue a stopped run from this checkpoint. Loads picker weights, optimizer state, epoch counter, and best-validation-reward metadata. Architecture flags (`--n-layers`, `--n-heads`, `--ff-dim`, `--dropout`) are forbidden when this is set — architecture is inherited from the checkpoint. Mutually exclusive with `--picker-checkpoint`. |
 | `--picker-checkpoint` | _(none)_ | Bootstrap a fresh run from this checkpoint's picker weights only. Optimizer state, epoch counter, and validation metadata are discarded. Architecture flags are forbidden (architecture is inherited from the checkpoint). Mutually exclusive with `--resume`. (Also the mechanism that would enable the Option A warmstart contingency — see "Contingency plans" — but is generally useful for any prior-picker bootstrap.) |
@@ -686,7 +686,7 @@ scorer, and report mean reward. Best-checkpoint selection uses
 this metric.
 
 The validation pool set is carved off the front of
-`--pools-path` at training start: the first `--val-fraction`
+`--pools-path` at training start: the first `--validation-fraction`
 (default `0.2`, matching `train-encoder` and `train-scorer`) of
 the file becomes the held-out validation set and is excluded
 from the training shuffle. They are reused identically across

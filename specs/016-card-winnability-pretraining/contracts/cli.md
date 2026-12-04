@@ -80,7 +80,7 @@ the encoder weights (FR-014, FR-016, FR-017, FR-020).
 **Hardcoded constants** (not flags), per FR-022 + Clarifications 2026-05-10:
 
 - `d_model = 256`, `ff_dim = 1024`
-- `val_fraction = 0.2`, `random_seed = 42`
+- `validation_fraction = 0.2`, `random_seed = 42`
 - `stratification = score_play quartiles` with FR-018 fallback chain
 - `loss formula = L_reg + (--mlm-weight) · L_mlm` per FR-017
 - Per-head per-batch sum-to-1 weight normalization on `L_reg`
@@ -131,9 +131,9 @@ the encoder weights (FR-014, FR-016, FR-017, FR-020).
    `shrunk_score_play` descending. Empty cells are written as the empty
    string in both raw and shrunk columns.
 
-6. **Build the train/val split** (FR-018, Decision D-4): card-level
+6. **Build the training/validation split** (FR-018, Decision D-4): card-level
    disjoint, stratified on `score_play` quartile with the fallback chain;
-   `val_fraction = 0.2`, `random_seed = 42`.
+   `validation_fraction = 0.2`, `random_seed = 42`.
 
 7. **Tokenize the corpus once**: every card's converted text (with the
    `name:` line stripped, FR-014a) is tokenized a single time into an
@@ -179,7 +179,7 @@ the encoder weights (FR-014, FR-016, FR-017, FR-020).
     head dropped per FR-020) + `config`. Copy that file's contents to
     `models/sealed/encoder/latest.pt`.
 
-12. **Print final summary**: `"Best epoch: E, val_loss: V. Saved <path>"`.
+12. **Print final summary**: `"Best epoch: E, validation_loss: V. Saved <path>"`.
 
 ### Stdout
 
@@ -187,11 +187,11 @@ Two log lines per epoch via `_log()` — the loss decomposition plus a
 human-readable diagnostics line:
 
 ```
-[2026-05-10 14:22:01] Epoch 1/100  train_loss=0.9194 (reg=0.1910, mlm=7.2841 ppl=1456.1)  val_loss=0.6419 (reg=0.0483, mlm=5.9355 ppl=378.5 acc=4.7%)  best=*
+[2026-05-10 14:22:01] Epoch 1/100  training_loss=0.9194 (reg=0.1910, mlm=7.2841 ppl=1456.1)  validation_loss=0.6419 (reg=0.0483, mlm=5.9355 ppl=378.5 acc=4.7%)  best=*
 [2026-05-10 14:22:01]   val corr (pred vs target): score_play=+0.18 score_draw=+0.11 played_rate=+0.42 cast_lift=+0.06 | color_lift W=+0.03 U=-0.01 B=+0.09 R=+0.04 G=+0.02
 ...
 [2026-05-10 14:35:02] Early stop after 21 epochs without improvement.
-[2026-05-10 14:35:02] Best epoch: 24, val_loss: 0.3812. Saved models/sealed/encoder/2026-05-10T14-22-01.pt
+[2026-05-10 14:35:02] Best epoch: 24, validation_loss: 0.3812. Saved models/sealed/encoder/2026-05-10T14-22-01.pt
 ```
 
 - `mlm` is cross-entropy in nats; `ppl = exp(mlm)` is the more legible
@@ -203,7 +203,7 @@ human-readable diagnostics line:
   fewer than two non-empty val cells (or zero target variance) shows
   `--`.
 - The `(reg=…, mlm=…)` breakdown and the diagnostics are informational;
-  the `best=*` flag is still based on the `val_loss` column
+  the `best=*` flag is still based on the `validation_loss` column
   (`reg + (--mlm-weight)·mlm`) per FR-019.
 
 ### Exit codes

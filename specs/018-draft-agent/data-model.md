@@ -189,5 +189,5 @@ DraftAgentCheckpoint ──stores── {model_state_dict, DraftAgentConfig, sta
 ```
 
 Split rule (FR-035): all `TrainingExample`s of one `draft_id` go entirely to
-train or validation; first `--val-fraction` of distinct `draft_id`s (sorted
+train or validation; first `--validation-fraction` of distinct `draft_id`s (sorted
 deterministically) form the held-out set with `random_seed = 42`.

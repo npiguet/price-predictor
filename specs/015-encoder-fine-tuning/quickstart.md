@@ -45,7 +45,7 @@ What this does:
 End-of-epoch logging adds two new lines for Phase B:
 
 ```text
-Epoch N: train_loss=...  train_acc=...  val_loss=...  scorer_accuracy=...  embedding_drift=0.012345
+Epoch N: training_loss=...  training_acc=...  validation_loss=...  scorer_accuracy=...  embedding_drift=0.012345
   scores: winner=...±...  loser=...±...
   grad_norms: scorer=...  encoder=...
 ```
@@ -130,7 +130,7 @@ no code changes needed (SC-003).
 ## What Happens When Things Are Working
 
 - **Step 0 of Phase B**: a `_log` line records the size of the reference batch (number of unique cards in batch 0). This is the set of cards used for `embedding_drift` for the rest of the run.
-- **Each epoch**: `train_loss` and `val_loss` decrease (slower than Phase A); `scorer_accuracy` may improve, plateau, or regress; `embedding_drift` grows monotonically and stays well below 1.0; encoder gradient norm sits near 1.0 (the clip threshold) for early epochs and tapers off.
+- **Each epoch**: `training_loss` and `validation_loss` decrease (slower than Phase A); `scorer_accuracy` may improve, plateau, or regress; `embedding_drift` grows monotonically and stays well below 1.0; encoder gradient norm sits near 1.0 (the clip threshold) for early epochs and tapers off.
 - **`best_*.pt`** is overwritten when `scorer_accuracy` hits a new peak; otherwise `latest.pt` is the only file updated.
 - **Early stop**: training ends when `--patience` epochs have passed without a new peak.
 

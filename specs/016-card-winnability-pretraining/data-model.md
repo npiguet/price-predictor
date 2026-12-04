@@ -265,7 +265,7 @@ Dataclass in `src/sealed/application/train_encoder.py:281`.
 | **`mlm_weight`** | **0.1** | **FR-021 (new)** |
 | **`mlm_mask_prob`** | **0.15** | **FR-021 (new)** |
 | `random_seed` | 42 | FR-022 (constant) |
-| `val_fraction` | 0.2 | FR-022 (constant) |
+| `validation_fraction` | 0.2 | FR-022 (constant) |
 | `d_model` | 256 | FR-022 (constant) |
 | `ff_dim` | 1024 | FR-022 (constant) |
 

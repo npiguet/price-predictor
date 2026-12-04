@@ -33,8 +33,8 @@ ships.
 | `embedding_lr` | `float` | `1e-5` → `0` | (existing, **semantics + default change**, FR-001) | `0` = Phase A (encoder out of training graph). Non-zero = Phase B (encoder in training graph). |
 | `n_layers`, `n_heads`, `n_seeds`, `d_ff`, `mlp_hidden`, `dropout` | (existing) | unchanged defaults | (existing) | Architecture flags. **Forbidden when `scorer_checkpoint` is supplied** (FR-003a) — architecture is inherited from the loaded checkpoint's stored config. |
 | `patience` | `int` | `5` | **NEW** (FR-011) | Stop after this many consecutive epochs without a new peak `scorer_accuracy`. |
-| `val_fraction` | `float` | `0.2` | (existing) | Unchanged. |
-| `random_seed` | `int` | `42` | (existing) | Drives the deterministic train/val split (FR-011a). |
+| `validation_fraction` | `float` | `0.2` | (existing) | Unchanged. |
+| `random_seed` | `int` | `42` | (existing) | Drives the deterministic training/validation split (FR-011a). |
 | `unfreeze_embeddings` | — | — | **REMOVED** (FR-002) | Subsumed by `embedding_lr`. |
 | `val_interval` | — | — | **REMOVED** (Decision §6) | Validation is now fixed at once per epoch. |
 
@@ -82,8 +82,8 @@ Location: `src/sealed/application/train_scorer.py:71`
 
 | Field | Type | Notes |
 |---|---|---|
-| `train_losses` | `list[float]` | Existing; appended each epoch. |
-| `val_losses` | `list[float]` | Existing; appended each end-of-epoch validation. |
+| `training_losses` | `list[float]` | Existing; appended each epoch. |
+| `validation_losses` | `list[float]` | Existing; appended each end-of-epoch validation. |
 | `scorer_accuracies` | `list[float]` | Existing; drives `--patience` early stopping. |
 | `embedding_drifts` | `list[float]` | Existing field, **re-purposed** (FR-012). One drift value per Phase B epoch (mean L2 distance of post-encoder vectors on the reference batch from their step-0 values). Empty in Phase A. |
 
@@ -301,7 +301,7 @@ encode-cards --scorer-checkpoint best_phaseB.pt --clean
 | `train_config` saved in every checkpoint | FR-009 | `ScorerStore.save_checkpoint` |
 | Resume precedence: explicit CLI > resumed `train_config` > argparse/dataclass default | FR-010 | `run_train_scorer` (sentinel-default + late-resolve per `contracts/checkpoint-format.md §Resume Precedence`) |
 | Validation once per epoch; `--patience` drives early stop | FR-011 | `TrainScorerUseCase.execute` |
-| Deterministic train/val split | FR-011a | `_load_dataset` (already correct) |
+| Deterministic training/validation split | FR-011a | `_load_dataset` (already correct) |
 | `embedding_drift` + encoder grad norm logged each epoch | FR-012 | `_print_epoch_report` |
 | `encode-cards` flag mutual exclusivity (carve-out for default) | FR-013 | `run_encode_cards` |
 | Phase A checkpoint to `--scorer-checkpoint` rejected | FR-014 | `run_encode_cards` |

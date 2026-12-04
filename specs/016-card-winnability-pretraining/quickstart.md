@@ -71,11 +71,11 @@ python -m sealed train-encoder
 #           mlm-weight=0.1, mlm-mask-prob=0.15
 ```
 
-Watch the training log for per-epoch `train_loss` / `val_loss`. The new
+Watch the training log for per-epoch `training_loss` / `validation_loss`. The new
 log lines break out the regression and MLM components:
 
 ```
-[2026-05-10 14:22:01] Epoch 1/100  train_loss=0.4721 (reg=0.4205, mlm=5.16)  val_loss=0.4519 (reg=0.4002, mlm=5.17)  best=*
+[2026-05-10 14:22:01] Epoch 1/100  training_loss=0.4721 (reg=0.4205, mlm=5.16)  validation_loss=0.4519 (reg=0.4002, mlm=5.17)  best=*
 ```
 
 Output artifacts:

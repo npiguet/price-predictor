@@ -51,7 +51,7 @@ applied). Keys mirror the `TrainScorerConfig` field names (snake_case):
   "mlp_hidden": 256,
   "dropout": 0.2,
   "patience": 5,
-  "val_fraction": 0.2,
+  "validation_fraction": 0.2,
   "random_seed": 42,
   "scorer_checkpoint": "models/sealed/scorer/best_phaseA.pt",  # or None
   "encoder_checkpoint": "models/price-predictor/transformer/latest.pt",

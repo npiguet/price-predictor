@@ -134,7 +134,7 @@ class TestAdamWTwoGroupDispatch:
 def _resumed_train_config(tmp_path: Path) -> dict:
     """The training flags the resumed Phase B checkpoint carries."""
     return {
-        "lr": 2e-5, "embedding_lr": 1e-7, "patience": 10,
+        "lr": 2e-5, "embedding_lr": 1e-7, "patience": 10, "validation_fraction": 0.2,
         "outcomes_path": "missing.txt", "cards_path": "cards",
         "checkpoint_dir": str(tmp_path / "out"),
     }

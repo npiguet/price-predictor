@@ -34,8 +34,8 @@ The current run's phase is determined by `--embedding-lr`:
 | `--batch-size` | `64` | Training batch size. |
 | `--lr` | `1e-5` | Scorer learning rate. (Default updated from `1e-3` per `specs/2026-04-27-encoder-fine-tuning.md` original brief.) |
 | `--n-layers`, `--n-heads`, `--n-seeds`, `--d-ff`, `--mlp-hidden`, `--dropout` | (existing) | Scorer architecture. **Forbidden when `--scorer-checkpoint` is supplied** — architecture is inherited from the loaded checkpoint's stored config. |
-| `--val-fraction` | `0.2` | Validation split fraction. |
-| `--random-seed` | `42` | Seed for the deterministic train/val split (FR-011a). |
+| `--validation-fraction` | `0.2` | Validation split fraction. |
+| `--random-seed` | `42` | Seed for the deterministic training/validation split (FR-011a). |
 
 ### New flags
 
@@ -105,7 +105,7 @@ only — `encoder_state_dict`.
 
 Each epoch boundary the subcommand prints:
 
-- `train_loss`, `train_acc`, `val_loss`, `scorer_accuracy`
+- `training_loss`, `training_acc`, `validation_loss`, `scorer_accuracy`
 - `embedding_drift` — Phase B only (FR-012)
 - `grad_norms`: per parameter group, formatted as `<name>=mean(<f>)/max(<f>)` where the values are the **pre-clip** L2 norms aggregated across the epoch's batches. Mean tells you the typical step's gradient magnitude; max tells you whether the step's clipping bound (`--max-grad-norm`) is being hit on any batch.
   - Phase A: a single `scorer=mean(...)/max(...)` entry.

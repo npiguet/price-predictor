@@ -222,7 +222,7 @@ reuses the unchanged `generate-draft-data` (§ 5 of the live-play spec).
 | `--entropy-coef` | _(scheduled)_ | Entropy-bonus coefficient. |
 | `--value-weight` | `1.0` | Critic-regression coefficient. |
 | `--rollout-temperature` | _(required; no default)_ | The temperature the corpus was generated at; all policy distributions use it. The corpus stores no temperature (§ 8), so it must be supplied and positive — required (not defaulted to 1.0) so a forgotten flag fails fast instead of silently training an off-policy gradient. |
-| `--lr`, `--warmup-frac`, `--batch-size`, `--max-grad-norm`, `--epochs`, `--val-fraction`, `--evals-per-epoch`, `--patience`, `--lr-decay-*` | _(gen-1 defaults)_ | Same optimisation/validation knobs and semantics as `train-draft-agent`. |
+| `--lr`, `--warmup-frac`, `--batch-size`, `--max-grad-norm`, `--epochs`, `--validation-fraction`, `--evals-per-epoch`, `--patience`, `--lr-decay-*` | _(gen-1 defaults)_ | Same optimisation/validation knobs and semantics as `train-draft-agent`. |
 
 A run validates at startup: `--checkpoint` exists and its architecture matches
 the `.npz` width; `--learner-agents` is non-empty; and `--rollout-temperature`

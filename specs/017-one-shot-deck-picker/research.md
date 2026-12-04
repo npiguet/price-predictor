@@ -87,14 +87,14 @@ for the picker. No deviations from established patterns.
 
 | Pattern instance count |
 |---|
-| **Best-checkpoint helper**: `train_scorer.py` (scorer accuracy), `train_encoder.py` (val_loss). Picker would be the third instance (validation reward). |
+| **Best-checkpoint helper**: `train_scorer.py` (scorer accuracy), `train_encoder.py` (validation_loss). Picker would be the third instance (validation reward). |
 | **Training-loop scaffolding** (resume / bootstrap / persist / fail-fast width check / early-stop on patience): `train_scorer.py` and `train_encoder.py` both have it; picker would be the third. |
 | **Pool-file-driven generated-decks writer**: only `build_decks.py` has it; `pick_decks.py` would be the second. Not a third-instance trigger. |
 
 The third-instance trigger fires for **best-checkpoint helper** and
 **training-loop scaffolding** patterns. Spec 016's plan (research.md §"Third-instance check")
 already noted that the encoder and scorer's `_BestCheckpoint`-style logic
-diverges enough (scorer accuracy vs. val_loss; different metadata fields) that a
+diverges enough (scorer accuracy vs. validation_loss; different metadata fields) that a
 shared abstraction was deferred. The picker introduces yet another metric
 (validation reward) and a different update semantic (REINFORCE per-pool vs.
 pairwise BCE).
@@ -194,7 +194,7 @@ variable trajectory length defeats the Gumbel vectorization advantage.
 ### D3: Pool source streaming
 
 **Decision**: Load the entire pools file into memory at startup (one
-`parse_pools()` call), split the front `--val-fraction` off as the fixed
+`parse_pools()` call), split the front `--validation-fraction` off as the fixed
 validation slice, shuffle the remainder per epoch with a `random.Random(42)`
 generator seeded from `random_seed=42` (FR-018), then iterate `batch_size`
 pools at a time. No streaming reader, no file-position tracking.

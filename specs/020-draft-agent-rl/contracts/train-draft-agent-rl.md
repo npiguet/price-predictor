@@ -18,7 +18,7 @@ python -m draft train-draft-agent-rl \
     [--critic-corpus <corpus.jsonl> ...] \
     [--gae-lambda 0.95] \
     [--kl-coef 0.1] [--entropy-coef 0.01] [--value-weight 1.0] \
-    [--lr ...] [--batch-size ...] [--epochs ...] [--val-fraction ...] \
+    [--lr ...] [--batch-size ...] [--epochs ...] [--validation-fraction ...] \
     [--evals-per-epoch ...] [--patience ...] [--warmup-frac ...] \
     [--max-grad-norm ...] [--lr-decay-patience ...] [--lr-decay-factor ...] \
     [--min-lr ...] [--cards-path output/cardsfolder/] \
@@ -38,7 +38,7 @@ python -m draft train-draft-agent-rl \
 | `--kl-coef` | no | `0.1` | yes | Initial KL-anchor coefficient (val-driven schedule). |
 | `--entropy-coef` | no | `0.01` | yes | Initial entropy-bonus coefficient (val-driven schedule). |
 | `--value-weight` | no | `1.0` | yes | Critic-MSE coefficient. |
-| `--lr`, `--warmup-frac`, `--batch-size`, `--max-grad-norm`, `--epochs`, `--val-fraction`, `--evals-per-epoch`, `--patience`, `--lr-decay-patience`, `--lr-decay-factor`, `--min-lr` | no | gen-1 defaults | yes | Identical semantics to `train-draft-agent`. |
+| `--lr`, `--warmup-frac`, `--batch-size`, `--max-grad-norm`, `--epochs`, `--validation-fraction`, `--evals-per-epoch`, `--patience`, `--lr-decay-patience`, `--lr-decay-factor`, `--min-lr` | no | gen-1 defaults | yes | Identical semantics to `train-draft-agent`. |
 | `--cards-path` | no | `output/cardsfolder/` | yes | `.npz` cache. |
 | `--resume` | yes (xor `--checkpoint`) | — | — | Continue an RL run (weights+optimizer+epoch+best+anneal). Architecture + RL hyper-params inherited; CLI flags override resumable ones. |
 

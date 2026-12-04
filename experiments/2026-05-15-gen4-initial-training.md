@@ -15,7 +15,7 @@ artifacts.*
 corpus gen3 trained on, just relocated/renamed
 (`mtg-models-data/sealed/training-data/matches-bo1/cards-played-bo1-embedding.cleaned.txt`,
 974,028-game corpus → 27,983 cards after dropping the 2 with no converted
-`.txt`; 22,387 train / 5,596 val, card-disjoint — identical card universe,
+`.txt`; 22,387 training / 5,596 validation, card-disjoint — identical card universe,
 split, and per-card labels as gen3). Spec 016 multi-head + MLM encoder. All
 runs: 6 layers, `d_model=512`, `--pool-mode attn`, `mlm_weight=0.1`, AdamW
 `lr=1e-4`, 5%-warmup-then-constant, 250-epoch cap, `--patience 20`. Sweep
@@ -26,11 +26,11 @@ dimensions: `n_heads × n_pool_queries`.*
 - **512d's effect on the picker is genuinely unknown — and the gen3
   precedent is a strong reason not to read too much into encoder
   metrics.** Same corpus and labels as gen3, so the comparison is a
-  clean A/B. Per-head `val corr` at 512d is within ±0.01–0.02 of the
-  matching-architecture 256d gen3 runs on every head; `val_reg` is flat
+  clean A/B. Per-head `validation corr` at 512d is within ±0.01–0.02 of the
+  matching-architecture 256d gen3 runs on every head; `validation_reg` is flat
   (in fact fractionally *worse*) on the encoder's own held-out cards.
   **But:** in gen3, the 250-epoch 128d and 256d encoders also had
-  near-identical `val corr` and near-identical `val_reg` (128d's was
+  near-identical `validation corr` and near-identical `validation_reg` (128d's was
   fractionally *better*, 0.0187 vs 0.0199), yet 256d turned out to be
   meaningfully better for the deck picker downstream. So the encoder
   metrics did *not* predict the picker outcome at the 128d → 256d
@@ -39,9 +39,9 @@ dimensions: `n_heads × n_pool_queries`.*
   match-play) is necessary; the encoder numbers alone are not enough
   to call 512d dead, and given the gen3 precedent are not enough to
   call 256d dead either.
-- **The ~0.007 `val_loss` improvement vs gen3 is entirely the MLM term —
-  and that may matter more than it looks.** `val_loss = val_reg +
-  0.1·mlm_loss`, `val_reg` flat ⇒ all of the headline drop is MLM
+- **The ~0.007 `validation_loss` improvement vs gen3 is entirely the MLM term —
+  and that may matter more than it looks.** `validation_loss = validation_reg +
+  0.1·mlm_loss`, `validation_reg` flat ⇒ all of the headline drop is MLM
   accuracy (86–87 % → 88–89 %). Consistent with gen3's `d_model`
   ablation showing MLM is the more capacity-hungry head. Naively the
   picker doesn't read MLM directly; but in gen3, going 128d → 256d
@@ -52,15 +52,15 @@ dimensions: `n_heads × n_pool_queries`.*
   evidence that paid off at the picker once before.
 - **`n_heads × n_pool_queries` is essentially flat at 512d across the
   2–8 range.** Eight configurations from 2h/2q up through 8h/8q land
-  within 0.0025 `val_loss` of each other and within ±0.02 per-head
-  `val corr`. 8h/8q is marginally best by `val_loss` (0.0575); 4h/8q
+  within 0.0025 `validation_loss` of each other and within ±0.02 per-head
+  `validation corr`. 8h/8q is marginally best by `validation_loss` (0.0575); 4h/8q
   marginally worst (0.0600). Pushing to 16h/16q replicates gen3's run
   F finding — fractionally worse on the regression heads (per-head /
   per-pool subspaces too narrow once `d_model` is split that many
   ways), so 8 in each dimension is the soft upper bound.
 - **6 layers is the soft depth ceiling at 512d.** Going 6L → 8L at
-  8h/8q (G4-9 vs G4-7) leaves every `val_corr` head within ±0.01,
-  `val_reg` tied, and MLM slightly *worse* (88.7 % vs 89.3 %) — the
+  8h/8q (G4-9 vs G4-7) leaves every `validation_corr` head within ±0.01,
+  `validation_reg` tied, and MLM slightly *worse* (88.7 % vs 89.3 %) — the
   extra two transformer blocks buy nothing the encoder metrics can
   see. Same pattern gen3's attn-pool depth ladder showed at 256d
   (saturating around 4L–6L); 512d doesn't shift that.
@@ -79,7 +79,7 @@ dimensions: `n_heads × n_pool_queries`.*
 All runs: 512d · `--pool-mode attn` · `mlm_weight=0.1`, on the same
 corpus gen3 used; 6 layers unless noted.
 
-| run | layers | heads | pool-q | best ep | val_loss | val reg | MLM ppl / acc | score_play | score_draw | played_rate | cast_lift | color_lift W/U/B/R/G |
+| run | layers | heads | pool-q | best ep | validation_loss | validation reg | MLM ppl / acc | score_play | score_draw | played_rate | cast_lift | color_lift W/U/B/R/G |
 |-----|-------:|------:|-------:|--------:|---------:|--------:|---------------|-----------:|-----------:|------------:|----------:|----------------------|
 | G4-1 | 6 | 4 | 4 | 93 | 0.0579 | 0.0195 | 1.5 / 88.6% | +0.57 | +0.56 | +0.63 | +0.59 | .42/.54/.46/.49/.48 |
 | G4-2 | 6 | 2 | 2 | 110 | 0.0593 | 0.0202 | 1.5 / 88.3% | +0.58 | +0.56 | +0.62 | +0.59 | .42/.54/.45/.50/.50 |
@@ -93,9 +93,9 @@ corpus gen3 used; 6 layers unless noted.
 
 #### Heads × pool-queries: insensitive
 
-- `val_loss` spread: 0.0025 (0.0575–0.0600). `val_reg` spread: 0.0007
+- `validation_loss` spread: 0.0025 (0.0575–0.0600). `validation_reg` spread: 0.0007
   (0.0195–0.0202). Both inside batch-to-batch noise.
-- Every signed `val corr` head spans ±0.02 across the entire table; the
+- Every signed `validation corr` head spans ±0.02 across the entire table; the
   colour-head average is 0.47–0.49 everywhere.
 - Best-epoch numbers vary wildly (80–147) — `--patience 20` stops kick in
   at different points depending on the loss-landscape walk, but the
@@ -112,10 +112,10 @@ corpus gen3 used; 6 layers unless noted.
   dimension is just too narrow once `d_model` is split sixteen ways.
   None of the gaps is large enough that a single replication couldn't
   erase it.
-- 8h/8q wins on `val_loss` (.0575) but ties on `val corr`. 4h/8q is the
-  worst on `val_loss` (.0600) and also stops earliest (epoch 80) — likely
+- 8h/8q wins on `validation_loss` (.0575) but ties on `validation corr`. 4h/8q is the
+  worst on `validation_loss` (.0600) and also stops earliest (epoch 80) — likely
   a less stable optimisation trajectory rather than a real architectural
-  defect (small batch-to-batch noise on the val curve trips the patience
+  defect (small batch-to-batch noise on the validation curve trips the patience
   counter earlier).
 
 So the same conclusion as gen3's 256d sweep: at this capacity, `n_heads`
@@ -128,9 +128,9 @@ where the regression heads show consistent mild degradation.
 #### Depth: 6L is the soft ceiling
 
 G4-9 holds 8h/8q/512d fixed and pushes layers from 6 → 8. Result:
-`val_loss` 0.0583 vs G4-7's 0.0575 (slightly *worse*), `val_reg` 0.0199
+`validation_loss` 0.0583 vs G4-7's 0.0575 (slightly *worse*), `validation_reg` 0.0199
 vs 0.0201 (tied), MLM acc 88.7 % vs 89.3 % (slightly worse), every
-`val_corr` head within ±0.01 (`score_play` +0.56 vs +0.57; everything
+`validation_corr` head within ±0.01 (`score_play` +0.56 vs +0.57; everything
 else identical). Adding two more transformer blocks at 512d buys
 nothing on any encoder metric and may cost a hair on MLM. This is the
 same pattern gen3 showed under attn pooling — depth past ~4L tightens
@@ -142,30 +142,30 @@ reason to expect 512d shifts that.)
 
 ### Gen4 vs Gen3 — clean A/B at fixed corpus
 
-Same corpus, same labels, same val split — only `d_model` differs. The
+Same corpus, same labels, same validation split — only `d_model` differs. The
 nearest architectural twins:
 
-| architecture | gen | d_model | val_loss | val_reg | MLM acc | score_play | played_rate | cast_lift |
+| architecture | gen | d_model | validation_loss | validation_reg | MLM acc | score_play | played_rate | cast_lift |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | 6L · 4h/4q · attn (gen3 H, G4-1) | gen3 | 256 | 0.0649 | 0.0194 | 86.6 % | +0.57 | +0.63 | +0.60 |
 | 6L · 4h/4q · attn (gen3 H, G4-1) | gen4 | 512 | 0.0579 | 0.0195 | 88.6 % | +0.57 | +0.63 | +0.59 |
 | 6L · 2h/2q · attn (gen3 N, G4-2) | gen3 | 256 | 0.0664 | 0.0192 | 86.0 % | +0.58 | +0.63 | +0.61 |
 | 6L · 2h/2q · attn (gen3 N, G4-2) | gen4 | 512 | 0.0593 | 0.0202 | 88.3 % | +0.58 | +0.62 | +0.59 |
 
-- **`val_reg` is flat.** 0.0195–0.0202 at 512d vs 0.0192–0.0194 at 256d —
+- **`validation_reg` is flat.** 0.0195–0.0202 at 512d vs 0.0192–0.0194 at 256d —
   the 512d numbers are if anything *slightly worse*, well inside
   batch-to-batch noise. On this metric, the regression heads gain
   nothing from the doubled width.
-- **`val corr` is flat.** Every signed head within ±0.01–0.02 of its 256d
+- **`validation corr` is flat.** Every signed head within ±0.01–0.02 of its 256d
   twin; `cast_lift` is fractionally *lower* at 512d. With identical
   labels this is a clean A/B at the encoder stage: 256d → 512d on the
   regression metrics is the flat part of the curve.
 - **A precedent from gen3 against over-reading these flat numbers —
   and a hint about *why* the encoder might still matter to the picker.**
   Gen3 also produced "encoder-regression-flat" numbers between 128d and
-  256d on the long 250-epoch runs (identical `val corr` per head,
-  `val_reg` of 0.0187 vs 0.0199 — i.e. fractionally favouring 128d).
-  Decomposing the 0.0117 `val_loss` gap that *did* exist between them:
+  256d on the long 250-epoch runs (identical `validation corr` per head,
+  `validation_reg` of 0.0187 vs 0.0199 — i.e. fractionally favouring 128d).
+  Decomposing the 0.0117 `validation_loss` gap that *did* exist between them:
   the regression term contributed **−0.0012** (favoured 128d), while
   the 0.1-weighted MLM term contributed **+0.0128** in favour of 256d
   (raw `mlm_loss` 0.5293 vs 0.4011; MLM accuracy 84.3 % vs 87.8 %).
@@ -174,13 +174,13 @@ nearest architectural twins:
   That's strong circumstantial evidence that what the picker actually
   benefits from is the richer text / rules-language representation
   that drives MLM accuracy — a signal the linear regression heads
-  can't fully read out (so it doesn't show up in `val corr` /
-  `val_reg`) but the Set Transformer scorer can. By that reading,
+  can't fully read out (so it doesn't show up in `validation corr` /
+  `validation_reg`) but the Set Transformer scorer can. By that reading,
   the gen4 256d → 512d MLM-accuracy gain (~2 pp, 86–87 % → 88–89 %)
   is the most plausible mechanism through which 512d *could* still
   help the picker, even though the regression metrics are dead flat.
-- **The headline `val_loss` drop (~0.007 lower at gen4) is entirely the
-  MLM term.** `val_loss = val_reg + 0.1·mlm_loss`, `val_reg` flat ⇒ the
+- **The headline `validation_loss` drop (~0.007 lower at gen4) is entirely the
+  MLM term.** `validation_loss = validation_reg + 0.1·mlm_loss`, `validation_reg` flat ⇒ the
   ~0.007 drop is the 0.1-weighted MLM improvement. MLM accuracy gains
   ~2 pp (86–87 % → 88–89 %), consistent with gen3's `d_model` ablation
   showing MLM scales with width more than the regression heads do.
@@ -191,7 +191,7 @@ nearest architectural twins:
 ### Implications
 
 1. **At the encoder stage, gen3's "widening `d_model` past 128–256
-   doesn't move `val corr`" pattern continues at 512d.** Doubling
+   doesn't move `validation corr`" pattern continues at 512d.** Doubling
    256→512 sits on the same flat part of the curve as 128→256 did at
    the encoder stage. The gen3 effective-rank probe showed both 128d
    and 256d use only ~3–9 of their dimensions in practice; doubling
@@ -220,7 +220,7 @@ nearest architectural twins:
 *Runs: 2026-05-17 → 2026-05-18. Logs under
 [`models/sealed/scorer/gen-4/`](../models/sealed/scorer/gen-4/). Dataset:
 `output/sealed/match-outcomes-all.txt` (70,134 matches → 56,107 train /
-14,027 val, 27,671 unique cards). Scorer architecture fixed at
+14,027 validation, 27,671 unique cards). Scorer architecture fixed at
 6-layer / 4-head / 4-seed Set Transformer; `--lr 1e-5`, `--batch-size 64`,
 `--dropout 0.2`, AdamW with max-norm-1.0 grad clipping per param group;
 250-epoch cap with `--patience 20` early stop on scorer accuracy. Three
@@ -238,14 +238,14 @@ orthogonal axes swept:*
   flag added in commit `b2fd816`). Weighted runs use the
   `_mwlin` / `_mwlog` suffix in the checkpoint name.*
 
-*Margin weighting scales val_loss (its magnitude is no longer
+*Margin weighting scales validation_loss (its magnitude is no longer
 comparable across margin modes), but scorer accuracy keeps the unweighted
 "% of pairs ranked correctly" definition and stays apples-to-apples.
-Early-stop selection is val-acc-driven throughout.*
+Early-stop selection is scorer-accuracy-driven throughout.*
 
 ### Sweep results
 
-| run | encoder | scorer ff/mlp | margin  | best ep | best scorer accuracy | val_loss @ best | end ep |
+| run | encoder | scorer ff/mlp | margin  | best ep | best scorer accuracy | validation_loss @ best | end ep |
 |-----|--------:|---------------|---------|--------:|-------------:|----------------:|-------:|
 | S1     | 256d | 1088 / 256 | none    | 11 | 0.7165 | 0.5488 | 31 |
 | S2     | 256d | 1088 / 256 | linear  | 14 | 0.7193 | 1.2654 | 34 |
@@ -297,7 +297,7 @@ margin justifies the cost.
 S4 (512d / small ff1088 / mlp256) and S5 (512d / big ff2176 / mlp512),
 both unweighted, both reach **exactly** scorer accuracy = 0.7190. The bigger
 body fits the training set faster (peak at epoch 6 vs 16) and reaches a
-fractionally lower val_loss at its peak (0.5410 vs 0.5500) but
+fractionally lower validation_loss at its peak (0.5410 vs 0.5500) but
 generalises to the same point. Doubling FF and MLP widths to keep
 ratio with the doubled encoder input adds parameters that the
 scorer does not put to work at 70k matches.
@@ -328,13 +328,13 @@ leaves a measurable gap to the irreducible Bo7 oracle noise floor.
 
 ### Overfitting accelerates under margin weighting
 
-Every run overfits hard: train_acc climbs to 0.78–0.84 while scorer accuracy
-plateaus near 0.71; train_loss drops 20–30 % below its best-scorer-accuracy
-value while val_loss climbs. Margin-weighted runs overfit *faster*
+Every run overfits hard: training_acc climbs to 0.78–0.84 while scorer accuracy
+plateaus near 0.71; training_loss drops 20–30 % below its best-scorer-accuracy
+value while validation_loss climbs. Margin-weighted runs overfit *faster*
 because the 4× gradient on 4-0 matches lets the scorer memorise those
-matches first. Train- vs val-loss readings at the run's last epoch:
+matches first. Training- vs validation-loss readings at the run's last epoch:
 
-| run | scenario              | train_loss (end) | val_loss (end) | train/val |
+| run | scenario              | training_loss (end) | validation_loss (end) | training/validation |
 |-----|-----------------------|-----------------:|---------------:|----------:|
 | S1  | 256 / small / none    | 0.49 | 0.56 | 0.88 |
 | S2  | 256 / small / linear  | 1.08 | 1.36 | 0.80 |
@@ -346,7 +346,7 @@ Bigger scorer (S5–S7) overfits faster than smaller (S1–S2), and
 margin-weighting compounds the effect. Log dampens it relative to
 linear (S7 0.53 vs S6 0.43) but doesn't reverse it. None of this
 moves scorer accuracy — best-scorer-accuracy epochs are all in the first quarter of
-the run, well before the train/val divergence opens up.
+the run, well before the training/validation divergence opens up.
 
 ### Picker-stage conclusions
 

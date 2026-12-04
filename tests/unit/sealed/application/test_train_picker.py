@@ -362,7 +362,7 @@ class TestSplitAndShuffle:
         pools = [_fake_pool(i) for i in range(10)]
         validation, training = _split_pools(pools, 0.2)
         assert [p.set_code for p in validation] == ["SET0", "SET1"]
-        assert [p.set_code for p in train] == [f"SET{i}" for i in range(2, 10)]
+        assert [p.set_code for p in training] == [f"SET{i}" for i in range(2, 10)]
 
     def test_seed_42_deterministic_order(self):
         pools = [_fake_pool(i) for i in range(20)]
@@ -371,8 +371,8 @@ class TestSplitAndShuffle:
         order_b = [p.set_code for p in _shuffle_train(training, random.Random(RANDOM_SEED))]
         assert order_a == order_b
         # The shuffle does reorder (not the identity), and the validation slice is
-        # untouched by the shuffle (operates on train only).
-        assert order_a != [p.set_code for p in train]
+        # untouched by the shuffle (operates on training only).
+        assert order_a != [p.set_code for p in training]
 
 
 # --------------------------------------------------------------------------- #
@@ -418,12 +418,24 @@ class TestCliValidation:
         resumed = tmp_path / "run" / "latest.pt"
         _make_picker_checkpoint(resumed, train_config={
             "pools_path": "p.txt", "scorer_checkpoint": "s.pt", "cards_path": "c",
-            "checkpoint_dir": str(resumed.parent), "kl_coef": 0.1,
+            "checkpoint_dir": str(resumed.parent), "kl_coef": 0.1, "validation_fraction": 0.2,
             "picker_checkpoint": None,
         })
         code = _run_cli(["train-picker", "--resume", str(resumed)])
         assert code == 2
         assert "--picker-checkpoint" in capsys.readouterr().err
+
+    def test_resuming_a_checkpoint_without_validation_fraction_is_refused_by_name(
+        self, tmp_path, capsys,
+    ):
+        resumed = tmp_path / "run" / "latest.pt"
+        _make_picker_checkpoint(resumed, train_config={
+            "pools_path": "p.txt", "scorer_checkpoint": "s.pt", "cards_path": "c",
+            "checkpoint_dir": str(resumed.parent), "val_fraction": 0.2,
+        })
+        code = _run_cli(["train-picker", "--resume", str(resumed)])
+        assert code == 2
+        assert "'validation_fraction'" in capsys.readouterr().err
 
     def test_missing_pools_path(self, capsys):
         code = _run_cli([

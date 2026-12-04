@@ -98,7 +98,7 @@ Saved model state.
 | model_state_dict | dict | All model parameters + registered buffers (includes feat_mean, feat_std) |
 | optimizer_state_dict | dict | Optimizer state for resuming training |
 | epoch | int | Current training epoch |
-| best_val_loss | float | Best validation loss seen so far |
+| best_validation_loss | float | Best validation loss seen so far |
 | config | dict | Model hyperparameters (d_model, n_heads, n_layers, n_seeds, etc.) |
 
 **Files**: Two checkpoint files maintained:

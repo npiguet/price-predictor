@@ -221,7 +221,7 @@ L = imitation_weight · CE(policy_logits, taken_index)   [whitelisted-agent stat
   mini-epochs without a new best validation loss the LR is multiplied by
   `--lr-decay-factor` (default 0.1) down to `--min-lr` (default `lr · 1e-3`).
 - **Split:** draft-disjoint — all picks of a `draft_id` go entirely to train
-  or validation. First `--val-fraction` (default 0.0025) of distinct
+  or validation. First `--validation-fraction` (default 0.0025) of distinct
   `draft_id`s form the held-out set; `random_seed = 42`. The default is a
   small held-out monitor: the corpus is large relative to model size, so the
   val set's role is generalisation monitoring rather than regularisation.
@@ -369,7 +369,7 @@ Trains policy + critic jointly on a recorded corpus.
 | `--batch-size` | `32` | States per gradient step. |
 | `--max-grad-norm` | `1.0` | Per-group gradient-norm cap. |
 | `--epochs` | `100` | Max epochs. |
-| `--val-fraction` | `0.0025` | Draft-disjoint validation fraction (a small held-out monitor; the corpus is large relative to model size). |
+| `--validation-fraction` | `0.0025` | Draft-disjoint validation fraction (a small held-out monitor; the corpus is large relative to model size). |
 | `--evals-per-epoch` | `100` | Validate + checkpoint this many times per epoch ("mini-epochs"). |
 | `--patience` | `30` | Early-stop after this many mini-epochs (validations) without val improvement. |
 | `--lr-decay-patience` | _(none; disabled)_ | Opt-in plateau LR annealing: divide the LR (by `--lr-decay-factor`) after this many mini-epochs without a new best val loss. Must be `< --patience`. |

@@ -322,7 +322,7 @@ distribution of their score gap, and the SA-vs-SA reference correlation.
   `< --patience` (fail fast otherwise) and resetting the counter on each decay makes
   early stop fire only once the `--min-lr` floor is reached.
 - **FR-035**: The train/validation split MUST be draft-disjoint — all picks of a
-  `draft_id` go entirely to one side; the first `--val-fraction` (default 0.0025) of
+  `draft_id` go entirely to one side; the first `--validation-fraction` (default 0.0025) of
   distinct draft IDs form the held-out set with `random_seed = 42`. The default is a
   small held-out monitor: the corpus is large relative to model size, so the val
   set's role is generalisation monitoring rather than regularisation.

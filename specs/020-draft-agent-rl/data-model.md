@@ -24,7 +24,7 @@ Dataclass mirroring `TrainDraftAgentConfig`, in
 | `entropy_decay_after` | `int` | `5` | Evals of monotone val improvement before coefficient decay arms (picker pattern). |
 | **`value_weight`** | `float` | `1.0` | Critic-MSE coefficient. |
 | `cards_path` | `Path` | `output/cardsfolder/` | `.npz` cache. |
-| `lr`, `warmup_frac`, `batch_size`, `max_grad_norm`, `epochs`, `val_fraction`, `evals_per_epoch`, `patience`, `lr_decay_*` | — | gen-1 defaults | Same semantics as `train-draft-agent`; resumable. |
+| `lr`, `warmup_frac`, `batch_size`, `max_grad_norm`, `epochs`, `validation_fraction`, `evals_per_epoch`, `patience`, `lr_decay_*` | — | gen-1 defaults | Same semantics as `train-draft-agent`; resumable. |
 | `resume` | `Path \| None` | `None` | Continue an RL run (xor `checkpoint`). |
 
 *Initial schedule values are tunable, not correctness-bearing. `γ` is fixed at

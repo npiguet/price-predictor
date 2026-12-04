@@ -56,7 +56,7 @@ Trains policy + critic jointly on a recorded corpus.
 | `--batch-size` | 32 | States per gradient step. Resumable. |
 | `--max-grad-norm` | 1.0 | Per-group gradient-norm cap (FR-034). Resumable. |
 | `--epochs` | 100 | Max epochs (FR-039). Resumable. |
-| `--val-fraction` | 0.0025 | Draft-disjoint validation fraction — small held-out monitor (FR-035). Resumable. |
+| `--validation-fraction` | 0.0025 | Draft-disjoint validation fraction — small held-out monitor (FR-035). Resumable. |
 | `--evals-per-epoch` | 100 | Validate + checkpoint this many times per epoch ("mini-epochs") (FR-039). Resumable. |
 | `--patience` | 30 | Early-stop after this many mini-epochs w/o val improvement (FR-039). Resumable. |
 | `--resume <ckpt>` | none | Continue a run: restore weights+optimizer+epoch+best-val and inherit its training settings (CLI flags override; **architecture flags forbidden**); mutually exclusive with `--checkpoint` (FR-039, SC-006). |
