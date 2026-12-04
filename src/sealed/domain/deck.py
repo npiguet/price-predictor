@@ -1,4 +1,4 @@
-"""Deck: an ordered multiset of card names built from a sealed pool."""
+"""Deck: the cards, copies counted, built from a sealed pool."""
 
 from __future__ import annotations
 
@@ -20,9 +20,12 @@ BASIC_LAND_NAMES: frozenset[str] = frozenset(
 )
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class Deck:
-    """A built deck: card names in pick order, duplicate copies repeated.
+    """A built deck: card names in build order, duplicate copies repeated.
+
+    A deck is identified by its cards and their copy counts, not by their
+    order: two decks holding the same cards compare and hash equal.
 
     The set the deck was drawn from is context owned by the deck's container (a
     ``SealedPool``, a ``GeneratedDeck`` line, or a match), so it is not stored
@@ -39,8 +42,19 @@ class Deck:
     def __len__(self) -> int:
         return len(self.cards)
 
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Deck):
+            return NotImplemented
+        return self._sorted_cards() == other._sorted_cards()
+
+    def __hash__(self) -> int:
+        return hash(self._sorted_cards())
+
+    def _sorted_cards(self) -> tuple[str, ...]:
+        return tuple(sorted(self.cards))
+
     def card_multiset(self) -> Counter[str]:
-        """Card name → copy count — the deck's identity for mirror comparison."""
+        """Card name → copy count: what identifies the deck."""
         return Counter(self.cards)
 
     def nonbasic_cards(self) -> list[str]:
