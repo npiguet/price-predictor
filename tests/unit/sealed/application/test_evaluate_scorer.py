@@ -237,8 +237,7 @@ class TestGeneratePools:
     def _fake_generate(set_code, n_pools, pools_path, *, one_random_set):
         drawn = set_code or "MKM"
         (pools_path / "pools.txt").write_text(
-            "".join(f"{drawn};a{i}|b{i}
-" for i in range(n_pools)), encoding="utf-8",
+            "".join(f"{drawn};a{i}|b{i}\n" for i in range(n_pools)), encoding="utf-8",
         )
         return 0
 
