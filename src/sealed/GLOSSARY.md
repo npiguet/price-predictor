@@ -135,7 +135,7 @@ The card encoder the sealed package trains for itself, by predicting each card's
 _Avoid_: sealed BERT, winnability encoder, card encoder (when this one is meant)
 
 **Card embedding**:
-What the deck scorer and the deck picker read a card as: the card encoder's pooled card vector for the card without its name line, followed by the card's deterministic features. Every converted card's card embedding is computed once and stored, all of them by one card encoder, so changing the card encoder means computing them all again.
+What the deck scorer and the deck picker read a card as: the card encoder's pooled card vector for the card without its name line, followed by the card's deterministic features.
 _Avoid_: card vector, embedding (unqualified), npz, embedding cache (that is the effects package's ability embeddings)
 
 **Deterministic features**:
