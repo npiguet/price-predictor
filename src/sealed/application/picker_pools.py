@@ -11,7 +11,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from sealed.domain.card_embedding_layout import is_land_embedding
-from sealed.domain.greedy_deck_builder import NONLAND_DECK_SIZE
+from sealed.domain.deck_search import NONLAND_DECK_SIZE
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 from sealed.infrastructure.pool_file_reader import SealedPool
 

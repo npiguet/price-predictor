@@ -10,7 +10,7 @@ A **mean-like** scorer gives delta_add ~ (q(c) - qbar(D)) / (n+1): the same card
 helps a weak deck and hurts a strong one. The regression, the strong/weak
 context table, and the sign-disagreement fractions below separate the two.
 
-The land subset answers H5: would the greedy builder ever add a dual land, i.e.
+The land subset answers H5: would deck search ever add a dual land, i.e.
 is delta_add of an on-color land ever positive (and how does it compare to the
 best spells still in the pool)?
 
@@ -358,7 +358,7 @@ def analyse(rows: list[dict]) -> None:
     print("\n-- 2. KEY TABLE: same candidate quality, strong vs weak context ----")
     print_key_table(c, context_strength(rows))
     print_sign_disagreement(c)
-    print("\n-- 4. LAND SUBSET (H5: would the greedy ever add a dual?) ----------")
+    print("\n-- 4. LAND SUBSET (H5: would deck search ever add a dual?) ----------")
     print_land_classes(c)
     print_best_spell_gap(c)
     PositiveAdds.of(rows).report()

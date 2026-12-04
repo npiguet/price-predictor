@@ -49,7 +49,7 @@ This reverses the sign of gen1's known failure mode — "rates its own greedy
 decks highly, but those decks lose to `forge-best` ~57% of the time at Bo7,"
 the over-confidence / reward-hacking pattern documented in
 [`2026-04-26-gen2-initial-training.md`](2026-04-26-gen2-initial-training.md).
-The downstream story (in-play performance of greedy decks built from scorer
+The downstream story (in-play performance of deck-search decks built from scorer
 scores) is no longer the limiting factor for scorer deployment.
 
 The new encoder is the most plausible reason. Gen2 made the scorer better at

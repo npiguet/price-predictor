@@ -12,7 +12,7 @@ survey below grounds the *how* in concrete reused symbols.
 ## Codebase Survey
 
 The feature lives in a **new top-level `draft` package** that mirrors `sealed`
-and reuses its scorer, picker, greedy builder, embedding layout, card locator,
+and reuses its scorer, picker, deck search, embedding layout, card locator,
 checkpoint plumbing, and the Forge supervisor/worker pattern. Almost nothing
 here is genuinely new infrastructure — the new parts are the draft *state
 representation*, the two-headed *model*, the *training loop*, and a Java
@@ -35,7 +35,7 @@ representation*, the two-headed *model*, the *training loop*, and a Java
 | Forge supervisor that spawns/monitors/restarts a Java worker, stamps a `run_id`, reports throughput, handles SIGINT | `sealed/application/match_outcomes.py` (`MatchOutcomeSupervisor`) | **Reuse the pattern** for `generate-draft-data`'s supervisor. Gen-1 needs a single worker (not a pool), but the crash-restart + run-id + line-count-status loop is the same. The new supervisor additionally **reads** worker stdout (filter for `<<DRAFT-EVENT-JSON>>`), which the match supervisor does not (it discards stdout). |
 | Launch a Forge JVM worker, build classpath, kill process tree | `price_predictor/infrastructure/forge_jvm.py` (`build_jvm_command`, `build_forge_classpath`, `run_forge_worker`, `kill_process_tree`) | **Reuse** directly — the draft worker connector calls these exactly like `MatchWorkerConnector`/`PoolConnector`. |
 | Build a 40-card deck from a pool with the picker (forward → spell-quota walk → basics) | `sealed/application/pick_decks.py` + `deck_assembly.py` (`load_pool_embeddings`, `assemble_full_deck`) + `picker_model.decompose_picks` + `manabase.compute_basic_lands` | **Reuse** — the supervisor builds each seat's deck with this exact path. The picker runs on a 45-card pool unchanged (length-agnostic set transformer). |
-| Build a 40-card deck from a pool with SA | `sealed/domain/greedy_deck_builder.py` (`GreedyDeckBuilder`) | **Reuse** for `--build-method greedy` and for the §5.3 builder-validation diagnostic's SA reference. |
+| Build a 40-card deck from a pool with SA | `sealed/domain/deck_search.py` (`DeckSearch`) | **Reuse** for `--build-method greedy` and for the §5.3 builder-validation diagnostic's SA reference. |
 | Score decks with the frozen scorer in one batched pass | `sealed/application/evaluate_scorer.py:45` (`score_decks`) | **Reuse** to label each seat's deck. |
 | Load per-card `.npz` embeddings by Forge name, tolerate missing | `sealed/infrastructure/converted_card_locator.py` (`ConvertedCardLocator.load_embedding/load_text`) | **Reuse** — the loader and the supervisor both resolve card vectors through it; missing-embedding warning (≤20 names + total) mirrors existing pipelines. |
 | Card-embedding feature layout (`FEATURE_COUNT`, `is_land_embedding`) | `sealed/domain/card_embedding_layout.py` | **Reuse** — `embedding_dim` (the `.npz` width) is read from a card vector; `is_land_embedding` flags drive the spell-quota walk during labeling. |
@@ -199,7 +199,7 @@ are the implementation-level resolutions the plan needs.
 ### D7 — Builder-validation diagnostic delivery
 
 - **Decision**: a one-off **script** (≈40 lines), not a CLI subcommand
-  (FR-042), reusing `load_pool_embeddings` + picker + `GreedyDeckBuilder` +
+  (FR-042), reusing `load_pool_embeddings` + picker + `DeckSearch` +
   `score_decks`. Reads seat pools from an existing `drafts.jsonl` (or fresh
   pools). Reports picker-vs-SA Spearman, SA−picker gap median/spread, and the
   SA-vs-SA reference correlation across independent SA restarts.

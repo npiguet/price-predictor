@@ -1,4 +1,4 @@
-"""Unit tests for greedy deck builder and round-robin match writing."""
+"""Unit tests for deck search and round-robin match writing."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from sealed.application.evaluate_scorer import (
     write_round_robin_matches,
 )
 from sealed.domain.card_embedding_layout import total_dim
-from sealed.domain.greedy_deck_builder import GreedyDeckBuilder
+from sealed.domain.deck_search import DeckSearch
 from sealed.domain.scorer_model import ScorerConfig, SetTransformerScorer
 from sealed.infrastructure.scorer_store import ScorerStore
 
@@ -48,25 +48,25 @@ def _make_pool_embeddings(n_cards=60, n_lands=0):
     return names, embeddings
 
 
-class TestGreedyDeckBuilder:
+class TestDeckSearch:
     def test_returns_23_spells_when_pool_is_all_spells(self):
         model = _make_model()
         pool_names, pool_embeddings = _make_pool_embeddings(60, n_lands=0)
-        deck = GreedyDeckBuilder(model, pool_embeddings).build(pool_names)
+        deck = DeckSearch(model, pool_embeddings).build(pool_names)
         assert len(deck) == 23
 
     def test_deck_cards_are_from_pool(self):
         model = _make_model()
         pool_names, pool_embeddings = _make_pool_embeddings(60, n_lands=0)
-        deck = GreedyDeckBuilder(model, pool_embeddings).build(pool_names)
+        deck = DeckSearch(model, pool_embeddings).build(pool_names)
         for card in deck:
             assert card in pool_names
 
     def test_stops_when_no_improvement(self):
-        """Greedy search should converge (finite iterations)."""
+        """Deck search should converge (finite iterations)."""
         model = _make_model()
         pool_names, pool_embeddings = _make_pool_embeddings(40, n_lands=0)
-        deck = GreedyDeckBuilder(model, pool_embeddings).build(pool_names)
+        deck = DeckSearch(model, pool_embeddings).build(pool_names)
         assert len(deck) == 23
 
     def test_pool_with_lands_can_yield_more_than_23_picks(self):
@@ -75,7 +75,7 @@ class TestGreedyDeckBuilder:
         lands the scorer included."""
         model = _make_model()
         pool_names, pool_embeddings = _make_pool_embeddings(60, n_lands=5)
-        deck = GreedyDeckBuilder(model, pool_embeddings).build(pool_names)
+        deck = DeckSearch(model, pool_embeddings).build(pool_names)
         # Strict invariant: at least 23 picks, no more than 23 + n_lands.
         assert 23 <= len(deck) <= 23 + 5
 
@@ -85,7 +85,7 @@ class TestGreedyDeckBuilder:
         from sealed.domain.card_embedding_layout import is_land_embedding
         model = _make_model()
         pool_names, pool_embeddings = _make_pool_embeddings(60, n_lands=5)
-        deck = GreedyDeckBuilder(model, pool_embeddings).build(pool_names)
+        deck = DeckSearch(model, pool_embeddings).build(pool_names)
         spell_count = sum(
             1 for name in deck if not is_land_embedding(pool_embeddings[name])
         )
@@ -97,7 +97,7 @@ class TestGreedyDeckBuilder:
         model = _make_model()
         # 30 cards, 25 of them lands → only 5 spells, far short of 23.
         pool_names, pool_embeddings = _make_pool_embeddings(30, n_lands=25)
-        deck = GreedyDeckBuilder(model, pool_embeddings).build(pool_names)
+        deck = DeckSearch(model, pool_embeddings).build(pool_names)
         assert sorted(deck) == sorted(pool_names)
 
     def test_restarts_runs_search_multiple_times_and_keeps_best(self):
@@ -108,8 +108,8 @@ class TestGreedyDeckBuilder:
         model = _make_model()
         pool_names, pool_embeddings = _make_pool_embeddings(60, n_lands=0)
 
-        with patch("sealed.domain.greedy_deck_builder.random.shuffle") as mock_shuffle:
-            GreedyDeckBuilder(
+        with patch("sealed.domain.deck_search.random.shuffle") as mock_shuffle:
+            DeckSearch(
                 model, pool_embeddings, restarts=4,
             ).build(pool_names)
         assert mock_shuffle.call_count == 4
@@ -120,8 +120,8 @@ class TestGreedyDeckBuilder:
         model = _make_model()
         pool_names, pool_embeddings = _make_pool_embeddings(60, n_lands=0)
 
-        with patch("sealed.domain.greedy_deck_builder.random.shuffle") as mock_shuffle:
-            GreedyDeckBuilder(model, pool_embeddings).build(pool_names)
+        with patch("sealed.domain.deck_search.random.shuffle") as mock_shuffle:
+            DeckSearch(model, pool_embeddings).build(pool_names)
         assert mock_shuffle.call_count == 1
 
 

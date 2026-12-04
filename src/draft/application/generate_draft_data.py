@@ -4,7 +4,7 @@ The Java ``DraftWorkerMain`` runs Forge's draft AI for all pod seats and streams
 one ``<<DRAFT-EVENT-JSON>>`` transcript line per completed draft (boosters +
 per-seat agent, no deck/score). This supervisor reconstructs each seat's drafted
 pool from the booster geometry (FR-016), builds a 40-card deck per seat with the
-frozen picker (default) or SA greedy builder, scores the non-basic subset with
+frozen picker (default) or deck search, scores the non-basic subset with
 the frozen scorer, assembles a self-contained record, and appends it to
 ``drafts.jsonl``. A crashed worker is restarted until ``--n-drafts`` is reached
 (FR-011); SIGINT stops cleanly.
@@ -395,7 +395,7 @@ def _embeddable_pools(pools: list[list[str]], locator) -> list[_PreparedPool]:
     """The pools with enough embeddable cards to build a deck from; the others
     (< 23 cards) fail to ``([], None)``."""
     from sealed.application.deck_assembly import load_pool_embeddings
-    from sealed.domain.greedy_deck_builder import NONLAND_DECK_SIZE
+    from sealed.domain.deck_search import NONLAND_DECK_SIZE
 
     prepared: list[_PreparedPool] = []
     for i, pool in enumerate(pools):
@@ -486,7 +486,7 @@ class _PickerLabeler:
 
 
 class _GreedyLabeler:
-    """SA greedy builder + basics, then scorer (mirrors build-decks)."""
+    """Deck search + basics, then scorer (mirrors build-decks)."""
 
     def __init__(self, scorer, locator) -> None:
         self._scorer = scorer
@@ -503,9 +503,9 @@ class _GreedyLabeler:
             assemble_full_deck,
             load_pool_embeddings,
         )
-        from sealed.domain.greedy_deck_builder import (
+        from sealed.domain.deck_search import (
             NONLAND_DECK_SIZE,
-            GreedyDeckBuilder,
+            DeckSearch,
         )
 
         built: list[_BuiltDeck] = []
@@ -513,7 +513,7 @@ class _GreedyLabeler:
             embeddings, valid = load_pool_embeddings(pool, self._locator)
             if len(valid) < NONLAND_DECK_SIZE:
                 continue
-            chosen = GreedyDeckBuilder(self._scorer, embeddings).build(valid)
+            chosen = DeckSearch(self._scorer, embeddings).build(valid)
             built.append((i, assemble_full_deck(chosen, self._locator)))
         return _scored_results(self._scorer, self._locator, len(pools), built)
 

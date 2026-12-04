@@ -1,8 +1,8 @@
-# Simulated annealing for greedy deck builder — tuning notes
+# Simulated annealing for deck search — tuning notes
 
 ## Background
 
-The original `GreedyDeckBuilder` (in `src/sealed/domain/greedy_deck_builder.py`)
+The original `DeckSearch` (in `src/sealed/domain/deck_search.py`)
 is a pure hill-climbing local search:
 
 1. Start from a random 23-card subset of the pool (~90 cards).
@@ -27,7 +27,7 @@ colors compared to Forge's archetype-aware builder.
 
 ## What was added
 
-`GreedyDeckBuilder` supports simulated annealing plus multi-restart, exposed
+`DeckSearch` supports simulated annealing plus multi-restart, exposed
 through four params:
 
 - `temperature` (default `0.0` — pure greedy, behavior unchanged).

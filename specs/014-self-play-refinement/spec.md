@@ -33,7 +33,7 @@ from multiple sets, each line prefixed with its set code.
 
 ### User Story 2 — Build Scorer Decks from Pools (Priority: P2)
 
-As a practitioner, I want to feed pools through the scorer-guided greedy deck builder and
+As a practitioner, I want to feed pools through the scorer-guided deck search and
 produce a generated-decks file so that the Java match generator can use scorer-built decks
 without needing access to the Python model at runtime.
 
@@ -116,7 +116,7 @@ pools come from a randomly selected set. Run with `--set RVR` and verify all poo
   from the same set are needed.) With 10,000 decks across ~215 eligible sets, this is
   statistically negligible and not handled — accepted trade-off.
 - What happens when `build-decks` encounters a pool with fewer than 23 non-land cards that
-  have valid embeddings? The greedy builder should return the best deck possible from the
+  have valid embeddings? The deck search should return the best deck possible from the
   available cards, same as its current behavior with undersized pools.
 - What happens when `match-outcomes` workers crash during self-play generation? Same crash
   recovery as Phase 0: the Python supervisor restarts crashed workers, and the Java worker
@@ -137,7 +137,7 @@ pools come from a randomly selected set. Run with `--set RVR` and verify all poo
 - **FR-003**: Random set selection MUST use the same eligibility criteria as Phase 0 match
   generation: sets with a draft booster template, excluding un-sets (funny type).
 - **FR-004**: A new `build-decks` subcommand MUST read a pools file, build a scorer-guided
-  greedy deck for each pool (including deterministic basic land assignment), and write a
+  deck-search deck for each pool (including deterministic basic land assignment), and write a
   generated-decks file. When `--output` is not specified, the default output path is
   `output/sealed/generated-decks.txt`. When `--checkpoint` is not specified, the default
   scorer checkpoint is `models/sealed/scorer/latest.pt`. The CLI help text MUST document
@@ -180,7 +180,7 @@ pools come from a randomly selected set. Run with `--set RVR` and verify all poo
   Output of `generate-pools`. Contains non-basic-land card names from 6 boosters.
 - **Generated-decks file**: one deck per line; format `SET_CODE;Card1|Card2|...|Card40`.
   Output of `build-decks`. Contains complete 40-card decks (spells + non-basic lands + basic
-  lands) built by the scorer-guided greedy builder.
+  lands) built by the scorer-guided deck search.
 - **Match-outcomes file** (`match-outcomes.txt`): append-only; format
   `deck_A_cards;deck_B_cards;wins_A;wins_B`. Training data consumed by `train-scorer`.
 
@@ -219,7 +219,7 @@ pools come from a randomly selected set. Run with `--set RVR` and verify all poo
 
 ## Dependencies
 
-- Spec 013 (sealed deck scorer) — trained scorer model and `GreedyDeckBuilder`.
+- Spec 013 (sealed deck scorer) — trained scorer model and `DeckSearch`.
 - Spec 011/012 (sealed dataset / training data) — `match-outcomes` supervisor,
   `MatchWorkerMain`, `DeckBuilder` Java classes.
 - Spec 006 (card script parsing) — converted card text files for `build-decks`.

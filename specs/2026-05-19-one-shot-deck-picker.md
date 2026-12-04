@@ -2,7 +2,7 @@
 
 A one-shot sealed deck picker: a model that takes a sealed pool and returns 23
 nonland cards in a single forward pass, no iterative search at inference. The
-picker replaces `GreedyDeckBuilder`'s simulated-annealing loop with a single
+picker replaces `DeckSearch`'s simulated-annealing loop with a single
 encoder forward over the pool plus a per-card scoring head; basic lands are
 filled in by the existing `compute_basic_lands` manabase heuristic.
 
@@ -13,7 +13,7 @@ prohibitive.
 
 # Background
 
-`GreedyDeckBuilder` runs ~40–200 iterations of simulated annealing, each
+`DeckSearch` runs ~40–200 iterations of simulated annealing, each
 iteration scoring ~1100 candidate single-card moves with the gen4-512 Set
 Transformer scorer. The dominant cost is the scorer's per-iteration batched
 forward pass; the search itself is doing real compositional work (escaping
@@ -111,7 +111,7 @@ per nonbasic land that scored above the 23rd spell.
 
 `is_land_embedding` operates on the embedding's land-flag slot in
 the deterministic-feature block, already used by
-`GreedyDeckBuilder._partition_pool` and identical in semantics.
+`DeckSearch._partition_pool` and identical in semantics.
 
 The same `compute_basic_lands` call works regardless of how many
 nonbasic lands were chosen: it computes `40 − len(chosen)` basic
@@ -273,7 +273,7 @@ sampled "deck" passed to the scorer is `chosen` (the chosen spells
 deterministically by `compute_basic_lands` only when materializing
 the final 40-card deck for output (§ 2); the scorer is trained on
 the chosen-card representation (identical to what
-`GreedyDeckBuilder` feeds it), so adding basics to the scoring
+`DeckSearch` feeds it), so adding basics to the scoring
 input would be off-distribution noise with no benefit, since the
 basics are fixed post-hoc regardless.
 

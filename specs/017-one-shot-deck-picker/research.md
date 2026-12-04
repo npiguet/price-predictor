@@ -20,7 +20,7 @@ least once. Concrete pointers below.
 |---|---|---|---|
 | `ScorerConfig` (Set Transformer scorer architecture) | `src/sealed/domain/scorer_model.py:14` | Same family of architecture knobs (`d_model`, `n_layers`, `n_heads`, `d_ff`, `dropout`) | **Mirror, do not extend.** The picker is a different model — different forward signature (returns N logits, not a scalar), no PMA, an extra aux head — so a parallel `PickerConfig` dataclass is warranted. Same flag names as the scorer for practitioner familiarity. |
 | `SetTransformerScorer` (SAB stack + PMA + scoring MLP) | `src/sealed/domain/scorer_model.py:78` | Set-input transformer with SAB layers — exactly the trunk the picker needs | **Reuse SAB primitive.** The `SAB` class (`scorer_model.py:26`) is the unit set-transformer block; import and reuse it. No PMA in the picker (per-card head, not pooled). Aux head uses mean-pool (built inline, no new abstraction). |
-| `GreedyDeckBuilder` (iterative SA picker) | `src/sealed/domain/greedy_deck_builder.py:103` | Same role (pool → 23 nonland cards) the picker plays, but via search instead of policy | **Parallel concept.** The picker replaces the search loop at inference. Keep `GreedyDeckBuilder` (still used by `build-decks`, `evaluate-scorer`); add a sibling `PickerModel` in `domain/`. `_partition_pool` and `is_land_embedding` semantics are reused identically. |
+| `DeckSearch` (iterative SA picker) | `src/sealed/domain/deck_search.py:103` | Same role (pool → 23 nonland cards) the picker plays, but via search instead of policy | **Parallel concept.** The picker replaces the search loop at inference. Keep `DeckSearch` (still used by `build-decks`, `evaluate-scorer`); add a sibling `PickerModel` in `domain/`. `_partition_pool` and `is_land_embedding` semantics are reused identically. |
 | `BuildDecksUseCase` (build-decks CLI use case) | `src/sealed/application/build_decks.py:80` | Same role `pick-decks` plays: pool file → generated-decks.txt | **Mirror, do not share.** The two diverge in the per-pool inner loop (SA vs. forward pass) and in checkpoint-loading types (scorer vs. picker). Factor common pieces (`_count_complete_lines_and_truncate_partial`, log line cadence, deck-line writer) only after the picker version is working — premature extraction would cross-couple two specs that are still settling. Survey-mandated follow-up: once both work, evaluate whether the resume/append loop is extractable. |
 | `ScorerStore` (scorer .pt persistence) | `src/sealed/infrastructure/scorer_store.py:39` | Saves `(model_state_dict, optimizer_state_dict, epoch, best_val_*, config)` + optional encoder bits | **Mirror as `PickerStore`.** Same shape, different config dataclass (`PickerConfig`), different "best val" metric (`best_val_reward`, not `best_val_accuracy`). Reuse `torch_checkpoint.save_checkpoint` / `load_checkpoint` underneath (`src/price_predictor/infrastructure/torch_checkpoint.py:14`). |
 | `EmbeddingTable` (live card-embedding lookup) | `src/sealed/infrastructure/match_data_loader.py:EmbeddingTable` | Wraps a `(N_cards, d_model)` tensor with name↔index lookup, supports per-batch text-vector splicing for Phase B | **Reuse.** The picker training loop needs `embeddings[pool_card_index]` lookups identical to what the scorer does. Phase B is out of scope; only the frozen-cache read path is needed. |
@@ -32,7 +32,7 @@ least once. Concrete pointers below.
 | `ScorerConfig.d_model` derived from `.npz` cache width | `train_scorer.py:96`, `_resume_or_build_model:521` | Picker has the same constraint (FR-002, FR-034) | **Replicate the same `_check_*_width` fail-fast pattern** for both the scorer-checkpoint width and the picker-checkpoint width vs. embedding cache. |
 
 **Outcome**: 11 vocabulary overlaps surveyed. Of these, 9 are reused as-is or
-mirrored at the pattern level; 2 (`GreedyDeckBuilder` and `BuildDecksUseCase`)
+mirrored at the pattern level; 2 (`DeckSearch` and `BuildDecksUseCase`)
 are explicitly retained as parallel concepts because the picker is a different
 *model*, not a different *implementation of the same model*. Zero entities are
 silently duplicated.
@@ -42,9 +42,9 @@ silently duplicated.
 | Sub-problem | Existing solution | Decision |
 |---|---|---|
 | Set-input transformer trunk | `SAB` in `scorer_model.py:26` | **Reuse.** Plain SAB stack matches the spec's § 1 architecture. |
-| Pool-batch padding (variable N across pools) | `_concat_batches` in `greedy_deck_builder.py:322` zero-pads `(B, max_len)` indices and a separate boolean mask | **Reuse pattern.** Picker training batches `B = batch_size` pools with variable N; same `(B, max_N, d_model)` plus `(B, max_N)` real-card mask. nn.MultiheadAttention's `key_padding_mask` convention is already followed by `SetTransformerScorer.forward_prenormalized` — same convention here. |
+| Pool-batch padding (variable N across pools) | `_concat_batches` in `deck_search.py:322` zero-pads `(B, max_len)` indices and a separate boolean mask | **Reuse pattern.** Picker training batches `B = batch_size` pools with variable N; same `(B, max_N, d_model)` plus `(B, max_N)` real-card mask. nn.MultiheadAttention's `key_padding_mask` convention is already followed by `SetTransformerScorer.forward_prenormalized` — same convention here. |
 | Per-card embedding lookup from a name list | `BuildDecksUseCase._build_one_deck` (`build_decks.py:166`) loads `pool_embeddings[name]` via `ConvertedCardLocator.load_embedding` | **Reuse.** Identical pool-loading code path. |
-| Scoring sampled decks with a frozen scorer in a batched forward | `_score_batch` in `greedy_deck_builder.py:516` packs `(B, max_len)` index + mask, calls `model.forward_prenormalized`, runs under `torch.no_grad()` + autocast fp16 on CUDA | **Reuse pattern.** REINFORCE step 4 needs exactly this: stack `batch_size × N_samples` decks, pad to `max_len`, one frozen forward. The pool array is normalized once per batch (not per call) — same trick. |
+| Scoring sampled decks with a frozen scorer in a batched forward | `_score_batch` in `deck_search.py:516` packs `(B, max_len)` index + mask, calls `model.forward_prenormalized`, runs under `torch.no_grad()` + autocast fp16 on CUDA | **Reuse pattern.** REINFORCE step 4 needs exactly this: stack `batch_size × N_samples` decks, pad to `max_len`, one frozen forward. The pool array is normalized once per batch (not per call) — same trick. |
 | Frozen-encoder embedding cache (`.npz` per card, width = pooled text + features) | `EmbeddingStore` (`embedding_store.py`) saves; `ConvertedCardLocator.load_embedding` loads | **Reuse unmodified.** The picker consumes the cache the scorer already consumes. |
 | `.pt` checkpoint serialization with a dataclass config | `torch_checkpoint.save_checkpoint`/`load_checkpoint` (`torch_checkpoint.py:14, 20`) — used by both encoder and scorer stores | **Reuse.** `PickerStore` is a thin wrapper, same as `ScorerStore`. |
 | Resume-precedence resolution (CLI > stored `train_config` > dataclass default) | `_RESUMABLE_FLAG_NAMES` + `_dataclass_default` in `cli.py:882, 902` | **Reuse pattern.** Identical resume semantics expected of `train-picker`. |
@@ -226,7 +226,7 @@ optimization. Spec § 3.1 "Pool source" makes the in-memory choice fine.
 
 **Rationale**: Standard policy-gradient batching. `B*S` is the natural
 "deck-batch" dimension for the frozen scorer forward — matches `_score_batch`
-in `greedy_deck_builder.py` which the picker reuses through `forward_prenormalized`.
+in `deck_search.py` which the picker reuses through `forward_prenormalized`.
 
 ### D5: Frozen-scorer integration
 
@@ -236,12 +236,12 @@ in `torch.no_grad()` and `torch.autocast(device_type=..., dtype=torch.float16,
 enabled=(device.type == "cuda"))`. The pool cards are normalized once per
 batch via `scorer.normalize_features(...)`; sampled decks index into the
 normalized array and are passed via `scorer.forward_prenormalized(...)` (same
-trick `GreedyDeckBuilder._score_batch` uses to avoid per-call clones).
+trick `DeckSearch._score_batch` uses to avoid per-call clones).
 
 **Scoring input is chosen-only.** The deck handed to the scorer is the chosen
 spells + nonbasic lands — basic lands are NOT scored (FR-012). This is
-bit-for-bit the input `GreedyDeckBuilder` scores (`deck_spells + deck_lands`,
-`greedy_deck_builder.py:516`), so there is no reward-comparability divergence
+bit-for-bit the input `DeckSearch` scores (`deck_spells + deck_lands`,
+`deck_search.py:516`), so there is no reward-comparability divergence
 with prior SA results. Basic lands are added by `compute_basic_lands` only
 when materializing the final 40-card deck for output (inference / `pick-decks`);
 since that fill is deterministic and post-hoc, feeding basics into the scorer
@@ -254,7 +254,7 @@ Width check at startup: `scorer.config.d_model == embedding_dim` (where
 `train_scorer.py:430` (FR-034, FR-035).
 
 **Rationale**: Bit-for-bit reuse of the scorer integration pattern that
-`GreedyDeckBuilder` and `BuildDecksUseCase` already use.
+`DeckSearch` and `BuildDecksUseCase` already use.
 
 ### D6: Auditor scorer integration
 

@@ -19,7 +19,7 @@ from sealed.application.picker_sampling import (
 from sealed.application.picker_training_loop import _EntropySchedule, _should_stop
 from sealed.application.train_picker import RANDOM_SEED, TrainPickerConfig
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
-from sealed.domain.greedy_deck_builder import NONLAND_DECK_SIZE
+from sealed.domain.deck_search import NONLAND_DECK_SIZE
 
 # --------------------------------------------------------------------------- #
 # Sampler

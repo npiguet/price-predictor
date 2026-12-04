@@ -152,7 +152,7 @@ MatchOutcome ──reads──→ match-outcomes.txt (feature 012 output)
 
 ```text
 [best.pt checkpoint]
-    → evaluate-scorer (Python: generate pools + build deck A via greedy search)
+    → evaluate-scorer (Python: generate pools + build deck A via deck search)
     → [validation-matches-*.txt files] (split across workers)
     → Java workers (build deck B + play match)
     → [*-outcomes.txt files]

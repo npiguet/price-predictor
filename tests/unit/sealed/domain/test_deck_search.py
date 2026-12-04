@@ -1,4 +1,4 @@
-"""Unit tests for GreedyDeckBuilder restart-state initialization."""
+"""Unit tests for DeckSearch restart-state initialization."""
 
 from __future__ import annotations
 
@@ -13,11 +13,11 @@ from sealed.domain.card_embedding_layout import (
     IS_LAND,
     total_dim,
 )
-from sealed.domain.greedy_deck_builder import (
+from sealed.domain.deck_search import (
     COLOR_PAIRS,
     COLOR_PAIRS_STRATEGY,
     NONLAND_DECK_SIZE,
-    GreedyDeckBuilder,
+    DeckSearch,
     card_colors,
 )
 from sealed.domain.scorer_model import ScorerConfig, SetTransformerScorer
@@ -42,12 +42,12 @@ def _land_embedding() -> np.ndarray:
 
 def _make_builder(
     pool_embeddings: dict[str, np.ndarray], restarts: int | str,
-) -> GreedyDeckBuilder:
+) -> DeckSearch:
     model = SetTransformerScorer(ScorerConfig(
         n_layers=1, n_heads=4, n_seeds=4, d_ff=544, mlp_hidden=64,
     ))
     model.eval()
-    return GreedyDeckBuilder(model, pool_embeddings, restarts=restarts)
+    return DeckSearch(model, pool_embeddings, restarts=restarts)
 
 
 class TestRestartsValidation:
@@ -70,7 +70,7 @@ class TestRestartsValidation:
 
 class TestColorPairStates:
     """`_color_pair_states` builds one state per pair with a viable on-color
-    seed deck. The color filter applies only to the initial 23 spells."""
+    starting deck. The color filter applies only to the initial 23 spells."""
 
     def _build_pool(
         self,

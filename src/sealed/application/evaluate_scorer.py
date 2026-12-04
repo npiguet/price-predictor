@@ -15,7 +15,7 @@ from sealed.application.deck_assembly import (
     assemble_full_deck,
     load_pool_embeddings,
 )
-from sealed.domain.greedy_deck_builder import NONLAND_DECK_SIZE, GreedyDeckBuilder
+from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch
 from sealed.domain.round_robin_results import RoundRobinResults, aggregate_results
 from sealed.domain.round_robin_scheduling import row_major_pairings, split_evenly
 from sealed.domain.scorer_model import SetTransformerScorer
@@ -270,13 +270,13 @@ def _build_a_decks(
     pools: list[list[str]],
     locator: ConvertedCardLocator,
 ) -> list[list[str]]:
-    """Build one 40-card scorer deck per pool via greedy search.
+    """Build one 40-card scorer deck per pool via deck search.
 
     Every pool must be usable (``_usable_pools``)."""
     a_decks = []
     for pool_names in pools:
         pool_embeddings, valid_names = load_pool_embeddings(pool_names, locator)
-        nonland_deck = GreedyDeckBuilder(model, pool_embeddings).build(valid_names)
+        nonland_deck = DeckSearch(model, pool_embeddings).build(valid_names)
         a_decks.append(assemble_full_deck(nonland_deck, locator))
     return a_decks
 

@@ -2,7 +2,7 @@
 
 ``build-decks``, ``pick-decks``, and ``evaluate-scorer`` all turn a sealed pool
 into one 40-card deck the same way: load the pool's card embeddings, run a
-nonland selector (greedy search or picker walk), then complete the chosen
+nonland selector (deck search or picker walk), then complete the chosen
 nonlands to 40 cards with the heuristic basic-land manabase. Only the selector
 differs; the load and the completion are identical and live here so the three
 use cases cannot drift.

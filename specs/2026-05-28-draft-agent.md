@@ -35,14 +35,14 @@ arrive in gen 2.
 | Sealed scorer (`models/sealed/scorer/latest.pt`) | Labels each finished drafted deck with a scalar score. |
 | One-shot picker (`models/sealed/picker/latest.pt`) | Builds a 40-card deck from each seat's drafted pool for scoring. |
 | `.npz` cache from `encode-cards` (`output/cardsfolder/`) | Per-card vectors of width `embedding_dim = pooled_dim + FEATURE_COUNT`. |
-| `GreedyDeckBuilder` + `compute_basic_lands` | Fallback (SA) deck builder for labeling. |
+| `DeckSearch` + `compute_basic_lands` | Fallback (SA) deck builder for labeling. |
 | Forge-connector pattern (Python supervisor + Java worker) | Same as `generate-pools` / `match-outcomes`. |
 
 # Package layout
 
 Top-level Python package `draft`, hexagonal style (`domain` / `application` /
 `infrastructure`), entry point `python -m draft <subcommand>`. Imports from
-`sealed` (scorer, picker, `GreedyDeckBuilder`, card-embedding-layout helpers)
+`sealed` (scorer, picker, `DeckSearch`, card-embedding-layout helpers)
 and `price_predictor` (tokenizer); nothing in `sealed` or `price_predictor`
 imports back from `draft`. Model artefacts live at `models/draft/agent/`;
 data at `output/draft/`.
@@ -392,7 +392,7 @@ pair before committing to a large `generate-draft-data` run.
    walking its picks across its three boosters, per § 4.1 conventions);
    fresh pools also work.
 2. Build each pool two ways: the one-shot picker and the SA
-   `GreedyDeckBuilder`.
+   `DeckSearch`.
 3. Score both decks with the frozen scorer → `picker_score`, `sa_score`.
 4. Report **Spearman rank correlation** of `picker_score` vs `sa_score`
    across pools (the gating number); plus the distribution of

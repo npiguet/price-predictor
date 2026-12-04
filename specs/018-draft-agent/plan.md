@@ -15,7 +15,7 @@ Three deliverables: a `generate-draft-data` CLI (Python supervisor + Java
 the frozen sealed scorer; a `train-draft-agent` CLI that jointly trains both
 heads (CE on whitelisted seats + standardized MC-regression MSE on all
 non-failed seats); and a one-off picker-vs-SA builder-validation script. The
-whole stack reuses `sealed`'s scorer, picker, greedy builder, embedding layout,
+whole stack reuses `sealed`'s scorer, picker, deck search, embedding layout,
 card locator, checkpoint plumbing, and the Forge supervisor/worker pattern; the
 only genuinely new logic is the typed-token draft-state reconstruction
 (`POOL/PACK/PASSED/TAKEN` + recency) and the two-headed model. No RL, no live

@@ -16,7 +16,7 @@ import torch
 import torch.nn as nn
 
 from sealed.domain.card_embedding_layout import is_land_embedding
-from sealed.domain.greedy_deck_builder import NONLAND_DECK_SIZE
+from sealed.domain.deck_search import NONLAND_DECK_SIZE
 from sealed.domain.scorer_model import SAB
 
 

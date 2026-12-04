@@ -5,7 +5,7 @@ Generates (or reuses) N sealed pools, then builds one 40-card deck per pool with
 each of three methods:
 
   * ``forge-best``   - Forge's own optimal deckbuilder (``DeckBuilderMain``)
-  * ``deck-builder`` - the ``sealed build-decks`` scorer-guided greedy/SA search
+  * ``deck-builder`` - the ``sealed build-decks`` scorer-guided deck search
   * ``deck-picker``  - the ``sealed pick-decks`` one-shot policy picker
 
 It writes one file per method, each in the ``sealed build-decks --print-decks``
@@ -43,7 +43,7 @@ from sealed.application.build_decks import BuildDecksConfig, BuildDecksUseCase
 from sealed.application.deck_assembly import load_pool_embeddings
 from sealed.application.evaluate_scorer import format_decks_for_display, score_decks
 from sealed.application.pick_decks import LoadedPicker, PickDecksUseCase
-from sealed.domain.greedy_deck_builder import NONLAND_DECK_SIZE
+from sealed.domain.deck_search import NONLAND_DECK_SIZE
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 from sealed.infrastructure.evaluation_connector import EvaluationConnector
 from sealed.infrastructure.picker_store import PickerStore
@@ -211,7 +211,7 @@ def _run(args: argparse.Namespace) -> int:
     _log("Building forge-best decks (Forge JVM)...")
     forge_decks = EvaluationConnector().build_forge_decks(kept)
 
-    _log("Building deck-builder (scorer greedy/SA) decks...")
+    _log("Building deck-builder (scorer deck search) decks...")
     builder_decks = _build_builder_decks(
         kept, BuilderSetup(use_case=builder, scorer=scorer, locator=locator, config=bd_config))
 

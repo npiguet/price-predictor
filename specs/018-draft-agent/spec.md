@@ -166,7 +166,7 @@ distribution of their score gap, and the SA-vs-SA reference correlation.
 - **FR-001**: The feature MUST live in a top-level `draft` package laid out in
   hexagonal style (`domain` / `application` / `infrastructure`) with entry point
   `python -m draft <subcommand>`.
-- **FR-002**: `draft` MUST import from `sealed` (scorer, picker, greedy builder,
+- **FR-002**: `draft` MUST import from `sealed` (scorer, picker, deck search,
   card-embedding-layout helpers) and `price_predictor` (tokenizer); neither `sealed`
   nor `price_predictor` may import from `draft`.
 - **FR-003**: Model artefacts MUST be written under `models/draft/agent/` and data
@@ -365,7 +365,7 @@ distribution of their score gap, and the SA-vs-SA reference correlation.
 
 - **FR-042**: A one-off diagnostic script (not a CLI subcommand) MUST, over a few
   hundred drafted pools, build each pool with both the picker and the SA
-  greedy builder, score both with the frozen scorer, and report the picker-vs-SA
+  deck search, score both with the frozen scorer, and report the picker-vs-SA
   Spearman rank correlation, the distribution (median + spread) of the SA−picker
   score gap, and the SA-vs-SA reference correlation across independent SA restarts.
 

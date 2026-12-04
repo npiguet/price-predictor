@@ -21,7 +21,7 @@ Constitution Principle VII. Every bullet cites a concrete file or symbol.
 | `card_embedding_layout` | `src/sealed/domain/card_embedding_layout.py` | **Parallel concept, justified.** That module describes the sealed `.npz`: one pooled card vector plus trailing deterministic features. The effects cache is a different artifact — an `(n_lines, e_dim)` matrix row-aligned to a sidecar. Shape, arity, and consumers all differ. No rename is proposed because the names do not collide: the new module is `effects/domain/ability_cache_layout.py`. |
 | `DraftRecord` / `Booster` / `Seat` | `src/draft/domain/draft_geometry.py` | **Parallel concept, justified.** Same *shape of idea* — a self-contained JSONL record with an envelope and a payload — but a different domain. The effect record mirrors its split of pure domain dataclass from infrastructure serializer rather than reusing its types. |
 | `compute_basic_lands`, `BASIC_LAND_NAMES` | `src/sealed/domain/manabase.py`, `src/sealed/domain/deck.py` | **Reuse.** The root spec mandates `compute_basic_lands` for coverage and variant decks. |
-| `GreedyDeckBuilder` | `src/sealed/domain/greedy_deck_builder.py` | **Not used.** Coverage decks are weighted by record scarcity, not by a scorer; the root spec specifies the weighting directly. Recorded here so a reviewer does not assume it was overlooked. |
+| `DeckSearch` | `src/sealed/domain/deck_search.py` | **Not used.** Coverage decks are weighted by record scarcity, not by a scorer; the root spec specifies the weighting directly. Recorded here so a reviewer does not assume it was overlooked. |
 
 Two concepts reused, one extended, two parallel concepts introduced with justification, zero renames
 required.

@@ -34,7 +34,7 @@ reward (the frozen gen-4 scorer's mean rating of the picker's deterministic
 decks on held-out pools) of **2.234**, up from ~1.96 at the first epoch.
 Switching to a reward-ranked **top-k** objective and chaining four runs of it
 (deeper sample pools, greedier selection, gentler LR) then climbs the picker to
-**2.426** on scorer-score — past the gen4-512 greedy/SA builder's mean (2.36) by
+**2.426** on scorer-score — past the gen4-512 deck search's mean (2.36) by
 ~0.07. So as a *scorer-maximizer* the single-forward policy out-optimizes the
 explicit per-pool SA search.
 
@@ -135,7 +135,7 @@ the number is meaningful as (a) a within-run progress meter for the optimizer
 and (b) a win-rate proxy *relative to another builder scored by the same
 scorer*. Because the picker is trained to maximize exactly this quantity,
 chasing a rising val_reward is the intended behavior, not reward-hacking to be
-suppressed — the deployment goal is to out-maximize the greedy builder at the
+suppressed — the deployment goal is to out-maximize deck search at the
 shared objective, and the residual risk is only whether the picker reaches
 score regions where the scorer is poorly calibrated (the in-distribution
 shape check above argues it does not).
@@ -143,7 +143,7 @@ shape check above argues it does not).
 ## Deck-quality comparison — picker vs build-decks vs forge-best
 
 `scripts/compare_deck_builders.py` builds one deck per shared pool three ways
-(forge-best, the `build-decks` greedy/SA search, and the picker), then rates
+(forge-best, the `build-decks` deck search, and the picker), then rates
 all of them with the same gen-4 scorer so the score headers are directly
 comparable pool-by-pool. At this point — the REINFORCE-baseline picker, before
 top-k — it scored a notch below the SA builder on most pools, edged it on a
@@ -162,7 +162,7 @@ for in-distribution decks.
 
 ### Score ceiling: the gen4-512 builder's mean as the picker's target
 
-The picker amortizes the `build-decks` greedy/SA search, so the **mean deck
+The picker amortizes the `build-decks` deck search, so the **mean deck
 score that search achieves is the natural single-number target** the picker is
 trying to match (parity) and ideally exceed. Scoring all 10,000 gen4-512
 builder decks (`output/sealed/generated-decks-gen4-512.txt`) with the gen4-512

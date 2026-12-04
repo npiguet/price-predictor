@@ -14,7 +14,7 @@ from sealed.application.deck_assembly import (
 )
 from sealed.application.evaluate_scorer import format_decks_for_display, score_decks
 from sealed.domain.deck import Deck
-from sealed.domain.greedy_deck_builder import NONLAND_DECK_SIZE, GreedyDeckBuilder
+from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch
 from sealed.domain.scorer_model import SetTransformerScorer
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 from sealed.infrastructure.pool_file_reader import (
@@ -92,7 +92,7 @@ def _log_start(config: BuildDecksConfig, total: int) -> None:
     else:
         _log(
             f"Building decks for {total} pools (label={config.label}, "
-            f"pure greedy, restarts={config.restarts})..."
+            f"temperature 0, restarts={config.restarts})..."
         )
 
 
@@ -125,7 +125,7 @@ class BuildDecksUseCase:
 
     Mirrors the build pattern in
     ``sealed.application.evaluate_scorer._build_a_decks``: each pool's
-    embeddable card subset is fed to ``GreedyDeckBuilder``; basic lands are
+    embeddable card subset is fed to ``DeckSearch``; basic lands are
     added by ``compute_basic_lands`` over the chosen nonland texts. Pools
     with fewer than 23 embeddable cards are skipped.
     """
@@ -197,7 +197,7 @@ class BuildDecksUseCase:
         if len(valid_names) < NONLAND_DECK_SIZE:
             return None
 
-        nonland_deck = GreedyDeckBuilder(
+        nonland_deck = DeckSearch(
             model, pool_embeddings,
             temperature=config.sa_temperature,
             cooling=config.sa_cooling,

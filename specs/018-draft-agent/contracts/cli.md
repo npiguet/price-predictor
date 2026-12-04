@@ -93,7 +93,7 @@ picks + critic scalars on held-out states (SC-004).
 
 A ~40-line script run once per picker/scorer checkpoint pair before a large
 corpus run. Over a few hundred drafted pools, builds each pool with both the
-picker and the SA `GreedyDeckBuilder`, scores both with the frozen scorer, and
+picker and the SA `DeckSearch`, scores both with the frozen scorer, and
 prints:
 - picker-vs-SA **Spearman** rank correlation (the gating number),
 - the SA−picker score-gap distribution (median + spread),

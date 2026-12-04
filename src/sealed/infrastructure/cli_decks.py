@@ -6,7 +6,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from sealed.domain.greedy_deck_builder import COLOR_PAIRS_STRATEGY
+from sealed.domain.deck_search import COLOR_PAIRS_STRATEGY
 from sealed.infrastructure.cli_common import _add_cards_path, _add_embeddings_path, _embeddings_path
 
 
@@ -134,7 +134,7 @@ def _add_build_decks_search_flags(build_parser: argparse.ArgumentParser) -> None
         default=0.8,
         help=(
             "Initial temperature for simulated annealing (default: 0.8). "
-            "Set to 0 for pure greedy. Try 0.1-1.0 for SA; reasonable values "
+            "Set to 0 to accept only improving changes. Try 0.1-1.0 for SA; reasonable values "
             "depend on the magnitude of typical score differences for the model."
         ),
     )
@@ -146,7 +146,7 @@ def _add_build_decks_search_flags(build_parser: argparse.ArgumentParser) -> None
             "Per-iteration temperature multiplier (default: 0.85). "
             "Ignored if --sa-temperature is 0. Lower cooling = faster decay = "
             "shorter exploration window. Below ~0.85 SA may flee good basins "
-            "without finding new ones, which can produce worse decks than greedy."
+            "without finding new ones, which can produce worse decks than accepting only improving changes."
         ),
     )
     build_parser.add_argument(
@@ -155,7 +155,7 @@ def _add_build_decks_search_flags(build_parser: argparse.ArgumentParser) -> None
         default=200,
         help=(
             "Hard cap on swap iterations (default: 200). "
-            "Pure greedy stops earlier on convergence."
+            "A search that accepts only improving changes stops earlier on convergence."
         ),
     )
     build_parser.add_argument(
@@ -163,12 +163,12 @@ def _add_build_decks_search_flags(build_parser: argparse.ArgumentParser) -> None
         type=_parse_restarts,
         default=1,
         help=(
-            "Restart strategy. Either a positive integer N (run the greedy/SA "
-            "search N times per pool from independent random inits; default: 1) "
+            "Restart strategy. Either a positive integer N (run the deck "
+            "search N times per pool from different random starting decks; default: 1) "
             "or the literal 'color-pairs' (run one search per MTG two-color "
-            "pair, each seeded with an initial 23-spell deck filtered to "
-            "on-color cards; the search is unconstrained after init). The "
-            "highest-scoring deck across runs is kept."
+            "pair, each starting from a 23-spell deck filtered to "
+            "on-color cards; the search is unconstrained after the start). The "
+            "highest-scored restart is kept."
         ),
     )
 

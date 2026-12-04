@@ -11,7 +11,7 @@ from sealed.application.picker_sampling import (
     _sample_decks,
     _sampled_log_prob,
 )
-from sealed.domain.greedy_deck_builder import NONLAND_DECK_SIZE
+from sealed.domain.deck_search import NONLAND_DECK_SIZE
 
 
 def _batch(spells_in_small_pool: int, lands_in_big_pool: int):

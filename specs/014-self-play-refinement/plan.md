@@ -28,7 +28,7 @@ Add a self-play refinement loop to the sealed deck scorer pipeline. The loop gen
 | I. Fast Automated Tests | **PASS** | Unit tests for all new Python code (BuildDecksUseCase, pool format parsing, CLI wiring, random set selection). Java tests for SelfPlayMatchGenerator and GeneratedDecksIndex. Integration tests marked separately. |
 | II. Simplicity First | **PASS** | No new abstractions — extends existing classes (PoolConnector, MatchWorkerConnector, MatchOutcomeSupervisor, EvaluateScorerConfig). `build-decks` reuses the `_build_a_decks` pattern from evaluate_scorer. Method 5 is a simple file lookup. |
 | III. Data Integrity | **PASS** | Pool format includes set code for traceability. Generated-decks file preserves set provenance. Match outcomes use the same validated format as Phase 0. |
-| IV. Domain-Driven Design | **PASS** | New code follows hexagonal layering: `BuildDecksUseCase` (application) uses `GreedyDeckBuilder` + `compute_basic_lands` (domain) via `ConvertedCardLocator` + `ScorerStore` (infrastructure). Java self-play logic in `SelfPlayMatchGenerator` (parallel to `MatchGenerator`). |
+| IV. Domain-Driven Design | **PASS** | New code follows hexagonal layering: `BuildDecksUseCase` (application) uses `DeckSearch` + `compute_basic_lands` (domain) via `ConvertedCardLocator` + `ScorerStore` (infrastructure). Java self-play logic in `SelfPlayMatchGenerator` (parallel to `MatchGenerator`). |
 | V. MTG Forge Interoperability | **PASS** | Python↔Java bridge is the generated-decks file (flat text). No new runtime coupling. Java workers read the file at startup. |
 | VI. Documentation | **PASS** | CLI help text for all new/changed arguments. Quickstart guide for the self-play workflow. |
 | VII. Codebase-Aware Planning | **PASS** | See below. |
@@ -70,7 +70,7 @@ src/sealed/
 │   ├── generate_pools.py        # MODIFIED: support set_code=None
 │   └── match_outcomes.py        # MODIFIED: add generated_decks_path parameter
 ├── domain/
-│   ├── greedy_deck_builder.py   # UNCHANGED (reused)
+│   ├── deck_search.py   # UNCHANGED (reused)
 │   ├── manabase.py              # UNCHANGED (reused)
 │   └── scorer_model.py          # UNCHANGED (reused)
 └── infrastructure/

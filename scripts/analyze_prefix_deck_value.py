@@ -73,7 +73,7 @@ from draft_corpus_common import (
     read_records,
 )
 
-from sealed.domain.greedy_deck_builder import NONLAND_DECK_SIZE as DECK  # the builder chooses
+from sealed.domain.deck_search import NONLAND_DECK_SIZE as DECK  # the builder chooses
 
 
 def _hms(seconds: float) -> str:
@@ -225,7 +225,7 @@ def build_missing(corpus: Path, raw_path: Path, settings: ScoreSettings,
     if not early and not late:
         return
 
-    # GreedyDeckBuilder shuffles with the *global* stdlib RNG, which nothing in
+    # DeckSearch shuffles with the *global* stdlib RNG, which nothing in
     # src/ ever seeds -- the online trainer seeds torch and numpy and keeps its own
     # random.Random(seed) instance, so the corpora were built unseeded and their
     # deck_scores are not reproducible. Seeding here makes THIS run repeatable; it

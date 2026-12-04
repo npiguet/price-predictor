@@ -55,7 +55,7 @@ from _lib.style import BG, BLUE, GREEN, INK, INK2, MUTED, ORANGE, RULE
 from draft_corpus_common import PREFIX_AGENTS as ORDER
 from draft_corpus_common import prefix_curves, read_prefix_scores
 
-from sealed.domain.greedy_deck_builder import NONLAND_DECK_SIZE as DECK
+from sealed.domain.deck_search import NONLAND_DECK_SIZE as DECK
 
 # entity -> (light, dark, slot). Colour follows the entity everywhere, including
 # the gap panel, where a line wears the hue of the opponent it measures. The

@@ -1,6 +1,6 @@
 """Builder-validation diagnostic logic (FR-042).
 
-Decides whether the fast picker can stand in for the slow SA ``GreedyDeckBuilder``
+Decides whether the fast picker can stand in for the slow SA ``DeckSearch``
 as the data-gen label-builder. Over a few hundred drafted pools it builds each
 pool both ways, scores both with the frozen scorer, and reports:
 
@@ -133,7 +133,7 @@ def run_validate(config: ValidateBuilderConfig) -> BuilderDiagnostic:
         load_pool_embeddings,
     )
     from sealed.application.evaluate_scorer import score_decks
-    from sealed.domain.greedy_deck_builder import NONLAND_DECK_SIZE, GreedyDeckBuilder
+    from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch
     from sealed.domain.picker_model import decompose_picks
     from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
     from sealed.infrastructure.picker_store import PickerStore
@@ -172,10 +172,10 @@ def run_validate(config: ValidateBuilderConfig) -> BuilderDiagnostic:
             decompose_picks(logits[0].cpu(), embs, valid), locator,
         )
         sa_deck_a = assemble_full_deck(
-            GreedyDeckBuilder(scorer, embeddings).build(valid), locator,
+            DeckSearch(scorer, embeddings).build(valid), locator,
         )
         sa_deck_b = assemble_full_deck(
-            GreedyDeckBuilder(scorer, embeddings).build(valid), locator,
+            DeckSearch(scorer, embeddings).build(valid), locator,
         )
         scores = score_decks(scorer, [picker_deck, sa_deck_a, sa_deck_b], locator)
         picker_scores.append(scores[0])

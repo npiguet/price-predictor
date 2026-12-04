@@ -52,7 +52,7 @@ The first card of a new color costs three to four times what every further card 
 
 Color fixing is priced too, at about a tenth of the splash cost. In a 2×2 probe (splash spell, on-color dual land, both, neither) the dual offsets the splash penalty by +0.04 (t = 14): real color-fixing logic, small magnitude.
 
-The ladders compose into a decision rule. A new color enters the deck when the summed value gains of its cards, over the cards they displace, exceed the one-time color fee, less the fixing refund. The fee repeats for every additional color. The greedy search qualifies the rule: when several splash cards clear the fee only jointly, the first swap is score-negative on its own, and pure hill-climbing cannot take it. The simulated-annealing moves and color-pair restarts exist to cross exactly that valley.
+The ladders compose into a decision rule. A new color enters the deck when the summed value gains of its cards, over the cards they displace, exceed the one-time color fee, less the fixing refund. The fee repeats for every additional color. The deck search qualifies the rule: when several splash cards clear the fee only jointly, the first swap is score-negative on its own, and pure hill-climbing cannot take it. The simulated-annealing moves and color-pair restarts exist to cross exactly that valley.
 
 The deployed builds show the preference. gen4-512 builds 2 colors 34% of the time and 3 colors 58%, and it adapts to set structure: 2.2 mean colors on artifact-heavy Mirrodin sets, 4.0 on all-gold Alara Reborn (`post_hoc_slices.py`, section `decks`).
 
@@ -279,7 +279,7 @@ Builder families are trivially separable in the corpus: every Forge deck has 22 
 
 ### Single-swap decisions are partly checkpoint noise
 
-Three sibling gen-4 checkpoints agree on whole-deck ranking (Spearman 0.86–0.92) and on the direction of a swap (96–98%). They pick the same best swap out of twenty candidates only 48–66% of the time. The greedy builder's exact top choice is therefore partly model noise, even where the ranking it climbs is stable. Per-set held-out accuracy spread is likewise dominated by sampling noise (sd 0.087 observed vs 0.077 binomial): no robust per-set blind spot at ~30 matches per set.
+Three sibling gen-4 checkpoints agree on whole-deck ranking (Spearman 0.86–0.92) and on the direction of a swap (96–98%). They pick the same best swap out of twenty candidates only 48–66% of the time. The deck search's exact top choice is therefore partly model noise, even where the ranking it climbs is stable. Per-set held-out accuracy spread is likewise dominated by sampling noise (sd 0.087 observed vs 0.077 binomial): no robust per-set blind spot at ~30 matches per set.
 
 *Source: `t7_artifacts.py`, probes D1 and C.*
 

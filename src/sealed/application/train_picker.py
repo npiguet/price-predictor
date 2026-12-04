@@ -47,7 +47,7 @@ from sealed.application.picker_training_run import (
     TrainingModels,
     TrainingRun,
 )
-from sealed.domain.greedy_deck_builder import NONLAND_DECK_SIZE
+from sealed.domain.deck_search import NONLAND_DECK_SIZE
 from sealed.domain.picker_model import PickerConfig, PickerModel
 from sealed.domain.scorer_model import SetTransformerScorer
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator

@@ -9,9 +9,9 @@
 
 | Existing Concept | Location | Decision | Notes |
 |---|---|---|---|
-| `GreedyDeckBuilder` | `src/sealed/domain/greedy_deck_builder.py:15` | **Reuse** | Already builds 23-card nonland decks from pools using scorer. `build-decks` will call this directly. |
+| `DeckSearch` | `src/sealed/domain/deck_search.py:15` | **Reuse** | Already builds 23-card nonland decks from pools using scorer. `build-decks` will call this directly. |
 | `compute_basic_lands()` | `src/sealed/domain/manabase.py:20` | **Reuse** | Deterministic land assignment from nonland card texts. Already used in `evaluate_scorer._build_a_decks()`. |
-| `SetTransformerScorer` | `src/sealed/domain/scorer_model.py:66` | **Reuse** | The scorer model. `build-decks` loads a checkpoint and feeds it to `GreedyDeckBuilder`. |
+| `SetTransformerScorer` | `src/sealed/domain/scorer_model.py:66` | **Reuse** | The scorer model. `build-decks` loads a checkpoint and feeds it to `DeckSearch`. |
 | `ScorerConfig` | `src/sealed/domain/scorer_model.py:13` | **Reuse** | Immutable config dataclass stored in checkpoints. |
 | `ConvertedCardLocator` | `src/sealed/infrastructure/converted_card_locator.py:27` | **Reuse** | Card name → embedding/text file lookup with sanitization. Already used in evaluate_scorer. |
 | `LoadedScorerCheckpoint` | `src/sealed/infrastructure/scorer_store.py:19` | **Reuse** | Typed checkpoint record. `ScorerStore.load_checkpoint()` returns this. |
@@ -19,7 +19,7 @@
 | `MatchWorkerConnector` | `src/sealed/infrastructure/match_worker_connector.py:15` | **Extend** | Needs to pass `--generated-decks-path` system property to Java when in self-play mode. |
 | `MatchOutcomeSupervisor` | `src/sealed/application/match_outcomes.py:15` | **Extend** | Needs optional `generated_decks_path` parameter, forwarded to connector. |
 | `EvaluateScorerUseCase` | `src/sealed/application/evaluate_scorer.py:81` | **Extend** | `_generate_pools()` at line 137 hardcodes `"RVR"` — needs `set_code` parameter. |
-| `_build_a_decks()` | `src/sealed/application/evaluate_scorer.py:191` | **Reuse as template** | Module-level function that builds scorer decks from pools. The new `build-decks` subcommand will reuse the same pattern (load embeddings → `GreedyDeckBuilder.build()` → `compute_basic_lands()`). |
+| `_build_a_decks()` | `src/sealed/application/evaluate_scorer.py:191` | **Reuse as template** | Module-level function that builds scorer decks from pools. The new `build-decks` subcommand will reuse the same pattern (load embeddings → `DeckSearch.build()` → `compute_basic_lands()`). |
 | `_parse_pools()` | `src/sealed/application/evaluate_scorer.py:182` | **Extend** | Currently parses `Card1|Card2|...` per line. Needs to handle the new `SET_CODE;Card1|Card2|...` format. |
 | `MatchGenerator` (Java) | `forge-connector/.../MatchGenerator.java:27` | **Extend** | Needs a new `generateSelfPlayMatch()` method that takes deck A from a generated-decks file, rolls for method 1–5, and builds deck B accordingly. |
 | `DeckBuilder` (Java) | `forge-connector/.../DeckBuilder.java:38` | **Reuse** | Methods 1–4 already exist (`buildStandard`, `buildWithSwaps(3)`, `buildWithSwaps(8)`, `buildRandom`). Method 5 is pure file lookup, not a Java deck build. |
@@ -53,7 +53,7 @@ No parallel concepts introduced. All new functionality extends or composes exist
 
 #### Scorer deck building (the `_build_a_decks` pattern)
 - **Location**: `evaluate_scorer.py:191-221`
-- **Pattern**: For each pool → load embeddings via `ConvertedCardLocator` → `GreedyDeckBuilder(model, embeddings).build(names)` → `compute_basic_lands(nonland_texts)` → concatenate to 40-card deck.
+- **Pattern**: For each pool → load embeddings via `ConvertedCardLocator` → `DeckSearch(model, embeddings).build(names)` → `compute_basic_lands(nonland_texts)` → concatenate to 40-card deck.
 - **Reuse**: The new `build-decks` subcommand will extract this into `BuildDecksUseCase` with the same logic, operating on a pools file and writing a generated-decks file.
 
 #### Forge JVM helpers
@@ -119,9 +119,9 @@ No third instances found. No shared abstraction extraction needed.
 
 ### Decision 4: `build-decks` as a Python-only subcommand
 
-**Decision**: `build-decks` runs entirely in Python. It loads the scorer checkpoint, reads pools, builds decks using `GreedyDeckBuilder` + `compute_basic_lands()`, and writes the generated-decks file. No Java involved.
+**Decision**: `build-decks` runs entirely in Python. It loads the scorer checkpoint, reads pools, builds decks using `DeckSearch` + `compute_basic_lands()`, and writes the generated-decks file. No Java involved.
 
-**Rationale**: All components needed are already in Python: the scorer model, the greedy builder, the manabase calculator, and the card embedding locator. The Java side only needs to *read* generated decks, not build them.
+**Rationale**: All components needed are already in Python: the scorer model, deck search, the manabase calculator, and the card embedding locator. The Java side only needs to *read* generated decks, not build them.
 
 **Alternatives considered**:
 - Java-side deck building using scorer: rejected — would require serving the scorer as an API or embedding Python in Java. The spec explicitly designs the generated-decks file as the Python→Java bridge.

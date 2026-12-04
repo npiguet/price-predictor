@@ -90,7 +90,7 @@ def _print_agreement(out_pairs: list[dict], n_swaps: int) -> None:
           "improve-rate is balanced.")
     print("Deck-level agreement >> swap-level agreement means the checkpoints "
           "rank whole decks\nthe same way but disagree about which single card "
-          "swap is best -- so a greedy builder's\nindividual picks are riding "
+          "swap is best -- so deck search's\nindividual picks are riding "
           "on checkpoint noise.")
 
 

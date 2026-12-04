@@ -29,7 +29,7 @@ BLB;Moonrise Cleric|Bark-Knuckle Boxer|Valley Questcaller|...
 
 ### Generated-Decks File (`generated-decks.txt`)
 
-One complete 40-card deck per line, built by the scorer-guided greedy builder.
+One complete 40-card deck per line, built by the scorer-guided deck search.
 
 **Format**: `SET_CODE;Card1|Card2|...|Card40`
 

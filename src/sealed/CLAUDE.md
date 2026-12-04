@@ -24,7 +24,7 @@ None of these loads by itself. Read a topic file in full when its condition is m
 - `train-encoder` — trains the card encoder on per-card winnability labels aggregated from `cards-played.txt`, with an MLM auxiliary loss (`docs/training.md`).
 - `encode-cards` — writes one `.npz` embedding per converted card, beside it or in the `--embeddings-path` tree (`docs/embedding-cache.md`).
 - `generate-pools` — Java `PoolMain`; writes sealed pools (§ Pools and decks).
-- `build-decks` — the scorer greedily builds one 40-card deck per pool (§ Pools and decks).
+- `build-decks` — deck search with the scorer builds one 40-card deck per pool (§ Pools and decks).
 - `match-outcomes` — long-running supervisor over Java `MatchWorkerMain` workers; plays matches and appends the two corpora (`docs/match-outcomes.md`).
 - `train-scorer` — trains the Set Transformer deck scorer on `match-outcomes.txt` (`docs/training.md`).
 - `evaluate-scorer` — plays the scorer's decks against Forge's own best builder on fresh pools.

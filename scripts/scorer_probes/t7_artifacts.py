@@ -29,7 +29,7 @@ D -- Sibling-checkpoint agreement (H-swap-resolution), GPU, plus two
     inheritance" (AI:RemoveDeck cards vs matched controls).
     Three checkpoints trained on the same data with different bodies/weighting
     are asked to rank the same 20 single-card swaps per deck. High agreement on
-    whole decks but low agreement on swaps means the greedy builder's
+    whole decks but low agreement on swaps means deck search's
     single-swap decisions are model noise, not signal.
 
 Read-only w.r.t. the repo and the Y: drive. `--smoke` runs everything tiny on

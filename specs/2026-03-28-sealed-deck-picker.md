@@ -498,10 +498,10 @@ and be included automatically. Basic lands fill whatever land slots remain after
 
 Greedy hill-climbing may get stuck in local optima — for example, it cannot find a better blue-black build if the
 starting deck is red-green, because every individual swap away from red-green makes the deck worse before it gets better.
-If this is a problem, use simulated annealing or beam search instead of pure greedy search. The scorer supports any
+If this is a problem, use simulated annealing or beam search instead of pure deck search. The scorer supports any
 search strategy since it evaluates complete decks.
 
-`GreedyDeckBuilder` exposes simulated annealing via `--sa-temperature`, `--sa-cooling`, and `--sa-max-iterations`
+`DeckSearch` exposes simulated annealing via `--sa-temperature`, `--sa-cooling`, and `--sa-max-iterations`
 flags on `build-decks`. With `temperature == 0` the algorithm is pure greedy; with `temperature > 0` swaps are
 sampled from a softmax-temperature distribution over all candidates each iteration, and the best deck seen across
 all iterations is returned.
@@ -538,7 +538,7 @@ Before running self-play match generation, the Python side pre-builds a corpus o
 
        SET_CODE;Card1|Card2|...|CardN
 
-2. **Build scorer decks.** For each pool, build a deck using the scorer-guided greedy search (Phase 2), including
+2. **Build scorer decks.** For each pool, build a deck using the scorer-guided deck search (Phase 2), including
    deterministic basic land assignment. Write the results to a generated-decks file: one line per deck, formatted as:
 
        LABEL;SET_CODE;Card1|Card2|...|Card40
@@ -640,7 +640,7 @@ pool quality.
 
 1. **Generate N pools** (configurable, default 12) from a randomly selected sealed-legal set. If `--set` is specified
    on the CLI, all pools use that set instead.
-2. **Build decks from each pool**: For each pool, build one deck using the scorer-guided greedy search (deck A_i) and
+2. **Build decks from each pool**: For each pool, build one deck using the scorer-guided deck search (deck A_i) and
    one deck using Forge's SealedDeckBuilder (deck B_i). Both builders work from the same pool, so each has access to
    exactly the same cards. This produces N A-decks and N B-decks — 2N decks total.
 3. **Play round-robin cross-group matches**: Every A deck plays every B deck in a best-of-K match (configurable K,
@@ -667,7 +667,7 @@ The evaluation workflow is orchestrated by Python, with Java processes handling 
 1. **Pool generation (Python → Java)**: Python invokes a Java process to generate N fresh pools from a randomly
    selected sealed-legal set (or a specific set if `--set` is provided).
 2. **Deck building**:
-   - **A decks (Python)**: For each pool, the Python script builds deck A_i using the scorer-guided greedy search.
+   - **A decks (Python)**: For each pool, the Python script builds deck A_i using the scorer-guided deck search.
    - **B decks (Python → Java)**: For each pool, Python invokes a Java command-line tool that builds a deck using
      Forge's SealedDeckBuilder and returns the 40-card deck list via stdout.
 3. **Write validation matches files (Python)**: The N² match pairings (every A deck vs every B deck) are split into
@@ -709,7 +709,7 @@ per card (include or not). Train with binary cross-entropy against the search-pr
 - The search process evaluates hundreds of candidate decks; the one-shot model amortizes this into a single pass
 - The model can generalize patterns the search finds repeatedly ("in pools with strong red and blue, build red-blue")
   as implicit rules rather than rediscovering them every time
-- It can learn from non-greedy search labels (simulated annealing, beam search) that escape local optima
+- It can learn from non-deck search labels (simulated annealing, beam search) that escape local optima
 
 ## Optional RL Fine-Tuning
 

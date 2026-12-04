@@ -1,6 +1,6 @@
-"""Greedy deck builder: build a 23-spell + N-land deck from a sealed pool.
+"""Deck search: build a 23-spell + N-land deck from a sealed pool.
 
-The greedy holds the invariant "exactly 23 non-land cards in the deck" but
+The search holds the invariant "exactly 23 non-land cards in the deck" but
 lets the land count vary from 0 up to the basic-land budget. Each iteration
 considers four operations in a single batched scoring pass:
 
@@ -11,7 +11,7 @@ considers four operations in a single batched scoring pass:
 
 This shape lets the scorer make joint decisions like "splash a third color
 because the pool has fixers" — adding a dual land and changing a spell to a
-splash spell happen in separate iterations, but the greedy walks toward
+splash spell happen in separate iterations, but the search walks toward
 configurations where both are present whenever the score rewards them.
 """
 
@@ -36,11 +36,11 @@ MAX_LANDS_IN_DECK = DECK_SIZE - NONLAND_DECK_SIZE  # 17 — basics shrink to 0 a
 # instead of grinding through iterations that no longer change the deck.
 _EFFECTIVELY_GREEDY_TEMPERATURE = 1e-3
 
-# Sentinel value for the ``restarts`` parameter selecting color-pair seeded
-# init: one restart per MTG two-color pair, each restart's initial 23 spells
+# Sentinel value for the ``restarts`` parameter selecting color-pair
+# restarts: one restart per MTG two-color pair, each restart's starting 23 spells
 # filtered to cards whose colors are a subset of the pair. The full pool
 # remains available as ``spells_remaining``/``lands_remaining``, so the
-# search is unconstrained after init.
+# search is unconstrained after the start.
 COLOR_PAIRS_STRATEGY = "color-pairs"
 
 COLOR_PAIRS: tuple[frozenset[str], ...] = (
@@ -100,7 +100,7 @@ class _RestartState:
     finished: bool = False
 
 
-class GreedyDeckBuilder:
+class DeckSearch:
     """Build the best (23-spell + N-land) deck from a pool via single-card moves.
 
     Starts from a random 23-spell, 0-land subset, then iteratively scores
@@ -184,7 +184,7 @@ class GreedyDeckBuilder:
         - ``COLOR_PAIRS_STRATEGY`` → one init per MTG two-color pair,
           each restart's initial 23 spells filtered to on-color cards.
           The full pool remains as ``spells_remaining``/``lands_remaining``,
-          so the search is unconstrained after init.
+          so the search is unconstrained after the start.
         """
         if self._restarts == COLOR_PAIRS_STRATEGY:
             return self._color_pair_states(pool_names, spell_pool, land_pool)
@@ -218,7 +218,7 @@ class GreedyDeckBuilder:
         For each pair, the initial 23 spells are drawn from cards whose
         colors are a subset of the pair (colorless cards always qualify).
         ``spells_remaining`` and ``lands_remaining`` are the full pool minus
-        the chosen 23 — the color filter applies only to the seed deck.
+        the chosen 23 — the color filter applies only to the starting deck.
 
         Pairs without 23 eligible on-color spells are skipped. If every pair
         is skipped (degenerate pool), falls back to one random restart so

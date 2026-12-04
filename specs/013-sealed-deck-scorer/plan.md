@@ -16,7 +16,7 @@ Train a Set Transformer-based deck scorer on pairwise match outcomes using Bradl
 **Testing**: pytest (Python unit + integration), JUnit 5 (Java)
 **Target Platform**: Windows 11 (primary dev), Linux compatible
 **Project Type**: CLI + ML training pipeline
-**Performance Goals**: Greedy search ~1 second per deck (1500 candidate swaps, each a forward pass); evaluation time dominated by Forge match count (N² matches for N pools)
+**Performance Goals**: Deck search ~1 second per deck (1500 candidate swaps, each a forward pass); evaluation time dominated by Forge match count (N² matches for N pools)
 **Constraints**: Variable-length deck input (20-29 non-land cards), permutation invariance required, shared scorer weights for both decks in a training pair
 **Scale/Scope**: 10,000+ match outcomes for training, 544-dim feature vectors, ~5-15M model parameters
 
@@ -73,7 +73,7 @@ src/sealed/
 ├── application/
 │   ├── encode_cards.py              # EXISTING — update skip logic for dimension check
 │   ├── train_scorer.py              # NEW — training use case (data loading, training loop, validation)
-│   └── evaluate_scorer.py           # NEW — evaluation use case (greedy search, worker coordination)
+│   └── evaluate_scorer.py           # NEW — evaluation use case (deck search, worker coordination)
 └── infrastructure/
     ├── cli.py                       # EXISTING — add train-scorer and evaluate-scorer subcommands
     ├── embedding_store.py           # EXISTING — no changes needed
@@ -93,7 +93,7 @@ tests/unit/sealed/
 ├── application/
 │   ├── test_encode_cards.py               # EXISTING — add 544-dim / skip-logic tests
 │   ├── test_train_scorer.py               # NEW — training loop, loss computation, validation
-│   └── test_evaluate_scorer.py            # NEW — greedy search, result aggregation
+│   └── test_evaluate_scorer.py            # NEW — deck search, result aggregation
 └── infrastructure/
     ├── test_match_data_loader.py          # NEW — parsing, dataset construction, batching
     ├── test_scorer_store.py               # NEW — checkpoint save/load round-trip

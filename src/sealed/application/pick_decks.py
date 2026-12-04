@@ -21,7 +21,7 @@ from sealed.application.deck_assembly import (
     load_pool_embeddings,
 )
 from sealed.domain.deck import Deck
-from sealed.domain.greedy_deck_builder import NONLAND_DECK_SIZE
+from sealed.domain.deck_search import NONLAND_DECK_SIZE
 from sealed.domain.picker_model import PickerModel, decompose_picks
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 from sealed.infrastructure.picker_store import PickerStore

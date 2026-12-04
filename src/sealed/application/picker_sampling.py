@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 import torch
 
-from sealed.domain.greedy_deck_builder import NONLAND_DECK_SIZE
+from sealed.domain.deck_search import NONLAND_DECK_SIZE
 
 
 @dataclass(frozen=True)

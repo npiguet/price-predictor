@@ -215,7 +215,7 @@ What dropout does buy, despite the flat val_acc:
   directly.
 - **Out-of-distribution robustness.** Regularized models almost always degrade more
   gracefully on inputs unlike anything in training. This is exactly the gen1 failure
-  mode that motivated gen2 in the first place — gen1 rates its own greedy decks
+  mode that motivated gen2 in the first place — gen1 rates its own deck-search decks
   highly because the scorer was over-confident on OOD inputs. Dropout's payoff for
   this issue is invisible to val_acc (which is measured in-distribution) but should
   show up in `evaluate-scorer` head-to-head matches against forge-best.
