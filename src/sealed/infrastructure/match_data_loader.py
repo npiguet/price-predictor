@@ -128,10 +128,6 @@ def build_training_examples(
     table instead of repeating the full card vectors. Matches that reference
     cards without an embedding on disk are skipped with a warning to stderr.
 
-    Each match's two decks come from independent sealed pools — they share
-    no cards by construction. Don't introduce cross-deck features (e.g.
-    shared-card counts) here; they would be vacuously zero.
-
     ``embeddings_path`` is the ``.npz`` tree when it is not ``cards_path``.
     """
     builder = _ExampleBuilder(ConvertedCardLocator(cards_path, embeddings_path=embeddings_path))
