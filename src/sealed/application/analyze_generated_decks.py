@@ -85,7 +85,8 @@ def analyze_decks(
     for source, count in source_summary:
         print(f"  {source}: {count}")
     print(f"  total: {len(decks)}")
-    print(f"  distinct nonbasic card names: {len(distinct_names)}")
+    nonbasic_names = [n for n in distinct_names if n.lower() not in BASIC_LAND_NAMES]
+    print(f"  distinct nonbasic card names: {len(nonbasic_names)}")
     print(f"  unresolved card names (skipped from stats): {unresolved_total}")
     print()
 

@@ -79,3 +79,17 @@ def test_sealed_subcommand_dispatches() -> None:
     assert args.func is run_analyze_generated_decks
     assert args.decks_files == [Path("decks.txt")]
     assert args.no_rarity is False
+
+
+def test_distinct_nonbasic_count_excludes_basic_lands(monkeypatch, capsys, tmp_path) -> None:
+    import sealed.application.analyze_generated_decks as module
+
+    monkeypatch.setattr(
+        module, "_resolve_cards",
+        lambda names, locator: {name: _Card(["Creature"]) for name in names},
+    )
+    decks = [_deck("Bear", "Plains", "Plains", "Island", "Elf")]
+    module.analyze_decks(
+        decks, tmp_path, no_rarity=True, source_summary=[("decks.txt", 1)],
+    )
+    assert "distinct nonbasic card names: 2" in capsys.readouterr().out
