@@ -10,7 +10,7 @@
 
 ## Step 1: Re-encode cards to 544 dimensions
 
-The existing 512-dimensional embeddings need to be replaced with 544-dimensional vectors that include deterministic game features:
+The existing 512-dimensional embeddings need to be replaced with 544-dimensional vectors that include deterministic features:
 
 ```bash
 python -m sealed encode-cards --clean

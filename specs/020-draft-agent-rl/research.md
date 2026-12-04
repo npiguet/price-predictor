@@ -35,7 +35,7 @@ No parallel concept is introduced; no rename needed.
 | Checkpoint persistence | `draft/infrastructure/draft_agent_store.py` (`DraftAgentStore`) over `price_predictor.infrastructure.torch_checkpoint` | **Extend.** Add optional `rl_metadata` to `save_checkpoint`/`LoadedDraftAgentCheckpoint` (generation index, reference id, RL hyper-params). Backward compatible (defaults `None`). |
 | Resume-precedence flag resolution | `sealed/infrastructure/cli_resume.py` — `resolve_resumable_args` | **Reuse.** The RL CLI registers resumable flags `default=None` and resolves CLI > resumed `train_config` > dataclass default, exactly like `train-draft-agent`. |
 | Corpus read (streaming, partial-line tolerant) | `draft/infrastructure/draft_record_io.py` — `read_records` | **Reuse unchanged.** Multi-corpus = call it per `--drafts-path` / `--critic-corpus`. No schema change (spec FR-021). |
-| Card embeddings | `sealed/infrastructure/converted_card_locator.py` — `ConvertedCardLocator.load_embedding` (the `.npz` per card) | **Reuse.** Frozen encoder (Phase A); the trainer consumes cached card vectors, mirroring the gen-1 loader's shared-table memoization. |
+| Card embeddings | `sealed/infrastructure/converted_card_locator.py` — `ConvertedCardLocator.load_embedding` (the `.npz` per card) | **Reuse.** Frozen encoder (Phase A); the trainer consumes cached card embeddings, mirroring the gen-1 loader's shared-table memoization. |
 | Deck-score yardstick + per-agent summary | `draft/application/analyze_generated_decks.py` (`deck_score_summary`); `generate-draft-data` | **Reuse (US2/US3 runbook).** The cross-generation yardstick is `generate-draft-data --pick-mode argmax` over a fixed mix + `analyze-generated-decks --agent <each>`. No new code. |
 
 ### Convention alignment
@@ -195,7 +195,7 @@ out inside the trainer).
 
 ## Performance Review (Principle VIII)
 
-- **I/O batching & caching**: card vectors come from stored card embeddings via
+- **I/O batching & caching**: card embeddings come from stored card embeddings via
   `ConvertedCardLocator` memoized into one shared embedding table (gen-1
   `_Loader` pattern); each distinct card loaded once. Corpus read once via
   streaming `read_records`. **Addressed.**

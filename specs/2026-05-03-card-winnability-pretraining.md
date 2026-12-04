@@ -393,7 +393,7 @@ input: tokenized card text (sequence of token IDs, ~15% replaced with [MASK])
     ↓
 [pool layer]                         multi-query attention pool ‖ max pool
     ↓
-card vector (d_card)
+pooled card vector (d_card)
     ↓                                training-only:
     ├──→ [score_play head]           →  ∈ [-1, +1]
     ├──→ [score_draw head]           →  ∈ [-1, +1]
@@ -436,7 +436,7 @@ vector. Two stages internally:
     ↓
 [pool layer]
     ↓
-card vector (d_card)
+pooled card vector (d_card)
 ```
 
 **Transformer layers** (`N` typically 4-6). Standard transformer encoder
@@ -447,7 +447,7 @@ to body-text tokens. After the `N` layers, every token's output vector
 reflects context from the entire card, not just the token itself.
 
 **Pool layer** (single layer). Summarizes the `T` contextualized token
-vectors into a single fixed-size card vector via two parallel operations
+vectors into a single fixed-size pooled card vector via two parallel operations
 whose outputs are concatenated:
 
 | Operation                  | Description                                                                                                                                              |
@@ -458,7 +458,7 @@ whose outputs are concatenated:
 The two halves are concatenated to give `d_card = 2 * d_token`. With
 `d_token = 256` (mirroring the price-predictor), `d_card = 512`. `d_card`
 is independent of `K`; `K` controls per-query capacity, not the
-card-vector size. `d_token` must be divisible by `K` (default `K = 4`,
+pooled card vector size. `d_token` must be divisible by `K` (default `K = 4`,
 giving 64 dims per query).
 
 **Why multi-query attention rather than stacked pool layers.** The
@@ -493,7 +493,7 @@ vector, with activation matched to each head's range:
 
 Each head is deliberately the simplest possible projection — a strong
 architectural commitment that all representational work lives in the
-encoder. If a linear projection of the card vector can't fit a target,
+encoder. If a linear projection of the pooled card vector can't fit a target,
 the encoder is the problem, and a deeper head would just paper over it.
 
 The MLM head reads the contextualized token sequence (before the pool

@@ -1,7 +1,7 @@
 """T5: input-block ablation of the gen-4 sealed scorer on held-out matches.
 
 Per-card input is (text || det): the leading ``d_model - 32`` dims are the
-sealed-trained encoder's pooled text vector, the trailing 32 are deterministic
+sealed-trained encoder's pooled card vector, the trailing 32 are deterministic
 script features (pips, MV, color flags, P/T, is_land, ...).
 
 Question (experiments/2026-05-02-deterministic-feature-reliance.md): how much
@@ -12,7 +12,7 @@ vector of EVERY card of EVERY deck (the model normalizes the trailing det block
 itself, so all edits happen pre-normalization, in raw space):
 
     full          unmodified
-    text_mean     text block <- corpus-mean text vector (per-card text info gone)
+    text_mean     text block <- corpus-mean pooled card vector (per-card text info gone)
     text_shuffle  text block permuted within each deck (identity gone, bag kept)
     det_mean      det block  <- corpus-mean det vector
     both_mean     both        (floor: what does deck size alone predict?)
@@ -88,7 +88,7 @@ SIZES = {
 
 @dataclass(frozen=True)
 class CorpusMeans:
-    """The raw-space mean card vector over the distinct cards of the scored
+    """The raw-space mean card embedding over the distinct cards of the scored
     decks, one vote per card, split into its text and deterministic blocks."""
 
     text: np.ndarray
@@ -96,10 +96,10 @@ class CorpusMeans:
     n_cards: int
 
     @classmethod
-    def of(cls, bank: DeckBank, decks: list[int], text_dim: int) -> CorpusMeans:
+    def of(cls, bank: DeckBank, decks: list[int], pooled_vector_dim: int) -> CorpusMeans:
         names = {c for i in decks for c in bank.keys[i]}
         mean = np.stack([bank.emb[n] for n in sorted(names)]).mean(axis=0)
-        return cls(mean[:text_dim].copy(), mean[text_dim:].copy(), len(names))
+        return cls(mean[:pooled_vector_dim].copy(), mean[pooled_vector_dim:].copy(), len(names))
 
 
 @dataclass(frozen=True)
@@ -120,19 +120,19 @@ class Condition:
 
     def _erase_group(self, mat: np.ndarray) -> np.ndarray:
         idx = GROUPS[self.name]
-        text_dim = len(self.means.text)
-        mat[:, [text_dim + i for i in idx]] = self.means.det[idx]
+        pooled_vector_dim = len(self.means.text)
+        mat[:, [pooled_vector_dim + i for i in idx]] = self.means.det[idx]
         return mat
 
     def _erase_blocks(self, mat: np.ndarray, idx: int) -> np.ndarray:
-        text_dim = len(self.means.text)
+        pooled_vector_dim = len(self.means.text)
         if self.name in ("text_mean", "both_mean"):
-            mat[:, :text_dim] = self.means.text
+            mat[:, :pooled_vector_dim] = self.means.text
         if self.name in ("det_mean", "both_mean"):
-            mat[:, text_dim:] = self.means.det
+            mat[:, pooled_vector_dim:] = self.means.det
         if self.name == "text_shuffle":
             perm = np.random.default_rng([SEED, idx]).permutation(mat.shape[0])
-            mat[:, :text_dim] = mat[perm, :text_dim]
+            mat[:, :pooled_vector_dim] = mat[perm, :pooled_vector_dim]
         return mat
 
 
@@ -203,7 +203,7 @@ def print_meta(meta: dict) -> None:
           f"of {meta['deck_instances']} instances")
     print(f"distinct cards   : {meta['distinct_cards']} "
           f"(missing embeddings: {meta['missing_cards']})")
-    print(f"d_model={meta['d_model']}  text_dim={meta['text_dim']}  "
+    print(f"d_model={meta['d_model']}  pooled_vector_dim={meta['pooled_vector_dim']}  "
           f"det_dim={meta['det_dim']}  device={meta['device']}")
 
 
@@ -255,7 +255,7 @@ def print_interpretation(cond: dict) -> None:
           "   <- value of WHICH card carries WHICH text")
     print(f"acc(text_shuffle) - acc(text_mean) = "
           f"{fmt(a['text_shuffle'] - a['text_mean'])}"
-          "   <- value of the deck-level BAG of text vectors")
+          "   <- value of the deck-level BAG of pooled card vectors")
     print(f"acc(both_mean)                     = {fmt(a['both_mean'])}"
           "   <- deck-size-only floor")
 
@@ -278,13 +278,13 @@ def print_interpretation(cond: dict) -> None:
 def print_pairing_reading(a: dict, band: float) -> None:
     if abs(a["text_shuffle"] - a["full"]) <= band:
         print("\n- text_shuffle ~= full (within noise): the scorer reads the "
-              "deck's BAG of text vectors, not which card each vector is "
+              "deck's BAG of pooled card vectors, not which card each vector is "
               "attached to -- the per-card text/det pairing carries little "
               "ranking signal.")
     else:
         print("\n- text_shuffle < full (beyond noise): the scorer does use the "
               "per-card pairing of text with deterministic features, not just "
-              "the deck-level bag of text vectors.")
+              "the deck-level bag of pooled card vectors.")
 
 
 def print_floor_reading(bm: float, band: float) -> None:
@@ -333,10 +333,10 @@ def load_probe(args: argparse.Namespace) -> tuple[pl.Probe, int]:
     """The scorer and its text width, reported."""
     print(f"loading scorer (device={args.device or 'auto'}) ...")
     probe = pl.Probe.from_args(args, device=args.device)
-    text_dim = probe.d_model - pl.layout.FEATURE_COUNT
-    print(f"d_model={probe.d_model}  text[0:{text_dim}]  "
-          f"det[{text_dim}:{probe.d_model}]  device={probe.device}")
-    return probe, text_dim
+    pooled_vector_dim = probe.d_model - pl.layout.FEATURE_COUNT
+    print(f"d_model={probe.d_model}  text[0:{pooled_vector_dim}]  "
+          f"det[{pooled_vector_dim}:{probe.d_model}]  device={probe.device}")
+    return probe, pooled_vector_dim
 
 
 def load_held_out(args: argparse.Namespace, probe: pl.Probe) -> HeldOut:
@@ -376,7 +376,7 @@ def build_meta(args: argparse.Namespace, probe: pl.Probe, held: HeldOut,
         "n_missing_cards": len(bank.missing),
         "mean_over_cards": means.n_cards,
         "d_model": probe.d_model,
-        "text_dim": len(means.text),
+        "pooled_vector_dim": len(means.text),
         "det_dim": pl.layout.FEATURE_COUNT,
         "device": probe.device,
         "seed": SEED,
@@ -392,10 +392,10 @@ def run(args: argparse.Namespace) -> None:
     conditions = ["full", *GROUPS] if args.groups else CONDITIONS
     out = args.out or args.out_dir / (GROUPS_OUT if args.groups else DEFAULT_OUT)
 
-    probe, text_dim = load_probe(args)
+    probe, pooled_vector_dim = load_probe(args)
     held = load_held_out(args, probe)
     index = pl.MatchIndex.of(held.matches)
-    means = CorpusMeans.of(held.bank, index.decks, text_dim)
+    means = CorpusMeans.of(held.bank, index.decks, pooled_vector_dim)
     print(f"\ncorpus mean over {means.n_cards} distinct cards "
           f"(|text|={np.linalg.norm(means.text):.3f}, "
           f"|det|={np.linalg.norm(means.det):.3f})")

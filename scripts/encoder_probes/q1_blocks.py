@@ -2,7 +2,7 @@
 
 The gen-4 encoder pools with 8 learned queries whose 64-dim outputs are
 concatenated in query order (``_MultiQueryAttentionPool.forward``), so the
-512-dim card vector is 8 contiguous 64-dim blocks, block ``k`` = dims
+512-dim pooled card vector is 8 contiguous 64-dim blocks, block ``k`` = dims
 ``[64k, 64k+64)``. This script asks whether those blocks carry different
 information.
 """
@@ -25,7 +25,7 @@ from _lib.probe_run import run_probe  # noqa: E402
 from _lib.stats import covariance_eigenvalues, participation_ratio  # noqa: E402
 
 N_BLOCKS = 8
-BLOCK = pl.TEXT_DIM // N_BLOCKS  # 64
+BLOCK = pl.POOLED_VECTOR_DIM // N_BLOCKS  # 64
 LABEL_TARGETS = ("score_play", "played_rate", "cast_lift", "color_lift_U")
 FEATURE_TARGETS = ("mv", "power", "toughness", "pips_total", "is_creature")
 

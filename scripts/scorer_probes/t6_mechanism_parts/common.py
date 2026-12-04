@@ -31,7 +31,7 @@ class Ctx:
         self.model = self.probe.model
         self.device = self.probe.device
         self.d_model = self.probe.d_model
-        self.text_dim = self.d_model - pl.FC
+        self.pooled_vector_dim = self.d_model - pl.FC
         self.batch = args.batch
         self.rng = np.random.default_rng(SEED)
         self.bank = DeckBank(self.probe.embedding)

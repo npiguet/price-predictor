@@ -1,4 +1,4 @@
-"""The cached ``.npz`` text vectors: per-card lookup, the corpus cloud, the manifold gate."""
+"""The cached ``.npz`` pooled card vectors: per-card lookup, the corpus cloud, the manifold gate."""
 
 from __future__ import annotations
 
@@ -7,20 +7,20 @@ from typing import Sequence
 
 import numpy as np
 import pandas as pd
-from probe_encoder import TEXT_DIM
+from probe_encoder import POOLED_VECTOR_DIM
 
 
 def load_embedding_matrix(names: Sequence[str], join: pd.DataFrame) -> np.ndarray:
-    """``(len(names), 512)`` float32 text vectors from the stored card embeddings, located
+    """``(len(names), 512)`` float32 pooled card vectors from the stored card embeddings, located
     through the ``join`` table's ``npz_path``."""
     by_name = dict(zip(join["name"], join["npz_path"]))
-    out = np.empty((len(names), TEXT_DIM), dtype=np.float32)
+    out = np.empty((len(names), POOLED_VECTOR_DIM), dtype=np.float32)
     for i, name in enumerate(names):
         path = by_name.get(name)
         if path is None:
             raise KeyError(f"no cached embedding for card: {name!r}")
         with np.load(path) as f:
-            out[i] = f["embedding"][:TEXT_DIM]
+            out[i] = f["embedding"][:POOLED_VECTOR_DIM]
     return out
 
 
@@ -40,11 +40,11 @@ def corpus_embedding_matrix(
         with np.load(cache, allow_pickle=False) as f:
             return list(f["names"]), f["matrix"]
     paths = sorted(cards_path.rglob("*.npz"))
-    matrix = np.empty((len(paths), TEXT_DIM), dtype=np.float32)
+    matrix = np.empty((len(paths), POOLED_VECTOR_DIM), dtype=np.float32)
     names: list[str] = []
     for i, path in enumerate(paths):
         with np.load(path) as f:
-            matrix[i] = f["embedding"][:TEXT_DIM]
+            matrix[i] = f["embedding"][:POOLED_VECTOR_DIM]
         names.append(corpus_key(path, cards_path))
     np.savez_compressed(cache, names=np.array(names), matrix=matrix)
     return names, matrix

@@ -25,7 +25,7 @@ class ReferenceBatch:
     card_indices: torch.Tensor
     input_ids: torch.Tensor
     attention_mask: torch.Tensor
-    step0_text_vectors: torch.Tensor
+    step0_pooled_vectors: torch.Tensor
 
 
 @dataclass

@@ -39,7 +39,7 @@ class PcaBasis:
         comps = self.components
         return np.abs(comps @ comps.T - np.eye(comps.shape[0])).max()
 
-    def truncate(self, emb: np.ndarray, k: int, text_dim: int) -> np.ndarray:
+    def truncate(self, emb: np.ndarray, k: int, pooled_vector_dim: int) -> np.ndarray:
         """Copy of ``emb`` with text dims projected onto the top-k PCs.
 
         k=0 -> every card's text block becomes the corpus PCA mean.
@@ -49,12 +49,12 @@ class PcaBasis:
         out = emb.copy()
         if k >= self.components.shape[0]:
             return out
-        text = emb[:, :text_dim]
+        text = emb[:, :pooled_vector_dim]
         if k == 0:
-            out[:, :text_dim] = self.mean
+            out[:, :pooled_vector_dim] = self.mean
         else:
             V = self.components[:k]
-            out[:, :text_dim] = self.mean + (text - self.mean) @ V.T @ V
+            out[:, :pooled_vector_dim] = self.mean + (text - self.mean) @ V.T @ V
         return out
 
 
@@ -72,7 +72,7 @@ class Truncation:
         t0 = time.time()
 
         def trunc(mat):
-            return self.basis.truncate(mat, k, self.ctx.text_dim)
+            return self.basis.truncate(mat, k, self.ctx.pooled_vector_dim)
 
         s = self.ctx.score(self.ctx.mats(self.sample.decks, trunc))
         row = {"k": k, "explained_var": self.basis.explained(k),

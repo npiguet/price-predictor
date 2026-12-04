@@ -264,7 +264,7 @@ shared row's meaning is disambiguated by the `packs_ago` it is paired with
 ## Concat-into-`d_model` (vs add-at-fixed-width)
 
 The scorer and picker already concatenate their `FEATURE_COUNT` deterministic
-block onto the pooled-text vector and let `d_model = pooled_dim +
+block onto the pooled card vector and let `d_model = pooled_dim +
 FEATURE_COUNT` (no input projection). Following that convention for the
 draft features (type one-hot + recency embeddings) means `d_model` grows by
 the feature widths, and those dimensions persist through the entire residual

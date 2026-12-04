@@ -33,9 +33,9 @@ class DraftAgentArchitectureError(ValueError):
 class DraftAgentConfig:
     """Architecture record for one draft-agent instance (data-model §4).
 
-    ``embedding_dim`` is the ``.npz`` card-vector width; ``d_model`` is the
+    ``embedding_dim`` is the ``.npz`` card embedding width; ``d_model`` is the
     transformer's internal width. When ``d_model`` is left unset it defaults to
-    the concat width (frozen card vector + 4-dim type one-hot + recency
+    the concat width (frozen card embedding + 4-dim type one-hot + recency
     embeddings), so no input projection is inserted; an explicit non-default
     ``d_model`` inserts a single ``Linear(concat_width, d_model)`` (FR-025).
     ``packs`` and ``P`` (pack size) come from the corpus and size the
@@ -107,7 +107,7 @@ class DraftAgentModel(nn.Module):
 
     def forward(
         self,
-        card_emb: torch.Tensor,      # (B, N, embedding_dim) frozen card vectors
+        card_emb: torch.Tensor,      # (B, N, embedding_dim) frozen card embeddings
         type_idx: torch.Tensor,      # (B, N) long, TYPE_* indices
         packs_ago: torch.Tensor,     # (B, N) long
         pick_ago: torch.Tensor,      # (B, N) long

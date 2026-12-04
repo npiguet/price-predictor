@@ -92,7 +92,7 @@ class DeckPicker(nn.Module):
         """Run one forward pass over a batch of pools.
 
         Args:
-            pool_cards: ``(B, max_N, embedding_dim)`` card vectors.
+            pool_cards: ``(B, max_N, embedding_dim)`` card embeddings.
             pool_mask: ``(B, max_N)`` boolean, True = real pool card.
 
         Returns:

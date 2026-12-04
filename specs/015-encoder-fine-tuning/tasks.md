@@ -38,7 +38,7 @@ Single Python project with hexagonal layout under `src/`:
 
 ### Domain & infrastructure shape changes
 
-- [X] T002 [P] Remove `EmbeddingTable.freeze()`, `EmbeddingTable.unfreeze()`, `EmbeddingTable.is_frozen()` and add `EmbeddingTable.set_text_vectors(indices: LongTensor, text_vectors: FloatTensor) -> None` (writes the leading `2 * d_model` columns of the rows at `indices` from `text_vectors` through a non-leaf assignment so autograd flows back) in `src/sealed/infrastructure/match_outcomes_loader.py`. Prior art: existing `EmbeddingTable.__init__`/`forward` in the same file (research.md `EmbeddingTable` row).
+- [X] T002 [P] Remove `EmbeddingTable.freeze()`, `EmbeddingTable.unfreeze()`, `EmbeddingTable.is_frozen()` and add `EmbeddingTable.set_pooled_vectors(indices: LongTensor, pooled_vectors: FloatTensor) -> None` (writes the leading `2 * d_model` columns of the rows at `indices` from `pooled_vectors` through a non-leaf assignment so autograd flows back) in `src/sealed/infrastructure/match_outcomes_loader.py`. Prior art: existing `EmbeddingTable.__init__`/`forward` in the same file (research.md `EmbeddingTable` row).
 
 - [X] T003 [P] Extend `LoadedScorerCheckpoint` in `src/sealed/infrastructure/scorer_store.py` with optional fields `encoder_state_dict: dict[str, Any] | None = None`, `encoder_config: dict[str, Any] | None = None`, and `train_config: dict[str, Any] | None = None`. Prior art: existing `LoadedScorerCheckpoint` dataclass in the same file (research.md, data-model.md §LoadedScorerCheckpoint).
 
@@ -66,7 +66,7 @@ Single Python project with hexagonal layout under `src/`:
 
 - [X] T011 [P] Update `tests/unit/sealed/application/test_train_scorer.py`: drop fixtures and assertions referencing `--unfreeze-embeddings` and `--val-interval`; rename uses to `--embedding-lr 0` (Phase A) where the prior `unfreeze_embeddings=False` semantics apply. Existing Phase A behavior tests stay green; new Phase B tests land in Phase 3.
 
-- [X] T012 [P] Update `tests/unit/sealed/infrastructure/test_match_outcomes_loader.py`: drop tests covering `EmbeddingTable.freeze/unfreeze/is_frozen`. Add a focused unit test for `EmbeddingTable.set_text_vectors` asserting (a) the leading `2 * d_model` columns of the rows at `indices` are overwritten, (b) the trailing deterministic-feature slice is untouched, (c) gradient flows from a downstream loss back through `text_vectors` to its source tensor. Depends on T002.
+- [X] T012 [P] Update `tests/unit/sealed/infrastructure/test_match_outcomes_loader.py`: drop tests covering `EmbeddingTable.freeze/unfreeze/is_frozen`. Add a focused unit test for `EmbeddingTable.set_pooled_vectors` asserting (a) the leading `2 * d_model` columns of the rows at `indices` are overwritten, (b) the trailing deterministic-feature slice is untouched, (c) gradient flows from a downstream loss back through `pooled_vectors` to its source tensor. Depends on T002.
 
 - [X] T013 [P] Update `tests/unit/sealed/infrastructure/test_cli.py`: drop `--unfreeze-embeddings` and `--val-interval` references in `train-scorer` test fixtures. (The `--encoder-path` → `--encoder-checkpoint` rename for `encode-cards` test fixtures lands in Phase 4 alongside the actual flag rename — see T049.)
 
@@ -74,7 +74,7 @@ Single Python project with hexagonal layout under `src/`:
 
 - [X] T047 [P] Add deterministic train/val split test in `tests/unit/sealed/application/test_train_scorer.py` (FR-011a, research.md Decision §10): given the same `match-outcomes.txt` content and `random_seed=42`, two invocations of `_load_dataset` produce identical train/val index sets. Asserts existing behavior — no implementation change — locking it down so future refactors don't accidentally non-determinize the split.
 
-**Checkpoint**: Foundation ready — both phases now use AdamW with per-group max-norm 1.0 clipping, validation runs once per epoch, `--patience` drives early stopping, `EmbeddingTable.set_text_vectors` exists, and every checkpoint persists `train_config`. User story implementation can now begin in parallel.
+**Checkpoint**: Foundation ready — both phases now use AdamW with per-group max-norm 1.0 clipping, validation runs once per epoch, `--patience` drives early stopping, `EmbeddingTable.set_pooled_vectors` exists, and every checkpoint persists `train_config`. User story implementation can now begin in parallel.
 
 ---
 
@@ -94,7 +94,7 @@ Single Python project with hexagonal layout under `src/`:
 
 - [X] T018 [P] [US1] Add within-batch encoder cache test in `tests/unit/sealed/application/test_train_scorer.py`: with a mock encoder counting forward calls, a batch containing card X three times triggers exactly one encoder forward for card X, but autograd accumulates gradients from all three references into the encoder parameters (FR-007).
 
-- [X] T019 [P] [US1] Add reference-batch drift test in `tests/unit/sealed/application/test_train_scorer.py`: run two Phase B steps on a tiny synthetic corpus + tiny encoder; assert the captured `ReferenceBatch.step0_text_vectors` has shape `(num_unique, 2 * d_model)`, that step-0 drift is `0.0`, and that drift after one optimizer step is `> 0.0` (FR-012, Decision §5).
+- [X] T019 [P] [US1] Add reference-batch drift test in `tests/unit/sealed/application/test_train_scorer.py`: run two Phase B steps on a tiny synthetic corpus + tiny encoder; assert the captured `ReferenceBatch.step0_pooled_vectors` has shape `(num_unique, 2 * d_model)`, that step-0 drift is `0.0`, and that drift after one optimizer step is `> 0.0` (FR-012, Decision §5).
 
 - [X] T020 [P] [US1] Add `--patience` early-stopping test in `tests/unit/sealed/application/test_train_scorer.py`: synthetic loop where scorer accuracy peaks at epoch 1 and never improves; with `--patience 3` training stops after epoch 4 (1 + 3) and `best_*.pt` reflects epoch 1 (FR-011).
 
@@ -106,7 +106,7 @@ Single Python project with hexagonal layout under `src/`:
 
 ### Implementation for User Story 1
 
-- [X] T023 [P] [US1] Add `CardEncoder.encode_batch_text(input_ids: LongTensor, attention_mask: LongTensor, *, with_grad: bool) -> FloatTensor` in `src/sealed/domain/card_encoder.py`. Returns a `(B, 2 * d_model)` text-vector slice (no deterministic-feature concat). When `with_grad=True`, runs without `torch.no_grad()` and uses `CardPriceTransformerModel._encode_and_pool` directly so gradients flow into the encoder parameter group. The existing single-card `encode()` method stays as-is (used by `encode-cards`). Prior art: existing `CardEncoder.encode` and `CardPriceTransformerModel.encode` (research.md `CardEncoder` and `CardPriceTransformerModel.encode` rows).
+- [X] T023 [P] [US1] Add `CardEncoder.encode_batch_pooled(input_ids: LongTensor, attention_mask: LongTensor, *, with_grad: bool) -> FloatTensor` in `src/sealed/domain/card_encoder.py`. Returns a `(B, 2 * d_model)` pooled-vector slice (no deterministic-feature concat). When `with_grad=True`, runs without `torch.no_grad()` and uses `CardPriceTransformerModel._encode_and_pool` directly so gradients flow into the encoder parameter group. The existing single-card `encode()` method stays as-is (used by `encode-cards`). Prior art: existing `CardEncoder.encode` and `CardPriceTransformerModel.encode` (research.md `CardEncoder` and `CardPriceTransformerModel.encode` rows).
 
 - [X] T024 [US1] Extend `_TrainingContext` and `ResumeState` in `src/sealed/application/train_scorer.py`. `_TrainingContext` gains `encoder: CardPriceTransformerModel | None`, `tokenizer: MtgTokenizer | None`, `card_token_cache: dict[int, tuple[Tensor, Tensor]] | None`, `reference_batch: ReferenceBatch | None`, `train_config: dict[str, Any]`. `ResumeState` gains `encoder_state_dict: dict | None` and `phase: Literal["A", "B"]`. Add a private `ReferenceBatch` dataclass in the same file (fields per `data-model.md §ReferenceBatch`). Depends on T005.
 
@@ -114,9 +114,9 @@ Single Python project with hexagonal layout under `src/`:
 
 - [X] T026 [US1] Update `_build_optimizer` in `src/sealed/application/train_scorer.py` so that when an encoder is present the second AdamW param group is `encoder.parameters()` at `embedding_lr` (replacing the prior `EmbeddingTable.parameters()` second group). When no encoder is present (Phase A), the existing single-group dispatch stands. Depends on T007, T024.
 
-- [X] T027 [US1] Implement encoder forward + within-batch cache in `_train_one_epoch` (`src/sealed/application/train_scorer.py`). For each batch in Phase B: (a) collect the unique embedding-table row indices from `winner_indices ∪ loser_indices`; (b) populate `card_token_cache[row]` for any rows seen for the first time using the tokenizer + `ConvertedCardLocator.load_text`; (c) stack the unique cards' `(input_ids, attention_mask)` and call `encoder.encode_batch_text(..., with_grad=True)` exactly once per batch; (d) write the resulting text vectors into `EmbeddingTable.set_text_vectors(unique_indices, text_vectors)`; (e) proceed with the existing scorer forward + Bradley-Terry loss + backward path. The cache `dict` is local to the per-step scope so it goes out of scope after `optimizer.step()` (FR-007, Decision §4). Depends on T002, T023, T024, T026.
+- [X] T027 [US1] Implement encoder forward + within-batch cache in `_train_one_epoch` (`src/sealed/application/train_scorer.py`). For each batch in Phase B: (a) collect the unique embedding-table row indices from `winner_indices ∪ loser_indices`; (b) populate `card_token_cache[row]` for any rows seen for the first time using the tokenizer + `ConvertedCardLocator.load_text`; (c) stack the unique cards' `(input_ids, attention_mask)` and call `encoder.encode_batch_pooled(..., with_grad=True)` exactly once per batch; (d) write the resulting pooled card vectors into `EmbeddingTable.set_pooled_vectors(unique_indices, pooled_vectors)`; (e) proceed with the existing scorer forward + Bradley-Terry loss + backward path. The cache `dict` is local to the per-step scope so it goes out of scope after `optimizer.step()` (FR-007, Decision §4). Depends on T002, T023, T024, T026.
 
-- [X] T028 [US1] Implement reference-batch capture at step 0 of Phase B in `_train_one_epoch` (`src/sealed/application/train_scorer.py`): on the first Phase B batch, after the encoder forward but before `optimizer.step()`, store `card_indices`, `input_ids`, `attention_mask`, and `step0_text_vectors = text_vectors.detach().clone()` on the training device into `ctx.reference_batch`. Log a single line recording the reference batch size (number of unique cards). Depends on T024, T027.
+- [X] T028 [US1] Implement reference-batch capture at step 0 of Phase B in `_train_one_epoch` (`src/sealed/application/train_scorer.py`): on the first Phase B batch, after the encoder forward but before `optimizer.step()`, store `card_indices`, `input_ids`, `attention_mask`, and `step0_pooled_vectors = pooled_vectors.detach().clone()` on the training device into `ctx.reference_batch`. Log a single line recording the reference batch size (number of unique cards). Depends on T024, T027.
 
 - [X] T029 [US1] Implement the new drift metric helper in `src/sealed/application/train_scorer.py`: a private `_embedding_drift(ctx: _TrainingContext) -> float` that, when `ctx.reference_batch is not None`, runs the encoder under `model.eval()` over the cached `(input_ids, attention_mask)` and returns `(current - step0).norm(dim=-1).mean().item()`. Replaces the prior lookup-table snapshot logic. Append the value to `TrainingMetrics.embedding_drifts` once per epoch, and pipe it (plus the encoder grad-norm computed in T008) into `_print_epoch_report`. In Phase A, `embedding_drifts` stays empty and the encoder line is omitted (FR-012). Depends on T024, T028.
 
@@ -253,7 +253,7 @@ US4 has no incremental implementation beyond US1's drift metric (T029) and Phase
 
 ```bash
 # Three different files, no shared edit surface — run together:
-Task: "Remove EmbeddingTable.freeze/unfreeze/is_frozen and add set_text_vectors in src/sealed/infrastructure/match_outcomes_loader.py"  # T002
+Task: "Remove EmbeddingTable.freeze/unfreeze/is_frozen and add set_pooled_vectors in src/sealed/infrastructure/match_outcomes_loader.py"  # T002
 Task: "Extend LoadedScorerCheckpoint in src/sealed/infrastructure/scorer_store.py"                                                  # T003
 Task: "Drop --unfreeze-embeddings/--val-interval references in tests/unit/sealed/application/test_train_scorer.py"                  # T011
 ```

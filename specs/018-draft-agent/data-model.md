@@ -144,7 +144,7 @@ Mirrors `DeckPickerConfig` (`sealed/domain/deck_picker.py`).
 
 | Field | Default | Rule |
 |---|---|---|
-| `embedding_dim` | derived from `.npz` width | read from a sample card vector at startup. |
+| `embedding_dim` | derived from `.npz` width | read from a sample card embedding at startup. |
 | `d_model` | `embedding_dim + 4 + d(packs_ago) + d(pick_ago)` | non-default inserts `Linear(concat_width, d_model)` (FR-025). |
 | `n_layers` | 4 | SAB layers (FR-024). |
 | `n_heads` | 8 | `d_model % n_heads == 0`, validated fast at startup (FR-026, SC-006). |

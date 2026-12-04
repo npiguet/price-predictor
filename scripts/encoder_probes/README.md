@@ -54,7 +54,7 @@ The record's run read these (`NAS` is `Y:\Nicolas\mtg\mtg-models-data`):
 | `probe_paths.py` | the harness's input flags (`add_join_arguments`, `add_encoder_arguments`) and `EncoderPaths`, the paths one script reads and writes, with the intermediates it locates in `--out-dir` | — |
 | `probe_join.py` | label↔text↔printings join: name → converted-file resolution, seed-42 split reconstruction, Forge hints, earliest printings, the cached join table | — |
 | `probe_encoder.py` | checkpoint load + bit-exact re-encode (`EncoderRunner`), the converted-text reader | — |
-| `probe_embeddings.py` | the cached `.npz` text vectors: per-card matrix, corpus cloud, manifold gate | — |
+| `probe_embeddings.py` | the cached `.npz` pooled card vectors: per-card matrix, corpus cloud, manifold gate | — |
 | `probe_classes.py` | functional-reprint equivalence classes and their label variance decomposition | — |
 | `probe_placebo.py` | placebo edits and the corpus subtype frequencies they draw on | — |
 | `probe_pairwise_scale.py` | the one-dimensional additive scale fitted to pairwise swap differences, and its cluster bootstrap (C1, C5) | — |

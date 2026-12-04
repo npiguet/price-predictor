@@ -1,11 +1,11 @@
 """Integration: train-scorer end-to-end with an attention-pool sealed encoder.
 
-Covers the new path where the encoder produces a `d_model`-wide text vector
+Covers the new path where the encoder produces a `d_model`-wide pooled card vector
 (`--pool-mode attn`) instead of the legacy `2 * d_model`:
   - `encode-cards` writes `.npz` of width `d_model + FEATURE_COUNT`,
   - a fresh Phase A `train-scorer` sizes the scorer to that width (not 544),
   - Phase B fine-tuning runs (the encoder's `_encode_and_pool` resolves and
-    `EmbeddingTable.set_text_vectors` splices the `d_model`-wide text slice).
+    `EmbeddingTable.set_pooled_vectors` splices the `d_model`-wide pooled-vector slice).
 """
 
 from __future__ import annotations
@@ -90,7 +90,7 @@ def test_train_scorer_with_attn_sealed_encoder(tmp_path: Path):
     )
     result_a = TrainScorerUseCase().execute(cfg_a)
     assert result_a.model.config.d_model == _EXPECTED_EMB_DIM
-    assert result_a.model.det_feature_offset == _ENCODER_D_MODEL
+    assert result_a.model.feature_offset == _ENCODER_D_MODEL
     phase_a_best = phase_a_dir / cfg_a.best_checkpoint_name()
     assert phase_a_best.exists()
 

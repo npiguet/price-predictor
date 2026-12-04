@@ -148,7 +148,7 @@ class CachedVectors:
 
 def cached_vectors(index: SidecarIndex, store: AbilityCacheStore) -> CachedVectors:
     """One variant's cache (``store``, its stamp checked) over sidecars already
-    read. Only a ``cardsfolder`` source contributes a pooled per-card vector."""
+    read. Only a ``cardsfolder`` source contributes a pooled per-card embedding."""
     cached = CachedVectors()
     for source, matrix in index.matrices(store):
         card = normalize_prose(source.card)

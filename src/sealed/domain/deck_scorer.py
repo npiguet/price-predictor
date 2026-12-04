@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import torch
 import torch.nn as nn
 
-from sealed.domain.card_embedding_layout import DET_FEATURE_DIM, total_dim
+from sealed.domain.card_embedding_layout import FEATURE_COUNT, total_dim
 
 
 @dataclass
@@ -76,10 +76,10 @@ class PMA(nn.Module):
 
 
 class DeckScorer(nn.Module):
-    """Scores a deck (unordered set of card vectors) to produce a deck score.
+    """Scores a deck (unordered set of card embeddings) to produce a deck score.
 
     Architecture:
-        1. Normalize deterministic features (the trailing ``DET_FEATURE_DIM`` dims)
+        1. Normalize deterministic features (the trailing ``FEATURE_COUNT`` dims)
         2. Stack of SAB layers (self-attention over cards)
         3. PMA pooling to fixed-size representation
         4. Scoring MLP → scalar
@@ -89,10 +89,10 @@ class DeckScorer(nn.Module):
         super().__init__()
         self.config = config
         self.d_model = config.d_model
-        self.det_feature_offset = config.d_model - DET_FEATURE_DIM
+        self.feature_offset = config.d_model - FEATURE_COUNT
 
-        self.register_buffer("feat_mean", torch.zeros(DET_FEATURE_DIM))
-        self.register_buffer("feat_std", torch.ones(DET_FEATURE_DIM))
+        self.register_buffer("feat_mean", torch.zeros(FEATURE_COUNT))
+        self.register_buffer("feat_std", torch.ones(FEATURE_COUNT))
 
         self.sab_layers = nn.ModuleList([
             SAB(config.d_model, config.n_heads, config.d_ff, dropout=config.dropout)
@@ -119,7 +119,7 @@ class DeckScorer(nn.Module):
         for a deck batch or ``(P, d_model)`` for a flat pool array.
         """
         out = cards.clone()
-        offset = self.det_feature_offset
+        offset = self.feature_offset
         out[..., offset:] = (out[..., offset:] - self.feat_mean) / self.feat_std
         return out
 

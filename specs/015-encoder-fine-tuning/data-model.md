@@ -136,7 +136,7 @@ Location: `src/sealed/application/train_scorer.py` (private dataclass)
 | `card_indices` | `LongTensor (num_unique,)` | Embedding-table row indices for the unique cards seen in step 0 of Phase B. |
 | `input_ids` | `LongTensor (num_unique, max_seq_len)` | Tokenized card text, deduped. |
 | `attention_mask` | `LongTensor (num_unique, max_seq_len)` | Mask aligned with `input_ids`. |
-| `step0_text_vectors` | `FloatTensor (num_unique, 2 * d_model)` | Encoder text-slice output captured during step 0's forward pass, *before* `optimizer.step()`. Detached, on the training device. |
+| `step0_pooled_vectors` | `FloatTensor (num_unique, 2 * d_model)` | Encoder text-slice output captured during step 0's forward pass, *before* `optimizer.step()`. Detached, on the training device. |
 
 State transitions:
 
@@ -144,7 +144,7 @@ State transitions:
 - *Phase B step 0*: constructed from the unique card rows in the first
   training batch. Encoder output captured by `.detach().clone()` after
   the forward pass and before `optimizer.step()`.
-- *Subsequent epochs*: `step0_text_vectors` is read-only; the reference
+- *Subsequent epochs*: `step0_pooled_vectors` is read-only; the reference
   forward pass each epoch goes through `model.eval()` and computes the
   drift metric.
 
@@ -173,7 +173,7 @@ Location: `src/sealed/infrastructure/match_outcomes_loader.py:78`
 | `forward(indices)` | (existing) | Unchanged. |
 | `deterministic_feature_stats(indices)` | (existing) | Unchanged. |
 | `freeze()` / `unfreeze()` / `is_frozen()` | **REMOVED** (FR-002 ripple) | The encoder is the parameter group; the table is no longer a fine-tuning target. The `_build_optimizer` dispatch on `is_frozen()` is replaced by `config.phase`. |
-| New: `set_text_vectors(indices, text_vectors)` | **NEW** | Writes the leading `2 * d_model` columns of the rows at `indices` to `text_vectors`, leaving the trailing deterministic-feature slice untouched. The write goes through a non-leaf tensor so autograd flows back through `text_vectors` to the encoder. |
+| New: `set_pooled_vectors(indices, pooled_vectors)` | **NEW** | Writes the leading `2 * d_model` columns of the rows at `indices` to `pooled_vectors`, leaving the trailing deterministic-feature slice untouched. The write goes through a non-leaf tensor so autograd flows back through `pooled_vectors` to the encoder. |
 
 ### `CardEncoder` (extended)
 
@@ -182,7 +182,7 @@ Location: `src/sealed/domain/card_encoder.py`
 | Method | Status | Notes |
 |---|---|---|
 | `encode(converted: ConvertedCardText) -> np.ndarray` | (existing) | Unchanged: single-card, `@torch.no_grad()`, includes deterministic-feature concat. Used by `encode-cards`. |
-| New: `encode_batch_text(input_ids, attention_mask, *, with_grad: bool) -> Tensor` | **NEW** | Batched, returns the `(B, 2 * d_model)` text-vector slice only (no deterministic concat). `with_grad=True` runs without `torch.no_grad`; this is the call site Phase B training uses. |
+| New: `encode_batch_pooled(input_ids, attention_mask, *, with_grad: bool) -> Tensor` | **NEW** | Batched, returns the `(B, 2 * d_model)` pooled-vector slice only (no deterministic concat). `with_grad=True` runs without `torch.no_grad`; this is the call site Phase B training uses. |
 
 The single-card path stays via `@torch.no_grad()` to keep `encode-cards`
 inference cheap; the batched path is the Phase B hot loop.

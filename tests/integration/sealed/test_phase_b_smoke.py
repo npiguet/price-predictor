@@ -105,7 +105,7 @@ def _save_phase_a_checkpoint(fixture: _Fixture, phase_a_dir: Path) -> Path:
     """Build a Phase A scorer checkpoint with architecture matching the tiny
     encoder's card_dim (2*d_model + FEATURE_COUNT = 64). We hand-craft it
     rather than running the train loop since `TrainScorerConfig` doesn't
-    expose `d_model` (the scorer's `d_model` is the card vector dim, not a
+    expose `d_model` (the scorer's `d_model` is the card embedding dim, not a
     CLI flag) — going through TrainScorerUseCase would default to 544.
     """
     scorer_cfg = ScorerConfig(

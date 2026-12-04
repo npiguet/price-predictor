@@ -79,7 +79,7 @@ def assoc_regression(card_values: Path):
     return out
 
 
-def label_steps(probe: pl.Probe, text_dim: int, win_rates: dict,
+def label_steps(probe: pl.Probe, pooled_vector_dim: int, win_rates: dict,
                 text_pca: Path) -> tuple[dict, dict]:
     """``(steps, probe_r2)``: per label axis and leading PC, the mean raw
     text-space displacement per +1 sd, and the ridge probe's readability R²."""
@@ -91,7 +91,7 @@ def label_steps(probe: pl.Probe, text_dim: int, win_rates: dict,
         e = probe.locator.load_embedding(name)
         if e is None:
             continue
-        X_rows.append(e[:text_dim])
+        X_rows.append(e[:pooled_vector_dim])
         Y_rows.append(vals)
     X = np.array(X_rows, dtype=np.float64)
     Y = np.array(Y_rows)
@@ -101,7 +101,7 @@ def label_steps(probe: pl.Probe, text_dim: int, win_rates: dict,
     mu = X.mean(0)
     Xs = zscore(X)
     steps, probe_r2 = {}, {}
-    G = Xs.T @ Xs + RIDGE_LAMBDA * np.eye(text_dim)
+    G = Xs.T @ Xs + RIDGE_LAMBDA * np.eye(pooled_vector_dim)
     for j, nm in enumerate(["winnability", "played_rate", "cast_lift"]):
         y = zscore(Y[:, j])
         pred = Xs @ np.linalg.solve(G, Xs.T @ y)
@@ -122,14 +122,14 @@ def label_steps(probe: pl.Probe, text_dim: int, win_rates: dict,
 
 
 def deck_sensitivity(probe: pl.Probe, decks: list[np.ndarray], delta: np.ndarray,
-                     text_dim: int) -> np.ndarray:
+                     pooled_vector_dim: int) -> np.ndarray:
     """Per deck, the mean over its cards of the central difference
     ``(s(card + delta) - s(card - delta)) / 2``, one card perturbed at a time."""
     deck_means = []
     for lo in range(0, len(decks), DECK_CHUNK):
         chunk = decks[lo:lo + DECK_CHUNK]
         cards = [(m, ci) for m in chunk for ci in range(m.shape[0])]
-        mats = [perturbed(m, ci, sign * delta, text_dim)
+        mats = [perturbed(m, ci, sign * delta, pooled_vector_dim)
                 for (m, ci), sign in product(cards, SIGNS)]
         plus, minus = probe.score_matrices(mats).reshape(-1, len(SIGNS)).T
         central = (plus - minus) / 2
@@ -138,10 +138,10 @@ def deck_sensitivity(probe: pl.Probe, decks: list[np.ndarray], delta: np.ndarray
     return np.array(deck_means)
 
 
-def perturbed(m: np.ndarray, ci: int, step: np.ndarray, text_dim: int) -> np.ndarray:
+def perturbed(m: np.ndarray, ci: int, step: np.ndarray, pooled_vector_dim: int) -> np.ndarray:
     """A copy of deck matrix ``m`` with card ``ci``'s text block moved by ``step``."""
     mm = m.copy()
-    mm[ci, :text_dim] += step
+    mm[ci, :pooled_vector_dim] += step
     return mm.astype(np.float32)
 
 
@@ -166,9 +166,9 @@ def main():
 
 def run(args: argparse.Namespace) -> None:
     probe = pl.Probe.from_args(args)
-    text_dim = probe.d_model - pl.FC
+    pooled_vector_dim = probe.d_model - pl.FC
     assoc = assoc_regression(args.card_values)
-    steps, probe_r2 = label_steps(probe, text_dim, corpora.load_win_rates(args.win_rates),
+    steps, probe_r2 = label_steps(probe, pooled_vector_dim, corpora.load_win_rates(args.win_rates),
                                   args.text_pca)
 
     decks = list(islice(pl.sample_match_decks(
@@ -178,7 +178,7 @@ def run(args: argparse.Namespace) -> None:
 
     results = {}
     for nm, delta in steps.items():
-        results[nm] = sensitivity(deck_sensitivity(probe, decks, delta, text_dim),
+        results[nm] = sensitivity(deck_sensitivity(probe, decks, delta, pooled_vector_dim),
                                   probe_r2[nm])
         print(f"{nm:12s} dScore/+1sd = {results[nm]['mean_dscore_per_sd']:+.4f} "
               f"+/- {results[nm]['se']:.4f}", flush=True)

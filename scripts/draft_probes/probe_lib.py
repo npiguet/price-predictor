@@ -134,7 +134,7 @@ class CardTable:
         return row
 
     def add_vector(self, vec: np.ndarray, name: str = "<synthetic>") -> int:
-        """Stage a synthetic card vector (a block mean, an edited card) as a row."""
+        """Stage a synthetic card embedding (a block mean, an edited card) as a row."""
         return self._append(vec, name)
 
     def _append(self, vec: np.ndarray, name: str) -> int:
@@ -357,7 +357,7 @@ def mean_substitute(
 
     Deleting a block also changes how many tokens the trunk averages over, which
     moves every logit on its own. Substituting each of the block's cards for the
-    corpus-mean card vector erases *which* cards they are and nothing else — the
+    corpus-mean card embedding erases *which* cards they are and nothing else — the
     same design the scorer study's ablations use.
     """
     blank = set(types)
@@ -467,7 +467,7 @@ class PolicyRunner:
             self._emb = torch.from_numpy(self._table.matrix()).to(self._device)
         return self._emb
 
-    def context_vectors(
+    def conpooled_vectors(
         self,
         samples: Sequence[PickSample],
         intervention: Intervention | None = None,
@@ -510,7 +510,7 @@ class PolicyRunner:
         return out
 
     def _inputs(self, states):
-        """The padded batch on the device: card vectors, then the other inputs."""
+        """The padded batch on the device: card embeddings, then the other inputs."""
         tensors = [self._torch.from_numpy(a).to(self._device) for a in pad_batch(states)]
         return self._embedding_matrix()[tensors[0]], tensors[1:]
 

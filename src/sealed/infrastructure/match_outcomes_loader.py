@@ -46,15 +46,15 @@ class TrainingBatch:
 
 
 class EmbeddingTable(nn.Module):
-    """Lookup table mapping card name → ``d_model``-dim card vector.
+    """Lookup table mapping card name → ``d_model``-dim card embedding.
 
     The leading ``embedding_dim - FEATURE_COUNT`` columns hold the encoder's
-    pooled text vector (width depends on the encoder: ``2 * encoder_d_model``
+    pooled card vector (width depends on the encoder: ``2 * encoder_d_model``
     for the price / ``--pool-mode dual`` encoder, ``encoder_d_model`` for
     ``--pool-mode attn``); the trailing ``FEATURE_COUNT`` columns hold
-    deterministic game features. ``d_model`` is read straight from the loaded
+    deterministic features. ``d_model`` is read straight from the loaded
     ``.npz`` vectors — this table never assumes a fixed width. The table
-    itself is never trained; in Phase B, ``set_text_vectors`` splices fresh
+    itself is never trained; in Phase B, ``set_pooled_vectors`` splices fresh
     encoder outputs into the leading slice each batch step so the scorer's
     forward pass sees live, gradient-tracking vectors that flow back into the
     encoder parameters.
@@ -76,22 +76,22 @@ class EmbeddingTable(nn.Module):
 
     @property
     def embedding_dim(self) -> int:
-        """Width of each card vector = encoder text-vector width + ``FEATURE_COUNT``."""
+        """Width of each card embedding = pooled card vector width + ``FEATURE_COUNT``."""
         return self.embedding.embedding_dim
 
-    def set_text_vectors(
-        self, indices: torch.Tensor, text_vectors: torch.Tensor,
+    def set_pooled_vectors(
+        self, indices: torch.Tensor, pooled_vectors: torch.Tensor,
     ) -> None:
-        """Splice ``text_vectors`` into the leading ``embedding_dim - FEATURE_COUNT``
-        text columns of the rows at ``indices``; trailing deterministic-feature
+        """Splice ``pooled_vectors`` into the leading ``embedding_dim - FEATURE_COUNT``
+        pooled-vector columns of the rows at ``indices``; trailing deterministic-feature
         columns survive. The resulting weight tensor is non-leaf, so a
-        downstream loss backpropagates through ``text_vectors`` to its source
+        downstream loss backpropagates through ``pooled_vectors`` to its source
         (the encoder).
         """
-        text_dim = self.embedding.embedding_dim - FEATURE_COUNT
+        pooled_vector_dim = self.embedding.embedding_dim - FEATURE_COUNT
         baseline = self.embedding.weight.detach()
-        det_slice = baseline[indices, text_dim:]
-        new_rows = torch.cat([text_vectors, det_slice], dim=-1)
+        feature_slice = baseline[indices, pooled_vector_dim:]
+        new_rows = torch.cat([pooled_vectors, feature_slice], dim=-1)
         self._live_weight = baseline.clone().index_copy(0, indices, new_rows)
 
     def clear_live_weight(self) -> None:
@@ -125,7 +125,7 @@ def build_training_examples(
 
     Walks every deck once, loading each unique card embedding into a single
     ``EmbeddingTable``. Each example then carries integer indices into that
-    table instead of repeating the full card vectors. Matches that reference
+    table instead of repeating the full card embeddings. Matches that reference
     cards without an embedding on disk are skipped with a warning to stderr.
 
     ``card_embeddings_path`` is the ``.npz`` tree when it is not ``cards_path``.

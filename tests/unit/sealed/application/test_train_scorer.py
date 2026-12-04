@@ -13,7 +13,7 @@ from sealed.application.train_scorer import (
     TrainScorerResult,
     TrainScorerUseCase,
 )
-from sealed.domain.card_embedding_layout import DET_FEATURE_DIM
+from sealed.domain.card_embedding_layout import FEATURE_COUNT
 from sealed.infrastructure.scorer_store import ScorerStore
 from tests.unit.sealed.application.train_scorer_support import ScorerCorpus, _config
 
@@ -48,8 +48,8 @@ class TestNormalizationStats:
     def test_normalization_computed_from_training_corpus(self, tmp_path, scorer_corpus):
         result = _train(_config(scorer_corpus, tmp_path / "checkpoints"))
 
-        assert result.model.feat_mean.shape == (DET_FEATURE_DIM,)
-        assert result.model.feat_std.shape == (DET_FEATURE_DIM,)
+        assert result.model.feat_mean.shape == (FEATURE_COUNT,)
+        assert result.model.feat_std.shape == (FEATURE_COUNT,)
 
 
 class TestTrainingReducesLoss:

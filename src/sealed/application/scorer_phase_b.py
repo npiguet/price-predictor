@@ -25,7 +25,7 @@ class TokenizedCards:
 
 def _phase_b_inject_encoder(ctx: _TrainingContext, batch: TrainingBatch) -> None:
     """Run the encoder over the batch's unique cards and splice the resulting
-    text vectors into the embedding-table rows referenced by this batch
+    pooled card vectors into the embedding-table rows referenced by this batch
     (FR-007, Decision §4). The encoder forward runs once per unique card; the
     autograd graph released after ``optimizer.step()`` ensures the within-batch
     cache does not survive between training steps."""
@@ -52,11 +52,11 @@ def _phase_b_inject_encoder(ctx: _TrainingContext, batch: TrainingBatch) -> None
 
     input_ids = torch.stack(input_ids_list).to(ctx.device)
     attention_mask = torch.stack(attention_mask_list).to(ctx.device)
-    text_vectors = _encode_chunked(
+    pooled_vectors = _encode_chunked(
         ctx.encoder, TokenizedCards(input_ids, attention_mask),
         chunk_size=ctx.encoder_chunk_size, training=True,
     )
-    ctx.embedding_table.set_text_vectors(unique.to(ctx.device), text_vectors)
+    ctx.embedding_table.set_pooled_vectors(unique.to(ctx.device), pooled_vectors)
 
     if ctx.reference_batch is None:
         # The encoder is already in eval mode for the entire Phase B training
@@ -68,7 +68,7 @@ def _phase_b_inject_encoder(ctx: _TrainingContext, batch: TrainingBatch) -> None
             card_indices=unique.detach().clone().to(ctx.device),
             input_ids=input_ids.detach().clone(),
             attention_mask=attention_mask.detach().clone(),
-            step0_text_vectors=text_vectors.detach().clone(),
+            step0_pooled_vectors=pooled_vectors.detach().clone(),
         )
         _log(f"Reference batch captured: {unique.numel()} unique cards (Phase B step 0)")
 
@@ -85,7 +85,7 @@ def _encode_chunked(
     bounded by ``chunk_size`` cards instead of the full unique-card count.
 
     ``encoder`` must expose ``_encode_and_pool(input_ids, attention_mask) ->
-    (B, text_dim)`` — both ``CardPriceTransformerModel`` and ``SealedEncoderModel``
+    (B, pooled_vector_dim)`` — both ``CardPriceTransformerModel`` and ``SealedEncoderModel``
     do.
 
     A typical Phase B step sees ~1000–3000 unique cards in a single batch
@@ -135,7 +135,7 @@ def _tokenize_card(
 
 
 def _embedding_drift(ctx: _TrainingContext) -> float:
-    """Mean L2 distance between current encoder text vectors on the reference
+    """Mean L2 distance between current pooled card vectors on the reference
     batch and their step-0 values (Decision §5, FR-012). Computed under
     ``model.eval()`` so dropout doesn't muddle the signal — the step-0
     reference is captured the same way."""
@@ -154,7 +154,7 @@ def _embedding_drift(ctx: _TrainingContext) -> float:
                 chunk_size=ctx.encoder_chunk_size,
                 training=False,
             )
-        diff = current - ctx.reference_batch.step0_text_vectors
+        diff = current - ctx.reference_batch.step0_pooled_vectors
         return float(diff.norm(dim=-1).mean().item())
     finally:
         if was_training:

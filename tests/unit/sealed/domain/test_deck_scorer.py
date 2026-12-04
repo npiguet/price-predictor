@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import torch
 
-from sealed.domain.card_embedding_layout import DET_FEATURE_DIM, text_dim, total_dim
+from sealed.domain.card_embedding_layout import FEATURE_COUNT, pooled_vector_dim, total_dim
 from sealed.domain.deck_scorer import ScorerConfig, DeckScorer
 
 D_MODEL = total_dim(256)
-TEXT_DIM = text_dim(256)
+POOLED_VECTOR_DIM = pooled_vector_dim(256)
 
 
 def _make_scorer(**overrides) -> DeckScorer:
@@ -87,8 +87,8 @@ class TestNormalizationBuffers:
         model = _make_scorer()
         assert hasattr(model, "feat_mean")
         assert hasattr(model, "feat_std")
-        assert model.feat_mean.shape == (DET_FEATURE_DIM,)
-        assert model.feat_std.shape == (DET_FEATURE_DIM,)
+        assert model.feat_mean.shape == (FEATURE_COUNT,)
+        assert model.feat_std.shape == (FEATURE_COUNT,)
 
     def test_default_normalization_is_identity(self):
         """Default: mean=0, std=1 → no transformation."""
@@ -99,8 +99,8 @@ class TestNormalizationBuffers:
     def test_custom_normalization_transforms_features(self):
         """Setting feat_mean/feat_std normalizes the deterministic-feature slice."""
         model = _make_scorer()
-        mean = torch.full((DET_FEATURE_DIM,), 2.0)
-        std = torch.full((DET_FEATURE_DIM,), 0.5)
+        mean = torch.full((FEATURE_COUNT,), 2.0)
+        std = torch.full((FEATURE_COUNT,), 0.5)
         model.feat_mean.copy_(mean)
         model.feat_std.copy_(std)
 
@@ -113,17 +113,17 @@ class TestNormalizationBuffers:
     def test_normalization_only_affects_deterministic_slice(self):
         """The text-embedding slice passes through unchanged during normalization."""
         model = _make_scorer()
-        mean = torch.full((DET_FEATURE_DIM,), 100.0)
-        std = torch.full((DET_FEATURE_DIM,), 0.01)
+        mean = torch.full((FEATURE_COUNT,), 100.0)
+        std = torch.full((FEATURE_COUNT,), 0.01)
         model.feat_mean.copy_(mean)
         model.feat_std.copy_(std)
 
         cards = torch.randn(1, 3, D_MODEL)
-        original_text_features = cards[:, :, :TEXT_DIM].clone()
+        original_text_features = cards[:, :, :POOLED_VECTOR_DIM].clone()
 
         # Manually apply what the model should do
         normalized = model._normalize(cards)
-        torch.testing.assert_close(normalized[:, :, :TEXT_DIM], original_text_features)
+        torch.testing.assert_close(normalized[:, :, :POOLED_VECTOR_DIM], original_text_features)
 
 
 class TestSharedWeights:

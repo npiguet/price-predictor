@@ -125,8 +125,8 @@ def selected_probes(spec: str) -> list[str]:
 
 def print_model(ctx: Ctx, args: argparse.Namespace) -> None:
     print(f"checkpoint : {args.scorer_checkpoint.name}")
-    print(f"d_model={ctx.d_model}  text[0:{ctx.text_dim}]  "
-          f"det[{ctx.text_dim}:{ctx.d_model}]  layers={len(ctx.model.sab_layers)}  "
+    print(f"d_model={ctx.d_model}  text[0:{ctx.pooled_vector_dim}]  "
+          f"det[{ctx.pooled_vector_dim}:{ctx.d_model}]  layers={len(ctx.model.sab_layers)}  "
           f"seeds={ctx.model.pma.seeds.shape[1]}  device={ctx.device}  "
           f"batch={ctx.batch}  smoke={args.smoke}")
 
@@ -149,7 +149,7 @@ def build_meta(args: argparse.Namespace, ctx: Ctx, sample: DeckSample, want: lis
         "checkpoint": str(args.scorer_checkpoint), "match_file": str(args.match_file),
         "pca_file": str(args.text_pca), "device": ctx.device, "seed": SEED,
         "smoke": bool(args.smoke), "batch": ctx.batch,
-        "d_model": ctx.d_model, "text_dim": ctx.text_dim,
+        "d_model": ctx.d_model, "pooled_vector_dim": ctx.pooled_vector_dim,
         "det_dim": pl.FC,
         "n_sab_layers": len(ctx.model.sab_layers),
         "n_seeds": int(ctx.model.pma.seeds.shape[1]),

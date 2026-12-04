@@ -203,7 +203,7 @@ def run(args: argparse.Namespace) -> None:
 
     results = {}
     for gen, runner in iter_runners(table, args.batch, dpl.agents(args, PROBED)):
-        rows = model_rows(runner.context_vectors(samples), data)
+        rows = model_rows(runner.conpooled_vectors(samples), data)
         print_model(gen, rows)
         results[gen] = [asdict(r) for r in rows]
 

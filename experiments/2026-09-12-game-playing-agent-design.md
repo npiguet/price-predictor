@@ -53,7 +53,7 @@ One network serves every role. The value head is trained jointly with the policy
 
 The ability encoder trains end to end, warm-started from the sealed encoder, under the imitation loss and the auxiliary effect losses together. The auxiliaries are what make end-to-end training sound: one chosen-or-passed bit per line is too weak a signal to teach an encoder what "deals 3 damage to any target" means, but the effect heads give it a per-line target from millions of observed resolutions. The effect encoder replaces it, through the same one-vector-per-ability-line cache interface, once the effect model's gates pass.
 
-The sealed card vector is off by default. It is a per-card fingerprint, and the cheapest fit for a policy given a fingerprint is "Forge casts this card on turn three", which generalises to no unseen set. It is added only if the imitation ablation shows a gain on held-out sets.
+The sealed card embedding is off by default. It is a per-card fingerprint, and the cheapest fit for a policy given a fingerprint is "Forge casts this card on turn three", which generalises to no unseen set. It is added only if the imitation ablation shows a gain on held-out sets.
 
 ## Twelve workers feed an online learner, and the corpus, not the wire, sets the sampling
 
@@ -227,9 +227,9 @@ The principle: score each seat's view of a state separately, its own hidden card
 
 The principle: give the network Forge's own opinion of each candidate as a feature, so it can learn where Forge is wrong. Rejected because the feature reopens the refusal-cloning leak the unlabelling rule closes; the verdict is recorded for analysis only.
 
-### The sealed card vector as a default input
+### The sealed card embedding as a default input
 
-The principle: concatenate the sealed encoder's per-card vector to every card token as a strong prior. Rejected as a default because it is a per-card fingerprint that invites memorising which cards Forge casts when; admitted only if the held-out ablation shows a gain.
+The principle: concatenate the sealed encoder's per-card embedding to every card token as a strong prior. Rejected as a default because it is a per-card fingerprint that invites memorising which cards Forge casts when; admitted only if the held-out ablation shows a gain.
 
 ### In-JVM inference
 

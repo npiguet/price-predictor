@@ -5,7 +5,7 @@ the *same* states. Three design rules, all forced by the critique:
 
 - **Count-preserving edits.** Deleting a token block also changes how many tokens
   the trunk averages over, which moves every logit on its own. Each block is
-  instead blanked by substituting the corpus-mean card vector for its cards, so
+  instead blanked by substituting the corpus-mean card embedding for its cards, so
   only *which cards they are* is destroyed.
 - **A size-matched placebo.** Blanking a big block moves the policy more than
   blanking a small one whatever it contains. Random subsets of non-PACK tokens

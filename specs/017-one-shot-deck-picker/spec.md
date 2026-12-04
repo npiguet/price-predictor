@@ -141,7 +141,7 @@ While a picker is training, the sealed-ML practitioner needs visibility into whe
 
 ### Key Entities
 
-- **Sealed pool**: An unordered set of cards from one MTG set, sized ~60–90, drawn from booster packs. Each card is represented in training and inference by its row in the stored card embeddings (encoder-pooled text vector concatenated with deterministic game features). Basic lands are not part of the pool.
+- **Sealed pool**: An unordered set of cards from one MTG set, sized ~60–90, drawn from booster packs. Each card is represented in training and inference by its row in the stored card embeddings (encoder-pooled card vector concatenated with deterministic features). Basic lands are not part of the pool.
 - **Pool corpus**: A pre-generated file containing many sealed pools, one pool per line, set-code-prefixed. Consumed by `train-picker`, `pick-decks`, and the existing deck search. The first slice is the validation set; the rest is the training set.
 - **Picker**: The new policy model — a transformer over a pool that emits one logit per pool card. Held in `models/sealed/picker/`.
 - **Scorer (frozen, training reward)**: An existing trained deck scorer. Its evaluations of sampled decks are the picker's training reward signal. Held in `models/sealed/scorer/` and not modified by this feature.

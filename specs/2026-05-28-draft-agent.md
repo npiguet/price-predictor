@@ -34,7 +34,7 @@ arrive in gen 2.
 |----------|-----------|
 | Sealed scorer (`models/sealed/scorer/latest.pt`) | Labels each finished drafted deck with a scalar score. |
 | One-shot picker (`models/sealed/picker/latest.pt`) | Builds a 40-card deck from each seat's drafted pool for scoring. |
-| stored card embeddings from `encode-cards` (`output/cardsfolder/`) | Per-card vectors of width `embedding_dim = pooled_dim + FEATURE_COUNT`. |
+| stored card embeddings from `encode-cards` (`output/cardsfolder/`) | Per-card embeddings of width `embedding_dim = pooled_dim + FEATURE_COUNT`. |
 | `DeckSearch` + `compute_basic_lands` | Fallback (SA) deck builder for labeling. |
 | Forge-connector pattern (Python supervisor + Java worker) | Same as `generate-pools` / `match-outcomes`. |
 

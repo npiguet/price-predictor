@@ -17,7 +17,7 @@
 
 ### Session 2026-05-03
 
-- Q: With `--n-pool-queries K = 4` and `d_token = 256`, FR-015's "attention-pool output dims = K * d_token" and "card vector dimension = 2 * d_token" cannot both hold. What is the attention-pool half's actual output dimension? → A: Each of the K queries outputs `d_token / K` dims; K outputs concatenated = `d_token`; combined with the max-pool's `d_token` gives `d_card = 2 * d_token = 512`, independent of K. K controls per-query capacity, not `d_card`.
+- Q: With `--n-pool-queries K = 4` and `d_token = 256`, FR-015's "attention-pool output dims = K * d_token" and "pooled card vector dimension = 2 * d_token" cannot both hold. What is the attention-pool half's actual output dimension? → A: Each of the K queries outputs `d_token / K` dims; K outputs concatenated = `d_token`; combined with the max-pool's `d_token` gives `d_card = 2 * d_token = 512`, independent of K. K controls per-query capacity, not `d_card`.
 - Q: How are basic lands (Plains, Island, Swamp, Mountain, Forest, Wastes, snow basics) handled in `cards-played.txt` and label aggregation? → A: Excluded entirely. The Java worker filters basic lands at write time, so they appear in neither `cards_played_X` nor `cards_not_played_X`, and the label map never contains a basic-land entry.
 - Q: What does `train-encoder` do when a card name in `cards-played.txt` has no corresponding text file in `output/cardsfolder/`? → A: Fail at train start with a clear error naming the missing cards and pointing the user at `python -m price_predictor convert` to rebuild the corpus. No training runs while any referenced card is missing.
 - Q: Should `cards-played.txt` lines be joinable to `match-outcomes.txt` by an explicit key, or rely on positional alignment? → A: Prepend `timestamp;run_id;` to every line, mirroring `match-outcomes.txt`. Eleven fields total. `run_id` matches the parent match's `run_id`; positional offset within a single `(run_id, set_code, method_A, method_B)` group identifies which match the game belongs to.
@@ -480,7 +480,7 @@ observations but is nearly identical for cards with many.
   reserved `[MASK]` token (FR-009a) before the masked sequence enters
   the token encoder. Masking is randomized per training step; the same
   card sees different masks across epochs.
-- **FR-015**: The pool layer MUST produce the card vector by
+- **FR-015**: The pool layer MUST produce the pooled card vector by
   concatenating the output of two parallel operations over the
   contextualized token sequence: a multi-query attention pool with
   `--n-pool-queries = K` learned queries cross-attending to the
@@ -488,9 +488,9 @@ observations but is nearly identical for cards with many.
   query outputs are concatenated to a single `d_token`-dim vector;
   and an element-wise max pool across the token sequence (output
   dims = `d_token`). The two halves are concatenated to produce a
-  card vector of dimension `d_card = 2 * d_token` (with `d_token =
+  pooled card vector of dimension `d_card = 2 * d_token` (with `d_token =
   256`, `d_card = 512`). `d_card` is independent of `K`; `K` controls
-  per-query capacity, not the card-vector size. `d_token` MUST be
+  per-query capacity, not the pooled card vector size. `d_token` MUST be
   divisible by `K`.
 - **FR-015a**: The MLM head MUST read the contextualized token
   sequence (output of the transformer-layer stack, before the pool
@@ -662,7 +662,7 @@ observations but is nearly identical for cards with many.
   stack, before the pool) is also consumed by the MLM head during
   training.
 - **Regression heads**: Five training-only output families projecting
-  the card vector to scalar (or 5-vector for `color_lift`) targets,
+  the pooled card vector to scalar (or 5-vector for `color_lift`) targets,
   each with a range-matched activation (`tanh` for the four signed
   families, `sigmoid` for `played_rate`). Trained jointly with the
   encoder against the weighted MSE loss in FR-017 and discarded after

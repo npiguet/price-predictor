@@ -91,7 +91,7 @@ class TrainScorerConfig:
         """Build the architecture config for a fresh scorer.
 
         ``d_model`` is the width of the cached card embeddings (encoder
-        text-vector width + ``FEATURE_COUNT``), read off the loaded ``.npz``
+        pooled card vector width + ``FEATURE_COUNT``), read off the loaded ``.npz``
         cache by the caller — it is not a user-chosen knob.
         """
         return ScorerConfig(

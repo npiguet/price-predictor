@@ -1,4 +1,4 @@
-"""Parse 32 deterministic game features from converted card text.
+"""Parse 32 deterministic features from converted card text.
 
 The feature layout is defined by named slot constants in
 ``sealed.domain.card_embedding_layout`` — edit those constants if you need

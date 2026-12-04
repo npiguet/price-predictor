@@ -8,12 +8,12 @@ from scorer_probes import make_text_pca as tp
 from scorer_probes.card_store import FC
 
 
-def _files(tmp_path, n=12, text_dim=6):
+def _files(tmp_path, n=12, pooled_vector_dim=6):
     rng = np.random.default_rng(0)
     files = []
     for i in range(n):
         path = tmp_path / f"card_{i}.npz"
-        np.savez(path, embedding=np.concatenate([rng.normal(size=text_dim), np.zeros(FC)]))
+        np.savez(path, embedding=np.concatenate([rng.normal(size=pooled_vector_dim), np.zeros(FC)]))
         files.append(str(path))
     return files
 

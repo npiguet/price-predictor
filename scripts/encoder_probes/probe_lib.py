@@ -3,7 +3,7 @@
 Loads the production sealed encoder once, joins the per-card winnability
 labels to the converted card text and its cached ``.npz`` embedding,
 reconstructs the encoder's own seed-42 train/val split, and fits ridge
-probes from the 512-dim text vector to each of the nine shrunk labels.
+probes from the 512-dim pooled card vector to each of the nine shrunk labels.
 
 Also provides the counterfactual scaffolding the later probes need:
 re-encoding of edited card text (bit-exact against the cache in ``exact``
@@ -65,7 +65,7 @@ from probe_embeddings import (  # noqa: E402, F401
     load_embedding_matrix,
     manifold_distance,
 )
-from probe_encoder import TEXT_DIM, EncoderRunner, read_text  # noqa: E402, F401
+from probe_encoder import POOLED_VECTOR_DIM, EncoderRunner, read_text  # noqa: E402, F401
 from probe_join import (  # noqa: E402, F401
     build_join,
     build_name_index,

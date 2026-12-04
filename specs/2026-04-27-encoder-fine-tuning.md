@@ -38,7 +38,7 @@ For each training example (one match outcome):
 3. Concatenate the encoder output with the deterministic feature vector
    parsed from the same card text (per `2026-03-28-sealed-deck-picker.md` § Card
    Representation).
-4. Pass the resulting per-card vectors through the scorer's SAB stack and
+4. Pass the resulting per-pooled card vectors through the scorer's SAB stack and
    PMA pooling, then through the scoring MLP.
 5. Compute the Bradley-Terry pairwise loss on the `(score_winner, score_loser)`
    pair. Backpropagate through the entire graph: scorer → encoder → token
@@ -222,7 +222,7 @@ the same cadence:
 | Metric                                                                                                                                                                                                       | Action threshold                                                                                                |
 |--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
 | `scorer_accuracy`                                                                                                                                                                                                    | Drives `--patience`-based early stopping.                                                                       |
-| `embedding_drift` — mean L2 distance of post-encoder card vectors on a fixed reference batch from their step-0 values (reuses the `embedding_drifts` field on `TrainingMetrics`)                              | Drift > 1.0 within first 3 epochs → lower `--embedding-lr` and restart from Phase A checkpoint.                 |
+| `embedding_drift` — mean L2 distance of post-encoder pooled card vectors on a fixed reference batch from their step-0 values (reuses the `embedding_drifts` field on `TrainingMetrics`)                              | Drift > 1.0 within first 3 epochs → lower `--embedding-lr` and restart from Phase A checkpoint.                 |
 | Encoder gradient norm                                                                                                                                                                                        | Logged for diagnostic use.                                                                                      |
 
 The reference batch is the set of unique cards in the very first Phase B

@@ -15,7 +15,7 @@ from sealed.domain.deterministic_features import parse_deterministic_features
 class _PooledEncoder(Protocol):
     """Minimal interface CardEncoder needs from an encoder model.
 
-    Satisfied by both ``CardPriceTransformerModel`` (pooled text width
+    Satisfied by both ``CardPriceTransformerModel`` (pooled card vector width
     ``2 * d_model``) and ``sealed.domain.encoder_model.SealedEncoderModel``
     (``d_model`` for ``--pool-mode attn``, ``2 * d_model`` for dual pool).
     """
@@ -34,7 +34,7 @@ class CardEncoder:
 
     Strips the ``name:`` line before encoding so the embedding captures
     game mechanics, not card identity. The output is the encoder's pooled
-    text vector (the width of ``encoder.encode(...)``) concatenated with the
+    pooled card vector (the width of ``encoder.encode(...)``) concatenated with the
     deterministic-feature block — see ``card_embedding_layout``.
     """
 
@@ -61,12 +61,12 @@ class CardEncoder:
         mask_tensor = torch.tensor([attention_mask], dtype=torch.long, device=self._device)
 
         embedding = self._model.encode(ids_tensor, mask_tensor)
-        text_vec = embedding.squeeze(0).cpu().numpy().astype(np.float32)
+        pooled_vector = embedding.squeeze(0).cpu().numpy().astype(np.float32)
 
-        det_feats = parse_deterministic_features(converted)
-        return np.concatenate([text_vec, det_feats])
+        deterministic_features = parse_deterministic_features(converted)
+        return np.concatenate([pooled_vector, deterministic_features])
 
-    def encode_batch_text(
+    def encode_batch_pooled(
         self,
         input_ids: torch.Tensor,
         attention_mask: torch.Tensor,
@@ -74,7 +74,7 @@ class CardEncoder:
         with_grad: bool,
     ) -> torch.Tensor:
         """Run the encoder on a pre-tokenized batch and return the
-        ``(B, encoder_pooled_dim)`` text-vector slice (no deterministic-feature
+        ``(B, encoder_pooled_dim)`` pooled-vector slice (no deterministic-feature
         concat). When ``with_grad=True``, gradients flow into the encoder
         parameters — this is the Phase B hot path."""
         if with_grad:

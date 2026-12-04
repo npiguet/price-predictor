@@ -90,7 +90,7 @@ for (int b = 0; b < 6; b++) {
 ```python
 @torch.no_grad()
 def encode(self, input_ids: torch.Tensor, attention_mask: torch.Tensor) -> torch.Tensor:
-    """Return pooled card embedding without meta or output head.
+    """Return pooled card vector without meta or output head.
 
     Returns:
         (batch_size, 2 * d_model) — cat([max_pooled, mean_pooled])

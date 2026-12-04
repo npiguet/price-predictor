@@ -143,7 +143,7 @@ comparison.
 ### User Story 4 - Detect runaway encoder drift early (Priority: P2)
 
 While Phase B trains, the user watches the `embedding_drift` metric (mean L2
-distance between current post-encoder card vectors on a fixed reference batch
+distance between current post-encoder pooled card vectors on a fixed reference batch
 and their step-0 values). Drift greater than 1.0 in the first three epochs
 signals that the encoder is moving too fast and the run is unlikely to
 produce a useful checkpoint.
@@ -280,7 +280,7 @@ it. Without this signal, the user only finds out after eval-scorer.
 - **FR-006**: The training step MUST run the encoder forward pass on each
   card's tokenized text, concatenate the encoder output with the
   deterministic feature vector parsed from the same card text, feed the
-  per-card vectors through the scorer's SAB stack and PMA pooling and the
+  per-pooled card vectors through the scorer's SAB stack and PMA pooling and the
   scoring MLP, and backpropagate the Bradley-Terry pairwise loss through the
   entire graph (scorer → encoder → token embedding table) when
   `--embedding-lr > 0`.
@@ -327,7 +327,7 @@ it. Without this signal, the user only finds out after eval-scorer.
   across the two checkpoints.
 - **FR-012**: At the end of every epoch, `train-scorer` MUST log `scorer_accuracy`,
   `embedding_drift`, and the encoder gradient norm. `embedding_drift` is
-  the mean L2 distance between current post-encoder card vectors on a
+  the mean L2 distance between current post-encoder pooled card vectors on a
   fixed reference batch and their step-0 values, recorded in the
   `embedding_drifts` field on `TrainingMetrics`. The reference batch is
   the set of unique cards present in the very first Phase B training

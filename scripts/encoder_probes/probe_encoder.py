@@ -12,7 +12,7 @@ from price_predictor.domain.card_text import ConvertedCardText
 from price_predictor.infrastructure.tokenizer_store import load_tokenizer
 from sealed.infrastructure.encoder_store import SealedEncoderStore
 
-TEXT_DIM = 512          # pooled text vector; the cached .npz is 512 + 32 features
+POOLED_VECTOR_DIM = 512          # pooled card vector; the cached .npz is 512 + 32 features
 
 
 def read_text(path: Path | str) -> str:
@@ -24,7 +24,7 @@ class EncoderRunner:
 
     ``encode_texts`` takes *name-stripped* converted card text (a leading
     ``name:`` line is stripped defensively) and returns the 512-dim pooled
-    text vector — the first 512 dims of the cached ``.npz``.
+    pooled card vector — the first 512 dims of the cached ``.npz``.
 
     The cache was written by ``encode-cards``, which runs the encoder on
     **CPU, one card at a time, padded to ``max_seq_len``**. That is the
@@ -53,11 +53,11 @@ class EncoderRunner:
     def encode_texts(
         self, texts: Sequence[str], *, batch_size: int = 64, exact: bool = False,
     ) -> np.ndarray:
-        """``(len(texts), 512)`` float32 pooled text vectors."""
+        """``(len(texts), 512)`` float32 pooled card vectors."""
         device, batch_size = (("cpu", 1) if exact else (self.device, batch_size))
         self._to(device)
         stripped = [ConvertedCardText(t).without_name_line() for t in texts]
-        out = np.empty((len(texts), TEXT_DIM), dtype=np.float32)
+        out = np.empty((len(texts), POOLED_VECTOR_DIM), dtype=np.float32)
         for lo in range(0, len(stripped), batch_size):
             chunk = stripped[lo:lo + batch_size]
             encoded = [self.tokenizer.encode(t, self.max_seq_len) for t in chunk]
@@ -83,7 +83,7 @@ class EncoderRunner:
         """
         got = self.encode_files(paths, exact=True)
         cached = np.stack([
-            np.load(Path(p).with_suffix(".npz"))["embedding"][:TEXT_DIM]
+            np.load(Path(p).with_suffix(".npz"))["embedding"][:POOLED_VECTOR_DIM]
             for p in paths
         ])
         return {

@@ -18,7 +18,7 @@ This document records an interpretability study of the production sealed deck sc
 
 The method had three phases. Fifty hypotheses were brainstormed and critiqued by four independent Opus reviewers, one of which ran label-level regressions against Forge's bundled human draft rankings. The surviving hypotheses were ranked. A battery of inference-only probes then tested them: roughly half a million scorer forward passes, no training. Every probe lives in [`scripts/scorer_probes/`](../scripts/scorer_probes/README.md); each figure and table below names its script, and the numbers regenerate from the staged outputs in `output/scorer-probes/`.
 
-The encoder that produces the card vectors this scorer consumes has its own interpretability study, [`2026-08-28-encoder-preferences.md`](2026-08-28-encoder-preferences.md); it locates several of this document's card-level preferences one level upstream, and shows two of them (the refusal of fight spells and of combat tricks) to be builder-search behavior rather than label facts.
+The encoder that produces the pooled card vectors this scorer consumes has its own interpretability study, [`2026-08-28-encoder-preferences.md`](2026-08-28-encoder-preferences.md); it locates several of this document's card-level preferences one level upstream, and shows two of them (the refusal of fight spells and of combat tricks) to be builder-search behavior rather than label facts.
 
 The subject is the gen-4 production checkpoint `models/sealed/scorer/512-best_l6_h4_s4_ff2176_mlp512_lr1e-05_mwlog.pt`. Its input is one 544-wide vector per card: 512 dims from the sealed text encoder and 32 deterministic features. Its body is a 6-layer Set Transformer with 4-seed attention pooling. It was trained 2026-05-18 on 70,134 Bo7 Forge-AI self-play matches with log margin weighting. Background: [`2026-05-15-gen4-initial-training.md`](2026-05-15-gen4-initial-training.md), [`specs/2026-05-03-card-winnability-pretraining.md`](../specs/2026-05-03-card-winnability-pretraining.md), [`specs/2026-03-28-sealed-deck-picker.md`](../specs/2026-03-28-sealed-deck-picker.md).
 
@@ -333,7 +333,7 @@ Inside the deterministic features, the color pips are the one group the scorer c
 
 Erasing the six pip counts flips 14% of match predictions, the largest effect of any single group. The full mana-cost group accounts for two thirds of what all 32 features contribute. The color flags and the power/toughness/loyalty slots have small effects, distinguishable from zero (z ≈ −2.5 each). Mana value alone is marginal. Mana production and is_land contribute nothing, because the text embedding already knows what a card produces and whether it is a land. The single-group effects sum to approximately the all-32 effect, so the contribution decomposes additively across the groups, with nothing left to interactions.
 
-Which card carries which text vector barely matters. Permuting the text blocks across a deck's cards, so the deck keeps the same collection of vectors, costs under half an accuracy point. Any preference that requires knowing that this body carries that ability cannot survive this test.
+Which card carries which pooled card vector barely matters. Permuting the text blocks across a deck's cards, so the deck keeps the same collection of vectors, costs under half an accuracy point. Any preference that requires knowing that this body carries that ability cannot survive this test.
 
 Telling a Forge deck from a scorer-built deck is entirely a text-embedding judgment. With text erased, forge-vs-gen pairs drop to coin-flip accuracy while every other pair type degrades far less.
 
@@ -345,7 +345,7 @@ The form of supervision mattered as much as the encoder. Phase B in the gen-2 er
 
 ### Two numbers per card explain almost everything the scorer reads from text
 
-Keeping only the top two principal components of every card's text vector reproduces the scorer's held-out accuracy. Four components saturate it. Ranking agreement with the full model keeps improving out to 256 components, so the remaining directions still shift scores; they just stop changing which deck of a held-out pair ranks higher.
+Keeping only the top two principal components of every card's pooled card vector reproduces the scorer's held-out accuracy. Four components saturate it. Ranking agreement with the full model keeps improving out to 256 components, so the remaining directions still shift scores; they just stop changing which deck of a held-out pair ranks higher.
 
 ![Held-out accuracy and ranking agreement with the full model as the text block is truncated to k principal components](images/2026-08-27-scorer-pc-truncation.png)
 
@@ -367,7 +367,7 @@ Each card therefore reaches the scorer as a short list of meaningful numbers: ca
 
 Knowing which labels reach the scorer does not say how hard each one is used. Two measurements answer that, one associational and one causal. The associational measurement regresses the scorer's per-card values (`v_swap`, defined under Cards above) on the three label axes at once, winnability being the mean of the near-identical score_play and score_draw. In that regression, winnability carries about three times the weight of played-rate. Cast_lift adds nothing once the other two are held fixed (unique R² 0.003).
 
-The causal measurement perturbs one card inside a real deck and reads the score response. The perturbation step is the average change in a card's text vector that accompanies a one-standard-deviation increase of one label. Each step is applied to every card of 300 held-out decks, one card at a time, in both directions.
+The causal measurement perturbs one card inside a real deck and reads the score response. The perturbation step is the average change in a card's pooled card vector that accompanies a one-standard-deviation increase of one label. Each step is applied to every card of 300 held-out decks, one card at a time, in both directions.
 
 ![Associational and causal weight of each label axis in the scorer](images/2026-08-27-scorer-label-weights.png)
 

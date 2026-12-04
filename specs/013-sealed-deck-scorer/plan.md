@@ -6,13 +6,13 @@
 
 ## Summary
 
-Train a Set Transformer-based deck scorer on pairwise match outcomes using Bradley-Terry loss. The scorer assigns a deck score to any sealed deck (spells + non-basic lands only), enabling downstream search-based deck building. This feature extends the existing `encode-cards` command to produce 544-dimensional card vectors (512 text embedding + 32 deterministic game features), implements the scorer model and training loop, adds validation metrics, provides a Forge baseline evaluation pipeline, and supports embedding fine-tuning.
+Train a Set Transformer-based deck scorer on pairwise match outcomes using Bradley-Terry loss. The scorer assigns a deck score to any sealed deck (spells + non-basic lands only), enabling downstream search-based deck building. This feature extends the existing `encode-cards` command to produce 544-dimensional card embeddings (512 text embedding + 32 deterministic features), implements the scorer model and training loop, adds validation metrics, provides a Forge baseline evaluation pipeline, and supports embedding fine-tuning.
 
 ## Technical Context
 
 **Language/Version**: Python 3.14+ (scorer, training, evaluation CLI), Java 17+ (evaluation workers)
 **Primary Dependencies**: PyTorch (model architecture, training), numpy (embeddings, data loading); existing: scikit-learn, pandas, joblib, FastAPI, uvicorn; Java: forge-game 2.0.10-SNAPSHOT (already in pom.xml)
-**Storage**: `.npz` embedding files (544-dim card vectors), `.pt` model checkpoints (scorer), `match-outcomes.txt` flat text (training data from feature 012)
+**Storage**: `.npz` embedding files (544-dim card embeddings), `.pt` model checkpoints (scorer), `match-outcomes.txt` flat text (training data from feature 012)
 **Testing**: pytest (Python unit + integration), JUnit 5 (Java)
 **Target Platform**: Windows 11 (primary dev), Linux compatible
 **Project Type**: CLI + ML training pipeline

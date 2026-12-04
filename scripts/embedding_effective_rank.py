@@ -2,7 +2,7 @@
 
 The encoder maps every card into a `pooled_dim`-wide vector (`2·d_model`
 for the default attention‖max pool, `d_model` for `--pool-mode attn`).
-This script encodes the whole corpus, stacks the card vectors into a
+This script encodes the whole corpus, stacks the card embeddings into a
 matrix, and reports the singular-value spectrum: how many dimensions
 actually carry information.
 

@@ -251,53 +251,53 @@ class TestEmbeddingTable:
 
 
 class TestSetTextVectors:
-    """``set_text_vectors`` splices encoder text vectors into the leading
+    """``set_pooled_vectors`` splices pooled card vectors into the leading
     ``2 * encoder_d_model`` columns while leaving the trailing
     deterministic-feature slice untouched, and gradients flow back through
     the source tensor (FR-007)."""
 
     def _table(self):
         encoder_d_model = 8
-        text_dim = 2 * encoder_d_model
-        d_model = text_dim + 32  # FEATURE_COUNT
+        pooled_vector_dim = 2 * encoder_d_model
+        d_model = pooled_vector_dim + 32  # FEATURE_COUNT
         baseline = torch.randn(4, d_model)
         return baseline, EmbeddingTable(baseline, {"a": 0, "b": 1, "c": 2, "d": 3})
 
     def test_text_columns_overwritten(self):
         baseline, table = self._table()
         encoder_d_model = 8
-        text_dim = 2 * encoder_d_model
+        pooled_vector_dim = 2 * encoder_d_model
         indices = torch.tensor([1, 3], dtype=torch.long)
-        text_vectors = torch.zeros(2, text_dim)
+        pooled_vectors = torch.zeros(2, pooled_vector_dim)
 
-        table.set_text_vectors(indices, text_vectors)
+        table.set_pooled_vectors(indices, pooled_vectors)
         out = table(indices)
-        torch.testing.assert_close(out[:, :text_dim], text_vectors)
+        torch.testing.assert_close(out[:, :pooled_vector_dim], pooled_vectors)
 
     def test_deterministic_slice_untouched(self):
         baseline, table = self._table()
         encoder_d_model = 8
-        text_dim = 2 * encoder_d_model
+        pooled_vector_dim = 2 * encoder_d_model
         indices = torch.tensor([1, 3], dtype=torch.long)
-        text_vectors = torch.zeros(2, text_dim)
+        pooled_vectors = torch.zeros(2, pooled_vector_dim)
 
-        table.set_text_vectors(indices, text_vectors)
+        table.set_pooled_vectors(indices, pooled_vectors)
         out = table(indices)
-        torch.testing.assert_close(out[:, text_dim:], baseline[indices, text_dim:])
+        torch.testing.assert_close(out[:, pooled_vector_dim:], baseline[indices, pooled_vector_dim:])
 
-    def test_gradient_flows_back_through_text_vectors(self):
+    def test_gradient_flows_back_through_pooled_vectors(self):
         baseline, table = self._table()
         encoder_d_model = 8
-        text_dim = 2 * encoder_d_model
+        pooled_vector_dim = 2 * encoder_d_model
         indices = torch.tensor([1, 3], dtype=torch.long)
-        # ``text_vectors`` is a derived tensor with grad-tracked source so we
+        # ``pooled_vectors`` is a derived tensor with grad-tracked source so we
         # can check that the source's grad gets populated through the splice.
-        source = torch.randn(2, text_dim, requires_grad=True)
-        text_vectors = source * 2.0
+        source = torch.randn(2, pooled_vector_dim, requires_grad=True)
+        pooled_vectors = source * 2.0
 
-        table.set_text_vectors(indices, text_vectors)
+        table.set_pooled_vectors(indices, pooled_vectors)
         out = table(indices)
-        loss = out[:, :text_dim].sum()
+        loss = out[:, :pooled_vector_dim].sum()
         loss.backward()
 
         assert source.grad is not None

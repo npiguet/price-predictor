@@ -6,7 +6,7 @@
 
 **Decision**: Use standard Self-Attention Blocks (SAB) + Pooling by Multihead Attention (PMA) from Lee et al. 2019, implemented directly in PyTorch using `nn.MultiheadAttention`.
 
-**Rationale**: The deck scorer needs a permutation-invariant architecture that accepts variable-length unordered sets of card vectors and produces a single scalar score. The Set Transformer is designed exactly for this: SAB layers let cards attend to each other (learning interactions like "this removal spell is more valuable because the deck is slow"), and PMA uses learned seed vectors to pool card representations into a fixed-size deck vector.
+**Rationale**: The deck scorer needs a permutation-invariant architecture that accepts variable-length unordered sets of card embeddings and produces a single scalar score. The Set Transformer is designed exactly for this: SAB layers let cards attend to each other (learning interactions like "this removal spell is more valuable because the deck is slow"), and PMA uses learned seed vectors to pool card representations into a fixed-size deck vector.
 
 With deck sizes of 20-29 cards, the O(n^2) cost of standard self-attention is negligible (~800 entries). Induced Set Attention Blocks (ISAB), which reduce complexity to O(nm) using inducing points, are unnecessary at this scale and add architectural complexity.
 

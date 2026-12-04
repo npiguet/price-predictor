@@ -189,7 +189,7 @@ class _CardEncoderBlock(nn.Module):
 def _build_regression_heads(in_features: int) -> nn.ModuleDict:
     """Five regression-head projections (Decision D-8).
 
-    ``in_features`` is the pooled card-vector width (``SealedEncoderConfig
+    ``in_features`` is the pooled card vector width (``SealedEncoderConfig
     .pooled_dim`` — ``2 * d_model`` for the dual attention‖max pool,
     ``d_model`` for the attention-only pool). The four signed heads
     (``score_play``, ``score_draw``, ``cast_lift``, ``color_lift``) project
@@ -240,12 +240,12 @@ class SealedEncoderModel(nn.Module):
     def _encode_and_pool(
         self, input_ids: torch.Tensor, attention_mask: torch.Tensor,
     ) -> torch.Tensor:
-        """Return the pooled card embedding, keeping the autograd graph.
+        """Return the pooled card vector, keeping the autograd graph.
 
         Mirrors ``CardPriceTransformerModel._encode_and_pool`` so the sealed
         encoder is a drop-in alternate encoder for the Phase B fine-tuning
         path (``sealed.application.scorer_phase_b._encode_chunked``,
-        ``CardEncoder.encode_batch_text``), which need gradients flowing into
+        ``CardEncoder.encode_batch_pooled``), which need gradients flowing into
         the encoder parameters — unlike :meth:`encode`, which is
         ``@torch.no_grad()``.
 
@@ -260,7 +260,7 @@ class SealedEncoderModel(nn.Module):
     def encode(
         self, input_ids: torch.Tensor, attention_mask: torch.Tensor,
     ) -> torch.Tensor:
-        """Return the pooled card embedding without the heads.
+        """Return the pooled card vector without the heads.
 
         Returns:
             ``(batch_size, config.pooled_dim)`` — ``2 * d_model`` for the

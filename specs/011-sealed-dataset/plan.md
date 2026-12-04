@@ -119,7 +119,7 @@ New method on the existing class in `price_predictor/infrastructure/transformer_
 
 ```python
 def encode(self, input_ids: torch.Tensor, attention_mask: torch.Tensor) -> torch.Tensor:
-    """Return the pooled card embedding (without meta or output head).
+    """Return the pooled card vector (without meta or output head).
 
     Returns:
         (batch_size, 2 * d_model) — cat([max_pooled, mean_pooled])

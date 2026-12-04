@@ -200,7 +200,7 @@ The encoder's two axes are its first two text principal components, which
 separate how often a card gets played from how well it wins
 ([`2026-08-28-encoder-preferences.md`](2026-08-28-encoder-preferences.md), *The
 embedding is a card description first and a judgment second*). Gen-1 already
-reads both of them, since it consumes the same card vectors; what the
+reads both of them, since it consumes the same card embeddings; what the
 reinforcement learning added is weight on them.
 
 Where it gave ground is the category the scorer study predicted. Each column is

@@ -155,7 +155,7 @@ def _report_progress(processed: int, skipped: int) -> None:
     )
 
 
-def _report_result(result, text_dim: int) -> int:
+def _report_result(result, pooled_vector_dim: int) -> int:
     """Print the run's totals and errors; exit 1 when a card failed."""
     from sealed.domain.card_embedding_layout import FEATURE_COUNT
 
@@ -165,7 +165,7 @@ def _report_result(result, text_dim: int) -> int:
     print(
         f"Done: {result.processed} processed, "
         f"{result.skipped} skipped, {len(result.errors)} errors  "
-        f"(embedding dim = {text_dim + FEATURE_COUNT}: {text_dim} text + {FEATURE_COUNT} features)"
+        f"(embedding dim = {pooled_vector_dim + FEATURE_COUNT}: {pooled_vector_dim} text + {FEATURE_COUNT} features)"
     )
 
     for err in result.errors:

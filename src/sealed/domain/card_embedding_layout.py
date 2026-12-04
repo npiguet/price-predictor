@@ -1,15 +1,15 @@
-"""Card embedding layout: shape constants for the (text || deterministic) vector.
+"""Card embedding layout: shape constants for the (pooled card vector || deterministic features) vector.
 
 Each card embedding the sealed pipeline produces is the concatenation of:
 
-- the encoder's pooled **text** vector, then
-- a ``FEATURE_COUNT`` slice of deterministic game features parsed from the
+- the encoder's pooled card vector, then
+- a ``FEATURE_COUNT`` slice of deterministic features parsed from the
   card script (mana cost, types, P/T, etc.) — always the *trailing* block.
 
-The text-vector width depends on the encoder: ``2 * encoder_d_model`` for the
+The pooled card vector's width depends on the encoder: ``2 * encoder_d_model`` for the
 price-predictor encoder and the sealed encoder's dual pool, ``encoder_d_model``
 for the sealed encoder's attention-only pool (``--pool-mode attn``). The
-``text_dim`` / ``total_dim`` helpers below give the *dual-pool* arithmetic and
+``pooled_vector_dim`` / ``total_dim`` helpers below give the *dual-pool* arithmetic and
 serve as the legacy default for ``ScorerConfig.d_model``; the **live** total
 width is always read from the loaded stored card embeddings (or the encoder config),
 never assumed from these helpers.
@@ -25,7 +25,6 @@ from __future__ import annotations
 from price_predictor.domain.value_objects import WUBRG
 
 FEATURE_COUNT = 32
-DET_FEATURE_DIM = FEATURE_COUNT  # legacy alias; kept so existing .npz files load unchanged
 
 IS_LAND: int = 0
 COLOR_PIPS: slice = slice(1, 6)          # W, U, B, R, G pip counts
@@ -44,8 +43,8 @@ LOYALTY: int = 25
 PADDING: slice = slice(26, 32)           # reserved zero padding
 
 
-def text_dim(encoder_d_model: int) -> int:
-    """Pooled-text width for a *dual-pool* encoder (``2 * d_model``).
+def pooled_vector_dim(encoder_d_model: int) -> int:
+    """Pooled card embedding width for a *dual-pool* encoder (``2 * d_model``).
 
     Not valid for ``--pool-mode attn`` encoders (those produce ``d_model``);
     the live width is read from the stored card embeddings, not from this function.
@@ -54,12 +53,12 @@ def text_dim(encoder_d_model: int) -> int:
 
 
 def total_dim(encoder_d_model: int) -> int:
-    """Card-embedding width for a *dual-pool* encoder (= ``text_dim`` + features).
+    """Card-embedding width for a *dual-pool* encoder (= ``pooled_vector_dim`` + features).
 
     Used as the legacy default for ``ScorerConfig.d_model``; ``train-scorer``
     derives the actual value from card embeddings.
     """
-    return text_dim(encoder_d_model) + FEATURE_COUNT
+    return pooled_vector_dim(encoder_d_model) + FEATURE_COUNT
 
 
 def is_land_embedding(embedding) -> bool:

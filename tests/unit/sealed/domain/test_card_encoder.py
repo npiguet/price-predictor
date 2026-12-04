@@ -8,7 +8,7 @@ import numpy as np
 import torch
 
 from price_predictor.domain.card_text import ConvertedCardText
-from sealed.domain.card_embedding_layout import DET_FEATURE_DIM, text_dim, total_dim
+from sealed.domain.card_embedding_layout import FEATURE_COUNT, pooled_vector_dim, total_dim
 from sealed.domain.card_encoder import CardEncoder
 from sealed.domain.deterministic_features import parse_deterministic_features
 
@@ -124,7 +124,7 @@ class TestCardEncoderConcatenatedLayout:
 
         card_text = "name: Test\nmana cost: {R}\ntypes: creature\npower toughness: 2/2"
         full_result = encoder.encode(ConvertedCardText(card_text))
-        text_embedding = full_result[:text_dim(d_model)]
+        text_embedding = full_result[:pooled_vector_dim(d_model)]
 
         # Re-encode using model directly to get just the text embedding
         lines = [line for line in card_text.splitlines() if not line.startswith("name:")]
@@ -144,11 +144,11 @@ class TestCardEncoderConcatenatedLayout:
 
         card_text = "name: Test\nmana cost: {R}\ntypes: creature\npower toughness: 2/2"
         full_result = encoder.encode(ConvertedCardText(card_text))
-        det_feats = full_result[text_dim(d_model):]
-        assert det_feats.shape == (DET_FEATURE_DIM,)
+        deterministic_features = full_result[pooled_vector_dim(d_model):]
+        assert deterministic_features.shape == (FEATURE_COUNT,)
 
         expected = parse_deterministic_features(ConvertedCardText(card_text))
-        np.testing.assert_array_equal(det_feats, expected)
+        np.testing.assert_array_equal(deterministic_features, expected)
 
 
 class TestCardEncoderTokenization:

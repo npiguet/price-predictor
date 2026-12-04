@@ -40,7 +40,7 @@ max-norm 1.0 gradient clipping.
 | Principle | Status | Notes |
 |---|---|---|
 | I. Fast Automated Tests | **PASS** | New unit tests cover phase-detection and CLI rejection paths in `_resume_or_build_model`/`run_train_scorer`/`run_encode_cards`, the AdamW two-group optimizer assembly, the within-batch encoder cache (with mock encoder asserting one call per unique card), and the reference-batch drift metric. Existing fast tests in `tests/unit/sealed/` continue to pass with the `--unfreeze-embeddings` path removed. End-to-end Phase B is a slow integration test marked `@pytest.mark.integration`. |
-| II. Simplicity First | **PASS** | No new packages or modules. Every new domain concept either extends an existing dataclass (`TrainScorerConfig`, `LoadedScorerCheckpoint`, `_TrainingContext`, `ResumeState`) or adds a sibling method to an existing module (`CardEncoder.encode_batch_text`, `EmbeddingTable.set_text_vectors`). The `--unfreeze-embeddings` flag, the `EmbeddingTable.unfreeze()` API, and the `--val-interval` flag are removed (FR-002 + Decision §6). |
+| II. Simplicity First | **PASS** | No new packages or modules. Every new domain concept either extends an existing dataclass (`TrainScorerConfig`, `LoadedScorerCheckpoint`, `_TrainingContext`, `ResumeState`) or adds a sibling method to an existing module (`CardEncoder.encode_batch_pooled`, `EmbeddingTable.set_pooled_vectors`). The `--unfreeze-embeddings` flag, the `EmbeddingTable.unfreeze()` API, and the `--val-interval` flag are removed (FR-002 + Decision §6). |
 | III. Data Integrity | **PASS** | Train/val split is deterministic (FR-011a, already enforced by `random_seed=42`). Phase A and Phase B checkpoints carry distinct keysets (`encoder_state_dict` present iff Phase B), giving an authoritative phase indicator. `train_config` makes every checkpoint self-describing for reproducibility (FR-009). The CLI rejects every cross-phase / mutually-exclusive combination with a clear error rather than silently doing the wrong thing. |
 | IV. Domain-Driven Design | **PASS** | Layering preserved: `domain` (extended `CardEncoder`), `application` (extended `train_scorer.py`, `encode_cards.py` use cases), `infrastructure` (extended `scorer_store.py`, `cli.py`). The `EmbeddingTable` keeps its existing role (per-batch index → vector lookup); only its update mechanism changes (encoder writes fill rows in Phase B). No infrastructure leaks into the domain layer. |
 | V. MTG Forge Interoperability | **PASS** | No Forge-facing or remote-API changes. The Java stub library (`forge-connector`) is untouched — Phase B affects only Python training and `.npz` artifacts, both of which downstream Forge consumers see only through the existing `.npz` contract. |
@@ -100,7 +100,7 @@ src/sealed/
 │   │                            #   - logging: encoder grad norm + embedding_drift in _print_epoch_report
 │   └── encode_cards.py          # UNCHANGED — use case is encoder-agnostic; only the CLI assembly changes
 ├── domain/
-│   └── card_encoder.py          # MODIFIED: add encode_batch_text(input_ids, attention_mask, *, with_grad)
+│   └── card_encoder.py          # MODIFIED: add encode_batch_pooled(input_ids, attention_mask, *, with_grad)
 │                                #   for Phase B's batched, gradient-tracking forward pass
 └── infrastructure/
     ├── cli.py                   # MODIFIED:
@@ -116,7 +116,7 @@ src/sealed/
     │                            #   - LoadedScorerCheckpoint: + encoder_state_dict, train_config (both Optional)
     │                            #   - save_checkpoint: persist encoder_state_dict (when supplied) and train_config
     └── match_outcomes_loader.py     # MODIFIED: remove EmbeddingTable.freeze/unfreeze/is_frozen;
-                                 #   add EmbeddingTable.set_text_vectors(indices, text_vectors)
+                                 #   add EmbeddingTable.set_pooled_vectors(indices, pooled_vectors)
 
 tests/unit/sealed/
 ├── application/
@@ -134,7 +134,7 @@ tests/unit/sealed/
 │   └── test_encode_cards.py     # MODIFIED: existing tests stay (use case unchanged); CLI-layer tests below
 ├── infrastructure/
 │   ├── test_scorer_store.py     # MODIFIED: round-trip Phase B save/load with encoder_state_dict + train_config
-│   ├── test_match_outcomes_loader.py # MODIFIED: drop freeze/unfreeze tests; add EmbeddingTable.set_text_vectors test
+│   ├── test_match_outcomes_loader.py # MODIFIED: drop freeze/unfreeze tests; add EmbeddingTable.set_pooled_vectors test
 │   └── test_cli.py              # MODIFIED:
 │                                #   - rename test cases referencing --encoder-path → --encoder-checkpoint
 │                                #   - new: encode-cards mutual-exclusivity (only when both explicit)

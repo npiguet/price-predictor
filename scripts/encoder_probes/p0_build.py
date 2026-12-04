@@ -157,7 +157,7 @@ def section_bitexact(runner: pl.EncoderRunner, join: pd.DataFrame, n: int = 20) 
 def section_probes(metrics: pd.DataFrame) -> str:
     lines = ["## Probe metrics", ""]
     lines += [
-        "Ridge from the 512-dim text vector to each shrunk label. "
+        "Ridge from the 512-dim pooled card vector to each shrunk label. "
         "**fidelity** fits on every joined card (the read-off model for "
         "counterfactual edits); **honest** fits on the encoder's own train "
         "split only, so its `val_r2` / `val_pearson` are unrecycled. "

@@ -161,7 +161,7 @@ and a reason not to.
 
 ### Pool mode — drop the max-pool (run H vs A — fixed 6L, 4h/4q, mlm 0.1)
 
-The card vector fed to the regression heads is, by default,
+The pooled card vector fed to the regression heads is, by default,
 `cat([multi-query attention pool, max-pool])` over the token outputs
 (`--pool-mode dual`, width `2·d_model`). Run H uses `--pool-mode attn` —
 the attention pool only (width `d_model`). Same data, same seed; the
@@ -553,8 +553,8 @@ loss, smaller). Combining the ablations:
   shipped embedding (512 → 256).
 
 **Caveat — the runtime win requires a downstream change.** Currently
-`sealed/domain/card_embedding_layout.text_dim(d) = 2·d` is the canonical
-text-vector width, baked into `deck_scorer.SealedScorerConfig.d_model` (=
+`sealed/domain/card_embedding_layout.pooled_vector_dim(d) = 2·d` is the canonical
+pooled card vector width, baked into `deck_scorer.SealedScorerConfig.d_model` (=
 `total_dim(256) = 544`), stored card embeddings split, and the Phase-B text-vec
 splice in `match_outcomes_loader.py`. Until `card_embedding_layout` /
 `deck_scorer` / `match_outcomes_loader` derive the text dim from the actual

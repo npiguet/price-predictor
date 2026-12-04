@@ -33,7 +33,7 @@
 
 ## Phase 3: User Story 1 — Extend Card Encoding with Deterministic Features (Priority: P1) MVP
 
-**Goal**: The `encode-cards` command produces 544-dimensional card vectors: 512-dim text embedding + 32 deterministic game features parsed from converted card text. Existing 512-dim files require `--clean` to re-encode.
+**Goal**: The `encode-cards` command produces 544-dimensional card embeddings: 512-dim text embedding + 32 deterministic features parsed from converted card text. Existing 512-dim files require `--clean` to re-encode.
 
 **Independent Test**: Run `encode-cards` on a small cards folder and verify each `.npz` file contains a 544-element vector with deterministic features matching manual inspection of the card text.
 
@@ -264,7 +264,7 @@ Task T028: "CLI subcommand" (depends on T027)
 
 ### Incremental Delivery
 
-1. US1 → 544-dim card vectors ready
+1. US1 → 544-dim card embeddings ready
 2. US2 → Scorer trains, checkpoints saved, validation loss tracked
 3. US3 → Prediction accuracy visible, overfitting detectable
 4. US4 → Forge baseline evaluation running, win rate measured

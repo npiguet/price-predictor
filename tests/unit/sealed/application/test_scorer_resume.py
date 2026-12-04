@@ -213,7 +213,7 @@ class TestEmbeddingWidth:
         )
         resume = _resume_or_build_model(config, ScorerStore(), embedding_dim=embedding_dim)
         assert resume.model.config.d_model == embedding_dim
-        assert resume.model.det_feature_offset == 128
+        assert resume.model.feature_offset == 128
 
     def test_scorer_config_passes_d_model(self, tmp_path):
         config = _config(ScorerCorpus(tmp_path / "o.txt", tmp_path / "c"), tmp_path / "ckpt")
@@ -229,7 +229,7 @@ class TestEmbeddingWidth:
         config = _config(ScorerCorpus(tmp_path / "o.txt", tmp_path / "c"), tmp_path / "ckpt")
         attn_encoder = _tiny_sealed_encoder(128, pool_mode="attn")  # text width 128
         # Cache says text width is 256 (≠ 128) → mismatch.
-        with pytest.raises(ValueError, match="128-wide text vector.*256-wide text"):
+        with pytest.raises(ValueError, match="128-wide pooled card vector.*256-wide pooled card vector"):
             _check_encoder_width(attn_encoder, 256 + FEATURE_COUNT, config)
         # Matching cache: no error.
         _check_encoder_width(attn_encoder, 128 + FEATURE_COUNT, config)

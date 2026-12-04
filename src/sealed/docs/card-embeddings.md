@@ -4,7 +4,7 @@ Rules to respect when running or changing `encode-cards`, or anything that reads
 
 ## The card embeddings fix every downstream width
 
-- `encode-cards` strips the `name:` line from each card and writes a `.npz` for every `.txt` under `--cards-path`, beside it, or with `--card-embeddings-path DIR` at the card's place in a tree of the same layout under `DIR` (a `cache` run directory under the layout): a `float32` array `(pooled_dim + FEATURE_COUNT,)` under the key `"embedding"`, the pooled text vector followed by the deterministic game features, always in the trailing `FEATURE_COUNT` slots.
+- `encode-cards` strips the `name:` line from each card and writes a `.npz` for every `.txt` under `--cards-path`, beside it, or with `--card-embeddings-path DIR` at the card's place in a tree of the same layout under `DIR` (a `cache` run directory under the layout): a `float32` array `(pooled_dim + FEATURE_COUNT,)` under the key `"embedding"`, the pooled card vector followed by the deterministic features, always in the trailing `FEATURE_COUNT` slots.
 - `pooled_dim` depends on the encoder: `2·d_model` for the price encoder and for the sealed encoder's dual pool, `d_model` for the sealed encoder's attention-only pool.
 - The scorer's input width is not a flag. It is the width of stored card embeddings, and the picker's input width is the scorer's. So any encoder (price or sealed, any `--d-model` or `--pool-mode`) works as long as `encode-cards` was run with it.
 - A scorer checkpoint, Phase B encoder or picker whose width disagrees with the card embeddings fails fast with a clear error rather than a torch shape mismatch.
