@@ -44,9 +44,6 @@ _COLORLESS = "colorless"
 # The line between two faces of a multi-face converted card.
 _FACE_SEPARATOR = "ALTERNATE"
 
-# Header lines read from the front face only: a back face's stated colors
-# (Westvale Abbey's Ormendahl is black) are not the card's.
-_FRONT_FACE_KEYS = frozenset({"colors"})
 
 
 def _parse_stated_colors(colors_str: str | None) -> frozenset[str] | None:
@@ -118,13 +115,14 @@ def parse_converted_text(converted: ConvertedCardText) -> Card:
                 ability_lines.append(value)
             continue
 
-        # Regular key:value extraction
+        # Header lines are read from the front face only: a back face's
+        # characteristics (Westvale Abbey's Ormendahl, a black 9/7) are not
+        # the card's.
         colon_idx = line.find(":")
-        if colon_idx > 0:
+        if in_front_face and colon_idx > 0:
             key = line[:colon_idx].strip().lower()
             value = line[colon_idx + 1:].strip()
-            if key not in fields and (in_front_face or key not in _FRONT_FACE_KEYS):
-                fields[key] = value
+            fields.setdefault(key, value)
 
     # --- Required fields ---
     name = fields.get("name", "").strip()

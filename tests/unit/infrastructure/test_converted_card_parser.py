@@ -270,8 +270,12 @@ def test_no_colors_line_leaves_colors_to_the_mana_cost():
     assert card.colors() == frozenset({"G"})
 
 
-def test_a_back_face_colors_line_is_not_the_cards():
-    # Westvale Abbey: a colorless land whose back face, Ormendahl, states black.
+# --- Double-faced cards: header lines come from the front face ---
+
+
+def test_a_back_faces_header_lines_are_not_the_cards():
+    # Westvale Abbey: a colorless land without power and toughness, whose back
+    # face, Ormendahl, is a black legendary 9/7 creature.
     text = (
         "layout: transform\n"
         "name: westvale abbey\n"
@@ -283,9 +287,45 @@ def test_a_back_face_colors_line_is_not_the_cards():
         "name: ormendahl, profane prince\n"
         "colors: black\n"
         "types: legendary creature demon\n"
-        "power toughness: 9/7"
+        "power toughness: 9/7\n"
+        "static: flying"
     )
     card = parse_converted_text(ConvertedCardText(text))
 
+    assert card.name == "westvale abbey"
+    assert card.types == ["Land"]
+    assert card.supertypes == []
+    assert card.subtypes == []
+    assert card.power is None
+    assert card.toughness is None
     assert card.stated_colors is None
     assert card.is_colorless()
+    # The back face's ability lines still count.
+    assert card.ability_count == 2
+
+
+def test_a_front_faces_header_lines_win_over_the_back_faces():
+    # Delver of Secrets: both faces have power and toughness.
+    text = (
+        "layout: transform\n"
+        "name: delver of secrets\n"
+        "mana cost: {U}\n"
+        "types: creature human wizard\n"
+        "power toughness: 1/1\n"
+        "triggered: at the beginning of your upkeep, transform CARDNAME.\n"
+        "\n"
+        "ALTERNATE\n"
+        "\n"
+        "name: insectile aberration\n"
+        "types: creature human insect\n"
+        "power toughness: 3/2\n"
+        "static: flying"
+    )
+    card = parse_converted_text(ConvertedCardText(text))
+
+    assert card.name == "delver of secrets"
+    assert card.subtypes == ["Human", "Wizard"]
+    assert card.power == "1"
+    assert card.toughness == "1"
+    assert card.mana_cost is not None
+    assert card.mana_cost.u == 1
