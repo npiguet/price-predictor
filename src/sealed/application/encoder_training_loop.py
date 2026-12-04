@@ -23,20 +23,20 @@ from sealed.domain.encoder_model import SealedEncoderModel
 
 @dataclass
 class _BestCheckpoint:
-    """Track best-by-val-loss state through training. Mirrors the shape of
+    """Track best-by-validation-loss state through training. Mirrors the shape of
     ``price_predictor.application.train_transformer._BestCheckpoint``.
 
     Follow-up: when a third training entry point arrives, extract this to
     a shared utility (research.md "Third-instance check").
     """
 
-    best_val_loss: float = float("inf")
+    best_validation_loss: float = float("inf")
     best_epoch: int = -1
     best_state_dict: dict | None = None
 
-    def update(self, model: SealedEncoderModel, epoch: int, val_loss: float) -> bool:
-        if val_loss < self.best_val_loss:
-            self.best_val_loss = val_loss
+    def update(self, model: SealedEncoderModel, epoch: int, validation_loss: float) -> bool:
+        if validation_loss < self.best_validation_loss:
+            self.best_validation_loss = validation_loss
             self.best_epoch = epoch
             self.best_state_dict = copy.deepcopy(model.state_dict())
             return True
@@ -119,9 +119,9 @@ class _BatchResult:
     """The loss components plus the small tensors the eval loop needs.
 
     Deliberately does *not* hold the full prediction dict — only the
-    stacked ``(B, 9)`` head predictions (for the val correlation) and,
+    stacked ``(B, 9)`` head predictions (for the validation correlation) and,
     when any position was masked, the ``(N, vocab)`` MLM logits at those
-    positions and their targets (for the val top-1 accuracy). The big
+    positions and their targets (for the validation top-1 accuracy). The big
     ``(B, T, vocab)`` tensor of the old "logits everywhere" path never
     exists.
     """

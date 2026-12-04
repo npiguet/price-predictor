@@ -39,12 +39,12 @@ if TYPE_CHECKING:
 
 @dataclass
 class _TrainingSetup:
-    """Everything the epoch loop needs, built once after the train/val split."""
+    """Everything the epoch loop needs, built once after the training/validation split."""
 
     model: SealedEncoderModel
     encoder_config: SealedEncoderConfig
-    train_loader: DataLoader
-    val_loader: DataLoader
+    training_loader: DataLoader
+    validation_loader: DataLoader
     stepper: _Stepper
     ctx: _TrainContext
 
@@ -84,28 +84,28 @@ def _build_training_setup(
     model.to(device)
     _log(f"Sealed encoder on {device}")
 
-    train_ds = _WinnabilityDataset(
-        split.train, labels, tokenized_by_name, config.shrinkage_k,
+    training_ds = _WinnabilityDataset(
+        split.training, labels, tokenized_by_name, config.shrinkage_k,
     )
-    val_ds = _WinnabilityDataset(
-        split.val, labels, tokenized_by_name, config.shrinkage_k,
+    validation_ds = _WinnabilityDataset(
+        split.validation, labels, tokenized_by_name, config.shrinkage_k,
     )
-    train_loader = DataLoader(
-        train_ds,
+    training_loader = DataLoader(
+        training_ds,
         batch_sampler=_LengthBucketBatchSampler(
-            train_ds.lengths, config.batch_size, shuffle=True,
+            training_ds.lengths, config.batch_size, shuffle=True,
         ),
         collate_fn=_pad_collate,
     )
-    val_loader = DataLoader(
-        val_ds,
+    validation_loader = DataLoader(
+        validation_ds,
         batch_sampler=_LengthBucketBatchSampler(
-            val_ds.lengths, config.batch_size, shuffle=False,
+            validation_ds.lengths, config.batch_size, shuffle=False,
         ),
         collate_fn=_pad_collate,
     )
 
-    total_steps = max(1, config.epochs * len(train_loader))
+    total_steps = max(1, config.epochs * len(training_loader))
     optimizer, scheduler = _make_optimizer(model, config.lr, total_steps)
 
     ctx = _TrainContext(
@@ -118,6 +118,6 @@ def _build_training_setup(
         device=device,
     )
     return _TrainingSetup(
-        model, encoder_config, train_loader, val_loader,
+        model, encoder_config, training_loader, validation_loader,
         _Stepper(optimizer, scheduler), ctx,
     )

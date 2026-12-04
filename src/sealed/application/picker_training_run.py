@@ -53,8 +53,8 @@ class TrainingRun:
     models: TrainingModels
     config: TrainPickerConfig
     device: torch.device
-    train_pools: list[PreparedPool]
-    val_pools: list[PreparedPool]
+    training_pools: list[PreparedPool]
+    validation_pools: list[PreparedPool]
     checkpoints: CheckpointTargets
     rng: random.Random
     start_epoch: int

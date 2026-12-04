@@ -155,7 +155,7 @@ def _validate(
 
 
 def _auditor_correlation(train_scores: np.ndarray, auditor_scores: np.ndarray) -> float:
-    """Spearman rank correlation between two scorers on the val decks (FR-030)."""
+    """Spearman rank correlation between two scorers on the validation decks (FR-030)."""
     from scipy.stats import spearmanr
 
     # A constant input has no ranks to correlate; say so rather than letting

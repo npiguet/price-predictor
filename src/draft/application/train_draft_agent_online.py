@@ -73,7 +73,7 @@ class TrainDraftAgentOnlineConfig:
     **Absent by design** (spec FR-006, Out of Scope) — gen-2 knobs that do not
     exist here and must not be added: ``value_weight``, ``gae_lambda``,
     ``kl_coef``, ``entropy_coef`` and every coefficient-decay schedule,
-    ``val_fraction``, ``patience``, ``epochs``, ``lr_decay_*``, ``resume``, and
+    ``validation_fraction``, ``patience``, ``epochs``, ``lr_decay_*``, ``resume``, and
     ``pick_mode`` (each label's mode follows from ``agent_temperatures``: sample
     where named, argmax where not). The operator is expected to tune exactly
     three knobs — ``lr``, ``agent_temperatures``, and ``drafts_per_round``;

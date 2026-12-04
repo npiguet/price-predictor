@@ -85,7 +85,7 @@ class TrainDraftAgentRLConfig:
     batch_size: int = 32
     max_grad_norm: float = 1.0
     epochs: int = 100
-    val_fraction: float = 0.0025
+    validation_fraction: float = 0.0025
     evals_per_epoch: int = 100
     patience: int = 30
     lr_decay_patience: int | None = None

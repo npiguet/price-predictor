@@ -51,7 +51,7 @@ class TrainScorerConfig:
     dropout: float = 0.2
     embedding_lr: float = 0.0
     patience: int = 5
-    val_fraction: float = 0.2
+    validation_fraction: float = 0.2
     random_seed: int = 42
     encoder_chunk_size: int = 128
     max_grad_norm: float = 100.0
@@ -126,12 +126,12 @@ class TrainScorerUseCase:
         _log(f"Starting training loop ({config.epochs} epochs)")
         for epoch in range(ctx.start_epoch, ctx.start_epoch + config.epochs):
             train_stats = _train_one_epoch(ctx)
-            metrics.train_losses.append(train_stats.loss)
+            metrics.training_losses.append(train_stats.loss)
 
-            val = _validate_epoch(ctx, metrics)
-            _print_epoch_report(epoch, train_stats, val, metrics)
+            validation = _validate_epoch(ctx, metrics)
+            _print_epoch_report(epoch, train_stats, validation, metrics)
             new_best, best_scorer_accuracy = _persist_checkpoint(
-                ctx, store, EpochAccuracy(epoch, val.accuracy, best_scorer_accuracy),
+                ctx, store, EpochAccuracy(epoch, validation.accuracy, best_scorer_accuracy),
             )
             if patience.exhausted(new_best):
                 break

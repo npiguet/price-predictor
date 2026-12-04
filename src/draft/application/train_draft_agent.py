@@ -64,7 +64,7 @@ class TrainDraftAgentConfig:
     batch_size: int = 32
     max_grad_norm: float = 1.0
     epochs: int = 100
-    val_fraction: float = 0.0025
+    validation_fraction: float = 0.0025
     evals_per_epoch: int = 100  # "mini-epochs": validate + checkpoint this often
     patience: int = 30  # counted in mini-epochs (evals), not full epochs
     # Optional ReduceLROnPlateau-style annealing: after lr_decay_patience

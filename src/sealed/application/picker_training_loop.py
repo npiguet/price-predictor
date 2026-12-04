@@ -123,7 +123,7 @@ class PickerTrainingLoop:
         # interval). With the default 1 this collapses to one eval at epoch end,
         # i.e. the original behavior. Checkpoints and early-stop act on every
         # eval, so patience is denominated in mini-epochs (FR-019, FR-020).
-        self.n_steps = math.ceil(len(run.train_pools) / config.batch_size)
+        self.n_steps = math.ceil(len(run.training_pools) / config.batch_size)
         self.evals_per_epoch = max(1, config.evals_per_epoch)
         self.eval_interval = max(1, self.n_steps // self.evals_per_epoch)
 
@@ -147,7 +147,7 @@ class PickerTrainingLoop:
         """One epoch over the shuffled train pools; True when it stopped early."""
         run = self.run
         batch_size = run.config.batch_size
-        shuffled = _shuffle_train(run.train_pools, run.rng)
+        shuffled = _shuffle_train(run.training_pools, run.rng)
         run.models.picker.train()
         self.stats = _EpochStats()
         for step, start in enumerate(range(0, len(shuffled), batch_size), start=1):
@@ -164,7 +164,7 @@ class PickerTrainingLoop:
 
     def _evaluate(self, at: EvalPoint) -> bool:
         """Validate, log, save the checkpoints; True when the run stops early."""
-        report = _validate(self.run.models.picker, self.run.val_pools, self.validation)
+        report = _validate(self.run.models.picker, self.run.validation_pools, self.validation)
         self.schedule.update(report.mean_reward)
         _log_epoch(at, self.stats, report)
         self.stats = _EpochStats()

@@ -59,8 +59,8 @@ class TestTrainingReducesLoss:
             _config(scorer_corpus, tmp_path / "checkpoints", epochs=5, patience=10),
         )
 
-        assert len(result.metrics.train_losses) > 0
-        assert result.metrics.train_losses[-1] <= result.metrics.train_losses[0] + 0.5
+        assert len(result.metrics.training_losses) > 0
+        assert result.metrics.training_losses[-1] <= result.metrics.training_losses[0] + 0.5
 
 
 class TestValidationSplit:
@@ -69,11 +69,11 @@ class TestValidationSplit:
             _config(scorer_corpus, tmp_path / "checkpoints", epochs=2, patience=10),
         )
 
-        assert len(result.metrics.val_losses) > 0
+        assert len(result.metrics.validation_losses) > 0
 
 
 class TestPredictionAccuracy:
-    def test_accuracy_reported_each_val_interval(self, three_epoch_run):
+    def test_accuracy_reported_each_validation_interval(self, three_epoch_run):
         result = three_epoch_run.result
 
         assert len(result.metrics.scorer_accuracies) == 3

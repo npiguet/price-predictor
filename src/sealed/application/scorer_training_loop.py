@@ -25,8 +25,8 @@ from sealed.domain.deck_scorer import DeckScorer
 
 @dataclass
 class TrainingMetrics:
-    train_losses: list[float] = field(default_factory=list)
-    val_losses: list[float] = field(default_factory=list)
+    training_losses: list[float] = field(default_factory=list)
+    validation_losses: list[float] = field(default_factory=list)
     scorer_accuracies: list[float] = field(default_factory=list)
     embedding_drifts: list[float] = field(default_factory=list)
 
@@ -63,7 +63,7 @@ def _train_one_epoch(ctx: _TrainingContext) -> EpochStats:
     stats = _BatchStats()
     norms_per_batch: dict[str, list[float]] = {}
 
-    for batch in ctx.train_loader:
+    for batch in ctx.training_loader:
         batch = _batch_to_device(batch, ctx.device)
         ctx.optimizer.zero_grad()
         if ctx.encoder is not None:
@@ -96,14 +96,14 @@ def _train_one_epoch(ctx: _TrainingContext) -> EpochStats:
 
 def _validate(
     model: DeckScorer,
-    val_loader: DataLoader,
+    validation_loader: DataLoader,
     scoring: PairScoring,
 ) -> ValidationResult:
     """Compute validation loss, accuracy, and score statistics."""
     model.eval()
     stats = _BatchStats()
     with torch.no_grad():
-        for batch in val_loader:
+        for batch in validation_loader:
             batch = _batch_to_device(batch, scoring.device)
             score_winner, score_loser = _score_batch(model, scoring.embedding_table, batch)
             weights = _compute_margin_weights(batch.margins, scoring.margin_weighting)
@@ -124,15 +124,15 @@ def _validate(
 def _validate_epoch(ctx: _TrainingContext, metrics: TrainingMetrics) -> ValidationResult:
     """Validate one epoch and record its loss, its accuracy and, once Phase B
     has captured its reference batch, the embedding drift."""
-    val = _validate(
-        ctx.model, ctx.val_loader,
+    validation = _validate(
+        ctx.model, ctx.validation_loader,
         PairScoring(ctx.embedding_table, ctx.device, ctx.margin_weighting),
     )
-    metrics.val_losses.append(val.loss)
-    metrics.scorer_accuracies.append(val.accuracy)
+    metrics.validation_losses.append(validation.loss)
+    metrics.scorer_accuracies.append(validation.accuracy)
     if ctx.encoder is not None and ctx.reference_batch is not None:
         metrics.embedding_drifts.append(_embedding_drift(ctx))
-    return val
+    return validation
 
 
 class _PeakPatience:
@@ -162,7 +162,7 @@ class _PeakPatience:
 def _print_epoch_report(
     epoch: int,
     train_stats: EpochStats,
-    val: ValidationResult,
+    validation: ValidationResult,
     metrics: TrainingMetrics,
 ) -> None:
     drift_str = ""
@@ -174,15 +174,15 @@ def _print_epoch_report(
     )
     _log(
         f"Epoch {epoch + 1}: "
-        f"train_loss={train_stats.loss:.4f}  "
-        f"train_acc={train_stats.accuracy:.4f}  "
-        f"val_loss={val.loss:.4f}  "
-        f"scorer_accuracy={val.accuracy:.4f}"
+        f"training_loss={train_stats.loss:.4f}  "
+        f"training_acc={train_stats.accuracy:.4f}  "
+        f"validation_loss={validation.loss:.4f}  "
+        f"scorer_accuracy={validation.accuracy:.4f}"
         f"{drift_str}"
     )
     _log(
         f"  scores: "
-        f"winner={val.score_winner_mean:.4f}±{val.score_winner_std:.4f}  "
-        f"loser={val.score_loser_mean:.4f}±{val.score_loser_std:.4f}"
+        f"winner={validation.score_winner_mean:.4f}±{validation.score_winner_std:.4f}  "
+        f"loser={validation.score_loser_mean:.4f}±{validation.score_loser_std:.4f}"
     )
     _log(f"  grad_norms: {grad_str}")

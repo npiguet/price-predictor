@@ -148,7 +148,7 @@ def _resume_args(ckpt: Path, *, lr: float | None) -> Namespace:
         epochs=None, batch_size=None, lr=lr,
         n_layers=None, n_heads=None, n_seeds=None,
         d_ff=None, mlp_hidden=None, dropout=None,
-        embedding_lr=None, patience=None, val_fraction=None, random_seed=None,
+        embedding_lr=None, patience=None, validation_fraction=None, random_seed=None,
     )
 
 

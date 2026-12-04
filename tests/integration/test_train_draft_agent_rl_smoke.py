@@ -76,7 +76,7 @@ def test_rl_training_writes_gen2_checkpoint(tmp_path, monkeypatch) -> None:
         learner_agents=("gen-k",),
         rollout_temperature=1.0,
         epochs=1,
-        val_fraction=0.34,        # 6 drafts → 2 val, 4 train
+        validation_fraction=0.34,        # 6 drafts → 2 val, 4 train
         batch_size=4,
         evals_per_epoch=1,
     )

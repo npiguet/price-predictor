@@ -33,8 +33,8 @@ class _TrainingContext:
     model: DeckScorer
     optimizer: torch.optim.Optimizer
     embedding_table: EmbeddingTable
-    train_loader: DataLoader
-    val_loader: DataLoader
+    training_loader: DataLoader
+    validation_loader: DataLoader
     latest_path: Path
     best_path: Path
     start_epoch: int

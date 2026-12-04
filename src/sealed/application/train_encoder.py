@@ -4,7 +4,7 @@ objective.
 
 The pipeline streams ``cards-played.txt`` once to aggregate per-card
 counters (primary, ``@play``, and per-color slices), computes nine raw
-and shrunk per-card labels per FR-011, splits cards into train/val with
+and shrunk per-card labels per FR-011, splits cards into training/validation with
 FR-018 stratification, tokenizes the corpus once, then trains the
 dual-pool encoder + regression heads + MLM head jointly under FR-017's
 weighted MSE + cross-entropy objective and saves only the encoder
@@ -35,7 +35,7 @@ from sealed.application.encoder_training_common import (
     D_MODEL,
     FF_DIM,
     RANDOM_SEED,
-    VAL_FRACTION,
+    VALIDATION_FRACTION,
     _log,
 )
 from sealed.application.encoder_training_loop import (
@@ -79,11 +79,11 @@ class TrainEncoderConfig:
     mlm_mask_prob: float = 0.15
 
     # d_model / ff_dim default to the FR-022 constants but are tunable via
-    # --d-model / --ff-dim for architecture experiments; val_fraction and
+    # --d-model / --ff-dim for architecture experiments; validation_fraction and
     # random_seed stay hardcoded.
     d_model: int = D_MODEL
     ff_dim: int = FF_DIM
-    val_fraction: float = VAL_FRACTION
+    validation_fraction: float = VALIDATION_FRACTION
     random_seed: int = RANDOM_SEED
 
 
@@ -196,30 +196,30 @@ def _labels_from_corpus(
 
 def _card_split(config: TrainEncoderConfig, labels: CardLabelMap) -> CardSplit:
     """Split the labelled cards, refusing a split with an empty side."""
-    train_names, val_names = _split_cards(
-        labels, val_fraction=config.val_fraction, seed=config.random_seed,
+    training_names, validation_names = _split_cards(
+        labels, validation_fraction=config.validation_fraction, seed=config.random_seed,
     )
-    if not train_names or not val_names:
+    if not training_names or not validation_names:
         raise RuntimeError(
-            f"Not enough cards for a train/val split: "
-            f"train={len(train_names)}, val={len(val_names)}"
+            f"Not enough cards for a training/validation split: "
+            f"training={len(training_names)}, validation={len(validation_names)}"
         )
-    _log(f"Card-level split: {len(train_names)} train / {len(val_names)} val")
-    return CardSplit(train_names, val_names)
+    _log(f"Card-level split: {len(training_names)} training / {len(validation_names)} validation")
+    return CardSplit(training_names, validation_names)
 
 
 def _epoch_line(
-    progress: str, train: _EpochTrainMetrics, val: _EvalMetrics, improved: bool,
+    progress: str, train: _EpochTrainMetrics, validation: _EvalMetrics, improved: bool,
 ) -> str:
     """One epoch's loss summary line; ``progress`` reads ``Epoch <e>/<n>``."""
     marker = "*" if improved else " "
     return (
         f"{progress}  "
-        f"train_loss={train.total:.4f} "
+        f"training_loss={train.total:.4f} "
         f"(reg={train.reg:.4f}, mlm={train.mlm:.4f} ppl={math.exp(train.mlm):.1f})  "
-        f"val_loss={val.total:.4f} "
-        f"(reg={val.reg:.4f}, mlm={val.mlm:.4f} ppl={val.mlm_perplexity:.1f} "
-        f"acc={val.mlm_top1_accuracy * 100:.1f}%)  "
+        f"validation_loss={validation.total:.4f} "
+        f"(reg={validation.reg:.4f}, mlm={validation.mlm:.4f} ppl={validation.mlm_perplexity:.1f} "
+        f"acc={validation.mlm_top1_accuracy * 100:.1f}%)  "
         f"best={marker}"
     )
 
@@ -228,17 +228,17 @@ def _train_epochs(
     config: TrainEncoderConfig, setup: _TrainingSetup,
 ) -> _BestCheckpoint:
     """Run the epoch loop, stopping after ``patience`` epochs without a
-    better val loss, and return the best checkpoint seen.
+    better validation loss, and return the best checkpoint seen.
     """
     model, ctx = setup.model, setup.ctx
     best = _BestCheckpoint()
     epochs_since_best = 0
     for epoch in range(1, config.epochs + 1):
-        train = _train_epoch(model, setup.train_loader, setup.stepper, ctx)
-        val = _eval_loss(model, setup.val_loader, ctx)
-        improved = best.update(model, epoch, val.total)
-        _log(_epoch_line(f"Epoch {epoch}/{config.epochs}", train, val, improved))
-        _log("  " + _format_head_corrs(val.head_correlations))
+        train = _train_epoch(model, setup.training_loader, setup.stepper, ctx)
+        validation = _eval_loss(model, setup.validation_loader, ctx)
+        improved = best.update(model, epoch, validation.total)
+        _log(_epoch_line(f"Epoch {epoch}/{config.epochs}", train, validation, improved))
+        _log("  " + _format_head_corrs(validation.head_correlations))
         _log("  " + _format_trunk_grads(train, ctx.mlm_weight))
         epochs_since_best = 0 if improved else epochs_since_best + 1
         if not improved and epochs_since_best >= config.patience:
@@ -259,14 +259,14 @@ def _save_best(
         model.load_state_dict(best.best_state_dict)
         _log(
             f"Restored best epoch {best.best_epoch} "
-            f"(val_loss={best.best_val_loss:.4f})",
+            f"(validation_loss={best.best_validation_loss:.4f})",
         )
 
     store = SealedEncoderStore()
     saved = store.save_encoder(model, setup.encoder_config, config.model_output_dir)
     latest = config.model_output_dir / "latest.pt"
     _log(
-        f"Best epoch: {best.best_epoch}, val_loss: {best.best_val_loss:.4f}. "
+        f"Best epoch: {best.best_epoch}, validation_loss: {best.best_validation_loss:.4f}. "
         f"Saved {saved}",
     )
     return latest

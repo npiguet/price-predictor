@@ -9,7 +9,10 @@ from pathlib import Path
 
 from sealed.application.train_scorer import TrainScorerConfig
 from sealed.infrastructure.cli_common import _add_embeddings_path, _missing_paths_error
-from sealed.infrastructure.cli_resume import resolve_resumable_args
+from sealed.infrastructure.cli_resume import (
+    require_resumed_validation_fraction,
+    resolve_resumable_args,
+)
 
 _TRAIN_SCORER_ARCHITECTURE_FLAGS: tuple[str, ...] = (
     "n_layers", "n_heads", "n_seeds", "d_ff", "mlp_hidden", "dropout",
@@ -158,12 +161,12 @@ def _add_scorer_phase_flags(train_parser: argparse.ArgumentParser) -> None:
 def _add_scorer_schedule_flags(train_parser: argparse.ArgumentParser) -> None:
     """The split, the encoder chunking, the gradient cap and the margin weighting."""
     train_parser.add_argument(
-        "--val-fraction", type=float, default=None,
-        help="Fraction of examples held out for validation (default: 0.2). Resumable.",
+        "--validation-fraction", type=float, default=None,
+        help="Fraction of examples in the validation set (default: 0.2). Resumable.",
     )
     train_parser.add_argument(
         "--random-seed", type=int, default=None,
-        help="RNG seed for the deterministic train/val split (default: 42). Resumable.",
+        help="RNG seed for the deterministic training/validation split (default: 42). Resumable.",
     )
     train_parser.add_argument(
         "--encoder-chunk-size", type=int, default=None,
@@ -209,7 +212,7 @@ _RESUMABLE_FLAG_NAMES: tuple[str, ...] = (
     "outcomes_path", "cards_path", "embeddings_path", "checkpoint_dir",
     "epochs", "batch_size", "lr",
     "n_layers", "n_heads", "n_seeds", "d_ff", "mlp_hidden", "dropout",
-    "embedding_lr", "patience", "val_fraction", "random_seed",
+    "embedding_lr", "patience", "validation_fraction", "random_seed",
     "encoder_chunk_size", "max_grad_norm", "margin_weighting",
 )
 _PATH_FIELDS: frozenset[str] = frozenset({
@@ -416,6 +419,7 @@ def _load_scorer_checkpoints(args: argparse.Namespace) -> _ResumedScorer | int:
     try:
         if args.resume is not None:
             loaded = ScorerStore().load_checkpoint(Path(args.resume))
+            require_resumed_validation_fraction(loaded.train_config, Path(args.resume))
             resumed = _ResumedScorer(loaded.train_config, loaded.encoder_state_dict is not None)
         if args.scorer_checkpoint is not None:
             ScorerStore().load_checkpoint(Path(args.scorer_checkpoint))

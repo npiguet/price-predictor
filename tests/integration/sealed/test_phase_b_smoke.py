@@ -123,7 +123,7 @@ def _save_phase_a_checkpoint(fixture: _Fixture, phase_a_dir: Path) -> Path:
             "lr": 1e-5, "embedding_lr": 0.0, "patience": 5,
             "epochs": 1, "batch_size": 4, "n_layers": 1, "n_heads": 2,
             "n_seeds": 2, "d_ff": 64, "mlp_hidden": 32, "dropout": 0.0,
-            "val_fraction": 0.2, "random_seed": 42,
+            "validation_fraction": 0.2, "random_seed": 42,
             "outcomes_path": str(fixture.outcomes), "cards_path": str(fixture.cards_dir),
             "checkpoint_dir": str(phase_a_dir),
             "scorer_checkpoint": None,
@@ -190,5 +190,5 @@ def test_phase_b_smoke(tmp_path):
     _assert_encode_cards_rewrites(fixture, phase_b_best)
 
     # (c) Patience is respected: the run stops within budget; len of
-    # train_losses ≤ epochs + 1 (the +1 covers the boundary epoch).
-    assert len(result.metrics.train_losses) <= config_b.epochs
+    # training_losses ≤ epochs + 1 (the +1 covers the boundary epoch).
+    assert len(result.metrics.training_losses) <= config_b.epochs

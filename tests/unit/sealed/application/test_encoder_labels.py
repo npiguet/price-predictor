@@ -246,9 +246,9 @@ class TestSplitCards:
         labels = _label_map_with_score_play(
             {f"c{i}": (i / 100.0) for i in range(50)},
         )
-        train, val = _split_cards(labels, val_fraction=0.2, seed=42)
-        assert set(train).isdisjoint(set(val))
-        assert set(train) | set(val) == set(labels.keys())
+        training, validation = _split_cards(labels, validation_fraction=0.2, seed=42)
+        assert set(training).isdisjoint(set(validation))
+        assert set(training) | set(validation) == set(labels.keys())
 
     def test_fallback_chain_used_when_score_play_empty(self):
         # Card "a" has empty score_play but non-empty score_draw → its
@@ -261,9 +261,9 @@ class TestSplitCards:
             "b": _label("b", shrunk_score_play=0.7),
             "c": _label("c", shrunk_score_play=-0.3),
         }
-        train, val = _split_cards(labels, val_fraction=0.2, seed=42)
+        training, validation = _split_cards(labels, validation_fraction=0.2, seed=42)
         # All three cards land somewhere; no exception, set complete.
-        assert set(train) | set(val) == {"a", "b", "c"}
+        assert set(training) | set(validation) == {"a", "b", "c"}
 
     def test_catch_all_stratum_for_fully_degenerate(self):
         # Every signed cell empty → catch-all stratum.
@@ -276,6 +276,6 @@ class TestSplitCards:
             )
             for i in range(10)
         }
-        train, val = _split_cards(labels, val_fraction=0.2, seed=42)
-        assert set(train).isdisjoint(set(val))
-        assert len(val) == 2  # 20% of 10
+        training, validation = _split_cards(labels, validation_fraction=0.2, seed=42)
+        assert set(training).isdisjoint(set(validation))
+        assert len(validation) == 2  # 20% of 10

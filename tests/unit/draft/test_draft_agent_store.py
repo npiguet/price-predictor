@@ -37,7 +37,7 @@ def _example(draft_index: int) -> DraftExample:
 def test_split_is_draft_disjoint() -> None:
     # 10 drafts, 3 examples each.
     examples = [_example(i) for i in range(10) for _ in range(3)]
-    train, val = split_draft_disjoint(examples, val_fraction=0.2, seed=42)
+    train, val = split_draft_disjoint(examples, validation_fraction=0.2, seed=42)
     train_ids = {ex.draft_index for ex in train}
     val_ids = {ex.draft_index for ex in val}
     assert train_ids.isdisjoint(val_ids)         # no draft straddles the split

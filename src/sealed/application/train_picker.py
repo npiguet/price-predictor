@@ -12,7 +12,7 @@ The fourth arrival was *not* REINFORCE-style (the original extraction trigger),
 and it diverges yet again on dataset shape (per-(draft,seat,pick) typed-token
 states) and on carrying two heads over two seat-subsets. The genuinely
 identical pieces remain small and stable — the warmup ``LambdaLR`` lambda and
-the per-group ``clip_grad_norm_`` — while loss/metric/val bodies differ across
+the per-group ``clip_grad_norm_`` — while loss/metric/validation bodies differ across
 all four. Decision (re-evaluated in specs/018-draft-agent, research §Third-
 instance check): **defer extraction**; a generic loop over four loss/metric/
 shape variants would be speculative coupling (Simplicity-First). Each trainer
@@ -87,7 +87,7 @@ class TrainPickerConfig:
     lr: float = 3e-4
     max_grad_norm: float = 1.0
     epochs: int = 100
-    val_fraction: float = 0.2
+    validation_fraction: float = 0.2
     patience: int = 10
     evals_per_epoch: int = 1
     kl_coef: float = 0.0
@@ -185,9 +185,9 @@ class TrainPickerUseCase:
         prepared, embeddings_root = _prepare_training_pools(config, scorer)
         auditor = _load_auditor(config, device, prepared[0].dim, embeddings_root)
 
-        val_pools, train_pools = _split_pools(prepared, config.val_fraction)
+        validation_pools, training_pools = _split_pools(prepared, config.validation_fraction)
         _log(
-            f"Pools ready: {len(train_pools)} train + {len(val_pools)} val "
+            f"Pools ready: {len(training_pools)} training + {len(validation_pools)} validation "
             f"({time.monotonic() - t0:.1f}s)"
         )
 
@@ -198,7 +198,7 @@ class TrainPickerUseCase:
         run = TrainingRun(
             models=TrainingModels(picker, scorer, auditor, reference, optimizer),
             config=config, device=device,
-            train_pools=train_pools, val_pools=val_pools,
+            training_pools=training_pools, validation_pools=validation_pools,
             checkpoints=_checkpoint_targets(config, store),
             rng=random.Random(RANDOM_SEED), start_epoch=resume.start_epoch,
         )

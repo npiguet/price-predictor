@@ -360,17 +360,17 @@ def _fake_pool(i: int) -> PreparedPool:
 class TestSplitAndShuffle:
     def test_front_slice_is_validation(self):
         pools = [_fake_pool(i) for i in range(10)]
-        val, train = _split_pools(pools, 0.2)
-        assert [p.set_code for p in val] == ["SET0", "SET1"]
+        validation, training = _split_pools(pools, 0.2)
+        assert [p.set_code for p in validation] == ["SET0", "SET1"]
         assert [p.set_code for p in train] == [f"SET{i}" for i in range(2, 10)]
 
     def test_seed_42_deterministic_order(self):
         pools = [_fake_pool(i) for i in range(20)]
-        _, train = _split_pools(pools, 0.2)
-        order_a = [p.set_code for p in _shuffle_train(train, random.Random(RANDOM_SEED))]
-        order_b = [p.set_code for p in _shuffle_train(train, random.Random(RANDOM_SEED))]
+        _, training = _split_pools(pools, 0.2)
+        order_a = [p.set_code for p in _shuffle_train(training, random.Random(RANDOM_SEED))]
+        order_b = [p.set_code for p in _shuffle_train(training, random.Random(RANDOM_SEED))]
         assert order_a == order_b
-        # The shuffle does reorder (not the identity), and the val slice is
+        # The shuffle does reorder (not the identity), and the validation slice is
         # untouched by the shuffle (operates on train only).
         assert order_a != [p.set_code for p in train]
 
@@ -524,7 +524,7 @@ class TestUseCaseEndToEnd:
             batch_size=2,
             n_samples=4,
             patience=10,
-            val_fraction=0.2,
+            validation_fraction=0.2,
         )
         result = TrainPickerUseCase().execute(config)
 
@@ -605,7 +605,7 @@ class TestUseCaseEndToEnd:
         config = TrainPickerConfig(
             pools_path=pools_path, scorer_checkpoint=scorer_path,
             cards_path=cards_dir, checkpoint_dir=tmp_path / "picker",
-            epochs=1, batch_size=2, n_samples=4, val_fraction=0.2,
+            epochs=1, batch_size=2, n_samples=4, validation_fraction=0.2,
             evals_per_epoch=2, patience=10,
         )
         tp.TrainPickerUseCase().execute(config)

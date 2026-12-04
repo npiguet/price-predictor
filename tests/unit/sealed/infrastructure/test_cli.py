@@ -165,7 +165,7 @@ def _train_args(**overrides) -> Namespace:
         "dropout": None,
         "embedding_lr": None,
         "patience": None,
-        "val_fraction": None,
+        "validation_fraction": None,
         "random_seed": None,
     }
     defaults.update(overrides)

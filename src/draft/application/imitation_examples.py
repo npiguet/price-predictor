@@ -207,17 +207,17 @@ class _Loader:
 
 
 def split_draft_disjoint(
-    examples: list[DraftExample], val_fraction: float, seed: int = RANDOM_SEED,
+    examples: list[DraftExample], validation_fraction: float, seed: int = RANDOM_SEED,
 ) -> tuple[list[DraftExample], list[DraftExample]]:
     """Partition examples by ``draft_index`` so a draft is entirely train or val.
 
     Distinct draft indices are shuffled with ``seed`` and the first
-    ``val_fraction`` form the held-out set (FR-035).
+    ``validation_fraction`` form the held-out set (FR-035).
     """
     ids = sorted({ex.draft_index for ex in examples})
     rng = random.Random(seed)
     rng.shuffle(ids)
-    n_val = int(len(ids) * val_fraction)
+    n_val = int(len(ids) * validation_fraction)
     val_ids = set(ids[:n_val])
     val = [ex for ex in examples if ex.draft_index in val_ids]
     train = [ex for ex in examples if ex.draft_index not in val_ids]

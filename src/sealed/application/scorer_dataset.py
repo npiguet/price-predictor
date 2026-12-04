@@ -44,33 +44,33 @@ def _load_dataset(
     )
     if len(examples) < 2:
         return examples, [], embedding_table
-    train_examples, val_examples = train_test_split(
+    training_examples, validation_examples = train_test_split(
         examples,
-        test_size=config.val_fraction,
+        test_size=config.validation_fraction,
         random_state=config.random_seed,
         shuffle=True,
     )
-    return train_examples, val_examples, embedding_table
+    return training_examples, validation_examples, embedding_table
 
 
 def _make_loaders(
-    train_examples: list[MatchTrainingExample],
-    val_examples: list[MatchTrainingExample],
+    training_examples: list[MatchTrainingExample],
+    validation_examples: list[MatchTrainingExample],
     batch_size: int,
 ) -> tuple[DataLoader, DataLoader]:
-    train_loader = DataLoader(
-        train_examples,
+    training_loader = DataLoader(
+        training_examples,
         batch_size=batch_size,
         shuffle=True,
         collate_fn=collate_training_examples,
     )
-    val_loader = DataLoader(
-        val_examples,
+    validation_loader = DataLoader(
+        validation_examples,
         batch_size=batch_size,
         shuffle=False,
         collate_fn=collate_training_examples,
     )
-    return train_loader, val_loader
+    return training_loader, validation_loader
 
 
 def _set_normalization_stats(

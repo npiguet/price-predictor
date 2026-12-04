@@ -1,4 +1,4 @@
-"""The card-disjoint train/validation split of ``train-encoder``,
+"""The card-disjoint training/validation split of ``train-encoder``,
 stratified by ``score_play`` quartile (FR-018).
 """
 
@@ -9,10 +9,10 @@ from dataclasses import dataclass
 import numpy as np
 
 from sealed.application.encoder_labels import CardLabelMap, CardLabels
-from sealed.application.encoder_training_common import RANDOM_SEED, VAL_FRACTION
+from sealed.application.encoder_training_common import RANDOM_SEED, VALIDATION_FRACTION
 from sealed.domain.encoder_model import COLOR_ORDER
 
-# ── Train/val split (FR-018, Decision D-4) ──────────────────────────────
+# ── Training/validation split (FR-018, Decision D-4) ──────────────────────────────
 
 
 def _stratification_value(lbl: CardLabels) -> float | None:
@@ -40,8 +40,8 @@ def _stratification_value(lbl: CardLabels) -> float | None:
 class CardSplit:
     """The card-disjoint train and validation name lists, each sorted."""
 
-    train: list[str]
-    val: list[str]
+    training: list[str]
+    validation: list[str]
 
 
 @dataclass(frozen=True)
@@ -84,31 +84,31 @@ def _stratify(labels: CardLabelMap) -> _Strata:
 
 
 def _deal_strata(
-    strata: _Strata, val_fraction: float, seed: int,
+    strata: _Strata, validation_fraction: float, seed: int,
 ) -> tuple[list[str], list[str]]:
-    """Shuffle each stratum and send its ``val_fraction`` share to val."""
+    """Shuffle each stratum and send its ``validation_fraction`` share to validation."""
     rng = np.random.default_rng(seed)
-    train: list[str] = []
-    val: list[str] = []
+    training: list[str] = []
+    validation: list[str] = []
     for b in strata.unique_bins():
         bucket_idxs = np.where(strata.bins == b)[0]
         rng.shuffle(bucket_idxs)
-        n_val = int(round(len(bucket_idxs) * val_fraction))
-        val_set = set(bucket_idxs[:n_val].tolist())
+        n_validation = int(round(len(bucket_idxs) * validation_fraction))
+        validation_set = set(bucket_idxs[:n_validation].tolist())
         for idx in bucket_idxs:
-            (val if idx in val_set else train).append(strata.names[idx])
-    return train, val
+            (validation if idx in validation_set else training).append(strata.names[idx])
+    return training, validation
 
 
-def _take_val_quota(
-    strata: _Strata, train: list[str], val_fraction: float,
+def _take_validation_quota(
+    strata: _Strata, training: list[str], validation_fraction: float,
 ) -> tuple[list[str], set[str]]:
-    """Small-corpus safety: take the population's expected total val quota
-    (``round(N * val_fraction)``, at least 1) out of ``train``, from the
+    """Small-corpus safety: take the population's expected total validation quota
+    (``round(N * validation_fraction)``, at least 1) out of ``training``, from the
     largest stratum first so the kept-back cards remain proportional to
-    stratum size. Returns the remaining train names and the moved ones.
+    stratum size. Returns the remaining training names and the moved ones.
     """
-    target = max(1, int(round(len(strata.names) * val_fraction)))
+    target = max(1, int(round(len(strata.names) * validation_fraction)))
     # Sort train by stratum size descending so we steal from the
     # bigger buckets first. A name → bucket-id dict keeps this linear
     # (the earlier ``names.index(n)`` form was O(n²)).
@@ -116,15 +116,15 @@ def _take_val_quota(
     name_to_bucket = {names[i]: int(bins[i]) for i in range(len(names))}
     bucket_sizes = {b: int((bins == b).sum()) for b in strata.unique_bins()}
     train_with_bucket = sorted(
-        train, key=lambda n: (-bucket_sizes[name_to_bucket[n]], n),
+        training, key=lambda n: (-bucket_sizes[name_to_bucket[n]], n),
     )
     moved = set(train_with_bucket[:target])
-    return [n for n in train if n not in moved], moved
+    return [n for n in training if n not in moved], moved
 
 
 def _split_cards(
     labels: CardLabelMap,
-    val_fraction: float = VAL_FRACTION,
+    validation_fraction: float = VALIDATION_FRACTION,
     seed: int = RANDOM_SEED,
 ) -> tuple[list[str], list[str]]:
     """Card-level disjoint split, stratified by ``score_play`` quartile
@@ -135,12 +135,12 @@ def _split_cards(
     if not labels:
         return [], []
     strata = _stratify(labels)
-    train, val = _deal_strata(strata, val_fraction, seed)
-    # If per-stratum rounding zeroed out the val set entirely, move the
-    # val quota from train to val.
-    if not val and len(train) > 1:
-        train, moved = _take_val_quota(strata, train, val_fraction)
-        val.extend(moved)
-    train.sort()
-    val.sort()
-    return train, val
+    training, validation = _deal_strata(strata, validation_fraction, seed)
+    # If per-stratum rounding zeroed out the validation set entirely, move the
+    # validation quota from training to validation.
+    if not validation and len(training) > 1:
+        training, moved = _take_validation_quota(strata, training, validation_fraction)
+        validation.extend(moved)
+    training.sort()
+    validation.sort()
+    return training, validation

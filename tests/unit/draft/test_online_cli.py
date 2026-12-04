@@ -366,7 +366,7 @@ def test_width_mismatch_exits_two(
 @pytest.mark.parametrize(
     "flag",
     ["--resume", "--value-weight", "--gae-lambda", "--kl-coef", "--entropy-coef",
-     "--val-fraction", "--epochs", "--pick-mode"],
+     "--validation-fraction", "--epochs", "--pick-mode"],
 )
 def test_gen2_knobs_are_not_registered(flag: str) -> None:
     parser = build_parser()

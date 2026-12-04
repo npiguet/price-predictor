@@ -204,7 +204,7 @@ def _drop_missing_cards(
     Cards referenced by ``cards-played.txt`` that have no converted
     ``.txt`` under the cards folder cannot be tokenized, so they're
     dropped from ``counters`` (and therefore from the label map, the
-    train/val split, and the dataset). Missing cards are *reported* via
+    training/validation split, and the dataset). Missing cards are *reported* via
     a log warning naming up to ``_MISSING_CARD_DISPLAY_CAP`` of them
     plus the total — but they do not block the run. Returns the number
     of cards dropped.

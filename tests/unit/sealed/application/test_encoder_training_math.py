@@ -69,7 +69,7 @@ class TestPerBatchWeightedMSE:
         assert float(loss.item()) == pytest.approx(0.2)
 
 
-# ── Per-head correlation accumulator (val diagnostics) ───────────────
+# ── Per-head correlation accumulator (validation diagnostics) ───────────────
 
 
 def _all_active_mask(n_rows: int) -> torch.Tensor:

@@ -66,7 +66,7 @@ def test_train_draft_agent_smoke(tmp_path: Path, monkeypatch) -> None:
         checkpoint_dir=tmp_path / "models" / "draft" / "agent",
         epochs=3,
         batch_size=16,
-        val_fraction=0.25,
+        validation_fraction=0.25,
         patience=10,
     )
     result = TrainDraftAgentUseCase().execute(config)

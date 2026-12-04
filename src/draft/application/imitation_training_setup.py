@@ -49,9 +49,9 @@ def load_corpus(config: TrainDraftAgentConfig) -> PreparedCorpus:
     """Read, convert, split and standardize the corpus; refuse one with nothing to train on."""
     loader, examples = _convert_records(config)
     table = loader.table()  # shared (num_unique_cards, dim) embedding table
-    train, val = split_draft_disjoint(examples, config.val_fraction)
+    train, val = split_draft_disjoint(examples, config.validation_fraction)
     if not train:
-        raise ValueError("Empty training split; need more drafts or a smaller --val-fraction")
+        raise ValueError("Empty training split; need more drafts or a smaller --validation-fraction")
     mean, std = critic_standardization(train)
     _log(
         f"Examples: {len(train)} train + {len(val)} val "

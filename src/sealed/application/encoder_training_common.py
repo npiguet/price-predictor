@@ -10,7 +10,7 @@ from datetime import datetime
 # ── Hardcoded constants (FR-022) ────────────────────────────────────────
 D_MODEL: int = 256
 FF_DIM: int = 1024
-VAL_FRACTION: float = 0.2
+VALIDATION_FRACTION: float = 0.2
 RANDOM_SEED: int = 42
 
 

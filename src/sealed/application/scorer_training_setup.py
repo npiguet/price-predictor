@@ -110,9 +110,9 @@ def _prepare(
 ) -> _TrainingContext:
     t0 = time.monotonic()
     _log(f"Loading dataset from {config.outcomes_path}")
-    train_examples, val_examples, embedding_table = _load_dataset(config)
+    training_examples, validation_examples, embedding_table = _load_dataset(config)
     _log(
-        f"Dataset ready: {len(train_examples)} train + {len(val_examples)} val "
+        f"Dataset ready: {len(training_examples)} training + {len(validation_examples)} validation "
         f"examples, {embedding_table.num_cards} unique cards "
         f"({time.monotonic() - t0:.1f}s)",
     )
@@ -121,7 +121,7 @@ def _prepare(
     _log_scorer_source(config, resume)
 
     _log("Computing per-card feature normalization stats")
-    _set_normalization_stats(resume.model, train_examples, embedding_table)
+    _set_normalization_stats(resume.model, training_examples, embedding_table)
 
     device = _select_device()
     resume.model.to(device)
@@ -132,8 +132,8 @@ def _prepare(
 
     optimizer = _restored_optimizer(config, resume, phase_b.encoder, device)
 
-    train_loader, val_loader = _make_loaders(
-        train_examples, val_examples, config.batch_size,
+    training_loader, validation_loader = _make_loaders(
+        training_examples, validation_examples, config.batch_size,
     )
 
     config.checkpoint_dir.mkdir(parents=True, exist_ok=True)
@@ -141,15 +141,15 @@ def _prepare(
     _log(
         f"Setup complete in {time.monotonic() - t0:.1f}s "
         f"(batch_size={config.batch_size}, "
-        f"~{len(train_examples) // max(config.batch_size, 1)} train batches/epoch)",
+        f"~{len(training_examples) // max(config.batch_size, 1)} training batches/epoch)",
     )
 
     return _TrainingContext(
         model=resume.model,
         optimizer=optimizer,
         embedding_table=embedding_table,
-        train_loader=train_loader,
-        val_loader=val_loader,
+        training_loader=training_loader,
+        validation_loader=validation_loader,
         latest_path=config.checkpoint_dir / config.latest_checkpoint_name(),
         best_path=config.checkpoint_dir / config.best_checkpoint_name(),
         start_epoch=resume.start_epoch,

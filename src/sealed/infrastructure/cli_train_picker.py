@@ -8,7 +8,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from sealed.infrastructure.cli_common import _add_embeddings_path, _missing_paths_error
-from sealed.infrastructure.cli_resume import resolve_resumable_args
+from sealed.infrastructure.cli_resume import (
+    require_resumed_validation_fraction,
+    resolve_resumable_args,
+)
 
 
 def _build_train_picker_parser(subparsers) -> None:
@@ -168,7 +171,7 @@ def _add_picker_sampling_flags(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--entropy-decay-after", type=int, default=None, dest="entropy_decay_after",
-        help="Consecutive improving-val epochs before entropy decays (default: 5). Resumable.",
+        help="Consecutive improving-validation epochs before entropy decays (default: 5). Resumable.",
     )
     parser.add_argument(
         "--lr", type=float, default=None, dest="lr",
@@ -187,8 +190,8 @@ def _add_picker_schedule_flags(parser: argparse.ArgumentParser) -> None:
         help="Maximum epochs (default: 100). Resumable.",
     )
     parser.add_argument(
-        "--val-fraction", type=float, default=None, dest="val_fraction",
-        help="Front fraction of the pools file held out for validation (default: 0.2). Resumable.",
+        "--validation-fraction", type=float, default=None, dest="validation_fraction",
+        help="Front fraction of the pools file in the validation set (default: 0.2). Resumable.",
     )
     parser.add_argument(
         "--evals-per-epoch", type=int, default=None, dest="evals_per_epoch",
@@ -227,7 +230,7 @@ _RESUMABLE_PICKER_FLAG_NAMES: tuple[str, ...] = (
     "aux_weight", "normalize_advantage", "objective", "topk",
     "batch_size", "n_samples", "temperature",
     "entropy_coef", "entropy_decay_after", "lr", "max_grad_norm",
-    "epochs", "val_fraction", "patience", "evals_per_epoch", "kl_coef",
+    "epochs", "validation_fraction", "patience", "evals_per_epoch", "kl_coef",
     "picker_checkpoint",
 )
 _PICKER_PATH_FIELDS: frozenset[str] = frozenset({
@@ -360,6 +363,7 @@ def _load_resumed_picker(args: argparse.Namespace) -> _ResumedPicker | int:
         return _ResumedPicker()
     try:
         resumed = PickerStore().load_checkpoint(Path(args.resume))
+        require_resumed_validation_fraction(resumed.train_config, Path(args.resume))
     except (FileNotFoundError, MissingCheckpointEntry) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2

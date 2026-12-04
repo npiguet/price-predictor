@@ -113,11 +113,11 @@ def start_run(
     mean, std = resume.critic_mean, resume.critic_std
     models = PolicyPair(resume.model.to(device), resume.reference.to(device))
     source = BatchSource(corpus.table, mean, std, device)
-    train_ids, val_ids = split_draft_disjoint(corpus.examples, config.val_fraction)
+    train_ids, val_ids = split_draft_disjoint(corpus.examples, config.validation_fraction)
     train = [ex for ex in corpus.examples if ex.draft_index in train_ids]
     val = [ex for ex in corpus.examples if ex.draft_index in val_ids]
     if not train:
-        raise ValueError("Empty training split; need more drafts or a smaller --val-fraction")
+        raise ValueError("Empty training split; need more drafts or a smaller --validation-fraction")
     _log(
         f"Examples: {len(train)} train + {len(val)} val; "
         f"{len(corpus.trajectories)} learner trajectories "

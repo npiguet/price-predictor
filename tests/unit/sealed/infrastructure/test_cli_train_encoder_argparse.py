@@ -74,10 +74,10 @@ class TestTrainEncoderArgs:
         help_text = buf.getvalue()
         assert "aggregate-labels" not in help_text
 
-    def test_val_fraction_and_random_seed_absent_from_cli_surface(self):
-        # val_fraction and random_seed stay hardcoded — not flags.
+    def test_validation_fraction_and_random_seed_absent_from_cli_surface(self):
+        # validation_fraction and random_seed stay hardcoded — not flags.
         parser = build_parser()
-        for forbidden in ("--val-fraction", "--random-seed"):
+        for forbidden in ("--validation-fraction", "--random-seed"):
             with pytest.raises(SystemExit):
                 parser.parse_args(["train-encoder", forbidden, "1"])
 

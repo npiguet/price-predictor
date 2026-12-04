@@ -40,7 +40,7 @@ class TestPhaseBTraining:
         )
         result = TrainScorerUseCase().execute(config)
 
-        assert len(result.metrics.train_losses) == 2
+        assert len(result.metrics.training_losses) == 2
         # Drift recorded each Phase B epoch (FR-012); first value > 0.0
         # because optimizer.step() ran before drift was measured.
         assert len(result.metrics.embedding_drifts) == 2
@@ -107,8 +107,8 @@ class TestPhaseBTraining:
             model=None,  # type: ignore[arg-type]
             optimizer=None,  # type: ignore[arg-type]
             embedding_table=table,
-            train_loader=None,  # type: ignore[arg-type]
-            val_loader=None,  # type: ignore[arg-type]
+            training_loader=None,  # type: ignore[arg-type]
+            validation_loader=None,  # type: ignore[arg-type]
             latest_path=Path("/tmp/_unused"),
             best_path=Path("/tmp/_unused2"),
             start_epoch=0,

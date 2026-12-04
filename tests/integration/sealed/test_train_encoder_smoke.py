@@ -96,7 +96,7 @@ def test_train_encoder_smoke(tmp_path: Path, capsys):
         assert "reg=" in log and "mlm=" in log
         assert "ppl=" in log
         assert "acc=" in log
-        assert "val corr (pred vs target):" in log
+        assert "validation corr (pred vs target):" in log
         # per-epoch debug probe: regression-vs-MLM gradient pull on the trunk
         assert "trunk grad norm @1st batch:" in log
 

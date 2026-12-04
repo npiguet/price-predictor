@@ -162,11 +162,11 @@ def _prepare_pools(
 
 
 def _split_pools(
-    pools: list[PreparedPool], val_fraction: float,
+    pools: list[PreparedPool], validation_fraction: float,
 ) -> tuple[list[PreparedPool], list[PreparedPool]]:
-    """Front ``val_fraction`` is the fixed validation slice; rest is training."""
-    n_val = int(len(pools) * val_fraction)
-    return pools[:n_val], pools[n_val:]
+    """Front ``validation_fraction`` is the fixed validation slice; rest is training."""
+    n_validation = int(len(pools) * validation_fraction)
+    return pools[:n_validation], pools[n_validation:]
 
 
 def _shuffle_train(

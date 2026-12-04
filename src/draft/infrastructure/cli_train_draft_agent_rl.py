@@ -20,7 +20,7 @@ _RL_RESUMABLE_TRAIN_FLAGS: tuple[str, ...] = (
     "rollout_temperature", "gae_lambda",
     "kl_coef", "entropy_coef", "entropy_decay_after", "value_weight",
     "lr", "warmup_frac", "batch_size", "max_grad_norm", "epochs",
-    "val_fraction", "evals_per_epoch", "patience",
+    "validation_fraction", "evals_per_epoch", "patience",
     "lr_decay_patience", "lr_decay_factor", "min_lr",
 )
 
@@ -192,7 +192,7 @@ def _add_rl_schedule_flags(parser: argparse.ArgumentParser) -> None:
         help="Max epochs (default: 100). Resumable.",
     )
     parser.add_argument(
-        "--val-fraction", type=float, default=None,
+        "--validation-fraction", type=float, default=None,
         help="Draft-disjoint validation fraction (default: 0.0025). Resumable.",
     )
     parser.add_argument(

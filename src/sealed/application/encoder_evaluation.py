@@ -15,7 +15,7 @@ from sealed.application.encoder_heads import _ALL_HEAD_NAMES, N_HEADS
 from sealed.application.encoder_training_loop import _Batch, _forward_batch, _TrainContext
 from sealed.domain.encoder_model import COLOR_ORDER, SealedEncoderModel
 
-# ── Per-head prediction↔target correlation (val-set diagnostics) ───────
+# ── Per-head prediction↔target correlation (validation-set diagnostics) ───────
 
 
 class _HeadCorrAccumulator:
@@ -84,7 +84,7 @@ class _EvalMetrics:
 
 
 def _format_head_corrs(corrs: dict[str, float | None]) -> str:
-    """Render the per-head val correlations as one compact log line."""
+    """Render the per-head validation correlations as one compact log line."""
     def fmt(value: float | None) -> str:
         return f"{value:+.2f}" if value is not None else "  --"
 
@@ -93,7 +93,7 @@ def _format_head_corrs(corrs: dict[str, float | None]) -> str:
         for name in ("score_play", "score_draw", "played_rate", "cast_lift")
     )
     color = " ".join(f"{c}={fmt(corrs[f'color_lift_{c}'])}" for c in COLOR_ORDER)
-    return f"val corr (pred vs target): {signed} | color_lift {color}"
+    return f"validation corr (pred vs target): {signed} | color_lift {color}"
 
 
 @torch.no_grad()
@@ -102,13 +102,13 @@ def _eval_loss(
     loader: DataLoader,
     ctx: _TrainContext,
 ) -> _EvalMetrics:
-    """Evaluate on the val set.
+    """Evaluate on the validation set.
 
     Returns the loss components (``reg``/``mlm``/``total`` — the last is
     the best-checkpoint metric per FR-019) plus diagnostics: MLM
     perplexity and top-1 masked-token accuracy, and the per-head
     Pearson correlation between predictions and (shrunk) targets. The
-    MLM mask is drawn at val time too (same ``--mlm-mask-prob``) so the
+    MLM mask is drawn at validation time too (same ``--mlm-mask-prob``) so the
     numbers stay comparable across epochs (Decision D-12).
     """
     model.eval()
