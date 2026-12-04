@@ -74,6 +74,7 @@ _Avoid_: bootstrap, warm start, seed checkpoint
 
 **Head**:
 An output layer that a model puts on top of what it computes in common; each of its outputs is one prediction, and one head can have several.
+_Avoid_: output (for the layer itself)
 
 **Model version**:
 The name a trained model is saved and reported under: the timestamp of its training run.
