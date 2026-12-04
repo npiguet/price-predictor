@@ -19,7 +19,7 @@ A converted card line stating one characteristic: name, mana cost, colors, types
 _Avoid_: property line, metadata line
 
 **Ability line**:
-A converted card line carrying one ability's rules text, tagged by its kind (spell, static, triggered, activated, replacement, mana, planeswalker, chapter, level, mode and so on).
+A converted card line carrying one ability's rules text, tagged by its kind: activated, triggered, static, replacement, chapter, level, alternate cost, cost reduction, additional cost, draft, spell, planeswalker or option.
 _Avoid_: oracle line, ability text line
 
 **Converted ability text**:
