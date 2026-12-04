@@ -79,7 +79,7 @@ An agent playing a game of Magic. By extension, the game's own object for that p
 _Avoid_: seat (that is a draft term), bot
 
 **Card pool**:
-The cards a builder builds one deck from, which belong to one player of the event: the cards that player opened for a sealed event, or the cards one drafter picked in a draft, never the cards of several. Basic lands are not part of it. The sealed pool and the draft pool are its two kinds.
+The cards a builder builds one deck from, which belong to one player of the event: the cards that player opened for a sealed event, or the cards one drafter picked in a draft, never the cards of several. It can hold basic lands opened in its boosters, but never enough for a deck, which is why a builder takes basic lands from outside it. The sealed pool and the draft pool are its two kinds.
 _Avoid_: pool (unqualified, where a worker pool is also in play), card set
 
 **Builder**:
