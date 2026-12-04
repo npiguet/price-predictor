@@ -300,8 +300,9 @@ def test_a_back_faces_header_lines_are_not_the_cards():
     assert card.toughness is None
     assert card.stated_colors is None
     assert card.is_colorless()
-    # The back face's ability lines still count.
-    assert card.ability_count == 2
+    # The back face's ability lines are still the card's.
+    assert card.converted_ability_text is not None
+    assert "flying" in card.converted_ability_text
 
 
 def test_a_front_faces_header_lines_win_over_the_back_faces():
