@@ -26,7 +26,7 @@ participating in self-play matches.
    generate-pools --size 100000`). At least ~100k pools recommended per
    spec SC-002.
 6. _(Optional)_ A second scorer checkpoint to serve as the auditor for the
-   FR-030 cross-scorer audit, e.g., a previous-generation scorer at
+   FR-030 auditor scorer audit, e.g., a previous-generation scorer at
    `models/sealed/scorer/gen3-best.pt`.
 
 ## Step 1 — Cold-start sanity check (manual, recommended)
@@ -40,7 +40,7 @@ is non-degenerate per spec § 3.6. This is **not** a CLI subcommand by design
    scorer, score every deck in the file, compute the std of scores within
    the `random` build-method tag and the mean difference between
    `forge-best` and `random` mean scores.
-2. Instantiate a fresh `PickerModel(PickerConfig(embedding_dim=<cache
+2. Instantiate a fresh `DeckPicker(DeckPickerConfig(embedding_dim=<cache
    width>, ...))`, sample 100 pools from `output/sealed/pools/pools.txt`,
    draw 1024 sampled decks per pool with the implemented sampler at
    `--temperature 1.0`, score them with the training scorer, compute the
@@ -72,8 +72,8 @@ Expected behavior:
 - Builds a fresh picker (defaults: `d_model=embedding_dim`, `n_layers=4`,
   `n_heads=8`).
 - Runs REINFORCE: 16 pools × 64 sampled decks per step (defaults).
-- Logs one line per epoch with `policy_loss`, `entropy_loss`, `aux_loss`,
-  `val_reward`, `audit_corr` (when auditor configured), and the
+- Logs one line per epoch with `picker_loss`, `entropy_loss`, `aux_loss`,
+  `val_reward`, `auditor_corr` (when auditor configured), and the
   distributional summaries from FR-032.
 - Persists `latest.pt` every epoch (the resume point) and overwrites
   `best_{timestamp}.pt` whenever val reward sets a new best. The run-start
@@ -221,4 +221,4 @@ resulting `match-outcomes.txt` rows feed the next `train-scorer` run.
 | `Error: --kl-coef is ... but there is no --picker-checkpoint ...` | Non-zero KL coef without a reference checkpoint, given or recorded by the resumed run | Pass `--picker-checkpoint` on a fresh run, or set `--kl-coef 0`. |
 | `Error: --resume and --picker-checkpoint are mutually exclusive` | Both flags passed | Pick one — resume continues an existing run; picker-checkpoint bootstraps a fresh one. |
 | Validation reward flat / NaN from epoch 0 | Degenerate reward landscape at random init | Re-run the cold-start sanity check (Step 1). If `sigma_random_band` swamps the per-pool std, the contingency plan (Option A — SA warmstart) is needed; out of scope for this spec. |
-| `audit_corr` drifts far below the corpus baseline | Possible reward hacking | Restart from an earlier checkpoint with a higher `--entropy-coef`; if it continues, run the end-of-training Forge validation (Step 4) to confirm. |
+| `auditor_corr` drifts far below the corpus baseline | Possible reward hacking | Restart from an earlier checkpoint with a higher `--entropy-coef`; if it continues, run the end-of-training Forge validation (Step 4) to confirm. |

@@ -4,7 +4,7 @@ Rules to respect when running or changing `play-draft-games`, comparing agents b
 
 ## How a run works
 
-- `play-draft-games` is the first measure of a draft agent that is not a function of the frozen scorer: games won.
+- `play-draft-games` is the first measure of a draft agent that is not a function of the deck scorer: games won.
 - The corpus is projected once into a flat seat table, and the Java `DraftGameWorkerMain` workers are autonomous. Each draws a pod, draws two distinct seats of it, rejects a mirror pair unless `--include-mirrors`, plays one best-of-`--best-of` match and appends a row. Python issues no work and never parses a game result.
 - Unless `--include-mirrors`, a pod whose seats all share one label is dropped when the table is loaded (`SeatTableIndex.canYieldPairing`). That is what makes the mirror-rejection loop terminate.
 - Sampling is with replacement, and matchup frequencies follow the corpus composition; they are not equalised. There is no seed and a run is not reproducible.

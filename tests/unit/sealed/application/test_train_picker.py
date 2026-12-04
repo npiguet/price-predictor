@@ -132,61 +132,61 @@ class TestPlackettLuce:
 
 class TestLosses:
     def test_baseline_is_per_pool_mean(self):
-        rewards = torch.tensor([[1.0, 3.0], [10.0, 0.0]])
+        picker_rewards = torch.tensor([[1.0, 3.0], [10.0, 0.0]])
         log_prob = torch.zeros(2, 2, requires_grad=True)
         entropy = torch.ones(2)
         aux_pred = torch.zeros(2, requires_grad=True)
         losses = _compute_losses(
-            LossInputs(rewards, log_prob, entropy, aux_pred),
+            LossInputs(picker_rewards, log_prob, entropy, aux_pred),
             LossSpec(0.01, 0.1),
         )
         assert losses.baseline.tolist() == pytest.approx([2.0, 5.0])
 
     def test_advantage_detached(self):
-        rewards = torch.tensor([[1.0, 3.0]])
+        picker_rewards = torch.tensor([[1.0, 3.0]])
         log_prob = torch.zeros(1, 2, requires_grad=True)
         entropy = torch.ones(1)
         aux_pred = torch.zeros(1, requires_grad=True)
         losses = _compute_losses(
-            LossInputs(rewards, log_prob, entropy, aux_pred),
+            LossInputs(picker_rewards, log_prob, entropy, aux_pred),
             LossSpec(0.01, 0.1),
         )
         assert not losses.advantage.requires_grad
 
     def test_zero_advantage_zero_policy_gradient(self):
         # All sampled decks score equally -> advantage all zero -> no policy grad.
-        rewards = torch.full((1, 4), 5.0)
+        picker_rewards = torch.full((1, 4), 5.0)
         log_prob = torch.randn(1, 4, requires_grad=True)
         entropy = torch.ones(1)
         aux_pred = torch.zeros(1, requires_grad=True)
         losses = _compute_losses(
-            LossInputs(rewards, log_prob, entropy, aux_pred),
+            LossInputs(picker_rewards, log_prob, entropy, aux_pred),
             LossSpec(0.0, 0.0),
         )
-        losses.policy_loss.backward()
+        losses.picker_loss.backward()
         assert torch.allclose(log_prob.grad, torch.zeros_like(log_prob.grad))
 
     def test_aux_target_is_detached_baseline(self):
-        rewards = torch.tensor([[2.0, 4.0]], requires_grad=True)
+        picker_rewards = torch.tensor([[2.0, 4.0]], requires_grad=True)
         log_prob = torch.zeros(1, 2)
         entropy = torch.ones(1)
         aux_pred = torch.zeros(1, requires_grad=True)
         losses = _compute_losses(
-            LossInputs(rewards, log_prob, entropy, aux_pred),
+            LossInputs(picker_rewards, log_prob, entropy, aux_pred),
             LossSpec(0.0, 1.0),
         )
         losses.aux_loss.backward()
-        # Gradient flows to aux_pred, not back into rewards (target detached).
+        # Gradient flows to aux_pred, not back into picker_rewards (target detached).
         assert aux_pred.grad is not None
-        assert rewards.grad is None
+        assert picker_rewards.grad is None
 
     def test_normalize_advantage_unit_variance_per_pool(self):
         # GRPO normalization: each pool's advantage is zero-mean, unit-std
         # (population), independent of that pool's raw reward spread.
-        rewards = torch.tensor([[1.0, 3.0], [100.0, 0.0]])
+        picker_rewards = torch.tensor([[1.0, 3.0], [100.0, 0.0]])
         log_prob = torch.zeros(2, 2)
         losses = _compute_losses(
-            LossInputs(rewards, log_prob, torch.ones(2), torch.zeros(2)),
+            LossInputs(picker_rewards, log_prob, torch.ones(2), torch.zeros(2)),
             LossSpec(0.0, 0.0, normalize_advantage=True),
         )
         adv = losses.advantage
@@ -198,9 +198,9 @@ class TestLosses:
     def test_normalize_advantage_degenerate_pool_no_nan(self):
         # All samples equal -> std 0; the eps floor keeps the advantage finite
         # (and ~0, since the numerator is 0) rather than NaN/inf.
-        rewards = torch.full((1, 4), 5.0)
+        picker_rewards = torch.full((1, 4), 5.0)
         losses = _compute_losses(
-            LossInputs(rewards, torch.zeros(1, 4), torch.ones(1), torch.zeros(1)),
+            LossInputs(picker_rewards, torch.zeros(1, 4), torch.ones(1), torch.zeros(1)),
             LossSpec(0.0, 0.0, normalize_advantage=True),
         )
         assert torch.isfinite(losses.advantage).all()
@@ -209,17 +209,17 @@ class TestLosses:
     def test_topk_objective_maximizes_selected_log_probs(self):
         # topk keeps the k highest-reward decks per pool and maximizes their
         # log-prob (max-likelihood), independent of any advantage/baseline.
-        rewards = torch.tensor([[1.0, 9.0, 2.0, 8.0]])  # top-2 are idx 1, 3
+        picker_rewards = torch.tensor([[1.0, 9.0, 2.0, 8.0]])  # top-2 are idx 1, 3
         log_prob = torch.tensor([[-5.0, -1.0, -4.0, -2.0]])
         losses = _compute_losses(
-            LossInputs(rewards, log_prob, torch.ones(1), torch.zeros(1)),
+            LossInputs(picker_rewards, log_prob, torch.ones(1), torch.zeros(1)),
             LossSpec(0.0, 0.0, objective="topk", topk=2),
         )
-        # policy_loss = -mean(log_prob[selected]) = -mean([-1.0, -2.0]) = 1.5
-        assert losses.policy_loss.item() == pytest.approx(1.5)
+        # picker_loss = -mean(log_prob[selected]) = -mean([-1.0, -2.0]) = 1.5
+        assert losses.picker_loss.item() == pytest.approx(1.5)
 
     def test_topk_objective_ignores_advantage_magnitude(self):
-        # Scale-invariance: scaling the rewards (without changing their order)
+        # Scale-invariance: scaling the picker_rewards (without changing their order)
         # leaves the topk policy loss unchanged (only the ranking matters).
         log_prob = torch.tensor([[-5.0, -1.0, -4.0, -2.0]])
         base = torch.tensor([[1.0, 9.0, 2.0, 8.0]])
@@ -231,32 +231,32 @@ class TestLosses:
             LossInputs(base * 1000.0, log_prob, torch.ones(1), torch.zeros(1)),
             LossSpec(0.0, 0.0, objective="topk", topk=2),
         )
-        assert a.policy_loss.item() == pytest.approx(b.policy_loss.item())
+        assert a.picker_loss.item() == pytest.approx(b.picker_loss.item())
 
     def test_topk_clamps_to_n_samples(self):
         # k larger than the sample count keeps all samples without error.
-        rewards = torch.tensor([[1.0, 2.0, 3.0]])
+        picker_rewards = torch.tensor([[1.0, 2.0, 3.0]])
         log_prob = torch.tensor([[-1.0, -2.0, -3.0]])
         losses = _compute_losses(
-            LossInputs(rewards, log_prob, torch.ones(1), torch.zeros(1)),
+            LossInputs(picker_rewards, log_prob, torch.ones(1), torch.zeros(1)),
             LossSpec(0.0, 0.0, objective="topk", topk=99),
         )
         # All three kept: -mean([-1, -2, -3]) = 2.0
-        assert losses.policy_loss.item() == pytest.approx(2.0)
+        assert losses.picker_loss.item() == pytest.approx(2.0)
 
     def test_topk_entropy_and_aux_match_reinforce(self):
         # Only the policy term differs between objectives; entropy and aux are
         # computed identically.
-        rewards = torch.tensor([[1.0, 9.0, 2.0, 8.0]])
+        picker_rewards = torch.tensor([[1.0, 9.0, 2.0, 8.0]])
         log_prob = torch.randn(1, 4)
         entropy = torch.tensor([2.5])
         aux_pred = torch.tensor([3.0])
         rein = _compute_losses(
-            LossInputs(rewards, log_prob, entropy, aux_pred),
+            LossInputs(picker_rewards, log_prob, entropy, aux_pred),
             LossSpec(0.01, 0.1, objective="reinforce"),
         )
         topk = _compute_losses(
-            LossInputs(rewards, log_prob, entropy, aux_pred),
+            LossInputs(picker_rewards, log_prob, entropy, aux_pred),
             LossSpec(0.01, 0.1, objective="topk", topk=2),
         )
         assert topk.entropy_loss.item() == pytest.approx(rein.entropy_loss.item())
@@ -484,11 +484,11 @@ def _make_cards(cards_dir, n_spells=25, n_lands=5):
 
 
 def _make_picker_checkpoint(path, *, train_config=None, seed=7):
-    from sealed.domain.picker_model import PickerConfig, PickerModel
+    from sealed.domain.deck_picker import DeckPickerConfig, DeckPicker
     from sealed.infrastructure.picker_store import PickerStore
     torch.manual_seed(seed)
-    cfg = PickerConfig(embedding_dim=WIDTH, n_layers=1, n_heads=2, d_ff=32)
-    model = PickerModel(cfg)
+    cfg = DeckPickerConfig(embedding_dim=WIDTH, n_layers=1, n_heads=2, d_ff=32)
+    model = DeckPicker(cfg)
     opt = torch.optim.AdamW(model.parameters(), lr=1e-3)
     path.parent.mkdir(parents=True, exist_ok=True)
     PickerStore().save_checkpoint(
@@ -618,11 +618,11 @@ class TestUseCaseEndToEnd:
 
 class TestAuditCorrelation:
     def test_spearman_perfect_and_inverse(self):
-        from sealed.application.picker_validation import _audit_correlation
-        assert _audit_correlation(
+        from sealed.application.picker_validation import _auditor_correlation
+        assert _auditor_correlation(
             np.array([1.0, 2.0, 3.0, 4.0]), np.array([1.0, 2.0, 3.0, 4.0]),
         ) == pytest.approx(1.0)
-        assert _audit_correlation(
+        assert _auditor_correlation(
             np.array([1.0, 2.0, 3.0]), np.array([3.0, 2.0, 1.0]),
         ) == pytest.approx(-1.0)
 
@@ -658,7 +658,7 @@ class TestDistribSummaries:
 
 
 class TestAuditorEndToEnd:
-    def test_audit_corr_present_with_auditor(self, tmp_path):
+    def test_auditor_corr_present_with_auditor(self, tmp_path):
         scorer_path = tmp_path / "scorer.pt"
         auditor_path = tmp_path / "auditor.pt"
         cards_dir = tmp_path / "cardsfolder"
@@ -674,7 +674,7 @@ class TestAuditorEndToEnd:
         from sealed.application.picker_scoring import _select_device
         from sealed.application.picker_validation import ValidationContext, _validate
         from sealed.application.train_picker import TrainPickerUseCase
-        from sealed.domain.picker_model import PickerConfig, PickerModel
+        from sealed.domain.deck_picker import DeckPickerConfig, DeckPicker
         from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
         from sealed.infrastructure.pool_file_reader import parse_pools
         from sealed.infrastructure.scorer_store import ScorerStore
@@ -687,18 +687,18 @@ class TestAuditorEndToEnd:
         )
         TrainPickerUseCase().execute(config)
 
-        # And _validate reports an audit_corr when an auditor is supplied, None
+        # And _validate reports an auditor_corr when an auditor is supplied, None
         # when it is not (FR-030).
         device = _select_device()
         scorer = ScorerStore().load_model(scorer_path, device)
         auditor = ScorerStore().load_model(auditor_path, device)
         prepared = _prepare_pools(parse_pools(pools_path), ConvertedCardLocator(cards_dir))
-        picker = PickerModel(PickerConfig(embedding_dim=WIDTH, d_model=WIDTH, n_heads=8))
+        picker = DeckPicker(DeckPickerConfig(embedding_dim=WIDTH, d_model=WIDTH, n_heads=8))
         picker.to(device)
         with_aud = _validate(picker, prepared, ValidationContext(scorer, auditor, 2, device))
         without_aud = _validate(picker, prepared, ValidationContext(scorer, None, 2, device))
-        assert with_aud.audit_corr is not None
-        assert without_aud.audit_corr is None
+        assert with_aud.auditor_corr is not None
+        assert without_aud.auditor_corr is None
 
     def test_auditor_width_mismatch_fails_fast(self, tmp_path):
         scorer_path = tmp_path / "scorer.pt"

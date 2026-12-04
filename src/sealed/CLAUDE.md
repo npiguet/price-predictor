@@ -28,7 +28,7 @@ None of these loads by itself. Read a topic file in full when its condition is m
 - `match-outcomes` — long-running supervisor over Java `MatchWorkerMain` workers; plays matches and appends the two corpora (`docs/match-outcomes.md`).
 - `train-scorer` — trains the Set Transformer deck scorer on `match-outcomes.txt` (`docs/training.md`).
 - `evaluate-scorer` — plays the scorer's decks against Forge's own best builder on fresh pools.
-- `train-picker` — trains the one-shot deck picker by REINFORCE against a frozen scorer (`docs/training.md`).
+- `train-picker` — trains the deck picker by REINFORCE against the training scorer (`docs/training.md`).
 - `pick-decks` — the picker's inference counterpart to `build-decks` (§ Pools and decks).
 - `analyze-generated-decks` — composition statistics over generated-decks files.
 

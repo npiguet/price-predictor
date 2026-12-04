@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any
 
 import torch
 
-from sealed.domain.picker_model import PickerModel
+from sealed.domain.deck_picker import DeckPicker
 from sealed.infrastructure.picker_store import PickerStore
 
 if TYPE_CHECKING:
@@ -52,7 +52,7 @@ def _reference_state(
 
 @dataclass
 class _PickerResume:
-    model: PickerModel
+    model: DeckPicker
     start_epoch: int
     best_val_reward: float
     optimizer_state: dict[str, Any] | None
@@ -69,7 +69,7 @@ def _resume_or_build_picker(
             f"--resume {config.resume}", config.embeddings_path or config.cards_path,
             _PICKER_REMEDY,
         )
-        model = PickerModel(ckpt.config)
+        model = DeckPicker(ckpt.config)
         model.load_state_dict(ckpt.model_state_dict)
         return _PickerResume(
             model=model,
@@ -87,7 +87,7 @@ def _resume_or_build_picker(
             config.embeddings_path or config.cards_path,
             _PICKER_REMEDY,
         )
-        model = PickerModel(ckpt.config)
+        model = DeckPicker(ckpt.config)
         model.load_state_dict(ckpt.model_state_dict)
         return _PickerResume(
             model=model,
@@ -97,7 +97,7 @@ def _resume_or_build_picker(
             reference_state=_reference_state(config, store),
         )
 
-    model = PickerModel(config.picker_config(embedding_dim))
+    model = DeckPicker(config.picker_config(embedding_dim))
     return _PickerResume(
         model=model,
         start_epoch=0,
@@ -108,7 +108,7 @@ def _resume_or_build_picker(
 
 
 def _build_optimizer(
-    model: PickerModel, config: TrainPickerConfig,
+    model: DeckPicker, config: TrainPickerConfig,
 ) -> torch.optim.Optimizer:
     groups = [{"params": list(model.parameters()), "lr": config.lr, "name": "picker"}]
     return torch.optim.AdamW(groups)
@@ -122,7 +122,7 @@ def _move_optimizer_state(optimizer: torch.optim.Optimizer, device: torch.device
 
 
 def _restored_optimizer(
-    picker: PickerModel, config: TrainPickerConfig, resume: _PickerResume,
+    picker: DeckPicker, config: TrainPickerConfig, resume: _PickerResume,
     device: torch.device,
 ) -> torch.optim.Optimizer:
     """The picker's optimizer, with a resumed run's state moved to ``device``."""
@@ -134,13 +134,13 @@ def _restored_optimizer(
 
 
 def _reference_picker(
-    config: TrainPickerConfig, resume: _PickerResume, picker: PickerModel,
+    config: TrainPickerConfig, resume: _PickerResume, picker: DeckPicker,
     device: torch.device,
-) -> PickerModel | None:
+) -> DeckPicker | None:
     """The frozen reference picker the KL penalty pulls toward, or None."""
-    reference: PickerModel | None = None
+    reference: DeckPicker | None = None
     if config.kl_coef != 0 and resume.reference_state is not None:
-        reference = PickerModel(picker.config)
+        reference = DeckPicker(picker.config)
         reference.load_state_dict(resume.reference_state)
         reference.eval()
         reference.to(device)

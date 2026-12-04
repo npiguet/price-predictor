@@ -8,7 +8,7 @@ relationships, validation rules (FR cross-references), and lifecycle.
 
 ## 1. In-memory entities
 
-### 1.1 `PickerConfig` (new, `src/sealed/domain/picker_model.py`)
+### 1.1 `DeckPickerConfig` (new, `src/sealed/domain/deck_picker.py`)
 
 Architecture record for one picker instance. Frozen for a given run; loaded
 from the checkpoint on resume / bootstrap.
@@ -32,7 +32,7 @@ from the checkpoint on resume / bootstrap.
 payload's `config` field (FR-038). Re-instantiated by `PickerStore.load_checkpoint`
 on resume / inference.
 
-### 1.2 `PickerModel` (new, `src/sealed/domain/picker_model.py`)
+### 1.2 `DeckPicker` (new, `src/sealed/domain/deck_picker.py`)
 
 `nn.Module` subclass. Holds the optional input projection, the SAB stack,
 the per-card head, and the auxiliary pool-quality head.
@@ -50,7 +50,7 @@ the per-card head, and the auxiliary pool-quality head.
 The `pool_mask` boolean indicates real-card positions (True) vs. padding
 (False), following `SetTransformerScorer`'s convention.
 
-**Lifecycle**: Constructed from `PickerConfig`. Moved to the training device.
+**Lifecycle**: Constructed from `DeckPickerConfig`. Moved to the training device.
 State-dict-only persistence (FR-037).
 
 ### 1.3 `TrainPickerConfig` (new, `src/sealed/application/train_picker.py`)
@@ -160,7 +160,7 @@ Written by `PickerStore.save_checkpoint`. Schema (per FR-038, mirrors
 | `optimizer_state_dict` | dict | AdamW state. |
 | `epoch` | int | Current epoch counter (0-indexed). |
 | `best_val_reward` | float | Best validation reward seen so far. `-inf` for the initial checkpoint on a fresh run. |
-| `config` | `PickerConfig` dict | Architecture record, used by `load_checkpoint` to reconstruct the model (FR-022, FR-023). |
+| `config` | `DeckPickerConfig` dict | Architecture record, used by `load_checkpoint` to reconstruct the model (FR-022, FR-023). |
 | `train_config` | dict | JSON-friendly serialization of `TrainPickerConfig` (used by resume precedence). |
 
 **Files written** (FR-037):
@@ -203,7 +203,7 @@ this feature without modification (research § "Adjacent prior art"):
 |---|---|---|
 | `SetTransformerScorer` | `src/sealed/domain/scorer_model.py:78` | Loaded frozen, in `.eval()`. Reward source (training scorer); optional second instance (auditor scorer). |
 | `ScorerConfig` | `src/sealed/domain/scorer_model.py:14` | Read for `d_model` (= picker's `embedding_dim` default). |
-| `SAB` | `src/sealed/domain/scorer_model.py:26` | Imported into `picker_model.py` for the trunk. |
+| `SAB` | `src/sealed/domain/scorer_model.py:26` | Imported into `deck_picker.py` for the trunk. |
 | `LoadedScorerCheckpoint`, `ScorerStore` | `src/sealed/infrastructure/scorer_store.py` | Loads training and auditor scorers. |
 | `ConvertedCardLocator` | `src/sealed/infrastructure/converted_card_locator.py:27` | Per-card `.npz` lookup; per-card `.txt` lookup for `compute_basic_lands`. |
 | `parse_pools` | `src/sealed/infrastructure/pool_file_reader.py:32` | Reads the input pools file. |
@@ -218,8 +218,8 @@ this feature without modification (research § "Adjacent prior art"):
 
 | Entity | File | Role |
 |---|---|---|
-| `PickerConfig` | `src/sealed/domain/picker_model.py` (new) | Architecture record (1.1). |
-| `PickerModel` | `src/sealed/domain/picker_model.py` (new) | The policy model (1.2). |
+| `DeckPickerConfig` | `src/sealed/domain/deck_picker.py` (new) | Architecture record (1.1). |
+| `DeckPicker` | `src/sealed/domain/deck_picker.py` (new) | The policy model (1.2). |
 | `TrainPickerConfig` | `src/sealed/application/train_picker.py` (new) | Training-run CLI/config (1.3). |
 | `TrainPickerUseCase` | `src/sealed/application/train_picker.py` (new) | Orchestrates one training run; mirrors `TrainScorerUseCase`. |
 | `PickDecksConfig` | `src/sealed/application/pick_decks.py` (new) | Inference CLI/config (1.4). |
@@ -245,13 +245,13 @@ TrainPickerUseCase.execute()
     ├─ load auditor scorer (frozen, optional)
     ├─ load .npz cache (frozen)
     ├─ load pool file
-    ├─ build PickerModel (or load via --resume / --picker-checkpoint)
+    ├─ build DeckPicker (or load via --resume / --picker-checkpoint)
     │
     ▼
 for epoch in epochs:
     for batch in train_pools:
         forward → sample → score → loss → backward → step
-    val_reward, audit_corr, distrib_summaries = validate(val_pools)
+    val_reward, auditor_corr, distrib_summaries = validate(val_pools)
     persist(latest.pt; best_{timestamp}.pt if new best)
     early-stop check
     │

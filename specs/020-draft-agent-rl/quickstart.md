@@ -12,7 +12,7 @@ Prerequisites (already in place from gen-1 / live-play):
   or the current champion).
 - `output/cardsfolder/` populated with `.npz` embeddings (`sealed encode-cards`
   with the same encoder the agent was trained on).
-- A frozen scorer + picker for deck labeling, and a built Forge checkout.
+- A training scorer + picker for deck labeling, and a built Forge checkout.
 
 Throughout, replace `<…>` and pick a set or omit `--set` for mixed sets.
 

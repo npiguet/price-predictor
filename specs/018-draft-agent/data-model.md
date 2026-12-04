@@ -41,7 +41,7 @@ the critic's pod-relative reward.
 |---|---|---|
 | `agent` | string | Free-form identifier (`forge-full`/`forge-r30`/`forge-r100`/…), sampled per seat from `--agent-mix` (FR-006). Read by `--imitation-agents` whitelist (FR-033). |
 | `deck` | array<string> | 40-card built deck incl. basics, or `[]` on failed build (FR-014). |
-| `deck_score` | number \| null | Frozen scorer scalar over the non-basic subset, or `null` on failed build (FR-014). |
+| `deck_score` | number \| null | training scorer scalar over the non-basic subset, or `null` on failed build (FR-014). |
 
 State transition: failed build ⇒ `deck = []`, `deck_score = null` ⇒ excluded
 from the pod mean and from critic training (FR-032, Edge Cases).
@@ -140,7 +140,7 @@ missing cards (less the seat's own pick) become TAKEN, survivors re-enter PACK;
 
 ### DraftAgentConfig  (architecture record, stored in checkpoint)
 
-Mirrors `PickerConfig` (`sealed/domain/picker_model.py`).
+Mirrors `DeckPickerConfig` (`sealed/domain/deck_picker.py`).
 
 | Field | Default | Rule |
 |---|---|---|

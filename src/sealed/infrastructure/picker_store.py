@@ -1,8 +1,8 @@
-"""Save and load picker model checkpoints (.pt files).
+"""Save and load deck picker checkpoints (.pt files).
 
 Thin mirror of ``ScorerStore``: the same ``(model_state_dict,
 optimizer_state_dict, epoch, best_val_*, config, train_config)`` payload, with
-the metric renamed ``best_val_reward`` to reflect the picker's REINFORCE
+the metric renamed ``best_val_reward`` to reflect the deck picker's REINFORCE
 val-reward semantics. Picker checkpoints carry picker weights only — no scorer
 or encoder weights (FR-038).
 """
@@ -20,7 +20,7 @@ from price_predictor.infrastructure.torch_checkpoint import (
     load_checkpoint,
     save_checkpoint,
 )
-from sealed.domain.picker_model import PickerConfig, PickerModel
+from sealed.domain.deck_picker import DeckPickerConfig, DeckPicker
 
 
 @dataclass(frozen=True)
@@ -31,12 +31,12 @@ class LoadedPickerCheckpoint:
     optimizer_state_dict: dict[str, Any]
     epoch: int
     best_val_reward: float
-    config: PickerConfig
+    config: DeckPickerConfig
     train_config: dict[str, Any] | None = None
 
 
 class PickerStore:
-    """Persists picker model checkpoints using torch.save/load."""
+    """Persists deck picker checkpoints using torch.save/load."""
 
     def save_checkpoint(
         self,
@@ -44,7 +44,7 @@ class PickerStore:
         optimizer: torch.optim.Optimizer,
         epoch: int,
         best_val_reward: float,
-        config: PickerConfig,
+        config: DeckPickerConfig,
         path: Path,
         *,
         train_config: dict[str, Any] | None = None,
@@ -61,7 +61,7 @@ class PickerStore:
 
     def load_checkpoint(self, path: Path) -> LoadedPickerCheckpoint:
         payload, config = load_checkpoint(
-            path, PickerConfig, weights_only=False,
+            path, DeckPickerConfig, weights_only=False,
         )
         return LoadedPickerCheckpoint(
             model_state_dict=payload["model_state_dict"],
@@ -72,10 +72,10 @@ class PickerStore:
             train_config=payload.get("train_config"),
         )
 
-    def load_model(self, path: Path, device: torch.device | str) -> PickerModel:
+    def load_model(self, path: Path, device: torch.device | str) -> DeckPicker:
         """The picker at ``path``, ready for inference: built from its config,
         its weights loaded, in ``eval()`` mode, on ``device``."""
         checkpoint = self.load_checkpoint(path)
-        model = PickerModel(checkpoint.config)
+        model = DeckPicker(checkpoint.config)
         model.load_state_dict(checkpoint.model_state_dict)
         return model.eval().to(device)

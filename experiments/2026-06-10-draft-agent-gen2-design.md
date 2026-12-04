@@ -116,7 +116,7 @@ Same context-token head and MC/GAE(λ→1) target; only the training states chan
 `mean(P(beat i))` *is* the gradient of expected match wins, which is the
 tournament objective.
 
-The reward source stays the frozen scorer over picker-built decks; the failure
+The reward source stays the training scorer over picker-built decks; the failure
 modes that raises — and why neither needs active defence — are discussed below.
 
 ## KL anchor to gen-1, and entropy for exploration
@@ -188,8 +188,8 @@ large pod count the per-pod mix differences wash out and the per-agent mean
 
 Two concerns were weighed and judged not to warrant a dedicated defence.
 
-**Reward-hacking the frozen scorer.** The picker is already trained by REINFORCE
-directly against this same frozen scorer, over the *more* flexible 90-card sealed
+**Reward-hacking the training scorer.** The picker is already trained by REINFORCE
+directly against this same training scorer, over the *more* flexible 90-card sealed
 pool, and produced good decks rather than degenerate scorer-exploiting ones. The
 draft policy's reachable decks are a subset of what that picker can build from
 real drafted pools, so it has less room to find an exploit, not more.

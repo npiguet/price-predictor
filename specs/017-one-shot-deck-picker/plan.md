@@ -5,11 +5,11 @@
 
 ## Summary
 
-Add a one-shot sealed deck picker — a policy transformer over a sealed pool
+Add a deck picker — a policy transformer over a sealed pool
 that emits 23 spell picks (plus any nonbasic lands ranked above the 23rd
 spell) in a single forward pass, replacing the iterative simulated-annealing
 search used by `build-decks`. Training is REINFORCE from random init against
-a frozen scorer, with a per-pool empirical-mean baseline, an entropy bonus
+a training scorer, with a per-pool empirical-mean baseline, an entropy bonus
 on a val-reward-driven decay schedule, and an auxiliary pool-quality head
 trained against the per-pool mean reward. Inference is deterministic: argsort
 logits, walk the order taking spells until the 23-spell quota fills,
@@ -22,7 +22,7 @@ infrastructure.
 ## Technical Context
 
 **Language/Version**: Python 3.14+ (sealed and price_predictor packages); no Java changes (forge-connector is untouched).
-**Primary Dependencies**: `torch` (CUDA 12.6 wheels), `numpy`, `scipy.stats` (for `spearmanr` in the cross-scorer audit — already available as a sklearn transitive dependency; explicit import is added). No new top-level dependencies.
+**Primary Dependencies**: `torch` (CUDA 12.6 wheels), `numpy`, `scipy.stats` (for `spearmanr` in the auditor scorer audit — already available as a sklearn transitive dependency; explicit import is added). No new top-level dependencies.
 **Storage**: PyTorch `.pt` checkpoints under `models/sealed/picker/` (`latest.pt`, `best_{timestamp}.pt` — see `contracts/checkpoint-format.md`); flat-text input (`output/sealed/pools/*/pools.txt`); flat-text output in the existing `LABEL;SET_CODE;Card1|...|Card40` schema (`output/sealed/generated-decks.txt`).
 **Testing**: `pytest` for Python. New unit tests under `tests/unit/sealed/domain/test_picker_model.py`, `tests/unit/sealed/application/test_train_picker.py`, `tests/unit/sealed/application/test_pick_decks.py`, `tests/unit/sealed/infrastructure/test_picker_store.py`. No new integration tests in this feature: end-to-end Forge validation is documented as a manual procedure (spec § "End-of-training Forge validation").
 **Target Platform**: Local development (Windows 11) and any OS with Python 3.14 + a CUDA-capable GPU. Training is GPU-required at the spec's scale (16 pools × 64 sampled decks per step + frozen-scorer forward); CPU is sufficient only for unit-test fixture sizes.
@@ -38,9 +38,9 @@ infrastructure.
 | Principle | Status | Notes |
 |---|---|---|
 | I. Fast Automated Tests | **PASS** | All planned unit tests are pure-CPU and run in milliseconds: forward-shape checks, sampler termination on a hand-crafted tiny pool, baseline / advantage / log-prob arithmetic on hand-checked inputs, resume-precedence resolution, error-path coverage for width mismatches and mutually-exclusive flags. Integration tests are deliberately out of scope per the spec's "manual procedure" stance on end-of-training Forge validation. |
-| II. Simplicity First | **PASS** | No new packages, no new domain abstractions beyond the picker model itself, no shared base class extracted from the three trainers. SAB primitive imported from `sealed.domain.scorer_model` (research §D1); `compute_basic_lands` / `is_land_embedding` / `ConvertedCardLocator` / `parse_pools` / `ScorerStore` / `torch_checkpoint` all reused unchanged; resume-precedence pattern lifted verbatim from `train-scorer`. The sampler, the Plackett-Luce log-prob, the distributional summaries, and the cross-scorer correlation are each inline ~20–40 line helpers in `train_picker.py` — no abstraction layer over them. |
-| III. Data Integrity | **PASS** | Pool file parsed via the existing `parse_pools` (rejects malformed lines, tolerates blanks). `.npz` cache width validated against the scorer's `d_model` and the picker checkpoint's `embedding_dim` at startup (FR-002, FR-034, FR-035) with clear fail-fast messages. Random seed hardcoded to 42 so a fresh run is bit-for-bit reproducible. Frozen scorer is loaded once, `.eval()`-ed, never modified — verified via a unit test that asserts no scorer gradient flow after a training step. |
-| IV. Domain-Driven Design | **PASS** | Layering preserved: `domain/picker_model.py` is framework-free except for `torch.nn` (the project convention for ML domain entities); `application/train_picker.py` and `application/pick_decks.py` orchestrate use cases; `infrastructure/picker_store.py` handles `.pt` persistence and `infrastructure/cli.py` wires argparse. Dependency direction is inward: infra → application → domain. No domain class reaches into infrastructure. The cross-package dependency direction (sealed depends on price_predictor for the shared tokenizer / checkpoint helper, never the reverse) is preserved. |
+| II. Simplicity First | **PASS** | No new packages, no new domain abstractions beyond the picker model itself, no shared base class extracted from the three trainers. SAB primitive imported from `sealed.domain.scorer_model` (research §D1); `compute_basic_lands` / `is_land_embedding` / `ConvertedCardLocator` / `parse_pools` / `ScorerStore` / `torch_checkpoint` all reused unchanged; resume-precedence pattern lifted verbatim from `train-scorer`. The sampler, the Plackett-Luce log-prob, the distributional summaries, and the auditor scorer correlation are each inline ~20–40 line helpers in `train_picker.py` — no abstraction layer over them. |
+| III. Data Integrity | **PASS** | Pool file parsed via the existing `parse_pools` (rejects malformed lines, tolerates blanks). `.npz` cache width validated against the scorer's `d_model` and the picker checkpoint's `embedding_dim` at startup (FR-002, FR-034, FR-035) with clear fail-fast messages. Random seed hardcoded to 42 so a fresh run is bit-for-bit reproducible. training scorer is loaded once, `.eval()`-ed, never modified — verified via a unit test that asserts no scorer gradient flow after a training step. |
+| IV. Domain-Driven Design | **PASS** | Layering preserved: `domain/deck_picker.py` is framework-free except for `torch.nn` (the project convention for ML domain entities); `application/train_picker.py` and `application/pick_decks.py` orchestrate use cases; `infrastructure/picker_store.py` handles `.pt` persistence and `infrastructure/cli.py` wires argparse. Dependency direction is inward: infra → application → domain. No domain class reaches into infrastructure. The cross-package dependency direction (sealed depends on price_predictor for the shared tokenizer / checkpoint helper, never the reverse) is preserved. |
 | V. MTG Forge Interoperability | **PASS** | No Forge-facing changes. `forge-connector` is untouched. The new `generated-decks.txt` files use the existing format that `match-outcomes` already consumes; no API or remote-protocol change. |
 | VI. Documentation | **PASS** | `contracts/cli.md` documents both new subcommands and every flag, exit code, and error condition. `contracts/checkpoint-format.md` documents the `.pt` payload schema and resume-precedence rule. `quickstart.md` is an end-to-end walkthrough from setup to self-play participation. Both `CLAUDE.md` (T032, T033) and the root `README.md` (T037) are updated with `train-picker` / `pick-decks` entries during implementation — the README documents each sealed subcommand in its own section, so the constitution VI "README explains how to launch all workflows" requirement is satisfied in the same PR. |
 | VII. Codebase-Aware Planning | **PASS** | Survey complete; outcome below. |
@@ -57,7 +57,7 @@ Full survey: [research.md#codebase-survey](research.md#codebase-survey).
 **Follow-up tasks from survey** (carry into `tasks.md`):
 
 - *Add* `train-picker` and `pick-decks` subcommands to `src/sealed/infrastructure/cli.py` via two new `_build_*_parser` functions and `run_*` dispatchers; mirror `_TRAIN_SCORER_ARCHITECTURE_FLAGS` and resume-precedence handling.
-- *Add* `PickerModel` and `PickerConfig` to `src/sealed/domain/picker_model.py`; import `SAB` from `sealed.domain.scorer_model` rather than re-implementing.
+- *Add* `DeckPicker` and `DeckPickerConfig` to `src/sealed/domain/deck_picker.py`; import `SAB` from `sealed.domain.scorer_model` rather than re-implementing.
 - *Add* `PickerStore` and `LoadedPickerCheckpoint` to `src/sealed/infrastructure/picker_store.py` as a thin mirror of `ScorerStore`.
 - *Add* `TrainPickerConfig`, `TrainPickerUseCase`, and the sampler / log-prob / distrib helpers to `src/sealed/application/train_picker.py`.
 - *Add* `PickDecksConfig`, `PickDecksUseCase` to `src/sealed/application/pick_decks.py`; reuse `_count_complete_lines_and_truncate_partial` from `build_decks.py`.
@@ -121,10 +121,10 @@ src/sealed/
 │   │                                #     from build_decks.py for --resume semantics
 │   └── (no changes to existing app files)
 ├── domain/
-│   ├── picker_model.py              # NEW:
-│   │                                #   - PickerConfig (dataclass, mirror ScorerConfig)
+│   ├── deck_picker.py              # NEW:
+│   │                                #   - DeckPickerConfig (dataclass, mirror ScorerConfig)
 │   │                                #     with __post_init__ divisibility check (FR-033)
-│   │                                #   - PickerModel(nn.Module):
+│   │                                #   - DeckPicker(nn.Module):
 │   │                                #       input_projection (Linear or Identity)
 │   │                                #       sab_layers (ModuleList[SAB])
 │   │                                #       per_card_head (Linear → 1)
@@ -156,7 +156,7 @@ src/sealed/
                                      #     torch_checkpoint.save_checkpoint; payload
                                      #     per contracts/checkpoint-format.md
                                      #   - PickerStore.load_checkpoint(): inverse,
-                                     #     reconstructs PickerConfig from stored dict
+                                     #     reconstructs DeckPickerConfig from stored dict
 
 tests/unit/sealed/
 ├── application/
@@ -201,7 +201,7 @@ tests/unit/sealed/
     └── test_picker_store.py         # NEW:
                                      #   - round-trip save/load preserves weights, config,
                                      #     optimizer state, epoch, best_val_reward, train_config
-                                     #   - load_checkpoint reconstructs PickerConfig from
+                                     #   - load_checkpoint reconstructs DeckPickerConfig from
                                      #     stored dict (not dataclass instance)
                                      #   - best_{timestamp}.pt and latest.pt both use
                                      #     the same payload schema
@@ -211,7 +211,7 @@ tests/unit/sealed/
 ```
 
 **Structure Decision**: All Python changes live inside the existing `sealed`
-package (one new file per layer: `domain/picker_model.py`,
+package (one new file per layer: `domain/deck_picker.py`,
 `application/train_picker.py`, `application/pick_decks.py`,
 `infrastructure/picker_store.py`) plus two helper functions and two
 dispatchers added to the existing `infrastructure/cli.py`. No changes to

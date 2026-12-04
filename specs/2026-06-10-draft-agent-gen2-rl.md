@@ -198,7 +198,7 @@ one fixed agent mix** holding every generation being compared (the candidate,
 gen-1, Forge, and the random-bot minority), each **randomly co-seated** into pods
 over a large pod count:
 
-- The metric is the **per-agent mean `deck_score`** (raw, on the frozen scorer's
+- The metric is the **per-agent mean `deck_score`** (raw, on the training scorer's
   absolute scale).
 - A candidate is **promoted** only if its mean beats the current champion's beyond
   the run-to-run noise band.

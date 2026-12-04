@@ -27,7 +27,7 @@ the learner label when the independent draw produces none
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--scorer-checkpoint` | `models/sealed/scorer/latest.pt` | Frozen scorer → each seat's `deck_score` = the reward. Must exist. |
+| `--scorer-checkpoint` | `models/sealed/scorer/latest.pt` | training scorer → each seat's `deck_score` = the reward. Must exist. |
 | `--build-method {greedy,picker}` | `greedy` | Pool → deck before scoring. |
 | `--picker-checkpoint` | `models/sealed/picker/latest.pt` | Used only with `--build-method picker`; must exist then. |
 | `--cards-path` | `output/cardsfolder/` | `.npz` embedding cache; fixes the model/scorer input width. |

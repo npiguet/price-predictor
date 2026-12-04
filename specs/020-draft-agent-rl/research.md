@@ -5,7 +5,7 @@
 
 This feature adds **one new application use case** — an on-policy actor-critic
 RL trainer (`train-draft-agent-rl`) — over the existing gen-1 draft model,
-checkpoint format, corpus, state reconstruction, and frozen scorer. The
+checkpoint format, corpus, state reconstruction, and training scorer. The
 yardstick (US2) and the self-play loop (US3) are operator runbooks over existing
 commands and add no code (spec Assumptions; quickstart.md). The build is the
 trainer plus its multi-corpus input.

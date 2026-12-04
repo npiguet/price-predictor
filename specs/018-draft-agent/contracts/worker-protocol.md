@@ -30,7 +30,7 @@ record (deck build + score) and appends it to `drafts.jsonl`.
 4. For each parsed transcript:
    - reconstruct each seat's full drafted pool from the boosters (FR-016),
    - build a 40-card deck per seat via `--build-method` (picker default / SA),
-   - score the non-basic subset with the frozen scorer → `deck_score`
+   - score the non-basic subset with the training scorer → `deck_score`
      (`null` + `deck=[]` on failed build),
    - assemble the complete record (`draft_id`, `run_id`, `timestamp`, `seats`
      with `agent`/`deck`/`deck_score`, `boosters`) and append one line to

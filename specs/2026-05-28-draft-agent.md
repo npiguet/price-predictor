@@ -291,7 +291,7 @@ Pod size, pack count, and pack size are read at load time from
 | `timestamp` | ISO 8601 UTC at draft completion. |
 | `seats[i].agent` | Free-form identifier (`forge-full`, `forge-r30`, `forge-r100`, `draft-agent-v0.1.2`, `human-nicolas`, …). Set by `--agent-mix` (§ 5.1); read by `--imitation-agents` (§ 5.2). |
 | `seats[i].deck` | 40-card deck built from seat `i`'s drafted pool by `--build-method` (§ 5.1); includes basics. |
-| `seats[i].deck_score` | Frozen scorer's scalar for the non-basic subset of `deck` (basics not scored). The critic label is the **pod-relative** form `seats[i].deck_score − mean({seats[j].deck_score : j ≠ i})` — leave-one-out, computed at load time. Failed builds: `deck = []`, `deck_score = null`; excluded from the mean and from critic training. |
+| `seats[i].deck_score` | training scorer's scalar for the non-basic subset of `deck` (basics not scored). The critic label is the **pod-relative** form `seats[i].deck_score − mean({seats[j].deck_score : j ≠ i})` — leave-one-out, computed at load time. Failed builds: `deck = []`, `deck_score = null`; excluded from the mean and from critic training. |
 | `boosters[k].set_code` | MTG set of this booster. Per-booster (not per-draft) so Chaos draft is supported natively. |
 | `boosters[k].picks` | Cards in pick-order. |
 
@@ -341,7 +341,7 @@ lost; on worker JVM crash the supervisor restarts and continues.
 | `--n-drafts` | _(required)_ | Number of complete drafts to generate. |
 | `--set` | _(none → random per draft)_ | Restrict all drafts to one set code; otherwise each draft independently picks a random sealed-legal set. |
 | `--agent-mix` | `forge-full:6,forge-r30:1,forge-r100:1` | Probability weights for assigning agents to pod seats. Each of the `pod_size` seats is sampled **independently** from this categorical distribution (default ≈ 6/8 chance `forge-full`, 1/8 each of `forge-r30`/`forge-r100`), so pod compositions vary draft-to-draft. The sampled identifier goes into `seats[i].agent`. Built-ins: `forge-full` = Forge draft AI; `forge-r30` / `forge-r100` = 30% / 100% of that seat's picks replaced by uniform-random legal picks. |
-| `--scorer-checkpoint` | `models/sealed/scorer/latest.pt` | Frozen scorer used to label finished decks. |
+| `--scorer-checkpoint` | `models/sealed/scorer/latest.pt` | training scorer used to label finished decks. |
 | `--build-method` | `picker` | `picker` (default) or `greedy`. See § 4.3. |
 | `--picker-checkpoint` | `models/sealed/picker/latest.pt` | Picker used when `--build-method picker`; ignored otherwise. |
 | `--cards-path` | `output/cardsfolder/` | `.npz` cache. |
@@ -391,9 +391,9 @@ pair before committing to a large `generate-draft-data` run.
    existing `drafts.jsonl` (each seat's final pool is derivable by
    walking its picks across its three boosters, per § 4.1 conventions);
    fresh pools also work.
-2. Build each pool two ways: the one-shot picker and the SA
+2. Build each pool two ways: the deck picker and the SA
    `DeckSearch`.
-3. Score both decks with the frozen scorer → `picker_score`, `sa_score`.
+3. Score both decks with the training scorer → `picker_score`, `sa_score`.
 4. Report **Spearman rank correlation** of `picker_score` vs `sa_score`
    across pools (the gating number); plus the distribution of
    `sa_score − picker_score` (median + spread) for interpretation.

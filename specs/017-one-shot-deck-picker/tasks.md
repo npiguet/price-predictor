@@ -27,7 +27,7 @@ Single project, hexagonal layout under `src/sealed/` (`domain` → `application`
 
 **Purpose**: Project-level prerequisites for the picker feature.
 
-- [X] T001 [P] Add `scipy` to `[project].dependencies` in `pyproject.toml` (used explicitly for `scipy.stats.spearmanr` in US3's cross-scorer audit; currently only present transitively via `scikit-learn`). Verify `python -c "import scipy.stats"` succeeds in the venv.
+- [X] T001 [P] Add `scipy` to `[project].dependencies` in `pyproject.toml` (used explicitly for `scipy.stats.spearmanr` in US3's auditor scorer audit; currently only present transitively via `scikit-learn`). Verify `python -c "import scipy.stats"` succeeds in the venv.
 
 **Checkpoint**: Dependency available; existing `tests/unit/sealed/{domain,application,infrastructure}/` directories already exist (no scaffolding needed).
 
@@ -41,23 +41,23 @@ Single project, hexagonal layout under `src/sealed/` (`domain` → `application`
 
 ### Tests (write first, expect failure)
 
-- [X] T002 [P] Unit tests for `PickerModel` and the deterministic walk in `tests/unit/sealed/domain/test_picker_model.py`: forward output shapes `(B, N)` logits + `(B,)` aux; input projection inserted iff `d_model != embedding_dim` (FR-002); aux head's masked mean-pool ignores padding positions; `d_model % n_heads != 0` raises in `PickerConfig.__post_init__` (FR-033); `state_dict` contains both `per_card_head` and `aux_head` keys; deterministic walk reproduces the § 1.1 pseudocode on a hand-crafted pool (spell quota stops at 23, nonbasic lands encountered above the 23rd spell are taken, no card picked twice) (FR-006, FR-008).
-- [X] T003 [P] Unit tests for `PickerStore` round-trip in `tests/unit/sealed/infrastructure/test_picker_store.py`: save → load preserves weights, `PickerConfig`, optimizer state, `epoch`, `best_val_reward`, `train_config`; `config` is reconstructed from the stored dict (not a dataclass instance); `latest.pt` and `best_{timestamp}.pt` are written to the right paths and share the same payload schema (contracts/checkpoint-format.md, FR-037, FR-038).
+- [X] T002 [P] Unit tests for `DeckPicker` and the deterministic walk in `tests/unit/sealed/domain/test_picker_model.py`: forward output shapes `(B, N)` logits + `(B,)` aux; input projection inserted iff `d_model != embedding_dim` (FR-002); aux head's masked mean-pool ignores padding positions; `d_model % n_heads != 0` raises in `DeckPickerConfig.__post_init__` (FR-033); `state_dict` contains both `per_card_head` and `aux_head` keys; deterministic walk reproduces the § 1.1 pseudocode on a hand-crafted pool (spell quota stops at 23, nonbasic lands encountered above the 23rd spell are taken, no card picked twice) (FR-006, FR-008).
+- [X] T003 [P] Unit tests for `PickerStore` round-trip in `tests/unit/sealed/infrastructure/test_picker_store.py`: save → load preserves weights, `DeckPickerConfig`, optimizer state, `epoch`, `best_val_reward`, `train_config`; `config` is reconstructed from the stored dict (not a dataclass instance); `latest.pt` and `best_{timestamp}.pt` are written to the right paths and share the same payload schema (contracts/checkpoint-format.md, FR-037, FR-038).
 
 ### Implementation
 
-- [X] T004 [P] Create `PickerConfig` dataclass (`embedding_dim`, `d_model`, `n_layers`, `n_heads`, `d_ff`, `dropout`) with a `__post_init__` divisibility check (`d_model % n_heads == 0`, FR-033) and `d_ff` default of `4 * d_model` in `src/sealed/domain/picker_model.py`. Prior art: mirror `ScorerConfig` in `src/sealed/domain/scorer_model.py:14` (new sibling config justified — picker is a distinct model per plan.md Codebase Survey).
-- [X] T005 Implement `PickerModel(nn.Module)` in `src/sealed/domain/picker_model.py`: optional `Linear(embedding_dim, d_model)` projection (else `nn.Identity`) (FR-002); `nn.ModuleList[SAB]` of `n_layers` blocks importing `SAB` from `sealed.domain.scorer_model` (FR-003, no positional encoding); shared `per_card_head = Linear(d_model, 1)` over each token output (FR-004); `aux_head = Linear(d_model, 1)` over the padding-masked mean-pool of token outputs (FR-005); `forward(pool_cards, pool_mask) -> (logits, aux_pred)`. Depends on T004.
-- [X] T006 Implement the deterministic pick-decomposition walk in `src/sealed/domain/picker_model.py` — a function taking `(logits, pool_embeddings, pool_names)` that argsorts logits descending, walks taking spells until the 23-spell quota fills and taking nonbasic lands encountered along the way, using `is_land_embedding` (`src/sealed/domain/card_embedding_layout.py:65`) for the partition (FR-006, FR-008). Returns the chosen card-name list. Depends on T005.
-- [X] T007 [P] Implement `LoadedPickerCheckpoint` (frozen dataclass) and `PickerStore` in `src/sealed/infrastructure/picker_store.py`: `save_checkpoint(model, optimizer, epoch, best_val_reward, config, path, *, train_config)` writing via `torch_checkpoint.save_checkpoint` (`src/price_predictor/infrastructure/torch_checkpoint.py:14`); `load_checkpoint(path)` reconstructing `PickerConfig`; payload per contracts/checkpoint-format.md (FR-037, FR-038). Prior art: mirror `ScorerStore` in `src/sealed/infrastructure/scorer_store.py:39`.
+- [X] T004 [P] Create `DeckPickerConfig` dataclass (`embedding_dim`, `d_model`, `n_layers`, `n_heads`, `d_ff`, `dropout`) with a `__post_init__` divisibility check (`d_model % n_heads == 0`, FR-033) and `d_ff` default of `4 * d_model` in `src/sealed/domain/deck_picker.py`. Prior art: mirror `ScorerConfig` in `src/sealed/domain/scorer_model.py:14` (new sibling config justified — picker is a distinct model per plan.md Codebase Survey).
+- [X] T005 Implement `DeckPicker(nn.Module)` in `src/sealed/domain/deck_picker.py`: optional `Linear(embedding_dim, d_model)` projection (else `nn.Identity`) (FR-002); `nn.ModuleList[SAB]` of `n_layers` blocks importing `SAB` from `sealed.domain.scorer_model` (FR-003, no positional encoding); shared `per_card_head = Linear(d_model, 1)` over each token output (FR-004); `aux_head = Linear(d_model, 1)` over the padding-masked mean-pool of token outputs (FR-005); `forward(pool_cards, pool_mask) -> (logits, aux_pred)`. Depends on T004.
+- [X] T006 Implement the deterministic pick-decomposition walk in `src/sealed/domain/deck_picker.py` — a function taking `(logits, pool_embeddings, pool_names)` that argsorts logits descending, walks taking spells until the 23-spell quota fills and taking nonbasic lands encountered along the way, using `is_land_embedding` (`src/sealed/domain/card_embedding_layout.py:65`) for the partition (FR-006, FR-008). Returns the chosen card-name list. Depends on T005.
+- [X] T007 [P] Implement `LoadedPickerCheckpoint` (frozen dataclass) and `PickerStore` in `src/sealed/infrastructure/picker_store.py`: `save_checkpoint(model, optimizer, epoch, best_val_reward, config, path, *, train_config)` writing via `torch_checkpoint.save_checkpoint` (`src/price_predictor/infrastructure/torch_checkpoint.py:14`); `load_checkpoint(path)` reconstructing `DeckPickerConfig`; payload per contracts/checkpoint-format.md (FR-037, FR-038). Prior art: mirror `ScorerStore` in `src/sealed/infrastructure/scorer_store.py:39`.
 
-**Checkpoint**: `PickerModel` builds + does a forward pass; the deterministic walk produces a valid chosen list; checkpoints round-trip. T002/T003 pass.
+**Checkpoint**: `DeckPicker` builds + does a forward pass; the deterministic walk produces a valid chosen list; checkpoints round-trip. T002/T003 pass.
 
 ---
 
-## Phase 3: User Story 1 - Train a one-shot picker against a frozen scorer (Priority: P1) 🎯 MVP
+## Phase 3: User Story 1 - Train a deck picker against a training scorer (Priority: P1) 🎯 MVP
 
-**Goal**: A `train-picker` subcommand that trains a picker from random init via REINFORCE against a frozen scorer, with per-pool baseline, entropy schedule, aux head, validation-reward best-checkpoint selection, early stopping, resume, and prior-picker bootstrap.
+**Goal**: A `train-picker` subcommand that trains a picker from random init via REINFORCE against a training scorer, with per-pool baseline, entropy schedule, aux head, validation-reward best-checkpoint selection, early stopping, resume, and prior-picker bootstrap.
 
 **Independent Test**: Run `python -m sealed train-picker --pools-path <small-pools> --scorer-checkpoint <scorer>` for a few epochs; verify `latest.pt` + `best_{timestamp}.pt` appear in `models/sealed/picker/`, validation reward improves from epoch 0 to the final epoch, and each epoch logs the policy/entropy/aux decomposition plus validation reward.
 
@@ -74,7 +74,7 @@ Single project, hexagonal layout under `src/sealed/` (`domain` → `application`
 - [X] T012 [US1] Implement the GPU-batched sequential without-replacement sampler `_sample_decks(logits, is_land_mask, pool_mask, n_samples, temperature)` in `src/sealed/application/train_picker.py` (research §D2, FR-012, FR-013): vectorized `torch.multinomial` loop over `(B*S, N)`, per-row spell-quota stop, returns pick indices + picked mask under `torch.no_grad()`. Depends on T011.
 - [X] T013 [US1] Implement `_plackett_luce_log_prob(logits, pick_indices, picked_mask)` (differentiable, FR-014, § 3.5) and `_policy_entropy(logits, pool_mask)` in `src/sealed/application/train_picker.py`. Depends on T012.
 - [X] T014 [US1] Implement the frozen-scorer reward path in `src/sealed/application/train_picker.py`: load training scorer via `ScorerStore`, `.eval()`, GPU; normalize the pool array once per batch via `scorer.normalize_features`; score each sampled deck as the chosen pool cards only — spells + nonbasic lands, **no basic lands** (FR-012) — by indexing the normalized pool array and calling `scorer.forward_prenormalized` under `torch.no_grad()` + fp16 autocast; return `rewards (B, S)`. This is bit-for-bit the input `DeckSearch` scores (`deck_spells + deck_lands`, no basics). Prior art: `DeckSearch._score_batch` (`src/sealed/domain/deck_search.py:516`). Depends on T011.
-- [X] T015 [US1] Implement the loss assembly in `src/sealed/application/train_picker.py`: per-pool baseline + detached advantage (FR-011, § 3.3); `policy_loss = -(advantage.detach() * log_prob).mean()`; `entropy_loss = -entropy_coef * entropy.mean()`; `aux_loss = mse(aux_pred, rewards.mean(dim=1).detach())` (FR-015); optional `kl_coef * kl(picker || bootstrap)` (FR-025); `total = policy + entropy + aux_weight*aux + kl`. Depends on T013, T014.
+- [X] T015 [US1] Implement the loss assembly in `src/sealed/application/train_picker.py`: per-pool baseline + detached advantage (FR-011, § 3.3); `picker_loss = -(advantage.detach() * log_prob).mean()`; `entropy_loss = -entropy_coef * entropy.mean()`; `aux_loss = mse(aux_pred, rewards.mean(dim=1).detach())` (FR-015); optional `kl_coef * kl(picker || bootstrap)` (FR-025); `total = policy + entropy + aux_weight*aux + kl`. Depends on T013, T014.
 - [X] T016 [US1] Implement the entropy schedule `_entropy_schedule` (held constant until `entropy_decay_after` consecutive monotonic val-reward improvements, then ×0.9 on each subsequent plateau epoch, FR-016) in `src/sealed/application/train_picker.py`. Depends on T011.
 - [X] T017 [US1] Implement pool loading + split in `src/sealed/application/train_picker.py`: `parse_pools` (`src/sealed/infrastructure/pool_file_reader.py:32`) loads the whole file; the front `--val-fraction` is the fixed validation slice; the remainder is shuffled per epoch with `random.Random(42)` (FR-010, FR-018, research §D3). Factor the front-slice split and the per-epoch shuffle into pure helpers (e.g. `_split_pools(pools, val_fraction)`, `_shuffle_train(train, rng)`) so FR-018 is unit-testable without a training run (T010a). Depends on T011.
 - [X] T018 [US1] Implement `_validate` in `src/sealed/application/train_picker.py`: run the deterministic walk (T006) over the entire validation slice, score the resulting chosen-card decks (spells + nonbasic lands, **no basic lands** — same scoring input as T014) with the frozen training scorer, return mean reward (FR-019). Depends on T006, T014, T017.
@@ -100,7 +100,7 @@ Single project, hexagonal layout under `src/sealed/` (`domain` → `application`
 ### Implementation for User Story 2
 
 - [X] T024 [US2] Create `PickDecksConfig` dataclass (fields per data-model.md §1.4) in `src/sealed/application/pick_decks.py`. Prior art: `BuildDecksConfig` (`src/sealed/application/build_decks.py:50`).
-- [X] T025 [US2] Implement `PickDecksUseCase.execute` in `src/sealed/application/pick_decks.py`: load picker via `PickerStore` (+ width check, FR-035); load `.npz` cache via `ConvertedCardLocator`; iterate pools from `parse_pools`; per pool run one `PickerModel` forward + the deterministic walk (T006) + `compute_basic_lands` fill to 40 (FR-006, FR-007); write `LABEL;SET_CODE;Card1|...|Card40` lines (FR-026, FR-027); `--resume` append-and-skip reusing `_count_complete_lines_and_truncate_partial` from `src/sealed/application/build_decks.py:26` (FR-028). Prior art: `BuildDecksUseCase.execute` (`build_decks.py:90`) — parallel use case justified (forward pass vs. SA search) per plan.md survey. Depends on T006, T007, T024.
+- [X] T025 [US2] Implement `PickDecksUseCase.execute` in `src/sealed/application/pick_decks.py`: load picker via `PickerStore` (+ width check, FR-035); load `.npz` cache via `ConvertedCardLocator`; iterate pools from `parse_pools`; per pool run one `DeckPicker` forward + the deterministic walk (T006) + `compute_basic_lands` fill to 40 (FR-006, FR-007); write `LABEL;SET_CODE;Card1|...|Card40` lines (FR-026, FR-027); `--resume` append-and-skip reusing `_count_complete_lines_and_truncate_partial` from `src/sealed/application/build_decks.py:26` (FR-028). Prior art: `BuildDecksUseCase.execute` (`build_decks.py:90`) — parallel use case justified (forward pass vs. SA search) per plan.md survey. Depends on T006, T007, T024.
 - [X] T026 [US2] Add `_build_pick_decks_parser` + `run_pick_decks` to `src/sealed/infrastructure/cli.py` and register in `build_parser()`; wire flags per contracts/cli.md, reusing `_parse_label` (`cli.py:35`) for `--label` validation (FR-027). Prior art: `_build_build_decks_parser` / `run_build_decks` (`cli.py:287, 850`). Depends on T025.
 
 **Checkpoint**: `python -m sealed pick-decks` produces a valid `generated-decks.txt`; the file is accepted unmodified by `match-outcomes --side-a-decks` (SC-005, verified manually). US1 + US2 both work.
@@ -109,13 +109,13 @@ Single project, hexagonal layout under `src/sealed/` (`domain` → `application`
 
 ## Phase 5: User Story 3 - Monitor training quality and detect reward hacking (Priority: P3)
 
-**Goal**: Per-epoch reward-hacking audits layered onto US1's training loop — cross-scorer rank correlation (when an auditor scorer is configured) and distributional summaries of the validation decks.
+**Goal**: Per-epoch reward-hacking audits layered onto US1's training loop — auditor scorer rank correlation (when an auditor scorer is configured) and distributional summaries of the validation decks.
 
-**Independent Test**: Run `train-picker` with both `--scorer-checkpoint` and `--auditor-scorer-checkpoint`; verify each per-epoch log line includes the cross-scorer rank correlation and the distributional summaries (color count, condensed CMC histogram, creature count, type balance) alongside validation reward.
+**Independent Test**: Run `train-picker` with both `--scorer-checkpoint` and `--auditor-scorer-checkpoint`; verify each per-epoch log line includes the auditor scorer rank correlation and the distributional summaries (color count, condensed CMC histogram, creature count, type balance) alongside validation reward.
 
 ### Tests for User Story 3 (write first, expect failure)
 
-- [X] T027 [P] [US3] Audit + summary tests in `tests/unit/sealed/application/test_train_picker.py`: cross-scorer rank correlation computed via `scipy.stats.spearmanr` over validation decks when an auditor is set, and skipped (no auditor forward, no correlation field) when omitted (FR-030); distributional summaries compute mean color count, the 5-bin condensed CMC histogram (CMC≤2, 3, 4, 5, 6+), mean creature count, and creature/noncreature type-balance ratios from the validation-deck embeddings (FR-032); auditor-scorer width mismatch vs. the `.npz` cache fails fast at startup (FR-035 analogue).
+- [X] T027 [P] [US3] Audit + summary tests in `tests/unit/sealed/application/test_train_picker.py`: auditor scorer rank correlation computed via `scipy.stats.spearmanr` over validation decks when an auditor is set, and skipped (no auditor forward, no correlation field) when omitted (FR-030); distributional summaries compute mean color count, the 5-bin condensed CMC histogram (CMC≤2, 3, 4, 5, 6+), mean creature count, and creature/noncreature type-balance ratios from the validation-deck embeddings (FR-032); auditor-scorer width mismatch vs. the `.npz` cache fails fast at startup (FR-035 analogue).
 
 ### Implementation for User Story 3
 
@@ -134,12 +134,12 @@ Single project, hexagonal layout under `src/sealed/` (`domain` → `application`
 
 - [X] T032 [P] Update `CLAUDE.md` to document the `train-picker` and `pick-decks` subcommands under the `sealed` section (plan.md survey follow-up), including the `models/sealed/picker/` artifact layout (`latest.pt` + `best_{timestamp}.pt`).
 - [X] T037 [P] Add `train-picker` and `pick-decks` sections to `README.md`, mirroring the existing per-subcommand sections (`build-decks` ~L622, `train-scorer` ~L576): prerequisites, example invocations, full flag tables (from contracts/cli.md), exit codes, and output/artifact format (`models/sealed/picker/{latest.pt,best_{timestamp}.pt}` and the `LABEL;SET_CODE;...|Card40` deck output). Constitution VI requirement — the new training/inference workflows MUST be documented in the root README in the same PR.
-- [X] T033 [P] Add `picker_model.py`, `train_picker.py`, `pick_decks.py`, `picker_store.py` to the "Key modules inside `sealed`" listing in `CLAUDE.md`.
+- [X] T033 [P] Add `deck_picker.py`, `train_picker.py`, `pick_decks.py`, `picker_store.py` to the "Key modules inside `sealed`" listing in `CLAUDE.md`.
 - [X] T034 Run `ruff check src/ tests/` and fix any new lint findings introduced by the picker modules.
 - [X] T035 Run the full `pytest` unit suite (`pytest tests/unit/sealed/`) and confirm all picker tests pass; confirm the fast suite stays fast (Principle I).
 - [X] T036 Walk through `specs/017-one-shot-deck-picker/quickstart.md` Steps 2–4 against a small real pools file to confirm the documented commands and outputs match the implementation.
 
-> **Note**: FR-031 (baseline cross-scorer correlation over the match-outcomes corpus) and the cold-start sanity check (spec § 3.6) are documented manual procedures, not code — no implementation task. They are described in `quickstart.md` Step 1 and the spec.
+> **Note**: FR-031 (baseline auditor scorer correlation over the match-outcomes corpus) and the cold-start sanity check (spec § 3.6) are documented manual procedures, not code — no implementation task. They are described in `quickstart.md` Step 1 and the spec.
 
 ---
 
@@ -157,7 +157,7 @@ Single project, hexagonal layout under `src/sealed/` (`domain` → `application`
 ### User Story Dependencies
 
 - **US1 (P1)**: Foundational only. The load-bearing artifact producer.
-- **US2 (P2)**: Foundational only at the code level (reuses `PickerModel`, the walk, `PickerStore`). Functionally consumes US1's checkpoint output.
+- **US2 (P2)**: Foundational only at the code level (reuses `DeckPicker`, the walk, `PickerStore`). Functionally consumes US1's checkpoint output.
 - **US3 (P3)**: Builds directly on US1's `train_picker.py` + CLI parser; not independently deliverable without US1.
 
 ### Within Each Story
@@ -171,7 +171,7 @@ Single project, hexagonal layout under `src/sealed/` (`domain` → `application`
 ### Parallel Opportunities
 
 - T001 (setup) stands alone.
-- Foundational: T002/T003 (tests, different files) in parallel; T004 and T007 (config + store, different files) in parallel; T005/T006 are sequential after T004 (same file `picker_model.py`).
+- Foundational: T002/T003 (tests, different files) in parallel; T004 and T007 (config + store, different files) in parallel; T005/T006 are sequential after T004 (same file `deck_picker.py`).
 - US1 tests T008/T009/T010/T010a are all in `test_train_picker.py` — write together but they share a file, so not strictly `[P]` against each other; they are `[P]` against any non-`train_picker` work.
 - Across stories: once Foundational is done, US2's T024 (new file `pick_decks.py`) can proceed in parallel with US1 implementation by a second developer, since US2 only depends on foundational components.
 - Polish T032/T033 (both `CLAUDE.md`) are sequential with each other; T034/T035/T036 are sequential (build on the finished code).
@@ -182,11 +182,11 @@ Single project, hexagonal layout under `src/sealed/` (`domain` → `application`
 
 ```bash
 # Tests (different files) in parallel:
-Task: "Unit tests for PickerModel + walk in tests/unit/sealed/domain/test_picker_model.py"
+Task: "Unit tests for DeckPicker + walk in tests/unit/sealed/domain/test_picker_model.py"
 Task: "Unit tests for PickerStore in tests/unit/sealed/infrastructure/test_picker_store.py"
 
 # Implementation (different files) in parallel:
-Task: "PickerConfig in src/sealed/domain/picker_model.py"
+Task: "DeckPickerConfig in src/sealed/domain/deck_picker.py"
 Task: "PickerStore + LoadedPickerCheckpoint in src/sealed/infrastructure/picker_store.py"
 ```
 
@@ -219,7 +219,7 @@ After Foundational completes: one developer drives US1 (the critical path); a se
 ## Notes
 
 - `[P]` = different files, no incomplete dependencies.
-- Every task that creates a new entity cites prior art per Constitution Principle VII (Codebase-Aware Planning): `PickerConfig`↔`ScorerConfig`, `PickerModel`↔`SetTransformerScorer`/`SAB`, `PickerStore`↔`ScorerStore`, `TrainPickerConfig`/`UseCase`↔`TrainScorer*`, `PickDecksConfig`/`UseCase`↔`BuildDecks*`. The two parallel concepts (`PickerModel` vs. `DeckSearch`, `PickDecksUseCase` vs. `BuildDecksUseCase`) are justified in plan.md — the picker is a different model, not a reimplementation.
+- Every task that creates a new entity cites prior art per Constitution Principle VII (Codebase-Aware Planning): `DeckPickerConfig`↔`ScorerConfig`, `DeckPicker`↔`SetTransformerScorer`/`SAB`, `PickerStore`↔`ScorerStore`, `TrainPickerConfig`/`UseCase`↔`TrainScorer*`, `PickDecksConfig`/`UseCase`↔`BuildDecks*`. The two parallel concepts (`DeckPicker` vs. `DeckSearch`, `PickDecksUseCase` vs. `BuildDecksUseCase`) are justified in plan.md — the picker is a different model, not a reimplementation.
 - No integration tests: end-of-training Forge validation is a documented manual procedure (spec § "End-of-training Forge validation"); building it as a pytest target would contradict that decision.
 - Commit after each task or logical group; reference the task ID.
 - Verify tests fail before implementing.

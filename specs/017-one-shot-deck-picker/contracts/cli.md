@@ -7,15 +7,15 @@ Existing subcommands are unchanged.
 
 ## `sealed train-picker`
 
-Train a one-shot picker from scratch using REINFORCE against a frozen scorer.
+Train a deck picker from scratch using REINFORCE against a training scorer.
 
 ### Flags
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
 | `--pools-path` | path | _(required)_ | Pre-generated pools file (produced by `sealed generate-pools`). Format: `SET_CODE;Card1\|...\|CardN` per line. (FR-010, FR-021) |
-| `--scorer-checkpoint` | path | `models/sealed/scorer/latest.pt` | Frozen scorer used as the reward function. Default must exist or the run fails fast (FR-036). |
-| `--auditor-scorer-checkpoint` | path | _(none)_ | When set, enables the FR-030 cross-scorer audit: validation decks are also scored with this checkpoint and the rank correlation between training and auditor scores is logged each epoch. Must have the same `.npz` cache width as the training scorer (validated at startup). |
+| `--scorer-checkpoint` | path | `models/sealed/scorer/latest.pt` | training scorer used as the reward function. Default must exist or the run fails fast (FR-036). |
+| `--auditor-scorer-checkpoint` | path | _(none)_ | When set, enables the FR-030 auditor scorer audit: validation decks are also scored with this checkpoint and the rank correlation between training and auditor scores is logged each epoch. Must have the same `.npz` cache width as the training scorer (validated at startup). |
 | `--cards-path` | path | `output/cardsfolder/` | Directory of `.npz` card-embedding files. |
 | `--checkpoint-dir` | path | `models/sealed/picker/` | Output directory for `latest.pt` and `best_{timestamp}.pt`. |
 | `--resume` | path | _(none)_ | Continue a stopped run from this checkpoint. Loads picker weights, optimizer state, epoch counter, and `best_val_reward`. Inherits the run's recorded `--picker-checkpoint` and reloads it as the KL reference (FR-025). Architecture flags forbidden when set (FR-022). Mutually exclusive with `--picker-checkpoint` (FR-024). |
@@ -56,9 +56,9 @@ Train a one-shot picker from scratch using REINFORCE against a frozen scorer.
 On every epoch, exactly one progress line to stdout containing at minimum:
 
 - `epoch={int}` (0-indexed).
-- `policy_loss={float}`, `entropy_loss={float}`, `aux_loss={float}` — loss decomposition (FR-029).
+- `picker_loss={float}`, `entropy_loss={float}`, `aux_loss={float}` — loss decomposition (FR-029).
 - `val_reward={float}` — mean reward on the validation slice (FR-019, FR-029).
-- `audit_corr={float}` — only when `--auditor-scorer-checkpoint` is set (FR-030).
+- `auditor_corr={float}` — only when `--auditor-scorer-checkpoint` is set (FR-030).
 - Distributional summaries from FR-032: `colors_mean`, `creatures_mean`, `type_creature_share`, `cmc_hist` (5 bins).
 
 On run completion: one summary line listing the best epoch number, best val reward, and the path to `best_{timestamp}.pt`.
@@ -71,7 +71,7 @@ The same precedence rule as `train-scorer` (`src/sealed/infrastructure/cli.py:_R
 2. Value from the resumed checkpoint's `train_config`.
 3. Dataclass default in `TrainPickerConfig`.
 
-Architecture flags (`--d-model`, `--n-layers`, `--n-heads`, `--ff-dim`, `--dropout`) bypass this and are forbidden when either `--resume` or `--picker-checkpoint` is set — architecture is inherited from the checkpoint's stored `PickerConfig`.
+Architecture flags (`--d-model`, `--n-layers`, `--n-heads`, `--ff-dim`, `--dropout`) bypass this and are forbidden when either `--resume` or `--picker-checkpoint` is set — architecture is inherited from the checkpoint's stored `DeckPickerConfig`.
 
 ### Error conditions
 

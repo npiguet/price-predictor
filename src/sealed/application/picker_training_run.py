@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 import torch
 
 from sealed.application.picker_pools import PreparedPool
-from sealed.domain.picker_model import PickerModel
+from sealed.domain.deck_picker import DeckPicker
 from sealed.domain.scorer_model import SetTransformerScorer
 from sealed.infrastructure.picker_store import PickerStore
 
@@ -26,10 +26,10 @@ class TrainingModels:
     """The picker and its optimizer, the frozen training scorer, the optional
     auditor, and the frozen reference picker of the KL penalty."""
 
-    picker: PickerModel
+    picker: DeckPicker
     scorer: SetTransformerScorer
     auditor: SetTransformerScorer | None
-    reference: PickerModel | None
+    reference: DeckPicker | None
     optimizer: torch.optim.Optimizer
 
 

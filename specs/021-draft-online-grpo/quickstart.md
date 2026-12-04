@@ -13,7 +13,7 @@ stays your judgment.
   `models/draft/agent/gen1/latest.pt`.
 - `output/cardsfolder/` populated with `.npz` embeddings from the **same** encoder
   the agent was trained on (`python -m sealed encode-cards`).
-- A frozen scorer (`models/sealed/scorer/latest.pt`) and, only if you use
+- A training scorer (`models/sealed/scorer/latest.pt`) and, only if you use
   `--build-method picker`, a picker.
 - A built sibling Forge checkout at `../forge`, and a **freshly built connector
   JAR** — gen-3 adds the `-Ddraft.required.agent` property:

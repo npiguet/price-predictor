@@ -383,7 +383,7 @@ matches (`output/sealed/match-outcomes-gen4-best.txt`, summarized by
 `scripts/analyze_winrates.py`). "Deck builder" here means a
 scorer-guided greedy build (the gen-3 / gen-4 scorers at the noted
 encoder width) or Forge's own optimal builder (`forge-best`); it is not
-the spec-017 one-shot picker. This is the deck-quality arbiter the
+the spec-017 deck picker. This is the deck-quality arbiter the
 scorer sweep deferred to: where val_acc could not separate the gen-4
 configurations, played-out match results do.*
 

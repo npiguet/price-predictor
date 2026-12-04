@@ -1,4 +1,4 @@
-"""Unit tests for PickerModel, PickerConfig, and the deterministic walk."""
+"""Unit tests for DeckPicker, DeckPickerConfig, and the deterministic walk."""
 
 from __future__ import annotations
 
@@ -7,14 +7,14 @@ import pytest
 import torch
 
 from sealed.domain.card_embedding_layout import FEATURE_COUNT, IS_LAND
-from sealed.domain.picker_model import PickerConfig, PickerModel, decompose_picks
+from sealed.domain.deck_picker import DeckPickerConfig, DeckPicker, pick_walk
 
 EMB_DIM = 34  # >= FEATURE_COUNT so the IS_LAND slot is addressable
 
 
-def _make_model(**overrides) -> PickerModel:
-    config = PickerConfig(embedding_dim=EMB_DIM, **overrides)
-    model = PickerModel(config)
+def _make_model(**overrides) -> DeckPicker:
+    config = DeckPickerConfig(embedding_dim=EMB_DIM, **overrides)
+    model = DeckPicker(config)
     model.eval()
     return model
 
@@ -69,14 +69,14 @@ class TestForwardShapes:
 class TestConfigValidation:
     def test_non_divisible_heads_raises(self):
         with pytest.raises(ValueError, match="divisible by n_heads"):
-            PickerConfig(embedding_dim=30, d_model=30, n_heads=4)
+            DeckPickerConfig(embedding_dim=30, d_model=30, n_heads=4)
 
     def test_d_ff_defaults_to_4x(self):
-        config = PickerConfig(embedding_dim=EMB_DIM, d_model=16, n_heads=4)
+        config = DeckPickerConfig(embedding_dim=EMB_DIM, d_model=16, n_heads=4)
         assert config.d_ff == 64
 
     def test_d_model_defaults_to_embedding_dim(self):
-        config = PickerConfig(embedding_dim=EMB_DIM, n_heads=2)
+        config = DeckPickerConfig(embedding_dim=EMB_DIM, n_heads=2)
         assert config.d_model == EMB_DIM
 
 
@@ -92,7 +92,7 @@ class TestDeterministicWalk:
         names = [f"card{i}" for i in range(n)]
         logits = torch.tensor([float(n - i) for i in range(n)])
 
-        chosen = decompose_picks(logits, embeddings, names)
+        chosen = pick_walk(logits, embeddings, names)
 
         # 23 spells (positions 2..24) + 2 nonbasic lands (positions 0, 1) = 25.
         assert len(chosen) == 25

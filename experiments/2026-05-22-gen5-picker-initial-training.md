@@ -55,9 +55,9 @@ not the policy.
   logit per pool card), and an auxiliary pool-quality head (one scalar per
   pool). Default 4 layers / 8 heads; internal width inherits the 544-wide
   `.npz` cache.
-- **Training.** REINFORCE from random init against the frozen scorer.
+- **Training.** REINFORCE from random init against the training scorer.
   Per step: sample `--n-samples` (64) decks per pool with a GPU-batched
-  without-replacement sampler, score them with the frozen scorer, and
+  without-replacement sampler, score them with the training scorer, and
   optimize a policy-gradient + entropy + auxiliary loss with a **per-pool
   empirical-mean baseline**. The policy-gradient term uses the Plackett-Luce
   log-probability of each sampled deck; the advantage (reward − per-pool mean)
@@ -94,7 +94,7 @@ pipeline calibration of ~7.8 pp win rate per 1.0 of scorer-score gap).
 ### Cold-start was not realized
 
 The spec's main risk was a degenerate reward landscape at random init: if the
-frozen scorer rated every random 23-card subset of a pool near-identically,
+training scorer rated every random 23-card subset of a pool near-identically,
 the per-pool advantage would collapse to ~0 and there would be no gradient.
 That did not happen — val_reward climbed off random init and the aux head's
 loss fell (0.22 → 0.08), both of which require structured within-pool reward
@@ -253,7 +253,7 @@ are instructive about why.
 ### GRPO-style advantage normalization
 
 **Rationale.** Within-pool reward variance is small (the 64 sampled decks
-share most cards), so the raw advantages are tiny (~0.01), `policy_loss` is
+share most cards), so the raw advantages are tiny (~0.01), `picker_loss` is
 ~0.001, and the gradient is weak — the likely cause of the slow plateau.
 Dividing the centered reward by the per-pool reward std (GRPO group
 normalization) rescales the signal to unit variance per pool. Added as the
@@ -261,7 +261,7 @@ opt-in `--normalize-advantage` flag.
 
 **Result.** Collapse. val_reward stuck at ~1.97 (roughly the init level) for
 all logged epochs, never climbing; entropy crashed from ~1.4 nats to ~0.3
-nats within five epochs; `policy_loss` jumped to ~−0.5 (≈100× the baseline),
+nats within five epochs; `picker_loss` jumped to ~−0.5 (≈100× the baseline),
 confirming the ~100× larger effective step.
 
 **Diagnosis.** Unit-variance advantages multiplied the effective
@@ -377,7 +377,7 @@ left at the default LR, where entropy collapsed.
 Against the REINFORCE baseline (2.234) and the SA builder mean (2.36), the
 picker **crossed parity at top-16/128 (2.373) and pulled clearly above the SA
 search at top-4/256 (2.426)** — ~+0.07 over the SA mean, several σ on the
-mean-to-mean comparison. So the amortized one-shot picker is now a
+mean-to-mean comparison. So the amortized deck picker is now a
 **measurably better scorer-maximizer than the explicit per-pool SA search**,
 at one forward pass versus a 200-iteration search. The per-stage gains shrank
 as compute grew (+0.079 → +0.060 → +0.053, each stage ~2× the sampling cost
@@ -494,7 +494,7 @@ right unit: 26.9% of Bo1 outcomes would flip under Bo7 (9.6% for Bo5).
 
 ### Verdict
 
-**Gen-5 is validated and deployable.** The one-shot picker equals the gen-4 SA
+**Gen-5 is validated and deployable.** The deck picker equals the gen-4 SA
 search's deck quality in real Forge games — at a fraction of the inference cost
 — and crushes every weaker builder. The "beating SA on scorer-score" was score
 that did not translate to wins; the real, confirmed achievement is *parity at

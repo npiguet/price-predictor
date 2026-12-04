@@ -127,7 +127,7 @@ An operator wants to advance the agent one generation end to end: freeze the ref
 
 - **FR-022**: Comparing generations MUST be done as a single self-play data-generation pass, run in greedy (deterministic, no added sampling temperature) mode using the existing data-generation command, with one fixed agent mix holding every generation being compared (the candidate, the prior champion, Forge, and the random-bot minority), each randomly co-seated into shared pods over a large pod count.
 - **FR-023**: The fixed-mix single shared run with randomized co-seating is the load-bearing property: every compared agent MUST face the same opponent distribution (so the opponent-strength confound cancels in the difference). Comparing each generation over its own training corpus MUST NOT be used.
-- **FR-024**: The evaluation metric MUST be the per-agent mean deck-quality score on the frozen scorer's raw absolute scale, obtained by running the existing deck-composition analysis command once per agent label over the single yardstick corpus.
+- **FR-024**: The evaluation metric MUST be the per-agent mean deck-quality score on the training scorer's raw absolute scale, obtained by running the existing deck-composition analysis command once per agent label over the single yardstick corpus.
 - **FR-025**: Promotion is a **manual operator judgment**, not a codified rule the system enforces. The procedure's job is to surface the comparison (the per-agent mean `deck_score` on a shared scale from one fixed-mix run); the operator decides whether the candidate's edge over the champion is convincing enough — typically by eyeballing it against the run-to-run noise — and which checkpoint becomes the next champion. The system does not auto-promote.
 - **FR-026**: Descriptive cross-generation composition (creature count, colour balance, curve) MUST be inspectable with the same existing deck-composition analysis command (descriptive only, not a promotion gate).
 
@@ -161,7 +161,7 @@ An operator wants to advance the agent one generation end to end: freeze the ref
 
 ## Assumptions
 
-- **Reward unit**: the established pod-relative leave-one-out **deck-quality score** (the frozen scorer scalar the gen-1 critic regressed) is the reward and the promotion metric. The Bradley-Terry temperature fit and the "beat the whole pod" product objective are explicitly out of scope; the reward stays the gen-1 pod-relative **mean** form.
+- **Reward unit**: the established pod-relative leave-one-out **deck-quality score** (the training scorer scalar the gen-1 critic regressed) is the reward and the promotion metric. The Bradley-Terry temperature fit and the "beat the whole pod" product objective are explicitly out of scope; the reward stays the gen-1 pod-relative **mean** form.
 - **On-policy estimator**: gen-2 uses REINFORCE with a GAE baseline. PPO (clipped-ratio, multi-epoch corpus reuse) and vine/pack-2-forking advantage estimation are deferred to later generations.
 - **Provenance mechanism**: pairing a corpus to its generating checkpoint is handled by **operator convention** (corpus filename + per-run id) — no provenance field is added to the corpus and the trainer performs no hard provenance check. Its only safeguard is the FR-009 behaviour-anomaly warning. (Clarified 2026-06-13.)
 - **Unchanged components**: the model architecture, typed-token state representation, recency scheme, embedding cache, and corpus schema (no change at all) are reused from gen-1 / live-play. The live-play rollout command is reused as-is.

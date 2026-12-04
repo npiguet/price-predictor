@@ -4,8 +4,8 @@ The Java ``DraftWorkerMain`` runs Forge's draft AI for all pod seats and streams
 one ``<<DRAFT-EVENT-JSON>>`` transcript line per completed draft (boosters +
 per-seat agent, no deck/score). This supervisor reconstructs each seat's drafted
 pool from the booster geometry (FR-016), builds a 40-card deck per seat with the
-frozen picker (default) or deck search, scores the non-basic subset with
-the frozen scorer, assembles a self-contained record, and appends it to
+deck picker (default) or deck search, scores the non-basic subset with
+the deck scorer, assembles a self-contained record, and appends it to
 ``drafts.jsonl``. A crashed worker is restarted until ``--n-drafts`` is reached
 (FR-011); SIGINT stops cleanly.
 
@@ -363,7 +363,7 @@ def build_labeler(
     memoizing instance serves the labeler, the pick services, and (for the online
     trainer) the training loader — decompressing each card's ``.npz`` once per
     run instead of once per consumer. Omitted, the labeler builds its own, which
-    is what every one-shot caller wants.
+    is what a single-use caller wants.
     """
     import torch
 
@@ -422,7 +422,7 @@ def _scored_results(
 
 
 class _PickerLabeler:
-    """Picker forward + § 1.1 pick walk + basics, then scorer (mirrors pick_decks)."""
+    """Picker forward + pick walk + basics, then scorer (mirrors pick_decks)."""
 
     def __init__(self, picker_checkpoint, scorer, locator, device) -> None:
         import torch
@@ -454,14 +454,14 @@ class _PickerLabeler:
     def _pick_decks(self, prepared: list[_PreparedPool]) -> list[_BuiltDeck]:
         """The decks the picker chooses for ``prepared`` pools."""
         from sealed.application.deck_assembly import assemble_full_deck
-        from sealed.domain.picker_model import decompose_picks
+        from sealed.domain.deck_picker import pick_walk
 
         built: list[_BuiltDeck] = []
         if not prepared:
             return built
         logits_cpu = self._picker_logits(prepared)
         for row, (i, valid, embs) in enumerate(prepared):
-            chosen = decompose_picks(logits_cpu[row, : len(embs)], embs, valid)
+            chosen = pick_walk(logits_cpu[row, : len(embs)], embs, valid)
             built.append((i, assemble_full_deck(chosen, self._locator)))
         return built
 

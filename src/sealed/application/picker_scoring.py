@@ -1,4 +1,4 @@
-"""The ``train-picker`` reward path: the frozen scorer, loaded once, scoring
+"""The ``train-picker`` picker-reward path: the training scorer, loaded once, scoring
 every sampled deck and every deterministic chosen deck.
 """
 
@@ -11,7 +11,7 @@ from sealed.application.picker_pools import PreparedPool
 from sealed.application.picker_sampling import SampledDecks
 from sealed.domain.scorer_model import SetTransformerScorer
 
-_SCORE_CHUNK = 256  # sub-batch size for frozen-scorer forwards over many decks.
+_SCORE_CHUNK = 256  # sub-batch size for training-scorer forwards over many decks.
 
 
 def _select_device() -> torch.device:
@@ -24,7 +24,7 @@ def _score_sampled(
     decks: SampledDecks,
     device: torch.device,
 ) -> torch.Tensor:
-    """Score every sampled deck with the frozen scorer (FR-012). Returns (B, S)."""
+    """Score every sampled deck with the training scorer (FR-012). Returns (B, S)."""
     pick_indices, picked_mask, n_samples = decks.pick_indices, decks.picked_mask, decks.n_samples
     b, max_n, dim = norm_pool.shape
     bs = b * n_samples

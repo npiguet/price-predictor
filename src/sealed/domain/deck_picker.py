@@ -1,8 +1,8 @@
-"""One-shot sealed deck picker: SAB trunk + per-card head + aux pool-quality head.
+"""The deck picker: SAB trunk + per-card head + aux head.
 
-The picker is a policy transformer over a sealed pool. It emits one logit per
+The deck picker is a transformer over a sealed pool. It emits one logit per
 pool card (the per-card head) plus a single per-pool scalar (the aux head that
-predicts the per-pool mean reward). It mirrors ``ScorerConfig`` /
+predicts the per-pool mean picker reward). It mirrors ``ScorerConfig`` /
 ``SetTransformerScorer`` but is a distinct model: no PMA, a per-token head
 instead of a pooled scalar, and an extra aux head. The SAB primitive is
 imported from the scorer rather than re-implemented.
@@ -25,7 +25,7 @@ class PickerArchitectureError(ValueError):
 
 
 @dataclass
-class PickerConfig:
+class DeckPickerConfig:
     """Architecture record for one picker instance.
 
     ``embedding_dim`` is the width of the ``.npz`` cache rows the picker
@@ -62,8 +62,8 @@ class PickerConfig:
             )
 
 
-class PickerModel(nn.Module):
-    """Policy transformer over a sealed pool.
+class DeckPicker(nn.Module):
+    """Transformer over a sealed pool, ranking its cards.
 
     ``forward(pool_cards, pool_mask)`` returns ``(logits, aux_pred)`` where
     ``logits`` is one real value per pool card ``(B, N)`` and ``aux_pred`` is
@@ -71,7 +71,7 @@ class PickerModel(nn.Module):
     callers decide whether to use it.
     """
 
-    def __init__(self, config: PickerConfig) -> None:
+    def __init__(self, config: DeckPickerConfig) -> None:
         super().__init__()
         self.config = config
         d_model = config.d_model
@@ -115,7 +115,7 @@ class PickerModel(nn.Module):
 
 
 def walk_pick_indices(logits: torch.Tensor, is_land_flags) -> list[int]:
-    """Deterministic pick-decomposition walk (spec § 1.1), returning indices.
+    """The pick walk, returning indices.
 
     Sorts pool cards by logit (descending) and walks the order: each spell is
     taken until the 23-spell quota fills, and each nonbasic land encountered
@@ -143,12 +143,12 @@ def walk_pick_indices(logits: torch.Tensor, is_land_flags) -> list[int]:
     return chosen_spells + chosen_lands
 
 
-def decompose_picks(
+def pick_walk(
     logits: torch.Tensor,
     pool_embeddings,
     pool_names: list[str],
 ) -> list[str]:
-    """Deterministic pick-decomposition walk (spec § 1.1), returning card names.
+    """The pick walk, returning card names.
 
     Thin wrapper over ``walk_pick_indices`` that derives the land/spell
     partition from each embedding's ``is_land_embedding`` flag and maps the

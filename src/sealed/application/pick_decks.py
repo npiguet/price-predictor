@@ -1,7 +1,7 @@
 """PickDecksUseCase: build 40-card decks from a pools file with a trained picker.
 
 The inference counterpart to ``build-decks``: one picker forward + the
-deterministic § 1.1 walk per pool (instead of a simulated-annealing search),
+pick walk per pool (instead of a simulated-annealing search),
 then ``compute_basic_lands`` fills to 40 cards. Output is the same
 ``LABEL;SET_CODE;Card1|...|Card40`` format ``build-decks`` produces, so the
 file is a drop-in input for ``match-outcomes`` self-play.
@@ -22,7 +22,7 @@ from sealed.application.deck_assembly import (
 )
 from sealed.domain.deck import Deck
 from sealed.domain.deck_search import NONLAND_DECK_SIZE
-from sealed.domain.picker_model import PickerModel, decompose_picks
+from sealed.domain.deck_picker import DeckPicker, pick_walk
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 from sealed.infrastructure.picker_store import PickerStore
 from sealed.infrastructure.pool_file_reader import (
@@ -75,7 +75,7 @@ def _resume_point(config: PickDecksConfig, pools: list) -> _ResumePoint:
 class LoadedPicker:
     """The loaded picker with what it runs against."""
 
-    model: PickerModel
+    model: DeckPicker
     embedding_dim: int
     locator: ConvertedCardLocator
     device: torch.device
@@ -160,7 +160,7 @@ class PickDecksUseCase:
 
     def _load_picker(
         self, checkpoint_path: Path, device: torch.device,
-    ) -> tuple[PickerModel, int]:
+    ) -> tuple[DeckPicker, int]:
         model = PickerStore().load_model(checkpoint_path, device)
         return model, model.config.embedding_dim
 
@@ -189,5 +189,5 @@ class PickDecksUseCase:
         mask = torch.ones(1, arr.shape[0], dtype=torch.bool, device=device)
         with torch.no_grad():
             logits, _ = picker.model(cards, mask)
-        chosen = decompose_picks(logits[0].cpu(), embs, valid_names)
+        chosen = pick_walk(logits[0].cpu(), embs, valid_names)
         return Deck.of(assemble_full_deck(chosen, picker.locator))

@@ -1,6 +1,6 @@
 # Goal
 
-A one-shot sealed deck picker: a model that takes a sealed pool and returns 23
+A deck picker: a model that takes a sealed pool and returns 23
 nonland cards in a single forward pass, no iterative search at inference. The
 picker replaces `DeckSearch`'s simulated-annealing loop with a single
 encoder forward over the pool plus a per-card scoring head; basic lands are
@@ -29,7 +29,7 @@ the scorer's evaluation of its sampled decks.
 The picker does not replace the scorer. The scorer remains the deck-quality
 oracle used in `match-outcomes`, `evaluate-scorer`, and as the picker's
 training reward. The picker is a new artifact in `models/sealed/picker/`,
-trained against a frozen scorer.
+trained against a training scorer.
 
 # Specification
 
@@ -192,7 +192,7 @@ lands); `compute_basic_lands` fills the rest to 40.
 
 ## 3. Training pipeline
 
-**Primary plan: REINFORCE from random init**, using the frozen scorer
+**Primary plan: REINFORCE from random init**, using the training scorer
 as the reward function. No SA, no per-card labels, no separate data-
 generation pass.
 
@@ -225,7 +225,7 @@ For each training step:
 2. For each pool, run the picker forward → N logits.
 3. Sample `N_samples` decks per pool from the picker's distribution
    (see § 3.2). Total sampled decks per step: `batch_size × N_samples`.
-4. Score every sampled deck with the frozen scorer in one batched
+4. Score every sampled deck with the training scorer in one batched
    forward → reward tensor of shape `(batch_size, N_samples)`.
 5. Compute the per-pool baseline (§ 3.3) and the policy-gradient loss
    (§ 3.4).
@@ -322,10 +322,10 @@ pool's best deck).
 ### 3.4 Loss
 
 ```
-policy_loss  = -(advantage.detach() * log_prob).mean()
+picker_loss  = -(advantage.detach() * log_prob).mean()
 entropy_loss = -entropy_coef * entropy.mean()
 aux_loss     = mse(pool_quality_pred, rewards.mean(dim=1).detach())
-total_loss   = policy_loss + entropy_loss + aux_weight * aux_loss
+total_loss   = picker_loss + entropy_loss + aux_weight * aux_loss
 ```
 
 Where:
@@ -427,7 +427,7 @@ observed score variation on decks of similar quality.
    This is essentially the planned full-training inner loop with
    `N_samples = 1024` and `batch_size = 100`, run for exactly one
    step.
-5. Score every sampled deck with the frozen scorer; compute the
+5. Score every sampled deck with the training scorer; compute the
    per-pool reward std across the 1024 samples. Report the
    distribution across the 100 pools (median, p25, p75).
 6. **Gating decision.** Compare the typical (median across pools)
@@ -472,12 +472,12 @@ training run.
 
 ### 4.1 `train-picker` (new subcommand)
 
-Trains a one-shot picker from scratch using REINFORCE against a
-frozen scorer.
+Trains a deck picker from scratch using REINFORCE against a
+training scorer.
 
 | Flag | Default | Meaning |
 |------|---------|---------|
-| `--scorer-checkpoint` | `models/sealed/scorer/latest.pt` | Frozen scorer used as the reward function. The picker's default input width is derived from this checkpoint's `ScorerConfig.d_model`. |
+| `--scorer-checkpoint` | `models/sealed/scorer/latest.pt` | training scorer used as the reward function. The picker's default input width is derived from this checkpoint's `ScorerConfig.d_model`. |
 | `--cards-path` | `output/cardsfolder/` | Path to the `.npz` embedding cache. |
 | `--pools-path` | _(required)_ | Pre-generated pools file (produced by a prior `sealed generate-pools` run). The training loop shuffles and streams from this file; one full pass = one epoch (§ 3.1 "Pool source"). |
 | `--d-model` | _(derived = `embedding_dim`)_ | Picker internal width. When unset, defaults to the cache embedding width and no input projection is inserted (§ 1 step 2). When set to a value other than `embedding_dim`, a single `Linear(embedding_dim, d_model)` projection layer is inserted ahead of the first SAB layer, letting the picker be wider or narrower than its input. |
@@ -549,7 +549,7 @@ Each checkpoint contains:
   weights are not embedded; the picker is paired at inference time
   with whichever scorer's `.npz` cache produced its training input
   width.
-- `config` — `PickerConfig` (architecture hyperparameters,
+- `config` — `DeckPickerConfig` (architecture hyperparameters,
   including the input width derived from the training scorer).
 - `epoch`, `best_val_reward`, training metadata.
 
@@ -610,7 +610,7 @@ training run. The detection plan accordingly splits into a
 **definitive end-of-training validation** (described under
 Evaluation) that runs once.
 
-**1. Per-epoch cross-scorer agreement.** The training reward is
+**1. Per-epoch auditor scorer agreement.** The training reward is
 the gen4-512 scorer, but reward-hacking failures are specific to
 the gen4-512 model's quirks. Other trained scorers in the
 project (gen3-256, gen3-128) have different architectures and
@@ -638,7 +638,7 @@ of the 70k-match corpus split by build method (forge-best,
 gen3-256, etc., all already in `match-outcomes-all.txt`). If
 the picker drifts to a region no human or Forge method would
 produce — for example, 5-color decks averaging CMC 1.2 — that's
-a soft reward-hacking signal even if cross-scorer agreement
+a soft reward-hacking signal even if auditor scorer agreement
 holds. Cost: numpy aggregation on the same val-batch decks.
 Free.
 
@@ -712,7 +712,7 @@ prior generations.
 ## End-of-training Forge validation
 
 The definitive guard against reward-hacking that the in-training
-cross-scorer audit (§ Reward hacking) cannot rule out on its own.
+auditor scorer audit (§ Reward hacking) cannot rule out on its own.
 Forge matches are too expensive to run in-loop (a ~50-match batch
 takes longer than the full expected training run), so the Forge
 check is amortized to **once per completed training run**, on the
@@ -794,7 +794,7 @@ REINFORCE (§ 3) using a KL penalty against the warmstarted picker
 as a regularizer:
 
 ```
-total_loss = policy_loss + entropy_loss + aux_weight * aux_loss
+total_loss = picker_loss + entropy_loss + aux_weight * aux_loss
              + kl_coef * kl(picker || warmstart_picker)
 ```
 

@@ -1,8 +1,8 @@
-"""Training use case for the one-shot sealed deck picker.
+"""Training use case for the deck picker.
 
-REINFORCE-from-random-init against a frozen scorer, with a per-pool
+REINFORCE-from-random-init against the training scorer, with a per-pool
 empirical-mean baseline, an entropy bonus on a val-reward-driven decay
-schedule, and an auxiliary pool-quality head (spec 017).
+schedule, and an auxiliary head that predicts a pool's mean picker reward (spec 017).
 
 shared-trainer (resolved, spec 018): four trainers now share the resume /
 bootstrap / best-vs-latest persistence / fail-fast width-check / early-stop
@@ -48,7 +48,7 @@ from sealed.application.picker_training_run import (
     TrainingRun,
 )
 from sealed.domain.deck_search import NONLAND_DECK_SIZE
-from sealed.domain.picker_model import PickerConfig, PickerModel
+from sealed.domain.deck_picker import DeckPickerConfig, DeckPicker
 from sealed.domain.scorer_model import SetTransformerScorer
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 from sealed.infrastructure.picker_store import PickerStore
@@ -92,9 +92,9 @@ class TrainPickerConfig:
     evals_per_epoch: int = 1
     kl_coef: float = 0.0
 
-    def picker_config(self, embedding_dim: int) -> PickerConfig:
+    def picker_config(self, embedding_dim: int) -> DeckPickerConfig:
         """Build the architecture config for a fresh picker sized to the cache."""
-        return PickerConfig(
+        return DeckPickerConfig(
             embedding_dim=embedding_dim,
             d_model=self.d_model,
             n_layers=self.n_layers,
@@ -112,7 +112,7 @@ def _build_train_config(config: TrainPickerConfig) -> dict[str, Any]:
 
 @dataclass
 class TrainPickerResult:
-    model: PickerModel
+    model: DeckPicker
     best_val_reward: float
     best_epoch: int
     best_path: Path
@@ -145,7 +145,7 @@ def _load_auditor(
     config: TrainPickerConfig, device: torch.device, cache_width: int,
     embeddings_root: Path,
 ) -> SetTransformerScorer | None:
-    """The cross-scorer auditor when one is configured, checked against the
+    """The auditor scorer when one is configured, checked against the
     cache's width; else None."""
     if config.auditor_scorer_checkpoint is None:
         return None
@@ -155,7 +155,7 @@ def _load_auditor(
         f"--auditor-scorer-checkpoint {config.auditor_scorer_checkpoint}",
         embeddings_root, _SCORER_REMEDY,
     )
-    _log("Auditor scorer loaded; cross-scorer audit enabled")
+    _log("Auditor scorer loaded; auditor-scorer audit enabled")
     return auditor
 
 
@@ -169,7 +169,7 @@ def _checkpoint_targets(config: TrainPickerConfig, store: PickerStore) -> Checkp
 
 
 class TrainPickerUseCase:
-    """Train a one-shot picker via REINFORCE against a frozen scorer."""
+    """Train a deck picker via REINFORCE against the training scorer."""
 
     def execute(self, config: TrainPickerConfig) -> TrainPickerResult:
         torch.manual_seed(RANDOM_SEED)

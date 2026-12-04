@@ -52,7 +52,7 @@ state at any pick from the record alone.
 
 **Acceptance Scenarios**:
 
-1. **Given** a frozen scorer and picker checkpoint and a populated `.npz` card cache,
+1. **Given** a training scorer and picker checkpoint and a populated `.npz` card cache,
    **When** the researcher runs `generate-draft-data --n-drafts 10`, **Then** the
    output file contains 10 self-contained JSON records, one per line, each with
    `pod_size` seats and `pod_size × packs` fully-drained boosters.
@@ -110,7 +110,7 @@ pack number, and selects a best checkpoint by validation loss.
 ### User Story 3 - Validate the picker as a label-builder (Priority: P3)
 
 Before committing to a large corpus run, a researcher runs a one-off diagnostic that
-decides whether the fast one-shot picker can be trusted to build the deck used for
+decides whether the fast deck picker can be trusted to build the deck used for
 each seat's label, or whether the slower stochastic SA builder is required. The
 diagnostic reports a rank-correlation gating number against a self-consistency
 reference ceiling.
@@ -125,7 +125,7 @@ distribution of their score gap, and the SA-vs-SA reference correlation.
 **Acceptance Scenarios**:
 
 1. **Given** a set of drafted pools, **When** the diagnostic runs, **Then**
-   it builds each pool both ways, scores both with the frozen scorer, and reports the
+   it builds each pool both ways, scores both with the training scorer, and reports the
    picker-vs-SA Spearman correlation plus the SA-vs-SA reference ceiling.
 2. **Given** the picker tracks SA roughly as well as SA tracks itself, **Then** the
    researcher proceeds with `--build-method picker`; **given** the picker is
@@ -188,7 +188,7 @@ distribution of their score gap, and the SA-vs-SA reference correlation.
   picks).
 - **FR-007**: For each completed draft the supervisor MUST build a 40-card deck from
   each seat's full drafted pool using `--build-method` (default `picker`; alternative
-  `greedy`), score the non-basic subset with the frozen scorer
+  `greedy`), score the non-basic subset with the training scorer
   (`--scorer-checkpoint`, default `models/sealed/scorer/latest.pt`), and append one
   complete JSON record.
 - **FR-008**: When `--build-method picker`, the picker (`--picker-checkpoint`,
@@ -365,7 +365,7 @@ distribution of their score gap, and the SA-vs-SA reference correlation.
 
 - **FR-042**: A one-off diagnostic script (not a CLI subcommand) MUST, over a few
   hundred drafted pools, build each pool with both the picker and the SA
-  deck search, score both with the frozen scorer, and report the picker-vs-SA
+  deck search, score both with the training scorer, and report the picker-vs-SA
   Spearman rank correlation, the distribution (median + spread) of the SA−picker
   score gap, and the SA-vs-SA reference correlation across independent SA restarts.
 
@@ -420,7 +420,7 @@ distribution of their score gap, and the SA-vs-SA reference correlation.
   rather than hardcoding them, and `P`-dependent table sizes (`pick_number`,
   `pick_ago`) are recorded in the checkpoint config (FR-040), so other pod/pack sizes
   are representable. A single draft's boosters are assumed to share one pack size.
-- The frozen sealed scorer and one-shot picker checkpoints exist at their default
+- The frozen sealed scorer and deck picker checkpoints exist at their default
   paths and were produced by an `encode-cards` run whose `.npz` width matches; width
   mismatches fail fast per the existing scorer/picker contracts.
 - Reward is regressed in raw scorer-score space (no temperature calibration in

@@ -39,7 +39,7 @@ Gen-3 uses the same yardstick and promotion.
 
 ## `train-draft-agent-online` (gen-3)
 
-Shape of the loop: each round one resident Forge worker drafts `--drafts-per-round` pods with the learner's seats piloted by the live policy, every deck is built and scored with the frozen scorer, one pass of `−mean(A·logπ_T(a|s))` is taken over the learner's picks, and the batch is discarded. There is no critic term, GAE, KL anchor, entropy bonus, validation split or `--resume`. The operator tunes `--lr`, `--agent-temp` and `--drafts-per-round`.
+Shape of the loop: each round one resident Forge worker drafts `--drafts-per-round` pods with the learner's seats piloted by the live policy, every deck is built and scored with the deck scorer, one pass of `−mean(A·logπ_T(a|s))` is taken over the learner's picks, and the batch is discarded. There is no critic term, GAE, KL anchor, entropy bonus, validation split or `--resume`. The operator tunes `--lr`, `--agent-temp` and `--drafts-per-round`.
 
 Agent wiring:
 

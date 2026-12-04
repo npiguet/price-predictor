@@ -52,7 +52,7 @@ def _add_generate_scope_flags(parser: argparse.ArgumentParser) -> None:
 
 
 def _add_generate_labeling_flags(parser: argparse.ArgumentParser) -> None:
-    """The deck builder and the frozen scorer that label every seat, and their inputs."""
+    """The deck builder and the deck scorer that label every seat, and their inputs."""
     parser.add_argument(
         "--scorer-checkpoint", required=True,
         help="Frozen scorer labeling decks.",

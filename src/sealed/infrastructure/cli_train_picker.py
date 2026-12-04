@@ -14,7 +14,7 @@ from sealed.infrastructure.cli_resume import resolve_resumable_args
 def _build_train_picker_parser(subparsers) -> None:
     parser = subparsers.add_parser(
         "train-picker",
-        help="Train a one-shot deck picker via REINFORCE against a frozen scorer",
+        help="Train a deck picker via REINFORCE against the training scorer",
     )
     parser.set_defaults(func=run_train_picker)
     # Resumable flags register with default=None so resume-precedence resolution
@@ -36,14 +36,14 @@ def _add_picker_path_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--scorer-checkpoint", default=None,
         help=(
-            "Frozen scorer used as the reward function. Must exist. Required "
+            "Training scorer used to compute the picker reward. Must exist. Required "
             "unless --resume. Resumable."
         ),
     )
     parser.add_argument(
         "--auditor-scorer-checkpoint", default=None,
         help=(
-            "Optional second scorer; when set, enables the per-epoch cross-scorer "
+            "Optional second scorer; when set, enables the per-epoch auditor-scorer "
             "rank-correlation audit on the validation decks. Resumable."
         ),
     )
@@ -110,17 +110,17 @@ def _add_picker_objective_flags(parser: argparse.ArgumentParser) -> None:
     """The loss: the aux weight, advantage normalization and the objective."""
     parser.add_argument(
         "--aux-weight", type=float, default=None, dest="aux_weight",
-        help="Coefficient on the aux pool-quality MSE loss (default: 0.1). Resumable.",
+        help="Coefficient on the MSE loss of the aux head that predicts a pool's mean picker reward (default: 0.1). Resumable.",
     )
     parser.add_argument(
         "--normalize-advantage", default=None,
         action=argparse.BooleanOptionalAction, dest="normalize_advantage",
         help=(
             "GRPO-style per-pool advantage normalization: divide the centered "
-            "reward by the per-pool reward std before weighting the policy "
-            "gradient. Sharpens the (otherwise tiny) signal when within-pool "
-            "reward variance is small (default: off). When enabled you may want "
-            "a larger --entropy-coef, since the rescaled policy term dominates "
+            "picker reward by the per-pool picker-reward std before weighting the "
+            "picker loss. Sharpens the (otherwise tiny) signal when within-pool "
+            "picker-reward variance is small (default: off). When enabled you may want "
+            "a larger --entropy-coef, since the rescaled picker-loss term dominates "
             "the fixed-scale entropy/aux terms. Resumable."
         ),
     )
@@ -129,9 +129,9 @@ def _add_picker_objective_flags(parser: argparse.ArgumentParser) -> None:
         dest="objective",
         help=(
             "Training objective (default: reinforce). 'reinforce' is the "
-            "advantage-weighted policy gradient with a per-pool baseline; "
-            "'topk' is reward-ranked / best-of-N (keep the --topk highest-"
-            "reward sampled decks per pool and maximize their log-prob, no "
+            "advantage-weighted picker loss with a per-pool baseline; "
+            "'topk' is picker-reward-ranked (keep the --topk highest-"
+            "picker-reward sampled decks per pool and maximize their log-prob, no "
             "baseline). Resumable and not architecture-locked, so a reinforce "
             "checkpoint can be continued or warm-started under topk."
         ),
@@ -375,7 +375,7 @@ def _resolve_picker_args(args: argparse.Namespace, resumed: _ResumedPicker) -> d
 
 def _execute_train_picker(args: argparse.Namespace, resolved: dict) -> int:
     from sealed.application.train_picker import TrainPickerConfig, TrainPickerUseCase
-    from sealed.domain.picker_model import PickerArchitectureError
+    from sealed.domain.deck_picker import PickerArchitectureError
 
     config = TrainPickerConfig(
         resume=Path(args.resume) if args.resume else None, **resolved,

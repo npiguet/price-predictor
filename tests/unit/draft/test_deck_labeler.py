@@ -6,7 +6,7 @@ import numpy as np
 import torch
 
 from draft.application.generate_draft_data import _label_pools, _PickerLabeler
-from sealed.domain.picker_model import PickerConfig, PickerModel
+from sealed.domain.deck_picker import DeckPickerConfig, DeckPicker
 from sealed.domain.scorer_model import ScorerConfig, SetTransformerScorer
 
 _DIM = 64  # >= FEATURE_COUNT (32) and divisible by the head counts below
@@ -35,8 +35,8 @@ def _picker_labeler() -> _PickerLabeler:
     scorer = SetTransformerScorer(
         ScorerConfig(d_model=_DIM, n_heads=4, n_seeds=4, d_ff=128, mlp_hidden=32, dropout=0.0),
     ).eval()
-    picker = PickerModel(
-        PickerConfig(embedding_dim=_DIM, n_heads=8, n_layers=2, dropout=0.0),
+    picker = DeckPicker(
+        DeckPickerConfig(embedding_dim=_DIM, n_heads=8, n_layers=2, dropout=0.0),
     ).eval()
     lab = _PickerLabeler.__new__(_PickerLabeler)
     lab._torch = torch

@@ -86,9 +86,9 @@ one Java worker.
 Full findings: [`research.md#codebase-survey`](./research.md#codebase-survey).
 
 - **Overlapping vocabulary**: 4 concepts reused (`SAB`, `ScorerConfig`/scorer-as-
-  labeler, `PickerModel` template, deck/seat-pool), 1 new derived value
+  labeler, `DeckPicker` template, deck/seat-pool), 1 new derived value
   (pod-relative reward), 1 new parallel model (`DraftAgentModel`/`Config`) —
-  justified (typed tokens + 2nd head diverge too far to extend `PickerModel`,
+  justified (typed tokens + 2nd head diverge too far to extend `DeckPicker`,
   but follow its conventions exactly). No silent duplication; no rename needed.
 - **Adjacent prior art**: ~11 sub-problems reused (Forge supervisor/restart,
   JVM launch helpers, picker/SA deck build, `score_decks`, card locator,

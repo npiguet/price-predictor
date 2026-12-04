@@ -1,5 +1,5 @@
 """The ``train-picker`` validation: the deterministic chosen deck of every
-validation pool, its mean reward, the cross-scorer audit and the decks'
+validation pool, its mean picker reward, the auditor scorer's audit and the decks'
 distributional summaries.
 """
 
@@ -19,7 +19,7 @@ from sealed.domain.card_embedding_layout import (
     POWER,
     TOUGHNESS,
 )
-from sealed.domain.picker_model import PickerModel, walk_pick_indices
+from sealed.domain.deck_picker import DeckPicker, walk_pick_indices
 from sealed.domain.scorer_model import SetTransformerScorer
 
 
@@ -102,12 +102,12 @@ def _distrib_summaries(
 @dataclass
 class ValidationReport:
     mean_reward: float
-    audit_corr: float | None
+    auditor_corr: float | None
     distrib: DistribSummary
 
 
 def _deterministic_chosen(
-    model: PickerModel, pools: list[PreparedPool], batch_size: int, device: torch.device,
+    model: DeckPicker, pools: list[PreparedPool], batch_size: int, device: torch.device,
 ) -> list[list[int]]:
     """Run deterministic inference (FR-006) over every pool, return chosen indices."""
     chosen: list[list[int]] = []
@@ -138,7 +138,7 @@ class ValidationContext:
 
 
 def _validate(
-    model: PickerModel, pools: list[PreparedPool], context: ValidationContext,
+    model: DeckPicker, pools: list[PreparedPool], context: ValidationContext,
 ) -> ValidationReport:
     scorer, auditor = context.scorer, context.auditor
     batch_size, device = context.batch_size, context.device
@@ -146,26 +146,26 @@ def _validate(
         return ValidationReport(0.0, None, _empty_distrib())
     chosen = _deterministic_chosen(model, pools, batch_size, device)
     train_scores = _score_chosen_decks(scorer, pools, chosen, device)
-    audit_corr: float | None = None
+    auditor_corr: float | None = None
     if auditor is not None:
-        audit_scores = _score_chosen_decks(auditor, pools, chosen, device)
-        audit_corr = _audit_correlation(train_scores, audit_scores)
+        auditor_scores = _score_chosen_decks(auditor, pools, chosen, device)
+        auditor_corr = _auditor_correlation(train_scores, auditor_scores)
     distrib = _distrib_summaries(pools, chosen)
-    return ValidationReport(float(train_scores.mean()), audit_corr, distrib)
+    return ValidationReport(float(train_scores.mean()), auditor_corr, distrib)
 
 
-def _audit_correlation(train_scores: np.ndarray, audit_scores: np.ndarray) -> float:
+def _auditor_correlation(train_scores: np.ndarray, auditor_scores: np.ndarray) -> float:
     """Spearman rank correlation between two scorers on the val decks (FR-030)."""
     from scipy.stats import spearmanr
 
     # A constant input has no ranks to correlate; say so rather than letting
     # scipy warn and return the same nan.
-    if _has_no_ranks(train_scores, audit_scores):
+    if _has_no_ranks(train_scores, auditor_scores):
         return float("nan")
-    corr, _ = spearmanr(train_scores, audit_scores)
+    corr, _ = spearmanr(train_scores, auditor_scores)
     return float(corr)
 
 
-def _has_no_ranks(train_scores: np.ndarray, audit_scores: np.ndarray) -> bool:
+def _has_no_ranks(train_scores: np.ndarray, auditor_scores: np.ndarray) -> bool:
     """Fewer than two decks, or either scorer constant over them."""
-    return len(train_scores) < 2 or np.ptp(train_scores) == 0 or np.ptp(audit_scores) == 0
+    return len(train_scores) < 2 or np.ptp(train_scores) == 0 or np.ptp(auditor_scores) == 0

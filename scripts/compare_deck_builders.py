@@ -6,7 +6,7 @@ each of three methods:
 
   * ``forge-best``   - Forge's own optimal deckbuilder (``DeckBuilderMain``)
   * ``deck-builder`` - the ``sealed build-decks`` scorer-guided deck search
-  * ``deck-picker``  - the ``sealed pick-decks`` one-shot policy picker
+  * ``deck-picker``  - the ``sealed pick-decks`` deck picker
 
 It writes one file per method, each in the ``sealed build-decks --print-decks``
 human-readable format (``=== Deck N  score=... ===`` header + one card per line

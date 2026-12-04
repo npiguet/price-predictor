@@ -17,7 +17,7 @@ scores a deck per seat and appends one JSONL record.
 | `--n-drafts` | **required** | Number of complete drafts to generate (counts pre-existing under `--resume`). |
 | `--set` | none → random per draft | Restrict all drafts to one set code; else each draft independently picks a random sealed-legal set (FR-009). |
 | `--agent-mix` | `forge-full:6,forge-r30:1,forge-r100:1` | Categorical weights; each of `pod_size` seats sampled independently (FR-006). |
-| `--scorer-checkpoint` | `models/sealed/scorer/latest.pt` | Frozen scorer labeling decks (FR-007). |
+| `--scorer-checkpoint` | `models/sealed/scorer/latest.pt` | training scorer labeling decks (FR-007). |
 | `--build-method` | `picker` | `picker` or `greedy` (FR-007, FR-008, §4.3). |
 | `--picker-checkpoint` | `models/sealed/picker/latest.pt` | Picker used when `--build-method picker`; ignored otherwise (FR-008). |
 | `--cards-path` | `output/cardsfolder/` | `.npz` embedding cache. |
@@ -93,7 +93,7 @@ picks + critic scalars on held-out states (SC-004).
 
 A ~40-line script run once per picker/scorer checkpoint pair before a large
 corpus run. Over a few hundred drafted pools, builds each pool with both the
-picker and the SA `DeckSearch`, scores both with the frozen scorer, and
+picker and the SA `DeckSearch`, scores both with the training scorer, and
 prints:
 - picker-vs-SA **Spearman** rank correlation (the gating number),
 - the SA−picker score-gap distribution (median + spread),

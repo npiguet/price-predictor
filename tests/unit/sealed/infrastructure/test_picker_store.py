@@ -5,14 +5,14 @@ from __future__ import annotations
 import pytest
 import torch
 
-from sealed.domain.picker_model import PickerConfig, PickerModel
+from sealed.domain.deck_picker import DeckPickerConfig, DeckPicker
 from sealed.infrastructure.picker_store import PickerStore
 
 EMB_DIM = 34
 
 
-def _make_model() -> PickerModel:
-    return PickerModel(PickerConfig(embedding_dim=EMB_DIM, d_model=EMB_DIM, n_heads=2))
+def _make_model() -> DeckPicker:
+    return DeckPicker(DeckPickerConfig(embedding_dim=EMB_DIM, d_model=EMB_DIM, n_heads=2))
 
 
 class TestCheckpointRoundTrip:
@@ -47,7 +47,7 @@ class TestCheckpointRoundTrip:
             epoch=1, best_val_reward=0.0, config=model.config, path=path,
         )
         loaded = store.load_checkpoint(path)
-        assert isinstance(loaded.config, PickerConfig)
+        assert isinstance(loaded.config, DeckPickerConfig)
         assert loaded.config.embedding_dim == EMB_DIM
         assert loaded.config.d_model == EMB_DIM
 
@@ -122,7 +122,7 @@ def test_load_model_is_the_saved_picker_in_eval_mode_on_the_device(tmp_path):
 
     loaded = store.load_model(path, "cpu")
 
-    assert isinstance(loaded, PickerModel)
+    assert isinstance(loaded, DeckPicker)
     assert not loaded.training
     assert loaded.config == model.config
     for name, tensor in model.state_dict().items():

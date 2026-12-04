@@ -11,7 +11,7 @@ Forge build + scorer/picker prerequisites.
 - A sibling `../forge` checkout built with `mvn install -DskipTests`.
 - A trained draft-agent checkpoint at `models/draft/agent/latest.pt` (from
   `python -m draft train-draft-agent`).
-- A frozen scorer + picker for deck labeling (`models/sealed/scorer/latest.pt`,
+- A training scorer + picker for deck labeling (`models/sealed/scorer/latest.pt`,
   `models/sealed/picker/latest.pt`) and the `.npz` cache under
   `output/cardsfolder/` (from `sealed encode-cards`).
 

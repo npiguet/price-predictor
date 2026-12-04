@@ -27,7 +27,7 @@ Where the rest lives:
 - `train-draft-agent-rl` — gen-2: on-policy actor-critic fine-tuning over a corpus the reference checkpoint generated.
 - `train-draft-agent-online` — gen-3: one in-process generate → update → discard loop.
 - `analyze-generated-decks` — deck composition and `deck_score` summary for one agent's seats of a drafts corpus.
-- `play-draft-games` — plays matches between seats of the same pod; the measure that is not a function of the frozen scorer.
+- `play-draft-games` — plays matches between seats of the same pod; the measure that is not a function of the deck scorer.
 - `validate-builder` — picker-versus-SA builder diagnostic, run once per picker/scorer pair to choose `--build-method`.
 
 ## Agent labels

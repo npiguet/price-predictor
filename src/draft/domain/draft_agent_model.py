@@ -1,6 +1,6 @@
 """Two-headed draft agent: SAB trunk + imitation policy + MC-regression critic.
 
-Follows ``sealed/domain/picker_model.py`` conventions exactly (SAB trunk over a
+Follows ``sealed/domain/deck_picker.py`` conventions exactly (SAB trunk over a
 card set, optional input projection, fail-fast ``d_model % n_heads`` check) but
 is a distinct sibling: it adds typed tokens, a ``CONTEXT`` token, learned
 recency/context embedding tables, and a *second* head. The ``SAB`` primitive is

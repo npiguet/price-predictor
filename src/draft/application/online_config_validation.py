@@ -244,7 +244,7 @@ def _scorer_problem(config: TrainDraftAgentOnlineConfig) -> str | None:
     if not config.scorer_checkpoint.exists():
         return (
             f"scorer checkpoint not found: {config.scorer_checkpoint} (the "
-            "frozen scorer produces every seat's deck_score, i.e. the reward)"
+            "deck scorer produces every seat's deck_score, i.e. the reward)"
         )
     return None
 

@@ -2,7 +2,7 @@
 
 Decides whether the fast picker can stand in for the slow SA ``DeckSearch``
 as the data-gen label-builder. Over a few hundred drafted pools it builds each
-pool both ways, scores both with the frozen scorer, and reports:
+pool both ways, scores both with the deck scorer, and reports:
 
 - the picker-vs-SA **Spearman** rank correlation (the gating number),
 - the SA−picker score-gap **median + IQR** (the named spread statistic),
@@ -134,7 +134,7 @@ def run_validate(config: ValidateBuilderConfig) -> BuilderDiagnostic:
     )
     from sealed.application.evaluate_scorer import score_decks
     from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch
-    from sealed.domain.picker_model import decompose_picks
+    from sealed.domain.deck_picker import pick_walk
     from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
     from sealed.infrastructure.picker_store import PickerStore
     from sealed.infrastructure.scorer_store import ScorerStore
@@ -169,7 +169,7 @@ def run_validate(config: ValidateBuilderConfig) -> BuilderDiagnostic:
         with torch.no_grad():
             logits, _ = picker(cards, mask)
         picker_deck = assemble_full_deck(
-            decompose_picks(logits[0].cpu(), embs, valid), locator,
+            pick_walk(logits[0].cpu(), embs, valid), locator,
         )
         sa_deck_a = assemble_full_deck(
             DeckSearch(scorer, embeddings).build(valid), locator,

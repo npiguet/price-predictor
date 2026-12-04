@@ -62,14 +62,14 @@ def _should_stop(epochs_since_best: int, patience: int) -> bool:
 
 @dataclass
 class _EpochStats:
-    policy_loss: float = 0.0
+    picker_loss: float = 0.0
     entropy_loss: float = 0.0
     aux_loss: float = 0.0
     kl: float = 0.0
     n: int = 0
 
     def add(self, policy: float, entropy: float, aux: float, kl: float) -> None:
-        self.policy_loss += policy
+        self.picker_loss += policy
         self.entropy_loss += entropy
         self.aux_loss += aux
         self.kl += kl
@@ -78,7 +78,7 @@ class _EpochStats:
     def mean(self) -> tuple[float, float, float, float]:
         d = max(self.n, 1)
         return (
-            self.policy_loss / d, self.entropy_loss / d,
+            self.picker_loss / d, self.entropy_loss / d,
             self.aux_loss / d, self.kl / d,
         )
 
@@ -88,15 +88,15 @@ def _log_epoch(at: EvalPoint, stats: _EpochStats, report: ValidationReport) -> N
     parts = [
         f"epoch={at.epoch}",
         f"step={at.step}/{at.n_steps}",
-        f"policy_loss={policy:.4f}",
+        f"picker_loss={policy:.4f}",
         f"entropy_loss={entropy:.4f}",
         f"aux_loss={aux:.4f}",
         f"val_reward={report.mean_reward:.4f}",
     ]
     if kl != 0.0:
         parts.append(f"kl={kl:.4f}")
-    if report.audit_corr is not None and not math.isnan(report.audit_corr):
-        parts.append(f"audit_corr={report.audit_corr:.4f}")
+    if report.auditor_corr is not None and not math.isnan(report.auditor_corr):
+        parts.append(f"auditor_corr={report.auditor_corr:.4f}")
     d = report.distrib
     hist = "[" + ", ".join(f"{x:.1f}" for x in d.cmc_hist) + "]"
     parts.append(

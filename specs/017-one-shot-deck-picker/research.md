@@ -18,11 +18,11 @@ least once. Concrete pointers below.
 
 | Existing concept | File / symbol | Overlap | Decision |
 |---|---|---|---|
-| `ScorerConfig` (Set Transformer scorer architecture) | `src/sealed/domain/scorer_model.py:14` | Same family of architecture knobs (`d_model`, `n_layers`, `n_heads`, `d_ff`, `dropout`) | **Mirror, do not extend.** The picker is a different model — different forward signature (returns N logits, not a scalar), no PMA, an extra aux head — so a parallel `PickerConfig` dataclass is warranted. Same flag names as the scorer for practitioner familiarity. |
+| `ScorerConfig` (Set Transformer scorer architecture) | `src/sealed/domain/scorer_model.py:14` | Same family of architecture knobs (`d_model`, `n_layers`, `n_heads`, `d_ff`, `dropout`) | **Mirror, do not extend.** The picker is a different model — different forward signature (returns N logits, not a scalar), no PMA, an extra aux head — so a parallel `DeckPickerConfig` dataclass is warranted. Same flag names as the scorer for practitioner familiarity. |
 | `SetTransformerScorer` (SAB stack + PMA + scoring MLP) | `src/sealed/domain/scorer_model.py:78` | Set-input transformer with SAB layers — exactly the trunk the picker needs | **Reuse SAB primitive.** The `SAB` class (`scorer_model.py:26`) is the unit set-transformer block; import and reuse it. No PMA in the picker (per-card head, not pooled). Aux head uses mean-pool (built inline, no new abstraction). |
-| `DeckSearch` (iterative SA picker) | `src/sealed/domain/deck_search.py:103` | Same role (pool → 23 nonland cards) the picker plays, but via search instead of policy | **Parallel concept.** The picker replaces the search loop at inference. Keep `DeckSearch` (still used by `build-decks`, `evaluate-scorer`); add a sibling `PickerModel` in `domain/`. `_partition_pool` and `is_land_embedding` semantics are reused identically. |
+| `DeckSearch` (iterative SA picker) | `src/sealed/domain/deck_search.py:103` | Same role (pool → 23 nonland cards) the picker plays, but via search instead of policy | **Parallel concept.** The picker replaces the search loop at inference. Keep `DeckSearch` (still used by `build-decks`, `evaluate-scorer`); add a sibling `DeckPicker` in `domain/`. `_partition_pool` and `is_land_embedding` semantics are reused identically. |
 | `BuildDecksUseCase` (build-decks CLI use case) | `src/sealed/application/build_decks.py:80` | Same role `pick-decks` plays: pool file → generated-decks.txt | **Mirror, do not share.** The two diverge in the per-pool inner loop (SA vs. forward pass) and in checkpoint-loading types (scorer vs. picker). Factor common pieces (`_count_complete_lines_and_truncate_partial`, log line cadence, deck-line writer) only after the picker version is working — premature extraction would cross-couple two specs that are still settling. Survey-mandated follow-up: once both work, evaluate whether the resume/append loop is extractable. |
-| `ScorerStore` (scorer .pt persistence) | `src/sealed/infrastructure/scorer_store.py:39` | Saves `(model_state_dict, optimizer_state_dict, epoch, best_val_*, config)` + optional encoder bits | **Mirror as `PickerStore`.** Same shape, different config dataclass (`PickerConfig`), different "best val" metric (`best_val_reward`, not `best_val_accuracy`). Reuse `torch_checkpoint.save_checkpoint` / `load_checkpoint` underneath (`src/price_predictor/infrastructure/torch_checkpoint.py:14`). |
+| `ScorerStore` (scorer .pt persistence) | `src/sealed/infrastructure/scorer_store.py:39` | Saves `(model_state_dict, optimizer_state_dict, epoch, best_val_*, config)` + optional encoder bits | **Mirror as `PickerStore`.** Same shape, different config dataclass (`DeckPickerConfig`), different "best val" metric (`best_val_reward`, not `best_val_accuracy`). Reuse `torch_checkpoint.save_checkpoint` / `load_checkpoint` underneath (`src/price_predictor/infrastructure/torch_checkpoint.py:14`). |
 | `EmbeddingTable` (live card-embedding lookup) | `src/sealed/infrastructure/match_data_loader.py:EmbeddingTable` | Wraps a `(N_cards, d_model)` tensor with name↔index lookup, supports per-batch text-vector splicing for Phase B | **Reuse.** The picker training loop needs `embeddings[pool_card_index]` lookups identical to what the scorer does. Phase B is out of scope; only the frozen-cache read path is needed. |
 | `ConvertedCardLocator` (name → .txt / .npz lookup with prefix-fallback + sanitization) | `src/sealed/infrastructure/converted_card_locator.py:27` | Resolves card names to files, handles A-/double-faced/meld edge cases | **Reuse unmodified.** The picker reads embeddings through this; identical semantics to `build-decks`. |
 | `parse_pools` / `GeneratedDeck` (pool file + generated-decks file readers/writers) | `src/sealed/infrastructure/pool_file_reader.py:32, 18` | The picker's input and output file formats are exactly these | **Reuse `parse_pools` for input; mirror `build_decks.py` line-by-line writer for output.** Output format identical (`LABEL;SET_CODE;Card1\|...\|Card40`), so the same `parse_generated_decks` reader works downstream. |
@@ -44,7 +44,7 @@ silently duplicated.
 | Set-input transformer trunk | `SAB` in `scorer_model.py:26` | **Reuse.** Plain SAB stack matches the spec's § 1 architecture. |
 | Pool-batch padding (variable N across pools) | `_concat_batches` in `deck_search.py:322` zero-pads `(B, max_len)` indices and a separate boolean mask | **Reuse pattern.** Picker training batches `B = batch_size` pools with variable N; same `(B, max_N, d_model)` plus `(B, max_N)` real-card mask. nn.MultiheadAttention's `key_padding_mask` convention is already followed by `SetTransformerScorer.forward_prenormalized` — same convention here. |
 | Per-card embedding lookup from a name list | `BuildDecksUseCase._build_one_deck` (`build_decks.py:166`) loads `pool_embeddings[name]` via `ConvertedCardLocator.load_embedding` | **Reuse.** Identical pool-loading code path. |
-| Scoring sampled decks with a frozen scorer in a batched forward | `_score_batch` in `deck_search.py:516` packs `(B, max_len)` index + mask, calls `model.forward_prenormalized`, runs under `torch.no_grad()` + autocast fp16 on CUDA | **Reuse pattern.** REINFORCE step 4 needs exactly this: stack `batch_size × N_samples` decks, pad to `max_len`, one frozen forward. The pool array is normalized once per batch (not per call) — same trick. |
+| Scoring sampled decks with a training scorer in a batched forward | `_score_batch` in `deck_search.py:516` packs `(B, max_len)` index + mask, calls `model.forward_prenormalized`, runs under `torch.no_grad()` + autocast fp16 on CUDA | **Reuse pattern.** REINFORCE step 4 needs exactly this: stack `batch_size × N_samples` decks, pad to `max_len`, one frozen forward. The pool array is normalized once per batch (not per call) — same trick. |
 | Frozen-encoder embedding cache (`.npz` per card, width = pooled text + features) | `EmbeddingStore` (`embedding_store.py`) saves; `ConvertedCardLocator.load_embedding` loads | **Reuse unmodified.** The picker consumes the cache the scorer already consumes. |
 | `.pt` checkpoint serialization with a dataclass config | `torch_checkpoint.save_checkpoint`/`load_checkpoint` (`torch_checkpoint.py:14, 20`) — used by both encoder and scorer stores | **Reuse.** `PickerStore` is a thin wrapper, same as `ScorerStore`. |
 | Resume-precedence resolution (CLI > stored `train_config` > dataclass default) | `_RESUMABLE_FLAG_NAMES` + `_dataclass_default` in `cli.py:882, 902` | **Reuse pattern.** Identical resume semantics expected of `train-picker`. |
@@ -52,8 +52,8 @@ silently duplicated.
 | Append-and-skip output-file resume (deck-builder-style) | `_count_complete_lines_and_truncate_partial` in `build_decks.py:26` + the `open_mode = "a"` / `pools[skip:]` flow at `build_decks.py:97` | **Reuse pattern.** `pick-decks --resume` has identical semantics. |
 | Argparse-based CLI registration with subparsers and `set_defaults(func=...)` | `cli.py:60` and all `_build_*_parser` helpers | **Reuse pattern.** Two new `_build_*_parser` functions + two `run_*` dispatchers. |
 | Plackett-Luce / sequential without-replacement sampler on GPU | None in the codebase | **New, inline in `train_picker.py`.** No prior art to reuse; the sampler is ~30 lines of `torch.multinomial` + mask updates per § 3.2 of the spec. Single use site, no abstraction. |
-| Auxiliary scalar head (Linear + mean-pool over tokens) | None in the codebase exactly; sealed `train_encoder.py` has a `nn.ModuleDict` of regression heads off a pooled vector | **Implement inline** in `PickerModel`. The aux head is a single `Linear(d_model, 1)` over the mean-pooled token outputs, with a masked mean to ignore padding tokens. Too small to deserve a dedicated module. |
-| Rank-correlation diagnostic for cross-scorer audit | None — no existing scorer-vs-scorer correlation site | **New, inline in `train_picker.py`.** Use `scipy.stats.spearmanr` (already pulled in transitively by `scikit-learn`; explicit import added). One call per validation epoch when the auditor checkpoint is set. |
+| Auxiliary scalar head (Linear + mean-pool over tokens) | None in the codebase exactly; sealed `train_encoder.py` has a `nn.ModuleDict` of regression heads off a pooled vector | **Implement inline** in `DeckPicker`. The aux head is a single `Linear(d_model, 1)` over the mean-pooled token outputs, with a masked mean to ignore padding tokens. Too small to deserve a dedicated module. |
+| Rank-correlation diagnostic for auditor scorer audit | None — no existing scorer-vs-scorer correlation site | **New, inline in `train_picker.py`.** Use `scipy.stats.spearmanr` (already pulled in transitively by `scikit-learn`; explicit import added). One call per validation epoch when the auditor checkpoint is set. |
 | Distributional summaries (color count, CMC histogram, creature count, type balance) on decks | None exactly; `evaluate_scorer` has a `format_decks_for_display` text formatter | **New, inline in `train_picker.py`.** Compute from the same `pool_embeddings` block that produced the validation decks — color count uses the `COLOR_FLAGS` slot, creature count uses a per-card type flag (TODO: confirm the type slot is in the deterministic feature block — see "Open question" below). |
 
 **Outcome**: 11 prior-art reuses, 3 new inline helpers (sampler, rank-correlation
@@ -72,7 +72,7 @@ Specific mirrored conventions:
 
 | Convention | Scorer site | Picker plan |
 |---|---|---|
-| Folder layout `domain/<model>_model.py`, `application/train_<model>.py` + `<verb>_<model>s.py`, `infrastructure/<model>_store.py` | `scorer_model.py`, `train_scorer.py`, `evaluate_scorer.py`/`build_decks.py`, `scorer_store.py` | `picker_model.py`, `train_picker.py`, `pick_decks.py`, `picker_store.py` |
+| Folder layout `domain/<model>_model.py`, `application/train_<model>.py` + `<verb>_<model>s.py`, `infrastructure/<model>_store.py` | `scorer_model.py`, `train_scorer.py`, `evaluate_scorer.py`/`build_decks.py`, `scorer_store.py` | `deck_picker.py`, `train_picker.py`, `pick_decks.py`, `picker_store.py` |
 | Dataclass-backed CLI config | `TrainScorerConfig` (`train_scorer.py:40`) | `TrainPickerConfig` + `PickDecksConfig` |
 | Hardcoded `random_seed = 42` | `TrainScorerConfig.random_seed = 42` (`train_scorer.py:61`); spec 017 §FR-018 mandates the same for the picker (no CLI flag, hardcoded) | Inline constant in `train_picker.py`. |
 | Best-checkpoint dual-file persistence (`best_*.pt` + `latest.pt`) | `TrainScorerConfig.best_checkpoint_name()` / `latest_checkpoint_name()` (`train_scorer.py:77`) | Mirror: `latest.pt` overwritten each epoch; `best_{timestamp}.pt` overwritten on new val-reward best. Run-stamped best name (vs. the scorer's arch-stamped name) so runs don't clobber each other. No per-epoch snapshot files. (Spec 017 §FR-037.) |
@@ -128,8 +128,8 @@ have to make blind.
 
 ### D1: Picker model layout
 
-**Decision**: One `PickerModel(nn.Module)` class in
-`src/sealed/domain/picker_model.py` containing:
+**Decision**: One `DeckPicker(nn.Module)` class in
+`src/sealed/domain/deck_picker.py` containing:
 
 - Optional `Linear(embedding_dim, d_model)` input projection (inserted only
   when `d_model != embedding_dim`, per FR-002).
@@ -138,7 +138,7 @@ have to make blind.
 - A `nn.Linear(d_model, 1)` per-card head applied to each token output.
 - A `nn.Linear(d_model, 1)` auxiliary head applied to the masked mean-pool
   of the token outputs (FR-005; § 1.2).
-- A `PickerConfig` dataclass at the top of the same file (mirrors
+- A `DeckPickerConfig` dataclass at the top of the same file (mirrors
   `ScorerConfig`).
 - A `forward(pool_cards, pool_mask) -> (logits, aux_pred)` returning the
   N-logit tensor and the per-pool aux scalar in one pass. (No "training vs.
@@ -225,7 +225,7 @@ optimization. Spec § 3.1 "Pool source" makes the in-memory choice fine.
 - Aux loss: `MSE(aux_pred, rewards.mean(dim=1).detach())` → scalar.
 
 **Rationale**: Standard policy-gradient batching. `B*S` is the natural
-"deck-batch" dimension for the frozen scorer forward — matches `_score_batch`
+"deck-batch" dimension for the training scorer forward — matches `_score_batch`
 in `deck_search.py` which the picker reuses through `forward_prenormalized`.
 
 ### D5: Frozen-scorer integration
@@ -306,7 +306,7 @@ structured line:
 e.g.:
 
 ```
-epoch 12  val_reward=4.213  audit_corr=0.81  | colors_mean=2.3 creatures_mean=14.8 type_creature_share=0.64  cmc_hist=[5.1, 6.7, 5.3, 3.9, 2.0]
+epoch 12  val_reward=4.213  auditor_corr=0.81  | colors_mean=2.3 creatures_mean=14.8 type_creature_share=0.64  cmc_hist=[5.1, 6.7, 5.3, 3.9, 2.0]
 ```
 
 **Rationale**: Five bins keep the line readable per Q4 of the clarify session.
@@ -343,7 +343,7 @@ Both files carry the same payload (FR-038):
 
 - `model_state_dict` — picker weights only.
 - `optimizer_state_dict` — AdamW state.
-- `config` — `PickerConfig` (architecture; includes input width).
+- `config` — `DeckPickerConfig` (architecture; includes input width).
 - `epoch` — current epoch counter.
 - `best_val_reward` — float; the best validation reward seen so far.
 - `train_config` — JSON-friendly dict of `TrainPickerConfig` for resume

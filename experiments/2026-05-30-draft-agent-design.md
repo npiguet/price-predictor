@@ -85,7 +85,7 @@ hard task gets a supervised warm-start so the RL stage has somewhere to stand.
 
 ### The picker cold-start counterexample, addressed
 
-A reasonable challenge: the one-shot picker (spec 017) was feared to suffer a
+A reasonable challenge: the deck picker (spec 017) was feared to suffer a
 similar cold-start under REINFORCE from random init, and it worked fine. Why
 expect the draft agent to be different?
 

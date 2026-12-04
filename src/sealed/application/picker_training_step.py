@@ -1,5 +1,5 @@
 """The ``train-picker`` gradient step: sample decks from the picker, score
-them with the frozen scorer, and step the picker on the loss.
+them with the training scorer, and step the picker on the loss.
 """
 
 from __future__ import annotations
@@ -53,7 +53,7 @@ def _train_one_step(
     run: TrainingRun, group: list[PreparedPool], entropy_coef: float,
 ) -> tuple[float, float, float, float]:
     """One gradient step over a batch of pools. Returns the detached
-    (policy_loss, entropy_loss, aux_loss, kl) for logging."""
+    (picker_loss, entropy_loss, aux_loss, kl) for logging."""
     config, device = run.config, run.device
     picker, scorer, optimizer = run.models.picker, run.models.scorer, run.models.optimizer
     cards, mask, land = _collate(group)
@@ -70,12 +70,12 @@ def _train_one_step(
     decks = SampledDecks(pick_indices, picked_mask, config.n_samples)
 
     norm_pool = scorer.normalize_features(pool_cards)
-    rewards = _score_sampled(scorer, norm_pool, decks, device)  # (B, S)
+    picker_rewards = _score_sampled(scorer, norm_pool, decks, device)  # (B, S)
     log_prob = _sampled_log_prob(logits, pool_mask, decks, config.temperature)
 
     entropy = policy_entropy(logits, pool_mask)
     losses = _compute_losses(
-        LossInputs(rewards, log_prob, entropy, aux_pred), _loss_spec(run, entropy_coef),
+        LossInputs(picker_rewards, log_prob, entropy, aux_pred), _loss_spec(run, entropy_coef),
     )
     total, kl_value = _add_kl(run, losses.total, logits, (pool_cards, pool_mask))
 
@@ -85,7 +85,7 @@ def _train_one_step(
     optimizer.step()
 
     return (
-        float(losses.policy_loss.detach()),
+        float(losses.picker_loss.detach()),
         float(losses.entropy_loss.detach()),
         float(losses.aux_loss.detach()), kl_value,
     )
