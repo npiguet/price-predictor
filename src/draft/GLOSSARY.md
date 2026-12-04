@@ -7,7 +7,7 @@ Trains agents that draft, on drafts the Forge AI and earlier agents took part in
 ### Drafts
 
 **Drafter**:
-An agent taking part in a draft. Two drafters are two even when they are independent instances of the same agent.
+An agent taking part in a draft. Two instances of the same agent count as two drafters.
 _Avoid_: seat (that is where a drafter sits), player (that is who plays a game)
 
 **Pod**:
