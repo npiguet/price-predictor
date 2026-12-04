@@ -181,8 +181,7 @@ class Card:
     def cost_text(self) -> str | None:
         """The front face's ``mana cost:`` value as written (``{2}{W/U}``),
         None when missing or empty."""
-        front = self.text.text.split("\nALTERNATE\n", 1)[0]
-        return ConvertedCardText(front).mana_cost_line()
+        return self.text.mana_cost_line()
 
     @cached_property
     def mana_cost(self) -> ManaCost | None:

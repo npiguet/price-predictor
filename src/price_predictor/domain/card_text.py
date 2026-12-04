@@ -28,6 +28,9 @@ _NAME_LINE_PREFIX = "name:"
 _MANA_COST_LINE_PREFIX = "mana cost:"
 _ACTIVATED_LINE_PREFIX = "activated"
 
+# The line between two faces of a multi-face converted card.
+FACE_SEPARATOR = "ALTERNATE"
+
 
 @dataclass(frozen=True)
 class ConvertedCardText:
@@ -50,8 +53,12 @@ class ConvertedCardText:
         )
 
     def mana_cost_line(self) -> str | None:
-        """Return the raw ``mana cost:`` value, or None when missing/empty."""
+        """Return the front face's raw ``mana cost:`` value, or None when it
+        has none or an empty one: a land whose second face is a spell (Ishgard,
+        the Holy See) has no mana cost."""
         for line in self.text.splitlines():
+            if line.strip() == FACE_SEPARATOR:
+                return None
             if line.strip().lower().startswith(_MANA_COST_LINE_PREFIX):
                 return line.split(":", 1)[1].strip() or None
         return None

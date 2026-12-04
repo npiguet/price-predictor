@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from price_predictor.domain.card_taxonomy import KNOWN_CARD_TYPES, KNOWN_SUPERTYPES
-from price_predictor.domain.card_text import ConvertedCardText
+from price_predictor.domain.card_text import FACE_SEPARATOR, ConvertedCardText
 from price_predictor.domain.entities import Card
 from price_predictor.domain.value_objects import WUBRG, ManaCost, mana_cost_symbols
 
@@ -40,9 +40,6 @@ _COLOR_LETTER_BY_NAME: dict[str, str] = dict(
     zip(("white", "blue", "black", "red", "green"), WUBRG)
 )
 _COLORLESS = "colorless"
-
-# The line between two faces of a multi-face converted card.
-_FACE_SEPARATOR = "ALTERNATE"
 
 
 
@@ -101,7 +98,7 @@ def parse_converted_text(converted: ConvertedCardText) -> Card:
         line = line.strip()
         if not line:
             continue
-        if line == _FACE_SEPARATOR:
+        if line == FACE_SEPARATOR:
             in_front_face = False
             continue
 
