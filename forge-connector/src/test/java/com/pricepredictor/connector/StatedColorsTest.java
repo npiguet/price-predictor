@@ -89,6 +89,21 @@ class StatedColorsTest {
     }
 
     @Test
+    void aSelfColorStaticInEveryZoneOverridesTheCost() {
+        // Fallaji Wayfarer: {2}{G}, "CARDNAME is all colors." (EffectZone$ All |
+        // Affected$ Card.Self | CharacteristicDefining$ False | SetColor$ All).
+        MultiCard wayfarer = cards.convertFromFile("f/fallaji_wayfarer.txt");
+        assertEquals("white blue black red green", wayfarer.faces().get(0).colors());
+        assertEquals("colors: white blue black red green", headerOf(wayfarer).get(2));
+    }
+
+    @Test
+    void aConditionalSelfColorStaticStatesNoColor() {
+        // Possessed Aven: {2}{U}{U}, black only with threshold (Condition$ Threshold).
+        assertNull(cards.face("p/possessed_aven.txt").colors());
+    }
+
+    @Test
     void aBackFaceWithNoCostTakesItsCharacteristicDefiningColors() {
         MultiCard alara = cards.convertFromFile("i/invasion_of_alara_awaken_the_maelstrom.txt");
         assertNull(alara.faces().get(0).colors());
