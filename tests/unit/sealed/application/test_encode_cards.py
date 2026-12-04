@@ -316,3 +316,49 @@ class TestEncodeCardsScorerCheckpointHappyPath:
             arr = f["embedding"]
         # Shape = 2 * d_model + FEATURE_COUNT (32) = 64
         assert arr.shape == (2 * encoder_cfg.d_model + 32,)
+
+    def test_reads_a_sealed_encoder_from_a_phase_b_scorer(self, tmp_path):
+        """A Phase B scorer that fine-tuned the sealed encoder carries the
+        sealed encoder's config and weights: encode-cards rebuilds that
+        encoder, not a price encoder."""
+        from argparse import Namespace
+        from dataclasses import asdict
+
+        import torch
+
+        from price_predictor.infrastructure.tokenizer_store import save_vocabulary
+        from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
+        from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
+        from sealed.infrastructure.cli_encode_cards import run_encode_cards
+        from sealed.infrastructure.scorer_store import ScorerStore
+
+        encoder_cfg = SealedEncoderConfig(
+            vocab_size=32, d_model=16, n_layers=1, n_heads=2, ff_dim=32,
+            max_seq_len=8, n_pool_queries=2, dropout=0.0,
+        )
+        encoder = SealedEncoderModel(encoder_cfg)
+        scorer_cfg = ScorerConfig()
+        scorer = DeckScorer(scorer_cfg)
+        ckpt = tmp_path / "phase_b.pt"
+        ScorerStore().save_checkpoint(
+            scorer, torch.optim.AdamW(scorer.parameters(), lr=1e-3),
+            epoch=0, best_scorer_accuracy=0.5, config=scorer_cfg, path=ckpt,
+            encoder_state_dict=encoder.state_dict(),
+            encoder_config=asdict(encoder_cfg),
+            train_config={},
+        )
+        vocab_path = tmp_path / "vocab.txt"
+        save_vocabulary({"[PAD]": 0, "[UNK]": 1, "type": 2, "creature": 3}, vocab_path)
+        letter = tmp_path / "cards" / "n"
+        letter.mkdir(parents=True)
+        (letter / "card.txt").write_text("name: card\ntype: creature\n", encoding="utf-8")
+
+        rc = run_encode_cards(Namespace(
+            encoder_checkpoint=None, scorer_checkpoint=str(ckpt),
+            vocab_path=str(vocab_path), cards_path=str(tmp_path / "cards"),
+            card_embeddings_path=None, clean=True,
+        ))
+
+        assert rc == 0
+        with np.load(letter / "card.npz") as f:
+            assert f["embedding"].shape == (encoder_cfg.pooled_dim + 32,)

@@ -81,13 +81,11 @@ def _load_encoder_for_encode_cards(encoder_path: Path):
 
 
 def _model_from_scorer(scorer_path: Path):
-    """The encoder a Phase B scorer checkpoint carries, as ``(model, config)``;
-    exit 2 when the checkpoint is missing, lacks an entry or is Phase A."""
-    from price_predictor.domain.entities import TransformerConfig
+    """The encoder a Phase B scorer checkpoint carries, sealed or price
+    encoder, as ``(model, config)``; exit 2 when the checkpoint is missing,
+    lacks an entry or is Phase A."""
     from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
-    from price_predictor.infrastructure.transformer_model import (
-        CardPriceTransformerModel,
-    )
+    from sealed.application.scorer_encoder_loading import _build_encoder_from_config
     from sealed.infrastructure.scorer_store import ScorerStore
 
     if not scorer_path.exists():
@@ -98,7 +96,7 @@ def _model_from_scorer(scorer_path: Path):
     except MissingCheckpointEntry as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
-    if loaded.encoder_state_dict is None:
+    if loaded.encoder_state_dict is None or loaded.encoder_config is None:
         print(
             f"Error: {scorer_path} is a Phase A scorer checkpoint and "
             "contains no encoder weights. Use --encoder-checkpoint for "
@@ -106,10 +104,10 @@ def _model_from_scorer(scorer_path: Path):
             file=sys.stderr,
         )
         return 2
-    cfg = TransformerConfig(**loaded.encoder_config)
-    model = CardPriceTransformerModel(cfg)
-    model.load_state_dict(loaded.encoder_state_dict)
-    return model, cfg
+    model, _max_seq_len = _build_encoder_from_config(
+        loaded.encoder_config, loaded.encoder_state_dict,
+    )
+    return model, model.config
 
 
 def _model_from_encoder(encoder_path: Path):
