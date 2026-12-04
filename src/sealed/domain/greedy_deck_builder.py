@@ -254,8 +254,8 @@ class GreedyDeckBuilder:
 
         Each iteration concatenates the candidate batches of all still-active
         restarts into a single ``(sum_B, max_len)`` tensor scored in one
-        forward pass. With the default ``--restarts 4``, this collapses four
-        sequential 200-iteration searches into one 200-iteration search whose
+        forward pass. With ``--restarts 4``, this collapses four sequential
+        200-iteration searches into one 200-iteration search whose
         per-iteration batch is up to 4× larger, amortizing GPU launch
         overhead and giving the scorer a much higher arithmetic intensity.
         """
