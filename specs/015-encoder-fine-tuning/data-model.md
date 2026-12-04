@@ -32,7 +32,7 @@ ships.
 | `lr` | `float` | `1e-3` → `1e-5` | (existing, default updated per `specs/2026-04-27-encoder-fine-tuning.md` original brief) | Scorer learning rate. |
 | `embedding_lr` | `float` | `1e-5` → `0` | (existing, **semantics + default change**, FR-001) | `0` = Phase A (encoder out of training graph). Non-zero = Phase B (encoder in training graph). |
 | `n_layers`, `n_heads`, `n_seeds`, `d_ff`, `mlp_hidden`, `dropout` | (existing) | unchanged defaults | (existing) | Architecture flags. **Forbidden when `scorer_checkpoint` is supplied** (FR-003a) — architecture is inherited from the loaded checkpoint's stored config. |
-| `patience` | `int` | `5` | **NEW** (FR-011) | Stop after this many consecutive epochs without a new peak `val_acc`. |
+| `patience` | `int` | `5` | **NEW** (FR-011) | Stop after this many consecutive epochs without a new peak `scorer_accuracy`. |
 | `val_fraction` | `float` | `0.2` | (existing) | Unchanged. |
 | `random_seed` | `int` | `42` | (existing) | Drives the deterministic train/val split (FR-011a). |
 | `unfreeze_embeddings` | — | — | **REMOVED** (FR-002) | Subsumed by `embedding_lr`. |
@@ -84,7 +84,7 @@ Location: `src/sealed/application/train_scorer.py:71`
 |---|---|---|
 | `train_losses` | `list[float]` | Existing; appended each epoch. |
 | `val_losses` | `list[float]` | Existing; appended each end-of-epoch validation. |
-| `val_accuracies` | `list[float]` | Existing; drives `--patience` early stopping. |
+| `scorer_accuracies` | `list[float]` | Existing; drives `--patience` early stopping. |
 | `embedding_drifts` | `list[float]` | Existing field, **re-purposed** (FR-012). One drift value per Phase B epoch (mean L2 distance of post-encoder vectors on the reference batch from their step-0 values). Empty in Phase A. |
 
 ### `EpochStats` (extended)
@@ -105,7 +105,7 @@ Location: `src/sealed/application/train_scorer.py:96`
 |---|---|---|
 | `model` | `DeckScorer` | Existing; constructed from the resumed/bootstrap checkpoint's `ScorerConfig`. |
 | `start_epoch` | `int` | Existing. |
-| `best_val_accuracy` | `float` | Existing. |
+| `best_scorer_accuracy` | `float` | Existing. |
 | `optimizer_state` | `dict \| None` | Existing. **Cleared** when the bootstrap path (`scorer_checkpoint`) is used (FR-003a). |
 | `encoder_state_dict` | `dict \| None` | **NEW**. Populated when (a) `--resume <phaseB>.pt` (loaded from the resumed checkpoint), or (b) `--scorer-checkpoint <phaseA>.pt` with `embedding_lr > 0` (loaded from the price-predictor `--encoder-checkpoint` file). `None` in Phase A. |
 | `phase` | `Literal["A", "B"]` | **NEW**. Determined by presence of `encoder_state_dict` in the *resumed* checkpoint, used solely for the FR-004 phase-lock check against `config.phase`. |
@@ -120,7 +120,7 @@ Location: `src/sealed/application/train_scorer.py:111`
 | `optimizer` | `torch.optim.AdamW` | Existing field; **class change** (FR-005a). |
 | `embedding_table` | `EmbeddingTable` | Existing. **Role change**: in Phase B its rows are overwritten each batch from encoder output (Decision §8). |
 | `train_loader`, `val_loader` | `DataLoader` | Existing. |
-| `latest_path`, `best_path`, `start_epoch`, `best_val_accuracy`, `device` | (existing) | Unchanged. |
+| `latest_path`, `best_path`, `start_epoch`, `best_scorer_accuracy`, `device` | (existing) | Unchanged. |
 | `encoder` | `CardPriceTransformerModel \| None` | **NEW**. The trainable encoder, `.to(device)`. `None` in Phase A. |
 | `tokenizer` | `MtgTokenizer \| None` | **NEW**. Loaded from `vocab.txt`. `None` in Phase A. |
 | `card_token_cache` | `dict[int, tuple[Tensor, Tensor]] \| None` | **NEW**. Maps embedding-table row → (input_ids, attention_mask). Built lazily as new cards appear in batches; persists for the run's lifetime (read-only after first encounter). `None` in Phase A. |
@@ -157,7 +157,7 @@ Location: `src/sealed/infrastructure/scorer_store.py:19`
 | `model_state_dict` | `dict[str, Any]` | Existing. |
 | `optimizer_state_dict` | `dict[str, Any]` | Existing. |
 | `epoch` | `int` | Existing. |
-| `best_val_accuracy` | `float` | Existing. |
+| `best_scorer_accuracy` | `float` | Existing. |
 | `config` | `ScorerConfig` | Existing — architecture only. |
 | `encoder_state_dict` | `dict[str, Any] \| None` | **NEW** (FR-009). `None` for Phase A checkpoints; populated for Phase B. Used by Phase B `--resume`, by Phase A → Phase B bootstrap (when *not* present, telling caller to load encoder from `--encoder-checkpoint` instead), and by `encode-cards --scorer-checkpoint`. |
 | `encoder_config` | `dict[str, Any] \| None` | **NEW** (FR-009). `asdict(TransformerConfig)` for the encoder that produced `encoder_state_dict`. `None` for Phase A checkpoints; populated for Phase B. Required so `train-scorer --resume <phaseB>` can construct a `CardPriceTransformerModel` whose architecture matches the saved weights without depending on the price-predictor `latest.pt` being stable across the run. |
@@ -201,7 +201,7 @@ helper. Keys:
 | `optimizer_state_dict` | ✓ | ✓ | AdamW (FR-005a). Phase A: single group; Phase B: two groups. |
 | `encoder_state_dict` | — | ✓ | Trainable encoder (`CardPriceTransformerModel`). FR-009. |
 | `epoch` | ✓ | ✓ | Last completed epoch. |
-| `best_val_accuracy` | ✓ | ✓ | Peak val accuracy seen so far (used for `--patience`). |
+| `best_scorer_accuracy` | ✓ | ✓ | Peak scorer accuracy seen so far (used for `--patience`). |
 | `config` | ✓ | ✓ | `asdict(ScorerConfig)` — architecture. |
 | `train_config` | ✓ | ✓ | All training flags (FR-009). New for any checkpoint produced after this feature ships. |
 
@@ -237,7 +237,7 @@ train-scorer --scorer-checkpoint best_phaseA.pt
         │              .load_state_dict(latest.pt state_dict)
         │  - optimizer ← AdamW([scorer @ lr=1e-5, encoder @ lr=1e-7])
         │  - epoch counter ← 0
-        │  - best_val_accuracy ← -1.0   (NOT inherited from Phase A — FR-003a)
+        │  - best_scorer_accuracy ← -1.0   (NOT inherited from Phase A — FR-003a)
         │  - reference_batch ← None     (captured at step 0)
         ▼
 training loop ...
@@ -259,7 +259,7 @@ train-scorer --resume mid_phaseB.pt --embedding-lr 1e-7
         │              .load_state_dict(mid_phaseB.encoder_state_dict)
         │  - optimizer ← AdamW(...) ; load_state_dict(mid_phaseB.optimizer_state_dict)
         │  - epoch counter ← mid_phaseB.epoch + 1
-        │  - best_val_accuracy ← mid_phaseB.best_val_accuracy
+        │  - best_scorer_accuracy ← mid_phaseB.best_scorer_accuracy
         ▼
 training loop continues ...
 ```

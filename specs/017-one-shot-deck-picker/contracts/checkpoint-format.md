@@ -4,15 +4,15 @@
 
 The picker persists training-run state as PyTorch `.pt` files in
 `models/sealed/picker/`. Schema mirrors `LoadedScorerCheckpoint`
-(`src/sealed/infrastructure/scorer_store.py:20`) with the metric renamed
-to reflect val-reward semantics.
+(`src/sealed/infrastructure/scorer_store.py:20`), with the best validation
+reward, `best_validation_reward`, as its metric.
 
 ## File layout
 
 ```
 models/sealed/picker/
 ├── latest.pt                 # overwritten each epoch (resume point)
-└── best_{timestamp}.pt       # one per run; overwritten when a new val-reward best is reached
+└── best_{timestamp}.pt       # one per run; overwritten when a new validation-reward best is reached
 ```
 
 `{timestamp}` is fixed at training-run start, so each run produces exactly
@@ -37,7 +37,7 @@ Any]` payload, as produced by `PickerStore.save_checkpoint`:
 | `model_state_dict` | `dict[str, Tensor]` | Yes | Picker weights only. Includes the input projection (when present), the SAB stack, the per-card head, and the aux head. No scorer / encoder / auditor weights are embedded (FR-038). |
 | `optimizer_state_dict` | `dict[str, Any]` | Yes | AdamW state — momentum / variance buffers and per-group hyperparameter snapshot. Restored by `--resume`; discarded by `--picker-checkpoint` (FR-022, FR-023). |
 | `epoch` | int | Yes | Number of completed epochs at save time (0-indexed). The next epoch a resumed run would start is `epoch + 1`. |
-| `best_val_reward` | float | Yes | The highest mean validation reward observed in this run, including the current epoch if it set a new best. `-inf` (or a very negative sentinel) on a fresh run's epoch 0 if the metric has not yet been computed; in normal saves this is always a real value. |
+| `best_validation_reward` | float | Yes | The highest mean validation reward observed in this run, including the current epoch if it set a new best. `-inf` (or a very negative sentinel) on a fresh run's epoch 0 if the metric has not yet been computed; in normal saves this is always a real value. |
 | `config` | dict (serialized `DeckPickerConfig`) | Yes | Architecture record: `embedding_dim`, `d_model`, `n_layers`, `n_heads`, `d_ff`, `dropout`. Used by `load_checkpoint` to reconstruct the model. Architecture is the source-of-truth for resume / bootstrap (FR-022, FR-023). |
 | `train_config` | dict | Yes | JSON-friendly serialization of `TrainPickerConfig` (all fields, with `Path` values stringified). Used by resume precedence — when a resumed run omits a resumable flag, the value falls back to this dict before falling back to the dataclass default. Mirrors the scorer's `train_config` payload field (`scorer_store.py:36`). |
 

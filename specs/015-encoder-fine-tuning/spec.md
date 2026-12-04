@@ -10,25 +10,25 @@
 ### Session 2026-04-29
 
 - Q: When resuming a Phase A checkpoint into a Phase B run (or vice versa), what should happen to the saved optimizer state given the parameter-group mismatch? → A: Reject the invocation. `--resume` is phase-locked — the resumed checkpoint's phase must match the current run's phase, with no override flag.
-- Q: How should a fresh Phase B run obtain its starting scorer weights now that `--resume` is phase-locked? → A: Add a new `--scorer-checkpoint <ckpt>` flag to `train-scorer` that loads scorer weights only (no optimizer state, epoch counter, or `best_val_accuracy`). Phase B kickoff is `train-scorer --scorer-checkpoint <phaseA>.pt --encoder-checkpoint <pp>.pt --embedding-lr 1e-7`. Mutually exclusive with `--resume`.
+- Q: How should a fresh Phase B run obtain its starting scorer weights now that `--resume` is phase-locked? → A: Add a new `--scorer-checkpoint <ckpt>` flag to `train-scorer` that loads scorer weights only (no optimizer state, epoch counter, or `best_scorer_accuracy`). Phase B kickoff is `train-scorer --scorer-checkpoint <phaseA>.pt --encoder-checkpoint <pp>.pt --embedding-lr 1e-7`. Mutually exclusive with `--resume`.
 - Q: How is the `embedding_drift` reference batch constructed? → A: All unique cards in the very first Phase B training batch, captured during that step's forward pass before the optimizer step. No separate sampling code; the captured vectors become the step-0 baseline reused for the rest of the run.
 - Q: What should `encode-cards --scorer-checkpoint <ckpt>` do when the supplied checkpoint contains no `encoder.state_dict` (i.e. it is a Phase A checkpoint)? → A: Reject the invocation with a clear error message that points the user at `--encoder-checkpoint` for non-Phase-B sources. No silent fallback or no-op.
-- Q: What is the validation cadence, and therefore the granularity of `--patience` early stopping? → A: Once per epoch (end of epoch). `val_acc`, `embedding_drift`, and encoder gradient norm are all logged at end of every epoch; `--patience` counts epochs without a new peak `val_acc`.
+- Q: What is the validation cadence, and therefore the granularity of `--patience` early stopping? → A: Once per epoch (end of epoch). `scorer_accuracy`, `embedding_drift`, and encoder gradient norm are all logged at end of every epoch; `--patience` counts epochs without a new peak `scorer_accuracy`.
 - Q: How should `encode-cards --scorer-checkpoint` behave when `--clean` is not passed and some `.npz` files already exist (mixed-cache risk)? → A: Leave the existing idempotent behavior unchanged — skip files that already exist. The user is expected to operate against either a fully-populated or fully-empty cache; partial caches don't occur in practice and are not worth a guard.
 - Q: How should `train-scorer --resume <oldPhaseA>.pt` behave when the resumed checkpoint carries Adam optimizer state (pre-AdamW switch in FR-005a)? → A: Don't address it. Phase A will be retrained from scratch after this feature ships; no pre-feature Phase A checkpoints need to remain resumable.
-- Q: Should Phase A and Phase B share the same train/val split so `val_acc` is directly comparable across phases? → A: Yes. Both phases derive their train/val split deterministically from the corpus (fixed seed), so any two `train-scorer` invocations on the same `match-outcomes.txt` produce the same split.
+- Q: Should Phase A and Phase B share the same train/val split so `scorer_accuracy` is directly comparable across phases? → A: Yes. Both phases derive their train/val split deterministically from the corpus (fixed seed), so any two `train-scorer` invocations on the same `match-outcomes.txt` produce the same split.
 - Q: Is the "encoder gradient norm" logged in FR-012 a single combined norm or split per sub-component? → A: Single combined L2 norm across the whole encoder parameter group (token embedding table + SAB layers + output projection).
 - Q: Which CLI flags belong in the checkpoint's `config` dict (FR-009/FR-010)? → A: All `train-scorer` CLI flags that affect training — architecture, optimizer, data, and schedule — so the checkpoint is self-describing for reproducibility. The override-on-resume rule lets the user change runtime knobs between resumes.
 - Q: When `--scorer-checkpoint <phaseA>.pt` bootstraps a fresh Phase B run, how should scorer architecture flags (`--n-layers`, `--n-heads`, `--n-seeds`, `--d-ff`, `--mlp-hidden`) be resolved against the checkpoint's stored `config`? → A: Inherit architecture from the checkpoint's `config` dict; reject any CLI architecture flag as a conflict with a clear error.
 - Q: Should `train-scorer --embedding-lr <nonzero>` be allowed when neither `--scorer-checkpoint` nor `--resume` is supplied (i.e. Phase B from a randomly-initialized scorer)? → A: Reject the invocation with a clear error; Phase B always requires either `--scorer-checkpoint` (fresh bootstrap from Phase A) or `--resume` (continuing an existing Phase B run).
 - Q: Does the `encode-cards` mutual-exclusivity rule between `--encoder-checkpoint` and `--scorer-checkpoint` trigger on the default `--encoder-checkpoint` value, or only when the user explicitly passes both? → A: Only an explicitly passed `--encoder-checkpoint` conflicts with `--scorer-checkpoint`; the default value applied when the user did not pass the flag does not trigger the error (mirrors the FR-004 carve-out on `train-scorer`).
-- Q: Should Phase A also adopt max-norm 1.0 gradient clipping after this feature ships, or should Phase A's existing clipping behavior be left unchanged? → A: Phase A also uses max-norm 1.0 clipping (single parameter group), so both phases share the same clipping policy and Phase A vs Phase B `val_acc` remains an apples-to-apples comparison.
+- Q: Should Phase A also adopt max-norm 1.0 gradient clipping after this feature ships, or should Phase A's existing clipping behavior be left unchanged? → A: Phase A also uses max-norm 1.0 clipping (single parameter group), so both phases share the same clipping policy and Phase A vs Phase B `scorer_accuracy` remains an apples-to-apples comparison.
 
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Train Phase B with encoder fine-tuning (Priority: P1)
 
-After Phase A scorer training plateaus on validation accuracy, the user starts a
+After Phase A scorer training plateaus on scorer accuracy, the user starts a
 second `train-scorer` invocation that bootstraps scorer weights from the Phase A
 checkpoint via `--scorer-checkpoint` and fine-tunes the price-predictor encoder
 jointly with the scorer. The encoder shifts from "what predicts a card's market
@@ -112,9 +112,9 @@ appeared in the match-outcomes corpus.
 
 The user runs `evaluate-scorer` twice — once with the Phase A `best_*.pt` and
 once with the Phase B `best_*.pt` (with refreshed `.npz` files) — and compares
-match-win rate against `forge-best`. Validation accuracy alone is not
+match-win rate against `forge-best`. Scorer accuracy alone is not
 authoritative because experiments under `experiments/2026-04-26-gen2-initial-training.md`
-show several scorer-side interventions hitting the same val_acc ceiling; the
+show several scorer-side interventions hitting the same scorer accuracy ceiling; the
 deployment metric is the gate for whether to keep the Phase B checkpoint.
 
 **Why this priority**: This is how the user decides whether Phase B was
@@ -148,9 +148,9 @@ and their step-0 values). Drift greater than 1.0 in the first three epochs
 signals that the encoder is moving too fast and the run is unlikely to
 produce a useful checkpoint.
 
-**Why this priority**: Distinct from val_acc, drift catches the
+**Why this priority**: Distinct from scorer accuracy, drift catches the
 catastrophic-forgetting failure mode where the encoder shifts so far that it
-loses its general card-text understanding before validation accuracy reflects
+loses its general card-text understanding before scorer accuracy reflects
 it. Without this signal, the user only finds out after eval-scorer.
 
 **Acceptance Scenarios**:
@@ -238,7 +238,7 @@ it. Without this signal, the user only finds out after eval-scorer.
   and is forbidden on a Phase B `--resume` (see FR-004).
 - **FR-003a**: `train-scorer` MUST accept a `--scorer-checkpoint <ckpt>`
   flag (no default) that loads scorer weights only from the given
-  checkpoint; any `optimizer.state_dict`, `epoch`, `best_val_accuracy`,
+  checkpoint; any `optimizer.state_dict`, `epoch`, `best_scorer_accuracy`,
   and `encoder.state_dict` present in the file MUST be ignored. This is
   the bootstrap mechanism for a fresh Phase B run from a Phase A
   checkpoint. The flag MUST be mutually exclusive with `--resume`;
@@ -294,10 +294,10 @@ it. Without this signal, the user only finds out after eval-scorer.
   Phase A there is a single parameter group (the scorer); in Phase B
   the clip is applied independently to the scorer group and the
   encoder group. Sharing the clipping policy across phases keeps
-  Phase A and Phase B `val_acc` directly comparable (per FR-011a).
+  Phase A and Phase B `scorer_accuracy` directly comparable (per FR-011a).
 - **FR-009**: Phase B checkpoints saved by `train-scorer` MUST contain
   `scorer.state_dict`, `encoder.state_dict`, `optimizer.state_dict`,
-  `epoch`, `best_val_accuracy`, and the `config` dict of CLI flag values
+  `epoch`, `best_scorer_accuracy`, and the `config` dict of CLI flag values
   used to produce the checkpoint. Phase A checkpoints MUST NOT contain
   `encoder.state_dict`. The `config` dict MUST include every
   `train-scorer` CLI flag that affects training — architecture flags
@@ -318,14 +318,14 @@ it. Without this signal, the user only finds out after eval-scorer.
   current run.
 - **FR-011**: Validation runs once per epoch at end of epoch. `--patience`
   MUST drive early stopping in both phases: training stops after this many
-  consecutive epochs without a new peak `val_acc`, and the best checkpoint
+  consecutive epochs without a new peak `scorer_accuracy`, and the best checkpoint
   to date is preserved as `best_*.pt`. Default value: 5.
 - **FR-011a**: The train/val split MUST be derived deterministically from
   the corpus (fixed seed, independent of invocation) so that any two
   `train-scorer` invocations on the same `match-outcomes.txt` produce the
-  same split. This makes Phase A and Phase B `val_acc` directly comparable
+  same split. This makes Phase A and Phase B `scorer_accuracy` directly comparable
   across the two checkpoints.
-- **FR-012**: At the end of every epoch, `train-scorer` MUST log `val_acc`,
+- **FR-012**: At the end of every epoch, `train-scorer` MUST log `scorer_accuracy`,
   `embedding_drift`, and the encoder gradient norm. `embedding_drift` is
   the mean L2 distance between current post-encoder card vectors on a
   fixed reference batch and their step-0 values, recorded in the
@@ -445,7 +445,7 @@ it. Without this signal, the user only finds out after eval-scorer.
 ## Out of Scope
 
 - **Label-noise reduction.** Phase B operates on per-card features, not
-  labels, so it cannot move a label-noise-bound `val_acc` ceiling.
+  labels, so it cannot move a label-noise-bound `scorer_accuracy` ceiling.
   Interventions on labels themselves — repeated matchups, longer formats,
   fixed-opponent training — are not part of this feature.
 - **Mid-training phase switching.** Phase A and Phase B are two separate

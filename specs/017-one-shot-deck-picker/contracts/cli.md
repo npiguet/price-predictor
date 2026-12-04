@@ -18,7 +18,7 @@ Train a deck picker from scratch using REINFORCE against a training scorer.
 | `--auditor-scorer-checkpoint` | path | _(none)_ | When set, enables the FR-030 auditor scorer audit: validation decks are also scored with this checkpoint and the rank correlation between training and auditor scores is logged each epoch. Must have the same `.npz` cache width as the training scorer (validated at startup). |
 | `--cards-path` | path | `output/cardsfolder/` | Directory of `.npz` card-embedding files. |
 | `--checkpoint-dir` | path | `models/sealed/picker/` | Output directory for `latest.pt` and `best_{timestamp}.pt`. |
-| `--resume` | path | _(none)_ | Continue a stopped run from this checkpoint. Loads picker weights, optimizer state, epoch counter, and `best_val_reward`. Inherits the run's recorded `--picker-checkpoint` and reloads it as the KL reference (FR-025). Architecture flags forbidden when set (FR-022). Mutually exclusive with `--picker-checkpoint` (FR-024). |
+| `--resume` | path | _(none)_ | Continue a stopped run from this checkpoint. Loads picker weights, optimizer state, epoch counter, and `best_validation_reward`. Inherits the run's recorded `--picker-checkpoint` and reloads it as the KL reference (FR-025). Architecture flags forbidden when set (FR-022). Mutually exclusive with `--picker-checkpoint` (FR-024). |
 | `--picker-checkpoint` | path | _(none)_ | Bootstrap a fresh run from this checkpoint's picker weights only; optimizer state, epoch counter, and validation metadata discarded. Also the KL penalty's reference picker; recorded in `train_config`. Architecture flags forbidden (FR-023). Required when `--kl-coef` is non-zero (FR-025). Mutually exclusive with `--resume`, which inherits the recorded one. |
 | `--d-model` | int | _(derived = `embedding_dim`)_ | Picker internal width. When unset, defaults to the cache embedding width and no input projection is inserted. When set to a value other than `embedding_dim`, a single `Linear(embedding_dim, d_model)` projection is inserted ahead of the first SAB (FR-002). Forbidden alongside `--resume` / `--picker-checkpoint`. |
 | `--n-layers` | int | `4` | Number of SAB layers (FR-021). Forbidden alongside `--resume` / `--picker-checkpoint`. |
@@ -33,7 +33,7 @@ Train a deck picker from scratch using REINFORCE against a training scorer.
 | `--n-samples` | int | `64` | Sampled decks per pool per step (FR-011). |
 | `--temperature` | float | `1.0` | Softmax temperature for sampling (FR-021, § 3.2). |
 | `--entropy-coef` | float | `0.01` | Initial entropy coefficient (FR-016, FR-021). |
-| `--entropy-decay-after` | int | `5` | Consecutive monotonically-improving val-reward epochs required before entropy starts decaying from its initial value (FR-016). |
+| `--entropy-decay-after` | int | `5` | Consecutive monotonically-improving validation-reward epochs required before entropy starts decaying from its initial value (FR-016). |
 | `--lr` | float | `3e-4` | AdamW learning rate (FR-017). |
 | `--max-grad-norm` | float | `1.0` | Per-parameter-group L2-norm cap (FR-017). |
 | `--epochs` | int | `100` | Maximum epochs. One epoch = one shuffled pass through the training portion of `--pools-path` (FR-018). |
@@ -57,11 +57,11 @@ On every epoch, exactly one progress line to stdout containing at minimum:
 
 - `epoch={int}` (0-indexed).
 - `picker_loss={float}`, `entropy_loss={float}`, `aux_loss={float}` — loss decomposition (FR-029).
-- `val_reward={float}` — mean reward on the validation slice (FR-019, FR-029).
+- `validation_reward={float}` — mean reward on the validation slice (FR-019, FR-029).
 - `auditor_corr={float}` — only when `--auditor-scorer-checkpoint` is set (FR-030).
 - Distributional summaries from FR-032: `colors_mean`, `creatures_mean`, `type_creature_share`, `cmc_hist` (5 bins).
 
-On run completion: one summary line listing the best epoch number, best val reward, and the path to `best_{timestamp}.pt`.
+On run completion: one summary line listing the best epoch number, best validation reward, and the path to `best_{timestamp}.pt`.
 
 ### Resume precedence
 

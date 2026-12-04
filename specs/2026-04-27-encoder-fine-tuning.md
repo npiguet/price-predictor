@@ -52,7 +52,7 @@ The encoder is run in **eval mode** during Phase B training so dropout
 does not add stochasticity. Cached `.npz` files were produced by
 `encode-cards` under `encoder.eval()`; running the encoder in train mode
 during Phase B would feed the scorer noisier vectors than it was Phase-A
-tuned to score, dragging early Phase B `val_acc` down regardless of any
+tuned to score, dragging early Phase B `scorer_accuracy` down regardless of any
 encoder weight movement. Eval mode no-ops dropout and BatchNorm; gradient
 flow is unaffected, so the encoder still trains.
 
@@ -69,7 +69,7 @@ group** (2 SAB layers + output projection + token embedding table) at
 |-------------------------|------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `--embedding-lr`        | `0`                                            | Learning rate for the encoder parameter group. `0` keeps the encoder out of the training graph (Phase A). Any non-zero value puts it in (Phase B).                                                                                       |
 | `--encoder-checkpoint`  | `models/price-predictor/transformer/latest.pt` | Source of encoder weights when starting a fresh Phase B run via `--scorer-checkpoint`. Forbidden if explicitly passed when resuming a Phase B checkpoint (which already carries encoder weights).                                        |
-| `--scorer-checkpoint`   | _(none)_                                       | Bootstrap scorer weights from a Phase A checkpoint to start a fresh Phase B run. Loads scorer weights only — `optimizer.state_dict`, `epoch`, `best_val_accuracy`, and `encoder.state_dict` are ignored.                                 |
+| `--scorer-checkpoint`   | _(none)_                                       | Bootstrap scorer weights from a Phase A checkpoint to start a fresh Phase B run. Loads scorer weights only — `optimizer.state_dict`, `epoch`, `best_scorer_accuracy`, and `encoder.state_dict` are ignored.                                 |
 | `--encoder-chunk-size`  | `128`                                          | Phase B only: chunk the encoder forward pass over each step's unique cards into pieces of this size, with gradient checkpointing per chunk so peak activation memory is bounded by one chunk. Lower it on tight GPUs; raise it on roomy ones. |
 | `--max-grad-norm`       | `100.0`                                        | Per-parameter-group L2 norm cap applied between backward and optimizer step. Default is loose so clipping acts as a NaN-spike guard, not an effective LR throttle. The per-epoch report prints both mean and max pre-clip norm per group; if max stays well under the cap, clipping is rare and the configured LRs take effect as expected. |
 
@@ -122,7 +122,7 @@ it for extra throughput when memory permits.
 |-------------------|---------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `--lr`            | `1e-5`  | Unchanged from Phase A.                                                                                                                                                                                            |
 | `--embedding-lr`  | `0`     | Non-zero activates Phase B. Recommended starting value: `1e-7` (see Rationale § Why the embedding LR has to be unusually low).                                                                                     |
-| `--patience`      | `5`     | Stop training after this many epochs without a new peak `val_acc`. Applies to both phases. The best checkpoint to date is always preserved as `best_*.pt`.                                                          |
+| `--patience`      | `5`     | Stop training after this many epochs without a new peak `scorer_accuracy`. Applies to both phases. The best checkpoint to date is always preserved as `best_*.pt`.                                                          |
 | `--max-grad-norm` | `100.0` | Per-parameter-group L2 norm cap. Loose enough to act as a NaN-spike guard rather than a throttle; the per-epoch report shows mean and max pre-clip norms so a too-low setting is visible.                          |
 
 ## 5. Checkpoint Format
@@ -135,7 +135,7 @@ file containing:
 | `scorer.state_dict` (SAB + PMA + MLP)                                           | ✓       | ✓       |
 | `encoder.state_dict` (token embedding table + 2 SAB layers + output projection) | —       | ✓       |
 | `optimizer.state_dict`                                                          | ✓       | ✓       |
-| `epoch`, `best_val_accuracy`, `config`                                          | ✓       | ✓       |
+| `epoch`, `best_scorer_accuracy`, `config`                                          | ✓       | ✓       |
 
 The presence of `encoder.state_dict` in the loaded checkpoint is the
 authoritative signal that it was produced by Phase B. `config` records the
@@ -185,7 +185,7 @@ python -m sealed train-scorer \
 
 Phase B writes its own `best_phaseB_*_emblr*.pt` and `latest_phaseB.pt`
 into the same `--checkpoint-dir` (§ 5); the Phase A files used to
-bootstrap the run are not modified. Same `val_acc`-based early stopping
+bootstrap the run are not modified. Same `scorer_accuracy`-based early stopping
 as Phase A; typical run length 5–15 epochs. To continue an interrupted
 Phase B run, re-invoke with
 `--resume models/sealed/scorer/best_phaseB_<...>.pt --embedding-lr 1e-7`
@@ -216,12 +216,12 @@ metric for whether Phase B helped.
 ## 7. Monitoring
 
 Validation runs **once per epoch at end of epoch**; `--patience` counts
-epochs without a new peak `val_acc`. The following metrics are logged at
+epochs without a new peak `scorer_accuracy`. The following metrics are logged at
 the same cadence:
 
 | Metric                                                                                                                                                                                                       | Action threshold                                                                                                |
 |--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
-| `val_acc`                                                                                                                                                                                                    | Drives `--patience`-based early stopping.                                                                       |
+| `scorer_accuracy`                                                                                                                                                                                                    | Drives `--patience`-based early stopping.                                                                       |
 | `embedding_drift` — mean L2 distance of post-encoder card vectors on a fixed reference batch from their step-0 values (reuses the `embedding_drifts` field on `TrainingMetrics`)                              | Drift > 1.0 within first 3 epochs → lower `--embedding-lr` and restart from Phase A checkpoint.                 |
 | Encoder gradient norm                                                                                                                                                                                        | Logged for diagnostic use.                                                                                      |
 
@@ -234,7 +234,7 @@ run.
 ## 8. Out of Scope
 
 - **Label-noise reduction.** Phase B operates on per-card features, not
-  labels, so it cannot move a label-noise-bound val_acc ceiling (see
+  labels, so it cannot move a label-noise-bound scorer accuracy ceiling (see
   Rationale § Expected impact). Interventions on labels themselves —
   repeated matchups, longer formats, fixed-opponent training — are out of
   scope.
@@ -330,13 +330,13 @@ Caching by unique card collapses the redundant calls.
 ## Expected impact
 
 `experiments/2026-04-26-gen2-initial-training.md` records four interventions that all
-converged to the same val_acc ceiling: depth sweep, dropout sweep, multi-view
+converged to the same scorer accuracy ceiling: depth sweep, dropout sweep, multi-view
 pooling, and hand-computed deck statistics. All four target the scorer's
 *aggregation* over per-card features without changing the per-card features
 themselves. Phase B is the first intervention that operates on the per-card
 features, so it can plausibly move the ceiling — unless the ceiling is set
 by label noise, in which case it can't. The deployment metric (head-to-head
-match-win rate vs forge-best) may move more than val_acc, since robust
+match-win rate vs forge-best) may move more than scorer accuracy, since robust
 per-card features matter more for ranking novel decks during search than
 they do for predicting in-distribution validation labels.
 
@@ -345,6 +345,6 @@ they do for predicting in-distribution validation labels.
 | Risk                                                                                                                             | Mitigation                                                                                                                                                                                        |
 |----------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | **Catastrophic forgetting** — encoder loses general card-text understanding while specializing for sealed quality                | Low `--embedding-lr` (Spec § 4); revert to Phase A checkpoint if Phase B regresses on the deployment metric.                                                                                      |
-| **Overfitting through the encoder** — encoder shifts to fit specific training decks rather than general sealed-relevant features | Short Phase B duration via `val_acc`-based early stopping (Spec § 4).                                                                                                                             |
+| **Overfitting through the encoder** — encoder shifts to fit specific training decks rather than general sealed-relevant features | Short Phase B duration via `scorer_accuracy`-based early stopping (Spec § 4).                                                                                                                             |
 | **Inference-time staleness** — downstream tools using stale `.npz` files silently produce wrong scores                           | Surface in `encode-cards` CLI help text. Future enhancement: embed a checkpoint-hash reference into `.npz` files so downstream tools can detect a mismatch.                                       |
 | **New cards after Phase B** — cards from sets released later still need embeddings                                               | Re-run `encode-cards --scorer-checkpoint` whenever new cards are added to `output/cardsfolder/`. The fine-tuned encoder generalizes to text it hasn't seen, but only when actually invoked on it. |

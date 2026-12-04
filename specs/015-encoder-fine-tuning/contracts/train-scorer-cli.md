@@ -42,9 +42,9 @@ The current run's phase is determined by `--embedding-lr`:
 | Flag | Default | Behavior |
 |---|---|---|
 | `--embedding-lr` | `0` | Encoder parameter group's learning rate. `0` = Phase A; non-zero = Phase B. (FR-001) |
-| `--scorer-checkpoint <path>` | (none) | Bootstrap scorer weights from a Phase A checkpoint to start a fresh Phase B run. Loads `model_state_dict` only; ignores `optimizer_state_dict`, `epoch`, `best_val_accuracy`, and (if present) `encoder_state_dict`. Inherits architecture from the loaded checkpoint's `config`. (FR-003a) |
+| `--scorer-checkpoint <path>` | (none) | Bootstrap scorer weights from a Phase A checkpoint to start a fresh Phase B run. Loads `model_state_dict` only; ignores `optimizer_state_dict`, `epoch`, `best_scorer_accuracy`, and (if present) `encoder_state_dict`. Inherits architecture from the loaded checkpoint's `config`. (FR-003a) |
 | `--encoder-checkpoint <path>` | `models/price-predictor/transformer/latest.pt` | Source of encoder weights when starting a fresh Phase B run via `--scorer-checkpoint`. Has no effect on Phase A runs (encoder not in graph). Forbidden if explicitly passed on a Phase B `--resume`. (FR-003) |
-| `--patience <int>` | `5` | Early-stop training after this many consecutive epochs without a new peak `val_acc`. (FR-011) |
+| `--patience <int>` | `5` | Early-stop training after this many consecutive epochs without a new peak `scorer_accuracy`. (FR-011) |
 | `--encoder-chunk-size <int>` | `128` | Phase B only: chunk the encoder forward pass over each step's unique cards into pieces of this size, with gradient checkpointing per chunk so peak activation memory is bounded by one chunk. |
 | `--max-grad-norm <float>` | `100.0` | Per-parameter-group L2 norm cap applied between backward and optimizer step. Loose by default so it acts as a NaN-spike guard rather than an effective LR throttle; the per-epoch report shows mean and max pre-clip norms so a too-low setting is visible. |
 
@@ -88,8 +88,8 @@ The subcommand writes:
 |---|---|---|
 | `<checkpoint-dir>/latest.pt` | overwritten each epoch | — |
 | `<checkpoint-dir>/latest_phaseB.pt` | — | overwritten each epoch |
-| `<checkpoint-dir>/best_l<n>_h<n>_s<n>_ff<d>_mlp<d>_lr<f>.pt` | overwritten when `val_acc` improves | — |
-| `<checkpoint-dir>/best_phaseB_l<n>_h<n>_s<n>_ff<d>_mlp<d>_lr<f>_emblr<f>.pt` | — | overwritten when `val_acc` improves |
+| `<checkpoint-dir>/best_l<n>_h<n>_s<n>_ff<d>_mlp<d>_lr<f>.pt` | overwritten when `scorer_accuracy` improves | — |
+| `<checkpoint-dir>/best_phaseB_l<n>_h<n>_s<n>_ff<d>_mlp<d>_lr<f>_emblr<f>.pt` | — | overwritten when `scorer_accuracy` improves |
 
 Phase B uses distinct filenames (the `phaseB` prefix on `best_*.pt` and the
 `_phaseB` suffix on `latest`) so the Phase A checkpoints used to bootstrap
@@ -97,7 +97,7 @@ the run survive intact in the same directory. A regression in Phase B can
 be reverted by simply switching back to the Phase A files (SC-003).
 
 Both files contain the keys defined in `data-model.md#phase-a-scorer-checkpoint`:
-`model_state_dict`, `optimizer_state_dict`, `epoch`, `best_val_accuracy`,
+`model_state_dict`, `optimizer_state_dict`, `epoch`, `best_scorer_accuracy`,
 `config` (architecture), `train_config` (full flag dict), and — Phase B
 only — `encoder_state_dict`.
 
@@ -105,7 +105,7 @@ only — `encoder_state_dict`.
 
 Each epoch boundary the subcommand prints:
 
-- `train_loss`, `train_acc`, `val_loss`, `val_acc`
+- `train_loss`, `train_acc`, `val_loss`, `scorer_accuracy`
 - `embedding_drift` — Phase B only (FR-012)
 - `grad_norms`: per parameter group, formatted as `<name>=mean(<f>)/max(<f>)` where the values are the **pre-clip** L2 norms aggregated across the epoch's batches. Mean tells you the typical step's gradient magnitude; max tells you whether the step's clipping bound (`--max-grad-norm`) is being hit on any batch.
   - Phase A: a single `scorer=mean(...)/max(...)` entry.

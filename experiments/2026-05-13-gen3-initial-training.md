@@ -73,26 +73,26 @@ generation — having two scorers with different per-card priors is a
 feature for self-play, not a wart, since the match corpus benefits from
 deck diversity beyond what a single "best" scorer would produce.
 
-| Encoder | d_model | Peak val_acc | Peak epoch | Min val_loss | Min-loss epoch | Stopped at | Wall time |
+| Encoder | d_model | Peak scorer accuracy | Peak epoch | Min val_loss | Min-loss epoch | Stopped at | Wall time |
 |---------|---------|--------------|------------|--------------|----------------|------------|-----------|
 | 128-d   | 160     | 0.7170       | 23         | 0.5454       | 25             | e43        | ~21 min   |
 | 256-d   | 288     | 0.7337       | 16         | 0.5304       | 14             | e36        | ~20 min   |
 
-256-d is the stronger scorer on val_acc and was the model evaluated against
+256-d is the stronger scorer on scorer accuracy and was the model evaluated against
 `forge-best` above. Both checkpoints feed the next self-play generation as
 deck-builders alongside the existing Forge methods.
 
-### Both encoders push above gen2's ~0.70 val_acc plateau
+### Both encoders push above gen2's ~0.70 scorer accuracy plateau
 
 Every gen2 architecture and regularization combination converged at
-val_acc ≈ 0.695 — see the "four orthogonal interventions failing" table in
+scorer accuracy ≈ 0.695 — see the "four orthogonal interventions failing" table in
 [`2026-04-26-gen2-initial-training.md`](2026-04-26-gen2-initial-training.md). Gen2's analysis
 concluded that ceiling was the irreducible Bo7 label-noise floor, estimated
 the oracle ceiling at ~0.72–0.78, and identified per-card features (encoder
 unfreezing or replacement) as the only remaining lever. Gen3 confirms that
 prediction:
 
-| Configuration                | Encoder source  | Corpus (matches) | Peak val_acc |
+| Configuration                | Encoder source  | Corpus (matches) | Peak scorer accuracy |
 |------------------------------|-----------------|------------------|--------------|
 | gen2 6L + dropout 0.2 (best) | price-predictor | ~27K             | 0.7015       |
 | gen3 128-d                   | sealed-trained  | 41K              | 0.7170       |
@@ -101,7 +101,7 @@ prediction:
 The 256-d gen3 result lands in the middle of the gen2-predicted oracle
 ceiling band, which is consistent with the gen2 plateau being a per-card
 encoder limit rather than the irreducible noise floor — but the gen2→gen3
-val_acc gap has **three** confounded effects, not the two an encoder-only
+scorer accuracy gap has **three** confounded effects, not the two an encoder-only
 read of it would assume:
 
 1. **Encoder swap** (price-predictor → sealed-trained).
@@ -110,11 +110,11 @@ read of it would assume:
    not a representative sample of the original mix — they came from new
    self-play sources (e.g., gen2-vs-Forge-method matches) that change the
    matchup-difficulty distribution. Per the gen2 oracle-ceiling analysis,
-   val_acc is bounded by the average over per-matchup Bo7 oracle accuracies,
+   scorer accuracy is bounded by the average over per-matchup Bo7 oracle accuracies,
    which directly depends on what fraction of the corpus is easy
    (forge-best-vs-random ≈ 97% oracle) vs hard (mirror, gen-vs-forge-best
    in the ~47–50% range). A corpus that has shifted toward easier matchups
-   will lift val_acc even with the model held fixed; one that has shifted
+   will lift scorer accuracy even with the model held fixed; one that has shifted
    toward harder ones (more near-mirror gen-self-play) will drop it. The
    composition shift's *direction* is not measured in this writeup, so the
    confounder is undetermined-in-sign, not bounded-from-below.
@@ -126,19 +126,19 @@ total improvement, and that slice at least is clean. The remaining +1.55 pp
 (gen2 best → gen3 128-d) sits in the three-way confound and would need a
 gen2-recipe rerun on the 41K corpus to disentangle.
 
-### Min val_loss and peak val_acc nearly coincide
+### Min val_loss and peak scorer accuracy nearly coincide
 
-In every gen2 run, min val_loss preceded peak val_acc by 5–10 epochs, and
+In every gen2 run, min val_loss preceded peak scorer accuracy by 5–10 epochs, and
 gen2 explicitly recommended switching the early-stop criterion to val_loss
-because val_acc kept climbing past the loss-optimal point. In gen3, the two
+because scorer accuracy kept climbing past the loss-optimal point. In gen3, the two
 metrics travel together — 2 epochs apart in either direction (256-d:
 loss-min e14, acc-peak e16; 128-d: acc-peak e23, loss-min e25).
 
 The earlier signature gen2 warned about — "model becomes more confident on
 the training set in ways that flip a few borderline validation pairs the
-right way (raising val_acc) while making the average validation
+right way (raising scorer accuracy) while making the average validation
 log-likelihood worse" — is essentially absent in gen3. Whether the
-val_acc-based early-stop policy stays defensible long-term depends on this
+scorer-accuracy-based early-stop policy stays defensible long-term depends on this
 holding under other configurations; for these two runs it's a non-issue.
 
 ### Score magnitudes stay bounded
@@ -157,8 +157,8 @@ doing the work it was meant to.
 
 ### Faster epoch-1 learning
 
-Gen3 256-d reaches val_acc 0.7101 at epoch 1; the gen2 sweep reported
-"every run reaches val_acc ≥ 0.665 at epoch 1 and ≥ 0.68 by epoch 4."
+Gen3 256-d reaches scorer accuracy 0.7101 at epoch 1; the gen2 sweep reported
+"every run reaches scorer accuracy ≥ 0.665 at epoch 1 and ≥ 0.68 by epoch 4."
 That's +4–5 pp at epoch 1, consistent with the new encoder giving the
 scorer more useful per-card information from the start rather than the
 gain coming purely from longer training.
@@ -433,8 +433,8 @@ cycle.
 - **Use the score-delta-vs-win-delta correlation as a sanity check, not a
   benchmark.** It's a cheap diagnostic on the scorer's internal calibration,
   but not a substitute for actual match play when comparing two scorers.
-- **Measure the val_acc ceiling for gen3.** Gen2's analysis concluded the
-  val_acc ceiling at ~0.70 was data-limited rather than model-limited, with
+- **Measure the scorer accuracy ceiling for gen3.** Gen2's analysis concluded the
+  scorer accuracy ceiling at ~0.70 was data-limited rather than model-limited, with
   the encoder identified as the upstream constraint. Gen3 is consistent
   with that diagnosis — replacing the encoder is what moved the in-play
   result — but the new ceiling for gen3 itself has not been characterized

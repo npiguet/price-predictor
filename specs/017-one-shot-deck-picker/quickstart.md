@@ -73,12 +73,12 @@ Expected behavior:
   `n_heads=8`).
 - Runs REINFORCE: 16 pools × 64 sampled decks per step (defaults).
 - Logs one line per epoch with `picker_loss`, `entropy_loss`, `aux_loss`,
-  `val_reward`, `auditor_corr` (when auditor configured), and the
+  `validation_reward`, `auditor_corr` (when auditor configured), and the
   distributional summaries from FR-032.
 - Persists `latest.pt` every epoch (the resume point) and overwrites
-  `best_{timestamp}.pt` whenever val reward sets a new best. The run-start
+  `best_{timestamp}.pt` whenever validation reward sets a new best. The run-start
   timestamp keeps each run's best checkpoint distinct.
-- Early-stops after 10 epochs without val-reward improvement.
+- Early-stops after 10 epochs without validation-reward improvement.
 
 Expected wall-clock per spec SC-002: a few hours on a single GPU for a
 100k-pool corpus.
@@ -92,7 +92,7 @@ python -m sealed train-picker `
 ```
 
 The resumed run restores picker weights, optimizer state, the epoch counter,
-and `best_val_reward`. Architecture flags (`--n-layers`, `--n-heads`,
+and `best_validation_reward`. Architecture flags (`--n-layers`, `--n-heads`,
 `--ff-dim`, `--dropout`, `--d-model`) are forbidden alongside `--resume`
 — architecture is inherited from the checkpoint. Resumable hyperparameter
 flags follow the resume-precedence rule: explicit CLI > checkpoint's

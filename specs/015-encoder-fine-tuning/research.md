@@ -58,7 +58,7 @@ No parallel domain concepts introduced. The notable convergence: the `EmbeddingT
 
 #### Validation cadence + early stopping
 
-- The existing `--val-interval` flag and the `if (epoch - ctx.start_epoch + 1) % config.val_interval == 0` block already gate validation. Spec § Clarifications fixes the cadence at "once per epoch", and FR-011 introduces `--patience` (epochs since last new peak `val_acc`).
+- The existing `--val-interval` flag and the `if (epoch - ctx.start_epoch + 1) % config.val_interval == 0` block already gate validation. Spec § Clarifications fixes the cadence at "once per epoch", and FR-011 introduces `--patience` (epochs since last new peak `scorer_accuracy`).
 - **Reuse**: The validation block stays. `--val-interval` becomes redundant. Decision: keep `--val-interval` as a deprecated no-op or remove it. See Decision §6.
 
 #### Within-batch caching (no prior art)
@@ -147,7 +147,7 @@ No third instances found. No shared abstraction extraction needed.
 
 **Decision**: Remove `--val-interval` from `train-scorer`. Validation runs once per epoch unconditionally. The `--patience` flag (FR-011) replaces interval-based skipping: if the user wants fewer "expensive" validation runs they can shrink the validation set, not the cadence.
 
-**Rationale**: Spec § Clarifications: "Once per epoch (end of epoch). … `--patience` counts epochs without a new peak `val_acc`". A per-N-epoch interval would make `--patience` ambiguous (epochs since last validation? since last peak? since last skipped peak?) and adds no real benefit — validation is fast (a single pass over 20% of the corpus).
+**Rationale**: Spec § Clarifications: "Once per epoch (end of epoch). … `--patience` counts epochs without a new peak `scorer_accuracy`". A per-N-epoch interval would make `--patience` ambiguous (epochs since last validation? since last peak? since last skipped peak?) and adds no real benefit — validation is fast (a single pass over 20% of the corpus).
 
 **Alternatives considered**:
 - Keep `--val-interval` and clamp `--patience` to count validation events: rejected — bookkeeping for two cadences with overlapping intent.

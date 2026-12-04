@@ -24,7 +24,7 @@ python -m sealed train-scorer
 ```
 
 (The Phase A run uses `--embedding-lr 0` by default and stops via
-`--patience` once `val_acc` plateaus; expect 10–20 epochs.)
+`--patience` once `scorer_accuracy` plateaus; expect 10–20 epochs.)
 
 ## Step 1 — Phase B kickoff
 
@@ -37,15 +37,15 @@ python -m sealed train-scorer \
 
 What this does:
 
-- Loads scorer weights from the Phase A checkpoint (`--scorer-checkpoint`); discards the Phase A optimizer state, epoch, and `best_val_accuracy`.
+- Loads scorer weights from the Phase A checkpoint (`--scorer-checkpoint`); discards the Phase A optimizer state, epoch, and `best_scorer_accuracy`.
 - Loads encoder weights from the price-predictor's `latest.pt` (the same file that produced the existing `.npz` cache).
 - Constructs a single `AdamW` optimizer with two parameter groups: scorer at `--lr` (default `1e-5`), encoder at `--embedding-lr` (`1e-7`).
-- Trains until validation accuracy plateaus per `--patience` (default 5) or `--epochs` (default 100), whichever fires first.
+- Trains until scorer accuracy plateaus per `--patience` (default 5) or `--epochs` (default 100), whichever fires first.
 
 End-of-epoch logging adds two new lines for Phase B:
 
 ```text
-Epoch N: train_loss=...  train_acc=...  val_loss=...  val_acc=...  embedding_drift=0.012345
+Epoch N: train_loss=...  train_acc=...  val_loss=...  scorer_accuracy=...  embedding_drift=0.012345
   scores: winner=...±...  loser=...±...
   grad_norms: scorer=...  encoder=...
 ```
@@ -130,8 +130,8 @@ no code changes needed (SC-003).
 ## What Happens When Things Are Working
 
 - **Step 0 of Phase B**: a `_log` line records the size of the reference batch (number of unique cards in batch 0). This is the set of cards used for `embedding_drift` for the rest of the run.
-- **Each epoch**: `train_loss` and `val_loss` decrease (slower than Phase A); `val_acc` may improve, plateau, or regress; `embedding_drift` grows monotonically and stays well below 1.0; encoder gradient norm sits near 1.0 (the clip threshold) for early epochs and tapers off.
-- **`best_*.pt`** is overwritten when `val_acc` hits a new peak; otherwise `latest.pt` is the only file updated.
+- **Each epoch**: `train_loss` and `val_loss` decrease (slower than Phase A); `scorer_accuracy` may improve, plateau, or regress; `embedding_drift` grows monotonically and stays well below 1.0; encoder gradient norm sits near 1.0 (the clip threshold) for early epochs and tapers off.
+- **`best_*.pt`** is overwritten when `scorer_accuracy` hits a new peak; otherwise `latest.pt` is the only file updated.
 - **Early stop**: training ends when `--patience` epochs have passed without a new peak.
 
 ## Further Reading

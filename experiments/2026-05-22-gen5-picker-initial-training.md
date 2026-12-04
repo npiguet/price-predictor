@@ -62,7 +62,7 @@ not the policy.
   empirical-mean baseline**. The policy-gradient term uses the Plackett-Luce
   log-probability of each sampled deck; the advantage (reward − per-pool mean)
   is detached; the aux head regresses the per-pool mean reward. Entropy bonus
-  on a val-reward-driven decay schedule. AdamW, `--lr 3e-4`, per-group
+  on a validation-reward-driven decay schedule. AdamW, `--lr 3e-4`, per-group
   grad-norm clip 1.0, seed 42, 100-epoch cap, `--patience 10`.
 - **Data.** 100k sealed pools (`pools-picker.txt`), split 80k train / 20k
   val (front 20% is the fixed val slice). ~12.5 min/epoch on the available
@@ -77,7 +77,7 @@ not the policy.
 The first healthy run used defaults (4 layers, 8 heads, no dropout, no
 advantage normalization).
 
-| epoch | val_reward | note |
+| epoch | validation reward | note |
 |------:|-----------:|------|
 | 0 | 1.964 | |
 | 5 | 2.117 | |
@@ -96,14 +96,14 @@ pipeline calibration of ~7.8 pp win rate per 1.0 of scorer-score gap).
 The spec's main risk was a degenerate reward landscape at random init: if the
 training scorer rated every random 23-card subset of a pool near-identically,
 the per-pool advantage would collapse to ~0 and there would be no gradient.
-That did not happen — val_reward climbed off random init and the aux head's
+That did not happen — validation reward climbed off random init and the aux head's
 loss fell (0.22 → 0.08), both of which require structured within-pool reward
 variance. The scorer assigns enough spread across a pool's subsets to produce
 a usable policy gradient.
 
 ### The entropy decay schedule never fired
 
-The entropy coefficient is held constant until val reward improves for
+The entropy coefficient is held constant until validation reward improves for
 `--entropy-decay-after` (5) **consecutive** epochs, then decays on plateaus.
 The val curve is too noisy to ever deliver 5 improving epochs in a row (its
 longest run is ~2–3), so the schedule never armed and the coefficient stayed
@@ -126,7 +126,7 @@ deck-space where the scorer's score would be untrustworthy. This is the
 reassuring read on the upper-bound caveat: the picker is maximizing the
 scorer without exploiting it into regions the scorer never saw.
 
-### What val_reward represents
+### What validation reward represents
 
 It is the frozen gen-4 scorer's mean rating of the picker's deterministic
 decks on the 20k held-out pools. The scorer is a pairwise-ranking model, so
@@ -134,7 +134,7 @@ the absolute scale is arbitrary (only score *differences* are calibrated);
 the number is meaningful as (a) a within-run progress meter for the optimizer
 and (b) a win-rate proxy *relative to another builder scored by the same
 scorer*. Because the picker is trained to maximize exactly this quantity,
-chasing a rising val_reward is the intended behavior, not reward-hacking to be
+chasing a rising validation reward is the intended behavior, not reward-hacking to be
 suppressed — the deployment goal is to out-maximize deck search at the
 shared objective, and the residual risk is only whether the picker reaches
 score regions where the scorer is poorly calibrated (the in-distribution
@@ -176,13 +176,13 @@ scorer gives that reference distribution:
 | min / max | −1.05 / 4.01 |
 | p5 / p25 / p50 / p75 / p95 | 1.03 / 1.93 / 2.44 / 2.90 / 3.44 |
 
-Read as a stopping gauge: the picker's REINFORCE-baseline val_reward (2.234, a
+Read as a stopping gauge: the picker's REINFORCE-baseline validation reward (2.234, a
 mean over its 20k val pools) sits **~0.13 below the builder mean (2.36)** —
 i.e. the picker is already near builder parity, with only ~0.13 of headroom to
 the search it amortizes. The reward-ranked top-k runs have since closed that
-gap and gone past it — best val_reward 2.426, ~0.07 *above* the SA mean (see
+gap and gone past it — best validation reward 2.426, ~0.07 *above* the SA mean (see
 the top-k section). Training is "good enough" once the picker's
-mean val_reward approaches
+mean validation reward approaches
 2.36; pushing well past it would mean out-optimizing the explicit search,
 which is the most a frozen-scorer picker can deliver.
 
@@ -259,7 +259,7 @@ Dividing the centered reward by the per-pool reward std (GRPO group
 normalization) rescales the signal to unit variance per pool. Added as the
 opt-in `--normalize-advantage` flag.
 
-**Result.** Collapse. val_reward stuck at ~1.97 (roughly the init level) for
+**Result.** Collapse. Validation reward stuck at ~1.97 (roughly the init level) for
 all logged epochs, never climbing; entropy crashed from ~1.4 nats to ~0.3
 nats within five epochs; `picker_loss` jumped to ~−0.5 (≈100× the baseline),
 confirming the ~100× larger effective step.
@@ -282,7 +282,7 @@ normalization is a "revisit later" lever, not a first bet.
 it; by analogy dropout might regularize the picker. Run with
 `--n-layers 6 --n-heads 4 --dropout 0.1`.
 
-**Result.** Catastrophic. val_reward sat at **−3.4** and never improved
+**Result.** Catastrophic. Validation reward sat at **−3.4** and never improved
 (early stop at epoch 10); the policy entropy was pinned near its **maximum**
 (~4.19 nats vs ln(90) ≈ 4.5), i.e. ~uniform over the pool; `aux_loss` *grew*
 (0.77 → 1.87) where the healthy baseline fell; and the deterministic decks
@@ -346,16 +346,16 @@ bonus must be strong enough — and the LR gentle enough — to keep the 64
 sampled candidates diverse, or the top-k filter starves on near-identical
 decks. Two runs at top-16-of-64 made this concrete:
 
-| run | LR | entropy-coef | temp | entropy held | best val_reward |
+| run | LR | entropy-coef | temp | entropy held | best validation reward |
 |---|---|---|---|---|---|
 | default | 3e-4 | 0.01 | 1.0 | collapsed to ~0.5–0.7 nats | 2.281 |
 | gentle | 1e-4 | 0.03 | 1.2 | healthy ~1.7–2.5 nats | **2.3126** |
 
 The default-LR run over-sharpened: ~5,000 top-k updates per epoch at LR 3e-4
 overwhelmed the 0.01 entropy bonus, entropy crashed from 2.65 to ~0.6 nats in
-the first epoch, candidate diversity starved, and val_reward only crept to
+the first epoch, candidate diversity starved, and validation reward only crept to
 2.281. The gentle run (1e-4 LR, 3× entropy, temperature 1.2) held entropy at
-1.7–2.5 nats, kept improving for ~28 epochs, and reached **best val_reward
+1.7–2.5 nats, kept improving for ~28 epochs, and reached **best validation reward
 2.3126 at epoch 60** (early-stopped at 70). So: k controls *target greediness*;
 temperature/entropy controls *candidate diversity*; they must move together.
 
@@ -367,7 +367,7 @@ lowered at each step. Entropy was held healthy throughout (via elevated
 `--entropy-coef` + `--temperature 1.2`); the lone failure was the first run,
 left at the default LR, where entropy collapsed.
 
-| run (chained) | config | entropy held | peak val_reward |
+| run (chained) | config | entropy held | peak validation reward |
 |---|---|---|---|
 | top-16/64, default | lr 3e-4, ec 0.01, T 1.0 | collapsed ~0.6 nats | 2.281 |
 | top-16/64, gentle | lr 1e-4, ec 0.03, T 1.2 | ~2.2 nats | 2.313 |

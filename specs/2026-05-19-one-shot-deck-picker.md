@@ -338,7 +338,7 @@ Where:
   driven by the schedule described under § 4.1 "Entropy schedule":
   held constant at `--entropy-coef` (default `0.01`) until val
   reward shows monotonic improvement for `--entropy-decay-after`
-  consecutive epochs, then decayed multiplicatively as val reward
+  consecutive epochs, then decayed multiplicatively as validation reward
   plateaus.
 - `pool_quality_pred` is the auxiliary head's output (§ 1.2),
   one scalar per pool in the batch.
@@ -489,8 +489,8 @@ training scorer.
 | `--batch-size` | `16` | Pools per gradient step. |
 | `--n-samples` | `64` | Decks sampled per pool per step. Default is a placeholder, expected to be tuned by the cold-start sanity check (§ 3.6); the 16×64 vs 4×256 tradeoff (more pools/epoch vs more samples/pool for variance reduction) should be empirically resolved before a long training run. |
 | `--temperature` | `1.0` | Softmax temperature for sampling. |
-| `--entropy-coef` | `0.01` | Coefficient on the entropy bonus. Held constant until the val reward shows monotonic improvement for `--entropy-decay-after K` consecutive epochs, then decays toward 0 as val reward plateaus (see "Entropy schedule" below the table). The starting value itself is what `--entropy-coef` controls. |
-| `--entropy-decay-after` | `5` | Number of consecutive epochs of monotonic val-reward improvement required before the entropy coefficient begins decaying from its initial value. Avoids premature decay when training is still in cold-start. |
+| `--entropy-coef` | `0.01` | Coefficient on the entropy bonus. Held constant until the validation reward shows monotonic improvement for `--entropy-decay-after K` consecutive epochs, then decays toward 0 as validation reward plateaus (see "Entropy schedule" below the table). The starting value itself is what `--entropy-coef` controls. |
+| `--entropy-decay-after` | `5` | Number of consecutive epochs of monotonic validation-reward improvement required before the entropy coefficient begins decaying from its initial value. Avoids premature decay when training is still in cold-start. |
 | `--lr` | `3e-4` | AdamW learning rate. |
 | `--max-grad-norm` | `1.0` | Per-parameter-group gradient norm cap. |
 | `--epochs` | `100` | Maximum number of epochs. One epoch = one shuffled pass through the training portion of `--pools-path` (i.e., the file minus the held-out validation fraction). |
@@ -503,11 +503,11 @@ training scorer.
 **Entropy schedule.** The entropy coefficient stays constant at
 `--entropy-coef` while training is still in cold-start, then decays
 once the policy has demonstrated learning. Concretely: each epoch
-records val reward; once val reward has improved monotonically for
+records validation reward; once validation reward has improved monotonically for
 `--entropy-decay-after` (default 5) consecutive epochs, the
 coefficient is multiplied by 0.9 at the end of every subsequent
-epoch in which val reward fails to improve on its previous best
-(i.e., decay tracks val-reward plateaus, not wall-clock or step
+epoch in which validation reward fails to improve on its previous best
+(i.e., decay tracks validation-reward plateaus, not wall-clock or step
 count). This avoids the failure mode of a wall-clock-tied decay
 collapsing the policy distribution before lift-off, while still
 letting entropy fall away once the picker has converged and is in
@@ -551,7 +551,7 @@ Each checkpoint contains:
   width.
 - `config` — `DeckPickerConfig` (architecture hyperparameters,
   including the input width derived from the training scorer).
-- `epoch`, `best_val_reward`, training metadata.
+- `epoch`, `best_validation_reward`, training metadata.
 
 Picker checkpoints have no `encoder_state_dict` in the initial
 spec — Phase A only. A future Phase B variant analogous to scorer
@@ -716,7 +716,7 @@ auditor scorer audit (§ Reward hacking) cannot rule out on its own.
 Forge matches are too expensive to run in-loop (a ~50-match batch
 takes longer than the full expected training run), so the Forge
 check is amortized to **once per completed training run**, on the
-final and top-K-by-val-reward checkpoints rather than every epoch.
+final and top-K-by-validation-reward checkpoints rather than every epoch.
 
 Procedure:
 
@@ -727,8 +727,8 @@ Procedure:
    forge-best evaluation above (≥ 200 BO7 matches, fresh pools).
    3. **Decision rule.** If the best checkpoint's win rate vs
       forge-best is meaningfully above 50% and consistent with the
-      validation reward ranking (i.e., higher val reward → higher
-      actual win rate), the training run succeeded. If val reward
+      validation reward ranking (i.e., higher validation reward → higher
+      actual win rate), the training run succeeded. If validation reward
       was good but Forge win rate is at or below 50%, reward hacking
       slipped past the in-training audits and the run is discarded;
       the picker is not deployed and the failure mode is recorded for

@@ -159,14 +159,14 @@ Written by `PickerStore.save_checkpoint`. Schema (per FR-038, mirrors
 | `model_state_dict` | dict | Picker weights only. No scorer / encoder / auditor weights. |
 | `optimizer_state_dict` | dict | AdamW state. |
 | `epoch` | int | Current epoch counter (0-indexed). |
-| `best_val_reward` | float | Best validation reward seen so far. `-inf` for the initial checkpoint on a fresh run. |
+| `best_validation_reward` | float | Best validation reward seen so far. `-inf` for the initial checkpoint on a fresh run. |
 | `config` | `DeckPickerConfig` dict | Architecture record, used by `load_checkpoint` to reconstruct the model (FR-022, FR-023). |
 | `train_config` | dict | JSON-friendly serialization of `TrainPickerConfig` (used by resume precedence). |
 
 **Files written** (FR-037):
 
 - `latest.pt` — overwritten each epoch; the resume point.
-- `best_{timestamp}.pt` — one per run (`{timestamp}` fixed at run start), overwritten in place whenever val reward exceeds the previous best. No per-epoch snapshot files are written.
+- `best_{timestamp}.pt` — one per run (`{timestamp}` fixed at run start), overwritten in place whenever validation reward exceeds the previous best. No per-epoch snapshot files are written.
 
 ### 2.2 Pools file (input; existing format, unchanged)
 
@@ -251,7 +251,7 @@ TrainPickerUseCase.execute()
 for epoch in epochs:
     for batch in train_pools:
         forward → sample → score → loss → backward → step
-    val_reward, auditor_corr, distrib_summaries = validate(val_pools)
+    validation_reward, auditor_corr, distrib_summaries = validate(val_pools)
     persist(latest.pt; best_{timestamp}.pt if new best)
     early-stop check
     │

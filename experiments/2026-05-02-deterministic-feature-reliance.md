@@ -78,7 +78,7 @@ consistent with the scorer leaning almost entirely on those.
 - **Phase B's null result** (`2026-04-30-gen2-unfrozen-embeddings.md`). Phase B
   fine-tuning updates only the 512 transformer dims. If the scorer
   barely reads them, gradient updates to those dims don't change the
-  deck score and don't move val_acc.
+  deck score and don't move scorer accuracy.
 - **gen2a ≈ gen2b1 ≈ gen2ba within-bucket.** All three families share
   the same 32 deterministic features (these are not trained). If those
   carry the bulk of the signal, the three variants should land in the
@@ -119,7 +119,7 @@ Cost: ~30-line mask in the data loader + one `evaluate-scorer` run.
 relies on transformer dims). Train a fresh Phase A scorer on
 `match-outcomes-all.txt` with the same 512-dim mask in place from the
 first epoch onward. The architecture is unchanged; the model just never
-sees nonzero values in those dims. Compare peak val_acc and forge-best
+sees nonzero values in those dims. Compare peak scorer accuracy and forge-best
 win rate to the gen2a baseline.
 
 - Retrained model matches baseline → transformer dims are *redundant*
@@ -139,7 +139,7 @@ are they useful in their current form?" — which the inference-only
 ablation can't answer because the current model might be using them as
 a crutch that a fresh model could replace.
 
-A side benefit: 1b's val_acc is the upper bound an "all-deterministic-
+A side benefit: 1b's scorer accuracy is the upper bound an "all-deterministic-
 features" scorer can reach on this corpus, useful regardless of which
 way the hypothesis lands.
 

@@ -63,7 +63,7 @@ comparisons and aggregate win rates for each builder group.
 
 ## Expected Outcomes
 
-- **Validation accuracy**: >55% (above 50% random baseline)
+- **Scorer accuracy**: >55% (above 50% random baseline)
 - **Forge baseline aggregate win rate**: scorer decks win more than Forge decks across the shared opponent field
 - **Per-pool comparison**: scorer decks outperform Forge decks from the same pool in the majority of pools
 - **Sanity check**: Scorer ranks Forge-built decks higher than random decks >80% of the time

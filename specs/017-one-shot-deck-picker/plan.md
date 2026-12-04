@@ -10,7 +10,7 @@ that emits 23 spell picks (plus any nonbasic lands ranked above the 23rd
 spell) in a single forward pass, replacing the iterative simulated-annealing
 search used by `build-decks`. Training is REINFORCE from random init against
 a training scorer, with a per-pool empirical-mean baseline, an entropy bonus
-on a val-reward-driven decay schedule, and an auxiliary pool-quality head
+on a validation-reward-driven decay schedule, and an auxiliary pool-quality head
 trained against the per-pool mean reward. Inference is deterministic: argsort
 logits, walk the order taking spells until the 23-spell quota fills,
 encountering nonbasic lands along the way; the existing `compute_basic_lands`
@@ -102,7 +102,7 @@ src/sealed/
 │   │                                #   - _plackett_luce_log_prob(): differentiable
 │   │                                #     log-prob of the sampled deck under the
 │   │                                #     current logits (FR-014, spec § 3.5)
-│   │                                #   - _entropy_schedule(): val-reward-driven
+│   │                                #   - _entropy_schedule(): validation-reward-driven
 │   │                                #     decay (FR-016)
 │   │                                #   - _kl_penalty(): KL against bootstrap picker
 │   │                                #     when --kl-coef != 0 (FR-025)
@@ -200,7 +200,7 @@ tests/unit/sealed/
 └── infrastructure/
     └── test_picker_store.py         # NEW:
                                      #   - round-trip save/load preserves weights, config,
-                                     #     optimizer state, epoch, best_val_reward, train_config
+                                     #     optimizer state, epoch, best_validation_reward, train_config
                                      #   - load_checkpoint reconstructs DeckPickerConfig from
                                      #     stored dict (not dataclass instance)
                                      #   - best_{timestamp}.pt and latest.pt both use

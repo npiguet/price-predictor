@@ -223,7 +223,7 @@ nearest architectural twins:
 14,027 val, 27,671 unique cards). Scorer architecture fixed at
 6-layer / 4-head / 4-seed Set Transformer; `--lr 1e-5`, `--batch-size 64`,
 `--dropout 0.2`, AdamW with max-norm-1.0 grad clipping per param group;
-250-epoch cap with `--patience 20` early stop on val_acc. Three
+250-epoch cap with `--patience 20` early stop on scorer accuracy. Three
 orthogonal axes swept:*
 
 - *encoder width — 256d (`cardsfolder-256/`, the gen-4 8h/8q sealed
@@ -239,13 +239,13 @@ orthogonal axes swept:*
   `_mwlin` / `_mwlog` suffix in the checkpoint name.*
 
 *Margin weighting scales val_loss (its magnitude is no longer
-comparable across margin modes), but val_acc keeps the unweighted
+comparable across margin modes), but scorer accuracy keeps the unweighted
 "% of pairs ranked correctly" definition and stays apples-to-apples.
 Early-stop selection is val-acc-driven throughout.*
 
 ### Sweep results
 
-| run | encoder | scorer ff/mlp | margin  | best ep | best val_acc | val_loss @ best | end ep |
+| run | encoder | scorer ff/mlp | margin  | best ep | best scorer accuracy | val_loss @ best | end ep |
 |-----|--------:|---------------|---------|--------:|-------------:|----------------:|-------:|
 | S1     | 256d | 1088 / 256 | none    | 11 | 0.7165 | 0.5488 | 31 |
 | S2     | 256d | 1088 / 256 | linear  | 14 | 0.7193 | 1.2654 | 34 |
@@ -255,14 +255,14 @@ Early-stop selection is val-acc-driven throughout.*
 | S6     | 512d | 2176 / 512 | linear  | 11 | 0.7189 | 1.2539 | 31 |
 | **S7** | 512d | 2176 / 512 | **log** | 13 | **0.7200** | 0.6393 | 29 |
 
-Spread top-to-bottom: 0.0035 val_acc (0.7165 → 0.7200). Every gap in
+Spread top-to-bottom: 0.0035 scorer accuracy (0.7165 → 0.7200). Every gap in
 the table is under 0.5 pp — well inside the run-to-run / seed noise
 the gen-3 sweep already established at this corpus size. The
 discussion below threads the same caveat through every cell.
 
-### Encoder width: val_acc cannot separate the widths
+### Encoder width: scorer accuracy cannot separate the widths
 
-On val_acc, 512d does not separate from 256d at any scorer body / margin
+On scorer accuracy, 512d does not separate from 256d at any scorer body / margin
 setting:
 
 - Unweighted, same scorer body: S1 (256d, 0.7165) → S4 (512d, 0.7190) ⇒
@@ -280,11 +280,11 @@ encoder-stage TL;DR flagged: encoder/scorer-ranking numbers did not
 separate 128d from 256d either, and that null did not survive contact
 with downstream deck quality.
 
-val_acc is a scorer-ranking metric, not a deck-quality one; the
+Scorer accuracy is a scorer-ranking metric, not a deck-quality one; the
 arbiter is the match-play evaluation (see *Match-play evaluation*
 below), which plays the deployed builders head-to-head. There the
 gen-4 512d build beats the gen-4 256d build at ~3.3σ — the encoder
-width that val_acc cannot separate **is** separated once decks are
+width that scorer accuracy cannot separate **is** separated once decks are
 played out, in 512d's favor, repeating the gen-3 128d → 256d pattern
 (an MLM-driven encoder gain invisible to the ranking metric but real
 in games). The deployment-economics tradeoff — 512d's `pooled_dim =
@@ -295,7 +295,7 @@ margin justifies the cost.
 ### Scorer body: doubling FF/MLP buys nothing
 
 S4 (512d / small ff1088 / mlp256) and S5 (512d / big ff2176 / mlp512),
-both unweighted, both reach **exactly** val_acc = 0.7190. The bigger
+both unweighted, both reach **exactly** scorer accuracy = 0.7190. The bigger
 body fits the training set faster (peak at epoch 6 vs 16) and reaches a
 fractionally lower val_loss at its peak (0.5410 vs 0.5500) but
 generalises to the same point. Doubling FF and MLP widths to keep
@@ -328,8 +328,8 @@ leaves a measurable gap to the irreducible Bo7 oracle noise floor.
 
 ### Overfitting accelerates under margin weighting
 
-Every run overfits hard: train_acc climbs to 0.78–0.84 while val_acc
-plateaus near 0.71; train_loss drops 20–30 % below its best-val-acc
+Every run overfits hard: train_acc climbs to 0.78–0.84 while scorer accuracy
+plateaus near 0.71; train_loss drops 20–30 % below its best-scorer-accuracy
 value while val_loss climbs. Margin-weighted runs overfit *faster*
 because the 4× gradient on 4-0 matches lets the scorer memorise those
 matches first. Train- vs val-loss readings at the run's last epoch:
@@ -345,22 +345,22 @@ matches first. Train- vs val-loss readings at the run's last epoch:
 Bigger scorer (S5–S7) overfits faster than smaller (S1–S2), and
 margin-weighting compounds the effect. Log dampens it relative to
 linear (S7 0.53 vs S6 0.43) but doesn't reverse it. None of this
-moves val_acc — best-val-acc epochs are all in the first quarter of
+moves scorer accuracy — best-scorer-accuracy epochs are all in the first quarter of
 the run, well before the train/val divergence opens up.
 
 ### Picker-stage conclusions
 
 1. **Ship the gen-4 production scorer on the 512d encoder.** On
-   val_acc all gen-4 configurations tie under noise, so the
+   scorer accuracy all gen-4 configurations tie under noise, so the
    scorer-ranking metric alone would favor the cheapest (256d × small
    × unweighted, S1). The match-play evaluation (below) breaks the
    tie: the 512d build beats the 256d build head-to-head at ~3.3σ in
    played-out deck quality, which is the metric that governs
    deployment. Scorer body and margin mode are not isolated by that
-   match-play comparison and stay at their val_acc-determined defaults
+   match-play comparison and stay at their scorer-accuracy-determined defaults
    (#3, #4) pending an axis-isolated rerun.
 2. **Retain the 512d encoder.** Its 2 pp MLM accuracy advantage at the
-   encoder stage is invisible to val_acc but surfaces as a match-play
+   encoder stage is invisible to scorer accuracy but surfaces as a match-play
    deck-quality win — the same shape of evidence that paid off at
    128d → 256d in gen-3. The doubled scorer-input cost is justified by
    the match-play margin.
@@ -384,7 +384,7 @@ matches (`output/sealed/match-outcomes-gen4-best.txt`, summarized by
 scorer-guided greedy build (the gen-3 / gen-4 scorers at the noted
 encoder width) or Forge's own optimal builder (`forge-best`); it is not
 the spec-017 deck picker. This is the deck-quality arbiter the
-scorer sweep deferred to: where val_acc could not separate the gen-4
+scorer sweep deferred to: where scorer accuracy could not separate the gen-4
 configurations, played-out match results do.*
 
 ### Ranking (Bo7 match win rate vs the field)
@@ -426,9 +426,9 @@ confidence in "gen-4 > gen-3, and the 512d build > the 256d build"
 exceeds any single cell. The forge-best and gen3-128 separations are
 decisive on their own (≥5σ).
 
-### The 512d build wins where val_acc could not separate it
+### The 512d build wins where scorer accuracy could not separate it
 
-The scorer sweep found the gen-4 encoder widths tied on val_acc
+The scorer sweep found the gen-4 encoder widths tied on scorer accuracy
 (256d ↔ 512d within 0.25–0.31 pp, inside the 0.35 pp sweep spread).
 Match play breaks that tie: the gen-4 512d build beats the gen-4 256d
 build head-to-head at ~3.3σ (54.6%, n=1254) and carries +3.4 pp more
@@ -475,7 +475,7 @@ as computed rather than as upper bounds. The remaining caveats:
    comparison is between the two deployed gen-4 builds, which differ in
    scorer body and margin mode as well as encoder width. The match-play
    margin is therefore a win for the *package*, not an isolated
-   encoder-width effect (val_acc could not isolate width either). This
+   encoder-width effect (scorer accuracy could not isolate width either). This
    is the deployment-relevant claim — the production choice rests on
    the build that wins games, not on attributing the win to a specific
    axis — so axis isolation is not pursued.
@@ -492,7 +492,7 @@ as computed rather than as upper bounds. The remaining caveats:
 The gen-4 512d build is the strongest deck builder in the field —
 decisively over forge-best and gen3-128 (≥7σ), clearly over gen3-256
 (~2.7σ), and over the gen-4 256d build at ~3.3σ. This selects the 512d
-encoder as the production gen-4 build and supersedes the val_acc-only
+encoder as the production gen-4 build and supersedes the scorer-accuracy-only
 reading that would have shipped 256d by cost-exclusion.
 
 **A gen-5 of the same architecture is unlikely to move match play
@@ -501,7 +501,7 @@ levers — the spec-016 encoder retrain, +70% more scorer matches
 (41k → 70k), and margin weighting — yet reached only 53.3% head-to-head
 (~2.4σ). The single change that delivered more was width (gen4-512 ▸
 gen4-256, ~3.3σ). Since the data lever was already partly spent for a
-small return, val_acc sits near the ~0.72–0.78 oracle ceiling, and
+small return, scorer accuracy sits near the ~0.72–0.78 oracle ceiling, and
 additional self-play data amplifies the Forge-piloting bias it carries,
 more same-architecture data should be expected to return even less. The
 residual headroom is the scorer's overfitting at 70k matches; but the

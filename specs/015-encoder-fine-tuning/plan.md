@@ -96,7 +96,7 @@ src/sealed/
 │   │                            #   - _train_one_epoch: per-group clip_grad_norm_, encoder forward + within-batch
 │   │                            #     cache, write into EmbeddingTable rows, reference-batch capture at step 0
 │   │                            #   - _validate / _embedding_drift: re-encode reference batch each epoch
-│   │                            #   - early stopping via --patience (epochs since last peak val_acc)
+│   │                            #   - early stopping via --patience (epochs since last peak scorer accuracy)
 │   │                            #   - logging: encoder grad norm + embedding_drift in _print_epoch_report
 │   └── encode_cards.py          # UNCHANGED — use case is encoder-agnostic; only the CLI assembly changes
 ├── domain/

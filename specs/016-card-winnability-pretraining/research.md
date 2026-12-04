@@ -109,7 +109,7 @@ The new feature follows this layout exactly. No deviation.
 
 ### Third-instance check
 
-- **Best-checkpoint pattern**: there are two instances (`_BestCheckpoint` in `price_predictor.application.train_transformer` and the v1 copy in `sealed.application.train_encoder`). `train_scorer.py` uses a *different* metric (val_acc, not val_loss) and doesn't fit the same mold. Two-and-a-bit instances; the existing follow-up note ("extract on the next loss-driven trainer") still stands. This feature does not introduce a third copy.
+- **Best-checkpoint pattern**: there are two instances (`_BestCheckpoint` in `price_predictor.application.train_transformer` and the v1 copy in `sealed.application.train_encoder`). `train_scorer.py` uses a *different* metric (scorer accuracy, not val_loss) and doesn't fit the same mold. Two-and-a-bit instances; the existing follow-up note ("extract on the next loss-driven trainer") still stands. This feature does not introduce a third copy.
 - **Encoder loaders**: still two (`load_model` in `transformer_store.py`; `SealedEncoderStore.load_encoder`). Below the extraction threshold; the dispatch helper in `cli._load_encoder_for_encode_cards` already abstracts the runtime choice for callers.
 - **Per-batch per-head normalization** and **MLM mask draw**: zero prior instances each. Inline implementation is the right call.
 

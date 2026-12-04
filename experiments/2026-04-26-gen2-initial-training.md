@@ -32,7 +32,7 @@ once the val-loss curve had clearly turned the corner; epoch counts at interrupt
 
 - `train_loss`, `val_loss` — pairwise binary cross-entropy on (winner, loser) pairs.
   Random guessing ≈ 0.693.
-- `train_acc`, `val_acc` — fraction of pairs where `score(winner) > score(loser)`.
+- `train_acc`, `scorer_accuracy` — fraction of pairs where `score(winner) > score(loser)`.
   Random ≈ 0.50.
 - `winner=X±Y / loser=X±Y` — mean and std of the model's raw output score on the
   validation set's winners and losers.
@@ -40,27 +40,27 @@ once the val-loss curve had clearly turned the corner; epoch counts at interrupt
 
 ## Headline numbers
 
-| n_layers | Peak val_acc | Peak epoch | Min val_loss | Min-loss epoch | Train_acc at peak | Notes                                                         |
+| n_layers | Peak scorer accuracy | Peak epoch | Min val_loss | Min-loss epoch | Train_acc at peak | Notes                                                         |
 |----------|--------------|------------|--------------|----------------|-------------------|---------------------------------------------------------------|
 | 2        | 0.6970       | 15         | 0.5788       | 14             | 0.7431            | min-loss epoch within 1 of peak-acc epoch — clean convergence |
-| 3        | 0.6875       | 16         | 0.5824       | 7              | 0.7724            | val_loss had already turned up before peak val_acc            |
+| 3        | 0.6875       | 16         | 0.5824       | 7              | 0.7724            | val_loss had already turned up before peak scorer accuracy            |
 | 4        | 0.6910       | 12         | 0.5779       | 7              | 0.7515            | similar shape to 3-layer                                      |
-| **5**    | **0.7017**   | **12**     | **0.5753**   | **6**          | **0.7591**        | best peak val_acc and best min val_loss in the sweep          |
+| **5**    | **0.7017**   | **12**     | **0.5753**   | **6**          | **0.7591**        | best peak scorer accuracy and best min val_loss in the sweep          |
 | 6        | 0.6963       | 12         | 0.5795       | 4              | 0.7591            | nearly tied with 5-layer; min val_loss reached fastest        |
 
-The five depths cluster within 1.4 percentage points of val_acc (0.6875 → 0.7017),
+The five depths cluster within 1.4 percentage points of scorer accuracy (0.6875 → 0.7017),
 which is well inside the run-to-run noise floor of small validation samples. **5
-layers nominally wins** on both peak val_acc (0.7017) and best min val_loss (0.5753),
+layers nominally wins** on both peak scorer accuracy (0.7017) and best min val_loss (0.5753),
 but the sweep does not separate the architectures by a meaningful margin.
 
 ## What happened in every run
 
 The shape is the same across all five depths:
 
-1. **Fast initial learning.** Every run reaches val_acc ≥ 0.665 at epoch 1 and ≥ 0.68
+1. **Fast initial learning.** Every run reaches scorer accuracy ≥ 0.665 at epoch 1 and ≥ 0.68
    by epoch 4. The full ~20K-match dataset has plenty of signal that the model picks
    up immediately.
-2. **Peak val_acc by epoch ~12–16, then plateau or decline.** After the peak, val_acc
+2. **Peak scorer accuracy by epoch ~12–16, then plateau or decline.** After the peak, scorer accuracy
    wanders within a 2–4 pp band while train_acc keeps rising.
 3. **Train loss collapses.** From 0.69 (random) down to 0.10–0.27 by the time each
    run was interrupted. Train_acc reaches 0.85–0.97 in the same window.
@@ -71,23 +71,23 @@ The shape is the same across all five depths:
    epochs while the winner-vs-loser score *gap* stays around 0.5–2.0. The scoring
    head is using its full unbounded range without anything regularizing it.
 
-The fact that **min val_loss precedes peak val_acc by several epochs** in every run is
+The fact that **min val_loss precedes peak scorer accuracy by several epochs** in every run is
 worth noting — the model becomes more confident on the training set in ways that
-sometimes flip a few borderline validation pairs the right way (raising val_acc) while
+sometimes flip a few borderline validation pairs the right way (raising scorer accuracy) while
 making the average validation log-likelihood worse (raising val_loss). The val_loss
 minimum is the more conservative early-stop signal.
 
 ## Best model
 
-**5 layers** is the nominal pick: highest peak val_acc (0.7017 at epoch 12) and lowest
+**5 layers** is the nominal pick: highest peak scorer accuracy (0.7017 at epoch 12) and lowest
 min val_loss (0.5753 at epoch 6). But the gap to the runners-up (2-layer at 0.6970,
-6-layer at 0.6963) is only ~0.5 pp on val_acc — squarely within sample noise on a
+6-layer at 0.6963) is only ~0.5 pp on scorer accuracy — squarely within sample noise on a
 ~4K-example validation set.
 
 If you only need *a* checkpoint to deploy as gen2, take the 5-layer best-by-val-acc
 checkpoint (saved automatically by the trainer at epoch 12). If you want a more
 defensible architecture pick, run a same-pool head-to-head evaluation (see
-recommendations below) — the val_acc numbers alone do not justify a strong preference.
+recommendations below) — the scorer accuracy numbers alone do not justify a strong preference.
 
 It is also worth noting that **2 layers is competitive with 5–6 layers** on this
 dataset. The depth sweep is not showing a clear capacity ceiling at the shallow end,
@@ -122,9 +122,9 @@ In rough order of expected impact:
 2. **Switch to AdamW with `weight_decay` in the 1e-4 to 1e-2 range.** Penalizes large
    weights, which keeps the score magnitudes from exploding and biases the model
    toward smoother decision functions.
-3. **Use `val_loss` (not `val_acc`) as the early-stopping signal**, with patience
-   ~5 epochs. In every run here, `val_loss` bottomed out 5–10 epochs before `val_acc`
-   peaked, and the trainer's "best by val_acc" checkpoint policy lets the model train
+3. **Use `val_loss` (not `scorer_accuracy`) as the early-stopping signal**, with patience
+   ~5 epochs. In every run here, `val_loss` bottomed out 5–10 epochs before `scorer_accuracy`
+   peaked, and the trainer's "best by scorer accuracy" checkpoint policy lets the model train
    well past its loss-optimal point.
 4. **Add `clip_grad_norm_(1.0)`** to suppress the sporadic gradient spikes
    (norms of 20–46 are common in the deeper runs).
@@ -132,7 +132,7 @@ In rough order of expected impact:
    may pull ahead once they're prevented from memorizing — the current ~0.5 pp spread
    between depths likely reflects the overfit ceiling rather than the underlying
    architecture quality.
-6. **For final architecture selection, supplement val_acc with same-pool head-to-head
+6. **For final architecture selection, supplement scorer accuracy with same-pool head-to-head
    evaluation** (`python -m sealed evaluate-scorer --set <SET>` against a fixed pool
    set for each candidate). The pairwise val metric does not directly measure
    deck-building strength against Forge-AI.
@@ -140,7 +140,7 @@ In rough order of expected impact:
 ## Bottom line
 
 With the full ~20K-match dataset, every architecture lands in a tight 0.687–0.702
-val_acc band — a clear improvement on prior incomplete data, and good enough that the
+scorer accuracy band — a clear improvement on prior incomplete data, and good enough that the
 5-layer best-by-val-acc checkpoint (epoch 12) is a defensible candidate for gen2.
 
 The dominant signal across the sweep is overfitting: train_acc climbs past 0.75 while
@@ -161,7 +161,7 @@ interaction.
 
 6-layer at varying dropout:
 
-| n_layers | dropout | Peak val_acc | Peak epoch | train_acc at e50 |
+| n_layers | dropout | Peak scorer accuracy | Peak epoch | train_acc at e50 |
 |----------|---------|--------------|------------|------------------|
 | 6        | 0.1     | 0.6963       | 12         | 0.969            |
 | 6        | **0.2** | **0.7015**   | 14         | 0.941            |
@@ -178,7 +178,7 @@ above):
 
 ## What the sweep shows
 
-1. **Textbook inverted-U on dropout strength.** val_acc peaks at dropout=0.2 and
+1. **Textbook inverted-U on dropout strength.** Scorer accuracy peaks at dropout=0.2 and
    falls off monotonically on both sides. The full spread across all four dropout
    values is only 5.2 pp (0.6963 → 0.7015), barely above seed noise on a ~4K val set.
 2. **Peak epoch shifts later as dropout increases** (12 → 14 → 20 → 19 across the
@@ -193,21 +193,21 @@ above):
    recovers the 6-layer's lost capacity but slightly hurts the 5-layer that didn't
    need the regularization. Best-of-each-architecture lands in a statistical tie at
    0.7015–0.7017.
-5. **The ~0.70 val_acc ceiling is real.** It survives architecture variation
+5. **The ~0.70 scorer accuracy ceiling is real.** It survives architecture variation
    (2–6 layers) and dropout variation (0–0.4). What changed across the sweep is
    *how reliably* a given configuration reaches the ceiling, not where the ceiling
    sits.
 
 ## Why dropout doesn't break the ceiling (and what it does buy)
 
-The val_acc ceiling at ~0.70 is partly **irreducible Bo7 noise**: even a perfect
+The scorer accuracy ceiling at ~0.70 is partly **irreducible Bo7 noise**: even a perfect
 oracle scorer can't predict every Bo7 match, because individual MTG games are
 stochastic. If a deck's "true" win probability against another is 65%, it still loses
-a Bo7 ~20% of the time. That sets a hard upper bound on val_acc — somewhere in the
+a Bo7 ~20% of the time. That sets a hard upper bound on scorer accuracy — somewhere in the
 0.72–0.78 range, plausibly — that no regularization knob can move. The ~0.70 plateau
 this sweep keeps hitting is uncomfortably close to that floor.
 
-What dropout does buy, despite the flat val_acc:
+What dropout does buy, despite the flat scorer accuracy:
 
 - **Score-magnitude control.** No-dropout runs saw winner-vs-loser score std grow
   from ~0.5 → ~5 over 30 epochs (an unbounded scoring head with nothing constraining
@@ -217,7 +217,7 @@ What dropout does buy, despite the flat val_acc:
   gracefully on inputs unlike anything in training. This is exactly the gen1 failure
   mode that motivated gen2 in the first place — gen1 rates its own deck-search decks
   highly because the scorer was over-confident on OOD inputs. Dropout's payoff for
-  this issue is invisible to val_acc (which is measured in-distribution) but should
+  this issue is invisible to scorer accuracy (which is measured in-distribution) but should
   show up in `evaluate-scorer` head-to-head matches against forge-best.
 - **More useful epochs.** The val_loss minimum shifts from epoch 4–7 (no dropout) to
   epoch 14 (dropout 0.2) — roughly 2× more training is "useful" before overfit
@@ -226,20 +226,20 @@ What dropout does buy, despite the flat val_acc:
 ## Decisions taken
 
 - **Default `--n-layers` raised from 2 to 6**, **default `--dropout` raised from 0
-  to 0.2.** This is the configuration that matched the best no-dropout val_acc
+  to 0.2.** This is the configuration that matched the best no-dropout scorer accuracy
   (5-layer baseline, 0.7017) while also providing the OOD robustness benefits
   dropout brings. The 6L + dropout choice over 5L no-dropout was made on the
-  robustness argument: val_acc is a tie, but dropout is the lever that more
+  robustness argument: scorer accuracy is a tie, but dropout is the lever that more
   directly addresses the original gen2 motivation.
 - **Stopped tuning dropout.** The 5.2 pp full spread across the dropout sweep is too
   small to justify a finer search. Subsequent experiments should explore directions
   that can plausibly move the ceiling, not knobs that demonstrably can't.
 - **Skipped AdamW + weight decay for now.** Originally planned as the natural next
   regularization knob after dropout, but the dropout sweep already established that
-  the val_acc ceiling at ~0.70 is unlikely to move meaningfully with another
+  the scorer accuracy ceiling at ~0.70 is unlikely to move meaningfully with another
   regularization knob — weight decay would attack a different failure mode
   (unbounded weight growth) but produce the same kind of "smooth out the model"
-  pressure. The realistic upside (~+0.5 pp on val_acc) didn't justify the
+  pressure. The realistic upside (~+0.5 pp on scorer accuracy) didn't justify the
   implementation cost (new optimizer, new CLI flag, ablation runs) compared to
   the multi-pooling experiment that's expected to actually move the ceiling.
 
@@ -288,20 +288,20 @@ actually use.
 Three runs at 6-layer, dropout 0.2, on `match-outcomes.txt` (~27K matches at run
 time):
 
-| Run                                 | Peak val_acc | Peak epoch | Epoch-1 train_acc |
+| Run                                 | Peak scorer accuracy | Peak epoch | Epoch-1 train_acc |
 |---|---|---|---|
 | Multi-pool + deck-stats (×1)        | 0.6952       | 14         | 0.6049            |
 | Multi-pool + deck-stats (×50)       | 0.6956       | 13         | 0.6352            |
 | Multi-pool + deck-stats (×200)      | 0.6941       | 12         | 0.6435            |
 
 For comparison, the previous best on the smaller (~20K) corpus was the 6L + dropout
-0.2 baseline at peak val_acc 0.7015. None of the three new runs moved the val_acc
+0.2 baseline at peak scorer accuracy 0.7015. None of the three new runs moved the scorer accuracy
 ceiling at all — the spread across deck-stats scales (×1 to ×200) is 0.0015,
 well within seed noise.
 
 ## Diagnostic: was the new path actually being used?
 
-When the first two runs landed at the same val_acc as the no-deck-stats baseline, I
+When the first two runs landed at the same scorer accuracy as the no-deck-stats baseline, I
 worried the deck_stats might be silently zero (e.g., text files failing to load
 during dataset prep). A direct test on the loaded training data confirmed:
 
@@ -330,7 +330,7 @@ gradient norms grew to 10–15 (vs ~3–5 in the unscaled run), and SAB-stack gr
 norms shrank — the MLP was clearly being forced to attend to the loud deck-stats
 input.
 
-But by epoch 12–14, every run converged to the same val_acc ≈ 0.695. The model is
+But by epoch 12–14, every run converged to the same scorer accuracy ≈ 0.695. The model is
 *trying* to use the deck stats, succeeding (in the sense of letting them influence
 training), and getting nothing extra in return.
 
@@ -354,13 +354,13 @@ attention pattern including "uniform" (mean) or "spike on the largest activation
 
 The redundancy theory predicts exactly what we observed:
 - Faster early training (the deck stats are easier to use than re-deriving them).
-- Same converged val_acc (the slower path catches up).
+- Same converged scorer accuracy (the slower path catches up).
 - Higher MLP gradient norms when stats are amplified (the model genuinely uses the
   loud signal but it doesn't carry new info).
 
 ## Why the ~0.70 ceiling is now strongly evidenced as the data noise floor
 
-We have **four independent interventions** that all converge at ~0.70 val_acc:
+We have **four independent interventions** that all converge at ~0.70 scorer accuracy:
 
 | Intervention                           | Outcome             |
 |---|---|
@@ -381,8 +381,8 @@ mode of the model:
 | Multi-view pooling | Information bottleneck at the pooling step (PMA missing peaks/averages) |
 | Hand-computed deck stats | Information the model can't derive (counts, thresholds) |
 
-If the val_acc ceiling were caused by *any* of these failure modes, the matching
-intervention would have moved val_acc. When all four leave it untouched, the bottleneck
+If the scorer accuracy ceiling were caused by *any* of these failure modes, the matching
+intervention would have moved scorer accuracy. When all four leave it untouched, the bottleneck
 is most likely outside the model entirely — i.e. a property of the data itself.
 
 This is the classical "irreducible error" in bias–variance decomposition: the chunk of
@@ -426,7 +426,7 @@ in-game randomness that lives entirely outside the card lists.
 ### The oracle ceiling for this corpus
 
 A "perfect" model is one that knows the true per-game `p` for every matchup and
-always predicts the deck with `p > 0.5`. Its val_acc on a corpus is just the average
+always predicts the deck with `p > 0.5`. Its scorer accuracy on a corpus is just the average
 of `P(better deck wins Bo7)` over the matchup distribution.
 
 The corpus we're training on contains a mix of matchup difficulties (see
@@ -458,17 +458,17 @@ times and using a majority-vote label.
 
 - **Reverted the multi-pool and deck-stats changes.** They added ~50% more MLP
   parameters, ~10 minutes per training run for per-deck card-text parsing, and
-  a `--deck-stats-scale` CLI flag, all for zero val_acc benefit. The PMA-only
+  a `--deck-stats-scale` CLI flag, all for zero scorer accuracy benefit. The PMA-only
   architecture is functionally equivalent and simpler.
 - **The dropout commit and the timestamped logging stay** — those were unambiguous
   wins and not affected by the revert.
-- **Stopped pursuing architectural complexity** as a path to higher val_acc on
+- **Stopped pursuing architectural complexity** as a path to higher scorer accuracy on
   this dataset. Three different architectural categories (regularization, pooling,
   deterministic features) all hit the same wall.
 
 ## Two stacked sources of remaining error
 
-The val_acc gap between us (0.695) and 100% is two distinct contributions stacked
+The scorer accuracy gap between us (0.695) and 100% is two distinct contributions stacked
 on top of each other:
 
 1. **Label noise** — even a perfect oracle-model can't predict labels that the
@@ -505,7 +505,7 @@ where it likely fails:
 
 Phase B (unfreezing at low learning rate) lets the encoder shift toward features
 that predict deck quality rather than price. That's a different bottleneck from the
-four already tested, with plausible room to move val_acc by a few pp before
+four already tested, with plausible room to move scorer accuracy by a few pp before
 hitting the oracle ceiling.
 
 ### "Bo7 didn't help much over Bo3" doesn't predict "unfreeze won't help much"
@@ -522,7 +522,7 @@ by addressing the model-side bottleneck.
 
 ### What can actually push past the ~0.78 ceiling
 
-If the goal is val_acc above ~0.78, neither model improvements nor format extension
+If the goal is scorer accuracy above ~0.78, neither model improvements nor format extension
 to Bo7 will get you there — both attack the model-imperfection bucket only. You'd
 need to attack the *labels* themselves:
 
@@ -538,12 +538,12 @@ can push the noise ceiling itself higher.
 
 ## Recommendations for the next iteration
 
-The val_acc ceiling at ~0.70 is now well-established as data-limited rather than
+The scorer accuracy ceiling at ~0.70 is now well-established as data-limited rather than
 model-limited. The remaining levers worth pulling, in order of expected impact:
 
 1. **More self-play data.** At ~27K matches we are still in the regime where more
    data plausibly moves the ceiling (assuming the noise floor really is ~0.72+).
-   Doubling the corpus is more likely to lift val_acc than any architecture or
+   Doubling the corpus is more likely to lift scorer accuracy than any architecture or
    hyperparameter sweep at this point.
 2. **Unfreeze the card embeddings (Phase B in the spec).** The frozen
    price-predictor encoder is now the upstream constraint — adding more deck-level
@@ -551,9 +551,9 @@ model-limited. The remaining levers worth pulling, in order of expected impact:
    themselves. Phase-B fine-tuning lets the embeddings shift toward
    deckbuilding-relevant features (complementarity, role identification) that the
    price-predictor objective never optimized for.
-3. **Stop measuring success by val_acc.** The dropout/architecture changes might
+3. **Stop measuring success by scorer accuracy.** The dropout/architecture changes might
    still meaningfully improve deployment behavior on out-of-distribution inputs
-   (e.g., gen1's reward-hacked decks) without showing up in val_acc, which is
+   (e.g., gen1's reward-hacked decks) without showing up in scorer accuracy, which is
    measured in-distribution. The acid test is `evaluate-scorer --set <SET>` head-
    to-head matches against forge-best on a fixed pool set, comparing match-win
    rate across candidate checkpoints. That's the metric that actually reflects

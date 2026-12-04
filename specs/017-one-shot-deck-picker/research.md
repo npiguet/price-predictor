@@ -22,7 +22,7 @@ least once. Concrete pointers below.
 | `DeckScorer` (SAB stack + PMA + scoring MLP) | `src/sealed/domain/deck_scorer.py:78` | Set-input transformer with SAB layers — exactly the trunk the picker needs | **Reuse SAB primitive.** The `SAB` class (`deck_scorer.py:26`) is the unit set-transformer block; import and reuse it. No PMA in the picker (per-card head, not pooled). Aux head uses mean-pool (built inline, no new abstraction). |
 | `DeckSearch` (iterative SA picker) | `src/sealed/domain/deck_search.py:103` | Same role (pool → 23 nonland cards) the picker plays, but via search instead of policy | **Parallel concept.** The picker replaces the search loop at inference. Keep `DeckSearch` (still used by `build-decks`, `evaluate-scorer`); add a sibling `DeckPicker` in `domain/`. `_partition_pool` and `is_land_embedding` semantics are reused identically. |
 | `BuildDecksUseCase` (build-decks CLI use case) | `src/sealed/application/build_decks.py:80` | Same role `pick-decks` plays: pool file → generated-decks.txt | **Mirror, do not share.** The two diverge in the per-pool inner loop (SA vs. forward pass) and in checkpoint-loading types (scorer vs. picker). Factor common pieces (`_count_complete_lines_and_truncate_partial`, log line cadence, deck-line writer) only after the picker version is working — premature extraction would cross-couple two specs that are still settling. Survey-mandated follow-up: once both work, evaluate whether the resume/append loop is extractable. |
-| `ScorerStore` (scorer .pt persistence) | `src/sealed/infrastructure/scorer_store.py:39` | Saves `(model_state_dict, optimizer_state_dict, epoch, best_val_*, config)` + optional encoder bits | **Mirror as `PickerStore`.** Same shape, different config dataclass (`DeckPickerConfig`), different "best val" metric (`best_val_reward`, not `best_val_accuracy`). Reuse `torch_checkpoint.save_checkpoint` / `load_checkpoint` underneath (`src/price_predictor/infrastructure/torch_checkpoint.py:14`). |
+| `ScorerStore` (scorer .pt persistence) | `src/sealed/infrastructure/scorer_store.py:39` | Saves `(model_state_dict, optimizer_state_dict, epoch, best_scorer_accuracy, config)` + optional encoder bits | **Mirror as `PickerStore`.** Same shape, different config dataclass (`DeckPickerConfig`), different "best val" metric (`best_validation_reward`, not `best_scorer_accuracy`). Reuse `torch_checkpoint.save_checkpoint` / `load_checkpoint` underneath (`src/price_predictor/infrastructure/torch_checkpoint.py:14`). |
 | `EmbeddingTable` (live card-embedding lookup) | `src/sealed/infrastructure/match_outcomes_loader.py:EmbeddingTable` | Wraps a `(N_cards, d_model)` tensor with name↔index lookup, supports per-batch text-vector splicing for Phase B | **Reuse.** The picker training loop needs `embeddings[pool_card_index]` lookups identical to what the scorer does. Phase B is out of scope; only the frozen-cache read path is needed. |
 | `ConvertedCardLocator` (name → .txt / .npz lookup with prefix-fallback + sanitization) | `src/sealed/infrastructure/converted_card_locator.py:27` | Resolves card names to files, handles A-/double-faced/meld edge cases | **Reuse unmodified.** The picker reads embeddings through this; identical semantics to `build-decks`. |
 | `parse_pools` / `GeneratedDeck` (pool file + generated-decks file readers/writers) | `src/sealed/infrastructure/pool_file_reader.py:32, 18` | The picker's input and output file formats are exactly these | **Reuse `parse_pools` for input; mirror `build_decks.py` line-by-line writer for output.** Output format identical (`LABEL;SET_CODE;Card1\|...\|Card40`), so the same `parse_generated_decks` reader works downstream. |
@@ -75,7 +75,7 @@ Specific mirrored conventions:
 | Folder layout `domain/<model>_model.py`, `application/train_<model>.py` + `<verb>_<model>s.py`, `infrastructure/<model>_store.py` | `deck_scorer.py`, `train_scorer.py`, `evaluate_scorer.py`/`build_decks.py`, `scorer_store.py` | `deck_picker.py`, `train_picker.py`, `pick_decks.py`, `picker_store.py` |
 | Dataclass-backed CLI config | `TrainScorerConfig` (`train_scorer.py:40`) | `TrainPickerConfig` + `PickDecksConfig` |
 | Hardcoded `random_seed = 42` | `TrainScorerConfig.random_seed = 42` (`train_scorer.py:61`); spec 017 §FR-018 mandates the same for the picker (no CLI flag, hardcoded) | Inline constant in `train_picker.py`. |
-| Best-checkpoint dual-file persistence (`best_*.pt` + `latest.pt`) | `TrainScorerConfig.best_checkpoint_name()` / `latest_checkpoint_name()` (`train_scorer.py:77`) | Mirror: `latest.pt` overwritten each epoch; `best_{timestamp}.pt` overwritten on new val-reward best. Run-stamped best name (vs. the scorer's arch-stamped name) so runs don't clobber each other. No per-epoch snapshot files. (Spec 017 §FR-037.) |
+| Best-checkpoint dual-file persistence (`best_*.pt` + `latest.pt`) | `TrainScorerConfig.best_checkpoint_name()` / `latest_checkpoint_name()` (`train_scorer.py:77`) | Mirror: `latest.pt` overwritten each epoch; `best_{timestamp}.pt` overwritten on new validation-reward best. Run-stamped best name (vs. the scorer's arch-stamped name) so runs don't clobber each other. No per-epoch snapshot files. (Spec 017 §FR-037.) |
 | Fail-fast width check (scorer vs. cache) | `_check_scorer_width` (`train_scorer.py:430`) | `_check_picker_width` (cache vs. scorer; cache vs. picker checkpoint). |
 | `--resume` mutually exclusive with bootstrap; architecture flags rejected on either; resume-precedence resolution | `cli.py:_RESUMABLE_FLAG_NAMES`, `_TRAIN_SCORER_ARCHITECTURE_FLAGS`, `run_train_scorer` validation block | Same pattern with `_TRAIN_PICKER_ARCHITECTURE_FLAGS` + `_RESUMABLE_PICKER_FLAG_NAMES`. |
 | `--label` parser rejects `;` / `\|` / whitespace | `_parse_label` (`cli.py:35`) | Reuse the same `_parse_label` for `pick-decks --label`. |
@@ -87,16 +87,16 @@ for the picker. No deviations from established patterns.
 
 | Pattern instance count |
 |---|
-| **Best-checkpoint helper**: `train_scorer.py` (val_acc), `train_encoder.py` (val_loss). Picker would be the third instance (val_reward). |
+| **Best-checkpoint helper**: `train_scorer.py` (scorer accuracy), `train_encoder.py` (val_loss). Picker would be the third instance (validation reward). |
 | **Training-loop scaffolding** (resume / bootstrap / persist / fail-fast width check / early-stop on patience): `train_scorer.py` and `train_encoder.py` both have it; picker would be the third. |
 | **Pool-file-driven generated-decks writer**: only `build_decks.py` has it; `pick_decks.py` would be the second. Not a third-instance trigger. |
 
 The third-instance trigger fires for **best-checkpoint helper** and
 **training-loop scaffolding** patterns. Spec 016's plan (research.md §"Third-instance check")
 already noted that the encoder and scorer's `_BestCheckpoint`-style logic
-diverges enough (val_acc vs. val_loss; different metadata fields) that a
+diverges enough (scorer accuracy vs. val_loss; different metadata fields) that a
 shared abstraction was deferred. The picker introduces yet another metric
-(val_reward) and a different update semantic (REINFORCE per-pool vs.
+(validation reward) and a different update semantic (REINFORCE per-pool vs.
 pairwise BCE).
 
 **Decision**: do **not** extract a shared abstraction in this feature. The
@@ -306,7 +306,7 @@ structured line:
 e.g.:
 
 ```
-epoch 12  val_reward=4.213  auditor_corr=0.81  | colors_mean=2.3 creatures_mean=14.8 type_creature_share=0.64  cmc_hist=[5.1, 6.7, 5.3, 3.9, 2.0]
+epoch 12  validation_reward=4.213  auditor_corr=0.81  | colors_mean=2.3 creatures_mean=14.8 type_creature_share=0.64  cmc_hist=[5.1, 6.7, 5.3, 3.9, 2.0]
 ```
 
 **Rationale**: Five bins keep the line readable per Q4 of the clarify session.
@@ -345,7 +345,7 @@ Both files carry the same payload (FR-038):
 - `optimizer_state_dict` — AdamW state.
 - `config` — `DeckPickerConfig` (architecture; includes input width).
 - `epoch` — current epoch counter.
-- `best_val_reward` — float; the best validation reward seen so far.
+- `best_validation_reward` — float; the best validation reward seen so far.
 - `train_config` — JSON-friendly dict of `TrainPickerConfig` for resume
   precedence (mirrors `train_scorer.py:_build_train_config`).
 

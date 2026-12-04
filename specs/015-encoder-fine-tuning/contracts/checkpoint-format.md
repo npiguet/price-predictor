@@ -18,7 +18,7 @@ keys:
 | `model_state_dict` | `dict[str, Tensor]` | required | required | Scorer (`DeckScorer`). |
 | `optimizer_state_dict` | `dict` | required | required | `AdamW`. Phase A: single param group. Phase B: two groups (scorer, encoder). |
 | `epoch` | `int` | required | required | Last completed epoch (0-indexed in `start_epoch + epoch_idx`). |
-| `best_val_accuracy` | `float` | required | required | Peak validation accuracy seen so far. |
+| `best_scorer_accuracy` | `float` | required | required | Peak scorer accuracy seen so far. |
 | `config` | `dict` | required | required | `asdict(ScorerConfig)` — architecture only (fields: `d_model`, `n_layers`, `n_heads`, `n_seeds`, `d_ff`, `mlp_hidden`, `dropout`). |
 | `train_config` | `dict[str, Any]` | required | required | All `train-scorer` CLI flag values (FR-009). |
 | `encoder_state_dict` | `dict[str, Tensor]` | absent | required | `CardPriceTransformerModel.state_dict()` — token embedding table + position embedding + encoder stack + output dropout. (FR-009) |
@@ -118,7 +118,7 @@ When `train-scorer --scorer-checkpoint <phaseA>.pt [...]` runs:
 | `config` | Loaded; the scorer is constructed with this architecture (CLI architecture flags rejected). |
 | `optimizer_state_dict` | **Ignored**. New optimizer is built from scratch. |
 | `epoch` | **Ignored**. New run starts at epoch 0. |
-| `best_val_accuracy` | **Ignored**. New run resets to `-1.0`. |
+| `best_scorer_accuracy` | **Ignored**. New run resets to `-1.0`. |
 | `train_config` | **Ignored** (the new run defines its own). |
 | `encoder_state_dict` (if present, i.e. user passed a Phase B checkpoint) | **Ignored**. Encoder weights for the fresh run come from `--encoder-checkpoint` per FR-003. |
 
