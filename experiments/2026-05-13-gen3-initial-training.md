@@ -10,13 +10,13 @@ sealed-trained encoder built per the spec at
 [`specs/2026-05-03-card-winnability-pretraining.md`](../specs/2026-05-03-card-winnability-pretraining.md).
 
 That spec trains a dedicated encoder from random init on per-card targets
-derived from per-game play data (nine regression heads — net winning influence
+derived from per-game play data (five label heads predicting nine labels — net winning influence
 on the play and on the draw, played rate, cast-lift, and a per-color affinity
 for each of WUBRG — plus a masked-token reconstruction auxiliary). It replaces
-the 512 price-predictor encoder dims that gen1/gen2 used as their per-card
+the 512 price encoder dims that gen1/gen2 used as their per-card
 representation. The motivation, established in
 [`experiments/2026-05-02-deterministic-feature-reliance.md`](2026-05-02-deterministic-feature-reliance.md),
-was that the price-predictor encoder is loosely aligned with sealed playability
+was that the price encoder is loosely aligned with sealed playability
 and confounded by collector/reserved-list effects, leaving per-card quality
 discrimination as the dominant remaining bottleneck.
 
@@ -267,7 +267,7 @@ sealed convention more closely than either `forge-best` (rigidly 2-color, no
 flexibility) or gen2 (over-splashing).
 
 The most plausible mechanism is two of the new encoder's per-card
-regression targets that the price-predictor encoder couldn't have
+regression targets that the price encoder couldn't have
 provided: `cast_lift` (per-card win-rate lift conditional on actually
 casting the card) and the five `color_lift_X` heads (per-card win-rate
 lift contribution split by color). `cast_lift` directly penalizes cards
@@ -279,7 +279,7 @@ heuristic, all from per-card targets — no deck-shape constraint anywhere
 in the scorer.
 
 Gen2's analysis explicitly identified splash overfitting as a probable
-failure mode of the price-predictor encoder, which had no playability
+failure mode of the price encoder, which had no playability
 signal at all (text embeddings driven by collector value, not by
 castability). Gen3 measurably fixes the splash-discipline half of that
 diagnosis without any deliberate scorer-side intervention.
@@ -319,7 +319,7 @@ sorcery timing (when to bolt, when to wrath, when to counter) is
 handled poorly. A creature card therefore realizes closer to its full
 objective potential when Forge pilots it than a non-creature spell of
 equivalent objective strength does. The per-card labels the encoder's
-regression heads fit (derived from `cards-played.txt`) encode this
+label heads fit (derived from `cards-played.txt`) encode this
 piloting asymmetry directly: creatures win more games in Forge's
 hands, so creatures' `score_play` and `cast_lift` labels go up, and
 the scorer learns to prefer them. W and G concentrate the effect

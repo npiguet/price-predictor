@@ -43,7 +43,7 @@ lands at `cards-played.txt` write time (FR-004a, satisfied by
 | Principle | Status | Notes |
 |---|---|---|
 | I. Fast Automated Tests | **PASS** | New unit tests cover the two-pass aggregator (primary + per-color), the FR-011 label arithmetic in raw and shrunk form, FR-012 zero-denominator handling, FR-013a header + 23-column row format, FR-014b masking (probability + non-special-token-only), FR-015a MLM head shape, FR-017 per-batch sum-to-1 weight normalization, and FR-018 stratification fallback. The slow integration smoke is upgraded but stays marked `@pytest.mark.integration` so the fast suite remains fast. |
-| II. Simplicity First | **PASS** | No new packages, no new modules, no new domain entities outside the existing `train_encoder.py` private dataclasses. The five regression-head families are realized as a single `nn.ModuleDict` of small linear projections off the shared pooled vector — no per-head encoder stack. The MLM head is one `nn.Linear`. The two-pass aggregator stays in `train_encoder.py` (single-file responsibility). The shared encoder `_BestCheckpoint` helper that already lives in `train_encoder.py` (mirroring `train_transformer.py`) is reused as-is — no premature extraction. |
+| II. Simplicity First | **PASS** | No new packages, no new modules, no new domain entities outside the existing `train_encoder.py` private dataclasses. The five label-head families are realized as a single `nn.ModuleDict` of small linear projections off the shared pooled vector — no per-head encoder stack. The MLM head is one `nn.Linear`. The two-pass aggregator stays in `train_encoder.py` (single-file responsibility). The shared encoder `_BestCheckpoint` helper that already lives in `train_encoder.py` (mirroring `train_transformer.py`) is reused as-is — no premature extraction. |
 | III. Data Integrity | **PASS** | The aggregator validates input via the existing `iter_rows` parser (rejects malformed lines mid-file, tolerates a final partial line for JVM-crash recovery). The corpus-consistency check (FR-023d) runs after pass 1 so the failure message can name the offending cards. The encoder checkpoint excludes regression and MLM heads at save time via the existing `_ENCODER_PREFIXES` filter on `SealedEncoderStore` — newly-added head modules use prefixes outside that set so no leakage is possible. Random seed is fixed at 42 (FR-022); aggregation is deterministic given a fixed input file. |
 | IV. Domain-Driven Design | **PASS** | Layering preserved: `domain/encoder_model.py` extends architecture only; `application/train_encoder.py` owns the use case (aggregation, label map, training/validation split, training loop); `infrastructure/encoder_store.py` and `cli.py` are extended for new payload fields and CLI flags. Aggregation never reaches into `infrastructure/`; corpus reads go through the existing `ConvertedCardLocator` adapter. The dependency graph stays inward-only (infra → app → domain). |
 | V. MTG Forge Interoperability | **PASS** | No Forge-facing or remote-API changes. The Java `forge-connector` module is untouched; its existing `PlayedCardCollector.shouldRecord()` and `MatchGenerator.BASIC_LAND_NAMES` already implement FR-004a (basic-land filtering). The `cards-played.txt` schema documented by spec 014 is unchanged. |
@@ -64,8 +64,8 @@ Full survey: [research.md#codebase-survey](research.md#codebase-survey).
 - *Replace* the single-scalar `CardLabel` dataclass with a 9-cell `CardCounters` + `CardLabels` pair (research.md §1.1).
 - *Replace* `_aggregate_counts` with `_aggregate_pass_one` (primary + @play counters) and `_aggregate_pass_two` (per-color counters keyed off `mana cost:`).
 - *Add* `[MASK]` to `_seed_special_tokens` in `price_predictor.application.build_vocabulary` (FR-009a) — a one-line addition, but it must precede `train-encoder` development so the vocab-build path produces the token.
-- *Extend* `SealedEncoderModel` with a `nn.ModuleDict` of regression heads + an MLM head (`Linear(d_model, vocab_size)`) that reads the contextualized token sequence (pre-pool).
-- *Update* `SealedEncoderStore._ENCODER_PREFIXES` documentation and assertion error message to name the new head prefixes that are intentionally filtered out (`regression_heads.`, `mlm_head.`).
+- *Extend* `SealedEncoderModel` with a `nn.ModuleDict` of label heads + an MLM head (`Linear(d_model, vocab_size)`) that reads the contextualized token sequence (pre-pool).
+- *Update* `SealedEncoderStore._ENCODER_PREFIXES` documentation and assertion error message to name the new head prefixes that are intentionally filtered out (`label_heads.`, `mlm_head.`).
 - *Add* `--mlm-weight` (default 0.1) and `--mlm-mask-prob` (default 0.15) flags to `_build_train_encoder_parser` and the `TrainEncoderConfig` dataclass.
 - *Update* `cards-win-rates.txt` writer: header row, 23 columns per row, sort key changes from raw_ratio to `shrunk_score_play`.
 
@@ -173,7 +173,7 @@ tests/unit/sealed/
 │                                 #   - forward returns the new dict shape under training=True
 │                                 #   - encode() (inference) is unchanged: returns (B, 2*d_model)
 │                                 #   - mlm_head logits shape (B, T, vocab_size)
-│                                 #   - state_dict prefixes: regression_heads.* and mlm_head.*
+│                                 #   - state_dict prefixes: label_heads.* and mlm_head.*
 │                                 #     are present in the live model and absent from the saved file
 └── infrastructure/
     └── test_encoder_store.py     # MODIFIED: round-trip with new heads in the live model;

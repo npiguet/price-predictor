@@ -10,7 +10,7 @@
 ### Session 2026-04-29
 
 - Q: When resuming a Phase A checkpoint into a Phase B run (or vice versa), what should happen to the saved optimizer state given the parameter-group mismatch? → A: Reject the invocation. `--resume` is phase-locked — the resumed checkpoint's phase must match the current run's phase, with no override flag.
-- Q: How should a fresh Phase B run obtain its starting scorer weights now that `--resume` is phase-locked? → A: Add a new `--scorer-checkpoint <ckpt>` flag to `train-scorer` that loads scorer weights only (no optimizer state, epoch counter, or `best_scorer_accuracy`). Phase B kickoff is `train-scorer --scorer-checkpoint <phaseA>.pt --encoder-checkpoint <pp>.pt --embedding-lr 1e-7`. Mutually exclusive with `--resume`.
+- Q: How should a fresh Phase B run obtain its starting scorer weights now that `--resume` is phase-locked? → A: Add a new `--scorer-checkpoint <ckpt>` flag to `train-scorer` that loads scorer weights only (no optimizer state, epoch counter, or `best_scorer_accuracy`). Phase B kickoff is `train-scorer --scorer-checkpoint <phaseA>.pt --encoder-checkpoint <pp>.pt --encoder-lr 1e-7`. Mutually exclusive with `--resume`.
 - Q: How is the `embedding_drift` reference batch constructed? → A: All unique cards in the very first Phase B training batch, captured during that step's forward pass before the optimizer step. No separate sampling code; the captured vectors become the step-0 baseline reused for the rest of the run.
 - Q: What should `encode-cards --scorer-checkpoint <ckpt>` do when the supplied checkpoint contains no `encoder.state_dict` (i.e. it is a Phase A checkpoint)? → A: Reject the invocation with a clear error message that points the user at `--encoder-checkpoint` for non-Phase-B sources. No silent fallback or no-op.
 - Q: What is the validation cadence, and therefore the granularity of `--patience` early stopping? → A: Once per epoch (end of epoch). `scorer_accuracy`, `embedding_drift`, and encoder gradient norm are all logged at end of every epoch; `--patience` counts epochs without a new peak `scorer_accuracy`.
@@ -20,7 +20,7 @@
 - Q: Is the "encoder gradient norm" logged in FR-012 a single combined norm or split per sub-component? → A: Single combined L2 norm across the whole encoder parameter group (token embedding table + SAB layers + output projection).
 - Q: Which CLI flags belong in the checkpoint's `config` dict (FR-009/FR-010)? → A: All `train-scorer` CLI flags that affect training — architecture, optimizer, data, and schedule — so the checkpoint is self-describing for reproducibility. The override-on-resume rule lets the user change runtime knobs between resumes.
 - Q: When `--scorer-checkpoint <phaseA>.pt` bootstraps a fresh Phase B run, how should scorer architecture flags (`--n-layers`, `--n-heads`, `--n-seeds`, `--d-ff`, `--mlp-hidden`) be resolved against the checkpoint's stored `config`? → A: Inherit architecture from the checkpoint's `config` dict; reject any CLI architecture flag as a conflict with a clear error.
-- Q: Should `train-scorer --embedding-lr <nonzero>` be allowed when neither `--scorer-checkpoint` nor `--resume` is supplied (i.e. Phase B from a randomly-initialized scorer)? → A: Reject the invocation with a clear error; Phase B always requires either `--scorer-checkpoint` (fresh bootstrap from Phase A) or `--resume` (continuing an existing Phase B run).
+- Q: Should `train-scorer --encoder-lr <nonzero>` be allowed when neither `--scorer-checkpoint` nor `--resume` is supplied (i.e. Phase B from a randomly-initialized scorer)? → A: Reject the invocation with a clear error; Phase B always requires either `--scorer-checkpoint` (fresh bootstrap from Phase A) or `--resume` (continuing an existing Phase B run).
 - Q: Does the `encode-cards` mutual-exclusivity rule between `--encoder-checkpoint` and `--scorer-checkpoint` trigger on the default `--encoder-checkpoint` value, or only when the user explicitly passes both? → A: Only an explicitly passed `--encoder-checkpoint` conflicts with `--scorer-checkpoint`; the default value applied when the user did not pass the flag does not trigger the error (mirrors the FR-004 carve-out on `train-scorer`).
 - Q: Should Phase A also adopt max-norm 1.0 gradient clipping after this feature ships, or should Phase A's existing clipping behavior be left unchanged? → A: Phase A also uses max-norm 1.0 clipping (single parameter group), so both phases share the same clipping policy and Phase A vs Phase B `scorer_accuracy` remains an apples-to-apples comparison.
 
@@ -30,7 +30,7 @@
 
 After Phase A scorer training plateaus on scorer accuracy, the user starts a
 second `train-scorer` invocation that bootstraps scorer weights from the Phase A
-checkpoint via `--scorer-checkpoint` and fine-tunes the price-predictor encoder
+checkpoint via `--scorer-checkpoint` and fine-tunes the price encoder
 jointly with the scorer. The encoder shifts from "what predicts a card's market
 price" toward "what predicts deck quality in sealed", which is the underlying
 goal of the embedding schedule referenced in the sealed deck picker spec.
@@ -42,7 +42,7 @@ it cannot produce shared-feature updates or transfer to unseen cards.
 
 **Independent Test**: Run Phase A to early-stop, then run a Phase B invocation
 with `--scorer-checkpoint <best_phaseA>.pt --encoder-checkpoint <pp>.pt
---embedding-lr 1e-7`. Verify the resulting checkpoint contains both
+--encoder-lr 1e-7`. Verify the resulting checkpoint contains both
 `scorer.state_dict` and `encoder.state_dict`, that training completes within
 the `--patience` early-stopping window, and that encoder gradient norms and
 `embedding_drift` are non-zero (i.e. the encoder is actually in the training
@@ -50,8 +50,8 @@ graph).
 
 **Acceptance Scenarios**:
 
-1. **Given** a Phase A scorer checkpoint and a price-predictor encoder
-   checkpoint, **When** the user runs `train-scorer --scorer-checkpoint <phaseA> --encoder-checkpoint <pp> --embedding-lr 1e-7`,
+1. **Given** a Phase A scorer checkpoint and a price encoder
+   checkpoint, **When** the user runs `train-scorer --scorer-checkpoint <phaseA> --encoder-checkpoint <pp> --encoder-lr 1e-7`,
    **Then** training proceeds with both parameter groups active starting
    from epoch 0 with a fresh AdamW state, the saved `best_*.pt` contains
    an `encoder.state_dict` key, and per-step encoder gradient norms are
@@ -61,7 +61,7 @@ graph).
    `--encoder-checkpoint` argument), **Then** training resumes with encoder
    weights loaded from the Phase B checkpoint itself rather than from the
    price-predictor file.
-3. **Given** the user runs `train-scorer` with `--embedding-lr 0` (the
+3. **Given** the user runs `train-scorer` with `--encoder-lr 0` (the
    default), **Then** the encoder is excluded from the training graph (Phase A
    semantics) and the resulting checkpoint contains no `encoder.state_dict`
    key.
@@ -158,7 +158,7 @@ it. Without this signal, the user only finds out after eval-scorer.
 1. **Given** Phase B training is in progress, **When** drift on the reference
    batch exceeds 1.0 within the first three epochs, **Then** the user can
    abort the run and restart from the Phase A checkpoint with a lower
-   `--embedding-lr`.
+   `--encoder-lr`.
 2. **Given** Phase B training is in progress, **When** the encoder gradient
    norm spikes for a single step, **Then** the per-parameter-group gradient
    clipping at max-norm 1.0 caps that step's movement before the optimizer
@@ -175,10 +175,10 @@ it. Without this signal, the user only finds out after eval-scorer.
   checkpoint already carries fine-tuned encoder weights, so an explicit
   `--encoder-checkpoint` would discard them. The error makes the intent
   conflict visible instead of silently doing the right thing.
-- **Cross-phase `--resume`** (e.g. `--resume <phaseA> --embedding-lr 1e-7`,
-  or `--resume <phaseB> --embedding-lr 0`): rejected per FR-004. The
+- **Cross-phase `--resume`** (e.g. `--resume <phaseA> --encoder-lr 1e-7`,
+  or `--resume <phaseB> --encoder-lr 0`): rejected per FR-004. The
   resumed checkpoint's phase (presence of `encoder.state_dict`) must match
-  the current run's phase (`--embedding-lr`). To start a fresh Phase B
+  the current run's phase (`--encoder-lr`). To start a fresh Phase B
   run from a Phase A checkpoint, use `--scorer-checkpoint` instead of
   `--resume`.
 - **Bootstrapping Phase B without `--encoder-checkpoint`**: a fresh Phase
@@ -195,16 +195,16 @@ it. Without this signal, the user only finds out after eval-scorer.
   `scorer.state_dict`; any CLI architecture flag on the same invocation
   is a conflict.
 - **Phase B without `--scorer-checkpoint` or `--resume`**: rejected per
-  FR-004a. `train-scorer --embedding-lr <nonzero>` requires one of the
+  FR-004a. `train-scorer --encoder-lr <nonzero>` requires one of the
   two bootstrap paths; running Phase B against a freshly-initialized
   scorer is never a valid workflow.
-- **Resuming with a different `--embedding-lr` than the original run**:
+- **Resuming with a different `--encoder-lr` than the original run**:
   permitted within the same phase (cross-phase resume is already
   rejected); the CLI flag overrides the value stored in `config` so the
   user can tune the learning rate between resumes.
 - **A card text the encoder never saw during Phase B**: `encode-cards
   --scorer-checkpoint` must run the fine-tuned encoder on it normally; no
-  fallback to the price-predictor encoder.
+  fallback to the price encoder.
 - **`encode-cards --scorer-checkpoint <phaseA>.pt`**: rejected with a
   clear error per FR-014. A Phase A checkpoint contains no
   `encoder.state_dict`, so there is no fine-tuned encoder to extract;
@@ -215,7 +215,7 @@ it. Without this signal, the user only finds out after eval-scorer.
   autograd accumulate gradients from every reference.
 - **Mid-batch cache lifetime**: the encoder cache must clear between training
   steps so each step builds a fresh computation graph.
-- **`--embedding-lr` specified but `--encoder-checkpoint` missing on a fresh
+- **`--encoder-lr` specified but `--encoder-checkpoint` missing on a fresh
   Phase B run started via `--scorer-checkpoint`**: the system must either
   default to the price-predictor latest checkpoint or fail clearly;
   silently leaving the encoder uninitialized is not acceptable.
@@ -224,12 +224,12 @@ it. Without this signal, the user only finds out after eval-scorer.
 
 ### Functional Requirements
 
-- **FR-001**: `train-scorer` MUST accept an `--embedding-lr` flag where `0`
+- **FR-001**: `train-scorer` MUST accept an `--encoder-lr` flag where `0`
   keeps the encoder out of the training graph (Phase A) and any non-zero
   value puts the encoder in the training graph (Phase B).
 - **FR-002**: `train-scorer` MUST remove the existing boolean
   `--unfreeze-embeddings` flag; encoder participation is fully determined by
-  `--embedding-lr`.
+  `--encoder-lr`.
 - **FR-003**: `train-scorer` MUST accept an `--encoder-checkpoint` flag,
   defaulting to `models/price-predictor/transformer/latest.pt`, used to load
   encoder weights into the encoder parameter group when starting a fresh
@@ -251,7 +251,7 @@ it. Without this signal, the user only finds out after eval-scorer.
   identifying the conflicting flag and directing the user to omit it.
 - **FR-004**: `--resume` is phase-locked: the resumed checkpoint's phase
   MUST match the current run's phase, where the current run's phase is
-  determined by `--embedding-lr` (`0` = Phase A, non-zero = Phase B) and
+  determined by `--encoder-lr` (`0` = Phase A, non-zero = Phase B) and
   the resumed checkpoint's phase is determined by the presence or absence
   of `encoder.state_dict`. Cross-phase resume MUST be rejected with a
   clear error; no override flag exists. When resuming a Phase B
@@ -262,7 +262,7 @@ it. Without this signal, the user only finds out after eval-scorer.
   embedded encoder weights. (The default value of `--encoder-checkpoint`
   applied when the user did not pass the flag does not trigger the
   error.)
-- **FR-004a**: A Phase B invocation (`--embedding-lr` non-zero) MUST be
+- **FR-004a**: A Phase B invocation (`--encoder-lr` non-zero) MUST be
   paired with either `--scorer-checkpoint` (fresh bootstrap from a
   Phase A checkpoint) or `--resume` (continuing an existing Phase B
   run). A Phase B invocation that supplies neither MUST be rejected
@@ -272,7 +272,7 @@ it. Without this signal, the user only finds out after eval-scorer.
 - **FR-005**: During Phase B training, the system MUST construct a single
   AdamW optimizer with two parameter groups: a scorer group at `--lr` and an
   encoder group (token embedding table + encoder SAB layers + output
-  projection) at `--embedding-lr`.
+  projection) at `--encoder-lr`.
 - **FR-005a**: Phase A training MUST also use AdamW (with a single parameter
   group at `--lr`), replacing the pre-existing Adam optimizer. Both phases
   share the same optimizer family so that resuming a Phase A checkpoint
@@ -283,7 +283,7 @@ it. Without this signal, the user only finds out after eval-scorer.
   per-pooled card vectors through the scorer's SAB stack and PMA pooling and the
   scoring MLP, and backpropagate the Bradley-Terry pairwise loss through the
   entire graph (scorer → encoder → token embedding table) when
-  `--embedding-lr > 0`.
+  `--encoder-lr > 0`.
 - **FR-007**: Within each Phase B training step, the system MUST cache the
   encoder output for each unique card and reuse it for all references to
   that card in the same batch, while still letting autograd accumulate
@@ -302,15 +302,15 @@ it. Without this signal, the user only finds out after eval-scorer.
   `encoder.state_dict`. The `config` dict MUST include every
   `train-scorer` CLI flag that affects training — architecture flags
   (`--n-layers`, `--n-heads`, `--n-seeds`, `--d-ff`, `--mlp-hidden`),
-  optimizer flags (`--lr`, `--embedding-lr`), data flags, and schedule
+  optimizer flags (`--lr`, `--encoder-lr`), data flags, and schedule
   flags (`--patience`, `--batch-size`, etc.) — so the checkpoint is
   self-describing for reproducibility.
 - **FR-009a**: Phase B `train-scorer` MUST write its `best_*.pt` and
   `latest_*.pt` files under filenames distinct from Phase A's, so a Phase B
   run does not overwrite the Phase A checkpoints in the same
   `--checkpoint-dir`. The Phase B `best_*.pt` filename MUST encode the
-  active `--embedding-lr`, since two Phase B runs that differ only in
-  `--embedding-lr` would otherwise collide. Reverting Phase B in favor of
+  active `--encoder-lr`, since two Phase B runs that differ only in
+  `--encoder-lr` would otherwise collide. Reverting Phase B in favor of
   Phase A is then a matter of pointing downstream tools back at the Phase
   A files, which survived the Phase B run intact.
 - **FR-010**: When resuming, CLI flags supplied on the resuming invocation
@@ -359,7 +359,7 @@ it. Without this signal, the user only finds out after eval-scorer.
   card under `output/cardsfolder/`, including cards never seen during Phase
   B training, by invoking the fine-tuned encoder on each card's text.
 - **FR-016**: Every new or changed CLI flag introduced by this feature
-  (`--embedding-lr`, `--encoder-checkpoint`, `--scorer-checkpoint`, and
+  (`--encoder-lr`, `--encoder-checkpoint`, `--scorer-checkpoint`, and
   `--patience` on `train-scorer`; `--encoder-checkpoint` and
   `--scorer-checkpoint` on `encode-cards`; plus the removal of
   `--unfreeze-embeddings`) MUST be documented in the corresponding
@@ -370,15 +370,15 @@ it. Without this signal, the user only finds out after eval-scorer.
 
 ### Key Entities
 
-- **Phase A checkpoint**: A scorer checkpoint produced with `--embedding-lr 0`.
+- **Phase A checkpoint**: A scorer checkpoint produced with `--encoder-lr 0`.
   Contains `scorer.state_dict` only and acts as the resumption source for a
   fresh Phase B run.
 - **Phase B checkpoint**: A scorer checkpoint produced with non-zero
-  `--embedding-lr`. Contains both `scorer.state_dict` and
+  `--encoder-lr`. Contains both `scorer.state_dict` and
   `encoder.state_dict`; the presence of `encoder.state_dict` is the
   authoritative signal that the checkpoint is from Phase B.
 - **Encoder parameter group**: The token embedding table, the encoder SAB
-  layers, and the output projection — the price-predictor encoder
+  layers, and the output projection — the price encoder
   components that participate in Phase B fine-tuning.
 - **Reference batch (drift metric)**: The set of unique cards in the very
   first Phase B training batch, with their post-encoder vectors captured

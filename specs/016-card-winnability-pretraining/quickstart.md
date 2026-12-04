@@ -81,18 +81,18 @@ log lines break out the regression and MLM components:
 Output artifacts:
 
 - `models/sealed/encoder/{timestamp}.pt` — best-by-full-validation-loss
-  checkpoint (regression heads and MLM head dropped at save time).
+  checkpoint (label heads and MLM head dropped at save time).
 - `models/sealed/encoder/latest.pt` — copy of the same.
 - `output/sealed/cards-win-rates.txt` — 23-column per-card label
   snapshot used by SC-005 verification.
 
 Verify the encoder weights are present and contain only encoder modules
-(no regression heads, no MLM head):
+(no label heads, no MLM head):
 
 ```powershell
 python -c "import torch; ckpt = torch.load('models/sealed/encoder/latest.pt', map_location='cpu', weights_only=False); print(sorted({k.split('.')[0] for k in ckpt['model_state_dict']}))"
 # Expected output: ['card_encoder', 'token_encoder']
-# (Notably absent: 'regression_heads', 'mlm_head'.)
+# (Notably absent: 'label_heads', 'mlm_head'.)
 ```
 
 Verify the new `cards-win-rates.txt` schema:
@@ -143,7 +143,7 @@ Phase B fine-tunes the encoder jointly with the scorer:
 ```powershell
 python -m sealed train-scorer `
     --scorer-checkpoint models/sealed/scorer/latest.pt `
-    --embedding-lr 1e-5
+    --encoder-lr 1e-5
 # --encoder-checkpoint default is the sealed encoder.
 ```
 

@@ -53,7 +53,7 @@ sealed defaults (Decision D-1, FR-007–FR-009a).
 
 ## `python -m sealed train-encoder`
 
-Train a sealed encoder + five regression heads + an MLM head on per-card
+Train a sealed encoder + five label heads + an MLM head on per-card
 winnability labels and an auxiliary mask-prediction objective. Saves only
 the encoder weights (FR-014, FR-016, FR-017, FR-020).
 
@@ -144,7 +144,7 @@ the encoder weights (FR-014, FR-016, FR-017, FR-020).
    re-read or re-tokenized per epoch.
 
 8. **Construct a fresh `SealedEncoderModel(SealedEncoderConfig(...))`**
-   with the `regression_heads` ModuleDict and the `mlm_head`, move to
+   with the `label_heads` ModuleDict and the `mlm_head`, move to
    GPU if available.
 
 9. **Train with**:
@@ -162,7 +162,7 @@ the encoder weights (FR-014, FR-016, FR-017, FR-020).
      before the masked sequence enters the token encoder. The MLM head
      is applied only at the masked positions of the contextualized
      sequence (it's position-wise).
-   - Per-batch per-head sum-to-1 weighted MSE on the 9 regression heads
+   - Per-batch per-head sum-to-1 weighted MSE on the 9 label-head outputs
      (Decisions D-11), summed with the `(1/5)` factor on the color-lift
      block per FR-017.
    - MLM cross-entropy at masked positions only; reduced by

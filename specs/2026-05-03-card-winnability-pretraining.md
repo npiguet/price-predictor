@@ -13,13 +13,13 @@ See [`experiments/2026-05-02-deterministic-feature-reliance.md`](../experiments/
 for the within-bucket win-rate analysis that surfaced this gap.
 
 A dedicated sealed encoder is trained from scratch on per-card targets
-derived from per-game play data. Nine parallel regression heads on top
-of a shared encoder supervise distinct facets of card behavior — net
+derived from per-game play data. Five parallel label heads on top
+of a shared encoder predict nine labels, distinct facets of card behavior — net
 winning influence on the play and on the draw, played rate, cast-lift,
 and a per-color affinity for each of WUBRG — and a masked-token
 reconstruction head provides dense self-supervision over the long-tail
-cards that the regression heads under-train. The encoder output replaces
-the price-predictor encoder as the source of the 512 transformer dims
+cards that the label heads under-train. The encoder output replaces
+the price encoder as the source of the 512 transformer dims
 fed into the sealed scorer. Initializing from price-predictor weights
 would re-introduce the very bias this spec is meant to remove, so the
 encoder is trained from random init and shaped entirely by the
@@ -179,7 +179,7 @@ original token feeds into the loss with a small weight.
 |---------------------------------|-----------------------------------------------------------------------------------------------------------------|
 | Dense per-token signal          | Tail cards still contribute meaningful gradient — every token of every card is a training example.              |
 | Self-supervised                 | No additional data collection or label noise.                                                                   |
-| Joint with regression heads     | Avoids the catastrophic-forgetting risk of pre-train-then-fine-tune; one optimization, one set of hyperparameters. |
+| Joint with label heads     | Avoids the catastrophic-forgetting risk of pre-train-then-fine-tune; one optimization, one set of hyperparameters. |
 | Regularizer                     | Encoder cannot collapse onto a few regression-label-specific dimensions; those dimensions still need to support token reconstruction across the full corpus. |
 
 # Data collection
@@ -480,7 +480,7 @@ stack (`N`), not into stacking pool layers.
 
 ## Heads
 
-All five regression heads are single linear projections of the card
+All five label heads are single linear projections of the card
 vector, with activation matched to each head's range:
 
 | Head           | Projection            | Activation       |
@@ -505,7 +505,7 @@ contextualized token (d_token) → Linear(d_token, vocab_size) → token logits
 
 Loss is computed only at masked positions; unmasked positions
 contribute no MLM gradient. The MLM head is discarded after training
-along with the regression heads.
+along with the label heads.
 
 # Training
 
@@ -632,7 +632,7 @@ Remaining knobs are hardcoded:
 | `d_model`            | 256                            | matches price-predictor (= `d_token` in the architecture section)     |
 | `ff_dim`             | 1024                           | matches price-predictor                                               |
 | `max_seq_len`        | computed from corpus           | matches price-predictor; max card length rounded up to multiple of 8  |
-| `loss`               | weighted sum (above)           | regression heads + MLM auxiliary, weights as specified                |
+| `loss`               | weighted sum (above)           | label heads + MLM auxiliary, weights as specified                |
 | `val_split`          | 0.2                            | 20% held-out cards                                                    |
 | `val_stratification` | `score_play` quartiles         | each split covers the full winning-influence range                    |
 | `seed`               | 42                             | matches price-predictor                                               |

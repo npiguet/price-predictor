@@ -128,7 +128,7 @@ Torch-pickled `dict` with two top-level keys:
 
 | Key | Value |
 |---|---|
-| `model_state_dict` | `dict[str, Tensor]` containing only `token_encoder.*` and `card_encoder.*` keys. `regression_heads.*` and `mlm_head.*` are filtered out at save time per FR-020. |
+| `model_state_dict` | `dict[str, Tensor]` containing only `token_encoder.*` and `card_encoder.*` keys. `label_heads.*` and `mlm_head.*` are filtered out at save time per FR-020. |
 | `config` | `dict` from `dataclasses.asdict(SealedEncoderConfig)`. |
 
 ### Validation at load time
@@ -136,7 +136,7 @@ Torch-pickled `dict` with two top-level keys:
 - `SealedEncoderModel(SealedEncoderConfig(**payload["config"])).load_state_dict(payload["model_state_dict"], strict=True)` MUST succeed
   for the encoder children. `SealedEncoderStore.load_encoder` enforces the
   prefix invariant and raises `RuntimeError` if a non-encoder key is found
-  in the saved file (would indicate a save-time leak of regression heads
+  in the saved file (would indicate a save-time leak of label heads
   or MLM head — FR-020 violation).
 - `latest.pt` is a byte-for-byte copy of the chosen `{timestamp}.pt`.
   Copying (rather than symlinking) matches the price-side convention and

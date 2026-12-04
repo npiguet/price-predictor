@@ -88,7 +88,7 @@ verifiable via the spec's existing acceptance scenarios.
 
 **Goal**: `python -m sealed train-encoder` reads `cards-played.txt`,
 aggregates 9 per-card winnability labels in two passes, trains a token
-encoder + card encoder + 5 regression heads + an MLM head from random
+encoder + card encoder + 5 label heads + an MLM head from random
 init under the FR-017 weighted MSE + MLM CE objective, and saves only
 the encoder weights.
 
@@ -116,9 +116,9 @@ has the 24-column header + sorted data rows.
 
 - [X] T009 [US2] Extend `tests/unit/sealed/application/test_train_encoder.py` with corpus-consistency tests: `_check_corpus_consistency` raises `CorpusInconsistencyError` naming up to 20 missing cards plus the total count; the error points the user at `python -m price_predictor convert`. (Depends on T008 — same file.) [FR-023d]
 
-- [X] T010 [P] [US2] Update `tests/unit/sealed/domain/test_encoder_model.py` to assert (a) `forward()` returns a dict with keys `score_play`, `score_draw`, `played_rate`, `cast_lift`, `color_lift`, `mlm_logits` of the right shapes; (b) `encode()` (inference path) still returns `(B, 2*d_model)` unchanged; (c) `regression_heads.*` and `mlm_head.*` keys are present in the live model's `state_dict`. (Prior art: existing tests for `_encode_and_pool` shape.) [Research D-8, D-9]
+- [X] T010 [P] [US2] Update `tests/unit/sealed/domain/test_encoder_model.py` to assert (a) `forward()` returns a dict with keys `score_play`, `score_draw`, `played_rate`, `cast_lift`, `color_lift`, `mlm_logits` of the right shapes; (b) `encode()` (inference path) still returns `(B, 2*d_model)` unchanged; (c) `label_heads.*` and `mlm_head.*` keys are present in the live model's `state_dict`. (Prior art: existing tests for `_encode_and_pool` shape.) [Research D-8, D-9]
 
-- [X] T011 [P] [US2] Update `tests/unit/sealed/infrastructure/test_encoder_store.py` round-trip test to construct a `SealedEncoderModel` with the new heads + MLM head populated, save it, then assert the saved file's `model_state_dict` contains only `token_encoder.*` / `card_encoder.*` keys (no `regression_heads.*`, no `mlm_head.*`). (Prior art: existing prefix-filter test — extend to cover the new prefixes.) [FR-020]
+- [X] T011 [P] [US2] Update `tests/unit/sealed/infrastructure/test_encoder_store.py` round-trip test to construct a `SealedEncoderModel` with the new heads + MLM head populated, save it, then assert the saved file's `model_state_dict` contains only `token_encoder.*` / `card_encoder.*` keys (no `label_heads.*`, no `mlm_head.*`). (Prior art: existing prefix-filter test — extend to cover the new prefixes.) [FR-020]
 
 - [X] T012 [P] [US2] Update `tests/integration/sealed/test_train_encoder_smoke.py` to use a tiny synthetic `cards-played.txt` + tiny corpus + tiny vocab (containing `[MASK]`); run `train-encoder` for ~3 epochs; assert (a) `latest.pt` loads via `SealedEncoderStore.load_encoder` without error, (b) the saved state_dict contains no head/MLM keys, (c) per-epoch log lines include the regression-only and MLM-only loss breakdowns, (d) the new `cards-win-rates.txt` header is present at line 1, (e) the saved `train_config` records no `init_from` / source-checkpoint field — guard against a future regression where `train-encoder` silently loads weights instead of training from random init (FR-016), (f) the LR schedule shape matches FR-022: with `total_steps = epochs × batches_per_epoch`, the optimizer's LR at step `ceil(0.05 × total_steps)` equals `--lr` to within float tolerance, the LR at every step `≥ ceil(0.05 × total_steps)` equals `--lr` (constant tail, no decay), and the LR at step 0 is strictly less than `--lr` (warmup is active). Drive the schedule directly via the `LambdaLR` (or equivalent) the trainer constructs; do not require a real 3-epoch run for (f).
 
@@ -126,13 +126,13 @@ has the 24-column header + sorted data rows.
 
 ### Implementation for User Story 2
 
-- [X] T014 [P] [US2] Replace the single `regression_head: nn.Sequential(Linear, Sigmoid)` on `SealedEncoderModel` with `regression_heads: nn.ModuleDict({"score_play": Linear(2*d_model, 1), "score_draw": Linear(2*d_model, 1), "played_rate": Linear(2*d_model, 1), "cast_lift": Linear(2*d_model, 1), "color_lift": Linear(2*d_model, 5)})` in `src/sealed/domain/encoder_model.py`. (Prior art: existing `regression_head` attribute is being replaced — no parallel concept.) [Research D-8, FR-014]
+- [X] T014 [P] [US2] Replace the single `regression_head: nn.Sequential(Linear, Sigmoid)` on `SealedEncoderModel` with `label_heads: nn.ModuleDict({"score_play": Linear(2*d_model, 1), "score_draw": Linear(2*d_model, 1), "played_rate": Linear(2*d_model, 1), "cast_lift": Linear(2*d_model, 1), "color_lift": Linear(2*d_model, 5)})` in `src/sealed/domain/encoder_model.py`. (Prior art: existing `regression_head` attribute is being replaced — no parallel concept.) [Research D-8, FR-014]
 
 - [X] T015 [P] [US2] Add `mlm_head: nn.Linear(d_model, vocab_size)` to `SealedEncoderModel` in `src/sealed/domain/encoder_model.py`. The head must read the contextualized token sequence (output of the transformer-layer stack, before the pool layer); add a private path on `_CardEncoderBlock` (or `SealedEncoderModel._encode_and_pool`) to expose the pre-pool sequence to the caller. (Prior art: existing `_encode_and_pool` returns post-pool only — extend to return both.) [Research D-9, FR-015a]
 
 - [X] T016 [US2] Update `SealedEncoderModel.forward(input_ids, attention_mask)` in `src/sealed/domain/encoder_model.py` to return a dict `{score_play: (B,), score_draw: (B,), played_rate: (B,), cast_lift: (B,), color_lift: (B, 5), mlm_logits: (B, T, vocab_size)}` with range-matched activations (tanh on the four signed heads + color_lift, sigmoid on `played_rate`). Keep `encode()` unchanged (it still returns the pooled vector via the no-grad path). Depends on T014, T015.
 
-- [X] T017 [P] [US2] Update `SealedEncoderStore` docstring + `_ENCODER_PREFIXES` comment in `src/sealed/infrastructure/encoder_store.py` to name `regression_heads.*` and `mlm_head.*` as the prefixes filtered out at save time; update the `RuntimeError` message in `load_encoder` to point readers at FR-020 when a leak is detected. No code-behavior change. (Prior art: existing `_ENCODER_PREFIXES` filter — reuse; documentation only.)
+- [X] T017 [P] [US2] Update `SealedEncoderStore` docstring + `_ENCODER_PREFIXES` comment in `src/sealed/infrastructure/encoder_store.py` to name `label_heads.*` and `mlm_head.*` as the prefixes filtered out at save time; update the `RuntimeError` message in `load_encoder` to point readers at FR-020 when a leak is detected. No code-behavior change. (Prior art: existing `_ENCODER_PREFIXES` filter — reuse; documentation only.)
 
 - [X] T018 [P] [US2] Replace the v1 `CardLabel` dataclass in `src/sealed/application/train_encoder.py` with two new frozen dataclasses: `CardCounters` (4 primary + 4 `@play` ints + four `dict[str, int]` per-color counter dicts) and `CardLabels` (card_name, counters, raw + shrunk for the 9 heads as `float | None`). Define `CardLabelMap = dict[str, CardLabels]`; remove the old `WinnabilityMap` alias's references to the v1 schema. (Prior art: `CardLabel` is being replaced — no parallel concept.) [Research D-13, data-model.md]
 
@@ -243,7 +243,7 @@ test.
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [X] T037 [P] Update `CLAUDE.md`'s `train-encoder` description to reflect (a) the 9 regression heads + MLM auxiliary head, (b) the new `--mlm-weight` / `--mlm-mask-prob` flags, (c) the new 24-column `cards-win-rates.txt` schema, (d) the AdamW + max-norm 1.0 + 5%-warmup-then-constant LR schedule + full-validation-loss best-checkpoint selection. Keep entries terse — match existing style.
+- [X] T037 [P] Update `CLAUDE.md`'s `train-encoder` description to reflect (a) the 5 label heads predicting 9 labels + MLM auxiliary head, (b) the new `--mlm-weight` / `--mlm-mask-prob` flags, (c) the new 24-column `cards-win-rates.txt` schema, (d) the AdamW + max-norm 1.0 + 5%-warmup-then-constant LR schedule + full-validation-loss best-checkpoint selection. Keep entries terse — match existing style.
 
 - [X] T038 [P] Update `CLAUDE.md`'s `cards-win-rates.txt` paragraph (currently describes the v1 5-column schema) to describe the FR-013a 24-column schema with header row + sort by `shrunk_score_play`.
 

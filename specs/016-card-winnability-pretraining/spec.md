@@ -81,7 +81,7 @@ predict all nine jointly. A masked-token reconstruction head provides
 auxiliary self-supervision over the same token stream during training.
 After training, only the token-encoder and card-encoder weights are
 saved as `models/sealed/encoder/{timestamp}.pt` plus an updated
-`latest.pt`. The regression heads and the MLM head are discarded — only
+`latest.pt`. The label heads and the MLM head are discarded — only
 the encoder is preserved, since that is the artifact downstream tools
 consume.
 
@@ -95,7 +95,7 @@ the price signal cannot.
 **Independent Test**: Run `train-encoder` against a populated
 `cards-played.txt` and verify that (a) `models/sealed/encoder/latest.pt`
 exists and contains only the token-encoder and card-encoder weights
-(no regression heads, no MLM head), (b) the validation set is disjoint
+(no label heads, no MLM head), (b) the validation set is disjoint
 from the training set at the card level, and (c) the best checkpoint
 is selected by validation loss.
 
@@ -109,7 +109,7 @@ is selected by validation loss.
    on-disk cache of the labels.
 2. **Given** training completes successfully, **When** the saved
    `latest.pt` is loaded, **Then** it contains the token-encoder and
-   card-encoder weights but no regression-head weights and no MLM-head
+   card-encoder weights but no label-head weights and no MLM-head
    weights.
 3. **Given** training is in progress, **When** the validation loss has
    not improved for `--patience` consecutive epochs, **Then** training
@@ -166,7 +166,7 @@ that the encoder weights flowing into the scorer come from
    checkpoint records the sealed encoder path in its `config`.
 3. **Given** the user explicitly passes
    `--encoder-checkpoint models/price-predictor/transformer/latest.pt` to
-   `train-scorer`, **Then** training uses the price-predictor encoder
+   `train-scorer`, **Then** training uses the price encoder
    instead, with no warning required.
 
 ---
@@ -282,7 +282,7 @@ observations but is nearly identical for cards with many.
   `--encoder-checkpoint` to the sealed encoder; if that file is absent
   and the user did not pass `--encoder-checkpoint` explicitly, the command
   fails with an error pointing the user at `train-encoder` or at the
-  price-predictor encoder as an explicit fallback.
+  price encoder as an explicit fallback.
 - **Card text whose token sequence exceeds `max_seq_len`**: matches the
   price-predictor convention — `max_seq_len` is computed from the corpus
   by rounding up the longest card to a multiple of 8, so no card overflows
@@ -460,7 +460,7 @@ observations but is nearly identical for cards with many.
   embedding table plus positional encoding, no cross-token mixing),
   (b) a card encoder (a stack of `--n-layers` transformer encoder
   blocks with self-attention and FFN, followed by a single pool
-  layer), (c) five regression head families (`score_play`,
+  layer), (c) five label head families (`score_play`,
   `score_draw`, `played_rate`, `cast_lift` — each a linear
   projection to a scalar — plus `color_lift` — a single linear
   projection to five scalars, one per WUBRG color), and (d) a masked
@@ -498,7 +498,7 @@ observations but is nearly identical for cards with many.
   single linear layer with shape `(d_token → vocab_size)`. Loss MUST
   be computed only at masked positions; unmasked positions MUST
   contribute zero MLM gradient.
-- **FR-016**: The encoder, all regression heads, and the MLM head
+- **FR-016**: The encoder, all label heads, and the MLM head
   MUST be trained jointly from random initialization. The system MUST
   NOT initialize any component from the price-predictor transformer,
   since the goal is an encoder shaped entirely by the per-card
@@ -557,7 +557,7 @@ observations but is nearly identical for cards with many.
   token-encoder and card-encoder weights to
   `models/sealed/encoder/{timestamp}.pt` and update
   `models/sealed/encoder/latest.pt` to point at (or be a copy of) the
-  best-by-val-loss checkpoint. The regression heads' weights and the
+  best-by-val-loss checkpoint. The label heads' weights and the
   MLM head's weights MUST NOT be written to either file.
 - **FR-021**: `train-encoder` MUST accept the following CLI flags
   with the documented defaults: `--cards-played-path` (default
@@ -610,7 +610,7 @@ observations but is nearly identical for cards with many.
   `--encoder-checkpoint` explicitly).
 - **FR-027**: An explicitly passed `--encoder-checkpoint` MUST continue
   to work for both subcommands so the user retains the option to point at
-  the price-predictor encoder or any other compatible checkpoint without
+  the price encoder or any other compatible checkpoint without
   code changes.
 
 ### Key Entities
@@ -646,7 +646,7 @@ observations but is nearly identical for cards with many.
   not update the other.
 - **Sealed encoder checkpoint**: The token-encoder + card-encoder
   weights saved at `models/sealed/encoder/{timestamp}.pt` plus a
-  `latest.pt` pointer (or copy). The regression heads and the MLM
+  `latest.pt` pointer (or copy). The label heads and the MLM
   head used during training are not part of this artifact. Default
   `--encoder-checkpoint` source for `train-scorer` and `encode-cards`
   after this feature ships.
@@ -661,7 +661,7 @@ observations but is nearly identical for cards with many.
   contextualized token sequence (output of the transformer-layer
   stack, before the pool) is also consumed by the MLM head during
   training.
-- **Regression heads**: Five training-only output families projecting
+- **Label heads**: Five training-only output families projecting
   the pooled card vector to scalar (or 5-vector for `color_lift`) targets,
   each with a range-matched activation (`tanh` for the four signed
   families, `sigmoid` for `played_rate`). Trained jointly with the
@@ -690,7 +690,7 @@ observations but is nearly identical for cards with many.
   pipeline (`encode-cards` → `train-scorer` Phase A → `train-scorer`
   Phase B → `evaluate-scorer`) runs unmodified and produces a scorer
   whose feature inputs come from the sealed encoder rather than the
-  price-predictor encoder.
+  price encoder.
 - **SC-004**: When the deployment metric (`evaluate-scorer` win rate
   against `forge-best`) is compared between a sealed-encoder-based
   scorer and the prior price-predictor-based scorer on the same pool
@@ -700,18 +700,18 @@ observations but is nearly identical for cards with many.
   in a way the user can verify by inspecting
   `output/sealed/cards-win-rates.txt` produced at the start of two
   `train-encoder` runs differing only in `--shrinkage-k` (e.g., `0` vs
-  `20`): for every regression head, low-observation cards (e.g., a
+  `20`): for every label head, low-observation cards (e.g., a
   card with two in-deck games) shift visibly between runs while
   high-observation cards' shrunk labels remain within a few
   thousandths of their raw counterparts.
-- **SC-006**: Reverting to the price-predictor encoder for the sealed
+- **SC-006**: Reverting to the price encoder for the sealed
   scoring pipeline is achievable in one step (passing
   `--encoder-checkpoint models/price-predictor/transformer/latest.pt`
   to `train-scorer` and `encode-cards`), with no code changes.
 
 ## Assumptions
 
-- The price-predictor encoder is no longer a dependency of the sealed
+- The price encoder is no longer a dependency of the sealed
   scoring pipeline, but the price-predictor product itself (predicting
   card prices for end users) remains live and is unaffected.
 - The shared `price_predictor.application.build_vocabulary` utility is

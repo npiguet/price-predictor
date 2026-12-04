@@ -491,7 +491,7 @@ features. None of them changes the per-card features themselves. Unfreezing the
 encoder is a different lever entirely — it changes what the cards "look like" to
 the rest of the network.
 
-The price-predictor encoder was trained on "what makes this card cost €X" — only
+The price encoder was trained on "what makes this card cost €X" — only
 loosely correlated with "what makes this card good in a sealed deck". Examples
 where it likely fails:
 
@@ -546,7 +546,7 @@ model-limited. The remaining levers worth pulling, in order of expected impact:
    Doubling the corpus is more likely to lift scorer accuracy than any architecture or
    hyperparameter sweep at this point.
 2. **Unfreeze the card embeddings (Phase B in the spec).** The frozen
-   price-predictor encoder is now the upstream constraint — adding more deck-level
+   price encoder is now the upstream constraint — adding more deck-level
    capacity downstream of frozen cards just exposes the limits of the cards
    themselves. Phase-B fine-tuning lets the embeddings shift toward
    deckbuilding-relevant features (complementarity, role identification) that the

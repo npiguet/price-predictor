@@ -25,9 +25,9 @@ are explicitly *replaced* below.
 | `_WinnabilityDataset` | `src/sealed/application/train_encoder.py:215` | **Extend** | Already strips the `name:` line via `ConvertedCardText.without_name_line()` per FR-014a. Returns `(input_ids, attention_mask, label)` today; needs to return `(input_ids, attention_mask, labels[9], weights[9], head_mask[9])` so the per-head per-batch sum-to-1 weighted MSE has everything it needs (FR-017, FR-017a). |
 | `_BestCheckpoint` | `src/sealed/application/train_encoder.py:359` | **Reuse** | Tracks best-by-val-loss state. Spec FR-019 keeps `min` selection; only the metric changes from regression-MSE-only to full loss `L_reg + (--mlm-weight) · L_mlm` (Clarification 2026-05-10). The existing follow-up note ("extract when a third loss-driven trainer arrives") still stands. |
 | `_make_optimizer` | `src/sealed/application/train_encoder.py:383` | **Extend** | Already uses AdamW with linear warmup over `total_steps // 20` (= 5%) and constant after that — matches Clarification 2026-05-10 verbatim. The new requirement is per-parameter-group max-norm 1.0 gradient clipping (FR-022); a single `clip_grad_norm_(model.parameters(), max_norm=1.0)` call inside `_train_epoch` between `loss.backward()` and `optimizer.step()` covers it. |
-| `SealedEncoderModel` | `src/sealed/domain/encoder_model.py:157` | **Extend** | Replace the single `regression_head` (Sequential[Linear, Sigmoid]) with `regression_heads: nn.ModuleDict` of five linear projections (`score_play`, `score_draw`, `played_rate`, `cast_lift` each `Linear(2*d_model, 1)`; `color_lift` `Linear(2*d_model, 5)`); add `mlm_head: nn.Linear(d_model, vocab_size)` reading the contextualized token sequence (output of the transformer-layer stack, before the pool layer — FR-015a). The existing `_encode_and_pool` stays; `forward` is widened to return both the pooled vector → heads predictions *and* the pre-pool token sequence → MLM logits. |
+| `SealedEncoderModel` | `src/sealed/domain/encoder_model.py:157` | **Extend** | Replace the single `regression_head` (Sequential[Linear, Sigmoid]) with `label_heads: nn.ModuleDict` of five linear projections (`score_play`, `score_draw`, `played_rate`, `cast_lift` each `Linear(2*d_model, 1)`; `color_lift` `Linear(2*d_model, 5)`); add `mlm_head: nn.Linear(d_model, vocab_size)` reading the contextualized token sequence (output of the transformer-layer stack, before the pool layer — FR-015a). The existing `_encode_and_pool` stays; `forward` is widened to return both the pooled vector → heads predictions *and* the pre-pool token sequence → MLM logits. |
 | `SealedEncoderConfig` | `src/sealed/domain/encoder_model.py:17` | **Reuse** | Existing fields cover the full new architecture. `vocab_size` already accommodates the `[MASK]` token because it's derived from the loaded vocab. The `d_model % n_pool_queries == 0` invariant (line 47) is the divisibility rule from FR-015. |
-| `SealedEncoderStore._ENCODER_PREFIXES` | `src/sealed/infrastructure/encoder_store.py:23` | **Reuse** | The `("token_encoder.", "card_encoder.")` filter already excludes everything outside the saved encoder. The new heads (`regression_heads.*`, `mlm_head.*`) live outside the filter so the saved file remains head-free per FR-020. The error path docstring is updated to mention the new head prefixes for clarity. |
+| `SealedEncoderStore._ENCODER_PREFIXES` | `src/sealed/infrastructure/encoder_store.py:23` | **Reuse** | The `("token_encoder.", "card_encoder.")` filter already excludes everything outside the saved encoder. The new heads (`label_heads.*`, `mlm_head.*`) live outside the filter so the saved file remains head-free per FR-020. The error path docstring is updated to mention the new head prefixes for clarity. |
 
 No parallel domain concepts introduced. Three concepts (`CardLabel`,
 `_aggregate_counts`, `_build_winnability_map`) are *replaced* because the
@@ -58,7 +58,7 @@ spec mandates a different schema; their identifiers do not survive.
 #### Encoder save filter
 
 - `SealedEncoderStore.save_encoder` (`src/sealed/infrastructure/encoder_store.py:43`) saves only keys starting with `token_encoder.` / `card_encoder.` and copies the `.pt` to `latest.pt`.
-- **Reuse**: Verbatim. The new regression heads (`regression_heads.*`) and MLM head (`mlm_head.*`) sit outside the filter and are dropped at save time. `load_encoder` continues to call `load_state_dict(strict=True)` on the encoder children only — the live model still owns freshly-initialized heads after load, but those are training-only and never used at inference (since `encode()` is `@torch.no_grad()` and bypasses every head).
+- **Reuse**: Verbatim. The new label heads (`label_heads.*`) and MLM head (`mlm_head.*`) sit outside the filter and are dropped at save time. `load_encoder` continues to call `load_state_dict(strict=True)` on the encoder children only — the live model still owns freshly-initialized heads after load, but those are training-only and never used at inference (since `encode()` is `@torch.no_grad()` and bypasses every head).
 
 #### Linear-warmup schedule helper
 
@@ -197,18 +197,18 @@ they still have signal on heads where their cell is non-empty.
 - Drop cards without a `score_play` value: rejected — they still have
   trainable signal on the heads where their cells are non-empty.
 
-### D-5: Encoder checkpoint format excludes regression heads AND the MLM head
+### D-5: Encoder checkpoint format excludes label heads AND the MLM head
 
 **Decision**: `models/sealed/encoder/{timestamp}.pt` contains a torch
 `.pt` payload with two keys: `model_state_dict` (only token-encoder +
-card-encoder weights — `regression_heads.*` and `mlm_head.*` filtered out)
+card-encoder weights — `label_heads.*` and `mlm_head.*` filtered out)
 and `config` (a serialized `SealedEncoderConfig` dataclass). `latest.pt`
 is a copy (not a symlink) for Windows portability.
 
-**Rationale**: FR-020 requires "the regression heads' weights and the MLM
+**Rationale**: FR-020 requires "the label heads' weights and the MLM
 head's weights MUST NOT be written." `SealedEncoderStore._ENCODER_PREFIXES`
 already filters the state-dict by prefix — adding new heads under
-`regression_heads.*` / `mlm_head.*` keeps them outside the filter
+`label_heads.*` / `mlm_head.*` keeps them outside the filter
 automatically. No save-side code change needed.
 
 **Alternatives rejected**:
@@ -242,7 +242,7 @@ stdout channel and mirrors the existing per-match write pattern.
 
 ### D-8: Heads structure — `nn.ModuleDict` of five linear projections
 
-**Decision**: The five regression-head families live in one `nn.ModuleDict`
+**Decision**: The five label-head families live in one `nn.ModuleDict`
 attribute on `SealedEncoderModel`, keyed by head name. Four are
 `Linear(2*d_model, 1)` (`score_play`, `score_draw`, `played_rate`,
 `cast_lift`); one is `Linear(2*d_model, 5)` (`color_lift`, with one column
@@ -261,7 +261,7 @@ mapping explicit and self-documenting.
   heads, harder to extend per-head later.
 - Five separate top-level attributes (`self.score_play_head`, ...): the
   `_ENCODER_PREFIXES` filter on `SealedEncoderStore` would need a longer
-  prefix list, vs. the single new prefix `regression_heads.` for the
+  prefix list, vs. the single new prefix `label_heads.` for the
   dict-based version.
 
 ### D-9: MLM head reads pre-pool token sequence

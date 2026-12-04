@@ -140,7 +140,7 @@ A clean, well-behaved curve with sharply diminishing returns:
   layers' correlation** (0.57/0.64 vs 0.58/0.65).
 
 So the regression task saturates around 2–4 layers; the auxiliary MLM keeps
-improving past where the regression heads stop caring.
+improving past where the label heads stop caring.
 
 ### Attention heads & pool queries (runs E, F vs A — fixed 6L, mlm 0.1)
 
@@ -161,7 +161,7 @@ and a reason not to.
 
 ### Pool mode — drop the max-pool (run H vs A — fixed 6L, 4h/4q, mlm 0.1)
 
-The pooled card vector fed to the regression heads is, by default,
+The pooled card vector fed to the label heads is, by default,
 `cat([multi-query attention pool, max-pool])` over the token outputs
 (`--pool-mode dual`, width `2·d_model`). Run H uses `--pool-mode attn` —
 the attention pool only (width `d_model`). Same data, same seed; the
@@ -482,7 +482,7 @@ Two things make 64 specifically catastrophic rather than merely worse:
   (perplexity 1.6 → 1.9 → 4.2). And the MLM loss isn't a side metric — it's
   part of the training objective *and* a regulariser on the shared trunk
   (see the `mlm_weight` section), so when MLM collapses, the trunk gets
-  shaped worse and the regression heads inherit the damage.
+  shaped worse and the label heads inherit the damage.
 - **"99 % of the *variance* in 55 axes" isn't "the labels only need 55
   axes".** Analysis 2 showed the per-colour heads keep gaining R² all the
   way down to the *last* PCs of the 128d output — so even the bottom ~70
@@ -621,7 +621,7 @@ itself.
    if every set's cards occupy nearly the same low-dim subspace, that's a
    sign the encoder is collapsing distinctions, not running out of room.)
 2. **MLP-head probe (one throwaway run).** Temporarily replace the linear
-   regression heads with 2-layer MLPs and re-train. If `validation corr` jumps,
+   label heads with 2-layer MLPs and re-train. If `validation corr` jumps,
    the *readout* was the limit and a richer pooled vector might help; if it
    doesn't move, the *representation* genuinely doesn't contain more
    decodable signal → no encoder-size change matters. You would *not* ship
@@ -641,7 +641,7 @@ itself.
    `split_half_reliability.py` to see whether the *ceiling itself* rose
    before committing to the heavier combat-event plumbing (per-creature
    damage dealt, creatures killed in combat, turn cast, margin of victory).
-   Those would also enable new "expected board impact" regression heads —
+   Those would also enable new "expected board impact" label heads —
    targets that are far more directly a function of the card text than
    win-rate is, and lower variance, so the encoder can fit them tighter.
 

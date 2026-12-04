@@ -4,7 +4,7 @@ This document enumerates every entity introduced or modified by spec 016,
 with fields, validation rules, and lifecycles. The file/CLI contracts in
 `contracts/` reference these names. Spec 016's first iteration shipped a
 single-`shrunk_label` schema; this document reflects the current spec
-(9 regression heads + MLM auxiliary, with per-color counters from a
+(5 label heads predicting 9 labels + MLM auxiliary, with per-color counters from a
 two-pass aggregator).
 
 ## On-disk artifacts
@@ -96,7 +96,7 @@ top-level keys:
 
 | Key | Type | Contents |
 |---|---|---|
-| `model_state_dict` | `dict[str, Tensor]` | Filtered to keys under `token_encoder.*` and `card_encoder.*`. Regression heads (`regression_heads.*`) and MLM head (`mlm_head.*`) are excluded at save time (FR-020). |
+| `model_state_dict` | `dict[str, Tensor]` | Filtered to keys under `token_encoder.*` and `card_encoder.*`. Label heads (`label_heads.*`) and MLM head (`mlm_head.*`) are excluded at save time (FR-020). |
 | `config` | `dict` | `dataclasses.asdict(SealedEncoderConfig)`. Holds architecture knobs needed to instantiate the model. |
 
 Validation rules:
@@ -106,11 +106,11 @@ Validation rules:
 - At load time, `SealedEncoderStore.load_encoder` instantiates a fresh
   `SealedEncoderModel(config)` and calls `load_state_dict(strict=True)` on
   each encoder child (`token_encoder`, `card_encoder`). The live model
-  also owns freshly-initialized regression heads and an MLM head, but
+  also owns freshly-initialized label heads and an MLM head, but
   those are training-only and bypassed at inference time.
 - The save path enforces FR-020 by filtering the state-dict through
   `_ENCODER_PREFIXES = ("token_encoder.", "card_encoder.")`. Any leak
-  (regression head or MLM head appearing in the saved file) raises
+  (label head or MLM head appearing in the saved file) raises
   immediately at the next load.
 
 Lifecycle: timestamped checkpoint kept; `latest.pt` rotated on each run.
@@ -146,7 +146,7 @@ parentheses):
   embedding + dropout. Saved.
 - `card_encoder` (`card_encoder.*`) — `nn.TransformerEncoder` stack +
   multi-query attention pool + max pool, output dim `2 * d_model`. Saved.
-- `regression_heads` (`regression_heads.*`) — `nn.ModuleDict` with five
+- `label_heads` (`label_heads.*`) — `nn.ModuleDict` with five
   members, **not saved** (filtered at save time):
   - `score_play`: `Linear(2*d_model, 1)` followed by `Tanh`.
   - `score_draw`: `Linear(2*d_model, 1)` followed by `Tanh`.
@@ -171,7 +171,7 @@ Forward methods:
     contextualized token sequence.
 
 The state-dict prefix layout (`token_encoder.*` / `card_encoder.*` /
-`regression_heads.*` / `mlm_head.*`) lets the save path filter heads + MLM
+`label_heads.*` / `mlm_head.*`) lets the save path filter heads + MLM
 out by key prefix at save time without monkey-patching.
 
 ### Multi-query attention pool (already in place)

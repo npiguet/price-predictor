@@ -1,6 +1,6 @@
 # Goal
 
-Fine-tune the price-predictor encoder during sealed scorer training so that card
+Fine-tune the price encoder during sealed scorer training so that card
 embeddings shift from "what predicts a card's market price" to "what predicts deck
 quality in sealed". This is the proper implementation of the "Phase B" stage
 referenced in the embedding schedule of `2026-03-28-sealed-deck-picker.md`.
@@ -18,7 +18,7 @@ The sealed scorer is built in two phases:
   features (complementarity, role identification, format-relative value).
 
 The current `--unfreeze-embeddings` flag flips `requires_grad = True` on the
-precomputed embedding lookup table; the price-predictor encoder that produced
+precomputed embedding lookup table; the price encoder that produced
 those vectors is not in the training graph. This spec replaces that decoupled
 vector fine-tuning with proper encoder fine-tuning.
 
@@ -59,7 +59,7 @@ flow is unaffected, so the encoder still trains.
 The optimizer is a single `AdamW` instance with two parameter groups: the
 **scorer group** (SAB stack + PMA + scoring MLP) at `--lr`, and the **encoder
 group** (2 SAB layers + output projection + token embedding table) at
-`--embedding-lr`.
+`--encoder-lr`.
 
 ## 2. CLI Flags
 
@@ -67,18 +67,18 @@ group** (2 SAB layers + output projection + token embedding table) at
 
 | Flag                    | Default                                        | Meaning                                                                                                                                                                                                                                  |
 |-------------------------|------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `--embedding-lr`        | `0`                                            | Learning rate for the encoder parameter group. `0` keeps the encoder out of the training graph (Phase A). Any non-zero value puts it in (Phase B).                                                                                       |
+| `--encoder-lr`        | `0`                                            | Learning rate for the encoder parameter group. `0` keeps the encoder out of the training graph (Phase A). Any non-zero value puts it in (Phase B).                                                                                       |
 | `--encoder-checkpoint`  | `models/price-predictor/transformer/latest.pt` | Source of encoder weights when starting a fresh Phase B run via `--scorer-checkpoint`. Forbidden if explicitly passed when resuming a Phase B checkpoint (which already carries encoder weights).                                        |
 | `--scorer-checkpoint`   | _(none)_                                       | Bootstrap scorer weights from a Phase A checkpoint to start a fresh Phase B run. Loads scorer weights only — `optimizer.state_dict`, `epoch`, `best_scorer_accuracy`, and `encoder.state_dict` are ignored.                                 |
 | `--encoder-chunk-size`  | `128`                                          | Phase B only: chunk the encoder forward pass over each step's unique cards into pieces of this size, with gradient checkpointing per chunk so peak activation memory is bounded by one chunk. Lower it on tight GPUs; raise it on roomy ones. |
 | `--max-grad-norm`       | `100.0`                                        | Per-parameter-group L2 norm cap applied between backward and optimizer step. Default is loose so clipping acts as a NaN-spike guard, not an effective LR throttle. The per-epoch report prints both mean and max pre-clip norm per group; if max stays well under the cap, clipping is rare and the configured LRs take effect as expected. |
 
 The boolean `--unfreeze-embeddings` flag is **removed**; the on/off semantics
-are subsumed by `--embedding-lr` (`0` vs non-zero).
+are subsumed by `--encoder-lr` (`0` vs non-zero).
 
 `--resume` is **phase-locked**: the resumed checkpoint's phase (presence
 or absence of `encoder.state_dict`) must match the current run's phase
-(`--embedding-lr` zero or non-zero). Cross-phase resume is rejected with
+(`--encoder-lr` zero or non-zero). Cross-phase resume is rejected with
 no override flag. `--resume` and `--scorer-checkpoint` are mutually
 exclusive — `--resume` continues an existing run within its phase;
 `--scorer-checkpoint` initializes a fresh run.
@@ -121,7 +121,7 @@ it for extra throughput when memory permits.
 | Hyperparameter    | Default | Notes                                                                                                                                                                                                              |
 |-------------------|---------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `--lr`            | `1e-5`  | Unchanged from Phase A.                                                                                                                                                                                            |
-| `--embedding-lr`  | `0`     | Non-zero activates Phase B. Recommended starting value: `1e-7` (see Rationale § Why the embedding LR has to be unusually low).                                                                                     |
+| `--encoder-lr`  | `0`     | Non-zero activates Phase B. Recommended starting value: `1e-7` (see Rationale § Why the embedding LR has to be unusually low).                                                                                     |
 | `--patience`      | `5`     | Stop training after this many epochs without a new peak `scorer_accuracy`. Applies to both phases. The best checkpoint to date is always preserved as `best_*.pt`.                                                          |
 | `--max-grad-norm` | `100.0` | Per-parameter-group L2 norm cap. Loose enough to act as a NaN-spike guard rather than a throttle; the per-epoch report shows mean and max pre-clip norms so a too-low setting is visible.                          |
 
@@ -151,10 +151,10 @@ checkpoint it bootstrapped from:
 | Phase   | Latest checkpoint   | Best checkpoint                                                          |
 |---------|---------------------|--------------------------------------------------------------------------|
 | Phase A | `latest.pt`         | `best_l<n>_h<n>_s<n>_ff<d>_mlp<d>_lr<f>.pt`                              |
-| Phase B | `latest_phaseB.pt`  | `best_phaseB_l<n>_h<n>_s<n>_ff<d>_mlp<d>_lr<f>_emblr<f>.pt`              |
+| Phase B | `latest_phaseB.pt`  | `best_phaseB_l<n>_h<n>_s<n>_ff<d>_mlp<d>_lr<f>_enclr<f>.pt`              |
 
-The Phase B `best_*.pt` filename encodes the active `--embedding-lr` because
-two Phase B runs that differ only in `--embedding-lr` would otherwise
+The Phase B `best_*.pt` filename encodes the active `--encoder-lr` because
+two Phase B runs that differ only in `--encoder-lr` would otherwise
 collide. Reverting Phase B in favor of Phase A is then a matter of pointing
 downstream tools back at the Phase A files, which survived the Phase B run
 intact.
@@ -171,7 +171,7 @@ training-loop call.
 python -m sealed train-scorer
 ```
 
-Run with `--embedding-lr 0` (the default). Early stopping fires per the
+Run with `--encoder-lr 0` (the default). Early stopping fires per the
 `--patience` rule from § 4; typical run length 10–20 epochs.
 
 ### Step 2 — Phase B (encoder fine-tuning)
@@ -180,15 +180,15 @@ Run with `--embedding-lr 0` (the default). Early stopping fires per the
 python -m sealed train-scorer \
     --scorer-checkpoint models/sealed/scorer/best_<phaseA>.pt \
     --encoder-checkpoint models/price-predictor/transformer/latest.pt \
-    --embedding-lr 1e-7
+    --encoder-lr 1e-7
 ```
 
-Phase B writes its own `best_phaseB_*_emblr*.pt` and `latest_phaseB.pt`
+Phase B writes its own `best_phaseB_*_enclr*.pt` and `latest_phaseB.pt`
 into the same `--checkpoint-dir` (§ 5); the Phase A files used to
 bootstrap the run are not modified. Same `scorer_accuracy`-based early stopping
 as Phase A; typical run length 5–15 epochs. To continue an interrupted
 Phase B run, re-invoke with
-`--resume models/sealed/scorer/best_phaseB_<...>.pt --embedding-lr 1e-7`
+`--resume models/sealed/scorer/best_phaseB_<...>.pt --encoder-lr 1e-7`
 (phase must match — see § 2).
 
 ### Step 3 — Re-cache embeddings
@@ -222,7 +222,7 @@ the same cadence:
 | Metric                                                                                                                                                                                                       | Action threshold                                                                                                |
 |--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
 | `scorer_accuracy`                                                                                                                                                                                                    | Drives `--patience`-based early stopping.                                                                       |
-| `embedding_drift` — mean L2 distance of post-encoder pooled card vectors on a fixed reference batch from their step-0 values (reuses the `embedding_drifts` field on `TrainingMetrics`)                              | Drift > 1.0 within first 3 epochs → lower `--embedding-lr` and restart from Phase A checkpoint.                 |
+| `embedding_drift` — mean L2 distance of post-encoder pooled card vectors on a fixed reference batch from their step-0 values (reuses the `embedding_drifts` field on `TrainingMetrics`)                              | Drift > 1.0 within first 3 epochs → lower `--encoder-lr` and restart from Phase A checkpoint.                 |
 | Encoder gradient norm                                                                                                                                                                                        | Logged for diagnostic use.                                                                                      |
 
 The reference batch is the set of unique cards in the very first Phase B
@@ -275,7 +275,7 @@ shell invocation between Phase A and Phase B.
 For each training example, the encoder is called 46 times (23 cards × 2
 decks), and PyTorch autograd accumulates gradients from all 46 paths into
 each encoder parameter's `.grad`. With `--lr 1e-5` and the typical "10× lower
-for fine-tuning" rule of thumb (`--embedding-lr 1e-6`):
+for fine-tuning" rule of thumb (`--encoder-lr 1e-6`):
 
 - Scorer per-step movement: `1e-5 × |grad_scorer|`
 - Encoder per-step movement: `1e-6 × 46 × |grad_per_card| ≈ 4.6e-5 × |grad_per_card|`
@@ -285,17 +285,17 @@ lower LR. To get the encoder moving 10× *slower* (the actual goal of low-LR
 fine-tuning):
 
 ```
---embedding-lr ≈ lr / (10 × 46) ≈ 2e-8
+--encoder-lr ≈ lr / (10 × 46) ≈ 2e-8
 ```
 
 The recommended `1e-7` default sits one order of magnitude above this lower bound
 to leave headroom for warmup and avoid stalling on small gradients; `1e-8` to `1e-7`
 is the practical range.
 
-## Why a single `--embedding-lr` flag instead of a separate boolean
+## Why a single `--encoder-lr` flag instead of a separate boolean
 
-A separate boolean alongside `--embedding-lr` would have allowed incoherent
-combinations like `--unfreeze-embeddings --embedding-lr 0`. Collapsing the
+A separate boolean alongside `--encoder-lr` would have allowed incoherent
+combinations like `--unfreeze-embeddings --encoder-lr 0`. Collapsing the
 two into one numeric flag (`0` = frozen, non-zero = unfrozen) eliminates
 that surface area.
 
@@ -344,7 +344,7 @@ they do for predicting in-distribution validation labels.
 
 | Risk                                                                                                                             | Mitigation                                                                                                                                                                                        |
 |----------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Catastrophic forgetting** — encoder loses general card-text understanding while specializing for sealed quality                | Low `--embedding-lr` (Spec § 4); revert to Phase A checkpoint if Phase B regresses on the deployment metric.                                                                                      |
+| **Catastrophic forgetting** — encoder loses general card-text understanding while specializing for sealed quality                | Low `--encoder-lr` (Spec § 4); revert to Phase A checkpoint if Phase B regresses on the deployment metric.                                                                                      |
 | **Overfitting through the encoder** — encoder shifts to fit specific training decks rather than general sealed-relevant features | Short Phase B duration via `scorer_accuracy`-based early stopping (Spec § 4).                                                                                                                             |
 | **Inference-time staleness** — downstream tools using stale `.npz` files silently produce wrong scores                           | Surface in `encode-cards` CLI help text. Future enhancement: embed a checkpoint-hash reference into `.npz` files so downstream tools can detect a mismatch.                                       |
 | **New cards after Phase B** — cards from sets released later still need embeddings                                               | Re-run `encode-cards --scorer-checkpoint` whenever new cards are added to `output/cardsfolder/`. The fine-tuned encoder generalizes to text it hasn't seen, but only when actually invoked on it. |

@@ -17,9 +17,9 @@ Two valid invocation shapes:
 1. **Phase A** — encoder frozen (consumes stored card embeddings), scorer trained from scratch or resumed.
 2. **Phase B** — encoder fine-tuned alongside the scorer; bootstrapped from a Phase A checkpoint or resumed from a Phase B checkpoint.
 
-The current run's phase is determined by `--embedding-lr`:
-- `--embedding-lr 0` (default) → Phase A.
-- `--embedding-lr <nonzero>` → Phase B.
+The current run's phase is determined by `--encoder-lr`:
+- `--encoder-lr 0` (default) → Phase A.
+- `--encoder-lr <nonzero>` → Phase B.
 
 ## Flag Reference
 
@@ -41,7 +41,7 @@ The current run's phase is determined by `--embedding-lr`:
 
 | Flag | Default | Behavior |
 |---|---|---|
-| `--embedding-lr` | `0` | Encoder parameter group's learning rate. `0` = Phase A; non-zero = Phase B. (FR-001) |
+| `--encoder-lr` | `0` | Encoder parameter group's learning rate. `0` = Phase A; non-zero = Phase B. (FR-001) |
 | `--scorer-checkpoint <path>` | (none) | Bootstrap scorer weights from a Phase A checkpoint to start a fresh Phase B run. Loads `model_state_dict` only; ignores `optimizer_state_dict`, `epoch`, `best_scorer_accuracy`, and (if present) `encoder_state_dict`. Inherits architecture from the loaded checkpoint's `config`. (FR-003a) |
 | `--encoder-checkpoint <path>` | `models/price-predictor/transformer/latest.pt` | Source of encoder weights when starting a fresh Phase B run via `--scorer-checkpoint`. Has no effect on Phase A runs (encoder not in graph). Forbidden if explicitly passed on a Phase B `--resume`. (FR-003) |
 | `--patience <int>` | `5` | Early-stop training after this many consecutive epochs without a new peak `scorer_accuracy`. (FR-011) |
@@ -52,7 +52,7 @@ The current run's phase is determined by `--embedding-lr`:
 
 | Flag | Replacement |
 |---|---|
-| `--unfreeze-embeddings` | Subsumed by `--embedding-lr`. (FR-002) |
+| `--unfreeze-embeddings` | Subsumed by `--encoder-lr`. (FR-002) |
 | `--val-interval` | Validation now runs once per epoch unconditionally. (Decision §6) |
 
 ## Mutual Exclusivity & Phase Rules
@@ -61,8 +61,8 @@ The current run's phase is determined by `--embedding-lr`:
 |---|---|---|
 | `--resume` and `--scorer-checkpoint` cannot both be set. | Reject with: `"--resume and --scorer-checkpoint are mutually exclusive: --resume continues an existing run; --scorer-checkpoint bootstraps a fresh Phase B run from a Phase A checkpoint."` | FR-003a |
 | When `--scorer-checkpoint` is supplied, no architecture flag (`--n-layers`, `--n-heads`, `--n-seeds`, `--d-ff`, `--mlp-hidden`) may be set on the CLI. | Reject with: `"architecture flag <flag-name> conflicts with --scorer-checkpoint; architecture is inherited from the checkpoint's stored config. Omit the flag."` | FR-003a |
-| Phase B (`--embedding-lr` non-zero) requires either `--scorer-checkpoint` or `--resume`. | Reject with: `"--embedding-lr <value> requires either --scorer-checkpoint <phaseA>.pt (fresh Phase B kickoff) or --resume <phaseB>.pt (continuing Phase B). Phase B against a randomly-initialized scorer is not supported."` | FR-004a |
-| Cross-phase `--resume`: resumed checkpoint's phase must match the current run's phase. | Reject with: `"--resume <path> is a Phase {A,B} checkpoint but --embedding-lr {<nonzero>,0} requests Phase {B,A}. Use --scorer-checkpoint to start a fresh Phase B run from a Phase A checkpoint."` | FR-004 |
+| Phase B (`--encoder-lr` non-zero) requires either `--scorer-checkpoint` or `--resume`. | Reject with: `"--encoder-lr <value> requires either --scorer-checkpoint <phaseA>.pt (fresh Phase B kickoff) or --resume <phaseB>.pt (continuing Phase B). Phase B against a randomly-initialized scorer is not supported."` | FR-004a |
+| Cross-phase `--resume`: resumed checkpoint's phase must match the current run's phase. | Reject with: `"--resume <path> is a Phase {A,B} checkpoint but --encoder-lr {<nonzero>,0} requests Phase {B,A}. Use --scorer-checkpoint to start a fresh Phase B run from a Phase A checkpoint."` | FR-004 |
 | `--encoder-checkpoint` explicitly passed alongside Phase B `--resume`. | Reject with: `"--encoder-checkpoint conflicts with --resume on a Phase B checkpoint, which already carries fine-tuned encoder weights. Omit --encoder-checkpoint."` (Default value never triggers.) | FR-004 |
 
 Detection note: argparse cannot natively distinguish "user passed
@@ -89,7 +89,7 @@ The subcommand writes:
 | `<checkpoint-dir>/latest.pt` | overwritten each epoch | — |
 | `<checkpoint-dir>/latest_phaseB.pt` | — | overwritten each epoch |
 | `<checkpoint-dir>/best_l<n>_h<n>_s<n>_ff<d>_mlp<d>_lr<f>.pt` | overwritten when `scorer_accuracy` improves | — |
-| `<checkpoint-dir>/best_phaseB_l<n>_h<n>_s<n>_ff<d>_mlp<d>_lr<f>_emblr<f>.pt` | — | overwritten when `scorer_accuracy` improves |
+| `<checkpoint-dir>/best_phaseB_l<n>_h<n>_s<n>_ff<d>_mlp<d>_lr<f>_enclr<f>.pt` | — | overwritten when `scorer_accuracy` improves |
 
 Phase B uses distinct filenames (the `phaseB` prefix on `best_*.pt` and the
 `_phaseB` suffix on `latest`) so the Phase A checkpoints used to bootstrap
@@ -138,10 +138,10 @@ python -m sealed train-scorer --resume models/sealed/scorer/latest.pt
 python -m sealed train-scorer \
     --scorer-checkpoint models/sealed/scorer/best_l6_h4_s4_ff1088_mlp256_lr1e-5.pt \
     --encoder-checkpoint models/price-predictor/transformer/latest.pt \
-    --embedding-lr 1e-7
+    --encoder-lr 1e-7
 
 # Resume Phase B (after interruption)
 python -m sealed train-scorer \
     --resume models/sealed/scorer/best_l6_h4_s4_ff1088_mlp256_lr1e-5.pt \
-    --embedding-lr 1e-7
+    --encoder-lr 1e-7
 ```

@@ -25,17 +25,17 @@ ships.
 | `cards_path` | `Path` | `output/cardsfolder/` | (existing) | Unchanged. Now also used to locate `.txt` files for tokenization in Phase B. |
 | `checkpoint_dir` | `Path` | `models/sealed/scorer/` | (existing) | Unchanged. |
 | `resume` | `Path \| None` | `None` | (existing) | Phase-locked: see invariants below. |
-| `scorer_checkpoint` | `Path \| None` | `None` | **NEW** (FR-003a) | Bootstrap scorer weights from a Phase A checkpoint. Mutually exclusive with `resume`. Must be present whenever `embedding_lr > 0` and `resume is None`. |
+| `scorer_checkpoint` | `Path \| None` | `None` | **NEW** (FR-003a) | Bootstrap scorer weights from a Phase A checkpoint. Mutually exclusive with `resume`. Must be present whenever `encoder_lr > 0` and `resume is None`. |
 | `encoder_checkpoint` | `Path` | `models/price-predictor/transformer/latest.pt` | **NEW** (FR-003) | Source of encoder weights when starting a fresh Phase B run. The default value alone never triggers the FR-004 conflict; only an explicit pass on a Phase B `--resume` does. |
 | `epochs` | `int` | `100` | (existing) | Hard upper bound; `--patience` early-stops first. |
 | `batch_size` | `int` | `64` | (existing) | Unchanged. |
 | `lr` | `float` | `1e-3` → `1e-5` | (existing, default updated per `specs/2026-04-27-encoder-fine-tuning.md` original brief) | Scorer learning rate. |
-| `embedding_lr` | `float` | `1e-5` → `0` | (existing, **semantics + default change**, FR-001) | `0` = Phase A (encoder out of training graph). Non-zero = Phase B (encoder in training graph). |
+| `encoder_lr` | `float` | `1e-5` → `0` | (existing, **semantics + default change**, FR-001) | `0` = Phase A (encoder out of training graph). Non-zero = Phase B (encoder in training graph). |
 | `n_layers`, `n_heads`, `n_seeds`, `d_ff`, `mlp_hidden`, `dropout` | (existing) | unchanged defaults | (existing) | Architecture flags. **Forbidden when `scorer_checkpoint` is supplied** (FR-003a) — architecture is inherited from the loaded checkpoint's stored config. |
 | `patience` | `int` | `5` | **NEW** (FR-011) | Stop after this many consecutive epochs without a new peak `scorer_accuracy`. |
 | `validation_fraction` | `float` | `0.2` | (existing) | Unchanged. |
 | `random_seed` | `int` | `42` | (existing) | Drives the deterministic training/validation split (FR-011a). |
-| `unfreeze_embeddings` | — | — | **REMOVED** (FR-002) | Subsumed by `embedding_lr`. |
+| `unfreeze_embeddings` | — | — | **REMOVED** (FR-002) | Subsumed by `encoder_lr`. |
 | `val_interval` | — | — | **REMOVED** (Decision §6) | Validation is now fixed at once per epoch. |
 
 **Derived "phase" property**:
@@ -43,12 +43,12 @@ ships.
 ```python
 @property
 def phase(self) -> Literal["A", "B"]:
-    return "A" if self.embedding_lr == 0 else "B"
+    return "A" if self.encoder_lr == 0 else "B"
 ```
 
 **Invariants** (validated in `run_train_scorer` before construction):
 
-1. `embedding_lr >= 0` (FR-001).
+1. `encoder_lr >= 0` (FR-001).
 2. If `phase == "B"`, exactly one of `resume` or `scorer_checkpoint` MUST be set (FR-004a).
 3. `resume` and `scorer_checkpoint` are mutually exclusive (FR-003a).
 4. If `scorer_checkpoint` is set, no architecture flag (`n_layers`, `n_heads`, `n_seeds`, `d_ff`, `mlp_hidden`) may be passed on the CLI (FR-003a). Detection: compare incoming flag value against the dataclass default; reject if any architecture flag was explicitly set by the user on the same invocation.
@@ -107,7 +107,7 @@ Location: `src/sealed/application/train_scorer.py:96`
 | `start_epoch` | `int` | Existing. |
 | `best_scorer_accuracy` | `float` | Existing. |
 | `optimizer_state` | `dict \| None` | Existing. **Cleared** when the bootstrap path (`scorer_checkpoint`) is used (FR-003a). |
-| `encoder_state_dict` | `dict \| None` | **NEW**. Populated when (a) `--resume <phaseB>.pt` (loaded from the resumed checkpoint), or (b) `--scorer-checkpoint <phaseA>.pt` with `embedding_lr > 0` (loaded from the price-predictor `--encoder-checkpoint` file). `None` in Phase A. |
+| `encoder_state_dict` | `dict \| None` | **NEW**. Populated when (a) `--resume <phaseB>.pt` (loaded from the resumed checkpoint), or (b) `--scorer-checkpoint <phaseA>.pt` with `encoder_lr > 0` (loaded from the price-predictor `--encoder-checkpoint` file). `None` in Phase A. |
 | `phase` | `Literal["A", "B"]` | **NEW**. Determined by presence of `encoder_state_dict` in the *resumed* checkpoint, used solely for the FR-004 phase-lock check against `config.phase`. |
 
 ### `_TrainingContext` (extended)
@@ -229,7 +229,7 @@ Unchanged by this feature.
         ▼
 train-scorer --scorer-checkpoint best_phaseA.pt
              --encoder-checkpoint price-predictor/latest.pt
-             --embedding-lr 1e-7
+             --encoder-lr 1e-7
         │
         ▼ build _TrainingContext:
         │  - scorer ← load_state_dict(best_phaseA.model_state_dict)
@@ -249,7 +249,7 @@ training loop ...
 [mid_phaseB.pt]
         │
         ▼
-train-scorer --resume mid_phaseB.pt --embedding-lr 1e-7
+train-scorer --resume mid_phaseB.pt --encoder-lr 1e-7
         │
         ├── reject if mid_phaseB.encoder_state_dict is None    (FR-004 phase-lock)
         ├── reject if user explicitly passed --encoder-checkpoint  (FR-004 carve-out)
@@ -288,7 +288,7 @@ encode-cards --scorer-checkpoint best_phaseB.pt --clean
 
 | Validation rule | Source | Enforcement layer |
 |---|---|---|
-| `embedding_lr >= 0` | FR-001 | CLI parser (argparse `type=float`) + `run_train_scorer` |
+| `encoder_lr >= 0` | FR-001 | CLI parser (argparse `type=float`) + `run_train_scorer` |
 | `--resume` and `--scorer-checkpoint` mutually exclusive | FR-003a | `run_train_scorer` |
 | Architecture flags forbidden with `--scorer-checkpoint` | FR-003a | `run_train_scorer` |
 | Phase-locked resume | FR-004 | `_resume_or_build_model` (raises) |

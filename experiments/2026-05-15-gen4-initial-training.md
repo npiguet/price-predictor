@@ -55,7 +55,7 @@ dimensions: `n_heads × n_pool_queries`.*
   within 0.0025 `validation_loss` of each other and within ±0.02 per-head
   `validation corr`. 8h/8q is marginally best by `validation_loss` (0.0575); 4h/8q
   marginally worst (0.0600). Pushing to 16h/16q replicates gen3's run
-  F finding — fractionally worse on the regression heads (per-head /
+  F finding — fractionally worse on the label heads (per-head /
   per-pool subspaces too narrow once `d_model` is split that many
   ways), so 8 in each dimension is the soft upper bound.
 - **6 layers is the soft depth ceiling at 512d.** Going 6L → 8L at
@@ -108,7 +108,7 @@ corpus gen3 used; 6 layers unless noted.
   and `score_play` are fractionally *lower* (+0.62 / +0.56 vs the
   middle of the table's +0.63–0.64 / +0.57–0.58). This replicates the
   gen3 256d sweep's run F finding (16h/16q strictly worse than 4h/4q
-  on the regression heads), suggesting the per-head / per-pool-query
+  on the label heads), suggesting the per-head / per-pool-query
   dimension is just too narrow once `d_model` is split sixteen ways.
   None of the gaps is large enough that a single replication couldn't
   erase it.
@@ -123,7 +123,7 @@ and `n_pool_queries` are reallocations of a fixed slot-width budget, not
 capacity additions, and going past 8 in either dimension starts to hurt
 (too-narrow per-head / per-pool subspaces). The picker doesn't notice
 the reallocation across the 2–8 range; 16/16 is the only configuration
-where the regression heads show consistent mild degradation.
+where the label heads show consistent mild degradation.
 
 #### Depth: 6L is the soft ceiling
 
@@ -134,7 +134,7 @@ vs 0.0201 (tied), MLM acc 88.7 % vs 89.3 % (slightly worse), every
 else identical). Adding two more transformer blocks at 512d buys
 nothing on any encoder metric and may cost a hair on MLM. This is the
 same pattern gen3 showed under attn pooling — depth past ~4L tightens
-into the plateau, and beyond 6L the regression heads simply don't read
+into the plateau, and beyond 6L the label heads simply don't read
 the extra layers. So **6 layers is the soft ceiling at 512d**; 8 is
 already on the decay side. (No 1L/2L/4L runs at 512d to pin down the
 lower bound, but the gen3 attn-pool depth ladder placed it at 2L; no
@@ -154,7 +154,7 @@ nearest architectural twins:
 
 - **`validation_reg` is flat.** 0.0195–0.0202 at 512d vs 0.0192–0.0194 at 256d —
   the 512d numbers are if anything *slightly worse*, well inside
-  batch-to-batch noise. On this metric, the regression heads gain
+  batch-to-batch noise. On this metric, the label heads gain
   nothing from the doubled width.
 - **`validation corr` is flat.** Every signed head within ±0.01–0.02 of its 256d
   twin; `cast_lift` is fractionally *lower* at 512d. With identical
@@ -173,7 +173,7 @@ nearest architectural twins:
   Yet **256d turned out to be meaningfully better at the deck picker**.
   That's strong circumstantial evidence that what the picker actually
   benefits from is the richer text / rules-language representation
-  that drives MLM accuracy — a signal the linear regression heads
+  that drives MLM accuracy — a signal the linear label heads
   can't fully read out (so it doesn't show up in `validation corr` /
   `validation_reg`) but the Set Transformer scorer can. By that reading,
   the gen4 256d → 512d MLM-accuracy gain (~2 pp, 86–87 % → 88–89 %)
@@ -183,7 +183,7 @@ nearest architectural twins:
   MLM term.** `validation_loss = validation_reg + 0.1·mlm_loss`, `validation_reg` flat ⇒ the
   ~0.007 drop is the 0.1-weighted MLM improvement. MLM accuracy gains
   ~2 pp (86–87 % → 88–89 %), consistent with gen3's `d_model` ablation
-  showing MLM scales with width more than the regression heads do.
+  showing MLM scales with width more than the label heads do.
 - **MLM gains on a side task; whether the encoder's *representation* of
   cards changes in ways the scorer can use is a separate question** —
   the scorer-stage sweep below answers that empirically.

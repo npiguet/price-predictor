@@ -9,7 +9,7 @@
 
 | Existing Concept | Location | Decision | Notes |
 |---|---|---|---|
-| `TrainScorerConfig` | `src/sealed/application/train_scorer.py:33` | **Extend** | Add `embedding_lr`, `encoder_checkpoint`, `scorer_checkpoint`, `patience` fields; remove `unfreeze_embeddings`. The `embedding_lr` field already exists (default `1e-5`) — repurposed: `0` keeps encoder frozen (Phase A), non-zero opens Phase B. Default flips to `0`. |
+| `TrainScorerConfig` | `src/sealed/application/train_scorer.py:33` | **Extend** | Add `encoder_lr`, `encoder_checkpoint`, `scorer_checkpoint`, `patience` fields; remove `unfreeze_embeddings`. The `encoder_lr` field already exists (default `1e-5`) — repurposed: `0` keeps encoder frozen (Phase A), non-zero opens Phase B. Default flips to `0`. |
 | `TrainingMetrics` | `src/sealed/application/train_scorer.py:71` | **Reuse** | Already carries `embedding_drifts: list[float]`. Phase B writes one entry per epoch. Spec FR-012 explicitly names this field. |
 | `EpochStats` | `src/sealed/application/train_scorer.py:79` | **Extend** | Replace per-component scorer-only `grad_norms: dict[str, float]` with two grouped values: scorer-group L2 norm and encoder-group L2 norm. (`_gradient_norms()` is currently scorer-internal-only.) |
 | `ResumeState` | `src/sealed/application/train_scorer.py:96` | **Extend** | Carries scorer model + optimizer state. Add encoder weights (loaded from resumed checkpoint or from `--encoder-checkpoint`) and the per-resume phase indicator so phase-lock validation lives in one place. |
@@ -46,14 +46,14 @@ No parallel domain concepts introduced. The notable convergence: the `EmbeddingT
 
 #### Optimizer with multiple parameter groups
 
-- The current `_build_optimizer` (`src/sealed/application/train_scorer.py:337`) already conditionally constructs a two-group `Adam` optimizer when `EmbeddingTable.unfreeze()` was called: scorer params at `--lr` and lookup-table params at `--embedding-lr`. **The shape is correct; only the second group's contents change** — encoder parameters instead of `EmbeddingTable.parameters()`.
+- The current `_build_optimizer` (`src/sealed/application/train_scorer.py:337`) already conditionally constructs a two-group `Adam` optimizer when `EmbeddingTable.unfreeze()` was called: scorer params at `--lr` and lookup-table params at `--encoder-lr`. **The shape is correct; only the second group's contents change** — encoder parameters instead of `EmbeddingTable.parameters()`.
 - **Reuse**: Same dispatch (`if encoder is in graph → two groups else one group`), same `_move_optimizer_state` helper for resume.
 - **Switch**: `Adam` → `AdamW` for both branches (FR-005a). The pre-existing `Adam` is the only class swap; momentum/variance buffer shapes carry across cleanly within the same per-group state-loading flow.
 
 #### CLI flag registration
 
 - `add_dataclass_arg` (`src/price_predictor/infrastructure/cli_helpers.py:10`) keys CLI defaults off dataclass fields. All Phase B flags are dataclass fields on `TrainScorerConfig`/(none for `EncodeCardsConfig`), so registration follows the existing pattern.
-- **Reuse**: All four new `train-scorer` flags (`--embedding-lr`, `--encoder-checkpoint`, `--scorer-checkpoint`, `--patience`) and the two new `encode-cards` flags use `add_dataclass_arg` or plain `add_argument` (matching the existing `--encoder-path` / `--vocab-path` pattern).
+- **Reuse**: All four new `train-scorer` flags (`--encoder-lr`, `--encoder-checkpoint`, `--scorer-checkpoint`, `--patience`) and the two new `encode-cards` flags use `add_dataclass_arg` or plain `add_argument` (matching the existing `--encoder-path` / `--vocab-path` pattern).
 - **Naming nudge**: the existing `encode-cards` argument is `--encoder-path`; the spec uses `--encoder-checkpoint`. Decision: rename `--encoder-path` → `--encoder-checkpoint` to match (one CLI rename, mirrors `train-scorer`'s `--encoder-checkpoint`). Decision logged below.
 
 #### Validation cadence + early stopping
@@ -105,7 +105,7 @@ No third instances found. No shared abstraction extraction needed.
 
 ### Decision 2 — Encoder weight loading on a fresh Phase B run
 
-**Decision**: Always load encoder weights when starting Phase B (`--embedding-lr` non-zero, `--scorer-checkpoint` present). The default `--encoder-checkpoint` value resolves to `models/price-predictor/transformer/latest.pt`. The encoder is constructed with the price-predictor's `TransformerConfig` from that file, then `model.load_state_dict(...)` populates the weights. On `--resume <phaseB>.pt`, encoder weights come from the resumed checkpoint's `encoder_state_dict`; the price-predictor file is not touched.
+**Decision**: Always load encoder weights when starting Phase B (`--encoder-lr` non-zero, `--scorer-checkpoint` present). The default `--encoder-checkpoint` value resolves to `models/price-predictor/transformer/latest.pt`. The encoder is constructed with the price-predictor's `TransformerConfig` from that file, then `model.load_state_dict(...)` populates the weights. On `--resume <phaseB>.pt`, encoder weights come from the resumed checkpoint's `encoder_state_dict`; the price-predictor file is not touched.
 
 **Rationale**: Phase A trained against `.npz` files produced by a specific encoder checkpoint. The fresh Phase B bootstrap MUST start from the *same* encoder so the first scorer forward pass matches the cached `.npz` rows the scorer learned to score. The price-predictor's `latest.pt` is the stable pointer to that encoder; default-resolving it eliminates an easy-to-forget user step.
 
@@ -176,7 +176,7 @@ No third instances found. No shared abstraction extraction needed.
 
 ### Decision 9 — AdamW migration (FR-005a)
 
-**Decision**: Switch the optimizer from `Adam` to `AdamW` in *both* phases. Phase A keeps a single parameter group at `--lr`; Phase B builds two groups (scorer at `--lr`, encoder at `--embedding-lr`). No weight-decay flag is exposed; `AdamW` runs at its default `weight_decay=0.01`. The Adam → AdamW switch is a hard cut — pre-feature Phase A checkpoints (which carry Adam optimizer state) are not expected to be resumable; the spec § Assumptions explicitly states Phase A will be retrained from scratch.
+**Decision**: Switch the optimizer from `Adam` to `AdamW` in *both* phases. Phase A keeps a single parameter group at `--lr`; Phase B builds two groups (scorer at `--lr`, encoder at `--encoder-lr`). No weight-decay flag is exposed; `AdamW` runs at its default `weight_decay=0.01`. The Adam → AdamW switch is a hard cut — pre-feature Phase A checkpoints (which carry Adam optimizer state) are not expected to be resumable; the spec § Assumptions explicitly states Phase A will be retrained from scratch.
 
 **Rationale**: Single optimizer family across phases is what FR-005a calls for; it removes an "optimizer-class swap" guard from the resume path. AdamW's decoupled weight decay is the modern default for transformer fine-tuning and gives the encoder a small, free regularizer that pulls weights back toward zero — useful counterweight to the catastrophic-forgetting risk in spec § Risks.
 
