@@ -18,6 +18,10 @@ _Avoid_: table, draft group
 The position a drafter sits at in a pod. Each seat has two neighbours, one on its left and one on its right.
 _Avoid_: drafter (a seat is a place, not the agent at it)
 
+**Draft pick**:
+A card a drafter takes from a booster passed to it, or the act of taking it.
+_Avoid_: pick (unqualified, where a builder's picked cards are also in play), selection
+
 **Draft pool**:
 The card pool one drafter ends a draft with: every card it picked.
 _Avoid_: picks, seat's pool

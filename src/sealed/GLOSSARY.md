@@ -135,16 +135,12 @@ The card encoder the sealed package trains for itself, by predicting each card's
 _Avoid_: sealed BERT, winnability encoder, card encoder (when this one is meant)
 
 **Card embedding**:
-What the deck scorer and the deck picker read a card as: the card encoder's pooled card vector for the card without its name line, followed by the card's deterministic features.
-_Avoid_: card vector, embedding (unqualified), npz
+What the deck scorer and the deck picker read a card as: the card encoder's pooled card vector for the card without its name line, followed by the card's deterministic features. Every converted card's card embedding is computed once and stored, all of them by one card encoder, so changing the card encoder means computing them all again.
+_Avoid_: card vector, embedding (unqualified), npz, embedding cache (that is the effects package's ability embeddings)
 
 **Deterministic features**:
 The fixed list of numbers read straight off a converted card rather than learned: whether it is a land; its mana cost's pips by color, colorless and generic mana, X count and mana value; its colors; the colors and amount of mana it produces; and its power, toughness and starting loyalty.
 _Avoid_: game features, det features, hand-built features (that is the price package's sklearn model)
-
-**Embedding cache**:
-The stored card embeddings of every converted card, all made by one card encoder. Changing the card encoder means rebuilding it.
-_Avoid_: npz cache, embeddings
 
 ### Deck scorer
 
@@ -165,7 +161,7 @@ The share of the validation set's matches in which the deck scorer scores the wi
 _Avoid_: validation accuracy, val_acc
 
 **Phase A**:
-Deck scorer training on a fixed embedding cache, the card encoder left as it is.
+Deck scorer training on stored card embeddings, the card encoder left as it is.
 _Avoid_: frozen phase, Phase 1 (that numbers the sealed pipeline's stages)
 
 **Phase B**:
@@ -218,10 +214,10 @@ _Avoid_: anchor picker, prior picker
 
 ### Evaluation
 
-**Round-robin evaluation**:
-Measuring a deck scorer by match play: from each of a number of fresh sealed pools, deck search with the scorer builds one deck and forge-best builds another, and every scorer deck plays every forge-best deck.
-_Avoid_: eval run, scorer evaluation
+**Scorer playtest**:
+Measuring a deck scorer by building decks with it and playing them: from each of a number of fresh sealed pools, deck search with the scorer builds one deck and forge-best builds another, and every scorer deck plays every forge-best deck.
+_Avoid_: round-robin evaluation (round robin is only how the decks are paired), eval run, scorer evaluation
 
 **Pool delta**:
-For one pool of a round-robin evaluation, its scorer deck's win rate minus its forge-best deck's, each over all the matches the deck played, counted in games or in matches.
+For one pool of a scorer playtest, its scorer deck's win rate minus its forge-best deck's, each over all the matches the deck played, counted in games or in matches.
 _Avoid_: per-pool delta, win-rate delta
