@@ -1,12 +1,16 @@
 """Persistence for the sealed encoder.
 
 Saves only encoder weights (``token_encoder.*`` + ``card_encoder.*``);
-strips both the regression heads (``regression_heads.*``) and the MLM
+strips both the label heads (``label_heads.*``) and the MLM
 head (``mlm_head.*``) before serialization per FR-020. On load, the
 prefix check fails immediately if any non-encoder key sneaked into the
 saved file (``strict=True`` semantic from data-model.md, applied at the
 prefix level because the live model still owns freshly-initialized
-regression and MLM heads that are intentionally not loaded).
+label and MLM heads that are intentionally not loaded).
+
+A Phase B scorer checkpoint carries the whole sealed encoder, heads
+included: :func:`require_sealed_encoder_entries` refuses one that lacks
+any of its parts.
 """
 
 from __future__ import annotations
@@ -19,9 +23,12 @@ from typing import Any
 
 import torch
 
+from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
 from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
 
 _ENCODER_PREFIXES: tuple[str, ...] = ("token_encoder.", "card_encoder.")
+#: The training-only heads, kept in a Phase B scorer checkpoint's encoder.
+_HEAD_PREFIXES: tuple[str, ...] = ("label_heads.", "mlm_head.")
 _LATEST_FILENAME: str = "latest.pt"
 
 
@@ -54,9 +61,31 @@ def _check_encoder_keys(saved_state: dict[str, torch.Tensor], path: Path) -> Non
         f"Encoder checkpoint at {path} contains non-encoder keys "
         f"{head}{extra}. Per FR-020 the saved file must contain "
         f"only {sorted(_ENCODER_PREFIXES)} prefixes; "
-        f"regression_heads.* and mlm_head.* are filtered out at "
+        f"label_heads.* and mlm_head.* are filtered out at "
         f"save time."
     )
+
+
+def require_sealed_encoder_entries(
+    encoder_config: dict[str, Any], encoder_state: dict[str, Any], path: Path,
+) -> None:
+    """Raise :class:`MissingCheckpointEntry` naming every part of the sealed
+    encoder (``token_encoder.*``, ``card_encoder.*``, ``label_heads.*``,
+    ``mlm_head.*``) that the Phase B scorer checkpoint at ``path`` holds no
+    weights for, so an encoder saved under other names is refused rather
+    than loaded in part. A price encoder, told apart by its config having no
+    ``n_pool_queries``, is not checked."""
+    if "n_pool_queries" not in encoder_config:
+        return
+    missing = [
+        f"'{prefix}*'" for prefix in _ENCODER_PREFIXES + _HEAD_PREFIXES
+        if not any(key.startswith(prefix) for key in encoder_state)
+    ]
+    if missing:
+        raise MissingCheckpointEntry(
+            f"Checkpoint {path} has no {', '.join(missing)} entries in its "
+            "encoder_state_dict. Train the deck scorer again with `train-scorer`."
+        )
 
 
 def _prefixed_state(
@@ -111,7 +140,7 @@ class SealedEncoderStore:
         Raises:
             FileNotFoundError: if ``path`` does not exist.
             RuntimeError: if the saved ``model_state_dict`` contains keys
-                outside the encoder prefixes (e.g. a leaked regression head)
+                outside the encoder prefixes (e.g. a leaked label head)
                 or is missing keys that the encoder children require.
         """
         path = Path(path)

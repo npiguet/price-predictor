@@ -11,7 +11,7 @@ def _build_train_encoder_parser(subparsers) -> None:
     parser = subparsers.add_parser(
         "train-encoder",
         help=(
-            "Train the sealed encoder + regression head on per-card "
+            "Train the sealed encoder + label heads on per-card "
             "winnability and save only encoder weights"
         ),
     )

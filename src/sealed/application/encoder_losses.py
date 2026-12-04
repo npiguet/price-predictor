@@ -1,5 +1,5 @@
-"""The ``train-encoder`` regression loss: the per-batch, per-head
-sum-to-1 weighted MSE over the nine heads (FR-017).
+"""The ``train-encoder`` label loss: the per-batch, per-output
+sum-to-1 weighted MSE over the nine outputs of the label heads (FR-017).
 """
 
 from __future__ import annotations
@@ -8,8 +8,8 @@ import torch
 
 from sealed.domain.encoder_model import COLOR_ORDER
 
-# Per FR-017, the four signed heads sum unweighted into L_reg; the five
-# color_lift heads sum with a 1/5 prefactor. _HEAD_LOSS_WEIGHT[h] gives
+# Per FR-017, the four scalar heads sum unweighted into L_reg; the five
+# color_lift outputs sum with a 1/5 prefactor. _HEAD_LOSS_WEIGHT[h] gives
 # the prefactor used when combining head h's weighted-MSE term into L_reg.
 _HEAD_LOSS_WEIGHT: tuple[float, ...] = (
     1.0, 1.0, 1.0, 1.0,           # score_play / score_draw / played_rate / cast_lift
@@ -21,7 +21,7 @@ _HEAD_LOSS_WEIGHT: tuple[float, ...] = (
 
 
 def _stack_head_preds(predictions: dict[str, torch.Tensor]) -> torch.Tensor:
-    """Stack the 9 regression-head predictions into a ``(B, 9)`` tensor in
+    """Stack the 9 label-head outputs into a ``(B, 9)`` tensor in
     the canonical head order (``score_play``, ``score_draw``,
     ``played_rate``, ``cast_lift``, then ``color_lift_{W,U,B,R,G}``) so it
     aligns with the ``labels`` / ``weights`` / ``head_mask`` tensors.
@@ -46,8 +46,8 @@ def _per_batch_weighted_mse(
 ) -> torch.Tensor:
     """Compute ``L_reg`` for one batch.
 
-    Each of the 9 heads gets a per-batch sum-to-1 weighted MSE term;
-    the four signed-head terms sum unweighted, and the five color-lift
+    Each of the 9 outputs gets a per-batch sum-to-1 weighted MSE term;
+    the four scalar-head terms sum unweighted, and the five color-lift
     terms sum with the FR-017 ``(1/5)`` prefactor. A head with zero
     total sample weight in the batch contributes exactly zero — its
     numerator is also exactly zero (every contributing card's weight is

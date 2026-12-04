@@ -32,7 +32,7 @@ class TestPhaseBTraining:
             checkpoint_dir=ckpt_dir,
             scorer_checkpoint=phase_b_setup["phase_a_checkpoint"],
             encoder_checkpoint=phase_b_setup["encoder_checkpoint"],
-            embedding_lr=1e-5,
+            encoder_lr=1e-5,
             lr=1e-5,
             epochs=2,
             patience=10,
@@ -54,7 +54,7 @@ class TestPhaseBTraining:
         assert loaded.encoder_state_dict is not None
         assert loaded.encoder_config is not None
         assert loaded.train_config is not None
-        assert loaded.train_config["embedding_lr"] == 1e-5
+        assert loaded.train_config["encoder_lr"] == 1e-5
         assert loaded.train_config["scorer_checkpoint"] == str(
             phase_b_setup["phase_a_checkpoint"]
         )

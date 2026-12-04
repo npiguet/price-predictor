@@ -1,4 +1,4 @@
-"""``train-encoder``: train a sealed encoder + nine regression heads + an
+"""``train-encoder``: train a sealed encoder + five label heads + an
 MLM head on per-card winnability and an auxiliary mask-prediction
 objective.
 
@@ -6,7 +6,7 @@ The pipeline streams ``cards-played.txt`` once to aggregate per-card
 counters (primary, ``@play``, and per-color slices), computes nine raw
 and shrunk per-card labels per FR-011, splits cards into training/validation with
 FR-018 stratification, tokenizes the corpus once, then trains the
-dual-pool encoder + regression heads + MLM head jointly under FR-017's
+dual-pool encoder + label heads + MLM head jointly under FR-017's
 weighted MSE + cross-entropy objective and saves only the encoder
 weights to its ``--model-output`` run directory.
 

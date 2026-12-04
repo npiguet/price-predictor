@@ -117,7 +117,7 @@ class TestEpochLoggingContract:
             checkpoint_dir=ckpt_dir,
             scorer_checkpoint=phase_b_setup["phase_a_checkpoint"],
             encoder_checkpoint=phase_b_setup["encoder_checkpoint"],
-            embedding_lr=1e-5, lr=1e-5, epochs=2, patience=10, batch_size=4,
+            encoder_lr=1e-5, lr=1e-5, epochs=2, patience=10, batch_size=4,
         )
         result = TrainScorerUseCase().execute(config)
         # Drift recorded once per Phase B epoch.
@@ -157,7 +157,7 @@ class TestTrainConfigInCheckpoint:
         assert loaded.train_config is not None
         assert loaded.train_config["lr"] == 5e-4
         assert loaded.train_config["batch_size"] == 4
-        assert loaded.train_config["embedding_lr"] == 0.0
+        assert loaded.train_config["encoder_lr"] == 0.0
         assert loaded.train_config["patience"] == 10
         assert "n_layers" in loaded.train_config
         assert "scorer_checkpoint" in loaded.train_config

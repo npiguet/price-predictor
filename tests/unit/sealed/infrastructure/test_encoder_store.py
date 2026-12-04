@@ -49,7 +49,7 @@ class TestSaveLoadRoundTrip:
         after = loaded_model.encode(ids, mask)
         assert torch.allclose(before, after, atol=1e-6)
 
-    def test_saved_state_dict_excludes_regression_heads_and_mlm_head(
+    def test_saved_state_dict_excludes_label_heads_and_mlm_head(
         self, tmp_path: Path,
     ):
         cfg = _config()
@@ -58,7 +58,7 @@ class TestSaveLoadRoundTrip:
         # in the live state_dict; the save filter must drop them.
         live = SealedEncoderModel(cfg)
         live_keys = set(live.state_dict().keys())
-        assert any(k.startswith("regression_heads.") for k in live_keys)
+        assert any(k.startswith("label_heads.") for k in live_keys)
         assert any(k.startswith("mlm_head.") for k in live_keys)
 
         store.save_encoder(live, cfg, tmp_path, version="v2")
@@ -69,7 +69,7 @@ class TestSaveLoadRoundTrip:
             k.startswith("token_encoder.") or k.startswith("card_encoder.")
             for k in saved_keys
         )
-        assert not any(k.startswith("regression_heads.") for k in saved_keys)
+        assert not any(k.startswith("label_heads.") for k in saved_keys)
         assert not any(k.startswith("mlm_head.") for k in saved_keys)
 
     def test_latest_pt_is_byte_for_byte_copy(self, tmp_path: Path):
@@ -82,15 +82,15 @@ class TestSaveLoadRoundTrip:
 
 
 class TestLoadStrictness:
-    def test_raises_on_extra_regression_head_key(self, tmp_path: Path):
+    def test_raises_on_extra_label_head_key(self, tmp_path: Path):
         cfg = _config()
         store = SealedEncoderStore()
         ckpt = store.save_encoder(SealedEncoderModel(cfg), cfg, tmp_path, version="v4")
 
-        # Tamper: re-save with a regression-head key sneaked in.
+        # Tamper: re-save with a label-head key sneaked in.
         from dataclasses import asdict
         raw = torch.load(ckpt, weights_only=False)
-        raw["model_state_dict"]["regression_heads.score_play.0.weight"] = (
+        raw["model_state_dict"]["label_heads.score_play.0.weight"] = (
             torch.zeros(1, 2 * cfg.d_model)
         )
         raw["config"] = asdict(cfg)

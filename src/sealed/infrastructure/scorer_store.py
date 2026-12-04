@@ -15,6 +15,7 @@ from price_predictor.infrastructure.torch_checkpoint import (
     save_checkpoint,
 )
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
+from sealed.infrastructure.encoder_store import require_sealed_encoder_entries
 
 
 @dataclass(frozen=True)
@@ -71,6 +72,10 @@ class ScorerStore:
         payload, config = load_checkpoint(
             path, ScorerConfig, weights_only=False,
         )
+        encoder_state_dict = payload.get("encoder_state_dict")
+        encoder_config = payload.get("encoder_config")
+        if encoder_state_dict is not None and encoder_config is not None:
+            require_sealed_encoder_entries(encoder_config, encoder_state_dict, path)
         return LoadedScorerCheckpoint(
             model_state_dict=payload["model_state_dict"],
             optimizer_state_dict=payload.get("optimizer_state_dict", {}),
@@ -80,8 +85,8 @@ class ScorerStore:
                 "Train the deck scorer again with `train-scorer`.",
             ),
             config=config,
-            encoder_state_dict=payload.get("encoder_state_dict"),
-            encoder_config=payload.get("encoder_config"),
+            encoder_state_dict=encoder_state_dict,
+            encoder_config=encoder_config,
             train_config=payload.get("train_config"),
         )
 

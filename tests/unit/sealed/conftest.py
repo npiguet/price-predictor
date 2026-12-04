@@ -110,7 +110,7 @@ def phase_b_setup(tmp_path: Path):
     - A small ``output/cardsfolder/``-style directory with `.npz` and matching
       `.txt` files for 10 cards (all under one letter for simplicity).
     - A 10-match `outcomes.txt` referencing only those cards.
-    - A price-predictor encoder `.pt` file with a tiny architecture and a
+    - A price encoder `.pt` file with a tiny architecture and a
       `vocab.txt` next to it.
     - A pre-trained Phase A scorer checkpoint.
 
@@ -175,7 +175,7 @@ def phase_b_setup(tmp_path: Path):
         scorer, optimizer, epoch=0, best_scorer_accuracy=0.5,
         config=scorer_cfg, path=phase_a_path,
         train_config={
-            "lr": 1e-5, "embedding_lr": 0.0, "patience": 5,
+            "lr": 1e-5, "encoder_lr": 0.0, "patience": 5,
             "outcomes_path": str(outcomes), "cards_path": str(cards_dir),
         },
     )

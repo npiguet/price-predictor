@@ -1,13 +1,15 @@
-"""Card embedding layout: shape constants for the (pooled card vector || deterministic features) vector.
+"""Card embedding layout: shape constants for the
+(pooled card vector || deterministic features) vector.
 
 Each card embedding the sealed pipeline produces is the concatenation of:
 
 - the encoder's pooled card vector, then
-- a ``FEATURE_COUNT`` slice of deterministic features parsed from the
-  card script (mana cost, types, P/T, etc.) — always the *trailing* block.
+- a ``FEATURE_COUNT`` slice of deterministic features read off the
+  converted card (whether it is a land, mana cost, colors, mana produced,
+  power, toughness, loyalty) — always the *trailing* block.
 
 The pooled card vector's width depends on the encoder: ``2 * encoder_d_model`` for the
-price-predictor encoder and the sealed encoder's dual pool, ``encoder_d_model``
+price encoder and the sealed encoder's dual pool, ``encoder_d_model``
 for the sealed encoder's attention-only pool (``--pool-mode attn``). The
 ``pooled_vector_dim`` / ``total_dim`` helpers below give the *dual-pool* arithmetic and
 serve as the legacy default for ``ScorerConfig.d_model``; the **live** total

@@ -22,6 +22,8 @@ def _stratification_value(lbl: CardLabels) -> float | None:
     ``color_lift_W`` → ``color_lift_U`` → ``color_lift_B`` →
     ``color_lift_R`` → ``color_lift_G``. Returns ``None`` when every
     signed cell is empty (the card is bound for the catch-all stratum).
+    ``played_rate`` is not in the chain: its shrunk value is never empty,
+    so with it no card would reach the catch-all stratum.
     """
     if lbl.shrunk_score_play is not None:
         return lbl.shrunk_score_play

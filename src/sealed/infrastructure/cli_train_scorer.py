@@ -11,6 +11,7 @@ from sealed.application.train_scorer import TrainScorerConfig
 from sealed.infrastructure.cli_common import _add_card_embeddings_path, _missing_paths_error
 from sealed.infrastructure.cli_resume import (
     require_resumed_card_embeddings_path,
+    require_resumed_encoder_lr,
     require_resumed_validation_fraction,
     resolve_resumable_args,
 )
@@ -76,8 +77,8 @@ def _add_scorer_start_flags(train_parser: argparse.ArgumentParser) -> None:
         help=(
             "Path to checkpoint to resume training from. Mutually exclusive with "
             "--scorer-checkpoint. Phase-locked: a Phase A checkpoint may only "
-            "resume with --embedding-lr 0; a Phase B checkpoint requires a "
-            "non-zero --embedding-lr."
+            "resume with --encoder-lr 0; a Phase B checkpoint requires a "
+            "non-zero --encoder-lr."
         ),
     )
     train_parser.add_argument(
@@ -142,7 +143,7 @@ def _add_scorer_architecture_flags(train_parser: argparse.ArgumentParser) -> Non
 def _add_scorer_phase_flags(train_parser: argparse.ArgumentParser) -> None:
     """Phase A or B, and how long to wait for a new peak."""
     train_parser.add_argument(
-        "--embedding-lr", type=float, default=None,
+        "--encoder-lr", type=float, default=None,
         help=(
             "Encoder parameter group's learning rate (default: 0.0). "
             "0 = Phase A (encoder frozen, consumes stored card embeddings). "
@@ -213,7 +214,7 @@ _RESUMABLE_FLAG_NAMES: tuple[str, ...] = (
     "outcomes_path", "cards_path", "card_embeddings_path", "checkpoint_dir",
     "epochs", "batch_size", "lr",
     "n_layers", "n_heads", "n_seeds", "d_ff", "mlp_hidden", "dropout",
-    "embedding_lr", "patience", "validation_fraction", "random_seed",
+    "encoder_lr", "patience", "validation_fraction", "random_seed",
     "encoder_chunk_size", "max_grad_norm", "margin_weighting",
 )
 _PATH_FIELDS: frozenset[str] = frozenset({
@@ -275,14 +276,14 @@ class _ScorerPhase:
     """The phase a run asks for and the one its resumed checkpoint is in,
     knowable only after resume-precedence resolution."""
 
-    embedding_lr: float
+    encoder_lr: float
     #: None without --resume.
     resumed_is_phase_b: bool | None
     encoder_checkpoint: Path | None
 
     @property
     def requested_phase_b(self) -> bool:
-        return self.embedding_lr != 0
+        return self.encoder_lr != 0
 
 
 def _starts_from_nothing(args: argparse.Namespace) -> bool:
@@ -293,7 +294,7 @@ def _starts_from_nothing(args: argparse.Namespace) -> bool:
 def _phase_b_without_scorer(args: argparse.Namespace, phase: _ScorerPhase) -> str | None:
     if phase.requested_phase_b and _starts_from_nothing(args):
         return (
-            f"Error: --embedding-lr {phase.embedding_lr} requires either "
+            f"Error: --encoder-lr {phase.encoder_lr} requires either "
             "--scorer-checkpoint <phaseA>.pt (fresh Phase B kickoff) or "
             "--resume <phaseB>.pt (continuing Phase B). Phase B against a "
             "randomly-initialized scorer is not supported."
@@ -305,7 +306,7 @@ def _scorer_checkpoint_on_phase_a(args: argparse.Namespace, phase: _ScorerPhase)
     if args.scorer_checkpoint is not None and not phase.requested_phase_b:
         return (
             "Error: --scorer-checkpoint is only valid when starting a Phase B "
-            "run; pass --embedding-lr <nonzero> alongside it. To continue a "
+            "run; pass --encoder-lr <nonzero> alongside it. To continue a "
             "Phase A run, use --resume instead."
         )
     return None
@@ -321,7 +322,7 @@ def _encoder_checkpoint_on_phase_a(args: argparse.Namespace, phase: _ScorerPhase
         return (
             "Error: --encoder-checkpoint has no effect on a Phase A run "
             "(encoder is not in the training graph). Drop the flag, or add "
-            "--scorer-checkpoint <phaseA>.pt and --embedding-lr <nonzero> to "
+            "--scorer-checkpoint <phaseA>.pt and --encoder-lr <nonzero> to "
             "kick off Phase B."
         )
     return None
@@ -334,10 +335,10 @@ def _phase_letter(is_phase_b: bool) -> str:
 def _resumed_in_other_phase(args: argparse.Namespace, phase: _ScorerPhase) -> str | None:
     resumed_is_phase_b = phase.resumed_is_phase_b
     if resumed_is_phase_b is not None and resumed_is_phase_b != phase.requested_phase_b:
-        eff_lr = phase.embedding_lr if phase.requested_phase_b else 0
+        eff_lr = phase.encoder_lr if phase.requested_phase_b else 0
         return (
             f"Error: --resume {args.resume} is a Phase {_phase_letter(resumed_is_phase_b)} "
-            f"checkpoint but --embedding-lr {eff_lr} requests Phase "
+            f"checkpoint but --encoder-lr {eff_lr} requests Phase "
             f"{_phase_letter(phase.requested_phase_b)}. Use "
             "--scorer-checkpoint to start a fresh Phase B run from a Phase A "
             "checkpoint."
@@ -422,6 +423,7 @@ def _load_scorer_checkpoints(args: argparse.Namespace) -> _ResumedScorer | int:
             loaded = ScorerStore().load_checkpoint(Path(args.resume))
             require_resumed_validation_fraction(loaded.train_config, Path(args.resume))
             require_resumed_card_embeddings_path(loaded.train_config, Path(args.resume))
+            require_resumed_encoder_lr(loaded.train_config, Path(args.resume))
             resumed = _ResumedScorer(loaded.train_config, loaded.encoder_state_dict is not None)
         if args.scorer_checkpoint is not None:
             ScorerStore().load_checkpoint(Path(args.scorer_checkpoint))
@@ -486,7 +488,7 @@ def run_train_scorer(args: argparse.Namespace) -> int:
     )
 
     phase = _ScorerPhase(
-        embedding_lr=float(resolved["embedding_lr"]),
+        encoder_lr=float(resolved["encoder_lr"]),
         resumed_is_phase_b=resumed.is_phase_b,
         encoder_checkpoint=_resolve_scorer_encoder_checkpoint(args, resumed.train_config),
     )

@@ -62,7 +62,7 @@ class TestCheckpointRoundTrip:
 
         encoder_state_dict = {"layer.weight": torch.randn(3, 4)}
         encoder_config = {"d_model": 256, "n_layers": 2}
-        train_config = {"lr": 1e-5, "embedding_lr": 1e-7, "patience": 5}
+        train_config = {"lr": 1e-5, "encoder_lr": 1e-7, "patience": 5}
 
         store.save_checkpoint(
             model, optimizer,
@@ -150,6 +150,47 @@ class TestCheckpointRoundTrip:
             path,
         )
         with pytest.raises(MissingCheckpointEntry, match="'best_scorer_accuracy'"):
+            ScorerStore().load_checkpoint(path)
+
+
+class TestPhaseBSealedEncoderEntries:
+    """A Phase B checkpoint's sealed encoder is refused, by the part it
+    lacks, unless it holds every part of the sealed encoder."""
+
+    @staticmethod
+    def _save(path, rename: tuple[str, str] | None = None) -> None:
+        from dataclasses import asdict
+
+        from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
+
+        encoder_config = SealedEncoderConfig(
+            vocab_size=16, d_model=8, n_layers=1, n_heads=2, ff_dim=16,
+            max_seq_len=8, dropout=0.0, n_pool_queries=2,
+        )
+        state = SealedEncoderModel(encoder_config).state_dict()
+        if rename is not None:
+            old, new = rename
+            state = {key.replace(old, new, 1): value for key, value in state.items()}
+        model = _make_model()
+        ScorerStore().save_checkpoint(
+            model, torch.optim.Adam(model.parameters()), epoch=0,
+            best_scorer_accuracy=0.5, config=ScorerConfig(), path=path,
+            encoder_state_dict=state, encoder_config=asdict(encoder_config),
+        )
+
+    def test_a_whole_sealed_encoder_loads(self, tmp_path):
+        path = tmp_path / "phase_b.pt"
+        self._save(path)
+
+        loaded = ScorerStore().load_checkpoint(path)
+
+        assert any(key.startswith("label_heads.") for key in loaded.encoder_state_dict)
+
+    def test_heads_under_another_name_are_refused_by_the_missing_name(self, tmp_path):
+        path = tmp_path / "phase_b.pt"
+        self._save(path, rename=("label_heads.", "other_heads."))
+
+        with pytest.raises(MissingCheckpointEntry, match=r"'label_heads\.\*'"):
             ScorerStore().load_checkpoint(path)
 
 

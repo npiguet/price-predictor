@@ -1,6 +1,6 @@
 """The Phase B encoder of ``train-scorer``: rebuilt from a resumed
 checkpoint or loaded from ``--encoder-checkpoint`` (a sealed or a
-price-predictor encoder, told apart by its saved config), its tokenizer,
+price encoder, told apart by its saved config), its tokenizer,
 and the check that its text width matches the stored card embeddings."""
 
 from __future__ import annotations
@@ -33,7 +33,8 @@ def _check_encoder_width(
     if enc_width != pooled_width:
         raise ValueError(
             f"Phase B encoder produces a {enc_width}-wide pooled card vector, but the "
-            f"stored card embeddings under {config.card_embeddings_path or config.cards_path} have a "
+            "stored card embeddings under "
+            f"{config.card_embeddings_path or config.cards_path} have a "
             f"{pooled_width}-wide pooled card vector "
             f"slice ({embedding_dim}-wide total). Pass --encoder-checkpoint for "
             "the encoder that produced the cache, or re-run `sealed encode-cards` "
@@ -52,9 +53,9 @@ def _build_phase_b_encoder(
     `config.encoder_checkpoint` being unchanged. Otherwise (`--scorer-checkpoint`
     starting checkpoint), encoder weights come from `config.encoder_checkpoint`.
 
-    Dispatches between the sealed encoder and the price-predictor encoder by
+    Dispatches between the sealed encoder and the price encoder by
     inspecting the saved config dict — sealed encoder configs carry
-    ``n_pool_queries``, price-predictor configs do not.
+    ``n_pool_queries``, price encoder configs do not.
     """
     from price_predictor.infrastructure.tokenizer_store import load_tokenizer
 

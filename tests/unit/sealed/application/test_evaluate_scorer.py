@@ -285,7 +285,7 @@ class TestEvaluateScorerToleratesPhaseBCheckpoints:
             config=scorer_cfg, path=path,
             encoder_state_dict=encoder.state_dict(),
             encoder_config=asdict(encoder_cfg),
-            train_config={"lr": 1e-5, "embedding_lr": 1e-7},
+            train_config={"lr": 1e-5, "encoder_lr": 1e-7},
         )
         loaded_model = EvaluateScorerUseCase()._load_model(path)
         assert isinstance(loaded_model, DeckScorer)

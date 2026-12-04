@@ -20,7 +20,7 @@ from sealed.domain.encoder_model import COLOR_ORDER, SealedEncoderModel
 
 class _HeadCorrAccumulator:
     """Streaming Pearson correlation between predicted and target values,
-    per regression head, over the cells a card actually contributes to.
+    per label-head output, over the cells a card actually contributes to.
 
     Pearson r is the most legible "is the encoder learning this head's
     signal?" metric: ~0 means it's predicting the mean (the aggregate

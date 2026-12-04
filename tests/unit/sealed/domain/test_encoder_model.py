@@ -137,11 +137,11 @@ class TestSealedEncoderModel:
             assert torch.allclose(got.detach(), expected, atol=1e-6)
             assert got.requires_grad  # gradients can flow back into the encoder
 
-    def test_state_dict_contains_regression_heads_and_mlm_head(self):
+    def test_state_dict_contains_label_heads_and_mlm_head(self):
         cfg = _config()
         model = SealedEncoderModel(cfg)
         keys = set(model.state_dict().keys())
-        assert any(k.startswith("regression_heads.") for k in keys)
+        assert any(k.startswith("label_heads.") for k in keys)
         assert any(k.startswith("mlm_head.") for k in keys)
 
     def test_padding_mask_honored(self):
@@ -163,8 +163,8 @@ class TestSealedEncoderModel:
         cfg = _config(pool_mode="attn")
         model = SealedEncoderModel(cfg)
         model.eval()
-        # Regression heads project from d_model, not 2*d_model.
-        assert model.regression_heads["score_play"][0].in_features == cfg.d_model
+        # Label heads project from d_model, not 2*d_model.
+        assert model.label_heads["score_play"][0].in_features == cfg.d_model
         ids, mask = _ids_and_mask(3, cfg.max_seq_len, cfg.vocab_size)
         assert model.encode(ids, mask).shape == (3, cfg.d_model)
         out = model(ids, mask)

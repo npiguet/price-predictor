@@ -20,8 +20,8 @@ def _build_encode_cards_parser(subparsers) -> None:
         "--encoder-checkpoint",
         default=None,
         help=(
-            "Encoder weights source: a sealed encoder or a price-predictor "
-            "transformer checkpoint. One of this and --scorer-checkpoint is "
+            "Encoder weights source: a sealed encoder or a price encoder "
+            "checkpoint. One of this and --scorer-checkpoint is "
             "required; they are mutually exclusive."
         ),
     )
@@ -65,7 +65,7 @@ def _load_encoder_for_encode_cards(encoder_path: Path):
     """Dispatch encoder loading by checkpoint shape.
 
     Sealed encoders carry ``n_pool_queries`` in their stored config; the
-    price-predictor encoder does not. Picking by config schema lets the
+    price encoder does not. Picking by config schema lets the
     same ``encode-cards`` command consume both checkpoint families
     without a separate flag (FR-027).
     """
@@ -163,7 +163,8 @@ def _report_result(result, pooled_vector_dim: int) -> int:
     print(
         f"Done: {result.processed} processed, "
         f"{result.skipped} skipped, {len(result.errors)} errors  "
-        f"(embedding dim = {pooled_vector_dim + FEATURE_COUNT}: {pooled_vector_dim} text + {FEATURE_COUNT} features)"
+        f"(embedding dim = {pooled_vector_dim + FEATURE_COUNT}: "
+        f"{pooled_vector_dim} text + {FEATURE_COUNT} features)"
     )
 
     for err in result.errors:

@@ -1,6 +1,6 @@
 # `sealed` — sealed-format ML pipeline
 
-Entry point: `python -m sealed <subcommand>` (see `src/sealed/infrastructure/cli.py`; each command's parser and runner are in a `cli_<command>.py` beside it, the three generated-decks commands in `cli_decks.py`, shared flags in `cli_common.py`). The package's domain terms are defined in `GLOSSARY.md` beside this file, and the terms it shares with other packages in the root `GLOSSARY.md`. The sealed pipeline is built around a sealed-trained card encoder; the price-predictor transformer is a valid alternate encoder source via `--encoder-checkpoint`. `sealed` imports from `price_predictor` only (the tokenizer, the vocabulary builder, the transformer model and store); never create the reverse dependency.
+Entry point: `python -m sealed <subcommand>` (see `src/sealed/infrastructure/cli.py`; each command's parser and runner are in a `cli_<command>.py` beside it, the three generated-decks commands in `cli_decks.py`, shared flags in `cli_common.py`). The package's domain terms are defined in `GLOSSARY.md` beside this file, and the terms it shares with other packages in the root `GLOSSARY.md`. The sealed pipeline is built around the sealed encoder; the price encoder is a valid alternate card encoder via `--encoder-checkpoint`. `sealed` imports from `price_predictor` only (the tokenizer, the vocabulary builder, the transformer model and store); never create the reverse dependency.
 
 This file lists the rules to respect and the file formats. It does not describe the commands:
 
@@ -21,7 +21,7 @@ None of these loads by itself. Read a topic file in full when its condition is m
 ## Subcommands
 
 - `build-vocab` — writes the sealed-side tokenizer vocabulary (`docs/training.md`).
-- `train-encoder` — trains the card encoder on per-card winnability labels aggregated from `cards-played.txt`, with an MLM auxiliary loss (`docs/training.md`).
+- `train-encoder` — trains the sealed encoder on per-card winnability labels aggregated from `cards-played.txt`, with an MLM auxiliary loss (`docs/training.md`).
 - `encode-cards` — writes one `.npz` embedding per converted card, beside it or in the `--card-embeddings-path` tree (`docs/card-embeddings.md`).
 - `generate-pools` — Java `PoolMain`; writes sealed pools (§ Pools and decks).
 - `build-decks` — deck search with the scorer builds one 40-card deck per pool (§ Pools and decks).

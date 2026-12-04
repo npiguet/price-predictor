@@ -1,11 +1,12 @@
-"""Sealed encoder: token + card encoder + per-card winnability heads + MLM head.
+"""Sealed encoder: token encoder + card encoder block + label heads + MLM head.
 
-Trained from scratch under spec 016's multi-head + MLM objective: nine
-regression cells per card (``score_play``, ``score_draw``, ``played_rate``,
-``cast_lift``, and one ``color_lift`` per WUBRG color) plus a masked-language
-modeling head reading the contextualized token sequence. The regression
-heads and the MLM head are training-only and filtered out at save time so
-the persisted ``.pt`` carries only encoder weights (FR-020).
+Trained from scratch under spec 016's multi-head + MLM objective: five
+label heads predict the nine winnability labels per card (``score_play``,
+``score_draw``, ``played_rate``, ``cast_lift``, and one ``color_lift`` per
+WUBRG color, the last five from one five-output head) beside a
+masked-language modeling head reading the contextualized token sequence.
+The label heads and the MLM head are training-only and filtered out at
+save time so the persisted ``.pt`` carries only encoder weights (FR-020).
 """
 
 from __future__ import annotations
@@ -77,7 +78,7 @@ class SealedEncoderConfig:
 
     @property
     def pooled_dim(self) -> int:
-        """Width of the pooled card vector fed to the regression heads."""
+        """Width of the pooled card vector fed to the label heads."""
         return self.d_model if self.pool_mode == "attn" else 2 * self.d_model
 
 
@@ -143,7 +144,7 @@ class _CardEncoderBlock(nn.Module):
     Returns ``(contextualized, pooled)`` where ``contextualized`` is the
     pre-pool transformer output ``(B, T, d_model)`` consumed by the MLM
     head per FR-015a / Decision D-9, and ``pooled`` is consumed by the
-    regression heads. With ``pool_mode == "dual"`` (default) the pool is
+    label heads. With ``pool_mode == "dual"`` (default) the pool is
     multi-query attention ‖ max, so ``pooled`` is ``(B, 2 * d_model)``;
     with ``pool_mode == "attn"`` it's attention-only, ``(B, d_model)``.
     """
@@ -186,8 +187,8 @@ class _CardEncoderBlock(nn.Module):
         return encoded, pooled
 
 
-def _build_regression_heads(in_features: int) -> nn.ModuleDict:
-    """Five regression-head projections (Decision D-8).
+def _build_label_heads(in_features: int) -> nn.ModuleDict:
+    """The five label heads, predicting the nine winnability labels (Decision D-8).
 
     ``in_features`` is the pooled card vector width (``SealedEncoderConfig
     .pooled_dim`` — ``2 * d_model`` for the dual attention‖max pool,
@@ -209,13 +210,13 @@ def _build_regression_heads(in_features: int) -> nn.ModuleDict:
 
 
 class SealedEncoderModel(nn.Module):
-    """Encoder + nine regression heads + MLM head.
+    """Encoder + five label heads (nine winnability labels) + MLM head.
 
     Children (state-dict prefixes shown in parentheses):
       * ``token_encoder.*`` — token + positional embedding + dropout. Saved.
       * ``card_encoder.*`` — transformer stack + pool (dual attention‖max,
         or attention-only when ``config.pool_mode == "attn"``). Saved.
-      * ``regression_heads.*`` — five linear projections from
+      * ``label_heads.*`` — five linear projections from
         ``config.pooled_dim`` (Decision D-8). Training-only; **filtered out
         at save time** per FR-020.
       * ``mlm_head.*`` — ``Linear(d_model, vocab_size)`` reading the
@@ -228,7 +229,7 @@ class SealedEncoderModel(nn.Module):
         self.config = config
         self.token_encoder = _TokenEncoder(config)
         self.card_encoder = _CardEncoderBlock(config)
-        self.regression_heads = _build_regression_heads(config.pooled_dim)
+        self.label_heads = _build_label_heads(config.pooled_dim)
         self.mlm_head = nn.Linear(config.d_model, config.vocab_size)
 
     def _encode(
@@ -288,7 +289,7 @@ class SealedEncoderModel(nn.Module):
         contextualized, pooled = self._encode(input_ids, attention_mask)
         out: dict[str, torch.Tensor] = {}
         for name in ("score_play", "score_draw", "played_rate", "cast_lift"):
-            out[name] = self.regression_heads[name](pooled).squeeze(-1)
-        out["color_lift"] = self.regression_heads["color_lift"](pooled)
+            out[name] = self.label_heads[name](pooled).squeeze(-1)
+        out["color_lift"] = self.label_heads["color_lift"](pooled)
         out["contextualized"] = contextualized
         return out

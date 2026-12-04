@@ -1,6 +1,8 @@
-"""The nine regression heads of ``train-encoder``: their order (tensor index
-to head name), and per card the value each head is trained toward and the
-FR-017a sample weight it carries.
+"""The nine outputs of ``train-encoder``'s five label heads, one per
+winnability label: their order (tensor index to output name), and per card
+the value each output is trained toward and the FR-017a sample weight it
+carries. "Head" below names one of these nine outputs; the four scalar ones
+are each a head of their own, the five ``color_lift`` ones share one.
 """
 
 from __future__ import annotations
@@ -10,15 +12,15 @@ from sealed.domain.encoder_model import COLOR_ORDER
 
 # Head ordering — tensor index → head name. Matches the column order in
 # ``cards-win-rates.txt`` and the FR-017 / FR-017a head list.
-_SIGNED_HEAD_NAMES: tuple[str, ...] = (
+_SCALAR_HEAD_NAMES: tuple[str, ...] = (
     "score_play", "score_draw", "played_rate", "cast_lift",
 )
 _COLOR_LIFT_HEAD_NAMES: tuple[str, ...] = tuple(
     f"color_lift_{c}" for c in COLOR_ORDER
 )
-_ALL_HEAD_NAMES: tuple[str, ...] = _SIGNED_HEAD_NAMES + _COLOR_LIFT_HEAD_NAMES
+_ALL_HEAD_NAMES: tuple[str, ...] = _SCALAR_HEAD_NAMES + _COLOR_LIFT_HEAD_NAMES
 N_HEADS: int = len(_ALL_HEAD_NAMES)  # 9
-_COLOR_LIFT_OFFSET: int = len(_SIGNED_HEAD_NAMES)  # 4
+_COLOR_LIFT_OFFSET: int = len(_SCALAR_HEAD_NAMES)  # 4
 
 
 # ── Per-card label / weight / mask tensors ──────────────────────────────

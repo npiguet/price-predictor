@@ -19,7 +19,7 @@ has (steep drop, low effective rank), the dimensionality budget is *not*
 the bottleneck — widening `d_model` / the pool is pointless. If it's
 spread across most dims, the representation may be cramped.
 
-With `--cards-played`, it also computes, per regression head, the R² of
+With `--cards-played`, it also computes, per label-head output, the R² of
 `(shrunk label ~ first k principal components)` for a grid of k — if R²
 plateaus early, the spectrum's tail is genuinely dead *for the task*, not
 just low-variance. (Caveat: variance ≠ usefulness; this supervised view

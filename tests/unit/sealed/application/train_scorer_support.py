@@ -1,5 +1,5 @@
 """Helpers shared by the ``train-scorer`` unit tests: the training config and
-the tiny price-predictor encoder config."""
+the tiny price encoder config."""
 
 from __future__ import annotations
 

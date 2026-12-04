@@ -163,7 +163,7 @@ def _train_args(**overrides) -> Namespace:
         "d_ff": None,
         "mlp_hidden": None,
         "dropout": None,
-        "embedding_lr": None,
+        "encoder_lr": None,
         "patience": None,
         "validation_fraction": None,
         "random_seed": None,
@@ -180,7 +180,10 @@ def _write_phase_a_checkpoint(path: Path) -> None:
     ScorerStore().save_checkpoint(
         model, optimizer, epoch=1, best_scorer_accuracy=0.5,
         config=cfg, path=path,
-        train_config={"lr": 1e-5, "embedding_lr": 0.0, "validation_fraction": 0.2, "card_embeddings_path": None},
+        train_config={
+            "lr": 1e-5, "encoder_lr": 0.0, "validation_fraction": 0.2,
+            "card_embeddings_path": None,
+        },
     )
 
 
@@ -197,7 +200,10 @@ def _write_phase_b_checkpoint(path: Path) -> None:
             "d_model": 64, "n_layers": 1, "n_heads": 2, "ff_dim": 64,
             "max_seq_len": 16, "vocab_size": 32, "dropout": 0.0,
         },
-        train_config={"lr": 2e-5, "embedding_lr": 1e-7, "patience": 10, "validation_fraction": 0.2, "card_embeddings_path": None},
+        train_config={
+            "lr": 2e-5, "encoder_lr": 1e-7, "patience": 10, "validation_fraction": 0.2,
+            "card_embeddings_path": None,
+        },
     )
 
 
@@ -243,7 +249,7 @@ class TestTrainScorerCliRejections:
         ScorerStore().save_checkpoint(
             model, torch.optim.Adam(model.parameters(), lr=1e-3), epoch=1,
             best_scorer_accuracy=0.5, config=cfg, path=ckpt,
-            train_config={"lr": 1e-5, "embedding_lr": 0.0, "val_fraction": 0.2},
+            train_config={"lr": 1e-5, "encoder_lr": 0.0, "val_fraction": 0.2},
         )
         rc = run_train_scorer(_train_args(resume=str(ckpt)))
         assert rc == 2
@@ -256,16 +262,31 @@ class TestTrainScorerCliRejections:
         ScorerStore().save_checkpoint(
             model, torch.optim.Adam(model.parameters(), lr=1e-3), epoch=1,
             best_scorer_accuracy=0.5, config=cfg, path=ckpt,
-            train_config={"lr": 1e-5, "embedding_lr": 0.0, "validation_fraction": 0.2},
+            train_config={"lr": 1e-5, "encoder_lr": 0.0, "validation_fraction": 0.2},
         )
         rc = run_train_scorer(_train_args(resume=str(ckpt)))
         assert rc == 2
         assert "has no 'card_embeddings_path' entry" in capsys.readouterr().err
 
+    def test_resume_without_encoder_lr_rejected_by_name(self, tmp_path, capsys):
+        ckpt = tmp_path / "phase_a.pt"
+        cfg = ScorerConfig()
+        model = DeckScorer(cfg)
+        ScorerStore().save_checkpoint(
+            model, torch.optim.Adam(model.parameters(), lr=1e-3), epoch=1,
+            best_scorer_accuracy=0.5, config=cfg, path=ckpt,
+            train_config={
+                "lr": 1e-5, "validation_fraction": 0.2, "card_embeddings_path": None,
+            },
+        )
+        rc = run_train_scorer(_train_args(resume=str(ckpt)))
+        assert rc == 2
+        assert "has no 'encoder_lr' entry" in capsys.readouterr().err
+
     def test_resume_phase_a_with_phase_b_lr_rejected(self, tmp_path, capsys):
         ckpt = tmp_path / "phase_a.pt"
         _write_phase_a_checkpoint(ckpt)
-        rc = run_train_scorer(_train_args(resume=str(ckpt), embedding_lr=1e-7))
+        rc = run_train_scorer(_train_args(resume=str(ckpt), encoder_lr=1e-7))
         assert rc == 2
         err = capsys.readouterr().err
         assert "is a Phase A checkpoint" in err
@@ -274,7 +295,7 @@ class TestTrainScorerCliRejections:
     def test_resume_phase_b_with_phase_a_lr_rejected(self, tmp_path, capsys):
         ckpt = tmp_path / "phase_b.pt"
         _write_phase_b_checkpoint(ckpt)
-        rc = run_train_scorer(_train_args(resume=str(ckpt), embedding_lr=0.0))
+        rc = run_train_scorer(_train_args(resume=str(ckpt), encoder_lr=0.0))
         assert rc == 2
         err = capsys.readouterr().err
         assert "is a Phase B checkpoint" in err
@@ -289,7 +310,7 @@ class TestTrainScorerCliRejections:
         encoder.touch()
         rc = run_train_scorer(_train_args(
             resume=str(ckpt),
-            embedding_lr=1e-7,
+            encoder_lr=1e-7,
             encoder_checkpoint=str(encoder),
         ))
         assert rc == 2
@@ -318,7 +339,7 @@ class TestTrainScorerCliRejections:
         _write_phase_a_checkpoint(ckpt)
         rc = run_train_scorer(_train_args(
             scorer_checkpoint=str(ckpt),
-            embedding_lr=1e-7,
+            encoder_lr=1e-7,
             n_layers=3,
         ))
         assert rc == 2
@@ -336,14 +357,14 @@ class TestTrainScorerCliRejections:
         assert "--scorer-checkpoint" not in err
 
     def test_bare_phase_b_lr_without_bootstrap_rejected(self, capsys):
-        rc = run_train_scorer(_train_args(embedding_lr=1e-7))
+        rc = run_train_scorer(_train_args(encoder_lr=1e-7))
         assert rc == 2
         err = capsys.readouterr().err
         assert "requires either --scorer-checkpoint" in err
         assert "or --resume" in err
 
-    def test_scorer_checkpoint_without_embedding_lr_rejected(self, tmp_path, capsys):
-        """`--scorer-checkpoint` is Phase B-only; without `--embedding-lr` the
+    def test_scorer_checkpoint_without_encoder_lr_rejected(self, tmp_path, capsys):
+        """`--scorer-checkpoint` is Phase B-only; without `--encoder-lr` the
         run would silently bootstrap and continue as Phase A, which is never
         what the user wants (`--resume` is the Phase A continuation path)."""
         ckpt = tmp_path / "phase_a.pt"
@@ -411,7 +432,7 @@ class TestEncodeCardsMutualExclusivity:
             checkpoint_dir=ckpt_dir,
             scorer_checkpoint=phase_b_setup["phase_a_checkpoint"],
             encoder_checkpoint=phase_b_setup["encoder_checkpoint"],
-            embedding_lr=1e-5, lr=1e-5, epochs=1, patience=10, batch_size=4,
+            encoder_lr=1e-5, lr=1e-5, epochs=1, patience=10, batch_size=4,
         )
         TrainScorerUseCase().execute(config)
         phase_b = ckpt_dir / config.best_checkpoint_name()

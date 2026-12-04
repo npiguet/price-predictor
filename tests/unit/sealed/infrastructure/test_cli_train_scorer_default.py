@@ -58,7 +58,7 @@ class TestMissingEncoderGuard:
         args = parser.parse_args([
             "train-scorer",
             "--scorer-checkpoint", str(scorer_ckpt),
-            "--embedding-lr", "1e-5", *_PATHS,
+            "--encoder-lr", "1e-5", *_PATHS,
         ])
         rc = run_train_scorer(args)
         captured = capsys.readouterr()
@@ -82,7 +82,7 @@ class TestMissingEncoderGuard:
         args = parser.parse_args([
             "train-scorer",
             "--scorer-checkpoint", str(scorer_ckpt),
-            "--embedding-lr", "1e-5",
+            "--encoder-lr", "1e-5",
             "--encoder-checkpoint", str(explicit_missing), *_PATHS,
         ])
         rc = run_train_scorer(args)
@@ -102,7 +102,7 @@ class TestMissingEncoderGuard:
         from sealed.infrastructure.cli_train_scorer import run_train_scorer
 
         monkeypatch.chdir(tmp_path)
-        # Phase A run with no --embedding-lr (defaults to 0). We don't
+        # Phase A run with no --encoder-lr (defaults to 0). We don't
         # need a working outcomes file — we only care that the guard
         # message does NOT appear before the inevitable downstream error.
         parser = build_parser()
@@ -146,7 +146,7 @@ class TestResumeUnaffected:
         args = parser.parse_args([
             "train-scorer",
             "--resume", str(ckpt_path),
-            "--embedding-lr", "1e-5", *_PATHS,
+            "--encoder-lr", "1e-5", *_PATHS,
         ])
         rc = run_train_scorer(args)
         captured = capsys.readouterr()

@@ -49,7 +49,7 @@ class TrainScorerConfig:
     d_ff: int = 1088
     mlp_hidden: int = 256
     dropout: float = 0.2
-    embedding_lr: float = 0.0
+    encoder_lr: float = 0.0
     patience: int = 5
     validation_fraction: float = 0.2
     random_seed: int = 42
@@ -59,7 +59,7 @@ class TrainScorerConfig:
 
     @property
     def phase(self) -> Literal["A", "B"]:
-        return "A" if self.embedding_lr == 0 else "B"
+        return "A" if self.encoder_lr == 0 else "B"
 
     def _margin_suffix(self) -> str:
         if self.margin_weighting == "linear":
@@ -74,7 +74,7 @@ class TrainScorerConfig:
             return (
                 f"best_phaseB_l{self.n_layers}_h{self.n_heads}_s{self.n_seeds}"
                 f"_ff{self.d_ff}_mlp{self.mlp_hidden}"
-                f"_lr{self.lr}_emblr{self.embedding_lr}{suffix}.pt"
+                f"_lr{self.lr}_enclr{self.encoder_lr}{suffix}.pt"
             )
         return (
             f"best_l{self.n_layers}_h{self.n_heads}_s{self.n_seeds}"
