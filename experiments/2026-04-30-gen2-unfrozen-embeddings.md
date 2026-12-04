@@ -14,7 +14,7 @@ close the model-imperfection gap before the oracle ceiling binds.
 
 Spec `specs/2026-04-27-encoder-fine-tuning.md` (and the implementation in
 `specs/015-encoder-fine-tuning/`) defines this as **Phase B**: a non-zero
-`--encoder-lr` puts the encoder in the training graph alongside the
+`--card-encoder-lr` puts the encoder in the training graph alongside the
 scorer, jointly trained on match outcomes. Phase A keeps the encoder
 frozen (the existing stored card embeddings feed the scorer); Phase B unfreezes it.
 
@@ -41,7 +41,7 @@ Same as `2026-04-26-gen2-initial-training.md`, plus:
 
 Three Phase B variants on the same `match-outcomes-all.txt` corpus:
 
-| Run | Phase A start              | `--encoder-lr` | `--patience` | Hypothesis tested                                          |
+| Run | Phase A start              | `--card-encoder-lr` | `--patience` | Hypothesis tested                                          |
 |-----|----------------------------|------------------|--------------|------------------------------------------------------------|
 | 1   | converged                  | 1e-7             | 10           | Standard Phase B, baseline expectation that it improves    |
 | 2   | 1-epoch warm start         | 1e-7             | 20           | Converged Phase A's overfit poisons Phase B's encoder      |
@@ -62,7 +62,7 @@ below the baseline.
 ## Run 1 — standard Phase B (2026-04-29)
 
 **What we expected.** Encoder fine-tuning at the spec's recommended
-`--encoder-lr 1e-7` would shift the encoder slightly toward
+`--card-encoder-lr 1e-7` would shift the encoder slightly toward
 deck-quality-relevant features over a handful of epochs, lifting scorer accuracy
 above the ~0.7002 Phase A baseline by a few pp.
 
@@ -102,7 +102,7 @@ by epoch 33 when patience fired. The trajectory is informative:
   half), validation_loss 0.61 → 0.80 (31% up), gap between training and scorer accuracy 0pp →
   18pp.
 - Drift hit 1.0 at epoch 31 — exactly the spec's "lower
-  `--encoder-lr` and restart" alarm threshold. Scorer accuracy dropped from
+  `--card-encoder-lr` and restart" alarm threshold. Scorer accuracy dropped from
   0.6804 (epoch 30) to 0.6612 (epoch 31), the worst single-epoch decline
   in the run. Catastrophic-forgetting territory, exactly as spec § 7
   predicted.
@@ -116,7 +116,7 @@ fine-tuning.
 
 **What we expected.** If the encoder is too constrained by its
 price-task pre-training to find deck-relevant features at
-`--encoder-lr 1e-7`, a 10× higher LR (1e-6) should let it shed price
+`--card-encoder-lr 1e-7`, a 10× higher LR (1e-6) should let it shed price
 features faster and reach a higher scorer accuracy. Drift at 1e-7 grew at
 ~0.035/epoch with substantial headroom under the 1.0 alarm; 1e-6 should
 be aggressive but not catastrophic in the first ~3 epochs.

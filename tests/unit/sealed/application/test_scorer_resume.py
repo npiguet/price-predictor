@@ -79,7 +79,7 @@ class TestArchitectureInheritance:
             cards_path=tmp_path / "cards",
             checkpoint_dir=tmp_path / "checkpoints",
             scorer_checkpoint=ckpt_path,
-            encoder_lr=1e-7,
+            card_encoder_lr=1e-7,
             # CLI architecture flags would default to 6/4/4/1088/256/0.2 here;
             # the scorer must inherit the checkpoint's smaller architecture.
         )
@@ -100,7 +100,7 @@ class TestAdamWTwoGroupDispatch:
             outcomes_path=tmp_path / "o.txt",
             cards_path=tmp_path / "c",
             checkpoint_dir=tmp_path / "ckpt",
-            encoder_lr=0.0,
+            card_encoder_lr=0.0,
         )
         scorer = DeckScorer(ScorerConfig())
         optimizer = _build_optimizer(scorer, config)
@@ -113,7 +113,7 @@ class TestAdamWTwoGroupDispatch:
             outcomes_path=tmp_path / "o.txt",
             cards_path=tmp_path / "c",
             checkpoint_dir=tmp_path / "ckpt",
-            encoder_lr=1e-7,
+            card_encoder_lr=1e-7,
             lr=1e-5,
         )
         scorer = DeckScorer(ScorerConfig())
@@ -134,7 +134,7 @@ class TestAdamWTwoGroupDispatch:
 def _resumed_train_config(tmp_path: Path) -> dict:
     """The training flags the resumed Phase B checkpoint carries."""
     return {
-        "lr": 2e-5, "encoder_lr": 1e-7, "patience": 10, "validation_fraction": 0.2,
+        "lr": 2e-5, "card_encoder_lr": 1e-7, "patience": 10, "validation_fraction": 0.2,
         "card_embeddings_path": None,
         "outcomes_path": "missing.txt", "cards_path": "cards",
         "checkpoint_dir": str(tmp_path / "out"),
@@ -149,7 +149,7 @@ def _resume_args(ckpt: Path, *, lr: float | None) -> Namespace:
         epochs=None, batch_size=None, lr=lr,
         n_layers=None, n_heads=None, n_seeds=None,
         d_ff=None, mlp_hidden=None, dropout=None,
-        encoder_lr=None, patience=None, validation_fraction=None, random_seed=None,
+        card_encoder_lr=None, patience=None, validation_fraction=None, random_seed=None,
     )
 
 
@@ -183,7 +183,7 @@ class TestResumePrecedence:
         cfg = _config_built_by_cli(_resume_args(ckpt, lr=None))
         assert cfg.lr == 2e-5
         assert cfg.patience == 10
-        assert cfg.encoder_lr == 1e-7
+        assert cfg.card_encoder_lr == 1e-7
 
     def test_explicit_cli_flag_overrides_resumed_value(self, tmp_path):
         ckpt = tmp_path / "phase_b.pt"
@@ -210,7 +210,9 @@ class TestEmbeddingWidth:
         # An attn-128 encoder produces a 128 + FEATURE_COUNT wide embedding.
         embedding_dim = 128 + FEATURE_COUNT
         config = _config(
-            ScorerCorpus(tmp_path / "o.txt", tmp_path / "c"), tmp_path / "ckpt", encoder_lr=0.0,
+            ScorerCorpus(tmp_path / "o.txt", tmp_path / "c"),
+            tmp_path / "ckpt",
+            card_encoder_lr=0.0,
         )
         resume = _resume_or_build_model(config, ScorerStore(), embedding_dim=embedding_dim)
         assert resume.model.config.d_model == embedding_dim

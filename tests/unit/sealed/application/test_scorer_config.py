@@ -29,12 +29,12 @@ class TestBestCheckpointName:
             outcomes_path=tmp_path / "outcomes.txt",
             cards_path=tmp_path / "cards",
             checkpoint_dir=tmp_path / "checkpoints",
-            encoder_lr=1e-7,
+            card_encoder_lr=1e-7,
             lr=1e-5,
         )
         assert config.phase == "B"
         assert "phaseB" in config.best_checkpoint_name()
-        assert "enclr1e-07" in config.best_checkpoint_name()
+        assert "cenclr1e-07" in config.best_checkpoint_name()
         assert config.latest_checkpoint_name() == "latest_phaseB.pt"
         # And it must not match the Phase A file the user typically
         # started from.
@@ -74,20 +74,20 @@ class TestBestCheckpointName:
 
 
 class TestPhaseProperty:
-    def test_phase_a_when_encoder_lr_zero(self, tmp_path):
+    def test_phase_a_when_card_encoder_lr_zero(self, tmp_path):
         config = TrainScorerConfig(
             outcomes_path=tmp_path / "outcomes.txt",
             cards_path=tmp_path / "cards",
             checkpoint_dir=tmp_path / "checkpoints",
         )
-        assert config.encoder_lr == 0.0
+        assert config.card_encoder_lr == 0.0
         assert config.phase == "A"
 
-    def test_phase_b_when_encoder_lr_nonzero(self, tmp_path):
+    def test_phase_b_when_card_encoder_lr_nonzero(self, tmp_path):
         config = TrainScorerConfig(
             outcomes_path=tmp_path / "outcomes.txt",
             cards_path=tmp_path / "cards",
             checkpoint_dir=tmp_path / "checkpoints",
-            encoder_lr=1e-7,
+            card_encoder_lr=1e-7,
         )
         assert config.phase == "B"

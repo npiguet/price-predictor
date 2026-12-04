@@ -65,17 +65,17 @@ def require_resumed_card_embeddings_path(
         )
 
 
-def require_resumed_encoder_lr(
+def require_resumed_card_encoder_lr(
     train_config: Mapping[str, Any] | None, path: Path,
 ) -> None:
-    """Raise :class:`MissingCheckpointEntry` naming ``encoder_lr`` when the
+    """Raise :class:`MissingCheckpointEntry` naming ``card_encoder_lr`` when the
     resumed scorer checkpoint stores a ``train_config`` without it, so the
     resumed run never falls back to the default Phase A encoder learning rate."""
     from price_predictor.infrastructure.torch_checkpoint import required_entry
 
     if train_config is not None:
         required_entry(
-            dict(train_config), "encoder_lr", path,
+            dict(train_config), "card_encoder_lr", path,
             "Train again instead of resuming it.",
         )
 

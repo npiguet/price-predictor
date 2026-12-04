@@ -120,7 +120,7 @@ def _save_phase_a_checkpoint(fixture: _Fixture, phase_a_dir: Path) -> Path:
         scorer, optimizer, epoch=0, best_scorer_accuracy=0.5,
         config=scorer_cfg, path=phase_a_best,
         train_config={
-            "lr": 1e-5, "encoder_lr": 0.0, "patience": 5,
+            "lr": 1e-5, "card_encoder_lr": 0.0, "patience": 5,
             "epochs": 1, "batch_size": 4, "n_layers": 1, "n_heads": 2,
             "n_seeds": 2, "d_ff": 64, "mlp_hidden": 32, "dropout": 0.0,
             "validation_fraction": 0.2, "random_seed": 42,
@@ -141,7 +141,7 @@ def _phase_b_config(fixture: _Fixture, phase_a_best: Path, phase_b_dir: Path) ->
         checkpoint_dir=phase_b_dir,
         scorer_checkpoint=phase_a_best,
         encoder_checkpoint=fixture.encoder_dir / "latest.pt",
-        epochs=2, batch_size=4, lr=1e-5, encoder_lr=1e-4, patience=10,
+        epochs=2, batch_size=4, lr=1e-5, card_encoder_lr=1e-4, patience=10,
     )
 
 

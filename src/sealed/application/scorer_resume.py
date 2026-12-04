@@ -62,7 +62,7 @@ def _resume_or_build_model(
         if ckpt_phase != requested_phase:
             raise ValueError(
                 f"--resume {config.resume} is a Phase {ckpt_phase} checkpoint "
-                f"but --encoder-lr {config.encoder_lr} requests Phase "
+                f"but --card-encoder-lr {config.card_encoder_lr} requests Phase "
                 f"{requested_phase}. Use --scorer-checkpoint to start a fresh "
                 "Phase B run from a Phase A checkpoint."
             )
@@ -119,7 +119,7 @@ def _build_optimizer(
 
     Phase A: a single ``"scorer"`` parameter group at ``config.lr``.
     Phase B (``encoder`` supplied): two groups — scorer at ``config.lr`` and
-    encoder at ``config.encoder_lr`` — for per-group clipping (FR-005a, FR-008).
+    encoder at ``config.card_encoder_lr`` — for per-group clipping (FR-005a, FR-008).
     The ``"name"`` key on each group is ignored by AdamW but read by
     ``_train_one_epoch`` to label the per-group gradient norm.
     """
@@ -128,7 +128,7 @@ def _build_optimizer(
     ]
     if encoder is not None:
         groups.append(
-            {"params": list(encoder.parameters()), "lr": config.encoder_lr,
+            {"params": list(encoder.parameters()), "lr": config.card_encoder_lr,
              "name": "encoder"},
         )
     return torch.optim.AdamW(groups)

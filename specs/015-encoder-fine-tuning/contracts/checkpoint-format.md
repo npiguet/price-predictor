@@ -43,7 +43,7 @@ applied). Keys mirror the `TrainScorerConfig` field names (snake_case):
   "epochs": 100,
   "batch_size": 64,
   "lr": 1e-5,
-  "encoder_lr": 1e-7,           # 0.0 in Phase A
+  "card_encoder_lr": 1e-7,           # 0.0 in Phase A
   "n_layers": 6,
   "n_heads": 4,
   "n_seeds": 4,

@@ -62,7 +62,7 @@ class TestCheckpointRoundTrip:
 
         encoder_state_dict = {"layer.weight": torch.randn(3, 4)}
         encoder_config = {"d_model": 256, "n_layers": 2}
-        train_config = {"lr": 1e-5, "encoder_lr": 1e-7, "patience": 5}
+        train_config = {"lr": 1e-5, "card_encoder_lr": 1e-7, "patience": 5}
 
         store.save_checkpoint(
             model, optimizer,

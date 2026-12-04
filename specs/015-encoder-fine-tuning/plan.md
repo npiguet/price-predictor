@@ -7,7 +7,7 @@
 
 Replace the existing `--unfreeze-embeddings` lookup-table fine-tuning path
 in `train-scorer` with proper encoder fine-tuning ("Phase B"). A
-non-zero `--encoder-lr` puts the price encoder in the
+non-zero `--card-encoder-lr` puts the price encoder in the
 training graph alongside the sealed scorer, with the encoder loaded
 fresh from a Phase A checkpoint via the new `--scorer-checkpoint` flag
 (scorer weights only; optimizer state and architecture come from the
@@ -87,7 +87,7 @@ src/sealed/
 ├── application/
 │   ├── train_scorer.py          # MODIFIED:
 │   │                            #   - TrainScorerConfig: + scorer_checkpoint, encoder_checkpoint, patience;
-│   │                            #     - unfreeze_embeddings, val_interval; default encoder_lr=0.0;
+│   │                            #     - unfreeze_embeddings, val_interval; default card_encoder_lr=0.0;
 │   │                            #     phase property + invariants
 │   │                            #   - _build_optimizer: Adam → AdamW; second group is encoder.parameters()
 │   │                            #     instead of embedding_table.parameters()
@@ -121,7 +121,7 @@ src/sealed/
 tests/unit/sealed/
 ├── application/
 │   ├── test_train_scorer.py     # MODIFIED:
-│   │                            #   - update existing fixtures from --unfreeze-embeddings → --encoder-lr
+│   │                            #   - update existing fixtures from --unfreeze-embeddings → --card-encoder-lr
 │   │                            #   - new: phase-lock cross-resume rejection
 │   │                            #   - new: --scorer-checkpoint architecture-flag conflict rejection
 │   │                            #   - new: Phase B requires --scorer-checkpoint xor --resume
@@ -139,7 +139,7 @@ tests/unit/sealed/
 │                                #   - rename test cases referencing --encoder-path → --encoder-checkpoint
 │                                #   - new: encode-cards mutual-exclusivity (only when both explicit)
 │                                #   - new: encode-cards rejects Phase A scorer checkpoint
-│                                #   - new: train-scorer rejects bare --encoder-lr (no scorer/resume)
+│                                #   - new: train-scorer rejects bare --card-encoder-lr (no scorer/resume)
 │                                #   - new: train-scorer rejects architecture flag with --scorer-checkpoint
 └── conftest.py                  # MODIFIED if needed: helpers for synthetic Phase A/Phase B checkpoints
 

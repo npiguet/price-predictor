@@ -23,7 +23,7 @@ python -m sealed train-scorer
 # → models/sealed/scorer/best_l6_h4_s4_ff1088_mlp256_lr1e-05.pt
 ```
 
-(The Phase A run uses `--encoder-lr 0` by default and stops via
+(The Phase A run uses `--card-encoder-lr 0` by default and stops via
 `--patience` once `scorer_accuracy` plateaus; expect 10–20 epochs.)
 
 ## Step 1 — Phase B kickoff
@@ -32,14 +32,14 @@ python -m sealed train-scorer
 python -m sealed train-scorer \
     --scorer-checkpoint models/sealed/scorer/best_l6_h4_s4_ff1088_mlp256_lr1e-05.pt \
     --encoder-checkpoint models/price-predictor/transformer/latest.pt \
-    --encoder-lr 1e-7
+    --card-encoder-lr 1e-7
 ```
 
 What this does:
 
 - Loads scorer weights from the Phase A checkpoint (`--scorer-checkpoint`); discards the Phase A optimizer state, epoch, and `best_scorer_accuracy`.
 - Loads encoder weights from the price-predictor's `latest.pt` (the same file that produced the existing stored card embeddings).
-- Constructs a single `AdamW` optimizer with two parameter groups: scorer at `--lr` (default `1e-5`), encoder at `--encoder-lr` (`1e-7`).
+- Constructs a single `AdamW` optimizer with two parameter groups: scorer at `--lr` (default `1e-5`), encoder at `--card-encoder-lr` (`1e-7`).
 - Trains until scorer accuracy plateaus per `--patience` (default 5) or `--epochs` (default 100), whichever fires first.
 
 End-of-epoch logging adds two new lines for Phase B:
@@ -51,7 +51,7 @@ Epoch N: training_loss=...  training_acc=...  validation_loss=...  scorer_accura
 ```
 
 If `embedding_drift` exceeds 1.0 within the first three epochs, abort
-(Ctrl-C) and restart with a lower `--encoder-lr` (try `1e-8`).
+(Ctrl-C) and restart with a lower `--card-encoder-lr` (try `1e-8`).
 
 To continue an interrupted Phase B run, re-invoke with `--resume`
 instead of `--scorer-checkpoint`:
@@ -59,7 +59,7 @@ instead of `--scorer-checkpoint`:
 ```bash
 python -m sealed train-scorer \
     --resume models/sealed/scorer/best_l6_h4_s4_ff1088_mlp256_lr1e-05.pt \
-    --encoder-lr 1e-7
+    --card-encoder-lr 1e-7
 ```
 
 The resumed checkpoint already contains encoder weights; passing
@@ -90,14 +90,14 @@ re-cache against the **pre-fine-tuned** encoder, undoing Phase B.
 
 ## Step 3 — Evaluate Phase B
 
-Phase B writes to a distinct filename (`best_phaseB_l<...>_enclr<...>.pt`)
+Phase B writes to a distinct filename (`best_phaseB_l<...>_cenclr<...>.pt`)
 that does not collide with the Phase A `best_*.pt` in the same
 `--checkpoint-dir` (FR-009a). Both files exist side by side after a
 Phase B run.
 
 ```bash
 python -m sealed evaluate-scorer \
-    --checkpoint models/sealed/scorer/best_phaseB_l6_h4_s4_ff1088_mlp256_lr1e-05_enclr1e-07.pt \
+    --checkpoint models/sealed/scorer/best_phaseB_l6_h4_s4_ff1088_mlp256_lr1e-05_cenclr1e-07.pt \
     --set BLB
 ```
 
@@ -120,8 +120,8 @@ no code changes needed (SC-003).
 
 | Error | Cause | Fix |
 |---|---|---|
-| `--resume <path> is a Phase A checkpoint but --encoder-lr 1e-7 requests Phase B` | Trying to start Phase B with `--resume` instead of `--scorer-checkpoint`. | Use `--scorer-checkpoint <phaseA>.pt`. |
-| `--encoder-lr 1e-7 requires either --scorer-checkpoint or --resume` | Phase B from a randomly-initialized scorer. | Add `--scorer-checkpoint <phaseA>.pt`. |
+| `--resume <path> is a Phase A checkpoint but --card-encoder-lr 1e-7 requests Phase B` | Trying to start Phase B with `--resume` instead of `--scorer-checkpoint`. | Use `--scorer-checkpoint <phaseA>.pt`. |
+| `--card-encoder-lr 1e-7 requires either --scorer-checkpoint or --resume` | Phase B from a randomly-initialized scorer. | Add `--scorer-checkpoint <phaseA>.pt`. |
 | `architecture flag --n-layers conflicts with --scorer-checkpoint` | Architecture flag explicitly passed alongside `--scorer-checkpoint`. | Omit the architecture flag — it's inherited. |
 | `--encoder-checkpoint conflicts with --resume on a Phase B checkpoint` | Explicit `--encoder-checkpoint` on a Phase B `--resume`. | Omit `--encoder-checkpoint`. |
 | `<path> is a Phase A scorer checkpoint and contains no encoder weights` | `encode-cards --scorer-checkpoint` pointed at a Phase A checkpoint. | Use `--encoder-checkpoint` for non-Phase-B sources. |

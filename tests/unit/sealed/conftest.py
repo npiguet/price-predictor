@@ -175,7 +175,7 @@ def phase_b_setup(tmp_path: Path):
         scorer, optimizer, epoch=0, best_scorer_accuracy=0.5,
         config=scorer_cfg, path=phase_a_path,
         train_config={
-            "lr": 1e-5, "encoder_lr": 0.0, "patience": 5,
+            "lr": 1e-5, "card_encoder_lr": 0.0, "patience": 5,
             "outcomes_path": str(outcomes), "cards_path": str(cards_dir),
         },
     )

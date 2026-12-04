@@ -143,7 +143,7 @@ Phase B fine-tunes the encoder jointly with the scorer:
 ```powershell
 python -m sealed train-scorer `
     --scorer-checkpoint models/sealed/scorer/latest.pt `
-    --encoder-lr 1e-5
+    --card-encoder-lr 1e-5
 # --encoder-checkpoint default is the sealed encoder.
 ```
 
