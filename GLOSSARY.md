@@ -64,6 +64,10 @@ _Avoid_: CLS vector, card embedding (in the sealed package that term also carrie
 The examples a model is never trained on, drawn reproducibly from a fixed seed, on which the model is scored and, for a model trained in epochs, its best checkpoint chosen.
 _Avoid_: test split, validation split, test set, val set
 
+**Starting checkpoint**:
+The checkpoint whose weights a new training run starts from, with a fresh optimizer and its epochs counted from zero. Resuming a run instead continues that same run from its own last checkpoint.
+_Avoid_: bootstrap, warm start, seed checkpoint
+
 **Model version**:
 The name a trained model is saved and reported under: the timestamp of its training run.
 _Avoid_: model id, checkpoint name

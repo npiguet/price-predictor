@@ -66,6 +66,10 @@ _Avoid_: game (one game of a match), duel
 The two places in a match. Side A's deck is chosen first; side B's comes from a different sealed pool of side A's set and never has the same cards as side A's.
 _Avoid_: player 1 and player 2 (a player is the agent at a side), seat (that is a draft term)
 
+**Mirror match**:
+A match whose two decks hold the same cards in the same copy counts. Match collection never plays one.
+_Avoid_: duplicate match, same-deck match
+
 **Self-play match**:
 A match in which at least one deck is a generated deck, so that the next deck scorer learns from decks its predecessors built.
 _Avoid_: refinement match, gen-N match
