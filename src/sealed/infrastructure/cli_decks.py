@@ -7,7 +7,11 @@ import sys
 from pathlib import Path
 
 from sealed.domain.deck_search import COLOR_PAIRS_STRATEGY
-from sealed.infrastructure.cli_common import _add_cards_path, _add_card_embeddings_path, _card_embeddings_path
+from sealed.infrastructure.cli_common import (
+    _add_card_embeddings_path,
+    _add_cards_path,
+    _card_embeddings_path,
+)
 
 
 def _parse_restarts(value: str) -> int | str:
@@ -146,7 +150,8 @@ def _add_build_decks_search_flags(build_parser: argparse.ArgumentParser) -> None
             "Per-iteration temperature multiplier (default: 0.85). "
             "Ignored if --sa-temperature is 0. Lower cooling = faster decay = "
             "shorter exploration window. Below ~0.85 SA may flee good basins "
-            "without finding new ones, which can produce worse decks than accepting only improving changes."
+            "without finding new ones, which can produce worse decks than "
+            "accepting only improving changes."
         ),
     )
     build_parser.add_argument(

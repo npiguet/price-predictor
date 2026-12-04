@@ -8,7 +8,11 @@ from pathlib import Path
 
 from price_predictor.infrastructure.cli_helpers import add_dataclass_arg
 from sealed.application.evaluate_scorer import EvaluateScorerConfig
-from sealed.infrastructure.cli_common import _add_cards_path, _add_card_embeddings_path, _card_embeddings_path
+from sealed.infrastructure.cli_common import (
+    _add_card_embeddings_path,
+    _add_cards_path,
+    _card_embeddings_path,
+)
 
 
 def _build_evaluate_scorer_parser(subparsers) -> None:

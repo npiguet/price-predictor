@@ -14,13 +14,13 @@ from torch.utils.data import DataLoader
 
 from sealed.application.scorer_log import _log
 from sealed.domain.deck_scorer import DeckScorer
+from sealed.infrastructure.match_outcome_reader import load_match_outcomes
 from sealed.infrastructure.match_outcomes_loader import (
     EmbeddingTable,
     MatchTrainingExample,
     build_training_examples,
     collate_training_examples,
 )
-from sealed.infrastructure.match_outcome_reader import load_match_outcomes
 
 if TYPE_CHECKING:
     from sealed.application.train_scorer import TrainScorerConfig

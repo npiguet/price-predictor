@@ -14,8 +14,8 @@ from sealed.application.deck_assembly import (
 )
 from sealed.application.evaluate_scorer import format_decks_for_display, score_decks
 from sealed.domain.deck import Deck
-from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch
 from sealed.domain.deck_scorer import DeckScorer
+from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 from sealed.infrastructure.pool_file_reader import (
     count_complete_lines_and_truncate_partial,

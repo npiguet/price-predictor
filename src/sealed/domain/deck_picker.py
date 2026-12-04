@@ -16,8 +16,8 @@ import torch
 import torch.nn as nn
 
 from sealed.domain.card_embedding_layout import is_land_embedding
-from sealed.domain.deck_search import NONLAND_DECK_SIZE
 from sealed.domain.deck_scorer import SAB
+from sealed.domain.deck_search import NONLAND_DECK_SIZE
 
 
 class PickerArchitectureError(ValueError):

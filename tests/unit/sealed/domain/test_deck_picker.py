@@ -7,7 +7,7 @@ import pytest
 import torch
 
 from sealed.domain.card_embedding_layout import FEATURE_COUNT, IS_LAND
-from sealed.domain.deck_picker import DeckPickerConfig, DeckPicker, pick_walk
+from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig, pick_walk
 
 EMB_DIM = 34  # >= FEATURE_COUNT so the IS_LAND slot is addressable
 

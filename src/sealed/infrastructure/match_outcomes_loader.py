@@ -130,7 +130,9 @@ def build_training_examples(
 
     ``card_embeddings_path`` is the ``.npz`` tree when it is not ``cards_path``.
     """
-    builder = _ExampleBuilder(ConvertedCardLocator(cards_path, card_embeddings_path=card_embeddings_path))
+    builder = _ExampleBuilder(
+        ConvertedCardLocator(cards_path, card_embeddings_path=card_embeddings_path),
+    )
     examples = builder.build(outcomes)
     return examples, builder.into_table()
 

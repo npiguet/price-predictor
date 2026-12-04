@@ -9,7 +9,7 @@ import numpy as np
 
 from sealed.application.build_decks import BuildDecksConfig, BuildDecksUseCase
 from sealed.domain.card_embedding_layout import FEATURE_COUNT, IS_LAND, total_dim
-from sealed.domain.deck_scorer import ScorerConfig, DeckScorer
+from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 
 D_MODEL = total_dim(256)
 _IS_LAND_OFFSET = D_MODEL - FEATURE_COUNT + IS_LAND

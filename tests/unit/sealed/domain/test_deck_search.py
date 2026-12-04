@@ -13,6 +13,7 @@ from sealed.domain.card_embedding_layout import (
     IS_LAND,
     total_dim,
 )
+from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.domain.deck_search import (
     COLOR_PAIRS,
     COLOR_PAIRS_STRATEGY,
@@ -20,7 +21,6 @@ from sealed.domain.deck_search import (
     DeckSearch,
     card_colors,
 )
-from sealed.domain.deck_scorer import ScorerConfig, DeckScorer
 
 D_MODEL = total_dim(256)
 _IS_LAND_OFFSET = D_MODEL - FEATURE_COUNT + IS_LAND

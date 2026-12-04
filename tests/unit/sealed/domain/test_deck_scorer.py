@@ -5,7 +5,7 @@ from __future__ import annotations
 import torch
 
 from sealed.domain.card_embedding_layout import FEATURE_COUNT, pooled_vector_dim, total_dim
-from sealed.domain.deck_scorer import ScorerConfig, DeckScorer
+from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 
 D_MODEL = total_dim(256)
 POOLED_VECTOR_DIM = pooled_vector_dim(256)

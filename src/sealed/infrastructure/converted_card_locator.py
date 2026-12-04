@@ -76,7 +76,9 @@ class ConvertedCardLocator:
                 f"known trees: {sorted(SOURCE_TREE_LAYOUTS)}"
             )
         self._cards_path = cards_path
-        self._card_embeddings_path = cards_path if card_embeddings_path is None else card_embeddings_path
+        self._card_embeddings_path = (
+            cards_path if card_embeddings_path is None else card_embeddings_path
+        )
         self._tree = tree
         self._layout = SOURCE_TREE_LAYOUTS[tree]
         #: Per root, each directory's entries by filename.

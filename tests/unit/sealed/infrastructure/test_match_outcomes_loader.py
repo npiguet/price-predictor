@@ -11,16 +11,16 @@ import torch
 from sealed.domain.card_embedding_layout import total_dim
 from sealed.domain.deck import Deck
 from sealed.infrastructure.converted_card_locator import BASIC_LAND_NAMES
+from sealed.infrastructure.match_outcome_reader import (
+    MatchOutcome,
+    load_match_outcomes,
+    parse_match_outcome,
+)
 from sealed.infrastructure.match_outcomes_loader import (
     EmbeddingTable,
     MatchTrainingExample,
     build_training_examples,
     collate_training_examples,
-)
-from sealed.infrastructure.match_outcome_reader import (
-    MatchOutcome,
-    load_match_outcomes,
-    parse_match_outcome,
 )
 
 D_MODEL = total_dim(256)
@@ -283,7 +283,9 @@ class TestSetTextVectors:
 
         table.set_pooled_vectors(indices, pooled_vectors)
         out = table(indices)
-        torch.testing.assert_close(out[:, pooled_vector_dim:], baseline[indices, pooled_vector_dim:])
+        torch.testing.assert_close(
+            out[:, pooled_vector_dim:], baseline[indices, pooled_vector_dim:],
+        )
 
     def test_gradient_flows_back_through_pooled_vectors(self):
         baseline, table = self._table()

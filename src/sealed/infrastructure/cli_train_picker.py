@@ -172,7 +172,10 @@ def _add_picker_sampling_flags(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--entropy-decay-after", type=int, default=None, dest="entropy_decay_after",
-        help="Consecutive improving-validation epochs before entropy decays (default: 5). Resumable.",
+        help=(
+            "Consecutive improving-validation epochs before entropy decays "
+            "(default: 5). Resumable."
+        ),
     )
     parser.add_argument(
         "--lr", type=float, default=None, dest="lr",

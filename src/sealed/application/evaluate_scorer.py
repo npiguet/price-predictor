@@ -15,10 +15,10 @@ from sealed.application.deck_assembly import (
     assemble_full_deck,
     load_pool_embeddings,
 )
+from sealed.domain.deck_scorer import DeckScorer
 from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch
 from sealed.domain.round_robin_results import RoundRobinResults, aggregate_results
 from sealed.domain.round_robin_scheduling import row_major_pairings, split_evenly
-from sealed.domain.deck_scorer import DeckScorer
 from sealed.infrastructure.converted_card_locator import (
     BASIC_LAND_NAMES,
     ConvertedCardLocator,
