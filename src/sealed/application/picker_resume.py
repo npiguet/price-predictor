@@ -20,15 +20,23 @@ from sealed.infrastructure.picker_store import PickerStore
 if TYPE_CHECKING:
     from sealed.application.train_picker import TrainPickerConfig
 
+_PICKER_REMEDY = (
+    "Re-run `sealed encode-cards` with the encoder this picker was trained on, "
+    "or start a fresh picker (drop --resume)."
+)
+_SCORER_REMEDY = (
+    "Train that scorer on the current card embeddings or choose another checkpoint."
+)
+
+
 def _check_picker_width(
     checkpoint_dim: int, embedding_dim: int, source: str, cards_path: Path,
+    remedy: str,
 ) -> None:
     if checkpoint_dim != embedding_dim:
         raise ValueError(
             f"{source} expects {checkpoint_dim}-wide card embeddings, but the "
-            f".npz cache under {cards_path} is {embedding_dim}-wide. Re-run "
-            "`sealed encode-cards` with the encoder this picker was trained on, "
-            "or start a fresh picker (drop --resume)."
+            f".npz cache under {cards_path} is {embedding_dim}-wide. {remedy}"
         )
 
 
@@ -59,6 +67,7 @@ def _resume_or_build_picker(
         _check_picker_width(
             ckpt.config.embedding_dim, embedding_dim,
             f"--resume {config.resume}", config.embeddings_path or config.cards_path,
+            _PICKER_REMEDY,
         )
         model = PickerModel(ckpt.config)
         model.load_state_dict(ckpt.model_state_dict)
@@ -76,6 +85,7 @@ def _resume_or_build_picker(
             ckpt.config.embedding_dim, embedding_dim,
             f"--picker-checkpoint {config.picker_checkpoint}",
             config.embeddings_path or config.cards_path,
+            _PICKER_REMEDY,
         )
         model = PickerModel(ckpt.config)
         model.load_state_dict(ckpt.model_state_dict)

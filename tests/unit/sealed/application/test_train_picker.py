@@ -715,6 +715,17 @@ class TestAuditorEndToEnd:
             auditor_scorer_checkpoint=auditor_path, cards_path=cards_dir,
             checkpoint_dir=tmp_path / "picker", epochs=1, batch_size=1, n_samples=2,
         )
-        with pytest.raises(ValueError, match="wide"):
+        with pytest.raises(ValueError, match="wide") as raised:
             TrainPickerUseCase().execute(config)
+        assert "choose another checkpoint" in str(raised.value)
+        assert "drop --resume" not in str(raised.value)
 
+
+
+def test_picker_width_refusal_names_the_picker_remedy() -> None:
+    from pathlib import Path
+
+    from sealed.application.picker_resume import _PICKER_REMEDY, _check_picker_width
+
+    with pytest.raises(ValueError, match="drop --resume"):
+        _check_picker_width(8, 16, "--resume p.pt", Path("cards"), _PICKER_REMEDY)

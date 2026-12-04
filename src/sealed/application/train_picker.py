@@ -33,6 +33,7 @@ import torch
 
 from sealed.application.picker_pools import PreparedPool, _prepare_pools, _split_pools
 from sealed.application.picker_resume import (
+    _SCORER_REMEDY,
     _check_picker_width,
     _reference_picker,
     _restored_optimizer,
@@ -135,6 +136,7 @@ def _prepare_training_pools(
     _check_picker_width(
         scorer.config.d_model, cache_width,
         f"--scorer-checkpoint {config.scorer_checkpoint}", locator.embeddings_root,
+        _SCORER_REMEDY,
     )
     return prepared, locator.embeddings_root
 
@@ -151,7 +153,7 @@ def _load_auditor(
     _check_picker_width(
         auditor.config.d_model, cache_width,
         f"--auditor-scorer-checkpoint {config.auditor_scorer_checkpoint}",
-        embeddings_root,
+        embeddings_root, _SCORER_REMEDY,
     )
     _log("Auditor scorer loaded; cross-scorer audit enabled")
     return auditor
