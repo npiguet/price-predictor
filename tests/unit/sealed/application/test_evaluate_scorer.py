@@ -230,45 +230,38 @@ class TestBuildDeckPairs:
             assert _pool_of(b_deck[0]) == pool_id
 
 
-class TestResolveSetCode:
-    def test_explicit_set_code_returned_as_is(self):
-        use_case = EvaluateScorerUseCase()
-        assert use_case._resolve_set_code("RVR") == "RVR"
+class TestGeneratePools:
+    """The Java pool worker draws the set; the evaluation reads its pools back."""
 
-    def test_explicit_set_code_does_not_call_eligible(self):
-        use_case = EvaluateScorerUseCase()
-        with patch(
-            "sealed.application.evaluate_scorer.eligible_sealed_sets",
-        ) as mock_eligible:
-            use_case._resolve_set_code("DMU")
-        mock_eligible.assert_not_called()
+    @staticmethod
+    def _fake_generate(set_code, n_pools, pools_path, *, one_random_set):
+        drawn = set_code or "MKM"
+        (pools_path / "pools.txt").write_text(
+            "".join(f"{drawn};a{i}|b{i}
+" for i in range(n_pools)), encoding="utf-8",
+        )
+        return 0
 
-    def test_none_picks_random_from_eligible(self):
-        use_case = EvaluateScorerUseCase()
+    def test_no_set_asks_the_worker_for_one_random_set(self, tmp_path):
         with patch(
-            "sealed.application.evaluate_scorer.eligible_sealed_sets",
-            return_value=["A", "B", "C"],
-        ) as mock_eligible, patch(
-            "sealed.application.evaluate_scorer.random.choice",
-            return_value="B",
-        ) as mock_choice:
-            result = use_case._resolve_set_code(None)
-        mock_eligible.assert_called_once()
-        mock_choice.assert_called_once_with(["A", "B", "C"])
-        assert result == "B"
+            "sealed.application.evaluate_scorer.PoolConnector.generate",
+            side_effect=self._fake_generate,
+        ) as generate:
+            pools = EvaluateScorerUseCase()._generate_pools(2, tmp_path, None)
+        generate.assert_called_once_with(
+            None, 2, tmp_path / "pools", one_random_set=True,
+        )
+        assert pools == [["a0", "b0"], ["a1", "b1"]]
 
-    def test_none_with_empty_eligible_raises(self):
-        use_case = EvaluateScorerUseCase()
+    def test_a_named_set_reaches_the_worker_as_given(self, tmp_path):
         with patch(
-            "sealed.application.evaluate_scorer.eligible_sealed_sets",
-            return_value=[],
-        ):
-            try:
-                use_case._resolve_set_code(None)
-            except RuntimeError as e:
-                assert "eligible" in str(e).lower()
-            else:
-                raise AssertionError("Expected RuntimeError")
+            "sealed.application.evaluate_scorer.PoolConnector.generate",
+            side_effect=self._fake_generate,
+        ) as generate:
+            EvaluateScorerUseCase()._generate_pools(1, tmp_path, "RVR")
+        generate.assert_called_once_with(
+            "RVR", 1, tmp_path / "pools", one_random_set=False,
+        )
 
 
 class TestEvaluateScorerToleratesPhaseBCheckpoints:

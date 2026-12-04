@@ -47,7 +47,7 @@ def _build_evaluate_scorer_parser(subparsers) -> None:
         dest="set_code",
         help=(
             "MTG set code to evaluate on (e.g. RVR, MH3, BLB). When omitted,"
-            " a random sealed-legal set is selected."
+            " the Java pool worker draws one sealed-legal set for every pool."
         ),
     )
     eval_parser.add_argument(

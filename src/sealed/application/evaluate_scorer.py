@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import random
 import re
 import tempfile
 from dataclasses import dataclass
@@ -24,7 +23,6 @@ from sealed.infrastructure.converted_card_locator import (
     BASIC_LAND_NAMES,
     ConvertedCardLocator,
 )
-from sealed.infrastructure.eligible_sets import eligible_sealed_sets
 from sealed.infrastructure.evaluation_connector import EvaluationConnector
 from sealed.infrastructure.pool_connector import PoolConnector
 from sealed.infrastructure.pool_file_reader import parse_pools
@@ -115,9 +113,7 @@ class EvaluateScorerUseCase:
                 config.cards_path, embeddings_path=config.embeddings_path,
             )
 
-            set_code = self._resolve_set_code(config.set_code)
-            print(f"Generating pools from set: {set_code}")
-            pools = self._generate_pools(config.pools, work_dir, set_code)
+            pools = self._generate_pools(config.pools, work_dir, config.set_code)
 
             a_decks, b_decks = build_deck_pairs(
                 model, pools, locator, eval_connector,
@@ -155,23 +151,19 @@ class EvaluateScorerUseCase:
         return path
 
     def _generate_pools(
-        self, n_pools: int, work_dir: Path, set_code: str,
+        self, n_pools: int, work_dir: Path, set_code: str | None,
     ) -> list[list[str]]:
+        """Open ``n_pools`` pools of ``set_code``, or of one sealed-legal set
+        the Java worker draws when None, and name the set they came from."""
         pools_path = work_dir / "pools"
         pools_path.mkdir(exist_ok=True)
-        PoolConnector().generate(set_code, n_pools, pools_path)
-        return [pool.cards for pool in parse_pools(pools_path / "pools.txt")]
-
-    def _resolve_set_code(self, set_code: str | None) -> str:
-        """Return the given set code, or a random sealed-legal set when None."""
-        if set_code is not None:
-            return set_code
-        eligible = eligible_sealed_sets()
-        if not eligible:
-            raise RuntimeError(
-                "No eligible sealed-legal sets found in AllPrintings.json"
-            )
-        return random.choice(eligible)
+        print(f"Generating pools from set: {set_code or 'one random sealed-legal set'}")
+        PoolConnector().generate(
+            set_code, n_pools, pools_path, one_random_set=set_code is None,
+        )
+        pools = parse_pools(pools_path / "pools.txt")
+        print(f"Pools opened from set: {', '.join(sorted({pool.set_code for pool in pools}))}")
+        return [pool.cards for pool in pools]
 
     def _dump_decks(
         self,

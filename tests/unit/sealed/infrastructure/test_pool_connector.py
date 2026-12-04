@@ -82,6 +82,18 @@ class TestPoolConnectorErrorPropagation:
         assert "--set" not in args
         assert "--size" in args and "10" in args
         assert "--pools-path" in args
+        assert "--one-random-set" not in args
+
+    def test_one_random_set_reaches_the_worker(self, tmp_path):
+        mock_result = MagicMock()
+        mock_result.returncode = 0
+
+        with patch(_RFW, return_value=mock_result) as mock_run:
+            PoolConnector().generate(None, 10, tmp_path / "pools", one_random_set=True)
+
+        args = mock_run.call_args.kwargs["main_args"]
+        assert "--one-random-set" in args
+        assert "--set" not in args
 
 
 class TestDepletedPools:

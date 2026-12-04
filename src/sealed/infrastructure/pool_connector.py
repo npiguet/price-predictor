@@ -16,12 +16,14 @@ class PoolConnector:
         pool_count: int,
         pools_path: Path,
         exclude_cards: Path | None = None,
+        *,
+        one_random_set: bool = False,
     ) -> int:
         """Generate sealed pools by invoking PoolMain via the connector JAR.
 
         Args:
             set_code: MTG set code (e.g. ``RVR``). When ``None``, the Java
-                worker selects a random sealed-legal set per pool (the
+                worker draws a random sealed-legal set per pool (the
                 ``--set`` argument is omitted from the subprocess command).
             pool_count: Number of sealed pools to generate.
             pools_path: Directory where pools.txt will be written.
@@ -29,6 +31,9 @@ class PoolConnector:
                 booster may contain. A plain file rather than a computed rule,
                 so ``sealed`` needs no import of ``effects``, which owns the
                 holdout it comes from.
+            one_random_set: With no ``set_code``, the worker draws one
+                sealed-legal set and opens every pool from it; each pool line
+                records which.
 
         Returns:
             Process exit code (0 = success).
@@ -40,6 +45,8 @@ class PoolConnector:
         main_args: list[str] = []
         if set_code is not None:
             main_args.extend(["--set", set_code])
+        elif one_random_set:
+            main_args.append("--one-random-set")
         main_args.extend([
             "--size", str(pool_count),
             "--pools-path", str(pools_path),
