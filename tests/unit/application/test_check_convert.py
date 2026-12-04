@@ -218,21 +218,15 @@ class TestCheckCard:
 
     def test_text_key_is_a_header_line_not_an_ability_line(self):
         forge = (
-            "Name:Conspiracy Card
-"
-            "Types:Conspiracy
-"
+            "Name:Conspiracy Card\n"
+            "Types:Conspiracy\n"
             "Oracle:Hidden agenda (Start the game with this conspiracy "
-            "face down in the command zone.)
-"
+            "face down in the command zone.)\n"
         )
         converted = (
-            "name: conspiracy card
-"
-            "types: conspiracy
-"
-            "text: hidden agenda
-"
+            "name: conspiracy card\n"
+            "types: conspiracy\n"
+            "text: hidden agenda\n"
         )
         result = check_card(converted, forge)
         assert result.converted_lines == 0
