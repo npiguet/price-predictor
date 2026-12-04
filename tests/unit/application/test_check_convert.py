@@ -216,23 +216,26 @@ class TestCheckCard:
             f"should normalize to same text, got {result.similarity:.2%}"
         )
 
-    def test_text_key_counted_as_ability_line(self):
-        # "text" is intentionally NOT in _HEADER_KEYS so text: values are treated
-        # as oracle-relevant content (conspiracy abilities, casting restrictions, etc.)
+    def test_text_key_is_a_header_line_not_an_ability_line(self):
         forge = (
-            "Name:Conspiracy Card\n"
-            "Types:Conspiracy\n"
+            "Name:Conspiracy Card
+"
+            "Types:Conspiracy
+"
             "Oracle:Hidden agenda (Start the game with this conspiracy "
-            "face down in the command zone.)\n"
+            "face down in the command zone.)
+"
         )
         converted = (
-            "name: conspiracy card\n"
-            "types: conspiracy\n"
-            "text: hidden agenda\n"
+            "name: conspiracy card
+"
+            "types: conspiracy
+"
+            "text: hidden agenda
+"
         )
         result = check_card(converted, forge)
-        assert result.converted_lines == 1, "text: line must be counted as an ability line"
-        assert result.similarity > 0.8
+        assert result.converted_lines == 0
 
     def test_additional_cost_prefix_stripped_from_oracle(self):
         # Oracle says "As an additional cost to cast this spell, sacrifice a creature."

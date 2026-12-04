@@ -11,12 +11,10 @@ from pathlib import Path
 
 from price_predictor.domain.card_text import ForgeCardScript
 
-# Lines in converted output that are metadata, not ability text
+# Header lines of converted output: every line that is not an ability line
 _HEADER_KEYS = frozenset({
     "name", "mana cost", "types", "power toughness",
-    "loyalty", "defense", "colors", "layout",
-    # "text" is intentionally excluded: text: values represent oracle-relevant card content
-    # (casting restrictions, conspiracy abilities, etc.) and must be counted as ability lines.
+    "loyalty", "defense", "colors", "layout", "text",
 })
 
 _REMINDER_TEXT = re.compile(r"\s*\([^)]*\)")
@@ -29,8 +27,6 @@ _ADDITIONAL_COST_PREFIX = re.compile(
 )
 # Class/Talent cards have "{cost}: Level N" lines in oracle that the converter drops.
 _CLASS_LEVEL_LINE = re.compile(r"^(\{[^}]+\})+:\s*Level\s+\d+$", re.IGNORECASE)
-# text: lines that are purely a [Developer's note: …] bracket — Forge-internal metadata.
-_DEVELOPER_NOTE = re.compile(r"^\[developer's note:[^\]]*\]$", re.IGNORECASE)
 # Oracle: "Protection from creatures/artifacts/…" (with "from" + plural type)
 # Converter internal format: "protection:creature" → normalised "protection creature"
 # Two-step: first strip plural 's' from "protection from Xs", then strip bare "from".
@@ -354,10 +350,6 @@ def _extract_converted_ability_text(converted_text: str) -> tuple[list[str], lis
             continue
 
         value = raw_line[colon + 1:].strip()
-        # Skip text: lines that are purely a [Developer's note: …] — Forge-internal metadata,
-        # not oracle content; the Java converter should strip these, but guard here too.
-        if base_key == "text" and _DEVELOPER_NOTE.match(value):
-            continue
         # Class level lines include the upgrade cost (e.g. "{2}{R}: At the beginning...")
         # which oracle drops.  Strip the leading mana-cost prefix before comparison.
         if base_key == "level" and value:
