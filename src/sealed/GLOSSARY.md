@@ -11,7 +11,7 @@ The card pool one player opens for a sealed event: six boosters of one set, reco
 _Avoid_: booster pool, card pool (that is the general term, which also covers a draft pool)
 
 **Sealed-legal set**:
-A set a sealed pool can be opened from: one whose draft booster holds at least twelve cards and that is not an Un-set.
+A set a sealed pool can be opened from: one whose draft booster or play booster holds at least twelve cards and that is not an Un-set. Set boosters, collector boosters and every other kind of booster do not count.
 _Avoid_: eligible set, sealed-viable set
 
 **Excluded card**:
