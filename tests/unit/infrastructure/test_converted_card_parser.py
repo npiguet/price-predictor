@@ -249,7 +249,9 @@ def test_colors_line_gives_the_stated_colors():
 
 
 def test_colors_line_with_several_colors_and_colorless():
-    several = "name: stained glass token\ncolors: white blue black red green\ntypes: artifact creature"
+    several = (
+        "name: stained glass token\ncolors: white blue black red green\ntypes: artifact creature"
+    )
     colorless = "name: construct\ncolors: colorless\ntypes: artifact creature construct"
 
     assert parse_converted_text(ConvertedCardText(several)).stated_colors == frozenset("WUBRG")
@@ -334,19 +336,26 @@ def test_a_front_faces_header_lines_win_over_the_back_faces():
 
 # --- Ability line kinds, read from the gen3 converted tree ---
 
-_AANGS_ICEBERG = """name: aang's iceberg
+_AANGS_ICEBERG = (
+    """name: aang's iceberg
 mana cost: {2}{W}
 types: enchantment
 static: flash
 activated[1]: waterbend {3}: sacrifice this enchantment. if you do, scry 2.
-triggered: when this enchantment enters, exile up to one other target nonland permanent until this enchantment leaves the battlefield."""
+triggered: when this enchantment enters, exile up to one other target nonland permanent until """
+    """this enchantment leaves the battlefield."""
+)
 
-_ADVANCED_FLORAL_INVOCATIONS = """name: advanced floral invocations
+_ADVANCED_FLORAL_INVOCATIONS = (
+    """name: advanced floral invocations
 mana cost: {B/G}
 types: enchantment class
 level[1]: landfall — whenever a land you control enters, mill two cards.
-level[2]: {B/G}: whenever a land you control enters, creature cards in your graveyard perpetually get +1/+1.
-level[3]: {4}{B/G}{B/G}: you may play lands and cast creature spells from your graveyard. if you cast a spell this way, that creature enters with a finality counter on it."""
+level[2]: {B/G}: whenever a land you control enters, creature cards in your graveyard """
+    """perpetually get +1/+1.
+level[3]: {4}{B/G}{B/G}: you may play lands and cast creature spells from your graveyard. """
+    """if you cast a spell this way, that creature enters with a finality counter on it."""
+)
 
 _ABIDING_GRACE = """name: abiding grace
 mana cost: {2}{W}
@@ -355,13 +364,17 @@ triggered: at the beginning of your end step, choose one
 option[1]: you gain 1 life.
 option[2]: return target creature card with mana value 1 from your graveyard to the battlefield."""
 
-_AETHER_SEARCHER = """name: aether searcher
+_AETHER_SEARCHER = (
+    """name: aether searcher
 mana cost: {7}
 types: artifact creature construct
 power toughness: 6/4
 draft: reveal CARDNAME as you draft it.
 draft: reveal the next card you draft and note its name.
-triggered: when CARDNAME enters, you may search your hand and/or library for a card with a name noted as you drafted cards named CARDNAME. you may cast it without paying its mana cost. if you searched your library this way, shuffle."""
+triggered: when CARDNAME enters, you may search your hand and/or library for a card with a name """
+    """noted as you drafted cards named CARDNAME. you may cast it without paying its mana cost. """
+    """if you searched your library this way, shuffle."""
+)
 
 
 def test_an_indexed_activated_line_counts():

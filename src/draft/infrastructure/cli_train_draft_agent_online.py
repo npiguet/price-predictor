@@ -75,7 +75,8 @@ def _add_online_reward_flags(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--cards-path", required=True,
-        help="Converted cards with the stored card embeddings beside them; fixes the model/scorer input width.",
+        help="Converted cards with the stored card embeddings beside them; "
+        "fixes the model/scorer input width.",
     )
     _add_card_embeddings_path(parser)
     parser.add_argument(

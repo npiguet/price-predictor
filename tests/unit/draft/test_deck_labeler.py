@@ -6,8 +6,8 @@ import numpy as np
 import torch
 
 from draft.application.generate_draft_data import _label_pools, _PickerLabeler
-from sealed.domain.deck_picker import DeckPickerConfig, DeckPicker
-from sealed.domain.deck_scorer import ScorerConfig, DeckScorer
+from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
+from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 
 _DIM = 64  # >= FEATURE_COUNT (32) and divisible by the head counts below
 

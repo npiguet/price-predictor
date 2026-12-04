@@ -7,8 +7,8 @@ import sys
 from pathlib import Path
 
 from draft.infrastructure.cli_common import (
-    _add_checkpoint_dir,
     _add_card_embeddings_path,
+    _add_checkpoint_dir,
     _load_resumed_run,
     _require_trainer_paths,
 )
@@ -125,7 +125,8 @@ def _add_rl_path_flags(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--cards-path", default=None,
-        help="Converted cards with the stored card embeddings beside them. Required on a fresh run; Resumable.",
+        help="Converted cards with the stored card embeddings beside them. "
+        "Required on a fresh run; Resumable.",
     )
     _add_card_embeddings_path(parser, resumable=True)
     _add_checkpoint_dir(parser, help_text=(

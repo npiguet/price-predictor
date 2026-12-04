@@ -117,7 +117,9 @@ def start_run(
     train = [ex for ex in corpus.examples if ex.draft_index in train_ids]
     val = [ex for ex in corpus.examples if ex.draft_index in val_ids]
     if not train:
-        raise ValueError("Empty training split; need more drafts or a smaller --validation-fraction")
+        raise ValueError(
+            "Empty training split; need more drafts or a smaller --validation-fraction"
+        )
     _log(
         f"Examples: {len(train)} train + {len(val)} val; "
         f"{len(corpus.trajectories)} learner trajectories "

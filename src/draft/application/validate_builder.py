@@ -133,14 +133,16 @@ def run_validate(config: ValidateBuilderConfig) -> BuilderDiagnostic:
         load_pool_embeddings,
     )
     from sealed.application.evaluate_scorer import score_decks
-    from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch
     from sealed.domain.deck_picker import pick_walk
+    from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch
     from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
     from sealed.infrastructure.picker_store import PickerStore
     from sealed.infrastructure.scorer_store import ScorerStore
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    locator = ConvertedCardLocator(config.cards_path, card_embeddings_path=config.card_embeddings_path)
+    locator = ConvertedCardLocator(
+        config.cards_path, card_embeddings_path=config.card_embeddings_path
+    )
 
     scorer = ScorerStore().load_model(config.scorer_checkpoint, device)
     picker = PickerStore().load_model(config.picker_checkpoint, device)
