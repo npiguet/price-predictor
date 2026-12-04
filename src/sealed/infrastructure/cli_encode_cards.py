@@ -29,9 +29,9 @@ def _build_encode_cards_parser(subparsers) -> None:
         "--scorer-checkpoint",
         default=None,
         help=(
-            "Extract encoder weights from a Phase B scorer checkpoint "
-            "Mutually exclusive with --encoder-checkpoint. Rejected if the supplied checkpoint is "
-            "Phase A (no encoder_state_dict)."
+            "Extract encoder weights from a Phase B scorer checkpoint. "
+            "Mutually exclusive with --encoder-checkpoint. "
+            "Rejected if the supplied checkpoint is Phase A (no encoder_state_dict)."
         ),
     )
     encode_parser.add_argument(
