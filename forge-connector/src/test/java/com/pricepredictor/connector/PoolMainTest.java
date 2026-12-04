@@ -8,6 +8,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -20,10 +22,14 @@ class PoolMainTest {
     Path tempDir;
 
     private List<String> poolLines(String setCode) throws IOException {
-        PoolMain.writePools(setCode, 1, tempDir, null);
+        PoolMain.writePools(setCode, false, 1, tempDir, null);
         List<String> lines = Files.readAllLines(tempDir.resolve("pools.txt"));
         assertEquals(1, lines.size(), lines.toString());
         return lines;
+    }
+
+    private static String setOf(String line) {
+        return line.substring(0, line.indexOf(CardNameList.FIELD_SEPARATOR));
     }
 
     /** {@code CON} is Conflux's alias, and the pool is Conflux's under its own code. */
@@ -37,5 +43,17 @@ class PoolMainTest {
     void aPlainCodeIsWrittenAsGiven() throws IOException {
         String line = poolLines("RVR").get(0);
         assertTrue(line.startsWith("RVR" + CardNameList.FIELD_SEPARATOR), line);
+    }
+
+    /** One random set is drawn, a sealed-legal one, and every pool is opened from it. */
+    @Test
+    void oneRandomSetOpensEveryPoolFromOneSealedLegalSet() throws IOException {
+        PoolMain.writePools(null, true, 3, tempDir, null);
+        List<String> lines = Files.readAllLines(tempDir.resolve("pools.txt"));
+
+        assertEquals(3, lines.size(), lines.toString());
+        Set<String> sets = lines.stream().map(PoolMainTest::setOf).collect(Collectors.toSet());
+        assertEquals(1, sets.size(), sets.toString());
+        assertTrue(BoosterTemplates.eligibleSealedSets().containsAll(sets), sets.toString());
     }
 }

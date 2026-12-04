@@ -73,6 +73,13 @@ class ToolMainExitTest {
         assertEquals(ExitCode.BAD_CONFIG, exitOf(body, "--no-such-flag", "x"), name);
     }
 
+    /** The pool generator refuses a named set beside the switch that draws one. */
+    @Test
+    void thePoolGeneratorRefusesANamedSetWithOneRandomSet() {
+        assertEquals(ExitCode.BAD_CONFIG, exitOf(PoolMain::work,
+                "--set", "RVR", "--one-random-set", "--size", "1", "--pools-path", "pools"));
+    }
+
     /** No main writes to a default output path: a missing one is refused. */
     @Test
     void theConverterAndTheVariantSidecarWriterNeedTheirOutputPaths() {

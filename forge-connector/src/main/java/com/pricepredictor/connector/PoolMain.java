@@ -14,14 +14,16 @@ import java.util.Set;
  * <p>Usage:
  * <pre>
  *   java -cp &lt;classpath&gt; com.pricepredictor.connector.PoolMain
- *       [--set &lt;SET_CODE&gt;]
+ *       [--set &lt;SET_CODE&gt; | --one-random-set]
  *       --size &lt;N&gt;
  *       --pools-path &lt;PATH&gt;
  *       [--exclude-cards &lt;FILE&gt;]
  * </pre>
  *
  * <p>When {@code --set} is omitted, each pool is generated from a randomly
- * selected sealed-legal set (per-pool randomness).
+ * selected sealed-legal set (per-pool randomness); under
+ * {@code --one-random-set}, one sealed-legal set is drawn and every pool is
+ * opened from it.
  *
  * <p>Writes {@code pools.txt} to the specified path — one pool per line,
  * formatted as {@code SET_CODE;Card1|Card2|...|CardN}. Streams a progress
@@ -34,6 +36,7 @@ public class PoolMain {
     private static final ToolMain.Flag SIZE = new ToolMain.Flag("--size");
     private static final ToolMain.Flag POOLS_PATH = new ToolMain.Flag("--pools-path");
     private static final ToolMain.Flag EXCLUDE_CARDS = new ToolMain.Flag("--exclude-cards");
+    private static final ToolMain.Flag ONE_RANDOM_SET = new ToolMain.Flag("--one-random-set");
 
     /**
      * Pools generated per call when every pool is from one set: large enough
@@ -52,13 +55,17 @@ public class PoolMain {
     /** The generation itself; an exit it requests ends the process through {@link ToolMain#run}. */
     static void work(String[] args) throws java.io.IOException {
         ToolMain.Args cli = ToolMain.args(
-                args, Set.of(), SET, SIZE, POOLS_PATH, EXCLUDE_CARDS);
+                args, Set.of(ONE_RANDOM_SET), SET, SIZE, POOLS_PATH, EXCLUDE_CARDS);
         String setCode = cli.get(SET);
+        boolean oneRandomSet = cli.has(ONE_RANDOM_SET);
+        if (setCode != null && oneRandomSet) {
+            throw ToolMain.badConfig("--set names the set --one-random-set would draw; pass one of them");
+        }
         String poolsPath = cli.require(POOLS_PATH);
         String excludePath = cli.get(EXCLUDE_CARDS);
         int poolCount = cli.intValue(SIZE, 10000);
         ForgeEnvironmentInitializer.initialize();
-        writePools(setCode, poolCount, Path.of(poolsPath), excludePath);
+        writePools(setCode, oneRandomSet, poolCount, Path.of(poolsPath), excludePath);
     }
 
     /**
@@ -66,12 +73,18 @@ public class PoolMain {
      *
      * @param requestedSet the set every pool is opened from, as given — an
      *                     alias is written under its edition's own code — or
-     *                     null for a random set per pool
+     *                     null for a random set
+     * @param oneRandomSet with no {@code requestedSet}, draw one set for
+     *                     every pool rather than one per pool
      */
     static void writePools(
-            String requestedSet, int poolCount, Path outputDir, String excludePath)
+            String requestedSet, boolean oneRandomSet, int poolCount, Path outputDir,
+            String excludePath)
             throws java.io.IOException {
         String setCode = BoosterTemplates.canonicalCode(requestedSet);
+        if (setCode == null && oneRandomSet) {
+            setCode = SetChooser.of(null, MyRandom.getRandom()).next();
+        }
         // A depleted run: the named cards never enter a booster, so no
         // training game holds one and none has to be discarded later.
         HoldoutCards excluded = HoldoutCards.NONE;
