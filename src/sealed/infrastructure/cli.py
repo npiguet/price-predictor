@@ -89,9 +89,9 @@ def _train_picker_inputs(args: argparse.Namespace) -> list[str | Path | None]:
     return [
         *inherited_paths(args, (
             "pools_path", "scorer_checkpoint", "auditor_scorer_checkpoint",
-            "cards_path", "embeddings_path",
+            "cards_path", "embeddings_path", "picker_checkpoint",
         ), recorded),
-        args.resume, args.picker_checkpoint,
+        args.resume,
     ]
 
 

@@ -67,16 +67,18 @@ def _add_picker_start_flags(parser: argparse.ArgumentParser) -> None:
         "--resume", default=None,
         help=(
             "Continue a stopped run from this checkpoint (weights, optimizer, "
-            "epoch, best_val_reward). Architecture flags forbidden. Mutually "
-            "exclusive with --picker-checkpoint."
+            "epoch, best_val_reward). The run keeps the --picker-checkpoint it "
+            "started from as its reference picker. Architecture flags "
+            "forbidden. Mutually exclusive with --picker-checkpoint."
         ),
     )
     parser.add_argument(
         "--picker-checkpoint", default=None,
         help=(
-            "Bootstrap a fresh run from this checkpoint's weights only. "
-            "Architecture flags forbidden. Required when --kl-coef is non-zero. "
-            "Mutually exclusive with --resume."
+            "Bootstrap a fresh run from this checkpoint's weights only; it is "
+            "also the KL penalty's reference picker. Architecture flags "
+            "forbidden. Required when --kl-coef is non-zero. Mutually exclusive "
+            "with --resume, which inherits the run's own."
         ),
     )
 
@@ -205,8 +207,9 @@ def _add_picker_schedule_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--kl-coef", type=float, default=None, dest="kl_coef",
         help=(
-            "KL penalty coefficient against --picker-checkpoint's reference "
-            "distribution (default: 0.0). Non-zero requires --picker-checkpoint. Resumable."
+            "KL penalty coefficient against the reference picker, "
+            "--picker-checkpoint (default: 0.0). Non-zero requires "
+            "--picker-checkpoint, given or inherited on --resume. Resumable."
         ),
     )
 
@@ -222,10 +225,11 @@ _RESUMABLE_PICKER_FLAG_NAMES: tuple[str, ...] = (
     "batch_size", "n_samples", "temperature",
     "entropy_coef", "entropy_decay_after", "lr", "max_grad_norm",
     "epochs", "val_fraction", "patience", "evals_per_epoch", "kl_coef",
+    "picker_checkpoint",
 )
 _PICKER_PATH_FIELDS: frozenset[str] = frozenset({
     "pools_path", "scorer_checkpoint", "auditor_scorer_checkpoint",
-    "cards_path", "embeddings_path", "checkpoint_dir",
+    "cards_path", "embeddings_path", "checkpoint_dir", "picker_checkpoint",
 })
 
 
@@ -265,29 +269,30 @@ def _architecture_on_inherited(args: argparse.Namespace) -> str | None:
     return None
 
 
-def _kl_without_reference(args: argparse.Namespace) -> str | None:
-    kl_coef = args.kl_coef if args.kl_coef is not None else 0.0
-    if kl_coef != 0 and args.picker_checkpoint is None:
-        return (
-            "Error: --kl-coef is non-zero but --picker-checkpoint is not set. "
-            "The KL penalty needs a reference distribution; pass "
-            "--picker-checkpoint <path>."
-        )
-    return None
-
-
 #: The checks on the flags as given, in the order they refuse a run: each
 #: returns its refusal, or None.
 _FLAG_CHECKS = (
     _resume_with_picker_checkpoint,
     _architecture_on_inherited,
-    _kl_without_reference,
 )
 
 
 def _no_pools(resolved: dict) -> str | None:
     if resolved["pools_path"] is None:
         return "Error: --pools-path is required."
+    return None
+
+
+def _kl_without_reference(resolved: dict) -> str | None:
+    # A resumed run inherits its reference picker, so a checkpoint that
+    # records none cannot continue a KL-penalised run.
+    if resolved["kl_coef"] != 0 and resolved["picker_checkpoint"] is None:
+        return (
+            f"Error: --kl-coef is {resolved['kl_coef']} but there is no "
+            "--picker-checkpoint, given or recorded by the --resume checkpoint. "
+            "The KL penalty needs a reference picker: start a fresh run with "
+            "--picker-checkpoint <path>, or resume with --kl-coef 0."
+        )
     return None
 
 
@@ -320,7 +325,9 @@ def _missing_scorer(resolved: dict) -> str | None:
 
 
 #: The checks on the resolved values, in the order they refuse a run.
-_RESOLVED_CHECKS = (_no_pools, _topk_without_selection, _missing_scorer)
+_RESOLVED_CHECKS = (
+    _no_pools, _kl_without_reference, _topk_without_selection, _missing_scorer,
+)
 
 
 def _first_refusal(checks, value) -> int | None:
@@ -371,11 +378,7 @@ def _execute_train_picker(args: argparse.Namespace, resolved: dict) -> int:
     from sealed.domain.picker_model import PickerArchitectureError
 
     config = TrainPickerConfig(
-        resume=Path(args.resume) if args.resume else None,
-        picker_checkpoint=(
-            Path(args.picker_checkpoint) if args.picker_checkpoint else None
-        ),
-        **resolved,
+        resume=Path(args.resume) if args.resume else None, **resolved,
     )
 
     try:

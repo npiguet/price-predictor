@@ -406,9 +406,24 @@ class TestCliValidation:
     def test_kl_requires_picker_checkpoint(self, capsys):
         code = _run_cli([
             "train-picker", "--pools-path", "p.txt", "--kl-coef", "0.1",
+            "--scorer-checkpoint", "s.pt", "--cards-path", "c",
+            "--checkpoint-dir", "run",
         ])
         assert code == 2
         assert "picker-checkpoint" in capsys.readouterr().err
+
+    def test_resumed_kl_run_without_a_recorded_reference_is_refused(
+        self, tmp_path, capsys,
+    ):
+        resumed = tmp_path / "run" / "latest.pt"
+        _make_picker_checkpoint(resumed, train_config={
+            "pools_path": "p.txt", "scorer_checkpoint": "s.pt", "cards_path": "c",
+            "checkpoint_dir": str(resumed.parent), "kl_coef": 0.1,
+            "picker_checkpoint": None,
+        })
+        code = _run_cli(["train-picker", "--resume", str(resumed)])
+        assert code == 2
+        assert "--picker-checkpoint" in capsys.readouterr().err
 
     def test_missing_pools_path(self, capsys):
         code = _run_cli([
@@ -468,6 +483,21 @@ def _make_cards(cards_dir, n_spells=25, n_lands=5):
     return names
 
 
+def _make_picker_checkpoint(path, *, train_config=None, seed=7):
+    from sealed.domain.picker_model import PickerConfig, PickerModel
+    from sealed.infrastructure.picker_store import PickerStore
+    torch.manual_seed(seed)
+    cfg = PickerConfig(embedding_dim=WIDTH, n_layers=1, n_heads=2, d_ff=32)
+    model = PickerModel(cfg)
+    opt = torch.optim.AdamW(model.parameters(), lr=1e-3)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    PickerStore().save_checkpoint(
+        model, opt, epoch=0, best_val_reward=0.0, config=cfg, path=path,
+        train_config=train_config,
+    )
+    return model
+
+
 class TestUseCaseEndToEnd:
     def test_full_run_writes_checkpoints(self, tmp_path):
         scorer_path = tmp_path / "scorer.pt"
@@ -506,6 +536,48 @@ class TestUseCaseEndToEnd:
         assert loaded.config.embedding_dim == WIDTH
         assert np.isfinite(result.best_val_reward)
         assert loaded.train_config is not None
+
+    def test_resumed_kl_run_keeps_its_reference_picker(self, tmp_path, monkeypatch):
+        import sealed.application.train_picker as tp
+        from sealed.infrastructure.picker_store import PickerStore
+        scorer_path = tmp_path / "scorer.pt"
+        cards_dir = tmp_path / "cardsfolder"
+        _make_scorer_checkpoint(scorer_path)
+        names = _make_cards(cards_dir)
+        pools_path = tmp_path / "pools.txt"
+        pools_path.write_text(
+            "\n".join(f"SET;{'|'.join(names)}" for _ in range(5)) + "\n",
+            encoding="utf-8",
+        )
+        reference_path = tmp_path / "reference" / "best.pt"
+        reference = _make_picker_checkpoint(reference_path)
+        references = []
+        real_reference_picker = tp._reference_picker
+
+        def recording(*a, **k):
+            picker = real_reference_picker(*a, **k)
+            references.append(picker)
+            return picker
+
+        monkeypatch.setattr(tp, "_reference_picker", recording)
+        run_dir = tmp_path / "picker"
+        assert _run_cli([
+            "train-picker", "--pools-path", str(pools_path),
+            "--scorer-checkpoint", str(scorer_path), "--cards-path", str(cards_dir),
+            "--checkpoint-dir", str(run_dir), "--picker-checkpoint", str(reference_path),
+            "--kl-coef", "0.1", "--epochs", "1", "--batch-size", "2", "--n-samples", "4",
+        ]) == 0
+        assert _run_cli([
+            "train-picker", "--resume", str(run_dir / "latest.pt"), "--epochs", "2",
+        ]) == 0
+
+        resumed_reference = references[1]
+        assert resumed_reference is not None
+        for name, weights in reference.state_dict().items():
+            assert torch.equal(resumed_reference.state_dict()[name].cpu(), weights), name
+        recorded = PickerStore().load_checkpoint(run_dir / "latest.pt").train_config
+        assert recorded["picker_checkpoint"] == str(reference_path)
+        assert recorded["kl_coef"] == 0.1
 
     def test_evals_per_epoch_validates_more_often(self, tmp_path, monkeypatch):
         # With 4 train pools / batch_size 2 = 2 steps/epoch, evals_per_epoch=2

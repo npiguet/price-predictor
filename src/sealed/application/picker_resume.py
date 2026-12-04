@@ -1,5 +1,9 @@
 """The ``train-picker`` start: a fresh picker, a resumed run or a bootstrap
-from another picker's checkpoint, and its optimizer.
+from another picker's checkpoint, its optimizer and its reference picker.
+
+The reference picker is the ``--picker-checkpoint`` a run started from. A
+resumed run inherits that path from its checkpoint's ``train_config`` like
+every other path, so it keeps penalising drift from the same reference.
 """
 
 from __future__ import annotations
@@ -28,13 +32,23 @@ def _check_picker_width(
         )
 
 
+def _reference_state(
+    config: TrainPickerConfig, store: PickerStore,
+) -> dict[str, Any] | None:
+    """The weights of the run's ``--picker-checkpoint`` when the KL penalty is
+    on, else None."""
+    if config.kl_coef == 0 or config.picker_checkpoint is None:
+        return None
+    return store.load_checkpoint(config.picker_checkpoint).model_state_dict
+
+
 @dataclass
 class _PickerResume:
     model: PickerModel
     start_epoch: int
     best_val_reward: float
     optimizer_state: dict[str, Any] | None
-    reference_state: dict[str, Any] | None  # for KL penalty (bootstrap only)
+    reference_state: dict[str, Any] | None  # the KL penalty's reference picker
 
 
 def _resume_or_build_picker(
@@ -53,7 +67,7 @@ def _resume_or_build_picker(
             start_epoch=ckpt.epoch + 1,
             best_val_reward=ckpt.best_val_reward,
             optimizer_state=ckpt.optimizer_state_dict or None,
-            reference_state=None,
+            reference_state=_reference_state(config, store),
         )
 
     if config.picker_checkpoint is not None:
@@ -70,7 +84,7 @@ def _resume_or_build_picker(
             start_epoch=0,
             best_val_reward=float("-inf"),
             optimizer_state=None,
-            reference_state=ckpt.model_state_dict if config.kl_coef != 0 else None,
+            reference_state=_reference_state(config, store),
         )
 
     model = PickerModel(config.picker_config(embedding_dim))
@@ -113,7 +127,7 @@ def _reference_picker(
     config: TrainPickerConfig, resume: _PickerResume, picker: PickerModel,
     device: torch.device,
 ) -> PickerModel | None:
-    """The frozen bootstrap picker the KL penalty pulls toward, or None."""
+    """The frozen reference picker the KL penalty pulls toward, or None."""
     reference: PickerModel | None = None
     if config.kl_coef != 0 and resume.reference_state is not None:
         reference = PickerModel(picker.config)

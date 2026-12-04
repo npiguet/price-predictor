@@ -30,14 +30,20 @@ def test_a_scorer_resume_lists_the_outcomes_cards_and_embeddings_it_recorded(mon
     assert Path("cards") not in inputs, "a flag given wins over the recorded one"
 
 
-def test_a_picker_resume_lists_the_pools_scorer_and_cards_it_recorded(monkeypatch):
-    recorded = {"pools_path": "p.txt", "scorer_checkpoint": "scorer.pt", "cards_path": "cards"}
+def test_a_picker_resume_lists_the_pools_scorer_cards_and_reference_it_recorded(monkeypatch):
+    recorded = {
+        "pools_path": "p.txt", "scorer_checkpoint": "scorer.pt", "cards_path": "cards",
+        "picker_checkpoint": "reference.pt",
+    }
     monkeypatch.setattr(PickerStore, "load_checkpoint", lambda _self, _path: _Loaded(recorded))
     args = _parse("train-picker", "--resume", "run/latest.pt")
 
     inputs = cli.RUN_MANIFESTS["train-picker"].input_paths(args)
 
-    assert {Path("p.txt"), Path("scorer.pt"), Path("cards"), Path("run/latest.pt")} <= set(inputs)
+    assert {
+        Path("p.txt"), Path("scorer.pt"), Path("cards"), Path("reference.pt"),
+        Path("run/latest.pt"),
+    } <= set(inputs)
 
 
 def test_a_resume_checkpoint_that_cannot_be_read_lists_the_flags_alone(tmp_path):
