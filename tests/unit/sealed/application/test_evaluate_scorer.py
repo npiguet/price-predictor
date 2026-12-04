@@ -12,6 +12,7 @@ from price_predictor.domain.entities import TransformerConfig
 from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
 from sealed.application.evaluate_scorer import (
     EvaluateScorerUseCase,
+    build_deck_pairs,
     write_round_robin_matches,
 )
 from sealed.domain.card_embedding_layout import total_dim
@@ -171,6 +172,62 @@ class TestWriteRoundRobinMatches:
         assert sum(counts) == 9
         assert counts[0] == 5
         assert counts[1] == 4
+
+
+class _EmbeddedCardsLocator:
+    """A locator holding an embedding for the named cards only, and no card
+    text (the manabase then splits the basics over the five colors)."""
+
+    def __init__(self, embedded: set[str]):
+        self._embeddings = {
+            name: np.random.randn(D_MODEL).astype(np.float32) for name in embedded
+        }
+
+    def load_embedding(self, name: str):
+        emb = self._embeddings.get(name)
+        return None if emb is None else emb.copy()
+
+    def load_text(self, name: str):
+        return None
+
+
+class _PoolEchoConnector:
+    """A Forge deck builder whose deck for a pool is that pool's first card."""
+
+    def __init__(self):
+        self.pools_sent: list[list[str]] = []
+
+    def build_forge_decks(self, pools):
+        self.pools_sent = pools
+        return [[pool[0]] for pool in pools]
+
+
+def _pool_of(card: str) -> str:
+    return card.split("_")[0]
+
+
+class TestBuildDeckPairs:
+    def test_short_pool_between_good_pools_is_skipped_for_both_sides(self):
+        """Pool p1 has only 10 embedded cards, short of the 23 a scorer deck
+        needs: neither side builds a deck for it, and the decks of p0 and p2
+        stay paired, each A-deck with the B-deck of its own pool."""
+        pools = [[f"p{p}_card_{i}" for i in range(30)] for p in range(3)]
+        embedded = {
+            name for p, pool in enumerate(pools)
+            for name in (pool[:10] if p == 1 else pool)
+        }
+        connector = _PoolEchoConnector()
+
+        a_decks, b_decks = build_deck_pairs(
+            _make_model(), pools, _EmbeddedCardsLocator(embedded), connector,
+        )
+
+        assert connector.pools_sent == [pools[0], pools[2]]
+        assert len(a_decks) == len(b_decks) == 2
+        for a_deck, b_deck, pool_id in zip(a_decks, b_decks, ["p0", "p2"]):
+            spells = {_pool_of(c) for c in a_deck if c.startswith("p")}
+            assert spells == {pool_id}
+            assert _pool_of(b_deck[0]) == pool_id
 
 
 class TestResolveSetCode:

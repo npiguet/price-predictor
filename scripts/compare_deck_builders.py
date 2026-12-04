@@ -210,9 +210,6 @@ def _run(args: argparse.Namespace) -> int:
 
     _log("Building forge-best decks (Forge JVM)...")
     forge_decks = EvaluationConnector().build_forge_decks(kept)
-    if len(forge_decks) != len(kept):
-        _log(f"  WARNING: forge returned {len(forge_decks)} decks for "
-             f"{len(kept)} pools; forge-best.txt may not be pool-aligned.")
 
     _log("Building deck-builder (scorer greedy/SA) decks...")
     builder_decks = _build_builder_decks(

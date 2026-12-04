@@ -119,11 +119,9 @@ class EvaluateScorerUseCase:
             print(f"Generating pools from set: {set_code}")
             pools = self._generate_pools(config.pools, work_dir, set_code)
 
-            print(f"Building {len(pools)} scorer decks (A)...")
-            a_decks = _build_a_decks(model, pools, locator)
-
-            print(f"Building {len(pools)} Forge decks (B)...")
-            b_decks = eval_connector.build_forge_decks(pools)
+            a_decks, b_decks = build_deck_pairs(
+                model, pools, locator, eval_connector,
+            )
 
             self._dump_decks(work_dir, model, a_decks, b_decks, locator)
 
@@ -237,21 +235,57 @@ def write_decks_file(
     path.write_text(format_decks_for_display(decks, locator, scores), encoding="utf-8")
 
 
+def build_deck_pairs(
+    model: SetTransformerScorer,
+    pools: list[list[str]],
+    locator: ConvertedCardLocator,
+    eval_connector: EvaluationConnector,
+) -> tuple[list[list[str]], list[list[str]]]:
+    """Build a scorer deck (A) and a Forge deck (B) for every usable pool.
+
+    Which pools are usable is decided before either side builds, so the
+    i-th A-deck and the i-th B-deck always come from the same pool: a pool
+    delta compares the two decks of one pool.
+    """
+    usable = _usable_pools(pools, locator)
+    skipped = len(pools) - len(usable)
+    if skipped:
+        print(
+            f"Skipping {skipped} of {len(pools)} pools with fewer than"
+            f" {NONLAND_DECK_SIZE} embedded cards"
+        )
+
+    print(f"Building {len(usable)} scorer decks (A)...")
+    a_decks = _build_a_decks(model, usable, locator)
+
+    print(f"Building {len(usable)} Forge decks (B)...")
+    b_decks = eval_connector.build_forge_decks(usable)
+    return a_decks, b_decks
+
+
+def _usable_pools(
+    pools: list[list[str]], locator: ConvertedCardLocator,
+) -> list[list[str]]:
+    """The pools with at least ``NONLAND_DECK_SIZE`` embedded cards, in order."""
+    return [
+        pool for pool in pools
+        if len(load_pool_embeddings(pool, locator)[1]) >= NONLAND_DECK_SIZE
+    ]
+
+
 def _build_a_decks(
     model: SetTransformerScorer,
     pools: list[list[str]],
     locator: ConvertedCardLocator,
 ) -> list[list[str]]:
-    """Build one scorer deck per pool via greedy search. Returns list of 40-card decks."""
+    """Build one 40-card scorer deck per pool via greedy search.
+
+    Every pool must be usable (``_usable_pools``)."""
     a_decks = []
     for pool_names in pools:
         pool_embeddings, valid_names = load_pool_embeddings(pool_names, locator)
-        if len(valid_names) < NONLAND_DECK_SIZE:
-            continue
-
         nonland_deck = GreedyDeckBuilder(model, pool_embeddings).build(valid_names)
         a_decks.append(assemble_full_deck(nonland_deck, locator))
-
     return a_decks
 
 

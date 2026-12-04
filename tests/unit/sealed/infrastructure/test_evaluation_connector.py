@@ -105,6 +105,22 @@ class TestBuildForgeDecks:
             with pytest.raises(RuntimeError, match="DeckBuilderMain failed"):
                 connector.build_forge_decks([["CardA"]])
 
+    def test_raises_when_deck_count_differs_from_pool_count(self, stub_classpath):
+        """A deck per pool is the contract: one deck for two pools raises
+        rather than pairing a deck with another pool."""
+        connector = EvaluationConnector()
+        fake_result = MagicMock()
+        fake_result.returncode = 0
+        fake_result.stdout = "CardA|CardB\n"
+        fake_result.stderr = ""
+
+        with patch(
+            "sealed.infrastructure.evaluation_connector.run_forge_worker",
+            return_value=fake_result,
+        ):
+            with pytest.raises(RuntimeError, match="1 decks for 2 pools"):
+                connector.build_forge_decks([["CardA"], ["CardD"]])
+
     def test_stdin_is_pipe_separated_pools(self, stub_classpath):
         """build_forge_decks sends each pool as a pipe-separated line on stdin."""
         connector = EvaluationConnector()

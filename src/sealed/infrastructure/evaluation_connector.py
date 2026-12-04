@@ -50,6 +50,8 @@ class EvaluationConnector:
         Sends all pools to a single JVM invocation via stdin (one pool per
         line, pipe-separated card names) and reads back one built deck per
         line from stdout. Avoids N separate JVM startups with Forge init.
+        The i-th deck is built from the i-th pool; a deck count that differs
+        from the pool count breaks that alignment and raises.
         """
         stdin_text = "\n".join("|".join(pool) for pool in pools) + "\n"
 
@@ -69,6 +71,11 @@ class EvaluationConnector:
             line = line.strip()
             if line:
                 decks.append(line.split("|"))
+        if len(decks) != len(pools):
+            raise RuntimeError(
+                f"DeckBuilderMain returned {len(decks)} decks for"
+                f" {len(pools)} pools: decks no longer match their pools"
+            )
         return decks
 
     def outcome_file_path(self, matches_file: Path) -> Path:
