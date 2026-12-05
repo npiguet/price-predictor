@@ -23,9 +23,9 @@ from sealed.infrastructure.cli_decks import (
     _build_pick_decks_parser,
 )
 from sealed.infrastructure.cli_encode_cards import _build_encode_cards_parser
-from sealed.infrastructure.cli_evaluate_scorer import _build_evaluate_scorer_parser
 from sealed.infrastructure.cli_generate_pools import _build_generate_pools_parser, _pools_dir
 from sealed.infrastructure.cli_match_outcomes import _build_match_outcomes_parser, outcomes_dir
+from sealed.infrastructure.cli_playtest_scorer import _build_playtest_scorer_parser
 from sealed.infrastructure.cli_train_encoder import _build_train_encoder_parser
 from sealed.infrastructure.cli_train_picker import _build_train_picker_parser
 from sealed.infrastructure.cli_train_scorer import _build_train_scorer_parser
@@ -43,7 +43,7 @@ def build_parser() -> argparse.ArgumentParser:
     _build_generate_pools_parser(subparsers)
     _build_build_decks_parser(subparsers)
     _build_train_scorer_parser(subparsers)
-    _build_evaluate_scorer_parser(subparsers)
+    _build_playtest_scorer_parser(subparsers)
     _build_match_outcomes_parser(subparsers)
     _build_train_encoder_parser(subparsers)
     _build_build_vocab_parser(subparsers)
@@ -111,8 +111,8 @@ RUN_MANIFESTS: ManifestTable = {
         inputs=("pools_path", "checkpoint", "cards_path", "card_embeddings_path"),
     ),
     "train-scorer": Writes(_checkpoint_dir, inputs=(_train_scorer_inputs,)),
-    # Without --work-dir the evaluation works in a temporary directory.
-    "evaluate-scorer": Writes(
+    # Without --work-dir the playtest works in a temporary directory.
+    "playtest-scorer": Writes(
         "work_dir", inputs=("checkpoint", "cards_path", "card_embeddings_path"),
     ),
     # A collection run's directory is its --effect-records, which also holds

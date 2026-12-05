@@ -17,7 +17,7 @@ One pool per line. Each pool is the non-basic-land cards from 6 boosters.
 | Card names | pipe-separated strings | Non-basic-land card names from the pool. Variable count (~80–100 per pool). |
 
 **Producer**: `python -m sealed generate-pools`
-**Consumers**: `python -m sealed build-decks`, `evaluate_scorer._parse_pools()`
+**Consumers**: `python -m sealed build-decks`, `playtest_scorer._parse_pools()`
 
 **Example**:
 ```
@@ -101,7 +101,7 @@ In-memory index of the generated-decks file for efficient random access.
 
 ## Entities (Extended)
 
-### `EvaluateScorerConfig` — add optional `set_code`
+### `ScorerPlaytestConfig` — add optional `set_code`
 
 | Field | Type | Default | Description |
 |---|---|---|---|
@@ -140,5 +140,5 @@ Each iteration:
 2. `build-decks` → `generated-decks.txt` (scorer-guided 40-card decks)
 3. `match-outcomes --generated-decks-path` → appends to `match-outcomes.txt`
 4. `train-scorer` → new scorer checkpoint
-5. `evaluate-scorer` → win rate report
+5. `playtest-scorer` → win rate report
 6. Repeat from step 1 with the new scorer

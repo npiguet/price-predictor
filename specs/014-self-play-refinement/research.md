@@ -10,17 +10,17 @@
 | Existing Concept | Location | Decision | Notes |
 |---|---|---|---|
 | `DeckSearch` | `src/sealed/domain/deck_search.py:15` | **Reuse** | Already builds 23-card nonland decks from pools using scorer. `build-decks` will call this directly. |
-| `compute_basic_lands()` | `src/sealed/domain/manabase.py:20` | **Reuse** | Deterministic land assignment from nonland card texts. Already used in `evaluate_scorer._build_a_decks()`. |
+| `compute_basic_lands()` | `src/sealed/domain/manabase.py:20` | **Reuse** | Deterministic land assignment from nonland card texts. Already used in `playtest_scorer._build_a_decks()`. |
 | `DeckScorer` | `src/sealed/domain/deck_scorer.py:66` | **Reuse** | The scorer model. `build-decks` loads a checkpoint and feeds it to `DeckSearch`. |
 | `ScorerConfig` | `src/sealed/domain/deck_scorer.py:13` | **Reuse** | Immutable config dataclass stored in checkpoints. |
-| `ConvertedCardLocator` | `src/sealed/infrastructure/converted_card_locator.py:27` | **Reuse** | Card name → embedding/text file lookup with sanitization. Already used in evaluate_scorer. |
+| `ConvertedCardLocator` | `src/sealed/infrastructure/converted_card_locator.py:27` | **Reuse** | Card name → embedding/text file lookup with sanitization. Already used in playtest_scorer. |
 | `LoadedScorerCheckpoint` | `src/sealed/infrastructure/scorer_store.py:19` | **Reuse** | Typed checkpoint record. `ScorerStore.load_checkpoint()` returns this. |
 | `PoolConnector` | `src/sealed/infrastructure/pool_connector.py:10` | **Extend** | Needs to support omitting `--set` so Java can do random set selection. |
 | `MatchWorkerConnector` | `src/sealed/infrastructure/match_worker_connector.py:15` | **Extend** | Needs to pass `--generated-decks-path` system property to Java when in self-play mode. |
 | `MatchOutcomeSupervisor` | `src/sealed/application/match_outcomes.py:15` | **Extend** | Needs optional `generated_decks_path` parameter, forwarded to connector. |
-| `EvaluateScorerUseCase` | `src/sealed/application/evaluate_scorer.py:81` | **Extend** | `_generate_pools()` at line 137 hardcodes `"RVR"` — needs `set_code` parameter. |
-| `_build_a_decks()` | `src/sealed/application/evaluate_scorer.py:191` | **Reuse as template** | Module-level function that builds scorer decks from pools. The new `build-decks` subcommand will reuse the same pattern (load embeddings → `DeckSearch.build()` → `compute_basic_lands()`). |
-| `_parse_pools()` | `src/sealed/application/evaluate_scorer.py:182` | **Extend** | Currently parses `Card1|Card2|...` per line. Needs to handle the new `SET_CODE;Card1|Card2|...` format. |
+| `ScorerPlaytestUseCase` | `src/sealed/application/playtest_scorer.py:81` | **Extend** | `_generate_pools()` at line 137 hardcodes `"RVR"` — needs `set_code` parameter. |
+| `_build_a_decks()` | `src/sealed/application/playtest_scorer.py:191` | **Reuse as template** | Module-level function that builds scorer decks from pools. The new `build-decks` subcommand will reuse the same pattern (load embeddings → `DeckSearch.build()` → `compute_basic_lands()`). |
+| `_parse_pools()` | `src/sealed/application/playtest_scorer.py:182` | **Extend** | Currently parses `Card1|Card2|...` per line. Needs to handle the new `SET_CODE;Card1|Card2|...` format. |
 | `MatchGenerator` (Java) | `forge-connector/.../MatchGenerator.java:27` | **Extend** | Needs a new `generateSelfPlayMatch()` method that takes deck A from a generated-decks file, rolls for method 1–5, and builds deck B accordingly. |
 | `DeckBuilder` (Java) | `forge-connector/.../DeckBuilder.java:38` | **Reuse** | Methods 1–4 already exist (`buildStandard`, `buildWithSwaps(3)`, `buildWithSwaps(8)`, `buildRandom`). Method 5 is pure file lookup, not a Java deck build. |
 | `PoolGenerator` (Java) | `forge-connector/.../PoolGenerator.java:18` | **Reuse** | Generates pools for a given set code. Used by both `PoolMain` and `MatchGenerator.generatePool()`. |
@@ -47,18 +47,18 @@ No parallel concepts introduced. All new functionality extends or composes exist
   - Method 5: pick another deck from the file with the same set code (exclude deck A).
 
 #### Evaluation pipeline
-- **Python**: `cli.py:332-355` → `EvaluateScorerUseCase.execute()` → `PoolConnector`, `EvaluationConnector`
-- **Hardcoded set**: `evaluate_scorer.py:137` — `PoolConnector().generate("RVR", n_pools, pools_path)`
-- **Change needed**: Accept optional `set_code` in config. When `None`, pick a random set. Random set selection must happen in Python (not Java) because `evaluate_scorer` needs a single set for all N pools.
+- **Python**: `cli.py:332-355` → `ScorerPlaytestUseCase.execute()` → `PoolConnector`, `PlaytestConnector`
+- **Hardcoded set**: `playtest_scorer.py:137` — `PoolConnector().generate("RVR", n_pools, pools_path)`
+- **Change needed**: Accept optional `set_code` in config. When `None`, pick a random set. Random set selection must happen in Python (not Java) because `playtest_scorer` needs a single set for all N pools.
 
 #### Scorer deck building (the `_build_a_decks` pattern)
-- **Location**: `evaluate_scorer.py:191-221`
+- **Location**: `playtest_scorer.py:191-221`
 - **Pattern**: For each pool → load embeddings via `ConvertedCardLocator` → `DeckSearch(model, embeddings).build(names)` → `compute_basic_lands(nonland_texts)` → concatenate to 40-card deck.
 - **Reuse**: The new `build-decks` subcommand will extract this into `BuildDecksUseCase` with the same logic, operating on a pools file and writing a generated-decks file.
 
 #### Forge JVM helpers
 - `build_jvm_command()`, `build_forge_classpath()`, `run_forge_worker()`, `kill_process_tree()` — all in `price_predictor/infrastructure/forge_jvm.py`.
-- Used consistently by `PoolConnector`, `MatchWorkerConnector`, `EvaluationConnector`.
+- Used consistently by `PoolConnector`, `MatchWorkerConnector`, `PlaytestConnector`.
 
 ### Convention Alignment
 
@@ -67,7 +67,7 @@ No parallel concepts introduced. All new functionality extends or composes exist
 | Convention | Pattern | Source |
 |---|---|---|
 | CLI registration | `_build_X_parser(subparsers)` function, `set_defaults(func=run_X)`, arguments via `add_argument` or `add_dataclass_arg` | `cli.py:66-205` |
-| Application layer | Simple use cases: class with `execute()` method taking inline args. Complex ones: `execute(config: XConfig)` with a `@dataclass` config. | `generate_pools.py`, `evaluate_scorer.py` |
+| Application layer | Simple use cases: class with `execute()` method taking inline args. Complex ones: `execute(config: XConfig)` with a `@dataclass` config. | `generate_pools.py`, `playtest_scorer.py` |
 | Connector layer | Synchronous: `run_forge_worker()` for single-shot. Async: `build_jvm_command()` + `subprocess.Popen` for long-running workers. | `pool_connector.py`, `match_worker_connector.py` |
 | Java main classes | System properties for workers (`-Dkey=value`), CLI args for tools (`--flag value`). | `MatchWorkerMain.java`, `PoolMain.java` |
 | Test style | `unittest.mock.MagicMock` for connectors, `FakeProcess` for subprocess mocks, `tmp_path` for file I/O, class-per-behavior. | `test_generate_pools.py`, `test_match_outcomes.py` |
@@ -79,9 +79,9 @@ No parallel concepts introduced. All new functionality extends or composes exist
 
 | Sub-problem | Instance 1 | Instance 2 | Action |
 |---|---|---|---|
-| Pool parsing | `evaluate_scorer._parse_pools()` (line 182) — `Card1\|Card2\|...` per line | `match_outcomes_loader.parse_match_outcome()` (line 102) — semicolons between fields, pipes within | **Not a third instance**. The new `build-decks` will parse the new `SET_CODE;Card1\|Card2\|...` format. `_parse_pools()` must be updated to handle the set code prefix, but no new parser is needed — it's the same function, extended. |
-| Random set selection | `MatchGenerator.java:75` — Java-side, picks from `sealedLegalSets` | `PoolMain.java` — currently no random selection | Feature 014 adds random selection to `PoolMain.java`, drawing from `BoosterTemplates.sealedLegalSets()`: one set per pool by default, one set for every pool under `--one-random-set` (what evaluate-scorer asks for). Every random set is drawn in Java, from the one sealed-legal set rule. |
-| Deck building from pools | `_build_a_decks()` in `evaluate_scorer.py:191` | (none) | Feature 014 adds a second call site in `BuildDecksUseCase`. This is the first duplication — extract shared logic if a third appears. For now, the new use case can call the same helper or inline the same pattern. |
+| Pool parsing | `playtest_scorer._parse_pools()` (line 182) — `Card1\|Card2\|...` per line | `match_outcomes_loader.parse_match_outcome()` (line 102) — semicolons between fields, pipes within | **Not a third instance**. The new `build-decks` will parse the new `SET_CODE;Card1\|Card2\|...` format. `_parse_pools()` must be updated to handle the set code prefix, but no new parser is needed — it's the same function, extended. |
+| Random set selection | `MatchGenerator.java:75` — Java-side, picks from `sealedLegalSets` | `PoolMain.java` — currently no random selection | Feature 014 adds random selection to `PoolMain.java`, drawing from `BoosterTemplates.sealedLegalSets()`: one set per pool by default, one set for every pool under `--one-random-set` (what playtest-scorer asks for). Every random set is drawn in Java, from the one sealed-legal set rule. |
+| Deck building from pools | `_build_a_decks()` in `playtest_scorer.py:191` | (none) | Feature 014 adds a second call site in `BuildDecksUseCase`. This is the first duplication — extract shared logic if a third appears. For now, the new use case can call the same helper or inline the same pattern. |
 
 No third instances found. No shared abstraction extraction needed.
 
@@ -99,13 +99,13 @@ No third instances found. No shared abstraction extraction needed.
 
 ### Decision 2: Random set selection location
 
-**Decision**: For `generate-pools`, random selection happens in Java (`PoolMain`), per pool. For `evaluate-scorer`, random selection happens in Python, once per evaluation run (all pools from the same set).
+**Decision**: For `generate-pools`, random selection happens in Java (`PoolMain`), per pool. For `playtest-scorer`, random selection happens in Python, once per evaluation run (all pools from the same set).
 
-**Rationale**: `generate-pools` needs per-pool randomness across many sets (FR-001). `evaluate-scorer` needs a single set for all pools because the round-robin design requires same-set decks for fair comparison (the existing design in `2026-03-28-sealed-deck-picker.md` section "Evaluation Against External Baseline" specifies "N pools from a randomly selected set").
+**Rationale**: `generate-pools` needs per-pool randomness across many sets (FR-001). `playtest-scorer` needs a single set for all pools because the round-robin design requires same-set decks for fair comparison (the existing design in `2026-03-28-sealed-deck-picker.md` section "Evaluation Against External Baseline" specifies "N pools from a randomly selected set").
 
 **Alternatives considered**:
 - All random selection in Python: rejected — would require N separate `PoolConnector.generate()` calls (one per set), each spinning up a JVM. A single JVM selecting random sets per pool is far more efficient.
-- All random selection in Java: rejected — evaluate-scorer needs Python-side control to generate all pools from the same set.
+- All random selection in Java: rejected — playtest-scorer needs Python-side control to generate all pools from the same set.
 
 ### Decision 3: Self-play match generation architecture
 
@@ -126,9 +126,9 @@ No third instances found. No shared abstraction extraction needed.
 **Alternatives considered**:
 - Java-side deck building using scorer: rejected — would require serving the scorer as an API or embedding Python in Java. The spec explicitly designs the generated-decks file as the Python→Java bridge.
 
-### Decision 5: Sealed-legal set selection for evaluate-scorer
+### Decision 5: Sealed-legal set selection for playtest-scorer
 
-**Decision**: Add an optional `set_code` field to `EvaluateScorerConfig`. When `None`, Python calls `PoolMain` without `--set` and with `--one-random-set`: the Java worker draws one sealed-legal set from `BoosterTemplates.sealedLegalSets()` and opens every pool from it. Python reads the drawn set back from the `SET_CODE` prefix of the pool lines and logs it.
+**Decision**: Add an optional `set_code` field to `ScorerPlaytestConfig`. When `None`, Python calls `PoolMain` without `--set` and with `--one-random-set`: the Java worker draws one sealed-legal set from `BoosterTemplates.sealedLegalSets()` and opens every pool from it. Python reads the drawn set back from the `SET_CODE` prefix of the pool lines and logs it.
 
 **Rationale**: The sealed-legal set rule lives in one place, `BoosterTemplates.sealedLegalSets()`, applied to Forge's edition files. A second list in Python would drift from it, and Forge can only open a set it has a booster template for. The pools file already carries the set code, so no response channel is needed.
 

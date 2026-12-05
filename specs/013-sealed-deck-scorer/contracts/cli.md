@@ -54,7 +54,7 @@ python -m sealed train-scorer [OPTIONS]
 
 **Exit codes**: 0 = success, 2 = fatal error
 
-## evaluate-scorer (NEW)
+## playtest-scorer (NEW)
 
 Evaluate the trained scorer against Forge's deck builder using round-robin cross-group matches.
 
@@ -62,7 +62,7 @@ Generates N pools, builds one scorer deck (A) and one Forge deck (B) from each p
 N² matches where every A deck faces every B deck. Reports per-pool and aggregate win rate comparisons.
 
 ```
-python -m sealed evaluate-scorer [OPTIONS]
+python -m sealed playtest-scorer [OPTIONS]
 ```
 
 | Option | Default | Description |

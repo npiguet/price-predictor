@@ -14,10 +14,10 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/** A played validation match's row: deck A's wins, then deck B's. */
+/** A played playtest match's row: deck A's wins, then deck B's. */
 @Tag("integration")
 @ExtendWith(ForgeExtension.class)
-class ValidationMatchPlayerIntegrationTest {
+class PlaytestMatchPlayerIntegrationTest {
 
     @TempDir
     Path tmp;
@@ -39,7 +39,7 @@ class ValidationMatchPlayerIntegrationTest {
                 deck("Mountain", 17, "Raging Goblin") + ";" + deck("Island", 40, "Island")));
         Path outcomes = tmp.resolve("outcomes.txt");
 
-        new ValidationMatchPlayer(new GamePlayer(1)).processAll(matches, outcomes);
+        new PlaytestMatchPlayer(new GamePlayer(1)).processAll(matches, outcomes);
 
         assertEquals(List.of("1;0"), Files.readAllLines(outcomes));
     }

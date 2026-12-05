@@ -7,29 +7,29 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-/** The validation worker's two line formats: {@link ValidationMatch} in, {@link ValidationOutcome} out. */
-class ValidationLineTest {
+/** The playtest worker's two line formats: {@link PlaytestMatch} in, {@link PlaytestOutcome} out. */
+class PlaytestLineTest {
 
     @Test
     void aMatchLineIsDeckAThenDeckB() {
-        assertEquals(new ValidationMatch(List.of("Shock", "Mountain"), List.of("Opt")),
-                ValidationMatch.parse("Shock|Mountain;Opt"));
+        assertEquals(new PlaytestMatch(List.of("Shock", "Mountain"), List.of("Opt")),
+                PlaytestMatch.parse("Shock|Mountain;Opt"));
     }
 
     @Test
     void aMatchLineWithNoDeckBIsRefused() {
         assertThrows(IllegalArgumentException.class,
-                () -> ValidationMatch.parse("Lightning Bolt|Mountain"));
+                () -> PlaytestMatch.parse("Lightning Bolt|Mountain"));
     }
 
     @Test
     void anOutcomeIsTheWinCountsSemicolonSeparated() {
-        assertEquals("4;3", new ValidationOutcome(4, 3).toLine());
+        assertEquals("4;3", new PlaytestOutcome(4, 3).toLine());
     }
 
     @Test
     void theFillerCountsNoGames() {
-        assertEquals("0;0", ValidationOutcome.NONE.toLine());
+        assertEquals("0;0", PlaytestOutcome.NONE.toLine());
     }
 
     @Test
@@ -39,11 +39,11 @@ class ValidationLineTest {
                 new GamePlayer.GameOutcome(Side.A, Side.B, List.of(), List.of()),
                 new GamePlayer.GameOutcome(Side.B, Side.A, List.of(), List.of())), 12, false);
 
-        assertEquals(new ValidationOutcome(1, 2), ValidationOutcome.of(played));
+        assertEquals(new PlaytestOutcome(1, 2), PlaytestOutcome.of(played));
     }
 
     @Test
     void aNegativeWinCountIsRefused() {
-        assertThrows(IllegalArgumentException.class, () -> new ValidationOutcome(-1, 0));
+        assertThrows(IllegalArgumentException.class, () -> new PlaytestOutcome(-1, 0));
     }
 }

@@ -1,4 +1,6 @@
-"""Evaluation use case: round-robin cross-group deck comparison vs Forge baseline."""
+"""Scorer playtest use case: from each fresh sealed pool, deck search with the
+scorer builds one deck and forge-best another, and every scorer deck plays
+every forge-best deck."""
 
 from __future__ import annotations
 
@@ -17,20 +19,20 @@ from sealed.application.deck_assembly import (
 )
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch
-from sealed.domain.round_robin_results import RoundRobinResults, aggregate_results
+from sealed.domain.playtest_results import PlaytestResults, aggregate_results
 from sealed.domain.round_robin_scheduling import row_major_pairings, split_evenly
 from sealed.infrastructure.converted_card_locator import (
     BASIC_LAND_NAMES,
     ConvertedCardLocator,
 )
-from sealed.infrastructure.evaluation_connector import EvaluationConnector
+from sealed.infrastructure.playtest_connector import PlaytestConnector
 from sealed.infrastructure.pool_connector import PoolConnector
 from sealed.infrastructure.pool_file_reader import parse_pools
 from sealed.infrastructure.scorer_store import ScorerStore
 
 
 @dataclass
-class EvaluateScorerConfig:
+class ScorerPlaytestConfig:
     checkpoint: Path
     cards_path: Path
     pools: int = 12
@@ -89,18 +91,18 @@ def _load_nonland_embeddings(
     return embeds
 
 
-class EvaluateScorerUseCase:
-    """Round-robin evaluation pipeline: build N A-decks and N B-decks, play N² matches."""
+class ScorerPlaytestUseCase:
+    """Scorer playtest: build N scorer decks (A) and N forge-best decks (B), play N² matches."""
 
-    def execute(self, config: EvaluateScorerConfig) -> RoundRobinResults:
+    def execute(self, config: ScorerPlaytestConfig) -> PlaytestResults:
         work_dir = self._prepare_work_dir(config.work_dir)
-        eval_connector = EvaluationConnector()
+        playtest_connector = PlaytestConnector()
 
         if config.resume:
             worker_files = _discover_worker_files(work_dir)
             if not worker_files:
                 raise RuntimeError(
-                    f"--resume: no validation-matches-*.txt files in {work_dir}"
+                    f"--resume: no playtest-matches-*.txt files in {work_dir}"
                 )
             n = _infer_n_pools(worker_files)
             print(
@@ -116,7 +118,7 @@ class EvaluateScorerUseCase:
             pools = self._generate_pools(config.pools, work_dir, config.set_code)
 
             a_decks, b_decks = build_deck_pairs(
-                model, pools, locator, eval_connector,
+                model, pools, locator, playtest_connector,
             )
 
             self._dump_decks(work_dir, model, a_decks, b_decks, locator)
@@ -128,7 +130,7 @@ class EvaluateScorerUseCase:
             )
 
         print(f"Launching {len(worker_files)} workers (best-of-{config.best_of})...")
-        outcome_files = eval_connector.launch_workers(
+        outcome_files = playtest_connector.launch_workers(
             worker_files, best_of=config.best_of,
         )
 
@@ -146,7 +148,7 @@ class EvaluateScorerUseCase:
         if work_dir:
             path = Path(work_dir)
         else:
-            path = Path(tempfile.mkdtemp(prefix="eval_"))
+            path = Path(tempfile.mkdtemp(prefix="playtest_"))
         path.mkdir(parents=True, exist_ok=True)
         return path
 
@@ -231,7 +233,7 @@ def build_deck_pairs(
     model: DeckScorer,
     pools: list[list[str]],
     locator: ConvertedCardLocator,
-    eval_connector: EvaluationConnector,
+    playtest_connector: PlaytestConnector,
 ) -> tuple[list[list[str]], list[list[str]]]:
     """Build a scorer deck (A) and a forge-best deck (B) for every usable pool.
 
@@ -251,7 +253,7 @@ def build_deck_pairs(
     a_decks = _build_a_decks(model, usable, locator)
 
     print(f"Building {len(usable)} forge-best decks (B)...")
-    b_decks = eval_connector.build_forge_best_decks(usable)
+    b_decks = playtest_connector.build_forge_best_decks(usable)
     return a_decks, b_decks
 
 
@@ -294,17 +296,17 @@ def write_round_robin_matches(
     ]
     worker_files: list[Path] = []
     for i, chunk in enumerate(split_evenly(lines, n_workers)):
-        worker_file = work_dir / f"validation-matches-{i}.txt"
+        worker_file = work_dir / f"playtest-matches-{i}.txt"
         worker_file.write_text("\n".join(chunk) + "\n", encoding="utf-8")
         worker_files.append(worker_file)
     return worker_files
 
 
-_WORKER_FILE_RE = re.compile(r"^validation-matches-(\d+)\.txt$")
+_WORKER_FILE_RE = re.compile(r"^playtest-matches-(\d+)\.txt$")
 
 
 def _discover_worker_files(work_dir: Path) -> list[Path]:
-    """Return `validation-matches-*.txt` shards in numeric order."""
+    """Return `playtest-matches-*.txt` shards in numeric order."""
     matched: list[tuple[int, Path]] = []
     for path in work_dir.iterdir():
         m = _WORKER_FILE_RE.match(path.name)
@@ -315,7 +317,7 @@ def _discover_worker_files(work_dir: Path) -> list[Path]:
 
 
 def _infer_n_pools(worker_files: list[Path]) -> int:
-    """Infer the round-robin side N from the total match-line count (N² rows)."""
+    """Infer the pool count N from the total match-line count (N² rows)."""
     total = 0
     for f in worker_files:
         with f.open("r", encoding="utf-8") as fh:
@@ -324,6 +326,6 @@ def _infer_n_pools(worker_files: list[Path]) -> int:
     if n * n != total:
         raise RuntimeError(
             f"--resume: match files total {total} rows, which is not a perfect"
-            f" square (cannot infer round-robin N)"
+            f" square (cannot infer the pool count)"
         )
     return n

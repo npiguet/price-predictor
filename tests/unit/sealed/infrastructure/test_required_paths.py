@@ -26,7 +26,7 @@ _PICK = [
     "pick-decks", "--pools-path", "pools.txt", "--picker-checkpoint", "p.pt",
     "--cards-path", "cards", "--label", "x", "--output", "decks.txt",
 ]
-_EVALUATE = ["evaluate-scorer", "--checkpoint", "s.pt", "--cards-path", "cards"]
+_PLAYTEST = ["playtest-scorer", "--checkpoint", "s.pt", "--cards-path", "cards"]
 _SCORER = [
     "train-scorer", "--outcomes-path", "o.txt", "--cards-path", "cards",
     "--checkpoint-dir", "run",
@@ -38,7 +38,7 @@ _PICKER = [
 _MATCHES = ["match-outcomes", "--outcomes-dir", "out"]
 
 _ALL = [_ANALYZE, _BUILD_VOCAB, _TRAIN_ENCODER, _ENCODE, _POOLS, _BUILD_DECKS, _PICK,
-        _EVALUATE, _SCORER, _PICKER, _MATCHES]
+        _PLAYTEST, _SCORER, _PICKER, _MATCHES]
 
 #: (command line, flags the parser itself refuses without)
 _PARSE_REQUIRED = [
@@ -49,7 +49,7 @@ _PARSE_REQUIRED = [
     (_POOLS, ["--pools-path"]),
     (_BUILD_DECKS, ["--checkpoint", "--cards-path", "--output"]),
     (_PICK, ["--picker-checkpoint", "--cards-path", "--output"]),
-    (_EVALUATE, ["--cards-path"]),
+    (_PLAYTEST, ["--cards-path"]),
 ]
 #: (command line, flags a fresh run is refused without, at run time, exit 2)
 _RUN_REQUIRED = [

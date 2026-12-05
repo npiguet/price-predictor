@@ -14,7 +14,7 @@ import java.util.List;
  * same drafted cards can be compared under two builders. Either way the row records
  * the deck <em>as played</em>, never the pool.
  *
- * <p>Unlike {@link ValidationMatchPlayer} nothing here is positionally aligned
+ * <p>Unlike {@link PlaytestMatchPlayer} nothing here is positionally aligned
  * with an input file, so a pairing that throws simply writes no row — there is
  * no filler outcome to keep line counts in step, and a fabricated row would
  * corrupt the tally.

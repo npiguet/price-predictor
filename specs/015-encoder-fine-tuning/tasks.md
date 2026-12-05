@@ -162,13 +162,13 @@ Single Python project with hexagonal layout under `src/`:
 
 ## Phase 5: User Story 3 — Verify Phase B against Phase A on the deployment metric (Priority: P2)
 
-**Goal**: Use the existing `evaluate-scorer` to compare Phase A and Phase B checkpoints head-to-head on the same pool set; reverting to Phase A if Phase B regresses requires no code changes (SC-003).
+**Goal**: Use the existing `playtest-scorer` to compare Phase A and Phase B checkpoints head-to-head on the same pool set; reverting to Phase A if Phase B regresses requires no code changes (SC-003).
 
-**Independent Test**: Given two checkpoints (`best_phaseA.pt`, `best_phaseB.pt`) and refreshed stored card embeddings for each, `evaluate-scorer --checkpoint <ckpt> --set <SET>` runs against each and reports win rate, match counts, and per-checkpoint statistics in a directly comparable form.
+**Independent Test**: Given two checkpoints (`best_phaseA.pt`, `best_phaseB.pt`) and refreshed stored card embeddings for each, `playtest-scorer --checkpoint <ckpt> --set <SET>` runs against each and reports win rate, match counts, and per-checkpoint statistics in a directly comparable form.
 
 ### Implementation for User Story 3
 
-- [X] T040 [US3] **Pre-verify** that `evaluate-scorer` tolerates Phase B checkpoints before walking the quickstart Step 3 path. (a) Read `evaluate-scorer`'s checkpoint-loading code (`src/sealed/application/evaluate_scorer.py` and the `ScorerStore.load_checkpoint` callsite) and confirm it (i) ignores unknown checkpoint keys (`encoder_state_dict`, `encoder_config`, `train_config`) and (ii) does not crash when those keys are present — the `LoadedScorerCheckpoint` extension in T003 leaves them optional, but `evaluate-scorer` may unpack the payload in a way that breaks. Add a minimal test to `tests/unit/sealed/application/test_evaluate_scorer.py` (or the closest existing file) that hands a Phase B payload to the loader. (b) Then walk the quickstart §Step 3 path: run `python -m sealed evaluate-scorer --checkpoint <phaseB>.pt --set <SET>` against a tiny fixture or a 1-pool smoke run and confirm it reports win-rate / match-count statistics in a directly comparable form to a Phase A run on the same pool set. If pre-verification reveals `evaluate-scorer` actually needs a code change, raise that as a CRITICAL finding and re-plan before declaring US3 complete.
+- [X] T040 [US3] **Pre-verify** that `playtest-scorer` tolerates Phase B checkpoints before walking the quickstart Step 3 path. (a) Read `playtest-scorer`'s checkpoint-loading code (`src/sealed/application/playtest_scorer.py` and the `ScorerStore.load_checkpoint` callsite) and confirm it (i) ignores unknown checkpoint keys (`encoder_state_dict`, `encoder_config`, `train_config`) and (ii) does not crash when those keys are present — the `LoadedScorerCheckpoint` extension in T003 leaves them optional, but `playtest-scorer` may unpack the payload in a way that breaks. Add a minimal test to `tests/unit/sealed/application/test_playtest_scorer.py` (or the closest existing file) that hands a Phase B payload to the loader. (b) Then walk the quickstart §Step 3 path: run `python -m sealed playtest-scorer --checkpoint <phaseB>.pt --set <SET>` against a tiny fixture or a 1-pool smoke run and confirm it reports win-rate / match-count statistics in a directly comparable form to a Phase A run on the same pool set. If pre-verification reveals `playtest-scorer` actually needs a code change, raise that as a CRITICAL finding and re-plan before declaring US3 complete.
 
 **Checkpoint**: All P1 stories plus the deployment-metric comparison are independently verified. Phase B can be promoted or reverted with cache-only changes (SC-003).
 
@@ -204,7 +204,7 @@ US4 has no incremental implementation beyond US1's drift metric (T029) and Phase
 
 - [X] T045 Update CLAUDE.md (project root) so the `train-scorer` and `encode-cards` subcommand descriptions match the post-feature behavior: mention `--scorer-checkpoint`, `--encoder-checkpoint`, `--patience` on `train-scorer`; the `--encoder-path` → `--encoder-checkpoint` rename and `--scorer-checkpoint` on `encode-cards`; and the Phase A vs Phase B distinction. (Plan §Constitution Check VI.)
 
-- [ ] T046 Run the quickstart end-to-end against real data per `specs/015-encoder-fine-tuning/quickstart.md` (Phase A → Phase B → `encode-cards --scorer-checkpoint --clean` → `evaluate-scorer`). Confirm SC-001 (no manual intervention between steps), SC-004 (every `.npz` refreshed), and SC-005 (drift observable each epoch). No code changes expected.
+- [ ] T046 Run the quickstart end-to-end against real data per `specs/015-encoder-fine-tuning/quickstart.md` (Phase A → Phase B → `encode-cards --scorer-checkpoint --clean` → `playtest-scorer`). Confirm SC-001 (no manual intervention between steps), SC-004 (every `.npz` refreshed), and SC-005 (drift observable each epoch). No code changes expected.
 
 ---
 

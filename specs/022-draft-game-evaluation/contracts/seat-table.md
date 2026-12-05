@@ -23,10 +23,10 @@ java -Dseats.file=<seat table> -Doutput.file=<output path> -Drun.id=<uuid>
 ```
 
 Built with `build_jvm_command` and `build_forge_classpath`, as every other worker is.
-`-Xmx1200m` matches `EvaluationConnector._build_worker_command`.
+`-Xmx1200m` matches `PlaytestConnector._build_worker_command`.
 
 Missing `seats.file`, `output.file` or `run.id`: message to stderr, exit 2. Absent or
-unparseable `best.of`: warn and use 3, as `ValidationWorkerMain` does. Absent
+unparseable `best.of`: warn and use 3, as `PlaytestWorkerMain` does. Absent
 `include.mirrors`: false.
 
 There is no native-fraction property. Diversion is decided in Python when the table is

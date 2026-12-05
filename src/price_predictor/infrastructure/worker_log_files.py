@@ -17,7 +17,7 @@ class WorkerLogFiles:
     operator, because a Forge upgrade that silently breaks an emitter would
     otherwise look identical to a mechanic sealed play never uses.
     ``MatchWorkerConnector.start`` already threads a ``log_file`` through to
-    ``subprocess.Popen`` (mirroring ``evaluation_connector.py``'s own
+    ``subprocess.Popen`` (mirroring ``playtest_connector.py``'s own
     ``_spawn``); this class is what supplies one, since neither supervisor's
     ``spawn_worker`` callback otherwise carries state across
     :class:`ForgeWorkerPool`'s restarts -- it is called fresh, with only a
@@ -30,9 +30,9 @@ class WorkerLogFiles:
     of them has to survive to the end of the run, so the file is opened once
     and reused across every restart of that slot rather than reopened per
     JVM -- the same "open once, reuse across restarts" shape
-    ``evaluation_connector.py`` uses for its own per-split worker logs.
+    ``playtest_connector.py`` uses for its own per-split worker logs.
 
-    Reuse is still bounded, because unlike a fixed number of validation
+    Reuse is still bounded, because unlike a fixed number of playtest
     splits, a collection run has no natural end: reused forever would let
     ordinary per-match chatter (a "N matches generated" line every ten
     matches, a full stack trace on each non-fatal match error) grow without

@@ -411,7 +411,7 @@ def _scored_results(
 ) -> list[tuple[list[str], float | None]]:
     """One batched scorer forward over the ``built`` decks; every other pool of
     the pod is a failed build."""
-    from sealed.application.evaluate_scorer import score_decks
+    from sealed.application.playtest_scorer import score_decks
 
     results: list[tuple[list[str], float | None]] = [([], None) for _ in range(n_pools)]
     if built:

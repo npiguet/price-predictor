@@ -100,7 +100,7 @@ No third instances found. No shared abstraction extraction needed.
 **Rationale**: The existing `ScorerConfig` only holds architecture (`d_model`, `n_layers`, `n_heads`, `n_seeds`, `d_ff`, `mlp_hidden`, `dropout`); making it carry optimizer/data/schedule flags would mix domain (model shape) and infra concerns (training schedule) into one dataclass and force every scorer constructor to take training-only fields. A separate `train_config` dict is a cleaner split: domain dataclass stays minimal; infrastructure persists the full training context.
 
 **Alternatives considered**:
-- Widen `ScorerConfig`: rejected — pollutes the domain entity that downstream code (build-decks, evaluate-scorer, deck_scorer itself) depends on.
+- Widen `ScorerConfig`: rejected — pollutes the domain entity that downstream code (build-decks, playtest-scorer, deck_scorer itself) depends on.
 - Reconstruct flags from the optimizer state: rejected — only learning rates survive; architecture/schedule flags don't.
 
 ### Decision 2 — Encoder weight loading on a fresh Phase B run

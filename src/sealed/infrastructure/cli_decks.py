@@ -185,7 +185,7 @@ def _add_build_decks_run_flags(build_parser: argparse.ArgumentParser) -> None:
         action="store_true",
         help=(
             "After building, also print each deck to stdout in the human-"
-            "readable format used by evaluate-scorer (=== Deck N  score=... === "
+            "readable format used by playtest-scorer (=== Deck N  score=... === "
             "header + one card per line with mana cost)."
         ),
     )

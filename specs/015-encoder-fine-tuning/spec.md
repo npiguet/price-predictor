@@ -77,7 +77,7 @@ graph).
 
 After Phase B finishes, the user re-runs `encode-cards` so that every
 `.npz` file under `output/cardsfolder/` reflects the fine-tuned encoder
-weights. Downstream tools (`build-decks`, `evaluate-scorer`,
+weights. Downstream tools (`build-decks`, `playtest-scorer`,
 `match-outcomes`) consume `.npz` files directly and never invoke the
 encoder, so the embeddings on disk must be refreshed for the fine-tuning to
 have any downstream effect.
@@ -110,7 +110,7 @@ appeared in the match-outcomes corpus.
 
 ### User Story 3 - Verify Phase B against Phase A on the deployment metric (Priority: P2)
 
-The user runs `evaluate-scorer` twice — once with the Phase A `best_*.pt` and
+The user runs `playtest-scorer` twice — once with the Phase A `best_*.pt` and
 once with the Phase B `best_*.pt` (with refreshed `.npz` files) — and compares
 match-win rate against `forge-best`. Scorer accuracy alone is not
 authoritative because experiments under `experiments/2026-04-26-gen2-initial-training.md`
@@ -130,7 +130,7 @@ comparison.
 **Acceptance Scenarios**:
 
 1. **Given** Phase A and Phase B checkpoints both exist, **When** the user
-   runs `evaluate-scorer --set <SET>` against each and the embeddings cache
+   runs `playtest-scorer --set <SET>` against each and the embeddings cache
    matches the active checkpoint, **Then** the results identify the
    higher-win-rate checkpoint.
 2. **Given** Phase B regresses on win rate compared with Phase A, **When**
@@ -387,7 +387,7 @@ it. Without this signal, the user only finds out after eval-scorer.
 - **the stored card embeddings**: One file per card under `output/cardsfolder/`,
   each holding a `float32` array of shape `(2 * d_model,)` under key
   `"embedding"`. Refreshed by `encode-cards` after Phase B; consumed by
-  `build-decks`, `evaluate-scorer`, and `match-outcomes`.
+  `build-decks`, `playtest-scorer`, and `match-outcomes`.
 
 ## Success Criteria *(mandatory)*
 
@@ -395,10 +395,10 @@ it. Without this signal, the user only finds out after eval-scorer.
 
 - **SC-001**: A Phase B run starting from a Phase A checkpoint completes
   end-to-end (training → checkpoint → `encode-cards` refresh →
-  `evaluate-scorer`) using only documented CLI flags, with no manual
+  `playtest-scorer`) using only documented CLI flags, with no manual
   intervention between steps.
 - **SC-002**: Phase B match-win rate against `forge-best`, measured on a
-  held-out set of pools via `evaluate-scorer`, can be compared head-to-head
+  held-out set of pools via `playtest-scorer`, can be compared head-to-head
   against the Phase A baseline using the same pool set, and the comparison
   decides whether to keep the Phase B checkpoint.
 - **SC-003**: When Phase B regresses on the deployment metric, reverting to
@@ -406,7 +406,7 @@ it. Without this signal, the user only finds out after eval-scorer.
   with no required code changes.
 - **SC-004**: After Phase B finishes and `encode-cards` runs, every card in
   `output/cardsfolder/` has a refreshed `.npz` file and downstream tools
-  (`build-decks`, `evaluate-scorer`, `match-outcomes`) operate without
+  (`build-decks`, `playtest-scorer`, `match-outcomes`) operate without
   modification on the new cache.
 - **SC-005**: Encoder drift on the reference batch is observable at every
   validation interval during Phase B, allowing a runaway run to be

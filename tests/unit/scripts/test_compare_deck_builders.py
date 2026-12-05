@@ -55,7 +55,7 @@ def faked(monkeypatch):
     monkeypatch.setattr(cdb, "PickerStore", _FakePickerStore)
     monkeypatch.setattr(cdb, "BuildDecksUseCase", _FakeBuilderUseCase)
     monkeypatch.setattr(cdb, "PickDecksUseCase", _FakePickerUseCase)
-    monkeypatch.setattr(cdb, "EvaluationConnector", _FakeForge)
+    monkeypatch.setattr(cdb, "PlaytestConnector", _FakeForge)
     monkeypatch.setattr(cdb, "load_pool_embeddings", _embeddings)
     monkeypatch.setattr(cdb, "score_decks", lambda scorer, decks, locator: [0.5] * len(decks))
     monkeypatch.setattr(

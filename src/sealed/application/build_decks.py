@@ -12,7 +12,7 @@ from sealed.application.deck_assembly import (
     assemble_full_deck,
     load_pool_embeddings,
 )
-from sealed.application.evaluate_scorer import format_decks_for_display, score_decks
+from sealed.application.playtest_scorer import format_decks_for_display, score_decks
 from sealed.domain.deck import Deck
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch
@@ -124,7 +124,7 @@ class BuildDecksUseCase:
     """Build one scorer-guided 40-card deck per pool and write the result file.
 
     Mirrors the build pattern in
-    ``sealed.application.evaluate_scorer._build_a_decks``: each pool's
+    ``sealed.application.playtest_scorer._build_a_decks``: each pool's
     embeddable card subset is fed to ``DeckSearch``; basic lands are
     added by ``compute_basic_lands`` over the chosen nonland texts. Pools
     with fewer than 23 embeddable cards are skipped.

@@ -5,7 +5,7 @@
 
 ## Summary
 
-Add a self-play refinement loop to the sealed deck scorer pipeline. The loop generates pools from random sets, builds scorer-guided decks, runs self-play matches (scorer decks vs various opponents), and appends outcomes to the existing training file for retraining. Four CLI changes: `generate-pools` gains random set selection, a new `build-decks` subcommand builds scorer decks from pools, `match-outcomes` gains a `--generated-decks-path` flag for self-play mode, and `evaluate-scorer` defaults to random set selection. Implementation touches both Python (CLI, application, infrastructure layers) and Java (PoolMain, MatchWorkerMain, new SelfPlayMatchGenerator).
+Add a self-play refinement loop to the sealed deck scorer pipeline. The loop generates pools from random sets, builds scorer-guided decks, runs self-play matches (scorer decks vs various opponents), and appends outcomes to the existing training file for retraining. Four CLI changes: `generate-pools` gains random set selection, a new `build-decks` subcommand builds scorer decks from pools, `match-outcomes` gains a `--generated-decks-path` flag for self-play mode, and `playtest-scorer` defaults to random set selection. Implementation touches both Python (CLI, application, infrastructure layers) and Java (PoolMain, MatchWorkerMain, new SelfPlayMatchGenerator).
 
 ## Technical Context
 
@@ -26,7 +26,7 @@ Add a self-play refinement loop to the sealed deck scorer pipeline. The loop gen
 | Principle | Status | Notes |
 |---|---|---|
 | I. Fast Automated Tests | **PASS** | Unit tests for all new Python code (BuildDecksUseCase, pool format parsing, CLI wiring, random set selection). Java tests for SelfPlayMatchGenerator and GeneratedDecksIndex. Integration tests marked separately. |
-| II. Simplicity First | **PASS** | No new abstractions — extends existing classes (PoolConnector, MatchWorkerConnector, MatchOutcomeSupervisor, EvaluateScorerConfig). `build-decks` reuses the `_build_a_decks` pattern from evaluate_scorer. Method 5 is a simple file lookup. |
+| II. Simplicity First | **PASS** | No new abstractions — extends existing classes (PoolConnector, MatchWorkerConnector, MatchOutcomeSupervisor, ScorerPlaytestConfig). `build-decks` reuses the `_build_a_decks` pattern from playtest_scorer. Method 5 is a simple file lookup. |
 | III. Data Integrity | **PASS** | Pool format includes set code for traceability. Generated-decks file preserves set provenance. Match outcomes use the same validated format as Phase 0. |
 | IV. Domain-Driven Design | **PASS** | New code follows hexagonal layering: `BuildDecksUseCase` (application) uses `DeckSearch` + `compute_basic_lands` (domain) via `ConvertedCardLocator` + `ScorerStore` (infrastructure). Java self-play logic in `SelfPlayMatchGenerator` (parallel to `MatchGenerator`). |
 | V. MTG Forge Interoperability | **PASS** | Python↔Java bridge is the generated-decks file (flat text). No new runtime coupling. Java workers read the file at startup. |
@@ -43,7 +43,7 @@ Full survey in [research.md#codebase-survey](research.md#codebase-survey).
 
 **Convention alignment**: Mirrors existing `sealed` package conventions for CLI registration, application-layer signatures, connector patterns, Java main classes, and test style. No deviations.
 
-**Third-instance check**: No sub-problem already solved twice. Pool parsing extended (not duplicated). Random set selection appears in Java (`MatchGenerator`) and will appear in Python (`evaluate_scorer`) — different purposes, not warranting extraction.
+**Third-instance check**: No sub-problem already solved twice. Pool parsing extended (not duplicated). Random set selection appears in Java (`MatchGenerator`) and will appear in Python (`playtest_scorer`) — different purposes, not warranting extraction.
 
 **Follow-up tasks from survey**: None. No renames or extractions needed.
 
@@ -66,7 +66,7 @@ specs/014-self-play-refinement/
 src/sealed/
 ├── application/
 │   ├── build_decks.py           # NEW: BuildDecksUseCase + BuildDecksConfig
-│   ├── evaluate_scorer.py       # MODIFIED: add set_code to config, random set selection
+│   ├── playtest_scorer.py       # MODIFIED: add set_code to config, random set selection
 │   ├── generate_pools.py        # MODIFIED: support set_code=None
 │   └── match_outcomes.py        # MODIFIED: add generated_decks_path parameter
 ├── domain/
@@ -74,7 +74,7 @@ src/sealed/
 │   ├── manabase.py              # UNCHANGED (reused)
 │   └── deck_scorer.py          # UNCHANGED (reused)
 └── infrastructure/
-    ├── cli.py                   # MODIFIED: add build-decks parser, update generate-pools/evaluate-scorer/match-outcomes
+    ├── cli.py                   # MODIFIED: add build-decks parser, update generate-pools/playtest-scorer/match-outcomes
     ├── match_worker_connector.py # MODIFIED: add generated_decks_path parameter
     ├── pool_connector.py        # MODIFIED: support set_code=None, one_random_set
     └── converted_card_locator.py # UNCHANGED (reused)
@@ -93,7 +93,7 @@ tests/unit/sealed/
 ├── application/
 │   ├── test_build_decks.py      # NEW
 │   ├── test_generate_pools.py   # MODIFIED: add tests for set_code=None
-│   ├── test_evaluate_scorer.py  # MODIFIED: add tests for the worker-drawn set
+│   ├── test_playtest_scorer.py  # MODIFIED: add tests for the worker-drawn set
 │   └── test_match_outcomes.py   # MODIFIED: add tests for generated_decks_path
 ├── infrastructure/
 │   ├── test_pool_connector.py   # MODIFIED

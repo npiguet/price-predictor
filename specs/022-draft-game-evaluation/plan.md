@@ -12,8 +12,8 @@ format so `scripts/analyze_winrates.py` reports per-agent win rates over them un
 The technical approach is almost entirely reuse. `GamePlayer` already returns per-game
 winner, play-first and duration; `MatchResult` already models a match-outcome row;
 `MatchResultWriter` already appends those rows safely from concurrent JVMs. The only Java
-addition is a worker main that joins them — `ValidationMatchPlayer` discards all of it into
-`winsA;winsB` and cannot be changed without breaking `evaluate-scorer`. On the Python side
+addition is a worker main that joins them — `PlaytestMatchPlayer` discards all of it into
+`winsA;winsB` and cannot be changed without breaking `playtest-scorer`. On the Python side
 the work is the corpus projection, a worker supervisor, and a CLI subcommand.
 
 Python's whole contribution to a running match is one file. It projects the corpus once into
@@ -70,12 +70,12 @@ Recorded in [research.md § Codebase Survey](research.md#codebase-survey).
 
 - **Overlapping vocabulary**: 4 concepts reused (`MatchResult`, `GamePlayer.PlayedMatch`,
   the draft record reader, the method-tag convention), 1 explicitly not reused
-  (`RoundRobinResults`), 0 parallel concepts introduced, 0 renames proposed.
+  (`PlaytestResults`), 0 parallel concepts introduced, 0 renames proposed.
 - **Adjacent prior art**: 5 reused unchanged, 1 mirrored for shape, 2 rejected with reasons
-  recorded (`ValidationMatchPlayer`, `EvaluationConnector`).
+  recorded (`PlaytestMatchPlayer`, `PlaytestConnector`).
 - **Convention alignment**: mirrors the sealed match-generation path; 0 deviations.
 - **Third-instance check**: FAILED as written, resolved by extraction. Supervising Forge
-  workers exists twice (`match_outcomes.py`, `evaluation_connector.py`); this would be the
+  workers exists twice (`match_outcomes.py`, `playtest_connector.py`); this would be the
   third. `ForgeWorkerPool` is extracted into
   `src/price_predictor/infrastructure/forge_jvm.py` and shared with `match-outcomes`.
 
@@ -83,7 +83,7 @@ Follow-up tasks this survey surfaced, to appear in `tasks.md`:
 
 1. Extract `ForgeWorkerPool` and migrate `MatchOutcomeSupervisor` onto it, with the sealed
    command's behaviour unchanged.
-2. Record in `research.md` — done — that `EvaluationConnector` stays a separate
+2. Record in `research.md` — done — that `PlaytestConnector` stays a separate
    implementation, so a future reader does not mistake it for an oversight.
 3. Correct the `_kill_oldest_worker` docstring in `src/sealed/application/match_outcomes.py`,
    which attributes recycling to JVM slowdown rather than to workers hanging in
@@ -165,7 +165,7 @@ forge-connector/src/test/java/com/pricepredictor/connector/
 Sampling is pure domain logic, the supervisor is an application use case, and the JVM
 bridge is infrastructure — the same split `generate_draft_data.py` and
 `draft_worker_connector.py` already use. The Java side follows the
-`ValidationWorkerMain`/`ValidationMatchPlayer` split so the logic is unit-testable without
+`PlaytestWorkerMain`/`PlaytestMatchPlayer` split so the logic is unit-testable without
 booting Forge.
 
 ## Complexity Tracking
@@ -173,4 +173,4 @@ booting Forge.
 | Violation | Why Needed | Simpler Alternative Rejected Because |
 |---|---|---|
 | New abstraction `ForgeWorkerPool`, touching a working sealed command | Principle VII's third-instance rule: worker supervision already exists twice, and this feature is the third | Copying the supervisor a third time was the simpler local change, but leaves three copies of the recycle/restart/status logic that the spec requires to stay identical |
-| A second Forge worker main alongside `ValidationWorkerMain` | Its output format is consumed positionally by `evaluate-scorer` via `aggregate_results` | Extending the existing worker behind a mode flag would put two output contracts in one class and risk a working evaluation path |
+| A second Forge worker main alongside `PlaytestWorkerMain` | Its output format is consumed positionally by `playtest-scorer` via `aggregate_results` | Extending the existing worker behind a mode flag would put two output contracts in one class and risk a working evaluation path |

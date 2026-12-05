@@ -6,8 +6,8 @@ The fat JAR is built with `mvn install -DskipTests` → `target/forge-connector-
 - `ConvertMain` — `python -m price_predictor convert`
 - `PoolMain` — `python -m sealed generate-pools`
 - `MatchWorkerMain` — one per worker in `python -m sealed match-outcomes`
-- `ValidationWorkerMain` — `python -m sealed evaluate-scorer`
-- `DeckBuilderMain` — used during scorer evaluation to build decks from pools
+- `PlaytestWorkerMain` — `python -m sealed playtest-scorer`
+- `DeckBuilderMain` — builds forge-best decks from pools, for `python -m sealed playtest-scorer` and `scripts/compare_deck_builders.py`
 - `DraftWorkerMain` — one per worker in `python -m draft generate-draft-data` (drives Forge's `BoosterDraft`/`LimitedPlayerAI` for all pod seats, streams one transcript per draft)
 - `DraftGameWorkerMain` — one per worker in `python -m draft play-draft-games` (loads a seat table, draws its own same-pod pairings, plays best-of-N matches, appends match-outcome rows)
 

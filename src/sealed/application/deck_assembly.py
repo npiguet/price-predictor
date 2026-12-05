@@ -1,6 +1,6 @@
 """Shared deck-assembly helpers for the scorer/picker build pipelines.
 
-``build-decks``, ``pick-decks``, and ``evaluate-scorer`` all turn a sealed pool
+``build-decks``, ``pick-decks``, and ``playtest-scorer`` all turn a sealed pool
 into one 40-card deck the same way: load the pool's card embeddings, run a
 nonland selector (deck search or picker walk), then complete the chosen
 nonlands to 40 cards with the heuristic basic-land manabase. Only the selector

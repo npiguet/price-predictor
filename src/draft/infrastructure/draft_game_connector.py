@@ -20,7 +20,7 @@ from price_predictor.infrastructure.forge_classpath import build_forge_classpath
 from price_predictor.infrastructure.jvm_processes import JvmOptions, build_jvm_command
 
 MAIN_CLASS = "com.pricepredictor.connector.DraftGameWorkerMain"
-WORKER_XMX = "1200m"  # matches the sealed evaluation worker
+WORKER_XMX = "1200m"  # matches the sealed playtest worker
 
 
 @dataclass(frozen=True)

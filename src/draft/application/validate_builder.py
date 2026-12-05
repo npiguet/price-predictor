@@ -132,7 +132,7 @@ def run_validate(config: ValidateBuilderConfig) -> BuilderDiagnostic:
         assemble_full_deck,
         load_pool_embeddings,
     )
-    from sealed.application.evaluate_scorer import score_decks
+    from sealed.application.playtest_scorer import score_decks
     from sealed.domain.deck_picker import pick_walk
     from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch
     from sealed.infrastructure.converted_card_locator import ConvertedCardLocator

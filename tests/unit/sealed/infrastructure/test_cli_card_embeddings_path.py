@@ -11,7 +11,7 @@ from sealed.infrastructure import (
     cli,
     cli_decks,
     cli_encode_cards,
-    cli_evaluate_scorer,
+    cli_playtest_scorer,
     cli_train_picker,
     cli_train_scorer,
 )
@@ -31,10 +31,10 @@ _READERS = {
          "--picker-checkpoint", "p.pt", "--output", "d.txt"],
         "sealed.application.pick_decks.PickDecksUseCase", cli_decks.run_pick_decks,
     ),
-    "evaluate-scorer": (
-        ["evaluate-scorer", "--checkpoint", "s.pt", "--cards-path", _CARDS],
-        "sealed.application.evaluate_scorer.EvaluateScorerUseCase",
-        cli_evaluate_scorer.run_evaluate_scorer,
+    "playtest-scorer": (
+        ["playtest-scorer", "--checkpoint", "s.pt", "--cards-path", _CARDS],
+        "sealed.application.playtest_scorer.ScorerPlaytestUseCase",
+        cli_playtest_scorer.run_playtest_scorer,
     ),
     "train-scorer": (
         ["train-scorer", "--cards-path", _CARDS, "--outcomes-path", "o.txt",
@@ -117,7 +117,7 @@ class TestEncodeCardsWritesWhereTheFlagSays:
         assert writes.create(args) is False
 
     @pytest.mark.parametrize("command", [
-        "build-decks", "pick-decks", "evaluate-scorer", "train-scorer", "train-picker",
+        "build-decks", "pick-decks", "playtest-scorer", "train-scorer", "train-picker",
     ])
     def test_every_reader_lists_the_embeddings_it_read(self, command):
         argv = {
@@ -125,7 +125,7 @@ class TestEncodeCardsWritesWhereTheFlagSays:
                             "--output", "d.txt"],
             "pick-decks": ["--pools-path", "p", "--label", "x", "--picker-checkpoint",
                            "p.pt", "--output", "d.txt"],
-            "evaluate-scorer": ["--checkpoint", "s.pt", "--work-dir", "w"],
+            "playtest-scorer": ["--checkpoint", "s.pt", "--work-dir", "w"],
             "train-scorer": ["--outcomes-path", "o.txt", "--checkpoint-dir", "run"],
             "train-picker": ["--pools-path", "p", "--scorer-checkpoint", "s.pt",
                              "--checkpoint-dir", "run"],

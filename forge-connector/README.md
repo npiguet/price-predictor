@@ -2,7 +2,7 @@
 
 Java 17+ command-line workers that the Python packages run against the sibling
 MTG Forge checkout (`../forge`): card-script conversion, sealed pool
-generation, self-play match workers, draft workers and scorer evaluation. The
+generation, self-play match workers, draft workers and scorer playtests. The
 repository-root `CLAUDE.md` lists each main class and the command that spawns
 it, and its "Corpus file formats" section is the contract for everything the
 workers write.

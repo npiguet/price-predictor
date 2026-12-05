@@ -60,7 +60,7 @@ Trains on the combined corpus (Phase 0 + self-play data).
 ### Step 5: Evaluate
 
 ```bash
-python -m sealed evaluate-scorer \
+python -m sealed playtest-scorer \
     --checkpoint models/sealed/scorer/best_*.pt
 ```
 
@@ -108,7 +108,7 @@ python -m sealed generate-pools --set RVR --size 10000
 | `--workers` | 12 | Number of parallel Java workers. |
 | `--generated-decks-path` | *(none)* | Path to generated-decks file. Enables self-play mode. |
 
-### evaluate-scorer
+### playtest-scorer
 
 | Argument | Default | Description |
 |---|---|---|

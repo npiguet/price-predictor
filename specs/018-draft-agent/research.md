@@ -24,7 +24,7 @@ representation*, the two-headed *model*, the *training loop*, and a Java
 |---|---|---|
 | `DeckPickerConfig` / `DeckPicker` (SAB trunk + per-card head + aux head, `embedding_dim`→`d_model`, optional input projection, fail-fast `d_model % n_heads`) | `sealed/domain/deck_picker.py` | **Reuse as the template** for `DraftAgentConfig` / `DraftAgentModel`. The draft model is the same SAB-trunk-over-a-card-set shape with a per-`PACK`-token policy head (identical to the picker's per-card head) plus a `CONTEXT`-token critic head. The `d_model`/`n_heads` validation and optional-input-projection logic are copied verbatim in spirit. New sibling justified: the draft model adds typed tokens, recency/context embedding tables, and a second head — too divergent to extend `DeckPicker` in place, but it follows its conventions exactly. |
 | `SAB` self-attention block | `sealed/domain/deck_scorer.py:26` | **Reuse** — import `from sealed.domain.deck_scorer import SAB`, exactly as `deck_picker.py:20` does. No re-implementation. |
-| `ScorerConfig` / `DeckScorer` | `sealed/domain/deck_scorer.py` | **Reuse as a frozen labeler** via `ScorerStore`. The draft critic is a *separate* head; it does not subclass the scorer. The scorer's `score_decks` batched-forward helper (`evaluate_scorer.py:45`) is reused to label decks. |
+| `ScorerConfig` / `DeckScorer` | `sealed/domain/deck_scorer.py` | **Reuse as a frozen labeler** via `ScorerStore`. The draft critic is a *separate* head; it does not subclass the scorer. The scorer's `score_decks` batched-forward helper (`playtest_scorer.py:45`) is reused to label decks. |
 | Deck "score" / pod-relative reward | `match_outcomes`, scorer outputs | **Extend** — the scorer's scalar is the per-seat `deck_score`; the new *pod-relative reward* (leave-one-out mean subtraction) is computed at load time in the trainer, not stored. New concept, but a thin derived value, not a parallel entity. |
 | "pool" / drafted pool | sealed pools (`pool_file_reader.py`, `parse_pools`) | **Distinguish** — a sealed *pool* is 6 boosters' worth of cards in one file line; a draft *seat pool* is the 45 cards one seat drafted, reconstructed from the booster transcript. Same builder code path (`load_pool_embeddings` + picker/greedy) consumes both. Kept as distinct record shapes (sealed `pools.txt` vs draft `drafts.jsonl`) because their provenance and geometry differ. |
 
@@ -36,7 +36,7 @@ representation*, the two-headed *model*, the *training loop*, and a Java
 | Launch a Forge JVM worker, build classpath, kill process tree | `price_predictor/infrastructure/forge_jvm.py` (`build_jvm_command`, `build_forge_classpath`, `run_forge_worker`, `kill_process_tree`) | **Reuse** directly — the draft worker connector calls these exactly like `MatchWorkerConnector`/`PoolConnector`. |
 | Build a 40-card deck from a pool with the picker (forward → spell-quota walk → basics) | `sealed/application/pick_decks.py` + `deck_assembly.py` (`load_pool_embeddings`, `assemble_full_deck`) + `deck_picker.pick_walk` + `manabase.compute_basic_lands` | **Reuse** — the supervisor builds each seat's deck with this exact path. The picker runs on a 45-card pool unchanged (length-agnostic set transformer). |
 | Build a 40-card deck from a pool with SA | `sealed/domain/deck_search.py` (`DeckSearch`) | **Reuse** for `--build-method greedy` and for the §5.3 builder-validation diagnostic's SA reference. |
-| Score decks with the training scorer in one batched pass | `sealed/application/evaluate_scorer.py:45` (`score_decks`) | **Reuse** to label each seat's deck. |
+| Score decks with the training scorer in one batched pass | `sealed/application/playtest_scorer.py:45` (`score_decks`) | **Reuse** to label each seat's deck. |
 | Load per-card `.npz` embeddings by Forge name, tolerate missing | `sealed/infrastructure/converted_card_locator.py` (`ConvertedCardLocator.load_embedding/load_text`) | **Reuse** — the loader and the supervisor both resolve card embeddings through it; missing-embedding warning (≤20 names + total) mirrors existing pipelines. |
 | Card-embedding feature layout (`FEATURE_COUNT`, `is_land_embedding`) | `sealed/domain/card_embedding_layout.py` | **Reuse** — `embedding_dim` (the `.npz` width) is read from a card embedding; `is_land_embedding` flags drive the spell-quota walk during labeling. |
 | Checkpoint save/load with dataclass config, `{timestamp}.pt` + `latest.pt` | `price_predictor/infrastructure/torch_checkpoint.py` (`save_checkpoint`/`load_checkpoint`); `PickerStore`/`ScorerStore` wrappers | **Reuse** — a new `DraftAgentStore` mirrors `PickerStore` (model weights + config + epoch + best-val + training metadata, here also the critic-target standardization mean/std). |
@@ -61,7 +61,7 @@ The feature mirrors **`sealed`** in every structural respect:
   connector, stores, CLI in `application`/`infrastructure`.
 - **Java worker**: `DraftWorkerMain` joins the existing
   `forge-connector` main classes (`PoolMain`, `MatchWorkerMain`,
-  `ValidationWorkerMain`), reusing `ForgeEnvironmentInitializer`, the
+  `PlaytestWorkerMain`), reusing `ForgeEnvironmentInitializer`, the
   `BoosterTemplates.sealedLegalSets()` sealed-legal set list, and the
   sentinel-flush stdout style.
 - **Test style**: fast fixture-based unit tests under `tests/unit/draft/`

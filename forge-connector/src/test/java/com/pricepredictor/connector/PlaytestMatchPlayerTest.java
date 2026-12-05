@@ -12,15 +12,15 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * The outcomes file a validation worker writes: one row per input line, in
+ * The outcomes file a playtest worker writes: one row per input line, in
  * input order, which is how the supervisor pairs each outcome with its match.
  *
  * <p>Every match here names cards Forge does not know, so it is refused before
  * a game is played and fills its row with {@code 0;0}; a played match's row is
- * {@link ValidationMatchPlayerIntegrationTest}'s.
+ * {@link PlaytestMatchPlayerIntegrationTest}'s.
  */
 @ExtendWith(ForgeExtension.class)
-class ValidationMatchPlayerTest {
+class PlaytestMatchPlayerTest {
 
     /** A match whose decks cannot be built. */
     private static final String UNPLAYABLE = "No Such Card|Not A Card;Fake Card|Not One Either";
@@ -28,7 +28,7 @@ class ValidationMatchPlayerTest {
     @TempDir
     Path tmp;
 
-    private final ValidationMatchPlayer player = new ValidationMatchPlayer(new GamePlayer(1));
+    private final PlaytestMatchPlayer player = new PlaytestMatchPlayer(new GamePlayer(1));
 
     private List<String> outcomesAfter(List<String> matches, Path outcomes) throws IOException {
         Path matchesFile = tmp.resolve("matches.txt");

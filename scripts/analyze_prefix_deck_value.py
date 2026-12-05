@@ -208,7 +208,7 @@ class PoolScorer:
     kit: ScoringKit
 
     def direct(self, chunk: list[PrefixJob]) -> list[float]:
-        from sealed.application.evaluate_scorer import score_decks
+        from sealed.application.playtest_scorer import score_decks
 
         return score_decks(self.kit.scorer, [job.pool for job in chunk], self.kit.locator)
 

@@ -42,12 +42,12 @@ from price_predictor.infrastructure.run_manifest import ScriptRun, run_script
 from price_predictor.infrastructure.torch_checkpoint import exit_2_on_missing_entry
 from sealed.application.build_decks import BuildDecksConfig, BuildDecksUseCase
 from sealed.application.deck_assembly import load_pool_embeddings
-from sealed.application.evaluate_scorer import format_decks_for_display, score_decks
 from sealed.application.pick_decks import LoadedPicker, PickDecksUseCase
+from sealed.application.playtest_scorer import format_decks_for_display, score_decks
 from sealed.domain.deck_search import NONLAND_DECK_SIZE
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
-from sealed.infrastructure.evaluation_connector import EvaluationConnector
 from sealed.infrastructure.picker_store import PickerStore
+from sealed.infrastructure.playtest_connector import PlaytestConnector
 from sealed.infrastructure.pool_connector import PoolConnector
 from sealed.infrastructure.pool_file_reader import SealedPool, parse_pools
 from sealed.infrastructure.scorer_store import ScorerStore
@@ -211,7 +211,7 @@ def _run(args: argparse.Namespace) -> int:
     )
 
     _log("Building forge-best decks (Forge JVM)...")
-    forge_decks = EvaluationConnector().build_forge_best_decks(kept)
+    forge_decks = PlaytestConnector().build_forge_best_decks(kept)
 
     _log("Building deck-builder (scorer deck search) decks...")
     builder_decks = _build_builder_decks(

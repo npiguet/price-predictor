@@ -150,14 +150,14 @@ python -m sealed train-scorer `
 ## Step 7 — Evaluate
 
 ```powershell
-python -m sealed evaluate-scorer --set BLB
+python -m sealed playtest-scorer --set BLB
 # Win rate vs forge-best on Bloomburrow pools.
 ```
 
 This is SC-004's deployment metric. Compare against an old run that used
 the price-encoder by passing `--encoder-checkpoint
 models/price-predictor/transformer/latest.pt` to `encode-cards` and a
-fresh `train-scorer` run, then re-running `evaluate-scorer`.
+fresh `train-scorer` run, then re-running `playtest-scorer`.
 
 ## Verifying the success criteria
 

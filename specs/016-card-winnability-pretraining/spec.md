@@ -688,10 +688,10 @@ observations but is nearly identical for cards with many.
   is required.
 - **SC-003**: After `train-encoder` finishes, the existing sealed scorer
   pipeline (`encode-cards` → `train-scorer` Phase A → `train-scorer`
-  Phase B → `evaluate-scorer`) runs unmodified and produces a scorer
+  Phase B → `playtest-scorer`) runs unmodified and produces a scorer
   whose feature inputs come from the sealed encoder rather than the
   price encoder.
-- **SC-004**: When the deployment metric (`evaluate-scorer` win rate
+- **SC-004**: When the deployment metric (`playtest-scorer` win rate
   against `forge-best`) is compared between a sealed-encoder-based
   scorer and the prior price-predictor-based scorer on the same pool
   set, the comparison can be performed and reported using only
@@ -778,7 +778,7 @@ observations but is nearly identical for cards with many.
 - **Encoder evaluation as a standalone task**: This feature does not add
   a separate `evaluate-encoder` command. The encoder's quality is
   measured indirectly via the downstream scorer's win rate against
-  `forge-best`, using the existing `evaluate-scorer` command.
+  `forge-best`, using the existing `playtest-scorer` command.
 - **Auto-triggering re-training**: `train-encoder` is a manual user
   action. The system does not detect that `cards-played.txt` has grown
   and rebuild the encoder automatically.

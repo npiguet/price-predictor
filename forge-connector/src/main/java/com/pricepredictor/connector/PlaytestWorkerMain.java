@@ -4,19 +4,19 @@ import java.io.IOException;
 import java.nio.file.Path;
 
 /**
- * Entry point for evaluation workers.
+ * Entry point for scorer playtest workers.
  *
- * <p>Initializes the Forge environment, reads a validation matches file where both
+ * <p>Initializes the Forge environment, reads a playtest matches file where both
  * deck A and deck B are pre-built (40 card names each), plays best-of-K matches,
  * and writes outcomes.
  *
  * <p>Usage:
  * <pre>
- *   java -Dmatches.file=./work/validation-matches-0.txt -Dbest.of=3 -Xmx1200m -cp &lt;classpath&gt;
- *        com.pricepredictor.connector.ValidationWorkerMain
+ *   java -Dmatches.file=./work/playtest-matches-0.txt -Dbest.of=3 -Xmx1200m -cp &lt;classpath&gt;
+ *        com.pricepredictor.connector.PlaytestWorkerMain
  * </pre>
  */
-public class ValidationWorkerMain {
+public class PlaytestWorkerMain {
 
     public static void main(String[] args) {
         ToolMain.guard(() -> work(args));
@@ -32,11 +32,11 @@ public class ValidationWorkerMain {
 
         ForgeEnvironmentInitializer.initializeWorker(System.out, "Processing: " + matchesFile);
 
-        ValidationMatchPlayer player = new ValidationMatchPlayer(new GamePlayer(bestOf));
+        PlaytestMatchPlayer player = new PlaytestMatchPlayer(new GamePlayer(bestOf));
 
         try {
             player.processAll(matchesFile, outcomesFile);
-            System.out.println("Validation complete: " + matchesFile);
+            System.out.println("Playtest complete: " + matchesFile);
         } catch (IOException e) {
             System.err.println("Fatal error: " + e.getMessage());
             e.printStackTrace(System.err);

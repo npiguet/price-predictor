@@ -133,7 +133,7 @@ In rough order of expected impact:
    between depths likely reflects the overfit ceiling rather than the underlying
    architecture quality.
 6. **For final architecture selection, supplement scorer accuracy with same-pool head-to-head
-   evaluation** (`python -m sealed evaluate-scorer --set <SET>` against a fixed pool
+   evaluation** (`python -m sealed playtest-scorer --set <SET>` against a fixed pool
    set for each candidate). The pairwise validation metric does not directly measure
    deck-building strength against Forge-AI.
 
@@ -218,7 +218,7 @@ What dropout does buy, despite the flat scorer accuracy:
   mode that motivated gen2 in the first place — gen1 rates its own deck-search decks
   highly because the scorer was over-confident on OOD inputs. Dropout's payoff for
   this issue is invisible to scorer accuracy (which is measured in-distribution) but should
-  show up in `evaluate-scorer` head-to-head matches against forge-best.
+  show up in `playtest-scorer` head-to-head matches against forge-best.
 - **More useful epochs.** The validation_loss minimum shifts from epoch 4–7 (no dropout) to
   epoch 14 (dropout 0.2) — roughly 2× more training is "useful" before overfit
   takes over.
@@ -554,7 +554,7 @@ model-limited. The remaining levers worth pulling, in order of expected impact:
 3. **Stop measuring success by scorer accuracy.** The dropout/architecture changes might
    still meaningfully improve deployment behavior on out-of-distribution inputs
    (e.g., gen1's reward-hacked decks) without showing up in scorer accuracy, which is
-   measured in-distribution. The acid test is `evaluate-scorer --set <SET>` head-
+   measured in-distribution. The acid test is `playtest-scorer --set <SET>` head-
    to-head matches against forge-best on a fixed pool set, comparing match-win
    rate across candidate checkpoints. That's the metric that actually reflects
    what the scorer does at deployment time.

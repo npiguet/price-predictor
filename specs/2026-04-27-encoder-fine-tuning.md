@@ -206,7 +206,7 @@ inheriting whatever generalization the encoder learned during Phase B.
 ### Step 4 — Evaluate
 
 ```bash
-python -m sealed evaluate-scorer --set <SET>
+python -m sealed playtest-scorer --set <SET>
 ```
 
 Run twice — once on the Phase A checkpoint, once on the Phase B checkpoint —
@@ -312,7 +312,7 @@ already in the resumed checkpoint.
 
 ## Why re-cache `.npz` files instead of running the encoder at inference
 
-The downstream tools (`build-decks`, `evaluate-scorer`, `match-outcomes`) all
+The downstream tools (`build-decks`, `playtest-scorer`, `match-outcomes`) all
 consume `.npz` card embeddings without running the encoder. This is a
 deliberate design choice: the encoder is much more expensive than a `.npz`
 lookup, and inference-time encoding would require the encoder weights (and

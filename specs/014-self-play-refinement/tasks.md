@@ -22,7 +22,7 @@
 - [X] T001 [P] Add a `--one-random-set` switch to `forge-connector/src/main/java/com/pricepredictor/connector/PoolMain.java`: with no `--set`, draw one set from `BoosterTemplates.sealedLegalSets()` (the one sealed-legal set rule) and open every pool from it; refuse `--set` beside it. Add `one_random_set` to `PoolConnector.generate()` in `src/sealed/infrastructure/pool_connector.py`, passing the switch.
 - [X] T002 [P] Test it: `PoolMainTest` (every pool from one sealed-legal set), `ToolMainExitTest` (`--set` with `--one-random-set` refused), and `tests/unit/sealed/infrastructure/test_pool_connector.py` (the switch reaches the worker).
 
-**Checkpoint**: A single random sealed-legal set for a whole pools file is available for US4 (evaluate-scorer).
+**Checkpoint**: A single random sealed-legal set for a whole pools file is available for US4 (playtest-scorer).
 
 ---
 
@@ -33,8 +33,8 @@
 **CRITICAL**: No user story work can begin until this phase is complete.
 
 - [X] T003 Modify `PoolMain.java` at `forge-connector/src/main/java/com/pricepredictor/connector/PoolMain.java` to prepend `setCode + ";"` to each pool line. Change the output format from `Card1|Card2|...|CardN` to `SET_CODE;Card1|Card2|...|CardN`. No backward compatibility needed (research.md Decision 7).
-- [X] T004 Extract pool parsing to `parse_pools()` in `src/sealed/infrastructure/pool_file_reader.py` — parse the new `SET_CODE;Card1|Card2|...|CardN` format, returning `list[tuple[str, list[str]]]` (set code + card names). Split on first `";"` for set code, then `"|"` for card names. Replace the old `_parse_pools()` in `evaluate_scorer.py:182` with a call to the new function (callers that don't need the set code can discard it). Prior art: `src/sealed/infrastructure/match_outcomes_loader.py` for infrastructure-layer file parsing conventions.
-- [X] T005 [P] Update pool-format-dependent tests: `tests/unit/sealed/application/test_evaluate_scorer.py` and `tests/unit/sealed/application/test_generate_pools.py` — update any pool file fixtures to use the new `SET_CODE;Card1|Card2|...` format. Update assertions that parse pool files.
+- [X] T004 Extract pool parsing to `parse_pools()` in `src/sealed/infrastructure/pool_file_reader.py` — parse the new `SET_CODE;Card1|Card2|...|CardN` format, returning `list[tuple[str, list[str]]]` (set code + card names). Split on first `";"` for set code, then `"|"` for card names. Replace the old `_parse_pools()` in `playtest_scorer.py:182` with a call to the new function (callers that don't need the set code can discard it). Prior art: `src/sealed/infrastructure/match_outcomes_loader.py` for infrastructure-layer file parsing conventions.
+- [X] T005 [P] Update pool-format-dependent tests: `tests/unit/sealed/application/test_playtest_scorer.py` and `tests/unit/sealed/application/test_generate_pools.py` — update any pool file fixtures to use the new `SET_CODE;Card1|Card2|...` format. Update assertions that parse pool files.
 - [X] T006 [P] Update `tests/unit/sealed/infrastructure/test_pool_connector.py` — verify the `--set` argument is still passed correctly to `PoolMain` and adjust any mock assertions for the new format.
 - [ ] T007 Rebuild the forge-connector JAR (`cd forge-connector && mvn package -DskipTests`) and verify that `PoolMain` with `--set RVR` produces lines prefixed with `RVR;`.
 
@@ -73,12 +73,12 @@
 
 ### Tests for User Story 2
 
-- [X] T015 [P] [US2] Create unit tests in `tests/unit/sealed/application/test_build_decks.py` — test `BuildDecksUseCase.execute()` with mocked scorer model and `ConvertedCardLocator`. Verify: output file has one line per pool, each line has `SET_CODE;` prefix, each deck has exactly 40 pipe-separated card names. Test edge case: pool with fewer than 23 embeddable cards is skipped. Prior art: `tests/unit/sealed/application/test_evaluate_scorer.py`.
+- [X] T015 [P] [US2] Create unit tests in `tests/unit/sealed/application/test_build_decks.py` — test `BuildDecksUseCase.execute()` with mocked scorer model and `ConvertedCardLocator`. Verify: output file has one line per pool, each line has `SET_CODE;` prefix, each deck has exactly 40 pipe-separated card names. Test edge case: pool with fewer than 23 embeddable cards is skipped. Prior art: `tests/unit/sealed/application/test_playtest_scorer.py`.
 
 ### Implementation for User Story 2
 
-- [X] T016 [US2] Create `BuildDecksConfig` dataclass and `BuildDecksUseCase` in `src/sealed/application/build_decks.py`. The use case loads the scorer checkpoint, iterates over pools from the input file (using the updated `_parse_pools()`), builds a deck per pool using `DeckSearch` + `compute_basic_lands()` (same pattern as `_build_a_decks()` in `evaluate_scorer.py:191`), and writes the generated-decks file in `SET_CODE;Card1|Card2|...|Card40` format. Prior art: `src/sealed/application/evaluate_scorer.py:191-221`.
-- [X] T017 [US2] Add the `build-decks` subcommand to `src/sealed/infrastructure/cli.py` — add `_build_build_decks_parser(subparsers)` and `run_build_decks(args)` functions. Arguments: `--pools-path` (required), `--checkpoint` (default `models/sealed/scorer/latest.pt`), `--cards-path` (default `output/cardsfolder/`), `--output` (default `output/sealed/generated-decks.txt`). Register in `build_parser()`. Prior art: `_build_evaluate_scorer_parser()` at `cli.py:162`.
+- [X] T016 [US2] Create `BuildDecksConfig` dataclass and `BuildDecksUseCase` in `src/sealed/application/build_decks.py`. The use case loads the scorer checkpoint, iterates over pools from the input file (using the updated `_parse_pools()`), builds a deck per pool using `DeckSearch` + `compute_basic_lands()` (same pattern as `_build_a_decks()` in `playtest_scorer.py:191`), and writes the generated-decks file in `SET_CODE;Card1|Card2|...|Card40` format. Prior art: `src/sealed/application/playtest_scorer.py:191-221`.
+- [X] T017 [US2] Add the `build-decks` subcommand to `src/sealed/infrastructure/cli.py` — add `_build_build_decks_parser(subparsers)` and `run_build_decks(args)` functions. Arguments: `--pools-path` (required), `--checkpoint` (default `models/sealed/scorer/latest.pt`), `--cards-path` (default `output/cardsfolder/`), `--output` (default `output/sealed/generated-decks.txt`). Register in `build_parser()`. Prior art: `_build_playtest_scorer_parser()` at `cli.py:162`.
 - [X] T018 [US2] Add shared fixtures for generated-decks files in `tests/unit/sealed/conftest.py` — a pytest fixture that creates a temporary generated-decks file with known set codes and 40-card decks. Cross-cutting: also used by US3 tests (T021, T022).
 
 **Checkpoint**: `build-decks` reads a pools file, builds scorer decks, and writes `generated-decks.txt`. All tests pass.
@@ -114,20 +114,20 @@
 
 ## Phase 6: User Story 4 — Random-Set Evaluation (Priority: P4)
 
-**Goal**: `evaluate-scorer` uses a randomly selected sealed-legal set by default instead of hardcoded RVR.
+**Goal**: `playtest-scorer` uses a randomly selected sealed-legal set by default instead of hardcoded RVR.
 
-**Independent Test**: Run `evaluate-scorer` without `--set` and verify pools come from a randomly selected set. Run with `--set RVR` and verify all pools are RVR.
+**Independent Test**: Run `playtest-scorer` without `--set` and verify pools come from a randomly selected set. Run with `--set RVR` and verify all pools are RVR.
 
 ### Tests for User Story 4
 
-- [X] T030 [P] [US4] Add unit tests in `tests/unit/sealed/application/test_evaluate_scorer.py` for random set selection — test that when `set_code` is `None`, `PoolConnector.generate()` is called with `one_random_set=True` and the pools come back from the file the worker wrote. Test that when `set_code` is given, it is passed as given.
+- [X] T030 [P] [US4] Add unit tests in `tests/unit/sealed/application/test_playtest_scorer.py` for random set selection — test that when `set_code` is `None`, `PoolConnector.generate()` is called with `one_random_set=True` and the pools come back from the file the worker wrote. Test that when `set_code` is given, it is passed as given.
 
 ### Implementation for User Story 4
 
-- [X] T031 [US4] Add `set_code: str | None = None` field to `EvaluateScorerConfig` in `src/sealed/application/evaluate_scorer.py:27`. Modify `_generate_pools()` to pass `config.set_code` when provided, or `one_random_set=True` when `None` (T001), and log the set the pool lines record.
-- [X] T032 [US4] Add `--set` argument to `_build_evaluate_scorer_parser()` in `src/sealed/infrastructure/cli.py:162-191` — optional, default `None`. Pass it to `EvaluateScorerConfig` as `set_code`. Update help text per FR-012/FR-013.
+- [X] T031 [US4] Add `set_code: str | None = None` field to `ScorerPlaytestConfig` in `src/sealed/application/playtest_scorer.py:27`. Modify `_generate_pools()` to pass `config.set_code` when provided, or `one_random_set=True` when `None` (T001), and log the set the pool lines record.
+- [X] T032 [US4] Add `--set` argument to `_build_playtest_scorer_parser()` in `src/sealed/infrastructure/cli.py:162-191` — optional, default `None`. Pass it to `ScorerPlaytestConfig` as `set_code`. Update help text per FR-012/FR-013.
 
-**Checkpoint**: `evaluate-scorer` without `--set` picks a random sealed-legal set. With `--set BLB`, all pools are BLB. All tests pass.
+**Checkpoint**: `playtest-scorer` without `--set` picks a random sealed-legal set. With `--set BLB`, all pools are BLB. All tests pass.
 
 ---
 
@@ -138,7 +138,7 @@
 - [X] T033 Run full Python test suite (`pytest`) and verify all tests pass with no regressions.
 - [X] T034 Run full Java test suite (`cd forge-connector && mvn test`) and verify all tests pass.
 - [X] T035 Run Python linting (`ruff check src/ tests/`) and fix any issues.
-- [X] T036 Update CLAUDE.md sealed subcommands section: add `build-decks` subcommand documentation, update `generate-pools` (new `--set` default, random set behavior, updated `--pools-path` defaults), update `match-outcomes` (new `--generated-decks-path` argument), update `evaluate-scorer` (new `--set` argument, random set default). Required by Constitution Principle VI.
+- [X] T036 Update CLAUDE.md sealed subcommands section: add `build-decks` subcommand documentation, update `generate-pools` (new `--set` default, random set behavior, updated `--pools-path` defaults), update `match-outcomes` (new `--generated-decks-path` argument), update `playtest-scorer` (new `--set` argument, random set default). Required by Constitution Principle VI.
 - [ ] T037 Validate quickstart workflow end-to-end: `generate-pools` (no `--set`) -> `build-decks` -> `match-outcomes --generated-decks-path` -> verify match-outcomes.txt has valid lines. Spot-check that self-play match throughput is in the same order of magnitude as Phase 0 (SC-002). **Deferred**: requires live Forge JAR rebuild (T007/T014/T029) and a manual multi-minute self-play run — batch with JAR rebuild below.
 
 ---

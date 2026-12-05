@@ -96,7 +96,7 @@ that does not collide with the Phase A `best_*.pt` in the same
 Phase B run.
 
 ```bash
-python -m sealed evaluate-scorer \
+python -m sealed playtest-scorer \
     --checkpoint models/sealed/scorer/best_phaseB_l6_h4_s4_ff1088_mlp256_lr1e-05_cenclr1e-07.pt \
     --set BLB
 ```
@@ -106,7 +106,7 @@ Phase A stored card embeddings first:
 
 ```bash
 # Restore the Phase A stored card embeddings (saved before Step 2's --clean), then:
-python -m sealed evaluate-scorer \
+python -m sealed playtest-scorer \
     --checkpoint models/sealed/scorer/best_l6_h4_s4_ff1088_mlp256_lr1e-05.pt \
     --set BLB
 ```

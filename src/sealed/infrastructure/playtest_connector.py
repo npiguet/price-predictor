@@ -1,4 +1,4 @@
-"""Launch and manage Java evaluation processes for scorer evaluation."""
+"""Launch and manage the Java processes of a scorer playtest."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from price_predictor.infrastructure.jvm_processes import (
 
 @dataclass
 class _ManagedWorker:
-    """Tracks one validation worker through its spawn / restart lifecycle."""
+    """Tracks one playtest worker through its spawn / restart lifecycle."""
 
     proc: subprocess.Popen
     matches_file: Path
@@ -41,8 +41,8 @@ def _count_outcomes(path: Path) -> int:
         return 0
 
 
-class EvaluationConnector:
-    """Coordinates Java processes for scorer evaluation."""
+class PlaytestConnector:
+    """Coordinates the Java processes of a scorer playtest."""
 
     def build_forge_best_decks(self, pools: list[list[str]]) -> list[list[str]]:
         """Build one forge-best deck per pool using DeckBuilderMain.
@@ -95,7 +95,7 @@ class EvaluationConnector:
         If a worker has not appended a new outcome line for ``idle_timeout_s``
         seconds, or if it exits with a non-zero code before finishing all
         matches, it is killed and restarted on the same matches file.
-        ``ValidationMatchPlayer`` skips already-completed matches based on
+        ``PlaytestMatchPlayer`` skips already-completed matches based on
         the outcomes file line count, so a restart resumes where the
         previous attempt left off.
 
@@ -214,9 +214,9 @@ class EvaluationConnector:
         w.last_progress = time.monotonic()
 
     def _build_worker_command(self, matches_file: Path, best_of: int = 3) -> list[str]:
-        """Build the Java command for a validation worker."""
+        """Build the Java command for a playtest worker."""
         return build_jvm_command(
-            main_class="com.pricepredictor.connector.ValidationWorkerMain",
+            main_class="com.pricepredictor.connector.PlaytestWorkerMain",
             classpath=build_forge_classpath(),
             options=JvmOptions(
                 system_properties={

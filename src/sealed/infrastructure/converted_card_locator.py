@@ -2,7 +2,7 @@
 
 Centralises the sanitization, prefix-fallback lookup, and basic-land sets
 that previously lived (duplicated) in ``match_outcomes_loader`` and
-``evaluate_scorer``. Both ``.txt`` (converted card scripts) and ``.npz``
+``playtest_scorer``. Both ``.txt`` (converted card scripts) and ``.npz``
 (card embeddings) live in the same letter-keyed directory layout, so a
 single locator handles both.
 
@@ -138,7 +138,7 @@ class ConvertedCardLocator:
         Cards recur heavily across sealed pools, so the per-name cache turns
         repeated lookups into a dict hit instead of re-opening and decompressing
         the ``.npz`` every time (the dominant cost in ``pick-decks`` /
-        ``build-decks`` / ``evaluate-scorer``, which reload per pool). A
+        ``build-decks`` / ``playtest-scorer``, which reload per pool). A
         defensive copy is returned on each call so callers keep the original
         "fresh array per call" contract and cannot mutate the cached row. Same
         memoize-by-name technique as ``MatchDataLoader._intern`` and

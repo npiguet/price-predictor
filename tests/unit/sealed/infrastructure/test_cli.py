@@ -13,8 +13,8 @@ import torch
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.infrastructure.cli_decks import _parse_label, _parse_restarts
 from sealed.infrastructure.cli_encode_cards import run_encode_cards
-from sealed.infrastructure.cli_evaluate_scorer import run_evaluate_scorer
 from sealed.infrastructure.cli_match_outcomes import run_match_outcomes
+from sealed.infrastructure.cli_playtest_scorer import run_playtest_scorer
 from sealed.infrastructure.cli_train_scorer import run_train_scorer
 from sealed.infrastructure.match_worker_connector import DEFAULT_SIDE_B_DECKS_WEIGHT
 from sealed.infrastructure.scorer_store import ScorerStore
@@ -207,9 +207,9 @@ def _write_phase_b_checkpoint(path: Path) -> None:
     )
 
 
-class TestEvaluateScorerBestOf:
+class TestPlaytestScorerBestOf:
     """An even best-of is refused before any worker starts: the Java worker
-    exits on it, and the evaluation supervisor would restart it forever."""
+    exits on it, and the playtest's supervisor would restart it forever."""
 
     @pytest.mark.parametrize("best_of", [0, 2, 4, -1])
     def test_even_or_non_positive_rejected(self, best_of, capsys):
@@ -218,9 +218,9 @@ class TestEvaluateScorerBestOf:
             cards_path="cards", pools=1, workers=1, set_code=None,
         )
         with patch(
-            "sealed.application.evaluate_scorer.EvaluateScorerUseCase"
+            "sealed.application.playtest_scorer.ScorerPlaytestUseCase"
         ) as mock_use_case:
-            rc = run_evaluate_scorer(args)
+            rc = run_playtest_scorer(args)
         assert rc == 2
         mock_use_case.assert_not_called()
         assert "positive odd integer" in capsys.readouterr().err

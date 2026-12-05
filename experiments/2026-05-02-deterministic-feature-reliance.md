@@ -101,7 +101,7 @@ The cheaper one runs first and may obviate the second.
 per-card embedding to zero at the scorer's input (in `match_outcomes_loader`
 when loading `.npz` files, so eval and any later retrain go through the
 same code path). Reload an unchanged gen2a Phase A checkpoint and run
-`evaluate-scorer` / play ~100 matches against forge-best. Compare win
+`playtest-scorer` / play ~100 matches against forge-best. Compare win
 rate to baseline.
 
 - Win rate unchanged → current model already ignores those dims.
@@ -112,7 +112,7 @@ Mirror-image ablation in the same run (zero indices 512-543 instead of
 0-511) tells us how much the deterministic features contribute to the
 current model.
 
-Cost: ~30-line mask in the data loader + one `evaluate-scorer` run.
+Cost: ~30-line mask in the data loader + one `playtest-scorer` run.
 ~1 hour.
 
 **1b. Retrained zero-ablation** (only if 1a shows the current model

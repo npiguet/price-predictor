@@ -113,18 +113,18 @@
 
 > **NOTE: Write these tests FIRST, ensure they FAIL before implementation**
 
-- [X] T020 [P] [US4] Write unit tests for deck search and result aggregation in tests/unit/sealed/application/test_evaluate_scorer.py — cover: deck search starts from 23 random non-land cards, evaluates all single-card swaps, applies best-improving swap, stops when no swap improves score, basic land computation from non-land color requirements, result aggregation across multiple outcome files (sum wins/games, compute win rate)
-- [X] T021 [P] [US4] Write unit tests for evaluation connector in tests/unit/sealed/infrastructure/test_evaluation_connector.py — cover: worker command construction (java -cp, correct main class, correct args), match file splitting across N workers, outcome file path derivation ({input}-outcomes.txt)
-- [X] T022 [P] [US4] Write JUnit tests for ValidationMatchPlayer in forge-connector/src/test/java/com/pricepredictor/connector/ValidationMatchPlayerTest.java — cover: parse validation-matches line format (deck_A|cards;pool_B|cards), write outcome as wins_A;wins_B, crash recovery (skip matches already in outcomes file by comparing line counts)
+- [X] T020 [P] [US4] Write unit tests for deck search and result aggregation in tests/unit/sealed/application/test_playtest_scorer.py — cover: deck search starts from 23 random non-land cards, evaluates all single-card swaps, applies best-improving swap, stops when no swap improves score, basic land computation from non-land color requirements, result aggregation across multiple outcome files (sum wins/games, compute win rate)
+- [X] T021 [P] [US4] Write unit tests for evaluation connector in tests/unit/sealed/infrastructure/test_playtest_connector.py — cover: worker command construction (java -cp, correct main class, correct args), match file splitting across N workers, outcome file path derivation ({input}-outcomes.txt)
+- [X] T022 [P] [US4] Write JUnit tests for PlaytestMatchPlayer in forge-connector/src/test/java/com/pricepredictor/connector/PlaytestMatchPlayerTest.java — cover: parse playtest-matches line format (deck_A|cards;pool_B|cards), write outcome as wins_A;wins_B, crash recovery (skip matches already in outcomes file by comparing line counts)
 
 ### Implementation for User Story 4
 
-- [X] T023 [P] [US4] Implement ValidationMatchPlayer in forge-connector/src/main/java/com/pricepredictor/connector/ValidationMatchPlayer.java — read validation matches file line by line, for each match: parse deck A card names and pool B card names from pipe-separated format, build deck B from pool B using Forge's SealedDeckBuilder, play best-of-3 via GamePlayer, append `winsA;winsB` to outcomes file; on startup check outcomes file line count and skip already-played matches
-- [X] T024 [US4] Implement ValidationWorkerMain in forge-connector/src/main/java/com/pricepredictor/connector/ValidationWorkerMain.java — Java entry point that initializes Forge environment and delegates to ValidationMatchPlayer (depends on T023)
-- [X] T025 [P] [US4] Implement evaluation connector in src/sealed/infrastructure/evaluation_connector.py — split validation matches file across N workers, construct java command per worker, launch worker subprocesses, wait for completion, retry failed workers (re-launch; worker skips completed matches via outcomes file line count), collect outcome file paths
-- [X] T026 [US4] Implement deck search in src/sealed/application/evaluate_scorer.py — start from random 23 non-land cards from pool, iteratively try all single-card swaps (one non-land out, one pool card in), score each candidate deck with the model, apply swap with highest score improvement, recompute basic lands after each swap (fill remaining slots to 40 total — i.e. `40 - len(non_land_cards)` basics — distributed proportional to color pips of the non-land cards), stop when no swap improves the score
-- [X] T027 [US4] Implement evaluation orchestration in src/sealed/application/evaluate_scorer.py — generate fresh pools (reuse existing pool generation from generate-pools), build deck A per pool using deck search from T026, write validation matches files (deck_A as pipe-separated 40 card names ; pool_B as pipe-separated full pool), launch workers via evaluation_connector, collect all outcome files, aggregate results (pools evaluated, total games, win rate), print summary to console
-- [X] T028 [US4] Add evaluate-scorer CLI subcommand in src/sealed/infrastructure/cli.py — wire all options from CLI contract (--checkpoint, --cards-path, --pools, --workers, --work-dir), delegate to evaluate_scorer use case
+- [X] T023 [P] [US4] Implement PlaytestMatchPlayer in forge-connector/src/main/java/com/pricepredictor/connector/PlaytestMatchPlayer.java — read validation matches file line by line, for each match: parse deck A card names and pool B card names from pipe-separated format, build deck B from pool B using Forge's SealedDeckBuilder, play best-of-3 via GamePlayer, append `winsA;winsB` to outcomes file; on startup check outcomes file line count and skip already-played matches
+- [X] T024 [US4] Implement PlaytestWorkerMain in forge-connector/src/main/java/com/pricepredictor/connector/PlaytestWorkerMain.java — Java entry point that initializes Forge environment and delegates to PlaytestMatchPlayer (depends on T023)
+- [X] T025 [P] [US4] Implement evaluation connector in src/sealed/infrastructure/playtest_connector.py — split validation matches file across N workers, construct java command per worker, launch worker subprocesses, wait for completion, retry failed workers (re-launch; worker skips completed matches via outcomes file line count), collect outcome file paths
+- [X] T026 [US4] Implement deck search in src/sealed/application/playtest_scorer.py — start from random 23 non-land cards from pool, iteratively try all single-card swaps (one non-land out, one pool card in), score each candidate deck with the model, apply swap with highest score improvement, recompute basic lands after each swap (fill remaining slots to 40 total — i.e. `40 - len(non_land_cards)` basics — distributed proportional to color pips of the non-land cards), stop when no swap improves the score
+- [X] T027 [US4] Implement evaluation orchestration in src/sealed/application/playtest_scorer.py — generate fresh pools (reuse existing pool generation from generate-pools), build deck A per pool using deck search from T026, write validation matches files (deck_A as pipe-separated 40 card names ; pool_B as pipe-separated full pool), launch workers via playtest_connector, collect all outcome files, aggregate results (pools evaluated, total games, win rate), print summary to console
+- [X] T028 [US4] Add playtest-scorer CLI subcommand in src/sealed/infrastructure/cli.py — wire all options from CLI contract (--checkpoint, --cards-path, --pools, --workers, --work-dir), delegate to playtest_scorer use case
 
 **Checkpoint**: Full evaluation pipeline runs: generate pools, build scorer-guided decks, play matches against Forge, report win rate. US4 is independently testable with a trained checkpoint from US2.
 
@@ -155,7 +155,7 @@
 
 **Purpose**: End-to-end validation and cleanup.
 
-- [X] T032 Run quickstart.md validation — execute the full workflow (encode-cards --clean, train-scorer Phase A, optionally Phase B, evaluate-scorer) and verify expected outcomes match success criteria (SC-001 through SC-006)
+- [X] T032 Run quickstart.md validation — execute the full workflow (encode-cards --clean, train-scorer Phase A, optionally Phase B, playtest-scorer) and verify expected outcomes match success criteria (SC-001 through SC-006)
 
 ---
 
@@ -236,18 +236,18 @@ Task T016: "CLI subcommand" (depends on T015)
 
 ```bash
 # Launch all US4 tests in parallel (3 different test files, 2 languages):
-Task T020: "evaluate_scorer tests in tests/unit/sealed/application/"
-Task T021: "evaluation_connector tests in tests/unit/sealed/infrastructure/"
-Task T022: "ValidationMatchPlayer JUnit tests in forge-connector/"
+Task T020: "playtest_scorer tests in tests/unit/sealed/application/"
+Task T021: "playtest_connector tests in tests/unit/sealed/infrastructure/"
+Task T022: "PlaytestMatchPlayer JUnit tests in forge-connector/"
 
 # Then launch Java and Python infrastructure in parallel:
-Task T023: "ValidationMatchPlayer.java in forge-connector/"
-Task T025: "evaluation_connector.py in src/sealed/infrastructure/"
+Task T023: "PlaytestMatchPlayer.java in forge-connector/"
+Task T025: "playtest_connector.py in src/sealed/infrastructure/"
 
 # Then sequentially:
-Task T024: "ValidationWorkerMain.java" (depends on T023)
-Task T026: "deck search in evaluate_scorer.py" (depends on scorer model T012)
-Task T027: "evaluation orchestration in evaluate_scorer.py" (depends on T025, T026)
+Task T024: "PlaytestWorkerMain.java" (depends on T023)
+Task T026: "deck search in playtest_scorer.py" (depends on scorer model T012)
+Task T027: "evaluation orchestration in playtest_scorer.py" (depends on T025, T026)
 Task T028: "CLI subcommand" (depends on T027)
 ```
 

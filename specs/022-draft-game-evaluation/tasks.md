@@ -33,7 +33,7 @@ source tree under `tests/unit/`; Java tests sit beside their peers in
 **Purpose**: Give the feature's flags and JVM entry point a home before any behaviour lands.
 
 - [X] T001 [P] Add a `play-draft-games` subparser to `src/draft/infrastructure/cli.py` carrying every flag in `specs/022-draft-game-evaluation/contracts/cli.md`, dispatching to a `run_play_draft_games` stub that raises `NotImplementedError`
-- [X] T002 [P] Add `DraftGameWorkerMain.java` to `forge-connector/src/main/java/com/pricepredictor/connector/` with system-property parsing only — `seats.file`, `output.file`, `run.id`, `best.of`, `include.mirrors` — exiting 2 when a required property is missing and defaulting `best.of` to 3 with a warning, as `ValidationWorkerMain` does
+- [X] T002 [P] Add `DraftGameWorkerMain.java` to `forge-connector/src/main/java/com/pricepredictor/connector/` with system-property parsing only — `seats.file`, `output.file`, `run.id`, `best.of`, `include.mirrors` — exiting 2 when a required property is missing and defaulting `best.of` to 3 with a warning, as `PlaytestWorkerMain` does
 
 ---
 

@@ -90,21 +90,21 @@ match outcome lines are appended to `match-outcomes.txt` in the standard format.
 
 ### User Story 4 — Random-Set Evaluation (Priority: P4)
 
-As a practitioner, I want `evaluate-scorer` to use a randomly selected set by default (instead
+As a practitioner, I want `playtest-scorer` to use a randomly selected set by default (instead
 of hardcoded RVR) so that evaluation reflects the scorer's performance across the full range
 of sealed formats.
 
 **Why this priority**: This is an independent improvement to the evaluation pipeline. It does
 not block self-play match generation but makes evaluation results more representative.
 
-**Independent Test**: Run `evaluate-scorer` without `--set` and verify that the generated
+**Independent Test**: Run `playtest-scorer` without `--set` and verify that the generated
 pools come from a randomly selected set. Run with `--set RVR` and verify all pools are RVR.
 
 **Acceptance Scenarios**:
 
-1. **Given** `evaluate-scorer` is run without `--set`, **When** pools are generated, **Then**
+1. **Given** `playtest-scorer` is run without `--set`, **When** pools are generated, **Then**
    a random sealed-legal set is selected and all N pools come from that set.
-2. **Given** `evaluate-scorer` is run with `--set BLB`, **When** pools are generated, **Then**
+2. **Given** `playtest-scorer` is run with `--set BLB`, **When** pools are generated, **Then**
    all N pools come from set BLB.
 
 ---
@@ -169,9 +169,9 @@ pools come from a randomly selected set. Run with `--set RVR` and verify all poo
   determined purely by RNG.
 - **FR-011**: Self-play match outcomes MUST be appended to the same `match-outcomes.txt` file
   in the same format as Phase 0 outcomes.
-- **FR-012**: `evaluate-scorer` MUST use a randomly selected sealed-legal set by default
+- **FR-012**: `playtest-scorer` MUST use a randomly selected sealed-legal set by default
   instead of a hardcoded set.
-- **FR-013**: `evaluate-scorer` MUST accept an optional `--set` argument to override the
+- **FR-013**: `playtest-scorer` MUST accept an optional `--set` argument to override the
   random set selection.
 
 ### Key Entities

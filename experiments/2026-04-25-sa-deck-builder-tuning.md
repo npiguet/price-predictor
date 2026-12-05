@@ -53,7 +53,7 @@ temperature gets.
 
 CLI: `--sa-temperature`, `--sa-cooling`, `--sa-max-iterations`, `--restarts`
 on `build-decks`. There's also `--print-decks` to dump the human-readable
-format used by `evaluate-scorer` (sorted by mana value, lands at bottom).
+format used by `playtest-scorer` (sorted by mana value, lands at bottom).
 
 ## Initial T sweep (gen-1 6-layer scorer, 12 KTK pools)
 

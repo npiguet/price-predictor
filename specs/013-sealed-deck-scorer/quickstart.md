@@ -50,7 +50,7 @@ Monitor embedding drift — if it climbs rapidly, lower `--embedding-lr`.
 ## Step 4: Evaluate against Forge baseline
 
 ```bash
-python -m sealed evaluate-scorer \
+python -m sealed playtest-scorer \
     --checkpoint models/sealed/scorer/best_l2_h4_s4_ff1088_mlp256.pt \
     --pools 12 \
     --best-of 3 \

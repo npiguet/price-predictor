@@ -4,7 +4,7 @@ package com.pricepredictor.connector;
  * The process exit codes every main ends with.
  *
  * <p>The Python supervisors and connectors test for zero versus non-zero
- * ({@code evaluation_connector.py}, {@code pool_connector.py}, ...), so most
+ * ({@code playtest_connector.py}, {@code pool_connector.py}, ...), so most
  * non-zero codes are for the operator reading a log: they tell "the worker
  * was started wrong" apart from "the work itself failed". A supervisor
  * restarts the slot either way, except after {@link #SHARD_UNWRITABLE}, which
@@ -29,7 +29,7 @@ enum ExitCode {
     BAD_CONFIG(2),
 
     /**
-     * A file the validation worker reads or writes positionally cannot be:
+     * A file the playtest worker reads or writes positionally cannot be:
      * the matches file, or the outcomes file whose line count is where a
      * restart resumes. The same code as {@link #BAD_CONFIG}, because the
      * supervisor tells exit codes apart only from zero; it is named on its

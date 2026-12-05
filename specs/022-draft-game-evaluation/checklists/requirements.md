@@ -70,7 +70,7 @@ spec's Clarifications section:
    status line's match rate and live-worker count rather than through a skip total, which
    the autonomous-worker design leaves nobody in a position to count.
 3. **Worker-count default.** The Assumptions section deferred to "the sealed convention",
-   which does not exist — `match-outcomes` defaults to 12 and `evaluate-scorer` to 4.
+   which does not exist — `match-outcomes` defaults to 12 and `playtest-scorer` to 4.
    Fixed at 12 in FR-009.
 
 ### Architecture revision, 2026-08-09

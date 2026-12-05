@@ -10,8 +10,8 @@ import torch
 
 from price_predictor.domain.entities import TransformerConfig
 from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
-from sealed.application.evaluate_scorer import (
-    EvaluateScorerUseCase,
+from sealed.application.playtest_scorer import (
+    ScorerPlaytestUseCase,
     build_deck_pairs,
     write_round_robin_matches,
 )
@@ -231,7 +231,7 @@ class TestBuildDeckPairs:
 
 
 class TestGeneratePools:
-    """The Java pool worker draws the set; the evaluation reads its pools back."""
+    """The Java pool worker draws the set; the playtest reads its pools back."""
 
     @staticmethod
     def _fake_generate(set_code, n_pools, pools_path, *, one_random_set):
@@ -243,10 +243,10 @@ class TestGeneratePools:
 
     def test_no_set_asks_the_worker_for_one_random_set(self, tmp_path):
         with patch(
-            "sealed.application.evaluate_scorer.PoolConnector.generate",
+            "sealed.application.playtest_scorer.PoolConnector.generate",
             side_effect=self._fake_generate,
         ) as generate:
-            pools = EvaluateScorerUseCase()._generate_pools(2, tmp_path, None)
+            pools = ScorerPlaytestUseCase()._generate_pools(2, tmp_path, None)
         generate.assert_called_once_with(
             None, 2, tmp_path / "pools", one_random_set=True,
         )
@@ -254,17 +254,17 @@ class TestGeneratePools:
 
     def test_a_named_set_reaches_the_worker_as_given(self, tmp_path):
         with patch(
-            "sealed.application.evaluate_scorer.PoolConnector.generate",
+            "sealed.application.playtest_scorer.PoolConnector.generate",
             side_effect=self._fake_generate,
         ) as generate:
-            EvaluateScorerUseCase()._generate_pools(1, tmp_path, "RVR")
+            ScorerPlaytestUseCase()._generate_pools(1, tmp_path, "RVR")
         generate.assert_called_once_with(
             "RVR", 1, tmp_path / "pools", one_random_set=False,
         )
 
 
-class TestEvaluateScorerToleratesPhaseBCheckpoints:
-    """The evaluate-scorer loader ignores Phase B-only keys
+class TestPlaytestScorerToleratesPhaseBCheckpoints:
+    """The playtest-scorer loader ignores Phase B-only keys
     (`encoder_state_dict`, `encoder_config`, `train_config`) so the same code
     path scores Phase A and Phase B checkpoints identically (SC-003)."""
 
@@ -287,7 +287,7 @@ class TestEvaluateScorerToleratesPhaseBCheckpoints:
             encoder_config=asdict(encoder_cfg),
             train_config={"lr": 1e-5, "card_encoder_lr": 1e-7},
         )
-        loaded_model = EvaluateScorerUseCase()._load_model(path)
+        loaded_model = ScorerPlaytestUseCase()._load_model(path)
         assert isinstance(loaded_model, DeckScorer)
         assert loaded_model.config.n_layers == 1
         assert loaded_model.config.n_heads == 4

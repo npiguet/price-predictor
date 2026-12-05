@@ -207,7 +207,7 @@ nearest architectural twins:
    gen3 case where encoder-flat 128d vs 256d turned out *not* to be
    picker-flat is the clearest reason not to ship on encoder metrics
    alone. Plan: train scorers on top of (at minimum) 128d, 256d, and
-   512d gen4 encoders, run `evaluate-scorer` vs `forge-best`, and let
+   512d gen4 encoders, run `playtest-scorer` vs `forge-best`, and let
    the match-play numbers rank them. The deployment-economics argument
    (smaller `pooled_dim` → smaller scorer input → ~4× faster scorer
    body, once `card_embedding_layout` reads the encoder's `pooled_dim`

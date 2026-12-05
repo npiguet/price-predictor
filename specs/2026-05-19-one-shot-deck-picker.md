@@ -27,7 +27,7 @@ time guidance to training-time reward signal — the picker learns to maximize
 the scorer's evaluation of its sampled decks.
 
 The picker does not replace the scorer. The scorer remains the deck-quality
-oracle used in `match-outcomes`, `evaluate-scorer`, and as the picker's
+oracle used in `match-outcomes`, `playtest-scorer`, and as the picker's
 training reward. The picker is a new artifact in `models/sealed/picker/`,
 trained against a training scorer.
 

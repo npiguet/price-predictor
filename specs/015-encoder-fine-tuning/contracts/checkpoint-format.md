@@ -4,7 +4,7 @@
 
 Contract for the sealed scorer checkpoint files written by `train-scorer`
 and read by `train-scorer --resume`, `train-scorer --scorer-checkpoint`,
-`evaluate-scorer`, `build-decks`, and (Phase B only) `encode-cards
+`playtest-scorer`, `build-decks`, and (Phase B only) `encode-cards
 --scorer-checkpoint`.
 
 ## File Format

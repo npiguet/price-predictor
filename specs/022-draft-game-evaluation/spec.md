@@ -29,7 +29,7 @@ Rationale and sizing arithmetic live in
   `GeneratedDecksIndex` already does for `match-outcomes`. A consequence is that no count of
   failed pairings exists to report: a worker whose match fails just draws another.
 - Q: What is the worker-count default, given sealed uses 12 for `match-outcomes` and 4 for
-  `evaluate-scorer`? → A: 12, following `match-outcomes`, the long-running supervisor this
+  `playtest-scorer`? → A: 12, following `match-outcomes`, the long-running supervisor this
   most resembles.
 - Q: What build method should a Forge-reference seat carry once its deck is rebuilt by Forge's
   own builder? → A: `forge-native`. A distinct label is required, since the tally groups by

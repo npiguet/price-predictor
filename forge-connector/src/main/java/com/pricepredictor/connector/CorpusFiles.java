@@ -9,13 +9,13 @@ import java.util.stream.Stream;
 
 /**
  * How every line-per-record input the workers read is split into records:
- * seat tables, generated-decks files, validation matches, holdout and
+ * seat tables, generated-decks files, playtest matches, holdout and
  * castability card lists, and {@code DeckBuilderMain}'s stdin.
  *
  * <p>One rule for all of them — each line trimmed, blank ones skipped — so a
  * trailing space or a final blank line a Python writer or an editor leaves
  * means the same thing to every reader. Readers that pair records by
- * position (validation outcomes with their matches) depend on the skipped
+ * position (playtest outcomes with their matches) depend on the skipped
  * lines being the same everywhere they count.
  */
 final class CorpusFiles {

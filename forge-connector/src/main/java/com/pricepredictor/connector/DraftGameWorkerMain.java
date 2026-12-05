@@ -11,7 +11,7 @@ import java.nio.file.Path;
  * match-outcome row. The worker never terminates on its own — the supervisor kills it,
  * either because the run is over or because it is being recycled.
  *
- * <p>Unlike {@link ValidationWorkerMain} this worker is autonomous: it is handed a
+ * <p>Unlike {@link PlaytestWorkerMain} this worker is autonomous: it is handed a
  * population rather than a work list, and it chooses its own pairings. Nothing is
  * positionally aligned, so a pairing whose match fails writes no row at all.
  *

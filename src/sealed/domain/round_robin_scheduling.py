@@ -1,7 +1,7 @@
-"""Scheduling helpers for round-robin deck evaluation.
+"""Scheduling helpers for a scorer playtest's round-robin pairing.
 
 These helpers arrange A-deck × B-deck matches for distribution across worker
-processes. The round-robin aggregation in ``round_robin_results`` depends on
+processes. The playtest's aggregation in ``playtest_results`` depends on
 the row-major ordering produced here (match index ``k`` → A deck ``k // n_b``
 vs B deck ``k % n_b``), so keep the two modules in lockstep.
 """

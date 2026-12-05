@@ -32,7 +32,7 @@ Train a Set Transformer-based deck scorer on pairwise match outcomes using Bradl
 | II. Simplicity First | PASS | Set Transformer is the simplest attention architecture for unordered sets. Bradley-Terry is standard BCE on score differences. No speculative features. |
 | III. Data Integrity | PASS | Raw features in .npz (incremental encoding preserved). Normalization stats in checkpoint (can't desync). Validation split by match (no leakage). Missing card → clear error. |
 | IV. Domain-Driven Design | PASS | Domain: scorer model, deterministic features, training objective. Application: train, evaluate, encode use cases. Infrastructure: CLI, file I/O, model serialization, Java connector. |
-| V. MTG Forge Interoperability | PASS | Evaluation workers reuse forge-connector JAR. New Java entry point (ValidationWorkerMain) for evaluation matches. Communication via flat text files. No changes to stub library. |
+| V. MTG Forge Interoperability | PASS | Evaluation workers reuse forge-connector JAR. New Java entry point (PlaytestWorkerMain) for evaluation matches. Communication via flat text files. No changes to stub library. |
 | VI. Documentation | PASS | CLI contracts documented. Quickstart with full workflow. ML rationale covered in research.md (Set Transformer choice, Bradley-Terry loss, normalization). |
 
 ### Post-Design Check
@@ -43,7 +43,7 @@ Train a Set Transformer-based deck scorer on pairwise match outcomes using Bradl
 | II. Simplicity First | PASS | No ISAB (standard SAB sufficient for 20-29 card decks). No custom loss (standard BCE). No learning rate scheduling (manual Phase A/B). Single forward pass architecture. |
 | III. Data Integrity | PASS | Feature parsing fully tested with known card examples. Checkpoint round-trip tested. Normalization statistics validated against manual computation. |
 | IV. Domain-Driven Design | PASS | Clear layer separation — see Project Structure below. Model architecture (domain) has no file I/O concerns. CLI (infrastructure) delegates to use cases (application). |
-| V. MTG Forge Interoperability | PASS | New ValidationWorkerMain reads two pre-built decks from flat file, plays via GamePlayer, writes outcomes. Forge's SealedDeckBuilder used in a separate deck-building step. Same forge-connector module. |
+| V. MTG Forge Interoperability | PASS | New PlaytestWorkerMain reads two pre-built decks from flat file, plays via GamePlayer, writes outcomes. Forge's SealedDeckBuilder used in a separate deck-building step. Same forge-connector module. |
 | VI. Documentation | PASS | CLI contract, file format contract, quickstart, and research.md all produced. |
 
 ## Project Structure
@@ -73,17 +73,17 @@ src/sealed/
 ├── application/
 │   ├── encode_cards.py              # EXISTING — update skip logic for dimension check
 │   ├── train_scorer.py              # NEW — training use case (data loading, training loop, validation)
-│   └── evaluate_scorer.py           # NEW — evaluation use case (deck search, worker coordination)
+│   └── playtest_scorer.py           # NEW — evaluation use case (deck search, worker coordination)
 └── infrastructure/
-    ├── cli.py                       # EXISTING — add train-scorer and evaluate-scorer subcommands
+    ├── cli.py                       # EXISTING — add train-scorer and playtest-scorer subcommands
     ├── embedding_store.py           # EXISTING — no changes needed
     ├── match_outcomes_loader.py         # NEW — parse match-outcomes.txt, build PyTorch datasets
     ├── scorer_store.py              # NEW — save/load model checkpoints (.pt files)
-    └── evaluation_connector.py      # NEW — launch/manage Java ValidationWorkerMain processes
+    └── playtest_connector.py      # NEW — launch/manage Java PlaytestWorkerMain processes
 
 forge-connector/src/main/java/com/pricepredictor/connector/
-├── ValidationWorkerMain.java        # NEW — entry point for evaluation workers
-└── ValidationMatchPlayer.java       # NEW — read matches file, play games, write outcomes
+├── PlaytestWorkerMain.java        # NEW — entry point for evaluation workers
+└── PlaytestMatchPlayer.java       # NEW — read matches file, play games, write outcomes
 
 tests/unit/sealed/
 ├── domain/
@@ -93,14 +93,14 @@ tests/unit/sealed/
 ├── application/
 │   ├── test_encode_cards.py               # EXISTING — add 544-dim / skip-logic tests
 │   ├── test_train_scorer.py               # NEW — training loop, loss computation, validation
-│   └── test_evaluate_scorer.py            # NEW — deck search, result aggregation
+│   └── test_playtest_scorer.py            # NEW — deck search, result aggregation
 └── infrastructure/
     ├── test_match_outcomes_loader.py          # NEW — parsing, dataset construction, batching
     ├── test_scorer_store.py               # NEW — checkpoint save/load round-trip
-    └── test_evaluation_connector.py       # NEW — worker command construction
+    └── test_playtest_connector.py       # NEW — worker command construction
 
 forge-connector/src/test/java/com/pricepredictor/connector/
-└── ValidationMatchPlayerTest.java         # NEW — match file parsing, outcome writing, crash recovery
+└── PlaytestMatchPlayerTest.java         # NEW — match file parsing, outcome writing, crash recovery
 ```
 
 **Structure Decision**: Extends the existing `src/sealed/` package following the established domain/application/infrastructure layering. No new top-level packages. The forge-connector module gains two new Java classes in the existing package. Test structure mirrors source exactly.

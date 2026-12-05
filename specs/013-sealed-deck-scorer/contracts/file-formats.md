@@ -4,7 +4,7 @@
 
 Written by the Python evaluation script, read by Java workers.
 
-**Path**: `{work-dir}/validation-matches-{worker_id}.txt`
+**Path**: `{work-dir}/playtest-matches-{worker_id}.txt`
 
 **Format**: One match per line. Both sides are pre-built 40-card decks.
 
@@ -28,7 +28,7 @@ Lightning Bolt|Mountain|Mountain|...;Llanowar Elves|Forest|Breeding Pool|...
 
 Written by Java workers, read by the Python evaluation script.
 
-**Path**: `{input_file}-outcomes.txt` (e.g., `validation-matches-0.txt-outcomes.txt`)
+**Path**: `{input_file}-outcomes.txt` (e.g., `playtest-matches-0.txt-outcomes.txt`)
 
 **Format**: One outcome per line, corresponding to the same line number in the input file.
 

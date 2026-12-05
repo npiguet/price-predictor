@@ -12,7 +12,7 @@
 | `MatchResult` — one played match with run id, set, two build methods, two decks, `games`, `play`, duration | `forge-connector/.../MatchResult.java` | **Reuse unchanged.** It is exactly this feature's output record; the agent labels go in `methodA`/`methodB`. |
 | `GamePlayer.PlayedMatch` / `GameOutcome` — per-game winner, play-first, duration | `forge-connector/.../GamePlayer.java` | **Reuse unchanged.** Already returns every field a match-outcome row needs. |
 | `DraftRecord` / seat / booster geometry | `src/draft/infrastructure/draft_record_io.py`, `src/draft/domain/draft_geometry.py` | **Reuse.** The corpus reader and the record shape are the sampling input; no new draft-side entity. |
-| `RoundRobinOutcome` / `RoundRobinResults` — win-rate aggregation | `src/sealed/domain/round_robin_results.py` | **Do not reuse.** It indexes an N×N grid positionally and reports one fixed pair of names. This feature tallies by label with `scripts/analyze_winrates.py` instead. |
+| `PlaytestOutcome` / `PlaytestResults` — win-rate aggregation | `src/sealed/domain/playtest_results.py` | **Do not reuse.** It indexes an N×N grid positionally and reports one fixed pair of names. This feature tallies by label with `scripts/analyze_winrates.py` instead. |
 | "build method" (`forge-best`, `random`, a `build-decks --label`) | `specs/2026-03-28-sealed-deck-picker.md` § Phase 0 Step 4 | **Extend by convention, not by code.** An agent label is a new member of the same open set of tags; nothing enumerates them. |
 
 No parallel concept is introduced, so no rename is proposed.
@@ -22,9 +22,9 @@ No parallel concept is introduced, so no rename is proposed.
 | Prior art | Where | Decision |
 |---|---|---|
 | `MatchResultWriter` — appends one 10-field row per call, documented as safe for concurrent workers | `forge-connector/.../MatchResultWriter.java` | **Reuse unchanged.** It already opens/writes/closes per row for exactly this concurrency. |
-| `ValidationWorkerMain` + `ValidationMatchPlayer` — reads explicit `deckA;deckB` pairings, plays best-of-K | `forge-connector/.../Validation*.java` | **Do not extend; write a sibling.** See D1. |
+| `PlaytestWorkerMain` + `PlaytestMatchPlayer` — reads explicit `deckA;deckB` pairings, plays best-of-K | `forge-connector/.../Playtest*.java` | **Do not extend; write a sibling.** See D1. |
 | `MatchOutcomeSupervisor` — N workers, monitor threads, restart on exit, 60s status line, recycle oldest, signal handling | `src/sealed/application/match_outcomes.py` | **Extract and reuse.** See D5 and the third-instance check. |
-| `EvaluationConnector` — spawns workers over shard files, polls, restarts | `src/sealed/infrastructure/evaluation_connector.py` | **Do not reuse.** Its poll loop assumes a bounded, pre-enumerated work list; this feature's workers are autonomous. |
+| `PlaytestConnector` — spawns workers over shard files, polls, restarts | `src/sealed/infrastructure/playtest_connector.py` | **Do not reuse.** Its poll loop assumes a bounded, pre-enumerated work list; this feature's workers are autonomous. |
 | `GeneratedDecksIndex` — loads a Python-written flat deck file, indexes it, serves random decks with mirror exclusion | `forge-connector/.../GeneratedDecksIndex.java` | **Mirror directly.** It is the precedent for the seat table (D3): same file-in, sample-autonomously shape. |
 | `DeckBuilder.buildStandard` — `new SealedDeckBuilder(pool).buildDeck()` | `forge-connector/.../DeckBuilder.java` | **Reuse unchanged.** Package-visible, and the new worker shares its package. |
 | `DraftGeometry.drafted_pool` — reconstructs a seat's drafted pool from a record | `src/draft/domain/draft_geometry.py` | **Reuse unchanged.** Keeps the booster arithmetic in one language. |
@@ -42,7 +42,7 @@ delimited corpus.
 - Sampling logic in `src/draft/domain/`, importing nothing outside the domain layer.
 - Worker bridge in `src/draft/infrastructure/`, mirroring `draft_worker_connector.py`.
 - Java worker main beside its peers in `forge-connector/`, one `*Main` plus one testable
-  player class, as `ValidationWorkerMain`/`ValidationMatchPlayer` are split.
+  player class, as `PlaytestWorkerMain`/`PlaytestMatchPlayer` are split.
 - Dependency direction stays `draft → sealed → price_predictor`; nothing new points back.
 
 No deviations.
@@ -54,7 +54,7 @@ Supervising a pool of Forge JVM workers, restarting them when they die, is imple
 
 1. `src/sealed/application/match_outcomes.py` — monitor thread per worker, restart on exit,
    60-second status line, recycle the oldest worker, terminate all on SIGINT/SIGTERM.
-2. `src/sealed/infrastructure/evaluation_connector.py` — spawn over shard files, poll for
+2. `src/sealed/infrastructure/playtest_connector.py` — spawn over shard files, poll for
    progress, restart crashed or stalled workers.
 
 This feature would be the third. Principle VII therefore requires extracting the shared
@@ -67,28 +67,28 @@ new abstraction is met exactly.
 `ForgeWorkerPool` taking a command factory, a worker count, a status-line callback and a
 recycle interval. `match-outcomes` and this feature both consume it.
 
-`EvaluationConnector` is **left alone** for now: its loop is bounded and its stall
+`PlaytestConnector` is **left alone** for now: its loop is bounded and its stall
 detection has no counterpart here, so folding it in would be a speculative generalisation
 (Principle II). This unifies two of the three instances and is recorded as a follow-up
 task, not silently skipped.
 
 ## Decisions
 
-### D1 — A sibling Java worker, not an extension of `ValidationWorkerMain`
+### D1 — A sibling Java worker, not an extension of `PlaytestWorkerMain`
 
 **Decision**: add `DraftGameWorkerMain`, `SeatTableIndex` and `DraftGamePlayer` to
 `forge-connector`, reusing `GamePlayer` and `MatchResultWriter` unchanged.
 
-**Rationale**: `ValidationMatchPlayer` collapses a played match to `winsA;winsB`
-(`ValidationMatchPlayer.appendOutcome`). That two-number format is consumed *positionally*
-by `aggregate_results` in `src/sealed/domain/round_robin_results.py`, which recovers the
+**Rationale**: `PlaytestMatchPlayer` collapses a played match to `winsA;winsB`
+(`PlaytestMatchPlayer.appendOutcome`). That two-number format is consumed *positionally*
+by `aggregate_results` in `src/sealed/domain/playtest_results.py`, which recovers the
 pairing from row order and requires a perfect-square row count. Changing what that worker
-writes would break `evaluate-scorer`. The new player writes a full `MatchResult` instead,
+writes would break `playtest-scorer`. The new player writes a full `MatchResult` instead,
 which is a different output contract for a different consumer.
 
 **Alternatives considered**:
 
-- *Extend `ValidationMatchPlayer` with a mode flag* — rejected: two output formats behind a
+- *Extend `PlaytestMatchPlayer` with a mode flag* — rejected: two output formats behind a
   flag in one class, with a working consumer depending on the old one.
 - *Have Python join worker outcomes back to pairings* — rejected: the outcome file carries
   no pairing identity and no `games`/`play`/duration, so Python would have to reconstruct
@@ -186,9 +186,9 @@ sealed-pool matches.
 
 ### D8 — `--best-of` needs no new plumbing
 
-**Decision**: pass `-Dbest.of` as `EvaluationConnector._build_worker_command` already does.
+**Decision**: pass `-Dbest.of` as `PlaytestConnector._build_worker_command` already does.
 
-**Rationale**: `ValidationWorkerMain` reads `-Dbest.of` and hands it to
+**Rationale**: `PlaytestWorkerMain` reads `-Dbest.of` and hands it to
 `new GamePlayer(bestOf)`, which sets `GameRules.setGamesPerMatch`. The new main does the
 same. Forge ends the match at a majority, so `games` has the length the format expects.
 
@@ -239,7 +239,7 @@ than needing a special case.
 The two dependencies the root spec left open (§ 9 of its earlier draft) are now answered:
 
 - **Can the caller read back which side played first?** Yes. `GamePlayer.GameOutcome`
-  carries `playFirst` per game; only `ValidationMatchPlayer` throws it away. The spec's
+  carries `playFirst` per game; only `PlaytestMatchPlayer` throws it away. The spec's
   earlier requirement to *control* play-first was withdrawn, so reading it back is enough.
 - **Can results be joined to their input pairing?** Not with the existing worker, and the
   new design removes the need: the worker writes the finished row itself (D2), so the join

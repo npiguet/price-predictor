@@ -31,7 +31,7 @@ on the same pool in **47 of 48 pools**, with the only negative pool losing by
 just 3.5 pp. Aggregate match win rate across both evaluation runs is ~61% /
 39% on 6,331 games.
 
-The evaluation used two independent `evaluate-scorer` runs (same checkpoint,
+The evaluation used two independent `playtest-scorer` runs (same checkpoint,
 same configuration, `--pools 24 --best-of 7 --workers 12`, set randomly
 chosen each run):
 
