@@ -72,6 +72,10 @@ _Avoid_: held-out split, held-out set, test set, val set
 The checkpoint whose weights a new training run starts from, with a fresh optimizer and its epochs counted from zero. Resuming a run instead continues that same run from its own last checkpoint.
 _Avoid_: bootstrap, warm start, seed checkpoint
 
+**Reference model**:
+The model a reinforcement-learning run starts from, kept frozen; it is meant to be a model trained by imitation, of the Forge AI's draft picks or of deck search's decks. The model in training is penalised for drifting away from it, which keeps it where the deck scorer can judge its decks.
+_Avoid_: anchor, KL anchor, prior, anchor picker, prior picker
+
 **Head**:
 An output layer that a model puts on top of what it computes in common; each of its outputs is one prediction, and one head can have several.
 _Avoid_: output (for the layer itself)
