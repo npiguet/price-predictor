@@ -242,6 +242,20 @@ class TestTrainScorerCliRejections:
         assert "has no 'best_scorer_accuracy' entry" in err
         assert "train-scorer" in err
 
+    def test_resume_without_train_config_rejected_by_name(self, tmp_path, capsys):
+        ckpt = tmp_path / "phase_a.pt"
+        cfg = ScorerConfig()
+        model = DeckScorer(cfg)
+        ScorerStore().save_checkpoint(
+            model, torch.optim.Adam(model.parameters(), lr=1e-3), epoch=1,
+            best_scorer_accuracy=0.5, config=cfg, path=ckpt,
+        )
+        with patch("sealed.application.train_scorer.TrainScorerUseCase") as mock_use_case:
+            rc = run_train_scorer(_train_args(resume=str(ckpt)))
+        assert rc == 2
+        mock_use_case.assert_not_called()
+        assert "has no 'train_config' entry" in capsys.readouterr().err
+
     def test_resume_without_validation_fraction_rejected_by_name(self, tmp_path, capsys):
         ckpt = tmp_path / "phase_a.pt"
         cfg = ScorerConfig()

@@ -39,3 +39,27 @@ def test_build_decks_exits_2_naming_the_missing_entry(
         cli.main()
     assert exit_.value.code == 2
     assert "'best_scorer_accuracy'" in capsys.readouterr().err
+
+
+def test_train_picker_resume_without_train_config_exits_2_naming_it(
+    tmp_path: Path, monkeypatch, capsys,
+) -> None:
+    from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
+    from sealed.infrastructure.picker_store import PickerStore
+
+    config = DeckPickerConfig(embedding_dim=16, n_layers=1, n_heads=2, d_ff=32)
+    picker = DeckPicker(config)
+    resume = tmp_path / "latest.pt"
+    PickerStore().save_checkpoint(
+        picker, torch.optim.Adam(picker.parameters()), epoch=1,
+        best_validation_reward=0.0, config=config, path=resume,
+    )
+    executed = []
+    monkeypatch.setattr("sealed.application.train_picker.TrainPickerUseCase.execute",
+                        lambda _self, config: executed.append(config))
+    monkeypatch.setattr(sys, "argv", ["sealed", "train-picker", "--resume", str(resume)])
+    with pytest.raises(SystemExit) as exit_:
+        cli.main()
+    assert exit_.value.code == 2
+    assert executed == []
+    assert "has no 'train_config' entry" in capsys.readouterr().err

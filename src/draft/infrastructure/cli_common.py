@@ -51,15 +51,11 @@ def _load_resumed_run(args: argparse.Namespace) -> _ResumedRun | None:
         return _ResumedRun(train_config=None)
     from draft.infrastructure.draft_agent_store import DraftAgentStore
     from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
-    from sealed.infrastructure.cli_resume import (
-        require_resumed_card_embeddings_path,
-        require_resumed_validation_fraction,
-    )
+    from sealed.infrastructure.cli_resume import RESUMED_ENTRIES, require_resumed_train_config
 
     try:
         resumed = DraftAgentStore().load_checkpoint(Path(args.resume))
-        require_resumed_validation_fraction(resumed.train_config, Path(args.resume))
-        require_resumed_card_embeddings_path(resumed.train_config, Path(args.resume))
+        require_resumed_train_config(resumed.train_config, Path(args.resume), RESUMED_ENTRIES)
     except (FileNotFoundError, MissingCheckpointEntry) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return None

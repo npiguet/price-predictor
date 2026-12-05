@@ -35,49 +35,25 @@ def dataclass_default(
     )
 
 
-def require_resumed_validation_fraction(
-    train_config: Mapping[str, Any] | None, path: Path,
+#: The ``train_config`` entries every resumed trainer reads, so that a resumed
+#: run never falls back to the default validation set or to the card
+#: embeddings beside the cards.
+RESUMED_ENTRIES: tuple[str, ...] = ("validation_fraction", "card_embeddings_path")
+
+
+def require_resumed_train_config(
+    train_config: Mapping[str, Any] | None, path: Path, keys: Iterable[str],
 ) -> None:
-    """Raise :class:`MissingCheckpointEntry` naming ``validation_fraction`` when
-    the resumed checkpoint stores a ``train_config`` without it, so the resumed
-    run never falls back to the default validation set."""
+    """Raise :class:`MissingCheckpointEntry` naming ``train_config`` when the
+    resumed checkpoint stores none, or naming the first of ``keys`` its
+    ``train_config`` lacks, so the resumed run never falls back to a default."""
     from price_predictor.infrastructure.torch_checkpoint import required_entry
 
-    if train_config is not None:
-        required_entry(
-            dict(train_config), "validation_fraction", path,
-            "Train again instead of resuming it.",
-        )
-
-
-def require_resumed_card_embeddings_path(
-    train_config: Mapping[str, Any] | None, path: Path,
-) -> None:
-    """Raise :class:`MissingCheckpointEntry` naming ``card_embeddings_path`` when
-    the resumed checkpoint stores a ``train_config`` without it, so the resumed
-    run never falls back to reading the card embeddings beside the cards."""
-    from price_predictor.infrastructure.torch_checkpoint import required_entry
-
-    if train_config is not None:
-        required_entry(
-            dict(train_config), "card_embeddings_path", path,
-            "Train again instead of resuming it.",
-        )
-
-
-def require_resumed_card_encoder_lr(
-    train_config: Mapping[str, Any] | None, path: Path,
-) -> None:
-    """Raise :class:`MissingCheckpointEntry` naming ``card_encoder_lr`` when the
-    resumed scorer checkpoint stores a ``train_config`` without it, so the
-    resumed run never falls back to the default Phase A encoder learning rate."""
-    from price_predictor.infrastructure.torch_checkpoint import required_entry
-
-    if train_config is not None:
-        required_entry(
-            dict(train_config), "card_encoder_lr", path,
-            "Train again instead of resuming it.",
-        )
+    remedy = "Train again instead of resuming it."
+    if train_config is None:
+        required_entry({}, "train_config", path, remedy)
+    for key in keys:
+        required_entry(dict(train_config), key, path, remedy)
 
 
 def resolve_resumable_args(

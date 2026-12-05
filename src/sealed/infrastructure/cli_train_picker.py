@@ -9,8 +9,8 @@ from pathlib import Path
 
 from sealed.infrastructure.cli_common import _add_card_embeddings_path, _missing_paths_error
 from sealed.infrastructure.cli_resume import (
-    require_resumed_card_embeddings_path,
-    require_resumed_validation_fraction,
+    RESUMED_ENTRIES,
+    require_resumed_train_config,
     resolve_resumable_args,
 )
 
@@ -367,8 +367,7 @@ def _load_resumed_picker(args: argparse.Namespace) -> _ResumedPicker | int:
         return _ResumedPicker()
     try:
         resumed = PickerStore().load_checkpoint(Path(args.resume))
-        require_resumed_validation_fraction(resumed.train_config, Path(args.resume))
-        require_resumed_card_embeddings_path(resumed.train_config, Path(args.resume))
+        require_resumed_train_config(resumed.train_config, Path(args.resume), RESUMED_ENTRIES)
     except (FileNotFoundError, MissingCheckpointEntry) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2

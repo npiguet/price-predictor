@@ -10,9 +10,8 @@ from pathlib import Path
 from sealed.application.train_scorer import TrainScorerConfig
 from sealed.infrastructure.cli_common import _add_card_embeddings_path, _missing_paths_error
 from sealed.infrastructure.cli_resume import (
-    require_resumed_card_embeddings_path,
-    require_resumed_card_encoder_lr,
-    require_resumed_validation_fraction,
+    RESUMED_ENTRIES,
+    require_resumed_train_config,
     resolve_resumable_args,
 )
 
@@ -421,9 +420,9 @@ def _load_scorer_checkpoints(args: argparse.Namespace) -> _ResumedScorer | int:
     try:
         if args.resume is not None:
             loaded = ScorerStore().load_checkpoint(Path(args.resume))
-            require_resumed_validation_fraction(loaded.train_config, Path(args.resume))
-            require_resumed_card_embeddings_path(loaded.train_config, Path(args.resume))
-            require_resumed_card_encoder_lr(loaded.train_config, Path(args.resume))
+            require_resumed_train_config(
+                loaded.train_config, Path(args.resume), (*RESUMED_ENTRIES, "card_encoder_lr"),
+            )
             resumed = _ResumedScorer(loaded.train_config, loaded.encoder_state_dict is not None)
         if args.scorer_checkpoint is not None:
             ScorerStore().load_checkpoint(Path(args.scorer_checkpoint))
