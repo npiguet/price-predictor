@@ -53,7 +53,7 @@ In scope
 - Collection: the gen-3 record schema, every line of a permanent, keyword lines, the new
   snapshot fields, the combat snapshot, state-based checks, the playability verdict and its
   checks, resolution branches, new record coverage, the dropped-event count, record moments
-  and the two variant rounds (§ 8).
+  and the two altered-card rounds (§ 8).
 - The model input: widths, line flags, command-zone and library slots, card, player and
   global inputs, and keyword flags (§ 9).
 - The relation-aware trunk and its relation types (§ 10).
@@ -175,8 +175,8 @@ Every mechanical and legality rule that some Forge card can produce gets a scena
 minimal pair of boards on which changing one fact flips the rule's outcome.
 
 - A scenario sets a board, lists every decision already taken, and gives at least two
-  variants.
-- Each variant has a polarity: `fires` (the rule's effect happens), `does not fire`, or
+  scenario variants.
+- Each scenario variant has a polarity: `fires` (the rule's effect happens), `does not fire`, or
   `other` for a third branch.
 - Distinct mechanisms get distinct scenarios, even where their outcomes look alike.
 - Cards are named as Forge names them. A vanilla card is preferred over one with other
@@ -187,16 +187,16 @@ minimal pair of boards on which changing one fact flips the rule's outcome.
 - Each scenario is checked against the rules text and against the Forge script of every
   card it uses.
 - A scenario names the record kind and observable outcome its detector looks for, and its
-  contrasting variant gives the near miss the detector rejects.
+  contrasting scenario variant gives the near miss the detector rejects.
 - A detector counts a near miss only where its declaration names the rule's situation through
   a scoping parameter of its family (a source's keyword, API, token kind or script parameter,
   a judged entity's type or keyword, a targeted stack object, a decision taken with the stack
-  holding an object). A declaration without one has a `fires` side only.
-- A variant whose operation (§ 6) is `pt`, `keyword`, `colour_type`, `counters` or
+  holding an object). A declaration without one has a `fires` polarity only.
+- A scenario variant whose operation (§ 6) is `pt`, `keyword`, `colour_type`, `counters` or
   `replace_card` carries a `script_edit`: the card it changes, as Forge names it, and the
-  script lines removed from and added to that card's Forge script to make the variant's one
+  script lines removed from and added to that card's Forge script to make the scenario variant's one
   fact. `validate` checks that the card has a Forge script and that every removed line is in
-  it. The steered variant round reads it (§ 8.15).
+  it. The steered altered-card round reads it (§ 8.15).
 
 ## 4.4 Review against Forge
 
@@ -280,7 +280,7 @@ one fact that flips its outcome. The real record and the forked one form a minim
 from a real game.
 
 - The scenario's base variant is the situation the fork waits for on the live board.
-  Each other variant's change is the perturbation the fork applies.
+  Each other scenario variant's change is the perturbation the fork applies.
 - A rule enabled for directed forks has a board precondition: a hand-written Java
   predicate over the live game in `forge-connector`, registered by rule id, judging
   whether the board meets the base variant. It decides only when to fork. The fork's
@@ -290,7 +290,7 @@ from a real game.
 - From the fork on, each seat keeps its live controller, Forge AI or random player, and
   decides afresh, as in interventional forks. A fork is kept whether or not its decisions
   match the ones the live game goes on to make.
-- Each variant's change is classified into one fork operation, or marked unclassifiable
+- Each scenario variant's change is classified into one fork operation, or marked unclassifiable
   with a reason:
 
   | operation | change |
@@ -307,30 +307,30 @@ from a real game.
   | `move_card` | move a card between hand, library and graveyard, change which card sits in one of them, or empty a library |
 
 - All ten operations are built. The damage-step probe is the existing "remove a keyword"
-  operation. A variant marked unclassifiable has no operation.
+  operation. A scenario variant marked unclassifiable has no operation.
 - An operation edits the fork's copy without the event the change would raise in a game: a
   removed permanent triggers no leaves-the-battlefield ability and goes to no zone, a card
   put onto the battlefield triggers no enters ability and no replacement, a moved card counts
   as no draw, discard or mill, and an emptied library's cards go to no zone. The per-turn
   counts stay as the live game left them.
-- No operation forces a choice, a target or a timing on a seat. The one play a variant may
+- No operation forces a choice, a target or a timing on a seat. The one play a scenario variant may
   force beside its operation is below.
-- A variant may force one play in its fork, made by a seat its precondition binds: a cast or
+- A scenario variant may force one play in its fork, made by a seat its precondition binds: a cast or
   activation of a bound card's line in the fork's own step, its targets and X named or drawn
   from the fork's own random stream; a yes or no to a "you may" a bound card's line asks; or a
   bound creature's attack. A modal line is never forced. A play
   that cannot be made is a counted refusal and the fork writes nothing. The forcing seat
   exists in the fork's copy only, and no record member marks a forced play.
-- A variant may keep its bound cards' records: in its fork their decision candidates and
+- A scenario variant may keep its bound cards' records: in its fork their decision candidates and
   their triggers' not-fired evaluations are written without the sampling that drops them.
 - No fork of any kind resolves a restart of the game: it ends as a counted refusal first.
 - Directed forks are registered for 704.5f and 702.98a whatever their counts, and for every
   rule that gen-2's per-rule counts (§ 5.2) show with fewer than 100 `fires` records or with
-  no `does_not_fire` record, where one of its variants has an operation. A rule no fork can
+  no `does_not_fire` record, where one of its scenario variants has an operation. A rule no fork can
   serve is left out with its own reason (`NOT_DIRECTED` in `scripts/rules_catalogue.py`).
   The list is `rules/directed-fork-rules.txt`.
-- A rule's registered variant makes the side its counts lack, forcing the play that side
-  needs where Forge's AI does not make it.
+- A rule's registered scenario variant makes the polarity its counts lack, forcing the play that
+  polarity needs where Forge's AI does not make it.
 - The collector evaluates each enabled rule's board precondition at every phase
   boundary. When it holds, the collector may fork, apply the operation and play the fork
   on to the end of the current turn, recording it. The fork is then discarded, and the
@@ -348,20 +348,21 @@ from a real game.
   generator seeded per game. A rule's own probability is the property
   `effect.directed.probability.<rule>`; a rule without one takes
   `--directed-fork-probability`, and a rule at 0 is never forked.
-- A rule's probability is 0 once each of its sides has reached its count, 1 while a side is
-  still at zero, and in between the larger of 0.05 and the share of the count its shorter side
-  misses.
+- A rule's probability is 0 once each of its counted polarities has reached its count, 1 while a
+  polarity is still at zero, and in between the larger of 0.05 and the share of the count its
+  shorter polarity misses.
 - A command that counts no shard (`match-outcomes`) takes, as `--directed-fork-probabilities FILE`,
-  the count a side needs and each rule's records on its one registered side, which
+  the count a polarity needs and each rule's records on its one registered polarity, which
   `scripts/rules_catalogue.py directed-rules --probabilities-output` writes from the counts file.
   It computes each rule's probability from them at start, and again at every status line with the
   forks its workers report kept added; each worker started after takes those. A rule whose
-  registered variants make two sides is refused at start.
+  registered scenario variants have two polarities is refused at start.
 - `collect-altered-cards` recomputes the probabilities before its first round and after each round,
   from the directed forks (the games holding a record with `directed` set and `aimed_at` naming the rule,
   cut games left out) its own and its continued runs' shards hold, each shard counted once. A rule's
-  sides are the polarities of its catalogue variants classified into an operation, a fork's side is
-  its variant's polarity, and each side needs `--steer-floor` forks. A rule with no fork yet is at 1.
+  counted polarities are those of its catalogue scenario variants classified into an operation, a
+  fork counts under its scenario variant's polarity, and each counted polarity needs `--steer-floor`
+  forks. A rule with no fork yet is at 1.
   `collect-coverage` runs no directed fork and sets none.
 - When several rules match at one boundary, they are drawn in descending order of probability,
   ties broken by their order in `--directed-fork-rules`, so the per-game budget goes first to
@@ -375,7 +376,7 @@ from a real game.
   supervisor sums them into `run.json` as `directed_fork_tally`. A throwing precondition reads
   as not met and is a worker-failure kind.
 - A directed-fork record carries `aimed_at` set to the rules of its registration, `fork = true`,
-  `interventional = false`, `directed` naming the variant and the operation applied, and
+  `interventional = false`, `directed` naming the scenario variant and the operation applied, and
   `mirror_of` null: a phase boundary leaves no live record open (§ 8.1).
 - The base spec's score check against the live game before any change applies.
 
@@ -614,7 +615,7 @@ keyed as `attributed_to` spells the segment; `[]` where none resolved.
 
 - A charm mode cast through Flashback is keyed to a sidecar line.
 - An ability a clone gains from the card it copies is keyed to that card's line.
-- A variant record's key names its file under `altered-card-scripts/`.
+- An altered card's record key names its file under `altered-card-scripts/`.
 - The random player does not repeat a free activation whose resolution changes nothing.
 - Under `--count-dropped-events`, the collector counts each event that arrives while no
   record is open, by event type and engine phase.
@@ -684,49 +685,49 @@ its events and payload are what the moment changed. No board after the moment is
   no counters, not attached, not in combat, controlled by its owner, face up, not entered this
   turn, nothing chosen. Its name, types and lines are its library face's.
 
-## 8.15 Variant rounds
+## 8.15 Altered-card rounds
 
 This section replaces the base spec's single variant round and its `--variant-volume`.
 `collect-altered-cards --round` runs one of two rounds.
 
-| round | variants | `aimed_at` | the round ends when |
+| round | altered cards | `aimed_at` | the round ends when |
 |---|---|---|---|
-| `untargeted` | one of every eligible source script | the run's `--directed-fork-rules`, `[]` when it names none | every variant has `--altered-card-games` games or has retired |
+| `untargeted` | one of every eligible source script | the run's `--directed-fork-rules`, `[]` when it names none | every altered card has `--altered-card-games` games or has retired |
 | `steered` | aimed at the short (rule, polarity) pairs of a `rule-counts` file | the rules of the game's two decks | no short pair is left that has not retired |
 
 Both rounds
 
 - An eligible source script is a single-faced Forge script of a card that is not held out
   under `build-corpus`'s holdout, with a parameter the base spec's perturbations can change.
-- A variant's games are the distinct games holding a record whose acting key, or decision
-  candidate's key, names the variant's script file.
+- An altered card's games are the distinct games holding a record whose acting key, or decision
+  candidate's key, names the altered card's script file.
 - A round plays `--decks-per-round` matches at a time, as the coverage collector does, each
-  variant weighted by how many games it lacks. A variant with no new game in
-  `--no-progress-rounds` rounds whose games showed it retires. A variant whose script was
+  altered card weighted by how many games it lacks. An altered card with no new game in
+  `--no-progress-rounds` rounds whose games showed it retires. An altered card whose script was
   written into decks that no game of the round showed retires after three times as many
-  such rounds. A round that gives the variant a game resets both counts; a round whose decks
+  such rounds. A round that gives the altered card a game resets both counts; a round whose decks
   hold none of it changes neither.
-- Every variant, steered ones included, is written to the variant tree as a script file with
+- Every altered card, steered ones included, is written to the altered-card tree as a script file with
   its sidecar before any deck holds it, and stays there for good, because its records join its
-  lines by key and training encodes its text from that file. A variant is deleted only before
+  lines by key and training encodes its text from that file. An altered card is deleted only before
   any deck holds it, when it prints a held-out text.
-- A variant is named `<card> Altered <h>`, `h` the first eight hex digits of the SHA-256 of
-  its perturbed script. A variant whose file already exists is the same script and is
-  reused, so a repeated or resumed round never rewrites a variant under its name.
+- An altered card is named `<card> Altered <h>`, `h` the first eight hex digits of the SHA-256 of
+  its perturbed script. An altered card whose file already exists is the same script and is
+  reused, so a repeated or resumed round never rewrites an altered card under its name.
 - A numeric perturbation never sets a parameter to 0, because a zero amount can turn a free
   ability into one that changes nothing, which the Forge AI activates again without end.
-- Every `.txt` file in the variant tree is a variant script, because Forge loads every
-  `.txt` file staged into its custom-cards directory as a card. The list of variants Forge
+- Every `.txt` file in the altered-card tree is an altered-card script, because Forge loads every
+  `.txt` file staged into its custom-cards directory as a card. The list of altered cards Forge
   loaded is written under another extension.
-- A round's staged variants are removed from Forge's custom-cards directory when the round
+- A round's staged altered cards are removed from Forge's custom-cards directory when the round
   ends.
-- A variant's lines have no prose. On either surface each is encoded from its script reading:
+- An altered card's lines have no prose. On either surface each is encoded from its script reading:
   the line's script opened by `[SCRIPT]`, with every `...Description$`, `TgtPrompt$`,
   `SelectPrompt$`, `ChoiceTitle$`, `CostDesc$` and `RepeatOptionalMessage$` parameter
   dropped, read by the script surface's grammar (camel case split, `$` and `|` as tokens).
   These parameters restate the card's printed wording, which the perturbation does not change.
 - `build-vocab` stages the script lines of the converted trees on both surfaces, so the
-  prose vocabulary holds every API name and parameter key a variant reads. The vocabulary
+  prose vocabulary holds every API name and parameter key an altered card reads. The vocabulary
   file's header records its surface, and every reader takes the surface from it.
 
 Steered round
@@ -739,18 +740,18 @@ Steered round
   polarities.
 - A pair's carriers are the cards its rule's scenarios name, and the cards whose lines are
   condition entities of the rule's tags in the counted records, as `rule-counts` lists them
-  (§ 16). A held-out card and a multi-faced card carry no variant.
+  (§ 16). A held-out card and a multi-faced card yield no altered card.
 - A carrier gets two kinds of edit:
   - the `script_edit` of a scenario variant of the pair's rule and polarity that names the
     carrier (§ 4.3);
   - a near miss: one numeric shift or selector swap of the base spec's perturbations, on a
     line of the carrier that the rule's tags act through.
-- Each pair gets `--steer-altered-cards` × its shortfall ÷ the summed shortfall variants, at least
-  one. A (carrier, edit) pair yields at most one variant.
-- A steered deck holds the variants of one rule. Each record of a steered game carries
+- Each pair gets `--steer-altered-cards` × its shortfall ÷ the summed shortfall altered cards, at least
+  one. A (carrier, edit) pair yields at most one altered card.
+- A steered deck holds the altered cards of one rule. Each record of a steered game carries
   `aimed_at`, the rules of its two decks.
 - The round iterates:
-  1. generate the variants of every short pair not retired;
+  1. generate the altered cards of every short pair not retired;
   2. play them until each has `--altered-card-games` games or has retired;
   3. count the pairs again over the corpus and the round's shards;
   4. retire every rule whose short polarity gained fewer than `--steer-min-gain` records in
@@ -758,7 +759,7 @@ Steered round
   A later iteration draws carriers and edits no earlier one used. The round also ends after
   `--steer-iterations` iterations.
 - In a steered game, the intervention scheduler's first pass at each boundary forces the
-  lines of the variant cards each player holds, in the zones and under the budgets the
+  lines of the altered cards each player holds, in the zones and under the budgets the
   other two passes use, before the pass for lines that branch on whose turn it is.
 
 # 9. Model input
@@ -1219,7 +1220,7 @@ get examples from three sources, in amounts per-rule rebalancing sets:
 - Rule-labelled copies: a copy of a real record grants a creature a protection quality and
   relabels the outcomes by rule 702.16: damage prevented, a block or target made illegal,
   an Aura put into the graveyard.
-- Variant scripts: `collect-altered-cards` swaps a protection keyword's quality as a
+- Altered-card scripts: `collect-altered-cards` swaps a protection keyword's quality as a
   whitelisted selector.
 - Interventional forks: a fork grants protection mid-game and plays the turn on.
 
@@ -1430,7 +1431,7 @@ Gate 1 keeps the base spec's three margins and thresholds, read as follows.
   (§ 12.4).
 - Records from probe forks and interventional resolutions, and aimed records (every record
   carrying `aimed_at`, § 5.3), are not rule-test records.
-- Records matching a variant of polarity `other` are not rule-test records.
+- Records matching a scenario variant of polarity `other` are not rule-test records.
 - Records whose outcome differs from their scenario's expected outcome, the records that
   send a scenario to review (§ 4.4), are not rule-test records.
 - For each of the rule's effective outputs (§ 12.1), a rule test reads the model's
@@ -1487,7 +1488,7 @@ python -m effects rule-counts
     --records-dir DIR                    records to count; gen-2 or gen-3
     --output PATH                        the counts file, inside an inputs run
     [--cards-folder DIR]                 repeatable; default the gen-3 converted trees; sidecars the detectors read
-    --altered-card-scripts DIR                the variant sidecars; an empty value reads none
+    --altered-card-scripts DIR                the altered-card sidecars; an empty value reads none
     [--rules-dir DIR]                    default rules; scenarios and their detectors
     [--workers N]                        default 12, 1 to 12, never the CPU count; parallel shard readers
 
@@ -1540,13 +1541,13 @@ protocol).
 ```
 python -m effects collect-altered-cards
     [--round untargeted|steered]         default untargeted (§ 8.15)
-    [--altered-card-games N]                  default 2; games each variant is played to
+    [--altered-card-games N]                  default 2; games each altered card is played to
     [--rule-counts PATH]                 steered only, required there; the corpus's own counts
     [--steer-floor N]                    default 100; records below which a (rule, polarity) is short
-    [--steer-altered-cards N]                 default 2000; variants per iteration, split by shortfall
+    [--steer-altered-cards N]                 default 2000; altered cards per iteration, split by shortfall
     [--steer-min-gain N]                 default 1; records an iteration must add to keep a rule
     [--steer-iterations N]               default 5
-    [--no-progress-rounds N]             default 3; rounds without a new game before a variant retires
+    [--no-progress-rounds N]             default 3; rounds without a new game before an altered card retires
 ```
 
 `--variant-volume` is removed.
@@ -1582,7 +1583,7 @@ Startup validation
   `--playability-rate`.
 - `match-outcomes` and `collect-altered-cards` check that every rule in
   `--directed-fork-rules` has a detector, a board precondition (§ 6) and at least one
-  contrasting variant classified into a fork operation.
+  contrasting scenario variant classified into a fork operation.
 - `collect-coverage` and `collect-altered-cards` refuse to start without a holdout source
   (`--exclude-cards`, `--split-from` or `--training-corpus`).
 - `collect-altered-cards --round steered` refuses to start without `--rule-counts`, or with a
@@ -1631,7 +1632,7 @@ Printed output
 
 | file | written | purpose |
 |---|---|---|
-| `rules/` | by the catalogue scripts | catalogue, triage, scenarios with their variants' `script_edit` (§ 4.3), findings; formats in `rules/README.md` |
+| `rules/` | by the catalogue scripts | catalogue, triage, scenarios with their scenario variants' `script_edit` (§ 4.3), findings; formats in `rules/README.md` |
 | `rules/heads/<unit>.jsonl` | by the map | per-rule verdict, missing facts, gen-3 fields, learnable after gen-3 |
 | `rules/gen3-fields.json`, `rules/GEN3-FIELDS.md` | by the map's merge | gen-3's inputs, outputs, extensions and fixes |
 | effect-record shards | by collection | gen-3 records, `generation: 3`, aimed records marked by `aimed_at` (§ 8.1) |
@@ -1639,9 +1640,9 @@ Printed output
 | curated shards | by `build-corpus` | every record carries `curation` (natural share, copies, drawn rule, drawn rules, condition and outcome entities, class weight); a protection copy is the synthetic record `<record_id>~pc<i>` (§ 12.1, § 12.3) |
 | `manifest.json` | by `build-corpus` | adds per-rule counts by source (§ 5.2), the map snapshot: each tagged rule's verdict and outputs, with the map's content hash, and each rule's effective outputs (§ 12.1), per-rule budgets per polarity, one-sided rules and unbudgeted rules (§ 12.1), one-sided conditions (§ 12.2), rules left out of a validation half and `turn_action` records left out by subkind (§ 12.4), the closed subtype and keyword lists (§ 11.2, § 11.3), and each validation stratum's selection and reporting halves (§ 14.2) |
 | the `rule-counts` file (`--output`) | by `rule-counts` | per-rule counts by source over a records set (§ 5.2), and per rule its carriers with the lines its tags act through (§ 8.15) |
-| the variant tree (`--altered-card-scripts`) | by `collect-altered-cards` | variant scripts of both rounds, named by their script's hash, with their sidecars (§ 8.15) |
+| the altered-card tree (`--altered-card-scripts`) | by `collect-altered-cards` | altered-card scripts of both rounds, named by their script's hash, with their sidecars (§ 8.15) |
 | `selection-set-<corpus digest>.json` in `--probe-set-dir` | by the freeze | per validation stratum and half: the probe items, the grid records, the rule tests and the deviance sample; the balance ratio r, each item's standard error, the items left out by the precision target and the thresholds; a content digest (§ 14.2) |
-| checkpoints | by `train-effect-model` | add the relation tables, the averaged weights, the best control score, the loss denominators, the run's settings as one dict that `resume.pt` holds too (every flag that shapes a step, `--rule-mask`, `--deviance-floor`, `--ema-epochs`, `--stratum-weight` and `--relation-values` included, and the variant-script tree the run read), the manifest's map content hash and the selection set's digest; record the input layout `gen-3` and a sha256 digest of every ordered name list that fixes a row or column of the model's tables (the relation types in table order (§ 10.3), every input vocabulary, each output head's fields and classes), and every loader refuses a checkpoint of any other layout, gen-1 and gen-2 included, with a different digest, recording no digest of a list, or recording its settings in another shape |
+| checkpoints | by `train-effect-model` | add the relation tables, the averaged weights, the best control score, the loss denominators, the run's settings as one dict that `resume.pt` holds too (every flag that shapes a step, `--rule-mask`, `--deviance-floor`, `--ema-epochs`, `--stratum-weight` and `--relation-values` included, and the altered-card tree the run read), the manifest's map content hash and the selection set's digest; record the input layout `gen-3` and a sha256 digest of every ordered name list that fixes a row or column of the model's tables (the relation types in table order (§ 10.3), every input vocabulary, each output head's fields and classes), and every loader refuses a checkpoint of any other layout, gen-1 and gen-2 included, with a different digest, recording no digest of a list, or recording its settings in another shape |
 | `resume.pt` | every epoch | adds the averaged weights, the loss denominators and the best control score |
 | knowledge-probe scorecards | per checkpoint | add the selection set's digest and, per stratum and half, the probes of § 14.5 and the rule tests |
 | `ability-cache[.<variant>].stamp.json` in `--output-root` | by `encode-abilities`, after the variant's last cache file (removed before its first) | the sha256 of the checkpoint file, its vocabulary's encoding surface, its vocabulary hash and the sidecar digest of the `--cards-folder` trees the cache was encoded from |

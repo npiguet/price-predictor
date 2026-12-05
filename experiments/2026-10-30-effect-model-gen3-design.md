@@ -518,14 +518,14 @@ once they are made.
 
 **Each mechanical rule gets a scenario: a minimal pair of boards on which changing one fact flips
 its outcome.** A scenario sets a board, lists every decision already taken, and gives at least two
-variants. Grizzly Bears dealt 2 damage by Shock dies; a Centaur Courser in its place survives.
+scenario variants, versions of the board that differ by one fact. Grizzly Bears dealt 2 damage by Shock dies; a Centaur Courser in its place survives.
 Distinct mechanisms get distinct scenarios. Red Elemental Blast whose target stops being blue in
 response fizzles under rule 608.2b, while Pyroblast aimed at a non-blue spell resolves and does
 nothing. Both look like "nothing happened" and are different rules.
 
 **Counting a rule needs a detector that recognizes it in a record, and each scenario says what its
 detector looks for.** The scenario gives the record kind and the observable outcome, and its
-contrasting variant gives the near miss the detector must reject. A detector is also a coverage
+contrasting scenario variant gives the near miss the detector must reject. A detector is also a coverage
 counter, so the same code puts per-rule counts in the corpus manifest. Detectors range from trivial
 to impossible:
 
@@ -537,8 +537,8 @@ to impossible:
 
 **The detectors run over gen-2's corpus before any gen-3 collection.** The counts show which rules
 self-play already illustrates, with a record in which the rule's effect happens and one in which it
-does not. They also show which rules self-play reaches on one side only, and which it never
-reaches. The order in which to fill those can follow how often each rule's mechanic appears in the
+does not. They also show which rules self-play only ever shows happening, or only ever not happening, and
+which it never reaches. The order in which to fill those can follow how often each rule's mechanic appears in the
 sets collection draws from.
 
 **The counts keep aimed records apart from natural ones.** Each rule's count is split three ways:
@@ -591,11 +591,11 @@ record the rules it exercises, which is the same index that sampling by field ne
 
 **Each scenario says what to look for in a game and which single fact to change.** The base variant
 is the situation a detector searches for in the corpus, and the situation a board precondition
-watches for on a live board during collection. Each other variant's change is the perturbation a
+watches for on a live board during collection. Each other scenario variant's change is the perturbation a
 directed fork applies to that board. The decisions are
 the ones the game made, so they need no conversion.
 
-**The variants' changes have to become fork operations, and most of them add, remove or move a
+**The scenario variants' changes have to become fork operations, and most of them add, remove or move a
 card.** Each change is an English sentence. A pass classifies every change into one of ten
 operations, or marks it as one no operation makes. Seven operations edit what is already on the
 board:
@@ -608,7 +608,7 @@ board:
 - change a life total;
 - replace one card with another.
 
-Those seven leave most variants without an operation. The variants they leave mostly add or remove
+Those seven leave most scenario variants without an operation. The scenario variants they leave mostly add or remove
 a permanent, change a card in a hand, a library or a graveyard, or differ by a choice, a target or
 the timing.
 "Thalia is not on the battlefield", "a second Goblin King is" and "the top card of the library is a
@@ -623,15 +623,15 @@ already one of them.
 
 **Every operation edits the copy without the event a game would raise.** A removed permanent
 triggers no leaves-the-battlefield ability and reaches no graveyard. A card put onto the
-battlefield triggers no enters ability. A moved card counts as no draw, discard or mill. A variant
-describes a different board, not an event on the board, and a trigger the edit fired would add a
-change no variant states.
+battlefield triggers no enters ability. A moved card counts as no draw, discard or mill. A scenario
+variant describes a different board, not an event on the board, and a trigger the edit fired would
+add a change no scenario variant states.
 
-**Forcing a choice, a target or a timing in a fork is rejected, so those variants keep no operation
-in gen-3.** From the fork on, each seat decides afresh with its own controller. Forge's AI makes each
+**Forcing a choice, a target or a timing in a fork is rejected, so those scenario variants keep no
+operation in gen-3.** From the fork on, each seat decides afresh with its own controller. Forge's AI makes each
 kind of choice through its own callback: targets, modes, payment, attackers and blockers. Forcing one
 choice would mean overriding that callback inside the fork's controllers, for every kind of choice a
-variant names. A variant that differs by timing needs the fork to wait for another step, which
+scenario variant names. A scenario variant that differs by timing needs the fork to wait for another step, which
 changes when the collector forks rather than what the board holds. Random-player games already hold
 the choices Forge's AI would not make.
 
@@ -661,11 +661,11 @@ rule's precondition holds, the fork is taken with that rule's own probability, d
 per game. A common precondition holds at many boundaries of one game. Forking at the first match
 would spend the budget in the opening turns, so fork records would show mostly early boards.
 
-**A rule's fork probability follows how many records its rarer side still needs.** A rule has two
-sides: records in which its effect happens, and near misses in which it does not. Each side needs
-the same number of records, 100 by default. The probability is 1 while either side has no record,
-and 0 once both sides have that number. In between it is the share of that number the shorter side
-still lacks, and never less than 0.05. The collector recomputes every rule's probability from the
+**A rule's fork probability follows how many records its rarer polarity still needs.** A rule has
+two polarities: records in which its effect happens (`fires`), and near misses in which it does not
+(`does_not_fire`). Each polarity needs the same number of records, 100 by default. The probability
+is 1 while either polarity has no record, and 0 once both polarities have that number. In between it
+is the share of that number the shorter polarity still lacks, and never less than 0.05. The collector recomputes every rule's probability from the
 forks it has kept as the run goes on. One probability for every rule would spend as many forks on a
 rule already well covered as on a rule with no record at all.
 
@@ -673,9 +673,9 @@ rule already well covered as on a rule with no record at all.
 per-game budget therefore goes to the rule that needs records most. Trying rules in a fixed order
 would let the earliest-matching rule take every fork and starve the others.
 
-**Directed forks go to the rules gen-2's corpus shows rarely or on one side only.** The per-rule
+**Directed forks go to the rules gen-2's corpus shows rarely or with one polarity only.** The per-rule
 counts over gen-2's corpus pick them. A rule is enabled when gen-2 holds fewer than 100 records in
-which its effect happens, or no near-miss record at all, and one of its variants has an operation.
+which its effect happens, or no near-miss record at all, and one of its scenario variants has an operation.
 704.5f is enabled as well, because the first pilot checks the directed forks on it. Each enabled
 rule gets its hand-written board precondition.
 
@@ -686,8 +686,8 @@ card named in those rules' scenarios. The round runs beside the coverage round o
 activated "any target" damage ability.
 
 **A directed-fork record says so on the record itself.** It carries the envelope field `aimed_at`
-naming its rule, the variant and operation applied, and a pointer to its live twin. Every record of
-a coverage or variant run carries `aimed_at` too, because those runs also collect situations chosen
+naming its rule, the scenario variant and operation applied, and a pointer to its live twin. Every record of
+a coverage or altered-card run carries `aimed_at` too, because those runs also collect situations chosen
 on purpose rather than met in ordinary play. The mark travels with the record through the append-only corpus. A list of aimed run ids,
 or a separate directory for aimed shards, would depend on the operator keeping it, and a corpus
 rebuilt months later would lose it.
@@ -703,8 +703,8 @@ how many rules are left.
 legality rule the map says whether an existing output is trained on the outcome, whether a record
 carries the outcome with no output trained on it, or whether nothing carries it. It also lists the
 deciding facts the model does not read. The scenarios make the check concrete: the difference
-between a variant in which the rule's effect happens and one in which it does not is the outcome
-an output has to be trained on, and each variant's change is a fact the model has to read. The new
+between a scenario variant in which the rule's effect happens and one in which it does not is the
+outcome an output has to be trained on, and each scenario variant's change is a fact the model has to read. The new
 outputs and input slots then follow from how many rules each would serve, and they change together
 with the record schema. [Result](#gen-2s-model-can-learn-under-a-third-of-the-rules-and-reading-every-line-of-a-permanent-is-the-change-that-adds-the-most)
 gives the map and the fields it produced.
@@ -724,9 +724,9 @@ Temporary grants become lines as well, with a keyword read through its reminder 
 flag keeps them apart from printed lines, which the gate-2 keyword test needs, since it strips a
 keyword from the channel that carries it.
 
-**A variant card is read as its script, never as its printed text.** A variant card is a real card
-whose script has one parameter changed, such as a protection quality or a damage amount, played in
-real games to collect the side of a rule the real cards rarely show. Its printed text still states
+**An altered card is read as its script, never as its printed text.** An altered card is a real card
+with one parameter of its script changed, such as a protection quality or a damage amount, played in
+real games to collect the polarity of a rule the real cards rarely show. Its printed text still states
 the original card's numbers, so that text is false of the card being played. The model reads each
 of its lines as the line's Forge script, the `Key$ value` text a card file holds, tokenized with the
 same vocabulary as the prose. Every free-text parameter of the script, such as `SpellDescription$`
@@ -984,7 +984,7 @@ measure an error. Each component is rescaled so that 0 is no better than its bas
 perfect. The knowledge probes, the grids, the rule tests and the field mean then count equally.
 Within the rule tests, each rule counts equally. A rule test is scored as an AUC: how well the
 predicted outcome ranks the records where it happens above those where it does not. A record
-matching a third-branch variant is neither a case where the outcome happens nor one where it does
+matching a third-branch scenario variant is neither a case where the outcome happens nor one where it does
 not, so the AUC cannot rank it, and the rule tests leave it out.
 
 Gen-4's adaptive sampling would compute the same per-field scores on training records
@@ -1549,8 +1549,8 @@ examples from three sources, and per-rule rebalancing decides how many each qual
 - **Rule-labelled copies.** A copy of a real record grants a creature a protection quality and
   relabels the four outcomes by the rule, as the lethality copies relabel a death: the damage
   prevented, the block or target made illegal, the Aura put into the graveyard.
-- **Variant scripts.** `collect-altered-cards` already swaps selectors from a whitelist. A protection
-  keyword's quality is such a selector, so variants of real cards with another quality are played
+- **Altered-card scripts.** `collect-altered-cards` already swaps selectors from a whitelist. A
+  protection keyword's quality is such a selector, so altered cards with another quality are played
   for real.
 - **Interventional forks.** A fork grants protection mid-game and plays the turn out, so the
   outcomes come from Forge rather than from a rule written beside it.
@@ -1985,7 +1985,7 @@ its rules.
 
 #### Every mechanical or legality rule but 95 has a pair of boards that flips its outcome
 
-**Nearly every scenario pairs a variant in which the rule's effect happens with a close one in which
+**Nearly every scenario pairs a scenario variant in which the rule's effect happens with a close one in which
 it does not.** Every card is named as Forge names it, and a vanilla card is preferred so that no
 other ability interferes. Expected outcomes are observable only: zone moves, life, damage, counters,
 power and toughness, whether a stack object resolved, fizzled or was countered, whether a trigger
@@ -2004,7 +2004,7 @@ the scenarios.
 | turn action | 20 |
 | all scenarios | 1,764 |
 
-| variants by polarity | count |
+| scenario variants by polarity | count |
 |---|---:|
 | fires | 1,985 |
 | does not fire | 1,961 |
@@ -2109,14 +2109,14 @@ as connive 0 firing the "connives" trigger. `rules/FINDINGS.md` lists ten to tes
   parts have no detector. A third part of the rule, that one instance of "target" cannot name
   the same object twice, has one.
 - Twenty-two rules have no directed fork of their own. For twenty-one of them, no single change
-  to a board makes a game record the side of the rule that self-play leaves short. They are left
+  to a board makes a game record the polarity of the rule that self-play leaves short. They are left
   off the list of rules directed forks are aimed at, each with its reason in `NOT_DIRECTED`
   (`scripts/rules_catalogue.py`), and their scenarios keep their detectors. They fall into four
-  groups. The twenty-second, 702.19e, needs no fork of its own. Its short side is an attacker
+  groups. The twenty-second, 702.19e, needs no fork of its own. Its short polarity is an attacker
   with trample over planeswalkers whose planeswalker has left combat. The fork aimed at 702.19f
-  records that side: it puts Thrasta, Tempest's Roar, which has the keyword, in the place of such
+  records that polarity: it puts Thrasta, Tempest's Roar, which has the keyword, in the place of such
   an attacker without it.
-  - The short side of six rules is an event that a replacement effect meets without changing
+  - The short polarity of six rules is an event that a replacement effect meets without changing
     it, or a game restart. Forge reports a replacement to the collector only when it changes the
     event, so no board makes it write the record that Rest in Peace (400.6), Lich's Mirror
     (704.7) or madness (702.35a) met an event and left it alone. The same holds for a creature
@@ -2126,17 +2126,17 @@ as connive 0 firing the "connives" trigger. `rules/FINDINGS.md` lists ten to tes
     so no board shows it leaving one alone (122.1d). A restart (104.6, Karn Liberated's ultimate)
     is refused in every fork, because it resets a counter the live game's triggers take their ids
     from.
-  - The short side of five rules is out of reach of any edit. Four need a play made in response
+  - The short polarity of five rules is out of reach of any edit. Four need a play made in response
     or a sequence of plays: a battle's defeat trigger countered (704.5v), a spell copied for each
     target while another is on the stack (707.10d), a craft that finds its card gone (702.167a),
-    and a face-down merged permanent built in four casts (730.2g). The short side of 111.10n no
+    and a face-down merged permanent built in four casts (730.2g). The short polarity of 111.10n no
     game shows at all, because a Sorcerer Role always gives its +1/+1.
-  - Four rules have no variant whose fork the detector can read on the short side. 701.12h has
-    only variants the catalogue marks as making no contrast. Replacing Beloved Beggar with a card
+  - Four rules have no scenario variant whose fork the detector can read on the short polarity.
+    701.12h has only scenario variants the catalogue marks as making no contrast. Replacing Beloved Beggar with a card
     without disturb leaves no disturb candidate to record (712.11d). The detector of 701.24g
     counts no near miss at all. A meld fails when one of its two permanents is a token (701.42b),
-    and no edit makes a token: an edit puts cards on the battlefield, so its one variant makes the
-    meld that self-play already records.
+    and no edit makes a token: an edit puts cards on the battlefield, so its one scenario variant makes
+    the meld that self-play already records.
   - Six rules turn on a fact the records do not hold. Forge casts a cascaded card as a cast of
     its own, after the cascade trigger has resolved, so the trigger's record cannot say whether
     the cascade found a card (702.85a). A fused split card's cast is keyed on its first half's
@@ -2146,8 +2146,8 @@ as connive 0 firing the "connives" trigger. `rules/FINDINGS.md` lists ten to tes
     makes a life payment impossible (119.8). No Forge card prints poisonous. Virulent Sliver and
     Snake Cult Initiation grant it through a static, so a poisonous trigger's record names the
     static's line. The detector of 702.70b looks for the keyword's own line and tags that record
-    on neither side. A fork that gives Grizzly Bears poisonous and makes it attack does poison the
-    defending player, and its records are tagged on neither side either.
+    with neither polarity. A fork that gives Grizzly Bears poisonous and makes it attack does poison the
+    defending player, and its records are tagged with neither polarity either.
 
 ### The deviance floor is 0.04 nats, where gen-2's output fields turn noisy
 
@@ -2194,14 +2194,14 @@ line gives every field's card-disjoint explained deviance, and each run's "Const
 
 **The next steps turn the catalogue and the map into collection and training.**
 
-- **Collect gen-3's corpus**, ending with the two variant rounds of root spec § 8.15.
+- **Collect gen-3's corpus**, ending with the two altered-card rounds of root spec § 8.15.
 
 - **Rerun the map against master's targets**, then make the input and output changes in the order
   the Description sets, rerunning the map after each to count what it made learnable.
 - **Run the per-rule detectors over gen-2's corpus.** The counts, split by random-player games, games
   between two Forge AIs and aimed records, say which rules self-play covers,
   which need directed forks, and how large a share of matches the random player should get.
-- **Classify the scenarios' variant changes into fork operations**, build all ten operations and
+- **Classify the scenario variants' changes into fork operations**, build all ten operations and
   a board precondition for each rule enabled for directed forks, and leave puzzle-style setups for
   the rules that remain.
 - **Compare the scenarios with Forge**, starting with the ten suspected Forge departures in
@@ -2220,8 +2220,8 @@ line gives every field's card-disjoint explained deviance, and each run's "Const
 - **Name a replacement that no card prints on its rewrite record, and record the targets chosen
   for each targeting clause of a cast**, in a later generation. The first makes the finality
   counter's rule countable, the second the two uncounted parts of rule 601.2c.
-- **Write a new variant for each rule left without a directed fork**, where a board edit or a
-  forced play can make its short side: a disturb card one land short of its cost for 712.11d. The
+- **Write a new scenario variant for each rule left without a directed fork**, where a board edit
+  or a forced play can make its short polarity: a disturb card one land short of its cost for 712.11d. The
   rules whose fact the records do not hold need that record field first, and 702.70b needs a
   poisonous trigger's record to name the keyword it comes from.
 - **Draw more of the records a weak output field needs, in gen-4** ([gen-4 record](XXXX-XX-XX-effect-model-gen4-design.md)),

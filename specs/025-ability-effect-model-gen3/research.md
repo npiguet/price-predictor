@@ -194,7 +194,7 @@ fired by `Mode$`, playability verdict bit, keyword in combat, continuous contrib
 record plus its sidecar lines and returns `RuleTag(rule, polarity, observed, condition, outcome,
 scenario)`.
 
-- Polarity comes from the board: which variant's situation the record matches.
+- Polarity comes from the board: which scenario variant's situation the record matches.
 - `observed` is whether the scenario's outcome happened in the record.
 - A record whose polarity and observed outcome disagree goes on the review list (FR-004) and is not a
   rule-test record until a scenario edit or an accepted departure makes them agree.
@@ -215,7 +215,7 @@ curation, the rule mask, the selection-set freeze and the rule tests.
   discarded, drew or searched, the cards and players a target legality is written at.
 - One entity may hold both roles: a creature dying to its own toughness, a legality list's member,
   a player losing to life zero.
-- A tag whose outcome is an absence (an `absent` scenario's `fires` side, a scoped
+- A tag whose outcome is an absence (an `absent` scenario's `fires` polarity, a scoped
   `does_not_fire` whose record holds no event of the kind) names as its outcome entities where the
   outcome would have fallen: the acting clause's targets as the effect half's refs block holds
   them, else its controller.
@@ -526,15 +526,15 @@ filters them from `playableCandidates`. The set clears at the next turn.
 
 ### Directed forks
 
-#### D1. A directed rule is a Java class with a precondition and per-variant applications
+#### D1. A directed rule is a Java class with a precondition and per-scenario-variant applications
 
 **Decision**: `FE/directed/DirectedRule` registers by rule id. `precondition(Game)` returns an
-optional binding (the subject objects the variants act on). Each classified variant has
+optional binding (the subject objects the variants act on). Each classified scenario variant has
 `apply(Game fork, Binding)` using one `ForkOperation`. A JUnit contract test reads
-`rules/scenarios/*.json` and checks that every registered variant exists with the same operation
+`rules/scenarios/*.json` and checks that every registered scenario variant exists with the same operation
 classification.
 
-At `match-outcomes` startup the supervisor checks the Python side (detector, classified variant) and
+At `match-outcomes` startup the supervisor checks the Python side (detector, classified scenario variant) and
 runs one short JVM query, `DirectedRulesMain`, which prints the registered rule ids. A rule missing
 from either check exits 1 (FR-014).
 
@@ -556,23 +556,23 @@ supervisor has to ask the JVM.
 | life total | `setLife` (fires life-gain and life-loss triggers; Forge has no silent path) |
 | replace a card | `CardFactory.getCard`, raw `Zone.remove/add`, carrying controller, tapped state, summoning sickness, damage, counters, attachments and combat status to the new card |
 | remove a permanent | `Combat.removeFromCombat`, unattach what is attached to it and what it is attached to (`unattachFromEntity`), raw `Zone.remove` from the battlefield; the card goes to no zone |
-| add a permanent | `CardFactory.getCard` from the card database under the variant's owner, `setGameTimestamp` fresh, raw `Zone.add` to the controller's battlefield, then `setTapped`, `setSickness` and `setCounters` as the variant states |
+| add a permanent | `CardFactory.getCard` from the card database under the scenario variant's owner, `setGameTimestamp` fresh, raw `Zone.add` to the controller's battlefield, then `setTapped`, `setSickness` and `setCounters` as the scenario variant states |
 | move a card | raw `Zone.remove` from one of hand, library and graveyard and `Zone.add(card, index)` to another (a library position from the top), or `CardFactory.getCard` for a new card put at the old one's position, the old one going to no zone |
 
 `replace_card` is `remove_permanent` then `add_permanent`, carrying the old card's state, and shares
 their code. Every operation ends with `fork.getAction().checkStaticAbilities()`. None goes through
 `GameAction.moveTo`, which would fire zone-change triggers, replacements and the per-turn counts
-(cards drawn, permanents to the graveyard, lands played) a variant does not change.
+(cards drawn, permanents to the graveyard, lands played) a scenario variant does not change.
 
 **Rationale**: a scenario variant describes a different board, not an event on the board. A silent
-edit gives the minimal pair the scenario names; firing triggers would add changes no variant states.
+edit gives the minimal pair the scenario names; firing triggers would add changes no scenario variant states.
 The three board-membership operations exist because the first classification pass found most
-variants add or remove a permanent or change a card in a hand, library or graveyard (user decision,
+scenario variants add or remove a permanent or change a card in a hand, library or graveyard (user decision,
 2026-11-02).
 
 **Alternatives considered**: forcing a choice, a target or a timing on a seat inside the fork
 (rejected by the user for gen-3: each kind of choice is a separate AI callback to override, and a
-timing variant changes when to fork rather than the board; such variants stay unclassifiable).
+timing scenario variant changes when to fork rather than the board; such scenario variants stay unclassifiable).
 
 #### D3. `GameCopier` carries delayed triggers and end-of-turn commands (user decision)
 

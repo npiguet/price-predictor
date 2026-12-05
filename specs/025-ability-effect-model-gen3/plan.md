@@ -16,7 +16,7 @@ falls into six layers, built in the spec's story order:
    spans the state-based loop, a collector-side playability enumerator for both seats, land plays included, with
    `timing` and `failed_checks`, `turn_action` records, per-attacker records, and the dropped-event
    count. Three engine hooks and a `GameCopier` patch land on `effect-record-hooks`.
-3. **Directed forks.** A Java registry of directed rules (board precondition plus per-variant
+3. **Directed forks.** A Java registry of directed rules (board precondition plus per-scenario-variant
    applications), ten fork operations, and a driver that plays a fork to the end of the turn with
    its own collectors and seats.
 4. **Model.** Width 256 throughout, the gen-3 input layout, a relation-aware attention layer replacing
@@ -55,7 +55,7 @@ in-epoch selection scoring costs at most a fifth of an epoch's training time (re
 records only past `rule-counts`; no Python call from the JVM during a game; collection metadata
 (`generation`, `aimed_at`, `directed`, `curation` aside) never reaches the model
 **Scale/Scope**: 410 units, 3,166 rules (1,422 mechanical, 226 legality), 1,763 scenarios, 2,488
-non-base variants, 1,647 heads lines; corpus of the order of 10⁷ records per collection run; slots per
+non-base scenario variants, 1,647 heads lines; corpus of the order of 10⁷ records per collection run; slots per
 record p99 195 on gen-2 records, more in gen-3
 
 ## Constitution Check

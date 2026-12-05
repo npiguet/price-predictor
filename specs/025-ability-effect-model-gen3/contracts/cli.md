@@ -18,7 +18,7 @@ No new flag. Also fails on:
 - a declaration whose `record_kind` differs from the scenario's, a family parameter naming a card
   (a `selector` such as `Card.namedX`), or a `failed_check` declaration whose `check` is not a
   `PlayabilityCheck` value;
-- a non-base variant with neither `operation` (one of the ten) nor `{"unclassifiable": reason}`;
+- a non-base scenario variant with neither `operation` (one of the ten) nor `{"unclassifiable": reason}`;
 - an `operation` on the base variant (the first one), or a base variant whose `delta` is not empty;
 - a `departure` outside its enums, or `resolution` without `status = confirmed`.
 
@@ -37,34 +37,35 @@ records the baseline.
 | Flag | Default | Meaning |
 |---|---|---|
 | `--counts PATH` | required | gen-2's per-rule counts, as `rule-counts` writes them |
-| `--probabilities-output FILE` | none | also write each listed rule's records per registered side here, the file `match-outcomes` computes its directed-fork probabilities from (below); nothing is written without it |
-| `--count-per-side N` | 100 | the records each side (`fires`, `does_not_fire`) of a rule needs; written into the file as `count_per_side` |
+| `--probabilities-output FILE` | none | also write each listed rule's records per registered polarity here, the file `match-outcomes` computes its directed-fork probabilities from (below); nothing is written without it |
+| `--count-per-polarity N` | 100 | the records each polarity (`fires`, `does_not_fire`) of a rule needs; written into the file as `count_per_polarity` |
 | `--cards-folder DIR` | `output/cardsfolder` | the converted tree whose card names the wording list uses |
 
 Writes `rules/directed-fork-rules.txt` (FR-014b: the rules of `ALWAYS_DIRECTED`, 704.5f and 702.98a,
 each printed with its reason, and every rule with fewer than 100 `fires`
-records or no `does_not_fire` record that has a forkable variant; a rule the counts omit counts as
+records or no `does_not_fire` record that has a forkable scenario variant; a rule the counts omit counts as
 zero when one of its scenarios declares a detector that tags gen-2 records; never a rule of
 `NOT_DIRECTED`, which FR-014b lists, each printed with its reason) and
 `rules/coverage-wording-cards.txt` (FR-038a: every card those rules' scenarios name, a back face or
 meld result under its front card's converted name), and `rules/directed-fork-counts.json`: the
 members of `--counts` the list is decided from (`rules`, and the rule ids of `not_countable` and
 `none`), one rule a line, so the list regenerates from checked-in files alone. Prints, per rule, its
-forkable variants, those of the polarity its counts lack first and starred.
+forkable scenario variants, those of the polarity its counts lack first and starred.
 Being listed does not set a rule's probability: it follows the rule's counts (`--probabilities-output`, below).
 
 `--probabilities-output FILE` writes, for `match-outcomes --directed-fork-probabilities`, a JSON
-object holding `--count-per-side` and, in list order, each listed rule's record totals on the sides
-its registered variants make (`rules/directed-fork-variants.tsv`; the polarities `fires` and
-`does_not_fire` of `effects.domain.directed_sides.forkable_sides`, as the collector takes them):
-`{"count_per_side": 100, "rules": {"121.2": {"fires": 0}, "702.9a": {"does_not_fire": 40}}}`. A
-rule the counts cannot speak for has 0 records on each of its sides; a rule whose registered variants
+object holding `--count-per-polarity` and, in list order, each listed rule's record totals on the
+polarities its registered scenario variants have (`rules/directed-fork-scenario-variants.tsv`; the
+polarities `fires` and `does_not_fire` of `effects.domain.directed_polarities.forkable_polarities`, as
+the collector takes them):
+`{"count_per_polarity": 100, "rules": {"121.2": {"fires": 0}, "702.9a": {"does_not_fire": 40}}}`. A
+rule the counts cannot speak for has 0 records on each of its polarities; a rule whose registered scenario variants
 are all polarity `other` gets no entry, so `match-outcomes` gives it `--directed-fork-probability`.
 Only registered rules are listed, so `directed-fork-rules.txt` and the file agree with
 `match-outcomes`' reader. A rule's probability is
-`price_predictor.domain.directed_fork_probabilities.directed_fork_probability` over its sides' records
-and the count: 0 when every side has reached the count, 1 when a side has none, else the larger of
-0.05 and the share of the count the shorter side still misses.
+`price_predictor.domain.directed_fork_probabilities.directed_fork_probability` over its polarities'
+records and the count: 0 when every polarity has reached the count, 1 when a polarity has none, else
+the larger of 0.05 and the share of the count the shorter polarity still misses.
 
 ## `python -m effects rule-counts` (new)
 
@@ -73,7 +74,7 @@ and the count: 0 when every side has reached the count, 1 when a side has none, 
 | `--records-dir DIR` | required | shards to count; gen-2 or gen-3, not mixed |
 | `--output PATH` | required | counts file, inside an `inputs` run |
 | `--cards-folder DIR` | `output/effects/gen3/converted/cardsfolder` and `tokenscripts` | sidecars the detectors read; repeatable, as `build-corpus` |
-| `--altered-card-scripts DIR` | required | variant sidecars; an empty value reads none |
+| `--altered-card-scripts DIR` | required | altered-card sidecars; an empty value reads none |
 | `--rules-dir DIR` | `rules` | scenarios and their detector declarations |
 | `--workers N` | 12, as `build-corpus` | parallel shard readers, 1 to 12 (exit 2, usage); never the CPU count |
 
@@ -85,12 +86,12 @@ with what they are counted under. The counts file lists a rule no record tags un
 `declared_zero`, beside `untaggable` and `same_as`, and also holds `generation` (`gen-2` or `gen-3`, the records' generation)
 and `carriers`: per rule, the script files of the cards whose lines are its tags' condition
 entities, each with the line keys its tags act through and its record count, read by the steered
-variant round (FR-058f), as `rule -> [{script_file, records, lines: [{key, records}]}]`, a key
+altered-card round (FR-058f), as `rule -> [{script_file, records, lines: [{key, records}]}]`, a key
 spelled as a sidecar spells it (without `script_file`). A gen-3 game whose shard holds no
 game-end marker (a cut game, which `build-corpus` drops) counts toward no rule, review entry,
 carrier or `not_countable` rule, and its records are read but not in `records`, as in the
 build's `rule_counts`; the file's `cut_games` and a printed line say how many games were left
-out. The steered variant round's own count of its shards prints the same line. Exit 1 when the directory holds no shard, holds a
+out. The steered altered-card round's own count of its shards prints the same line. Exit 1 when the directory holds no shard, holds a
 gen-1 shard, or mixes generations.
 
 ## `python -m effects validate-corpus` (existing)
@@ -136,7 +137,7 @@ Behaviour:
   at the window's end has none); the check fails only when no game of the window wrote a marker
   while one of them is followed by a later game of its JVM lifetime. The records the markers say
   the cap withheld are summed, watched. A marker owes `records_withheld`.
-- A keyword key in a variant tree the run was not given fails the keyword-join check as
+- A keyword key in an altered-card tree the run was not given fails the keyword-join check as
   unchecked; a machine with no converted tree at all watches it.
 - A copy keying its keyword lines into the copied card's file is watched.
 - The outcome check judges effect halves: it fails when a window holds `--min-outcome-evidence`
@@ -175,17 +176,17 @@ Every invariant prints the number it measured, passed or not.
 | `--directed-fork-rules LIST` | none | comma-separated rule ids |
 | `--directed-forks-per-game N` | 2 | directed-fork budget per game, beside the existing fork budgets |
 | `--directed-fork-probability P` | 0.25 | chance a matching boundary forks; must be in (0, 1] |
-| `--directed-fork-probabilities FILE` | none | each listed rule's records on its registered side and the count a side needs (`rules_catalogue.py directed-rules --probabilities-output` writes it, § `python scripts/rules_catalogue.py directed-rules`); the rule's own probability, recomputed during the run (below); a listed rule without an entry takes `--directed-fork-probability`, one at 0 is never forked |
+| `--directed-fork-probabilities FILE` | none | each listed rule's records on its registered polarity and the count a polarity needs (`rules_catalogue.py directed-rules --probabilities-output` writes it, § `python scripts/rules_catalogue.py directed-rules`); the rule's own probability, recomputed during the run (below); a listed rule without an entry takes `--directed-fork-probability`, one at 0 is never forked |
 | `--outcomes-dir DIR` | `--effect-records DIR` when given, else none: one of the two is required (exit 2, `outcomes_dir_error`) | the directory `match-outcomes.txt` and `cards-played.txt` are appended to |
 | `--cards-folder DIR` | none | the converted card tree the records' keys join against (§ The conversion a collection joins against); required with `--effect-records` and refused without it, exit 2 |
 
 Startup, exit 1 naming the rule when a listed rule:
 
 - has no detector declaration, or a declaration `none`;
-- has no non-base variant classified into an operation;
+- has no non-base scenario variant classified into an operation;
 - is not registered in `forge-connector` (checked by one run of `DirectedRulesMain`).
 
-`--directed-fork-probability` outside (0, 1] exits 1. A `--directed-fork-probabilities` file that is missing, not `{"count_per_side": N, "rules": {rule: {side: records}}}` (the older flat map from rule to probability among them), names a rule not in `--directed-fork-rules`, or gives a rule two sides exits 1 naming the file and the rule: the workers' tally counts a rule's kept forks, not each side's. With `--effect-records`, the supervisor computes each rule's probability from the file at start, and again at every status line's log scan with the forks the rule's tally lines report `kept` added to its side's records; each worker spawned after a scan receives that scan's `effect.directed.probability.<rule>`, and a running worker keeps the value it started with. The flags ride the cap properties
+`--directed-fork-probability` outside (0, 1] exits 1. A `--directed-fork-probabilities` file that is missing, not `{"count_per_polarity": N, "rules": {rule: {polarity: records}}}` (the older flat map from rule to probability among them), names a rule not in `--directed-fork-rules`, or gives a rule two polarities exits 1 naming the file and the rule: the workers' tally counts a rule's kept forks, not each polarity's. With `--effect-records`, the supervisor computes each rule's probability from the file at start, and again at every status line's log scan with the forks the rule's tally lines report `kept` added to its side's records; each worker spawned after a scan receives that scan's `effect.directed.probability.<rule>`, and a running worker keeps the value it started with. The flags ride the cap properties
 `effect.directed.fork.rules`, `effect.directed.forks.per.game`, `effect.directed.fork.probability`, `effect.directed.probability.<rule>` (one per file entry),
 `effect.count.dropped.events`, `effect.max.records.per.game`.
 
@@ -253,7 +254,7 @@ and says that a large share means `../forge` is older than the converted cards; 
 
 A run counts a round only once it plays one. A run that plays rounds and writes no record in its
 own shards (`<run id>.*`) exits 1; a run that plays none exits 0 when every unit was already done
-and 1 when units remain that no deck could hold. A steered round (`--round steered`) that plays none exits 0 when no short pair is left and 1 when short pairs remain and no variant could be made for any of them.
+and 1 when units remain that no deck could hold. A steered round (`--round steered`) that plays none exits 0 when no short pair is left and 1 when short pairs remain and no altered card could be made for any of them.
 
 ## Both collectors (existing)
 
@@ -273,7 +274,7 @@ naming it, before any worker starts.
 The run directory is `--effect-records` (or `--training-corpus`). It holds the shards at its top
 level, `run.json`, every worker log and each round's progress file under `logs/`
 (`logs/<run id>.<slot>.log`, `logs/<run id>.round-NNNN.progress.txt`), and the decks file the
-workers read under `decks/` (`decks/coverage-decks.<run id>.txt`, `decks/variant-decks.<run id>.txt`).
+workers read under `decks/` (`decks/coverage-decks.<run id>.txt`, `decks/altered-card-decks.<run id>.txt`).
 After each round the collector scans the round's additions to the worker logs for failure lines
 (`price_predictor.domain.worker_failures`: unresolved deck, random-player match error, match
 error, worker gave up, hook, emitter, boundary step, unwritten game-end marker, withheld
@@ -286,7 +287,7 @@ does not parse counts as `status_line_unreadable`; a JVM error is the JVM's own
 `Exception in thread ` line, its out-of-memory and fatal-error banners, or the
 `Fatal error: <throwable>` line `ToolMain`'s guard prints for a throwable ending a main. After counting a round's shards it prints how many
 gen-3 games they hold without a game-end marker: a cut game credits no coverage card, held-out
-text or variant, as `build-corpus` drops it (the counters read the markers in the pass that
+text or altered card, as `build-corpus` drops it (the counters read the markers in the pass that
 reads each shard; a damaged shard's game past the damage counts as cut; the cards a cut game
 showed still count as shown). The running command's entry in `run.json`'s `invocations` records
 `run_id` (the supervisor's), `caps` (every `CollectionCaps` field, resolved), `stop_timeout`,
@@ -298,7 +299,7 @@ out, the shards read before the first round apart). The castability consult and 
 pass are one-shot JVMs killed after `max(3600, 600 + 0.1 × scripts handed over)` seconds: the
 consult then ranks every card castable, the sidecar pass exits 1.
 
-The first JVM any command starts removes the variant scripts a `collect-altered-cards` killed before
+The first JVM any command starts removes the altered-card scripts a `collect-altered-cards` killed before
 it could unstage them left in Forge's custom-cards directory (the files its staging list names),
 and prints how many. A `collect-altered-cards` records itself as the staging's owner before its sidecar
 pass stages anything (`.staged-by-effects.owner` beside `.staged-by-effects.list`: its PID and its
@@ -579,23 +580,23 @@ Takes `--count-dropped-events`, `--max-records-per-game`, `--directed-fork-rules
 `--directed-forks-per-game` and `--directed-fork-probability` as `match-outcomes` does, with the same startup checks and exits.
 Every record carries `aimed_at` (the listed rules, or `[]`; in a steered game, the rules of its
 two decks). Before its first round and after each one it sets every listed rule's own fork probability
-from the directed forks its shards hold, counting `--steer-floor` forks per side (the `count` of
+from the directed forks its shards hold, counting `--steer-floor` forks per counted polarity (the `count` of
 `price_predictor.domain.directed_fork_probabilities.directed_fork_probability`): a rule's forks are the games holding a record
-with `directed` set and `aimed_at` the rule (no cut game), its sides are the `fires` and `does_not_fire`
-polarities of the variants the catalogue classifies into an operation and `rules/directed-fork-variants.tsv` lists as registered, and a fork's side is its variant's polarity
-(`other` counts for no side; a rule with no such variant keeps `--directed-fork-probability`). A fresh run starts every rule at 1; the
-round's line is preceded by `directed fork probabilities: <rule> <p> (<shorter side>/<count>)`, the workers of the next round receive
+with `directed` set and `aimed_at` the rule (no cut game), its counted polarities are the `fires` and `does_not_fire`
+polarities of the scenario variants the catalogue classifies into an operation and `rules/directed-fork-scenario-variants.tsv` lists as registered, and a fork counts under its scenario variant's polarity
+(`other` is never counted; a rule with no such scenario variant keeps `--directed-fork-probability`). A fresh run starts every rule at 1; the
+round's line is preceded by `directed fork probabilities: <rule> <p> (<shorter polarity>/<count>)`, the workers of the next round receive
 `effect.directed.probability.<rule>`, and `run.json` keeps the last as `directed_rule_probabilities`. A protection keyword line of a source script swaps its quality for another of
 `PROTECTION_QUALITY_WHITELIST` (FR-058) before any other perturbation of that line is tried.
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--round untargeted\|steered` | `untargeted` | which variant round runs (FR-058a, FR-058c) |
-| `--altered-card-games N` | 2 | games each variant is played to |
-| `--no-progress-rounds N` | 3 | rounds without a new game before a variant retires |
+| `--round untargeted\|steered` | `untargeted` | which altered-card round runs (FR-058a, FR-058c) |
+| `--altered-card-games N` | 2 | games each altered card is played to |
+| `--no-progress-rounds N` | 3 | rounds without a new game before an altered card retires |
 | `--rule-counts PATH` | — | steered only, required there: `rule-counts` over the corpus being collected |
 | `--steer-floor N` | 100 | records below which a (rule, polarity) is short |
-| `--steer-altered-cards N` | 2000 | variants per iteration, split over the short pairs by shortfall |
+| `--steer-altered-cards N` | 2000 | altered cards per iteration, split over the short pairs by shortfall |
 | `--steer-min-gain N` | 1 | records of its short polarity an iteration must add to keep a rule |
 | `--steer-iterations N` | 5 | iterations at most |
 | `--continues RUN_ID` | none | repeatable; the supervisor run id of an interrupted run into the same `--effect-records`: its shards' games count before the first round |
@@ -603,14 +604,14 @@ round's line is preceded by `directed fork probabilities: <rule> <p> (<shorter s
 `--variant-volume` is removed. Startup, exit 1: no holdout source (`--exclude-cards`,
 `--split-from`, `--training-corpus`); `--round steered` without `--rule-counts`, or with a counts
 file whose `generation` is not `gen-3`; `--continues` with `--round steered`, or naming a run id no
-shard under `--effect-records` carries. A run that plays no round exits 0 when every variant
-already has its games, and 1 when variants remain that no deck could hold; one that plays rounds and
+shard under `--effect-records` carries. A run that plays no round exits 0 when every altered card
+already has its games, and 1 when altered cards remain that no deck could hold; one that plays rounds and
 writes no record exits 1. The manifest's
 inputs list `--altered-card-scripts`, which the run reads and extends, and `rules/` in the steered round.
 A steered round's deck file adds a fourth column, the
 deck's rule (`LABEL;SET_CODE;Card1|...|Card40;RULE`); the worker stamps every record of a game
-whose decks carry one with `aimed_at` listing its two decks' rules. The loadable list is `loadable.lst` in the variant tree, never a `.txt` file, and a round
-removes its staged variants from Forge's custom-cards directory when it ends (FR-058b).
+whose decks carry one with `aimed_at` listing its two decks' rules. The loadable list is `loadable.lst` in the altered-card tree, never a `.txt` file, and a round
+removes its staged altered cards from Forge's custom-cards directory when it ends (FR-058b).
 
 ## `python -m effects build-corpus` (existing)
 

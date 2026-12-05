@@ -36,7 +36,7 @@ or, for a scenario stating another's observable fact (FR-002b),
   scenarios of one rule stating one fact each declare the detector.
 - `needs` lists gen-3 field names; on a gen-2 record the rule is not countable.
 
-## Variant `operation`
+## Scenario variant `operation`
 
 ```json
 {"label": "tougher", "polarity": "does_not_fire", "delta": "…", "expected": "…", "operation": "pt"}
@@ -47,7 +47,7 @@ or, for a scenario stating another's observable fact (FR-002b),
 ```
 
 `operation` ∈ `pt`, `keyword`, `colour_type`, `counters`, `tap`, `life`, `replace_card`,
-`remove_permanent`, `add_permanent`, `move_card`. The base variant carries none. A variant that
+`remove_permanent`, `add_permanent`, `move_card`. The base variant carries none. A scenario variant that
 differs by a choice, a target or a timing, changes the phase or the turn, or changes more than one
 fact is unclassifiable.
 
@@ -58,7 +58,7 @@ fact is unclassifiable.
               "forge_behaviour": "Forge keeps the creature on the battlefield.", "note": "…"}
 ```
 
-Accepting rewrites every variant's `expected` to Forge's behaviour in the same edit.
+Accepting rewrites every scenario variant's `expected` to Forge's behaviour in the same edit.
 
 ## Heads map snapshot
 
@@ -88,25 +88,25 @@ several rule ids (`DirectedRule.alsoFor`): the three meld rules 701.42a, 712.4a 
 (`Meld`), and Aura swap's 701.12e and 702.65a (`AuraSwap`). `DirectedRules.find` finds a
 registration under any of its rules, and no rule id is in two registrations. A JUnit contract test
 reads `rules/scenarios/*.json` and fails, for each rule of a registration, when its scenario does
-not exist or does not list the rule, a registered variant is missing from it, is its base variant,
+not exist or does not list the rule, a registered scenario variant is missing from it, is its base variant,
 or its operation differs; when a card a rule class names (a `static final String` the card database
 knows) is not one of the cards of its registrations' scenarios; and when the rules
 `rules/directed-fork-rules.txt` lists are not the registered rules (a listed rule without a
 registration, or a registration no run lists). `DirectedRulesMain` prints every
 registered rule id, one per line, a registration of several rules printing each.
 
-A precondition binds only a board where its variant's edit makes the variant true for the turn the
-fork plays: a `remove_permanent` variant binds the one permanent doing what it removes (no second
-one would do it in its place); a "one land short" variant binds only when the active player holds no
-card it could play as a land or has used its land drops; a spell the variant waits for is castable
-at this boundary (a sorcery only in the active player's hand); a `replace_card` variant binds a
+A precondition binds only a board where its scenario variant's edit makes the scenario variant true for the turn the
+fork plays: a `remove_permanent` scenario variant binds the one permanent doing what it removes (no second
+one would do it in its place); a "one land short" scenario variant binds only when the active player holds no
+card it could play as a land or has used its land drops; a spell the scenario variant waits for is castable
+at this boundary (a sorcery only in the active player's hand); a `replace_card` scenario variant binds a
 permanent the edit does not refuse (`ReplaceCardOperation.carries`) whose replacing card survives
 the fork's first state-based check carrying the permanent's marked damage, deathtouch damage, counters, boosts and resolved effects
 (`ReplaceCardOperation.replacementDies`, the reading the edit's own refusal shares), and whose
-keyword the variant takes away is of its own text (none granted by an attachment, a static or a
-resolved effect); a `counters` variant adding a +1/+1 counter binds no permanent with a -1/-1
+keyword the scenario variant takes away is of its own text (none granted by an attachment, a static or a
+resolved effect); a `counters` scenario variant adding a +1/+1 counter binds no permanent with a -1/-1
 counter, and one taking +1/+1 counters away binds a creature that survives without them. A
-precondition binds only a board where the variant's forced play can be made: a cost is asked as
+precondition binds only a board where the scenario variant's forced play can be made: a cost is asked as
 the collector's playability asks it (`PlayabilityVerdict.affordable`: the mana the player's sources
 make, colours included), not as a count of untapped lands; mana a precondition counts itself is
 counted per source (a bounce land makes two, a mana creature one); a bound target is one the spell
@@ -132,23 +132,23 @@ without asking `TriggerNegativeSampler.offer` and counts it toward its line's ca
 records only, never toward its mode's balance; deduplication applies to both. Kept records are fork
 records like any other: the fork's lines count toward `--max-records-per-game` when they are written
 to the shard, they enter neither the trigger reservoir nor the mana reservoir, and the fork's
-sampling stream is its own, so the live game's samples do not move. The registry fixes which variants
-keep what: 405.6d, 601.2c, 702.84a, 702.126a, 702.127a, 702.187b, 702.188a and 718.3a keep their
+sampling stream is its own, so the live game's samples do not move. The registry fixes which scenario
+variants keep what: 405.6d, 601.2c, 702.84a, 702.126a, 702.127a, 702.187b, 702.188a and 718.3a keep their
 card's candidates; 608.2p keeps its trigger host's negatives.
 
-A registered variant makes the side the rule's counts lack. Where that side needs a rare fact, the
-registered scenario's base is the common board and its variant adds the fact (104.2b, 104.3d,
+A registered scenario variant makes the polarity the rule's counts lack. Where that polarity needs a rare fact, the
+registered scenario's base is the common board and its scenario variant adds the fact (104.2b, 104.3d,
 111.10v, 119.7, 608.2p, 614.17d, 701.12e, 701.39a (through 701.39a-2), 701.42a, 702.65a,
 702.103e (through 702.103e-2), 702.124j, 702.131a, 702.170c; 712.4a and 712.14c through
 712.4a-2, 712.4a-1 inverted; 104.4a, 118.12b, 701.23f, 701.44b, 701.44d, 701.50f, 701.57b and
 702.19c through a second scenario, 104.4a-2, 118.12b-2, 701.23f-2, 701.44b-2, 701.44d-2,
 701.50f-2, 701.57b-2 and 702.19c-2, whose base is the common board; 701.24e through 701.24e-2,
-its variant `empty_library`, the emptied library of a searcher whose search finds nothing).
+its scenario variant `empty_library`, the emptied library of a searcher whose search finds nothing).
 Where the lacking
-side is a fact a contrasting variant of the same polarity as the base already states, that variant
-is registered: 701.12g (`opponent_above`) and 702.105a (`tied`). The side a fork makes is what
+polarity is a fact a contrasting scenario variant of the same polarity as the base already states, that
+scenario variant is registered: 701.12g (`opponent_above`) and 702.105a (`tied`). The polarity a fork makes is what
 the detectors tag its records: 205.1a (`counter-kept`) and 111.10p (`two_enchantments`) register a
-variant of polarity `other` whose forced cast makes the `fires` side.
+scenario variant of polarity `other` whose forced cast makes the `fires` polarity.
 
 An `Application` may also name the one play its fork forces (`ForcedPlay`, FR-010b), built from
 the fork's binding after the edit, which `Application.making(role, find)` extends with a card the
@@ -184,7 +184,7 @@ game's sequence of fork seeds, which only a fork that forces draws from: every l
 same game takes the next seeds of that sequence, so a forcing fork shifts the seeds of the forks
 after it, the same for a given game seed.
 
-The registry fixes which variants force what. Forced casts: 104.3d (the poison source), 607.2k
+The registry fixes which scenario variants force what. Forced casts: 104.3d (the poison source), 607.2k
 (the champion card), 614.17d (the reanimation spell, under the Cage), 205.1a (the type-setting
 Aura at the bound creature), 111.10p (the card whose enters trigger makes a Virtuous Role),
 702.133a (the jump-start card, from the hand), 701.24e (the searcher's

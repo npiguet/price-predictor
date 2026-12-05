@@ -67,15 +67,15 @@ $kw       = "$gen3\inputs\$stage0-keyword-definitions\keyword-definitions.json"
 $vocab    = "$gen3\inputs\$stage0-vocab\vocab.txt"
 $holdout  = "$gen3\inputs\$stage0-holdout-cards\holdout-cards.txt"
 $tokens   = "--vocab-path $vocab --keyword-definitions $kw"
-# The variant tree every variant run extends, and stage 5's rule counts the steered round reads.
-if (-not (Test-Path variable:variantsStart)) { $variantsStart = Run-Start "$gen3\inputs" altered-card-scripts }
-$variants = "$gen3\inputs\$variantsStart-altered-card-scripts"
+# The altered-card tree every altered-card run extends, and stage 5's rule counts the steered round reads.
+if (-not (Test-Path variable:alteredCardsStart)) { $alteredCardsStart = Run-Start "$gen3\inputs" altered-card-scripts }
+$alteredCards = "$gen3\inputs\$alteredCardsStart-altered-card-scripts"
 if (-not (Test-Path variable:countsStart)) { $countsStart = Run-Start "$gen3\inputs" rule-counts }
 $counts   = "$gen3\inputs\$countsStart-rule-counts\rule-counts.json"
 
 # The directed-fork list, as the comma-separated value --directed-fork-rules takes.
 $rules = (Get-Content rules\directed-fork-rules.txt | Where-Object { $_.Trim() -and -not $_.StartsWith('#') }) -join ','
-# Stage 1's records per side of each listed rule, which match-outcomes steers its directed forks from.
+# Stage 1's records per polarity of each listed rule, which match-outcomes steers its directed forks from.
 if (-not (Test-Path variable:probabilitiesStart)) { $probabilitiesStart = Run-Start "$gen3\inputs" directed-fork-probabilities }
 $probabilities = "$gen3\inputs\$probabilitiesStart-directed-fork-probabilities\directed-fork-probabilities.json"
 
@@ -142,12 +142,12 @@ Run-Logged (Split-Path $probabilities) "$py -u scripts\rules_catalogue.py direct
 ```
 
 Check: `validate` passes with every scenario declaring a detector or `none` and every non-base
-variant classified. The printed table and the written `rule-counts.json` agree. Review the listed
+scenario variant classified. The printed table and the written `rule-counts.json` agree. Review the listed
 records against Forge, starting with `rules/FINDINGS.md`'s suspected departures, and record outcomes
 on the scenarios. The counts decide which rules to enable for directed forks and coverage rounds:
 `directed-rules` writes `rules/directed-fork-rules.txt`, `rules/coverage-wording-cards.txt` and
 the part of the counts they are decided from, `rules/directed-fork-counts.json`, from them; record that choice in the gen-3 record.
-It also writes `$probabilities`, each listed rule's records on its registered side, from which every
+It also writes `$probabilities`, each listed rule's records on its registered polarity, from which every
 `match-outcomes` run below computes the rule's directed-fork probability and recomputes it as its
 workers keep forks; its console, the per-rule table, is that run directory's `console.log`.
 
@@ -189,9 +189,9 @@ $pilot = "$gen3\scratch\$pilotStart-pilot"
 if (-not (Test-Path variable:pilotChecksStart)) { $pilotChecksStart = Run-Start "$gen3\scratch" pilot-checks }
 $pilotChecks = "$gen3\scratch\$pilotChecksStart-pilot-checks"
 Run-Logged $pilot "$py -u -m sealed match-outcomes --workers 6 --effect-records $pilot --cards-folder $gen3\converted\cardsfolder --outcomes-dir $pilot --count-dropped-events --directed-fork-rules 704.5f --directed-fork-probability 1 $pilotFlags"
-Run-Logged $pilotChecks "$py -u -m effects validate-corpus --effect-records $pilot $cards --altered-card-scripts $variants"
+Run-Logged $pilotChecks "$py -u -m effects validate-corpus --effect-records $pilot $cards --altered-card-scripts $alteredCards"
 Run-Logged $pilotChecks "$py -u -m effects field-coverage --effect-records $pilot"
-Run-Logged $pilotChecks "$py -u -m effects rule-counts --records-dir $pilot $cards --altered-card-scripts $variants --rules-dir rules --workers 10 --output $pilotChecks\rule-counts.json"
+Run-Logged $pilotChecks "$py -u -m effects rule-counts --records-dir $pilot $cards --altered-card-scripts $alteredCards --rules-dir rules --workers 10 --output $pilotChecks\rule-counts.json"
 ```
 
 Check: every record carries `generation: 3`; every § 8.13 field is non-constant in `field-coverage`
@@ -216,7 +216,7 @@ After each input or output change lands, update `rules/MODEL-FIELDS.md`, rerun t
 
 Check: the rules newly learnable are printed and committed with the change.
 
-## Stage 5 — full collection, coverage and variants
+## Stage 5 — full collection, coverage and altered cards
 
 Before the first long run, the fork fidelity audit (T181): collect for 20 minutes into a scratch run
 directory, stop the run, and count the `fork fidelity:` lines by field in its `logs/` worker logs
@@ -238,7 +238,7 @@ $audit = "$gen3\scratch\$auditStart-fork-fidelity"
 if (-not (Test-Path variable:auditChecksStart)) { $auditChecksStart = Run-Start "$gen3\scratch" fork-fidelity-checks }
 $auditChecks = "$gen3\scratch\$auditChecksStart-fork-fidelity-checks"
 Run-Logged $audit "$py -u -m sealed match-outcomes --workers 6 --effect-records $audit --cards-folder $gen3\converted\cardsfolder --outcomes-dir $audit --random-player-share 0.25 --random-player-probability 0.5 --interventions-per-game 4 --probes-per-game 4 --directed-fork-rules $rules --directed-fork-probabilities $probabilities --count-dropped-events"
-Run-Logged $auditChecks "$py -u -m effects validate-corpus --effect-records $audit $cards --altered-card-scripts $variants"
+Run-Logged $auditChecks "$py -u -m effects validate-corpus --effect-records $audit $cards --altered-card-scripts $alteredCards"
 ```
 
 The collection itself, one run directory per collecting command under `$gen3\records\`. Set
@@ -277,23 +277,23 @@ if (-not (Test-Path variable:anytargetStart)) { $anytargetStart = Run-Start "$ge
 $anytarget = "$gen3\records\$anytargetStart-coverage-any-target"
 if (-not (Test-Path variable:wordingStart)) { $wordingStart = Run-Start "$gen3\records" coverage-wording }
 $wording   = "$gen3\records\$wordingStart-coverage-wording"
-if (-not (Test-Path variable:untargetStart)) { $untargetStart = Run-Start "$gen3\records" variants-untargeted }
-$untarget  = "$gen3\records\$untargetStart-variants-untargeted"
-if (-not (Test-Path variable:steeredStart)) { $steeredStart = Run-Start "$gen3\records" variants-steered }
-$steered   = "$gen3\records\$steeredStart-variants-steered"
+if (-not (Test-Path variable:untargetStart)) { $untargetStart = Run-Start "$gen3\records" altered-cards-untargeted }
+$untarget  = "$gen3\records\$untargetStart-altered-cards-untargeted"
+if (-not (Test-Path variable:steeredStart)) { $steeredStart = Run-Start "$gen3\records" altered-cards-steered }
+$steered   = "$gen3\records\$steeredStart-altered-cards-steered"
 
 Run-Logged $full      "$py -u -m sealed match-outcomes --effect-records $full --cards-folder $gen3\converted\cardsfolder --outcomes-dir $full --directed-fork-rules $rules --directed-fork-probabilities $probabilities $runFlags"
 Run-Logged $depleted  "$py -u -m sealed match-outcomes --effect-records $depleted --cards-folder $gen3\converted\cardsfolder --outcomes-dir $depleted --exclude-cards $holdout --directed-fork-rules $rules --directed-fork-probabilities $probabilities $runFlags"
 Run-Logged $anytarget "$py -u -m effects collect-coverage --effect-records $anytarget $cards --wording-cards $anyTargetCards --exclude-cards $holdout --count-from $depleted $runFlags $coverageFlags"
 Run-Logged $wording   "$py -u -m effects collect-coverage --effect-records $wording $cards --wording-cards rules\coverage-wording-cards.txt --directed-fork-rules $rules --exclude-cards $holdout --count-from $depleted --count-from $anytarget $runFlags $coverageFlags"
-Run-Logged $untarget  "$py -u -m effects collect-altered-cards --round untargeted --effect-records $untarget --forge-cards-path ..\forge\forge-gui\res\cardsfolder --altered-card-scripts $variants $cards --exclude-cards $holdout $runFlags $variantFlags"
-Run-Logged (Split-Path $counts) "$py -u -m effects rule-counts --records-dir $gen3\records $cards --altered-card-scripts $variants --rules-dir rules --workers 10 --output $counts"
-Run-Logged $steered   "$py -u -m effects collect-altered-cards --round steered --rule-counts $counts --directed-fork-rules $rules --effect-records $steered --forge-cards-path ..\forge\forge-gui\res\cardsfolder --altered-card-scripts $variants $cards --exclude-cards $holdout $runFlags $variantFlags"
+Run-Logged $untarget  "$py -u -m effects collect-altered-cards --round untargeted --effect-records $untarget --forge-cards-path ..\forge\forge-gui\res\cardsfolder --altered-card-scripts $alteredCards $cards --exclude-cards $holdout $runFlags $variantFlags"
+Run-Logged (Split-Path $counts) "$py -u -m effects rule-counts --records-dir $gen3\records $cards --altered-card-scripts $alteredCards --rules-dir rules --workers 10 --output $counts"
+Run-Logged $steered   "$py -u -m effects collect-altered-cards --round steered --rule-counts $counts --directed-fork-rules $rules --effect-records $steered --forge-cards-path ..\forge\forge-gui\res\cardsfolder --altered-card-scripts $alteredCards $cards --exclude-cards $holdout $runFlags $variantFlags"
 ```
 
 The `match-outcomes` run without `--exclude-cards` plays full-strength pools and feeds the
-card-disjoint stratum; every other run keeps the held-out cards out. `$variants` is one tree shared
-by every variant run (a variant is reused by its digest). Every reader given `$gen3\records` walks
+card-disjoint stratum; every other run keeps the held-out cards out. `$alteredCards` is one tree shared
+by every altered-card run (an altered card is reused by its digest). Every reader given `$gen3\records` walks
 every run under it.
 
 The steered round runs last, on counts of everything collected before it (FR-058c); `--steer-floor` counts every source of the counts, fork records included. Every
@@ -338,9 +338,9 @@ it stays as Stage 1 decided it from gen-2's counts: a pilot is too small to say 
 rare, and its directed forks count as records of the rules they forced. Run `directed-rules` on
 `$counts`, the round's `rule-counts` above. It decides the list from the `forge_ai` and
 `random_player` records alone: `aimed` records are the directed forks' own, and `fork` records
-re-record a live moment, so a rule whose side only they show (118.12b's `fires` side in the
+re-record a live moment, so a rule whose polarity only they show (118.12b's `fires` polarity in the
 2026-11-21 review pilots) stays on the list. The probabilities file still counts the `aimed`
-records toward a side. The command rewrites the three files
+records toward a polarity. The command rewrites the three files
 under `rules/` in place; show every rule that enters or leaves the list, with its counts, and
 change it only with the user's agreement (it drives the next collection). Then commit the counts
 and the list, and remove `GEN3_ONLY_RULES` from `tests/unit/scripts/test_rules_catalogue.py`, so
@@ -353,7 +353,7 @@ if (-not (Test-Path variable:corpusStart)) { $corpusStart = Run-Start "$gen3\cor
 $corpus = "$gen3\corpus\$corpusStart-curated"
 if (-not (Test-Path variable:freezeStart)) { $freezeStart = Run-Start "$gen3\reports" selection-set }
 $freeze = "$gen3\reports\$freezeStart-selection-set"
-Run-Logged $corpus "$py -u -m effects build-corpus --records-dir $gen3\records --output $corpus $cards --altered-card-scripts $variants $tokens --workers 10"
+Run-Logged $corpus "$py -u -m effects build-corpus --records-dir $gen3\records --output $corpus $cards --altered-card-scripts $alteredCards $tokens --workers 10"
 Run-Logged $freeze "$py -u scripts\effect_knowledge_probes\run.py --freeze-probe-set --corpus $corpus $cards $tokens --reports-dir $freeze"
 ```
 
@@ -385,7 +385,7 @@ Run-Logged $gen3Trunk "$py -u scripts\measure_trunk_step.py --shard $gen3Shard -
 ```powershell
 if (-not (Test-Path variable:trainStart)) { $trainStart = Run-Start "$models\effect-model" rule-mask-hard }
 $train = "$models\effect-model\$trainStart-rule-mask-hard"
-Run-Logged $train "$py -u -m effects train-effect-model --corpus $corpus $cards --altered-card-scripts $variants $tokens --reports-dir $freeze --model-output $train --rule-mask hard"
+Run-Logged $train "$py -u -m effects train-effect-model --corpus $corpus $cards --altered-card-scripts $alteredCards $tokens --reports-dir $freeze --model-output $train --rule-mask hard"
 ```
 
 Check: each epoch line prints both strata's four components and the control score; the best epoch
@@ -403,8 +403,8 @@ run, its start date included, so they need no date of their own.
 $ckpt   = "$train\latest.pt"
 $cache  = "$gen3\cache\$(Split-Path -Leaf $train)"
 $report = "$gen3\reports\$(Split-Path -Leaf $train)"
-Run-Logged $cache  "$py -u -m effects encode-abilities --checkpoint $ckpt $cards --altered-card-scripts $variants $tokens --output-root $cache"
-Run-Logged "$report-evaluation" "$py -u -m effects evaluate-effect-model --checkpoint $ckpt $cards --altered-card-scripts $variants $tokens --corpus $corpus --abilities-root $cache --winnability-labels $gen3\inputs\winnability-labels.txt --reports-dir $freeze --output $report-evaluation"
+Run-Logged $cache  "$py -u -m effects encode-abilities --checkpoint $ckpt $cards --altered-card-scripts $alteredCards $tokens --output-root $cache"
+Run-Logged "$report-evaluation" "$py -u -m effects evaluate-effect-model --checkpoint $ckpt $cards --altered-card-scripts $alteredCards $tokens --corpus $corpus --abilities-root $cache --winnability-labels $gen3\inputs\winnability-labels.txt --reports-dir $freeze --output $report-evaluation"
 Run-Logged $report "$py -u scripts\effect_knowledge_probes\run.py --checkpoint $ckpt --corpus $corpus $cards $tokens --abilities-root $cache --probe-set-dir $freeze --reports-dir $gen3\reports --output $report"
 ```
 

@@ -79,12 +79,12 @@ strike, which deals in both steps with or without it.
 which no live record stays open across. Directed-fork records are paired with the live turn by
 `game_id`, turn and `directed`.
 
-A directed fork's records may hold the one play its variant forced its seat to make (FR-010b): a
+A directed fork's records may hold the one play its scenario variant forced its seat to make (FR-010b): a
 cast or activation paid for through the engine's own payment, an answer to a "you may", or an
 attack. No member marks it, and the stamps stay `fork: true`, `interventional: false`,
-`aimed_at` its registration's rules, `directed: {variant, operation}`; which variants force what
+`aimed_at` its registration's rules, `directed: {variant, operation}`; which scenario variants force what
 is fixed per rule in the directed-rule registry. A reader that must tell a seat's own decision from a forced one
-reads the variant there.
+reads the scenario variant there.
 
 `copy_dropped` kinds, the values of Forge's `GameCopier.NoCounterpart` lower-cased:
 

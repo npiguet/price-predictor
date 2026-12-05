@@ -17,7 +17,7 @@ File `rules/scenarios/<unit>.json`, keys as `rules/README.md` specifies, plus:
 |---|---|---|
 | `detector` | `DetectorDeclaration`, `{"none": reason}` or `{"same_as": id or [ids], "reason": …}` | required on every scenario (FR-002); `same_as` names scenarios declaring a detector (FR-002b) |
 | `departure` | `Departure`, optional | absent means no departure recorded |
-| `variants[].operation` | `ForkOperation` or `{"unclassifiable": reason}` | required on every non-base variant (FR-003) |
+| `variants[].operation` | `ForkOperation` or `{"unclassifiable": reason}` | required on every non-base scenario variant (FR-003) |
 
 ### DetectorDeclaration (new)
 
@@ -26,7 +26,7 @@ File `rules/scenarios/<unit>.json`, keys as `rules/README.md` specifies, plus:
 | `family` | string | a registered detector family id (R1) |
 | `record_kind` | string | equals the scenario's `record_kind` |
 | `outcome` | string | the observable outcome the detector looks for, in one sentence |
-| `near_miss` | string | the contrasting variant's outcome the detector rejects |
+| `near_miss` | string | the contrasting scenario variant's outcome the detector rejects |
 | `params` | object | the family's parameters (a trigger `Mode$`, a keyword, a verdict bit, an `Event$`, …) |
 | `needs` | list of field names | gen-3 fields the detector reads; empty when it runs on gen-2 records |
 
@@ -59,7 +59,7 @@ A rule with any scenario at `confirmed/unpatched` has no rule-test records (FR-0
 `pt`, `keyword`, `colour_type`, `counters`, `tap`, `life`, `replace_card`, `remove_permanent`,
 `add_permanent`, `move_card`. Mirrored by the Java `ForkOperation` enum; a contract test pins both
 spellings. Each is a silent edit of the fork's copy (FR-011a); none forces a choice, a target or a
-timing. The one play a variant may force beside its operation (FR-010b) is no operation.
+timing. The one play a scenario variant may force beside its operation (FR-010b) is no operation.
 
 ### RuleMapEntry (snapshot, new)
 
@@ -83,7 +83,7 @@ The manifest stores `{rule → RuleMapEntry}` and `rule_map_digest`, and `effect
 | Field | Type | Rule |
 |---|---|---|
 | `rule` | rule id | |
-| `polarity` | `fires` \| `does_not_fire` \| `other` | from the variant situation the record matches |
+| `polarity` | `fires` \| `does_not_fire` \| `other` | from the scenario variant situation the record matches |
 | `observed` | bool or null | whether the scenario's outcome happened in the record; null where no scenario of the tag's polarity can be read (a merged tag is true when any readable scenario of its polarity says so) |
 | `condition` | list of entity refs | what the rule's condition reads: the carrier, the acting source and targets, the judged object (R1) |
 | `outcome` | list of entity refs | where the rule's outcome falls, as the record's targets place it; empty where the outcome is an absence (R1) |

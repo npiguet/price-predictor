@@ -48,8 +48,8 @@ State on master when this feature starts (the gen-3 record's Result):
   does this feature build? → A: All seven (FR-011): change power or toughness, add or remove a
   keyword, change a colour or type, add or remove counters, tap or untap, change a life total,
   replace one card with another, the damage-step probe's keyword removal reused. Every classified
-  variant then has its operation, and `match-outcomes` refuses only a rule with no detector or no
-  classified variant (FR-014). Session 2026-11-02 adds three more, below.
+  scenario variant then has its operation, and `match-outcomes` refuses only a rule with no detector or no
+  classified scenario variant (FR-014). Session 2026-11-02 adds three more, below.
 - Q: Root § 6 says a directed fork "plays on". How far does it play before it stops? → A: To the
   end of the current turn, then the fork is discarded (FR-010). Interventional forks resolve the
   stack and stop, so playing a fork on is new; the fork's copy carries the live game's delayed
@@ -115,16 +115,16 @@ State on master when this feature starts (the gen-3 record's Result):
 
 ### Session 2026-11-02
 
-- Q: Most non-base variants are classified unclassifiable, chiefly because they add or remove a
+- Q: Most non-base scenario variants are classified unclassifiable, chiefly because they add or remove a
   permanent, change a card in a hand, library or graveyard, or differ by a choice, target or timing.
   Which of these do directed forks cover? → A: The first two, through three more operations,
   `remove_permanent`, `add_permanent` and `move_card` (FR-011), each a silent edit of the fork's
-  copy (FR-011a). A variant that differs from its base only by a choice, a target or a timing stays
-  unclassifiable: no operation makes it. Beside its operation, a variant may force one play in its
+  copy (FR-011a). A scenario variant that differs from its base only by a choice, a target or a timing stays
+  unclassifiable: no operation makes it. Beside its operation, a scenario variant may force one play in its
   fork (FR-010b) and may ask that its bound records be kept (FR-010c); every other decision in the
   fork stays the seat's own. The classification is rerun with the ten operations (FR-003).
 - Q: Which rules are enabled for directed forks? → A: 704.5f, and every rule gen-2's counts show
-  with fewer than 100 `fires` records, or with no `does_not_fire` record, that has a variant
+  with fewer than 100 `fires` records, or with no `does_not_fire` record, that has a scenario variant
   classified into an operation (FR-014b).
 - Q: What random-player share, and how many coverage rounds? → A: Gen-2's share, unchanged. One
   coverage round beside FR-038's, over every card named in the scenarios of the rules FR-014b
@@ -175,28 +175,28 @@ State on master when this feature starts (the gen-3 record's Result):
   decision-sampling rates, the held-out round included, and `build-corpus` gives every stratum the
   training stratum's class mix (FR-059a). The rates stay, because most zone and plain candidates
   teach nothing new.
-- Q: How are variants collected? → A: In two rounds (FR-058a–FR-058e): an untargeted round over
-  every eligible script, played until each variant has a few games, and a steered round aimed at
+- Q: How are altered cards collected? → A: In two rounds (FR-058a–FR-058e): an untargeted round over
+  every eligible script, played until each altered card has a few games, and a steered round aimed at
   the (rule, polarity) pairs the corpus's own `rule-counts` shows short, whose carriers take a
   scenario variant's `script_edit` or a near-miss shift. Interventions in a steered game force the
   aimed variants' lines first. `--variant-volume` is removed: it never bound on a real corpus.
-- Q: Where does a steered variant's text live? → A: In the variant tree, as for every variant: its
+- Q: Where does a steered altered card's text live? → A: In the altered-card tree, as for every altered card: its
   script file and sidecar are written before any deck holds it and never removed, so its records
   join and the encoder reads its text in training (FR-058b). A scenario's card change reaches the
-  script through the variant's `script_edit` (FR-058f).
+  script through the scenario variant's `script_edit` (FR-058f).
 - Q: Do the card-disjoint stratum's random-player records serve as rule-test records? → A: Yes, as
   any natural record there (FR-071, FR-072 unchanged).
 
 ### Session 2026-11-14
 
 - Q: Most directed forks write no record their rule's detector can tag. What may a fork do beyond
-  its one board edit? → A: A variant may force one play in its fork: a cast or activation with
+  its one board edit? → A: A scenario variant may force one play in its fork: a cast or activation with
   named targets and its cost paid, a "you may" answered, or an attack (FR-010b); and it may ask
   that its bound card's decision candidates and its bound trigger's not-fired evaluations be
   written whatever the samplers say (FR-010c). Every other decision stays the seat's own (FR-010).
-  A variant pointing the wrong way is inverted: the fork binds the common board and adds the rare
+  A scenario variant pointing the wrong way is inverted: the fork binds the common board and adds the rare
   fact (FR-014a).
-- Q: What of a rule no single board edit yields both sides of? → A: It leaves the list, with its
+- Q: What of a rule no single board edit yields both polarities of? → A: It leaves the list, with its
   own reason (FR-014b).
 - Q: May a fork restart the game? → A: No. Every fork ends as a refusal before a restart resolves
   in it (FR-010d).
@@ -215,7 +215,7 @@ An operator runs `python -m effects rule-counts --records-dir <gen-3 records>`. 
 the catalogue has a detector, or a declared reason it has none. The command tags each record with
 the rules it shows and prints, per rule, how many records show the rule's effect happening and how
 many show its near miss, split between natural records of random-player games, natural records of
-games between two Forge AIs, and aimed records (directed forks and coverage or variant runs). A
+games between two Forge AIs, and aimed records (directed forks and coverage or altered-card runs). A
 record whose outcome contradicts its scenario's expected outcome is listed for review against
 Forge, and a confirmed Forge departure is recorded on its scenario.
 
@@ -258,7 +258,7 @@ hand-built near-miss record, and that the counts file and the printed table agre
 ### User Story 2 - Collect a gen-3 corpus that records what decides each rule (Priority: P2)
 
 An operator rebuilds the fat JAR and runs `match-outcomes --effect-records` (and the coverage and
-variant collectors) as before. Every record now carries `generation: 3`. A permanent's card slot
+altered-card collectors) as before. Every record now carries `generation: 3`. A permanent's card slot
 lists every live line, its keyword lines included, each static flagged `active`. The snapshot
 carries the new facts of `rules/gen3-fields.json`. Combat records snapshot the board before any
 damage. A resolution's held effect half takes every death of the state-based check that follows
@@ -320,7 +320,7 @@ only if the collector writes them. The corpus is collected from scratch and cann
 
 An operator names rules in `--directed-fork-rules`. During live games, at each phase boundary,
 the Java collector evaluates each named rule's board precondition against the live board. When
-the board meets the scenario's base variant, it forks, applies the one-fact change of a contrasting variant through a
+the board meets the scenario's base variant, it forks, applies the one-fact change of a contrasting scenario variant through a
 fork operation, plays the fork on and records it. The real record and the fork form a minimal
 pair from a real game.
 
@@ -339,7 +339,7 @@ score-checked before the change, and counts against `--directed-forks-per-game`.
    is reached, **Then** the collector forks, raises the creature's base toughness by 2 to 3
    through "change a creature's power or toughness", plays the fork to the end of the turn,
    writes the fork's records and discards the fork.
-2. **Given** a rule in `--directed-fork-rules` whose every contrasting variant is marked
+2. **Given** a rule in `--directed-fork-rules` whose every contrasting scenario variant is marked
    unclassifiable, or which has no board precondition in `forge-connector`, **When**
    `match-outcomes` starts, **Then** it exits 1 naming the rule.
 3. **Given** one scenario variant per fork operation, **When** each is enabled in turn, **Then**
@@ -348,7 +348,7 @@ score-checked before the change, and counts against `--directed-forks-per-game`.
    checked, **Then** it is discarded and still counts against the per-game budget.
 5. **Given** directed-fork records placed in a validation game, **When** rule tests are frozen,
    **Then** none of them is a rule-test record.
-6. **Given** a variant that removes a permanent, adds one, or moves a card between hand, library and
+6. **Given** a scenario variant that removes a permanent, adds one, or moves a card between hand, library and
    graveyard, **When** its operation is applied, **Then** the fork's board differs by that card
    alone, no trigger or replacement fires from the edit, and the players' per-turn counts are
    unchanged.
@@ -437,7 +437,7 @@ tagged on the class's records gets a share, half for the records where it fires 
 near misses, and the build adds copies of a rule's records until each half is reached, within the
 reuse cap and the text cap. Each added copy carries the rule it was drawn for. Turn and step
 conditions are balanced met against unmet. Rare protection qualities get examples from
-rule-labelled copies, variant scripts and interventional forks. The manifest records per-rule
+rule-labelled copies, altered-card scripts and interventional forks. The manifest records per-rule
 counts, budgets, shortfalls per polarity, and one-sided conditions and rules.
 
 **Why this priority**: The rule balance is gen-3's goal, and the trainer refuses a corpus without
@@ -604,7 +604,7 @@ and that the reporting half never enters the control score.
   stand, in the formats `rules/README.md` specifies, read against the 2026-09-25 edition of the
   Comprehensive Rules. Chapters 8 and 9 stay out of scope.
 - **FR-002**: Every scenario MUST declare its detector: the record kind and observable outcome the
-  detector looks for, and the near miss its contrasting variant gives; or `none`, with a reason,
+  detector looks for, and the near miss its contrasting scenario variant gives; or `none`, with a reason,
   where no record field or event shows the outcome. `rules_catalogue.py validate` MUST fail on a
   scenario with neither.
 - **FR-002b**: Each rule's declaration MUST tell its records from every other rule's: no two
@@ -615,7 +615,7 @@ and that the reporting half never enters the control score.
   sources, stack objects, judged entities or decisions the rule speaks for; a declaration without
   one has no near miss, so "any record of the kind without the fact" is never one. An
   `affordable` rule's near miss is a candidate failing no check but `cost`. A second test over
-  the fixtures' and goldens' records MUST list a declaration either of whose sides tags most of
+  the fixtures' and goldens' records MUST list a declaration either of whose polarities tags most of
   its record kind's records unless its rule is the kind's own general fact, and two scenarios of different rules,
   not linked by `same_as`, tagging the same `fires` and near-miss records. A scenario stating
   the same observable fact as another (a restatement, a redundant-instances rule, a general rule
@@ -641,16 +641,16 @@ and that the reporting half never enters the control score.
   resolution acting through a line for the game's end (filed in the game-end record), MUST be set
   aside as untaggable with its reason: it tags nothing and `rule-counts` lists it. On a degraded
   worker's record, a missing event only the engine hooks build MUST read as unknown: neither an
-  absence's `fires` side nor a near miss; a forced resolution's fork forwards the hook events, so
+  absence's `fires` polarity nor a near miss; a forced resolution's fork forwards the hook events, so
   its missing event reads as real. A trigger's `origin` and `destination` compare as zone sets
   without case: a script's comma list holds a declared zone, and its `Any` holds a zone of
   ordinary play.
 - **FR-002a**: Rule 305's land-play scenarios MUST declare detectors over land-play candidates
   (FR-033a): the land-play limit through the `land_play_limit` check, and the turn and timing
   restrictions on candidates with `land_play = true`.
-- **FR-003**: Every non-base variant's `delta` MUST be classified into exactly one of the ten fork
+- **FR-003**: Every non-base scenario variant's `delta` MUST be classified into exactly one of the ten fork
   operations of root § 6, or marked unclassifiable with a reason. `validate` MUST check the
-  classification's enum. A variant that differs by a choice, a target or a timing is
+  classification's enum. A scenario variant that differs by a choice, a target or a timing is
   unclassifiable.
 - **FR-004**: A record whose detector-assigned polarity's observed outcome differs from its
   scenario's `expected` MUST be listed for review, by record id and scenario id. The review
@@ -668,7 +668,7 @@ and that the reporting half never enters the control score.
 - **FR-006**: A detector MUST take one record and return the rules it shows, each with a polarity
   (`fires`, `does_not_fire`, `other`) and its entities in two roles, as research R1 defines them:
   condition entities, what the rule's condition reads, and outcome entities, where its outcome
-  falls. A tag whose outcome is an absence (an `absent` declaration's `fires` side, a scoped
+  falls. A tag whose outcome is an absence (an `absent` declaration's `fires` polarity, a scoped
   `does_not_fire` with no such event) MUST name as its outcome entities where the outcome would
   have fallen: the acting clause's targets as the effect half's refs block holds them, else its
   controller. A `trigger` record's tags MUST name no outcome entity. Merging a rule's scenarios
@@ -709,10 +709,10 @@ and that the reporting half never enters the control score.
 
 - **FR-010**: A directed fork MUST wait for a live board that meets an enabled rule's base variant,
   as the rule's board precondition (FR-014a) judges it, at a phase boundary; fork the game; apply one
-  contrasting variant's change through its classified operation; and play the fork on to the end
+  contrasting scenario variant's change through its classified operation; and play the fork on to the end
   of the current turn, recording it. The decisions that produced the forked board are the live
   game's. From the fork on, each seat keeps its live controller (Forge AI or random player) and
-  decides afresh, as interventional forks do, but for the one play its variant may force
+  decides afresh, as interventional forks do, but for the one play its scenario variant may force
   (FR-010b). A fork is kept whether or not its decisions match
   the ones the live game goes on to make; its records carry the decisions it made and are tagged
   by detectors like any other record. The fork is then discarded and the live game continues
@@ -733,7 +733,7 @@ and that the reporting half never enters the control score.
   its rules. Each worker MUST keep and print a per-rule tally (matched, drawn, budget-blocked,
   taken, kept, precondition throws; `contracts/cli.md` § Match worker stop protocol), a
   registration's counts under each of its rules.
-- **FR-010b**: A directed rule's variant MAY name one play its fork forces, made by a seat the
+- **FR-010b**: A directed rule's scenario variant MAY name one play its fork forces, made by a seat the
   binding names: a cast or activation of a line of a bound source (chosen by API type, keyword or a
   test of the rule's own: the card's spell, its bestow cast, an activated ability whose cost
   sacrifices another permanent), at the actor's first priority in the fork's own step where the
@@ -749,7 +749,7 @@ and that the reporting half never enters the control score.
   edited copy. The forcing seat is attached in the fork's copy only. Every other
   decision in the fork stays the seat's own (FR-010). A forced play is recorded as a live play is,
   by the fork's own recorders, with no record member marking it forced: a directed fork's records
-  may hold a play its seat was made to make, and which variants force what is fixed per rule in the
+  may hold a play its seat was made to make, and which scenario variants force what is fixed per rule in the
   registry (FR-014a). A fork whose forced play has no legal line or target after the edit, is not
   made by the end of its step (an answer: of the turn), or whose cost is not paid (the AI's own
   check says it cannot pay at the first priority where the rules let the line be played, before any
@@ -763,13 +763,13 @@ and that the reporting half never enters the control score.
   edited copy only, and the rest of the play on the live board; when that card is the play's
   source, the whole play is checked on the edited copy only, since without the line nothing of it
   can be checked live.
-- **FR-010c**: A directed rule's variant MAY ask that the records of its bound cards be kept. In
-  its fork, every decision candidate of a card the variant names (a spell, an activated ability,
+- **FR-010c**: A directed rule's scenario variant MAY ask that the records of its bound cards be kept. In
+  its fork, every decision candidate of a card the scenario variant names (a spell, an activated ability,
   a special action or a land play it hosts) is written whatever `--playability-rate`,
   `--zone-candidate-rate` and `--plain-candidate-rate` draw, and drawn from neither, once per
   (candidate key, failed checks) pair: the first priority stop that reads a pair writes it, and
   later stops reading the same pair write nothing; and every
-  not-fired evaluation of a trigger a card the variant names hosts is offered for writing whatever
+  not-fired evaluation of a trigger a card the scenario variant names hosts is offered for writing whatever
   the trigger-negative sampler's balance says, and counts toward no mode's balance. Deduplication
   and the per-line cap of not-fired trigger records still apply. Kept records are ordinary records
   of the fork: they count toward `--max-records-per-game` as every fork record does, enter no
@@ -786,14 +786,14 @@ and that the reporting half never enters the control score.
   card onto the battlefield (`add_permanent`); move a card between hand, library and graveyard,
   change which card sits in one of them, or empty a library (`move_card`). The existing damage-step probe is the
   "remove a keyword" operation. This feature MUST build all ten operations, the existing one
-  reused, so every classified variant has its operation; a variant marked unclassifiable (FR-003)
+  reused, so every classified scenario variant has its operation; a scenario variant marked unclassifiable (FR-003)
   has none. No operation forces a choice, a target or a timing on a seat; the one play a
-  variant may force beside its operation is FR-010b's.
+  scenario variant may force beside its operation is FR-010b's.
 - **FR-011a**: Each operation MUST edit the fork's copy without the event the change would raise in
   a game. `remove_permanent` removes the permanent from combat, unattaches what is attached to it
   and what it is attached to, and puts it in no zone: no leaves-the-battlefield trigger, no
   graveyard. `add_permanent` puts a new card from the card database onto the battlefield under the
-  variant's controller, tapped, summoning-sick and with counters as the variant states: no enters
+  scenario variant's controller, tapped, summoning-sick and with counters as the scenario variant states: no enters
   trigger, no replacement. `move_card` moves a card between hand, library (at a stated position) and
   graveyard, replaces the card at a position of one of them with a new card from the database, or
   puts every card of a library in no zone: no draw, discard, mill or exile event. The players' per-turn counts stay as the live game left them.
@@ -807,7 +807,7 @@ and that the reporting half never enters the control score.
 - **FR-013**: Every directed fork MUST be score-checked against the live game before any change, as
   the base spec's forks are.
 - **FR-014**: `match-outcomes` and `collect-altered-cards` MUST exit 1 at startup when a rule in `--directed-fork-rules` has no
-  detector, no board precondition, or none of its contrasting variants is classified into an
+  detector, no board precondition, or none of its contrasting scenario variants is classified into an
   operation. A rule none of whose scenarios declares a taggable detector (each one `none`,
   `same_as`, or reading an event its record kind never lists) has no detector.
 - **FR-014a**: A rule's board precondition MUST be a hand-written Java predicate over the live
@@ -816,43 +816,43 @@ and that the reporting half never enters the control score.
   exists only for rules enabled for directed forks. It decides only when to fork: the fork's
   records are tagged afterwards by the Python detectors like any other record, so counts, budgets,
   the mask and rule tests read detector tags alone. The JVM makes no call to Python during a game.
-  A rule's registered variant makes the side its counts lack (FR-014b). Where that side needs a
-  rare fact, the registered scenario's base is the common board and its variant adds the fact
-  (Felidar Sovereign's controller below 40 life, set to 40); a variant taking the rare fact away
-  would record the side the live games already show. Where the rare side also needs a play Forge's
-  AI does not make, the variant forces it (FR-010b): 119.7 adds Leyline of Punishment and forces
+  A rule's registered scenario variant makes the polarity its counts lack (FR-014b). Where that polarity needs a
+  rare fact, the registered scenario's base is the common board and its scenario variant adds the fact
+  (Felidar Sovereign's controller below 40 life, set to 40); a scenario variant taking the rare fact away
+  would record the polarity the live games already show. Where the rare polarity also needs a play Forge's
+  AI does not make, the scenario variant forces it (FR-010b): 119.7 adds Leyline of Punishment and forces
   Tree of Redemption's activation; 111.10v adds a land and forces the Mutagen token's activation;
   702.103e puts Skulking Ghost in the place of the battlefield's one creature and forces the
   bestowed cast, which the Ghost's sacrifice leaves with an illegal target; 118.12b adds Elfhame
-  Sanctuary at an upkeep and answers its "you may search" yes. The side a fork makes is what the
-  detectors tag its records, not its variant's polarity label: 205.1a and 111.10p register a
-  variant of polarity `other` whose forced cast makes the `fires` side.
+  Sanctuary at an upkeep and answers its "you may search" yes. The polarity a fork makes is what the
+  detectors tag its records, not its scenario variant's polarity label: 205.1a and 111.10p register a
+  scenario variant of polarity `other` whose forced cast makes the `fires` polarity.
 - **FR-014b**: Board preconditions MUST be registered for 704.5f and 702.98a, listed whatever their
   counts (702.98a's few `does_not_fire` records being one creature in one game; the listing does not set a
   rule's probability, which follows its counts under the directed-fork probability rule), and for every rule that gen-2's
   per-rule counts (`rule-counts` over the gen-2 shards; the part the list is decided from is checked
   in as `rules/directed-fork-counts.json`) show with fewer than 100 `fires` records
   over the natural sources (`forge_ai`, `random_player`; `aimed` and `fork` records are left out), or
-  with no `does_not_fire` record there, and that has a non-base variant classified
+  with no `does_not_fire` record there, and that has a non-base scenario variant classified
   into an operation after the rerun of FR-003, except the rules of `NOT_DIRECTED`: 104.2a, 500.11,
   701.12d and 702.62d, whose forks no detector can tell from their live games; 121.4, 122.1g,
   703.4m and 701.42c, which restate 704.5b, 704.5v, 510.2 and 701.42b (704.5b and 510.2 listed in
-  their place, 704.5v and 701.42b left out for their own reasons); 702.19e, whose lacking side
+  their place, 704.5v and 701.42b left out for their own reasons); 702.19e, whose lacking polarity
   702.19f's fork writes;
   505.5, 614.10a, 701.24f and 702.105b, whose fact the record cannot show; 122.1h, whose
   rewrite record names no replacing effect for the replacement Forge builds at runtime from the
   finality counter; 104.4c, whose GameDrawn draw no record shows; 701.10c, 701.11c and 712.4c,
-  whose scenarios declare no detector; 701.40c and 701.40d, whose variant replaces a face-down
+  whose scenarios declare no detector; 701.40c and 701.40d, whose scenario variant replaces a face-down
   permanent, which `replace_card` refuses; 115.7a, whose point needs a spell cast after the
   boundary; 712.16, whose point no sealed pool holds the cards for; and the rules no single board
-  edit yields the lacking side of: 104.6 (a game restart, which every fork refuses, FR-010d),
+  edit yields the lacking polarity of: 104.6 (a game restart, which every fork refuses, FR-010d),
   400.6, 704.7, 702.35a and 118.11 (a replacement met and not applied, which no hook reports;
-  118.11's variant records the side its counts hold), 122.1d (a stun counter's replacement, which
+  118.11's scenario variant records the polarity its counts hold), 122.1d (a stun counter's replacement, which
   applies to every untap it meets), 701.24g
   (no near miss declared), 702.167a (a craft returning nothing), 111.10n (a Sorcerer Role's
   static giving no boost, which no forced play makes either), 704.5v and 707.10d (a play made in
-  response), 730.2g (a sequence of plays), 712.11d (its variant removes the candidate read),
-  701.12h (a variant of polarity `other` alone), 701.42b (a token partner, which no operation
+  response), 730.2g (a sequence of plays), 712.11d (its scenario variant removes the candidate read),
+  701.12h (a scenario variant of polarity `other` alone), 701.42b (a token partner, which no operation
   makes), and 119.8, 702.62c, 702.70b, 702.85a, 702.102c and 702.154a (a fact the record cannot
   show; 702.70b's poisonous trigger names no line of the keyword's own) (`directed-rules` names
   each with its reason). The list is checked in
@@ -1016,7 +1016,7 @@ and that the reporting half never enters the control score.
   counts (`rules/coverage-wording-cards.txt`, converted lower-case names). The random player keeps
   gen-2's share of matches.
 - **FR-039**: A charm mode cast through Flashback MUST be keyed to a sidecar line. An ability a
-  clone gains from the card it copies MUST be keyed to that card's line. A variant record's key
+  clone gains from the card it copies MUST be keyed to that card's line. An altered card's record key
   MUST name its file under `altered-card-scripts/`.
 - **FR-040**: The random player MUST NOT repeat a free activation whose resolution changes nothing.
 - **FR-041**: Under `--count-dropped-events` (`match-outcomes`, `collect-coverage`,
@@ -1045,7 +1045,7 @@ and that the reporting half never enters the control score.
   without a marker (count and share) and the records the markers say the cap withheld as watched
   figures; report an undecodable shard line as a failed finding
   naming the shard and line and read the other shards on; report the decode tally as watched
-  figures; read the variant tree through `--altered-card-scripts`, failing the keyword-join check on a
+  figures; read the altered-card tree through `--altered-card-scripts`, failing the keyword-join check on a
   key in a tree it was not given. `field-coverage` MUST give each event parameter a cell of its own
   and list the ones never written.
 
@@ -1208,24 +1208,24 @@ and that the reporting half never enters the control score.
   (702.16c-d).
 - **FR-058a**: `collect-altered-cards --round untargeted|steered` (default `untargeted`, root § 8.15)
   MUST replace the single variant round and `--variant-volume`. The untargeted round MUST generate
-  one variant of every eligible source script (single-faced, not held out under `build-corpus`'s
-  holdout, perturbable) and play rounds of `--decks-per-round` matches, each variant weighted by the
-  games it lacks, until every variant has `--altered-card-games` (default 2) games or has retired. A
-  variant retires after `--no-progress-rounds` (default 3) consecutive rounds whose games showed it
-  and gave it no new game; a variant written into decks that no game of the round showed retires
-  after three times as many such rounds. A variant's games are the distinct
+  one altered card of every eligible source script (single-faced, not held out under `build-corpus`'s
+  holdout, perturbable) and play rounds of `--decks-per-round` matches, each altered card weighted by the
+  games it lacks, until every altered card has `--altered-card-games` (default 2) games or has retired. An
+  altered card retires after `--no-progress-rounds` (default 3) consecutive rounds whose games showed it
+  and gave it no new game; an altered card written into decks that no game of the round showed retires
+  after three times as many such rounds. An altered card's games are the distinct
   games holding a record whose acting key or decision candidate's key names its script file, in
   this run's shards and in those of each run `--continues` names. Its records carry `aimed_at`
   listing the run's `--directed-fork-rules` (`[]` when it names none).
-- **FR-058b**: A variant MUST be named `<card> Altered <h>`, `h` the first eight hex digits of the
+- **FR-058b**: An altered card MUST be named `<card> Altered <h>`, `h` the first eight hex digits of the
   SHA-256 of its perturbed script; an existing file of that name MUST be reused, never rewritten.
-  Every variant of either round MUST be written to the variant tree with its sidecar before any deck
+  Every altered card of either round MUST be written to the altered-card tree with its sidecar before any deck
   holds it and MUST stay there (its records join it by key and training encodes its text from it);
-  only a variant printing a held-out text is deleted, and only before any deck holds it. A numeric
+  only an altered card printing a held-out text is deleted, and only before any deck holds it. A numeric
   perturbation MUST NOT set a parameter to 0.
-  Only variant scripts may end in `.txt` in the variant tree: the loadable list MUST be written
+  Only altered-card scripts may end in `.txt` in the altered-card tree: the loadable list MUST be written
   under another extension on both the Java and the Python side. A round MUST remove its staged
-  variants from Forge's custom-cards directory when it ends.
+  altered cards from Forge's custom-cards directory when it ends.
 - **FR-058c**: The steered round MUST read `--rule-counts PATH` (required; gen-3 counts of the
   corpus being collected) and find the short pairs: a rule the map marks `trained` with a declared
   detector, and a polarity (`fires`, `does_not_fire`) with fewer than `--steer-floor` (default 100)
@@ -1234,19 +1234,19 @@ and that the reporting half never enters the control score.
   multi-faced cards excepted. Each carrier MUST get the `script_edit` of every scenario variant of
   the pair's rule and polarity that names it, and near-miss shifts (one numeric shift or selector
   swap) on a line the rule's tags act through. A pair MUST get `--steer-altered-cards` (default 2000) ×
-  its shortfall ÷ the summed shortfall variants, at least one, each (carrier, edit) at most once.
-- **FR-058d**: A steered deck MUST hold one rule's variants, and every record of a steered game MUST
+  its shortfall ÷ the summed shortfall altered cards, at least one, each (carrier, edit) at most once.
+- **FR-058d**: A steered deck MUST hold one rule's altered cards, and every record of a steered game MUST
   carry `aimed_at` listing its two decks' rules. The steered round MUST iterate: generate for every
-  short pair not retired, play until each variant has `--altered-card-games` games or retires, recount
+  short pair not retired, play until each altered card has `--altered-card-games` games or retires, recount
   over the corpus and the round's shards, and retire each rule whose short polarity gained fewer
   than `--steer-min-gain` (default 1) records; no carrier and edit repeats across iterations, and
   the round ends when no unretired short pair is left or after `--steer-iterations` (default 5).
-- **FR-058e**: In a steered game, `InterventionScheduler` MUST force the lines of the variant cards
+- **FR-058e**: In a steered game, `InterventionScheduler` MUST force the lines of the altered cards
   each player holds in a first pass at each boundary, before FR-057's pass and the general pass,
   in the same zones, under the same budget and once-per-line rule.
 - **FR-058f**: A scenario variant whose operation is `pt`, `keyword`, `colour_type`, `counters` or
   `replace_card` MUST carry `script_edit` `{card, remove, add}`: the Forge card it changes and the
-  script lines removed and added to make the variant's fact. `rules_catalogue.py validate` MUST
+  script lines removed and added to make the scenario variant's fact. `rules_catalogue.py validate` MUST
   refuse one whose card has no Forge script or whose removed line is not in it. `rule-counts` MUST
   write, per rule, its carriers: the script files of its tags' condition entities' cards, with the
   lines its tags act through and their record counts; on a `playability` record, the candidate's
@@ -1285,7 +1285,7 @@ and that the reporting half never enters the control score.
   MUST record the resolved `stop_timeout` and `recycle_seconds` and how the workers ended
   (`worker_stops`). `match-outcomes` without `--effect-records` keeps no worker log, MUST refuse
   either flag (exit 2) and kills its workers as before, which the console Ctrl-C reaches.
-- **FR-058j**: The collectors' coverage and variant counters MUST credit no unit from a gen-3 game
+- **FR-058j**: The collectors' coverage and altered-card counters MUST credit no unit from a gen-3 game
   whose shard holds no game-end marker, reading the markers in the pass that already reads each
   shard (a damaged shard's game past the damage counts as cut), and MUST report the cut games each
   round and in `run.json` (`cut_games`). The worker-log scan MUST count a random-player match error
@@ -1462,7 +1462,7 @@ and that the reporting half never enters the control score.
   nor accepted (FR-005), and every rule the map does not mark `trained` (FR-054). Neither kind
   constrains game placement under FR-068a.
 - **FR-072**: Records from probe forks, interventional resolutions, directed forks and collection
-  aimed at a rule (every record carrying `aimed_at`, FR-009a), records matching a variant of
+  aimed at a rule (every record carrying `aimed_at`, FR-009a), records matching a scenario variant of
   polarity `other`, and records on the review list (FR-004), whose observed outcome differs from
   the expected outcome of their polarity, MUST NOT be rule-test records.
 - **FR-073**: For each of a rule's effective outputs (FR-060a), a rule test MUST read the model's
@@ -1530,14 +1530,14 @@ and that the reporting half never enters the control score.
 - **Rule**: a numbered rule of the Comprehensive Rules, triaged mechanical or legality, grouped in a
   unit (a three-digit section, or one keyword in 701/702).
 - **Scenario**: a minimal pair of boards for one or more rules, with decisions, at least two
-  variants each with a polarity, its detector declaration, and any recorded Forge departure.
+  scenario variants each with a polarity, its detector declaration, and any recorded Forge departure.
 - **Detector**: a function from one record to the rules it shows, each with polarity and its
   condition and outcome entities. Its tags drive counts, budgets, the mask and rule tests.
 - **Fork operation**: one of ten one-fact changes a directed fork applies to a live board.
 - **Board precondition**: a Java predicate per directed-fork rule, judging on the live game
   whether the board meets the scenario's base variant; it decides when to fork and tags nothing.
 - **Directed fork**: a fork taken when a live board meets a rule's base variant, applying one
-  variant's change; its records carry `aimed_at` and `directed` and never become rule-test records.
+  scenario variant's change; its records carry `aimed_at` and `directed` and never become rule-test records.
 - **Aimed record**: a record carrying `aimed_at`, from a directed fork or a `collect-coverage` or
   `collect-altered-cards` run; natural in training, excluded from the rule tests.
 - **Rule tag**: a detector's output on one record: a rule, its polarity, its condition entities
@@ -1562,7 +1562,7 @@ and that the reporting half never enters the control score.
 ### Measurable Outcomes
 
 - **SC-001**: Every scenario in the catalogue declares a detector or a reason for none, and every
-  non-base variant is classified into a fork operation or marked unclassifiable; `validate` passes.
+  non-base scenario variant is classified into a fork operation or marked unclassifiable; `validate` passes.
 - **SC-002**: `rule-counts` over a gen-3 corpus reports, for every rule with a detector, its counts
   per polarity split by natural random-player games, natural Forge-AI games and aimed records, or
   "not countable".
