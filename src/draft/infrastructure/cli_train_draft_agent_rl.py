@@ -154,15 +154,17 @@ def _add_rl_objective_flags(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--kl-coef", type=float, default=None, dest="kl_coef",
-        help="Initial KL-anchor coefficient (val-driven schedule; default 0.1). Resumable.",
+        help="Initial KL-anchor coefficient (validation-driven schedule; default 0.1). Resumable.",
     )
     parser.add_argument(
         "--entropy-coef", type=float, default=None, dest="entropy_coef",
-        help="Initial entropy-bonus coefficient (val-driven schedule; default 0.01). Resumable.",
+        help="Initial entropy-bonus coefficient (validation-driven schedule; default 0.01). "
+             "Resumable.",
     )
     parser.add_argument(
         "--entropy-decay-after", type=int, default=None, dest="entropy_decay_after",
-        help="Evals of monotone val improvement before coef decay arms (default 5). Resumable.",
+        help="Evals of monotone validation improvement before coef decay arms (default 5). "
+             "Resumable.",
     )
     parser.add_argument(
         "--value-weight", type=float, default=None, dest="value_weight",
@@ -202,7 +204,8 @@ def _add_rl_schedule_flags(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--patience", type=int, default=None,
-        help="Early-stop after this many evals without val improvement (default: 30). Resumable.",
+        help="Early-stop after this many evals without validation improvement (default: 30). "
+             "Resumable.",
     )
     parser.add_argument(
         "--lr-decay-patience", type=int, default=None, dest="lr_decay_patience",

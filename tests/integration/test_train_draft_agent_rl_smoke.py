@@ -2,7 +2,7 @@
 
 Trains one tiny on-policy corpus for a single epoch from a tiny reference
 checkpoint (CPU, faked card embeddings) and asserts the candidate checkpoint is
-written with RL metadata and a finite held-out RL objective.
+written with RL metadata and a finite RL objective on the validation set.
 """
 
 from __future__ import annotations
@@ -57,7 +57,7 @@ def test_rl_training_writes_gen2_checkpoint(tmp_path, monkeypatch) -> None:
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
     ref_path = tmp_path / "gen1.pt"
     DraftAgentStore().save_checkpoint(
-        model, optimizer, epoch=0, best_val_loss=0.0, config=cfg, path=ref_path,
+        model, optimizer, epoch=0, best_validation_loss=0.0, config=cfg, path=ref_path,
         critic_mean=1.5, critic_std=1.0,
     )
 
@@ -76,7 +76,7 @@ def test_rl_training_writes_gen2_checkpoint(tmp_path, monkeypatch) -> None:
         learner_agents=("gen-k",),
         rollout_temperature=1.0,
         epochs=1,
-        validation_fraction=0.34,        # 6 drafts → 2 val, 4 train
+        validation_fraction=0.34,        # 6 drafts → 2 validation, 4 training
         batch_size=4,
         evals_per_epoch=1,
     )
@@ -84,7 +84,7 @@ def test_rl_training_writes_gen2_checkpoint(tmp_path, monkeypatch) -> None:
 
     assert result.generation == 2
     assert result.best_path.exists()
-    assert np.isfinite(result.best_val_loss)
+    assert np.isfinite(result.best_validation_loss)
 
     loaded = DraftAgentStore().load_checkpoint(result.best_path)
     assert loaded.rl_metadata is not None

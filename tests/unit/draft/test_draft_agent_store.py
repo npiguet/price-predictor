@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
+import pytest
 import torch
 
 from draft.application.imitation_examples import (
@@ -37,12 +38,14 @@ def _example(draft_index: int) -> DraftExample:
 def test_split_is_draft_disjoint() -> None:
     # 10 drafts, 3 examples each.
     examples = [_example(i) for i in range(10) for _ in range(3)]
-    train, val = split_draft_disjoint(examples, validation_fraction=0.2, seed=42)
-    train_ids = {ex.draft_index for ex in train}
-    val_ids = {ex.draft_index for ex in val}
-    assert train_ids.isdisjoint(val_ids)         # no draft straddles the split
-    assert len(val_ids) == 2                      # 0.2 * 10 distinct ids
-    assert len(train) + len(val) == 30
+    training_examples, validation_examples = split_draft_disjoint(
+        examples, validation_fraction=0.2, seed=42,
+    )
+    training_ids = {ex.draft_index for ex in training_examples}
+    validation_ids = {ex.draft_index for ex in validation_examples}
+    assert training_ids.isdisjoint(validation_ids)  # no draft is in both sets
+    assert len(validation_ids) == 2                  # 0.2 * 10 distinct ids
+    assert len(training_examples) + len(validation_examples) == 30
 
 
 def test_split_is_deterministic_with_seed() -> None:
@@ -59,14 +62,14 @@ def test_checkpoint_round_trip_reloads_to_predict(tmp_path: Path) -> None:
     store = DraftAgentStore()
     path = tmp_path / "agent.pt"
     store.save_checkpoint(
-        model, optimizer, epoch=4, best_val_loss=0.5, config=cfg, path=path,
+        model, optimizer, epoch=4, best_validation_loss=0.5, config=cfg, path=path,
         critic_mean=2.5, critic_std=1.5, train_config={"lr": 1e-3},
         lr_decay_count=3,
     )
 
     loaded = store.load_checkpoint(path)
     assert loaded.epoch == 4
-    assert loaded.best_val_loss == 0.5
+    assert loaded.best_validation_loss == 0.5
     assert loaded.critic_mean == 2.5
     assert loaded.critic_std == 1.5
     assert loaded.lr_decay_count == 3
@@ -108,7 +111,7 @@ def test_rl_metadata_round_trip(tmp_path: Path) -> None:
         "rollout_temperature": 1.2,
     }
     store.save_checkpoint(
-        model, optimizer, epoch=2, best_val_loss=0.3, config=cfg, path=path,
+        model, optimizer, epoch=2, best_validation_loss=0.3, config=cfg, path=path,
         critic_mean=0.0, critic_std=1.0, rl_metadata=rl_metadata,
     )
     loaded = store.load_checkpoint(path)
@@ -123,16 +126,18 @@ def test_rl_metadata_defaults_to_none_for_gen1_checkpoints(tmp_path: Path) -> No
     store = DraftAgentStore()
     path = tmp_path / "gen1.pt"
     store.save_checkpoint(
-        model, optimizer, epoch=1, best_val_loss=0.5, config=cfg, path=path,
+        model, optimizer, epoch=1, best_validation_loss=0.5, config=cfg, path=path,
         critic_mean=0.0, critic_std=1.0,
     )
     loaded = store.load_checkpoint(path)
     assert loaded.rl_metadata is None
 
 
-def test_lr_decay_count_defaults_to_zero_for_old_checkpoints(tmp_path: Path) -> None:
-    # A checkpoint written before the annealing feature has no lr_decay_count.
-    from price_predictor.infrastructure.torch_checkpoint import save_checkpoint
+def test_a_checkpoint_without_best_validation_loss_is_refused_by_name(tmp_path: Path) -> None:
+    from price_predictor.infrastructure.torch_checkpoint import (
+        MissingCheckpointEntry,
+        save_checkpoint,
+    )
 
     cfg = DraftAgentConfig(embedding_dim=8, packs=3, P=15)
     model = DraftAgentModel(cfg)
@@ -142,8 +147,8 @@ def test_lr_decay_count_defaults_to_zero_for_old_checkpoints(tmp_path: Path) -> 
         {"model_state_dict": model.state_dict(), "epoch": 1, "best_val_loss": 0.7},
         cfg,
     )
-    loaded = DraftAgentStore().load_checkpoint(path)
-    assert loaded.lr_decay_count == 0
+    with pytest.raises(MissingCheckpointEntry, match="'best_validation_loss'"):
+        DraftAgentStore().load_checkpoint(path)
 
 
 def test_arch_flags_rejected_with_resume() -> None:
@@ -168,7 +173,7 @@ def test_load_model_is_the_saved_agent_in_eval_mode_on_the_device(tmp_path: Path
     store = DraftAgentStore()
     path = tmp_path / "agent.pt"
     store.save_checkpoint(
-        model, torch.optim.AdamW(model.parameters()), epoch=0, best_val_loss=0.5,
+        model, torch.optim.AdamW(model.parameters()), epoch=0, best_validation_loss=0.5,
         config=cfg, path=path, critic_mean=0.0, critic_std=1.0,
     )
 

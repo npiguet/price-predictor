@@ -1,4 +1,4 @@
-"""Validation of the gen-1 agent over the held-out split: the joint loss, top-k
+"""Validation of the gen-1 agent over the validation set: the joint loss, top-k
 imitation accuracy and per-pack critic MSE (FR-037).
 """
 
@@ -48,7 +48,7 @@ def per_pack_critic_mse(
 
 
 @dataclass
-class _ValReport:
+class _ValidationReport:
     loss: float
     imitation: float
     critic: float
@@ -59,25 +59,25 @@ class _ValReport:
 
 def _validate(
     model: DraftAgentModel,
-    val: list[DraftExample],
+    validation_examples: list[DraftExample],
     source: BatchSource,
     config: TrainDraftAgentConfig,
-) -> _ValReport:
+) -> _ValidationReport:
     model.eval()
-    if not val:
-        return _ValReport(0.0, 0.0, 0.0, float("nan"), float("nan"), {})
+    if not validation_examples:
+        return _ValidationReport(0.0, 0.0, 0.0, float("nan"), float("nan"), {})
     imitation_preds: list[tuple[np.ndarray, int]] = []
     critic_preds: list[float] = []
     critic_targets: list[float] = []
     critic_packs: list[int] = []
-    tot_imit = 0.0
-    tot_crit = 0.0
-    n_imit = 0
-    n_crit = 0
+    total_imitation = 0.0
+    total_critic = 0.0
+    n_imitation = 0
+    n_critic = 0
     mean, std = source.mean, source.std
     with torch.no_grad():
-        for start in range(0, len(val), config.batch_size):
-            chunk = val[start:start + config.batch_size]
+        for start in range(0, len(validation_examples), config.batch_size):
+            chunk = validation_examples[start:start + config.batch_size]
             batch = _collate(chunk, source)
             losses, logits, critic_pred = _compute_loss(
                 model, batch, config.imitation_weight, config.critic_weight,
@@ -94,17 +94,17 @@ def _validate(
                     critic_targets.append((ex.critic_target - mean) / std)
                     critic_packs.append(ex.pack_number)
             if bool(batch.imitation_active.any()):
-                tot_imit += float(losses.imitation) * int(batch.imitation_active.sum())
-                n_imit += int(batch.imitation_active.sum())
+                total_imitation += float(losses.imitation) * int(batch.imitation_active.sum())
+                n_imitation += int(batch.imitation_active.sum())
             if bool(batch.critic_active.any()):
-                tot_crit += float(losses.critic) * int(batch.critic_active.sum())
-                n_crit += int(batch.critic_active.sum())
-    imit = tot_imit / n_imit if n_imit else 0.0
-    crit = tot_crit / n_crit if n_crit else 0.0
-    return _ValReport(
-        loss=config.imitation_weight * imit + config.critic_weight * crit,
-        imitation=imit,
-        critic=crit,
+                total_critic += float(losses.critic) * int(batch.critic_active.sum())
+                n_critic += int(batch.critic_active.sum())
+    imitation = total_imitation / n_imitation if n_imitation else 0.0
+    critic = total_critic / n_critic if n_critic else 0.0
+    return _ValidationReport(
+        loss=config.imitation_weight * imitation + config.critic_weight * critic,
+        imitation=imitation,
+        critic=critic,
         top1=imitation_topk_accuracy(imitation_preds, 1),
         top3=imitation_topk_accuracy(imitation_preds, 3),
         per_pack_mse=per_pack_critic_mse(critic_preds, critic_targets, critic_packs),

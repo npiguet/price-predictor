@@ -1,4 +1,4 @@
-"""The held-out RL objective, the best-checkpoint metric (research D9).
+"""The RL objective on the validation set, the best-checkpoint metric (research D9).
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from draft.application.rl_examples import RLExample
 
 
 @dataclass
-class _ValReport:
+class _ValidationReport:
     loss: float
     policy: float
     value: float
@@ -22,27 +22,30 @@ class _ValReport:
 
 
 def _validate(
-    models: PolicyPair, val: list[RLExample], source: BatchSource, settings: LossSettings,
-) -> _ValReport:
-    """Held-out RL objective (the best-checkpoint metric, research D9)."""
+    models: PolicyPair,
+    validation_examples: list[RLExample],
+    source: BatchSource,
+    settings: LossSettings,
+) -> _ValidationReport:
+    """The RL objective on the validation set (the best-checkpoint metric, research D9)."""
     model = models.model
     batch_size = settings.config.batch_size
     model.eval()
-    if not val:
-        return _ValReport(0.0, 0.0, 0.0, 0.0, 0.0)
-    tot = pol = val_l = ent = kl = 0.0
+    if not validation_examples:
+        return _ValidationReport(0.0, 0.0, 0.0, 0.0, 0.0)
+    tot = pol = value_loss = ent = kl = 0.0
     n = 0
     with torch.no_grad():
-        for s in range(0, len(val), batch_size):
-            chunk = val[s:s + batch_size]
+        for s in range(0, len(validation_examples), batch_size):
+            chunk = validation_examples[s:s + batch_size]
             batch = _collate(chunk, source)
             out = _compute_loss(models, batch, settings)
             bn = len(chunk)
             tot += float(out.total) * bn
             pol += float(out.policy) * bn
-            val_l += float(out.value) * bn
+            value_loss += float(out.value) * bn
             ent += float(out.entropy) * bn
             kl += float(out.kl) * bn
             n += bn
     model.train()
-    return _ValReport(tot / n, pol / n, val_l / n, ent / n, kl / n)
+    return _ValidationReport(tot / n, pol / n, value_loss / n, ent / n, kl / n)

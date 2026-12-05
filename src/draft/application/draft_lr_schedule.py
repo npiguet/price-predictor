@@ -32,7 +32,7 @@ class _PlateauLR:
     Holds a discrete ``decay_count``; the effective LR is
     ``base_lr * factor ** decay_count`` (times the warmup ramp). The eval loop
     calls :meth:`decay` after ``lr_decay_patience`` mini-epochs without a new
-    best val_loss, bounded below by ``min_lr``. ``decay_count`` is persisted in
+    best validation loss, bounded below by ``min_lr``. ``decay_count`` is persisted in
     the checkpoint so a resumed run continues annealing where it left off.
     """
 

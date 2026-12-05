@@ -178,7 +178,7 @@ def _add_train_schedule_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--validation-fraction", type=float, default=None,
         help="Draft-disjoint validation fraction (default: 0.0025 — a small "
-             "held-out monitor; the huge train set makes overfit unlikely). Resumable.",
+             "validation set; the huge training set makes overfit unlikely). Resumable.",
     )
     parser.add_argument(
         "--evals-per-epoch", type=int, default=None,
@@ -187,13 +187,13 @@ def _add_train_schedule_flags(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--patience", type=int, default=None,
-        help="Early-stop after this many mini-epochs without val improvement "
+        help="Early-stop after this many mini-epochs without validation improvement "
              "(default: 30). Resumable.",
     )
     parser.add_argument(
         "--lr-decay-patience", type=int, default=None, dest="lr_decay_patience",
         help="Enable plateau LR annealing: after this many mini-epochs without a "
-             "new best val_loss, LR *= --lr-decay-factor (down to --min-lr). Must "
+             "new best validation loss, LR *= --lr-decay-factor (down to --min-lr). Must "
              "be < --patience. Default: disabled (constant LR). Resumable.",
     )
     parser.add_argument(
@@ -210,7 +210,7 @@ def _add_train_start_flags(parser: argparse.ArgumentParser) -> None:
     """What the run starts from: a run to continue, or weights to bootstrap from."""
     parser.add_argument(
         "--resume", default=None,
-        help="Continue a run: restore weights+optimizer+epoch+best-val and "
+        help="Continue a run: restore weights+optimizer+epoch+best validation loss and "
              "inherit its training settings; CLI flags override them; arch flags "
              "forbidden; xor --checkpoint.",
     )

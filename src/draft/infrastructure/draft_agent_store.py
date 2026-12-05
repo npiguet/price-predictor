@@ -1,7 +1,7 @@
 """Save and load draft-agent checkpoints (.pt files).
 
 Mirrors ``sealed/infrastructure/picker_store.py``: ``model_state_dict`` +
-``config`` + ``epoch`` + ``best_val_loss`` + optimizer state + training
+``config`` + ``epoch`` + ``best_validation_loss`` + optimizer state + training
 metadata. The draft agent additionally stores the critic-target
 standardization ``mean``/``std`` so inference can de-standardize the critic
 back to raw scorer-score space (FR-032, FR-040, FR-041), plus the LR-plateau
@@ -21,7 +21,13 @@ import torch.optim
 from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
 from price_predictor.infrastructure.torch_checkpoint import (
     load_checkpoint,
+    required_entry,
     save_checkpoint,
+)
+
+_RETRAIN = (
+    "Train the draft agent again with `train-draft-agent`, `train-draft-agent-rl` "
+    "or `train-draft-agent-online`."
 )
 
 
@@ -32,7 +38,7 @@ class LoadedDraftAgentCheckpoint:
     model_state_dict: dict[str, Any]
     optimizer_state_dict: dict[str, Any]
     epoch: int
-    best_val_loss: float
+    best_validation_loss: float
     config: DraftAgentConfig
     critic_mean: float
     critic_std: float
@@ -52,7 +58,7 @@ class DraftAgentStore:
         model: nn.Module,
         optimizer: torch.optim.Optimizer,
         epoch: int,
-        best_val_loss: float,
+        best_validation_loss: float,
         config: DraftAgentConfig,
         path: Path,
         *,
@@ -66,7 +72,7 @@ class DraftAgentStore:
             "model_state_dict": model.state_dict(),
             "optimizer_state_dict": optimizer.state_dict(),
             "epoch": epoch,
-            "best_val_loss": best_val_loss,
+            "best_validation_loss": best_validation_loss,
             "critic_mean": critic_mean,
             "critic_std": critic_std,
             "lr_decay_count": lr_decay_count,
@@ -85,7 +91,9 @@ class DraftAgentStore:
             model_state_dict=payload["model_state_dict"],
             optimizer_state_dict=payload.get("optimizer_state_dict", {}),
             epoch=payload["epoch"],
-            best_val_loss=payload.get("best_val_loss", float("inf")),
+            best_validation_loss=required_entry(
+                payload, "best_validation_loss", path, _RETRAIN,
+            ),
             config=config,
             critic_mean=payload.get("critic_mean", 0.0),
             critic_std=payload.get("critic_std", 1.0),

@@ -25,7 +25,7 @@ def _select_device() -> torch.device:
 class _Resume:
     model: DraftAgentModel
     start_epoch: int
-    best_val_loss: float
+    best_validation_loss: float
     optimizer_state: dict[str, Any] | None
     lr_decay_count: int = 0
 
@@ -75,7 +75,7 @@ def _resume(
     if resumed_lr is not None and resumed_lr != config.lr:
         decay_count = 0
     return (
-        _Resume(model, ckpt.epoch + 1, ckpt.best_val_loss,
+        _Resume(model, ckpt.epoch + 1, ckpt.best_validation_loss,
                 ckpt.optimizer_state_dict or None, decay_count),
         ckpt.critic_mean, ckpt.critic_std,
     )

@@ -177,11 +177,12 @@ def _example(state: RawPickState, labels: _SeatLabels) -> RLExample:
 def split_draft_disjoint(
     examples: list[RLExample], validation_fraction: float, seed: int = RANDOM_SEED,
 ) -> tuple[set[int], set[int]]:
-    """Partition draft indices so a draft is entirely train or val (FR-035)."""
+    """Partition draft indices into the training set's and the validation set's,
+    so a draft is entirely in one of them (FR-035)."""
     ids = sorted({ex.draft_index for ex in examples})
     rng = random.Random(seed)
     rng.shuffle(ids)
-    n_val = int(len(ids) * validation_fraction)
-    val_ids = set(ids[:n_val])
-    train_ids = {i for i in ids if i not in val_ids}
-    return train_ids, val_ids
+    n_validation = int(len(ids) * validation_fraction)
+    validation_ids = set(ids[:n_validation])
+    training_ids = {i for i in ids if i not in validation_ids}
+    return training_ids, validation_ids

@@ -21,7 +21,7 @@ class _Resume:
     model: DraftAgentModel
     reference: DraftAgentModel
     start_epoch: int
-    best_val_loss: float
+    best_validation_loss: float
     optimizer_state: dict[str, Any] | None
     lr_decay_count: int
     critic_mean: float
@@ -62,7 +62,7 @@ def _resume_or_build(
 
     if config.resume is not None:
         start_epoch = ckpt.epoch + 1
-        best = ckpt.best_val_loss
+        best = ckpt.best_validation_loss
         opt_state = ckpt.optimizer_state_dict or None
         decay = ckpt.lr_decay_count
         # Continuing an RL run: keep this run's generation index.

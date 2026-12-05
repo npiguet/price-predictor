@@ -238,8 +238,8 @@ def test_latest_checkpoint_is_a_loadable_gen3_agent(run) -> None:
     # checkpoint states the conditions its margins were measured under (FR-027).
     assert ckpt.rl_metadata["agent_temperatures"] == {LEARNER: 2.0}
     assert ckpt.rl_metadata["drafts_per_round"] == DRAFTS_PER_ROUND
-    # No held-out metric exists, and the critic standardization is carried through.
-    assert ckpt.best_val_loss == float("inf")
+    # No validation set exists, and the critic standardization is carried through.
+    assert ckpt.best_validation_loss == float("inf")
     assert ckpt.critic_mean == 2.5
     assert ckpt.critic_std == 1.5
     # Gen-1 payload shape: the critic head is still there.

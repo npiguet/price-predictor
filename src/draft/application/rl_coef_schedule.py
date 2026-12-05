@@ -1,16 +1,16 @@
-"""The val-driven decay of the RL loss's entropy and KL coefficients.
+"""The validation-driven decay of the RL loss's entropy and KL coefficients.
 """
 
 from __future__ import annotations
 
 
 class _CoefSchedule:
-    """Val-driven coefficient decay (entropy / KL), copied from picker_training_loop.
+    """Validation-driven coefficient decay (entropy / KL), copied from picker_training_loop.
 
-    Held at ``initial`` until the val metric improves for ``decay_after``
+    Held at ``initial`` until the validation metric improves for ``decay_after``
     consecutive evals, then multiplied by ``factor`` on each eval that fails to
     beat the running best. The "metric" is higher-is-better; the trainer passes
-    ``-val_loss`` so a falling loss counts as improvement.
+    the negated validation loss so a falling loss counts as improvement.
     """
 
     def __init__(self, initial: float, decay_after: int, factor: float = 0.9) -> None:

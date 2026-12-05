@@ -35,10 +35,10 @@ if TYPE_CHECKING:
 @dataclass(frozen=True)
 class PreparedCorpus:
     """The corpus's examples split draft-disjoint, the shared embedding table, the
-    shape a model is sized from, and the training split's critic standardization."""
+    shape a model is sized from, and the training set's critic standardization."""
 
-    train: list[DraftExample]
-    val: list[DraftExample]
+    training_examples: list[DraftExample]
+    validation_examples: list[DraftExample]
     table: np.ndarray
     shape: CorpusShape
     mean: float
@@ -49,19 +49,22 @@ def load_corpus(config: TrainDraftAgentConfig) -> PreparedCorpus:
     """Read, convert, split and standardize the corpus; refuse one with nothing to train on."""
     loader, examples = _convert_records(config)
     table = loader.table()  # shared (num_unique_cards, dim) embedding table
-    train, val = split_draft_disjoint(examples, config.validation_fraction)
-    if not train:
+    training_examples, validation_examples = split_draft_disjoint(
+        examples, config.validation_fraction,
+    )
+    if not training_examples:
         raise ValueError(
-            "Empty training split; need more drafts or a smaller --validation-fraction"
+            "Empty training set; need more drafts or a smaller --validation-fraction"
         )
-    mean, std = critic_standardization(train)
+    mean, std = critic_standardization(training_examples)
     _log(
-        f"Examples: {len(train)} train + {len(val)} val "
+        f"Examples: {len(training_examples)} training + "
+        f"{len(validation_examples)} validation "
         f"(embedding_dim={loader.embedding_dim}, packs={loader.max_packs}, "
         f"P={loader.max_pack_size}); critic mean={mean:.4f} std={std:.4f}"
     )
     shape = CorpusShape(loader.embedding_dim, loader.max_packs, loader.max_pack_size)
-    return PreparedCorpus(train, val, table, shape, mean, std)
+    return PreparedCorpus(training_examples, validation_examples, table, shape, mean, std)
 
 
 def _convert_records(config: TrainDraftAgentConfig) -> tuple[_Loader, list[DraftExample]]:
@@ -100,7 +103,7 @@ def start_model(
 
 
 def steps_per_epoch(config: TrainDraftAgentConfig, corpus: PreparedCorpus) -> int:
-    return max(1, math.ceil(len(corpus.train) / config.batch_size))
+    return max(1, math.ceil(len(corpus.training_examples) / config.batch_size))
 
 
 def build_learner(

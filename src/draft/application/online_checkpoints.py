@@ -91,7 +91,7 @@ class CheckpointStamp:
 def _write_checkpoint(source: CheckpointSource, stamp: CheckpointStamp, path: Path) -> None:
     """Write one gen-1-format checkpoint carrying the critic head unchanged.
 
-    ``best_val_loss`` is ``inf`` because no held-out metric exists (FR-026), and
+    ``best_validation_loss`` is ``inf`` because no validation set exists (FR-026), and
     ``critic_mean``/``critic_std`` are copied verbatim from the base so the
     (untrained) critic still de-standardizes to raw scorer-score space.
     """

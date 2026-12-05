@@ -110,13 +110,13 @@ def axis_value(wr: dict, axis: str, lane: list[str]):
     return value
 
 
-def _rank_of_taken(val, decision, min_choices: int) -> tuple[float, int] | None:
+def _rank_of_taken(value_of, decision, min_choices: int) -> tuple[float, int] | None:
     """``(percentile, top-1 hit)`` of the taken card on one axis, or None when the
     pick carries no label or fewer than ``min_choices`` labelled cards remain."""
-    tv = val(decision.taken)
+    tv = value_of(decision.taken)
     if tv is None:
         return None
-    vs = [v for v in map(val, decision.legal) if v is not None]
+    vs = [v for v in map(value_of, decision.legal) if v is not None]
     if len(vs) < min_choices:
         return None
     return percentile(vs, tv), 1 if tv >= max(vs) else 0
@@ -130,8 +130,8 @@ class AlignmentTally:
         self.min_choices = min_choices
 
     def add_decision(self, agent: str, values: dict, decision) -> None:
-        for axis, val in values.items():
-            ranked = _rank_of_taken(val, decision, self.min_choices)
+        for axis, value_of in values.items():
+            ranked = _rank_of_taken(value_of, decision, self.min_choices)
             if ranked is None:
                 continue
             cell = self.acc[agent][axis]

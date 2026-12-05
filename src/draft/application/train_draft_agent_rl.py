@@ -95,7 +95,7 @@ class TrainDraftAgentRLConfig:
 
 @dataclass
 class TrainDraftAgentRLResult:
-    best_val_loss: float
+    best_validation_loss: float
     best_epoch: int
     best_path: Path
     generation: int
@@ -119,13 +119,16 @@ class TrainDraftAgentRLUseCase:
         n_steps = steps_per_epoch(config, start)
         learner = build_learner(config, start, n_steps)
         targets = checkpoint_targets(config, store, start.resume.generation)
-        val = sorted(start.val, key=lambda ex: ex.n_tokens)
-        data = RLTrainingData(start.train, val, corpus.trajectories, start.source, n_steps)
+        validation_examples = sorted(start.validation_examples, key=lambda ex: ex.n_tokens)
+        data = RLTrainingData(
+            start.training_examples, validation_examples, corpus.trajectories,
+            start.source, n_steps,
+        )
 
         resume = start.resume
         progress = RLTrainingProgress(
             start_epoch=resume.start_epoch,
-            best_val_loss=resume.best_val_loss,
+            best_validation_loss=resume.best_validation_loss,
             best_at=(resume.start_epoch, 0),
         )
         RLTrainingLoop(config, learner, data, targets).run(progress)
@@ -173,10 +176,10 @@ def _finish(
 ) -> TrainDraftAgentRLResult:
     best_epoch, best_step = progress.best_at
     _log(
-        f"Done. Best val_loss={progress.best_val_loss:.4f} at epoch {best_epoch} "
+        f"Done. Best validation_loss={progress.best_validation_loss:.4f} at epoch {best_epoch} "
         f"step {best_step}; best checkpoint: {targets.best_path} (generation "
         f"{targets.generation})"
     )
     return TrainDraftAgentRLResult(
-        progress.best_val_loss, best_epoch, targets.best_path, targets.generation,
+        progress.best_validation_loss, best_epoch, targets.best_path, targets.generation,
     )

@@ -75,7 +75,7 @@ def test_train_draft_agent_smoke(tmp_path: Path, monkeypatch) -> None:
     assert latest.exists()
     assert result.best_path.exists()
 
-    # The best checkpoint reloads and produces picks + critic on a held-out state.
+    # The best checkpoint reloads and produces picks + critic on an unseen state.
     loaded = DraftAgentStore().load_checkpoint(result.best_path)
     model = DraftAgentModel(loaded.config)
     model.load_state_dict(loaded.model_state_dict)

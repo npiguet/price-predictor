@@ -94,44 +94,48 @@ def _usable_width(
 @dataclass(frozen=True)
 class RLStart:
     """The loaded checkpoint, the models on the device, what batches are built from
-    (the reference's critic standardization) and the draft-disjoint split."""
+    (the reference's critic standardization), and the training set and the
+    validation set, draft-disjoint."""
 
     resume: _Resume
     models: PolicyPair
     source: BatchSource
-    train: list[RLExample]
-    val: list[RLExample]
+    training_examples: list[RLExample]
+    validation_examples: list[RLExample]
 
 
 def start_run(
     config: TrainDraftAgentRLConfig, store: DraftAgentStore, corpus: RLCorpus,
     device: torch.device,
 ) -> RLStart:
-    """Load the models, split the corpus (refusing an empty training split) and log
+    """Load the models, split the corpus (refusing an empty training set) and log
     the run's shape."""
     resume = _resume_or_build(config, store, corpus.embedding_dim)
     mean, std = resume.critic_mean, resume.critic_std
     models = PolicyPair(resume.model.to(device), resume.reference.to(device))
     source = BatchSource(corpus.table, mean, std, device)
-    train_ids, val_ids = split_draft_disjoint(corpus.examples, config.validation_fraction)
-    train = [ex for ex in corpus.examples if ex.draft_index in train_ids]
-    val = [ex for ex in corpus.examples if ex.draft_index in val_ids]
-    if not train:
+    training_ids, validation_ids = split_draft_disjoint(
+        corpus.examples, config.validation_fraction,
+    )
+    training_examples = [ex for ex in corpus.examples if ex.draft_index in training_ids]
+    validation_examples = [ex for ex in corpus.examples if ex.draft_index in validation_ids]
+    if not training_examples:
         raise ValueError(
-            "Empty training split; need more drafts or a smaller --validation-fraction"
+            "Empty training set; need more drafts or a smaller --validation-fraction"
         )
     _log(
-        f"Examples: {len(train)} train + {len(val)} val; "
+        f"Examples: {len(training_examples)} training + "
+        f"{len(validation_examples)} validation; "
         f"{len(corpus.trajectories)} learner trajectories "
         f"(embedding_dim={corpus.embedding_dim}, packs={corpus.max_packs}, "
         f"P={corpus.max_pack_size}); critic mean={mean:.4f} std={std:.4f}; "
         f"generation {resume.generation}; device {device}"
     )
-    return RLStart(resume, models, source, train, val)
+    return RLStart(resume, models, source, training_examples, validation_examples)
 
 
 def steps_per_epoch(config: TrainDraftAgentRLConfig, start: RLStart) -> int:
-    return max(1, math.ceil(len(start.train) / config.batch_size))
+    return max(1, math.ceil(len(start.training_examples) / config.batch_size))
 
 
 def build_learner(config: TrainDraftAgentRLConfig, start: RLStart, n_steps: int) -> RLLearner:

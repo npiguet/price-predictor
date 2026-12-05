@@ -6,10 +6,10 @@ Rules to respect when running or changing the three trainers, reading an anchor 
 
 - The critic's target standardization mean and std are stored in the checkpoint and reused: inference de-standardizes with them, and the RL trainer keeps the critic in the reference checkpoint's reward space. They are never recomputed downstream.
 
-The two offline trainers (`train-draft-agent`, `train-draft-agent-rl`) only; the online trainer has no `--resume`, no architecture flags and no validation split, and its patience rules are in its own section:
+The two offline trainers (`train-draft-agent`, `train-draft-agent-rl`) only; the online trainer has no `--resume`, no architecture flags and no validation set, and its patience rules are in its own section:
 
 - Architecture flags together with `--resume` or `--checkpoint` fail fast; the architecture comes from the checkpoint.
-- Train and validation splits are draft-disjoint.
+- The training set and the validation set are draft-disjoint.
 - `--lr-decay-patience` and `--patience` share one strict-best counter. `--lr-decay-patience` must be smaller than `--patience`, and early stop only fires once the LR floor is reached. The decay position is checkpointed so `--resume` continues annealing; an explicit `--lr` override restarts it.
 
 ## `train-draft-agent` (gen-1)
@@ -23,7 +23,7 @@ The two offline trainers (`train-draft-agent`, `train-draft-agent-rl`) only; the
 - `--learner-agents` is required: the labels whose seats feed the policy gradient. All non-failed seats feed the critic.
 - `--rollout-temperature` is required and has no default. It must match the `generate-draft-data --temperature` that produced the corpus, because every policy distribution in the loss is evaluated at it.
 - Pairing a corpus with the checkpoint that generated it is the operator's responsibility. No provenance is stored. The only safeguard is a one-time behaviour-anomaly summary that warns and never aborts.
-- Best-checkpoint and early stop use the held-out RL objective as an in-run guard only. Strength across generations is judged by the yardstick below.
+- Best-checkpoint and early stop use the RL objective on the validation set as an in-run guard only. Strength across generations is judged by the yardstick below.
 - `rl_metadata` makes a checkpoint self-describing for the next cycle. No encoder weights are saved.
 
 ## The yardstick and the self-play loop
@@ -39,7 +39,7 @@ Gen-3 uses the same yardstick and promotion.
 
 ## `train-draft-agent-online` (gen-3)
 
-Shape of the loop: each round one resident Forge worker drafts `--drafts-per-round` pods with the learner's seats piloted by the live policy, every deck is built and scored with the deck scorer, one pass of `−mean(A·logπ_T(a|s))` is taken over the learner's picks, and the batch is discarded. There is no critic term, GAE, KL anchor, entropy bonus, validation split or `--resume`. The operator tunes `--lr`, `--agent-temp` and `--drafts-per-round`.
+Shape of the loop: each round one resident Forge worker drafts `--drafts-per-round` pods with the learner's seats piloted by the live policy, every deck is built and scored with the deck scorer, one pass of `−mean(A·logπ_T(a|s))` is taken over the learner's picks, and the batch is discarded. There is no critic term, GAE, KL anchor, entropy bonus, validation set or `--resume`. The operator tunes `--lr`, `--agent-temp` and `--drafts-per-round`.
 
 Agent wiring:
 

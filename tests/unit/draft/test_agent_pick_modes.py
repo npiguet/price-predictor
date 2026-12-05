@@ -36,7 +36,7 @@ def _checkpoint(tmp_path, name, *, init_seed=0):
     optimizer = torch.optim.AdamW(model.parameters())
     path = tmp_path / name
     DraftAgentStore().save_checkpoint(
-        model, optimizer, epoch=0, best_val_loss=0.0, config=config, path=path,
+        model, optimizer, epoch=0, best_validation_loss=0.0, config=config, path=path,
         critic_mean=0.0, critic_std=1.0,
     )
     return path

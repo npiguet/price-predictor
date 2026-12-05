@@ -106,7 +106,7 @@ class TrainDraftAgentOnlineConfig:
     # Run control (FR-034/FR-035) — all opt-in. These govern when a run stops or
     # anneals rather than how it learns, so the default surface stays the three
     # tunable learning knobs (FR-006). They key off the anchor margin, never a
-    # held-out loss; none exists.
+    # validation loss; none exists.
     patience: int | None = None
     lr_decay_patience: int | None = None
     lr_decay_factor: float = 0.1

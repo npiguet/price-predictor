@@ -8,7 +8,7 @@ standardized leave-one-out pod-relative reward of every non-failed seat
 
 Follows the ``train_picker`` / ``train_scorer`` / ``train_encoder`` scaffolding
 (warmup-then-constant LR, per-group max-norm clip, resume/bootstrap guard,
-best-by-val + ``latest.pt``, early stop) without extracting a shared trainer —
+best-by-validation + ``latest.pt``, early stop) without extracting a shared trainer —
 see research §Third-instance check.
 
 This module holds the config and the use case; the run's start is in
@@ -68,7 +68,7 @@ class TrainDraftAgentConfig:
     evals_per_epoch: int = 100  # "mini-epochs": validate + checkpoint this often
     patience: int = 30  # counted in mini-epochs (evals), not full epochs
     # Optional ReduceLROnPlateau-style annealing: after lr_decay_patience
-    # mini-epochs without a new best val_loss, LR *= lr_decay_factor, down to
+    # mini-epochs without a new best validation loss, LR *= lr_decay_factor, down to
     # min_lr. None disables (constant LR after warmup, the default).
     lr_decay_patience: int | None = None
     lr_decay_factor: float = 0.1
@@ -94,7 +94,7 @@ def _validate_lr_decay(config: TrainDraftAgentConfig) -> None:
 
 @dataclass
 class TrainDraftAgentResult:
-    best_val_loss: float
+    best_validation_loss: float
     best_epoch: int
     best_path: Path
 
@@ -114,13 +114,14 @@ class TrainDraftAgentUseCase:
         n_steps = steps_per_epoch(config, corpus)
         learner = build_learner(config, resume, n_steps, device)
         targets = checkpoint_targets(config, store)
-        # Sort val once by length so eval batches are low-padding (cheap eval).
-        val = sorted(corpus.val, key=lambda ex: ex.n_tokens)
-        data = TrainingData(corpus.train, val, source, n_steps)
+        # Sort the validation set once by length so eval batches are
+        # low-padding (cheap eval).
+        validation_examples = sorted(corpus.validation_examples, key=lambda ex: ex.n_tokens)
+        data = TrainingData(corpus.training_examples, validation_examples, source, n_steps)
 
         progress = TrainingProgress(
             start_epoch=resume.start_epoch,
-            best_val_loss=resume.best_val_loss,
+            best_validation_loss=resume.best_validation_loss,
             best_at=(resume.start_epoch, 0),
         )
         ImitationTrainingLoop(config, learner, data, targets).run(progress)
@@ -130,7 +131,7 @@ class TrainDraftAgentUseCase:
 def _finish(progress: TrainingProgress, targets: CheckpointTargets) -> TrainDraftAgentResult:
     best_epoch, best_step = progress.best_at
     _log(
-        f"Done. Best val_loss={progress.best_val_loss:.4f} at epoch {best_epoch} "
+        f"Done. Best validation_loss={progress.best_validation_loss:.4f} at epoch {best_epoch} "
         f"step {best_step}; best checkpoint: {targets.best_path}"
     )
-    return TrainDraftAgentResult(progress.best_val_loss, best_epoch, targets.best_path)
+    return TrainDraftAgentResult(progress.best_validation_loss, best_epoch, targets.best_path)

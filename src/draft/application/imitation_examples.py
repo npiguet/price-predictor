@@ -187,7 +187,7 @@ class _Loader:
         shared with the gen-2 RL loader so the two cannot drift (research
         §Overlapping vocabulary).
         """
-        reward_val = float(labels.reward) if labels.reward is not None else 0.0
+        reward = float(labels.reward) if labels.reward is not None else 0.0
         for state in iter_seat_pick_states(
             geo, record.boosters, labels.seat, self._card_index,
         ):
@@ -202,31 +202,32 @@ class _Loader:
                 imitation_active=labels.whitelisted and state.action_position >= 0,
                 target_token=state.action_position,
                 critic_active=labels.critic_active,
-                critic_target=reward_val,
+                critic_target=reward,
             ))
 
 
 def split_draft_disjoint(
     examples: list[DraftExample], validation_fraction: float, seed: int = RANDOM_SEED,
 ) -> tuple[list[DraftExample], list[DraftExample]]:
-    """Partition examples by ``draft_index`` so a draft is entirely train or val.
+    """Partition examples by ``draft_index`` into the training set and the
+    validation set, so a draft is entirely in one of them.
 
     Distinct draft indices are shuffled with ``seed`` and the first
-    ``validation_fraction`` form the held-out set (FR-035).
+    ``validation_fraction`` form the validation set (FR-035).
     """
     ids = sorted({ex.draft_index for ex in examples})
     rng = random.Random(seed)
     rng.shuffle(ids)
-    n_val = int(len(ids) * validation_fraction)
-    val_ids = set(ids[:n_val])
-    val = [ex for ex in examples if ex.draft_index in val_ids]
-    train = [ex for ex in examples if ex.draft_index not in val_ids]
-    return train, val
+    n_validation = int(len(ids) * validation_fraction)
+    validation_ids = set(ids[:n_validation])
+    validation_examples = [ex for ex in examples if ex.draft_index in validation_ids]
+    training_examples = [ex for ex in examples if ex.draft_index not in validation_ids]
+    return training_examples, validation_examples
 
 
-def critic_standardization(train: list[DraftExample]) -> tuple[float, float]:
-    """Mean/std of critic targets over the training split (FR-032)."""
-    targets = [ex.critic_target for ex in train if ex.critic_active]
+def critic_standardization(training_examples: list[DraftExample]) -> tuple[float, float]:
+    """Mean/std of critic targets over the training set (FR-032)."""
+    targets = [ex.critic_target for ex in training_examples if ex.critic_active]
     if not targets:
         return 0.0, 1.0
     arr = np.asarray(targets, dtype=np.float64)

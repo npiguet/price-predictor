@@ -25,7 +25,7 @@ from draft.application.rl_batches import LossSettings, PolicyPair, _collate, _co
 from draft.application.rl_coef_schedule import _CoefSchedule
 from draft.application.rl_examples import RANDOM_SEED, RLExample
 from draft.application.rl_log import _STEP_LOG_INTERVAL, _fmt_dur, _log
-from draft.application.rl_validation import _validate, _ValReport
+from draft.application.rl_validation import _validate, _ValidationReport
 from draft.infrastructure.draft_agent_store import DraftAgentStore
 
 if TYPE_CHECKING:
@@ -51,11 +51,12 @@ class RLLearner:
 
 @dataclass(frozen=True)
 class RLTrainingData:
-    """The two splits (validation sorted by length), the learner trajectories the
-    GAE refresh walks, what batches are built from, and the steps in one epoch."""
+    """The training set and the validation set (sorted by length), the learner
+    trajectories the GAE refresh walks, what batches are built from, and the
+    steps in one epoch."""
 
-    train: list[RLExample]
-    val: list[RLExample]
+    training_examples: list[RLExample]
+    validation_examples: list[RLExample]
     trajectories: list[list[RLExample]]
     source: BatchSource
     n_steps: int
@@ -78,15 +79,15 @@ class RLTrainingProgress:
     """The run's best validation loss, where it was reached, and the evals since."""
 
     start_epoch: int
-    best_val_loss: float
+    best_validation_loss: float
     best_at: tuple[int, int]
     evals_since_best: int = 0
 
     def record(self, loss: float, epoch: int, step: int) -> bool:
         """Count one eval's ``loss``; True when it is a new best."""
-        new_best = loss < self.best_val_loss
+        new_best = loss < self.best_validation_loss
         if new_best:
-            self.best_val_loss = loss
+            self.best_validation_loss = loss
             self.best_at = (epoch, step)
             self.evals_since_best = 0
         else:
@@ -165,13 +166,15 @@ class RLTrainingLoop:
                 break
 
     def _run_epoch(self, epoch: int, progress: RLTrainingProgress) -> bool:
-        """A GAE refresh, then one pass over the training split; True when early
+        """A GAE refresh, then one pass over the training set; True when early
         stop fires."""
         model = self._learner.models.model
         # Refresh GAE advantages from the current critic (research D3).
         _precompute_advantages(model, self._data.trajectories, self._refresh, epoch=epoch)
         model.train()
-        batches = length_bucketed_batches(self._data.train, self._config.batch_size, self._rng)
+        batches = length_bucketed_batches(
+            self._data.training_examples, self._config.batch_size, self._rng,
+        )
         n_batches = len(batches)
         step_log = _StepLog(n_batches)
         for step, chunk in enumerate(batches, start=1):
@@ -202,7 +205,7 @@ class RLTrainingLoop:
         latest/best; True when early stop is reached."""
         learner = self._learner
         report = _validate(
-            learner.models, self._data.val, self._data.source,
+            learner.models, self._data.validation_examples, self._data.source,
             learner.loss_settings(self._config),
         )
         self._log_eval(epoch, step, report)
@@ -215,11 +218,11 @@ class RLTrainingLoop:
             self._save(self._targets.best_path, epoch, progress)
         return self._early_stop(progress)
 
-    def _log_eval(self, epoch: int, step: int, report: _ValReport) -> None:
+    def _log_eval(self, epoch: int, step: int, report: _ValidationReport) -> None:
         learner = self._learner
         _log(
             f"  eval epoch {epoch} step {step}/{self._data.n_steps} | "
-            f"val_loss={report.loss:.4f} policy={report.policy:.4f} "
+            f"validation_loss={report.loss:.4f} policy={report.policy:.4f} "
             f"value={report.value:.4f} entropy={report.entropy:.4f} "
             f"kl={report.kl:.4f} | ent_coef={learner.entropy_sched.coef:.4g} "
             f"kl_coef={learner.kl_sched.coef:.4g}"
@@ -238,7 +241,7 @@ class RLTrainingLoop:
         source = self._data.source
         targets = self._targets
         targets.store.save_checkpoint(
-            model, learner.optimizer, epoch, progress.best_val_loss, model.config, path,
+            model, learner.optimizer, epoch, progress.best_validation_loss, model.config, path,
             critic_mean=source.mean, critic_std=source.std,
             train_config=targets.train_config,
             lr_decay_count=learner.plateau.decay_count,
@@ -249,7 +252,7 @@ class RLTrainingLoop:
         stop = progress.evals_since_best >= self._config.patience
         if stop:
             _log(
-                f"Early stop: {progress.evals_since_best} evals without val "
+                f"Early stop: {progress.evals_since_best} evals without validation "
                 f"improvement (--patience={self._config.patience})"
             )
         return stop

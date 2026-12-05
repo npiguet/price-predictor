@@ -18,7 +18,7 @@ from draft.application.draft_training_common import length_bucketed_batches
 from draft.application.imitation_batches import BatchSource, _collate, _compute_loss
 from draft.application.imitation_examples import RANDOM_SEED, DraftExample
 from draft.application.imitation_log import _fmt_dur, _log
-from draft.application.imitation_validation import _validate, _ValReport
+from draft.application.imitation_validation import _validate, _ValidationReport
 from draft.domain.draft_agent_model import DraftAgentModel
 from draft.infrastructure.draft_agent_store import DraftAgentStore
 
@@ -41,11 +41,11 @@ class Learner:
 
 @dataclass(frozen=True)
 class TrainingData:
-    """The two splits (validation sorted by length), what their batches are built
-    from, and the optimizer steps in one epoch."""
+    """The training set and the validation set (sorted by length), what their
+    batches are built from, and the optimizer steps in one epoch."""
 
-    train: list[DraftExample]
-    val: list[DraftExample]
+    training_examples: list[DraftExample]
+    validation_examples: list[DraftExample]
     source: BatchSource
     n_steps: int
 
@@ -66,15 +66,15 @@ class TrainingProgress:
     """The run's best validation loss, where it was reached, and the evals since."""
 
     start_epoch: int
-    best_val_loss: float
+    best_validation_loss: float
     best_at: tuple[int, int]
     evals_since_best: int = 0
 
     def record(self, loss: float, epoch: int, step: int) -> bool:
         """Count one eval's ``loss``; True when it is a new best."""
-        new_best = loss < self.best_val_loss
+        new_best = loss < self.best_validation_loss
         if new_best:
-            self.best_val_loss = loss
+            self.best_validation_loss = loss
             self.best_at = (epoch, step)
             self.evals_since_best = 0
         else:
@@ -115,8 +115,8 @@ class _EvalPoint:
 
     epoch: int
     step: int
-    train_imit: float
-    train_crit: float
+    training_imitation: float
+    training_critic: float
 
 
 class _StepLog:
@@ -131,8 +131,8 @@ class _StepLog:
         self._last_log_step = 0
         self._window = _LossWindow()
 
-    def after_step(self, epoch: int, step: int, imit_v: float, crit_v: float) -> None:
-        self._window.add(imit_v, crit_v)
+    def after_step(self, epoch: int, step: int, imitation: float, critic: float) -> None:
+        self._window.add(imitation, critic)
         now = time.monotonic()
         if now - self._last_log >= _STEP_LOG_INTERVAL and step < self._n_batches:
             self._log_line(epoch, step, now)
@@ -145,11 +145,12 @@ class _StepLog:
         rate = (step - self._last_log_step) / (now - self._last_log)
         overall = step / (now - self._epoch_start)
         eta = (nb - step) / overall if overall > 0 else 0.0
-        ti, tc = self._window.means()
-        tl = self._config.imitation_weight * ti + self._config.critic_weight * tc
+        imitation, critic = self._window.means()
+        loss = self._config.imitation_weight * imitation + self._config.critic_weight * critic
         _log(
             f"  epoch {epoch} step {step}/{nb} ({step / nb * 100:.0f}%) "
-            f"train_loss={tl:.4f} train_imit={ti:.4f} train_crit={tc:.4f} "
+            f"training_loss={loss:.4f} training_imitation={imitation:.4f} "
+            f"training_critic={critic:.4f} "
             f"{rate:.1f} steps/s ETA {_fmt_dur(eta)}"
         )
         self._last_log = now
@@ -189,16 +190,18 @@ class ImitationTrainingLoop:
                 break
 
     def _run_epoch(self, epoch: int, progress: TrainingProgress) -> bool:
-        """One pass over the training split; True when early stop fires."""
+        """One pass over the training set; True when early stop fires."""
         self._learner.model.train()
-        batches = length_bucketed_batches(self._data.train, self._config.batch_size, self._rng)
+        batches = length_bucketed_batches(
+            self._data.training_examples, self._config.batch_size, self._rng,
+        )
         n_batches = len(batches)
         step_log = _StepLog(self._config, n_batches)
-        since_eval = _LossWindow()  # train loss since the last eval (mini-epoch)
+        since_eval = _LossWindow()  # training loss since the last eval (mini-epoch)
         for step, chunk in enumerate(batches, start=1):
-            imit_v, crit_v = self._train_step(chunk)
-            since_eval.add(imit_v, crit_v)
-            step_log.after_step(epoch, step, imit_v, crit_v)
+            imitation, critic = self._train_step(chunk)
+            since_eval.add(imitation, critic)
+            step_log.after_step(epoch, step, imitation, critic)
             if self._eval_due(step, n_batches) and self._evaluate(
                 _eval_point(epoch, step, since_eval), progress,
             ):
@@ -228,11 +231,11 @@ class ImitationTrainingLoop:
         """Validate + save latest/best; return True if early-stop is reached.
 
         ``point`` carries the mean training losses over the mini-epoch just
-        finished, logged beside the val losses so the train-vs-val gap is
-        visible on one line.
+        finished, logged beside the validation losses so the gap between the
+        training set and the validation set is visible on one line.
         """
         data = self._data
-        report = _validate(self._learner.model, data.val, data.source, self._config)
+        report = _validate(self._learner.model, data.validation_examples, data.source, self._config)
         self._log_eval(point, report)
         new_best = progress.record(report.loss, point.epoch, point.step)
         self._apply_plateau(progress)
@@ -242,14 +245,14 @@ class ImitationTrainingLoop:
         self._learner.model.train()  # _validate switched to eval mode
         return self._early_stop(progress)
 
-    def _log_eval(self, point: _EvalPoint, report: _ValReport) -> None:
+    def _log_eval(self, point: _EvalPoint, report: _ValidationReport) -> None:
         config = self._config
         mse_str = ", ".join(
             f"p{pk}={v:.4f}" for pk, v in sorted(report.per_pack_mse.items())
         )
-        train_loss = (
-            config.imitation_weight * point.train_imit
-            + config.critic_weight * point.train_crit
+        training_loss = (
+            config.imitation_weight * point.training_imitation
+            + config.critic_weight * point.training_critic
         )
         # Show the live LR only when annealing is on (keeps default output
         # byte-identical to before).
@@ -259,9 +262,12 @@ class ImitationTrainingLoop:
         )
         _log(
             f"  eval epoch {point.epoch} step {point.step}/{self._data.n_steps} | "
-            f"train_loss={train_loss:.4f} train_imit={point.train_imit:.4f} "
-            f"train_crit={point.train_crit:.4f} | val_loss={report.loss:.4f} "
-            f"val_imit={report.imitation:.4f} val_crit={report.critic:.4f} "
+            f"training_loss={training_loss:.4f} "
+            f"training_imitation={point.training_imitation:.4f} "
+            f"training_critic={point.training_critic:.4f} | "
+            f"validation_loss={report.loss:.4f} "
+            f"validation_imitation={report.imitation:.4f} "
+            f"validation_critic={report.critic:.4f} "
             f"top1={report.top1:.3f} top3={report.top3:.3f} "
             f"per_pack_mse[{mse_str}]{lr_str}"
         )
@@ -284,7 +290,7 @@ class ImitationTrainingLoop:
         learner = self._learner
         source = self._data.source
         self._targets.store.save_checkpoint(
-            learner.model, learner.optimizer, epoch, progress.best_val_loss,
+            learner.model, learner.optimizer, epoch, progress.best_validation_loss,
             learner.model.config, path,
             critic_mean=source.mean, critic_std=source.std,
             train_config=self._targets.train_config,
@@ -296,7 +302,7 @@ class ImitationTrainingLoop:
         if stop:
             _log(
                 f"Early stop: {progress.evals_since_best} mini-epochs without "
-                f"val improvement (--patience={self._config.patience})"
+                f"validation improvement (--patience={self._config.patience})"
             )
         return stop
 
@@ -304,5 +310,5 @@ class ImitationTrainingLoop:
 def _eval_point(epoch: int, step: int, since_eval: _LossWindow) -> _EvalPoint:
     """The eval at ``step``, with the mini-epoch's mean training losses; empties
     ``since_eval`` for the next mini-epoch."""
-    train_imit, train_crit = since_eval.drain()
-    return _EvalPoint(epoch, step, train_imit, train_crit)
+    training_imitation, training_critic = since_eval.drain()
+    return _EvalPoint(epoch, step, training_imitation, training_critic)
