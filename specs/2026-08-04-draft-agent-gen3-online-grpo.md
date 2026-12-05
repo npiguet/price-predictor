@@ -401,7 +401,7 @@ plateau annealing under § 6.2) is a separate thing and is kept.
 
 ## 8.1 Agent categories — `--learner`, `--frozen`, `--anchor`, `--mix`
 
-An agent name names a kind of seat. Every label is exactly one of three categories:
+An agent name names a kind of drafter. Every label is exactly one of three categories:
 
 | Category | Flag | Plays at | Notes |
 |----------|------|----------|-------|

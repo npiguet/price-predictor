@@ -64,9 +64,9 @@ def format_startup_echo(
     """The resolved run configuration, echoed once before the worker launches.
 
     ``generation`` is the **lineage counter** read from the starting checkpoint, not
-    the ``--learner`` agent name: a run labeled ``gen-3`` started from a
-    gen-1 starting checkpoint prints ``generation 1 -> 2``. The label names a kind of drafter; the
-    counter records how many training generations deep the weights are.
+    the ``--learner`` agent name: a run labeled ``gen-3`` whose starting
+    checkpoint is gen-1 prints ``generation 1 -> 2``. The label names a kind of
+    drafter; the counter records how many training generations deep the weights are.
     """
     from draft.application.agent_mix import format_agent_mix
 

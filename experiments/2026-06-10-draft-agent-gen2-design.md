@@ -76,7 +76,7 @@ rejected: it hunts the critic's largest overestimate.)
 ## Algorithm: REINFORCE + GAE baseline
 
 **REINFORCE + a GAE baseline + KL anchor + entropy bonus.** The strong
-the starting checkpoint plus the KL anchor make destructive updates unlikely — exactly the
+starting checkpoint plus the KL anchor make destructive updates unlikely — exactly the
 regime where plain REINFORCE+baseline is adequate and simplest, and its
 policy-gradient + entropy + baseline machinery already exists in the repo.
 
@@ -174,7 +174,7 @@ opponent strength. That offset is a fixed difference between the two populations
 so more pods do not remove it.
 
 The fix is a single **evaluation run with one fixed agent mix** holding every
-generation being compared, each draftered into pods by drawing the other seats at
+generation being compared, each drafting in pods whose other seats are drawn at
 random from that mix. Then every agent faces the *same* distribution of opponents
 (conditioning on which agent sits in a seat leaves the other seven i.i.d. from the
 mix), so the opponent-strength effect enters each agent's mean equally and cancels

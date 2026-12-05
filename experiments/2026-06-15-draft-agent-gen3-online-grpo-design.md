@@ -210,7 +210,7 @@ are directly comparable. Promotion is a **manual judgement**, no fixed rule.
 The yardstick needs training to stop. For a *continuous* read on progress without
 stopping, we exploit the fact that the self-play generation mix already contains
 **fixed-strength anchor seats** — a frozen gen-1 (~30–35 % of seats) plus the
-Forge AIs (`forge-r30`, `forge-r100`). The learner (gen-3) is only ~50 % of each
+partly random Forge AI agents (`forge-r30`, `forge-r100`). The learner (gen-3) is only ~50 % of each
 pod; the rest is a stable reference field. So we log, over a sliding window of the
 last ~100 drafts:
 

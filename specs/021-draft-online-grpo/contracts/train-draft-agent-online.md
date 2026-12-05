@@ -14,7 +14,7 @@ Runs the online, critic-free GRPO loop in one process: generate
 
 | Flag | Type | Default | Meaning |
 |---|---|---|---|
-| `--learner NAME=PATH` | `LABEL=PATH` | *(required, exactly one)* | The agent under training. `NAME` is its agent name; `PATH` starts the policy at round 0 from it. Its weights update every round, in memory. A bare `PATH` is **not** accepted — the label is load-bearing. |
+| `--learner NAME=PATH` | `LABEL=PATH` | *(required, exactly one)* | The agent under training. `NAME` is its agent name; `PATH` is the starting checkpoint, holding the policy's weights at round 0. Its weights update every round, in memory. A bare `PATH` is **not** accepted — the label is load-bearing. |
 | `--frozen NAME=PATH` | repeatable `LABEL=PATH` | *(none)* | An untrained reference bound to a checkpoint (e.g. the gen-1 anchor). Never enters the gradient. |
 | `--anchor NAME` | `LABEL` | sole `--frozen` label | Which frozen label is the anchor-margin baseline. Required only when more than one `--frozen` is given. |
 | `--mix "label:weight,…"` | mix spec | `gen-3:5,gen-1:3,forge-r30:1,forge-r100:1` | Per-drafter categorical over learner + frozen + Forge built-ins (`forge-full`, `forge-r30`, `forge-r100`). Weights are relative. |

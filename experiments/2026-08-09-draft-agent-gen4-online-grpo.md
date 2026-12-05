@@ -251,8 +251,9 @@ pod than the field it beats, which is why the gap column widens as the pod fills
 support that ratio, so read it as a suggestion rather than a measurement.
 
 The same effect explains why the frozen labels lose ground during a training run. The number of
-learner drafters never changes, it is three throughout, but the learner sitting in them gets
-stronger, and a stronger seat takes more cards from everyone else just as an extra seat would.
+learner drafters never changes: it is three throughout. The learner piloting them gets
+stronger, though, and a stronger drafter takes more cards from everyone else, just as an extra
+drafter would.
 `gen3a` losing 0.40 over the long run is that effect, not a sign that something went wrong.
 
 ## Gen-4's margin depends on the set, and core sets are its weakest ground

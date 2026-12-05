@@ -17,7 +17,7 @@ echoed at startup (FR-013). Home: `draft/application/train_draft_agent_online.py
 | Field | Type | Default | Notes |
 |---|---|---|---|
 | `learner_label` | `str` | — | required; the agent name piloted by the live policy |
-| `learner_checkpoint` | `Path` | — | required; starts the policy at round 0 from it |
+| `learner_checkpoint` | `Path` | — | required; the starting checkpoint, holding the policy's weights at round 0 |
 | `frozen` | `dict[str, Path]` | `{}` | label → checkpoint; untrained references |
 | `anchor` | `str \| None` | `None` | a `frozen` label; defaults to the sole frozen label |
 | `mix` | `list[tuple[str, int]]` | `gen-3:5,gen-1:3,forge-r30:1,forge-r100:1` | parsed by `agent_mix.parse_agent_mix` |
@@ -252,9 +252,9 @@ rl_metadata = {
 `--resume`, so restarting from a snapshot re-runs warmup and resets both the
 optimiser moments and the decay position (research D13).
 
-`generation` is the **lineage counter**, independent of the `--learner` mix
-label: a run labeled `gen-3` in the mix but started from a gen-1 starting checkpoint writes
-`generation: 2`. The label names a kind of seat; the counter records how many
+`generation` is the **lineage counter**, independent of the `--learner` agent
+name: a run labeled `gen-3` in the mix whose starting checkpoint is gen-1 writes
+`generation: 2`. The agent name names a kind of drafter; the counter records how many
 training generations deep the weights are.
 
 No critic/GAE/KL/entropy hyper-parameters are stored (they do not exist); no

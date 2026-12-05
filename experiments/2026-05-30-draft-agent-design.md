@@ -45,7 +45,7 @@ the input representation without an explicit opponent model.
 Accepted. Stage 1 (imitation) is supervised, stable, and cheap, and yields
 most of a working drafter. Stage 2 (RL self-play) refines it. Generation 1 is
 Stage 1 plus the critic that Stage 2 will need; the RL itself is generation 2.
-This is the "ladder": climb the cheap, certain rungs first
+The stages form a ladder: climb the cheap, certain rungs first
 (imitation, then critic on the same data) so the policy and critic are
 pre-aligned on one play distribution before any RL.
 
@@ -81,7 +81,7 @@ init is possible in principle but brutal here:
   evaluable drafter before committing GPU to the finicky RL stage.
 
 Same recipe as RLHF (SFT → PPO) and AlphaGo (supervised → self-play): the
-hard task gets a supervised pretraining so the RL stage has somewhere to stand.
+hard task first gets a supervised stage, so the RL stage has somewhere to stand.
 
 ### The picker cold-start counterexample, addressed
 
@@ -104,9 +104,9 @@ from-scratch-useless critic. That's the hard regime, and the cold-start risk
 there is well-founded.
 
 Even granting the uncertainty, imitation is nearly *free* in this project
-because the Forge draft environment must run anyway (Forge AIs have to draft
-to generate the critic data and to host the draft topology), and once Forge
-bots are drafting, their picks are demonstrations sitting right there.
+because the Forge draft environment must run anyway (the Forge AI has to draft
+to generate the critic data and to host the draft topology), and once the Forge
+AI is drafting, its picks are demonstrations sitting right there.
 Imitation-first is a free pass over data that already exists rather than a
 costly hedge. The picker had no analogous free demonstrations — only
 pre-generated pools.
@@ -867,7 +867,7 @@ First analysis of the gen-1 agent **piloting drafters** (the 019 live-play
 integration), via `draft analyze-generated-decks --agent <label>` over the
 argmax-piloted corpus `drafts-gen1-argmax.jsonl` (`--pick-mode argmax`, no
 sampling; 6-layer gen-1 model, 512-d scorer/picker, `output/cardsfolder-512/`).
-The corpus is a mixed pod of Forge (`forge-full`) and gen-1 (`gen1`) seats, so
+The corpus is a mixed pod of Forge (`forge-full`) and gen-1 (`gen1`) drafters, so
 every drafter drafts the **same boosters**, and every drafter's pool is built + scored
 by the **same** frozen picker + scorer. The only variable is who made the picks
 — a clean apples-to-apples read on the agent's drafting against gen-0.
