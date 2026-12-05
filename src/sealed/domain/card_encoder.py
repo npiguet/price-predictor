@@ -30,7 +30,7 @@ class _PooledEncoder(Protocol):
 
 
 class CardEncoder:
-    """Encodes a card script text into a pooled float32 embedding vector.
+    """Encodes a converted card text into a pooled float32 embedding vector.
 
     Strips the ``name:`` line before encoding so the embedding captures
     game mechanics, not card identity. The output is the encoder's pooled

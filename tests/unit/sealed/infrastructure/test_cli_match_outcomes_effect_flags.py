@@ -22,13 +22,13 @@ from sealed.infrastructure.effect_collection_flags import (
     candidate_rate_error,
 )
 
-#: The converted tree a collecting run names; its conversion check is the
+#: The converted tree a collection run names; its conversion check is the
 #: subject of ``test_cli_match_outcomes_conversion.py`` and stood in here.
 CARDS_FOLDER = ("--cards-folder", "output/effects/gen3/converted/cardsfolder/")
 
 
 def parse(*argv: str):
-    """The flags as typed, a collecting run given its converted tree and a plain
+    """The flags as typed, a collection run given its converted tree and a plain
     run (neither ``--effect-records`` nor ``--outcomes-dir``) a directory for its corpora."""
     if "--effect-records" in argv and "--cards-folder" not in argv:
         argv = (*argv, *CARDS_FOLDER)

@@ -2,8 +2,8 @@
 
 ``build-decks``, ``pick-decks``, and ``playtest-scorer`` all turn a sealed pool
 into one 40-card deck the same way: load the pool's card embeddings, run a
-nonland selector (deck search or picker walk), then complete the chosen
-nonlands to 40 cards with the heuristic basic-land manabase. Only the selector
+nonland selector (deck search or picker walk), then complete the picked
+cards to 40 cards with the heuristic basic-land manabase. Only the selector
 differs; the load and the completion are identical and live here so the three
 use cases cannot drift.
 """
@@ -36,21 +36,21 @@ def load_pool_embeddings(
 
 
 def assemble_full_deck(
-    nonland_deck: list[str], locator: ConvertedCardLocator,
+    picked_cards: list[str], locator: ConvertedCardLocator,
 ) -> list[str]:
-    """Complete a chosen set of nonlands to a 40-card deck.
+    """Complete a deck's picked cards to 40 cards.
 
     Adds the basic-land manabase (``compute_basic_lands`` over the nonlands'
-    mana costs) to the chosen nonlands. Returns the nonlands followed by the
+    mana costs) to the picked cards. Returns the picked cards followed by the
     basics, with duplicate cards repeated.
     """
-    nonland_texts = [
+    picked_texts = [
         text
-        for name in nonland_deck
+        for name in picked_cards
         if (text := locator.load_text(name)) is not None
     ]
-    lands = compute_basic_lands(nonland_texts)
-    full_deck: list[str] = list(nonland_deck)
+    lands = compute_basic_lands(picked_texts)
+    full_deck: list[str] = list(picked_cards)
     for land_name, count in lands.items():
         full_deck.extend([land_name] * count)
     return full_deck

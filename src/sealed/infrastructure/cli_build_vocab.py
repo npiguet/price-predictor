@@ -21,11 +21,11 @@ def _build_build_vocab_parser(subparsers) -> None:
     )
     parser.add_argument(
         "--vocab-path", required=True,
-        help="Output vocab file",
+        help="Output vocabulary file",
     )
     parser.add_argument(
         "--target-size", type=int, default=5000,
-        help="Approximate vocab size (default: 5000). Seeded tokens preserved.",
+        help="Approximate vocabulary size (default: 5000). Seeded tokens preserved.",
     )
 
 

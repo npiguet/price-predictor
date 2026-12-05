@@ -42,7 +42,7 @@ LOGS_DIR = "logs"
 
 @dataclass(frozen=True)
 class MatchRunOptions:
-    """What a match-outcomes run adds to its worker count, output file and
+    """What a collection run adds to its worker count, output file and
     best-of: where the decks come from (``decks``: the side-A and side-B decks
     files, the side-B weight and the excluded cards), and, with
     ``effect_records_dir``, the effect-record collection: its ``collection_caps``
@@ -116,7 +116,7 @@ class MatchOutcomeSupervisor:
         )
         self._run_id = str(uuid.uuid4())
         self._connector = MatchWorkerConnector()
-        # Only constructed when a shard directory is: a plain match-outcomes
+        # Only constructed when a shard directory is: a plain collection
         # run keeps _start_worker's original discard-everything behaviour, and
         # never needs anything else, because Forge only calls the five latched
         # effect-record failure reporters (ApiEvents.reportEmitterFailure and

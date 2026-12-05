@@ -5,7 +5,7 @@ Per FR-008, the sealed vocabulary file lives at
 its ``--vocab-path`` and is independent from
 the price-predictor vocabulary: writing one MUST NOT
 modify the other. Per FR-009 / Decision D-1, ``--target-size`` is a
-post-hoc truncation of the corpus-frequency vocab; seeded special and
+post-hoc truncation of the corpus-frequency vocabulary; seeded special and
 domain tokens are always preserved.
 """
 

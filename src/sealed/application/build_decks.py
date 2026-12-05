@@ -126,7 +126,7 @@ class BuildDecksUseCase:
     Mirrors the build pattern in
     ``sealed.application.playtest_scorer._build_a_decks``: each pool's
     embeddable card subset is fed to ``DeckSearch``; basic lands are
-    added by ``compute_basic_lands`` over the chosen nonland texts. Pools
+    added by ``compute_basic_lands`` over the picked texts. Pools
     with fewer than 23 embeddable cards are skipped.
     """
 
@@ -197,11 +197,11 @@ class BuildDecksUseCase:
         if len(valid_names) < NONLAND_DECK_SIZE:
             return None
 
-        nonland_deck = DeckSearch(
+        picked_cards = DeckSearch(
             model, pool_embeddings,
             temperature=config.sa_temperature,
             cooling=config.sa_cooling,
             max_iterations=config.sa_max_iterations,
             restarts=config.restarts,
         ).build(valid_names)
-        return Deck.of(assemble_full_deck(nonland_deck, locator))
+        return Deck.of(assemble_full_deck(picked_cards, locator))

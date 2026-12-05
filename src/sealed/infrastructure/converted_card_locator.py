@@ -2,7 +2,7 @@
 
 Centralises the sanitization, prefix-fallback lookup, and basic-land sets
 that previously lived (duplicated) in ``match_outcomes_loader`` and
-``playtest_scorer``. Both ``.txt`` (converted card scripts) and ``.npz``
+``playtest_scorer``. Both ``.txt`` (converted cards) and ``.npz``
 (card embeddings) live in the same letter-keyed directory layout, so a
 single locator handles both.
 

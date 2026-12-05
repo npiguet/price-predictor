@@ -189,7 +189,7 @@ def _add_effect_record_flags(parser: argparse.ArgumentParser) -> None:
     add_directed_fork_flags(parser)
     add_directed_fork_probabilities_flag(parser)
     # The stop protocol needs the worker logs, which only a run collecting
-    # effect records keeps; without them the pool kills as it always did.
+    # effect records keeps; without them the worker pool kills as it always did.
     add_worker_stop_flags(parser, only_with="--effect-records")
     parser.add_argument(
         "--allow-degraded", action="store_true",
@@ -226,7 +226,7 @@ def worker_stop_error(args: argparse.Namespace) -> str | None:
     if given and not getattr(args, "effect_records", None):
         return (
             f"{' and '.join(given)} need --effect-records: without it the workers "
-            "keep no log, and the pool recycles and ends them by the kill"
+            "keep no log, and the worker pool recycles and ends them by the kill"
         )
     return None
 

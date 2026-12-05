@@ -1,4 +1,4 @@
-"""The caps a collecting run applies, and how they reach the worker.
+"""The caps a collection run applies, and how they reach the worker.
 
 The one definition of the effect-record cap flags' values, names and
 defaults: ``sealed`` never imports ``effects``, so it lives here, where both

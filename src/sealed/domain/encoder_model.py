@@ -37,7 +37,7 @@ class SealedEncoderConfig:
 
     ``d_model`` and ``ff_dim`` are hardcoded constants (FR-022); the rest
     are exposed via CLI flags. ``vocab_size`` and ``max_seq_len`` come from
-    the loaded vocab and the corpus measurement, respectively.
+    the loaded vocabulary and the corpus measurement, respectively.
     """
 
     vocab_size: int

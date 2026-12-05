@@ -1,1 +1,1 @@
-"""Sealed dataset preparation package."""
+"""Sealed-format ML pipeline package."""

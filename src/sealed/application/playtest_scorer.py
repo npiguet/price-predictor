@@ -51,13 +51,13 @@ def score_decks(
     decks: list[list[str]],
     locator: ConvertedCardLocator,
 ) -> list[float]:
-    """Score each deck (nonland portion) using the scorer model in one batched forward pass."""
+    """Score each deck's picked cards using the scorer model in one batched forward pass."""
     model.eval()
     if not decks:
         return []
 
     device = next(model.parameters()).device
-    deck_embeddings = [_load_nonland_embeddings(deck, locator) for deck in decks]
+    deck_embeddings = [_load_picked_embeddings(deck, locator) for deck in decks]
     lengths = [len(e) for e in deck_embeddings]
     if max(lengths, default=0) == 0:
         return [0.0] * len(decks)
@@ -78,7 +78,7 @@ def score_decks(
     return out.cpu().tolist()
 
 
-def _load_nonland_embeddings(
+def _load_picked_embeddings(
     deck: list[str], locator: ConvertedCardLocator,
 ) -> list[np.ndarray]:
     embeds: list[np.ndarray] = []
@@ -278,8 +278,8 @@ def _build_a_decks(
     a_decks = []
     for pool_names in pools:
         pool_embeddings, valid_names = load_pool_embeddings(pool_names, locator)
-        nonland_deck = DeckSearch(model, pool_embeddings).build(valid_names)
-        a_decks.append(assemble_full_deck(nonland_deck, locator))
+        picked_cards = DeckSearch(model, pool_embeddings).build(valid_names)
+        a_decks.append(assemble_full_deck(picked_cards, locator))
     return a_decks
 
 

@@ -17,21 +17,21 @@ COLOR_TO_LAND: dict[str, str] = {
 }
 
 
-def compute_basic_lands(nonland_texts: list[ConvertedCardText]) -> dict[str, int]:
+def compute_basic_lands(picked_texts: list[ConvertedCardText]) -> dict[str, int]:
     """Compute basic land distribution for a 40-card deck.
 
     Args:
-        nonland_texts: card text for each nonland slot, one entry per card
+        picked_texts: card text for each picked card, one entry per copy
             (duplicates appear multiple times).
 
     Returns:
-        Mapping ``basic land name → count`` summing to ``40 - len(nonland_texts)``.
+        Mapping ``basic land name → count`` summing to ``40 - len(picked_texts)``.
         Each color with at least one pip gets at least 2 basics when there is
         room; the remainder is distributed proportional to per-color pip counts.
         Colorless decks get an even five-color split.
     """
-    n_basics = DECK_SIZE - len(nonland_texts)
-    pips = _count_color_pips(nonland_texts)
+    n_basics = DECK_SIZE - len(picked_texts)
+    pips = _count_color_pips(picked_texts)
 
     if sum(pips.values()) == 0:
         pips = dict.fromkeys(WUBRG, 1)
@@ -39,9 +39,9 @@ def compute_basic_lands(nonland_texts: list[ConvertedCardText]) -> dict[str, int
     return _distribute_basics(pips, n_basics)
 
 
-def _count_color_pips(nonland_texts: list[ConvertedCardText]) -> dict[str, int]:
+def _count_color_pips(picked_texts: list[ConvertedCardText]) -> dict[str, int]:
     pips: dict[str, int] = dict.fromkeys(WUBRG, 0)
-    for converted in nonland_texts:
+    for converted in picked_texts:
         cost = _parse_card_mana_cost(converted)
         if cost is None:
             continue

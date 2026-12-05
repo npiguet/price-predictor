@@ -1,4 +1,4 @@
-"""EncodeCardsUseCase: encode card scripts to card embeddings."""
+"""EncodeCardsUseCase: encode converted cards to card embeddings."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ class EncodeCardsResult:
 
 
 class EncodeCardsUseCase:
-    """Scan a directory of .txt card scripts and produce card embeddings.
+    """Scan a directory of converted card .txt files and produce card embeddings.
 
     Each card's ``.npz`` sits at the card's place in the embeddings tree
     (beside the card unless ``card_embeddings_path`` names another tree).

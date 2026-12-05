@@ -29,7 +29,8 @@ from sealed.domain.deck_scorer import DeckScorer
 
 NONLAND_DECK_SIZE = 23
 DECK_SIZE = 40
-MAX_LANDS_IN_DECK = DECK_SIZE - NONLAND_DECK_SIZE  # 17 — basics shrink to 0 at this cap
+# 17: the most nonbasic lands a search may take; basics shrink to 0 there
+MAX_LANDS_IN_DECK = DECK_SIZE - NONLAND_DECK_SIZE
 
 # When the SA temperature has cooled below this, softmax sampling collapses to
 # argmax for any realistic score scale, so we apply the greedy stop condition

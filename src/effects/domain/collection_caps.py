@@ -1,4 +1,4 @@
-"""The caps a collecting run applies, as the ``effects`` package reads them.
+"""The caps a collection run applies, as the ``effects`` package reads them.
 
 Defined once in ``sealed.domain.collection_caps``, which ``sealed`` may import
 and this package may too; this module is the name ``effects`` code imports

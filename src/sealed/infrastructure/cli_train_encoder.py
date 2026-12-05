@@ -34,7 +34,7 @@ def _add_encoder_io_flags(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--vocab-path", required=True,
-        help="Tokenizer vocab file",
+        help="Tokenizer vocabulary file",
     )
     parser.add_argument(
         "--model-output", required=True,

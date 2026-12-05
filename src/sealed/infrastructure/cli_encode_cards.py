@@ -13,7 +13,7 @@ from sealed.application.encode_cards import EncodeCardsConfig
 def _build_encode_cards_parser(subparsers) -> None:
     encode_parser = subparsers.add_parser(
         "encode-cards",
-        help="Encode card scripts to .npz embedding files",
+        help="Encode converted cards to .npz embedding files",
     )
     encode_parser.set_defaults(func=run_encode_cards)
     encode_parser.add_argument(
@@ -42,7 +42,7 @@ def _build_encode_cards_parser(subparsers) -> None:
     encode_parser.add_argument(
         "--cards-path",
         required=True,
-        help="Directory containing .txt card script files (searched recursively)",
+        help="Directory containing .txt converted card files (searched recursively)",
     )
     encode_parser.add_argument(
         "--card-embeddings-path", default=None,

@@ -1,6 +1,6 @@
 # Vocabulary, encoder, scorer and picker training
 
-Rules to respect when running or changing `build-vocab`, `train-encoder`, `train-scorer` or `train-picker`. Flags and defaults are each command's `--help`; what each stage specifies is in `specs/2026-03-28-sealed-deck-picker.md`, `specs/2026-04-27-encoder-fine-tuning.md`, `specs/2026-05-03-card-winnability-pretraining.md` and `specs/2026-05-19-one-shot-deck-picker.md`.
+Rules to respect when running or changing `build-vocab`, `train-encoder`, `train-scorer` or `train-picker`. Flags and defaults are each command's `--help`; what each stage specifies is in `specs/2026-03-28-sealed-deck-picker.md`, `specs/2026-04-27-encoder-fine-tuning.md`, `specs/2026-05-03-card-winnability-pretraining.md` and `specs/2026-05-19-deck-picker.md`.
 
 ## Vocabulary and encoder
 
@@ -12,7 +12,7 @@ Rules to respect when running or changing `build-vocab`, `train-encoder`, `train
 
 ## Scorer and picker
 
-- `train-scorer` Phase A (the default, `--card-encoder-lr 0`) reads stored card embeddings with the encoder frozen. Phase B (`--card-encoder-lr` nonzero) fine-tunes the encoder jointly and needs either `--scorer-checkpoint <phaseA>.pt` (fresh start, encoder from the then-required `--encoder-checkpoint`) or `--resume <phaseB>.pt`.
+- `train-scorer` Phase A (the default, `--card-encoder-lr 0`) reads stored card embeddings and leaves the card encoder as it is. Phase B (`--card-encoder-lr` nonzero) fine-tunes the card encoder alongside the scorer and needs either `--scorer-checkpoint <phaseA>.pt` (fresh start, encoder from the then-required `--encoder-checkpoint`) or `--resume <phaseB>.pt`.
 - A Phase B checkpoint carries `encoder_state_dict` and `encoder_config`, so the file is self-contained.
 - Architecture flags configure a fresh run only. On `--resume`, `--scorer-checkpoint` or `--picker-checkpoint` they are forbidden; the architecture comes from the checkpoint.
 - The best scorer checkpoint is selected by scorer accuracy; the best picker checkpoint by validation reward.

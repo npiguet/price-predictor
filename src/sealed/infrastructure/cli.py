@@ -35,7 +35,7 @@ from sealed.infrastructure.resume_inputs import inherited_paths, recorded_train_
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="sealed",
-        description="Sealed dataset preparation tools",
+        description="Sealed-format ML pipeline tools",
     )
     subparsers = parser.add_subparsers(help="Available commands")
 

@@ -268,7 +268,7 @@ class TestSupervisorWorkerLogs:
     """F4: a worker can only trip one of the five latched effect-record
     failure reporters while effect-record collection is on, so that is the
     one case ``_start_worker`` gives it a real log destination instead of
-    DEVNULL -- a plain match-outcomes run keeps discarding everything, per
+    DEVNULL -- a plain collection run keeps discarding everything, per
     the deliberate I/O-avoidance note on ``_start_worker`` itself."""
 
     def test_no_log_file_without_effect_records_dir(self, tmp_path):

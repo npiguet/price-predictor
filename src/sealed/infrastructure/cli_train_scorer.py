@@ -146,8 +146,8 @@ def _add_scorer_phase_flags(train_parser: argparse.ArgumentParser) -> None:
         "--card-encoder-lr", type=float, default=None,
         help=(
             "Encoder parameter group's learning rate (default: 0.0). "
-            "0 = Phase A (encoder frozen, consumes stored card embeddings). "
-            "Non-zero = Phase B (encoder fine-tuned alongside the scorer); "
+            "0 = Phase A (card encoder left as it is, reads stored card embeddings). "
+            "Non-zero = Phase B (card encoder fine-tuned alongside the scorer); "
             "Phase B requires --scorer-checkpoint xor --resume."
         ),
     )

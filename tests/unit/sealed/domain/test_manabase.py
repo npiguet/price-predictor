@@ -13,25 +13,25 @@ def _ct(text: str) -> ConvertedCardText:
 class TestBasicLandComputation:
     def test_fills_to_40_total(self):
         """Basic lands should fill remaining slots to 40 total cards."""
-        nonland_texts = [
+        picked_texts = [
             _ct(f"name: card_{i}\nmana cost: {{R}}\ntypes: creature") for i in range(23)
         ]
-        lands = compute_basic_lands(nonland_texts)
+        lands = compute_basic_lands(picked_texts)
         assert sum(lands.values()) == 17
 
     def test_counts_duplicate_card_slots(self):
         """Duplicate card slots must each contribute to n_basics and pip counts."""
         text = _ct("name: card\nmana cost: {R}\ntypes: creature")
-        nonland_texts = [text] * 23
-        lands = compute_basic_lands(nonland_texts)
+        picked_texts = [text] * 23
+        lands = compute_basic_lands(picked_texts)
         assert sum(lands.values()) == 17
         assert lands.get("Mountain", 0) == 17
 
     def test_proportional_to_color_pips(self):
-        nonland_texts = [
+        picked_texts = [
             _ct(f"name: card_{i}\nmana cost: {{R}}\ntypes: creature") for i in range(23)
         ]
-        lands = compute_basic_lands(nonland_texts)
+        lands = compute_basic_lands(picked_texts)
         assert lands.get("Mountain", 0) == 17
 
     def test_multicolor_distributes_proportionally(self):
