@@ -18,20 +18,20 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 /**
- * The random seat does not equip a creature the Equipment is already on
+ * The random player does not equip a creature the Equipment is already on
  *: 701.3b makes it do nothing, and the seat never
  * passes while a non-mana ability is playable, so it would repeat it.
  */
 @ExtendWith(ForgeExtension.class)
-class RandomSeatEquipRepeatTest {
+class RandomPlayerEquipRepeatTest {
 
-    private record Board(Game game, Card bonesplitter, Card bears, Card second, RandomSeatController seat) {
+    private record Board(Game game, Card bonesplitter, Card bears, Card second, RandomPlayerController seat) {
     }
 
     /** The probe's board: 4 Plains, Bonesplitter and Grizzly Bears, with a second creature if asked. */
     private static Board board(boolean secondCreature, long seed) {
         Game game = TestBoard.twoPlayerGame(PhaseType.MAIN1,
-                new RandomSeatLobbyPlayer("a", 1.0, new Random(seed)), new LobbyPlayerAi("b", null));
+                new RandomPlayerLobbyPlayer("a", 1.0, new Random(seed)), new LobbyPlayerAi("b", null));
         Player a = game.getPlayers().get(0);
         for (int i = 0; i < 4; i++) {
             TestBoard.inPlay(game, a, "Plains");
@@ -39,7 +39,7 @@ class RandomSeatEquipRepeatTest {
         Card bonesplitter = TestBoard.inPlay(game, a, "Bonesplitter");
         Card bears = TestBoard.inPlay(game, a, "Grizzly Bears");
         Card second = secondCreature ? TestBoard.inPlay(game, a, "Grizzly Bears") : null;
-        RandomSeatController seat = GamePlayer.randomSeatOf(game).orElseThrow();
+        RandomPlayerController seat = GamePlayer.randomPlayerOf(game).orElseThrow();
         seat.attach(game, null, null);
         return new Board(game, bonesplitter, bears, second, seat);
     }

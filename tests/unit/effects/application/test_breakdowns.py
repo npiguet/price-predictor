@@ -52,7 +52,7 @@ def fixture_rows() -> list[RecordResult]:
             subkind=record.subkind.value if record.subkind else None,
             text=text,
             family=effect_family(record, sidecars),
-            random_seat=record.random_seat,
+            random_player=record.random_player,
             what_if=record.what_if,
             losses={"gate": float(position % 3), bd.TOTAL: float(position % 5)},
         ))
@@ -148,8 +148,8 @@ class TestMemorizationGap:
 class TestPolicyAndDecisionSlices:
     """Scenarios 3 and 4."""
 
-    def test_random_seat_records_are_reported_apart(self, rows):
-        off = sum(1 for row in rows if row.random_seat)
+    def test_random_player_records_are_reported_apart(self, rows):
+        off = sum(1 for row in rows if row.random_player)
         assert 0 < off < len(rows), "the gen-3 fixture holds both policies"
         groups = bd.policy_slice(rows)
         assert groups[bd.OFF_POLICY].per_record.records == off
@@ -190,7 +190,7 @@ class TestWithheldKeyword:
 class TestTheReport:
     def test_every_section_appears_for_a_full_set(self, rows):
         legality = next(r for r in rows if r.subkind in LEGALITY_SUBKINDS)
-        card = [*rows, replace(rows[0], random_seat=True),
+        card = [*rows, replace(rows[0], random_player=True),
                 replace(legality, what_if=False)]
         checks = breakdown_checks(
             {Stratum.CARD_DISJOINT: card, Stratum.GAME_DISJOINT: rows},
@@ -206,8 +206,8 @@ class TestTheReport:
         assert f"{Stratum.CARD_DISJOINT} legality real" in names
         assert all(check.status is not CheckStatus.FAIL for check in checks)
 
-    def test_a_set_with_no_random_seat_or_real_decision_skips_those_slices(self, rows):
-        rows = [replace(row, random_seat=False, what_if=True) for row in rows]
+    def test_a_set_with_no_random_player_or_real_decision_skips_those_slices(self, rows):
+        rows = [replace(row, random_player=False, what_if=True) for row in rows]
         checks = {c.name: c for c in breakdown_checks(
             {Stratum.CARD_DISJOINT: rows, Stratum.GAME_DISJOINT: rows},
             games_by_text={}, withheld_keyword="flying",

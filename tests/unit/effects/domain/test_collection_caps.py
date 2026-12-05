@@ -25,7 +25,7 @@ from effects.domain.collection_caps import (
     DEFAULT_PLAYABILITY_RATE,
     DEFAULT_PROBE_KEYWORDS,
     DEFAULT_PROBES_PER_GAME,
-    DEFAULT_RANDOM_SEAT_PROBABILITY,
+    DEFAULT_RANDOM_PLAYER_PROBABILITY,
     DEFAULT_ZONE_CANDIDATE_RATE,
     DIRECTED_RULE_PROBABILITY_PREFIX,
     CollectionCaps,
@@ -70,13 +70,13 @@ class TestTheProbeKeywordDefault:
 
 def test_the_contract_defaults_not_pinned_beside_their_own_rule():
     """The caps whose literal default no class below pins: one mana record per
-    key, two interventions and two probes a game, no random seat, no dropped
+    key, two interventions and two probes a game, no random player, no dropped
     event counts (features 023 and 025, ``contracts/cli.md``). The collectors'
     parsers are held to ``CollectionCaps``' defaults by
     ``test_cli_contract_collectors.py``."""
     caps = CollectionCaps()
     assert (caps.mana_cap, caps.interventions_per_game, caps.probes_per_game) == (1, 2, 2)
-    assert (caps.random_seat_share, caps.random_seat_probability) == (0.0, 0.0)
+    assert (caps.random_player_share, caps.random_player_probability) == (0.0, 0.0)
     assert caps.count_dropped_events is False
 
 
@@ -263,29 +263,29 @@ class TestThePerGameRecordCap:
         ).group(1) == str(DEFAULT_MAX_RECORDS_PER_GAME)
 
 
-class TestTheRandomSeat:
+class TestTheRandomPlayer:
     """FR-021: both knobs travel to the worker like every other cap."""
 
     def test_both_reach_their_properties(self):
         properties = CollectionCaps(
-            random_seat_share=0.125, random_seat_probability=0.25,
+            random_player_share=0.125, random_player_probability=0.25,
         ).as_system_properties()
-        assert properties["effect.random.seat.share"] == "0.125"
-        assert properties["effect.random.seat.probability"] == "0.25"
+        assert properties["effect.random.player.share"] == "0.125"
+        assert properties["effect.random.player.probability"] == "0.25"
 
     def test_the_sealed_supervisor_writes_the_same_properties(self):
         args = argparse.Namespace(
-            random_seat_share=0.125, random_seat_probability=0.25,
+            random_player_share=0.125, random_player_probability=0.25,
         )
         sealed_side = _effect_collection_caps(args)
-        assert sealed_side["effect.random.seat.share"] == "0.125"
-        assert sealed_side["effect.random.seat.probability"] == "0.25"
+        assert sealed_side["effect.random.player.share"] == "0.125"
+        assert sealed_side["effect.random.player.probability"] == "0.25"
 
     def test_an_unset_probability_travels_as_the_default(self):
         """argparse leaves it None; the share is 0 whenever it is."""
-        args = argparse.Namespace(random_seat_probability=None)
-        assert _effect_collection_caps(args)["effect.random.seat.probability"] == (
-            str(DEFAULT_RANDOM_SEAT_PROBABILITY)
+        args = argparse.Namespace(random_player_probability=None)
+        assert _effect_collection_caps(args)["effect.random.player.probability"] == (
+            str(DEFAULT_RANDOM_PLAYER_PROBABILITY)
         )
 
 

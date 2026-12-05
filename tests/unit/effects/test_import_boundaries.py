@@ -91,7 +91,7 @@ _ALLOWED: dict[str, set[str] | None] = {
     # The cap flags every collecting supervisor carries, one definition for
     # match-outcomes and the effects collectors alike.
     "sealed.infrastructure.effect_collection_flags": {
-        "add_cap_flags", "announce_probe_state", "random_seat_error",
+        "add_cap_flags", "announce_probe_state", "random_player_error",
         "candidate_rate_error", "add_directed_fork_flags", "rule_list",
         "positive_int", "non_negative_int",
     },
@@ -103,7 +103,7 @@ _ALLOWED: dict[str, set[str] | None] = {
         "DEFAULT_INTERVENTIONS_PER_GAME", "DEFAULT_MANA_CAP",
         "DEFAULT_MAX_RECORDS_PER_GAME", "DEFAULT_PLAIN_CANDIDATE_RATE",
         "DEFAULT_PLAYABILITY_RATE", "DEFAULT_PROBE_KEYWORDS", "DEFAULT_PROBES_PER_GAME",
-        "DEFAULT_RANDOM_SEAT_PROBABILITY", "DEFAULT_RANDOM_SEAT_SHARE",
+        "DEFAULT_RANDOM_PLAYER_PROBABILITY", "DEFAULT_RANDOM_PLAYER_SHARE",
         "DEFAULT_ZONE_CANDIDATE_RATE", "DIRECTED_RULE_PROBABILITY_PREFIX",
         "CollectionCaps",
     },

@@ -16,16 +16,16 @@ final class TestCollectors {
     private TestCollectors() {
     }
 
-    /** A collector's context for a match with no random seat, in this checkout's mode. */
+    /** A collector's context for a match with no random player, in this checkout's mode. */
     static CollectorContext context(RecordShardWriter writer, String gameId) {
         return context(writer, gameId, null);
     }
 
-    /** The same, for a match whose random seat is {@code randomSeatPlayerId}. */
+    /** The same, for a match whose random player is {@code randomPlayerId}. */
     static CollectorContext context(
-            RecordShardWriter writer, String gameId, String randomSeatPlayerId) {
+            RecordShardWriter writer, String gameId, String randomPlayerId) {
         return new CollectorContext(
-                writer, gameId, AttributionMode.detect(), randomSeatPlayerId, null);
+                writer, gameId, AttributionMode.detect(), randomPlayerId, null);
     }
 
     /** A bracket writing to {@code writer}, which nothing is told a combat record of. */

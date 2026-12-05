@@ -8,7 +8,7 @@ came from, which decides what it can be trusted for:
   re-records a moment of its live game, whatever else it carries;
 - ``aimed``: the record carries ``aimed_at`` (a directed fork, or a coverage or
   variant run aimed at rules), whatever its game;
-- ``random_seat``: a natural record of a game with a random seat;
+- ``random_player``: a natural record of a game with a random player;
 - ``forge_ai``: a natural record of a game the Forge AI played on both seats.
 
 Per rule the counts also list its carriers (FR-058f), the cards the steered
@@ -24,7 +24,7 @@ candidate's own card, with the candidate's line, and a judged card only
 through the keyword line the rule names.
 
 Shards are read once each, in parallel; a game never spans shards (a shard is
-one worker JVM's lifetime), so whether a game has a random seat, and whether a
+one worker JVM's lifetime), so whether a game has a random player, and whether a
 game ended (its game-end marker read), is decided at the end of its
 shard. A game without a marker was cut and ``build-corpus`` drops it
 whole: its records are read but count toward nothing (no tag, review,
@@ -335,7 +335,7 @@ def _settle_pending(out: RuleCounts, state: _ShardState, cut: frozenset[str]) ->
         out.review |= found.review
         out.carriers.update(found.carried)
         source = RuleSource.of(fork=found.fork, aimed=found.aimed,
-                               random_seat_game=found.game_id in state.seat_games)
+                               random_player_game=found.game_id in state.seat_games)
         for tag in found.tags:
             out.counts[(tag.rule, str(tag.polarity), str(source))] += 1
 
@@ -386,7 +386,7 @@ def _count_records(records, state: _ShardState) -> None:
     for record in records:
         state.by_game.records[record.game_id] += 1
         state.ends.note(record)
-        if record.random_seat:
+        if record.random_player:
             state.seat_games.add(record.game_id)
         _note_tags(record, state)
 

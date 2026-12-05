@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * pays the seat to 0, and a draw of an X below its life is still made.
  */
 @ExtendWith(ForgeExtension.class)
-class RandomSeatLifeXTest {
+class RandomPlayerLifeXTest {
 
     private static final int SEEDS = 30;
 
@@ -30,14 +30,14 @@ class RandomSeatLifeXTest {
         int played = 0;
         for (long seed = 1; seed <= SEEDS; seed++) {
             Game game = TestBoard.twoPlayerGame(PhaseType.MAIN1,
-                    new RandomSeatLobbyPlayer("a", 1.0, new Random(seed)), new LobbyPlayerAi("b", null));
+                    new RandomPlayerLobbyPlayer("a", 1.0, new Random(seed)), new LobbyPlayerAi("b", null));
             Player a = game.getPlayers().get(0);
             a.setLife(2, null);
             for (int i = 0; i < 5; i++) {
                 TestBoard.inPlay(game, a, "Swamp");
             }
             Card bond = TestBoard.inHand(game, a, "Bond of Agony");
-            RandomSeatController seat = GamePlayer.randomSeatOf(game).orElseThrow();
+            RandomPlayerController seat = GamePlayer.randomPlayerOf(game).orElseThrow();
             seat.attach(game, null, null);
 
             List<SpellAbility> chosen = seat.chooseSpellAbilityToPlay();

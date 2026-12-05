@@ -10,7 +10,7 @@ import java.util.function.Predicate;
  * What a collector of one game writes its records through.
  *
  * <p>The envelope fields every record of a game shares — the run, the game, the
- * attribution mode, the random seat, the rules the run aimed at — and the
+ * attribution mode, the random player, the rules the run aimed at — and the
  * stamp applied at the write, so
  * the three collectors build and emit a record the same way rather than each
  * keeping a copy that can drift. Each collector has its own context, because
@@ -22,13 +22,13 @@ final class CollectorContext {
     private final String gameId;
     private final AttributionMode mode;
     /**
-     * The match's random seat, as a player id, or null when it has none.
+     * The match's random player, as a player id, or null when it has none.
      *
      * <p>Every record is stamped against it at the write (FR-030), held records
      * included: the seat is fixed for the game, so the stamp reads the same
      * whenever it is applied.
      */
-    private final String randomSeatPlayerId;
+    private final String randomPlayerId;
     /**
      * The rules the game is aimed at (FR-009a), or null for a game aimed at
      * none: a {@code collect-coverage} or {@code collect-variants} run stamps
@@ -66,11 +66,11 @@ final class CollectorContext {
 
     CollectorContext(
             RecordShardWriter writer, String gameId, AttributionMode mode,
-            String randomSeatPlayerId, List<String> aimedAt) {
+            String randomPlayerId, List<String> aimedAt) {
         this.writer = writer;
         this.gameId = gameId;
         this.mode = mode;
-        this.randomSeatPlayerId = randomSeatPlayerId;
+        this.randomPlayerId = randomPlayerId;
         this.aimedAt = aimedAt == null ? null : List.copyOf(aimedAt);
         this.forkFlags = record -> { };
         // Not writer::write, which would dereference a writer a collector
@@ -89,7 +89,7 @@ final class CollectorContext {
         this.writer = parent.writer;
         this.gameId = parent.gameId;
         this.mode = parent.mode;
-        this.randomSeatPlayerId = parent.randomSeatPlayerId;
+        this.randomPlayerId = parent.randomPlayerId;
         this.aimedAt = parent.aimedAt;
         this.forkFlags = output.flags();
         this.out = line -> {
@@ -103,7 +103,7 @@ final class CollectorContext {
 
     /**
      * The context a fork played on from this game writes through: the same
-     * game id, run, mode, random seat and aim, every record first given
+     * game id, run, mode, random player and aim, every record first given
      * {@code output}'s flags, and each finished line handed to its held
      * lines rather than the shard, so a fork that ends in a throw can be
      * dropped whole; the records it keeps are written whatever the fork's
@@ -235,7 +235,7 @@ final class CollectorContext {
     }
 
     /**
-     * Set a fork's flags, stamp {@code random_seat} and the game's
+     * Set a fork's flags, stamp {@code random_player} and the game's
      * {@code aimed_at}, and write.
      *
      * <p>A record already aimed keeps its own: a directed fork names the one
@@ -269,11 +269,11 @@ final class CollectorContext {
         return outcomeWritten;
     }
 
-    /** A fork's flags, {@code random_seat} and the game's {@code aimed_at}. */
+    /** A fork's flags, {@code random_player} and the game's {@code aimed_at}. */
     private void stamp(EffectRecord record) {
         forkFlags.accept(record);
-        record.randomSeat(
-                randomSeatPlayerId != null && randomSeatPlayerId.equals(record.actorPlayer()));
+        record.randomPlayer(
+                randomPlayerId != null && randomPlayerId.equals(record.actorPlayer()));
         if (aimedAt != null && !record.isAimed()) {
             record.aimedAt(aimedAt);
         }

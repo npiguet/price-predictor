@@ -99,7 +99,7 @@ class _Grouping:
             subkind=record.subkind.value if record.subkind else None,
             text=first_text(acting_keys(record), self.batcher.text_of),
             family=self._family(record),
-            random_seat=bool(record.random_seat),
+            random_player=bool(record.random_player),
             what_if=record.what_if,
             keywords=record_keywords(record, self.batcher, self.resolver),
             losses=losses,

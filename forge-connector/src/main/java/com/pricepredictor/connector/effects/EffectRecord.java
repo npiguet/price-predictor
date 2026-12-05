@@ -44,13 +44,13 @@ public final class EffectRecord {
      */
     private ForkKind forkKind;
     /**
-     * Whether {@code actor_player} is the match's random seat (024 FR-030).
+     * Whether {@code actor_player} is the match's random player (024 FR-030).
      *
      * <p>Collection metadata, like the three flags above it: it says how the
      * decision behind this record was made, never what the board was, and the
      * reader keeps it out of the model. Written on every record (024 FR-033).
      */
-    private boolean randomSeat;
+    private boolean randomPlayer;
     /**
      * Real decision or what-if query, on the two legality subkinds only
      * (024 FR-031): {@code false} is a declaration the engine acted on, {@code
@@ -158,8 +158,8 @@ public final class EffectRecord {
         return this;
     }
 
-    public EffectRecord randomSeat(boolean value) {
-        this.randomSeat = value;
+    public EffectRecord randomPlayer(boolean value) {
+        this.randomPlayer = value;
         return this;
     }
 
@@ -205,7 +205,7 @@ public final class EffectRecord {
 
     /**
      * The player this record is about, for the collector that stamps
-     * {@link #randomSeat} at the moment it writes: the actor is set where
+     * {@link #randomPlayer} at the moment it writes: the actor is set where
      * the record is built, which for a held record is long before the write.
      */
     public String actorPlayer() {
@@ -337,7 +337,7 @@ public final class EffectRecord {
                 // after it where set (blockers alone): the order is part of the
                 // contract (record-schema-delta.md), and the reader names a
                 // shard's generation by the first field's presence.
-                .value("random_seat", randomSeat);
+                .value("random_player", randomPlayer);
         writeOptionalMembers(json);
         return json
                 .value("actor_player", actorPlayer)

@@ -1,4 +1,4 @@
-"""Random-seat counterspells: stack-targeting scripts the seat cast, countered or not."""
+"""Random-player counterspells: stack-targeting scripts the random player cast, countered or not."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ TARGET_KINDS = ("stack-card-target", "spell-target")
 
 
 def target_kind(record: dict) -> str:
-    """``stack-card-target``: a target that is a stack card (the random seat's draw) while
+    """``stack-card-target``: a target that is a stack card (the random player's draw) while
     ``targets_on_stack`` names no spell; else ``spell-target``."""
     refs = state_of(record).get("refs") or {}
     zones = {e.get("id"): e.get("zone") for e in entities_of(record)}
@@ -36,21 +36,22 @@ def target_kind(record: dict) -> str:
     return "spell-target"
 
 
-def _is_random_seat_live_half(record: dict) -> bool:
-    return is_live_effect_half(record) and bool(record.get("random_seat"))
+def _is_random_player_live_half(record: dict) -> bool:
+    return is_live_effect_half(record) and bool(record.get("random_player"))
 
 
 class CounterHalves(SidecarCheck):
-    """Random-seat effect halves of stack-targeting scripts, with and without `spell_countered`."""
+    """Random-player effect halves of stack-targeting scripts, with and without
+    `spell_countered`."""
 
     NAMES = tuple(
-        f"counter-halves-random-seat-{outcome}[{target}]"
+        f"counter-halves-random-player-{outcome}[{target}]"
         for target in TARGET_KINDS
         for outcome in ("countered", "not-countered")
     )
 
     def feed(self, record: dict) -> None:
-        if not _is_random_seat_live_half(record):
+        if not _is_random_player_live_half(record):
             return
         text = self._acting_line_text(acting_key_or_empty(record))
         if STACK_APIS.search(text):
@@ -58,8 +59,8 @@ class CounterHalves(SidecarCheck):
             if not countered and UNLESS_COST.search(text):
                 return
             target = target_kind(record)
-            self.add(f"counter-halves-random-seat-countered[{target}]", countered)
-            self.add(f"counter-halves-random-seat-not-countered[{target}]", not countered)
+            self.add(f"counter-halves-random-player-countered[{target}]", countered)
+            self.add(f"counter-halves-random-player-not-countered[{target}]", not countered)
 
     def _acting_line_text(self, key: dict) -> str:
         """The script text of the line ``key`` names, its sub-ability chain included;

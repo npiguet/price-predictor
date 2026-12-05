@@ -7,7 +7,7 @@ import forge.game.player.Player;
 import java.util.Random;
 
 /**
- * The lobby seat that installs a {@link RandomSeatController} (024 FR-024).
+ * The lobby seat that installs a {@link RandomPlayerController} (024 FR-024).
  *
  * <p>{@code LobbyPlayerAi.createControllerFor} is private, but
  * {@code createIngamePlayer} is public and not final and
@@ -24,7 +24,7 @@ import java.util.Random;
  * controller is never attached to a live game and defers every override to
  * the AI, which is what keeps a fork from acting at random.
  */
-public final class RandomSeatLobbyPlayer extends LobbyPlayerAi {
+public final class RandomPlayerLobbyPlayer extends LobbyPlayerAi {
 
     private final double probability;
     private final Random seeds;
@@ -36,7 +36,7 @@ public final class RandomSeatLobbyPlayer extends LobbyPlayerAi {
      *                    draws its own seed from it, so the games of one
      *                    match do not repeat one another's draws
      */
-    public RandomSeatLobbyPlayer(String name, double probability, Random seeds) {
+    public RandomPlayerLobbyPlayer(String name, double probability, Random seeds) {
         super(name, null);
         this.probability = probability;
         this.seeds = seeds;
@@ -48,7 +48,7 @@ public final class RandomSeatLobbyPlayer extends LobbyPlayerAi {
         // The seed is drawn when the live game attaches the seat, not here:
         // a fork's GameCopier builds its copy of the seat through this method
         // too, and a draw here would shift every later game's seat.
-        seat.setFirstController(new RandomSeatController(
+        seat.setFirstController(new RandomPlayerController(
                 game, seat, this, probability, () -> new Random(seeds.nextLong())));
         return seat;
     }

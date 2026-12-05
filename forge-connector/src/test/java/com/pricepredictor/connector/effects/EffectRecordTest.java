@@ -64,7 +64,7 @@ class EffectRecordTest {
         assertFalse(plain.contains("directed"), plain);
 
         String coverage = resolution(Moment.RESOLUTION).aimedAt(List.of()).toJson();
-        assertTrue(coverage.contains("\"random_seat\":false,\"aimed_at\":[],\"actor_player\":"),
+        assertTrue(coverage.contains("\"random_player\":false,\"aimed_at\":[],\"actor_player\":"),
                 coverage);
 
         String fork = record(RecordKind.COMBAT).fork(ForkKind.DIRECTED).aimedAt(List.of("704.5f"))
@@ -159,23 +159,23 @@ class EffectRecordTest {
     }
 
     /**
-     * {@code random_seat} follows {@code synthetic} on every record, and
+     * {@code random_player} follows {@code synthetic} on every record, and
      * {@code what_if} follows it where set, which only a blockers record
      * does since no what-if attackers record exists (record-schema-delta.md):
      * the order is the contract, and the first field's presence is how a
      * reader names a gen-2 shard.
      */
     @Test
-    void randomSeatFollowsSyntheticOnEveryRecordAndWhatIfOnlyWhereSet() {
+    void randomPlayerFollowsSyntheticOnEveryRecordAndWhatIfOnlyWhereSet() {
         String plain = resolution(Moment.RESOLUTION).toJson();
-        assertTrue(plain.contains("\"synthetic\":false,\"random_seat\":false,\"actor_player\":"),
+        assertTrue(plain.contains("\"synthetic\":false,\"random_player\":false,\"actor_player\":"),
                 plain);
         assertFalse(plain.contains("what_if"), plain);
 
         String legality = playability(PlayabilitySubkind.BLOCKERS)
-                .randomSeat(true).whatIf(false).actor("P1").toJson();
+                .randomPlayer(true).whatIf(false).actor("P1").toJson();
         assertTrue(legality.contains(
-                "\"synthetic\":false,\"random_seat\":true,\"what_if\":false,\"actor_player\":\"P1\""),
+                "\"synthetic\":false,\"random_player\":true,\"what_if\":false,\"actor_player\":\"P1\""),
                 legality);
     }
 

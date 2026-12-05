@@ -1,8 +1,8 @@
 package com.pricepredictor.connector.effects;
 
 import com.pricepredictor.connector.ForgeExtension;
-import com.pricepredictor.connector.RandomSeatController;
-import com.pricepredictor.connector.RandomSeatLobbyPlayer;
+import com.pricepredictor.connector.RandomPlayerController;
+import com.pricepredictor.connector.RandomPlayerLobbyPlayer;
 import forge.ai.LobbyPlayerAi;
 import forge.game.Game;
 import forge.game.GameEntity;
@@ -344,16 +344,16 @@ class ChainTargetsRecordTest {
     }
 
     /**
-     * Kolaghan's Command the random seat draws and casts: its modes and
+     * Kolaghan's Command the random player draws and casts: its modes and
      * their targets are chosen after the card moved to the stack, where the
      * cost half's board is read, so that half links the targets its refs
      * name, chosen, in their order — never the none the chain held as it
      * moved.
      */
     @Test
-    void aRandomSeatCharmsCostHalfLinksTheTargetsItsRefsName() throws Throwable {
+    void aRandomPlayerCharmsCostHalfLinksTheTargetsItsRefsName() throws Throwable {
         Game game = TestBoard.twoPlayerGame(PhaseType.MAIN2,
-                new RandomSeatLobbyPlayer("a", 1.0, new Random(1L)),
+                new RandomPlayerLobbyPlayer("a", 1.0, new Random(1L)),
                 new LobbyPlayerAi("b", null));
         Player seat = game.getPlayers().get(0);
         TestBoard.inPlay(game, seat, "Mountain");
@@ -361,7 +361,7 @@ class ChainTargetsRecordTest {
         TestBoard.inPlay(game, seat, "Swamp");
         TestBoard.inPlay(game, game.getPlayers().get(1), "Grizzly Bears");
         TestBoard.inHand(game, seat, "Kolaghan's Command");
-        RandomSeatController random = (RandomSeatController) seat.getController();
+        RandomPlayerController random = (RandomPlayerController) seat.getController();
         random.attach(game, null, null);
 
         List<String> records = ShardRun.recordsWithClauseHook(tempDir, game, WHY, () -> {

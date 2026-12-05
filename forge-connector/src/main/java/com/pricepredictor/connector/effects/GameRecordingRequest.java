@@ -10,7 +10,7 @@ import java.util.List;
  *
  * <p>A request starts from {@link #of} (a match that needs no seats attached
  * in a fork, decks aimed at no rule, the registered directed rules and the
- * JVM lifetime's tally, no random seat) and each {@code with} method sets the
+ * JVM lifetime's tally, no random player) and each {@code with} method sets the
  * one thing a run adds.
  *
  * @param game               the game recorded
@@ -22,7 +22,7 @@ import java.util.List;
  * @param seed               seeds the sampling and the forks' choices, so a
  *                           worker's games sample independently of one
  *                           another
- * @param randomSeatPlayerId the match's random seat, as a player id, or null
+ * @param randomPlayerId the match's random player, as a player id, or null
  *                           when it has none
  * @param forkSeats          attaches a fork's seats when a fork of this game
  *                           plays on
@@ -36,7 +36,7 @@ import java.util.List;
  */
 public record GameRecordingRequest(
         Game game, RecordShardWriter writer, String gameId, CollectionCaps caps, long seed,
-        String randomSeatPlayerId, ForkSeats forkSeats, DeckRules decks,
+        String randomPlayerId, ForkSeats forkSeats, DeckRules decks,
         DirectedRules directedRules, DirectedForkTally tally) {
 
     /**
@@ -53,12 +53,12 @@ public record GameRecordingRequest(
     /** This request with {@code newSeed} seeding its sampling and its forks' choices. */
     public GameRecordingRequest seeded(long newSeed) {
         return new GameRecordingRequest(
-                game, writer, gameId, caps, newSeed, randomSeatPlayerId, forkSeats, decks,
+                game, writer, gameId, caps, newSeed, randomPlayerId, forkSeats, decks,
                 directedRules, tally);
     }
 
-    /** This request with the match's random seat, as a player id, or null for none. */
-    public GameRecordingRequest withRandomSeat(String playerId) {
+    /** This request with the match's random player, as a player id, or null for none. */
+    public GameRecordingRequest withRandomPlayer(String playerId) {
         return new GameRecordingRequest(
                 game, writer, gameId, caps, seed, playerId, forkSeats, decks, directedRules, tally);
     }
@@ -66,21 +66,21 @@ public record GameRecordingRequest(
     /** This request with {@code seats} attaching a fork's seats. */
     public GameRecordingRequest withForkSeats(ForkSeats seats) {
         return new GameRecordingRequest(
-                game, writer, gameId, caps, seed, randomSeatPlayerId, seats, decks,
+                game, writer, gameId, caps, seed, randomPlayerId, seats, decks,
                 directedRules, tally);
     }
 
     /** This request for a game whose decks are aimed at {@code aimedDecks}. */
     public GameRecordingRequest withDecks(DeckRules aimedDecks) {
         return new GameRecordingRequest(
-                game, writer, gameId, caps, seed, randomSeatPlayerId, forkSeats, aimedDecks,
+                game, writer, gameId, caps, seed, randomPlayerId, forkSeats, aimedDecks,
                 directedRules, tally);
     }
 
     /** This request with directed forks taken for {@code rules} and counted in {@code counts}. */
     GameRecordingRequest withDirected(DirectedRules rules, DirectedForkTally counts) {
         return new GameRecordingRequest(
-                game, writer, gameId, caps, seed, randomSeatPlayerId, forkSeats, decks,
+                game, writer, gameId, caps, seed, randomPlayerId, forkSeats, decks,
                 rules, counts);
     }
 
@@ -95,6 +95,6 @@ public record GameRecordingRequest(
      * held the game's outcome ({@link CollectorContext#wroteTheOutcome}).
      */
     CollectorContext newContext(AttributionMode mode) {
-        return new CollectorContext(writer, gameId, mode, randomSeatPlayerId, aimedAt());
+        return new CollectorContext(writer, gameId, mode, randomPlayerId, aimedAt());
     }
 }

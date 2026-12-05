@@ -357,8 +357,8 @@ def test_the_supply_counts_only_records_of_games_that_train_whatever_placement_d
     assert out.games.held_out == {held}
 
 
-def test_a_random_seat_game_trains_unless_it_names_a_held_out_card(tmp_path):
-    """FR-059: a random-seat game never enters the game-disjoint
+def test_a_random_player_game_trains_unless_it_names_a_held_out_card(tmp_path):
+    """FR-059: a random-player game never enters the game-disjoint
     stratum, so one in the pool trains outright; one naming a held-out card is
     a card-disjoint candidate like a Forge-AI game naming one."""
     games = [f"g{i}" for i in range(400)]
@@ -366,17 +366,17 @@ def test_a_random_seat_game_trains_unless_it_names_a_held_out_card(tmp_path):
     out = _survey_one(tmp_path, [
         a_record(
             RecordSpec(record_id="p", game_id=pooled[0], kind="rewrite", ability=_BOLT),
-            random_seat=True,
+            random_player=True,
         ),
         a_record(
             RecordSpec(record_id="h", game_id=pooled[1], kind="rewrite", ability=_BOLT),
             state=a_state_naming("Soul Echo"),
-            random_seat=True,
+            random_player=True,
         ),
     ], held_out=held_out_cards({"soul echo"}),
         sidecar_roots=converted_tree(tmp_path, *_BOLT), share=0.05)
 
-    assert out.games.random_seat == {pooled[0], pooled[1]}
+    assert out.games.random_player == {pooled[0], pooled[1]}
     assert sum(out.supply.keyed.values()) == 1
     assert {record.game for record in out.candidates} == {pooled[1]}
 
@@ -482,7 +482,7 @@ def test_every_record_is_tagged_and_counted_as_rule_counts_counts_it(gen3_survey
     assert counts.records == survey.totals.records == GEN3_FIXTURE_RECORDS
     assert counts.counts
     assert {source for (_rule, _polarity, source) in counts.counts} == {
-        "forge_ai", "random_seat", "aimed", "fork", "refused"}
+        "forge_ai", "random_player", "aimed", "fork", "refused"}
 
 
 def test_the_survey_s_rule_counts_are_rule_counts_own_forks_apart(gen3_survey, tmp_path):
@@ -514,14 +514,14 @@ def test_the_survey_s_rule_counts_are_rule_counts_own_forks_apart(gen3_survey, t
 
 def test_candidates_are_forge_ai_games_with_their_inventories(gen3_survey):
     """Inventories count budgeted rules' rule-test-eligible tags (research R3).
-    A random-seat game is a candidate only when it names a held-out card."""
+    A random-player game is a candidate only when it names a held-out card."""
     survey, config = gen3_survey
     totals = survey.totals
     candidate_games = {record.game for record in totals.candidates}
     games = totals.games
-    assert candidate_games == (games.games - games.random_seat) | (
-        games.games & games.random_seat & games.held_out)
-    assert totals.games.random_seat
+    assert candidate_games == (games.games - games.random_player) | (
+        games.games & games.random_player & games.held_out)
+    assert totals.games.random_player
     inventories = dict(totals.inventories)
     assert inventories and set(inventories) <= candidate_games
     assert {rule for inventory in inventories.values() for rule, _ in inventory} <= (
@@ -529,15 +529,15 @@ def test_candidates_are_forge_ai_games_with_their_inventories(gen3_survey):
 
 
 def test_training_records_kept_for_the_budgets_are_tagged(gen3_survey):
-    """Only random-seat games train outright here; each tagged record of one
+    """Only random-player games train outright here; each tagged record of one
     is kept with its tags and the source the rule counts give it: the random
-    seat, ``aimed`` for a directed fork such a game took, or ``fork`` for a
+    player, ``aimed`` for a directed fork such a game took, or ``fork`` for a
     probe's, an intervention's or a protection fork's record."""
     survey, _config = gen3_survey
     tagged = survey.totals.tagged
     assert tagged
     assert all(record.tags or record.protection for record in tagged)
-    assert {record.source for record in tagged} == {"random_seat", "aimed", "fork"}
+    assert {record.source for record in tagged} == {"random_player", "aimed", "fork"}
 
 
 def test_the_closed_lists_are_what_effects_grant_or_remove(gen3_survey):

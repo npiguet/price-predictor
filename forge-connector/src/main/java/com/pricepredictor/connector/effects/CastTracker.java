@@ -191,7 +191,7 @@ final class CastTracker {
      * where its modes or targets were chosen after the read: Forge moves a
      * spell's card to the stack, where the cast hook reads the board, before
      * it chains a charm's modes, and a play that defers its targets (the
-     * random seat's charm) chooses them after that too.
+     * random player's charm) chooses them after that too.
      */
     private Snapshot withTargetsChosen(PendingCast started, SpellAbility pushed) {
         return ChainTargets.now(pushed).all().equals(started.targets())

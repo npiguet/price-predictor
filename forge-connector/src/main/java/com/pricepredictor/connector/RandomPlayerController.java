@@ -31,7 +31,7 @@ import java.util.Random;
 import java.util.function.Supplier;
 
 /**
- * The random seat: a Forge AI that, with probability {@code P} at each of
+ * The random player: a Forge AI that, with probability {@code P} at each of
  * four decision points, draws uniformly from the legal options instead
  * (024 FR-022).
  *
@@ -40,7 +40,7 @@ import java.util.function.Supplier;
  * creature attacks into a board Forge would hold it back from. This seat
  * supplies those outcomes, and it supplies them <em>off-policy</em> rather
  * than as a different policy: on every draw that fails it is the ordinary
- * AI, so a match with one random seat is still mostly a Forge game, with a
+ * AI, so a match with one random player is still mostly a Forge game, with a
  * few decisions the engine's own legality is the only judge of.
  *
  * <p>The four overrides are {@link #chooseSpellAbilityToPlay},
@@ -71,9 +71,9 @@ import java.util.function.Supplier;
  * <p>In a directed fork whose variant forces a play of this seat (FR-010b),
  * the seat consults the play first ({@link ForcedPlaySeat}): at the
  * decisions the play is made in it answers as the play says, attached or
- * not, and everywhere else it is the random seat it would be.
+ * not, and everywhere else it is the random player it would be.
  */
-public final class RandomSeatController extends MandatoryChoiceAi implements ForcedPlaySeat {
+public final class RandomPlayerController extends MandatoryChoiceAi implements ForcedPlaySeat {
 
     private final double probability;
     /**
@@ -108,7 +108,7 @@ public final class RandomSeatController extends MandatoryChoiceAi implements For
      * @param liveRandom the seat's draws for the live game, asked for once,
      *                   when {@link GamePlayer} attaches it
      */
-    public RandomSeatController(
+    public RandomPlayerController(
             Game game, Player player, LobbyPlayer lobbyPlayer,
             double probability, Supplier<Random> liveRandom) {
         super(game, player, lobbyPlayer);
@@ -355,7 +355,7 @@ public final class RandomSeatController extends MandatoryChoiceAi implements For
             } catch (RuntimeException e) {
                 // The AI reaches the same states on the same cards; a throw
                 // here is a card the engine cannot play, not a draw to repeat.
-                System.err.println("Random seat: " + sa.getHostCard() + " could not be played ("
+                System.err.println("Random player: " + sa.getHostCard() + " could not be played ("
                         + e + "); abandoning it");
                 return false;
             }

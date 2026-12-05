@@ -38,7 +38,7 @@ DESIGN_STAGES = [
         ("every arm deleted the withheld\nkeyword instead of expanding it", False, True),
     ]),
     ("collect", "Forge AI + connector", [
-        ("a random seat in one match\nin four, at half its decisions", True, False),
+        ("a random player in one match\nin four, at half its decisions", True, False),
         ("each charm mode recorded\nas its own ability", True, False),
         ("real decisions only, no what-if\nqueries; board in the dedup key", True, False),
         ("game-disjoint stratum drawn toward\nrare-keyword combats", True, False),

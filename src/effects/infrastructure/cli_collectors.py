@@ -18,7 +18,7 @@ from effects.application.collector_common import (
     CollectionFlags,
     collection_target,
 )
-from effects.domain.collection_caps import DEFAULT_RANDOM_SEAT_PROBABILITY, CollectionCaps
+from effects.domain.collection_caps import DEFAULT_RANDOM_PLAYER_PROBABILITY, CollectionCaps
 from effects.domain.shard_generation import UnacceptedGenerationError
 from effects.infrastructure.cli_common import (
     _LAYOUT_REFUSED,
@@ -38,7 +38,7 @@ from sealed.infrastructure.effect_collection_flags import (
     add_directed_fork_flags,
     announce_probe_state,
     candidate_rate_error,
-    random_seat_error,
+    random_player_error,
     rule_list,
 )
 
@@ -144,13 +144,13 @@ def collection_caps(args: argparse.Namespace) -> CollectionCaps:
     ``collect-coverage`` the list is a label and no fork is taken.
     """
     rules = tuple(getattr(args, "directed_fork_rules", ()))
-    # An unset --random-seat-probability is None so a share above 0 without
+    # An unset --random-player-probability is None so a share above 0 without
     # one can be refused; with the share at 0 the worker never reads it.
-    probability = args.random_seat_probability
+    probability = args.random_player_probability
     return config_from_args(
         CollectionCaps, args,
-        random_seat_probability=(
-            DEFAULT_RANDOM_SEAT_PROBABILITY if probability is None else probability
+        random_player_probability=(
+            DEFAULT_RANDOM_PLAYER_PROBABILITY if probability is None else probability
         ),
         aimed_at=rules,
         directed_fork_rules=rules if getattr(args, "takes_directed_forks", False) else (),
@@ -269,7 +269,7 @@ def continues_error(config: Any) -> str | None:
 def _flag_error(args: argparse.Namespace) -> str | None:
     """The first refusal the collector's flags earn before any config is built."""
     return (
-        random_seat_error(args) or candidate_rate_error(args)
+        random_player_error(args) or candidate_rate_error(args)
         or holdout_source_error(args) or steered_round_error(args)
     )
 

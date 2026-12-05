@@ -33,9 +33,9 @@ class WorkerFailure(StrEnum):
     #: A deck naming a card Forge's database does not hold (decks-only
     #: rounds refuse the whole deck): the match is lost.
     UNRESOLVED_DECK = "unresolved_deck"
-    #: An exception out of a match with a random seat (``[random-seat
+    #: An exception out of a match with a random player (``[random-player
     #: match]``): the match is lost, and it would have written no outcome row.
-    RANDOM_SEAT_MATCH_ERROR = "random_seat_match_error"
+    RANDOM_PLAYER_MATCH_ERROR = "random_player_match_error"
     #: Any other exception out of one match: the match is lost.
     MATCH_ERROR = "match_error"
     #: A worker stopped after too many failed matches in a row.
@@ -112,8 +112,8 @@ FAILURE_PATTERNS: tuple[FailurePattern, ...] = (
     _pattern(WorkerFailure.UNRESOLVED_DECK,
              r"Error generating match: .*deck cannot be materialized",
              "deck cannot be materialized: "),
-    _pattern(WorkerFailure.RANDOM_SEAT_MATCH_ERROR,
-             r"Error generating match: \[random-seat match\] ", "[random-seat match] "),
+    _pattern(WorkerFailure.RANDOM_PLAYER_MATCH_ERROR,
+             r"Error generating match: \[random-player match\] ", "[random-player match] "),
     _pattern(WorkerFailure.MATCH_ERROR, r"Error generating match: ", "Error generating match"),
     _pattern(WorkerFailure.WORKER_GAVE_UP, r"Worker giving up after ", "Worker giving up after "),
     _pattern(WorkerFailure.HOOK_FAILURE, r"effect-record hook \S+: its listener threw",

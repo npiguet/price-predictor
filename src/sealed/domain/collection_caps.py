@@ -26,10 +26,10 @@ DEFAULT_PROBE_KEYWORDS = (
     "first_strike,double_strike,deathtouch,lifelink,trample,indestructible,"
     "wither,infect"
 )
-DEFAULT_RANDOM_SEAT_SHARE = 0.0
+DEFAULT_RANDOM_PLAYER_SHARE = 0.0
 #: Only ever travels beside a share of 0: a share above zero without an
 #: explicit ``P`` is refused (FR-026).
-DEFAULT_RANDOM_SEAT_PROBABILITY = 0.0
+DEFAULT_RANDOM_PLAYER_PROBABILITY = 0.0
 #: Directed forks (FR-012): at most two a game, and a quarter of the
 #: boundaries where an enabled rule's precondition holds.
 DEFAULT_DIRECTED_FORKS_PER_GAME = 2
@@ -62,10 +62,10 @@ class CollectionCaps:
     probes_per_game: int = DEFAULT_PROBES_PER_GAME
     #: Comma-separated keywords to probe; empty takes no probe fork at all.
     probe_keywords: str = DEFAULT_PROBE_KEYWORDS
-    #: Share of matches with one random seat (FR-021).
-    random_seat_share: float = DEFAULT_RANDOM_SEAT_SHARE
-    #: ``P``: the chance the random seat draws uniformly from the legal options.
-    random_seat_probability: float = DEFAULT_RANDOM_SEAT_PROBABILITY
+    #: Share of matches with one random player (FR-021).
+    random_player_share: float = DEFAULT_RANDOM_PLAYER_SHARE
+    #: ``P``: the chance the random player draws uniformly from the legal options.
+    random_player_probability: float = DEFAULT_RANDOM_PLAYER_PROBABILITY
     #: The rules a ``collect-coverage`` or ``collect-variants`` run aims at,
     #: stamped on every record as ``aimed_at`` (FR-009a); empty for a run aimed
     #: at no rule in particular, None for a run whose records carry no

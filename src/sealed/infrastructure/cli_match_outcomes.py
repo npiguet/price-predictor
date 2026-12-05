@@ -14,7 +14,7 @@ from sealed.domain.collection_caps import (
     DEFAULT_DIRECTED_FORK_PROBABILITY,
     DEFAULT_PROBE_KEYWORDS,
     DEFAULT_PROBES_PER_GAME,
-    DEFAULT_RANDOM_SEAT_SHARE,
+    DEFAULT_RANDOM_PLAYER_SHARE,
     CollectionCaps,
 )
 from sealed.infrastructure.collection_conversion import (
@@ -32,7 +32,7 @@ from sealed.infrastructure.effect_collection_flags import (
     add_directed_fork_flags,
     announce_probe_state,
     candidate_rate_error,
-    random_seat_error,
+    random_player_error,
     worker_cap_properties,
 )
 from sealed.infrastructure.match_worker_connector import DEFAULT_SIDE_B_DECKS_WEIGHT, WorkerDecks
@@ -242,19 +242,19 @@ def allow_degraded_error(args: argparse.Namespace) -> str | None:
     return None
 
 
-def check_random_seat_flags(args: argparse.Namespace) -> str | None:
-    """Why the random-seat flags cannot run, or None when they can (FR-026).
+def check_random_player_flags(args: argparse.Namespace) -> str | None:
+    """Why the random-player flags cannot run, or None when they can (FR-026).
 
-    Beyond the collectors' shared rules: a random-seat match writes effect
+    Beyond the collectors' shared rules: a random-player match writes effect
     records only, so one with nowhere to write them plays for nothing.
     """
-    error = random_seat_error(args)
+    error = random_player_error(args)
     if error is not None:
         return error
-    share = getattr(args, "random_seat_share", DEFAULT_RANDOM_SEAT_SHARE)
+    share = getattr(args, "random_player_share", DEFAULT_RANDOM_PLAYER_SHARE)
     if share > 0 and not getattr(args, "effect_records", None):
         return (
-            "--random-seat-share above 0 needs --effect-records: a random-seat"
+            "--random-player-share above 0 needs --effect-records: a random-player"
             " match writes effect records only"
         )
     return None
@@ -279,9 +279,9 @@ def _directed_startup_error(args: argparse.Namespace) -> str | None:
 
 
 def _effect_flags_usage_error(args: argparse.Namespace) -> str | None:
-    """The first exit-2 refusal of the random-seat, worker-stop,
+    """The first exit-2 refusal of the random-player, worker-stop,
     ``--allow-degraded`` and sampling-rate flags, in that order, or None."""
-    for check in (outcomes_dir_error, cards_folder_error, check_random_seat_flags,
+    for check in (outcomes_dir_error, cards_folder_error, check_random_player_flags,
                   worker_stop_error, allow_degraded_error, candidate_rate_error):
         error = check(args)
         if error is not None:

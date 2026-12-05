@@ -262,7 +262,7 @@ def test_python_and_java_spell_the_turn_action_subkinds_alike():
 
 
 class TestGen2Flags:
-    """``random_seat`` on every kind; ``what_if`` on legality records only (FR-031)."""
+    """``random_player`` on every kind; ``what_if`` on legality records only (FR-031)."""
 
     @pytest.mark.parametrize("subkind", ["attackers", "blockers"])
     def test_a_legality_record_may_carry_what_if(self, make_record, subkind):

@@ -208,7 +208,7 @@ def test_equipment_that_changes_nothing_on_attaching_is_not_counted(rows, tmp_pa
 
 def _counter_half(rows: list[dict], script: str, kind: str, *events: str) -> dict:
     record = copy.deepcopy(_mana_record(rows))
-    record.update(random_seat=True, ability=[_key(script, kind)])
+    record.update(random_player=True, ability=[_key(script, kind)])
     record["payload"]["events"] = [_event(rows, e) for e in events]
     return record
 
@@ -222,14 +222,14 @@ def test_a_creature_whose_other_line_is_a_counterspell_is_not_selected(rows, tmp
         ("ability", _NOT_A_COUNTER), ("spell", _COUNTERSPELL)])
     half = _counter_half(rows, script, "ability")
     assert not _tally(CounterHalves(Sidecars(tmp_path)), half)[
-        "counter-halves-random-seat-not-countered[spell-target]"][1]
+        "counter-halves-random-player-not-countered[spell-target]"][1]
 
 
 def test_an_acting_counterspell_line_that_countered_nothing_is_flagged(rows, tmp_path):
     script = _write_card(tmp_path, "cancel", [("spell", _COUNTERSPELL)])
     half = _counter_half(rows, script, "spell")
     assert _tally(CounterHalves(Sidecars(tmp_path)), half)[
-        "counter-halves-random-seat-not-countered[spell-target]"] == (1, 1)
+        "counter-halves-random-player-not-countered[spell-target]"] == (1, 1)
 
 
 def test_a_counter_unless_its_controller_pays_is_not_flagged_for_the_payment(rows, tmp_path):
@@ -237,4 +237,4 @@ def test_a_counter_unless_its_controller_pays_is_not_flagged_for_the_payment(row
         "spell", "SP$ Counter | TargetType$ Spell | UnlessCost$ 1")])
     half = _counter_half(rows, script, "spell")
     assert _tally(CounterHalves(Sidecars(tmp_path)), half)[
-        "counter-halves-random-seat-not-countered[spell-target]"] == (0, 0)
+        "counter-halves-random-player-not-countered[spell-target]"] == (0, 0)

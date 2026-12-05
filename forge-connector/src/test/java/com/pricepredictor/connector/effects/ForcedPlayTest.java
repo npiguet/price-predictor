@@ -1,7 +1,7 @@
 package com.pricepredictor.connector.effects;
 
 import com.pricepredictor.connector.ForgeExtension;
-import com.pricepredictor.connector.RandomSeatController;
+import com.pricepredictor.connector.RandomPlayerController;
 import com.pricepredictor.connector.effects.directed.Application;
 import com.pricepredictor.connector.effects.directed.Binding;
 import com.pricepredictor.connector.effects.directed.BoardPrecondition;
@@ -516,23 +516,23 @@ class ForcedPlayTest {
         assertTrue(game.getStack().isEmpty());
     }
 
-    // ── the random seat ─────────────────────────────────────────────────
+    // ── the random player ─────────────────────────────────────────────────
 
     /**
-     * A random seat that draws every decision consults the forced play first:
+     * A random player that draws every decision consults the forced play first:
      * at its priority it plays the forced line, cost paid by the AI's own
      * choice (the Bears, its one creature, which the line does not target),
-     * and is a random seat again once the play is made.
+     * and is a random player again once the play is made.
      */
     @Test
-    void aRandomSeatPlaysTheForcedLineFirst() {
+    void aRandomPlayerPlaysTheForcedLineFirst() {
         Game game = bare(PhaseType.MAIN1);
         Player you = you(game);
         Card bombardment = permanent(game, you, "Goblin Bombardment");
         Card bears = permanent(game, you, "Grizzly Bears");
         permanent(game, you, "Mountain");
         TestBoard.inHand(game, you, "Lightning Bolt");
-        RandomSeatController seat = new RandomSeatController(game, you, you.getLobbyPlayer(), 1.0, Random::new);
+        RandomPlayerController seat = new RandomPlayerController(game, you, you.getLobbyPlayer(), 1.0, Random::new);
         you.dangerouslySetController(seat);
         seat.attach(game, null, null, new Random(3L));
         Binding binding = Binding.empty().with("player", you).with("outlet", bombardment)
@@ -543,7 +543,7 @@ class ForcedPlayTest {
                                 .targeting(R_OPPONENT)),
                 binding, game);
         run.attach(new Random(5L));
-        assertSame(seat, you.getController(), "a random seat takes the play itself");
+        assertSame(seat, you.getController(), "a random player takes the play itself");
 
         List<SpellAbility> chosen = seat.chooseSpellAbilityToPlay();
         assertNotNull(chosen);

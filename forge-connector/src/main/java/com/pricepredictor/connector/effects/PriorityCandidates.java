@@ -34,7 +34,7 @@ import java.util.Optional;
  * evaluated, so a candidate the sampler drops costs no rules check, then by
  * its {@link DecisionSample} bucket once evaluated.
  *
- * <p>The random seat reads the same stop (FR-033 with FR-040's filter): when
+ * <p>The random player reads the same stop (FR-033 with FR-040's filter): when
  * the stop is for the seat's own priority, the seat draws from the candidates
  * the records were written of, by the verdicts they carry, so its plays and
  * its records cannot disagree on {@code can_play}. A seat asking at any
@@ -114,7 +114,7 @@ public final class PriorityCandidates {
      * the rules queries it makes are not the game's, so the state triggers
      * Forge's static check evaluates and queues inside them reach no channel
      * and leave nothing on the way to the stack. A candidate read later, when
-     * the random seat draws, is the seat's own query, as the AI's are.
+     * the random player draws, is the seat's own query, as the AI's are.
      */
     void settle(Player priorityPlayer) {
         // Cleared first: a stop whose enumeration throws leaves none, never the stop before.

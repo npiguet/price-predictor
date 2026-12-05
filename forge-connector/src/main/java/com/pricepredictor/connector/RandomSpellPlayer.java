@@ -37,7 +37,7 @@ import java.util.function.Consumer;
  * Casts or activates a play with a cost decision the caller supplies.
  *
  * <p><b>Why this is a copy of {@code ComputerUtil.handlePlayingSpellAbility}
- * rather than a call to it.</b> The random seat (024 FR-022c) draws its
+ * rather than a call to it.</b> The random player (024 FR-022c) draws its
  * additional-cost choices — what to sacrifice, discard, exile or tap —
  * uniformly from the legal objects, and the engine's method hard-codes
  * {@code new AiCostDecision(ai, sa, false)} at the one line that decides
@@ -70,7 +70,7 @@ public final class RandomSpellPlayer {
      *
      * @param chooseTargets the deferred targeting action, or null; the AI
      *                      passes one only for a {@code TargetingPlayer}
-     *                      clause, which the random seat never draws for
+     *                      clause, which the random player never draws for
      */
     public static boolean play(
             final Player ai, SpellAbility sa, CostDecisionMakerBase decision,
@@ -184,7 +184,7 @@ public final class RandomSpellPlayer {
      * @param hz the zone the card was in before the play, or null for a copied spell
      */
     private static void skipFailedPlay(Game game, SpellAbility sa, Card host, Zone hz) {
-        System.out.println("[" + sa.getActivatingPlayer() + "] random seat failed to play "
+        System.out.println("[" + sa.getActivatingPlayer() + "] random player failed to play "
                 + sa.getHostCard() + " [" + sa.getHostCard().getZone() + "]");
         sa.setSkip(true);
         if (!leftOnStack(host, hz)) {

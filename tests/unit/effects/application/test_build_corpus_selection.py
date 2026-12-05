@@ -36,17 +36,17 @@ def shared_build(tmp_path_factory, shared_corpus) -> CorpusStore:
     return shared_corpus.build(output, rules=_BUDGET_FREE_RULES)
 
 
-def test_random_seat_changes_no_selection(tmp_path, shared_corpus, shared_build):
+def test_random_player_changes_no_selection(tmp_path, shared_corpus, shared_build):
     """FR-050: the off-policy flag is reported, never selected on.
 
-    Flipped on the training games only: a random seat keeps a game out of
+    Flipped on the training games only: a random player keeps a game out of
     both validation strata (FR-059), which is placement, not selection.
     """
     manifest = shared_build.load()
     validation = {*manifest.card_disjoint_games, *manifest.game_disjoint_games}
     flipped_root = tmp_path / "flipped"
     for shard in iter_shards(shared_corpus.records):
-        records = [r if r.game_id in validation else replace(r, random_seat=True)
+        records = [r if r.game_id in validation else replace(r, random_player=True)
                    for r in read_shard(shard)]
         write_shard(flipped_root / shard.relative_to(shared_corpus.records), records)
     flipped = shared_corpus.build(

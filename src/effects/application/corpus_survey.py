@@ -13,11 +13,11 @@ no game outlives) and then split by what placement could still do with their
 game:
 
 - a game naming no held-out card whose game-disjoint draw keeps it out of the
-  candidate pool, or that has a random seat, trains whatever placement
+  candidate pool, or that has a random player, trains whatever placement
   decides: its records fold into the :class:`TrainingSupply` here, and each
   tagged one is kept as a :class:`SurveyedRecord` for the rule budgets;
 - a candidate game, a Forge-AI game of the pool or any game naming a held-out
-  card (random-seat games included: the card-disjoint stratum admits them,
+  card (random-player games included: the card-disjoint stratum admits them,
   FR-059), keeps every kept record as a :class:`SurveyedRecord` and its rule
   inventory, and folds into the supply only once placement trains it.
 
@@ -294,8 +294,8 @@ class GameTally:
     games: set[str] = field(default_factory=set)
     #: Refused records included: the game played the card either way.
     held_out: set[str] = field(default_factory=set)
-    #: Games any of whose records carries ``random_seat``.
-    random_seat: set[str] = field(default_factory=set)
+    #: Games any of whose records carries ``random_player``.
+    random_player: set[str] = field(default_factory=set)
     #: Games holding a qualifying combat for a ``--game-disjoint-keywords`` keyword.
     keyword_combat: set[str] = field(default_factory=set)
     #: Held-out text -> games holding a resolution record acting through it,
@@ -605,12 +605,12 @@ class _ShardSurveyor:
         return KeyResolution.RUNTIME_ONLY in found and KeyResolution.LINE not in found
 
     def _note_game_properties(self, record: EffectRecord) -> None:
-        """The keyword threshold, the random seat and the held-out test:
+        """The keyword threshold, the random player and the held-out test:
         properties of the game (FR-046), so read before the quality check
         refuses the record."""
         game, games = record.game_id, self.out.games
-        if record.random_seat:
-            games.random_seat.add(game)
+        if record.random_player:
+            games.random_player.add(game)
         if self._qualifies_for_keyword_combat(record):
             games.keyword_combat.add(game)
         if record_names_held_out_card(
@@ -723,7 +723,7 @@ class _ShardSurveyor:
             self.out.carried[rule, output] += 1
 
     def finish(self) -> ShardSurvey:
-        seat_games = self.out.games.random_seat
+        seat_games = self.out.games.random_player
         self._count_sources(seat_games)
         # The records the tags were read on: a cut game's are not.
         self.out.rule_counts.records = self.out.records - self.out.cut.records
@@ -764,20 +764,20 @@ class _ShardSurveyor:
         counts = self.out.rule_counts.counts
         for game, fork, aimed, tags, held in self.counted:
             source = REFUSED_SOURCE if not held else str(RuleSource.of(
-                fork=fork, aimed=aimed, random_seat_game=game in seat_games))
+                fork=fork, aimed=aimed, random_player_game=game in seat_games))
             for tag in tags:
                 counts[tag.rule, str(tag.polarity), source] += 1
 
     def _candidate_games(self) -> frozenset[str]:
         """Games placement may put in a validation stratum: every one naming a
-        held-out card, random-seat games included (FR-059), and every other
+        held-out card, random-player games included (FR-059), and every other
         Forge-AI game of the candidate pool; the game-disjoint stratum keeps
         Forge-AI games only."""
         games, placement = self.out.games, self.config.placement
         return frozenset(
             game for game in games.games
             if game in games.held_out or (
-                game not in games.random_seat
+                game not in games.random_player
                 and placement.in_pool(game, keyword_combat=game in games.keyword_combat)
             )
         )
@@ -791,7 +791,7 @@ class _ShardSurveyor:
             cell=pending.cell, keys=pending.keys,
             tags=tuple((tag.rule, tag.polarity) for tag in pending.tags),
             source=RuleSource.of(fork=pending.fork, aimed=pending.aimed,
-                                 random_seat_game=pending.game in seat_games),
+                                 random_player_game=pending.game in seat_games),
             held_out_text=pending.acts_through_held_out_text,
             protection=pending.protection, protection_hash=pending.protection_hash,
         )

@@ -16,17 +16,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-/** The random seat never draws a play that would pay it down to 0 life. */
+/** The random player never draws a play that would pay it down to 0 life. */
 @ExtendWith(ForgeExtension.class)
-class RandomSeatLifeCostTest {
+class RandomPlayerLifeCostTest {
 
-    private static RandomSeatController seatWithNecropotence(int life) {
+    private static RandomPlayerController seatWithNecropotence(int life) {
         Game game = TestBoard.twoPlayerGame(PhaseType.MAIN1,
-                new RandomSeatLobbyPlayer("a", 1.0, new Random(1L)), new LobbyPlayerAi("b", null));
+                new RandomPlayerLobbyPlayer("a", 1.0, new Random(1L)), new LobbyPlayerAi("b", null));
         Player a = game.getPlayers().get(0);
         a.setLife(life, null);
         TestBoard.inPlay(game, a, "Necropotence");
-        RandomSeatController seat = GamePlayer.randomSeatOf(game).orElseThrow();
+        RandomPlayerController seat = GamePlayer.randomPlayerOf(game).orElseThrow();
         seat.attach(game, null, null);
         return seat;
     }

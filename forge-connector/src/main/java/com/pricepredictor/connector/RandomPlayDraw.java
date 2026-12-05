@@ -7,13 +7,13 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * One random play decision of the {@link RandomSeatController}, from the
+ * One random play decision of the {@link RandomPlayerController}, from the
  * draw at a priority to the play that completes or the pass owed when none
  * does (024 FR-022c).
  *
  * <p>The decision spans two engine calls, which is why it is state rather
- * than a local: {@link RandomSeatController#chooseSpellAbilityToPlay} draws a
- * candidate and {@link RandomSeatController#playChosenSpellAbility} plays it,
+ * than a local: {@link RandomPlayerController#chooseSpellAbilityToPlay} draws a
+ * candidate and {@link RandomPlayerController#playChosenSpellAbility} plays it,
  * redrawing over the rest when it cannot be completed. When every candidate
  * is abandoned the play returns false, the engine asks for a play again at
  * the same priority, and the answer then is a pass, not another draw.

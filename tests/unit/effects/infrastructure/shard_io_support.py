@@ -6,24 +6,17 @@ import gzip
 import json
 from pathlib import Path
 
-from tests.unit.effects.builders import gen3_fixture_records
+from tests.unit.effects.builders import as_older_generation, gen3_fixture_records
 
-#: What each older generation's records lack of a gen-3 one's: gen-2 wrote
-#: no ``generation``, gen-1 no ``random_seat`` either.
-_EARLIER = {
-    "gen-1": ("generation", "random_seat"),
-    "gen-2": ("generation",),
-}
+#: The older generations a shard-IO test writes a shard of.
+_EARLIER = ("gen-1", "gen-2")
 
 
 def _older_shard(path: Path, generation: str) -> Path:
-    """The gen-3 fixture's records as ``generation`` wrote them: the real
-    records less the members it lacked."""
+    """The gen-3 fixture's records as ``generation`` wrote them."""
     with gzip.open(path, "wt", encoding="utf-8") as out:
         for data in gen3_fixture_records():
-            for member in _EARLIER[generation]:
-                del data[member]
-            out.write(json.dumps(data) + "\n")
+            out.write(json.dumps(as_older_generation(data, generation)) + "\n")
     return path
 
 

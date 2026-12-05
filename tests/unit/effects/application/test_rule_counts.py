@@ -93,16 +93,16 @@ def test_the_fixture_s_deaths_are_counted_per_side(tmp_path, gen3_dir):
     assert document["records"] == 396
     assert document["generation"] == "gen-3"
     assert document["rules"]["704.5f"] == {
-        "fires": {"forge_ai": 3, "random_seat": 2}, "does_not_fire": {"forge_ai": 1}}
-    assert document["rules"]["704.5g"] == {"fires": {"forge_ai": 5, "random_seat": 2}}
+        "fires": {"forge_ai": 3, "random_player": 2}, "does_not_fire": {"forge_ai": 1}}
+    assert document["rules"]["704.5g"] == {"fires": {"forge_ai": 5, "random_player": 2}}
     # Deathtouch's near misses are the damage-step probes that strip it, but
     # for the one whose combat ends the game (.426), which keyword_combat
     # does not tag (sba_board.game_ends).
     assert document["rules"]["702.2b"] == {"does_not_fire": {"fork": 1}}
     # Five of the decisions are protection forks' re-recordings of a live one.
     assert document["rules"]["601.2"] == {
-        "fires": {"aimed": 1, "forge_ai": 9, "fork": 3, "random_seat": 7},
-        "does_not_fire": {"aimed": 3, "forge_ai": 6, "fork": 2, "random_seat": 14}}
+        "fires": {"aimed": 1, "forge_ai": 9, "fork": 3, "random_player": 7},
+        "does_not_fire": {"aimed": 3, "forge_ai": 6, "fork": 2, "random_player": 14}}
 
 
 def test_the_fixture_holds_every_source(tmp_path, gen3_dir):
@@ -117,24 +117,24 @@ _DEATH_AND_NON_DEATH_GAME = "3550376f-3c30-4231-90cd-cc0f1b308e87.4-mwqw395jccfe
 def test_a_game_s_source_follows_any_of_its_records(tmp_path, gen3_dir):
     """One of the fixture's five 704.5f deaths and its one non-death are in
     one game the Forge AI played on both seats. Marking one other record of
-    that game random-seat moves its two tags, and no other, to
-    ``random_seat``.
+    that game random-player moves its two tags, and no other, to
+    ``random_player``.
     """
     original, _ = count(_config(tmp_path / "a", gen3_dir))
     assert original.to_json()["rules"]["704.5f"] == {
-        "fires": {str(RuleSource.FORGE_AI): 3, str(RuleSource.RANDOM_SEAT): 2},
+        "fires": {str(RuleSource.FORGE_AI): 3, str(RuleSource.RANDOM_PLAYER): 2},
         "does_not_fire": {str(RuleSource.FORGE_AI): 1}}
     path = gen3_dir / GEN3.name
     records = [json.loads(line) for line in gzip.open(path, "rt", encoding="utf-8")]
     game = [r for r in records if r["game_id"] == _DEATH_AND_NON_DEATH_GAME]
-    assert not any(r["random_seat"] for r in game)
-    next(r for r in game if r["kind"] != "resolution")["random_seat"] = True
+    assert not any(r["random_player"] for r in game)
+    next(r for r in game if r["kind"] != "resolution")["random_player"] = True
     with gzip.open(path, "wt", encoding="utf-8") as out:
         out.write("".join(json.dumps(r) + "\n" for r in records))
     counts, _ = count(_config(tmp_path / "b", gen3_dir))
     rule = counts.to_json()["rules"]["704.5f"]
-    assert rule["fires"] == {str(RuleSource.FORGE_AI): 2, str(RuleSource.RANDOM_SEAT): 3}
-    assert rule["does_not_fire"] == {str(RuleSource.RANDOM_SEAT): 1}
+    assert rule["fires"] == {str(RuleSource.FORGE_AI): 2, str(RuleSource.RANDOM_PLAYER): 3}
+    assert rule["does_not_fire"] == {str(RuleSource.RANDOM_PLAYER): 1}
 
 
 def test_every_declared_rule_is_countable_on_gen3_records(tmp_path, gen3_dir):
@@ -220,7 +220,7 @@ def test_a_record_carrying_aimed_at_counts_as_aimed_even_when_empty(
     from effects.infrastructure.shard_io import read_shard, write_shard
 
     every = list(read_shard(gen3_dir / GEN3.name))
-    seat_games = {record.game_id for record in every if record.random_seat}
+    seat_games = {record.game_id for record in every if record.random_player}
     records = [replace(record, aimed_at=aimed_at) for record in every
                if record.game_id not in seat_games and not record.fork]
     shard = tmp_path / "aimed" / GEN3.name
@@ -239,16 +239,16 @@ def test_one_and_several_workers_count_alike(tmp_path, gen3_dir):
 
 
 def test_a_gen2_set_is_refused_naming_its_generation(tmp_path):
-    """A shard whose records carry no ``generation`` member and a
-    ``random_seat`` one is gen-2: ``count`` refuses it, naming the generation,
+    """A shard whose records carry no ``generation`` member and gen-2's
+    random-player flag is gen-2: ``count`` refuses it, naming the generation,
     the shard and the line."""
     from effects.domain.shard_generation import UnacceptedGenerationError
+    from tests.unit.effects.builders import as_older_generation
 
     records = tmp_path / "records"
     records.mkdir()
     with gzip.open(GEN3, "rt", encoding="utf-8") as source:
-        data = json.loads(next(source))
-    del data["generation"]
+        data = as_older_generation(json.loads(next(source)), "gen-2")
     (records / "gen2.jsonl").write_text(json.dumps(data) + "\n", encoding="utf-8")
     with pytest.raises(UnacceptedGenerationError,
                        match=r"gen2\.jsonl, line 1: the record is gen-2 "):
@@ -257,7 +257,7 @@ def test_a_gen2_set_is_refused_naming_its_generation(tmp_path):
 
 def test_the_report_groups_rules_by_unit():
     document = {"rules": {"702.2b": {"fires": {"forge_ai": 2}},
-                          "704.5f": {"fires": {"random_seat": 1, "forge_ai": 3}}},
+                          "704.5f": {"fires": {"random_player": 1, "forge_ai": 3}}},
                 "none": {"613.1": "r"}, "not_countable": ["601.2"], "review": []}
     lines = report_lines(document)
     assert lines.index("-- 702.2") < lines.index("-- 704")

@@ -72,7 +72,7 @@ from price_predictor.infrastructure.cli_run_manifest import (
     dispatch,
     tag_subcommands,
 )
-from sealed.infrastructure.effect_collection_flags import candidate_rate_error, random_seat_error
+from sealed.infrastructure.effect_collection_flags import candidate_rate_error, random_player_error
 
 #: Reached through this module by other code (``cli.exits_with``,
 #: ``cli.config_from_args``, ``cli.validation_ports``, each ``run_*``).
@@ -88,7 +88,7 @@ __all__ = [
     "exits_with",
     "holdout_rule",
     "main",
-    "random_seat_error",
+    "random_player_error",
     "run_build_corpus",
     "run_build_vocab",
     "run_collect_coverage",

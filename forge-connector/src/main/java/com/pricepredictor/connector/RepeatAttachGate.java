@@ -9,7 +9,7 @@ import forge.game.spellability.SpellAbility;
 import java.util.List;
 
 /**
- * The random seat does not offer an attach line whose only legal target is
+ * The random player does not offer an attach line whose only legal target is
  * what its host is already attached to.
  *
  * <p>Attaching to what it is attached to does nothing (701.3b), and the seat

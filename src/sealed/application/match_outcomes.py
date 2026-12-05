@@ -139,7 +139,7 @@ class MatchOutcomeSupervisor:
             if self._worker_logs is not None else None
         )
         #: Under the run directory's logs/: one line per match any worker
-        #: completed, a random-seat match (which writes no outcome row) included.
+        #: completed, a random-player match (which writes no outcome row) included.
         self._progress_path = (
             Path(effect_records_dir) / LOGS_DIR / f"{self._run_id}.progress.txt"
             if effect_records_dir is not None else None
@@ -192,11 +192,11 @@ class MatchOutcomeSupervisor:
         """Whether a run collecting effect records played matches and wrote
         no record: every match failing to record, which the shards alone
         cannot tell from a short run. A match played is one with an outcome
-        row, one the progress file counts (a random-seat match writes no row)
-        or a random-seat match that threw, so a run of random-seat matches
+        row, one the progress file counts (a random-player match writes no row)
+        or a random-player match that threw, so a run of random-player matches
         alone is judged too."""
         played = max(self._matches, self._matches_played) + self.worker_failures.counts[
-            WorkerFailure.RANDOM_SEAT_MATCH_ERROR.value
+            WorkerFailure.RANDOM_PLAYER_MATCH_ERROR.value
         ]
         return self._effect_records_dir is not None and played > 0 and not self._wrote_records
 
@@ -254,7 +254,7 @@ class MatchOutcomeSupervisor:
 
     def _played_a_match(self) -> bool:
         """Whether a worker of this run completed a match: its progress file
-        holds a line (a random-seat match writes no outcome row)."""
+        holds a line (a random-player match writes no outcome row)."""
         try:
             with open(self._progress_path, "rb") as progress:
                 return bool(progress.readline())

@@ -98,7 +98,7 @@ public final class BusBracketCollector extends BusEventReader {
 
     /** The resolution waiting for its consequences, if one is. */
     private final HeldResolutionWindow heldResolution;
-    /** The free activations that changed nothing this turn, for the random seat. */
+    /** The free activations that changed nothing this turn, for the random player. */
     private final FruitlessActivations fruitless;
 
     /** What an event published now is a consequence of, and the record it joins. */
@@ -417,7 +417,7 @@ public final class BusBracketCollector extends BusEventReader {
         castTracker.writeCostHalf(cast, started);
         if (ability.isActivatedAbility() && cast.costs.paidNothingKept()) {
             // Until it resolves, nobody knows whether it changes anything, and
-            // the random seat, which keeps priority, would stack another.
+            // the random player, which keeps priority, would stack another.
             fruitless.pending(ability, cast.keys.key());
         }
     }
@@ -474,7 +474,7 @@ public final class BusBracketCollector extends BusEventReader {
         }
         // Held rather than written: the deaths this resolution causes have
         // not happened yet. An activation that paid nothing the game keeps is
-        // one the random seat could repeat at will (research C9). A
+        // one the random player could repeat at will (research C9). A
         // resolution that ended the game ("you lose the game") is held too:
         // its card's move off the stack is still to come, and the game's end
         // writes the half (finishGame).

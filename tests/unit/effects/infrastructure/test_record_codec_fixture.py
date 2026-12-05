@@ -122,9 +122,9 @@ class TestTheGen3Fixture:
                 _spelling_free(raw)), (
                 raw["record_id"])
 
-    def test_it_holds_a_random_seat_game_and_a_forge_ai_game(self):
+    def test_it_holds_a_random_player_game_and_a_forge_ai_game(self):
         records = self._records()
-        seat_games = {r.game_id for r in records if r.random_seat}
+        seat_games = {r.game_id for r in records if r.random_player}
         assert seat_games
         assert {r.game_id for r in records} - seat_games
 

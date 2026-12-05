@@ -51,8 +51,8 @@ public record CollectionCaps(
         int interventionsPerGame,
         int probesPerGame,
         List<String> probeKeywords,
-        double randomSeatShare,
-        double randomSeatProbability,
+        double randomPlayerShare,
+        double randomPlayerProbability,
         Optional<List<String>> aimedAt,
         boolean countDroppedEvents,
         List<String> directedForkRules,
@@ -94,8 +94,8 @@ public record CollectionCaps(
     public static final String INTERVENTIONS_PER_GAME = "effect.interventions.per.game";
     public static final String PROBES_PER_GAME = "effect.probes.per.game";
     public static final String PROBE_KEYWORDS = "effect.probe.keywords";
-    public static final String RANDOM_SEAT_SHARE = "effect.random.seat.share";
-    public static final String RANDOM_SEAT_PROBABILITY = "effect.random.seat.probability";
+    public static final String RANDOM_PLAYER_SHARE = "effect.random.player.share";
+    public static final String RANDOM_PLAYER_PROBABILITY = "effect.random.player.probability";
     public static final String AIMED_AT = "effect.aimed.at";
     public static final String COUNT_DROPPED_EVENTS = "effect.count.dropped.events";
     public static final String DIRECTED_FORK_RULES = "effect.directed.fork.rules";
@@ -145,17 +145,17 @@ public record CollectionCaps(
                 // --probe-keywords sends it, none.
                 WorkerProperties.presentListProperty(PROBE_KEYWORDS)
                         .orElse(defaults.probeKeywords()),
-                // The random seat's two knobs (024 FR-021). A share of matches
+                // The random player's two knobs (024 FR-021). A share of matches
                 // and a per-decision P: both are drawn in the JVM, so the
                 // supervisor can only name them. The Python side refuses a
                 // share without a P before any worker starts (024 FR-026); a
                 // worker reads what it is given and defaults the rest.
                 NumericProperties.doubleProperty(
-                        new DoubleSetting(RANDOM_SEAT_SHARE,
-                                defaults.randomSeatShare()), policy),
+                        new DoubleSetting(RANDOM_PLAYER_SHARE,
+                                defaults.randomPlayerShare()), policy),
                 NumericProperties.doubleProperty(
-                        new DoubleSetting(RANDOM_SEAT_PROBABILITY,
-                                defaults.randomSeatProbability()), policy),
+                        new DoubleSetting(RANDOM_PLAYER_PROBABILITY,
+                                defaults.randomPlayerProbability()), policy),
                 // Present, even blank, on every coverage and variant run and
                 // on no other: its presence is what marks the run's records
                 // aimed (FR-009a), its value the rules they were aimed at.
@@ -207,8 +207,8 @@ public record CollectionCaps(
     }
 
     /** Whether any match of this run may seat a random player at all. */
-    public boolean randomSeatEnabled() {
-        return randomSeatShare > 0.0;
+    public boolean randomPlayerEnabled() {
+        return randomPlayerShare > 0.0;
     }
 
     /**

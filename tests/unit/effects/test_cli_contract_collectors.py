@@ -26,7 +26,7 @@ from sealed.infrastructure.cli import build_parser as sealed_parser
 from tests.unit.conversion_fixtures import STAND_IN_CONVERSION, TREES_CONVERSION
 
 #: Every cap and its default, read off the dataclass the workers receive.
-#: ``random_seat_probability`` is left out: its flag defaults to None so that a
+#: ``random_player_probability`` is left out: its flag defaults to None so that a
 #: share above 0 without it can be refused (FR-026). So is ``aimed_at``, which
 #: no cap flag sets: the collectors stamp it from ``--directed-fork-rules``.
 #: So are the directed-fork caps, which only ``collect-variants`` takes
@@ -35,7 +35,7 @@ DIRECTED_CAPS = ("directed_fork_rules", "directed_forks_per_game", "directed_for
 CAP_DEFAULTS = {
     spec.name: spec.default
     for spec in fields(CollectionCaps)
-    if spec.name not in ("random_seat_probability", "aimed_at", *DIRECTED_CAPS)
+    if spec.name not in ("random_player_probability", "aimed_at", *DIRECTED_CAPS)
 }
 DIRECTED_DEFAULTS = {
     spec.name: spec.default for spec in fields(CollectionCaps) if spec.name in DIRECTED_CAPS
@@ -151,8 +151,8 @@ class TestSharedCapFlags:
         "mana_cap": ("7", "7"), "playability_rate": ("0.5", "0.5"),
         "zone_candidate_rate": ("0.125", "0.125"), "plain_candidate_rate": ("0.25", "0.25"),
         "interventions_per_game": ("5", "5"), "probes_per_game": ("4", "4"),
-        "probe_keywords": ("wither", "wither"), "random_seat_share": ("0.5", "0.5"),
-        "random_seat_probability": ("0.25", "0.25"), "count_dropped_events": (None, "true"),
+        "probe_keywords": ("wither", "wither"), "random_player_share": ("0.5", "0.5"),
+        "random_player_probability": ("0.25", "0.25"), "count_dropped_events": (None, "true"),
         "directed_fork_rules": ("704.5f,702.19b", "704.5f,702.19b"),
         "directed_forks_per_game": ("3", "3"), "directed_fork_probability": ("1", "1.0"),
         "max_records_per_game": ("300", "300"),
@@ -174,8 +174,8 @@ class TestSharedCapFlags:
         value, written = self.OVERRIDES[name]
         flag = "--" + name.replace("_", "-")
         argv = [flag] if value is None else [flag, value]
-        if name == "random_seat_share":
-            argv += ["--random-seat-probability", "0.25"]
+        if name == "random_player_share":
+            argv += ["--random-player-probability", "0.25"]
         properties = collection_caps(parse(command, *argv)).as_system_properties()
         key = "effect." + name.replace("_", ".")
         assert properties[key] == written
@@ -232,31 +232,31 @@ class TestDecisionSamplingOnTheCollectors:
         assert "--zone-candidate-rate" in caplog.text
 
 
-class TestTheRandomSeatOnTheCollectors:
-    """Coverage and variant decks reach the random seat like self-play does.
+class TestTheRandomPlayerOnTheCollectors:
+    """Coverage and variant decks reach the random player like self-play does.
 
-    The Forge AI never casts some cards at all; a random seat casts them for
+    The Forge AI never casts some cards at all; a random player casts them for
     real, costs and choices included, where an intervention forks past both.
     """
 
     @pytest.mark.parametrize("argv,message", [
-        (("--random-seat-share", "0.5"), "needs --random-seat-probability"),
-        (("--random-seat-share", "1.5", "--random-seat-probability", "0.5"),
+        (("--random-player-share", "0.5"), "needs --random-player-probability"),
+        (("--random-player-share", "1.5", "--random-player-probability", "0.5"),
          "between 0 and 1"),
-        (("--random-seat-share", "0.5", "--random-seat-probability", "-0.1"),
+        (("--random-player-share", "0.5", "--random-player-probability", "-0.1"),
          "between 0 and 1"),
     ])
     def test_a_bad_combination_is_refused(self, argv, message):
-        from effects.infrastructure.cli import random_seat_error
+        from effects.infrastructure.cli import random_player_error
 
-        assert message in random_seat_error(parse("collect-coverage", *argv))
+        assert message in random_player_error(parse("collect-coverage", *argv))
 
     def test_a_share_with_its_probability_is_accepted(self):
-        from effects.infrastructure.cli import random_seat_error
+        from effects.infrastructure.cli import random_player_error
 
-        assert random_seat_error(parse(
-            "collect-coverage", "--random-seat-share", "0.5",
-            "--random-seat-probability", "0.5",
+        assert random_player_error(parse(
+            "collect-coverage", "--random-player-share", "0.5",
+            "--random-player-probability", "0.5",
         )) is None
 
     @COLLECTORS
@@ -266,10 +266,10 @@ class TestTheRandomSeatOnTheCollectors:
         from unittest.mock import patch
 
         with patch(module) as collect:
-            assert runner(parse(command, "--random-seat-share", "0.5")) == 1
+            assert runner(parse(command, "--random-player-share", "0.5")) == 1
         collect.assert_not_called()
         assert f"{command}: " in caplog.text
-        assert "--random-seat-probability" in caplog.text
+        assert "--random-player-probability" in caplog.text
 
 
 class TestOneHoldoutSource:

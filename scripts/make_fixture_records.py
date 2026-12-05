@@ -36,7 +36,7 @@ resolving, a Class at level 2 whose level-2 line acts, mana a pool lost (a
 drain's effect half or a ``LoseMana`` rewrite), and colourless mana paid by a
 cost half or floating in a pool; then the shapes the
 rule detectors and detector families read (a creature killed in the state-based
-check, the legend rule, a damage-step probe, a keyword's own line, a random-seat
+check, the legend rule, a damage-step probe, a keyword's own line, a random-player
 game and a game the Forge AI played on both seats), one per story-2 acceptance
 scenario (``a1-`` … ``a11-``: a permanent with a static, a trigger and a
 replacement line; a creature stripped of every ability; flying granted by

@@ -119,7 +119,7 @@ public enum DecisionSample {
     /**
      * Whether a static grants the play flash. A static whose check throws
      * grants none here: the bucket only decides how often a record is written,
-     * and must never cost the random seat a candidate it could play.
+     * and must never cost the random player a candidate it could play.
      */
     private static boolean flashFromAStatic(SpellAbility candidate, Card host, Player activator) {
         try {

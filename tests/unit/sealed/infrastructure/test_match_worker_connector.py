@@ -346,8 +346,8 @@ class TestMatchWorkerConnectorEffectRecords:
         assert first == second
 
 
-class TestMatchWorkerConnectorRandomSeat:
-    """The random-seat knobs ride the caps dict to the worker (FR-021)."""
+class TestMatchWorkerConnectorRandomPlayer:
+    """The random-player knobs ride the caps dict to the worker (FR-021)."""
 
     def test_both_properties_reach_the_command_line(self, tmp_path, stub_classpath):
         import argparse
@@ -355,7 +355,7 @@ class TestMatchWorkerConnectorRandomSeat:
         from sealed.infrastructure.cli_match_outcomes import _effect_collection_caps
 
         caps = _effect_collection_caps(argparse.Namespace(
-            random_seat_share=0.125, random_seat_probability=0.25,
+            random_player_share=0.125, random_player_probability=0.25,
         ))
         connector = MatchWorkerConnector()
         with patch("subprocess.Popen") as mock_popen:
@@ -369,8 +369,8 @@ class TestMatchWorkerConnectorRandomSeat:
                 ),
             )
         cmd = mock_popen.call_args[0][0]
-        assert "-Deffect.random.seat.share=0.125" in cmd
-        assert "-Deffect.random.seat.probability=0.25" in cmd
+        assert "-Deffect.random.player.share=0.125" in cmd
+        assert "-Deffect.random.player.probability=0.25" in cmd
 
 
 class TestTheStopProtocolProperties:

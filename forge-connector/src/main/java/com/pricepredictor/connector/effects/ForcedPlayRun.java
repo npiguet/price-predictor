@@ -30,7 +30,7 @@ import java.util.Set;
  * it: the play's roles read in the fork's copy, and whether it has been made.
  *
  * <p>Consulted first by the actor's controller in the copy, a
- * {@link ForcingSeatController} or a random seat ({@link ForcedPlaySeat}), at
+ * {@link ForcingSeatController} or a random player ({@link ForcedPlaySeat}), at
  * the decisions the play is made in: at a priority of the fork's step where
  * the line is playable by the rules ({@link PlayabilityVerdict}) and its named
  * targets are legal, the line; when the line is played, its X and targets,

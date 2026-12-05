@@ -96,7 +96,7 @@ class Cell:
         """:meth:`of` for a record the caller holds a reading of, whose targets
         the cell's signature shares with the caller's other reads.
 
-        ``random_seat`` is not a component (FR-050). A legality record's family is
+        ``random_player`` is not a component (FR-050). A legality record's family is
         its rarest mode, which only the whole corpus can say, so without
         ``legality_mode_counts`` (the survey) its cell carries the modes for
         :meth:`resolved` to fold later.

@@ -261,7 +261,7 @@ public class MatchGenerator {
         for (GamePlayer.GameOutcome game : played.games()) {
             rows.add(CardsPlayedRow.of(matchResult, game));
         }
-        return new MatchGenerationResult(matchResult, rows, played.randomSeat());
+        return new MatchGenerationResult(matchResult, rows, played.randomPlayer());
     }
 
     /**

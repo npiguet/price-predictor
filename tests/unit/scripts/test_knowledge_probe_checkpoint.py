@@ -196,13 +196,13 @@ class TestGen3Only:
         import json
 
         from effects.domain.shard_generation import OlderGenerationError
-        from tests.unit.effects.builders import gen3_fixture_records
+        from tests.unit.effects.builders import as_older_generation, gen3_fixture_records
 
         directory = tmp_path / "game-disjoint"
         directory.mkdir()
         with gzip.open(directory / "shard-00000.jsonl.gz", "wt", encoding="utf-8") as out:
             for data in gen3_fixture_records():
-                del data["generation"]
+                as_older_generation(data, "gen-2")
                 out.write(json.dumps(data) + "\n")
         with pytest.raises(OlderGenerationError, match="the record is gen-2 "):
             next(record_walk.records(sorted(directory.iterdir())))

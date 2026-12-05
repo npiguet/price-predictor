@@ -317,28 +317,26 @@ def test_the_loop_is_handed_the_frozen_set_and_a_reader_of_each_stratum(
     assert started[-1].spec.facts.selection_set_digest == selection.digest
 
 
-def _write_older_shard(path, record, *, drop) -> None:
-    """``record`` as an older generation wrote it: a gen-3 line less ``drop``
-    (``generation``: gen-2; ``random_seat`` too: gen-1)."""
+def _write_older_shard(path, record, *, generation) -> None:
+    """``record`` as an older ``generation`` wrote it."""
     import gzip
     import json
 
     from effects.infrastructure.record_codec import record_to_dict
+    from tests.unit.effects.builders import as_older_generation
 
-    data = record_to_dict(record)
-    for member in drop:
-        del data[member]
+    data = as_older_generation(record_to_dict(record), generation)
     with gzip.open(path, "wt", encoding="utf-8") as out:
         out.write(json.dumps(data) + "\n")
 
 
 def test_a_gen2_record_is_refused_naming_its_generation(corpus, config, started, make_record):
     _write_older_shard(corpus.training_dir / "t.jsonl.gz",
-                       make_record(record_id="t0", game_id="tg"), drop=("generation",))
+                       make_record(record_id="t0", game_id="tg"), generation="gen-2")
     for stratum in ("card-disjoint", "game-disjoint"):
         _write_older_shard(corpus.sample_path(stratum),
                            make_record(record_id=stratum, game_id=stratum),
-                           drop=("generation",))
+                           generation="gen-2")
     with pytest.raises(UnacceptedGenerationError, match="the record is gen-2"):
         run(config)
     assert not started
@@ -600,7 +598,7 @@ def test_a_gen1_shard_among_gen3_ones_is_refused_naming_it(corpus, config, make_
     _freeze(corpus, config.reports_dir)
     _write_older_shard(corpus.training_dir / "gen1.jsonl.gz",
                        make_record(record_id="old", game_id="og"),
-                       drop=("generation", "random_seat"))
+                       generation="gen-1")
     with pytest.raises(UnacceptedGenerationError,
                        match=r"gen1\.jsonl\.gz, line 1: the record is gen-1"):
         run(config)

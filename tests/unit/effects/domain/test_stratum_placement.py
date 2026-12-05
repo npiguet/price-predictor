@@ -43,7 +43,7 @@ def rule(**overrides) -> PlacementRule:
 def census(inventories, *, held=HELD, text_games=None):
     return GameCensus(
         games=frozenset(GAMES), held_out=frozenset(held),
-        random_seat=frozenset(), keyword_combat=frozenset(),
+        random_player=frozenset(), keyword_combat=frozenset(),
         held_out_text_games=text_games if text_games is not None else {"t": set(held)},
         inventories=inventories,
     )
@@ -103,24 +103,24 @@ def _half_of(strata, game_id):
     return None
 
 
-def test_a_random_seat_game_naming_a_held_out_card_is_card_disjoint():
+def test_a_random_player_game_naming_a_held_out_card_is_card_disjoint():
     """FR-059: the card-disjoint stratum keeps every game naming a
-    held-out card, random-seat games included; the random seat casts held-out
+    held-out card, random-player games included; the random player casts held-out
     cards the AI never casts."""
     seat_held = sorted(HELD)[:3]
     strata = place_games(
-        replace(census(alternating("704.5f")), random_seat=frozenset(seat_held)), rule())
+        replace(census(alternating("704.5f")), random_player=frozenset(seat_held)), rule())
     for game in seat_held:
         assert strata.stratum_of(game) is Stratum.CARD_DISJOINT
         assert _half_of(strata, game) is not None
 
 
 def test_the_game_disjoint_stratum_keeps_only_forge_ai_games():
-    """FR-059: a random-seat game naming no held-out card trains, even one
+    """FR-059: a random-player game naming no held-out card trains, even one
     gen-2's draw would have placed."""
     seat_drawn = ids_drawn(0.0, 0.01)
     strata = place_games(
-        replace(census(alternating("704.5f")), random_seat=frozenset(seat_drawn)), rule())
+        replace(census(alternating("704.5f")), random_player=frozenset(seat_drawn)), rule())
     assert not set(seat_drawn) & strata.game_disjoint
     for game in seat_drawn:
         assert strata.stratum_of(game) is Stratum.TRAINING

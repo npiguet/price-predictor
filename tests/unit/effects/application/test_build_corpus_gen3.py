@@ -191,8 +191,8 @@ def test_a_real_gen3_manifest_keeps_its_digest_when_read_back(gen3_build):
 
 
 def test_the_game_disjoint_stratum_holds_forge_ai_games_only(gen3_build):
-    """FR-059: a random-seat game never enters the game-disjoint stratum."""
-    assert not [r for r in read_records(gen3_build.game_disjoint_dir) if r.random_seat]
+    """FR-059: a random-player game never enters the game-disjoint stratum."""
+    assert not [r for r in read_records(gen3_build.game_disjoint_dir) if r.random_player]
 
 
 def test_a_gen2_record_stops_the_build_before_any_record_is_read(tmp_path):
@@ -200,13 +200,12 @@ def test_a_gen2_record_stops_the_build_before_any_record_is_read(tmp_path):
     import gzip
     import json
 
-    from tests.unit.effects.builders import gen3_fixture_records
+    from tests.unit.effects.builders import as_older_generation, gen3_fixture_records
 
     records = _gen3_records(tmp_path)
     with gzip.open(records / "old.jsonl.gz", "wt", encoding="utf-8") as handle:
         for data in gen3_fixture_records():
-            del data["generation"]
-            handle.write(json.dumps(data) + "\n")
+            handle.write(json.dumps(as_older_generation(data, "gen-2")) + "\n")
     with pytest.raises(BuildCorpusError, match="the record is gen-2 "):
         build(_gen3_config(records, tmp_path / "out"))
     assert not (tmp_path / "out" / "manifest.json").exists()

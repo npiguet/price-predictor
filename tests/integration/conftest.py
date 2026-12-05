@@ -39,7 +39,7 @@ STOP_SECONDS = 300
 #: difference, a hook that threw) cost a record or a fork and are reported,
 #: not asserted: what a few games show of them is a reading, not a verdict.
 LOST_OUTPUT_FAILURES = (
-    "match_error", "random_seat_match_error", "worker_gave_up",
+    "match_error", "random_player_match_error", "worker_gave_up",
     "game_end_marker_unwritten", "jvm_error", "log_unread", "status_line_unreadable",
 )
 

@@ -12,7 +12,7 @@ This file holds what applies to any work in the package. The detail is in `src/e
 |---|---|
 | `docs/record-format.md` | reading or writing effect-record shards or records in any code or script; changing a record member |
 | `docs/text-encoding.md` | touching provenance sidecars, the tokenizer, the vocabulary, keyword definitions, the ability cache or the variant-script tree; running `extract-keyword-definitions`, `build-vocab` or `encode-abilities` |
-| `docs/collection-internals.md` | changing a Java collector, a hook, a cap flag or the random seat; interpreting what a record's board, events, duration or absence of an event means |
+| `docs/collection-internals.md` | changing a Java collector, a hook, a cap flag or the random player; interpreting what a record's board, events, duration or absence of an event means |
 | `docs/forks.md` | changing or diagnosing interventions, damage-step probes, protection forks or directed forks; registering a directed rule |
 | `docs/collection-runs.md` | running, babysitting or changing `collect-coverage`, `collect-variants`, `validate-corpus`, `field-coverage` or a `sealed match-outcomes --effect-records` run; changing how workers are recycled, stopped or killed; proposing a change to the workers' heap or lifetime |
 | `docs/rules-catalogue.md` | editing `rules/`, a detector family or rule tagging; running or reading `rule-counts` |
@@ -43,7 +43,7 @@ Collection itself is an opt-in on a `sealed` command, `python -m sealed match-ou
 ## Rules for any work in the package
 
 - The record schema is fixed within a generation before that generation's first record is collected: a later capability adds `kind` values and members and never redefines a field, so it widens the corpus without invalidating what came before. A new generation may change a field's meaning. Every consumer reads gen-3 records only. `tests/unit/effects/domain/test_schema_compatibility.py` enforces the compatibility rules.
-- `mode`, `interventional`, `fork`, `fork_kind`, `synthetic`, `random_seat`, `what_if`, `generation`, `aimed_at`, `directed`, `copy_dropped` and `curation` are collection and curation metadata and never reach the model.
+- `mode`, `interventional`, `fork`, `fork_kind`, `synthetic`, `random_player`, `what_if`, `generation`, `aimed_at`, `directed`, `copy_dropped` and `curation` are collection and curation metadata and never reach the model.
 - The raw corpora (`records` runs under `output/effects/<gen>/`) are append-only and cannot easily be rebuilt. A format spans the Java writers and the Python readers, no single source file teaches a whole one, and a mismatch corrupts a corpus without raising anything: read the format's topic file (§ File formats) before touching either side.
 - No command recomputes a split. It comes from the curated corpus's manifest at training and from the checkpoint afterwards, because the corpus is append-only and a recomputed split would score the gates partly on games the model trained on.
 - The real-versus-fork difference is computed at evaluation time and never becomes a training target: a model trained on its own disagreements would learn to reproduce its errors.

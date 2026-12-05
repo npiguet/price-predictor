@@ -28,7 +28,7 @@ import java.util.Map;
  * made as it would be live.
  *
  * <p>The controller a forced resolution runs its actor under
- * ({@link #deciding}), and the random seat's parent, which draws the option
+ * ({@link #deciding}), and the random player's parent, which draws the option
  * instead.
  */
 public class MandatoryChoiceAi extends PlayerControllerAi {
@@ -40,7 +40,7 @@ public class MandatoryChoiceAi extends PlayerControllerAi {
 
     /**
      * The controller {@code player} decides a forced resolution under: its
-     * own when that is not the plain AI (a random seat's copy is already one
+     * own when that is not the plain AI (a random player's copy is already one
      * of these), else the plain AI it has, in the same simulation mode, with
      * its mandatory choices made.
      */

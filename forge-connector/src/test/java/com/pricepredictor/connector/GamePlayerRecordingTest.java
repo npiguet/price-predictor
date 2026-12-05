@@ -323,16 +323,16 @@ class GamePlayerRecordingTest {
     }
 
     /**
-     * An Error in a random-seat match is never caught and ends the worker;
-     * the match is named a random-seat one on stderr first, in the worker
+     * An Error in a random-player match is never caught and ends the worker;
+     * the match is named a random-player one on stderr first, in the worker
      * loop's own words.
      */
     @Test
-    void aRandomSeatMatchEndedByAnErrorSaysItWasOne() {
+    void aRandomPlayerMatchEndedByAnErrorSaysItWasOne() {
         RecordShardWriter writer = writer();
-        CollectionCaps randomSeat = TestCaps.caps().interventions(0).probes(0)
-                .randomSeat(new TestCaps.RandomSeat(1.0, 0.5)).build();
-        GamePlayer player = new GamePlayer(new GamePlayer.Config(1, writer, randomSeat, WorkerStop.NEVER,
+        CollectionCaps randomPlayer = TestCaps.caps().interventions(0).probes(0)
+                .randomPlayer(new TestCaps.RandomPlayer(1.0, 0.5)).build();
+        GamePlayer player = new GamePlayer(new GamePlayer.Config(1, writer, randomPlayer, WorkerStop.NEVER,
                 (match, game) -> {
                     throw new StackOverflowError("deep");
                 }));
@@ -347,24 +347,24 @@ class GamePlayerRecordingTest {
         }
 
         assertTrue(printed.toString(StandardCharsets.UTF_8).contains(
-                "Error generating match: [random-seat match] java.lang.StackOverflowError: deep"),
+                "Error generating match: [random-player match] java.lang.StackOverflowError: deep"),
                 printed.toString(StandardCharsets.UTF_8));
     }
 
     @Test
-    void aRandomSeatMatchThatThrowsSaysItWasOne() {
+    void aRandomPlayerMatchThatThrowsSaysItWasOne() {
         RecordShardWriter writer = writer();
-        CollectionCaps randomSeat = TestCaps.caps().interventions(0).probes(0)
-                .randomSeat(new TestCaps.RandomSeat(1.0, 0.5)).build();
-        GamePlayer player = new GamePlayer(new GamePlayer.Config(1, writer, randomSeat, WorkerStop.NEVER,
+        CollectionCaps randomPlayer = TestCaps.caps().interventions(0).probes(0)
+                .randomPlayer(new TestCaps.RandomPlayer(1.0, 0.5)).build();
+        GamePlayer player = new GamePlayer(new GamePlayer.Config(1, writer, randomPlayer, WorkerStop.NEVER,
                 (match, game) -> {
                     throw new IllegalStateException("boom");
                 }));
 
-        GamePlayer.RandomSeatMatchFailed failed = assertThrows(
-                GamePlayer.RandomSeatMatchFailed.class, () -> player.playMatch(burn(), burn()));
+        GamePlayer.RandomPlayerMatchFailed failed = assertThrows(
+                GamePlayer.RandomPlayerMatchFailed.class, () -> player.playMatch(burn(), burn()));
 
-        assertEquals("[random-seat match] boom", failed.getMessage());
+        assertEquals("[random-player match] boom", failed.getMessage());
         writer.close();
     }
 }

@@ -28,7 +28,7 @@ def _checks(rows):
     many = [replace(row, losses={**row.losses, "counter.a": 1.0, "counter.b": 2.0})
             for row in rows]
     return bd.breakdown_checks(
-        {Stratum.CARD_DISJOINT: [*many, replace(many[0], random_seat=True)],
+        {Stratum.CARD_DISJOINT: [*many, replace(many[0], random_player=True)],
          Stratum.GAME_DISJOINT: many},
         games_by_text={}, withheld_keyword="flying",
     )

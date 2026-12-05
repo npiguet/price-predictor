@@ -160,7 +160,7 @@ _UNCLASSIFIABLE = {"unclassifiable": "choice: a target"}
 def _sides(fires, does_not_fire):
     out = {}
     if fires:
-        out["fires"] = {"forge_ai": fires - fires // 3, "random_seat": fires // 3}
+        out["fires"] = {"forge_ai": fires - fires // 3, "random_player": fires // 3}
     if does_not_fire:
         out["does_not_fire"] = {"forge_ai": does_not_fire}
     return out

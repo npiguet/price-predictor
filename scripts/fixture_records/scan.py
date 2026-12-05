@@ -147,7 +147,7 @@ class ShardScan:
             self._choose(name, record, game)
 
     def _note_seat(self, record: dict, game: str) -> None:
-        if record.get("random_seat"):
+        if record.get("random_player"):
             self.seat_games.add(game)
         elif self._may_be_forge_ai(record, game):
             self.plain[game].append(record)

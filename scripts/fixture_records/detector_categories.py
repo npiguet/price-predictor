@@ -157,8 +157,8 @@ def _probe_deathtouch(record: dict) -> bool:
     return record["kind"] == "combat" and record["payload"].get("probed_keyword") == "deathtouch"
 
 
-def _random_seat(record: dict) -> bool:
-    return record.get("random_seat") is True
+def _random_player(record: dict) -> bool:
+    return record.get("random_player") is True
 
 
 def detector_categories(sidecars: Sidecars) -> dict[str, Test]:
@@ -176,5 +176,5 @@ def detector_categories(sidecars: Sidecars) -> dict[str, Test]:
         "predefined-token-source": _predefined_token_source,
         "predefined-token-made": _predefined_token_made,
         "probe-deathtouch": _probe_deathtouch,
-        "random-seat": _random_seat,
+        "random-player": _random_player,
     }

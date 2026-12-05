@@ -15,9 +15,14 @@ from pathlib import Path
 
 import pytest
 
-from effects.domain.shard_generation import OlderGenerationError, UnknownGenerationError
+from effects.domain.shard_generation import (
+    GEN_2_MEMBER,
+    OlderGenerationError,
+    UnknownGenerationError,
+)
 from effects.infrastructure import cli
 from effects.infrastructure.shard_io import CorruptShardError, RecordDecodeError
+from tests.unit.effects.builders import as_older_generation
 from tests.unit.effects.cli_args import parse_cli
 
 FIXTURES = Path(__file__).parents[3] / "fixtures" / "effects"
@@ -57,6 +62,19 @@ def test_field_coverage_exits_1_naming_the_line_that_does_not_decode(tmp_path, c
     assert any("a.jsonl, line 2" in r.getMessage() for r in caplog.records)
 
 
+def test_a_gen3_record_with_no_random_player_member_exits_1_naming_it(tmp_path, caplog):
+    """A gen-3 record carries ``random_player`` on every line; one holding
+    the flag under gen-2's name is refused, not read as the flag."""
+    lines = _gen3_lines()
+    other = json.loads(lines[1])
+    other[GEN_2_MEMBER] = other.pop("random_player")
+    (tmp_path / "a.jsonl").write_text(f"{lines[0]}\n{json.dumps(other)}\n", encoding="utf-8")
+    with caplog.at_level("ERROR"):
+        assert _field_coverage(tmp_path) == 1
+    assert any("a.jsonl, line 2" in r.getMessage() and "no record.random_player" in r.getMessage()
+               for r in caplog.records)
+
+
 def test_field_coverage_prints_the_values_outside_the_closed_lists(tmp_path, capsys):
     odd = json.loads(_gen3_lines()[0])
     odd["state"]["global"]["phase"] = "teatime"
@@ -76,24 +94,16 @@ def test_validate_corpus_exits_1_naming_the_line_that_does_not_decode(tmp_path, 
     assert any("a.jsonl, line 2" in r.getMessage() for r in caplog.records)
 
 
-def _older_line(*dropped: str) -> str:
-    """A real gen-3 line as an older generation wrote it: ``generation``
-    dropped is gen-2, ``random_seat`` too gen-1."""
-    data = json.loads(_gen3_lines()[0])
-    for member in dropped:
-        del data[member]
-    return json.dumps(data)
+def _older_line(generation: str) -> str:
+    """A real gen-3 line as an older generation wrote it."""
+    return json.dumps(as_older_generation(json.loads(_gen3_lines()[0]), generation))
 
 
-@pytest.mark.parametrize("older", [
-    (("generation",), "gen-2"),
-    (("generation", "random_seat"), "gen-1"),
-], ids=["gen-2", "gen-1"])
+@pytest.mark.parametrize("named", ["gen-2", "gen-1"])
 @pytest.mark.parametrize("command", ["field-coverage", "validate-corpus"])
-def test_a_record_of_an_older_generation_exits_1_naming_it(tmp_path, caplog, command, older):
-    dropped, named = older
+def test_a_record_of_an_older_generation_exits_1_naming_it(tmp_path, caplog, command, named):
     lines = _gen3_lines()
-    (tmp_path / "a.jsonl").write_text(f"{lines[0]}\n{_older_line(*dropped)}\n",
+    (tmp_path / "a.jsonl").write_text(f"{lines[0]}\n{_older_line(named)}\n",
                                       encoding="utf-8")
     argv = [command, "--effect-records", str(tmp_path)]
     if command == "validate-corpus":

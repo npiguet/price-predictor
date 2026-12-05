@@ -152,14 +152,14 @@ class LegalityDecision(StrEnum):
 
 
 class SeatPolicy(StrEnum):
-    """Whether the acting seat was Forge's AI or the random seat (FR-030)."""
+    """Whether the acting seat was Forge's AI or the random player (FR-030)."""
 
     ON_POLICY = "on_policy"
     OFF_POLICY = "off_policy"
 
     @classmethod
     def of(cls, record) -> SeatPolicy:
-        return cls.OFF_POLICY if record.random_seat else cls.ON_POLICY
+        return cls.OFF_POLICY if record.random_player else cls.ON_POLICY
 
 
 class UnresolvedReason(StrEnum):
@@ -188,7 +188,7 @@ KINDS_WITHOUT_ACTING_ABILITY: frozenset[RecordKind] = frozenset({
 #: Envelope fields that say how a record was collected, never what the board
 #: was: none of them may reach the model (compatibility rule 4).
 COLLECTION_METADATA_FIELDS: frozenset[str] = frozenset({
-    "mode", "interventional", "fork", "synthetic", "ability_unresolved", "random_seat",
+    "mode", "interventional", "fork", "synthetic", "ability_unresolved", "random_player",
     "what_if", "generation", "aimed_at", "directed", "copy_dropped", "fork_kind",
 })
 
@@ -910,8 +910,8 @@ class EffectRecord:
     interventional: bool = False
     fork: bool = False
     synthetic: bool = False
-    #: ``actor_player`` is the random seat (FR-030).
-    random_seat: bool = False
+    #: ``actor_player`` is the random player (FR-030).
+    random_player: bool = False
     #: ``blockers`` only: False for the declaration actually made, True for an
     #: AI query about a hypothetical (FR-031).
     what_if: bool | None = None

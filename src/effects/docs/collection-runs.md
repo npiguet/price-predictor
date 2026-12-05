@@ -82,7 +82,7 @@ Rules to respect when running, babysitting or changing `collect-coverage`, `coll
 - A missing `--split-from`, `--wording-cards` or other list file exits 1 at startup.
 - The castability consult and the sidecar pass are one-shot JVMs with a scaled timeout (`one_shot_workers.scaled_timeout`). On a timeout the consult ranks every card castable; the sidecar pass exits 1.
 - Every record carries `aimed_at`, `[]` where the run names no rule.
-- Both take the random-seat flags (`collection-internals.md` § Random seat).
+- Both take the random-player flags (`collection-internals.md` § Random player).
 
 ## `collect-coverage`
 

@@ -30,7 +30,7 @@ public final class SeedStreams {
 
     /** The consumers of a game's seed, each with a fixed salt that is never reused. */
     public enum Consumer {
-        /** The match's random-seat draw (seeded from the match's first game's seed). */
+        /** The match's random-player draw (seeded from the match's first game's seed). */
         SEAT(0x2C1B3C6D0A5E8F17L),
         /** The collectors' sampling stream. */
         SAMPLER(0x297A2D39B4C06E55L),

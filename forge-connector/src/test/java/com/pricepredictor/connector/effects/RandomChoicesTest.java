@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The uniform draws (FR-022b, FR-022c), on real charms and real targets.
  *
  * <p>Each draw is checked for its range over many seeds rather than for one
- * seed's answer: what the random seat promises is that every legal option is
+ * seed's answer: what the random player promises is that every legal option is
  * reachable and nothing illegal is, and one seed can show neither.
  */
 @ExtendWith(ForgeExtension.class)

@@ -1,13 +1,13 @@
-"""The random-seat pilot against a real Forge (SC-001a).
+"""The random-player pilot against a real Forge (SC-001a).
 
 One worker plays ``match-outcomes``' own matches with every match seating a
-random player (``--random-seat-share 1 --random-seat-probability 0.5``) and
+random player (``--random-player-share 1 --random-player-probability 0.5``) and
 effect records on, the way the supervisor starts it, and the test reads what it
 left behind:
 
 - no row in ``match-outcomes.txt`` or ``cards-played.txt``, though both writers
   are wired and matches completed (FR-025);
-- ``random_seat`` on every record right after ``synthetic``, and varying;
+- ``random_player`` on every record right after ``synthetic``, and varying;
   ``what_if`` right after it on blockers records and nowhere else, a gen-3
   attackers record carrying none (FR-030, FR-031);
 - a real attack declaration for every combat, and no legality record that is
@@ -128,8 +128,8 @@ def _run_pilot(tmp_path: Path) -> tuple[Path, Path, Path, list, int, str]:
     progress = tmp_path / "progress.txt"
     records_dir = tmp_path / "records"
     caps = CollectionCaps(
-        random_seat_share=1.0,
-        random_seat_probability=0.5,
+        random_player_share=1.0,
+        random_player_probability=0.5,
     )
     stop_file = tmp_path / "worker.stop"
     log_path = tmp_path / "worker.log"
@@ -174,7 +174,7 @@ def _run_pilot(tmp_path: Path) -> tuple[Path, Path, Path, list, int, str]:
 
 @pytest.fixture(scope="module")
 def pilot(tmp_path_factory):
-    return _run_pilot(tmp_path_factory.mktemp("random-seat-pilot"))
+    return _run_pilot(tmp_path_factory.mktemp("random-player-pilot"))
 
 
 def test_the_worker_stops_at_a_game_end_when_asked(pilot) -> None:
@@ -203,7 +203,7 @@ def test_every_game_in_the_shards_ends_with_its_marker(pilot) -> None:
             assert record.state is not None and record.state.players, record.record_id
 
 
-def test_random_seat_matches_write_no_sealed_row(pilot) -> None:
+def test_random_player_matches_write_no_sealed_row(pilot) -> None:
     outcomes, progress, *_ = pilot
     if not progress.exists():
         pytest.skip("worker completed no match within the collection window")
@@ -211,19 +211,19 @@ def test_random_seat_matches_write_no_sealed_row(pilot) -> None:
     cards_played = outcomes.parent / "cards-played.txt"
     for path in (outcomes, cards_played):
         assert not path.exists() or not path.read_text(encoding="utf-8").strip(), (
-            f"a random-seat match wrote a row to {path.name}"
+            f"a random-player match wrote a row to {path.name}"
         )
 
 
 def _assert_envelope_order(item: dict) -> None:
-    """``random_seat`` right after ``synthetic``; ``what_if`` right after it on blockers only."""
+    """``random_player`` right after ``synthetic``; ``what_if`` right after it on blockers only."""
     # Gen-3 attackers records carry no ``what_if``: blockers alone keep it.
     with_what_if = {PlayabilitySubkind.BLOCKERS.value}
     keys = list(item)
-    assert "random_seat" in item, item["record_id"]
-    assert keys.index("random_seat") == keys.index("synthetic") + 1, keys
+    assert "random_player" in item, item["record_id"]
+    assert keys.index("random_player") == keys.index("synthetic") + 1, keys
     if item.get("subkind") in with_what_if:
-        assert keys.index("what_if") == keys.index("random_seat") + 1, keys
+        assert keys.index("what_if") == keys.index("random_player") + 1, keys
     else:
         assert "what_if" not in item, item["record_id"]
 
@@ -237,15 +237,15 @@ def test_both_envelope_fields_are_present_in_order(pilot) -> None:
     for item in raw:
         _assert_envelope_order(item)
 
-    assert {item["random_seat"] for item in raw} == {True, False}
+    assert {item["random_player"] for item in raw} == {True, False}
     # The engine's declaration hook reports real declarations only.
     assert {item["what_if"] for item in raw if "what_if" in item} <= {False}
 
 
-def _random_seats_by_game(records) -> dict[str, set]:
+def _random_players_by_game(records) -> dict[str, set]:
     seats: dict[str, set] = defaultdict(set)
     for record in records:
-        if record.random_seat:
+        if record.random_player:
             seats[record.game_id].add(record.actor_player)
     return seats
 
@@ -253,17 +253,17 @@ def _random_seats_by_game(records) -> dict[str, set]:
 def _assert_follows_seat(record, seats: dict[str, set]) -> None:
     seat = next(iter(seats.get(record.game_id, {None})))
     if seat is not None:
-        assert record.random_seat == (record.actor_player == seat), record.record_id
+        assert record.random_player == (record.actor_player == seat), record.record_id
 
 
-def test_random_seat_follows_the_actor(pilot) -> None:
-    """FR-030: within one game, ``random_seat`` is exactly "the actor is the seat"."""
+def test_random_player_follows_the_actor(pilot) -> None:
+    """FR-030: within one game, ``random_player`` is exactly "the actor is the seat"."""
     shards = pilot[3]
     records = _all_records(shards)
-    seats = _random_seats_by_game(records)
-    assert seats, "no record named the random seat"
+    seats = _random_players_by_game(records)
+    assert seats, "no record named the random player"
     for game, players in seats.items():
-        assert len(players) == 1, f"{game} has two random seats: {players}"
+        assert len(players) == 1, f"{game} has two random players: {players}"
     for record in records:
         _assert_follows_seat(record, seats)
 

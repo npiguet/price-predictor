@@ -70,7 +70,7 @@ class TestTheWireFormIsPinned:
     def test_every_kind_serializes_to_the_pinned_bytes(self):
         records = [_record(**ALL_KINDS[name]) for name in sorted(ALL_KINDS)]
         assert self._digest(records) == (
-            "82b26b422aba06e10c63df317907335dc03e234fa16a458bf3169a4be9a77704"
+            "d18bff3a06c905f4d343276659b12814dc598bc4839e5de7fa695d4c3cd256ac"
         )
 
     def test_the_fixture_round_trips_through_its_own_wire_form(self):

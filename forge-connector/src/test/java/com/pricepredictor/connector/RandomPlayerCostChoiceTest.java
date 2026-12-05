@@ -29,21 +29,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * on.
  */
 @ExtendWith(ForgeExtension.class)
-class RandomSeatCostChoiceTest {
+class RandomPlayerCostChoiceTest {
 
-    private static RandomSeatController seatOf(Game game) {
-        RandomSeatController seat = GamePlayer.randomSeatOf(game).orElseThrow();
+    private static RandomPlayerController seatOf(Game game) {
+        RandomPlayerController seat = GamePlayer.randomPlayerOf(game).orElseThrow();
         seat.attach(game, null, null);
         return seat;
     }
 
     private static Game newGame() {
         return TestBoard.twoPlayerGame(PhaseType.MAIN1,
-                new RandomSeatLobbyPlayer("a", 1.0, new Random(1L)), new LobbyPlayerAi("b", null));
+                new RandomPlayerLobbyPlayer("a", 1.0, new Random(1L)), new LobbyPlayerAi("b", null));
     }
 
     /** Plays the seat's one play and returns where things stand, as text, for a failure message. */
-    private static String playOnce(RandomSeatController seat, Game game, Card spellCard, boolean[] played) {
+    private static String playOnce(RandomPlayerController seat, Game game, Card spellCard, boolean[] played) {
         List<SpellAbility> chosen = seat.chooseSpellAbilityToPlay();
         assertNotNull(chosen, "the board has a play");
         played[0] = seat.playChosenSpellAbility(chosen.get(0));
@@ -62,7 +62,7 @@ class RandomSeatCostChoiceTest {
         Card elves = TestBoard.inPlay(game, a, "Llanowar Elves");
         TestBoard.inPlay(game, a, "Forest");
         Card legacy = TestBoard.inHand(game, a, "Life's Legacy");
-        RandomSeatController seat = seatOf(game);
+        RandomPlayerController seat = seatOf(game);
 
         boolean[] played = new boolean[1];
         String where = playOnce(seat, game, legacy, played);
@@ -87,7 +87,7 @@ class RandomSeatCostChoiceTest {
         Player a = game.getPlayers().get(0);
         Card elves = TestBoard.inPlay(game, a, "Llanowar Elves");
         Card horn = TestBoard.inPlay(game, a, "Revelsong Horn");
-        RandomSeatController seat = seatOf(game);
+        RandomPlayerController seat = seatOf(game);
 
         List<SpellAbility> chosen = seat.chooseSpellAbilityToPlay();
 
@@ -105,12 +105,12 @@ class RandomSeatCostChoiceTest {
     void aSecondCreatureIsTheOneTapped() {
         for (long seed = 1; seed <= 12; seed++) {
             Game game = TestBoard.twoPlayerGame(PhaseType.MAIN1,
-                    new RandomSeatLobbyPlayer("a", 1.0, new Random(seed)), new LobbyPlayerAi("b", null));
+                    new RandomPlayerLobbyPlayer("a", 1.0, new Random(seed)), new LobbyPlayerAi("b", null));
             Player a = game.getPlayers().get(0);
             Card elves = TestBoard.inPlay(game, a, "Llanowar Elves");
             Card bears = TestBoard.inPlay(game, a, "Grizzly Bears");
             Card horn = TestBoard.inPlay(game, a, "Revelsong Horn");
-            RandomSeatController seat = seatOf(game);
+            RandomPlayerController seat = seatOf(game);
 
             List<SpellAbility> chosen = seat.chooseSpellAbilityToPlay();
             assertNotNull(chosen, "seed " + seed);

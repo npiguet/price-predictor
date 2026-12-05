@@ -22,12 +22,12 @@ import java.util.function.Supplier;
  * The targeting clauses of a spell ability, what each may target and whether
  * each can reach its minimum: the one enumeration ({@link #candidatesOf}) and
  * the one chain walk ({@link #chainReachesMinimum}) the verdict, the decision
- * record, the random seat and the forks share.
+ * record, the random player and the forks share.
  *
  * <p>A clause is one link of a sub-ability chain. A charm's own chain is the
  * modes someone chose — the AI's last evaluation, or nobody's yet — not the
  * modes the rules offer, so each walk says which of the two it follows: the
- * verdict and the record follow the offered modes, the random seat's redraw
+ * verdict and the record follow the offered modes, the random player's redraw
  * the chosen ones it is about to cast.
  *
  * <p>Read-only on the ability: counting a clause's candidates never chooses
@@ -123,7 +123,7 @@ public final class TargetingClauses {
      * and Forge's {@code canTarget} reads them and the parent clauses' for a
      * cross-target rule, so "two target creatures controlled by different
      * players" left with one of each side's would offer only those two. Never
-     * around the random seat's own draw, which fills one clause after another
+     * around the random player's own draw, which fills one clause after another
      * and needs the earlier clauses' picks.
      */
     public static <T> T withNoneChosen(SpellAbility ability, Supplier<T> body) {

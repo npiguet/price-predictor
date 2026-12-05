@@ -188,7 +188,7 @@ def count_text_shard(
 
     Counted as build-corpus counts a held-out text's games (FR-053): from the
     resolution records its refusal rule keeps, through
-    :meth:`HeldOutCards.text_acted_through`. A random-seat game counts: it
+    :meth:`HeldOutCards.text_acted_through`. A random-player game counts: it
     goes to the card-disjoint stratum like any game naming a held-out card
     (FR-059). A game its shard holds no game-end marker for is cut and
     counts toward no text, as build-corpus drops it. The cards shown are read

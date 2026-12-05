@@ -121,7 +121,7 @@ class PaidCountersAndLifeTest {
     }
 
     /**
-     * Whether the random seat reads {@code ability}, activated and still on
+     * Whether the random player reads {@code ability}, activated and still on
      * the stack, as a free activation it must not stack again: the game kept
      * nothing of what it paid.
      */

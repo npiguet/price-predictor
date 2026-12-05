@@ -45,8 +45,8 @@ class TapCreatureCostCasesTest {
 
     private static Game gameWith(long seed) {
         Game game = TestBoard.twoPlayerGame(PhaseType.MAIN1,
-                new RandomSeatLobbyPlayer("a", 1.0, new Random(seed)), new LobbyPlayerAi("b", null));
-        GamePlayer.randomSeatOf(game).orElseThrow().attach(game, null, null);
+                new RandomPlayerLobbyPlayer("a", 1.0, new Random(seed)), new LobbyPlayerAi("b", null));
+        GamePlayer.randomPlayerOf(game).orElseThrow().attach(game, null, null);
         return game;
     }
 
@@ -108,7 +108,7 @@ class TapCreatureCostCasesTest {
             Card elves = TestBoard.inPlay(game, a, "Llanowar Elves");
             Card otherElves = TestBoard.inPlay(game, a, "Llanowar Elves");
             Card lastElves = TestBoard.inPlay(game, a, "Llanowar Elves");
-            RandomSeatController seat = GamePlayer.randomSeatOf(game).orElseThrow();
+            RandomPlayerController seat = GamePlayer.randomPlayerOf(game).orElseThrow();
 
             List<SpellAbility> chosen = seat.chooseSpellAbilityToPlay();
             assertNotNull(chosen, "seed " + seed);
@@ -140,7 +140,7 @@ class TapCreatureCostCasesTest {
             for (SpellAbility sa : horn.getSpellAbilities()) {
                 sa.setPayCosts(new Cost("1 T tapXType<1/Creature> tapXType<1/Bear>", true));
             }
-            RandomSeatController seat = GamePlayer.randomSeatOf(game).orElseThrow();
+            RandomPlayerController seat = GamePlayer.randomPlayerOf(game).orElseThrow();
 
             List<SpellAbility> chosen = seat.chooseSpellAbilityToPlay();
             assertNotNull(chosen, "seed " + seed);

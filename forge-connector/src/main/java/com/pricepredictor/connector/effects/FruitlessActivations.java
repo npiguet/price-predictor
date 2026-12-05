@@ -11,7 +11,7 @@ import java.util.Set;
 
 /**
  * The free activations whose resolution changed nothing this turn, which the
- * random seat does not draw again until the turn ends (FR-040, research C9).
+ * random player does not draw again until the turn ends (FR-040, research C9).
  *
  * <p>The seat never passes while something is playable, so a free repeatable
  * ability that does nothing — a Gigantoplasm setting its base to 0/0 under a

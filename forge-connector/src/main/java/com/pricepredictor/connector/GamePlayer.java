@@ -96,11 +96,11 @@ public class GamePlayer {
     /**
      * Full match outcome returned by {@link #playMatch}.
      *
-     * @param randomSeat whether one seat was the random seat (024 FR-021), in
+     * @param randomPlayer whether one seat was the random player (024 FR-021), in
      *                   which case the match is effect records only and
      *                   neither sealed corpus may take a row from it (024 FR-025)
      */
-    public record PlayedMatch(List<GameOutcome> games, int durationSeconds, boolean randomSeat) {
+    public record PlayedMatch(List<GameOutcome> games, int durationSeconds, boolean randomPlayer) {
 
         /** Each game's winner and starter, in game order: what a match row records of it. */
         public List<GameResult> results() {
@@ -167,7 +167,7 @@ public class GamePlayer {
 
     /**
      * The two AI-controlled seats a match registers, one of them possibly the
-     * random seat (024 FR-021).
+     * random player (024 FR-021).
      *
      * <p>Both {@link LobbyPlayerAi} instances are built with a null
      * {@code Set<AIOption>}, which matters beyond style: {@code AiController}
@@ -183,14 +183,14 @@ public class GamePlayer {
      * the only thing that would notice a future edit passing an
      * {@code AIOption} here.
      *
-     * <p>The random seat is a {@link RandomSeatLobbyPlayer}, which is a
+     * <p>The random player is a {@link RandomPlayerLobbyPlayer}, which is a
      * {@code LobbyPlayerAi} built with the same null option set as the
      * ordinary seats, so the simulation-mode guard holds for it too.
      *
      * <p>Package-private so that test can call it directly rather than
      * playing a match.
      *
-     * @param seats which seat is the random seat, if any, and what it draws from
+     * @param seats which seat is the random player, if any, and what it draws from
      */
     static List<RegisteredPlayer> registeredPlayers(Deck deckA, Deck deckB, SeatPlan seats) {
         return List.of(
@@ -202,27 +202,27 @@ public class GamePlayer {
     /**
      * The match's seats.
      *
-     * @param randomSeat  the seat that is the random seat, or empty when none is
-     * @param probability the random seat's probability of drawing a choice uniformly
-     * @param seeds       the match's seeded source the random seat's controllers
+     * @param randomPlayer  the seat that is the random player, or empty when none is
+     * @param probability the random player's probability of drawing a choice uniformly
+     * @param seeds       the match's seeded source the random player's controllers
      *                    draw their own seeds from; unused when the seat is none
      */
-    record SeatPlan(Optional<Side> randomSeat, double probability, java.util.Random seeds) {
+    record SeatPlan(Optional<Side> randomPlayer, double probability, java.util.Random seeds) {
     }
 
     private static LobbyPlayerAi seat(Side side, SeatPlan seats) {
-        return seats.randomSeat().equals(Optional.of(side))
-                ? new RandomSeatLobbyPlayer(side.lobbyName(), seats.probability(), seats.seeds())
+        return seats.randomPlayer().equals(Optional.of(side))
+                ? new RandomPlayerLobbyPlayer(side.lobbyName(), seats.probability(), seats.seeds())
                 : new LobbyPlayerAi(side.lobbyName(), null);
     }
 
     /**
-     * Which seat this match gives to the random seat, if any, drawn per
+     * Which seat this match gives to the random player, if any, drawn per
      * match: the share decides whether, a coin decides which (024 FR-021).
      */
-    static Optional<Side> drawRandomSeat(
+    static Optional<Side> drawRandomPlayer(
             CollectionCaps caps, java.util.Random matchRandom) {
-        if (!caps.randomSeatEnabled() || matchRandom.nextDouble() >= caps.randomSeatShare()) {
+        if (!caps.randomPlayerEnabled() || matchRandom.nextDouble() >= caps.randomPlayerShare()) {
             return Optional.empty();
         }
         return Optional.of(matchRandom.nextBoolean() ? Side.A : Side.B);
@@ -263,8 +263,8 @@ public class GamePlayer {
         // match's first game's seed, which no other consumer shares.
         long matchSeed = matchSeed(startMillis);
         java.util.Random matchRandom = SeedStreams.random(matchSeed, SeedStreams.Consumer.SEAT);
-        Optional<Side> randomSeat = drawRandomSeat(caps, matchRandom);
-        SeatPlan seats = new SeatPlan(randomSeat, caps.randomSeatProbability(), matchRandom);
+        Optional<Side> randomPlayer = drawRandomPlayer(caps, matchRandom);
+        SeatPlan seats = new SeatPlan(randomPlayer, caps.randomPlayerProbability(), matchRandom);
 
         // The match's seed seeds its first game's recording, so a worker's
         // games sample independently of one another rather than all alike,
@@ -273,7 +273,7 @@ public class GamePlayer {
                 playGamesOf(new Matchup(deckA, deckB, deckRules), seats, matchSeed);
 
         int durationSeconds = (int) ((System.currentTimeMillis() - wallStart) / 1000);
-        return new PlayedMatch(outcomes, durationSeconds, randomSeat.isPresent());
+        return new PlayedMatch(outcomes, durationSeconds, randomPlayer.isPresent());
     }
 
     /** The decks of a match and the rules they are aimed at. */
@@ -282,29 +282,29 @@ public class GamePlayer {
 
     /**
      * The match's games, played from the seat's draw on: whatever fails is a
-     * random-seat match's failure when the match has one: setting the match
+     * random-player match's failure when the match has one: setting the match
      * up, playing a game, closing its recording.
      */
     private List<GameOutcome> playGamesOf(Matchup matchup, SeatPlan seats, long firstGameSeed) {
         try {
             return playGames(matchup, seats, firstGameSeed);
-        } catch (RandomSeatMatchFailed | WorkerStop.Requested passOn) {
+        } catch (RandomPlayerMatchFailed | WorkerStop.Requested passOn) {
             throw passOn;
         } catch (RuntimeException failure) {
-            throw seats.randomSeat().isPresent() ? new RandomSeatMatchFailed(failure) : failure;
+            throw seats.randomPlayer().isPresent() ? new RandomPlayerMatchFailed(failure) : failure;
         } catch (Error error) {
-            nameCutRandomSeatMatch(seats, error);
+            nameCutRandomPlayerMatch(seats, error);
             throw error;
         }
     }
 
     /**
      * An Error is never caught: it ends the worker. Named first, in the
-     * worker loop's own words, so a random-seat match it cut is counted as one.
+     * worker loop's own words, so a random-player match it cut is counted as one.
      */
-    private static void nameCutRandomSeatMatch(SeatPlan seats, Error error) {
-        if (seats.randomSeat().isPresent()) {
-            System.err.println("Error generating match: " + RandomSeatMatchFailed.MARK + error);
+    private static void nameCutRandomPlayerMatch(SeatPlan seats, Error error) {
+        if (seats.randomPlayer().isPresent()) {
+            System.err.println("Error generating match: " + RandomPlayerMatchFailed.MARK + error);
             System.err.flush();
         }
     }
@@ -335,15 +335,15 @@ public class GamePlayer {
     }
 
     /**
-     * A random-seat match that threw: its message names it as one, so the
-     * worker's {@code Error generating match: [random-seat match] ...} line
-     * tells the supervisor which crashed matches were random-seat ones.
+     * A random-player match that threw: its message names it as one, so the
+     * worker's {@code Error generating match: [random-player match] ...} line
+     * tells the supervisor which crashed matches were random-player ones.
      */
-    static final class RandomSeatMatchFailed extends RuntimeException {
+    static final class RandomPlayerMatchFailed extends RuntimeException {
         /** What the message starts with, after the worker loop's prefix. */
-        static final String MARK = "[random-seat match] ";
+        static final String MARK = "[random-player match] ";
 
-        RandomSeatMatchFailed(RuntimeException cause) {
+        RandomPlayerMatchFailed(RuntimeException cause) {
             super(MARK + cause.getMessage(), cause);
         }
     }
@@ -365,7 +365,7 @@ public class GamePlayer {
         // controller rather than by lobby name, because the lobby player is
         // what a fork clones and the controller is what a fork does not
         // attach.
-        Optional<RandomSeatController> seat = randomSeatOf(game);
+        Optional<RandomPlayerController> seat = randomPlayerOf(game);
         GameRecording recording = recordingOf(game, seat, gameSeed, rules);
         playRecorded(match, game, seat, recording);
         gamesPlayed++;
@@ -378,7 +378,7 @@ public class GamePlayer {
 
     /** The game's recording, or null when the run is not instrumented. */
     private GameRecording recordingOf(
-            forge.game.Game game, Optional<RandomSeatController> seat, long gameSeed,
+            forge.game.Game game, Optional<RandomPlayerController> seat, long gameSeed,
             DeckRules rules) {
         if (effectRecords == null) {
             return null;
@@ -386,14 +386,14 @@ public class GamePlayer {
         return new GameRecording(
                 GameRecordingRequest.of(game, effectRecords, effectRecords.nextGameId(), caps)
                         .seeded(gameSeed)
-                        .withRandomSeat(seat.map(s -> Refs.of(s.getPlayer())).orElse(null))
+                        .withRandomPlayer(seat.map(s -> Refs.of(s.getPlayer())).orElse(null))
                         .withForkSeats(GamePlayer::attachForkSeats)
                         .withDecks(rules));
     }
 
     /** Play the game to its end with its recording open, closing the recording whatever happens. */
     private void playRecorded(
-            Match match, forge.game.Game game, Optional<RandomSeatController> seat,
+            Match match, forge.game.Game game, Optional<RandomPlayerController> seat,
             GameRecording recording) {
         Throwable thrown = null;
         try {
@@ -422,7 +422,7 @@ public class GamePlayer {
      * 024 FR-026 keeps that combination out of a run.
      */
     private static void attachSeat(
-            Optional<RandomSeatController> seat, forge.game.Game game, GameRecording recording) {
+            Optional<RandomPlayerController> seat, forge.game.Game game, GameRecording recording) {
         seat.ifPresent(s -> s.attach(
                 game, recording == null ? null : recording.priorityCandidates(),
                 recording == null ? null : recording.fruitlessActivations()));
@@ -466,7 +466,7 @@ public class GamePlayer {
 
     /**
      * Attach a fork's seats to the fork, as {@link #playGame} attaches the
-     * live game's (D4): the random seat with draws seeded from the game's
+     * live game's (D4): the random player with draws seeded from the game's
      * fork seed, so it chooses afresh in the fork as it would live, and
      * nothing drawn from the match's source. Both other seats are the
      * plain AI the copy built.
@@ -474,13 +474,13 @@ public class GamePlayer {
     public static void attachForkSeats(
             forge.game.Game fork, PriorityCandidates candidates,
             FruitlessActivations fruitless, java.util.Random random) {
-        randomSeatOf(fork).ifPresent(s -> s.attach(fork, candidates, fruitless, random));
+        randomPlayerOf(fork).ifPresent(s -> s.attach(fork, candidates, fruitless, random));
     }
 
-    /** The game's random seat, by its controller, or empty when it has none. */
-    static Optional<RandomSeatController> randomSeatOf(forge.game.Game game) {
+    /** The game's random player, by its controller, or empty when it has none. */
+    static Optional<RandomPlayerController> randomPlayerOf(forge.game.Game game) {
         for (Player player : game.getPlayers()) {
-            if (player.getController() instanceof RandomSeatController seat) {
+            if (player.getController() instanceof RandomPlayerController seat) {
                 return Optional.of(seat);
             }
         }

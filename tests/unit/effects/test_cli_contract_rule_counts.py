@@ -17,6 +17,7 @@ import pytest
 
 from effects.domain.default_paths import DEFAULT_CARDS_FOLDER_PATHS
 from effects.infrastructure.cli import build_parser
+from tests.unit.effects.builders import as_older_generation
 
 FIXTURES = Path(__file__).parents[2] / "fixtures" / "effects"
 GEN3 = FIXTURES / "gen3-records.jsonl.gz"
@@ -88,13 +89,8 @@ def _gen3_lines() -> list[str]:
 
 
 def _older(line: str, generation: str) -> str:
-    """A record of an older generation, made of a real gen-3 one: gen-2 has
-    no ``generation`` member, gen-1 no ``random_seat`` either."""
-    data = json.loads(line)
-    del data["generation"]
-    if generation == "gen-1":
-        del data["random_seat"]
-    return json.dumps(data)
+    """A record of an older generation, made of a real gen-3 one."""
+    return json.dumps(as_older_generation(json.loads(line), generation))
 
 
 @pytest.mark.parametrize("workers", [1, 2])
@@ -150,7 +146,7 @@ def test_the_file_and_the_table_agree(tmp_path, capsys):
                    if line.startswith("704.5f"))
     for polarity in ("fires", "does_not_fire"):
         split = "/".join(str(sides.get(polarity, {}).get(s, 0))
-                         for s in ("random_seat", "forge_ai", "aimed"))
+                         for s in ("random_player", "forge_ai", "aimed"))
         assert split in printed
 
 

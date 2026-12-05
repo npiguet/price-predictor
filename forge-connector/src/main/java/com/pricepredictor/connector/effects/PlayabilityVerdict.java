@@ -159,7 +159,7 @@ public record PlayabilityVerdict(
                 .findFirst().orElse(null);
     }
 
-    /** Whether the rules let the activator play it now: what the random seat draws from. */
+    /** Whether the rules let the activator play it now: what the random player draws from. */
     public boolean playable() {
         return canPlay && affordable && hasLegalTarget;
     }

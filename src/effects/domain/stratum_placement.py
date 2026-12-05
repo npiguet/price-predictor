@@ -9,8 +9,8 @@ rules and rule-test-eligible records (:func:`rule_test_eligible`) of games
 two Forge AIs played.
 
 - Only Forge-AI games enter the game-disjoint stratum. The card-disjoint
-  stratum admits games naming a held-out card, random-seat games included
-  (FR-059); any other random-seat game trains.
+  stratum admits games naming a held-out card, random-player games included
+  (FR-059); any other random-player game trains.
 - Card-disjoint: the text holdout fixes the candidate games. Games carrying a
   (rule, polarity) still short of its test games are admitted first, the
   scarcest cell first, then every other candidate in seeded order, all under
@@ -130,8 +130,8 @@ class GameCensus:
     games: frozenset[str]
     #: Games naming a held-out card.
     held_out: frozenset[str]
-    #: Games any of whose records carries ``random_seat``.
-    random_seat: frozenset[str]
+    #: Games any of whose records carries ``random_player``.
+    random_player: frozenset[str]
     #: Games holding a qualifying combat for a ``--game-disjoint-keywords`` keyword.
     keyword_combat: frozenset[str]
     #: Held-out text -> games holding a resolution record acting through it.
@@ -146,10 +146,10 @@ def place_games(census: GameCensus, rule: PlacementRule) -> GameStrata:
     """Every game's stratum and every validation game's half.
 
     The card-disjoint stratum admits every game naming a held-out card,
-    random-seat games included (FR-059); the game-disjoint stratum draws from
+    random-player games included (FR-059); the game-disjoint stratum draws from
     games two Forge AIs played.
     """
-    forge_ai = census.games - census.random_seat
+    forge_ai = census.games - census.random_player
     candidates = forge_ai | (census.held_out & census.games)
     inventories = {
         game: {cell: n for cell, n in inventory.items()

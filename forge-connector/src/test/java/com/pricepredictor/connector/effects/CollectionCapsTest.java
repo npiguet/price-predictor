@@ -120,22 +120,22 @@ class CollectionCapsTest {
                 warning);
     }
 
-    /** The two knobs of the random seat travel like every other cap. */
+    /** The two knobs of the random player travel like every other cap. */
     @Test
-    void theRandomSeatKnobsAreReadFromSystemProperties() {
-        System.setProperty("effect.random.seat.share", "0.125");
-        System.setProperty("effect.random.seat.probability", "0.3");
+    void theRandomPlayerKnobsAreReadFromSystemProperties() {
+        System.setProperty("effect.random.player.share", "0.125");
+        System.setProperty("effect.random.player.probability", "0.3");
         try {
             CollectionCaps caps = CollectionCaps.fromSystemProperties();
-            assertEquals(0.125, caps.randomSeatShare());
-            assertEquals(0.3, caps.randomSeatProbability());
-            assertTrue(caps.randomSeatEnabled());
+            assertEquals(0.125, caps.randomPlayerShare());
+            assertEquals(0.3, caps.randomPlayerProbability());
+            assertTrue(caps.randomPlayerEnabled());
         } finally {
-            System.clearProperty("effect.random.seat.share");
-            System.clearProperty("effect.random.seat.probability");
+            System.clearProperty("effect.random.player.share");
+            System.clearProperty("effect.random.player.probability");
         }
-        assertEquals(0.0, CollectionCaps.defaults().randomSeatShare());
-        assertFalse(CollectionCaps.defaults().randomSeatEnabled());
+        assertEquals(0.0, CollectionCaps.defaults().randomPlayerShare());
+        assertFalse(CollectionCaps.defaults().randomPlayerEnabled());
     }
 
     /**

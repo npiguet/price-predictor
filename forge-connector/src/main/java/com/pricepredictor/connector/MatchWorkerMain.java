@@ -49,9 +49,9 @@ import java.util.TreeMap;
  *       {@link MatchGenerator#rollIsFileSample()}.</li>
  *   <li>{@code -Dmatch.best.of=<N>} — number of games per match (default 7). Must be a
  *       positive odd integer; any size is valid (Bo1, Bo3, Bo7, Bo17, …).</li>
- *   <li>{@code -Deffect.random.seat.share=<F>} and
- *       {@code -Deffect.random.seat.probability=<P>} — in a share {@code F} of
- *       matches, one seat chosen per match is a {@link RandomSeatController}
+ *   <li>{@code -Deffect.random.player.share=<F>} and
+ *       {@code -Deffect.random.player.probability=<P>} — in a share {@code F} of
+ *       matches, one seat chosen per match is a {@link RandomPlayerController}
  *       that draws uniformly from the legal options with probability {@code P}
  *       at each decision point (024 FR-021). Such a match writes effect records
  *       and its progress line, never a sealed row (024 FR-025). Read with the
@@ -413,13 +413,13 @@ public class MatchWorkerMain {
         // quietly empty. This is what names that, for a reader of the log;
         // the supervisor reads both from the status line (WorkerStatus).
         System.out.println(PatchHooks.report());
-        if (caps.randomSeatEnabled()) {
+        if (caps.randomPlayerEnabled()) {
             // Named at startup the way the probe state is: a run whose
-            // random-seat matches wrote no sealed rows is a run someone
+            // random-player matches wrote no sealed rows is a run someone
             // asked for, and the log is where that is checked.
-            System.out.println("Random seat: share=" + caps.randomSeatShare()
-                    + ", probability=" + caps.randomSeatProbability()
-                    + " (random-seat matches write effect records only)");
+            System.out.println("Random player: share=" + caps.randomPlayerShare()
+                    + ", probability=" + caps.randomPlayerProbability()
+                    + " (random-player matches write effect records only)");
         }
         caps.aimedAt().ifPresent(rules -> System.out.println(
                 "Aimed at: " + (rules.isEmpty() ? "no rule" : String.join(",", rules))
@@ -456,11 +456,11 @@ public class MatchWorkerMain {
             Optional<SealedCorpus> sealedCorpus,
             Optional<ProgressWriter> progress) {
         // Records-only per match (024 FR-025), beside the per-worker mode an
-        // absent corpus expresses: a random-seat match had one seat playing
+        // absent corpus expresses: a random-player match had one seat playing
         // at random, so its outcome says nothing about either deck and
         // neither sealed file may take a row from it. Its effect records
         // were written as the games ran; only the progress line is left.
-        if (!result.randomSeat()) {
+        if (!result.randomPlayer()) {
             sealedCorpus.ifPresent(corpus -> corpus.record(result));
         }
         // Unconditional on the corpus: a records-only round (none) must still

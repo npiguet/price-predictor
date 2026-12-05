@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The game's outcome in a real match, played through {@link
- * GamePlayer#playMatch} as a worker plays it: a random seat that never
+ * GamePlayer#playMatch} as a worker plays it: a random player that never
  * passes while a non-mana ability is playable, with Mischievous Poltergeist's
  * "Pay 1 life" in the deck. The seat never draws a payment that leaves it at
  * 0 life, so these games end in combat, and a combat game-end record holds
@@ -54,10 +54,10 @@ class GameOutcomeRecordingTest {
     @Test
     void aGameEndingInCombatWritesTheOutcomeOnceAndTheMarkerLast() throws IOException {
         RecordShardWriter writer = new RecordShardWriter(dir, new ShardId("run", 0, "l1"));
-        CollectionCaps randomSeat = TestCaps.caps().interventions(0).probes(0)
-                .randomSeat(new TestCaps.RandomSeat(1.0, 1.0)).build();
+        CollectionCaps randomPlayer = TestCaps.caps().interventions(0).probes(0)
+                .randomPlayer(new TestCaps.RandomPlayer(1.0, 1.0)).build();
         GamePlayer player = new GamePlayer(new GamePlayer.Config(
-                2, writer, randomSeat, WorkerStop.NEVER, Match::startGame, () -> 1L));
+                2, writer, randomPlayer, WorkerStop.NEVER, Match::startGame, () -> 1L));
 
         Random was = MyRandom.getRandom();
         MyRandom.setRandom(new Random(MATCH_SEED));

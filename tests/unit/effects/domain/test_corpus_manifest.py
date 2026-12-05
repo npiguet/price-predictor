@@ -220,7 +220,7 @@ def _gen3_fields(**extra_map) -> dict:
         BudgetedRecord(game="g6", record_hash=6, klass="effects", text="t6", natural=1,
                        source=RuleSource.FORGE_AI, tags=(("702.16e", Polarity.FIRES),)),
         BudgetedRecord(game="g2", record_hash=2, klass="effects", text="t2", natural=1,
-                       source=RuleSource.RANDOM_SEAT,
+                       source=RuleSource.RANDOM_PLAYER,
                        tags=(("702.16e", Polarity.DOES_NOT_FIRE), ("510.1", Polarity.FIRES))),
     ]
     budgets = plan_rule_budgets(records, BudgetInputs(
@@ -268,7 +268,7 @@ def test_the_gen3_fields_hold_what_the_build_decided():
                    "added": {"forge_ai": 2}, "drawn": {"forge_ai": 2}, "shortfall": 0}
     assert data["rules"]["effects"]["702.16e"]["does_not_fire"]["shortfall"] == 2
     assert data["rules"]["effects"]["510.1"]["fires"]["share"] is None
-    assert data["unbudgeted_rules"] == {"510.1": {"fires": {"random_seat": 1}}}
+    assert data["unbudgeted_rules"] == {"510.1": {"fires": {"random_player": 1}}}
     assert data["one_sided_rules"] == {"effects": ["702.16e"]}
     assert data["rule_map"]["702.16e"] == {"verdict": "trained",
                                            "outputs": ["damage_taken", "gate"]}
@@ -290,7 +290,7 @@ def test_an_unbudgeted_rule_no_training_record_shows_is_still_named():
 
     fields = _gen3_fields(**{"502.3": RuleMapEntry("502.3", MapVerdict.MISSING)})
     data = json.loads(json.dumps(manifest(**fields).as_dict()))
-    assert data["unbudgeted_rules"] == {"502.3": {}, "510.1": {"fires": {"random_seat": 1}}}
+    assert data["unbudgeted_rules"] == {"502.3": {}, "510.1": {"fires": {"random_player": 1}}}
 
 
 def test_the_collection_fields_round_trip():

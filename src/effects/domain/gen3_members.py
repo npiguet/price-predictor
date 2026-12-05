@@ -156,7 +156,7 @@ MEMBERS: tuple[Member, ...] = (
     Member(Site.RECORD, "fork_kind", when="a fork's record (fork true)"),
     Member(Site.RECORD, "synthetic",
            fixed="false from every collector; only build-corpus's protection copies are"),
-    Member(Site.RECORD, "random_seat"),
+    Member(Site.RECORD, "random_player"),
     Member(Site.RECORD, "what_if", when="a blockers record (its own finding)"),
     Member(Site.RECORD, "aimed_at",
            when="a collect-coverage or collect-variants run's record, or a directed fork's"),

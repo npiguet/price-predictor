@@ -13,7 +13,7 @@ import java.util.List;
  * ({@code match-outcomes.txt} and {@code cards-played.txt}, its
  * {@link SealedCorpus}).
  *
- * <p>{@code randomSeat} marks a match one of whose seats was the random seat
+ * <p>{@code randomPlayer} marks a match one of whose seats was the random player
  * (024 FR-021). Such a match is effect records only: the worker writes its
  * progress line and neither sealed row (024 FR-025), because one seat played at
  * random and the outcome says nothing about either deck. The rows are still
@@ -22,7 +22,7 @@ import java.util.List;
  * the rows.
  */
 public record MatchGenerationResult(
-        MatchResult matchResult, List<CardsPlayedRow> cardsPlayedRows, boolean randomSeat) {
+        MatchResult matchResult, List<CardsPlayedRow> cardsPlayedRows, boolean randomPlayer) {
 
     public MatchGenerationResult {
         if (matchResult == null) {
@@ -32,7 +32,7 @@ public record MatchGenerationResult(
             throw new IllegalArgumentException("cardsPlayedRows must not be null");
         }
         boolean rowsMatch = cardsPlayedRows.size() == matchResult.games().size();
-        if (!rowsMatch && !(randomSeat && cardsPlayedRows.isEmpty())) {
+        if (!rowsMatch && !(randomPlayer && cardsPlayedRows.isEmpty())) {
             throw new IllegalArgumentException(
                     "cardsPlayedRows size (" + cardsPlayedRows.size()
                             + ") must match parent games length ("

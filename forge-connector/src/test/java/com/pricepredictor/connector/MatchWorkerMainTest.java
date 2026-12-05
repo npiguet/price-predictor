@@ -242,32 +242,32 @@ class MatchWorkerMainTest {
     }
 
     /**
-     * 024 FR-025: a match with a random seat writes its progress line and nothing
+     * 024 FR-025: a match with a random player writes its progress line and nothing
      * to either sealed file, even with the sealed corpus wired (Feature 024 story 3
      * scenario 5). Its effect records were written as the games ran; the
      * outcome of a game one seat played at random says nothing about a deck.
      */
     @Test
-    void aRandomSeatMatchAddsNoOutcomeOrCardsPlayedRow(@TempDir Path tmp) throws IOException {
+    void aRandomPlayerMatchAddsNoOutcomeOrCardsPlayedRow(@TempDir Path tmp) throws IOException {
         Path outcomesFile = tmp.resolve("match-outcomes.txt");
         Path cardsPlayedFile = tmp.resolve("cards-played.txt");
         Path progressFile = tmp.resolve("run.progress.txt");
         MatchGenerationResult ordinary = twoGameResult();
-        MatchGenerationResult randomSeat = new MatchGenerationResult(
+        MatchGenerationResult randomPlayer = new MatchGenerationResult(
                 ordinary.matchResult(), ordinary.cardsPlayedRows(), true);
 
-        MatchWorkerMain.recordMatch(randomSeat,
+        MatchWorkerMain.recordMatch(randomPlayer,
                 Optional.of(SealedCorpus.beside(outcomesFile)),
                 Optional.of(new ProgressWriter(progressFile)));
 
-        assertFalse(Files.exists(outcomesFile), "no match-outcomes row for a random-seat match");
+        assertFalse(Files.exists(outcomesFile), "no match-outcomes row for a random-player match");
         assertFalse(Files.exists(cardsPlayedFile), "no cards-played row either");
         assertEquals(1, Files.readAllLines(progressFile).size(), "the progress line is written");
     }
 
-    /** The result still validates its rows for an ordinary match, and tolerates none for a random-seat one. */
+    /** The result still validates its rows for an ordinary match, and tolerates none for a random-player one. */
     @Test
-    void aRandomSeatResultMayCarryNoRows() {
+    void aRandomPlayerResultMayCarryNoRows() {
         MatchResult matchResult = twoGameResult().matchResult();
         assertDoesNotThrow(() -> new MatchGenerationResult(matchResult, List.of(), true));
         assertThrows(IllegalArgumentException.class,

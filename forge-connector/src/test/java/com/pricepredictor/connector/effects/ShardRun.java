@@ -81,8 +81,8 @@ final class ShardRun {
     record Hooked(Game game, CollectionCaps caps, String why) {
     }
 
-    /** A game whose two collectors a test drives by hand, and the match's random seat, if any. */
-    record ByHand(Game game, CollectionCaps caps, String randomSeatPlayerId) {
+    /** A game whose two collectors a test drives by hand, and the match's random player, if any. */
+    record ByHand(Game game, CollectionCaps caps, String randomPlayerId) {
     }
 
     /** A game to fork once, the caps and seed the fork runs under, and the ability it is forced to resolve. */
@@ -122,13 +122,13 @@ final class ShardRun {
         return shardOf(dir, new ByHand(game, caps, null), body);
     }
 
-    /** The same, for a match whose random seat is {@code randomSeatPlayerId}. */
-    static List<String> recordsWithRandomSeat(
-            Path dir, Game game, String randomSeatPlayerId, Body body) throws Throwable {
-        return records(dir, new ByHand(game, TestCaps.unprobed(), randomSeatPlayerId), body);
+    /** The same, for a match whose random player is {@code randomPlayerId}. */
+    static List<String> recordsWithRandomPlayer(
+            Path dir, Game game, String randomPlayerId, Body body) throws Throwable {
+        return records(dir, new ByHand(game, TestCaps.unprobed(), randomPlayerId), body);
     }
 
-    /** The same, under the caps and random seat {@code run} names. */
+    /** The same, under the caps and random player {@code run} names. */
     static List<String> records(Path dir, ByHand run, Body body) throws Throwable {
         return readShard(shardOf(dir, run, body));
     }
@@ -138,10 +138,10 @@ final class ShardRun {
         Game game = run.game();
         try {
             BusBracketCollector bracket = new BusBracketCollector(
-                    game, TestCollectors.context(writer, GAME_ID, run.randomSeatPlayerId()),
+                    game, TestCollectors.context(writer, GAME_ID, run.randomPlayerId()),
                     recordId -> { });
             try (Channels collectors = Channels.of(game, new Channels.Setup(
-                    TestCollectors.context(writer, GAME_ID, run.randomSeatPlayerId()),
+                    TestCollectors.context(writer, GAME_ID, run.randomPlayerId()),
                     run.caps(), SEED, bracket))) {
                 body.run(bracket, collectors);
             }

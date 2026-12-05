@@ -25,7 +25,7 @@ _COUNTS = {
     "generation": "gen-3",
     "rules": {
         "702.2b": {"fires": {"forge_ai": 150, "aimed": 30},
-                   "does_not_fire": {"random_seat": 20, "forge_ai": 10}},
+                   "does_not_fire": {"random_player": 20, "forge_ai": 10}},
         "704.5f": {"fires": {"forge_ai": 99}, "does_not_fire": {"forge_ai": 400}},
         "613.1": {"fires": {"forge_ai": 1}},
     },

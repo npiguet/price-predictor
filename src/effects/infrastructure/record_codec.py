@@ -51,7 +51,7 @@ from effects.infrastructure.record_codec_values import _keys_to_json
 _KNOWN_ENVELOPE_KEYS = frozenset({
     "record_id", "generation", "run_id", "timestamp", "game_id", "kind", "moment", "subkind",
     "link_id", "mirror_of", "variant_of", "mode", "interventional", "fork", "fork_kind",
-    "synthetic", "random_seat", "what_if", "aimed_at", "directed", "copy_dropped", "curation",
+    "synthetic", "random_player", "what_if", "aimed_at", "directed", "copy_dropped", "curation",
     "actor_player",
     "ability",
     "ability_unresolved", "state", "payload",
@@ -70,7 +70,7 @@ def record_to_dict(record: EffectRecord) -> dict:
 
 
 def _identity_to_json(record: EffectRecord) -> dict:
-    """The envelope's ids, kind and flags, ``record_id`` to ``random_seat``."""
+    """The envelope's ids, kind and flags, ``record_id`` to ``random_player``."""
     out: dict = {
         "record_id": record.record_id,
         "generation": record.generation,
@@ -90,7 +90,7 @@ def _identity_to_json(record: EffectRecord) -> dict:
     # A fork's record alone, beside the flag it says more about.
     if record.fork_kind is not None:
         out["fork_kind"] = record.fork_kind.value
-    return out | {"synthetic": record.synthetic, "random_seat": record.random_seat}
+    return out | {"synthetic": record.synthetic, "random_player": record.random_player}
 
 
 def _tags_to_json(record: EffectRecord) -> dict:
@@ -231,7 +231,7 @@ def record_from_dict(data: dict) -> EffectRecord:
         fork=data["fork"],
         fork_kind=ForkKind(fork_kind) if fork_kind is not None else None,
         synthetic=data["synthetic"],
-        random_seat=data["random_seat"],
+        random_player=data["random_player"],
         what_if=data.get("what_if"),
         generation=data["generation"],
         aimed_at=tuple(aimed_at) if aimed_at is not None else None,

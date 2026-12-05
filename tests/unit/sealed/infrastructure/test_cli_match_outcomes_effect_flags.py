@@ -14,7 +14,7 @@ from sealed.domain.collection_caps import DEFAULT_PROBE_KEYWORDS as EFFECT_PROBE
 from sealed.infrastructure.cli import build_parser
 from sealed.infrastructure.cli_match_outcomes import (
     _effect_collection_caps,
-    check_random_seat_flags,
+    check_random_player_flags,
     run_match_outcomes,
 )
 from sealed.infrastructure.effect_collection_flags import (
@@ -149,39 +149,39 @@ class TestProbesAnnounceThemselves:
             assert keyword in line
 
 
-class TestRandomSeatFlags:
+class TestRandomPlayerFlags:
     """FR-021 and FR-026 (spec Story 3 scenario 11)."""
 
     def test_the_share_defaults_to_off_and_p_has_no_default(self):
         args = parse("match-outcomes")
-        assert args.random_seat_share == 0.0
-        assert args.random_seat_probability is None
-        assert check_random_seat_flags(args) is None
+        assert args.random_player_share == 0.0
+        assert args.random_player_probability is None
+        assert check_random_player_flags(args) is None
 
     def test_a_complete_request_is_accepted(self):
         args = parse(
             "match-outcomes", "--effect-records", "out/",
-            "--random-seat-share", "0.125", "--random-seat-probability", "0.25",
+            "--random-player-share", "0.125", "--random-player-probability", "0.25",
         )
-        assert check_random_seat_flags(args) is None
+        assert check_random_player_flags(args) is None
 
     @pytest.mark.parametrize(
         ("argv", "complaint"),
         [
-            (("--effect-records", "out/", "--random-seat-share", "0.125"),
-             "needs --random-seat-probability"),
-            (("--random-seat-share", "0.125", "--random-seat-probability", "0.5"),
+            (("--effect-records", "out/", "--random-player-share", "0.125"),
+             "needs --random-player-probability"),
+            (("--random-player-share", "0.125", "--random-player-probability", "0.5"),
              "needs --effect-records"),
-            (("--effect-records", "out/", "--random-seat-share", "1.5",
-              "--random-seat-probability", "0.5"), "between 0 and 1"),
-            (("--effect-records", "out/", "--random-seat-share", "-0.1",
-              "--random-seat-probability", "0.5"), "between 0 and 1"),
-            (("--effect-records", "out/", "--random-seat-share", "0.5",
-              "--random-seat-probability", "1.2"), "between 0 and 1"),
+            (("--effect-records", "out/", "--random-player-share", "1.5",
+              "--random-player-probability", "0.5"), "between 0 and 1"),
+            (("--effect-records", "out/", "--random-player-share", "-0.1",
+              "--random-player-probability", "0.5"), "between 0 and 1"),
+            (("--effect-records", "out/", "--random-player-share", "0.5",
+              "--random-player-probability", "1.2"), "between 0 and 1"),
         ],
     )
     def test_an_incomplete_or_out_of_range_request_is_refused(self, argv, complaint):
-        assert complaint in check_random_seat_flags(parse("match-outcomes", *argv))
+        assert complaint in check_random_player_flags(parse("match-outcomes", *argv))
 
     def test_the_refusal_happens_before_any_game(self, monkeypatch, capsys):
         """No supervisor is constructed, so no worker spawns."""
@@ -191,9 +191,9 @@ class TestRandomSeatFlags:
             raise AssertionError("a refused run must not start a supervisor")
 
         monkeypatch.setattr(module, "MatchOutcomeSupervisor", no_supervisor)
-        args = parse("match-outcomes", "--random-seat-share", "0.125")
+        args = parse("match-outcomes", "--random-player-share", "0.125")
         assert run_match_outcomes(args) == 2
-        assert "--random-seat-probability" in capsys.readouterr().err
+        assert "--random-player-probability" in capsys.readouterr().err
 
 
 class TestDecisionSamplingRates:

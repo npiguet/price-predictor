@@ -20,7 +20,7 @@ import java.util.function.Supplier;
  * <p>A game is recorded by three collectors: the bracket on the event bus,
  * the patched collectors on the engine's static hooks, and stage three's
  * forks. They describe the same game, so they share its id, its attribution
- * mode, the match's random seat and the rules the run aimed at, and each is
+ * mode, the match's random player and the rules the run aimed at, and each is
  * handed those in a context of
  * its own when it is built. Nothing is set after construction, so no
  * collector can be wired in the wrong order or miss a seat another one learnt.
@@ -374,7 +374,7 @@ public final class GameRecording implements AutoCloseable {
     }
 
     /**
-     * The priority stops' candidates, which the random seat draws from, so
+     * The priority stops' candidates, which the random player draws from, so
      * its plays and its decision records agree (FR-033, FR-040).
      */
     public PriorityCandidates priorityCandidates() {
@@ -383,7 +383,7 @@ public final class GameRecording implements AutoCloseable {
 
     /**
      * The free activations that changed nothing this turn, which the random
-     * seat does not draw again until the turn ends (FR-040).
+     * player does not draw again until the turn ends (FR-040).
      */
     public FruitlessActivations fruitlessActivations() {
         return bracket.fruitlessActivations();

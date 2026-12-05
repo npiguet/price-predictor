@@ -14,7 +14,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** What the random seat is told not to draw again this turn (FR-040). */
+/** What the random player is told not to draw again this turn (FR-040). */
 @ExtendWith(ForgeExtension.class)
 class FruitlessActivationsTest {
 

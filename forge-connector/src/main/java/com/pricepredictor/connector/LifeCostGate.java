@@ -7,7 +7,7 @@ import forge.game.player.Player;
 import forge.game.spellability.SpellAbility;
 
 /**
- * The random seat's one refusal on a cost: it never draws a play whose life
+ * The random player's one refusal on a cost: it never draws a play whose life
  * payment would leave it at 0 or less.
  *
  * <p>The rules let a player pay life down to 0 ({@code canPayLife} is true

@@ -26,7 +26,7 @@ import java.util.function.Predicate;
  * mana cannot be paid.
  *
  * <p>The verdict asks {@link #manaPayable}: is there a choice of the creatures
- * to tap that leaves the mana payable. The random seat's draw asks
+ * to tap that leaves the mana payable. The random player's draw asks
  * {@link #drawLeavingMana} for the creatures it taps, and holds them
  * ({@link #hold}) until the cost is paid, so the AI's mana payment, which
  * runs before the tap part pays and knows nothing of the draw, takes its mana

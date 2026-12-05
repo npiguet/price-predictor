@@ -20,6 +20,7 @@ from tests.unit.effects.application.validate_corpus_support import (
     _named,
     _resolution,
 )
+from tests.unit.effects.builders import as_older_generation
 from tests.unit.effects.record_builders import make_record
 
 
@@ -109,12 +110,12 @@ class TestWhatIfPresence:
         assert not finding.ok
         assert "1 with what_if on some blockers records only" in finding.measured, finding.measured
 
-    def test_a_record_without_random_seat_is_short(self, tmp_path):
+    def test_a_record_without_random_player_is_short(self, tmp_path):
         rows = self._rows(what_if=False)
-        rows[0].pop("random_seat")
+        rows[0].pop("random_player")
         self._write(tmp_path / "a.jsonl", rows)
         finding = self._finding(tmp_path, "gen-3 fields")
-        assert not finding.ok and "record.random_seat 1" in finding.detail[0]
+        assert not finding.ok and "record.random_player 1" in finding.detail[0]
 
     def test_what_if_on_another_kind_is_refused_by_the_reader(self, tmp_path):
         """The record model rejects it outright, so it never reaches a tally."""
@@ -272,18 +273,12 @@ class TestGen3FieldPresence:
         finding = _named(self._findings(tmp_path, rows), "curation")
         assert not finding.ok and finding.measured.startswith("1 record(s) in 1 of 1")
 
-    @pytest.mark.parametrize(("dropped", "named"), [
-        (("generation",), "gen-2"),
-        (("generation", "random_seat"), "gen-1"),
-    ])
-    def test_a_record_of_an_older_generation_is_refused_naming_it(
-        self, tmp_path, dropped, named,
-    ):
+    @pytest.mark.parametrize("named", ["gen-2", "gen-1"])
+    def test_a_record_of_an_older_generation_is_refused_naming_it(self, tmp_path, named):
         from effects.domain.shard_generation import OlderGenerationError
 
         rows = self._golden()
-        for member in dropped:
-            del rows[1][member]
+        as_older_generation(rows[1], named)
         with pytest.raises(OlderGenerationError,
                            match=rf"a\.jsonl, line 2: the record is {named} "):
             self._findings(tmp_path, rows)

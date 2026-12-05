@@ -69,7 +69,7 @@ FORK_SOURCE = "fork"
 #: directed fork's records (``aimed``) are the forks' own, so a rule whose
 #: side only they show would read as covered, leave the list and stop the
 #: forks that make them.
-DECIDING_SOURCES = frozenset({"forge_ai", "random_seat"})
+DECIDING_SOURCES = frozenset({"forge_ai", "random_player"})
 
 
 def side_records(by_source, sources=None):

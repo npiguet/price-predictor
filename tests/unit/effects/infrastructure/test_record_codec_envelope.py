@@ -18,7 +18,7 @@ from effects.infrastructure.record_codec import (
 from effects.infrastructure.shard_io import (
     read_shard,
 )
-from tests.unit.effects.builders import gen3_fixture_records
+from tests.unit.effects.builders import as_older_generation, gen3_fixture_records
 from tests.unit.effects.infrastructure.record_codec_support import (
     ALL_KINDS,
     _record,
@@ -26,8 +26,8 @@ from tests.unit.effects.infrastructure.record_codec_support import (
 from tests.unit.effects.record_builders import make_record
 
 
-class TestTheRandomSeatAndWhatIf:
-    """``random_seat`` and ``what_if`` (FR-030, FR-031, FR-033)."""
+class TestTheRandomPlayerAndWhatIf:
+    """``random_player`` and ``what_if`` (FR-030, FR-031, FR-033)."""
 
     def test_what_if_round_trips_on_a_legality_record(self):
         for value in (True, False):
@@ -39,13 +39,13 @@ class TestTheRandomSeatAndWhatIf:
     def test_what_if_is_written_only_when_set(self):
         data = record_to_dict(_record(**ALL_KINDS["playability-blockers"]))
         assert "what_if" not in data
-        assert data["random_seat"] is False
+        assert data["random_player"] is False
 
-    def test_random_seat_follows_synthetic_in_the_envelope(self):
+    def test_random_player_follows_synthetic_in_the_envelope(self):
         keys = list(record_to_dict(_record(**ALL_KINDS["playability-blockers"],
                                            what_if=False)))
-        assert keys.index("random_seat") == keys.index("synthetic") + 1
-        assert keys.index("what_if") == keys.index("random_seat") + 1
+        assert keys.index("random_player") == keys.index("synthetic") + 1
+        assert keys.index("what_if") == keys.index("random_player") + 1
 
 
 class TestGen3EnvelopeFields:
@@ -125,35 +125,26 @@ class TestGen3EnvelopeFields:
 class TestAnOlderRecordIsRefused:
     """A record of an older generation, with no ``generation`` member, is
     refused where it is decoded, naming its generation (FR-033). Built from a
-    real gen-3 record less what the older generation did not write."""
+    real gen-3 record as the older generation wrote it."""
 
     @staticmethod
-    def _older(*dropped: str) -> dict:
-        raw = gen3_fixture_records()[0]
-        for member in dropped:
-            del raw[member]
-        return raw
+    def _older(generation: str) -> dict:
+        return as_older_generation(gen3_fixture_records()[0], generation)
 
-    @pytest.mark.parametrize(("dropped", "named"), [
-        (("generation",), "gen-2"),
-        (("generation", "random_seat"), "gen-1"),
-    ])
-    def test_its_decode_is_refused_naming_its_generation(self, dropped, named):
+    @pytest.mark.parametrize("named", ["gen-2", "gen-1"])
+    def test_its_decode_is_refused_naming_its_generation(self, named):
         from effects.domain.shard_generation import OlderGenerationError
 
         with pytest.raises(OlderGenerationError, match=f"the record is {named} "):
-            record_from_dict(self._older(*dropped))
+            record_from_dict(self._older(named))
 
-    @pytest.mark.parametrize(("dropped", "named"), [
-        (("generation",), "gen-2"),
-        (("generation", "random_seat"), "gen-1"),
-    ])
-    def test_in_a_shard_it_names_the_shard_and_line(self, tmp_path, dropped, named):
+    @pytest.mark.parametrize("named", ["gen-2", "gen-1"])
+    def test_in_a_shard_it_names_the_shard_and_line(self, tmp_path, named):
         from effects.domain.shard_generation import OlderGenerationError
         from effects.infrastructure.shard_io import require_generation
 
         path = tmp_path / "old.jsonl"
-        path.write_text(json.dumps(self._older(*dropped)) + "\n", encoding="utf-8")
+        path.write_text(json.dumps(self._older(named)) + "\n", encoding="utf-8")
         for read in (lambda: list(read_shard(path)), lambda: require_generation([path])):
             with pytest.raises(OlderGenerationError,
                                match=rf"old\.jsonl, line 1: the record is {named} "):

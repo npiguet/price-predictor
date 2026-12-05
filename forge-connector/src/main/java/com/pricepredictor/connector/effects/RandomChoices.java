@@ -24,7 +24,7 @@ import java.util.Random;
  *
  * <p>Two callers, one implementation. An interventional fork forces an ability
  * the AI never chose and wants what the effect <b>does</b> rather than what the
- * AI thinks is good, so it draws at random; the random seat makes the same
+ * AI thinks is good, so it draws at random; the random player makes the same
  * draws for a play it picked at random, with no {@code P} gate (024 FR-022c). Both
  * need {@code MinCharmNum}, repeated modes and Pawprint honoured (024 FR-022c,
  * 024 FR-029f), so one implementation serves both.
@@ -59,7 +59,7 @@ public final class RandomChoices {
      * Draw a charm's modes, without setting or chaining them.
      *
      * <p>The chosen entries are the charm's own {@code Choices$} objects, as
-     * {@code CharmEffect.makeChoices} expects them: the random seat sets them
+     * {@code CharmEffect.makeChoices} expects them: the random player sets them
      * as the chosen list and lets the cast's own {@code makeChoices} chain
      * clones of them, which is how a mode's targets, drawn on the original,
      * reach the clone that resolves.
@@ -341,7 +341,7 @@ public final class RandomChoices {
      *
      * <p>Left alone where the ability has no X or already has one: the engine
      * asks the controller only for an unannounced X, and an announced one is
-     * what both the random seat's cast and the fork's direct push read.
+     * what both the random player's cast and the fork's direct push read.
      *
      * @param payer the player whose mana bounds the draw, or null for a
      *              resolution nobody pays for, where {@code floor} is the
@@ -385,7 +385,7 @@ public final class RandomChoices {
      * first {@code count} of a shuffled copy; {@code items} itself is left in
      * its order.
      *
-     * <p>Shared with the random seat's cost payment so that every uniform
+     * <p>Shared with the random player's cost payment so that every uniform
      * subset either caller draws consumes the source the same way.
      */
     public static <T> List<T> drawDistinct(Collection<? extends T> items, int count,

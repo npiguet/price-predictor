@@ -140,7 +140,7 @@ final class PatchedCollectors implements AutoCloseable {
         channels.phase().alsoTell(sink);
     }
 
-    /** The priority stops' candidates, which the random seat draws from. */
+    /** The priority stops' candidates, which the random player draws from. */
     PriorityCandidates priorityCandidates() {
         return channels.candidates();
     }

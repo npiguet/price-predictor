@@ -60,8 +60,8 @@ class TapCreatureCostTest {
     /** The Horn's activation as the seat's priority stop lists it. */
     private static Game newGame() {
         Game game = TestBoard.twoPlayerGame(PhaseType.MAIN1,
-                new RandomSeatLobbyPlayer("a", 1.0, new Random(1L)), new LobbyPlayerAi("b", null));
-        GamePlayer.randomSeatOf(game).orElseThrow().attach(game, null, null);
+                new RandomPlayerLobbyPlayer("a", 1.0, new Random(1L)), new LobbyPlayerAi("b", null));
+        GamePlayer.randomPlayerOf(game).orElseThrow().attach(game, null, null);
         return game;
     }
 

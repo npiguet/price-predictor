@@ -9,6 +9,8 @@ from pathlib import Path
 
 import rule_breadth
 
+from tests.unit.effects.builders import as_older_generation
+
 FIXTURES = Path(__file__).parents[2] / "fixtures" / "effects"
 SIDECARS = FIXTURES / "gen3-sidecars"
 
@@ -53,7 +55,7 @@ def test_a_set_of_an_older_generation_exits_1_naming_it(tmp_path, caplog):
     records.mkdir()
     with gzip.open(FIXTURES / "gen3-records.jsonl.gz", "rt", encoding="utf-8") as source:
         data = json.loads(next(source))
-    del data["generation"]
+    as_older_generation(data, "gen-2")
     (records / "gen2.jsonl").write_text(json.dumps(data) + "\n", encoding="utf-8")
     with caplog.at_level("ERROR"):
         assert rule_breadth.main([

@@ -86,7 +86,7 @@ class RuleTag:
 class RuleSource(StrEnum):
     """Where a tagged record came from, which decides what it can be trusted
     for (FR-008): a fork of a live game's moment, aimed collection, or a
-    natural record of a game with or without a random seat.
+    natural record of a game with or without a random player.
 
     ``fork`` is a probe's, an intervention's or a protection fork's record
     (:data:`FORK_SOURCE_ORIGINS`): it re-records a moment its live game
@@ -95,21 +95,21 @@ class RuleSource(StrEnum):
     ``aimed``, a record of its own.
     """
 
-    RANDOM_SEAT = "random_seat"
+    RANDOM_PLAYER = "random_player"
     FORGE_AI = "forge_ai"
     AIMED = "aimed"
     FORK = "fork"
 
     @classmethod
-    def of(cls, *, fork: bool, aimed: bool, random_seat_game: bool) -> RuleSource:
+    def of(cls, *, fork: bool, aimed: bool, random_player_game: bool) -> RuleSource:
         """``fork`` whatever else holds (a coverage run's probe carries its
         game's ``aimed_at`` too); else ``aimed`` whatever the game; else by
-        whether the game had a random seat."""
+        whether the game had a random player."""
         if fork:
             return cls.FORK
         if aimed:
             return cls.AIMED
-        return cls.RANDOM_SEAT if random_seat_game else cls.FORGE_AI
+        return cls.RANDOM_PLAYER if random_player_game else cls.FORGE_AI
 
 
 #: The origins counted under :attr:`RuleSource.FORK`.

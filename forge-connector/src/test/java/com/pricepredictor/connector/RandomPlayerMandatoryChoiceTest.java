@@ -19,26 +19,26 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The random seat makes a mandatory choice a resolving effect asks of it.
+ * The random player makes a mandatory choice a resolving effect asks of it.
  *
  * <p>Forge's {@code AttachAi} answers what an Equipment attaches to with
  * nothing when the creature is "useless" to it (detained, unable to attack or
  * block, tapped for good), whether or not the choice is optional, so a
- * random-seat Equip aimed at such a creature resolved doing nothing.
+ * random-player Equip aimed at such a creature resolved doing nothing.
  */
 @ExtendWith(ForgeExtension.class)
-class RandomSeatMandatoryChoiceTest {
+class RandomPlayerMandatoryChoiceTest {
 
     @Test
-    void aRandomSeatEquipOntoAUselessCreatureAttaches() {
+    void aRandomPlayerEquipOntoAUselessCreatureAttaches() {
         Game game = TestBoard.twoPlayerGame(PhaseType.MAIN1,
-                new RandomSeatLobbyPlayer("a", 1.0, new Random(1L)), new LobbyPlayerAi("b", null));
+                new RandomPlayerLobbyPlayer("a", 1.0, new Random(1L)), new LobbyPlayerAi("b", null));
         Player a = game.getPlayers().get(0);
         TestBoard.inPlay(game, a, "Plains");
         Card bonesplitter = TestBoard.inPlay(game, a, "Bonesplitter");
         Card bears = TestBoard.inPlay(game, a, "Grizzly Bears");
         bears.detain(game.getPlayers().get(1));
-        RandomSeatController seat = GamePlayer.randomSeatOf(game).orElseThrow();
+        RandomPlayerController seat = GamePlayer.randomPlayerOf(game).orElseThrow();
         seat.attach(game, null, null);
 
         List<SpellAbility> chosen = seat.chooseSpellAbilityToPlay();

@@ -71,17 +71,16 @@ class TestAnOlderRecordStopsTheCount:
 
     @staticmethod
     def _older_shard(tmp_path: Path) -> Path:
-        """The gen-3 fixture's records less ``generation``: gen-2's."""
+        """The gen-3 fixture's records as gen-2 wrote them."""
         import gzip
         import json
 
-        from tests.unit.effects.builders import gen3_fixture_records
+        from tests.unit.effects.builders import as_older_generation, gen3_fixture_records
 
         path = tmp_path / "old.jsonl.gz"
         with gzip.open(path, "wt", encoding="utf-8") as out:
             for data in gen3_fixture_records():
-                del data["generation"]
-                out.write(json.dumps(data) + "\n")
+                out.write(json.dumps(as_older_generation(data, "gen-2")) + "\n")
         return path
 
     def test_the_card_count_refuses_it_naming_its_generation(self, tmp_path):

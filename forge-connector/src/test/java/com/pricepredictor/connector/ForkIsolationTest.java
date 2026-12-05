@@ -35,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * timestamps or ids, or changed its board shows here as a live record that
  * differs, from the first record it touched on. The directed forks include
  * ones whose variant forces a play (FR-010b): 704.5f's Disfigure or Last Gasp
- * cast at the bound creature, by a plain AI seat and by a random seat.
+ * cast at the bound creature, by a plain AI seat and by a random player.
  */
 @ExtendWith(ForgeExtension.class)
 class ForkIsolationTest {
@@ -118,9 +118,9 @@ class ForkIsolationTest {
                 .directed(2, 1.0, SimultaneousDamage.RULE, ToughnessZero.RULE).build();
     }
 
-    /** Every match a random seat's, its decisions drawn at random half the time. */
-    private static TestCaps randomSeat() {
-        return TestCaps.caps().randomSeat(new TestCaps.RandomSeat(1.0, 0.5));
+    /** Every match a random player's, its decisions drawn at random half the time. */
+    private static TestCaps randomPlayer() {
+        return TestCaps.caps().randomPlayer(new TestCaps.RandomPlayer(1.0, 0.5));
     }
 
     /** One seeded match: its name (the directory its shards go to), its two decks and its seed. */
@@ -222,15 +222,15 @@ class ForkIsolationTest {
 
     /**
      * Whether a 704.5f fork's records hold a -N/-N spell's resolution whose
-     * actor is the random seat ({@code random_seat} true) or a plain AI seat:
+     * actor is the random player ({@code random_player} true) or a plain AI seat:
      * a kept 704.5f fork is one whose forced cast was made, a refused one
      * writing nothing.
      */
-    private boolean forcedCastRecorded(boolean byTheRandomSeat) {
+    private boolean forcedCastRecorded(boolean byTheRandomPlayer) {
         return forkRecords.stream().anyMatch(r -> r.contains("\"aimed_at\":[\"704.5f\"]")
                 && r.contains("\"kind\":\"resolution\"")
                 && (r.contains("cardsfolder/d/disfigure.txt") || r.contains("cardsfolder/l/last_gasp.txt"))
-                && r.contains("\"random_seat\":" + byTheRandomSeat));
+                && r.contains("\"random_player\":" + byTheRandomPlayer));
     }
 
     /**
@@ -247,21 +247,21 @@ class ForkIsolationTest {
     }
 
     /**
-     * The same, the forced cast made by a random seat, which consults the
+     * The same, the forced cast made by a random player, which consults the
      * forced play before drawing its own (ForcedPlaySeat). Every match has a
-     * random seat, on either side; only the Rakdos deck holds -N/-N spells,
-     * so a 704.5f fork's -N/-N resolution by the random seat is the Rakdos
+     * random player, on either side; only the Rakdos deck holds -N/-N spells,
+     * so a 704.5f fork's -N/-N resolution by the random player is the Rakdos
      * seat's, which held the forced cast.
      */
     @Test
-    void forksForcingARandomSeatsPlayLeaveTheLiveRecordsAsTheyWere() throws IOException {
+    void forksForcingARandomPlayersPlayLeaveTheLiveRecordsAsTheyWere() throws IOException {
         // Seeds chosen so that at least one of these matches has the random
-        // seat make a 704.5f fork's forced cast (asserted below); a change to
+        // player make a 704.5f fork's forced cast (asserted below); a change to
         // how game seeds are derived re-pins them.
         for (long seed : new long[] {38, 39, 40, 41, 42, 43, 44, 45}) {
             assertForksLeaveTheLiveGame(new Pairing("random" + seed, boros(), rakdos(), seed),
-                    off(randomSeat()), allForks(randomSeat()));
+                    off(randomPlayer()), allForks(randomPlayer()));
         }
-        assertTrue(forcedCastRecorded(true), "a random seat's forced cast");
+        assertTrue(forcedCastRecorded(true), "a random player's forced cast");
     }
 }

@@ -33,8 +33,8 @@ class RecordCharacterizationPlayabilityTest extends RecordCharacterizationSuppor
      * each it samples in; {@link PriorityCandidatesTest} covers the stop.
      * The bears are declared and tapped by the attack, so their attackers
      * record carries {@code tapped_by_attack}, and the elves' does not. The
-     * defending player is the random seat, so the blockers record is the
-     * one stamped {@code random_seat}.
+     * defending player is the random player, so the blockers record is the
+     * one stamped {@code random_player}.
      */
     @Test
     void playabilityRecords() throws Throwable {
@@ -103,7 +103,7 @@ class RecordCharacterizationPlayabilityTest extends RecordCharacterizationSuppor
 
     /**
      * A legality record answering an AI what-if query: {@code what_if} true,
-     * right after {@code random_seat}.
+     * right after {@code random_player}.
      *
      * <p>No collector writes one any more: the engine's declarations are the
      * only legality source, and they are stamped false. The value stays part

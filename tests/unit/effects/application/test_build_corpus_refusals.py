@@ -161,7 +161,7 @@ def test_a_gen1_shard_among_gen3_ones_is_refused_naming_it(tmp_path, a_corpus):
     from effects.infrastructure.record_codec import record_to_dict
 
     gen1 = record_to_dict(_resolution("old.1", "g-old", ability=(_BOLT_KEY,)))
-    del gen1["random_seat"], gen1["generation"]
+    del gen1["random_player"], gen1["generation"]
     path = a_corpus.records / "full-strength" / "old.jsonl.gz"
     with gzip.open(path, "wt", encoding="utf-8") as handle:
         handle.write(json.dumps(gen1) + "\n")

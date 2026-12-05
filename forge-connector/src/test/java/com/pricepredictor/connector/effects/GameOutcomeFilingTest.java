@@ -46,7 +46,7 @@ class GameOutcomeFilingTest {
 
     /**
      * Mischievous Poltergeist's "Pay 1 life" activated at 1 life, as a
-     * random seat that pays it: the state-based check after the activation
+     * random player that pays it: the state-based check after the activation
      * ends the game with the ability still on the stack. The loss and the win
      * are each written once, in the game-end record, and the marker follows.
      */

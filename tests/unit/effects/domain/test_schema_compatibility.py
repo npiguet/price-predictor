@@ -80,10 +80,10 @@ _FROZEN_ENVELOPE: dict[str, str] = {
     # is still one of those strings or null.
     "ability_unresolved": "UnresolvedReason | None",
     # Feature 024, both under rule 1 and both collection metadata:
-    # whether the acting player was the random seat, on every gen-3 record,
+    # whether the acting player was the random player, on every gen-3 record,
     # and whether a blockers record is a real declaration or a what-if query,
     # None on every other record.
-    "random_seat": "bool",
+    "random_player": "bool",
     "what_if": "bool | None",
     # Gen-3 (feature 025), all three collection metadata: the generation marker
     # (FR-018), 3 on every record a reader accepts, the rules a run or fork
@@ -292,10 +292,10 @@ class TestRuleFourMetadataNeverBecomesAModelInput:
     """Flipping a collection-metadata field leaves the model's input unchanged.
 
     The contract's metadata list is ``mode``, ``interventional``, ``fork``,
-    ``synthetic``, ``ability_unresolved``, ``random_seat``, ``what_if`` and,
+    ``synthetic``, ``ability_unresolved``, ``random_player``, ``what_if`` and,
     from gen-3, ``generation``, ``aimed_at`` and ``directed``: a
     model that could see one would learn to predict differently on forks, or
-    on the random seat, which is the confound the flags exist to keep out.
+    on the random player, which is the confound the flags exist to keep out.
     A curated record's ``curation`` member says how curation copied it, never
     what the board was, so it is held to the same rule.
     """
@@ -309,7 +309,7 @@ class TestRuleFourMetadataNeverBecomesAModelInput:
         {"fork": True},
         {"fork": True, "fork_kind": ForkKind.PROBE},
         {"synthetic": True},
-        {"random_seat": True},
+        {"random_player": True},
         {"aimed_at": ()},
         {"aimed_at": ("704.5f",)},
         {"curation": Curation(
@@ -343,7 +343,7 @@ class TestRuleFourMetadataNeverBecomesAModelInput:
 
         assert COLLECTION_METADATA_FIELDS == {
             "mode", "interventional", "fork", "synthetic", "ability_unresolved",
-            "random_seat", "what_if", "generation", "aimed_at", "directed", "copy_dropped",
+            "random_player", "what_if", "generation", "aimed_at", "directed", "copy_dropped",
             "fork_kind",
         }
 

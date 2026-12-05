@@ -17,6 +17,7 @@ import pytest
 from effects.application.corpus_validation.findings import Finding, Thresholds
 from effects.domain.shard_generation import OlderGenerationError, UnknownGenerationError
 from tests.unit.effects.application.validate_corpus_ports import validate_directory
+from tests.unit.effects.builders import as_older_generation
 
 GEN3 = Path(__file__).parents[3] / "fixtures" / "effects" / "gen3-records.jsonl.gz"
 
@@ -192,7 +193,7 @@ def test_an_unknown_generation_names_the_shard_and_the_line(tmp_path):
 
 def test_one_shard_mixing_generations_names_the_shard_and_the_line(tmp_path):
     records = [copy.deepcopy(raw) for raw in _fixture()]
-    del records[2]["generation"]
+    as_older_generation(records[2], "gen-2")
     with pytest.raises(OlderGenerationError, match=r"s\.jsonl\.gz, line 3: "):
         validate_directory(_write(tmp_path / "c", records))
 
@@ -208,7 +209,7 @@ def test_validate_directory_and_field_coverage_refuse_a_mixed_directory_first(
     root = _write(tmp_path / "c", records)
     older = [copy.deepcopy(raw) for raw in records[:3]]
     for raw in older:
-        del raw["generation"]
+        as_older_generation(raw, "gen-2")
     _write(root, older, "z.jsonl.gz")
     called = []
     real = shard_io.require_generation

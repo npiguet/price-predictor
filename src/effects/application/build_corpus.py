@@ -306,11 +306,11 @@ def _survey(
     totals = survey.totals
     logger.info(
         "Surveyed %d record(s) in %d game(s); %d game(s) name a held-out card, "
-        "%d have a random seat; %d game(s) are placement candidates; %d "
+        "%d have a random player; %d game(s) are placement candidates; %d "
         "turn-action record(s) are written nowhere; %d record(s) act through a "
         "held-out text in a game naming no held-out card.",
         totals.records, len(totals.games.games), len(totals.games.held_out),
-        len(totals.games.random_seat), len({r.game for r in totals.candidates}),
+        len(totals.games.random_player), len({r.game for r in totals.candidates}),
         sum(totals.turn_actions.values()), sum(totals.held_out_text_dropped.values()),
     )
     return survey

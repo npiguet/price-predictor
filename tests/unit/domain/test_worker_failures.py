@@ -34,8 +34,8 @@ LINES = {
         "Error generating match: deck cannot be materialized: 1 of 40 card names "
         "did not resolve against Forge's card database: zzz. a decks-only round"
     ),
-    WorkerFailure.RANDOM_SEAT_MATCH_ERROR: (
-        "Error generating match: [random-seat match] Cannot invoke \"Card.getName()\""
+    WorkerFailure.RANDOM_PLAYER_MATCH_ERROR: (
+        "Error generating match: [random-player match] Cannot invoke \"Card.getName()\""
     ),
     WorkerFailure.MATCH_ERROR: "Error generating match: null",
     WorkerFailure.WORKER_GAVE_UP: (
@@ -185,9 +185,9 @@ def test_a_failure_line_behind_interleaved_output_is_still_found(kind):
     "Loaded 500 coverage decks.",
     "Loading coverage decks from x",
     "Directed forks: none",
-    "Random seat: share=0.25 probability=0.5",
+    "Random player: share=0.25 probability=0.5",
     "Effect records: C:/out/run.0-ab.jsonl.gz [mode=patched]",
-    "[Forge] random seat failed to play Shock",
+    "[Forge] random player failed to play Shock",
     "Effect records: dropping a probe branch taken on turn 3 that would mirror x",
 ])
 def test_routine_worker_output_is_no_failure(line):
@@ -202,12 +202,12 @@ def test_an_unread_generation_is_counted_with_where_it_was():
     assert failures.examples["log_unread"] == "logs/run.0.log: rotated twice"
 
 
-def test_a_random_seat_match_error_is_counted_apart_from_other_match_errors():
+def test_a_random_player_match_error_is_counted_apart_from_other_match_errors():
     failures = WorkerFailures()
-    failures.add_line(LINES[WorkerFailure.RANDOM_SEAT_MATCH_ERROR])
+    failures.add_line(LINES[WorkerFailure.RANDOM_PLAYER_MATCH_ERROR])
     failures.add_line(LINES[WorkerFailure.MATCH_ERROR])
 
-    assert failures.as_dict() == {"match_error": 1, "random_seat_match_error": 1}
+    assert failures.as_dict() == {"match_error": 1, "random_player_match_error": 1}
 
 
 def test_the_stop_protocol_s_lines_are_no_failure():

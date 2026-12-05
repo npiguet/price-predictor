@@ -3,8 +3,8 @@ package com.pricepredictor.connector.effects;
 import com.google.common.eventbus.Subscribe;
 import com.pricepredictor.connector.ForgeExtension;
 import com.pricepredictor.connector.GamePlayer;
-import com.pricepredictor.connector.RandomSeatController;
-import com.pricepredictor.connector.RandomSeatLobbyPlayer;
+import com.pricepredictor.connector.RandomPlayerController;
+import com.pricepredictor.connector.RandomPlayerLobbyPlayer;
 import com.pricepredictor.connector.effects.directed.Application;
 import com.pricepredictor.connector.effects.directed.Binding;
 import com.pricepredictor.connector.effects.directed.DirectedRule;
@@ -390,18 +390,18 @@ class ForkPlayForwardTest {
     // ── the seats ───────────────────────────────────────────────────────
 
     /**
-     * The fork's random seat is attached to the fork with draws of its own,
+     * The fork's random player is attached to the fork with draws of its own,
      * and the match's source gives it none: the next game's seat draws what
      * it would have drawn without the fork.
      */
     @Test
-    void theForksRandomSeatDrawsFromTheForkSeedNotTheMatchSource() throws Throwable {
+    void theForksRandomPlayerDrawsFromTheForkSeedNotTheMatchSource() throws Throwable {
         Random seeds = new Random(42L);
         Random expected = new Random(42L);
         Game game = board(TestBoard.twoPlayerGame(PhaseType.MAIN1,
-                new RandomSeatLobbyPlayer("a", 0.0, seeds), new LobbyPlayerAi("b", null)));
+                new RandomPlayerLobbyPlayer("a", 0.0, seeds), new LobbyPlayerAi("b", null)));
         Card giant = sneakAttack(game);
-        RandomSeatController liveSeat = (RandomSeatController) game.getPlayers().get(0).getController();
+        RandomPlayerController liveSeat = (RandomPlayerController) game.getPlayers().get(0).getController();
         AtomicReference<Game> attachedTo = new AtomicReference<>();
         ForkSeats seats = (fork, candidates, fruitless, random) -> {
             attachedTo.set(fork);
@@ -414,7 +414,7 @@ class ForkPlayForwardTest {
         try (GameRecording recording = new GameRecording(
                 GameRecordingRequest.of(game, writer, ShardRun.GAME_ID, caps)
                         .seeded(7L)
-                        .withRandomSeat(Refs.of(game.getPlayers().get(0)))
+                        .withRandomPlayer(Refs.of(game.getPlayers().get(0)))
                         .withForkSeats(seats))) {
             recording.open();
             liveSeat.attach(game, recording.priorityCandidates(), recording.fruitlessActivations());
@@ -441,8 +441,8 @@ class ForkPlayForwardTest {
 
     private static void assertTheForksSeatIsRandomAndTheMatchSourceUntouched(
             AtomicReference<Game> attachedTo, Random expected, Random seeds) {
-        assertTrue(attachedTo.get().getPlayers().get(0).getController() instanceof RandomSeatController,
-                "the fork's copy of the seat is a random seat");
+        assertTrue(attachedTo.get().getPlayers().get(0).getController() instanceof RandomPlayerController,
+                "the fork's copy of the seat is a random player");
         assertEquals(expected.nextLong(), seeds.nextLong(), "the fork drew nothing from the match's source");
     }
 

@@ -323,7 +323,7 @@ class CorpusManifest:
     signatures: dict[str, dict[str, dict[str, int]]] = field(
         default_factory=dict, metadata=_reads(_doubly_nested_int_map),
     )
-    #: ``class -> {on_policy, off_policy}`` training records, by ``random_seat``.
+    #: ``class -> {on_policy, off_policy}`` training records, by ``random_player``.
     policy_counts: dict[str, dict[str, int]] = field(
         default_factory=dict, metadata=_reads(_nested_int_map),
     )

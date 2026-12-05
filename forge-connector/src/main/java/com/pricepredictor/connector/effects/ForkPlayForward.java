@@ -121,7 +121,7 @@ final class ForkPlayForward {
      * @throws ForkRefusal when the forced play was not made
      */
     Played play(Game fork, Consumer<EffectRecord> flags, KeptRecords kept, ForcedPlayRun forced) {
-        Random seat = new Random(forkSeeds.nextLong());
+        Random forkRandom = new Random(forkSeeds.nextLong());
         long sampling = forkSeeds.nextLong();
         // Drawn only by a fork that forces: the game's later forks then take
         // the next seeds of the sequence, shifted by one.
@@ -130,7 +130,7 @@ final class ForkPlayForward {
         GameRecording recording = live.forkRecording(fork, new ForkOutput(flags, held::add, kept), sampling);
         try {
             recording.open();
-            seats.attach(fork, recording.priorityCandidates(), recording.fruitlessActivations(), seat);
+            seats.attach(fork, recording.priorityCandidates(), recording.fruitlessActivations(), forkRandom);
             if (forced != null) {
                 forced.attach(forcing);
             }

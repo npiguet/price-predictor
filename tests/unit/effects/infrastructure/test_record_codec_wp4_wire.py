@@ -15,7 +15,7 @@ import pytest
 from effects.domain.event_schema import Event, EventType
 from effects.domain.records import ContinuousPayload, ResolutionPayload
 from effects.infrastructure.record_codec import format_record_line, record_from_dict
-from tests.unit.effects.builders import java_golden_records
+from tests.unit.effects.builders import as_older_generation, java_golden_records
 
 
 def _golden(predicate) -> dict:
@@ -141,7 +141,7 @@ class TestTheSupersededShape:
         from effects.domain.shard_generation import OlderGenerationError
 
         raw = _golden(lambda r: r.get("moment") == moment) | {"payload": payload}
-        del raw["generation"]
+        as_older_generation(raw, "gen-2")
         with pytest.raises(OlderGenerationError, match="the record is gen-2 "):
             record_from_dict(raw)
 

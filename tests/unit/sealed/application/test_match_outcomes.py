@@ -47,7 +47,7 @@ class _WorkerRun:
     matches: int
     record_lines: int
     log_lines: tuple[str, ...] = ()
-    random_seat_matches: int = 0
+    random_player_matches: int = 0
 
 
 class TestSupervisorSpawnCount:
@@ -379,7 +379,7 @@ class TestTheRunReportsWhatItsWorkersLogged:
         matches = worker.matches
         record_lines = worker.record_lines
         log_lines = worker.log_lines
-        random_seat_matches = worker.random_seat_matches
+        random_player_matches = worker.random_player_matches
         records = tmp_path / "records"
         output_file = tmp_path / "match-outcomes.txt"
         supervisor = MatchOutcomeSupervisor(
@@ -397,9 +397,9 @@ class TestTheRunReportsWhatItsWorkersLogged:
             log.flush()
             with open(output_file, "a", encoding="utf-8") as out:
                 out.write("row\n" * matches)
-            # Every match played to its end, a random-seat one (no row) included.
+            # Every match played to its end, a random-player one (no row) included.
             with open(supervisor._progress_path, "a", encoding="utf-8") as progress:
-                progress.write("match\n" * (matches + random_seat_matches))
+                progress.write("match\n" * (matches + random_player_matches))
             if record_lines:
                 shard = records / f"{supervisor.run_id}.0-abc.jsonl"
                 shard.write_text("{}\n" * record_lines, encoding="utf-8")
@@ -430,19 +430,19 @@ class TestTheRunReportsWhatItsWorkersLogged:
     def test_no_match_played_is_no_verdict(self, tmp_path):
         assert self._run(tmp_path, _WorkerRun(matches=0, record_lines=0)).collected_nothing is False
 
-    def test_a_run_of_random_seat_matches_alone_is_judged_too(self, tmp_path):
-        """A random-seat match writes no outcome row: such a run read
+    def test_a_run_of_random_player_matches_alone_is_judged_too(self, tmp_path):
+        """A random-player match writes no outcome row: such a run read
         as no match played, whatever it recorded."""
         supervisor = self._run(
-            tmp_path, _WorkerRun(matches=0, record_lines=0, random_seat_matches=3),
+            tmp_path, _WorkerRun(matches=0, record_lines=0, random_player_matches=3),
         )
         assert supervisor.collected_nothing is True
 
-    def test_random_seat_matches_that_threw_are_matches_played(self, tmp_path):
+    def test_random_player_matches_that_threw_are_matches_played(self, tmp_path):
         supervisor = self._run(tmp_path, _WorkerRun(matches=0, record_lines=0, log_lines=(
-            "Error generating match: [random-seat match] boom",
+            "Error generating match: [random-player match] boom",
         )))
-        assert supervisor.worker_failures.as_dict() == {"random_seat_match_error": 1}
+        assert supervisor.worker_failures.as_dict() == {"random_player_match_error": 1}
         assert supervisor.collected_nothing is True
 
     def test_the_run_s_stops_and_matches_reach_its_manifest(self, tmp_path):
@@ -452,7 +452,7 @@ class TestTheRunReportsWhatItsWorkersLogged:
 
         def body():
             self._run(
-                tmp_path, _WorkerRun(matches=1, record_lines=2, random_seat_matches=2),
+                tmp_path, _WorkerRun(matches=1, record_lines=2, random_player_matches=2),
             )
             return 0
 

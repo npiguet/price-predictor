@@ -1,8 +1,8 @@
 package com.pricepredictor.connector.effects;
 
 import com.pricepredictor.connector.ForgeExtension;
-import com.pricepredictor.connector.RandomSeatController;
-import com.pricepredictor.connector.RandomSeatLobbyPlayer;
+import com.pricepredictor.connector.RandomPlayerController;
+import com.pricepredictor.connector.RandomPlayerLobbyPlayer;
 import forge.ai.LobbyPlayerAi;
 import forge.game.Game;
 import forge.game.card.Card;
@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The random seat aiming a play at a spell on the stack,
+ * The random player aiming a play at a spell on the stack,
  * end to end on the real engine: the seat draws the counterspell, draws its
  * target, casts it, and the stack resolves.
  *
@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * so the play and its target are the random draw's, never the AI's.
  */
 @ExtendWith(ForgeExtension.class)
-class RandomSeatStackTargetsTest {
+class RandomPlayerStackTargetsTest {
 
     private static final String WHY = "to record the countering clause's effect half";
     private static final String NEGATE = "cardsfolder/n/negate.txt";
@@ -41,9 +41,9 @@ class RandomSeatStackTargetsTest {
     Path tempDir;
 
     /** Seat A random with {@code P} one, in A's second main phase, two Islands untapped. */
-    private static Game gameWithRandomSeatA(long seed) {
+    private static Game gameWithRandomPlayerA(long seed) {
         Game game = TestBoard.twoPlayerGame(PhaseType.MAIN2,
-                new RandomSeatLobbyPlayer("a", 1.0, new Random(seed)),
+                new RandomPlayerLobbyPlayer("a", 1.0, new Random(seed)),
                 new LobbyPlayerAi("b", null));
         Player a = game.getPlayers().get(0);
         TestBoard.inPlay(game, a, "Island");
@@ -51,14 +51,14 @@ class RandomSeatStackTargetsTest {
         return game;
     }
 
-    private static RandomSeatController seatOf(Player player) {
-        RandomSeatController seat = (RandomSeatController) player.getController();
+    private static RandomPlayerController seatOf(Player player) {
+        RandomPlayerController seat = (RandomPlayerController) player.getController();
         seat.attach(player.getGame(), null, null);
         return seat;
     }
 
     /** The seat's one play, drawn and cast, then the stack resolved to empty. */
-    private static void playAndResolve(Game game, RandomSeatController seat, String card) {
+    private static void playAndResolve(Game game, RandomPlayerController seat, String card) {
         List<SpellAbility> chosen = seat.chooseSpellAbilityToPlay();
         assertEquals(card, chosen.get(0).getHostCard().getName());
         assertTrue(seat.playChosenSpellAbility(chosen.get(0)), "the draw finds the spell");
@@ -80,11 +80,11 @@ class RandomSeatStackTargetsTest {
      */
     @Test
     void negateTheSeatDrewCountersTheInstant() throws Throwable {
-        Game game = gameWithRandomSeatA(1L);
+        Game game = gameWithRandomPlayerA(1L);
         Player a = game.getPlayers().get(0);
         Player b = game.getPlayers().get(1);
         TestBoard.inHand(game, a, "Negate");
-        RandomSeatController seat = seatOf(a);
+        RandomPlayerController seat = seatOf(a);
 
         List<String> all = ShardRun.recordsWithClauseHook(tempDir, game, WHY, () -> {
             TestBoard.cast(game, TestBoard.inHand(game, b, "Lightning Bolt"), b, a);
@@ -106,13 +106,13 @@ class RandomSeatStackTargetsTest {
     @Test
     void essenceScatterTheSeatDrewCountersTheCreatureSpell() {
         for (long seed = 1; seed <= 3; seed++) {
-            Game game = gameWithRandomSeatA(seed);
+            Game game = gameWithRandomPlayerA(seed);
             Player a = game.getPlayers().get(0);
             Player b = game.getPlayers().get(1);
             TestBoard.inHand(game, a, "Essence Scatter");
             SpellAbility bears = TestBoard.castUntargeted(game, b, "Grizzly Bears");
             Card bearsCard = bears.getHostCard();
-            RandomSeatController seat = seatOf(a);
+            RandomPlayerController seat = seatOf(a);
 
             playAndResolve(game, seat, "Essence Scatter");
 

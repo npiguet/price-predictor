@@ -40,7 +40,7 @@ Which members the envelope, each snapshot block, each kind's payload, a contribu
 | `mode` | `patched` or `degraded` |
 | `interventional`, `fork`, `synthetic` | flags; signatures below |
 | `fork_kind` | fork records only, right after `fork`: `intervention`, `probe`, `protection` or `directed`, the kind of fork that wrote the record (`ForkKind.java`); absent on a live record |
-| `random_seat` | every record: `actor_player` is the random seat |
+| `random_player` | every record: `actor_player` is the random player |
 | `what_if` | `blockers` records only; an `attackers` record carries none |
 | `aimed_at` | gen-3: the rule ids a record was collected for |
 | `directed` | gen-3 directed forks only: `{variant, operation}` |
@@ -50,16 +50,16 @@ Which members the envelope, each snapshot block, each kind's payload, a contribu
 | `state`, `payload` | the board snapshot and the kind's payload |
 | `curation` | curated shards only, written by `build-corpus` |
 
-- `mode`, `interventional`, `fork`, `fork_kind`, `synthetic`, `random_seat`, `what_if`, `generation`, `aimed_at`, `directed`, `copy_dropped` and `curation` are collection and curation metadata and never reach the model.
+- `mode`, `interventional`, `fork`, `fork_kind`, `synthetic`, `random_player`, `what_if`, `generation`, `aimed_at`, `directed`, `copy_dropped` and `curation` are collection and curation metadata and never reach the model.
 - A `turn_action` record has no `ability`, its payload is its events, and no curated stratum holds it.
 
 ## Generations
 
-- Every reader reads gen-3 records only. The decode (`record_codec.record_from_dict`, which every reader goes through) refuses a record with no `generation` member as `OlderGenerationError`, naming it gen-2 when it carries `random_seat` and gen-1 otherwise, and a `generation` other than the integer 3 as `UnknownGenerationError`; `shard_io` prefixes the shard and line. Both are `UnacceptedGenerationError`, which every command maps to exit 1. Gen-1 and gen-2 read several fields differently (`actor_player` on a `playability` record among them), with no per-field version to tell them apart.
+- Every reader reads gen-3 records only. The decode (`record_codec.record_from_dict`, which every reader goes through) refuses a record with no `generation` member as `OlderGenerationError`, naming it gen-2 when it carries `shard_generation.GEN_2_MEMBER` (gen-2's name for the `random_player` flag) and gen-1 otherwise, and a `generation` other than the integer 3 as `UnknownGenerationError`; `shard_io` prefixes the shard and line. Both are `UnacceptedGenerationError`, which every command maps to exit 1. Gen-1 and gen-2 read several fields differently (`actor_player` on a `playability` record among them), with no per-field version to tell them apart.
 - A gen-3 record whose envelope, snapshot block, payload, contribution, candidate, event or other site lacks a member `gen3_members.ALWAYS` owes that site is refused as `gen3_members.MissingMemberError`, naming each as `<site>.<member>` (`payload<combat>.blocks`); `shard_io` wraps it in `RecordDecodeError` with the shard and line, so a reader exits 1 on it as on any undecodable line. A default would read a writer that dropped `fork` as a live record, unsaid. The members of a member's own nested objects (an entity's `history`, `combat` or `granted_temporary`, a cost half's `costs`) are no site of the table and keep their defaults.
 - `shard_io.require_generation` checks each shard's first record before a command reads the set, so `build-corpus`, `train-effect-model`, `evaluate-effect-model`, the probes, `rule-counts` and `scripts/rule_breadth.py` refuse an older set before any work; an older record further into a shard is refused where it is decoded. `validate-corpus` and `field-coverage` call it too, and `validate-corpus` refuses an older record further in on its raw line, naming shard and line (`shard_io.read_window`).
 - The collectors refuse an older record met counting the shards already in their run directory or a `--count-from` one, with exit 1 before any game is played: it is no damage to count past, since every reader refuses the set it is in.
-- A curated shard is gen-3, because the codec writes `generation` and `random_seat` on every record.
+- A curated shard is gen-3, because the codec writes `generation` and `random_player` on every record.
 - What each field means in gen 3, where it differs from the earlier generations: the 025 contract's Gen-3 section.
 
 ## Links and halves

@@ -35,7 +35,7 @@
              command records it, a records directory holds one, and the
              workers' status line names it. CollectionVersionTest fails when
              the expected outputs move while it stays. -->
-        <effects.collection.version>3</effects.collection.version>
+        <effects.collection.version>4</effects.collection.version>
         <!-- Extra test-JVM options; the jdk24-unsafe-memory-access profile
              fills it in. Empty by default, which surefire ignores. -->
         <surefire.jdkArgLine></surefire.jdkArgLine>

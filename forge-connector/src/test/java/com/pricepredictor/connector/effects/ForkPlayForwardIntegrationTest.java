@@ -3,8 +3,8 @@ package com.pricepredictor.connector.effects;
 import com.google.common.eventbus.Subscribe;
 import com.pricepredictor.connector.ForgeExtension;
 import com.pricepredictor.connector.GamePlayer;
-import com.pricepredictor.connector.RandomSeatController;
-import com.pricepredictor.connector.RandomSeatLobbyPlayer;
+import com.pricepredictor.connector.RandomPlayerController;
+import com.pricepredictor.connector.RandomPlayerLobbyPlayer;
 import forge.ai.LobbyPlayerAi;
 import forge.deck.Deck;
 import forge.game.Game;
@@ -35,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * A fork played on to the end of the turn inside a real match: a game the
- * engine plays from its first turn to its last, with a random seat, recorded
+ * engine plays from its first turn to its last, with a random player, recorded
  * as {@code GamePlayer} records it, forked once at a phase boundary of a
  * later turn the way the directed-fork scheduler will fork it (D4).
  */
@@ -120,15 +120,15 @@ class ForkPlayForwardIntegrationTest {
                 "Grizzly Bears", 4, "Giant Growth", 4, "Craw Wurm", 4, "Llanowar Elves", 4,
                 "Trained Armodon", 4, "Giant Spider", 3));
         List<RegisteredPlayer> players = List.of(
-                new RegisteredPlayer(red).setPlayer(new RandomSeatLobbyPlayer("A", 0.5, new Random(3L))),
+                new RegisteredPlayer(red).setPlayer(new RandomPlayerLobbyPlayer("A", 0.5, new Random(3L))),
                 new RegisteredPlayer(green).setPlayer(new LobbyPlayerAi("B", null)));
         GameRules rules = new GameRules(GameType.Sealed);
         rules.setGamesPerMatch(1);
         Match match = new Match(rules, players, "fork-play-forward");
         Game game = match.createGame();
-        RandomSeatController seat = null;
+        RandomPlayerController seat = null;
         for (Player player : game.getPlayers()) {
-            if (player.getController() instanceof RandomSeatController random) {
+            if (player.getController() instanceof RandomPlayerController random) {
                 seat = random;
             }
         }
@@ -139,7 +139,7 @@ class ForkPlayForwardIntegrationTest {
         try (GameRecording recording = new GameRecording(
                 GameRecordingRequest.of(game, writer, ShardRun.GAME_ID, caps)
                         .seeded(11L)
-                        .withRandomSeat(Refs.of(seat.getPlayer()))
+                        .withRandomPlayer(Refs.of(seat.getPlayer()))
                         .withForkSeats(GamePlayer::attachForkSeats))) {
             recording.open();
             seat.attach(game, recording.priorityCandidates(), recording.fruitlessActivations());

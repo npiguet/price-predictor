@@ -19,8 +19,8 @@ public final class TestCaps {
     private int interventions;
     private int probes;
     private List<String> probeKeywords;
-    private double randomSeatShare;
-    private double randomSeatProbability;
+    private double randomPlayerShare;
+    private double randomPlayerProbability;
     private Optional<List<String>> aimedAt;
     private boolean countDroppedEvents;
     private List<String> directedForkRules;
@@ -37,8 +37,8 @@ public final class TestCaps {
         interventions = from.interventionsPerGame();
         probes = from.probesPerGame();
         probeKeywords = from.probeKeywords();
-        randomSeatShare = from.randomSeatShare();
-        randomSeatProbability = from.randomSeatProbability();
+        randomPlayerShare = from.randomPlayerShare();
+        randomPlayerProbability = from.randomPlayerProbability();
         aimedAt = from.aimedAt();
         countDroppedEvents = from.countDroppedEvents();
         directedForkRules = from.directedForkRules();
@@ -105,12 +105,12 @@ public final class TestCaps {
     }
 
     /** The share of seats played at random, and the probability of a random choice there. */
-    public record RandomSeat(double share, double probability) {
+    public record RandomPlayer(double share, double probability) {
     }
 
-    public TestCaps randomSeat(RandomSeat seat) {
-        randomSeatShare = seat.share();
-        randomSeatProbability = seat.probability();
+    public TestCaps randomPlayer(RandomPlayer seat) {
+        randomPlayerShare = seat.share();
+        randomPlayerProbability = seat.probability();
         return this;
     }
 
@@ -150,7 +150,7 @@ public final class TestCaps {
     public CollectionCaps build() {
         return new CollectionCaps(manaCap, playabilityRate, zoneCandidateRate,
                 plainCandidateRate, interventions, probes,
-                probeKeywords, randomSeatShare, randomSeatProbability, aimedAt,
+                probeKeywords, randomPlayerShare, randomPlayerProbability, aimedAt,
                 countDroppedEvents, directedForkRules, directedForksPerGame,
                 directedForkProbability, directedRuleProbabilities, maxRecordsPerGame);
     }

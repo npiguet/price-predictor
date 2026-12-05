@@ -8,7 +8,7 @@ import java.util.function.BooleanSupplier;
 /**
  * A rules read of a candidate nobody has activated, which has no activating
  * player and which Forge's target and cost readers dereference: the random
- * seat's draw gates read each candidate through here.
+ * player's draw gates read each candidate through here.
  *
  * <p>The read runs in the candidate's own {@link ActivatorScope}, with no
  * scan of the game's other abilities: it sets nothing on them. The
@@ -29,7 +29,7 @@ public final class LentActivator {
         try {
             return ActivatorScope.alone(candidate, activator).run(read::getAsBoolean);
         } catch (RuntimeException e) {
-            HookFailures.countContained(new HookFailures.FailureKey("random seat gate unreadable"), e);
+            HookFailures.countContained(new HookFailures.FailureKey("random player gate unreadable"), e);
             return false;
         }
     }

@@ -24,8 +24,8 @@ from sealed.domain.collection_caps import (
     DEFAULT_PLAYABILITY_RATE,
     DEFAULT_PROBE_KEYWORDS,
     DEFAULT_PROBES_PER_GAME,
-    DEFAULT_RANDOM_SEAT_PROBABILITY,
-    DEFAULT_RANDOM_SEAT_SHARE,
+    DEFAULT_RANDOM_PLAYER_PROBABILITY,
+    DEFAULT_RANDOM_PLAYER_SHARE,
     DEFAULT_ZONE_CANDIDATE_RATE,
     DIRECTED_RULE_PROBABILITY_PREFIX,
     CollectionCaps,
@@ -133,19 +133,21 @@ def _add_fork_budget_flags(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def _add_random_seat_flags(parser: argparse.ArgumentParser) -> None:
+def _add_random_player_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
-        "--random-seat-share", type=float, default=DEFAULT_RANDOM_SEAT_SHARE,
+        "--random-player-share", type=float, default=DEFAULT_RANDOM_PLAYER_SHARE,
         help=(
-            "Share of matches where one seat plays at random among the legal "
-            "options, casting cards the Forge AI never would (default: %(default)s)"
+            "Share of matches where one player is the random player, which "
+            "chooses at random among the legal options at some decisions, "
+            "casting cards the Forge AI never would (default: %(default)s)"
         ),
     )
     parser.add_argument(
-        "--random-seat-probability", type=float, default=None,
+        "--random-player-probability", type=float, default=None,
         help=(
-            "P, the chance the random seat draws at random at a decision "
-            "point; required when --random-seat-share is above 0"
+            "P, the chance the random player chooses at random among the legal "
+            "options at a decision, instead of as the Forge AI would; required "
+            "when --random-player-share is above 0"
         ),
     )
 
@@ -174,7 +176,7 @@ def _add_record_flags(parser: argparse.ArgumentParser) -> None:
 def add_cap_flags(parser: argparse.ArgumentParser) -> None:
     _add_sampling_flags(parser)
     _add_fork_budget_flags(parser)
-    _add_random_seat_flags(parser)
+    _add_random_player_flags(parser)
     _add_record_flags(parser)
 
 
@@ -213,7 +215,7 @@ def caps_from_args(args: argparse.Namespace) -> CollectionCaps:
     the cap's default, which for the directed forks names no rule.
 
     ``aimed_at`` is the effects collectors' alone and stays unset here. An unset
-    ``--random-seat-probability`` is None until here, so a share above 0
+    ``--random-player-probability`` is None until here, so a share above 0
     without one can be refused first; with the share at 0 the worker never
     reads it.
     """
@@ -222,8 +224,8 @@ def caps_from_args(args: argparse.Namespace) -> CollectionCaps:
         for spec in fields(CollectionCaps)
         if spec.name != "aimed_at"
     }
-    if values["random_seat_probability"] is None:
-        values["random_seat_probability"] = DEFAULT_RANDOM_SEAT_PROBABILITY
+    if values["random_player_probability"] is None:
+        values["random_player_probability"] = DEFAULT_RANDOM_PLAYER_PROBABILITY
     values["directed_fork_rules"] = tuple(values["directed_fork_rules"])
     return CollectionCaps(**values)
 
@@ -246,21 +248,21 @@ def worker_cap_properties(args: argparse.Namespace) -> dict[str, str]:
     return ordered
 
 
-def random_seat_error(args: argparse.Namespace) -> str | None:
-    """Why the random-seat flags cannot run, or None when they can (FR-026).
+def random_player_error(args: argparse.Namespace) -> str | None:
+    """Why the random-player flags cannot run, or None when they can (FR-026).
 
     A share with no ``P`` is a seat whose behaviour nobody chose.
     """
-    share = getattr(args, "random_seat_share", DEFAULT_RANDOM_SEAT_SHARE)
-    probability = getattr(args, "random_seat_probability", None)
+    share = getattr(args, "random_player_share", DEFAULT_RANDOM_PLAYER_SHARE)
+    probability = getattr(args, "random_player_probability", None)
     if not 0.0 <= share <= 1.0:
-        return f"--random-seat-share must be between 0 and 1, got {share}"
+        return f"--random-player-share must be between 0 and 1, got {share}"
     if probability is not None and not 0.0 <= probability <= 1.0:
         return (
-            f"--random-seat-probability must be between 0 and 1, got {probability}"
+            f"--random-player-probability must be between 0 and 1, got {probability}"
         )
     if share > 0 and probability is None:
-        return "--random-seat-share above 0 needs --random-seat-probability"
+        return "--random-player-share above 0 needs --random-player-probability"
     return None
 
 

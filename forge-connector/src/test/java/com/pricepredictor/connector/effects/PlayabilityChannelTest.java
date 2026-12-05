@@ -119,7 +119,7 @@ class PlayabilityChannelTest {
     // names the deciding player, so every record is a real declaration
     // whatever the step -- an attackers record carries no what_if at all
     // (FR-037), a blockers record what_if=false -- and FR-030a's actor is the
-    // player the engine names; FR-030 stamps random_seat off that actor.
+    // player the engine names; FR-030 stamps random_player off that actor.
     // These build a two-player game so the deciding player is a real seat.
     // An attackers declaration nothing ended is written when the collectors
     // close; AttackersRecordTest covers the declaration's end.
@@ -477,16 +477,16 @@ class PlayabilityChannelTest {
 
     /**
      * Feature 024 story 3 scenario 6 on the hook path: a record whose actor is the
-     * random seat says so.
+     * random player says so.
      */
     @Test
-    void randomSeatIsStampedOffTheActor() throws Throwable {
+    void randomPlayerIsStampedOffTheActor() throws Throwable {
         Game game = TestBoard.twoPlayerGame(PhaseType.COMBAT_DECLARE_ATTACKERS);
         Player active = game.getPlayers().get(0);
         Player other = game.getPlayers().get(1);
         Card mine = TestBoard.inPlay(game, active, "Grizzly Bears");
 
-        List<String> lines = ShardRun.recordsWithRandomSeat(tempDir, game,
+        List<String> lines = ShardRun.recordsWithRandomPlayer(tempDir, game,
                 Refs.of(active), (bracket, collectors) -> {
             collectors.playability().legalityHandler().invoke(null, ON_ATTACKERS_DECLARABLE,
                     new Object[]{active, other, List.of(mine), List.of(mine)});
@@ -494,7 +494,7 @@ class PlayabilityChannelTest {
 
         List<String> records = recordsOf(lines);
         assertEquals(1, records.size(), records.toString());
-        assertTrue(records.get(0).contains("\"random_seat\":true"), records.get(0));
+        assertTrue(records.get(0).contains("\"random_player\":true"), records.get(0));
     }
 
     /**

@@ -239,7 +239,7 @@ def _census(survey: Survey) -> GameCensus:
     return GameCensus(
         games=frozenset(games.games),
         held_out=frozenset(games.held_out),
-        random_seat=frozenset(games.random_seat),
+        random_player=frozenset(games.random_player),
         keyword_combat=frozenset(games.keyword_combat),
         held_out_text_games=games.held_out_text_games,
         inventories=dict(survey.totals.inventories),

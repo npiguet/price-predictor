@@ -23,7 +23,7 @@ from tests.unit.effects.builders import gen3_fixture_records, java_golden_record
 
 #: The presence check's owed lists at 6ea9ab68, by the site each now sits on.
 _OLD_OWED: tuple[tuple[Site, str], ...] = (
-    (Site.RECORD, "random_seat"), (Site.STATE, "links"),
+    (Site.RECORD, "random_player"), (Site.STATE, "links"),
     *((Site.GLOBAL, name) for name in (
         "day_night", "floating_effects", "delayed_triggers", "dungeons")),
     *((Site.PLAYER, name) for name in (
@@ -181,7 +181,7 @@ class TestThePresenceCheck:
         assert f"{site.value}.{member} 1" in finding.detail[0], finding.detail
         assert f"{record_id}: no {site.value}.{member}" in finding.detail
 
-    @pytest.mark.parametrize("member", ["fork", "random_seat", "mode"])
+    @pytest.mark.parametrize("member", ["fork", "random_player", "mode"])
     def test_a_whole_shard_without_an_envelope_member_fails(self, tmp_path, member):
         rows = gen3_fixture_records()
         for row in rows:

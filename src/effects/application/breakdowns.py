@@ -46,7 +46,7 @@ class RecordResult:
     subkind: str | None = None
     text: str | None = None
     family: str | None = None
-    random_seat: bool = False
+    random_player: bool = False
     what_if: bool | None = None
     keywords: frozenset[str] = field(default_factory=frozenset)
 
@@ -176,8 +176,8 @@ def memorization_gap(
 
 
 def policy_slice(results: Iterable[RecordResult]) -> dict[str, GroupResult]:
-    """Records acted by the random seat, apart from the rest (FR-066)."""
-    return _group(results, lambda r: OFF_POLICY if r.random_seat else ON_POLICY)
+    """Records acted by the random player, apart from the rest (FR-066)."""
+    return _group(results, lambda r: OFF_POLICY if r.random_player else ON_POLICY)
 
 
 def decision_slice(results: Iterable[RecordResult]) -> dict[str, GroupResult]:
@@ -221,7 +221,7 @@ def breakdown_checks(
         checks += _slice_checks(policy_slice(rows), SliceSpec(
             CheckLabel.of(stratum, "policy"), present=OFF_POLICY,
             skipped=CheckLabel.of(stratum, "off-policy"),
-            why="no record in this stratum was acted by the random seat",
+            why="no record in this stratum was acted by the random player",
         ))
         checks += _slice_checks(decision_slice(rows), SliceSpec(
             CheckLabel.of(stratum, "legality"), present=LegalityDecision.REAL,

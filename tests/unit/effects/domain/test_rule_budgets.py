@@ -226,7 +226,7 @@ def test_the_text_cap_counts_the_texts_untagged_records_too():
 def test_rows_split_available_and_written_by_source():
     aimed = Shape(start=2, source=RuleSource.AIMED)
     records = (make(2, ("x", FIRES)) + make(1, ("x", FIRES), shape=aimed)
-               + make(3, ("x", NOT), shape=Shape(start=3, source=RuleSource.RANDOM_SEAT)))
+               + make(3, ("x", NOT), shape=Shape(start=3, source=RuleSource.RANDOM_PLAYER)))
     row = plan(records, target=6).rows[KLASS]["x"]["fires"]
     assert row.available == {"forge_ai": 2, "aimed": 1}
     assert row.written == {"forge_ai": 2, "aimed": 1}
