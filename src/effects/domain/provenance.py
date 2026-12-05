@@ -60,14 +60,14 @@ class LineKind(StrEnum):
 class SourceTree(StrEnum):
     """The tree a script file's first path segment names.
 
-    ``cardsfolder`` is letter-keyed, ``tokenscripts`` and ``variant-scripts``
+    ``cardsfolder`` is letter-keyed, ``tokenscripts`` and ``altered-card-scripts``
     are flat, and ``counterfactual`` is no folder at all: it prefixes the
     copies the trainer stages in memory.
     """
 
     CARDSFOLDER = "cardsfolder"
     TOKENSCRIPTS = "tokenscripts"
-    VARIANT_SCRIPTS = "variant-scripts"
+    ALTERED_CARD_SCRIPTS = "altered-card-scripts"
     COUNTERFACTUAL = "counterfactual"
 
 
@@ -84,7 +84,7 @@ class KeyResolution(StrEnum):
     often); ``RUNTIME_ONLY`` has text the join cannot reach
     (:meth:`ProvenanceSidecar.is_runtime_only`); ``UNCONVERTED`` is a script no
     sidecar describes; ``UNCONFIGURED_TREE`` names a source tree the run was
-    given no root for (a variant key without ``--variant-scripts``), so whether
+    given no root for (an altered-card key without ``--altered-card-scripts``), so whether
     it joins is unknown. ``AMBIGUOUS`` is a keyword's bare key acting where the
     keyword prints several lines (a saga, haunt) and no line declares the key:
     it names none of them, so it has no text and is counted

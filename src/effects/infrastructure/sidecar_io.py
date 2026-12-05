@@ -1,7 +1,7 @@
 """Reading and writing ``<name>.provenance.json`` beside a converted card.
 
-Written by the Java parser (``convert``, or ``VariantSidecarMain`` for the
-variant tree); the join rule itself lives in :mod:`effects.domain.provenance`.
+Written by the Java parser (``convert``, or ``AlteredCardSidecarMain`` for the
+altered-card tree); the join rule itself lives in :mod:`effects.domain.provenance`.
 """
 
 from __future__ import annotations
@@ -54,7 +54,7 @@ def tree_of_folder(folder: Path) -> str:
 
 
 def sidecar_roots(
-    folders, variant_scripts: Path | None = None,
+    folders, altered_card_scripts: Path | None = None,
 ) -> dict[str, Path]:
     """``tree -> folder`` for a ``SidecarCache``, from ``--cards-folder`` values.
 
@@ -64,8 +64,8 @@ def sidecar_roots(
     roots: dict[str, Path] = {}
     for folder in folders:
         _add_root(roots, tree_of_folder(folder), Path(folder))
-    if variant_scripts:
-        _add_root(roots, SourceTree.VARIANT_SCRIPTS, Path(variant_scripts))
+    if altered_card_scripts:
+        _add_root(roots, SourceTree.ALTERED_CARD_SCRIPTS, Path(altered_card_scripts))
     return roots
 
 
@@ -289,8 +289,8 @@ def prose_lines(converted_txt: Path) -> list[str]:
 
 def rendered_prose(sidecar_path: Path, sidecar: ProvenanceSidecar) -> list[str]:
     """The converted prose lines beside a sidecar, as :meth:`SidecarCache.prose_for`
-    reads them; none for a variant, whose ``.txt`` is the Forge source script."""
-    if sidecar.tree == SourceTree.VARIANT_SCRIPTS:
+    reads them; none for an altered card, whose ``.txt`` is the Forge source script."""
+    if sidecar.tree == SourceTree.ALTERED_CARD_SCRIPTS:
         return []
     return prose_lines(converted_text_path(sidecar_path))
 
@@ -328,7 +328,7 @@ class UnconvertedScript(KeyError):
 class UnconfiguredTree(KeyError):
     """A key names a source tree this run configured no converted root for.
 
-    The expected case is a variant key on a run without ``--variant-scripts``.
+    The expected case is an altered-card key on a run without ``--altered-card-scripts``.
     """
 
 
@@ -541,10 +541,10 @@ class SidecarCache:
     def prose_for(self, key: ProvenanceKey) -> str | None:
         """The converted prose of the line a key names, under :meth:`line_for`.
 
-        None for a variant: the ``.txt`` beside its sidecar is the Forge
+        None for an altered card: the ``.txt`` beside its sidecar is the Forge
         source script, so the prose surface falls back to the script.
         """
-        if key.tree == SourceTree.VARIANT_SCRIPTS:
+        if key.tree == SourceTree.ALTERED_CARD_SCRIPTS:
             return None
         line = self.line_for(key)
         if line is None:

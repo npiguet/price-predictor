@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from effects.domain.script_variants import is_multi_face, renamed_script
+from effects.domain.altered_card_scripts import is_multi_face, renamed_script
 
 _FORGE_CARDS = Path(__file__).resolve().parents[4].parent / (
     "forge/forge-gui/res/cardsfolder"
@@ -38,6 +38,6 @@ def test_a_single_faced_script_is_not_multi_face():
 
 def test_renaming_rewrites_only_the_first_name_line():
     lines = ["Name:Front", "ManaCost:1", "ALTERNATE", "Name:Back"]
-    assert renamed_script(lines, "Front Variant 1") == [
-        "Name:Front Variant 1", "ManaCost:1", "ALTERNATE", "Name:Back",
+    assert renamed_script(lines, "Front Altered 1") == [
+        "Name:Front Altered 1", "ManaCost:1", "ALTERNATE", "Name:Back",
     ]

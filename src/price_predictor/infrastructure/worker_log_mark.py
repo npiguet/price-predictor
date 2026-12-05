@@ -12,7 +12,7 @@ from typing import IO
 from price_predictor.infrastructure.worker_stops import STARTUP_LINE, STOPPED_LINE
 
 #: The most a startup scan reads at once: Forge prints a line per custom card
-#: before its startup line, megabytes with a staged variant tree, so the scan
+#: before its startup line, megabytes with a staged altered-card tree, so the scan
 #: reads on from where it stopped, in chunks, and holds none of the log.
 _SCAN_CHUNK_BYTES = 1024 * 1024
 

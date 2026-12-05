@@ -9,14 +9,14 @@ from pathlib import Path
 import effect_sweep_arm as arm
 
 VOCAB = Path("vocab.txt")
-VARIANTS = Path("variants")
+ALTERED_CARDS = Path("altered-cards")
 PROBE_SET = Path("probe-set")
 KEYWORDS = Path("keyword-definitions.json")
 WINNABILITY_LABELS = Path("winnability-labels.json")
 CACHE = Path("output/effects/gen3/cache/run")
 REPORTS = Path("output/effects/gen3/reports/run")
 REQUIRED = {
-    "--vocab-path": VOCAB, "--variant-scripts": VARIANTS, "--probe-set-dir": PROBE_SET,
+    "--vocab-path": VOCAB, "--altered-card-scripts": ALTERED_CARDS, "--probe-set-dir": PROBE_SET,
     "--keyword-definitions": KEYWORDS, "--winnability-labels": WINNABILITY_LABELS,
     "--cache-dir": CACHE, "--reports-out": REPORTS,
 }
@@ -71,12 +71,12 @@ class TestPlan:
         assert evaluate[evaluate.index("--reports-dir") + 1] == str(sets)
         assert evaluate[evaluate.index("--output") + 1] == str(REPORTS / "evaluation")
 
-    def test_training_encoding_and_evaluation_read_the_variant_tree(self, tmp_path):
+    def test_training_encoding_and_evaluation_read_the_altered_card_tree(self, tmp_path):
         steps = {s: c for s, c, _ in _plan(["--run-dir", str(tmp_path), "--corpus", "c"])}
         for step in ("train", "encode", "evaluate"):
             command = steps[step]
-            assert command[command.index("--variant-scripts") + 1] == str(
-                VARIANTS)
+            assert command[command.index("--altered-card-scripts") + 1] == str(
+                ALTERED_CARDS)
         train = steps["train"]
         assert train[train.index("--vocab-path") + 1] == str(
             VOCAB)
@@ -238,7 +238,7 @@ class TestResume:
         manifest = json.loads((tmp_path / "run.json").read_text(encoding="utf-8"))
         assert manifest["commands"] == [
             "python scripts/effect_sweep_arm.py --run-dir "
-            f"{tmp_path} --corpus c --vocab-path {VOCAB} --variant-scripts {VARIANTS} "
+            f"{tmp_path} --corpus c --vocab-path {VOCAB} --altered-card-scripts {ALTERED_CARDS} "
             f"--probe-set-dir {PROBE_SET} --keyword-definitions {KEYWORDS} "
             f"--winnability-labels {WINNABILITY_LABELS} --cache-dir {CACHE} "
             f"--reports-out {REPORTS} "

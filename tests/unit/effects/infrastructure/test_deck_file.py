@@ -1,4 +1,4 @@
-"""The decks file a coverage or variant round hands its workers.
+"""The decks file a coverage or altered-card round hands its workers.
 
 The generated-decks format already read by `GeneratedDecksIndex`, so the worker
 needs no new parser. The set code is a sentinel: a coverage deck is drawn from
@@ -41,13 +41,13 @@ class TestDeckFile:
         """FR-058d: the worker stamps each game's records with its two decks' rules."""
         path = tmp_path / "decks.txt"
 
-        write_deck_file([["a", "b"], ["c"]], path, label="variant", rules=["702.2b", None])
+        write_deck_file([["a", "b"], ["c"]], path, label="altered-card", rules=["702.2b", None])
 
         assert path.read_text(encoding="utf-8").splitlines() == [
-            "variant;COVERAGE;a|b;702.2b", "variant;COVERAGE;c"]
+            "altered-card;COVERAGE;a|b;702.2b", "altered-card;COVERAGE;c"]
 
     def test_one_rule_per_deck_or_none(self, tmp_path):
         import pytest
 
         with pytest.raises(ValueError, match="rules for"):
-            write_deck_file([["a"]], tmp_path / "d.txt", label="variant", rules=[])
+            write_deck_file([["a"]], tmp_path / "d.txt", label="altered-card", rules=[])

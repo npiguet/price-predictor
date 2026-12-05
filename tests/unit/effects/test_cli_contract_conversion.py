@@ -33,7 +33,7 @@ from tests.unit.conversion_fixtures import (
 
 _COLLECTORS = [
     ("collect-coverage", "effects.application.collect_coverage.run"),
-    ("collect-variants", "effects.application.collect_variants.run"),
+    ("collect-altered-cards", "effects.application.collect_altered_cards.run"),
 ]
 
 
@@ -81,8 +81,8 @@ class Collector:
             self.command, "--effect-records", str(records), "--exclude-cards", str(holdout),
             "--cards-folder", str(converted / "cardsfolder"),
             "--cards-folder", str(converted / "tokenscripts"),
-            *(["--variant-scripts", str(self.tmp_path / "variants")]
-              if self.command == "collect-variants" else []),
+            *(["--altered-card-scripts", str(self.tmp_path / "altered-cards")]
+              if self.command == "collect-altered-cards" else []),
         ]
         self.monkeypatch.setattr(sys, "argv", ["effects", *argv])
         with patch(self.module, return_value=0) as collect, pytest.raises(SystemExit) as exit_:

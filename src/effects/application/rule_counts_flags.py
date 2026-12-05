@@ -27,7 +27,7 @@ class RuleCountsFlags:
     )})
     cards_folders: tuple[Path, ...] = default_paths.DEFAULT_CARDS_FOLDER_PATHS
     #: Required, as ``validate-corpus``'s: an empty value reads none.
-    variant_scripts: Path | None = field(kw_only=True)
+    altered_card_scripts: Path | None = field(kw_only=True)
     rules_dir: Path = field(default=Path("rules"), metadata={"help": (
         "Scenarios and their detector declarations (default: %(default)s)"
     )})
@@ -37,8 +37,8 @@ class RuleCountsFlags:
 
     @property
     def source_trees(self) -> SourceTrees:
-        """``--cards-folder`` and ``--variant-scripts`` as one value."""
-        return SourceTrees.of(self.cards_folders, self.variant_scripts)
+        """``--cards-folder`` and ``--altered-card-scripts`` as one value."""
+        return SourceTrees.of(self.cards_folders, self.altered_card_scripts)
 
     def config(self):
         """What :func:`effects.application.rule_counts.run` counts with."""

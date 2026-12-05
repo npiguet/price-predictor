@@ -67,34 +67,34 @@ def test_a_token_printing_a_held_out_text_holds_its_game_out(tmp_path, a_corpus)
     assert "g-token" not in store.load().game_disjoint_games
 
 
-def test_a_variant_printing_a_held_out_text_trains_on_nothing(tmp_path, a_corpus):
-    """A game whose record acts through a variant printing a held-out text is
+def test_an_altered_card_printing_a_held_out_text_trains_on_nothing(tmp_path, a_corpus):
+    """A game whose record acts through an altered card printing a held-out text is
     held out whole, not trained on with the one record dropped:
-    the variant's text is the very text the card-disjoint stratum measures."""
-    variant_file = "variant-scripts/held_out_bears_variant_1.txt"
-    variant_key = ProvenanceKey(variant_file, 0, "spell", 0)
+    the altered card's text is the very text the card-disjoint stratum measures."""
+    altered_card_file = "altered-card-scripts/held_out_bears_altered_1.txt"
+    altered_card_key = ProvenanceKey(altered_card_file, 0, "spell", 0)
     root = tmp_path / "source"
-    path = root / "variant-scripts" / "held_out_bears_variant_1.txt"
+    path = root / "altered-card-scripts" / "held_out_bears_altered_1.txt"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(_HELD_OUT_TEXT + "\n", encoding="utf-8")
     write_sidecar(
         ProvenanceSidecar(
-            card="Held Out Bears Variant", script_file=variant_file,
+            card="Held Out Bears Altered", script_file=altered_card_file,
             lines=(SidecarLine(
-                line_index=0, line_kind="spell", provenance=(variant_key,),
+                line_index=0, line_kind="spell", provenance=(altered_card_key,),
                 script_text=_HELD_OUT_TEXT, prose_offset=0,
             ),),
         ),
         sidecar_path_for(path),
     )
-    write_ended_shard(a_corpus.records / "variants" / "run.0-v.jsonl.gz", [
-        _resolution("g-var.0", "g-var", ability=(variant_key,)),
+    write_ended_shard(a_corpus.records / "altered-cards" / "run.0-v.jsonl.gz", [
+        _resolution("g-var.0", "g-var", ability=(altered_card_key,)),
         _resolution("g-var.1", "g-var", ability=(_SHOCK_KEY,)),
     ])
     # Every resolution record the class can supply is wanted, so only the
-    # held-out text can keep the variant's record out.
+    # held-out text can keep the altered card's record out.
     store = a_corpus.build(
-        tmp_path / "curated", variant_scripts=str(root / "variant-scripts"), text_cap=0,
+        tmp_path / "curated", altered_card_scripts=str(root / "altered-card-scripts"), text_cap=0,
         class_mix={"resolution-effect": 1.0},
     )
 

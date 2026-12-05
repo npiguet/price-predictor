@@ -174,7 +174,7 @@ class TestSidecarCache:
     def test_an_unconfigured_tree_fails_loudly(self, tmp_path):
         cache = self._write_trees(tmp_path)
         with pytest.raises(KeyError, match="no converted root configured"):
-            cache.get("variant-scripts/whatever.txt")
+            cache.get("altered-card-scripts/whatever.txt")
 
     def test_the_join_reports_an_unconfigured_tree_apart_from_an_unconverted_script(
         self, tmp_path,
@@ -183,9 +183,9 @@ class TestSidecarCache:
         from effects.domain.provenance import KeyResolution, ProvenanceKey
 
         cache = self._write_trees(tmp_path)
-        variant = ProvenanceKey("variant-scripts/whatever.txt", 0, "spell", 0)
+        altered_card = ProvenanceKey("altered-card-scripts/whatever.txt", 0, "spell", 0)
         unconverted = ProvenanceKey("cardsfolder/b/bird_token.txt", 0, "spell", 0)
-        assert cache.resolution_of(variant) is KeyResolution.UNCONFIGURED_TREE
+        assert cache.resolution_of(altered_card) is KeyResolution.UNCONFIGURED_TREE
         assert cache.resolution_of(unconverted) is KeyResolution.UNCONVERTED
 
     def test_a_script_that_was_never_converted_raises_key_error(self, tmp_path):
@@ -230,7 +230,7 @@ class TestSidecarCache:
         for key in (
             _DROPPED,
             ProvenanceKey("cardsfolder/b/bird_token.txt", 0, "static", 0),
-            ProvenanceKey("variant-scripts/shock_variant.txt", 0, "spell", 0),
+            ProvenanceKey("altered-card-scripts/shock_altered_card.txt", 0, "spell", 0),
             _ABSENT,
         ):
             assert cache.line_or_none(key) is None
@@ -240,12 +240,13 @@ class TestSidecarCache:
         """Read as no line, yet never hidden: counted by tree, the first
         reported, since a run missing a tree's root reads all its texts as none."""
         cache = self._write_trees(tmp_path)
-        key = ProvenanceKey("variant-scripts/shock_variant.txt", 0, "spell", 0)
+        key = ProvenanceKey("altered-card-scripts/shock_altered_card.txt", 0, "spell", 0)
         with caplog.at_level("WARNING"):
             for _ in range(3):
                 assert cache.line_or_none(key) is None
-        assert cache.join_gaps().unconfigured == {"variant-scripts": 3}
-        warned = [r.getMessage() for r in caplog.records if "variant-scripts" in r.getMessage()]
+        assert cache.join_gaps().unconfigured == {"altered-card-scripts": 3}
+        warned = [r.getMessage() for r in caplog.records
+                  if "altered-card-scripts" in r.getMessage()]
         assert len(warned) == 1
 
     def test_the_join_gaps_travel_as_what_each_take_added(self, tmp_path):
@@ -254,16 +255,16 @@ class TestSidecarCache:
         from effects.infrastructure.sidecar_io import JoinGaps
 
         cache = self._write_trees(tmp_path)
-        variant = ProvenanceKey("variant-scripts/shock_variant.txt", 0, "spell", 0)
-        cache.line_or_none(variant)
+        altered_card = ProvenanceKey("altered-card-scripts/shock_altered_card.txt", 0, "spell", 0)
+        cache.line_or_none(altered_card)
         cache.line_or_none(_ABSENT)
         first = cache.take_join_gaps()
-        cache.line_or_none(variant)
+        cache.line_or_none(altered_card)
         cache.line_or_none(ProvenanceKey("cardsfolder/b/bird_token.txt", 0, "static", 0))
         second = cache.take_join_gaps()
-        assert first.unconfigured == {"variant-scripts": 1}
+        assert first.unconfigured == {"altered-card-scripts": 1}
         assert first.undescribed == {_SCRIPT: 1}
-        assert second.unconfigured == {"variant-scripts": 1} and not second.undescribed
+        assert second.unconfigured == {"altered-card-scripts": 1} and not second.undescribed
         assert second.unresolved == {"cardsfolder/b/bird_token.txt": 1}
         total = JoinGaps()
         total.merge(first)
@@ -370,18 +371,18 @@ def _saga_scripts(folder: Path) -> list[str]:
             if '"chapter"' in path.read_text(encoding="utf-8")]
 
 
-class TestTheVariantTreeHasNoProse:
-    """A variant's sidecar sits beside a Forge *source* script, not a converted
+class TestTheAlteredCardTreeHasNoProse:
+    """An altered card's sidecar sits beside a Forge *source* script, not a converted
     one, so reading a line of it as prose would encode script grammar as if it
     were card text — and it would look like a working run."""
 
     def _cache(self, tmp_path):
-        variants = tmp_path / "variant-scripts"
-        script = "variant-scripts/lightning_bolt_variant_0.txt"
+        altered_cards = tmp_path / "altered-card-scripts"
+        script = "altered-card-scripts/lightning_bolt_altered_0.txt"
         key = ProvenanceKey(script, 0, "spell", 0)
         write_sidecar(
             ProvenanceSidecar(
-                card="Lightning Bolt Variant 0",
+                card="Lightning Bolt Altered 0",
                 script_file=script,
                 lines=(
                     SidecarLine(
@@ -390,15 +391,15 @@ class TestTheVariantTreeHasNoProse:
                     ),
                 ),
             ),
-            sidecar_path_for(variants / "lightning_bolt_variant_0.txt"),
+            sidecar_path_for(altered_cards / "lightning_bolt_altered_0.txt"),
         )
         # The .txt beside it is the source script the collector played.
-        (variants / "lightning_bolt_variant_0.txt").write_text(
-            "Name:Lightning Bolt Variant 0\nTypes:Instant\n", encoding="utf-8",
+        (altered_cards / "lightning_bolt_altered_0.txt").write_text(
+            "Name:Lightning Bolt Altered 0\nTypes:Instant\n", encoding="utf-8",
         )
-        return SidecarCache({"variant-scripts": variants}), key
+        return SidecarCache({"altered-card-scripts": altered_cards}), key
 
-    def test_a_variant_key_has_no_prose(self, tmp_path):
+    def test_an_altered_card_key_has_no_prose(self, tmp_path):
         cache, key = self._cache(tmp_path)
         assert cache.prose_for(key) is None
 
@@ -595,12 +596,12 @@ class TestSidecarRoots:
 
         roots = sidecar_roots(
             [Path("output/old-cardsfolder"), Path("output/old-tokenscripts")],
-            Path("output/effects/variant-scripts"),
+            Path("output/effects/altered-card-scripts"),
         )
         assert roots == {
             "cardsfolder": Path("output/old-cardsfolder"),
             "tokenscripts": Path("output/old-tokenscripts"),
-            "variant-scripts": Path("output/effects/variant-scripts"),
+            "altered-card-scripts": Path("output/effects/altered-card-scripts"),
         }
 
     def test_the_script_vocabularies_read_every_segment(self, tmp_path):

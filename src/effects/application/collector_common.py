@@ -2,7 +2,7 @@
 every deck, how a deck is drawn from weights, and the records-only supervisor
 that plays it.
 
-``collect-coverage`` and ``collect-variants`` differ in what they deck and why;
+``collect-coverage`` and ``collect-altered-cards`` differ in what they deck and why;
 everything here is the plumbing beneath both, so neither imports the other.
 """
 
@@ -48,7 +48,7 @@ DEFAULT_WORKERS = 12
 DEFAULT_DECKS_PER_ROUND = 500
 
 
-#: Seeds both collectors' deck draws, and the variant collector's perturbations.
+#: Seeds both collectors' deck draws, and the altered-card collector's perturbations.
 RANDOM_SEED = 42
 
 #: A 40-card limited deck: 23 nonlands plus basics.
@@ -123,7 +123,7 @@ class CollectorConfig:
             "reproducible (default: %(default)s)"
         ),
     })
-    #: The holdout ``build-corpus`` chooses, over ``cards_folders``: a variant
+    #: The holdout ``build-corpus`` chooses, over ``cards_folders``: an altered card
     #: printing a held-out text is dropped under it, and the held-out round
     #: credits a game to a held-out text by it. Given the flags
     #: ``build-corpus`` is, so the three agree.
@@ -132,7 +132,7 @@ class CollectorConfig:
     @property
     def source_trees(self) -> SourceTrees:
         """The converted trees the decks and the holdout read: ``--cards-folder``
-        alone, since a collector's own variant tree is one it writes."""
+        alone, since a collector's own altered-card tree is one it writes."""
         from effects.infrastructure.converted_trees import SourceTrees
 
         return SourceTrees.of(self.cards_folders)
@@ -314,19 +314,19 @@ def _with_basics(nonlands: list[str], candidates: Mapping[str, DeckCandidate]) -
 
 @contextmanager
 def collector_supervisor(
-    config: CollectorConfig, *, variant_scripts: Path | None = None,
+    config: CollectorConfig, *, altered_card_scripts: Path | None = None,
 ) -> Iterator[CollectorSupervisor]:
     """A records-only supervisor of ``config``'s workers, writing to its
     corpus under its caps and a fresh run id, stopped however its rounds end:
     without ``stop()`` the worker logs holding the latched failure reports
     stay unflushed until the interpreter exits. ``--allow-degraded`` lets the
-    run go on over an engine that is not whole; ``variant_scripts`` is the
-    variant tree the workers stage."""
+    run go on over an engine that is not whole; ``altered_card_scripts`` is the
+    altered-card tree the workers stage."""
     from effects.infrastructure.collector_connector import CollectorRun, CollectorSupervisor
 
     supervisor = CollectorSupervisor(CollectorRun(
         worker_count=config.workers, effect_records=config.effect_records,
-        run_id=str(uuid.uuid4()), caps=config.caps, variant_scripts=variant_scripts,
+        run_id=str(uuid.uuid4()), caps=config.caps, altered_card_scripts=altered_card_scripts,
         stop=config.worker_stop, allow_degraded=config.allow_degraded,
     ))
     try:

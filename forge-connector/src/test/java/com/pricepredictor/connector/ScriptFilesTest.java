@@ -22,12 +22,12 @@ class ScriptFilesTest {
 
     @Test
     void onlyATxtFileHoldingANameLineIsAScript(@TempDir Path tree) throws IOException {
-        Files.writeString(tree.resolve("x_variant_0.txt"),
-                "Name:X Variant 0\nManaCost:R\nTypes:Instant\n");
+        Files.writeString(tree.resolve("x_altered_0.txt"),
+                "Name:X Altered 0\nManaCost:R\nTypes:Instant\n");
         // Gen-2's loadable list: card names, one per line, no Name: line.
-        Files.writeString(tree.resolve("loadable.txt"), "X Variant 0\nY Variant 1\n");
+        Files.writeString(tree.resolve("loadable.txt"), "X Altered 0\nY Altered 1\n");
         Files.writeString(tree.resolve("empty.txt"), "");
-        Files.writeString(tree.resolve("x_variant_0.provenance.json"), "Name:Not A Script\n");
+        Files.writeString(tree.resolve("x_altered_0.provenance.json"), "Name:Not A Script\n");
         Path nested = Files.createDirectories(tree.resolve("n"));
         Files.writeString(nested.resolve("nested_card.txt"),
                 "  Name:Nested Card\nTypes:Land\n");
@@ -37,6 +37,6 @@ class ScriptFilesTest {
                 .sorted()
                 .toList();
 
-        assertEquals(List.of("n/nested_card.txt", "x_variant_0.txt"), found);
+        assertEquals(List.of("n/nested_card.txt", "x_altered_0.txt"), found);
     }
 }

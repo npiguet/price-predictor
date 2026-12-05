@@ -83,7 +83,7 @@ def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--corpus", type=Path, required=True)
     parser.add_argument("--cards-folder", action="append", type=Path, required=True)
-    parser.add_argument("--variant-scripts", type=Path)
+    parser.add_argument("--altered-card-scripts", type=Path)
     parser.add_argument("--shards", type=int, default=10)
     parser.add_argument("--records-per-shard", type=int, default=1500)
     parser.add_argument("--seed", type=int, default=7)
@@ -91,7 +91,7 @@ def _parse_args() -> argparse.Namespace:
 
 
 def _sidecars(args: argparse.Namespace) -> SidecarCache:
-    return SourceTrees.of(args.cards_folder, args.variant_scripts).sidecar_cache()
+    return SourceTrees.of(args.cards_folder, args.altered_card_scripts).sidecar_cache()
 
 
 def main() -> int:

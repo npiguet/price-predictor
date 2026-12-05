@@ -1,7 +1,7 @@
 """The converted source trees one run reads its ability texts from.
 
 :class:`SourceTrees` is the value every command and worker names them by:
-``--cards-folder`` plus the optional ``--variant-scripts`` tree.
+``--cards-folder`` plus the optional ``--altered-card-scripts`` tree.
 :class:`ConvertedTrees` is what is read from them. ``build-corpus``'s split
 and ``holdout-cards``' depletion list both come from
 :meth:`ConvertedTrees.holdout`, one reading of the trees.
@@ -34,36 +34,36 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True, slots=True)
 class SourceTrees:
-    """``--cards-folder`` values plus the optional ``--variant-scripts`` tree.
+    """``--cards-folder`` values plus the optional ``--altered-card-scripts`` tree.
 
     A plain value, so it pickles into a worker; every sidecar cache, folder
     list and root map a command reads its texts through is derived from it.
     """
 
     cards_folders: tuple[Path, ...]
-    variant_scripts: Path | None = None
+    altered_card_scripts: Path | None = None
 
     @classmethod
     def of(
         cls, cards_folders: Iterable[Path | str],
-        variant_scripts: Path | str | None = None,
+        altered_card_scripts: Path | str | None = None,
     ) -> SourceTrees:
         return cls(
             tuple(Path(folder) for folder in cards_folders),
-            Path(variant_scripts) if variant_scripts else None,
+            Path(altered_card_scripts) if altered_card_scripts else None,
         )
 
     def folders(self) -> list[Path]:
-        """Every tree's folder, the variant tree last where one is named."""
+        """Every tree's folder, the altered-card tree last where one is named."""
         folders = list(self.cards_folders)
-        if self.variant_scripts is not None:
-            folders.append(self.variant_scripts)
+        if self.altered_card_scripts is not None:
+            folders.append(self.altered_card_scripts)
         return folders
 
     def sidecar_roots(self) -> dict[str, Path]:
         """``tree -> folder``, each card folder keyed by the tree its name ends
         in (FR-063b), so ``output/old-cardsfolder`` serves ``cardsfolder/`` keys."""
-        return sidecar_roots(self.cards_folders, self.variant_scripts)
+        return sidecar_roots(self.cards_folders, self.altered_card_scripts)
 
     def sidecar_cache(self) -> SidecarCache:
         """A fresh cache over these trees, for a caller that owns its tallies."""
@@ -73,7 +73,7 @@ class SourceTrees:
         """The sidecar digest of the converted trees alone (``--cards-folder``),
         as ``convert`` records it: ``build-corpus``'s manifest records it, the
         ability cache's stamp too, and the trainer and the evaluator compare
-        it. The variant tree is left out: collections extend it, and a variant
+        it. The altered-card tree is left out: collections extend it, and an altered card
         added since moves no key a corpus joined."""
         return sidecar_digest(sidecar_roots(self.cards_folders, None))
 
@@ -98,7 +98,7 @@ class SourceTrees:
         workers') and the scripts the workers read, with the JAR's
         collection version: :class:`ConversionRefused` when a tree names
         none, the trees name two, or the scripts are not the ones converted
-        (``collection_conversion``). The variant tree is the collector's
+        (``collection_conversion``). The altered-card tree is the collector's
         own, never converted."""
         return collection_conversion(self.cards_folders, jar=jar)
 
@@ -132,7 +132,7 @@ def _process_sidecars(roots: tuple[tuple[str, Path], ...]) -> SidecarCache:
 
 @dataclass(frozen=True)
 class ConvertedTrees:
-    """``tree -> folder`` over the converted trees (the variant tree included
+    """``tree -> folder`` over the converted trees (the altered-card tree included
     when named), and what is read from them, lazily and once; built by
     :meth:`SourceTrees.converted`."""
 

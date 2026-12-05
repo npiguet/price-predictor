@@ -16,23 +16,23 @@ def parse(*argv: str):
     return parse_cli(argv)
 
 
-class TestCollectVariants:
+class TestCollectAlteredCards:
     def test_the_defaults_are_the_contracts(self):
-        from effects.application.collect_variants import CollectVariantsConfig
+        from effects.application.collect_altered_cards import CollectAlteredCardsConfig
         from effects.infrastructure.cli import collector_config
 
         args = parse(
-            "collect-variants", "--effect-records", "records/run",
-            "--variant-scripts", "inputs/variants",
+            "collect-altered-cards", "--effect-records", "records/run",
+            "--altered-card-scripts", "inputs/altered-cards",
         )
-        records = collector_config(CollectVariantsConfig, args).effect_records
+        records = collector_config(CollectAlteredCardsConfig, args).effect_records
         assert records == Path("records/run")
         assert args.forge_cards_path == Path("../forge/forge-gui/res/cardsfolder/")
-        assert args.variant_scripts == Path("inputs/variants")
-        assert args.variant_games == 2
+        assert args.altered_card_scripts == Path("inputs/altered-cards")
+        assert args.altered_card_games == 2
         assert args.decks_per_round == 500
 
-class TestVariantScriptsFlag:
+class TestAlteredCardScriptsFlag:
     #: ``train-effect-model`` refuses to parse without a corpus (FR-125
     #: withdrawn), so every trainer parse here carries one.
     _TRAIN = ("train-effect-model", "--corpus", "output/effects/corpus")
@@ -42,4 +42,4 @@ class TestVariantScriptsFlag:
         for argv in (
             self._TRAIN, ("encode-abilities",), ("evaluate-effect-model",),
         ):
-            assert parse(*argv).variant_scripts is None, argv
+            assert parse(*argv).altered_card_scripts is None, argv

@@ -5,7 +5,7 @@ because `GeneratedDecksIndex` already parses it and the worker already knows how
 to sample from it. What a coverage round needs beyond that is only that nothing
 tries to resolve the set code — see the decks-only mode.
 
-A steered variant round's deck (FR-058d) adds a fourth column, the rule the
+A steered altered-card round's deck (FR-058d) adds a fourth column, the rule the
 deck is aimed at: ``LABEL;SET_CODE;Card1|...|Card40;RULE``. The worker stamps
 every record of a game ``aimed_at`` with its two decks' rules. A card name
 never holds ``;``, so the column cannot be read as part of the card list.

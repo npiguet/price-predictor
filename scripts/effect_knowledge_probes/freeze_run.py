@@ -36,8 +36,10 @@ def freeze_selection(options: ProbeRunOptions) -> int:
     corpus = Path(options.corpus)
     manifest = CorpusStore(corpus).load()
     cards_folders = tuple(options.cards_folders or common.DEFAULT_CARDS_FOLDERS)
-    variant_scripts = common.rooted(manifest.variant_scripts) if manifest.variant_scripts else None
-    sidecars = common.sidecar_cache(cards_folders, variant_scripts)
+    altered_card_scripts = (
+        common.rooted(manifest.altered_card_scripts) if manifest.altered_card_scripts else None
+    )
+    sidecars = common.sidecar_cache(cards_folders, altered_card_scripts)
     surface = common.manifest_surface(manifest)
     keywords_of = KeywordResolver(sidecars).keywords_of
     deviance = _deviance_reader(corpus, cards_folders)

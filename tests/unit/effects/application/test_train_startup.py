@@ -90,7 +90,7 @@ _RULE_COUNTS = {"records": 2, "rules": {"702.2": {"fires": {"forge_ai": 1}}}}
 def _manifest(**overrides) -> CorpusManifest:
     fields = dict(
         seed=1, surface="script", vocab_path="models/effects/vocab-script.txt",
-        variant_scripts="", holdout_permille=20, holdout_max_carriers=8,
+        altered_card_scripts="", holdout_permille=20, holdout_max_carriers=8,
         text_cap=0, card_disjoint_text_cap=0,
         training_records=1, class_mix={}, delivered_mix={},
         held_out_cards=("Lightning Bolt", "Shock"),
@@ -407,37 +407,37 @@ def test_a_file_rewritten_during_the_run_is_recorded_with_the_hash_it_had_at_loa
     assert _sha(config.keyword_definitions) != original
 
 
-# ── the variant-script tree ──────────────────────────────────────────────
+# ── the altered-card tree ──────────────────────────────────────────────
 
 
-def test_an_unset_variant_tree_is_the_one_the_corpus_was_built_against(
+def test_an_unset_altered_card_tree_is_the_one_the_corpus_was_built_against(
     corpus, config, started, caplog,
 ):
     """Evaluation takes it from the manifest; a training run that did not
-    would read every variant ability the build kept as no text."""
-    corpus.save(_manifest(variant_scripts="output/effects/variant-scripts"))
+    would read every altered-card ability the build kept as no text."""
+    corpus.save(_manifest(altered_card_scripts="output/effects/altered-card-scripts"))
     _freeze(corpus, config.reports_dir)
     with caplog.at_level(logging.INFO):
         assert run(config) == 0
-    assert started[-1].config.variant_scripts == Path("output/effects/variant-scripts")
+    assert started[-1].config.altered_card_scripts == Path("output/effects/altered-card-scripts")
     assert "the corpus manifest's" in caplog.text
 
 
-def test_a_named_variant_tree_wins_over_the_manifests(corpus, config, started, caplog):
-    corpus.save(_manifest(variant_scripts="output/effects/variant-scripts"))
+def test_a_named_altered_card_tree_wins_over_the_manifests(corpus, config, started, caplog):
+    corpus.save(_manifest(altered_card_scripts="output/effects/altered-card-scripts"))
     _freeze(corpus, config.reports_dir)
-    config.variant_scripts = Path("elsewhere")
+    config.altered_card_scripts = Path("elsewhere")
     with caplog.at_level(logging.INFO):
         assert run(config) == 0
-    assert started[-1].config.variant_scripts == Path("elsewhere")
-    assert "elsewhere (--variant-scripts)" in caplog.text
+    assert started[-1].config.altered_card_scripts == Path("elsewhere")
+    assert "elsewhere (--altered-card-scripts)" in caplog.text
 
 
-def test_no_variant_tree_is_read_when_neither_names_one(config, started, caplog):
+def test_no_altered_card_tree_is_read_when_neither_names_one(config, started, caplog):
     with caplog.at_level(logging.INFO):
         assert run(config) == 0
-    assert started[-1].config.variant_scripts is None
-    assert "No variant-script tree" in caplog.text
+    assert started[-1].config.altered_card_scripts is None
+    assert "No altered-card tree" in caplog.text
 
 
 # ── encoder size and sidecar roots (FR-061, FR-062, FR-063b) ─────────────

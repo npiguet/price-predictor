@@ -13,7 +13,7 @@ value, colours), how many cards carry it, whether the curated corpus holds it
 out, and the corpus's rarity count.
 
 It also writes ``cache/keymap.pkl``: every provenance key a line declares
-(including the perturbed-variant tree's), a ``ProvenanceKey``, mapped to its
+(including the altered-card tree's), a ``ProvenanceKey``, mapped to its
 encoding text through the join (``ability_text.texts_by_key``), which
 ``effect_profiles.py`` uses to name a record's acting text without building a
 ``SidecarCache`` per worker. A saga's chapter keys, which differ only in
@@ -69,10 +69,10 @@ from effects.infrastructure.sidecar_io import (  # noqa: E402
 
 
 def keymap_of(paths: ProbePaths) -> dict[ProvenanceKey, str]:
-    """Every key a line under the checkpoint's trees or the variant tree
+    """Every key a line under the checkpoint's trees or the altered-card tree
     declares, to its encoding text through the join; a line with no text is
     left out, so a record acting through it names none."""
-    roots = sidecar_roots(paths.cards_folders, paths.variant_scripts)
+    roots = sidecar_roots(paths.cards_folders, paths.altered_card_scripts)
     return {key: text for key, text in texts_by_key(roots, paths.surface).items() if text}
 
 
@@ -81,8 +81,8 @@ def main() -> None:
         description=__doc__.splitlines()[0],
     ))
     parser.add_argument(
-        "--variant-scripts", type=Path, required=True,
-        help="The variant tree the checkpoint's corpus was built with",
+        "--altered-card-scripts", type=Path, required=True,
+        help="The altered-card tree the checkpoint's corpus was built with",
     )
     build(resolve_paths(parser.parse_args()))
 

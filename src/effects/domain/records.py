@@ -906,7 +906,6 @@ class EffectRecord:
     subkind: PlayabilitySubkind | TurnActionSubkind | None = None
     link_id: str | None = None
     mirror_of: str | None = None
-    variant_of: str | None = None
     interventional: bool = False
     fork: bool = False
     synthetic: bool = False
@@ -1006,8 +1005,6 @@ class EffectRecord:
         # played on to the turn's end (FR-058), cost halves linked as live ones.
         self._check_fork_only_members()
         self._check_copy_dropped()
-        if self.variant_of is not None and not self.synthetic:
-            raise ValueError("variant_of names the card a synthetic script came from")
         self._check_directed()
         if self.what_if is not None and (
             self.subkind not in LEGALITY_SUBKINDS

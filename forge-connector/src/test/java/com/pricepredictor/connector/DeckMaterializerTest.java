@@ -32,19 +32,19 @@ class DeckMaterializerTest {
 
     @Test
     void failThrowsNamingWhatMissedAndWhy() {
-        // A coverage or variant deck's names come from the converted cardsfolder
-        // and from VariantRegistry, not from Forge. A name Forge misses is
+        // A coverage or altered-card deck's names come from the converted cardsfolder
+        // and from AlteredCardRegistry, not from Forge. A name Forge misses is
         // dropped, the deck materializes as 17 basics, a game plays, a
         // progress line is appended, records are written -- and the card the
         // round exists to reach never entered a game.
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> DeckMaterializer.reportUnresolved(
-                        List.of("Bolt Variant 0", "Bolt Variant 1"), 40, FAIL, WHY));
+                        List.of("Bolt Altered 0", "Bolt Altered 1"), 40, FAIL, WHY));
 
-        assertTrue(ex.getMessage().contains("Bolt Variant 0"),
+        assertTrue(ex.getMessage().contains("Bolt Altered 0"),
                 "the exception must name the cards that did not resolve, got: "
                         + ex.getMessage());
-        assertTrue(ex.getMessage().contains("Bolt Variant 1"));
+        assertTrue(ex.getMessage().contains("Bolt Altered 1"));
         assertTrue(ex.getMessage().contains("2 of 40"),
                 "the exception must say how many of how many missed, got: "
                         + ex.getMessage());

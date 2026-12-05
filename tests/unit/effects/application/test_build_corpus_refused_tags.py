@@ -78,17 +78,17 @@ def test_every_refused_or_turn_action_record_tag_is_counted_under_refused_alone(
     assert refused == held
 
 
-def test_a_variant_trigger_with_no_sidecar_is_refused_and_counted_by_class(tmp_path):
+def test_an_altered_card_trigger_with_no_sidecar_is_refused_and_counted_by_class(tmp_path):
     from effects.domain.provenance import ProvenanceKey
 
-    variant = (ProvenanceKey("variant-scripts/bear_variant_ab12.txt", 0, "trigger", 0),)
+    altered_card = (ProvenanceKey("altered-card-scripts/bear_altered_ab12.txt", 0, "trigger", 0),)
     kept = (ProvenanceKey("cardsfolder/b/bear.txt", 0, "trigger", 0),)
     write_ended_shard(tmp_path / "run.0-a.jsonl.gz", [
-        a_record(RecordSpec(record_id="run.0-a.0", kind="trigger", ability=variant)),
+        a_record(RecordSpec(record_id="run.0-a.0", kind="trigger", ability=altered_card)),
         a_record(RecordSpec(record_id="run.0-a.1", kind="trigger", ability=kept)),
     ])
     roots = converted_tree(tmp_path, *kept)
-    roots["variant-scripts"] = tmp_path / "converted" / "variant-scripts"
+    roots["altered-card-scripts"] = tmp_path / "converted" / "altered-card-scripts"
 
     survey = run_survey(tmp_path, config=a_config(tmp_path, sidecar_roots=roots), workers=1)
 

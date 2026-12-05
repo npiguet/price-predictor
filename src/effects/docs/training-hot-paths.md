@@ -30,7 +30,7 @@ Six properties of the training and encoding hot paths are load-bearing, and each
 - A parsed record costs about 45 KB resident, so the whole corpus would need hundreds of gigabytes. Loading it was an out-of-memory crash that printed nothing first, because the load ran before the first log line.
 - Under `--prefetch-workers N` each worker process holds the one shard it is preparing; under `0` the training process holds one.
 - Two consequences are deliberate:
-  - Rarity weighting reads the manifest's corpus-wide table, never a count of the resident shard. Coverage and variant shards are built dense in scarce texts on purpose, so a per-shard count would read exactly those texts as common and down-weight them.
+  - Rarity weighting reads the manifest's corpus-wide table, never a count of the resident shard. Coverage and altered-card shards are built dense in scarce texts on purpose, so a per-shard count would read exactly those texts as common and down-weight them.
   - The split and the validation samples are read whole from what `build-corpus` wrote, never accumulated from what a run happens to read. A run that stops early records the same split as one that finishes, and a validation set redrawn each epoch would make `--patience` measure which records got drawn.
 
 ## 6. A step's host half is prepared in a worker process, and every draw is seeded by the step's place in the run

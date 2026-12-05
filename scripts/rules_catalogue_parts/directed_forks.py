@@ -4,7 +4,7 @@ import json
 from dataclasses import dataclass
 from typing import NamedTuple
 
-from effects.domain.variant_rounds import DEFAULT_STEER_FLOOR
+from effects.domain.altered_card_rounds import DEFAULT_STEER_FLOOR
 
 from .directed_exclusions import ALWAYS_DIRECTED, NOT_DIRECTED, RARE_FIRES
 from .ordering import rule_sort_key, rule_unit, unit_sort_key
@@ -227,7 +227,7 @@ def directed_side_records(chosen):
     for a rule the counts cannot speak for. A rule whose registered variants
     are all polarity ``other`` has no side to fill and no entry:
     ``match-outcomes`` gives it the run's ``--directed-fork-probability``, as
-    ``collect-variants`` does."""
+    ``collect-altered-cards`` does."""
     out = {}
     for rule, row in chosen.items():
         by_side = dict(zip((FIRES, DOES_NOT_FIRE), row.counts or (0, 0), strict=True))

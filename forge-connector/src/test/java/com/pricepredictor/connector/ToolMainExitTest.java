@@ -53,7 +53,7 @@ class ToolMainExitTest {
                 Arguments.of("ConvertMain", (Body) ConvertMain::work),
                 Arguments.of("KeywordDefinitionMain", (Body) KeywordDefinitionMain::work),
                 Arguments.of("PoolMain", (Body) PoolMain::work),
-                Arguments.of("VariantSidecarMain", (Body) VariantSidecarMain::work));
+                Arguments.of("AlteredCardSidecarMain", (Body) AlteredCardSidecarMain::work));
     }
 
     /** A main's body, called with its command line. */
@@ -82,12 +82,12 @@ class ToolMainExitTest {
 
     /** No main writes to a default output path: a missing one is refused. */
     @Test
-    void theConverterAndTheVariantSidecarWriterNeedTheirOutputPaths() {
+    void theConverterAndTheAlteredCardSidecarWriterNeedTheirOutputPaths() {
         assertEquals(ExitCode.BAD_CONFIG, exitOf(ConvertMain::work,
                 "--cards-path", "cards", "--tokens-output-path", "tokens"));
         assertEquals(ExitCode.BAD_CONFIG, exitOf(ConvertMain::work,
                 "--cards-path", "cards", "--output-path", "out"));
-        assertEquals(ExitCode.BAD_CONFIG, exitOf(VariantSidecarMain::work));
+        assertEquals(ExitCode.BAD_CONFIG, exitOf(AlteredCardSidecarMain::work));
     }
 
     /** The guard ends the process non-zero on any throwable, not only its own exit. */

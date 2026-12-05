@@ -11,22 +11,22 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The synthetic variant card names staged into this JVM.
+ * The synthetic altered-card names staged into this JVM.
  *
  * <p>A provenance key names the converted tree its script came from, and the
- * runtime has no other way to tell a variant from a printed card: a variant is
+ * runtime has no other way to tell an altered card from a printed card: an altered card is
  * an ordinary non-token {@code Card} once Forge has loaded it, so
  * {@link ScriptLocator} would key it under {@code cardsfolder/} and the Python
  * reader would look for a sidecar that does not exist there. Registering the
- * names at staging time is what makes the key say {@code variant-scripts/}.
+ * names at staging time is what makes the key say {@code altered-card-scripts/}.
  *
  * <p>Populated by {@code ForgeEnvironmentInitializer} before
- * {@code FModel.initialize}, and empty in every run that stages no variants —
- * so a worker that never saw a variant behaves exactly as it does with no registry.
+ * {@code FModel.initialize}, and empty in every run that stages no altered cards —
+ * so a worker that never saw an altered card behaves exactly as it does with no registry.
  */
-public final class VariantRegistry {
+public final class AlteredCardRegistry {
 
-    private VariantRegistry() {
+    private AlteredCardRegistry() {
     }
 
     private static final Set<String> NAMES =
@@ -43,8 +43,8 @@ public final class VariantRegistry {
             }
         } catch (IOException e) {
             System.err.println(
-                    "Could not read variant names from " + source + ": "
-                            + e.getMessage() + "; variant records will be keyed "
+                    "Could not read altered card names from " + source + ": "
+                            + e.getMessage() + "; altered-card records will be keyed "
                             + "under " + SourceTree.CARDSFOLDER.wireName());
         }
     }
@@ -65,7 +65,7 @@ public final class VariantRegistry {
         }
     }
 
-    public static boolean isVariant(String cardName) {
+    public static boolean isAlteredCard(String cardName) {
         return cardName != null && NAMES.contains(cardName);
     }
 

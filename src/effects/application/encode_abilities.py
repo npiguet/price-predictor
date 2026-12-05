@@ -46,7 +46,7 @@ class EncodeAbilitiesConfig:
         "by --variant needs its own checkpoint"
     )})
     cards_folders: tuple[Path, ...] = default_paths.DEFAULT_CARDS_FOLDER_PATHS
-    variant_scripts: Path | None = None
+    altered_card_scripts: Path | None = None
     vocab_path: Path | None = None
     keyword_definitions: Path | None = None
     #: The cache run's directory, which the command names: no default.
@@ -67,8 +67,8 @@ class EncodeAbilitiesConfig:
 
     @property
     def source_trees(self) -> SourceTrees:
-        """``--cards-folder`` and ``--variant-scripts`` as one value."""
-        return SourceTrees.of(self.cards_folders, self.variant_scripts)
+        """``--cards-folder`` and ``--altered-card-scripts`` as one value."""
+        return SourceTrees.of(self.cards_folders, self.altered_card_scripts)
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,7 +126,7 @@ def _matrices(config: EncodeAbilitiesConfig, checkpoint: EffectCheckpoint,
 
 
 def _stamp(config: EncodeAbilitiesConfig, checkpoint: EffectCheckpoint, files: TokenizerFiles):
-    """The stamp of this cache: the converted trees alone, the variant tree
+    """The stamp of this cache: the converted trees alone, the altered-card tree
     being no tree a gate or probe reads the cache over."""
     from effects.infrastructure.vocabulary_file import vocabulary_surface
 

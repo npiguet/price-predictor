@@ -1,6 +1,6 @@
 """What a line with no prose reads: its script reading.
 
-A variant card's ``.txt`` is a Forge source script, so its lines have no prose.
+An altered card's ``.txt`` is a Forge source script, so its lines have no prose.
 Each reads its script with every ``...Description$`` and ``TgtPrompt$``
 parameter dropped, since the perturbation rewrites one ``Key$ value`` and
 leaves those stating the original, through the script grammar on either
@@ -53,7 +53,7 @@ class TestScriptReading:
     def test_a_prompt_seen_stating_the_original_is_dropped_too(self):
         """``ChoiceTitle$``, ``SelectPrompt$``, ``CostDesc$`` and
         ``RepeatOptionalMessage$`` were found stating a perturbed value's
-        original over the gen-2 variant tree."""
+        original over the gen-2 altered-card tree."""
         script = ("DB$ ChangeZone | ChangeNum$ 3 | ChoiceTitle$ Choose up to two cards | "
                   "SelectPrompt$ Select two | CostDesc$ Pay 2 life: | "
                   "RepeatOptionalMessage$ Repeat two times?")
@@ -88,7 +88,7 @@ class TestEncodingText:
         line = _Line(_SHOCK)
         for surface in Surface:
             assert encoding_text(line, None, surface) == script_reading(_SHOCK), (
-                f"a variant line on the {surface} surface reads the raw script, "
+                f"an altered-card line on the {surface} surface reads the raw script, "
                 "descriptions and all"
             )
 
@@ -130,8 +130,8 @@ class TestTheProseTokenizerReadsAScriptReadingAsScript:
         tokens = [t.text for t in tokenizer.tokenize("DealDamage to target")]
         assert tokens == ["dealdamage", "to", "target"]
 
-    def test_a_variants_keyword_line_is_still_a_keyword_line(self):
-        """A variant's swapped ``Protection from blue`` expands with its own
+    def test_an_altered_cards_keyword_line_is_still_a_keyword_line(self):
+        """An altered card's swapped ``Protection from blue`` expands with its own
         quality, as a keyword line read after the reading's opener."""
         definitions = {"Protection": KeywordDefinition(
             keyword="Protection", reminder_template="can't be blocked by %s creatures")}

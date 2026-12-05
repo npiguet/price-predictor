@@ -241,7 +241,7 @@ class TestProtectionQuality:
     def test_every_whitelisted_quality_round_trips_through_its_keyword(self):
         """A keyword list carries ``quality.keyword``; reading it back gives
         the quality for every one a protection copy or fork can grant."""
-        from effects.application.collect_variants import PROTECTION_QUALITY_WHITELIST
+        from effects.application.collect_altered_cards import PROTECTION_QUALITY_WHITELIST
 
         for fragment in PROTECTION_QUALITY_WHITELIST:
             quality = ProtectionQuality.parse(fragment)

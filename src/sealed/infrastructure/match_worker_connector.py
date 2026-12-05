@@ -54,7 +54,7 @@ class WorkerDecks:
         decks_only: Both sides sample from the decks file instead of rolling
             the 4 Forge build methods, and no pool is opened
             (``-Dsealed.decks.only=true``): for decks that belong to no set —
-            a coverage or variant deck drawn from the whole corpus — where
+            a coverage or altered-card deck drawn from the whole corpus — where
             resolving the set code would fail.
         exclude_cards: A file of card names no pool may hold
             (``-Dsealed.exclude.cards``). The worker opens its own pool per
@@ -106,11 +106,11 @@ class WorkerRecords:
         allow_degraded: Whether the run goes on over an engine short of the
             effect-record hooks (``--allow-degraded``): the worker refuses to
             start on one unless it is set (``-Dworker.allow.degraded``).
-        variant_scripts: When given, a directory of perturbed Forge scripts to
+        altered_card_scripts: When given, a directory of perturbed Forge scripts to
             stage into Forge's custom-cards directory before the card database
-            loads (``-Deffect.variant.scripts``). Staging also registers every
-            name with ``VariantRegistry``, which is what makes a variant's
-            provenance key resolve to ``variant-scripts/`` rather than
+            loads (``-Deffect.altered.card.scripts``). Staging also registers every
+            name with ``AlteredCardRegistry``, which is what makes an altered card's
+            provenance key resolve to ``altered-card-scripts/`` rather than
             ``cardsfolder/``. Read by ``ForgeEnvironmentInitializer.initialize``
             at worker startup, so a script that only appears afterward is
             invisible for the life of the JVM.
@@ -119,7 +119,7 @@ class WorkerRecords:
     directory: Path | None = None
     worker_index: int = 0
     collection_caps: Mapping[str, object] | None = None
-    variant_scripts: Path | None = None
+    altered_card_scripts: Path | None = None
     allow_degraded: bool = False
 
     def put_records(self, properties: dict[str, str]) -> None:
@@ -133,10 +133,10 @@ class WorkerRecords:
         for key, value in (self.collection_caps or {}).items():
             properties[key] = str(value)
 
-    def put_variants(self, properties: dict[str, str]) -> None:
-        """Add the variant scripts directory."""
-        if self.variant_scripts is not None:
-            properties["effect.variant.scripts"] = str(self.variant_scripts)
+    def put_altered_cards(self, properties: dict[str, str]) -> None:
+        """Add the altered-card scripts directory."""
+        if self.altered_card_scripts is not None:
+            properties["effect.altered.card.scripts"] = str(self.altered_card_scripts)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -224,7 +224,7 @@ class WorkerLaunch:
         self.decks.put_pool_rules(properties)
         if self.progress_file is not None:
             properties["sealed.progress.file"] = str(self.progress_file)
-        self.records.put_variants(properties)
+        self.records.put_altered_cards(properties)
         self.stop.put(properties)
         self.decks.put_sides(properties)
         return properties

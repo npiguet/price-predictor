@@ -13,7 +13,7 @@ from effects.domain.script_text import is_script_reading, script_reading
 
 def encoding_text(line: SidecarLine | None, prose: str | None, surface: Surface) -> str:
     """The text a line is encoded from on ``surface``: the one place that
-    decides it. A line with no prose (a variant script's) reads its
+    decides it. A line with no prose (an altered-card script's) reads its
     :func:`script_reading` on either surface, which the tokenizer reads by the
     script grammar; a line with prose reads its prose, or on the script surface
     its script where it has one (a keyword-derived line has none); a line with

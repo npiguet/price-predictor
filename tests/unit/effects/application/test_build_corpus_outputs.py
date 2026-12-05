@@ -25,6 +25,9 @@ from tests.unit.effects.application.build_corpus_support import (
     CorpusFixture,
     _write_corpus,
 )
+from tests.unit.effects.application.test_build_corpus_altered_card_tree import (
+    a_corpus_with_altered_cards,  # noqa: F401 (a fixture)
+)
 from tests.unit.effects.application.test_build_corpus_decide import (
     REPRINT_A,
     REWRITE,
@@ -32,9 +35,6 @@ from tests.unit.effects.application.test_build_corpus_decide import (
     _decide,
     a_survey,
     fake_sidecars,  # noqa: F401 (a fixture)
-)
-from tests.unit.effects.application.test_build_corpus_variant_tree import (
-    a_corpus_with_variants,  # noqa: F401 (a fixture)
 )
 
 #: No game-disjoint draw: the stratum comes out empty.
@@ -135,22 +135,23 @@ def test_an_empty_game_disjoint_stratum_builds_when_no_sample_is_asked_for(tmp_p
 
 
 def test_one_build_typed_with_either_slash_has_one_digest(
-    tmp_path, a_corpus_with_variants,  # noqa: F811
+    tmp_path, a_corpus_with_altered_cards,  # noqa: F811
 ):
-    """The digest a checkpoint pins holds ``vocab_path`` and ``variant_scripts``:
+    """The digest a checkpoint pins holds ``vocab_path`` and ``altered_card_scripts``:
     as typed, one file spelled two ways pinned two digests."""
-    fixture, variant_root = a_corpus_with_variants
+    fixture, altered_card_root = a_corpus_with_altered_cards
     vocab = Path(fixture.config(tmp_path).vocab_path)
     native = fixture.build(
-        tmp_path / "native", vocab_path=str(vocab), variant_scripts=str(Path(variant_root)),
+        tmp_path / "native", vocab_path=str(vocab),
+        altered_card_scripts=str(Path(altered_card_root)),
     ).load()
     posix = fixture.build(
         tmp_path / "posix", vocab_path=vocab.as_posix(),
-        variant_scripts=Path(variant_root).as_posix(),
+        altered_card_scripts=Path(altered_card_root).as_posix(),
     ).load()
 
     assert native.vocab_path == posix.vocab_path == vocab.resolve().as_posix()
-    assert native.variant_scripts == Path(variant_root).resolve().as_posix()
+    assert native.altered_card_scripts == Path(altered_card_root).resolve().as_posix()
     assert native.digest() == posix.digest()
 
 

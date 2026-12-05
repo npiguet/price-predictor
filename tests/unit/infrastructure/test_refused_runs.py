@@ -44,8 +44,8 @@ def _manifest(directory: Path, *invocations: dict) -> None:
 def test_the_refused_runs_of_a_directory_are_the_invocations_that_recorded_a_refusal(tmp_path):
     _manifest(
         tmp_path,
-        {"command": "collect-variants", "run_id": "good"},
-        {"command": "collect-variants", "run_id": "bad", "engine_refusal": "a gap"},
+        {"command": "collect-altered-cards", "run_id": "good"},
+        {"command": "collect-altered-cards", "run_id": "bad", "engine_refusal": "a gap"},
         {"command": "collect-coverage"},
     )
 

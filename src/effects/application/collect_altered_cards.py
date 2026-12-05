@@ -1,15 +1,15 @@
-"""``collect-variants``: play cards that never existed.
+"""``collect-altered-cards``: play cards that never existed.
 
 Real cards cluster (most damage spells deal 2, 3 or 4), so "deal 3 damage" can
-be memorized as a phrase rather than read as a number. A variant is a real
+be memorized as a phrase rather than read as a number. An altered card is a real
 Forge script with one parameter changed, so its records differ from the
 source card's only in the way the parameter differs.
 
-Two rounds (root spec § 8.15). The untargeted round makes one variant of every
-eligible source script and plays rounds of decks, each variant weighted by the
-games it lacks, until every variant has ``--variant-games`` games or has
-retired. The steered round (``steered_variants.py``) aims variants at the
-(rule, polarity) pairs a ``rule-counts`` file shows short. A variant's games
+Two rounds (root spec § 8.15). The untargeted round makes one altered card of every
+eligible source script and plays rounds of decks, each altered card weighted by the
+games it lacks, until every altered card has ``--altered-card-games`` games or has
+retired. The steered round (``steered_altered_cards.py``) aims altered cards at the
+(rule, polarity) pairs a ``rule-counts`` file shows short. An altered card's games
 are counted from this run's own shards only.
 """
 
@@ -38,6 +38,30 @@ from effects.application.collector_common import (
 from effects.application.directed_steering import DirectedSteering
 from effects.application.shard_ledger import ShardLedger, ShardPass, read_records
 from effects.domain import default_paths
+from effects.domain.altered_card_rounds import (
+    DEFAULT_ALTERED_CARD_GAMES,
+    DEFAULT_NO_PROGRESS_ROUNDS,
+    DEFAULT_STEER_ALTERED_CARDS,
+    DEFAULT_STEER_FLOOR,
+    DEFAULT_STEER_ITERATIONS,
+    DEFAULT_STEER_MIN_GAIN,
+    AlteredCardGames,
+    AlteredCardRound,
+    AlteredCardShardGames,
+    altered_card_script_file,
+    credit_games,
+    missing_games,
+)
+from effects.domain.altered_card_scripts import (
+    PerturbationKind,
+    altered_card_digest,
+    altered_card_name,
+    is_multi_face,
+    perturb,
+    renamed_script,
+    script_card_name,
+    script_mana_cost,
+)
 from effects.domain.card_names import fold_card_name
 from effects.domain.coverage import DeckCandidate, is_complete
 from effects.domain.directed_sides import DirectedForkGames
@@ -47,33 +71,9 @@ from effects.domain.rule_outcomes import (
     ProtectionQuality,
     QualityKind,
 )
-from effects.domain.script_variants import (
-    PerturbationKind,
-    is_multi_face,
-    perturb,
-    renamed_script,
-    script_card_name,
-    script_mana_cost,
-    variant_digest,
-    variant_name,
-)
 from effects.domain.split import HeldOutCards
-from effects.domain.variant_rounds import (
-    DEFAULT_NO_PROGRESS_ROUNDS,
-    DEFAULT_STEER_FLOOR,
-    DEFAULT_STEER_ITERATIONS,
-    DEFAULT_STEER_MIN_GAIN,
-    DEFAULT_STEER_VARIANTS,
-    DEFAULT_VARIANT_GAMES,
-    VariantGames,
-    VariantRound,
-    VariantShardGames,
-    credit_games,
-    missing_games,
-    variant_script_file,
-)
-from effects.infrastructure.one_shot_workers import write_variant_sidecars
-from effects.infrastructure.variant_staging import claim_staging, unstage_variants
+from effects.infrastructure.altered_card_staging import claim_staging, unstage_altered_cards
+from effects.infrastructure.one_shot_workers import write_altered_card_sidecars
 from price_predictor.infrastructure.card_filenames import sanitize_card_name
 from sealed.infrastructure.directed_fork_check import directed_fork_error
 from sealed.infrastructure.effect_collection_flags import non_negative_int, positive_int
@@ -88,32 +88,32 @@ PROGRESS_EVERY_SHARDS = 50
 
 
 @dataclass
-class CollectVariantsConfig(CollectorConfig):
+class CollectAlteredCardsConfig(CollectorConfig):
     forge_cards_path: Path = field(
         default=Path(default_paths.DEFAULT_FORGE_CARDS_PATH), metadata={"help": (
-            "Forge's source card scripts: a variant is a script Forge must load"
+            "Forge's source card scripts: an altered card is a script Forge must load"
         )},
     )
     #: The help names the default as typed, trailing slash and all.
-    variant_scripts: Path = field(kw_only=True, metadata={"help": (
+    altered_card_scripts: Path = field(kw_only=True, metadata={"help": (
         "Where perturbed scripts are written, an inputs run "
         "(output/effects/<gen>/inputs/<run>/)"
     )})
-    round: VariantRound = field(default=VariantRound.UNTARGETED, metadata={
-        "type": VariantRound, "help": (
-            "untargeted: one variant of every eligible script; steered: variants "
+    round: AlteredCardRound = field(default=AlteredCardRound.UNTARGETED, metadata={
+        "type": AlteredCardRound, "help": (
+            "untargeted: one altered card of every eligible script; steered: altered cards "
             "aimed at the short (rule, polarity) pairs of --rule-counts "
             "(default: %(default)s)"
         ),
     })
-    variant_games: int = field(default=DEFAULT_VARIANT_GAMES, metadata={
+    altered_card_games: int = field(default=DEFAULT_ALTERED_CARD_GAMES, metadata={
         "type": positive_int,
-        "help": "Games each variant is played to (default: %(default)s)",
+        "help": "Games each altered card is played to (default: %(default)s)",
     })
     no_progress_rounds: int = field(default=DEFAULT_NO_PROGRESS_ROUNDS, metadata={
         "type": positive_int,
         "help": (
-            "Rounds without a new game before a variant retires "
+            "Rounds without a new game before an altered card retires "
             "(default: %(default)s)"
         ),
     })
@@ -125,10 +125,10 @@ class CollectVariantsConfig(CollectorConfig):
         "type": positive_int,
         "help": "Records below which a (rule, polarity) is short (default: %(default)s)",
     })
-    steer_variants: int = field(default=DEFAULT_STEER_VARIANTS, metadata={
+    steer_altered_cards: int = field(default=DEFAULT_STEER_ALTERED_CARDS, metadata={
         "type": positive_int,
         "help": (
-            "Variants per iteration, split over the short pairs by shortfall "
+            "Altered cards per iteration, split over the short pairs by shortfall "
             "(default: %(default)s)"
         ),
     })
@@ -148,29 +148,29 @@ class CollectVariantsConfig(CollectorConfig):
     rules_dir: Path = Path("rules")
     #: Supervisor run ids of earlier, interrupted runs into the same
     #: ``--effect-records`` (``--continues``, repeatable): their shards' games
-    #: count before the first round, so a finished variant is not replayed.
+    #: count before the first round, so a finished altered card is not replayed.
     continues: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         self.continues = tuple(self.continues or ())
-    #: The base field, with the help a variant round needs: it seeds the
+    #: The base field, with the help an altered-card round needs: it seeds the
     #: perturbation as well as the decks.
     seed: int = field(default=RANDOM_SEED, metadata={
         "help": (
             "Seeds the perturbation and the deck build; a repeat run with the "
-            "same seed perturbs alike and reuses the variants it wrote "
+            "same seed perturbs alike and reuses the altered cards it wrote "
             "(default: %(default)s)"
         ),
     })
 
 
 @dataclass(frozen=True, slots=True)
-class GeneratedVariant:
+class GeneratedAlteredCard:
     """One perturbed script and where it came from.
 
-    ``mana_cost`` is read off the script as written, since a variant has no
+    ``mana_cost`` is read off the script as written, since an altered card has no
     prose (FR-056); None for a script declaring none. ``fresh`` is False for a
-    variant whose file an earlier run wrote: it may have records already, so
+    altered card whose file an earlier run wrote: it may have records already, so
     it is never deleted (FR-058b).
     """
 
@@ -180,28 +180,28 @@ class GeneratedVariant:
     perturbation: str
     mana_cost: str | None = None
     fresh: bool = True
-    #: The rule a steered variant is aimed at; None in the untargeted round.
+    #: The rule a steered altered card is aimed at; None in the untargeted round.
     rule: str | None = None
 
     def deck_candidate(self) -> DeckCandidate:
-        """The deck candidate ``compute_basic_lands`` reads for this variant."""
+        """The deck candidate ``compute_basic_lands`` reads for this altered card."""
         return DeckCandidate(self.name, self.mana_cost)
 
-    def games_unit(self) -> VariantGames:
-        """The unit its games are counted in, by its file in the variant tree."""
-        return VariantGames(
-            name=self.name, script_file=variant_script_file(self.path.name), rule=self.rule,
+    def games_unit(self) -> AlteredCardGames:
+        """The unit its games are counted in, by its file in the altered-card tree."""
+        return AlteredCardGames(
+            name=self.name, script_file=altered_card_script_file(self.path.name), rule=self.rule,
         )
 
 
-def write_variant(
+def write_altered_card(
     output_path: Path, card_name: str, lines: list[str], description: str,
-) -> GeneratedVariant:
-    """File one changed script as a variant: named by its digest (FR-058b),
+) -> GeneratedAlteredCard:
+    """File one changed script as an altered card: named by its digest (FR-058b),
     written unless a file of that name exists, which is then reused as it
     stands, because an earlier run's records join it by key. Aimed at no
     rule; the steered round names its rule on the result."""
-    name = variant_name(card_name, variant_digest(lines))
+    name = altered_card_name(card_name, altered_card_digest(lines))
     # The sanitized card name is the path a provenance key resolves to.
     path = Path(output_path) / f"{sanitize_card_name(name)}.txt"
     script = renamed_script(lines, name)
@@ -209,34 +209,34 @@ def write_variant(
     if fresh:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("\n".join(script) + "\n", encoding="utf-8")
-    return GeneratedVariant(
+    return GeneratedAlteredCard(
         name, card_name, path, description, mana_cost=script_mana_cost(script),
         fresh=fresh,
     )
 
 
-#: Written by VariantSidecarMain: every variant name Forge's card database
+#: Written by AlteredCardSidecarMain: every altered-card name Forge's card database
 #: accepted, by the same lookup DeckMaterializer.resolve uses. Never a
-#: ``.txt``: the whole variant tree is staged into Forge's custom-cards
+#: ``.txt``: the whole altered-card tree is staged into Forge's custom-cards
 #: directory, where Forge reads every ``.txt`` as a card script, and a list of
 #: names with no ``Name:`` line stops every Forge startup.
 LOADABLE_FILE = "loadable.lst"
 
 
-def loadable_variants(
-    generated: list[GeneratedVariant], variant_scripts: Path,
-) -> list[GeneratedVariant]:
-    """The generated variants Forge's card database actually holds.
+def loadable_altered_cards(
+    generated: list[GeneratedAlteredCard], altered_card_scripts: Path,
+) -> list[GeneratedAlteredCard]:
+    """The generated altered cards Forge's card database actually holds.
 
     A perturbation can produce a script Forge declines to load, which still
     gets a sidecar, and a decks-only round refuses a whole deck naming one.
     A missing list raises: no list is no evidence.
     """
-    listing = Path(variant_scripts) / LOADABLE_FILE
+    listing = Path(altered_card_scripts) / LOADABLE_FILE
     if not listing.is_file():
         raise FileNotFoundError(
-            f"{listing}: VariantSidecarMain writes the loadable-name list "
-            "beside the variant scripts, and without it there is no way to "
+            f"{listing}: AlteredCardSidecarMain writes the loadable-name list "
+            "beside the altered-card scripts, and without it there is no way to "
             "tell which perturbations Forge accepted. Rebuild the connector "
             "JAR (cd forge-connector && mvn install -DskipTests)."
         )
@@ -244,12 +244,12 @@ def loadable_variants(
         line.strip() for line in listing.read_text(encoding="utf-8").splitlines()
         if line.strip()
     }
-    return [variant for variant in generated if variant.name in accepted]
+    return [altered_card for altered_card in generated if altered_card.name in accepted]
 
 
 #: The rare protection qualities a protection keyword's quality is swapped to
 #: (FR-058), spelled as :attr:`ProtectionQuality.fragment` spells them, so a
-#: variant's keyword line reads as a protection copy's and a protection fork's
+#: altered card's keyword line reads as a protection copy's and a protection fork's
 #: grant do. Every card type, every condition, everything, and the creature
 #: types limited decks field most: a whitelist rather than any parsed value,
 #: because a generated quality Forge cannot read as a filter fails to load.
@@ -302,7 +302,7 @@ def perturb_script(
     """Perturb the first script line that has something to perturb; None when
     no line does. A protection keyword line swaps its quality
     (:func:`swap_protection_quality`); any other line takes
-    :func:`~effects.domain.script_variants.perturb`."""
+    :func:`~effects.domain.altered_card_scripts.perturb`."""
     for index, line in enumerate(source_lines):
         swapped = swap_protection_quality(line, rng)
         if swapped is not None:
@@ -324,25 +324,25 @@ def source_scripts(forge_cards_path: Path) -> list[Path]:
     return sorted(Path(forge_cards_path).rglob("*.txt"))
 
 
-def generate_variants(
+def generate_altered_cards(
     forge_cards_path: Path,
     output_path: Path,
     *,
     held_out: frozenset[str],
     seed: int = RANDOM_SEED,
-) -> list[GeneratedVariant]:
+) -> list[GeneratedAlteredCard]:
     """Write one perturbed script of every eligible source script into the
-    variant tree (FR-058a): single-faced, not held out, with a parameter the
+    altered-card tree (FR-058a): single-faced, not held out, with a parameter the
     perturbations can change.
 
-    No variant is generated from a held-out card (FR-057): its changed text
+    No altered card is generated from a held-out card (FR-057): its changed text
     would not be held out, and generation is the only point where the rule
     can be enforced. ``held_out`` is folded (``DeckHoldout.exclusions``) and
     a script's ``Name:`` is printed case, so it is folded here. The sources
     are :func:`source_scripts` of ``forge_cards_path``, a walk over all of
     Forge.
 
-    A variant is named by its perturbed script's digest (FR-058b), so a file
+    An altered card is named by its perturbed script's digest (FR-058b), so a file
     already under its name is the same script: it is reused as it stands,
     never written over, because an earlier run's records join it by key.
     """
@@ -352,7 +352,7 @@ def generate_variants(
     output_path.mkdir(parents=True, exist_ok=True)
     rng.shuffle(sources)
 
-    generated: list[GeneratedVariant] = []
+    generated: list[GeneratedAlteredCard] = []
     names: set[str] = set()
     for source in sources:
         try:
@@ -368,11 +368,11 @@ def generate_variants(
         if result is None:
             continue
         perturbed, description = result
-        if variant_name(card_name, variant_digest(perturbed)) in names:
+        if altered_card_name(card_name, altered_card_digest(perturbed)) in names:
             continue
-        variant = write_variant(output_path, card_name, perturbed, description)
-        names.add(variant.name)
-        generated.append(variant)
+        altered_card = write_altered_card(output_path, card_name, perturbed, description)
+        names.add(altered_card.name)
+        generated.append(altered_card)
     return generated
 
 
@@ -385,15 +385,15 @@ class CollectorAbort(Exception):
         self.code = code
 
 
-def run(config: CollectVariantsConfig) -> int:
-    """Generate variants, then play them through the records-only worker."""
+def run(config: CollectAlteredCardsConfig) -> int:
+    """Generate altered cards, then play them through the records-only worker."""
     try:
         return _collect(config)
     except CollectorAbort as abort:
         return abort.code
 
 
-def _collect(config: CollectVariantsConfig) -> int:
+def _collect(config: CollectAlteredCardsConfig) -> int:
     """:func:`run`'s steps, each raising :class:`CollectorAbort` once there
     is nothing left to play."""
     _check_directed_forks(config)
@@ -403,216 +403,219 @@ def _collect(config: CollectVariantsConfig) -> int:
             "scripts, not the converted ones.", config.forge_cards_path,
         )
         raise CollectorAbort
-    if config.round is VariantRound.STEERED:
-        from effects.application.steered_variants import collect_steered
+    if config.round is AlteredCardRound.STEERED:
+        from effects.application.steered_altered_cards import collect_steered
 
         return collect_steered(config, source_scripts(config.forge_cards_path))
-    variants = _generate(config)
+    altered_cards = _generate(config)
     try:
-        variants = prepare_variants(config, variants)
-        units = {variant.name: variant.games_unit() for variant in variants}
-        candidates = {variant.name: variant.deck_candidate() for variant in variants}
+        altered_cards = prepare_altered_cards(config, altered_cards)
+        units = {altered_card.name: altered_card.games_unit() for altered_card in altered_cards}
+        candidates = {
+            altered_card.name: altered_card.deck_candidate() for altered_card in altered_cards
+        }
         with collector_supervisor(
-            config, variant_scripts=config.variant_scripts,
+            config, altered_card_scripts=config.altered_card_scripts,
         ) as supervisor:
-            counter = VariantGameCounter(
+            counter = AlteredCardGameCounter(
                 config.effect_records, supervisor.run_id, config.workers,
                 continues=config.continues,
             )
             counter.seed(units)
             record_damaged_shards(supervisor, counter.damaged)
             supervisor.count_cut_games(counter.cut_games)
-            play_variant_rounds(VariantRounds(
+            play_altered_card_rounds(AlteredCardRounds(
                 units=units, candidates=candidates, counter=counter, config=config,
             ), supervisor)
         return finish(config, units, counter, interrupted=supervisor.interrupted)
     finally:
         # The sidecar pass and every worker staged the tree into Forge's
         # custom-cards directory, which every later Forge startup reads.
-        unstage_variants()
+        unstage_altered_cards()
 
 
-def prepare_variants(
-    config: CollectVariantsConfig, variants: list[GeneratedVariant],
-) -> list[GeneratedVariant]:
-    """Every variant's sidecar written before any deck holds it, then the ones
+def prepare_altered_cards(
+    config: CollectAlteredCardsConfig, altered_cards: list[GeneratedAlteredCard],
+) -> list[GeneratedAlteredCard]:
+    """Every altered card's sidecar written before any deck holds it, then the ones
     Forge loaded and that print no held-out text."""
-    _write_sidecars(config.variant_scripts)
-    return _keep_unheld(config, _keep_loadable(variants, config.variant_scripts))
+    _write_sidecars(config.altered_card_scripts)
+    return _keep_unheld(config, _keep_loadable(altered_cards, config.altered_card_scripts))
 
 
-def _check_directed_forks(config: CollectVariantsConfig) -> None:
+def _check_directed_forks(config: CollectAlteredCardsConfig) -> None:
     """The startup check ``match-outcomes`` runs (FR-014): aborts naming the
-    rule before any variant is written when a listed rule cannot fork."""
+    rule before any altered card is written when a listed rule cannot fork."""
     error = directed_fork_error(
         config.caps.directed_fork_rules, config.caps.directed_fork_probability,
     )
     if error is not None:
-        logger.error("collect-variants: %s", error)
+        logger.error("collect-altered-cards: %s", error)
         raise CollectorAbort
 
 
 def _generate(
-    config: CollectVariantsConfig,
-) -> list[GeneratedVariant]:
+    config: CollectAlteredCardsConfig,
+) -> list[GeneratedAlteredCard]:
     held_out = config.deck_holdout.exclusions()
-    variants = generate_variants(
-        config.forge_cards_path, config.variant_scripts,
+    altered_cards = generate_altered_cards(
+        config.forge_cards_path, config.altered_card_scripts,
         held_out=held_out, seed=config.seed,
     )
     logger.info(
-        "Generated %d variant scripts into %s (%d cards held out with their "
+        "Generated %d altered-card scripts into %s (%d cards held out with their "
         "sources)",
-        len(variants), config.variant_scripts, len(held_out),
+        len(altered_cards), config.altered_card_scripts, len(held_out),
     )
-    for variant in variants:
-        logger.info("  %s, from %s: %s", variant.name, variant.source_card, variant.perturbation)
-    if not variants:
+    for altered_card in altered_cards:
+        logger.info("  %s, from %s: %s", altered_card.name, altered_card.source_card,
+                    altered_card.perturbation)
+    if not altered_cards:
         logger.error("No script had a perturbable parameter")
         raise CollectorAbort
-    return variants
+    return altered_cards
 
 
-def _write_sidecars(variant_scripts: Path) -> None:
-    """Write every variant's sidecar before the first game: a variant without
+def _write_sidecars(altered_card_scripts: Path) -> None:
+    """Write every altered card's sidecar before the first game: an altered card without
     one produces records nothing can join. Aborts with the worker's code, or
     1 when it ran past its timeout and was killed."""
     # The sidecar pass is the run's first staging: claim it first, so another
     # command's first JVM leaves it alone while this run lasts.
     claim_staging()
     try:
-        code = write_variant_sidecars(variant_scripts)
+        code = write_altered_card_sidecars(altered_card_scripts)
     except TimeoutError as exc:
-        logger.error("%s; variant records would have no sidecar to join against", exc)
+        logger.error("%s; altered-card records would have no sidecar to join against", exc)
         raise CollectorAbort from exc
     if code != 0:
         logger.error(
-            "VariantSidecarMain exited %d; variant records would have no "
+            "AlteredCardSidecarMain exited %d; altered-card records would have no "
             "sidecar to join against", code,
         )
         raise CollectorAbort(code)
 
 
 def _keep_loadable(
-    variants: list[GeneratedVariant], variant_scripts: Path,
-) -> list[GeneratedVariant]:
-    """The variants Forge loaded, per the sidecar pass's list, saying how many
+    altered_cards: list[GeneratedAlteredCard], altered_card_scripts: Path,
+) -> list[GeneratedAlteredCard]:
+    """The altered cards Forge loaded, per the sidecar pass's list, saying how many
     it rejected; aborts when it loaded none."""
-    deckable = loadable_variants(variants, variant_scripts)
-    rejected = len(variants) - len(deckable)
+    deckable = loadable_altered_cards(altered_cards, altered_card_scripts)
+    rejected = len(altered_cards) - len(deckable)
     if rejected:
         logger.warning(
             "Forge rejected %d of %d perturbed scripts (%.1f%%); they are "
             "written and have sidecars but are not in its card database, so "
             "they are left out of the decks. A deck naming one is refused "
             "whole, not played as basics.",
-            rejected, len(variants), 100.0 * rejected / len(variants),
+            rejected, len(altered_cards), 100.0 * rejected / len(altered_cards),
         )
     if not deckable:
         logger.error(
             "Forge loaded none of the %d perturbed scripts, so there is "
-            "nothing to deck.", len(variants),
+            "nothing to deck.", len(altered_cards),
         )
         raise CollectorAbort
     return deckable
 
 
-def drop_held_out_variants(
-    variants: list[GeneratedVariant], held_out: HeldOutCards,
-) -> list[GeneratedVariant]:
-    """The variants whose sidecar prints no held-out text, deleting the
+def drop_held_out_altered_cards(
+    altered_cards: list[GeneratedAlteredCard], held_out: HeldOutCards,
+) -> list[GeneratedAlteredCard]:
+    """The altered cards whose sidecar prints no held-out text, deleting the
     fresh ones among the rest.
 
     Read off the sidecar, the only place the chained text exists. A dropped
-    fresh variant's files are deleted so a later round cannot stage them; a
+    fresh altered card's files are deleted so a later round cannot stage them; a
     reused one is only left out of the decks, since an earlier run may have
     decked it and its records join its files (FR-058b). One with no sidecar
-    is an error: the sidecar pass wrote every variant's, so a missing one is
-    a variant nothing can check or join, and ``build-corpus`` could not tell
+    is an error: the sidecar pass wrote every altered card's, so a missing one is
+    an altered card nothing can check or join, and ``build-corpus`` could not tell
     that it prints a held-out text (``CollectorAbort``).
     """
-    _require_sidecars(variants)
-    return [variant for variant in variants if not _dropped(variant, held_out)]
+    _require_sidecars(altered_cards)
+    return [altered_card for altered_card in altered_cards if not _dropped(altered_card, held_out)]
 
 
-def _require_sidecars(variants: list[GeneratedVariant]) -> None:
+def _require_sidecars(altered_cards: list[GeneratedAlteredCard]) -> None:
     from effects.infrastructure.sidecar_io import sidecar_path_for
 
-    missing = [v.name for v in variants if not sidecar_path_for(v.path).exists()]
+    missing = [v.name for v in altered_cards if not sidecar_path_for(v.path).exists()]
     if missing:
         logger.error(
-            "%d variant(s) have no sidecar, so nothing can tell whether they "
+            "%d altered card(s) have no sidecar, so nothing can tell whether they "
             "print a held-out text, e.g. %s.", len(missing), ", ".join(missing[:5]),
         )
         raise CollectorAbort
 
 
-def _dropped(variant: GeneratedVariant, held_out: HeldOutCards) -> bool:
-    """Whether the variant's sidecar prints a held-out text, its files
+def _dropped(altered_card: GeneratedAlteredCard, held_out: HeldOutCards) -> bool:
+    """Whether the altered card's sidecar prints a held-out text, its files
     deleted when it is fresh."""
     from effects.infrastructure.sidecar_io import read_sidecar, sidecar_path_for
 
-    sidecar_path = sidecar_path_for(variant.path)
+    sidecar_path = sidecar_path_for(altered_card.path)
     sidecar = read_sidecar(sidecar_path)
     if not any(
         line.script_text and held_out.holds_text(line.script_text)
         for line in sidecar.lines
     ):
         return False
-    if variant.fresh:
-        variant.path.unlink(missing_ok=True)
+    if altered_card.fresh:
+        altered_card.path.unlink(missing_ok=True)
         sidecar_path.unlink(missing_ok=True)
     return True
 
 
 def _keep_unheld(
-    config: CollectVariantsConfig, variants: list[GeneratedVariant],
-) -> list[GeneratedVariant]:
-    """:func:`drop_held_out_variants` under the holdout ``build-corpus``
-    chooses; aborts when it drops every variant."""
+    config: CollectAlteredCardsConfig, altered_cards: list[GeneratedAlteredCard],
+) -> list[GeneratedAlteredCard]:
+    """:func:`drop_held_out_altered_cards` under the holdout ``build-corpus``
+    chooses; aborts when it drops every altered card."""
     trees = config.source_trees.converted()
     if trees.cards_folder is None or not trees.cards_folder.is_dir():
         logger.error(
-            "No converted card tree among %s, so no variant can be checked "
+            "No converted card tree among %s, so no altered card can be checked "
             "against the held-out texts, and one printing a held-out text would "
             "reach training games' boards.",
             ", ".join(str(folder) for folder in config.cards_folders),
         )
         raise CollectorAbort
     held_out = trees.holdout(config.holdout)
-    kept = drop_held_out_variants(variants, held_out)
-    if len(kept) < len(variants):
+    kept = drop_held_out_altered_cards(altered_cards, held_out)
+    if len(kept) < len(altered_cards):
         logger.info(
-            "Dropped %d of %d variant(s) printing a held-out text.",
-            len(variants) - len(kept), len(variants),
+            "Dropped %d of %d altered card(s) printing a held-out text.",
+            len(altered_cards) - len(kept), len(altered_cards),
         )
     if not kept:
-        logger.error("Every variant printed a held-out text; there is nothing to deck.")
+        logger.error("Every altered card printed a held-out text; there is nothing to deck.")
         raise CollectorAbort
     return kept
 
 
-def count_variant_shard(shard: Path) -> VariantShardGames:
-    """One shard's variant games: every record read once, a damaged shard's
+def count_altered_card_shard(shard: Path) -> AlteredCardShardGames:
+    """One shard's altered-card games: every record read once, a damaged shard's
     up to the damage, which it names, and a game without a game-end
     marker (cut; build-corpus drops it) left out."""
     from effects.infrastructure.shard_io import read_shard
 
-    found = VariantShardGames()
+    found = AlteredCardShardGames()
     read = read_records(read_shard(shard), found.add)
     found.damaged.extend(read.damaged)
     found.drop_games(read.cut)
     return found
 
 
-class VariantGameCounter(ShardLedger):
-    """Each variant's games from this run's own shards, and from those of the
+class AlteredCardGameCounter(ShardLedger):
+    """Each altered card's games from this run's own shards, and from those of the
     runs it continues, each read once.
 
     A shard is named ``{run_id}.{worker}-{lifetime}``, so another run writing
     to the same directory never counts here unless named in ``continues``; and
     a shard is final once its round's workers are stopped, so no later round
-    reopens one. A cut game (no game-end marker) counts toward no variant.
+    reopens one. A cut game (no game-end marker) counts toward no altered card.
     """
 
     def __init__(
@@ -635,10 +638,10 @@ class VariantGameCounter(ShardLedger):
         """This run's shards not yet counted."""
         return self.fresh(self._records_dir, (self._prefix,))
 
-    def _count(self, shards: list[Path]) -> VariantShardGames:
-        found = VariantShardGames()
+    def _count(self, shards: list[Path]) -> AlteredCardShardGames:
+        found = AlteredCardShardGames()
         self.count(shards, ShardPass(
-            count_variant_shard, self._workers, PROGRESS_EVERY_SHARDS,
+            count_altered_card_shard, self._workers, PROGRESS_EVERY_SHARDS,
         ), found.merge)
         self.directed.merge(found.directed)
         for message in found.damaged:
@@ -646,7 +649,7 @@ class VariantGameCounter(ShardLedger):
                            "shard is not read again", message)
         return found
 
-    def seed(self, units: Mapping[str, VariantGames]) -> None:
+    def seed(self, units: Mapping[str, AlteredCardGames]) -> None:
         """Credit the games of the continued runs' shards to ``units``, before
         the first round; their records are no record of this run's."""
         if not self._continued:
@@ -654,12 +657,12 @@ class VariantGameCounter(ShardLedger):
         shards = self.fresh(self._records_dir, self._continued)
         credit_games(units, self._count(shards))
         logger.info(
-            "Counted %d shard(s) of the continued run(s); %d of %d variants "
+            "Counted %d shard(s) of the continued run(s); %d of %d altered cards "
             "already have their games", len(shards),
             sum(1 for unit in units.values() if unit.progress), len(units),
         )
 
-    def update(self, units: Mapping[str, VariantGames]) -> set[str]:
+    def update(self, units: Mapping[str, AlteredCardGames]) -> set[str]:
         """Credit the new shards' games to ``units``; the names of the units
         their snapshots showed."""
         found = self._count(self.fresh_shards())
@@ -679,12 +682,12 @@ class DeckDraw:
 
 
 def decks_of(
-    weights: dict[str, float], units: Mapping[str, VariantGames], draw: DeckDraw, *,
+    weights: dict[str, float], units: Mapping[str, AlteredCardGames], draw: DeckDraw, *,
     by_rule: bool,
 ) -> RoundDecks:
     """A round's decks, and in the steered round the rule each deck is aimed
-    at: a steered deck holds one rule's variants (FR-058d), decks dealt to the
-    rules by the games their variants lack."""
+    at: a steered deck holds one rule's altered cards (FR-058d), decks dealt to the
+    rules by the games their altered cards lack."""
     if not by_rule:
         return RoundDecks(build_coverage_decks(
             weights, draw.candidates, draw.count, rng=draw.rng,
@@ -696,8 +699,8 @@ def decks_of(
 
 
 def _rule_decks(per_rule: dict[str, dict[str, float]], draw: DeckDraw) -> RoundDecks:
-    """``draw.count`` rules drawn by their variants' summed weights, one deck
-    of each drawn rule's variants; a rule that yields no deck is skipped."""
+    """``draw.count`` rules drawn by their altered cards' summed weights, one deck
+    of each drawn rule's altered cards; a rule that yields no deck is skipped."""
     rules = sorted(per_rule)
     drawn = draw.rng.choices(
         rules, weights=[sum(per_rule[r].values()) for r in rules], k=draw.count,
@@ -713,25 +716,25 @@ def _rule_decks(per_rule: dict[str, dict[str, float]], draw: DeckDraw) -> RoundD
 
 
 @dataclass
-class VariantRounds:
-    """The variant rounds' units for the round loop: every variant a unit,
+class AlteredCardRounds:
+    """The altered-card rounds' units for the round loop: every altered card a unit,
     weighted by the games it lacks, its games counted from this run's own
-    shards. A variant a round's games showed and that gained no game counts
+    shards. An altered card a round's games showed and that gained no game counts
     a stalled round, and retires after ``--no-progress-rounds`` of them in a
     row; one written into decks no game showed retires after
     ``UNSEEN_RETIRE_FACTOR`` times as many. ``by_rule``: the steered round's
-    decks, one rule's variants each."""
+    decks, one rule's altered cards each."""
 
-    units: dict[str, VariantGames]
+    units: dict[str, AlteredCardGames]
     candidates: Mapping[str, DeckCandidate]
-    counter: VariantGameCounter
-    config: CollectVariantsConfig
+    counter: AlteredCardGameCounter
+    config: CollectAlteredCardsConfig
     by_rule: bool = False
     #: The listed rules' directed-fork probabilities, set before the first
     #: round and after every round.
     steering: DirectedSteering = field(init=False)
-    label: ClassVar[str] = "variant"
-    no_decks: ClassVar[str] = "No unfinished variant has a deck candidate; nothing to deck."
+    label: ClassVar[str] = "altered-card"
+    no_decks: ClassVar[str] = "No unfinished altered card has a deck candidate; nothing to deck."
     stopping: ClassVar[str] = "Interrupted after round %d; stopping instead of starting another"
 
     def __post_init__(self) -> None:
@@ -739,10 +742,10 @@ class VariantRounds:
 
     @property
     def target(self) -> int:
-        return self.config.variant_games
+        return self.config.altered_card_games
 
     @property
-    def awaited(self) -> dict[str, VariantGames]:
+    def awaited(self) -> dict[str, AlteredCardGames]:
         return self.units
 
     def before_rounds(self, supervisor: CollectorSupervisor) -> None:
@@ -756,7 +759,7 @@ class VariantRounds:
         return decks_of(weights, self.units, draw, by_rule=self.by_rule)
 
     def count_round(self, round_number: int) -> set[str]:
-        """Credit the round's shards; the variants their games showed."""
+        """Credit the round's shards; the altered cards their games showed."""
         return self.counter.update(self.units)
 
     def after_count(self, supervisor: CollectorSupervisor) -> None:
@@ -770,11 +773,11 @@ class VariantRounds:
         return round_line(round_number, self.units, self.target, len(retired))
 
 
-def play_variant_rounds(
-    rounds: VariantRounds, supervisor: CollectorSupervisor, *,
+def play_altered_card_rounds(
+    rounds: AlteredCardRounds, supervisor: CollectorSupervisor, *,
     rng: random.Random | None = None,
 ) -> bool:
-    """Play rounds until every variant has ``--variant-games`` games or has
+    """Play rounds until every altered card has ``--altered-card-games`` games or has
     retired (FR-058a); True when Ctrl-C ended them. Each round plays
     ``--decks-per-round`` matches; the decks are drawn from ``rng``, by
     default one seeded with ``--seed``."""
@@ -786,19 +789,19 @@ def play_variant_rounds(
     return play_rounds(rounds, supervisor, plan).interrupted
 
 
-def round_line(round_number: int, units: Mapping[str, VariantGames], target: int,
+def round_line(round_number: int, units: Mapping[str, AlteredCardGames], target: int,
                retired: int) -> str:
     done = sum(1 for unit in units.values() if unit.satisfied(target))
     remaining = sum(1 for unit in units.values() if not unit.done(target))
     return (
-        f"variant round {round_number}: {done} with {target} games, "
+        f"altered-card round {round_number}: {done} with {target} games, "
         f"{remaining} remaining, {retired} retired this round"
     )
 
 
 def finish(
-    config: CollectVariantsConfig, units: Mapping[str, VariantGames],
-    counter: VariantGameCounter, *, interrupted: bool,
+    config: CollectAlteredCardsConfig, units: Mapping[str, AlteredCardGames],
+    counter: AlteredCardGameCounter, *, interrupted: bool,
 ) -> int:
     """Report what the run's rounds collected; 130 when Ctrl-C ended them, 1
     when they played and wrote no record at all."""
@@ -806,35 +809,35 @@ def finish(
     retired = sum(1 for unit in units.values() if unit.retired)
     if interrupted:
         logger.warning(
-            "Interrupted after %d new effect records; the variant round did not finish",
+            "Interrupted after %d new effect records; the altered-card round did not finish",
             counter.records,
         )
         return 130
     if counter.rounds == 0:
-        if is_complete(units, config.variant_games):
+        if is_complete(units, config.altered_card_games):
             logger.info(
-                "Every one of %d variants already has its %d games or has retired; "
-                "no round to play", len(units), config.variant_games,
+                "Every one of %d altered cards already has its %d games or has retired; "
+                "no round to play", len(units), config.altered_card_games,
             )
             return 0
         logger.error(
-            "No round was played and %d variant(s) still short of %d games: "
+            "No round was played and %d altered card(s) still short of %d games: "
             "none of them could be decked.",
-            sum(1 for unit in units.values() if not unit.done(config.variant_games)),
-            config.variant_games,
+            sum(1 for unit in units.values() if not unit.done(config.altered_card_games)),
+            config.altered_card_games,
         )
         return 1
     if counter.records <= 0:
         logger.error(
-            "The variant round played its matches and added no new effect "
+            "The altered-card round played its matches and added no new effect "
             "records at all. The staged scripts most likely never reached "
             "Forge's card database under the names the decks file spells, so "
             "every deck materialized as basics only.",
         )
         return 1
     logger.info(
-        "Collected %d new effect records; %d of %d variants played in at least "
+        "Collected %d new effect records; %d of %d altered cards played in at least "
         "one game, %d retired short of %d games",
-        counter.records, played, len(units), retired, config.variant_games,
+        counter.records, played, len(units), retired, config.altered_card_games,
     )
     return 0

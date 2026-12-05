@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * A variant tree stays stageable after its sidecar pass (FR-058b).
+ * An altered-card tree stays stageable after its sidecar pass (FR-058b).
  *
  * <p>The sidecar pass stages the tree into Forge's custom-cards directory,
  * initializes Forge, and writes the loadable list into the tree. The next run
@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>Two JVMs, because {@code ForgeEnvironmentInitializer.initialize} runs once
  * per JVM: what fails is the next process's startup. Each runs
- * {@link VariantSidecarMain}, the one process that stages. The staging lands in
+ * {@link AlteredCardSidecarMain}, the one process that stages. The staging lands in
  * Forge's shared custom-cards directory, so the test takes it back out by the
  * staging's own manifest whatever happens.
  *
@@ -38,30 +38,30 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * it out.
  */
 @Tag("integration")
-class VariantStagingTest {
+class AlteredCardStagingTest {
 
     private static final long STARTUP_MINUTES = 5;
 
     @Test
     void aTreeWithItsLoadableListInitializesForgeTwiceRunning(@TempDir Path tmp)
             throws Exception {
-        Path tree = Files.createDirectories(tmp.resolve("variants"));
-        Files.writeString(tree.resolve("r1_staging_bolt_variant_0.txt"),
-                "Name:R1 Staging Bolt Variant 0\nManaCost:R\nTypes:Instant\n"
+        Path tree = Files.createDirectories(tmp.resolve("altered-cards"));
+        Files.writeString(tree.resolve("r1_staging_bolt_altered_0.txt"),
+                "Name:R1 Staging Bolt Altered 0\nManaCost:R\nTypes:Instant\n"
                         + "A:SP$ DealDamage | Cost$ R | ValidTgts$ Any | NumDmg$ 4 | "
                         + "SpellDescription$ CARDNAME deals 4 damage to any target.\n"
-                        + "Oracle:R1 Staging Bolt Variant 0 deals 4 damage to any target.\n");
+                        + "Oracle:R1 Staging Bolt Altered 0 deals 4 damage to any target.\n");
         // A stray text file in the tree, as gen-2's loadable.txt was.
-        Files.writeString(tree.resolve("notes.txt"), "R1 Staging Bolt Variant 0\n");
+        Files.writeString(tree.resolve("notes.txt"), "R1 Staging Bolt Altered 0\n");
 
         try {
             int first = sidecarPass(tree, tmp.resolve("first.log"));
             assertEquals(0, first, "first startup: " + tail(tmp.resolve("first.log")));
-            Path list = tree.resolve(VariantSidecarMain.LOADABLE_FILE);
+            Path list = tree.resolve(AlteredCardSidecarMain.LOADABLE_FILE);
             assertTrue(Files.isRegularFile(list), "no loadable list written");
-            assertFalse(VariantSidecarMain.LOADABLE_FILE.endsWith(".txt"),
+            assertFalse(AlteredCardSidecarMain.LOADABLE_FILE.endsWith(".txt"),
                     "Forge reads every staged .txt as a card script");
-            assertEquals(List.of("R1 Staging Bolt Variant 0"), Files.readAllLines(list));
+            assertEquals(List.of("R1 Staging Bolt Altered 0"), Files.readAllLines(list));
 
             int second = sidecarPass(tree, tmp.resolve("second.log"));
             assertEquals(0, second, "second startup: " + tail(tmp.resolve("second.log")));
@@ -75,7 +75,7 @@ class VariantStagingTest {
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
         Process process = new ProcessBuilder(
                 java, "-cp", System.getProperty("java.class.path"),
-                VariantSidecarMain.class.getName(), "--variants-path", tree.toString())
+                AlteredCardSidecarMain.class.getName(), "--altered-cards-path", tree.toString())
                 .directory(new File(System.getProperty("user.dir")))
                 .redirectErrorStream(true)
                 .redirectOutput(log.toFile())

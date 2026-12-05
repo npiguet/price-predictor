@@ -7,18 +7,18 @@ import random
 
 import pytest
 
-from effects.domain.script_variants import (
+from effects.domain.altered_card_scripts import (
     MAX_NUMERIC_SHIFT,
     SELECTOR_WHITELIST,
     PerturbationKind,
+    altered_card_digest,
+    altered_card_name,
     double,
     numeric_params,
     perturb,
     script_mana_cost,
     selector_params,
     shift,
-    variant_digest,
-    variant_name,
 )
 
 _BOLT_SCRIPT = (
@@ -103,9 +103,9 @@ class TestSelectorPerturbation:
 
     @pytest.mark.parametrize("script", [
         # Gen-2's Opal Avenger, Hidden Predators and Veiled Crocodile
-        # variants swapped "Duration$ Permanent" for a card selector; the
+        # altered cards swapped "Duration$ Permanent" for a card selector; the
         # animation then ended at once and the state trigger re-fired it,
-        # 13,000 to 24,000 records a variant in a handful of games.
+        # 13,000 to 24,000 records an altered card in a handful of games.
         "SVar:Animate:DB$ Animate | Types$ Creature,Soldier | Power$ 3 | Duration$ Permanent",
         "SVar:DBType:DB$ ChooseType | Type$ Creature",
         "A:AB$ Animate | Cost$ 1 | Types$ Creature | AddType$ Creature",
@@ -140,9 +140,9 @@ class TestSelectorPerturbation:
         assert swaps > 0, "no draw swapped the selector"
 
 
-def test_variant_name_derives_from_its_source_and_its_script_s_digest():
-    """FR-058b: ``<card> Variant <h>``, so one perturbed script has one name."""
-    assert variant_name("Lightning Bolt", "0a1b2c3d") == "Lightning Bolt Variant 0a1b2c3d"
+def test_altered_card_name_derives_from_its_source_and_its_script_s_digest():
+    """FR-058b: ``<card> Altered <h>``, so one perturbed script has one name."""
+    assert altered_card_name("Lightning Bolt", "0a1b2c3d") == "Lightning Bolt Altered 0a1b2c3d"
 
 
 def test_the_digest_is_the_first_eight_hex_digits_of_the_script_s_sha256():
@@ -150,8 +150,9 @@ def test_the_digest_is_the_first_eight_hex_digits_of_the_script_s_sha256():
 
     lines = ["Name:Bolt", "A:SP$ DealDamage | NumDmg$ 4"]
     expected = hashlib.sha256(b"Name:Bolt\nA:SP$ DealDamage | NumDmg$ 4\n").hexdigest()
-    assert variant_digest(lines) == expected[:8]
-    assert variant_digest(["Name:Bolt", "A:SP$ DealDamage | NumDmg$ 5"]) != variant_digest(lines)
+    assert altered_card_digest(lines) == expected[:8]
+    other = altered_card_digest(["Name:Bolt", "A:SP$ DealDamage | NumDmg$ 5"])
+    assert other != altered_card_digest(lines)
 
 
 class TestScriptManaCost:

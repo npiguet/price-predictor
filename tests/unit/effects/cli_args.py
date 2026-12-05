@@ -19,14 +19,16 @@ from effects.infrastructure.cli import build_parser
 REQUIRED_FLAGS: dict[str, dict[str, str]] = {
     "build-vocab": {"--vocab-path": "vocab.txt", "--keyword-definitions": "keywords.json"},
     "extract-keyword-definitions": {"--output": "keywords.json"},
-    "collect-variants": {"--variant-scripts": "variants"},
+    "collect-altered-cards": {"--altered-card-scripts": "altered-cards"},
     "build-corpus": {
         "--records-dir": "records", "--output": "corpus", "--vocab-path": "vocab.txt",
         "--keyword-definitions": "keywords.json",
     },
-    "rule-counts": {"--records-dir": "records", "--output": "counts.json", "--variant-scripts": ""},
+    "rule-counts": {
+        "--records-dir": "records", "--output": "counts.json", "--altered-card-scripts": "",
+    },
     "field-coverage": {"--effect-records": "records"},
-    "validate-corpus": {"--effect-records": "records", "--variant-scripts": ""},
+    "validate-corpus": {"--effect-records": "records", "--altered-card-scripts": ""},
     "train-effect-model": {
         "--vocab-path": "vocab.txt", "--keyword-definitions": "keywords.json",
         "--reports-dir": "reports", "--model-output": "model",
@@ -38,7 +40,7 @@ REQUIRED_FLAGS: dict[str, dict[str, str]] = {
         "--output": "evaluation",
     },
 }
-_COLLECTORS = ("collect-coverage", "collect-variants")
+_COLLECTORS = ("collect-coverage", "collect-altered-cards")
 
 
 def _needs_records(command: str, argv: list[str]) -> bool:

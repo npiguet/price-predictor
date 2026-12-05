@@ -103,7 +103,7 @@ class TestAnOlderRecordStopsTheCount:
         from effects.domain.shard_generation import OlderGenerationError
         from effects.infrastructure import cli
 
-        for run in (cli.run_collect_coverage, cli.run_collect_variants):
+        for run in (cli.run_collect_coverage, cli.run_collect_altered_cards):
             assert cli._exit_code(run.exit_codes, OlderGenerationError("gen-2")) == 1
 
 

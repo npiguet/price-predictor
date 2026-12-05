@@ -1,8 +1,8 @@
-"""A variant line reads its script on the prose surface.
+"""An altered-card line reads its script on the prose surface.
 
-A variant card has no prose, so it is encoded from its script. Read through
+An altered card has no prose, so it is encoded from its script. Read through
 the prose grammar against a vocabulary that never saw a script, every API name
-and parameter key was ``[UNK]`` (19.1% of a variant's tokens), and its
+and parameter key was ``[UNK]`` (19.1% of an altered card's tokens), and its
 ``SpellDescription$`` stated the original number in readable words after the
 perturbed one. ``build-vocab --surface prose`` now stages the trees' script
 lines, and a line with no prose reads its script, free text dropped, through
@@ -31,7 +31,7 @@ from tests.unit.effects.file_builders import write_sidecar
 _FORGE_CARDS = Path(__file__).resolve().parents[4].parent / "forge/forge-gui/res/cardsfolder"
 
 #: Burn spells as the gen-3 converter writes them: Shock's 2 and two cards
-#: stating the 4 its variant is perturbed to.
+#: stating the 4 its altered card is perturbed to.
 _BURN = {"s/shock": 2, "l/lightning_blast": 4, "f/fireblast": 4}
 
 
@@ -81,8 +81,8 @@ def _prose_tokenizer(cards: Path, tmp_path: Path):
     return load_tokenizer(TokenizerFiles.of(vocab, keywords))
 
 
-class _Variant:
-    """A variant's sidecar line: a script and no prose."""
+class _AlteredCard:
+    """An altered card's sidecar line: a script and no prose."""
 
     role_spans = ()
 
@@ -90,26 +90,26 @@ class _Variant:
         self.script_text = script_text
 
 
-class TestAShockVariant:
+class TestAShockAlteredCard:
     def test_it_reads_its_perturbed_number_and_no_unknown_token(self, tmp_path):
         cards = tmp_path / "cardsfolder"
         for stem, amount in _BURN.items():
             _write_card(cards, stem, [f"CARDNAME deals {amount} damage to any target."],
                         [_script(amount)])
         tokenizer = _prose_tokenizer(cards, tmp_path)
-        variant = _script(2).replace("NumDmg$ 2", "NumDmg$ 4")
+        altered_card = _script(2).replace("NumDmg$ 2", "NumDmg$ 4")
 
-        text = encoding_text(_Variant(variant), None, Surface.PROSE)
+        text = encoding_text(_AlteredCard(altered_card), None, Surface.PROSE)
         tokens = tokenizer.encoding_tokens(text)
         words = [token.text for token in tokens]
 
         unknown = [word for word, token in zip(words, tokens, strict=True)
                    if token.token_id == tokenizer.unk_id]
-        assert not unknown, f"the variant reads [UNK] for {unknown}: {words}"
+        assert not unknown, f"the altered card reads [UNK] for {unknown}: {words}"
         assert "4" in words, f"the perturbed number is not read: {words}"
         pairs = list(zip(words, words[1:]))
         assert ("2", "damage") not in pairs and "deals" not in words, (
-            f"the variant still states the original's 2 damage in its description: {words}"
+            f"the altered card still states the original's 2 damage in its description: {words}"
         )
 
 
@@ -159,7 +159,7 @@ def forge_sample() -> dict[Path, list[str]]:
 class TestRealScriptLines:
     def test_under_one_percent_of_their_tokens_are_unknown(self, forge_sample, tmp_path):
         """The lines of a sample of Forge's scripts, staged as their sidecars
-        would carry them, then 500 of them read as variant lines."""
+        would carry them, then 500 of them read as altered-card lines."""
         cards = tmp_path / "cardsfolder"
         for number, lines in enumerate(forge_sample.values()):
             _write_card(cards, f"f/card_{number}", ["CARDNAME deals damage."] * len(lines), lines)
@@ -170,7 +170,7 @@ class TestRealScriptLines:
         total = unknown = 0
         for line in drawn:
             for token in tokenizer.encoding_tokens(
-                    encoding_text(_Variant(line), None, Surface.PROSE)):
+                    encoding_text(_AlteredCard(line), None, Surface.PROSE)):
                 total += 1
                 unknown += token.token_id == tokenizer.unk_id
         share = unknown / total

@@ -20,9 +20,9 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 
-def corpus_variant_tree(corpus: Path | str | None, given: Path | None) -> list[Path]:
-    """The variant-script tree a run over ``corpus`` reads: ``given``, else the
-    one the corpus manifest records (``CorpusManifest.variant_scripts_or``)."""
+def corpus_altered_card_tree(corpus: Path | str | None, given: Path | None) -> list[Path]:
+    """The altered-card tree a run over ``corpus`` reads: ``given``, else the
+    one the corpus manifest records (``CorpusManifest.altered_card_scripts_or``)."""
     if given is not None:
         return [Path(given)]
     if corpus is None:
@@ -30,9 +30,9 @@ def corpus_variant_tree(corpus: Path | str | None, given: Path | None) -> list[P
     try:
         from effects.infrastructure.corpus_store import CorpusStore
 
-        tree = CorpusStore(Path(corpus)).load().variant_scripts_or(None)
+        tree = CorpusStore(Path(corpus)).load().altered_card_scripts_or(None)
     except Exception as failure:  # noqa: BLE001 — the command refuses it, in its own words
-        logger.debug("no manifest at %s to list its variant tree: %s", corpus, failure)
+        logger.debug("no manifest at %s to list its altered-card tree: %s", corpus, failure)
         return []
     return [] if tree is None else [tree]
 
@@ -86,38 +86,39 @@ def tokenizer_paths(
 
 
 def corpus_paths(
-    checkpoint: Path, *, corpus: Path | None = None, variant_scripts: Path | None = None,
+    checkpoint: Path, *, corpus: Path | None = None, altered_card_scripts: Path | None = None,
 ) -> list[Path]:
     """The corpus a command run on ``checkpoint`` reads (the flag's, else the
-    recorded one) and the variant tree its manifest names."""
+    recorded one) and the altered-card tree its manifest names."""
     provenance = _provenance(checkpoint)
     recorded = Path(provenance.corpus_path) if provenance and provenance.corpus_path else None
     chosen = corpus or recorded
     if chosen is None:
-        return [] if variant_scripts is None else [variant_scripts]
-    return [chosen, *corpus_variant_tree(chosen, variant_scripts)]
+        return [] if altered_card_scripts is None else [altered_card_scripts]
+    return [chosen, *corpus_altered_card_tree(chosen, altered_card_scripts)]
 
 
 @dataclass(frozen=True)
 class CheckpointFlags:
     """The flags a script run on a checkpoint may give for what the checkpoint
-    otherwise records: the corpus, the converted trees, the variant tree, the
+    otherwise records: the corpus, the converted trees, the altered-card tree, the
     vocabulary and the keyword table."""
 
     corpus: Path | None = None
     cards_folders: Sequence[Path] | None = None
-    variant_scripts: Path | None = None
+    altered_card_scripts: Path | None = None
     vocab: Path | None = None
     keywords: Path | None = None
 
 
 def checkpoint_reads(checkpoint: Path, flags: CheckpointFlags) -> list[Path]:
     """Everything a script run on ``checkpoint`` reads besides its own flags'
-    paths: the checkpoint, its corpus and variant tree, its converted trees, its
+    paths: the checkpoint, its corpus and altered-card tree, its converted trees, its
     vocabulary and keyword table, each the flag's else the recorded one."""
     return [
         Path(checkpoint),
-        *corpus_paths(checkpoint, corpus=flags.corpus, variant_scripts=flags.variant_scripts),
+        *corpus_paths(checkpoint, corpus=flags.corpus,
+                      altered_card_scripts=flags.altered_card_scripts),
         *checkpoint_cards_folders(checkpoint, flags.cards_folders),
         *tokenizer_paths(checkpoint, vocab=flags.vocab, keywords=flags.keywords),
     ]

@@ -237,7 +237,7 @@ def test_a_flag_a_resume_compares_is_one_the_settings_record():
 
 
 def test_the_settings_record_every_flag_that_shapes_a_step(tmp_path):
-    """Every flag that shapes a step is in the checkpoint. The variant tree is the one
+    """Every flag that shapes a step is in the checkpoint. The altered-card tree is the one
     the run read, the manifest's when no flag named one."""
     from effects.application.run_context import training_settings
     from effects.application.train_effect_model import CorpusFacts, RunSpec
@@ -245,7 +245,7 @@ def test_the_settings_record_every_flag_that_shapes_a_step(tmp_path):
     config = TrainEffectModelConfig.unpathed(
         batch_size=8, grad_accum=2, steps_per_epoch=50, shards_per_epoch=4,
         curriculum_epoch=2, context_dropout=0.2, keyword_expand_p=0.5, lr_scale=0.5,
-        variant_scripts=tmp_path / "variants",
+        altered_card_scripts=tmp_path / "altered-cards",
     )
     settings = training_settings(
         RunSpec(config, CorpusFacts(digest="d"), seed=3), api_types=[], param_keys=[],
@@ -253,11 +253,11 @@ def test_the_settings_record_every_flag_that_shapes_a_step(tmp_path):
     assert {name: settings[name] for name in (
         "batch_size", "grad_accum", "steps_per_epoch", "shards_per_epoch",
         "curriculum_epoch", "context_dropout", "keyword_expand_p", "lr_scale",
-        "variant_scripts", "rule_mask", "variant", "seed",
+        "altered_card_scripts", "rule_mask", "variant", "seed",
     )} == {
         "batch_size": 8, "grad_accum": 2, "steps_per_epoch": 50, "shards_per_epoch": 4,
         "curriculum_epoch": 2, "context_dropout": 0.2, "keyword_expand_p": 0.5,
-        "lr_scale": 0.5, "variant_scripts": str(tmp_path / "variants"),
+        "lr_scale": 0.5, "altered_card_scripts": str(tmp_path / "altered-cards"),
         "rule_mask": "hard", "variant": "full", "seed": 3,
     }
     # Paths a run names but compares by digest or hash, and speed-only flags,

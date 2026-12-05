@@ -338,7 +338,7 @@ def scoring_targets(corpus: Path, manifest, *,
         CorpusFacts,
         RunSpec,
         TrainEffectModelConfig,
-        with_variant_scripts,
+        with_altered_card_scripts,
     )
 
     options = {"corpus": str(corpus), "vocab_path": Path(manifest.vocab_path),
@@ -346,7 +346,7 @@ def scoring_targets(corpus: Path, manifest, *,
                "keyword_definitions": None}
     if cards_folders:
         options["cards_folders"] = tuple(Path(folder) for folder in cards_folders)
-    config = with_variant_scripts(TrainEffectModelConfig.unpathed(**options), manifest)
+    config = with_altered_card_scripts(TrainEffectModelConfig.unpathed(**options), manifest)
     if "rule_mask" in {f.name for f in dataclass_fields(config)}:
         config = replace(config, rule_mask=None)
     spec = RunSpec(config, CorpusFacts.of(manifest), manifest.seed)

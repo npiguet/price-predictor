@@ -6,7 +6,7 @@ A rule's registered variants all make one side (``fires`` or
 supervisor starts from the records the side has in the counts
 ``--directed-fork-probabilities`` names, adds the forks the workers' status
 lines report kept (``price_predictor.domain.worker_status``) and
-recomputes the rule's probability with the formula ``collect-variants`` uses.
+recomputes the rule's probability with the formula ``collect-altered-cards`` uses.
 """
 
 from __future__ import annotations

@@ -7,11 +7,11 @@ import java.nio.file.Path;
 import java.util.Set;
 
 /**
- * CLI entry point writing a provenance sidecar beside every variant script.
+ * CLI entry point writing a provenance sidecar beside every altered-card script.
  *
- * <p>Invoked by {@code python -m effects collect-variants} after it has
+ * <p>Invoked by {@code python -m effects collect-altered-cards} after it has
  * generated the perturbed scripts and before it plays them. Separate from
- * {@link ConvertMain} because it writes sidecars <em>only</em>: a variant has no
+ * {@link ConvertMain} because it writes sidecars <em>only</em>: an altered card has no
  * oracle text, so converting it to prose would put text in the corpus that no
  * card has (023 FR-056).
  *
@@ -21,9 +21,9 @@ import java.util.Set;
  * directly, so only the parser that builds it can number the traits the way a
  * record will name them.
  */
-public class VariantSidecarMain {
+public class AlteredCardSidecarMain {
 
-    private static final ToolMain.Flag VARIANTS_PATH = new ToolMain.Flag("--variants-path");
+    private static final ToolMain.Flag ALTERED_CARDS_PATH = new ToolMain.Flag("--altered-cards-path");
 
     public static void main(String[] args) {
         ToolMain.guard(() -> work(args));
@@ -31,27 +31,27 @@ public class VariantSidecarMain {
 
     /** The worker itself; an exit it requests ends the process through {@link ToolMain#guard}. */
     static void work(String[] args) {
-        String variantsPath = ToolMain.args(args, Set.of(), VARIANTS_PATH)
-                .require(VARIANTS_PATH);
+        String alteredCardsPath = ToolMain.args(args, Set.of(), ALTERED_CARDS_PATH)
+                .require(ALTERED_CARDS_PATH);
 
-        Path variants = Path.of(variantsPath);
-        if (!Files.isDirectory(variants)) {
-            throw ToolMain.badConfig("No variant scripts at " + variantsPath);
+        Path alteredCards = Path.of(alteredCardsPath);
+        if (!Files.isDirectory(alteredCards)) {
+            throw ToolMain.badConfig("No altered-card scripts at " + alteredCardsPath);
         }
 
         ToolMain.run(() -> {
             // Staged, not bare: the loadable list below has to be taken from a
-            // card database that actually holds the variants, and it is the
+            // card database that actually holds the altered cards, and it is the
             // same database a worker will build.
-            ForgeEnvironmentInitializer.initialize(variants);
+            ForgeEnvironmentInitializer.initialize(alteredCards);
 
             BatchConverter.BatchResult result = new BatchConverter().convert(
-                    variants, variants, SourceTree.VARIANT_SCRIPTS, false);
+                    alteredCards, alteredCards, SourceTree.ALTERED_CARD_SCRIPTS, false);
 
-            System.out.println("Variant sidecars written:");
-            result.report(System.out, SourceTree.VARIANT_SCRIPTS);
+            System.out.println("Altered-card sidecars written:");
+            result.report(System.out, SourceTree.ALTERED_CARD_SCRIPTS);
 
-            int loadable = writeLoadableNames(variants);
+            int loadable = writeLoadableNames(alteredCards);
             System.out.println(
                     "  Loadable:     " + loadable + " of " + result.totalFiles()
                             + " (written to " + LOADABLE_FILE + ")");
@@ -60,7 +60,7 @@ public class VariantSidecarMain {
 
     /**
      * Where the names Forge's card database accepted are written, in the
-     * variant tree (Python reads it as {@code collect_variants.LOADABLE_FILE}).
+     * altered-card tree (Python reads it as {@code collect_altered_cards.LOADABLE_FILE}).
      *
      * <p>Never a {@code .txt}: the whole tree is staged into Forge's
      * custom-cards directory on the next run, and Forge reads every
@@ -70,7 +70,7 @@ public class VariantSidecarMain {
     public static final String LOADABLE_FILE = "loadable.lst";
 
     /**
-     * Write every variant name Forge's card database actually holds.
+     * Write every altered-card name Forge's card database actually holds.
      *
      * <p>A perturbation can produce a script Forge declines to load — a
      * sub-ability that no longer resolves, a selector the parser rejects. The
@@ -78,7 +78,7 @@ public class VariantSidecarMain {
      * point can tell the difference, and a deck built over the generated names
      * then carries cards no worker can materialize. A decks-only round refuses
      * such a deck outright rather than playing basics, so this is not a
-     * rounding error: with even a modest share of variants unloadable, almost
+     * rounding error: with even a modest share of altered cards unloadable, almost
      * every deck of 23 nonlands holds at least one and the round collects
      * nearly nothing while every worker dies on it.
      *
@@ -86,11 +86,11 @@ public class VariantSidecarMain {
      * {@code DeckMaterializer.resolve} uses, so a name on this list is a name
      * that will resolve there.
      *
-     * @return how many of the variant scripts Forge accepted
+     * @return how many of the altered-card scripts Forge accepted
      */
-    private static int writeLoadableNames(Path variants) throws java.io.IOException {
+    private static int writeLoadableNames(Path alteredCards) throws java.io.IOException {
         java.util.List<String> accepted = new java.util.ArrayList<>();
-        for (Path script : ScriptFiles.under(variants)) {
+        for (Path script : ScriptFiles.under(alteredCards)) {
             String name = ScriptHeader.of(Files.readAllLines(script)).name();
             if (name == null) {
                 continue;
@@ -100,7 +100,7 @@ public class VariantSidecarMain {
             }
         }
         java.util.Collections.sort(accepted);
-        Files.write(variants.resolve(LOADABLE_FILE), accepted);
+        Files.write(alteredCards.resolve(LOADABLE_FILE), accepted);
         return accepted.size();
     }
 }

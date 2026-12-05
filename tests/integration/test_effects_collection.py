@@ -129,7 +129,7 @@ def test_the_flag_leaves_the_sealed_corpora_alone(tmp_path: Path) -> None:
 
 
 def test_records_only_mode_writes_no_sealed_corpus(tmp_path: Path) -> None:
-    """The coverage and variant collectors reuse this worker (FR-052, FR-059)."""
+    """The coverage and altered-card collectors reuse this worker (FR-052, FR-059)."""
     require_jar()
     records_dir = tmp_path / "records"
 

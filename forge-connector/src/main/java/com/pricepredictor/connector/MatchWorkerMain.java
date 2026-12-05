@@ -43,7 +43,7 @@ import java.util.TreeMap;
  *   <li>{@code -Dsealed.decks.only=true} — force side B to always sample the
  *       decks file instead of rolling the 4 Forge build methods; deck A already
  *       comes from the file whenever {@code -Dside.a.decks.file} is set. For
- *       decks (coverage, variant) that belong to no set and carry a sentinel
+ *       decks (coverage, altered card) that belong to no set and carry a sentinel
  *       set code the Forge-method branch would fail to resolve against
  *       Forge's booster/edition tables. Default {@code false}. See
  *       {@link MatchGenerator#rollIsFileSample()}.</li>
@@ -95,7 +95,7 @@ public class MatchWorkerMain {
     /** Set by the supervisor under {@code --allow-degraded}: records are written on a short engine. */
     static final String ALLOW_DEGRADED = "worker.allow.degraded";
     static final String PROGRESS_FILE = "sealed.progress.file";
-    static final String EFFECT_VARIANT_SCRIPTS = "effect.variant.scripts";
+    static final String EFFECT_ALTERED_CARD_SCRIPTS = "effect.altered.card.scripts";
 
     /**
      * Validated worker configuration parsed from the JVM system properties.
@@ -120,7 +120,7 @@ public class MatchWorkerMain {
         /**
          * Records-only: no sealed corpus is written at all.
          *
-         * <p>The coverage and variant collectors reuse this worker, and they
+         * <p>The coverage and altered-card collectors reuse this worker, and they
          * must never touch {@code match-outcomes.txt} or {@code cards-played.txt}
          * — their decks are built for coverage, not for a fair self-play sample,
          * and mixing them into the sealed corpus would corrupt the scorer's
@@ -182,7 +182,7 @@ public class MatchWorkerMain {
                         NumericProperties.IntConstraint.atLeast(1)),
                 WorkerProperties.OnMalformed.EXIT);
 
-        // A coverage or variant deck belongs to no set, so the roll's
+        // A coverage or altered-card deck belongs to no set, so the roll's
         // Forge-method branch would resolve its sentinel set code against
         // Forge's booster/edition tables and throw. This forces the roll to
         // the decks file every time. See MatchGenerator.rollIsFileSample().
@@ -248,15 +248,15 @@ public class MatchWorkerMain {
     }
 
     private static void initializeForge(WorkerConfig config) {
-        // Stage four's variant scripts are already in Forge's custom-cards
-        // directory: VariantSidecarMain put them there, in one process, before
+        // Stage four's altered-card scripts are already in Forge's custom-cards
+        // directory: AlteredCardSidecarMain put them there, in one process, before
         // the first worker started. This one registers their names and does
         // not copy. A dozen workers each copying thousands of scripts into
         // that one shared directory while the others walk it during
         // FModel.initialize is a race, and a worker that reads it half-written
-        // has a card database missing the very variants its decks name.
+        // has a card database missing the very altered cards its decks name.
         ForgeEnvironmentInitializer.initializeWorker(System.out,
-                WorkerProperties.optionalPath(EFFECT_VARIANT_SCRIPTS).orElse(null),
+                WorkerProperties.optionalPath(EFFECT_ALTERED_CARD_SCRIPTS).orElse(null),
                 "Starting match generation.");
         System.out.println("Match format: best-of-" + config.bestOf());
     }
@@ -270,7 +270,7 @@ public class MatchWorkerMain {
 
         // In records-only mode the sealed corpus is not constructed at all —
         // not constructed-and-unused, so there is no path by which a coverage
-        // or variant run can append to it.
+        // or altered-card run can append to it.
         Optional<SealedCorpus> sealedCorpus = config.outputFile().map(SealedCorpus::beside);
         // Never gated by recordsOnly(): a progress tally is not a corpus, and
         // gating it on the same guard that keeps records-only mode out of the

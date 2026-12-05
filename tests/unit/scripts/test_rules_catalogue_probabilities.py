@@ -51,7 +51,7 @@ def test_a_rule_is_judged_on_the_sides_its_registered_variants_make():
 def test_a_rule_whose_registered_variants_are_all_other_is_left_to_the_run_default():
     """111.10p and 205.1a register only an `other` variant: no side to fill, so the
     file names no rule and the run's --directed-fork-probability applies, as
-    `collect-variants` does."""
+    `collect-altered-cards` does."""
     assert forks.directed_side_records({"205.1a": _row((0, 0), sides=())}) == {}
 
 

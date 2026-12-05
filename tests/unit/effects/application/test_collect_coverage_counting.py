@@ -154,7 +154,7 @@ class TestCountingCrossesTheNameBoundary:
     weights never fall, and cards leave the run only by retiring.
 
     The same converted-tree/Forge boundary that broke depletion, the split, the
-    variant skip and the holdout file. Fifth instance.
+    altered-card skip and the holdout file. Fifth instance.
     """
 
     def test_a_printed_case_record_counts_toward_a_converted_case_card(

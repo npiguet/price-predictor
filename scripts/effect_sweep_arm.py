@@ -5,7 +5,7 @@ Usage::
     python -u scripts/effect_sweep_arm.py --run-dir models/effects/gen3/effect-model/<run>/ \\
         --corpus <curated corpus> --vocab-path <vocabulary> \\
         --keyword-definitions <keyword table> --winnability-labels <winnability-label file> \\
-        --variant-scripts <variant tree> --probe-set-dir <selection-set directory> \\
+        --altered-card-scripts <altered-card tree> --probe-set-dir <selection-set directory> \\
         --cache-dir output/effects/<gen>/cache/<run> \\
         --reports-out output/effects/<gen>/reports/<run> \\
         -- <train-effect-model flags>
@@ -102,9 +102,9 @@ def plan(args: argparse.Namespace, train_args: list[str]) -> list[tuple[str, lis
     reports = str(args.reports_out)
     probe = ["--checkpoint", checkpoint, "--abilities-root", abilities]
     pictures = ["--output", str(args.reports_out / "evaluation")]
-    # Without the variant tree a variant record resolves to no ability text in
+    # Without the altered-card tree an altered-card record resolves to no ability text in
     # training, encoding and evaluation alike, and nothing reports it.
-    variants = ["--variant-scripts", str(args.variant_scripts)]
+    altered_cards = ["--altered-card-scripts", str(args.altered_card_scripts)]
     knowledge = python + [str(Path("scripts") / "effect_knowledge_probes" / "run.py")]
     commands = []
     if args.freeze_probe_set:
@@ -119,16 +119,16 @@ def plan(args: argparse.Namespace, train_args: list[str]) -> list[tuple[str, lis
                             "--corpus", str(args.corpus),
                             "--vocab-path", str(args.vocab_path),
                             "--keyword-definitions", str(args.keyword_definitions),
-                            *variants,
+                            *altered_cards,
                             "--model-output", str(run_dir),
                             # The control score reads the set the freeze wrote.
                             "--reports-dir", str(args.probe_set_dir), *train_args,
                             *(["--resume"] if args.resume else [])], "train.log"),
         ("encode", python + ["-m", "effects", "encode-abilities",
-                             "--checkpoint", checkpoint, *variants,
+                             "--checkpoint", checkpoint, *altered_cards,
                              "--output-root", abilities],
          "encode.log"),
-        ("evaluate", python + ["-m", "effects", "evaluate-effect-model", *probe, *variants,
+        ("evaluate", python + ["-m", "effects", "evaluate-effect-model", *probe, *altered_cards,
                                "--winnability-labels", str(args.winnability_labels),
                                "--reports-dir", str(args.probe_set_dir), *pictures],
          "evaluate.log"),
@@ -138,7 +138,7 @@ def plan(args: argparse.Namespace, train_args: list[str]) -> list[tuple[str, lis
             "embedding-probes",
             python + [str(Path("scripts") / "effect_embedding_probes" / f"{script}.py"),
                       *probe, "--reports-dir", reports,
-                      *(variants if script == "build_texts" else [])],
+                      *(altered_cards if script == "build_texts" else [])],
             f"probes-{script}.log",
         ))
     commands.append(("knowledge-probes", knowledge + [
@@ -166,9 +166,9 @@ def parse_args(argv: list[str]) -> tuple[argparse.Namespace, list[str]]:
                              "train-effect-model")
     parser.add_argument("--winnability-labels", type=Path, required=True,
                         help="the winnability-label file evaluate-effect-model reads")
-    parser.add_argument("--variant-scripts", type=Path,
+    parser.add_argument("--altered-card-scripts", type=Path,
                         required=True,
-                        help="the variant tree build-corpus was given")
+                        help="the altered-card tree build-corpus was given")
     parser.add_argument("--from-step", choices=STEPS[1:], default="train",
                         help="skip the steps before this one, e.g. after a crash")
     parser.add_argument("--probe-set-dir", type=Path, required=True,

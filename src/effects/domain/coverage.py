@@ -76,7 +76,7 @@ class DeckCandidate:
 
     Carries the one value ``compute_basic_lands`` reads, ``mana_cost_line()``,
     because FR-002's import surface excludes the ``ConvertedCardText`` its
-    signature is typed against — and a variant has no converted text (FR-056).
+    signature is typed against — and an altered card has no converted text (FR-056).
     """
 
     name: str

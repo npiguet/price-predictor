@@ -166,13 +166,13 @@ class InterventionSchedulerTest {
     // ── a steered game's first pass (FR-058e) ───────────────────────────────
 
     /**
-     * In a steered game the variant cards each player holds are forced first,
+     * In a steered game the altered cards each player holds are forced first,
      * the active player's then the other's, before FR-057's pass and the
      * general pass, which then skip a line the first pass forced.
      */
     @Test
-    void aSteeredGameForcesTheVariantCardsFirst(@TempDir Path dir) throws IOException {
-        Board board = variantBoard(dir);
+    void aSteeredGameForcesTheAlteredCardsFirst(@TempDir Path dir) throws IOException {
+        Board board = alteredCardBoard(dir);
 
         assertEquals(List.of("Volcanic Hammer@0"), board.forced(true, 10, 1),
                 "one line a boundary");
@@ -180,18 +180,18 @@ class InterventionSchedulerTest {
                 board.forced(true, 10, 10));
     }
 
-    /** Without a steered deck the variants are lines like any other. */
+    /** Without a steered deck the altered cards are lines like any other. */
     @Test
-    void anUnsteeredGameHasNoVariantPass(@TempDir Path dir) throws IOException {
-        Board board = variantBoard(dir);
+    void anUnsteeredGameHasNoAlteredCardPass(@TempDir Path dir) throws IOException {
+        Board board = alteredCardBoard(dir);
 
         assertEquals(List.of("Lightning Bolt@0", "Volcanic Hammer@0"), board.forced(false, 10, 10));
     }
 
     /** The first pass spends the one budget the other passes share. */
     @Test
-    void theVariantPassSpendsTheSameBudget(@TempDir Path dir) throws IOException {
-        Board board = variantBoard(dir);
+    void theAlteredCardPassSpendsTheSameBudget(@TempDir Path dir) throws IOException {
+        Board board = alteredCardBoard(dir);
 
         assertEquals(List.of("Volcanic Hammer@0"), board.forced(true, 1, 10));
     }
@@ -202,7 +202,7 @@ class InterventionSchedulerTest {
      */
     @Test
     void aBoundaryThatDrawsNoLineForcesNothing(@TempDir Path dir) throws IOException {
-        Board board = variantBoard(dir);
+        Board board = alteredCardBoard(dir);
         List<String> forced = new ArrayList<>();
         int[] draws = {0};
         InterventionScheduler scheduler = new InterventionScheduler(
@@ -445,24 +445,24 @@ class InterventionSchedulerTest {
 
     /**
      * Two players at MAIN1 of the first one's turn: the first holds Lightning
-     * Bolt and the variant Volcanic Hammer, the second the variant Searing
-     * Spear. Both names are registered as variants here and forgotten after
-     * each test ({@link #forgetTheVariants}), since the registry is JVM-wide.
+     * Bolt and the altered card Volcanic Hammer, the second the altered card Searing
+     * Spear. Both names are registered as altered cards here and forgotten after
+     * each test ({@link #forgetTheAlteredCards}), since the registry is JVM-wide.
      */
     /**
-     * The two variant names put back after each test: they are real cards,
+     * The two altered-card names put back after each test: they are real cards,
      * and left registered they would key every later test's Volcanic Hammer
-     * or Searing Spear under {@code variant-scripts/}.
+     * or Searing Spear under {@code altered-card-scripts/}.
      */
     @org.junit.jupiter.api.AfterEach
-    void forgetTheVariants() {
-        VariantRegistry.forget("Volcanic Hammer", "Searing Spear");
+    void forgetTheAlteredCards() {
+        AlteredCardRegistry.forget("Volcanic Hammer", "Searing Spear");
     }
 
-    private static Board variantBoard(Path dir) throws IOException {
+    private static Board alteredCardBoard(Path dir) throws IOException {
         Files.writeString(dir.resolve("volcanic_hammer.txt"), "Name:Volcanic Hammer\n");
         Files.writeString(dir.resolve("searing_spear.txt"), "Name:Searing Spear\n");
-        VariantRegistry.registerAll(dir);
+        AlteredCardRegistry.registerAll(dir);
         Game game = TestBoard.startedTwoPlayerGame(PhaseType.MAIN1);
         Player active = game.getPlayers().get(0);
         Player other = game.getPlayers().get(1);

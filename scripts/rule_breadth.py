@@ -45,7 +45,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--rules-dir", type=Path, default=Path("rules"))
     parser.add_argument("--cards-folder", dest="cards_folders", type=Path, action="append")
-    parser.add_argument("--variant-scripts", type=Path, required=True)
+    parser.add_argument("--altered-card-scripts", type=Path, required=True)
     parser.add_argument("--workers", type=int, default=None,
                         help="Parallel shard readers; unset uses the CPU count")
     parser.add_argument("--min-pool", type=int, default=200,
@@ -65,13 +65,13 @@ def main(argv: list[str] | None = None) -> int:
         args.output.parent, lambda: run(args),
         ScriptRun(
             script=__file__, argv=argv,
-            inputs=[args.records_dir, args.rules_dir, *cards_folders, args.variant_scripts],
+            inputs=[args.records_dir, args.rules_dir, *cards_folders, args.altered_card_scripts],
         ),
     )
 
 
 def _run(args: argparse.Namespace, cards_folders) -> int:
-    roots = SourceTrees.of(cards_folders, args.variant_scripts).sidecar_roots()
+    roots = SourceTrees.of(cards_folders, args.altered_card_scripts).sidecar_roots()
     rows, records = breadth(args.records_dir, args.rules_dir, roots, args.workers)
     flagged = flagged_rows(rows, args.min_pool, args.max_share)
     document = {

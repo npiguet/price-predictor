@@ -44,7 +44,7 @@ public enum SourceTree implements WireNamed {
 
     CARDSFOLDER("cardsfolder", false),
     TOKENSCRIPTS("tokenscripts", true),
-    VARIANT_SCRIPTS("variant-scripts", true);
+    ALTERED_CARD_SCRIPTS("altered-card-scripts", true);
 
     private final String wireName;
     private final boolean flat;

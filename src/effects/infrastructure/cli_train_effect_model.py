@@ -21,10 +21,10 @@ from effects.infrastructure.cli_common import (
     _MANIFEST_REFUSED,
     _SHARD_REFUSED,
     _SIDECARS_CHANGED,
+    _add_altered_card_scripts,
     _add_cards_folder,
     _add_variant,
-    _add_variant_scripts,
-    _variant_scripts_help,
+    _altered_card_scripts_help,
     add_config_flags,
     config_from_args,
     exits_with,
@@ -48,7 +48,7 @@ def _train_effect_model_parser(subparsers) -> None:
         ),
     )
     _add_cards_folder(parser)
-    _add_variant_scripts(parser, help_text=_variant_scripts_help(
+    _add_altered_card_scripts(parser, help_text=_altered_card_scripts_help(
         "the tree the corpus's manifest records is read, if any"
     ))
     _add_variant(parser, help_text=(

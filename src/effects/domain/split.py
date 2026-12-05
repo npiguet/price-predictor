@@ -63,7 +63,7 @@ class HeldOutCards:
     def holds_text(self, script_text: str) -> bool:
         """Whether a script text is held out, carried by a card or not.
 
-        By template rather than ``texts`` membership: a variant or a token can
+        By template rather than ``texts`` membership: an altered card or a token can
         print a text no card carries.
         """
         return holdout_key(script_text) in self.keys
@@ -118,7 +118,7 @@ def text_keyed_holdout(
     through here, so the three agree by construction.
 
     Args:
-        card_files: ``card name -> script file`` per converted card; variant
+        card_files: ``card name -> script file`` per converted card; altered-card
             scripts are not in this denominator.
         texts_by_card: ``card name -> its sidecar's script texts``.
         token_texts: ``token script file -> its sidecar's script texts``. A
@@ -139,25 +139,25 @@ def text_keyed_holdout(
     )
 
 
-def variant_script_files(record: EffectRecord) -> frozenset[str]:
-    """The variant scripts a record names: the script file of every key it
+def altered_card_script_files(record: EffectRecord) -> frozenset[str]:
+    """The altered-card scripts a record names: the script file of every key it
     carries (``key_sites``: an entity's lines on the board included, whatever
-    acts) that lies in the variant tree."""
+    acts) that lies in the altered-card tree."""
     return frozenset(
-        key.script_file for key in key_sites(record) if key.tree == SourceTree.VARIANT_SCRIPTS
+        key.script_file for key in key_sites(record) if key.tree == SourceTree.ALTERED_CARD_SCRIPTS
     )
 
 
 def record_names_held_out_card(
     record: EffectRecord, held_out: HeldOutCards,
-    variant_prints_held_out: Callable[[str], bool] | None = None,
+    altered_card_prints_held_out: Callable[[str], bool] | None = None,
 ) -> bool:
     """Whether this record names a held-out card or token, acting or in context.
 
     By entity name, and by every key the record carries (``key_sites``). A
-    variant script is named by its keys too: with ``variant_prints_held_out``
+    altered-card script is named by its keys too: with ``altered_card_prints_held_out``
     (script file -> whether its sidecar prints a held-out text) a record
-    naming such a variant, acting or not, is held out as a held-out card's
+    naming such an altered card, acting or not, is held out as a held-out card's
     record is.
     """
     for entity in record.state.entities:
@@ -165,6 +165,7 @@ def record_names_held_out_card(
             return True
     if any(key.script_file in held_out.script_files for key in key_sites(record)):
         return True
-    return variant_prints_held_out is not None and any(
-        variant_prints_held_out(script_file) for script_file in variant_script_files(record)
+    return altered_card_prints_held_out is not None and any(
+        altered_card_prints_held_out(script_file)
+        for script_file in altered_card_script_files(record)
     )

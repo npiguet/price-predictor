@@ -52,7 +52,8 @@ def test_a_failed_consult_yields_no_verdicts_and_says_so(answer, caplog):
 
 @pytest.mark.parametrize(("write", "main", "flag"), [
     (one_shot_workers.write_keyword_definitions, "KeywordDefinitionMain", "--output"),
-    (one_shot_workers.write_variant_sidecars, "VariantSidecarMain", "--variants-path"),
+    (one_shot_workers.write_altered_card_sidecars, "AlteredCardSidecarMain",
+     "--altered-cards-path"),
 ])
 def test_each_main_runs_on_the_full_runtime_and_returns_its_exit_code(
     tmp_path, write, main, flag,
@@ -87,7 +88,7 @@ def test_every_main_runs_under_a_timeout(tmp_path):
 
 def test_the_timeout_scales_with_the_scripts_handed_over_above_a_floor():
     """The sidecar pass and the consult each make one pass over what they are
-    handed, which grows with every variant round: the timeout grows with it."""
+    handed, which grows with every altered-card round: the timeout grows with it."""
     floor = one_shot_workers.ONE_SHOT_TIMEOUT_SECONDS
     assert one_shot_workers.scaled_timeout(0) == floor
     assert one_shot_workers.scaled_timeout(10) == floor
@@ -104,7 +105,7 @@ def test_the_sidecar_pass_is_timed_by_the_scripts_in_its_tree(tmp_path):
     (tmp_path / "loadable.lst").write_text("v\n", encoding="utf-8")
     seen, launch = _run_with(None)
     with launch:
-        one_shot_workers.write_variant_sidecars(tmp_path)
+        one_shot_workers.write_altered_card_sidecars(tmp_path)
     assert seen["timeout"] == one_shot_workers.scaled_timeout(3)
 
 

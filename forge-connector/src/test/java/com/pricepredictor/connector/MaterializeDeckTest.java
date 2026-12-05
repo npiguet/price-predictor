@@ -50,7 +50,7 @@ class MaterializeDeckTest {
     @Test
     void aDecksOnlyDeckThrowsOnAnUnresolvableName() {
         // The finding: `if (card != null) main.add(card)` dropped a miss in
-        // silence. A coverage or variant deck then materialized as 17 basics,
+        // silence. A coverage or altered-card deck then materialized as 17 basics,
         // a game played, a progress line was appended, records were written --
         // and the card the round exists to reach never entered a game.
         List<String> names = new ArrayList<>(List.of(CONVERTED_SPELLING, NOT_A_CARD));

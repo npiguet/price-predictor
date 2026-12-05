@@ -198,18 +198,18 @@ class GeneratedDecksIndexTest {
     @Test
     void aFourFieldLineHoldsItsRule() throws IOException {
         GeneratedDecksIndex.GeneratedDeck deck = GeneratedDecksIndex.GeneratedDeck.parse(
-                "variant;COVERAGE;Shock Variant 0a1b2c3d|Mountain;704.5f");
+                "altered-card;COVERAGE;Shock Altered 0a1b2c3d|Mountain;704.5f");
 
-        assertEquals("variant", deck.label());
+        assertEquals("altered-card", deck.label());
         assertEquals("COVERAGE", deck.setCode());
         assertEquals("704.5f", deck.rule());
-        assertEquals(List.of("Shock Variant 0a1b2c3d", "Mountain"), deck.cardNames(),
+        assertEquals(List.of("Shock Altered 0a1b2c3d", "Mountain"), deck.cardNames(),
                 "the rule never folds into the last card's name");
     }
 
     @Test
     void aSteeredDeckFileLoadsWithItsRules(@TempDir Path tmp) throws IOException {
-        Path file = writeDecks(tmp, List.of("variant;COVERAGE;A|Mountain;702.19b \r"));
+        Path file = writeDecks(tmp, List.of("altered-card;COVERAGE;A|Mountain;702.19b \r"));
 
         GeneratedDecksIndex.GeneratedDeck deck =
                 GeneratedDecksIndex.load(file).randomDeck(new Random(0));

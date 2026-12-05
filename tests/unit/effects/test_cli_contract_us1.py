@@ -6,7 +6,7 @@ silently, but a dispatcher's own pre-flight guard rejecting an argument the
 library function underneath it now accepts is a defect a parse-only test
 cannot see at all, because it never runs the code that guards.
 
-The stage-four rows (``--variant-scripts`` on the trainer's own default,
+The stage-four rows (``--altered-card-scripts`` on the trainer's own default,
 ``--surface script``'s vocabulary path) are US4's, and are covered by its own
 contract test.
 """
@@ -77,7 +77,7 @@ class TestTrainEffectModel:
         assert args.vocab_path == Path("v.txt")
         assert args.keyword_definitions == Path("k.json")
         assert args.model_output == Path("models/run")
-        assert args.variant_scripts is None
+        assert args.altered_card_scripts is None
 
     def test_the_architecture_defaults_are_the_contracts(self):
         args = parse(*TRAIN)
@@ -247,7 +247,7 @@ class TestSubcommandTable:
         assert set(action.choices) == {
             "build-vocab", "extract-keyword-definitions", "collect-coverage",
             "build-corpus", "field-coverage", "validate-corpus",
-            "collect-variants", "train-effect-model", "encode-abilities",
+            "collect-altered-cards", "train-effect-model", "encode-abilities",
             "evaluate-effect-model", "holdout-cards", "rule-counts",
         }
 
@@ -291,7 +291,7 @@ class TestBuildCorpus:
         assert args.output == Path("corpus/run")
         assert args.cards_folders == BOTH_TREES
         assert args.vocab_path == "v.txt"  # a string: the manifest records it
-        assert args.variant_scripts is None
+        assert args.altered_card_scripts is None
 
     def test_the_holdout_defaults_match_the_trainers(self):
         """The same two values must be passed here and at `holdout-cards`, or

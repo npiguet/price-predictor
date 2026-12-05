@@ -418,14 +418,14 @@ def test_a_training_record_acting_through_a_held_out_text_is_not_supplied(tmp_pa
     assert out.held_out_text_dropped == Counter({"rewrite": 1})
 
 
-def test_a_game_naming_a_variant_printing_a_held_out_text_is_held_out_whole(tmp_path):
-    """Acting or only on the board, the variant's game is held out."""
-    variant = (ProvenanceKey("variant-scripts/secret_variant_1.txt", 0, "spell", 0),)
+def test_a_game_naming_an_altered_card_printing_a_held_out_text_is_held_out_whole(tmp_path):
+    """Acting or only on the board, the altered card's game is held out."""
+    altered_card = (ProvenanceKey("altered-card-scripts/secret_altered_1.txt", 0, "spell", 0),)
     roots = converted_tree(
-        tmp_path, *variant, *_BOLT, text={variant[0]: _SECRET_TEXT},
+        tmp_path, *altered_card, *_BOLT, text={altered_card[0]: _SECRET_TEXT},
     )
     out = _survey_one(tmp_path, [
-        a_record(RecordSpec(record_id="v", game_id="g1", kind="rewrite", ability=variant)),
+        a_record(RecordSpec(record_id="v", game_id="g1", kind="rewrite", ability=altered_card)),
         a_record(RecordSpec(record_id="b", game_id="g1", kind="rewrite", ability=_BOLT)),
         a_record(RecordSpec(record_id="c", game_id="g2", kind="rewrite", ability=_BOLT)),
     ], held_out=_HOLDOUT, sidecar_roots=roots)

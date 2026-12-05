@@ -114,7 +114,7 @@ public final class TestCaps {
         return this;
     }
 
-    /** A coverage or variant run aimed at {@code rules}, possibly none. */
+    /** A coverage or altered-card run aimed at {@code rules}, possibly none. */
     public TestCaps aimedAt(String... rules) {
         aimedAt = Optional.of(List.of(rules));
         return this;

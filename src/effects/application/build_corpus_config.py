@@ -64,7 +64,7 @@ class BuildCorpusConfig:
     vocab_path: str = field(kw_only=True, metadata={"help": (
         "Decides the encoding surface the rarity table's text keys are built on"
     )})
-    variant_scripts: str | None = None
+    altered_card_scripts: str | None = None
     holdout: HoldoutRule = HoldoutRule()
     text_cap: int = field(default=200, metadata={"help": (
         "Max written training records per ability text per selection cell, "
@@ -206,10 +206,10 @@ class BuildCorpusConfig:
 
     @property
     def source_trees(self) -> SourceTrees:
-        """``--cards-folder`` and ``--variant-scripts`` as one value."""
+        """``--cards-folder`` and ``--altered-card-scripts`` as one value."""
         from effects.infrastructure.converted_trees import SourceTrees
 
-        return SourceTrees.of(self.cards_folders, self.variant_scripts)
+        return SourceTrees.of(self.cards_folders, self.altered_card_scripts)
 
     @property
     def heap_cap(self) -> int:

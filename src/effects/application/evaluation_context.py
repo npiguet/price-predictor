@@ -79,7 +79,7 @@ class EvaluateEffectModelConfig:
     #: ``--cards-folder``; None reads the folders ``--checkpoint`` recorded
     #: (:func:`with_checkpoint_defaults`), which the loaded context always holds.
     cards_folders: tuple[Path, ...] | None = None
-    variant_scripts: Path | None = None
+    altered_card_scripts: Path | None = None
     vocab_path: Path | None = None
     keyword_definitions: Path | None = None
     #: A curated dataset directory (`build-corpus`); defaults to the one
@@ -96,10 +96,10 @@ class EvaluateEffectModelConfig:
 
     @property
     def source_trees(self) -> SourceTrees:
-        """``--cards-folder`` and ``--variant-scripts`` as one value."""
+        """``--cards-folder`` and ``--altered-card-scripts`` as one value."""
         from effects.infrastructure.converted_trees import SourceTrees
 
-        return SourceTrees.of(self.cards_folders, self.variant_scripts)
+        return SourceTrees.of(self.cards_folders, self.altered_card_scripts)
 
 
 
@@ -170,10 +170,10 @@ def resolve_corpus_path(
 def with_corpus_defaults(
     config: EvaluateEffectModelConfig, manifest: CorpusManifest,
 ) -> EvaluateEffectModelConfig:
-    """``config`` with an unset variant-script tree taken from the manifest
-    (:meth:`CorpusManifest.variant_scripts_or`)."""
+    """``config`` with an unset altered-card tree taken from the manifest
+    (:meth:`CorpusManifest.altered_card_scripts_or`)."""
     return replace(
-        config, variant_scripts=manifest.variant_scripts_or(config.variant_scripts),
+        config, altered_card_scripts=manifest.altered_card_scripts_or(config.altered_card_scripts),
     )
 
 
@@ -183,7 +183,7 @@ def with_checkpoint_defaults(
 ) -> EvaluateEffectModelConfig:
     """``config`` reading the converted trees ``--cards-folder`` names, else
     the ones ``main`` recorded, refused unless their sidecars are the ones
-    the corpus was built against; and the corpus's variant
+    the corpus was built against; and the corpus's altered-card
     tree where none is named (:func:`with_corpus_defaults`)."""
     from effects.infrastructure.converted_trees import SourceTrees
 

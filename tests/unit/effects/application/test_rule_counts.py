@@ -212,7 +212,7 @@ def test_the_review_list_names_record_and_scenario(tmp_path, gen3_dir):
 def test_a_record_carrying_aimed_at_counts_as_aimed_even_when_empty(
     tmp_path, gen3_dir, aimed_at, source,
 ):
-    """The member's presence is the source (FR-009a): a coverage or variant
+    """The member's presence is the source (FR-009a): a coverage or altered-card
     run writes ``[]`` where it names no rule, and its records are aimed; a
     record without the member is natural."""
     from dataclasses import replace
@@ -414,7 +414,7 @@ def test_a_combat_and_two_probes_of_it_count_the_combat_once_and_the_probes_as_f
 
 
 def test_a_probe_of_an_aimed_game_counts_as_a_fork_not_as_aimed(tmp_path):
-    """A coverage or variant run stamps its game's ``aimed_at`` on its probes
+    """A coverage or altered-card run stamps its game's ``aimed_at`` on its probes
     too: ``fork`` wins, so the combat still counts once under ``aimed``."""
     found = _count_510_1a(tmp_path, _probed_combat_shard(tmp_path, aimed_at=("510.1a",)))
     assert found == {"fires": {"aimed": 1, "fork": 2}}

@@ -92,7 +92,7 @@ def build_jvm_command(
     main_args: list[str] | None = None,
 ) -> list[str]:
     """Construct a ``java`` subprocess command list. The first one a process
-    builds clears stale variant staging first (:func:`clear_stale_staging`):
+    builds clears stale altered-card staging first (:func:`clear_stale_staging`):
     every Forge JVM of every command is built here."""
     clear_stale_staging()
     cmd: list[str] = ["java"]

@@ -21,18 +21,18 @@ import logging
 import sys
 from pathlib import Path
 
-from effects.application.collect_variants import CollectVariantsConfig
+from effects.application.collect_altered_cards import CollectAlteredCardsConfig
 from effects.application.collector_common import HOLDOUT_LIST_NAME
 from effects.domain.baselines import Baseline
 from effects.infrastructure.cli_build_corpus import _build_corpus_parser, run_build_corpus
 from effects.infrastructure.cli_build_vocab import _build_vocab_parser, run_build_vocab
 from effects.infrastructure.cli_collectors import (
+    _collect_altered_cards_parser,
     _collect_coverage_parser,
-    _collect_variants_parser,
     collection_caps,
     collector_config,
+    run_collect_altered_cards,
     run_collect_coverage,
-    run_collect_variants,
 )
 from effects.infrastructure.cli_common import (
     _exit_code,
@@ -92,7 +92,7 @@ __all__ = [
     "run_build_corpus",
     "run_build_vocab",
     "run_collect_coverage",
-    "run_collect_variants",
+    "run_collect_altered_cards",
     "run_encode_abilities",
     "run_evaluate_effect_model",
     "run_extract_keyword_definitions",
@@ -117,7 +117,7 @@ _SUBCOMMAND_BUILDERS = (
     _rule_counts_parser,
     _holdout_cards_parser,
     _validate_corpus_parser,
-    _collect_variants_parser,
+    _collect_altered_cards_parser,
     _train_effect_model_parser,
     _encode_abilities_parser,
     _evaluate_effect_model_parser,
@@ -172,28 +172,29 @@ def _collection_inputs(args: argparse.Namespace) -> list[Path | None]:
 
 
 def _steered_catalogue(args: argparse.Namespace) -> Path | None:
-    """The rules catalogue a steered variant round reads; None for the untargeted."""
-    from effects.domain.variant_rounds import VariantRound
+    """The rules catalogue a steered altered-card round reads; None for the untargeted."""
+    from effects.domain.altered_card_rounds import AlteredCardRound
 
-    return CollectVariantsConfig.rules_dir if args.round is VariantRound.STEERED else None
+    return CollectAlteredCardsConfig.rules_dir if args.round is AlteredCardRound.STEERED else None
 
 
-def _corpus_variant_tree(args: argparse.Namespace) -> list[Path]:
-    """The variant tree ``--variant-scripts`` names, else the one the corpus
+def _corpus_altered_card_tree(args: argparse.Namespace) -> list[Path]:
+    """The altered-card tree ``--altered-card-scripts`` names, else the one the corpus
     manifest records: what a trainer or an evaluation reads without a flag."""
-    from effects.infrastructure.recorded_inputs import corpus_variant_tree
+    from effects.infrastructure.recorded_inputs import corpus_altered_card_tree
 
-    return corpus_variant_tree(args.corpus, args.variant_scripts)
+    return corpus_altered_card_tree(args.corpus, args.altered_card_scripts)
 
 
 def _evaluated_inputs(args: argparse.Namespace) -> list[Path]:
     """What ``evaluate-effect-model`` reads from its checkpoint: the
-    vocabulary, the keyword table, the corpus and its variant tree."""
+    vocabulary, the keyword table, the corpus and its altered-card tree."""
     from effects.infrastructure.recorded_inputs import corpus_paths, tokenizer_paths
 
     return [
         *tokenizer_paths(args.checkpoint, vocab=args.vocab_path, keywords=args.keyword_definitions),
-        *corpus_paths(args.checkpoint, corpus=args.corpus, variant_scripts=args.variant_scripts),
+        *corpus_paths(args.checkpoint, corpus=args.corpus,
+                      altered_card_scripts=args.altered_card_scripts),
     ]
 
 
@@ -224,7 +225,7 @@ def _encoded_inputs(args: argparse.Namespace) -> list[Path]:
     )
 
 
-_SOURCE_TREES = ("cards_folders", "variant_scripts")
+_SOURCE_TREES = ("cards_folders", "altered_card_scripts")
 _TOKENIZER_PATHS = ("vocab_path", "keyword_definitions")
 
 #: Each subcommand's run manifest (``.claude/skills/artifact-layout``): the
@@ -247,19 +248,19 @@ RUN_MANIFESTS: ManifestTable = {
     ),
     "holdout-cards": Writes("out", file=True, inputs=("cards_folders", "printings_path")),
     "validate-corpus": READ_ONLY,
-    # It reads and extends --variant-scripts, an inputs-kind tree shared by
-    # every variant run (a variant is reused by its digest).
-    "collect-variants": Writes(
+    # It reads and extends --altered-card-scripts, an inputs-kind tree shared by
+    # every altered-card run (an altered card is reused by its digest).
+    "collect-altered-cards": Writes(
         _collection_dir,
         inputs=(
-            "forge_cards_path", "variant_scripts", "rule_counts", _steered_catalogue,
+            "forge_cards_path", "altered_card_scripts", "rule_counts", _steered_catalogue,
             "cards_folders", _collection_inputs,
         ),
     ),
     "train-effect-model": Writes(
         "model_output",
         inputs=(
-            "corpus", *_SOURCE_TREES, _corpus_variant_tree, *_TOKENIZER_PATHS, "reports_dir",
+            "corpus", *_SOURCE_TREES, _corpus_altered_card_tree, *_TOKENIZER_PATHS, "reports_dir",
         ),
     ),
     "encode-abilities": Writes(
@@ -270,7 +271,7 @@ RUN_MANIFESTS: ManifestTable = {
         inputs=(
             "checkpoint",
             lambda args: [path for _name, path in (args.baseline_checkpoints or [])],
-            _evaluated_trees, "variant_scripts", _evaluated_inputs, "abilities_root",
+            _evaluated_trees, "altered_card_scripts", _evaluated_inputs, "abilities_root",
             _cache_stamps, "winnability_labels", "reports_dir",
         ),
     ),

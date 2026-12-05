@@ -126,7 +126,7 @@ class GameRecordingTest {
     }
 
     /**
-     * The {@code aimed_at} member of every record a game of a variant run
+     * The {@code aimed_at} member of every record a game of an altered-card run
      * (aimed at no rule) writes when its decks carry {@code decks} and a mana
      * ability is played in it.
      */

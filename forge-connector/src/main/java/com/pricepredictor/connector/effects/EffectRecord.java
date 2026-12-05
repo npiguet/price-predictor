@@ -62,7 +62,7 @@ public final class EffectRecord {
     private Boolean whatIf;
     /**
      * The rules a collection run aimed at (FR-009a): the run's
-     * {@code --directed-fork-rules} on every record of a coverage or variant
+     * {@code --directed-fork-rules} on every record of a coverage or altered-card
      * run, possibly empty, and the one rule a directed fork forked for. Null on
      * every other record, and absent from the JSON then. Collection metadata.
      */
@@ -322,9 +322,6 @@ public final class EffectRecord {
                 .value("subkind", subkind)
                 .value("link_id", linkId)
                 .value("mirror_of", mirrorOf)
-                // Frozen schema fields no collector sets: a reader still
-                // expects them on every record.
-                .value("variant_of", null)
                 .value("mode", mode)
                 .value("interventional", interventional)
                 .value("fork", forkKind != null);

@@ -187,7 +187,7 @@ class MatchWorkerMainTest {
     @Test
     void progressFileIsReadableInRecordsOnlyMode() {
         // effect.records.dir rather than output.file: records-only mode, the
-        // exact configuration collect-coverage / collect-variants runs under.
+        // exact configuration collect-coverage / collect-altered-cards runs under.
         // The progress property must not depend on output.file being set --
         // without that independence a records-only round's progress file
         // never grows.

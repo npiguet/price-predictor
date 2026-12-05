@@ -56,28 +56,28 @@ class CardFilenamesTest {
     }
 
     /**
-     * The same table as {@code VARIANT_FILE_STEMS} in
-     * {@code tests/unit/effects/application/test_variant_file_names.py}: the
-     * Python writer's file stem is the Java key's. A variant is never a split
+     * The same table as {@code ALTERED_CARD_FILE_STEMS} in
+     * {@code tests/unit/effects/application/test_altered_card_file_names.py}: the
+     * Python writer's file stem is the Java key's. An altered card is never a split
      * {@code //} card (a multi-faced source is not eligible), so no such row.
      */
     @ParameterizedTest
     @CsvSource({
-            "A-Acererak the Archlich Variant 1a2b3c4d, a_acererak_the_archlich_variant_1a2b3c4d",
-            "Ajani's Pridemate Variant 0badf00d,       ajanis_pridemate_variant_0badf00d",
-            "'Borborygmos, Enraged Variant 12345678',  borborygmos_enraged_variant_12345678",
-            "Lim-Dûl's Vault Variant deadbeef,         lim_duls_vault_variant_deadbeef",
-            "Serra Angel Variant 00ff00ff,             serra_angel_variant_00ff00ff",
+            "A-Acererak the Archlich Altered 1a2b3c4d, a_acererak_the_archlich_altered_1a2b3c4d",
+            "Ajani's Pridemate Altered 0badf00d,       ajanis_pridemate_altered_0badf00d",
+            "'Borborygmos, Enraged Altered 12345678',  borborygmos_enraged_altered_12345678",
+            "Lim-Dûl's Vault Altered deadbeef,         lim_duls_vault_altered_deadbeef",
+            "Serra Angel Altered 00ff00ff,             serra_angel_altered_00ff00ff",
     })
-    void variantFileStemsMatchThePythonTable(String variantName, String stem) {
-        assertEquals("variant-scripts/" + stem + ".txt",
-                CardFilenames.variantScriptFile(variantName).key());
+    void alteredCardFileStemsMatchThePythonTable(String alteredCardName, String stem) {
+        assertEquals("altered-card-scripts/" + stem + ".txt",
+                CardFilenames.alteredCardScriptFile(alteredCardName).key());
     }
 
     @Test
-    void aVariantPathIsFlatToo() {
-        assertEquals("variant-scripts/serra_angel.txt",
-                CardFilenames.scriptFile(SourceTree.VARIANT_SCRIPTS, "Serra Angel").key());
+    void anAlteredCardPathIsFlatToo() {
+        assertEquals("altered-card-scripts/serra_angel.txt",
+                CardFilenames.scriptFile(SourceTree.ALTERED_CARD_SCRIPTS, "Serra Angel").key());
     }
 
     @Test
@@ -166,7 +166,7 @@ class CardFilenamesTest {
     @Test
     void aFlatTreeAnswersNothing() {
         assertEquals(Optional.empty(), SourceTree.TOKENSCRIPTS.directoryOf("+2_mace"));
-        assertEquals(Optional.empty(), SourceTree.VARIANT_SCRIPTS.directoryOf("+2_mace"));
+        assertEquals(Optional.empty(), SourceTree.ALTERED_CARD_SCRIPTS.directoryOf("+2_mace"));
     }
 
     /**

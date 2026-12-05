@@ -62,7 +62,8 @@ class _Record:
 
 def _manifest(halves: dict) -> CorpusManifest:
     return CorpusManifest(
-        seed=42, surface="script", vocab_path="models/effects/vocab-script.txt", variant_scripts="",
+        seed=42, surface="script", vocab_path="models/effects/vocab-script.txt",
+        altered_card_scripts="",
         holdout_permille=20, holdout_max_carriers=8, text_cap=200,
         card_disjoint_text_cap=50, training_records=0, class_mix={"rewrite": 1.0},
         delivered_mix={"rewrite": 1.0}, held_out_cards=(), held_out_texts=(),

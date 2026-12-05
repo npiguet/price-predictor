@@ -13,7 +13,7 @@ from price_predictor.infrastructure.worker_log_mark import LogMark, past_forge_s
 from price_predictor.infrastructure.worker_stops import STARTUP_LINE
 
 MIB = 1024 * 1024
-NOISE = "The custom card x_variant was not assigned to any set and will be skipped\n"
+NOISE = "The custom card x_altered_card was not assigned to any set and will be skipped\n"
 
 
 def _append(path: Path, text: str) -> None:

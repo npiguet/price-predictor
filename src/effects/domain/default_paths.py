@@ -22,7 +22,7 @@ DEFAULT_CARDS_FOLDERS = (
 DEFAULT_CARDS_FOLDER_PATHS: tuple[Path, ...] = tuple(
     Path(folder) for folder in DEFAULT_CARDS_FOLDERS
 )
-#: Forge's source card scripts: a variant is a script Forge must load.
+#: Forge's source card scripts: an altered card is a script Forge must load.
 DEFAULT_FORGE_CARDS_PATH = "../forge/forge-gui/res/cardsfolder/"
 #: MTGJSON's card dump, read for Forge's printed card names.
 DEFAULT_PRINTINGS_PATH = "resources/AllPrintings.json"

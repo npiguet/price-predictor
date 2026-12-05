@@ -181,7 +181,7 @@ def add_cap_flags(parser: argparse.ArgumentParser) -> None:
 
 
 def add_directed_fork_flags(parser: argparse.ArgumentParser) -> None:
-    """The directed-fork flags of ``match-outcomes`` and ``collect-variants``
+    """The directed-fork flags of ``match-outcomes`` and ``collect-altered-cards``
     (FR-012). ``collect-coverage`` takes ``--directed-fork-rules`` as a label
     only and none of these."""
     parser.add_argument(

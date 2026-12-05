@@ -75,10 +75,6 @@ class TestFlagSignatures:
     def test_an_unforked_combat_record_is_not_a_probe(self, make_record):
         assert not make_record(kind=RecordKind.COMBAT).is_probe
 
-    def test_variant_of_requires_the_synthetic_flag(self, make_record):
-        with pytest.raises(ValueError, match="variant_of"):
-            make_record(variant_of="Serra Angel")
-
 
 class TestLinkId:
     """``link_id`` joins the two halves of a resolution pair, where there is one."""
@@ -311,7 +307,7 @@ def _record(kind, payload, **overrides) -> EffectRecord:
 
 
 #: Forge's own enum, in the sibling checkout the converter and the collector
-#: both already assume (``collect_variants`` defaults to ``../forge``).
+#: both already assume (``collect_altered_cards`` defaults to ``../forge``).
 _REPLACEMENT_RESULT_JAVA = FORGE_GAME / "replacement" / "ReplacementResult.java"
 
 

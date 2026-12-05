@@ -18,7 +18,7 @@ public final class ScriptFiles {
      * {@code Name:} line.
      *
      * <p>The {@code Name:} test is what keeps a stray text file out of Forge's
-     * custom-cards directory, which the variant tree is staged into: Forge
+     * custom-cards directory, which the altered-card tree is staged into: Forge
      * reads every {@code .txt} there as a card, a file naming no card builds
      * rules with no face, and {@code StaticData} throws on it while building
      * the card database, so every Forge startup on the machine dies (FR-058b).

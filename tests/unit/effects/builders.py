@@ -68,7 +68,7 @@ GEN3_SIDECAR_FOLDERS = (
 #: three together, and with them every count a test pins on the fixture.
 GEN3_FIXTURE_RECORDS = 396
 GEN3_FIXTURE_GAMES = 73
-GEN3_FIXTURE_SHA256 = "974db2019d440b5a27fb9aeb685b34b9d4be59c792586312008e76c5aeefc6d3"
+GEN3_FIXTURE_SHA256 = "ee9916e617d6f02a73732074d2abf9927644d4c84b42e5887492f9d25e3367e3"
 
 
 def gen3_fixture_records() -> list[dict]:

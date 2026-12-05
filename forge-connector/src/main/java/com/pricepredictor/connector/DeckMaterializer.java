@@ -50,7 +50,7 @@ final class DeckMaterializer {
      *
      * <p>The one name lookup every caller shares, so "a name Forge knows"
      * means the same thing to the deck a worker plays, the basic-land rule
-     * and the list of variants a round may build from.
+     * and the list of altered cards a round may build from.
      */
     static Optional<PaperCard> lookUp(String name) {
         return Optional.ofNullable(FModel.getMagicDb().getCommonCards().getCard(name));

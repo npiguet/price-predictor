@@ -284,7 +284,7 @@ def test_rule_counts_reads_the_java_written_shards(recycled_run) -> None:
     run_dir = recycled_run["run_dir"]
     output = recycled_run["root"] / "rule-counts.json"
     result = _cli("-m", "effects", "rule-counts", "--records-dir", str(run_dir),
-                  "--output", str(output), "--variant-scripts", "", "--workers", "2")
+                  "--output", str(output), "--altered-card-scripts", "", "--workers", "2")
     assert result.returncode == 0, (result.stdout + result.stderr)[-4000:]
     counts = json.loads(output.read_text(encoding="utf-8"))
     assert counts["generation"] == "gen-3"
@@ -296,7 +296,7 @@ def test_validate_corpus_reports_on_the_java_written_shards(recycled_run) -> Non
     """A report: its verdict on a few games is printed, not asserted; what is
     asserted is that it read every line and found every game ended."""
     result = _cli("-m", "effects", "validate-corpus", "--effect-records",
-                  str(recycled_run["run_dir"]), "--variant-scripts", "")
+                  str(recycled_run["run_dir"]), "--altered-card-scripts", "")
     printed = result.stdout + result.stderr
     print(printed)
     assert result.returncode in (0, 1), printed[-4000:]

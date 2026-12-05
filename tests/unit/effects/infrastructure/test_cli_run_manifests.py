@@ -119,23 +119,24 @@ def test_shard_discovery_never_takes_the_manifest_for_a_shard(tmp_path: Path):
 
 
 class TestTheCollectorsListWhatTheyRead:
-    """``collect-variants`` listed neither the variant tree it reads
+    """``collect-altered-cards`` listed neither the altered-card tree it reads
     and extends nor the rules catalogue its steered round reads; and
     ``collect-coverage --count-from`` reads earlier runs."""
 
-    def test_collect_variants_lists_its_variant_tree(self):
+    def test_collect_altered_cards_lists_its_altered_card_tree(self):
         args = parse_cli([
-            "collect-variants", "--variant-scripts", "output/effects/gen3/inputs/variants",
+            "collect-altered-cards",
+            "--altered-card-scripts", "output/effects/gen3/inputs/altered-cards",
         ])
-        inputs = cli.RUN_MANIFESTS["collect-variants"].input_paths(args)
-        assert Path("output/effects/gen3/inputs/variants") in inputs
+        inputs = cli.RUN_MANIFESTS["collect-altered-cards"].input_paths(args)
+        assert Path("output/effects/gen3/inputs/altered-cards") in inputs
         assert Path("rules") not in inputs, "the untargeted round reads no catalogue"
 
     def test_the_steered_round_lists_the_rules_catalogue(self):
         args = parse_cli([
-            "collect-variants", "--round", "steered", "--rule-counts", "counts.json",
+            "collect-altered-cards", "--round", "steered", "--rule-counts", "counts.json",
         ])
-        inputs = cli.RUN_MANIFESTS["collect-variants"].input_paths(args)
+        inputs = cli.RUN_MANIFESTS["collect-altered-cards"].input_paths(args)
         assert Path("rules") in inputs
         assert Path("counts.json") in inputs
 

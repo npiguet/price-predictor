@@ -8,7 +8,7 @@ import java.nio.file.Path;
  * {@code cards-played.txt}, beside it, one row per game.
  *
  * <p>One value for the pair because one gate governs both: a records-only
- * worker (coverage and variant rounds) has no sealed corpus at all, and a
+ * worker (coverage and altered-card rounds) has no sealed corpus at all, and a
  * worker that has one writes every match to both files, since
  * {@code cards-played.txt} rows are joined to their parent match by position.
  */

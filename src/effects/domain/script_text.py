@@ -59,7 +59,7 @@ _API_KEYS: tuple[str, ...] = ("SP", "AB", "DB")
 #: script grammar on either surface (``AbilityTokenizer``).
 SCRIPT_READING = "[SCRIPT]"
 
-#: Free text restating the card's printed wording, which a variant's
+#: Free text restating the card's printed wording, which an altered card's
 #: perturbation leaves stating the original: every ``...Desc$`` and
 #: ``...Description$`` (``ValidTgtsDesc$``, ``SpellDescription$``) and every
 #: ``...Title$``, ``...Prompt$``, ``...Message$`` and ``...Question$`` (``TgtPrompt$``,
@@ -119,7 +119,7 @@ def api_of(found: dict[str, str]) -> str | None:
 
 
 def script_reading(script: str) -> str:
-    """What a line with no prose (a variant's) is encoded from: its script
+    """What a line with no prose (an altered card's) is encoded from: its script
     with every free-text parameter dropped from each segment, opened by
     :data:`SCRIPT_READING`. The one spelling of it, for the encoder and for
     ``build-vocab``'s staging alike."""

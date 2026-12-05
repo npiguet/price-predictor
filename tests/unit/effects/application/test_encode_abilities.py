@@ -254,7 +254,7 @@ class TestOneEncodeForTheTree:
 
     @staticmethod
     def _card(name: str, texts: list[str]) -> ProvenanceSidecar:
-        script_file = f"variant-scripts/{name}.txt"
+        script_file = f"altered-card-scripts/{name}.txt"
         return ProvenanceSidecar(
             card=name, script_file=script_file,
             lines=tuple(
@@ -487,19 +487,19 @@ class TestAGen3Checkpoint:
         assert encoder.config.e_dim == model.config.e_dim == 256
 
 
-class TestProseOfAVariant:
-    def test_a_variants_source_script_is_not_read_as_prose(self, tmp_path):
-        """The trainer encodes a variant from its script; the cache must too."""
+class TestProseOfAnAlteredCard:
+    def test_an_altered_cards_source_script_is_not_read_as_prose(self, tmp_path):
+        """The trainer encodes an altered card from its script; the cache must too."""
         from effects.infrastructure.sidecar_io import rendered_prose
 
-        source = tmp_path / "variant_bolt.txt"
+        source = tmp_path / "altered_bolt.txt"
         source.write_text(
-            "Name:Variant Bolt\nA:SP$ DealDamage | NumDmg$ 4\n", encoding="utf-8",
+            "Name:Altered Bolt\nA:SP$ DealDamage | NumDmg$ 4\n", encoding="utf-8",
         )
-        variant = _sidecar("variant-scripts/variant_bolt.txt")
-        card = _sidecar("cardsfolder/v/variant_bolt.txt")
-        sidecar_path = tmp_path / "variant_bolt.provenance.json"
-        assert rendered_prose(sidecar_path, variant) == []
+        altered_card = _sidecar("altered-card-scripts/altered_bolt.txt")
+        card = _sidecar("cardsfolder/v/altered_bolt.txt")
+        sidecar_path = tmp_path / "altered_bolt.provenance.json"
+        assert rendered_prose(sidecar_path, altered_card) == []
         assert rendered_prose(sidecar_path, card) == (
             source.read_text(encoding="utf-8").splitlines()
         )

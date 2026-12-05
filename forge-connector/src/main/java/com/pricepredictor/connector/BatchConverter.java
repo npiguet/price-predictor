@@ -46,7 +46,7 @@ public class BatchConverter {
     /**
      * Convert a source tree, optionally writing only the sidecars.
      *
-     * <p>Stage four's variant tree is the sidecar-only case. A variant has no
+     * <p>Stage four's altered-card tree is the sidecar-only case. An altered card has no
      * oracle text — nobody printed the card — so converting it to prose would
      * put text in the corpus no card has (023 FR-056). The sidecar is still needed,
      * and must come from this parser rather than a reimplementation: a

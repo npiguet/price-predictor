@@ -7,7 +7,7 @@ that previously lived (duplicated) in ``match_outcomes_loader`` and
 single locator handles both.
 
 There are three converted source trees and they do not share a layout:
-``cardsfolder`` is letter-keyed, while ``tokenscripts`` and ``variant-scripts``
+``cardsfolder`` is letter-keyed, while ``tokenscripts`` and ``altered-card-scripts``
 are flat. One filename therefore names different files in different trees —
 Ajani's Pridemate is ``cardsfolder/a/ajanis_pridemate.txt`` on one side and
 ``tokenscripts/ajanis_pridemate.txt`` on the other — so a locator is bound to a
@@ -46,7 +46,7 @@ _FLAT = "flat"
 SOURCE_TREE_LAYOUTS: dict[str, str] = {
     "cardsfolder": _LETTER_KEYED,
     "tokenscripts": _FLAT,
-    "variant-scripts": _FLAT,
+    "altered-card-scripts": _FLAT,
 }
 
 
@@ -248,9 +248,9 @@ class ConvertedCardLocator:
         # under cardsfolder/rebalanced/ as "a-akki_ronin.txt" — the literal
         # "a-" prefix is kept (the general sanitizer would turn it into
         # "a_"), and the directory is "rebalanced" rather than first-letter.
-        # A variant tree is the exception: a variant is filed under its
-        # sanitized name alone (``a_acererak_...``), as ``write_variant``
-        # writes it and ``CardFilenames.variantScriptFile`` keys it.
+        # An altered-card tree is the exception: an altered card is filed under its
+        # sanitized name alone (``a_acererak_...``), as ``write_altered_card``
+        # writes it and ``CardFilenames.alteredCardScriptFile`` keys it.
         if self._is_rebalanced(card_name):
             stem = sanitize_card_name(card_name[2:], FILENAME_CORRECTIONS)
             filename, first_letter = f"a-{stem}", self._REBALANCED_DIR
@@ -265,7 +265,7 @@ class ConvertedCardLocator:
     def _is_rebalanced(self, card_name: str) -> bool:
         return (
             card_name[:2].upper() == "A-" and len(card_name) > 2
-            and self._tree != "variant-scripts"
+            and self._tree != "altered-card-scripts"
         )
 
     @staticmethod

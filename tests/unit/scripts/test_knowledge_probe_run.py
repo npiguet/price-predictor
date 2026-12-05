@@ -25,7 +25,7 @@ def _corpus_manifest(**overrides):
 
     fields = dict(
         seed=1, surface="script", vocab_path="models/effects/vocab-script.txt",
-        variant_scripts="", holdout_permille=20, holdout_max_carriers=8,
+        altered_card_scripts="", holdout_permille=20, holdout_max_carriers=8,
         text_cap=0, card_disjoint_text_cap=0, training_records=1, class_mix={},
         delivered_mix={}, held_out_cards=(), held_out_texts=(),
         card_disjoint_games=("cg",), game_disjoint_games=("gg",), rarity={},
@@ -36,15 +36,15 @@ def _corpus_manifest(**overrides):
 
 
 class TestProbeContext:
-    """Every probe reads the corpus, sidecar trees and variant tree its checkpoint
+    """Every probe reads the corpus, sidecar trees and altered-card tree its checkpoint
     trained against, never a corpus or probe set named in the script."""
 
     def _context(self, tmp_path, monkeypatch, *, recorded_digest=None):
         from effects.domain.split_provenance import SplitProvenance
         from effects.infrastructure.corpus_store import CorpusStore
 
-        variants = tmp_path / "variant-scripts"
-        manifest = _corpus_manifest(variant_scripts=str(variants))
+        altered_cards = tmp_path / "altered-card-scripts"
+        manifest = _corpus_manifest(altered_card_scripts=str(altered_cards))
         corpus = tmp_path / "corpus"
         CorpusStore(corpus).save(manifest)
         checkpoint = SimpleNamespace(
@@ -56,21 +56,21 @@ class TestProbeContext:
             epoch=3,
         )
         monkeypatch.setattr(common, "load_checkpoint", lambda path: checkpoint)
-        return common.probe_context(tmp_path / "latest.pt"), manifest, corpus, variants
+        return common.probe_context(tmp_path / "latest.pt"), manifest, corpus, altered_cards
 
     def test_the_corpus_is_the_one_the_checkpoint_recorded(self, tmp_path, monkeypatch):
         context, manifest, corpus, _ = self._context(tmp_path, monkeypatch)
         assert context.corpus == corpus
         assert context.corpus_digest == manifest.digest()
 
-    def test_the_sidecars_read_the_variant_tree_the_corpus_recorded(
+    def test_the_sidecars_read_the_altered_card_tree_the_corpus_recorded(
         self, tmp_path, monkeypatch,
     ):
-        """Without it a variant card's ability keys resolve to no text."""
-        context, _, _, variants = self._context(tmp_path, monkeypatch)
-        assert context.variant_scripts == variants
-        assert context.sidecars().path_for("variant-scripts/shock_variant.txt").parent == (
-            variants
+        """Without it an altered card's ability keys resolve to no text."""
+        context, _, _, altered_cards = self._context(tmp_path, monkeypatch)
+        assert context.altered_card_scripts == altered_cards
+        assert context.sidecars().path_for("altered-card-scripts/shock_altered.txt").parent == (
+            altered_cards
         )
         assert context.cards_folders == (tmp_path / "cardsfolder", tmp_path / "tokenscripts")
 

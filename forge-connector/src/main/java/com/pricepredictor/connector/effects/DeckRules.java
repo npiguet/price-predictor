@@ -9,7 +9,7 @@ import java.util.stream.Stream;
  * The rules a game's two decks are aimed at (FR-058d), each null for a deck
  * aimed at none.
  *
- * <p>A steered variant round writes each deck's rule in a fourth column of
+ * <p>A steered altered-card round writes each deck's rule in a fourth column of
  * the decks file. A game is steered when either of its decks carries one; no
  * cap property says so, because the worker plays steered and unsteered decks
  * alike and only the deck it drew knows.

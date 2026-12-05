@@ -39,9 +39,9 @@ class TestEpochShards:
         """The regression: a contiguous walk never left the opening family.
 
         A curated corpus is written in path order, so its depleted shards come
-        first and its synthetic variants last — 69 shards of 3,194, starting at
+        first and its synthetic altered cards last — 69 shards of 3,194, starting at
         index 3,125. Read eighteen contiguous shards an epoch and a forty-epoch
-        run walks to index 720, training a model that never saw a variant on a
+        run walks to index 720, training a model that never saw an altered card on a
         corpus built to supply them. An epoch's draw has to span the list.
         """
         shards = [Path(f"s{i}") for i in range(3194)]

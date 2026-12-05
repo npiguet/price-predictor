@@ -433,7 +433,7 @@ class TestTheBatchersTheLoopBuilds:
         from effects.domain.checkpoint_layout import LAYOUT_VOCABULARIES
 
         before = [
-            "settings_shape", "variant_scripts", "seed", "variant", "e_dim",
+            "settings_shape", "altered_card_scripts", "seed", "variant", "e_dim",
             "relation_values", "rule_mask", "deviance_floor", "ema_epochs",
             "stratum_weight", "e_noise", "value_weight", "encoder_layers",
             "encoder_d_model", "keyword_expand_p", "context_dropout",

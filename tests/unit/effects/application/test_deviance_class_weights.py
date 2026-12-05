@@ -83,7 +83,7 @@ def _by_game(records, losses) -> dict[str, float]:
 
 def _scoring_manifest(vocab) -> CorpusManifest:
     return CorpusManifest(
-        seed=1, surface="script", vocab_path=str(vocab), variant_scripts="",
+        seed=1, surface="script", vocab_path=str(vocab), altered_card_scripts="",
         holdout_permille=20, holdout_max_carriers=8, text_cap=0,
         card_disjoint_text_cap=0, training_records=1, class_mix={}, delivered_mix={},
         held_out_cards=(), held_out_texts=(), card_disjoint_games=(),
@@ -133,7 +133,7 @@ def _freeze_manifest(records) -> CorpusManifest:
     halves = {GD: {"selection": tuple(games[0::2]), "reporting": tuple(games[1::2])}}
     return CorpusManifest(
         seed=42, surface="script", vocab_path="models/effects/vocab-script.txt",
-        variant_scripts="", holdout_permille=20, holdout_max_carriers=8, text_cap=200,
+        altered_card_scripts="", holdout_permille=20, holdout_max_carriers=8, text_cap=200,
         card_disjoint_text_cap=50, training_records=0, class_mix={"rewrite": 1.0},
         delivered_mix={"rewrite": 1.0}, held_out_cards=(), held_out_texts=(),
         card_disjoint_games=(), game_disjoint_games=tuple(games), rarity={},

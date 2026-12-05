@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 
 from effects.application.build_corpus_config import BuildCorpusConfig
+from effects.application.collect_altered_cards import CollectAlteredCardsConfig
 from effects.application.collect_coverage import CollectCoverageConfig
-from effects.application.collect_variants import CollectVariantsConfig
 from effects.application.corpus_validation.findings import Thresholds
 from effects.application.train_effect_model import TrainEffectModelConfig
 from effects.infrastructure import cli
@@ -51,7 +51,7 @@ class TestConfigFromArgs:
 
 
 class TestBuildCorpusKeepsTheTypedStrings:
-    """The manifest records ``--vocab-path`` and ``--variant-scripts`` as
+    """The manifest records ``--vocab-path`` and ``--altered-card-scripts`` as
     typed, so they stay strings: a ``Path`` would write Windows separators into
     a manifest whose digest a checkpoint is pinned to."""
 
@@ -66,12 +66,12 @@ class TestBuildCorpusKeepsTheTypedStrings:
 
         monkeypatch.setattr("effects.application.build_corpus.build", capture)
         args = parse_cli([
-            "build-corpus", "--variant-scripts", "output/effects/variant-scripts/",
+            "build-corpus", "--altered-card-scripts", "output/effects/altered-card-scripts/",
         ])
         assert run_build_corpus(args) == 0
         config = seen["config"]
         assert config.vocab_path == "vocab.txt"
-        assert config.variant_scripts == "output/effects/variant-scripts/"
+        assert config.altered_card_scripts == "output/effects/altered-card-scripts/"
         assert config.records_dir == Path("records")
 
 
@@ -139,13 +139,13 @@ class TestTheParsedDefaultsAreTheConfigsOwn:
 
     @pytest.mark.parametrize(("command", "config"), [
         ("collect-coverage", CollectCoverageConfig),
-        ("collect-variants", CollectVariantsConfig),
+        ("collect-altered-cards", CollectAlteredCardsConfig),
     ])
     def test_the_collectors(self, command, config):
         args = parse_cli([command])
         paths = {"effect_records": Path("records")}
-        if command == "collect-variants":
-            paths["variant_scripts"] = Path("variants")
+        if command == "collect-altered-cards":
+            paths["altered_card_scripts"] = Path("altered-cards")
         assert collector_config(config, args) == config(**paths)
 
 

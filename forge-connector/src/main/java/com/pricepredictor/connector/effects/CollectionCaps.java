@@ -21,7 +21,7 @@ import java.util.Optional;
  * @param plainCandidateRate the share of plain-bucket candidates written,
  *                both stages together ({@link DecisionSample#PLAIN})
  * @param aimedAt the rules a {@code collect-coverage} or {@code
- *                collect-variants} run aims at (FR-009a), stamped on every
+ *                collect-altered-cards} run aims at (FR-009a), stamped on every
  *                record it writes as {@code aimed_at}, possibly empty; absent
  *                on a {@code match-outcomes} run, whose records carry none
  * @param countDroppedEvents whether each game's events that reached no record
@@ -156,7 +156,7 @@ public record CollectionCaps(
                 NumericProperties.doubleProperty(
                         new DoubleSetting(RANDOM_PLAYER_PROBABILITY,
                                 defaults.randomPlayerProbability()), policy),
-                // Present, even blank, on every coverage and variant run and
+                // Present, even blank, on every coverage and altered-card run and
                 // on no other: its presence is what marks the run's records
                 // aimed (FR-009a), its value the rules they were aimed at.
                 WorkerProperties.presentListProperty(AIMED_AT),

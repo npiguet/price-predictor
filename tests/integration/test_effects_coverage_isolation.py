@@ -163,7 +163,7 @@ def _collect_until_seen(
 # it (``MatchGeneratorRoutingTest``, ``MatchGeneratorTest``). This test's
 # second deck still differs by one basic land, so the fix's own mirror path
 # is never what makes this particular test pass -- it exercises the
-# ordinary non-mirror branch, the same one every real coverage/variant
+# ordinary non-mirror branch, the same one every real coverage/altered-card
 # round mostly uses.
 #
 # ``Llanowar Elves`` because it is in the converted tree, castable by the

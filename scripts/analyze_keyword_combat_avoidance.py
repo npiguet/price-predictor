@@ -31,7 +31,7 @@ Usage
 -----
     python scripts/analyze_keyword_combat_avoidance.py \\
         --cards-folder <cardsfolder> --tokenscripts <tokenscripts> \\
-        --variant-scripts <variant-scripts> \\
+        --altered-card-scripts <altered-card-scripts> \\
         <records>/validation/game-disjoint <records>/validation/card-disjoint
 
 Point it only at directories whose games are whole (the validation strata or
@@ -346,13 +346,13 @@ def main() -> None:
                         help="the converted cardsfolder tree the records name")
     parser.add_argument("--tokenscripts", type=Path, required=True,
                         help="the converted tokenscripts tree the records name")
-    parser.add_argument("--variant-scripts", type=Path, required=True,
-                        help="the variant-script tree the records name")
+    parser.add_argument("--altered-card-scripts", type=Path, required=True,
+                        help="the altered-card tree the records name")
     args = parser.parse_args()
     tally = run(args.directories, {
         "cardsfolder": args.cards_folder,
         "tokenscripts": args.tokenscripts,
-        "variant-scripts": args.variant_scripts,
+        "altered-card-scripts": args.altered_card_scripts,
     })
     for key, n in tally.phases.most_common(12):
         print("record phase", key, n)

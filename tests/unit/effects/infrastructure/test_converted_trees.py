@@ -46,14 +46,14 @@ def _convert(root: Path, script_file: str, name: str, text: str) -> None:
 def test_each_folder_is_keyed_by_the_tree_its_name_names(tmp_path) -> None:
     source = SourceTrees.of(
         (tmp_path / "tokenscripts", tmp_path / "old-cardsfolder"),
-        variant_scripts=tmp_path / "variants",
+        altered_card_scripts=tmp_path / "altered-cards",
     )
     trees = source.converted()
 
     assert trees.roots == {
         SourceTree.TOKENSCRIPTS: tmp_path / "tokenscripts",
         SourceTree.CARDSFOLDER: tmp_path / "old-cardsfolder",
-        SourceTree.VARIANT_SCRIPTS: tmp_path / "variants",
+        SourceTree.ALTERED_CARD_SCRIPTS: tmp_path / "altered-cards",
     }
     assert trees.cards_folder == tmp_path / "old-cardsfolder"
     assert source.sidecar_roots() == trees.roots
@@ -93,14 +93,14 @@ def test_a_token_printing_a_text_is_a_carrier_of_it(tmp_path) -> None:
     assert with_tokens.holdout(_ONE_CARRIER).names == set()
 
 
-def test_the_variant_tree_is_the_last_folder_and_absent_when_unnamed(tmp_path) -> None:
+def test_the_altered_card_tree_is_the_last_folder_and_absent_when_unnamed(tmp_path) -> None:
     cards = (tmp_path / "cardsfolder", tmp_path / "tokenscripts")
     assert SourceTrees.of(cards).folders() == list(cards)
-    assert SourceTrees.of(cards, tmp_path / "variants").folders() == [
-        *cards, tmp_path / "variants",
+    assert SourceTrees.of(cards, tmp_path / "altered-cards").folders() == [
+        *cards, tmp_path / "altered-cards",
     ]
     # An empty flag value is unset, as omitting it is.
-    assert SourceTrees.of(cards, "").variant_scripts is None
+    assert SourceTrees.of(cards, "").altered_card_scripts is None
 
 
 def test_a_converted_reading_can_share_a_cache_already_built(tmp_path) -> None:

@@ -63,7 +63,7 @@ def frozen_corpus(tmp_path_factory, records, sidecars, keywords_of):
     games = sorted({r.game_id for r in records})
     halves_of = {GD: {"selection": tuple(games[0::2]), "reporting": tuple(games[1::2])}}
     manifest = CorpusManifest(
-        seed=42, surface="script", vocab_path="vocab-script.txt", variant_scripts="",
+        seed=42, surface="script", vocab_path="vocab-script.txt", altered_card_scripts="",
         holdout_permille=20, holdout_max_carriers=8, text_cap=200,
         card_disjoint_text_cap=50, training_records=0, class_mix={"rewrite": 1.0},
         delivered_mix={"rewrite": 1.0}, held_out_cards=(), held_out_texts=(),
@@ -101,7 +101,7 @@ def _context(frozen_corpus, sidecars, probe_model):
         manifest=SimpleNamespace(
             surface="script", rule_map=heads,
             effective_rule_outputs={rule: tuple(e.outputs) for rule, e in heads.items()}),
-        cards_folders=tuple(GEN3_SIDECAR_FOLDERS), variant_scripts=None,
+        cards_folders=tuple(GEN3_SIDECAR_FOLDERS), altered_card_scripts=None,
         checkpoint=SimpleNamespace(
             provenance=SimpleNamespace(held_out_cards=()), training_settings={"seed": 1},
             model_config=probe_model.model.config),

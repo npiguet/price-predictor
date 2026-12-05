@@ -170,7 +170,7 @@ class TrainEffectModelConfig:
     cards_folders: tuple[Path, ...] = setting(
         MAY_CHANGE, NEVER, default=default_paths.DEFAULT_CARDS_FOLDER_PATHS,
     )
-    variant_scripts: Path | None = setting(MAY_CHANGE, ALWAYS, default=None)
+    altered_card_scripts: Path | None = setting(MAY_CHANGE, ALWAYS, default=None)
     vocab_path: Path = setting(MAY_CHANGE, NEVER, kw_only=True, help=(
         "The vocabulary the encoder tokenizes with; the checkpoint records it"
     ))
@@ -359,8 +359,8 @@ class TrainEffectModelConfig:
 
     @property
     def source_trees(self) -> SourceTrees:
-        """``--cards-folder`` and ``--variant-scripts`` as one value."""
-        return SourceTrees.of(self.cards_folders, self.variant_scripts)
+        """``--cards-folder`` and ``--altered-card-scripts`` as one value."""
+        return SourceTrees.of(self.cards_folders, self.altered_card_scripts)
 
     @property
     def tokenizer_files(self) -> TokenizerFiles:
@@ -561,25 +561,25 @@ def check_manifest_holdout(manifest, config: TrainEffectModelConfig) -> None:
         )
 
 
-def with_variant_scripts(
+def with_altered_card_scripts(
     config: TrainEffectModelConfig, manifest: CorpusManifest,
 ) -> TrainEffectModelConfig:
-    """``config`` reading the variant-script tree ``--variant-scripts`` names,
+    """``config`` reading the altered-card tree ``--altered-card-scripts`` names,
     else the one the corpus was built against, as evaluation does; logged,
-    because a run reading none trains every variant ability as no text."""
-    tree = manifest.variant_scripts_or(config.variant_scripts)
+    because a run reading none trains every altered-card ability as no text."""
+    tree = manifest.altered_card_scripts_or(config.altered_card_scripts)
     if tree is None:
         logger.info(
-            "No variant-script tree: neither --variant-scripts nor the corpus "
+            "No altered-card tree: neither --altered-card-scripts nor the corpus "
             "manifest names one."
         )
     else:
         source = (
-            "--variant-scripts" if config.variant_scripts is not None
+            "--altered-card-scripts" if config.altered_card_scripts is not None
             else "the corpus manifest's"
         )
-        logger.info("Variant scripts: %s (%s).", tree, source)
-    return replace(config, variant_scripts=tree)
+        logger.info("Altered-card scripts: %s (%s).", tree, source)
+    return replace(config, altered_card_scripts=tree)
 
 
 def _corpus_inputs(store: CorpusStore, manifest: CorpusManifest):
@@ -619,7 +619,7 @@ def run(config: TrainEffectModelConfig) -> int:
         )
     store = CorpusStore(Path(config.corpus))
     manifest = store.load()
-    config = with_variant_scripts(config, manifest)
+    config = with_altered_card_scripts(config, manifest)
     # Reconverted since the build, the trees join the keys to other lines (11.3).
     config.source_trees.require_sidecar_digest(manifest.sidecar_digest, corpus=config.corpus)
     require_matching_surface(

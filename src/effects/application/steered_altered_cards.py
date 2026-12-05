@@ -1,22 +1,22 @@
-"""``collect-variants --round steered``: variants aimed at the rules the corpus
+"""``collect-altered-cards --round steered``: altered cards aimed at the rules the corpus
 is short of (root spec § 8.15, FR-058c, FR-058d).
 
 The round reads ``--rule-counts``, the gen-3 counts of the corpus being
 collected, and finds the short pairs: a rule the rules-to-fields map marks
 ``trained`` with a declared detector, and a polarity with fewer than
 ``--steer-floor`` records over every source. Each pair takes
-``--steer-variants`` × its shortfall ÷ the summed shortfall variants, at least
+``--steer-altered-cards`` × its shortfall ÷ the summed shortfall altered cards, at least
 one, made on its carriers: the cards the rule's scenarios name and the cards
 ``rule-counts`` lists as its carriers, none held out or multi-faced. A carrier
 takes the ``script_edit`` of every scenario variant of the pair's rule and
 polarity that names it, then near misses: one numeric shift or selector swap on
 a line the rule's tags act through. A (carrier, edit) pair, the script it makes,
-yields one variant in the whole round.
+yields one altered card in the whole round.
 
-A steered deck holds one rule's variants, its rule in the deck file's rule
+A steered deck holds one rule's altered cards, its rule in the deck file's rule
 column; the worker stamps each game's records ``aimed_at`` with its two decks'
 rules. The round iterates: generate for the short pairs not retired, play
-until each variant has ``--variant-games`` games or retires, count this run's
+until each altered card has ``--altered-card-games`` games or retires, count this run's
 shards again, and retire every rule whose short polarities gained fewer than
 ``--steer-min-gain`` records, until no short pair is left or after
 ``--steer-iterations`` iterations.
@@ -34,50 +34,50 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from effects.application.collect_variants import (
-    CollectVariantsConfig,
-    GeneratedVariant,
-    VariantGameCounter,
-    VariantRounds,
+from effects.application.collect_altered_cards import (
+    AlteredCardGameCounter,
+    AlteredCardRounds,
+    CollectAlteredCardsConfig,
+    GeneratedAlteredCard,
     finish,
-    play_variant_rounds,
-    prepare_variants,
+    play_altered_card_rounds,
+    prepare_altered_cards,
     swap_protection_quality,
-    write_variant,
+    write_altered_card,
 )
 from effects.application.collector_common import collector_supervisor, record_damaged_shards
 from effects.application.shard_ledger import ShardLedger, ShardPass
-from effects.domain.card_names import fold_card_name
-from effects.domain.provenance import ProvenanceKey, SourceTree, split_script_file
-from effects.domain.rule_catalogue import RuleMapEntry, ScenarioCatalogue, ScriptEdit
-from effects.domain.script_variants import (
-    is_multi_face,
-    perturb,
-    script_card_name,
-    variant_digest,
-    variant_name,
-)
-from effects.domain.tally_merge import merge_into
-from effects.domain.variant_rounds import (
+from effects.domain.altered_card_rounds import (
+    AlteredCardGames,
     ShortPair,
     SteerScope,
-    VariantGames,
     acting_lines,
+    altered_card_shares,
     counted_carriers,
     detected_rules,
     gained,
     rules_to_retire,
     short_pairs,
-    variant_shares,
 )
-from effects.infrastructure.variant_staging import unstage_variants
+from effects.domain.altered_card_scripts import (
+    altered_card_digest,
+    altered_card_name,
+    is_multi_face,
+    perturb,
+    script_card_name,
+)
+from effects.domain.card_names import fold_card_name
+from effects.domain.provenance import ProvenanceKey, SourceTree, split_script_file
+from effects.domain.rule_catalogue import RuleMapEntry, ScenarioCatalogue, ScriptEdit
+from effects.domain.tally_merge import merge_into
+from effects.infrastructure.altered_card_staging import unstage_altered_cards
 
 if TYPE_CHECKING:
     from effects.infrastructure.collector_connector import CollectorSupervisor
 
 logger = logging.getLogger(__name__)
 
-#: Near-miss draws per variant a pair still wants before it gives up: a
+#: Near-miss draws per altered card a pair still wants before it gives up: a
 #: line's perturbations repeat, and a draw naming a used script is wasted.
 NEAR_MISS_DRAWS = 4
 
@@ -87,7 +87,7 @@ ScriptTextOf = Callable[[ProvenanceKey], "str | None"]
 
 @dataclass
 class Carrier:
-    """A card a steered variant is made from: its Forge source script and the
+    """A card a steered altered card is made from: its Forge source script and the
     lines the rule's tags act through on it (from the counts)."""
 
     card: str
@@ -238,8 +238,8 @@ class SteeredGeneration:
     script_text_of: ScriptTextOf
     output_path: Path
     rng: random.Random
-    #: Every variant name an earlier pair or iteration made: a (carrier, edit)
-    #: yields at most one variant in the whole round.
+    #: Every altered-card name an earlier pair or iteration made: a (carrier, edit)
+    #: yields at most one altered card in the whole round.
     used: set[str] = field(default_factory=set)
 
     @property
@@ -250,28 +250,28 @@ class SteeredGeneration:
         """The carriers of one rule (FR-058c)."""
         return rule_carriers(rule, counts, self.sources)
 
-    def variants(self, pairs: list[ShortPair], counts: Mapping, total: int,
-                 ) -> list[GeneratedVariant]:
-        """Each pair's share of ``total`` variants (FR-058c)."""
-        shares = variant_shares(pairs, total)
-        made: list[GeneratedVariant] = []
+    def altered_cards(self, pairs: list[ShortPair], counts: Mapping, total: int,
+                      ) -> list[GeneratedAlteredCard]:
+        """Each pair's share of ``total`` altered cards (FR-058c)."""
+        shares = altered_card_shares(pairs, total)
+        made: list[GeneratedAlteredCard] = []
         for pair in pairs:
             carriers = self.carriers(pair.rule, counts)
-            made += self.pair_variants(pair, carriers, shares[(pair.rule, pair.polarity)])
+            made += self.pair_altered_cards(pair, carriers, shares[(pair.rule, pair.polarity)])
         return made
 
-    def pair_variants(self, pair: ShortPair, carriers: Mapping[str, Carrier],
-                      wanted: int) -> list[GeneratedVariant]:
-        """Up to ``wanted`` new variants for one pair: its scenario variants'
+    def pair_altered_cards(self, pair: ShortPair, carriers: Mapping[str, Carrier],
+                           wanted: int) -> list[GeneratedAlteredCard]:
+        """Up to ``wanted`` new altered cards for one pair: its scenario variants'
         script edits on the carriers they name, then near misses."""
-        made = self._edit_variants(pair, carriers, wanted)
+        made = self._edit_altered_cards(pair, carriers, wanted)
         if len(made) < wanted:
             self._add_near_misses(pair, carriers, wanted, made)
         return made
 
-    def _edit_variants(self, pair: ShortPair, carriers: Mapping[str, Carrier],
-                       wanted: int) -> list[GeneratedVariant]:
-        made: list[GeneratedVariant] = []
+    def _edit_altered_cards(self, pair: ShortPair, carriers: Mapping[str, Carrier],
+                            wanted: int) -> list[GeneratedAlteredCard]:
+        made: list[GeneratedAlteredCard] = []
         for label, edit in pair_edits(pair, self.catalogue):
             if len(made) >= wanted:
                 break
@@ -282,9 +282,9 @@ class SteeredGeneration:
         return made
 
     def _add_near_misses(self, pair: ShortPair, carriers: Mapping[str, Carrier],
-                         wanted: int, made: list[GeneratedVariant]) -> None:
+                         wanted: int, made: list[GeneratedAlteredCard]) -> None:
         """Draw near misses from the carriers' acting lines into ``made``, until
-        ``wanted`` or ``NEAR_MISS_DRAWS`` a variant wanted are spent."""
+        ``wanted`` or ``NEAR_MISS_DRAWS`` an altered card wanted are spent."""
         pool = [
             (carrier, index) for carrier in carriers.values()
             for index in near_miss_lines(carrier, self.script_text_of)
@@ -300,15 +300,15 @@ class SteeredGeneration:
                 made += self._write(pair, carrier, *result)
 
     def _write(self, pair: ShortPair, carrier: Carrier, lines: list[str],
-               description: str) -> list[GeneratedVariant]:
-        """The variant ``lines`` make of ``carrier``, unless an earlier pair or
+               description: str) -> list[GeneratedAlteredCard]:
+        """The altered card ``lines`` make of ``carrier``, unless an earlier pair or
         iteration made it, or it would be multi-faced."""
-        name = variant_name(carrier.card, variant_digest(lines))
+        name = altered_card_name(carrier.card, altered_card_digest(lines))
         if name in self.used or is_multi_face(lines):
             return []
         self.used.add(name)
-        variant = write_variant(self.output_path, carrier.card, lines, description)
-        return [replace(variant, rule=pair.rule)]
+        altered_card = write_altered_card(self.output_path, carrier.card, lines, description)
+        return [replace(altered_card, rule=pair.rule)]
 
 
 def _add_section(rules: dict[str, dict[str, dict[str, int]]], section: Mapping) -> None:
@@ -377,7 +377,7 @@ class RunRuleCounter(ShardLedger):
         return self.total.to_json()
 
 
-def _steered_generation(config: CollectVariantsConfig, sources: list[Path],
+def _steered_generation(config: CollectAlteredCardsConfig, sources: list[Path],
                         catalogue: ScenarioCatalogue) -> SteeredGeneration:
     """The round's generation, reading each carrier's script text off the
     converted sidecars."""
@@ -393,22 +393,23 @@ def _steered_generation(config: CollectVariantsConfig, sources: list[Path],
         catalogue=catalogue, index=script_index(sources),
         forge_cards_path=config.forge_cards_path,
         held_out=config.deck_holdout.exclusions(),
-        script_text_of=script_text_of, output_path=config.variant_scripts,
+        script_text_of=script_text_of, output_path=config.altered_card_scripts,
         rng=random.Random(config.seed),
     )
 
 
-def _run_rule_counter(config: CollectVariantsConfig, run_id: str) -> RunRuleCounter:
+def _run_rule_counter(config: CollectAlteredCardsConfig, run_id: str) -> RunRuleCounter:
     from effects.infrastructure.converted_trees import SourceTrees
 
     return RunRuleCounter(config.effect_records, run_id, RuleCountSetup(
         rules_dir=config.rules_dir,
-        sidecar_roots=SourceTrees.of(config.cards_folders, config.variant_scripts).sidecar_roots(),
+        sidecar_roots=SourceTrees.of(
+            config.cards_folders, config.altered_card_scripts).sidecar_roots(),
         workers=config.workers,
     ))
 
 
-def collect_steered(config: CollectVariantsConfig, sources: list[Path]) -> int:
+def collect_steered(config: CollectAlteredCardsConfig, sources: list[Path]) -> int:
     """The steered round's iterations under one supervisor (one run id)."""
     from effects.infrastructure.rules_catalogue_io import load_heads, load_scenarios
 
@@ -417,31 +418,31 @@ def collect_steered(config: CollectVariantsConfig, sources: list[Path]) -> int:
     heads = load_heads(config.rules_dir, catalogue.rules())
     detected = detected_rules(catalogue)
     generation = _steered_generation(config, sources, catalogue)
-    units: dict[str, VariantGames] = {}
+    units: dict[str, AlteredCardGames] = {}
     try:
         with collector_supervisor(
-            config, variant_scripts=config.variant_scripts,
+            config, altered_card_scripts=config.altered_card_scripts,
         ) as supervisor:
-            games = VariantGameCounter(config.effect_records, supervisor.run_id, config.workers)
+            games = AlteredCardGameCounter(config.effect_records, supervisor.run_id, config.workers)
             outcome = steer(SteeredRound(
                 config=config, generation=generation, counts=counts, heads=heads,
                 detected=detected, units=units, supervisor=supervisor, games=games,
                 ruled=_run_rule_counter(config, supervisor.run_id),
             ))
-            if outcome is SteerOutcome.NO_VARIANT:
+            if outcome is SteerOutcome.NO_ALTERED_CARD:
                 raise SteeredRoundStalled(
-                    "the steered round stopped with short pairs left: no variant could "
+                    "the steered round stopped with short pairs left: no altered card could "
                     "be made for any of them"
                 )
             if outcome is not SteerOutcome.PLAYED:
                 return 0
         return finish(config, units, games, interrupted=supervisor.interrupted)
     finally:
-        unstage_variants()
+        unstage_altered_cards()
 
 
 class SteeredRoundStalled(Exception):
-    """A steered round with short pairs made no variant for any of them: the
+    """A steered round with short pairs made no altered card for any of them: the
     command exits 1 with this message as its reason."""
 
 
@@ -451,32 +452,32 @@ class SteerOutcome(Enum):
     PLAYED = "played"
     #: No short pair left: every unit was already done.
     NOTHING_SHORT = "nothing short"
-    #: Short pairs, and no variant could be made for any of them.
-    NO_VARIANT = "no variant"
+    #: Short pairs, and no altered card could be made for any of them.
+    NO_ALTERED_CARD = "no altered card"
 
 
 @dataclass(frozen=True)
 class SteeredRound:
     """What the steered round's iterations read and fill: the config, the
     generation, the corpus's rule counts, the rule map's heads and the rules
-    with a declared detector, the variants' game units (filled as the round
+    with a declared detector, the altered cards' game units (filled as the round
     plays), the supervisor and the counters of this run's games and rules."""
 
-    config: CollectVariantsConfig
+    config: CollectAlteredCardsConfig
     generation: SteeredGeneration
     counts: Mapping
     heads: Mapping[str, RuleMapEntry]
     detected: frozenset[str]
-    units: dict[str, VariantGames]
+    units: dict[str, AlteredCardGames]
     supervisor: CollectorSupervisor
-    games: VariantGameCounter
+    games: AlteredCardGameCounter
     ruled: RunRuleCounter
 
 
 @dataclass
 class _Progress:
-    """What the iterations so far did: the rules retired, whether a variant was
-    played, whether the round stalled with short pairs and no variant."""
+    """What the iterations so far did: the rules retired, whether an altered card was
+    played, whether the round stalled with short pairs and no altered card."""
 
     retired: set[str] = field(default_factory=set)
     played: bool = False
@@ -485,7 +486,7 @@ class _Progress:
     def outcome(self) -> SteerOutcome:
         if self.played:
             return SteerOutcome.PLAYED
-        return SteerOutcome.NO_VARIANT if self.stalled else SteerOutcome.NOTHING_SHORT
+        return SteerOutcome.NO_ALTERED_CARD if self.stalled else SteerOutcome.NOTHING_SHORT
 
 
 def steer(steered: SteeredRound) -> SteerOutcome:
@@ -507,24 +508,25 @@ def _iterate(steered: SteeredRound, iteration: int, progress: _Progress) -> bool
     if not pairs:
         logger.info("Steered iteration %d: no short pair left", iteration)
         return False
-    variants = steered.generation.variants(pairs, steered.counts, config.steer_variants)
-    log_variants(iteration, pairs, variants)
-    if not variants:
+    altered_cards = steered.generation.altered_cards(
+        pairs, steered.counts, config.steer_altered_cards)
+    log_altered_cards(iteration, pairs, altered_cards)
+    if not altered_cards:
         progress.stalled = not progress.played and _log_stall(iteration, len(pairs))
         return False
     progress.played = True
-    interrupted = _play(steered, prepare_variants(config, variants))
+    interrupted = _play(steered, prepare_altered_cards(config, altered_cards))
     progress.retired |= _retire(steered, iteration, before, pairs)
     return not interrupted
 
 
-def _play(steered: SteeredRound, variants: list[GeneratedVariant]) -> bool:
-    """Play the prepared variants' rounds, then count this run's shards again;
+def _play(steered: SteeredRound, altered_cards: list[GeneratedAlteredCard]) -> bool:
+    """Play the prepared altered cards' rounds, then count this run's shards again;
     whether the run was interrupted."""
-    fresh = {variant.name: variant.games_unit() for variant in variants}
+    fresh = {altered_card.name: altered_card.games_unit() for altered_card in altered_cards}
     steered.units.update(fresh)
-    interrupted = play_variant_rounds(VariantRounds(
-        units=fresh, candidates={v.name: v.deck_candidate() for v in variants},
+    interrupted = play_altered_card_rounds(AlteredCardRounds(
+        units=fresh, candidates={v.name: v.deck_candidate() for v in altered_cards},
         counter=steered.games, config=steered.config, by_rule=True,
     ), steered.supervisor, rng=steered.generation.rng)
     steered.ruled.update()
@@ -545,20 +547,20 @@ def _retire(steered: SteeredRound, iteration: int, before: dict,
 
 
 def _log_stall(iteration: int, pairs: int) -> bool:
-    """Name a round that had short pairs and no variant; always True."""
+    """Name a round that had short pairs and no altered card; always True."""
     logger.error(
-        "Steered iteration %d: %d short pair(s) and no variant could be made for any "
+        "Steered iteration %d: %d short pair(s) and no altered card could be made for any "
         "of them", iteration, pairs,
     )
     return True
 
 
-def log_variants(iteration: int, pairs, variants) -> None:
-    """The iteration's short pairs and the variants made for them."""
+def log_altered_cards(iteration: int, pairs, altered_cards) -> None:
+    """The iteration's short pairs and the altered cards made for them."""
     logger.info(
-        "Steered iteration %d: %d short pair(s) over %d rule(s), %d new variant(s)",
-        iteration, len(pairs), len({p.rule for p in pairs}), len(variants),
+        "Steered iteration %d: %d short pair(s) over %d rule(s), %d new altered card(s)",
+        iteration, len(pairs), len({p.rule for p in pairs}), len(altered_cards),
     )
-    for variant in variants:
-        logger.info("  %s, from %s, for %s: %s", variant.name, variant.source_card,
-                    variant.rule, variant.perturbation)
+    for altered_card in altered_cards:
+        logger.info("  %s, from %s, for %s: %s", altered_card.name, altered_card.source_card,
+                    altered_card.rule, altered_card.perturbation)

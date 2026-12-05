@@ -66,7 +66,7 @@ class CollectionCaps:
     random_player_share: float = DEFAULT_RANDOM_PLAYER_SHARE
     #: ``P``: the chance the random player draws uniformly from the legal options.
     random_player_probability: float = DEFAULT_RANDOM_PLAYER_PROBABILITY
-    #: The rules a ``collect-coverage`` or ``collect-variants`` run aims at,
+    #: The rules a ``collect-coverage`` or ``collect-altered-cards`` run aims at,
     #: stamped on every record as ``aimed_at`` (FR-009a); empty for a run aimed
     #: at no rule in particular, None for a run whose records carry no
     #: ``aimed_at`` at all. Travels by its presence: None sends no property.
@@ -74,7 +74,7 @@ class CollectionCaps:
     #: Whether each worker appends its games' dropped-event counts beside its
     #: shard, for the supervisor to sum and print when the run ends (FR-041).
     count_dropped_events: bool = False
-    #: The rules directed forks are taken for (``collect-variants``; never
+    #: The rules directed forks are taken for (``collect-altered-cards``; never
     #: ``collect-coverage``, whose ``--directed-fork-rules`` only aims its
     #: records); empty takes none. Comma-joined, blank when empty.
     directed_fork_rules: tuple[str, ...] = ()

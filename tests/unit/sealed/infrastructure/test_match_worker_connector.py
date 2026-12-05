@@ -148,7 +148,7 @@ class TestMatchWorkerConnectorSideDecks:
 
 class TestMatchWorkerConnectorDecksOnly:
     """``decks_only`` forces both sides onto the decks file, as
-    ``-Dsealed.decks.only``. A coverage or variant deck belongs to no set, so
+    ``-Dsealed.decks.only``. A coverage or altered-card deck belongs to no set, so
     the Forge-method branch would resolve its sentinel set code against
     Forge's booster/edition tables and throw; this flag exists to prevent the
     roll from ever reaching that branch."""
@@ -476,7 +476,7 @@ class TestEveryPropertyTheWorkerReadsIsOneTheLauncherWrites:
                     records=WorkerRecords(
                         directory=tmp_path / "records",
                         worker_index=4,
-                        variant_scripts=tmp_path / "variants",
+                        altered_card_scripts=tmp_path / "altered-cards",
                         allow_degraded=True,
                     ),
                     stop=WorkerStopProtocol(stop_file=tmp_path / "w.stop", recycle_seconds=600),
@@ -487,8 +487,8 @@ class TestEveryPropertyTheWorkerReadsIsOneTheLauncherWrites:
         written = {arg[2:].split("=", 1)[0] for arg in cmd if arg.startswith("-D")}
 
         java = self._java_properties()
-        assert {"output.file", "sealed.exclude.cards", "effect.variant.scripts",
+        assert {"output.file", "sealed.exclude.cards", "effect.altered.card.scripts",
                 "worker.stop.file", "worker.recycle.seconds"} <= java
         assert written == java
         assert f"-Dsealed.exclude.cards={tmp_path / 'holdout.txt'}" in cmd
-        assert f"-Deffect.variant.scripts={tmp_path / 'variants'}" in cmd
+        assert f"-Deffect.altered.card.scripts={tmp_path / 'altered-cards'}" in cmd

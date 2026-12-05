@@ -1,4 +1,4 @@
-"""The directed-fork probabilities a ``collect-variants`` run hands its
+"""The directed-fork probabilities a ``collect-altered-cards`` run hands its
 workers: recomputed from the forks its shards hold, before the first round
 and after each one."""
 
@@ -12,7 +12,7 @@ from effects.domain.directed_sides import DirectedForkGames, directed_side_count
 from price_predictor.domain.directed_fork_probabilities import directed_fork_probability
 
 if TYPE_CHECKING:
-    from effects.application.collect_variants import CollectVariantsConfig
+    from effects.application.collect_altered_cards import CollectAlteredCardsConfig
     from effects.domain.rule_catalogue import Polarity
     from effects.infrastructure.collector_connector import CollectorSupervisor
 
@@ -28,7 +28,7 @@ class DirectedSteering:
     count: int = 1
 
     @classmethod
-    def of(cls, config: CollectVariantsConfig) -> DirectedSteering:
+    def of(cls, config: CollectAlteredCardsConfig) -> DirectedSteering:
         rules = config.caps.directed_fork_rules
         if not rules:
             return cls()

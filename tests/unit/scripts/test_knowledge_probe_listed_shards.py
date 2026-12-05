@@ -31,7 +31,7 @@ def context(tmp_path, records):
     store.save(manifest)
     return common.ProbeContext(
         checkpoint_path=tmp_path / "latest.pt", checkpoint=None, corpus=store.directory,
-        manifest=manifest, corpus_digest="", cards_folders=(), variant_scripts=None)
+        manifest=manifest, corpus_digest="", cards_folders=(), altered_card_scripts=None)
 
 
 def _add_stale_shard(context, stratum: str, records) -> None:

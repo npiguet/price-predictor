@@ -191,7 +191,7 @@ def _verify(config: BuildCorpusConfig, store: CorpusStore) -> int:
 
 
 def _converted_trees(config: BuildCorpusConfig, roots: dict[str, Path]) -> ConvertedTrees:
-    """The converted trees, the variant tree among them when one is named.
+    """The converted trees, the altered-card tree among them when one is named.
 
     Read through this process's own cache over ``roots``, the one every
     :class:`WorkerContext` here reads too: the holdout, the fold of keys to
@@ -330,10 +330,10 @@ def _refuse_every_game_cut(config: BuildCorpusConfig, survey: Survey) -> None:
 
 
 def _refuse_unconfigured_trees(config: BuildCorpusConfig, survey: Survey) -> None:
-    """A records set naming a source tree this run has no root for (variant
-    records without ``--variant-scripts``): its keys have no text to join, so
+    """A records set naming a source tree this run has no root for (altered-card
+    records without ``--altered-card-scripts``): its keys have no text to join, so
     the dataset would train on records without an acting text and place their
-    games blind to a variant printing a held-out text. Nothing under
+    games blind to an altered card printing a held-out text. Nothing under
     ``--output`` has been touched."""
     unconfigured = survey.totals.reading.unconfigured
     if not unconfigured:
@@ -341,8 +341,8 @@ def _refuse_unconfigured_trees(config: BuildCorpusConfig, survey: Survey) -> Non
     named = ", ".join(f"{tree!r} ({n} key read(s))" for tree, n in sorted(unconfigured.items()))
     raise BuildCorpusError(
         f"{config.records_dir} holds records naming the source tree(s) {named}, "
-        "and this run has no converted root for them: pass --variant-scripts for "
-        "the variant tree, or --cards-folder for a card or token tree. Nothing "
+        "and this run has no converted root for them: pass --altered-card-scripts for "
+        "the altered-card tree, or --cards-folder for a card or token tree. Nothing "
         "under --output was touched.")
 
 

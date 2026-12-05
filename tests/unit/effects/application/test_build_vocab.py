@@ -106,7 +106,7 @@ def _config(corpus, tmp_path, **overrides) -> BuildVocabConfig:
 
 
 class TestTheProseSurfaceReadsTheSidecarsScript:
-    """A line with no prose (a variant's) reads its script on the prose surface
+    """A line with no prose (an altered card's) reads its script on the prose surface
     too, so the prose build stages the trees' script lines."""
 
     def test_prose_takes_the_sidecars_script_names(self, corpus, tmp_path):

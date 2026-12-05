@@ -197,4 +197,3 @@ class TestFieldCoverageTags:
                   if line.startswith("  [") and "] record." in line}
         assert tagged["record.generation"] == "fixed "
         assert tagged["record.state.tiers"] == "fixed "
-        assert "NEW" not in tagged.get("record.variant_of", "")

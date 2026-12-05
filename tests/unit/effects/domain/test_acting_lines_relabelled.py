@@ -9,7 +9,7 @@ from the cards named in the comments.
 
 from __future__ import annotations
 
-from effects.domain.variant_rounds import acting_lines
+from effects.domain.altered_card_rounds import acting_lines
 
 # forge-gui/res/cardsfolder/c/contact_other_plane.txt
 _CONTACT_OTHER_PLANE = [

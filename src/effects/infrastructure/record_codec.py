@@ -50,7 +50,7 @@ from effects.infrastructure.record_codec_values import _keys_to_json
 #: writer added and is kept in ``EffectRecord.extra_fields``.
 _KNOWN_ENVELOPE_KEYS = frozenset({
     "record_id", "generation", "run_id", "timestamp", "game_id", "kind", "moment", "subkind",
-    "link_id", "mirror_of", "variant_of", "mode", "interventional", "fork", "fork_kind",
+    "link_id", "mirror_of", "mode", "interventional", "fork", "fork_kind",
     "synthetic", "random_player", "what_if", "aimed_at", "directed", "copy_dropped", "curation",
     "actor_player",
     "ability",
@@ -82,7 +82,6 @@ def _identity_to_json(record: EffectRecord) -> dict:
         "subkind": record.subkind.value if record.subkind else None,
         "link_id": record.link_id,
         "mirror_of": record.mirror_of,
-        "variant_of": record.variant_of,
         "mode": record.mode.value,
         "interventional": record.interventional,
         "fork": record.fork,
@@ -226,7 +225,6 @@ def record_from_dict(data: dict) -> EffectRecord:
         subkind=subkind,
         link_id=data["link_id"],
         mirror_of=data["mirror_of"],
-        variant_of=data["variant_of"],
         interventional=data["interventional"],
         fork=data["fork"],
         fork_kind=ForkKind(fork_kind) if fork_kind is not None else None,

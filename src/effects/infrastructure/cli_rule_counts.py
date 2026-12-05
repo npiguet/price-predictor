@@ -9,8 +9,8 @@ from effects.domain.shard_generation import UnacceptedGenerationError
 from effects.infrastructure.cli_common import (
     _NO_SHARDS,
     _SHARD_REFUSED,
+    _add_altered_card_scripts,
     _add_cards_folder,
-    _add_variant_scripts,
     add_config_flags,
     config_from_args,
     exits_with,
@@ -28,8 +28,9 @@ def _rule_counts_parser(subparsers) -> None:
     parser.set_defaults(func=run_rule_counts)
     add_config_flags(parser, RuleCountsFlags, only=("records_dir", "output"))
     _add_cards_folder(parser)
-    _add_variant_scripts(
-        parser, required=True, help_text="Variant sidecars the detectors read; empty reads none",
+    _add_altered_card_scripts(
+        parser, required=True,
+        help_text="Altered-card sidecars the detectors read; empty reads none",
     )
     add_config_flags(parser, RuleCountsFlags, only=("rules_dir", "workers"))
 

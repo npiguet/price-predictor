@@ -49,12 +49,12 @@ class ForgeEnvironmentInitializerTest {
     }
 
     @Test
-    void aSecondInitializationWithOtherArgumentsThrows(@TempDir Path variants) {
+    void aSecondInitializationWithOtherArgumentsThrows(@TempDir Path alteredCards) {
         assertDoesNotThrow(() -> ForgeEnvironmentInitializer.initialize());
         assertDoesNotThrow(() -> ForgeEnvironmentInitializer.initialize(null, false));
         IllegalStateException e = assertThrows(
                 IllegalStateException.class,
-                () -> ForgeEnvironmentInitializer.initialize(variants));
+                () -> ForgeEnvironmentInitializer.initialize(alteredCards));
         assertTrue(e.getMessage().contains("already initialized"), e.getMessage());
     }
 

@@ -76,7 +76,7 @@ class EffectRecordTest {
 
     /**
      * The context stamps the run's {@code aimed_at} on every record it writes
-     * (FR-009a): a coverage or variant run's rules, an empty list where it
+     * (FR-009a): a coverage or altered-card run's rules, an empty list where it
      * names none, and nothing at all on a run aimed at nothing, which is every
      * {@code match-outcomes} run. A directed fork's record keeps the one rule
      * it forked for.

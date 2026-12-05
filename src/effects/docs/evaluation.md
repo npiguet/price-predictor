@@ -49,7 +49,7 @@ Rules to respect when running or changing `evaluate-effect-model`, a gate, the k
   - The probe diff (`application/probe_diff.py`, FR-116) sets the model's move beside Forge's on the probed combats, in gate 2's pass, and routes nothing: `[----] probe-diff:` with the pairs and the unpaired forks, then one `probe-diff <keyword>` line per measured keyword. A probe fork is joined to the observation gate 2 scored on its real combat by `mirror_of`, `probed_keyword` and `probed_entity`, both sides buffered by that key, since a fork may come before or after its real record in shard order; a fork whose real combat gate 2 did not score stays unpaired. Forge's move `f` is the real record's target minus the fork's (`derive_targets` on both, an unaffected subject 0, a zone outcome 1 at the effect's class), and each pair scores `m / f` as the moves line scores `m / t` (`gate_two_moves.MoveTally`), a pair whose `f` is 0 counted apart. First and double strike are counted and not measured: their fork deals both damage steps (`forks.md` § Damage-step probes) where the real record is one. A join that raises is a `[skip] probe-diff:` line and leaves gate 2 standing.
 - Gate 3, the collapse canaries, is pass/fail: mean pairwise cosine at most 0.5 over 10,000 random pairs, top principal component at most 30% of variance.
   - One vector per unique ability text, unique by the text on the checkpoint's encoding surface, never by the vector's bytes: one text encoded in two batches differs in float noise.
-  - Over the card and token trees, variant scripts left out.
+  - Over the card and token trees, altered-card scripts left out.
   - It is checked on the geometry rather than the loss, because a collapsed space passes every average-case metric.
 
 ## Probes

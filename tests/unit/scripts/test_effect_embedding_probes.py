@@ -207,7 +207,8 @@ class TestTheKeymap:
         """The real gen-3 sidecars, Braids's Frightful Return among them."""
         gen3 = _FIXTURES / "gen3-sidecars"
         paths = SimpleNamespace(cards_folders=[gen3 / "cardsfolder", gen3 / "tokenscripts"],
-                                surface="script", variant_scripts=tmp_path / "no-variants")
+                                surface="script",
+                                altered_card_scripts=tmp_path / "no-altered-cards")
         return build_texts.keymap_of(paths)
 
     def test_each_chapter_of_a_saga_is_its_own_entry(self, keymap):

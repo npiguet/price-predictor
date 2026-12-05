@@ -260,16 +260,16 @@ class TestOneJoinAnswersEveryLookup:
         assert cache.join(_SAGA_KEY) == (KeyResolution.AMBIGUOUS, None)
 
     def test_an_unconfigured_tree_is_counted_and_warned_once(self, caplog):
-        """A variant key on a run given no ``--variant-scripts``: every reader,
+        """An altered-card key on a run given no ``--altered-card-scripts``: every reader,
         the trainer's text included, counts it, and the run says so once."""
         cache = _cache()
-        key = ProvenanceKey("variant-scripts/braidss_frightful_return_v1.txt", 0, "keyword", 0)
+        key = ProvenanceKey("altered-card-scripts/braidss_frightful_return_v1.txt", 0, "keyword", 0)
         with caplog.at_level("WARNING", logger="effects.infrastructure.sidecar_io"):
             assert cache.join(key) == (KeyResolution.UNCONFIGURED_TREE, None)
             assert cache.line_for(key) is None
             assert KeyResolver(cache, Surface.SCRIPT).text_of(key) is None
-        assert cache.join_gaps().unconfigured == {"variant-scripts": 3}
-        warned = [r for r in caplog.records if "variant-scripts" in r.getMessage()]
+        assert cache.join_gaps().unconfigured == {"altered-card-scripts": 3}
+        warned = [r for r in caplog.records if "altered-card-scripts" in r.getMessage()]
         assert len(warned) == 1
 
     def test_an_unconverted_script_is_counted_by_the_join_alone(self):

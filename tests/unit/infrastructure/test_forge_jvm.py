@@ -571,7 +571,7 @@ class TestOneShotTimeout:
 
 
 class TestStaleStagingIsClearedAtTheFirstLaunch:
-    """A hard-killed collect-variants never unstages its scripts, and
+    """A hard-killed collect-altered-cards never unstages its scripts, and
     every later Forge start on the machine then loads them. The first JVM a
     process launches clears what the last staging left, once per process."""
 
@@ -579,10 +579,10 @@ class TestStaleStagingIsClearedAtTheFirstLaunch:
     def staged(self, tmp_path, monkeypatch):
         custom = tmp_path / "forge" / "forge-gui" / "data" / "custom" / "cards"
         custom.mkdir(parents=True)
-        (custom / "bolt_variant_0a1b2c3d.txt").write_text("Name:x", encoding="utf-8")
+        (custom / "bolt_altered_0a1b2c3d.txt").write_text("Name:x", encoding="utf-8")
         (custom / "my_card.txt").write_text("Name:mine", encoding="utf-8")
         (custom / custom_card_staging.STAGED_MANIFEST).write_text(
-            "bolt_variant_0a1b2c3d.txt", encoding="utf-8",
+            "bolt_altered_0a1b2c3d.txt", encoding="utf-8",
         )
         monkeypatch.setattr(custom_card_staging, "forge_dir", lambda: tmp_path / "forge")
         monkeypatch.setattr(jvm_processes, "clear_stale_staging", real_clear_stale_staging)
@@ -592,20 +592,20 @@ class TestStaleStagingIsClearedAtTheFirstLaunch:
     def test_the_first_command_clears_and_says_so(self, staged, capsys):
         build_jvm_command(main_class="Main", classpath="cp")
 
-        assert not (staged / "bolt_variant_0a1b2c3d.txt").exists()
+        assert not (staged / "bolt_altered_0a1b2c3d.txt").exists()
         assert (staged / "my_card.txt").exists(), "a card a person put there stays"
-        assert "Removed 1 variant script(s)" in capsys.readouterr().out
+        assert "Removed 1 altered-card script(s)" in capsys.readouterr().out
 
     def test_it_is_checked_once_per_process(self, staged, capsys):
         build_jvm_command(main_class="Main", classpath="cp")
-        (staged / "late_variant.txt").write_text("Name:y", encoding="utf-8")
+        (staged / "late_altered_card.txt").write_text("Name:y", encoding="utf-8")
         (staged / custom_card_staging.STAGED_MANIFEST).write_text(
-            "late_variant.txt", encoding="utf-8",
+            "late_altered_card.txt", encoding="utf-8",
         )
 
         build_jvm_command(main_class="Main", classpath="cp")
 
-        assert (staged / "late_variant.txt").exists(), (
+        assert (staged / "late_altered_card.txt").exists(), (
             "a staging this run's own workers made is never taken from under them"
         )
 
@@ -622,17 +622,17 @@ class TestStaleStagingIsClearedAtTheFirstLaunch:
 
 class TestAStagingInUseIsLeftAlone:
     """A clean-up from any process's first JVM emptied the staging a
-    collect-variants still running elsewhere used, so its next recycled
-    worker refused every variant deck. The staging run records its owner
+    collect-altered-cards still running elsewhere used, so its next recycled
+    worker refused every altered-card deck. The staging run records its owner
     (PID and start time); a live owner keeps its staging."""
 
     @pytest.fixture
     def staged(self, tmp_path, monkeypatch):
         custom = tmp_path / "forge" / "forge-gui" / "data" / "custom" / "cards"
         custom.mkdir(parents=True)
-        (custom / "bolt_variant_0a1b2c3d.txt").write_text("Name:x", encoding="utf-8")
+        (custom / "bolt_altered_0a1b2c3d.txt").write_text("Name:x", encoding="utf-8")
         (custom / custom_card_staging.STAGED_MANIFEST).write_text(
-            "bolt_variant_0a1b2c3d.txt", encoding="utf-8",
+            "bolt_altered_0a1b2c3d.txt", encoding="utf-8",
         )
         monkeypatch.setattr(custom_card_staging, "forge_dir", lambda: tmp_path / "forge")
         monkeypatch.setattr(jvm_processes, "clear_stale_staging", real_clear_stale_staging)
@@ -653,7 +653,7 @@ class TestAStagingInUseIsLeftAlone:
 
             build_jvm_command(main_class="Main", classpath="cp")
 
-            assert (staged / "bolt_variant_0a1b2c3d.txt").exists()
+            assert (staged / "bolt_altered_0a1b2c3d.txt").exists()
             assert f"PID {owner.pid}) still runs" in capsys.readouterr().out
         finally:
             owner.kill()
@@ -665,7 +665,7 @@ class TestAStagingInUseIsLeftAlone:
 
         build_jvm_command(main_class="Main", classpath="cp")
 
-        assert not (staged / "bolt_variant_0a1b2c3d.txt").exists()
+        assert not (staged / "bolt_altered_0a1b2c3d.txt").exists()
         assert not (staged / custom_card_staging.STAGING_OWNER).exists()
 
     def test_the_claim_names_this_process(self, tmp_path):
@@ -679,17 +679,17 @@ class TestAStagingInUseIsLeftAlone:
         command = build_jvm_command(main_class="Main", classpath="cp")
 
         assert command[-1] == "Main"
-        assert "Could not clear the variant scripts staged" in capsys.readouterr().out
+        assert "Could not clear the altered-card scripts staged" in capsys.readouterr().out
 
     def test_an_entry_outside_the_directory_is_never_deleted(self, staged, capsys):
         outside = staged.parent / "outside.txt"
         outside.write_text("Name:keep", encoding="utf-8")
         (staged / custom_card_staging.STAGED_MANIFEST).write_text(
-            f"../outside.txt\n{outside}\nbolt_variant_0a1b2c3d.txt\n", encoding="utf-8",
+            f"../outside.txt\n{outside}\nbolt_altered_0a1b2c3d.txt\n", encoding="utf-8",
         )
 
         build_jvm_command(main_class="Main", classpath="cp")
 
         assert outside.exists()
-        assert not (staged / "bolt_variant_0a1b2c3d.txt").exists()
+        assert not (staged / "bolt_altered_0a1b2c3d.txt").exists()
         assert "outside" in capsys.readouterr().out

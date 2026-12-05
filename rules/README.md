@@ -30,7 +30,7 @@ survives, the spell resolves or fizzles, the trigger fires or does not.
 | `heads/<unit>.jsonl` | heads pass: for each mechanical or legality rule, whether an output is trained on its outcome and which deciding facts the model does not read | heads agents (`scripts/rules_heads_workflow.js`) |
 | `gen3-fields.json` | the canonical gen-3 inputs, outputs, extensions, planned items and fixes, with every heads-pass name merged into one of them or dropped with a reason; its `learnable` member lists the rules learnable at the last `gen3-fields` run | by hand; `learnable` by `gen3-fields` |
 | `GEN3-FIELDS.md` | each canonical field's slot, shape and source, and the rules it serves | `gen3-fields` |
-| `directed-fork-variants.tsv` | the (rule id, variant label) pairs the Java directed-rule registry registers: a header line, then one tab-separated pair per line, sorted; `DirectedRulesContractTest` pins it equal to the registry, and `collect-variants` counts a rule's sides over these variants only | by hand, with the registry |
+| `directed-fork-variants.tsv` | the (rule id, variant label) pairs the Java directed-rule registry registers: a header line, then one tab-separated pair per line, sorted; `DirectedRulesContractTest` pins it equal to the registry, and `collect-altered-cards` counts a rule's sides over these variants only | by hand, with the registry |
 | `STATUS.md` | per-unit checklist and totals | `status` |
 | `FINDINGS.md` | implementation notes: the rules that need new record fields, by family; why rules were skipped; the writers' Forge notes by kind, the Forge departures and how its code settles them, and the causes of the records whose board and outcome disagree; the verifier's error types; limits of the scenarios as written | by hand, from the sidecars |
 | `RUN-NOTES.md` | per chunk of units, what the scenario writer flagged (interactions whose outcome depends on Forge's implementation, rules skipped as unreachable) and what the verifier fixed | from the workflow results |
@@ -331,7 +331,7 @@ two.
 
 - **`script_edit`**, on a variant whose operation is `pt`, `keyword`, `colour_type`, `counters` or
   `replace_card`, states the variant's one fact as a change to one card's Forge script, which the
-  steered variant round applies to make a variant card (`collect-variants --round steered`):
+  steered altered-card round applies to make an altered card (`collect-altered-cards --round steered`):
 
   ```json
   {"label": "tougher", "polarity": "does_not_fire", "delta": "Drudge Skeletons has base toughness 3 (it is a 1/3).",

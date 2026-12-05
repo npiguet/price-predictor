@@ -8,9 +8,9 @@ from effects.application.corpus_validation.findings import Thresholds
 from effects.domain.shard_generation import UnacceptedGenerationError
 from effects.infrastructure.cli_common import (
     _NO_SHARDS,
+    _add_altered_card_scripts,
     _add_cards_folder,
     _add_effect_records,
-    _add_variant_scripts,
     add_config_flags,
     config_from_args,
     exits_with,
@@ -36,8 +36,8 @@ def _validate_corpus_parser(subparsers) -> None:
     )
     add_config_flags(parser, Thresholds)
     _add_cards_folder(parser)
-    _add_variant_scripts(parser, required=True, help_text=(
-        "The perturbed-script tree whose keys a collect-variants corpus names; "
+    _add_altered_card_scripts(parser, required=True, help_text=(
+        "The perturbed-script tree whose keys a collect-altered-cards corpus names; "
         "a key in a tree not given fails the keyword-join check as unchecked; "
         "empty reads none"
     ))
@@ -104,7 +104,8 @@ def _sidecars_for_validation(args: argparse.Namespace):
     """
     from effects.infrastructure.converted_trees import SourceTrees
 
-    variants = getattr(args, "variant_scripts", None)
+    altered_cards = getattr(args, "altered_card_scripts", None)
     trees = SourceTrees.of((path for path in args.cards_folders if path.is_dir()),
-                           variants if variants is not None and variants.is_dir() else None)
+                           altered_cards if altered_cards is not None and altered_cards.is_dir()
+                           else None)
     return trees.sidecar_cache() if trees.cards_folders else None

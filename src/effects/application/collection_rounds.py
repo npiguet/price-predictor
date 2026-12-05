@@ -2,7 +2,7 @@
 
 A round draws decks from the units' weights, plays them, counts the shards
 it wrote into the units, and retires every unit that stalled. ``collect-
-coverage``'s card run and held-out round and ``collect-variants``' rounds
+coverage``'s card run and held-out round and ``collect-altered-cards``' rounds
 differ only in what a unit is, how its cards are weighted and decked, and
 what a round's games showed: :class:`RoundUnits` says those, the loop the
 rest.

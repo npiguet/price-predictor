@@ -1,10 +1,10 @@
-"""The rules ``collect-variants`` plays its two rounds by (root spec § 8.15).
+"""The rules ``collect-altered-cards`` plays its two rounds by (root spec § 8.15).
 
-What a variant's games are, when a variant is done, and, for the steered
-round, which (rule, polarity) pairs are short, how the round's variants are
+What an altered card's games are, when an altered card is done, and, for the steered
+round, which (rule, polarity) pairs are short, how the round's altered cards are
 split over them, which script lines a rule's tags act through and when a rule
 retires. The orchestration that writes scripts, reads shards and drives Forge
-is ``application/collect_variants.py``.
+is ``application/collect_altered_cards.py``.
 """
 
 from __future__ import annotations
@@ -34,17 +34,17 @@ from effects.domain.script_text import (
 )
 
 
-class VariantRound(StrEnum):
-    """Which variant round ``collect-variants --round`` runs (FR-058a, FR-058c)."""
+class AlteredCardRound(StrEnum):
+    """Which altered-card round ``collect-altered-cards --round`` runs (FR-058a, FR-058c)."""
 
     UNTARGETED = "untargeted"
     STEERED = "steered"
 
 
-DEFAULT_VARIANT_GAMES = 2
+DEFAULT_ALTERED_CARD_GAMES = 2
 DEFAULT_NO_PROGRESS_ROUNDS = 3
 DEFAULT_STEER_FLOOR = 100
-DEFAULT_STEER_VARIANTS = 2000
+DEFAULT_STEER_ALTERED_CARDS = 2000
 DEFAULT_STEER_MIN_GAIN = 1
 DEFAULT_STEER_ITERATIONS = 5
 
@@ -53,17 +53,17 @@ DEFAULT_STEER_ITERATIONS = 5
 STEERED_POLARITIES: tuple[Polarity, ...] = (Polarity.FIRES, Polarity.DOES_NOT_FIRE)
 
 
-def variant_script_file(file_name: str) -> str:
-    """The provenance ``script_file`` a variant's records name it by: its file
-    in the flat variant tree."""
-    return f"{SourceTree.VARIANT_SCRIPTS}/{file_name}"
+def altered_card_script_file(file_name: str) -> str:
+    """The provenance ``script_file`` an altered card's records name it by: its file
+    in the flat altered-card tree."""
+    return f"{SourceTree.ALTERED_CARD_SCRIPTS}/{file_name}"
 
 
 @dataclass
-class VariantGames(CoverageUnit):
-    """One variant's progress toward ``--variant-games`` games (FR-058a).
+class AlteredCardGames(CoverageUnit):
+    """One altered card's progress toward ``--altered-card-games`` games (FR-058a).
 
-    ``rule`` is the rule a steered variant is aimed at, None in the
+    ``rule`` is the rule a steered altered card is aimed at, None in the
     untargeted round.
     """
 
@@ -82,9 +82,9 @@ class VariantGames(CoverageUnit):
 
 
 @dataclass
-class VariantShardGames:
-    """What one shard says of the variants: per variant script file the games
-    holding a record that acts through it, the variant files any snapshot
+class AlteredCardShardGames:
+    """What one shard says of the altered cards: per altered-card script file the games
+    holding a record that acts through it, the altered-card files any snapshot
     showed, and the records read."""
 
     games: dict[str, set[str]] = field(default_factory=dict)
@@ -95,25 +95,25 @@ class VariantShardGames:
     damaged: list[str] = field(default_factory=list)
     #: Gen-3 games without a game-end marker, left out of ``games``.
     cut_games: int = 0
-    #: The directed forks the shard's records show, by rule and variant.
+    #: The directed forks the shard's records show, by rule and altered card.
     directed: DirectedForkGames = field(default_factory=DirectedForkGames)
 
     def add(self, record: EffectRecord) -> None:
         """Count one record: its acting key, or its decision candidate's key,
-        names the variant's file (FR-058a); every entity's lines name the
-        variants it shows."""
+        names the altered card's file (FR-058a); every entity's lines name the
+        altered cards it shows."""
         self.records += 1
         self.directed.add(record)
         for key in acting_keys(record):
-            if key.tree == SourceTree.VARIANT_SCRIPTS:
+            if key.tree == SourceTree.ALTERED_CARD_SCRIPTS:
                 self.games.setdefault(key.script_file, set()).add(record.game_id)
         for entity in record.state.entities:
             self.seen.update(
                 key.script_file for key in entity.line_keys
-                if key.tree == SourceTree.VARIANT_SCRIPTS
+                if key.tree == SourceTree.ALTERED_CARD_SCRIPTS
             )
 
-    def merge(self, other: VariantShardGames) -> None:
+    def merge(self, other: AlteredCardShardGames) -> None:
         for script_file, games in other.games.items():
             self.games.setdefault(script_file, set()).update(games)
         self.seen |= other.seen
@@ -123,7 +123,7 @@ class VariantShardGames:
         self.directed.merge(other.directed)
 
     def drop_games(self, cut: frozenset[str]) -> None:
-        """Leave the cut games out of every variant's games: build-corpus
+        """Leave the cut games out of every altered card's games: build-corpus
         drops a game its shard holds no game-end marker for. What their
         snapshots showed stays shown."""
         for games in self.games.values():
@@ -134,7 +134,7 @@ class VariantShardGames:
 
 
 def credit_games(
-    units: Mapping[str, VariantGames], found: VariantShardGames,
+    units: Mapping[str, AlteredCardGames], found: AlteredCardShardGames,
 ) -> set[str]:
     """Add ``found``'s games to the units; returns the names of the units its
     snapshots showed."""
@@ -146,8 +146,8 @@ def credit_games(
     return shown
 
 
-def missing_games(units: Mapping[str, VariantGames], target: int) -> dict[str, float]:
-    """Each unfinished variant's deck weight: the games it still lacks."""
+def missing_games(units: Mapping[str, AlteredCardGames], target: int) -> dict[str, float]:
+    """Each unfinished altered card's deck weight: the games it still lacks."""
     return {
         name: float(unit.shortfall(target))
         for name, unit in units.items() if not unit.done(target)
@@ -181,7 +181,7 @@ def detected_rules(catalogue: ScenarioCatalogue) -> frozenset[str]:
     """The rules some scenario declares a detector for that can tag a record:
     not ``none``, not ``same_as`` another scenario, and asking no record kind
     for an event it never lists (``DetectorIndex.untaggable``), since no
-    variant could fill such a rule's counts."""
+    altered card could fill such a rule's counts."""
     from effects.domain.rule_detectors import DetectorIndex
 
     return DetectorIndex.of(catalogue).declared_rules
@@ -221,8 +221,8 @@ def short_pairs(counts: Mapping, scope: SteerScope) -> list[ShortPair]:
     return found
 
 
-def variant_shares(pairs: list[ShortPair], total: int) -> dict[RuleCell, int]:
-    """``--steer-variants`` split over the pairs by shortfall, at least one
+def altered_card_shares(pairs: list[ShortPair], total: int) -> dict[RuleCell, int]:
+    """``--steer-altered-cards`` split over the pairs by shortfall, at least one
     each (FR-058c): ``total × shortfall ÷ summed shortfall``, rounded down."""
     summed = sum(pair.shortfall for pair in pairs)
     return {

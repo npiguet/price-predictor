@@ -41,7 +41,7 @@ from rules_catalogue_parts.status import cmd_status
 from rules_catalogue_parts.triage import cmd_premark
 from rules_catalogue_parts.validation import cmd_validate
 
-from effects.domain.variant_rounds import DEFAULT_STEER_FLOOR
+from effects.domain.altered_card_rounds import DEFAULT_STEER_FLOOR
 
 
 def _split(sub):

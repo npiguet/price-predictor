@@ -1,4 +1,4 @@
-"""Supervises the records-only worker over coverage and variant decks.
+"""Supervises the records-only worker over coverage and altered-card decks.
 
 A collector's run directory is its ``--effect-records`` directory
 (``.claude/skills/artifact-layout/SKILL.md``): the workers' shards go to its
@@ -58,7 +58,7 @@ def caps_document(caps: CollectionCaps) -> dict:
 @dataclasses.dataclass(frozen=True)
 class CollectorRun:
     """What one collector run is: how many workers write to which run
-    directory, under which run id and caps; ``variant_scripts`` is the variant
+    directory, under which run id and caps; ``altered_card_scripts`` is the altered-card
     tree the workers stage; ``stop`` the stop protocol's settings (the
     defaults when None); ``allow_degraded`` lets the run go on over an engine
     that is not whole."""
@@ -67,7 +67,7 @@ class CollectorRun:
     effect_records: Path
     run_id: str
     caps: CollectionCaps
-    variant_scripts: Path | None = None
+    altered_card_scripts: Path | None = None
     stop: WorkerStopSettings | None = None
     allow_degraded: bool = False
 
@@ -108,7 +108,7 @@ class CollectorSupervisor:
         self._effect_records = Path(run.effect_records)
         self._run_id = run.run_id
         self._caps = run.caps
-        self._variant_scripts = run.variant_scripts
+        self._altered_card_scripts = run.altered_card_scripts
         self._allow_degraded = run.allow_degraded
         self._connector = MatchWorkerConnector()
         self._pool: ForgeWorkerPool | None = None
@@ -156,7 +156,7 @@ class CollectorSupervisor:
         return self._effect_records / LOGS_DIR
 
     def decks_path(self, kind: str) -> Path:
-        """The run's own decks file for ``kind`` (``coverage``, ``variant``):
+        """The run's own decks file for ``kind`` (``coverage``, ``altered-card``):
         every worker reloads it at its start, so two runs must never share one."""
         return self._effect_records / DECKS_DIR / f"{kind}-decks.{self._run_id}.txt"
 
@@ -170,7 +170,7 @@ class CollectorSupervisor:
         The pool restores the previous handlers when its run ends, so a
         Ctrl-C after the round raises ``KeyboardInterrupt`` in the caller.
         Latched when the pool is dropped, because ``stop()`` drops it before
-        ``collect_variants`` asks.
+        ``collect_altered_cards`` asks.
         """
         return self._interrupted or (self._pool is not None and self._pool.interrupted)
 
@@ -194,7 +194,7 @@ class CollectorSupervisor:
                     directory=self._effect_records,
                     worker_index=worker_id,
                     collection_caps=self._caps.as_system_properties(),
-                    variant_scripts=self._variant_scripts,
+                    altered_card_scripts=self._altered_card_scripts,
                     allow_degraded=self._allow_degraded,
                 ),
                 stop=WorkerStopProtocol(

@@ -151,24 +151,24 @@ class TestKeywordKeysJoinTheirSidecar:
     def test_a_key_in_a_tree_this_run_was_not_given_fails_as_unchecked(
         self, tmp_path,
     ):
-        """A stage-four corpus names variant-scripts keys, which a run
+        """A stage-four corpus names altered-card-scripts keys, which a run
         without that tree cannot join; they are no mismatch, but a run that
-        checked none of them is no pass either: ``--variant-scripts`` names
+        checked none of them is no pass either: ``--altered-card-scripts`` names
         the tree."""
         sidecars = _write_bears_sidecar(tmp_path, (0,))
-        variant = _trigger(
+        altered_card = _trigger(
             "run.0-L1.901",
             ability=(
-                ProvenanceKey("variant-scripts/bears_x1.txt", 0, "keyword", 0),
+                ProvenanceKey("altered-card-scripts/bears_x1.txt", 0, "keyword", 0),
             ),
         )
         finding = _named(
-            validate_corpus([*_healthy(), variant], sidecars=sidecars),
+            validate_corpus([*_healthy(), altered_card], sidecars=sidecars),
             "keyword provenance keys",
         )
         assert not finding.ok
         assert "0/" in finding.measured and "1 unchecked" in finding.measured
-        assert any("variant-scripts" in line and "--variant-scripts" in line
+        assert any("altered-card-scripts" in line and "--altered-card-scripts" in line
                    for line in finding.detail)
 
 

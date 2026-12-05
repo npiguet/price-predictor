@@ -190,14 +190,14 @@ def test_the_manifest_records_how_its_records_were_collected_and_read(
     definitions.write_text("{}", encoding="utf-8")
     odd = record_to_dict(CorpusFixture.resolution("g-clean-1.odd", game="g-clean-1"))
     odd["state"]["global"]["combat_substep"] = "third_strike"
-    variant = ProvenanceKey("variant-scripts/x_variant.txt", 0, "spell", 0)
-    # An attacker printing a line of the variant tree, which this build has no
+    altered_card = ProvenanceKey("altered-card-scripts/x_altered_card.txt", 0, "spell", 0)
+    # An attacker printing a line of the altered-card tree, which this build has no
     # root for: the survey's keyword read finds no line for it.
     from effects.domain.state_snapshot import CombatStatus
 
-    unrooted = _combat("g-clean-1.variant", "g-clean-1")
+    unrooted = _combat("g-clean-1.altered", "g-clean-1")
     unrooted = replace(unrooted, state=replace(unrooted.state, entities=(
-        make_entity("E0", "x variant", lines=lines_of(printed=(variant,)),
+        make_entity("E0", "x altered", lines=lines_of(printed=(altered_card,)),
                     combat=CombatStatus(attacking="P1")),)))
     from tests.unit.effects.record_builders import game_end_marker
 
@@ -207,7 +207,7 @@ def test_the_manifest_records_how_its_records_were_collected_and_read(
                                    + _line(game_end_marker(unrooted))))
 
     # A records set naming a tree the run has no root for is refused, naming it.
-    with pytest.raises(BuildCorpusError, match="variant-scripts"):
+    with pytest.raises(BuildCorpusError, match="altered-card-scripts"):
         a_corpus.build(tmp_path / "unrooted", keyword_definitions=definitions)
     assert not (tmp_path / "unrooted").exists(), "nothing under --output was touched"
     with open(a_corpus.records / "full-strength" / "run.0-extra.jsonl.gz", "wb") as handle:

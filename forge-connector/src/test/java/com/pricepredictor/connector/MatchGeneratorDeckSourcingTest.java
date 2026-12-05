@@ -87,9 +87,9 @@ class MatchGeneratorDeckSourcingTest {
     @Test
     void bothDecksRulesReachThePlayedMatch() {
         GeneratedDecksIndex.GeneratedDeck steered = new GeneratedDecksIndex.GeneratedDeck(
-                "variant", "COVERAGE", List.of("Llanowar Elves", "Forest"), "704.5f");
+                "altered-card", "COVERAGE", List.of("Llanowar Elves", "Forest"), "704.5f");
         GeneratedDecksIndex.GeneratedDeck plain = new GeneratedDecksIndex.GeneratedDeck(
-                "variant", "COVERAGE", List.of("Llanowar Elves", "Plains"));
+                "altered-card", "COVERAGE", List.of("Llanowar Elves", "Plains"));
         MatchGenerator.DeckSource decks = new MatchGenerator.DeckSource.FileSampled(
                 new GeneratedDecksIndex(List.of(steered, plain)));
         List<com.pricepredictor.connector.effects.DeckRules> played = new java.util.ArrayList<>();

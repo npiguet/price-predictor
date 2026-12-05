@@ -11,7 +11,7 @@ import java.nio.file.Path;
  * / {@code CollectorSupervisor.progress_path}). The line's content carries no
  * meaning — it is a tally, not a corpus — so a match writes it unconditionally,
  * independent of records-only mode and of the {@link SealedCorpus}: a counter must not
- * ride the same gate that keeps a coverage or variant round out of
+ * ride the same gate that keeps a coverage or altered-card round out of
  * {@code match-outcomes.txt} / {@code cards-played.txt}, or the round it
  * exists to bound could never end (see {@code MatchWorkerMain#recordMatch}).
  *

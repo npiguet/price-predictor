@@ -8,10 +8,10 @@ from pathlib import Path
 from effects.infrastructure.cli_common import (
     _EFFECT_MODEL_STORE,
     _LAYOUT_REFUSED,
+    _add_altered_card_scripts,
     _add_cards_folder,
     _add_recorded_tokenizer_paths,
     _add_variant,
-    _add_variant_scripts,
     config_from_args,
     exits_with,
 )
@@ -31,7 +31,7 @@ def _encode_abilities_parser(subparsers) -> None:
         help="The checkpoint to encode with (a baseline needs its own)",
     )
     _add_cards_folder(parser)
-    _add_variant_scripts(parser)
+    _add_altered_card_scripts(parser)
     _add_recorded_tokenizer_paths(parser)
     parser.add_argument(
         "--output-root", type=Path, required=True,

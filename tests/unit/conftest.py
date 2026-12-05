@@ -151,11 +151,11 @@ def killed_process_trees(request, _kill_guard: KillGuard) -> Iterator[list]:
 def _no_stale_staging_check(monkeypatch):
     """Never empty the machine's real Forge custom-cards directory.
 
-    The first JVM command a process builds clears the variant scripts a
-    killed ``collect-variants`` left staged there; a unit test building a
+    The first JVM command a process builds clears the altered-card scripts a
+    killed ``collect-altered-cards`` left staged there; a unit test building a
     command would otherwise reach the real ``../forge``."""
     monkeypatch.setattr(jvm_processes, "clear_stale_staging", lambda: None)
-    # A collect-variants claims the real directory before its sidecar pass.
+    # A collect-altered-cards claims the real directory before its sidecar pass.
     monkeypatch.setattr(custom_card_staging, "claim_staging", lambda directory=None: None)
 
 

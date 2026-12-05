@@ -160,8 +160,8 @@ class TestTheShippingCache:
     def _config(self, tmp_path):
         cards = tmp_path / "cardsfolder"
         tokens = tmp_path / "tokenscripts"
-        variants = tmp_path / "variant-scripts"
-        for folder in (cards / "s", tokens, variants):
+        altered_cards = tmp_path / "altered-card-scripts"
+        for folder in (cards / "s", tokens, altered_cards):
             folder.mkdir(parents=True)
         abilities = tmp_path / "abilities"
         _write_source(
@@ -180,17 +180,17 @@ class TestTheShippingCache:
             ),
         )
         _write_source(
-            variants, abilities,
+            altered_cards, abilities,
             SourceRows(
-                "Shock (variant)",
-                "shock_variant",
+                "Shock (altered card)",
+                "shock_altered_card",
                 ["DealDamage | NumDmg$ 5"],
                 [[0.5, 0.5]],
-                tree="variant-scripts",
+                tree="altered-card-scripts",
             ),
         )
         return evaluation_config(
-            cards_folders=(cards, tokens), variant_scripts=variants,
+            cards_folders=(cards, tokens), altered_card_scripts=altered_cards,
             abilities_root=abilities,
         )
 
@@ -204,7 +204,7 @@ class TestTheShippingCache:
         loaded = self._load(tmp_path)
         assert set(loaded.texts) == {"Flying", "Sacrifice | GainLife$ 3"}
 
-    def test_synthetic_variant_scripts_are_not_in_it(self, tmp_path):
+    def test_synthetic_altered_card_scripts_are_not_in_it(self, tmp_path):
         """A perturbed script is collection input, not a line the cache serves."""
         loaded = self._load(tmp_path)
         assert "DealDamage | NumDmg$ 5" not in loaded.texts

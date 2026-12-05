@@ -28,10 +28,10 @@ def parse(*argv: str):
     return build_parser().parse_args(["rule-counts", *argv])
 
 
-REQUIRED = ("--records-dir", "r", "--output", "o.json", "--variant-scripts", "")
+REQUIRED = ("--records-dir", "r", "--output", "o.json", "--altered-card-scripts", "")
 
 
-@pytest.mark.parametrize("flag", ["--records-dir", "--output", "--variant-scripts"])
+@pytest.mark.parametrize("flag", ["--records-dir", "--output", "--altered-card-scripts"])
 def test_the_paths_a_run_reads_and_writes_are_required(flag):
     """Artifact-layout rule 2: no default names where the counts go or what is read."""
     pairs = [REQUIRED[i:i + 2] for i in range(0, len(REQUIRED), 2)]
@@ -44,7 +44,7 @@ def test_the_paths_a_run_reads_and_writes_are_required(flag):
 def test_the_defaults_are_the_contract_s():
     args = parse(*REQUIRED)
     assert tuple(args.cards_folders) == tuple(DEFAULT_CARDS_FOLDER_PATHS)
-    assert args.variant_scripts is None
+    assert args.altered_card_scripts is None
     assert args.rules_dir == Path("rules")
     assert args.workers == 12
 
@@ -76,7 +76,7 @@ def _rules(tmp_path) -> Path:
 
 
 def _run(tmp_path, records: Path, workers: int = 1):
-    args = parse("--records-dir", str(records), "--variant-scripts", "",
+    args = parse("--records-dir", str(records), "--altered-card-scripts", "",
                  "--output", str(tmp_path / "counts.json"),
                  "--cards-folder", str(SIDECARS / "cardsfolder"),
                  "--rules-dir", str(_rules(tmp_path)), "--workers", str(workers))
@@ -193,14 +193,14 @@ def test_the_counts_file_lists_each_rule_s_carriers(tmp_path):
         for carrier in found:
             assert set(carrier) == {"script_file", "records", "lines"}
             assert carrier["script_file"].split("/")[0] in {"cardsfolder", "tokenscripts",
-                                                            "variant-scripts"}
+                                                            "altered-card-scripts"}
             for line in carrier["lines"]:
                 assert set(line) == {"key", "records"}
                 assert {"face", "trait_kind", "index_within_kind"} <= set(line["key"])
 
 
 def test_the_counts_file_names_its_records_generation(tmp_path):
-    """The steered variant round refuses counts of any other generation (FR-058g)."""
+    """The steered altered-card round refuses counts of any other generation (FR-058g)."""
     records = tmp_path / "records"
     records.mkdir()
     shutil.copyfile(GEN3, records / "gen3.jsonl.gz")

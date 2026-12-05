@@ -74,7 +74,7 @@ def test_a_card_disjoint_text_cap_of_zero_means_no_cap_either(tmp_path, shared_c
     assert store.load().card_disjoint_games == ("g-tainted",)
 
 
-# ── stage-four variants (FR-141: they are ability texts like any other) ──
+# ── stage-four altered cards (FR-141: they are ability texts like any other) ──
 
 
 def test_the_max_events_help_says_zero_disables_the_rule():

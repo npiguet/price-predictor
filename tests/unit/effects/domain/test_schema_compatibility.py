@@ -68,7 +68,6 @@ _FROZEN_ENVELOPE: dict[str, str] = {
     "subkind": "PlayabilitySubkind | TurnActionSubkind | None",
     "link_id": "str | None",
     "mirror_of": "str | None",
-    "variant_of": "str | None",
     "interventional": "bool",
     "fork": "bool",
     "synthetic": "bool",

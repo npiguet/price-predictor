@@ -241,8 +241,8 @@ class CorpusManifest:
     #: text keys were built on; the other surface keys every text differently.
     surface: Surface = field(metadata=_reads(Surface))
     vocab_path: str = field(metadata=_reads(str))
-    #: The variant tree the build resolved keys against, or "" when none.
-    variant_scripts: str = field(metadata=_reads(str))
+    #: The altered-card tree the build resolved keys against, or "" when none.
+    altered_card_scripts: str = field(metadata=_reads(str))
     holdout_permille: int = field(metadata=_reads(int))
     holdout_max_carriers: int = field(metadata=_reads(int))
     text_cap: int = field(metadata=_reads(int))
@@ -512,16 +512,16 @@ class CorpusManifest:
         the form every manifest so far was written in."""
         return HoldoutRule(self.holdout_permille, self.holdout_max_carriers)
 
-    def variant_scripts_or(self, given: Path | None) -> Path | None:
-        """The variant-script tree a run over this dataset reads: ``given``,
+    def altered_card_scripts_or(self, given: Path | None) -> Path | None:
+        """The altered-card tree a run over this dataset reads: ``given``,
         else the one the build resolved keys against, else None.
 
         Training and evaluation both take it, since a run reading no tree sees
-        every variant ability the build kept as no text.
+        every altered-card ability the build kept as no text.
         """
         if given is not None:
             return Path(given)
-        return Path(self.variant_scripts) if self.variant_scripts else None
+        return Path(self.altered_card_scripts) if self.altered_card_scripts else None
 
     def as_dict(self) -> dict[str, Any]:
         data = asdict(self)

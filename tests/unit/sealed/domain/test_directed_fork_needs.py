@@ -1,5 +1,5 @@
 """DR1: ``match-outcomes`` recomputes each listed rule's
-directed-fork probability from the forks its workers kept, as ``collect-variants``
+directed-fork probability from the forks its workers kept, as ``collect-altered-cards``
 does from its shards, so a rule whose side fills within a run stops forking."""
 
 from __future__ import annotations

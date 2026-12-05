@@ -16,7 +16,7 @@ import java.util.Random;
  * In-memory index of a generated-decks file for self-play match generation.
  *
  * <p>File format: one deck per line, {@code LABEL;SET_CODE;Card1|Card2|...|Card40},
- * and a steered variant round's deck adds the rule it is aimed at as a fourth
+ * and a steered altered-card round's deck adds the rule it is aimed at as a fourth
  * field, {@code LABEL;SET_CODE;Card1|...|Card40;RULE} (FR-058d).
  * The {@code LABEL} field is the deck label set by
  * {@code build-decks --label} and used as the {@code method_A} / {@code method_B}
@@ -153,7 +153,7 @@ public class GeneratedDecksIndex {
      * no real Forge edition), so when {@link #randomDeckFromSet} finds no
      * non-mirror candidate, this is the only source left that does not reach
      * Forge. A mirror match still puts every card in the round's decks into
-     * a game, which is all a coverage or variant round requires.
+     * a game, which is all a coverage or altered-card round requires.
      */
     public Optional<GeneratedDeck> randomAnyDeckFromSet(String setCode, Random random) {
         return anyOf(decksBySet.getOrDefault(setCode, List.of()), random);

@@ -135,19 +135,19 @@ def test_a_key_in_neither_list_raises_rather_than_reading_as_no_text(tmp_path):
 
 
 def test_an_unconfigured_tree_reads_as_no_text_and_is_counted(tmp_path):
-    """A variant key without ``--variant-scripts`` has no text (a build over
-    such records is refused, ``test_without_the_variant_tree_the_build_is_refused``),
+    """An altered-card key without ``--altered-card-scripts`` has no text (a build over
+    such records is refused, ``test_without_the_altered_card_tree_the_build_is_refused``),
     and is counted by tree rather than swallowed: a run missing a tree's root reads
     every text of it as none."""
     from effects.application.ability_text import text_for_key
 
     sidecars = SidecarCache({"cardsfolder": tmp_path})
-    key = ProvenanceKey("variant-scripts/x.txt", 0, "spell", 0)
+    key = ProvenanceKey("altered-card-scripts/x.txt", 0, "spell", 0)
     with pytest.raises(UnconfiguredTree):
         sidecars.path_for(key.script_file)
     assert text_for_key(key, sidecars, "script") is None
     assert text_for_key(key, sidecars, "prose") is None
-    assert sidecars.join_gaps().unconfigured == {"variant-scripts": 2}
+    assert sidecars.join_gaps().unconfigured == {"altered-card-scripts": 2}
 
 
 @pytest.mark.parametrize("surface", ["script", "prose"])

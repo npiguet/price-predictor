@@ -47,7 +47,7 @@ def test_no_flag_help_prints_a_pre_layout_default(capsys):
         help_text = capsys.readouterr().out
         for pre_layout in (
             "output/effects/records", "output/effects/reports", "output/effects/abilities",
-            "output/effects/corpus", "output/effects/variant-scripts", "models/effects/vocab",
+            "output/effects/corpus", "output/effects/altered-card-scripts", "models/effects/vocab",
             "output/effects/keyword-definitions", "output/effects/rule-counts",
             "output/sealed",
         ):
@@ -85,30 +85,31 @@ def test_a_refusal_s_reason_is_written_to_run_json(tmp_path: Path, monkeypatch):
     )
 
 
-def _corpus_recording_variants(root: Path, variants: str) -> Path:
+def _corpus_recording_altered_cards(root: Path, altered_cards: str) -> Path:
     from effects.infrastructure.corpus_store import CorpusStore
     from tests.unit.effects.domain.test_corpus_manifest import manifest
 
     corpus = root / "corpus"
     corpus.mkdir()
-    CorpusStore(corpus).save(manifest(variant_scripts=variants))
+    CorpusStore(corpus).save(manifest(altered_card_scripts=altered_cards))
     return corpus
 
 
-def test_the_trainer_lists_the_variant_tree_it_takes_from_the_corpus_manifest(tmp_path: Path):
-    corpus = _corpus_recording_variants(tmp_path, "output/effects/gen3/inputs/2026-11-01-variants")
+def test_the_trainer_lists_the_altered_card_tree_it_takes_from_the_corpus_manifest(tmp_path: Path):
+    corpus = _corpus_recording_altered_cards(
+        tmp_path, "output/effects/gen3/inputs/2026-11-01-altered-cards")
     args = parse_cli(["train-effect-model", "--corpus", str(corpus)])
 
     inputs = cli.RUN_MANIFESTS["train-effect-model"].input_paths(args)
 
-    assert Path("output/effects/gen3/inputs/2026-11-01-variants") in inputs
+    assert Path("output/effects/gen3/inputs/2026-11-01-altered-cards") in inputs
     assert corpus in inputs
 
 
-def test_the_flag_s_variant_tree_replaces_the_manifest_s(tmp_path: Path):
-    corpus = _corpus_recording_variants(tmp_path, "output/effects/gen3/inputs/recorded")
+def test_the_flag_s_altered_card_tree_replaces_the_manifest_s(tmp_path: Path):
+    corpus = _corpus_recording_altered_cards(tmp_path, "output/effects/gen3/inputs/recorded")
     args = parse_cli([
-        "train-effect-model", "--corpus", str(corpus), "--variant-scripts", "inputs/chosen",
+        "train-effect-model", "--corpus", str(corpus), "--altered-card-scripts", "inputs/chosen",
     ])
 
     inputs = cli.RUN_MANIFESTS["train-effect-model"].input_paths(args)
@@ -157,7 +158,7 @@ def _checkpoint(root: Path, corpus: Path) -> tuple[Path, Path, Path]:
 
 
 def test_the_evaluator_lists_what_it_takes_from_the_checkpoint(tmp_path: Path):
-    corpus = _corpus_recording_variants(tmp_path, "output/effects/gen3/inputs/recorded")
+    corpus = _corpus_recording_altered_cards(tmp_path, "output/effects/gen3/inputs/recorded")
     checkpoint, vocab, keywords = _checkpoint(tmp_path, corpus)
     args = parse_cli(["evaluate-effect-model", "--checkpoint", str(checkpoint)])
 

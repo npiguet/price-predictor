@@ -7,12 +7,12 @@ came from, which decides what it can be trusted for:
 - ``fork``: a probe's, an intervention's or a protection fork's record, which
   re-records a moment of its live game, whatever else it carries;
 - ``aimed``: the record carries ``aimed_at`` (a directed fork, or a coverage or
-  variant run aimed at rules), whatever its game;
+  altered-card run aimed at rules), whatever its game;
 - ``random_player``: a natural record of a game with a random player;
 - ``forge_ai``: a natural record of a game the Forge AI played on both seats.
 
 Per rule the counts also list its carriers (FR-058f), the cards the steered
-variant round edits: the script file of every card that is a condition entity
+altered-card round edits: the script file of every card that is a condition entity
 of the rule's tags, with the lines the tags act through on it and the records
 of each. A line acted through is an acting key of the record (the acting line)
 on the carrier's script; where none is, the carrier's keyword line of the
@@ -79,7 +79,7 @@ class RuleCounts:
     #: key None, each line its tags act through under the line's key.
     carriers: Counter = field(default_factory=Counter)
     #: The records' generation (``gen-3``), which the steered
-    #: variant round checks (FR-058g); set once over the whole set.
+    #: altered-card round checks (FR-058g); set once over the whole set.
     generation: str = field(default="", metadata=NOT_MERGED)
     #: What reading the shards met without stopping, handed back by each
     #: worker: values outside the closed lists, damaged last members.

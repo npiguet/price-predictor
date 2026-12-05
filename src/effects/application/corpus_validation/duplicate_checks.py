@@ -22,7 +22,7 @@ from effects.domain.records import EffectRecord, is_game_end
 #: blanked before hashing; ``mode`` is constant within a run.
 _IDENTITY_FIELDS = (
     "record_id", "run_id", "timestamp", "game_id",
-    "link_id", "mirror_of", "variant_of", "mode",
+    "link_id", "mirror_of", "mode",
 )
 
 

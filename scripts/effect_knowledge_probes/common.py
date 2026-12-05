@@ -75,10 +75,10 @@ def load_checkpoint(path: Path):
         raise SystemExit(f"{path}: {error}") from None
 
 
-def sidecar_cache(cards_folders: Iterable[Path], variant_scripts: Path | None = None):
+def sidecar_cache(cards_folders: Iterable[Path], altered_card_scripts: Path | None = None):
     from effects.infrastructure.converted_trees import SourceTrees
 
-    return SourceTrees.of(cards_folders, variant_scripts).sidecar_cache()
+    return SourceTrees.of(cards_folders, altered_card_scripts).sidecar_cache()
 
 
 def sidecar_paths(cards_folders: Iterable[Path]) -> list[Path]:
@@ -287,12 +287,12 @@ class ProbeModel:
 @dataclass(frozen=True)
 class ModelSources:
     """Where :func:`load_probe_model` reads beyond the checkpoint file: the
-    vocabulary and keyword files, an already loaded checkpoint, the variant-script tree."""
+    vocabulary and keyword files, an already loaded checkpoint, the altered-card tree."""
 
     vocab_path: Path | None = None
     keyword_path: Path | None = None
     checkpoint: object = None
-    variant_scripts: Path | None = None
+    altered_card_scripts: Path | None = None
 
 
 def load_probe_model(
@@ -306,7 +306,7 @@ def load_probe_model(
     Through the evaluator's loader, so the probes read the model exactly as
     gate 1 does: the encoder built at its recorded size, keywords expanded at
     the inference constant, the variant masks applied, and the sidecars read
-    over the same trees, the variant-script tree among them.
+    over the same trees, the altered-card tree among them.
     """
     from effects.application.model_loading import load_runnable
     from effects.infrastructure.effect_model_store import inference_files
@@ -318,7 +318,7 @@ def load_probe_model(
                             keywords=sources.keyword_path)
     runnable = load_runnable(
         checkpoint, files=files,
-        sidecars=sidecar_cache(cards_folders, sources.variant_scripts), records=records,
+        sidecars=sidecar_cache(cards_folders, sources.altered_card_scripts), records=records,
     )
     return ProbeModel(
         checkpoint=checkpoint, encoder=runnable.encoder, model=runnable.model,
@@ -396,7 +396,7 @@ class ProbeContext:
 
     The curated corpus it trained on, verified against the digest the
     checkpoint pinned; the sidecar trees it resolved keys against; and the
-    variant-script tree that corpus records, without which a variant card's
+    altered-card tree that corpus records, without which an altered card's
     ability keys resolve to no text. No probe names a corpus, a selection set or a
     tree of its own, so every one runs unchanged on any checkpoint.
     """
@@ -407,14 +407,14 @@ class ProbeContext:
     manifest: object
     corpus_digest: str
     cards_folders: tuple[Path, ...]
-    variant_scripts: Path | None
+    altered_card_scripts: Path | None
     _sidecars: object = field(default=None, repr=False)
     _listed: dict | None = field(default=None, repr=False)
 
     def sidecars(self):
         """One sidecar cache over the checkpoint's trees, built on first use."""
         if self._sidecars is None:
-            self._sidecars = sidecar_cache(self.cards_folders, self.variant_scripts)
+            self._sidecars = sidecar_cache(self.cards_folders, self.altered_card_scripts)
         return self._sidecars
 
     def stratum_shards(self, stratum: str) -> tuple[Path, ...]:
@@ -439,7 +439,8 @@ class ProbeContext:
         return load_probe_model(
             self.checkpoint_path, list(self.cards_folders), records,
             ModelSources(vocab_path=vocab_path, keyword_path=keyword_path,
-                         checkpoint=self.checkpoint, variant_scripts=self.variant_scripts),
+                         checkpoint=self.checkpoint,
+                         altered_card_scripts=self.altered_card_scripts),
         )
 
 
@@ -478,7 +479,7 @@ def probe_context(
     *,
     corpus: Path | None = None,
     cards_folders: Iterable[Path] | None = None,
-    variant_scripts: Path | None = None,
+    altered_card_scripts: Path | None = None,
 ) -> ProbeContext:
     """Resolve one checkpoint's probing inputs; an explicit argument overrides.
 
@@ -490,13 +491,13 @@ def probe_context(
     corpus = _curated_corpus(checkpoint, corpus)
     manifest, digest = _verified_manifest(corpus, checkpoint_path, checkpoint.provenance)
     folders = _probe_folders(checkpoint, cards_folders)
-    if variant_scripts is None and manifest.variant_scripts:
-        variant_scripts = rooted(manifest.variant_scripts)
+    if altered_card_scripts is None and manifest.altered_card_scripts:
+        altered_card_scripts = rooted(manifest.altered_card_scripts)
     return ProbeContext(
         checkpoint_path=Path(checkpoint_path), checkpoint=checkpoint, corpus=corpus,
         manifest=manifest, corpus_digest=digest,
         cards_folders=tuple(Path(f) for f in folders),
-        variant_scripts=variant_scripts,
+        altered_card_scripts=altered_card_scripts,
     )
 
 

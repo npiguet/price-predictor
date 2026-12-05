@@ -11,10 +11,10 @@ This file holds what applies to any work in the package. The detail is in `src/e
 | Read | Before |
 |---|---|
 | `docs/record-format.md` | reading or writing effect-record shards or records in any code or script; changing a record member |
-| `docs/text-encoding.md` | touching provenance sidecars, the tokenizer, the vocabulary, keyword definitions, the ability cache or the variant-script tree; running `extract-keyword-definitions`, `build-vocab` or `encode-abilities` |
+| `docs/text-encoding.md` | touching provenance sidecars, the tokenizer, the vocabulary, keyword definitions, the ability cache or the altered-card tree; running `extract-keyword-definitions`, `build-vocab` or `encode-abilities` |
 | `docs/collection-internals.md` | changing a Java collector, a hook, a cap flag or the random player; interpreting what a record's board, events, duration or absence of an event means |
 | `docs/forks.md` | changing or diagnosing interventions, damage-step probes, protection forks or directed forks; registering a directed rule |
-| `docs/collection-runs.md` | running, babysitting or changing `collect-coverage`, `collect-variants`, `validate-corpus`, `field-coverage` or a `sealed match-outcomes --effect-records` run; changing how workers are recycled, stopped or killed; proposing a change to the workers' heap or lifetime |
+| `docs/collection-runs.md` | running, babysitting or changing `collect-coverage`, `collect-altered-cards`, `validate-corpus`, `field-coverage` or a `sealed match-outcomes --effect-records` run; changing how workers are recycled, stopped or killed; proposing a change to the workers' heap or lifetime |
 | `docs/rules-catalogue.md` | editing `rules/`, a detector family or rule tagging; running or reading `rule-counts` |
 | `docs/corpus-building.md` | running or changing `build-corpus` or `holdout-cards`; anything that depends on the split, the strata, curation or the manifest |
 | `docs/training.md` | running or changing `train-effect-model`, a loss, the rule mask or a training flag; changing `application/surface_batching.py` or a baseline variant's masks |
@@ -31,7 +31,7 @@ This file holds what applies to any work in the package. The detail is in `src/e
 - `build-corpus` — curates the raw shard corpus into a fixed dataset: the split, the three strata and `manifest.json` (`docs/corpus-building.md`).
 - `encode-abilities` — computes the per-ability embedding cache once, offline (`docs/text-encoding.md`).
 - `collect-coverage` — plays decks over the whole converted corpus, weighted toward the cards with the fewest records (`docs/collection-runs.md`).
-- `collect-variants` — perturbs Forge source scripts and plays the variants, untargeted or steered at short rules (`docs/collection-runs.md`).
+- `collect-altered-cards` — perturbs Forge source scripts and plays the altered cards, untargeted or steered at short rules (`docs/collection-runs.md`).
 - `holdout-cards` — writes the depletion list `sealed generate-pools --exclude-cards` reads (`docs/corpus-building.md`).
 - `validate-corpus` — measures the corpus invariants over a shard directory; meant for the first minutes of a collection pass (`docs/collection-runs.md`).
 - `field-coverage` — names every record field a corpus never varied (`docs/collection-runs.md`).
@@ -71,9 +71,9 @@ Rebuild the fat JAR afterwards, always: the worker links against the freshly ins
 Where each format is described:
 
 - Effect-record shards, the record envelope and dropped-event counts: `docs/record-format.md`.
-- Provenance sidecars, keyword definitions, the ability cache and variant scripts: `docs/text-encoding.md`.
+- Provenance sidecars, keyword definitions, the ability cache and altered-card scripts: `docs/text-encoding.md`.
 - The selection set: `docs/evaluation.md`.
 - The curated dataset and its manifest: `docs/corpus-building.md`.
 - Checkpoints and `resume.pt`, in the run directory `--model-output` names: `docs/checkpoints.md`.
 
-Paths follow the `artifact-layout` skill: effects work reads and writes only under `output/effects/<gen>/` and `models/effects/<gen>/`, every path passed explicitly. No flag defaults to a path under `output/` or `models/`: the trainer's `--model-output`, `encode-abilities --checkpoint`, the records, corpus, keyword, vocabulary, variant-script, cache, report and evaluated-checkpoint paths are required flags (`--effect-records` on a collector may be replaced by `--training-corpus`), and `domain/default_paths.py` holds the sources only (`DEFAULT_CARDS_FOLDERS`, the gen-3 converted tree, and Forge's card scripts and MTGJSON's dump). A config field with no default is a required flag (`cli_common.add_config_flags`). Each command's `RUN_MANIFESTS` entry lists every path it reads, those it takes from a corpus manifest or a checkpoint included (`infrastructure/recorded_inputs.py`), and a refusal's reason reaches `run.json`'s outcome (`cli_common.exits_with`). The ability cache (`encode-abilities --output-root`) is never put in a converted card tree: `sealed encode-cards --clean` deletes every `.npz` where it encodes, by default that tree.
+Paths follow the `artifact-layout` skill: effects work reads and writes only under `output/effects/<gen>/` and `models/effects/<gen>/`, every path passed explicitly. No flag defaults to a path under `output/` or `models/`: the trainer's `--model-output`, `encode-abilities --checkpoint`, the records, corpus, keyword, vocabulary, altered-card-script, cache, report and evaluated-checkpoint paths are required flags (`--effect-records` on a collector may be replaced by `--training-corpus`), and `domain/default_paths.py` holds the sources only (`DEFAULT_CARDS_FOLDERS`, the gen-3 converted tree, and Forge's card scripts and MTGJSON's dump). A config field with no default is a required flag (`cli_common.add_config_flags`). Each command's `RUN_MANIFESTS` entry lists every path it reads, those it takes from a corpus manifest or a checkpoint included (`infrastructure/recorded_inputs.py`), and a refusal's reason reaches `run.json`'s outcome (`cli_common.exits_with`). The ability cache (`encode-abilities --output-root`) is never put in a converted card tree: `sealed encode-cards --clean` deletes every `.npz` where it encodes, by default that tree.

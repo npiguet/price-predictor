@@ -1,4 +1,4 @@
-"""The two collectors, ``collect-coverage`` and ``collect-variants``: their
+"""The two collectors, ``collect-coverage`` and ``collect-altered-cards``: their
 parsers, the caps and config they share, and the refusals each checks before
 any worker starts.
 """
@@ -12,8 +12,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from effects.application.collect_altered_cards import CollectAlteredCardsConfig
 from effects.application.collect_coverage import CollectCoverageConfig
-from effects.application.collect_variants import CollectVariantsConfig
 from effects.application.collector_common import (
     CollectionFlags,
     collection_target,
@@ -92,55 +92,55 @@ def _collect_coverage_parser(subparsers) -> None:
     add_cap_flags(parser)
 
 
-def _collect_variants_parser(subparsers) -> None:
+def _collect_altered_cards_parser(subparsers) -> None:
     parser = subparsers.add_parser(
-        "collect-variants",
+        "collect-altered-cards",
         help=(
             "Perturb Forge card scripts by one parameter and play the results, "
             "so the corpus contains texts no real card prints"
         ),
     )
-    parser.set_defaults(func=run_collect_variants)
+    parser.set_defaults(func=run_collect_altered_cards)
     _add_effect_records(
         parser, required=False,
         help_text="Destination shard directory, a records run; this or --training-corpus names it",
     )
-    add_config_flags(parser, CollectVariantsConfig, only=(
-        "forge_cards_path", "variant_scripts", "round", "variant_games",
-        "no_progress_rounds", "rule_counts", "steer_floor", "steer_variants",
+    add_config_flags(parser, CollectAlteredCardsConfig, only=(
+        "forge_cards_path", "altered_card_scripts", "round", "altered_card_games",
+        "no_progress_rounds", "rule_counts", "steer_floor", "steer_altered_cards",
         "steer_min_gain", "steer_iterations", "seed",
     ))
-    _add_holdout_sources(parser, excluded="held-out cards, and their variants,")
-    # A variant printing a held-out text is dropped under this rule, so it has
+    _add_holdout_sources(parser, excluded="held-out cards, and their altered cards,")
+    # An altered card printing a held-out text is dropped under this rule, so it has
     # to be the one build-corpus is given.
     _add_cards_folder(parser)
     _add_holdout_flags(parser)
-    add_config_flags(parser, CollectVariantsConfig, only=(
+    add_config_flags(parser, CollectAlteredCardsConfig, only=(
         "decks_per_round", "workers", "stop_timeout", "recycle_seconds",
         "allow_degraded",
     ))
     parser.add_argument(
         "--continues", action="append", default=None, metavar="RUN_ID",
         help=(
-            "The run id of an interrupted collect-variants run into the same "
+            "The run id of an interrupted collect-altered-cards run into the same "
             "--effect-records (its run.json's invocations name it): its shards' "
-            "games count before the first round, so no finished variant is "
+            "games count before the first round, so no finished altered card is "
             "played again. Pass the same --seed. Repeatable; untargeted round only"
         ),
     )
     add_cap_flags(parser)
     # Directed forks run here as on match-outcomes, startup check included
-    # (collect_variants.run); the rules also aim every record.
+    # (collect_altered_cards.run); the rules also aim every record.
     add_directed_fork_flags(parser)
     parser.set_defaults(takes_directed_forks=True)
 
 
 def collection_caps(args: argparse.Namespace) -> CollectionCaps:
-    """The caps of a ``collect-coverage`` or ``collect-variants`` run.
+    """The caps of a ``collect-coverage`` or ``collect-altered-cards`` run.
 
     Every record of either is aimed (FR-009a): ``aimed_at`` lists the run's
     ``--directed-fork-rules``, and is empty, never absent, where it names none.
-    Only ``collect-variants`` takes directed forks for them (FR-012); on
+    Only ``collect-altered-cards`` takes directed forks for them (FR-012); on
     ``collect-coverage`` the list is a label and no fork is taken.
     """
     rules = tuple(getattr(args, "directed_fork_rules", ()))
@@ -187,7 +187,7 @@ def holdout_source_error(args: argparse.Namespace) -> str | None:
     """Why a collector cannot run without a holdout source, or None (FR-058g).
 
     Without ``--exclude-cards``, ``--split-from`` or ``--training-corpus`` a
-    coverage round decks the held-out cards and a variant round varies them,
+    coverage round decks the held-out cards and an altered-card round varies them,
     so their texts reach training. The held-out round (``--only-cards``) decks
     them on purpose and needs none.
     """
@@ -206,14 +206,14 @@ def holdout_source_error(args: argparse.Namespace) -> str | None:
 
 
 def steered_round_error(args: argparse.Namespace) -> str | None:
-    """Why a steered variant round cannot start, or None (FR-058g).
+    """Why a steered altered-card round cannot start, or None (FR-058g).
 
     It aims at the pairs the counts of the corpus being collected show short,
     so it needs ``--rule-counts``, written by ``rule-counts`` over gen-3 records.
     """
-    from effects.domain.variant_rounds import VariantRound
+    from effects.domain.altered_card_rounds import AlteredCardRound
 
-    if getattr(args, "round", None) is not VariantRound.STEERED:
+    if getattr(args, "round", None) is not AlteredCardRound.STEERED:
         return None
     if args.rule_counts is None:
         return "--round steered needs --rule-counts, the corpus's own gen-3 counts"
@@ -236,21 +236,21 @@ def steered_round_error(args: argparse.Namespace) -> str | None:
 
 
 def continues_error(config: Any) -> str | None:
-    """Why ``collect-variants --continues`` cannot resume, or None.
+    """Why ``collect-altered-cards --continues`` cannot resume, or None.
 
     Only the untargeted round resumes: a steered run's iterations aim at the
     counts of the corpus as it stands, so it starts again from fresh
     ``rule-counts``. A run id naming no shard under ``--effect-records`` is a
     typo or another directory, and would resume nothing.
     """
-    from effects.domain.variant_rounds import VariantRound
+    from effects.domain.altered_card_rounds import AlteredCardRound
     from effects.infrastructure.shard_io import iter_shards
     from price_predictor.infrastructure.run_manifest import refused_run_ids
 
     continues = getattr(config, "continues", ())
     if not continues:
         return None
-    if config.round is VariantRound.STEERED:
+    if config.round is AlteredCardRound.STEERED:
         return (
             "--continues resumes the untargeted round only; rerun rule-counts "
             "and start a new steered run"
@@ -323,7 +323,7 @@ def _collector_runner(command: str, config_type: type, module: str) -> Callable:
         CollectorRefusal: 1, _LAYOUT_REFUSED: 1, UnacceptedGenerationError: 1,
         "price_predictor.infrastructure.forge_worker_pool.WorkerStartError": 1,
         "price_predictor.domain.worker_status.WorkerEngineRefused": 1,
-        "effects.application.steered_variants.SteeredRoundStalled": 1,
+        "effects.application.steered_altered_cards.SteeredRoundStalled": 1,
     })
     def run(args: argparse.Namespace) -> int:
         error = _flag_error(args)
@@ -348,6 +348,6 @@ def _collector_runner(command: str, config_type: type, module: str) -> Callable:
 run_collect_coverage = _collector_runner(
     "collect-coverage", CollectCoverageConfig, "effects.application.collect_coverage",
 )
-run_collect_variants = _collector_runner(
-    "collect-variants", CollectVariantsConfig, "effects.application.collect_variants",
+run_collect_altered_cards = _collector_runner(
+    "collect-altered-cards", CollectAlteredCardsConfig, "effects.application.collect_altered_cards",
 )

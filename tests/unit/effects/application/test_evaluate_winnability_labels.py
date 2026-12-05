@@ -1,7 +1,7 @@
 """Where the evaluator's paths come from.
 
 ``--winnability-labels`` reaches the decodability battery (Story 6 scenario 7),
-and the variant tree defaults to the one the checkpoint's corpus recorded.
+and the altered-card tree defaults to the one the checkpoint's corpus recorded.
 """
 
 from __future__ import annotations
@@ -53,23 +53,23 @@ def test_the_paths_a_run_reads_have_no_default(flag, capsys):
 # ── defaults the corpus manifest supplies ────────────────────────────────
 
 
-def test_the_variant_tree_defaults_to_the_one_the_corpus_recorded():
-    """Without it every variant card's ability key resolves to no text."""
+def test_the_altered_card_tree_defaults_to_the_one_the_corpus_recorded():
+    """Without it every altered card's ability key resolves to no text."""
     from effects.application.evaluation_context import with_corpus_defaults
 
-    recorded = manifest(variant_scripts="output/effects/variant-scripts/")
+    recorded = manifest(altered_card_scripts="output/effects/altered-card-scripts/")
     config = with_corpus_defaults(evaluation_config(), recorded)
-    assert config.variant_scripts == Path("output/effects/variant-scripts/")
+    assert config.altered_card_scripts == Path("output/effects/altered-card-scripts/")
 
 
-def test_an_explicit_variant_tree_or_none_recorded_is_kept():
+def test_an_explicit_altered_card_tree_or_none_recorded_is_kept():
     from effects.application.evaluation_context import with_corpus_defaults
 
-    chosen = evaluation_config(variant_scripts=Path("elsewhere"))
-    recorded = manifest(variant_scripts="output/effects/variant-scripts/")
-    assert with_corpus_defaults(chosen, recorded).variant_scripts == Path("elsewhere")
-    blank = manifest(variant_scripts="")
-    assert with_corpus_defaults(evaluation_config(), blank).variant_scripts is None
+    chosen = evaluation_config(altered_card_scripts=Path("elsewhere"))
+    recorded = manifest(altered_card_scripts="output/effects/altered-card-scripts/")
+    assert with_corpus_defaults(chosen, recorded).altered_card_scripts == Path("elsewhere")
+    blank = manifest(altered_card_scripts="")
+    assert with_corpus_defaults(evaluation_config(), blank).altered_card_scripts is None
 
 
 # ── where the report goes and where the selection set is read ────────────

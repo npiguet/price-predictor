@@ -31,7 +31,7 @@ final class CollectorContext {
     private final String randomPlayerId;
     /**
      * The rules the game is aimed at (FR-009a), or null for a game aimed at
-     * none: a {@code collect-coverage} or {@code collect-variants} run stamps
+     * none: a {@code collect-coverage} or {@code collect-altered-cards} run stamps
      * its rules, possibly none, on every record it writes, and a game a
      * steered deck plays stamps its two decks' rules instead (FR-058d,
      * {@link DeckRules}); a {@code match-outcomes} run stamps nothing, and only

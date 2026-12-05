@@ -332,7 +332,7 @@ def _flag_fields(config: BuildCorpusConfig) -> dict:
     return {
         "seed": config.seed,
         "vocab_path": recorded_path(config.vocab_path),
-        "variant_scripts": recorded_path(config.variant_scripts),
+        "altered_card_scripts": recorded_path(config.altered_card_scripts),
         "holdout_permille": config.holdout.permille,
         "holdout_max_carriers": config.holdout.max_carriers,
         "text_cap": config.text_cap,

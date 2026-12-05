@@ -1,10 +1,10 @@
-"""Taking a variant round's scripts back out of Forge's custom-cards directory.
+"""Taking an altered-card round's scripts back out of Forge's custom-cards directory.
 
-Every worker of a variant round, and the sidecar pass before it, copies the
-variant tree into Forge's custom-cards directory before Forge reads its card
+Every worker of an altered-card round, and the sidecar pass before it, copies the
+altered-card tree into Forge's custom-cards directory before Forge reads its card
 database (``ForgeEnvironmentInitializer.stageCustomCards``), and lists what it
 copied in a manifest there. The next staging clears that list first, but
-between two variant rounds the scripts would stay loaded into every Forge
+between two altered-card rounds the scripts would stay loaded into every Forge
 startup on the machine (FR-058b). A round removes them when it ends.
 """
 
@@ -29,12 +29,12 @@ def custom_cards_dir() -> Path:
 def claim_staging() -> None:
     """Record this process as the staging's owner before anything is staged,
     so another command's first JVM leaves the staging alone while this run
-    lasts (``custom_card_staging.clear_stale_staging``); :func:`unstage_variants`
+    lasts (``custom_card_staging.clear_stale_staging``); :func:`unstage_altered_cards`
     drops the record."""
     custom_card_staging.claim_staging()
 
 
-def unstage_variants(directory: Path | None = None) -> int:
+def unstage_altered_cards(directory: Path | None = None) -> int:
     """Delete every file the last staging copied into ``directory`` (default
     :func:`custom_cards_dir`), as its manifest names them, empty the manifest
     and drop the owner record; returns how many were deleted. A card a person
@@ -46,7 +46,7 @@ def unstage_variants(directory: Path | None = None) -> int:
     try:
         removed = custom_card_staging.unstage_custom_cards(directory)
     except (OSError, ValueError) as exc:
-        logger.warning("Could not unstage the variant scripts in %s: %s", directory, exc)
+        logger.warning("Could not unstage the altered-card scripts in %s: %s", directory, exc)
         return 0
-    logger.info("Unstaged %d variant script(s) from %s", removed, directory)
+    logger.info("Unstaged %d altered-card script(s) from %s", removed, directory)
     return removed

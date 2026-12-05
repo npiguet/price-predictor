@@ -83,7 +83,7 @@ _ALLOWED: dict[str, set[str] | None] = {
     # build-corpus over it refuse another.
     "price_predictor.infrastructure.records_conversion": {"record_collection", "require_joinable"},
     "price_predictor.domain.converted_provenance": {"Conversion", "ConversionRefused"},
-    # A directed rule's fork probability, one formula for collect-variants and
+    # A directed rule's fork probability, one formula for collect-altered-cards and
     # sealed match-outcomes, which never imports effects.
     "price_predictor.domain.directed_fork_probabilities": {"directed_fork_probability"},
     "sealed.domain.manabase": {"compute_basic_lands"},

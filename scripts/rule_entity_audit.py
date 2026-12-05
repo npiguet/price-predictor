@@ -809,9 +809,9 @@ def _run(args: argparse.Namespace) -> int:
     started = time.monotonic()
     manifest = json.loads((args.manifest or args.corpus / "manifest.json").read_text("utf-8"))
     verdicts = {rule: entry.get("verdict", "") for rule, entry in manifest["rule_map"].items()}
-    variant = manifest.get("variant_scripts") or None
+    altered_card = manifest.get("altered_card_scripts") or None
     roots = SourceTrees.of(args.cards_folders or DEFAULT_CARDS_FOLDER_PATHS,
-                           variant).sidecar_roots()
+                           altered_card).sidecar_roots()
     indexes = family_indexes(DetectorIndex.of(load_scenarios(args.rules_dir)))
     tag = family_tagger(indexes, process_sidecars(roots))
     audit = _manifest_audit(manifest)

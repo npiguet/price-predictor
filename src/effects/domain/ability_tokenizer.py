@@ -488,7 +488,7 @@ class AbilityTokenizer:
 
     def _tag_keyword_line(self, tokens: list[Token], text: str) -> list[Token]:
         """Tag a keyword line's first token; a script reading's keyword is
-        read after its opener, so a variant's ``Protection from red`` is one."""
+        read after its opener, so an altered card's ``Protection from red`` is one."""
         if not tokens:
             return tokens
         opener = len(SCRIPT_READING) + 1 if is_script_reading(text) else 0

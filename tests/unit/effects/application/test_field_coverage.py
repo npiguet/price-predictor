@@ -393,7 +393,7 @@ class TestTheGen3Fields:
         assert [path for path in WALK_PATHS if path not in coverage] == []
         constant = {path for path in WALK_PATHS if coverage[path].constant}
         assert {path for path in constant if path in FIXED_PATHS} == {
-            "record.generation", "record.variant_of", "record.synthetic", "record.curation",
+            "record.generation", "record.synthetic", "record.curation",
             "record.state.tiers",
         }
         held = _held_constant_by_the_pilot() | _event_members_held_constant()

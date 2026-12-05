@@ -35,7 +35,7 @@ SECONDS_PER_SCRIPT = 0.1
 def scaled_timeout(scripts: int) -> float:
     """The timeout of a main that makes one pass over ``scripts`` scripts or
     names: ``FORGE_STARTUP_SECONDS + SECONDS_PER_SCRIPT × scripts``, never
-    below :data:`ONE_SHOT_TIMEOUT_SECONDS`. The variant tree is append-only
+    below :data:`ONE_SHOT_TIMEOUT_SECONDS`. The altered-card tree is append-only
     (about 32,000 scripts after one untargeted round, some 2,000 more per
     steered iteration), so a constant would one day kill a pass that was
     merely long."""
@@ -54,16 +54,16 @@ def write_keyword_definitions(output_path: Path) -> int:
     return _run("KeywordDefinitionMain", ["--output", str(output_path)])
 
 
-def write_variant_sidecars(variants_path: Path) -> int:
-    """Write a sidecar beside every script in ``variants_path``; return the exit code.
+def write_altered_card_sidecars(altered_cards_path: Path) -> int:
+    """Write a sidecar beside every script in ``altered_cards_path``; return the exit code.
 
     From Java because a key's ``index_within_kind`` is the trait's position in
     Forge's runtime trait list; a Python numbering would be a second parser
     that drifts silently, since the join fails loudly only on a missing key.
     """
-    scripts = sum(1 for _ in Path(variants_path).rglob("*.txt"))
+    scripts = sum(1 for _ in Path(altered_cards_path).rglob("*.txt"))
     return _run(
-        "VariantSidecarMain", ["--variants-path", str(variants_path)],
+        "AlteredCardSidecarMain", ["--altered-cards-path", str(altered_cards_path)],
         timeout=scaled_timeout(scripts),
     )
 

@@ -68,7 +68,7 @@ game-end record, an Aura whose host an effect touches and leaves in place, a
 zone change a replacement replaced, a rewrite through a keyword's line, an
 activated line's effect half dealing damage to any target, and an attackers
 record listing no legal attacker beside a noncreature permanent.
-Face-down keys name ``variant-scripts/``: pass that tree as a ``--cards-folder``
+Face-down keys name ``altered-card-scripts/``: pass that tree as a ``--cards-folder``
 too when the records name it. The sidecars directory is
 emptied first, so it holds exactly the sidecars the records name.
 
@@ -97,7 +97,7 @@ def _parser() -> argparse.ArgumentParser:
                              "one filling only the categories the earlier left unfilled")
     parser.add_argument("--cards-folder", action="append", type=Path, required=True,
                         help="a converted tree, named by its last path segment "
-                             "(cardsfolder, tokenscripts, variant-scripts); repeatable")
+                             "(cardsfolder, tokenscripts, altered-card-scripts); repeatable")
     parser.add_argument("--output", type=Path, required=True,
                         help="the fixture, e.g. tests/fixtures/effects/gen3-records.jsonl.gz")
     parser.add_argument("--sidecars-out", type=Path, required=True,
@@ -158,7 +158,7 @@ def main() -> int:
     selection = Selection(categories_for(sidecars, args.cards_folder),
                           args.per_category, forge_ai_wanted=True)
     # Interleave the collection runs rather than reading one run's shards first,
-    # so a category only another run reaches (probes, variants) is found early;
+    # so a category only another run reaches (probes, altered cards) is found early;
     # a later directory only fills what the earlier ones left unfilled.
     shards = [shard for directory in args.records_dir for shard in interleaved(directory)]
     scan(shards[: args.max_shards], selection)

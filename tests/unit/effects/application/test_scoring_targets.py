@@ -16,7 +16,7 @@ _SCORED = 16
 
 def _manifest(vocab) -> CorpusManifest:
     return CorpusManifest(
-        seed=1, surface="script", vocab_path=str(vocab), variant_scripts="",
+        seed=1, surface="script", vocab_path=str(vocab), altered_card_scripts="",
         holdout_permille=20, holdout_max_carriers=8, text_cap=0,
         card_disjoint_text_cap=0, training_records=1, class_mix={}, delivered_mix={},
         held_out_cards=(), held_out_texts=(), card_disjoint_games=(),

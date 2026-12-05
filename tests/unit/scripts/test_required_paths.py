@@ -42,16 +42,16 @@ COMMANDS = {
         ["scripts/split_half_reliability.py"], ("--cards-played", "--cards-folder")),
     "effect_sweep_arm": (
         ["scripts/effect_sweep_arm.py"],
-        ("--vocab-path", "--variant-scripts", "--probe-set-dir")),
+        ("--vocab-path", "--altered-card-scripts", "--probe-set-dir")),
     "plot_effect_model_training": (
         ["scripts/plot_effect_model_training.py"], ("--runs-dir", "--out-dir")),
     "rule_entity_audit": (["scripts/rule_entity_audit.py"], ("--corpus", "--output")),
     "analyze_keyword_combat_avoidance": (
         ["scripts/analyze_keyword_combat_avoidance.py", "records"],
-        ("--cards-folder", "--tokenscripts", "--variant-scripts")),
+        ("--cards-folder", "--tokenscripts", "--altered-card-scripts")),
     "effect_embedding_probes/build_texts": (
         ["scripts/effect_embedding_probes/build_texts.py"],
-        ("--checkpoint", "--abilities-root", "--reports-dir", "--variant-scripts")),
+        ("--checkpoint", "--abilities-root", "--reports-dir", "--altered-card-scripts")),
     "effect_embedding_probes/effect_profiles": (
         ["scripts/effect_embedding_probes/effect_profiles.py"],
         ("--checkpoint", "--abilities-root", "--reports-dir")),

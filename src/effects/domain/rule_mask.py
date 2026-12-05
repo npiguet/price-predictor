@@ -17,7 +17,7 @@ outputs other than the drawn rules' weighing ``natural_share / copies``.
 Under ``hard`` a natural copy trains everything at full weight; under ``soft``
 it weighs as any copy does, a record no copy was drawn for at one (n = d). A
 record aimed at a rule (a directed fork's, or one collected by
-``collect-coverage`` or ``collect-variants``, ``aimed_at`` set whatever its
+``collect-coverage`` or ``collect-altered-cards``, ``aimed_at`` set whatever its
 value) is a record like any other here: its natural copy follows n / d, its
 added copies are masked. A record with no ``curation`` (a lethality
 copy, a record no build curated) trains at full weight.

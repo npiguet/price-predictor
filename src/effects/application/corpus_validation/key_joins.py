@@ -36,8 +36,8 @@ class JoinOutcome(Enum):
     #: Outside every ``(face, trait_kind)`` range its sidecar declares: a
     #: trait Forge attached at runtime, neither a join nor a mismatch.
     RUNTIME_ONLY = auto()
-    #: In a tree this run was not given (such as ``variant-scripts`` without
-    #: ``--variant-scripts``): unchecked, no mismatch, but no pass either.
+    #: In a tree this run was not given (such as ``altered-card-scripts`` without
+    #: ``--altered-card-scripts``): unchecked, no mismatch, but no pass either.
     UNCHECKED = auto()
 
 
@@ -112,8 +112,8 @@ def _printed_keyword_keys(entity: EntityState) -> list[ProvenanceKey]:
 class KeyJoins:
     """Every provenance key the window names resolves in its own sidecar.
 
-    A key in a tree the run was not given (a variant key without
-    ``--variant-scripts``) is unchecked, and fails the judged finding: the
+    A key in a tree the run was not given (an altered-card key without
+    ``--altered-card-scripts``) is unchecked, and fails the judged finding: the
     run could not check what the corpus names. A machine with no converted
     tree at all reports every key unchecked and judges nothing.
 
@@ -234,7 +234,7 @@ class _JoinTally:
         broken = self.keyword.unjoinable.total()
         trees = tuple(
             f"{count} keys in {tree}, a tree this run was not given"
-            + (" (pass --variant-scripts)" if tree == SourceTree.VARIANT_SCRIPTS else "")
+            + (" (pass --altered-card-scripts)" if tree == SourceTree.ALTERED_CARD_SCRIPTS else "")
             for tree, count in sorted(self.unchecked_by_tree.items())
         )
         # A key no tree of this run could join was checked by nothing.

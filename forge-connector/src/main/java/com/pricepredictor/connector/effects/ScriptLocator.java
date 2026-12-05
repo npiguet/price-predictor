@@ -14,7 +14,7 @@ import java.util.Optional;
  * {@code script_file} of every provenance key the collectors write.
  *
  * <p>The path names a tree as well as a file — {@code cardsfolder},
- * {@code tokenscripts} or {@code variant-scripts} — and the Python side looks
+ * {@code tokenscripts} or {@code altered-card-scripts} — and the Python side looks
  * for the sidecar under exactly that path, so a card filed in the wrong tree
  * joins to nothing.
  */
@@ -26,9 +26,9 @@ final class ScriptLocator {
     /**
      * The converted script path a live card's traits belong to.
      *
-     * <p>A staged variant is checked first: once loaded it is an ordinary
-     * non-token card, and only {@link VariantRegistry} knows it belongs under
-     * {@code variant-scripts}.
+     * <p>A staged altered card is checked first: once loaded it is an ordinary
+     * non-token card, and only {@link AlteredCardRegistry} knows it belongs under
+     * {@code altered-card-scripts}.
      *
      * <p>Otherwise Forge is asked first and the name is only a fallback. The
      * strongest answer is {@code CardRules.getPath()}, the file the card reader
@@ -63,7 +63,7 @@ final class ScriptLocator {
      * {@code w_x_x_spirit}, a script with no abilities, so no text is lost.
      */
     static String scriptFileOf(Card host) {
-        return variantScriptOf(host)
+        return alteredCardScriptOf(host)
                 .or(() -> tokenScriptStem(host).map(
                         stem -> CardFilenames.scriptFileForStem(SourceTree.TOKENSCRIPTS, stem)))
                 .or(() -> readScriptOf(host.getRules()))
@@ -95,24 +95,24 @@ final class ScriptLocator {
         return scriptFileOf(source != null ? source : printer);
     }
 
-    /** Whether {@code host} is a staged variant card, face down or not. */
-    static boolean isVariant(Card host) {
-        return variantScriptOf(host).isPresent();
+    /** Whether {@code host} is a staged altered card, face down or not. */
+    static boolean isAlteredCard(Card host) {
+        return alteredCardScriptOf(host).isPresent();
     }
 
     /**
-     * A staged variant's script, named from its card name: nothing else knows
+     * A staged altered card's script, named from its card name: nothing else knows
      * it. The name is the one the card shows, else the one its rules declare:
-     * a face-down variant (a morph) shows none, and keyed by its rules' file
+     * a face-down altered card (a morph) shows none, and keyed by its rules' file
      * it would land under {@code cardsfolder/} (FR-039).
      */
-    private static Optional<ScriptFile> variantScriptOf(Card host) {
+    private static Optional<ScriptFile> alteredCardScriptOf(Card host) {
         CardRules rules = host.getRules();
         return Optional.ofNullable(host.getName())
-                .filter(VariantRegistry::isVariant)
+                .filter(AlteredCardRegistry::isAlteredCard)
                 .or(() -> Optional.ofNullable(rules).map(CardRules::getName)
-                        .filter(VariantRegistry::isVariant))
-                .map(CardFilenames::variantScriptFile);
+                        .filter(AlteredCardRegistry::isAlteredCard))
+                .map(CardFilenames::alteredCardScriptFile);
     }
 
     /** The card-tree file the card reader actually opened, when it says so. */

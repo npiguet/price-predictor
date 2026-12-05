@@ -240,7 +240,7 @@ def _add_holdout_sources(
 
 def _add_holdout_flags(parser: argparse.ArgumentParser) -> None:
     """The holdout rule, on every command that computes it: ``holdout-cards``,
-    ``build-corpus``, ``collect-variants`` and ``collect-coverage --only-cards``
+    ``build-corpus``, ``collect-altered-cards`` and ``collect-coverage --only-cards``
     must be passed the same values."""
     parser.add_argument(
         "--holdout-permille", type=int, default=HOLDOUT_PERMILLE,
@@ -270,27 +270,27 @@ def _add_variant(parser: argparse.ArgumentParser, *, help_text: str | None = Non
     )
 
 
-def _variant_scripts_help(without: str = "no variant tree is read") -> str:
-    """The help of an optional ``--variant-scripts``; ``without`` says what
+def _altered_card_scripts_help(without: str = "no altered-card tree is read") -> str:
+    """The help of an optional ``--altered-card-scripts``; ``without`` says what
     leaving it unset costs."""
     return (
-        "The perturbed-script tree collect-variants wrote (usually "
+        "The perturbed-script tree collect-altered-cards wrote (usually "
         f"an inputs run); unset, {without}"
     )
 
 
-def _add_variant_scripts(
+def _add_altered_card_scripts(
     parser: argparse.ArgumentParser, *,
     help_text: str | None = None,
     path_type: Callable[[str], object] = _optional_path,
     required: bool = False,
 ) -> None:
-    """``--variant-scripts``, the one declaration every command uses. A command
+    """``--altered-card-scripts``, the one declaration every command uses. A command
     that reads the tree to check or count it makes the flag ``required`` (an
-    empty value reads none), so a forgotten one cannot read as no variants."""
+    empty value reads none), so a forgotten one cannot read as no altered cards."""
     parser.add_argument(
-        "--variant-scripts", type=path_type, required=required,
-        default=None, help=help_text or _variant_scripts_help(),
+        "--altered-card-scripts", type=path_type, required=required,
+        default=None, help=help_text or _altered_card_scripts_help(),
     )
 
 

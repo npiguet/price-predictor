@@ -1,4 +1,4 @@
-"""``collect-variants --round steered`` on a fixture catalogue and fixture
+"""``collect-altered-cards --round steered`` on a fixture catalogue and fixture
 counts (FR-058c, FR-058d)."""
 
 from __future__ import annotations
@@ -10,9 +10,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from effects.application import steered_variants
-from effects.application.collect_variants import CollectVariantsConfig, DeckDraw, decks_of
-from effects.application.steered_variants import (
+from effects.application import steered_altered_cards
+from effects.application.collect_altered_cards import CollectAlteredCardsConfig, DeckDraw, decks_of
+from effects.application.steered_altered_cards import (
     SteeredGeneration,
     SteeredRound,
     SteerOutcome,
@@ -21,10 +21,10 @@ from effects.application.steered_variants import (
     script_index,
     steer,
 )
+from effects.domain.altered_card_rounds import AlteredCardGames, ShortPair, detected_rules
 from effects.domain.coverage import DeckCandidate
 from effects.domain.provenance import ProvenanceKey
 from effects.domain.rule_catalogue import Polarity
-from effects.domain.variant_rounds import ShortPair, VariantGames, detected_rules
 from effects.infrastructure.rules_catalogue_io import load_heads, load_scenarios
 
 _SCRIPTS = {
@@ -98,7 +98,7 @@ def world(tmp_path):
     generation = SteeredGeneration(
         catalogue=catalogue, index=script_index(sorted(forge.rglob("*.txt"))),
         forge_cards_path=forge, held_out=frozenset({"held card"}),
-        script_text_of=_SCRIPT_TEXTS.get, output_path=tmp_path / "variant-scripts",
+        script_text_of=_SCRIPT_TEXTS.get, output_path=tmp_path / "altered-card-scripts",
         rng=random.Random(3),
     )
     return generation, counts, rules
@@ -116,18 +116,18 @@ def test_a_rule_s_carriers_are_its_scenario_cards_and_its_counted_cards(world):
 
 def test_a_carrier_takes_its_pair_s_script_edits_then_near_misses(world):
     generation, counts, _ = world
-    made = generation.variants([_SHORT], counts, total=5)
+    made = generation.altered_cards([_SHORT], counts, total=5)
 
     assert [v.perturbation for v in made][0] == "script_edit 702.2b-1/no_touch"
     servant = made[0]
     assert "K:Deathtouch" not in servant.path.read_text(encoding="utf-8").splitlines()
-    assert servant.name.startswith("Servant of the Stinger Variant ")
+    assert servant.name.startswith("Servant of the Stinger Altered ")
     assert {v.rule for v in made} == {"702.2b"}
     near = made[1:]
     assert near and all(v.source_card == "Venom Slinger" for v in near)
     assert all(v.perturbation.startswith("near miss: ") for v in near)
-    for variant in near:
-        lines = variant.path.read_text(encoding="utf-8").splitlines()
+    for altered_card in near:
+        lines = altered_card.path.read_text(encoding="utf-8").splitlines()
         assert lines[-1] != _SCRIPTS["v/venom_slinger.txt"][-1]
         assert lines[1:-1] == _SCRIPTS["v/venom_slinger.txt"][1:-1]
 
@@ -135,34 +135,35 @@ def test_a_carrier_takes_its_pair_s_script_edits_then_near_misses(world):
 def test_a_pair_s_edits_are_those_of_its_own_polarity(world):
     generation, counts, _ = world
     fires = ShortPair("702.2b", Polarity.FIRES, 0, 100)
-    made = generation.pair_variants(fires, rule_carriers("702.2b", counts, generation.sources), 1)
+    carriers = rule_carriers("702.2b", counts, generation.sources)
+    made = generation.pair_altered_cards(fires, carriers, 1)
     assert [v.perturbation for v in made] == ["script_edit 702.2b-1/bear_touch"]
 
 
-def test_no_variant_comes_from_a_held_out_or_multi_faced_card(world):
+def test_no_altered_card_comes_from_a_held_out_or_multi_faced_card(world):
     generation, counts, _ = world
-    made = generation.variants([_SHORT], counts, total=50)
+    made = generation.altered_cards([_SHORT], counts, total=50)
     assert not {v.source_card for v in made} & {"Held Card", "Front Face"}
 
 
-def test_a_carrier_and_edit_yield_one_variant_in_the_whole_round(world):
+def test_a_carrier_and_edit_yield_one_altered_card_in_the_whole_round(world):
     generation, counts, _ = world
-    first = generation.variants([_SHORT], counts, total=5)
-    second = generation.variants([_SHORT], counts, total=5)
+    first = generation.altered_cards([_SHORT], counts, total=5)
+    second = generation.altered_cards([_SHORT], counts, total=5)
     assert not {v.name for v in first} & {v.name for v in second}
     assert "script_edit 702.2b-1/no_touch" not in {v.perturbation for v in second}
 
 
 def test_a_pair_takes_no_more_than_its_share(world):
     generation, counts, _ = world
-    assert len(generation.variants([_SHORT], counts, total=2)) == 2
+    assert len(generation.altered_cards([_SHORT], counts, total=2)) == 2
 
 
-def test_a_steered_deck_holds_one_rule_s_variants_and_names_it():
+def test_a_steered_deck_holds_one_rule_s_altered_cards_and_names_it():
     units = {
-        "a1": VariantGames("a1", "variant-scripts/a1.txt", rule="702.2b"),
-        "a2": VariantGames("a2", "variant-scripts/a2.txt", rule="702.2b"),
-        "b1": VariantGames("b1", "variant-scripts/b1.txt", rule="704.5f"),
+        "a1": AlteredCardGames("a1", "altered-card-scripts/a1.txt", rule="702.2b"),
+        "a2": AlteredCardGames("a2", "altered-card-scripts/a2.txt", rule="702.2b"),
+        "b1": AlteredCardGames("b1", "altered-card-scripts/b1.txt", rule="704.5f"),
     }
     candidates = {name: DeckCandidate(name, "{B}") for name in units}
     decks, rules = decks_of({"a1": 1.0, "a2": 2.0, "b1": 1.0}, units,
@@ -211,7 +212,7 @@ def test_a_damaged_shard_the_recount_met_goes_to_the_run_manifest(world, monkeyp
 @dataclass(frozen=True)
 class _Round:
     """What a test sets of its steered round: how many iterations it may take
-    (``CollectVariantsConfig``'s default when None) and the supervisor it
+    (``CollectAlteredCardsConfig``'s default when None) and the supervisor it
     reports to (a fresh mock when None)."""
 
     steer_iterations: int | None = None
@@ -229,11 +230,12 @@ def _steer(world, monkeypatch, ruled, round_: _Round = _Round()):
         played.append((dict(rounds.units), rounds.by_rule))
         return False
 
-    monkeypatch.setattr(steered_variants, "play_variant_rounds", play)
-    monkeypatch.setattr(steered_variants, "prepare_variants", lambda config, variants: variants)
-    config = CollectVariantsConfig(
-        steer_variants=3, rules_dir=rules, effect_records=rules.parent / "records",
-        variant_scripts=rules.parent / "variant-scripts", **iterations,
+    monkeypatch.setattr(steered_altered_cards, "play_altered_card_rounds", play)
+    monkeypatch.setattr(steered_altered_cards, "prepare_altered_cards",
+                        lambda config, altered_cards: altered_cards)
+    config = CollectAlteredCardsConfig(
+        steer_altered_cards=3, rules_dir=rules, effect_records=rules.parent / "records",
+        altered_card_scripts=rules.parent / "altered-card-scripts", **iterations,
     )
     catalogue = load_scenarios(rules)
     units: dict = {}
@@ -252,7 +254,7 @@ def test_a_rule_whose_short_polarity_gained_nothing_retires(world, monkeypatch):
     assert by_rule and {unit.rule for unit in units.values()} == {"702.2b"}
 
 
-def test_a_rule_that_gained_plays_again_with_new_variants_until_the_last_iteration(
+def test_a_rule_that_gained_plays_again_with_new_altered_cards_until_the_last_iteration(
     world, monkeypatch,
 ):
     gaining = [{"rules": {"702.2b": {"does_not_fire": {"aimed": n}}}} for n in (5, 10, 15)]
@@ -283,37 +285,38 @@ def test_the_script_index_finds_every_face_s_name(tmp_path):
 
 
 def test_collect_steered_unstages_however_it_ends(world, monkeypatch, tmp_path, fake_supervisor):
-    """FR-058b: the round's staged variants leave Forge's custom-cards directory."""
-    from effects.application import collect_variants
+    """FR-058b: the round's staged altered cards leave Forge's custom-cards directory."""
+    from effects.application import collect_altered_cards
 
     _, counts, rules = world
     counts_path = tmp_path / "counts.json"
     counts_path.write_text(json.dumps(counts), encoding="utf-8")
     unstage = MagicMock(return_value=0)
-    monkeypatch.setattr(steered_variants, "unstage_variants", unstage)
-    monkeypatch.setattr(steered_variants, "steer", MagicMock(side_effect=RuntimeError("boom")))
+    monkeypatch.setattr(steered_altered_cards, "unstage_altered_cards", unstage)
+    monkeypatch.setattr(steered_altered_cards, "steer", MagicMock(side_effect=RuntimeError("boom")))
     forge = tmp_path / "cardsfolder"
-    config = CollectVariantsConfig(
-        round=collect_variants.VariantRound.STEERED, rule_counts=counts_path, rules_dir=rules,
+    config = CollectAlteredCardsConfig(
+        round=collect_altered_cards.AlteredCardRound.STEERED, rule_counts=counts_path,
+        rules_dir=rules,
         forge_cards_path=forge, effect_records=tmp_path / "records",
-        variant_scripts=tmp_path / "variant-scripts", cards_folders=(tmp_path / "none",),
+        altered_card_scripts=tmp_path / "altered-card-scripts", cards_folders=(tmp_path / "none",),
     )
     with pytest.raises(RuntimeError):
-        collect_variants.run(config)
+        collect_altered_cards.run(config)
     unstage.assert_called_once_with()
 
 
 def test_the_steered_round_is_what_round_steered_runs(monkeypatch, tmp_path):
-    from effects.application import collect_variants
+    from effects.application import collect_altered_cards
 
     collect = MagicMock(return_value=0)
-    monkeypatch.setattr(steered_variants, "collect_steered", collect)
+    monkeypatch.setattr(steered_altered_cards, "collect_steered", collect)
     (tmp_path / "cards").mkdir()
-    config = CollectVariantsConfig(
-        round=collect_variants.VariantRound.STEERED, forge_cards_path=tmp_path / "cards",
-        effect_records=tmp_path / "records", variant_scripts=tmp_path / "variant-scripts",
+    config = CollectAlteredCardsConfig(
+        round=collect_altered_cards.AlteredCardRound.STEERED, forge_cards_path=tmp_path / "cards",
+        effect_records=tmp_path / "records", altered_card_scripts=tmp_path / "altered-card-scripts",
     )
-    assert collect_variants.run(config) == 0
+    assert collect_altered_cards.run(config) == 0
     collect.assert_called_once()
 
 
@@ -324,7 +327,7 @@ def test_the_steered_rule_count_says_how_many_cut_games_it_left_out(tmp_path, ca
     import logging
     from pathlib import Path
 
-    from effects.application.steered_variants import RuleCountSetup, RunRuleCounter
+    from effects.application.steered_altered_cards import RuleCountSetup, RunRuleCounter
     from tests.unit.effects.builders import (
         GEN3_FIXTURE_GAMES,
         GEN3_SIDECAR_FOLDERS,

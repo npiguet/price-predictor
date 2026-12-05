@@ -36,7 +36,7 @@ Which members the envelope, each snapshot block, each kind's payload, a contribu
 | `moment` | resolution kind only |
 | `subkind` | playability kind; on `turn_action` one of `draw`, `cleanup_discard`, `untap`, `phasing`, `day_night`, `lore_counter`, `fork_edit` (a protection or directed fork's premise, on fork records only: `forks.md` § Directed forks), `game_end` (the game-end marker, which carries `records_withheld`) |
 | `link_id` | joins a cost half with its effect halves; see below |
-| `mirror_of`, `variant_of` | the live record a fork mirrors; the variant source |
+| `mirror_of` | the live record a fork mirrors |
 | `mode` | `patched` or `degraded` |
 | `interventional`, `fork`, `synthetic` | flags; signatures below |
 | `fork_kind` | fork records only, right after `fork`: `intervention`, `probe`, `protection` or `directed`, the kind of fork that wrote the record (`ForkKind.java`); absent on a live record |
@@ -73,7 +73,7 @@ Which members the envelope, each snapshot block, each kind's payload, a contribu
 
 | Record | `fork` | `fork_kind` | `interventional` | Other |
 |---|---|---|---|---|
-| Observed | false | absent | false | `aimed_at` absent, or the run's rules on `collect-coverage` and `collect-variants` (`[]` when none) |
+| Observed | false | absent | false | `aimed_at` absent, or the run's rules on `collect-coverage` and `collect-altered-cards` (`[]` when none) |
 | Interventional resolution | true | `intervention` | true | effect half alone, no `link_id` |
 | Damage-step probe | true | `probe` | false | `mirror_of`; payload `probed_keyword`, `probed_entity`; a probe of `first_strike` or `double_strike` at `combat_substep` `first_strike` spans two steps: its counterpart is the real first-strike record, which `mirror_of` names, and the regular-step record after it |
 | Protection fork | true | `protection` | true | any kind; cost halves linked as live ones |
@@ -103,7 +103,7 @@ A protection copy written by `build-corpus` is a synthetic record `<record_id>~p
 - Decision candidates are enumerated by the collector itself at every priority stop and written as a two-stage sample (`--playability-rate`, then `--zone-candidate-rate` or `--plain-candidate-rate`). The sampling is what keeps a gen-3 game near 350 KB gzipped.
 - Attackers records are one per creature.
 - A rewrite record names one line in both `replaced_by` and `buffered` only when its replacement's own `ReplaceDamage`, `ReplaceSplitDamage` or `ReplaceEffect` ability ran in the event's place and Forge buffered that ability's sub-ability (Forcefield); any other buffered record has `replaced_by: []`. Two different lists, or a non-empty `replaced_by` beside `buffered: []`, is a contradiction `validate-corpus` fails. The shapes: `contracts/record-schema-delta.md` (025), the rewrite-record bullet.
-- `validate-corpus` checks that every `always` member of `domain/gen3_members.py` is on every instance of its site; it sees each raw line before the decode, so a line missing one fails both that finding, which names the member, and "every shard line decodes", which ends that shard's read at the line. `field-coverage` rows each member of the table, tagging `fixed` the ones the writer fixes (`generation`, `variant_of`, `synthetic`, `curation`, `state.tiers`) so their constancy never reads as a dead field.
+- `validate-corpus` checks that every `always` member of `domain/gen3_members.py` is on every instance of its site; it sees each raw line before the decode, so a line missing one fails both that finding, which names the member, and "every shard line decodes", which ends that shard's read at the line. `field-coverage` rows each member of the table, tagging `fixed` the ones the writer fixes (`generation`, `synthetic`, `curation`, `state.tiers`) so their constancy never reads as a dead field.
 
 ## Dropped-event counts
 

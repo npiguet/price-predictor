@@ -265,7 +265,7 @@ class _ShardWriter:
         draws for it, then the copies the rule budgets added."""
         out = self.out
         if self.context.held_out_text(keys) is not None:
-            # A token or variant printing a held-out text: the rest of the game
+            # A token or altered card printing a held-out text: the rest of the game
             # still trains, this record would train on the measured text.
             out.strata.note(Stratum.DROPPED_HELD_OUT_TEXT, ())
             return

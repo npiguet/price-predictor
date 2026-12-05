@@ -1,4 +1,4 @@
-"""``collect-variants`` recomputes each directed rule's fork probability after
+"""``collect-altered-cards`` recomputes each directed rule's fork probability after
 every round from the directed forks its shards hold, and hands the next
 round's workers the result."""
 
@@ -11,25 +11,25 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
-from effects.application.collect_variants import (
-    CollectVariantsConfig,
-    VariantGameCounter,
-    VariantRounds,
-    play_variant_rounds,
+from effects.application.collect_altered_cards import (
+    AlteredCardGameCounter,
+    AlteredCardRounds,
+    CollectAlteredCardsConfig,
+    play_altered_card_rounds,
 )
 from effects.application.directed_steering import DirectedSteering
+from effects.domain.altered_card_rounds import AlteredCardGames
 from effects.domain.collection_caps import CollectionCaps
 from effects.domain.coverage import DeckCandidate
 from effects.domain.directed_sides import DirectedForkGames
 from effects.domain.provenance import ProvenanceKey
-from effects.domain.variant_rounds import VariantGames
 from effects.infrastructure.record_codec import record_from_dict
 from tests.unit.effects.file_builders import write_ended_shard
 from tests.unit.effects.record_builders import make_record
 
 RULES = Path(__file__).parents[4] / "rules"
 _PLAYED = Path(__file__).parents[3] / "fixtures" / "effects" / "directed-702.19ef-combats.jsonl"
-BOLT = "variant-scripts/bolt_variant_0a1b2c3d.txt"
+BOLT = "altered-card-scripts/bolt_altered_0a1b2c3d.txt"
 RUN = "run-1"
 
 
@@ -62,10 +62,11 @@ def rules_dir(tmp_path: Path) -> Path:
     return target
 
 
-def config(tmp_path: Path, *rules: str, **overrides) -> CollectVariantsConfig:
-    return CollectVariantsConfig(
-        effect_records=tmp_path / "records", variant_scripts=tmp_path / "variant-scripts",
-        decks_per_round=4, workers=1, rules_dir=rules_dir(tmp_path), variant_games=2, steer_floor=2,
+def config(tmp_path: Path, *rules: str, **overrides) -> CollectAlteredCardsConfig:
+    return CollectAlteredCardsConfig(
+        effect_records=tmp_path / "records", altered_card_scripts=tmp_path / "altered-card-scripts",
+        decks_per_round=4, workers=1, rules_dir=rules_dir(tmp_path), altered_card_games=2,
+        steer_floor=2,
         caps=CollectionCaps(aimed_at=rules, directed_fork_rules=rules),
         **overrides,
     )
@@ -112,11 +113,11 @@ class TestTheRounds:
                 write_ended_shard(records / f"{RUN}.0-{len(list(records.glob('*.gz')))}.jsonl.gz",
                                   shard)
         supervisor.play_round.side_effect = write
-        counter = VariantGameCounter(records, RUN, workers=1)
-        units = {"Bolt Variant 0a1b2c3d": VariantGames(
-            name="Bolt Variant 0a1b2c3d", script_file=BOLT)}
-        cands = {"Bolt Variant 0a1b2c3d": DeckCandidate("Bolt Variant 0a1b2c3d", "{R}")}
-        play_variant_rounds(VariantRounds(
+        counter = AlteredCardGameCounter(records, RUN, workers=1)
+        units = {"Bolt Altered 0a1b2c3d": AlteredCardGames(
+            name="Bolt Altered 0a1b2c3d", script_file=BOLT)}
+        cands = {"Bolt Altered 0a1b2c3d": DeckCandidate("Bolt Altered 0a1b2c3d", "{R}")}
+        play_altered_card_rounds(AlteredCardRounds(
             units=units, candidates=cands, counter=counter,
             config=config(tmp_path, "702.19e", "702.19f"),
         ), supervisor)
@@ -157,7 +158,7 @@ class TestTheRounds:
         records = tmp_path / "records"
         records.mkdir()
         write_shard(records / f"{RUN}.0-0.jsonl.gz", [fork_record("702.19e", "cut")])
-        counter = VariantGameCounter(records, RUN, workers=1)
+        counter = AlteredCardGameCounter(records, RUN, workers=1)
         counter.update({})
         assert counter.directed.games == {}
 
@@ -168,7 +169,7 @@ class TestTheRounds:
         records.mkdir()
         write_ended_shard(records / "earlier.0-0.jsonl.gz",
                           [fork_record("702.19e", "g1")])
-        counter = VariantGameCounter(records, RUN, workers=1, continues=("earlier",))
+        counter = AlteredCardGameCounter(records, RUN, workers=1, continues=("earlier",))
         counter.seed({})
         assert counter.directed.count("702.19e", {"plain_trample"}) == 1
 

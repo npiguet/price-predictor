@@ -130,7 +130,7 @@ class DirectedForkRecordsTest {
     }
 
     /**
-     * On a run aimed at several rules (collect-variants), the live records
+     * On a run aimed at several rules (collect-altered-cards), the live records
      * carry the run's list and a directed fork's records the one rule it was
      * taken for.
      */

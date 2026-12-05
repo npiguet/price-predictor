@@ -43,7 +43,7 @@ import java.util.Random;
  *       the round is decks-only, see below.</li>
  *   <li>Decks-only ({@link FileDecks#ONLY}): forces the roll to always take
  *       the file-sample branch, regardless of {@code sideBWeight}. For decks
- *       that belong to no set (coverage, variant) and carry a sentinel set
+ *       that belong to no set (coverage, altered card) and carry a sentinel set
  *       code the Forge method branch would fail to resolve against Forge's
  *       booster/edition tables — so a decks-only non-mirror miss falls back
  *       to {@link GeneratedDecksIndex#randomAnyDeckFromSet} (accepting a
@@ -82,7 +82,7 @@ public class MatchGenerator {
          */
         ALONGSIDE_FORGE(DeckMaterializer.UnresolvedPolicy.WARN),
         /**
-         * Decks-only, for coverage and variant rounds: the files are the only
+         * Decks-only, for coverage and altered-card rounds: the files are the only
          * source, because a deck's set code can be a sentinel no Forge edition
          * resolves. Side B always samples its file, a miss accepts a mirror
          * rather than reach Forge, and a name Forge cannot resolve breaks the
@@ -296,7 +296,7 @@ public class MatchGenerator {
      * and the round never appends another progress line. So a decks-only
      * round instead accepts a mirror ({@link #mirrorFor}): a mirror match
      * still puts every card in the round's decks into a game, which is all a
-     * coverage or variant round requires.
+     * coverage or altered-card round requires.
      */
     DeckSelection pickDeckB(String setCode, List<String> deckACards) {
         if (!(sideB instanceof DeckSource.FileSampled file) || !rollIsFileSample()) {
@@ -376,19 +376,19 @@ public class MatchGenerator {
      * Why a decks-only round refuses a deck with a name Forge cannot resolve.
      *
      * <p>A sealed self-play deck's names came out of Forge in the first place,
-     * so a miss there is only logged. A coverage or variant deck's names come
-     * from the converted cardsfolder and from {@code VariantRegistry}: a name
+     * so a miss there is only logged. A coverage or altered-card deck's names come
+     * from the converted cardsfolder and from {@code AlteredCardRegistry}: a name
      * Forge misses is dropped, the deck materializes as 17 basic lands, a game
      * plays, a progress line is appended, effect records are written — and the
      * card the round exists to reach never enters a game, then retires as
-     * "castable but short". For {@code collect-variants} this can be the whole
+     * "castable but short". For {@code collect-altered-cards} this can be the whole
      * run: if the staged custom scripts do not land in {@code getCommonCards()}
      * under exactly the names the decks file spells, every deck is basics and
      * the command exits 0 having collected nothing.
      */
     static final String DECKS_ONLY_UNRESOLVED =
             "A decks-only deck's names come from the converted tree or from "
-                    + "VariantRegistry rather than from Forge, so dropping them "
+                    + "AlteredCardRegistry rather than from Forge, so dropping them "
                     + "would play a deck of basic lands and collect nothing "
                     + "while reporting a completed match.";
 
@@ -417,7 +417,7 @@ public class MatchGenerator {
          * own set code (side A) or substitute deck A's set code (side B,
          * where same-set pairing is enforced upstream). {@code fileDecks}
          * decides what a name Forge cannot resolve does: in a decks-only
-         * round a coverage or variant deck's names did not come from Forge,
+         * round a coverage or altered-card deck's names did not come from Forge,
          * so one it cannot resolve is a broken round rather than a curiosity
          * — see {@link #DECKS_ONLY_UNRESOLVED}.
          */

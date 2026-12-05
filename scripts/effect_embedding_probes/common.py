@@ -73,7 +73,7 @@ class ProbePaths:
     surface: str
     e_width: int
     manifest: Path | None
-    variant_scripts: Path | None = None
+    altered_card_scripts: Path | None = None
 
     @property
     def label(self) -> str:
@@ -190,7 +190,7 @@ class PathOptions:
     today: datetime.date | None = None
     reports_dir: Path | None = None
     output: Path | None = None
-    variant_scripts: Path | None = None
+    altered_card_scripts: Path | None = None
 
 
 def paths_for(
@@ -223,7 +223,7 @@ def paths_for(
         e_width=cache_e_width(abilities_root),
         surface=vocabulary_surface(Path(provenance.vocab_path)),
         manifest=manifest,
-        variant_scripts=options.variant_scripts,
+        altered_card_scripts=options.altered_card_scripts,
     )
 
 
@@ -257,13 +257,14 @@ def main_with_manifest(main: Callable[[], object], script: str) -> None:
         main()
         return
     args, rest = add_probe_arguments(argparse.ArgumentParser(add_help=False)).parse_known_args()
-    variants = argparse.ArgumentParser(add_help=False)
-    variants.add_argument("--variant-scripts", type=Path, default=None)
+    altered_cards = argparse.ArgumentParser(add_help=False)
+    altered_cards.add_argument("--altered-card-scripts", type=Path, default=None)
     raise SystemExit(run_script(
         report_dir(args.checkpoint, args.reports_dir, output=args.output), main,
         ScriptRun(
             script=script,
-            inputs=_battery_inputs(args, variants.parse_known_args(rest)[0].variant_scripts),
+            inputs=_battery_inputs(
+                args, altered_cards.parse_known_args(rest)[0].altered_card_scripts),
         ),
     ))
 
@@ -280,7 +281,7 @@ def resolve_paths(args: argparse.Namespace) -> ProbePaths:
         cards_folders=getattr(args, "cards_folders", None),
         reports_dir=getattr(args, "reports_dir", None),
         output=getattr(args, "output", None),
-        variant_scripts=getattr(args, "variant_scripts", None),
+        altered_card_scripts=getattr(args, "altered_card_scripts", None),
     ))
     require_cache_stamps(paths, loaded)
     if loaded.encoder_config.e_dim != paths.e_width:

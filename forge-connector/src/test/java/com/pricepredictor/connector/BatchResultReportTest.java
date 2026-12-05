@@ -23,9 +23,9 @@ class BatchResultReportTest {
     @Test
     void reportsTheCountsUnderTheTreeName() {
         String text = report(
-                new BatchConverter.BatchResult(5, 5, List.of(), List.of()), SourceTree.VARIANT_SCRIPTS);
+                new BatchConverter.BatchResult(5, 5, List.of(), List.of()), SourceTree.ALTERED_CARD_SCRIPTS);
 
-        assertEquals("  [variant-scripts]\n  Total files:  5\n  Succeeded:    5\n"
+        assertEquals("  [altered-card-scripts]\n  Total files:  5\n  Succeeded:    5\n"
                 + "  Warnings:     0\n", text);
     }
 

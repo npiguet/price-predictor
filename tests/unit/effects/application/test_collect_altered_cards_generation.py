@@ -1,9 +1,9 @@
-"""Generating synthetic script variants: what is written, what is skipped
+"""Generating altered cards: what is written, what is skipped
 (held-out, multi-face, nothing to perturb), the name and seed it takes, and the
 protection-quality swap.
 
 The held-out rule is the one that would be silently wrong. Perturbing a
-parameter changes the text, so a variant of a held-out card carries a text that
+parameter changes the text, so an altered card of a held-out card carries a text that
 is *not* held out and would reach training. Skipping generation is the only
 point where the rule can be enforced, because by collection time the text no
 longer matches anything in the holdout.
@@ -16,18 +16,18 @@ import re
 
 import pytest
 
-from effects.application.collect_variants import (
+from effects.application.collect_altered_cards import (
     PROTECTION_QUALITY_WHITELIST,
-    generate_variants,
+    generate_altered_cards,
     perturb_script,
     swap_protection_quality,
 )
+from effects.domain.altered_card_scripts import altered_card_name, is_multi_face
 from effects.domain.rule_outcomes import ProtectionQuality, QualityKind
-from effects.domain.script_variants import is_multi_face, variant_name
-from tests.unit.effects.domain.test_script_variants import _BOLT_SCRIPT
+from tests.unit.effects.domain.test_altered_card_scripts import _BOLT_SCRIPT
 
 
-class TestVariantGeneration:
+class TestAlteredCardGeneration:
     def _write_source(self, folder, stem, name, script):
         (folder / f"{stem}.txt").write_text(
             f"Name:{name}\nManaCost:R\nTypes:Instant\n{script}\n"
@@ -35,120 +35,121 @@ class TestVariantGeneration:
             encoding="utf-8",
         )
 
-    def test_a_variant_is_written_with_its_own_name(self, tmp_path):
+    def test_an_altered_card_is_written_with_its_own_name(self, tmp_path):
         source = tmp_path / "cards"
         source.mkdir()
         self._write_source(source, "bolt", "Lightning Bolt", _BOLT_SCRIPT)
-        variants = generate_variants(
-            source, tmp_path / "variants", held_out=frozenset(),
+        altered_cards = generate_altered_cards(
+            source, tmp_path / "altered-cards", held_out=frozenset(),
         )
-        assert variants
-        assert variants[0].source_card == "Lightning Bolt"
-        assert "Lightning Bolt" in variants[0].name
-        assert variants[0].name != "Lightning Bolt"
-        assert f"Name:{variants[0].name}" in variants[0].path.read_text(
+        assert altered_cards
+        assert altered_cards[0].source_card == "Lightning Bolt"
+        assert "Lightning Bolt" in altered_cards[0].name
+        assert altered_cards[0].name != "Lightning Bolt"
+        assert f"Name:{altered_cards[0].name}" in altered_cards[0].path.read_text(
             encoding="utf-8"
         )
 
-    def test_no_variant_is_generated_from_a_held_out_card(self, tmp_path):
-        """A perturbed text is not itself held out, so the variant would
+    def test_no_altered_card_is_generated_from_a_held_out_card(self, tmp_path):
+        """A perturbed text is not itself held out, so the altered card would
         reach training and teach the held-out card's mechanics anyway."""
         source = tmp_path / "cards"
         source.mkdir()
         self._write_source(source, "bolt", "Lightning Bolt", _BOLT_SCRIPT)
-        variants = generate_variants(
-            source, tmp_path / "variants",
+        altered_cards = generate_altered_cards(
+            source, tmp_path / "altered-cards",
             held_out=frozenset({"lightning bolt"}),
         )
-        assert variants == []
+        assert altered_cards == []
 
-    def test_a_variant_file_is_named_for_the_key_that_resolves_it(
+    def test_an_altered_card_file_is_named_for_the_key_that_resolves_it(
         self, tmp_path,
     ):
-        """The runtime keys a variant as ``variant-scripts/{sanitized name}.txt``
+        """The runtime keys an altered card as ``altered-card-scripts/{sanitized name}.txt``
         and the reader looks for a sidecar at exactly that path, so a filename
-        derived from anything else makes every variant record unjoinable. The
-        name is stated literally (``test_variant_file_names.py`` holds the
+        derived from anything else makes every altered-card record unjoinable. The
+        name is stated literally (``test_altered_card_file_names.py`` holds the
         table the Java side pins too), never as the writer's own expression."""
         source = tmp_path / "cards"
         source.mkdir()
         self._write_source(source, "bolt", "Lightning Bolt", _BOLT_SCRIPT)
-        variants = generate_variants(
-            source, tmp_path / "variants", held_out=frozenset(),
+        altered_cards = generate_altered_cards(
+            source, tmp_path / "altered-cards", held_out=frozenset(),
         )
-        assert variants
-        for variant in variants:
-            assert re.fullmatch(r"lightning_bolt_variant_[0-9a-f]{8}\.txt",
-                                variant.path.name), variant.path.name
+        assert altered_cards
+        for altered_card in altered_cards:
+            assert re.fullmatch(r"lightning_bolt_altered_[0-9a-f]{8}\.txt",
+                                altered_card.path.name), altered_card.path.name
 
-    def test_a_variant_name_survives_sanitizing_without_punctuation(self):
+    def test_an_altered_card_name_survives_sanitizing_without_punctuation(self):
         """A parenthesised suffix reads as a set code on a Forge deck-list line
         and survives both filename sanitizers verbatim."""
         from price_predictor.infrastructure.card_filenames import (
             sanitize_card_name,
         )
 
-        stem = sanitize_card_name(variant_name("Lightning Bolt", "0a1b2c3d"))
-        assert stem == "lightning_bolt_variant_0a1b2c3d"
+        stem = sanitize_card_name(altered_card_name("Lightning Bolt", "0a1b2c3d"))
+        assert stem == "lightning_bolt_altered_0a1b2c3d"
         assert "(" not in stem and ")" not in stem
 
-    def test_a_variant_is_named_by_its_perturbed_script_s_digest(self, tmp_path):
+    def test_an_altered_card_is_named_by_its_perturbed_script_s_digest(self, tmp_path):
         """FR-058b: the name says which script it is, so two runs that perturb
         one card alike name it alike and two that perturb it differently
         never share a name."""
         import re
 
-        from effects.domain.script_variants import variant_digest
+        from effects.domain.altered_card_scripts import altered_card_digest
 
         source = tmp_path / "cards"
         source.mkdir()
         self._write_source(source, "bolt", "Lightning Bolt", _BOLT_SCRIPT)
-        (variant,) = generate_variants(
-            source, tmp_path / "variants", held_out=frozenset(),
+        (altered_card,) = generate_altered_cards(
+            source, tmp_path / "altered-cards", held_out=frozenset(),
         )
-        written = variant.path.read_text(encoding="utf-8").splitlines()
+        written = altered_card.path.read_text(encoding="utf-8").splitlines()
         perturbed = [
             "Name:Lightning Bolt" if line.startswith("Name:") else line for line in written
         ]
-        assert re.fullmatch(r"Lightning Bolt Variant [0-9a-f]{8}", variant.name)
-        assert variant.name == variant_name("Lightning Bolt", variant_digest(perturbed))
+        assert re.fullmatch(r"Lightning Bolt Altered [0-9a-f]{8}", altered_card.name)
+        assert altered_card.name == altered_card_name(
+            "Lightning Bolt", altered_card_digest(perturbed))
 
-    def test_a_second_run_never_rewrites_a_variant_of_the_first(self, tmp_path):
+    def test_a_second_run_never_rewrites_an_altered_card_of_the_first(self, tmp_path):
         """Python R3: a top-up run with another seed used to write a different
-        perturbation under an earlier variant's name, so the earlier records
+        perturbation under an earlier altered card's name, so the earlier records
         joined the later text."""
         source = tmp_path / "cards"
         source.mkdir()
         for index in range(8):
             self._write_source(source, f"bolt{index}", f"Bolt {index}", _BOLT_SCRIPT)
-        output = tmp_path / "variants"
-        first = generate_variants(source, output, held_out=frozenset(), seed=1)
+        output = tmp_path / "altered-cards"
+        first = generate_altered_cards(source, output, held_out=frozenset(), seed=1)
         before = {v.path: v.path.read_bytes() for v in first}
 
-        second = generate_variants(source, output, held_out=frozenset(), seed=2)
+        second = generate_altered_cards(source, output, held_out=frozenset(), seed=2)
 
         assert {path: path.read_bytes() for path in before} == before
         assert {v.name for v in second} != {v.name for v in first}, (
             "two seeds perturbed every card alike; the test shows nothing"
         )
 
-    def test_an_existing_variant_file_is_reused_as_it_is(self, tmp_path):
+    def test_an_existing_altered_card_file_is_reused_as_it_is(self, tmp_path):
         """A file already under the name is the same script (the name is its
         digest), so it is decked again and never written over, whatever it
         holds."""
         source = tmp_path / "cards"
         source.mkdir()
         self._write_source(source, "bolt", "Lightning Bolt", _BOLT_SCRIPT)
-        output = tmp_path / "variants"
-        (fresh,) = generate_variants(source, output, held_out=frozenset())
+        output = tmp_path / "altered-cards"
+        (fresh,) = generate_altered_cards(source, output, held_out=frozenset())
         fresh.path.write_text("kept as it was\n", encoding="utf-8")
 
-        (again,) = generate_variants(source, output, held_out=frozenset())
+        (again,) = generate_altered_cards(source, output, held_out=frozenset())
 
         assert again.name == fresh.name and fresh.fresh and not again.fresh
         assert again.path.read_text(encoding="utf-8") == "kept as it was\n"
 
-    def test_every_eligible_script_gets_one_variant(self, tmp_path):
+    def test_every_eligible_script_gets_one_altered_card(self, tmp_path):
         """FR-058a: the untargeted round varies every eligible script once."""
         source = tmp_path / "cards"
         source.mkdir()
@@ -156,21 +157,21 @@ class TestVariantGeneration:
             self._write_source(
                 source, f"bolt{index}", f"Bolt {index}", _BOLT_SCRIPT,
             )
-        variants = generate_variants(
-            source, tmp_path / "variants", held_out=frozenset(),
+        altered_cards = generate_altered_cards(
+            source, tmp_path / "altered-cards", held_out=frozenset(),
         )
-        assert sorted(v.source_card for v in variants) == sorted(
+        assert sorted(v.source_card for v in altered_cards) == sorted(
             f"Bolt {index}" for index in range(10))
 
-    def test_a_variant_carries_the_cost_its_script_declares(self, tmp_path):
+    def test_an_altered_card_carries_the_cost_its_script_declares(self, tmp_path):
         """Read once, as the script is written, rather than off disk per deck."""
         source = tmp_path / "cards"
         source.mkdir()
         self._write_source(source, "bolt", "Lightning Bolt", _BOLT_SCRIPT)
-        (variant,) = generate_variants(
-            source, tmp_path / "variants", held_out=frozenset(),
+        (altered_card,) = generate_altered_cards(
+            source, tmp_path / "altered-cards", held_out=frozenset(),
         )
-        assert variant.mana_cost == "{R}"
+        assert altered_card.mana_cost == "{R}"
 
     def test_generation_is_reproducible_under_a_seed(self, tmp_path):
         source = tmp_path / "cards"
@@ -179,10 +180,10 @@ class TestVariantGeneration:
             self._write_source(
                 source, f"bolt{index}", f"Bolt {index}", _BOLT_SCRIPT,
             )
-        first = generate_variants(
+        first = generate_altered_cards(
             source, tmp_path / "a", held_out=frozenset(), seed=5,
         )
-        second = generate_variants(
+        second = generate_altered_cards(
             source, tmp_path / "b", held_out=frozenset(), seed=5,
         )
         assert [v.name for v in first] == [v.name for v in second]
@@ -194,8 +195,8 @@ class TestVariantGeneration:
             "Name:Grizzly Bears\nManaCost:1 G\nTypes:Creature Bear\nPT:2/2\n",
             encoding="utf-8",
         )
-        assert generate_variants(
-            source, tmp_path / "variants", held_out=frozenset(),
+        assert generate_altered_cards(
+            source, tmp_path / "altered-cards", held_out=frozenset(),
         ) == []
 
     def test_perturb_script_finds_the_first_perturbable_line(self):
@@ -259,17 +260,17 @@ class TestProtectionQualitySwap:
         assert perturbed[-1] in {f"K:{f}" for f in PROTECTION_QUALITY_WHITELIST}
         assert description.startswith("selector-swap: K:Protection from black -> ")
 
-    def test_a_variant_of_a_protection_card_is_written_with_the_swapped_quality(
+    def test_an_altered_card_of_a_protection_card_is_written_with_the_swapped_quality(
         self, tmp_path,
     ):
         source = tmp_path / "cards"
         source.mkdir()
         (source / "white_knight.txt").write_text("\n".join(self._KNIGHT) + "\n", encoding="utf-8")
-        [variant] = generate_variants(
-            source, tmp_path / "variants", held_out=frozenset(),
+        [altered_card] = generate_altered_cards(
+            source, tmp_path / "altered-cards", held_out=frozenset(),
         )
-        written = variant.path.read_text(encoding="utf-8").splitlines()
-        assert written[0] == f"Name:{variant.name}"
+        written = altered_card.path.read_text(encoding="utf-8").splitlines()
+        assert written[0] == f"Name:{altered_card.name}"
         assert "K:Protection from black" not in written
         assert written[-1].removeprefix("K:") in PROTECTION_QUALITY_WHITELIST
 
@@ -286,7 +287,7 @@ class TestTheSeed:
         )
         drawn = {
             seed: [
-                v.perturbation for v in generate_variants(
+                v.perturbation for v in generate_altered_cards(
                     source, tmp_path / f"out{seed}",
                     held_out=frozenset(), seed=seed,
                 )
@@ -299,10 +300,10 @@ class TestTheSeed:
 class TestTheHoldoutNameBoundary:
     """Forge source scripts carry printed case; the holdout carries converted.
 
-    `generate_variants` reads `Name:` straight out of Forge's own script, so it
+    `generate_altered_cards` reads `Name:` straight out of Forge's own script, so it
     sees `Soul Echo`, while the held-out list built from the converted tree says
     `soul echo`. Unfolded, the skip never fires and every held-out card gets a
-    variant — putting its mechanics into training under a text the split cannot
+    altered card — putting its mechanics into training under a text the split cannot
     recognise, which is exactly what the skip exists to prevent.
     """
 
@@ -317,22 +318,22 @@ class TestTheHoldoutNameBoundary:
             encoding="utf-8",
         )
 
-        variants = generate_variants(
-            source, tmp_path / "variants",
+        altered_cards = generate_altered_cards(
+            source, tmp_path / "altered-cards",
             held_out=frozenset({"lightning bolt"}),
         )
 
-        assert variants == []
+        assert altered_cards == []
 
 
 class TestMultiFaceCardsAreLeftAlone:
     """Renaming one face of a two-faced card breaks the whole card database.
 
-    A variant takes its own name by rewriting the script's first `Name:`, which
+    An altered card takes its own name by rewriting the script's first `Name:`, which
     on a two-faced card renames the front and leaves the back answering to the
     original. Forge does not skip the resulting card: `StaticData` throws while
     constructing the database, so every Forge startup that sees the script
-    dies. One run staged such a script and every subsequent JVM -- variant run
+    dies. One run staged such a script and every subsequent JVM -- altered-card run
     or not -- failed with `mainPart is null` until the directory was cleared.
     """
 
@@ -340,7 +341,7 @@ class TestMultiFaceCardsAreLeftAlone:
         assert is_multi_face(["Name:Front", "Types:Creature", "ALTERNATE"])
         assert not is_multi_face(["Name:Bolt", "Types:Instant"])
 
-    def test_no_variant_is_generated_from_a_multi_face_card(self, tmp_path):
+    def test_no_altered_card_is_generated_from_a_multi_face_card(self, tmp_path):
         source = tmp_path / "cards"
         source.mkdir()
         (source / "dfc.txt").write_text(
@@ -351,6 +352,6 @@ class TestMultiFaceCardsAreLeftAlone:
             + "Types:Instant" + chr(10),
             encoding="utf-8",
         )
-        assert generate_variants(
-            source, tmp_path / "variants", held_out=frozenset(),
+        assert generate_altered_cards(
+            source, tmp_path / "altered-cards", held_out=frozenset(),
         ) == []

@@ -72,7 +72,7 @@ public record PinnedForgePreferences(
      * this project did not stage, or a {@code cardsfolder.zip}: Forge reads
      * every script there (and the zip's entries) into the card database, so
      * one the user put there changes the cards of every run. Scripts named by
-     * {@code stagedManifest} (the variant staging, copied flat into the
+     * {@code stagedManifest} (the altered-card staging, copied flat into the
      * directory) are ours; one of the same name in a subdirectory is not.
      */
     static void requireNoForeignScripts(Path cardsDir, Path tokensDir, String stagedManifest) {

@@ -58,7 +58,7 @@ import java.util.Optional;
  * {@code --directed-fork-rules} and absent here exits the run before any
  * game.
  *
- * <p>Not {@code VariantRegistry}: that holds a set of card names, where a rule
+ * <p>Not {@code AlteredCardRegistry}: that holds a set of card names, where a rule
  * id here maps to behaviour.
  */
 public final class DirectedRules {

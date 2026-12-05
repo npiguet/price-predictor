@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
  * {@code CardRules.getPath()} first and then its file stem in
  * {@code CardRules.getNormalizedName()} — Forge's filenames disagree with its
  * card names often enough that a sanitizer alone loses cards. The sanitizer
- * still names variants, and still covers a card with no rules attached.
+ * still names altered cards, and still covers a card with no rules attached.
  *
  * <p>The <em>directory</em> half of a path is not sanitized at all: it is
  * looked up in {@link SourceTree}, because no rule derives it correctly for
@@ -135,14 +135,14 @@ public final class CardFilenames {
     }
 
     /**
-     * The script a staged variant is filed under: {@code sanitize(name)} in
-     * the flat variant tree, with no {@code a-} case. The Python writer
-     * ({@code write_variant}) names the file the same way, so a variant of
+     * The script a staged altered card is filed under: {@code sanitize(name)} in
+     * the flat altered-card tree, with no {@code a-} case. The Python writer
+     * ({@code write_altered_card}) names the file the same way, so an altered card of
      * "A-Acererak the Archlich" is {@code a_acererak_...txt} on both sides,
      * unlike its ordinary rebalanced source, which keeps {@link #stemOf}'s
      * {@code a-} as Forge's own file does.
      */
-    public static ScriptFile variantScriptFile(String variantName) {
-        return scriptFileForStem(SourceTree.VARIANT_SCRIPTS, sanitize(variantName));
+    public static ScriptFile alteredCardScriptFile(String alteredCardName) {
+        return scriptFileForStem(SourceTree.ALTERED_CARD_SCRIPTS, sanitize(alteredCardName));
     }
 }

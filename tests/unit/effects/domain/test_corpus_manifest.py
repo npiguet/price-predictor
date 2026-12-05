@@ -21,7 +21,7 @@ def manifest(**overrides) -> CorpusManifest:
         seed=42,
         surface="script",
         vocab_path="models/effects/vocab-script.txt",
-        variant_scripts="output/effects/variant-scripts",
+        altered_card_scripts="output/effects/altered-card-scripts",
         holdout_permille=20,
         holdout_max_carriers=8,
         text_cap=200,
@@ -59,7 +59,7 @@ def test_round_trips_through_a_dict():
 
 def test_the_digest_rule_is_pinned():
     """The hash rule is fixed: a checkpoint records this exact string (FR-147)."""
-    assert manifest().digest() == "e9e79aed80f79a23b7a95b4049565311"
+    assert manifest().digest() == "ae58e82099b0441288a58563b1b89048"
 
 
 def test_every_field_is_written_and_the_manifest_names_its_generation(manifest_dict):
@@ -306,7 +306,8 @@ def test_the_collection_fields_round_trip():
         placement_thresholds={"min_games_per_half": 300, "max_item_error": 0.1,
                               "max_component_error": None},
         keyword_definitions_digest="ab", decode_off_list={"global.phase 'x'": 2},
-        damaged_tails=("run.0-a.jsonl.gz",), join_gaps={"unconfigured": {"variant-scripts": 3}},
+        damaged_tails=("run.0-a.jsonl.gz",),
+        join_gaps={"unconfigured": {"altered-card-scripts": 3}},
     )
     back = CorpusManifest.from_dict(json.loads(json.dumps(built.as_dict())))
     assert back == built

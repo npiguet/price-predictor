@@ -8,10 +8,10 @@ from effects.application.build_corpus_config import BuildCorpusConfig
 from effects.domain.corpus_plan import BuildCorpusError
 from effects.infrastructure.cli_common import (
     _MANIFEST_REFUSED,
+    _add_altered_card_scripts,
     _add_cards_folder,
     _add_holdout_flags,
-    _add_variant_scripts,
-    _variant_scripts_help,
+    _altered_card_scripts_help,
     add_config_flags,
     config_from_args,
     exits_with,
@@ -58,8 +58,8 @@ def _add_corpus_inputs(parser: argparse.ArgumentParser) -> None:
     _add_cards_folder(parser)
     add_config_flags(parser, BuildCorpusConfig, only=("vocab_path",))
     # A string rather than a path, as --vocab-path: the manifest records it.
-    _add_variant_scripts(parser, path_type=str, help_text=_variant_scripts_help(
-        "a variant line resolves to no ability text, so it escapes the rarity "
+    _add_altered_card_scripts(parser, path_type=str, help_text=_altered_card_scripts_help(
+        "an altered-card line resolves to no ability text, so it escapes the rarity "
         "table and the per-text cap"
     ))
     add_config_flags(parser, BuildCorpusConfig, only=("keyword_definitions",))

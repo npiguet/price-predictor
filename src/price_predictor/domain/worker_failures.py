@@ -72,10 +72,10 @@ class WorkerFailure(StrEnum):
     #: rule's forks are lost wherever it throws (the first throw of each rule
     #: is printed; later ones are counted in the directed fork tally).
     DIRECTED_PRECONDITION_THREW = "directed_precondition_threw"
-    #: Variant scripts could not be staged; variant cards will not load.
+    #: Altered-card scripts could not be staged; altered cards will not load.
     STAGING_FAILED = "staging_failed"
-    #: Variant names could not be read; variant records keyed as card scripts.
-    VARIANT_NAMES_UNREADABLE = "variant_names_unreadable"
+    #: Altered-card names could not be read; altered-card records keyed as card scripts.
+    ALTERED_CARD_NAMES_UNREADABLE = "altered_card_names_unreadable"
     #: The dropped-event counts file could not be appended to.
     DROPPED_EVENTS_UNWRITABLE = "dropped_events_unwritable"
     #: The stack's primary ability cannot be read; special actions misfiled.
@@ -147,8 +147,8 @@ FAILURE_PATTERNS: tuple[FailurePattern, ...] = (
              "'s precondition threw and"),
     _pattern(WorkerFailure.STAGING_FAILED, r"Could not stage custom cards ",
              "Could not stage custom cards from "),
-    _pattern(WorkerFailure.VARIANT_NAMES_UNREADABLE, r"Could not read variant names ",
-             "Could not read variant names from "),
+    _pattern(WorkerFailure.ALTERED_CARD_NAMES_UNREADABLE, r"Could not read altered card names ",
+             "Could not read altered card names from "),
     _pattern(WorkerFailure.DROPPED_EVENTS_UNWRITABLE, r"cannot append dropped-event counts",
              "cannot append dropped-event counts to "),
     _pattern(WorkerFailure.STACK_UNREADABLE,

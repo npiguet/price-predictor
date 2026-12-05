@@ -48,7 +48,7 @@ def game_end_marker(last: EffectRecord, *, records_withheld: int = 0) -> EffectR
     return replace(
         last, record_id=f"{last.game_id}.game-end", kind=RecordKind.TURN_ACTION,
         moment=None, subkind=TurnActionSubkind.GAME_END, ability=None,
-        ability_unresolved=None, link_id=None, mirror_of=None, variant_of=None,
+        ability_unresolved=None, link_id=None, mirror_of=None,
         interventional=False, fork=False, fork_kind=None, copy_dropped=None, synthetic=False,
         directed=None, curation=None, what_if=None,
         payload=TurnActionPayload(records_withheld=records_withheld),

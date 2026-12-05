@@ -8,19 +8,21 @@ from unittest.mock import patch
 
 import pytest
 
-from effects.infrastructure.cli import build_parser, run_collect_coverage, run_collect_variants
+from effects.infrastructure.cli import build_parser, run_collect_altered_cards, run_collect_coverage
 from price_predictor.domain.worker_status import WorkerEngineRefused
 from price_predictor.infrastructure.cli_run_manifest import REFUSAL_DEST
 from tests.unit.conversion_fixtures import STAND_IN_CONVERSION, TREES_CONVERSION
 
 COLLECTORS = pytest.mark.parametrize(("command", "module", "runner"), [
     ("collect-coverage", "effects.application.collect_coverage.run", run_collect_coverage),
-    ("collect-variants", "effects.application.collect_variants.run", run_collect_variants),
+    ("collect-altered-cards", "effects.application.collect_altered_cards.run",
+     run_collect_altered_cards),
 ])
 
 
 def parse(command: str, *argv: str):
-    extra = ["--variant-scripts", "variants"] if command == "collect-variants" else []
+    extra = (["--altered-card-scripts", "altered-cards"]
+             if command == "collect-altered-cards" else [])
     return build_parser().parse_args([
         command, "--effect-records", "records", "--exclude-cards", "h.txt", *extra, *argv])
 

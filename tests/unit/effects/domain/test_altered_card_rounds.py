@@ -1,4 +1,4 @@
-"""The variant rounds' rules (root spec § 8.15; FR-058a, FR-058c, FR-058d):
+"""The altered-card rounds' rules (root spec § 8.15; FR-058a, FR-058c, FR-058d):
 short pairs, the shortfall split, retirement, and which source lines a
 sidecar line's chained text is made of."""
 
@@ -6,20 +6,20 @@ from __future__ import annotations
 
 import pytest
 
-from effects.domain.provenance import ProvenanceKey
-from effects.domain.rule_catalogue import MapVerdict, Polarity, RuleMapEntry
-from effects.domain.variant_rounds import (
+from effects.domain.altered_card_rounds import (
+    AlteredCardGames,
     ShortPair,
     SteerScope,
-    VariantGames,
     acting_lines,
+    altered_card_shares,
     counted_carriers,
     gained,
     missing_games,
     rules_to_retire,
     short_pairs,
-    variant_shares,
 )
+from effects.domain.provenance import ProvenanceKey
+from effects.domain.rule_catalogue import MapVerdict, Polarity, RuleMapEntry
 
 _COUNTS = {
     "generation": "gen-3",
@@ -64,10 +64,10 @@ def test_a_retired_rule_has_no_short_pair():
     assert "702.19b" not in {p.rule for p in pairs}
 
 
-def test_the_variants_split_by_shortfall_at_least_one_each():
+def test_the_altered_cards_split_by_shortfall_at_least_one_each():
     pairs = [ShortPair("a", Polarity.FIRES, 0, 300), ShortPair("b", Polarity.FIRES, 99, 1),
              ShortPair("c", Polarity.DOES_NOT_FIRE, 0, 699)]
-    shares = variant_shares(pairs, 100)
+    shares = altered_card_shares(pairs, 100)
     assert shares == {("a", Polarity.FIRES): 30, ("b", Polarity.FIRES): 1,
                       ("c", Polarity.DOES_NOT_FIRE): 69}
 
@@ -82,11 +82,11 @@ def test_a_rule_retires_when_no_short_polarity_gained_enough():
     assert rules_to_retire(gains, min_gain=4) == {"a", "b"}
 
 
-def test_a_variant_s_deck_weight_is_the_games_it_lacks():
+def test_an_altered_card_s_deck_weight_is_the_games_it_lacks():
     units = {
-        "x": VariantGames("x", "variant-scripts/x.txt", games={"g1"}),
-        "y": VariantGames("y", "variant-scripts/y.txt", games={"g1", "g2"}),
-        "z": VariantGames("z", "variant-scripts/z.txt", retired=True),
+        "x": AlteredCardGames("x", "altered-card-scripts/x.txt", games={"g1"}),
+        "y": AlteredCardGames("y", "altered-card-scripts/y.txt", games={"g1", "g2"}),
+        "z": AlteredCardGames("z", "altered-card-scripts/z.txt", retired=True),
     }
     assert missing_games(units, 2) == {"x": 1.0}
 

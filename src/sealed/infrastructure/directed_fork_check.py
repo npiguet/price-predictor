@@ -1,6 +1,6 @@
 """The startup check of the directed-fork flags (FR-014).
 
-Shared by ``sealed match-outcomes`` and ``effects collect-variants``. Loads no
+Shared by ``sealed match-outcomes`` and ``effects collect-altered-cards``. Loads no
 torch.
 """
 
@@ -189,7 +189,7 @@ def directed_fork_error(
 ) -> str | None:
     """Why the directed-fork flags cannot run, naming the rule, or None when
     they can (FR-014): the startup check of ``match-outcomes`` and
-    ``collect-variants``, never of ``collect-coverage``, whose
+    ``collect-altered-cards``, never of ``collect-coverage``, whose
     ``--directed-fork-rules`` is a label only.
 
     A listed rule needs a detector declared in its scenarios (not ``none``,

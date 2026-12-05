@@ -1,6 +1,6 @@
 """Unit tests for CollectorSupervisor's worker-log wiring (F4).
 
-Coverage and variant workers are always effect-record collectors (records-only
+Coverage and altered-card workers are always effect-record collectors (records-only
 mode, no ``output.file``), so every one of them can trip one of this branch's
 five latched effect-record failure reporters -- unlike sealed match-outcomes,
 there is no "plain" mode to preserve here: a real log destination is
@@ -176,7 +176,7 @@ class TestPlayRound:
         assert launch.best_of == 1
         assert launch.records.directory == tmp_path
         assert launch.records.collection_caps == CollectionCaps().as_system_properties()
-        assert launch.records.variant_scripts is None
+        assert launch.records.altered_card_scripts is None
         assert launch.progress_file == supervisor.progress_path
 
     def test_the_progress_file_reaches_the_worker_without_becoming_output_file(
@@ -234,7 +234,7 @@ class TestTheRoundShutsTheRealPoolDown:
     """Final review, CRITICAL 1: ``stop()`` called ``self._pool.shutdown()``,
     a method ``ForgeWorkerPool`` has never had -- it defines
     ``request_shutdown()``. ``stop()`` sits in the ``finally`` of both
-    ``collect_coverage.run`` and ``collect_variants.run``, so every round
+    ``collect_coverage.run`` and ``collect_altered_cards.run``, so every round
     ended in ``AttributeError``: the residue report (FR-051) and the return
     code were never reached and an overnight run finished in a traceback
     having reported nothing.
@@ -548,7 +548,7 @@ class TestInterruptIsVisibleToTheCaller:
     another".
 
     Latched rather than delegated live, because ``stop()`` drops the pool and
-    ``collect_variants.run`` asks after its ``finally`` has run.
+    ``collect_altered_cards.run`` asks after its ``finally`` has run.
     """
 
     def _round(self, tmp_path, *, interrupted: bool) -> CollectorSupervisor:
@@ -571,7 +571,7 @@ class TestInterruptIsVisibleToTheCaller:
         assert self._round(tmp_path, interrupted=True).interrupted is True
 
     def test_the_interrupt_survives_stop(self, tmp_path):
-        """``collect_variants.run`` asks after its ``finally`` has run."""
+        """``collect_altered_cards.run`` asks after its ``finally`` has run."""
         supervisor = self._round(tmp_path, interrupted=True)
         supervisor.stop()
         assert supervisor.interrupted is True

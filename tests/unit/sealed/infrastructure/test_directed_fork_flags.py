@@ -1,7 +1,7 @@
 """The directed-fork startup check (FR-014; story 3 acceptance 2).
 
 One function, ``directed_fork_error``, called by ``match-outcomes`` and
-``collect-variants`` and never by ``collect-coverage``, whose
+``collect-altered-cards`` and never by ``collect-coverage``, whose
 ``--directed-fork-rules`` is a label only. A listed rule needs a detector
 declared (not ``none``), a contrasting variant classified into a fork
 operation, and a board precondition the worker registers, which one run of
@@ -199,29 +199,33 @@ class TestTheCatalogueIsReadAsEffectsReadsIt:
 
 class TestTheCollectors:
 
-    def test_collect_variants_runs_the_check_before_anything(self, tmp_path, caplog, monkeypatch):
-        from effects.application.collect_variants import CollectVariantsConfig, run
+    def test_collect_altered_cards_runs_the_check_before_anything(
+        self, tmp_path, caplog, monkeypatch,
+    ):
+        from effects.application.collect_altered_cards import CollectAlteredCardsConfig, run
         from effects.domain.collection_caps import CollectionCaps
 
         monkeypatch.setattr(flags, "registered_directed_rules", _never_asked)
-        config = CollectVariantsConfig(
+        config = CollectAlteredCardsConfig(
             effect_records=tmp_path / "records",
             forge_cards_path=tmp_path / "no-forge",
-            variant_scripts=tmp_path / "variants",
+            altered_card_scripts=tmp_path / "altered-cards",
             caps=CollectionCaps(aimed_at=("no-such-rule",), directed_fork_rules=("no-such-rule",)),
         )
         with caplog.at_level(logging.ERROR):
             assert run(config) == 1
-        assert "collect-variants: --directed-fork-rules: no-such-rule" in caplog.text
-        assert not (tmp_path / "variants").exists()
+        assert "collect-altered-cards: --directed-fork-rules: no-such-rule" in caplog.text
+        assert not (tmp_path / "altered-cards").exists()
 
-    def test_collect_variants_refuses_a_probability_outside_the_interval(self, tmp_path, caplog):
-        from effects.application.collect_variants import CollectVariantsConfig, run
+    def test_collect_altered_cards_refuses_a_probability_outside_the_interval(
+        self, tmp_path, caplog,
+    ):
+        from effects.application.collect_altered_cards import CollectAlteredCardsConfig, run
         from effects.domain.collection_caps import CollectionCaps
 
-        config = CollectVariantsConfig(
+        config = CollectAlteredCardsConfig(
             effect_records=tmp_path / "records", forge_cards_path=tmp_path / "no-forge",
-            variant_scripts=tmp_path / "variants",
+            altered_card_scripts=tmp_path / "altered-cards",
             caps=CollectionCaps(aimed_at=(), directed_fork_probability=0.0),
         )
         with caplog.at_level(logging.ERROR):

@@ -16,8 +16,8 @@ import pytest
 from effects.domain.collection_caps import CollectionCaps
 from effects.infrastructure.cli import (
     build_parser,
+    run_collect_altered_cards,
     run_collect_coverage,
-    run_collect_variants,
 )
 from price_predictor.infrastructure.forge_classpath import (
     check_worker_prerequisites as real_check_worker_prerequisites,
@@ -29,7 +29,7 @@ from tests.unit.conversion_fixtures import STAND_IN_CONVERSION, TREES_CONVERSION
 #: ``random_player_probability`` is left out: its flag defaults to None so that a
 #: share above 0 without it can be refused (FR-026). So is ``aimed_at``, which
 #: no cap flag sets: the collectors stamp it from ``--directed-fork-rules``.
-#: So are the directed-fork caps, which only ``collect-variants`` takes
+#: So are the directed-fork caps, which only ``collect-altered-cards`` takes
 #: (``DIRECTED_DEFAULTS``): on ``collect-coverage`` the rules are a label.
 DIRECTED_CAPS = ("directed_fork_rules", "directed_forks_per_game", "directed_fork_probability")
 CAP_DEFAULTS = {
@@ -44,13 +44,13 @@ DIRECTED_DEFAULTS = {
 
 def parse(*argv: str):
     """The collector's flags as typed, with the paths it requires but a test does
-    not read given placeholders (a corpus source, and the variant tree)."""
+    not read given placeholders (a corpus source, and the altered-card tree)."""
     argv = list(argv)
-    if argv[:1] in (["collect-coverage"], ["collect-variants"]):
+    if argv[:1] in (["collect-coverage"], ["collect-altered-cards"]):
         if "--effect-records" not in argv and "--training-corpus" not in argv:
             argv += ["--effect-records", "records"]
-        if argv[0] == "collect-variants" and "--variant-scripts" not in argv:
-            argv += ["--variant-scripts", "variants"]
+        if argv[0] == "collect-altered-cards" and "--altered-card-scripts" not in argv:
+            argv += ["--altered-card-scripts", "altered-cards"]
     return build_parser().parse_args(argv)
 
 
@@ -87,20 +87,21 @@ def startup_probe(_workers_could_start, caplog) -> StartupProbe:
 #: and the dispatcher.
 COLLECTORS = pytest.mark.parametrize(("command", "module", "runner"), [
     ("collect-coverage", "effects.application.collect_coverage.run", run_collect_coverage),
-    ("collect-variants", "effects.application.collect_variants.run", run_collect_variants),
+    ("collect-altered-cards", "effects.application.collect_altered_cards.run",
+     run_collect_altered_cards),
 ])
 
 
 class TestEffectRecordsDefaultAsymmetry:
-    @pytest.mark.parametrize("command", ["collect-coverage", "collect-variants"])
+    @pytest.mark.parametrize("command", ["collect-coverage", "collect-altered-cards"])
     def test_a_collector_naming_no_corpus_is_refused(self, command, caplog):
         """Artifact-layout rule 2: no default records directory; a corpus is named
         by --effect-records or --training-corpus, and none exits 1."""
         runner = {"collect-coverage": run_collect_coverage,
-                  "collect-variants": run_collect_variants}[command]
+                  "collect-altered-cards": run_collect_altered_cards}[command]
         args = build_parser().parse_args([
-            command, "--exclude-cards", "h.txt", "--variant-scripts", "variants",
-        ] if command == "collect-variants" else [command, "--exclude-cards", "h.txt"])
+            command, "--exclude-cards", "h.txt", "--altered-card-scripts", "altered-cards",
+        ] if command == "collect-altered-cards" else [command, "--exclude-cards", "h.txt"])
         with caplog.at_level("ERROR"):
             assert runner(args) == 1
         assert "name the corpus: pass --effect-records DIR, or --training-corpus DIR" in caplog.text
@@ -130,7 +131,7 @@ class TestCollectCoverage:
 
 
 class TestSharedCapFlags:
-    @pytest.mark.parametrize("command", ["collect-coverage", "collect-variants"])
+    @pytest.mark.parametrize("command", ["collect-coverage", "collect-altered-cards"])
     def test_an_unflagged_run_hands_the_worker_every_cap_at_its_default(self, command):
         """Every cap, not a list this test has to be told about: a collector's
         resolved caps with no flag set are ``CollectionCaps``' defaults, so a
@@ -161,12 +162,12 @@ class TestSharedCapFlags:
     @pytest.mark.parametrize(("command", "name"), [
         (command, f.name) for f in fields(CollectionCaps)
         if f.name not in ("aimed_at", "directed_rule_probabilities")
-        for command in ("collect-coverage", "collect-variants")
-        if command == "collect-variants" or f.name not in DIRECTED_CAPS
+        for command in ("collect-coverage", "collect-altered-cards")
+        if command == "collect-altered-cards" or f.name not in DIRECTED_CAPS
     ])
     def test_each_cap_s_flag_reaches_its_worker_property(self, command, name):
         """One test over every ``CollectionCaps`` field and both collectors
-        (the directed caps on ``collect-variants`` alone), so a new cap without
+        (the directed caps on ``collect-altered-cards`` alone), so a new cap without
         a flag, or a flag reaching no property, fails by name."""
         from effects.infrastructure.cli import collection_caps
 
@@ -233,7 +234,7 @@ class TestDecisionSamplingOnTheCollectors:
 
 
 class TestTheRandomPlayerOnTheCollectors:
-    """Coverage and variant decks reach the random player like self-play does.
+    """Coverage and altered-card decks reach the random player like self-play does.
 
     The Forge AI never casts some cards at all; a random player casts them for
     real, costs and choices included, where an intervention forks past both.
@@ -289,8 +290,8 @@ class TestOneHoldoutSource:
         assert "one source of held-out cards" in caplog.text
 
 
-class TestCollectVariantsHoldoutRule:
-    """A6: the rule a variant printing a held-out text is dropped under is the
+class TestCollectAlteredCardsHoldoutRule:
+    """A6: the rule an altered card printing a held-out text is dropped under is the
     one ``build-corpus`` is given, so the collector takes the same flags."""
 
     def test_the_defaults_are_build_corpuss(self):
@@ -298,20 +299,21 @@ class TestCollectVariantsHoldoutRule:
 
         build_corpus = parse(
             "build-corpus", "--records-dir", "r", "--output", "o", "--vocab-path", "v",
-            "--keyword-definitions", "k", "--variant-scripts", "s",
+            "--keyword-definitions", "k", "--altered-card-scripts", "s",
         )
-        assert holdout_rule(parse("collect-variants")) == holdout_rule(build_corpus)
-        assert parse("collect-variants").cards_folders == build_corpus.cards_folders
+        assert holdout_rule(parse("collect-altered-cards")) == holdout_rule(build_corpus)
+        assert parse("collect-altered-cards").cards_folders == build_corpus.cards_folders
 
     def test_the_flags_reach_the_config(self):
         from unittest.mock import patch
 
         from effects.domain.split import HoldoutRule
-        from effects.infrastructure.cli import run_collect_variants
+        from effects.infrastructure.cli import run_collect_altered_cards
 
-        with patch("effects.application.collect_variants.run", return_value=0) as collect:
-            assert run_collect_variants(parse(
-                "collect-variants", "--exclude-cards", "h.txt", "--cards-folder", "trees/cards",
+        with patch("effects.application.collect_altered_cards.run", return_value=0) as collect:
+            assert run_collect_altered_cards(parse(
+                "collect-altered-cards", "--exclude-cards", "h.txt",
+                "--cards-folder", "trees/cards",
                 "--holdout-permille", "50", "--holdout-max-carriers", "3",
             )) == 0
         config = collect.call_args.args[0]
@@ -364,17 +366,17 @@ class TestTheWordingRound:
         assert "collect-coverage: " in caplog.text
         assert "--wording-cards or --only-cards" in caplog.text
 
-    def test_collect_variants_takes_no_list(self):
+    def test_collect_altered_cards_takes_no_list(self):
         with pytest.raises(SystemExit):
-            parse("collect-variants", "--wording-cards", "w.txt")
+            parse("collect-altered-cards", "--wording-cards", "w.txt")
 
 
 class TestEveryCollectorRecordIsAimed:
-    """FR-009a, FR-012: every ``collect-coverage`` and ``collect-variants``
+    """FR-009a, FR-012: every ``collect-coverage`` and ``collect-altered-cards``
     record carries ``aimed_at``, empty where the run names no rule; on
     ``collect-coverage`` ``--directed-fork-rules`` is a label only."""
 
-    @pytest.mark.parametrize("command", ["collect-coverage", "collect-variants"])
+    @pytest.mark.parametrize("command", ["collect-coverage", "collect-altered-cards"])
     def test_a_run_naming_no_rule_is_aimed_at_none(self, command):
         from effects.infrastructure.cli import collection_caps
 
@@ -416,8 +418,8 @@ class TestEveryCollectorRecordIsAimed:
         collect.assert_called_once()
 
 
-class TestDirectedForksOnCollectVariants:
-    """FR-012, contracts/cli.md § collect-variants: the three flags as on
+class TestDirectedForksOnCollectAlteredCards:
+    """FR-012, contracts/cli.md § collect-altered-cards: the three flags as on
     ``match-outcomes``, with the same startup check; the rules both take
     directed forks and aim every record."""
 
@@ -425,7 +427,7 @@ class TestDirectedForksOnCollectVariants:
         from effects.infrastructure.cli import collection_caps
 
         caps = collection_caps(parse(
-            "collect-variants", "--directed-fork-rules", "704.5f,702.19b",
+            "collect-altered-cards", "--directed-fork-rules", "704.5f,702.19b",
             "--directed-forks-per-game", "3", "--directed-fork-probability", "1",
         ))
         properties = caps.as_system_properties()
@@ -451,9 +453,9 @@ class TestDirectedForksOnCollectVariants:
     def test_the_rules_reach_the_config_the_collector_checks(self):
         from unittest.mock import patch
 
-        with patch("effects.application.collect_variants.run", return_value=0) as collect:
-            assert run_collect_variants(parse(
-                "collect-variants", "--directed-fork-rules", "704.5f",
+        with patch("effects.application.collect_altered_cards.run", return_value=0) as collect:
+            assert run_collect_altered_cards(parse(
+                "collect-altered-cards", "--directed-fork-rules", "704.5f",
                 "--exclude-cards", "h.txt",
             )) == 0
         assert collect.call_args.args[0].caps.directed_fork_rules == ("704.5f",)
@@ -543,38 +545,38 @@ class TestWorkersMustBeAbleToStart:
         assert "every slot failed" in caplog.text
 
 
-class TestTheVariantRounds:
-    """FR-058a, FR-058c, contracts/cli.md § collect-variants: the round flags
-    and their defaults; --variant-volume and --corpus-records are gone."""
+class TestTheAlteredCardRounds:
+    """FR-058a, FR-058c, contracts/cli.md § collect-altered-cards: the round flags
+    and their defaults."""
 
     def test_the_defaults_are_the_contract_s(self):
-        args = parse("collect-variants")
+        args = parse("collect-altered-cards")
         assert str(args.round) == "untargeted"
-        assert (args.variant_games, args.no_progress_rounds) == (2, 3)
+        assert (args.altered_card_games, args.no_progress_rounds) == (2, 3)
         assert args.rule_counts is None
-        assert (args.steer_floor, args.steer_variants, args.steer_min_gain,
+        assert (args.steer_floor, args.steer_altered_cards, args.steer_min_gain,
                 args.steer_iterations) == (100, 2000, 1, 5)
 
     def test_an_unknown_round_is_refused(self):
         with pytest.raises(SystemExit):
-            parse("collect-variants", "--round", "sideways")
+            parse("collect-altered-cards", "--round", "sideways")
 
     def test_the_flags_reach_the_config(self, tmp_path):
         from unittest.mock import patch
 
         counts = tmp_path / "counts.json"
         counts.write_text('{"generation": "gen-3", "rules": {}}', encoding="utf-8")
-        with patch("effects.application.collect_variants.run", return_value=0) as collect:
-            assert run_collect_variants(parse(
-                "collect-variants", "--exclude-cards", "h.txt", "--round", "steered",
-                "--rule-counts", str(counts), "--variant-games", "3",
-                "--no-progress-rounds", "4", "--steer-floor", "50", "--steer-variants", "10",
+        with patch("effects.application.collect_altered_cards.run", return_value=0) as collect:
+            assert run_collect_altered_cards(parse(
+                "collect-altered-cards", "--exclude-cards", "h.txt", "--round", "steered",
+                "--rule-counts", str(counts), "--altered-card-games", "3",
+                "--no-progress-rounds", "4", "--steer-floor", "50", "--steer-altered-cards", "10",
                 "--steer-min-gain", "2", "--steer-iterations", "6",
             )) == 0
         config = collect.call_args.args[0]
         assert str(config.round) == "steered" and config.rule_counts == counts
-        assert (config.variant_games, config.no_progress_rounds, config.steer_floor,
-                config.steer_variants, config.steer_min_gain, config.steer_iterations) == (
+        assert (config.altered_card_games, config.no_progress_rounds, config.steer_floor,
+                config.steer_altered_cards, config.steer_min_gain, config.steer_iterations) == (
             3, 4, 50, 10, 2, 6)
 
 
@@ -585,12 +587,12 @@ class TestTheSteeredRoundNeedsGen3Counts:
     def _refused(self, caplog, *argv) -> None:
         from unittest.mock import patch
 
-        with patch("effects.application.collect_variants.run") as collect:
-            assert run_collect_variants(parse(
-                "collect-variants", "--exclude-cards", "h.txt", "--round", "steered", *argv,
+        with patch("effects.application.collect_altered_cards.run") as collect:
+            assert run_collect_altered_cards(parse(
+                "collect-altered-cards", "--exclude-cards", "h.txt", "--round", "steered", *argv,
             )) == 1
         collect.assert_not_called()
-        assert "collect-variants: " in caplog.text
+        assert "collect-altered-cards: " in caplog.text
 
     def test_without_rule_counts(self, caplog):
         self._refused(caplog)
@@ -612,8 +614,9 @@ class TestTheSteeredRoundNeedsGen3Counts:
     def test_the_untargeted_round_reads_no_counts(self):
         from unittest.mock import patch
 
-        with patch("effects.application.collect_variants.run", return_value=0):
-            assert run_collect_variants(parse("collect-variants", "--exclude-cards", "h.txt")) == 0
+        with patch("effects.application.collect_altered_cards.run", return_value=0):
+            args = parse("collect-altered-cards", "--exclude-cards", "h.txt")
+            assert run_collect_altered_cards(args) == 0
 
 
 class TestTheBounds:
@@ -624,19 +627,19 @@ class TestTheBounds:
     @pytest.mark.parametrize(("command", "argv"), [
         ("collect-coverage", ("--workers", "0")),
         ("collect-coverage", ("--workers", "13")),
-        ("collect-variants", ("--workers", "0")),
+        ("collect-altered-cards", ("--workers", "0")),
         ("collect-coverage", ("--decks-per-round", "0")),
-        ("collect-variants", ("--decks-per-round", "0")),
+        ("collect-altered-cards", ("--decks-per-round", "0")),
         ("collect-coverage", ("--target-records", "0")),
         ("collect-coverage", ("--no-progress-rounds", "0")),
         ("collect-coverage", ("--min-text-games", "0")),
-        ("collect-variants", ("--variant-games", "0")),
-        ("collect-variants", ("--steer-iterations", "0")),
-        ("collect-variants", ("--steer-min-gain", "-1")),
+        ("collect-altered-cards", ("--altered-card-games", "0")),
+        ("collect-altered-cards", ("--steer-iterations", "0")),
+        ("collect-altered-cards", ("--steer-min-gain", "-1")),
         ("collect-coverage", ("--probes-per-game", "-1")),
         ("collect-coverage", ("--interventions-per-game", "-1")),
         ("collect-coverage", ("--mana-cap", "-1")),
-        ("collect-variants", ("--directed-forks-per-game", "-1")),
+        ("collect-altered-cards", ("--directed-forks-per-game", "-1")),
     ])
     def test_an_out_of_range_value_is_a_usage_error(self, command, argv):
         with pytest.raises(SystemExit):
@@ -723,13 +726,13 @@ class TestCountFrom:
         collect.assert_not_called()
         assert "overlaps --effect-records" in caplog.text
 
-    def test_collect_variants_takes_none(self):
+    def test_collect_altered_cards_takes_none(self):
         with pytest.raises(SystemExit):
-            parse("collect-variants", "--count-from", "x")
+            parse("collect-altered-cards", "--count-from", "x")
 
 
 class TestContinues:
-    """``collect-variants --continues RUN_ID`` resumes an interrupted
+    """``collect-altered-cards --continues RUN_ID`` resumes an interrupted
     run; a run id naming no shard, or the steered round, is refused."""
 
     def _records_of(self, tmp_path, run_id):
@@ -739,15 +742,15 @@ class TestContinues:
         return records
 
     def test_it_is_off_by_default(self):
-        assert parse("collect-variants").continues is None
+        assert parse("collect-altered-cards").continues is None
 
     def test_the_run_ids_reach_the_config(self, tmp_path):
         from unittest.mock import patch
 
         records = self._records_of(tmp_path, "u-1")
-        with patch("effects.application.collect_variants.run", return_value=0) as collect:
-            assert run_collect_variants(parse(
-                "collect-variants", "--exclude-cards", "h.txt",
+        with patch("effects.application.collect_altered_cards.run", return_value=0) as collect:
+            assert run_collect_altered_cards(parse(
+                "collect-altered-cards", "--exclude-cards", "h.txt",
                 "--effect-records", str(records), "--continues", "u-1",
             )) == 0
         assert collect.call_args.args[0].continues == ("u-1",)
@@ -756,9 +759,9 @@ class TestContinues:
         from unittest.mock import patch
 
         records = self._records_of(tmp_path, "u-1")
-        with patch("effects.application.collect_variants.run") as collect:
-            assert run_collect_variants(parse(
-                "collect-variants", "--exclude-cards", "h.txt",
+        with patch("effects.application.collect_altered_cards.run") as collect:
+            assert run_collect_altered_cards(parse(
+                "collect-altered-cards", "--exclude-cards", "h.txt",
                 "--effect-records", str(records), "--continues", "u-2",
             )) == 1
         collect.assert_not_called()
@@ -770,9 +773,9 @@ class TestContinues:
         records = self._records_of(tmp_path, "u-1")
         counts = tmp_path / "counts.json"
         counts.write_text('{"generation": "gen-3", "rules": {}}', encoding="utf-8")
-        with patch("effects.application.collect_variants.run") as collect:
-            assert run_collect_variants(parse(
-                "collect-variants", "--exclude-cards", "h.txt", "--round", "steered",
+        with patch("effects.application.collect_altered_cards.run") as collect:
+            assert run_collect_altered_cards(parse(
+                "collect-altered-cards", "--exclude-cards", "h.txt", "--round", "steered",
                 "--rule-counts", str(counts), "--effect-records", str(records),
                 "--continues", "u-1",
             )) == 1
@@ -784,12 +787,12 @@ class TestTheWorkerStopFlags:
     """How long a worker asked to stop may take to finish its
     game, and when it recycles itself; the old pool killed instead."""
 
-    @pytest.mark.parametrize("command", ["collect-coverage", "collect-variants"])
+    @pytest.mark.parametrize("command", ["collect-coverage", "collect-altered-cards"])
     def test_the_defaults_are_ten_minutes_each(self, command):
         args = parse(command)
         assert (args.stop_timeout, args.recycle_seconds) == (600, 600)
 
-    @pytest.mark.parametrize("command", ["collect-coverage", "collect-variants"])
+    @pytest.mark.parametrize("command", ["collect-coverage", "collect-altered-cards"])
     @pytest.mark.parametrize(("argv", "bound"), [
         (("--stop-timeout", "0"), "between 1 and 3600 seconds, got 0"),
         (("--stop-timeout", "3601"), "between 1 and 3600 seconds, got 3601"),
@@ -805,7 +808,7 @@ class TestTheWorkerStopFlags:
         assert exit_info.value.code == 2
         assert f"{argv[0]}: must be {bound}" in capsys.readouterr().err
 
-    @pytest.mark.parametrize("command", ["collect-coverage", "collect-variants"])
+    @pytest.mark.parametrize("command", ["collect-coverage", "collect-altered-cards"])
     @pytest.mark.parametrize(("flag", "value"), [
         ("--stop-timeout", 1), ("--stop-timeout", 3600),
         ("--recycle-seconds", 300), ("--recycle-seconds", 86400),

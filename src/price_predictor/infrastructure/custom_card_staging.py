@@ -1,4 +1,4 @@
-"""The variant scripts a ``collect-variants`` stages in Forge's custom-cards
+"""The altered-card scripts a ``collect-altered-cards`` stages in Forge's custom-cards
 directory: who owns the staging, taking it back out, and clearing a
 staging a killed run left behind."""
 
@@ -10,7 +10,7 @@ from pathlib import Path
 
 from price_predictor.infrastructure.forge_classpath import forge_dir
 
-#: The list a variant staging writes of the scripts it copied into Forge's
+#: The list an altered-card staging writes of the scripts it copied into Forge's
 #: custom-cards directory (``ForgeEnvironmentInitializer.STAGED_MANIFEST``):
 #: not a ``.txt``, because Forge reads every ``.txt`` there as a card.
 STAGED_MANIFEST = ".staged-by-effects.list"
@@ -156,8 +156,8 @@ _stale_staging_checked = False
 
 
 def clear_stale_staging() -> None:
-    """Before this process's first JVM, take out the variant scripts a
-    ``collect-variants`` left staged when it was killed too hard to unstage
+    """Before this process's first JVM, take out the altered-card scripts a
+    ``collect-altered-cards`` left staged when it was killed too hard to unstage
     them, saying so; every Forge start on the machine would load them.
 
     A staging whose owner (:func:`claim_staging`) still runs is another
@@ -173,17 +173,17 @@ def clear_stale_staging() -> None:
     if owner is not None:
         if owner != os.getpid():
             print(
-                f"Left the variant scripts staged in {directory} in place: "
-                f"collect-variants (PID {owner}) still runs and uses them"
+                f"Left the altered-card scripts staged in {directory} in place: "
+                f"collect-altered-cards (PID {owner}) still runs and uses them"
             )
         return
     try:
         removed = unstage_custom_cards(directory)
     except (OSError, ValueError) as exc:
-        print(f"Could not clear the variant scripts staged in {directory}: {exc}")
+        print(f"Could not clear the altered-card scripts staged in {directory}: {exc}")
         return
     if removed:
         print(
-            f"Removed {removed} variant script(s) a collect-variants run left "
+            f"Removed {removed} altered-card script(s) a collect-altered-cards run left "
             f"staged in {directory} (it ended without unstaging them)"
         )

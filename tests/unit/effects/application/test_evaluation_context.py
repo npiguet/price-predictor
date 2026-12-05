@@ -220,7 +220,8 @@ class TestTheTreesTheCheckpointRecorded:
         from effects.infrastructure.converted_trees import SourceTrees
 
         digest = recorded_digest or SourceTrees.of((tree,)).converted_sidecar_digest()
-        manifest = SimpleNamespace(sidecar_digest=digest, variant_scripts_or=lambda given: given)
+        manifest = SimpleNamespace(
+            sidecar_digest=digest, altered_card_scripts_or=lambda given: given)
         main = SimpleNamespace(cards_folders=(str(tree),))
         config = EvaluateEffectModelConfig(
             checkpoint=Path("main.pt"), abilities_root=Path("abilities"),

@@ -1,6 +1,6 @@
 """Perturbing a Forge card script into a card that never existed.
 
-Real cards cluster (most damage spells deal 2, 3 or 4), so a variant that
+Real cards cluster (most damage spells deal 2, 3 or 4), so an altered card that
 deals 7 breaks a memorized phrase without inventing a mechanic. Perturbations
 are kept small: a numeric shift of up to ±3 or a doubling, floored at one, or
 a selector swapped from a whitelist. A signed value (``NumAtt$ +2``, ``NumDef$
@@ -197,7 +197,7 @@ def _changed_number(
     original = numbers[key]
     replacement = _perturbed_number(original, kind, rng)
     if replacement == original:
-        # A shift of zero is not a variant; try the other perturbation.
+        # A shift of zero is not an altered card; try the other perturbation.
         kind = PerturbationKind.DOUBLE
         replacement = _perturbed_number(original, kind, rng)
         if replacement == original:
@@ -217,29 +217,29 @@ def _apply(script_text: str, perturbation: Perturbation) -> str:
     return pattern.sub(rf"\g<1>{perturbation.replacement}", script_text, count=1)
 
 
-#: Hex digits of a perturbed script's SHA-256 a variant's name carries.
-VARIANT_DIGEST_LENGTH = 8
+#: Hex digits of a perturbed script's SHA-256 an altered card's name carries.
+ALTERED_CARD_DIGEST_LENGTH = 8
 
 
-def variant_digest(script_lines: list[str]) -> str:
-    """The first :data:`VARIANT_DIGEST_LENGTH` hex digits of the SHA-256 of a
+def altered_card_digest(script_lines: list[str]) -> str:
+    """The first :data:`ALTERED_CARD_DIGEST_LENGTH` hex digits of the SHA-256 of a
     perturbed script, its lines joined by newlines with a final newline, before
-    the variant's own name is written into it (FR-058b)."""
+    the altered card's own name is written into it (FR-058b)."""
     text = "\n".join(script_lines) + "\n"
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:VARIANT_DIGEST_LENGTH]
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:ALTERED_CARD_DIGEST_LENGTH]
 
 
-def variant_name(card_name: str, digest: str) -> str:
-    """The name a variant script is filed under: its source card and its
-    perturbed script's :func:`variant_digest` (FR-058b).
+def altered_card_name(card_name: str, digest: str) -> str:
+    """The name an altered-card script is filed under: its source card and its
+    perturbed script's :func:`altered_card_digest` (FR-058b).
 
     The digest makes the name the script's: two runs perturbing a card alike
     name it alike, and two perturbing it differently never share a name, so
-    a variant file is never rewritten under its name. Suffixed with words
+    an altered-card file is never rewritten under its name. Suffixed with words
     rather than parentheses: Forge reads a parenthesised suffix on a
     deck-list line as a set code, and no filename sanitizer strips brackets.
     """
-    return f"{card_name} Variant {digest}"
+    return f"{card_name} Altered {digest}"
 
 
 def script_card_name(lines: list[str]) -> str | None:
@@ -266,10 +266,10 @@ def script_mana_cost(lines: list[str]) -> str | None:
 
 
 def renamed_script(lines: list[str], name: str) -> list[str]:
-    """Give the variant its own name so Forge files it as a separate card.
+    """Give the altered card its own name so Forge files it as a separate card.
 
     Only the first ``Name:`` line is rewritten; a later one belongs to another
-    face, which :func:`is_multi_face` keeps out of a variant anyway.
+    face, which :func:`is_multi_face` keeps out of an altered card anyway.
     """
     renamed = list(lines)
     first = next(

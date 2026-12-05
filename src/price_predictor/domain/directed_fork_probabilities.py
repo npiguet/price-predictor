@@ -2,7 +2,7 @@
 each of its two sides (``fires``, ``does_not_fire``) already has.
 
 One formula for every tool that steers directed forks: ``effects
-collect-variants``, which counts the forks of its own run's records, and
+collect-altered-cards``, which counts the forks of its own run's records, and
 ``sealed match-outcomes``, which starts from the records per side
 ``scripts/rules_catalogue.py directed-rules`` writes and adds the forks its
 workers keep. It lives here because ``sealed`` never imports ``effects``.

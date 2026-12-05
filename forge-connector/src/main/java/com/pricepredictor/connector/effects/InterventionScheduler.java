@@ -208,7 +208,7 @@ final class InterventionScheduler {
     private final ProtectionFork protection;
     /**
      * Whether either deck of the game carries a rule (FR-058d): a steered
-     * game forces the variant cards its players hold first (FR-058e).
+     * game forces the altered cards its players hold first (FR-058e).
      */
     private final boolean steered;
     /** Lines already forced on their holder's own turn, so a redraw does not repeat one. */
@@ -295,7 +295,7 @@ final class InterventionScheduler {
     /**
      * Force one line the players hold and nobody would play, if this boundary
      * draws one ({@link #gate}): in a steered game, first among the lines of
-     * the variant cards each player holds, the player whose turn it is first
+     * the altered cards each player holds, the player whose turn it is first
      * (FR-058e); then, for every player but the one whose turn it is, a line
      * whose branch turns on whose turn it is (FR-057); then anything the
      * player whose turn it is holds.
@@ -309,10 +309,10 @@ final class InterventionScheduler {
      * InterventionFork#unpaidCostRefusal}): it takes neither the boundary
      * nor one of the gate's planned interventions.
      *
-     * <p>A steered game's variants go first because they are what its decks
+     * <p>A steered game's altered cards go first because they are what its decks
      * were built for: the rule its decks aim at is short of records, and the
      * passes after spend the budget on whatever else the players hold. A
-     * variant line forced on its holder's turn counts as forced there, and one
+     * altered-card line forced on its holder's turn counts as forced there, and one
      * forced on another player's turn as forced off-turn, so neither later
      * pass forces it again.
      *
@@ -329,7 +329,7 @@ final class InterventionScheduler {
         if (active == null || !gateOpen()) {
             return;
         }
-        if (steered && forceVariants(active) == Pass.DONE) {
+        if (steered && forceAlteredCards(active) == Pass.DONE) {
             return;
         }
         if (forceOffTurn(active, TurnConditions::branchesOnWhoseTurn) == Pass.DONE) {
@@ -369,19 +369,19 @@ final class InterventionScheduler {
     }
 
     /**
-     * The steered game's first pass: the variant cards' lines each player
+     * The steered game's first pass: the altered cards' lines each player
      * holds, the active player's on its own turn, the others' off it.
      */
-    private Pass forceVariants(Player active) {
-        if (force(active, interveneSeen, InterventionScheduler::ofAVariant) == Pass.DONE) {
+    private Pass forceAlteredCards(Player active) {
+        if (force(active, interveneSeen, InterventionScheduler::ofAnAlteredCard) == Pass.DONE) {
             return Pass.DONE;
         }
-        return forceOffTurn(active, InterventionScheduler::ofAVariant);
+        return forceOffTurn(active, InterventionScheduler::ofAnAlteredCard);
     }
 
-    /** Whether the line is a staged variant card's ({@link VariantRegistry}). */
-    private static boolean ofAVariant(SpellAbility candidate) {
-        return candidate.getHostCard() != null && ScriptLocator.isVariant(candidate.getHostCard());
+    /** Whether the line is a staged altered card's ({@link AlteredCardRegistry}). */
+    private static boolean ofAnAlteredCard(SpellAbility candidate) {
+        return candidate.getHostCard() != null && ScriptLocator.isAlteredCard(candidate.getHostCard());
     }
 
     /**

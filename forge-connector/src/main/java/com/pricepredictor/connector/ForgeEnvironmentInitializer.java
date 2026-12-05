@@ -39,35 +39,35 @@ public class ForgeEnvironmentInitializer {
 
     /**
      * As {@link #initializeWorker(java.io.PrintStream, String)}, registering
-     * {@code variantScripts} without staging them (see
+     * {@code alteredCardScripts} without staging them (see
      * {@link #initialize(Path, boolean)}), or nothing extra when it is null.
      */
-    static void initializeWorker(java.io.PrintStream log, Path variantScripts, String nextStep) {
+    static void initializeWorker(java.io.PrintStream log, Path alteredCardScripts, String nextStep) {
         log.println("Initializing Forge environment...");
-        initialize(variantScripts, false);
+        initialize(alteredCardScripts, false);
         log.println("Forge initialized. " + nextStep);
     }
 
     /**
      * Initialize Forge, optionally loading an extra directory of card scripts.
      *
-     * <p>Stage four's synthetic variants live in
-     * {@code output/effects/variant-scripts/}, and Forge cannot see them
+     * <p>Stage four's synthetic altered cards live in
+     * {@code output/effects/altered-card-scripts/}, and Forge cannot see them
      * otherwise: it resolves only {@code forge-gui/res/cardsfolder} plus the
      * fixed {@code ForgeConstants.USER_CUSTOM_CARDS_DIR}, neither of which this
-     * project writes to. Without this, {@code collect-variants} could generate
+     * project writes to. Without this, {@code collect-altered-cards} could generate
      * perturbed scripts and never get one into a game.
      *
      * <p>The extra directory is staged into Forge's own custom-cards directory
      * rather than passed to the card reader, because the reader's source path
      * is a constant the engine resolves at class-init time. Staging is a copy,
-     * so the variant tree stays the artifact the trainer and the encoder read.
+     * so the altered-card tree stays the artifact the trainer and the encoder read.
      *
-     * <p>Every staged name is also registered with {@code VariantRegistry},
-     * which is what makes a variant's provenance keys name the
-     * {@code variant-scripts} tree rather than {@code cardsfolder}. Registration
+     * <p>Every staged name is also registered with {@code AlteredCardRegistry},
+     * which is what makes an altered card's provenance keys name the
+     * {@code altered-card-scripts} tree rather than {@code cardsfolder}. Registration
      * happens here because this is the last point at which the two are still
-     * distinguishable — after {@code FModel.initialize} a variant is an
+     * distinguishable — after {@code FModel.initialize} an altered card is an
      * ordinary card.
      *
      * @param extraCardSource an additional card-script directory, or null
@@ -83,15 +83,15 @@ public class ForgeEnvironmentInitializer {
      * shared location and a collection run has a dozen workers starting at
      * once. Each copying thousands of scripts into it while the others walk it
      * during {@code FModel.initialize} is a plain race: a worker reads a
-     * partial directory, its card database is missing variants the decks file
+     * partial directory, its card database is missing altered cards the decks file
      * names, and every deck holding one is refused, reporting names as
      * unresolvable that are on disk the whole time.
      *
-     * <p>So exactly one process stages: {@code VariantSidecarMain}, which runs
+     * <p>So exactly one process stages: {@code AlteredCardSidecarMain}, which runs
      * to completion before the first worker starts. Workers pass
      * {@code false} and register only, which is all they need — registration
-     * is what makes a variant's provenance keys name the {@code
-     * variant-scripts} tree, and the scripts themselves are already in place.
+     * is what makes an altered card's provenance keys name the {@code
+     * altered-card-scripts} tree, and the scripts themselves are already in place.
      *
      * @param stage whether to copy the scripts, or only register their names
      */
@@ -111,11 +111,11 @@ public class ForgeEnvironmentInitializer {
         // ForgeConstants' static initializer calls
         // GuiBase.getInterface().getAssetsDir() -- so staging before this line
         // throws ExceptionInInitializerError on a null interface, and every
-        // worker of a variant run dies at startup before playing a game.
+        // worker of an altered-card run dies at startup before playing a game.
         GuiBase.setInterface(new GuiHeadless(forgeGuiDir + File.separator));
 
         if (extraCardSource != null) {
-            com.pricepredictor.connector.effects.VariantRegistry
+            com.pricepredictor.connector.effects.AlteredCardRegistry
                     .registerAll(extraCardSource);
             if (stage) {
                 stageCustomCards(extraCardSource);
@@ -191,7 +191,7 @@ public class ForgeEnvironmentInitializer {
         } catch (java.io.IOException e) {
             System.err.println(
                     "Could not stage custom cards from " + source + ": "
-                            + e.getMessage() + "; variant cards will not load");
+                            + e.getMessage() + "; altered cards will not load");
         }
     }
 
@@ -207,11 +207,11 @@ public class ForgeEnvironmentInitializer {
      * Remove what a previous staging left in Forge's custom-cards directory.
      *
      * <p>That directory is persistent and shared, so a staging that only ever
-     * added to it would pile every variant run's scripts on top of the last's,
-     * long after their variant trees are gone. A single malformed script among
+     * added to it would pile every altered-card run's scripts on top of the last's,
+     * long after their altered-card trees are gone. A single malformed script among
      * them is not a skipped card: {@code StaticData}'s constructor throws on
      * it, so every Forge startup afterwards dies, including runs that have
-     * nothing to do with variants.
+     * nothing to do with altered cards.
      *
      * <p>Only files this code copied are removed, named by the manifest it
      * wrote. A card a person put there by hand is not ours to delete.

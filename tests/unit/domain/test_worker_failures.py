@@ -76,8 +76,8 @@ LINES = {
         "Effect records: fork probe moved the live game; before the fork: timestamp 10; "
         "after: timestamp 15 (later ones are counted, not printed)"
     ),
-    WorkerFailure.STAGING_FAILED: "Could not stage custom cards from x: denied; variant cards",
-    WorkerFailure.VARIANT_NAMES_UNREADABLE: "Could not read variant names from x: gone",
+    WorkerFailure.STAGING_FAILED: "Could not stage custom cards from x: denied; altered-cards",
+    WorkerFailure.ALTERED_CARD_NAMES_UNREADABLE: "Could not read altered card names from x: gone",
     WorkerFailure.DROPPED_EVENTS_UNWRITABLE: "cannot append dropped-event counts to x: full",
     WorkerFailure.STACK_UNREADABLE: (
         "effect records: MagicStack.getEffectRecordPrimaryAbility is absent; a special action"

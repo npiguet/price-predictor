@@ -24,7 +24,7 @@ two lines share is two rows). The masking rules:
   covers the whole card, so a spell line masks its mana targets; its tap and
   sacrifice targets still read from ``Cost$``.
 
-``script_variants.numeric_params`` is not reused: it skips a pump's signed
+``altered_card_scripts.numeric_params`` is not reused: it skips a pump's signed
 ``NumAtt$ +2``.
 """
 

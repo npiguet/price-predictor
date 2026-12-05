@@ -177,20 +177,20 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _freeze_inputs(options: ProbeRunOptions) -> list[Path]:
-    """What the freeze reads: the corpus, the variant tree its manifest records
+    """What the freeze reads: the corpus, the altered-card tree its manifest records
     and the converted trees (the defaults without ``--cards-folder``)."""
-    from effects.infrastructure.recorded_inputs import corpus_variant_tree
+    from effects.infrastructure.recorded_inputs import corpus_altered_card_tree
 
     corpus = Path(options.corpus)
     return [
-        corpus, *corpus_variant_tree(corpus, None),
+        corpus, *corpus_altered_card_tree(corpus, None),
         *(options.cards_folders or common.DEFAULT_CARDS_FOLDERS),
     ]
 
 
 def _probe_inputs(options: ProbeRunOptions) -> list[Path]:
     """What a probing run reads: the checkpoint and what it records (corpus,
-    variant tree, converted trees, vocabulary, keyword table) unless a flag
+    altered-card tree, converted trees, vocabulary, keyword table) unless a flag
     names it, the cache and the selection set."""
     from effects.infrastructure.recorded_inputs import CheckpointFlags, checkpoint_reads
 

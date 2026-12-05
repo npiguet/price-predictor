@@ -189,13 +189,13 @@ class TestTheCli:
         out = capsys.readouterr().out
         assert "[WATCH] values outside the wire's closed lists: 1" in out
 
-    def test_variant_scripts_names_the_variant_tree_for_the_key_joins(self, tmp_path):
+    def test_altered_card_scripts_names_the_altered_card_tree_for_the_key_joins(self, tmp_path):
         from effects.infrastructure.cli import build_parser
 
         args = build_parser().parse_args([
             "validate-corpus", "--effect-records", str(tmp_path),
-            "--variant-scripts", str(tmp_path / "variants")])
-        assert args.variant_scripts == tmp_path / "variants"
+            "--altered-card-scripts", str(tmp_path / "altered-cards")])
+        assert args.altered_card_scripts == tmp_path / "altered-cards"
 
     def test_an_empty_directory_exits_non_zero(self, tmp_path, caplog):
         """Refused through exits_with, as every command's refusal is."""

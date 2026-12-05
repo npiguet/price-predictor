@@ -230,7 +230,7 @@ class TestSourceTrees:
 
     def test_the_three_trees_are_declared_with_their_layouts(self):
         assert set(SOURCE_TREE_LAYOUTS) == {
-            "cardsfolder", "tokenscripts", "variant-scripts",
+            "cardsfolder", "tokenscripts", "altered-card-scripts",
         }
         assert SOURCE_TREE_LAYOUTS["cardsfolder"] != SOURCE_TREE_LAYOUTS["tokenscripts"]
 
@@ -286,7 +286,7 @@ class TestSourceTrees:
     def test_expected_path_follows_the_trees_layout(self, tmp_path):
         letter = ConvertedCardLocator(tmp_path).expected_path("Serra Angel", ".txt")
         flat = ConvertedCardLocator(
-            tmp_path, tree="variant-scripts",
+            tmp_path, tree="altered-card-scripts",
         ).expected_path("Serra Angel", ".txt")
         assert letter == tmp_path / "s" / "serra_angel.txt"
         assert flat == tmp_path / "serra_angel.txt"

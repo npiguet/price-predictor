@@ -253,7 +253,7 @@ public class GamePlayer {
 
     /**
      * {@link #playMatch(Deck, Deck)} for decks aimed at {@code deckRules}: a
-     * steered variant round's decks (FR-058d), whose games' records carry
+     * steered altered-card round's decks (FR-058d), whose games' records carry
      * both decks' rules as {@code aimed_at}.
      */
     public PlayedMatch playMatch(Deck deckA, Deck deckB, DeckRules deckRules) {

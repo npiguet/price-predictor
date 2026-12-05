@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 from effects.application.collect_coverage import CollectCoverageConfig
-from effects.domain.variant_rounds import VariantRound
+from effects.domain.altered_card_rounds import AlteredCardRound
 from effects.infrastructure.cli_collectors import continues_error
 from price_predictor.infrastructure.run_manifest import MANIFEST_NAME
 
@@ -20,7 +20,7 @@ def _records(directory, *run_ids, refused=()):
     for run_id in run_ids:
         (directory / f"{run_id}.0-abc.jsonl.gz").write_bytes(b"")
     invocations = [
-        {"command": "collect-variants", "run_id": run_id,
+        {"command": "collect-altered-cards", "run_id": run_id,
          **({"engine_refusal": "a hook gap"} if run_id in refused else {})}
         for run_id in run_ids
     ]
@@ -32,7 +32,7 @@ def _records(directory, *run_ids, refused=()):
 def test_continues_refuses_a_run_that_stopped_for_its_engine(tmp_path):
     records = _records(tmp_path / "records", "good", "bad", refused=("bad",))
     config = SimpleNamespace(
-        round=VariantRound.UNTARGETED, continues=("bad",), effect_records=records)
+        round=AlteredCardRound.UNTARGETED, continues=("bad",), effect_records=records)
 
     error = continues_error(config)
 
