@@ -308,7 +308,7 @@ yardstick beats both the frozen gen-1 it was fine-tuned from and `forge-full`. G
 had tied Forge at 1.49.
 
 Config: learner and anchor both started from the same gen-1 checkpoint; reward
-from the frozen sealed scorer with `--build-method greedy`; 10 drafts/round, batch 32,
+from the frozen sealed scorer with `--build-method search`; 10 drafts/round, batch 32,
 clip 1.0, 200 warmup steps, 100-draft anchor window, random set, seed 42.
 
 The raw reward turned out to be a weak progress read. It rose in three of the four

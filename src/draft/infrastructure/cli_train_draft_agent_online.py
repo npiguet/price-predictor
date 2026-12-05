@@ -66,8 +66,8 @@ def _add_online_reward_flags(parser: argparse.ArgumentParser) -> None:
         help="Frozen scorer producing each drafter's deck_score (the reward). Must exist.",
     )
     parser.add_argument(
-        "--build-method", choices=("greedy", "picker"), default="greedy",
-        help="Pool -> deck before scoring (default: greedy).",
+        "--build-method", choices=("search", "picker"), default="search",
+        help="Pool -> deck before scoring (default: search).",
     )
     parser.add_argument(
         "--picker-checkpoint", default=None,

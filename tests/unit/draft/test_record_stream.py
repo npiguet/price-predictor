@@ -328,17 +328,17 @@ def test_build_labeler_uses_a_supplied_locator(monkeypatch) -> None:
     sentinel = object()
     captured: dict = {}
 
-    def fake_greedy(scorer, locator):
+    def fake_search(scorer, locator):
         captured["locator"] = locator
         return "labeler"
 
-    monkeypatch.setattr(gdd, "_GreedyLabeler", fake_greedy)
+    monkeypatch.setattr(gdd, "_SearchLabeler", fake_search)
     monkeypatch.setattr(
         "sealed.infrastructure.scorer_store.ScorerStore",
         lambda: _FakeScorerStore(),
     )
 
-    gdd.build_labeler(_config(build_method="greedy"), locator=sentinel)
+    gdd.build_labeler(_config(build_method="search"), locator=sentinel)
     assert captured["locator"] is sentinel
 
 
@@ -347,17 +347,17 @@ def test_build_labeler_constructs_its_own_locator_when_absent(monkeypatch) -> No
 
     captured: dict = {}
 
-    def fake_greedy(scorer, locator):
+    def fake_search(scorer, locator):
         captured["locator"] = locator
         return "labeler"
 
-    monkeypatch.setattr(gdd, "_GreedyLabeler", fake_greedy)
+    monkeypatch.setattr(gdd, "_SearchLabeler", fake_search)
     monkeypatch.setattr(
         "sealed.infrastructure.scorer_store.ScorerStore",
         lambda: _FakeScorerStore(),
     )
 
-    gdd.build_labeler(_config(build_method="greedy"))
+    gdd.build_labeler(_config(build_method="search"))
 
     from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
     assert isinstance(captured["locator"], ConvertedCardLocator)

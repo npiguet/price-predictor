@@ -12,7 +12,7 @@ Attention (PMA) → MLP head. The number of SAB layers is controlled by `--n-lay
 "Gen1" is the first scorer trained mostly on Forge-AI-built decks (`forge-best`,
 `forge-3sub`, `forge-8sub`, `random`). It works — gen1 decks beat the Forge baseline
 about 56% of the time — but it has a known reward-hacking failure mode: it rates its
-own greedy output highly, even though those decks tend to have too many colors and too
+own deck-search output highly, even though those decks tend to have too many colors and too
 high a mana curve, and lose to `forge-best` ~57% of the time at Bo7.
 
 **"Gen2" is the next scorer iteration**, trained on a dataset that includes self-play

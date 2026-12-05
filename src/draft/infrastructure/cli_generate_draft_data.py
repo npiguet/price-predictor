@@ -58,7 +58,7 @@ def _add_generate_labeling_flags(parser: argparse.ArgumentParser) -> None:
         help="Frozen scorer labeling decks.",
     )
     parser.add_argument(
-        "--build-method", default="picker", choices=["picker", "greedy"],
+        "--build-method", default="picker", choices=["picker", "search"],
         help="Deck builder for labeling (default: picker).",
     )
     parser.add_argument(

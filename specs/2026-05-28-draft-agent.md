@@ -298,7 +298,7 @@ Pod size, pack count, and pack size are read at load time from
 ## 4.3 Building the deck
 
 `deck` and `deck_score` are produced by `--build-method` (§ 5.1), defaulting
-to `picker`. `greedy` is the higher-fidelity SA fallback, selected only if
+to `picker`. `search` is the higher-fidelity deck-search fallback, selected only if
 the § 5.3 validation rejects the picker.
 
 The picker is fed the full drafted pool (`3 × pack_size` cards, e.g. 45 for a
@@ -342,7 +342,7 @@ lost; on worker JVM crash the supervisor restarts and continues.
 | `--set` | _(none → random per draft)_ | Restrict all drafts to one set code; otherwise each draft independently picks a random sealed-legal set. |
 | `--agent-mix` | `forge-full:6,forge-r30:1,forge-r100:1` | Probability weights for assigning agents to pod seats. Each of the `pod_size` seats is sampled **independently** from this categorical distribution (default ≈ 6/8 chance `forge-full`, 1/8 each of `forge-r30`/`forge-r100`), so pod compositions vary draft-to-draft. The sampled identifier goes into `drafters[i].agent`. Built-ins: `forge-full` = Forge draft AI; `forge-r30` / `forge-r100` = 30% / 100% of that seat's picks replaced by uniform-random legal picks. |
 | `--scorer-checkpoint` | `models/sealed/scorer/latest.pt` | training scorer used to label finished decks. |
-| `--build-method` | `picker` | `picker` (default) or `greedy`. See § 4.3. |
+| `--build-method` | `picker` | `picker` (default) or `search`. See § 4.3. |
 | `--picker-checkpoint` | `models/sealed/picker/latest.pt` | Picker used when `--build-method picker`; ignored otherwise. |
 | `--cards-path` | `output/cardsfolder/` | stored card embeddings. |
 | `--output-path` | `output/draft/drafts.jsonl` | Destination JSONL; appended; created if missing. |
@@ -378,10 +378,10 @@ Trains policy + critic jointly on a recorded corpus.
 | `--resume` | _(none)_ | Continue a stopped run: restore weights + optimiser + epoch counter + best-val + LR-anneal position, and inherit the checkpoint's training settings (resume precedence: explicit CLI flag > resumed setting > default). An overridden `--lr` is re-applied to the optimiser and restarts annealing. Architecture flags forbidden. Mutually exclusive with `--checkpoint`. |
 | `--checkpoint` | _(none)_ | Start a fresh run from the starting checkpoint's weights only. Architecture flags forbidden. Mutually exclusive with `--resume`. |
 
-## 5.3 Picker-vs-SA builder validation (script)
+## 5.3 Picker-vs-deck-search validation (script)
 
 A one-off diagnostic that decides whether `--build-method picker` is
-trustworthy or whether to fall back to `greedy`. Not a CLI subcommand — a
+trustworthy or whether to fall back to `search`. Not a CLI subcommand — a
 short ad-hoc script (~40 lines), run once per picker/scorer checkpoint
 pair before committing to a large `generate-draft-data` run.
 
@@ -403,9 +403,9 @@ correlation across independent restarts on the same pools as the threshold.
 
 **Gating.**
 
-- Picker tracks SA ≈ as well as SA tracks itself → use `--build-method picker`.
+- Picker tracks deck search about as well as deck search tracks itself → use `--build-method picker`.
 - Picker materially below the reference, or pool-composition-dependent gap →
-  use `--build-method greedy`.
+  use `--build-method search`.
 
 # 6. Model artifacts
 
@@ -449,5 +449,5 @@ is gen 2.
 - Auxiliary opponent-archetype prediction head. Gen 2.
 - Encoder fine-tuning alongside the drafter (Phase B analogue).
 - Picker fine-tuning on variable / smaller pools (only if § 5.3 rejects the
-  picker as label-builder; the SA fallback otherwise suffices).
+  picker as label-builder; the deck search fallback otherwise suffices).
 - An inference / play-out CLI (gen 1 ships data-gen + training only).

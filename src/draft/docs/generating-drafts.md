@@ -4,7 +4,7 @@ Rules to respect when running or changing `generate-draft-data`, model-piloted d
 
 ## `generate-draft-data`
 
-- The Java worker streams one `<<DRAFT-EVENT-JSON>>` transcript per completed draft. The supervisor reconstructs each drafter's pool from the booster geometry, builds a deck per drafter (`--build-method picker`, the default, or `greedy`), scores the non-basic subset with the deck scorer and appends one record.
+- The Java worker streams one `<<DRAFT-EVENT-JSON>>` transcript per completed draft. The supervisor reconstructs each drafter's pool from the booster geometry, builds a deck per drafter (`--build-method picker`, the default, or `search`), scores the non-basic subset with the deck scorer and appends one record.
 - There is one `run_id` per invocation. Crashed workers are restarted toward `--n-drafts`, and `--resume` counts pre-existing records.
 - With no `--agent-checkpoint` the command must stay byte-for-byte the gen-1 behaviour: no pick side-channel, worker stderr discarded.
 

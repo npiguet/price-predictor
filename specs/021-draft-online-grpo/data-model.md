@@ -22,7 +22,7 @@ echoed at startup (FR-013). Home: `draft/application/train_draft_agent_online.py
 | `anchor` | `str \| None` | `None` | a `frozen` label; defaults to the sole frozen label |
 | `mix` | `list[tuple[str, int]]` | `gen-3:5,gen-1:3,forge-r30:1,forge-r100:1` | parsed by `agent_mix.parse_agent_mix` |
 | `scorer_checkpoint` | `Path` | `models/sealed/scorer/latest.pt` | must exist; produces `deck_score` = reward |
-| `build_method` | `"greedy" \| "picker"` | `"greedy"` | pool → deck before scoring |
+| `build_method` | `"search" \| "picker"` | `"search"` | pool → deck before scoring |
 | `picker_checkpoint` | `Path` | `models/sealed/picker/latest.pt` | must exist only when `build_method == "picker"` |
 | `cards_path` | `Path` | `output/cardsfolder/` | stored card embeddings; fixes the model input width |
 | `agent_temperatures` | `dict[str, float] \| None` | `None` | **required**; per-label sampling temperature, omitted label ⇒ argmax (`0`). MUST name the learner with a positive value, MUST NOT name a Forge built-in or an unknown label, MUST carry no negative value. |

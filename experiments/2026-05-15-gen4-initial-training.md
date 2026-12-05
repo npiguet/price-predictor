@@ -381,7 +381,7 @@ the run, well before the training/validation divergence opens up.
 sealed pools, Forge AI piloting both sides, best-of-7 per match. 16,856
 matches (`output/sealed/match-outcomes-gen4-best.txt`, summarized by
 `scripts/analyze_winrates.py`). "Deck builder" here means a
-scorer-guided greedy build (the gen-3 / gen-4 scorers at the noted
+scorer-guided deck search (the gen-3 / gen-4 scorers at the noted
 encoder width) or Forge's own optimal builder (`forge-best`); it is not
 the spec-017 deck picker. This is the deck-quality arbiter the
 scorer sweep deferred to: where scorer accuracy could not separate the gen-4

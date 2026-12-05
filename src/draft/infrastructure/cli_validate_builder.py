@@ -13,7 +13,7 @@ def _build_validate_builder_parser(subparsers) -> None:
     parser = subparsers.add_parser(
         "validate-builder",
         help=(
-            "Picker-vs-SA builder-validation diagnostic (FR-042): build each pool "
+            "Picker-vs-deck-search validation diagnostic (FR-042): build each pool "
             "with the deck picker and SA, score both, and print the gating "
             "picker-vs-SA Spearman, the SA-picker score-gap median/IQR, and the "
             "SA-vs-SA reference ceiling. Run once per picker/scorer pair to choose "

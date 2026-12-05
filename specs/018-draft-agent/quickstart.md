@@ -19,7 +19,7 @@ no live Forge seat, no RL (those are gen 2).
 ## 1. (Optional) Validate the picker as a label-builder  (User Story 3)
 
 Before a large corpus run, decide whether the fast picker can build the
-labeling decks or whether you need the slower SA builder. Run the diagnostic
+labeling decks or whether you need the slower deck search. Run the diagnostic
 subcommand:
 
 ```bash
@@ -30,7 +30,7 @@ python -m draft validate-builder --pools-from output/draft/drafts.jsonl
 It prints the picker-vs-SA Spearman correlation, the SA−picker score-gap
 median/spread, and the SA-vs-SA reference ceiling. If the picker tracks SA
 about as well as SA tracks itself, proceed with `--build-method picker`;
-otherwise pass `--build-method greedy` in step 2.
+otherwise pass `--build-method search` in step 2.
 
 ## 2. Generate a labeled draft corpus  (User Story 1)
 

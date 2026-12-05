@@ -28,7 +28,7 @@ the learner label when the independent draw produces none
 | Flag | Default | Meaning |
 |---|---|---|
 | `--scorer-checkpoint` | `models/sealed/scorer/latest.pt` | training scorer → each drafter's `deck_score` = the reward. Must exist. |
-| `--build-method {greedy,picker}` | `greedy` | Pool → deck before scoring. |
+| `--build-method {search,picker}` | `search` | Pool → deck before scoring. |
 | `--picker-checkpoint` | `models/sealed/picker/latest.pt` | Used only with `--build-method picker`; must exist then. |
 | `--cards-path` | `output/cardsfolder/` | the stored card embeddings; fixes the model/scorer input width. |
 
@@ -91,7 +91,7 @@ Online GRPO run <run_id>: generation 1 -> 2
   learner   : gen-3 <- models/draft/agent/gen1/latest.pt
   frozen    : gen-1 <- models/draft/agent/gen1/latest.pt  (anchor)
   mix       : gen-3:5,gen-1:3,forge-r30:1,forge-r100:1  (>=1 learner drafter forced)
-  reward    : scorer models/sealed/scorer/latest.pt | build-method greedy
+  reward    : scorer models/sealed/scorer/latest.pt | build-method search
   rollout   : T gen-3=2.0 gen-1=argmax | drafts/round=10 | set=BLB | seed=42 (Forge-side rollouts unseeded)
   optimiser : lr=1e-04 batch=32 clip=1.0 warmup=200 steps
   run ctrl  : patience 30 rounds | lr decay x0.1 after 15 rounds, floor 1e-07

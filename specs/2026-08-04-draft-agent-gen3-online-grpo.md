@@ -369,7 +369,7 @@ per-round `generate-draft-data` subprocess.
 | Flag | Default | Meaning |
 |------|---------|---------|
 | `--scorer-checkpoint` | `models/sealed/scorer/latest.pt` | training scorer → each deck's `deck_score` (the reward). Required. |
-| `--build-method` | `greedy` | Pool → deck before scoring: `greedy` (SA) or `picker`. |
+| `--build-method` | `search` | Pool → deck before scoring: `search` (deck search) or `picker`. |
 | `--picker-checkpoint` | `models/sealed/picker/latest.pt` | Used only when `--build-method picker`. |
 | `--cards-path` | `output/cardsfolder/` | The the stored card embeddings (fixes model/scorer input width). |
 
@@ -457,7 +457,7 @@ python -m draft train-draft-agent-online \
   --anchor   gen-1 \                                      # optional: sole --frozen, so it defaults here
   --mix      gen-3:5,gen-1:3,forge-r30:1,forge-r100:1 \   # ~50/30/10/10 per drafter
   --scorer-checkpoint models/sealed/scorer/latest.pt \   # training scorer → deck_score = reward
-  --build-method greedy \
+  --build-method search \
   --agent-temp gen-3=2.0 \                                # frozen gen-1 unnamed ⇒ argmax
   --lr 1e-4  --drafts-per-round 10  --set BLB
 ```
@@ -474,7 +474,7 @@ python -m draft train-draft-agent-online \
   --frozen   gen-1=models/draft/agent/gen1/latest.pt \   # anchor stays the frozen gen-1
   --mix      gen-3:5,gen-1:3,forge-r30:1,forge-r100:1 \
   --scorer-checkpoint models/sealed/scorer/latest.pt \
-  --build-method greedy \
+  --build-method search \
   --agent-temp gen-3=2.0 \n  --lr 1e-4  --drafts-per-round 10
 ```
 

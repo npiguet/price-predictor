@@ -48,7 +48,7 @@ and the checkpoint format as-is.
 |---|---|---|
 | Driving Forge for drafts, restarting a crashed worker | `GenerateDraftDataSupervisor._supervise` | **Reuse via extraction** (D1). Not reimplemented. |
 | Answering live pick requests / fault handling / consecutive-fault abort | `GenerateDraftDataSupervisor._route_pick_line`, `_answer_pick`, `_register_fault`; `contracts/pick-protocol.md` (spec 019) | **Reuse unchanged.** Gen-3 inherits the "abandon the draft, never substitute" discipline and `--max-consecutive-faults`. |
-| Building + scoring each drafter's pool (the reward source) | `generate_draft_data.build_labeler`, `_GreedyLabeler`, `_PickerLabeler` (batched per pod) | **Reuse unchanged.** `--scorer-checkpoint` / `--build-method` / `--picker-checkpoint` / `--cards-path` mean exactly what they mean for `generate-draft-data` (spec FR-005). |
+| Building + scoring each drafter's pool (the reward source) | `generate_draft_data.build_labeler`, `_SearchLabeler`, `_PickerLabeler` (batched per pod) | **Reuse unchanged.** `--scorer-checkpoint` / `--build-method` / `--picker-checkpoint` / `--cards-path` mean exactly what they mean for `generate-draft-data` (spec FR-005). |
 | Shared card-embedding table + per-pick collate | `train_draft_agent_rl._Loader`, `_collate`, `RLExample` | **Mirror structurally** (a smaller sibling): the gen-3 loader drops `critic_active`, `value`, GAE fields and the multi-corpus split, keeping `card_idx`-into-shared-table memoization and the length-bucketed collate. |
 | `.npz` card embeddings | `sealed/infrastructure/converted_card_locator.py` — `ConvertedCardLocator.load_embedding` (memoized by name) | **Reuse unchanged.** One locator instance shared by the labeler, the pick services, and the trainer, so each card's `.npz` is decompressed once per run (D14). |
 | Batched policy forward at temperature `T` over PACK positions | `agent_pick_service._select` (single pick), `train_draft_agent_rl._compute_loss` (batched) | **Reuse the batched form.** The update and the diagnostics pass are the same masked-softmax-over-`PACK`-at-`T` computation, batched. |
@@ -334,7 +334,7 @@ fits the 8 GB VRAM budget.
 
 **Alternative rejected**: accumulating the whole round into a single optimizer
 step. It is the purest on-policy form, but rounds cost 1–3 minutes wall-clock
-(generation + 8 greedy builds per draft), so a session fits a few hundred rounds
+(generation + 8 deck searches per draft), so a session fits a few hundred rounds
 — i.e. a few hundred total gradient steps, far too few to move the policy. The
 resulting mild within-pass off-policyness is what the KL-to-previous-round
 diagnostic (D9) exists to surface, and `--lr` is the lever.
@@ -495,7 +495,7 @@ optional, so the warmup length would silently change with an unrelated flag.
   collated onto the device (`_collate` pattern). **Addressed.**
 - **GPU batching** — the round's pass is length-bucketed minibatches; the
   diagnostics pass is a single batched `no_grad` sweep (D9); the deck labeler
-  already batches a whole pod through one picker/greedy + one scorer forward.
+  already batches a whole pod through one picker or deck search + one scorer forward.
   Per-pick host↔device sync exists only in `AgentPickService._select` (one
   readout per pick), which is inherent to the strictly-synchronous pick protocol
   and unchanged from live-play. Round-level scalars are read once per round, not

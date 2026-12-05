@@ -82,7 +82,7 @@ def _hms(seconds: float) -> str:
     return f"{seconds // 3600}:{seconds // 60 % 60:02d}:{seconds % 60:02d}"
 
 
-def load_raw(path: Path, want: str = "greedy") -> set[tuple[str, int, int]]:
+def load_raw(path: Path, want: str = "search") -> set[tuple[str, int, int]]:
     """(draft_id, drafter, n_picks) already scored by a previous run, if by ``want``."""
     done: set[tuple[str, int, int]] = set()
     methods: set[str] = set()
@@ -187,7 +187,7 @@ def _run_phase(phase: Phase, out, settings: ScoreSettings) -> None:
     jobs = phase.jobs
     if not jobs:
         return
-    # Time-based, not batch-based: greedy builds run at a few per second,
+    # Time-based, not batch-based: deck searches run at a few per second,
     # so a fixed batch stride would go quiet for many minutes at a time.
     phase_start = last_tick = time.time()
     for s in range(0, len(jobs), phase.batch):
@@ -358,10 +358,10 @@ def main() -> None:
                     help="seeds the builder's global RNG so the run is repeatable")
     ap.add_argument("--progress-every", type=float, default=60.0,
                     help="seconds between progress lines (default: 60)")
-    ap.add_argument("--build-method", choices=("greedy", "picker"), default="greedy",
+    ap.add_argument("--build-method", choices=("search", "picker"), default="search",
                     help="Pool -> deck before scoring. MUST match the builder that produced "
                          "the corpus's deck_score, which for every online-trained corpus is "
-                         "greedy. GenerateDraftDataConfig defaults to picker, so leaving this "
+                         "search. GenerateDraftDataConfig defaults to picker, so leaving this "
                          "unset silently measures a different pipeline.")
     ap.add_argument("--cards-path", type=Path, required=True)
     ap.add_argument("--scorer", type=Path, required=True)

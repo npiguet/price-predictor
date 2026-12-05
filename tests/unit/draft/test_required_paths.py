@@ -88,7 +88,7 @@ def test_a_fresh_trainer_refuses_to_start_without_the_flag(argv, flag, capsys):
 
 @pytest.mark.parametrize("argv", [_GENERATE, _ONLINE], ids=lambda argv: argv[0])
 def test_the_picker_checkpoint_is_required_only_by_the_picker_build_method(argv, capsys):
-    """The default build method of generate-draft-data is the picker; the online one's is greedy."""
+    """The default build method of generate-draft-data is the picker; the online one's is search."""
     without = _without(argv, "--picker-checkpoint") if "--picker-checkpoint" in argv else argv
     picker = [*without, "--build-method", "picker"]
     args = build_parser().parse_args(picker)

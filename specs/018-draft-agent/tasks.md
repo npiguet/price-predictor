@@ -111,7 +111,7 @@ unchanged by the length-agnostic picker/deck search.
 
 **Goal**: A one-off diagnostic *script* (not a subcommand) that builds drafted pools both ways (picker + SA), scores both with the training scorer, and reports the gating picker-vs-SA Spearman, the SA−picker gap distribution, and the SA-vs-SA reference ceiling.
 
-**Independent Test**: Run `python -m draft.scripts.validate_builder` over a few hundred pools and confirm it prints the picker-vs-SA Spearman, the score-gap median + IQR, and the SA-vs-SA reference correlation — enough to decide `picker` vs `greedy`.
+**Independent Test**: Run `python -m draft.scripts.validate_builder` over a few hundred pools and confirm it prints the picker-vs-deck-search Spearman, the score-gap median + IQR, and the deck-search-vs-deck-search reference correlation — enough to decide `picker` vs `search`.
 
 ### Tests for User Story 3 (MANDATORY) ✅
 

@@ -114,7 +114,7 @@ While a picker is training, the sealed-ML practitioner needs visibility into whe
 - **FR-025**: The KL coefficient against the prior picker MUST default to zero, disabling the penalty for a from-random-init REINFORCE run. Non-zero values MUST require a prior-picker bootstrap checkpoint; that bootstrap checkpoint MUST be the reference distribution for the KL penalty. The run MUST record the bootstrap checkpoint's path in its `training_config`, and a resumed run MUST inherit that path and reload it as the same reference. A resumed run whose checkpoint records no bootstrap checkpoint while its KL coefficient is non-zero MUST be refused with exit 2, naming `--picker-checkpoint`.
 - **FR-026**: The system MUST provide a new `pick-decks` subcommand that reads a pools file, runs deterministic picker inference once per pool, fills basic lands, and writes an output file in the same `LABEL;SET_CODE;Card1|...|Card40` format produced by the existing deck search.
 - **FR-027**: The `pick-decks` subcommand MUST require a deck label flag, which MUST be written verbatim as the `LABEL` field of every output line so the resulting decks are usable as `method_A` / `method_B` in downstream self-play.
-- **FR-028**: The `pick-decks` subcommand MUST support append-and-skip resume semantics matching the existing greedy-builder `--resume`.
+- **FR-028**: The `pick-decks` subcommand MUST support append-and-skip resume semantics matching the existing `build-decks` `--resume`.
 
 #### Validation and reward-hacking audits
 

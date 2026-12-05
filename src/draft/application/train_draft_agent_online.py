@@ -89,7 +89,7 @@ class TrainDraftAgentOnlineConfig:
 
     # Deck building & reward (FR-005)
     scorer_checkpoint: Path
-    build_method: str = "greedy"
+    build_method: str = "search"
     #: Required (by the CLI) only with ``build_method == "picker"``.
     picker_checkpoint: Path | None = None
     cards_path: Path
@@ -305,7 +305,7 @@ class TrainDraftAgentOnlineUseCase:
 
         Not relying on ``GenerateDraftDataConfig``'s defaults is deliberate: its
         ``build_method`` defaults to ``"picker"`` while gen-3's default is
-        ``"greedy"``, so an omitted field would silently label every drafter with a
+        ``"search"``, so an omitted field would silently label every drafter with a
         different builder than the operator asked for.
         """
         from draft.application.generate_draft_data import GenerateDraftDataConfig

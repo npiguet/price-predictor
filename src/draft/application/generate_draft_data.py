@@ -302,7 +302,7 @@ def _label_pools(
 ) -> list[tuple[list[str], float | None]]:
     """Label all of a pod's draft pools, batching when the labeler supports it.
 
-    The real picker/greedy labelers expose ``build_and_score_many`` so the 8
+    The real picker/search labelers expose ``build_and_score_many`` so the 8
     drafters of a draft go through one picker forward + one scorer forward instead
     of 16 batch-of-1 calls; simple test doubles only need ``build_and_score``.
     """
@@ -357,7 +357,7 @@ def assemble_record(
 def build_labeler(
     config: GenerateDraftDataConfig, *, locator=None,
 ) -> DeckLabeler:
-    """Construct the picker or greedy labeler from frozen checkpoints (FR-007/8).
+    """Construct the picker or search labeler from frozen checkpoints (FR-007/8).
 
     ``locator`` lets a caller supply its own :class:`ConvertedCardLocator` so one
     memoizing instance serves the labeler, the pick services, and (for the online
@@ -378,8 +378,8 @@ def build_labeler(
 
     scorer = ScorerStore().load_model(config.scorer_checkpoint, device)
 
-    if config.build_method == "greedy":
-        return _GreedyLabeler(scorer, locator)
+    if config.build_method == "search":
+        return _SearchLabeler(scorer, locator)
     return _PickerLabeler(config.picker_checkpoint, scorer, locator, device)
 
 
@@ -485,7 +485,7 @@ class _PickerLabeler:
         return logits.cpu()  # single device->host sync for the pod
 
 
-class _GreedyLabeler:
+class _SearchLabeler:
     """Deck search + basics, then scorer (mirrors build-decks)."""
 
     def __init__(self, scorer, locator) -> None:
@@ -759,7 +759,7 @@ class GenerateDraftDataSupervisor:
             samples.append((now, current))
             # Trim to the window, but always keep at least the previous sample
             # (evict a left sample only when the next one is still in-window).
-            # This way a log interval longer than the window — e.g. slow greedy
+            # This way a log interval longer than the window — e.g. slow deck-search
             # builds logging every ~30s with a 20s window — still yields the
             # inter-log rate instead of a degenerate zero.
             while (

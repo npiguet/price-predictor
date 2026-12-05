@@ -173,7 +173,7 @@ def run(
         frozen={ANCHOR: base_checkpoint},
         mix=[(LEARNER, 5), (ANCHOR, 3), ("forge-r30", 1)],
         scorer_checkpoint=base_checkpoint,  # existence-checked only; labeler is stubbed
-        build_method="greedy",
+        build_method="search",
         cards_path=cards_path,
         agent_temperatures={LEARNER: 2.0},
         drafts_per_round=DRAFTS_PER_ROUND,

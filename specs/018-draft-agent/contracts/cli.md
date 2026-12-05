@@ -18,7 +18,7 @@ scores a deck per drafter and appends one JSONL record.
 | `--set` | none → random per draft | Restrict all drafts to one set code; else each draft independently picks a random sealed-legal set (FR-009). |
 | `--agent-mix` | `forge-full:6,forge-r30:1,forge-r100:1` | Categorical weights; each of `pod_size` seats sampled independently (FR-006). |
 | `--scorer-checkpoint` | `models/sealed/scorer/latest.pt` | training scorer labeling decks (FR-007). |
-| `--build-method` | `picker` | `picker` or `greedy` (FR-007, FR-008, §4.3). |
+| `--build-method` | `picker` | `picker` or `search` (FR-007, FR-008, §4.3). |
 | `--picker-checkpoint` | `models/sealed/picker/latest.pt` | Picker used when `--build-method picker`; ignored otherwise (FR-008). |
 | `--cards-path` | `output/cardsfolder/` | the stored card embeddings. |
 | `--output-path` | `output/draft/drafts.jsonl` | Destination JSONL; appended; created if missing (FR-012). |
@@ -101,4 +101,4 @@ prints:
 
 Gating: picker tracks SA ≈ as well as SA tracks itself ⇒ `--build-method
 picker`; materially below, or composition-dependent gap ⇒ `--build-method
-greedy` (SC-007).
+search` (SC-007).

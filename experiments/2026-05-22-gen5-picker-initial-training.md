@@ -7,14 +7,14 @@ sealed encoder and Set Transformer scorer (the production build selected in
 [`2026-05-15-gen4-initial-training.md`](2026-05-15-gen4-initial-training.md),
 checkpoint `512-best_l6_h4_s4_ff2176_mlp512_lr1e-05_mwlog.pt`) and changes
 the **deck builder**. Where gen-1 through gen-4 built decks with an explicit
-per-pool search (`build-decks`: greedy + simulated annealing against the
+per-pool search (`build-decks`: deck search, hill climbing plus simulated annealing against the
 scorer, up to 200 swap iterations with restarts), gen-5 trains a
 learned deck picker, called the **picker**, that ranks a whole pool in a single forward
 pass and reads off a deck via a deterministic walk (spec
 [`017-deck-picker`](../specs/017-deck-picker/spec.md)).
 
 The framing that organizes everything below: the picker is an **amortized
-optimizer** and the SA builder is an **explicit** one. The builder refines
+optimizer** and deck search is an **explicit** one. Deck search refines
 per pool at inference; the picker pays that cost once at training time and
 then builds in one shot. A deck picker is not expected to beat an
 explicit per-instance search outright — the bar is to come close while being
@@ -39,7 +39,7 @@ Switching to a reward-ranked **top-k** objective and chaining four runs of it
 explicit per-pool SA search.
 
 **Match-play settles the real question:** in 4,442 best-of-7 Forge games the
-picker plays at **parity with the SA builder** (head-to-head 52.3%, ~1.1σ — not
+picker plays at **parity with deck search** (head-to-head 52.3%, ~1.1σ — not
 significant) and dominates Forge's builders (beats `forge-best` 69%). So the
 above-SA *scorer-score* margin did **not** show up as a win-rate edge, but the
 deployable result is exactly what an amortized optimizer is for: **search-level
@@ -119,8 +119,8 @@ would actually fire against this noise).
 
 Across the run the deterministic decks held steady at ~2.9 colors, ~18
 creatures, ~0.77 creature share, and a front-loaded curve — no drift toward
-over-splashing or degenerate builds. That sits right on top of gen-3's greedy
-builder (~2.72 colors / 18.15 creatures), i.e. the picker stays inside the
+over-splashing or degenerate builds. That sits right on top of gen-3's deck search
+(~2.72 colors / 18.15 creatures), i.e. the picker stays inside the
 scorer's training distribution of decks rather than wandering into novel
 deck-space where the scorer's score would be untrustworthy. This is the
 reassuring read on the upper-bound caveat: the picker is maximizing the
@@ -146,12 +146,12 @@ shape check above argues it does not).
 (forge-best, the `build-decks` deck search, and the picker), then rates
 all of them with the same gen-4 scorer so the score headers are directly
 comparable pool-by-pool. At this point — the REINFORCE-baseline picker, before
-top-k — it scored a notch below the SA builder on most pools, edged it on a
+top-k — it scored a notch below deck search on most pools, edged it on a
 few, and stayed well above `forge-best` throughout. (The later top-k runs
 closed and reversed this gap; see the top-k section.)
 
 This is the cheap, no-Forge-games version of the validation: the question
-"is the picker a better scorer-maximizer than greedy?" is answered directly
+"is the picker a better scorer-maximizer than deck search?" is answered directly
 by these scores, since both maximize the same scorer. At the baseline the
 answer was "close, slightly behind," which is already a strong result for a
 deck picker against an explicit search and motivated the improvement work
@@ -242,7 +242,7 @@ total gain over plain REINFORCE (2.234 → 2.426, +0.19) ≈ **~2 pp**. These ar
 modest in absolute terms and — above the SA baseline — increasingly
 extrapolation (the calibration was fit in the normal-builder regime). Match-play
 later checked exactly this and found **no measurable above-SA win-rate edge**
-(parity with the SA builder; see *Match-play validation*) — the extrapolated
+(parity with deck search; see *Match-play validation*) — the extrapolated
 above-SA score did not cash out.
 
 ## Improvement attempts that did not work
@@ -374,7 +374,7 @@ left at the default LR, where entropy collapsed.
 | top-16/128 | lr 1e-4, ec 0.03, T 1.2, 20 evals/epoch | ~2.4 nats | 2.373 |
 | top-4/256 | lr 1e-5, ec 0.04, T 1.2, 20 evals/epoch | ~2.6 nats | **2.426** |
 
-Against the REINFORCE baseline (2.234) and the SA builder mean (2.36), the
+Against the REINFORCE baseline (2.234) and the deck search mean (2.36), the
 picker **crossed parity at top-16/128 (2.373) and pulled clearly above the SA
 search at top-4/256 (2.426)** — ~+0.07 over the SA mean, several σ on the
 mean-to-mean comparison. So the amortized deck picker is now a
@@ -413,7 +413,7 @@ and the last needing ~40 epochs of slow creep): clear diminishing returns.
    more consistent, the gen2→gen3 step cut colors (3.27 → 2.7) as a documented
    *improvement*, and the encoder's `cast_lift` / `color_lift` heads were
    built to value castability. **Match-play resolved this in favor of "real
-   discipline":** the picker's 2-color decks won *more* than the SA builder's
+   discipline":** the picker's 2-color decks won *more* than deck search's
    (64.9% vs 62.2%; see *Match-play validation*), so the drift was a genuine
    improvement, not scorer exploitation.
 
@@ -434,10 +434,10 @@ scorer-score climb was score that didn't cash out (the maximization-bias caveat
 biting). The picker has saturated this scorer; further deck-quality gains
 require a better reward model (gen-6 scorer), not more policy tuning.
 
-## Match-play validation — gen-5 picker vs the SA builder
+## Match-play validation — gen-5 picker vs deck search
 
 Round-robin self-play, best-of-7, **4,442 matches**, between the gen-5 picker
-(`gen5`), the gen-4 SA builders (`gen4-512`, `gen4-256`), Forge's own builders
+(`gen5`), the gen-4 deck searches (`gen4-512`, `gen4-256`), Forge's own builders
 (`forge-best`, `forge-3sub`, `forge-8sub`), and `random`. This is the decisive
 test of whether the picker's above-SA *scorer-score* is real *win rate*.
 
@@ -456,14 +456,14 @@ test of whether the picker's above-SA *scorer-score* is real *win rate*.
 The three learned builders are a class apart from Forge's; gen5 sits nominally
 on top.
 
-### The decisive comparison: gen5 ≈ SA builder
+### The decisive comparison: gen5 ≈ deck search
 
 Head-to-head, **gen5 beats gen4-512 (the SA search) 52.3% (n=560)** — `z ≈
 1.1σ` from 50%, **not significant**. gen5 vs gen4-256 is 51.7% (n=524, ~0.8σ);
 gen4-512 vs gen4-256 is 54.2% (n=498, ~1.9σ). So the picker plays at
 **statistical parity with the explicit per-pool SA search in real games** — the
 amortized-optimizer goal reached: one forward pass equals a 200-iteration
-search on win rate. Against Forge it dominates exactly as the SA builders do
+search on win rate. Against Forge it dominates exactly as deck search does
 (gen5 beats forge-best 69.0%, forge-3sub 86.5%, forge-8sub 95.2%, random 98.9%).
 
 ### The above-SA scorer-score did not cash out (as expected)

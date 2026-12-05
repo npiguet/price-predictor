@@ -522,7 +522,7 @@ pass that caches a `(pooled_dim + FEATURE_COUNT)`-wide `.npz` per card. So:
 | Phase B fine-tuning                    | matters       | matters            | matters |
 | **Scorer inference / deck building**   | **n/a (cached)** | **only via the scorer** | **dominates** |
 
-At deck-build time the dominant cost is repeated *scorer* forwards (greedy
+At deck-build time the dominant cost is repeated *scorer* forwards (deck search
 deck building runs many). The scorer body's FLOPs scale with
 `scorer_d_model²`, **not** with the encoder's `pooled_dim` directly —
 encoder `pooled_dim` only shows up as the width of the cached embedding

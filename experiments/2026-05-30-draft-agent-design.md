@@ -448,9 +448,9 @@ win-rate deltas.
 
 ## Builder for critic labels (picker default, SA fallback)
 
-The picker is the default label-builder over the SA builder purely for
+The picker is the default build method over deck search purely for
 **throughput** — one build per drafter per draft (eight per draft); the picker's
-~5 ms forward vs the SA builder's ~5 s is the difference between labeling
+~5 ms forward vs deck search's ~5 s is the difference between labeling
 taking minutes and taking days at corpus scale.
 
 The picker is out-of-distribution on a 45-card pool (it was trained on
@@ -646,7 +646,7 @@ Eventual TorchScript export becomes mechanical.
 
 ## First training run (2026-06-03)
 
-First full `train-draft-agent` run, on the greedy-labelled corpus
+First full `train-draft-agent` run, on the deck-search-labelled corpus
 (`drafts-greedy.jsonl`, `--cards-path output/cardsfolder-512/`). Killed
 partway through epoch 1 by hand — read below for why.
 
@@ -695,7 +695,7 @@ chance rather than a durable level. That read is half right:
 
 **Caveats / follow-ups.**
 
-- This run used **greedy**-built deck labels, whereas gen-1's chosen labeller is
+- This run used deck labels built by **deck search**, whereas gen-1's chosen labeller is
   `--build-method picker` (see the 2026-06-01 validation entry). The `imit`
   numbers are builder-independent (pick labels don't depend on the builder), but
   the `crit` numbers are **not** comparable to a picker-labelled run.

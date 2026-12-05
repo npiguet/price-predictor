@@ -304,7 +304,7 @@ def test_missing_picker_is_rejected_only_with_build_method_picker(
     assert _run(argv) == 2
     assert "picker" in capsys.readouterr().err.lower()
 
-    # …and is irrelevant under the default greedy build method.
+    # …and is irrelevant under the default search build method.
     argv = _argv(ckpt, scorer, **{"--picker-checkpoint": str(absent)})
     with pytest.raises(_Sentinel):
         _run(argv)
@@ -508,7 +508,7 @@ def test_defaults_match_the_contract() -> None:
     assert args.max_grad_norm == 1.0
     assert args.warmup_steps == 200
     assert args.seed == 42
-    assert args.build_method == "greedy"
+    assert args.build_method == "search"
     assert args.max_rounds is None
     assert args.set_code is None
     assert args.output_path == "drafts.jsonl"

@@ -26,7 +26,7 @@ new 256-d-trunk sealed encoder.
 
 ## Headline result
 
-The gen3 scorer's greedy-built deck beats the Forge-built deck (`forge-best`)
+The gen3 scorer's deck-search-built deck beats the Forge-built deck (`forge-best`)
 on the same pool in **47 of 48 pools**, with the only negative pool losing by
 just 3.5 pp. Aggregate match win rate across both evaluation runs is ~61% /
 39% on 6,331 games.
@@ -45,7 +45,7 @@ Per-pool deck dumps are saved alongside the checkpoint as `...-decks.txt` /
 `...-decks-forge-best.txt` (run 1) and `...-decks2.txt` / `...-decks-forge-best2.txt`
 (run 2).
 
-This reverses the sign of gen1's known failure mode — "rates its own greedy
+This reverses the sign of gen1's known failure mode — "rates its own deck-search
 decks highly, but those decks lose to `forge-best` ~57% of the time at Bo7,"
 the over-confidence / reward-hacking pattern documented in
 [`2026-04-26-gen2-initial-training.md`](2026-04-26-gen2-initial-training.md).
@@ -287,7 +287,7 @@ diagnosis without any deliberate scorer-side intervention.
 This is also evidence against reading the encoder swap as "purely a
 per-card-quality improvement." The encoder also encodes mana-base
 playability, which is a deck-shape property the scorer reads off during
-greedy construction. Future encoder-width ablations should expect gains
+deck search. Future encoder-width ablations should expect gains
 along either or both axes, and the color-count distribution above is the
 cheapest way to separate them post-hoc.
 

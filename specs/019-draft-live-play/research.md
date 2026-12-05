@@ -45,7 +45,7 @@ this file records *how* that maps onto the current code.
 |---|---|---|
 | Spawn/restart a Forge worker, run-id, status/ETA, SIGINT | `draft/application/generate_draft_data.py`, `sealed/application/match_outcomes.py` | **Reuse** — extend the loop, keep restart/append semantics. |
 | Launch `DraftWorkerMain` with JVM props | `draft/infrastructure/draft_worker_connector.py` (`build_forge_classpath`, `build_jvm_command`) | **Wrap/extend** — add `stdin=PIPE`, a stderr log file, and `-Ddraft.external.agents=…`. |
-| Deck build + score per drafter (batched, GPU) | gen-1 `_PickerLabeler` / `_GreedyLabeler` + `score_decks` | **Reuse unchanged** — labeling is identical regardless of who piloted a seat. |
+| Deck build + score per drafter (batched, GPU) | gen-1 `_PickerLabeler` / `_SearchLabeler` + `score_decks` | **Reuse unchanged** — labeling is identical regardless of who piloted a seat. |
 | JSONL append + `--resume` count + partial-line tolerance | `draft/infrastructure/draft_record_io.py` | **Reuse unchanged.** |
 | `<<DRAFT-EVENT-JSON>>` transcript parse | `generate_draft_data.parse_sentinel_line` | **Reuse** — add sibling parsers for the two new sentinels. |
 | Weighted per-drafter agent sampling (Java) | `DraftWorkerMain.AgentMix` + `decidePick` | **Reuse/extend** — `decidePick` branches to the request path for external labels. |

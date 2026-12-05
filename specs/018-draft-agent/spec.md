@@ -111,7 +111,7 @@ pack number, and selects a best checkpoint by validation loss.
 
 Before committing to a large corpus run, a researcher runs a one-off diagnostic that
 decides whether the fast deck picker can be trusted to build the deck used for
-each drafter's label, or whether the slower stochastic SA builder is required. The
+each drafter's label, or whether the slower stochastic deck search is required. The
 diagnostic reports a rank-correlation gating number against a self-consistency
 reference ceiling.
 
@@ -130,7 +130,7 @@ distribution of their score gap, and the SA-vs-SA reference correlation.
 2. **Given** the picker tracks SA roughly as well as SA tracks itself, **Then** the
    researcher proceeds with `--build-method picker`; **given** the picker is
    materially below the reference or shows a composition-dependent gap, **Then** the
-   researcher uses `--build-method greedy`.
+   researcher uses `--build-method search`.
 
 ---
 
@@ -188,7 +188,7 @@ distribution of their score gap, and the SA-vs-SA reference correlation.
   picks).
 - **FR-007**: For each completed draft the supervisor MUST build a 40-card deck from
   each drafter's full drafted pool using `--build-method` (default `picker`; alternative
-  `greedy`), score the non-basic subset with the training scorer
+  `search`), score the non-basic subset with the training scorer
   (`--scorer-checkpoint`, default `models/sealed/scorer/latest.pt`), and append one
   complete JSON record.
 - **FR-008**: When `--build-method picker`, the picker (`--picker-checkpoint`,
@@ -409,7 +409,7 @@ distribution of their score gap, and the SA-vs-SA reference correlation.
   with a clear message rather than a runtime error.
 - **SC-007**: The builder validation diagnostic outputs a single gating Spearman
   correlation and its self-consistency reference ceiling, sufficient to decide
-  `picker` vs `greedy` build method before a large corpus run.
+  `picker` vs `search` build method before a large corpus run.
 
 ## Assumptions
 
@@ -439,5 +439,5 @@ distribution of their score gap, and the SA-vs-SA reference correlation.
 - An auxiliary opponent-archetype prediction head — generation 2.
 - Encoder fine-tuning alongside the drafter (Phase B analogue).
 - Picker fine-tuning on variable / smaller pools (only relevant if the builder
-  validation rejects the picker; the SA fallback otherwise suffices).
+  validation rejects the picker; the deck search fallback otherwise suffices).
 - An inference / play-out CLI.

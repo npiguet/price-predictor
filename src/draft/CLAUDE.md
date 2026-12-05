@@ -28,13 +28,13 @@ Where the rest lives:
 - `train-draft-agent-online` — gen-3: one in-process generate → update → discard loop.
 - `analyze-generated-decks` — deck composition and `deck_score` summary for one agent's drafters of a drafts corpus.
 - `play-draft-games` — plays matches between drafters of the same pod; the measure that is not a function of the deck scorer.
-- `validate-builder` — picker-versus-SA builder diagnostic, run once per picker/scorer pair to choose `--build-method`.
+- `validate-builder` — picker-versus-deck-search diagnostic, run once per picker/scorer pair to choose `--build-method`.
 
 ## Agent names
 
 - An agent name names how a drafter drafts. `forge-full` is pure Forge AI; `forge-r30` and `forge-r100` replace 30% and 100% of that drafter's picks with uniform-random legal picks. `--agent-mix` is a categorical sampled independently per drafter. Any other agent name must be listed in `-Ddraft.external.agents`; the worker refuses a mix with an unknown label at start, naming it (`DraftAgent.requireKnown`).
 - A model-piloted drafter's `agent` is just the agent name its checkpoint was bound to.
-- An agent name never names deck building. Every drafter's deck in a drafts corpus is built by this project's picker or SA builder, because `generate-draft-data` never calls Forge's own deck builder. Every drafter is built and scored on the same scale.
+- An agent name never names deck building. Every drafter's deck in a drafts corpus is built by this project's deck picker or deck search, because `generate-draft-data` never calls Forge's own deck builder. Every drafter is built and scored on the same scale.
 - `forge-native` exists only in `play-draft-games`: full-strength Forge drafting with Forge's own `BoosterDeckBuilder` building the deck too, so it alone is Forge end to end.
 
 ## Corpus file formats

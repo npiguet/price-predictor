@@ -30,7 +30,7 @@ python -m draft train-draft-agent-online \
     --frozen  gen-1=models/draft/agent/gen1/latest.pt \
     --mix "gen-3:5,gen-1:3,forge-r30:1,forge-r100:1" \
     --scorer-checkpoint models/sealed/scorer/latest.pt \
-    --build-method greedy \
+    --build-method search \
     --agent-temp "gen-3=2.0" --lr 1e-4 --drafts-per-round 10 --set BLB \
     2>&1 | tee output/draft/gen3-run.log
 ```
@@ -39,7 +39,7 @@ python -m draft train-draft-agent-online \
   start, once as the frozen anchor. They start identical; the learner moves, the
   anchor does not, so the margin reads as improvement over a fixed point.
 - `--anchor` is omitted because there is exactly one `--frozen` label.
-- `--build-method greedy` matches the corpus the gen-1 agent was trained on.
+- `--build-method search` matches the corpus the gen-1 agent was trained on.
 - `--agent-temp` is **required** and must name the learner. Start the learner at
   `2.0` and check the exploration band in Step 2. Every other label is omitted
   here, so the frozen anchor and the Forge AIs play argmax — the default, and
@@ -133,7 +133,7 @@ python -m draft generate-draft-data \
     --agent-checkpoint cand=$CAND \
     --agent-checkpoint gen-1=$BASE \
     --agent-mix "cand:1,gen-1:1,forge-full:1,forge-r100:1" \
-    --pick-mode argmax --build-method greedy \
+    --pick-mode argmax --build-method search \
     --output-path output/draft/yardstick-gen3.jsonl
 ```
 

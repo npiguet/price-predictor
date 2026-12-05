@@ -264,7 +264,7 @@ verifiable from the build.
 
 - The offline gen-1 draft agent (two-headed policy + critic) and its checkpoint format; optionally a gen-2 checkpoint as an alternate base.
 - The live-play self-play data generation that lets a trained agent pilot drafters and emit the corpus (typed-token state reconstruction + online state tracker), reused unchanged for both the sample-mode rounds and the greedy yardstick.
-- The frozen deck scorer that produces each drafter's deck score (the reward source), plus the deck builder (greedy SA builder or picker) that turns each drafted pool into the deck the scorer scores — both reused from the sealed pipeline as live-play generation already does.
+- The frozen deck scorer that produces each drafter's deck score (the reward source), plus the build method (deck search or deck picker) that turns each drafted pool into the deck the scorer scores — both reused from the sealed pipeline as live-play generation already does.
 - The existing per-agent deck-composition analysis tooling (for the live anchor margin and the yardstick).
 
 ## Out of Scope
