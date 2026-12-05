@@ -342,7 +342,7 @@ worth noting:
 - `models/sealed/encoder/latest.pt`: rewritten on every `train-encoder`
   run with the best-by-full-validation-loss checkpoint.
 - `output/sealed/winnability-labels.txt`: rewritten on every `train-encoder`
-  run with the new 24-column schema.
+  run with the new 23-column schema.
 
 Concurrency:
 

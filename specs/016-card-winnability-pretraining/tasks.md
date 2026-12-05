@@ -98,7 +98,7 @@ contains only `token_encoder.*` / `card_encoder.*` keys (no heads, no
 MLM head); (b) the validation set is card-disjoint from the training
 set; (c) the best checkpoint is selected by full validation loss
 (`L_reg + (--mlm-weight) · L_mlm`); (d) `output/sealed/winnability-labels.txt`
-has the 24-column header + sorted data rows.
+has the 23-column header + sorted data rows.
 
 ### Tests for User Story 2 (MANDATORY) ✅
 
@@ -110,7 +110,7 @@ has the 24-column header + sorted data rows.
 
 - [X] T006 [US2] Extend `tests/unit/sealed/application/test_train_encoder.py` with label-arithmetic tests for `_build_label_map` (raw and shrunk values for all 9 head families with `k = 0` vs `k = 20`, FR-012 zero-denominator handling produces `None` cells, `wins_when_in_deck + losses_when_in_deck == 0` excludes the card entirely). (Depends on T005 — same file.) [Research D-15, FR-011, FR-012]
 
-- [X] T007 [US2] Extend `tests/unit/sealed/application/test_train_encoder.py` with winnability-labels writer tests (header row matches the FR-013a column list verbatim; data rows contain 24 fields; cells with `None` raw/shrunk values render as the empty string in both columns; rows sorted by `shrunk_play_score` descending with empty values at the end). (Depends on T006 — same file.) [Research D-15, FR-013a]
+- [X] T007 [US2] Extend `tests/unit/sealed/application/test_train_encoder.py` with winnability-labels writer tests (header row matches the FR-013a column list verbatim; data rows contain 23 fields; cells with `None` raw/shrunk values render as the empty string in both columns; rows sorted by `shrunk_play_score` descending with empty values at the end). (Depends on T006 — same file.) [Research D-15, FR-013a]
 
 - [X] T008 [US2] Extend `tests/unit/sealed/application/test_train_encoder.py` with weighted-MSE + MLM mask + stratification tests: `_per_batch_weighted_mse` correctness on a single-card batch and on a mixed batch where one head has all-zero label_mask (returns 0 contribution, no NaN); `_draw_mlm_mask` masks at approximately the expected probability and never selects `[PAD]`/`[UNK]`/`cardname`/`[MASK]` positions; `_split_cards` stratification falls back through the FR-018 chain (`play_score` empty → `draw_score` → … → catch-all stratum) on a synthetic degenerate label distribution. (Depends on T007 — same file.) [Research D-10, D-11, D-4]
 
@@ -146,7 +146,7 @@ has the 24-column header + sorted data rows.
 
 - [X] T023 [US2] Replace `_build_winnability_map` in `src/sealed/application/train_encoder.py` with `_build_label_map(counters: dict[str, CardCounters], shrinkage_k: float) -> WinnabilityLabelMap` that, per FR-011, computes 9 raw + 9 shrunk labels per card (cells with zero slice denominator stored as `None`; cards with `wins_when_in_deck + losses_when_in_deck == 0` excluded entirely per FR-012). Depends on T018, T020, T021. [FR-011, FR-012]
 
-- [X] T024 [US2] Replace `_write_winnability_labels` in `src/sealed/application/train_encoder.py` with the FR-013a 24-column writer: header row first; one data row per included card with the column order from `contracts/files.md`; floats formatted to five decimals; `None` cells render as the empty string in both raw and shrunk columns; rows sorted by `shrunk_play_score` descending with empty `shrunk_play_score` values pushed to the end. Depends on T023. [Research D-15, FR-013a]
+- [X] T024 [US2] Replace `_write_winnability_labels` in `src/sealed/application/train_encoder.py` with the FR-013a 23-column writer: header row first; one data row per included card with the column order from `contracts/files.md`; floats formatted to five decimals; `None` cells render as the empty string in both raw and shrunk columns; rows sorted by `shrunk_play_score` descending with empty `shrunk_play_score` values pushed to the end. Depends on T023. [Research D-15, FR-013a]
 
 - [X] T025 [US2] Update `_split_cards` in `src/sealed/application/train_encoder.py` to (a) stratify on `play_score` quartile when present, (b) fall back through the FR-018 chain (`draw_score` → `cast_lift` → `color_lift_W/U/B/R/G`) when `play_score` is `None`, (c) place fully-degenerate cards in a single catch-all stratum. The 20% val split + `random_seed=42` shuffle inside each stratum stays. Depends on T023. [Research D-4, FR-018]
 
@@ -243,9 +243,9 @@ test.
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [X] T037 [P] Update `CLAUDE.md`'s `train-encoder` description to reflect (a) the 5 label heads predicting 9 labels + MLM auxiliary head, (b) the new `--mlm-weight` / `--mlm-mask-prob` flags, (c) the new 24-column `winnability-labels.txt` schema, (d) the AdamW + max-norm 1.0 + 5%-warmup-then-constant LR schedule + full-validation-loss best-checkpoint selection. Keep entries terse — match existing style.
+- [X] T037 [P] Update `CLAUDE.md`'s `train-encoder` description to reflect (a) the 5 label heads predicting 9 labels + MLM auxiliary head, (b) the new `--mlm-weight` / `--mlm-mask-prob` flags, (c) the new 23-column `winnability-labels.txt` schema, (d) the AdamW + max-norm 1.0 + 5%-warmup-then-constant LR schedule + full-validation-loss best-checkpoint selection. Keep entries terse — match existing style.
 
-- [X] T038 [P] Update `CLAUDE.md`'s `winnability-labels.txt` paragraph (currently describes the v1 5-column schema) to describe the FR-013a 24-column schema with header row + sort by `shrunk_play_score`.
+- [X] T038 [P] Update `CLAUDE.md`'s `winnability-labels.txt` paragraph (currently describes the v1 5-column schema) to describe the FR-013a 23-column schema with header row + sort by `shrunk_play_score`.
 
 - [X] T039 Run `ruff check src/ tests/` on the entire repo and fix any issues introduced by this iteration.
 

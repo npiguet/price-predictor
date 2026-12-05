@@ -377,7 +377,7 @@ clipping call needs adding.
 - No clipping: rejected — random-init transformer training is sensitive
   to early-step gradient spikes.
 
-### D-15: `winnability-labels.txt` schema — header row + 24 columns + sort by `shrunk_play_score`
+### D-15: `winnability-labels.txt` schema — header row + 23 columns + sort by `shrunk_play_score`
 
 **Decision** (FR-013a + Clarification 2026-05-10): The file begins with
 one header row naming each column in declaration order, followed by N
