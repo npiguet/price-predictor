@@ -1,10 +1,10 @@
-"""The deck picker: SAB trunk + per-card head + aux head.
+"""The deck picker: SAB trunk + per-card head + pool-quality head.
 
 The deck picker is a transformer over a sealed pool. It emits one logit per
-pool card (the per-card head) plus a single per-pool scalar (the aux head that
+pool card (the per-card head) plus a single per-pool scalar (the pool-quality head that
 predicts the per-pool mean picker reward). It mirrors ``ScorerConfig`` /
 ``DeckScorer`` but is a distinct model: no PMA, a per-token head
-instead of a pooled scalar, and an extra aux head. The SAB primitive is
+instead of a pooled scalar, and an extra pool-quality head. The SAB primitive is
 imported from the scorer rather than re-implemented.
 """
 
@@ -65,9 +65,9 @@ class DeckPickerConfig:
 class DeckPicker(nn.Module):
     """Transformer over a sealed pool, ranking its cards.
 
-    ``forward(pool_cards, pool_mask)`` returns ``(logits, aux_pred)`` where
-    ``logits`` is one real value per pool card ``(B, N)`` and ``aux_pred`` is
-    one scalar per pool ``(B,)``. The aux head is structurally always present;
+    ``forward(pool_cards, pool_mask)`` returns ``(logits, pool_quality_pred)`` where
+    ``logits`` is one real value per pool card ``(B, N)`` and ``pool_quality_pred`` is
+    one scalar per pool ``(B,)``. The pool-quality head is structurally always present;
     callers decide whether to use it.
     """
 
@@ -84,7 +84,7 @@ class DeckPicker(nn.Module):
             for _ in range(config.n_layers)
         ])
         self.per_card_head = nn.Linear(d_model, 1)
-        self.aux_head = nn.Linear(d_model, 1)
+        self.pool_quality_head = nn.Linear(d_model, 1)
 
     def forward(
         self, pool_cards: torch.Tensor, pool_mask: torch.Tensor,
@@ -96,7 +96,7 @@ class DeckPicker(nn.Module):
             pool_mask: ``(B, max_N)`` boolean, True = real pool card.
 
         Returns:
-            ``(logits (B, max_N), aux_pred (B,))``. Logits at padding positions
+            ``(logits (B, max_N), pool_quality_pred (B,))``. Logits at padding positions
             are not meaningful and MUST be masked by the caller.
         """
         x = self.input_projection(pool_cards)
@@ -110,8 +110,8 @@ class DeckPicker(nn.Module):
         mask_f = pool_mask.unsqueeze(-1).to(x.dtype)
         summed = (x * mask_f).sum(dim=1)
         counts = mask_f.sum(dim=1).clamp(min=1.0)
-        aux_pred = self.aux_head(summed / counts).squeeze(-1)
-        return logits, aux_pred
+        pool_quality_pred = self.pool_quality_head(summed / counts).squeeze(-1)
+        return logits, pool_quality_pred
 
 
 def walk_pick_indices(logits: torch.Tensor, is_land_flags) -> list[int]:

@@ -30,9 +30,9 @@ class TestForwardShapes:
         model = _make_model(d_model=EMB_DIM, n_heads=2)
         cards = torch.randn(2, 10, EMB_DIM)
         mask = torch.ones(2, 10, dtype=torch.bool)
-        logits, aux = model(cards, mask)
+        logits, pool_quality = model(cards, mask)
         assert logits.shape == (2, 10)
-        assert aux.shape == (2,)
+        assert pool_quality.shape == (2,)
 
     def test_projection_inserted_only_on_width_mismatch(self):
         same = _make_model(d_model=EMB_DIM, n_heads=2)
@@ -44,26 +44,26 @@ class TestForwardShapes:
         assert wider.input_projection.out_features == 16
         cards = torch.randn(1, 5, EMB_DIM)
         mask = torch.ones(1, 5, dtype=torch.bool)
-        logits, aux = wider(cards, mask)
+        logits, pool_quality = wider(cards, mask)
         assert logits.shape == (1, 5)
-        assert aux.shape == (1,)
+        assert pool_quality.shape == (1,)
 
     def test_aux_meanpool_ignores_padding(self):
         model = _make_model(d_model=EMB_DIM, n_heads=2)
         cards = torch.randn(1, 6, EMB_DIM)
         mask = torch.tensor([[True, True, True, True, False, False]])
         with torch.no_grad():
-            _, aux_before = model(cards, mask)
-            # Mutate the padded positions only; aux must not change.
+            _, pool_quality_before = model(cards, mask)
+            # Mutate the padded positions only; pool_quality must not change.
             cards[:, 4:, :] = torch.randn(1, 2, EMB_DIM)
-            _, aux_after = model(cards, mask)
-        torch.testing.assert_close(aux_before, aux_after)
+            _, pool_quality_after = model(cards, mask)
+        torch.testing.assert_close(pool_quality_before, pool_quality_after)
 
     def test_state_dict_has_both_heads(self):
         model = _make_model(d_model=EMB_DIM, n_heads=2)
         keys = list(model.state_dict().keys())
         assert any(k.startswith("per_card_head") for k in keys)
-        assert any(k.startswith("aux_head") for k in keys)
+        assert any(k.startswith("pool_quality_head") for k in keys)
 
 
 class TestConfigValidation:

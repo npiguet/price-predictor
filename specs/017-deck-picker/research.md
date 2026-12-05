@@ -18,8 +18,8 @@ least once. Concrete pointers below.
 
 | Existing concept | File / symbol | Overlap | Decision |
 |---|---|---|---|
-| `ScorerConfig` (Set Transformer scorer architecture) | `src/sealed/domain/deck_scorer.py:14` | Same family of architecture knobs (`d_model`, `n_layers`, `n_heads`, `d_ff`, `dropout`) | **Mirror, do not extend.** The picker is a different model — different forward signature (returns N logits, not a scalar), no PMA, an extra aux head — so a parallel `DeckPickerConfig` dataclass is warranted. Same flag names as the scorer for practitioner familiarity. |
-| `DeckScorer` (SAB stack + PMA + scoring MLP) | `src/sealed/domain/deck_scorer.py:78` | Set-input transformer with SAB layers — exactly the trunk the picker needs | **Reuse SAB primitive.** The `SAB` class (`deck_scorer.py:26`) is the unit set-transformer block; import and reuse it. No PMA in the picker (per-card head, not pooled). Aux head uses mean-pool (built inline, no new abstraction). |
+| `ScorerConfig` (Set Transformer scorer architecture) | `src/sealed/domain/deck_scorer.py:14` | Same family of architecture knobs (`d_model`, `n_layers`, `n_heads`, `d_ff`, `dropout`) | **Mirror, do not extend.** The picker is a different model — different forward signature (returns N logits, not a scalar), no PMA, an extra pool-quality head — so a parallel `DeckPickerConfig` dataclass is warranted. Same flag names as the scorer for practitioner familiarity. |
+| `DeckScorer` (SAB stack + PMA + scoring MLP) | `src/sealed/domain/deck_scorer.py:78` | Set-input transformer with SAB layers — exactly the trunk the picker needs | **Reuse SAB primitive.** The `SAB` class (`deck_scorer.py:26`) is the unit set-transformer block; import and reuse it. No PMA in the picker (per-card head, not pooled). Pool-quality head uses mean-pool (built inline, no new abstraction). |
 | `DeckSearch` (iterative deck search) | `src/sealed/domain/deck_search.py:103` | Same role (pool → 23 nonland cards) the picker plays, but via search instead of policy | **Parallel concept.** The picker replaces the search loop at inference. Keep `DeckSearch` (still used by `build-decks`, `playtest-scorer`); add a sibling `DeckPicker` in `domain/`. `_partition_pool` and `is_land_embedding` semantics are reused identically. |
 | `BuildDecksUseCase` (build-decks CLI use case) | `src/sealed/application/build_decks.py:80` | Same role `pick-decks` plays: pool file → generated-decks.txt | **Mirror, do not share.** The two diverge in the per-pool inner loop (deck search vs. forward pass) and in checkpoint-loading types (scorer vs. picker). Factor common pieces (`_count_complete_lines_and_truncate_partial`, log line cadence, deck-line writer) only after the picker version is working — premature extraction would cross-couple two specs that are still settling. Survey-mandated follow-up: once both work, evaluate whether the resume/append loop is extractable. |
 | `ScorerStore` (scorer .pt persistence) | `src/sealed/infrastructure/scorer_store.py:39` | Saves `(model_state_dict, optimizer_state_dict, epoch, best_scorer_accuracy, config)` + optional encoder bits | **Mirror as `PickerStore`.** Same shape, different config dataclass (`DeckPickerConfig`), different "best val" metric (`best_validation_reward`, not `best_scorer_accuracy`). Reuse `torch_checkpoint.save_checkpoint` / `load_checkpoint` underneath (`src/price_predictor/infrastructure/torch_checkpoint.py:14`). |
@@ -52,7 +52,7 @@ silently duplicated.
 | Append-and-skip output-file resume (deck-builder-style) | `_count_complete_lines_and_truncate_partial` in `build_decks.py:26` + the `open_mode = "a"` / `pools[skip:]` flow at `build_decks.py:97` | **Reuse pattern.** `pick-decks --resume` has identical semantics. |
 | Argparse-based CLI registration with subparsers and `set_defaults(func=...)` | `cli.py:60` and all `_build_*_parser` helpers | **Reuse pattern.** Two new `_build_*_parser` functions + two `run_*` dispatchers. |
 | Plackett-Luce / sequential without-replacement sampler on GPU | None in the codebase | **New, inline in `train_picker.py`.** No prior art to reuse; the sampler is ~30 lines of `torch.multinomial` + mask updates per § 3.2 of the spec. Single use site, no abstraction. |
-| Auxiliary scalar head (Linear + mean-pool over tokens) | None in the codebase exactly; sealed `train_encoder.py` has a `nn.ModuleDict` of label heads off a pooled vector | **Implement inline** in `DeckPicker`. The aux head is a single `Linear(d_model, 1)` over the mean-pooled token outputs, with a masked mean to ignore padding tokens. Too small to deserve a dedicated module. |
+| pool-quality head (Linear + mean-pool over tokens) | None in the codebase exactly; sealed `train_encoder.py` has a `nn.ModuleDict` of label heads off a pooled vector | **Implement inline** in `DeckPicker`. The pool-quality head is a single `Linear(d_model, 1)` over the mean-pooled token outputs, with a masked mean to ignore padding tokens. Too small to deserve a dedicated module. |
 | Rank-correlation diagnostic for auditor scorer audit | None — no existing scorer-vs-scorer correlation site | **New, inline in `train_picker.py`.** Use `scipy.stats.spearmanr` (already pulled in transitively by `scikit-learn`; explicit import added). One call per validation epoch when the auditor checkpoint is set. |
 | Distributional summaries (color count, CMC histogram, creature count, type balance) on decks | None exactly; `playtest_scorer` has a `format_decks_for_display` text formatter | **New, inline in `train_picker.py`.** Compute from the same `pool_embeddings` block that produced the validation decks — color count uses the `COLOR_FLAGS` slot, creature count uses a per-card type flag (TODO: confirm the type slot is in the deterministic feature block — see "Open question" below). |
 
@@ -136,21 +136,21 @@ have to make blind.
 - A `nn.ModuleList[SAB]` of `n_layers` SAB blocks, importing `SAB` directly
   from `sealed.domain.deck_scorer`.
 - A `nn.Linear(d_model, 1)` per-card head applied to each token output.
-- A `nn.Linear(d_model, 1)` auxiliary head applied to the masked mean-pool
+- A `nn.Linear(d_model, 1)` pool-quality head applied to the masked mean-pool
   of the token outputs (FR-005; § 1.2).
 - A `DeckPickerConfig` dataclass at the top of the same file (mirrors
   `ScorerConfig`).
-- A `forward(pool_cards, pool_mask) -> (logits, aux_pred)` returning the
-  N-logit tensor and the per-pool aux scalar in one pass. (No "training vs.
-  inference" branching; the aux head is structurally always present, the
+- A `forward(pool_cards, pool_mask) -> (logits, pool_quality_pred)` returning the
+  N-logit tensor and the per-pool pool-quality scalar in one pass. (No "training vs.
+  inference" branching; the pool-quality head is structurally always present, the
   caller decides whether to use it.)
 
 **Rationale**: Single-file layout matches `deck_scorer.py`. Co-locating the
 config dataclass with the model class makes the architecture self-contained
 and importable from both the use case and the store.
 
-**Alternative considered**: split aux head into its own module. Rejected —
-the aux head is two lines of code, splitting just inflates file count.
+**Alternative considered**: split pool-quality head into its own module. Rejected —
+the pool-quality head is two lines of code, splitting just inflates file count.
 
 ### D2: Sampler implementation
 
@@ -215,14 +215,14 @@ optimization. Spec § 3.1 "Pool source" makes the in-memory choice fine.
 
 - Pool cards: `(B, max_N, embedding_dim)` from the cache, with mask
   `(B, max_N)` where True = real pool card.
-- Picker forward output: logits `(B, max_N)` and aux pred `(B,)`.
+- Picker forward output: logits `(B, max_N)` and pool-quality pred `(B,)`.
 - Sampled decks: per-pool `(S, deck_max_len)` indices into the pool plus a
   mask, flattened to `(B*S, deck_max_len)` for the scorer forward.
 - Sampler intermediate: probs `(B*S, max_N)`, picked-mask `(B*S, max_N)`.
 - Scorer reward: `(B, S)` after un-flattening.
 - Advantage: `(B, S)` after subtracting per-pool mean.
 - Log-prob: `(B, S)` from the Plackett-Luce sum.
-- Aux loss: `MSE(aux_pred, rewards.mean(dim=1).detach())` → scalar.
+- Pool-quality loss: `MSE(pool_quality_pred, rewards.mean(dim=1).detach())` → scalar.
 
 **Rationale**: Standard policy-gradient batching. `B*S` is the natural
 "deck-batch" dimension for the training scorer forward — matches `_score_batch`
@@ -358,13 +358,13 @@ in `train_scorer.py:371`). The `training_config` field is what enables
 **Decision**: Three pytest files:
 
 - `tests/unit/sealed/domain/test_picker_model.py` — forward shape, projection
-  inserted only on width mismatch, aux head present in `state_dict`,
+  inserted only on width mismatch, pool-quality head present in `state_dict`,
   divisibility error raised by config validation.
 - `tests/unit/sealed/application/test_train_picker.py` — sampler exits at
   nonland-card quota; sampler respects mask (basic-land embeddings are not in the
   pool input anyway, but lands in the pool are sampled into the lands
   bucket; the nonland-card quota terminates the walk); per-pool baseline formula;
-  advantage detach; aux loss target detach; Plackett-Luce log-prob
+  advantage detach; pool-quality loss target detach; Plackett-Luce log-prob
   factorization on a hand-checked tiny example; resume precedence loads
   recorded training_config; architecture-flag rejection on resume; KL coef
   != 0 requires `--picker-checkpoint`; width-mismatch errors at startup.
@@ -390,7 +390,7 @@ runs in milliseconds on CPU.
 **Decision**: Add a selectable `topk` objective alongside the default
 `reinforce`. Per pool, keep the `k` highest-reward sampled decks
 (`rewards.topk(k, dim=1)`) and train by max-likelihood on their PL log-probs;
-no baseline/advantage. Entropy and aux terms unchanged. Implemented as a
+no baseline/advantage. Entropy and pool-quality terms unchanged. Implemented as a
 branch in `_compute_losses` (the sampler, scoring, log-prob, entropy, and
 validation paths are reused unchanged); exposed as `--objective` / `--topk`,
 both resumable and **not** architecture-locked so a `reinforce` checkpoint can

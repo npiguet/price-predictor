@@ -34,7 +34,7 @@ Any]` payload, as produced by `PickerStore.save_checkpoint`:
 
 | Key | Type | Required | Description |
 |---|---|---|---|
-| `model_state_dict` | `dict[str, Tensor]` | Yes | Picker weights only. Includes the input projection (when present), the SAB stack, the per-card head, and the aux head. No scorer / encoder / auditor weights are embedded (FR-038). |
+| `model_state_dict` | `dict[str, Tensor]` | Yes | Picker weights only. Includes the input projection (when present), the SAB stack, the per-card head, and the pool-quality head. No scorer / encoder / auditor weights are embedded (FR-038). |
 | `optimizer_state_dict` | `dict[str, Any]` | Yes | AdamW state — momentum / variance buffers and per-group hyperparameter snapshot. Restored by `--resume`; discarded by `--picker-checkpoint` (FR-022, FR-023). |
 | `epoch` | int | Yes | Number of completed epochs at save time (0-indexed). The next epoch a resumed run would start is `epoch + 1`. |
 | `best_validation_reward` | float | Yes | The highest mean validation reward observed in this run, including the current epoch if it set a new best. `-inf` (or a very negative sentinel) on a fresh run's epoch 0 if the metric has not yet been computed; in normal saves this is always a real value. |

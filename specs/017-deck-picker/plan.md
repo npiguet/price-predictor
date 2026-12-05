@@ -10,7 +10,7 @@ that emits 23 nonland-card picks (plus any nonbasic lands ranked above the 23rd
 nonland card) in a single forward pass, replacing the iterative simulated-annealing
 search used by `build-decks`. Training is REINFORCE from random init against
 a training scorer, with a per-pool empirical-mean baseline, an entropy bonus
-on a validation-reward-driven decay schedule, and an auxiliary pool-quality head
+on a validation-reward-driven decay schedule, and an pool-quality head
 trained against the per-pool mean reward. Inference is deterministic: argsort
 logits, walk the order taking nonland cards until the 23-nonland-card quota fills,
 encountering nonbasic lands along the way; the existing `compute_basic_lands`
@@ -128,9 +128,9 @@ src/sealed/
 │   │                                #       input_projection (Linear or Identity)
 │   │                                #       sab_layers (ModuleList[SAB])
 │   │                                #       per_card_head (Linear → 1)
-│   │                                #       aux_head (Linear → 1 over masked mean-pool)
+│   │                                #       pool_quality_head (Linear → 1 over masked mean-pool)
 │   │                                #     forward(pool_cards, pool_mask)
-│   │                                #         -> (logits, aux_pred)
+│   │                                #         -> (logits, pool_quality_pred)
 │   │                                #   - imports SAB from sealed.domain.deck_scorer
 │   └── (no changes to existing domain files;
 │        SAB / is_land_embedding / compute_basic_lands reused unchanged)
@@ -166,7 +166,7 @@ tests/unit/sealed/
 │   │                                #   - sampler does not pick the same card twice
 │   │                                #   - per-pool baseline = rewards[i].mean()
 │   │                                #   - advantage = rewards - baseline (and is detached)
-│   │                                #   - aux loss target is detached
+│   │                                #   - pool-quality loss target is detached
 │   │                                #   - Plackett-Luce log-prob = sum of step-wise terms
 │   │                                #     on a hand-checked tiny example
 │   │                                #   - entropy schedule: held constant for K epochs,
@@ -192,11 +192,11 @@ tests/unit/sealed/
 │                                    #   - width-mismatch error at picker load (FR-035)
 ├── domain/
 │   └── test_picker_model.py         # NEW:
-│                                    #   - forward output shapes: (B, N) logits + (B,) aux
-│                                    #   - mask=False positions contribute 0 to aux mean-pool
+│                                    #   - forward output shapes: (B, N) logits + (B,) pool-quality prediction
+│                                    #   - mask=False positions contribute 0 to pool-quality mean-pool
 │                                    #   - input_projection inserted iff d_model != embedding_dim
 │                                    #   - d_model % n_heads != 0 raises in __post_init__ (FR-033)
-│                                    #   - state_dict contains aux_head and per_card_head keys
+│                                    #   - state_dict contains pool_quality_head and per_card_head keys
 └── infrastructure/
     └── test_picker_store.py         # NEW:
                                      #   - round-trip save/load preserves weights, config,

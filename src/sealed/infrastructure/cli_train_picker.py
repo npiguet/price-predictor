@@ -111,11 +111,11 @@ def _add_picker_architecture_flags(parser: argparse.ArgumentParser) -> None:
         )
 
 def _add_picker_objective_flags(parser: argparse.ArgumentParser) -> None:
-    """The loss: the aux weight, advantage normalization and the objective."""
+    """The loss: the pool-quality weight, advantage normalization and the objective."""
     parser.add_argument(
-        "--aux-weight", type=float, default=None, dest="aux_weight",
+        "--pool-quality-weight", type=float, default=None, dest="pool_quality_weight",
         help=(
-            "Coefficient on the MSE loss of the aux head that predicts a pool's "
+            "Coefficient on the MSE loss of the pool-quality head that predicts a pool's "
             "mean picker reward (default: 0.1). Resumable."
         ),
     )
@@ -128,7 +128,7 @@ def _add_picker_objective_flags(parser: argparse.ArgumentParser) -> None:
             "picker loss. Sharpens the (otherwise tiny) signal when within-pool "
             "picker-reward variance is small (default: off). When enabled you may want "
             "a larger --entropy-coef, since the rescaled picker-loss term dominates "
-            "the fixed-scale entropy/aux terms. Resumable."
+            "the fixed-scale entropy/pool-quality terms. Resumable."
         ),
     )
     parser.add_argument(
@@ -231,7 +231,7 @@ _RESUMABLE_PICKER_FLAG_NAMES: tuple[str, ...] = (
     "pools_path", "scorer_checkpoint", "auditor_scorer_checkpoint",
     "cards_path", "card_embeddings_path", "checkpoint_dir",
     "d_model", "n_layers", "n_heads", "d_ff", "dropout",
-    "aux_weight", "normalize_advantage", "objective", "topk",
+    "pool_quality_weight", "normalize_advantage", "objective", "topk",
     "batch_size", "n_samples", "temperature",
     "entropy_coef", "entropy_decay_after", "lr", "max_grad_norm",
     "epochs", "validation_fraction", "patience", "evals_per_epoch", "kl_coef",

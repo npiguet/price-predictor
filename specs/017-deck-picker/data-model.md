@@ -35,17 +35,17 @@ on resume / inference.
 ### 1.2 `DeckPicker` (new, `src/sealed/domain/deck_picker.py`)
 
 `nn.Module` subclass. Holds the optional input projection, the SAB stack,
-the per-card head, and the auxiliary pool-quality head.
+the per-card head, and the pool-quality head.
 
 | Submodule | Type | Shape / role |
 |---|---|---|
 | `input_projection` | `nn.Linear(embedding_dim, d_model)` \| `nn.Identity` | Inserted iff `d_model != embedding_dim` (FR-002). |
 | `sab_layers` | `nn.ModuleList[SAB]` | `n_layers` blocks, imported from `sealed.domain.deck_scorer` (research §D1). |
 | `per_card_head` | `nn.Linear(d_model, 1)` | Applied per-token; produces one logit per pool card (FR-004). |
-| `aux_head` | `nn.Linear(d_model, 1)` | Applied to masked mean-pool of token outputs; produces one scalar per pool (FR-005, § 1.2). |
+| `pool_quality_head` | `nn.Linear(d_model, 1)` | Applied to masked mean-pool of token outputs; produces one scalar per pool (FR-005, § 1.2). |
 
 **Forward signature**:
-`forward(pool_cards: (B, max_N, embedding_dim), pool_mask: (B, max_N)) -> (logits: (B, max_N), aux_pred: (B,))`.
+`forward(pool_cards: (B, max_N, embedding_dim), pool_mask: (B, max_N)) -> (logits: (B, max_N), pool_quality_pred: (B,))`.
 
 The `pool_mask` boolean indicates real-card positions (True) vs. padding
 (False), following `DeckScorer`'s convention.
@@ -72,7 +72,7 @@ Dataclass capturing every CLI knob for `train-picker`. Mirror of
 | `n_heads` | int | `8` | FR-021 | Forbidden on resume/bootstrap |
 | `d_ff` | int \| None | `None` (= 4 * d_model) | FR-021 | Forbidden on resume/bootstrap |
 | `dropout` | float | `0.0` | FR-021 | Forbidden on resume/bootstrap |
-| `aux_weight` | float | `0.1` | FR-021, § 3.4, § 1.2 | Yes |
+| `pool_quality_weight` | float | `0.1` | FR-021, § 3.4, § 1.2 | Yes |
 | `normalize_advantage` | bool | `False` | FR-021 | Yes |
 | `objective` | str | `reinforce` | FR-039 | Yes (not architecture-locked) |
 | `topk` | int | `16` | FR-039 | Yes |
@@ -135,7 +135,7 @@ tests.
 | `pool_mask` | `(B, max_N)` bool | True = real pool card. |
 | `is_land_mask` | `(B, max_N)` bool | True = `is_land_embedding(card)`. Used by the sampler to bucket picks. |
 | `logits` | `(B, max_N)` float | Picker's per-card output. |
-| `aux_pred` | `(B,)` float | Picker's per-pool aux scalar. |
+| `pool_quality_pred` | `(B,)` float | Picker's per-pool pool-quality scalar. |
 | `sampled_picks` | `(B*S, max_picks)` long | Pool indices in pick order, per sampled deck. `max_picks` is the per-batch max chosen-count (between 23 and 23+max nonbasic lands in any pool). |
 | `picked_mask` | `(B*S, max_picks)` bool | True = real pick (some rows finish in 23 picks; trailing positions masked). |
 | `sampled_deck_cards` | `(B*S, max_picks, embedding_dim)` | Same as `sampled_picks` but with embeddings filled in for the scorer forward. |

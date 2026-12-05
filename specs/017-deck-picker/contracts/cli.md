@@ -25,7 +25,7 @@ Train a deck picker from scratch using REINFORCE against a training scorer.
 | `--n-heads` | int | `8` | Attention heads per SAB. `d_model` must be divisible by this (FR-033). Forbidden alongside `--resume` / `--picker-checkpoint`. |
 | `--ff-dim` | int | `4 * d_model` | Feed-forward dim in SAB. Computed from the resolved `d_model` when unset. Forbidden alongside `--resume` / `--picker-checkpoint`. |
 | `--dropout` | float | `0.0` | Dropout in SAB layers. Forbidden alongside `--resume` / `--picker-checkpoint`. |
-| `--aux-weight` | float | `0.1` | Coefficient on the auxiliary pool-quality MSE loss (FR-005, § 1.2, § 3.4). Setting to `0` disables the aux loss while keeping the head parameters in the model. |
+| `--pool-quality-weight` | float | `0.1` | Coefficient on the pool-quality MSE loss (FR-005, § 1.2, § 3.4). Setting to `0` disables the pool-quality loss while keeping the head parameters in the model. |
 | `--normalize-advantage` / `--no-normalize-advantage` | bool | `False` | GRPO-style per-pool advantage normalization (divide the centered reward by the per-pool reward std). Applies only to `--objective reinforce`. Resumable. |
 | `--objective` | `reinforce` \| `topk` | `reinforce` | Training objective (FR-039). `reinforce` = advantage-weighted policy gradient with a per-pool baseline; `topk` = reward-ranked / best-of-N (keep the `--topk` highest-reward decks per pool and maximize their log-prob, no baseline). Resumable and **not** architecture-locked — a `reinforce` checkpoint may be resumed/warm-started under `topk`. |
 | `--topk` | int | `16` | Decks kept per pool under `--objective topk` (FR-039). Must satisfy `1 ≤ topk < --n-samples`; `topk == --n-samples` fails fast (no selection pressure). Smaller = greedier. Resumable. |
@@ -56,7 +56,7 @@ Train a deck picker from scratch using REINFORCE against a training scorer.
 On every epoch, exactly one progress line to stdout containing at minimum:
 
 - `epoch={int}` (0-indexed).
-- `picker_loss={float}`, `entropy_loss={float}`, `aux_loss={float}` — loss decomposition (FR-029).
+- `picker_loss={float}`, `entropy_loss={float}`, `pool_quality_loss={float}` — loss decomposition (FR-029).
 - `validation_reward={float}` — mean reward on the validation slice (FR-019, FR-029).
 - `auditor_corr={float}` — only when `--auditor-scorer-checkpoint` is set (FR-030).
 - Distributional summaries from FR-032: `colors_mean`, `creatures_mean`, `type_creature_share`, `mana_value_hist` (5 bins).

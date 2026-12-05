@@ -135,9 +135,9 @@ class TestLosses:
         picker_rewards = torch.tensor([[1.0, 3.0], [10.0, 0.0]])
         log_prob = torch.zeros(2, 2, requires_grad=True)
         entropy = torch.ones(2)
-        aux_pred = torch.zeros(2, requires_grad=True)
+        pool_quality_pred = torch.zeros(2, requires_grad=True)
         losses = _compute_losses(
-            LossInputs(picker_rewards, log_prob, entropy, aux_pred),
+            LossInputs(picker_rewards, log_prob, entropy, pool_quality_pred),
             LossSpec(0.01, 0.1),
         )
         assert losses.baseline.tolist() == pytest.approx([2.0, 5.0])
@@ -146,9 +146,9 @@ class TestLosses:
         picker_rewards = torch.tensor([[1.0, 3.0]])
         log_prob = torch.zeros(1, 2, requires_grad=True)
         entropy = torch.ones(1)
-        aux_pred = torch.zeros(1, requires_grad=True)
+        pool_quality_pred = torch.zeros(1, requires_grad=True)
         losses = _compute_losses(
-            LossInputs(picker_rewards, log_prob, entropy, aux_pred),
+            LossInputs(picker_rewards, log_prob, entropy, pool_quality_pred),
             LossSpec(0.01, 0.1),
         )
         assert not losses.advantage.requires_grad
@@ -158,9 +158,9 @@ class TestLosses:
         picker_rewards = torch.full((1, 4), 5.0)
         log_prob = torch.randn(1, 4, requires_grad=True)
         entropy = torch.ones(1)
-        aux_pred = torch.zeros(1, requires_grad=True)
+        pool_quality_pred = torch.zeros(1, requires_grad=True)
         losses = _compute_losses(
-            LossInputs(picker_rewards, log_prob, entropy, aux_pred),
+            LossInputs(picker_rewards, log_prob, entropy, pool_quality_pred),
             LossSpec(0.0, 0.0),
         )
         losses.picker_loss.backward()
@@ -170,14 +170,14 @@ class TestLosses:
         picker_rewards = torch.tensor([[2.0, 4.0]], requires_grad=True)
         log_prob = torch.zeros(1, 2)
         entropy = torch.ones(1)
-        aux_pred = torch.zeros(1, requires_grad=True)
+        pool_quality_pred = torch.zeros(1, requires_grad=True)
         losses = _compute_losses(
-            LossInputs(picker_rewards, log_prob, entropy, aux_pred),
+            LossInputs(picker_rewards, log_prob, entropy, pool_quality_pred),
             LossSpec(0.0, 1.0),
         )
-        losses.aux_loss.backward()
-        # Gradient flows to aux_pred, not back into picker_rewards (target detached).
-        assert aux_pred.grad is not None
+        losses.pool_quality_loss.backward()
+        # Gradient flows to pool_quality_pred, not back into picker_rewards (target detached).
+        assert pool_quality_pred.grad is not None
         assert picker_rewards.grad is None
 
     def test_normalize_advantage_unit_variance_per_pool(self):
@@ -192,7 +192,7 @@ class TestLosses:
         adv = losses.advantage
         assert torch.allclose(adv.mean(dim=1), torch.zeros(2), atol=1e-5)
         assert torch.allclose(adv.std(dim=1, unbiased=False), torch.ones(2), atol=1e-3)
-        # The aux/baseline target stays the raw per-pool mean (unnormalized).
+        # The pool-quality/baseline target stays the raw per-pool mean (unnormalized).
         assert losses.baseline.tolist() == pytest.approx([2.0, 50.0])
 
     def test_normalize_advantage_degenerate_pool_no_nan(self):
@@ -245,22 +245,22 @@ class TestLosses:
         assert losses.picker_loss.item() == pytest.approx(2.0)
 
     def test_topk_entropy_and_aux_match_reinforce(self):
-        # Only the picker loss differs between objectives; entropy and aux are
+        # Only the picker loss differs between objectives; entropy and pool-quality are
         # computed identically.
         picker_rewards = torch.tensor([[1.0, 9.0, 2.0, 8.0]])
         log_prob = torch.randn(1, 4)
         entropy = torch.tensor([2.5])
-        aux_pred = torch.tensor([3.0])
+        pool_quality_pred = torch.tensor([3.0])
         rein = _compute_losses(
-            LossInputs(picker_rewards, log_prob, entropy, aux_pred),
+            LossInputs(picker_rewards, log_prob, entropy, pool_quality_pred),
             LossSpec(0.01, 0.1, objective="reinforce"),
         )
         topk = _compute_losses(
-            LossInputs(picker_rewards, log_prob, entropy, aux_pred),
+            LossInputs(picker_rewards, log_prob, entropy, pool_quality_pred),
             LossSpec(0.01, 0.1, objective="topk", topk=2),
         )
         assert topk.entropy_loss.item() == pytest.approx(rein.entropy_loss.item())
-        assert topk.aux_loss.item() == pytest.approx(rein.aux_loss.item())
+        assert topk.pool_quality_loss.item() == pytest.approx(rein.pool_quality_loss.item())
 
 
 # --------------------------------------------------------------------------- #

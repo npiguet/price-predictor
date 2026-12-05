@@ -2,7 +2,7 @@
 
 REINFORCE-from-random-init against the training scorer, with a per-pool
 empirical-mean baseline, an entropy bonus on a validation-reward-driven decay
-schedule, and an auxiliary head that predicts a pool's mean picker reward (spec 017).
+schedule, and a pool-quality head that predicts a pool's mean picker reward (spec 017).
 
 shared-trainer (resolved, spec 018): four trainers now share the resume /
 starting-checkpoint / best-vs-latest persistence / fail-fast width-check / early-stop
@@ -75,7 +75,7 @@ class TrainPickerConfig:
     n_heads: int = 8
     d_ff: int | None = None
     dropout: float = 0.0
-    aux_weight: float = 0.1
+    pool_quality_weight: float = 0.1
     normalize_advantage: bool = False
     objective: str = "reinforce"
     topk: int = 16

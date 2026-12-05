@@ -64,14 +64,14 @@ def _should_stop(epochs_since_best: int, patience: int) -> bool:
 class _EpochStats:
     picker_loss: float = 0.0
     entropy_loss: float = 0.0
-    aux_loss: float = 0.0
+    pool_quality_loss: float = 0.0
     kl: float = 0.0
     n: int = 0
 
-    def add(self, picker_loss: float, entropy: float, aux: float, kl: float) -> None:
+    def add(self, picker_loss: float, entropy: float, pool_quality: float, kl: float) -> None:
         self.picker_loss += picker_loss
         self.entropy_loss += entropy
-        self.aux_loss += aux
+        self.pool_quality_loss += pool_quality
         self.kl += kl
         self.n += 1
 
@@ -79,18 +79,18 @@ class _EpochStats:
         d = max(self.n, 1)
         return (
             self.picker_loss / d, self.entropy_loss / d,
-            self.aux_loss / d, self.kl / d,
+            self.pool_quality_loss / d, self.kl / d,
         )
 
 
 def _log_epoch(at: EvalPoint, stats: _EpochStats, report: ValidationReport) -> None:
-    picker_loss, entropy, aux, kl = stats.mean()
+    picker_loss, entropy, pool_quality, kl = stats.mean()
     parts = [
         f"epoch={at.epoch}",
         f"step={at.step}/{at.n_steps}",
         f"picker_loss={picker_loss:.4f}",
         f"entropy_loss={entropy:.4f}",
-        f"aux_loss={aux:.4f}",
+        f"pool_quality_loss={pool_quality:.4f}",
         f"validation_reward={report.mean_reward:.4f}",
     ]
     if kl != 0.0:
@@ -152,8 +152,8 @@ class PickerTrainingLoop:
         self.stats = _EpochStats()
         for step, start in enumerate(range(0, len(shuffled), batch_size), start=1):
             group = shuffled[start:start + batch_size]
-            picker_loss, entropy, aux, kl = _train_one_step(run, group, self.schedule.coef)
-            self.stats.add(picker_loss, entropy, aux, kl)
+            picker_loss, entropy, pool_quality, kl = _train_one_step(run, group, self.schedule.coef)
+            self.stats.add(picker_loss, entropy, pool_quality, kl)
 
             if step % self.eval_interval != 0 and step != self.n_steps:
                 continue

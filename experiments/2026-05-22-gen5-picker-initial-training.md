@@ -52,16 +52,16 @@ not the policy.
 - **Model.** Policy transformer over a pool: an input projection (identity
   when the picker's internal width equals the 544-wide cache), a stack of SAB
   layers (the scorer's self-attention block, reused), a per-card head (one
-  logit per pool card), and an auxiliary pool-quality head (one scalar per
+  logit per pool card), and an pool-quality head (one scalar per
   pool). Default 4 layers / 8 heads; internal width inherits the 544-wide
   stored card embeddings.
 - **Training.** REINFORCE from random init against the training scorer.
   Per step: sample `--n-samples` (64) decks per pool with a GPU-batched
   without-replacement sampler, score them with the training scorer, and
-  optimize a policy-gradient + entropy + auxiliary loss with a **per-pool
+  optimize a policy-gradient + entropy + pool-quality loss with a **per-pool
   empirical-mean baseline**. The policy-gradient term uses the Plackett-Luce
   log-probability of each sampled deck; the advantage (reward − per-pool mean)
-  is detached; the aux head regresses the per-pool mean reward. Entropy bonus
+  is detached; the pool-quality head regresses the per-pool mean reward. Entropy bonus
   on a validation-reward-driven decay schedule. AdamW, `--lr 3e-4`, per-group
   grad-norm clip 1.0, seed 42, 100-epoch cap, `--patience 10`.
 - **Data.** 100k sealed pools (`pools-picker.txt`), split 80k train / 20k
@@ -96,7 +96,7 @@ pipeline calibration of ~7.8 pp win rate per 1.0 of scorer-score gap).
 The spec's main risk was a degenerate reward landscape at random init: if the
 training scorer rated every random 23-card subset of a pool near-identically,
 the per-pool advantage would collapse to ~0 and there would be no gradient.
-That did not happen — validation reward climbed off random init and the aux head's
+That did not happen — validation reward climbed off random init and the pool-quality head's
 loss fell (0.22 → 0.08), both of which require structured within-pool reward
 variance. The scorer assigns enough spread across a pool's subsets to produce
 a usable policy gradient.
@@ -284,7 +284,7 @@ it; by analogy dropout might regularize the picker. Run with
 
 **Result.** Catastrophic. Validation reward sat at **−3.4** and never improved
 (early stop at epoch 10); the policy entropy was pinned near its **maximum**
-(~4.19 nats vs ln(90) ≈ 4.5), i.e. ~uniform over the pool; `aux_loss` *grew*
+(~4.19 nats vs ln(90) ≈ 4.5), i.e. ~uniform over the pool; `pool_quality_loss` *grew*
 (0.77 → 1.87) where the healthy baseline fell; and the deterministic decks
 were random-looking (≈4.9 colors — nearly all five — ~12.6 creatures).
 

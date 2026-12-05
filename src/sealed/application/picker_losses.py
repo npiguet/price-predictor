@@ -1,5 +1,5 @@
 """The ``train-picker`` loss: the picker-loss term of either objective, the entropy
-bonus and the auxiliary term that predicts a pool's mean picker reward.
+bonus and the pool-quality term that predicts a pool's mean picker reward.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ _ADVANTAGE_STD_EPS = 1e-6  # floor for the per-pool std in GRPO advantage norm.
 class _Losses:
     picker_loss: torch.Tensor
     entropy_loss: torch.Tensor
-    aux_loss: torch.Tensor
+    pool_quality_loss: torch.Tensor
     total: torch.Tensor
     baseline: torch.Tensor   # (B,)
     advantage: torch.Tensor  # (B, S), detached
@@ -25,21 +25,21 @@ class _Losses:
 @dataclass(frozen=True)
 class LossInputs:
     """One batch's loss inputs: the sampled decks' ``(B, S)`` picker rewards and
-    log-probabilities, and the deck picker's ``(B,)`` entropy and aux prediction."""
+    log-probabilities, and the deck picker's ``(B,)`` entropy and pool-quality prediction."""
 
     picker_rewards: torch.Tensor
     log_prob: torch.Tensor
     entropy: torch.Tensor
-    aux_pred: torch.Tensor
+    pool_quality_pred: torch.Tensor
 
 
 @dataclass(frozen=True)
 class LossSpec:
-    """How the loss weighs its terms: the entropy and aux weights, and the
+    """How the loss weighs its terms: the entropy and pool-quality weights, and the
     picker objective with its advantage normalization and ``topk``."""
 
     entropy_coef: float
-    aux_weight: float
+    pool_quality_weight: float
     normalize_advantage: bool = False
     objective: str = "reinforce"
     topk: int = 16
@@ -48,9 +48,9 @@ class LossSpec:
 def _compute_losses(inputs: LossInputs, spec: LossSpec) -> _Losses:
     """Assemble the picker training loss (spec § 3.3, § 3.4, FR-039).
 
-    ``picker_rewards`` and ``log_prob`` are ``(B, S)``; ``entropy`` and ``aux_pred``
-    are ``(B,)``. The per-pool baseline is the mean picker reward; the aux target is
-    the detached per-pool mean picker reward (FR-015). The entropy and aux terms are
+    ``picker_rewards`` and ``log_prob`` are ``(B, S)``; ``entropy`` and ``pool_quality_pred``
+    are ``(B,)``. The per-pool baseline is the mean picker reward; the pool-quality target is
+    the detached per-pool mean picker reward (FR-015). The entropy and pool-quality terms are
     identical across objectives; only the picker-loss term differs.
 
     ``objective="reinforce"`` (default): advantage-weighted gradient of the picker loss
@@ -68,8 +68,8 @@ def _compute_losses(inputs: LossInputs, spec: LossSpec) -> _Losses:
     negative-gradient term.
     """
     picker_rewards, log_prob = inputs.picker_rewards, inputs.log_prob
-    entropy, aux_pred = inputs.entropy, inputs.aux_pred
-    entropy_coef, aux_weight, topk = spec.entropy_coef, spec.aux_weight, spec.topk
+    entropy, pool_quality_pred = inputs.entropy, inputs.pool_quality_pred
+    entropy_coef, pool_quality_weight, topk = spec.entropy_coef, spec.pool_quality_weight, spec.topk
     normalize_advantage, objective = spec.normalize_advantage, spec.objective
     baseline = picker_rewards.mean(dim=1)
     centered = picker_rewards - baseline.unsqueeze(1)
@@ -85,6 +85,6 @@ def _compute_losses(inputs: LossInputs, spec: LossSpec) -> _Losses:
     else:
         picker_loss = -(advantage * log_prob).mean()
     entropy_loss = -entropy_coef * entropy.mean()
-    aux_loss = F.mse_loss(aux_pred, baseline.detach())
-    total = picker_loss + entropy_loss + aux_weight * aux_loss
-    return _Losses(picker_loss, entropy_loss, aux_loss, total, baseline, advantage)
+    pool_quality_loss = F.mse_loss(pool_quality_pred, baseline.detach())
+    total = picker_loss + entropy_loss + pool_quality_weight * pool_quality_loss
+    return _Losses(picker_loss, entropy_loss, pool_quality_loss, total, baseline, advantage)

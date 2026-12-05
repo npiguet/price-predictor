@@ -17,6 +17,7 @@ import torch.nn as nn
 import torch.optim
 
 from price_predictor.infrastructure.torch_checkpoint import (
+    MissingCheckpointEntry,
     load_checkpoint,
     required_entry,
     save_checkpoint,
@@ -24,6 +25,7 @@ from price_predictor.infrastructure.torch_checkpoint import (
 from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
 
 _RETRAIN = "Train the deck picker again with `train-picker`."
+_POOL_QUALITY_KEY = "pool_quality_head.weight"
 
 
 @dataclass(frozen=True)
@@ -65,8 +67,14 @@ class PickerStore:
         payload, config = load_checkpoint(
             path, DeckPickerConfig, weights_only=False,
         )
+        model_state_dict = payload["model_state_dict"]
+        if _POOL_QUALITY_KEY not in model_state_dict:
+            raise MissingCheckpointEntry(
+                f"Checkpoint {path} has no '{_POOL_QUALITY_KEY}' weight in "
+                f"'model_state_dict'. {_RETRAIN}"
+            )
         return LoadedPickerCheckpoint(
-            model_state_dict=payload["model_state_dict"],
+            model_state_dict=model_state_dict,
             optimizer_state_dict=payload.get("optimizer_state_dict", {}),
             epoch=payload["epoch"],
             best_validation_reward=required_entry(

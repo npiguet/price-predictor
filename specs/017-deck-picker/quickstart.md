@@ -72,7 +72,7 @@ Expected behavior:
 - Builds a fresh picker (defaults: `d_model=embedding_dim`, `n_layers=4`,
   `n_heads=8`).
 - Runs REINFORCE: 16 pools × 64 sampled decks per step (defaults).
-- Logs one line per epoch with `picker_loss`, `entropy_loss`, `aux_loss`,
+- Logs one line per epoch with `picker_loss`, `entropy_loss`, `pool_quality_loss`,
   `validation_reward`, `auditor_corr` (when auditor configured), and the
   distributional summaries from FR-032.
 - Persists `latest.pt` every epoch (the resume point) and overwrites
@@ -126,7 +126,7 @@ python -m sealed train-picker `
 `--objective topk` switches the policy loss from advantage-weighted REINFORCE
 to reward-ranked / best-of-N (FR-039): per pool, keep the `--topk` (16)
 highest-reward sampled decks and maximize their log-prob by max-likelihood; no
-baseline/advantage. The entropy bonus and aux head are unchanged. Because the
+baseline/advantage. The entropy bonus and pool-quality head are unchanged. Because the
 objective is resumable and not architecture-locked, it can be set on a fresh
 run or — as above — on a `--resume` of an existing `reinforce` checkpoint, the
 cheap way to test whether top-k improves on a plateaued REINFORCE policy. `k`

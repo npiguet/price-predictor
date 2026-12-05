@@ -26,7 +26,7 @@ from sealed.application.picker_training_run import TrainingRun
 def _loss_spec(run: TrainingRun, entropy_coef: float) -> LossSpec:
     config = run.config
     return LossSpec(
-        entropy_coef, config.aux_weight, config.normalize_advantage,
+        entropy_coef, config.pool_quality_weight, config.normalize_advantage,
         config.objective, config.topk,
     )
 
@@ -53,7 +53,7 @@ def _train_one_step(
     run: TrainingRun, group: list[PreparedPool], entropy_coef: float,
 ) -> tuple[float, float, float, float]:
     """One gradient step over a batch of pools. Returns the detached
-    (picker_loss, entropy_loss, aux_loss, kl) for logging."""
+    (picker_loss, entropy_loss, pool_quality_loss, kl) for logging."""
     config, device = run.config, run.device
     picker, scorer, optimizer = run.models.picker, run.models.scorer, run.models.optimizer
     cards, mask, land = _collate(group)
@@ -61,7 +61,7 @@ def _train_one_step(
     pool_mask = torch.from_numpy(mask).to(device)
     is_land_mask = torch.from_numpy(land).to(device)
 
-    logits, aux_pred = picker(pool_cards, pool_mask)
+    logits, pool_quality_pred = picker(pool_cards, pool_mask)
 
     pick_indices, picked_mask = _sample_decks(
         logits.detach(), is_land_mask, pool_mask,
@@ -75,7 +75,8 @@ def _train_one_step(
 
     entropy = policy_entropy(logits, pool_mask)
     losses = _compute_losses(
-        LossInputs(picker_rewards, log_prob, entropy, aux_pred), _loss_spec(run, entropy_coef),
+        LossInputs(picker_rewards, log_prob, entropy, pool_quality_pred),
+        _loss_spec(run, entropy_coef),
     )
     total, kl_value = _add_kl(run, losses.total, logits, (pool_cards, pool_mask))
 
@@ -87,5 +88,5 @@ def _train_one_step(
     return (
         float(losses.picker_loss.detach()),
         float(losses.entropy_loss.detach()),
-        float(losses.aux_loss.detach()), kl_value,
+        float(losses.pool_quality_loss.detach()), kl_value,
     )

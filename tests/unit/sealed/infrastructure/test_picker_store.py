@@ -96,6 +96,21 @@ class TestCheckpointRoundTrip:
         with pytest.raises(MissingCheckpointEntry, match="'training_config'"):
             PickerStore().load_checkpoint(path)
 
+    def test_checkpoint_with_old_aux_head_refused(self, tmp_path):
+        model = _make_model()
+        path = tmp_path / "old_aux.pt"
+        PickerStore().save_checkpoint(
+            model, torch.optim.AdamW(model.parameters()), epoch=1,
+            best_validation_reward=0.0, config=model.config, path=path, training_config={},
+        )
+        payload = torch.load(path, weights_only=False)
+        state = payload["model_state_dict"]
+        for key in [k for k in state if k.startswith("pool_quality_head")]:
+            state[key.replace("pool_quality_head", "aux_head")] = state.pop(key)
+        torch.save(payload, path)
+        with pytest.raises(MissingCheckpointEntry, match="pool_quality_head.weight"):
+            PickerStore().load_checkpoint(path)
+
 
 class TestFileNaming:
     def test_latest_and_best_share_schema(self, tmp_path):

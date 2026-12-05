@@ -119,7 +119,7 @@ lands, distributed across colors by the nonland-card mana-pip histogram
 (lands have no mana cost and are silently skipped by the pip
 counter, so passing the combined `chosen` list is correct).
 
-### 1.2 Auxiliary pool-quality head
+### 1.2 pool-quality head
 
 In addition to the per-card head (§ 1 step 4), a second head produces a
 single scalar prediction of the **mean reward** the picker achieves on
@@ -132,44 +132,44 @@ pool_quality_pred = Linear(d_model, 1)(mean_pool(token_outputs))
 
 Trained against the per-pool mean reward computed during the same
 training step (§ 3.3 already computes this quantity as the policy-
-gradient baseline; the same value is the aux head's MSE target,
-detached so the aux loss does not flow back into the rewards). The aux
+gradient baseline; the same value is the pool-quality head's MSE target,
+detached so the pool-quality loss does not flow back into the rewards). The pool-quality
 head is discarded at inference.
 
-**Why include the aux head.** The aux head is structurally the same
+**Why include the pool-quality head.** The pool-quality head is structurally the same
 shape as the existing gen4-512 scorer: card embeddings → SAB trunk →
 scalar quality output. The scorer architecture has been validated on
-deck quality from match outcomes in this exact project; the aux head
+deck quality from match outcomes in this exact project; the pool-quality head
 applies the same architectural pattern to a closely related task. The
-substantive difference is that the aux head reasons over the ~80-card
+substantive difference is that the pool-quality head reasons over the ~80-card
 pool instead of a 23-card deck — and to predict the pool's expected
 reward accurately, the head's trunk must internally model *which
 cards from this pool would be picked*. That subset-selection
 reasoning is exactly the picker's task, so the representation pressure
-the aux head exerts on the shared SAB trunk is directly aligned with
+the pool-quality head exerts on the shared SAB trunk is directly aligned with
 what the per-card head needs to learn. A trunk that can implicitly
 score "the best 23-of-80 subset" is the same trunk that can rank
 cards so the top-23 form a good subset.
 
 (Prior project-internal experience also points the same direction:
-the MLM auxiliary head used by `train-encoder` measurably improved
+the MLM pool-quality head used by `train-encoder` measurably improved
 sealed encoder quality in prior generations. But the structural
 argument above — same architecture as the scorer, same task family,
 directly aligned representation pressure — is the load-bearing one;
 the MLM experience is corroborating evidence, not the central
 reason.)
 
-**Known caveat.** The aux target `rewards.mean(dim=1)` is a
+**Known caveat.** The pool-quality target `rewards.mean(dim=1)` is a
 non-stationary on-policy quantity: it shifts as the picker improves.
 This is the standard concern with value functions in
 REINFORCE-with-baseline / A2C-style training; we're betting the
 target moves slowly enough relative to optimizer steps for the head
 to track it. Not free of risk, but a well-understood one.
 
-**Default.** `--aux-weight` defaults to `0.1` (§ 4.1). The flag is
+**Default.** `--pool-quality-weight` defaults to `0.1` (§ 4.1). The flag is
 fully ablatable; setting it to `0` is documented as a reasonable
-comparison run if post-training analysis suggests the aux head is
-fighting the policy gradient rather than helping. The aux head
+comparison run if post-training analysis suggests the pool-quality head is
+fighting the policy gradient rather than helping. The pool-quality head
 parameters are always *present* in the model; only the loss-term
 coefficient varies.
 
@@ -324,8 +324,8 @@ pool's best deck).
 ```
 picker_loss  = -(advantage.detach() * log_prob).mean()
 entropy_loss = -entropy_coef * entropy.mean()
-aux_loss     = mse(pool_quality_pred, rewards.mean(dim=1).detach())
-total_loss   = picker_loss + entropy_loss + aux_weight * aux_loss
+pool_quality_loss     = mse(pool_quality_pred, rewards.mean(dim=1).detach())
+total_loss   = picker_loss + entropy_loss + pool_quality_weight * pool_quality_loss
 ```
 
 Where:
@@ -340,13 +340,13 @@ Where:
   reward shows monotonic improvement for `--entropy-decay-after`
   consecutive epochs, then decayed multiplicatively as validation reward
   plateaus.
-- `pool_quality_pred` is the auxiliary head's output (§ 1.2),
+- `pool_quality_pred` is the pool-quality head's output (§ 1.2),
   one scalar per pool in the batch.
 - `rewards.mean(dim=1)` is the per-pool mean reward across the
   `N_samples` sampled decks, the same quantity used as the
-  policy-gradient baseline (§ 3.3). `.detach()` prevents the aux
+  policy-gradient baseline (§ 3.3). `.detach()` prevents the pool-quality
   loss from flowing back into the reward computation.
-- `aux_weight` is a CLI hyperparameter; default `0.1`.
+- `pool_quality_weight` is a CLI hyperparameter; default `0.1`.
 
 `advantage` is `.detach()`-ed because it acts as a scalar weight
 on the log-probability gradient, not as a quantity to differentiate
@@ -485,7 +485,7 @@ training scorer.
 | `--n-heads` | `8` | Attention heads per layer. `d_model` (§ 1 step 2) must be divisible by this; the run fails fast at startup if not. |
 | `--ff-dim` | `4 × d_model` | Feed-forward dimension. The default is computed from the resolved `d_model` at startup. |
 | `--dropout` | `0.0` | Dropout in transformer layers. |
-| `--aux-weight` | `0.1` | Coefficient on the auxiliary pool-quality MSE loss (§ 1.2, § 3.4). Setting this to `0` disables the aux loss while keeping the head parameters in the model; this is the documented ablation comparison. |
+| `--pool-quality-weight` | `0.1` | Coefficient on the pool-quality MSE loss (§ 1.2, § 3.4). Setting this to `0` disables the pool-quality loss while keeping the head parameters in the model; this is the documented ablation comparison. |
 | `--batch-size` | `16` | Pools per gradient step. |
 | `--n-samples` | `64` | Decks sampled per pool per step. Default is a placeholder, expected to be tuned by the cold-start sanity check (§ 3.6); the 16×64 vs 4×256 tradeoff (more pools/epoch vs more samples/pool for variance reduction) should be empirically resolved before a long training run. |
 | `--temperature` | `1.0` | Softmax temperature for sampling. |
@@ -665,13 +665,13 @@ fixing — a card-level optimum that's a deck-level failure.
 
 Under REINFORCE this is partially self-correcting: incoherent
 decks score badly under the scorer, so the reward signal pushes
-the picker away from them. The auxiliary pool-quality head
+the picker away from them. The pool-quality head
 (§ 1.2) provides additional representation pressure on the SAB
 trunk to learn pool-level features that correlate with deck
 strength. The mitigation beyond that is mostly diagnostic:
 compare the picker's color/CMC distributions against the deck search
 teacher's, and watch for persistent incoherence as a sign that
-`--aux-weight` should be raised.
+`--pool-quality-weight` should be raised.
 
 # Evaluation
 
@@ -794,7 +794,7 @@ REINFORCE (§ 3) using a KL penalty against the warmstarted picker
 as a regularizer:
 
 ```
-total_loss = picker_loss + entropy_loss + aux_weight * aux_loss
+total_loss = picker_loss + entropy_loss + pool_quality_weight * pool_quality_loss
              + kl_coef * kl(picker || warmstart_picker)
 ```
 
@@ -851,7 +851,7 @@ delta. This would be recorded by an instrumentation flag on
 - **Phase B picker fine-tuning** (jointly training the picker + the
   underlying encoder). Analogous to the scorer's Phase B; can be
   added later as a separate spec.
-- **Actor-critic baseline using the aux head.** The aux head
+- **Actor-critic baseline using the pool-quality head.** The pool-quality head
   (§ 1.2) is structurally a critic — it predicts expected
   reward — but is not used as the policy-gradient baseline (§ 3.3
   uses the empirical mean instead). A natural upgrade is to use
