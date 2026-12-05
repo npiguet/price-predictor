@@ -56,7 +56,7 @@ sweep arm
 | I. Fast Automated Tests | **Pass.** Every new rule is a pure function testable without a JVM or GPU: chain-label renaming and masked templates (string → string), script tokenization, family assignment, the allocator, copy counts, stratum placement, value targets, breakdowns, the share and its minimum-gap rule, fold assignment. The random player's draw rules are unit-tested in JUnit against a scripted Forge game, as feature 023's collector tests are. The knowledge probes are tested on fixtures cut from real records (FR-089). |
 | II. Simplicity First | **Pass.** One allocator serves three levels of FR-049. One random-choices class serves the random player and `ForkCollector`. No configuration point is added that the spec does not name. The copy-count model replaces the threshold model rather than sitting beside it. |
 | III. Data Integrity | **Pass.** Both envelope fields are additive. `actor_player` on playability records is redefined for gen-2 shards (FR-030a), and the redefinition is versioned by shard generation (FR-033): the presence of `random_seat` marks a gen-2 shard, and every reader refuses a records set mixing the two. It is also a named exception in the schema-compatibility tests and both contracts. Gen-1 shards keep their meaning and stay readable. Manifest and checkpoint additions are omitted at their gen-1 value, so existing digests and `check_corpus` keep passing. Stratum placement and selection are deterministic functions of record and game hashes. |
-| IV. DDD & Separation of Concerns | **Pass.** New rules live in `effects/domain` (families, allocation, value targets, rarity, masked templates, stratum placement). Orchestration stays in `application`, and IO and the CLI in `infrastructure`. The model-architecture exception covers only `effect_model.py` and `ability_encoder.py`, as before. `effects` still imports nothing from `sealed.application`: the smoke test runs Phase A as a subprocess. |
+| IV. DDD & Separation of Concerns | **Pass.** New rules live in `effects/domain` (families, allocation, value targets, rarity, masked templates, stratum placement). Orchestration stays in `application`, and IO and the CLI in `infrastructure`. The model-architecture exception covers only `effect_predictor.py` and `ability_encoder.py`, as before. `effects` still imports nothing from `sealed.application`: the smoke test runs Phase A as a subprocess. |
 | V. Forge Interoperability | **N/A.** The stub library and remote API are untouched. The random player is a worker-side controller in `forge-connector`'s established second role. |
 | VI. Documentation | **Tracked as tasks.** `CLAUDE.md`'s shard and sidecar paragraphs, both base contracts (FR-034), `src/effects/CLAUDE.md` (new commands and flags), and the README's effects workflow, each in the change that alters the behaviour. |
 | VII. Codebase-Aware Planning | **Pass.** See below. |
@@ -168,8 +168,8 @@ src/effects/
 │   ├── records.py                    # random_seat, what_if; defaults; actor exception
 │   ├── ability_tokenizer.py          # script-surface rules; display-name expansion; formatter fill; tokenize_script removed
 │   ├── ability_encoder.py            # size from config; e_noise removed; MAX tokens report hook
-│   ├── effect_model.py               # option-kind embedding; mlm_head width; pairing removed; value head
-│   ├── effect_head_input.py          # option rows; decision [ACT] candidate e
+│   ├── effect_predictor.py               # option-kind embedding; mlm_head width; pairing removed; value head
+│   ├── effect_predictor_input.py          # option rows; decision [ACT] candidate e
 │   ├── effect_targets.py             # verdict targets at [ACT]
 │   ├── text_holdout.py               # masked_template; unit parameter
 │   ├── corpus_curation.py            # copy counts; stratum placement
@@ -260,7 +260,7 @@ Every spec section and its FR range, with its owner. `tasks.md` follows this map
 | Game-disjoint stratum (FR-044…046) | `corpus_curation.in_game_disjoint_stratum`, `build_corpus.py`, `damage_step_keywords.py` (moved predicate) |
 | Rule families and selection (FR-047…052) | `rule_families.py`, `budget_allocation.py`, `corpus_curation.py`, `build_corpus.py`, `validation_samples.py` |
 | Manifest (FR-053) | `corpus_manifest.py`, `build_corpus.py` |
-| Training (FR-054…063b) | `train_effect_model.py` (rarity), `training_loop.py` (epoch line, noise state, loss terms), `surface_batching.py` (noise, candidate `e`, value targets), `value_targets.py`, `effect_model.py`, `ability_encoder.py`, `effect_head_input.py`, `effect_model_store.py` |
+| Training (FR-054…063b) | `train_effect_model.py` (rarity), `training_loop.py` (epoch line, noise state, loss terms), `surface_batching.py` (noise, candidate `e`, value targets), `value_targets.py`, `effect_predictor.py`, `ability_encoder.py`, `effect_predictor_input.py`, `effect_model_store.py` |
 | Evaluation (FR-064…071) | `evaluate_effect_model.py`, `breakdowns.py`, `gate_one.py`, `scorer_smoke_test.py`, `geometry_checks.py`, `cli.py` |
 | Embedding probes (FR-072…073) | `scripts/effect_embedding_probes/common.py` and each script |
 | Knowledge probes (FR-074…089) | `scripts/effect_knowledge_probes/*`; tests in `tests/unit/scripts/` |
@@ -276,7 +276,7 @@ Three requirements are easy to lose between owners:
   follows the old actor.
 - **FR-060a's `candidate_index`** is in the batcher, but the verdict targets come from
   `effect_targets.py`. A test must check that a `decision` record yields both a non-zero `[ACT]` and
-  verdict targets, or the head trains on zeros as it did in gen-1.
+  verdict targets, or the verdict head trains on zeros as it did in gen-1.
 
 ## Complexity Tracking
 

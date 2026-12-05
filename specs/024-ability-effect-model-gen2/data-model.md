@@ -186,7 +186,7 @@ A charm root line has no amounts, so its amount targets are all masked.
 | `n_api_types`, `n_param_keys`, `api_types`, `param_keys` | vocabularies of the script-API head |
 | saved state dict | excludes `value_head`, `mlm_head`, `api_type_head`, `param_key_head` |
 
-### EffectHeadInput (extended)
+### EffectPredictorInput (extended)
 
 - `Slot` gains `option: bool`.
 - After each `ABILITY` slot whose sidecar row is followed by keyed `option` rows, one `ABILITY` slot

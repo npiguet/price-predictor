@@ -1153,7 +1153,7 @@ the sweeps, the ablation, and the recorded digest. Run `compare.py` over two sco
 - **FR-092**: The record schema beyond `random_seat`, `what_if` and the `actor_player` of FR-030a,
   the state snapshot, events, per-kind payloads, collectors, caps and budgets beyond FR-021 to
   FR-038, the provenance join beyond FR-005a and FR-029a, synthetic variants, depleted collection,
-  the effect head and its output heads, its losses beyond FR-058b, FR-060a and FR-060b, its input
+  the effect predictor and its output heads, its losses beyond FR-058b, FR-060a and FR-060b, its input
   beyond FR-063a and FR-063c, the class mixture, and the embedding-cache layout MUST stay as feature 023 built them.
 
 ### Key Entities

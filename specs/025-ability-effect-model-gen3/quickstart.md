@@ -357,12 +357,12 @@ Run-Logged $corpus "$py -u -m effects build-corpus --records-dir $gen3\records -
 Run-Logged $freeze "$py -u scripts\effect_knowledge_probes\run.py --freeze-probe-set --corpus $corpus $cards $tokens --reports-dir $freeze"
 ```
 
-The head's closed subtype and keyword lists, `src/effects/domain/output_vocabularies.py`, are
+The effect predictor's closed subtype and keyword lists, `src/effects/domain/output_vocabularies.py`, are
 every subtype and keyword Forge knows, so no step of this run rewrites them. After a Forge move
 that adds a type or a keyword, `tests\unit\scripts\test_scan_output_vocabularies.py` fails and
 `& $py scripts\scan_output_vocabularies.py --forge ..\forge` rewrites the module. A checkpoint
 loads only against the lists it trained on, so the rewrite comes before any training.
-`test_layout_vocabularies.py` pins the head widths those lists give (565 subtypes and 203
+`test_layout_vocabularies.py` pins the output widths those lists give (565 subtypes and 203
 keywords, a per-entity head of 2,668 columns): when the lists move, set its pinned counts to the
 new lists', then commit both files.
 

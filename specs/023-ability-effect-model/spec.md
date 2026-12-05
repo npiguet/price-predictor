@@ -3,7 +3,7 @@
 **Feature Branch**: `023-ability-effect-model`
 **Created**: 2026-09-06
 **Status**: Draft
-**Input**: User description: "Ability effect model: pretrained per-ability embeddings and a state-conditional effect head, trained on game-effect records collected from instrumented Forge matches."
+**Input**: User description: "Ability effect model: pretrained per-ability embeddings and a state-conditional effect predictor, trained on game-effect records collected from instrumented Forge matches."
 
 Derived from the root spec [`../2026-09-05-ability-effect-model.md`](../2026-09-05-ability-effect-model.md), which is
 authoritative for every contract below. Rationale, rejected alternatives, corpus statistics, and the
@@ -518,7 +518,7 @@ loss.
   `blockers`, the pending-event overlay on `rewrite` and `trigger`, and the acting static's own
   layer-channel contributions masked out of the entity inputs on `continuous`, structured features
   still included.
-- **FR-072**: The effect head input MUST be one token per slot —
+- **FR-072**: The effect predictor's input MUST be one token per slot —
   `[GLOBAL] [ACT] [PLAYER]… [CARD] e e … [CARD] e …` — with position ids resetting at each `[CARD]`
   and each slot carrying the contents defined in the root spec.
 - **FR-073**: An entity's ability tokens MUST be its printed and attachment-granted lines only;
@@ -794,11 +794,11 @@ loss.
   parameter keys. The masks MUST zero inputs rather than drop slots, so the per-entity targets keep
   their shape.
 - **FR-095**: The trainer MUST expose the root spec's flag table with its stated defaults, and MUST
-  hardcode the stated constants (encoder d_model 256 / 4 layers / 4 heads; effect-head trunk d_model
+  hardcode the stated constants (encoder d_model 256 / 4 layers / 4 heads; effect predictor's trunk d_model
   256 / 6 layers / 4 heads; `ff_dim` 4 × d_model; dropout 0.1; AdamW; lr 1e-4 constant after warmup;
   warmup over the first 5% of scheduled steps; per-parameter-group gradient clip 1.0; seed 42;
   bf16 autocast for the forward pass and loss on CUDA).
-  Per-parameter-group clipping MUST use two groups, `encoder` and `head`, plus `identity` for that
+  Per-parameter-group clipping MUST use two groups, `encoder` and `predictor`, plus `identity` for that
   variant.
 
 #### CLI surface
@@ -1001,7 +1001,7 @@ loss.
   **module**, the learning rate and the step rate. Reading a loss term back is a device
   synchronization, so exactly one step per shard MUST do it — the shard's last. The norms are per
   module rather than per optimizer group because the optimizer holds one group, and a single number
-  covering the encoder and the head together cannot say which produced the gradient; measuring them
+  covering the encoder and the effect predictor together cannot say which produced the gradient; measuring them
   MUST NOT change how gradients are clipped.
 - **FR-129**: A provenance key naming a script file with no sidecar under its tree MUST NOT stop a run.
   The ability contributes no text, and the reader MUST count the occurrence per script file so the
@@ -1021,7 +1021,7 @@ loss.
   pending event. Stored as data, tensorized at training time.
 - **Ability embedding `e`**: the fixed-width bottleneck vector for one ability line, cached offline
   per unique text. The feature's primary shipped artifact.
-- **Effect head**: the state-conditional model consuming `e` plus a state snapshot and emitting
+- **Effect predictor**: the state-conditional model consuming `e` plus a state snapshot and emitting
   per-entity, created-object, and verdict predictions. The feature's second shipped artifact.
 - **Keyword definition**: a keyword's reminder-text template and, on the script surface, its captured
   generated implementation script — the expansion target for keyword-expansion dropout.

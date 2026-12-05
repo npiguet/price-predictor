@@ -36,9 +36,9 @@ Constitution Principle VII. Every bullet cites a concrete file or symbol.
 | `DamageStepKeyword.qualifies`, `KeywordResolver`, `qualifying_observations` | `E/domain/damage_step_keywords.py:415-612`; `E/application/gate_two.py:71-147` | **Move, then reuse.** `KeywordResolver` and `qualifying_observations` move into the torch-free domain module, because `gate_two.py` imports torch at module top (`:31`) and build-corpus survey workers must not load it for FR-045's predicate. |
 | `derive_targets`, `EntityTargets` | `E/domain/effect_targets.py:67-129` | **Reuse** as the source of the outcome signature (FR-049 step 2): `fields["zone_outcome"]` (absent = stayed) and `affected` (= changed). |
 | `RarityWeights` (`effective_games`, `rarity_weights`) | `E/application/train_effect_model.py:155-223` | **Extend.** The ceiling becomes 20× the p99 text's weight and weights normalize within a class (FR-054); today the ceiling is 20× the most-observed text and weights mix classes across a shard. |
-| Verdict head, created-objects head | `E/domain/effect_model.py:241-243, 311, 375, 703-750` | **Wire** (FR-060a). Both heads and both losses exist; nothing calls the losses. |
-| MLM head, script-API heads | `E/domain/effect_model.py:256-257, 316-334, 751-765` | **Wire** (FR-060b). `mlm_head` is built from the `ENCODER_D_MODEL` constant (`:38, :317`) and must follow `--encoder-d-model`. |
-| `pairing_proj`, `pairing_loss` | `E/domain/effect_model.py:329, 923`; test `tests/unit/effects/domain/test_effect_model.py:477` | **Remove** (FR-060). |
+| Verdict head, created-objects head | `E/domain/effect_predictor.py:241-243, 311, 375, 703-750` | **Wire** (FR-060a). Both heads and both losses exist; nothing calls the losses. |
+| MLM head, script-API heads | `E/domain/effect_predictor.py:256-257, 316-334, 751-765` | **Wire** (FR-060b). `mlm_head` is built from the `ENCODER_D_MODEL` constant (`:38, :317`) and must follow `--encoder-d-model`. |
+| `pairing_proj`, `pairing_loss` | `E/domain/effect_predictor.py:329, 923`; test `tests/unit/effects/domain/test_effect_predictor.py:477` | **Remove** (FR-060). |
 | `AbilityEncoderConfig.e_noise` | `E/domain/ability_encoder.py:64, 82, 177-181` | **Remove** (FR-057), with a load shim that drops the key (`effect_model_store.py:257`). |
 | `RandomPlayerController` | — | **New, no prior concept.** The nearest relatives are `ForkCollector`'s random choosers (see adjacent prior art) and its live-game test (`LiveGame.owns`), used here inverted. |
 | `keyword_formatting` | — | **New.** Mirrors Forge's per-keyword-class reminder formatting (`KeywordWithCost.java:30-35`, `KeywordWithCostAndAmount.java:55-60`, `KeywordWithAmount`); no Python equivalent exists, and `_instantiate` (`ability_tokenizer.py:339-359`) fills `%s` with raw text today. |
@@ -356,8 +356,8 @@ training-only heads can be rebuilt for a resumed run. `mlm_head` takes the confi
 
 ### The option-kind embedding starts at zero
 
-**Decision**: `EffectModel` adds a two-row `option_kind_embedding` whose rows are initialized to
-zero, added to ability rows like `slot_kind_embedding` (`effect_model.py:288, 356`).
+**Decision**: `EffectPredictor` adds a two-row `option_kind_embedding` whose rows are initialized to
+zero, added to ability rows like `slot_kind_embedding` (`effect_predictor.py:288, 356`).
 
 **Rationale**: `model_runner` loads with `strict=False` (`model_runner.py:114`), so a gen-1 checkpoint
 gets the module's initial value. Zero rows make that value a no-op, so gen-1 inference is unchanged

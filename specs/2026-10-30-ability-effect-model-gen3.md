@@ -840,7 +840,7 @@ places:
   a chosen object `chose`, history `damaged this turn`, goad `goaded by`, a copy `copy of`.
 - A combat record feeds no damage assignment: no card slot reads `assignment_choices`.
   This amends the base spec's combat rows, which list the damage-assignment choices as
-  inputs (§ Per-kind payloads) and put them in the overlays (§ Effect head input). The
+  inputs (§ Per-kind payloads) and put them in the overlays (§ Effect predictor input). The
   assignment states which creatures deal damage in the step, so a first-strike step would
   show who has first strike without the keyword. Who attacks and who blocks is read from
   the snapshot's combat status and the `attacks` and `blocks` relations.
@@ -942,7 +942,7 @@ This section replaces the gen-2 spec's rule that no other positional scheme is a
 - Each layer and each head has its own key table and value table, one vector per relation
   type, each one head wide.
 - The tables start at zero.
-- The tables belong to the `head` parameter group. They share its learning rate, weight
+- The tables belong to the `predictor` parameter group. They share its learning rate, weight
   decay and gradient clip.
 - Under `--relation-values off`, the value tables stay at zero and are not trained.
 - The layer never builds a vector per pair of slots. The relation terms are computed per
@@ -1097,7 +1097,7 @@ The outputs of `rules/gen3-fields.json` the model has, every one but `out.game_l
 - The subtype list is every subtype of Forge's `TypeLists.txt`, in its order; the keyword list
   is the overlay keywords, then every keyword of Forge's `Keyword` enum alphabetically.
   Any subtype and any keyword can be gained or removed, so neither list depends on the corpus.
-  `scripts/scan_output_vocabularies.py` writes them from Forge, and with them the head widths
+  `scripts/scan_output_vocabularies.py` writes them from Forge, and with them the output widths
   (565 subtypes and 203 keywords).
 - With those lists the per-entity head is 2,668 columns (299 fields, 932 of the columns for
   the 233 counter fields), each created-objects slot 802 columns (3,209 for the head), the
@@ -1589,7 +1589,7 @@ Startup validation
 - `collect-altered-cards --round steered` refuses to start without `--rule-counts`, or with a
   counts file holding gen-2 records.
 - `train-effect-model` refuses a corpus whose manifest `subtypes` or `keywords` hold a name
-  the head's closed output lists lack (a name Forge does not know), naming the missing names and the script that
+  the effect predictor's closed output lists lack (a name Forge does not know), naming the missing names and the script that
   regenerates the lists.
 - `evaluate-effect-model` refuses a `--variant-checkpoint NAME=PATH` whose checkpoint was
   trained as another variant than NAME, or records another corpus digest or withheld
@@ -1626,7 +1626,7 @@ Printed output
   score beside the checkpoint's best.
 - Each training shard's line carries the pre-clip gradient norm of the key tables and of
   the value tables, beside the parameter groups' norms, read on the shard's last step as
-  they are. The `head` group's norm still includes the tables.
+  they are. The `predictor` group's norm still includes the tables.
 
 # 16. Records and artifacts
 

@@ -336,7 +336,7 @@ counts against its budget, and at most two forks may target one real resolution.
 A variant is a card that does not exist, played for real. Take Lightning Bolt's script, change
 `NumDmg$ 3` to `NumDmg$ 2`, load it into Forge as a custom card, and play it — Forge deals 2, and the
 record says so. The point is what the model cannot do with it. Shown Lightning Bolt in a thousand
-games, the effect head can store "this card deals 3" against the ability's own vector, and never learn
+games, the effect predictor can store "this card deals 3" against the ability's own vector, and never learn
 that the `3` in the script is where the number came from. Holding out cards does not catch that: a
 held-out card dealing 3 is still predicted correctly by a model that recognizes card shapes. A variant
 changes one parameter and nothing else, so the only way to be right about it is to read the
@@ -591,7 +591,7 @@ targets what they measure:
 
 | Baseline | Retrain when |
 |---|---|
-| `identity` | Every corpus rebuild: the split moves, and the evaluator refuses a baseline recording another split. Also a change to the effect head or the training schedule. Not a change confined to the encoder, which this baseline does not have. |
+| `identity` | Every corpus rebuild: the split moves, and the evaluator refuses a baseline recording another split. Also a change to the effect predictor or the training schedule. Not a change confined to the encoder, which this baseline does not have. |
 | `taxonomy` | Once. Again when the encoder's script surface changes (for example the chain encoding). |
 | `state-only` | Once. Again when the corpus composition changes what the board alone predicts (for example off-policy games). |
 | `no-state` | Once. |
@@ -698,7 +698,7 @@ Every step above can be dropped, and the ones after it still run:
 Two fields in the record schema are deliberately empty, and `field-coverage` lists both as `[known ]`:
 
 - **A `continuous` contribution's `name`.** Eight cards in all of Forge write the name layer from a
-  static, the head has no field for a name, and a name is open-vocabulary over 33,680 strings unlike
+  static, the effect predictor has no field for a name, and a name is open-vocabulary over 33,680 strings unlike
   every other channel.
 - **A `playability`/`decision` candidate's `responsible_static`.** It would need a `cantBeCastStatic`
   hook Forge does not have, and even where the equivalent exists for attackers and blockers only about

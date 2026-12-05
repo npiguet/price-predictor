@@ -8,7 +8,7 @@ The effect model's losses and gates cannot say what game knowledge a checkpoint 
 
 The effect model's losses and gates cannot say what game knowledge a checkpoint holds, or whether that knowledge lives in the ability vectors or in the body of the model that reads them. Gen-3 needs the second answer most. It aims to hold as much of the model's knowledge as possible in the vectors, so it has to know which work to move there. This record covers a suite of probes that asks the model what it knows about Magic, and where in the model that knowledge lives.
 
-The model learns from effect records: Forge, the open-source Magic rules engine, plays both sides of sealed games, and each record holds the board before an event, such as an ability resolving, and what the event changed. Every ability on a Forge card is a line of script. An encoder turns each ability into one vector `e`. An effect head reads the `e` vectors together with the board and predicts what the ability does to every card and player, and its shared body, which every prediction passes through, is the trunk. The model is described in the gen-2 record, [`2026-09-18-effect-model-gen2-improvements-design.md`](2026-09-18-effect-model-gen2-improvements-design.md), and its original design in [`2026-09-04-ability-effect-model-design.md`](2026-09-04-ability-effect-model-design.md).
+The model learns from effect records: Forge, the open-source Magic rules engine, plays both sides of sealed games, and each record holds the board before an event, such as an ability resolving, and what the event changed. Every ability on a Forge card is a line of script. An encoder turns each ability into one vector `e`. An effect predictor reads the `e` vectors together with the board and predicts what the ability does to every card and player, and its shared body, which every prediction passes through, is the trunk. The model is described in the gen-2 record, [`2026-09-18-effect-model-gen2-improvements-design.md`](2026-09-18-effect-model-gen2-improvements-design.md), and its original design in [`2026-09-04-ability-effect-model-design.md`](2026-09-04-ability-effect-model-design.md).
 
 ### Knowledge in `e` survives into the game agent, and knowledge that lives only in the trunk may not
 
@@ -233,7 +233,7 @@ Four parts of the suite let it compare checkpoints.
 
 ### The suite runs on the trained model unchanged, from a script directory the gen-2 spec describes
 
-`EffectModel.forward` takes `e_vectors` as an argument of its own and returns the trunk's output at every slot, so an ablation passes a different tensor and the ladder reads the returned outputs, with no change to the model. The suite lives in `scripts/effect_knowledge_probes/` beside the embedding probes, and its normative description is the probe-tooling section of [`../specs/2026-10-06-ability-effect-model-gen2.md`](../specs/2026-10-06-ability-effect-model-gen2.md).
+`EffectPredictor.forward` takes `e_vectors` as an argument of its own and returns the trunk's output at every slot, so an ablation passes a different tensor and the ladder reads the returned outputs, with no change to the model. The suite lives in `scripts/effect_knowledge_probes/` beside the embedding probes, and its normative description is the probe-tooling section of [`../specs/2026-10-06-ability-effect-model-gen2.md`](../specs/2026-10-06-ability-effect-model-gen2.md).
 
 ### Each checkpoint runs the probes that read only the cache first
 

@@ -312,10 +312,10 @@ src/effects/
 │   ├── effect_families.py          # RENAMED from rule_families.py
 │   ├── records.py, shard_generation.py      # generation, aimed_at, directed; GEN_3
 │   ├── state_snapshot.py           # new snapshot fields
-│   ├── effect_head_input.py        # gen-3 layout, line flags, new slots and inputs, relations
+│   ├── effect_predictor_input.py        # gen-3 layout, line flags, new slots and inputs, relations
 │   ├── surface_collation.py        # relation tensor
-│   ├── effect_model.py             # relation trunk, global head, line-flag projection, subtype embedding
-│   ├── effect_head_layout.py, aux_heads.py, aux_head_targets.py   # outputs, verdict columns, global head
+│   ├── effect_predictor.py             # relation trunk, global head, line-flag projection, subtype embedding
+│   ├── output_layout.py, aux_heads.py, aux_head_targets.py   # outputs, verdict columns, global head
 │   ├── effect_targets.py, entity_field_targets.py  # new targets; gate-free legality
 │   ├── field_kinds.py, effect_losses.py, gate_metrics.py, loss_floor.py  # negative binomial; masks; denominators
 │   ├── corpus_plan.py, corpus_curation.py, corpus_manifest.py, sampling.py  # signature condition bit; RuleRow; manifest
@@ -383,9 +383,9 @@ did not cover:
 | Schema and envelope (FR-018…020) | `EffectRecord.java`, `records.py`, `record_codec.py`, `shard_generation.py`, `shard_io.require_generation`; schema-compatibility tests; base contract |
 | Lines of a permanent (FR-021…023) | `EntityJson`, `SnapshotBuilder`, `ProvenanceResolver` |
 | Snapshot, links, records (FR-024…042) | `SnapshotBuilder`, `EntityJson`, `PlayerJson`, `FloatingEffects`, `CombatStepBracket`, `BusBracketCollector`, `HeldResolutionWindow`, `PriorityCandidates`, `PlayabilityVerdict`, `PlayabilityChannel`, `MustBlock`, `ClauseOutcomeRouter`, `RunParamNormalizer`, `StackBrackets`, `RandomPlayerController`; three hooks; `collect_coverage.py`; `validate_corpus.py`, `field_coverage.py` |
-| Model input (FR-043…045) | `effect_head_input.py`, `state_snapshot.py`, `effect_model.py`, `kept_keyword_flags.py`, `scan_keyword_flags.py`, `train_effect_model.py` (e-dim) |
-| Relation trunk (FR-046…051) | `relation_attention.py`, `relation_types.py`, `effect_head_input.SurfaceBuilder`, `surface_collation.py`, `surface_batching._masked` |
-| Outputs (FR-052…053b) | `effect_head_layout.py`, `effect_targets.py`, `entity_field_targets.py`, `aux_heads.py`, `aux_head_targets.py`, `effect_model.py` |
+| Model input (FR-043…045) | `effect_predictor_input.py`, `state_snapshot.py`, `effect_predictor.py`, `kept_keyword_flags.py`, `scan_keyword_flags.py`, `train_effect_model.py` (e-dim) |
+| Relation trunk (FR-046…051) | `relation_attention.py`, `relation_types.py`, `effect_predictor_input.SurfaceBuilder`, `surface_collation.py`, `surface_batching._masked` |
+| Outputs (FR-052…053b) | `output_layout.py`, `effect_targets.py`, `entity_field_targets.py`, `aux_heads.py`, `aux_head_targets.py`, `effect_predictor.py` |
 | Curation (FR-054…060a) | `rule_budgets.py`, `stratum_placement.py`, `corpus_survey.py`, `corpus_write.py`, `build_corpus.py`, `corpus_manifest.py`, `corpus_curation.py`, `protection_copies.py`, `rules_catalogue_io.py`; FR-057 in `InterventionScheduler` |
 | Training (FR-061…067) | `surface_batching.py`, `effect_losses.py`, `field_kinds.py`, `loss_floor.py`, `weight_average.py`, `training_loop.py`, `resume_state.py`, `train_effect_model.py`, `run_reporter.py` |
 | Selection and evaluation (FR-068…075) | `selection_set.py`, `freeze_selection_set.py`, `control_score.py`, `score_scales.py`, `probe_readouts.py`, `rule_outcomes.py`, `validation_pass.py`, `evaluate_effect_model.py`, `gate_one.py`, `scripts/effect_knowledge_probes/` |

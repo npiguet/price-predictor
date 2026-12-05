@@ -50,7 +50,7 @@ Reused unchanged
   `option` key component of § 4.1, the state snapshot, events and per-kind payloads.
 - The collectors, caps and budgets beyond § 6, the provenance join beyond option lines (§
   4.1, § 6.5), synthetic variants and depleted collection.
-- The effect head's input beyond the option-kind embedding (§ 9), its output heads, its
+- The effect predictor's input beyond the option-kind embedding (§ 9), its output heads, its
   losses beyond wiring the verdict, created-objects, MLM and script-API heads (§ 9), the
   class mixture, and the embedding-cache layout.
 - Gates 2 and 3, and the baseline variants, which stay available.

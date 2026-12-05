@@ -51,8 +51,8 @@ one `cli.py`, one `*_store.py` per model artifact, and one `*_connector.py` per 
 | `draft` | `effects` |
 |---|---|
 | `domain/draft_geometry.py` (pure record dataclasses) | `domain/records.py` |
-| `domain/draft_state.py` (typed model input) | `domain/effect_head_input.py` |
-| `domain/draft_agent_model.py` | `domain/effect_model.py`, `domain/ability_encoder.py` |
+| `domain/draft_state.py` (typed model input) | `domain/effect_predictor_input.py` |
+| `domain/draft_agent_model.py` | `domain/effect_predictor.py`, `domain/ability_encoder.py` |
 | `infrastructure/draft_record_io.py` | `infrastructure/record_io.py` |
 | `infrastructure/draft_agent_store.py` | `infrastructure/effect_model_store.py` |
 | `infrastructure/draft_worker_connector.py` | `infrastructure/collector_connector.py` |
@@ -106,7 +106,7 @@ one implementation; copying it would make the next feature a third instance.
 ### State stored as data, tensorized at training time
 
 - **Decision**: snapshots carry names plus dynamic attributes; the tensor layout is derived in
-  `domain/effect_head_input.py`.
+  `domain/effect_predictor_input.py`.
 - **Rationale**: the root spec's one collection principle. Every representation change becomes a code
   change instead of a re-collection, and the corpus cannot be rebuilt cheaply.
 - **Alternatives considered**: baking the feature vector into the corpus (rejected explicitly by the

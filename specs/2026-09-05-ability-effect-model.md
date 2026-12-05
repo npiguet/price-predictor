@@ -1,6 +1,6 @@
 # Ability effect model
 
-The ability effect model is a pretrained model of what each card ability does in play. It ships two artifacts: a per-ability-line embedding cache (one fixed-width vector `e` per unique ability line, computed offline) and a state-conditional effect head that predicts an ability's effect on a given game state. Training data is a corpus of game-effect records collected from instrumented Forge matches. Rationale, rejected alternatives, corpus statistics, and Forge feasibility evidence: [`experiments/2026-09-04-ability-effect-model-design.md`](../experiments/2026-09-04-ability-effect-model-design.md).
+The ability effect model is a pretrained model of what each card ability does in play. It ships two artifacts: a per-ability-line embedding cache (one fixed-width vector `e` per unique ability line, computed offline) and a state-conditional effect predictor that predicts an ability's effect on a given game state. Training data is a corpus of game-effect records collected from instrumented Forge matches. Rationale, rejected alternatives, corpus statistics, and Forge feasibility evidence: [`experiments/2026-09-04-ability-effect-model-design.md`](../experiments/2026-09-04-ability-effect-model-design.md).
 
 **Scope:** corpus collection, the provenance join (§ Ability identity), the keyword-definition extractor, the model, training, the cache and its consumer-side layout contract, and the evaluation battery and gates. Consuming `e` in the scorer, picker, or draft agent is a separate later feature.
 
@@ -286,7 +286,7 @@ Two transformers trained jointly; training-only auxiliaries are filtered out of 
 - **Pooling.** A `[CLS]` aggregation token pools to the bottleneck `e` (`--e-dim`), with additive Gaussian noise during training (`--e-noise`).
 - **Training-only heads.** MLM over masked tokens (`--mlm-weight`, `--mlm-mask-prob`); a masked position's numeric value and number flag are zeroed with its token. A script-API classification head from `e` (API type plus parameter-key set, read from the line's script text on both surfaces; `--api-weight`). The paired-encoding loss — asymmetric, stop-gradient on the script side — runs over the lines that have both surfaces; synthetic variants have only the script surface and contribute no pairing term.
 
-## Effect head input
+## Effect predictor input
 
 One token per slot; position ids reset at each `[CARD]`:
 
@@ -391,7 +391,7 @@ change. Until it is taken, `result` is corpus content the validator judges and t
 - **Corpus provenance.** A `--corpus` checkpoint records the manifest's digest and path alongside its split, and `evaluate-effect-model` fails fast when the dataset it is given hashes differently — the same guard the vocabulary already has, for the same reason: a rebuilt dataset scores the gates on records the model may have trained on.
 - **Records outside the recorded split.** Every reported check scores only the recorded `game_id`s, so games appended after a training run are ignored rather than re-derived into a stratum.
 - **Vocabulary drift.** The checkpoint also records a hash of the vocabulary and keyword-definition files it trained with. The inference commands hash the files they actually use — the recorded paths, or an explicit override — and fail fast on a mismatch, and `evaluate-effect-model` compares those hashes across `--checkpoint` and every `--variant-checkpoint` alongside the split. `build-vocab` overwrites its target in place, so a rebuild between training and encoding would otherwise silently re-index the embedding table.
-- **Checkpoints.** Saved under `--model-output`, which defaults to `models/effects/effect-model/` for `--variant full` and `models/effects/effect-model/{variant}/` otherwise, as `{timestamp}.pt` plus `latest.pt`, so variant runs never overwrite the shipping checkpoint. Each checkpoint records the `--vocab-path` and `--keyword-definitions` it trained with, plus its split, and the inference commands default to those. The saved artifact keeps the encoder, the effect-head trunk, and the per-entity, created-objects, and verdict heads; the MLM, script-API, and pairing heads are filtered at save time. Loading is strict: a model state missing any key other than the training-only heads' and the option-kind embedding's, or carrying an unexpected key, is refused. Loaded modules are in evaluation mode.
+- **Checkpoints.** Saved under `--model-output`, which defaults to `models/effects/effect-model/` for `--variant full` and `models/effects/effect-model/{variant}/` otherwise, as `{timestamp}.pt` plus `latest.pt`, so variant runs never overwrite the shipping checkpoint. Each checkpoint records the `--vocab-path` and `--keyword-definitions` it trained with, plus its split, and the inference commands default to those. The saved artifact keeps the encoder, the effect predictor's trunk, and the per-entity, created-objects, and verdict heads; the MLM, script-API, and pairing heads are filtered at save time. Loading is strict: a model state missing any key other than the training-only heads' and the option-kind embedding's, or carrying an unexpected key, is refused. Loaded modules are in evaluation mode.
 - **Variants.** Trained on the identical pipeline as evaluation baselines (`--variant`). A variant zeroes inputs rather than dropping slots, so the per-entity targets keep their shape.
   - `identity`: a free embedding per text replaces the encoder. The table indexes texts exactly: one row per text the run's sidecars encode to, plus one shared row for every other text. Its texts are saved in the checkpoint.
   - `state-only`: every `e` zeroed, `[ACT]`'s included.
@@ -435,7 +435,7 @@ Hardcoded (mirroring the sealed encoder's conventions):
 | Constant | Value |
 |---|---|
 | encoder | d_model 256, 4 layers, 4 heads |
-| effect-head trunk | d_model 256, 6 layers, 4 heads |
+| effect predictor's trunk | d_model 256, 6 layers, 4 heads |
 | `ff_dim` | 4 × d_model |
 | dropout | 0.1 |
 | optimizer | AdamW |

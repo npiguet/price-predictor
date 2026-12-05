@@ -159,7 +159,7 @@ a `[CLS]` token, with additive Gaussian noise (`--e-noise`) during training.
 `float32` array of shape `(n_lines, e_dim)`, row-aligned with that source's sidecar — rendered lines for
 a converted tree, script lines for the variant tree. Consumers read the cache-file + sidecar pair.
 
-### EffectHeadInput
+### EffectPredictorInput
 
 Derived at training time from a `StateSnapshot`. One token per slot, position ids resetting at each
 `[CARD]`:
@@ -191,7 +191,7 @@ ability tokens drop at `--context-dropout`.
 
 ### Checkpoint
 
-The saved artifact keeps the encoder, the effect-head trunk, and the three output heads above; the
+The saved artifact keeps the encoder, the effect predictor's trunk, and the three output heads above; the
 MLM, script-API, and paired-encoding heads are training-only and are **filtered out at save time**.
 
 Beyond weights, a checkpoint records the artifacts needed to make a run reproducible and its gates

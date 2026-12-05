@@ -315,7 +315,7 @@ rarity table rather than a per-batch class draw.
 Hardcoded, not flags: encoder d_model 256 / 4 layers / 4 heads; trunk d_model 256 / 6 layers / 4 heads;
 `ff_dim` 4 × d_model; dropout 0.1; AdamW; lr 1e-4 constant after warmup; linear warmup over the first 5% of
 `--epochs` × `--steps-per-epoch`; per-parameter-group gradient clip 1.0 over two groups, `encoder` and
-`head` (plus `identity` for that variant); seed 42.
+`predictor` (plus `identity` for that variant); seed 42.
 
 ## `python -m effects encode-abilities`
 

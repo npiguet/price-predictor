@@ -24,7 +24,7 @@ A few terms recur. A record is one observed game event: an ability resolving, a 
 legality decision. A resolution record comes in two halves joined by a link, the cost half and the
 effect half. A record names the ability that acted by its provenance key, the script file, face,
 trait kind and index of the Forge trait. A sidecar is the file beside each converted card that maps
-those keys to the card's rendered ability lines. An output field is one quantity the effect head
+those keys to the card's rendered ability lines. An output field is one quantity the effect predictor
 predicts for a card or a player, such as damage taken or life change, and the gate is the head's
 predicted chance that a card is affected at all. The random player is a player that makes a random
 legal choice at a share of its decisions instead of the Forge AI's. A probe fork is a copy of the

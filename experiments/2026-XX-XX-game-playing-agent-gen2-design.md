@@ -58,7 +58,7 @@ Playing a sequence the search teacher found, instead of sampling the stretch, is
 
 ### Planning in a learned latent model is rejected
 
-The principle: plan several plays ahead in a model of the game's dynamics learned by the network, as MuZero does, with no game copy. Rejected for the reasons the gen-1 record gives for rejecting planning with the effect head. A learned model has no reliable opponent responses or triggered chains, and its prediction errors compound with each step of depth. It also needs far more training data than the corpus holds. The game copier is a perfect transition model whose only cost is speed, and the teacher runs offline, where speed matters least.
+The principle: plan several plays ahead in a model of the game's dynamics learned by the network, as MuZero does, with no game copy. Rejected for the reasons the gen-1 record gives for rejecting planning with the effect predictor. A learned model has no reliable opponent responses or triggered chains, and its prediction errors compound with each step of depth. It also needs far more training data than the corpus holds. The game copier is a perfect transition model whose only cost is speed, and the teacher runs offline, where speed matters least.
 
 ## Result
 

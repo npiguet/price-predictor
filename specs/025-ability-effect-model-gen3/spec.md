@@ -1115,7 +1115,7 @@ and that the reporting half never enters the control score.
   apply to `a(i, j)` before it multiplies the values, and the relation value term MUST read the same
   dropped-out weights.
 - **FR-047**: Each layer and head MUST have its own key table and value table, one head-wide vector
-  per relation type, initialized to zero, in the `head` parameter group. Under `--relation-values
+  per relation type, initialized to zero, in the `predictor` parameter group. Under `--relation-values
   off` the value tables MUST stay zero and untrained.
 - **FR-048**: The layer MUST never build a vector per pair of slots: the key term is computed per
   slot and type and looked up per pair; the value term sums attention weights per slot and type and
@@ -1389,7 +1389,7 @@ and that the reporting half never enters the control score.
   `--relation-values`.
 - **FR-066**: `train-effect-model` MUST exit 1 when the corpus manifest carries no per-rule counts.
 - **FR-067**: Each training shard's line MUST carry the pre-clip gradient norm of the key tables and
-  of the value tables beside the parameter groups' norms, read on the shard's last step; the `head`
+  of the value tables beside the parameter groups' norms, read on the shard's last step; the `predictor`
   group's norm still includes the tables.
 
 #### Checkpoint selection and evaluation (root § 14)

@@ -50,24 +50,24 @@ Model, curation and evaluation (Python):
 
 | Existing concept | Where | Decision |
 |---|---|---|
-| Trunk | `E/domain/effect_model.py:93-101`: `nn.TransformerEncoder(nn.TransformerEncoderLayer(d=256, nhead=4, ff=1024, dropout=0.1, batch_first, norm_first=True), 6 layers)` | **Replace** with `RelationEncoderLayer` in its own module, keeping the stock parameter names so a stock `state_dict` loads in for the equivalence test (Decision M2). |
+| Trunk | `E/domain/effect_predictor.py:93-101`: `nn.TransformerEncoder(nn.TransformerEncoderLayer(d=256, nhead=4, ff=1024, dropout=0.1, batch_first, norm_first=True), 6 layers)` | **Replace** with `RelationEncoderLayer` in its own module, keeping the stock parameter names so a stock `state_dict` loads in for the equivalence test (Decision M2). |
 | Widths | trunk and encoder already 256; `e_dim` defaults to 64 (`train_effect_model.py:112`, `ability_encoder.py:48`) | **Extend.** FR-043 is a change of the `e_dim` default only. |
-| `InputLayout`, `INPUT_LAYOUT`, `EARLIER_LAYOUT` | `E/domain/effect_head_input.py:106-139`; `run_context.training_settings` `:128-137` | **Replace** with one layout, `gen-3`. The earlier layouts are removed (Decision M1). |
-| Slot kinds, projections | `SlotKind` (`effect_head_input.py:46`); one `Linear` per kind (`effect_model.py:80-84`); ability slots carry `e` plus `option_kind_embedding` only (`:88`) | **Extend.** An `ability_proj` reads line flags. One subtype embedding table is shared by subtypes and chosen creature types. |
-| Gen-2 link features, `_push_overlay` | `effect_head_input.py:401-429`; player is-a-target `:360`; stack extras `:449`; `Slot.option` `:253` | **Keep** every one except "card is attached", which is removed (FR-051). Relations sit beside them. |
+| `InputLayout`, `INPUT_LAYOUT`, `EARLIER_LAYOUT` | `E/domain/effect_predictor_input.py:106-139`; `run_context.training_settings` `:128-137` | **Replace** with one layout, `gen-3`. The earlier layouts are removed (Decision M1). |
+| Slot kinds, projections | `SlotKind` (`effect_predictor_input.py:46`); one `Linear` per kind (`effect_predictor.py:80-84`); ability slots carry `e` plus `option_kind_embedding` only (`:88`) | **Extend.** An `ability_proj` reads line flags. One subtype embedding table is shared by subtypes and chosen creature types. |
+| Gen-2 link features, `_push_overlay` | `effect_predictor_input.py:401-429`; player is-a-target `:360`; stack extras `:449`; `Slot.option` `:253` | **Keep** every one except "card is attached", which is removed (FR-051). Relations sit beside them. |
 | Face-down flag, granted keyword multi-hot, granted-abilities count | `_push_overlay` (`~:409`, `~:420-426`, `OVERLAY_KEYWORDS_GEN2`) | **Replace** with face-state one-hot and granted lines plus the kept-flag list (FR-044a, Decision M5). |
-| Acting-ability resolution-outcome input | `act_features` (`effect_head_input.py:322-339`, `_RESOLUTION_OUTCOMES`) | **Remove**; it becomes a verdict-head output (FR-052). |
-| `SurfaceBuilder` | `effect_head_input.py:542-632` (`build`, `_entity_block`, `_keeps :615-623`) | **Extend.** Relations are emitted here, after context dropout and gate-2 stripping have fixed slot indices. |
+| Acting-ability resolution-outcome input | `act_features` (`effect_predictor_input.py:322-339`, `_RESOLUTION_OUTCOMES`) | **Remove**; it becomes a verdict-head output (FR-052). |
+| `SurfaceBuilder` | `effect_predictor_input.py:542-632` (`build`, `_entity_block`, `_keeps :615-623`) | **Extend.** Relations are emitted here, after context dropout and gate-2 stripping have fixed slot indices. |
 | `TrunkInputs`, `collate_surfaces` | `E/domain/surface_collation.py:20-140` | **Extend** with a COO relation tensor `(N, 4) = [batch, from, to, type]`. `tensor_packing` already carries tensors generically. |
 | Baseline masks | `SurfaceBatcher._masked` (`E/application/surface_batching.py:481-498`) | **Extend.** `no-state` drops the relations too, or they would carry board structure. |
 | `derive_targets`, `_apply_playability`, `EntityTargetBatch.scored` | `E/domain/effect_targets.py:139-162, 321-340`; `E/domain/entity_field_targets.py:82-85` | **Replace** the playability path: legality fields score on a gate-free path, write 0 outside the legal set, and no playability record supervises the gate (FR-053a). |
 | Gate loss | `_gate_term` (`E/domain/effect_losses.py:150`) | **Extend** with a per-row mask (playability off; the hard rule mask limits it to the rule's entities). |
-| Output layout | `PER_ENTITY_FIELDS`, `FIELD_SLICES`, widths (`E/domain/effect_head_layout.py:230-343`) | **Extend** for the 22 new outputs and the § 11.3 extensions. No layout versioning (Decision M1). |
-| Heads, `AUX_HEADS` | `effect_model.py:105-124`; `E/domain/aux_heads.py:102-120` | **Extend.** The global head is one more `AUX_HEADS` row. The verdict head gains columns. |
+| Output layout | `PER_ENTITY_FIELDS`, `FIELD_SLICES`, widths (`E/domain/output_layout.py:230-343`) | **Extend** for the 22 new outputs and the § 11.3 extensions. No layout versioning (Decision M1). |
+| Heads, `AUX_HEADS` | `effect_predictor.py:105-124`; `E/domain/aux_heads.py:102-120` | **Extend.** The global head is one more `AUX_HEADS` row. The verdict head gains columns. |
 | Poisson | `E/domain/field_kinds.py:55, 141-180`; `effect_losses.py:206, 239, 249-277`; `E/domain/gate_metrics.py:64-183` | **Replace** by the negative binomial inside `FieldKind` (Decision T2). |
 | Constant-predictor floor | `E/domain/loss_floor.py:81-130` (`constant_predictor_floor`, `PartsMean`); `FloorCache` (`validation_pass.py:182-200`), card-disjoint only | **Extend** to every head, both strata and the negative binomial. One function serves FR-062's denominators and FR-068's deviance component. |
 | `TrainingLoop`, `EarlyStopper`, `Curriculum` | `E/application/training_loop.py` (`_close_epoch :237-251`, `_checkpoint :253-269`, `_optimizer_step :119-125`, `_train_step :381-382`); `E/application/training_schedule.py:18-100` | **Extend** with the averaged weights and the table norms. **Replace** the stopper by a higher-is-better control-score stopper. |
-| Parameter groups | `run_context.py:53-65`; AdamW lr 1e-4, wd 0.01, clip 1.0 per group | **Reuse.** The relation tables fall into `head`. |
+| Parameter groups | `run_context.py:53-65`; AdamW lr 1e-4, wd 0.01, clip 1.0 per group | **Reuse.** The relation tables fall into `predictor`. |
 | `resume.pt` | `E/application/resume_state.py:40-145` (`RESUME_MAY_CHANGE :40-44`) | **Extend** with the averaged weights and their start step. FR-065's refusals come from the existing compare-every-flag rule. |
 | `Validator` | `E/application/validation_pass.py:241-263`; bf16 autocast `step_loss.py:32,123-142`; samples of 2048 records per stratum (`build_corpus.py:165`) | **Extend** to the four components per stratum and half (Decision E2). |
 | `EffectCheckpoint` | `E/infrastructure/effect_model_store.py:90-140` (`best_val_loss`, `training_settings`, `load_weights` refuses size mismatches) | **Extend** (FR-077). `best_val_loss` is replaced by `best_control_score`. |
@@ -146,7 +146,7 @@ playability targets, the Poisson, gate 1's deviance, `HEAD_OUTPUTS`, game routin
 
 Mirror features 023 and 024's `src/effects/` layout. Pure rules go in `E/domain`, orchestration in
 `E/application`, IO and the CLI in `E/infrastructure`. The model-architecture exception of Principle
-IV covers `relation_attention.py` beside `effect_model.py` and `ability_encoder.py`. `build_corpus`,
+IV covers `relation_attention.py` beside `effect_predictor.py` and `ability_encoder.py`. `build_corpus`,
 `corpus_plan`, the detectors and the selection-set freeze stay torch-free, as the import-boundary
 test's torch-free list requires (`tests/unit/effects/test_import_boundaries.py:~175-185`).
 
@@ -702,7 +702,7 @@ drawn rule. Copies are planned per (cell, text), so none of this can be derived 
 
 **Decision**: every count and amount term moves to the negative binomial: per-entity counts and
 signed-delta magnitudes, created-objects counts, the verdict head's cost per colour, and the value
-head (which shares `FIELD_KINDS`). Each field has one learned log-dispersion scalar in the `head`
+head (which shares `FIELD_KINDS`). Each field has one learned log-dispersion scalar in the `predictor`
 group. The constant prediction fits mean and dispersion by moments, then Newton steps on the
 dispersion. Gate 1 reads the negative binomial deviance, each run with its own dispersion.
 

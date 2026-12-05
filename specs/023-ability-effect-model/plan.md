@@ -7,7 +7,7 @@
 
 Build a pretrained model of what each card ability does in play, shipping two artifacts: a per-ability
 embedding cache (one fixed-width vector `e` per unique ability line, computed offline) and a
-state-conditional effect head that predicts an ability's effect on a given game state. Training data
+state-conditional effect predictor that predicts an ability's effect on a given game state. Training data
 is a corpus of game-effect records collected from instrumented Forge matches, written as append-only
 JSONL shards under one fixed schema.
 
@@ -47,10 +47,10 @@ training sees a sampled fraction
 
 | Principle | Status |
 |---|---|
-| I. Fast Automated Tests | **Pass.** The record schema, event vocabulary, snapshot tiers, and effect-head input geometry are pure `domain` modules; split derivation, the sampling mixture, and gate arithmetic sit in `application` but are pure functions of their inputs. All are unit-testable with no JVM and no GPU. JVM-dependent tests carry the existing `integration` marker so the fast suite stays fast. |
+| I. Fast Automated Tests | **Pass.** The record schema, event vocabulary, snapshot tiers, and effect predictor's input geometry are pure `domain` modules; split derivation, the sampling mixture, and gate arithmetic sit in `application` but are pure functions of their inputs. All are unit-testable with no JVM and no GPU. JVM-dependent tests carry the existing `integration` marker so the fast suite stays fast. |
 | II. Simplicity First | **Pass.** No new abstraction is introduced speculatively. Three extractions are proposed and each has a reason that is not "it might be useful later": `append_only.py` has four call sites and meets the "three concrete use cases" bar outright; the `_truncate_to_target_size` promotion has only two, but the alternative is a private cross-context import that Principle IV forbids; and the ridge-probe harness has to move regardless, because `scripts/` is not an importable package. Staging exists to avoid building fork machinery before a canary says it is needed. |
 | III. Data Integrity | **Pass.** The record schema is fixed before collection, and the compatibility rules make later stages widen it rather than redefine it. There is no `schema_version` field — the root spec defines none — so the discipline is enforced by the schema contract and its tests, not by a version stamp; that is the honest scope of the claim. The split and the vocabulary/keyword-definition hashes are recorded in the checkpoint and re-checked at inference, so a run is reproducible against the exact games and vocabulary it trained on. The hashes cover those two files only — a reconversion that leaves the vocabulary unchanged passes, so corpus regeneration stays an operator-sequencing concern, stated as such in the spec's Assumptions. |
-| IV. DDD & Separation of Concerns | **Pass, with one documented repo-wide deviation.** `effects/domain` holds the record schema, snapshot, input geometry, and model definitions; `application` holds the collectors, trainer, and evaluator; `infrastructure` holds JSONL IO, the checkpoint store, the CLI, and the Java connectors. Dependencies point inward, and `effects` imports from `sealed` and `price_predictor` but never the reverse. The deviation: `domain/ability_encoder.py` and `domain/effect_model.py` import torch, against the principle's "domain MUST be free of framework imports". This follows established repo convention — `sealed/domain/deck_scorer.py`, `sealed/domain/encoder_model.py`, and `draft/domain/draft_agent_model.py` all do the same, because a model architecture *is* domain here and torch is its notation. Introducing a framework-free model abstraction for this one feature would diverge from three siblings. Raised rather than assumed; if the project wants it resolved, that is a constitution amendment, not a per-feature choice. |
+| IV. DDD & Separation of Concerns | **Pass, with one documented repo-wide deviation.** `effects/domain` holds the record schema, snapshot, input geometry, and model definitions; `application` holds the collectors, trainer, and evaluator; `infrastructure` holds JSONL IO, the checkpoint store, the CLI, and the Java connectors. Dependencies point inward, and `effects` imports from `sealed` and `price_predictor` but never the reverse. The deviation: `domain/ability_encoder.py` and `domain/effect_predictor.py` import torch, against the principle's "domain MUST be free of framework imports". This follows established repo convention — `sealed/domain/deck_scorer.py`, `sealed/domain/encoder_model.py`, and `draft/domain/draft_agent_model.py` all do the same, because a model architecture *is* domain here and torch is its notation. Introducing a framework-free model abstraction for this one feature would diverge from three siblings. Raised rather than assumed; if the project wants it resolved, that is a constitution amendment, not a per-feature choice. |
 | V. Forge Interoperability | **N/A for this feature.** The Java stub library and its remote API are untouched. This feature adds CLI worker mains to `forge-connector`, which is the module's second, already-established role. |
 | VI. Documentation | **Deferred to implementation, tracked.** New CLI subcommands and artifacts require updates to the README, the new `src/effects/CLAUDE.md`, and the **root `CLAUDE.md`** (which says "Three Python packages live under `src/`" and carries the per-corpus file-format contracts, both of which this feature changes), in the same change that adds them; this is a task in `tasks.md`, not an assumption. |
 | VII. Codebase-Aware Planning | **Pass with one required follow-up.** See below. |
@@ -129,7 +129,7 @@ This feature both moves data and runs model compute, so the checklist applies in
   text and persisted under `output/effects/abilities/`; consumers read the cache, never the encoder.
   Within a training batch each unique ability text is encoded once, not once per occurrence. Provenance
   sidecars are read once per card and held; record shards are read as a stream.
-- **GPU placement** — *Addressed.* Both transformers (ability encoder and effect-head trunk) and their
+- **GPU placement** — *Addressed.* Both transformers (ability encoder and effect predictor's trunk) and their
   inputs are co-located on the GPU for training, encoding, and evaluation.
 - **GPU batching** — *Addressed.* Batches mix several games and group each game's records so grouped
   records share a board, which is what makes one encode serve many records. No per-record host↔device
@@ -137,7 +137,7 @@ This feature both moves data and runs model compute, so the checklist applies in
   always re-encoded live; a step's texts are encoded in length-sorted groups, each padded to its own
   longest, which is what keeps live re-encoding inside the 8 GB budget. There is no momentum cache.
 - **Vectorize hot loops** — *Addressed.* The two per-item Python loops this feature adds are the
-  snapshot-to-tensor derivation in `domain/effect_head_input.py` and per-line JSON parsing in
+  snapshot-to-tensor derivation in `domain/effect_predictor_input.py` and per-line JSON parsing in
   `infrastructure/record_io.py`. The first builds one batch's entity tensors with numpy/torch array
   operations over the whole batch rather than per entity; the second is I/O-bound line parsing, where
   the lever is the streaming pass above, not vectorization. Neither does element-wise arithmetic in a
@@ -179,12 +179,12 @@ src/effects/                          # new package, mirrors src/draft/
 │   ├── records.py                    # record envelope, per-kind payloads, event list
 │   ├── event_schema.py               # canonical event vocabulary + per-type normalization
 │   ├── state_snapshot.py             # snapshot blocks, entities, inclusion tiers
-│   ├── effect_head_input.py          # snapshot -> [GLOBAL]/[ACT]/[PLAYER]/[CARD] token geometry
+│   ├── effect_predictor_input.py          # snapshot -> [GLOBAL]/[ACT]/[PLAYER]/[CARD] token geometry
 │   ├── ability_tokenizer.py          # wraps MtgTokenizer: [MASK]/[CLS], role spans
 │   │                                 #   by character offset, keyword expansion,
 │   │                                 #   compositional script selectors (stage four)
 │   ├── ability_encoder.py            # encoder + [CLS] pooling to e
-│   ├── effect_model.py               # trunk + per-entity / created-objects / verdict heads
+│   ├── effect_predictor.py               # trunk + per-entity / created-objects / verdict heads
 │   ├── ability_cache_layout.py       # (n_lines, e_dim) cache layout and row alignment
 │   ├── provenance.py                 # provenance key type and sidecar shape
 │   ├── damage_step_keywords.py       # gate-2 table: predicate, direction, affected fields
@@ -293,7 +293,7 @@ spec's numbering — sub-ranges invented here would. This is the map `tasks.md` 
 | Coverage collector (FR-044…052) — rounds, split exclusion, deck weighting, castability-ranks-not-drops, the satisfaction predicate, retirement, and the two residues | `effects/application/collect_coverage.py`, except **FR-047's castability consult**, which needs a live Forge: `CastabilityMain.java` behind `effects/infrastructure/castability_connector.py`, keeping the repo's one-connector-per-main convention |
 | Synthetic script variants (FR-053…059) — perturbation, output tree, script-surface-only, volume cap, and split inheritance | `effects/application/collect_altered_cards.py`, `effects/domain/altered_card_scripts.py` |
 | Keyword definitions (FR-060) | `KeywordDefinitionMain.java`, `effects/infrastructure/keyword_definition_connector.py`, `effects/application/extract_keyword_definitions.py` |
-| Model (FR-061…082) — encoder surfaces and vocabulary, tokenization (`domain/ability_tokenizer.py`, because the shared `MtgTokenizer` returns bare strings with no character offsets and seeds neither `[MASK]` nor `[CLS]`), number and role embeddings, keyword-expansion dropout, effect-head input geometry, per-kind input variation, the three output heads, losses, curriculum | `effects/domain/ability_encoder.py`, `effect_head_input.py`, `effect_model.py`; `effects/application/build_vocab.py`; save-time head filtering in `infrastructure/effect_model_store.py` |
+| Model (FR-061…082) — encoder surfaces and vocabulary, tokenization (`domain/ability_tokenizer.py`, because the shared `MtgTokenizer` returns bare strings with no character offsets and seeds neither `[MASK]` nor `[CLS]`), number and role embeddings, keyword-expansion dropout, effect predictor's input geometry, per-kind input variation, the three output heads, losses, curriculum | `effects/domain/ability_encoder.py`, `effect_predictor_input.py`, `effect_predictor.py`; `effects/application/build_vocab.py`; save-time head filtering in `infrastructure/effect_model_store.py` |
 | Training (FR-083…095) — batching, mixture, rarity weighting, records with no acting text, splits and their whole-game exclusion, split/hash provenance, checkpoints, variants | `effects/application/train_effect_model.py`. **FR-092** sits in this section but binds the *inference* commands: the hash check belongs to `encode_abilities.py` and `evaluate_effect_model.py` |
 | CLI surface (FR-096…097) | `effects/infrastructure/cli.py`; `contracts/cli.md` |
 | Embedding cache (FR-098…105) — cache layout, idempotence, variant resolution, and the downstream card representation incl. the `[ALTERNATE]` layout tag | `effects/application/encode_abilities.py`, `effects/domain/ability_cache_layout.py`, `effects/infrastructure/ability_cache_store.py` |
