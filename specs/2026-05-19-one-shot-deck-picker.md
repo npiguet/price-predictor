@@ -73,21 +73,21 @@ set; the pool file already excludes basic lands per the
 **Output shape**: `(N,)` — one logit per pool card. Logits are unbounded
 real numbers; their relative ordering is what matters.
 
-The picker scores every pool card. Pool cards are either spells
+The picker scores every pool card. Pool cards are either nonland cards
 (nonland) or nonbasic lands — both are rankable by the picker.
 **Basic lands are not in the pool input** (excluded by
 `generate-pools` upstream) and are not scored by the picker. They are
 added after picking is complete by `compute_basic_lands` based on the
-chosen spells' color requirements.
+chosen nonland cards' color requirements.
 
 ### 1.1 Pick decomposition: the nonland-card quota
 
-A finished sealed deck is 40 cards: 23 spells + some number of
+A finished sealed deck is 40 cards: 23 nonland cards + some number of
 nonbasic lands (typically 0–6 in practice, since a 6-booster sealed pool
 rarely contains more than 6 nonbasic lands total) + basic lands
 filling the remainder. The picker's top-K selection accumulates
-spells until the 23-nonland-card quota is met; nonbasic lands appearing
-above the 23rd spell in the sorted logit order are taken along the
+nonland cards until the 23-nonland-card quota is met; nonbasic lands appearing
+above the 23rd nonland card in the sorted logit order are taken along the
 way:
 
 ```
@@ -107,7 +107,7 @@ basic_lands = compute_basic_lands(card_texts_of(chosen))  # fills to 40
 The loop terminates when the nonland-card quota is met, not when a fixed
 top-K is reached. The total number of cards the picker selects is
 variable: 23 when no nonbasic land is picked, plus one extra pick
-per nonbasic land that scored above the 23rd spell.
+per nonbasic land that scored above the 23rd nonland card.
 
 `is_land_embedding` operates on the embedding's land-flag slot in
 the deterministic-feature block, already used by
@@ -115,7 +115,7 @@ the deterministic-feature block, already used by
 
 The same `compute_basic_lands` call works regardless of how many
 nonbasic lands were chosen: it computes `40 − len(chosen)` basic
-lands, distributed across colors by the spell mana-pip histogram
+lands, distributed across colors by the nonland-card mana-pip histogram
 (lands have no mana cost and are silently skipped by the pip
 counter, so passing the combined `chosen` list is correct).
 
@@ -187,7 +187,7 @@ full_deck = chosen + basic_lands                            # 40 cards
 
 No sampling, no Gumbel noise — the loop walks the deterministic
 sorted-logit order and applies the nonland-card quota / land-cap rule. The
-number of cards in `chosen` is variable (23 spells + 0..17 nonbasic
+number of cards in `chosen` is variable (23 nonland cards + 0..17 nonbasic
 lands); `compute_basic_lands` fills the rest to 40.
 
 ## 3. Training pipeline
@@ -253,7 +253,7 @@ encoder with the picker, but is out of scope for the initial spec.
 ### 3.2 Sampling
 
 Decks are sampled by **sequential categorical draws without
-replacement** over the full pool (spells + nonbasic lands), with
+replacement** over the full pool (nonland cards + nonbasic lands), with
 the § 1.1 nonland-card quota stopping rule:
 
 ```python
@@ -268,7 +268,7 @@ while len(chosen_nonlands) < 23 and remaining:
 ```
 
 Each sampled deck takes ~23–29 iterations (one per pick). The
-sampled "deck" passed to the scorer is `chosen` (the chosen spells
+sampled "deck" passed to the scorer is `chosen` (the chosen nonland cards
 + nonbasic lands) — basic lands are **not** scored. They are added
 deterministically by `compute_basic_lands` only when materializing
 the final 40-card deck for output (§ 2); the scorer is trained on

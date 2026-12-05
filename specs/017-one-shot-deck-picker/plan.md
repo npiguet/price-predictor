@@ -6,13 +6,13 @@
 ## Summary
 
 Add a deck picker — a policy transformer over a sealed pool
-that emits 23 spell picks (plus any nonbasic lands ranked above the 23rd
-spell) in a single forward pass, replacing the iterative simulated-annealing
+that emits 23 nonland-card picks (plus any nonbasic lands ranked above the 23rd
+nonland card) in a single forward pass, replacing the iterative simulated-annealing
 search used by `build-decks`. Training is REINFORCE from random init against
 a training scorer, with a per-pool empirical-mean baseline, an entropy bonus
 on a validation-reward-driven decay schedule, and an auxiliary pool-quality head
 trained against the per-pool mean reward. Inference is deterministic: argsort
-logits, walk the order taking spells until the 23-nonland-card quota fills,
+logits, walk the order taking nonland cards until the 23-nonland-card quota fills,
 encountering nonbasic lands along the way; the existing `compute_basic_lands`
 fills to 40 cards. Two new CLI subcommands (`train-picker`, `pick-decks`)
 ship in the existing `sealed` package; the resulting `generated-decks.txt`

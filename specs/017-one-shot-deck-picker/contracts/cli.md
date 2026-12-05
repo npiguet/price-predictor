@@ -118,10 +118,10 @@ Identical to `build-decks` output (CLAUDE.md "Generated-decks file format"):
 LABEL;SET_CODE;Card1|Card2|...|Card40
 ```
 
-One line per input pool. Exactly 40 cards: 23 spells (FR-006) + the nonbasic
+One line per input pool. Exactly 40 cards: 23 nonland cards (FR-006) + the nonbasic
 lands the picker selected before the nonland-card quota filled (FR-006) + basic
 lands from `compute_basic_lands` to fill to 40 (FR-007). Pools with fewer
-than 23 spells in the embeddable set are silently skipped (matches the
+than 23 nonland cards in the embeddable set are silently skipped (matches the
 `build-decks` behavior).
 
 ### Stdout

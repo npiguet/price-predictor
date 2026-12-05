@@ -149,8 +149,8 @@ python -m sealed pick-decks `
 training run's completion summary.)
 
 Produces `output/sealed/picker-decks.txt`. One 40-card deck per input pool:
-- 23 spells chosen by the picker via the deterministic walk (FR-006).
-- The nonbasic lands the picker ranked above some of those spells.
+- 23 nonland cards chosen by the picker via the deterministic walk (FR-006).
+- The nonbasic lands the picker ranked above some of those nonland cards.
 - Basic lands filled by `compute_basic_lands` to total 40.
 
 Each line: `picker-gen1;SET_CODE;Card1|...|Card40`. The `--label` value is

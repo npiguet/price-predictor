@@ -186,7 +186,7 @@ LABEL;SET_CODE;Card1|Card2|...|Card40
 ```
 
 Where `LABEL` is the `--label` argument verbatim (FR-027). One line per
-input pool (FR-026, SC-005). 40 cards per line: 23 spells + up to 17
+input pool (FR-026, SC-005). 40 cards per line: 23 nonland cards + up to 17
 nonbasic lands the picker selected + basic lands from `compute_basic_lands`
 (FR-006, FR-007).
 
@@ -208,7 +208,7 @@ this feature without modification (research § "Adjacent prior art"):
 | `ConvertedCardLocator` | `src/sealed/infrastructure/converted_card_locator.py:27` | Per-card `.npz` lookup; per-card `.txt` lookup for `compute_basic_lands`. |
 | `parse_pools` | `src/sealed/infrastructure/pool_file_reader.py:32` | Reads the input pools file. |
 | `compute_basic_lands` | `src/sealed/domain/manabase.py:20` | Fills basic lands to 40 cards (FR-007). |
-| `is_land_embedding` | `src/sealed/domain/card_embedding_layout.py:65` | Partitions chosen cards into spells / nonbasic lands during the deterministic walk (FR-008). |
+| `is_land_embedding` | `src/sealed/domain/card_embedding_layout.py:65` | Partitions chosen cards into nonland cards / nonbasic lands during the deterministic walk (FR-008). |
 | `FEATURE_COUNT`, `COLOR_FLAGS`, `MANA_VALUE`, `POWER`, `TOUGHNESS` | `src/sealed/domain/card_embedding_layout.py` | Distributional summary aggregations (FR-032; research §D7). |
 | `_parse_label` | `src/sealed/infrastructure/cli.py:35` | Validates `pick-decks --label` (FR-027). |
 | `_count_complete_lines_and_truncate_partial` | `src/sealed/application/build_decks.py:26` | Implements `pick-decks --resume` append-and-skip (FR-028). |

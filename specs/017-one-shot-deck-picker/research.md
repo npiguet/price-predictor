@@ -161,7 +161,7 @@ tensor. Per pick step:
 1. Mask out already-picked positions by setting their logits to `-inf`.
 2. Recompute probs (or rely on mask handling — see below).
 3. `torch.multinomial(probs, 1)` to draw the next pick across all rows.
-4. Update mask and bucket each row's pick into the per-row "chosen spells"
+4. Update mask and bucket each row's pick into the per-row "chosen nonland cards"
    / "chosen lands" tracker.
 5. Halt when every row's `len(chosen_nonlands) == 23` (or when no row has any
    remaining mass).
@@ -172,7 +172,7 @@ the nonland-card quota plus the upper-bound land count. Vectorized across all
 
 **Implementation detail**: the nonland-card quota stopping rule is per-row (some rows
 finish in 23 picks, some in 29). Use a per-row "active" flag derived from
-`spells_picked < 23`; inactive rows still execute the multinomial call but
+`nonlands_picked < 23`; inactive rows still execute the multinomial call but
 their pick is discarded (cheaper than dynamic-batching active rows in a
 Python loop). Loop exits when no row is active OR when the universal
 upper bound (23 + max nonbasic-lands-in-pool) is reached.
@@ -239,7 +239,7 @@ normalized array and are passed via `scorer.forward_prenormalized(...)` (same
 trick `DeckSearch._score_batch` uses to avoid per-call clones).
 
 **Scoring input is chosen-only.** The deck handed to the scorer is the chosen
-spells + nonbasic lands — basic lands are NOT scored (FR-012). This is
+nonland cards + nonbasic lands — basic lands are NOT scored (FR-012). This is
 bit-for-bit the input `DeckSearch` scores (`deck_nonlands + deck_lands`,
 `deck_search.py:516`), so there is no reward-comparability divergence
 with prior SA results. Basic lands are added by `compute_basic_lands` only
@@ -284,7 +284,7 @@ decks, compute four summaries over the decks and log them as a single
 structured line:
 
 - **Mean color count per deck**: per-deck, count of `COLOR_FLAGS` sets that
-  the chosen-spells' embeddings flag any pip in; mean across validation decks.
+  the chosen-nonland cards' embeddings flag any pip in; mean across validation decks.
 - **Mean creature count per deck**: a per-card "is creature" flag — *open
   point*: the current deterministic-feature block (FEATURE_COUNT = 32, see
   `card_embedding_layout.py`) does **not** carry an explicit "is creature"
@@ -300,7 +300,7 @@ structured line:
   the across-decks mean count per bin.
 - **Mean type-balance ratios**: creature share and noncreature share — two
   scalars, summing to 1. Future-extensible (could split noncreature into
-  spells/permanents) but the minimum viable is creature share.
+  nonland cards) but the minimum viable is creature share.
 
 **Log format**: one line per epoch in addition to the validation reward line,
 e.g.:
