@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from price_predictor.infrastructure.converted_card_parser import parse_converted_text
 from sealed.domain.card_embedding_layout import is_land_embedding
 from sealed.domain.deck_search import NONLAND_DECK_SIZE
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
@@ -42,10 +43,12 @@ class PreparedPool:
         names: list[str],
         embeddings: np.ndarray,
         is_land: np.ndarray,
+        is_creature: np.ndarray,
     ) -> None:
         self.set_code = set_code
         self.names = names
         self.is_land = is_land
+        self.is_creature = is_creature
         self._dense: np.ndarray | None = embeddings
         self._table: np.ndarray | None = None
         self._indices: np.ndarray | None = None
@@ -57,11 +60,13 @@ class PreparedPool:
         names: list[str],
         rows: SharedRows,
         is_land: np.ndarray,
+        is_creature: np.ndarray,
     ) -> "PreparedPool":
         obj = cls.__new__(cls)
         obj.set_code = set_code
         obj.names = names
         obj.is_land = is_land
+        obj.is_creature = is_creature
         obj._dense = None
         obj._table = rows.table
         obj._indices = rows.indices
@@ -94,6 +99,7 @@ class _EmbeddingTable:
         self.locator = locator
         self.rows: list[np.ndarray] = []
         self.is_land: list[bool] = []
+        self.is_creature: list[bool] = []
         self.name_to_idx: dict[str, int | None] = {}
 
     def intern(self, name: str) -> int | None:
@@ -107,6 +113,8 @@ class _EmbeddingTable:
         new_idx = len(self.rows)
         self.rows.append(np.asarray(emb, dtype=np.float32))
         self.is_land.append(bool(is_land_embedding(emb)))
+        card = parse_converted_text(self.locator.load_text(name))
+        self.is_creature.append(card.is_creature())
         self.name_to_idx[name] = new_idx
         return new_idx
 
@@ -127,13 +135,14 @@ class _EmbeddingTable:
         """Each kept pool as a ``PreparedPool`` over the stacked table."""
         table = np.stack(self.rows).astype(np.float32)
         land_table = np.array(self.is_land, dtype=bool)
+        creature_table = np.array(self.is_creature, dtype=bool)
         prepared: list[PreparedPool] = []
         for set_code, valid_names, idxs in pending:
             index_arr = np.asarray(idxs, dtype=np.int64)
             prepared.append(
                 PreparedPool.from_shared(
                     set_code, valid_names, SharedRows(table, index_arr),
-                    land_table[index_arr],
+                    land_table[index_arr], creature_table[index_arr],
                 )
             )
         return prepared

@@ -46,6 +46,9 @@ class Card:
     def is_land(self) -> bool:
         return any(t.lower() == "land" for t in self.types)
 
+    def is_creature(self) -> bool:
+        return any(t.lower() == "creature" for t in self.types)
+
     def has_devoid(self) -> bool:
         return "devoid" in (self.converted_ability_text or "").lower()
 

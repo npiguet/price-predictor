@@ -354,7 +354,8 @@ class TestEntropyMasking:
 
 def _fake_pool(i: int) -> PreparedPool:
     arr = np.zeros((23, 4), dtype=np.float32)
-    return PreparedPool(f"SET{i}", [f"c{i}"], arr, np.zeros(23, dtype=bool))
+    flags = np.zeros(23, dtype=bool)
+    return PreparedPool(f"SET{i}", [f"c{i}"], arr, flags, flags)
 
 
 class TestSplitAndShuffle:
@@ -492,6 +493,10 @@ def _make_cards(cards_dir, n_spells=25, n_lands=5):
             emb[-FEATURE_COUNT + IS_LAND] = 1.0
         name = f"card{i:02d}"
         np.savez(letter_dir / f"{name}.npz", embedding=emb)
+        card_type = "land" if i >= n_spells else "creature"
+        (letter_dir / f"{name}.txt").write_text(
+            f"name: {name}\ntypes: {card_type}\n", encoding="utf-8",
+        )
         names.append(name)
     return names
 
@@ -662,12 +667,51 @@ class TestDistribSummaries:
             self._emb(color_idx=1, mana_value=4, power=0, toughness=0),  # U noncreature
             self._emb(color_idx=0, mana_value=6, power=3, toughness=3),  # W creature
         ])
-        pools = [PreparedPool("SET", ["a", "b", "c"], cards, np.zeros(3, dtype=bool))]
+        is_creature = np.array([True, False, True])
+        pools = [PreparedPool(
+            "SET", ["a", "b", "c"], cards, np.zeros(3, dtype=bool), is_creature,
+        )]
         summary = _distrib_summaries(pools, [[0, 1, 2]])
         assert summary.colors_mean == pytest.approx(2.0)  # {W, U}
         assert summary.creatures_mean == pytest.approx(2.0)
         assert summary.type_creature_share == pytest.approx(2 / 3)
         assert summary.cmc_hist == pytest.approx([1.0, 0.0, 1.0, 0.0, 1.0])
+
+    def test_creature_is_the_type_not_printed_power_toughness(self, tmp_path):
+        """A Vehicle prints power/toughness but is no creature; a 0/0 creature is one."""
+        from sealed.application.picker_pools import _prepare_pools
+        from sealed.application.picker_validation import _distrib_summaries
+        from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
+        from sealed.infrastructure.pool_file_reader import SealedPool
+
+        letter_dir = tmp_path / "c"
+        letter_dir.mkdir()
+        cards = {
+            "card_vehicle": ("artifact vehicle", "4", "4"),
+            "card_zero_zero": ("creature", "0", "0"),
+        }
+        names = []
+        for i in range(NONLAND_DECK_SIZE):
+            name = f"card_filler{i:02d}"
+            cards[name] = ("sorcery", None, None)
+        for name, (types, power, toughness) in cards.items():
+            text = f"name: {name}\ntypes: {types}\n"
+            if power is not None:
+                text += f"power toughness: {power}/{toughness}\n"
+            (letter_dir / f"{name}.txt").write_text(text, encoding="utf-8")
+            np.savez(
+                letter_dir / f"{name}.npz",
+                embedding=np.zeros(WIDTH, dtype=np.float32),
+            )
+            names.append(name)
+        prepared = _prepare_pools(
+            [SealedPool("SET", names)], ConvertedCardLocator(tmp_path),
+        )
+        by_name = dict(zip(prepared[0].names, prepared[0].is_creature))
+        assert by_name["card_vehicle"] is np.False_
+        assert by_name["card_zero_zero"] is np.True_
+        summary = _distrib_summaries(prepared, [[0, 1]])
+        assert summary.creatures_mean == pytest.approx(1.0)
 
 
 class TestAuditorEndToEnd:

@@ -16,8 +16,6 @@ from sealed.domain.card_embedding_layout import (
     COLOR_FLAGS,
     FEATURE_COUNT,
     MANA_VALUE,
-    POWER,
-    TOUGHNESS,
 )
 from sealed.domain.deck_picker import DeckPicker, walk_pick_indices
 from sealed.domain.deck_scorer import DeckScorer
@@ -62,14 +60,13 @@ class _DistribTally:
         self.hist = np.zeros(5, dtype=np.float64)
         self.n_decks = 0
 
-    def add(self, embs: np.ndarray, n_cards: int) -> None:
-        """Count one non-empty chosen deck, its cards' embeddings ``embs``."""
+    def add(self, embs: np.ndarray, is_creature: np.ndarray) -> None:
+        """Count one non-empty chosen deck: its cards' embeddings ``embs`` and
+        their creature flags."""
+        n_cards = len(embs)
         self.n_decks += 1
         color_union = (embs[:, _COLOR_START:_COLOR_STOP] > 0.5).any(axis=0).sum()
         self.colors_per_deck.append(int(color_union))
-        is_creature = (embs[:, -FEATURE_COUNT + POWER] > 0) | (
-            embs[:, -FEATURE_COUNT + TOUGHNESS] > 0
-        )
         n_creatures = int(is_creature.sum())
         self.creatures_per_deck.append(n_creatures)
         self.shares.append(n_creatures / n_cards)
@@ -95,7 +92,7 @@ def _distrib_summaries(
     tally = _DistribTally()
     for i, idxs in enumerate(chosen):
         if idxs:
-            tally.add(pools[i].embeddings[idxs], len(idxs))
+            tally.add(pools[i].embeddings[idxs], pools[i].is_creature[idxs])
     return tally.summary()
 
 
