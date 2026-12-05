@@ -367,9 +367,9 @@ keywords, a per-entity head of 2,668 columns): when the lists move, set its pinn
 new lists', then commit both files.
 
 Check: the manifest gives, for every tagged rule in every class, share, written and shortfall per
-polarity and source, and names the rules whose polarity halves stay unequal and the one-sided conditions, unbudgeted rules and rules left out of
-a half. The freeze writes `selection-set-<digest>.json` or exits 1 naming the component that missed
-its target.
+polarity and source, and names the one-sided conditions, the rules whose polarity halves stay
+unequal, the unbudgeted rules and the rules left out of a half. The freeze writes
+`selection-set-<digest>.json` or exits 1 naming the component that missed its target.
 
 Before stage 7, rerun the trunk measurement on a gen-3 curated shard and confirm it fits 8 GB.
 Set first: `$gen3Shard`, one shard of `$corpus`.
