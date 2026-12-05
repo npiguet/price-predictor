@@ -32,7 +32,7 @@ def _table(missing: frozenset = frozenset()) -> pl.CardTable:
 
 
 def _corpus(tmp_path: Path) -> Path:
-    """Two drafts, two seats, two packs of two; booster k holds ``c{k}a``, ``c{k}b``."""
+    """Two drafts, two drafters, two packs of two; booster k holds ``c{k}a``, ``c{k}b``."""
     path = tmp_path / "drafts.jsonl"
     lines = []
     for d, agents in enumerate((("gen4", "gen1"), ("gen1", "gen4"))):
@@ -43,7 +43,7 @@ def _corpus(tmp_path: Path) -> Path:
     return path
 
 
-def test_a_state_filter_keeps_the_labelled_seats_and_the_clocks_the_geometry_has():
+def test_a_state_filter_keeps_the_labelled_drafters_and_the_clocks_the_geometry_has():
     geo = DraftGeometry(pod_size=2, packs=2, pack_size=2)
     states = pl.StateFilter(labels=["gen4"], clocks=[(1, 1), (2, 2), (3, 1), (1, 0)])
     assert states.keeps(Drafter("gen4", [], None))
@@ -53,7 +53,7 @@ def test_a_state_filter_keeps_the_labelled_seats_and_the_clocks_the_geometry_has
     assert pl.StateFilter().keeps(Drafter("anyone", [], None))
 
 
-def test_the_walk_replays_the_kept_seats_draft_by_draft(tmp_path):
+def test_the_walk_replays_the_kept_drafters_draft_by_draft(tmp_path):
     samples = list(pl.iter_corpus_states(_corpus(tmp_path), _table(),
                                          pl.StateFilter(labels=["gen4"], limit_drafts=1)))
     assert [(s.draft_id, s.seat, s.label) for s in samples] == [("d0", 0, "gen4")] * 4

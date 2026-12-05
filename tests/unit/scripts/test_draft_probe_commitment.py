@@ -39,7 +39,7 @@ def test_the_slope_pools_within_cell_deviations_and_skips_cells_without_one():
 
 
 def test_each_receiver_gets_donors_from_other_drafts_at_its_clock():
-    pool = [_sample(f"d{i // 2}") for i in range(8)]  # two seats per draft
+    pool = [_sample(f"d{i // 2}") for i in range(8)]  # two drafters per draft
     draw = d4.DonorDraw(receivers=3, donors=2, rng=random.Random(1))
     work = draw.transplants(16, pool, lambda donor: np.zeros(5))
     assert len(work) == 3 * 2

@@ -3,7 +3,7 @@
 Everything in ``scripts/draft_probes/`` is inference-only: it replays recorded
 picks from a ``drafts.jsonl`` corpus through a frozen draft-agent checkpoint and
 reads the policy logits, optionally after **intervening** on the state (erasing a
-token block, rewriting the CONTEXT numbers, transplanting another seat's POOL).
+token block, rewriting the CONTEXT numbers, transplanting another drafter's POOL).
 
 Three pieces, plus the inputs every probe shares (corpus, checkpoints, graders)
 and the small colour and logit helpers several of them use:
@@ -62,7 +62,7 @@ AGENT_HELP = {
     "gen3": "The gen-3 draft agent.",
     "gen4": "The gen-4 draft agent (t2-all, decay 0.3), whose yardstick drafts are --corpus.",
     "gen4b": "The sibling gen-4 run (t2-all, no decay): the noise floor.",
-    "t3all": "The gen-4 candidate trained against t3 opponents at every seat.",
+    "t3all": "The gen-4 candidate trained against t3 opponents at every drafter.",
     "t3learner": "The gen-4 candidate with a t3 learner in a t2 field.",
 }
 
@@ -149,8 +149,8 @@ class CardTable:
 
 
 @dataclass(frozen=True, slots=True)
-class SeatRef:
-    """Which seat of which draft a state belongs to, and who sat there."""
+class DrafterRef:
+    """Which drafter of which draft a state belongs to, and which agent it is."""
 
     draft_id: str
     seat: int
@@ -204,7 +204,7 @@ def payload_of(sample: PickSample):
 class StateFilter:
     """Which recorded picks :func:`iter_corpus_states` replays.
 
-    ``labels`` keeps the seats whose agent label is among them (every seat when
+    ``labels`` keeps the drafters whose agent label is among them (every drafter when
     None); ``limit_drafts`` reads only the corpus's first drafts (all when None);
     ``clocks`` keeps only those ``(pack, pick)`` pairs that exist in a draft's
     geometry (every pick when None).
@@ -214,8 +214,8 @@ class StateFilter:
     limit_drafts: int | None = None
     clocks: Sequence[tuple[int, int]] | None = None
 
-    def keeps(self, seat: Drafter) -> bool:
-        return self.labels is None or seat.agent in self.labels
+    def keeps(self, drafter: Drafter) -> bool:
+        return self.labels is None or drafter.agent in self.labels
 
     def clocks_of(self, geo: DraftGeometry) -> list[tuple[int, int]]:
         """The ``(pack, pick)`` pairs walked in a draft of this geometry."""
@@ -231,7 +231,7 @@ def iter_corpus_records(path: Path, limit: int | None = None) -> Iterator[DraftR
         yield from islice(read_records(path), limit)
 
 
-def _sample_from_state(seat: SeatRef, table: CardTable, state: DraftState) -> PickSample | None:
+def _sample_from_state(ref: DrafterRef, table: CardTable, state: DraftState) -> PickSample | None:
     """Turn a :func:`build_state` ``DraftState`` into a tensorizable sample.
 
     Cards without an embedding are dropped; a state left with no PACK card is
@@ -243,8 +243,8 @@ def _sample_from_state(seat: SeatRef, table: CardTable, state: DraftState) -> Pi
         return None
     taken_name = state.pack_actions[state.target_index]
     return PickSample(
-        draft_id=seat.draft_id, seat=seat.seat, label=seat.label,
-        set_code=seat.set_code, state=_raw_state(state, tokens, taken_name),
+        draft_id=ref.draft_id, seat=ref.seat, label=ref.label,
+        set_code=ref.set_code, state=_raw_state(state, tokens, taken_name),
         pack_names=pack_names, taken_name=taken_name,
     )
 
@@ -267,12 +267,12 @@ def _raw_state(state: DraftState, tokens: list[tuple], taken_name: str) -> RawPi
 def iter_corpus_states(
     path: Path, table: CardTable, states: StateFilter = StateFilter(),
 ) -> Iterator[PickSample]:
-    """Yield every recorded pick ``states`` keeps, draft by draft, seat by seat.
+    """Yield every recorded pick ``states`` keeps, draft by draft, drafter by drafter.
 
     ``StateFilter.clocks`` restricts the walk to a list of ``(pack, pick)``
     pairs. Building a state is the dominant cost of a probe that only wants a
     few of them, so a probe reading one pick per booster passes that pick
-    rather than filtering 45 states per seat afterwards.
+    rather than filtering 45 states per drafter afterwards.
 
     States come from :func:`draft.domain.draft_state.build_state`, the full-record
     oracle the live :class:`OnlineDraftStateTracker` is pinned to. That matters:
@@ -291,9 +291,9 @@ def _record_states(record: DraftRecord, table: CardTable,
     geo = DraftGeometry.from_record(record)
     clocks = states.clocks_of(geo)
     set_code = record.boosters[0].set_code if record.boosters else ""
-    kept = [(i, seat) for i, seat in enumerate(record.drafters) if states.keeps(seat)]
-    for seat_idx, seat in kept:
-        ref = SeatRef(record.draft_id, seat_idx, seat.agent, set_code)
+    kept = [(i, drafter) for i, drafter in enumerate(record.drafters) if states.keeps(drafter)]
+    for seat_idx, drafter in kept:
+        ref = DrafterRef(record.draft_id, seat_idx, drafter.agent, set_code)
         built = (_sample_from_state(ref, table, build_state(record, geo, seat_idx, p, i))
                  for p, i in clocks)
         yield from (sample for sample in built if sample is not None)
@@ -304,13 +304,13 @@ Intervention = Callable[[PickSample], RawPickState]
 
 
 def transplant_pool(donor_of: Callable[[PickSample], RawPickState]) -> Intervention:
-    """Swap in another seat's POOL block, keeping the pack and the clock fixed.
+    """Swap in another drafter's POOL block, keeping the pack and the clock fixed.
 
     The causal form of every "does its pool change its pick" question. A donor
     drawn from the *same* ``(pack, pick)`` keeps the state on-manifold: pool size
     is a deterministic function of the clock, so a same-clock donor arrives with
     the right number of cards and the right recency spread, and only *which*
-    cards the seat owns has changed.
+    cards the drafter owns has changed.
     """
 
     def apply(sample: PickSample) -> RawPickState:
@@ -564,10 +564,10 @@ def replay_fidelity(samples: Sequence[PickSample], logits: Sequence[np.ndarray])
 
 
 def p1p1_samples(corpus: Path, table: CardTable, limit_drafts: int | None) -> list[PickSample]:
-    """One sample per distinct opening booster, from every seat of every draft.
+    """One sample per distinct opening booster, from every drafter of every draft.
 
     Boosters are deduped on their (sorted) card multiset: the P1P1 state holds
-    nothing but the pack, so two seats opening the same 15 cards are the same
+    nothing but the pack, so two drafters opening the same 15 cards are the same
     state and would double-count in the per-card average.
     """
     seen: set[tuple[str, ...]] = set()

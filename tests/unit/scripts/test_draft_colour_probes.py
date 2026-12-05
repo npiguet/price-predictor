@@ -1,5 +1,5 @@
 """The draft probes that price the colours (d10, d11): the pod-relative reward,
-the seats and games they keep, the build-method effects, and the sentence
+the drafters and games they keep, the build-method effects, and the sentence
 comparing two colour orders."""
 
 from __future__ import annotations
@@ -47,17 +47,18 @@ def test_any_other_difference_prints_both_orders_of_the_rest():
         " W > R > B > U > G in the games, G > W > B > R > U in the reward.")
 
 
-def _seat(agent: str, score: float) -> d10.ScoredSeat:
-    return d10.ScoredSeat(agent, score, [1.0, 0, 0, 0, 0], 0.5, 0.0)
+def _drafter(agent: str, score: float) -> d10.ScoredDrafter:
+    return d10.ScoredDrafter(agent, score, [1.0, 0, 0, 0, 0], 0.5, 0.0)
 
 
-def test_each_seat_is_centred_on_the_mean_of_the_other_seats_of_its_pod():
-    pods = {"a": [_seat("x", 1.0), _seat("y", 2.0), _seat("z", 6.0)], "b": [_seat("x", 9.0)]}
+def test_each_drafter_is_centred_on_the_mean_of_the_other_drafters_of_its_pod():
+    pods = {"a": [_drafter("x", 1.0), _drafter("y", 2.0), _drafter("z", 6.0)],
+            "b": [_drafter("x", 9.0)]}
     by_pod = d10.pod_relative(pods)
     assert [[reward for _, reward in pod] for pod in by_pod] == [[-3.0, -1.5, 4.5]]
 
 
-def test_a_seat_needs_a_scored_deck_with_enough_graded_cards():
+def test_a_drafter_needs_a_scored_deck_with_enough_graded_cards():
     graders = d10.DeckGraders(COLOURS.__getitem__, {"white": 0.6, "azorius": 0.4}, {"white": 1.0})
     deck = ["white"] * 10 + ["azorius"] * 2 + ["relic"]
     row = graders.score(Drafter("gen4", deck, 1.5))
@@ -68,18 +69,18 @@ def test_a_seat_needs_a_scored_deck_with_enough_graded_cards():
     assert graders.score(Drafter("gen4", ["azorius"] * 12, 1.0)) is None  # no swap values
 
 
-def test_the_draft_limit_counts_drafts_that_kept_a_seat(monkeypatch):
+def test_the_draft_limit_counts_drafts_that_kept_a_drafter(monkeypatch):
     records = [SimpleNamespace(draft_id=f"d{i}", drafters=[Drafter("gen4", ["x"], float(i % 2))])
                for i in range(6)]
     monkeypatch.setattr(d10, "iter_corpus_records", lambda corpus: iter(records))
-    graders = SimpleNamespace(score=lambda seat: _seat(seat.agent, 1.0) if seat.deck_score
-                              else None)
+    graders = SimpleNamespace(
+        score=lambda drafter: _drafter(drafter.agent, 1.0) if drafter.deck_score else None)
     assert list(d10.read_pods(None, graders, 2)) == ["d1", "d3"]
     assert list(d10.read_pods(None, graders, 0)) == ["d1", "d3", "d5"]
 
 
-def test_agents_are_fitted_most_seated_first_ties_by_name_from_a_minimum(monkeypatch):
-    monkeypatch.setattr(d10, "MIN_AGENT_SEATS", 2)
+def test_agents_are_fitted_with_most_drafters_first_ties_by_name_from_a_minimum(monkeypatch):
+    monkeypatch.setattr(d10, "MIN_AGENT_DRAFTERS", 2)
     design = SimpleNamespace(agents=["gen4", "gen1", "gen1", "gen4", "gen3", "", "", "gen3",
                                      "gen3"])
     masks = d10.agent_masks(design)

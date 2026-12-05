@@ -1,7 +1,7 @@
 """When does a drafter leave the lane it has already committed to, and what does it take?
 
 ``analyze_pick_quality.py`` measures the *quality* of the off-lane picks an agent
-made, anchored on the seat's **eventual** top-2 colours. This script anchors on
+made, anchored on the drafter's **eventual** top-2 colours. This script anchors on
 the **running** lane instead -- the top-2 of the cards picked so far -- because
 only that explains a choice at the moment it was made. The eventual lane counts a
 successful colour switch as on-lane in hindsight, which answers a different
@@ -18,12 +18,12 @@ Reports, in the order the gen-4 write-up uses them:
 4. ``conversion``  -- how often each kind of pick reaches the built deck, with
                       the mana-base control.
 5. ``forced-deck`` -- pod-relative ``deck_score`` by how many forced picks the
-                      seat ended up playing.
+                      drafter ended up playing.
 
 Definitions shared by every report
 ----------------------------------
-*Running lane* -- the top-2 colours of the seat's picks so far. A pick is scored
-only once the seat holds ``--min-pool`` coloured cards with ``--min-second`` in
+*Running lane* -- the top-2 colours of the drafter's picks so far. A pick is scored
+only once the drafter holds ``--min-pool`` coloured cards with ``--min-second`` in
 its second colour, and is skipped while its 2nd and 3rd colours are level, since
 the lane is then ambiguous. About a fifth of picks never qualify.
 
@@ -84,18 +84,18 @@ GAP_PICK_CAP = 10   # the last third of a pack is leftovers; the gap means littl
 
 @dataclass(frozen=True)
 class LaneRule:
-    """When a seat's running lane counts: once it holds ``min_pool`` coloured
+    """When a drafter's running lane counts: once it holds ``min_pool`` coloured
     cards with ``min_second`` in its second colour."""
 
     min_pool: int
     min_second: int
 
     def running_lane(self, counts: Counter) -> set[str] | None:
-        """Top-2 colours of what the seat has picked so far, or None if not committed.
+        """Top-2 colours of what the drafter has picked so far, or None if not committed.
 
         Returns None while the pool is too small, while the second colour is too
         thin, and while the 2nd and 3rd colours are tied -- the lane is not a fact
-        about the seat yet, so scoring a departure from it would be noise.
+        about the drafter yet, so scoring a departure from it would be noise.
         """
         if sum(counts.values()) < self.min_pool:
             return None
@@ -108,8 +108,8 @@ class LaneRule:
 
 
 @dataclass(frozen=True)
-class SeatView:
-    """One seat of one draft, with its pod-relative reward (None without a baseline)."""
+class DrafterView:
+    """One drafter of one draft, with its pod-relative reward (None without a baseline)."""
 
     record: DraftRecord
     geometry: DraftGeometry
@@ -118,8 +118,8 @@ class SeatView:
 
 
 @dataclass
-class SeatState:
-    """What a seat's walk through its picks has accumulated so far."""
+class DrafterState:
+    """What a drafter's walk through its picks has accumulated so far."""
 
     agent: str
     width: int
@@ -166,7 +166,7 @@ def scope_kind(on: list[str], off: list[str]) -> str:
 
 @dataclass
 class LeaveTally:
-    """Report 2: whether a seat left its lane, by the gap between the best
+    """Report 2: whether a drafter left its lane, by the gap between the best
     off-lane and the best on-lane card, and where a break reached the deck."""
 
     scores: dict[str, float]
@@ -240,17 +240,17 @@ class Walk:
         for path in paths:
             for record, geo in read_records(path):
                 rewards = leave_one_out_rewards(record)
-                # A seat whose pod has no other scored seat has no baseline.
+                # A drafter whose pod has no other scored drafter has no baseline.
                 scored = sum(s.deck_score is not None for s in record.drafters)
                 for i in range(len(record.drafters)):
-                    self._seat(SeatView(record, geo, i, rewards[i] if scored > 1 else None))
+                    self._drafter(DrafterView(record, geo, i, rewards[i] if scored > 1 else None))
 
-    def _seat(self, view: SeatView) -> None:
-        seat = view.record.drafters[view.index]
-        a = seat.agent
-        deck = Counter(seat.deck)
+    def _drafter(self, view: DrafterView) -> None:
+        drafter = view.record.drafters[view.index]
+        a = drafter.agent
+        deck = Counter(drafter.deck)
         self.drafters[a] += 1
-        state = SeatState(a, mana_base_width(seat.deck), Counter())
+        state = DrafterState(a, mana_base_width(drafter.deck), Counter())
         self.conversion.width[a].append(state.width)
 
         for decision in seat_decisions(view.record, view.geometry, view.index):
@@ -262,7 +262,7 @@ class Walk:
         if view.reward is not None:
             self.by_forced[a][min(state.played_forced, 2)].append(view.reward)
 
-    def _decision(self, state: SeatState, decision: Decision, in_deck: bool) -> None:
+    def _decision(self, state: DrafterState, decision: Decision, in_deck: bool) -> None:
         lane_colours = self.rule.running_lane(state.counts)
         if lane_colours is not None:
             lane = Lane(frozenset(lane_colours), self.colours)
@@ -271,7 +271,7 @@ class Walk:
         for colour in self.colours(decision.taken):
             state.counts[colour] += 1
 
-    def _forced(self, state: SeatState, decision: Decision, lane: Lane, in_deck: bool) -> None:
+    def _forced(self, state: DrafterState, decision: Decision, lane: Lane, in_deck: bool) -> None:
         if not lane.off(decision.taken) or has_on_lane(decision.legal[1:], lane, self.scores):
             return
         state.played_forced += in_deck
@@ -366,7 +366,7 @@ def report_conversion(w, agents: tuple[str, ...]) -> None:
 
 
 def report_forced_deck(w, agents: tuple[str, ...]) -> None:
-    print("\n5. pod-relative deck_score by how many forced picks the seat played\n")
+    print("\n5. pod-relative deck_score by how many forced picks the drafter played\n")
     print(f"{'agent':<14}"
           + "".join(f"{k:>16}" for k in ("played none", "played one", "two or more")))
     for a in agents:
@@ -389,9 +389,9 @@ def main() -> None:
         "so a LABEL= prefix is accepted and unused."))
     add_winnability_labels_arguments(ap)
     ap.add_argument("--min-pool", type=int, default=5,
-                    help="coloured cards the seat must hold before it has a lane")
+                    help="coloured cards the drafter must hold before it has a lane")
     ap.add_argument("--min-second", type=int, default=2,
-                    help="cards required in the seat's second colour")
+                    help="cards required in the drafter's second colour")
     ap.add_argument("--report", choices=sorted(REPORTS), action="append")
     add_agents_argument(ap, default_text="every label seen")
     args = ap.parse_args()
@@ -408,7 +408,7 @@ def main() -> None:
 
 def reported_agents(walk, wanted: tuple[str, ...] | None) -> tuple[str, ...]:
     """The ``--agents`` labels the corpus seated, in their order, else every label
-    it seated, in name order. A label it never seated has no row."""
+    it drafted, in name order. A label it never seated has no row."""
     if wanted:
         return tuple(a for a in wanted if a in walk.drafters)
     return tuple(sorted(walk.drafters))

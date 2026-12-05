@@ -122,7 +122,7 @@ def fig_channels(probes: Path, save: Callable) -> None:
     ax.legend(frameon=False, fontsize=9, loc="upper center", ncol=2,
               bbox_to_anchor=(0.5, -0.14))
     ax.set_title("Erasing what the others took moves fewer picks than erasing "
-                 "noise\nof the same size; only the seat's own pool clears its "
+                 "noise\nof the same size; only the drafter's own pool clears its "
                  "placebo")
     save(fig, "channels")
 
@@ -318,7 +318,7 @@ def fig_context(probes: Path, save: Callable) -> None:
     lab = [f"{r.pick_lo}–{r.pick_hi}" for r in m["gen4"]]
     fig, ax = plt.subplots(figsize=(6.8, 4.0))
     ax.plot(xs, [r.colour_auc for r in m["gen4"]], "-o", color=GREEN, lw=2.4,
-            ms=6, label="the two colours the seat finishes in (AUC)")
+            ms=6, label="the two colours the drafter finishes in (AUC)")
     ax.axhline(0.5, color=GRAY, lw=0.8, ls=":")
     ax.set_ylim(*CONTEXT_AUC_YLIM)
     ax.set_ylabel("AUC", color=GREEN)
@@ -326,7 +326,7 @@ def fig_context(probes: Path, save: Callable) -> None:
     ax2 = ax.twinx()
     for gen, col in (("gen4", BLUE), ("gen1", ORANGE)):
         ax2.plot(xs, [r.reward_r2 for r in m[gen]], "-s", color=col, lw=2.0,
-                 ms=5, label=f"{GEN_LABEL[gen]}: the seat's final score (R²)")
+                 ms=5, label=f"{GEN_LABEL[gen]}: the drafter's final score (R²)")
     ax2.set_ylabel("R²")
     ax2.set_ylim(0, CONTEXT_R2_YMAX)
     ax2.grid(False)

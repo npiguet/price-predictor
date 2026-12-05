@@ -4,17 +4,17 @@
 preference gen-1 does not have, so the preference arrives with the reinforcement
 learning. It does not say where in the reinforcement learning. The only signal
 online GRPO carries is the scorer's deck score, made pod-relative by subtracting
-the mean of the other seats, so if that reward pays differently for different
+the mean of the other drafters, so if that reward pays differently for different
 colours the policy would grow the lean without anything else teaching it.
 
-The corpus answers this without running a model. Every seat of every recorded
+The corpus answers this without running a model. Every drafter of every recorded
 draft carries both its finished deck and the scorer's score for it, which is the
 reward term itself. Regressing the leave-one-out-centred score on the deck's
 five colour shares prices each colour in the units the policy was trained in.
 
 Two confounds have to be cleared before the coefficients mean anything.
 
-Colour share is chosen, not assigned: a seat that ends up in red may be a seat
+Colour share is chosen, not assigned: a drafter that ends up in red may be a drafter
 that was cut off and drafted a weak pool. The deck's own card quality is
 therefore entered as a control, using two yardsticks that were built without
 reference to each other — the winnability label the encoder trains on
@@ -77,11 +77,11 @@ COLOURS = WUBRG
 OUTPUT = "d10_rewardcolour.json"
 # The fit whose colour coefficients are the reward's colour prices.
 REWARD_FIT = "colour only"
-# A seat enters only when its deck holds this many coloured cards, and this many
+# A drafter enters only when its deck holds this many coloured cards, and this many
 # cards graded by each of the two quality yardsticks.
 MIN_GRADED_CARDS = 10
-# The per-agent regression runs only for an agent with this many scored seats.
-MIN_AGENT_SEATS = 200
+# The per-agent regression runs only for an agent with this many scored drafters.
+MIN_AGENT_DRAFTERS = 200
 # The card-quality controls entered beside the colour shares, by fit label.
 CONTROLS = (
     (REWARD_FIT, ()),
@@ -103,14 +103,14 @@ def main() -> int | None:
                          "(its P1P1 rows are skipped when the file is absent).")
     add_out_dir_argument(ap)
     ap.add_argument("--limit-drafts", type=int, default=0,
-                    help="stop once this many drafts have a scored seat (0: read them all)")
+                    help="stop once this many drafts have a scored drafter (0: read them all)")
     args = ap.parse_args()
     return run_probe(args, lambda: run(args), __file__)
 
 
 @dataclass(frozen=True)
-class ScoredSeat:
-    """One seat's deck score, its colour shares and its mean card quality."""
+class ScoredDrafter:
+    """One drafter's deck score, its colour shares and its mean card quality."""
 
     agent: str
     score: float
@@ -132,24 +132,24 @@ class DeckGraders:
         return cls(ColourResolver(cards_path), card_column(card_values, "shrunk_play_score"),
                    card_column(card_values, "v_swap"))
 
-    def score(self, seat: Drafter) -> ScoredSeat | None:
-        """The seat's row; None for a failed build (no deck, no reward) or a deck
+    def score(self, drafter: Drafter) -> ScoredDrafter | None:
+        """The drafter's row; None for a failed build (no deck, no reward) or a deck
         with too few coloured or graded cards."""
-        if seat.deck_score is None or not seat.deck:
+        if drafter.deck_score is None or not drafter.deck:
             return None
-        frac, n = deck_colour_shares(seat.deck, self.colours)
-        qs = [self.quality[name] for name in seat.deck if name in self.quality]
-        vs = [self.swap[name] for name in seat.deck if name in self.swap]
+        frac, n = deck_colour_shares(drafter.deck, self.colours)
+        qs = [self.quality[name] for name in drafter.deck if name in self.quality]
+        vs = [self.swap[name] for name in drafter.deck if name in self.swap]
         if min(n, len(qs), len(vs)) < MIN_GRADED_CARDS:
             return None
-        return ScoredSeat(seat.agent, float(seat.deck_score), frac.tolist(),
+        return ScoredDrafter(drafter.agent, float(drafter.deck_score), frac.tolist(),
                           sum(qs) / len(qs), sum(vs) / len(vs))
 
 
-def read_pods(corpus: Path, graders: DeckGraders, limit: int) -> dict[str, list[ScoredSeat]]:
-    """The scored seats of each draft, ``draft_id -> seats``, stopping once
+def read_pods(corpus: Path, graders: DeckGraders, limit: int) -> dict[str, list[ScoredDrafter]]:
+    """The scored drafters of each draft, ``draft_id -> drafters``, stopping once
     ``limit`` drafts have one (0: every draft)."""
-    pods: dict[str, list[ScoredSeat]] = defaultdict(list)
+    pods: dict[str, list[ScoredDrafter]] = defaultdict(list)
     for rec in iter_corpus_records(corpus):
         if limit and len(pods) >= limit:
             break
@@ -161,7 +161,7 @@ def read_pods(corpus: Path, graders: DeckGraders, limit: int) -> dict[str, list[
 
 @dataclass(frozen=True)
 class Design:
-    """The regression inputs: each seat's pod-relative reward ``y``, colour
+    """The regression inputs: each drafter's pod-relative reward ``y``, colour
     shares ``C`` and standardised card qualities ``q`` and ``v``."""
 
     agents: list[str]
@@ -172,33 +172,34 @@ class Design:
     pods: int
 
     @classmethod
-    def of(cls, pods: dict[str, list[ScoredSeat]]) -> Design:
+    def of(cls, pods: dict[str, list[ScoredDrafter]]) -> Design:
         by_pod = pod_relative(pods)
-        seats = [seat for pod in by_pod for seat, _ in pod]
-        return cls(agents=_column(seats, "agent"),
+        drafters = [drafter for pod in by_pod for drafter, _ in pod]
+        return cls(agents=_column(drafters, "agent"),
                    y=np.array([reward for pod in by_pod for _, reward in pod]),
-                   C=np.stack([np.array(frac) for frac in _column(seats, "frac")]),
-                   q=_standardised(_column(seats, "q")),
-                   v=_standardised(_column(seats, "v")), pods=len(by_pod))
+                   C=np.stack([np.array(frac) for frac in _column(drafters, "frac")]),
+                   q=_standardised(_column(drafters, "q")),
+                   v=_standardised(_column(drafters, "v")), pods=len(by_pod))
 
     def controls(self, names: Sequence[str]) -> np.ndarray:
         """The colour shares with the named quality columns beside them."""
         return np.column_stack([self.C, *(getattr(self, n) for n in names)]) if names else self.C
 
 
-def pod_relative(pods: dict[str, list[ScoredSeat]]) -> list[list[tuple[ScoredSeat, float]]]:
-    """Per pod with at least two scored seats, each seat beside its reward
-    centred on the mean of the *other* seats, as the reward is.
+def pod_relative(pods: dict[str, list[ScoredDrafter]]) -> list[list[tuple[ScoredDrafter, float]]]:
+    """Per pod with at least two scored drafters, each drafter beside its reward
+    centred on the mean of the *other* drafters, as the reward is.
 
     Unlike ``draft_training_common.leave_one_out_rewards``, the baseline is
-    over the seats this probe keeps: a deck with too few graded cards leaves
+    over the drafters this probe keeps: a deck with too few graded cards leaves
     its pod's baseline as well as the regression.
     """
-    return [list(zip(seats, _leave_one_out(seats))) for seats in pods.values() if len(seats) >= 2]
+    return [list(zip(drafters, _leave_one_out(drafters)))
+            for drafters in pods.values() if len(drafters) >= 2]
 
 
-def _column(seats: list[ScoredSeat], field: str) -> list:
-    return [getattr(seat, field) for seat in seats]
+def _column(drafters: list[ScoredDrafter], field: str) -> list:
+    return [getattr(drafter, field) for drafter in drafters]
 
 
 def _standardised(values: list[float]) -> np.ndarray:
@@ -206,10 +207,10 @@ def _standardised(values: list[float]) -> np.ndarray:
     return (x - x.mean()) / x.std()
 
 
-def _leave_one_out(seats: list[ScoredSeat]) -> list[float]:
-    total = sum(s.score for s in seats)
-    k = len(seats)
-    return [s.score - (total - s.score) / (k - 1) for s in seats]
+def _leave_one_out(drafters: list[ScoredDrafter]) -> list[float]:
+    total = sum(s.score for s in drafters)
+    k = len(drafters)
+    return [s.score - (total - s.score) / (k - 1) for s in drafters]
 
 
 def control_fits(design: Design) -> dict[str, dict]:
@@ -223,12 +224,12 @@ def control_fits(design: Design) -> dict[str, dict]:
 
 
 def agent_masks(design: Design) -> dict[str, np.ndarray]:
-    """Each drafting agent's seats, the most-seated first, for every agent with
-    enough of them."""
+    """Each drafting agent's drafters, the agent with the most drafters first, for
+    every agent with enough of them."""
     counts = {a: design.agents.count(a) for a in set(design.agents) if a}
     masks = {a: np.array([b == a for b in design.agents])
              for a in sorted(counts, key=lambda a: (-counts[a], a))}
-    return {a: sel for a, sel in masks.items() if sel.sum() >= MIN_AGENT_SEATS}
+    return {a: sel for a, sel in masks.items() if sel.sum() >= MIN_AGENT_DRAFTERS}
 
 
 def per_agent_fits(design: Design, masks: dict[str, np.ndarray]) -> dict[str, dict]:
@@ -304,7 +305,7 @@ def run(args: argparse.Namespace) -> None:
     print(f"card controls: winnability label {len(graders.quality)}, "
           f"swap value {len(graders.swap)}")
     design = Design.of(read_pods(args.corpus, graders, args.limit_drafts))
-    print(f"{len(design.y)} scored seats in {design.pods} pods, mean pod size "
+    print(f"{len(design.y)} scored drafters in {design.pods} pods, mean pod size "
           f"{len(design.y) / max(1, design.pods):.1f}")
     print(f"reward sd {design.y.std():.3f}; mean colour share "
           + " ".join(f"{c}{design.C[:, i].mean():.3f}" for i, c in enumerate(COLOURS)))
@@ -323,7 +324,7 @@ def run(args: argparse.Namespace) -> None:
         print_colour_order(ordering, beta, means)
 
     write_json(args.out_dir / OUTPUT,
-               {"n_seats": len(design.y), "reward_sd": float(design.y.std()),
+               {"n_drafters": len(design.y), "reward_sd": float(design.y.std()),
                 "fits": fits, "per_agent": per_agent,
                 "colour_order": ordering, "p1p1_colour_mean": means})
     print(f"\nwrote {args.out_dir / OUTPUT}")

@@ -3,7 +3,7 @@
 ``--view by-pick`` (default) -- three panels over picks 1-45:
 
   1  level -- score of the deck the builder makes from the first t picks
-  2  step  -- level(t) - level(t-1), the same seat against itself
+  2  step  -- level(t) - level(t-1), the same drafter against itself
   3  gap   -- gen-4's lead over each reference at the same prefix length
 
 ``--view by-level`` -- the step plotted against the level it started from, over
@@ -19,7 +19,7 @@ arbitrarily.
 Corpus pairing is enforced. ``forge-full`` and ``gen1`` appear only in the
 v-forge corpora, ``gen3`` only in v-gen3, and gen-4 in both; measuring the same
 agent in a different corpus shifts these numbers. Every gap in panel 3 is taken
-against the gen-4 seats of its own family. In panels 1 and 2 the gen-4 line is
+against the gen-4 drafters of its own family. In panels 1 and 2 the gen-4 line is
 the v-forge one, so gen-3's level sits beside it without being comparable to it.
 
 Colours are the first four categorical slots of the reference palette, validated
@@ -430,7 +430,7 @@ def view_by_pick(view: ViewData) -> ChartSpec:
 
 
 def _tagged(f: dict, g: dict) -> dict:
-    """The two corpora's per-seat dicts in one, each key prefixed by its corpus."""
+    """The two corpora's per-drafter dicts in one, each key prefixed by its corpus."""
     return {**{("vf",) + k: v for k, v in f.items()},
             **{("g3",) + k: v for k, v in g.items()}}
 
@@ -445,7 +445,7 @@ def view_by_level(view: ViewData) -> ChartSpec:
     """One panel: the mean step against the level the pick started from.
 
     Picks 24-45 pooled. Below deck size the pool is the deck, so a level bin
-    there would mix seats holding different numbers of cards and the step would
+    there would mix drafters holding different numbers of cards and the step would
     be dominated by set size rather than by the card.
     """
     steps = step_by_level(_tagged(view.rows_f, view.rows_g), _tagged(view.ag_f, view.ag_g),
@@ -477,7 +477,7 @@ def main() -> None:
     fn = view_by_pick if args.view == "by-pick" else view_by_level
     args.out.write_text(build(fn(ViewData(rows_f, ag_f, rows_g, ag_g, args.max_picks))),
                         encoding="utf-8")
-    print(f"wrote {args.out}  ({len(rows_f)} v-forge + {len(rows_g)} v-gen3 seats)")
+    print(f"wrote {args.out}  ({len(rows_f)} v-forge + {len(rows_g)} v-gen3 drafters)")
     if args.png:
         import cairosvg
         # Rasterise on the light surface: a PNG carries no media query, so the

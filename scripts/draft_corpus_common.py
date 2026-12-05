@@ -4,10 +4,10 @@ Imported by the draft-corpus scripts beside it and by ``draft_probes/``.
 
 What lives here: the corpus arguments the draft-corpus CLIs share
 (``--drafts LABEL=PATH``, ``--cards-path``, ``--agents``, ``--winnability-labels``), streaming
-``drafts.jsonl`` with each record's geometry and a seat's pick decisions, the
+``drafts.jsonl`` with each record's geometry and a drafter's pick decisions, the
 prefix-deck-scores reader, the per-pick curves built from it and the models that
 produce those scores, the ``shrunk_play_score`` card grader, resolving a card's
-WUBRG colour identity from its converted-card ``.txt``, a seat's colour lane,
+WUBRG colour identity from its converted-card ``.txt``, a drafter's colour lane,
 and the colour summaries the lane diagnostics share (top-two lane, mana-base
 width, effective colour count).
 """
@@ -67,9 +67,9 @@ class ColourResolver:
 
 @dataclass(frozen=True)
 class Decision:
-    """One pick a seat made: the cards still in the pack and the one it took.
+    """One pick a drafter made: the cards still in the pack and the one it took.
 
-    ``legal`` is the pack as the seat saw it, ``taken`` first; ``pack`` and
+    ``legal`` is the pack as the drafter saw it, ``taken`` first; ``pack`` and
     ``pick`` are 1-based.
     """
 
@@ -81,7 +81,7 @@ class Decision:
 
 @dataclass(frozen=True)
 class Lane:
-    """A seat's colour lane, judged card by card through a colour resolver.
+    """A drafter's colour lane, judged card by card through a colour resolver.
 
     A colourless card is on no lane and off none -- it fits every deck -- so
     ``on`` and ``off`` are both false for it. A gold card is off-lane unless the
@@ -187,8 +187,8 @@ PREFIX_AGENTS = ("forge-full", "gen1", "gen3", "gen4")
 def read_prefix_scores(paths: Iterable[Path]):
     """``(rows, agent_of)`` from prefix-deck-scores JSONL files.
 
-    ``rows`` maps a seat, ``(draft_id, seat)``, to ``{n_picks: deck_score}`` and
-    ``agent_of`` the seat to its agent.
+    ``rows`` maps a drafter, ``(draft_id, seat)``, to ``{n_picks: deck_score}`` and
+    ``agent_of`` the drafter to its agent.
     """
     rows: dict = defaultdict(dict)
     agent_of: dict = {}
@@ -201,9 +201,9 @@ def read_prefix_scores(paths: Iterable[Path]):
 
 
 def prefix_curves(rows: dict, agent_of: dict) -> tuple[dict, dict]:
-    """``(level, added)`` per ``(agent, n_picks)``: every seat's prefix deck score,
+    """``(level, added)`` per ``(agent, n_picks)``: every drafter's prefix deck score,
     and its step ``score(t) - score(t-1)`` against itself. Both are defaultdicts
-    of lists, so a cell no seat reached reads as empty."""
+    of lists, so a cell no drafter reached reads as empty."""
     level: dict = defaultdict(list)
     added: dict = defaultdict(list)
     for key, by_t in rows.items():
@@ -281,7 +281,7 @@ def play_score(path: Path, min_in_deck: int = 0) -> dict[str, float]:
 
 
 def top_two_colours(pool: list[str], colours: ColourResolver) -> set[str]:
-    """The two colours the seat drafted most cards in - its eventual "lane".
+    """The two colours the drafter drafted most cards in - its eventual "lane".
 
     Anchoring the off-lane statistics on the top *two* rather than on the built
     deck's colours is deliberate: a deck that ends up five colours would score
@@ -301,7 +301,7 @@ def ranked_colours(counts: Counter) -> list[tuple[str, int]]:
     Ties are broken by colour letter, not by Counter insertion order: the
     latter derives from frozenset iteration, whose order follows per-process
     randomized string hashing, and would make the whole report irreproducible
-    for any seat whose 2nd and 3rd colours are level.
+    for any drafter whose 2nd and 3rd colours are level.
     """
     return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 

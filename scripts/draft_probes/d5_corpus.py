@@ -9,17 +9,17 @@ A1 — the geometry the model cannot see
     pass direction: the policy literally cannot know who sits upstream of it.
     But the corpus records the seating exactly, so we can ask whether the gen-4
     margin nevertheless moves with it. If it does, the "advantage" is partly a
-    property of where gen-4 seats landed in the pod rather than of how they
+    property of where gen-4 drafters landed in the pod rather than of how they
     pick. Outcome is the leave-one-out pod-relative ``deck_score`` the agent was
-    actually trained on. The known confound is crowding — more strong seats in a
-    pod means fewer good cards each, worth roughly -0.16..-0.21 per added seat
+    actually trained on. The known confound is crowding — more strong drafters in a
+    pod means fewer good cards each, worth roughly -0.16..-0.21 per added drafter
     in prior work — and it is correlated with neighbour labels by construction,
     so every neighbour effect is reported both as an OLS coefficient net of pod
     gen-4 count and as a within-fixed-count contrast.
 
-    The mirror question runs the same regression over *all* seats: is a seat
-    that sits downstream of a gen-4 seat starved relative to one downstream of a
-    ``forge-full`` seat?
+    The mirror question runs the same regression over *all* drafters: is a drafter
+    that sits downstream of a gen-4 drafter starved relative to one downstream of a
+    ``forge-full`` drafter?
 
 A2 — build-around traps
     Forge's card scripts carry a hand-written ``AI:RemoveDeck:Random`` line
@@ -102,9 +102,9 @@ A2_CSV = "d5_a2_flagged_rates.csv"
 A3_CSV = "d5_a3_run_summary.csv"
 # Significance marks by |t| (or |z|): the two-sided 1 %, 5 % and 10 % normal quantiles.
 STARS = ((2.58, "***"), (1.96, "**"), (1.64, "*"))
-# A seat's flagged cards are counted 0, 1, 2, 3, then this many or more.
+# A drafter's flagged cards are counted 0, 1, 2, 3, then this many or more.
 FLAGGED_TOP_BUCKET = 4
-# A within-count cell is printed only when it holds at least this many gen-4 seats.
+# A within-count cell is printed only when it holds at least this many gen-4 drafters.
 MIN_PRINTED_CELL = 40
 # The gradient-norm clip the gen-4 runs trained with (``clip=1.0`` in their logs' headers).
 GRAD_CLIP = 1.0
@@ -218,14 +218,14 @@ class PickStats:
             self.took_alt += is_flag
         return is_flag
 
-    def observe_seat(self, taken_flagged: Counter, deck: Counter) -> None:
-        """Count a seat's flagged picks, and how many of them its deck plays."""
+    def observe_drafter(self, taken_flagged: Counter, deck: Counter) -> None:
+        """Count a drafter's flagged picks, and how many of them its deck plays."""
         self.taken_total += sum(taken_flagged.values())
         self.taken_in_deck += sum(min(c, deck[name]) for name, c in taken_flagged.items())
 
 
 class TableBuilder:
-    """The seat rows and the per-agent pick counters, one draft at a time."""
+    """The drafter rows and the per-agent pick counters, one draft at a time."""
 
     def __init__(self, flagged: set[str]) -> None:
         self.flagged = flagged
@@ -234,7 +234,7 @@ class TableBuilder:
 
     def _taken_flagged(self, record: DraftRecord, geo: DraftGeometry,
                        agents: list[str]) -> list[Counter]:
-        """Every pick counted for its agent; per seat, the flagged cards it took."""
+        """Every pick counted for its agent; per drafter, the flagged cards it took."""
         taken: list[Counter] = [Counter() for _ in agents]
         for k, booster in enumerate(record.boosters):
             for j, card in enumerate(booster.picks):
@@ -251,7 +251,7 @@ class TableBuilder:
         pod_gen4 = sum(1 for a in agents if a == "gen4")
         taken = self._taken_flagged(record, geo, agents)
         for seat, agent in enumerate(agents):
-            self.pick_stats[agent].observe_seat(taken[seat], Counter(record.drafters[seat].deck))
+            self.pick_stats[agent].observe_drafter(taken[seat], Counter(record.drafters[seat].deck))
             self.rows.append(DrafterRow(
                 corpus=run, draft_id=record.draft_id, seat=seat, agent=agent,
                 score=record.drafters[seat].deck_score, loo=loo[seat],
@@ -274,7 +274,7 @@ def build_tables(
 
 
 def pods(rows: list[DrafterRow]) -> list[str]:
-    """The cluster of each seat: its pod, the corpus-qualified draft."""
+    """The cluster of each drafter: its pod, the corpus-qualified draft."""
     return [f"{r.corpus}/{r.draft_id}" for r in rows]
 
 
@@ -288,7 +288,7 @@ def dummies(values: list[str], base: str, levels: tuple[str, ...]) -> tuple[np.n
 @dataclass(frozen=True)
 class Spec:
     """One A1 regression of the pod-relative score: dummies for the neighbour
-    label(s), optionally for the seat's own label, and the pod's gen-4 count
+    label(s), optionally for the drafter's own label, and the pod's gen-4 count
     as the crowding control unless it is switched off."""
 
     neigh: tuple[str, ...]
@@ -368,19 +368,19 @@ def analysis1(rows: list[DrafterRow]) -> dict:
     crowd = ols_cluster(crowd_X, crowd_y, pods(g4))
 
     return {
-        "n_gen4_seats": len(g4),
-        "n_all_seats": len(allr),
+        "n_gen4_drafters": len(g4),
+        "n_all_drafters": len(allr),
         "gen4_mean_loo": dict(zip(("mean", "se"), cluster_mean_se(crowd_y, pods(g4)))),
         "crowding_only": {"slope": float(crowd.beta[1]), "se": float(crowd.se[1])},
-        "upstream_gen4seats": regress(g4, Spec(UP)),
-        "downstream_gen4seats": regress(g4, Spec(DOWN)),
-        "joint_gen4seats": regress(g4, Spec(UP + DOWN)),
-        "upstream_gen4seats_nocontrol": regress(g4, Spec(UP, control_crowding=False)),
-        "downstream_gen4seats_nocontrol": regress(g4, Spec(DOWN, control_crowding=False)),
+        "upstream_gen4drafters": regress(g4, Spec(UP)),
+        "downstream_gen4drafters": regress(g4, Spec(DOWN)),
+        "joint_gen4drafters": regress(g4, Spec(UP + DOWN)),
+        "upstream_gen4drafters_nocontrol": regress(g4, Spec(UP, control_crowding=False)),
+        "downstream_gen4drafters_nocontrol": regress(g4, Spec(DOWN, control_crowding=False)),
         "upstream_within_count": within_count_table(g4, "up_agent"),
         "downstream_within_count": within_count_table(g4, "down_agent"),
-        "mirror_all_seats_upstream": regress(allr, Spec(UP, with_own=True)),
-        "mirror_all_seats_upstream_nocontrol": regress(
+        "mirror_all_drafters_upstream": regress(allr, Spec(UP, with_own=True)),
+        "mirror_all_drafters_upstream_nocontrol": regress(
             allr, Spec(UP, with_own=True, control_crowding=False)),
     }
 
@@ -410,7 +410,7 @@ def agent_rates(st: PickStats) -> dict:
 
 
 def flagged_bucket(n: int) -> str:
-    """A seat's flagged-card count as its bucket: the count, or ``4+``."""
+    """A drafter's flagged-card count as its bucket: the count, or ``4+``."""
     return str(n) if n < FLAGGED_TOP_BUCKET else f"{FLAGGED_TOP_BUCKET}+"
 
 
@@ -611,7 +611,7 @@ def terms_rows(res: dict) -> list[list]:
 
 
 def print_terms(res: dict, title: str) -> None:
-    print(f"\n  {title}  (n={res['n']} seats, {res['n_clusters']} draft clusters; "
+    print(f"\n  {title}  (n={res['n']} drafters, {res['n_clusters']} draft clusters; "
           f"base {res['base']})")
     print_table(["term", "beta", "se", "t", ""], terms_rows(res), "lrrrl")
 
@@ -632,24 +632,24 @@ def report(a1: dict, a2: dict, a3: dict, n_corpora: int) -> None:
 
 def report_a1(a1: dict, n_corpora: int) -> None:
     print("\n[A1] THE GEOMETRY THE MODEL CANNOT SEE")
-    print(f"  pooled over {n_corpora} yardstick corpora: {a1['n_all_seats']} seats, "
-          f"{a1['n_gen4_seats']} of them gen-4")
+    print(f"  pooled over {n_corpora} yardstick corpora: {a1['n_all_drafters']} drafters, "
+          f"{a1['n_gen4_drafters']} of them gen-4")
     m = a1["gen4_mean_loo"]
     print(f"  gen-4 mean pod-relative deck_score: {fmt_pm(m['mean'], m['se'])}")
     c = a1["crowding_only"]
-    print(f"  crowding slope (gen-4 seats, loo ~ pod gen-4 count): "
-          f"{c['slope']:+.4f} +- {c['se']:.4f} per added gen-4 seat")
-    print("\n  -- gen-4 seats only, neighbour label WITHOUT crowding control --")
-    print_terms(a1["upstream_gen4seats_nocontrol"], "(a) pack-1 upstream neighbour")
-    print_terms(a1["downstream_gen4seats_nocontrol"], "(b) pack-1 downstream neighbour")
+    print(f"  crowding slope (gen-4 drafters, loo ~ pod gen-4 count): "
+          f"{c['slope']:+.4f} +- {c['se']:.4f} per added gen-4 drafter")
+    print("\n  -- gen-4 drafters only, neighbour label WITHOUT crowding control --")
+    print_terms(a1["upstream_gen4drafters_nocontrol"], "(a) pack-1 upstream neighbour")
+    print_terms(a1["downstream_gen4drafters_nocontrol"], "(b) pack-1 downstream neighbour")
     print("\n  -- same, NET of pod gen-4 count (the crowding control) --")
-    print_terms(a1["upstream_gen4seats"], "(a) pack-1 upstream neighbour")
-    print_terms(a1["downstream_gen4seats"], "(b) pack-1 downstream neighbour")
-    print_terms(a1["joint_gen4seats"], "(a+b) both neighbours in one model")
+    print_terms(a1["upstream_gen4drafters"], "(a) pack-1 upstream neighbour")
+    print_terms(a1["downstream_gen4drafters"], "(b) pack-1 downstream neighbour")
+    print_terms(a1["joint_gen4drafters"], "(a+b) both neighbours in one model")
 
     for which, key in (("upstream", "upstream_within_count"),
                        ("downstream", "downstream_within_count")):
-        print(f"\n  -- (c) within fixed pod gen-4 count: gen-4 seat mean loo by "
+        print(f"\n  -- (c) within fixed pod gen-4 count: gen-4 drafter mean loo by "
               f"{which} label --")
         print_table(["pod g4", "n", *LABELS],
                     [[cell["pod_gen4_count"], cell["n"]]
@@ -659,8 +659,8 @@ def report_a1(a1: dict, n_corpora: int) -> None:
                      for cell in a1[key] if cell["n"] >= MIN_PRINTED_CELL],
                     "rr" + "r" * len(LABELS))
 
-    print("\n  -- mirror: ALL seats, own label + pod gen-4 count controlled --")
-    print_terms(a1["mirror_all_seats_upstream"],
+    print("\n  -- mirror: ALL drafters, own label + pod gen-4 count controlled --")
+    print_terms(a1["mirror_all_drafters_upstream"],
                 "outcome loo ~ upstream neighbour label")
 
 
@@ -681,7 +681,7 @@ def report_a2(a2: dict) -> None:
                   f"(n={pa[ln]['take_rate_unflagged_alt']['n']})"] for ln in LABELS],
                 "lrrrrr")
     print()
-    print_table(["agent", "flagged taken", "ended in 40-card deck", "mean flagged/seat"],
+    print_table(["agent", "flagged taken", "ended in 40-card deck", "mean flagged/drafter"],
                 [[ln, pa[ln]["flagged_taken"],
                   f"{pct(pa[ln]['flagged_taken_played'])} "
                   f"+-{100 * pa[ln]['flagged_taken_played']['se']:.2f}",
@@ -757,9 +757,9 @@ def write_a1_csv(out_dir: Path, a1: dict) -> Path:
          "n_clusters": a1[key]["n_clusters"], "term": t["name"],
          "beta": f"{t['beta']:.6f}", "se": f"{t['se']:.6f}",
          "t": "" if t["t"] is None else f"{t['t']:.4f}"}
-        for key in ("upstream_gen4seats", "downstream_gen4seats", "joint_gen4seats",
-                    "upstream_gen4seats_nocontrol", "downstream_gen4seats_nocontrol",
-                    "mirror_all_seats_upstream", "mirror_all_seats_upstream_nocontrol")
+        for key in ("upstream_gen4drafters", "downstream_gen4drafters", "joint_gen4drafters",
+                    "upstream_gen4drafters_nocontrol", "downstream_gen4drafters_nocontrol",
+                    "mirror_all_drafters_upstream", "mirror_all_drafters_upstream_nocontrol")
         for t in a1[key]["terms"]])
     return p
 
@@ -818,7 +818,7 @@ def run(args: argparse.Namespace) -> None:
     flagged = load_flagged(args.forge_hints)
     print(f"flagged (RemRandomDecks) card names: {len(flagged)}", file=sys.stderr)
     rows, pick_stats = build_tables(flagged, runs)
-    print(f"seat rows: {len(rows)}", file=sys.stderr)
+    print(f"drafter rows: {len(rows)}", file=sys.stderr)
 
     a1 = analysis1(rows) if "a1" not in args.skip else {}
     a2 = analysis2(rows, pick_stats) if "a2" not in args.skip else {}

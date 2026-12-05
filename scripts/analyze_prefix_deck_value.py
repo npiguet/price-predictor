@@ -1,6 +1,6 @@
-"""How does the deck built from a seat's pool grow, pick by pick?
+"""How does the deck built from a drafter's pool grow, pick by pick?
 
-Scores every prefix of a seat's drafted pool, so the whole draft can be read as
+Scores every prefix of a drafter's draft pool, so the whole draft can be read as
 a curve rather than a single end score. Two regimes, and they mean different
 things:
 
@@ -12,7 +12,7 @@ things:
 ``picks 1-22`` -- fewer cards than a deck needs, so there is nothing to choose:
     the deck *is* the pool and the pool is scored directly. At exactly 23 cards
     the builder has no choice either, and the two paths agree to 1e-6 on every
-    seat tested, which is what licenses joining them.
+    drafter tested, which is what licenses joining them.
 
 **Levels below 23 picks are not comparable across ``t``.** The set the scorer
 sees grows with every pick and the scorer never saw a sub-23-card deck in
@@ -25,12 +25,12 @@ For the same reason the report gives marginal values only from pick 24. Below
 23 a difference mixes the card's own quality with the change in set size, which
 is a different quantity from the displacement value measured above it.
 
-A further limit on the whole method: this measures the pool a seat accumulated,
-not the difficulty of the choices it faced. A seat in a weak pod collects a
+A further limit on the whole method: this measures the pool a drafter accumulated,
+not the difficulty of the choices it faced. A drafter in a weak pod collects a
 better pool without picking better.
 
 Raw per-prefix scores stream to ``--raw`` as JSONL, one record per
-(draft, seat, prefix). Re-running skips prefixes already present, so an
+(draft, drafter, prefix). Re-running skips prefixes already present, so an
 interrupted run resumes and an existing t>=23 file is extended downward cheaply.
 ``--report-only`` rebuilds the tables without scoring anything.
 
@@ -83,7 +83,7 @@ def _hms(seconds: float) -> str:
 
 
 def load_raw(path: Path, want: str = "greedy") -> set[tuple[str, int, int]]:
-    """(draft_id, seat, n_picks) already scored by a previous run, if by ``want``."""
+    """(draft_id, drafter, n_picks) already scored by a previous run, if by ``want``."""
     done: set[tuple[str, int, int]] = set()
     methods: set[str] = set()
     if not path.exists():
@@ -107,7 +107,7 @@ def _check_same_builder(methods: set[str], want: str, path: Path) -> None:
 
 
 class PrefixJob(NamedTuple):
-    """One prefix of one seat's pool, to be scored."""
+    """One prefix of one drafter's pool, to be scored."""
 
     draft_id: str
     seat: int
@@ -116,8 +116,8 @@ class PrefixJob(NamedTuple):
     pool: list[str]
 
 
-def _seat_jobs(record, geo, index: int, done: set[tuple[str, int, int]]) -> Iterator[PrefixJob]:
-    """The not-yet-scored prefixes of one seat's pool, shortest first."""
+def _drafter_jobs(record, geo, index: int, done: set[tuple[str, int, int]]) -> Iterator[PrefixJob]:
+    """The not-yet-scored prefixes of one drafter's pool, shortest first."""
     pool = geo.draft_pool(record, index)
     agent = record.drafters[index].agent
     for t in range(1, len(pool) + 1):
@@ -130,7 +130,7 @@ def _pending_jobs(corpus: Path, done: set[tuple[str, int, int]]) -> tuple[list, 
     early, late = [], []
     for record, geo in read_records(corpus):
         for i in range(len(record.drafters)):
-            for job in _seat_jobs(record, geo, i, done):
+            for job in _drafter_jobs(record, geo, i, done):
                 (late if job.n_picks >= DECK else early).append(job)
     return early, late
 
@@ -251,11 +251,11 @@ class Curves:
         lv, dv = self.level[(a, t)], self.delta[(a, t)]
         row = f"{st.fmean(lv):>+11.3f}" if lv else f"{'-':>11}"
         row += f"{st.fmean(dv):>+11.3f}" if dv else f"{'-':>11}"
-        return row + f"{len(lv):>7}"
+        return row + f"{len(lv):>9}"
 
     def print_table(self, lo: int, hi: int) -> None:
-        print(f"{'picks':>6}" + "".join(f"{a:>29}" for a in self.present))
-        print(f"{'':>6}" + "".join(f"{'level':>11}{'added':>11}{'seats':>7}"
+        print(f"{'picks':>6}" + "".join(f"{a:>31}" for a in self.present))
+        print(f"{'':>6}" + "".join(f"{'level':>11}{'added':>11}{'drafters':>9}"
                                    for _ in self.present))
         for t in range(lo, hi + 1):
             row = "".join(self.cell(a, t) for a in self.present)
@@ -266,7 +266,7 @@ class Curves:
 def _print_preamble() -> None:
     print("")
     print("level = score of the deck the builder makes from the first t picks.")
-    print("added = level(t) - level(t-1), the same seat against itself.")
+    print("added = level(t) - level(t-1), the same drafter against itself.")
     print("")
     print("Below 23 picks there is no deck to build: the pool IS the deck, so every card")
     print("drafted must be played and the set the scorer sees grows by one each pick. Both")
@@ -274,21 +274,21 @@ def _print_preamble() -> None:
     print("never saw a sub-23-card deck in training. From 23 on the deck is a fixed 23")
     print("non-lands chosen out of a growing pool, so a step is a clean displacement value.")
     print("")
-    print("Watch the seats column. It falls as the shorter drafts run out, so late rows")
+    print("Watch the drafters column. It falls as the shorter drafts run out, so late rows")
     print("average a different, smaller population than early ones.")
     print("")
 
 
-def _print_beyond(curves: Curves, lengths: Counter, n_seats: int, cap: int) -> None:
+def _print_beyond(curves: Curves, lengths: Counter, n_drafters: int, cap: int) -> None:
     beyond = sum(n for L, n in lengths.items() if L > cap)
     if not beyond:
         return
     print("")
-    print(f"Picks past {cap} exist only for {beyond} of {n_seats} seats "
-          f"({Rate(beyond, n_seats).percent(sign=' %')}), drafted from sets with more or larger")
+    print(f"Picks past {cap} exist only for {beyond} of {n_drafters} drafters "
+          f"({Rate(beyond, n_drafters).percent(sign=' %')}), drafted from sets with more or larger")
     print("packs. Levels and gaps below are a different population from the table above,")
     print("not a continuation of it: the jump at the boundary is the sample changing.")
-    print("Only the added column stays within-seat and comparable.")
+    print("Only the added column stays within-drafter and comparable.")
     print("")
     curves.print_table(cap + 1, max(lengths))
 
@@ -333,7 +333,7 @@ def report(raw_paths: list[Path], title: str, cap: int | None) -> None:
         cap = modal
     curves = Curves(level, delta, present)
 
-    banner(f"{title}   {len(rows)} seats over {len(raw_paths)} corpora")
+    banner(f"{title}   {len(rows)} drafters over {len(raw_paths)} corpora")
     _print_preamble()
     curves.print_table(1, cap)
     _print_beyond(curves, lengths, len(rows), cap)

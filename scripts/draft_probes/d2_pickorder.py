@@ -6,7 +6,7 @@ approximated away: 15 cards in, 15 logits out, no context. That makes P1P1 the
 one place where "the agent's pick order" is a measurable object rather than an
 inferred one. Four parts, in order of what they let the next part say:
 
-1. **The order itself.** Every opening booster in the corpus (one per seat —
+1. **The order itself.** Every opening booster in the corpus (one per drafter —
    the state depends only on the booster, not on who is sitting there), run
    through all four checkpoints. Only within-state contrasts are behavioural
    (the policy head is invariant to a per-state constant), so each state's
@@ -33,7 +33,7 @@ inferred one. Four parts, in order of what they let the next part say:
    partly-human order — the prediction under test is a negative removal shift.
 
 4. **How much of the policy IS that fixed order?** (H2) Over every pick of the
-   gen-4-labelled seats, how often each model's real argmax equals the argmax
+   gen-4-labelled drafters, how often each model's real argmax equals the argmax
    of its own P1P1 scalar restricted to the cards in that pack. The complement
    is everything context does.
 
@@ -117,11 +117,11 @@ MIN_DET_STD = 1e-9
 @dataclass(frozen=True)
 class StateSets:
     """The two state sets every model runs on: the distinct opening boosters,
-    and every pick of the ``seat_label`` seats (part 4)."""
+    and every pick of the ``agent_name`` drafters (part 4)."""
 
     p1: list[PickSample]
     allpicks: list[PickSample]
-    seat_label: str
+    agent_name: str
 
 
 @dataclass
@@ -149,7 +149,7 @@ def run_models(table: CardTable, models: dict[str, Path], states: StateSets,
         runs.ap_arg[gen] = argmaxes(lg)
         runs.replay[gen] = replay_fidelity(states.allpicks, lg)
         print(f"  {gen}: P1P1 done, all-picks done "
-              f"(self-replay on {states.seat_label} seats {runs.replay[gen]:.4f})")
+              f"(self-replay on {states.agent_name} drafters {runs.replay[gen]:.4f})")
     return runs
 
 
@@ -620,7 +620,7 @@ def print_static_order(args: argparse.Namespace, payload: dict, gens: list[str])
     print("\n--- PART 4 (H2): share of picks the context-free order already "
           "explains ---")
     print(f"states: {static[gens[0]]['n_states']} of {payload['meta']['part4_states']} "
-          f"({args.seat_label} seats, {args.part4_drafts} drafts; "
+          f"({args.agent_name} drafters, {args.part4_drafts} drafts; "
           f"coverage {static[gens[0]]['coverage']:.3f})")
     print_table(["model", "overall", "pack1", "pack2", "pack3"],
                 [[g, f"{static[g]['agree_overall']:.3f}",
@@ -651,7 +651,7 @@ def main() -> int | None:
     ap.add_argument("--batch", type=int, default=64)
     ap.add_argument("--min-appearances", type=int, default=5,
                     help="boosters a card must appear in to get a scalar")
-    ap.add_argument("--seat-label", default="gen4")
+    ap.add_argument("--agent-name", default="gen4")
     ap.add_argument("--bootstrap", type=int, default=2000)
     args = ap.parse_args()
     return run_probe(args, lambda: run(args), __file__)
@@ -663,12 +663,12 @@ def build_states(args: argparse.Namespace, table: CardTable) -> StateSets:
     print(f"  {len(p1)} distinct opening boosters, "
           f"{len({s.set_code for s in p1})} sets")
 
-    print(f"building all-picks states for '{args.seat_label}' seats "
+    print(f"building all-picks states for '{args.agent_name}' drafters "
           f"({args.part4_drafts} drafts) ...")
     allpicks = list(iter_corpus_states(args.corpus, table, dpl.StateFilter(
-        labels=[args.seat_label], limit_drafts=args.part4_drafts)))
+        labels=[args.agent_name], limit_drafts=args.part4_drafts)))
     print(f"  {len(allpicks)} states")
-    return StateSets(p1, allpicks, args.seat_label)
+    return StateSets(p1, allpicks, args.agent_name)
 
 
 def _meta(args, states: StateSets, scalars: Scalars, runs: Runs) -> dict:
@@ -678,7 +678,7 @@ def _meta(args, states: StateSets, scalars: Scalars, runs: Runs) -> dict:
         "n_sets": len({s.set_code for s in states.p1}),
         "n_cards_scalar": len(scalars.cards),
         "min_appearances": args.min_appearances,
-        "part4_seat_label": args.seat_label,
+        "part4_agent_name": args.agent_name,
         "part4_drafts": args.part4_drafts,
         "part4_states": len(states.allpicks),
         "self_replay_fidelity": runs.replay,

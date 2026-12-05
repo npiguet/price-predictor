@@ -8,7 +8,7 @@ actually better?
 Per agent it reports
 
 - **best-card rate** — share of picks taking the highest-quality card in the pack;
-- **off-lane premium** — for every voluntary off-lane pick (outside the seat's
+- **off-lane premium** — for every voluntary off-lane pick (outside the drafter's
   eventual top-2 colours, made with an on-colour card still available), the
   taken card's quality minus the best available on-colour card's, summarised as
   mean, median, and the share above zero.
@@ -24,7 +24,7 @@ Two quality scales, because neither alone is conclusive:
     real game outcomes, so it is independent of any agent's pick behaviour.
 
 ``--quality pickrate``
-    P(taken | available), estimated from ``--reference-agents`` seats only. Needs
+    P(taken | available), estimated from ``--reference-agents`` drafters only. Needs
     no external file, but the scale is defined by the references' own choices —
     so they score high on *best-card rate* by construction and that column is
     not comparable between a reference and a candidate. The premium column is
@@ -75,8 +75,8 @@ QUALITY_COLUMN = "shrunk_play_score"
 def _count_corpus(path: Path, references: tuple[str, ...], seen: Counter,
                   taken: Counter) -> None:
     for record, geometry in read_records(path):
-        for index, seat in enumerate(record.drafters):
-            if seat.agent not in references:
+        for index, drafter in enumerate(record.drafters):
+            if drafter.agent not in references:
                 continue
             for decision in seat_decisions(record, geometry, index):
                 taken[decision.taken] += 1
@@ -86,7 +86,7 @@ def _count_corpus(path: Path, references: tuple[str, ...], seen: Counter,
 def build_pickrate_quality(
     corpora: list[Corpus], references: tuple[str, ...], min_obs: int
 ) -> dict[str, float]:
-    """P(taken | available) over reference seats, pooled across every corpus."""
+    """P(taken | available) over reference drafters, pooled across every corpus."""
     seen: Counter = Counter()
     taken: Counter = Counter()
     for corpus in corpora:
@@ -118,11 +118,11 @@ class QualityTally:
             self.scored_slots.add(sum(card in quality for card in booster.picks),
                                   len(booster.picks))
         agents = self.setup.agents
-        for index, seat in enumerate(record.drafters):
-            if agents is None or seat.agent in agents:
-                self._add_seat(record, geometry, index)
+        for index, drafter in enumerate(record.drafters):
+            if agents is None or drafter.agent in agents:
+                self._add_drafter(record, geometry, index)
 
-    def _add_seat(self, record, geometry, index: int) -> None:
+    def _add_drafter(self, record, geometry, index: int) -> None:
         colours = self.setup.colours
         agent = record.drafters[index].agent
         lane = Lane(frozenset(top_two_colours(geometry.draft_pool(record, index),
@@ -197,7 +197,7 @@ def _quality_scale(args: argparse.Namespace, corpora: list[Corpus]) -> dict[str,
     references = tuple(a.strip() for a in args.reference_agents.split(","))
     quality = build_pickrate_quality(corpora, references, args.min_obs)
     print(
-        f"quality: P(taken | available) over {'/'.join(references)} seats, "
+        f"quality: P(taken | available) over {'/'.join(references)} drafters, "
         f"{len(quality)} cards with >={args.min_obs} observations\n"
     )
     return quality
@@ -214,7 +214,7 @@ def main() -> None:
         parser, required=False, help="Required with --quality winnability-labels")
     parser.add_argument(
         "--reference-agents", default="gen1,forge-full",
-        help="seats defining the pickrate scale (--quality pickrate only)",
+        help="drafters defining the pickrate scale (--quality pickrate only)",
     )
     add_agents_argument(parser)
     args = parser.parse_args()

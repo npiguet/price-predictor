@@ -10,7 +10,7 @@ The probe is a two-arm causal edit on the same state. Two cards `X` and `Y` are
 chosen from the pack, matched on colour identity and as close as possible in the
 model's own base logit. One pool slot is then overwritten, in one arm with a copy
 of `X` and in the other with a copy of `Y`. The arms differ only in which of two
-near-equivalent cards the seat is now holding, so the pool's size, its recency
+near-equivalent cards the drafter is now holding, so the pool's size, its recency
 tags, its colour mix and the whole pack are identical between them.
 
 Three quantities come out of the pair:
@@ -24,7 +24,7 @@ Three quantities come out of the pair:
 
 A dose ladder repeats the edit over 1, 2 and 3 pool slots. Reading the effect by
 position in the draft tests the one prediction the reward cannot state: late in a
-draft a second copy displaces a card the seat already owns, so a policy that had
+draft a second copy displaces a card the drafter already owns, so a policy that had
 learned the deck-building consequence would price it *down*.
 
 Usage

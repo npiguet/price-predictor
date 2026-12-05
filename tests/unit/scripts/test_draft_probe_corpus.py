@@ -23,14 +23,14 @@ def test_a_pick_counts_as_a_real_choice_and_as_having_an_alternative_only_when_i
     assert (st.picks, st.avail, st.took) == (4, 3, 2)
     assert (st.avail_choice, st.took_choice) == (2, 1)
     assert (st.avail_alt, st.took_alt) == (2, 1)
-    st.observe_seat(Counter({"trap": 2, "other": 1}), Counter({"trap": 1}))
+    st.observe_drafter(Counter({"trap": 2, "other": 1}), Counter({"trap": 1}))
     assert (st.taken_total, st.taken_in_deck) == (3, 1)
 
 
-def test_the_table_builder_reads_each_seats_neighbours_and_flagged_picks():
-    # Two seats, one pack of two each: seat 0 opens booster 0 and passes it to seat 1.
-    seats = [Drafter("gen4", ["trap", "Plains"], 1.0), Drafter("gen1", ["elk"], 0.0)]
-    record = DraftRecord("d0", "r", "t", seats,
+def test_the_table_builder_reads_each_drafters_neighbours_and_flagged_picks():
+    # Two drafters, one pack of two each: seat 0 opens booster 0 and passes it to seat 1.
+    drafters = [Drafter("gen4", ["trap", "Plains"], 1.0), Drafter("gen1", ["elk"], 0.0)]
+    record = DraftRecord("d0", "r", "t", drafters,
                          [Booster("TST", ["trap", "bear"]), Booster("TST", ["elk", "trap"])])
     builder = d5.TableBuilder(FLAGGED)
     builder.add("run", record)

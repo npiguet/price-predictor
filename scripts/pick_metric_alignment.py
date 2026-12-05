@@ -19,8 +19,8 @@ Axes compared, all shrunk forms:
   draw_score   net winning influence on the draw
   played_rate  how often the card gets cast when it is in a deck
   cast_lift    how much casting it changes the result, net of deck quality
-  color_lift   affinity for the colours this seat ended up in: the mean of
-               color_lift_X over the seat's eventual top-2 colours
+  color_lift   affinity for the colours this drafter ended up in: the mean of
+               color_lift_X over the drafter's eventual top-2 colours
 
 Metrics inter-correlate, so a high alignment on one axis does not mean the agent
 reads that axis. The pairwise Spearman table printed at the end is what bounds
@@ -96,7 +96,7 @@ def percentile(values: list, taken: float) -> float:
 
 
 def axis_value(wr: dict, axis: str, lane: list[str]):
-    """``card -> value`` on one axis; ``color_lift`` averages over the seat's lane."""
+    """``card -> value`` on one axis; ``color_lift`` averages over the drafter's lane."""
     if axis != "color_lift":
         return lambda card: (wr.get(card) or {}).get(axis)
 
@@ -144,11 +144,11 @@ def alignment(path: Path, wr: dict, colours: ColourResolver, min_choices: int) -
     """agent -> axis -> ``[sum of percentiles, top-1 count, decisions]``."""
     tally = AlignmentTally(min_choices)
     for record, geom in read_records(path):
-        for seat_i, seat in enumerate(record.drafters):
-            lane = sorted(top_two_colours(geom.draft_pool(record, seat_i), colours))
+        for drafter_index, drafter in enumerate(record.drafters):
+            lane = sorted(top_two_colours(geom.draft_pool(record, drafter_index), colours))
             values = {axis: axis_value(wr, axis, lane) for axis in ALL_AXES}
-            for decision in seat_decisions(record, geom, seat_i):
-                tally.add_decision(seat.agent, values, decision)
+            for decision in seat_decisions(record, geom, drafter_index):
+                tally.add_decision(drafter.agent, values, decision)
     return tally.acc
 
 

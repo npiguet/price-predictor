@@ -20,7 +20,7 @@ and every count and destroys only the ownership distinction.
 Each block's flip rate is then read against the placebo ladder interpolated at
 the block's own mean size, inside each pack, because the blocks and the state
 grow at very different rates across the draft: in the record's run, by pack 3 a
-seat holds about 37 cards it drafted, has passed about 32, and knows of about
+drafter holds about 37 cards it drafted, has passed about 32, and knows of about
 143 taken by others. That table is ``d1_placebo_table.csv``; ratio > 1 means the
 block carries more than its size predicts.
 
@@ -167,10 +167,10 @@ class States:
 
 
 def replayed_states(args: argparse.Namespace, table: CardTable) -> States:
-    """The seat label's recorded picks, each carrying the row of its POOL mean,
+    """The agent name's recorded picks, each carrying the row of its POOL mean,
     with the corpus-mean row staged before them."""
     recorded = list(iter_corpus_states(args.corpus, table, dpl.StateFilter(
-        labels=[args.seat_label], limit_drafts=args.limit_drafts)))
+        labels=[args.agent_name], limit_drafts=args.limit_drafts)))
     mat = table.matrix()
     mean_row = table.add_vector(mat.mean(0), "<corpus-mean>")
     samples = []
@@ -281,7 +281,7 @@ def main() -> int | None:
     add_out_dir_argument(ap)
     ap.add_argument("--limit-drafts", type=int, default=150)
     ap.add_argument("--batch", type=int, default=128)
-    ap.add_argument("--seat-label", default="gen4")
+    ap.add_argument("--agent-name", default="gen4")
     args = ap.parse_args()
     return run_probe(args, lambda: run(args), __file__)
 
@@ -302,7 +302,7 @@ def run(args: argparse.Namespace) -> None:
     mean_size = states.mean_size_by_pack()
     meta = {
         "corpus": str(args.corpus),
-        "seat_label": args.seat_label,
+        "agent_name": args.agent_name,
         "limit_drafts": args.limit_drafts,
         "mean_block_size": {k: float(v.mean()) for k, v in states.block_size.items()},
         "mean_block_size_by_pack": mean_size,

@@ -1,31 +1,31 @@
 """Colour-discipline diagnostics over one or more ``drafts.jsonl`` corpora.
 
 Answers "does this agent commit to a lane, and when?" by reconstructing every
-seat's 45 picks from the recorded booster geometry. Three reports per corpus,
+drafter's 45 picks from the recorded booster geometry. Three reports per corpus,
 each broken down per agent so a candidate is read against the frozen references
 sitting in the same pods (a paired comparison — pod luck cancels):
 
-A. **Mana-base width** — distinct basic land types in the seat's *built* deck,
+A. **Mana-base width** — distinct basic land types in the drafter's *built* deck,
    with each bucket's mean ``deck_score``. A four- or five-colour mana base is
    the visible end of a pool that never found a deep colour pair.
 
 B. **Pool concentration by pack** — after each pack, the effective colour count
    of the cards drafted so far (smallest set of colours covering 80 % of the
-   coloured cards) and the share of the pool sitting in the seat's eventual
+   coloured cards) and the share of the pool sitting in the drafter's eventual
    top-2 colours. Shows whether a lane converges as the draft goes on.
 
 C. **Off-lane picks** — per pack and per pick window, the share of coloured
-   picks falling outside the seat's eventual top-2 colours, and — of those —
+   picks falling outside the drafter's eventual top-2 colours, and — of those —
    the share made while an on-colour card was *still in the pack*. That second
    number separates a forced off-colour pick (nothing on-colour left) from a
    voluntary one (declined an on-colour card), which is the distinction that
    tells a starved drafter from an undisciplined one.
 
-D. **Colour of off-lane picks** — when a seat breaks lane, which colour it
+D. **Colour of off-lane picks** — when a drafter breaks lane, which colour it
    breaks into, measured against the colour mix of the off-lane cards actually
    available in that pack at that pick. The availability baseline carries the
-   report: off-lane is defined against the seat's own top-2, so a black-green
-   seat can never make a black off-lane pick, and raw colour counts would only
+   report: off-lane is defined against the drafter's own top-2, so a black-green
+   drafter can never make a black off-lane pick, and raw colour counts would only
    re-describe the lane distribution. A lift above 1 means the agent takes that
    colour more often than the supply of it predicts. Unlike C, D runs over every
    pick rather than the three windows.
@@ -88,7 +88,7 @@ def _window(pick: int) -> str | None:
 
 
 class LaneStats:
-    """Every count the four reports read, accumulated seat by seat."""
+    """Every count the four reports read, accumulated drafter by drafter."""
 
     def __init__(self, colours: ColourResolver) -> None:
         self.colours = colours
@@ -106,15 +106,15 @@ class LaneStats:
         self.lean_taken: dict[str, Counter] = defaultdict(Counter)
         self.lean_avail: dict[str, Counter] = defaultdict(Counter)
         self.lean_diff: dict[str, list[float]] = defaultdict(list)
-        self.seats_seen: Counter = Counter()
+        self.drafters_seen: Counter = Counter()
 
-    def add_seat(self, record, geometry, index: int) -> None:
-        seat = record.drafters[index]
-        agent = seat.agent
-        self.seats_seen[agent] += 1
+    def add_drafter(self, record, geometry, index: int) -> None:
+        drafter = record.drafters[index]
+        agent = drafter.agent
+        self.drafters_seen[agent] += 1
         pool = geometry.draft_pool(record, index)
         top2 = top_two_colours(pool, self.colours)
-        self._width(agent, seat)
+        self._width(agent, drafter)
         self._concentration(agent, pool, top2, geometry)
         lane = Lane(frozenset(top2), self.colours)
         for decision in seat_decisions(record, geometry, index):
@@ -122,13 +122,13 @@ class LaneStats:
                 self._off_lane_colour(agent, decision, lane)
                 self._off_lane_rate(agent, decision, lane)
 
-    def _width(self, agent: str, seat) -> None:
-        if not seat.deck:
+    def _width(self, agent: str, drafter) -> None:
+        if not drafter.deck:
             return
-        width = mana_base_width(seat.deck)
+        width = mana_base_width(drafter.deck)
         self.width_counts[agent][width] += 1
-        if seat.deck_score is not None:
-            self.width_scores[agent][width].append(seat.deck_score)
+        if drafter.deck_score is not None:
+            self.width_scores[agent][width].append(drafter.deck_score)
 
     def _concentration(self, agent: str, pool: list[str], top2: set[str],
                        geometry) -> None:
@@ -281,12 +281,13 @@ def report_off_lane_colour(stats: LaneStats, reported: list[str]) -> None:
 def analyze(corpus: Corpus, colours: ColourResolver, agents: tuple[str, ...] | None) -> None:
     stats = LaneStats(colours)
     for record, geometry in read_records(corpus.path):
-        for index, seat in enumerate(record.drafters):
-            if agents is None or seat.agent in agents:
-                stats.add_seat(record, geometry, index)
+        for index, drafter in enumerate(record.drafters):
+            if agents is None or drafter.agent in agents:
+                stats.add_drafter(record, geometry, index)
 
-    reported = sorted(stats.seats_seen)
-    banner(f"{corpus.label}   seats: " + ", ".join(f"{a}={stats.seats_seen[a]}" for a in reported),
+    reported = sorted(stats.drafters_seen)
+    banner(f"{corpus.label}   drafters: "
+           + ", ".join(f"{a}={stats.drafters_seen[a]}" for a in reported),
            width=96)
     report_width(stats, reported)
     report_concentration(stats, reported)

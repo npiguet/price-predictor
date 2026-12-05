@@ -1,7 +1,7 @@
 """D4 — is colour commitment a fixed rule or a clock-dependent one?
 
 The causal version of "does its pool change its pick". A receiver state supplies
-the pack and the clock; a donor seat drawn from a *different draft at the same
+the pack and the clock; a donor drafter drawn from a *different draft at the same
 ``(pack, pick)``* supplies the POOL block. Everything else is held fixed, so the
 same physical card is scored against several different pools with its pack, its
 recency and its pick number untouched.
@@ -214,7 +214,7 @@ def print_slopes(gen: str, rows: Sequence[ClockSlope]) -> None:
 
 def states_by_clock(args: argparse.Namespace,
                     table: CardTable) -> dict[tuple[int, int], list[PickSample]]:
-    """Every seat's recorded state at each clock of ``CLOCKS``, by ``(pack, pick)``."""
+    """Every drafter's recorded state at each clock of ``CLOCKS``, by ``(pack, pick)``."""
     wanted_pp = sorted({clock_to_pp(t) for t in CLOCKS})
     by_clock: dict[tuple[int, int], list[PickSample]] = defaultdict(list)
     for s in iter_corpus_states(args.corpus, table, dpl.StateFilter(

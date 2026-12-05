@@ -11,7 +11,7 @@ state by state.
 Three parts, all inference-only over frozen checkpoints:
 
 Part 1 — agreement matrix.
-    For each seat label (``gen4``, ``gen1``, ``forge-full``) take that label's
+    For each agent name (``gen4``, ``gen1``, ``forge-full``) take that agent's
     recorded pick states and run all three checkpoints on them. Report argmax
     agreement of each policy with the recorded pick and with each other policy,
     plus mean Jensen–Shannon distance between policies at temperature 1, broken
@@ -20,9 +20,9 @@ Part 1 — agreement matrix.
     picks, and likewise gen-1 on gen-1's.
 
 Part 2 — does gen-4 pick *better* on foreign states?
-    On every seat label's states, compare the card each policy would take
+    On every agent name's states, compare the card each policy would take
     against the card actually taken. The foreign states, the ones gen-4 never
-    produced, are those the ``forge-full`` and ``gen1`` seats faced (``FOREIGN``,
+    produced, are those the ``forge-full`` and ``gen1`` drafters faced (``FOREIGN``,
     listed in the output's meta); gen-4's own states are graded beside them.
     Two independent card-value graders:
       (a) ``shrunk_play_score`` from the sealed winnability labels. This is the
@@ -366,7 +366,7 @@ def _print_agreement(agree: list[Agreement]) -> None:
         if not rs:
             continue
         n = next((r.n for r in rs if r.slice == "all"), 0)
-        print(f"\nstates from seat label '{src}'   n={n}")
+        print(f"\nstates from agent '{src}'   n={n}")
         print_table(["pair", "all", "pack1", "pack2", "pack3", "early", "late", "JS(all)"],
                     _agreement_rows(rs), "l" + "r" * 7)
 

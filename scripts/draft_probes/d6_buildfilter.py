@@ -1,7 +1,7 @@
 """D6 — where in a pack did the reinforcement learning actually move the policy?
 
 `deck_score` is computed on a *built* 40-card deck, so a card that does not make
-the seat's best 23 spells contributes exactly zero to the reward. The gradient
+the drafter's best 23 spells contributes exactly zero to the reward. The gradient
 therefore had nothing to say about the bottom of a pack. If the policy learned
 the reward's shape, the gen-4 − gen-1 logit residual should be a threshold
 function: large among cards that can plausibly make a deck, ≈ 0 among cards that
@@ -9,7 +9,7 @@ cannot. If instead the residual is flat across card quality, the update moved
 everything uniformly — which is what a norm-clipped step carrying one trajectory-
 wide advantage would do.
 
-Both models are run on the **same** states (the gen-4 seats' recorded picks), and
+Both models are run on the **same** states (the gen-4 drafters' recorded picks), and
 every logit is centred within its state, because the policy head is invariant to
 a per-state constant.
 
@@ -20,7 +20,7 @@ against each:
   models and the only grader that is itself a pick order;
 - **`shrunk_play_score`** — the encoder's own training label, reported because
   the prior studies use it, and flagged as circular;
-- **the seat's eventual colours** — on-lane cards are the ones that could reach
+- **the drafter's eventual colours** — on-lane cards are the ones that could reach
   the deck at all.
 
 Usage
@@ -117,20 +117,20 @@ def graders(args: argparse.Namespace) -> list[Grader]:
             Grader("play", play, higher_is_better=True)]
 
 
-SeatKey = tuple[str, int]
+DrafterKey = tuple[str, int]
 
 
-def seat_lanes(args: argparse.Namespace, colours: ColourResolver) -> dict[SeatKey, frozenset]:
-    """Each built deck's two colours, by (draft, seat)."""
-    return {(rec.draft_id, i): deck_lane(seat.deck, colours)
+def drafter_lanes(args: argparse.Namespace, colours: ColourResolver) -> dict[DrafterKey, frozenset]:
+    """Each built deck's two colours, by (draft, drafter)."""
+    return {(rec.draft_id, i): deck_lane(drafter.deck, colours)
             for rec in iter_corpus_records(args.corpus, args.limit_drafts)
-            for i, seat in enumerate(rec.drafters) if seat.deck}
+            for i, drafter in enumerate(rec.drafters) if drafter.deck}
 
 
 @dataclass(frozen=True)
 class GradedPack:
     """One state (``k``-th of the run) as one grader ranks its pack, with the
-    lane its seat ends up in."""
+    lane its drafter ends up in."""
 
     k: int
     sample: PickSample
@@ -144,7 +144,7 @@ class CardRows:
     """What each (state, card, grader) record is built from."""
 
     centred: dict[str, list[np.ndarray]]
-    lanes: dict[SeatKey, frozenset]
+    lanes: dict[DrafterKey, frozenset]
     colours: ColourResolver
 
     def of_state(self, k: int, s: PickSample, grader: Grader) -> list[dict]:
@@ -182,7 +182,7 @@ def quality_rows(sub: pd.DataFrame) -> list[dict]:
 
 
 def lane_rows(sub: pd.DataFrame) -> list[dict]:
-    """The residual on and off the seat's eventual lane, on-lane first."""
+    """The residual on and off the drafter's eventual lane, on-lane first."""
     lane = sub.groupby("on_lane").agg(n=("d41", "size"), abs_d41=("abs_d41", "mean"),
                                       mean_d41=("d41", "mean"))
     return [{"on_lane": bool(on), **r}
@@ -250,7 +250,7 @@ def run(args: argparse.Namespace) -> None:
     table = CardTable(args.cards_path)
     colours = ColourResolver(args.cards_path)
     grading = graders(args)
-    lanes = seat_lanes(args, colours)
+    lanes = drafter_lanes(args, colours)
 
     samples = list(iter_corpus_states(args.corpus, table, dpl.StateFilter(
         labels=["gen4"], limit_drafts=args.limit_drafts)))
