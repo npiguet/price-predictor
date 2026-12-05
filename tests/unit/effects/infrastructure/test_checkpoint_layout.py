@@ -27,7 +27,7 @@ def _checkpoint(drop=(), *, encoder_state=None):
         encoder_state = AbilityEncoder(encoder_config).state_dict()
     return SimpleNamespace(
         encoder_config=encoder_config,
-        encoder_state=encoder_state, model_config=config, model_state=state,
+        encoder_state=encoder_state, predictor_config=config, predictor_state=state,
     )
 
 

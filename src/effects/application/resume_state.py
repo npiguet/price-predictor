@@ -35,6 +35,15 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+#: What ``resume.pt`` holds, every member required: ``encoder`` and
+#: ``predictor`` are the ability encoder's and the effect predictor's weights.
+RESUME_MEMBERS: tuple[str, ...] = (
+    "epoch", "step", "warmup", "settings", "encoder", "predictor", "identity_table",
+    "optimizer", "stopper", "noise", "loss_denominators", "weight_average",
+    "best_control_score", "rng",
+)
+
+
 def run_seed(config: TrainEffectModelConfig) -> int:
     """The seed every draw of the run uses: ``--seed``; else, on a resume, the
     one ``resume.pt`` records (a resume compares it, so a drawn one could never
@@ -55,6 +64,19 @@ def settings_mismatches(saved: dict, current: dict) -> list[str]:
         compared_settings(saved, TrainEffectModelConfig),
         compared_settings(current, TrainEffectModelConfig),
     )
+
+
+def _require_members(state: dict) -> None:
+    """Refuse a resume file missing a member of :data:`RESUME_MEMBERS`, by its
+    name, naming the keys it holds that no member reads."""
+    missing = [name for name in RESUME_MEMBERS if name not in state]
+    if missing:
+        unread = sorted(state.keys() - set(RESUME_MEMBERS))
+        raise ResumeMismatchError(
+            f"The resume file holds no {', '.join(missing)}"
+            + (f" (it holds {', '.join(unread)}, which this code does not read)" if unread else "")
+            + ": it was written by another version of the trainer; train from scratch."
+        )
 
 
 def _require_same_settings(saved: dict, run: RunContext) -> None:
@@ -81,7 +103,7 @@ def save_resume(run: RunContext, epoch: int, *, best: bool = False) -> None:
         "warmup": run.warmup,
         "settings": dict(run.training_settings),
         "encoder": run.encoder.state_dict(),
-        "model": run.model.state_dict(),
+        "predictor": run.model.state_dict(),
         "identity_table": (
             run.identity_table.state_dict()
             if run.identity_table is not None else None
@@ -131,7 +153,7 @@ def require_optimizer_groups(saved: dict, optimizer: torch.optim.Optimizer) -> N
 def _restore_modules(state: dict, run: RunContext) -> None:
     """Weights and optimizer, after the optimizer's groups are checked."""
     run.encoder.load_state_dict(state["encoder"])
-    run.model.load_state_dict(state["model"])
+    run.model.load_state_dict(state["predictor"])
     if run.identity_table is not None and state["identity_table"] is not None:
         run.identity_table.load_state_dict(state["identity_table"])
     require_optimizer_groups(state["optimizer"], run.optimizer)
@@ -156,6 +178,7 @@ def restore_resume(run: RunContext) -> int | None:
     nothing is left. Raises ``ResumeMismatchError`` for a resume file written
     under other settings."""
     state = load_resume_state(run.spec.config.resolved_model_output())
+    _require_members(state)
     _require_same_settings(state["settings"], run)
     _restore_modules(state, run)
     _restore_stopper(state, run)

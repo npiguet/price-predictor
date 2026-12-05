@@ -38,7 +38,7 @@ from effects.infrastructure.effect_model_store import (
     verify_hashes,
 )
 
-_MODEL_CONFIG = EffectPredictorConfig(
+_PREDICTOR_CONFIG = EffectPredictorConfig(
     global_features=8, act_features=6, player_features=10, card_features=12,
     ability_features=7, e_dim=4, vocab_size=32, n_api_types=5, n_param_keys=7,
     d_model=16, n_layers=1, n_heads=2, ff_dim=32,
@@ -66,12 +66,12 @@ def _provenance(files, **overrides) -> SplitProvenance:
 
 def _checkpoint(files, **overrides) -> EffectCheckpoint:
     torch.manual_seed(0)
-    model = EffectPredictor(_MODEL_CONFIG)
+    model = EffectPredictor(_PREDICTOR_CONFIG)
     defaults = {
         "encoder_config": _ENCODER_CONFIG,
-        "model_config": _MODEL_CONFIG,
+        "predictor_config": _PREDICTOR_CONFIG,
         "encoder_state": {"token_embedding.weight": torch.zeros(32, 16)},
-        "model_state": model.state_dict(),
+        "predictor_state": model.state_dict(),
         "provenance": _provenance(files),
         "training_settings": {**layout_settings(), SETTINGS_SHAPE_KEY: SETTINGS_SHAPE},
     }
@@ -283,21 +283,21 @@ class TestTrainingOnlyHeadsAreFiltered:
     def test_the_saved_artifact_carries_no_training_only_head(self, tmp_path, files):
         store = EffectModelStore(tmp_path / "effect-model")
         store.save(_checkpoint(files))
-        keys = store.load().model_state.keys()
+        keys = store.load().predictor_state.keys()
         for name in TRAINING_ONLY_MODULES:
             assert not any(key.startswith(f"{name}.") for key in keys), name
 
     def test_the_shipped_heads_survive(self, tmp_path, files):
         store = EffectModelStore(tmp_path / "effect-model")
         store.save(_checkpoint(files))
-        keys = store.load().model_state.keys()
+        keys = store.load().predictor_state.keys()
         for name in ("per_entity_head", "created_objects_head", "verdict_head"):
             assert any(key.startswith(f"{name}.") for key in keys), name
 
     def test_the_trunk_survives(self, tmp_path, files):
         store = EffectModelStore(tmp_path / "effect-model")
         store.save(_checkpoint(files))
-        assert any(k.startswith("trunk.") for k in store.load().model_state)
+        assert any(k.startswith("trunk.") for k in store.load().predictor_state)
 
     def test_filtering_leaves_an_unrelated_key_alone(self):
         state = {"trunk.weight": 1, "mlm_head.weight": 2, "mlm_headache": 3}
@@ -324,7 +324,7 @@ class TestStoreFiles:
         store = EffectModelStore(tmp_path / "effect-model")
         store.save(_checkpoint(files))
         loaded = store.load()
-        assert loaded.model_config == _MODEL_CONFIG
+        assert loaded.predictor_config == _PREDICTOR_CONFIG
         assert loaded.encoder_config == _ENCODER_CONFIG
 
 

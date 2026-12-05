@@ -213,7 +213,7 @@ def test_the_average_starts_one_epoch_after_the_curriculum_switch(in_process):
     ``test_curriculum_resume.py`` sees it move in the epoch after."""
     average = in_process["average"]
     assert average["start_step"] == 12
-    assert set(average["state"]) == {"encoder", "model"}
+    assert set(average["state"]) == {"encoder", "predictor"}
     for owner, tensors in average["state"].items():
         for name, value in tensors.items():
             assert torch.equal(value, in_process["parameters"][f"{owner}.{name}"]), name
@@ -226,8 +226,8 @@ def test_a_saved_checkpoint_holds_the_averaged_weights(runner, tmp_path):
     run = runner.run(out, RunPlan(workers=0, config={"save_every_epoch": True}))
     saved = EffectModelStore(out / "epochs").load(out / "epochs" / "epoch-02.pt")
     averaged = run["average"]["state"]
-    for name, value in saved.model_state.items():
-        assert torch.equal(value, averaged["model"][name]), name
+    for name, value in saved.predictor_state.items():
+        assert torch.equal(value, averaged["predictor"][name]), name
     for name, value in saved.encoder_state.items():
         assert torch.equal(value, averaged["encoder"][name]), name
     assert saved.training_settings["ema_epochs"] == 1.0 and saved.scored_under().mask == "hard"
@@ -361,7 +361,7 @@ def test_a_zero_learning_rate_factor_trains_nothing(runner, tmp_path):
     """The factor reaches every step's rate: at 0 no weight moves (FR-063f)."""
     run = runner.run(tmp_path / "frozen", RunPlan(workers=0, config={"lr_scale": 0.0}))
     for name, value in run["initial"].items():
-        assert torch.equal(value, run["parameters"][f"model.{name}"]), name
+        assert torch.equal(value, run["parameters"][f"predictor.{name}"]), name
 
 
 def test_resuming_without_a_resume_file_fails(runner, tmp_path):

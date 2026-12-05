@@ -109,6 +109,6 @@ def test_a_checkpoint_saved_before_the_offset_existed_is_refused():
     encoder = AbilityEncoderConfig(vocab_size=32, e_dim=4, d_model=16, n_layers=1, n_heads=2)
     old = SimpleNamespace(
         encoder_config=encoder, encoder_state=AbilityEncoder(encoder).state_dict(),
-        model_config=_CONFIG, model_state=state)
+        predictor_config=_CONFIG, predictor_state=state)
     with pytest.raises(RuntimeError, match="real_face_subtype_offset"):
         load_weights(old, "cpu")

@@ -997,7 +997,7 @@ the sweeps, the ablation, and the recorded digest. Run `compare.py` over two sco
 - **FR-063d**: At the end of every epoch, after validation and any checkpoint save, training MUST
   rewrite `<--model-output>/resume.pt` atomically (temporary name, then rename) with: the epoch,
   the optimizer step, a `finished` flag set when the early stopper ends the run, the encoder's and
-  model's full `state_dict` (training-only heads included), the identity table if any, the
+  the effect predictor's full `state_dict` (training-only heads included), the identity table if any, the
   optimizer state, the early stopper's `best` and `since_best`, the noise state (`sigma`, `step`,
   factor, draws since factor), the CPU and CUDA RNG states, the corpus digest, the training
   settings, and every other `TrainEffectModelConfig` field except those in

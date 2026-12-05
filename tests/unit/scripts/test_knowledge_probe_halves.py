@@ -104,7 +104,7 @@ def _context(frozen_corpus, sidecars, probe_model):
         cards_folders=tuple(GEN3_SIDECAR_FOLDERS), altered_card_scripts=None,
         checkpoint=SimpleNamespace(
             provenance=SimpleNamespace(held_out_cards=()), training_settings={"seed": 1},
-            model_config=probe_model.model.config),
+            predictor_config=probe_model.model.config),
         sidecars=lambda: sidecars,
         stratum_shards=lambda name: (
             root / ("training" if name == "training" else f"validation/{name}")

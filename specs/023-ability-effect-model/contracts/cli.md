@@ -366,7 +366,7 @@ hashes differently than the digest `--checkpoint` recorded — a rebuilt dataset
 | Vocabulary or keyword-definition hash mismatch | fail fast with the recorded vs actual hash |
 | Curated corpus (`--corpus`) digest mismatch | fail fast with the recorded vs actual digest |
 | `--variant-checkpoint` split disagreement | fail fast naming both checkpoints |
-| A model state missing a key other than a training-only head's or `option_kind_embedding`'s, or carrying an unexpected one | fail fast naming both lists |
+| A predictor state missing a key other than a training-only head's or `option_kind_embedding`'s, or carrying an unexpected one | fail fast naming both lists |
 | Missing connector JAR | the existing `forge_jvm` error naming the `mvn package` command |
 | Stock (unpatched) Forge | **not** a failure — degrade, stamp `mode = degraded` |
 | Trailing partial line in a shard | **not** a failure — skip it |

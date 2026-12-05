@@ -16,14 +16,13 @@ import torch
 from effects.domain.ability_encoder import AbilityEncoder, AbilityEncoderConfig
 from effects.domain.aux_heads import TRAINING_ONLY_PREFIXES
 from effects.domain.baselines import Baseline
-from effects.domain.checkpoint_layout import require_input_layout
+from effects.domain.checkpoint_layout import CheckpointLayoutError, require_input_layout
 from effects.domain.effect_predictor import EffectPredictor, EffectPredictorConfig
 from effects.domain.settings_shape import require_settings_shape
 from effects.domain.split_provenance import SplitProvenance
 from effects.domain.tokenizer_files import TokenizerFiles
 from price_predictor.infrastructure.torch_checkpoint import (
     copy_atomically,
-    save_checkpoint,
     write_atomically,
 )
 
@@ -90,12 +89,13 @@ class ScoringFlags(NamedTuple):
 
 @dataclass(frozen=True, slots=True)
 class EffectCheckpoint:
-    """One saved effect model, weights plus provenance."""
+    """One saved effect model, the ability encoder's and the effect
+    predictor's weights and configs, plus provenance."""
 
     encoder_config: AbilityEncoderConfig
-    model_config: EffectPredictorConfig
+    predictor_config: EffectPredictorConfig
     encoder_state: dict[str, Any]
-    model_state: dict[str, Any]
+    predictor_state: dict[str, Any]
     provenance: SplitProvenance
     variant: Baseline = Baseline.FULL
     epoch: int = 0
@@ -139,32 +139,32 @@ class EffectCheckpoint:
 
 
 def filter_training_only(state: dict[str, Any]) -> dict[str, Any]:
-    """Drop the training-only heads from a model state dict (FR-076)."""
+    """Drop the training-only heads from a predictor state dict (FR-076)."""
     return {
         key: value for key, value in state.items()
         if not key.startswith(TRAINING_ONLY_PREFIXES)
     }
 
 
-#: Model state a shipped checkpoint may lack: the training-only heads (FR-076).
+#: Predictor state a shipped checkpoint may lack: the training-only heads (FR-076).
 #: Anything else missing is refused, or it would run at random initial weights.
 OPTIONAL_STATE_PREFIXES: tuple[str, ...] = TRAINING_ONLY_PREFIXES
 
 
 def load_weights(checkpoint, device) -> tuple[AbilityEncoder, EffectPredictor]:
-    """The checkpoint's encoder and model on ``device``, in evaluation mode,
-    at the size the checkpoint recorded (FR-061)."""
+    """The checkpoint's encoder and predictor on ``device``, in evaluation
+    mode, at the size the checkpoint recorded (FR-061)."""
     encoder = AbilityEncoder(checkpoint.encoder_config).to(device)
     encoder.load_state_dict(checkpoint.encoder_state)
-    model = EffectPredictor(checkpoint.model_config).to(device)
-    missing, unexpected = model.load_state_dict(checkpoint.model_state, strict=False)
+    predictor = EffectPredictor(checkpoint.predictor_config).to(device)
+    missing, unexpected = predictor.load_state_dict(checkpoint.predictor_state, strict=False)
     absent = [key for key in missing if not key.startswith(OPTIONAL_STATE_PREFIXES)]
     if absent or unexpected:
         raise RuntimeError(
-            f"the checkpoint's model state does not fit the model it declares: "
+            f"the checkpoint's predictor state does not fit the predictor it declares: "
             f"missing {absent}, unexpected {list(unexpected)}"
         )
-    return encoder.eval(), model.eval()
+    return encoder.eval(), predictor.eval()
 
 
 def _config_from(config_cls: type, data: dict[str, Any]) -> Any:
@@ -178,8 +178,8 @@ def encoder_config_from(data: dict[str, Any]) -> AbilityEncoderConfig:
     return _config_from(AbilityEncoderConfig, data)
 
 
-def model_config_from(data: dict[str, Any]) -> EffectPredictorConfig:
-    """A model config from a checkpoint's ``config`` dict (``_config_from``)."""
+def predictor_config_from(data: dict[str, Any]) -> EffectPredictorConfig:
+    """A predictor config from a checkpoint's dict (``_config_from``)."""
     return _config_from(EffectPredictorConfig, data)
 
 
@@ -213,12 +213,12 @@ def _member(name: str, write=_same, read=_same, *, key: str | None = None) -> Pa
 
 
 #: The checkpoint's payload, declared once: ``save`` writes these members and
-#: ``load`` reads them, each required. The model config rides beside them under
-#: ``config`` (``torch_checkpoint.save_checkpoint``).
+#: ``load`` reads them, each required.
 PAYLOAD_MEMBERS: tuple[PayloadMember, ...] = (
     _member("encoder_state", read=_nonempty_encoder_state, key="encoder_state_dict"),
-    _member("model_state", filter_training_only, key="model_state_dict"),
+    _member("predictor_state", filter_training_only, key="predictor_state_dict"),
     _member("encoder_config", asdict, encoder_config_from),
+    _member("predictor_config", asdict, predictor_config_from),
     _member("provenance", SplitProvenance.as_dict, SplitProvenance.from_dict),
     _member("variant", lambda variant: Baseline(variant).value, Baseline),
     _member("epoch"),
@@ -227,11 +227,31 @@ PAYLOAD_MEMBERS: tuple[PayloadMember, ...] = (
     _member("loss_denominators", dict, dict),
     _member("best_control_score"), _member("control_score"), _member("averaged"),
     _member("rule_map_digest"), _member("selection_set_digest"),
-    #: What a variant carries beyond the model (the identity baseline's
+    #: What a variant carries beyond the encoder and predictor (the identity baseline's
     #: embedding table, ``identity_table.IDENTITY_TABLE_KEY``), nested here so
     #: no name in it can collide with a member.
     _member("extra", dict, dict),
 )
+
+
+class CheckpointPayloadError(CheckpointLayoutError):
+    """A checkpoint whose payload holds other members than ``PAYLOAD_MEMBERS``:
+    written by another version of the trainer, under other names."""
+
+
+def require_payload_members(payload: dict[str, Any], path: Path) -> None:
+    """Refuse a payload missing a member, by the member's key, naming the keys
+    it holds that no member reads: a member is never looked for under another
+    name, and none is read with a default."""
+    keys = {member.key for member in PAYLOAD_MEMBERS}
+    missing = sorted(keys - payload.keys())
+    if missing:
+        unread = sorted(payload.keys() - keys)
+        raise CheckpointPayloadError(
+            f"the checkpoint {path} holds no {', '.join(missing)}"
+            + (f" (it holds {', '.join(unread)}, which this code does not read)" if unread else "")
+            + ": it was written by another version of the trainer. Train it again."
+        )
 
 
 class EffectModelStore:
@@ -262,7 +282,7 @@ class EffectModelStore:
             member.key: member.write(getattr(checkpoint, member.attribute))
             for member in PAYLOAD_MEMBERS
         }
-        save_checkpoint(path, payload, checkpoint.model_config)
+        write_atomically(path, lambda temporary: torch.save(payload, temporary))
         logger.info("Saved %s checkpoint to %s", checkpoint.variant, path)
 
     def _unused_path(self, stamp: str) -> Path:
@@ -283,14 +303,13 @@ class EffectModelStore:
                 "'python -m effects train-effect-model' first."
             )
         payload = torch.load(path, map_location="cpu", weights_only=False)
-        model_config = model_config_from(payload.pop("config"))
         # Before anything is read from it (FR-045): a checkpoint trained on
         # another input layout would read inputs this code no longer builds,
         # and an older one is told apart by its recorded layout alone.
-        require_input_layout(payload["training_settings"])
+        require_input_layout(payload.get("training_settings"))
         require_settings_shape(payload["training_settings"], holder="checkpoint")
+        require_payload_members(payload, path)
         return EffectCheckpoint(
-            model_config=model_config,
             **{member.attribute: member.read(payload[member.key]) for member in PAYLOAD_MEMBERS},
         )
 

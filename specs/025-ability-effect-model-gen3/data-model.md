@@ -323,7 +323,7 @@ keywords. The subtype and keyword output lists are `output_vocabularies.py`, rec
 
 ### EffectCheckpoint (extended)
 
-Adds the relation tables (inside the model state), the averaged weights (as the saved state),
+Adds the relation tables (inside the predictor state), the averaged weights (as the saved state),
 `best_control_score`, `control_score`, `averaged`, `rule_map_digest`, `loss_denominators`,
 `selection_set_digest`, each under its own key. Removes `best_val_loss`. `training_settings` is the
 run's settings, the dict `resume.pt` holds under `settings`: every `TrainEffectModelConfig` field

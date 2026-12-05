@@ -171,8 +171,52 @@ def test_a_resume_file_recording_the_settings_in_the_old_shape_is_refused(
     from effects.infrastructure.effect_model_store import ResumeMismatchError
 
     _loop, run = _built_run(monkeypatch, tmp_path)
-    old = {name: value for name, value in run.training_settings.items()
-           if name != "settings_shape"}
-    monkeypatch.setattr(resume_state, "load_resume_state", lambda d: {"settings": old})
+    state = _written_state(monkeypatch, run)
+    state["settings"] = {name: value for name, value in run.training_settings.items()
+                         if name != "settings_shape"}
+    monkeypatch.setattr(resume_state, "load_resume_state", lambda d: state)
     with pytest.raises(ResumeMismatchError, match="settings_shape"):
+        resume_state.restore_resume(run)
+
+
+def _written_state(monkeypatch, run) -> dict:
+    """What ``save_resume`` writes for ``run``, kept in memory."""
+    from effects.application import resume_state
+
+    written = {}
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            resume_state, "save_resume_state", lambda directory, state: written.update(state),
+        )
+        resume_state.save_resume(run, 1)
+    return written
+
+
+def test_a_resume_file_holds_every_member_and_the_predictor_under_its_name(
+    monkeypatch, tmp_path,
+):
+    from effects.application.resume_state import RESUME_MEMBERS
+
+    _loop, run = _built_run(monkeypatch, tmp_path)
+    state = _written_state(monkeypatch, run)
+    assert list(state) == list(RESUME_MEMBERS)
+    assert state["predictor"].keys() == run.model.state_dict().keys()
+
+
+def test_a_resume_file_holding_the_predictor_under_another_name_is_refused_by_name(
+    monkeypatch, tmp_path,
+):
+    """No backward compatibility: a ``resume.pt`` whose predictor weights sit
+    under ``model`` is refused naming both keys (``ResumeMismatchError``, which
+    ``train-effect-model`` exits 1 on), before any weight is loaded."""
+    from effects.application import resume_state
+    from effects.infrastructure.effect_model_store import ResumeMismatchError
+
+    _loop, run = _built_run(monkeypatch, tmp_path)
+    state = _written_state(monkeypatch, run)
+    state["model"] = state.pop("predictor")
+    monkeypatch.setattr(resume_state, "load_resume_state", lambda d: state)
+    with pytest.raises(ResumeMismatchError, match=(
+        r"The resume file holds no predictor \(it holds model, which this code does not read\)"
+    )):
         resume_state.restore_resume(run)

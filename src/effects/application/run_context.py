@@ -80,7 +80,7 @@ def _split_by_decay(module: torch.nn.Module) -> tuple[list, list]:
     return decayed, plain
 
 
-def parameter_groups(encoder, model, identity_table=None) -> list[dict]:
+def parameter_groups(encoder, predictor, identity_table=None) -> list[dict]:
     """Per module, a group with weight decay and one without, both named for
     ``clip_per_group``, which clips the two halves as one norm.
 
@@ -89,7 +89,7 @@ def parameter_groups(encoder, model, identity_table=None) -> list[dict]:
     Decay reaches the weight matrices only; an empty half is
     left out.
     """
-    modules = [("encoder", encoder), ("predictor", model)]
+    modules = [("encoder", encoder), ("predictor", predictor)]
     if identity_table is not None:
         modules.append(("identity", identity_table))
     groups = []
@@ -108,7 +108,7 @@ class RunContext:
     spec: RunSpec
     device: torch.device
     encoder_config: AbilityEncoderConfig
-    model_config: EffectPredictorConfig
+    predictor_config: EffectPredictorConfig
     encoder: AbilityEncoder
     model: EffectPredictor
     optimizer: torch.optim.Optimizer
@@ -221,7 +221,7 @@ def epoch_fields(spec: RunSpec) -> dict[int, tuple[FieldSpec, ...]]:
 
 
 def build_run(spec: RunSpec, preparer: StepPreparer, *, device: torch.device) -> RunContext:
-    """The encoder, the model, the optimizer and both device halves, sized by
+    """The encoder, the predictor, the optimizer and both device halves, sized by
     ``preparer``."""
     config = spec.config
     vocab_size = preparer.tokenizer.vocab_size
@@ -232,7 +232,7 @@ def build_run(spec: RunSpec, preparer: StepPreparer, *, device: torch.device) ->
         d_model=config.encoder_d_model,
         n_layers=config.encoder_layers,
     )
-    model_config = EffectPredictorConfig(
+    predictor_config = EffectPredictorConfig(
         global_features=widths[SlotKind.GLOBAL],
         act_features=widths[SlotKind.ACT],
         player_features=widths[SlotKind.PLAYER],
@@ -246,7 +246,7 @@ def build_run(spec: RunSpec, preparer: StepPreparer, *, device: torch.device) ->
         relation_values=config.relation_values,
     )
     encoder = AbilityEncoder(encoder_config).to(device)
-    model = EffectPredictor(model_config).to(device)
+    predictor = EffectPredictor(predictor_config).to(device)
     masks = baseline_masks(config.variant)
     # The identity baseline's table replaces the encoder's output, so the
     # optimizer has to see it.
@@ -256,7 +256,7 @@ def build_run(spec: RunSpec, preparer: StepPreparer, *, device: torch.device) ->
     noise = NoiseState(config.e_noise, config.steps_per_epoch)
     warmup = warmup_steps(epochs=config.epochs, steps_per_epoch=config.steps_per_epoch)
     average = WeightAverage(
-        {"encoder": encoder, "model": model, "identity_table": identity_table},
+        {"encoder": encoder, "predictor": predictor, "identity_table": identity_table},
         rate=average_rate(
             grad_accum=config.grad_accum, steps_per_epoch=config.steps_per_epoch,
             ema_epochs=config.ema_epochs,
@@ -269,10 +269,10 @@ def build_run(spec: RunSpec, preparer: StepPreparer, *, device: torch.device) ->
     )
     return RunContext(
         spec=spec, device=device,
-        encoder_config=encoder_config, model_config=model_config,
-        encoder=encoder, model=model,
+        encoder_config=encoder_config, predictor_config=predictor_config,
+        encoder=encoder, model=predictor,
         optimizer=torch.optim.AdamW(
-            parameter_groups(encoder, model, identity_table),
+            parameter_groups(encoder, predictor, identity_table),
             lr=LEARNING_RATE,
         ),
         warmup=warmup,

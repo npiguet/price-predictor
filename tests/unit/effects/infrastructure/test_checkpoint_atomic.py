@@ -91,4 +91,4 @@ def test_a_non_best_epochs_file_holds_its_own_score(tmp_path, files):  # noqa: F
     loaded = store.load(path)
     assert (loaded.control_score, loaded.best_control_score) == (0.4, 0.9)
     assert loaded.averaged is False
-    assert torch.is_tensor(next(iter(loaded.model_state.values())))
+    assert torch.is_tensor(next(iter(loaded.predictor_state.values())))

@@ -45,16 +45,19 @@ def test_a_corpus_not_wholly_gen3_or_a_checkpoint_of_another_layout_exits_one(
     monkeypatch,
 ) -> None:
     """contracts/cli.md: evaluate-effect-model reads gen-3 records and a
-    gen-3 checkpoint only (FR-076)."""
+    gen-3 checkpoint only (FR-076), and a checkpoint holding its members under
+    other names is refused as one of another layout."""
     from effects.domain.checkpoint_layout import CheckpointLayoutError
     from effects.domain.shard_generation import (
         OlderGenerationError,
         UnknownGenerationError,
     )
+    from effects.infrastructure.effect_model_store import CheckpointPayloadError
 
     for error in (OlderGenerationError("the record is gen-2"),
                   UnknownGenerationError("generation 4"),
-                  CheckpointLayoutError("gen-2 layout")):
+                  CheckpointLayoutError("gen-2 layout"),
+                  CheckpointPayloadError("holds no predictor_state_dict")):
         def refuse(config, report, error=error):
             raise error
 

@@ -105,14 +105,14 @@ class BuiltModules:
     def model(self, config):
         # The trunk at a size a unit suite can train on a CPU; the workers
         # never build it, so the patch reaches every run alike.
-        self.modules["model"] = EffectPredictor(replace(
+        self.modules["predictor"] = EffectPredictor(replace(
             config, d_model=32, n_layers=1, n_heads=2, ff_dim=64,
         ))
         self.initial.update({
             name: value.detach().clone()
-            for name, value in self.modules["model"].state_dict().items()
+            for name, value in self.modules["predictor"].state_dict().items()
         })
-        return self.modules["model"]
+        return self.modules["predictor"]
 
     def parameters(self) -> dict[str, torch.Tensor]:
         return {

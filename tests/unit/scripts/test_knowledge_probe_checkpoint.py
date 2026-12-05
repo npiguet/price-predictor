@@ -65,7 +65,7 @@ def checkpoint_path(tmp_path_factory, records, sidecars):
     save_vocabulary(vocab, "script", vocab_path)
     encoder_config = AbilityEncoderConfig(vocab_size=len(vocab), e_dim=E_DIM, d_model=16,
                                           n_layers=1, n_heads=2)
-    model_config = EffectPredictorConfig(
+    predictor_config = EffectPredictorConfig(
         global_features=widths[SlotKind.GLOBAL], act_features=widths[SlotKind.ACT],
         player_features=widths[SlotKind.PLAYER], card_features=widths[SlotKind.CARD],
         ability_features=widths[SlotKind.ABILITY], e_dim=E_DIM, vocab_size=len(vocab),
@@ -74,9 +74,9 @@ def checkpoint_path(tmp_path_factory, records, sidecars):
     torch.manual_seed(0)
     store = EffectModelStore(root / "effect-model")
     store.save(EffectCheckpoint(
-        encoder_config=encoder_config, model_config=model_config,
+        encoder_config=encoder_config, predictor_config=predictor_config,
         encoder_state=AbilityEncoder(encoder_config).state_dict(),
-        model_state=EffectPredictor(model_config).state_dict(),
+        predictor_state=EffectPredictor(predictor_config).state_dict(),
         provenance=SplitProvenance(
             vocab_path=str(vocab_path), keyword_definitions_path=str(FIXTURE_KEYWORD_DEFINITIONS),
             vocab_hash=content_hash(vocab_path),

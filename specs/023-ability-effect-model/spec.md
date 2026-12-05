@@ -532,9 +532,9 @@ loss.
   training.
 - **FR-076**: The saved artifact MUST keep the three output heads defined in the root spec's
   § Output heads, and MUST filter out the MLM, script-API, and pairing heads at save time. Loading
-  MUST be strict: a model state missing any key other than the training-only heads' and
+  MUST be strict: a predictor state missing any key other than the training-only heads' and
   `option_kind_embedding`'s, or carrying an unexpected key, MUST be refused rather than run at random
-  initial weights, and the loaded encoder and model MUST be returned in evaluation mode.
+  initial weights, and the loaded encoder and predictor MUST be returned in evaluation mode.
 - **FR-077**: The per-entity head MUST be one shared head mapped over every `[CARD]` and
   `[PLAYER]` output — an affected/unaffected gate, then conditional field groups:
   - permanents and stack entities: zone outcome (categorical: stayed, died, exiled, to hand, library

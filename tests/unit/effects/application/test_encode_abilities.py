@@ -49,7 +49,7 @@ _SAVED_ENCODER = AbilityEncoderConfig(
     vocab_size=32, e_dim=E_DIM, d_model=16, n_layers=1, n_heads=2, ff_dim=32,
 )
 
-_MODEL_CONFIG = EffectPredictorConfig(
+_PREDICTOR_CONFIG = EffectPredictorConfig(
     global_features=8, act_features=6, player_features=10, card_features=12,
     ability_features=7, e_dim=E_DIM, d_model=16, n_layers=1, n_heads=2, ff_dim=32,
 )
@@ -96,9 +96,9 @@ def corpus(tmp_path):
     store = EffectModelStore(tmp_path / "models" / "effect-model")
     store.save(EffectCheckpoint(
         encoder_config=_SAVED_ENCODER,
-        model_config=_MODEL_CONFIG,
+        predictor_config=_PREDICTOR_CONFIG,
         encoder_state=AbilityEncoder(_SAVED_ENCODER).state_dict(),
-        model_state=EffectPredictor(_MODEL_CONFIG).state_dict(),
+        predictor_state=EffectPredictor(_PREDICTOR_CONFIG).state_dict(),
         provenance=SplitProvenance(
             vocab_path=str(vocab), keyword_definitions_path=str(keywords),
             vocab_hash=content_hash(vocab),
@@ -327,9 +327,9 @@ class TestTheRealEncoder:
         store = EffectModelStore(tmp_path / "models" / "effect-model")
         store.save(EffectCheckpoint(
             encoder_config=encoder_config,
-            model_config=_MODEL_CONFIG,
+            predictor_config=_PREDICTOR_CONFIG,
             encoder_state=AbilityEncoder(encoder_config).state_dict(),
-            model_state=EffectPredictor(_MODEL_CONFIG).state_dict(),
+            predictor_state=EffectPredictor(_PREDICTOR_CONFIG).state_dict(),
             provenance=SplitProvenance(
                 vocab_path=str(vocab), keyword_definitions_path=str(keywords),
                 vocab_hash=content_hash(vocab),
@@ -432,7 +432,7 @@ class TestAGen3Checkpoint:
         keywords.write_text("{}", encoding="utf-8")
 
         widths = layout_widths()
-        model_config = EffectPredictorConfig(
+        predictor_config = EffectPredictorConfig(
             global_features=widths[SlotKind.GLOBAL], act_features=widths[SlotKind.ACT],
             player_features=widths[SlotKind.PLAYER], card_features=widths[SlotKind.CARD],
             ability_features=ABILITY_FEATURE_WIDTH, d_model=16, n_layers=1, n_heads=2,
@@ -442,9 +442,9 @@ class TestAGen3Checkpoint:
         torch.manual_seed(0)
         store = EffectModelStore(tmp_path / "models" / "effect-model")
         store.save(EffectCheckpoint(
-            encoder_config=encoder_config, model_config=model_config,
+            encoder_config=encoder_config, predictor_config=predictor_config,
             encoder_state=AbilityEncoder(encoder_config).state_dict(),
-            model_state=EffectPredictor(model_config).state_dict(),
+            predictor_state=EffectPredictor(predictor_config).state_dict(),
             provenance=SplitProvenance(
                 vocab_path=str(vocab), keyword_definitions_path=str(keywords),
                 vocab_hash=content_hash(vocab),

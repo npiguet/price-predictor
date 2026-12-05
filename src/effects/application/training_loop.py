@@ -387,9 +387,9 @@ class TrainingLoop:
     def _checkpoint(self, epoch: int, run: RunContext) -> EffectCheckpoint:
         return EffectCheckpoint(
             encoder_config=run.encoder_config,
-            model_config=run.model_config,
+            predictor_config=run.predictor_config,
             encoder_state=run.encoder.state_dict(),
-            model_state=run.model.state_dict(),
+            predictor_state=run.model.state_dict(),
             provenance=self.spec.facts.provenance(self.config, self.spec.tokenizer_hashes),
             variant=self.config.variant,
             epoch=epoch,

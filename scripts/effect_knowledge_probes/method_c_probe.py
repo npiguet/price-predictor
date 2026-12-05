@@ -31,7 +31,7 @@ def _shallow_model(probe_model, layers: int):
     """A fresh effect model of ``layers`` trunk layers (none for 0), on the probe's device."""
     from effects.domain.effect_predictor import EffectPredictor
 
-    config = replace(probe_model.checkpoint.model_config, n_layers=max(layers, 1))
+    config = replace(probe_model.checkpoint.predictor_config, n_layers=max(layers, 1))
     shallow = EffectPredictor(config).to(probe_model.device)
     if layers == 0:
         shallow.trunk = _NoTrunk()

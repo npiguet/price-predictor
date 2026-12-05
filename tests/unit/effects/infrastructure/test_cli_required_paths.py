@@ -145,8 +145,8 @@ def _checkpoint(root: Path, corpus: Path) -> tuple[Path, Path, Path]:
     store = EffectModelStore(root / "models")
     store.save(EffectCheckpoint(
         encoder_config=encoder,
-        model_config=model, encoder_state=AbilityEncoder(encoder).state_dict(),
-        model_state=EffectPredictor(model).state_dict(),
+        predictor_config=model, encoder_state=AbilityEncoder(encoder).state_dict(),
+        predictor_state=EffectPredictor(model).state_dict(),
         provenance=SplitProvenance(
             vocab_path=str(vocab), keyword_definitions_path=str(keywords),
             vocab_hash=content_hash(vocab), keyword_definitions_hash=content_hash(keywords),
