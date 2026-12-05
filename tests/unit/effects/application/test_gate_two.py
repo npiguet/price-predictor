@@ -20,10 +20,10 @@ from effects.domain.damage_step_keywords import (
     KeywordEffect,
     Subject,
 )
-from effects.domain.effect_head_layout import (
+from effects.domain.evaluation_report import CheckStatus
+from effects.domain.output_layout import (
     FIELDS_BY_NAME,
 )
-from effects.domain.evaluation_report import CheckStatus
 from tests.unit.effects.selection_builders import keyword_score
 
 

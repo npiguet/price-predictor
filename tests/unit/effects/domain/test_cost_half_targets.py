@@ -29,7 +29,9 @@ from pathlib import Path
 import pytest
 import torch
 
-from effects.domain.effect_head_layout import (
+from effects.domain.effect_losses import EntityLossScoring, per_entity_loss
+from effects.domain.effect_targets import derive_targets
+from effects.domain.output_layout import (
     DISPERSED_FIELDS,
     FIELDS_BY_NAME,
     PER_ENTITY_FIELDS,
@@ -39,8 +41,6 @@ from effects.domain.effect_head_layout import (
     HeadField,
     ZoneOutcome,
 )
-from effects.domain.effect_losses import EntityLossScoring, per_entity_loss
-from effects.domain.effect_targets import derive_targets
 from effects.domain.records import EffectRecord, Moment, RecordKind
 from effects.domain.sampling import SamplingClass
 from effects.domain.surface_builder import SurfaceBuilder

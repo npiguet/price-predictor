@@ -32,8 +32,8 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from effects.domain.effect_head_layout import HeadField, ZoneOutcome, counter_field
 from effects.domain.keyword_names import with_implied
+from effects.domain.output_layout import HeadField, ZoneOutcome, counter_field
 from effects.domain.provenance import ProvenanceKey, SidecarLookup
 from effects.domain.records import RecordKind
 from effects.domain.rule_detectors.sba_board import game_ends

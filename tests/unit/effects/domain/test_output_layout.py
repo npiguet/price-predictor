@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from effects.domain.effect_head_layout import (
+from effects.domain.forge_vocabularies import KEYWORD_COUNTERS, NAMED_COUNTERS
+from effects.domain.output_layout import (
     DURATIONS,
     FIELD_SLICES,
     FIELDS_BY_NAME,
@@ -15,7 +16,6 @@ from effects.domain.effect_head_layout import (
     FieldSpec,
     active_fields,
 )
-from effects.domain.forge_vocabularies import KEYWORD_COUNTERS, NAMED_COUNTERS
 from effects.domain.sampling import SAMPLING_CLASSES, SamplingClass
 from effects.domain.state_snapshot import COLORS
 
@@ -101,7 +101,7 @@ class TestFieldSpec:
 
 class TestValueHeadLayout:
     def test_every_amount_has_an_at_least_block_and_no_cost_flag_does(self):
-        from effects.domain.effect_head_layout import (
+        from effects.domain.output_layout import (
             AT_LEAST_SLICES,
             AT_LEAST_STEPS,
             VALUE_SLICES,

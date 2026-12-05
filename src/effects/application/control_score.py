@@ -147,8 +147,8 @@ from effects.application.validation_pass import (
     StepScoring,
     score_steps,
 )
-from effects.domain.effect_head_layout import FieldSpec, active_fields
 from effects.domain.loss_floor import constant_predictor_losses
+from effects.domain.output_layout import FieldSpec, active_fields
 from effects.domain.rule_mask import RuleMask, copy_weights, weighed_by_class
 from effects.domain.sampling import SamplingClass
 from effects.domain.score_scales import clipped, grid_score, non_finite

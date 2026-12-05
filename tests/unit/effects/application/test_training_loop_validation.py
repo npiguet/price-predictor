@@ -15,9 +15,9 @@ from effects.application.train_effect_model import (
 )
 from effects.application.training_log import format_parts
 from effects.application.validation_pass import FloorCache, ValidationSamples
-from effects.domain.effect_head_layout import FIELDS_BY_NAME
 from effects.domain.effect_losses import LossParts
 from effects.domain.loss_floor import constant_predictor_floor
+from effects.domain.output_layout import FIELDS_BY_NAME
 from effects.domain.records import CombatPayload, RecordKind
 from effects.domain.split import HoldoutRule
 from effects.infrastructure.shard_io import write_shard

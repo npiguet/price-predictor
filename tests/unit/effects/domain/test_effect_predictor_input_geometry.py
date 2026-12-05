@@ -1,4 +1,4 @@
-"""The effect head's token geometry: the surface opens with
+"""The effect predictor's token geometry: the surface opens with
 ``[GLOBAL]`` then ``[ACT]``, players before cards; position ids restart at
 each ``[CARD]``; ``[ACT]`` is empty where no single line acts; every slot
 of one kind has one width."""
@@ -20,7 +20,7 @@ from effects.domain.records import (
     RecordKind,
 )
 from tests.unit.effects.batch_builders import slots_of_kind
-from tests.unit.effects.domain.effect_head_input_support import (
+from tests.unit.effects.domain.effect_predictor_input_support import (
     _ANTHEM,
     _BOLT,
     _VECTORS,

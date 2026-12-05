@@ -5,7 +5,7 @@ from __future__ import annotations
 import torch
 
 from effects.domain.baselines import BaselineMasks
-from effects.domain.input_layout import EffectHeadInput, Slot, SlotKind
+from effects.domain.input_layout import EffectPredictorInput, Slot, SlotKind
 from effects.domain.provenance import SidecarLine
 from effects.domain.records import (
     EffectRecord,
@@ -58,7 +58,7 @@ class TestRelationsUnderTheMasks:
         from effects.domain.surface_collation import collate_surfaces
 
         slots = tuple(Slot(kind=SlotKind.CARD, position=i, features=(1.0,)) for i in range(3))
-        return collate_surfaces([EffectHeadInput(slots=slots, relations=((0, 1, 2),))],
+        return collate_surfaces([EffectPredictorInput(slots=slots, relations=((0, 1, 2),))],
                                 e_dim=4, widths={SlotKind.CARD: 1, SlotKind.GLOBAL: 40,
                                                  SlotKind.PLAYER: 1})
 

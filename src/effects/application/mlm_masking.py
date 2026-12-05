@@ -41,7 +41,7 @@ class MaskedTokens:
 @dataclass(frozen=True)
 class MlmMasker:
     """The MLM pass: a second encoder forward over a batch's encoder inputs,
-    so the effect head keeps reading the unmasked ``e``. The mask is drawn on
+    so the effect predictor keeps reading the unmasked ``e``. The mask is drawn on
     the host, so the device never has to report which positions it picked."""
 
     pad_id: int

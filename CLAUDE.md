@@ -9,7 +9,7 @@ ML models for Magic: The Gathering, built on the MTG Forge engine: a card price 
 - `src/price_predictor/` — predicts a card's euro price from its converted card text and printing data. Also owns what every other package reads cards through: the converted card format, the tokenizer and the vocabulary.
 - `src/sealed/` — the sealed-format pipeline: card encoder, deck scorer, deck picker, pool generation and self-play match generation.
 - `src/draft/` — the draft agent (gen-1 imitation, gen-2 RL, gen-3 online GRPO), trained on Forge-generated drafts.
-- `src/effects/` — the ability effect model: a per-ability embedding cache and a state-conditional effect head, trained on effect records collected from Forge games.
+- `src/effects/` — the ability effect model: a per-ability embedding cache and a state-conditional effect predictor, trained on effect records collected from Forge games.
 - `forge-connector/` — the Java Maven module holding the CLI workers the Python packages run against Forge.
 
 The four Python packages are each laid out in hexagonal (ports-and-adapters) style, `domain` → `application` → `infrastructure`. Imports point one way: `sealed` imports from `price_predictor`, and `draft` and `effects` import from both, never the reverse.

@@ -18,14 +18,14 @@ from effects.application.model_loading import Runnable
 from effects.domain.damage_step_keywords import (
     KEYWORDS_BY_NAME,
 )
-from effects.domain.effect_head_layout import (
+from effects.domain.evaluation_report import CheckStatus
+from effects.domain.input_layout import SlotKind
+from effects.domain.output_layout import (
     FIELD_SLICES,
     PER_ENTITY_FIELDS,
     PER_ENTITY_WIDTH,
     ZONE_OUTCOMES,
 )
-from effects.domain.evaluation_report import CheckStatus
-from effects.domain.input_layout import SlotKind
 from effects.domain.records import EffectRecord
 from effects.domain.state_snapshot import (
     CombatStatus,

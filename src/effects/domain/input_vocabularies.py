@@ -3,7 +3,7 @@
 Each list's one-hot ends in an "other" slot; a value is looked up in its
 list's spelling (:func:`vocabulary_slot`), which the input surface and the
 head's targets share. Three card-slot inputs are lists of ids rather than
-features, each id a learned row in ``effect_model.py``: subtypes, chosen
+features, each id a learned row in ``effect_predictor.py``: subtypes, chosen
 creature types (the subtypes' rows) and named counters (a row per counter
 type, scaled by the count).
 """

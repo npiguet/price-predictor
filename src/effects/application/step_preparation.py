@@ -34,12 +34,12 @@ from effects.application.train_effect_model import (
 from effects.domain.aux_heads import TRAINING_HEADS, Head
 from effects.domain.damage_step_keywords import KeywordResolver
 from effects.domain.effect_families import effect_family
-from effects.domain.effect_head_layout import (
-    FieldSpec,
-)
 from effects.domain.effect_targets import derive_targets
 from effects.domain.entity_field_targets import EntityTargetBatch
 from effects.domain.lethality_counterfactuals import Counterfactual
+from effects.domain.output_layout import (
+    FieldSpec,
+)
 from effects.domain.rarity import RarityCoverage, TextGames
 from effects.domain.records import EffectRecord
 from effects.domain.rule_mask import (

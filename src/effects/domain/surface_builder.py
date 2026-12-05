@@ -1,4 +1,4 @@
-"""Snapshot to the effect head's one token surface (:mod:`effects.domain.input_layout`).
+"""Snapshot to the effect predictor's one token surface (:mod:`effects.domain.input_layout`).
 
 The board's cards include the gen-3 snapshot's extras (each library's top card,
 cards exiled with a permanent, a mutated permanent's components, the pending
@@ -24,7 +24,7 @@ from effects.domain.card_features import (
 )
 from effects.domain.input_layout import (
     ACT_SLOT,
-    EffectHeadInput,
+    EffectPredictorInput,
     Slot,
     SlotKind,
     act_features,
@@ -239,7 +239,7 @@ class SurfaceBuilder:
     def build(
         self, record: EffectRecord, stripped: Mapping[str, frozenset[str]] = NO_STRIP,
         board: RecordBoard | None = None,
-    ) -> EffectHeadInput:
+    ) -> EffectPredictorInput:
         """One record's surface, over ``board`` where the caller has read it
         (:func:`record_board`), else the board read here.
 
@@ -297,7 +297,7 @@ class SurfaceBuilder:
             )
             relations.add_card(card.entity, len(slots), block, keys)
             slots += block
-        return EffectHeadInput(
+        return EffectPredictorInput(
             slots=tuple(slots), entity_slots=tuple(entity_slots),
             relations=relations.build(record), unremovable=tuple(unremovable),
         )

@@ -17,7 +17,7 @@ from effects.domain.ability_encoder import AbilityEncoder, AbilityEncoderConfig
 from effects.domain.aux_heads import TRAINING_ONLY_PREFIXES
 from effects.domain.baselines import Baseline
 from effects.domain.checkpoint_layout import require_input_layout
-from effects.domain.effect_model import EffectModel, EffectModelConfig
+from effects.domain.effect_predictor import EffectPredictor, EffectPredictorConfig
 from effects.domain.settings_shape import require_settings_shape
 from effects.domain.split_provenance import SplitProvenance
 from effects.domain.tokenizer_files import TokenizerFiles
@@ -93,7 +93,7 @@ class EffectCheckpoint:
     """One saved effect model, weights plus provenance."""
 
     encoder_config: AbilityEncoderConfig
-    model_config: EffectModelConfig
+    model_config: EffectPredictorConfig
     encoder_state: dict[str, Any]
     model_state: dict[str, Any]
     provenance: SplitProvenance
@@ -151,12 +151,12 @@ def filter_training_only(state: dict[str, Any]) -> dict[str, Any]:
 OPTIONAL_STATE_PREFIXES: tuple[str, ...] = TRAINING_ONLY_PREFIXES
 
 
-def load_weights(checkpoint, device) -> tuple[AbilityEncoder, EffectModel]:
+def load_weights(checkpoint, device) -> tuple[AbilityEncoder, EffectPredictor]:
     """The checkpoint's encoder and model on ``device``, in evaluation mode,
     at the size the checkpoint recorded (FR-061)."""
     encoder = AbilityEncoder(checkpoint.encoder_config).to(device)
     encoder.load_state_dict(checkpoint.encoder_state)
-    model = EffectModel(checkpoint.model_config).to(device)
+    model = EffectPredictor(checkpoint.model_config).to(device)
     missing, unexpected = model.load_state_dict(checkpoint.model_state, strict=False)
     absent = [key for key in missing if not key.startswith(OPTIONAL_STATE_PREFIXES)]
     if absent or unexpected:
@@ -178,9 +178,9 @@ def encoder_config_from(data: dict[str, Any]) -> AbilityEncoderConfig:
     return _config_from(AbilityEncoderConfig, data)
 
 
-def model_config_from(data: dict[str, Any]) -> EffectModelConfig:
+def model_config_from(data: dict[str, Any]) -> EffectPredictorConfig:
     """A model config from a checkpoint's ``config`` dict (``_config_from``)."""
-    return _config_from(EffectModelConfig, data)
+    return _config_from(EffectPredictorConfig, data)
 
 
 def _nonempty_encoder_state(state: dict[str, Any]) -> dict[str, Any]:

@@ -28,7 +28,7 @@ _MANA_SHARD_RE = re.compile(r"^(\d+|[XYZ]|[WUBRGCS](/[WUBRGCP2])*|2/[WUBRG])$")
 _HYBRID_SHARD_RE = re.compile(r"^(?:[WUBRG]{2}P?|[WUBRG]P|C[WUBRG])$")
 
 _COLORS = {"white", "blue", "black", "red", "green", "colorless"}
-#: After Forge's ``CardType.isACardType``. Not the effect head's frozen
+#: After Forge's ``CardType.isACardType``. Not the effect predictor's frozen
 #: ``CARD_TYPES``, which a change here must not move.
 _CARD_TYPES = {
     "artifact", "battle", "creature", "enchantment", "instant", "kindred",

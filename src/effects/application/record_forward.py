@@ -39,8 +39,8 @@ if TYPE_CHECKING:
         PreparedBatch,
         SurfaceBatcher,
     )
-    from effects.domain.effect_head_layout import FieldSpec
     from effects.domain.entity_field_targets import EntityTargetBatch
+    from effects.domain.output_layout import FieldSpec
 
 #: Records per forward pass wherever a caller names no size: gate 1, the
 #: breakdowns and the probes.
@@ -180,7 +180,7 @@ class RecordForward:
 @dataclass(frozen=True)
 class EntityScoring:
     """What :func:`entity_chunks` runs a pass with: the forward, the batcher
-    that prepares each chunk, and the head fields whose targets are read."""
+    that prepares each chunk, and the per-entity head's fields whose targets are read."""
 
     forward: RecordForward
     batcher: SurfaceBatcher

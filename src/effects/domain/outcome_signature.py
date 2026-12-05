@@ -5,7 +5,7 @@ pairs over its entities, which splits a sampling class's family into cells
 
 from __future__ import annotations
 
-from effects.domain.effect_head_layout import ZONE_OUTCOMES, HeadField, ZoneOutcome
+from effects.domain.output_layout import ZONE_OUTCOMES, HeadField, ZoneOutcome
 from effects.domain.record_reading import RecordReading
 from effects.domain.records import RecordKind, ResolutionOutcome
 from effects.domain.sampling import SamplingClass

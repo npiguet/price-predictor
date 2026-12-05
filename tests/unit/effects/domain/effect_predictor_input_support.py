@@ -1,4 +1,4 @@
-"""Builders the ``test_effect_head_input_*`` modules share: a record on a
+"""Builders the ``test_effect_predictor_input_*`` modules share: a record on a
 two-player board with two cards, the surface built from it over a line
 lookup of plain callables, a card's lines and parts, and the lookups of
 a surface's slots and relations by what they stand for."""

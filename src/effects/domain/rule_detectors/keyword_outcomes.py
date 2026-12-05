@@ -13,8 +13,8 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 
 from effects.domain.damage_step_keywords import KeywordEffect
-from effects.domain.effect_head_layout import HeadField, counter_field
 from effects.domain.event_schema import Event, EventType
+from effects.domain.output_layout import HeadField, counter_field
 
 _DEATH_ZONES = frozenset({"graveyard", "exile"})
 _M1M1 = counter_field("M1M1")

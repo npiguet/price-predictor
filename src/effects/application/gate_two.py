@@ -34,7 +34,6 @@ from effects.domain.damage_step_keywords import (
     KeywordResolver,
     qualifying_observations,
 )
-from effects.domain.effect_head_layout import FIELDS_BY_NAME, FieldSpec, FieldType
 from effects.domain.evaluation_report import (
     CheckName,
     CheckResult,
@@ -42,6 +41,7 @@ from effects.domain.evaluation_report import (
     KeywordVerdict,
 )
 from effects.domain.head_decoding import HeadReading
+from effects.domain.output_layout import FIELDS_BY_NAME, FieldSpec, FieldType
 from effects.domain.records import EffectRecord, distinct_records
 from effects.domain.strata import Stratum
 from effects.domain.surface_builder import NO_STRIP
@@ -368,7 +368,7 @@ def _subject_vectors(
     surface, outputs: torch.Tensor, row: DamageStepKeyword,
     participant: CombatParticipant,
 ) -> dict[str, torch.Tensor]:
-    """The head's output row for each subject this row reads; ``outputs`` is
+    """The per-entity head's output row for each subject this row reads; ``outputs`` is
     the surface's, one row per entity slot.
 
     Per surface, because dropping the keyword's ability token shifts every

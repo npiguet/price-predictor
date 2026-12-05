@@ -47,7 +47,6 @@ from typing import Protocol
 import numpy as np
 
 from effects.domain.board_edits import BoardEdit
-from effects.domain.effect_head_layout import ZONE_OUTCOMES, HeadField, ZoneOutcome
 from effects.domain.effect_targets import derive_targets
 from effects.domain.lethality_counterfactuals import (
     AmountText,
@@ -56,6 +55,7 @@ from effects.domain.lethality_counterfactuals import (
     qualify,
     stated_effect,
 )
+from effects.domain.output_layout import ZONE_OUTCOMES, HeadField, ZoneOutcome
 from effects.domain.records import CombatPayload, PlayabilityBlockersPayload, RecordKind
 from effects.domain.rule_detectors.sba_board import game_ends
 from effects.domain.rule_outcomes import (

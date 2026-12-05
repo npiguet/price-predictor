@@ -9,10 +9,10 @@ import pytest
 import scan_output_vocabularies as sov
 from _lib.generated_module import FORGE
 
-from effects.domain.effect_head_layout import OVERLAY_KEYWORDS
 from effects.domain.event_schema import Event, EventType
 from effects.domain.forge_vocabularies import SUBTYPES
 from effects.domain.keyword_names import normalize_keyword
+from effects.domain.output_layout import OVERLAY_KEYWORDS
 from effects.domain.output_list_survey import (
     keywords_named,
     ordered_keywords,

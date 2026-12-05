@@ -7,7 +7,7 @@ import pytest
 
 from effects.domain.card_features import card_features, card_segments, counter_rows
 from effects.domain.input_layout import SlotKind
-from tests.unit.effects.domain.effect_head_input_support import (
+from tests.unit.effects.domain.effect_predictor_input_support import (
     E_DIM,
     _build,
 )
@@ -58,7 +58,7 @@ class TestTheGen3FixtureInTheModel:
     def test_the_fixture_runs_through_the_model(self, gen3_records):
         import torch
 
-        from effects.domain.effect_model import EffectModel, EffectModelConfig
+        from effects.domain.effect_predictor import EffectPredictor, EffectPredictorConfig
         from effects.domain.slot_lines import ABILITY_FEATURE_WIDTH
         from effects.domain.slot_widths import layout_widths
         from effects.domain.surface_collation import collate_surfaces
@@ -73,7 +73,7 @@ class TestTheGen3FixtureInTheModel:
         inputs = collate_surfaces(surfaces, e_dim=E_DIM, widths=widths)
         assert inputs.relations.shape[0] == sum(len(s.relations) for s in surfaces) > 0
         torch.manual_seed(0)
-        model = EffectModel(EffectModelConfig(
+        model = EffectPredictor(EffectPredictorConfig(
             global_features=widths[SlotKind.GLOBAL], act_features=widths[SlotKind.ACT],
             player_features=widths[SlotKind.PLAYER], card_features=widths[SlotKind.CARD],
             ability_features=widths[SlotKind.ABILITY], e_dim=E_DIM,

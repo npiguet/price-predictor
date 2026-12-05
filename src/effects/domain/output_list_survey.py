@@ -12,11 +12,11 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from effects.domain.effect_head_layout import OVERLAY_KEYWORDS
 from effects.domain.event_schema import Event, EventType
 from effects.domain.forge_vocabularies import SUBTYPES
 from effects.domain.input_vocabularies import CARD_TYPES, SUPERTYPES
 from effects.domain.keyword_names import changed_keyword, normalize_keyword
+from effects.domain.output_layout import OVERLAY_KEYWORDS
 from effects.domain.records import ContinuousPayload, Contribution, EffectRecord, events_of
 
 _SUBTYPE_ORDER: dict[str, int] = {name: index for index, name in enumerate(SUBTYPES)}

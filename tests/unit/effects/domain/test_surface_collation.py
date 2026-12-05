@@ -6,18 +6,18 @@ import random
 
 import torch
 
-from effects.domain.input_layout import EffectHeadInput, Slot, SlotKind
+from effects.domain.input_layout import EffectPredictorInput, Slot, SlotKind
 from effects.domain.records import CombatPayload, RecordKind
 from effects.domain.surface_collation import collate_surfaces, scatter_e_rows
 
 
 class TestScatterERows:
-    """How the ability encoder's output reaches the effect head.
+    """How the ability encoder's output reaches the effect predictor.
 
     A surface built for training carries row indices rather than values, and
     this is where the rows become vectors. Both properties below are the reason
     it exists: a per-slot round trip through the host would sever the gradient,
-    and the effect head's loss would then never reach the encoder at all.
+    and the effect predictor's loss would then never reach the encoder at all.
     """
 
     def _matrix(self) -> torch.Tensor:
@@ -125,7 +125,7 @@ class TestCollateSurfaces:
             assert torch.equal(getattr(got, name), want[name]), name
 
     def test_a_batch_of_real_surfaces_collates_identically(self):
-        from tests.unit.effects.domain.effect_head_input_support import (
+        from tests.unit.effects.domain.effect_predictor_input_support import (
             _build,
             _entity,
             _record,
@@ -180,7 +180,7 @@ class TestCollateSurfaces:
                     kind=kind, position=position, features=features,
                     e_row=row, e_vector=None if row is not None else e,
                 ))
-            surfaces.append(EffectHeadInput(slots=tuple(slots)))
+            surfaces.append(EffectPredictorInput(slots=tuple(slots)))
         self._assert_same(surfaces, e_dim=e_dim, widths=widths)
 
     def test_an_empty_batch_keeps_its_shapes(self):
@@ -192,7 +192,7 @@ class TestRelations:
 
     def _surface(self, relations):
         slots = tuple(Slot(kind=SlotKind.CARD, position=i, features=(0.0,)) for i in range(3))
-        return EffectHeadInput(slots=slots, relations=tuple(relations))
+        return EffectPredictorInput(slots=slots, relations=tuple(relations))
 
     def test_rows_carry_their_batch_index(self):
         inputs = collate_surfaces(

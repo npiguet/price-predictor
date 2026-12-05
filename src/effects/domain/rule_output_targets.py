@@ -33,7 +33,9 @@ from effects.domain.aux_head_targets import (
     supervises_created_objects,
     verdict_targets,
 )
-from effects.domain.effect_head_layout import (
+from effects.domain.effect_targets import RecordTargets, derive_targets
+from effects.domain.field_types import FieldType
+from effects.domain.output_layout import (
     CREATED_OBJECT_SLOTS,
     CREATED_SLOT_WIDTH,
     FIELDS_BY_NAME,
@@ -43,8 +45,6 @@ from effects.domain.effect_head_layout import (
     FieldSpec,
     RecordHeadLayout,
 )
-from effects.domain.effect_targets import RecordTargets, derive_targets
-from effects.domain.field_types import FieldType
 from effects.domain.records import EffectRecord
 from effects.domain.rule_catalogue import Polarity
 from effects.domain.rule_mask import CREATED_OBJECTS_OUTPUT, GATE_OUTPUT

@@ -46,7 +46,7 @@ class TestItemScore:
 
 class TestReadouts:
     def test_every_probe_question_has_a_readout(self):
-        from effects.domain.effect_head_layout import FAILED_CHECKS
+        from effects.domain.output_layout import FAILED_CHECKS
 
         assert set(READOUTS) == {
             "affected", "dies", "damage_taken", "pt_until_end_of_turn", "may_block",
@@ -57,7 +57,7 @@ class TestReadouts:
     def test_a_verdict_is_read_from_the_record_and_ignores_the_slot(self):
         import torch
 
-        from effects.domain.effect_head_layout import VERDICT_LAYOUT, VERDICT_WIDTH
+        from effects.domain.output_layout import VERDICT_LAYOUT, VERDICT_WIDTH
 
         verdict = torch.zeros(2, VERDICT_WIDTH)
         verdict[1, VERDICT_LAYOUT.slices["trigger_fired"][0]] = 2.0
@@ -69,7 +69,7 @@ class TestReadouts:
     def test_a_failed_check_reads_its_own_member_column(self):
         import torch
 
-        from effects.domain.effect_head_layout import (
+        from effects.domain.output_layout import (
             FAILED_CHECKS,
             VERDICT_LAYOUT,
             VERDICT_WIDTH,
@@ -86,7 +86,7 @@ class TestReadouts:
     def test_target_legality_reads_the_field_at_the_slot_ungated(self):
         import torch
 
-        from effects.domain.effect_head_layout import FIELD_SLICES, PER_ENTITY_WIDTH
+        from effects.domain.output_layout import FIELD_SLICES, PER_ENTITY_WIDTH
 
         outputs = torch.full((1, 3, PER_ENTITY_WIDTH), -9.0)
         outputs[0, 2, FIELD_SLICES["target_legal"][0]] = 0.0

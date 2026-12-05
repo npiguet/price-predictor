@@ -101,7 +101,7 @@ What the collectors must read of the hooks:
 - A checkout whose patch predates the `…Without` methods collects no continuous records at all rather than leaking ones.
 - Continuous records are read at every phase boundary but the untap step's. No player gets priority there, and the live game has not yet re-applied its statics for the new turn, so a record there could describe a board the rules do not hold.
 - `types` and `colors` are each one flat token list: a bare token is added, `-x` removed, and a lone `=` marks a line the static sets outright.
-- Subtypes and supertypes are recorded and then dropped at target derivation, because `types_gained` and `types_lost` cover the core types only. The record is the archive; a head reads a subset.
+- Subtypes and supertypes are recorded and then dropped at target derivation, because `types_gained` and `types_lost` cover the core types only. The record is the archive; the effect predictor reads a subset.
 - Under a `=` the lost fields are the entity's own types and colours on the board without the static, less what the `=` sets; an entity not on that board leaves them unknown (`effect_targets.py`).
 
 ## Token script ids

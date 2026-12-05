@@ -17,12 +17,6 @@ from dataclasses import dataclass
 import numpy as np
 import torch
 
-from effects.domain.effect_head_layout import (
-    DISPERSION_INDEX,
-    FIELDS_BY_NAME,
-    GATE_INDEX,
-    HeadField,
-)
 from effects.domain.effect_losses import magnitude_target
 from effects.domain.entity_field_targets import EntityTargetBatch
 from effects.domain.field_kinds import negative_binomial_deviance
@@ -31,6 +25,12 @@ from effects.domain.head_decoding import (
     field_outputs,
 )
 from effects.domain.input_layout import MAGNITUDE_CAP
+from effects.domain.output_layout import (
+    DISPERSION_INDEX,
+    FIELDS_BY_NAME,
+    GATE_INDEX,
+    HeadField,
+)
 
 # Gate thresholds (FR-118, FR-123): contract, not tuning.
 GATE1_MIN_GATE_F1_GAIN = 0.05

@@ -5,8 +5,8 @@ import com.pricepredictor.connector.WireNamed;
 /**
  * How long an event's outcome lasts, as its {@code duration} spells it.
  *
- * <p>The effect head's three buckets; {@code DURATIONS} in
- * {@code effect_head_layout.py} is the other half of this vocabulary. Forge
+ * <p>The effect predictor's three buckets; {@code DURATIONS} in
+ * {@code output_layout.py} is the other half of this vocabulary. Forge
  * spells a script's duration a dozen ways, and {@link EventAttribution} is
  * what folds them into these.
  */

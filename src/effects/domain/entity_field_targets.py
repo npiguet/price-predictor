@@ -1,5 +1,5 @@
 """A batch's per-entity targets, as tensors; kept apart from the
-torch-free ``effect_head_layout`` so curation never loads torch."""
+torch-free ``output_layout`` so curation never loads torch."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from functools import cached_property
 
 import torch
 
-from effects.domain.effect_head_layout import FIELDS_BY_NAME
+from effects.domain.output_layout import FIELDS_BY_NAME
 
 
 @dataclass(frozen=True)

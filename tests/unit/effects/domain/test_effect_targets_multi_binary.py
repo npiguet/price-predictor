@@ -3,10 +3,10 @@ an event gains or loses."""
 
 from __future__ import annotations
 
-from effects.domain.effect_head_layout import LIBRARY_EVENTS, OVERLAY_KEYWORDS
 from effects.domain.effect_targets import derive_targets
 from effects.domain.event_schema import Event, EventType
 from effects.domain.input_vocabularies import CARD_TYPES
+from effects.domain.output_layout import LIBRARY_EVENTS, OVERLAY_KEYWORDS
 from effects.domain.records import (
     ContinuousPayload,
     Contribution,

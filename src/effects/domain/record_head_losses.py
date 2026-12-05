@@ -15,7 +15,11 @@ from typing import ClassVar
 import torch
 import torch.nn.functional as functional
 
-from effects.domain.effect_head_layout import (
+from effects.domain.field_kinds import FIELD_KINDS, FieldScoring, counted, negative_binomial
+from effects.domain.head_targets import HeadTargetParts
+from effects.domain.input_layout import MAGNITUDE_CAP
+from effects.domain.loss_rows import Rows, per_row, scaled
+from effects.domain.output_layout import (
     CREATED_MAGNITUDES,
     CREATED_OBJECT_SLOTS,
     CREATED_SLOT_WIDTH,
@@ -25,10 +29,6 @@ from effects.domain.effect_head_layout import (
     CreatedSlot,
     RecordHeadLayout,
 )
-from effects.domain.field_kinds import FIELD_KINDS, FieldScoring, counted, negative_binomial
-from effects.domain.head_targets import HeadTargetParts
-from effects.domain.input_layout import MAGNITUDE_CAP
-from effects.domain.loss_rows import Rows, per_row, scaled
 
 
 @dataclass(frozen=True, slots=True)

@@ -68,7 +68,7 @@ def _component(build, by_half) -> dict:
 def _standard_errors(halves) -> dict:
     """The deviance sample's kept terms in each stratum and half: the gate,
     three per-entity fields, a verdict field and two created-objects terms."""
-    from effects.domain.effect_head_layout import GATE_TERM
+    from effects.domain.output_layout import GATE_TERM
     from effects.domain.selection_set import DEVIANCE, item_key
 
     terms = (GATE_TERM, "zone_outcome", "damage_taken", "pt_change",

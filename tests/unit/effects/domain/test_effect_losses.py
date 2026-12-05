@@ -12,7 +12,8 @@ import pytest
 import torch
 import torch.nn.functional as functional
 
-from effects.domain.effect_head_layout import (
+from effects.domain.effect_losses import EntityLossScoring, field_loss, per_entity_loss
+from effects.domain.output_layout import (
     CREATED_DISPERSED,
     CREATED_OBJECT_SLOTS,
     CREATED_OBJECTS_WIDTH,
@@ -29,7 +30,6 @@ from effects.domain.effect_head_layout import (
     ZONE_OUTCOMES,
     FieldType,
 )
-from effects.domain.effect_losses import EntityLossScoring, field_loss, per_entity_loss
 from effects.domain.record_head_losses import (
     CreatedTargets,
     HeadScoring,
@@ -355,7 +355,7 @@ class TestGen2Losses:
         )
 
     def test_the_value_loss_skips_masked_targets(self):
-        from effects.domain.effect_head_layout import VALUE_DISPERSED, VALUE_WIDTH
+        from effects.domain.output_layout import VALUE_DISPERSED, VALUE_WIDTH
         from effects.domain.text_head_losses import value_loss
         from effects.domain.value_targets import VALUE_TARGETS
 
@@ -367,7 +367,7 @@ class TestGen2Losses:
         assert float(value_loss(prediction, target, ~none, log_dispersion=dispersion)) > 0.0
 
     def test_at_least_bits_read_the_magnitude(self):
-        from effects.domain.effect_head_layout import AT_LEAST_STEPS
+        from effects.domain.output_layout import AT_LEAST_STEPS
         from effects.domain.text_head_losses import at_least_targets
 
         bits = at_least_targets(torch.tensor([0.0, 3.0, -2.0, 45.0]))
@@ -378,7 +378,7 @@ class TestGen2Losses:
         assert bits[3].sum() == AT_LEAST_STEPS
 
     def test_the_value_loss_scores_the_at_least_bits(self):
-        from effects.domain.effect_head_layout import (
+        from effects.domain.output_layout import (
             AT_LEAST_SLICES,
             VALUE_DISPERSED,
             VALUE_WIDTH,

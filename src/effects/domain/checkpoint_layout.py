@@ -19,24 +19,6 @@ from effects.domain.card_features import (
     CARD_PARTS,
     MUST_BE_BLOCKED_KEYWORDS,
 )
-from effects.domain.effect_head_layout import (
-    COUNTER_TYPES,
-    CREATED_KINDS,
-    CREATED_TERMS,
-    DAY_NIGHT_CHANGES,
-    DURATIONS,
-    FAILED_CHECKS,
-    GATE_TERM,
-    GLOBAL_LAYOUT,
-    LIBRARY_EVENTS,
-    PER_ENTITY_FIELDS,
-    REPLACEMENT_RESULTS,
-    RESOLUTION_OUTCOMES,
-    TURN_STRUCTURE_CHANGES,
-    VERDICT_LAYOUT,
-    ZONE_OUTCOMES,
-    RecordHeadLayout,
-)
 from effects.domain.field_types import DIRECTIONS, FieldType
 from effects.domain.forge_vocabularies import KEYWORD_COUNTERS, NAMED_COUNTERS, SUBTYPES
 from effects.domain.input_layout import SlotKind
@@ -63,6 +45,24 @@ from effects.domain.input_vocabularies import (
     ZONES,
 )
 from effects.domain.kept_keyword_flags import KEPT_KEYWORD_FLAGS
+from effects.domain.output_layout import (
+    COUNTER_TYPES,
+    CREATED_KINDS,
+    CREATED_TERMS,
+    DAY_NIGHT_CHANGES,
+    DURATIONS,
+    FAILED_CHECKS,
+    GATE_TERM,
+    GLOBAL_LAYOUT,
+    LIBRARY_EVENTS,
+    PER_ENTITY_FIELDS,
+    REPLACEMENT_RESULTS,
+    RESOLUTION_OUTCOMES,
+    TURN_STRUCTURE_CHANGES,
+    VERDICT_LAYOUT,
+    ZONE_OUTCOMES,
+    RecordHeadLayout,
+)
 from effects.domain.output_vocabularies import KEYWORDS_CHANGED, SUBTYPES_CHANGED
 from effects.domain.relation_types import RELATION_TYPES, TARGET_INDICES
 from effects.domain.state_snapshot import COLORS

@@ -11,7 +11,7 @@ import java.util.function.Predicate;
  * characteristics, as an entity's {@code designations} spell them.
  *
  * <p>Constants are in wire-name order, so a card's list is written sorted.
- * {@code DESIGNATIONS} in {@code effect_head_input.py} (and its twin in {@code
+ * {@code DESIGNATIONS} in {@code input_vocabularies.py} (and its twin in {@code
  * rule_detectors/declared_values.py}) is the other half of this vocabulary, in
  * the same order.
  */

@@ -20,7 +20,7 @@ from effects.domain.baselines import (
     Baseline,
 )
 from effects.domain.checkpoint_layout import INPUT_LAYOUT, INPUT_LAYOUT_KEY, layout_settings
-from effects.domain.effect_model import EffectModel, EffectModelConfig
+from effects.domain.effect_predictor import EffectPredictor, EffectPredictorConfig
 from effects.domain.settings_shape import SETTINGS_SHAPE, SETTINGS_SHAPE_KEY
 from effects.domain.split_provenance import SplitProvenance
 from effects.domain.tokenizer_files import TokenizerFiles
@@ -38,7 +38,7 @@ from effects.infrastructure.effect_model_store import (
     verify_hashes,
 )
 
-_MODEL_CONFIG = EffectModelConfig(
+_MODEL_CONFIG = EffectPredictorConfig(
     global_features=8, act_features=6, player_features=10, card_features=12,
     ability_features=7, e_dim=4, vocab_size=32, n_api_types=5, n_param_keys=7,
     d_model=16, n_layers=1, n_heads=2, ff_dim=32,
@@ -66,7 +66,7 @@ def _provenance(files, **overrides) -> SplitProvenance:
 
 def _checkpoint(files, **overrides) -> EffectCheckpoint:
     torch.manual_seed(0)
-    model = EffectModel(_MODEL_CONFIG)
+    model = EffectPredictor(_MODEL_CONFIG)
     defaults = {
         "encoder_config": _ENCODER_CONFIG,
         "model_config": _MODEL_CONFIG,

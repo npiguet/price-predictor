@@ -14,7 +14,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from effects.domain.effect_head_layout import ZONE_OUTCOMES
 from effects.domain.effect_targets import derive_targets
 from effects.domain.event_schema import Event, EventType
 from effects.domain.lethality_counterfactuals import (
@@ -27,6 +26,7 @@ from effects.domain.lethality_counterfactuals import (
     lethal,
     qualify,
 )
+from effects.domain.output_layout import ZONE_OUTCOMES
 from effects.domain.provenance import ProvenanceKey, SourceTree
 from effects.domain.records import EffectRecord, ResolutionPayload
 from effects.domain.state_snapshot import (

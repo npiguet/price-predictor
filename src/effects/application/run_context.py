@@ -44,10 +44,10 @@ from effects.domain.ability_encoder import (
 from effects.domain.ability_tokenizer import TOKENIZER_RULES, TOKENIZER_RULES_KEY
 from effects.domain.baselines import baseline_masks
 from effects.domain.checkpoint_layout import layout_settings
-from effects.domain.effect_head_layout import FieldSpec
-from effects.domain.effect_model import EffectModel, EffectModelConfig
+from effects.domain.effect_predictor import EffectPredictor, EffectPredictorConfig
 from effects.domain.input_layout import SlotKind
 from effects.domain.loss_denominators import LossDenominators
+from effects.domain.output_layout import FieldSpec
 from effects.domain.settings_shape import SETTINGS_SHAPE, SETTINGS_SHAPE_KEY
 from effects.infrastructure.sidecar_io import script_vocabularies
 from effects.infrastructure.vocabulary_file import vocabulary_surface
@@ -84,12 +84,12 @@ def parameter_groups(encoder, model, identity_table=None) -> list[dict]:
     """Per module, a group with weight decay and one without, both named for
     ``clip_per_group``, which clips the two halves as one norm.
 
-    Clipped apart (FR-095): the head's gradient norm runs several times the
+    Clipped apart (FR-095): the predictor's gradient norm runs several times the
     encoder's, and a joint clip would shrink the encoder's update by it.
     Decay reaches the weight matrices only; an empty half is
     left out.
     """
-    modules = [("encoder", encoder), ("head", model)]
+    modules = [("encoder", encoder), ("predictor", model)]
     if identity_table is not None:
         modules.append(("identity", identity_table))
     groups = []
@@ -108,9 +108,9 @@ class RunContext:
     spec: RunSpec
     device: torch.device
     encoder_config: AbilityEncoderConfig
-    model_config: EffectModelConfig
+    model_config: EffectPredictorConfig
     encoder: AbilityEncoder
-    model: EffectModel
+    model: EffectPredictor
     optimizer: torch.optim.Optimizer
     warmup: int
     #: The host half of the steps this process prepares, and of validation.
@@ -232,7 +232,7 @@ def build_run(spec: RunSpec, preparer: StepPreparer, *, device: torch.device) ->
         d_model=config.encoder_d_model,
         n_layers=config.encoder_layers,
     )
-    model_config = EffectModelConfig(
+    model_config = EffectPredictorConfig(
         global_features=widths[SlotKind.GLOBAL],
         act_features=widths[SlotKind.ACT],
         player_features=widths[SlotKind.PLAYER],
@@ -246,7 +246,7 @@ def build_run(spec: RunSpec, preparer: StepPreparer, *, device: torch.device) ->
         relation_values=config.relation_values,
     )
     encoder = AbilityEncoder(encoder_config).to(device)
-    model = EffectModel(model_config).to(device)
+    model = EffectPredictor(model_config).to(device)
     masks = baseline_masks(config.variant)
     # The identity baseline's table replaces the encoder's output, so the
     # optimizer has to see it.

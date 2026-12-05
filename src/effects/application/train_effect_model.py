@@ -192,7 +192,7 @@ class TrainEffectModelConfig:
     ))
     variant: Baseline = setting(COMPARED, ALWAYS, default=Baseline.FULL)
     e_dim: int = setting(COMPARED, ALWAYS, default=256, help=(
-        "Width of each ability's vector e, the encoder's output the effect head "
+        "Width of each ability's vector e, the encoder's output the effect predictor "
         "reads (default: %(default)s)"
     ))
     relation_values: bool = setting(COMPARED, ALWAYS, default=True, type=on_off, help=(
@@ -605,7 +605,7 @@ def _corpus_inputs(store: CorpusStore, manifest: CorpusManifest):
 
 
 def run(config: TrainEffectModelConfig) -> int:
-    """Train the encoder and effect head jointly. Returns an exit code; a
+    """Train the encoder and effect predictor jointly. Returns an exit code; a
     corpus it cannot train on is refused by exception, which the CLI maps to
     one.
 

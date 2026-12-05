@@ -12,7 +12,7 @@ stand-in family of ``test_cost_half_rule_mask``.
 from __future__ import annotations
 
 from effects.application.freeze_selection_set import RuleTestRules
-from effects.domain.effect_head_layout import HeadField
+from effects.domain.output_layout import HeadField
 from effects.domain.rule_catalogue import Polarity
 from effects.domain.rule_detectors import tag_record
 from tests.unit.effects.domain.test_cost_half_rule_mask import RULE, _index

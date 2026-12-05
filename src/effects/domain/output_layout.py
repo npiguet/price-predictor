@@ -1,4 +1,4 @@
-"""The effect head's output layout: every field, slot and bit, and where it sits.
+"""The effect predictor's output layout: every field, slot and bit, and where it sits.
 
 A field is scored on an affected entity only where present (FR-077, FR-081):
 the record wrote a value, or the field has a **silent** value — what "affected,

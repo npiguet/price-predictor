@@ -28,8 +28,8 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from effects.domain.damage_step_keywords import CombatParticipant, KeywordEffect, Subject
-from effects.domain.effect_head_layout import HeadField
 from effects.domain.event_schema import Event, EventType, damage_source
+from effects.domain.output_layout import HeadField
 from effects.domain.rule_detectors.keyword_outcomes import died
 
 

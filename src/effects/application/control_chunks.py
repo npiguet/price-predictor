@@ -14,9 +14,9 @@ import torch
 from effects.application.control_reads import Observation, Read
 from effects.application.host_cache import pack
 from effects.application.step_preparation import stripped
-from effects.domain.effect_head_layout import FIELDS_BY_NAME
 from effects.domain.effect_targets import RecordTargets, derive_targets
 from effects.domain.grid_edits import TextOverride
+from effects.domain.output_layout import FIELDS_BY_NAME
 from effects.domain.rule_output_targets import entity_indicators
 from effects.domain.surface_collation import entity_target_tensors
 

@@ -35,7 +35,17 @@ from dataclasses import dataclass, replace
 import torch
 
 from effects.domain.aux_heads import Head
-from effects.domain.effect_head_layout import (
+from effects.domain.effect_losses import LossParts
+from effects.domain.entity_field_targets import EntityTargetBatch
+from effects.domain.field_kinds import (
+    FIELD_KINDS,
+    LOG_DISPERSION_MAX,
+    FieldScoring,
+    counted,
+    fit_log_dispersion,
+)
+from effects.domain.input_layout import MAGNITUDE_CAP
+from effects.domain.output_layout import (
     CREATED_DISPERSED,
     CREATED_MAGNITUDES,
     CREATED_OBJECT_SLOTS,
@@ -54,16 +64,6 @@ from effects.domain.effect_head_layout import (
     FieldType,
     RecordHeadLayout,
 )
-from effects.domain.effect_losses import LossParts
-from effects.domain.entity_field_targets import EntityTargetBatch
-from effects.domain.field_kinds import (
-    FIELD_KINDS,
-    LOG_DISPERSION_MAX,
-    FieldScoring,
-    counted,
-    fit_log_dispersion,
-)
-from effects.domain.input_layout import MAGNITUDE_CAP
 from effects.domain.record_head_losses import (
     CreatedTargets,
     HeadScoring,

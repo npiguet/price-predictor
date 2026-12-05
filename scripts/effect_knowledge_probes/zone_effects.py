@@ -219,7 +219,7 @@ def report_counts(chosen, readings) -> None:
 
 
 def _zone_outcome(targets, entity_id):
-    from effects.domain.effect_head_layout import HeadField
+    from effects.domain.output_layout import HeadField
 
     entry = targets.get(entity_id)
     return entry.fields.get(HeadField.ZONE_OUTCOME) if entry is not None else None
@@ -229,7 +229,7 @@ class ZoneTally:
     """What :func:`report_zones` reads: whether each card moved, and where it went."""
 
     def __init__(self) -> None:
-        from effects.domain.effect_head_layout import ZONE_OUTCOMES, ZoneOutcome
+        from effects.domain.output_layout import ZONE_OUTCOMES, ZoneOutcome
 
         self.outcomes = ZONE_OUTCOMES
         self.stayed = ZONE_OUTCOMES.index(ZoneOutcome.STAYED)

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from effects.domain.effect_head_layout import ZONE_OUTCOMES
+from effects.domain.output_layout import ZONE_OUTCOMES
 from effects.domain.records import (
     EffectRecord,
     RecordKind,
@@ -67,6 +67,6 @@ def _zone(name):
 
 
 def _spec(name):
-    from effects.domain.effect_head_layout import FIELDS_BY_NAME
+    from effects.domain.output_layout import FIELDS_BY_NAME
 
     return FIELDS_BY_NAME[name]

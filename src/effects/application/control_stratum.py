@@ -25,9 +25,9 @@ from effects.application.host_cache import pack
 from effects.application.step_preparation import DeviceStep
 from effects.application.stratum_records import StratumReader, selection_records
 from effects.application.surface_batching import SurfaceBatcher
-from effects.domain.effect_head_layout import FieldSpec
 from effects.domain.grid_edits import CellRead
 from effects.domain.head_decoding import decoder_of
+from effects.domain.output_layout import FieldSpec
 from effects.domain.rule_output_targets import record_indicators
 from effects.domain.selection_set import (
     COMPONENTS,

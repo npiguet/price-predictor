@@ -106,8 +106,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from effects.domain.damage_step_keywords import KeywordsOf
-from effects.domain.effect_head_layout import HeadField
 from effects.domain.effect_targets import derive_targets
+from effects.domain.output_layout import HeadField
 from effects.domain.provenance import SidecarLookup
 from effects.domain.records import Candidate, EffectRecord, PlayabilitySubkind, RecordKind
 from effects.domain.rule_catalogue import Polarity

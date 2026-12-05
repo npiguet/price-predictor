@@ -87,7 +87,7 @@ class BatchLines:
 class PreparedBatch:
     """The host half of one ``build``: CPU tensors and plain structures only.
 
-    ``e`` is never computed here: the head's loss reaches the encoder only
+    ``e`` is never computed here: the effect predictor's loss reaches the encoder only
     through the rows ``materialize`` scatters, so a vector produced ahead of
     the step would carry no gradient.
     """
@@ -161,7 +161,7 @@ class Materializer:
         if self.noise is not None:
             # Every e of the batch, whichever variant produced it (FR-056).
             matrix = self.noise.apply(matrix, step=step)
-        # The one place the encoder's output enters the head.
+        # The one place the encoder's output enters the effect predictor.
         inputs = prepared.inputs.to(self.device, non_blocking=True).with_e(matrix)
         return Materialized(
             inputs, prepared.surfaces,

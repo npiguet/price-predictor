@@ -18,7 +18,9 @@ import dataclasses
 import pytest
 
 from effects.domain.aux_head_targets import global_targets
-from effects.domain.effect_head_layout import (
+from effects.domain.effect_targets import derive_targets, keyword_index
+from effects.domain.event_schema import Event, EventType
+from effects.domain.output_layout import (
     CREATED_KINDS,
     DURATIONS,
     GLOBAL_LAYOUT,
@@ -27,8 +29,6 @@ from effects.domain.effect_head_layout import (
     GlobalField,
     HeadField,
 )
-from effects.domain.effect_targets import derive_targets, keyword_index
-from effects.domain.event_schema import Event, EventType
 from effects.domain.records import ResolutionPayload
 from effects.infrastructure.record_codec import record_from_dict
 from tests.unit.effects.builders import gen3_fixture_records

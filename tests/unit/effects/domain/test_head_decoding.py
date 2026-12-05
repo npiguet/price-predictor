@@ -7,13 +7,13 @@ import math
 import pytest
 import torch
 
-from effects.domain.effect_head_layout import FIELDS_BY_NAME, PER_ENTITY_WIDTH
 from effects.domain.head_decoding import (
     expected_magnitude,
     field_outputs,
     magnitude_log_rate,
     nonzero_direction_balance,
 )
+from effects.domain.output_layout import FIELDS_BY_NAME, PER_ENTITY_WIDTH
 from tests.unit.effects.domain.signed_delta_fit_support import OPTIMUM_TARGETS, fitted_columns
 
 
@@ -56,7 +56,7 @@ def test_a_field_without_a_magnitude_is_refused():
 
 
 def _outputs(gate_logit: float, **columns: float) -> torch.Tensor:
-    from effects.domain.effect_head_layout import FIELD_SLICES, GATE_INDEX
+    from effects.domain.output_layout import FIELD_SLICES, GATE_INDEX
 
     vector = torch.zeros(PER_ENTITY_WIDTH)
     vector[GATE_INDEX] = gate_logit
@@ -83,8 +83,8 @@ class TestHeadReading:
         )
 
     def test_an_expected_signed_delta_carries_its_direction_and_the_gate(self):
-        from effects.domain.effect_head_layout import FIELD_SLICES
         from effects.domain.head_decoding import HeadReading
+        from effects.domain.output_layout import FIELD_SLICES
 
         vector = _outputs(20.0)
         start, _end = FIELD_SLICES["life_delta"]
@@ -94,8 +94,8 @@ class TestHeadReading:
         )
 
     def test_a_class_probability_is_gated_unless_asked_conditional(self):
-        from effects.domain.effect_head_layout import FIELD_SLICES, ZONE_OUTCOMES
         from effects.domain.head_decoding import HeadReading
+        from effects.domain.output_layout import FIELD_SLICES, ZONE_OUTCOMES
 
         vector = _outputs(0.0)
         start, end = FIELD_SLICES["zone_outcome"]
@@ -129,8 +129,8 @@ class TestSignedDeltaAtTheLossOptimum:
 
     @staticmethod
     def _fitted_expectation(targets: list[float]) -> float:
-        from effects.domain.effect_head_layout import FIELD_SLICES
         from effects.domain.head_decoding import HeadReading
+        from effects.domain.output_layout import FIELD_SLICES
 
         vector = _outputs(20.0)
         start, end = FIELD_SLICES["life_delta"]

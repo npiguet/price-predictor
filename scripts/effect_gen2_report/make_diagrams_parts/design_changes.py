@@ -49,7 +49,7 @@ DESIGN_STAGES = [
         ("rule families balanced;\noutcomes balanced within each", False, False),
         ("rare-keyword combats get\na budget of their own", False, False),
     ]),
-    ("train", "encoder + effect head", [
+    ("train", "encoder + effect predictor", [
         ("noise with the covariance\nof the e vectors", False, False),
         ("auxiliary value head reads\nthe script's values from e", False, False),
         ("a sweep over the width of e", False, False),

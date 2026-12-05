@@ -24,7 +24,7 @@ the entities ``payload.costs`` names:
 
 Nothing else trains: the cast card's own move to the stack is the cast, not an
 outcome, and a cost half's silence says nothing changed
-(:attr:`effect_head_layout.FieldSpec.silent_by`). ``revealed``, ``exerted``,
+(:attr:`output_layout.FieldSpec.silent_by`). ``revealed``, ``exerted``,
 ``convoked`` and ``delved`` name no field here; ``mana_by_color`` is the
 verdict head's ``mana_paid``.
 """
@@ -33,7 +33,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from effects.domain.effect_head_layout import (
+from effects.domain.output_layout import (
     ZONE_OUTCOMES,
     HeadField,
     ZoneOutcome,

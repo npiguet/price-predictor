@@ -1,4 +1,4 @@
-"""``train-effect-model``: the encoder and effect head trained from a curated corpus."""
+"""``train-effect-model``: the encoder and effect predictor trained from a curated corpus."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 def _train_effect_model_parser(subparsers) -> None:
     parser = subparsers.add_parser(
         "train-effect-model",
-        help="Train the ability encoder and effect head jointly from random init",
+        help="Train the ability encoder and effect predictor jointly from random init",
     )
     parser.set_defaults(func=run_train_effect_model)
     parser.add_argument(

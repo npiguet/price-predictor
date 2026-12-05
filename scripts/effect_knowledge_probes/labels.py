@@ -399,8 +399,8 @@ def effect_profile(record) -> np.ndarray | None:
 
     None for a record that is not an effect half.
     """
-    from effects.domain.effect_head_layout import ZONE_OUTCOMES, HeadField, ZoneOutcome
     from effects.domain.effect_targets import derive_targets
+    from effects.domain.output_layout import ZONE_OUTCOMES, HeadField, ZoneOutcome
 
     if not record.is_effect_half:
         return None
@@ -756,7 +756,7 @@ def _resolution_items(record) -> list[RecordItem]:
 
 def _outcome_items(rid: str, entity, entry) -> list[RecordItem]:
     """Whether ``entity`` was affected, and what its target ``entry`` says it took."""
-    from effects.domain.effect_head_layout import DURATIONS, Duration, HeadField
+    from effects.domain.output_layout import DURATIONS, Duration, HeadField
 
     group = card_of(entity)
     items = [RecordItem(rid, "affected", float(bool(entry and entry.affected)),
@@ -774,7 +774,7 @@ def _outcome_items(rid: str, entity, entry) -> list[RecordItem]:
 
 def _damage_items(rid: str, entity, entry) -> list[RecordItem]:
     """A damaged creature's death and the damage it took."""
-    from effects.domain.effect_head_layout import ZONE_OUTCOMES, HeadField, ZoneOutcome
+    from effects.domain.output_layout import ZONE_OUTCOMES, HeadField, ZoneOutcome
 
     damage = entry.fields.get(HeadField.DAMAGE_TAKEN) or 0
     if not (entity.is_creature and damage > 0):

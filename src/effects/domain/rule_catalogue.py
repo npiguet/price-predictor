@@ -17,8 +17,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
-from effects.domain.effect_head_layout import GLOBAL_LAYOUT, VERDICT_LAYOUT, HeadField
 from effects.domain.fork_operation import ForkOperation
+from effects.domain.output_layout import GLOBAL_LAYOUT, VERDICT_LAYOUT, HeadField
 from effects.domain.records import RecordKind
 
 # ── triage and scenario enums ────────────────────────────────────────────

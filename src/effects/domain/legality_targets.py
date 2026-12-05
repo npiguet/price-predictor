@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from effects.domain.effect_head_layout import HeadField
+from effects.domain.output_layout import HeadField
 from effects.domain.records import (
     EffectRecord,
     PlayabilityAttackersPayload,

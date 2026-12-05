@@ -145,13 +145,13 @@ def stub_below_the_loop(monkeypatch):
 
     from effects.application import run_context, step_preparation
     from effects.application import training_loop as loop_module
-    from effects.domain.effect_head_layout import DISPERSED_FIELDS
+    from effects.domain.output_layout import DISPERSED_FIELDS
 
     model, encoder = one_parameter_module(), one_parameter_module()
     # What validation reads off the model for gate 1's deviance margin.
     model.per_entity_dispersion = lambda: torch.zeros(len(DISPERSED_FIELDS))
     monkeypatch.setattr(run_context, "AbilityEncoder", lambda config: encoder)
-    monkeypatch.setattr(run_context, "EffectModel", lambda config: model)
+    monkeypatch.setattr(run_context, "EffectPredictor", lambda config: model)
     monkeypatch.setattr(
         step_preparation, "load_tokenizer",
         lambda *a, **k: type("T", (), {"vocab_size": 8, "surface": "script"})(),
@@ -198,15 +198,15 @@ def fixture_run(corpus, records, out, **overrides):
 
     from effects.application import run_context
     from effects.application.step_preparation import StepPreparer
-    from effects.domain.effect_model import EffectModel
+    from effects.domain.effect_predictor import EffectPredictor
     from effects.domain.sampling import sampling_class
 
     loop = make_training_loop(
         fixture_training_config(corpus, out, prefetch_workers=0, **overrides),
         trained_classes=frozenset(sampling_class(r) for r in records))
     preparer = StepPreparer(run_context.preparer_settings(loop.spec))
-    tiny = lambda config: EffectModel(replace(  # noqa: E731
+    tiny = lambda config: EffectPredictor(replace(  # noqa: E731
         config, d_model=32, n_layers=1, n_heads=2, ff_dim=64))
-    with patch.object(run_context, "EffectModel", tiny):
+    with patch.object(run_context, "EffectPredictor", tiny):
         torch.manual_seed(0)
         return run_context.build_run(loop.spec, preparer, device=torch.device("cpu"))

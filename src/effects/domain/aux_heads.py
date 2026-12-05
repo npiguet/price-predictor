@@ -3,7 +3,7 @@
 A shipped head joins the per-entity loss at unit weight and is saved; a
 training-only head is added for backward alone, at its own weight, and is
 filtered out of the saved artifact (FR-060a, FR-063, FR-076). A new head is a
-row of :data:`AUX_HEADS` and a module on ``EffectModel``.
+row of :data:`AUX_HEADS` and a module on ``EffectPredictor``.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from enum import StrEnum
 
 import torch
 
-from effects.domain.effect_head_layout import GLOBAL_LAYOUT, VERDICT_LAYOUT
+from effects.domain.output_layout import GLOBAL_LAYOUT, VERDICT_LAYOUT
 from effects.domain.record_head_losses import (
     CreatedTargets,
     HeadScoring,
@@ -95,7 +95,7 @@ def _global_terms(model, hidden, targets: RecordHeadTargets) -> torch.Tensor:
 
 def _value(model, matrix, targets: ValueTargets) -> torch.Tensor:
     """One row per line: the targets' ``matrix_rows`` name the row of ``matrix``
-    each reads, so a text two lines share enters the head once per line, by row
+    each reads, so a text two lines share enters the value head once per line, by row
     index."""
     return value_loss(
         model.value_head(matrix[targets.matrix_rows]).float(), targets.values, targets.mask,
@@ -118,7 +118,7 @@ class HeadSpec:
 
     head: Head
     reads: HeadInput
-    #: The ``EffectModel`` modules that make up the head.
+    #: The ``EffectPredictor`` modules that make up the head.
     modules: tuple[str, ...]
     #: The ``TrainEffectModelConfig`` field holding a training-only head's
     #: weight; None for a shipped head.

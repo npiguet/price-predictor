@@ -1,4 +1,4 @@
-"""The subtypes and keywords a record changes that the head's closed output lists lack.
+"""The subtypes and keywords a record changes that the effect predictor's closed output lists lack.
 
 ``effect_targets`` writes a subtype or keyword into its column and nothing for a
 name the lists (:mod:`effects.domain.output_vocabularies`) do not hold, which a

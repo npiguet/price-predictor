@@ -114,7 +114,7 @@ class TestRung3ReadsTheRightOutput:
     def _outputs(self, gate_logit: float, legal_logit: float):
         import torch
 
-        from effects.domain.effect_head_layout import FIELD_SLICES, GATE_INDEX, PER_ENTITY_WIDTH
+        from effects.domain.output_layout import FIELD_SLICES, GATE_INDEX, PER_ENTITY_WIDTH
 
         vector = torch.zeros(1, 1, PER_ENTITY_WIDTH)
         vector[0, 0, GATE_INDEX] = gate_logit
@@ -137,7 +137,7 @@ class TestRung3ReadsTheRightOutput:
         whether the creature was hit must not scale the head's amount."""
         import math
 
-        from effects.domain.effect_head_layout import FIELD_SLICES
+        from effects.domain.output_layout import FIELD_SLICES
 
         outputs = self._outputs(gate_logit=-3.0, legal_logit=0.0)
         outputs[0, 0, FIELD_SLICES["damage_taken"][0]] = math.log(3.0)

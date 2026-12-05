@@ -38,9 +38,9 @@ from effects.domain.damage_step_keywords import (
     DamageStepKeyword,
     KeywordEffect,
 )
-from effects.domain.effect_head_layout import ZONE_OUTCOMES, HeadField
 from effects.domain.effect_targets import RecordTargets, derive_targets
 from effects.domain.evaluation_report import CheckName, CheckResult, CheckStatus
+from effects.domain.output_layout import ZONE_OUTCOMES, HeadField
 
 logger = logging.getLogger(__name__)
 

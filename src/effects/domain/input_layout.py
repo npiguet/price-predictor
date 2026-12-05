@@ -7,7 +7,7 @@ same wherever the entity sits on the board. Every record kind is a variant of
 this one surface. Controller tags are derived here, relative to the record's
 ``actor_player``, so one snapshot serves records with different actors.
 
-This module holds the slot kinds, the :class:`Slot` and :class:`EffectHeadInput`
+This module holds the slot kinds, the :class:`Slot` and :class:`EffectPredictorInput`
 values, the scalar encoding every slot's features are written in, and the
 ``[GLOBAL]``, ``[ACT]`` and ``[PLAYER]`` slots' features; a card's are
 :mod:`effects.domain.card_features`'.
@@ -128,7 +128,7 @@ class Slot:
 
 
 @dataclass(frozen=True, slots=True)
-class EffectHeadInput:
+class EffectPredictorInput:
     """The full token surface for one record."""
 
     slots: tuple[Slot, ...]

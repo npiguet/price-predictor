@@ -50,7 +50,7 @@ class TestCombatGrid:
     def test_a_one_on_one_block_qualifies_when_its_outcome_obeys_the_rule(
         self, records, monkeypatch,
     ):
-        from effects.domain.effect_head_layout import ZONE_OUTCOMES
+        from effects.domain.output_layout import ZONE_OUTCOMES
 
         record, attacker, blocker = one_on_one(records)
         outcome = outcome_by_the_rule(monkeypatch, record, attacker, blocker)

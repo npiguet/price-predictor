@@ -154,7 +154,7 @@ class TestGateThree:
         assert gate_three_verdict(CacheGeometry.of(vectors)).blocks
 
     def test_an_all_zero_space_fails(self):
-        """The effect head once trained on an all-zero e: no variance at all is
+        """The effect predictor once trained on an all-zero e: no variance at all is
         the most collapsed a space can be, not an unmeasurable one."""
         result = gate_three_verdict(CacheGeometry.of(np.zeros((100, 64))))
         assert result.status is CheckStatus.FAIL

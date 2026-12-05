@@ -20,9 +20,9 @@ class TestProgressFormatting:
     """The within-shard progress line's two optional sections."""
 
     def test_gradient_norms_render_per_group(self):
-        line = format_norms({"encoder": 0.8412, "head": 1.9733})
+        line = format_norms({"encoder": 0.8412, "predictor": 1.9733})
         assert "encoder 0.84" in line
-        assert "head 1.97" in line
+        assert "predictor 1.97" in line
 
     def test_no_gradient_section_before_the_first_clip(self):
         assert format_norms({}) == ""

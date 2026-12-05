@@ -15,13 +15,13 @@ from effects.domain.aux_head_targets import (
     verdict_targets,
 )
 from effects.domain.aux_heads import Head
-from effects.domain.effect_head_layout import (
+from effects.domain.head_targets import HeadTargetParts
+from effects.domain.output_layout import (
     CREATED_OBJECTS_WIDTH,
     GLOBAL_LAYOUT,
     VERDICT_LAYOUT,
     RecordHeadLayout,
 )
-from effects.domain.head_targets import HeadTargetParts
 from effects.domain.record_head_losses import CreatedTargets, RecordHeadTargets
 from effects.domain.rule_mask import CREATED_OBJECTS_OUTPUT, CopyWeights
 

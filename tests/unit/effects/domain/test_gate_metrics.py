@@ -8,14 +8,6 @@ import numpy as np
 import pytest
 import torch
 
-from effects.domain.effect_head_layout import (
-    DISPERSED_FIELDS,
-    DISPERSION_INDEX,
-    FIELD_SLICES,
-    FIELDS_BY_NAME,
-    GATE_INDEX,
-    PER_ENTITY_WIDTH,
-)
 from effects.domain.field_kinds import LOG_DISPERSION_MAX
 from effects.domain.gate_metrics import (
     GATE1_MIN_ZONE_CLASS_CELLS,
@@ -26,6 +18,14 @@ from effects.domain.gate_metrics import (
     mean_deviance,
     mean_pairwise_cosine,
     top_component_share,
+)
+from effects.domain.output_layout import (
+    DISPERSED_FIELDS,
+    DISPERSION_INDEX,
+    FIELD_SLICES,
+    FIELDS_BY_NAME,
+    GATE_INDEX,
+    PER_ENTITY_WIDTH,
 )
 from tests.unit.effects.batch_builders import fields_everywhere, make_entity_targets
 

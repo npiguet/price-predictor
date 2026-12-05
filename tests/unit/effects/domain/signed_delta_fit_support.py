@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import torch
 
-from effects.domain.effect_head_layout import FIELDS_BY_NAME
 from effects.domain.field_kinds import FIELD_KINDS, FieldScoring
+from effects.domain.output_layout import FIELDS_BY_NAME
 
 #: Targets whose mean the decode must return, with that mean.
 OPTIMUM_TARGETS = [([0, 0, 2, 2], 1.0), ([0, 0, 0, 3], 0.75), ([0, -1, -1, -1], -0.75)]

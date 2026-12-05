@@ -10,7 +10,9 @@ from dataclasses import dataclass
 import pytest
 import torch
 
-from effects.domain.effect_head_layout import (
+from effects.domain.effect_losses import EntityLossScoring, field_loss, per_entity_loss
+from effects.domain.entity_field_targets import EntityFieldTargets
+from effects.domain.output_layout import (
     CREATED_DISPERSED,
     DISPERSED_FIELDS,
     DISPERSION_INDEX,
@@ -20,8 +22,6 @@ from effects.domain.effect_head_layout import (
     VERDICT_LAYOUT,
     FieldSpec,
 )
-from effects.domain.effect_losses import EntityLossScoring, field_loss, per_entity_loss
-from effects.domain.entity_field_targets import EntityFieldTargets
 from effects.domain.record_head_losses import (
     CreatedTargets,
     HeadScoring,
@@ -73,7 +73,7 @@ class TestHostPickedRowsMatchBooleanMasks:
     be exactly the loss the boolean-mask selection gave."""
 
     def _targets(self, generator, batch, entities):
-        from effects.domain.effect_head_layout import FIELD_SLICES, PER_ENTITY_FIELDS, FieldType
+        from effects.domain.output_layout import FIELD_SLICES, PER_ENTITY_FIELDS, FieldType
 
         out = {}
         for spec in PER_ENTITY_FIELDS:
@@ -190,7 +190,7 @@ class TestHostPickedRowsMatchBooleanMasks:
         assert torch.allclose(got, expected)
 
     def test_created_objects_and_verdict_losses_are_unchanged(self):
-        from effects.domain.effect_head_layout import CREATED_OBJECTS_WIDTH, VERDICT_WIDTH
+        from effects.domain.output_layout import CREATED_OBJECTS_WIDTH, VERDICT_WIDTH
         from effects.domain.record_head_losses import created_objects_loss, verdict_loss
 
         generator = torch.Generator().manual_seed(13)
@@ -208,7 +208,7 @@ class TestHostPickedRowsMatchBooleanMasks:
         )
         assert torch.allclose(picked, whole * mask.sum() / mask.numel())
 
-        from effects.domain.effect_head_layout import VERDICT_LAYOUT
+        from effects.domain.output_layout import VERDICT_LAYOUT
 
         fields = len(VERDICT_LAYOUT.fields)
         verdict = torch.randn(4, VERDICT_WIDTH, generator=generator)

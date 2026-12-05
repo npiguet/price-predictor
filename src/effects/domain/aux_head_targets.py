@@ -11,7 +11,10 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from effects.domain.effect_head_layout import (
+from effects.domain.effect_targets import keyword_index
+from effects.domain.event_schema import EventType
+from effects.domain.input_vocabularies import CARD_TYPES, MANA_SYMBOLS, vocabulary_slot
+from effects.domain.output_layout import (
     COUNTER_TYPES,
     CREATED_KINDS,
     CREATED_OBJECT_SLOTS,
@@ -30,9 +33,6 @@ from effects.domain.effect_head_layout import (
     GlobalField,
     VerdictField,
 )
-from effects.domain.effect_targets import keyword_index
-from effects.domain.event_schema import EventType
-from effects.domain.input_vocabularies import CARD_TYPES, MANA_SYMBOLS, vocabulary_slot
 from effects.domain.output_list_survey import subtypes_of, type_tokens
 from effects.domain.output_vocabularies import SUBTYPES_CHANGED
 from effects.domain.provenance import TraitKind

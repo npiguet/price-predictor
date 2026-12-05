@@ -10,16 +10,16 @@ def _checkpoint(drop=(), *, encoder_state=None):
     import torch
 
     from effects.domain.ability_encoder import AbilityEncoder, AbilityEncoderConfig
-    from effects.domain.effect_model import EffectModel, EffectModelConfig
+    from effects.domain.effect_predictor import EffectPredictor, EffectPredictorConfig
     from effects.infrastructure.effect_model_store import filter_training_only
 
-    config = EffectModelConfig(
+    config = EffectPredictorConfig(
         global_features=3, act_features=3, player_features=3, card_features=3,
         ability_features=3, e_dim=4, vocab_size=10, n_api_types=2, n_param_keys=2,
         encoder_d_model=8, d_model=8, n_layers=1, n_heads=2, ff_dim=16,
     )
     torch.manual_seed(0)
-    state = filter_training_only(EffectModel(config).state_dict())
+    state = filter_training_only(EffectPredictor(config).state_dict())
     for key in drop:
         del state[key]
     encoder_config = AbilityEncoderConfig(vocab_size=10, e_dim=4, d_model=8, n_layers=1)

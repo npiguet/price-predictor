@@ -9,8 +9,8 @@ from __future__ import annotations
 from dataclasses import replace
 
 from effects.domain.aux_head_targets import global_targets, supervises_created_objects
-from effects.domain.effect_head_layout import HeadField
 from effects.domain.effect_targets import derive_targets
+from effects.domain.output_layout import HeadField
 from effects.domain.records import EffectRecord, RewritePayload
 from effects.infrastructure.record_codec import record_from_dict
 from tests.unit.effects.builders import java_golden_records

@@ -23,7 +23,7 @@ from effects.application import run_context
 from effects.application import training_loop as loop_module
 from effects.application.step_loss import StepLossComputer
 from effects.domain.ability_encoder import AbilityEncoder
-from effects.domain.effect_model import EffectModel
+from effects.domain.effect_predictor import EffectPredictor
 from effects.domain.split import CorpusSplit
 from tests.unit.effects.builders import FIXTURE_TRAINING_SEED, curated_fixture_records
 from tests.unit.effects.selection_builders import FIXTURE_RULE_OUTPUTS, fixture_selection
@@ -105,7 +105,7 @@ class BuiltModules:
     def model(self, config):
         # The trunk at a size a unit suite can train on a CPU; the workers
         # never build it, so the patch reaches every run alike.
-        self.modules["model"] = EffectModel(replace(
+        self.modules["model"] = EffectPredictor(replace(
             config, d_model=32, n_layers=1, n_heads=2, ff_dim=64,
         ))
         self.initial.update({
@@ -165,7 +165,7 @@ class TrainingRunner:
         built = BuiltModules()
         losses: list[float] = []
         self.monkeypatch.setattr(run_context, "AbilityEncoder", built.encoder)
-        self.monkeypatch.setattr(run_context, "EffectModel", built.model)
+        self.monkeypatch.setattr(run_context, "EffectPredictor", built.model)
         self.caplog.clear()
         with self.caplog.at_level(logging.INFO, logger="effects.application"):
             loop = self._loop(out, plan)

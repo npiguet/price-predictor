@@ -34,8 +34,8 @@ from effects.domain.ability_encoder import AbilityEncoder
 from effects.domain.ability_tokenizer import AbilityTokenizer, Surface
 from effects.domain.baselines import baseline_masks
 from effects.domain.damage_step_keywords import KeywordResolver
-from effects.domain.effect_head_layout import FieldSpec, active_fields
-from effects.domain.effect_model import EffectModel
+from effects.domain.effect_predictor import EffectPredictor
+from effects.domain.output_layout import FieldSpec, active_fields
 from effects.domain.sampling import sampling_class
 from effects.domain.tokenizer_files import TokenizerFiles
 from effects.infrastructure.effect_model_store import EffectCheckpoint, load_weights
@@ -57,7 +57,7 @@ class Runnable:
     """One checkpoint, ready to run over one set of records."""
 
     encoder: AbilityEncoder
-    model: EffectModel
+    model: EffectPredictor
     batcher: SurfaceBatcher
     fields: tuple[FieldSpec, ...]
 
@@ -80,7 +80,7 @@ class LoadedModel:
 
     checkpoint: EffectCheckpoint
     encoder: AbilityEncoder
-    model: EffectModel
+    model: EffectPredictor
     tokenizer: AbilityTokenizer
     identity_table: IdentityTable | None
     surface: Surface

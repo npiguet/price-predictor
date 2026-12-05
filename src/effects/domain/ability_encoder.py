@@ -1,7 +1,7 @@
 """The ability encoder: one ability line to its bottleneck vector ``e``.
 
 A transformer pooled through ``[CLS]`` to a small fixed width, so whatever the
-effect head needs about an ability has to be in the vector that ships in the
+effect predictor needs about an ability has to be in the vector that ships in the
 cache. Each token adds a role embedding (FR-069), because ``{R}`` in a cost and
 in an effect mean opposite things; only prose carries roles, since the spans
 index the prose. A number adds a monotone embedding, so its order is in the

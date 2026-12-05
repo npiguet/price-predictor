@@ -29,7 +29,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from effects.domain.effect_head_layout import (
+from effects.domain.input_layout import SlotKind
+from effects.domain.output_layout import (
     FAILED_CHECKS,
     FIELD_SLICES,
     VERDICT_BITS,
@@ -38,7 +39,6 @@ from effects.domain.effect_head_layout import (
     VerdictField,
     ZoneOutcome,
 )
-from effects.domain.input_layout import SlotKind
 from effects.domain.score_scales import SCORE_FLOOR, auc, non_finite, r_squared
 
 #: ``readout(outputs, verdict, row, slot)``: one answer, a scalar tensor.

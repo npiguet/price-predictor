@@ -70,7 +70,7 @@ class TestAbsentFields:
 
 class TestFieldNames:
     def test_every_produced_field_is_a_real_head_output(self):
-        from effects.domain.effect_head_layout import FIELDS_BY_NAME
+        from effects.domain.output_layout import FIELDS_BY_NAME
 
         record = _resolution(
             Event(type=EventType.DAMAGE_DEALT, subjects=("E1",),
@@ -88,7 +88,7 @@ class TestFieldNames:
 
     @pytest.mark.parametrize("counter", ["P1P1", "M1M1", "LOYALTY"])
     def test_every_tracked_counter_type_names_a_real_field(self, counter):
-        from effects.domain.effect_head_layout import FIELDS_BY_NAME
+        from effects.domain.output_layout import FIELDS_BY_NAME
 
         targets = derive_targets(_resolution(
             Event(type=EventType.COUNTER_CHANGE, subjects=("E1",),
@@ -133,8 +133,8 @@ def _assert_fits_its_field(name, value):
     """``value``, the target of field ``name``, has the shape its ``FieldSpec``
     declares: its slice is the spec's width, a multi-binary target holds one
     bit per class and a categorical one is a class index."""
-    from effects.domain.effect_head_layout import FIELD_SLICES
     from effects.domain.field_types import FieldType
+    from effects.domain.output_layout import FIELD_SLICES
 
     spec = _spec(name)
     start, end = FIELD_SLICES[name]

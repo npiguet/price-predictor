@@ -4,8 +4,8 @@ could set it."""
 
 from __future__ import annotations
 
-from effects.domain.effect_head_layout import FIELDS_BY_NAME, HeadField
 from effects.domain.effect_targets import derive_targets
+from effects.domain.output_layout import FIELDS_BY_NAME, HeadField
 
 _RUN = "3550376f-3c30-4231-90cd-cc0f1b308e87"
 

@@ -10,7 +10,7 @@ from effects.application.training_schedule import (
     Curriculum,
     learning_rate_at,
 )
-from effects.domain.effect_head_layout import PER_ENTITY_FIELDS, FieldGroup
+from effects.domain.output_layout import PER_ENTITY_FIELDS, FieldGroup
 from effects.domain.sampling import SamplingClass
 
 PRESENT = frozenset({SamplingClass.RESOLUTION_EFFECT})

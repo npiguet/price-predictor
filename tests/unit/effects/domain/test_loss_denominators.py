@@ -6,7 +6,10 @@ import pytest
 import torch
 
 from effects.domain.aux_heads import Head
-from effects.domain.effect_head_layout import (
+from effects.domain.effect_losses import EntityLossScoring, per_entity_loss
+from effects.domain.loss_denominators import HEAD_TERMS, HeadScales, LossDenominators
+from effects.domain.loss_floor import PER_ENTITY
+from effects.domain.output_layout import (
     CREATED_DISPERSED,
     CREATED_OBJECTS_WIDTH,
     CREATED_TERMS,
@@ -17,9 +20,6 @@ from effects.domain.effect_head_layout import (
     VERDICT_LAYOUT,
     VERDICT_WIDTH,
 )
-from effects.domain.effect_losses import EntityLossScoring, per_entity_loss
-from effects.domain.loss_denominators import HEAD_TERMS, HeadScales, LossDenominators
-from effects.domain.loss_floor import PER_ENTITY
 from effects.domain.record_head_losses import (
     CreatedTargets,
     HeadScoring,

@@ -1,4 +1,4 @@
-"""The encoder and the head are clipped apart (FR-095)."""
+"""The encoder and the effect predictor are clipped apart (FR-095)."""
 
 from __future__ import annotations
 
@@ -10,12 +10,12 @@ from effects.application.run_context import parameter_groups
 def _modules():
     from effects.application.surface_batching import IdentityTable
     from effects.domain.ability_encoder import AbilityEncoder, AbilityEncoderConfig
-    from effects.domain.effect_model import EffectModel, EffectModelConfig
+    from effects.domain.effect_predictor import EffectPredictor, EffectPredictorConfig
 
     torch.manual_seed(0)
     encoder = AbilityEncoder(AbilityEncoderConfig(
         vocab_size=16, d_model=8, n_layers=1, n_heads=2))
-    model = EffectModel(EffectModelConfig(
+    model = EffectPredictor(EffectPredictorConfig(
         global_features=4, act_features=4, player_features=4, card_features=4,
         ability_features=4, e_dim=4, vocab_size=16, n_api_types=3, n_param_keys=5,
         encoder_d_model=8, d_model=8, n_layers=1, n_heads=2, ff_dim=16))
@@ -25,7 +25,7 @@ def _modules():
 def _decay_by_name(groups, modules):
     """Each parameter's group name and weight decay, keyed ``module.param``."""
     owner = {id(p): f"{label}.{name}" for label, module in zip(
-        ("encoder", "head", "identity"), modules, strict=False)
+        ("encoder", "predictor", "identity"), modules, strict=False)
         for name, p in module.named_parameters()}
     return {owner[id(p)]: (g["name"], g["weight_decay"])
             for g in groups for p in g["params"]}
@@ -34,7 +34,7 @@ def _decay_by_name(groups, modules):
 def test_groups_are_named_and_hold_every_parameter_once():
     modules = _modules()
     groups = parameter_groups(*modules)
-    assert {g["name"] for g in groups} == {"encoder", "head", "identity"}
+    assert {g["name"] for g in groups} == {"encoder", "predictor", "identity"}
     ids = [id(p) for g in groups for p in g["params"]]
     assert len(ids) == len(set(ids)) == sum(len(list(m.parameters())) for m in modules)
     assert all(g["params"] for g in groups)
@@ -53,19 +53,19 @@ def test_no_decay_reaches_a_bias_a_gain_a_table_or_a_learned_vector():
             or ".norm" in name
         )
         assert decay == (0.0 if no_decay else 0.01), name
-    assert found["head.verdict_dispersion.log_dispersion"][1] == 0.0
-    assert found["head.real_face_subtype_offset"][1] == 0.0
-    assert found["head.counter_embedding.weight"][1] == 0.0
+    assert found["predictor.verdict_dispersion.log_dispersion"][1] == 0.0
+    assert found["predictor.real_face_subtype_offset"][1] == 0.0
+    assert found["predictor.counter_embedding.weight"][1] == 0.0
     assert found["identity.embedding.weight"][1] == 0.0
     assert 0.01 in {decay for _, decay in found.values()}
 
 
 def test_each_module_keeps_one_name_over_both_its_halves():
-    encoder, head, identity = modules = _modules()
+    encoder, predictor, identity = modules = _modules()
     names = [g["name"] for g in parameter_groups(*modules)]
-    assert set(names) == {"encoder", "head", "identity"}
-    assert names.count("encoder") == names.count("head") == 2
-    assert [g["name"] for g in parameter_groups(encoder, head)][-1] == "head"
+    assert set(names) == {"encoder", "predictor", "identity"}
+    assert names.count("encoder") == names.count("predictor") == 2
+    assert [g["name"] for g in parameter_groups(encoder, predictor)][-1] == "predictor"
 
 
 def test_a_resume_file_with_other_optimizer_groups_is_refused_by_name():
@@ -80,10 +80,25 @@ def test_a_resume_file_with_other_optimizer_groups_is_refused_by_name():
     require_optimizer_groups(saved, optimizer)
     old = torch.optim.AdamW([
         {"name": "encoder", "params": list(modules[0].parameters())},
-        {"name": "head", "params": list(modules[1].parameters())},
+        {"name": "predictor", "params": list(modules[1].parameters())},
     ]).state_dict()
     with pytest.raises(ResumeMismatchError, match="optimizer groups"):
         require_optimizer_groups(old, optimizer)
+
+
+def test_a_resume_file_naming_its_groups_otherwise_is_refused_by_name():
+    import pytest
+
+    from effects.application.resume_state import require_optimizer_groups
+    from effects.infrastructure.effect_model_store import ResumeMismatchError
+
+    optimizer = torch.optim.AdamW(parameter_groups(*_modules()))
+    saved = optimizer.state_dict()
+    for group in saved["param_groups"]:
+        if group["name"] == "predictor":
+            group["name"] = "head"
+    with pytest.raises(ResumeMismatchError, match="'head'"):
+        require_optimizer_groups(saved, optimizer)
 
 
 def test_a_run_records_a_digest_of_every_layout_vocabulary():

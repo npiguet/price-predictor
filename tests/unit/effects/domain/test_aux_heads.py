@@ -22,7 +22,11 @@ from effects.domain.aux_head_targets import (
     verdict_targets,
 )
 from effects.domain.aux_heads import AUX_HEADS, SHIPPED_HEADS, Head
-from effects.domain.effect_head_layout import (
+from effects.domain.event_schema import Event, EventType
+from effects.domain.field_kinds import FIELD_KINDS, FieldScoring
+from effects.domain.field_types import FieldType
+from effects.domain.input_vocabularies import CARD_TYPES, MANA_SYMBOLS
+from effects.domain.output_layout import (
     CREATED_KINDS,
     CREATED_OBJECTS_WIDTH,
     CREATED_SLOT_WIDTH,
@@ -39,10 +43,6 @@ from effects.domain.effect_head_layout import (
     CreatedSlot,
     RecordField,
 )
-from effects.domain.event_schema import Event, EventType
-from effects.domain.field_kinds import FIELD_KINDS, FieldScoring
-from effects.domain.field_types import FieldType
-from effects.domain.input_vocabularies import CARD_TYPES, MANA_SYMBOLS
 from effects.domain.output_vocabularies import SUBTYPES_CHANGED
 from effects.domain.provenance import ProvenanceKey
 from effects.domain.record_head_losses import (
@@ -125,9 +125,9 @@ class TestTheGlobalHead:
         assert Head.GLOBAL in {spec.head for spec in SHIPPED_HEADS}
 
     def test_the_model_reads_it_at_global(self):
-        from effects.domain.effect_model import EffectModel, EffectModelConfig
+        from effects.domain.effect_predictor import EffectPredictor, EffectPredictorConfig
 
-        model = EffectModel(EffectModelConfig(
+        model = EffectPredictor(EffectPredictorConfig(
             global_features=4, act_features=4, player_features=4, card_features=4,
             ability_features=4, e_dim=8,
             d_model=16, n_layers=1, n_heads=2, ff_dim=32,

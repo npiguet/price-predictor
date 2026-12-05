@@ -210,7 +210,7 @@ def test_deviance_items_flatten_the_floors_heads() -> None:
 
 
 def test_no_per_entity_term_reads_as_another_heads() -> None:
-    from effects.domain.effect_head_layout import PER_ENTITY_TERMS
+    from effects.domain.output_layout import PER_ENTITY_TERMS
 
     assert {deviance_head(term) for term in PER_ENTITY_TERMS} == {"per_entity"}
 

@@ -14,7 +14,7 @@ from dataclasses import replace
 import pytest
 import torch
 
-from effects.domain.effect_model import EffectModel, EffectModelConfig
+from effects.domain.effect_predictor import EffectPredictor, EffectPredictorConfig
 from effects.domain.input_layout import SlotKind
 from effects.domain.input_vocabularies import ID_PADDING, subtype_id
 from effects.domain.slot_widths import layout_widths
@@ -26,7 +26,7 @@ from tests.unit.effects.domain.test_input_outcome_independence import E_DIM, _Li
 
 #: E35 is face down with a bird soldier warrior real face (a record of the fixture).
 _RECORD = "3550376f-3c30-4231-90cd-cc0f1b308e87.2-mwqvqdxrusnv.2133"
-_CONFIG = EffectModelConfig(
+_CONFIG = EffectPredictorConfig(
     global_features=8, act_features=6, player_features=10, card_features=12,
     ability_features=7, e_dim=4, vocab_size=32, n_api_types=5, n_param_keys=7,
     d_model=16, n_layers=1, n_heads=2, ff_dim=32,
@@ -86,7 +86,7 @@ def test_the_card_sum_adds_the_offset_once_per_real_face_row(record):
     column = next(i for i, slot in enumerate(surface.slots) if slot.entity_id == "E35"
                   and slot.kind is SlotKind.CARD)
     torch.manual_seed(0)
-    model = EffectModel(_CONFIG)
+    model = EffectPredictor(_CONFIG)
     with torch.no_grad():
         marked = model._card_ids(inputs)
         offset = model.real_face_subtype_offset.clone()
@@ -104,7 +104,7 @@ def test_a_checkpoint_saved_before_the_offset_existed_is_refused():
     from effects.domain.ability_encoder import AbilityEncoder, AbilityEncoderConfig
     from effects.infrastructure.effect_model_store import load_weights
 
-    state = EffectModel(_CONFIG).state_dict()
+    state = EffectPredictor(_CONFIG).state_dict()
     del state["real_face_subtype_offset"]
     encoder = AbilityEncoderConfig(vocab_size=32, e_dim=4, d_model=16, n_layers=1, n_heads=2)
     old = SimpleNamespace(

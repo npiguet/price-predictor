@@ -36,9 +36,9 @@ from effects.application.control_score import (
 from effects.application.control_stratum import HalfScope, ScoringSource
 from effects.application.record_forward import RecordForward
 from effects.application.stratum_records import selection_records
-from effects.domain.effect_head_layout import GATE_TERM, ZONE_OUTCOMES, ZoneOutcome
 from effects.domain.grid_edits import CellRead, TextOverride
 from effects.domain.head_decoding import decoder_of
+from effects.domain.output_layout import GATE_TERM, ZONE_OUTCOMES, ZoneOutcome
 from effects.domain.selection_set import (
     COMPONENTS,
     DEVIANCE,

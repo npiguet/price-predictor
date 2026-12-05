@@ -24,7 +24,7 @@ from effects.application.train_effect_model import (
     run,
 )
 from effects.domain.corpus_manifest import ClassCounts, CorpusManifest, CuratedShard
-from effects.domain.effect_head_layout import PER_ENTITY_FIELDS
+from effects.domain.output_layout import PER_ENTITY_FIELDS
 from effects.domain.sampling import SAMPLING_CLASSES, SamplingClass
 from effects.domain.selection_set import (
     SelectionSet,

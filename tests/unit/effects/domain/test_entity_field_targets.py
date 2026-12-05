@@ -12,16 +12,16 @@ from dataclasses import dataclass
 import torch
 from torch.nn import functional
 
-from effects.domain.effect_head_layout import (
+from effects.domain.effect_losses import EntityLossScoring, per_entity_loss
+from effects.domain.effect_targets import derive_targets
+from effects.domain.input_layout import Slot, SlotKind
+from effects.domain.output_layout import (
     FIELD_SLICES,
     FIELDS_BY_NAME,
     GATE_INDEX,
     PER_ENTITY_FIELDS,
     PER_ENTITY_WIDTH,
 )
-from effects.domain.effect_losses import EntityLossScoring, per_entity_loss
-from effects.domain.effect_targets import derive_targets
-from effects.domain.input_layout import Slot, SlotKind
 from effects.domain.surface_collation import entity_target_tensors
 from tests.unit.effects.batch_builders import fields_everywhere, make_entity_targets
 

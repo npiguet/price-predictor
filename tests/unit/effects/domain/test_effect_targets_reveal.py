@@ -11,9 +11,9 @@ from __future__ import annotations
 import functools
 from dataclasses import replace
 
-from effects.domain.effect_head_layout import LIBRARY_EVENTS
 from effects.domain.effect_targets import derive_targets
 from effects.domain.event_schema import EventType
+from effects.domain.output_layout import LIBRARY_EVENTS
 from effects.domain.records import EffectRecord
 
 _ELFHAME = "3550376f-3c30-4231-90cd-cc0f1b308e87.0-mwqvqdyrb9c0.1"

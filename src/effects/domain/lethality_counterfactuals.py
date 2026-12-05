@@ -38,9 +38,9 @@ from enum import Enum, StrEnum, auto
 
 from effects.domain.aux_head_targets import RECORD_HEAD_EVENTS
 from effects.domain.damage_step_keywords import KeywordsOf
-from effects.domain.effect_head_layout import ZONE_OUTCOMES, HeadField, ZoneOutcome
 from effects.domain.effect_targets import EntityTargets
 from effects.domain.event_schema import Event
+from effects.domain.output_layout import ZONE_OUTCOMES, HeadField, ZoneOutcome
 from effects.domain.provenance import (
     ProvenanceKey,
     RoleSpan,

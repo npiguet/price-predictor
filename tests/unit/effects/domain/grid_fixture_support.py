@@ -51,7 +51,7 @@ def keyword_set(entity):
 
 def deaths_by_the_rule(record, attacker: str, blocker: str) -> dict:
     """The ``derive_targets`` outcomes the damage-step rule gives one block."""
-    from effects.domain.effect_head_layout import ZONE_OUTCOMES
+    from effects.domain.output_layout import ZONE_OUTCOMES
 
     a, _ = side_of(record, attacker)
     b, _ = side_of(record, blocker)

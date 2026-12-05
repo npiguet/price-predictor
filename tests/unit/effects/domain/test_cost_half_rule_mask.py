@@ -22,13 +22,13 @@ from __future__ import annotations
 from dataclasses import replace
 
 from effects.domain.cost_targets import is_cost_half, paid_entities
-from effects.domain.effect_head_layout import (
+from effects.domain.effect_targets import derive_targets
+from effects.domain.output_layout import (
     PER_ENTITY_FIELDS,
     ZONE_OUTCOMES,
     HeadField,
     ZoneOutcome,
 )
-from effects.domain.effect_targets import derive_targets
 from effects.domain.records import Curation
 from effects.domain.rule_catalogue import DetectorDeclaration, Polarity, Scenario
 from effects.domain.rule_detectors import DetectorIndex, FamilyMatch, tag_record

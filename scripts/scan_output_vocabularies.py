@@ -32,8 +32,8 @@ from _lib.generated_module import TupleConstant, render_module, scan_parser, wri
 from _lib.paths import REPO
 from scan_forge_vocabularies import TYPE_LISTS, subtypes
 
-from effects.domain.effect_head_layout import OVERLAY_KEYWORDS
 from effects.domain.keyword_names import normalize_keyword
+from effects.domain.output_layout import OVERLAY_KEYWORDS
 from effects.domain.output_list_survey import ordered_keywords
 
 OUTPUT = REPO / "src" / "effects" / "domain" / "output_vocabularies.py"

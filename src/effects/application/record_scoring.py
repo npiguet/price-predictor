@@ -50,7 +50,7 @@ def score_records(
 
 @dataclass(frozen=True)
 class _ChunkOutputs:
-    """One forward chunk: the head's outputs gathered per entity, the targets
+    """One forward chunk: the per-entity head's outputs gathered per entity, the targets
     they are scored against, the fields scored and the dispersions."""
 
     gathered: torch.Tensor

@@ -82,7 +82,7 @@ class TestAnthem:
 
     def test_a_creature_that_died_disqualifies_the_board(self, records, sidecars, monkeypatch):
         import effects.domain.effect_targets as effect_targets
-        from effects.domain.effect_head_layout import ZONE_OUTCOMES
+        from effects.domain.output_layout import ZONE_OUTCOMES
 
         record, found, creature = _anthem_board(records, sidecars)
         died = SimpleNamespace(fields={"zone_outcome": ZONE_OUTCOMES.index("died")}, unknown=set())

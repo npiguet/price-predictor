@@ -9,8 +9,8 @@ import pytest
 import torch
 
 from effects.application.selection_deviance import DevianceSettings, TargetDevianceLosses
-from effects.domain.effect_head_layout import FIELDS_BY_NAME, GATE_TERM
 from effects.domain.entity_field_targets import EntityFieldTargets, EntityTargetBatch
+from effects.domain.output_layout import FIELDS_BY_NAME, GATE_TERM
 
 
 @dataclass(frozen=True)
@@ -111,7 +111,7 @@ _CREATED = {"a": 1, "b": 0, "c": 2, "d": None}
 
 def _prepare_with_heads(records):
     from effects.domain.aux_heads import Head
-    from effects.domain.effect_head_layout import (
+    from effects.domain.output_layout import (
         CREATED_OBJECTS_WIDTH,
         VERDICT_LAYOUT,
         CreatedSlot,

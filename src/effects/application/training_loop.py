@@ -152,7 +152,7 @@ def _table_norms(tables: dict[str, list[torch.Tensor]]) -> dict[str, torch.Tenso
 def _optimizer_step(optimizer, tables=None) -> dict[str, torch.Tensor]:
     """Clip each group, step and zero; the pre-clip norms unread, since each
     read stalls until the GPU drains. The relation tables' norms are taken
-    before the clip and reported beside the groups; the head group's norm
+    before the clip and reported beside the groups; the predictor group's norm
     still includes them."""
     table_norms = _table_norms(tables) if tables else {}
     norms = clip_per_group(optimizer, max_norm=MAX_GRAD_NORM, read=False)

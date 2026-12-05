@@ -23,7 +23,7 @@ from effects.domain.damage_step_keywords import (
     KEYWORDS_BY_NAME,
     combat_participant,
 )
-from effects.domain.effect_head_layout import (
+from effects.domain.output_layout import (
     FIELD_SLICES,
     FIELDS_BY_NAME,
     PER_ENTITY_FIELDS,
@@ -53,7 +53,7 @@ def _vector(**values: float) -> torch.Tensor:
 
 def _affected(vector: torch.Tensor) -> torch.Tensor:
     """``vector`` with the gate certain the entity was affected."""
-    from effects.domain.effect_head_layout import GATE_INDEX
+    from effects.domain.output_layout import GATE_INDEX
 
     vector[GATE_INDEX] = 20.0
     return vector
@@ -157,7 +157,7 @@ class TestScoreObservation:
         deal. A reading of the field head alone sees no change and calls the
         keyword ignored.
         """
-        from effects.domain.effect_head_layout import GATE_INDEX
+        from effects.domain.output_layout import GATE_INDEX
 
         record = _printed_board()
         participant = _participant(record, "A")

@@ -12,7 +12,7 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from effects.domain.effect_head_layout import FieldSpec, active_fields
+from effects.domain.output_layout import FieldSpec, active_fields
 
 # Hardcoded, not flags (FR-095).
 LEARNING_RATE = 1e-4

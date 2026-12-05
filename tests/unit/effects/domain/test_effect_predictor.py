@@ -8,11 +8,11 @@ import pytest
 import torch
 
 from effects.domain.aux_heads import AUX_HEADS, SHIPPED_HEADS, TRAINING_ONLY_MODULES
-from effects.domain.effect_model import EffectModel, EffectModelConfig
+from effects.domain.effect_predictor import EffectPredictor, EffectPredictorConfig
 from effects.domain.input_layout import SlotKind
 from effects.domain.surface_collation import TrunkInputs
 
-_CONFIG = EffectModelConfig(
+_CONFIG = EffectPredictorConfig(
     global_features=8, act_features=6, player_features=10, card_features=12,
     ability_features=7, e_dim=4, vocab_size=32, n_api_types=5, n_param_keys=7,
     d_model=16, n_layers=1, n_heads=2, ff_dim=32,
@@ -20,9 +20,9 @@ _CONFIG = EffectModelConfig(
 
 
 @pytest.fixture
-def model() -> EffectModel:
+def model() -> EffectPredictor:
     torch.manual_seed(0)
-    return EffectModel(_CONFIG)
+    return EffectPredictor(_CONFIG)
 
 
 def _surface(batch: int = 2, slots: int = 6):
@@ -62,7 +62,7 @@ class TestTrainingOnlyHeads:
         assert {m for spec in SHIPPED_HEADS for m in spec.modules} <= shipped
 
     def test_the_auxiliaries_are_absent_when_unconfigured(self):
-        bare = EffectModel(EffectModelConfig(
+        bare = EffectPredictor(EffectPredictorConfig(
             global_features=8, act_features=6, player_features=10,
             card_features=12, ability_features=7, e_dim=4, d_model=16, n_layers=1,
             n_heads=2, ff_dim=32,
@@ -74,7 +74,7 @@ class TestTrainingOnlyHeads:
 class TestConfig:
     def test_a_config_with_indivisible_heads_is_rejected(self):
         with pytest.raises(ValueError, match="divisible"):
-            EffectModelConfig(
+            EffectPredictorConfig(
                 global_features=8, act_features=6, player_features=10,
                 card_features=12, ability_features=7, d_model=10, n_heads=4,
             )
@@ -84,7 +84,7 @@ class TestGen2Heads:
     """The value head and the option-kind embedding."""
 
     def test_the_value_head_reads_e_and_is_training_only(self, model):
-        from effects.domain.effect_head_layout import VALUE_WIDTH
+        from effects.domain.output_layout import VALUE_WIDTH
 
         assert model.value_head(torch.randn(3, _CONFIG.e_dim)).shape == (3, VALUE_WIDTH)
         assert "value_head" in TRAINING_ONLY_MODULES
@@ -93,14 +93,14 @@ class TestGen2Heads:
         """FR-063: one learned scalar per field a negative binomial scores,
         in the model's own parameters (the ``head`` group); the value head's
         is training-only, like the head."""
-        from effects.domain.effect_head_layout import (
+        from effects.domain.field_kinds import INITIAL_LOG_DISPERSION
+        from effects.domain.output_layout import (
             CREATED_DISPERSED,
             DISPERSED_FIELDS,
             GLOBAL_LAYOUT,
             VALUE_DISPERSED,
             VERDICT_LAYOUT,
         )
-        from effects.domain.field_kinds import INITIAL_LOG_DISPERSION
 
         for module, count in (
             (model.per_entity_dispersion, len(DISPERSED_FIELDS)),
@@ -117,7 +117,7 @@ class TestGen2Heads:
         assert "per_entity_dispersion" not in TRAINING_ONLY_MODULES
 
     def test_the_mlm_head_is_sized_from_the_encoders_width(self):
-        model = EffectModel(EffectModelConfig(
+        model = EffectPredictor(EffectPredictorConfig(
             global_features=8, act_features=6, player_features=10, card_features=12,
             ability_features=7, e_dim=4, vocab_size=32, encoder_d_model=48,
             d_model=16, n_layers=1, n_heads=2, ff_dim=32,
@@ -148,7 +148,7 @@ class TestRelationTrunk:
         assert layer.rel_k.shape == (_CONFIG.n_heads, len(RELATION_TYPES),
                                      _CONFIG.d_model // _CONFIG.n_heads)
 
-    def test_the_tables_train_with_the_head_group(self, model):
+    def test_the_tables_train_with_the_predictor_group(self, model):
         names = dict(model.named_parameters())
         assert "trunk.layers.0.rel_k" in names and "trunk.layers.0.rel_v" in names
 
@@ -171,16 +171,16 @@ class TestRelationTrunk:
 
     def test_relation_values_off_leaves_no_value_parameter(self):
         torch.manual_seed(0)
-        off = EffectModel(replace(_CONFIG, relation_values=False))
+        off = EffectPredictor(replace(_CONFIG, relation_values=False))
         assert "trunk.layers.0.rel_v" not in dict(off.named_parameters())
 
 
 class TestGen3Inputs:
     """The line-flag projection and the card slot's id tables."""
 
-    def _model(self) -> EffectModel:
+    def _model(self) -> EffectPredictor:
         torch.manual_seed(0)
-        return EffectModel(_CONFIG).eval()
+        return EffectPredictor(_CONFIG).eval()
 
     def test_the_line_flags_have_a_projection(self):
         assert self._model().ability_proj.in_features == 7

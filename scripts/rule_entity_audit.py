@@ -46,7 +46,8 @@ from effects.domain.aux_head_targets import (
     verdict_targets,
 )
 from effects.domain.default_paths import DEFAULT_CARDS_FOLDER_PATHS
-from effects.domain.effect_head_layout import (
+from effects.domain.effect_targets import RecordTargets, derive_targets
+from effects.domain.output_layout import (
     CREATED_OBJECT_SLOTS,
     CREATED_SLOT_WIDTH,
     FIELDS_BY_NAME,
@@ -55,7 +56,6 @@ from effects.domain.effect_head_layout import (
     CreatedSlot,
     FieldSpec,
 )
-from effects.domain.effect_targets import RecordTargets, derive_targets
 from effects.domain.records import EffectRecord
 from effects.domain.rule_detectors import DetectorIndex, RuleTag, tag_record
 from effects.domain.rule_mask import CREATED_OBJECTS_OUTPUT, GATE_OUTPUT

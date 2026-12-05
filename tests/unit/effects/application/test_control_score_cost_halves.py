@@ -17,7 +17,9 @@ import torch
 
 from effects.application.control_reads import OutputReading
 from effects.domain.cost_targets import is_cost_half, paid_entities
-from effects.domain.effect_head_layout import (
+from effects.domain.effect_targets import derive_targets
+from effects.domain.head_decoding import decoder_of
+from effects.domain.output_layout import (
     FIELD_SLICES,
     GATE_INDEX,
     PER_ENTITY_WIDTH,
@@ -25,8 +27,6 @@ from effects.domain.effect_head_layout import (
     HeadField,
     ZoneOutcome,
 )
-from effects.domain.effect_targets import derive_targets
-from effects.domain.head_decoding import decoder_of
 from effects.domain.rule_output_targets import entity_indicators
 from effects.domain.selection_set import RULE_TESTS, SelectionSet, TaggedRecord
 from effects.domain.surface_builder import has_card_slot

@@ -124,7 +124,7 @@ def _checkpoint(root: Path, corpus: Path) -> tuple[Path, Path, Path]:
 
     from effects.domain.ability_encoder import AbilityEncoder, AbilityEncoderConfig
     from effects.domain.checkpoint_layout import layout_settings
-    from effects.domain.effect_model import EffectModel, EffectModelConfig
+    from effects.domain.effect_predictor import EffectPredictor, EffectPredictorConfig
     from effects.domain.settings_shape import SETTINGS_SHAPE, SETTINGS_SHAPE_KEY
     from effects.domain.split_provenance import SplitProvenance
     from effects.infrastructure.effect_model_store import (
@@ -136,7 +136,7 @@ def _checkpoint(root: Path, corpus: Path) -> tuple[Path, Path, Path]:
     vocab, keywords = root / "recorded-vocab.txt", root / "recorded-keywords.json"
     vocab.write_text("[PAD]\n[UNK]\n", encoding="utf-8")
     keywords.write_text("{}", encoding="utf-8")
-    model = EffectModelConfig(
+    model = EffectPredictorConfig(
         global_features=3, act_features=3, player_features=3, card_features=3,
         ability_features=3, e_dim=4, d_model=8, n_layers=1, n_heads=2, ff_dim=16,
     )
@@ -146,7 +146,7 @@ def _checkpoint(root: Path, corpus: Path) -> tuple[Path, Path, Path]:
     store.save(EffectCheckpoint(
         encoder_config=encoder,
         model_config=model, encoder_state=AbilityEncoder(encoder).state_dict(),
-        model_state=EffectModel(model).state_dict(),
+        model_state=EffectPredictor(model).state_dict(),
         provenance=SplitProvenance(
             vocab_path=str(vocab), keyword_definitions_path=str(keywords),
             vocab_hash=content_hash(vocab), keyword_definitions_hash=content_hash(keywords),

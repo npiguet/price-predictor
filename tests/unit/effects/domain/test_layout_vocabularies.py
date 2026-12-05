@@ -11,7 +11,16 @@ from __future__ import annotations
 import pytest
 
 from effects.domain.card_features import card_features, card_segments
-from effects.domain.effect_head_layout import (
+from effects.domain.field_types import DIRECTIONS
+from effects.domain.input_layout import SlotKind, act_features, global_features, player_features
+from effects.domain.input_vocabularies import (
+    COMBAT_SUBSTEPS,
+    ENTITY_ROLES,
+    PENDING_EVENT_MODES,
+    ZONES,
+    one_hot,
+)
+from effects.domain.output_layout import (
     AT_LEAST_SLICES,
     CREATED_OBJECTS_WIDTH,
     CREATED_SLOT_WIDTH,
@@ -26,15 +35,6 @@ from effects.domain.effect_head_layout import (
     ZONE_OUTCOMES,
     HeadField,
     counter_field,
-)
-from effects.domain.field_types import DIRECTIONS
-from effects.domain.input_layout import SlotKind, act_features, global_features, player_features
-from effects.domain.input_vocabularies import (
-    COMBAT_SUBSTEPS,
-    ENTITY_ROLES,
-    PENDING_EVENT_MODES,
-    ZONES,
-    one_hot,
 )
 from effects.domain.output_vocabularies import KEYWORDS_CHANGED, SUBTYPES_CHANGED
 from effects.domain.slot_widths import layout_widths
@@ -193,12 +193,12 @@ def _recorded_lists() -> set[tuple[str, ...]]:
 def _layout_modules():
     from effects.domain import (
         card_features,
-        effect_head_layout,
         field_types,
         forge_vocabularies,
         input_layout,
         input_vocabularies,
         kept_keyword_flags,
+        output_layout,
         output_vocabularies,
         relation_types,
         slot_lines,
@@ -207,7 +207,7 @@ def _layout_modules():
     )
 
     return (input_vocabularies, input_layout, card_features, slot_lines, slot_relations,
-            surface_builder, effect_head_layout, field_types, forge_vocabularies,
+            surface_builder, output_layout, field_types, forge_vocabularies,
             kept_keyword_flags, output_vocabularies, relation_types)
 
 
@@ -240,7 +240,7 @@ def test_every_name_list_of_the_layout_modules_is_recorded():
 
 
 def test_every_head_fields_classes_and_members_are_recorded():
-    from effects.domain.effect_head_layout import (
+    from effects.domain.output_layout import (
         GLOBAL_LAYOUT,
         PER_ENTITY_FIELDS,
         VERDICT_LAYOUT,

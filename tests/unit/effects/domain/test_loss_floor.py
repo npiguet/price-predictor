@@ -8,12 +8,6 @@ from dataclasses import replace
 import pytest
 import torch
 
-from effects.domain.effect_head_layout import (
-    FIELD_SLICES,
-    FIELDS_BY_NAME,
-    GATE_TERM,
-    PER_ENTITY_WIDTH,
-)
 from effects.domain.effect_losses import EntityLossScoring, LossParts, per_entity_loss
 from effects.domain.field_kinds import fit_log_dispersion, negative_binomial
 from effects.domain.loss_floor import (
@@ -21,6 +15,12 @@ from effects.domain.loss_floor import (
     constant_predictor_dispersion,
     constant_predictor_floor,
     constant_predictor_outputs,
+)
+from effects.domain.output_layout import (
+    FIELD_SLICES,
+    FIELDS_BY_NAME,
+    GATE_TERM,
+    PER_ENTITY_WIDTH,
 )
 from effects.domain.state_snapshot import COLORS
 from tests.unit.effects.batch_builders import fields_everywhere, make_entity_targets
@@ -252,7 +252,7 @@ class TestDegenerateFields:
 def _verdict_batch(rows: int, values: dict, supervised: dict):
     """A verdict head's ``(target, mask)`` with ``values[name]`` per record
     (a list of member values for a member field) where ``supervised[name]``."""
-    from effects.domain.effect_head_layout import VERDICT_LAYOUT
+    from effects.domain.output_layout import VERDICT_LAYOUT
 
     target = torch.zeros(rows, VERDICT_LAYOUT.target_width)
     mask = torch.zeros(rows, len(VERDICT_LAYOUT.fields), dtype=torch.bool)
@@ -305,8 +305,8 @@ class TestEveryHead:
     def test_a_count_member_field_fits_each_member_and_one_dispersion(self):
         """``mana_paid`` holds a count per colour: each colour keeps its own
         mean, all of them one fitted dispersion."""
-        from effects.domain.effect_head_layout import VERDICT_LAYOUT
         from effects.domain.loss_floor import constant_predictor_losses
+        from effects.domain.output_layout import VERDICT_LAYOUT
         from effects.domain.record_head_losses import (
             HeadScoring,
             RecordHeadTargets,
@@ -351,8 +351,8 @@ class TestEveryHead:
         assert float(fitted) < 2.0
 
     def test_a_global_count_and_categorical_each_get_a_floor(self):
-        from effects.domain.effect_head_layout import GLOBAL_LAYOUT
         from effects.domain.loss_floor import constant_predictor_losses
+        from effects.domain.output_layout import GLOBAL_LAYOUT
 
         target = torch.zeros(3, GLOBAL_LAYOUT.target_width)
         first, _ = GLOBAL_LAYOUT.target_slices["turn_structure_change"]
@@ -368,13 +368,13 @@ class TestEveryHead:
         assert losses["turn_structure_change"] > 0.0
 
     def test_the_created_objects_head_reports_each_slot_column(self):
-        from effects.domain.effect_head_layout import (
+        from effects.domain.loss_floor import constant_predictor_losses
+        from effects.domain.output_layout import (
             CREATED_OBJECTS_WIDTH,
             CREATED_SLOT_WIDTH,
             CREATED_TERMS,
             CreatedSlot,
         )
-        from effects.domain.loss_floor import constant_predictor_losses
 
         target = torch.zeros(4, CREATED_OBJECTS_WIDTH)
         target[:2, CreatedSlot.PRESENT] = 1.0
@@ -394,8 +394,8 @@ class TestEveryHead:
         assert losses["scripted"] == 0.0  # never set: degenerate
 
     def test_a_created_objects_head_without_a_mask_is_refused(self):
-        from effects.domain.effect_head_layout import CREATED_OBJECTS_WIDTH
         from effects.domain.loss_floor import constant_predictor_losses
+        from effects.domain.output_layout import CREATED_OBJECTS_WIDTH
 
         target = torch.zeros(2, CREATED_OBJECTS_WIDTH)
         with pytest.raises(ValueError, match="no mask"):
@@ -452,7 +452,7 @@ class TestNegativeBinomialFloor:
         assert nll(fit_log_dispersion(counts, mean)) <= nll(moment)
 
     def test_a_count_fields_dispersion_is_fitted_per_field(self):
-        from effects.domain.effect_head_layout import DISPERSION_INDEX
+        from effects.domain.output_layout import DISPERSION_INDEX
 
         wide = [[0.0, 0.0, 0.0, 12.0], [0.0, 1.0, 0.0, 9.0]]
         narrow = [[2.0, 2.0, 3.0, 2.0], [2.0, 1.0, 2.0, 2.0]]

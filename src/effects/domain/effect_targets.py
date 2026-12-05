@@ -31,19 +31,6 @@ from functools import partial
 from effects.domain.closed_list_misses import closed_list_misses
 from effects.domain.continuous_lines import LineChange, abilities_changed, line_changes
 from effects.domain.cost_targets import apply_paid_costs, is_cost_half
-from effects.domain.effect_head_layout import (
-    DURATIONS,
-    LIBRARY_EVENTS,
-    OTHER_COUNTER,
-    ZONE_OUTCOMES,
-    FieldScope,
-    FieldSpec,
-    HeadField,
-    LibraryEvent,
-    ZoneOutcome,
-    counter_delta_field,
-    mana_field,
-)
 from effects.domain.event_placement import from_zone, placed_subjects, to_zone
 from effects.domain.event_schema import DamageType, Event, EventType, StateFlag, signed_delta
 from effects.domain.input_vocabularies import (
@@ -61,6 +48,19 @@ from effects.domain.lasting_change_labels import (
 )
 from effects.domain.legality_targets import apply_playability
 from effects.domain.legality_targets import target_legality_subjects as target_legality_subjects
+from effects.domain.output_layout import (
+    DURATIONS,
+    LIBRARY_EVENTS,
+    OTHER_COUNTER,
+    ZONE_OUTCOMES,
+    FieldScope,
+    FieldSpec,
+    HeadField,
+    LibraryEvent,
+    ZoneOutcome,
+    counter_delta_field,
+    mana_field,
+)
 from effects.domain.output_vocabularies import KEYWORDS_CHANGED, SUBTYPES_CHANGED
 from effects.domain.records import (
     ContinuousPayload,

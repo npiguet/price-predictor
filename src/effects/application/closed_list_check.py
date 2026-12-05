@@ -1,11 +1,11 @@
-"""``train-effect-model``'s check that the head's closed output lists cover the corpus.
+"""``train-effect-model``'s check that the effect predictor's closed output lists cover the corpus.
 
-The head's subtype and keyword columns are drawn over the lists checked in as
+The effect predictor's subtype and keyword columns are drawn over the lists checked in as
 :mod:`effects.domain.output_vocabularies`, every subtype and keyword Forge knows;
 the corpus manifest records the lists its own records name (every subtype and
 keyword a record's effects grant, remove or give a token). A name the manifest
 lists and the module lacks is one Forge does not know (a spelling or a Forge-version
-mismatch): the head would drop it, no column holds it, and a reader takes the
+mismatch): the predictor would drop it, no column holds it, and a reader takes the
 silence for "none gained". Training refuses such a corpus instead of reading it so.
 """
 

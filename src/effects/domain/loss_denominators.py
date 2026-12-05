@@ -16,13 +16,13 @@ from dataclasses import dataclass
 import torch
 
 from effects.domain.aux_heads import Head
-from effects.domain.effect_head_layout import (
+from effects.domain.loss_floor import PER_ENTITY
+from effects.domain.output_layout import (
     CREATED_TERMS,
     GLOBAL_LAYOUT,
     PER_ENTITY_TERMS,
     VERDICT_LAYOUT,
 )
-from effects.domain.loss_floor import PER_ENTITY
 
 #: Each head's terms in the order its loss reads a per-term vector.
 HEAD_TERMS: dict[str, tuple[str, ...]] = {

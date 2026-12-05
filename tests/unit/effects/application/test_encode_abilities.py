@@ -23,7 +23,7 @@ from effects.domain.ability_encoder import AbilityEncoder, AbilityEncoderConfig
 from effects.domain.ability_tokenizer import TOKENIZER_RULES, TOKENIZER_RULES_KEY
 from effects.domain.baselines import Baseline
 from effects.domain.checkpoint_layout import layout_settings
-from effects.domain.effect_model import EffectModel, EffectModelConfig
+from effects.domain.effect_predictor import EffectPredictor, EffectPredictorConfig
 from effects.domain.provenance import ProvenanceKey, ProvenanceSidecar, SidecarLine
 from effects.domain.settings_shape import SETTINGS_SHAPE, SETTINGS_SHAPE_KEY
 from effects.domain.split_provenance import SplitProvenance
@@ -49,7 +49,7 @@ _SAVED_ENCODER = AbilityEncoderConfig(
     vocab_size=32, e_dim=E_DIM, d_model=16, n_layers=1, n_heads=2, ff_dim=32,
 )
 
-_MODEL_CONFIG = EffectModelConfig(
+_MODEL_CONFIG = EffectPredictorConfig(
     global_features=8, act_features=6, player_features=10, card_features=12,
     ability_features=7, e_dim=E_DIM, d_model=16, n_layers=1, n_heads=2, ff_dim=32,
 )
@@ -98,7 +98,7 @@ def corpus(tmp_path):
         encoder_config=_SAVED_ENCODER,
         model_config=_MODEL_CONFIG,
         encoder_state=AbilityEncoder(_SAVED_ENCODER).state_dict(),
-        model_state=EffectModel(_MODEL_CONFIG).state_dict(),
+        model_state=EffectPredictor(_MODEL_CONFIG).state_dict(),
         provenance=SplitProvenance(
             vocab_path=str(vocab), keyword_definitions_path=str(keywords),
             vocab_hash=content_hash(vocab),
@@ -329,7 +329,7 @@ class TestTheRealEncoder:
             encoder_config=encoder_config,
             model_config=_MODEL_CONFIG,
             encoder_state=AbilityEncoder(encoder_config).state_dict(),
-            model_state=EffectModel(_MODEL_CONFIG).state_dict(),
+            model_state=EffectPredictor(_MODEL_CONFIG).state_dict(),
             provenance=SplitProvenance(
                 vocab_path=str(vocab), keyword_definitions_path=str(keywords),
                 vocab_hash=content_hash(vocab),
@@ -432,7 +432,7 @@ class TestAGen3Checkpoint:
         keywords.write_text("{}", encoding="utf-8")
 
         widths = layout_widths()
-        model_config = EffectModelConfig(
+        model_config = EffectPredictorConfig(
             global_features=widths[SlotKind.GLOBAL], act_features=widths[SlotKind.ACT],
             player_features=widths[SlotKind.PLAYER], card_features=widths[SlotKind.CARD],
             ability_features=ABILITY_FEATURE_WIDTH, d_model=16, n_layers=1, n_heads=2,
@@ -444,7 +444,7 @@ class TestAGen3Checkpoint:
         store.save(EffectCheckpoint(
             encoder_config=encoder_config, model_config=model_config,
             encoder_state=AbilityEncoder(encoder_config).state_dict(),
-            model_state=EffectModel(model_config).state_dict(),
+            model_state=EffectPredictor(model_config).state_dict(),
             provenance=SplitProvenance(
                 vocab_path=str(vocab), keyword_definitions_path=str(keywords),
                 vocab_hash=content_hash(vocab),

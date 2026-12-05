@@ -113,8 +113,9 @@ def save_resume(run: RunContext, epoch: int, *, best: bool = False) -> None:
 
 def require_optimizer_groups(saved: dict, optimizer: torch.optim.Optimizer) -> None:
     """Refuse a resume file whose optimizer holds other groups than this run's
-    (one written before the weight decay was split off the biases, gains and
-    tables), by name instead of torch's group-count error."""
+    (other group names, or the weight decay not split off the biases, gains
+    and tables), by name instead of torch's group-count error or a silent
+    load under the file's group names."""
     def shape(groups) -> list[tuple]:
         return [(g.get("name"), g.get("weight_decay"), len(g["params"])) for g in groups]
 
@@ -122,8 +123,8 @@ def require_optimizer_groups(saved: dict, optimizer: torch.optim.Optimizer) -> N
         raise ResumeMismatchError(
             "The resume file's optimizer groups (name, weight decay, parameters) "
             f"{shape(saved['param_groups'])} differ from this run's "
-            f"{shape(optimizer.param_groups)}: it was written before weight "
-            "decay was limited to the weight matrices; train from scratch."
+            f"{shape(optimizer.param_groups)}: it was written by another version "
+            "of the trainer; train from scratch."
         )
 
 

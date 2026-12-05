@@ -43,8 +43,8 @@ if TYPE_CHECKING:
 
     from effects.application.surface_batching import SurfaceBatcher
     from effects.domain.ability_encoder import AbilityEncoder
-    from effects.domain.effect_head_layout import FieldSpec
-    from effects.domain.effect_model import EffectModel
+    from effects.domain.effect_predictor import EffectPredictor
+    from effects.domain.output_layout import FieldSpec
     from effects.infrastructure.effect_model_store import EffectCheckpoint
 
 #: The two validation strata, as the corpus names its directories.
@@ -276,7 +276,7 @@ class ProbeModel:
 
     checkpoint: EffectCheckpoint | None
     encoder: AbilityEncoder
-    model: EffectModel
+    model: EffectPredictor
     batcher: SurfaceBatcher
     fields: tuple[FieldSpec, ...]
     device: torch.device

@@ -17,7 +17,7 @@ from effects.domain.state_snapshot import (
     PlayerState,
     PowerToughness,
 )
-from tests.unit.effects.domain.effect_head_input_support import (
+from tests.unit.effects.domain.effect_predictor_input_support import (
     _entity,
     _record,
     _snapshot,

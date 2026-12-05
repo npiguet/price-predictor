@@ -11,9 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from effects.domain.effect_head_layout import ZONE_OUTCOMES, HeadField
 from effects.domain.effect_targets import derive_targets
 from effects.domain.event_schema import Event, EventType
+from effects.domain.output_layout import ZONE_OUTCOMES, HeadField
 from effects.domain.protection_copies import CopyDraw, copied, protection_copy
 from effects.domain.protection_damage import damage_opportunities
 from effects.domain.protection_model import (

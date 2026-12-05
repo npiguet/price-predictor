@@ -11,11 +11,11 @@ from dataclasses import dataclass, replace
 import numpy as np
 import torch
 
-from effects.domain.effect_head_layout import FieldSpec
 from effects.domain.effect_targets import derive_targets
 from effects.domain.entity_field_targets import EntityFieldTargets, EntityTargetBatch
 from effects.domain.input_layout import SlotKind
 from effects.domain.input_vocabularies import ID_PADDING
+from effects.domain.output_layout import FieldSpec
 from effects.domain.rule_mask import CopyWeights
 
 
@@ -244,7 +244,7 @@ def scatter_e_rows(
     """Fill the slots that named a row of ``matrix`` with that row, in one
     gather on the matrix's device.
 
-    The effect head's loss reaches the encoder only through this gather; a
+    The effect predictor's loss reaches the encoder only through this gather; a
     host round trip per slot would sever the gradient and train the head
     against a constant.
     """

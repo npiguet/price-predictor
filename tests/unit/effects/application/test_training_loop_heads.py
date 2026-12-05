@@ -35,7 +35,7 @@ from effects.domain.aux_head_targets import (
 )
 from effects.domain.aux_heads import Head
 from effects.domain.effect_losses import LossParts
-from effects.domain.effect_model import EffectModel, EffectModelConfig
+from effects.domain.effect_predictor import EffectPredictor, EffectPredictorConfig
 from effects.domain.event_schema import EventType
 from effects.domain.provenance import SidecarLine
 from effects.domain.rarity import RARITY_BUCKETS
@@ -58,7 +58,7 @@ def records():
     return curated_fixture_records()
 
 
-def _model(**overrides) -> EffectModel:
+def _model(**overrides) -> EffectPredictor:
     torch.manual_seed(0)
     config = dict(
         global_features=4, act_features=4, player_features=4, card_features=4,
@@ -66,7 +66,7 @@ def _model(**overrides) -> EffectModel:
         encoder_d_model=8, d_model=8, n_layers=1, n_heads=2, ff_dim=16,
     )
     config.update(overrides)
-    return EffectModel(EffectModelConfig(**config))
+    return EffectPredictor(EffectPredictorConfig(**config))
 
 
 class _Batcher:
@@ -124,7 +124,7 @@ class _StepInputs:
 
     records: list
     batcher: _Batcher
-    model: EffectModel
+    model: EffectPredictor
     hidden: torch.Tensor
 
 
@@ -177,7 +177,7 @@ class TestTheTargets:
     def test_a_decision_record_yields_its_candidates_verdict_bits(self, records):
         record = next(r for r in records if r.subkind is not None
                       and isinstance(r.payload, PlayabilityDecisionPayload))
-        from effects.domain.effect_head_layout import VERDICT_BITS, VERDICT_LAYOUT
+        from effects.domain.output_layout import VERDICT_BITS, VERDICT_LAYOUT
 
         target, mask = verdict_targets(record)
         candidate = record.payload.candidates[0]
@@ -188,7 +188,7 @@ class TestTheTargets:
             *VERDICT_BITS, "timing", "failed_checks", "cost_adjustment"}
 
     def test_a_cost_half_yields_the_mana_it_paid(self, records):
-        from effects.domain.effect_head_layout import VERDICT_LAYOUT
+        from effects.domain.output_layout import VERDICT_LAYOUT
         from effects.domain.state_snapshot import COLORS
 
         record = next(r for r in records if isinstance(r.payload, ActivationPayload))
@@ -206,7 +206,7 @@ class TestTheTargets:
                 r for r in records
                 if isinstance(r.payload, TriggerPayload) and r.payload.fired is fired
             )
-            from effects.domain.effect_head_layout import VERDICT_LAYOUT
+            from effects.domain.output_layout import VERDICT_LAYOUT
 
             target, mask = verdict_targets(record)
             column, _ = VERDICT_LAYOUT.target_slices["trigger_fired"]

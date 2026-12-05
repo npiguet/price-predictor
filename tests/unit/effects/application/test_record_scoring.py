@@ -19,13 +19,13 @@ class TestPerRecordLosses:
 
         from effects.application.breakdowns import TOTAL
         from effects.application.record_scoring import _ChunkOutputs, _record_losses
-        from effects.domain.effect_head_layout import (
+        from effects.domain.effect_losses import EntityLossScoring, per_entity_loss
+        from effects.domain.output_layout import (
             DISPERSED_FIELDS,
             PER_ENTITY_FIELDS,
             PER_ENTITY_WIDTH,
             FieldType,
         )
-        from effects.domain.effect_losses import EntityLossScoring, per_entity_loss
 
         torch.manual_seed(0)
         dispersion = torch.zeros(len(DISPERSED_FIELDS))
@@ -56,7 +56,7 @@ class TestPerRecordLosses:
 
         from effects.application.breakdowns import TOTAL
         from effects.application.record_scoring import _ChunkOutputs, _record_losses
-        from effects.domain.effect_head_layout import (
+        from effects.domain.output_layout import (
             DISPERSED_FIELDS,
             PER_ENTITY_FIELDS,
             PER_ENTITY_WIDTH,
@@ -77,12 +77,12 @@ class TestPerRecordLosses:
 
         from effects.application.breakdowns import TOTAL
         from effects.application.record_scoring import _ChunkOutputs, _record_losses
-        from effects.domain.effect_head_layout import (
+        from effects.domain.entity_field_targets import EntityTargetBatch
+        from effects.domain.output_layout import (
             DISPERSED_FIELDS,
             PER_ENTITY_FIELDS,
             PER_ENTITY_WIDTH,
         )
-        from effects.domain.entity_field_targets import EntityTargetBatch
 
         plain = make_entity_targets(torch.zeros(2, 2))
         targets = EntityTargetBatch(
@@ -110,7 +110,8 @@ class TestPerRecordLosses:
 
         from effects.application.breakdowns import TOTAL
         from effects.application.record_scoring import _ChunkOutputs, _record_losses
-        from effects.domain.effect_head_layout import (
+        from effects.domain.effect_losses import field_loss
+        from effects.domain.output_layout import (
             DISPERSED_FIELDS,
             DISPERSION_INDEX,
             FIELD_SLICES,
@@ -119,7 +120,6 @@ class TestPerRecordLosses:
             PER_ENTITY_WIDTH,
             FieldType,
         )
-        from effects.domain.effect_losses import field_loss
 
         generator = torch.Generator().manual_seed(3)
         dispersion = torch.linspace(-1.0, 3.0, len(DISPERSED_FIELDS))

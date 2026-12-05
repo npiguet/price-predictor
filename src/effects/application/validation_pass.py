@@ -28,9 +28,9 @@ from effects.application.train_effect_model import (
     TrainEffectModelConfig,
 )
 from effects.application.training_log import format_floor
-from effects.domain.effect_head_layout import FieldSpec
 from effects.domain.gate_metrics import GateOneMetrics, MarginAccumulator
 from effects.domain.loss_floor import PartsMean, TargetSample, constant_predictor_floor
+from effects.domain.output_layout import FieldSpec
 from effects.domain.sampling import sampling_class
 from effects.domain.strata import VALIDATION_STRATA, Stratum
 from effects.infrastructure.shard_io import load_shard

@@ -1,4 +1,4 @@
-"""The per-entity effect head's loss (FR-080, FR-081, FR-082, FR-085).
+"""The per-entity head's loss (FR-080, FR-081, FR-082, FR-085).
 
 A row's loss is summed over its targets, then averaged over every row of the
 batch, scored or not (:func:`~effects.domain.loss_rows.per_row`): the rows are
@@ -20,7 +20,12 @@ from dataclasses import dataclass
 import torch
 import torch.nn.functional as functional
 
-from effects.domain.effect_head_layout import (
+from effects.domain.entity_field_targets import EntityTargetBatch
+from effects.domain.field_kinds import FIELD_KINDS, FieldScoring
+from effects.domain.field_types import FieldType
+from effects.domain.input_layout import MAGNITUDE_CAP
+from effects.domain.loss_rows import Rows, per_row, scaled
+from effects.domain.output_layout import (
     DISPERSION_INDEX,
     FIELD_SLICES,
     GATE_INDEX,
@@ -28,11 +33,6 @@ from effects.domain.effect_head_layout import (
     PER_ENTITY_TERMS,
     FieldSpec,
 )
-from effects.domain.entity_field_targets import EntityTargetBatch
-from effects.domain.field_kinds import FIELD_KINDS, FieldScoring
-from effects.domain.field_types import FieldType
-from effects.domain.input_layout import MAGNITUDE_CAP
-from effects.domain.loss_rows import Rows, per_row, scaled
 
 
 @dataclass(frozen=True, slots=True)

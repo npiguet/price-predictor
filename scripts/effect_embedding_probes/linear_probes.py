@@ -89,7 +89,7 @@ NUMERIC_TARGETS = list(NUMERIC_SCRIPT) + ["card_cmc", "card_n_colours",
 BINARY_CARD = [c for c in CARD if c not in ("card_cmc", "card_n_colours")]
 #: Spaces that also get a non-linear probe on profile targets: a linear probe
 #: cannot carve out the API-type groups that a one-hot hands a ridge for free,
-#: while the effect head reading ``e`` is itself non-linear.
+#: while the effect predictor reading ``e`` is itself non-linear.
 NONLINEAR_SPACES = ("full", "taxonomy", "script features")
 
 

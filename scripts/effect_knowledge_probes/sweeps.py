@@ -334,7 +334,7 @@ def set_amount(text: str, key: str, amount: int) -> str:
 
 
 def _is_damaged_creature(entity, targets: dict) -> bool:
-    from effects.domain.effect_head_layout import HeadField
+    from effects.domain.output_layout import HeadField
 
     entry = targets.get(entity.id)
     if entry is None or not _is_battlefield_creature(entity):

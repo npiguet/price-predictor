@@ -19,9 +19,9 @@ from effects.application.denominator_pass import (
 )
 from effects.application.run_context import preparer_settings
 from effects.application.step_preparation import ShardOpened, StepPreparer, StepReady
-from effects.domain.effect_head_layout import FIELDS_BY_NAME, PER_ENTITY_FIELDS
 from effects.domain.loss_denominators import LossDenominators
 from effects.domain.loss_floor import PER_ENTITY, TargetSample, constant_predictor_losses
+from effects.domain.output_layout import FIELDS_BY_NAME, PER_ENTITY_FIELDS
 from tests.unit.effects.batch_builders import fields_everywhere, make_entity_targets
 from tests.unit.effects.builders import FIXTURE_TRAINING_SEED
 from tests.unit.effects.cli_args import parse_cli

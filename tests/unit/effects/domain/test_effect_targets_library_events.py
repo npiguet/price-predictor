@@ -5,9 +5,9 @@ from __future__ import annotations
 
 import pytest
 
-from effects.domain.effect_head_layout import LIBRARY_EVENTS
 from effects.domain.effect_targets import derive_targets
 from effects.domain.event_schema import Event, EventType
+from effects.domain.output_layout import LIBRARY_EVENTS
 from tests.unit.effects.domain.effect_targets_support import (
     _resolution,
 )

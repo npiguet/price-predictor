@@ -53,7 +53,7 @@ def probe_model(records, sidecars):
     from effects.domain.ability_encoder import AbilityEncoder, AbilityEncoderConfig
     from effects.domain.ability_tokenizer import SPECIAL_TOKENS, AbilityTokenizer, Surface
     from effects.domain.baselines import baseline_masks
-    from effects.domain.effect_model import EffectModel, EffectModelConfig
+    from effects.domain.effect_predictor import EffectPredictor, EffectPredictorConfig
     from effects.domain.input_layout import SlotKind
     from effects.domain.slot_widths import layout_widths
     from effects.infrastructure.tokenizer_loading import load_keyword_definitions
@@ -82,7 +82,7 @@ def probe_model(records, sidecars):
     torch.manual_seed(0)
     encoder = AbilityEncoder(AbilityEncoderConfig(
         vocab_size=len(vocab), e_dim=E_DIM, d_model=16, n_layers=1)).eval()
-    model = EffectModel(EffectModelConfig(
+    model = EffectPredictor(EffectPredictorConfig(
         global_features=widths[SlotKind.GLOBAL], act_features=widths[SlotKind.ACT],
         player_features=widths[SlotKind.PLAYER], card_features=widths[SlotKind.CARD],
         ability_features=widths[SlotKind.ABILITY], e_dim=E_DIM, vocab_size=len(vocab),

@@ -4,13 +4,13 @@ flags and what a record's kind changes in them."""
 from __future__ import annotations
 
 from effects.domain.card_features import card_features, counter_rows
-from effects.domain.effect_head_layout import OVERLAY_KEYWORDS
 from effects.domain.event_schema import Event, EventType
 from effects.domain.input_layout import (
     THERMOMETER_STEPS,
     SlotKind,
 )
 from effects.domain.kept_keyword_flags import KEPT_KEYWORD_FLAGS
+from effects.domain.output_layout import OVERLAY_KEYWORDS
 from effects.domain.records import (
     RecordKind,
     TriggerPayload,
@@ -21,7 +21,7 @@ from effects.domain.state_snapshot import (
     PowerToughness,
 )
 from tests.unit.effects.batch_builders import slots_of_kind
-from tests.unit.effects.domain.effect_head_input_support import (
+from tests.unit.effects.domain.effect_predictor_input_support import (
     _ANTHEM,
     _WARD,
     _build,

@@ -1,4 +1,4 @@
-"""The effect head: a game state plus an ability, to what that ability does.
+"""The effect predictor: a game state plus an ability, to what that ability does.
 
 A transformer trunk over the token surface, with four shipped heads: one
 per-entity head shared over every ``[CARD]`` and ``[PLAYER]`` output (a gate,
@@ -15,7 +15,10 @@ import torch
 import torch.nn as nn
 
 from effects.domain.ability_encoder import DROPOUT, ENCODER_D_MODEL, FF_MULTIPLIER
-from effects.domain.effect_head_layout import (
+from effects.domain.field_kinds import INITIAL_LOG_DISPERSION, bounded_log_dispersion
+from effects.domain.input_layout import ACT_SLOT, SlotKind
+from effects.domain.input_vocabularies import COUNTER_ROWS, ID_PADDING, SUBTYPE_ROWS
+from effects.domain.output_layout import (
     CREATED_DISPERSED,
     CREATED_OBJECTS_WIDTH,
     DISPERSED_FIELDS,
@@ -27,9 +30,6 @@ from effects.domain.effect_head_layout import (
     VERDICT_LAYOUT,
     VERDICT_WIDTH,
 )
-from effects.domain.field_kinds import INITIAL_LOG_DISPERSION, bounded_log_dispersion
-from effects.domain.input_layout import ACT_SLOT, SlotKind
-from effects.domain.input_vocabularies import COUNTER_ROWS, ID_PADDING, SUBTYPE_ROWS
 from effects.domain.relation_attention import RelationEncoderLayer
 from effects.domain.relation_types import RELATION_TYPES
 from effects.domain.surface_collation import TrunkInputs, gather_entities
@@ -49,8 +49,8 @@ COUNTER_INIT_STD = 0.02
 
 
 @dataclass(frozen=True, slots=True)
-class EffectModelConfig:
-    """Architecture of the effect head."""
+class EffectPredictorConfig:
+    """Architecture of the effect predictor."""
 
     global_features: int
     act_features: int
@@ -111,7 +111,7 @@ class RelationTrunk(nn.Module):
     stock layers, so the parameter names a run reports stay as they were.
     """
 
-    def __init__(self, config: EffectModelConfig) -> None:
+    def __init__(self, config: EffectPredictorConfig) -> None:
         super().__init__()
         self.layers = nn.ModuleList(
             RelationEncoderLayer(config.d_model, config.n_heads, config.ff_dim, config.dropout,
@@ -127,10 +127,10 @@ class RelationTrunk(nn.Module):
         return hidden
 
 
-class EffectModel(nn.Module):
+class EffectPredictor(nn.Module):
     """Trunk plus the four shipped heads and the training-only auxiliaries."""
 
-    def __init__(self, config: EffectModelConfig) -> None:
+    def __init__(self, config: EffectPredictorConfig) -> None:
         super().__init__()
         self.config = config
         d = config.d_model
@@ -173,7 +173,7 @@ class EffectModel(nn.Module):
         self.created_objects_head = _mlp(d, d, CREATED_OBJECTS_WIDTH)
         self.verdict_head = _mlp(d, d, VERDICT_WIDTH)
         self.global_head = _mlp(d, d, GLOBAL_WIDTH)
-        # Each head's negative-binomial dispersions, in the ``head`` group.
+        # Each head's negative-binomial dispersions, in the ``predictor`` group.
         self.per_entity_dispersion = LogDispersion(len(DISPERSED_FIELDS))
         self.created_objects_dispersion = LogDispersion(len(CREATED_DISPERSED))
         self.verdict_dispersion = LogDispersion(len(VERDICT_LAYOUT.dispersed))

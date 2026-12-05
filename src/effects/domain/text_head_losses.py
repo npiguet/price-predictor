@@ -13,16 +13,16 @@ from typing import ClassVar
 import torch
 import torch.nn.functional as functional
 
-from effects.domain.effect_head_layout import (
+from effects.domain.field_kinds import FIELD_KINDS, FieldScoring
+from effects.domain.field_types import FieldType
+from effects.domain.head_targets import HeadTargetParts
+from effects.domain.loss_rows import Rows, per_row
+from effects.domain.output_layout import (
     AT_LEAST_SLICES,
     AT_LEAST_STEPS,
     VALUE_DISPERSED,
     VALUE_SLICES,
 )
-from effects.domain.field_kinds import FIELD_KINDS, FieldScoring
-from effects.domain.field_types import FieldType
-from effects.domain.head_targets import HeadTargetParts
-from effects.domain.loss_rows import Rows, per_row
 from effects.domain.value_targets import VALUE_TARGETS
 
 

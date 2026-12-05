@@ -29,7 +29,7 @@ from effects.domain.aux_heads import (
     HeadInput,
 )
 from effects.domain.effect_losses import EntityLossScoring, LossParts, per_entity_loss
-from effects.domain.effect_model import EffectModel
+from effects.domain.effect_predictor import EffectPredictor
 from effects.domain.loss_denominators import HEAD_TERMS, HeadScales, LossDenominators
 from effects.domain.selection_set import deviance_item
 from effects.domain.text_head_losses import mlm_loss
@@ -127,7 +127,7 @@ class TrainedModules(Protocol):
     """What a step's losses read off the run: the two modules it trains."""
 
     encoder: AbilityEncoder
-    model: EffectModel
+    model: EffectPredictor
 
 
 class StepLossComputer:

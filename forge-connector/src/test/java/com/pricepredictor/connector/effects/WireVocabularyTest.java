@@ -88,7 +88,7 @@ class WireVocabularyTest {
                 wireNames(SpanRole.class));
     }
 
-    /** {@code DURATIONS} in {@code effect_head_layout.py}, in its order. */
+    /** {@code DURATIONS} in {@code output_layout.py}, in its order. */
     @Test
     void eventDurations() {
         assertEquals(List.of("instant", "end_of_turn", "permanent"),
@@ -130,7 +130,7 @@ class WireVocabularyTest {
         assertEquals(List.of("day", "night"), wireNames(DayNight.class));
     }
 
-    /** {@code DESIGNATIONS} in {@code effect_head_input.py}, in its order. */
+    /** {@code DESIGNATIONS} in {@code input_vocabularies.py}, in its order. */
     @Test
     void designations() {
         assertEquals(
@@ -141,7 +141,7 @@ class WireVocabularyTest {
                 wireNames(Designation.class));
     }
 
-    /** {@code COMBAT_SUBSTEPS} in {@code effect_head_input.py}. */
+    /** {@code COMBAT_SUBSTEPS} in {@code input_vocabularies.py}. */
     @Test
     void damageSteps() {
         assertEquals(List.of("first_strike", "regular"),

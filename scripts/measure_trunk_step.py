@@ -9,7 +9,7 @@ slots and the relation triples per record, and the triples per relation
 family, once with relations and once without, so the difference is what the
 relation terms cost.
 
-The relations are the surface's own (``EffectHeadInput.relations``), the ones
+The relations are the surface's own (``EffectPredictorInput.relations``), the ones
 training feeds the model: the builder reads a gen-3 record's ``state.links``
 and adds the families it derives itself (``line_of``,
 ``line_of_the_same_card``, ``mode_of``, ``has_the_same_name``), after context
@@ -42,8 +42,8 @@ from pathlib import Path
 
 import torch
 
-from effects.domain.effect_model import EffectModel, EffectModelConfig
-from effects.domain.input_layout import EffectHeadInput, SlotKind
+from effects.domain.effect_predictor import EffectPredictor, EffectPredictorConfig
+from effects.domain.input_layout import EffectPredictorInput, SlotKind
 from effects.domain.keyword_names import normalize_keyword
 from effects.domain.records import EffectRecord, RecordKind
 from effects.domain.relation_types import RELATION_TYPES
@@ -80,7 +80,7 @@ class _EveryKeyLookup:
         return None
 
 
-def surfaces_of(records: list[EffectRecord], *, with_relations: bool) -> list[EffectHeadInput]:
+def surfaces_of(records: list[EffectRecord], *, with_relations: bool) -> list[EffectPredictorInput]:
     """Each record's surface as ``SurfaceBuilder.build`` lays it out, its
     relations cleared when ``with_relations`` is off."""
     builder = SurfaceBuilder(_EveryKeyLookup(), e_dim=1, rng=random.Random(0))
@@ -112,7 +112,7 @@ class StepSettings:
     seed: int
 
 
-def _batches(surfaces: list[EffectHeadInput], widths: dict, settings: StepSettings) -> list:
+def _batches(surfaces: list[EffectPredictorInput], widths: dict, settings: StepSettings) -> list:
     """The collated batches, each ability slot reading a random ``e``."""
     batches = []
     for start in range(0, len(surfaces), settings.batch_size):
@@ -124,16 +124,16 @@ def _batches(surfaces: list[EffectHeadInput], widths: dict, settings: StepSettin
     return batches
 
 
-def _build_model(widths: dict, e_dim: int, device: torch.device) -> EffectModel:
-    config = EffectModelConfig(
+def _build_model(widths: dict, e_dim: int, device: torch.device) -> EffectPredictor:
+    config = EffectPredictorConfig(
         global_features=widths[SlotKind.GLOBAL], act_features=widths[SlotKind.ACT],
         player_features=widths[SlotKind.PLAYER], card_features=widths[SlotKind.CARD],
         ability_features=widths[SlotKind.ABILITY],
         e_dim=e_dim)
-    return EffectModel(config).to(device).train()
+    return EffectPredictor(config).to(device).train()
 
 
-def _step_function(model: EffectModel, device: torch.device):
+def _step_function(model: EffectPredictor, device: torch.device):
     """One training step: forward, a stand-in loss over every head, backward, update."""
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4)
     cuda = device.type == "cuda"
@@ -176,7 +176,7 @@ def _peak_memory_mb(device: torch.device) -> dict:
     }
 
 
-def _layout_statistics(surfaces: list[EffectHeadInput]) -> dict:
+def _layout_statistics(surfaces: list[EffectPredictorInput]) -> dict:
     """The triples and slots per record, and the triples per relation family."""
     triples = [len(s.relations) for s in surfaces]
     slots = [len(s.slots) for s in surfaces]

@@ -17,9 +17,9 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from effects.application.step_preparation import ShardTask, StepPreparer, StepReady
-from effects.domain.effect_head_layout import PER_ENTITY_FIELDS
 from effects.domain.loss_denominators import LossDenominators
 from effects.domain.loss_floor import TargetSample, constant_predictor_losses
+from effects.domain.output_layout import PER_ENTITY_FIELDS
 from effects.infrastructure.shard_io import load_shard
 
 logger = logging.getLogger(__name__)

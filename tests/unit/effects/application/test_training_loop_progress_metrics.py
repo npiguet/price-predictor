@@ -19,7 +19,7 @@ from effects.application import run_context
 from effects.application.gate_one import measure
 from effects.application.model_loading import Runnable
 from effects.application.validation_pass import FieldParts, Validator
-from effects.domain.effect_model import EffectModel
+from effects.domain.effect_predictor import EffectPredictor
 from effects.infrastructure.shard_io import write_shard
 from tests.unit.effects.selection_builders import control_score_of
 from tests.unit.effects.training_builders import (
@@ -74,8 +74,8 @@ def scored(corpus, records, tmp_path_factory):
     with pytest.MonkeyPatch.context() as monkeypatch:
         monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
         monkeypatch.setattr(
-            run_context, "EffectModel",
-            lambda config: EffectModel(replace(
+            run_context, "EffectPredictor",
+            lambda config: EffectPredictor(replace(
                 config, d_model=32, n_layers=1, n_heads=2, ff_dim=64,
             )),
         )

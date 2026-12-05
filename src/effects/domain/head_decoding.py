@@ -10,7 +10,8 @@ from typing import TYPE_CHECKING, Protocol
 
 import torch
 
-from effects.domain.effect_head_layout import (
+from effects.domain.field_types import DIRECTIONS, SIGNED_DIRECTIONS, Direction
+from effects.domain.output_layout import (
     CREATED_OBJECT_SLOTS,
     CREATED_SLOT_WIDTH,
     FIELD_SLICES,
@@ -25,7 +26,6 @@ from effects.domain.effect_head_layout import (
     RecordHeadLayout,
     ZoneOutcome,
 )
-from effects.domain.field_types import DIRECTIONS, SIGNED_DIRECTIONS, Direction
 from effects.domain.rule_mask import CREATED_OBJECTS_OUTPUT, GATE_OUTPUT
 
 if TYPE_CHECKING:

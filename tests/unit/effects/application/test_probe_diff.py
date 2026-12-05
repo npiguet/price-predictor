@@ -27,10 +27,10 @@ from effects.domain.damage_step_keywords import (
     KEYWORDS_BY_NAME,
     combat_participant,
 )
-from effects.domain.effect_head_layout import ZONE_OUTCOMES, HeadField
 from effects.domain.effect_targets import RecordTargets, derive_targets
 from effects.domain.evaluation_report import CheckName, CheckStatus, EvaluationReport
 from effects.domain.event_schema import Event, EventType
+from effects.domain.output_layout import ZONE_OUTCOMES, HeadField
 from effects.domain.records import CombatPayload, ForkKind, RecordKind
 from effects.domain.score_scales import clustered_mean_standard_error
 from tests.unit.effects.domain.test_damage_step_predicates import _unblocked_attacker

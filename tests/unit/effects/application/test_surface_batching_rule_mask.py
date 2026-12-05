@@ -9,7 +9,9 @@ import torch
 import torch.nn.functional as functional
 
 from effects.application import record_head_targets
-from effects.domain.effect_head_layout import (
+from effects.domain.effect_losses import EntityLossScoring, _gate_term, per_entity_loss
+from effects.domain.input_layout import EffectPredictorInput, Slot, SlotKind
+from effects.domain.output_layout import (
     CREATED_OBJECTS_WIDTH,
     DISPERSED_FIELDS,
     FIELD_SLICES,
@@ -18,8 +20,6 @@ from effects.domain.effect_head_layout import (
     PER_ENTITY_WIDTH,
     VERDICT_LAYOUT,
 )
-from effects.domain.effect_losses import EntityLossScoring, _gate_term, per_entity_loss
-from effects.domain.input_layout import EffectHeadInput, Slot, SlotKind
 from effects.domain.records import (
     Curation,
 )
@@ -49,13 +49,13 @@ _MASK_FIELDS = tuple(
 _RULE_OUTPUTS = {"702.2": ("zone_outcome",), "702.15": ("poison_delta",)}
 
 
-def _mask_surface() -> EffectHeadInput:
+def _mask_surface() -> EffectPredictorInput:
     slots = (
         Slot(SlotKind.CARD, 0, entity_id="E1"),
         Slot(SlotKind.CARD, 1, entity_id="E2"),
         Slot(SlotKind.PLAYER, 2, player_id="P0"),
     )
-    return EffectHeadInput(slots=slots, entity_slots=(0, 1, 2))
+    return EffectPredictorInput(slots=slots, entity_slots=(0, 1, 2))
 
 
 def _mask_targets() -> dict:

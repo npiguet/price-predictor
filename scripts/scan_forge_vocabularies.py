@@ -1,6 +1,6 @@
 """Write ``src/effects/domain/forge_vocabularies.py``: Forge's closed lists the input reads.
 
-The effect head's card slot reads three closed lists Forge defines (root spec
+The effect predictor's card slot reads three closed lists Forge defines (root spec
 section 9.4, section 9.6):
 
 - **Subtypes** (``forge-gui/res/lists/TypeLists.txt``): every section's subtypes,
@@ -155,7 +155,7 @@ _COMMENTS = {
 
 
 _DOCSTRING = "\n".join((
-    "Forge's closed lists the effect head's input reads: generated, do not edit.",
+    "Forge's closed lists the effect predictor's input reads: generated, do not edit.",
     "",
     "Written by ``python scripts/scan_forge_vocabularies.py`` from Forge's type lists and",
     "counter enums, in Forge's own order, so a Forge merge that appends to a list keeps",
