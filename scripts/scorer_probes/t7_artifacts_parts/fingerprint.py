@@ -188,8 +188,8 @@ def _print_saturation_note(main_fit: dict) -> None:
     print("\nNOTE: the specified feature set separates the two families "
           "perfectly (AUC "
           f"{fmt(main_fit['auc_gen'], 3)}), because n_cards minus "
-          "n_nonbasic_lands is the nonland card count and every gen deck has "
-          "exactly 23 nonland cards\nwhile no Forge deck does. P_hat is therefore "
+          "n_nonbasic_lands is the nonland card count and every generated deck "
+          "has exactly 23 nonland cards\nwhile no Forge-built deck does. P_hat is therefore "
           "a saturated copy of the family label,\nand its partial "
           "correlation with score equals the label's. The size-free "
           "control\nfit is the informative one: it measures how much of "
@@ -211,7 +211,7 @@ def probe_a(rows: list[dict]) -> dict:
     main_fit = fit_fingerprint(data, FP_FEATURES, "specified 6 features")
 
     # The two size features encode n_nonlands (= n_cards - n_nonbasic_lands),
-    # which is exactly 23 for every gen deck and never 23 for a Forge deck, so
+    # which is exactly 23 for every generated deck and never 23 for a Forge-built deck, so
     # the specified fit is linearly separable and P_hat saturates at 0/1. The
     # size-free refit asks whether the families are still distinguishable --
     # and whether the score still tracks them -- once that giveaway is gone.

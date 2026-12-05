@@ -11,7 +11,7 @@ package com.pricepredictor.connector.effects;
  * happens, not when it is written.
  *
  * @param recordId  {@code {run_id}.{worker}-{lifetime}.{counter}}
- * @param runId     the collecting run
+ * @param runId     the collection run
  * @param timestamp ISO 8601 UTC
  * @param gameId    {@code {run_id}.{worker}-{lifetime}.{game counter}}
  */
