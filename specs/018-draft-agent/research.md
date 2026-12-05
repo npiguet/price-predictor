@@ -35,7 +35,7 @@ representation*, the two-headed *model*, the *training loop*, and a Java
 | Forge supervisor that spawns/monitors/restarts a Java worker, stamps a `run_id`, reports throughput, handles SIGINT | `sealed/application/match_outcomes.py` (`MatchOutcomeSupervisor`) | **Reuse the pattern** for `generate-draft-data`'s supervisor. Gen-1 needs a single worker (not a pool), but the crash-restart + run-id + line-count-status loop is the same. The new supervisor additionally **reads** worker stdout (filter for `<<DRAFT-EVENT-JSON>>`), which the match supervisor does not (it discards stdout). |
 | Launch a Forge JVM worker, build classpath, kill process tree | `price_predictor/infrastructure/forge_jvm.py` (`build_jvm_command`, `build_forge_classpath`, `run_forge_worker`, `kill_process_tree`) | **Reuse** directly — the draft worker connector calls these exactly like `MatchWorkerConnector`/`PoolConnector`. |
 | Build a 40-card deck from a pool with the picker (forward → nonland-card quota walk → basics) | `sealed/application/pick_decks.py` + `deck_assembly.py` (`load_pool_embeddings`, `assemble_full_deck`) + `deck_picker.pick_walk` + `manabase.compute_basic_lands` | **Reuse** — the supervisor builds each drafter's deck with this exact path. The picker runs on a 45-card pool unchanged (length-agnostic set transformer). |
-| Build a 40-card deck from a pool with SA | `sealed/domain/deck_search.py` (`DeckSearch`) | **Reuse** for `--build-method search` and for the §5.3 builder-validation diagnostic's deck-search reference. |
+| Build a 40-card deck from a pool with deck search | `sealed/domain/deck_search.py` (`DeckSearch`) | **Reuse** for `--build-method search` and for the §5.3 builder-validation diagnostic's deck-search reference. |
 | Score decks with the training scorer in one batched pass | `sealed/application/playtest_scorer.py:45` (`score_decks`) | **Reuse** to label each drafter's deck. |
 | Load per-card `.npz` embeddings by Forge name, tolerate missing | `sealed/infrastructure/converted_card_locator.py` (`ConvertedCardLocator.load_embedding/load_text`) | **Reuse** — the loader and the supervisor both resolve card embeddings through it; missing-embedding warning (≤20 names + total) mirrors existing pipelines. |
 | Card-embedding feature layout (`FEATURE_COUNT`, `is_land_embedding`) | `sealed/domain/card_embedding_layout.py` | **Reuse** — `embedding_dim` (the `.npz` width) is read from a card embedding; `is_land_embedding` flags drive the nonland-card quota walk during labeling. |
@@ -147,7 +147,7 @@ are the implementation-level resolutions the plan needs.
 
 - **Decision**: on the **Python supervisor** side. The worker emits only the
   transcript; the supervisor reconstructs each drafter's 45-card pool from the
-  transcript, builds a deck with the picker (default) or SA (`--build-method`),
+  transcript, builds a deck with the picker (default) or deck search (`--build-method`),
   scores it with the training scorer, and writes the completed record.
 - **Rationale**: gen-1 model is not in the draft loop, so no per-pick IPC; the
   picker/scorer are PyTorch and already run in Python everywhere else. Keeps
@@ -201,8 +201,8 @@ are the implementation-level resolutions the plan needs.
 - **Decision**: a one-off **script** (≈40 lines), not a CLI subcommand
   (FR-042), reusing `load_pool_embeddings` + picker + `DeckSearch` +
   `score_decks`. Reads seat pools from an existing `drafts.jsonl` (or fresh
-  pools). Reports picker-vs-SA Spearman, SA−picker gap median/spread, and the
-  SA-vs-SA reference correlation across independent SA restarts.
+  pools). Reports picker-vs-search Spearman, search−picker gap median/spread, and the
+  search-vs-search reference correlation across independent deck searches.
 - **Rationale**: it gates a one-time decision per checkpoint pair; a permanent
   subcommand would be over-engineering (Principle II). Lives under the feature's
   `scripts/` (or `experiments/`) and is documented in `quickstart.md`.

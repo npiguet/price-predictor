@@ -193,7 +193,7 @@ lands); `compute_basic_lands` fills the rest to 40.
 ## 3. Training pipeline
 
 **Primary plan: REINFORCE from random init**, using the training scorer
-as the reward function. No SA, no per-card labels, no separate data-
+as the reward function. No deck search, no per-card labels, no separate data-
 generation pass.
 
 **Why vanilla REINFORCE, not PPO.** The spec uses
@@ -210,7 +210,7 @@ PPO does) rather than "does training converge with minimum compute."
 Total training budget is expected to be a few hours of single-GPU
 time; the simpler training loop pays for itself in implementation
 and debugging effort. If REINFORCE-from-random stalls and the
-contingency plan's Option A (SA warmstart + KL-regularized
+contingency plan's Option A (deck-search warmstart + KL-regularized
 REINFORCE) is adopted, PPO becomes a natural follow-up because the
 KL-regularization complexity budget will have already been accepted
 at that point.
@@ -589,7 +589,7 @@ loop, all of which the cold-start check measures the efficacy of:
 If the cold-start check fails (per-pool reward std much smaller
 than the scorer's within-band std on similar-quality decks), the
 contingency-plans section below
-describes Option A — the SA warmstart — which bootstraps the
+describes Option A — the deck-search warmstart — which bootstraps the
 picker into a region of policy space where the reward landscape
 is no longer flat. Note that Option A is not part of this spec;
 pivoting to it requires a new spec round.
@@ -597,7 +597,7 @@ pivoting to it requires a new spec round.
 ## Reward hacking
 
 The picker's training loss is the scorer's score, not actual
-match win rate. SA's local-search constraint keeps it in
+match win rate. Deck search's local-search constraint keeps it in
 "reasonable deck space" — it never strays far from random init
 via single-card swaps. The picker has no such inductive bias and
 will exploit scorer blind spots if they exist.
@@ -669,7 +669,7 @@ the picker away from them. The auxiliary pool-quality head
 (§ 1.2) provides additional representation pressure on the SAB
 trunk to learn pool-level features that correlate with deck
 strength. The mitigation beyond that is mostly diagnostic:
-compare the picker's color/CMC distributions against the SA
+compare the picker's color/CMC distributions against the deck search
 teacher's, and watch for persistent incoherence as a sign that
 `--aux-weight` should be raised.
 
@@ -706,7 +706,7 @@ decks as side A and forge-best as side B:
 
 Sample size for a stable measurement: ≥ 200 matches at `--best-of 7`.
 This is the same metric the gen4-512 scorer is evaluated on, so
-picker results are directly comparable to scorer + SA results from
+picker results are directly comparable to scorer + deck search results from
 prior generations.
 
 ## End-of-training Forge validation
@@ -741,11 +741,11 @@ because both run a handful of times across the project's lifetime
 and the existing `sealed match-outcomes` machinery already does
 the heavy lifting.
 
-## Per-pool comparison against SA
+## Per-pool comparison against deck search
 
 For a fixed pool set, build a deck with both the picker (one
-forward) and `build-decks` + the gen4-512 scorer (12s of SA per
-pool), then play picker-deck vs SA-deck head-to-head via
+forward) and `build-decks` + the gen4-512 scorer (12s of deck search per
+pool), then play picker-deck vs search deck head-to-head via
 `match-outcomes`. This isolates the search-vs-policy question
 within a controlled set, and is robust to set-mix shifts that
 confound aggregate win-rate comparisons. Recommended sample size:
@@ -754,7 +754,7 @@ confound aggregate win-rate comparisons. Recommended sample size:
 ## Inference latency
 
 Wall-clock time per deck on a fixed reference workload, measured
-separately from quality. Same machine the scorer + SA baseline was
+separately from quality. Same machine the scorer + deck-search baseline was
 measured on, to support the speedup claim in the goal statement.
 
 # Contingency plans (not part of this specification)
@@ -784,10 +784,10 @@ shapes and rationale survive across iterations of the project
 rather than being rediscovered from scratch under time pressure
 if the primary plan turns out to need a fallback.
 
-## Option A — SA warmstart
+## Option A — deck-search warmstart
 
 Run the existing `build-decks` on ~5k sealed pools with the
-gen4-512 scorer to produce ~5k SA-built reference decks. Pretrain
+gen4-512 scorer to produce ~5k search-built reference decks. Pretrain
 the picker in a supervised mode against these reference decks
 (see "Reference-deck dataset format" below), then continue with
 REINFORCE (§ 3) using a KL penalty against the warmstarted picker
@@ -810,8 +810,8 @@ loaded `--picker-checkpoint`'s frozen copy.
 
 ## Option C — Pure supervised distillation
 
-Same SA reference-deck collection as Option A, but train the
-picker end-to-end supervised against the SA picks with no
+Same deck-search reference-deck collection as Option A, but train the
+picker end-to-end supervised against the deck search picks with no
 REINFORCE stage. The loss combines two terms:
 
 - **Pairwise margin loss.** For each pool, every
@@ -824,23 +824,23 @@ REINFORCE stage. The loss combines two terms:
   keeps logits calibrated to a meaningful absolute scale.
 
 Optionally a per-card marginal-contribution MSE term: for each
-SA-built deck, compute the score delta when each card is swapped
+search-built deck, compute the score delta when each card is swapped
 out for the best remaining-in-pool, and supervise the picker's
 logits against those continuous decisiveness labels.
 
-Quality ceiling under Option C is capped at SA's quality (the
-picker learns to reproduce SA's picks, not exceed them).
+Quality ceiling under Option C is capped at deck search's quality (the
+picker learns to reproduce deck search's picks, not exceed them).
 
 ## Reference-deck dataset format
 
 Both contingency options consume the existing
 `generated-decks.txt` format (`LABEL;SET_CODE;Card1|...|Card40`
 per line) produced by `build-decks`. Label convention for the
-SA-built reference set: `sa-reference-{scorer-tag}` (e.g.,
-`sa-reference-gen4-512`).
+search-built reference set: `search-reference-{scorer-tag}` (e.g.,
+`search-reference-gen4-512`).
 
 Per-pool side information for Option C's marginal-contribution
-target requires a richer log: at SA's last accepted move per
+target requires a richer log: at deck search's last accepted move per
 restart, record the full 23-card deck and the per-card score
 delta. This would be recorded by an instrumentation flag on
 `build-decks`; the resulting trajectory file would live alongside

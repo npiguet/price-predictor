@@ -35,7 +35,7 @@ arrive in gen 2.
 | Sealed scorer (`models/sealed/scorer/latest.pt`) | Labels each finished drafted deck with a scalar score. |
 | One-shot picker (`models/sealed/picker/latest.pt`) | Builds a 40-card deck from each drafter's drafted pool for scoring. |
 | stored card embeddings from `encode-cards` (`output/cardsfolder/`) | Per-card embeddings of width `embedding_dim = pooled_dim + FEATURE_COUNT`. |
-| `DeckSearch` + `compute_basic_lands` | Fallback (SA) deck builder for labeling. |
+| `DeckSearch` + `compute_basic_lands` | Fallback (deck search) builder for labeling. |
 | Forge-connector pattern (Python supervisor + Java worker) | Same as `generate-pools` / `match-outcomes`. |
 
 # Package layout
@@ -391,14 +391,14 @@ pair before committing to a large `generate-draft-data` run.
    existing `drafts.jsonl` (each drafter's final pool is derivable by
    walking its picks across its three boosters, per § 4.1 conventions);
    fresh pools also work.
-2. Build each pool two ways: the deck picker and the SA
+2. Build each pool two ways: the deck picker and the deck search
    `DeckSearch`.
 3. Score both decks with the training scorer → `picker_score`, `sa_score`.
 4. Report **Spearman rank correlation** of `picker_score` vs `sa_score`
    across pools (the gating number); plus the distribution of
    `sa_score − picker_score` (median + spread) for interpretation.
 
-**Reference ceiling.** SA is stochastic, so compute the SA-vs-SA rank
+**Reference ceiling.** Deck search is stochastic, so compute the search-vs-search rank
 correlation across independent restarts on the same pools as the threshold.
 
 **Gating.**

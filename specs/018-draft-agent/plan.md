@@ -38,7 +38,7 @@ checkpoints (`models/draft/agent/{timestamp}.pt` + `latest.pt`); reuses the
 CPU fallback.
 **Project Type**: CLI + offline ML pipeline (hexagonal package, mirrors `sealed`).
 **Performance Goals**: data-gen throughput bounded by Forge AI draft speed
-(supervisor recycles/restarts workers); picker labeling ~5 ms/seat vs SA ~5 s
+(supervisor recycles/restarts workers); picker labeling ~5 ms/seat vs deck search ~5 s
 (throughput is why picker is the default builder). Training is a standard
 supervised single-pass-per-epoch loop.
 **Constraints**: `draft` MUST NOT be imported by `sealed`/`price_predictor`
@@ -91,7 +91,7 @@ Full findings: [`research.md#codebase-survey`](./research.md#codebase-survey).
   justified (typed tokens + 2nd head diverge too far to extend `DeckPicker`,
   but follow its conventions exactly). No silent duplication; no rename needed.
 - **Adjacent prior art**: ~11 sub-problems reused (Forge supervisor/restart,
-  JVM launch helpers, picker/SA deck build, `score_decks`, card locator,
+  JVM launch helpers, picker/search deck build, `score_decks`, card locator,
   embedding layout, checkpoint store, warmup+clip recipe, resume/starting-checkpoint
   guard, JSONL partial-line tolerance); 1 genuinely new (booster→state geometry).
 - **Convention alignment**: mirrors `sealed` (folder layout, CLI wiring,

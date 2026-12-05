@@ -93,12 +93,12 @@ picks + critic scalars on held-out states (SC-004).
 
 A ~40-line script run once per picker/scorer checkpoint pair before a large
 corpus run. Over a few hundred drafted pools, builds each pool with both the
-picker and the SA `DeckSearch`, scores both with the training scorer, and
+picker and the `DeckSearch`, scores both with the training scorer, and
 prints:
-- picker-vs-SA **Spearman** rank correlation (the gating number),
-- the SA−picker score-gap distribution (median + spread),
-- the SA-vs-SA reference correlation across independent SA restarts.
+- picker-vs-search **Spearman** rank correlation (the gating number),
+- the search−picker score-gap distribution (median + spread),
+- the search-vs-search reference correlation across independent deck searches.
 
-Gating: picker tracks SA ≈ as well as SA tracks itself ⇒ `--build-method
+Gating: picker tracks deck search ≈ as well as deck search tracks itself ⇒ `--build-method
 picker`; materially below, or composition-dependent gap ⇒ `--build-method
 search` (SC-007).

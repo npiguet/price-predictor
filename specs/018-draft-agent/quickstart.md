@@ -27,9 +27,9 @@ python -m draft validate-builder --pools-from output/draft/drafts.jsonl
 # or --fresh-pools --set BLB --n-pools 300
 ```
 
-It prints the picker-vs-SA Spearman correlation, the SA−picker score-gap
-median/spread, and the SA-vs-SA reference ceiling. If the picker tracks SA
-about as well as SA tracks itself, proceed with `--build-method picker`;
+It prints the picker-vs-search Spearman correlation, the search−picker score-gap
+median/spread, and the search-vs-search reference ceiling. If the picker tracks deck search
+about as well as deck search tracks itself, proceed with `--build-method picker`;
 otherwise pass `--build-method search` in step 2.
 
 ## 2. Generate a labeled draft corpus  (User Story 1)
@@ -86,7 +86,7 @@ critic-target standardization mean/std are stored in the checkpoint config.
 | Training emits a reloadable best checkpoint producing picks + critic | SC-004 |
 | Mini-epoch val log has train/val loss + top-1/top-3 + per-pack critic MSE | SC-005 |
 | `d_model % n_heads != 0` (or arch flags with `--resume`) fails fast | SC-006 |
-| Diagnostic prints a gating Spearman + SA-vs-SA ceiling | SC-007 |
+| Diagnostic prints a gating Spearman + search-vs-search ceiling | SC-007 |
 
 ## Tests
 

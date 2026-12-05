@@ -446,7 +446,7 @@ Transitivity of the scalar score is treated as a working assumption,
 supported by this project's finding that per-pool score deltas track actual
 win-rate deltas.
 
-## Builder for critic labels (picker default, SA fallback)
+## Builder for critic labels (picker default, deck search fallback)
 
 The picker is the default build method over deck search purely for
 **throughput** — one build per drafter per draft (eight per draft); the picker's
@@ -460,7 +460,7 @@ production deckbuilding, for two reasons:
 - **The critic needs only rank-consistent labels.** Advantages are value
   *jumps* — a uniformly-slightly-worse builder is a near-monotone transform
   of pool value, which the advantage is invariant to. A constant absolute
-  gap between picker and SA builds doesn't bias the critic.
+  gap between picker and deck search builds doesn't bias the critic.
 - **On a focused drafted pool, deck score is relatively builder-insensitive.**
   A drafted pool is already ~2 colours and mostly playables. The high-impact
   decisions (play the bombs, stay in colour) are easy and any decent ranker
@@ -471,7 +471,7 @@ production deckbuilding, for two reasons:
 The residual risk is *pool-composition-dependent* divergence — the picker
 building well on some pool types and badly on others — which would inject
 structured label noise. That's exactly what the §5.3 validation gates on,
-with SA as the higher-fidelity fallback.
+with deck search as the higher-fidelity fallback.
 
 ### Gen-1 validation outcome (2026-06-01): picker confirmed
 
@@ -479,13 +479,13 @@ Ran the §5.3 builder-validation script on 300 freshly-drafted 45-card pools
 (`validate_builder --fresh-pools --n-pools 300`, 512-d scorer + the gen5
 `4top256` picker):
 
-- picker-vs-SA Spearman ≈ **0.945** (gating),
-- SA-vs-SA reference ceiling ≈ **0.995** (SA is near-deterministic on draft
-  pools, so almost none of the picker's disagreement is SA noise),
-- SA − picker score-gap **median ≈ 0.19**, **IQR ≈ 0.44**.
+- picker-vs-search Spearman ≈ **0.945** (gating),
+- search-vs-search reference ceiling ≈ **0.995** (deck search is near-deterministic on draft
+  pools, so almost none of the picker's disagreement is deck search noise),
+- deck search − picker score-gap **median ≈ 0.19**, **IQR ≈ 0.44**.
 
 **Decision: keep `--build-method picker` for gen 1.** The deciding fact is that
-the ≈0.19 median gap matches what the picker showed against SA at its *initial*
+the ≈0.19 median gap matches what the picker showed against deck search at its *initial*
 training, before the (time-consuming) fine-tuning runs
 (`experiments/2026-05-22-gen5-picker-initial-training.md`). So the
 ~60–90-card-sealed → 45-card-draft distribution shift did **not** meaningfully

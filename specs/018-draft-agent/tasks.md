@@ -109,7 +109,7 @@ unchanged by the length-agnostic picker/deck search.
 
 ## Phase 5: User Story 3 - Validate the picker as a label-builder (Priority: P3)
 
-**Goal**: A one-off diagnostic *script* (not a subcommand) that builds drafted pools both ways (picker + SA), scores both with the training scorer, and reports the gating picker-vs-SA Spearman, the SA−picker gap distribution, and the SA-vs-SA reference ceiling.
+**Goal**: A one-off diagnostic *script* (not a subcommand) that builds drafted pools both ways (picker + deck search), scores both with the training scorer, and reports the gating picker-vs-search Spearman, the search−picker gap distribution, and the search-vs-search reference ceiling.
 
 **Independent Test**: Run `python -m draft.scripts.validate_builder` over a few hundred pools and confirm it prints the picker-vs-deck-search Spearman, the score-gap median + IQR, and the deck-search-vs-deck-search reference correlation — enough to decide `picker` vs `search`.
 
@@ -117,11 +117,11 @@ unchanged by the length-agnostic picker/deck search.
 
 > Write these first; ensure they fail before implementation.
 
-- [X] T031 [P] [US3] Unit test for the diagnostic statistics in `tests/unit/draft/test_validate_builder.py`: Spearman correlation, SA−picker gap median + IQR (the named spread statistic), and SA-vs-SA reference computed correctly on synthetic score arrays (FR-042, SC-007), driving the pure stats helper without Forge/torch.
+- [X] T031 [P] [US3] Unit test for the diagnostic statistics in `tests/unit/draft/test_validate_builder.py`: Spearman correlation, search−picker gap median + IQR (the named spread statistic), and search-vs-search reference computed correctly on synthetic score arrays (FR-042, SC-007), driving the pure stats helper without Forge/torch.
 
 ### Implementation for User Story 3
 
-- [X] T032 [US3] Implement the diagnostic logic in `src/draft/application/validate_builder.py`: over drafted pools (read from a `drafts.jsonl` via T004/T006 or fresh pools), build each pool with both the picker and `DeckSearch`, score both with `score_decks`, and compute the picker-vs-SA Spearman, the SA−picker gap **median + IQR**, and the SA-vs-SA reference across independent SA restarts (FR-042). Prior art: `deck_assembly.load_pool_embeddings`, `deck_picker`, `deck_search`, `playtest_scorer.score_decks` (research §D7).
+- [X] T032 [US3] Implement the diagnostic logic in `src/draft/application/validate_builder.py`: over drafted pools (read from a `drafts.jsonl` via T004/T006 or fresh pools), build each pool with both the picker and `DeckSearch`, score both with `score_decks`, and compute the picker-vs-search Spearman, the search−picker gap **median + IQR**, and the search-vs-search reference across independent deck searches (FR-042). Prior art: `deck_assembly.load_pool_embeddings`, `deck_picker`, `deck_search`, `playtest_scorer.score_decks` (research §D7).
 - [X] T033 [US3] Implement the ~40-line entry `src/draft/scripts/validate_builder.py` parsing `--pools-from` / `--fresh-pools --set --n-pools` (default `--n-pools 300`, matching quickstart §1) and printing the three reported numbers, calling T032 (quickstart §1, contracts/cli.md §Builder-validation).
 
 **Checkpoint**: All three user stories independently functional.

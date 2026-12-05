@@ -29,7 +29,7 @@ record (deck build + score) and appends it to `drafts.jsonl`.
    (no crash). Forge stdout noise is silently dropped.
 4. For each parsed transcript:
    - reconstruct each drafter's full drafted pool from the boosters (FR-016),
-   - build a 40-card deck per drafter via `--build-method` (picker default / SA),
+   - build a 40-card deck per drafter via `--build-method` (picker default / deck search),
    - score the non-basic subset with the training scorer → `deck_score`
      (`null` + `deck=[]` on failed build),
    - assemble the complete record (`draft_id`, `run_id`, `timestamp`, `drafters`

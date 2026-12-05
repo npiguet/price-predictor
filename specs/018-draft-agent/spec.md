@@ -119,15 +119,15 @@ reference ceiling.
 pipeline can run with either builder, so it is not on the critical path.
 
 **Independent Test**: Run the diagnostic over a few hundred drafted pools and confirm
-it reports the Spearman rank correlation of picker-built vs SA-built deck scores, the
-distribution of their score gap, and the SA-vs-SA reference correlation.
+it reports the Spearman rank correlation of picker-built vs search-built deck scores, the
+distribution of their score gap, and the search-vs-search reference correlation.
 
 **Acceptance Scenarios**:
 
 1. **Given** a set of drafted pools, **When** the diagnostic runs, **Then**
    it builds each pool both ways, scores both with the training scorer, and reports the
-   picker-vs-SA Spearman correlation plus the SA-vs-SA reference ceiling.
-2. **Given** the picker tracks SA roughly as well as SA tracks itself, **Then** the
+   picker-vs-search Spearman correlation plus the search-vs-search reference ceiling.
+2. **Given** the picker tracks deck search roughly as well as deck search tracks itself, **Then** the
    researcher proceeds with `--build-method picker`; **given** the picker is
    materially below the reference or shows a composition-dependent gap, **Then** the
    researcher uses `--build-method search`.
@@ -364,10 +364,10 @@ distribution of their score gap, and the SA-vs-SA reference correlation.
 #### Builder validation diagnostic
 
 - **FR-042**: A one-off diagnostic script (not a CLI subcommand) MUST, over a few
-  hundred drafted pools, build each pool with both the picker and the SA
-  deck search, score both with the training scorer, and report the picker-vs-SA
-  Spearman rank correlation, the distribution (median + spread) of the SA−picker
-  score gap, and the SA-vs-SA reference correlation across independent SA restarts.
+  hundred drafted pools, build each pool with both the picker and the deck search
+  deck search, score both with the training scorer, and report the picker-vs-search
+  Spearman rank correlation, the distribution (median + spread) of the search−picker
+  score gap, and the search-vs-search reference correlation across independent deck searches.
 
 ### Key Entities
 

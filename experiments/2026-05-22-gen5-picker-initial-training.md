@@ -36,12 +36,12 @@ Switching to a reward-ranked **top-k** objective and chaining four runs of it
 (deeper sample pools, greedier selection, gentler LR) then climbs the picker to
 **2.426** on scorer-score — past the gen4-512 deck search's mean (2.36) by
 ~0.07. So as a *scorer-maximizer* the single-forward policy out-optimizes the
-explicit per-pool SA search.
+explicit per-pool deck search.
 
 **Match-play settles the real question:** in 4,442 best-of-7 Forge games the
 picker plays at **parity with deck search** (head-to-head 52.3%, ~1.1σ — not
 significant) and dominates Forge's builders (beats `forge-best` 69%). So the
-above-SA *scorer-score* margin did **not** show up as a win-rate edge, but the
+above-search *scorer-score* margin did **not** show up as a win-rate edge, but the
 deployable result is exactly what an amortized optimizer is for: **search-level
 deck quality at one forward pass per pool**, equalling a 200-iteration search in
 real games at a fraction of the cost. The frontier is now the scorer,
@@ -180,7 +180,7 @@ Read as a stopping gauge: the picker's REINFORCE-baseline validation reward (2.2
 mean over its 20k val pools) sits **~0.13 below the builder mean (2.36)** —
 i.e. the picker is already near builder parity, with only ~0.13 of headroom to
 the search it amortizes. The reward-ranked top-k runs have since closed that
-gap and gone past it — best validation reward 2.426, ~0.07 *above* the SA mean (see
+gap and gone past it — best validation reward 2.426, ~0.07 *above* the deck-search mean (see
 the top-k section). Training is "good enough" once the picker's
 mean validation reward approaches
 2.36; pushing well past it would mean out-optimizing the explicit search,
@@ -239,11 +239,11 @@ suggests. Use the empirical slope, not logistic(Δ).
 Cashing this out for the picker: the final top-k picker (2.426) is now ~0.07
 *above* the gen4-512 builder (2.36) ≈ **~0.7–0.9 pp** of win rate, and the
 total gain over plain REINFORCE (2.234 → 2.426, +0.19) ≈ **~2 pp**. These are
-modest in absolute terms and — above the SA baseline — increasingly
+modest in absolute terms and — above the deck-search baseline — increasingly
 extrapolation (the calibration was fit in the normal-builder regime). Match-play
-later checked exactly this and found **no measurable above-SA win-rate edge**
+later checked exactly this and found **no measurable above-search win-rate edge**
 (parity with deck search; see *Match-play validation*) — the extrapolated
-above-SA score did not cash out.
+above-search score did not cash out.
 
 ## Improvement attempts that did not work
 
@@ -359,7 +359,7 @@ the first epoch, candidate diversity starved, and validation reward only crept t
 2.3126 at epoch 60** (early-stopped at 70). So: k controls *target greediness*;
 temperature/entropy controls *candidate diversity*; they must move together.
 
-### The top-k ladder: from parity to measurably above the SA search
+### The top-k ladder: from parity to measurably above the deck search
 
 Four top-k runs were chained, each warm-started from the previous best, with
 the sample pool deepened, selection made greedier, and the learning rate
@@ -374,11 +374,11 @@ left at the default LR, where entropy collapsed.
 | top-16/128 | lr 1e-4, ec 0.03, T 1.2, 20 evals/epoch | ~2.4 nats | 2.373 |
 | top-4/256 | lr 1e-5, ec 0.04, T 1.2, 20 evals/epoch | ~2.6 nats | **2.426** |
 
-Against the REINFORCE baseline (2.234) and the deck search mean (2.36), the
-picker **crossed parity at top-16/128 (2.373) and pulled clearly above the SA
-search at top-4/256 (2.426)** — ~+0.07 over the SA mean, several σ on the
+Against the REINFORCE baseline (2.234) and the deck-search mean (2.36), the
+picker **crossed parity at top-16/128 (2.373) and pulled clearly above the deck search
+search at top-4/256 (2.426)** — ~+0.07 over the deck-search mean, several σ on the
 mean-to-mean comparison. So the amortized deck picker is now a
-**measurably better scorer-maximizer than the explicit per-pool SA search**,
+**measurably better scorer-maximizer than the explicit per-pool deck search**,
 at one forward pass versus a 200-iteration search. The per-stage gains shrank
 as compute grew (+0.079 → +0.060 → +0.053, each stage ~2× the sampling cost
 and the last needing ~40 epochs of slow creep): clear diminishing returns.
@@ -394,11 +394,11 @@ and the last needing ~40 epochs of slow creep): clear diminishing returns.
   over-sharpened (entropy → 0.6 nats) and stalled at 2.281.
 - **Deepen the pool and tighten the cut for more headroom.** Larger N (64 → 256)
   gives higher-quality targets; greedier k (16 → 4) raises selection pressure.
-  Together they took the picker above SA — at ~2× compute per step.
+  Together they took the picker above deck search — at ~2× compute per step.
 - **Frequent eval + best-checkpoint banks intra-epoch peaks** (FR-019): the
   best states landed mid-epoch and would have been missed at epoch boundaries.
 
-### Two caveats on the above-SA gains
+### Two caveats on the above-search gains
 
 1. **Maximization bias.** With ~20 evals/epoch over 30+ epochs (~600 evals) and
    the best-checkpoint keeping the max, late "new highs" are partly
@@ -421,15 +421,15 @@ and the last needing ~40 epochs of slow creep): clear diminishing returns.
 
 Top-k is the objective that unlocked the picker: REINFORCE plateaued at 2.234;
 chained top-k reached **2.426**, surpassing both the REINFORCE policy and the
-explicit SA search on scorer-score. The recipe — gentle LR, diversity held via
+explicit deck search on scorer-score. The recipe — gentle LR, diversity held via
 entropy-coef/temperature, progressively deeper pools and greedier selection,
 frequent eval — is the reusable finding. **What is settled:** the picker
-matches and exceeds the SA search as a scorer-*maximizer* at one forward pass.
+matches and exceeds the deck search as a scorer-*maximizer* at one forward pass.
 **What match-play then resolved** (see *Match-play validation* below): the
-above-SA *scorer-score* margin did **not** translate into a measurable
-win-rate edge — the picker plays at **parity** with the SA search in real games
+above-search *scorer-score* margin did **not** translate into a measurable
+win-rate edge — the picker plays at **parity** with the deck search in real games
 (head-to-head 52.3%, ~1.1σ). So top-k's deployable achievement is *matching*
-the explicit search at one forward pass, not beating it; the last above-SA
+the explicit search at one forward pass, not beating it; the last above-search
 scorer-score climb was score that didn't cash out (the maximization-bias caveat
 biting). The picker has saturated this scorer; further deck-quality gains
 require a better reward model (gen-6 scorer), not more policy tuning.
@@ -439,15 +439,15 @@ require a better reward model (gen-6 scorer), not more policy tuning.
 Round-robin self-play, best-of-7, **4,442 matches**, between the gen-5 picker
 (`gen5`), the gen-4 deck searches (`gen4-512`, `gen4-256`), Forge's own builders
 (`forge-best`, `forge-3sub`, `forge-8sub`), and `random`. This is the decisive
-test of whether the picker's above-SA *scorer-score* is real *win rate*.
+test of whether the picker's above-search *scorer-score* is real *win rate*.
 
 ### Ranking (Bo7 win rate vs the field)
 
 | builder | Bo7 WR |
 |---|---|
 | gen5 (picker) | 61.6% |
-| gen4-512 (SA) | 60.2% |
-| gen4-256 (SA) | 58.4% |
+| gen4-512 (deck search) | 60.2% |
+| gen4-256 (deck search) | 58.4% |
 | forge-best | 30.4% |
 | forge-3sub | 16.2% |
 | forge-8sub | 7.6% |
@@ -458,21 +458,21 @@ on top.
 
 ### The decisive comparison: gen5 ≈ deck search
 
-Head-to-head, **gen5 beats gen4-512 (the SA search) 52.3% (n=560)** — `z ≈
+Head-to-head, **gen5 beats gen4-512 (the deck search) 52.3% (n=560)** — `z ≈
 1.1σ` from 50%, **not significant**. gen5 vs gen4-256 is 51.7% (n=524, ~0.8σ);
 gen4-512 vs gen4-256 is 54.2% (n=498, ~1.9σ). So the picker plays at
-**statistical parity with the explicit per-pool SA search in real games** — the
+**statistical parity with the explicit per-pool deck search in real games** — the
 amortized-optimizer goal reached: one forward pass equals a 200-iteration
 search on win rate. Against Forge it dominates exactly as deck search does
 (gen5 beats forge-best 69.0%, forge-3sub 86.5%, forge-8sub 95.2%, random 98.9%).
 
-### The above-SA scorer-score did not cash out (as expected)
+### The above-search scorer-score did not cash out (as expected)
 
-The picker's +0.07 *scorer-score* margin over SA (2.426 vs 2.36) predicted only
+The picker's +0.07 *scorer-score* margin over deck search (2.426 vs 2.36) predicted only
 ~0.6 pp of win rate, and head-to-head shows no measurable edge — consistent
 with the maximization-bias caveat. **Caveat on the caveat:** at n=560 this eval
 only resolves edges ≥ ~4 pp at 2σ, and the predicted edge (~0.6 pp) is below
-that floor. So the result **confirms there is no *large* gen5-over-SA edge
+that floor. So the result **confirms there is no *large* gen5-over-deck-search edge
 (parity)** and cannot confirm or refute the sub-pp one — either way the
 practical verdict is parity, and the late scorer-score climb bought no
 demonstrable wins.
@@ -494,8 +494,8 @@ right unit: 26.9% of Bo1 outcomes would flip under Bo7 (9.6% for Bo5).
 
 ### Verdict
 
-**Gen-5 is validated and deployable.** The deck picker equals the gen-4 SA
+**Gen-5 is validated and deployable.** The deck picker equals the gen-4 deck search
 search's deck quality in real Forge games — at a fraction of the inference cost
-— and crushes every weaker builder. The "beating SA on scorer-score" was score
+— and crushes every weaker builder. The "beating deck search on scorer-score" was score
 that did not translate to wins; the real, confirmed achievement is *parity at
 one forward pass*. 
