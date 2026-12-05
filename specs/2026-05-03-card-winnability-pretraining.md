@@ -276,7 +276,7 @@ No new counters needed.
 
 ## Pass 2: per-color slices
 
-After pass 1, each card's color identity is resolved from the
+After pass 1, each card's colors are resolved from the
 `mana cost:` line of its converted text file under
 `output/cardsfolder/`. WUBRG letters in the cost (including hybrid
 like `{W/U}` and Phyrexian like `{W/P}`) contribute; generic, colorless

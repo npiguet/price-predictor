@@ -36,7 +36,7 @@ through four params:
 - `restarts` (default `1`) — either a positive integer N (run N
   independent SA searches from fresh random inits) or the literal
   `"color-pairs"` (one search per MTG two-color pair, each seeded with
-  an on-color initial 23-spell deck — see §Color-pair seeded init). The
+  an on-color initial 23-nonland-card deck — see §Color-pair seeded init). The
   best deck across all runs is returned.
 
 Implementation detail: at `T > 0`, instead of taking the argmax swap, the
@@ -245,7 +245,7 @@ restart with one independent search per MTG two-color pair (10 total: WU,
 WB, WR, WG, UB, UR, UG, BR, BG, RG). Each restart's initial 23 spells are
 filtered to cards whose printed colors are a subset of the pair (colorless
 cards always qualify). The color filter applies only to the seed deck —
-the full pool remains as `spells_remaining`/`lands_remaining` and the
+the full pool remains as `nonlands_remaining`/`lands_remaining` and the
 search is unconstrained after init. Pairs without 23 eligible spells are
 skipped; if all 10 are skipped on a degenerate pool, the build falls back
 to one random restart.

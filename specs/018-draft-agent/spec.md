@@ -193,7 +193,7 @@ distribution of their score gap, and the SA-vs-SA reference correlation.
   complete JSON record.
 - **FR-008**: When `--build-method picker`, the picker (`--picker-checkpoint`,
   default `models/sealed/picker/latest.pt`) MUST be fed each seat's full drafted pool
-  with no padding or resizing, producing the 23-spell deck via the existing spell-quota walk,
+  with no padding or resizing, producing the 23-nonland-card deck via the existing nonland-card quota walk,
   with basics filled by the existing basic-land computation.
 - **FR-009**: `--set` MUST restrict all drafts to one set code; when omitted, each
   draft independently selects a random sealed-legal set.

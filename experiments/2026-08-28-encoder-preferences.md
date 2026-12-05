@@ -11,7 +11,7 @@
 - The encoder reads words in context: "flying" is an upside on a creature's own ability line and a downside inside "can't block creatures with flying", and inverting a pump spell's sign or restricting removal to your own creatures moves the prediction the right way. But sixty percent of its transferable winnability knowledge survives shuffling every word, and layout changes that alter nothing move predictions as much as edits that invert meaning.
 - The embedding describes the card better than it judges it. Mana value, power, toughness, and card type are all decodable from it more accurately than any label it was trained on, and even the card's printing era and rarity are recoverable from wording alone.
 - A hand-built table of 135 nameable features nearly matches the encoder's winnability judgment on validation cards; the encoder's real advantage is in predicting cast frequency. The feature list itself is a product of this study, worked out by probing the encoder.
-- Two of the label groups turned out to be artifacts: the play/draw split is nearly all sampling noise, and the color-affinity labels mostly re-encode color identity plus a shrinkage artifact that punishes good cards. The cast-lift label carries real independent signal and should stay.
+- Two of the label groups turned out to be artifacts: the play/draw split is nearly all sampling noise, and the color-affinity labels mostly re-encode a card's colors plus a shrinkage artifact that punishes good cards. The cast-lift label carries real independent signal and should stay.
 - Half of what the encoder appears to know is memorized card identity. Its accuracy on validation cards is under half of its accuracy on the training set, and the memory is keyed to the card's text layout, not its words.
 
 ## Method and subject
@@ -138,7 +138,7 @@ The {T} symbol is read as worth almost nothing. Dropping ", {T}" from a mana-plu
 
 ## The nine labels carry about three distinct signals
 
-The three that survive are winnability, played rate, and cast lift; the other six labels are copies or artifacts. The second winnability label duplicates the first, and the five color-lift labels reduce to color identity plus a shrinkage artifact.
+The three that survive are winnability, played rate, and cast lift; the other six labels are copies or artifacts. The second winnability label duplicates the first, and the five color-lift labels reduce to colors plus a shrinkage artifact.
 
 The play and draw labels are two copies of the same signal. In the raw labels the two correlate at 0.74, and their difference is almost entirely sampling noise (split-half reliability near 0.10). The encoder collapses them further: its predictions for the two correlate at 0.95. A trace of the split survives, correctly signed: defenders, sweepers, and kicker cards measurably prefer the draw in both the labels and the predictions, and haste leans to the play, all at about a twenty-fifth of the winnability signal itself. The split bought almost nothing.
 

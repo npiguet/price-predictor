@@ -40,7 +40,7 @@ gen-2 corpus several ways:
    played MV 3.19, *below* the empirical optimum.
 
 Each of those tables is consistent with the scorer reasoning about deck
-shape — color count, color identity, creature count, mana curve are all
+shape — color count, colors, creature count, mana curve are all
 direct aggregations over the 32 deterministic features (sum of color
 flags, mean of `mana_value`, count of `is_land == 0`, etc.). The Set
 Transformer can compute every one of them without ever reading the 512

@@ -305,7 +305,7 @@ The picker is fed the full drafted pool (`3 × pack_size` cards, e.g. 45 for a
 15-card-pack set) with no padding or resizing — its set transformer is
 length-agnostic, so those cards run through the same code path a ~80-card
 sealed pool takes. `(1, pool_size, embedding_dim)` tensor + all-true mask →
-`pool_size` logits → the spec-017 spell-quota walk selects the 23-spell deck;
+`pool_size` logits → the spec-017 nonland-card quota walk selects the 23-nonland-card deck;
 `compute_basic_lands` fills basics.
 
 # 5. CLI

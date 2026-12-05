@@ -107,7 +107,7 @@ the encoder weights (FR-014, FR-016, FR-017, FR-020).
      union of every card's `mana cost:` colors (Decision D-16), and a
      card in a deck running color X bumps `wins_when_played_with_X`,
      `wins_when_in_deck_with_X`, `losses_when_played_with_X`,
-     `losses_when_in_deck_with_X`. A card's color identity is resolved
+     `losses_when_in_deck_with_X`. A card's colors are resolved
      lazily from its converted text and cached.
 
 3. **Missing-card check** (FR-023d): for every card name observed in

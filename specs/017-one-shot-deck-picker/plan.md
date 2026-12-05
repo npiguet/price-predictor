@@ -12,7 +12,7 @@ search used by `build-decks`. Training is REINFORCE from random init against
 a training scorer, with a per-pool empirical-mean baseline, an entropy bonus
 on a validation-reward-driven decay schedule, and an auxiliary pool-quality head
 trained against the per-pool mean reward. Inference is deterministic: argsort
-logits, walk the order taking spells until the 23-spell quota fills,
+logits, walk the order taking spells until the 23-nonland-card quota fills,
 encountering nonbasic lands along the way; the existing `compute_basic_lands`
 fills to 40 cards. Two new CLI subcommands (`train-picker`, `pick-decks`)
 ship in the existing `sealed` package; the resulting `generated-decks.txt`
@@ -161,7 +161,7 @@ src/sealed/
 tests/unit/sealed/
 ├── application/
 │   ├── test_train_picker.py         # NEW:
-│   │                                #   - sampler exits at 23-spell quota
+│   │                                #   - sampler exits at 23-nonland-card quota
 │   │                                #   - sampler respects is_land bucketing
 │   │                                #   - sampler does not pick the same card twice
 │   │                                #   - per-pool baseline = rewards[i].mean()

@@ -96,7 +96,7 @@ keyword are colorless regardless of their mana cost (all WUBRG flags `0.0`, colo
 | 526   | is green   | `1.0` if G pips > 0 and not devoid        |
 | 527   | is colorless | `1.0` if no colored pips, or devoid, or no mana cost |
 
-Note: this is color, not color identity. A card like `{2}{C}{C}` (colorless pips only, no W/U/B/R/G) is colorless.
+Note: a card's colors come from its cost pips alone. A card like `{2}{C}{C}` (colorless pips only, no W/U/B/R/G) is colorless.
 Devoid is detected from `keyword` lines in the converted card text (e.g. `keyword[1]: devoid`).
 
 ### Mana produced [7] — indices 528–534
@@ -507,10 +507,10 @@ sampled from a softmax-temperature distribution over all candidates each iterati
 all iterations is returned.
 
 `--restarts` controls how many independent searches run per pool. It accepts either a positive integer N (run N
-searches from independent random 23-spell inits and keep the best deck across runs) or the literal `color-pairs`
+searches from independent random 23-nonland-card inits and keep the best deck across runs) or the literal `color-pairs`
 (run one search per MTG two-color pair — WU, WB, WR, WG, UB, UR, UG, BR, BG, RG — with each search's initial
 23 spells filtered to cards whose printed colors are a subset of the pair). The color filter under `color-pairs`
-applies only to the seed deck; `spells_remaining` and `lands_remaining` are the unfiltered pool, so the search
+applies only to the seed deck; `nonlands_remaining` and `lands_remaining` are the unfiltered pool, so the search
 is unconstrained after init. Pairs without 23 eligible on-color spells are skipped; if every pair is skipped on
 a degenerate pool, the build falls back to one random restart so it always returns a deck.
 

@@ -59,7 +59,7 @@ On every epoch, exactly one progress line to stdout containing at minimum:
 - `picker_loss={float}`, `entropy_loss={float}`, `aux_loss={float}` — loss decomposition (FR-029).
 - `validation_reward={float}` — mean reward on the validation slice (FR-019, FR-029).
 - `auditor_corr={float}` — only when `--auditor-scorer-checkpoint` is set (FR-030).
-- Distributional summaries from FR-032: `colors_mean`, `creatures_mean`, `type_creature_share`, `cmc_hist` (5 bins).
+- Distributional summaries from FR-032: `colors_mean`, `creatures_mean`, `type_creature_share`, `mana_value_hist` (5 bins).
 
 On run completion: one summary line listing the best epoch number, best validation reward, and the path to `best_{timestamp}.pt`.
 
@@ -119,7 +119,7 @@ LABEL;SET_CODE;Card1|Card2|...|Card40
 ```
 
 One line per input pool. Exactly 40 cards: 23 spells (FR-006) + the nonbasic
-lands the picker selected before the spell quota filled (FR-006) + basic
+lands the picker selected before the nonland-card quota filled (FR-006) + basic
 lands from `compute_basic_lands` to fill to 40 (FR-007). Pools with fewer
 than 23 spells in the embeddable set are silently skipped (matches the
 `build-decks` behavior).

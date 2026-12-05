@@ -163,14 +163,14 @@ tensor. Per pick step:
 3. `torch.multinomial(probs, 1)` to draw the next pick across all rows.
 4. Update mask and bucket each row's pick into the per-row "chosen spells"
    / "chosen lands" tracker.
-5. Halt when every row's `len(chosen_spells) == 23` (or when no row has any
+5. Halt when every row's `len(chosen_nonlands) == 23` (or when no row has any
    remaining mass).
 
 Per § 3.2, the sampler walks ~25 iterations per sampled deck — bounded by
-the spell quota plus the upper-bound land count. Vectorized across all
+the nonland-card quota plus the upper-bound land count. Vectorized across all
 `B × N_samples` rows simultaneously.
 
-**Implementation detail**: the spell-quota stopping rule is per-row (some rows
+**Implementation detail**: the nonland-card quota stopping rule is per-row (some rows
 finish in 23 picks, some in 29). Use a per-row "active" flag derived from
 `spells_picked < 23`; inactive rows still execute the multinomial call but
 their pick is discarded (cheaper than dynamic-batching active rows in a
@@ -240,7 +240,7 @@ trick `DeckSearch._score_batch` uses to avoid per-call clones).
 
 **Scoring input is chosen-only.** The deck handed to the scorer is the chosen
 spells + nonbasic lands — basic lands are NOT scored (FR-012). This is
-bit-for-bit the input `DeckSearch` scores (`deck_spells + deck_lands`,
+bit-for-bit the input `DeckSearch` scores (`deck_nonlands + deck_lands`,
 `deck_search.py:516`), so there is no reward-comparability divergence
 with prior SA results. Basic lands are added by `compute_basic_lands` only
 when materializing the final 40-card deck for output (inference / `pick-decks`);
@@ -306,7 +306,7 @@ structured line:
 e.g.:
 
 ```
-epoch 12  validation_reward=4.213  auditor_corr=0.81  | colors_mean=2.3 creatures_mean=14.8 type_creature_share=0.64  cmc_hist=[5.1, 6.7, 5.3, 3.9, 2.0]
+epoch 12  validation_reward=4.213  auditor_corr=0.81  | colors_mean=2.3 creatures_mean=14.8 type_creature_share=0.64  mana_value_hist=[5.1, 6.7, 5.3, 3.9, 2.0]
 ```
 
 **Rationale**: Five bins keep the line readable per Q4 of the clarify session.
@@ -361,9 +361,9 @@ in `train_scorer.py:371`). The `train_config` field is what enables
   inserted only on width mismatch, aux head present in `state_dict`,
   divisibility error raised by config validation.
 - `tests/unit/sealed/application/test_train_picker.py` — sampler exits at
-  spell quota; sampler respects mask (basic-land embeddings are not in the
+  nonland-card quota; sampler respects mask (basic-land embeddings are not in the
   pool input anyway, but lands in the pool are sampled into the lands
-  bucket; the spell quota terminates the walk); per-pool baseline formula;
+  bucket; the nonland-card quota terminates the walk); per-pool baseline formula;
   advantage detach; aux loss target detach; Plackett-Luce log-prob
   factorization on a hand-checked tiny example; resume precedence loads
   recorded train_config; architecture-flag rejection on resume; KL coef

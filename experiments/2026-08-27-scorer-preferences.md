@@ -90,7 +90,7 @@ Adding a 24th card to a built deck lowers the score in almost every case, and ev
 
 *Source: `t1_meansum.py`, 400 contexts; on/off-color split in `post_hoc_slices.py`, section `t1color`.*
 
-Lands are the least-refused addition, and on-color duals the least-refused lands, but most land adds still read as negative. That is why generated decks carry 0.5 nonbasic lands on average where Forge's carry 1.1, and why 62% of gen4-512 decks run zero. The builder under-plays duals as a direct result: its 23-spell invariant forbids trading a spell for a land, and adding the land on top usually reads as dilution.
+Lands are the least-refused addition, and on-color duals the least-refused lands, but most land adds still read as negative. That is why generated decks carry 0.5 nonbasic lands on average where Forge's carry 1.1, and why 62% of gen4-512 decks run zero. The builder under-plays duals as a direct result: its 23-nonland-card invariant forbids trading a spell for a land, and adding the land on top usually reads as dilution.
 
 ## Cards: winnability first, creatures over removal over do-nothing spells
 

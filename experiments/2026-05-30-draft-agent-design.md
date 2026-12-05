@@ -354,7 +354,7 @@ Resolution: the **learned critic** subsumes the pool-evaluator role and gives
 a value from pick 1 without touching the sealed scorer. It is effectively
 Opt 1, but as a head on the shared trunk rather than a separate model, so the
 policy and the value estimate share representation. The sealed scorer cannot
-itself serve as the dense critic because it needs a full ~23-spell deck and
+itself serve as the dense critic because it needs a full ~23-nonland-card deck and
 so only becomes meaningful late in the draft; the critic learns to predict
 that eventual score from any state instead.
 

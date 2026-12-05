@@ -80,31 +80,31 @@ The picker scores every pool card. Pool cards are either spells
 added after picking is complete by `compute_basic_lands` based on the
 chosen spells' color requirements.
 
-### 1.1 Pick decomposition: the spell quota
+### 1.1 Pick decomposition: the nonland-card quota
 
 A finished sealed deck is 40 cards: 23 spells + some number of
 nonbasic lands (typically 0–6 in practice, since a 6-booster sealed pool
 rarely contains more than 6 nonbasic lands total) + basic lands
 filling the remainder. The picker's top-K selection accumulates
-spells until the 23-spell quota is met; nonbasic lands appearing
+spells until the 23-nonland-card quota is met; nonbasic lands appearing
 above the 23rd spell in the sorted logit order are taken along the
 way:
 
 ```
-chosen_spells = []
+chosen_nonlands = []
 chosen_nonbasic_lands = []
 for idx in argsort(logits, descending=True):
-    if len(chosen_spells) >= 23:
-        break                                         # spell quota filled
+    if len(chosen_nonlands) >= 23:
+        break                                         # nonland-card quota filled
     if is_land_embedding(pool[idx]):
         chosen_nonbasic_lands.append(idx)
     else:
-        chosen_spells.append(idx)
-chosen = chosen_spells + chosen_nonbasic_lands        # 23..29-ish cards
+        chosen_nonlands.append(idx)
+chosen = chosen_nonlands + chosen_nonbasic_lands        # 23..29-ish cards
 basic_lands = compute_basic_lands(card_texts_of(chosen))  # fills to 40
 ```
 
-The loop terminates when the spell quota is met, not when a fixed
+The loop terminates when the nonland-card quota is met, not when a fixed
 top-K is reached. The total number of cards the picker selects is
 variable: 23 when no nonbasic land is picked, plus one extra pick
 per nonbasic land that scored above the 23rd spell.
@@ -186,7 +186,7 @@ full_deck = chosen + basic_lands                            # 40 cards
 ```
 
 No sampling, no Gumbel noise — the loop walks the deterministic
-sorted-logit order and applies the spell-quota / land-cap rule. The
+sorted-logit order and applies the nonland-card quota / land-cap rule. The
 number of cards in `chosen` is variable (23 spells + 0..17 nonbasic
 lands); `compute_basic_lands` fills the rest to 40.
 
@@ -254,16 +254,16 @@ encoder with the picker, but is out of scope for the initial spec.
 
 Decks are sampled by **sequential categorical draws without
 replacement** over the full pool (spells + nonbasic lands), with
-the § 1.1 spell-quota stopping rule:
+the § 1.1 nonland-card quota stopping rule:
 
 ```python
 probs = softmax(logits / temperature)
-chosen_spells, chosen_lands = [], []
+chosen_nonlands, chosen_lands = [], []
 remaining = set(range(N))
-while len(chosen_spells) < 23 and remaining:
+while len(chosen_nonlands) < 23 and remaining:
     pick = categorical_sample(renormalize(probs, mask=remaining))
     remaining.remove(pick)
-    bucket = chosen_lands if is_land_embedding(pool[pick]) else chosen_spells
+    bucket = chosen_lands if is_land_embedding(pool[pick]) else chosen_nonlands
     bucket.append(pick)
 ```
 
@@ -289,7 +289,7 @@ logits are already on GPU after the picker forward, and the
 anyway.
 
 A Gumbel-top-K vectorized sampler was considered and rejected.
-Under the spell-quota walk the trajectory length is data-
+Under the nonland-card quota walk the trajectory length is data-
 dependent, so Gumbel would sort the full pool rather than taking a
 fixed top-K — losing the vectorization advantage that makes Gumbel
 attractive elsewhere. Since the sequential loop is bounded to ~25
