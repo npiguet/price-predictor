@@ -22,7 +22,7 @@ Five probes, all inference-time, all read-only w.r.t. the repo and Y::
         representations at each depth. Rising toward 1.0 = the stack washes
         out per-card identity. Plus PMA pooling diagnostics: per-seed/per-head
         attention entropy (normalized by log n_cards; 1.0 = uniform = pure
-        mean pooling) and per-seed attention mass on lands vs spells.
+        mean pooling) and per-seed attention mass on lands vs nonland cards.
 
     P3  LayerNorm magnitude stripping. Scale the SAB-stack output (the input to
         PMA) by alpha and rescore. Near-invariance means the representation's

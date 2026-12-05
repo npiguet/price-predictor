@@ -166,7 +166,7 @@ def print_groups(d: pd.DataFrame) -> None:
 
 
 def print_mv_slices(d: pd.DataFrame) -> None:
-    print_creature_vs_spell(d)
+    print_creature_vs_nonland(d)
     print("\n--- by MV: played_rate & play_score (creatures only) ---")
     c = d[d.creature == 1]
     for mv in range(0, 9):
@@ -176,7 +176,7 @@ def print_mv_slices(d: pd.DataFrame) -> None:
                   f"cl={s.cl.mean():+.4f}")
 
 
-def print_creature_vs_spell(d: pd.DataFrame) -> None:
+def print_creature_vs_nonland(d: pd.DataFrame) -> None:
     print("\n--- creature vs noncreature spell, matched MV ---")
     for mv in range(1, 8):
         a = d[(d.creature == 1) & (d.mv == mv)]

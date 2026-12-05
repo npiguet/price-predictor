@@ -16,7 +16,7 @@ from sealed.domain import card_embedding_layout as layout
 from sealed.infrastructure.pool_file_reader import parse_generated_decks, parse_pools
 
 SEED = 42
-MIN_SPELLS = 4          # a pair needs this many spells in its deck
+MIN_NONLANDS = 4          # a pair needs this many nonland cards in its deck
 
 
 def resid(y: np.ndarray, controls: np.ndarray) -> np.ndarray:
@@ -79,21 +79,21 @@ class LabelOf:
 @dataclass(frozen=True)
 class AlignedPair:
     """A line-aligned (pool, deck) pair: the deck split into its nonbasic lands
-    (never touched) and spells, the unused pool spells that are legal
+    (never touched) and nonland cards, the unused pool nonland cards that are legal
     additions, and the labels used to pick the best and worst card."""
 
     line: int
     set_code: str
     lands: list[str]
-    spells: list[str]
+    nonlands: list[str]
     unused: list[str]
-    avg_spell_mv: float
-    spell_labels: list[float]
+    avg_nonland_mv: float
+    nonland_labels: list[float]
     unused_labels: list[float]
 
     @property
     def deck(self) -> list[str]:
-        return self.lands + self.spells
+        return self.lands + self.nonlands
 
 
 class PairSampler:
@@ -135,23 +135,23 @@ class PairSampler:
         reason = self._deck_problem(nonbasic, pool_cnt, deck_cnt)
         if reason:
             return self._skip(reason)
-        lands, spells = self._split(nonbasic)
-        if len(spells) < MIN_SPELLS:
-            return self._skip("too_few_spells")
+        lands, nonlands = self._split(nonbasic)
+        if len(nonlands) < MIN_NONLANDS:
+            return self._skip("too_few_nonlands")
         unused = self._unused(pool_cnt, deck_cnt)
         if not unused:
-            return self._skip("no_unused_spell")
-        return AlignedPair(line, pool_rec.set_code, lands, spells, unused,
-                           self._avg_mv(spells), self._labels(spells), self._labels(unused))
+            return self._skip("no_unused_nonland")
+        return AlignedPair(line, pool_rec.set_code, lands, nonlands, unused,
+                           self._avg_mv(nonlands), self._labels(nonlands), self._labels(unused))
 
     def _split(self, nonbasic: list[str]) -> tuple[list[str], list[str]]:
-        """The deck's nonbasic lands and its spells."""
+        """The deck's nonbasic lands and its nonland cards."""
         lands = [c for c in nonbasic if self._is_land(c)]
         return lands, [c for c in nonbasic if not self._is_land(c)]
 
-    def _avg_mv(self, spells: list[str]) -> float:
+    def _avg_mv(self, nonlands: list[str]) -> float:
         return float(np.mean([float(self.bank.emb[c][-pl.FC + layout.MANA_VALUE])
-                              for c in spells]))
+                              for c in nonlands]))
 
     def _labels(self, cards: list[str]) -> list[float]:
         return [self.label_of(c) for c in cards]

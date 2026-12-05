@@ -45,8 +45,8 @@ P-C  removal-share ladder (role balance).
        r > 0: same slots vacated, removal swapped in instead of a q-matched
               non-removal card -> "is a removal card worth more in that slot?"
        r < 0: a q-matched non-removal card replaces the deck's worst removal
-              spell instead of its worst non-removal spell -> "does losing a
-              removal spell cost more than losing an equally-labelled other?"
+              nonland card instead of its worst non-removal nonland card -> "does losing a
+              removal nonland card cost more than losing an equally-labelled other?"
 
 Read-only w.r.t. the repo and the Y: drive. `--smoke` runs everything tiny on
 CPU. Results land in t4_results.json plus a printed markdown summary.

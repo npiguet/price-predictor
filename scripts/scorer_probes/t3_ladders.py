@@ -4,12 +4,12 @@ Each ladder takes a real (pool, deck) context and walks the deck along ONE
 shape axis by swapping cards drawn from that pool's own leftovers, holding
 everything else as fixed as the pool allows:
 
-    A  color count      k = 0..4 on-color spells -> mono-colored spells of a new color
+    A  color count      k = 0..4 on-color -> mono-colored nonland cards of a new color
     B  creatures        k = -4..+4 non-creature <-> creature (MV-matched)
-    C  curve shift      k = -4..+4 spells -> same-color spells >=2 MV cheaper / pricier
+    C  curve shift      k = -4..+4 nonland cards -> same-color ones >=2 MV cheaper / pricier
     D  mean-preserving  {3,3} -> {2,4} spread (and the reverse) vs a same-MV control
-    E  splash threshold 1..3 single-pip spells of a 3rd color added to a 2-color deck
-    F  fixing x splash  2x2: base / +splash spell / +fixer land / both
+    E  splash threshold 1..3 single-pip nonland cards of a 3rd color added
+    F  fixing x splash  2x2: base / +splash nonland card / +fixer land / both
 
 Every rung is scored fresh; deltas are paired against that context's own rung 0,
 so the per-rung t-stat IS mean/SE of the paired difference. Hybrid and phyrexian
@@ -148,7 +148,7 @@ def best_first(book: CardBook, names: list[str]) -> list[str]:
     return sorted(names, key=lambda n: -book.get(n).qv)
 
 
-def deck_spell_idx(ctx: Context, book: CardBook) -> list[int]:
+def deck_nonland_idx(ctx: Context, book: CardBook) -> list[int]:
     """Indices of non-land, non-hybrid deck cards (legal swap-out slots)."""
     return [i for i, n in enumerate(ctx.deck)
             if not book.get(n).is_land and not book.get(n).hybrid]
@@ -159,24 +159,24 @@ def worst_first(ctx: Context, book: CardBook, slots: list[int]) -> list[int]:
 
 
 def on_colour_outs(ctx: Context, book: CardBook) -> list[int]:
-    """The deck's coloured on-colour spell slots, lowest label first."""
+    """The deck's coloured on-colour nonland card slots, lowest label first."""
     main = set(ctx.main)
-    return worst_first(ctx, book, [i for i in deck_spell_idx(ctx, book)
+    return worst_first(ctx, book, [i for i in deck_nonland_idx(ctx, book)
                                    if book.get(ctx.deck[i]).colors
                                    and book.get(ctx.deck[i]).colors <= main])
 
 
-def spell_of(main: set[str], creature: bool, info: CardInfo) -> bool:
+def nonland_of(main: set[str], creature: bool, info: CardInfo) -> bool:
     """An on-colour nonland card that is (or is not) a creature."""
     return not info.is_land and info.is_creature == creature and info.colors <= main
 
 
-def mono_spell(colour: str, info: CardInfo) -> bool:
+def mono_nonland(colour: str, info: CardInfo) -> bool:
     return not info.is_land and info.colors == frozenset(colour)
 
 
-def single_pip_spell(colour: str, info: CardInfo) -> bool:
-    return mono_spell(colour, info) and info.pips.sum() == 1
+def single_pip_nonland(colour: str, info: CardInfo) -> bool:
+    return mono_nonland(colour, info) and info.pips.sum() == 1
 
 
 def makes(colour: str, info: CardInfo) -> bool:
@@ -184,7 +184,7 @@ def makes(colour: str, info: CardInfo) -> bool:
     return info.is_land and colour in info.produces
 
 
-def is_spell(info: CardInfo) -> bool:
+def is_nonland(info: CardInfo) -> bool:
     return not info.is_land
 
 
@@ -266,15 +266,15 @@ class Shape:
         return float(sum(1 for n in deck
                          if self.book.get(n).is_creature and not self.book.get(n).is_land))
 
-    def spell_mvs(self, deck: list[str]) -> list[float]:
+    def nonland_mvs(self, deck: list[str]) -> list[float]:
         return [self.book.get(n).mv for n in deck if not self.book.get(n).is_land]
 
     def mean_mv(self, deck: list[str]) -> float:
-        mvs = self.spell_mvs(deck)
+        mvs = self.nonland_mvs(deck)
         return float(np.mean(mvs)) if mvs else float("nan")
 
     def var_mv(self, deck: list[str]) -> float:
-        mvs = self.spell_mvs(deck)
+        mvs = self.nonland_mvs(deck)
         return float(np.var(mvs)) if mvs else float("nan")
 
     def pips_of(self, colour: str) -> Callable[[list[str]], float]:
@@ -316,25 +316,25 @@ class Kit:
 # ── the ladders ───────────────────────────────────────────────────────────
 
 
-def new_colour_spells(ctx: Context, book: CardBook) -> list[str]:
-    """The pool's mono-coloured spells of the off-colour with the most of them,
+def new_colour_nonlands(ctx: Context, book: CardBook) -> list[str]:
+    """The pool's mono-coloured nonland cards of the off-colour with the most of them,
     best first."""
     best: list[str] = []
     for colour in WUBRG:
         if colour in ctx.main:
             continue
-        cands = best_first(book, pool_cards(ctx, book, partial(mono_spell, colour)))
+        cands = best_first(book, pool_cards(ctx, book, partial(mono_nonland, colour)))
         if len(cands) > len(best):
             best = cands
     return best
 
 
 def ladder_color(ctx: Context, kit: Kit) -> list[Rung]:
-    """H1: add a whole new color, k spells at a time."""
+    """H1: add a whole new color, k nonland cards at a time."""
     outs = on_colour_outs(ctx, kit.book)
     if not outs:
         return []
-    cands = new_colour_spells(ctx, kit.book)
+    cands = new_colour_nonlands(ctx, kit.book)
     if not cands:
         return []
     kmax = min(MAX_SWAPS, len(outs), len(cands))
@@ -343,16 +343,16 @@ def ladder_color(ctx: Context, kit: Kit) -> list[Rung]:
 
 
 def creature_slots(ctx: Context, book: CardBook, creature: bool) -> list[int]:
-    return worst_first(ctx, book, [i for i in deck_spell_idx(ctx, book)
+    return worst_first(ctx, book, [i for i in deck_nonland_idx(ctx, book)
                                    if book.get(ctx.deck[i]).is_creature == creature])
 
 
 def ladder_creature(ctx: Context, kit: Kit) -> list[Rung]:
-    """H2: trade non-creature spells for creatures and back, MV-matched."""
+    """H2: trade non-creature nonland cards for creatures and back, MV-matched."""
     book, deck, main = kit.book, ctx.deck, set(ctx.main)
     creatures = Pool(book, best_first(book, pool_cards(ctx, book,
-                                                       partial(spell_of, main, True))))
-    others = Pool(book, best_first(book, pool_cards(ctx, book, partial(spell_of, main, False))))
+                                                       partial(nonland_of, main, True))))
+    others = Pool(book, best_first(book, pool_cards(ctx, book, partial(nonland_of, main, False))))
     up = creatures.pairs(deck, creature_slots(ctx, book, False), MAX_SWAPS, mv_matched)
     down = others.pairs(deck, creature_slots(ctx, book, True), MAX_SWAPS, mv_matched)
     if not up and not down:
@@ -364,11 +364,11 @@ def ladder_creature(ctx: Context, kit: Kit) -> list[Rung]:
 def ladder_curve(ctx: Context, kit: Kit) -> list[Rung]:
     """H3: shift the curve down / up by >=2 MV per swap, q-matched."""
     book, deck, main = kit.book, ctx.deck, frozenset(ctx.main)
-    spells = deck_spell_idx(ctx, book)
-    pool = Pool(book, pool_cards(ctx, book, is_spell))
+    nonlands = deck_nonland_idx(ctx, book)
+    pool = Pool(book, pool_cards(ctx, book, is_nonland))
     # cheapen the most expensive slots first; inflate the cheapest first
-    cheap_outs = sorted(spells, key=lambda i: -book.get(deck[i]).mv)
-    pricey_outs = sorted(spells, key=lambda i: book.get(deck[i]).mv)
+    cheap_outs = sorted(nonlands, key=lambda i: -book.get(deck[i]).mv)
+    pricey_outs = sorted(nonlands, key=lambda i: book.get(deck[i]).mv)
     down = pool.pairs(deck, cheap_outs, MAX_SWAPS, CurveShift(-1, main))
     up = pool.pairs(deck, pricey_outs, MAX_SWAPS, CurveShift(+1, main))
     if not down and not up:
@@ -379,25 +379,25 @@ def ladder_curve(ctx: Context, kit: Kit) -> list[Rung]:
 
 @dataclass(frozen=True)
 class SpreadSetup:
-    """Ladder D's deck, its swap-out spells and its pool."""
+    """Ladder D's deck, its swap-out nonland cards and its pool."""
 
     ctx: Context
     kit: Kit
-    spells: list[int]
+    nonlands: list[int]
     pool: Pool
 
     @classmethod
     def of(cls, ctx: Context, kit: Kit) -> SpreadSetup:
-        return cls(ctx, kit, deck_spell_idx(ctx, kit.book),
-                   Pool(kit.book, pool_cards(ctx, kit.book, is_spell)))
+        return cls(ctx, kit, deck_nonland_idx(ctx, kit.book),
+                   Pool(kit.book, pool_cards(ctx, kit.book, is_nonland)))
 
     def info(self, i: int) -> CardInfo:
         return self.kit.book.get(self.ctx.deck[i])
 
     def at_mv(self, mv: float) -> list[int]:
-        """The deck's swap-out spells of mana value ``mv``, lowest label first."""
+        """The deck's swap-out nonland cards of mana value ``mv``, lowest label first."""
         return worst_first(self.ctx, self.kit.book,
-                           [i for i in self.spells if self.info(i).mv == mv])
+                           [i for i in self.nonlands if self.info(i).mv == mv])
 
     def key(self, mv: float | None = None) -> AtMV:
         return AtMV(frozenset(self.ctx.main), mv)
@@ -407,7 +407,7 @@ class SpreadSetup:
         return Rung(rung, self.kit.shape.var_mv(names), names)
 
     def two_swaps(self, a: int, b: int, mvs: tuple[float, float]) -> list[tuple[int, str]] | None:
-        """Slots ``a`` and ``b`` swapped for distinct pool spells of ``mvs``."""
+        """Slots ``a`` and ``b`` swapped for distinct pool nonland cards of ``mvs``."""
         first = self.pool.pick(self.info(a), self.key(mvs[0]))
         if first is None:
             return None
@@ -418,7 +418,7 @@ class SpreadSetup:
 
 
 def spread(setup: SpreadSetup) -> Rung | None:
-    """Rung +1: two 3-MV deck spells -> a 2-MV and a 4-MV pool spell."""
+    """Rung +1: two 3-MV deck nonland cards -> a 2-MV and a 4-MV pool nonland card."""
     threes = setup.at_mv(3)
     if len(threes) < 2:
         return None
@@ -434,7 +434,7 @@ def can_compress(twos: list[int], fours: list[int], setup: SpreadSetup) -> bool:
 
 
 def compress(setup: SpreadSetup) -> Rung | None:
-    """Rung -1: a 2-MV and a 4-MV deck spell -> two 3-MV pool spells."""
+    """Rung -1: a 2-MV and a 4-MV deck nonland card -> two 3-MV pool nonland cards."""
     twos, fours = setup.at_mv(2), setup.at_mv(4)
     if not can_compress(twos, fours, setup):
         return None
@@ -443,8 +443,8 @@ def compress(setup: SpreadSetup) -> Rung | None:
 
 
 def same_mv_control(setup: SpreadSetup) -> Rung | None:
-    """Rung +2: two random deck spells -> pool spells of the SAME MV."""
-    shuffled = list(setup.spells)
+    """Rung +2: two random deck nonland cards -> pool nonland cards of the SAME MV."""
+    shuffled = list(setup.nonlands)
     setup.kit.rng.shuffle(shuffled)
     pairs = setup.pool.pairs(setup.ctx.deck, shuffled, 2, setup.key())
     return setup.rung(2, pairs) if len(pairs) == 2 else None
@@ -463,11 +463,11 @@ def ladder_spread(ctx: Context, kit: Kit) -> list[Rung]:
 
 @dataclass(frozen=True)
 class SplashSetup:
-    """A 3rd colour for a 2-colour deck: its single-pip spells (best first) and
+    """A 3rd colour for a 2-colour deck: its single-pip nonland cards (best first) and
     the pool's lands producing it."""
 
     colour: str
-    spells: list[str]
+    nonlands: list[str]
     lands: list[str]
 
 
@@ -475,22 +475,22 @@ def splash_options(ctx: Context, book: CardBook) -> Iterator[SplashSetup]:
     for colour in WUBRG:
         if colour in ctx.main:
             continue
-        spells = pool_cards(ctx, book, partial(single_pip_spell, colour))
-        if spells:
-            yield SplashSetup(colour, best_first(book, spells),
+        nonlands = pool_cards(ctx, book, partial(single_pip_nonland, colour))
+        if nonlands:
+            yield SplashSetup(colour, best_first(book, nonlands),
                               pool_cards(ctx, book, partial(makes, colour)))
 
 
 def splash_setup(ctx: Context, book: CardBook, require_land: bool = False) -> SplashSetup | None:
-    """The 3rd colour with the most single-pip spells (the first on a tie).
+    """The 3rd colour with the most single-pip nonland cards (the first on a tie).
 
     ``require_land`` restricts the choice to colors that ALSO have a producing
     land left in the pool -- ladder F needs both halves of its 2x2 to exist for
-    the same colour, so the colour must be picked jointly rather than by spell
-    count alone (picking it by spells first strands F on colours with no fixer).
+    the same colour, so the colour must be picked jointly rather than by nonland card
+    count alone (picking it by nonland cards first strands F on colours with no fixer).
     """
     options = [o for o in splash_options(ctx, book) if o.lands or not require_land]
-    return max(options, key=lambda o: len(o.spells), default=None)
+    return max(options, key=lambda o: len(o.nonlands), default=None)
 
 
 def splash_eligibility(ctx: Context, book: CardBook) -> tuple[bool, bool]:
@@ -506,16 +506,16 @@ def ladder_splash(ctx: Context, kit: Kit) -> list[Rung]:
     ``splash_eligibility`` admits)."""
     setup = splash_setup(ctx, kit.book)
     outs = on_colour_outs(ctx, kit.book)
-    kmax = min(MAX_SPLASH, len(outs), len(setup.spells))
+    kmax = min(MAX_SPLASH, len(outs), len(setup.nonlands))
     if kmax < 1:
         return []
     measure = kit.shape.pips_of(setup.colour)
     return [as_built(ctx.deck, measure),
-            *walk(ctx.deck, list(zip(outs, setup.spells))[:kmax], measure)]
+            *walk(ctx.deck, list(zip(outs, setup.nonlands))[:kmax], measure)]
 
 
 def ladder_fixing(ctx: Context, kit: Kit) -> list[Rung]:
-    """H7: 2x2 of one splash spell x one fixer land (the land is ADDED), in an
+    """H7: 2x2 of one splash nonland card x one fixer land (the land is ADDED), in an
     exactly-2-colour deck with a fixer for the splash colour."""
     book, deck, main = kit.book, ctx.deck, set(ctx.main)
     setup = splash_setup(ctx, book, require_land=True)
@@ -524,7 +524,7 @@ def ladder_fixing(ctx: Context, kit: Kit) -> list[Rung]:
     outs = on_colour_outs(ctx, book)
     if not outs:
         return []
-    with_splash = swapped(deck, {outs[0]: setup.spells[0]})
+    with_splash = swapped(deck, {outs[0]: setup.nonlands[0]})
     decks = (list(deck), with_splash, [*deck, fixer], [*with_splash, fixer])
     return [Rung(k, kit.shape.colours(d), d) for k, d in enumerate(decks)]
 
@@ -664,8 +664,8 @@ class Ladder:
 LADDERS = [
     Ladder("A_color", ladder_color, "realized color count", report_colors),
     Ladder("B_creature", ladder_creature, "realized creature count", report_creatures),
-    Ladder("C_curve", ladder_curve, "realized mean spell MV", report_curve),
-    Ladder("D_spread", ladder_spread, "realized spell-MV variance", report_spread),
+    Ladder("C_curve", ladder_curve, "realized mean nonland card MV", report_curve),
+    Ladder("D_spread", ladder_spread, "realized nonland-card MV variance", report_spread),
     Ladder("E_splash", ladder_splash, "splash pips of the new color", report_splash,
            is_splash_context),
     Ladder("F_fixing", ladder_fixing, "realized color count", report_fixing, is_fixing_context),

@@ -11,7 +11,7 @@ Stage 1 -- leave-one-out (LOO) in *realistic* contexts.
 
 Stage 2 -- standardized swap-in value on fixed contexts.
     40 fixed two-colour forge-best context decks (10 colour pairs x 4 sets).
-    In each, the "median-LOO-delta" spell slot is the replaceable slot. For a
+    In each, the "median-LOO-delta" nonland card slot is the replaceable slot. For a
     card c eligible in that context (its colour flags fit the pair),
     v_swap(c, D) = s(D[slot -> c]) - s(D). v_swap(c) averages over contexts.
 
@@ -58,7 +58,7 @@ MIN_DECK_CARDS = 15         # skip degenerate / truncated decks (~3% of forge-* 
 MAX_DECK_CARDS = 60
 CONTEXT_MIN_CARDS = 21      # contexts must sit in the training-distribution shape
 CONTEXT_MAX_CARDS = 26
-CONTEXT_MIN_SPELLS = 4      # a context's median-LOO slot is picked among its spells
+CONTEXT_MIN_NONLANDS = 4      # a context's median-LOO slot is picked among its nonland cards
 LOO_GROUP = 128             # decks per scoring group (memory-bounded)
 SWAP_CHUNK = 2048           # swapped matrices built per scoring call
 PER_METHOD_FLOOR = 400      # decks collected per method, at the least
@@ -97,11 +97,11 @@ def round_robin(per_method: dict[str, list], total_cap: int):
 
 
 def deck_color_identity(mat: np.ndarray) -> frozenset:
-    """Union of pip colours over the deck's spells (non-land rows)."""
-    spells = ~pl.land_mask(mat)
-    if not spells.any():
+    """Union of pip colours over the deck's nonland cards (non-land rows)."""
+    nonlands = ~pl.land_mask(mat)
+    if not nonlands.any():
         return frozenset()
-    pips = mat[spells, -pl.FC:][:, layout.COLOR_PIPS]
+    pips = mat[nonlands, -pl.FC:][:, layout.COLOR_PIPS]
     present = pips.sum(axis=0) > 0
     return frozenset(c for c, f in zip(WUBRG, present) if f)
 
@@ -200,7 +200,7 @@ def stage1_loo(scoring: Scoring, decks) -> dict[str, LooTally]:
 
 @dataclass(frozen=True)
 class SwapContext:
-    """A fixed two-colour context deck and its median-LOO-delta spell slot."""
+    """A fixed two-colour context deck and its median-LOO-delta nonland card slot."""
 
     pair: str
     pair_set: frozenset[str]
@@ -237,15 +237,15 @@ class PairBuckets:
 
 
 def swap_context(scoring: Scoring, pair: tuple, deck: tuple) -> SwapContext | None:
-    """The context with its median-LOO-delta spell slot; None with too few spells."""
+    """The context with its median-LOO-delta nonland card slot; None with too few nonland cards."""
     set_code, names, mat = deck
-    spells = np.flatnonzero(~pl.land_mask(mat))
-    if len(spells) < CONTEXT_MIN_SPELLS:
+    nonlands = np.flatnonzero(~pl.land_mask(mat))
+    if len(nonlands) < CONTEXT_MIN_NONLANDS:
         return None
-    base, deltas = loo_deltas(scoring, mat, spells)
+    base, deltas = loo_deltas(scoring, mat, nonlands)
     order = np.argsort(deltas, kind="stable")
     mid = order[len(order) // 2]
-    slot = int(spells[mid])
+    slot = int(nonlands[mid])
     print(f"  context {''.join(pair)} {set_code} n={mat.shape[0]} "
           f"base={base:+.4f} slot={slot} ({names[slot]}) "
           f"med_delta={float(deltas[mid]):+.4f}", flush=True)

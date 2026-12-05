@@ -18,7 +18,7 @@ FORGE_FAMILY = ("forge-best", "forge-3sub", "forge-8sub")
 GEN_FAMILY = ("gen3-128", "gen3-256", "gen4-256", "gen4-512", "gen5")
 FP_FEATURES = ["n_cards", "n_colors", "n_creatures", "avg_mv",
                "primary_pip_share", "n_nonbasic_lands"]
-# The two size features: together they give the spell count, the giveaway.
+# The two size features: together they give the nonland card count, the giveaway.
 SIZE_FEATURES = ("n_cards", "n_nonbasic_lands")
 MIN_ROWS = 50           # complete rows the fit needs
 UNSATURATED_FLOOR = 0.05  # below this share of unsaturated P_hat, the fit separates perfectly
@@ -45,35 +45,35 @@ def _mode(values: np.ndarray) -> int:
 
 def _size_signature(sub: list[dict]) -> dict:
     nc = np.array([int(r["n_cards"]) for r in sub])
-    ns = np.array([int(r["n_spells"]) for r in sub])
+    ns = np.array([int(r["n_nonlands"]) for r in sub])
     return {
         "n": len(sub),
         "n_cards_mean": float(nc.mean()),
         "n_cards_mode": _mode(nc),
         "share_cards_le22": float((nc <= 22).mean()),
-        "n_spells_mean": float(ns.mean()),
-        "n_spells_mode": _mode(ns),
-        "share_spells_le22": float((ns <= 22).mean()),
-        "n_spells_hist": {int(k): int(v) for k, v in
+        "n_nonlands_mean": float(ns.mean()),
+        "n_nonlands_mode": _mode(ns),
+        "share_nonlands_le22": float((ns <= 22).mean()),
+        "n_nonlands_hist": {int(k): int(v) for k, v in
                           sorted(Counter(ns.tolist()).items())[:40]},
     }
 
 
 def method_sizes(rows: list[dict]) -> dict[str, dict]:
-    """Per builder method, the nonbasic card and spell count signature."""
+    """Per builder method, the nonbasic card and nonland card count signature."""
     by_method: dict[str, list[dict]] = defaultdict(list)
     for r in rows:
         by_method[r["method"]].append(r)
     per_method = {m: _size_signature(by_method[m]) for m in sorted(by_method)}
-    print("\n### Nonbasic card / spell counts by builder method\n")
+    print("\n### Nonbasic card / nonland card counts by builder method\n")
     print_table(["method", "n", "n_cards mean", "n_cards mode", "share n_cards<=22",
-                 "n_spells mean", "n_spells mode", "share n_spells<=22"],
+                 "n_nonlands mean", "n_nonlands mode", "share n_nonlands<=22"],
                 [[m, r["n"], f"{r['n_cards_mean']:.2f}", r["n_cards_mode"],
-                  f"{100 * r['share_cards_le22']:.1f}%", f"{r['n_spells_mean']:.2f}",
-                  r["n_spells_mode"], f"{100 * r['share_spells_le22']:.1f}%"]
+                  f"{100 * r['share_cards_le22']:.1f}%", f"{r['n_nonlands_mean']:.2f}",
+                  r["n_nonlands_mode"], f"{100 * r['share_nonlands_le22']:.1f}%"]
                  for m, r in per_method.items()])
     print("\n(n_cards counts NONBASIC cards only, so basics are excluded from "
-          "both columns; n_spells strips nonbasic lands too.)")
+          "both columns; n_nonlands strips nonbasic lands too.)")
     return per_method
 
 
@@ -188,8 +188,8 @@ def _print_saturation_note(main_fit: dict) -> None:
     print("\nNOTE: the specified feature set separates the two families "
           "perfectly (AUC "
           f"{fmt(main_fit['auc_gen'], 3)}), because n_cards minus "
-          "n_nonbasic_lands is the spell count and every gen deck has "
-          "exactly 23 spells\nwhile no Forge deck does. P_hat is therefore "
+          "n_nonbasic_lands is the nonland card count and every gen deck has "
+          "exactly 23 nonland cards\nwhile no Forge deck does. P_hat is therefore "
           "a saturated copy of the family label,\nand its partial "
           "correlation with score equals the label's. The size-free "
           "control\nfit is the informative one: it measures how much of "
@@ -210,7 +210,7 @@ def probe_a(rows: list[dict]) -> dict:
     print(f"\nreference: pearson(score, mean_play_score) = {fmt(r_score_msp)}")
     main_fit = fit_fingerprint(data, FP_FEATURES, "specified 6 features")
 
-    # The two size features encode n_spells (= n_cards - n_nonbasic_lands),
+    # The two size features encode n_nonlands (= n_cards - n_nonbasic_lands),
     # which is exactly 23 for every gen deck and never 23 for a Forge deck, so
     # the specified fit is linearly separable and P_hat saturates at 0/1. The
     # size-free refit asks whether the families are still distinguishable --

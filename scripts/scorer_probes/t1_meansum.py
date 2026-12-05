@@ -12,7 +12,7 @@ context table, and the sign-disagreement fractions below separate the two.
 
 The land subset answers H5: would deck search ever add a dual land, i.e.
 is delta_add of an on-color land ever positive (and how does it compare to the
-best spells still in the pool)?
+best nonland cards still in the pool)?
 
 Writes t1_add_deltas.csv (one row per context x candidate) and prints the
 analysis. Read-only w.r.t. the repo and the Y: drive.
@@ -116,7 +116,7 @@ class AddScorer:
 
 
 def land_class(info: CardInfo, main: set[str]) -> str:
-    """Which kind of land the card is to a deck of ``main`` colours ("" for a spell)."""
+    """Which kind of land the card is to a deck of ``main`` colours ("" for a nonland card)."""
     if not info.is_land:
         return ""
     if info.produces & main:
@@ -125,7 +125,7 @@ def land_class(info: CardInfo, main: set[str]) -> str:
 
 
 def deck_qbar(book: CardBook, deck: list[str]) -> float:
-    """The mean label of the deck's labelled spells, NaN when none is."""
+    """The mean label of the deck's labelled nonland cards, NaN when none is."""
     qs = [book.get(n).q for n in deck if not book.get(n).is_land]
     qs = [q for q in qs if q is not None]
     return float(np.mean(qs)) if qs else float("nan")
@@ -312,15 +312,15 @@ def print_land_classes(c: Columns) -> None:
         print(f"  {cls:<16} mean={m2:+.5f} +/- {se2:.5f}  n={n2:<5} frac(delta>0)={frac:.3f}")
 
 
-def print_best_spell_gap(c: Columns) -> None:
-    spell = ~c.is_land & np.isfinite(c.q)
-    if spell.sum() <= 10:
+def print_best_nonland_gap(c: Columns) -> None:
+    nonland = ~c.is_land & np.isfinite(c.q)
+    if nonland.sum() <= 10:
         return
-    cut = np.percentile(c.q[spell], 90)
-    mb, seb, nb = mean_se(c.d[spell & (c.q >= cut)])
+    cut = np.percentile(c.q[nonland], 90)
+    mb, seb, nb = mean_se(c.d[nonland & (c.q >= cut)])
     mo, _, _ = mean_se(c.d[c.land_class == "on_color_land"])
-    print(f"  best-10% spells (q >= {cut:.4f}) mean={mb:+.5f} +/- {seb:.5f} n={nb}")
-    print(f"  on-color land  - best-10% spell gap = {mo - mb:+.5f}")
+    print(f"  best-10% nonland cards (q >= {cut:.4f}) mean={mb:+.5f} +/- {seb:.5f} n={nb}")
+    print(f"  on-color land  - best-10% nonland card gap = {mo - mb:+.5f}")
 
 
 @dataclass
@@ -360,7 +360,7 @@ def analyse(rows: list[dict]) -> None:
     print_sign_disagreement(c)
     print("\n-- 4. LAND SUBSET (H5: would deck search ever add a dual?) ----------")
     print_land_classes(c)
-    print_best_spell_gap(c)
+    print_best_nonland_gap(c)
     PositiveAdds.of(rows).report()
 
 

@@ -11,8 +11,8 @@ from scorer_probes.probe_lib import CardBook, CardInfo, DeckBank, Pool, swapped
 from scorer_probes.t4_synergy_parts.context import ContextDeck, Setup, summarize
 
 RUNGS = (-2, -1, 1, 2, 3)  # P-C removal-count steps away from the deck as built
-MAX_ADDED = max(RUNGS)     # removal spells swapped in, and neutral swaps made
-MAX_CUT = -min(RUNGS)      # removal spells swapped out
+MAX_ADDED = max(RUNGS)     # removal nonland cards swapped in, and neutral swaps made
+MAX_CUT = -min(RUNGS)      # removal nonland cards swapped out
 MIN_REMOVAL_POOL = 3  # removal candidates a deck's set must offer
 MIN_OTHER_POOL = 6    # non-removal candidates (rungs < 0 and the neutral swaps)
 MIN_BASE_DECKS = 5  # decks a base-removal bin needs to be reported
@@ -37,9 +37,9 @@ def c_order(decks: list[ContextDeck], rng: random.Random) -> list[ContextDeck]:
 
 
 def worst_first(ctx: ContextDeck, removal: bool) -> list[int]:
-    """The deck's removal (or other) spell slots, worst label first."""
+    """The deck's removal (or other) nonland card slots, worst label first."""
     infos, names = ctx.infos, ctx.names
-    return sorted([i for i in ctx.spell_idx if infos[i].is_removal == removal],
+    return sorted([i for i in ctx.nonland_idx if infos[i].is_removal == removal],
                   key=lambda i: (infos[i].qv, names[i], i))
 
 
@@ -97,12 +97,12 @@ def probe_c(setup: Setup, n_decks: int, rng: random.Random) -> list[CUnit]:
     return units
 
 
-def is_removal_spell(info: CardInfo) -> bool:
+def is_removal_nonland(info: CardInfo) -> bool:
     return not info.is_land and info.is_removal
 
 
 def count_removal(key: tuple, book: CardBook) -> int:
-    return sum(1 for n in key if is_removal_spell(book.get(n)))
+    return sum(1 for n in key if is_removal_nonland(book.get(n)))
 
 
 def c_row(u: CUnit, bank: DeckBank, book: CardBook) -> dict:
@@ -110,7 +110,7 @@ def c_row(u: CUnit, bank: DeckBank, book: CardBook) -> dict:
     rung_delta = {r: bank.score(key) - s0 for r, key in u.rungs.items()}
     neutral_delta = {n: bank.score(key) - s0 for n, key in u.neutral.items()}
     return {"ctx": u.ctx.did, "set": u.ctx.set_code, "base_removal": u.ctx.n_removal,
-            "n_spells": len(u.ctx.spell_idx), "rung_delta": rung_delta,
+            "n_nonlands": len(u.ctx.nonland_idx), "rung_delta": rung_delta,
             "rung_removal": {r: count_removal(bank.keys[key], book) for r, key in u.rungs.items()},
             "neutral_delta": neutral_delta,
             "net": {r: d - neutral_delta[abs(r)] for r, d in rung_delta.items()}}
@@ -160,7 +160,7 @@ def analyze_c(units: list[CUnit], bank: DeckBank, book: CardBook) -> dict:
         "by_rung": by_rung(rows),
         "neutral": neutral(rows),
         "base_removal": summarize([r["base_removal"] for r in rows]),
-        "removal_share": summarize([r["base_removal"] / r["n_spells"] for r in rows]),
+        "removal_share": summarize([r["base_removal"] / r["n_nonlands"] for r in rows]),
         "per_deck": rows,
         "by_base_removal": by_base_removal(rows),
     }

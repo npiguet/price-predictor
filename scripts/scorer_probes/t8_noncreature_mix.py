@@ -1,6 +1,6 @@
 """T8: which noncreature archetypes reach the deck, overall and per color.
 
-A gen4-512 deck holds 23 spells and about 19 creatures, so the noncreature
+A gen4-512 deck holds 23 nonland cards and about 19 creatures, so the noncreature
 slots are scarce. This probe asks what fills them. It reads the 10,000 aligned
 (pool, deck) pairs of the gen-4 corpus, classifies every noncreature nonland
 card in each pool into one archetype, and compares what was available with what

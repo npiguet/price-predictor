@@ -158,7 +158,7 @@ class Attention:
         else:
             lift = float(np.mean(self.land[with_land, s] / self.land_frac[with_land]))
             land_decks = float(self.land[with_land, s].mean())
-        return {"seed": s, "land_mass": m_l, "spell_mass": 1.0 - m_l,
+        return {"seed": s, "land_mass": m_l, "nonland_mass": 1.0 - m_l,
                 "land_lift": lift, "land_mass_land_decks": land_decks}
 
 
@@ -249,15 +249,15 @@ def print_dispersion(disp_rows: list[dict]) -> None:
 
 
 def print_land(att: Attention, seed_rows: list[dict]) -> None:
-    print("\n### P2c -- per-seed attention mass on lands vs spells\n")
+    print("\n### P2c -- per-seed attention mass on lands vs nonland cards\n")
     landfrac = att.land_frac
     print(f"deck land fraction (nonbasic lands / nonbasic cards): "
           f"mean {fmt(landfrac.mean())}, max {fmt(landfrac.max())}; "
           f"{int(att.with_land.sum())}/{len(landfrac)} decks contain a nonbasic land")
     print()
-    print_table(["seed", "mass on lands", "mass on spells",
+    print_table(["seed", "mass on lands", "mass on nonland cards",
                  "land lift (mass/frac, land-holding decks)"],
-                [[f"seed{r['seed']}", fmt(r["land_mass"]), fmt(r["spell_mass"]),
+                [[f"seed{r['seed']}", fmt(r["land_mass"]), fmt(r["nonland_mass"]),
                   fmt(r["land_lift"], 3)] for r in seed_rows])
     print("\n(lift = 1 means the seed spreads attention over lands exactly in "
           "proportion to their share of the deck; >> 1 would be a 'land seed'. "

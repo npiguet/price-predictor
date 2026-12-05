@@ -60,7 +60,7 @@ def test_uniform_attention_has_full_entropy_no_dispersion_and_land_mass_in_propo
     assert np.allclose(att.entropy, 1.0) and np.allclose(att.cv, 0.0, atol=1e-6)
     assert np.allclose(att.max_ratio, 1.0) and np.allclose(att.land, 1 / 3)
     row = att.seed_land_row(1)
-    assert row["land_lift"] == pytest.approx(1.0) and row["spell_mass"] == pytest.approx(2 / 3)
+    assert row["land_lift"] == pytest.approx(1.0) and row["nonland_mass"] == pytest.approx(2 / 3)
     assert att.dispersion_row(0)["seed"] == 0
 
 

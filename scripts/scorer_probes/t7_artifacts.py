@@ -6,7 +6,7 @@ Four probes, each asking whether a distinct property of the *training corpus*
 A -- Builder fingerprint (H-fingerprint), CPU.
     The corpus mixes Forge-built decks with model-built decks, and the two
     families have different macro signatures (most visibly: the gen builders
-    always emit exactly 23 spells, Forge's builders emit ~22 and vary). A
+    always emit exactly 23 nonland cards, Forge's builders emit ~22 and vary). A
     logistic regression on six macro features recovers which family built a
     deck; if the scorer's score still tracks that recovered family probability
     after controlling for the deck's mean card quality, the scorer is partly
@@ -14,8 +14,8 @@ A -- Builder fingerprint (H-fingerprint), CPU.
 
 B -- Land-count opinion (H-landcount), GPU.
     The scorer only ever sees nonbasic cards, so a deck's basic-land count is
-    invisible to it and "how many spells does it want?" IS its land-count
-    opinion. For real gen-4 pool/deck pairs we build a 22-spell, the actual
+    invisible to it and "how many nonland cards does it want?" IS its land-count
+    opinion. For real gen-4 pool/deck pairs we build a 22-nonland-card deck, the actual
     23-nonland-card, and a 24-nonland-card version of each deck and ask which it prefers,
     overall and as a function of the deck's curve.
 

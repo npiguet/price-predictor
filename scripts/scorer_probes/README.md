@@ -46,8 +46,8 @@ The record's run read these (`NAS` is `Y:\Nicolas\mtg\mtg-models-data`):
 | `make_text_pca.py` | PC1/top-k variance shares; label regression naming the leading axes (PC1 = played-rate, PC2 = winnability); input for t6 P1 | `text_pca_512.npz`, `text_pc_labels.json` |
 | `t6_mechanism.py` | "The pooling layer is a plain average…", "Two numbers per card…", OOD envelope | `t6_results.json`; the report on stdout (the record's run kept it as `t6_report.md`) |
 | `t6_mechanism_parts/` | t6's modules: the scorer kit, deck sample and fidelity row (`common`), one per probe (P1 `truncation`, P2 `smoothing`, P3 `magnitude`, P4 `replication`, P5 `ood`) | — |
-| `t1_meansum.py` | add-a-card penalty; land-class deltas ("…wants 22 spells and 18 lands") | `t1_add_deltas.csv`; the report on stdout (kept as `t1_report.md`) |
-| `t3_ladders.py` | all of "Deck-shape preferences" except spell counts (color, creature, curve, spread, splash, fixing ladders) | `t3_ladders.csv`; the report on stdout (kept as `t3_report.md`) |
+| `t1_meansum.py` | add-a-card penalty; land-class deltas ("…wants 22 nonland cards and 18 lands") | `t1_add_deltas.csv`; the report on stdout (kept as `t1_report.md`) |
+| `t3_ladders.py` | all of "Deck-shape preferences" except nonland card counts (color, creature, curve, spread, splash, fixing ladders) | `t3_ladders.csv`; the report on stdout (kept as `t3_report.md`) |
 | `t2_marginal_values.py` + `t2_analyze.py` | all of "Card preferences" (v_swap, category/MV/flying/rarity tables, regressions) | `t2_card_values.csv`; `t2_analyze.py`'s report on stdout (kept as `t2_report.md`) |
 | `t4_synergy.py` | all of "Synergy and interactions" (dose-response ΔΔ, duplicates, removal ladder) | `t4_results.json`; the report on stdout (kept as `t4_report.md`) |
 | `t4_synergy_parts/` | t4's modules: context decks, curated entries, one per probe (P-A, P-B, P-C), the report | — |

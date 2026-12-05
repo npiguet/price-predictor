@@ -18,11 +18,11 @@ def _det(is_land: bool, mv: float, pips: list[float]) -> np.ndarray:
     return det
 
 
-def test_mana_shape_counts_spells_curve_and_pip_shares():
+def test_mana_shape_counts_nonlands_curve_and_pip_shares():
     det = np.stack([_det(False, 2, [1, 0, 0, 0, 0]), _det(False, 4, [2, 1, 0, 0, 0]),
                     _det(False, 6, [0, 0, 0, 0, 1]), _det(True, 0, [0, 0, 0, 0, 0])])
     shape = t0.mana_shape(det)
-    assert (shape["n_spells"], shape["n_nonbasic_lands"], shape["n_colors"]) == (3, 1, 3)
+    assert (shape["n_nonlands"], shape["n_nonbasic_lands"], shape["n_colors"]) == (3, 1, 3)
     assert (shape["avg_mv"], shape["mv_le2"], shape["mv_3_4"], shape["mv_ge5"],
             shape["mv_ge6"]) == (4.0, 1, 1, 1, 1)
     assert shape["primary_pip_share"] == 0.6 and shape["splash_pips"] == 1.0
@@ -33,9 +33,9 @@ def test_card_counts_keep_the_column_order_and_count_noncreature_draw():
     creature = {"is_creature": True, "is_removal": False, "has_evasion": True, "has_flying": True,
                 "vanilla": False, "draws_cards": True, "is_instant": False, "is_sorcery": False,
                 "is_aura": False, "is_equipment": False, "power": 2.0, "toughness": None}
-    spell = {**creature, "is_creature": False, "is_instant": True, "has_evasion": False,
+    nonland = {**creature, "is_creature": False, "is_instant": True, "has_evasion": False,
              "has_flying": False, "power": None, "toughness": None}
-    counts = t0.card_counts([creature, spell])
+    counts = t0.card_counts([creature, nonland])
     assert list(counts) == ["n_creatures", "n_removal", "n_evasion", "n_flying", "n_vanilla",
                             "n_carddraw", "n_instant", "n_sorcery", "n_aura", "n_equipment",
                             "sum_power", "sum_tough"]

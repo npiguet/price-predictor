@@ -1,4 +1,4 @@
-"""T7 B, land-count opinion (H-landcount): which spell count (22, the built 23,
+"""T7 B, land-count opinion (H-landcount): which nonland card count (22, the built 23,
 or 24) the scorer prefers for real gen-4 decks, overall and by deck curve."""
 
 from __future__ import annotations
@@ -12,29 +12,29 @@ from _lib.stats import pearson
 from scorer_probes.t7_artifacts_parts.common import SEED, AlignedPair, Scoring, quantile_bins
 
 VARIANTS = ("v22", "v23", "v24", "v22_rand", "v24_rand")
-LABELS = ["22 spells", "23 spells (as built)", "24 spells"]
+LABELS = ["22 nonland cards", "23 nonland cards (as built)", "24 nonland cards"]
 MV_BINS = (5, 8)        # at most 5 curve bins, about 8 decks each
-# Shares of decks wanting the 24th spell above (below) which the opinion is unconditional.
+# Shares of decks wanting the 24th nonland card above (below) which the opinion is unconditional.
 ALWAYS, NEVER = 0.95, 0.05
 
 
 def variants(pairs: list[AlignedPair]) -> list[list[str]]:
-    """Each deck's five variants in ``VARIANTS`` order: the worst-label spell
-    dropped, as built, the best-label unused spell added, then a random spell
+    """Each deck's five variants in ``VARIANTS`` order: the worst-label nonland card
+    dropped, as built, the best-label unused nonland card added, then a random nonland card
     dropped and a random one added (the controls)."""
     rng = np.random.default_rng([SEED, 1])
     lists: list[list[str]] = []
     for rec in pairs:
-        spells, lands, unused = rec.spells, rec.lands, rec.unused
-        worst = int(np.argmin(np.array(rec.spell_labels, dtype=float)))
+        nonlands, lands, unused = rec.nonlands, rec.lands, rec.unused
+        worst = int(np.argmin(np.array(rec.nonland_labels, dtype=float)))
         best = int(np.argmax(np.array(rec.unused_labels, dtype=float)))
-        r_drop = int(rng.integers(len(spells)))
+        r_drop = int(rng.integers(len(nonlands)))
         r_add = int(rng.integers(len(unused)))
-        lists += [lands + [c for k, c in enumerate(spells) if k != worst],
-                  lands + spells,
-                  lands + spells + [unused[best]],
-                  lands + [c for k, c in enumerate(spells) if k != r_drop],
-                  lands + spells + [unused[r_add]]]
+        lists += [lands + [c for k, c in enumerate(nonlands) if k != worst],
+                  lands + nonlands,
+                  lands + nonlands + [unused[best]],
+                  lands + [c for k, c in enumerate(nonlands) if k != r_drop],
+                  lands + nonlands + [unused[r_add]]]
     return lists
 
 
@@ -61,13 +61,13 @@ class VariantScores:
 
     @property
     def pref(self) -> np.ndarray:
-        """0 -> 22 spells, 1 -> 23, 2 -> 24."""
+        """0 -> 22 nonland cards, 1 -> 23, 2 -> 24."""
         S = self.scores
         return np.argmax(np.column_stack([S["v22"], S["v23"], S["v24"]]), axis=1)
 
 
 def _print_preference(pref: np.ndarray) -> None:
-    print("\n### Which spell count does the scorer prefer?\n")
+    print("\n### Which nonland card count does the scorer prefer?\n")
     print_table(["variant", "share preferred", "n"],
                 [[lb, f"{100 * (pref == k).mean():.1f}%", int((pref == k).sum())]
                  for k, lb in enumerate(LABELS)])
@@ -80,10 +80,10 @@ def _delta_summary(d: np.ndarray) -> dict:
 
 def _print_deltas(deltas: dict[str, np.ndarray]) -> None:
     print("\n### Score deltas vs the as-built 23-nonland-card deck\n")
-    rows = [("drop worst-label spell -> 22", deltas["d22"]),
-            ("add best-label spell   -> 24", deltas["d24"]),
-            ("drop RANDOM spell      -> 22 (control)", deltas["d22_rand"]),
-            ("add RANDOM spell       -> 24 (control)", deltas["d24_rand"])]
+    rows = [("drop worst-label nonland card -> 22", deltas["d22"]),
+            ("add best-label nonland card   -> 24", deltas["d24"]),
+            ("drop RANDOM nonland card      -> 22 (control)", deltas["d22_rand"]),
+            ("add RANDOM nonland card       -> 24 (control)", deltas["d24_rand"])]
     print_table(["change", "mean dScore", "median", "std", "share > 0"],
                 [[name, f"{d.mean():+.4f}", f"{np.median(d):+.4f}", f"{d.std():.4f}",
                   f"{100 * (d > 0).mean():.1f}%"] for name, d in rows])
@@ -115,7 +115,7 @@ def mv_bins(mv: np.ndarray, pref: np.ndarray, deltas: dict[str, np.ndarray]) -> 
 def _print_count_vs_quality(deltas: dict[str, np.ndarray]) -> None:
     d22, d24, d22r, d24r = (deltas[k] for k in ("d22", "d24", "d22_rand", "d24_rand"))
     print("\n### Count effect vs card-quality effect\n")
-    print("The random-card variants change the spell COUNT without choosing a "
+    print("The random-card variants change the nonland card COUNT without choosing a "
           "good/bad card,\nso they isolate the scorer's raw count preference; "
           "the residual is what picking\nthe worst/best card by empirical "
           "label buys.\n")
@@ -126,14 +126,14 @@ def _print_count_vs_quality(deltas: dict[str, np.ndarray]) -> None:
 
 def _print_verdict(slope: float, d24: np.ndarray) -> None:
     print(f"\npearson(avg nonland MV, d(24-23)) = {fmt(slope)}  "
-          "(negative = high-curve decks want fewer spells / more lands)")
+          "(negative = high-curve decks want fewer nonland cards / more lands)")
     wants = (d24 > 0).mean()
     if wants > ALWAYS:
-        print("The scorer wants a 24th spell in essentially every deck: its "
+        print("The scorer wants a 24th nonland card in essentially every deck: its "
               "land-count opinion\nis unconditional, not curve-aware -- adding "
               "any playable body beats the 17th land.")
     elif wants < NEVER:
-        print("The scorer never wants a 24th spell: it is unconditionally "
+        print("The scorer never wants a 24th nonland card: it is unconditionally "
               "pro-land at this size.")
 
 
@@ -151,7 +151,7 @@ def probe_b(scoring: Scoring, pairs: list[AlignedPair]) -> dict:
     pref = vs.pref
     _print_preference(pref)
     _print_deltas(deltas)
-    mv = np.array([r.avg_spell_mv for r in pairs])
+    mv = np.array([r.avg_nonland_mv for r in pairs])
     bins = mv_bins(mv, pref, deltas)
     _print_count_vs_quality(deltas)
     d22, d24, d22r, d24r = (deltas[k] for k in ("d22", "d24", "d22_rand", "d24_rand"))

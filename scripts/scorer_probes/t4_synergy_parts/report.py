@@ -144,5 +144,5 @@ def report_c(res: dict) -> None:
     print("  [net > 0 on one side and < 0 on the other => interior optimum; "
           "all net ~ 0 => the scorer has no removal-share opinion]")
     print("  [net(r>0): removal vs q-matched non-removal INTO the same slots; "
-          "net(r<0): losing the worst removal spell vs the worst q-matched "
-          "non-removal spell]")
+          "net(r<0): losing the worst removal nonland card vs the worst q-matched "
+          "non-removal nonland card]")

@@ -37,7 +37,7 @@ def test_a_deck_tally_centres_its_deltas_and_counts_a_repeated_card_twice():
 
 
 def _deck(n_cards, pips):
-    """A deck matrix whose spells carry ``pips`` (one WUBRG row for all)."""
+    """A deck matrix whose nonland cards carry ``pips`` (one WUBRG row for all)."""
     mat = np.zeros((n_cards, 2 + layout.FEATURE_COUNT), dtype=np.float32)
     mat[:, 2 + layout.COLOR_PIPS.start:2 + layout.COLOR_PIPS.stop] = pips
     return mat

@@ -75,25 +75,25 @@ class CardFacts:
 
 
 def mana_shape(det: np.ndarray) -> dict | None:
-    """Spell count, colours, curve and pip shares of a deck's stacked
-    deterministic blocks; None for a deck without a spell."""
+    """Nonland card count, colours, curve and pip shares of a deck's stacked
+    deterministic blocks; None for a deck without a nonland card."""
     is_land = det[:, layout.IS_LAND] > 0.5
-    n_spells = int((~is_land).sum())
-    if n_spells == 0:
+    n_nonlands = int((~is_land).sum())
+    if n_nonlands == 0:
         return None
     pip_sum = det[:, layout.COLOR_PIPS].sum(axis=0)
-    spell_mv = det[:, layout.MANA_VALUE][~is_land]
+    nonland_mv = det[:, layout.MANA_VALUE][~is_land]
     sorted_pips = np.sort(pip_sum)[::-1]
     total_pips = float(pip_sum.sum())
     return {
-        "n_spells": n_spells,
+        "n_nonlands": n_nonlands,
         "n_nonbasic_lands": int(is_land.sum()),
         "n_colors": int((pip_sum > 0).sum()),
-        "avg_mv": float(spell_mv.mean()),
-        "mv_le2": int((spell_mv <= 2).sum()),
-        "mv_3_4": int(((spell_mv >= 3) & (spell_mv <= 4)).sum()),
-        "mv_ge5": int((spell_mv >= 5).sum()),
-        "mv_ge6": int((spell_mv >= 6).sum()),
+        "avg_mv": float(nonland_mv.mean()),
+        "mv_le2": int((nonland_mv <= 2).sum()),
+        "mv_3_4": int(((nonland_mv >= 3) & (nonland_mv <= 4)).sum()),
+        "mv_ge5": int((nonland_mv >= 5).sum()),
+        "mv_ge6": int((nonland_mv >= 6).sum()),
         "primary_pip_share": float(sorted_pips[0] / total_pips) if total_pips else 0.0,
         "splash_pips": float(sorted_pips[2:].sum()),
     }
@@ -130,7 +130,7 @@ def card_counts(feats: list[dict]) -> dict:
 
 def deck_features(facts: CardFacts, deck: list[str]) -> dict | None:
     """The deck's macro features; None when a nonbasic card is missing or the
-    deck holds no spell."""
+    deck holds no nonland card."""
     nonbasic = pl.nonbasic(deck)
     cards = facts.of(nonbasic)
     if cards is None:

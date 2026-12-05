@@ -71,7 +71,7 @@ def _ctx(avail, main=("W", "U")):
     return Context(cid=0, set_code="S", deck=[], avail=Counter(avail), main=main, n_colors=2)
 
 
-def test_splash_setup_picks_the_colour_with_most_spells_or_with_a_fixer():
+def test_splash_setup_picks_the_colour_with_most_nonlands_or_with_a_fixer():
     book = Book({"r1": _card(colors="R", pips=[0, 0, 0, 1, 0]),
                  "g1": _card(colors="G", pips=[0, 0, 0, 0, 1]),
                  "g2": _card(colors="G", pips=[0, 0, 0, 0, 1]),
@@ -79,7 +79,7 @@ def test_splash_setup_picks_the_colour_with_most_spells_or_with_a_fixer():
     ctx = _ctx({"r1": 1, "g1": 1, "g2": 1, "rl": 1})
     assert t3.splash_setup(ctx, book).colour == "G"
     with_land = t3.splash_setup(ctx, book, require_land=True)
-    assert (with_land.colour, with_land.spells, with_land.lands) == ("R", ["r1"], ["rl"])
+    assert (with_land.colour, with_land.nonlands, with_land.lands) == ("R", ["r1"], ["rl"])
     assert t3.splash_setup(_ctx({"g1": 1}), book, require_land=True) is None
 
 

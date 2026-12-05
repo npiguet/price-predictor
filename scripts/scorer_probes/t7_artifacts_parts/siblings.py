@@ -25,7 +25,7 @@ class SwapSet:
 
 
 def swap_lists(pairs: list[AlignedPair], n_swaps: int) -> tuple[list[list[str]], list[SwapSet]]:
-    """Each deck as built, then ``n_swaps`` random spell-for-unused-spell swaps
+    """Each deck as built, then ``n_swaps`` random swaps of a nonland card for an unused one
     (seeded per deck line)."""
     lists: list[list[str]] = []
     per_deck: list[SwapSet] = []
@@ -35,12 +35,12 @@ def swap_lists(pairs: list[AlignedPair], n_swaps: int) -> tuple[list[list[str]],
         lists.append(rec.deck)
         idxs = []
         for _ in range(n_swaps):
-            out_k = int(rng.integers(len(rec.spells)))
+            out_k = int(rng.integers(len(rec.nonlands)))
             in_k = int(rng.integers(len(rec.unused)))
-            spells = list(rec.spells)
-            spells[out_k] = rec.unused[in_k]
+            nonlands = list(rec.nonlands)
+            nonlands[out_k] = rec.unused[in_k]
             idxs.append(len(lists))
-            lists.append(rec.lands + spells)
+            lists.append(rec.lands + nonlands)
         per_deck.append(SwapSet(base_i, idxs))
     return lists, per_deck
 

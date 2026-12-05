@@ -180,7 +180,7 @@ def plot_rungs(ax, rows: pd.DataFrame, x: pd.Series, min_count: int) -> None:
 def creature_panel(ax, lad: pd.DataFrame) -> None:
     b = lad[lad.ladder == "B_creature"]
     plot_rungs(ax, b, b.realized_x.round().astype(int), MIN_CREATURE_RUNG)
-    ax.set_xlabel("creatures among 23 spells")
+    ax.set_xlabel("creatures among 23 nonland cards")
     ax.set_ylabel("Δscore vs as-built deck")
     ax.set_title("Creature optimum: 19–20;\ntoo few punished harder")
 
@@ -188,7 +188,7 @@ def creature_panel(ax, lad: pd.DataFrame) -> None:
 def curve_panel(ax, lad: pd.DataFrame) -> None:
     c = lad[lad.ladder == "C_curve"]
     plot_rungs(ax, c, (c.realized_x * 4).round() / 4, MIN_CURVE_RUNG)
-    ax.set_xlabel("mean spell mana value")
+    ax.set_xlabel("mean nonland card mana value")
     ax.set_title("Curve optimum: MV 3.2–3.3;\ncheap punished harder than expensive")
 
 
@@ -405,8 +405,8 @@ def fig_land_adds(inputs: Inputs, save: Callable) -> None:
         ("land producing the deck's colors", df[df.land_class == "on_color_land"]),
         ("off-color land", df[df.land_class == "off_color_land"]),
         ("colorless-producing land", df[df.land_class == "colorless_land"]),
-        ("on-color spell", sp[sp.on_color.eq(1)]),
-        ("off-color spell", sp[sp.on_color.eq(0)]),
+        ("on-color nonland card", sp[sp.on_color.eq(1)]),
+        ("off-color nonland card", sp[sp.on_color.eq(0)]),
     ]
     labels = [g[0] for g in groups][::-1]
     vals = [g[1].delta_add.mean() for g in groups][::-1]

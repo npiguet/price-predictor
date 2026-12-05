@@ -114,17 +114,17 @@ def test_dose_flaw_and_rank():
         ["Pay", "Ctl", "E1", "s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7"])})
     entries, _ = prepare_entries([_raw("Pay", "Ctl", ["E1"], set="AAA")], book)
     dose = probe_a.Dose(0, entries[0], 1, None, frozenset("W"))
-    spells = [f"s{i}" for i in range(8)]
-    assert dose.flaw(_deck(book, spells)) is None
-    assert dose.flaw(_deck(book, [*spells, "E1"])) == "already_has_a_card"
-    assert dose.rank(_deck(book, spells, "gen3", 4)) == (True, False, False, 4)
+    nonlands = [f"s{i}" for i in range(8)]
+    assert dose.flaw(_deck(book, nonlands)) is None
+    assert dose.flaw(_deck(book, [*nonlands, "E1"])) == "already_has_a_card"
+    assert dose.rank(_deck(book, nonlands, "gen3", 4)) == (True, False, False, 4)
 
 
 def test_pick_b_cards_takes_each_sets_best_before_any_second():
     book = Book({"hi": _card(q=0.2), "x": _card(), "y": _card(), "z": _card(),
-                 "spell": _card(is_creature=False), "hyb": _card(hybrid=True)})
+                 "nonland": _card(is_creature=False), "hyb": _card(hybrid=True)})
     setup = Setup(book, None, {}, {
-        "AAA": Counter({"x": 9, "y": 5, "z": 1, "hi": 50, "spell": 50, "hyb": 50}),
+        "AAA": Counter({"x": 9, "y": 5, "z": 1, "hi": 50, "nonland": 50, "hyb": 50}),
         "BBB": Counter({"z": 3})})
     assert probe_b.pick_b_cards(setup, 10) == [
         {"card": "x", "set": "AAA"}, {"card": "z", "set": "BBB"}, {"card": "y", "set": "AAA"}]

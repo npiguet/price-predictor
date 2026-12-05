@@ -56,20 +56,20 @@ def _write_corpus(tmp_path, lines):
 def test_the_pair_sampler_keeps_usable_pairs_and_counts_skips(tmp_path):
     vecs = {"gate": _emb(True, 0), **{f"s{i}": _emb(False, i) for i in range(8)}}
     bank = DeckBank(vecs.get)
-    spells = ["s1", "s2", "s3", "s4"]
+    nonlands = ["s1", "s2", "s3", "s4"]
     corpus = _write_corpus(tmp_path, [
-        ("M10", spells + ["gate", "s5", "s5", "nope"], "M10", spells + ["gate", "Forest"]),
-        ("M10", spells, "M10", spells),                          # nothing unused
-        ("M10", ["s1", "s2"], "M10", ["s1", "s2"]),              # too few spells
-        ("M10", spells, "M10", spells + ["s6"]),                 # deck not in pool
-        ("M11", spells + ["s5"], "M10", spells),                 # set mismatch
+        ("M10", nonlands + ["gate", "s5", "s5", "nope"], "M10", nonlands + ["gate", "Forest"]),
+        ("M10", nonlands, "M10", nonlands),                          # nothing unused
+        ("M10", ["s1", "s2"], "M10", ["s1", "s2"]),              # too few nonland cards
+        ("M10", nonlands, "M10", nonlands + ["s6"]),                 # deck not in pool
+        ("M11", nonlands + ["s5"], "M10", nonlands),                 # set mismatch
     ])
     pairs, stats = PairSampler(bank, LabelOf({}, 0.0)).sample(corpus, 10)
     assert len(pairs) == 1
     p = pairs[0]
-    assert (p.line, p.lands, p.spells, p.unused) == (0, ["gate"], spells, ["s5", "s5"])
-    assert p.avg_spell_mv == 2.5 and p.deck == ["gate"] + spells
-    assert stats["no_unused_spell"] == 1 and stats["too_few_spells"] == 1
+    assert (p.line, p.lands, p.nonlands, p.unused) == (0, ["gate"], nonlands, ["s5", "s5"])
+    assert p.avg_nonland_mv == 2.5 and p.deck == ["gate"] + nonlands
+    assert stats["no_unused_nonland"] == 1 and stats["too_few_nonlands"] == 1
     assert stats["deck_not_in_pool"] == 1 and stats["set_mismatch"] == 1
     assert stats["pool_card_no_embedding"] == 1 and stats["pairs_used"] == 1
 

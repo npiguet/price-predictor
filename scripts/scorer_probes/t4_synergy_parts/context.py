@@ -16,7 +16,7 @@ from scorer_probes.probe_lib import CardBook, CardInfo, DeckBank
 from price_predictor.domain.value_objects import WUBRG
 
 PREFERRED_METHODS = ("forge-best", "forge-3sub", "gen4-512", "gen4-256")
-MIN_SPELLS = 8  # a context deck holds at least this many nonland spells
+MIN_NONLANDS = 8  # a context deck holds at least this many nonland cards
 
 
 def summarize(xs) -> dict:
@@ -53,7 +53,7 @@ class ContextDeck:
     nameset: frozenset[str]
     infos: list[CardInfo]
     colors: frozenset[str]
-    spell_idx: list[int]
+    nonland_idx: list[int]
     fillers: list[int]
 
     @property
@@ -62,31 +62,31 @@ class ContextDeck:
 
     @property
     def n_removal(self) -> int:
-        return sum(1 for i in self.spell_idx if self.infos[i].is_removal)
+        return sum(1 for i in self.nonland_idx if self.infos[i].is_removal)
 
     def on_colour(self, colors: frozenset[str]) -> bool:
         return colors <= self.colors
 
     @classmethod
     def of(cls, book: CardBook, deck: pl.MatchDeck, did: int) -> ContextDeck | None:
-        """None when a card does not resolve or the deck has too few spells."""
+        """None when a card does not resolve or the deck has too few nonland cards."""
         nonbasic = pl.nonbasic(deck.cards)
         infos = [book.get(c) for c in nonbasic]
         if any(i is None for i in infos):
             return None
-        spell_idx = [i for i, inf in enumerate(infos) if not inf.is_land]
-        if len(spell_idx) < MIN_SPELLS:
+        nonland_idx = [i for i, inf in enumerate(infos) if not inf.is_land]
+        if len(nonland_idx) < MIN_NONLANDS:
             return None
         pips = np.zeros(5)
-        for i in spell_idx:
+        for i in nonland_idx:
             pips += infos[i].pips
-        # filler slots: the deck's nonland spells ranked by shrunk_play_score
+        # filler slots: the deck's nonland cards ranked by shrunk_play_score
         # (corpus-median fallback for unlabeled cards); bottom-k are the fillers.
-        fillers = sorted(spell_idx, key=lambda i: (infos[i].qv, nonbasic[i], i))
+        fillers = sorted(nonland_idx, key=lambda i: (infos[i].qv, nonbasic[i], i))
         colors = frozenset(c for c, p in zip(WUBRG, pips) if p > 0)
         return cls(did=did, set_code=deck.set_code, method=deck.method, names=tuple(nonbasic),
                    nameset=frozenset(nonbasic), infos=infos, colors=colors,
-                   spell_idx=spell_idx, fillers=fillers)
+                   nonland_idx=nonland_idx, fillers=fillers)
 
 
 @dataclass(frozen=True)
