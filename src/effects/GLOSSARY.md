@@ -11,13 +11,13 @@ A card that exists only in this project: a real card's Forge card script with on
 _Avoid_: variant, card variant, variant card, perturbed card
 
 **Held-out card**:
-A card printing an ability text the effect model is never trained on, kept back so the model can be scored on ability texts it has not seen. No game holding one is trained on.
+A card kept out of every training game so the effect model can be scored on ability texts it has not seen.
 _Avoid_: holdout card, test card, excluded card (that is the sealed term for any card no booster may contain)
 
 ### Collection
 
 **Random player**:
-A player of a collected game that, at some of its decisions (what to play, its targets, its attackers and blockers), chooses at random among the legal options instead of as the Forge AI would, and otherwise plays as the Forge AI. It makes the effect records show what abilities do when used in ways the Forge AI never would.
+A player of a collected game that makes some of its decisions at random instead of as the Forge AI would, so that the effect records show abilities used in ways the Forge AI never would.
 _Avoid_: random seat (seat is a draft term), random AI, off-policy player
 
 ### Rules scenarios
@@ -35,5 +35,5 @@ Whether a scenario variant shows its rule applying (fires), not applying (does n
 _Avoid_: side (that is a place in a match)
 
 **Directed rule**:
-A rule whose effect records collection steers toward the polarity they lack: where a live game's board lets the rule happen, a copy of the game is changed by one of the rule's scenario variants and played on. Every other rule gets only the records ordinary play happens to give it.
+A rule whose collection steers games toward the polarity its effect records lack, by playing on copies of the game changed by one of its scenario variants.
 _Avoid_: directed-fork rule, steered rule, listed rule

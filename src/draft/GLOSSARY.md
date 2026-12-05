@@ -7,7 +7,7 @@ Trains agents that draft, on drafts the Forge AI and earlier agents took part in
 ### Drafts
 
 **Drafter**:
-An agent taking part in a draft, which ends it with a deck built from its draft pool and that deck's deck score, both recorded beside its agent's name in a drafts corpus. Two instances of the same agent count as two drafters.
+An agent taking part in a draft; it ends the draft with a draft pool, a deck built from it and that deck's score. Two instances of the same agent count as two drafters.
 _Avoid_: seat (that is where a drafter sits), player (that is who plays a game)
 
 **Pod**:
@@ -33,7 +33,7 @@ The part of a draft agent that chooses its draft picks: a probability for each c
 _Avoid_: actor, picker (that is the sealed deck picker)
 
 **Critic**:
-The part of a draft agent that estimates, from a drafter's position at one of its draft picks, how far the drafter's deck score will end above the mean deck score of the pod's other drafters. It chooses nothing; the policy does.
+The part of a draft agent that estimates how much better than the rest of its pod a drafter's deck will score. It chooses nothing; the policy does.
 _Avoid_: value head, value function
 
 **Policy loss**:
@@ -41,11 +41,11 @@ The term of a draft agent's training loss that trains its policy. The training l
 _Avoid_: training loss (when only the policy's part is meant), picker loss (that is the sealed deck picker's)
 
 **Policy-critic**:
-Training the policy to favour the draft picks after which the drafter ended better than the critic estimated and to shun those after which it ended worse, the critic being trained on the same drafts. Unlike imitation, it copies no drafter's picks.
+Training the policy toward the draft picks that turned out better than the critic estimated, while the critic learns from the same drafts. Unlike imitation, it copies no drafter's picks.
 _Avoid_: actor-critic (the usual name; here the actor is the policy)
 
 **Imitation**:
-Training the policy to make the draft picks that chosen drafters of a drafts corpus made, by default the Forge AI drafting at full strength. It learns only which card each of them took, never how their decks scored.
+Training the policy to make the draft picks that chosen drafters made in a drafts corpus, by default the Forge AI at full strength.
 _Avoid_: behaviour cloning, supervised pretraining
 
 **Imitation loss**:
