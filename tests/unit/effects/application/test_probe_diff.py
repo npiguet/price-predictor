@@ -229,7 +229,7 @@ def fixture_pass(corpus, records, tmp_path_factory):
     run = fixture_run(corpus, records, tmp_path_factory.mktemp("probe-diff"))
     batcher = run.preparer.scoring_batcher()
     batcher.materializer = run.scoring
-    runnable = Runnable(run.encoder, run.model, batcher, tuple(run.fields[1]))
+    runnable = Runnable(run.encoder, run.predictor, batcher, tuple(run.fields[1]))
 
     def verdicts(probes):
         return gate_two.keyword_verdicts(

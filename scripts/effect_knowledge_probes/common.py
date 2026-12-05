@@ -276,7 +276,7 @@ class ProbeModel:
 
     checkpoint: EffectCheckpoint | None
     encoder: AbilityEncoder
-    model: EffectPredictor
+    predictor: EffectPredictor
     batcher: SurfaceBatcher
     fields: tuple[FieldSpec, ...]
     device: torch.device
@@ -321,7 +321,7 @@ def load_probe_model(
         sidecars=sidecar_cache(cards_folders, sources.altered_card_scripts), records=records,
     )
     return ProbeModel(
-        checkpoint=checkpoint, encoder=runnable.encoder, model=runnable.model,
+        checkpoint=checkpoint, encoder=runnable.encoder, predictor=runnable.predictor,
         batcher=runnable.batcher, fields=runnable.fields,
         device=runnable.batcher.materializer.device, surface=runnable.batcher.surface,
         e_dim=checkpoint.encoder_config.e_dim,
@@ -349,7 +349,7 @@ def predict_each(probe_model, records: list, read_of, *, chunk: int = 32) -> lis
     whose question differs from record to record (another entity, another output)."""
     from effects.application.record_forward import RecordForward
 
-    forward = RecordForward(probe_model.encoder, probe_model.model,
+    forward = RecordForward(probe_model.encoder, probe_model.predictor,
                             probe_model.batcher.materializer)
     out: list = []
     for part in forward.records(records, probe_model.batcher, size=chunk):

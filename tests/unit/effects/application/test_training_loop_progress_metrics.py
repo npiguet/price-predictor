@@ -59,8 +59,8 @@ def scored(corpus, records, tmp_path_factory):
             batcher = run.preparer.scoring_batcher()
             batcher.materializer = run.scoring
             seen["measured"] = measure(
-                samples.card_disjoint, Runnable(run.encoder, run.model, batcher, fields),
-                log_dispersion=run.model.per_entity_dispersion().detach(),
+                samples.card_disjoint, Runnable(run.encoder, run.predictor, batcher, fields),
+                log_dispersion=run.predictor.per_entity_dispersion().detach(),
                 deviance_floor=self.config.deviance_floor,
             )
             seen["loss"] = card.loss
@@ -68,7 +68,7 @@ def scored(corpus, records, tmp_path_factory):
                 samples.card_disjoint, run, fields, (FieldParts(),),
             )
             run.encoder.train()
-            run.model.train()
+            run.predictor.train()
             return scores
 
     with pytest.MonkeyPatch.context() as monkeypatch:

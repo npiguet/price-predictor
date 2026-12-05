@@ -379,7 +379,7 @@ def score_rule_tests(context, selection, probe_model, half: str) -> dict[str, Ru
                for stratum in selection.halves}
     scored = score_half(
         FrozenSelection(selection, readers),
-        ScoredCheckpoint(probe_model.encoder, probe_model.model, probe_model.batcher,
+        ScoredCheckpoint(probe_model.encoder, probe_model.predictor, probe_model.batcher,
                          context.manifest.effective_rule_outputs),
         ControlFlags(None, 0.5, 0.0), HalfScope(half, (RULE_TESTS,)))
     return {stratum: RuleTestScore(

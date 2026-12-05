@@ -127,11 +127,11 @@ def _timed(steps, task: ShardTask, of: int):
         yield message, time.perf_counter() - waiting
 
 
-def relation_tables(model) -> dict[str, list[torch.Tensor]]:
+def relation_tables(predictor) -> dict[str, list[torch.Tensor]]:
     """Every layer's relation key and value tables, as trained parameters
     (the value tables only under relation values on)."""
     tables: dict[str, list[torch.Tensor]] = {"rel_k_norm": [], "rel_v_norm": []}
-    for name, param in model.named_parameters():
+    for name, param in predictor.named_parameters():
         for table in ("rel_k", "rel_v"):
             if name.endswith(f".{table}"):
                 tables[f"{table}_norm"].append(param)
@@ -389,7 +389,7 @@ class TrainingLoop:
             encoder_config=run.encoder_config,
             predictor_config=run.predictor_config,
             encoder_state=run.encoder.state_dict(),
-            predictor_state=run.model.state_dict(),
+            predictor_state=run.predictor.state_dict(),
             provenance=self.spec.facts.provenance(self.config, self.spec.tokenizer_hashes),
             variant=self.config.variant,
             epoch=epoch,
@@ -516,12 +516,12 @@ class TrainingLoop:
             prepared, run, run.training, LossRequest(step=run.step, report_parts=due),
         )
         (computed.total / self.config.grad_accum).backward()
-        self.losses.mlm_backward(computed, run.encoder, run.model)
+        self.losses.mlm_backward(computed, run.encoder, run.predictor)
         # Counted within the epoch, not by run.step: each epoch drops any
         # partial accumulation, so the run's step would misplace boundaries.
         if (tally.taken + 1) % self.config.grad_accum == 0:
             if self._relation_tables is None:
-                self._relation_tables = relation_tables(run.model)
+                self._relation_tables = relation_tables(run.predictor)
             stats.unread_norms = _optimizer_step(run.optimizer, self._relation_tables)
             run.average.after_optimizer_step(run.step + 1)
         if due:

@@ -204,7 +204,7 @@ def _training_deviance(run, selection, stratum) -> dict:
         ScoringSource(run.preparer, list(run.fields.values()), FIXTURE_RULE_OUTPUTS,
                       chunk_records=8, batch_size=8),
         ControlFlags("hard", 0.3, 0.0), HalfScope(components=(DEVIANCE,)))
-    score = scorer.epoch(RecordForward(run.encoder, run.model, run.scoring),
+    score = scorer.epoch(RecordForward(run.encoder, run.predictor, run.scoring),
                          StepLossComputer(run.spec.config, run.device), run.fields[max(run.fields)])
     return {name: score.strata[name].items[DEVIANCE] for name in FIXTURE_STRATA}
 
@@ -215,7 +215,7 @@ def _checkpoint_deviance(run, selection, stratum) -> dict:
                              materializer=run.scoring)
     score = score_half(
         FrozenSelection(selection, dict.fromkeys(FIXTURE_STRATA, lambda: [stratum])),
-        ScoredCheckpoint(run.encoder, run.model, batcher, FIXTURE_RULE_OUTPUTS,
+        ScoredCheckpoint(run.encoder, run.predictor, batcher, FIXTURE_RULE_OUTPUTS,
                          config=run.spec.config),
         ControlFlags("soft", 0.3, 0.0), HalfScope("reporting", (DEVIANCE,)))
     return {name: score.strata[name].items[DEVIANCE] for name in FIXTURE_STRATA}

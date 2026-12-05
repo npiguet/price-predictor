@@ -310,7 +310,7 @@ class Validator:
         if self.scorer is None:
             raise RuntimeError("the control score was never prepared")
         return self.scorer.epoch(
-            RecordForward(run.encoder, run.model, run.scoring), self.losses, fields)
+            RecordForward(run.encoder, run.predictor, run.scoring), self.losses, fields)
 
     def epoch(
         self, run: RunContext, samples: ValidationSamples,
@@ -321,7 +321,7 @@ class Validator:
         then the control score."""
         parts = FieldParts()
         margins = ProgressMargins(
-            fields, run.model.per_entity_dispersion().detach(),
+            fields, run.predictor.per_entity_dispersion().detach(),
             deviance_floor=self.config.deviance_floor,
         )
         kept = KeptTargets() if self.floor.stale(fields) else None
@@ -363,7 +363,7 @@ class Validator:
             return float("nan")
         prepared = self._host.steps(records, run.preparer, fields, self.batch_size)
         scoring = StepScoring(
-            RecordForward(run.encoder, run.model, run.scoring), self.losses, self.device,
+            RecordForward(run.encoder, run.predictor, run.scoring), self.losses, self.device,
         )
         return score_steps(prepared, scoring, collectors)
 

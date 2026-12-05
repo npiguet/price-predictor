@@ -192,7 +192,7 @@ def _shard(monkeypatch, directory, *, failing_at: int | None = None):
         budget=4, fields=(),
     )
     run = SimpleNamespace(
-        step=0, warmup=1, encoder=one_parameter_module(), model=model, training=None,
+        step=0, warmup=1, encoder=one_parameter_module(), predictor=model, training=None,
         # Averages nothing: these tests read the optimizer step alone.
         average=WeightAverage({}, rate=1.0, start=1),
         optimizer=torch.optim.SGD(model.parameters(), lr=0.1),

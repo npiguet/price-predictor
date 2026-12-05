@@ -104,7 +104,7 @@ def _context(frozen_corpus, sidecars, probe_model):
         cards_folders=tuple(GEN3_SIDECAR_FOLDERS), altered_card_scripts=None,
         checkpoint=SimpleNamespace(
             provenance=SimpleNamespace(held_out_cards=()), training_settings={"seed": 1},
-            predictor_config=probe_model.model.config),
+            predictor_config=probe_model.predictor.config),
         sidecars=lambda: sidecars,
         stratum_shards=lambda name: (
             root / ("training" if name == "training" else f"validation/{name}")
@@ -209,7 +209,7 @@ class TestRuleTests:
         direct = score_half(
             FrozenSelection(frozen_corpus.selection, {
                 GD: stratum_reader((frozen_corpus.stratum / "shard-00000.jsonl.gz",))}),
-            ScoredCheckpoint(probe_model.encoder, probe_model.model, probe_model.batcher,
+            ScoredCheckpoint(probe_model.encoder, probe_model.predictor, probe_model.batcher,
                              {rule: tuple(entry.outputs) for rule, entry in load_heads().items()}),
             ControlFlags(None, 0.5, 0.0), HalfScope("reporting", (RULE_TESTS,)))
         assert dict(direct.strata[GD].items[RULE_TESTS]) == pytest.approx(

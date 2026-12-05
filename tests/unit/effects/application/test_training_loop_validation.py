@@ -155,7 +155,7 @@ def test_validation_scores_the_shipped_objective_not_the_backward_total():
     )))
     module = SimpleNamespace(eval=lambda: None, train=lambda: None)
     run = SimpleNamespace(
-        encoder=module, model=module, step=0, scoring=None,
+        encoder=module, predictor=module, step=0, scoring=None,
         preparer=SimpleNamespace(prepare_scoring_step=lambda *a, **k: SimpleNamespace()),
     )
     records = [SimpleNamespace(game_id=f"g{i}") for i in range(4)]

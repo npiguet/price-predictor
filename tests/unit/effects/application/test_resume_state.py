@@ -200,7 +200,7 @@ def test_a_resume_file_holds_every_member_and_the_predictor_under_its_name(
     _loop, run = _built_run(monkeypatch, tmp_path)
     state = _written_state(monkeypatch, run)
     assert list(state) == list(RESUME_MEMBERS)
-    assert state["predictor"].keys() == run.model.state_dict().keys()
+    assert state["predictor"].keys() == run.predictor.state_dict().keys()
 
 
 def test_a_resume_file_holding_the_predictor_under_another_name_is_refused_by_name(

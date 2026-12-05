@@ -514,13 +514,13 @@ CHECKPOINT_FIELDS: tuple[FieldSpec, ...] = active_fields(
 @dataclass(frozen=True)
 class ScoredCheckpoint:
     """A saved checkpoint as its control score reads it: ``encoder`` and
-    ``model`` its modules, ``batcher`` a batcher of its own (its stager,
+    ``predictor`` its modules, ``batcher`` a batcher of its own (its stager,
     join, layout and materializer), each rule's effective outputs, and the
     ``config`` that builds the device half's loss (the training defaults
     when None; only the shipped loss and the parts in nats are read)."""
 
     encoder: object
-    model: object
+    predictor: object
     batcher: SurfaceBatcher
     rule_outputs: Mapping[str, Sequence[str]]
     config: object = None
@@ -546,8 +546,8 @@ def score_half(frozen: FrozenSelection, checkpoint: ScoredCheckpoint, flags: Con
     scorer = ControlScorer.prepare(frozen, source, flags, replace(scope, strict=False))
     device = batcher.materializer.device
     losses = StepLossComputer(checkpoint.config or TrainEffectModelConfig.unpathed(), device)
-    return scorer.epoch(RecordForward(checkpoint.encoder, checkpoint.model, batcher.materializer),
-                        losses, CHECKPOINT_FIELDS)
+    forward = RecordForward(checkpoint.encoder, checkpoint.predictor, batcher.materializer)
+    return scorer.epoch(forward, losses, CHECKPOINT_FIELDS)
 
 
 __all__ = [

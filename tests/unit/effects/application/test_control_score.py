@@ -302,7 +302,7 @@ def _overridden(settings, overrides: dict):
 
 
 def _epoch(run, scorer):
-    return scorer.epoch(RecordForward(run.encoder, run.model, run.scoring),
+    return scorer.epoch(RecordForward(run.encoder, run.predictor, run.scoring),
                         _losses(run), run.fields[max(run.fields)])
 
 
@@ -425,7 +425,7 @@ class TestEveryHeadsTermsAreDevianceItems:
         fields = tuple(run.fields[max(run.fields)])
         step = run.preparer.prepare_scoring_step(records[:32], fields)
         losses = StepLossComputer(run.spec.config, run.device)
-        forward = RecordForward(run.encoder, run.model, run.scoring)
+        forward = RecordForward(run.encoder, run.predictor, run.scoring)
         ((_, computed),) = list(forward.steps([step], losses, report_parts=True,
                                               head_parts=True))
         parts = computed.head_parts.as_dict()
@@ -639,7 +639,7 @@ class TestASavedCheckpoint:
         selection = fixture_selection_set(records)
         score = score_half(
             FrozenSelection(selection, dict.fromkeys(STRATA, lambda: [records])),
-            ScoredCheckpoint(run.encoder, run.model, _checkpoint_batcher(run),
+            ScoredCheckpoint(run.encoder, run.predictor, _checkpoint_batcher(run),
                              FIXTURE_RULE_OUTPUTS, config=run.spec.config),
             ControlFlags("hard", 0.3, 0.0), HalfScope("reporting"))
         assert set(score.strata) == set(STRATA)

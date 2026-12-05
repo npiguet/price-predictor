@@ -51,63 +51,63 @@ class HeadInput(StrEnum):
     MASKED_TOKENS = "masked_tokens"
 
 
-def _verdict(model, hidden, targets: RecordHeadTargets, *, scale=None) -> torch.Tensor:
+def _verdict(predictor, hidden, targets: RecordHeadTargets, *, scale=None) -> torch.Tensor:
     return verdict_loss(
-        model.verdict(hidden).float(), targets,
-        HeadScoring(model.verdict_dispersion(), scale),
+        predictor.verdict(hidden).float(), targets,
+        HeadScoring(predictor.verdict_dispersion(), scale),
     )
 
 
-def _created_objects(model, hidden, targets: CreatedTargets, *, scale=None) -> torch.Tensor:
+def _created_objects(predictor, hidden, targets: CreatedTargets, *, scale=None) -> torch.Tensor:
     return created_objects_loss(
-        model.created_objects(hidden).float(), targets,
-        HeadScoring(model.created_objects_dispersion(), scale),
+        predictor.created_objects(hidden).float(), targets,
+        HeadScoring(predictor.created_objects_dispersion(), scale),
     )
 
 
-def _global(model, hidden, targets: RecordHeadTargets, *, scale=None) -> torch.Tensor:
+def _global(predictor, hidden, targets: RecordHeadTargets, *, scale=None) -> torch.Tensor:
     return global_loss(
-        model.global_outputs(hidden).float(), targets,
-        HeadScoring(model.global_dispersion(), scale),
+        predictor.global_outputs(hidden).float(), targets,
+        HeadScoring(predictor.global_dispersion(), scale),
     )
 
 
-def _verdict_terms(model, hidden, targets: RecordHeadTargets) -> torch.Tensor:
+def _verdict_terms(predictor, hidden, targets: RecordHeadTargets) -> torch.Tensor:
     return record_head_terms(
-        model.verdict(hidden).float(), targets, VERDICT_LAYOUT,
-        HeadScoring(model.verdict_dispersion()),
+        predictor.verdict(hidden).float(), targets, VERDICT_LAYOUT,
+        HeadScoring(predictor.verdict_dispersion()),
     )
 
 
-def _created_objects_terms(model, hidden, targets: CreatedTargets) -> torch.Tensor:
+def _created_objects_terms(predictor, hidden, targets: CreatedTargets) -> torch.Tensor:
     return created_objects_terms(
-        model.created_objects(hidden).float(), targets,
-        HeadScoring(model.created_objects_dispersion()),
+        predictor.created_objects(hidden).float(), targets,
+        HeadScoring(predictor.created_objects_dispersion()),
     )
 
 
-def _global_terms(model, hidden, targets: RecordHeadTargets) -> torch.Tensor:
+def _global_terms(predictor, hidden, targets: RecordHeadTargets) -> torch.Tensor:
     return record_head_terms(
-        model.global_outputs(hidden).float(), targets, GLOBAL_LAYOUT,
-        HeadScoring(model.global_dispersion()),
+        predictor.global_outputs(hidden).float(), targets, GLOBAL_LAYOUT,
+        HeadScoring(predictor.global_dispersion()),
     )
 
 
-def _value(model, matrix, targets: ValueTargets) -> torch.Tensor:
+def _value(predictor, matrix, targets: ValueTargets) -> torch.Tensor:
     """One row per line: the targets' ``matrix_rows`` name the row of ``matrix``
     each reads, so a text two lines share enters the value head once per line, by row
     index."""
     return value_loss(
-        model.value_head(matrix[targets.matrix_rows]).float(), targets.values, targets.mask,
-        log_dispersion=model.value_dispersion(),
+        predictor.value_head(matrix[targets.matrix_rows]).float(), targets.values, targets.mask,
+        log_dispersion=predictor.value_dispersion(),
     )
 
 
-def _api(model, matrix, targets: ApiTargets) -> torch.Tensor:
-    keyed = model.param_key_head is not None
+def _api(predictor, matrix, targets: ApiTargets) -> torch.Tensor:
+    keyed = predictor.param_key_head is not None
     return api_loss(
-        model.api_type_head(matrix).float(), targets.types,
-        model.param_key_head(matrix).float() if keyed else None,
+        predictor.api_type_head(matrix).float(), targets.types,
+        predictor.param_key_head(matrix).float() if keyed else None,
         targets.keys if keyed else None,
     )
 
@@ -123,11 +123,11 @@ class HeadSpec:
     #: The ``TrainEffectModelConfig`` field holding a training-only head's
     #: weight; None for a shipped head.
     weight_field: str | None = None
-    #: ``(model, input, targets) -> loss``, a shipped head's also taking its
+    #: ``(predictor, input, targets) -> loss``, a shipped head's also taking its
     #: loss denominators' reciprocals as ``scale`` (FR-062); None for the MLM
     #: head, whose second encoder pass the training loop runs itself.
     loss: Callable[..., torch.Tensor] | None = None
-    #: A shipped head's ``(model, input, targets) -> per-term sums``, in
+    #: A shipped head's ``(predictor, input, targets) -> per-term sums``, in
     #: nats over the batch's records and unscaled, in its loss-denominator
     #: term order (``loss_denominators.HEAD_TERMS``): what the control
     #: score's explained deviance reads term by term.

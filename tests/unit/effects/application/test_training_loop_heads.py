@@ -124,7 +124,7 @@ class _StepInputs:
 
     records: list
     batcher: _Batcher
-    model: EffectPredictor
+    predictor: EffectPredictor
     hidden: torch.Tensor
 
 
@@ -136,7 +136,7 @@ def _terms(rig: _Rig, step: _StepInputs, *, training):
     forward is stood in for by the token outputs it would read.
     """
     preparer, losses, monkeypatch = rig.preparer, rig.losses, rig.monkeypatch
-    records, batcher, model, hidden = step.records, step.batcher, step.model, step.hidden
+    records, batcher, predictor, hidden = step.records, step.batcher, step.predictor, step.hidden
     builder = replace(preparer.head_builder, heads=(
         training_heads(preparer.config, api_types=preparer.api_types)
         if training else frozenset()
@@ -144,7 +144,7 @@ def _terms(rig: _Rig, step: _StepInputs, *, training):
     targets = builder.build(
         records, preparer.rule_mask(records), batcher, batcher.prepared(),
     )
-    terms = losses.head_terms(targets, batcher.encoded, model, hidden)
+    terms = losses.head_terms(targets, batcher.encoded, predictor, hidden)
     rows = len(batcher.encoded.texts)
     monkeypatch.setattr(MlmMasker, "forward", staticmethod(
         lambda encoder, masked, device: (
@@ -155,7 +155,7 @@ def _terms(rig: _Rig, step: _StepInputs, *, training):
         total=torch.zeros(()), shipped=torch.zeros(()), parts=LossParts(), terms=terms,
         pending_mlm=targets.get(Head.MLM),
     )
-    losses.mlm_backward(loss, None, model)
+    losses.mlm_backward(loss, None, predictor)
     return loss.terms
 
 
@@ -237,12 +237,12 @@ class TestTheHeadTerms:
             api_types=["DealDamage", "Draw", "Pump"], param_keys=list("ABCDE"),
         ))
         batch = _kinds(records)
-        model = _model()
+        predictor = _model()
         hidden = torch.randn(len(batch), 6, 8)
         batcher = _scripted("NumDmg$ 2 | SP$ DealDamage", "SP$ Draw | NumCards$ 1")
         terms = _terms(
             _Rig(monkeypatch, preparer, losses),
-            _StepInputs(batch, batcher, model, hidden), training=True,
+            _StepInputs(batch, batcher, predictor, hidden), training=True,
         )
         assert {"verdict", "value", "api", "mlm"} <= set(terms)
         assert all(torch.isfinite(value) for value in terms.values())

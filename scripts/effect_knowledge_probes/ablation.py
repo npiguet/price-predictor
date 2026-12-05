@@ -179,7 +179,7 @@ class _Ablation:
 
     def _losses(self, chunk: Chunk, e_vectors) -> dict[str, float]:
         batch = replace(chunk.batch, e_vectors=e_vectors)
-        return entity_loss_parts(self.probe_model.model, batch, chunk.targets,
+        return entity_loss_parts(self.probe_model.predictor, batch, chunk.targets,
                                  self.probe_model.fields)
 
     def _add_chunk(self, records: list) -> None:
@@ -250,27 +250,27 @@ def run_ablation(probe_model, records: list, stats: CacheStatistics, *,
     return _Ablation(probe_model, stats, settings).run(records)
 
 
-def entity_loss_parts(model, batch, targets, fields) -> dict[str, float]:
-    """The per-entity loss's terms when ``model`` reads one built ``batch``."""
+def entity_loss_parts(predictor, batch, targets, fields) -> dict[str, float]:
+    """The per-entity loss's terms when ``predictor`` reads one built ``batch``."""
     from effects.domain.effect_losses import EntityLossScoring, per_entity_loss
 
-    hidden = model(batch)
-    gathered = model.per_entity_at(hidden, targets.index.to(hidden.device)).float()
+    hidden = predictor(batch)
+    gathered = predictor.per_entity_at(hidden, targets.index.to(hidden.device)).float()
     _total, parts = per_entity_loss(
         gathered, targets.fields_on(gathered.device),
         EntityLossScoring(
             fields=fields,
-            log_dispersion=model.per_entity_dispersion(),
+            log_dispersion=predictor.per_entity_dispersion(),
             report_parts=True,
         ),
     )
     return parts.as_dict()
 
 
-def field_losses(model, probe_model, records: list, *, batch_size: int = 32) -> dict:
-    """Each per-entity field's mean loss when ``model`` reads ``records``.
+def field_losses(predictor, probe_model, records: list, *, batch_size: int = 32) -> dict:
+    """Each per-entity field's mean loss when ``predictor`` reads ``records``.
 
-    ``model`` may be another trunk than ``probe_model``'s own — method C scores
+    ``predictor`` may be another trunk than ``probe_model``'s own — method C scores
     its shallow trunk this way, over the same batches and targets.
     """
     import torch
@@ -280,7 +280,7 @@ def field_losses(model, probe_model, records: list, *, batch_size: int = 32) -> 
     with torch.no_grad():
         for start in range(0, len(records), batch_size):
             chunk = built_chunk(probe_model, records[start : start + batch_size])
-            parts = entity_loss_parts(model, chunk.batch, chunk.targets, probe_model.fields)
+            parts = entity_loss_parts(predictor, chunk.batch, chunk.targets, probe_model.fields)
             for name, value in parts.items():
                 totals[name] += value * len(chunk.records)
             count += len(chunk.records)

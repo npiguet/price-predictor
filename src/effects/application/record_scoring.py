@@ -39,7 +39,7 @@ def score_records(
     resolver = runnable.keyword_resolver()
     grouping = _Grouping(runnable.batcher, resolver, legality_mode_counts)
     results: list[RecordResult] = []
-    dispersion = runnable.model.per_entity_dispersion().detach().cpu()
+    dispersion = runnable.predictor.per_entity_dispersion().detach().cpu()
     for chunk, gathered, targets in entity_chunks(
             records, EntityScoring(runnable.forward(), runnable.batcher, runnable.fields)):
         scored = _ChunkOutputs(gathered, targets, runnable.fields, dispersion)

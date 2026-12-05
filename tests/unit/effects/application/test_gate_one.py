@@ -266,16 +266,16 @@ def run(corpus, records, tmp_path_factory):
     return fixture_run(corpus, records, tmp_path_factory.mktemp("gate-one"))
 
 
-def _runnable(run, model, records) -> Runnable:
+def _runnable(run, predictor, records) -> Runnable:
     batcher = run.preparer.scoring_batcher()
     batcher.materializer = run.scoring
-    return Runnable(run.encoder, model, batcher, evaluation_fields(records))
+    return Runnable(run.encoder, predictor, batcher, evaluation_fields(records))
 
 
-def _wider(model):
-    """``model`` with every log-dispersion lowered: the same predictions, a
+def _wider(predictor):
+    """``predictor`` with every log-dispersion lowered: the same predictions, a
     wider spread around them."""
-    other = copy.deepcopy(model)
+    other = copy.deepcopy(predictor)
     with torch.no_grad():
         other.per_entity_dispersion.log_dispersion -= 3.0
     return other
@@ -297,7 +297,7 @@ class _Context:
         self.sidecars = run.preparer.scoring_batcher().sidecars
 
     def main_runnable(self, records) -> Runnable:
-        return _runnable(self._run, self._run.model, records)
+        return _runnable(self._run, self._run.predictor, records)
 
     def runnable_of(self, identity, records) -> Runnable:
         return _runnable(self._run, identity, records)
@@ -318,8 +318,8 @@ def stratum(context):
 
 
 def test_measure_reads_the_fixture_stratum(run, stratum):
-    own = run.model.per_entity_dispersion().detach()
-    metrics = measure(stratum, _runnable(run, run.model, stratum),
+    own = run.predictor.per_entity_dispersion().detach()
+    metrics = measure(stratum, _runnable(run, run.predictor, stratum),
                       log_dispersion=own, deviance_floor=FLOOR)
     assert math.isfinite(metrics.affected_gate_f1)
     assert math.isfinite(metrics.mean_deviance)
@@ -327,11 +327,11 @@ def test_measure_reads_the_fixture_stratum(run, stratum):
 
 
 def test_measure_reads_the_deviance_under_the_dispersions_it_is_given(run, stratum):
-    main = run.model.per_entity_dispersion().detach()
-    wider = _wider(run.model)
+    main = run.predictor.per_entity_dispersion().detach()
+    wider = _wider(run.predictor)
     metrics = measure(stratum, _runnable(run, wider, stratum),
                       log_dispersion=main, deviance_floor=FLOOR)
-    alike = measure(stratum, _runnable(run, run.model, stratum),
+    alike = measure(stratum, _runnable(run, run.predictor, stratum),
                     log_dispersion=main, deviance_floor=FLOOR)
     assert metrics.mean_deviance == alike.mean_deviance
     assert metrics.own_dispersion_deviance != metrics.mean_deviance
@@ -340,7 +340,7 @@ def test_measure_reads_the_deviance_under_the_dispersions_it_is_given(run, strat
 def test_two_models_differing_only_in_dispersion_have_a_zero_deviance_margin(run, context):
     """Each read under its own dispersions, the wider one alone moved the
     margin."""
-    result = run_gate_one(context, _wider(run.model))
+    result = run_gate_one(context, _wider(run.predictor))
     assert result.values["deviance_reduction"] == 0.0
     assert result.values["affected_gate_f1_gain"] == 0.0
     assert (result.values["identity_own_dispersion_deviance"]

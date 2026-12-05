@@ -190,7 +190,7 @@ def run_reporting_half(context: EvaluationContext) -> list[CheckResult]:
     flags = main.scored_under()
     score = score_half(
         FrozenSelection(selection, readers),
-        ScoredCheckpoint(loaded.encoder, loaded.model, loaded.batcher(),
+        ScoredCheckpoint(loaded.encoder, loaded.predictor, loaded.batcher(),
                          context.manifest.effective_rule_outputs),
         ControlFlags(flags.mask, flags.stratum_weight, flags.deviance_floor),
         HalfScope(half),

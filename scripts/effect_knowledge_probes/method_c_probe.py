@@ -87,5 +87,5 @@ def method_c(settings: MethodC, probe_model, training_shards: Sequence[Path],
     return {
         "layers": layers, "steps": steps, "seconds": time.time() - started,
         "shallow": ablation.field_losses(shallow, probe_model, eval_records),
-        "full": ablation.field_losses(probe_model.model, probe_model, eval_records),
+        "full": ablation.field_losses(probe_model.predictor, probe_model, eval_records),
     }

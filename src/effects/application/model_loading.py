@@ -57,14 +57,14 @@ class Runnable:
     """One checkpoint, ready to run over one set of records."""
 
     encoder: AbilityEncoder
-    model: EffectPredictor
+    predictor: EffectPredictor
     batcher: SurfaceBatcher
     fields: tuple[FieldSpec, ...]
 
     def forward(self) -> RecordForward:
         """The one chunked forward (:mod:`effects.application.record_forward`)
         over this checkpoint's modules and its batcher's device half."""
-        return RecordForward(self.encoder, self.model, self.batcher.materializer)
+        return RecordForward(self.encoder, self.predictor, self.batcher.materializer)
 
     def keyword_resolver(self) -> KeywordResolver:
         """A resolver over the batcher's own sidecar cache, never a second
@@ -80,7 +80,7 @@ class LoadedModel:
 
     checkpoint: EffectCheckpoint
     encoder: AbilityEncoder
-    model: EffectPredictor
+    predictor: EffectPredictor
     tokenizer: AbilityTokenizer
     identity_table: IdentityTable | None
     surface: Surface
@@ -89,7 +89,7 @@ class LoadedModel:
 
     def runnable(self, records) -> Runnable:
         return Runnable(
-            self.encoder, self.model, self.batcher(), evaluation_fields(records),
+            self.encoder, self.predictor, self.batcher(), evaluation_fields(records),
         )
 
     def batcher(self) -> SurfaceBatcher:
@@ -118,12 +118,12 @@ def load_model(
     keys through ``sidecars``, which several loads may share
     (:meth:`SourceTrees.sidecar_cache`)."""
     device = default_device()
-    encoder, model = load_weights(checkpoint, device)
+    encoder, predictor = load_weights(checkpoint, device)
     tokenizer = tokenizer_for(checkpoint, files)
     return LoadedModel(
         checkpoint=checkpoint,
         encoder=encoder,
-        model=model,
+        predictor=predictor,
         tokenizer=tokenizer,
         identity_table=_checkpoint_identity_table(checkpoint, device),
         surface=tokenizer.surface,

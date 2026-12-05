@@ -103,7 +103,7 @@ def save_resume(run: RunContext, epoch: int, *, best: bool = False) -> None:
         "warmup": run.warmup,
         "settings": dict(run.training_settings),
         "encoder": run.encoder.state_dict(),
-        "predictor": run.model.state_dict(),
+        "predictor": run.predictor.state_dict(),
         "identity_table": (
             run.identity_table.state_dict()
             if run.identity_table is not None else None
@@ -153,7 +153,7 @@ def require_optimizer_groups(saved: dict, optimizer: torch.optim.Optimizer) -> N
 def _restore_modules(state: dict, run: RunContext) -> None:
     """Weights and optimizer, after the optimizer's groups are checked."""
     run.encoder.load_state_dict(state["encoder"])
-    run.model.load_state_dict(state["predictor"])
+    run.predictor.load_state_dict(state["predictor"])
     if run.identity_table is not None and state["identity_table"] is not None:
         run.identity_table.load_state_dict(state["identity_table"])
     require_optimizer_groups(state["optimizer"], run.optimizer)

@@ -173,7 +173,7 @@ class _Watched(RecordForward):
     modules are in when the heads are read."""
 
     def __init__(self, base: RecordForward) -> None:
-        super().__init__(base.encoder, base.model, base.materializer)
+        super().__init__(base.encoder, base.predictor, base.materializer)
         self.strips: list = []
         self.depth = 0
 
@@ -202,7 +202,7 @@ class _WatchedRunnable(Runnable):
 
 def _runnable(run, *, watched: bool = False) -> Runnable:
     kind = _WatchedRunnable if watched else Runnable
-    return kind(run.encoder, run.model, _batcher(run), tuple(run.fields[1]))
+    return kind(run.encoder, run.predictor, _batcher(run), tuple(run.fields[1]))
 
 
 def _depth(runnable: _WatchedRunnable) -> int:
@@ -215,7 +215,7 @@ def test_gate_two_scores_its_pairs_through_the_one_forward(run, observations, mo
     reads = []
     score = gate_two.observation_moves
     monkeypatch.setattr(gate_two, "observation_moves", lambda *a, **k: (
-        reads.append((_depth(runnable), run.model.training, torch.is_grad_enabled())),
+        reads.append((_depth(runnable), run.predictor.training, torch.is_grad_enabled())),
         score(*a, **k))[1])
 
     gate_two.score_keywords([o.record for o in observations], DAMAGE_STEP_KEYWORDS, runnable)
@@ -225,21 +225,21 @@ def test_gate_two_scores_its_pairs_through_the_one_forward(run, observations, mo
     assert stripped == [_strip(o) for o in observations]
     assert reads and all(depth > 0 and not training and not grad
                          for depth, training, grad in reads)
-    assert run.model.training
+    assert run.predictor.training
 
 
 def _reference(run, observation) -> tuple[torch.Tensor, torch.Tensor]:
     """The pair's per-entity head in float32, as gate 2 read it before it ran
     the one forward (``Runnable.per_entity_outputs``)."""
     run.encoder.eval()
-    run.model.eval()
+    run.predictor.eval()
     with torch.inference_mode():
         built = _batcher(run).build(
             [observation.record] * 2, run.encoder, [NO_STRIP, _strip(observation)])
-        hidden = run.model(built.inputs)
-        outputs = run.model.per_entity_at(hidden, entity_index(built.surfaces)).float()
+        hidden = run.predictor(built.inputs)
+        outputs = run.predictor.per_entity_at(hidden, entity_index(built.surfaces)).float()
     run.encoder.train()
-    run.model.train()
+    run.predictor.train()
     return outputs[0], outputs[1]
 
 

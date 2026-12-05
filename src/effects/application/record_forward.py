@@ -55,30 +55,30 @@ class ForwardOutputs:
     head runs under the same autocast as the trunk.
     """
 
-    model: object
+    predictor: object
     hidden: torch.Tensor
     encoded: EncodedBatch
 
     def per_entity(self) -> torch.Tensor:
         """``(records, slots, width)``: the per-entity head at every slot."""
-        return self.model.per_entity(self.hidden).float()
+        return self.predictor.per_entity(self.hidden).float()
 
     def per_entity_at(self, index: torch.Tensor) -> torch.Tensor:
         """``(records, columns, width)``: the per-entity head at the slots
         ``index`` names, one row of slot indices per record."""
-        return self.model.per_entity_at(self.hidden, index.to(self.hidden.device)).float()
+        return self.predictor.per_entity_at(self.hidden, index.to(self.hidden.device)).float()
 
     def verdict(self) -> torch.Tensor:
         """``(records, width)``: the verdict head at ``[ACT]``."""
-        return self.model.verdict(self.hidden).float()
+        return self.predictor.verdict(self.hidden).float()
 
     def global_outputs(self) -> torch.Tensor:
         """``(records, width)``: the global head at ``[GLOBAL]``."""
-        return self.model.global_outputs(self.hidden).float()
+        return self.predictor.global_outputs(self.hidden).float()
 
     def created_objects(self) -> torch.Tensor:
         """``(records, width)``: the created-objects head."""
-        return self.model.created_objects(self.hidden).float()
+        return self.predictor.created_objects(self.hidden).float()
 
 
 @dataclass(frozen=True)
@@ -103,9 +103,9 @@ class RecordForward:
     here should be handed.
     """
 
-    def __init__(self, encoder, model, materializer: Materializer | None) -> None:
+    def __init__(self, encoder, predictor, materializer: Materializer | None) -> None:
         self.encoder = encoder
-        self.model = model
+        self.predictor = predictor
         self.materializer = materializer
 
     @property
@@ -123,7 +123,7 @@ class RecordForward:
         """Both modules in evaluation mode, no gradient and the autocast for
         the block; a module that was training is put back in training mode
         however the block ends, since every training step assumes it."""
-        modules = (self.encoder, self.model)
+        modules = (self.encoder, self.predictor)
         training = [getattr(module, "training", True) for module in modules]
         for module in modules:
             module.eval()
@@ -139,7 +139,7 @@ class RecordForward:
         """One prepared chunk through the encoder and the trunk; call inside
         :meth:`running`."""
         inputs, _surfaces, encoded = self.materializer.materialize(prepared, self.encoder)
-        return ForwardOutputs(self.model, self.model(inputs), encoded)
+        return ForwardOutputs(self.predictor, self.predictor(inputs), encoded)
 
     def records(
         self, records: Iterable, batcher: SurfaceBatcher, *, size: int = BATCH_RECORDS,

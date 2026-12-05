@@ -113,7 +113,7 @@ def measure(
 
 
 def _dispersion(runnable: Runnable) -> torch.Tensor:
-    return runnable.model.per_entity_dispersion().detach()
+    return runnable.predictor.per_entity_dispersion().detach()
 
 
 def run_gate_one(context: EvaluationContext, identity) -> CheckResult:

@@ -39,7 +39,7 @@ def _context(tmp_path, selection_digest=None):
     from effects.infrastructure.effect_model_store import ScoringFlags
     from tests.unit.effects.configs import evaluation_config
 
-    loaded = SimpleNamespace(encoder="encoder", model="model", batcher=lambda: "batcher")
+    loaded = SimpleNamespace(encoder="encoder", predictor="predictor", batcher=lambda: "batcher")
     return SimpleNamespace(
         config=evaluation_config(reports_dir=tmp_path),
         manifest=SimpleNamespace(
@@ -89,8 +89,8 @@ class TestTheReportingHalf:
         flags = asked["flags"]
         assert (flags.mask, flags.stratum_weight, flags.deviance_floor) == ("soft", 0.25, 0.1)
         checkpoint = asked["checkpoint"]
-        assert (checkpoint.encoder, checkpoint.model, checkpoint.batcher) == (
-            "encoder", "model", "batcher")
+        assert (checkpoint.encoder, checkpoint.predictor, checkpoint.batcher) == (
+            "encoder", "predictor", "batcher")
         # The effective outputs, never the map's own list (FR-060a).
         assert checkpoint.rule_outputs == {"r.board": ("zone_outcome",)}
         assert set(asked["frozen"].strata) == set(selection.halves)

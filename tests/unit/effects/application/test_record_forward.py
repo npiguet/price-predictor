@@ -29,7 +29,7 @@ def run(corpus, records, tmp_path_factory):
 
 
 def _forward(run) -> RecordForward:
-    return RecordForward(run.encoder, run.model, run.scoring)
+    return RecordForward(run.encoder, run.predictor, run.scoring)
 
 
 def _batcher(run):
@@ -51,19 +51,19 @@ class TestEntityChunks:
         assert [r.record_id for chunk, _, _ in got for r in chunk] == [
             r.record_id for r in chosen]
         run.encoder.eval()
-        run.model.eval()
+        run.predictor.eval()
         batcher = _batcher(run)
         with torch.no_grad():
             for (chunk, gathered, targets), expected in zip(got, batched(chosen, 16)):
                 built = batcher.build(list(expected), run.encoder)
-                hidden = run.model(built.inputs)
-                want = run.model.per_entity_at(hidden, entity_index(built.surfaces))
+                hidden = run.predictor(built.inputs)
+                want = run.predictor.per_entity_at(hidden, entity_index(built.surfaces))
                 assert torch.equal(gathered, want.float())
                 assert gathered.device.type == "cpu"
                 assert torch.equal(targets.gate, per_entity_targets(
                     list(expected), built.surfaces, fields).gate)
         run.encoder.train()
-        run.model.train()
+        run.predictor.train()
 
     def test_the_record_heads_read_the_same_trunk(self, run, records):
         chosen = records[:8]
@@ -71,34 +71,34 @@ class TestEntityChunks:
         (chunk,) = forward.records(chosen, _batcher(run), size=8)
         with forward.running():
             verdict = chunk.outputs.verdict()
-            again = run.model.verdict(chunk.outputs.hidden).float()
+            again = run.predictor.verdict(chunk.outputs.hidden).float()
         assert verdict.shape == (8, again.shape[1]) and torch.equal(verdict, again)
         assert chunk.outputs.per_entity().shape[:2] == chunk.outputs.hidden.shape[:2]
 
 
 class TestRunning:
     def test_modules_train_again_after_the_block_and_no_gradient_inside(self):
-        encoder, model = one_parameter_module(), one_parameter_module()
-        forward = RecordForward(encoder, model, None)
+        encoder, predictor = one_parameter_module(), one_parameter_module()
+        forward = RecordForward(encoder, predictor, None)
         with forward.running():
-            assert not encoder.training and not model.training
+            assert not encoder.training and not predictor.training
             assert not torch.is_grad_enabled()
-        assert encoder.training and model.training
+        assert encoder.training and predictor.training
         assert torch.is_grad_enabled()
 
     def test_a_module_in_evaluation_mode_stays_there(self):
-        encoder, model = one_parameter_module(), one_parameter_module()
+        encoder, predictor = one_parameter_module(), one_parameter_module()
         encoder.eval()
-        model.eval()
-        with RecordForward(encoder, model, None).running():
+        predictor.eval()
+        with RecordForward(encoder, predictor, None).running():
             pass
-        assert not encoder.training and not model.training
+        assert not encoder.training and not predictor.training
 
     def test_a_failing_block_still_puts_training_back(self):
-        encoder, model = one_parameter_module(), one_parameter_module()
-        with pytest.raises(RuntimeError), RecordForward(encoder, model, None).running():
+        encoder, predictor = one_parameter_module(), one_parameter_module()
+        with pytest.raises(RuntimeError), RecordForward(encoder, predictor, None).running():
             raise RuntimeError("boom")
-        assert encoder.training and model.training
+        assert encoder.training and predictor.training
 
 
 class TestAutocast:
@@ -122,14 +122,14 @@ class TestAutocast:
 
 class TestSteps:
     def test_each_step_is_scored_by_the_loss_computers_device_half(self):
-        encoder, model = one_parameter_module(), one_parameter_module()
+        encoder, predictor = one_parameter_module(), one_parameter_module()
         seen = []
 
         def loss(prepared):
             seen.append((prepared, encoder.training, torch.is_grad_enabled()))
             return torch.tensor(float(prepared))
 
-        forward = RecordForward(encoder, model, None)
+        forward = RecordForward(encoder, predictor, None)
         scored = list(forward.steps([1, 2, 3], StubLosses(loss)))
         assert [step for step, _ in scored] == [1, 2, 3]
         assert [float(c.shipped) for _, c in scored] == [1.0, 2.0, 3.0]
@@ -161,18 +161,19 @@ def test_the_probes_predict_through_it(run, records, monkeypatch):
     from effect_knowledge_probes import common
 
     chosen = records[:10]
-    probe_model = SimpleNamespace(encoder=run.encoder, model=run.model, batcher=_batcher(run))
+    probe_model = SimpleNamespace(
+        encoder=run.encoder, predictor=run.predictor, batcher=_batcher(run))
     got = common.predict_all(
         probe_model, chosen, lambda outputs, verdict, surface, row: (
             outputs.shape[0], len(surface.slots), float(verdict[row, 0])), chunk=4)
 
     assert [size for size, _, _ in got] == [4] * 8 + [2] * 2
     run.encoder.eval()
-    run.model.eval()
+    run.predictor.eval()
     with torch.no_grad():
         built = _batcher(run).build(chosen, run.encoder)
-        verdict = run.model.verdict(run.model(built.inputs)).float()
+        verdict = run.predictor.verdict(run.predictor(built.inputs)).float()
     run.encoder.train()
-    run.model.train()
+    run.predictor.train()
     assert [slots for _, slots, _ in got] == [len(s.slots) for s in built.surfaces]
     assert [value for _, _, value in got] == pytest.approx(verdict[:, 0].tolist(), abs=1e-5)

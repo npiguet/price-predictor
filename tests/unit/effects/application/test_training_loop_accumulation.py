@@ -30,7 +30,7 @@ def test_every_epoch_steps_the_optimizer_on_its_own_accumulation_boundary(monkey
         lambda optimizer, tables=None: updates.append((epoch, tally.taken)) or {},
     )
     run = SimpleNamespace(
-        step=0, encoder=None, model=torch.nn.Module(), optimizer=None, training=None,
+        step=0, encoder=None, predictor=torch.nn.Module(), optimizer=None, training=None,
         # Averages nothing: these tests read the optimizer step alone.
         average=WeightAverage({}, rate=1.0, start=1),
     )
@@ -51,7 +51,7 @@ def test_a_shard_ending_between_boundaries_still_reports_its_last_norms(monkeypa
     weight = torch.nn.Parameter(torch.ones(()))
     loop.losses = StubLosses(lambda prepared: weight * 2.0)
     run = SimpleNamespace(
-        step=0, encoder=None, model=torch.nn.Module(), training=None,
+        step=0, encoder=None, predictor=torch.nn.Module(), training=None,
         # Averages nothing: these tests read the optimizer step alone.
         average=WeightAverage({}, rate=1.0, start=1),
         optimizer=torch.optim.SGD([{"params": [weight], "name": "predictor"}], lr=0.1),
@@ -74,7 +74,7 @@ def test_an_odd_epoch_whose_last_step_is_no_optimizer_step_still_starts_the_aver
     monkeypatch.setattr(loop_module, "_optimizer_step", lambda optimizer, tables=None: {})
     module = torch.nn.Module()
     module.weight = weight
-    run = MagicMock(step=0, model=module, encoder=None)
+    run = MagicMock(step=0, predictor=module, encoder=None)
     run.average = WeightAverage({"model": module}, rate=0.5, start=6)
     seen: list[bool] = []
     loop.validator = MagicMock()

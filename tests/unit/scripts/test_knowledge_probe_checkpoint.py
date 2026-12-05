@@ -147,7 +147,7 @@ class TestExtraction:
         extracted = ladder_features.extract_features(
             loaded, [record], {record.record_id: items_by_record[record.record_id]},
             ladder_features.ExtractionOptions(per_layer=True))
-        depth = len(loaded.model.trunk.layers)
+        depth = len(loaded.predictor.trunk.layers)
         assert depth == 2
         assert all(len(item.layers) == depth for item in extracted)
         assert extracted[0].layers[0].shape == extracted[0].features["2"].shape

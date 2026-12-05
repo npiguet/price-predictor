@@ -181,7 +181,7 @@ def fixture_verdicts(corpus, records, tmp_path_factory):
     run = fixture_run(corpus, records, tmp_path_factory.mktemp("gate-two-moves"))
     batcher = run.preparer.scoring_batcher()
     batcher.materializer = run.scoring
-    runnable = Runnable(run.encoder, run.model, batcher, tuple(run.fields[1]))
+    runnable = Runnable(run.encoder, run.predictor, batcher, tuple(run.fields[1]))
     scores = gate_two.score_keywords(
         map(record_from_dict, gen3_fixture_records()), DAMAGE_STEP_KEYWORDS, runnable)
     return {row.keyword: evaluate_keyword(row, scores[row.keyword])

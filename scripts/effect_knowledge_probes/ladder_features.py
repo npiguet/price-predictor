@@ -228,11 +228,11 @@ class ExtractionOptions:
 class _LayerCapture:
     """Forward hooks on the trunk's layers, when ``--per-layer`` asked for them."""
 
-    def __init__(self, model, enabled: bool) -> None:
+    def __init__(self, predictor, enabled: bool) -> None:
         self.captured: list = []
         self._hooks = []
         if enabled:
-            for layer in model.trunk.layers:
+            for layer in predictor.trunk.layers:
                 self._hooks.append(layer.register_forward_hook(
                     lambda _m, _i, output: self.captured.append(output.detach())))
 
@@ -262,18 +262,18 @@ class _Extractor:
         self.probe_model = probe_model
         self.items_by_record = items_by_record
         self.options = options
-        self.capture = _LayerCapture(probe_model.model, options.per_layer)
+        self.capture = _LayerCapture(probe_model.predictor, options.per_layer)
 
     def forward(self, chunk) -> _ChunkPass:
         import torch
 
-        model, encoder = self.probe_model.model, self.probe_model.encoder
+        predictor, encoder = self.probe_model.predictor, self.probe_model.encoder
         batcher = self.probe_model.batcher
         self.capture.captured.clear()
         batch, surfaces, encoded = batcher.build(chunk, encoder)
-        hidden = model(batch)
-        outputs = model.per_entity(hidden)
-        verdict = model.verdict(hidden)
+        hidden = predictor(batch)
+        outputs = predictor.per_entity(hidden)
+        verdict = predictor.verdict(hidden)
         host = BatchOutputs(
             slot_features=torch.cat(
                 [batch.slot_features[k] for k in sorted(batch.slot_features)],

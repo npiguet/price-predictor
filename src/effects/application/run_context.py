@@ -110,7 +110,7 @@ class RunContext:
     encoder_config: AbilityEncoderConfig
     predictor_config: EffectPredictorConfig
     encoder: AbilityEncoder
-    model: EffectPredictor
+    predictor: EffectPredictor
     optimizer: torch.optim.Optimizer
     warmup: int
     #: The host half of the steps this process prepares, and of validation.
@@ -270,7 +270,7 @@ def build_run(spec: RunSpec, preparer: StepPreparer, *, device: torch.device) ->
     return RunContext(
         spec=spec, device=device,
         encoder_config=encoder_config, predictor_config=predictor_config,
-        encoder=encoder, model=predictor,
+        encoder=encoder, predictor=predictor,
         optimizer=torch.optim.AdamW(
             parameter_groups(encoder, predictor, identity_table),
             lr=LEARNING_RATE,

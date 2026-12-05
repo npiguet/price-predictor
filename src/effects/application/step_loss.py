@@ -127,7 +127,7 @@ class TrainedModules(Protocol):
     """What a step's losses read off the run: the two modules it trains."""
 
     encoder: AbilityEncoder
-    model: EffectPredictor
+    predictor: EffectPredictor
 
 
 class StepLossComputer:
@@ -174,22 +174,22 @@ class StepLossComputer:
             batch, _surfaces, encoded = materializer.materialize(
                 prepared.batch, modules.encoder, step=request.step,
             )
-            hidden = modules.model(batch)
+            hidden = modules.predictor(batch)
             targets = prepared.targets
-            gathered = modules.model.per_entity_at(
+            gathered = modules.predictor.per_entity_at(
                 hidden, targets.index.to(self.device, non_blocking=True),
             )
             loss, parts = per_entity_loss(
                 gathered, targets.fields_on(self.device, non_blocking=True),
                 EntityLossScoring(
                     fields=prepared.fields,
-                    log_dispersion=modules.model.per_entity_dispersion(),
+                    log_dispersion=modules.predictor.per_entity_dispersion(),
                     scale=None if self.scales is None else self.scales.per_entity,
                     report_parts=request.report_parts,
                 ),
             )
-            terms = self.head_terms(prepared.heads, encoded, modules.model, hidden)
-            extra = (self.record_head_parts(prepared.heads, modules.model, hidden,
+            terms = self.head_terms(prepared.heads, encoded, modules.predictor, hidden)
+            extra = (self.record_head_parts(prepared.heads, modules.predictor, hidden,
                                             records=int(targets.gate.shape[0]))
                      if request.head_parts else LossParts())
         total, shipped = combine_terms(loss, terms, self.weights)
@@ -199,7 +199,7 @@ class StepLossComputer:
             head_parts=extra,
         )
 
-    def record_head_parts(self, targets: HeadTargets, model, hidden, *,
+    def record_head_parts(self, targets: HeadTargets, predictor, hidden, *,
                           records: int) -> LossParts:
         """Each shipped record head's terms in nats per record over the
         batch's ``records``, unscaled and weighed as the step's targets weigh
@@ -211,7 +211,7 @@ class StepLossComputer:
             given = targets.get(spec.head)
             if spec.terms is None or given is None:
                 continue
-            sums = spec.terms(model, hidden, given.to(self.device))
+            sums = spec.terms(predictor, hidden, given.to(self.device))
             names += [deviance_item(spec.head.value, term) for term in HEAD_TERMS[spec.head.value]]
             values.append(sums.detach().double())
         if not names:
@@ -219,7 +219,7 @@ class StepLossComputer:
         return LossParts(tuple(names), torch.cat(values) / max(records, 1))
 
     def head_terms(
-        self, targets: HeadTargets, encoded: EncodedBatch, model, hidden,
+        self, targets: HeadTargets, encoded: EncodedBatch, predictor, hidden,
     ) -> dict[str, torch.Tensor]:
         """Every head's loss term but the MLM pass's, as device tensors; a head
         the host half prepared no targets for is not computed."""
@@ -233,7 +233,7 @@ class StepLossComputer:
             if given is None or source is None:
                 continue
             terms[spec.head] = spec.loss(
-                model, source, given.to(self.device),
+                predictor, source, given.to(self.device),
                 **self._scale_of(spec),
             )
         return terms
@@ -245,7 +245,7 @@ class StepLossComputer:
             return {}
         return {"scale": self.scales.heads.get(spec.head)}
 
-    def mlm_backward(self, loss: StepLoss, encoder, model) -> None:
+    def mlm_backward(self, loss: StepLoss, encoder, predictor) -> None:
         """The MLM term's forward and backward, after the main loss's backward
         has freed its activations: with both graphs alive at once, long texts
         overflowed 8 GB. The accumulated gradient is the same sum either way.
@@ -257,7 +257,7 @@ class StepLossComputer:
         with self._autocast():
             token_hidden, token_targets = MlmMasker.forward(encoder, masked, self.device)
             term = mlm_loss(
-                model.mlm_head(token_hidden).float(), token_targets, rows=masked.rows,
+                predictor.mlm_head(token_hidden).float(), token_targets, rows=masked.rows,
             )
         weight = AUX_HEAD[Head.MLM].weight(self.config)
         (weight * term / self.config.grad_accum).backward()

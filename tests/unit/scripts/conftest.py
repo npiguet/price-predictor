@@ -82,13 +82,13 @@ def probe_model(records, sidecars):
     torch.manual_seed(0)
     encoder = AbilityEncoder(AbilityEncoderConfig(
         vocab_size=len(vocab), e_dim=E_DIM, d_model=16, n_layers=1)).eval()
-    model = EffectPredictor(EffectPredictorConfig(
+    predictor = EffectPredictor(EffectPredictorConfig(
         global_features=widths[SlotKind.GLOBAL], act_features=widths[SlotKind.ACT],
         player_features=widths[SlotKind.PLAYER], card_features=widths[SlotKind.CARD],
         ability_features=widths[SlotKind.ABILITY], e_dim=E_DIM, vocab_size=len(vocab),
         encoder_d_model=16, d_model=16, n_layers=1, n_heads=2, ff_dim=32,
     )).eval()
     return common.ProbeModel(
-        checkpoint=None, encoder=encoder, model=model, batcher=batcher,
+        checkpoint=None, encoder=encoder, predictor=predictor, batcher=batcher,
         fields=evaluation_fields(records), device=torch.device("cpu"),
         surface=Surface.SCRIPT, e_dim=E_DIM)
