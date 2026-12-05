@@ -285,7 +285,7 @@ class TestEncodeCardsScorerCheckpointHappyPath:
             config=scorer_cfg, path=ckpt,
             encoder_state_dict=encoder.state_dict(),
             encoder_config=asdict(encoder_cfg),
-            train_config={},
+            training_config={},
         )
         vocab_path = tmp_path / "vocab.txt"
         save_vocabulary({"[PAD]": 0, "[UNK]": 1, "type": 2, "creature": 3}, vocab_path)
@@ -345,7 +345,7 @@ class TestEncodeCardsScorerCheckpointHappyPath:
             epoch=0, best_scorer_accuracy=0.5, config=scorer_cfg, path=ckpt,
             encoder_state_dict=encoder.state_dict(),
             encoder_config=asdict(encoder_cfg),
-            train_config={},
+            training_config={},
         )
         vocab_path = tmp_path / "vocab.txt"
         save_vocabulary({"[PAD]": 0, "[UNK]": 1, "type": 2, "creature": 3}, vocab_path)

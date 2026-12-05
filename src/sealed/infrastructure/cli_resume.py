@@ -2,7 +2,7 @@
 
 ``train-scorer`` and ``train-picker`` both register their resumable flags with
 ``default=None`` (a sentinel) so a value can be resolved with the precedence
-**explicit CLI value > resumed checkpoint's ``train_config`` value > dataclass
+**explicit CLI value > resumed checkpoint's ``training_config`` value > dataclass
 default** (FR-010, contracts/checkpoint-format.md §Resume Precedence). This
 module holds that resolution so the two commands cannot drift.
 """
@@ -35,25 +35,23 @@ def dataclass_default(
     )
 
 
-#: The ``train_config`` entries every resumed trainer reads, so that a resumed
+#: The ``training_config`` entries every resumed trainer reads, so that a resumed
 #: run never falls back to the default validation set or to the card
 #: embeddings beside the cards.
 RESUMED_ENTRIES: tuple[str, ...] = ("validation_fraction", "card_embeddings_path")
 
 
-def require_resumed_train_config(
-    train_config: Mapping[str, Any] | None, path: Path, keys: Iterable[str],
+def require_resumed_training_config(
+    training_config: Mapping[str, Any], path: Path, keys: Iterable[str],
 ) -> None:
-    """Raise :class:`MissingCheckpointEntry` naming ``train_config`` when the
-    resumed checkpoint stores none, or naming the first of ``keys`` its
-    ``train_config`` lacks, so the resumed run never falls back to a default."""
+    """Raise :class:`MissingCheckpointEntry` naming the first of ``keys`` the
+    resumed checkpoint's ``training_config`` lacks, so the resumed run never
+    falls back to a default."""
     from price_predictor.infrastructure.torch_checkpoint import required_entry
 
     remedy = "Train again instead of resuming it."
-    if train_config is None:
-        required_entry({}, "train_config", path, remedy)
     for key in keys:
-        required_entry(dict(train_config), key, path, remedy)
+        required_entry(dict(training_config), key, path, remedy)
 
 
 def resolve_resumable_args(

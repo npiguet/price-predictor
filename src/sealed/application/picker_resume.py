@@ -2,7 +2,7 @@
 starting checkpoint (another picker's checkpoint), its optimizer and its reference picker.
 
 The reference picker is the ``--picker-checkpoint`` a run started from. A
-resumed run inherits that path from its checkpoint's ``train_config`` like
+resumed run inherits that path from its checkpoint's ``training_config`` like
 every other path, so it keeps penalising drift from the same reference.
 """
 

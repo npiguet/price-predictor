@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 import torch
 
 from price_predictor.domain.tokenizer import MtgTokenizer
-from sealed.application.scorer_checkpoints import _build_train_config
+from sealed.application.scorer_checkpoints import _build_training_config
 from sealed.application.scorer_dataset import (
     _load_dataset,
     _make_loaders,
@@ -137,7 +137,7 @@ def _prepare(
     )
 
     config.checkpoint_dir.mkdir(parents=True, exist_ok=True)
-    train_config = _build_train_config(config)
+    training_config = _build_training_config(config)
     _log(
         f"Setup complete in {time.monotonic() - t0:.1f}s "
         f"(batch_size={config.batch_size}, "
@@ -155,7 +155,7 @@ def _prepare(
         start_epoch=resume.start_epoch,
         best_scorer_accuracy=resume.best_scorer_accuracy,
         device=device,
-        train_config=train_config,
+        training_config=training_config,
         encoder=phase_b.encoder,
         tokenizer=phase_b.tokenizer,
         card_token_cache={} if phase_b.encoder is not None else None,

@@ -115,7 +115,7 @@ def base_checkpoint(tmp_path: Path) -> Path:
     path = tmp_path / "gen1.pt"
     DraftAgentStore().save_checkpoint(
         model, optimizer, 0, 0.0, config, path,
-        critic_mean=2.5, critic_std=1.5,
+        critic_mean=2.5, critic_std=1.5, training_config={},
     )
     return path
 

@@ -27,7 +27,7 @@ class TestCheckpointRoundTrip:
         store.save_checkpoint(
             model, optimizer,
             epoch=5, best_validation_reward=4.2, config=config, path=path,
-            train_config={"lr": 3e-4, "epochs": 5},
+            training_config={"lr": 3e-4, "epochs": 5},
         )
 
         loaded = store.load_checkpoint(path)
@@ -36,7 +36,7 @@ class TestCheckpointRoundTrip:
         assert loaded.config == config
         assert loaded.model_state_dict
         assert loaded.optimizer_state_dict
-        assert loaded.train_config == {"lr": 3e-4, "epochs": 5}
+        assert loaded.training_config == {"lr": 3e-4, "epochs": 5}
 
     def test_config_reconstructed_as_dataclass(self, tmp_path):
         model = _make_model()
@@ -45,7 +45,7 @@ class TestCheckpointRoundTrip:
         path = tmp_path / "cfg.pt"
         store.save_checkpoint(
             model, optimizer,
-            epoch=1, best_validation_reward=0.0, config=model.config, path=path,
+            epoch=1, best_validation_reward=0.0, config=model.config, path=path, training_config={},
         )
         loaded = store.load_checkpoint(path)
         assert isinstance(loaded.config, DeckPickerConfig)
@@ -59,7 +59,7 @@ class TestCheckpointRoundTrip:
         path = tmp_path / "w.pt"
         store.save_checkpoint(
             model, optimizer,
-            epoch=1, best_validation_reward=1.0, config=model.config, path=path,
+            epoch=1, best_validation_reward=1.0, config=model.config, path=path, training_config={},
         )
         loaded = store.load_checkpoint(path)
         model2 = _make_model()
@@ -83,6 +83,19 @@ class TestCheckpointRoundTrip:
         with pytest.raises(MissingCheckpointEntry, match="'best_validation_reward'"):
             PickerStore().load_checkpoint(path)
 
+    def test_checkpoint_without_training_config_refused(self, tmp_path):
+        model = _make_model()
+        path = tmp_path / "no_training_config.pt"
+        PickerStore().save_checkpoint(
+            model, torch.optim.AdamW(model.parameters()), epoch=1,
+            best_validation_reward=0.0, config=model.config, path=path, training_config={},
+        )
+        payload = torch.load(path, weights_only=False)
+        del payload["training_config"]
+        torch.save(payload, path)
+        with pytest.raises(MissingCheckpointEntry, match="'training_config'"):
+            PickerStore().load_checkpoint(path)
+
 
 class TestFileNaming:
     def test_latest_and_best_share_schema(self, tmp_path):
@@ -95,12 +108,12 @@ class TestFileNaming:
         store.save_checkpoint(
             model, optimizer,
             epoch=1, best_validation_reward=2.0, config=model.config, path=latest,
-            train_config={"lr": 3e-4},
+            training_config={"lr": 3e-4},
         )
         store.save_checkpoint(
             model, optimizer,
             epoch=2, best_validation_reward=3.5, config=model.config, path=best,
-            train_config={"lr": 3e-4},
+            training_config={"lr": 3e-4},
         )
         assert latest.exists()
         assert best.exists()
@@ -118,7 +131,7 @@ def test_load_model_is_the_saved_picker_in_eval_mode_on_the_device(tmp_path):
     path = tmp_path / "picker.pt"
     store.save_checkpoint(
         model, torch.optim.Adam(model.parameters()), epoch=0, best_validation_reward=0.5,
-        config=model.config, path=path,
+        config=model.config, path=path, training_config={},
     )
 
     loaded = store.load_model(path, "cpu")

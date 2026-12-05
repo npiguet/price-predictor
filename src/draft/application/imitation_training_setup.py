@@ -138,9 +138,9 @@ def checkpoint_targets(
     out_dir = config.checkpoint_dir
     out_dir.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    train_config = {
+    training_config = {
         k: (str(v) if isinstance(v, Path) else v) for k, v in asdict(config).items()
     }
     return CheckpointTargets(
-        store, out_dir / "latest.pt", out_dir / f"{timestamp}.pt", train_config,
+        store, out_dir / "latest.pt", out_dir / f"{timestamp}.pt", training_config,
     )

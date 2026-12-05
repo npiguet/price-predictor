@@ -58,7 +58,7 @@ def test_rl_training_writes_gen2_checkpoint(tmp_path, monkeypatch) -> None:
     ref_path = tmp_path / "gen1.pt"
     DraftAgentStore().save_checkpoint(
         model, optimizer, epoch=0, best_validation_loss=0.0, config=cfg, path=ref_path,
-        critic_mean=1.5, critic_std=1.0,
+        critic_mean=1.5, critic_std=1.0, training_config={},
     )
 
     corpus = tmp_path / "drafts-gen1.jsonl"

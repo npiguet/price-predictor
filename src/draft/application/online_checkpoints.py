@@ -105,7 +105,7 @@ def _write_checkpoint(source: CheckpointSource, stamp: CheckpointStamp, path: Pa
         path,
         critic_mean=base.critic_mean,
         critic_std=base.critic_std,
-        train_config=_stringify(asdict(config)),
+        training_config=_stringify(asdict(config)),
         lr_decay_count=stamp.lr_decay_count,
         rl_metadata=build_rl_metadata(config, source.generation, stamp.lr_decay_count),
     )

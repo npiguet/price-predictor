@@ -63,7 +63,7 @@ class TestTheOfflineTrainersCheckpointDirectory:
         from draft.infrastructure.draft_agent_store import DraftAgentStore
 
         class _Loaded:
-            train_config = {"checkpoint_dir": _RUN}
+            training_config = {"checkpoint_dir": _RUN}
 
         monkeypatch.setattr(DraftAgentStore, "load_checkpoint", lambda _self, _path: _Loaded())
         args = _args("train-draft-agent", "--resume", str(tmp_path / "elsewhere.pt"))
@@ -73,7 +73,7 @@ class TestTheOfflineTrainersCheckpointDirectory:
         from draft.infrastructure.draft_agent_store import DraftAgentStore
 
         class _Loaded:
-            train_config = {"drafts_path": "d.jsonl", "cards_path": "cards", "lr": 1e-4}
+            training_config = {"drafts_path": "d.jsonl", "cards_path": "cards", "lr": 1e-4}
 
         monkeypatch.setattr(DraftAgentStore, "load_checkpoint", lambda _self, _path: _Loaded())
         args = _args("train-draft-agent", "--resume", str(tmp_path / "r.pt"),
@@ -86,7 +86,7 @@ class TestTheOfflineTrainersCheckpointDirectory:
         from draft.infrastructure.draft_agent_store import DraftAgentStore
 
         class _Loaded:
-            train_config = {"lr": 1e-4}
+            training_config = {"lr": 1e-4}
 
         monkeypatch.setattr(DraftAgentStore, "load_checkpoint", lambda _self, _path: _Loaded())
         args = _args("train-draft-agent-rl", "--resume", str(tmp_path / "old.pt"))

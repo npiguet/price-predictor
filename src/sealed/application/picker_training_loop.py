@@ -184,10 +184,10 @@ class PickerTrainingLoop:
         picker = models.picker
         targets.store.save_checkpoint(
             picker, models.optimizer, epoch, self.best.reward, picker.config,
-            targets.latest_path, train_config=targets.train_config,
+            targets.latest_path, training_config=targets.training_config,
         )
         if new_best:
             targets.store.save_checkpoint(
                 picker, models.optimizer, epoch, self.best.reward, picker.config,
-                targets.best_path, train_config=targets.train_config,
+                targets.best_path, training_config=targets.training_config,
             )

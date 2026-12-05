@@ -104,7 +104,7 @@ class TrainPickerConfig:
         )
 
 
-def _build_train_config(config: TrainPickerConfig) -> dict[str, Any]:
+def _build_training_config(config: TrainPickerConfig) -> dict[str, Any]:
     """Flatten ``TrainPickerConfig`` to a JSON-friendly dict (Path -> str)."""
     raw = asdict(config)
     return {k: (str(v) if isinstance(v, Path) else v) for k, v in raw.items()}
@@ -165,7 +165,7 @@ def _checkpoint_targets(config: TrainPickerConfig, store: PickerStore) -> Checkp
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     latest_path = config.checkpoint_dir / "latest.pt"
     best_path = config.checkpoint_dir / f"best_{timestamp}.pt"
-    return CheckpointTargets(store, latest_path, best_path, _build_train_config(config))
+    return CheckpointTargets(store, latest_path, best_path, _build_training_config(config))
 
 
 class TrainPickerUseCase:

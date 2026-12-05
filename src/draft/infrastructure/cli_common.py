@@ -39,36 +39,36 @@ def _picker_checkpoint_missing(args: argparse.Namespace) -> bool:
 @dataclass(frozen=True)
 class _ResumedRun:
     """The training settings an offline trainer inherits: the resumed checkpoint's
-    ``train_config``, or None on a run that does not ``--resume``."""
+    ``training_config``, or None on a run that does not ``--resume``."""
 
-    train_config: dict | None
+    training_config: dict | None
 
 
 def _load_resumed_run(args: argparse.Namespace) -> _ResumedRun | None:
     """The run ``--resume`` names, or None after printing the error when its
     checkpoint is missing."""
     if args.resume is None:
-        return _ResumedRun(train_config=None)
+        return _ResumedRun(training_config=None)
     from draft.infrastructure.draft_agent_store import DraftAgentStore
     from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
-    from sealed.infrastructure.cli_resume import RESUMED_ENTRIES, require_resumed_train_config
+    from sealed.infrastructure.cli_resume import RESUMED_ENTRIES, require_resumed_training_config
 
     try:
         resumed = DraftAgentStore().load_checkpoint(Path(args.resume))
-        require_resumed_train_config(resumed.train_config, Path(args.resume), RESUMED_ENTRIES)
+        require_resumed_training_config(resumed.training_config, Path(args.resume), RESUMED_ENTRIES)
     except (FileNotFoundError, MissingCheckpointEntry) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return None
-    return _ResumedRun(train_config=resumed.train_config)
+    return _ResumedRun(training_config=resumed.training_config)
 
 
 _TRAINER_REQUIRED_PATHS: tuple[str, ...] = ("drafts_path", "cards_path", "checkpoint_dir")
 
 
-def _require_trainer_paths(args: argparse.Namespace, resumed_train_config: dict | None) -> None:
+def _require_trainer_paths(args: argparse.Namespace, resumed_training_config: dict | None) -> None:
     """Exit 2 naming each of --drafts-path, --cards-path and --checkpoint-dir that was
     not given and cannot be inherited from a resumed run."""
-    recorded = resumed_train_config or {}
+    recorded = resumed_training_config or {}
     missing = [
         "--" + name.replace("_", "-") for name in _TRAINER_REQUIRED_PATHS
         if getattr(args, name) is None and not recorded.get(name)

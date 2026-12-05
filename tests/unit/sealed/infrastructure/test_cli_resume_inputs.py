@@ -11,8 +11,8 @@ from sealed.infrastructure.scorer_store import ScorerStore
 
 
 class _Loaded:
-    def __init__(self, train_config):
-        self.train_config = train_config
+    def __init__(self, training_config):
+        self.training_config = training_config
 
 
 def _parse(*argv: str):

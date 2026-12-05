@@ -21,9 +21,9 @@ _TRAIN_AGENT_ARCHITECTURE_FLAGS: tuple[str, ...] = (
 
 
 # Non-architecture training flags resolved with resume precedence (explicit CLI
-# > resumed train_config > dataclass default). imitation_agents is resolved
+# > resumed training_config > dataclass default). imitation_agents is resolved
 # separately (CLI string -> tuple); architecture flags are inherited from the
-# checkpoint's stored config, not train_config.
+# checkpoint's stored config, not training_config.
 _RESUMABLE_TRAIN_FLAGS: tuple[str, ...] = (
     "drafts_path", "cards_path", "card_embeddings_path", "checkpoint_dir",
     "imitation_weight", "critic_weight",
@@ -39,7 +39,7 @@ _TRAIN_PATH_FIELDS = frozenset({
 
 
 def _resolve_train_agent_config(
-    args: argparse.Namespace, resumed_train_config: dict | None,
+    args: argparse.Namespace, resumed_training_config: dict | None,
 ):
     """Build TrainDraftAgentConfig with resume precedence (CLI > resumed > default)."""
     from draft.application.train_draft_agent import TrainDraftAgentConfig
@@ -50,7 +50,7 @@ def _resolve_train_agent_config(
         flag_names=_RESUMABLE_TRAIN_FLAGS,
         config_cls=TrainDraftAgentConfig,
         path_fields=_TRAIN_PATH_FIELDS,
-        resumed_config=resumed_train_config,
+        resumed_config=resumed_training_config,
     )
 
     # imitation_agents: CLI is a comma string; config wants a tuple.
@@ -58,8 +58,8 @@ def _resolve_train_agent_config(
         agents = tuple(
             a.strip() for a in args.imitation_agents.split(",") if a.strip()
         )
-    elif resumed_train_config and resumed_train_config.get("imitation_agents"):
-        agents = tuple(resumed_train_config["imitation_agents"])
+    elif resumed_training_config and resumed_training_config.get("imitation_agents"):
+        agents = tuple(resumed_training_config["imitation_agents"])
     else:
         agents = ("forge-full",)
 
@@ -85,7 +85,7 @@ def _build_train_draft_agent_parser(subparsers) -> None:
     )
     parser.set_defaults(func=run_train_draft_agent)
     # Resumable flags register with default=None so a value resolves as:
-    # explicit CLI > resumed checkpoint's train_config > dataclass default.
+    # explicit CLI > resumed checkpoint's training_config > dataclass default.
     _add_train_path_flags(parser)
     _add_train_architecture_flags(parser)
     _add_train_loss_flags(parser)
@@ -262,8 +262,8 @@ def run_train_draft_agent(args: argparse.Namespace) -> int:
     if resumed is None:
         return 2
 
-    _require_trainer_paths(args, resumed.train_config)
-    config = _resolve_train_agent_config(args, resumed.train_config)
+    _require_trainer_paths(args, resumed.training_config)
+    config = _resolve_train_agent_config(args, resumed.training_config)
     return _execute_train_draft_agent(config)
 
 

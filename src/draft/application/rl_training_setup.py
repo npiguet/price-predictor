@@ -165,14 +165,14 @@ def checkpoint_targets(
     out_dir = config.checkpoint_dir
     out_dir.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    train_config = {k: _recorded(v) for k, v in asdict(config).items()}
+    training_config = {k: _recorded(v) for k, v in asdict(config).items()}
     return RLCheckpointTargets(
-        store, out_dir / "latest.pt", out_dir / f"{timestamp}.pt", train_config, generation,
+        store, out_dir / "latest.pt", out_dir / f"{timestamp}.pt", training_config, generation,
     )
 
 
 def _recorded(value: Any) -> Any:
-    """A config value as the checkpoint's ``train_config`` records it."""
+    """A config value as the checkpoint's ``training_config`` records it."""
     if isinstance(value, Path):
         return str(value)
     return list(value) if isinstance(value, tuple) else value

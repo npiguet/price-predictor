@@ -119,7 +119,7 @@ def _save_phase_a_checkpoint(fixture: _Fixture, phase_a_dir: Path) -> Path:
     ScorerStore().save_checkpoint(
         scorer, optimizer, epoch=0, best_scorer_accuracy=0.5,
         config=scorer_cfg, path=phase_a_best,
-        train_config={
+        training_config={
             "lr": 1e-5, "card_encoder_lr": 0.0, "patience": 5,
             "epochs": 1, "batch_size": 4, "n_layers": 1, "n_heads": 2,
             "n_seeds": 2, "d_ff": 64, "mlp_hidden": 32, "dropout": 0.0,
@@ -181,7 +181,7 @@ def test_phase_b_smoke(tmp_path):
     loaded = ScorerStore().load_checkpoint(phase_b_best)
     assert loaded.encoder_state_dict is not None
     assert loaded.encoder_config is not None
-    assert loaded.train_config is not None
+    assert loaded.training_config is not None
 
     # Drift recorded each Phase B epoch.
     assert len(result.metrics.embedding_drifts) == 2

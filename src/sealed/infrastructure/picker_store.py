@@ -1,7 +1,7 @@
 """Save and load deck picker checkpoints (.pt files).
 
 Thin mirror of ``ScorerStore``: the same ``(model_state_dict,
-optimizer_state_dict, epoch, <best metric>, config, train_config)`` payload,
+optimizer_state_dict, epoch, <best metric>, config, training_config)`` payload,
 whose best metric is ``best_validation_reward``, the best validation reward the
 run has reached. Picker checkpoints carry picker weights only — no scorer or
 encoder weights (FR-038).
@@ -23,6 +23,8 @@ from price_predictor.infrastructure.torch_checkpoint import (
 )
 from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
 
+_RETRAIN = "Train the deck picker again with `train-picker`."
+
 
 @dataclass(frozen=True)
 class LoadedPickerCheckpoint:
@@ -33,7 +35,7 @@ class LoadedPickerCheckpoint:
     epoch: int
     best_validation_reward: float
     config: DeckPickerConfig
-    train_config: dict[str, Any] | None = None
+    training_config: dict[str, Any]
 
 
 class PickerStore:
@@ -48,16 +50,15 @@ class PickerStore:
         config: DeckPickerConfig,
         path: Path,
         *,
-        train_config: dict[str, Any] | None = None,
+        training_config: dict[str, Any],
     ) -> None:
         payload: dict[str, Any] = {
             "model_state_dict": model.state_dict(),
             "optimizer_state_dict": optimizer.state_dict(),
             "epoch": epoch,
             "best_validation_reward": best_validation_reward,
+            "training_config": training_config,
         }
-        if train_config is not None:
-            payload["train_config"] = train_config
         save_checkpoint(path, payload, config)
 
     def load_checkpoint(self, path: Path) -> LoadedPickerCheckpoint:
@@ -69,11 +70,10 @@ class PickerStore:
             optimizer_state_dict=payload.get("optimizer_state_dict", {}),
             epoch=payload["epoch"],
             best_validation_reward=required_entry(
-                payload, "best_validation_reward", path,
-                "Train the deck picker again with `train-picker`.",
+                payload, "best_validation_reward", path, _RETRAIN,
             ),
             config=config,
-            train_config=payload.get("train_config"),
+            training_config=required_entry(payload, "training_config", path, _RETRAIN),
         )
 
     def load_model(self, path: Path, device: torch.device | str) -> DeckPicker:

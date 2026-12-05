@@ -36,12 +36,12 @@ class TrainingModels:
 @dataclass(frozen=True)
 class CheckpointTargets:
     """Where every validation saves: the rolling ``latest`` and the run's
-    best, through ``store``, each carrying the flattened ``train_config``."""
+    best, through ``store``, each carrying the flattened ``training_config``."""
 
     store: PickerStore
     latest_path: Path
     best_path: Path
-    train_config: dict[str, Any]
+    training_config: dict[str, Any]
 
 
 @dataclass(frozen=True)

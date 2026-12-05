@@ -10,7 +10,7 @@ from pathlib import Path
 from sealed.infrastructure.cli_common import _add_card_embeddings_path, _missing_paths_error
 from sealed.infrastructure.cli_resume import (
     RESUMED_ENTRIES,
-    require_resumed_train_config,
+    require_resumed_training_config,
     resolve_resumable_args,
 )
 
@@ -22,7 +22,7 @@ def _build_train_picker_parser(subparsers) -> None:
     )
     parser.set_defaults(func=run_train_picker)
     # Resumable flags register with default=None so resume-precedence resolution
-    # (explicit CLI > resumed train_config > dataclass default) works.
+    # (explicit CLI > resumed training_config > dataclass default) works.
     _add_picker_path_flags(parser)
     _add_picker_start_flags(parser)
     _add_picker_architecture_flags(parser)
@@ -354,7 +354,7 @@ def _first_refusal(checks, value) -> int | None:
 class _ResumedPicker:
     """``--resume``'s recorded train config (None without it)."""
 
-    train_config: dict | None = None
+    training_config: dict | None = None
 
 
 def _load_resumed_picker(args: argparse.Namespace) -> _ResumedPicker | int:
@@ -367,11 +367,11 @@ def _load_resumed_picker(args: argparse.Namespace) -> _ResumedPicker | int:
         return _ResumedPicker()
     try:
         resumed = PickerStore().load_checkpoint(Path(args.resume))
-        require_resumed_train_config(resumed.train_config, Path(args.resume), RESUMED_ENTRIES)
+        require_resumed_training_config(resumed.training_config, Path(args.resume), RESUMED_ENTRIES)
     except (FileNotFoundError, MissingCheckpointEntry) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
-    return _ResumedPicker(resumed.train_config)
+    return _ResumedPicker(resumed.training_config)
 
 
 def _resolve_picker_args(args: argparse.Namespace, resumed: _ResumedPicker) -> dict:
@@ -382,7 +382,7 @@ def _resolve_picker_args(args: argparse.Namespace, resumed: _ResumedPicker) -> d
         flag_names=_RESUMABLE_PICKER_FLAG_NAMES,
         config_cls=TrainPickerConfig,
         path_fields=_PICKER_PATH_FIELDS,
-        resumed_config=resumed.train_config,
+        resumed_config=resumed.training_config,
     )
 
 
@@ -422,7 +422,7 @@ def run_train_picker(args: argparse.Namespace) -> int:
     if isinstance(resumed, int):
         return resumed
 
-    missing_err = _missing_paths_error(args, resumed.train_config, _PICKER_REQUIRED_PATHS)
+    missing_err = _missing_paths_error(args, resumed.training_config, _PICKER_REQUIRED_PATHS)
     if missing_err is not None:
         return missing_err
 

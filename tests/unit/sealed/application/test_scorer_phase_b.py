@@ -47,15 +47,15 @@ class TestPhaseBTraining:
         for d in result.metrics.embedding_drifts:
             assert d >= 0.0
 
-        # Phase B best_*.pt carries encoder state + train_config
+        # Phase B best_*.pt carries encoder state + training_config
         loaded = ScorerStore().load_checkpoint(
             ckpt_dir / config.best_checkpoint_name(),
         )
         assert loaded.encoder_state_dict is not None
         assert loaded.encoder_config is not None
-        assert loaded.train_config is not None
-        assert loaded.train_config["card_encoder_lr"] == 1e-5
-        assert loaded.train_config["scorer_checkpoint"] == str(
+        assert loaded.training_config is not None
+        assert loaded.training_config["card_encoder_lr"] == 1e-5
+        assert loaded.training_config["scorer_checkpoint"] == str(
             phase_b_setup["phase_a_checkpoint"]
         )
 
@@ -114,7 +114,7 @@ class TestPhaseBTraining:
             start_epoch=0,
             best_scorer_accuracy=-1.0,
             device=torch.device("cpu"),
-            train_config={},
+            training_config={},
             encoder=encoder,
             tokenizer=tokenizer,
             card_token_cache={},

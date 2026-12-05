@@ -24,7 +24,7 @@ def _save_minimal_phase_a_checkpoint(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     ScorerStore().save_checkpoint(
         model, optimizer, epoch=0, best_scorer_accuracy=0.0,
-        config=config, path=path,
+        config=config, path=path, training_config={},
     )
 
 
@@ -140,7 +140,7 @@ class TestResumeUnaffected:
                 "d_model": 8, "n_layers": 1, "n_heads": 1, "ff_dim": 8,
                 "max_seq_len": 8, "vocab_size": 8, "dropout": 0.0,
             },
-            train_config={"encoder_checkpoint": "models/sealed/encoder/latest.pt"},
+            training_config={"encoder_checkpoint": "models/sealed/encoder/latest.pt"},
         )
         parser = build_parser()
         args = parser.parse_args([

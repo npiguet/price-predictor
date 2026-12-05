@@ -29,7 +29,7 @@ def _args(argv: list[str]):
 def test_fresh_run_uses_defaults_and_cli_overrides() -> None:
     args = _args(["--lr", "1e-3", "--drafts-path", "d.jsonl", "--cards-path", "cards",
                   "--checkpoint-dir", "run"])
-    cfg = _resolve_train_agent_config(args, resumed_train_config=None)
+    cfg = _resolve_train_agent_config(args, resumed_training_config=None)
     assert cfg.lr == 1e-3                 # explicit CLI
     assert cfg.batch_size == 32           # dataclass default
     assert cfg.validation_fraction == 0.0025     # dataclass default
@@ -69,7 +69,7 @@ def test_resume_inherits_then_cli_overrides() -> None:
 
 def test_resume_falls_back_to_default_when_neither_cli_nor_checkpoint() -> None:
     # Checkpoint predates a flag (e.g. no evals_per_epoch stored) -> dataclass default.
-    resumed = {"lr": 1e-4}  # sparse train_config
+    resumed = {"lr": 1e-4}  # sparse training_config
     args = _args(["--resume", "ckpt.pt"])
     cfg = _resolve_train_agent_config(args, resumed)
     assert cfg.lr == 1e-4                # from checkpoint
@@ -79,7 +79,7 @@ def test_resume_falls_back_to_default_when_neither_cli_nor_checkpoint() -> None:
 
 
 def test_lr_decay_flags_default_to_disabled() -> None:
-    cfg = _resolve_train_agent_config(_args([]), resumed_train_config=None)
+    cfg = _resolve_train_agent_config(_args([]), resumed_training_config=None)
     assert cfg.lr_decay_patience is None   # opt-in: off by default
     assert cfg.lr_decay_factor == 0.1      # dataclass default
     assert cfg.min_lr is None              # => computed as lr * 1e-3 at run time
@@ -89,7 +89,7 @@ def test_lr_decay_flags_resolve_from_cli_and_resume() -> None:
     args = _args(
         ["--lr-decay-patience", "10", "--lr-decay-factor", "0.5", "--min-lr", "1e-7"]
     )
-    cfg = _resolve_train_agent_config(args, resumed_train_config=None)
+    cfg = _resolve_train_agent_config(args, resumed_training_config=None)
     assert cfg.lr_decay_patience == 10
     assert cfg.lr_decay_factor == 0.5
     assert cfg.min_lr == 1e-7

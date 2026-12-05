@@ -70,7 +70,7 @@ class RLCheckpointTargets:
     store: DraftAgentStore
     latest_path: Path
     best_path: Path
-    train_config: dict[str, Any]
+    training_config: dict[str, Any]
     generation: int
 
 
@@ -243,7 +243,7 @@ class RLTrainingLoop:
         targets.store.save_checkpoint(
             model, learner.optimizer, epoch, progress.best_validation_loss, model.config, path,
             critic_mean=source.mean, critic_std=source.std,
-            train_config=targets.train_config,
+            training_config=targets.training_config,
             lr_decay_count=learner.plateau.decay_count,
             rl_metadata=_rl_metadata(self._config, targets.generation),
         )

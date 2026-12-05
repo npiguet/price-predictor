@@ -170,6 +170,7 @@ class TestWidthMismatch:
         opt = torch.optim.AdamW(model.parameters(), lr=1e-3)
         PickerStore().save_checkpoint(
             model, opt, epoch=0, best_validation_reward=0.0, config=model.config, path=ckpt,
+            training_config={},
         )
 
         nonlands = [f"s{i}" for i in range(30)]

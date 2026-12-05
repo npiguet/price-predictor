@@ -145,7 +145,7 @@ class TestTrainConfigInCheckpoint:
     """Every saved checkpoint carries the full training-flag dict
     (FR-009, Decision §1)."""
 
-    def test_phase_a_checkpoint_contains_train_config(self, tmp_path, scorer_corpus):
+    def test_phase_a_checkpoint_contains_training_config(self, tmp_path, scorer_corpus):
         ckpt_dir = tmp_path / "checkpoints"
         config = _config(
             scorer_corpus, ckpt_dir, epochs=2, patience=10, lr=5e-4, batch_size=4,
@@ -154,14 +154,14 @@ class TestTrainConfigInCheckpoint:
         loaded = ScorerStore().load_checkpoint(
             ckpt_dir / config.best_checkpoint_name(),
         )
-        assert loaded.train_config is not None
-        assert loaded.train_config["lr"] == 5e-4
-        assert loaded.train_config["batch_size"] == 4
-        assert loaded.train_config["card_encoder_lr"] == 0.0
-        assert loaded.train_config["patience"] == 10
-        assert "n_layers" in loaded.train_config
-        assert "scorer_checkpoint" in loaded.train_config
-        assert "resume" in loaded.train_config
+        assert loaded.training_config is not None
+        assert loaded.training_config["lr"] == 5e-4
+        assert loaded.training_config["batch_size"] == 4
+        assert loaded.training_config["card_encoder_lr"] == 0.0
+        assert loaded.training_config["patience"] == 10
+        assert "n_layers" in loaded.training_config
+        assert "scorer_checkpoint" in loaded.training_config
+        assert "resume" in loaded.training_config
 
 
 class TestDeterministicTrainValSplit:

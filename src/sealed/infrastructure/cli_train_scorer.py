@@ -11,7 +11,7 @@ from sealed.application.train_scorer import TrainScorerConfig
 from sealed.infrastructure.cli_common import _add_card_embeddings_path, _missing_paths_error
 from sealed.infrastructure.cli_resume import (
     RESUMED_ENTRIES,
-    require_resumed_train_config,
+    require_resumed_training_config,
     resolve_resumable_args,
 )
 
@@ -28,7 +28,7 @@ def _build_train_scorer_parser(subparsers) -> None:
     train_parser.set_defaults(func=run_train_scorer)
     # Every resumable training flag registers with default=None (sentinel) so
     # `run_train_scorer` can apply resume-precedence resolution: explicit CLI
-    # > resumed `train_config` > dataclass default (FR-010,
+    # > resumed `training_config` > dataclass default (FR-010,
     # contracts/checkpoint-format.md §Resume Precedence).
     _add_scorer_path_flags(train_parser)
     _add_scorer_start_flags(train_parser)
@@ -256,17 +256,17 @@ def _validate_scorer_exclusive_flags(args: argparse.Namespace) -> int | None:
 
 
 def _resolve_scorer_encoder_checkpoint(
-    args: argparse.Namespace, resumed_train_config: dict | None,
+    args: argparse.Namespace, resumed_training_config: dict | None,
 ) -> Path | None:
     """Resolve --encoder-checkpoint with resume precedence (explicit > resumed
     > dataclass default). No effect on Phase A; consumed only on Phase B."""
     if args.encoder_checkpoint is not None:
         return Path(args.encoder_checkpoint)
     if (
-        resumed_train_config is not None
-        and resumed_train_config.get("encoder_checkpoint") is not None
+        resumed_training_config is not None
+        and resumed_training_config.get("encoder_checkpoint") is not None
     ):
-        return Path(resumed_train_config["encoder_checkpoint"])
+        return Path(resumed_training_config["encoder_checkpoint"])
     return None
 
 
@@ -406,7 +406,7 @@ def _validate_scorer_phase(args: argparse.Namespace, phase: _ScorerPhase) -> int
 class _ResumedScorer:
     """What ``--resume``'s checkpoint carries into the run (empty without it)."""
 
-    train_config: dict | None = None
+    training_config: dict | None = None
     is_phase_b: bool | None = None
 
 
@@ -420,10 +420,10 @@ def _load_scorer_checkpoints(args: argparse.Namespace) -> _ResumedScorer | int:
     try:
         if args.resume is not None:
             loaded = ScorerStore().load_checkpoint(Path(args.resume))
-            require_resumed_train_config(
-                loaded.train_config, Path(args.resume), (*RESUMED_ENTRIES, "card_encoder_lr"),
+            require_resumed_training_config(
+                loaded.training_config, Path(args.resume), (*RESUMED_ENTRIES, "card_encoder_lr"),
             )
-            resumed = _ResumedScorer(loaded.train_config, loaded.encoder_state_dict is not None)
+            resumed = _ResumedScorer(loaded.training_config, loaded.encoder_state_dict is not None)
         if args.scorer_checkpoint is not None:
             ScorerStore().load_checkpoint(Path(args.scorer_checkpoint))
     except (FileNotFoundError, MissingCheckpointEntry) as exc:
@@ -474,7 +474,7 @@ def run_train_scorer(args: argparse.Namespace) -> int:
     if isinstance(resumed, int):
         return resumed
 
-    missing_err = _missing_paths_error(args, resumed.train_config, _SCORER_REQUIRED_PATHS)
+    missing_err = _missing_paths_error(args, resumed.training_config, _SCORER_REQUIRED_PATHS)
     if missing_err is not None:
         return missing_err
 
@@ -483,13 +483,13 @@ def run_train_scorer(args: argparse.Namespace) -> int:
         flag_names=_RESUMABLE_FLAG_NAMES,
         config_cls=TrainScorerConfig,
         path_fields=_PATH_FIELDS,
-        resumed_config=resumed.train_config,
+        resumed_config=resumed.training_config,
     )
 
     phase = _ScorerPhase(
         card_encoder_lr=float(resolved["card_encoder_lr"]),
         resumed_is_phase_b=resumed.is_phase_b,
-        encoder_checkpoint=_resolve_scorer_encoder_checkpoint(args, resumed.train_config),
+        encoder_checkpoint=_resolve_scorer_encoder_checkpoint(args, resumed.training_config),
     )
     phase_err = _validate_scorer_phase(args, phase)
     if phase_err is not None:

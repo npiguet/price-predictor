@@ -70,7 +70,7 @@ def _resume(
     # Inherit the annealing position unless --lr was explicitly overridden
     # (a different base LR restarts annealing from decay_count 0). --lr is a
     # resumable flag, so an *absent* --lr resolves equal to the stored lr.
-    resumed_lr = (ckpt.train_config or {}).get("lr")
+    resumed_lr = ckpt.training_config.get("lr")
     decay_count = ckpt.lr_decay_count
     if resumed_lr is not None and resumed_lr != config.lr:
         decay_count = 0

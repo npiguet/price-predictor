@@ -17,15 +17,16 @@ from price_predictor.infrastructure.torch_checkpoint import (
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.infrastructure.encoder_store import require_sealed_encoder_entries
 
+_RETRAIN = "Train the deck scorer again with `train-scorer`."
+
 
 @dataclass(frozen=True)
 class LoadedScorerCheckpoint:
     """Typed record of everything a scorer .pt file stores.
 
-    ``encoder_state_dict``, ``encoder_config``, and ``train_config`` are
-    populated for Phase B checkpoints (encoder fine-tuning); the first two
-    are absent for Phase A checkpoints — their presence is the authoritative
-    phase indicator.
+    ``encoder_state_dict`` and ``encoder_config`` are populated for Phase B
+    checkpoints (encoder fine-tuning) and absent for Phase A checkpoints —
+    their presence is the authoritative phase indicator.
     """
 
     model_state_dict: dict[str, Any]
@@ -33,9 +34,9 @@ class LoadedScorerCheckpoint:
     epoch: int
     best_scorer_accuracy: float
     config: ScorerConfig
+    training_config: dict[str, Any]
     encoder_state_dict: dict[str, Any] | None = None
     encoder_config: dict[str, Any] | None = None
-    train_config: dict[str, Any] | None = None
 
 
 class ScorerStore:
@@ -50,22 +51,21 @@ class ScorerStore:
         config: ScorerConfig,
         path: Path,
         *,
+        training_config: dict[str, Any],
         encoder_state_dict: dict[str, Any] | None = None,
         encoder_config: dict[str, Any] | None = None,
-        train_config: dict[str, Any] | None = None,
     ) -> None:
         payload: dict[str, Any] = {
             "model_state_dict": model.state_dict(),
             "optimizer_state_dict": optimizer.state_dict(),
             "epoch": epoch,
             "best_scorer_accuracy": best_scorer_accuracy,
+            "training_config": training_config,
         }
         if encoder_state_dict is not None:
             payload["encoder_state_dict"] = encoder_state_dict
         if encoder_config is not None:
             payload["encoder_config"] = encoder_config
-        if train_config is not None:
-            payload["train_config"] = train_config
         save_checkpoint(path, payload, config)
 
     def load_checkpoint(self, path: Path) -> LoadedScorerCheckpoint:
@@ -80,14 +80,11 @@ class ScorerStore:
             model_state_dict=payload["model_state_dict"],
             optimizer_state_dict=payload.get("optimizer_state_dict", {}),
             epoch=payload["epoch"],
-            best_scorer_accuracy=required_entry(
-                payload, "best_scorer_accuracy", path,
-                "Train the deck scorer again with `train-scorer`.",
-            ),
+            best_scorer_accuracy=required_entry(payload, "best_scorer_accuracy", path, _RETRAIN),
             config=config,
+            training_config=required_entry(payload, "training_config", path, _RETRAIN),
             encoder_state_dict=encoder_state_dict,
             encoder_config=encoder_config,
-            train_config=payload.get("train_config"),
         )
 
     def load_model(self, path: Path, device: torch.device | str) -> DeckScorer:

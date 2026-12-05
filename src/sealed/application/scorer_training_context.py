@@ -40,7 +40,7 @@ class _TrainingContext:
     start_epoch: int
     best_scorer_accuracy: float
     device: torch.device
-    train_config: dict[str, Any]
+    training_config: dict[str, Any]
     encoder: torch.nn.Module | None = None
     tokenizer: MtgTokenizer | None = None
     card_token_cache: dict[int, tuple[torch.Tensor, torch.Tensor]] | None = None

@@ -417,7 +417,7 @@ class TestCliValidation:
         self, tmp_path, capsys,
     ):
         resumed = tmp_path / "run" / "latest.pt"
-        _make_picker_checkpoint(resumed, train_config={
+        _make_picker_checkpoint(resumed, training_config={
             "pools_path": "p.txt", "scorer_checkpoint": "s.pt", "cards_path": "c",
             "checkpoint_dir": str(resumed.parent), "kl_coef": 0.1, "validation_fraction": 0.2,
             "card_embeddings_path": None,
@@ -431,7 +431,7 @@ class TestCliValidation:
         self, tmp_path, capsys,
     ):
         resumed = tmp_path / "run" / "latest.pt"
-        _make_picker_checkpoint(resumed, train_config={
+        _make_picker_checkpoint(resumed, training_config={
             "pools_path": "p.txt", "scorer_checkpoint": "s.pt", "cards_path": "c",
             "checkpoint_dir": str(resumed.parent), "val_fraction": 0.2,
         })
@@ -476,7 +476,7 @@ def _make_scorer_checkpoint(path, width=WIDTH):
     model = DeckScorer(cfg)
     opt = torch.optim.AdamW(model.parameters(), lr=1e-3)
     ScorerStore().save_checkpoint(
-        model, opt, epoch=0, best_scorer_accuracy=0.5, config=cfg, path=path,
+        model, opt, epoch=0, best_scorer_accuracy=0.5, config=cfg, path=path, training_config={},
     )
 
 
@@ -501,7 +501,7 @@ def _make_cards(cards_dir, n_nonlands=25, n_lands=5):
     return names
 
 
-def _make_picker_checkpoint(path, *, train_config=None, seed=7):
+def _make_picker_checkpoint(path, *, training_config=None, seed=7):
     from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
     from sealed.infrastructure.picker_store import PickerStore
     torch.manual_seed(seed)
@@ -511,7 +511,7 @@ def _make_picker_checkpoint(path, *, train_config=None, seed=7):
     path.parent.mkdir(parents=True, exist_ok=True)
     PickerStore().save_checkpoint(
         model, opt, epoch=0, best_validation_reward=0.0, config=cfg, path=path,
-        train_config=train_config,
+        training_config=training_config,
     )
     return model
 
@@ -553,7 +553,7 @@ class TestUseCaseEndToEnd:
         loaded = PickerStore().load_checkpoint(latest)
         assert loaded.config.embedding_dim == WIDTH
         assert np.isfinite(result.best_validation_reward)
-        assert loaded.train_config is not None
+        assert loaded.training_config is not None
 
     def test_resumed_kl_run_keeps_its_reference_picker(self, tmp_path, monkeypatch):
         import sealed.application.train_picker as tp
@@ -593,7 +593,7 @@ class TestUseCaseEndToEnd:
         assert resumed_reference is not None
         for name, weights in reference.state_dict().items():
             assert torch.equal(resumed_reference.state_dict()[name].cpu(), weights), name
-        recorded = PickerStore().load_checkpoint(run_dir / "latest.pt").train_config
+        recorded = PickerStore().load_checkpoint(run_dir / "latest.pt").training_config
         assert recorded["picker_checkpoint"] == str(reference_path)
         assert recorded["kl_coef"] == 0.1
 

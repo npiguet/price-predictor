@@ -57,7 +57,7 @@ def base_checkpoint(tmp_path: Path) -> Path:
     optimizer = torch.optim.AdamW(model.parameters())
     path = tmp_path / "gen1.pt"
     DraftAgentStore().save_checkpoint(
-        model, optimizer, 0, 0.0, config, path, critic_mean=0.0, critic_std=1.0,
+        model, optimizer, 0, 0.0, config, path, critic_mean=0.0, critic_std=1.0, training_config={},
     )
     return path
 

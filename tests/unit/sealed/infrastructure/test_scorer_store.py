@@ -25,7 +25,7 @@ class TestCheckpointRoundTrip:
         store.save_checkpoint(
             model, optimizer,
             epoch=5, best_scorer_accuracy=0.42, config=config, path=path,
-            train_config={"lr": 1e-3, "epochs": 5},
+            training_config={"lr": 1e-3, "epochs": 5},
         )
 
         loaded = store.load_checkpoint(path)
@@ -34,7 +34,7 @@ class TestCheckpointRoundTrip:
         assert loaded.config == config
         assert loaded.model_state_dict
         assert loaded.optimizer_state_dict
-        assert loaded.train_config == {"lr": 1e-3, "epochs": 5}
+        assert loaded.training_config == {"lr": 1e-3, "epochs": 5}
         assert loaded.encoder_state_dict is None
         assert loaded.encoder_config is None
 
@@ -46,7 +46,7 @@ class TestCheckpointRoundTrip:
         path = tmp_path / "phase_a.pt"
         store.save_checkpoint(
             model, optimizer,
-            epoch=1, best_scorer_accuracy=0.5, config=ScorerConfig(), path=path,
+            epoch=1, best_scorer_accuracy=0.5, config=ScorerConfig(), path=path, training_config={},
         )
 
         loaded = store.load_checkpoint(path)
@@ -62,14 +62,14 @@ class TestCheckpointRoundTrip:
 
         encoder_state_dict = {"layer.weight": torch.randn(3, 4)}
         encoder_config = {"d_model": 256, "n_layers": 2}
-        train_config = {"lr": 1e-5, "card_encoder_lr": 1e-7, "patience": 5}
+        training_config = {"lr": 1e-5, "card_encoder_lr": 1e-7, "patience": 5}
 
         store.save_checkpoint(
             model, optimizer,
             epoch=2, best_scorer_accuracy=0.6, config=ScorerConfig(), path=path,
             encoder_state_dict=encoder_state_dict,
             encoder_config=encoder_config,
-            train_config=train_config,
+            training_config=training_config,
         )
 
         loaded = store.load_checkpoint(path)
@@ -79,7 +79,7 @@ class TestCheckpointRoundTrip:
             encoder_state_dict["layer.weight"],
         )
         assert loaded.encoder_config == encoder_config
-        assert loaded.train_config == train_config
+        assert loaded.training_config == training_config
 
     def test_model_weights_survive_roundtrip(self, tmp_path):
         model = _make_model()
@@ -89,7 +89,7 @@ class TestCheckpointRoundTrip:
         path = tmp_path / "test.pt"
         store.save_checkpoint(
             model, optimizer,
-            epoch=1, best_scorer_accuracy=1.0, config=ScorerConfig(), path=path,
+            epoch=1, best_scorer_accuracy=1.0, config=ScorerConfig(), path=path, training_config={},
         )
 
         loaded = store.load_checkpoint(path)
@@ -109,7 +109,7 @@ class TestCheckpointRoundTrip:
         path = tmp_path / "test.pt"
         store.save_checkpoint(
             model, optimizer,
-            epoch=1, best_scorer_accuracy=1.0, config=ScorerConfig(), path=path,
+            epoch=1, best_scorer_accuracy=1.0, config=ScorerConfig(), path=path, training_config={},
         )
 
         loaded = store.load_checkpoint(path)
@@ -119,9 +119,8 @@ class TestCheckpointRoundTrip:
         torch.testing.assert_close(model2.feat_mean, torch.full((32,), 3.14))
         torch.testing.assert_close(model2.feat_std, torch.full((32,), 2.72))
 
-    def test_legacy_dict_config_loads_as_dataclass(self, tmp_path):
-        """Pre-Phase-6 checkpoints stored config as a plain dict."""
-        path = tmp_path / "legacy.pt"
+    def test_checkpoint_without_training_config_refused(self, tmp_path):
+        path = tmp_path / "no_training_config.pt"
         torch.save(
             {
                 "model_state_dict": _make_model().state_dict(),
@@ -133,9 +132,8 @@ class TestCheckpointRoundTrip:
             },
             path,
         )
-        loaded = ScorerStore().load_checkpoint(path)
-        assert isinstance(loaded.config, ScorerConfig)
-        assert loaded.config.n_layers == 2
+        with pytest.raises(MissingCheckpointEntry, match="'training_config'"):
+            ScorerStore().load_checkpoint(path)
 
     def test_checkpoint_without_best_scorer_accuracy_refused(self, tmp_path):
         path = tmp_path / "no_metric.pt"
@@ -175,7 +173,7 @@ class TestPhaseBSealedEncoderEntries:
         ScorerStore().save_checkpoint(
             model, torch.optim.Adam(model.parameters()), epoch=0,
             best_scorer_accuracy=0.5, config=ScorerConfig(), path=path,
-            encoder_state_dict=state, encoder_config=asdict(encoder_config),
+            encoder_state_dict=state, encoder_config=asdict(encoder_config), training_config={},
         )
 
     def test_a_whole_sealed_encoder_loads(self, tmp_path):
@@ -212,10 +210,11 @@ class TestFileNaming:
         store.save_checkpoint(
             model, optimizer,
             epoch=1, best_scorer_accuracy=0.5, config=ScorerConfig(), path=latest,
+            training_config={},
         )
         store.save_checkpoint(
             model, optimizer,
-            epoch=2, best_scorer_accuracy=0.8, config=ScorerConfig(), path=best,
+            epoch=2, best_scorer_accuracy=0.8, config=ScorerConfig(), path=best, training_config={},
         )
 
         assert latest.exists()
@@ -233,7 +232,7 @@ def test_load_model_is_the_saved_scorer_in_eval_mode_on_the_device(tmp_path):
     path = tmp_path / "scorer.pt"
     store.save_checkpoint(
         model, torch.optim.Adam(model.parameters()), epoch=0, best_scorer_accuracy=0.5,
-        config=ScorerConfig(), path=path,
+        config=ScorerConfig(), path=path, training_config={},
     )
 
     loaded = store.load_model(path, "cpu")

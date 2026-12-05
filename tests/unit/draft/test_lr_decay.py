@@ -162,7 +162,7 @@ def _save_agent(tmp_path: Path, *, lr: float, decay_count: int) -> Path:
     path = tmp_path / "agent.pt"
     DraftAgentStore().save_checkpoint(
         model, opt, epoch=2, best_validation_loss=0.5, config=cfg, path=path,
-        critic_mean=0.0, critic_std=1.0, train_config={"lr": lr},
+        critic_mean=0.0, critic_std=1.0, training_config={"lr": lr},
         lr_decay_count=decay_count,
     )
     return path

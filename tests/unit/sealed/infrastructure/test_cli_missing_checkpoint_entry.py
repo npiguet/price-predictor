@@ -1,5 +1,6 @@
-"""A scorer checkpoint without ``best_scorer_accuracy`` makes the sealed commands
-that load it exit 2 with the refusal message, not a traceback."""
+"""A scorer or picker checkpoint without an entry its reader requires
+(``best_scorer_accuracy``, ``training_config``) makes the sealed commands that
+load it exit 2 with the refusal message, not a traceback."""
 
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ import torch
 
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.infrastructure import cli
+from sealed.infrastructure.scorer_store import ScorerStore
 
 
 def _scorer_without_best_scorer_accuracy(path: Path) -> Path:
@@ -24,10 +26,26 @@ def _scorer_without_best_scorer_accuracy(path: Path) -> Path:
     return path
 
 
+def _scorer_without_training_config(path: Path) -> Path:
+    model = DeckScorer(ScorerConfig())
+    ScorerStore().save_checkpoint(
+        model, torch.optim.Adam(model.parameters()), epoch=7, best_scorer_accuracy=0.5,
+        config=ScorerConfig(), path=path, training_config={},
+    )
+    payload = torch.load(path, weights_only=False)
+    del payload["training_config"]
+    torch.save(payload, path)
+    return path
+
+
+@pytest.mark.parametrize(("write_scorer", "entry"), [
+    (_scorer_without_best_scorer_accuracy, "'best_scorer_accuracy'"),
+    (_scorer_without_training_config, "'training_config'"),
+])
 def test_build_decks_exits_2_naming_the_missing_entry(
-    tmp_path: Path, monkeypatch, capsys,
+    tmp_path: Path, monkeypatch, capsys, write_scorer, entry,
 ) -> None:
-    scorer = _scorer_without_best_scorer_accuracy(tmp_path / "scorer.pt")
+    scorer = write_scorer(tmp_path / "scorer.pt")
     pools = tmp_path / "pools.txt"
     pools.write_text("", encoding="utf-8")
     monkeypatch.setattr(sys, "argv", [
@@ -38,10 +56,10 @@ def test_build_decks_exits_2_naming_the_missing_entry(
     with pytest.raises(SystemExit) as exit_:
         cli.main()
     assert exit_.value.code == 2
-    assert "'best_scorer_accuracy'" in capsys.readouterr().err
+    assert entry in capsys.readouterr().err
 
 
-def test_train_picker_resume_without_train_config_exits_2_naming_it(
+def test_train_picker_resume_without_training_config_exits_2_naming_it(
     tmp_path: Path, monkeypatch, capsys,
 ) -> None:
     from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
@@ -52,8 +70,11 @@ def test_train_picker_resume_without_train_config_exits_2_naming_it(
     resume = tmp_path / "latest.pt"
     PickerStore().save_checkpoint(
         picker, torch.optim.Adam(picker.parameters()), epoch=1,
-        best_validation_reward=0.0, config=config, path=resume,
+        best_validation_reward=0.0, config=config, path=resume, training_config={},
     )
+    payload = torch.load(resume, weights_only=False)
+    del payload["training_config"]
+    torch.save(payload, resume)
     executed = []
     monkeypatch.setattr("sealed.application.train_picker.TrainPickerUseCase.execute",
                         lambda _self, config: executed.append(config))
@@ -62,4 +83,4 @@ def test_train_picker_resume_without_train_config_exits_2_naming_it(
         cli.main()
     assert exit_.value.code == 2
     assert executed == []
-    assert "has no 'train_config' entry" in capsys.readouterr().err
+    assert "has no 'training_config' entry" in capsys.readouterr().err

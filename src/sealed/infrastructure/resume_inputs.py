@@ -10,16 +10,16 @@ from pathlib import Path
 from typing import Any
 
 
-def recorded_train_config(
+def recorded_training_config(
     load: Callable[[Path], Any], resume: str | Path | None,
 ) -> Mapping[str, Any] | None:
-    """The ``train_config`` of the checkpoint ``--resume`` names, read by ``load``
+    """The ``training_config`` of the checkpoint ``--resume`` names, read by ``load``
     (a store's ``load_checkpoint``), or None without ``--resume`` or where the
     checkpoint cannot be read: the trainer reports that itself."""
     if resume is None:
         return None
     try:
-        return load(Path(resume)).train_config
+        return load(Path(resume)).training_config
     except (OSError, ValueError, KeyError, RuntimeError):
         return None
 

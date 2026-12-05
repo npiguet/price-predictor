@@ -29,7 +29,7 @@ from sealed.infrastructure.cli_playtest_scorer import _build_playtest_scorer_par
 from sealed.infrastructure.cli_train_encoder import _build_train_encoder_parser
 from sealed.infrastructure.cli_train_picker import _build_train_picker_parser
 from sealed.infrastructure.cli_train_scorer import _build_train_scorer_parser
-from sealed.infrastructure.resume_inputs import inherited_paths, recorded_train_config
+from sealed.infrastructure.resume_inputs import inherited_paths, recorded_training_config
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -71,7 +71,7 @@ def _train_scorer_inputs(args: argparse.Namespace) -> list[str | Path | None]:
     checkpoint recorded for those not given."""
     from sealed.infrastructure.scorer_store import ScorerStore
 
-    recorded = recorded_train_config(ScorerStore().load_checkpoint, args.resume)
+    recorded = recorded_training_config(ScorerStore().load_checkpoint, args.resume)
     return [
         *inherited_paths(args, (
             "outcomes_path", "cards_path", "card_embeddings_path", "encoder_checkpoint",
@@ -85,7 +85,7 @@ def _train_picker_inputs(args: argparse.Namespace) -> list[str | Path | None]:
     checkpoint recorded for those not given."""
     from sealed.infrastructure.picker_store import PickerStore
 
-    recorded = recorded_train_config(PickerStore().load_checkpoint, args.resume)
+    recorded = recorded_training_config(PickerStore().load_checkpoint, args.resume)
     return [
         *inherited_paths(args, (
             "pools_path", "scorer_checkpoint", "auditor_scorer_checkpoint",

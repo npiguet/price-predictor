@@ -13,7 +13,7 @@ from draft.infrastructure.cli_common import (
     _require_trainer_paths,
 )
 
-# RL trainer resumable scalar flags (resolved CLI > resumed train_config >
+# RL trainer resumable scalar flags (resolved CLI > resumed training_config >
 # dataclass default). learner_agents / critic_corpus / paths handled specially.
 _RL_RESUMABLE_TRAIN_FLAGS: tuple[str, ...] = (
     "drafts_path", "cards_path", "card_embeddings_path", "checkpoint_dir",
@@ -31,7 +31,7 @@ _RL_TRAIN_PATH_FIELDS = frozenset({
 
 
 def _resolve_train_agent_rl_config(
-    args: argparse.Namespace, resumed_train_config: dict | None,
+    args: argparse.Namespace, resumed_training_config: dict | None,
 ):
     """Build TrainDraftAgentRLConfig with resume precedence (CLI > resumed > default)."""
     from draft.application.train_draft_agent_rl import TrainDraftAgentRLConfig
@@ -42,11 +42,11 @@ def _resolve_train_agent_rl_config(
         flag_names=_RL_RESUMABLE_TRAIN_FLAGS,
         config_cls=TrainDraftAgentRLConfig,
         path_fields=_RL_TRAIN_PATH_FIELDS,
-        resumed_config=resumed_train_config,
+        resumed_config=resumed_training_config,
     )
 
-    learner = _resolved_learner_agents(args, resumed_train_config)
-    critic = _resolved_critic_corpus(args, resumed_train_config)
+    learner = _resolved_learner_agents(args, resumed_training_config)
+    critic = _resolved_critic_corpus(args, resumed_training_config)
     return TrainDraftAgentRLConfig(
         checkpoint=Path(args.checkpoint) if args.checkpoint else None,
         resume=Path(args.resume) if args.resume else None,
@@ -57,26 +57,26 @@ def _resolve_train_agent_rl_config(
 
 
 def _resolved_learner_agents(
-    args: argparse.Namespace, resumed_train_config: dict | None,
+    args: argparse.Namespace, resumed_training_config: dict | None,
 ) -> tuple[str, ...]:
     """learner_agents: CLI is a comma string; config wants a tuple."""
     if args.learner_agents is not None:
         return tuple(
             a.strip() for a in args.learner_agents.split(",") if a.strip()
         )
-    if resumed_train_config and resumed_train_config.get("learner_agents"):
-        return tuple(resumed_train_config["learner_agents"])
+    if resumed_training_config and resumed_training_config.get("learner_agents"):
+        return tuple(resumed_training_config["learner_agents"])
     return ()
 
 
 def _resolved_critic_corpus(
-    args: argparse.Namespace, resumed_train_config: dict | None,
+    args: argparse.Namespace, resumed_training_config: dict | None,
 ) -> tuple[Path, ...]:
     """critic_corpus: repeatable paths; CLI overrides, else inherit, else none."""
     if args.critic_corpus:
         return tuple(Path(p) for p in args.critic_corpus)
-    if resumed_train_config and resumed_train_config.get("critic_corpus"):
-        return tuple(Path(p) for p in resumed_train_config["critic_corpus"])
+    if resumed_training_config and resumed_training_config.get("critic_corpus"):
+        return tuple(Path(p) for p in resumed_training_config["critic_corpus"])
     return ()
 
 
@@ -256,13 +256,13 @@ def run_train_draft_agent_rl(args: argparse.Namespace) -> int:
     if _rl_start_refusal(args):
         return 2
 
-    # On --resume, inherit settings from the checkpoint's train_config.
+    # On --resume, inherit settings from the checkpoint's training_config.
     resumed = _load_resumed_run(args)
     if resumed is None:
         return 2
 
-    _require_trainer_paths(args, resumed.train_config)
-    config = _resolve_train_agent_rl_config(args, resumed.train_config)
+    _require_trainer_paths(args, resumed.training_config)
+    config = _resolve_train_agent_rl_config(args, resumed.training_config)
     if _rl_config_refusal(config):
         return 2
     return _execute_train_draft_agent_rl(config)

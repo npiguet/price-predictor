@@ -33,18 +33,18 @@ from tests.unit.sealed.application.train_scorer_support import (
 
 
 def _save_phase_a_checkpoint(path: Path, *, scorer_config: ScorerConfig | None = None,
-                              train_config: dict | None = None) -> None:
+                              training_config: dict | None = None) -> None:
     cfg = scorer_config or ScorerConfig()
     model = DeckScorer(cfg)
     optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
     ScorerStore().save_checkpoint(
         model, optimizer, epoch=1, best_scorer_accuracy=0.4,
-        config=cfg, path=path, train_config=train_config or {},
+        config=cfg, path=path, training_config=training_config or {},
     )
 
 
 def _save_phase_b_checkpoint(
-    path: Path, *, train_config: dict | None = None,
+    path: Path, *, training_config: dict | None = None,
 ) -> tuple[TransformerConfig, CardPriceTransformerModel, ScorerConfig]:
     scorer_cfg = ScorerConfig()
     scorer = DeckScorer(scorer_cfg)
@@ -57,7 +57,7 @@ def _save_phase_b_checkpoint(
         config=scorer_cfg, path=path,
         encoder_state_dict=encoder.state_dict(),
         encoder_config=asdict(encoder_cfg),
-        train_config=train_config or {},
+        training_config=training_config or {},
     )
     return encoder_cfg, encoder, scorer_cfg
 
@@ -131,7 +131,7 @@ class TestAdamWTwoGroupDispatch:
         assert group_param_ids == encoder_param_ids
 
 
-def _resumed_train_config(tmp_path: Path) -> dict:
+def _resumed_training_config(tmp_path: Path) -> dict:
     """The training flags the resumed Phase B checkpoint carries."""
     return {
         "lr": 2e-5, "card_encoder_lr": 1e-7, "patience": 10, "validation_fraction": 0.2,
@@ -171,13 +171,13 @@ def _config_built_by_cli(ns: Namespace) -> TrainScorerConfig:
 
 
 class TestResumePrecedence:
-    """Explicit CLI > resumed train_config > dataclass default
+    """Explicit CLI > resumed training_config > dataclass default
     (FR-010, contracts/checkpoint-format.md §Resume Precedence)."""
 
-    def test_resume_inherits_train_config_when_no_cli_flags(self, tmp_path, capsys):
+    def test_resume_inherits_training_config_when_no_cli_flags(self, tmp_path, capsys):
         ckpt = tmp_path / "phase_b.pt"
         encoder_cfg, _, _ = _save_phase_b_checkpoint(
-            ckpt, train_config=_resumed_train_config(tmp_path),
+            ckpt, training_config=_resumed_training_config(tmp_path),
         )
 
         cfg = _config_built_by_cli(_resume_args(ckpt, lr=None))
@@ -187,7 +187,7 @@ class TestResumePrecedence:
 
     def test_explicit_cli_flag_overrides_resumed_value(self, tmp_path):
         ckpt = tmp_path / "phase_b.pt"
-        _save_phase_b_checkpoint(ckpt, train_config=_resumed_train_config(tmp_path))
+        _save_phase_b_checkpoint(ckpt, training_config=_resumed_training_config(tmp_path))
 
         cfg = _config_built_by_cli(_resume_args(ckpt, lr=7e-6))  # explicit CLI override
         assert cfg.lr == 7e-6  # CLI wins

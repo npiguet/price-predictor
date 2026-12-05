@@ -32,11 +32,11 @@ def _card_embeddings_path(args: argparse.Namespace) -> Path | None:
 
 
 def _missing_paths_error(
-    args: argparse.Namespace, resumed_train_config: dict | None, names: tuple[str, ...],
+    args: argparse.Namespace, resumed_training_config: dict | None, names: tuple[str, ...],
 ) -> int | None:
     """Exit 2 naming each of ``names`` that was not given and cannot be inherited
     from the resumed run, or None."""
-    recorded = resumed_train_config or {}
+    recorded = resumed_training_config or {}
     missing = [
         "--" + name.replace("_", "-") for name in names
         if getattr(args, name) is None and not recorded.get(name)

@@ -265,7 +265,7 @@ class TestGeneratePools:
 
 class TestPlaytestScorerToleratesPhaseBCheckpoints:
     """The playtest-scorer loader ignores Phase B-only keys
-    (`encoder_state_dict`, `encoder_config`, `train_config`) so the same code
+    (`encoder_state_dict`, `encoder_config`, `training_config`) so the same code
     path scores Phase A and Phase B checkpoints identically (SC-003)."""
 
     def test_load_phase_b_checkpoint(self, tmp_path):
@@ -285,7 +285,7 @@ class TestPlaytestScorerToleratesPhaseBCheckpoints:
             config=scorer_cfg, path=path,
             encoder_state_dict=encoder.state_dict(),
             encoder_config=asdict(encoder_cfg),
-            train_config={"lr": 1e-5, "card_encoder_lr": 1e-7},
+            training_config={"lr": 1e-5, "card_encoder_lr": 1e-7},
         )
         loaded_model = ScorerPlaytestUseCase()._load_model(path)
         assert isinstance(loaded_model, DeckScorer)

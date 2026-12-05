@@ -58,7 +58,7 @@ class CheckpointTargets:
     store: DraftAgentStore
     latest_path: Path
     best_path: Path
-    train_config: dict[str, Any]
+    training_config: dict[str, Any]
 
 
 @dataclass
@@ -293,7 +293,7 @@ class ImitationTrainingLoop:
             learner.model, learner.optimizer, epoch, progress.best_validation_loss,
             learner.model.config, path,
             critic_mean=source.mean, critic_std=source.std,
-            train_config=self._targets.train_config,
+            training_config=self._targets.training_config,
             lr_decay_count=learner.plateau.decay_count,
         )
 

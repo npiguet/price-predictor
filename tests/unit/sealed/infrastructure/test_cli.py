@@ -180,7 +180,7 @@ def _write_phase_a_checkpoint(path: Path) -> None:
     ScorerStore().save_checkpoint(
         model, optimizer, epoch=1, best_scorer_accuracy=0.5,
         config=cfg, path=path,
-        train_config={
+        training_config={
             "lr": 1e-5, "card_encoder_lr": 0.0, "validation_fraction": 0.2,
             "card_embeddings_path": None,
         },
@@ -200,7 +200,7 @@ def _write_phase_b_checkpoint(path: Path) -> None:
             "d_model": 64, "n_layers": 1, "n_heads": 2, "ff_dim": 64,
             "max_seq_len": 16, "vocab_size": 32, "dropout": 0.0,
         },
-        train_config={
+        training_config={
             "lr": 2e-5, "card_encoder_lr": 1e-7, "patience": 10, "validation_fraction": 0.2,
             "card_embeddings_path": None,
         },
@@ -242,19 +242,17 @@ class TestTrainScorerCliRejections:
         assert "has no 'best_scorer_accuracy' entry" in err
         assert "train-scorer" in err
 
-    def test_resume_without_train_config_rejected_by_name(self, tmp_path, capsys):
+    def test_resume_without_training_config_rejected_by_name(self, tmp_path, capsys):
         ckpt = tmp_path / "phase_a.pt"
-        cfg = ScorerConfig()
-        model = DeckScorer(cfg)
-        ScorerStore().save_checkpoint(
-            model, torch.optim.Adam(model.parameters(), lr=1e-3), epoch=1,
-            best_scorer_accuracy=0.5, config=cfg, path=ckpt,
-        )
+        _write_phase_a_checkpoint(ckpt)
+        payload = torch.load(ckpt, weights_only=False)
+        del payload["training_config"]
+        torch.save(payload, ckpt)
         with patch("sealed.application.train_scorer.TrainScorerUseCase") as mock_use_case:
             rc = run_train_scorer(_train_args(resume=str(ckpt)))
         assert rc == 2
         mock_use_case.assert_not_called()
-        assert "has no 'train_config' entry" in capsys.readouterr().err
+        assert "has no 'training_config' entry" in capsys.readouterr().err
 
     def test_resume_without_validation_fraction_rejected_by_name(self, tmp_path, capsys):
         ckpt = tmp_path / "phase_a.pt"
@@ -263,7 +261,7 @@ class TestTrainScorerCliRejections:
         ScorerStore().save_checkpoint(
             model, torch.optim.Adam(model.parameters(), lr=1e-3), epoch=1,
             best_scorer_accuracy=0.5, config=cfg, path=ckpt,
-            train_config={"lr": 1e-5, "card_encoder_lr": 0.0, "val_fraction": 0.2},
+            training_config={"lr": 1e-5, "card_encoder_lr": 0.0, "val_fraction": 0.2},
         )
         rc = run_train_scorer(_train_args(resume=str(ckpt)))
         assert rc == 2
@@ -276,7 +274,7 @@ class TestTrainScorerCliRejections:
         ScorerStore().save_checkpoint(
             model, torch.optim.Adam(model.parameters(), lr=1e-3), epoch=1,
             best_scorer_accuracy=0.5, config=cfg, path=ckpt,
-            train_config={"lr": 1e-5, "card_encoder_lr": 0.0, "validation_fraction": 0.2},
+            training_config={"lr": 1e-5, "card_encoder_lr": 0.0, "validation_fraction": 0.2},
         )
         rc = run_train_scorer(_train_args(resume=str(ckpt)))
         assert rc == 2
@@ -289,7 +287,7 @@ class TestTrainScorerCliRejections:
         ScorerStore().save_checkpoint(
             model, torch.optim.Adam(model.parameters(), lr=1e-3), epoch=1,
             best_scorer_accuracy=0.5, config=cfg, path=ckpt,
-            train_config={
+            training_config={
                 "lr": 1e-5, "validation_fraction": 0.2, "card_embeddings_path": None,
             },
         )

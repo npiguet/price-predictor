@@ -34,7 +34,7 @@ def _checkpoint(tmp_path):
     path = tmp_path / "agent.pt"
     DraftAgentStore().save_checkpoint(
         model, optimizer, epoch=0, best_validation_loss=0.0, config=config, path=path,
-        critic_mean=0.0, critic_std=1.0,
+        critic_mean=0.0, critic_std=1.0, training_config={},
     )
     return path
 

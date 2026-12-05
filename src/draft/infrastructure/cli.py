@@ -32,7 +32,7 @@ from price_predictor.infrastructure.cli_run_manifest import (
     labelled_paths,
     tag_subcommands,
 )
-from sealed.infrastructure.resume_inputs import inherited_paths, recorded_train_config
+from sealed.infrastructure.resume_inputs import inherited_paths, recorded_training_config
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -63,8 +63,9 @@ def _offline_checkpoint_dir(args: argparse.Namespace) -> Path | None:
         from draft.infrastructure.draft_agent_store import DraftAgentStore
 
         try:
-            recorded = (DraftAgentStore().load_checkpoint(Path(args.resume)).train_config
-                        or {}).get("checkpoint_dir")
+            recorded = DraftAgentStore().load_checkpoint(
+                Path(args.resume),
+            ).training_config.get("checkpoint_dir")
         except (OSError, ValueError, KeyError, RuntimeError):
             recorded = None  # the trainer reports an unreadable checkpoint itself
         if recorded:
@@ -77,7 +78,7 @@ def _offline_training_inputs(args: argparse.Namespace) -> list[str | Path | None
     its checkpoint recorded for those not given."""
     from draft.infrastructure.draft_agent_store import DraftAgentStore
 
-    recorded = recorded_train_config(DraftAgentStore().load_checkpoint, args.resume)
+    recorded = recorded_training_config(DraftAgentStore().load_checkpoint, args.resume)
     return [
         *inherited_paths(args, ("drafts_path", "cards_path", "card_embeddings_path"), recorded),
         args.resume, args.checkpoint,
