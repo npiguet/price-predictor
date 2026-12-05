@@ -22,7 +22,6 @@ from pathlib import Path
 from typing import Any
 
 from price_predictor.infrastructure.run_manifest import RunCommand, command_line, run_recorded
-from price_predictor.infrastructure.torch_checkpoint import exit_2_on_missing_entry
 
 logger = logging.getLogger(__name__)
 
@@ -162,7 +161,10 @@ def tag_subcommands(parser: argparse.ArgumentParser) -> None:
 
 
 def _run_handler(args: argparse.Namespace) -> int | None:
-    """``args.func(args)``; a checkpoint missing an entry the command needs exits 2."""
+    """``args.func(args)``; a checkpoint missing an entry the command needs exits 2.
+    Imported here, so that building a parser never loads torch."""
+    from price_predictor.infrastructure.torch_checkpoint import exit_2_on_missing_entry
+
     with exit_2_on_missing_entry():
         return args.func(args)
 
