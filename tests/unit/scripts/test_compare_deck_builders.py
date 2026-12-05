@@ -39,7 +39,7 @@ class _FakePickerUseCase:
 
 
 class _FakeForge:
-    def build_forge_decks(self, pools):
+    def build_forge_best_decks(self, pools):
         return [pool[:1] for pool in pools]
 
 

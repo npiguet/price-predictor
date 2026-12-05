@@ -18,7 +18,7 @@ from sealed.infrastructure.cli_common import (
 def _build_evaluate_scorer_parser(subparsers) -> None:
     eval_parser = subparsers.add_parser(
         "evaluate-scorer",
-        help="Evaluate the trained scorer against Forge's deck builder",
+        help="Evaluate the trained scorer against the forge-best deck",
     )
     eval_parser.set_defaults(func=run_evaluate_scorer)
     eval_parser.add_argument(

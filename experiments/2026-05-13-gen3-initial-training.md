@@ -42,7 +42,7 @@ chosen each run):
 | **Combined** | **~61% / ~39%**       | 6331  | **~+23 pp**         | −3.5 / +52.4 pp    | **47 / 48**    |
 
 Per-pool deck dumps are saved alongside the checkpoint as `...-decks.txt` /
-`...-decks-forge.txt` (run 1) and `...-decks2.txt` / `...-decks-forge2.txt`
+`...-decks-forge-best.txt` (run 1) and `...-decks2.txt` / `...-decks-forge-best2.txt`
 (run 2).
 
 This reverses the sign of gen1's known failure mode — "rates its own greedy
@@ -80,7 +80,7 @@ deck diversity beyond what a single "best" scorer would produce.
 
 256-d is the stronger scorer on scorer accuracy and was the model evaluated against
 `forge-best` above. Both checkpoints feed the next self-play generation as
-deck-builders alongside the existing Forge methods.
+deck-builders alongside the existing Forge build methods.
 
 ### Both encoders push above gen2's ~0.70 scorer accuracy plateau
 
@@ -410,7 +410,7 @@ Mitigations, in cost order:
   continues to iterate. Costs the ~0.3–0.7 pp marginal lift from
   fresh data.
 - **Re-weight encoder training by inverse method-pair frequency.**
-  Requires `train-encoder` to consume the method tags from
+  Requires `train-encoder` to consume the build methods from
   `cards-played.txt` (which it currently does not).
 
 The underlying Forge-AI piloting asymmetry is the root cause and

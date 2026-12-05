@@ -11,7 +11,7 @@
 
 As a model trainer, I want to generate a large dataset of sealed-format game outcomes so that the deck scorer (Phase 1) has sufficient training signal to learn which decks are strong.
 
-The user runs a single command that spawns multiple parallel workers. Each worker independently and repeatedly: picks a random sealed-legal expansion set, generates two booster pools (6 boosters each), builds a deck from each pool, plays a best-of-3 match via the Forge AI, and appends the outcome to a shared results file. The process runs indefinitely until the user stops it.
+The user runs a single command that spawns multiple parallel workers. Each worker independently and repeatedly: picks a random sealed-legal expansion set, generates two sealed pools (6 boosters each), builds a deck from each pool, plays a best-of-3 match via the Forge AI, and appends the outcome to a shared results file. The process runs indefinitely until the user stops it.
 
 **Why this priority**: Without the match-outcomes corpus, no subsequent phase of the sealed deck project can proceed. This is the foundational data generation step.
 
@@ -67,7 +67,7 @@ As a model trainer, I want matches to use a wide variety of sealed-legal expansi
 **Acceptance Scenarios**:
 
 1. **Given** the system is generating matches, **When** an expansion set is selected, **Then** it is chosen at random from all sets that provide "draft boosters" or "play boosters", excluding un-sets (joke sets) and aftermath-style sets.
-2. **Given** a set has been selected, **When** booster pools are generated, **Then** each of the two players receives cards from 6 independently generated boosters of that set (12 boosters total per match).
+2. **Given** a set has been selected, **When** sealed pools are generated, **Then** each of the two players receives cards from 6 independently generated boosters of that set (12 boosters total per match).
 
 ---
 
@@ -92,7 +92,7 @@ As a model trainer, I want matches to use a wide variety of sealed-legal expansi
 - Q: Are deck construction method weights configurable via CLI or hardcoded? → A: Hardcoded constants in source code.
 - Q: What is the worker process architecture? → A: Python supervisor spawns Java (forge-connector) worker subprocesses.
 - Q: How does colorless mana factor into land rebalancing? → A: Colorless {C} pips are not handled by the land rebalancing algorithm (Forge's built-in `LimitedDeckBuilder.addLands()` only supports WUBRG). Cards requiring {C} may be slightly disadvantaged, but this affects very few sets and cards — not enough examples for the model to learn from anyway. Accepted trade-off.
-- Q: How are ineligible sets (un-sets, aftermath) identified for exclusion? → A: Data-driven from Forge: a set is eligible if forge-connector can generate sealed boosters for it.
+- Q: How are sets that are not sealed-legal (un-sets, aftermath) identified for exclusion? → A: Data-driven from Forge: a set is sealed-legal if forge-connector can generate sealed boosters for it.
 - Q: How frequently should the supervisor print status? → A: Every 60 seconds.
 - Q: Should the output format include the expansion set name as an additional field? → A: No. Keep the 4-field format (`deck_A;deck_B;wins_A;wins_B`); set info is not needed in the output.
 - Q: Should the output record the deck construction method ID used for each deck? → A: No. Method distribution correctness is verified via code review and unit tests only; no runtime tracking needed.
@@ -101,7 +101,7 @@ As a model trainer, I want matches to use a wide variety of sealed-legal expansi
 
 ### Functional Requirements
 
-- **FR-001**: System MUST generate sealed-format match outcomes by selecting a random sealed-legal expansion set, producing two 6-booster pools **from that same set**, constructing a deck from each pool, playing a best-of-3 match, and recording the result.
+- **FR-001**: System MUST generate sealed-format match outcomes by selecting a random sealed-legal expansion set, producing two 6-booster sealed pools **from that same set**, constructing a deck from each pool, playing a best-of-3 match, and recording the result.
 - **FR-002**: System MUST support four deck construction methods selected randomly per deck with the following hardcoded weights:
   1. Standard Forge sealed deck generator (default weight 40%)
   2. Same as method 1, but N=3 random cards are swapped out of the deck and replaced by type-matched cards from the remaining pool: spells swap with spells, non-basic lands swap with non-basic lands (default weight 30%)
@@ -112,7 +112,7 @@ As a model trainer, I want matches to use a wide variety of sealed-legal expansi
 - **FR-005**: System MUST run multiple worker processes in parallel (configurable, default 12), all appending to the same output file.
 - **FR-006**: System MUST monitor worker processes and automatically restart any worker that dies unexpectedly, without affecting other workers or corrupting existing output data.
 - **FR-007**: When the supervisor receives an interrupt or termination signal (e.g. Ctrl+C), it MUST terminate all worker processes it started and exit cleanly, leaving no orphaned workers behind.
-- **FR-008**: System MUST exclude ineligible sets from the expansion set selection pool. A set is eligible if and only if forge-connector can successfully generate sealed boosters for it. This implicitly excludes un-sets, aftermath-style sets, and any other sets Forge does not support for sealed play.
+- **FR-008**: System MUST exclude sets that are not sealed-legal from the expansion set selection pool. A set is sealed-legal if and only if forge-connector can successfully generate sealed boosters for it. This implicitly excludes un-sets, aftermath-style sets, and any other sets Forge does not support for sealed play.
 - **FR-009**: System MUST be invocable via the command `python -m sealed match-outcomes`.
 - **FR-010**: Each card instance in a pool MUST be selectable at most once (matching physical sealed rules), even if multiple copies of that card exist in the pool.
 - **FR-011**: System MUST write output by appending to `./output/sealed/match-outcomes.txt`, creating the directory structure if it does not exist. If the file already exists from a previous run, new outcomes are appended (data accumulates across runs).
@@ -122,8 +122,8 @@ As a model trainer, I want matches to use a wide variety of sealed-legal expansi
 ### Key Entities
 
 - **Expansion Set**: An MTG expansion that supports sealed play (provides draft or play boosters). Excludes un-sets and aftermath-style sets.
-- **Booster Pool**: A collection of 84-90 cards generated from 6 boosters of a single expansion set. Each player in a match receives their own distinct pool.
-- **Deck**: A 40-card selection from a booster pool, consisting of approximately 23 non-land cards plus basic lands distributed according to the deck's mana requirements.
+- **Sealed Pool**: A collection of 84-90 cards generated from 6 boosters of a single expansion set. Each player in a match receives their own distinct pool.
+- **Deck**: A 40-card selection from a sealed pool, consisting of approximately 23 non-land cards plus basic lands distributed according to the deck's mana requirements.
 - **Match Outcome**: The result of a best-of-3 game between two decks, recording the card composition of each deck and the number of games won by each side.
 - **Worker**: An independent Java subprocess (running forge-connector) that generates and plays matches. Multiple workers run in parallel under a Python supervisor that restarts crashed workers.
 - **Supervisor**: A Python process (`python -m sealed match-outcomes`) that spawns and monitors Java worker subprocesses, handles restarts, prints status, and responds to termination signals.

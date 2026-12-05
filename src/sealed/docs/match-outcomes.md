@@ -5,10 +5,10 @@ Rules to respect when running or changing `match-outcomes`, its supervisor or it
 ## Deck choice
 
 - Each match chooses its decks independently:
-  - Side A is sampled from `--side-a-decks` if given, else built by one of the four Forge methods (weights 4:3:2:1) on a fresh pool from a random sealed-legal set.
-  - Side B is rolled between the four Forge methods (combined weight 10) on a fresh pool of deck A's set and, if `--side-b-decks` is given, that file (weight `--side-b-decks-weight`) filtered to deck A's set.
-- Mirror matches are excluded by equality of the card-name multiset. If no non-mirror file deck exists for deck A's set, the file roll falls back to the Forge methods.
-- With both flags absent the command must reproduce the original behaviour: four Forge methods on both sides, random sealed-legal set.
+  - Side A is sampled from `--side-a-decks` if given, else built by one of the four Forge build methods (weights 4:3:2:1) on a fresh pool from a random sealed-legal set.
+  - Side B is rolled between the four Forge build methods (combined weight 10) on a fresh pool of deck A's set and, if `--side-b-decks` is given, that file (weight `--side-b-decks-weight`) filtered to deck A's set.
+- Mirror matches are excluded by equality of the card-name multiset. If no non-mirror file deck exists for deck A's set, the file roll falls back to the Forge build methods.
+- With both flags absent the command must reproduce the original behaviour: four Forge build methods on both sides, random sealed-legal set.
 - `--best-of` must be a positive odd integer.
 - With `--exclude-cards`, no collected game holds a held-out card. Without it, the same command collects the full-strength games that become the effect model's card-disjoint validation stratum.
 

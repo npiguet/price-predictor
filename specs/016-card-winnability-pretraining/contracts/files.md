@@ -21,9 +21,9 @@ Field-by-field:
    in `match-outcomes.txt`.
 3. **`set_code`** — uppercase ASCII (e.g. `BLB`, `RVR`). Both decks come
    from this set.
-4. **`method_A`** — deck-A build-method tag (`forge-best`, `forge-3sub`,
+4. **`method_A`** — deck-A build method (`forge-best`, `forge-3sub`,
    `forge-8sub`, `random`, or a `LABEL` from a generated-decks file).
-5. **`method_B`** — deck-B build-method tag, same shape.
+5. **`method_B`** — deck-B build method, same shape.
 6. **`cards_played_A`** — `|`-separated **distinct** card names. Empty
    string if no non-basic cards were played by side A in this game.
 7. **`cards_played_B`** — same for side B.

@@ -113,7 +113,7 @@ Aggregate result of the Forge baseline evaluation.
 |-------|------|-------------|
 | pools_evaluated | int | Number of pools that completed evaluation |
 | total_games | int | Total individual games played across all matches |
-| wins_scorer | int | Games won by scorer-built decks |
+| wins_scorer | int | Games won by generated decks |
 | wins_forge | int | Games won by Forge-built decks |
 | win_rate | float | wins_scorer / total_games |
 

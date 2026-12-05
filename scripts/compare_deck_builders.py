@@ -211,7 +211,7 @@ def _run(args: argparse.Namespace) -> int:
     )
 
     _log("Building forge-best decks (Forge JVM)...")
-    forge_decks = EvaluationConnector().build_forge_decks(kept)
+    forge_decks = EvaluationConnector().build_forge_best_decks(kept)
 
     _log("Building deck-builder (scorer deck search) decks...")
     builder_decks = _build_builder_decks(

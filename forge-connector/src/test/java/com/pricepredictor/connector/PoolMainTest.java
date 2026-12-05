@@ -54,6 +54,6 @@ class PoolMainTest {
         assertEquals(3, lines.size(), lines.toString());
         Set<String> sets = lines.stream().map(PoolMainTest::setOf).collect(Collectors.toSet());
         assertEquals(1, sets.size(), sets.toString());
-        assertTrue(BoosterTemplates.eligibleSealedSets().containsAll(sets), sets.toString());
+        assertTrue(BoosterTemplates.sealedLegalSets().containsAll(sets), sets.toString());
     }
 }

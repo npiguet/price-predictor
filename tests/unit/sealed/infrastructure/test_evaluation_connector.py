@@ -55,7 +55,7 @@ class TestDeckBuilderCommand:
             "sealed.infrastructure.evaluation_connector.run_forge_worker",
             return_value=fake_result,
         ) as mock:
-            connector.build_forge_decks([["Card"]])
+            connector.build_forge_best_decks([["Card"]])
         mock.assert_called_once()
         assert mock.call_args[0][0] == (
             "com.pricepredictor.connector.DeckBuilderMain"
@@ -73,7 +73,7 @@ class TestOutcomeFilePath:
 
 class TestBuildForgeDecks:
     def test_parses_stdout_into_decks(self, stub_classpath):
-        """build_forge_decks splits stdout lines into lists of card names."""
+        """build_forge_best_decks splits stdout lines into lists of card names."""
         connector = EvaluationConnector()
         fake_result = MagicMock()
         fake_result.returncode = 0
@@ -84,14 +84,14 @@ class TestBuildForgeDecks:
             "sealed.infrastructure.evaluation_connector.run_forge_worker",
             return_value=fake_result,
         ):
-            decks = connector.build_forge_decks([["CardA", "CardB"], ["CardD", "CardE"]])
+            decks = connector.build_forge_best_decks([["CardA", "CardB"], ["CardD", "CardE"]])
 
         assert len(decks) == 2
         assert decks[0] == ["CardA", "CardB", "CardC"]
         assert decks[1] == ["CardD", "CardE", "CardF"]
 
     def test_raises_on_nonzero_exit(self, stub_classpath):
-        """build_forge_decks raises RuntimeError if DeckBuilderMain fails."""
+        """build_forge_best_decks raises RuntimeError if DeckBuilderMain fails."""
         connector = EvaluationConnector()
         fake_result = MagicMock()
         fake_result.returncode = 1
@@ -103,7 +103,7 @@ class TestBuildForgeDecks:
             return_value=fake_result,
         ):
             with pytest.raises(RuntimeError, match="DeckBuilderMain failed"):
-                connector.build_forge_decks([["CardA"]])
+                connector.build_forge_best_decks([["CardA"]])
 
     def test_raises_when_deck_count_differs_from_pool_count(self, stub_classpath):
         """A deck per pool is the contract: one deck for two pools raises
@@ -119,10 +119,10 @@ class TestBuildForgeDecks:
             return_value=fake_result,
         ):
             with pytest.raises(RuntimeError, match="1 decks for 2 pools"):
-                connector.build_forge_decks([["CardA"], ["CardD"]])
+                connector.build_forge_best_decks([["CardA"], ["CardD"]])
 
     def test_stdin_is_pipe_separated_pools(self, stub_classpath):
-        """build_forge_decks sends each pool as a pipe-separated line on stdin."""
+        """build_forge_best_decks sends each pool as a pipe-separated line on stdin."""
         connector = EvaluationConnector()
         fake_result = MagicMock()
         fake_result.returncode = 0
@@ -133,7 +133,7 @@ class TestBuildForgeDecks:
             "sealed.infrastructure.evaluation_connector.run_forge_worker",
             return_value=fake_result,
         ) as mock_run:
-            connector.build_forge_decks([["Card A", "Card B"]])
+            connector.build_forge_best_decks([["Card A", "Card B"]])
 
         stdin_text = mock_run.call_args.kwargs["input_text"]
         assert "Card A|Card B" in stdin_text

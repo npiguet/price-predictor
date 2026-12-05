@@ -31,17 +31,17 @@ import java.util.TreeMap;
  * <p>Optional system properties (configure side-A / side-B sources):
  * <ul>
  *   <li>{@code -Dside.a.decks.file=<path>} — sample deck A from this generated-decks
- *       file instead of using the 4 Forge methods on side A. The method tag for
- *       each scorer-built deck is read from the deck file's first column
+ *       file instead of using the 4 Forge build methods on side A. The build method for
+ *       each generated deck is read from the deck file's first column
  *       ({@code LABEL} field set by {@code build-decks --label}).</li>
  *   <li>{@code -Dside.b.decks.file=<path>} — additionally allow deck B to be
- *       sampled from this generated-decks file (the 4 Forge methods are still
+ *       sampled from this generated-decks file (the 4 Forge build methods are still
  *       used). Weight controlled by {@code -Dside.b.decks.weight}.</li>
  *   <li>{@code -Dside.b.decks.weight=<int>} — weight of the file-sampled side-B
- *       method relative to the 4 Forge methods (which carry total weight 10).
+ *       method relative to the 4 Forge build methods (which carry total weight 10).
  *       Default 4. Only meaningful when {@code -Dside.b.decks.file} is also set.</li>
  *   <li>{@code -Dsealed.decks.only=true} — force side B to always sample the
- *       decks file instead of rolling the 4 Forge methods; deck A already
+ *       decks file instead of rolling the 4 Forge build methods; deck A already
  *       comes from the file whenever {@code -Dside.a.decks.file} is set. For
  *       decks (coverage, variant) that belong to no set and carry a sentinel
  *       set code the Forge-method branch would fail to resolve against
@@ -262,8 +262,8 @@ public class MatchWorkerMain {
     }
 
     private static void runForever(WorkerConfig config) {
-        List<String> eligibleSets = BoosterTemplates.eligibleSealedSets();
-        System.out.println("Eligible sets: " + eligibleSets.size());
+        List<String> sealedLegalSets = BoosterTemplates.sealedLegalSets();
+        System.out.println("Sealed-legal sets: " + sealedLegalSets.size());
 
         MatchGenerator.DeckSource sideA = loadDecks(config.sideADecksFile(), "side-A");
         MatchGenerator.DeckSource sideB = loadDecks(config.sideBDecksFile(), "side-B");
@@ -292,7 +292,7 @@ public class MatchWorkerMain {
         stop.describe().ifPresent(System.out::println);
         GamePlayer gamePlayer = new GamePlayer(new GamePlayer.Config(
                 config.bestOf(), effectRecords, caps, stop, forge.game.Match::startGame));
-        MatchGenerator generator = MatchGenerator.builder(eligibleSets, config.runId())
+        MatchGenerator generator = MatchGenerator.builder(sealedLegalSets, config.runId())
                 .gamePlayer(gamePlayer)
                 .sideA(sideA)
                 .sideB(sideB, config.sideBWeight())

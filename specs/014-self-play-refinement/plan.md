@@ -17,7 +17,7 @@ Add a self-play refinement loop to the sealed deck scorer pipeline. The loop gen
 **Project Type**: CLI tool (two packages: `sealed` Python + `forge-connector` Java)
 **Performance Goals**: Self-play match throughput comparable to Phase 0 (same order of magnitude in matches/hour)
 **Constraints**: JVM memory ≤1200MB per worker; Forge AI games can crash the JVM (handled by crash recovery)
-**Scale/Scope**: ~10,000 pools/decks per iteration; ~215 eligible sealed-legal sets
+**Scale/Scope**: ~10,000 pools/decks per iteration; ~215 sealed-legal sets
 
 ## Constitution Check
 
@@ -81,7 +81,7 @@ src/sealed/
 
 forge-connector/src/main/java/com/pricepredictor/connector/
 ├── PoolMain.java                # MODIFIED: random set per pool when --set omitted, one random set for every pool under --one-random-set, set code prefix in output
-├── BoosterTemplates.java        # UNCHANGED (reused): eligibleSealedSets(), the one sealed-legal set rule
+├── BoosterTemplates.java        # UNCHANGED (reused): sealedLegalSets(), the one sealed-legal set rule
 ├── MatchWorkerMain.java         # MODIFIED: read -Dgenerated.decks.file, switch to SelfPlayMatchGenerator
 ├── SelfPlayMatchGenerator.java  # NEW: self-play match generation with methods 1-5
 ├── GeneratedDecksIndex.java     # NEW: in-memory index of generated-decks file

@@ -5,7 +5,7 @@
 
 ## Summary
 
-Generate a large dataset of sealed-format match outcomes for training a deck scorer. A Python supervisor (`python -m sealed match-outcomes`) spawns configurable Java worker subprocesses (forge-connector), each of which independently picks a random sealed-legal set, generates two 6-booster pools, constructs decks using four weighted methods, plays best-of-3 matches via Forge AI, and appends results to a shared flat file. The supervisor monitors workers, restarts crashes, reports status every 60 seconds, and handles clean shutdown.
+Generate a large dataset of sealed-format match outcomes for training a deck scorer. A Python supervisor (`python -m sealed match-outcomes`) spawns configurable Java worker subprocesses (forge-connector), each of which independently picks a random sealed-legal set, generates two 6-booster sealed pools, constructs decks using four weighted methods, plays best-of-3 matches via Forge AI, and appends results to a shared flat file. The supervisor monitors workers, restarts crashes, reports status every 60 seconds, and handles clean shutdown.
 
 ## Technical Context
 
@@ -122,10 +122,10 @@ Core orchestration: one call = one complete match.
 
 ```java
 public class MatchGenerator {
-    // Dependencies: DeckBuilder, GamePlayer, list of eligible set codes
+    // Dependencies: DeckBuilder, GamePlayer, list of sealed-legal set codes
 
     public MatchResult generateMatch() {
-        // 1. Pick random set from eligible sets
+        // 1. Pick random set from sealed-legal sets
         // 2. Generate 2 pools (6 boosters each) via PoolGenerator
         // 3. Build deck from each pool via DeckBuilder (random method)
         // 4. Play best-of-3 via GamePlayer

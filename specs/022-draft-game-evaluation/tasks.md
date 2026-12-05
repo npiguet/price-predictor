@@ -153,7 +153,7 @@ separate rows in the tally and meet head-to-head in the pairwise matrix.
 ## Phase 7: Polish & Cross-Cutting Concerns
 
 - [X] T028 [P] Document the `play-draft-games` subcommand in `src/draft/CLAUDE.md`, including its flags, the `forge-native` label, and that reporting is `scripts/analyze_winrates.py`
-- [X] T029 [P] Add the `draft-games.txt` output to the corpus-file-formats section of the root `CLAUDE.md`, noting it reuses the sealed match-outcome format with agent labels as method tags
+- [X] T029 [P] Add the `draft-games.txt` output to the corpus-file-formats section of the root `CLAUDE.md`, noting it reuses the sealed match-outcome format with agent labels as build methods
 - [X] T030 [P] Add the evaluation workflow to `README.md` per constitution Principle VI
 - [X] T031 [P] Correct the `_kill_oldest_worker` docstring, which attributed recycling to JVM slowdown rather than to workers hanging in near-infinite loops — done as part of T003, the method having moved to `forge_jvm.py`
 - [X] T032 [P] Correct the root `CLAUDE.md` description of `forge-connector` as "zero-dependency (stdlib-only)" — it declares `minlog` and ships a `jar-with-dependencies` assembly

@@ -176,7 +176,7 @@ class EvaluateScorerUseCase:
         a_scores = score_decks(model, a_decks, locator)
         b_scores = score_decks(model, b_decks, locator)
         write_decks_file(work_dir / "decks-scorer.txt", a_decks, locator, a_scores)
-        write_decks_file(work_dir / "decks-forge.txt", b_decks, locator, b_scores)
+        write_decks_file(work_dir / "decks-forge-best.txt", b_decks, locator, b_scores)
 
 
 def _mana_value(cost: str) -> int:
@@ -233,7 +233,7 @@ def build_deck_pairs(
     locator: ConvertedCardLocator,
     eval_connector: EvaluationConnector,
 ) -> tuple[list[list[str]], list[list[str]]]:
-    """Build a scorer deck (A) and a Forge deck (B) for every usable pool.
+    """Build a scorer deck (A) and a forge-best deck (B) for every usable pool.
 
     Which pools are usable is decided before either side builds, so the
     i-th A-deck and the i-th B-deck always come from the same pool: a pool
@@ -250,8 +250,8 @@ def build_deck_pairs(
     print(f"Building {len(usable)} scorer decks (A)...")
     a_decks = _build_a_decks(model, usable, locator)
 
-    print(f"Building {len(usable)} Forge decks (B)...")
-    b_decks = eval_connector.build_forge_decks(usable)
+    print(f"Building {len(usable)} forge-best decks (B)...")
+    b_decks = eval_connector.build_forge_best_decks(usable)
     return a_decks, b_decks
 
 

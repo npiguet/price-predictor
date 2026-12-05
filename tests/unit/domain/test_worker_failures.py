@@ -181,7 +181,7 @@ def test_a_failure_line_behind_interleaved_output_is_still_found(kind):
 
 @pytest.mark.parametrize("line", [
     "Match format: best-of-1",
-    "Eligible sets: 120",
+    "Sealed-legal sets: 120",
     "Loaded 500 coverage decks.",
     "Loading coverage decks from x",
     "Directed forks: none",

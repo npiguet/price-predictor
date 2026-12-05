@@ -19,7 +19,7 @@
 
 **Purpose**: Random sealed-legal set selection in the Java pool worker, which multiple user stories depend on.
 
-- [X] T001 [P] Add a `--one-random-set` switch to `forge-connector/src/main/java/com/pricepredictor/connector/PoolMain.java`: with no `--set`, draw one set from `BoosterTemplates.eligibleSealedSets()` (the one sealed-legal set rule) and open every pool from it; refuse `--set` beside it. Add `one_random_set` to `PoolConnector.generate()` in `src/sealed/infrastructure/pool_connector.py`, passing the switch.
+- [X] T001 [P] Add a `--one-random-set` switch to `forge-connector/src/main/java/com/pricepredictor/connector/PoolMain.java`: with no `--set`, draw one set from `BoosterTemplates.sealedLegalSets()` (the one sealed-legal set rule) and open every pool from it; refuse `--set` beside it. Add `one_random_set` to `PoolConnector.generate()` in `src/sealed/infrastructure/pool_connector.py`, passing the switch.
 - [X] T002 [P] Test it: `PoolMainTest` (every pool from one sealed-legal set), `ToolMainExitTest` (`--set` with `--one-random-set` refused), and `tests/unit/sealed/infrastructure/test_pool_connector.py` (the switch reaches the worker).
 
 **Checkpoint**: A single random sealed-legal set for a whole pools file is available for US4 (evaluate-scorer).
@@ -55,7 +55,7 @@
 
 ### Implementation for User Story 1
 
-- [X] T010 [US1] Modify `PoolMain.java` at `forge-connector/src/main/java/com/pricepredictor/connector/PoolMain.java` to support omitting `--set`: when `--set` is not provided, select a random eligible set per pool using `MatchGenerator.computeEligibleSets()`. Each pool line must still be prefixed with its (randomly chosen) set code.
+- [X] T010 [US1] Modify `PoolMain.java` at `forge-connector/src/main/java/com/pricepredictor/connector/PoolMain.java` to support omitting `--set`: when `--set` is not provided, select a random sealed-legal set per pool using `MatchGenerator.computeSealedLegalSets()`. Each pool line must still be prefixed with its (randomly chosen) set code.
 - [X] T011 [US1] Modify `PoolConnector.generate()` in `src/sealed/infrastructure/pool_connector.py` to accept `set_code: str | None`. When `None`, omit the `--set` argument from the Java command. Update the method signature and docstring.
 - [X] T012 [US1] Modify `GeneratePoolsUseCase.execute()` in `src/sealed/application/generate_pools.py` to accept `set_code: str | None` and pass it through to `PoolConnector.generate()`.
 - [X] T013 [US1] Modify the `generate-pools` CLI parser in `src/sealed/infrastructure/cli.py:66-89` — change `--set` default from `"RVR"` to `None`, update the `--pools-path` default logic (when `--set` is `None`, default to `output/sealed/pools/`; when `--set` is given, keep `output/sealed/pools/{set}/`), and update help text to document both defaults per FR-001.
@@ -87,7 +87,7 @@
 
 ## Phase 5: User Story 3 — Self-Play Match Generation (Priority: P3)
 
-**Goal**: `match-outcomes --generated-decks-path <file>` runs self-play matches — each match pits a scorer-built deck (from file) against an opponent built by one of 5 weighted methods, enforcing same-set pairing.
+**Goal**: `match-outcomes --generated-decks-path <file>` runs self-play matches — each match pits a generated deck (from file) against an opponent built by one of 5 weighted methods, enforcing same-set pairing.
 
 **Independent Test**: Run `match-outcomes --generated-decks-path <file>` and verify new match outcome lines are appended to `match-outcomes.txt`.
 
@@ -101,7 +101,7 @@
 ### Implementation for User Story 3
 
 - [X] T023 [US3] Create `GeneratedDecksIndex` Java class in `forge-connector/src/main/java/com/pricepredictor/connector/GeneratedDecksIndex.java` — parse a generated-decks file into an in-memory index. Fields: `allDecks` (list of parsed lines), `decksBySet` (map from set code to list of decks). Methods: `randomDeck(Random)`, `randomDeckFromSet(String setCode, GeneratedDeck exclude, Random)`. Use a `GeneratedDeck` record (inner or separate) with `setCode` and `cardNames` fields. Prior art: file format from `data-model.md`.
-- [X] T024 [US3] Create `SelfPlayMatchGenerator` Java class in `forge-connector/src/main/java/com/pricepredictor/connector/SelfPlayMatchGenerator.java` — generates one self-play match per call. Constructor takes `GeneratedDecksIndex`, `DeckBuilder`, `PoolGenerator`, `GamePlayer`, `List<String> eligibleSets`. Method `generateMatch()`: pick random deck A from index, roll for method 1-5 with weights 4:3:2:1:4, build deck B accordingly (methods 1-4: generate pool from deck A's set, build via DeckBuilder; method 5: pick from index with same set, exclude deck A), play best-of-3, return `MatchResult`. Prior art: `MatchGenerator.java:74-88`.
+- [X] T024 [US3] Create `SelfPlayMatchGenerator` Java class in `forge-connector/src/main/java/com/pricepredictor/connector/SelfPlayMatchGenerator.java` — generates one self-play match per call. Constructor takes `GeneratedDecksIndex`, `DeckBuilder`, `PoolGenerator`, `GamePlayer`, `List<String> sealedLegalSets`. Method `generateMatch()`: pick random deck A from index, roll for method 1-5 with weights 4:3:2:1:4, build deck B accordingly (methods 1-4: generate pool from deck A's set, build via DeckBuilder; method 5: pick from index with same set, exclude deck A), play best-of-3, return `MatchResult`. Prior art: `MatchGenerator.java:74-88`.
 - [X] T025 [US3] Modify `MatchWorkerMain.java` at `forge-connector/src/main/java/com/pricepredictor/connector/MatchWorkerMain.java` — read optional `-Dgenerated.decks.file` system property. When set, load the file into `GeneratedDecksIndex`, create `SelfPlayMatchGenerator`, and use it in the match loop. When absent, use existing `MatchGenerator` (Phase 0 behavior unchanged). Prior art: existing `MatchWorkerMain.java` structure.
 - [X] T026 [US3] Modify `MatchWorkerConnector.start()` in `src/sealed/infrastructure/match_worker_connector.py` — add optional `generated_decks_path: Path | None = None` parameter. When not `None`, add `"generated.decks.file": str(generated_decks_path)` to the `system_properties` dict passed to `build_jvm_command()`.
 - [X] T027 [US3] Modify `MatchOutcomeSupervisor.__init__()` in `src/sealed/application/match_outcomes.py` — add optional `generated_decks_path: Path | None = None` parameter, store it, and forward it to `self._connector.start()` in `_start_worker()`.

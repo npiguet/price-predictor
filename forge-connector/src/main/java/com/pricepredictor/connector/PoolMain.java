@@ -102,7 +102,7 @@ public class PoolMain {
         if (sets.isRandom()) {
             System.out.println("Generating " + poolCount
                     + " sealed pools from random sets ("
-                    + sets.eligibleCount() + " eligible)...");
+                    + sets.sealedLegalCount() + " sealed-legal)...");
         } else {
             System.out.println("Generating " + poolCount + " " + setCode + " sealed pools...");
         }

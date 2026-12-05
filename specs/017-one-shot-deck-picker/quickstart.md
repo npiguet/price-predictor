@@ -38,7 +38,7 @@ is non-degenerate per spec § 3.6. This is **not** a CLI subcommand by design
 1. Compute `sigma_random_band` and `delta_forge_vs_random` from
    `output/sealed/match-outcomes.txt` using a one-off script: load the
    scorer, score every deck in the file, compute the std of scores within
-   the `random` build-method tag and the mean difference between
+   the `random` build method and the mean difference between
    `forge-best` and `random` mean scores.
 2. Instantiate a fresh `DeckPicker(DeckPickerConfig(embedding_dim=<cache
    width>, ...))`, sample 100 pools from `output/sealed/pools/pools.txt`,
@@ -209,7 +209,7 @@ python -m sealed match-outcomes `
   --best-of 7
 ```
 
-This rolls the picker against the four Forge methods on the right side. The
+This rolls the picker against the four Forge build methods on the right side. The
 resulting `match-outcomes.txt` rows feed the next `train-scorer` run.
 
 ## Troubleshooting

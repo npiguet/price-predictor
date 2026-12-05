@@ -206,7 +206,7 @@ timestamp;run_id;set_code;method_A;method_B;cards_played_A;cards_played_B;cards_
 | `timestamp`            | ISO 8601 UTC         | Game completion time. Same format used by `match-outcomes.txt`.                                                                                            |
 | `run_id`               | UUID                 | Identifies the supervisor invocation. Matches the parent match's `run_id` in `match-outcomes.txt`, so the two files are joinable on `run_id`.              |
 | `set_code`             | string               | MTG set code; matches the per-match value.                                                                                                                 |
-| `method_A`, `method_B` | string               | Generation-method tags.                                                                                                                                    |
+| `method_A`, `method_B` | string               | Deck label.                                                                                                                                    |
 | `cards_played_X`       | pipe-separated names | Non-basic cards from side X's deck that entered the battlefield or stack during this game.                                                                 |
 | `cards_not_played_X`   | pipe-separated names | Remaining non-basic cards in side X's deck. `cards_played_X ∪ cards_not_played_X` reconstructs side X's full deck *minus basic lands*.                     |
 | `winner`               | `A` or `B`           | Game winner.                                                                                                                                               |

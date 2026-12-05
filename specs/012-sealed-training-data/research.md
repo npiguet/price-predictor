@@ -120,9 +120,9 @@ For methods 2-4, the rebalancing flow is: extract spells and non-basic lands sep
 - Passing nonland cards to `SealedDeckBuilder` as a pool — rejected after testing confirmed it re-selects a subset, producing severely land-heavy decks (32 lands observed).
 - Custom land allocation with {C}/Wastes support — rejected because the added complexity is not justified by the negligible number of affected cards.
 
-## R8: Eligible Set Selection
+## R8: Sealed-Legal Set Selection
 
-**Decision**: Build the eligible set list at worker startup by filtering with two criteria:
+**Decision**: Build the sealed-legal set list at worker startup by filtering with two criteria:
 1. Set has a draft booster template: `edition.getBoosterTemplate("Draft") != null`
 2. Set is not an un-set: `edition.getType() != CardEdition.Type.FUNNY`
 

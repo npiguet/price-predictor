@@ -80,8 +80,8 @@ def _add_side_deck_flags(match_parser: argparse.ArgumentParser) -> None:
         help=(
             "Optional path to a generated-decks file (built by build-decks)."
             " When given, deck A in every match is sampled from this file"
-            " and the 4 Forge methods are NOT used to produce side A. When"
-            " omitted, side A is built by the 4 Forge methods (weights"
+            " and the 4 Forge build methods are NOT used to produce side A. When"
+            " omitted, side A is built by the 4 Forge build methods (weights"
             " 4:3:2:1) on a freshly-generated pool from a random sealed-legal"
             " set, like Phase 0."
         ),
@@ -91,10 +91,10 @@ def _add_side_deck_flags(match_parser: argparse.ArgumentParser) -> None:
         default=None,
         help=(
             "Optional path to a generated-decks file. When given, deck B is"
-            " produced by the 4 Forge methods (weights 4:3:2:1) PLUS sampling"
+            " produced by the 4 Forge build methods (weights 4:3:2:1) PLUS sampling"
             " from this file (weight --side-b-decks-weight). When omitted,"
-            " deck B is produced by the 4 Forge methods only. The Forge"
-            " methods always run, regardless of this flag — same-set pairing"
+            " deck B is produced by the 4 Forge build methods only. The Forge"
+            " build methods always run, regardless of this flag — same-set pairing"
             " on deck A's set code is preserved."
         ),
     )
@@ -103,10 +103,10 @@ def _add_side_deck_flags(match_parser: argparse.ArgumentParser) -> None:
         type=int,
         default=argparse.SUPPRESS,
         help=(
-            "Weight of the file-sampled side-B method relative to the 4 Forge"
-            f" methods (which carry weights 4:3:2:1, total 10). Default:"
+            "Weight of the file-sampled side-B build method relative to the 4 Forge"
+            f" build methods (which carry weights 4:3:2:1, total 10). Default:"
             f" {DEFAULT_SIDE_B_DECKS_WEIGHT}. Set higher to oversample"
-            " scorer-built decks against Forge methods (e.g. 8 for a gen3 run"
+            " generated decks against Forge build methods (e.g. 8 for a gen3 run"
             " that needs strong gen1+gen2 representation on side B). Only"
             " meaningful when --side-b-decks is given; supplying it without"
             " --side-b-decks is an error."

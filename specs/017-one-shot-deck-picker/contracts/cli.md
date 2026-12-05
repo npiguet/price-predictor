@@ -99,7 +99,7 @@ a `generated-decks.txt` file consumable by `match-outcomes`.
 | `--pools-path` | path | _(required)_ | Input pools file. Same format as `build-decks --pools-path`. |
 | `--picker-checkpoint` | path | `models/sealed/picker/latest.pt` | Picker weights (FR-026). |
 | `--cards-path` | path | `output/cardsfolder/` | Directory of `.npz` card-embedding files (FR-026). |
-| `--label` | string | _(required)_ | Generation-method tag written as the first column of every output line (FR-027). Must not contain `;`, `\|`, or whitespace (reuses `_parse_label`). |
+| `--label` | string | _(required)_ | Deck label written as the first column of every output line (FR-027). Must not contain `;`, `\|`, or whitespace (reuses `_parse_label`). |
 | `--output` | path | `output/sealed/generated-decks.txt` | Output deck file. |
 | `--resume` | flag | `False` | Append-and-skip semantics: count complete lines already in `--output`, skip that many pools from the front of `--pools-path`, append remaining decks. Without this flag the output file is truncated (FR-028). |
 

@@ -83,7 +83,7 @@ chosen spells' color requirements.
 ### 1.1 Pick decomposition: the spell quota
 
 A finished sealed deck is 40 cards: 23 spells + some number of
-nonbasic lands (typically 0–6 in practice, since a 6-booster pool
+nonbasic lands (typically 0–6 in practice, since a 6-booster sealed pool
 rarely contains more than 6 nonbasic lands total) + basic lands
 filling the remainder. The picker's top-K selection accumulates
 spells until the 23-spell quota is met; nonbasic lands appearing
@@ -411,7 +411,7 @@ observed score variation on decks of similar quality.
    corpus, one-off:
    - Score every deck in `match-outcomes-all.txt` with the gen4-512
      scorer (or load cached scores if available).
-   - **Within-band std**: filter to one method tag — `random` is
+   - **Within-band std**: filter to one build method — `random` is
      the relevant one, ~5500 deck-sides — and report the std of
      scores within that band. This is the scorer's natural
      discriminative spread on nominally-similar (random-built)
@@ -525,7 +525,7 @@ format (`LABEL;SET_CODE;Card1|Card2|...|Card40` per line).
 | `--pools-path` | _(required)_ | Input pools file. |
 | `--picker-checkpoint` | `models/sealed/picker/latest.pt` | Picker weights. |
 | `--cards-path` | `output/cardsfolder/` | the stored card embeddings. |
-| `--label` | _(required)_ | Generation-method tag (mirrors `build-decks --label`). Used as `method_A`/`method_B` when these decks feed `match-outcomes`. |
+| `--label` | _(required)_ | Deck label (mirrors `build-decks --label`). Used as `method_A`/`method_B` when these decks feed `match-outcomes`. |
 | `--output` | `output/sealed/generated-decks.txt` | Output deck file. |
 | `--resume` | off | Append-and-skip semantics matching `build-decks --resume`. |
 

@@ -44,8 +44,8 @@ def _count_outcomes(path: Path) -> int:
 class EvaluationConnector:
     """Coordinates Java processes for scorer evaluation."""
 
-    def build_forge_decks(self, pools: list[list[str]]) -> list[list[str]]:
-        """Build one Forge deck per pool using DeckBuilderMain.
+    def build_forge_best_decks(self, pools: list[list[str]]) -> list[list[str]]:
+        """Build one forge-best deck per pool using DeckBuilderMain.
 
         Sends all pools to a single JVM invocation via stdin (one pool per
         line, pipe-separated card names) and reads back one built deck per

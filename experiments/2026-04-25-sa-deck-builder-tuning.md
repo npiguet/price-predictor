@@ -22,7 +22,7 @@ Two structural problems with this for sealed deck-building:
   shows up once *all* off-color cards are gone, when the mana base works),
   which makes it especially hard for single-step search.
 
-This explains the recurring observation that scorer-built decks use too many
+This explains the recurring observation that generated decks use too many
 colors compared to Forge's archetype-aware builder.
 
 ## What was added
@@ -350,7 +350,7 @@ recommended at current settings — equivalent mean score to `--restarts 4`,
 ### Score ≠ deck quality
 
 Important caveat (unchanged from the gen-1 analysis): the scorer is known
-to be miscalibrated (multi-color preference, scorer-built decks losing to
+to be miscalibrated (multi-color preference, generated decks losing to
 Forge despite scoring well — see `feedback_card_encoder.md`-adjacent
 observations and `project_scorer_overconfidence.md`). All SA can do is find
 decks the scorer *thinks* are best. A higher-scoring deck can be a

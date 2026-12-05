@@ -18,7 +18,7 @@ import java.util.Random;
  * <p>File format: one deck per line, {@code LABEL;SET_CODE;Card1|Card2|...|Card40},
  * and a steered variant round's deck adds the rule it is aimed at as a fourth
  * field, {@code LABEL;SET_CODE;Card1|...|Card40;RULE} (FR-058d).
- * The {@code LABEL} field is the generation-method tag set by
+ * The {@code LABEL} field is the deck label set by
  * {@code build-decks --label} and used as the {@code method_A} / {@code method_B}
  * value when this deck is sampled into a match.
  *
@@ -33,7 +33,7 @@ public class GeneratedDecksIndex {
     /**
      * One parsed deck line.
      *
-     * @param label     Generation-method tag (the line's first {@code ';'}-delimited field)
+     * @param label     Deck label (the line's first {@code ';'}-delimited field)
      * @param setCode   MTG set code (the second {@code ';'}-delimited field)
      * @param cardNames 40 card names (the pipe-separated third field)
      * @param rule      the rule a steered deck is aimed at (the fourth field),

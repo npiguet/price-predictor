@@ -39,7 +39,7 @@ A collection of cards from 6 boosters of a single expansion set. Two pools are g
 
 ### Deck
 
-A 40-card deck constructed from a booster pool. Not persisted directly — serialized as part of MatchOutcome.
+A 40-card deck constructed from a sealed pool. Not persisted directly — serialized as part of MatchOutcome.
 
 | Field | Type | Description |
 |-------|------|-------------|

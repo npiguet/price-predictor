@@ -110,9 +110,9 @@ def _add_build_decks_io_flags(build_parser: argparse.ArgumentParser) -> None:
         type=_parse_label,
         required=True,
         help=(
-            "Generation-method tag written as the first column of every output "
+            "Deck label written as the first column of every output "
             "line (e.g. 'gen-3'). Recorded by match-outcomes self-play as the "
-            "method tag for any match where this deck is sampled. Must be a "
+            "build method for any match where this deck is sampled. Must be a "
             "non-empty string without ';', '|', or whitespace."
         ),
     )
@@ -220,7 +220,7 @@ def _build_pick_decks_parser(subparsers) -> None:
     parser.add_argument(
         "--label", type=_parse_label, required=True,
         help=(
-            "Generation-method tag written as the first column of every output "
+            "Deck label written as the first column of every output "
             "line. Must be non-empty without ';', '|', or whitespace."
         ),
     )

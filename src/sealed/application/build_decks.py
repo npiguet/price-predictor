@@ -34,7 +34,7 @@ def _log(message: str) -> None:
 class BuildDecksConfig:
     pools_path: Path
     label: str
-    """Generation-method tag written as the first column of every output line.
+    """Deck label written as the first column of every output line.
 
     Identifies which build-decks invocation (e.g. ``"gen-3"``) produced each
     deck. Consumed by ``match-outcomes`` self-play as the ``method_A`` /

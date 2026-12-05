@@ -75,25 +75,25 @@ class RoundRobinResults:
             "=== Evaluation Results ===",
             f"Pools: {self.n_pools}  |  Matches: {self.n_matches}  |  Games: {self.total_games}",
             "",
-            f"{'':<28}{'Per-game':>10}{'Per-match':>12}",
-            f"{'Scorer aggregate win rate:':<28}"
+            f"{'':<31}{'Per-game':>10}{'Per-match':>12}",
+            f"{'Scorer aggregate win rate:':<31}"
             f"{self.a_aggregate_win_rate:>10.1%}"
             f"{self.a_aggregate_match_win_rate:>12.1%}",
-            f"{'Forge  aggregate win rate:':<28}"
+            f"{'Forge-best aggregate win rate:':<31}"
             f"{self.b_aggregate_win_rate:>10.1%}"
             f"{self.b_aggregate_match_win_rate:>12.1%}",
         ]
 
         if self.a_win_rates:
             lines.append("")
-            lines.append("Per-pool comparison (scorer vs Forge from same pool):")
+            lines.append("Per-pool comparison (scorer vs forge-best from the same pool):")
             lines.append(
-                f"{'':<11}{'----- per-game -----':<24}{'----- per-match -----'}"
+                f"{'':<11}{'----- per-game -----':<29}{'----- per-match -----'}"
             )
             lines.append(
                 f"{'':<11}"
-                f"{'scorer':>7}{'forge':>7}{'delta':>8}   "
-                f"{'scorer':>7}{'forge':>7}{'delta':>8}"
+                f"{'scorer':>7}{'forge-best':>11}{'delta':>8}   "
+                f"{'scorer':>7}{'forge-best':>11}{'delta':>8}"
             )
             for i in range(len(self.a_win_rates)):
                 ar = self.a_win_rates[i]
@@ -104,8 +104,8 @@ class RoundRobinResults:
                 dm = self.pool_match_deltas[i]
                 lines.append(
                     f"  Pool {i + 1:2d}: "
-                    f"{ar:>7.1%}{br:>7.1%}{_signed_pct(d):>8}   "
-                    f"{am:>7.1%}{bm:>7.1%}{_signed_pct(dm):>8}"
+                    f"{ar:>7.1%}{br:>11.1%}{_signed_pct(d):>8}   "
+                    f"{am:>7.1%}{bm:>11.1%}{_signed_pct(dm):>8}"
                 )
             mean_delta = sum(self.pool_deltas) / len(self.pool_deltas)
             mean_match_delta = (

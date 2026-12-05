@@ -27,14 +27,14 @@ from multiple sets, each line prefixed with its set code.
 2. **Given** `generate-pools` is invoked with `--set MH3`, **When** pool generation completes,
    **Then** every line in `pools.txt` begins with `MH3;` and the card names follow.
 3. **Given** `generate-pools` is invoked without `--set`, **When** a set is randomly selected,
-   **Then** only sets with a draft booster template and not of type "funny" (un-sets) are eligible.
+   **Then** only sets with a draft booster template and not of type "funny" (un-sets) are sealed-legal.
 
 ---
 
 ### User Story 2 — Build Scorer Decks from Pools (Priority: P2)
 
 As a practitioner, I want to feed pools through the scorer-guided deck search and
-produce a generated-decks file so that the Java match generator can use scorer-built decks
+produce a generated-decks file so that the Java match generator can use generated decks
 without needing access to the Python model at runtime.
 
 **Why this priority**: The generated-decks file is the bridge between the Python scorer and
@@ -61,7 +61,7 @@ verify the output file has one 40-card deck per input pool with correct set code
 ### User Story 3 — Self-Play Match Generation (Priority: P3)
 
 As a practitioner, I want to run `match-outcomes` with a `--generated-decks-path` argument
-so that each match pits a scorer-built deck against an opponent built by one of five methods,
+so that each match pits a generated deck against an opponent built by one of five methods,
 all enforcing same-set pairing.
 
 **Why this priority**: This is the core self-play capability — the reason the feature exists.
@@ -113,7 +113,7 @@ pools come from a randomly selected set. Run with `--set RVR` and verify all poo
 
 - What happens when a generated-decks file contains no other deck with the same set code as
   deck A when method 5 is selected? (Deck B must differ from deck A, so at least 2 decks
-  from the same set are needed.) With 10,000 decks across ~215 eligible sets, this is
+  from the same set are needed.) With 10,000 decks across ~215 sealed-legal sets, this is
   statistically negligible and not handled — accepted trade-off.
 - What happens when `build-decks` encounters a pool with fewer than 23 non-land cards that
   have valid embeddings? The deck search should return the best deck possible from the
@@ -155,7 +155,7 @@ pools come from a randomly selected set. Run with `--set RVR` and verify all poo
   | 2      | 3      | Forge builder + 3 type-matched swaps + land rebalance |
   | 3      | 2      | Forge builder + 8 type-matched swaps + land rebalance |
   | 4      | 1      | 23 random spells + land rebalance |
-  | 5      | 4      | Random scorer-built deck from the generated-decks file |
+  | 5      | 4      | Random generated deck from the generated-decks file |
 
   Methods 1–4 match the existing Phase 0 deck-building strategies. Method 5 is the only
   new addition for self-play.

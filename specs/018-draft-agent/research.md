@@ -62,7 +62,7 @@ The feature mirrors **`sealed`** in every structural respect:
 - **Java worker**: `DraftWorkerMain` joins the existing
   `forge-connector` main classes (`PoolMain`, `MatchWorkerMain`,
   `ValidationWorkerMain`), reusing `ForgeEnvironmentInitializer`, the
-  `BoosterTemplates.eligibleSealedSets()` sealed-legal set list, and the
+  `BoosterTemplates.sealedLegalSets()` sealed-legal set list, and the
   sentinel-flush stdout style.
 - **Test style**: fast fixture-based unit tests under `tests/unit/draft/`
   (mirroring `tests/unit/sealed/`); any Forge-dependent worker test tagged

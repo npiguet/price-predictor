@@ -42,17 +42,17 @@ class WorkerDecks:
 
     Attributes:
         side_a: When given, the worker samples deck A from this
-            generated-decks file instead of using the 4 Forge methods on side
+            generated-decks file instead of using the 4 Forge build methods on side
             A (``-Dside.a.decks.file``).
         side_b: When given, the worker rolls deck B between the 4 Forge
-            methods (weights 4:3:2:1) and sampling from this file (weight
-            ``side_b_weight``); when None, deck B uses Forge methods only
+            build methods (weights 4:3:2:1) and sampling from this file (weight
+            ``side_b_weight``); when None, deck B uses Forge build methods only
             (``-Dside.b.decks.file``).
-        side_b_weight: Weight of the file-sampled side-B method relative to
-            the Forge methods; ignored without ``side_b``
+        side_b_weight: Weight of the file-sampled side-B build method relative to
+            the Forge build methods; ignored without ``side_b``
             (``-Dside.b.decks.weight``).
         decks_only: Both sides sample from the decks file instead of rolling
-            the 4 Forge methods, and no pool is opened
+            the 4 Forge build methods, and no pool is opened
             (``-Dsealed.decks.only=true``): for decks that belong to no set —
             a coverage or variant deck drawn from the whole corpus — where
             resolving the set code would fail.

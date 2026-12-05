@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class MatchGeneratorRoutingTest {
 
-    private static final List<String> ELIGIBLE = List.of("MH3", "BLB", "RVR");
+    private static final List<String> SEALED_LEGAL = List.of("MH3", "BLB", "RVR");
 
     private static DeckSource oneDeckFile() {
         return file(new GeneratedDecksIndex(List.of(
@@ -33,7 +33,7 @@ class MatchGeneratorRoutingTest {
     }
 
     private static MatchGenerator.Builder generator() {
-        return MatchGenerator.builder(ELIGIBLE, RUN_ID).random(new Random(0));
+        return MatchGenerator.builder(SEALED_LEGAL, RUN_ID).random(new Random(0));
     }
 
     // ── configuration validation ──────────────────────────────────────────────
@@ -41,13 +41,13 @@ class MatchGeneratorRoutingTest {
     @Test
     void runIdMustBeNonBlank() {
         assertThrows(IllegalArgumentException.class,
-                () -> MatchGenerator.builder(ELIGIBLE, "").build());
+                () -> MatchGenerator.builder(SEALED_LEGAL, "").build());
         assertThrows(IllegalArgumentException.class,
-                () -> MatchGenerator.builder(ELIGIBLE, null).build());
+                () -> MatchGenerator.builder(SEALED_LEGAL, null).build());
     }
 
     @Test
-    void eligibleSetsMustBeNonEmpty() {
+    void sealedLegalSetsMustBeNonEmpty() {
         assertThrows(IllegalArgumentException.class,
                 () -> MatchGenerator.builder(List.of(), RUN_ID).build());
     }
@@ -157,7 +157,7 @@ class MatchGeneratorRoutingTest {
     void decksOnlyRefusesAForgeBuiltSideA() {
         // The same hole on side A, and with no exception downstream at all:
         // pickDeckA would build deck A from a fresh Forge pool of a random
-        // eligible set, so half of every coverage match would be a sealed
+        // sealed-legal set, so half of every coverage match would be a sealed
         // deck the round never asked for.
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> generator().sideB(oneDeckFile(), 1).decksOnly(true).build());

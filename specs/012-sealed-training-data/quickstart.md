@@ -56,7 +56,7 @@ python -m sealed match-outcomes
 
 Each worker independently:
 1. Picks a random sealed-legal set
-2. Generates 2 booster pools (6 boosters each)
+2. Generates 2 sealed pools (6 boosters each)
 3. Builds a deck from each pool (4 construction methods, weighted random)
 4. Plays a best-of-3 match via Forge AI
 5. Appends one result line to the output file

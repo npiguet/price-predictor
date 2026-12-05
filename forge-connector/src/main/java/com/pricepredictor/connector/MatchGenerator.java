@@ -22,9 +22,9 @@ import java.util.Random;
  *
  * <p><b>Side-A source</b> (a {@link DeckSource}):
  * <ul>
- *   <li>{@link DeckSource.ForgeBuilt} (default): pick a random eligible set,
- *       generate a fresh 6-booster pool, and call {@link DeckBuilder#buildDeck}
- *       which rolls the 4 Forge methods with weights 4:3:2:1.</li>
+ *   <li>{@link DeckSource.ForgeBuilt} (default): pick a random sealed-legal set,
+ *       generate a fresh 6-booster sealed pool, and call {@link DeckBuilder#buildDeck}
+ *       which rolls the 4 Forge build methods with weights 4:3:2:1.</li>
  *   <li>{@link DeckSource.FileSampled}: sample a deck uniformly at random from
  *       the index; the deck's recorded {@code label} becomes {@code method_A}.</li>
  * </ul>
@@ -34,12 +34,12 @@ import java.util.Random;
  *   <li>{@link DeckSource.ForgeBuilt}: deck B is always Forge-built from a
  *       fresh pool of deck A's set, via {@link DeckBuilder#buildDeck}
  *       (weights 4:3:2:1).</li>
- *   <li>{@link DeckSource.FileSampled}: roll between Forge methods (weights
+ *   <li>{@link DeckSource.FileSampled}: roll between Forge build methods (weights
  *       4:3:2:1, total 10) and sampling from the index (weight
  *       {@code sideBWeight}). On the file-sample branch, {@link
  *       GeneratedDecksIndex#randomDeckFromSet} filters to deck A's set code
  *       and excludes mirror matches by content equality. If no non-mirror
- *       candidate exists for that set, fall back to Forge methods — unless
+ *       candidate exists for that set, fall back to Forge build methods — unless
  *       the round is decks-only, see below.</li>
  *   <li>Decks-only ({@link FileDecks#ONLY}): forces the roll to always take
  *       the file-sample branch, regardless of {@code sideBWeight}. For decks
@@ -47,7 +47,7 @@ import java.util.Random;
  *       code the Forge method branch would fail to resolve against Forge's
  *       booster/edition tables — so a decks-only non-mirror miss falls back
  *       to {@link GeneratedDecksIndex#randomAnyDeckFromSet} (accepting a
- *       mirror) rather than to Forge methods; only an empty index for that
+ *       mirror) rather than to Forge build methods; only an empty index for that
  *       set reaches an exception. See {@link #pickDeckB} for why this case is
  *       ordinary rather than rare.</li>
  * </ul>
@@ -59,10 +59,10 @@ public class MatchGenerator {
     /** Where one side's decks come from. */
     sealed interface DeckSource {
 
-        /** Built by {@link DeckBuilder#buildDeck} from a fresh 6-booster pool. */
+        /** Built by {@link DeckBuilder#buildDeck} from a fresh 6-booster sealed pool. */
         record ForgeBuilt() implements DeckSource {}
 
-        /** Sampled from a generated-decks file; each deck's label is its method tag. */
+        /** Sampled from a generated-decks file; each deck's label is its build method. */
         record FileSampled(GeneratedDecksIndex index) implements DeckSource {
             public FileSampled {
                 Objects.requireNonNull(index, "index");
@@ -75,7 +75,7 @@ public class MatchGenerator {
     /** What a round's decks files are to it: one source among Forge's, or the only one. */
     enum FileDecks {
         /**
-         * Sealed self-play: a file is one source beside the Forge methods. A
+         * Sealed self-play: a file is one source beside the Forge build methods. A
          * side-B miss falls back to Forge, and a name Forge cannot resolve is
          * only logged, since a self-play deck's names came out of Forge in
          * the first place.
@@ -98,7 +98,7 @@ public class MatchGenerator {
         }
     }
 
-    private final List<String> eligibleSetCodes;
+    private final List<String> sealedLegalSetCodes;
     private final DeckBuilder deckBuilder;
     private final GamePlayer gamePlayer;
     private final String runId;
@@ -111,7 +111,7 @@ public class MatchGenerator {
 
     private MatchGenerator(Builder builder) {
         validate(builder);
-        this.eligibleSetCodes = List.copyOf(builder.eligibleSetCodes);
+        this.sealedLegalSetCodes = List.copyOf(builder.sealedLegalSetCodes);
         this.deckBuilder = builder.deckBuilder;
         this.gamePlayer = builder.gamePlayer;
         this.runId = builder.runId;
@@ -125,8 +125,8 @@ public class MatchGenerator {
 
     /** Refuse a configuration that would build matches other than the ones asked for. */
     private static void validate(Builder builder) {
-        if (builder.eligibleSetCodes.isEmpty()) {
-            throw new IllegalArgumentException("Eligible set list must not be empty");
+        if (builder.sealedLegalSetCodes.isEmpty()) {
+            throw new IllegalArgumentException("Sealed-legal set list must not be empty");
         }
         validateRunId(builder);
         if (builder.sideB instanceof DeckSource.FileSampled && builder.sideBWeight < 1) {
@@ -158,7 +158,7 @@ public class MatchGenerator {
         // returns false for every match and the whole round plays
         // ordinary sealed self-play while reporting success. With side A
         // Forge-built there is no exception anywhere: pickDeckA builds
-        // deck A from a fresh Forge pool of a random eligible set, so
+        // deck A from a fresh Forge pool of a random sealed-legal set, so
         // half of every match is a deck the round never asked for.
         throw new IllegalArgumentException(
                 "decksOnly requires a decks file on both sides, got side A "
@@ -170,20 +170,20 @@ public class MatchGenerator {
 
     /**
      * A generator for {@code runId} drawing Forge-built decks from
-     * {@code eligibleSetCodes}; the builder's setters change what differs.
+     * {@code sealedLegalSetCodes}; the builder's setters change what differs.
      */
-    static Builder builder(List<String> eligibleSetCodes, String runId) {
-        return new Builder(eligibleSetCodes, runId);
+    static Builder builder(List<String> sealedLegalSetCodes, String runId) {
+        return new Builder(sealedLegalSetCodes, runId);
     }
 
     /**
-     * How a generator is configured. Every setting but the eligible sets and
+     * How a generator is configured. Every setting but the sealed-legal sets and
      * the run id has a default: Forge-built decks on both sides, no holdout,
      * not decks-only, a best-of-3 {@link GamePlayer} with no effect records,
      * and Forge's shared random.
      */
     static final class Builder {
-        private final List<String> eligibleSetCodes;
+        private final List<String> sealedLegalSetCodes;
         private final String runId;
         private final DeckBuilder deckBuilder = new DeckBuilder();
         private GamePlayer gamePlayer = new GamePlayer(3);
@@ -194,8 +194,8 @@ public class MatchGenerator {
         private HoldoutCards excludedCards = HoldoutCards.NONE;
         private FileDecks fileDecks = FileDecks.ALONGSIDE_FORGE;
 
-        private Builder(List<String> eligibleSetCodes, String runId) {
-            this.eligibleSetCodes = eligibleSetCodes;
+        private Builder(List<String> sealedLegalSetCodes, String runId) {
+            this.sealedLegalSetCodes = sealedLegalSetCodes;
             this.runId = runId;
         }
 
@@ -211,7 +211,7 @@ public class MatchGenerator {
 
         /**
          * Side B's source, and when it samples a decks file, that file's
-         * weight against the Forge methods' {@link BuildMethod#TOTAL_WEIGHT}.
+         * weight against the Forge build methods' {@link BuildMethod#TOTAL_WEIGHT}.
          */
         Builder sideB(DeckSource sideB, int weight) {
             this.sideB = sideB;
@@ -265,8 +265,8 @@ public class MatchGenerator {
     }
 
     /**
-     * Pick deck A. Forge-built: roll the 4 Forge methods
-     * on a fresh pool from a random eligible set. From a file: sample
+     * Pick deck A. Forge-built: roll the 4 Forge build methods
+     * on a fresh pool from a random sealed-legal set. From a file: sample
      * uniformly from the index.
      */
     DeckSelection pickDeckA() {
@@ -274,16 +274,16 @@ public class MatchGenerator {
             GeneratedDeck sampled = file.index().randomDeck(random);
             return DeckSelection.fromFile(sampled, new SetCode(sampled.setCode()), fileDecks);
         }
-        String setCode = eligibleSetCodes.get(random.nextInt(eligibleSetCodes.size()));
+        String setCode = sealedLegalSetCodes.get(random.nextInt(sealedLegalSetCodes.size()));
         return forgeBuilt(new SetCode(setCode));
     }
 
     /**
      * Pick deck B for a match whose deck A has the given set code and card
-     * list. Roll between the 4 Forge methods (weights 4:3:2:1, total
+     * list. Roll between the 4 Forge build methods (weights 4:3:2:1, total
      * {@link BuildMethod#TOTAL_WEIGHT}) and — if side B samples a decks
      * file — sampling from it (weight {@code sideBWeight}). The
-     * file-sample branch falls back to Forge methods when no non-mirror
+     * file-sample branch falls back to Forge build methods when no non-mirror
      * candidate exists for {@code setCode} — <b>except</b> in a decks-only
      * round, which has no Forge-legal fallback to reach (its set
      * code can be a sentinel like {@code COVERAGE} that resolves against no
@@ -333,8 +333,8 @@ public class MatchGenerator {
     }
 
     /**
-     * Build a deck via the 4 Forge methods (weights 4:3:2:1) on a fresh
-     * 6-booster pool of {@code setCode}.
+     * Build a deck via the 4 Forge build methods (weights 4:3:2:1) on a fresh
+     * 6-booster sealed pool of {@code setCode}.
      */
     private DeckSelection forgeBuilt(SetCode set) {
         List<PaperCard> pool = generatePool(set.code());
@@ -397,7 +397,7 @@ public class MatchGenerator {
 
     /**
      * One side of a match: the playable {@link Deck}, its card-name list, the
-     * method tag, and the set code. Bundled together so {@link #pickDeckA}
+     * deck label, and the set code. Bundled together so {@link #pickDeckA}
      * and {@link #pickDeckB} can return both file-sampled and Forge-built
      * decks through a single shape.
      */
@@ -412,7 +412,7 @@ public class MatchGenerator {
         /**
          * Build a {@code DeckSelection} from a generated-decks-file entry,
          * materializing the card list into a Forge {@link Deck} and using
-         * the deck's recorded {@code label} as the method tag. {@code setCode}
+         * the deck's recorded {@code label} as the build method. {@code setCode}
          * is taken explicitly so callers can either propagate the file's
          * own set code (side A) or substitute deck A's set code (side B,
          * where same-set pairing is enforced upstream). {@code fileDecks}

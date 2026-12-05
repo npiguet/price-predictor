@@ -70,8 +70,8 @@ final class BoosterTemplates {
      * {@link #forSet} because both answer which booster a worker opens: every
      * set listed here is one {@code forSet} finds a template for.
      */
-    static List<String> eligibleSealedSets() {
-        List<String> eligible = new ArrayList<>();
+    static List<String> sealedLegalSets() {
+        List<String> sealedLegal = new ArrayList<>();
         for (CardEdition edition : StaticData.instance().getEditions().getOrderedEditions()) {
             if (NOT_SEALED_LEGAL_TYPES.contains(edition.getType())) {
                 continue;
@@ -83,9 +83,9 @@ final class BoosterTemplates {
             if (template.getNumberOfCardsExpected() < MIN_BOOSTER_CARDS) {
                 continue;
             }
-            eligible.add(edition.getCode());
+            sealedLegal.add(edition.getCode());
         }
-        return eligible;
+        return sealedLegal;
     }
 
     /**

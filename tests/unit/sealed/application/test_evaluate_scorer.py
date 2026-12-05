@@ -197,7 +197,7 @@ class _PoolEchoConnector:
     def __init__(self):
         self.pools_sent: list[list[str]] = []
 
-    def build_forge_decks(self, pools):
+    def build_forge_best_decks(self, pools):
         self.pools_sent = pools
         return [[pool[0]] for pool in pools]
 

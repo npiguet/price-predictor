@@ -1,12 +1,12 @@
 """Parse sealed pool and generated-deck files.
 
-Pool files (input to ``build-decks``) hold one random booster pool per line
+Pool files (input to ``build-decks``) hold one random sealed pool per line
 in the format ``SET_CODE;Card1|Card2|...|CardN``.
 
 Generated-deck files (output of ``build-decks``, input to ``match-outcomes``
 self-play) hold one finished 40-card deck per line in the format
 ``LABEL;SET_CODE;Card1|Card2|...|Card40``, where ``LABEL`` is the
-generation-method tag passed to ``build-decks --label``.
+deck label passed to ``build-decks --label``.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ _Row = TypeVar("_Row")
 
 @dataclass(frozen=True, slots=True)
 class SealedPool:
-    """One line of a pools file: a set code and the booster pool's card names."""
+    """One line of a pools file: a set code and the sealed pool's card names."""
 
     set_code: str
     cards: list[str]
@@ -38,7 +38,7 @@ class SealedPool:
 class GeneratedDeck:
     """One line of a generated-decks file: a labelled, set-stamped ``Deck``.
 
-    ``label`` is the generation-method tag (e.g. ``"gen-2"``,
+    ``label`` is the deck label (e.g. ``"gen-2"``,
     ``"gen-3-experimental"``) recorded by ``build-decks --label`` and used
     by ``match-outcomes`` as the ``method_A`` / ``method_B`` value when this
     deck is sampled into a self-play match.

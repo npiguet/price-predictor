@@ -9,11 +9,11 @@
 
 | Existing concept | Where | Decision |
 |---|---|---|
-| `MatchResult` — one played match with run id, set, two method tags, two decks, `games`, `play`, duration | `forge-connector/.../MatchResult.java` | **Reuse unchanged.** It is exactly this feature's output record; the agent labels go in `methodA`/`methodB`. |
+| `MatchResult` — one played match with run id, set, two build methods, two decks, `games`, `play`, duration | `forge-connector/.../MatchResult.java` | **Reuse unchanged.** It is exactly this feature's output record; the agent labels go in `methodA`/`methodB`. |
 | `GamePlayer.PlayedMatch` / `GameOutcome` — per-game winner, play-first, duration | `forge-connector/.../GamePlayer.java` | **Reuse unchanged.** Already returns every field a match-outcome row needs. |
 | `DraftRecord` / seat / booster geometry | `src/draft/infrastructure/draft_record_io.py`, `src/draft/domain/draft_geometry.py` | **Reuse.** The corpus reader and the record shape are the sampling input; no new draft-side entity. |
 | `RoundRobinOutcome` / `RoundRobinResults` — win-rate aggregation | `src/sealed/domain/round_robin_results.py` | **Do not reuse.** It indexes an N×N grid positionally and reports one fixed pair of names. This feature tallies by label with `scripts/analyze_winrates.py` instead. |
-| "method tag" (`forge-best`, `random`, a `build-decks --label`) | `specs/2026-03-28-sealed-deck-picker.md` § Phase 0 Step 4 | **Extend by convention, not by code.** An agent label is a new member of the same open set of tags; nothing enumerates them. |
+| "build method" (`forge-best`, `random`, a `build-decks --label`) | `specs/2026-03-28-sealed-deck-picker.md` § Phase 0 Step 4 | **Extend by convention, not by code.** An agent label is a new member of the same open set of tags; nothing enumerates them. |
 
 No parallel concept is introduced, so no rename is proposed.
 

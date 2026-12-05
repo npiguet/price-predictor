@@ -47,7 +47,7 @@ class DraftWorkerMainTest {
     private static String uniformBoosterSet;
 
     /**
-     * An eligible set whose Draft boosters always hold the same number of cards.
+     * A sealed-legal set whose Draft boosters always hold the same number of cards.
      *
      * <p>{@code generateDraft} skips a draft whose 24 boosters are not all one size,
      * because the reconstruction geometry needs a fixed pack size. Some sets do not
@@ -56,7 +56,7 @@ class DraftWorkerMainTest {
      * are correct — the worker loop just draws again — but a test that asserts a
      * transcript from one attempt on such a set fails at that rate.
      *
-     * <p>So the set is chosen rather than assumed. Taking {@code eligible.get(0)} binds
+     * <p>So the set is chosen rather than assumed. Taking {@code sealedLegal.get(0)} binds
      * the test to whichever set the Forge checkout added most recently, which is exactly
      * where an irregular booster template is most likely to appear.
      */
@@ -64,9 +64,9 @@ class DraftWorkerMainTest {
         if (uniformBoosterSet != null) {
             return uniformBoosterSet;
         }
-        List<String> eligible = BoosterTemplates.eligibleSealedSets();
-        assertFalse(eligible.isEmpty(), "expected at least one eligible sealed-legal set");
-        for (String code : eligible) {
+        List<String> sealedLegal = BoosterTemplates.sealedLegalSets();
+        assertFalse(sealedLegal.isEmpty(), "expected at least one sealed-legal set");
+        for (String code : sealedLegal) {
             CardEdition edition = StaticData.instance().getEditions().get(code);
             SealedTemplate template =
                     edition == null ? null : edition.getBoosterTemplate(BoosterTemplates.DRAFT_BOOSTER);
@@ -78,7 +78,7 @@ class DraftWorkerMainTest {
                 return uniformBoosterSet;
             }
         }
-        fail("no eligible set produced a fixed booster size over "
+        fail("no sealed-legal set produced a fixed booster size over "
                 + UNIFORMITY_PROBE_DRAWS + " draws");
         return null;
     }

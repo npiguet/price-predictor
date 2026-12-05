@@ -45,7 +45,7 @@ python -m sealed match-outcomes \
 
 Runs indefinitely, appending match outcomes to `output/sealed/match-outcomes.txt`. Press Ctrl-C to stop.
 
-Each match: scorer-built deck A vs opponent deck B (methods 1-5 with weights 4:3:2:1:4). Same-set pairing enforced.
+Each match: generated deck A vs opponent deck B (methods 1-5 with weights 4:3:2:1:4). Same-set pairing enforced.
 
 ### Step 4: Retrain the scorer
 

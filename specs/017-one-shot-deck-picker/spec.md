@@ -113,7 +113,7 @@ While a picker is training, the sealed-ML practitioner needs visibility into whe
 - **FR-024**: The resume mode and the prior-picker-bootstrap mode MUST be mutually exclusive.
 - **FR-025**: The KL coefficient against the prior picker MUST default to zero, disabling the penalty for a from-random-init REINFORCE run. Non-zero values MUST require a prior-picker bootstrap checkpoint; that bootstrap checkpoint MUST be the reference distribution for the KL penalty. The run MUST record the bootstrap checkpoint's path in its `train_config`, and a resumed run MUST inherit that path and reload it as the same reference. A resumed run whose checkpoint records no bootstrap checkpoint while its KL coefficient is non-zero MUST be refused with exit 2, naming `--picker-checkpoint`.
 - **FR-026**: The system MUST provide a new `pick-decks` subcommand that reads a pools file, runs deterministic picker inference once per pool, fills basic lands, and writes an output file in the same `LABEL;SET_CODE;Card1|...|Card40` format produced by the existing deck search.
-- **FR-027**: The `pick-decks` subcommand MUST require a generation-method label flag, which MUST be written verbatim as the `LABEL` field of every output line so the resulting decks are usable as `method_A` / `method_B` in downstream self-play.
+- **FR-027**: The `pick-decks` subcommand MUST require a deck label flag, which MUST be written verbatim as the `LABEL` field of every output line so the resulting decks are usable as `method_A` / `method_B` in downstream self-play.
 - **FR-028**: The `pick-decks` subcommand MUST support append-and-skip resume semantics matching the existing greedy-builder `--resume`.
 
 #### Validation and reward-hacking audits
@@ -157,7 +157,7 @@ While a picker is training, the sealed-ML practitioner needs visibility into whe
 - **SC-002**: A from-scratch picker training run on a single GPU completes within a few hours on a corpus of 100k+ pools and produces a checkpoint that the inference subcommand loads without modification.
 - **SC-003**: Validation reward on the held-out pool slice increases monotonically over the run's first several epochs and plateaus before the early-stopping patience window expires, demonstrating that REINFORCE training is lifting off.
 - **SC-004**: For the best checkpoint, end-to-end win rate against the strongest Forge-built side across at least 200 best-of-7 matches is measurably above 50%, and the win-rate ranking of the top-K candidate checkpoints is consistent with their validation-reward ranking.
-- **SC-005**: Generated-decks files produced by the picker subcommand are accepted unmodified by the existing self-play match supervisor as side-A or side-B deck sources, and the picker's label appears verbatim as the corresponding method tag in the resulting match-outcomes rows.
+- **SC-005**: Generated-decks files produced by the picker subcommand are accepted unmodified by the existing self-play match supervisor as side-A or side-B deck sources, and the picker's label appears verbatim as the corresponding build method in the resulting match-outcomes rows.
 - **SC-006**: The per-epoch auditor scorer rank correlation reported alongside validation reward stays within a stable band of the reference baseline correlation across the training run; deviations are visible from the per-epoch log alone without offline analysis.
 - **SC-007**: Resuming a training run from a saved checkpoint yields per-epoch validation rewards that continue the trajectory of the original run rather than restarting from a cold state.
 

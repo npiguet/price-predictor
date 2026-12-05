@@ -14,7 +14,7 @@ deck_A_card1|card2|...|card40;deck_B_card1|card2|...|card40
 
 | Field | Separator | Description |
 |-------|-----------|-------------|
-| deck_A | `|` between cards, `;` after | Exactly 40 card names (scorer-built deck, including basic lands) |
+| deck_A | `|` between cards, `;` after | Exactly 40 card names (generated deck, including basic lands) |
 | deck_B | `|` between cards | Exactly 40 card names (Forge-built deck, including basic lands) |
 
 The file contains N² lines for N evaluation pools — every scorer deck (A_i) paired with every Forge deck (B_j).
@@ -38,7 +38,7 @@ wins_A;wins_B
 
 | Field | Type | Description |
 |-------|------|-------------|
-| wins_A | int (0-2) | Games won by deck A (scorer-built) |
+| wins_A | int (0-2) | Games won by deck A (generated) |
 | wins_B | int (0-2) | Games won by deck B (Forge-built) |
 
 **Recovery**: Workers check outcome line count before starting. If the outcomes file already has N lines, the worker skips the first N matches in the input file (crash recovery).

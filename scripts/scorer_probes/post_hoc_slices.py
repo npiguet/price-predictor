@@ -13,7 +13,7 @@ Sections (``--section all`` default), one module each in
   t1color   on/off-color decomposition of t1_add_deltas.csv + multi-face slice
   colors    splash economics and the color-count census of the gen4-512
             builds; writes post_hoc_colors.json
-  addrobust GPU: add-a-card robustness on forge-best (non-scorer-built) decks
+  addrobust GPU: add-a-card robustness on forge-best decks
 """
 
 import argparse

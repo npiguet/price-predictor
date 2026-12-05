@@ -21,7 +21,7 @@ public enum BuildMethod {
 
     /**
      * Sum of the weights: the denominator of the roll here, and the weight the
-     * Forge methods carry together against a side-B decks file's in
+     * Forge build methods carry together against a side-B decks file's in
      * {@link MatchGenerator#rollIsFileSample()}.
      */
     public static final int TOTAL_WEIGHT = totalWeight();

@@ -12,7 +12,7 @@ The system is built in five sequential phases:
    deck is. This is the core model and the most training-intensive component.
 2. **Search-Based Deck Builder** — At inference, a heuristic builder seeds a starting deck, and greedy hill-climbing
    guided by the scorer iteratively swaps cards to improve the deck. No ML needed for this step.
-3. **Self-Play Refinement** — Iteratively improve the scorer by adding scorer-built decks to the training data,
+3. **Self-Play Refinement** — Iteratively improve the scorer by adding generated decks to the training data,
    retraining, and evaluating against an external baseline until the results are satisfactory.
 4. **One-Shot Policy Model (optional)** — Once the scorer is reliable, distill the search-based builder into a single
    forward-pass model that directly selects cards from a pool.
@@ -274,7 +274,7 @@ where:
    - `forge-3sub` — method 2 (Forge + 3 swaps)
    - `forge-8sub` — method 3 (Forge + 8 swaps)
    - `random` — method 4 (23 random spells)
-   - a user-supplied label — method 5 (scorer-built deck from the generated-decks file); only
+   - a user-supplied label — method 5 (generated deck from the generated-decks file); only
      present in self-play matches (see Phase 3). The label is read out of the deck file's
      first column (set per-deck by `build-decks --label`, e.g. `gen-2`), so matches from
      different self-play generations can be distinguished — and a single generated-decks file
@@ -489,7 +489,7 @@ forward pass takes microseconds, so many iterations complete well under a second
 
 ## Non-Basic Land Handling
 
-Booster pools contain non-basic lands (dual lands, utility lands, fetch lands, etc.) that are more valuable than basic
+Sealed pools contain non-basic lands (dual lands, utility lands, fetch lands, etc.) that are more valuable than basic
 lands. These are treated as selectable cards alongside spells — the search can swap them in or out based on whether they
 improve the scorer's output. A strong dual land that provides needed color fixing will score higher than a marginal spell
 and be included automatically. Basic lands fill whatever land slots remain after non-basic land selection.
@@ -520,7 +520,7 @@ on choosing `temperature`, `cooling`, and the restart strategy.
 # Phase 3 — Self-Play Refinement
 
 Once the initial scorer (Phase 1) and search-based builder (Phase 2) are working, the training data can be improved
-by adding scorer-built decks to the mix. This creates a curriculum: early data (Phase 0) distinguishes bad decks from
+by adding generated decks to the mix. This creates a curriculum: early data (Phase 0) distinguishes bad decks from
 decent ones; self-play data distinguishes good decks from great ones.
 
 Self-play refinement bridges the Python scorer and the Java game engine through a **generated-decks file** — a flat
@@ -532,7 +532,7 @@ languages during match generation.
 Before running self-play match generation, the Python side pre-builds a corpus of scorer-guided decks:
 
 1. **Generate pools from random sets.** Invoke `generate-pools` without `--set` to produce N pools (e.g. 10,000).
-   When `--set` is omitted, each pool is generated from a randomly selected sealed-legal set (same eligible-set
+   When `--set` is omitted, each pool is generated from a randomly selected sealed-legal set (same sealed-legal-set
    criteria as Phase 0 Step 1: sets with a draft booster template, excluding un-sets). The output always includes
    the set code as the first field on every line, regardless of whether `--set` was specified:
 
@@ -544,7 +544,7 @@ Before running self-play match generation, the Python side pre-builds a corpus o
        LABEL;SET_CODE;Card1|Card2|...|Card40
 
    Each line is a complete 40-card deck (spells + non-basic lands + basic lands), prefixed with the
-   generation-method tag passed to `build-decks --label` (e.g. `gen-2`) and the source set code. The label
+   deck label passed to `build-decks --label` (e.g. `gen-2`) and the source set code. The label
    identifies which scorer / search configuration produced this particular deck and is later used by
    `match-outcomes` as the `method_A` / `method_B` value when this deck is played.
 
@@ -563,21 +563,21 @@ python -m sealed build-decks \
 ## Self-Play Match Generation
 
 `match-outcomes` composes each match by independently choosing the source for deck A and deck B. Two optional
-flags drive that choice; when both are absent the run is Phase 0 (the 4 Forge methods on both sides).
+flags drive that choice; when both are absent the run is Phase 0 (the 4 Forge build methods on both sides).
 
 - `--side-a-decks <path>`: when given, deck A is sampled uniformly from this generated-decks file every match,
-  and the 4 Forge methods are *not* used for side A. The deck's `LABEL` field becomes `method_A`. When omitted,
-  deck A is built by rolling among the 4 Forge methods (weights 4:3:2:1) on a freshly-generated pool from a
-  random eligible set.
+  and the 4 Forge build methods are *not* used for side A. The deck's `LABEL` field becomes `method_A`. When omitted,
+  deck A is built by rolling among the 4 Forge build methods (weights 4:3:2:1) on a freshly-generated pool from a
+  random sealed-legal set.
 - `--side-b-decks <path>` + `--side-b-decks-weight <N>` (default 4): when given, deck B is rolled between the
-  4 Forge methods (weights 4:3:2:1, total 10) and sampling from this file (weight `N`). When omitted, deck B
-  uses the 4 Forge methods only. `--side-b-decks-weight` requires `--side-b-decks`; supplying it alone is an
+  4 Forge build methods (weights 4:3:2:1, total 10) and sampling from this file (weight `N`). When omitted, deck B
+  uses the 4 Forge build methods only. `--side-b-decks-weight` requires `--side-b-decks`; supplying it alone is an
   error.
 
 Each match then executes:
 
 1. **Pick deck A.** From `--side-a-decks` if given, else roll one of methods 1–4 below on a fresh pool from a
-   random eligible set. The chosen deck's set code drives everything downstream.
+   random sealed-legal set. The chosen deck's set code drives everything downstream.
 2. **Roll deck B.** Choose one of the methods below; methods 1–4 build a fresh pool of deck A's set, method 5
    (only available when `--side-b-decks` is given) samples a deck from the file filtered to deck A's set code.
 
@@ -594,7 +594,7 @@ Each match then executes:
 
 3. **Play and record** a best-of-N match (per `--best-of`, default 7) and append the result to
    `match-outcomes.txt` in the standard format (see Phase 0 Step 4). `method_A` is the file's `LABEL` when
-   `--side-a-decks` was given, otherwise the rolled forge-method tag. `method_B` follows the table above.
+   `--side-a-decks` was given, otherwise the rolled Forge build method. `method_B` follows the table above.
 
 The same-set constraint is critical: without it, set-level power differences (e.g. Modern Horizons vs a core set)
 would dominate the training signal, drowning out the deck-building quality signal. Mirror matches are excluded by
@@ -607,12 +607,12 @@ recipe is to point `--side-a-decks` at gen-N decks only and `--side-b-decks` at 
 so side B mixes prior generations against the new one.
 
 ```bash
-# Self-play, gen-2 vs gen-2 + Forge methods on side B
+# Self-play, gen-2 vs gen-2 + Forge build methods on side B
 python -m sealed match-outcomes \
     --side-a-decks output/sealed/generated-decks-gen2.txt
 
 # gen-3 training: gen-3 on side A; side B mixes gen-1, gen-2, gen-3, and
-# the 4 Forge methods, with the file-sampled weight bumped to 8.
+# the 4 Forge build methods, with the file-sampled weight bumped to 8.
 python -m sealed match-outcomes \
     --side-a-decks output/sealed/generated-decks-gen3.txt \
     --side-b-decks output/sealed/generated-decks-prior.txt \
@@ -652,7 +652,7 @@ pool quality.
 
 ### Why Round-Robin
 
-In the simplest evaluation, each scorer-built deck plays only the Forge deck from its own pool (N matches). A single
+In the simplest evaluation, each generated deck plays only the Forge deck from its own pool (N matches). A single
 best-of-3 is extremely noisy — the worse deck frequently wins on draws alone. By giving each deck N opponents, the
 per-deck win rate is averaged over a diverse field, dramatically reducing variance. With 12 pools, the round-robin
 produces 144 matches (432 games at best-of-3) instead of 12, giving a much more stable signal.

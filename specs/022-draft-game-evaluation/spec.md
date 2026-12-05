@@ -31,7 +31,7 @@ Rationale and sizing arithmetic live in
 - Q: What is the worker-count default, given sealed uses 12 for `match-outcomes` and 4 for
   `evaluate-scorer`? → A: 12, following `match-outcomes`, the long-running supervisor this
   most resembles.
-- Q: What method tag should a Forge-reference seat carry once its deck is rebuilt by Forge's
+- Q: What build method should a Forge-reference seat carry once its deck is rebuilt by Forge's
   own builder? → A: `forge-native`. A distinct label is required, since the tally groups by
   that column alone and a shared tag would average the rebuilt and recorded decks into one
   win rate.

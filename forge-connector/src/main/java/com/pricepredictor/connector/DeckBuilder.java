@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * Builds a 40-card sealed deck from a booster pool using one of the four
+ * Builds a 40-card sealed deck from a sealed pool using one of the four
  * weighted {@link BuildMethod}s.
  *
  * <p>"Nonland card" means a spell (creature, instant, sorcery, enchantment, artifact,
@@ -44,11 +44,11 @@ public class DeckBuilder {
 
     /**
      * Build a deck from the given pool using a randomly selected weighted method,
-     * returning the deck alongside the method tag so callers can record which
+     * returning the deck alongside the deck label so callers can record which
      * strategy was used.
      *
-     * @param pool booster pool cards (no basic lands)
-     * @return the 40-card deck and its method tag
+     * @param pool sealed pool cards (no basic lands)
+     * @return the 40-card deck and its build method
      */
     public BuiltDeck buildDeck(List<PaperCard> pool) {
         BuildMethod method = selectMethod();

@@ -101,7 +101,7 @@
 
 ## Phase 6: User Story 4 - Expansion Set Diversity (Priority: P3)
 
-**Goal**: MatchGenerator filters eligible sets to only those with draft/play boosters and excludes un-sets, ensuring matches use a wide variety of valid sealed-legal sets.
+**Goal**: MatchGenerator filters sealed-legal sets to only those with draft/play boosters and excludes un-sets, ensuring matches use a wide variety of valid sealed-legal sets.
 
 **Independent Test**: Run generation for several hundred outcomes and verify that multiple distinct sets appear and no un-sets or non-draft sets are used.
 
@@ -109,11 +109,11 @@
 
 > **NOTE: Write these tests FIRST, ensure they FAIL before implementation**
 
-- [X] T020 [P] [US4] Unit test for eligible set filtering (verify sets with draft booster template are included; verify sets without draft booster template are excluded; verify Type.FUNNY sets are excluded even if they have boosters) in forge-connector/src/test/java/com/pricepredictor/connector/MatchGeneratorTest.java
+- [X] T020 [P] [US4] Unit test for sealed-legal set filtering (verify sets with draft booster template are included; verify sets without draft booster template are excluded; verify Type.FUNNY sets are excluded even if they have boosters) in forge-connector/src/test/java/com/pricepredictor/connector/MatchGeneratorTest.java
 
 ### Implementation for User Story 4
 
-- [X] T021 [US4] Refine eligible set selection in MatchGenerator: iterate StaticData.instance().getEditions(), include only sets where edition.getBoosterTemplate("Draft") != null AND edition.getType() != CardEdition.Type.FUNNY; compute filtered list once at construction time, pick random set from it per match in forge-connector/src/main/java/com/pricepredictor/connector/MatchGenerator.java
+- [X] T021 [US4] Refine sealed-legal set selection in MatchGenerator: iterate StaticData.instance().getEditions(), include only sets where edition.getBoosterTemplate("Draft") != null AND edition.getType() != CardEdition.Type.FUNNY; compute filtered list once at construction time, pick random set from it per match in forge-connector/src/main/java/com/pricepredictor/connector/MatchGenerator.java
 
 **Checkpoint**: All user stories are now independently functional. Match generation uses diverse sealed-legal sets with varied deck quality.
 
@@ -212,7 +212,7 @@ Task T012: "Implement MatchGenerator in MatchGenerator.java"  (after T010, T011)
 With two developers after US1 is complete:
 
 - Developer A: User Story 3 (DeckBuilder methods 2-4)
-- Developer B: User Story 4 (eligible set filtering in MatchGenerator)
+- Developer B: User Story 4 (sealed-legal set filtering in MatchGenerator)
 - Both modify different Java files, no conflicts
 
 ---

@@ -22,7 +22,7 @@ The encoder that produces the pooled card vectors this scorer consumes has its o
 
 The subject is the gen-4 production checkpoint `models/sealed/scorer/512-best_l6_h4_s4_ff2176_mlp512_lr1e-05_mwlog.pt`. Its input is one 544-wide vector per card: 512 dims from the sealed text encoder and 32 deterministic features. Its body is a 6-layer Set Transformer with 4-seed attention pooling. It was trained 2026-05-18 on 70,134 Bo7 Forge-AI self-play matches with log margin weighting. Background: [`2026-05-15-gen4-initial-training.md`](2026-05-15-gen4-initial-training.md), [`specs/2026-05-03-card-winnability-pretraining.md`](../specs/2026-05-03-card-winnability-pretraining.md), [`specs/2026-03-28-sealed-deck-picker.md`](../specs/2026-03-28-sealed-deck-picker.md).
 
-A probe outside the scorer's training distribution measures the network's arithmetic, not a preference. The scorer only ever saw realistic decks: Forge-built, scorer-built, and versions of those with cards replaced at random, always from realistic pools. A real deck with a few cards swapped stays inside that world. A deck of 23 copies of one card does not, and every such probe below is labeled a mechanism demonstration.
+A probe outside the scorer's training distribution measures the network's arithmetic, not a preference. The scorer only ever saw realistic decks: Forge-built, generated, and versions of those with cards replaced at random, always from realistic pools. A real deck with a few cards swapped stays inside that world. A deck of 23 copies of one card does not, and every such probe below is labeled a mechanism demonstration.
 
 ## The ruler: one score unit is worth about 18 winrate points
 
@@ -90,7 +90,7 @@ Adding a 24th card to a built deck lowers the score in almost every case, and ev
 
 *Source: `t1_meansum.py`, 400 contexts; on/off-color split in `post_hoc_slices.py`, section `t1color`.*
 
-Lands are the least-refused addition, and on-color duals the least-refused lands, but most land adds still read as negative. That is why scorer-built decks carry 0.5 nonbasic lands on average where Forge's carry 1.1, and why 62% of gen4-512 decks run zero. The builder under-plays duals as a direct result: its 23-spell invariant forbids trading a spell for a land, and adding the land on top usually reads as dilution.
+Lands are the least-refused addition, and on-color duals the least-refused lands, but most land adds still read as negative. That is why generated decks carry 0.5 nonbasic lands on average where Forge's carry 1.1, and why 62% of gen4-512 decks run zero. The builder under-plays duals as a direct result: its 23-spell invariant forbids trading a spell for a land, and adding the land on top usually reads as dilution.
 
 ## Cards: winnability first, creatures over removal over do-nothing spells
 
@@ -285,7 +285,7 @@ Three sibling gen-4 checkpoints agree on whole-deck ranking (Spearman 0.86–0.9
 
 ### Encoding faults exist and mostly wash out
 
-Three input-encoding faults were verified in code and then measured. X costs contribute zero to the mana-value feature, so Fireball-likes read as ~1-drops; their class value is low (−0.21), plausibly double-punished as bad cheap spells. Hybrid pips are counted for both colors, overstating the cost constraint; hybrid cards measure −0.16 with the low-MV confound and no clean isolation. Phantom P/T on vehicles and zero P/T on token-makers do not mislead, because the text-embedding labels dominate. Multi-face cards, whose deterministic features come from the front face only, show no measurable valuation distortion (n = 71 on-color adds: −0.16 vs −0.22 for single-face). No scorer-built deck contains snow basics or Wastes (0 of 10,000).
+Three input-encoding faults were verified in code and then measured. X costs contribute zero to the mana-value feature, so Fireball-likes read as ~1-drops; their class value is low (−0.21), plausibly double-punished as bad cheap spells. Hybrid pips are counted for both colors, overstating the cost constraint; hybrid cards measure −0.16 with the low-MV confound and no clean isolation. Phantom P/T on vehicles and zero P/T on token-makers do not mislead, because the text-embedding labels dominate. Multi-face cards, whose deterministic features come from the front face only, show no measurable valuation distortion (n = 71 on-color adds: −0.16 vs −0.22 for single-face). No generated deck contains snow basics or Wastes (0 of 10,000).
 
 *Source: `post_hoc_slices.py`, sections `t2class`, `t1color`, `decks`.*
 
@@ -335,7 +335,7 @@ Erasing the six pip counts flips 14% of match predictions, the largest effect of
 
 Which card carries which pooled card vector barely matters. Permuting the text blocks across a deck's cards, so the deck keeps the same collection of vectors, costs under half an accuracy point. Any preference that requires knowing that this body carries that ability cannot survive this test.
 
-Telling a Forge deck from a scorer-built deck is entirely a text-embedding judgment. With text erased, forge-vs-gen pairs drop to coin-flip accuracy while every other pair type degrades far less.
+Telling a Forge deck from a generated deck is entirely a text-embedding judgment. With text erased, forge-vs-gen pairs drop to coin-flip accuracy while every other pair type degrades far less.
 
 The same dependency explains the generation history: the aggregation barely changed from gen-2 to gen-4, and the gains came from the inputs. Gen-2's text dims came from the price encoder, whose training signal is card prices, a quantity dominated by collector value. Vectors like that carry no sealed card quality, so a mean over them can express deck shape and nothing else. The consequence was measured at the time: at matched deck shape, forge-best beat gen-2 by 8–17 winrate points ([`2026-05-02-deterministic-feature-reliance.md`](2026-05-02-deterministic-feature-reliance.md)). Gen-2's four null aggregation experiments — depth, dropout, multi-view pooling, hand-computed deck stats — all located the bottleneck upstream of the pooling.
 

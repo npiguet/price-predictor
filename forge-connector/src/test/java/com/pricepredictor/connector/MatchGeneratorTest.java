@@ -23,9 +23,9 @@ import static org.junit.jupiter.api.Assertions.*;
 @ExtendWith(ForgeExtension.class)
 class MatchGeneratorTest {
 
-    /** Forge-built decks on both sides, best-of-3, every eligible set. */
+    /** Forge-built decks on both sides, best-of-3, every sealed-legal set. */
     static MatchGenerator sealedSelfPlay() {
-        return MatchGenerator.builder(BoosterTemplates.eligibleSealedSets(), RUN_ID).build();
+        return MatchGenerator.builder(BoosterTemplates.sealedLegalSets(), RUN_ID).build();
     }
 
     private static MatchGenerationResult sharedMatch;
@@ -79,10 +79,10 @@ class MatchGeneratorTest {
     }
 
     @Test
-    void theMatchWasPlayedInAnEligibleSet() {
-        // An ineligible set (an un-set, say) would fail pool generation, but a
+    void theMatchWasPlayedInASealedLegalSet() {
+        // A set that is not sealed-legal (an un-set, say) would fail pool generation, but a
         // wrong pick that still generated would go unnoticed without this.
-        assertTrue(BoosterTemplates.eligibleSealedSets().contains(result.header().setCode()),
-                "set not eligible: " + result.header().setCode());
+        assertTrue(BoosterTemplates.sealedLegalSets().contains(result.header().setCode()),
+                "set not sealed-legal: " + result.header().setCode());
     }
 }

@@ -60,26 +60,26 @@ class BoosterTemplatesTest {
     }
 
     @Test
-    void eligibleSetsExcludeFunnySets() {
-        List<String> eligibleSets = BoosterTemplates.eligibleSealedSets();
+    void sealedLegalSetsExcludeFunnySets() {
+        List<String> sealedLegalSets = BoosterTemplates.sealedLegalSets();
 
         // Known un-sets that must be excluded
         List<String> unsets = List.of("UGL", "UNH", "UST", "UND", "UNF");
         for (String unset : unsets) {
-            assertFalse(eligibleSets.contains(unset),
-                    "Un-set " + unset + " must not be in eligible sets");
+            assertFalse(sealedLegalSets.contains(unset),
+                    "Un-set " + unset + " must not be in sealed-legal sets");
         }
     }
 
     @Test
-    void eligibleSetsIncludeKnownSealedSets() {
-        List<String> eligibleSets = BoosterTemplates.eligibleSealedSets();
+    void sealedLegalSetsIncludeKnownSealedSets() {
+        List<String> sealedLegalSets = BoosterTemplates.sealedLegalSets();
 
-        // Well-known sets that should be in the eligible list
+        // Well-known sets that should be in the sealed-legal list
         List<String> expectedSets = List.of("RVR", "MH3", "BLB");
         for (String set : expectedSets) {
-            assertTrue(eligibleSets.contains(set),
-                    "Known set " + set + " should be in eligible sets");
+            assertTrue(sealedLegalSets.contains(set),
+                    "Known set " + set + " should be in sealed-legal sets");
         }
     }
 
@@ -89,13 +89,13 @@ class BoosterTemplatesTest {
      * Arena's Alchemy: Murders at Karlov Manor.
      */
     @Test
-    void eligibleSetsExcludeOnlineSets() {
-        List<String> eligibleSets = BoosterTemplates.eligibleSealedSets();
+    void sealedLegalSetsExcludeOnlineSets() {
+        List<String> sealedLegalSets = BoosterTemplates.sealedLegalSets();
 
         for (String set : List.of("VMA", "AKR", "YMKM")) {
             assertTrue(BoosterTemplates.forSet(set).isPresent(), set + " has a booster in Forge");
-            assertFalse(eligibleSets.contains(set),
-                    "Online set " + set + " must not be in eligible sets");
+            assertFalse(sealedLegalSets.contains(set),
+                    "Online set " + set + " must not be in sealed-legal sets");
         }
     }
 
@@ -104,9 +104,9 @@ class BoosterTemplatesTest {
      * Masters, Arena reprints of paper cards, is typed {@code REPRINT}.
      */
     @Test
-    void eligibleSetsKeepPioneerMasters() {
-        assertTrue(BoosterTemplates.eligibleSealedSets().contains("PIO"),
-                "PIO must be in eligible sets");
+    void sealedLegalSetsKeepPioneerMasters() {
+        assertTrue(BoosterTemplates.sealedLegalSets().contains("PIO"),
+                "PIO must be in sealed-legal sets");
     }
 
     /**
@@ -115,24 +115,24 @@ class BoosterTemplatesTest {
      * (Limited Edition Alpha) are sealed-legal.
      */
     @Test
-    void eligibleSetsIncludePlayBoosterAndOldPaperSets() {
-        List<String> eligibleSets = BoosterTemplates.eligibleSealedSets();
+    void sealedLegalSetsIncludePlayBoosterAndOldPaperSets() {
+        List<String> sealedLegalSets = BoosterTemplates.sealedLegalSets();
 
         for (String set : List.of("MKM", "LEA")) {
-            assertTrue(eligibleSets.contains(set), set + " should be in eligible sets");
+            assertTrue(sealedLegalSets.contains(set), set + " should be in sealed-legal sets");
         }
     }
 
     @Test
-    void eligibleSetsExcludeSmallBoosterSets() {
-        List<String> eligibleSets = BoosterTemplates.eligibleSealedSets();
+    void sealedLegalSetsExcludeSmallBoosterSets() {
+        List<String> sealedLegalSets = BoosterTemplates.sealedLegalSets();
 
         // Legacy sets whose original boosters held only 8 cards are too small
         // for a realistic sealed pool. Must be excluded.
         List<String> tinyBoosterSets = List.of("DRK", "FEM");
         for (String set : tinyBoosterSets) {
-            assertFalse(eligibleSets.contains(set),
-                    "Small-booster set " + set + " must not be in eligible sets");
+            assertFalse(sealedLegalSets.contains(set),
+                    "Small-booster set " + set + " must not be in sealed-legal sets");
         }
     }
 }
