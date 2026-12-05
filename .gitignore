@@ -37,9 +37,9 @@ Thumbs.db
 .pytest_cache/
 .coverage
 htmlcov/
-/resources/AllPrintings.json
-/resources/AllPricesToday.json
-/resources/Meta.json
+
+# Downloaded data: nothing under resources/ is committed
+/resources/
 
 # Java / Maven
 target/
