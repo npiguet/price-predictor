@@ -15,6 +15,13 @@ line; the pool starts its successor, a new JVM lifetime with a shard of its
 own; once that successor has finished a game the run is ended as Ctrl-C ends
 it, and the successor too stops at its game's end.
 
+The recycle time counts from the JVM's start, Forge's start included, and a
+loaded machine (a parallel test run) can stretch a Forge start and a game past
+it. So only a lifetime started before any game has ended is given it: the
+successor has none, and ends only at the run's stop. A lifetime whose Forge
+start outlasted the recycle time stops before its first match, a failed start
+the pool retries, and is read as such.
+
 The run also carries the whole directed-fork list (``rules/directed-fork-rules.txt``)
 at probability 1, after its startup check, so a directed fork is taken wherever
 a listed rule's board precondition holds in these few games.
@@ -32,6 +39,7 @@ Skips when the connector JAR is not built.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import signal
@@ -113,13 +121,14 @@ def recycled_run(tmp_path_factory):
                 ),
             ),
         )
+    _recycle_only_until_a_game_ended(supervisor, run_dir)
     successor_played = threading.Event()
 
     def end_once_the_successor_played() -> None:
         deadline = time.monotonic() + _RUN_SECONDS
         while time.monotonic() < deadline:
             time.sleep(_POLL_SECONDS)
-            if _successor_has_played(supervisor, run_dir):
+            if _successor_has_played(run_dir):
                 successor_played.set()
                 break
         supervisor._pool.request_shutdown()
@@ -149,12 +158,31 @@ def recycled_run(tmp_path_factory):
     }
 
 
-def _successor_has_played(supervisor, run_dir: Path) -> bool:
-    """A worker was recycled and the newest shard holds an ended game."""
-    shards = sorted(iter_shards(run_dir), key=lambda shard: shard.stat().st_ctime)
-    if supervisor._pool.stops.recycled < 1 or len(shards) < 2:
-        return False
-    return bool(ended_games(shards[-1]))
+def _recycle_only_until_a_game_ended(supervisor, run_dir: Path) -> None:
+    """Start a worker with the recycle time only while no shard of the run
+    holds an ended game (module docstring): the lifetime that recycles at a
+    game end is the last one given it."""
+    stop_protocol = supervisor._stop_protocol
+
+    def recycling_once(worker_id: int):
+        protocol = stop_protocol(worker_id)
+        if _shards_with_an_ended_game(run_dir):
+            return dataclasses.replace(protocol, recycle_seconds=None)
+        return protocol
+
+    supervisor._stop_protocol = recycling_once
+
+
+def _shards_with_an_ended_game(run_dir: Path) -> int:
+    return sum(1 for shard in iter_shards(run_dir) if ended_games(shard))
+
+
+def _successor_has_played(run_dir: Path) -> bool:
+    """Two lifetimes' shards hold an ended game: the one that recycled at a
+    game end and its successor, the only lifetime started after it, which
+    never recycles. A lifetime that recycled before its first match wrote
+    no shard."""
+    return _shards_with_an_ended_game(run_dir) >= 2
 
 
 def _entry(run_dir: Path) -> dict:
@@ -186,8 +214,11 @@ def test_a_worker_recycles_at_a_game_end_and_its_successor_continues(recycled_ru
     reasons = [line.group("reason") for line in STOPPED_LINE.finditer(log)]
     assert reasons[:-1] == [f"recycling after {_RECYCLE_SECONDS} s"] * stops.recycled, reasons
     assert reasons[-1].startswith("stop file "), reasons
+    # Any recycle before the one at a game end is a Forge start that outlasted
+    # the recycle time (module docstring): no game played.
     games = [int(line.group("games")) for line in STOPPED_LINE.finditer(log)]
-    assert all(count >= 1 for count in games), games
+    assert games[:-2] == [0] * (len(games) - 2), games
+    assert games[-2] >= 1 and games[-1] >= 1, games
 
 
 def test_both_lifetimes_shards_decode_and_no_game_is_cut(recycled_run) -> None:
