@@ -76,7 +76,7 @@ deck builder, working from the same drafted cards:
 python -m draft play-draft-games --forge-native-fraction 0.5 --n-pairings 800
 ```
 
-Diverted seats report as `forge-native`, so the tally shows both variants:
+Diverted drafters report as `forge-native`, so the tally shows both variants:
 
 ```text
 method                instances     Bo3

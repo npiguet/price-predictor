@@ -12,46 +12,46 @@ import java.util.Optional;
 import java.util.Random;
 
 /**
- * In-memory index of a seat table for draft game evaluation.
+ * In-memory index of a pod table for draft game evaluation.
  *
- * <p>File format: one seat per line,
+ * <p>File format: one drafter entry per line,
  * {@code draft_id;set_code;label;kind;Card1|Card2|...}. {@code kind} is
  * {@code deck} when the cards are a finished deck to play as given, or
- * {@code pool} when they are a seat's drafted pool, from which Forge's own
+ * {@code pool} when they are a drafter's draft pool, from which Forge's own
  * drafted-pool builder ({@code BoosterDeckBuilder}) produces the deck.
  *
- * <p>Seats are grouped by {@code draft_id} into pods. A pairing is two distinct
- * seats of one pod, so pool and set quality are held constant within every
- * comparison. Mirror pairs — both seats carrying the same label — are rejected
- * unless the caller asks for them.
+ * <p>Drafter entries are grouped by {@code draft_id} into pods. A pairing is two
+ * distinct drafters of one pod, so pool and set quality are held constant within
+ * every comparison. Mirror pairs — both drafters carrying the same label — are
+ * rejected unless the caller asks for them.
  *
  * <p>Written once by {@code python -m draft play-draft-games}; this class is the
- * seat-table counterpart of {@link GeneratedDecksIndex}.
+ * pod-table counterpart of {@link GeneratedDecksIndex}.
  */
-public class SeatTableIndex {
+public class PodTableIndex {
 
     /**
-     * How a seat's cards are to be read, as the seat table spells it.
+     * How a drafter entry's cards are to be read, as the pod table spells it.
      *
-     * <p>The table's writer, {@code draft.domain.seat_table}, holds the other
+     * <p>The table's writer, {@code draft.domain.pod_table}, holds the other
      * half of this vocabulary, so a spelling is changed on both sides or
      * neither. A kind outside it is refused rather than read as a deck: a
      * misspelt {@code pool} played as given would put an unbuilt pool in the
-     * tally under the seat's label.
+     * tally under the drafter's label.
      */
-    public enum SeatKind implements WireNamed {
+    public enum DrafterEntryKind implements WireNamed {
         /** A finished deck, played as given. */
         DECK("deck"),
-        /** A drafted pool in pick order, built into a deck before play. */
+        /** A draft pool in pick order, built into a deck before play. */
         POOL("pool");
 
         private final String wireName;
 
-        SeatKind(String wireName) {
+        DrafterEntryKind(String wireName) {
             this.wireName = wireName;
         }
 
-        /** The {@code kind} field a seat line carries. */
+        /** The {@code kind} field a drafter entry's line carries. */
         @Override
         public String wireName() {
             return wireName;
@@ -59,68 +59,68 @@ public class SeatTableIndex {
     }
 
     /**
-     * One parsed seat line.
+     * One parsed pod table line: one drafter's deck or draft pool.
      *
      * @param draftId   Pod identifier; compared only for equality
      * @param setCode   MTG set code the pod drafted
      * @param label     Agent label; becomes {@code method_A} / {@code method_B}
      * @param kind      How {@code cardNames} is to be read
-     * @param cardNames A finished deck, or a drafted pool
+     * @param cardNames A finished deck, or a draft pool
      */
-    public record SeatEntry(
+    public record DrafterEntry(
             String draftId,
             String setCode,
             String label,
-            SeatKind kind,
+            DrafterEntryKind kind,
             List<String> cardNames) {
 
         public boolean isPool() {
-            return kind == SeatKind.POOL;
+            return kind == DrafterEntryKind.POOL;
         }
     }
 
-    /** Two distinct seats of one pod, selected to play. */
-    public record Pairing(SeatEntry a, SeatEntry b) {}
+    /** Two distinct drafters of one pod, selected to play. */
+    public record Pairing(DrafterEntry a, DrafterEntry b) {}
 
     /** Pods that can yield a legal pairing, in file order. */
-    private final List<List<SeatEntry>> eligiblePods;
-    private final int seatCount;
+    private final List<List<DrafterEntry>> eligiblePods;
+    private final int drafterCount;
     private final boolean includeMirrors;
     private final Random random;
 
-    public SeatTableIndex(List<SeatEntry> seats, boolean includeMirrors) {
-        this(seats, includeMirrors, MyRandom.getRandom());
+    public PodTableIndex(List<DrafterEntry> entries, boolean includeMirrors) {
+        this(entries, includeMirrors, MyRandom.getRandom());
     }
 
-    SeatTableIndex(List<SeatEntry> seats, boolean includeMirrors, Random random) {
+    PodTableIndex(List<DrafterEntry> entries, boolean includeMirrors, Random random) {
         this.random = random;
-        this.seatCount = seats.size();
+        this.drafterCount = entries.size();
         // Fixed once, here: eligibility below and the rejection loop in
         // randomPairing must agree on it, or a single-label pod admitted under
         // one setting spins forever under the other.
         this.includeMirrors = includeMirrors;
 
-        Map<String, List<SeatEntry>> byPod = new LinkedHashMap<>();
-        for (SeatEntry seat : seats) {
-            byPod.computeIfAbsent(seat.draftId(), k -> new ArrayList<>()).add(seat);
+        Map<String, List<DrafterEntry>> byPod = new LinkedHashMap<>();
+        for (DrafterEntry entry : entries) {
+            byPod.computeIfAbsent(entry.draftId(), k -> new ArrayList<>()).add(entry);
         }
 
         this.eligiblePods = new ArrayList<>();
-        for (List<SeatEntry> pod : byPod.values()) {
+        for (List<DrafterEntry> pod : byPod.values()) {
             if (canYieldPairing(pod, includeMirrors)) {
                 this.eligiblePods.add(pod);
             }
         }
     }
 
-    /** Load a seat table from disk. */
-    public static SeatTableIndex load(Path seatsFile, boolean includeMirrors) throws IOException {
-        return new SeatTableIndex(SeatTableParser.parse(seatsFile), includeMirrors);
+    /** Load a pod table from disk. */
+    public static PodTableIndex load(Path podsFile, boolean includeMirrors) throws IOException {
+        return new PodTableIndex(PodTableParser.parse(podsFile), includeMirrors);
     }
 
-    /** Total seats loaded, including those in pods that cannot yield a pairing. */
-    public int seatCount() {
-        return seatCount;
+    /** Total drafters loaded, including those in pods that cannot yield a pairing. */
+    public int drafterCount() {
+        return drafterCount;
     }
 
     /** Pods that can yield a pairing under the mirror setting given at construction. */
@@ -129,8 +129,8 @@ public class SeatTableIndex {
     }
 
     /**
-     * Draw a pod uniformly at random, then two distinct seats of it uniformly at
-     * random, rejecting mirror pairs when they are excluded.
+     * Draw a pod uniformly at random, then two distinct drafters of it uniformly
+     * at random, rejecting mirror pairs when they are excluded.
      *
      * <p>Pods that cannot yield a legal pairing are excluded at construction, so
      * the rejection loop always terminates.
@@ -141,21 +141,21 @@ public class SeatTableIndex {
         if (eligiblePods.isEmpty()) {
             return Optional.empty();
         }
-        List<SeatEntry> pod = eligiblePods.get(random.nextInt(eligiblePods.size()));
+        List<DrafterEntry> pod = eligiblePods.get(random.nextInt(eligiblePods.size()));
         while (true) {
             int i = random.nextInt(pod.size());
             int j = random.nextInt(pod.size());
             if (i == j) continue;
-            SeatEntry a = pod.get(i);
-            SeatEntry b = pod.get(j);
+            DrafterEntry a = pod.get(i);
+            DrafterEntry b = pod.get(j);
             if (includeMirrors || !a.label().equals(b.label())) {
                 return Optional.of(new Pairing(a, b));
             }
         }
     }
 
-    /** True when this pod holds two seats that could legally be paired. */
-    private static boolean canYieldPairing(List<SeatEntry> pod, boolean includeMirrors) {
+    /** True when this pod holds two drafters that could legally be paired. */
+    private static boolean canYieldPairing(List<DrafterEntry> pod, boolean includeMirrors) {
         if (pod.size() < 2) {
             return false;
         }
@@ -163,11 +163,11 @@ public class SeatTableIndex {
             return true;
         }
         String first = pod.get(0).label();
-        for (SeatEntry seat : pod) {
-            if (!seat.label().equals(first)) {
+        for (DrafterEntry entry : pod) {
+            if (!entry.label().equals(first)) {
                 return true;
             }
         }
-        return false;  // every seat shares one label; excluded so the retry terminates
+        return false;  // every drafter shares one label; excluded so the retry terminates
     }
 }

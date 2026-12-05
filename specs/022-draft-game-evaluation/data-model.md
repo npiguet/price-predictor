@@ -19,7 +19,7 @@ One pod's draft. Read from `output/draft/drafts.jsonl`; schema fixed by
 | `run_id` | str | Filtered on by `--run-id` |
 | `seats` | list | The population a pairing is drawn from |
 | `boosters[].set_code` | str | All equal within a record; becomes the row's `set_code` |
-| `boosters[].picks` | list | Read only for diverted seats, to reconstruct the drafted pool |
+| `boosters[].picks` | list | Read only for diverted drafters, to reconstruct the drafted pool |
 
 Not read: `timestamp`. Draft state is never reconstructed; the pick lists are walked only
 by `DraftGeometry.drafted_pool`, and only when the native fraction diverts a seat.
@@ -34,7 +34,7 @@ One drafter of a record (`drafters[i]`, the drafter at seat `i`).
 | Field used here | Type | Use |
 |---|---|---|
 | `agent` | str | Becomes `method_A` or `method_B`, unless the seat is diverted |
-| `deck` | list[str] | 40 Forge canonical card names including basics; unused for a diverted seat |
+| `deck` | list[str] | 40 Forge canonical card names including basics; unused for a diverted drafter |
 
 Not read: `deck_score`. The scores were dropped from the output when § 6.2 was removed from
 the root spec, so nothing in this feature reads them.
@@ -55,7 +55,7 @@ the draw and the row it produces, and is never serialised.
 | `set_code` | str | From the record |
 | `label_a`, `label_b` | str | The two seats' labels, `forge-native` where diverted |
 | `kind_a`, `kind_b` | `deck` \| `pool` | How the cards beside each label are to be read |
-| `cards_a`, `cards_b` | list[str] | A recorded deck, or a drafted pool for a diverted seat |
+| `cards_a`, `cards_b` | list[str] | A recorded deck, or a drafted pool for a diverted drafter |
 
 **Invariants**:
 
@@ -80,7 +80,7 @@ Bindings this feature chooses:
 | `runId` | UUID of the `play-draft-games` invocation |
 | `setCode` | The pairing's set |
 | `methodA`, `methodB` | The two seats' labels, `forge-native` where diverted |
-| `deckA`, `deckB` | The decks as played — Forge's built deck for a diverted seat, not its pool |
+| `deckA`, `deckB` | The decks as played — Forge's built deck for a diverted drafter, not its pool |
 
 Every other field takes its documented meaning. `MatchResult`'s constructor validates that
 `games` and `play` are equal-length and drawn from `{A, B}`, and that the duration is

@@ -140,8 +140,8 @@ def spearman(a: np.ndarray, b: np.ndarray) -> float:
 
 
 @dataclass(slots=True)
-class SeatRow:
-    """One (draft, seat) observation, everything three analyses need."""
+class DrafterRow:
+    """One drafter of one draft, everything three analyses need."""
 
     corpus: str
     draft_id: str
@@ -229,7 +229,7 @@ class TableBuilder:
 
     def __init__(self, flagged: set[str]) -> None:
         self.flagged = flagged
-        self.rows: list[SeatRow] = []
+        self.rows: list[DrafterRow] = []
         self.pick_stats: dict[str, PickStats] = defaultdict(PickStats)
 
     def _taken_flagged(self, record: DraftRecord, geo: DraftGeometry,
@@ -252,7 +252,7 @@ class TableBuilder:
         taken = self._taken_flagged(record, geo, agents)
         for seat, agent in enumerate(agents):
             self.pick_stats[agent].observe_seat(taken[seat], Counter(record.drafters[seat].deck))
-            self.rows.append(SeatRow(
+            self.rows.append(DrafterRow(
                 corpus=run, draft_id=record.draft_id, seat=seat, agent=agent,
                 score=record.drafters[seat].deck_score, loo=loo[seat],
                 up_agent=agents[up[seat]], down_agent=agents[down[seat]],
@@ -260,7 +260,9 @@ class TableBuilder:
             ))
 
 
-def build_tables(flagged: set[str], runs: list[Run]) -> tuple[list[SeatRow], dict[str, PickStats]]:
+def build_tables(
+    flagged: set[str], runs: list[Run],
+) -> tuple[list[DrafterRow], dict[str, PickStats]]:
     builder = TableBuilder(flagged)
     for run, path, _log in runs:
         if not path.exists():
@@ -271,7 +273,7 @@ def build_tables(flagged: set[str], runs: list[Run]) -> tuple[list[SeatRow], dic
     return builder.rows, dict(builder.pick_stats)
 
 
-def pods(rows: list[SeatRow]) -> list[str]:
+def pods(rows: list[DrafterRow]) -> list[str]:
     """The cluster of each seat: its pod, the corpus-qualified draft."""
     return [f"{r.corpus}/{r.draft_id}" for r in rows]
 
@@ -297,17 +299,17 @@ class Spec:
 Block = tuple[np.ndarray, list[str]]
 
 
-def _label_block(rows: list[SeatRow], field: str, prefix: str) -> Block:
+def _label_block(rows: list[DrafterRow], field: str, prefix: str) -> Block:
     """Dummies for a label column against ``BASE``, named ``prefix=label``."""
     D, cols = dummies([getattr(r, field) for r in rows], BASE, LABELS)
     return D, [f"{prefix}={c}" for c in cols]
 
 
-def _crowding_block(rows: list[SeatRow]) -> Block:
+def _crowding_block(rows: list[DrafterRow]) -> Block:
     return np.array([[float(r.pod_gen4)] for r in rows]), ["pod_gen4_count"]
 
 
-def design(rows: list[SeatRow], spec: Spec) -> Block:
+def design(rows: list[DrafterRow], spec: Spec) -> Block:
     """The regression's design matrix (intercept first) and its term names."""
     blocks = [(np.ones((len(rows), 1)), [])]
     blocks += [_label_block(rows, nb, nb) for nb in spec.neigh]
@@ -322,7 +324,7 @@ def _term(name: str, b: float, s: float) -> dict:
     return {"name": name, "beta": float(b), "se": float(s), "t": float(b / s) if s else None}
 
 
-def regress(rows: list[SeatRow], spec: Spec) -> dict:
+def regress(rows: list[DrafterRow], spec: Spec) -> dict:
     y = np.array([r.loo for r in rows], dtype=float)
     X, names = design(rows, spec)
     fit = ols_cluster(X, y, pods(rows))
@@ -334,10 +336,10 @@ def regress(rows: list[SeatRow], spec: Spec) -> dict:
     }
 
 
-def within_count_table(rows: list[SeatRow], neigh: str) -> list[dict]:
+def within_count_table(rows: list[DrafterRow], neigh: str) -> list[dict]:
     """Neighbour contrast held inside each fixed pod gen-4 count."""
     out = []
-    by_count: dict[int, list[SeatRow]] = defaultdict(list)
+    by_count: dict[int, list[DrafterRow]] = defaultdict(list)
     for r in rows:
         by_count[r.pod_gen4].append(r)
     for count in sorted(by_count):
@@ -357,7 +359,7 @@ def within_count_table(rows: list[SeatRow], neigh: str) -> list[dict]:
 UP, DOWN = ("up_agent",), ("down_agent",)
 
 
-def analysis1(rows: list[SeatRow]) -> dict:
+def analysis1(rows: list[DrafterRow]) -> dict:
     g4 = [r for r in rows if r.agent == "gen4" and r.loo is not None]
     allr = [r for r in rows if r.loo is not None]
 
@@ -412,9 +414,9 @@ def flagged_bucket(n: int) -> str:
     return str(n) if n < FLAGGED_TOP_BUCKET else f"{FLAGGED_TOP_BUCKET}+"
 
 
-def flagged_cells(sub: list[SeatRow]) -> list[dict]:
+def flagged_cells(sub: list[DrafterRow]) -> list[dict]:
     """Mean pod-relative score per flagged-count bucket, the top bucket last."""
-    buckets: dict[str, list[SeatRow]] = defaultdict(list)
+    buckets: dict[str, list[DrafterRow]] = defaultdict(list)
     for r in sub:
         buckets[flagged_bucket(r.n_flagged)].append(r)
     top = flagged_bucket(FLAGGED_TOP_BUCKET)
@@ -426,7 +428,7 @@ def flagged_cells(sub: list[SeatRow]) -> list[dict]:
     return cells
 
 
-def flagged_count_table(rows: list[SeatRow], label: str) -> dict:
+def flagged_count_table(rows: list[DrafterRow], label: str) -> dict:
     """One agent's score by flagged cards drafted, and the within-agent slope
     of the score on that count, net of crowding and clustered by pod."""
     sub = [r for r in rows if r.agent == label and r.loo is not None]
@@ -460,7 +462,7 @@ def contrasts(per_agent: dict[str, dict]) -> dict[str, dict]:
     return {name: c for name, c in cells if c is not None}
 
 
-def analysis2(rows: list[SeatRow], pick_stats: dict[str, PickStats]) -> dict:
+def analysis2(rows: list[DrafterRow], pick_stats: dict[str, PickStats]) -> dict:
     per_agent = {label: agent_rates(pick_stats[label]) for label in LABELS
                  if label in pick_stats}
     return {"per_agent": per_agent,

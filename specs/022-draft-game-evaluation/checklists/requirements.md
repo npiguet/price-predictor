@@ -76,7 +76,7 @@ spec's Clarifications section:
 ### Architecture revision, 2026-08-09
 
 The Python/Java split was reconsidered after the plan was written. Workers no longer receive
-assigned pairings; Python projects the corpus once into a flat seat table and each worker
+assigned pairings; Python projects the corpus once into a flat pod table and each worker
 samples pods and pairs from it on its own, mirroring `GeneratedDecksIndex`. Two spec
 requirements changed as a result, neither of them cosmetic:
 
@@ -88,7 +88,7 @@ requirements changed as a result, neither of them cosmetic:
 ### Scope addition, 2026-08-09
 
 User Story 4 and FR-026 through FR-030 add `--forge-native-fraction`, diverting a share of
-`forge-full` seats to Forge's own sealed deck builder. One question was resolved with the
-user: a diverted seat carries the label `forge-native`, not the recorded one, because the
+`forge-full` drafters to Forge's own sealed deck builder. One question was resolved with the
+user: a diverted drafter carries the label `forge-native`, not the recorded one, because the
 tally groups by that column alone and a shared tag would average the rebuilt and recorded
 decks into a single win rate — collapsing the very comparison the option exists to make.

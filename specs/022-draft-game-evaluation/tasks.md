@@ -33,7 +33,7 @@ source tree under `tests/unit/`; Java tests sit beside their peers in
 **Purpose**: Give the feature's flags and JVM entry point a home before any behaviour lands.
 
 - [X] T001 [P] Add a `play-draft-games` subparser to `src/draft/infrastructure/cli.py` carrying every flag in `specs/022-draft-game-evaluation/contracts/cli.md`, dispatching to a `run_play_draft_games` stub that raises `NotImplementedError`
-- [X] T002 [P] Add `DraftGameWorkerMain.java` to `forge-connector/src/main/java/com/pricepredictor/connector/` with system-property parsing only — `seats.file`, `output.file`, `run.id`, `best.of`, `include.mirrors` — exiting 2 when a required property is missing and defaulting `best.of` to 3 with a warning, as `PlaytestWorkerMain` does
+- [X] T002 [P] Add `DraftGameWorkerMain.java` to `forge-connector/src/main/java/com/pricepredictor/connector/` with system-property parsing only — `pods.file`, `output.file`, `run.id`, `best.of`, `include.mirrors` — exiting 2 when a required property is missing and defaulting `best.of` to 3 with a warning, as `PlaytestWorkerMain` does
 
 ---
 
@@ -65,20 +65,20 @@ progress output stay identical to `match-outcomes`.
 
 ### Tests
 
-- [X] T007 [P] [US1] Seat-table line tests in `tests/unit/draft/domain/test_seat_table.py`: a record projects to one line per seat; fields are `draft_id;set_code;label;kind;cards`; card names containing commas and apostrophes survive a round trip; `kind` is `deck` for every seat; a corpus ending in a trailing partial line projects the complete records and ignores the partial one (FR-016)
-- [X] T008 [P] [US1] `SeatTableIndexTest.java` in `forge-connector/src/test/java/com/pricepredictor/connector/`: parses lines, groups seats by `draft_id`, draws two distinct seats of one pod, rejects mirror pairs when `include.mirrors` is false, and skips a pod whose seats all share a label rather than looping
+- [X] T007 [P] [US1] Pod-table line tests in `tests/unit/draft/domain/test_pod_table.py`: a record projects to one line per drafter; fields are `draft_id;set_code;label;kind;cards`; card names containing commas and apostrophes survive a round trip; `kind` is `deck` for every drafter; a corpus ending in a trailing partial line projects the complete records and ignores the partial one (FR-016)
+- [X] T008 [P] [US1] `PodTableIndexTest.java` in `forge-connector/src/test/java/com/pricepredictor/connector/`: parses lines, groups drafter entries by `draft_id`, draws two distinct drafters of one pod, rejects mirror pairs when `include.mirrors` is false, and skips a pod whose drafters all share a label rather than looping
 - [X] T009 [P] [US1] `DraftGamePlayerTest.java` in `forge-connector/src/test/java/com/pricepredictor/connector/`: given a played match, builds a `MatchResult` carrying the two seat labels in `methodA`/`methodB`, the pod's set code, and the decks as played
 
 ### Implementation
 
-- [X] T010 [US1] Implement the corpus projection in `src/draft/domain/seat_table.py`: a pure function from a draft record to seat rows, plus line formatting, streaming one record at a time
-- [X] T011 [US1] Implement `SeatTableIndex.java` in `forge-connector/src/main/java/com/pricepredictor/connector/`: load the table, group by `draft_id`, and expose a random non-mirror pair draw, mirroring `GeneratedDecksIndex`'s shape
+- [X] T010 [US1] Implement the corpus projection in `src/draft/domain/pod_table.py`: a pure function from a draft record to drafter entries, plus line formatting, streaming one record at a time
+- [X] T011 [US1] Implement `PodTableIndex.java` in `forge-connector/src/main/java/com/pricepredictor/connector/`: load the table, group by `draft_id`, and expose a random non-mirror pair draw, mirroring `GeneratedDecksIndex`'s shape
 - [X] T012 [US1] Implement `DraftGamePlayer.java` in `forge-connector/src/main/java/com/pricepredictor/connector/`: resolve a pair's cards through `FModel.getMagicDb()`, play via `GamePlayer`, build a `MatchResult`, and append it with `MatchResultWriter`
 - [X] T013 [US1] Complete `DraftGameWorkerMain.java` in `forge-connector/src/main/java/com/pricepredictor/connector/`: initialise Forge, load the index, and loop drawing and playing until killed, logging and continuing on a per-pairing exception without writing a row
-- [X] T014 [US1] Implement `src/draft/infrastructure/draft_game_connector.py`: build the worker command via `build_jvm_command` and `build_forge_classpath` with `-Xmx1200m` and the five system properties from `contracts/seat-table.md`
-- [X] T015 [US1] Implement `src/draft/application/play_draft_games.py`: write the seat table to a file in the system temporary directory, drive `ForgeWorkerPool`, stop once the output file has gained `--n-pairings` rows since the run began, print the exit summary, and delete the seat table on exit including on interrupt
+- [X] T014 [US1] Implement `src/draft/infrastructure/draft_game_connector.py`: build the worker command via `build_jvm_command` and `build_forge_classpath` with `-Xmx1200m` and the five system properties from `contracts/pod-table.md`
+- [X] T015 [US1] Implement `src/draft/application/play_draft_games.py`: write the pod table to a file in the system temporary directory, drive `ForgeWorkerPool`, stop once the output file has gained `--n-pairings` rows since the run began, print the exit summary, and delete the pod table on exit including on interrupt
 - [X] T016 [US1] Replace the `run_play_draft_games` stub in `src/draft/infrastructure/cli.py` with the real wiring, including the startup validation and startup echo from `contracts/cli.md` and exit codes 0/2/130
-- [X] T017 [P] [US1] Supervisor tests in `tests/unit/draft/application/test_play_draft_games.py`: the stopping condition counts only rows added since the run began and ignores pre-existing rows; the summary reports matches played, elapsed and the output path; the status line and worker-lifecycle lines match the shapes required by FR-023 and FR-024; the seat table is deleted on exit
+- [X] T017 [P] [US1] Supervisor tests in `tests/unit/draft/application/test_play_draft_games.py`: the stopping condition counts only rows added since the run began and ignores pre-existing rows; the summary reports matches played, elapsed and the output path; the status line and worker-lifecycle lines match the shapes required by FR-023 and FR-024; the pod table is deleted on exit
 
 **Checkpoint**: `python -m draft play-draft-games --n-pairings N` produces rows that
 `python scripts/analyze_winrates.py` tallies by agent label.
@@ -95,11 +95,11 @@ and confirm no output row's decks come from the other.
 
 ### Tests
 
-- [X] T018 [P] [US2] Projection filter tests in `tests/unit/draft/domain/test_seat_table.py`: a single `--run-id` emits seats only from matching records; several are unioned; none emits every record
+- [X] T018 [P] [US2] Projection filter tests in `tests/unit/draft/domain/test_pod_table.py`: a single `--run-id` emits drafters only from matching records; several are unioned; none emits every record
 
 ### Implementation
 
-- [X] T019 [US2] Add repeatable `--run-id` filtering to the projection in `src/draft/domain/seat_table.py` and thread it through `src/draft/application/play_draft_games.py`
+- [X] T019 [US2] Add repeatable `--run-id` filtering to the projection in `src/draft/domain/pod_table.py` and thread it through `src/draft/application/play_draft_games.py`
 - [X] T020 [US2] Extend the startup echo in `src/draft/infrastructure/cli.py` to name the run identifiers in scope, or state that the whole corpus is, and to fail validation with exit 2 when no pair survives the filters
 
 **Checkpoint**: Rows trace only to records carrying a selected run identifier.
@@ -128,7 +128,7 @@ output parses completely, then re-invoke and confirm rows are appended rather th
 
 ## Phase 6: User Story 4 — Compare Forge's builder against the recorded one (P3)
 
-**Goal**: Divert a share of `forge-full` seats to Forge's own sealed deck builder, working
+**Goal**: Divert a share of `forge-full` drafters to Forge's own sealed deck builder, working
 from their drafted pools and reporting under the label `forge-native`.
 
 **Independent test**: Run with the fraction at a half and confirm the tally reports the
@@ -136,12 +136,12 @@ recorded and rebuilt variants as two separate rows with comparable sample sizes.
 
 ### Tests
 
-- [X] T023 [P] [US4] Diversion tests in `tests/unit/draft/domain/test_seat_table.py`: only `forge-full` seats are eligible; the diverted share approaches the fraction over many seats; a diverted seat emits `kind = pool` with the label `forge-native` and its drafted pool; a fraction of 0 diverts nothing and emits no pool
+- [X] T023 [P] [US4] Diversion tests in `tests/unit/draft/domain/test_pod_table.py`: only `forge-full` drafters are eligible; the diverted share approaches the fraction over many drafters; a diverted drafter emits `kind = pool` with the label `forge-native` and its drafted pool; a fraction of 0 diverts nothing and emits no pool
 - [X] T024 [P] [US4] Pool-side tests in `DraftGamePlayerTest.java`: a `pool` side is built through `DeckBuilder.buildStandard` rather than played as given, and the resulting `MatchResult` records the built deck rather than the pool
 
 ### Implementation
 
-- [X] T025 [US4] Add diversion to `src/draft/domain/seat_table.py`: select `forge-full` seats with the given probability, emit their pool from `DraftGeometry.drafted_pool` with `kind = pool`, and rewrite their label to `forge-native`
+- [X] T025 [US4] Add diversion to `src/draft/domain/pod_table.py`: select `forge-full` drafters with the given probability, emit their pool from `DraftGeometry.drafted_pool` with `kind = pool`, and rewrite their label to `forge-native`
 - [X] T026 [US4] Add the `pool` branch to `DraftGamePlayer.java` in `forge-connector/src/main/java/com/pricepredictor/connector/`, calling `DeckBuilder.buildStandard` and recording the built deck on the row
 - [X] T027 [US4] Add `--forge-native-fraction` to `src/draft/infrastructure/cli.py` with range validation on [0, 1] and a startup-echo line reporting how many seats were diverted out of how many
 
@@ -191,8 +191,8 @@ T006  tests/unit/sealed/application/test_match_outcomes.py
 US1 tests, all before their implementation and in different files:
 
 ```text
-T007  tests/unit/draft/domain/test_seat_table.py
-T008  forge-connector/.../SeatTableIndexTest.java
+T007  tests/unit/draft/domain/test_pod_table.py
+T008  forge-connector/.../PodTableIndexTest.java
 T009  forge-connector/.../DraftGamePlayerTest.java
 ```
 

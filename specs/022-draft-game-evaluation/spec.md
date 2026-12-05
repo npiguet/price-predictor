@@ -25,7 +25,7 @@ Rationale and sizing arithmetic live in
   completed, matches per minute and live workers, plus its worker-lifecycle lines.
 - Q: How does work reach the workers, given Java cannot read `drafts.jsonl` without a JSON
   dependency and a second copy of the booster geometry? → A: Python projects the corpus once
-  into a flat seat table and the workers sample from it autonomously, as
+  into a flat pod table and the workers sample from it autonomously, as
   `GeneratedDecksIndex` already does for `match-outcomes`. A consequence is that no count of
   failed pairings exists to report: a worker whose match fails just draws another.
 - Q: What is the worker-count default, given sealed uses 12 for `match-outcomes` and 4 for
@@ -175,9 +175,9 @@ recorded and the rebuilt variant as separate rows with comparable sample sizes.
   completes, drawing repeats, because sampling is with replacement.
 - A non-zero native fraction on a corpus holding no Forge reference seats: nothing is
   diverted and the run proceeds, since the fraction selects from an empty population.
-- A native fraction of 1 on a pod whose only reference seats are all diverted: that pod
+- A native fraction of 1 on a pod whose only reference drafters are all diverted: that pod
   yields no `forge-full` pairings at all, only `forge-native` ones.
-- Forge's builder produces a deck from a diverted seat's pool that differs in size from the
+- Forge's builder produces a deck from a diverted drafter's pool that differs in size from the
   recorded 40: the built deck is played as Forge built it, since Forge's builder defines
   what a legal sealed deck is here.
 
@@ -258,14 +258,14 @@ Operator surface
 Forge-native decks
 
 - **FR-026**: The command MUST accept a fraction between 0 and 1, defaulting to 0, that
-  controls what share of Forge reference seats are diverted to Forge's own deck builder.
-- **FR-027**: The command MUST select seats labelled `forge-full` independently with that
-  probability, deciding once per seat as the seat table is written, so a seat is diverted in
+  controls what share of Forge reference drafters are diverted to Forge's own deck builder.
+- **FR-027**: The command MUST select drafters labelled `forge-full` independently with that
+  probability, deciding once per drafter as the pod table is written, so a drafter is diverted in
   every pairing it appears in or in none.
-- **FR-028**: A diverted seat's deck MUST be built by Forge's own sealed deck builder from
-  that seat's drafted pool, reconstructed from the draft record. The deck recorded in the
-  corpus MUST NOT be used for that seat.
-- **FR-029**: A diverted seat MUST carry the label `forge-native` wherever a label is used:
+- **FR-028**: A diverted drafter's deck MUST be built by Forge's own sealed deck builder from
+  that drafter's draft pool, reconstructed from the draft record. The deck recorded in the
+  corpus MUST NOT be used for that drafter.
+- **FR-029**: A diverted drafter MUST carry the label `forge-native` wherever a label is used:
   in the output row's method column, in mirror exclusion, and hence in the tally.
 - **FR-030**: At a fraction of 0 the command MUST behave exactly as it does without the
   option, diverting no seat and reconstructing no pool.
@@ -314,7 +314,7 @@ Forge-native decks
   absent scores, pods spanning sets — is deliberately absent, having been measured as
   non-occurring across the corpus rather than assumed.
 - Both decks of a pairing are 40 cards including basic lands, as the corpus records them.
-  A diverted seat's deck is instead whatever Forge's builder produces from its pool.
+  A diverted drafter's deck is instead whatever Forge's builder produces from its pool.
 - A seat's drafted pool is reconstructible from its draft record alone, which the draft
   package already relies on; the corpus stores no pool of its own.
 - The label `forge-full` identifies the Forge reference seats. It is the only label the

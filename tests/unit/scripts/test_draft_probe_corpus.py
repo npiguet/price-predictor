@@ -41,8 +41,8 @@ def test_the_table_builder_reads_each_seats_neighbours_and_flagged_picks():
     assert builder.pick_stats["gen1"].taken_in_deck == 0
 
 
-def _row(agent: str, up: str, pod_gen4: int) -> d5.SeatRow:
-    return d5.SeatRow("run", "d0", 0, agent, 0.0, 0.0, up, "gen1", pod_gen4, 0)
+def _row(agent: str, up: str, pod_gen4: int) -> d5.DrafterRow:
+    return d5.DrafterRow("run", "d0", 0, agent, 0.0, 0.0, up, "gen1", pod_gen4, 0)
 
 
 def test_the_design_has_dummies_against_forge_full_and_the_crowding_column():
@@ -62,7 +62,7 @@ def test_significance_marks_follow_the_normal_quantiles():
 
 def test_flagged_counts_bucket_from_four_up_and_the_top_bucket_sorts_last():
     assert [d5.flagged_bucket(n) for n in (0, 3, 4, 9)] == ["0", "3", "4+", "4+"]
-    rows = [d5.SeatRow("run", f"d{i}", 0, "gen4", 0.0, float(i), "gen1", "gen1", 1, n)
+    rows = [d5.DrafterRow("run", f"d{i}", 0, "gen4", 0.0, float(i), "gen1", "gen1", 1, n)
             for i, n in enumerate((5, 1, 0, 1))]
     cells = d5.flagged_cells(rows)
     assert [(c["flagged_drafted"], c["n"]) for c in cells] == [("0", 1), ("1", 2), ("4+", 1)]

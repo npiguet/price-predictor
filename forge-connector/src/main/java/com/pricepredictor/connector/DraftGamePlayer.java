@@ -8,8 +8,8 @@ import java.util.List;
 /**
  * Plays one drawn pairing and appends the result as a match-outcome row.
  *
- * <p>A {@code deck} seat plays the deck the corpus recorded for it. A
- * {@code pool} seat's deck is built from its drafted pool by the same builder Forge
+ * <p>A {@code deck} drafter entry plays the deck the corpus recorded for it. A
+ * {@code pool} entry's deck is built from its draft pool by the same builder Forge
  * uses for a drafted pool, {@link forge.gamemodes.limited.BoosterDeckBuilder}, so the
  * same drafted cards can be compared under two builders. Either way the row records
  * the deck <em>as played</em>, never the pool.
@@ -49,7 +49,7 @@ public class DraftGamePlayer {
      *
      * @return the row written, for tests and logging
      */
-    public MatchResult play(SeatTableIndex.Pairing pairing) {
+    public MatchResult play(PodTableIndex.Pairing pairing) {
         Deck deckA = resolveDeck(pairing.a());
         Deck deckB = resolveDeck(pairing.b());
 
@@ -69,27 +69,27 @@ public class DraftGamePlayer {
     }
 
     /**
-     * Why a seat with a name Forge cannot resolve is refused. The row this
-     * match would write is a tally entry for a seat's drafted deck; played
+     * Why a drafter entry with a name Forge cannot resolve is refused. The row
+     * this match would write is a tally entry for a drafter's deck; played
      * short, it would credit or blame the agent for a deck it never drafted.
      * Refusing writes no row, the outcome the class contract already gives a
      * pairing that throws.
      */
-    static final String UNRESOLVED_SEAT =
-            "A draft-game row records the seat's drafted deck, so a short deck "
+    static final String UNRESOLVED_DRAFTER_ENTRY =
+            "A draft-game row records the drafter's deck, so a short deck "
                     + "would put a result in the tally for a deck nobody drafted.";
 
     /**
-     * A {@code deck} seat plays what the corpus recorded; a {@code pool} seat's
-     * deck comes from Forge's own draft builder.
+     * A {@code deck} drafter entry plays what the corpus recorded; a {@code pool}
+     * entry's deck comes from Forge's own draft builder.
      *
      * <p>The pool arrives in pick order and must stay that way — {@code buildDrafted}
-     * replays it to recover the colours the seat committed to while drafting.
+     * replays it to recover the colours the drafter committed to while drafting.
      */
-    private Deck resolveDeck(SeatTableIndex.SeatEntry seat) {
+    private Deck resolveDeck(PodTableIndex.DrafterEntry entry) {
         List<PaperCard> cards = DeckMaterializer.resolve(
-                seat.cardNames(), DeckMaterializer.UnresolvedPolicy.FAIL, UNRESOLVED_SEAT);
-        if (seat.isPool()) {
+                entry.cardNames(), DeckMaterializer.UnresolvedPolicy.FAIL, UNRESOLVED_DRAFTER_ENTRY);
+        if (entry.isPool()) {
             return deckBuilder.buildDrafted(cards);
         }
         return DeckMaterializer.deckOf(cards);

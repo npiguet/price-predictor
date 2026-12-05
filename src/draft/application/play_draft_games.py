@@ -1,6 +1,6 @@
 """play-draft-games: play Forge matches between decks drafted in the same pod.
 
-The command projects the corpus into a seat table once, starts a pool of Forge
+The command projects the corpus into a pod table once, starts a pool of Forge
 workers over it, and lets them draw their own pairings. Its own job is then only
 to count: progress is the number of rows the output file has gained, which is
 also the stopping condition and the summary.
@@ -18,10 +18,10 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
-from draft.domain.seat_table import (
+from draft.domain.pod_table import (
     FORGE_NATIVE_LABEL,
     FORGE_REFERENCE_LABEL,
-    write_seat_table,
+    write_pod_table,
 )
 from draft.infrastructure.draft_game_connector import DraftGameConnector, DraftGameLaunch
 from draft.infrastructure.draft_record_io import read_records
@@ -80,7 +80,7 @@ def selected_records(config: PlayDraftGamesConfig):
     """Stream the corpus records this run is scoped to.
 
     With no ``--run-id`` the whole corpus is in scope. The filter lives here
-    rather than only in the CLI so the seat table can never disagree with what
+    rather than only in the CLI so the pod table can never disagree with what
     startup validated.
     """
     for record in read_records(config.drafts_path):
@@ -88,15 +88,15 @@ def selected_records(config: PlayDraftGamesConfig):
             yield record
 
 
-def write_seat_table_file(
+def write_pod_table_file(
     config: PlayDraftGamesConfig, destination: Path,
 ) -> tuple[int, int, int]:
     """Project the scoped corpus into ``destination``.
 
-    Returns ``(seats, forge_reference_seats, diverted_seats)``.
+    Returns ``(drafters, forge_reference_drafters, diverted_drafters)``.
     """
     with open(destination, "w", encoding="utf-8") as out:
-        return write_seat_table(
+        return write_pod_table(
             selected_records(config),
             out,
             native_fraction=config.forge_native_fraction,
@@ -113,27 +113,27 @@ class PlayDraftGamesUseCase:
         run_id = str(uuid.uuid4())
         # mkstemp hands back an open descriptor; close it or Windows refuses to
         # unlink the file while this process still holds it.
-        handle, seats_name = tempfile.mkstemp(prefix="draft-seats-", suffix=".txt")
+        handle, pods_name = tempfile.mkstemp(prefix="draft-pods-", suffix=".txt")
         os.close(handle)
-        seats_file = Path(seats_name)
+        pods_file = Path(pods_name)
         started = time.monotonic()
         try:
-            seats, reference, diverted = write_seat_table_file(config, seats_file)
-            print(f"Seat table: {seats} seats -> {seats_file}")
+            drafters, reference, diverted = write_pod_table_file(config, pods_file)
+            print(f"Pod table: {drafters} drafters -> {pods_file}")
             if config.forge_native_fraction > 0:
                 print(
                     f"Forge-native: {diverted} of {reference} {FORGE_REFERENCE_LABEL} "
-                    f"seats diverted to {FORGE_NATIVE_LABEL}"
+                    f"drafters diverted to {FORGE_NATIVE_LABEL}"
                 )
 
-            pool = self._build_pool(config, seats_file, run_id)
+            pool = self._build_pool(config, pods_file, run_id)
             baseline = pool.output_line_count()
             pool.run()
             played = max(0, pool.output_line_count() - baseline)
             interrupted = pool.interrupted
         finally:
-            # The seat table is scratch, not an output; it goes even on interrupt.
-            seats_file.unlink(missing_ok=True)
+            # The pod table is scratch, not an output; it goes even on interrupt.
+            pods_file.unlink(missing_ok=True)
 
         summary = RunSummary(
             matches_played=played,
@@ -147,13 +147,13 @@ class PlayDraftGamesUseCase:
     def _build_pool(
         self,
         config: PlayDraftGamesConfig,
-        seats_file: Path,
+        pods_file: Path,
         run_id: str,
     ) -> ForgeWorkerPool:
         baseline = _line_count(config.output_path)
 
         launch = DraftGameLaunch(
-            seats_file=seats_file,
+            pods_file=pods_file,
             output_file=config.output_path,
             run_id=run_id,
             best_of=config.best_of,

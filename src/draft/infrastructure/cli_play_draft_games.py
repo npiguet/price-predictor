@@ -48,13 +48,13 @@ def _build_play_draft_games_parser(subparsers) -> None:
     )
     parser.add_argument(
         "--include-mirrors", action="store_true",
-        help="Keep pairings whose two seats carry the same agent label",
+        help="Keep pairings whose two drafters carry the same agent label",
     )
     parser.add_argument(
         "--forge-native-fraction", type=float, default=0.0,
         help=(
-            "Share of forge-full seats whose deck Forge rebuilds from their "
-            "drafted pool; those seats are labelled forge-native (default: 0)"
+            "Share of forge-full drafters whose deck Forge rebuilds from their "
+            "draft pool; those drafters are labelled forge-native (default: 0)"
         ),
     )
     parser.add_argument(
@@ -65,7 +65,7 @@ def _build_play_draft_games_parser(subparsers) -> None:
 
 @dataclass(frozen=True)
 class _PlayCorpus:
-    """The corpus records in scope, their flat seat table and its sorted labels."""
+    """The corpus records in scope, their flat pod table and its sorted labels."""
 
     records: list
     rows: list
@@ -138,7 +138,7 @@ def _load_play_corpus(
     args: argparse.Namespace, drafts_path: Path, run_ids: tuple[str, ...],
 ) -> _PlayCorpus | None:
     """The corpus in scope, or None after printing why no pairing can be drawn from it."""
-    from draft.domain.seat_table import project
+    from draft.domain.pod_table import project
 
     records = _read_play_records(drafts_path, run_ids)
     if records is None:
@@ -162,7 +162,10 @@ def _echo_play_startup(
 ) -> None:
     """Startup echo."""
     scope = ", ".join(run_ids) if run_ids else "whole corpus"
-    print(f"Corpus:      {drafts_path} ({len(corpus.records)} records, {len(corpus.rows)} seats)")
+    print(
+        f"Corpus:      {drafts_path} "
+        f"({len(corpus.records)} records, {len(corpus.rows)} drafters)"
+    )
     print(f"Run ids:     {scope}")
     print(f"Labels:      {', '.join(corpus.labels)}")
     print(
@@ -210,7 +213,7 @@ def _execute_play_draft_games(config) -> int:
 
 
 def _has_playable_pair(rows, *, include_mirrors: bool) -> bool:
-    """True when some pod holds two seats that could legally be paired."""
+    """True when some pod holds two drafters that could legally be paired."""
     by_pod: dict[str, list[str]] = {}
     for row in rows:
         by_pod.setdefault(row.draft_id, []).append(row.label)

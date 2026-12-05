@@ -6,7 +6,7 @@ import java.util.List;
 /**
  * The pipe-separated card-name list every corpus file and worker protocol
  * carries: decks and pools in {@code match-outcomes.txt}, {@code cards-played.txt},
- * {@code pools.txt}, {@code generated-decks.txt}, the seat table, validation
+ * {@code pools.txt}, {@code generated-decks.txt}, the pod table, validation
  * matches and {@code DeckBuilderMain}'s stdin/stdout.
  *
  * <p>An empty field is an empty list, not a list holding one empty name.

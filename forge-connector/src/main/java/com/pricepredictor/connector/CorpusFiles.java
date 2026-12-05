@@ -9,7 +9,7 @@ import java.util.stream.Stream;
 
 /**
  * How every line-per-record input the workers read is split into records:
- * seat tables, generated-decks files, playtest matches, holdout and
+ * pod tables, generated-decks files, playtest matches, holdout and
  * castability card lists, and {@code DeckBuilderMain}'s stdin.
  *
  * <p>One rule for all of them — each line trimmed, blank ones skipped — so a

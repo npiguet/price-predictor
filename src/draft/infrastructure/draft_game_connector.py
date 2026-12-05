@@ -5,7 +5,7 @@ assembled from the shared helpers in ``price_predictor.infrastructure.forge_clas
 and ``price_predictor.infrastructure.jvm_processes`` so every worker in the repo
 is launched the same way.
 
-Workers are autonomous — they are handed a seat table and choose their own
+Workers are autonomous — they are handed a pod table and choose their own
 pairings — so this connector passes a population and a few settings, never a
 work list.
 """
@@ -27,7 +27,7 @@ WORKER_XMX = "1200m"  # matches the sealed playtest worker
 class DraftGameLaunch:
     """Everything a ``DraftGameWorkerMain`` worker is started with."""
 
-    seats_file: Path
+    pods_file: Path
     output_file: Path
     run_id: str
     best_of: int
@@ -41,16 +41,16 @@ class DraftGameConnector:
         """Assemble the JVM command for one worker.
 
         The five system properties are the contract in
-        ``specs/022-draft-game-evaluation/contracts/seat-table.md``. There is no
-        hybrid-fraction property: diversion is applied when the seat table is
-        written, and reaches the worker as a seat's label and kind.
+        ``specs/022-draft-game-evaluation/contracts/pod-table.md``. There is no
+        hybrid-fraction property: diversion is applied when the pod table is
+        written, and reaches the worker as a drafter entry's label and kind.
         """
         return build_jvm_command(
             main_class=MAIN_CLASS,
             classpath=build_forge_classpath(),
             options=JvmOptions(
                 system_properties={
-                    "seats.file": str(launch.seats_file),
+                    "pods.file": str(launch.pods_file),
                     "output.file": str(launch.output_file),
                     "run.id": launch.run_id,
                     "best.of": str(launch.best_of),

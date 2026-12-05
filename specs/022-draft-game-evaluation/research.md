@@ -25,7 +25,7 @@ No parallel concept is introduced, so no rename is proposed.
 | `PlaytestWorkerMain` + `PlaytestMatchPlayer` — reads explicit `deckA;deckB` pairings, plays best-of-K | `forge-connector/.../Playtest*.java` | **Do not extend; write a sibling.** See D1. |
 | `MatchOutcomeSupervisor` — N workers, monitor threads, restart on exit, 60s status line, recycle oldest, signal handling | `src/sealed/application/match_outcomes.py` | **Extract and reuse.** See D5 and the third-instance check. |
 | `PlaytestConnector` — spawns workers over shard files, polls, restarts | `src/sealed/infrastructure/playtest_connector.py` | **Do not reuse.** Its poll loop assumes a bounded, pre-enumerated work list; this feature's workers are autonomous. |
-| `GeneratedDecksIndex` — loads a Python-written flat deck file, indexes it, serves random decks with mirror exclusion | `forge-connector/.../GeneratedDecksIndex.java` | **Mirror directly.** It is the precedent for the seat table (D3): same file-in, sample-autonomously shape. |
+| `GeneratedDecksIndex` — loads a Python-written flat deck file, indexes it, serves random decks with mirror exclusion | `forge-connector/.../GeneratedDecksIndex.java` | **Mirror directly.** It is the precedent for the pod table (D3): same file-in, sample-autonomously shape. |
 | `DeckBuilder.buildStandard` — `new SealedDeckBuilder(pool).buildDeck()` | `forge-connector/.../DeckBuilder.java` | **Reuse unchanged.** Package-visible, and the new worker shares its package. |
 | `DraftGeometry.drafted_pool` — reconstructs a seat's drafted pool from a record | `src/draft/domain/draft_geometry.py` | **Reuse unchanged.** Keeps the booster arithmetic in one language. |
 | `build_jvm_command`, `build_forge_classpath`, `kill_process_tree` | `src/price_predictor/infrastructure/forge_jvm.py` | **Reuse unchanged.** Already the shared JVM entry point for every worker in the repo. |
@@ -76,7 +76,7 @@ task, not silently skipped.
 
 ### D1 — A sibling Java worker, not an extension of `PlaytestWorkerMain`
 
-**Decision**: add `DraftGameWorkerMain`, `SeatTableIndex` and `DraftGamePlayer` to
+**Decision**: add `DraftGameWorkerMain`, `PodTableIndex` and `DraftGamePlayer` to
 `forge-connector`, reusing `GamePlayer` and `MatchResultWriter` unchanged.
 
 **Rationale**: `PlaytestMatchPlayer` collapses a played match to `winsA;winsB`
@@ -108,18 +108,18 @@ row the Java side already knows how to format.
 **Alternatives considered**: per-worker files merged at the end — rejected: adds a merge
 step and breaks the "rows are appended as each match completes" requirement (FR-011).
 
-### D3 — A flat seat table is the entire Java/Python interface
+### D3 — A flat pod table is the entire Java/Python interface
 
-**Decision**: Python projects the corpus once into a seat table —
-`draft_id;set_code;label;kind;cards`, one seat per line — and each worker loads it and
-samples from it independently. See [contracts/seat-table.md](contracts/seat-table.md).
+**Decision**: Python projects the corpus once into a pod table —
+`draft_id;set_code;label;kind;cards`, one drafter per line — and each worker loads it and
+samples from it independently. See [contracts/pod-table.md](contracts/pod-table.md).
 
 **Rationale**: this is the smallest interface that keeps both the JSON parsing and the
 booster geometry on the side that already has them. It has direct precedent:
 `GeneratedDecksIndex` loads a Python-written flat deck file, indexes it, and serves random
 decks to `MatchGenerator` with mirror exclusion — the same shape of problem. Because
 diversion is applied when the table is written, the worker needs no native-fraction
-parameter; a diverted seat simply arrives labelled `forge-native` with `kind = pool`.
+parameter; a diverted drafter simply arrives labelled `forge-native` with `kind = pool`.
 
 **Alternatives considered**:
 
@@ -194,8 +194,8 @@ same. Forge ends the match at a majority, so `games` has the length the format e
 
 ### D9 — Forge-native decks: Python reconstructs the pool, Java builds it
 
-**Decision**: for a diverted seat, Python computes the drafted pool with
-`DraftGeometry.drafted_pool` and writes it into the seat table with `kind = pool`. The worker
+**Decision**: for a diverted drafter, Python computes the drafted pool with
+`DraftGeometry.drafted_pool` and writes it into the pod table with `kind = pool`. The worker
 resolves the names and calls `DeckBuilder.buildStandard`, which is
 `new SealedDeckBuilder(pool).buildDeck()` — Forge's own builder.
 
@@ -215,12 +215,12 @@ still never reads `drafts.jsonl` and stays a pure "play what you are given" proc
   `forge-3sub`, `forge-8sub` or `random` most of the time. `buildStandard` is the
   unconditional Forge-best path this feature wants.
 
-**Consequence for the seat table**: a seat now offers either a finished deck or a pool, so
-its line carries a `kind` marker. See [contracts/seat-table.md](contracts/seat-table.md).
+**Consequence for the pod table**: a drafter entry now offers either a finished deck or a pool, so
+its line carries a `kind` marker. See [contracts/pod-table.md](contracts/pod-table.md).
 
-### D10 — Diversion is decided once per seat, at corpus load
+### D10 — Diversion is decided once per drafter, at corpus load
 
-**Decision**: when the seat table is written, each `forge-full` seat is independently
+**Decision**: when the pod table is written, each `forge-full` drafter is independently
 diverted with probability `--forge-native-fraction`, and that choice is fixed for the run
 because it is baked into the table the workers read.
 

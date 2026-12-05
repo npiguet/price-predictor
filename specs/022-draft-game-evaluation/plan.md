@@ -17,7 +17,7 @@ addition is a worker main that joins them — `PlaytestMatchPlayer` discards all
 the work is the corpus projection, a worker supervisor, and a CLI subcommand.
 
 Python's whole contribution to a running match is one file. It projects the corpus once into
-a flat seat table — one line per seat, carrying the pod id, set, label, and either a deck or
+a flat pod table — one line per drafter, carrying the pod id, set, label, and either a deck or
 a drafted pool — and each worker then loads it and samples pods and pairs on its own, exactly
 as `GeneratedDecksIndex` already serves random decks to `MatchWorkerMain`. The supervisor
 spawns, restarts, recycles, and counts output rows; it issues no work.
@@ -35,9 +35,9 @@ nothing more than a seat's label and `kind`.
 **Primary Dependencies**: MTG Forge (`forge-game`, `forge-core`) via the sibling `../forge`
 checkout; no new third-party dependency on either side
 **Storage**: append-only delimited text — `output/draft/draft-games.txt` (output),
-`output/draft/drafts.jsonl` (input), one seat table in the system temporary directory,
+`output/draft/drafts.jsonl` (input), one pod table in the system temporary directory,
 deleted when the run ends
-**Testing**: pytest for Python, JUnit for `forge-connector`; the projection, the seat-table
+**Testing**: pytest for Python, JUnit for `forge-connector`; the projection, the pod-table
 line format, and the worker's pod/pair sampling are pure and belong in the fast suites
 **Target Platform**: Windows 11 desktop, CPU-bound Forge JVMs
 **Project Type**: CLI subcommand plus a Java worker main
@@ -55,7 +55,7 @@ design may assume a fixed size. An unbounded run is expected to be interrupted a
 
 | Principle | Status | Note |
 |---|---|---|
-| I. Fast automated tests | PASS | The corpus projection and seat-table formatting are unit-tested in Python; pod grouping, pair sampling and mirror rejection in Java, where they now live. Anything booting Forge is excluded from the fast suites, matching how the sealed worker tests are split. |
+| I. Fast automated tests | PASS | The corpus projection and pod-table formatting are unit-tested in Python; pod grouping, pair sampling and mirror rejection in Java, where they now live. Anything booting Forge is excluded from the fast suites, matching how the sealed worker tests are split. |
 | II. Simplicity first | PASS | One new Java main, one use case, one connector, one CLI subcommand. The single new abstraction (`ForgeWorkerPool`) is an extraction with three existing call sites, not a speculative one. |
 | III. Data integrity | PASS | Rows are written by the existing `MatchResult`, whose constructor validates `games`/`play` length and alphabet. The corpus is read-only. The output file is new, so no schema migration arises. |
 | IV. DDD & separation | PASS | Sampling in `draft/domain` (no I/O), orchestration in `draft/application`, JVM bridge in `draft/infrastructure`. Dependencies point inward; `draft → sealed → price_predictor` is unchanged. |
@@ -95,15 +95,15 @@ The feature moves data (a JSONL corpus in, a delimited corpus out) and runs no m
 compute.
 
 - **I/O batching & caching**: addressed. The corpus is read once, at startup, to write the
-  seat table; it is never reopened. Each worker loads that table once and samples from
+  pod table; it is never reopened. Each worker loads that table once and samples from
   memory thereafter, so no pairing costs a read. The output file is appended one row per
   match by the JVM that played it.
 - **GPU placement**: N/A — no model is loaded. Deck scores are not read and the scorer is
   not invoked.
 - **GPU batching**: N/A — same reason.
 - **Streaming & load-once**: addressed. The projection streams: each record is parsed,
-  emitted as seat lines, and dropped, so Python never holds the corpus. Each worker does
-  hold the whole seat table, and there are `--workers` of them — at a few thousand seats of
+  emitted as pod-table lines, and dropped, so Python never holds the corpus. Each worker does
+  hold the whole pod table, and there are `--workers` of them — at a few thousand drafters of
   40-odd card names that is single-digit megabytes per JVM, well inside the existing
   `-Xmx1200m`. The status line's match count is read by counting output lines, as
   `match-outcomes` does, which is a per-interval scan rather than a per-match one.
@@ -122,7 +122,7 @@ specs/022-draft-game-evaluation/
 ├── quickstart.md        # Phase 1 output
 ├── contracts/
 │   ├── cli.md           # play-draft-games CLI contract
-│   └── seat-table.md    # the Python → worker seat file, and worker behaviour
+│   └── pod-table.md     # the Python → worker pod table, and worker behaviour
 ├── checklists/
 │   └── requirements.md  # from /speckit.specify
 └── tasks.md             # /speckit.tasks output — NOT created here
@@ -133,8 +133,8 @@ specs/022-draft-game-evaluation/
 ```text
 src/draft/
 ├── domain/
-│   ├── seat_table.py               # NEW — corpus → seat rows, diversion, line formatting
-│   └── draft_geometry.py           # REUSED — drafted_pool() reconstructs a diverted seat's pool
+│   ├── pod_table.py                # NEW — corpus → drafter entries, diversion, line formatting
+│   └── draft_geometry.py           # REUSED — drafted_pool() reconstructs a diverted drafter's pool
 ├── application/
 │   └── play_draft_games.py         # NEW — project the table, supervise workers, summarise
 └── infrastructure/
@@ -149,15 +149,15 @@ src/sealed/application/
 
 forge-connector/src/main/java/com/pricepredictor/connector/
 ├── DraftGameWorkerMain.java        # NEW — property parsing, loop until killed
-├── SeatTableIndex.java             # NEW — load and group by pod, sample a non-mirror pair
+├── PodTableIndex.java              # NEW — load and group by pod, sample a non-mirror pair
 └── DraftGamePlayer.java            # NEW — testable body: build sides, play, write a row
 
 tests/unit/draft/
-├── domain/test_seat_table.py       # NEW — diversion rate, label override, line formatting
+├── domain/test_pod_table.py        # NEW — diversion rate, label override, line formatting
 └── application/test_play_draft_games.py  # NEW — stopping condition, summary
 
 forge-connector/src/test/java/com/pricepredictor/connector/
-├── SeatTableIndexTest.java         # NEW — parsing, pod grouping, mirror rejection
+├── PodTableIndexTest.java          # NEW — parsing, pod grouping, mirror rejection
 └── DraftGamePlayerTest.java        # NEW — deck vs pool sides, row construction
 ```
 

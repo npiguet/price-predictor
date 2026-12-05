@@ -56,7 +56,7 @@ class TestSummary:
 
 
 class TestRunIdScope:
-    """The seat table must carry exactly what startup validated (US2)."""
+    """The pod table must carry exactly what startup validated (US2)."""
 
     def _records(self):
         from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
@@ -100,10 +100,10 @@ class TestRunIdScope:
     def test_unknown_run_id_selects_nothing(self, tmp_path):
         assert self._scoped(tmp_path, ("nope",)) == []
 
-    def test_seat_table_holds_only_scoped_records(self, tmp_path):
-        from draft.application.play_draft_games import write_seat_table_file
+    def test_pod_table_holds_only_scoped_records(self, tmp_path):
+        from draft.application.play_draft_games import write_pod_table_file
 
-        destination = tmp_path / "seats.txt"
+        destination = tmp_path / "pods.txt"
         config = PlayDraftGamesConfig(
             drafts_path=tmp_path / "drafts.jsonl", output_path=tmp_path / "o.txt",
             run_ids=("runB",),
@@ -112,7 +112,7 @@ class TestRunIdScope:
             "draft.application.play_draft_games.read_records",
             return_value=iter(self._records()),
         ):
-            written, _, _ = write_seat_table_file(config, destination)
+            written, _, _ = write_pod_table_file(config, destination)
 
         pods = {line.split(";")[0] for line in destination.read_text().splitlines()}
         assert written == 2
@@ -124,7 +124,7 @@ class TestStoppingCondition:
 
     def _pool_for(self, config, tmp_path):
         use_case = PlayDraftGamesUseCase(connector=MagicMock())
-        return use_case._build_pool(config, tmp_path / "seats.txt", "run-1")
+        return use_case._build_pool(config, tmp_path / "pods.txt", "run-1")
 
     def test_counts_only_rows_added_by_this_run(self, tmp_path):
         out = tmp_path / "draft-games.txt"
@@ -219,8 +219,8 @@ class TestUnboundedRunAndExitCodes:
         assert config.n_pairings is None
 
 
-class TestSeatTableLifetime:
-    """The seat table is scratch: created in the temp dir, gone when the run ends."""
+class TestPodTableLifetime:
+    """The pod table is scratch: created in the temp dir, gone when the run ends."""
 
     def _run(self, tmp_path, corpus_rows=1, pool_raises=False):
         from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
@@ -237,18 +237,6 @@ class TestSeatTableLifetime:
         )
         seen: dict[str, Path] = {}
 
-        class FakePool:
-            def __init__(self, **kw):
-                seen["seats_file"] = kw.get("_seats_file")
-
-            def output_line_count(self):
-                return 0
-
-            def run(self):
-                if pool_raises:
-                    raise KeyboardInterrupt
-                seen["existed_during_run"] = seen["path"].exists()
-
         config = PlayDraftGamesConfig(
             drafts_path=tmp_path / "drafts.jsonl",
             output_path=tmp_path / "out.txt",
@@ -259,13 +247,13 @@ class TestSeatTableLifetime:
             PlayDraftGamesUseCase, "_build_pool"
         ) as build_pool:
 
-            def capture(cfg, seats_file, run_id):
-                seen["path"] = seats_file
+            def capture(cfg, pods_file, run_id):
+                seen["path"] = pods_file
                 pool = MagicMock()
                 pool.output_line_count.return_value = 0
                 pool.run.side_effect = (
                     KeyboardInterrupt if pool_raises
-                    else (lambda: seen.update(existed_during_run=seats_file.exists()))
+                    else (lambda: seen.update(existed_during_run=pods_file.exists()))
                 )
                 return pool
 
@@ -278,14 +266,14 @@ class TestSeatTableLifetime:
                 use_case.execute(config)
         return seen
 
-    def test_seat_table_exists_while_workers_run(self, tmp_path):
+    def test_pod_table_exists_while_workers_run(self, tmp_path):
         seen = self._run(tmp_path)
         assert seen["existed_during_run"] is True
 
-    def test_seat_table_is_deleted_afterwards(self, tmp_path):
+    def test_pod_table_is_deleted_afterwards(self, tmp_path):
         seen = self._run(tmp_path)
         assert not seen["path"].exists()
 
-    def test_seat_table_is_deleted_on_interrupt(self, tmp_path):
+    def test_pod_table_is_deleted_on_interrupt(self, tmp_path):
         seen = self._run(tmp_path, pool_raises=True)
         assert not seen["path"].exists()
