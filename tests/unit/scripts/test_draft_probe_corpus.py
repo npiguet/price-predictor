@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from draft_probes import d5_corpus as d5
 
-from draft.domain.draft_geometry import Booster, DraftRecord, Seat
+from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
 
 FLAGGED = {"trap"}
 
@@ -29,7 +29,7 @@ def test_a_pick_counts_as_a_real_choice_and_as_having_an_alternative_only_when_i
 
 def test_the_table_builder_reads_each_seats_neighbours_and_flagged_picks():
     # Two seats, one pack of two each: seat 0 opens booster 0 and passes it to seat 1.
-    seats = [Seat("gen4", ["trap", "Plains"], 1.0), Seat("gen1", ["elk"], 0.0)]
+    seats = [Drafter("gen4", ["trap", "Plains"], 1.0), Drafter("gen1", ["elk"], 0.0)]
     record = DraftRecord("d0", "r", "t", seats,
                          [Booster("TST", ["trap", "bear"]), Booster("TST", ["elk", "trap"])])
     builder = d5.TableBuilder(FLAGGED)

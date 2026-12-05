@@ -23,7 +23,7 @@ from sealed.infrastructure.pool_file_reader import GeneratedDeck
 
 def available_agents(records: Iterable[DraftRecord]) -> list[str]:
     """Sorted distinct agent/label values present across all seats."""
-    return sorted({seat.agent for record in records for seat in record.seats})
+    return sorted({seat.agent for record in records for seat in record.drafters})
 
 
 def generated_decks_from_drafts(
@@ -42,7 +42,7 @@ def generated_decks_from_drafts(
         if not record.boosters:
             continue
         set_code = record.boosters[0].set_code
-        for seat in record.seats:
+        for seat in record.drafters:
             if agent is not None and seat.agent != agent:
                 continue
             if not seat.deck:
@@ -65,7 +65,7 @@ def deck_score_summary(
     """
     scores_by_label: dict[str, list[float]] = {}
     for record in records:
-        for seat in record.seats:
+        for seat in record.drafters:
             if agent is not None and seat.agent != agent:
                 continue
             if seat.deck_score is None:

@@ -9,7 +9,7 @@ observation histories through it.
 Conventions (all 0-indexed seats; packs and picks are 1-indexed in the public
 API to match the spec's prose):
 
-- ``pod_size = len(seats)``, ``packs = len(boosters) / pod_size``,
+- ``pod_size = len(drafters)``, ``packs = len(boosters) / pod_size``,
   ``pack_size P = len(boosters[0].picks)`` — derived, never stored.
 - ``boosters[k]`` belongs to ``pack_number = floor(k / pod_size) + 1`` and was
   *opened* by ``opening_seat = k mod pod_size``.
@@ -26,8 +26,10 @@ from dataclasses import dataclass
 
 
 @dataclass(frozen=True, slots=True)
-class Seat:
-    """One drafter in the pod (``seats[i]`` of a record)."""
+class Drafter:
+    """One drafter of the pod (``drafters[i]`` of a record, ``i`` its seat): its
+    agent's name, and the deck built from its draft pool with that deck's deck
+    score (an empty deck and no score when no legal deck could be built)."""
 
     agent: str
     deck: list[str]
@@ -53,7 +55,7 @@ class DraftRecord:
     draft_id: str
     run_id: str
     timestamp: str
-    seats: list[Seat]
+    drafters: list[Drafter]
     boosters: list[Booster]
 
 
@@ -71,10 +73,10 @@ class DraftGeometry:
 
     @classmethod
     def from_record(cls, record: DraftRecord) -> "DraftGeometry":
-        pod_size = len(record.seats)
+        pod_size = len(record.drafters)
         n_boosters = len(record.boosters)
         if pod_size == 0:
-            raise ValueError("DraftRecord has no seats")
+            raise ValueError("DraftRecord has no drafters")
         if n_boosters % pod_size != 0:
             raise ValueError(
                 f"boosters ({n_boosters}) is not a multiple of pod_size "

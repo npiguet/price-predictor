@@ -109,7 +109,7 @@ class LaneStats:
         self.seats_seen: Counter = Counter()
 
     def add_seat(self, record, geometry, index: int) -> None:
-        seat = record.seats[index]
+        seat = record.drafters[index]
         agent = seat.agent
         self.seats_seen[agent] += 1
         pool = geometry.drafted_pool(record, index)
@@ -281,7 +281,7 @@ def report_off_lane_colour(stats: LaneStats, reported: list[str]) -> None:
 def analyze(corpus: Corpus, colours: ColourResolver, agents: tuple[str, ...] | None) -> None:
     stats = LaneStats(colours)
     for record, geometry in read_records(corpus.path):
-        for index, seat in enumerate(record.seats):
+        for index, seat in enumerate(record.drafters):
             if agents is None or seat.agent in agents:
                 stats.add_seat(record, geometry, index)
 

@@ -75,7 +75,7 @@ QUALITY_COLUMN = "shrunk_play_score"
 def _count_corpus(path: Path, references: tuple[str, ...], seen: Counter,
                   taken: Counter) -> None:
     for record, geometry in read_records(path):
-        for index, seat in enumerate(record.seats):
+        for index, seat in enumerate(record.drafters):
             if seat.agent not in references:
                 continue
             for decision in seat_decisions(record, geometry, index):
@@ -118,13 +118,13 @@ class QualityTally:
             self.scored_slots.add(sum(card in quality for card in booster.picks),
                                   len(booster.picks))
         agents = self.setup.agents
-        for index, seat in enumerate(record.seats):
+        for index, seat in enumerate(record.drafters):
             if agents is None or seat.agent in agents:
                 self._add_seat(record, geometry, index)
 
     def _add_seat(self, record, geometry, index: int) -> None:
         colours = self.setup.colours
-        agent = record.seats[index].agent
+        agent = record.drafters[index].agent
         lane = Lane(frozenset(top_two_colours(geometry.drafted_pool(record, index),
                                               colours)), colours)
         for decision in seat_decisions(record, geometry, index):

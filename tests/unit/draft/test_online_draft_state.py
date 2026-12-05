@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections import Counter
 
-from draft.domain.draft_geometry import Booster, DraftGeometry, DraftRecord, Seat
+from draft.domain.draft_geometry import Booster, Drafter, DraftGeometry, DraftRecord
 from draft.domain.draft_state import DraftState, build_state
 from draft.domain.online_draft_state import OnlineDraftStateTracker
 
@@ -29,7 +29,7 @@ def _record(pod_size: int, packs: int, pack_size: int) -> DraftRecord:
     Booster ``k``'s drained picks are ``c{k}_{j}`` for ``j`` in pick order; the
     geometry alone assigns each offset to its drafting seat.
     """
-    seats = [Seat("forge-full", [], 0.0) for _ in range(pod_size)]
+    seats = [Drafter("forge-full", [], 0.0) for _ in range(pod_size)]
     boosters = [
         Booster("TST", [f"c{k}_{j}" for j in range(pack_size)])
         for k in range(packs * pod_size)

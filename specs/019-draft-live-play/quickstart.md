@@ -80,7 +80,7 @@ worker crashes don't count.
 ## Verify
 
 - `output/draft/drafts.jsonl` gains N records, each with ≥ 1 agent-piloted seat
-  (`seats[i].agent` = your model label) and every seat carrying `deck` +
+  (`drafters[i].agent` = your model label) and every seat carrying `deck` +
   `deck_score`.
 - Running with **no** `--agent-checkpoint` reproduces gen-1 output exactly
   (SC-004).

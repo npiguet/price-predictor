@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from draft.application.rl_examples import _Loader
-from draft.domain.draft_geometry import Booster, DraftRecord, Seat
+from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
 
 
 class _FakeLocator:
@@ -37,7 +37,7 @@ class _PodShape:
 def _record(
     agents: list[str], scores: list[float | None], shape: _PodShape,
 ) -> DraftRecord:
-    seats = [Seat(agents[s], [], scores[s]) for s in range(shape.pod)]
+    seats = [Drafter(agents[s], [], scores[s]) for s in range(shape.pod)]
     boosters = [
         Booster("TST", [f"k{k}_{j}" for j in range(shape.P)])
         for k in range(shape.pod * shape.packs)

@@ -10,7 +10,7 @@ import numpy as np
 from draft_probes import probe_lib as pl
 
 from draft.application.draft_pick_states import RawPickState
-from draft.domain.draft_geometry import Booster, DraftGeometry, DraftRecord, Seat
+from draft.domain.draft_geometry import Booster, Drafter, DraftGeometry, DraftRecord
 from draft.domain.draft_state import TYPE_PACK, TYPE_POOL
 from draft.infrastructure.draft_record_io import format_record_line
 
@@ -36,7 +36,7 @@ def _corpus(tmp_path: Path) -> Path:
     path = tmp_path / "drafts.jsonl"
     lines = []
     for d, agents in enumerate((("gen4", "gen1"), ("gen1", "gen4"))):
-        seats = [Seat(agent, [], 0.0) for agent in agents]
+        seats = [Drafter(agent, [], 0.0) for agent in agents]
         boosters = [Booster("TST", [f"c{k}a", f"c{k}b"]) for k in range(4)]
         lines.append(format_record_line(DraftRecord(f"d{d}", "r", "t", seats, boosters)))
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -46,11 +46,11 @@ def _corpus(tmp_path: Path) -> Path:
 def test_a_state_filter_keeps_the_labelled_seats_and_the_clocks_the_geometry_has():
     geo = DraftGeometry(pod_size=2, packs=2, pack_size=2)
     states = pl.StateFilter(labels=["gen4"], clocks=[(1, 1), (2, 2), (3, 1), (1, 0)])
-    assert states.keeps(Seat("gen4", [], None))
-    assert not states.keeps(Seat("gen1", [], None))
+    assert states.keeps(Drafter("gen4", [], None))
+    assert not states.keeps(Drafter("gen1", [], None))
     assert states.clocks_of(geo) == [(1, 1), (2, 2)]
     assert pl.StateFilter().clocks_of(geo) == [(1, 1), (1, 2), (2, 1), (2, 2)]
-    assert pl.StateFilter().keeps(Seat("anyone", [], None))
+    assert pl.StateFilter().keeps(Drafter("anyone", [], None))
 
 
 def test_the_walk_replays_the_kept_seats_draft_by_draft(tmp_path):

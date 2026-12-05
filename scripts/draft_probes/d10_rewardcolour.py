@@ -69,7 +69,7 @@ from draft_probes.probe_lib import (
     wg_ur,
 )
 
-from draft.domain.draft_geometry import Seat
+from draft.domain.draft_geometry import Drafter
 from price_predictor.domain.value_objects import WUBRG
 
 COLOURS = WUBRG
@@ -132,7 +132,7 @@ class DeckGraders:
         return cls(ColourResolver(cards_path), card_column(card_values, "shrunk_play_score"),
                    card_column(card_values, "v_swap"))
 
-    def score(self, seat: Seat) -> ScoredSeat | None:
+    def score(self, seat: Drafter) -> ScoredSeat | None:
         """The seat's row; None for a failed build (no deck, no reward) or a deck
         with too few coloured or graded cards."""
         if seat.deck_score is None or not seat.deck:
@@ -153,7 +153,7 @@ def read_pods(corpus: Path, graders: DeckGraders, limit: int) -> dict[str, list[
     for rec in iter_corpus_records(corpus):
         if limit and len(pods) >= limit:
             break
-        scored = [row for row in map(graders.score, rec.seats) if row is not None]
+        scored = [row for row in map(graders.score, rec.drafters) if row is not None]
         if scored:
             pods[rec.draft_id].extend(scored)
     return pods

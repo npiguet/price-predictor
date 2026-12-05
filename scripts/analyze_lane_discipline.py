@@ -229,7 +229,7 @@ class Walk:
 
     def __init__(self, colours, scores, rule: LaneRule) -> None:
         self.colours, self.scores, self.rule = colours, scores, rule
-        self.seats: Counter = Counter()
+        self.drafters: Counter = Counter()
         self.scope: dict[str, Counter] = defaultdict(Counter)         # report 1
         self.leave = LeaveTally(scores)                                # report 2
         self.quality = QualityTally(scores)                            # report 3
@@ -241,15 +241,15 @@ class Walk:
             for record, geo in read_records(path):
                 rewards = leave_one_out_rewards(record)
                 # A seat whose pod has no other scored seat has no baseline.
-                scored = sum(s.deck_score is not None for s in record.seats)
-                for i in range(len(record.seats)):
+                scored = sum(s.deck_score is not None for s in record.drafters)
+                for i in range(len(record.drafters)):
                     self._seat(SeatView(record, geo, i, rewards[i] if scored > 1 else None))
 
     def _seat(self, view: SeatView) -> None:
-        seat = view.record.seats[view.index]
+        seat = view.record.drafters[view.index]
         a = seat.agent
         deck = Counter(seat.deck)
-        self.seats[a] += 1
+        self.drafters[a] += 1
         state = SeatState(a, mana_base_width(seat.deck), Counter())
         self.conversion.width[a].append(state.width)
 
@@ -310,7 +310,7 @@ def report_scope(w, agents: tuple[str, ...]) -> None:
         row = ""
         for a in agents:
             tot = sum(w.scope[a].values())
-            row += f"{100 * w.scope[a][k] / tot:>13.1f}%{w.scope[a][k] / w.seats[a]:>9.1f}"
+            row += f"{100 * w.scope[a][k] / tot:>13.1f}%{w.scope[a][k] / w.drafters[a]:>9.1f}"
         print(f"{k:<28}{row}")
     print("   (second figure in each pair = picks per draft)")
 
@@ -335,7 +335,7 @@ def report_leave_lane(w, agents: tuple[str, ...]) -> None:
     print("\n   breaks on a worse card per draft, and how often they reach the deck:")
     for a in agents:
         conv_w, conv_b = leave.reached_deck[(a, "worse")], leave.reached_deck[(a, "better")]
-        print(f"     {a:<12}{leave.breaks[a] / w.seats[a]:>6.2f} per draft   "
+        print(f"     {a:<12}{leave.breaks[a] / w.drafters[a]:>6.2f} per draft   "
               f"reaches deck {pct(conv_w):>7} (against {pct(conv_b)} for breaks on a better card)")
 
 
@@ -349,7 +349,7 @@ def report_quality(w, agents: tuple[str, ...]) -> None:
         row = ""
         for k in ("chosen", "forced"):
             row += (f"{st.fmean(quality.taken[(a, k)]):>+13.4f}{pct(quality.best[(a, k)]):>11}"
-                    f"{quality.picks[(a, k)] / w.seats[a]:>10.1f}")
+                    f"{quality.picks[(a, k)] / w.drafters[a]:>10.1f}")
         print(f"{a:<14}{row}")
 
 
@@ -410,8 +410,8 @@ def reported_agents(walk, wanted: tuple[str, ...] | None) -> tuple[str, ...]:
     """The ``--agents`` labels the corpus seated, in their order, else every label
     it seated, in name order. A label it never seated has no row."""
     if wanted:
-        return tuple(a for a in wanted if a in walk.seats)
-    return tuple(sorted(walk.seats))
+        return tuple(a for a in wanted if a in walk.drafters)
+    return tuple(sorted(walk.drafters))
 
 
 if __name__ == "__main__":

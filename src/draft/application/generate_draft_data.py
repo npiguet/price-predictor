@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from draft.application.agent_mix import format_agent_mix
-from draft.domain.draft_geometry import Booster, DraftGeometry, DraftRecord, Seat
+from draft.domain.draft_geometry import Booster, Drafter, DraftGeometry, DraftRecord
 from draft.infrastructure.draft_record_io import append_record, count_complete_records
 
 SENTINEL = "<<DRAFT-EVENT-JSON>>"
@@ -325,27 +325,27 @@ def assemble_record(
         Booster(set_code=b["set_code"], picks=list(b["picks"]))
         for b in transcript["boosters"]
     ]
-    agents = [s["agent"] for s in transcript["seats"]]
-    # Placeholder seats let the geometry helper reconstruct each drafted pool.
+    agents = [s["agent"] for s in transcript["drafters"]]
+    # Placeholder drafters let the geometry helper reconstruct each drafted pool.
     placeholder = DraftRecord(
         draft_id=transcript["draft_id"],
         run_id=run_id,
         timestamp="",
-        seats=[Seat(agent=a, deck=[], deck_score=None) for a in agents],
+        drafters=[Drafter(agent=a, deck=[], deck_score=None) for a in agents],
         boosters=boosters,
     )
     geo = DraftGeometry.from_record(placeholder)
     pools = [geo.drafted_pool(placeholder, i) for i in range(len(agents))]
     labeled = _label_pools(labeler, pools)
-    seats = [
-        Seat(agent=agent, deck=deck, deck_score=score)
+    drafters = [
+        Drafter(agent=agent, deck=deck, deck_score=score)
         for agent, (deck, score) in zip(agents, labeled)
     ]
     return DraftRecord(
         draft_id=transcript["draft_id"],
         run_id=run_id,
         timestamp=datetime.now(timezone.utc).isoformat(),
-        seats=seats,
+        drafters=drafters,
         boosters=boosters,
     )
 

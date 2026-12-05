@@ -8,7 +8,7 @@ from __future__ import annotations
 import numpy as np
 
 from draft.application.online_round_loader import RoundLoader
-from draft.domain.draft_geometry import Booster, DraftRecord, Seat
+from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
 from draft.domain.draft_state import TYPE_PACK
 
 _POD = 4
@@ -39,16 +39,16 @@ def _boosters(tag: str = "a") -> list[Booster]:
     ]
 
 
-def _record(seats: list[Seat], tag: str = "a", draft_id: str = "d") -> DraftRecord:
+def _record(seats: list[Drafter], tag: str = "a", draft_id: str = "d") -> DraftRecord:
     return DraftRecord(draft_id, "r", "t", seats, _boosters(tag))
 
 
-def _default_seats() -> list[Seat]:
+def _default_seats() -> list[Drafter]:
     return [
-        Seat("gen-3", ["x"] * 40, 10.0),
-        Seat("gen-1", ["x"] * 40, 6.0),
-        Seat("gen-3", ["x"] * 40, 2.0),
-        Seat("forge-r30", ["x"] * 40, 4.0),
+        Drafter("gen-3", ["x"] * 40, 10.0),
+        Drafter("gen-1", ["x"] * 40, 6.0),
+        Drafter("gen-3", ["x"] * 40, 2.0),
+        Drafter("forge-r30", ["x"] * 40, 4.0),
     ]
 
 
@@ -65,7 +65,7 @@ def test_only_learner_seats_yield_examples() -> None:
 
 def test_a_learner_seat_with_a_failed_build_yields_no_examples() -> None:
     seats = _default_seats()
-    seats[2] = Seat("gen-3", [], None)
+    seats[2] = Drafter("gen-3", [], None)
     loader = RoundLoader(_FakeLocator())
     batch = loader.build([_record(seats)], "gen-3")
 

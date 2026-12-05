@@ -81,7 +81,7 @@ from _lib.stats import cluster_mean_se, ols_cluster
 from draft.application.draft_training_common import leave_one_out_rewards
 from draft.application.online_round_log import parse_round_log
 from draft.domain.draft_geometry import DraftGeometry, DraftRecord
-from draft.infrastructure.draft_record_io import read_records
+from draft.infrastructure.draft_record_io import exit_2_on_missing_draft_field, read_records
 
 
 class Run(NamedTuple):
@@ -246,15 +246,15 @@ class TableBuilder:
     def add(self, run: str, record: DraftRecord) -> None:
         geo = DraftGeometry.from_record(record)
         down, up = pass_neighbours(geo)
-        agents = [s.agent for s in record.seats]
+        agents = [s.agent for s in record.drafters]
         loo = leave_one_out_rewards(record)
         pod_gen4 = sum(1 for a in agents if a == "gen4")
         taken = self._taken_flagged(record, geo, agents)
         for seat, agent in enumerate(agents):
-            self.pick_stats[agent].observe_seat(taken[seat], Counter(record.seats[seat].deck))
+            self.pick_stats[agent].observe_seat(taken[seat], Counter(record.drafters[seat].deck))
             self.rows.append(SeatRow(
                 corpus=run, draft_id=record.draft_id, seat=seat, agent=agent,
-                score=record.seats[seat].deck_score, loo=loo[seat],
+                score=record.drafters[seat].deck_score, loo=loo[seat],
                 up_agent=agents[up[seat]], down_agent=agents[down[seat]],
                 pod_gen4=pod_gen4, n_flagged=sum(taken[seat].values()),
             ))
@@ -265,8 +265,9 @@ def build_tables(flagged: set[str], runs: list[Run]) -> tuple[list[SeatRow], dic
     for run, path, _log in runs:
         if not path.exists():
             raise SystemExit(f"missing corpus {path}")
-        for record in read_records(path):
-            builder.add(run, record)
+        with exit_2_on_missing_draft_field():
+            for record in read_records(path):
+                builder.add(run, record)
     return builder.rows, dict(builder.pick_stats)
 
 

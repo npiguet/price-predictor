@@ -238,16 +238,16 @@ def fresh_drafted_pools(set_code: str | None, limit: int) -> list[list[str]]:
 
 def _seat_pools(transcript: dict) -> Iterator[list[str]]:
     """Each seat's drafted pool, rebuilt from a worker transcript's boosters."""
-    from draft.domain.draft_geometry import Booster, DraftGeometry, DraftRecord, Seat
+    from draft.domain.draft_geometry import Booster, Drafter, DraftGeometry, DraftRecord
 
     boosters = [
         Booster(b["set_code"], list(b["picks"]))
         for b in transcript["boosters"]
     ]
-    agents = [s["agent"] for s in transcript["seats"]]
+    agents = [s["agent"] for s in transcript["drafters"]]
     record = DraftRecord(
         transcript["draft_id"], "", "",
-        [Seat(a, [], None) for a in agents], boosters,
+        [Drafter(a, [], None) for a in agents], boosters,
     )
     geo = DraftGeometry.from_record(record)
     for seat_idx in range(geo.pod_size):

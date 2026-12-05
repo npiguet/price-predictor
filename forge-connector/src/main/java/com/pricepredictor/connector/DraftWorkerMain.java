@@ -34,7 +34,7 @@ import java.util.UUID;
  * {@code drafts.jsonl}.
  *
  * <p>Transport (worker-protocol.md): one flushed line per completed draft,
- * <pre>{@code <<DRAFT-EVENT-JSON>>{"draft_id":..,"boosters":[..],"seats":[{"agent":..}]}}</pre>
+ * <pre>{@code <<DRAFT-EVENT-JSON>>{"draft_id":..,"boosters":[..],"drafters":[{"agent":..}]}}</pre>
  * Diagnostics and Forge's incidental logging go to stderr.
  *
  * <p>Live model-pilot side-channel (contracts/pick-protocol.md): when a seat's

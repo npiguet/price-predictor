@@ -14,18 +14,18 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-/** One draft in progress: the seats, their agents, and every pick so far. */
+/** One draft in progress: its drafters, their agents, and every pick so far. */
 final class PodDraft {
 
-    /** One pod position: its index, its Forge AI seat, and the agent drafting it. */
-    record Seat(int index, LimitedPlayerAI player, String agent) {
+    /** One drafter of the pod: its seat, its Forge AI player, and the agent it drafts as. */
+    record Drafter(int seat, LimitedPlayerAI player, String agent) {
     }
 
     private final DraftWorkerMain.DraftSettings settings;
     private final String setCode;
     private final String draftId;
     private final int packSize;
-    private final List<Seat> seats;
+    private final List<Drafter> drafters;
     /** The cards drafted from each booster, by booster index, in pick order. */
     private final List<List<String>> picksByBooster = new ArrayList<>(PodGeometry.BOOSTERS);
 
@@ -42,11 +42,11 @@ final class PodDraft {
             agents.add(settings.mix().sample(settings.random()));
         }
         agents = withRequiredAgent(agents, settings.requiredAgent(), settings.random());
-        List<Seat> pod = new ArrayList<>(PodGeometry.POD_SIZE);
+        List<Drafter> pod = new ArrayList<>(PodGeometry.POD_SIZE);
         for (int s = 0; s < PodGeometry.POD_SIZE; s++) {
-            pod.add(new Seat(s, players.get(s), agents.get(s)));
+            pod.add(new Drafter(s, players.get(s), agents.get(s)));
         }
-        this.seats = List.copyOf(pod);
+        this.drafters = List.copyOf(pod);
         for (int k = 0; k < PodGeometry.BOOSTERS; k++) {
             picksByBooster.add(new ArrayList<>(packSize));
         }
@@ -60,8 +60,8 @@ final class PodDraft {
         }
         for (int pick = 1; pick <= packSize; pick++) {
             DraftPack[] nextHeld = new DraftPack[PodGeometry.POD_SIZE];
-            for (Seat seat : seats) {
-                nextHeld[seat.index()] = pickFor(seat, pack, pick, held[seat.index()]);
+            for (Drafter drafter : drafters) {
+                nextHeld[drafter.seat()] = pickFor(drafter, pack, pick, held[drafter.seat()]);
             }
             for (int s = 0; s < PodGeometry.POD_SIZE; s++) {
                 held[PodGeometry.nextSeat(s, pack)] = nextHeld[s];
@@ -69,16 +69,16 @@ final class PodDraft {
         }
     }
 
-    /** {@code seat} picks from {@code current}; returns the pack it passes on. */
-    private DraftPack pickFor(Seat seat, int pack, int pick, DraftPack current) {
-        LimitedPlayerAI player = seat.player();
+    /** {@code drafter} picks from {@code current}; returns the pack it passes on. */
+    private DraftPack pickFor(Drafter drafter, int pack, int pick, DraftPack current) {
+        LimitedPlayerAI player = drafter.player();
         player.receiveOpenedPack(current);  // make it the player's choice pack
         HeldPack held = new HeldPack(current);
-        PaperCard chosen = settings.channel().routes(seat.agent())
+        PaperCard chosen = settings.channel().routes(drafter.agent())
                 ? requestExternalPick(settings.channel(), new PickRequest(
-                        new PickPosition(draftId, seat.index(), pack, pick),
-                        seat.agent(), PodGeometry.POD_SIZE, setCode, held.names()), held)
-                : decidePick(player, current, seat.agent(), settings.random());
+                        new PickPosition(draftId, drafter.seat(), pack, pick),
+                        drafter.agent(), PodGeometry.POD_SIZE, setCode, held.names()), held)
+                : decidePick(player, current, drafter.agent(), settings.random());
         picksByBooster.get(current.getId()).add(chosen.getName());
         player.draftCard(chosen);
         return player.passPack();  // pull the pack back out
@@ -92,8 +92,8 @@ final class PodDraft {
                         .value("set_code", setCode)
                         .raw("picks", Json.stringArray(picks))
                         .render()))
-                .raw("seats", Json.array(seats, seat -> Json.object()
-                        .value("agent", seat.agent())
+                .raw("drafters", Json.array(drafters, drafter -> Json.object()
+                        .value("agent", drafter.agent())
                         .render()))
                 .render();
     }
@@ -107,7 +107,7 @@ final class PodDraft {
      * from {@code random} at all — when the label is absent, blank, or
      * already present, so a run without the property samples byte-for-byte as
      * it always did. Applied before any pick is made, so the emitted
-     * transcript's {@code seats[].agent} array always reflects the realised
+     * transcript's {@code drafters[].agent} array always reflects the realised
      * pod.
      */
     static List<String> withRequiredAgent(

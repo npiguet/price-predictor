@@ -14,7 +14,7 @@ import pytest
 import torch
 
 from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
-from draft.domain.draft_geometry import Booster, DraftRecord, Seat
+from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
 from draft.infrastructure.draft_agent_store import DraftAgentStore
 from draft.infrastructure.draft_record_io import format_record_line
 
@@ -38,7 +38,7 @@ class _FakeLocator:
 def _write_corpus(path: Path, n_drafts: int) -> None:
     lines = []
     for d in range(n_drafts):
-        seats = [Seat("gen-k", [], 2.0 + d), Seat("forge-full", [], 1.0)]
+        seats = [Drafter("gen-k", [], 2.0 + d), Drafter("forge-full", [], 1.0)]
         boosters = [
             Booster("TST", [f"d{d}_k{k}_{j}" for j in range(4)]) for k in range(2)
         ]

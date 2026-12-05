@@ -80,7 +80,7 @@ New optional JVM system property on `DraftWorkerMain`, forwarded by
 | Absent or blank | Unchanged: each of the 8 seats draws independently from `-Ddraft.agent.mix`. |
 | Present | After the per-seat draw, if **no** seat carries `<label>`, one uniformly-chosen seat index is overwritten with `<label>`. The rest of the draw is untouched. |
 
-The rewrite happens before any pick, so the transcript's `seats[].agent` array —
+The rewrite happens before any pick, so the transcript's `drafters[].agent` array —
 and therefore the recorded corpus — always reflects the realised pod. This is the
 mechanism behind FR-003's "every generated draft MUST contain at least one
 learner seat"; a learner-free pod is never played.

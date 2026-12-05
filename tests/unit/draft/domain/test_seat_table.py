@@ -12,7 +12,7 @@ import random
 
 import pytest
 
-from draft.domain.draft_geometry import Booster, DraftGeometry, DraftRecord, Seat
+from draft.domain.draft_geometry import Booster, Drafter, DraftGeometry, DraftRecord
 from draft.domain.seat_table import (
     FORGE_NATIVE_LABEL,
     KIND_DECK,
@@ -39,8 +39,8 @@ def _record(
         draft_id=draft_id,
         run_id=run_id,
         timestamp="2026-08-10T00:00:00Z",
-        seats=[
-            Seat(agent=a, deck=list(d), deck_score=1.0)
+        drafters=[
+            Drafter(agent=a, deck=list(d), deck_score=1.0)
             for a, d in zip(agents, decks)
         ],
         boosters=[Booster(set_code=set_code, picks=["x"]) for _ in range(3)],
@@ -146,8 +146,8 @@ class TestForgeNativeDiversion:
             draft_id="d1",
             run_id="r1",
             timestamp="2026-08-10T00:00:00Z",
-            seats=[
-                Seat(agent=a, deck=[f"{a}-deck{i}" for i in range(3)], deck_score=1.0)
+            drafters=[
+                Drafter(agent=a, deck=[f"{a}-deck{i}" for i in range(3)], deck_score=1.0)
                 for i, a in enumerate(agents)
             ],
             boosters=boosters,
@@ -178,7 +178,7 @@ class TestForgeNativeDiversion:
 
         geometry = DraftGeometry.from_record(record)
         assert row.cards == tuple(geometry.drafted_pool(record, 0))
-        assert row.cards != tuple(record.seats[0].deck)
+        assert row.cards != tuple(record.drafters[0].deck)
 
     def test_pool_is_larger_than_the_deck_it_replaces(self):
         record = self._pod(("forge-full", "gen4"))

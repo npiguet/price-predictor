@@ -6,7 +6,7 @@ import numpy as np
 
 from draft.application.draft_training_common import leave_one_out_rewards
 from draft.application.imitation_examples import _Loader, critic_standardization
-from draft.domain.draft_geometry import Booster, DraftRecord, Seat
+from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
 
 
 class _FakeLocator:
@@ -25,10 +25,10 @@ class _FakeLocator:
 def _record() -> DraftRecord:
     # pod_size=4, packs=1, P=2.  Seats: whitelisted+ok, other+ok, whitelisted+failed, other+ok.
     seats = [
-        Seat("forge-full", ["x"] * 40, 10.0),
-        Seat("forge-r30", ["x"] * 40, 6.0),
-        Seat("forge-full", [], None),   # failed build
-        Seat("forge-r100", ["x"] * 40, 2.0),
+        Drafter("forge-full", ["x"] * 40, 10.0),
+        Drafter("forge-r30", ["x"] * 40, 6.0),
+        Drafter("forge-full", [], None),   # failed build
+        Drafter("forge-r100", ["x"] * 40, 2.0),
     ]
     boosters = [
         Booster("TST", [f"k{k}c{j}" for j in range(2)]) for k in range(4)

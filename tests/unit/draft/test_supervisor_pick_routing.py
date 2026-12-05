@@ -82,7 +82,7 @@ def _event(draft_id="d-done") -> str:
             {"set_code": "TST", "picks": ["A", "B"]},
             {"set_code": "TST", "picks": ["C", "D"]},
         ],
-        "seats": [{"agent": "draft-agent"}, {"agent": "forge-full"}],
+        "drafters": [{"agent": "draft-agent"}, {"agent": "forge-full"}],
     })
 
 

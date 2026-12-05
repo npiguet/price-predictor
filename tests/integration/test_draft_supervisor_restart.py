@@ -49,7 +49,7 @@ def _transcript_line(draft_id: str) -> str:
             {"set_code": "BLB", "picks": ["A", "B"]},
             {"set_code": "BLB", "picks": ["C", "D"]},
         ],
-        "seats": [{"agent": "forge-full"}, {"agent": "forge-full"}],
+        "drafters": [{"agent": "forge-full"}, {"agent": "forge-full"}],
     }
     return SENTINEL + json.dumps(payload)
 

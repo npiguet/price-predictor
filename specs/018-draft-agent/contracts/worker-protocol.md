@@ -10,7 +10,7 @@ record (deck build + score) and appends it to `drafts.jsonl`.
 - The worker emits **one flushed line per completed draft** on stdout:
 
   ```
-  <<DRAFT-EVENT-JSON>>{"draft_id":"…","boosters":[…],"seats":[{"agent":"forge-full"}…]}
+  <<DRAFT-EVENT-JSON>>{"draft_id":"…","boosters":[…],"drafters":[{"agent":"forge-full"}…]}
   ```
 
   - Prefix sentinel: literal `<<DRAFT-EVENT-JSON>>`.
@@ -32,7 +32,7 @@ record (deck build + score) and appends it to `drafts.jsonl`.
    - build a 40-card deck per seat via `--build-method` (picker default / SA),
    - score the non-basic subset with the training scorer → `deck_score`
      (`null` + `deck=[]` on failed build),
-   - assemble the complete record (`draft_id`, `run_id`, `timestamp`, `seats`
+   - assemble the complete record (`draft_id`, `run_id`, `timestamp`, `drafters`
      with `agent`/`deck`/`deck_score`, `boosters`) and append one line to
      `drafts.jsonl`.
 
@@ -50,4 +50,4 @@ record (deck build + score) and appends it to `drafts.jsonl`.
 - `forge-full`: Forge draft AI picks every card for the seat.
 - `forge-r30` / `forge-r100`: 30% / 100% of that seat's picks replaced by a
   uniform-random legal pick from the seat's current pack. The sampled identifier
-  is recorded verbatim in `seats[i].agent`.
+  is recorded verbatim in `drafters[i].agent`.

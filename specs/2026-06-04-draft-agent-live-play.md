@@ -277,8 +277,8 @@ existing `models/draft/agent/*.pt` checkpoints and writes nothing under
 # 7. Records (`drafts.jsonl`)
 
 Output is the **unchanged** gen-1 `drafts.jsonl`: one self-contained JSON record
-per completed draft, `seats[i].agent` carrying the mix label (now possibly a
-model label), `seats[i].deck` / `deck_score` from the frozen picker + scorer over
+per completed draft, `drafters[i].agent` carrying the mix label (now possibly a
+model label), `drafters[i].deck` / `deck_score` from the frozen picker + scorer over
 that seat's reconstructed pool, and `boosters` pinning all geometry. A run mixing
 model and Forge labels is therefore:
 

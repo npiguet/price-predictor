@@ -11,7 +11,7 @@ Forge canonical names. Readers MUST tolerate a trailing partial final line
   "draft_id": "<uuid>",
   "run_id": "<uuid>",
   "timestamp": "<ISO 8601 UTC>",
-  "seats": [
+  "drafters": [
     {"agent": "forge-full", "deck": ["...40 names..."], "deck_score": 12.34}
   ],
   "boosters": [
@@ -20,7 +20,7 @@ Forge canonical names. Readers MUST tolerate a trailing partial final line
 }
 ```
 
-(One element shown per array; a real record has `pod_size` seats and
+(One element shown per array; a real record has `pod_size` drafters and
 `pod_size × packs` boosters.)
 
 ## Field semantics
@@ -30,15 +30,15 @@ Forge canonical names. Readers MUST tolerate a trailing partial final line
 | `draft_id` | string (UUID) | Groups this record; train/val split unit (FR-013, FR-035). |
 | `run_id` | string (UUID) | One per `generate-draft-data` invocation, stamped on every record (FR-005). |
 | `timestamp` | string (ISO 8601 UTC) | Draft completion time. |
-| `seats[i].agent` | string | Per-seat agent id sampled from `--agent-mix` (FR-006/FR-014). |
-| `seats[i].deck` | array<string> (len 40) \| `[]` | Built deck incl. basics; `[]` on failed build (FR-014). |
-| `seats[i].deck_score` | number \| `null` | Scorer scalar over non-basics; `null` on failed build (FR-014). |
+| `drafters[i].agent` | string | Per-seat agent id sampled from `--agent-mix` (FR-006/FR-014). |
+| `drafters[i].deck` | array<string> (len 40) \| `[]` | Built deck incl. basics; `[]` on failed build (FR-014). |
+| `drafters[i].deck_score` | number \| `null` | Scorer scalar over non-basics; `null` on failed build (FR-014). |
 | `boosters[k].set_code` | string | Per-booster set (Chaos-draft-capable) (FR-015). |
 | `boosters[k].picks` | array<string> (len `pack_size`) | Cards in pick order; fully drained; multiset = initial pack contents (FR-015). |
 
 ## Geometry conventions (self-contained reconstruction — FR-016)
 
-Derived sizes: `pod_size = len(seats)`, `packs = len(boosters)/len(seats)`,
+Derived sizes: `pod_size = len(drafters)`, `packs = len(boosters)/len(drafters)`,
 `pack_size P = len(boosters[0].picks)`.
 
 For `boosters[k]`:

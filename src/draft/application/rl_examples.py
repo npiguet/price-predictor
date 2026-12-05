@@ -138,7 +138,7 @@ class _Loader:
         self.max_packs = max(self.max_packs, geo.packs)
         self.max_pack_size = max(self.max_pack_size, geo.pack_size)
         rewards = leave_one_out_rewards(record)
-        for seat_idx, seat in enumerate(record.seats):
+        for seat_idx, seat in enumerate(record.drafters):
             reward = rewards[seat_idx]
             if reward is None:
                 continue  # failed build → excluded entirely (FR-015)

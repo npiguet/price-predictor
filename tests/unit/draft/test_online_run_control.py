@@ -13,7 +13,7 @@ import torch
 from draft.application.draft_lr_schedule import _maybe_decay, _PlateauLR
 from draft.application.online_anchor_window import AnchorWindow
 from draft.application.online_config_validation import resolve_min_lr
-from draft.domain.draft_geometry import Booster, DraftRecord, Seat
+from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
 
 LEARNER = "gen-3"
 ANCHOR = "gen-1"
@@ -23,7 +23,7 @@ def _draft(learner: float | None, anchor: float | None) -> DraftRecord:
     seats = []
     for label, score in ((LEARNER, learner), (ANCHOR, anchor)):
         if score is not None:
-            seats.append(Seat(label, ["x"] * 40, score))
+            seats.append(Drafter(label, ["x"] * 40, score))
     return DraftRecord("d", "r", "t", seats, [Booster("TST", ["c0", "c1"])])
 
 

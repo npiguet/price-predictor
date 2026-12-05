@@ -18,11 +18,11 @@ The self-contained unit of the corpus and of the draft-disjoint train/val split.
 | `draft_id` | string (UUID) | Groups this record; the split unit (FR-035). |
 | `run_id` | string (UUID) | Same for every record from one `generate-draft-data` invocation; lets a bad batch be filtered out (FR-005). |
 | `timestamp` | string (ISO 8601 UTC) | Draft completion time (FR-013). |
-| `seats` | array<Seat> | Length = `pod_size` (derived, default 8). Index = seat number. |
+| `drafters` | array<Drafter> | Length = `pod_size` (derived, default 8). Index = seat number. |
 | `boosters` | array<Booster> | Length = `pod_size × packs`. Ordering pins all geometry (FR-016). |
 
 Derived constants (read at load time, never stored as fields):
-`pod_size = len(seats)`, `packs = len(boosters)/len(seats)`,
+`pod_size = len(drafters)`, `packs = len(boosters)/len(drafters)`,
 `pack_size P = len(boosters[0].picks)` (Assumptions; FR-016). A single draft's
 boosters share one `P`.
 
@@ -32,7 +32,7 @@ Validation / reader rules:
 - Append-only file; `--resume` counts existing records toward `--n-drafts`
   (FR-012).
 
-### Seat  (`seats[i]`)
+### Drafter  (`drafters[i]`)
 
 One drafter in the pod. Source of imitation targets (when whitelisted) and of
 the critic's pod-relative reward.
@@ -74,8 +74,8 @@ the FR-016 geometry (FR-031).
 |---|---|---|
 | `state` | DraftState (below) | Reconstructed PACK/POOL/PASSED/TAKEN + recency (FR-031). |
 | `imitation_target` | `boosters[k].picks[j]` index within `PACK` | The card actually taken at this pick (FR-031). Index into the deduped PACK action set. |
-| `critic_target` | `seats[s].deck_score − mean({seats[j].deck_score : j≠s, j not failed})` | Leave-one-out pod-relative reward; shared by all of seat `s`'s states (Monte-Carlo) (FR-032). |
-| `imitation_active` | `seats[s].agent ∈ imitation_whitelist` | Gates the policy loss for this example only; critic always active (unless failed build) (FR-033). |
+| `critic_target` | `drafters[s].deck_score − mean({drafters[j].deck_score : j≠s, j not failed})` | Leave-one-out pod-relative reward; shared by all of seat `s`'s states (Monte-Carlo) (FR-032). |
+| `imitation_active` | `drafters[s].agent ∈ imitation_whitelist` | Gates the policy loss for this example only; critic always active (unless failed build) (FR-033). |
 
 Loader rules:
 - A seat with a failed build contributes **no critic** target and is excluded
@@ -178,7 +178,7 @@ Mirrors `DeckPickerConfig` (`sealed/domain/deck_picker.py`).
 ## Entity relationships
 
 ```
-DraftRecord 1───* Seat            (pod_size seats)
+DraftRecord 1───* Drafter         (pod_size drafters)
 DraftRecord 1───* Booster         (pod_size × packs boosters)
 DraftRecord 1───* TrainingExample (≤ pod_size × pack_size examples; loader-derived)
 TrainingExample 1───1 DraftState

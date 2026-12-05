@@ -39,7 +39,7 @@ named extension.
 | Java draft worker | `forge-connector/.../DraftWorkerMain.java` — per-seat `mix.sample(random)` | **Extend (~6 lines).** Honour `-Ddraft.required.agent`: after sampling the pod's agents, if none carries the required label, overwrite one uniformly-chosen seat with it (spec FR-003's "force one seat to the learner"). |
 
 No parallel domain concept is introduced and no rename is needed: gen-3 reuses
-`DraftRecord`/`Seat`/`Booster`, the typed-token state, the mix-label vocabulary,
+`DraftRecord`/`Drafter`/`Booster`, the typed-token state, the mix-label vocabulary,
 and the checkpoint format as-is.
 
 ### Adjacent prior art

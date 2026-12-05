@@ -16,7 +16,7 @@ import pytest
 
 
 def _walk(seats: dict[str, int]) -> SimpleNamespace:
-    return SimpleNamespace(seats=Counter(seats))
+    return SimpleNamespace(drafters=Counter(seats))
 
 
 def test_the_reported_agents_are_those_the_corpus_seated_in_name_order():

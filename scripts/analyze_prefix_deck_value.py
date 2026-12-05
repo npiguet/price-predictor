@@ -119,7 +119,7 @@ class PrefixJob(NamedTuple):
 def _seat_jobs(record, geo, index: int, done: set[tuple[str, int, int]]) -> Iterator[PrefixJob]:
     """The not-yet-scored prefixes of one seat's pool, shortest first."""
     pool = geo.drafted_pool(record, index)
-    agent = record.seats[index].agent
+    agent = record.drafters[index].agent
     for t in range(1, len(pool) + 1):
         if (record.draft_id, index, t) not in done:
             yield PrefixJob(record.draft_id, index, agent, t, pool[:t])
@@ -129,7 +129,7 @@ def _pending_jobs(corpus: Path, done: set[tuple[str, int, int]]) -> tuple[list, 
     """The prefixes of ``corpus`` not yet scored: ``(early, late)``, below and at/above DECK."""
     early, late = [], []
     for record, geo in read_records(corpus):
-        for i in range(len(record.seats)):
+        for i in range(len(record.drafters)):
             for job in _seat_jobs(record, geo, i, done):
                 (late if job.n_picks >= DECK else early).append(job)
     return early, late

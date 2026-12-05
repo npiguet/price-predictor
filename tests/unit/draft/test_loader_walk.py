@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 
 from draft.application.imitation_examples import DraftExample, SeatLabels, _Loader
-from draft.domain.draft_geometry import Booster, DraftGeometry, DraftRecord, Seat
+from draft.domain.draft_geometry import Booster, Drafter, DraftGeometry, DraftRecord
 from draft.domain.draft_state import TYPE_PACK, build_state
 
 
@@ -35,7 +35,7 @@ class _FakeLocator:
 
 
 def _make_record(pod: int, packs: int, P: int) -> DraftRecord:
-    seats = [Seat("forge-full", [], 1.0) for _ in range(pod)]
+    seats = [Drafter("forge-full", [], 1.0) for _ in range(pod)]
     boosters = [
         Booster("TST", [f"k{k}_{j}" for j in range(P)]) for k in range(pod * packs)
     ]

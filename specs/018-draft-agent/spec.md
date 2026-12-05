@@ -211,23 +211,23 @@ distribution of their score gap, and the SA-vs-SA reference correlation.
 #### Draft-event file format
 
 - **FR-013**: The corpus MUST be a JSONL file with one self-contained JSON record per
-  line, with fields `draft_id`, `run_id`, `timestamp` (ISO 8601 UTC), `seats`, and
+  line, with fields `draft_id`, `run_id`, `timestamp` (ISO 8601 UTC), `drafters`, and
   `boosters`; card names are Forge canonical names; readers MUST tolerate a trailing
   partial line.
-- **FR-014**: Each `seats[i]` MUST carry `agent` (free-form identifier), `deck`
+- **FR-014**: Each `drafters[i]` MUST carry `agent` (free-form identifier), `deck`
   (40-card list including basics, or `[]` on failed build), and `deck_score` (scorer
   scalar, or `null` on failed build).
 - **FR-015**: Each `boosters[k]` MUST carry `set_code` (per-booster) and `picks`
   (cards in pick-order, fully drained so `len(picks) == pack_size`); the multiset of
   `picks` is the booster's initial contents.
 - **FR-016**: The record MUST be reconstructable without external state via the fixed
-  conventions: `seats` length = `pod_size`; `boosters` ordered pack-1 first then
+  conventions: `drafters` length = `pod_size`; `boosters` ordered pack-1 first then
   pack-2 then pack-3, one per opening seat in seat order, so for `boosters[k]`,
   `pack_number = floor(k / pod_size) + 1` and `opening_seat = k mod pod_size`; within
   a booster the pick at position `j` was made by seat
   `(opening_seat + j · dir_p) mod pod_size` with `dir_p = +1` for packs 1 & 3 and
-  `−1` for pack 2. Pod size, pack count, and pack size are derived from `len(seats)`,
-  `len(boosters)/len(seats)`, and `len(boosters[0].picks)`.
+  `−1` for pack 2. Pod size, pack count, and pack size are derived from `len(drafters)`,
+  `len(boosters)/len(drafters)`, and `len(boosters[0].picks)`.
 
 #### Draft state representation
 
@@ -295,7 +295,7 @@ distribution of their score gap, and the SA-vs-SA reference correlation.
   and `TAKEN` token sets and recency features from the JSON record using the FR-016
   geometry, with the imitation target = the card actually taken at that pick.
 - **FR-032**: The critic target MUST be the leave-one-out pod-relative reward
-  `seats[s].deck_score − mean({seats[j].deck_score : j ≠ s})`, shared by all of a
+  `drafters[s].deck_score − mean({drafters[j].deck_score : j ≠ s})`, shared by all of a
   seat's states (Monte-Carlo regression); failed-build seats are excluded from both
   the mean and critic training. For optimisation stability this target MUST be
   standardized to zero mean / unit variance over the training split before the MSE;
@@ -374,7 +374,7 @@ distribution of their score gap, and the SA-vs-SA reference correlation.
 - **Draft record**: one completed draft; groups `draft_id`, `run_id`, `timestamp`,
   the per-seat results, and the full booster transcript. The unit of the corpus and
   of the draft-disjoint split.
-- **Seat**: one drafter in the pod; carries an `agent` identifier, a built 40-card
+- **Drafter**: one drafter in the pod; carries an `agent` identifier, a built 40-card
   `deck`, and a `deck_score`. Source of imitation targets (when whitelisted) and of
   the critic's pod-relative reward.
 - **Booster**: one opened pack; carries a `set_code` and the full pick-ordered list of
@@ -416,7 +416,7 @@ distribution of their score gap, and the SA-vs-SA reference correlation.
 - Pod size is 8 and there are 3 packs per draft, matching standard Forge booster
   draft. Pack size `P` is **set-dependent** (typically 12–15 cards) — it is not a
   fixed constant. The loader derives pod size, pack count, and pack size from each
-  record (`len(seats)`, `len(boosters)/len(seats)`, `len(boosters[0].picks)`; FR-016)
+  record (`len(drafters)`, `len(boosters)/len(drafters)`, `len(boosters[0].picks)`; FR-016)
   rather than hardcoding them, and `P`-dependent table sizes (`pick_number`,
   `pick_ago`) are recorded in the checkpoint config (FR-040), so other pod/pack sizes
   are representable. A single draft's boosters are assumed to share one pack size.

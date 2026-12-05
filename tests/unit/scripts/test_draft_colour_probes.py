@@ -11,7 +11,7 @@ from draft_probes import d10_rewardcolour as d10
 from draft_probes import d11_winratecolour as d11
 from draft_probes.probe_lib import colours_best_first
 
-from draft.domain.draft_geometry import Seat
+from draft.domain.draft_geometry import Drafter
 
 COLOURS = {"white": frozenset("W"), "azorius": frozenset("WU"), "relic": frozenset()}
 
@@ -60,16 +60,16 @@ def test_each_seat_is_centred_on_the_mean_of_the_other_seats_of_its_pod():
 def test_a_seat_needs_a_scored_deck_with_enough_graded_cards():
     graders = d10.DeckGraders(COLOURS.__getitem__, {"white": 0.6, "azorius": 0.4}, {"white": 1.0})
     deck = ["white"] * 10 + ["azorius"] * 2 + ["relic"]
-    row = graders.score(Seat("gen4", deck, 1.5))
+    row = graders.score(Drafter("gen4", deck, 1.5))
     assert (row.agent, row.score, row.q, row.v) == ("gen4", 1.5, (6.0 + 0.8) / 12, 1.0)
     assert row.frac == [11 / 12, 1 / 12, 0.0, 0.0, 0.0]
-    assert graders.score(Seat("gen4", deck, None)) is None
-    assert graders.score(Seat("gen4", [], 1.0)) is None
-    assert graders.score(Seat("gen4", ["azorius"] * 12, 1.0)) is None  # no swap values
+    assert graders.score(Drafter("gen4", deck, None)) is None
+    assert graders.score(Drafter("gen4", [], 1.0)) is None
+    assert graders.score(Drafter("gen4", ["azorius"] * 12, 1.0)) is None  # no swap values
 
 
 def test_the_draft_limit_counts_drafts_that_kept_a_seat(monkeypatch):
-    records = [SimpleNamespace(draft_id=f"d{i}", seats=[Seat("gen4", ["x"], float(i % 2))])
+    records = [SimpleNamespace(draft_id=f"d{i}", drafters=[Drafter("gen4", ["x"], float(i % 2))])
                for i in range(6)]
     monkeypatch.setattr(d10, "iter_corpus_records", lambda corpus: iter(records))
     graders = SimpleNamespace(score=lambda seat: _seat(seat.agent, 1.0) if seat.deck_score

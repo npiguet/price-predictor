@@ -27,9 +27,9 @@ by `DraftGeometry.drafted_pool`, and only when the native fraction diverts a sea
 **Validation**: parse-level only — the record must parse, and a trailing partial line is
 ignored. No semantic record validation, per the root spec.
 
-### Seat (existing, read-only)
+### Drafter (existing, read-only)
 
-One player's position within a record.
+One drafter of a record (`drafters[i]`, the drafter at seat `i`).
 
 | Field used here | Type | Use |
 |---|---|---|
@@ -89,7 +89,7 @@ non-negative — the only validation on the write path, and it already exists.
 ## Relationships
 
 ```text
-DraftRecord 1 ── * Seat
+DraftRecord 1 ── * Drafter
 DraftRecord 1 ── * Pairing        (both seats from this record)
 Pairing     1 ── 0..1 MatchResult (0 when the match is skipped)
 ```

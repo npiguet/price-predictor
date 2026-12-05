@@ -124,7 +124,7 @@ def seat_lanes(args: argparse.Namespace, colours: ColourResolver) -> dict[SeatKe
     """Each built deck's two colours, by (draft, seat)."""
     return {(rec.draft_id, i): deck_lane(seat.deck, colours)
             for rec in iter_corpus_records(args.corpus, args.limit_drafts)
-            for i, seat in enumerate(rec.seats) if seat.deck}
+            for i, seat in enumerate(rec.drafters) if seat.deck}
 
 
 @dataclass(frozen=True)

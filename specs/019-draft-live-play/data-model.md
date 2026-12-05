@@ -8,7 +8,7 @@ agent checkpoint format are identical to gen-1 (FR-009, FR-015).
 
 | Entity | Source | Role here |
 |---|---|---|
-| `DraftRecord` / `Seat` / `Booster` | `draft/domain/draft_geometry.py` | Output record per completed draft; `Seat.agent` now may carry a model label. |
+| `DraftRecord` / `Drafter` / `Booster` | `draft/domain/draft_geometry.py` | Output record per completed draft; `Drafter.agent` now may carry a model label. |
 | `DraftGeometry` | `draft/domain/draft_geometry.py` | Pod/pack/pick conventions shared by the online tracker. |
 | `DraftState` / `CardInstance` | `draft/domain/draft_state.py` | Typed-token state the online tracker emits and the policy consumes. |
 | `DraftAgentModel` / `DraftAgentConfig` | `draft/domain/draft_agent_model.py` | The frozen policy; `config.{embedding_dim,packs,P}` drive validation. |

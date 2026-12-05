@@ -66,7 +66,7 @@ def test_model_piloted_draft_is_labeled_and_recorded(tmp_path: Path) -> None:
     assert len(records) == 1
     record = records[0]
     geo = DraftGeometry.from_record(record)
-    assert geo.pod_size == len(record.seats)
+    assert geo.pod_size == len(record.drafters)
     # Every seat carries the model label and a built + scored deck (US1).
-    assert all(s.agent == "draft-agent" for s in record.seats)
-    assert all(len(s.deck) == 40 and s.deck_score is not None for s in record.seats)
+    assert all(s.agent == "draft-agent" for s in record.drafters)
+    assert all(len(s.deck) == 40 and s.deck_score is not None for s in record.drafters)

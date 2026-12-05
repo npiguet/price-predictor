@@ -7,9 +7,9 @@ from draft.application.generate_draft_data import SENTINEL, parse_sentinel_line
 
 def test_keeps_and_parses_sentinel_line() -> None:
     transcript = parse_sentinel_line(
-        SENTINEL + '{"draft_id":"d1","boosters":[],"seats":[]}'
+        SENTINEL + '{"draft_id":"d1","boosters":[],"drafters":[]}'
     )
-    assert transcript == {"draft_id": "d1", "boosters": [], "seats": []}
+    assert transcript == {"draft_id": "d1", "boosters": [], "drafters": []}
 
 
 def test_non_sentinel_line_dropped() -> None:

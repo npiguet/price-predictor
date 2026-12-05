@@ -5,7 +5,7 @@
 In-memory entities only. Nothing on disk changes shape: the corpus keeps the
 gen-1 `drafts.jsonl` schema and the checkpoint keeps the gen-1 `.pt` payload
 (with the already-optional `rl_metadata` dict filled in). Reused entities
-(`DraftRecord`/`Seat`/`Booster`, `RawPickState`, `DraftAgentConfig`) are not
+(`DraftRecord`/`Drafter`/`Booster`, `RawPickState`, `DraftAgentConfig`) are not
 restated here — see `draft/domain/draft_geometry.py`,
 `draft/application/draft_pick_states.py`, `draft/domain/draft_agent_model.py`.
 

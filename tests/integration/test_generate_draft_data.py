@@ -59,7 +59,7 @@ def test_generate_two_drafts_end_to_end(tmp_path: Path) -> None:
     assert len(records) == 2
     for record in records:
         geo = DraftGeometry.from_record(record)
-        assert geo.pod_size == len(record.seats)
+        assert geo.pod_size == len(record.drafters)
         assert len(record.boosters) == geo.pod_size * geo.packs
         # Every seat's drafted pool reconstructs to packs * P cards (SC-002).
         for seat_idx in range(geo.pod_size):

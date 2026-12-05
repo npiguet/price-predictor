@@ -14,7 +14,7 @@ from draft.application.train_draft_agent import (
     TrainDraftAgentUseCase,
 )
 from draft.domain.draft_agent_model import DraftAgentModel
-from draft.domain.draft_geometry import Booster, DraftRecord, Seat
+from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
 from draft.domain.draft_state import NUM_TYPES
 from draft.infrastructure.draft_agent_store import DraftAgentStore
 from draft.infrastructure.draft_record_io import append_record
@@ -43,7 +43,7 @@ def _make_record(draft_id: str, rng: np.random.Generator) -> DraftRecord:
     picks = rng.choice(_CARD_NAMES, size=(n_boosters, _PACK_SIZE), replace=True)
     boosters = [Booster("TST", list(row)) for row in picks]
     seats = [
-        Seat("forge-full", [_CARD_NAMES[0]] * 40, float(rng.uniform(-5, 5)))
+        Drafter("forge-full", [_CARD_NAMES[0]] * 40, float(rng.uniform(-5, 5)))
         for _ in range(_POD)
     ]
     return DraftRecord(draft_id, "run-1", "2026-06-01T00:00:00Z", seats, boosters)

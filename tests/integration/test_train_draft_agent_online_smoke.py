@@ -68,7 +68,7 @@ def _transcript(draft_id: str) -> str:
     return SENTINEL + json.dumps({
         "draft_id": draft_id,
         "boosters": boosters,
-        "seats": [{"agent": a} for a in agents],
+        "drafters": [{"agent": a} for a in agents],
     }) + "\n"
 
 
@@ -373,7 +373,7 @@ def test_the_corpus_is_appended_never_truncated(
     corpus = tmp_path / "drafts.jsonl"
     pre_existing = json.dumps({
         "draft_id": "gen1-legacy", "run_id": "old", "timestamp": "t",
-        "seats": [{"agent": "forge-full", "deck": [], "deck_score": None}],
+        "drafters": [{"agent": "forge-full", "deck": [], "deck_score": None}],
         "boosters": [{"set_code": "TST", "picks": ["c0"]}],
     })
     corpus.write_text(pre_existing + "\n", encoding="utf-8")

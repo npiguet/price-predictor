@@ -27,7 +27,7 @@ def _transcript() -> dict:
             {"set_code": "BLB", "picks": ["A", "B"]},
             {"set_code": "BLB", "picks": ["C", "D"]},
         ],
-        "seats": [{"agent": "forge-full"}, {"agent": "forge-r30"}],
+        "drafters": [{"agent": "forge-full"}, {"agent": "forge-r30"}],
     }
 
 
@@ -36,14 +36,14 @@ def test_well_formed_record_fields() -> None:
     assert record.draft_id == "d1"
     assert record.run_id == "run-1"
     assert record.timestamp  # ISO timestamp stamped
-    assert [s.agent for s in record.seats] == ["forge-full", "forge-r30"]
-    assert all(len(s.deck) == 40 and s.deck_score == 7.5 for s in record.seats)
+    assert [s.agent for s in record.drafters] == ["forge-full", "forge-r30"]
+    assert all(len(s.deck) == 40 and s.deck_score == 7.5 for s in record.drafters)
     # Boosters preserved verbatim.
     assert [b.picks for b in record.boosters] == [["A", "B"], ["C", "D"]]
 
 
 def test_failed_build_yields_empty_deck_and_null_score() -> None:
     record = assemble_record(_transcript(), run_id="run-1", labeler=_FailingLabeler())
-    for seat in record.seats:
+    for seat in record.drafters:
         assert seat.deck == []
         assert seat.deck_score is None

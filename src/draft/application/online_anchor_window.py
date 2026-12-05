@@ -35,7 +35,7 @@ class AnchorWindow:
     def add(self, record: DraftRecord) -> None:
         """Append one draft's scored seats, evicting the oldest when full."""
         entry: dict[str, list[float]] = {}
-        for seat in record.seats:
+        for seat in record.drafters:
             if seat.deck_score is None:
                 continue  # failed build — excluded from every mean
             entry.setdefault(seat.agent, []).append(float(seat.deck_score))

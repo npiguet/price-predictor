@@ -144,7 +144,7 @@ def alignment(path: Path, wr: dict, colours: ColourResolver, min_choices: int) -
     """agent -> axis -> ``[sum of percentiles, top-1 count, decisions]``."""
     tally = AlignmentTally(min_choices)
     for record, geom in read_records(path):
-        for seat_i, seat in enumerate(record.seats):
+        for seat_i, seat in enumerate(record.drafters):
             lane = sorted(top_two_colours(geom.drafted_pool(record, seat_i), colours))
             values = {axis: axis_value(wr, axis, lane) for axis in ALL_AXES}
             for decision in seat_decisions(record, geom, seat_i):

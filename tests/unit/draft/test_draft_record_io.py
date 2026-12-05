@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+import json
+import sys
 from pathlib import Path
 
-from draft.domain.draft_geometry import Booster, DraftRecord, Seat
+import pytest
+
+from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
+from draft.infrastructure import cli
 from draft.infrastructure.draft_record_io import (
+    MissingDraftField,
     append_record,
     count_complete_records,
     format_record_line,
@@ -20,9 +26,9 @@ def _record(draft_id: str) -> DraftRecord:
         draft_id=draft_id,
         run_id="run-1",
         timestamp="2026-06-01T00:00:00Z",
-        seats=[
-            Seat(agent="forge-full", deck=["Plains"] * 40, deck_score=12.5),
-            Seat(agent="forge-r30", deck=[], deck_score=None),
+        drafters=[
+            Drafter(agent="forge-full", deck=["Plains"] * 40, deck_score=12.5),
+            Drafter(agent="forge-r30", deck=[], deck_score=None),
         ],
         boosters=[
             Booster(set_code="BLB", picks=["A", "B", "C"]),
@@ -71,3 +77,44 @@ def test_count_and_read_missing_file(tmp_path: Path) -> None:
     path = tmp_path / "absent.jsonl"
     assert count_complete_records(path) == 0
     assert list(read_records(path)) == []
+
+
+def _without_drafters(record: DraftRecord) -> str:
+    """``record``'s corpus line with its ``drafters`` field left out."""
+    data = record_to_dict(record)
+    del data["drafters"]
+    return json.dumps(data)
+
+
+def _corpus_without_drafters(path: Path) -> Path:
+    """A corpus whose second record has no ``drafters`` field."""
+    lines = [format_record_line(_record("d1")), _without_drafters(_record("d2"))]
+    path.write_text("".join(line + "\n" for line in lines), encoding="utf-8")
+    return path
+
+
+def test_a_record_without_drafters_is_refused_naming_the_field_and_line(tmp_path: Path) -> None:
+    path = _corpus_without_drafters(tmp_path / "drafts.jsonl")
+    with pytest.raises(MissingDraftField, match=r"line 2, has no 'drafters' field"):
+        list(read_records(path))
+
+
+def test_resuming_a_corpus_without_drafters_is_refused(tmp_path: Path) -> None:
+    path = tmp_path / "drafts.jsonl"
+    path.write_text(_without_drafters(_record("d1")) + "\n", encoding="utf-8")
+    with pytest.raises(MissingDraftField, match="'drafters'"):
+        count_complete_records(path)
+
+
+def test_a_command_reading_a_corpus_without_drafters_exits_2(
+    tmp_path: Path, monkeypatch, capsys,
+) -> None:
+    path = _corpus_without_drafters(tmp_path / "drafts.jsonl")
+    monkeypatch.setattr(sys, "argv", [
+        "draft", "analyze-generated-decks", "--agent", "forge-full",
+        "--drafts-path", str(path), "--cards-path", str(tmp_path), "--no-rarity",
+    ])
+    with pytest.raises(SystemExit) as exit_:
+        cli.main()
+    assert exit_.value.code == 2
+    assert "has no 'drafters' field" in capsys.readouterr().err

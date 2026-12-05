@@ -129,8 +129,8 @@ class DraftWorkerMainTest {
 
         Map<String, Object> transcript = transcript(line);
         assertNotNull(transcript.get("draft_id"));
-        assertEquals(8, entries(transcript, "seats").size(), "expected 8 seats");
-        // 8 seats * 3 packs = 24 boosters, each drained into its picks.
+        assertEquals(8, entries(transcript, "drafters").size(), "expected 8 drafters");
+        // 8 drafters * 3 packs = 24 boosters, each drained into its picks.
         List<Map<String, Object>> boosters = entries(transcript, "boosters");
         assertEquals(24, boosters.size(), "expected 24 boosters");
         for (Map<String, Object> booster : boosters) {
@@ -251,10 +251,11 @@ class DraftWorkerMainTest {
 
         Map<String, Object> transcript = transcript(completedLine(result));
         assertEquals("test-draft", transcript.get("draft_id"));
-        List<Map<String, Object>> seats = entries(transcript, "seats");
-        assertEquals(8, seats.size());
-        for (Map<String, Object> seat : seats) {
-            assertEquals("draft-agent", seat.get("agent"), "every seat should carry the model label");
+        List<Map<String, Object>> drafters = entries(transcript, "drafters");
+        assertEquals(8, drafters.size());
+        for (Map<String, Object> drafter : drafters) {
+            assertEquals("draft-agent", drafter.get("agent"),
+                    "every drafter should carry the model label");
         }
         List<Map<String, Object>> boosters = entries(transcript, "boosters");
         assertEquals(24, boosters.size());

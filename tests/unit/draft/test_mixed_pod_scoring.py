@@ -28,7 +28,7 @@ def _mixed_pod_transcript() -> dict:
             {"set_code": "BLB", "picks": ["E", "F"]},
             {"set_code": "BLB", "picks": ["G", "H"]},
         ],
-        "seats": [
+        "drafters": [
             {"agent": "draft-agent"},
             {"agent": "forge-full"},
             {"agent": "draft-agent"},
@@ -42,13 +42,13 @@ def test_every_seat_scored_on_same_scale_from_shared_boosters() -> None:
         _mixed_pod_transcript(), run_id="r", labeler=_PoolSizeLabeler(),
     )
     # Both agent and Forge seats carry a deck + numeric deck_score.
-    assert {s.agent for s in record.seats} == {"draft-agent", "forge-full"}
-    for seat in record.seats:
+    assert {s.agent for s in record.drafters} == {"draft-agent", "forge-full"}
+    for seat in record.drafters:
         assert len(seat.deck) == 40
         assert seat.deck_score is not None
 
     # A per-draft agent-minus-Forge delta is well-defined (same boosters).
-    agent = [s.deck_score for s in record.seats if s.agent == "draft-agent"]
-    forge = [s.deck_score for s in record.seats if s.agent == "forge-full"]
+    agent = [s.deck_score for s in record.drafters if s.agent == "draft-agent"]
+    forge = [s.deck_score for s in record.drafters if s.agent == "forge-full"]
     delta = sum(agent) / len(agent) - sum(forge) / len(forge)
     assert isinstance(delta, float)

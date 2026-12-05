@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 from draft.infrastructure.cli_analyze_generated_decks import _build_analyze_generated_decks_parser
@@ -22,6 +23,7 @@ from draft.infrastructure.cli_train_draft_agent_online import (
 )
 from draft.infrastructure.cli_train_draft_agent_rl import _build_train_draft_agent_rl_parser
 from draft.infrastructure.cli_validate_builder import _build_validate_builder_parser
+from draft.infrastructure.draft_record_io import exit_2_on_missing_draft_field
 from price_predictor.infrastructure.cli_run_manifest import (
     READ_ONLY,
     ManifestTable,
@@ -114,6 +116,17 @@ RUN_MANIFESTS: ManifestTable = {
 }
 
 
+def _refusing_missing_draft_fields(
+    func: Callable[[argparse.Namespace], int | None],
+) -> Callable[[argparse.Namespace], int | None]:
+    """``func``, ending its command with exit 2 and the message when a drafts
+    corpus it reads has a record missing a field."""
+    def run(args: argparse.Namespace) -> int | None:
+        with exit_2_on_missing_draft_field():
+            return func(args)
+    return run
+
+
 def main() -> None:
     parser = build_parser()
     tag_subcommands(parser)
@@ -121,4 +134,5 @@ def main() -> None:
     if not getattr(args, "func", None):
         parser.print_help()
         sys.exit(0)
+    args.func = _refusing_missing_draft_fields(args.func)
     sys.exit(dispatch(args, RUN_MANIFESTS, module="draft"))

@@ -149,9 +149,11 @@ def add_winnability_labels_arguments(parser: argparse.ArgumentParser, *, require
 
 
 def read_records(path: Path) -> Iterator[tuple[DraftRecord, DraftGeometry]]:
-    """Stream one ``(record, geometry)`` per complete JSONL line."""
-    for record in draft_record_io.read_records(path):
-        yield record, DraftGeometry.from_record(record)
+    """Stream one ``(record, geometry)`` per complete JSONL line; a record
+    missing a field ends the script with exit 2 and the message."""
+    with draft_record_io.exit_2_on_missing_draft_field():
+        for record in draft_record_io.read_records(path):
+            yield record, DraftGeometry.from_record(record)
 
 
 def seat_decisions(record: DraftRecord, geometry: DraftGeometry,

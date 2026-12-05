@@ -37,9 +37,9 @@ import numpy as np
 from draft_corpus_common import BASIC_LAND_TYPES, ColourResolver, ranked_colours
 
 from draft.application.draft_pick_states import RawPickState
-from draft.domain.draft_geometry import DraftGeometry, DraftRecord, Seat
+from draft.domain.draft_geometry import Drafter, DraftGeometry, DraftRecord
 from draft.domain.draft_state import TYPE_PACK, TYPE_POOL, DraftState, build_state
-from draft.infrastructure.draft_record_io import read_records
+from draft.infrastructure.draft_record_io import exit_2_on_missing_draft_field, read_records
 from price_predictor.domain.value_objects import WUBRG
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 
@@ -214,7 +214,7 @@ class StateFilter:
     limit_drafts: int | None = None
     clocks: Sequence[tuple[int, int]] | None = None
 
-    def keeps(self, seat: Seat) -> bool:
+    def keeps(self, seat: Drafter) -> bool:
         return self.labels is None or seat.agent in self.labels
 
     def clocks_of(self, geo: DraftGeometry) -> list[tuple[int, int]]:
@@ -225,8 +225,10 @@ class StateFilter:
 
 
 def iter_corpus_records(path: Path, limit: int | None = None) -> Iterator[DraftRecord]:
-    """The first ``limit`` records of a ``drafts.jsonl`` (all when None)."""
-    return islice(read_records(path), limit)
+    """The first ``limit`` records of a ``drafts.jsonl`` (all when None); a
+    record missing a field ends the probe with exit 2 and the message."""
+    with exit_2_on_missing_draft_field():
+        yield from islice(read_records(path), limit)
 
 
 def _sample_from_state(seat: SeatRef, table: CardTable, state: DraftState) -> PickSample | None:
@@ -289,7 +291,7 @@ def _record_states(record: DraftRecord, table: CardTable,
     geo = DraftGeometry.from_record(record)
     clocks = states.clocks_of(geo)
     set_code = record.boosters[0].set_code if record.boosters else ""
-    kept = [(i, seat) for i, seat in enumerate(record.seats) if states.keeps(seat)]
+    kept = [(i, seat) for i, seat in enumerate(record.drafters) if states.keeps(seat)]
     for seat_idx, seat in kept:
         ref = SeatRef(record.draft_id, seat_idx, seat.agent, set_code)
         built = (_sample_from_state(ref, table, build_state(record, geo, seat_idx, p, i))

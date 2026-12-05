@@ -101,7 +101,7 @@ def seat_targets(args: argparse.Namespace, colours: ColourResolver) -> SeatTarge
     targets = SeatTargets({}, {})
     for rec in iter_corpus_records(args.corpus, args.limit_drafts):
         loo = leave_one_out_rewards(rec)
-        scored = [(i, seat) for i, seat in enumerate(rec.seats)
+        scored = [(i, seat) for i, seat in enumerate(rec.drafters)
                   if seat.deck and seat.deck_score is not None]
         for i, seat in scored:
             top = deck_lane(seat.deck, colours)

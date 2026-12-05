@@ -52,10 +52,10 @@ def learner_seat_rewards(
       into the reward on a different scale from every other seat's.
     """
     rewards = leave_one_out_rewards(record)
-    n_scored = sum(1 for seat in record.seats if seat.deck_score is not None)
+    n_scored = sum(1 for seat in record.drafters if seat.deck_score is not None)
     surviving: list[tuple[int, float]] = []
     dropped = 0
-    for seat_idx, seat in enumerate(record.seats):
+    for seat_idx, seat in enumerate(record.drafters):
         if seat.agent != learner_label:
             continue
         reward = rewards[seat_idx]

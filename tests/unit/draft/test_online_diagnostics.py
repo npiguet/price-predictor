@@ -15,7 +15,7 @@ from draft.application.online_anchor_window import AnchorWindow
 from draft.application.online_diagnostics import SweepPolicies, SweepSettings, diagnostics_sweep
 from draft.application.online_examples import OnlineExample
 from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
-from draft.domain.draft_geometry import Booster, DraftRecord, Seat
+from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
 from draft.domain.draft_state import TYPE_PACK, TYPE_POOL
 
 _DIM = 8
@@ -319,7 +319,7 @@ def test_sweep_without_an_init_model_reports_zero_cumulative_kl() -> None:
 
 def _draft(scores: dict[str, list[float | None]]) -> DraftRecord:
     seats = [
-        Seat(label, ["x"] * 40 if s is not None else [], s)
+        Drafter(label, ["x"] * 40 if s is not None else [], s)
         for label, values in scores.items()
         for s in values
     ]

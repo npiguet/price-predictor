@@ -25,7 +25,7 @@ def leave_one_out_rewards(record: DraftRecord) -> list[float | None]:
     (``deck_score is None``) yields ``None`` and is excluded from every other
     seat's baseline.
     """
-    scores = [s.deck_score for s in record.seats]
+    scores = [s.deck_score for s in record.drafters]
     rewards: list[float | None] = []
     for i, score in enumerate(scores):
         if score is None:

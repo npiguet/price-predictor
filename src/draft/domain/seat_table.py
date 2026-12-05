@@ -83,7 +83,7 @@ def seat_rows(
     geometry = None
     rows: list[SeatRow] = []
 
-    for index, seat in enumerate(record.seats):
+    for index, seat in enumerate(record.drafters):
         divert = (
             native_fraction > 0.0
             and seat.agent == FORGE_REFERENCE_LABEL
@@ -175,7 +175,7 @@ def write_seat_table(
     reference = 0
     diverted = 0
     for record in records:
-        reference += sum(1 for s in record.seats if s.agent == FORGE_REFERENCE_LABEL)
+        reference += sum(1 for s in record.drafters if s.agent == FORGE_REFERENCE_LABEL)
         for row in seat_rows(record, native_fraction=native_fraction, rng=rng):
             if row.label == FORGE_NATIVE_LABEL:
                 diverted += 1

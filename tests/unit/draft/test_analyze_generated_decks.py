@@ -10,22 +10,22 @@ from draft.application.analyze_generated_decks import (
     format_deck_score_section,
     generated_decks_from_drafts,
 )
-from draft.domain.draft_geometry import Booster, DraftRecord, Seat
+from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
 from draft.infrastructure.cli import build_parser
 from draft.infrastructure.cli_analyze_generated_decks import run_analyze_generated_decks
 
 
 def _record(draft_id, seats, set_code="BLB") -> DraftRecord:
     return DraftRecord(
-        draft_id=draft_id, run_id="r", timestamp="t", seats=seats,
+        draft_id=draft_id, run_id="r", timestamp="t", drafters=seats,
         boosters=[Booster(set_code, ["A"]), Booster(set_code, ["B"])],
     )
 
 
 def test_generated_decks_skips_failed_builds_and_stamps_label_and_set() -> None:
     record = _record("d1", [
-        Seat("draft-agent", ["Plains"] * 40, 6.0),
-        Seat("forge-full", [], None),            # failed build → skipped
+        Drafter("draft-agent", ["Plains"] * 40, 6.0),
+        Drafter("forge-full", [], None),            # failed build → skipped
     ])
     decks = generated_decks_from_drafts([record])
     assert len(decks) == 1
@@ -37,12 +37,12 @@ def test_generated_decks_skips_failed_builds_and_stamps_label_and_set() -> None:
 def _mixed_records():
     return [
         _record("d1", [
-            Seat("draft-agent", ["Plains"] * 40, 6.0),
-            Seat("forge-full", ["Forest"] * 40, 5.0),
+            Drafter("draft-agent", ["Plains"] * 40, 6.0),
+            Drafter("forge-full", ["Forest"] * 40, 5.0),
         ]),
         _record("d2", [
-            Seat("draft-agent", ["Plains"] * 40, 8.0),
-            Seat("forge-full", [], None),        # no score → excluded
+            Drafter("draft-agent", ["Plains"] * 40, 8.0),
+            Drafter("forge-full", [], None),        # no score → excluded
         ]),
     ]
 

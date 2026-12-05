@@ -17,11 +17,11 @@ trainer plus its multi-corpus input.
 | Existing concept | File / symbol | Decision |
 |---|---|---|
 | Two-headed agent (policy + critic) | `draft/domain/draft_agent_model.py` — `DraftAgentModel`, `DraftAgentConfig` | **Reuse unchanged.** The same model is the actor (policy head) + critic head. RL warm-starts both from a gen-1/champion checkpoint. No architecture change (spec Out of Scope). |
-| Typed-token per-pick state | `draft/domain/draft_state.py` (`TYPE_POOL/PACK/PASSED/TAKEN`), `draft/domain/draft_geometry.py` (`DraftGeometry`, `DraftRecord/Seat/Booster`) | **Reuse unchanged.** Every RL training state is the same `(seat, pack, pick)` typed-token state the gen-1 loader and `agent_pick_service` build. |
+| Typed-token per-pick state | `draft/domain/draft_state.py` (`TYPE_POOL/PACK/PASSED/TAKEN`), `draft/domain/draft_geometry.py` (`DraftGeometry`, `DraftRecord/Drafter/Booster`) | **Reuse unchanged.** Every RL training state is the same `(seat, pack, pick)` typed-token state the gen-1 loader and `agent_pick_service` build. |
 | Per-pick example + corpus loader | `draft/application/train_draft_agent.py` — `DraftExample`, `_Loader`, `_emit_seat/_emit_example` | **Extend (new sibling loader).** The gen-1 loader already emits exactly the per-pick states + the leave-one-out reward. The RL loader reuses its state-walk logic but emits RL fields (per-seat trajectory grouping + ordering, `learner_active`, `critic_active`, terminal reward) instead of `(imitation_active, target_token)`. Shared state-walk pieces (`_emit_seat` body, `_leave_one_out_rewards`) are extracted to a small shared module rather than copied (third-instance check below). |
 | Leave-one-out pod-relative reward | `train_draft_agent._leave_one_out_rewards` | **Reuse (extract).** Identical formula and failed-build handling the RL reward needs. |
 | Draft-disjoint split / length-bucketed batches / critic standardization | `train_draft_agent.split_draft_disjoint`, `length_bucketed_batches`, `critic_standardization` | **Reuse (extract or copy).** Same split semantics (`random_seed=42`), same batching, and the RL critic reuses the gen-1 standardized reward space. |
-| Agent / mix label | `draft/application/agent_mix.py`, `agent_registry.py`; corpus `Seat.agent` | **Reuse.** `--learner-agents` is a whitelist of mix labels, exactly like gen-1's `--imitation-agents`. |
+| Agent / mix label | `draft/application/agent_mix.py`, `agent_registry.py`; corpus `Drafter.agent` | **Reuse.** `--learner-agents` is a whitelist of mix labels, exactly like gen-1's `--imitation-agents`. |
 
 No parallel concept is introduced; no rename needed.
 

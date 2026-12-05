@@ -188,7 +188,7 @@ pod_size`, `k = (p − 1) · pod_size + s_open`, offset `j = i − 1` — then:
 Labels:
 
 - **Imitation target**: `boosters[k].picks[j]`.
-- **Critic target**: `seats[s].deck_score − mean({seats[j].deck_score : j ≠ s})`
+- **Critic target**: `drafters[s].deck_score − mean({drafters[j].deck_score : j ≠ s})`
   (leave-one-out pod-relative reward; § 4.2). All 45 states of a seat share
   this single label (Monte-Carlo regression).
 
@@ -252,7 +252,7 @@ tolerate a trailing partial line (JVM-crash-mid-write recovery).
   "draft_id": "<uuid>",
   "run_id": "<uuid>",
   "timestamp": "<ISO 8601 UTC>",
-  "seats": [
+  "drafters": [
     {"agent": "forge-full", "deck": ["...40 names..."], "deck_score": 12.34}
   ],
   "boosters": [
@@ -261,12 +261,12 @@ tolerate a trailing partial line (JVM-crash-mid-write recovery).
 }
 ```
 
-(One entry shown per array; a real record has `pod_size` seats and
+(One entry shown per array; a real record has `pod_size` drafters and
 `pod_size × packs` boosters.)
 
 Conventions that pin everything else:
 
-- `seats` has length `pod_size`; `seats[i]` is seat `i`.
+- `drafters` has length `pod_size`; `drafters[i]` is the drafter at seat `i`.
 - `boosters` has length `pod_size × packs`. Ordering: pack-1 boosters first
   (one per opening seat, in seat order), then pack-2, then pack-3. So for
   `boosters[k]`:
@@ -280,7 +280,7 @@ Conventions that pin everything else:
   of `picks` is also the booster's initial contents.
 
 Pod size, pack count, and pack size are read at load time from
-`len(seats)`, `len(boosters) / len(seats)`, and `len(boosters[0].picks)`.
+`len(drafters)`, `len(boosters) / len(drafters)`, and `len(boosters[0].picks)`.
 
 ## 4.2 Field semantics
 
@@ -289,9 +289,9 @@ Pod size, pack count, and pack size are read at load time from
 | `draft_id` | UUID grouping this record. |
 | `run_id` | UUID of the `generate-draft-data` invocation; one run stamps the same `run_id` on every record it appends, so a bad batch can be located and filtered/deleted after the fact. |
 | `timestamp` | ISO 8601 UTC at draft completion. |
-| `seats[i].agent` | Free-form identifier (`forge-full`, `forge-r30`, `forge-r100`, `draft-agent-v0.1.2`, `human-nicolas`, …). Set by `--agent-mix` (§ 5.1); read by `--imitation-agents` (§ 5.2). |
-| `seats[i].deck` | 40-card deck built from seat `i`'s drafted pool by `--build-method` (§ 5.1); includes basics. |
-| `seats[i].deck_score` | training scorer's scalar for the non-basic subset of `deck` (basics not scored). The critic label is the **pod-relative** form `seats[i].deck_score − mean({seats[j].deck_score : j ≠ i})` — leave-one-out, computed at load time. Failed builds: `deck = []`, `deck_score = null`; excluded from the mean and from critic training. |
+| `drafters[i].agent` | Free-form identifier (`forge-full`, `forge-r30`, `forge-r100`, `draft-agent-v0.1.2`, `human-nicolas`, …). Set by `--agent-mix` (§ 5.1); read by `--imitation-agents` (§ 5.2). |
+| `drafters[i].deck` | 40-card deck built from seat `i`'s drafted pool by `--build-method` (§ 5.1); includes basics. |
+| `drafters[i].deck_score` | training scorer's scalar for the non-basic subset of `deck` (basics not scored). The critic label is the **pod-relative** form `drafters[i].deck_score − mean({drafters[j].deck_score : j ≠ i})` — leave-one-out, computed at load time. Failed builds: `deck = []`, `deck_score = null`; excluded from the mean and from critic training. |
 | `boosters[k].set_code` | MTG set of this booster. Per-booster (not per-draft) so Chaos draft is supported natively. |
 | `boosters[k].picks` | Cards in pick-order. |
 
@@ -340,7 +340,7 @@ lost; on worker JVM crash the supervisor restarts and continues.
 |------|---------|---------|
 | `--n-drafts` | _(required)_ | Number of complete drafts to generate. |
 | `--set` | _(none → random per draft)_ | Restrict all drafts to one set code; otherwise each draft independently picks a random sealed-legal set. |
-| `--agent-mix` | `forge-full:6,forge-r30:1,forge-r100:1` | Probability weights for assigning agents to pod seats. Each of the `pod_size` seats is sampled **independently** from this categorical distribution (default ≈ 6/8 chance `forge-full`, 1/8 each of `forge-r30`/`forge-r100`), so pod compositions vary draft-to-draft. The sampled identifier goes into `seats[i].agent`. Built-ins: `forge-full` = Forge draft AI; `forge-r30` / `forge-r100` = 30% / 100% of that seat's picks replaced by uniform-random legal picks. |
+| `--agent-mix` | `forge-full:6,forge-r30:1,forge-r100:1` | Probability weights for assigning agents to pod seats. Each of the `pod_size` seats is sampled **independently** from this categorical distribution (default ≈ 6/8 chance `forge-full`, 1/8 each of `forge-r30`/`forge-r100`), so pod compositions vary draft-to-draft. The sampled identifier goes into `drafters[i].agent`. Built-ins: `forge-full` = Forge draft AI; `forge-r30` / `forge-r100` = 30% / 100% of that seat's picks replaced by uniform-random legal picks. |
 | `--scorer-checkpoint` | `models/sealed/scorer/latest.pt` | training scorer used to label finished decks. |
 | `--build-method` | `picker` | `picker` (default) or `greedy`. See § 4.3. |
 | `--picker-checkpoint` | `models/sealed/picker/latest.pt` | Picker used when `--build-method picker`; ignored otherwise. |

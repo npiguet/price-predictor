@@ -13,7 +13,7 @@ from pathlib import Path
 import torch
 
 from draft.application.draft_lr_schedule import _make_scheduler, _reapply_resume_lr
-from draft.domain.draft_geometry import Booster, DraftRecord, Seat
+from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
 from draft.infrastructure.cli import build_parser
 from draft.infrastructure.cli_train_draft_agent import _resolve_train_agent_config
 from draft.infrastructure.draft_record_io import (
@@ -139,7 +139,9 @@ def test_resume_lr_override_survives_scheduler_rebuild() -> None:
 def _record(draft_id: str, agent: str) -> DraftRecord:
     return DraftRecord(
         draft_id=draft_id, run_id="r", timestamp="t",
-        seats=[Seat(agent, ["Plains"] * 40, 7.0), Seat("forge-full", ["Forest"] * 40, 6.0)],
+        drafters=[
+            Drafter(agent, ["Plains"] * 40, 7.0), Drafter("forge-full", ["Forest"] * 40, 6.0),
+        ],
         boosters=[Booster("TST", ["A"]), Booster("TST", ["B"])],
     )
 
