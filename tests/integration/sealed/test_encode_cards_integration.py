@@ -37,9 +37,8 @@ def fixture_cards_dir(tmp_path):
 @pytest.fixture()
 def encoder_artifacts(tmp_path):
     """Build a minimal real encoder and vocab, save them, return paths."""
-    import torch
-
     from price_predictor.domain.entities import TransformerConfig
+    from price_predictor.infrastructure.torch_checkpoint import save_checkpoint
     from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
 
     config = TransformerConfig(
@@ -60,7 +59,7 @@ def encoder_artifacts(tmp_path):
     model_dir = tmp_path / "models"
     model_dir.mkdir()
     encoder_path = model_dir / "latest.pt"
-    torch.save({"state_dict": model.state_dict(), "config": config}, encoder_path)
+    save_checkpoint(encoder_path, {"state_dict": model.state_dict()}, config)
 
     # Build a minimal vocab (line index = token ID; [PAD]=0, [UNK]=1 required)
     vocab_tokens = [
