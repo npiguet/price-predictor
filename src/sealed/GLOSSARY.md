@@ -184,6 +184,10 @@ _Avoid_: audit scorer, cross-scorer
 An earlier deck picker, left unchanged, that a new picker is penalised for drifting away from.
 _Avoid_: anchor picker, prior picker
 
+**Pool-quality head**:
+The deck picker's head that predicts a pool's mean picker reward, a training aid that takes no part in building a deck.
+_Avoid_: aux head, auxiliary head
+
 ### Evaluation
 
 **Scorer playtest**:

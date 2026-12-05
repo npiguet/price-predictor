@@ -26,6 +26,10 @@ _Avoid_: pick (unqualified, where a builder's picked cards are also in play), se
 The card pool one drafter ends a draft with: every card it picked.
 _Avoid_: picks, seat's pool
 
+**Drafts corpus**:
+The append-only record of every generated draft: each booster's cards in the order they were picked, and each drafter's agent, deck and deck score.
+_Avoid_: draft data
+
 ### Training
 
 **Policy**:
@@ -51,3 +55,7 @@ _Avoid_: behaviour cloning, supervised pretraining
 **Imitation loss**:
 The policy loss of imitation: it grows as the policy gives less probability to the cards the imitated drafters took.
 _Avoid_: imit loss, cross-entropy (the formula, not its role)
+
+**Anchor margin**:
+In online training, the trained agent's mean deck score minus that of a fixed earlier agent drafting in the same pods, over the most recent drafts.
+_Avoid_: margin (unqualified)

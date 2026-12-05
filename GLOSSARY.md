@@ -136,6 +136,10 @@ _Avoid_: game (one game of a match), duel
 One invocation of a command that plays Forge games and appends what they produce to a corpus; every record it writes carries its run id.
 _Avoid_: session, generation (one generation's data spans many runs)
 
+**Worker pool**:
+The Forge worker processes one command runs side by side, each playing games in a Java process of its own and replaced when it ends.
+_Avoid_: pool (unqualified, where a card pool is also in play)
+
 **Generation**:
 One step in a trained model's lineage, numbered from zero. For the deck-building and drafting agents, generation 0 is the Forge AI and each later generation is the agent trained on games its predecessors took part in. Never the name of a feature or a pipeline stage.
 _Avoid_: version, round, iteration

@@ -10,8 +10,12 @@ Learns what each card ability does in play, from effect records collected in For
 A card that exists only in this project: a real card's Forge card script with one parameter changed, or with the change a scenario variant names written into it. It is converted and played like any other card.
 _Avoid_: variant, card variant, variant card, perturbed card
 
+**Held-out text**:
+An ability text kept out of training, chosen by its wording alone, so that the effect model can be scored on texts it has never seen.
+_Avoid_: holdout text, holdout key (in prose)
+
 **Held-out card**:
-A card kept out of every training game so the effect model can be scored on ability texts it has not seen.
+A card that carries a held-out text and is held out because of it: no game it takes part in is trained on.
 _Avoid_: holdout card, test card, excluded card (that is the sealed term for any card no booster may contain)
 
 ### Model
@@ -27,7 +31,21 @@ _Avoid_: e (in prose), card embedding (that is a whole card's)
 The part of the effect model that predicts, from a game state and one ability's ability embedding, what that ability does in that state: a trunk with a head for each kind of effect.
 _Avoid_: effect head
 
+**Ability cache**:
+The ability embeddings of every ability line of the converted cards, computed once and stored so that other models read them instead of running the ability encoder.
+_Avoid_: embedding cache, per-ability embedding cache
+
 ### Collection
+
+**Effect record**:
+What a collector writes for one event or decision of a game: the game state just before it and what came of it. The effect model is trained on them one by one.
+_Avoid_: record (unqualified, where a drafts corpus record is also in play)
+
+**Fork**:
+A copy of a live game that a collector plays on, changed or not, to record what would happen there, leaving the live game untouched.
+
+**Directed fork**:
+A fork changed by one of a directed rule's scenario variants and played on to the end of its turn, so that its effect records show the polarity the rule lacks.
 
 **Random player**:
 A player of a collected game that makes some of its decisions at random instead of as the Forge AI would, so that the effect records show abilities used in ways the Forge AI never would.
