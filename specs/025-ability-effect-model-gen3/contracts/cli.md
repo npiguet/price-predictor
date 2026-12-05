@@ -73,7 +73,7 @@ and the count: 0 when every side has reached the count, 1 when a side has none, 
 | `--records-dir DIR` | required | shards to count; gen-2 or gen-3, not mixed |
 | `--output PATH` | required | counts file, inside an `inputs` run |
 | `--cards-folder DIR` | `output/effects/gen3/converted/cardsfolder` and `tokenscripts` | sidecars the detectors read; repeatable, as `build-corpus` |
-| `--variant-scripts DIR` | required | variant sidecars; an empty value reads none |
+| `--altered-card-scripts DIR` | required | variant sidecars; an empty value reads none |
 | `--rules-dir DIR` | `rules` | scenarios and their detector declarations |
 | `--workers N` | 12, as `build-corpus` | parallel shard readers, 1 to 12 (exit 2, usage); never the CPU count |
 
@@ -103,8 +103,8 @@ Flags this feature adds (each of `Thresholds`, `effects.application.corpus_valid
 --min-trigger-fired-share F     0.05   share of the trigger records of games that ended in the
                                        window that must report fired=true
 --min-cost-evidence N           200    see below
---variant-scripts DIR           required; an empty value reads none
-                                       the perturbed-script tree whose keys a collect-variants
+--altered-card-scripts DIR           required; an empty value reads none
+                                       the perturbed-script tree whose keys a collect-altered-cards
                                        corpus names
 --min-outcome-evidence N        20     linked effect halves a window needs before one carrying
                                        no outcome fails the outcome check
@@ -201,7 +201,7 @@ At a boundary the rules are considered in descending order of probability, ties 
 (`src/effects/docs/forks.md` § Directed forks).
 
 The three sampling rates ride `effect.playability.rate`, `effect.zone.candidate.rate` and
-`effect.plain.candidate.rate`, and are shared with `collect-coverage` and `collect-variants` through
+`effect.plain.candidate.rate`, and are shared with `collect-coverage` and `collect-altered-cards` through
 the common cap flags (`add_cap_flags`; Python `CollectionCaps.zone_candidate_rate`,
 `plain_candidate_rate`). A rate outside [0, 1], or a candidate rate above `--playability-rate`, is
 refused before any game, as the random-player flags are (`candidate_rate_error`): exit 2 on
@@ -260,7 +260,7 @@ and 1 when units remain that no deck could hold. A steered round (`--round steer
 | Flag | Bound | Exit |
 |---|---|---|
 | `--workers N` | 1 to 12 | 2 (usage) |
-| `--decks-per-round`, `--target-records`, `--no-progress-rounds`, `--min-text-games`, `--variant-games`, `--steer-floor`, `--steer-variants`, `--steer-iterations` | at least 1 | 2 (usage) |
+| `--decks-per-round`, `--target-records`, `--no-progress-rounds`, `--min-text-games`, `--altered-card-games`, `--steer-floor`, `--steer-altered-cards`, `--steer-iterations` | at least 1 | 2 (usage) |
 | `--steer-min-gain`, and on every collecting command `--mana-cap`, `--interventions-per-game`, `--probes-per-game`, `--directed-forks-per-game` | at least 0 | 2 (usage) |
 | `--stop-timeout` (default 600) | 1 to 3600 | 2 (usage) |
 | `--recycle-seconds` (default 600) | 300 to 86400 | 2 (usage) |
@@ -298,9 +298,9 @@ out, the shards read before the first round apart). The castability consult and 
 pass are one-shot JVMs killed after `max(3600, 600 + 0.1 × scripts handed over)` seconds: the
 consult then ranks every card castable, the sidecar pass exits 1.
 
-The first JVM any command starts removes the variant scripts a `collect-variants` killed before
+The first JVM any command starts removes the variant scripts a `collect-altered-cards` killed before
 it could unstage them left in Forge's custom-cards directory (the files its staging list names),
-and prints how many. A `collect-variants` records itself as the staging's owner before its sidecar
+and prints how many. A `collect-altered-cards` records itself as the staging's owner before its sidecar
 pass stages anything (`.staged-by-effects.owner` beside `.staged-by-effects.list`: its PID and its
 process start time) and drops the record when it unstages. While the recorded process runs, PID
 and start time both matching (a reused PID is no owner), every other command leaves the staging in
@@ -339,7 +339,7 @@ game-end marker, and its shard is closed whole. The request is a file, not a con
   game it was playing has no marker.
 
 What the supervisor does (`ForgeWorkerPool` under a `GracefulStop`, `price_predictor.infrastructure.forge_worker_pool` and `worker_stops`;
-`collect-coverage`, `collect-variants`, and `match-outcomes` with `--effect-records`):
+`collect-coverage`, `collect-altered-cards`, and `match-outcomes` with `--effect-records`):
 
 | Flag | Default | Bound | Meaning |
 |---|---|---|---|
@@ -489,7 +489,7 @@ them in the round report (collectors) or at the run's end (`match-outcomes`) —
 records them in `run.json` as `hook_failures`: `{"connector": {hook: calls}, "forge": {slot:
 calls}}`, `fork_refusals`: `{"<kind> <reason>": forks}`, keys in name order, and `directed_fork_tally`: `{rule: {matched, drawn, budget_blocked, taken, kept, precondition_threw}}`, rules in name order. Refusals count toward no failure kind, no failure threshold and no exit code.
 
-The supervisor of every collecting command (`collect-coverage`, `collect-variants`,
+The supervisor of every collecting command (`collect-coverage`, `collect-altered-cards`,
 `match-outcomes --effect-records`) judges the workers' engine from the status lines at every
 status line's log scan and at each round's end (`price_predictor.domain.worker_status.judge_engine`):
 
@@ -545,7 +545,7 @@ The connector build writes the `../forge` checkout's HEAD into the fat JAR's man
 `Forge-Commit`, and the pom's `effects.collection.version` as `Collection-Version`
 (`forge-connector/pom.xml`).
 
-`collect-coverage`, `collect-variants` (over their `--cards-folder` trees) and `match-outcomes
+`collect-coverage`, `collect-altered-cards` (over their `--cards-folder` trees) and `match-outcomes
 --effect-records` (over its `--cards-folder`), before any worker starts:
 
 - A tree's conversion is read from its own `run.json`, else its parent's: the first whose
@@ -573,7 +573,7 @@ The connector build writes the `../forge` checkout's HEAD into the fat JAR's man
 
 A plain `match-outcomes` (no `--effect-records`) writes no keyed record and reads no conversion.
 
-## `python -m effects collect-variants` (existing)
+## `python -m effects collect-altered-cards` (existing)
 
 Takes `--count-dropped-events`, `--max-records-per-game`, `--directed-fork-rules`,
 `--directed-forks-per-game` and `--directed-fork-probability` as `match-outcomes` does, with the same startup checks and exits.
@@ -591,11 +591,11 @@ round's line is preceded by `directed fork probabilities: <rule> <p> (<shorter s
 | Flag | Default | Meaning |
 |---|---|---|
 | `--round untargeted\|steered` | `untargeted` | which variant round runs (FR-058a, FR-058c) |
-| `--variant-games N` | 2 | games each variant is played to |
+| `--altered-card-games N` | 2 | games each variant is played to |
 | `--no-progress-rounds N` | 3 | rounds without a new game before a variant retires |
 | `--rule-counts PATH` | — | steered only, required there: `rule-counts` over the corpus being collected |
 | `--steer-floor N` | 100 | records below which a (rule, polarity) is short |
-| `--steer-variants N` | 2000 | variants per iteration, split over the short pairs by shortfall |
+| `--steer-altered-cards N` | 2000 | variants per iteration, split over the short pairs by shortfall |
 | `--steer-min-gain N` | 1 | records of its short polarity an iteration must add to keep a rule |
 | `--steer-iterations N` | 5 | iterations at most |
 | `--continues RUN_ID` | none | repeatable; the supervisor run id of an interrupted run into the same `--effect-records`: its shards' games count before the first round |
@@ -606,7 +606,7 @@ file whose `generation` is not `gen-3`; `--continues` with `--round steered`, or
 shard under `--effect-records` carries. A run that plays no round exits 0 when every variant
 already has its games, and 1 when variants remain that no deck could hold; one that plays rounds and
 writes no record exits 1. The manifest's
-inputs list `--variant-scripts`, which the run reads and extends, and `rules/` in the steered round.
+inputs list `--altered-card-scripts`, which the run reads and extends, and `rules/` in the steered round.
 A steered round's deck file adds a fourth column, the
 deck's rule (`LABEL;SET_CODE;Card1|...|Card40;RULE`); the worker stamps every record of a game
 whose decks carry one with `aimed_at` listing its two decks' rules. The loadable list is `loadable.lst` in the variant tree, never a `.txt` file, and a round

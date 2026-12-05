@@ -72,7 +72,7 @@ Refuses `--only-cards` beside `--exclude-cards`, `--training-corpus` or `--split
 every held-out text with a castable carrier (by feature 023's castability consult) is satisfied or
 retired; reports the texts under the floor and, separately, the texts with no castable carrier.
 
-## `python -m effects collect-variants` (existing)
+## `python -m effects collect-altered-cards` (existing)
 
 | Flag | Default | Meaning |
 |---|---|---|
@@ -131,7 +131,7 @@ constant (0). Reports each truncated line by provenance key.
 |---|---|---|
 | `--winnability-labels` | `output/sealed/winnability-labels.txt` | read by the decodability battery |
 | `--cards-folder` | `output/cardsfolder/`, `output/tokenscripts/` | repeatable; sidecar roots |
-| `--variant-scripts` | the tree the corpus manifest records | the perturbed-script tree |
+| `--altered-card-scripts` | the tree the corpus manifest records | the perturbed-script tree |
 
 A checkpoint that records no curated corpus is refused (exit 1). Report adds: per-text card-disjoint results by rarity bucket and family (also averaged over
 families); per-family memorization gap; random-player slice; real-decision legality slice; withheld

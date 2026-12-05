@@ -121,7 +121,7 @@ verdict. Nothing in `../forge` has been modified.
 
 ### Tests for User Story 1 (write first, expect failure)
 
-- [X] T039 [P] [US1] Contract test in `tests/unit/effects/test_cli_contract_us1.py`: every flag and default in [contracts/cli.md](contracts/cli.md) for `build-vocab`, `extract-keyword-definitions`, `train-effect-model`, `encode-abilities`, `evaluate-effect-model` — parsed values only, no execution. Exclude the rows cli.md marks stage four (`--variant-scripts`, `--surface script`), which US4's own contract test covers
+- [X] T039 [P] [US1] Contract test in `tests/unit/effects/test_cli_contract_us1.py`: every flag and default in [contracts/cli.md](contracts/cli.md) for `build-vocab`, `extract-keyword-definitions`, `train-effect-model`, `encode-abilities`, `evaluate-effect-model` — parsed values only, no execution. Exclude the rows cli.md marks stage four (`--altered-card-scripts`, `--surface script`), which US4's own contract test covers
 - [X] T040 [P] [US1] Test in `tests/unit/effects/application/test_split.py` that the card-disjoint split holds out cards by newest first printing until they cover ≥ 8% of the cards under `output/cardsfolder/` (token scripts and variant scripts are not in the printing order and stay out of the denominator), **excludes every game holding a record naming a held-out card**, and takes game-disjoint validation from 10% of what remains
 - [X] T041 [P] [US1] Test in `tests/unit/effects/application/test_sampling.py` that `--kind-mix` renormalizes over the classes present (a stage-one corpus has only three of eight), that rarity weighting is ∝ effective_games^(−0.5) capped at 20×, and that `combat` and `playability-legality` sample uniformly
 - [X] T042 [P] [US1] Test in `tests/unit/effects/application/test_gates.py` that gate 1 requires **all three** of >= 0.05 absolute affected-gate F1 improvement, >= 0.05 absolute zone-outcome accuracy improvement on affected entities, and >= 5% relative reduction in mean Poisson deviance over count-valued fields, on the card-disjoint split's unique-text stratum over resolution records; that gate 2 requires ≥ 200 qualifying records and ≥ 70% direction agreement per keyword and blocks nothing, and gate 3 requires ≤ 0.5 mean pairwise cosine **over 10,000 random pairs** and ≤ 30% top principal component
@@ -296,11 +296,11 @@ untouched; stage-one-to-three checkpoints still load and encode against their re
 
 ### Tests for User Story 4
 
-- [X] T136 [P] [US4] Contract test in `tests/unit/effects/test_cli_contract_us4.py`: the stage-four CLI surface — `collect-variants`' flags and defaults, `build-vocab --surface script`, and `--variant-scripts` on the trainer, `encode-abilities` and `evaluate-effect-model`
+- [X] T136 [P] [US4] Contract test in `tests/unit/effects/test_cli_contract_us4.py`: the stage-four CLI surface — `collect-altered-cards`' flags and defaults, `build-vocab --surface script`, and `--altered-card-scripts` on the trainer, `encode-abilities` and `evaluate-effect-model`
 - [X] T137 [P] [US4] Test in `tests/unit/effects/domain/test_script_tokenizer.py` that `Creature.nonDragon+OppCtrl` splits into `Creature`, `nonDragon`, `OppCtrl`
 - [X] T138 [P] [US4] Test in `tests/unit/effects/application/test_variants.py`: variant records carry `synthetic = true` and `variant_of`, a variant of a held-out card is held out with it, variants contribute no pairing loss, and no variant is ever converted to prose
 
-- [X] T139 [P] [US4] Integration test in `tests/integration/test_effects_variant_isolation.py` (marked `integration`): after a `collect-variants` run, the two sealed corpora are byte-identical to their pre-run state (US4 acceptance 5, FR-059, the other half of SC-007)
+- [X] T139 [P] [US4] Integration test in `tests/integration/test_effects_variant_isolation.py` (marked `integration`): after a `collect-altered-cards` run, the two sealed corpora are byte-identical to their pre-run state (US4 acceptance 5, FR-059, the other half of SC-007)
 
 ### Script surface
 
@@ -312,13 +312,13 @@ untouched; stage-one-to-three checkpoints still load and encode against their re
 
 ### Synthetic variants
 
-- [X] T145 [US4] Implement `src/effects/domain/script_variants.py`: the perturbation rules (a numeric parameter shifted by up to ±3 or doubled, floored at zero in either case; a selector swapped from the checked-in whitelist)
-- [X] T146 [US4] Make `output/effects/variant-scripts/` loadable by the worker JVM: `ForgeEnvironmentInitializer` resolves only `forge-gui/res/cardsfolder` (line 37) and Forge's own custom-card path is the fixed `ForgeConstants.USER_CUSTOM_CARDS_DIR` (`FModel.java:203`), so extend the initializer and `MatchWorkerMain` to accept an extra card-source directory. FR-055's "loaded from there as custom cards" is a Java-side capability; without it `collect-variants` cannot put a perturbed card into a game
-- [X] T147 [US4] Implement `src/effects/application/collect_variants.py`: read source scripts from `--forge-cards-path`, write perturbed scripts and their sidecars to `output/effects/variant-scripts/`, hold a variant out whenever its source card is held out (FR-057), load them as custom cards, deck and schedule them exactly as coverage decks are through `collector_connector.py` and the records-only worker (so no sealed corpus is written), and honour `--variant-volume`
-- [X] T148 [US4] Add `--variant-scripts` to `train-effect-model` (`src/effects/application/train_effect_model.py`), defaulting to `output/effects/variant-scripts/` at stage four, and make the trainer read that tree and its sidecars so variant records are trainable. Without this the corpus `collect-variants` produces cannot be trained on
-- [X] T149 [US4] Add `--variant-scripts` to `evaluate-effect-model` (`src/effects/application/evaluate_effect_model.py`) with the trainer's default, so held-out strata and the reported checks can score variant records
+- [X] T145 [US4] Implement `src/effects/domain/altered_card_scripts.py`: the perturbation rules (a numeric parameter shifted by up to ±3 or doubled, floored at zero in either case; a selector swapped from the checked-in whitelist)
+- [X] T146 [US4] Make `output/effects/variant-scripts/` loadable by the worker JVM: `ForgeEnvironmentInitializer` resolves only `forge-gui/res/cardsfolder` (line 37) and Forge's own custom-card path is the fixed `ForgeConstants.USER_CUSTOM_CARDS_DIR` (`FModel.java:203`), so extend the initializer and `MatchWorkerMain` to accept an extra card-source directory. FR-055's "loaded from there as custom cards" is a Java-side capability; without it `collect-altered-cards` cannot put a perturbed card into a game
+- [X] T147 [US4] Implement `src/effects/application/collect_altered_cards.py`: read source scripts from `--forge-cards-path`, write perturbed scripts and their sidecars to `output/effects/variant-scripts/`, hold a variant out whenever its source card is held out (FR-057), load them as custom cards, deck and schedule them exactly as coverage decks are through `collector_connector.py` and the records-only worker (so no sealed corpus is written), and honour `--variant-volume`
+- [X] T148 [US4] Add `--altered-card-scripts` to `train-effect-model` (`src/effects/application/train_effect_model.py`), defaulting to `output/effects/variant-scripts/` at stage four, and make the trainer read that tree and its sidecars so variant records are trainable. Without this the corpus `collect-altered-cards` produces cannot be trained on
+- [X] T149 [US4] Add `--altered-card-scripts` to `evaluate-effect-model` (`src/effects/application/evaluate_effect_model.py`) with the trainer's default, so held-out strata and the reported checks can score variant records
 - [X] T150 [US4] Extend `encode-abilities` to the variant tree, aligning rows to script lines rather than rendered lines
-- [X] T151 [US4] Wire `collect-variants` into the CLI with its documented defaults
+- [X] T151 [US4] Wire `collect-altered-cards` into the CLI with its documented defaults
 
 **Checkpoint**: the encoder reads mechanism rather than description, and the corpus contains texts that
 never existed on a real card.
@@ -351,11 +351,11 @@ held-out set is built by depleting the pools* and *The holdout unit is ability t
 - [X] T165 [P] Test that an excluded pool has the same card count and rarity distribution as an unexcluded one and contains no listed card
 - [X] T166 Shard reservation reserves every shard holding a record that names a held-out card, ahead of the `--reserved-shards` even spread (FR-125)
 - [X] T167 [P] Test that a full-strength shard lands in the card-disjoint stratum and a depleted shard in training, with no flag naming either
-- [X] T168 `collect-variants` skips cards carrying a held-out text and states the reason, replacing T138's held-out-with-it assertion (FR-057)
+- [X] T168 `collect-altered-cards` skips cards carrying a held-out text and states the reason, replacing T138's held-out-with-it assertion (FR-057)
 - [X] T169 Checkpoints record the holdout flags alongside the split, and `--split-from` carries them (FR-134)
 - [X] T170 Import-direction test extended: `sealed` must not import `effects` despite `--exclude-cards`
 - [X] T171 [P] Test in `tests/unit/effects/application/test_coverage.py` that `load_exclusions` reads and folds the depletion list, returns empty with neither source, and refuses both at once
-- [X] T172 `--exclude-cards` on `collect-coverage` and `collect-variants`, so neither waits on a training run that follows it; `--split-from` stays for adding coverage to an existing checkpoint's corpus (FR-045, FR-133)
+- [X] T172 `--exclude-cards` on `collect-coverage` and `collect-altered-cards`, so neither waits on a training run that follows it; `--split-from` stays for adding coverage to an existing checkpoint's corpus (FR-045, FR-133)
 - [X] T173 [P] Test in `tests/unit/effects/infrastructure/test_record_io.py` that `iter_shards` recurses: nested shards of both spellings are found, a nested `.gz` is not claimed twice, and the order is stable — then make it recurse (FR-125)
 - [X] T174 Retire the gate-1 recency breakdown and the `--printings-path` flag it alone read, from both `train-effect-model` and `evaluate-effect-model`; supersedes T161 (FR-088c withdrawn)
 

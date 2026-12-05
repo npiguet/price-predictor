@@ -97,7 +97,7 @@ Concepts gen-3 adds, none colliding with an existing name once the renames below
 | `WeightAverage` | `E/application/weight_average.py` | the `e`-noise running covariance `NoiseState` (`E/application/surface_batching.py:46-111`; decayed update `:92-105`, `state_dict`/`load_state_dict :72-87`, kept in `resume.pt` by `resume_state.py:91, 123`) |
 | `SelectionSet` (frozen probes, grids, rule tests, halves) | `E/domain/selection_set.py`, `E/application/freeze_selection_set.py` | `scripts/effect_knowledge_probes/probe_set.py` |
 | `ControlScore`, `StratumScore` | `E/application/control_score.py` | `Validator.epoch` (`E/application/validation_pass.py:241-263`) and its compute-once `FloorCache :181-199`; the probe runner scoring a frozen set against one checkpoint, `scripts/effect_knowledge_probes/run.py:678 probe` with `ladder.score :89-110` |
-| `DirectedRule`, `BoardPrecondition`, fork operations | `FE/directed/` | `InterventionFork`, `DamageStepProbe`, `VariantRegistry` |
+| `DirectedRule`, `BoardPrecondition`, fork operations | `FE/directed/` | `InterventionFork`, `DamageStepProbe`, `AlteredCardRegistry` |
 | `DirectedForkScheduler` | `FE/directed/DirectedForkScheduler.java` | `InterventionScheduler.collect` (`FE/InterventionScheduler.java:43-60`, once per line per game through `interveneSeen :34`); `ProbeScheduler.collect :45-81` and its rotation over a flag's list, `probeFocus :89-96`; both called from `GameRecording.PhaseBridge.onPhase` (`FE/GameRecording.java:141-149`); per-game seeded `Random` as `InterventionFork :44` builds it; spend-when-taken in `ForkBudget` (`:52`, `:81`) |
 | `PriorityCandidates` | `FE/PriorityCandidates.java` | `RandomPlayerController.playableCandidates`, the AI playability hook |
 | `ForkPlayForward` | `FE/ForkPlayForward.java` | `InterventionFork.forceResolution`; Forge's `AITest` driving `mainLoopStep` |
@@ -849,7 +849,7 @@ Made in this pass, after the plan artifacts:
    cells is left out by the precision target.
 
 Also carried: FR-076 / root § 15 gains `train-effect-model`'s startup check for the frozen selection
-set (Decision E1), and `rule-counts` gains `--cards-folder`, `--variant-scripts` and `--rules-dir`
+set (Decision E1), and `rule-counts` gains `--cards-folder`, `--altered-card-scripts` and `--rules-dir`
 with defaults, because detectors read sidecars and the catalogue.
 
 ## Constants

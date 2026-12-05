@@ -87,7 +87,7 @@ Base-spec sections this spec amends
    generate-pools / match-outcomes --exclude-cards  depleted, with a random player (§ 6.1)
    match-outcomes (full strength)                   card-disjoint games, random player too
    collect-coverage --only-cards                    held-out texts to their floor (§ 6.4)
-   collect-coverage, collect-variants               uncovered cards, variants
+   collect-coverage, collect-altered-cards               uncovered cards, variants
             │
             ▼
    build-corpus                                     stable stratum, family and outcome
@@ -371,7 +371,7 @@ Every gen-2 record carries `random_seat`, and every gen-2 legality record carrie
   script carrying a held-out text is held out by its script file, so a game holding that token is
   a held-out game. `holdout-cards`, `build-corpus` and `train-effect-model` all read the converted
   token tree for it.
-- Under `template` a script text is held out when its template is. `collect-variants` deletes,
+- Under `template` a script text is held out when its template is. `collect-altered-cards` deletes,
   before decking, every variant whose lines print a held-out text or template under the holdout
   `build-corpus` chooses. It takes `build-corpus`'s `--cards-folder`, `--holdout-permille`,
   `--holdout-max-carriers` and `--holdout-unit`, with the same defaults, and is passed the same
@@ -657,7 +657,7 @@ names, so a corpus built from records collected afterwards needs no repair.
   expected value, or times the class probability for a categorical.
 - Matched real-vs-fork agreement, the probe-diff re-check and the role-polarity probe are not
   implemented. Each reports `NOT_IMPLEMENTED`, printed `[todo]`, on every run.
-- `--variant-scripts` defaults to the tree the corpus manifest records.
+- `--altered-card-scripts` defaults to the tree the corpus manifest records.
 - Gate 2's first strike and double strike rows read first-strike-step combat records only
   (`combat_substep = first_strike`). Each scores what the carrier does in that step to
   whoever it fights: the blocker's damage taken, and its death where the hit is lethal, or
@@ -792,7 +792,7 @@ python -m effects build-corpus
 python -m effects train-effect-model
     [--holdout-unit template|text]       default the manifest's unit
     [--cards-folder DIR ...]             default output/cardsfolder/, output/tokenscripts/
-    [--variant-scripts DIR]              default the tree the corpus manifest records
+    [--altered-card-scripts DIR]              default the tree the corpus manifest records
     [--e-noise R]                        default 0.1; noise ratio
     [--value-weight W]                   default 0.05
     [--api-weight W]                     default 0.003
@@ -805,7 +805,7 @@ python -m effects encode-abilities
 python -m effects evaluate-effect-model
     [--winnability-labels PATH]                   default output/sealed/winnability-labels.txt
     [--cards-folder DIR ...]             default output/cardsfolder/, output/tokenscripts/
-    [--variant-scripts DIR]              default the tree the corpus manifest records
+    [--altered-card-scripts DIR]              default the tree the corpus manifest records
 
 python scripts/effect_knowledge_probes/run.py
     --checkpoint PATH

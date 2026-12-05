@@ -1549,7 +1549,7 @@ examples from three sources, and per-rule rebalancing decides how many each qual
 - **Rule-labelled copies.** A copy of a real record grants a creature a protection quality and
   relabels the four outcomes by the rule, as the lethality copies relabel a death: the damage
   prevented, the block or target made illegal, the Aura put into the graveyard.
-- **Variant scripts.** `collect-variants` already swaps selectors from a whitelist. A protection
+- **Variant scripts.** `collect-altered-cards` already swaps selectors from a whitelist. A protection
   keyword's quality is such a selector, so variants of real cards with another quality are played
   for real.
 - **Interventional forks.** A fork grants protection mid-game and plays the turn out, so the

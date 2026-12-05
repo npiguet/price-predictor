@@ -16,7 +16,7 @@ Steps 1–8 are the acceptance path for User Story 1 in [spec.md](spec.md).
 | 3 | `effects holdout-cards`, `sealed match-outcomes --exclude-cards --effect-records` | hours | you decide when to stop |
 | 3b | the same, full strength, into `records/full-strength/` | hours | no |
 | 4 | `effects collect-coverage` | hours | no |
-| 5 | `effects collect-variants` into `records/variants/`, plus `build-vocab --surface script` | hours | no |
+| 5 | `effects collect-altered-cards` into `records/variants/`, plus `build-vocab --surface script` | hours | no |
 | 5b | `effects build-corpus` | ~1 hour | no |
 | 6 | `effects train-effect-model --corpus`, then four baselines | 5 × hours | no |
 | 7 | `effects encode-abilities` ×3 | minutes | no |
@@ -42,7 +42,7 @@ cd forge-connector && mvn package -DskipTests   # fat JAR the workers run from
 ```
 
 Sibling `../forge` checkout built with `mvn install -DskipTests`. The JAR carries several mains the
-Python side spawns — `ConvertMain`, `KeywordDefinitionMain`, `VariantSidecarMain`, `CastabilityMain`,
+Python side spawns — `ConvertMain`, `KeywordDefinitionMain`, `AlteredCardSidecarMain`, `CastabilityMain`,
 `MatchWorkerMain` — so rebuild it after any Java change, and **after applying the engine patch**,
 because the worker links against the freshly installed Forge jars.
 
@@ -259,7 +259,7 @@ tens of gigabytes.
 
 Seven flags govern what one worker collects, and every one is a per-worker quantity the supervisor
 cannot observe, so they travel to the JVM as `-Deffect.*` properties. All three collecting commands
-accept all seven: `match-outcomes`, `collect-coverage` and `collect-variants`.
+accept all seven: `match-outcomes`, `collect-coverage` and `collect-altered-cards`.
 
 | Flag | Default | What it caps |
 |---|---|---|
@@ -346,7 +346,7 @@ The script surface is a second vocabulary and a second cache, side by side with 
 Either order works here: the vocabulary is built from the converted trees, not from the variants.
 
 ```bash
-python -m effects collect-variants \
+python -m effects collect-altered-cards \
     --effect-records output/effects/records/variants/ \
     --corpus-records output/effects/records/ \
     --exclude-cards output/effects/records/depleted/holdout-cards.txt \
@@ -406,8 +406,8 @@ dataset it writes.
 records in `--corpus-records`. On a corpus of any size that budget exceeds the number of perturbable
 scripts, so it is inert and every perturbable card gets a variant.
 
-`collect-variants` reads Forge's **source** scripts, perturbs one whitelisted parameter per variant,
-writes a sidecar for each through `VariantSidecarMain`, and plays them. No variant is generated from a
+`collect-altered-cards` reads Forge's **source** scripts, perturbs one whitelisted parameter per variant,
+writes a sidecar for each through `AlteredCardSidecarMain`, and plays them. No variant is generated from a
 card carrying a held-out text: perturbing a parameter produces a text that is not itself held out, so
 the split would route it to training and teach that card's mechanics under an edit nothing downstream
 can detect. Variant scripts land in `output/effects/variant-scripts/` and are never converted to prose
@@ -444,11 +444,11 @@ that many runs can read:
 python -m effects build-corpus \
     --records-dir output/effects/records/ \
     --output output/effects/corpus/ \
-    --variant-scripts output/effects/variant-scripts/ \
+    --altered-card-scripts output/effects/variant-scripts/ \
     --vocab-path models/effects/vocab-script.txt
 ```
 
-Drop `--variant-scripts` only if step 5 was skipped, and `--vocab-path` only if you are training on the
+Drop `--altered-card-scripts` only if step 5 was skipped, and `--vocab-path` only if you are training on the
 prose surface. Both are load-bearing and neither has a default that guesses right for you: without the
 variant tree every variant record resolves to no ability text, so it lands in neither the rarity
 table nor the per-text cap while every real ability is in both; and the rarity table's keys are texts
@@ -538,7 +538,7 @@ and what step 4 is still fixing is how thinly the tail is observed.
 ```bash
 python -m effects train-effect-model \
     --corpus output/effects/corpus/ \
-    --variant-scripts output/effects/variant-scripts/ \
+    --altered-card-scripts output/effects/variant-scripts/ \
     --vocab-path models/effects/vocab-script.txt \
     --withhold-keyword cascade
 ```
@@ -547,8 +547,8 @@ python -m effects train-effect-model \
 `--corpus` is required: the trainer reads a curated dataset only, and never a raw shard corpus.
 `--vocab-path` decides the encoding surface; the manifest records the surface it was built on and the
 run refuses a mismatch, because the rarity table's keys are texts on one surface and a table read on
-the other matches nothing while looking entirely valid. `--variant-scripts` is what lets a variant
-record resolve to a text at all. Drop `--vocab-path` to stay on prose, and `--variant-scripts` if
+the other matches nothing while looking entirely valid. `--altered-card-scripts` is what lets a variant
+record resolve to a text at all. Drop `--vocab-path` to stay on prose, and `--altered-card-scripts` if
 step 5 was skipped.
 
 The trainer reads `validation/samples/` and never sweeps: `--corpus`'s manifest is the split's, both
@@ -602,7 +602,7 @@ An encoder hyperparameter sweep retrains none of them. First cycle, all four:
 for V in identity state-only no-state taxonomy; do
   python -m effects train-effect-model --variant $V \
       --corpus output/effects/corpus/ \
-      --variant-scripts output/effects/variant-scripts/ \
+      --altered-card-scripts output/effects/variant-scripts/ \
       --vocab-path models/effects/vocab-script.txt \
       --withhold-keyword cascade
 done
@@ -630,10 +630,10 @@ read `full`, `no-state`, and `taxonomy`. `identity` and `state-only` are predict
 need no cache, so encoding them is optional:
 
 ```bash
-python -m effects encode-abilities --variant-scripts output/effects/variant-scripts/
+python -m effects encode-abilities --altered-card-scripts output/effects/variant-scripts/
 for V in no-state taxonomy; do
   python -m effects encode-abilities --variant $V \
-      --variant-scripts output/effects/variant-scripts/
+      --altered-card-scripts output/effects/variant-scripts/
 done
 ```
 
@@ -652,7 +652,7 @@ variant has no encoder, so its file is the taxonomy lookup emitted into the same
 
 ```bash
 python -m effects evaluate-effect-model \
-    --variant-scripts output/effects/variant-scripts/ \
+    --altered-card-scripts output/effects/variant-scripts/ \
     --variant-checkpoint identity=models/effects/effect-model/identity/latest.pt \
     --variant-checkpoint state-only=models/effects/effect-model/state-only/latest.pt \
     --variant-checkpoint no-state=models/effects/effect-model/no-state/latest.pt \
@@ -690,7 +690,7 @@ Every step above can be dropped, and the ones after it still run:
 | Step 3b, the full-strength run | No card-disjoint stratum, so `train-effect-model` fails before its first epoch. Gate 1 has nothing to measure. |
 | `--exclude-cards` in step 3 | Held-out cards reach training games, and every game holding one is discarded instead — most of the corpus at a useful holdout size. The run looks identical while it happens. |
 | Step 4, `collect-coverage` | Cards in no sealed-legal set appear in no record at all. |
-| Step 5, `collect-variants` | No script-surface corpus; the prose surface trains as before. |
+| Step 5, `collect-altered-cards` | No script-surface corpus; the prose surface trains as before. |
 | `build-corpus` | Training still runs against the raw corpus. Each run reads a different half of a corpus that keeps growing, counts rarity over the resident shard, and enumerates its own split — so two runs differ by more than the hyperparameters under test, and an architecture comparison cannot be read. |
 
 ## What is not collected

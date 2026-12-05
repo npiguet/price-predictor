@@ -101,7 +101,7 @@ Verdicts are the rules-level checks only; the AI's policy judgments (e.g. "anoth
 
 ## Collection caps and budgets
 
-Flags live on every collecting supervisor (`match-outcomes`, `collect-coverage`, `collect-variants`).
+Flags live on every collecting supervisor (`match-outcomes`, `collect-coverage`, `collect-altered-cards`).
 
 | Flag | Default | Meaning |
 |---|---|---|
@@ -162,12 +162,12 @@ The price is paid and accepted: a handful of GC crashes per overnight run, and a
 
 # Synthetic script variants
 
-`python -m effects collect-variants` emits perturbed card scripts and collects engine-ground-truth records for texts that never existed, through the same instrumented workers and the same caps and budgets.
+`python -m effects collect-altered-cards` emits perturbed card scripts and collects engine-ground-truth records for texts that never existed, through the same instrumented workers and the same caps and budgets.
 
-- Perturbations: each variant edits one parameter of one script read from `--forge-cards-path` (default `../forge/forge-gui/res/cardsfolder/`) — a numeric parameter shifted by up to ±3 or doubled, floored at zero, or a selector swapped for one drawn from the checked-in whitelist in `src/effects/domain/script_variants.py`.
+- Perturbations: each variant edits one parameter of one script read from `--forge-cards-path` (default `../forge/forge-gui/res/cardsfolder/`) — a numeric parameter shifted by up to ±3 or doubled, floored at zero, or a selector swapped for one drawn from the checked-in whitelist in `src/effects/domain/altered_card_scripts.py`.
 - `--variant-volume` (default 0.2): the cap on how many variant scripts are generated, as a fraction of the real records in `--corpus-records` (default `--effect-records`). Variants written to a directory of their own need `--corpus-records` pointed at the corpus, or the cap is measured against an empty destination and allows nothing.
 - Perturbed scripts are written to `output/effects/variant-scripts/` and loaded from there as custom cards; they never enter `output/cardsfolder/` or Forge's own tree.
-- A variant exists on the script surface only. Converted prose is a script's hand-written description, so a perturbed script's description still describes the original — editing `NumDmg$ 3` leaves the prose saying three. Variants are therefore never converted, carry no prose surface, and are excluded from the paired-encoding loss; their records train the script side alone. The provenance key of a variant line is the perturbed script's own, so `collect-variants` writes a sidecar per variant script and needs no converted tree.
+- A variant exists on the script surface only. Converted prose is a script's hand-written description, so a perturbed script's description still describes the original — editing `NumDmg$ 3` leaves the prose saying three. Variants are therefore never converted, carry no prose surface, and are excluded from the paired-encoding loss; their records train the script side alone. The provenance key of a variant line is the perturbed script's own, so `collect-altered-cards` writes a sidecar per variant script and needs no converted tree.
 - Variant records carry `synthetic = true` and `variant_of` — corpus metadata, never model inputs. No variant is generated from a card carrying a held-out text: perturbing a parameter produces a text that is not itself held out, so the variant would train the model on the held-out card's mechanics under an edit the split cannot see. Once the variants' sidecars exist, every variant whose lines print a held-out text, or under `--holdout-unit template` a held-out template, is deleted before it is decked, under the holdout `build-corpus` chooses.
 - Variant cards are decked and scheduled as coverage decks are (§ Coverage collector), over the variant set rather than the converted corpus, with the same `--decks-per-round`. One invocation plays one round: coverage re-weights each round by how far a card is from its target, while every variant is weighted equally, so there is no shortfall to converge on. `--seed` (default 42) seeds both the perturbation and the deck build, and a repeat run needs it changed or it regenerates the same scripts and decks.
 - Variant matches write effect records only — never `match-outcomes.txt` or `cards-played.txt`. Games played with perturbed cards are not sealed self-play and must not feed the scorer or encoder corpora.
@@ -192,7 +192,7 @@ removed; a full-strength run opens them normally and supplies the card-disjoint 
   names no held-out card and trains, a full-strength game names several and validates. The trainer
   reserves every shard holding a held-out card, so a full-strength run's shards reach the
   card-disjoint stratum without a flag naming them.
-- `collect-coverage` and `collect-variants` take `--split-from` rather than a depletion list, since
+- `collect-coverage` and `collect-altered-cards` take `--split-from` rather than a depletion list, since
   each builds its own decks and excludes held-out cards there.
 - The full-strength run is sized for the card-disjoint stratum alone and is far smaller than the
   depleted run. Nothing in the record schema marks which run a shard came from; the split is derived
@@ -252,7 +252,7 @@ Flags:
 | `--output` | `output/effects/corpus/` | curated dataset directory |
 | `--cards-folder` | `output/cardsfolder/`, `output/tokenscripts/` | converted text and sidecars, for the holdout rule; repeatable |
 | `--vocab-path` | `models/effects/vocab.txt` | decides the encoding surface the rarity table's text keys are built on |
-| `--variant-scripts` | _(none)_ | the perturbed-script tree; without it a variant line resolves to no ability text, and a resolution record acting through one is refused as `no-acting-text` |
+| `--altered-card-scripts` | _(none)_ | the perturbed-script tree; without it a variant line resolves to no ability text, and a resolution record acting through one is refused as `no-acting-text` |
 | `--holdout-permille` | 20 | holdout share of eligible ability texts |
 | `--holdout-max-carriers` | 8 | cards a text may be on and stay eligible |
 | `--text-cap` | 200 | max training records per unique ability text |
@@ -405,7 +405,7 @@ Flags:
 | `--corpus` | _(required)_ | a curated dataset; the trainer's only input |
 | `--cards-folder` | `output/cardsfolder/`, `output/tokenscripts/` | converted text and provenance sidecars; repeatable |
 | `--holdout-unit` | the manifest's | `template` \| `text`; a value differing from the manifest's is refused |
-| `--variant-scripts` | the tree the corpus manifest records | the perturbed-script tree and its sidecars |
+| `--altered-card-scripts` | the tree the corpus manifest records | the perturbed-script tree and its sidecars |
 | `--vocab-path` | `models/effects/vocab.txt` | tokenizer vocabulary; a script-surface run points it at `models/effects/vocab-script.txt` |
 | `--keyword-definitions` | `output/effects/keyword-definitions.json` | keyword definitions for expansion dropout |
 | `--model-output` | per variant (above) | checkpoint directory |
@@ -449,7 +449,7 @@ Hardcoded (mirroring the sealed encoder's conventions):
 
 `python -m effects encode-abilities`:
 
-- Runs the trained encoder (`--checkpoint`; `--cards-folder`, repeatable, defaulting to `output/cardsfolder/` and `output/tokenscripts/`; `--variant-scripts`; `--vocab-path` and `--keyword-definitions`, defaulting to the paths the checkpoint records from its training run) over every converted card, token script, and — at variant script, writing one file per card under `output/effects/abilities/`, in a subtree named for its source tree (`abilities/cardsfolder/…`, `abilities/tokenscripts/…`, `abilities/variant-scripts/…`) mirroring that tree's layout: a float32 array of shape (n_lines, e_dim), row-aligned with the source's sidecar — rendered lines for a converted tree, script lines for the variant tree. Per-tree subtrees keep colliding filenames apart, and the cache lives outside `output/cardsfolder/` because the sealed pipeline's `encode-cards --clean` deletes every `.npz` under that tree. Idempotent; `--clean` removes only files this command wrote.
+- Runs the trained encoder (`--checkpoint`; `--cards-folder`, repeatable, defaulting to `output/cardsfolder/` and `output/tokenscripts/`; `--altered-card-scripts`; `--vocab-path` and `--keyword-definitions`, defaulting to the paths the checkpoint records from its training run) over every converted card, token script, and — at variant script, writing one file per card under `output/effects/abilities/`, in a subtree named for its source tree (`abilities/cardsfolder/…`, `abilities/tokenscripts/…`, `abilities/variant-scripts/…`) mirroring that tree's layout: a float32 array of shape (n_lines, e_dim), row-aligned with the source's sidecar — rendered lines for a converted tree, script lines for the variant tree. Per-tree subtrees keep colliding filenames apart, and the cache lives outside `output/cardsfolder/` because the sealed pipeline's `encode-cards --clean` deletes every `.npz` under that tree. Idempotent; `--clean` removes only files this command wrote.
 - `--variant` selects both ends together, so a variant is never encoded with another variant's weights: `full` (the default) reads `models/effects/effect-model/latest.pt` and writes `<name>.npz` — the shipping cache every consumer reads; any other variant reads `models/effects/effect-model/{variant}/latest.pt` and writes `<name>.{variant}.npz`, beside the shipping cache rather than replacing it. `--checkpoint` overrides the resolved default.
 - The `taxonomy` variant has no encoder: the command emits its `e` construction (the taxonomy lookup over the sidecar's API type and parameter keys) into the same row layout, so every `e`-geometry check reads one file shape.
 - Cache-time keyword handling matches inference: known keywords stay tokens, unknown keywords are always expanded.
@@ -464,7 +464,7 @@ Downstream card representation:
 
 # Evaluation
 
-`python -m effects evaluate-effect-model` (`--checkpoint`, default `models/effects/effect-model/latest.pt`; `--variant-checkpoint NAME=PATH`, repeatable; `--cards-folder` with the trainer's default; `--variant-scripts` defaulting to the tree the corpus manifest records; `--vocab-path` and `--keyword-definitions` from `--checkpoint`'s recorded training paths) runs the battery over the trained variants and reports per record kind and per stratum. Splits come from `--checkpoint`'s recorded split, never recomputed.
+`python -m effects evaluate-effect-model` (`--checkpoint`, default `models/effects/effect-model/latest.pt`; `--variant-checkpoint NAME=PATH`, repeatable; `--cards-folder` with the trainer's default; `--altered-card-scripts` defaulting to the tree the corpus manifest records; `--vocab-path` and `--keyword-definitions` from `--checkpoint`'s recorded training paths) runs the battery over the trained variants and reports per record kind and per stratum. Splits come from `--checkpoint`'s recorded split, never recomputed.
 
 Prediction checks run the loaded checkpoints against the checkpoint's curated corpus; a checkpoint that records none is refused (exit 2). Checks over `e` geometry (gate 3, the decodability battery, the ward canary) read the `output/effects/abilities/` caches, so `encode-abilities` runs first for every variant they cover. Held-out strata: unique-text (line texts appearing on no training card), shared-text (texts also on training cards), novel combinations of seen sub-abilities, numeric extrapolation (seen effect, unseen magnitude). Metrics condition on affected entities and are reported per field, class-balanced within each categorical field; every kind also reports the `state-only` variant as its floor.
 
@@ -574,7 +574,7 @@ python -m effects collect-coverage
     [--no-progress-rounds N]     default 3
     [cap/budget flags]           § Collection caps and budgets
 
-python -m effects collect-variants
+python -m effects collect-altered-cards
     [--effect-records DIR]       default output/effects/records/
     [--forge-cards-path PATH]    default ../forge/forge-gui/res/cardsfolder/
     [--variant-volume F]         default 0.2
@@ -589,7 +589,7 @@ python -m effects encode-abilities
     [--variant NAME]             default full; resolves --checkpoint and the output suffix
     [--checkpoint PATH]          default: the variant's latest.pt
     [--cards-folder PATH ...]    default output/cardsfolder/ + output/tokenscripts/
-    [--variant-scripts PATH]     the perturbed-script tree
+    [--altered-card-scripts PATH]     the perturbed-script tree
     [--vocab-path PATH]          default: the path the checkpoint trained with
     [--keyword-definitions PATH] default: the path the checkpoint trained with
     [--clean]
@@ -599,7 +599,7 @@ python -m effects evaluate-effect-model
     [--variant-checkpoint NAME=PATH ...]   repeatable
     [--corpus DIR]               default: the dataset the checkpoint records; a checkpoint that records none is refused
     [--cards-folder PATH ...]    default output/cardsfolder/ + output/tokenscripts/
-    [--variant-scripts PATH]     default: the tree the corpus manifest records
+    [--altered-card-scripts PATH]     default: the tree the corpus manifest records
     [--vocab-path PATH]          default: the path the checkpoint trained with
     [--keyword-definitions PATH] default: the path the checkpoint trained with
 ```

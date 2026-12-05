@@ -186,7 +186,7 @@ fail-loudly rule below.
 |---|---|---|
 | `cardsfolder` | `../forge/forge-gui/res/cardsfolder/` → `output/cardsfolder/` | `price_predictor convert` |
 | `tokenscripts` | `../forge/forge-gui/res/tokenscripts/` → `output/tokenscripts/` | `price_predictor convert` |
-| `variant-scripts` | perturbed scripts → `output/effects/variant-scripts/` | `effects collect-variants` (stage four) |
+| `variant-scripts` | perturbed scripts → `output/effects/variant-scripts/` | `effects collect-altered-cards` (stage four) |
 
 Token scripts stay out of `output/cardsfolder/` because converted token and card filenames collide and
 the sealed pipeline treats that tree as its card corpus.

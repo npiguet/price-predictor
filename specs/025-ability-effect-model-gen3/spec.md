@@ -98,7 +98,7 @@ State on master when this feature starts (the gen-3 record's Result):
   Through a new gen-3 envelope metadata field `aimed_at`, the list of rule ids the record was
   collected for: a directed-fork record sets it to its rule and carries `fork = true`,
   `interventional = false` and `directed = {variant, operation}`; every
-  record of a `collect-coverage` or `collect-variants` run sets it, empty where the run names no
+  record of a `collect-coverage` or `collect-altered-cards` run sets it, empty where the run names no
   rule; absent means natural; never a model input (FR-009, FR-009a, FR-018).
 - Q: Which matching phase boundaries get a directed fork when matches outnumber the per-game
   budget? → A: Each rule forks at most once per game; a matching boundary forks with probability
@@ -677,8 +677,8 @@ and that the reporting half never enters the control score.
 - **FR-007**: Detectors MUST run over gen-3 records. A detector that needs a field the record
   lacks MUST report the rule as not countable, never as zero.
 - **FR-008**: `python -m effects rule-counts --records-dir DIR --output PATH [--cards-folder DIR …]
-  --variant-scripts DIR [--rules-dir DIR] [--workers N]` (`--cards-folder`, `--variant-scripts` and `--rules-dir` for the sidecars and
-  catalogue the detectors read, the converted trees and `rules` by default, an empty `--variant-scripts` reading none; `--cards-folder`
+  --altered-card-scripts DIR [--rules-dir DIR] [--workers N]` (`--cards-folder`, `--altered-card-scripts` and `--rules-dir` for the sidecars and
+  catalogue the detectors read, the converted trees and `rules` by default, an empty `--altered-card-scripts` reading none; `--cards-folder`
   repeatable, as on `build-corpus`; `--workers` the parallel shard readers) MUST count, per
   rule, the records of each polarity, split into four sources: natural records of random-player
   games, natural records of games between two Forge AIs, aimed records (those carrying
@@ -696,8 +696,8 @@ and that the reporting half never enters the control score.
   (FR-009a), whatever its value; a record without it is natural.
 - **FR-009a**: `aimed_at` is a gen-3 envelope field holding the list of rule ids a record was
   collected for. Collection aimed at a rule is every record of a `collect-coverage` or
-  `collect-variants` run, and every directed-fork record. A `collect-coverage` or
-  `collect-variants` record MUST carry `aimed_at`, listing the rules its run names through
+  `collect-altered-cards` run, and every directed-fork record. A `collect-coverage` or
+  `collect-altered-cards` record MUST carry `aimed_at`, listing the rules its run names through
   `--directed-fork-rules` and empty where it names none. A directed-fork record MUST carry
   `aimed_at` set to the rules of its registration (FR-010a), `fork = true`, `interventional = false`, `directed =
   {variant, operation}` (the scenario variant label and the fork operation applied); its
@@ -798,7 +798,7 @@ and that the reporting half never enters the control score.
   graveyard, replaces the card at a position of one of them with a new card from the database, or
   puts every card of a library in no zone: no draw, discard, mill or exile event. The players' per-turn counts stay as the live game left them.
   Every operation ends with the engine's static-ability check.
-- **FR-012**: `match-outcomes`, and `collect-variants`, MUST take `--directed-fork-rules LIST`
+- **FR-012**: `match-outcomes`, and `collect-altered-cards`, MUST take `--directed-fork-rules LIST`
   (default none), `--directed-forks-per-game N` (default 2), a budget of its own beside the
   existing fork budgets, and `--directed-fork-probability P` (default 0.25, in (0, 1]), the chance
   that a matching boundary forks (FR-010a). A discarded fork still counts against the budget.
@@ -806,7 +806,7 @@ and that the reporting half never enters the control score.
   and the listed rules go to every record's `aimed_at` (FR-009a).
 - **FR-013**: Every directed fork MUST be score-checked against the live game before any change, as
   the base spec's forks are.
-- **FR-014**: `match-outcomes` and `collect-variants` MUST exit 1 at startup when a rule in `--directed-fork-rules` has no
+- **FR-014**: `match-outcomes` and `collect-altered-cards` MUST exit 1 at startup when a rule in `--directed-fork-rules` has no
   detector, no board precondition, or none of its contrasting variants is classified into an
   operation. A rule none of whose scenarios declares a taggable detector (each one `none`,
   `same_as`, or reading an event its record kind never lists) has no detector.
@@ -860,7 +860,7 @@ and that the reporting half never enters the control score.
   the full collection passes to
   `--directed-fork-rules`; `directed-rules` over the gen-2 counts writes it unchanged. Every
   listed rule passes the startup check (FR-014). Three listed rules bind only in a steered
-  `collect-variants` round, whose decks hold their scenarios' cards, never in a `match-outcomes`
+  `collect-altered-cards` round, whose decks hold their scenarios' cards, never in a `match-outcomes`
   sealed game: their preconditions need a card no edition with a Draft booster prints, Ellivere
   of the Wild Court for 111.10p, Hakbal of the Surging Soul for 701.44d, and a "whenever a creature
   connives" card (Glorious Purpose, Iron Monger, Ultron) for 701.50f.
@@ -1017,10 +1017,10 @@ and that the reporting half never enters the control score.
   gen-2's share of matches.
 - **FR-039**: A charm mode cast through Flashback MUST be keyed to a sidecar line. An ability a
   clone gains from the card it copies MUST be keyed to that card's line. A variant record's key
-  MUST name its file under `variant-scripts/`.
+  MUST name its file under `altered-card-scripts/`.
 - **FR-040**: The random player MUST NOT repeat a free activation whose resolution changes nothing.
 - **FR-041**: Under `--count-dropped-events` (`match-outcomes`, `collect-coverage`,
-  `collect-variants`; default off), the collector MUST count each event that arrives while no
+  `collect-altered-cards`; default off), the collector MUST count each event that arrives while no
   record is open, by event type and engine phase, and print the counts when the run ends.
 - **FR-041b**: At the UNTAP phase boundary the collector MUST NOT write a `continuous` record nor
   force a resolution (no player gets priority in the untap step, 502.4, and the live game has not
@@ -1045,7 +1045,7 @@ and that the reporting half never enters the control score.
   without a marker (count and share) and the records the markers say the cap withheld as watched
   figures; report an undecodable shard line as a failed finding
   naming the shard and line and read the other shards on; report the decode tally as watched
-  figures; read the variant tree through `--variant-scripts`, failing the keyword-join check on a
+  figures; read the variant tree through `--altered-card-scripts`, failing the keyword-join check on a
   key in a tree it was not given. `field-coverage` MUST give each event parameter a cell of its own
   and list the ones never written.
 
@@ -1192,7 +1192,7 @@ and that the reporting half never enters the control score.
   at a phase boundary of the other player's turn, under the existing fork rules and budgets.
 - **FR-058**: Rare protection qualities (from a creature type, a card type, a condition, everything)
   MUST get examples from rule-labelled copies (a copy of a real record granting the quality and
-  relabelling the outcomes by rule 702.16), from `collect-variants` swapping a protection keyword's
+  relabelling the outcomes by rule 702.16), from `collect-altered-cards` swapping a protection keyword's
   quality as a whitelisted selector, and from interventional forks granting protection mid-game, in
   amounts per-rule rebalancing sets. A rule-labelled copy MUST be made only where the snapshot shows
   what the rule reads: a target-illegal copy from a candidate acting through the first face its card
@@ -1206,18 +1206,18 @@ and that the reporting half never enters the control score.
   stack, `refs.targets` empty and `refs.targets_at_cast` the target); and no quality, nor
   protection from everything, that an Aura or Equipment attached to the protected permanent has
   (702.16c-d).
-- **FR-058a**: `collect-variants --round untargeted|steered` (default `untargeted`, root § 8.15)
+- **FR-058a**: `collect-altered-cards --round untargeted|steered` (default `untargeted`, root § 8.15)
   MUST replace the single variant round and `--variant-volume`. The untargeted round MUST generate
   one variant of every eligible source script (single-faced, not held out under `build-corpus`'s
   holdout, perturbable) and play rounds of `--decks-per-round` matches, each variant weighted by the
-  games it lacks, until every variant has `--variant-games` (default 2) games or has retired. A
+  games it lacks, until every variant has `--altered-card-games` (default 2) games or has retired. A
   variant retires after `--no-progress-rounds` (default 3) consecutive rounds whose games showed it
   and gave it no new game; a variant written into decks that no game of the round showed retires
   after three times as many such rounds. A variant's games are the distinct
   games holding a record whose acting key or decision candidate's key names its script file, in
   this run's shards and in those of each run `--continues` names. Its records carry `aimed_at`
   listing the run's `--directed-fork-rules` (`[]` when it names none).
-- **FR-058b**: A variant MUST be named `<card> Variant <h>`, `h` the first eight hex digits of the
+- **FR-058b**: A variant MUST be named `<card> Altered <h>`, `h` the first eight hex digits of the
   SHA-256 of its perturbed script; an existing file of that name MUST be reused, never rewritten.
   Every variant of either round MUST be written to the variant tree with its sidecar before any deck
   holds it and MUST stay there (its records join it by key and training encodes its text from it);
@@ -1233,11 +1233,11 @@ and that the reporting half never enters the control score.
   the rule's scenarios name and the cards `rule-counts` lists as its carriers, held-out and
   multi-faced cards excepted. Each carrier MUST get the `script_edit` of every scenario variant of
   the pair's rule and polarity that names it, and near-miss shifts (one numeric shift or selector
-  swap) on a line the rule's tags act through. A pair MUST get `--steer-variants` (default 2000) ×
+  swap) on a line the rule's tags act through. A pair MUST get `--steer-altered-cards` (default 2000) ×
   its shortfall ÷ the summed shortfall variants, at least one, each (carrier, edit) at most once.
 - **FR-058d**: A steered deck MUST hold one rule's variants, and every record of a steered game MUST
   carry `aimed_at` listing its two decks' rules. The steered round MUST iterate: generate for every
-  short pair not retired, play until each variant has `--variant-games` games or retires, recount
+  short pair not retired, play until each variant has `--altered-card-games` games or retires, recount
   over the corpus and the round's shards, and retire each rule whose short polarity gained fewer
   than `--steer-min-gain` (default 1) records; no carrier and edit repeats across iterations, and
   the round ends when no unretired short pair is left or after `--steer-iterations` (default 5).
@@ -1251,7 +1251,7 @@ and that the reporting half never enters the control score.
   write, per rule, its carriers: the script files of its tags' condition entities' cards, with the
   lines its tags act through and their record counts; on a `playability` record, the candidate's
   own card with its line, and a judged card only through the keyword line the detector names.
-- **FR-058g**: `collect-coverage` and `collect-variants` MUST exit 1 at startup without a holdout
+- **FR-058g**: `collect-coverage` and `collect-altered-cards` MUST exit 1 at startup without a holdout
   source (`--exclude-cards`, `--split-from` or `--training-corpus`); the steered round MUST exit 1
   without `--rule-counts` or on counts of gen-2 records. Both MUST exit 1 when they play rounds and
   write no record of their own, or play none while units remain that no deck could hold, and MUST
@@ -1264,7 +1264,7 @@ and that the reporting half never enters the control score.
   pool and record both in `run.json`; no share stops the run. This is distinct from the castability
   verdict, which only ranks a card and never drops one.
 - **FR-058i**: Every collecting command whose workers write effect records (`collect-coverage`,
-  `collect-variants`, `match-outcomes --effect-records`) MUST stop its match workers through the
+  `collect-altered-cards`, `match-outcomes --effect-records`) MUST stop its match workers through the
   stop protocol (contracts/cli.md § Match worker stop protocol). Its match workers MUST run in
   process groups of their own, so a console Ctrl-C reaches the supervisor alone. A round's end,
   the run's end and a first Ctrl-C ask each worker to stop at its game's end and wait for it,
@@ -1336,7 +1336,7 @@ and that the reporting half never enters the control score.
   MUST be refused before `--output` is cleared, as MUST a build asking for a validation sample
   whose game-disjoint stratum is empty. Two builds of one raw corpus MUST reach one digest
   wherever it sits, whatever ran before in the process, and however `--vocab-path` and
-  `--variant-scripts` were spelled: the manifest records both as POSIX paths relative to the
+  `--altered-card-scripts` were spelled: the manifest records both as POSIX paths relative to the
   project root, absolute outside it.
 - **FR-060a**: `build-corpus` MUST read the rules-to-fields map (`rules/heads/`) once, and write
   into the manifest, for every tagged rule, its map verdict and the outputs the map names for it,
@@ -1494,7 +1494,7 @@ and that the reporting half never enters the control score.
   (`build-corpus`, `train-effect-model`, `evaluate-effect-model`, the knowledge probes); the corpus
   manifest carries per-rule counts, and the knowledge-probe set and rule tests are frozen for the
   corpus (`train-effect-model`); every directed-fork rule has a detector,
-  a board precondition and a built operation (`match-outcomes`, `collect-variants`). A failed startup check MUST exit 1. Gates still exit 0
+  a board precondition and a built operation (`match-outcomes`, `collect-altered-cards`). A failed startup check MUST exit 1. Gates still exit 0
   after any verdict.
 
 #### Records and artifacts (root § 16)
@@ -1539,7 +1539,7 @@ and that the reporting half never enters the control score.
 - **Directed fork**: a fork taken when a live board meets a rule's base variant, applying one
   variant's change; its records carry `aimed_at` and `directed` and never become rule-test records.
 - **Aimed record**: a record carrying `aimed_at`, from a directed fork or a `collect-coverage` or
-  `collect-variants` run; natural in training, excluded from the rule tests.
+  `collect-altered-cards` run; natural in training, excluded from the rule tests.
 - **Rule tag**: a detector's output on one record: a rule, its polarity, its condition entities
   (what the rule's condition reads) and its outcome entities (where its outcome falls; research
   R1). Any record may carry several.

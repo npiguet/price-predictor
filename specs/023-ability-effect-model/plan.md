@@ -189,10 +189,10 @@ src/effects/                          # new package, mirrors src/draft/
 │   ├── provenance.py                 # provenance key type and sidecar shape
 │   ├── damage_step_keywords.py       # gate-2 table: predicate, direction, affected fields
 │   ├── ward_twins.py                 # ward canary's functional-twin texts
-│   └── script_variants.py            # perturbation whitelist (stage four)
+│   └── altered_card_scripts.py            # perturbation whitelist (stage four)
 ├── application/
 │   ├── collect_coverage.py
-│   ├── collect_variants.py           # stage four
+│   ├── collect_altered_cards.py           # stage four
 │   ├── build_vocab.py                # wraps price_predictor.build_vocabulary
 │   ├── extract_keyword_definitions.py
 │   ├── train_effect_model.py
@@ -291,7 +291,7 @@ spec's numbering — sub-ranges invented here would. This is the map `tasks.md` 
 | Corpus (FR-013…029) — envelope, snapshot, events, payloads, caps and budgets | `effects/domain/records.py`, `state_snapshot.py`, `event_schema.py`; caps surfaced by `infrastructure/cli.py` and enforced in the Java collectors; `contracts/record-schema.md` |
 | Collectors (FR-030…043) — channels, brackets, continuous, mana, playability, interventions, probes, fork guards | `forge-connector/.../effects/` + the `effect-record-hooks` branch of `../forge`; `effects/infrastructure/collector_connector.py` for the effects-owned supervisors. **FR-030/031's opt-in on `sealed match-outcomes`** is owned by `sealed/infrastructure/cli.py`, `sealed/application/match_outcomes.py`, and `sealed/infrastructure/match_worker_connector.py` — the User Story 1 acceptance path runs through sealed, not through `effects`. **FR-042** (the real-vs-fork diff is never a training target) is a constraint *on* the evaluator, honoured in `application/evaluate_effect_model.py`. **FR-052 and FR-059** (coverage and variant matches write effect records only) are enforced in `MatchWorkerMain`'s records-only mode, not in the Python supervisors: they reuse that worker, which today requires `-Doutput.file` and builds a `CardsPlayedWriter` unconditionally, so a Python-side guard would not bind |
 | Coverage collector (FR-044…052) — rounds, split exclusion, deck weighting, castability-ranks-not-drops, the satisfaction predicate, retirement, and the two residues | `effects/application/collect_coverage.py`, except **FR-047's castability consult**, which needs a live Forge: `CastabilityMain.java` behind `effects/infrastructure/castability_connector.py`, keeping the repo's one-connector-per-main convention |
-| Synthetic script variants (FR-053…059) — perturbation, output tree, script-surface-only, volume cap, and split inheritance | `effects/application/collect_variants.py`, `effects/domain/script_variants.py` |
+| Synthetic script variants (FR-053…059) — perturbation, output tree, script-surface-only, volume cap, and split inheritance | `effects/application/collect_altered_cards.py`, `effects/domain/altered_card_scripts.py` |
 | Keyword definitions (FR-060) | `KeywordDefinitionMain.java`, `effects/infrastructure/keyword_definition_connector.py`, `effects/application/extract_keyword_definitions.py` |
 | Model (FR-061…082) — encoder surfaces and vocabulary, tokenization (`domain/ability_tokenizer.py`, because the shared `MtgTokenizer` returns bare strings with no character offsets and seeds neither `[MASK]` nor `[CLS]`), number and role embeddings, keyword-expansion dropout, effect-head input geometry, per-kind input variation, the three output heads, losses, curriculum | `effects/domain/ability_encoder.py`, `effect_head_input.py`, `effect_model.py`; `effects/application/build_vocab.py`; save-time head filtering in `infrastructure/effect_model_store.py` |
 | Training (FR-083…095) — batching, mixture, rarity weighting, records with no acting text, splits and their whole-game exclusion, split/hash provenance, checkpoints, variants | `effects/application/train_effect_model.py`. **FR-092** sits in this section but binds the *inference* commands: the hash check belongs to `encode_abilities.py` and `evaluate_effect_model.py` |

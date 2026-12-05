@@ -152,7 +152,7 @@ mana was made, so the un-exempted check failed 168 of 177 games on a healthy cor
 Exit codes: 0 when every judged invariant holds, 1 when any is broken **or** when the directory holds
 no shards.
 
-## `python -m effects collect-variants` 
+## `python -m effects collect-altered-cards` 
 
 | Flag | Default |
 |---|---|
@@ -227,7 +227,7 @@ differing only in hyperparameters read the same records.
 | `--output` | required |
 | `--cards-folder` | `output/effects/gen3/converted/cardsfolder/`, `output/effects/gen3/converted/tokenscripts/` — the conversion their `run.json` records is the one the records were collected against |
 | `--vocab-path` | required — `surface_of` reads the encoding surface from it, and the rarity table's text keys are built on that surface |
-| `--variant-scripts` | _(none)_ — the perturbed-script tree. A variant line resolves to no ability text without it, and a resolution record acting through one is refused as `no-acting-text` |
+| `--altered-card-scripts` | _(none)_ — the perturbed-script tree. A variant line resolves to no ability text without it, and a resolution record acting through one is refused as `no-acting-text` |
 | `--holdout-permille` / `--holdout-max-carriers` | 20 / 8, matching `holdout-cards`; `train-effect-model --corpus` reads both back from the manifest this writes |
 | `--text-cap` | 200 — max training records per unique ability text |
 | `--class-mix` | the training mixture — on-disk proportions, `class=share` pairs |
@@ -282,7 +282,7 @@ The full flag table is the root spec's § Training. Contract highlights:
 |---|---|
 | `--corpus` | **required** — a curated dataset built by `build-corpus`, and the trainer's only input: its manifest carries the split, both validation strata, the rarity table and the holdout, and a `--vocab-path` whose encoding surface is not the manifest's is refused |
 | `--cards-folder` | `output/effects/gen3/converted/cardsfolder/`, `output/effects/gen3/converted/tokenscripts/` |
-| `--variant-scripts` | the tree the corpus manifest records |
+| `--altered-card-scripts` | the tree the corpus manifest records |
 | `--vocab-path` | required |
 | `--keyword-definitions` | required |
 | `--model-output` | required: the run directory the checkpoints are written to, a baseline variant's included |
@@ -324,7 +324,7 @@ Hardcoded, not flags: encoder d_model 256 / 4 layers / 4 heads; trunk d_model 25
 | `--variant` | `full` — the output suffix, so a variant's cache never overwrites the shipping one |
 | `--checkpoint` | required: the variant's own `latest.pt`, so a variant is never encoded with another variant's weights |
 | `--cards-folder` | `output/effects/gen3/converted/cardsfolder/`, `output/effects/gen3/converted/tokenscripts/` |
-| `--variant-scripts` | the perturbed-script tree |
+| `--altered-card-scripts` | the perturbed-script tree |
 | `--vocab-path`, `--keyword-definitions` | the paths the checkpoint recorded from training |
 | `--clean` | removes only files this command wrote |
 
@@ -338,7 +338,7 @@ otherwise, beside rather than replacing the shipping cache.
 | `--checkpoint` | required |
 | `--variant-checkpoint NAME=PATH` | repeatable |
 | `--cards-folder` | the trainer's default |
-| `--variant-scripts` | the tree the corpus manifest records |
+| `--altered-card-scripts` | the tree the corpus manifest records |
 | `--vocab-path`, `--keyword-definitions` | the paths `--checkpoint` recorded |
 | `--corpus` | the dataset `--checkpoint` recorded; a checkpoint that records none is refused (exit 1) |
 

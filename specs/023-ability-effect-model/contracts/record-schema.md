@@ -796,7 +796,7 @@ Within gen-3 the compatibility rules below hold unchanged.
 | Field | Shape | Present on |
 |---|---|---|
 | `generation` | `3` | every record |
-| `aimed_at` | `["704.5f", …]` | aimed records only: every `collect-coverage` and `collect-variants` record (the run's `--directed-fork-rules`, `[]` when it names none) and every directed fork (`[rule]`); never another `match-outcomes` record |
+| `aimed_at` | `["704.5f", …]` | aimed records only: every `collect-coverage` and `collect-altered-cards` record (the run's `--directed-fork-rules`, `[]` when it names none) and every directed fork (`[rule]`); never another `match-outcomes` record |
 | `directed` | `{"variant": "tougher", "operation": "pt"}` | directed-fork records only |
 
 Flag signatures, added row:

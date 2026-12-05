@@ -332,7 +332,7 @@ The ceiling is expressed against the text at the 99th percentile of games rather
 
 The embedding should carry a comparable understanding of every rule of the game, not a picture of how often each rule comes up in Forge's games. No mapping from records to the numbered comprehensive rules exists, but Forge implements roughly one class per rule mechanism. Each record kind therefore takes its family from Forge's own vocabulary: the acting ability's API type, the trigger, static or replacement mode, the damage-step keywords present in a combat, or the static that forbids a playability candidate and else the verdict it failed. A keyword line's family is the keyword whatever the record kind.
 
-`build-corpus` gives every family within a class the same quota. A family with more records is cut down to it. A family with fewer is written whole and its records are repeated, up to a reuse cap. The reuse cap stops uniformity from turning into memorization: dredge's seven texts, replayed to the quota of the ChangesZone triggers, would teach the model those few cards rather than the rule. A family still short of its quota is a collection problem, and its shortfall is the work list for `collect-coverage` and `collect-variants`. The validation results are reported per family and averaged over families, so the evaluation weighs the rules the way training does.
+`build-corpus` gives every family within a class the same quota. A family with more records is cut down to it. A family with fewer is written whole and its records are repeated, up to a reuse cap. The reuse cap stops uniformity from turning into memorization: dredge's seven texts, replayed to the quota of the ChangesZone triggers, would teach the model those few cards rather than the rule. A family still short of its quota is a collection problem, and its shortfall is the work list for `collect-coverage` and `collect-altered-cards`. The validation results are reported per family and averaged over families, so the evaluation weighs the rules the way training does.
 
 #### Within a family, curation balances the outcomes as well as the texts
 
@@ -517,7 +517,7 @@ Stage 2 pilots `python -m sealed match-outcomes --effect-records` with both new 
 
 #### Stage 3 collects for training and for the card-disjoint stratum
 
-Depleted sealed self-play with the random player collects for training, and full-strength collection with the random player collects for the card-disjoint stratum. `python -m effects collect-coverage --training-corpus` covers the cards self-play never reaches, a coverage round restricted to the held-out cards follows, and `python -m effects collect-variants` collects the variant scripts. Each run gets `validate-corpus` over its first minutes.
+Depleted sealed self-play with the random player collects for training, and full-strength collection with the random player collects for the card-disjoint stratum. `python -m effects collect-coverage --training-corpus` covers the cards self-play never reaches, a coverage round restricted to the held-out cards follows, and `python -m effects collect-altered-cards` collects the variant scripts. Each run gets `validate-corpus` over its first minutes.
 
 #### Stage 4 builds the one corpus every arm reads
 

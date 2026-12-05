@@ -285,7 +285,7 @@ forge-connector/src/main/java/com/pricepredictor/connector/
 │   ├── MustBlock.java                             # NEW: per (blocker, attacker) requirement
 │   ├── PlayabilityVerdict.java, DecisionCandidate.java, PlayabilityChannel.java  # timing, failed_checks; per-attacker records
 │   ├── ClauseOutcomeRouter.java, RecordPayloads.java, RunParamNormalizer.java    # conditions_met; probe sources; zero prevention
-│   ├── ProvenanceResolver.java, CharmModes.java, VariantRegistry.java            # FR-039 keying
+│   ├── ProvenanceResolver.java, CharmModes.java, AlteredCardRegistry.java            # FR-039 keying
 │   ├── Forks.java (+ ForkRun), ForkBudget.java, ForkPlayForward.java (NEW)       # skeleton; directed budget; play to end of turn
 │   ├── InterventionFork.java, InterventionScheduler.java  # FR-057 scheduling; FR-058 protection forks played on
 │   ├── CollectionCaps.java                        # directed-fork and dropped-event properties

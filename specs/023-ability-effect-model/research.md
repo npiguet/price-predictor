@@ -30,7 +30,7 @@ required.
 
 | Sub-problem | Prior art | Decision |
 |---|---|---|
-| Supervising a pool of Forge JVM workers | `ForgeWorkerPool`, `build_forge_classpath`, `build_jvm_command`, `kill_process_tree` in `src/price_predictor/infrastructure/forge_jvm.py`; used by `sealed/application/match_outcomes.py` and `draft/application/play_draft_games.py` | **Reuse unchanged.** `collect-coverage` and `collect-variants` are the third and fourth supervisors. The abstraction was already extracted at the second instance; its printed status lines are a documented operator contract. |
+| Supervising a pool of Forge JVM workers | `ForgeWorkerPool`, `build_forge_classpath`, `build_jvm_command`, `kill_process_tree` in `src/price_predictor/infrastructure/forge_jvm.py`; used by `sealed/application/match_outcomes.py` and `draft/application/play_draft_games.py` | **Reuse unchanged.** `collect-coverage` and `collect-altered-cards` are the third and fourth supervisors. The abstraction was already extracted at the second instance; its printed status lines are a documented operator contract. |
 | Saving/loading torch checkpoints with dataclass configs | `save_checkpoint` / `load_checkpoint` in `src/price_predictor/infrastructure/torch_checkpoint.py`; used by `transformer_store`, `scorer_store`, `picker_store`, `draft_agent_store`, and the three draft trainers | **Reuse.** The effects checkpoint adds payload keys (held-out card list, `game_id` set, vocabulary and keyword-definition paths and hashes) but needs no new save/load machinery. |
 | Per-parameter-group gradient clipping | `clip_per_group` in `src/price_predictor/infrastructure/torch_training.py` | **Reuse.** The root spec mandates per-parameter-group max-norm 1.0, which is exactly this helper. |
 | Building a tokenizer vocabulary | `build_vocabulary` in `src/price_predictor/application/build_vocabulary.py`; wrapped by `sealed/application/build_vocab.py`, whose `_truncate_to_target_size:39` does the size cap | **Wrap, mirroring sealed — but promote the truncation first.** `effects build-vocab` is the third caller and needs the same `--target-size` cap. Importing sealed's helper is not open to us: it is private, and FR-002 declares the whole `sealed` import surface as `manabase.compute_basic_lands`. Move `_truncate_to_target_size` into `price_predictor/application/build_vocabulary.py` — which `sealed/application/build_vocab.py:17` already imports from — and have both wrappers call it there. One implementation, no private cross-context access. |
@@ -115,7 +115,7 @@ one implementation; copying it would make the next feature a third instance.
 ### Collection has two supervisors of its own, beside the sealed opt-in
 
 - **Decision**: instrumentation rides `sealed match-outcomes --effect-records`; `collect-coverage` and
-  `collect-variants` are `effects` subcommands that spawn the same instrumented worker.
+  `collect-altered-cards` are `effects` subcommands that spawn the same instrumented worker.
 - **Rationale**: the root spec's split. It keeps the sealed corpus commands unchanged by default while
   giving the effects-only collectors their own supervisors and their own defaults.
 - **Alternatives considered**: a single `effects collect` with a mode flag (rejected — the sealed

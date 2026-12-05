@@ -68,8 +68,8 @@ $vocab    = "$gen3\inputs\$stage0-vocab\vocab.txt"
 $holdout  = "$gen3\inputs\$stage0-holdout-cards\holdout-cards.txt"
 $tokens   = "--vocab-path $vocab --keyword-definitions $kw"
 # The variant tree every variant run extends, and stage 5's rule counts the steered round reads.
-if (-not (Test-Path variable:variantsStart)) { $variantsStart = Run-Start "$gen3\inputs" variant-scripts }
-$variants = "$gen3\inputs\$variantsStart-variant-scripts"
+if (-not (Test-Path variable:variantsStart)) { $variantsStart = Run-Start "$gen3\inputs" altered-card-scripts }
+$variants = "$gen3\inputs\$variantsStart-altered-card-scripts"
 if (-not (Test-Path variable:countsStart)) { $countsStart = Run-Start "$gen3\inputs" rule-counts }
 $counts   = "$gen3\inputs\$countsStart-rule-counts\rule-counts.json"
 
@@ -137,7 +137,7 @@ Set first: `$gen2Variants`, gen-2's variant-script tree (its run directory under
 & $py scripts\rules_catalogue.py validate
 if (-not (Test-Path variable:gen2CountsStart)) { $gen2CountsStart = Run-Start "$gen2\inputs" rule-counts }
 $gen2Counts = "$gen2\inputs\$gen2CountsStart-rule-counts"
-Run-Logged $gen2Counts "$py -u -m effects rule-counts --records-dir $gen2\records --cards-folder $gen2\converted\cardsfolder --cards-folder $gen2\converted\tokenscripts --variant-scripts $gen2Variants --rules-dir rules --workers 10 --output $gen2Counts\rule-counts.json"
+Run-Logged $gen2Counts "$py -u -m effects rule-counts --records-dir $gen2\records --cards-folder $gen2\converted\cardsfolder --cards-folder $gen2\converted\tokenscripts --altered-card-scripts $gen2Variants --rules-dir rules --workers 10 --output $gen2Counts\rule-counts.json"
 Run-Logged (Split-Path $probabilities) "$py -u scripts\rules_catalogue.py directed-rules --counts $gen2Counts\rule-counts.json --cards-folder $gen3\converted\cardsfolder --probabilities-output $probabilities"
 ```
 
@@ -189,9 +189,9 @@ $pilot = "$gen3\scratch\$pilotStart-pilot"
 if (-not (Test-Path variable:pilotChecksStart)) { $pilotChecksStart = Run-Start "$gen3\scratch" pilot-checks }
 $pilotChecks = "$gen3\scratch\$pilotChecksStart-pilot-checks"
 Run-Logged $pilot "$py -u -m sealed match-outcomes --workers 6 --effect-records $pilot --cards-folder $gen3\converted\cardsfolder --outcomes-dir $pilot --count-dropped-events --directed-fork-rules 704.5f --directed-fork-probability 1 $pilotFlags"
-Run-Logged $pilotChecks "$py -u -m effects validate-corpus --effect-records $pilot $cards --variant-scripts $variants"
+Run-Logged $pilotChecks "$py -u -m effects validate-corpus --effect-records $pilot $cards --altered-card-scripts $variants"
 Run-Logged $pilotChecks "$py -u -m effects field-coverage --effect-records $pilot"
-Run-Logged $pilotChecks "$py -u -m effects rule-counts --records-dir $pilot $cards --variant-scripts $variants --rules-dir rules --workers 10 --output $pilotChecks\rule-counts.json"
+Run-Logged $pilotChecks "$py -u -m effects rule-counts --records-dir $pilot $cards --altered-card-scripts $variants --rules-dir rules --workers 10 --output $pilotChecks\rule-counts.json"
 ```
 
 Check: every record carries `generation: 3`; every § 8.13 field is non-constant in `field-coverage`
@@ -238,7 +238,7 @@ $audit = "$gen3\scratch\$auditStart-fork-fidelity"
 if (-not (Test-Path variable:auditChecksStart)) { $auditChecksStart = Run-Start "$gen3\scratch" fork-fidelity-checks }
 $auditChecks = "$gen3\scratch\$auditChecksStart-fork-fidelity-checks"
 Run-Logged $audit "$py -u -m sealed match-outcomes --workers 6 --effect-records $audit --cards-folder $gen3\converted\cardsfolder --outcomes-dir $audit --random-player-share 0.25 --random-player-probability 0.5 --interventions-per-game 4 --probes-per-game 4 --directed-fork-rules $rules --directed-fork-probabilities $probabilities --count-dropped-events"
-Run-Logged $auditChecks "$py -u -m effects validate-corpus --effect-records $audit $cards --variant-scripts $variants"
+Run-Logged $auditChecks "$py -u -m effects validate-corpus --effect-records $audit $cards --altered-card-scripts $variants"
 ```
 
 The collection itself, one run directory per collecting command under `$gen3\records\`. Set
@@ -250,7 +250,7 @@ first:
   `$runFlags = "--workers 6 --count-dropped-events --random-player-share 0.25 --random-player-probability 0.5 --interventions-per-game 4 --probes-per-game 4"`;
 - `$coverageFlags`, the budget flags of `collect-coverage` (`--decks-per-round`,
   `--target-records`, `--no-progress-rounds`), `""` for its defaults;
-- `$variantFlags`, the budget flags of `collect-variants` (`--decks-per-round`,
+- `$variantFlags`, the budget flags of `collect-altered-cards` (`--decks-per-round`,
   `--no-progress-rounds`; it takes no `--target-records`), `""` for its defaults;
 - `$anyTargetCards`, the any-target coverage round's `--wording-cards` file (FR-038): every card
   with an activated `AB$ DealDamage` line targeting `ValidTgts$ Any`, one lower-case name per line.
@@ -286,9 +286,9 @@ Run-Logged $full      "$py -u -m sealed match-outcomes --effect-records $full --
 Run-Logged $depleted  "$py -u -m sealed match-outcomes --effect-records $depleted --cards-folder $gen3\converted\cardsfolder --outcomes-dir $depleted --exclude-cards $holdout --directed-fork-rules $rules --directed-fork-probabilities $probabilities $runFlags"
 Run-Logged $anytarget "$py -u -m effects collect-coverage --effect-records $anytarget $cards --wording-cards $anyTargetCards --exclude-cards $holdout --count-from $depleted $runFlags $coverageFlags"
 Run-Logged $wording   "$py -u -m effects collect-coverage --effect-records $wording $cards --wording-cards rules\coverage-wording-cards.txt --directed-fork-rules $rules --exclude-cards $holdout --count-from $depleted --count-from $anytarget $runFlags $coverageFlags"
-Run-Logged $untarget  "$py -u -m effects collect-variants --round untargeted --effect-records $untarget --forge-cards-path ..\forge\forge-gui\res\cardsfolder --variant-scripts $variants $cards --exclude-cards $holdout $runFlags $variantFlags"
-Run-Logged (Split-Path $counts) "$py -u -m effects rule-counts --records-dir $gen3\records $cards --variant-scripts $variants --rules-dir rules --workers 10 --output $counts"
-Run-Logged $steered   "$py -u -m effects collect-variants --round steered --rule-counts $counts --directed-fork-rules $rules --effect-records $steered --forge-cards-path ..\forge\forge-gui\res\cardsfolder --variant-scripts $variants $cards --exclude-cards $holdout $runFlags $variantFlags"
+Run-Logged $untarget  "$py -u -m effects collect-altered-cards --round untargeted --effect-records $untarget --forge-cards-path ..\forge\forge-gui\res\cardsfolder --altered-card-scripts $variants $cards --exclude-cards $holdout $runFlags $variantFlags"
+Run-Logged (Split-Path $counts) "$py -u -m effects rule-counts --records-dir $gen3\records $cards --altered-card-scripts $variants --rules-dir rules --workers 10 --output $counts"
+Run-Logged $steered   "$py -u -m effects collect-altered-cards --round steered --rule-counts $counts --directed-fork-rules $rules --effect-records $steered --forge-cards-path ..\forge\forge-gui\res\cardsfolder --altered-card-scripts $variants $cards --exclude-cards $holdout $runFlags $variantFlags"
 ```
 
 The `match-outcomes` run without `--exclude-cards` plays full-strength pools and feeds the
@@ -304,7 +304,7 @@ Each collecting command's run directory is its `--effect-records`: the `match-ou
 their failure lines printed as the run goes (after each round on a collector, at each status line
 on `match-outcomes`) and kept in `run.json`. A `collect-coverage` run in a new run
 directory passes each earlier run's directory as `--count-from`, so their coverage counts. An
-interrupted `collect-variants` restarts into the same directory with the same `--seed` and
+interrupted `collect-altered-cards` restarts into the same directory with the same `--seed` and
 `--continues <run id>`, the run id its `run.json` records.
 
 A collector's round end lets every worker finish the game it is playing (at most
@@ -353,7 +353,7 @@ if (-not (Test-Path variable:corpusStart)) { $corpusStart = Run-Start "$gen3\cor
 $corpus = "$gen3\corpus\$corpusStart-curated"
 if (-not (Test-Path variable:freezeStart)) { $freezeStart = Run-Start "$gen3\reports" selection-set }
 $freeze = "$gen3\reports\$freezeStart-selection-set"
-Run-Logged $corpus "$py -u -m effects build-corpus --records-dir $gen3\records --output $corpus $cards --variant-scripts $variants $tokens --workers 10"
+Run-Logged $corpus "$py -u -m effects build-corpus --records-dir $gen3\records --output $corpus $cards --altered-card-scripts $variants $tokens --workers 10"
 Run-Logged $freeze "$py -u scripts\effect_knowledge_probes\run.py --freeze-probe-set --corpus $corpus $cards $tokens --reports-dir $freeze"
 ```
 
@@ -385,7 +385,7 @@ Run-Logged $gen3Trunk "$py -u scripts\measure_trunk_step.py --shard $gen3Shard -
 ```powershell
 if (-not (Test-Path variable:trainStart)) { $trainStart = Run-Start "$models\effect-model" rule-mask-hard }
 $train = "$models\effect-model\$trainStart-rule-mask-hard"
-Run-Logged $train "$py -u -m effects train-effect-model --corpus $corpus $cards --variant-scripts $variants $tokens --reports-dir $freeze --model-output $train --rule-mask hard"
+Run-Logged $train "$py -u -m effects train-effect-model --corpus $corpus $cards --altered-card-scripts $variants $tokens --reports-dir $freeze --model-output $train --rule-mask hard"
 ```
 
 Check: each epoch line prints both strata's four components and the control score; the best epoch
@@ -403,8 +403,8 @@ run, its start date included, so they need no date of their own.
 $ckpt   = "$train\latest.pt"
 $cache  = "$gen3\cache\$(Split-Path -Leaf $train)"
 $report = "$gen3\reports\$(Split-Path -Leaf $train)"
-Run-Logged $cache  "$py -u -m effects encode-abilities --checkpoint $ckpt $cards --variant-scripts $variants $tokens --output-root $cache"
-Run-Logged "$report-evaluation" "$py -u -m effects evaluate-effect-model --checkpoint $ckpt $cards --variant-scripts $variants $tokens --corpus $corpus --abilities-root $cache --winnability-labels $gen3\inputs\winnability-labels.txt --reports-dir $freeze --output $report-evaluation"
+Run-Logged $cache  "$py -u -m effects encode-abilities --checkpoint $ckpt $cards --altered-card-scripts $variants $tokens --output-root $cache"
+Run-Logged "$report-evaluation" "$py -u -m effects evaluate-effect-model --checkpoint $ckpt $cards --altered-card-scripts $variants $tokens --corpus $corpus --abilities-root $cache --winnability-labels $gen3\inputs\winnability-labels.txt --reports-dir $freeze --output $report-evaluation"
 Run-Logged $report "$py -u scripts\effect_knowledge_probes\run.py --checkpoint $ckpt --corpus $corpus $cards $tokens --abilities-root $cache --probe-set-dir $freeze --reports-dir $gen3\reports --output $report"
 ```
 

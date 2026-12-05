@@ -153,18 +153,18 @@ matched real-vs-fork agreement check that would read them is not implemented (FR
 The converted prose line is the script's hand-written description, not the mechanism. The operator
 rebuilds the vocabulary over the sidecars' script lines, switches the encoder's primary surface to the
 script with prose retained as a paired secondary, upgrades keyword definitions from reminder templates
-to the implementations Forge generates, and runs `collect-variants` to collect engine ground truth for
+to the implementations Forge generates, and runs `collect-altered-cards` to collect engine ground truth for
 perturbed scripts — texts that never existed on a real card.
 
 **Why this priority**: The encoding-surface half changes what the model reads rather than what is
 collected, so it depends on no earlier story. It is last because the vocabulary rebuild it forces must
 not disturb the prose vocabulary a prose-surface checkpoint records, which is why the script
-vocabulary gets a path of its own. `collect-variants` is the exception to the independence: it decks
+vocabulary gets a path of its own. `collect-altered-cards` is the exception to the independence: it decks
 and schedules variant cards exactly as the coverage collector does, so it reuses the coverage collector's machinery.
 
 **Independent Test**: Run `build-vocab --surface script`, train with the script vocabulary, and confirm
 a prose-surface checkpoint still loads and encodes against its own recorded vocabulary path.
-Run `collect-variants` and confirm variant records are collected, marked, and excluded from the paired
+Run `collect-altered-cards` and confirm variant records are collected, marked, and excluded from the paired
 loss.
 
 **Acceptance Scenarios**:
@@ -176,9 +176,9 @@ loss.
 3. **Given** a perturbed script, **When** its records are collected, **Then** they carry
    `synthetic = true` and `variant_of`, the variant is never converted to prose, and it contributes no
    paired-encoding loss term.
-4. **Given** a card carrying a held-out text, **When** `collect-variants` runs, **Then** no variant
+4. **Given** a card carrying a held-out text, **When** `collect-altered-cards` runs, **Then** no variant
    is generated from it.
-5. **Given** a completed `collect-variants` run, **When** the sealed corpora are inspected, **Then**
+5. **Given** a completed `collect-altered-cards` run, **When** the sealed corpora are inspected, **Then**
    `match-outcomes.txt` and `cards-played.txt` are unchanged by it.
 6. **Given** a checkpoint trained against the prose vocabulary, **When** any inference command loads it after the
    script vocabulary exists, **Then** it resolves the prose vocabulary the checkpoint recorded and the
@@ -338,7 +338,7 @@ loss.
   own outputs unchanged.
 - **FR-031**: `--effect-records` MUST have no default on `match-outcomes`, where it is the
   instrumentation opt-in, and MUST default to `output/effects/records/` on `collect-coverage` and
-  `collect-variants`, where collection is the whole point of the command.
+  `collect-altered-cards`, where collection is the whole point of the command.
 - **FR-032**: Collection without the engine patch MUST use only the public event bus plus a bracket around stack
   resolution, attributing events to the resolving ability by bracket, and MUST NOT require a patched
   Forge.
@@ -396,7 +396,7 @@ loss.
 - **FR-132a**: `python -m sealed generate-pools --exclude-cards PATH` MUST deplete a generated pools
   file the same way, for the consumers that read one (`build-decks`, `pick-decks`). The two paths
   MUST share one redraw implementation; a second copy is the copy that stops matching.
-- **FR-132b**: `collect-coverage` and `collect-variants` MUST accept `--training-corpus DIR`,
+- **FR-132b**: `collect-coverage` and `collect-altered-cards` MUST accept `--training-corpus DIR`,
   equivalent to `--effect-records DIR` with `--exclude-cards DIR/holdout-cards.txt`. A corpus and the
   list that depleted it belong together, so the command MUST refuse a directory holding no
   `holdout-cards.txt` rather than run undepleted, and MUST refuse the flag alongside either flag it
@@ -404,7 +404,7 @@ loss.
   depleted corpus rather than a tree also holding the full-strength one — counting validation records
   toward coverage makes a card whose only records are held out read as satisfied.
 - **FR-133**: The full-strength run MUST be sized for the card-disjoint stratum alone and is far
-  smaller than the depleted run. `collect-coverage` and `collect-variants` build their own decks
+  smaller than the depleted run. `collect-coverage` and `collect-altered-cards` build their own decks
   rather than opening pools, so each takes the depletion list directly (FR-045, FR-057) and neither
   requires a trained checkpoint to know the holdout.
 - **FR-134**: A checkpoint MUST record the holdout flags it trained under alongside its split, and
@@ -442,11 +442,11 @@ loss.
 
 #### Synthetic script variants
 
-- **FR-053**: `python -m effects collect-variants` MUST perturb one parameter of one script per
+- **FR-053**: `python -m effects collect-altered-cards` MUST perturb one parameter of one script per
   variant, reading source scripts from `--forge-cards-path` (default
   `../forge/forge-gui/res/cardsfolder/`) — a numeric parameter shifted by up to ±3 or doubled, floored at
   zero in either case, or a selector swapped from the checked-in whitelist in
-  `src/effects/domain/script_variants.py`.
+  `src/effects/domain/altered_card_scripts.py`.
 - **FR-054**: Variant cards MUST be decked and scheduled exactly as coverage decks are, over the
   variant set rather than the converted corpus, with the same rounds and `--decks-per-round`.
 - **FR-055**: Perturbed scripts MUST be written to `output/effects/variant-scripts/` and loaded from
@@ -456,7 +456,7 @@ loss.
 - **FR-057**: Variant records MUST carry `synthetic = true` and `variant_of`. No variant MUST be
   generated from a card carrying a held-out text: a perturbation yields a text that is not itself
   held out, so the variant would reach training and teach the held-out card's mechanics under an edit
-  the split cannot detect. Once the variants' sidecars exist, `collect-variants` MUST also delete,
+  the split cannot detect. Once the variants' sidecars exist, `collect-altered-cards` MUST also delete,
   before decking, every variant whose lines print a held-out text — or, under `--holdout-unit
   template`, a held-out template — tested by `HeldOutCards.holds_text` under the holdout
   `build-corpus` chooses (024 FR-041).
@@ -807,13 +807,13 @@ loss.
   not only the trainer's flag table. In particular: `--cards-folder` is repeatable and defaults to
   `output/cardsfolder/` plus `output/tokenscripts/` on `build-vocab`, `collect-coverage`,
   `encode-abilities`, and `evaluate-effect-model`; `--surface` defaults to `prose`;
-  `--probe-keywords` is comma-separated; `--variant-scripts` names the perturbed-script tree; and
+  `--probe-keywords` is comma-separated; `--altered-card-scripts` names the perturbed-script tree; and
   `--records-dir` / `--effect-records` default to `output/effects/records/` everywhere except
   `match-outcomes`.
 - **FR-097**: `--vocab-path` and `--keyword-definitions` MUST default, on every inference command,
   to the paths the loaded checkpoint recorded from its training run, and an explicit value MUST
   override that default while still being hash-checked.
-- **FR-097a**: `evaluate-effect-model --variant-scripts` MUST default to the variant tree the corpus
+- **FR-097a**: `evaluate-effect-model --altered-card-scripts` MUST default to the variant tree the corpus
   manifest records, when the evaluated corpus records one.
 
 #### Embedding cache

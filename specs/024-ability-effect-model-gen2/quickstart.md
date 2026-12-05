@@ -124,7 +124,7 @@ python -m effects collect-coverage --only-cards output/effects/holdout-cards.txt
     --interventions-per-game 4 --probes-per-game 4 \
     --effect-records output/effects/records/held-out-coverage/
 # synthetic variants, one round
-python -m effects collect-variants --effect-records output/effects/records/variants/ \
+python -m effects collect-altered-cards --effect-records output/effects/records/variants/ \
     --exclude-cards output/effects/holdout-cards.txt \
     --corpus-records output/effects/records/depleted/ --decks-per-round 4000
 ```
@@ -140,7 +140,7 @@ python -m effects collect-variants --effect-records output/effects/records/varia
   interventions and 4 probes per game. Full-strength keeps the defaults of 2 and 2.
 - **Flags left at their defaults.** Every record carries snapshot tiers 1–4, and the probes cover all
   eight damage-step keywords, with no flag needed for either. `--legality-rate` stays at 0.
-- **Variant round size.** One `collect-variants` invocation plays one round of `--decks-per-round`
+- **Variant round size.** One `collect-altered-cards` invocation plays one round of `--decks-per-round`
   decks, 23 variant slots each, drawn evenly over about 16,000 variants. At the default of 500 about
   half the variants reach no deck and yield no record; 4000 puts nearly every variant in several decks.
 
@@ -149,12 +149,12 @@ python -m effects collect-variants --effect-records output/effects/records/varia
 ```bash
 python -m effects build-corpus --records-dir output/effects/records/ \
     --output output/effects/corpus-gen2/ \
-    --variant-scripts output/effects/variant-scripts/ \
+    --altered-card-scripts output/effects/variant-scripts/ \
     --vocab-path models/effects/vocab-script.txt \
     --holdout-unit template
 ```
 
-Send the manifest's shortfall list back to `collect-coverage` / `collect-variants`, then rebuild into
+Send the manifest's shortfall list back to `collect-coverage` / `collect-altered-cards`, then rebuild into
 the same `--output`. The rebuild keeps every game-disjoint game the first build placed.
 
 Records collected before the collector's first-strike fix lack the first-strike step's outcomes.
@@ -170,7 +170,7 @@ python -u scripts/repair_first_strike_steps.py --corpus output/effects/corpus-ge
 python -u scripts/effect_sweep_arm.py --run-dir models/effects/runs/2026-10-gen2-<arm>/ \
     --corpus output/effects/corpus-gen2/ --vocab-path models/effects/vocab-script.txt \
     --keyword-definitions output/effects/keyword-definitions.json --winnability-labels <win-rate table> \
-    --variant-scripts output/effects/variant-scripts --probe-set-dir output/effects/reports \
+    --altered-card-scripts output/effects/variant-scripts --probe-set-dir output/effects/reports \
     [--freeze-probe-set] -- \
     --e-dim D --encoder-layers L --encoder-d-model W --e-noise R --withhold-keyword K
 ```
@@ -179,7 +179,7 @@ Every arm keeps the trainer's batch size (32) and steps per epoch (5,000).
 
 `effect_sweep_arm.py` runs, in order: `train-effect-model` with the flags after `--`,
 `encode-abilities`, `evaluate-effect-model`, the eight scripts in `scripts/effect_embedding_probes/`
-(`build_texts` first), and `scripts/effect_knowledge_probes/run.py`. It passes `--variant-scripts`
+(`build_texts` first), and `scripts/effect_knowledge_probes/run.py`. It passes `--altered-card-scripts`
 to training, encoding and evaluation, `--vocab-path` and `--keyword-definitions` to training, and
 `--winnability-labels` to evaluation, none defaulting; the first four are the paths `build-corpus` is given
 in stage 4. The freeze takes `--probe-set-dir` as its `--reports-dir`. Pass `--freeze-probe-set` on

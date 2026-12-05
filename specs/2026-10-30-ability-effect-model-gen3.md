@@ -269,7 +269,7 @@ A rule's records come from three sources, in this order of preference:
 3. puzzle-style starting states, out of scope (§ 2).
 
 Collection aimed at a rule is every directed fork and every record of a
-`collect-coverage` or `collect-variants` run. Its records carry the envelope field
+`collect-coverage` or `collect-altered-cards` run. Its records carry the envelope field
 `aimed_at` (§ 8.1) and are called aimed records. A record without `aimed_at` is natural.
 Aimed records never enter the rule tests, wherever their game is placed (§ 14.4).
 
@@ -357,7 +357,7 @@ from a real game.
   It computes each rule's probability from them at start, and again at every status line with the
   forks its workers report kept added; each worker started after takes those. A rule whose
   registered variants make two sides is refused at start.
-- `collect-variants` recomputes the probabilities before its first round and after each round,
+- `collect-altered-cards` recomputes the probabilities before its first round and after each round,
   from the directed forks (the games holding a record with `directed` set and `aimed_at` naming the rule,
   cut games left out) its own and its continued runs' shards hold, each shard counted once. A rule's
   sides are the polarities of its catalogue variants classified into an operation, a fork's side is
@@ -420,7 +420,7 @@ output heads as the code builds them.
   `generation` is collection metadata and never reaches the model.
 - A gen-3 aimed record (§ 5.3) carries the envelope field `aimed_at`, the list of rule
   ids it was collected for. A directed-fork record lists its rule. A `collect-coverage` or
-  `collect-variants` record lists the rules its run names in `--directed-fork-rules`, and
+  `collect-altered-cards` record lists the rules its run names in `--directed-fork-rules`, and
   is empty where the run names none. A `match-outcomes` record outside a directed fork
   carries no `aimed_at`.
 - A directed-fork record also carries `directed`, `{variant, operation}`: the scenario
@@ -614,7 +614,7 @@ keyed as `attributed_to` spells the segment; `[]` where none resolved.
 
 - A charm mode cast through Flashback is keyed to a sidecar line.
 - An ability a clone gains from the card it copies is keyed to that card's line.
-- A variant record's key names its file under `variant-scripts/`.
+- A variant record's key names its file under `altered-card-scripts/`.
 - The random player does not repeat a free activation whose resolution changes nothing.
 - Under `--count-dropped-events`, the collector counts each event that arrives while no
   record is open, by event type and engine phase.
@@ -687,11 +687,11 @@ its events and payload are what the moment changed. No board after the moment is
 ## 8.15 Variant rounds
 
 This section replaces the base spec's single variant round and its `--variant-volume`.
-`collect-variants --round` runs one of two rounds.
+`collect-altered-cards --round` runs one of two rounds.
 
 | round | variants | `aimed_at` | the round ends when |
 |---|---|---|---|
-| `untargeted` | one of every eligible source script | the run's `--directed-fork-rules`, `[]` when it names none | every variant has `--variant-games` games or has retired |
+| `untargeted` | one of every eligible source script | the run's `--directed-fork-rules`, `[]` when it names none | every variant has `--altered-card-games` games or has retired |
 | `steered` | aimed at the short (rule, polarity) pairs of a `rule-counts` file | the rules of the game's two decks | no short pair is left that has not retired |
 
 Both rounds
@@ -710,7 +710,7 @@ Both rounds
   its sidecar before any deck holds it, and stays there for good, because its records join its
   lines by key and training encodes its text from that file. A variant is deleted only before
   any deck holds it, when it prints a held-out text.
-- A variant is named `<card> Variant <h>`, `h` the first eight hex digits of the SHA-256 of
+- A variant is named `<card> Altered <h>`, `h` the first eight hex digits of the SHA-256 of
   its perturbed script. A variant whose file already exists is the same script and is
   reused, so a repeated or resumed round never rewrites a variant under its name.
 - A numeric perturbation never sets a parameter to 0, because a zero amount can turn a free
@@ -745,13 +745,13 @@ Steered round
     carrier (§ 4.3);
   - a near miss: one numeric shift or selector swap of the base spec's perturbations, on a
     line of the carrier that the rule's tags act through.
-- Each pair gets `--steer-variants` × its shortfall ÷ the summed shortfall variants, at least
+- Each pair gets `--steer-altered-cards` × its shortfall ÷ the summed shortfall variants, at least
   one. A (carrier, edit) pair yields at most one variant.
 - A steered deck holds the variants of one rule. Each record of a steered game carries
   `aimed_at`, the rules of its two decks.
 - The round iterates:
   1. generate the variants of every short pair not retired;
-  2. play them until each has `--variant-games` games or has retired;
+  2. play them until each has `--altered-card-games` games or has retired;
   3. count the pairs again over the corpus and the round's shards;
   4. retire every rule whose short polarity gained fewer than `--steer-min-gain` records in
      this iteration.
@@ -1219,7 +1219,7 @@ get examples from three sources, in amounts per-rule rebalancing sets:
 - Rule-labelled copies: a copy of a real record grants a creature a protection quality and
   relabels the outcomes by rule 702.16: damage prevented, a block or target made illegal,
   an Aura put into the graveyard.
-- Variant scripts: `collect-variants` swaps a protection keyword's quality as a
+- Variant scripts: `collect-altered-cards` swaps a protection keyword's quality as a
   whitelisted selector.
 - Interventional forks: a fork grants protection mid-game and plays the turn on.
 
@@ -1487,7 +1487,7 @@ python -m effects rule-counts
     --records-dir DIR                    records to count; gen-2 or gen-3
     --output PATH                        the counts file, inside an inputs run
     [--cards-folder DIR]                 repeatable; default the gen-3 converted trees; sidecars the detectors read
-    --variant-scripts DIR                the variant sidecars; an empty value reads none
+    --altered-card-scripts DIR                the variant sidecars; an empty value reads none
     [--rules-dir DIR]                    default rules; scenarios and their detectors
     [--workers N]                        default 12, 1 to 12, never the CPU count; parallel shard readers
 
@@ -1527,23 +1527,23 @@ python -m effects train-effect-model
     [--patience N]                       default 5; epochs without a new best control score
 ```
 
-`collect-coverage` and `collect-variants` take `--count-dropped-events`, `--max-records-per-game`,
+`collect-coverage` and `collect-altered-cards` take `--count-dropped-events`, `--max-records-per-game`,
 `--playability-rate`, `--zone-candidate-rate` and `--plain-candidate-rate` as
 `match-outcomes` does, the held-out coverage round included (§ 12.4).
 
 Every command whose workers write effect records (`match-outcomes --effect-records`,
-`collect-coverage`, `collect-variants`, which take the two stop flags too) stops its workers at
+`collect-coverage`, `collect-altered-cards`, which take the two stop flags too) stops its workers at
 a game end and kills its longest-running worker at every status line, as the 025 contract
 specifies ([cli.md](025-ability-effect-model-gen3/contracts/cli.md) § Match worker stop
 protocol).
 
 ```
-python -m effects collect-variants
+python -m effects collect-altered-cards
     [--round untargeted|steered]         default untargeted (§ 8.15)
-    [--variant-games N]                  default 2; games each variant is played to
+    [--altered-card-games N]                  default 2; games each variant is played to
     [--rule-counts PATH]                 steered only, required there; the corpus's own counts
     [--steer-floor N]                    default 100; records below which a (rule, polarity) is short
-    [--steer-variants N]                 default 2000; variants per iteration, split by shortfall
+    [--steer-altered-cards N]                 default 2000; variants per iteration, split by shortfall
     [--steer-min-gain N]                 default 1; records an iteration must add to keep a rule
     [--steer-iterations N]               default 5
     [--no-progress-rounds N]             default 3; rounds without a new game before a variant retires
@@ -1557,7 +1557,7 @@ with its record count. On a `playability` record the carrier is the candidate's 
 with the candidate's line, and a judged card is a carrier only through the keyword line the
 rule's detector names.
 
-`collect-variants` takes `--directed-fork-rules`, `--directed-forks-per-game` and
+`collect-altered-cards` takes `--directed-fork-rules`, `--directed-forks-per-game` and
 `--directed-fork-probability` as `match-outcomes` does.
 
 `collect-coverage` takes `--directed-fork-rules` as a label only: it runs no directed fork,
@@ -1580,12 +1580,12 @@ Startup validation
 - Every collecting command checks that `--playability-rate`, `--zone-candidate-rate` and
   `--plain-candidate-rate` lie in [0, 1], and that neither candidate rate exceeds
   `--playability-rate`.
-- `match-outcomes` and `collect-variants` check that every rule in
+- `match-outcomes` and `collect-altered-cards` check that every rule in
   `--directed-fork-rules` has a detector, a board precondition (§ 6) and at least one
   contrasting variant classified into a fork operation.
-- `collect-coverage` and `collect-variants` refuse to start without a holdout source
+- `collect-coverage` and `collect-altered-cards` refuse to start without a holdout source
   (`--exclude-cards`, `--split-from` or `--training-corpus`).
-- `collect-variants --round steered` refuses to start without `--rule-counts`, or with a
+- `collect-altered-cards --round steered` refuses to start without `--rule-counts`, or with a
   counts file holding gen-2 records.
 - `train-effect-model` refuses a corpus whose manifest `subtypes` or `keywords` hold a name
   the head's closed output lists lack (a name Forge does not know), naming the missing names and the script that
@@ -1639,7 +1639,7 @@ Printed output
 | curated shards | by `build-corpus` | every record carries `curation` (natural share, copies, drawn rule, drawn rules, condition and outcome entities, class weight); a protection copy is the synthetic record `<record_id>~pc<i>` (§ 12.1, § 12.3) |
 | `manifest.json` | by `build-corpus` | adds per-rule counts by source (§ 5.2), the map snapshot: each tagged rule's verdict and outputs, with the map's content hash, and each rule's effective outputs (§ 12.1), per-rule budgets per polarity, one-sided rules and unbudgeted rules (§ 12.1), one-sided conditions (§ 12.2), rules left out of a validation half and `turn_action` records left out by subkind (§ 12.4), the closed subtype and keyword lists (§ 11.2, § 11.3), and each validation stratum's selection and reporting halves (§ 14.2) |
 | the `rule-counts` file (`--output`) | by `rule-counts` | per-rule counts by source over a records set (§ 5.2), and per rule its carriers with the lines its tags act through (§ 8.15) |
-| the variant tree (`--variant-scripts`) | by `collect-variants` | variant scripts of both rounds, named by their script's hash, with their sidecars (§ 8.15) |
+| the variant tree (`--altered-card-scripts`) | by `collect-altered-cards` | variant scripts of both rounds, named by their script's hash, with their sidecars (§ 8.15) |
 | `selection-set-<corpus digest>.json` in `--probe-set-dir` | by the freeze | per validation stratum and half: the probe items, the grid records, the rule tests and the deviance sample; the balance ratio r, each item's standard error, the items left out by the precision target and the thresholds; a content digest (§ 14.2) |
 | checkpoints | by `train-effect-model` | add the relation tables, the averaged weights, the best control score, the loss denominators, the run's settings as one dict that `resume.pt` holds too (every flag that shapes a step, `--rule-mask`, `--deviance-floor`, `--ema-epochs`, `--stratum-weight` and `--relation-values` included, and the variant-script tree the run read), the manifest's map content hash and the selection set's digest; record the input layout `gen-3` and a sha256 digest of every ordered name list that fixes a row or column of the model's tables (the relation types in table order (§ 10.3), every input vocabulary, each output head's fields and classes), and every loader refuses a checkpoint of any other layout, gen-1 and gen-2 included, with a different digest, recording no digest of a list, or recording its settings in another shape |
 | `resume.pt` | every epoch | adds the averaged weights, the loss denominators and the best control score |
