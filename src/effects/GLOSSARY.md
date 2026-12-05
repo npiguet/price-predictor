@@ -14,6 +14,19 @@ _Avoid_: variant, card variant, variant card, perturbed card
 A card kept out of every training game so the effect model can be scored on ability texts it has not seen.
 _Avoid_: holdout card, test card, excluded card (that is the sealed term for any card no booster may contain)
 
+### Model
+
+**Effect model**:
+The model this package trains: the ability encoder, which turns each ability line into an ability embedding, and the effect predictor, which reads it.
+
+**Ability embedding**:
+The fixed-width vector the ability encoder makes of one ability line: all the effect predictor knows of that ability's text.
+_Avoid_: e (in prose), card embedding (that is a whole card's)
+
+**Effect predictor**:
+The part of the effect model that predicts, from a game state and one ability's ability embedding, what that ability does in that state: a trunk with a head for each kind of effect.
+_Avoid_: effect head
+
 ### Collection
 
 **Random player**:
