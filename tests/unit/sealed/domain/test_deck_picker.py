@@ -101,6 +101,6 @@ class TestDeterministicWalk:
         lands = [c for c in chosen if c in {"card0", "card1", "card27"}]
         assert len(nonlands) == 23
         assert set(lands) == {"card0", "card1"}  # the bottom land never reached
-        # Spells precede lands in the returned list (FR-006 ordering).
+        # Nonland cards precede lands in the returned list (FR-006 ordering).
         assert chosen[:23] == nonlands
         assert chosen[23:] == lands

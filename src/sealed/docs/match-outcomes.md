@@ -10,12 +10,12 @@ Rules to respect when running or changing `match-outcomes`, its supervisor or it
 - Mirror matches are excluded by equality of the card-name multiset. If no non-mirror file deck exists for deck A's set, the file roll falls back to the Forge build methods.
 - With both flags absent the command must reproduce the original behaviour: four Forge build methods on both sides, random sealed-legal set.
 - `--best-of` must be a positive odd integer.
-- With `--exclude-cards`, no collected game holds a held-out card. Without it, the same command collects the full-strength games that become the effect model's card-disjoint validation stratum.
+- With `--exclude-cards`, no collected game holds an excluded card. Without it, the same command collects the full-strength games that become the effect model's card-disjoint validation stratum.
 
 ## Workers
 
 - A game whose played-card collector could not credit a card to a side (a lobby name other than `p1`/`p2`) writes no rows: `PlayedCardCollector.requireComplete` throws and the worker reports an `Error generating match` line.
-- `PoolGenerator.generate` prints to stderr how many pools are short of cards when held-out cards exhaust the replacement boosters.
+- `PoolGenerator.generate` prints to stderr how many pools are short of cards when excluded cards exhaust the replacement boosters.
 - The supervisor restarts crashed workers. Long Forge AI games can crash the JVM and that is expected. Why the workers are short-lived by design: `src/effects/docs/collection-runs.md` § Short-lived workers.
 - `--workers` is 1 to 12.
 - Every status interval the worker pool kills the longest-running worker and starts a fresh one; with `--effect-records` it passes over a worker still starting Forge, one asked to stop and one already killed.

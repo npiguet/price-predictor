@@ -153,8 +153,8 @@ class TestLosses:
         )
         assert not losses.advantage.requires_grad
 
-    def test_zero_advantage_zero_policy_gradient(self):
-        # All sampled decks score equally -> advantage all zero -> no policy grad.
+    def test_zero_advantage_zero_picker_loss_gradient(self):
+        # All sampled decks score equally -> advantage all zero -> no picker-loss gradient.
         picker_rewards = torch.full((1, 4), 5.0)
         log_prob = torch.randn(1, 4, requires_grad=True)
         entropy = torch.ones(1)
@@ -220,7 +220,7 @@ class TestLosses:
 
     def test_topk_objective_ignores_advantage_magnitude(self):
         # Scale-invariance: scaling the picker_rewards (without changing their order)
-        # leaves the topk policy loss unchanged (only the ranking matters).
+        # leaves the topk picker loss unchanged (only the ranking matters).
         log_prob = torch.tensor([[-5.0, -1.0, -4.0, -2.0]])
         base = torch.tensor([[1.0, 9.0, 2.0, 8.0]])
         a = _compute_losses(
@@ -245,7 +245,7 @@ class TestLosses:
         assert losses.picker_loss.item() == pytest.approx(2.0)
 
     def test_topk_entropy_and_aux_match_reinforce(self):
-        # Only the policy term differs between objectives; entropy and aux are
+        # Only the picker loss differs between objectives; entropy and aux are
         # computed identically.
         picker_rewards = torch.tensor([[1.0, 9.0, 2.0, 8.0]])
         log_prob = torch.randn(1, 4)

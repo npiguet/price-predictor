@@ -93,7 +93,7 @@ class _PickRun:
 
 
 class _PickProgress:
-    """The decks written so far, whether the cache width was checked, the log."""
+    """The decks written so far, whether the card embeddings' width was checked, the log."""
 
     def __init__(self) -> None:
         self.written = 0

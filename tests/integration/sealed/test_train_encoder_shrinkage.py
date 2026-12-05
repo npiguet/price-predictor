@@ -1,5 +1,5 @@
 """SC-005 verification: ``--shrinkage-k`` shifts low-observation cards'
-labels visibly across all 9 head columns while leaving high-observation
+labels visibly across all 9 label columns while leaving high-observation
 cards' shrunk values within a few thousandths of their raw counterparts.
 
 The fixture sealed corpus is too small for the high-observation half of
@@ -76,7 +76,7 @@ def _parse_winnability_labels(path: Path) -> dict[str, list[str]]:
     return out
 
 
-_SHRUNK_HEAD_INDICES = (
+_SHRUNK_LABEL_INDICES = (
     6,   # shrunk_play_score
     8,   # shrunk_draw_score
     10,  # shrunk_played_rate
@@ -87,19 +87,19 @@ _SHRUNK_HEAD_INDICES = (
     20,  # shrunk_color_lift_R
     22,  # shrunk_color_lift_G
 )
-# Per-color heads' shrinkage depends on per-color observation counts,
+# The color lifts' shrinkage depends on per-color observation counts,
 # which can be small even when a card has many overall observations
 # (e.g. a card that only appears in mono-U decks has 0 R observations
 # regardless of total N). The high-N stability assertion (b) of SC-005
-# applies to heads whose denominator is total in-deck N — i.e. the
-# four non-color heads. The low-N shift assertion (a) covers all
-# populated heads.
-_NONCOLOR_SHRUNK_HEAD_INDICES = _SHRUNK_HEAD_INDICES[:4]
+# applies to the labels whose denominator is total in-deck N — i.e. the
+# four scalar labels. The low-N shift assertion (a) covers all
+# populated labels.
+_NONCOLOR_SHRUNK_LABEL_INDICES = _SHRUNK_LABEL_INDICES[:4]
 
 
-def _any_populated_head_shifted(row_k0: list[str], row_k20: list[str]) -> bool:
-    """Whether a shrunk head populated in both rows moved by more than 0.05."""
-    for idx in _SHRUNK_HEAD_INDICES:
+def _any_populated_label_shifted(row_k0: list[str], row_k20: list[str]) -> bool:
+    """Whether a shrunk label populated in both rows moved by more than 0.05."""
+    for idx in _SHRUNK_LABEL_INDICES:
         v_k0 = row_k0[idx]
         v_k20 = row_k20[idx]
         if v_k0 == "" or v_k20 == "":
@@ -110,7 +110,7 @@ def _any_populated_head_shifted(row_k0: list[str], row_k20: list[str]) -> bool:
 
 
 @pytest.mark.integration
-def test_shrinkage_diff_across_heads(tmp_path: Path):
+def test_shrinkage_diff_across_labels(tmp_path: Path):
     cards_folder = tmp_path / "cardsfolder"
     cards_folder.mkdir(parents=True, exist_ok=True)
     low = "Solo Card"
@@ -162,19 +162,19 @@ def test_shrinkage_diff_across_heads(tmp_path: Path):
         rows_k20 = _parse_winnability_labels(snapshot_k20_path)
 
         # (a) The low-observation card's shrunk values across the
-        # populated head columns shift measurably between the two runs.
-        any_shifted = _any_populated_head_shifted(rows_k0[low], rows_k20[low])
+        # populated label columns shift measurably between the two runs.
+        any_shifted = _any_populated_label_shifted(rows_k0[low], rows_k20[low])
         assert any_shifted, (
             "SC-005: low-observation card's shrunk values must shift "
             "measurably between k=0 and k=20"
         )
 
         # (b) The high-observation card's shrunk values barely move on
-        # the four non-color heads (whose denominator is the card's
+        # the four scalar labels (whose denominator is the card's
         # total in-deck N — high here): within 0.005 of raw on the
         # k=20 run.
         high_k20 = rows_k20[high]
-        for shrunk_idx in _NONCOLOR_SHRUNK_HEAD_INDICES:
+        for shrunk_idx in _NONCOLOR_SHRUNK_LABEL_INDICES:
             raw_idx = shrunk_idx - 1
             raw = high_k20[raw_idx]
             shrunk = high_k20[shrunk_idx]

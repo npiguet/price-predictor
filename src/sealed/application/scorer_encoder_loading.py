@@ -24,9 +24,9 @@ def _check_encoder_width(
     encoder: torch.nn.Module, embedding_dim: int, config: TrainScorerConfig,
 ) -> None:
     """Phase B: raise if the encoder's pooled card vector width doesn't match the
-    pooled-vector slice of the cached ``.npz`` embeddings the scorer was tuned on —
+    pooled-vector slice of the stored ``.npz`` card embeddings the scorer was tuned on —
     typically because ``--encoder-checkpoint`` points at a different encoder
-    than the one that produced the cache. Both encoder configs expose
+    than the one that produced them. Both encoder configs expose
     ``pooled_dim`` (``d_model`` for ``--pool-mode attn``, else ``2 * d_model``)."""
     enc_width = encoder.config.pooled_dim  # type: ignore[attr-defined]
     pooled_width = embedding_dim - FEATURE_COUNT
@@ -37,7 +37,7 @@ def _check_encoder_width(
             f"{config.card_embeddings_path or config.cards_path} have a "
             f"{pooled_width}-wide pooled card vector "
             f"slice ({embedding_dim}-wide total). Pass --encoder-checkpoint for "
-            "the encoder that produced the cache, or re-run `sealed encode-cards` "
+            "the encoder that produced them, or re-run `sealed encode-cards` "
             "with this encoder."
         )
 

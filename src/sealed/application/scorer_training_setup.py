@@ -70,8 +70,8 @@ def _load_phase_b_encoder(
     embedding_table: EmbeddingTable,
     device: torch.device,
 ) -> PhaseBEncoder:
-    """The run's Phase B encoder, checked against the cache's text width and
-    moved to ``device``; an empty one on a Phase A run."""
+    """The run's Phase B encoder, checked against the stored card embeddings'
+    pooled-vector width and moved to ``device``; an empty one on a Phase A run."""
     if config.phase != "B":
         return PhaseBEncoder()
     encoder, tokenizer, max_seq_len = _build_phase_b_encoder(config, resume)

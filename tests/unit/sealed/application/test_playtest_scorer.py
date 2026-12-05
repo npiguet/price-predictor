@@ -70,7 +70,7 @@ class TestDeckSearch:
         assert len(deck) == 23
 
     def test_pool_with_lands_can_yield_more_than_23_picks(self):
-        """When the pool has lands, the greedy may pick some of them in
+        """When the pool has lands, deck search may pick some of them in
         addition to 23 nonlands — total picks then exceed 23 by however many
         lands the scorer included."""
         model = _make_model()
@@ -192,7 +192,7 @@ class _EmbeddedCardsLocator:
 
 
 class _PoolEchoConnector:
-    """A Forge deck builder whose deck for a pool is that pool's first card."""
+    """A forge-best builder whose deck for a pool is that pool's first card."""
 
     def __init__(self):
         self.pools_sent: list[list[str]] = []

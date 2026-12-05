@@ -48,10 +48,10 @@ def _resume_or_build_model(
     config: TrainScorerConfig, store: ScorerStore, embedding_dim: int,
 ) -> ResumeState:
     """Build the scorer model and decide what to seed it (and the encoder)
-    from. ``embedding_dim`` is the width of the cached card embeddings (read
-    off the stored card embeddings); a fresh scorer is sized to it, and a loaded
-    scorer is validated against it. Cross-phase resume MUST raise per FR-004
-    (the CLI catches that earlier; this is the second layer of defense)."""
+    from. ``embedding_dim`` is the width of the stored card embeddings; a
+    fresh scorer is sized to it, and a loaded scorer is validated against it.
+    Cross-phase resume MUST raise per FR-004 (the CLI catches that earlier;
+    this is the second layer of defense)."""
     requested_phase = config.phase
 
     if config.resume is not None:

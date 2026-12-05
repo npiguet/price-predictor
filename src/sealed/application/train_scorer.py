@@ -90,9 +90,9 @@ class TrainScorerConfig:
     def scorer_config(self, d_model: int) -> ScorerConfig:
         """Build the architecture config for a fresh scorer.
 
-        ``d_model`` is the width of the cached card embeddings (encoder
+        ``d_model`` is the width of the stored card embeddings (encoder
         pooled card vector width + ``FEATURE_COUNT``), read off the loaded ``.npz``
-        cache by the caller — it is not a user-chosen knob.
+        files by the caller — it is not a user-chosen knob.
         """
         return ScorerConfig(
             d_model=d_model,

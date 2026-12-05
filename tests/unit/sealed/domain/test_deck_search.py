@@ -129,13 +129,13 @@ class TestColorPairStates:
             for idx in state.deck_nonlands:
                 colors = card_colors(embs[names[idx]])
                 assert colors.issubset(pair), (
-                    f"deck spell {names[idx]} with colors {colors} "
+                    f"deck nonland card {names[idx]} with colors {colors} "
                     f"not subset of pair {pair}"
                 )
 
     def test_nonlands_remaining_includes_off_color(self):
-        """The color filter applies only to the initial 23 — every other spell
-        in the pool is in nonlands_remaining, even off-color cards."""
+        """The color filter applies only to the initial 23 — every other nonland
+        card in the pool is in nonlands_remaining, even off-color cards."""
         embs, names, nonlands, lands = self._build_pool(per_pair_count=25)
         builder = _make_builder(embs, restarts=COLOR_PAIRS_STRATEGY)
         random.seed(0)

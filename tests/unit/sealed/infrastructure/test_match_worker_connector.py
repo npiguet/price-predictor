@@ -181,9 +181,8 @@ class TestMatchWorkerConnectorProgressFile:
     """``progress_file`` reaches the worker as ``-Dsealed.progress.file``,
     independent of ``output_file``.
 
-    Round-1 review, CRITICAL finding: a records-only round's progress file
-    never grew because nothing appended to it. The fix is this parameter --
-    a channel of its own, so a caller can request a progress tally without
+    A records-only round appends to no sealed corpus, so its progress tally
+    needs a channel of its own: a caller can request a progress tally without
     also passing a real ``output_file`` (which would flip records-only mode
     off and construct a real sealed corpus (``SealedCorpus``), see
     ``MatchWorkerMain.java``'s ``recordsOnly()``)."""

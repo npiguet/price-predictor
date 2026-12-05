@@ -100,7 +100,7 @@ class TestDepletedPools:
     """`--exclude-cards` reaches the JVM, and stays absent without it.
 
     A depleted pool is how the effect model's training corpus avoids holding
-    held-out cards. The flag going missing is silent from this side: pools
+    excluded cards. The flag going missing is silent from this side: pools
     generate fine, and the cost only shows up hours later as a training corpus
     whose games are nearly all tainted.
     """
@@ -135,7 +135,7 @@ class TestDepletedCollection:
     `generate-pools --exclude-cards` does not cover the collection path:
     `MatchGenerator` opens its own pool per match rather than reading a pools
     file, so without this flag a "depleted" collection run quietly plays
-    full-strength pools and every game it writes holds held-out cards.
+    full-strength pools and every game it writes holds excluded cards.
     """
 
     def test_the_exclusion_reaches_the_match_worker(self, tmp_path):

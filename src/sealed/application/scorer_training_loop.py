@@ -53,7 +53,7 @@ def _train_one_epoch(ctx: _TrainingContext) -> EpochStats:
     ctx.model.train()
     if ctx.encoder is not None:
         # Phase B runs the encoder in eval mode so dropout doesn't add
-        # stochasticity. The cached `.npz` files the Phase A scorer was tuned
+        # stochasticity. The stored `.npz` card embeddings the Phase A scorer was tuned
         # against were produced under `encoder.eval()`; turning dropout on
         # here would feed the scorer noisier vectors than it learned to
         # score against, dragging early Phase B scorer accuracy down independently

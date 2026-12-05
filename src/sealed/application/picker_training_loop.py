@@ -68,8 +68,8 @@ class _EpochStats:
     kl: float = 0.0
     n: int = 0
 
-    def add(self, policy: float, entropy: float, aux: float, kl: float) -> None:
-        self.picker_loss += policy
+    def add(self, picker_loss: float, entropy: float, aux: float, kl: float) -> None:
+        self.picker_loss += picker_loss
         self.entropy_loss += entropy
         self.aux_loss += aux
         self.kl += kl
@@ -84,11 +84,11 @@ class _EpochStats:
 
 
 def _log_epoch(at: EvalPoint, stats: _EpochStats, report: ValidationReport) -> None:
-    policy, entropy, aux, kl = stats.mean()
+    picker_loss, entropy, aux, kl = stats.mean()
     parts = [
         f"epoch={at.epoch}",
         f"step={at.step}/{at.n_steps}",
-        f"picker_loss={policy:.4f}",
+        f"picker_loss={picker_loss:.4f}",
         f"entropy_loss={entropy:.4f}",
         f"aux_loss={aux:.4f}",
         f"validation_reward={report.mean_reward:.4f}",
@@ -152,8 +152,8 @@ class PickerTrainingLoop:
         self.stats = _EpochStats()
         for step, start in enumerate(range(0, len(shuffled), batch_size), start=1):
             group = shuffled[start:start + batch_size]
-            policy, entropy, aux, kl = _train_one_step(run, group, self.schedule.coef)
-            self.stats.add(policy, entropy, aux, kl)
+            picker_loss, entropy, aux, kl = _train_one_step(run, group, self.schedule.coef)
+            self.stats.add(picker_loss, entropy, aux, kl)
 
             if step % self.eval_interval != 0 and step != self.n_steps:
                 continue

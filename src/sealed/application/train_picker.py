@@ -93,7 +93,7 @@ class TrainPickerConfig:
     kl_coef: float = 0.0
 
     def picker_config(self, embedding_dim: int) -> DeckPickerConfig:
-        """Build the architecture config for a fresh picker sized to the cache."""
+        """Build the architecture config for a fresh picker sized to the stored card embeddings."""
         return DeckPickerConfig(
             embedding_dim=embedding_dim,
             d_model=self.d_model,
@@ -122,7 +122,7 @@ def _prepare_training_pools(
     config: TrainPickerConfig, scorer: DeckScorer,
 ) -> tuple[list[PreparedPool], Path]:
     """Every usable pool, and the embeddings root they were read from; refuse
-    a pools file with none, or a cache the scorer's width does not match."""
+    a pools file with none, or card embeddings the scorer's width does not match."""
     locator = ConvertedCardLocator(
         config.cards_path, card_embeddings_path=config.card_embeddings_path,
     )
@@ -146,7 +146,7 @@ def _load_auditor(
     card_embeddings_dir: Path,
 ) -> DeckScorer | None:
     """The auditor scorer when one is configured, checked against the
-    cache's width; else None."""
+    card embeddings' width; else None."""
     if config.auditor_scorer_checkpoint is None:
         return None
     auditor = ScorerStore().load_model(config.auditor_scorer_checkpoint, device)

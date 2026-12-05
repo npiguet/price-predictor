@@ -370,7 +370,7 @@ class TestTrainScorerCliRejections:
         assert "--n-layers conflicts with --resume" in err
         assert "--scorer-checkpoint" not in err
 
-    def test_bare_phase_b_lr_without_bootstrap_rejected(self, capsys):
+    def test_bare_phase_b_lr_without_scorer_checkpoint_or_resume_rejected(self, capsys):
         rc = run_train_scorer(_train_args(card_encoder_lr=1e-7))
         assert rc == 2
         err = capsys.readouterr().err
@@ -379,7 +379,7 @@ class TestTrainScorerCliRejections:
 
     def test_scorer_checkpoint_without_card_encoder_lr_rejected(self, tmp_path, capsys):
         """`--scorer-checkpoint` is Phase B-only; without `--card-encoder-lr` the
-        run would silently bootstrap and continue as Phase A, which is never
+        run would silently start from that checkpoint and train as Phase A, which is never
         what the user wants (`--resume` is the Phase A continuation path)."""
         ckpt = tmp_path / "phase_a.pt"
         _write_phase_a_checkpoint(ckpt)
