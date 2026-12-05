@@ -173,7 +173,7 @@ tests/unit/sealed/
 │   │                                #     then decays only on plateaus
 │   │                                #   - KL coef enforcement: kl_coef != 0 requires
 │   │                                #     --picker-checkpoint (FR-025)
-│   │                                #   - resume precedence: CLI > train_config > default
+│   │                                #   - resume precedence: CLI > training_config > default
 │   │                                #   - architecture-flag rejection on --resume /
 │   │                                #     --picker-checkpoint
 │   │                                #   - width-mismatch error at startup (cache vs.
@@ -200,7 +200,7 @@ tests/unit/sealed/
 └── infrastructure/
     └── test_picker_store.py         # NEW:
                                      #   - round-trip save/load preserves weights, config,
-                                     #     optimizer state, epoch, best_validation_reward, train_config
+                                     #     optimizer state, epoch, best_validation_reward, training_config
                                      #   - load_checkpoint reconstructs DeckPickerConfig from
                                      #     stored dict (not dataclass instance)
                                      #   - best_{timestamp}.pt and latest.pt both use

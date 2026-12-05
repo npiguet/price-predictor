@@ -398,9 +398,9 @@ cadence; "no guard" now means specifically *no held-out-loss guard*.
 **Decision**: `DraftAgentStore.save_checkpoint` to `models/draft/agent/latest.pt`
 every round and to `models/draft/agent/{timestamp}.pt` every `--snapshot-every`
 rounds (and once at run end/interrupt). `epoch` carries the round index;
-`best_val_loss` is written as `inf` (no held-out metric exists — FR-026);
+`best_validation_loss` is written as `inf` (no held-out metric exists — FR-026);
 `critic_mean`/`critic_std` are carried through from the base checkpoint
-unchanged; `train_config` is the resolved run config; `rl_metadata` is
+unchanged; `training_config` is the resolved run config; `rl_metadata` is
 
 ```python
 {"generation": base_generation + 1, "base_checkpoint": str(learner_path),

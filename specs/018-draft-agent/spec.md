@@ -356,7 +356,7 @@ distribution of their score gap, and the SA-vs-SA reference correlation.
   critic head + recency and context embedding tables; type is a one-hot, not a learned
   table), `config` (architecture: `d_model`, `n_layers`, `n_heads`, `ff_dim`,
   `dropout`, derived `embedding_dim`, and booster size `P`), and `epoch`,
-  `best_val_loss`, plus training metadata including the critic-target standardization
+  `best_validation_loss`, plus training metadata including the critic-target standardization
   mean/std (FR-032). No encoder weights are embedded.
 - **FR-041**: Checkpoints MUST be written as `{timestamp}.pt` and `latest.pt` under
   `models/draft/agent/`.

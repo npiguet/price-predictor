@@ -25,7 +25,7 @@ max-norm 1.0 gradient clipping.
 
 **Language/Version**: Python 3.14+ (`sealed` and `price_predictor` packages); Java 17+ for the unrelated `forge-connector` module — not touched by this feature.
 **Primary Dependencies**: `torch` (PyTorch with CUDA 12.6 wheels), `numpy`, `scikit-learn` (for `train_test_split` only). No new dependencies.
-**Storage**: PyTorch `.pt` checkpoints under `models/sealed/scorer/` and `models/price-predictor/transformer/`; `.npz` card embeddings under `output/cardsfolder/`; flat-text `match-outcomes.txt`. All file formats either unchanged (price encoder, `.npz`, match-outcomes) or extended additively (sealed scorer checkpoint gains an `encoder_state_dict` key + a richer `train_config` dict — no existing key removed or repurposed).
+**Storage**: PyTorch `.pt` checkpoints under `models/sealed/scorer/` and `models/price-predictor/transformer/`; `.npz` card embeddings under `output/cardsfolder/`; flat-text `match-outcomes.txt`. All file formats either unchanged (price encoder, `.npz`, match-outcomes) or extended additively (sealed scorer checkpoint gains an `encoder_state_dict` key + a richer `training_config` dict — no existing key removed or repurposed).
 **Testing**: `pytest` for Python (unit tests under `tests/unit/sealed/`, slower integration tests under `tests/integration/`). Java tests are unaffected (no Java code changed).
 **Target Platform**: Local development (Windows 11) and any OS with Python 3.14 + an optional CUDA-capable GPU. Phase B training is CPU-feasible but ~10× faster on GPU.
 **Project Type**: CLI tool — two new flag groups added to existing `python -m sealed train-scorer` and `python -m sealed encode-cards` subcommands.
@@ -41,7 +41,7 @@ max-norm 1.0 gradient clipping.
 |---|---|---|
 | I. Fast Automated Tests | **PASS** | New unit tests cover phase-detection and CLI rejection paths in `_resume_or_build_model`/`run_train_scorer`/`run_encode_cards`, the AdamW two-group optimizer assembly, the within-batch encoder cache (with mock encoder asserting one call per unique card), and the reference-batch drift metric. Existing fast tests in `tests/unit/sealed/` continue to pass with the `--unfreeze-embeddings` path removed. End-to-end Phase B is a slow integration test marked `@pytest.mark.integration`. |
 | II. Simplicity First | **PASS** | No new packages or modules. Every new domain concept either extends an existing dataclass (`TrainScorerConfig`, `LoadedScorerCheckpoint`, `_TrainingContext`, `ResumeState`) or adds a sibling method to an existing module (`CardEncoder.encode_batch_pooled`, `EmbeddingTable.set_pooled_vectors`). The `--unfreeze-embeddings` flag, the `EmbeddingTable.unfreeze()` API, and the `--val-interval` flag are removed (FR-002 + Decision §6). |
-| III. Data Integrity | **PASS** | Train/val split is deterministic (FR-011a, already enforced by `random_seed=42`). Phase A and Phase B checkpoints carry distinct keysets (`encoder_state_dict` present iff Phase B), giving an authoritative phase indicator. `train_config` makes every checkpoint self-describing for reproducibility (FR-009). The CLI rejects every cross-phase / mutually-exclusive combination with a clear error rather than silently doing the wrong thing. |
+| III. Data Integrity | **PASS** | Train/val split is deterministic (FR-011a, already enforced by `random_seed=42`). Phase A and Phase B checkpoints carry distinct keysets (`encoder_state_dict` present iff Phase B), giving an authoritative phase indicator. `training_config` makes every checkpoint self-describing for reproducibility (FR-009). The CLI rejects every cross-phase / mutually-exclusive combination with a clear error rather than silently doing the wrong thing. |
 | IV. Domain-Driven Design | **PASS** | Layering preserved: `domain` (extended `CardEncoder`), `application` (extended `train_scorer.py`, `encode_cards.py` use cases), `infrastructure` (extended `scorer_store.py`, `cli.py`). The `EmbeddingTable` keeps its existing role (per-batch index → vector lookup); only its update mechanism changes (encoder writes fill rows in Phase B). No infrastructure leaks into the domain layer. |
 | V. MTG Forge Interoperability | **PASS** | No Forge-facing or remote-API changes. The Java stub library (`forge-connector`) is untouched — Phase B affects only Python training and `.npz` artifacts, both of which downstream Forge consumers see only through the existing `.npz` contract. |
 | VI. Documentation | **PASS** | The two CLI contracts (`contracts/train-scorer-cli.md`, `contracts/encode-cards-cli.md`) and the checkpoint format contract (`contracts/checkpoint-format.md`) are part of this plan. Quickstart in `quickstart.md` walks the full Phase A → Phase B → re-cache → evaluate workflow. CLAUDE.md describes both subcommands; entries will be updated alongside implementation. |
@@ -113,8 +113,8 @@ src/sealed/
     │                            #   - run_encode_cards: load encoder weights from scorer checkpoint when
     │                            #     --scorer-checkpoint set; reject Phase A scorer source per FR-014
     ├── scorer_store.py          # MODIFIED:
-    │                            #   - LoadedScorerCheckpoint: + encoder_state_dict, train_config (both Optional)
-    │                            #   - save_checkpoint: persist encoder_state_dict (when supplied) and train_config
+    │                            #   - LoadedScorerCheckpoint: + encoder_state_dict, training_config (both Optional)
+    │                            #   - save_checkpoint: persist encoder_state_dict (when supplied) and training_config
     └── match_outcomes_loader.py     # MODIFIED: remove EmbeddingTable.freeze/unfreeze/is_frozen;
                                  #   add EmbeddingTable.set_pooled_vectors(indices, pooled_vectors)
 
@@ -130,10 +130,10 @@ tests/unit/sealed/
 │   │                            #   - new: within-batch cache deduplicates encoder calls but accumulates grads
 │   │                            #   - new: reference-batch drift metric over a tiny synthetic Phase B run
 │   │                            #   - new: --patience early stopping
-│   │                            #   - new: train_config persisted in checkpoint
+│   │                            #   - new: training_config persisted in checkpoint
 │   └── test_encode_cards.py     # MODIFIED: existing tests stay (use case unchanged); CLI-layer tests below
 ├── infrastructure/
-│   ├── test_scorer_store.py     # MODIFIED: round-trip Phase B save/load with encoder_state_dict + train_config
+│   ├── test_scorer_store.py     # MODIFIED: round-trip Phase B save/load with encoder_state_dict + training_config
 │   ├── test_match_outcomes_loader.py # MODIFIED: drop freeze/unfreeze tests; add EmbeddingTable.set_pooled_vectors test
 │   └── test_cli.py              # MODIFIED:
 │                                #   - rename test cases referencing --encoder-path → --encoder-checkpoint

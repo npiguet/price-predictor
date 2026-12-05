@@ -19,7 +19,7 @@ Train a deck picker from scratch using REINFORCE against a training scorer.
 | `--cards-path` | path | `output/cardsfolder/` | Directory of `.npz` card-embedding files. |
 | `--checkpoint-dir` | path | `models/sealed/picker/` | Output directory for `latest.pt` and `best_{timestamp}.pt`. |
 | `--resume` | path | _(none)_ | Continue a stopped run from this checkpoint. Loads picker weights, optimizer state, epoch counter, and `best_validation_reward`. Inherits the run's recorded `--picker-checkpoint` and reloads it as the KL reference (FR-025). Architecture flags forbidden when set (FR-022). Mutually exclusive with `--picker-checkpoint` (FR-024). |
-| `--picker-checkpoint` | path | _(none)_ | Bootstrap a fresh run from this checkpoint's picker weights only; optimizer state, epoch counter, and validation metadata discarded. Also the KL penalty's reference picker; recorded in `train_config`. Architecture flags forbidden (FR-023). Required when `--kl-coef` is non-zero (FR-025). Mutually exclusive with `--resume`, which inherits the recorded one. |
+| `--picker-checkpoint` | path | _(none)_ | Bootstrap a fresh run from this checkpoint's picker weights only; optimizer state, epoch counter, and validation metadata discarded. Also the KL penalty's reference picker; recorded in `training_config`. Architecture flags forbidden (FR-023). Required when `--kl-coef` is non-zero (FR-025). Mutually exclusive with `--resume`, which inherits the recorded one. |
 | `--d-model` | int | _(derived = `embedding_dim`)_ | Picker internal width. When unset, defaults to the cache embedding width and no input projection is inserted. When set to a value other than `embedding_dim`, a single `Linear(embedding_dim, d_model)` projection is inserted ahead of the first SAB (FR-002). Forbidden alongside `--resume` / `--picker-checkpoint`. |
 | `--n-layers` | int | `4` | Number of SAB layers (FR-021). Forbidden alongside `--resume` / `--picker-checkpoint`. |
 | `--n-heads` | int | `8` | Attention heads per SAB. `d_model` must be divisible by this (FR-033). Forbidden alongside `--resume` / `--picker-checkpoint`. |
@@ -68,7 +68,7 @@ On run completion: one summary line listing the best epoch number, best validati
 The same precedence rule as `train-scorer` (`src/sealed/infrastructure/cli.py:_RESUMABLE_FLAG_NAMES`):
 
 1. Explicit CLI flag value.
-2. Value from the resumed checkpoint's `train_config`.
+2. Value from the resumed checkpoint's `training_config`.
 3. Dataclass default in `TrainPickerConfig`.
 
 Architecture flags (`--d-model`, `--n-layers`, `--n-heads`, `--ff-dim`, `--dropout`) bypass this and are forbidden when either `--resume` or `--picker-checkpoint` is set — architecture is inherited from the checkpoint's stored `DeckPickerConfig`.

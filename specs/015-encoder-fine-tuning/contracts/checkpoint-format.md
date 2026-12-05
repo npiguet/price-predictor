@@ -20,7 +20,7 @@ keys:
 | `epoch` | `int` | required | required | Last completed epoch (0-indexed in `start_epoch + epoch_idx`). |
 | `best_scorer_accuracy` | `float` | required | required | Peak scorer accuracy seen so far. |
 | `config` | `dict` | required | required | `asdict(ScorerConfig)` — architecture only (fields: `d_model`, `n_layers`, `n_heads`, `n_seeds`, `d_ff`, `mlp_hidden`, `dropout`). |
-| `train_config` | `dict[str, Any]` | required | required | All `train-scorer` CLI flag values (FR-009). |
+| `training_config` | `dict[str, Any]` | required | required | All `train-scorer` CLI flag values (FR-009). |
 | `encoder_state_dict` | `dict[str, Tensor]` | absent | required | `CardPriceTransformerModel.state_dict()` — token embedding table + position embedding + encoder stack + output dropout. (FR-009) |
 | `encoder_config` | `dict[str, Any]` | absent | required | `asdict(TransformerConfig)` for the encoder that produced `encoder_state_dict`. Required so resumes and `encode-cards --scorer-checkpoint` can reconstruct a `CardPriceTransformerModel` whose architecture matches the saved weights, without relying on the price-predictor `latest.pt` being stable. (FR-009) |
 
@@ -29,9 +29,9 @@ phase indicator** (FR-004). Code paths that need to know the phase MUST
 test for the key, not look at flag values. `encoder_config` MUST be
 present whenever `encoder_state_dict` is present.
 
-## `train_config` Schema
+## `training_config` Schema
 
-The `train_config` dict is a flat mapping of every `train-scorer` CLI
+The `training_config` dict is a flat mapping of every `train-scorer` CLI
 flag's resolved value (after argparse defaults and CLI overrides
 applied). Keys mirror the `TrainScorerConfig` field names (snake_case):
 
@@ -62,7 +62,7 @@ applied). Keys mirror the `TrainScorerConfig` field names (snake_case):
 `Path`-typed values are serialized as strings. `None` becomes JSON `null`
 (or, in the Python dict, plain `None`).
 
-`train_config` is **advisory** — it lets a reader see how the run was
+`training_config` is **advisory** — it lets a reader see how the run was
 launched. It is *not* re-loaded as the architecture source; that's still
 `config`.
 
@@ -74,15 +74,15 @@ order:
 
 1. **Explicit CLI argument** wins. If the user passed the flag on the
    command line, that value is used.
-2. Otherwise, **the resumed checkpoint's `train_config`** wins. The user's
+2. Otherwise, **the resumed checkpoint's `training_config`** wins. The user's
    prior choice survives the resume so that
    `train-scorer --resume <ckpt>` with no other flags continues training
    exactly as it was interrupted.
 3. Otherwise, **the argparse / dataclass default** wins. (Fallback for
-   pre-feature checkpoints with no `train_config` field, and for any
+   pre-feature checkpoints with no `training_config` field, and for any
    future flag added after the resumed checkpoint was saved.)
 
-The current run's resolved values become the new `train_config` written
+The current run's resolved values become the new `training_config` written
 to subsequent checkpoints.
 
 Implementation detail: argparse cannot natively distinguish "user passed
@@ -90,7 +90,7 @@ the flag with the default value" from "user omitted the flag". The
 implementation MUST register every resumable training flag with
 `default=None` (sentinel) and apply the precedence above in
 `run_train_scorer` *after* loading the resumed checkpoint, falling back
-to the dataclass default when `train_config` is absent or doesn't carry
+to the dataclass default when `training_config` is absent or doesn't carry
 the field. This is the same late-resolve pattern used for
 `--encoder-checkpoint`'s mutual-exclusivity carve-out.
 
@@ -119,7 +119,7 @@ When `train-scorer --scorer-checkpoint <phaseA>.pt [...]` runs:
 | `optimizer_state_dict` | **Ignored**. New optimizer is built from scratch. |
 | `epoch` | **Ignored**. New run starts at epoch 0. |
 | `best_scorer_accuracy` | **Ignored**. New run resets to `-1.0`. |
-| `train_config` | **Ignored** (the new run defines its own). |
+| `training_config` | **Ignored** (the new run defines its own). |
 | `encoder_state_dict` (if present, i.e. user passed a Phase B checkpoint) | **Ignored**. Encoder weights for the fresh run come from `--encoder-checkpoint` per FR-003. |
 
 ## Phase B → `encode-cards`
@@ -144,7 +144,7 @@ Phase B run produced this checkpoint. Symmetric with `train-scorer
 
 | Pre-feature checkpoint state | Reader behavior |
 |---|---|
-| Lacks `encoder_state_dict`, lacks `encoder_config`, lacks `train_config` | Treated as Phase A. `train_config` is reconstructed from the resumed CLI invocation (or left empty). |
+| Lacks `encoder_state_dict`, lacks `encoder_config`, lacks `training_config` | Treated as Phase A. `training_config` is reconstructed from the resumed CLI invocation (or left empty). |
 | Carries `Adam` optimizer state | **Not supported.** Spec § Assumptions: Phase A is retrained from scratch after this feature ships. |
 
 There is no checkpoint-format version field. The presence/absence of

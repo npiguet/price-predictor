@@ -39,29 +39,29 @@ Any]` payload, as produced by `PickerStore.save_checkpoint`:
 | `epoch` | int | Yes | Number of completed epochs at save time (0-indexed). The next epoch a resumed run would start is `epoch + 1`. |
 | `best_validation_reward` | float | Yes | The highest mean validation reward observed in this run, including the current epoch if it set a new best. `-inf` (or a very negative sentinel) on a fresh run's epoch 0 if the metric has not yet been computed; in normal saves this is always a real value. |
 | `config` | dict (serialized `DeckPickerConfig`) | Yes | Architecture record: `embedding_dim`, `d_model`, `n_layers`, `n_heads`, `d_ff`, `dropout`. Used by `load_checkpoint` to reconstruct the model. Architecture is the source-of-truth for resume / bootstrap (FR-022, FR-023). |
-| `train_config` | dict | Yes | JSON-friendly serialization of `TrainPickerConfig` (all fields, with `Path` values stringified). Used by resume precedence — when a resumed run omits a resumable flag, the value falls back to this dict before falling back to the dataclass default. Mirrors the scorer's `train_config` payload field (`scorer_store.py:36`). |
+| `training_config` | dict | Yes | JSON-friendly serialization of `TrainPickerConfig` (all fields, with `Path` values stringified). Used by resume precedence — when a resumed run omits a resumable flag, the value falls back to this dict before falling back to the dataclass default. Mirrors the scorer's `training_config` payload field (`scorer_store.py:36`). |
 
 ## Resume precedence
 
 When `--resume <checkpoint>` is set, `cli.run_train_picker` reads
-`train_config` from the checkpoint and applies the same three-tier
+`training_config` from the checkpoint and applies the same three-tier
 precedence used by `train-scorer`:
 
 1. **Explicit CLI flag**: if the user passed `--batch-size 32`, use 32.
-2. **Resumed `train_config`**: if the CLI omitted the flag, fall back to
-   the value recorded in the saved `train_config`.
+2. **Resumed `training_config`**: if the CLI omitted the flag, fall back to
+   the value recorded in the saved `training_config`.
 3. **Dataclass default**: if neither source has a value (e.g., the
    checkpoint was saved by an earlier version that lacked the field), fall
    back to the `TrainPickerConfig` field default.
 
 Architecture fields (`d_model`, `n_layers`, `n_heads`, `d_ff`, `dropout`)
 bypass this rule — they are inherited from the checkpoint's `config` field
-(not `train_config`), and explicit CLI architecture flags are rejected
+(not `training_config`), and explicit CLI architecture flags are rejected
 upstream (FR-022, FR-023). The two configs serve different roles:
 
 - `config` is the architecture record. It defines model shape. Immutable
   across resumes.
-- `train_config` is the training-run hyperparameter record. It defines how
+- `training_config` is the training-run hyperparameter record. It defines how
   training proceeds. CLI flags can override individual fields.
 
 ## Width validation
@@ -94,5 +94,5 @@ and a checkpoint with an unrecognized field raises in
 ## Cross-references
 
 - `ScorerStore.save_checkpoint` (`src/sealed/infrastructure/scorer_store.py:42`) — pattern source.
-- `train_scorer.py:_build_train_config` (`src/sealed/application/train_scorer.py:955`) — pattern source for `train_config` flattening.
+- `train_scorer.py:_build_training_config` (`src/sealed/application/train_scorer.py:955`) — pattern source for `training_config` flattening.
 - `train_scorer.py:_check_scorer_width` (`src/sealed/application/train_scorer.py:430`) — pattern source for the width-mismatch error message.

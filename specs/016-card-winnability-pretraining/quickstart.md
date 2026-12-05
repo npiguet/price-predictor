@@ -132,7 +132,7 @@ python -m sealed train-scorer
 Verify the scorer checkpoint records the sealed encoder:
 
 ```powershell
-python -c "import torch; ckpt = torch.load('models/sealed/scorer/latest.pt', map_location='cpu', weights_only=False); print(ckpt['train_config']['encoder_checkpoint'])"
+python -c "import torch; ckpt = torch.load('models/sealed/scorer/latest.pt', map_location='cpu', weights_only=False); print(ckpt['training_config']['encoder_checkpoint'])"
 # Expected: models/sealed/encoder/latest.pt
 ```
 

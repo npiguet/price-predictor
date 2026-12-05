@@ -47,7 +47,7 @@ silently duplicated.
 | Scoring sampled decks with a training scorer in a batched forward | `_score_batch` in `deck_search.py:516` packs `(B, max_len)` index + mask, calls `model.forward_prenormalized`, runs under `torch.no_grad()` + autocast fp16 on CUDA | **Reuse pattern.** REINFORCE step 4 needs exactly this: stack `batch_size × N_samples` decks, pad to `max_len`, one frozen forward. The pool array is normalized once per batch (not per call) — same trick. |
 | Frozen-encoder card embeddings (`.npz` per card, width = pooled text + features) | `EmbeddingStore` (`embedding_store.py`) saves; `ConvertedCardLocator.load_embedding` loads | **Reuse unmodified.** The picker consumes the cache the scorer already consumes. |
 | `.pt` checkpoint serialization with a dataclass config | `torch_checkpoint.save_checkpoint`/`load_checkpoint` (`torch_checkpoint.py:14, 20`) — used by both encoder and scorer stores | **Reuse.** `PickerStore` is a thin wrapper, same as `ScorerStore`. |
-| Resume-precedence resolution (CLI > stored `train_config` > dataclass default) | `_RESUMABLE_FLAG_NAMES` + `_dataclass_default` in `cli.py:882, 902` | **Reuse pattern.** Identical resume semantics expected of `train-picker`. |
+| Resume-precedence resolution (CLI > stored `training_config` > dataclass default) | `_RESUMABLE_FLAG_NAMES` + `_dataclass_default` in `cli.py:882, 902` | **Reuse pattern.** Identical resume semantics expected of `train-picker`. |
 | Per-parameter-group AdamW + per-group gradient-norm clip | `_build_optimizer` + `_clip_per_group` in `train_scorer.py:591, 817` | **Reuse pattern.** Picker uses a single "picker" parameter group; the clip helper works as-is. |
 | Append-and-skip output-file resume (deck-builder-style) | `_count_complete_lines_and_truncate_partial` in `build_decks.py:26` + the `open_mode = "a"` / `pools[skip:]` flow at `build_decks.py:97` | **Reuse pattern.** `pick-decks --resume` has identical semantics. |
 | Argparse-based CLI registration with subparsers and `set_defaults(func=...)` | `cli.py:60` and all `_build_*_parser` helpers | **Reuse pattern.** Two new `_build_*_parser` functions + two `run_*` dispatchers. |
@@ -346,11 +346,11 @@ Both files carry the same payload (FR-038):
 - `config` — `DeckPickerConfig` (architecture; includes input width).
 - `epoch` — current epoch counter.
 - `best_validation_reward` — float; the best validation reward seen so far.
-- `train_config` — JSON-friendly dict of `TrainPickerConfig` for resume
-  precedence (mirrors `train_scorer.py:_build_train_config`).
+- `training_config` — JSON-friendly dict of `TrainPickerConfig` for resume
+  precedence (mirrors `train_scorer.py:_build_training_config`).
 
 **Rationale**: Matches `train-scorer`'s convention (`_persist_checkpoint`
-in `train_scorer.py:371`). The `train_config` field is what enables
+in `train_scorer.py:371`). The `training_config` field is what enables
 `--resume` to fall back to recorded values for resumable flags.
 
 ### D9: Test surface
@@ -366,7 +366,7 @@ in `train_scorer.py:371`). The `train_config` field is what enables
   bucket; the nonland-card quota terminates the walk); per-pool baseline formula;
   advantage detach; aux loss target detach; Plackett-Luce log-prob
   factorization on a hand-checked tiny example; resume precedence loads
-  recorded train_config; architecture-flag rejection on resume; KL coef
+  recorded training_config; architecture-flag rejection on resume; KL coef
   != 0 requires `--picker-checkpoint`; width-mismatch errors at startup.
 - `tests/unit/sealed/application/test_pick_decks.py` — deterministic walk
   matches the § 1.1 pseudocode on a tiny pool; resume append-and-skip

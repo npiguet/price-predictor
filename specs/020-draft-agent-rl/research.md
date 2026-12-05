@@ -33,7 +33,7 @@ No parallel concept is introduced; no rename needed.
 | The policy forward → PACK-mask → temperature distribution | `draft/application/agent_pick_service.py` — `_select` | **Reuse as the reference.** Recomputing behaviour log-probs and the trained policy's log-prob is the *same* masked-softmax-over-PACK-at-temperature `_select` already does at inference; the RL trainer does it batched. |
 | Joint policy+critic training loop scaffold | `train_draft_agent.py` — `TrainDraftAgentUseCase`, `_validate`, `run_eval`, warmup `_make_scheduler`, `_PlateauLR`, resume/best/early-stop | **Mirror structurally.** The RL use case copies this loop shape (warmup-then-constant LR, per-group clip, mini-epoch eval + best/latest + early stop, LR plateau annealing) and swaps the loss/metric bodies. |
 | Checkpoint persistence | `draft/infrastructure/draft_agent_store.py` (`DraftAgentStore`) over `price_predictor.infrastructure.torch_checkpoint` | **Extend.** Add optional `rl_metadata` to `save_checkpoint`/`LoadedDraftAgentCheckpoint` (generation index, reference id, RL hyper-params). Backward compatible (defaults `None`). |
-| Resume-precedence flag resolution | `sealed/infrastructure/cli_resume.py` — `resolve_resumable_args` | **Reuse.** The RL CLI registers resumable flags `default=None` and resolves CLI > resumed `train_config` > dataclass default, exactly like `train-draft-agent`. |
+| Resume-precedence flag resolution | `sealed/infrastructure/cli_resume.py` — `resolve_resumable_args` | **Reuse.** The RL CLI registers resumable flags `default=None` and resolves CLI > resumed `training_config` > dataclass default, exactly like `train-draft-agent`. |
 | Corpus read (streaming, partial-line tolerant) | `draft/infrastructure/draft_record_io.py` — `read_records` | **Reuse unchanged.** Multi-corpus = call it per `--drafts-path` / `--critic-corpus`. No schema change (spec FR-021). |
 | Card embeddings | `sealed/infrastructure/converted_card_locator.py` — `ConvertedCardLocator.load_embedding` (the `.npz` per card) | **Reuse.** Frozen encoder (Phase A); the trainer consumes cached card embeddings, mirroring the gen-1 loader's shared-table memoization. |
 | Deck-score yardstick + per-agent summary | `draft/application/analyze_generated_decks.py` (`deck_score_summary`); `generate-draft-data` | **Reuse (US2/US3 runbook).** The cross-generation yardstick is `generate-draft-data --pick-mode argmax` over a fixed mix + `analyze-generated-decks --agent <each>`. No new code. |
@@ -46,7 +46,7 @@ Mirror the `train-draft-agent` sibling exactly: new use case at
 `set_defaults(func=…)`); checkpoints via `DraftAgentStore` to
 `models/draft/agent/`; unit tests under `tests/unit/draft/` (one file per pure
 helper, as `test_draft_loss.py` / `test_loader_walk.py` /
-`test_draft_val_metrics.py` do) + an integration smoke test under
+`test_draft_validation_metrics.py` do) + an integration smoke test under
 `tests/integration/`. Dependency direction unchanged: `draft` imports from
 `sealed`/`price_predictor`, never the reverse.
 
@@ -189,7 +189,7 @@ the **held-out RL objective** (the same `policy + value + entropy + KL` sum) on 
 draft-disjoint validation split, computed with the epoch's cached val
 advantages. It is an in-run *guard* only; true cross-generation strength is
 judged externally by the US2 yardstick. **Rationale**: reuses the gen-1
-`best_val_loss`/early-stop/LR-plateau plumbing verbatim; the spec rules out a
+`best_validation_loss`/early-stop/LR-plateau plumbing verbatim; the spec rules out a
 within-run reward measure (the corpus is fixed; the policy can't be re-rolled
 out inside the trainer).
 

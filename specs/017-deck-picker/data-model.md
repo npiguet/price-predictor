@@ -99,7 +99,7 @@ Dataclass capturing every CLI knob for `train-picker`. Mirror of
 - `resume` and `picker_checkpoint` mutually exclusive (FR-024).
 - Architecture flags (`n_layers`, `n_heads`, `d_ff`, `dropout`, `d_model`)
   forbidden alongside either `resume` or `picker_checkpoint` (FR-022, FR-023).
-- `kl_coef != 0` requires `picker_checkpoint` to be set, given or inherited from the resumed checkpoint's `train_config` (FR-025).
+- `kl_coef != 0` requires `picker_checkpoint` to be set, given or inherited from the resumed checkpoint's `training_config` (FR-025).
 - `scorer_checkpoint` must exist at startup or be omitted (default path must
   exist if no flag passed) (FR-036).
 
@@ -161,7 +161,7 @@ Written by `PickerStore.save_checkpoint`. Schema (per FR-038, mirrors
 | `epoch` | int | Current epoch counter (0-indexed). |
 | `best_validation_reward` | float | Best validation reward seen so far. `-inf` for the initial checkpoint on a fresh run. |
 | `config` | `DeckPickerConfig` dict | Architecture record, used by `load_checkpoint` to reconstruct the model (FR-022, FR-023). |
-| `train_config` | dict | JSON-friendly serialization of `TrainPickerConfig` (used by resume precedence). |
+| `training_config` | dict | JSON-friendly serialization of `TrainPickerConfig` (used by resume precedence). |
 
 **Files written** (FR-037):
 

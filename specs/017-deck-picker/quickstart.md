@@ -96,7 +96,7 @@ and `best_validation_reward`. Architecture flags (`--n-layers`, `--n-heads`,
 `--ff-dim`, `--dropout`, `--d-model`) are forbidden alongside `--resume`
 — architecture is inherited from the checkpoint. Resumable hyperparameter
 flags follow the resume-precedence rule: explicit CLI > checkpoint's
-`train_config` > dataclass default.
+`training_config` > dataclass default.
 
 ### Bootstrapping from a prior picker
 

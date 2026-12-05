@@ -98,7 +98,7 @@ be reverted by simply switching back to the Phase A files (SC-003).
 
 Both files contain the keys defined in `data-model.md#phase-a-scorer-checkpoint`:
 `model_state_dict`, `optimizer_state_dict`, `epoch`, `best_scorer_accuracy`,
-`config` (architecture), `train_config` (full flag dict), and — Phase B
+`config` (architecture), `training_config` (full flag dict), and — Phase B
 only — `encoder_state_dict`.
 
 ## End-of-Epoch Logging Contract

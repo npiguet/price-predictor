@@ -425,7 +425,7 @@ Each checkpoint:
 - `config` — architecture (`d_model`, `n_layers`, `n_heads`, `ff_dim`,
   `dropout`, derived `embedding_dim`) and booster size `P` (sizes the
   `pick_number` / `pick_ago` tables).
-- `epoch`, `best_val_loss`, training metadata.
+- `epoch`, `best_validation_loss`, training metadata.
 
 No encoder weights are embedded (Phase A only).
 

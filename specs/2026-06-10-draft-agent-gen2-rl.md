@@ -240,7 +240,7 @@ exit nonzero with a clear message.
   not read or verify a stored generating-checkpoint id (§ 3, § 4).
 - **Checkpoints** are written to `models/draft/agent/` as `{timestamp}.pt` +
   `latest.pt`, in the gen-1 agent checkpoint format (trunk + policy + critic +
-  recency/context tables, `config`, `epoch`, `best_val_loss`), with added RL
+  recency/context tables, `config`, `epoch`, `best_validation_loss`), with added RL
   metadata: the generation index, the reference-checkpoint identity, and the RL
   hyper-parameters (`algorithm`, `gae_lambda`, `kl_coef`, …) so a checkpoint is
   self-describing for the next cycle. No encoder weights (Phase A only).

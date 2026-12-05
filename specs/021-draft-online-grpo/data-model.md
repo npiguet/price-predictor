@@ -228,10 +228,10 @@ Written by the unchanged `DraftAgentStore.save_checkpoint`:
 | `model_state_dict` | trunk + policy + **critic (carried unchanged)** + recency/context tables |
 | `optimizer_state_dict` | AdamW state (snapshot only; there is no `--resume`) |
 | `epoch` | the round index |
-| `best_val_loss` | `inf` — no held-out metric exists (FR-026) |
+| `best_validation_loss` | `inf` — no held-out metric exists (FR-026) |
 | `critic_mean` / `critic_std` | carried through from the base checkpoint verbatim |
 | `config` | `DraftAgentConfig`, inherited from the base checkpoint |
-| `train_config` | the resolved §1 config (paths stringified) |
+| `training_config` | the resolved §1 config (paths stringified) |
 | `rl_metadata` | see below |
 
 ```python

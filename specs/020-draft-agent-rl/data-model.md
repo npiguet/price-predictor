@@ -117,8 +117,8 @@ Backward-compatible additions to the saved `.pt` payload and
 | `rl_metadata.gae_lambda`, `kl_coef`, `entropy_coef`, `value_weight`, `rollout_temperature` | floats | The RL hyper-parameters, so the checkpoint is self-describing for the next cycle. |
 
 Existing fields unchanged: `model_state_dict`, `optimizer_state_dict`, `epoch`,
-`best_val_loss` (now the held-out **RL objective**, research D9), `config`,
-`critic_mean`, `critic_std`, `train_config`, `lr_decay_count`. Saved to
+`best_validation_loss` (now the held-out **RL objective**, research D9), `config`,
+`critic_mean`, `critic_std`, `training_config`, `lr_decay_count`. Saved to
 `models/draft/agent/{timestamp}.pt` + `latest.pt` (FR-020). No encoder weights
 (Phase A).
 

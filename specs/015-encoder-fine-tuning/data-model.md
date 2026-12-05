@@ -125,7 +125,7 @@ Location: `src/sealed/application/train_scorer.py:111`
 | `tokenizer` | `MtgTokenizer \| None` | **NEW**. Loaded from `vocab.txt`. `None` in Phase A. |
 | `card_token_cache` | `dict[int, tuple[Tensor, Tensor]] \| None` | **NEW**. Maps embedding-table row → (input_ids, attention_mask). Built lazily as new cards appear in batches; persists for the run's lifetime (read-only after first encounter). `None` in Phase A. |
 | `reference_batch` | `ReferenceBatch \| None` | **NEW**. See entity below. Captured at step 0 of Phase B; `None` until then and `None` in Phase A. |
-| `train_config` | `dict[str, Any]` | **NEW**. The flat dict of training-flag values used to produce this run; persisted in checkpoints (FR-009, Decision §1). |
+| `training_config` | `dict[str, Any]` | **NEW**. The flat dict of training-flag values used to produce this run; persisted in checkpoints (FR-009, Decision §1). |
 
 ### `ReferenceBatch` (new)
 
@@ -161,7 +161,7 @@ Location: `src/sealed/infrastructure/scorer_store.py:19`
 | `config` | `ScorerConfig` | Existing — architecture only. |
 | `encoder_state_dict` | `dict[str, Any] \| None` | **NEW** (FR-009). `None` for Phase A checkpoints; populated for Phase B. Used by Phase B `--resume`, by Phase A → Phase B bootstrap (when *not* present, telling caller to load encoder from `--encoder-checkpoint` instead), and by `encode-cards --scorer-checkpoint`. |
 | `encoder_config` | `dict[str, Any] \| None` | **NEW** (FR-009). `asdict(TransformerConfig)` for the encoder that produced `encoder_state_dict`. `None` for Phase A checkpoints; populated for Phase B. Required so `train-scorer --resume <phaseB>` can construct a `CardPriceTransformerModel` whose architecture matches the saved weights without depending on the price-predictor `latest.pt` being stable across the run. |
-| `train_config` | `dict[str, Any] \| None` | **NEW**. The full training-flag dict (FR-009). `None` for legacy checkpoints; populated going forward. |
+| `training_config` | `dict[str, Any] \| None` | **NEW**. The full training-flag dict (FR-009). `None` for legacy checkpoints; populated going forward. |
 
 ### `EmbeddingTable` (modified)
 
@@ -203,7 +203,7 @@ helper. Keys:
 | `epoch` | ✓ | ✓ | Last completed epoch. |
 | `best_scorer_accuracy` | ✓ | ✓ | Peak scorer accuracy seen so far (used for `--patience`). |
 | `config` | ✓ | ✓ | `asdict(ScorerConfig)` — architecture. |
-| `train_config` | ✓ | ✓ | All training flags (FR-009). New for any checkpoint produced after this feature ships. |
+| `training_config` | ✓ | ✓ | All training flags (FR-009). New for any checkpoint produced after this feature ships. |
 
 The presence of `encoder_state_dict` is the **authoritative phase
 indicator** (FR-004). No checkpoint version field; the keyset itself
@@ -298,8 +298,8 @@ encode-cards --scorer-checkpoint best_phaseB.pt --clean
 | Per-group max-norm 1.0 clipping | FR-008 | `_train_one_epoch` |
 | `encoder_state_dict` saved in Phase B checkpoints, omitted in Phase A | FR-009 | `ScorerStore.save_checkpoint` |
 | `encoder_config` saved in Phase B checkpoints, omitted in Phase A | FR-009 | `ScorerStore.save_checkpoint` |
-| `train_config` saved in every checkpoint | FR-009 | `ScorerStore.save_checkpoint` |
-| Resume precedence: explicit CLI > resumed `train_config` > argparse/dataclass default | FR-010 | `run_train_scorer` (sentinel-default + late-resolve per `contracts/checkpoint-format.md §Resume Precedence`) |
+| `training_config` saved in every checkpoint | FR-009 | `ScorerStore.save_checkpoint` |
+| Resume precedence: explicit CLI > resumed `training_config` > argparse/dataclass default | FR-010 | `run_train_scorer` (sentinel-default + late-resolve per `contracts/checkpoint-format.md §Resume Precedence`) |
 | Validation once per epoch; `--patience` drives early stop | FR-011 | `TrainScorerUseCase.execute` |
 | Deterministic training/validation split | FR-011a | `_load_dataset` (already correct) |
 | `embedding_drift` + encoder grad norm logged each epoch | FR-012 | `_print_epoch_report` |
@@ -312,5 +312,5 @@ encode-cards --scorer-checkpoint best_phaseB.pt --clean
 
 - `--encoder-checkpoint` (not `--encoder-path`) on **both** subcommands. The existing `encode-cards --encoder-path` is renamed.
 - `--scorer-checkpoint` on **both** subcommands. New on each.
-- `train_config` is the dict serialization key for the full training-flag set; `config` keeps its existing meaning (architecture-only `ScorerConfig`).
+- `training_config` is the dict serialization key for the full training-flag set; `config` keeps its existing meaning (architecture-only `ScorerConfig`).
 - `encoder_state_dict` (snake_case) is the checkpoint key. It mirrors the existing `model_state_dict` / `optimizer_state_dict` naming.
