@@ -21,7 +21,7 @@ def _logged(lines: list[str]) -> list[str]:
 def _round(index: int, *, margin: float | None = 0.123) -> RoundDiagnostics:
     return RoundDiagnostics(
         learner_label="gen4", anchor_label="gen1", index=index, drafts=8,
-        total_drafts=8 * (index + 1), learner_seats=24, dropped_seats=1,
+        total_drafts=8 * (index + 1), learner_drafters=24, dropped_seats=1,
         learner_picks=1000, gen_seconds=30.0, train_seconds=12.0,
         reward=AdvantageStats(reward_mean=-0.25, reward_std=0.5, adv_std=0.9,
                               adv_near_zero_frac=0.125, adv_large_frac=0.375,
@@ -42,7 +42,7 @@ class _Window:
 def test_a_round_reads_back_its_figures():
     log = parse_round_log(_logged(format_round_lines(_round(3))))
     assert log.rounds == [{
-        "round": 3, "seats": 24, "r_mean": -0.25, "r_std": 0.5, "a_std": 0.9,
+        "round": 3, "learner_drafters": 24, "r_mean": -0.25, "r_std": 0.5, "a_std": 0.9,
         "a_near0": 0.125, "a_big": 0.375, "a_max": 2.5,
         "entropy": 1.25, "ppl": 2.5, "off_argmax": 0.3,
         "mean_logpi": -1.5, "policy_loss": -0.0123, "grad_norm": 1.75,

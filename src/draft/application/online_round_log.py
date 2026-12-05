@@ -10,8 +10,8 @@ round-trip test, not a probe's silent regex.
 A round's figures, keyed as below; a percentage is read back as a fraction:
 
 - summary line: ``round``;
-- ``reward``: ``seats``, ``r_mean``, ``r_std``, ``a_std``, ``a_near0``, ``a_big``,
-  ``a_max``;
+- ``reward``: ``learner_drafters``, ``r_mean``, ``r_std``, ``a_std``, ``a_near0``,
+  ``a_big``, ``a_max``;
 - ``explore``: ``entropy``, ``ppl``, ``off_argmax``;
 - ``movement``: ``mean_logpi``, ``policy_loss``, ``grad_norm``, ``kl_step``,
   ``kl_init``, ``lr``;
@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 _ROUND = re.compile(r"^\[[^\]]+\]\s+round (\d+) \|")
 _BEST = re.compile(r"best anchor margin: ([-+][\d.]+) at round (\d+)")
 _REWARD = re.compile(
-    r"reward\s+: learner seats=(\d+) R mean=([-+][\d.]+) std=([\d.]+) \| "
+    r"reward\s+: learner drafters=(\d+) R mean=([-+][\d.]+) std=([\d.]+) \| "
     r"A std=([\d.]+) \|A\|<0\.1=([\d.]+)% \|A\|>0\.5=([\d.]+)% max\|A\|=([\d.]+)")
 _EXPLORE = re.compile(r"explore\s+: H=([\d.]+) ppl=([\d.]+) off-argmax=([\d.]+)%")
 _MOVE = re.compile(
@@ -39,8 +39,9 @@ _PROGRESS = re.compile(r"progress\s+: anchor margin=([-+][\d.]+).*window=(\d+) d
 
 
 def _reward(m: re.Match) -> dict:
-    return dict(seats=int(m.group(1)), r_mean=float(m.group(2)), r_std=float(m.group(3)),
-                a_std=float(m.group(4)), a_near0=float(m.group(5)) / 100,
+    return dict(learner_drafters=int(m.group(1)), r_mean=float(m.group(2)),
+                r_std=float(m.group(3)), a_std=float(m.group(4)),
+                a_near0=float(m.group(5)) / 100,
                 a_big=float(m.group(6)) / 100, a_max=float(m.group(7)))
 
 

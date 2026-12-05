@@ -20,7 +20,7 @@ class RoundDiagnostics:
     index: int = 0
     drafts: int = 0
     total_drafts: int = 0
-    learner_seats: int = 0
+    learner_drafters: int = 0
     dropped_seats: int = 0
     learner_picks: int = 0
     gen_seconds: float = 0.0
@@ -84,7 +84,7 @@ def format_round_lines(diag: RoundDiagnostics) -> list[str]:
     return [
         summary,
         (
-            f"  reward   : learner seats={diag.learner_seats} "
+            f"  reward   : learner drafters={diag.learner_drafters} "
             f"R mean={reward.reward_mean:+.3f} std={reward.reward_std:.3f} | "
             f"A std={reward.adv_std:.3f} "
             f"|A|<0.1={reward.adv_near_zero_frac * 100:.1f}% "

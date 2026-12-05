@@ -159,7 +159,7 @@ pre-update weights `π_k` (research D9).
 
 | Axis | Field | Source |
 |---|---|---|
-| identity | `index`, `drafts`, `total_drafts`, `learner_seats`, `dropped_seats`, `learner_picks`, `gen_seconds`, `train_seconds`, `skipped` | round bookkeeping |
+| identity | `index`, `drafts`, `total_drafts`, `learner_drafters`, `dropped_seats`, `learner_picks`, `gen_seconds`, `train_seconds`, `skipped` | round bookkeeping |
 | reward | `reward_mean`, `reward_std`, `adv_std`, `adv_near_zero_frac` (`\|A\|<0.1`), `adv_large_frac` (`\|A\|>0.5`), `adv_absmax` | §4 |
 | exploration | `entropy`, `perplexity` = `exp(entropy)`, `off_argmax_rate` | `π_k` forward |
 | movement | `mean_logp` (of taken actions under `π_k`), `policy_loss` (mean over the round's steps), `grad_norm` (pre-clip, mean over steps), `kl_prev_new` = `KL(π_k ‖ π_{k+1})`, `kl_init_new` = `KL(π_0 ‖ π_{k+1})`, `lr` (current, post-annealing) | steps + `π_0`/`π_k`/`π_{k+1}` forward |
