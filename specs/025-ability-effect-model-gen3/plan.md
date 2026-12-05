@@ -13,12 +13,12 @@ falls into six layers, built in the spec's story order:
    `rule-counts` runs them over gen-2's corpus before any gen-3 collection.
 2. **Collection.** A gen-3 record schema with every line of a permanent, keyword lines, the new
    snapshot facts and relation sources, the combat snapshot before damage, a held effect half that
-   spans the state-based loop, a collector-side playability enumerator for both seats, land plays included, with
+   spans the state-based loop, a collector-side playability enumerator for both players, land plays included, with
    `timing` and `failed_checks`, `turn_action` records, per-attacker records, and the dropped-event
    count. Three engine hooks and a `GameCopier` patch land on `effect-record-hooks`.
 3. **Directed forks.** A Java registry of directed rules (board precondition plus per-scenario-variant
    applications), ten fork operations, and a driver that plays a fork to the end of the turn with
-   its own collectors and seats.
+   its own collectors and players.
 4. **Model.** Width 256 throughout, the gen-3 input layout, a relation-aware attention layer replacing
    `nn.TransformerEncoderLayer`, the 22 new outputs, gate-free legality outputs, and the negative
    binomial. Gen-1 and gen-2 checkpoints stop loading.
@@ -136,7 +136,7 @@ Measurement planned, not optimization: the US4 step-time and peak-memory measure
 gen-3 curated shard once the gen-3 layout exists, and the in-epoch selection time, are recorded before
 the first training run. The deviance sample cap is tuned from them. The stage-3 pilot records gzipped
 bytes per game and games per hour against gen-2 with the same flags, because gen-3 enumerates both
-seats' candidates at every priority stop with uncapped `legal_targets` and lists every line of every
+players' candidates at every priority stop with uncapped `legal_targets` and lists every line of every
 permanent.
 
 **Stage-3 pilot, measured (T079, 2026-11-02): bytes per game more than double, so stage 5 waits on
@@ -279,7 +279,7 @@ forge-connector/src/main/java/com/pricepredictor/connector/
 │   ├── CombatStepBracket.java                     # snapshot at the damage step's start
 │   ├── SnapshotBuilder.java, EntityJson.java, PlayerJson.java  # lines, keyword lines, facts, links, base P/T
 │   ├── FloatingEffects.java                       # NEW: timestamp → line bookkeeping (C4)
-│   ├── PriorityCandidates.java                    # NEW: both seats' candidates and verdicts (C3)
+│   ├── PriorityCandidates.java                    # NEW: both players' candidates and verdicts (C3)
 │   ├── DecisionSample.java                        # NEW: a decision candidate's sampling bucket (FR-033b)
 │   ├── TargetingClauses.java                      # NEW: extracted clause walk
 │   ├── MustBlock.java                             # NEW: per (blocker, attacker) requirement
@@ -291,7 +291,7 @@ forge-connector/src/main/java/com/pricepredictor/connector/
 │   ├── CollectionCaps.java                        # directed-fork and dropped-event properties
 │   └── directed/                                  # NEW: DirectedRules, DirectedRule, BoardPrecondition, Binding,
 │                                                  #      ForkOperation, KeywordEdit, the ten operations, DirectedForkScheduler
-├── RandomPlayerController.java, GamePlayer.java     # FR-040; seats inside a fork; JVM-lifetime directed counters
+├── RandomPlayerController.java, GamePlayer.java     # FR-040; players inside a fork; JVM-lifetime directed counters
 ├── MatchWorkerMain.java                           # new properties
 └── DirectedRulesMain.java                         # NEW: print registered rule ids
 
@@ -396,7 +396,7 @@ Five requirements are easy to lose between owners:
 
 - **FR-028 and FR-029** need the state-based-loop hook in Forge, the `beginBracket` change and the
   dropped-event count to land together, or a pilot files loop deaths in trigger records.
-- **FR-033's enumerator** and **FR-040's random-player filter** both read `PriorityCandidates`; the seat
+- **FR-033's enumerator** and **FR-040's random-player filter** both read `PriorityCandidates`; the random player
   must switch to it in the same change, or its plays and its records disagree on `can_play`.
 - **FR-061's mask** is built on the host from `curation`, but the gate's per-row mask is in
   `effect_losses._gate_term`. A test must check that a hard-masked added copy trains the gate only on
@@ -411,7 +411,7 @@ Five requirements are easy to lose between owners:
 
 | Item | Why needed | Simpler alternative rejected because |
 |---|---|---|
-| Three new engine hooks and a `GameCopier` patch on `effect-record-hooks` | FR-024 (pending delayed triggers), FR-028 (the state-based loop's extent), FR-033 (both seats at every stop), FR-010 (forks played to the end of the turn) | public API cannot observe the loop's end, the delayed-trigger lists or a settled priority, and an unpatched copy drops delayed triggers (user decision, research D3) |
+| Three new engine hooks and a `GameCopier` patch on `effect-record-hooks` | FR-024 (pending delayed triggers), FR-028 (the state-based loop's extent), FR-033 (both players at every stop), FR-010 (forks played to the end of the turn) | public API cannot observe the loop's end, the delayed-trigger lists or a settled priority, and an unpatched copy drops delayed triggers (user decision, research D3) |
 | Global stratum placement with a per-game supply pool | FR-068a | gen-2's per-game hash threshold cannot put both polarities of every rule in both halves; an inventory-only pre-pass would add a third read of the corpus |
 | Probe scoring moved from `scripts/` into the package | FR-068 scores probes every epoch | `src/effects` cannot import `scripts/` |
 | Collector-side `MustBlock` predicate | FR-037's `must_block` | Forge has no per-(blocker, attacker) requirement predicate |

@@ -573,14 +573,14 @@ not something done to the card whose ability did it, so the acting card is never
 Shards collected before this rule name the acting ability's card as the subject of every outcome that
 names none, and carry `card_revealed` and `damage_prevented` without subjects.
 
-### The two lobby seats never run simulated, and forks that do are kept out of real records
+### The two lobby players never run simulated, and forks that do are kept out of real records
 
 This section previously claimed collection as a whole never runs against a simulated game. That was
 wrong (ruling R31) and is corrected here.
 
-What is still true, unconditionally: the two lobby seats' own game never runs under Forge's AI full- or
+What is still true, unconditionally: the two lobby players' own game never runs under Forge's AI full- or
 hybrid-simulation modes. `AiController` only enters those modes when an `AIOption` is set, and the
-connector's player setup builds both seats with a null `Set<AIOption>` — a test reads that off the actual
+connector's player setup builds both players with a null `Set<AIOption>` — a test reads that off the actual
 player instances the connector builds, not off a re-declaration of the constant, so a future edit that
 starts passing an `AIOption` here fails a test rather than silently poisoning every collection channel at
 once.
@@ -592,7 +592,7 @@ plumbing they share in `Forks`), both taken by default:
 - **An interventional resolution** (`--interventions-per-game` defaults to 2): `InterventionFork
   .forceResolution` forces a candidate ability onto the copy's stack and hands the copy to
   `GameSimulator.resolveStack`, which builds its own `PlayerControllerAi` and unconditionally calls
-  `setUseSimulation(AIOption.USE_FULL_SIMULATION)`, regardless of how the two lobby seats were
+  `setUseSimulation(AIOption.USE_FULL_SIMULATION)`, regardless of how the two lobby players were
   registered. So a forced ability resolves through the exact same `AbilityUtils`/`EffectRecordOutcomes`
   machinery a real resolution does, under full simulation, every time collection takes an intervention.
 - **A damage-step probe** (`--probe-keywords`, all eight damage-step keywords by default): `DamageStepProbe.probe` strips one
@@ -665,7 +665,7 @@ Without these checks, a default-configuration collection run would mix a fork's 
 or `coin_flipped` into the real game's records, or a probe's hypothetical `damage_prevented` into it —
 indistinguishably, since nothing marks a leaked event as hypothetical. Task 7's `GamePlayerTest` AIOption
 guard is still correct, and stays; it is just narrower than this section used to claim: it proves the two
-lobby seats never simulate, not that collection as a whole never does.
+lobby players never simulate, not that collection as a whole never does.
 
 ## Payloads
 

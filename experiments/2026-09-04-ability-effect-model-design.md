@@ -756,7 +756,7 @@ A block that would kill the attacker but lose the blocker only because the attac
 | the blocker dies, and indestructible saves the attacker | 11 | 18.2% | 5.1–47.7% |
 | nobody dies, and indestructible saves the attacker | 3 | 33.3% | 6.1–79.2% |
 
-The combats that gate 2 counts for deathtouch are those where the keyword changes who dies. Those are the attacks and blocks Forge declines most often, so on-policy games reach them far more rarely than the keyword's presence on the board would. The random seat of the gen-2 design ([`2026-09-18-effect-model-gen2-improvements-design.md`](2026-09-18-effect-model-gen2-improvements-design.md)) declares attacks and blocks without this avoidance.
+The combats that gate 2 counts for deathtouch are those where the keyword changes who dies. Those are the attacks and blocks Forge declines most often, so on-policy games reach them far more rarely than the keyword's presence on the board would. The random player of the gen-2 design ([`2026-09-18-effect-model-gen2-improvements-design.md`](2026-09-18-effect-model-gen2-improvements-design.md)) declares attacks and blocks without this avoidance.
 
 ### Ward sits nearer every longhand twin than the median bare keyword, but deathtouch is nearer still
 

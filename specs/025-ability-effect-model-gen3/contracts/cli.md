@@ -421,9 +421,9 @@ records and markers.
 
 A match that threw prints `Error generating match: <message>` with its stack trace, as before;
 when the match had a random player, `<message>` starts with `[random-player match] `, whatever failed
-after the seat was drawn: the match's set-up, a game, a game's recording closing. An `Error`
+after the random player was drawn: the match's set-up, a game, a game's recording closing. An `Error`
 (out of memory, a stack overflow) ends the worker; in a random-player match it first prints
-`Error generating match: [random-player match] <error>` on stderr. A failure before the seat is drawn
+`Error generating match: [random-player match] <error>` on stderr. A failure before the random player is drawn
 (building or loading the decks) names no random player: the match had none yet.
 
 A game whose marker could not be written prints, once per worker,

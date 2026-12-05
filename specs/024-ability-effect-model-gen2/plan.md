@@ -154,10 +154,10 @@ forge-connector/src/main/java/com/pricepredictor/connector/
 │   ├── BusBracketCollector.java      # per-mode effect halves sharing link_id
 │   ├── ForkCollector.java            # modes via RandomChoices; per-mode halves
 │   └── RandomChoices.java            # NEW, extracted from ForkCollector and widened
-├── RandomPlayerLobbyPlayer.java        # NEW: installs the controller on one seat
+├── RandomPlayerLobbyPlayer.java        # NEW: installs the controller on one player
 ├── RandomPlayerController.java         # NEW: PlayerControllerAi subclass (FR-021–023)
 ├── RandomSpellPlayer.java            # NEW: copy of handlePlayingSpellAbility + RandomCostDecision
-├── GamePlayer.java                   # seat choice per match, collector injection
+├── GamePlayer.java                   # player choice per match, collector injection
 ├── MatchWorkerMain.java              # per-match records-only; random-player properties
 ├── RulesParser.java                  # option TextAbility attribution
 └── KeywordDefinitionMain.java        # formatter field
@@ -224,7 +224,7 @@ forge-connector/src/test/java/...     # RandomChoices, RandomPlayerController, e
 
 **Structure Decision**: no new package or module root. Every change extends feature 023's
 `src/effects/` and `forge-connector/.../effects/` in place, with new pure domain modules beside their
-siblings. The random player sits beside `GamePlayer` because it is a seat-construction concern. The
+siblings. The random player sits beside `GamePlayer` because it is a player-construction concern. The
 knowledge-probe suite sits beside the embedding probes under `scripts/`, which keeps analysis tooling
 out of the installed package (FR-090).
 

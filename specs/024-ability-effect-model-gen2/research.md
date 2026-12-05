@@ -53,7 +53,7 @@ renames required.
 | Sub-problem | Prior art | Decision |
 |---|---|---|
 | Random targets, modes and X for a play Forge did not choose | `ForkCollector.chooseTargets` `:463-485`, `chooseModes` `:418-442`, `announceX` `:495` | **Extract and widen** into `FC/effects/RandomChoices.java`, used by `ForkCollector` and the random player. `chooseModes` ignores `MinCharmNum`, repeats and Pawprint today; FR-022c and FR-029f need all three, so one widened implementation fixes both callers. |
-| Installing a custom controller on one seat | `LobbyPlayerAi.createIngamePlayer` (forge/`forge-ai/.../LobbyPlayerAi.java:49`, public, non-final); `Player.setFirstController` (forge/`Player.java:2590`) | **Subclass**, no engine change (FR-024): `RandomPlayerLobbyPlayer` overrides `createIngamePlayer`. `GamePlayer.registeredPlayers` (`FC/GamePlayer.java:105-110`) builds it for the chosen seat. |
+| Installing a custom controller on one player | `LobbyPlayerAi.createIngamePlayer` (forge/`forge-ai/.../LobbyPlayerAi.java:49`, public, non-final); `Player.setFirstController` (forge/`Player.java:2590`) | **Subclass**, no engine change (FR-024): `RandomPlayerLobbyPlayer` overrides `createIngamePlayer`. `GamePlayer.registeredPlayers` (`FC/GamePlayer.java:105-110`) builds it for the chosen player. |
 | Legal option lists and validation | `CombatUtil.canAttack` `:192`, `validateAttackers` `:83`, `canBlock` `:907`, `validateBlocks` `:638`, `getMinNumBlockersForAttacker`; `AttackConstraints.getLegalAttackers` `:77`; `TargetRestrictions.getAllCandidates`; `ComputerUtilMana.determineLeftoverMana` `:1621` | **Reuse.** The engine never calls `validateBlocks`, so the random player calls it itself before returning a block declaration. |
 | Playing a chosen spell with a cost-choice override | `ComputerUtil.handlePlayingSpellAbility` (forge/`ComputerUtil.java:80-124`), which hard-codes `new AiCostDecision(ai, sa, false)` | **Reimplement a copy in the connector, documented reason.** The cost-decision instance is not injectable, so randomising sacrifice/discard/exile/tap choices (FR-022c) needs a ~50-line copy that passes a `RandomCostDecision extends AiCostDecision`. Mana payment stays the AI's `CostPartMana` visit. |
 | Writing legality and decision records | `PatchedCollectors.emitAttackers` `:1099`, `emitBlockers` `:1132` (private), `playabilityHandler` `:922-1008` (package-private) | **Extend.** Expose `recordAttackers`, `recordBlockers`, `recordCandidate` as public methods taking the deciding player and a `whatIf`; the hook handlers call them too. The random player receives the per-game instance from `GamePlayer` after `createGame` (`:140, 157-177`). |
@@ -128,7 +128,7 @@ the AI or a fork set it, so the random player and `RandomChoices` always call `s
 
 **Decision**: `RandomPlayerLobbyPlayer extends LobbyPlayerAi` overrides `createIngamePlayer` to install
 `RandomPlayerController extends PlayerControllerAi`. `GamePlayer` gives the controller the per-game
-`PatchedCollectors` (or the degraded bracket collector) after `match.createGame()`, and the seat's
+`PatchedCollectors` (or the degraded bracket collector) after `match.createGame()`, and the random player's
 `Random` seeded from the match seed.
 
 **Rationale**: `createControllerFor` is private but `createIngamePlayer` is public and not final;
@@ -150,7 +150,7 @@ and defers to `super` everywhere in a fork.
 | `chooseTargetsFor` (triggers, deferred targeting) | FR-022b draw | `super` |
 
 The land-first test is `player.canPlayLand(null)` together with a playable land among
-`ComputerUtilAbility.getAvailableCards`; when it holds the seat calls `super` without drawing.
+`ComputerUtilAbility.getAvailableCards`; when it holds the random player calls `super` without drawing.
 
 **Rationale**: every method above is public and non-final on `PlayerControllerAi`
 (`:867, 872, 877, 882, 1414`). Land choice lives in private helpers inside the AI's play choice
@@ -190,7 +190,7 @@ one redefinition.
 **Decision**: `GamePlayer.PlayedMatch` and `MatchGenerationResult` carry `randomPlayer`. `recordMatch`
 writes the progress line for every match and skips the match-outcome and cards-played writers for a
 random-player match. Which matches get a random player is drawn per match from the worker's seeded
-`Random` with probability `--random-player-share`, and the seat (A or B) with probability ½.
+`Random` with probability `--random-player-share`, and the random player (A or B) with probability ½.
 
 ### Readers default the two fields for gen-1 shards, and never mix generations
 

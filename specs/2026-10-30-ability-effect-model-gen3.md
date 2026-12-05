@@ -287,7 +287,7 @@ from a real game.
   records are tagged afterwards by the rule detectors (§ 5.1) like any other record. The
   worker makes no call to Python during a game. The decisions
   that produced the forked board are the live game's.
-- From the fork on, each seat keeps its live controller, Forge AI or random player, and
+- From the fork on, each player keeps its live controller, Forge AI or random player, and
   decides afresh, as in interventional forks. A fork is kept whether or not its decisions
   match the ones the live game goes on to make.
 - Each scenario variant's change is classified into one fork operation, or marked unclassifiable
@@ -313,13 +313,13 @@ from a real game.
   put onto the battlefield triggers no enters ability and no replacement, a moved card counts
   as no draw, discard or mill, and an emptied library's cards go to no zone. The per-turn
   counts stay as the live game left them.
-- No operation forces a choice, a target or a timing on a seat. The one play a scenario variant may
+- No operation forces a choice, a target or a timing on a player. The one play a scenario variant may
   force beside its operation is below.
-- A scenario variant may force one play in its fork, made by a seat its precondition binds: a cast or
+- A scenario variant may force one play in its fork, made by a player its precondition binds: a cast or
   activation of a bound card's line in the fork's own step, its targets and X named or drawn
   from the fork's own random stream; a yes or no to a "you may" a bound card's line asks; or a
   bound creature's attack. A modal line is never forced. A play
-  that cannot be made is a counted refusal and the fork writes nothing. The forcing seat
+  that cannot be made is a counted refusal and the fork writes nothing. The forcing player controller
   exists in the fork's copy only, and no record member marks a forced play.
 - A scenario variant may keep its bound cards' records: in its fork their decision candidates and
   their triggers' not-fired evaluations are written without the sampling that drops them.
@@ -524,7 +524,7 @@ bracket they follow.
   The AI's playability hook produces no decision records, because Forge filters a spell on
   timing before the hook and calls it for the player with priority only.
 - The collector's `PlayabilityVerdict` computes `can_play`, `affordable` and
-  `has_legal_target` for both seats, from the rules alone:
+  `has_legal_target` for both players, from the rules alone:
   - mana and additional costs without the AI's cost preferences;
   - each targeting clause's candidates counted against the clause's minimum, with no target
     chosen on any clause of the candidate: targets left on the ability by an evaluation that

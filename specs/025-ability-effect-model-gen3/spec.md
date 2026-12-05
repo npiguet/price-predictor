@@ -73,7 +73,7 @@ State on master when this feature starts (the gen-3 record's Result):
   standard error at most 0.1, each component's at most 0.05, computed from labels alone at freeze
   time; items that miss it are left out and reported (FR-068b).
 - Q: Who makes a directed fork's decisions after the one-fact change, given the live game has not
-  made them yet? → A: Each seat keeps its live controller (Forge AI or random player) and decides
+  made them yet? → A: Each player keeps its live controller (Forge AI or random player) and decides
   afresh, as interventional forks do; every fork is kept, whether or not its decisions match the
   live game's (FR-010).
 - Q: Does the rule mask treat directed-fork records as natural records or as copies drawn for
@@ -122,7 +122,7 @@ State on master when this feature starts (the gen-3 record's Result):
   copy (FR-011a). A scenario variant that differs from its base only by a choice, a target or a timing stays
   unclassifiable: no operation makes it. Beside its operation, a scenario variant may force one play in its
   fork (FR-010b) and may ask that its bound records be kept (FR-010c); every other decision in the
-  fork stays the seat's own. The classification is rerun with the ten operations (FR-003).
+  fork stays the player's own. The classification is rerun with the ten operations (FR-003).
 - Q: Which rules are enabled for directed forks? → A: 704.5f, and every rule gen-2's counts show
   with fewer than 100 `fires` records, or with no `does_not_fire` record, that has a scenario variant
   classified into an operation (FR-014b).
@@ -193,7 +193,7 @@ State on master when this feature starts (the gen-3 record's Result):
   its one board edit? → A: A scenario variant may force one play in its fork: a cast or activation with
   named targets and its cost paid, a "you may" answered, or an attack (FR-010b); and it may ask
   that its bound card's decision candidates and its bound trigger's not-fired evaluations be
-  written whatever the samplers say (FR-010c). Every other decision stays the seat's own (FR-010).
+  written whatever the samplers say (FR-010c). Every other decision stays the player's own (FR-010).
   A scenario variant pointing the wrong way is inverted: the fork binds the common board and adds the rare
   fact (FR-014a).
 - Q: What of a rule no single board edit yields both polarities of? → A: It leaves the list, with its
@@ -262,7 +262,7 @@ altered-card collectors) as before. Every record now carries `generation: 3`. A 
 lists every live line, its keyword lines included, each static flagged `active`. The snapshot
 carries the new facts of `rules/gen3-fields.json`. Combat records snapshot the board before any
 damage. A resolution's held effect half takes every death of the state-based check that follows
-it. Playability verdicts carry `timing` and `failed_checks` for both seats at every priority stop.
+it. Playability verdicts carry `timing` and `failed_checks` for both players at every priority stop.
 Turn-based actions get records, attackers records are anchored to one attacker, and the collector
 can count every event it drops.
 
@@ -712,7 +712,7 @@ and that the reporting half never enters the control score.
   as the rule's board precondition (FR-014a) judges it, at a phase boundary; fork the game; apply one
   contrasting scenario variant's change through its classified operation; and play the fork on to the end
   of the current turn, recording it. The decisions that produced the forked board are the live
-  game's. From the fork on, each seat keeps its live controller (Forge AI or random player) and
+  game's. From the fork on, each player keeps its live controller (Forge AI or random player) and
   decides afresh, as interventional forks do, but for the one play its scenario variant may force
   (FR-010b). A fork is kept whether or not its decisions match
   the ones the live game goes on to make; its records carry the decisions it made and are tagged
@@ -734,23 +734,23 @@ and that the reporting half never enters the control score.
   its rules. Each worker MUST keep and print a per-rule tally (matched, drawn, budget-blocked,
   taken, kept, precondition throws; `contracts/cli.md` § Match worker stop protocol), a
   registration's counts under each of its rules.
-- **FR-010b**: A directed rule's scenario variant MAY name one play its fork forces, made by a seat the
+- **FR-010b**: A directed rule's scenario variant MAY name one play its fork forces, made by a player the
   binding names: a cast or activation of a line of a bound source (chosen by API type, keyword or a
   test of the rule's own: the card's spell, its bestow cast, an activated ability whose cost
   sacrifices another permanent), at the actor's first priority in the fork's own step where the
   rules let it be played with its named targets, its targets named by binding role clause by clause
   (a clause left unnamed drawn from its legal targets by the fork's own random stream), X drawn, its
-  cost paid through the engine's own payment with the seat's choices; a "you may" asked by a named
+  cost paid through the engine's own payment with the player's choices; a "you may" asked by a named
   line of a bound source (by default its triggered abilities) answered yes or no, whenever the turn
   asks it; or an attack by a bound creature at a bound player or permanent in the turn's
-  declare-attackers step, added to the seat's own declaration. A modal
+  declare-attackers step, added to the player's own declaration. A modal
   line (a charm) is no line a forced play makes: the engine's cast asks its modes afresh, so its
   forced play has no legal line. Any card a play names (its source, a target, a defender),
   whatever the play's kind, may be a card the edit puts on the battlefield, bound on the
-  edited copy. The forcing seat is attached in the fork's copy only. Every other
-  decision in the fork stays the seat's own (FR-010). A forced play is recorded as a live play is,
+  edited copy. The forcing player controller is attached in the fork's copy only. Every other
+  decision in the fork stays the player's own (FR-010). A forced play is recorded as a live play is,
   by the fork's own recorders, with no record member marking it forced: a directed fork's records
-  may hold a play its seat was made to make, and which scenario variants force what is fixed per rule in the
+  may hold a play its player was made to make, and which scenario variants force what is fixed per rule in the
   registry (FR-014a). A fork whose forced play has no legal line or target after the edit, is not
   made by the end of its step (an answer: of the turn), or whose cost is not paid (the AI's own
   check says it cannot pay at the first priority where the rules let the line be played, before any
@@ -788,7 +788,7 @@ and that the reporting half never enters the control score.
   change which card sits in one of them, or empty a library (`move_card`). The existing damage-step probe is the
   "remove a keyword" operation. This feature MUST build all ten operations, the existing one
   reused, so every classified scenario variant has its operation; a scenario variant marked unclassifiable (FR-003)
-  has none. No operation forces a choice, a target or a timing on a seat; the one play a
+  has none. No operation forces a choice, a target or a timing on a player; the one play a
   scenario variant may force beside its operation is FR-010b's.
 - **FR-011a**: Each operation MUST edit the fork's copy without the event the change would raise in
   a game. `remove_permanent` removes the permanent from combat, unattaches what is attached to it
@@ -944,7 +944,7 @@ and that the reporting half never enters the control score.
   playability hook MUST NOT produce decision records, because Forge filters a spell on timing
   before the hook and calls it for the player with priority only. The collector's
   `PlayabilityVerdict` MUST compute `can_play`,
-  `affordable` and `has_legal_target` for both seats from the rules alone: costs without the AI's
+  `affordable` and `has_legal_target` for both players from the rules alone: costs without the AI's
   cost preferences, each targeting clause's candidates against the clause's minimum, a charm by how
   many offered modes have reachable targets. The random player MUST filter its own plays on the same
   verdict.

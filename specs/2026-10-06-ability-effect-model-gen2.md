@@ -219,16 +219,16 @@ Base-spec sections this spec amends
 
 ## 6.1 Random player
 
-- `python -m sealed match-outcomes --random-player-share F` (default 0) makes one seat a
-  random player in a share `F` of matches. The seat is chosen at random per match, and the
-  other seat is always the standard Forge AI.
+- `python -m sealed match-outcomes --random-player-share F` (default 0) makes one player a
+  random player in a share `F` of matches. The player is chosen at random per match, and the
+  other player is always the standard Forge AI.
 - `--random-player-probability P` is the chance that the random player acts at random at a
   decision point.
 - The random player overrides four decision points: the spell or ability to play, its
   targets, the attackers to declare, and the blocks to assign. At each, with probability
   `P`, it draws from the legal options as below; otherwise it takes the Forge AI's choice.
   Land drops, mana payment and mulligans are always the Forge AI's.
-- Every priority the seat receives is a play decision point with its own `P` draw. No
+- Every priority the random player receives is a play decision point with its own `P` draw. No
   per-step or per-turn cap applies.
 - How each random draw is made:
 
@@ -240,7 +240,7 @@ Base-spec sections this spec amends
   | targets | a target count drawn uniformly between the ability's minimum and maximum, then that many distinct legal targets picked uniformly |
 
   A declaration or target set Forge rejects as illegal is redrawn. After a retry limit set
-  in code, the seat takes the Forge AI's choice for that decision.
+  in code, the random player takes the Forge AI's choice for that decision.
 - A play the random draw picked has every choice made while it is cast or activated drawn
   at random, with no `P` gate. Only its mana payment is the Forge AI's.
 
@@ -248,15 +248,15 @@ Base-spec sections this spec amends
   |---|---|
   | targets | as above |
   | modes | a count uniform between the charm's minimum and maximum, then that many modes uniform among those Forge allows, repeating only where the charm permits; a Pawprint charm draws one mode at a time among those whose pawprint cost still fits, until the budget is spent |
-  | X | uniform from the smallest legal X to the largest the seat's available mana can pay |
+  | X | uniform from the smallest legal X to the largest the random player's available mana can pay |
   | additional-cost choices (sacrifice, discard, exile, tap) | that many distinct legal objects, uniform |
 
   A draw Forge rejects as illegal or unpayable is redrawn. After the retry limit, the play
-  is abandoned and the play draw repeats over the remaining candidates. The seat passes
+  is abandoned and the play draw repeats over the remaining candidates. The random player passes
   when none remains. Choices made while the play resolves stay the Forge AI's. A play the
   Forge AI chose keeps its own choices, with only its targets under the `P` draw.
 - The `P` draw comes before the Forge AI's computation. When it fails, the Forge AI
-  decides and its hooks write records as for a Forge seat. When it succeeds, the AI's
+  decides and its hooks write records as for a Forge AI player. When it succeeds, the AI's
   decision code does not run, and the random player writes the records that code's hooks
   would have written, through the same emitters, from the lists it draws from:
   - a `decision` record per candidate it evaluated, sampled at `--playability-rate` as the
@@ -266,11 +266,11 @@ Base-spec sections this spec amends
 
   It stamps its own `attackers` and `blockers` records `what_if = false` and writes no
   what-if records.
-- While the seat still has a land drop this turn and a land is playable, it makes no `P`
+- While the random player still has a land drop this turn and a land is playable, it makes no `P`
   draw at a play decision point. The Forge AI decides that priority, so the land drop stays
   the AI's. Random plays begin once the drop is used or no land is playable.
 - The random player is a `PlayerControllerAi` subclass the match worker installs on one
-  seat. No engine hook is added or changed, and the `effect-record-hooks` branch is
+  player. No engine hook is added or changed, and the `effect-record-hooks` branch is
   unchanged.
 - A match with a random player writes effect records only, never `match-outcomes.txt` or
   `cards-played.txt`.

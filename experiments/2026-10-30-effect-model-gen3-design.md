@@ -252,7 +252,7 @@ answered, so a sorcery the AI weighs during the opponent's turn is written as pl
 returns before the hook for a candidate that fails it, so every `can_play = false` in the corpus
 comes from the random player.
 
-**On the AI seat, gen-1 and gen-2 `has_legal_target` and `affordable` record the AI's choices
+**On a Forge AI player, gen-1 and gen-2 `has_legal_target` and `affordable` record the AI's choices
 rather than the rules.** `has_legal_target` reads whether the AI had set targets on the candidate.
 The AI sets targets only when its evaluation gets that far and finds a target it wants, so a
 candidate the AI put off is written with no legal target. `affordable` comes from
@@ -628,7 +628,7 @@ variant describes a different board, not an event on the board, and a trigger th
 add a change no scenario variant states.
 
 **Forcing a choice, a target or a timing in a fork is rejected, so those scenario variants keep no
-operation in gen-3.** From the fork on, each seat decides afresh with its own controller. Forge's AI makes each
+operation in gen-3.** From the fork on, each player decides afresh with its own controller. Forge's AI makes each
 kind of choice through its own callback: targets, modes, payment, attackers and blockers. Forcing one
 choice would mean overriding that callback inside the fork's controllers, for every kind of choice a
 scenario variant names. A scenario variant that differs by timing needs the fork to wait for another step, which
@@ -1322,7 +1322,7 @@ and the horsemanship blocker's lift against flying and fear attackers should fal
 
 ### The model has to learn every rule that depends on whose turn or which step it is, and collection records which check decided each one
 
-**Gen-3 computes all three verdict bits in the collector, from the rules alone, for both seats.** The
+**Gen-3 computes all three verdict bits in the collector, from the rules alone, for both players.** The
 AI's hook passes only the candidate, before the AI evaluates it and ahead of its `canPlay` filter.
 The collector's `PlayabilityVerdict` checks mana and additional costs without the AI's cost
 preferences. It counts each targeting clause's candidates against the clause's minimum. It judges a
@@ -1330,7 +1330,7 @@ charm by how many of its offered modes have reachable targets. The random player
 plays on the same verdict.
 
 **Each candidate carries a fourth verdict bit, `timing`, and Forge's own answer is the label.** The
-bit holds `canCastTiming`, computed by `PlayabilityVerdict` for the AI seat and the random player
+bit holds `canCastTiming`, computed by `PlayabilityVerdict` for a Forge AI player and the random player
 alike. Recomputing the rule in Python from the snapshot would miss what Forge already applies:
 
 - flash granted by a static, such as Leyline of Anticipation or Vedalken Orrery;
@@ -1457,7 +1457,7 @@ its timing: rule 305.3 lets a player play a land only on their own turn, where a
 `casting_speed`, and is special only for the reasons a spell is, the land-play limit among them.
 
 **The random player still draws from every enumerated candidate.** Sampling decides which candidates
-are written, not which the seat may play, so its plays and its records still agree on every
+are written, not which the random player may play, so its plays and its records still agree on every
 candidate they share.
 
 **Writing one snapshot per priority stop, shared by its candidates, was rejected.** Every candidate
@@ -1648,7 +1648,7 @@ found only in rich boards argues against. Whatever share is chosen, the validati
 games between two Forge AIs.
 
 **A softer random player stays outside gen-3.** Instead of drawing uniformly at half its decisions,
-the seat would choose among the Forge AI's better options with some temperature. Its play would
+the random player would choose among the Forge AI's better options with some temperature. Its play would
 stay plausible but differ from the AI's, without throwing creatures away. It depends on whether
 Forge's AI exposes a ranking of its options, which has not been checked.
 

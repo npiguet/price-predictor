@@ -163,14 +163,14 @@ drawn. A line is chosen by `ForcedPlay.Line.SPELL` (the card's own cast, no alte
 `Line.keyword(name)` or a test of the rule's own; names are strings, read only inside a fork. A
 modal line (a charm) is no line a forced play makes: `RandomSpellPlayer.play` asks its modes
 afresh (`CharmEffect.makeChoices`), so its forced play has no legal line. The fork attaches the
-play to its actor's seat in the copy only: a random player consults it first (`ForcedPlaySeat`), a
-plain AI seat is replaced by a `ForcingSeatController`. At the actor's first priority in the step
+play to its actor in the copy only: a random player consults it first (`ForcedPlayPlayer`), a
+plain Forge AI player is replaced by a `ForcingPlayerController`. At the actor's first priority in the step
 where the rules let the line be played (`PlayabilityVerdict`) with its named targets legal
-(`canTarget`), the seat plays it through `RandomSpellPlayer.play`, the engine's own paid cast
+(`canTarget`), the actor plays it through `RandomSpellPlayer.play`, the engine's own paid cast
 path, its cost paid with the AI's own choices. An answer is given only to an optional trigger or
 a confirmation its named line of the source asks, reported through the engine's confirm hook as an
-AI answer is; a "you may pay" stays the seat's AI's to answer. The attack is added to the
-seat's own declaration and checked with `CombatUtil.validateAttackers`. A paid forced play is
+AI answer is; a "you may pay" stays the Forge AI's to answer. The attack is added to the
+actor's own declaration and checked with `CombatUtil.validateAttackers`. A paid forced play is
 written by the fork's recorders as a live play, with no member marking it. The controller only
 flags what fails; `ForkPlayForward` throws the refusal between main-loop steps and after the
 turn, before the fork's lines are written: `forced play has no legal line`

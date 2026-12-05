@@ -43,7 +43,7 @@ average. The table reads gen-2's first arm, which predicts 46 output fields per 
 every line of a permanent, ties each line to its card, rebalances by rule and puts every field on
 one scale in the loss. Gen-4 starts from gen-3's per-field scores rather than gen-2's.
 
-### The model sees both players' hidden information, though it is meant to play from one seat
+### The model sees both players' hidden information, though it is meant to play as one player
 
 **Gen-3's input shows the model every card a player could not see.** Collection is omniscient by
 design: a record holds both hands, the real face of every face-down card and the order of each
@@ -132,7 +132,7 @@ Treasure and a creature, Forge's AI cast Deadly Dispute this way on every seed t
 2026-11-23 pilot played only AI against AI, and at least 17 of its 5,080 casts with a sacrifice cost
 were paid this way, some with another untapped source of the paid colour. That count is a lower
 bound: collection keeps one record per kind of mana ability per game, so most such casts cannot be
-checked. Gen-3's random player, a seat that draws its plays at random among the legal ones, pays its
+checked. Gen-3's random player, a player that draws its plays at random among the legal ones, pays its
 mana through the same AI code and inherits the fault. Gen-3 leaves Forge's payment code as it is.
 
 ### An ability two saga chapters grant reaches the model with no text
@@ -167,7 +167,7 @@ add to a records directory collected against another digest, and `build-corpus` 
 records too. Gen-3's records collected before the change would therefore no longer build into a
 corpus with the new conversion.
 
-### Two words in the effects code mean something other than the glossaries say
+### The effects code calls an evaluation baseline a variant
 
 **The effects code calls an evaluation baseline a "variant", a third meaning beside the two the
 effects glossary gives the word.** The glossary's altered card is a real card's script with one
@@ -186,15 +186,6 @@ zeroed or with its text encoder replaced, so that the evaluation can measure wha
 compare against. The checkpoint field that records which one a run trained, the ability cache's
 `.{variant}` file suffix and the error refusing a mismatched baseline checkpoint carry the same
 word. Gen-3 keeps these names.
-
-**About 450 uses of "seat" in the effects code mean a player in a game, but the draft glossary's
-seat is a drafter's position at a draft table.** The effects glossary already names the random
-player that way and lists "random seat" as a term to avoid. The code still says seat in the
-connector's `effects` package and in the `effects` Python package, tests included. The main names
-are `ForkSeats`, `ForcedPlaySeat` and `ForcingSeatController` in Java, and `SeatPolicy`, whether
-the acting player was Forge's AI or the random player, and `seat_games`, the games the random
-player played in, in Python. The random player's own Java classes, `RandomPlayerController` and
-the classes beside it, add about 180 more. Gen-3 keeps these names.
 
 ## Description of the experiment
 
@@ -252,20 +243,20 @@ training records.** Gen-3 scores each field that way on the card-disjoint stratu
 checkpoints, so the training side and checkpoint selection share their bookkeeping and keep their
 data apart.
 
-### The model sees the board from one seat
+### The model sees the board as one player sees it
 
-**Gen-4 shows each record from one player's seat and masks what that player cannot see.** The seat
-is the point-of-view player, chosen independently of the player who acts in the record. The reader
+**Gen-4 shows each record as one player sees it and masks what that player cannot see.** That
+player is the point-of-view player, chosen independently of the player who acts in the record. The reader
 replaces the other player's hand by a count of its cards, and drops the real faces of that player's
 face-down cards with the lines printed on them. It may also mask that player's library top and the cards it
 exiled face down. The records stay omniscient, so the change is in the reader alone and needs no
 recollection.
 
 **Three questions are open.**
-- Which seat a record is shown from: fixed for a whole game, drawn for each example, or both.
-- What an outcome the seat cannot predict does to the loss, such as a random discard from the other
+- Which player a record is shown as: fixed for a whole game, drawn for each example, or both.
+- What an outcome the point-of-view player cannot predict does to the loss, such as a random discard from the other
   player's hand or the card a tutor finds.
-- Which of the rules catalogue's 68 hidden-zone rules become unlearnable from one seat.
+- Which of the rules catalogue's 68 hidden-zone rules become unlearnable from one player's view.
 
 ### An output says how many cards from the top of a library are known
 
@@ -333,7 +324,7 @@ line's sidecar entry.** The Python copy of Forge's formatting then serves only t
 while a game runs, which no sidecar line describes. The change goes in before the cards are
 converted for gen-4's first collection, so no collected record has to be given up for it.
 
-### The effects code says baseline and player where it says variant and seat
+### Gen-4 renames the evaluation variant to baseline
 
 **Gen-4's flags and fields call an evaluation baseline a baseline.** `--variant` becomes
 `--baseline` on `train-effect-model` and `encode-abilities`, and leaving it unset trains or encodes the shipping
@@ -342,11 +333,6 @@ model, which `--variant full` names in gen-3. `--variant-checkpoint NAME=PATH` b
 error follow. Gen-4's loader then refuses gen-3's checkpoints and baseline caches, and gen-4 trains
 and encodes its own. The effects glossary has no entry for baseline and needs one before the
 rename.
-
-**Gen-4 renames every "seat" in the effects code that means a player in a game to player.**
-`ForkSeats`, `ForcedPlaySeat`, `ForcingSeatController`, `SeatPolicy` and `seat_games` are the
-main names, and the random player's Java classes are renamed with them. The draft code keeps its
-seats, which are positions at a draft table.
 
 ## Result
 

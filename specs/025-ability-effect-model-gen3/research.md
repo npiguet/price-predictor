@@ -44,7 +44,7 @@ Collection (Java and the record envelope):
 | `ProvenanceResolver` | `FE/ProvenanceResolver.java:57-90`; Secondary handling `FC/FaceParser.java:445-461` | **Reuse.** It already resolves all five trait kinds. |
 | `PlayabilityVerdict`, `DecisionCandidate`, `PlayabilityChannel` | `FE/PlayabilityVerdict.java:38-105`; `FE/DecisionCandidate.java` (`legalTargetsOf :72-89`, cap `:21`); `FE/PlayabilityChannel.java:61-80, 180-237` | **Extend.** Add `timing`, `failed_checks` and the static-prohibition check. Lift the 32-target cap and the top-clause-only walk. Decision records come from a collector-side enumerator (Decision C3). Attackers records become one per attacker. |
 | `CollectionCaps` (Java and Python), flag plumbing | `FE/CollectionCaps.java`; `FC/MatchWorkerMain.java:223`; `src/sealed/infrastructure/effect_collection_flags.py:28` `add_cap_flags`; `src/sealed/infrastructure/cli.py:1017`; `E/domain/collection_caps.py` | **Extend** with the directed-fork properties and `effect.count.dropped.events`. `test_collection_caps.py` pins both spellings. |
-| Random player | `FC/RandomPlayerController.java:248-277` `playableCandidates`; `FC/RandomPlayerLobbyPlayer.java:46-49`; `FC/GamePlayer.java:224-239` | **Extend** for FR-040 and for seats inside a fork (Decision D4). |
+| Random player | `FC/RandomPlayerController.java:248-277` `playableCandidates`; `FC/RandomPlayerLobbyPlayer.java:46-49`; `FC/GamePlayer.java:224-239` | **Extend** for FR-040 and for players inside a fork (Decision D4). |
 
 Model, curation and evaluation (Python):
 
@@ -425,7 +425,7 @@ The loop boundary is the mechanism the spec's intent needs. Spec correction S1(1
 #### C3. Decision candidates come from a collector-side enumerator at the priority-settled signal
 
 **Decision**: at the priority-settled signal, `PriorityCandidates` enumerates both players' candidates
-(spell abilities of every available card, both seats) and computes each verdict from the rules:
+(spell abilities of every available card, both players) and computes each verdict from the rules:
 `canPlay`, `canCastTiming`, the per-check methods, the static prohibitions with their responsible
 static, the existing affordability path, and every targeting clause through `TargetingClauses`.
 `can_play` is `canPlay` and `canCastTiming` and no static prohibition. A check Forge evaluates alone
@@ -521,7 +521,7 @@ would need upkeep for every new card).
 #### C9. The random player skips a free activation that changed nothing, until the turn ends
 
 **Decision**: `HeldResolutionWindow.close` reports an empty effect half for an activation whose cost
-half paid no mana and moved no card. The seat keeps a per-turn set of (card, ability key) and
+half paid no mana and moved no card. The random player keeps a per-turn set of (card, ability key) and
 filters them from `playableCandidates`. The set clears at the next turn.
 
 ### Directed forks
@@ -570,7 +570,7 @@ The three board-membership operations exist because the first classification pas
 scenario variants add or remove a permanent or change a card in a hand, library or graveyard (user decision,
 2026-11-02).
 
-**Alternatives considered**: forcing a choice, a target or a timing on a seat inside the fork
+**Alternatives considered**: forcing a choice, a target or a timing on a player inside the fork
 (rejected by the user for gen-3: each kind of choice is a separate AI callback to override, and a
 timing scenario variant changes when to fork rather than the board; such scenario variants stay unclassifiable).
 
@@ -584,7 +584,7 @@ copy. Forge-side tests check each on a copy.
 **Rationale**: a fork played to the end of the turn would otherwise drop end-step delayed triggers
 such as Sneak Attack's sacrifice. Chosen by the user over accepting the loss or stopping forks early.
 
-#### D4. A fork is played forward with its own collectors and its own seats
+#### D4. A fork is played forward with its own collectors and its own players
 
 **Decision**: `ForkPlayForward` loops `fork.getPhaseHandler().mainLoopStep()` until the turn number
 changes or the game ends, under the existing fork exception guard. During that span, hook handlers
@@ -599,8 +599,8 @@ own flags. FR-057's forks resolve the stack and stop, under the existing fork ru
 **Rationale**: hooks are JVM-global `volatile` slots (`FG/ability/EffectRecordHook.java`), and the AI
 evaluates candidates on a separate thread (`FA/AiController.java:1642-1731`), so a thread-local
 dispatch would miss fork callbacks. `GameCopier.clonePlayer` keeps the lobby-player subclass but never
-attaches the new controller, so the seat would otherwise play as the plain AI. Drawing the seed from
-the match source would shift later games' seats. Spec correction S1(2): interventional forks resolve
+attaches the new controller, so the cloned random player would otherwise play as the plain AI. Drawing the seed from
+the match source would shift later games' random-player draws. Spec correction S1(2): interventional forks resolve
 the stack and stop; they do not play the turn on.
 
 Forge's AI decisions in a fork draw from a random stream of the fork's own (`Forks.isolated` puts a
