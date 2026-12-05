@@ -38,8 +38,9 @@ Thumbs.db
 .coverage
 htmlcov/
 
-# Downloaded data: nothing under resources/ is committed
-/resources/
+# Downloaded data: nothing under resources/ is committed, except the card scripting reference
+/resources/*
+!/resources/CARD_SCRIPTING_REFERENCE.md
 
 # Java / Maven
 target/
