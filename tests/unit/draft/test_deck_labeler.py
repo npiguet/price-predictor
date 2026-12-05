@@ -13,7 +13,7 @@ _DIM = 64  # >= FEATURE_COUNT (32) and divisible by the head counts below
 
 
 class _FakeLocator:
-    """Embeddings by name (IS_LAND=0 -> all spells); no card text."""
+    """Embeddings by name (IS_LAND=0 -> all nonland cards); no card text."""
 
     def __init__(self) -> None:
         self._tbl: dict[str, np.ndarray] = {}

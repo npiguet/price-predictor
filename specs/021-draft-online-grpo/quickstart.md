@@ -42,7 +42,7 @@ python -m draft train-draft-agent-online \
 - `--build-method greedy` matches the corpus the gen-1 agent was trained on.
 - `--agent-temp` is **required** and must name the learner. Start the learner at
   `2.0` and check the exploration band in Step 2. Every other label is omitted
-  here, so the frozen anchor and the Forge bots play argmax — the default, and
+  here, so the frozen anchor and the Forge AIs play argmax — the default, and
   what you want unless you are deliberately experimenting with a sampled field.
 - Keep the log: it is the run's provenance record (round-by-round config +
   diagnostics), and `--seed` does not make Forge-side rollouts reproducible.
@@ -74,7 +74,7 @@ the whole run, not just round 0.
 
 The two KLs answer different questions and you need both when sizing `--lr`:
 `KL(prev||new)` is this round's step, `KL(init||new)` is how far the policy has
-travelled from its warm start. A near-zero per-round KL does *not* mean the policy
+travelled from its starting checkpoint. A near-zero per-round KL does *not* mean the policy
 is standing still — small steps in a consistent direction accumulate — so read
 the cumulative one before deciding a run is stuck.
 

@@ -92,7 +92,7 @@ Full findings: [`research.md#codebase-survey`](./research.md#codebase-survey).
   but follow its conventions exactly). No silent duplication; no rename needed.
 - **Adjacent prior art**: ~11 sub-problems reused (Forge supervisor/restart,
   JVM launch helpers, picker/SA deck build, `score_decks`, card locator,
-  embedding layout, checkpoint store, warmup+clip recipe, resume/bootstrap
+  embedding layout, checkpoint store, warmup+clip recipe, resume/starting-checkpoint
   guard, JSONL partial-line tolerance); 1 genuinely new (booster→state geometry).
 - **Convention alignment**: mirrors `sealed` (folder layout, CLI wiring,
   one-way dependency, store/worker patterns, test style); `DraftWorkerMain`

@@ -39,7 +39,7 @@ def _add_online_agent_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--learner", action="append", default=None, metavar="LABEL=PATH",
         help="The agent under training (required, exactly one). LABEL is its mix "
-             "label; PATH warm-starts the policy at round 0. A bare PATH is not "
+             "label; PATH is the starting checkpoint of the policy at round 0. A bare PATH is not "
              "accepted — the label is load-bearing.",
     )
     parser.add_argument(

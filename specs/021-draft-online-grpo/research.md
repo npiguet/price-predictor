@@ -52,8 +52,8 @@ and the checkpoint format as-is.
 | Shared card-embedding table + per-pick collate | `train_draft_agent_rl._Loader`, `_collate`, `RLExample` | **Mirror structurally** (a smaller sibling): the gen-3 loader drops `critic_active`, `value`, GAE fields and the multi-corpus split, keeping `card_idx`-into-shared-table memoization and the length-bucketed collate. |
 | `.npz` card embeddings | `sealed/infrastructure/converted_card_locator.py` — `ConvertedCardLocator.load_embedding` (memoized by name) | **Reuse unchanged.** One locator instance shared by the labeler, the pick services, and the trainer, so each card's `.npz` is decompressed once per run (D14). |
 | Batched policy forward at temperature `T` over PACK positions | `agent_pick_service._select` (single pick), `train_draft_agent_rl._compute_loss` (batched) | **Reuse the batched form.** The update and the diagnostics pass are the same masked-softmax-over-`PACK`-at-`T` computation, batched. |
-| Checkpoint round-trip + architecture/width fail-fast | `train_draft_agent_rl._check_dims`, `AgentRegistry.build` geometry checks | **Reuse.** Same messages/behaviour for the learner's warm start (spec FR-024). |
-| CLI subparser + lazy import + `set_defaults(func=…)` + exit codes | `draft/infrastructure/cli.py` | **Reuse the convention** for `train-draft-agent-online`. `cli_resume.resolve_resumable_args` is **not** used — gen-3 has no `--resume` (each run is a fresh online run from `--learner`'s warm start). |
+| Checkpoint round-trip + architecture/width fail-fast | `train_draft_agent_rl._check_dims`, `AgentRegistry.build` geometry checks | **Reuse.** Same messages/behaviour for the learner's starting checkpoint (spec FR-024). |
+| CLI subparser + lazy import + `set_defaults(func=…)` + exit codes | `draft/infrastructure/cli.py` | **Reuse the convention** for `train-draft-agent-online`. `cli_resume.resolve_resumable_args` is **not** used — gen-3 has no `--resume` (each run is a fresh online run from `--learner`'s starting checkpoint). |
 
 ### Convention alignment
 
@@ -399,7 +399,7 @@ cadence; "no guard" now means specifically *no held-out-loss guard*.
 every round and to `models/draft/agent/{timestamp}.pt` every `--snapshot-every`
 rounds (and once at run end/interrupt). `epoch` carries the round index;
 `best_validation_loss` is written as `inf` (no held-out metric exists — FR-026);
-`critic_mean`/`critic_std` are carried through from the base checkpoint
+`critic_mean`/`critic_std` are carried through from the starting checkpoint
 unchanged; `training_config` is the resolved run config; `rl_metadata` is
 
 ```python
@@ -408,8 +408,8 @@ unchanged; `training_config` is the resolved run config; `rl_metadata` is
  "agent_temperatures": dict(agent_temperatures), "drafts_per_round": n}
 ```
 
-`generation` is read from the base checkpoint's `rl_metadata["generation"]`
-(defaulting to 1 for a gen-1 base) + 1, exactly as the gen-2 trainer does.
+`generation` is read from the starting checkpoint's `rl_metadata["generation"]`
+(defaulting to 1 for a gen-1 starting checkpoint) + 1, exactly as the gen-2 trainer does.
 
 **Rationale**: FR-026/FR-027/FR-028 verbatim; no store change is needed because
 `rl_metadata` is already free-form and optional.
@@ -430,7 +430,7 @@ startup echo and in quickstart.md rather than enforced.
 `RANDOM_SEED = 42` convention. Claiming full reproducibility would be false
 advertising for a loop whose data comes from an unseeded JVM.
 
-### D13 — No `--resume`; the run is defined by `--learner`'s warm start
+### D13 — No `--resume`; the run is defined by `--learner`'s starting checkpoint
 
 **Decision**: gen-3 has no `--resume` and no resume-precedence flag resolution
 (`cli_resume` is not used). Continuing a run means pointing `--learner` at the
@@ -551,7 +551,7 @@ provenance but never read back, consistent with D13's no-`--resume` decision.
 ## D17 — Cumulative KL from a third resident model (added 2026-08-05)
 
 **Decision**: keep a third resident `DraftAgentModel` holding `π_0` — the
-learner's warm-start weights, frozen for the run — and report
+learner's starting-checkpoint weights, frozen for the run — and report
 `KL(π_0 ‖ π_{k+1})` on the movement axis beside the existing per-round
 `KL(π_k ‖ π_{k+1})`. It is computed in the **same** batched `no_grad` sweep
 (D9), as one extra forward per batch.
@@ -567,7 +567,7 @@ the log. `KL(π_0 ‖ π_k)` answers it in one number, which is the figure LR
 calibration actually needs.
 
 **Why a dedicated model rather than the anchor's service**: `π_0` is the
-*learner's* warm start. It equals the anchor only when `--learner` and
+*learner's* starting checkpoint. It equals the anchor only when `--learner` and
 `--frozen` name the same file — the quickstart's recommended setup, but not
 required (§ 8.1 documents basing off gen-2 while anchoring to gen-1). Borrowing
 the anchor would make the figure silently wrong in that case, and detecting

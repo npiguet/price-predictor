@@ -207,7 +207,7 @@ def _add_train_schedule_flags(parser: argparse.ArgumentParser) -> None:
 
 
 def _add_train_start_flags(parser: argparse.ArgumentParser) -> None:
-    """What the run starts from: a run to continue, or weights to bootstrap from."""
+    """What the run starts from: a run to continue, or weights to start from."""
     parser.add_argument(
         "--resume", default=None,
         help="Continue a run: restore weights+optimizer+epoch+best validation loss and "
@@ -216,7 +216,8 @@ def _add_train_start_flags(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--checkpoint", default=None,
-        help="Bootstrap fresh run from weights only; architecture flags forbidden; xor --resume.",
+        help="Starting checkpoint: start a fresh run from its weights only; "
+             "architecture flags forbidden; xor --resume.",
     )
 
 
@@ -243,8 +244,8 @@ def _train_start_refusal(args: argparse.Namespace) -> bool:
     if args.resume is not None and args.checkpoint is not None:
         print(
             "Error: --resume and --checkpoint are mutually exclusive: --resume "
-            "continues an existing run; --checkpoint bootstraps a fresh run from "
-            "another agent's weights.",
+            "continues an existing run; --checkpoint starts a fresh run from the "
+            "starting checkpoint's weights (another agent's).",
             file=sys.stderr,
         )
         return True

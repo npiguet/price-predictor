@@ -60,7 +60,7 @@ Trains policy + critic jointly on a recorded corpus.
 | `--evals-per-epoch` | 100 | Validate + checkpoint this many times per epoch ("mini-epochs") (FR-039). Resumable. |
 | `--patience` | 30 | Early-stop after this many mini-epochs w/o val improvement (FR-039). Resumable. |
 | `--resume <ckpt>` | none | Continue a run: restore weights+optimizer+epoch+best-val and inherit its training settings (CLI flags override; **architecture flags forbidden**); mutually exclusive with `--checkpoint` (FR-039, SC-006). |
-| `--checkpoint <ckpt>` | none | Bootstrap fresh run from weights only; **architecture flags forbidden**; mutually exclusive with `--resume` (FR-039). |
+| `--checkpoint <ckpt>` | none | Starting checkpoint: start a fresh run from its weights only; **architecture flags forbidden**; mutually exclusive with `--resume` (FR-039). |
 
 Resumable flags (every flag above except the architecture flags) resolve with the
 precedence **explicit CLI value > resumed checkpoint's stored setting > default**, so

@@ -93,7 +93,7 @@ def start_model(
     config: TrainDraftAgentConfig, store: DraftAgentStore, corpus: PreparedCorpus,
     device: torch.device,
 ) -> tuple[_Resume, BatchSource]:
-    """The fresh, resumed or warm-started model, and what its batches are built
+    """The fresh, resumed or starting-checkpoint model, and what its batches are built
     from; a loaded checkpoint's stored standardization replaces the corpus's."""
     resume, ck_mean, ck_std = _resume_or_build(config, store, corpus.shape)
     mean, std = corpus.mean, corpus.std

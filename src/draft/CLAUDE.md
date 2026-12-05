@@ -24,7 +24,7 @@ Where the rest lives:
 
 - `generate-draft-data` — Python supervisor plus Java `DraftWorkerMain`; drafts whole pods, builds and scores every drafter's deck, appends to `drafts.jsonl`. A trained agent can pilot drafters.
 - `train-draft-agent` — gen-1: imitation policy and critic, trained jointly from a drafts corpus.
-- `train-draft-agent-rl` — gen-2: on-policy actor-critic fine-tuning over a corpus the reference checkpoint generated.
+- `train-draft-agent-rl` — gen-2: on-policy policy-critic fine-tuning over a corpus the reference checkpoint generated.
 - `train-draft-agent-online` — gen-3: one in-process generate → update → discard loop.
 - `analyze-generated-decks` — deck composition and `deck_score` summary for one agent's drafters of a drafts corpus.
 - `play-draft-games` — plays matches between drafters of the same pod; the measure that is not a function of the deck scorer.

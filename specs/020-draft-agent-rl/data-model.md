@@ -13,7 +13,7 @@ Dataclass mirroring `TrainDraftAgentConfig`, in
 
 | Field | Type | Default | Notes |
 |---|---|---|---|
-| **`checkpoint`** | `Path` | _required_ | Reference πₖ: warm-starts actor+critic, is the KL anchor, and must have generated `drafts_path` (FR-002). Bootstrap-from-weights (not `--resume`). |
+| **`checkpoint`** | `Path` | _required_ | Reference πₖ: is the starting checkpoint of policy and critic, is the KL anchor, and must have generated `drafts_path` (FR-002). Starting-checkpoint weights (not `--resume`). |
 | `drafts_path` | `Path` | `output/draft/drafts.jsonl` | The on-policy corpus; **sole** source of the policy gradient (FR-003). |
 | **`critic_corpus`** | `tuple[Path, ...]` | `()` | Extra off-policy corpora, critic regression only (FR-004, repeatable). |
 | **`learner_agents`** | `tuple[str, ...]` | _required_ | Whitelist of agent names whose seats feed the policy gradient (FR-005). Non-empty (FR-017). |
@@ -126,7 +126,7 @@ Existing fields unchanged: `model_state_dict`, `optimizer_state_dict`, `epoch`,
 
 ```
 TrainDraftAgentRLConfig ──drives──> RL use case
-   │ checkpoint (πₖ) ──► DraftAgentModel (actor+critic)  +  frozen π_ref copy
+   │ checkpoint (πₖ) ──► DraftAgentModel (policy and critic)  +  frozen π_ref copy
    │ drafts_path ──read_records──► DraftRecord ──loader──► Trajectory[] ──► RLExample[]
    │ critic_corpus[] ──read_records──► DraftRecord ──loader──► RLExample[] (critic_active only)
    ▼

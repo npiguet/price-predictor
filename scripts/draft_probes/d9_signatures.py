@@ -3,7 +3,7 @@
 Every gen-4 run drifts at a near-constant rate whether or not its rounds carried
 signal (`d5_corpus.py`, analysis 3). So a habit that grows monotonically across
 the generations might be what made the agent stronger, or might be what a
-fixed-step walk away from the warm start produces on its own. The two readings
+fixed-step walk away from the starting checkpoint produces on its own. The two readings
 have the same shape and different consequences, and nothing in the study so far
 separates them.
 
@@ -78,7 +78,7 @@ class Subject:
 
 # Margins and per-generation pick counts are from
 # experiments/2026-08-09-draft-agent-gen4-online-grpo.md; gen-3's ~110k picks are
-# the shared warm start every gen-4 candidate inherits.
+# the shared starting checkpoint every gen-4 candidate inherits.
 SUBJECTS = {
     "gen1": Subject("gen1", 0.000, 0),
     "gen3": Subject("gen3", 0.824, 110_000),

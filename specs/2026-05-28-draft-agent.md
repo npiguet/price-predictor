@@ -25,7 +25,7 @@ arrive in gen 2.
 **Gen 2 (out of scope):**
 
 - Integrating the trained policy as a live Forge draft seat (self-play).
-- RL fine-tuning of the policy (actor-critic, GAE).
+- RL fine-tuning of the policy (policy-critic, GAE).
 - Self-play data regeneration across generations.
 
 # Reused artefacts
@@ -376,7 +376,7 @@ Trains policy + critic jointly on a recorded corpus.
 | `--lr-decay-factor` | `0.1` | LR multiplier applied on each plateau. |
 | `--min-lr` | `lr × 1e-3` | Annealing floor; no decay below this. |
 | `--resume` | _(none)_ | Continue a stopped run: restore weights + optimiser + epoch counter + best-val + LR-anneal position, and inherit the checkpoint's training settings (resume precedence: explicit CLI flag > resumed setting > default). An overridden `--lr` is re-applied to the optimiser and restarts annealing. Architecture flags forbidden. Mutually exclusive with `--checkpoint`. |
-| `--checkpoint` | _(none)_ | Bootstrap a fresh run from this checkpoint's weights only. Architecture flags forbidden. Mutually exclusive with `--resume`. |
+| `--checkpoint` | _(none)_ | Start a fresh run from the starting checkpoint's weights only. Architecture flags forbidden. Mutually exclusive with `--resume`. |
 
 ## 5.3 Picker-vs-SA builder validation (script)
 
@@ -443,7 +443,7 @@ is gen 2.
 # Out of scope
 
 - Live integration of our policy as a Forge draft seat (self-play). Gen 2.
-- RL fine-tuning of the policy (actor-critic, GAE, REINFORCE/PPO). Gen 2.
+- RL fine-tuning of the policy (policy-critic, GAE, REINFORCE/PPO). Gen 2.
 - Surgical pack-2 forking / vine-style advantage estimation. Gen 2.
 - Self-play data regeneration. Gen 2.
 - Auxiliary opponent-archetype prediction head. Gen 2.

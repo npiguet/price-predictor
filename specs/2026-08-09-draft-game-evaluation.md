@@ -8,7 +8,7 @@ measurement gap this closes, and the sizing arithmetic live in
 
 # 1. The command
 
-`play-draft-games` samples pairs of decks drafted in the same pod from a `drafts.jsonl`
+`play-draft-games` samples pairs of decks of the same pod's drafters from a `drafts.jsonl`
 corpus, plays a match between each pair in Forge, and appends the results.
 
 It does not draft, build, or score decks; it consumes a corpus produced by

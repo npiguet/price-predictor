@@ -14,7 +14,7 @@ Runs the online, critic-free GRPO loop in one process: generate
 
 | Flag | Type | Default | Meaning |
 |---|---|---|---|
-| `--learner NAME=PATH` | `LABEL=PATH` | *(required, exactly one)* | The agent under training. `NAME` is its agent name; `PATH` warm-starts the policy at round 0. Its weights update every round, in memory. A bare `PATH` is **not** accepted — the label is load-bearing. |
+| `--learner NAME=PATH` | `LABEL=PATH` | *(required, exactly one)* | The agent under training. `NAME` is its agent name; `PATH` starts the policy at round 0 from it. Its weights update every round, in memory. A bare `PATH` is **not** accepted — the label is load-bearing. |
 | `--frozen NAME=PATH` | repeatable `LABEL=PATH` | *(none)* | An untrained reference bound to a checkpoint (e.g. the gen-1 anchor). Never enters the gradient. |
 | `--anchor NAME` | `LABEL` | sole `--frozen` label | Which frozen label is the anchor-margin baseline. Required only when more than one `--frozen` is given. |
 | `--mix "label:weight,…"` | mix spec | `gen-3:5,gen-1:3,forge-r30:1,forge-r100:1` | Per-drafter categorical over learner + frozen + Forge built-ins (`forge-full`, `forge-r30`, `forge-r100`). Weights are relative. |
@@ -103,7 +103,7 @@ The `generation N -> N+1` figure is the **lineage counter** written to
 `rl_metadata["generation"]` — `base_checkpoint's generation (1 when the base has
 no rl_metadata) + 1`, exactly as the gen-2 trainer computes it. It is independent
 of the `--learner` agent name: the run above is labeled `gen-3` in the mix but
-warm-starts from a gen-1 base, so its counter is `2`. Basing the same run off a
+starts from a gen-1 starting checkpoint, so its counter is `2`. Basing the same run off a
 gen-2 checkpoint prints `generation 2 -> 3`.
 
 The `rollout` line prints the **resolved** temperature map — every model label
@@ -129,7 +129,7 @@ Required properties (SC-003, SC-004):
 - `explore` carries entropy, perplexity and the off-argmax rate → collapse
   (`ppl → 1`, `off-argmax → 0`) is readable.
 - `movement` carries the pre-clip gradient norm, **both** KLs — to the previous
-  round and to the run's warm start — and the current learning rate. An
+  round and to the run's starting checkpoint — and the current learning rate. An
   over-large step is readable from `KL(prev||new)`; a step size too small to move
   the policy at all is readable only from `KL(init||new)` staying flat, since
   small consistent steps accumulate and a near-zero per-round KL does not imply a

@@ -18,7 +18,7 @@ The two offline trainers (`train-draft-agent`, `train-draft-agent-rl`) only; the
 
 ## `train-draft-agent-rl` (gen-2)
 
-- `--checkpoint` warm-starts actor and critic and is the KL anchor. It is exclusive with `--resume`.
+- `--checkpoint` is the starting checkpoint for policy and critic and is the KL anchor. It is exclusive with `--resume`.
 - `--drafts-path` is the on-policy corpus and the sole source of the policy gradient. `--critic-corpus` adds off-policy corpora for the critic only.
 - `--learner-agents` is required: the labels whose drafters feed the policy gradient. All non-failed drafters feed the critic.
 - `--rollout-temperature` is required and has no default. It must match the `generate-draft-data --temperature` that produced the corpus, because every policy distribution in the loss is evaluated at it.
@@ -56,7 +56,7 @@ Reading the margin:
 - The margin is field-relative. An improving learner also takes cards its podmates would have had; denial is draft strategy and the reward is itself pod-relative, so the margin is never discounted for it. It is reported with the field it was measured against.
 - Margins do not compare across a change of field: a different `--mix` or `--agent-temp`.
 - The two KLs answer different questions. A per-round `KL(π_k‖π_{k+1})` near zero does not show the policy is stationary, because small steps in a consistent direction accumulate; only the distance from `π_0` shows that.
-- `π_0` is the learner's own warm start, never the anchor.
+- `π_0` is the learner's own starting checkpoint, never the anchor.
 - A degenerate round (fewer than two surviving learner rewards, or reward std below `1e-8`) takes no optimizer step and logs `skipped (no signal)`.
 
 Checkpoints and run control:

@@ -1,5 +1,5 @@
 """The gen-1 model's start: the device, and a fresh model, a ``--resume`` or a
-``--checkpoint`` warm start, each checked against the cache's embedding width.
+``--checkpoint`` starting checkpoint, each checked against the cache's embedding width.
 """
 
 from __future__ import annotations
@@ -47,7 +47,7 @@ def _resume_or_build(
     if config.resume is not None:
         return _resume(config, store, shape.embedding_dim)
     if config.checkpoint is not None:
-        return _warm_start(config, store, shape.embedding_dim)
+        return _start_from_checkpoint(config, store, shape.embedding_dim)
     return _Resume(_fresh_model(config, shape), 0, float("inf"), None), 0.0, 1.0
 
 
@@ -81,7 +81,7 @@ def _resume(
     )
 
 
-def _warm_start(
+def _start_from_checkpoint(
     config: TrainDraftAgentConfig, store: DraftAgentStore, embedding_dim: int,
 ) -> tuple[_Resume, float, float]:
     """``--checkpoint``: the checkpoint's weights, a fresh optimizer from epoch 0."""

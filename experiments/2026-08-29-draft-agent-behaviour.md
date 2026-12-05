@@ -378,7 +378,7 @@ The gen-1 to gen-4 change is nearly twice as large on cards in the seat's own
 colours as on cards outside them, 4.28 against 2.39. A card that misses the 23
 contributes nothing to the score, so the gradient had nothing to say about it.
 The reward is the scorer applied to a *built* deck, which makes the builder's
-choice of 23 spells decide what the training could ever have spoken about.
+choice of 23 nonland cards decide what the training could ever have spoken about.
 `d6_buildfilter.py` runs three checkpoints on the same 36,036 states and reads
 the gen-4 minus gen-1 difference against the gen-4 sibling floor.
 
@@ -430,7 +430,7 @@ fixed-length step whatever the round contained: pre-clip norms average between
 7.5 and 8.4 against a clip of 1.0, in 100 % of the 2,093 rounds across four runs.
 How far the policy moved in a round is close to independent of how much the round
 had to teach, correlating with the round's reward standard deviation at only
-+0.211 ± 0.021. The policy therefore walks away from its warm start at a
++0.211 ± 0.021. The policy therefore walks away from its starting checkpoint at a
 near-constant rate, tracking round number at +0.985 in the promoted run, which
 kept going for 956 rounds after its best margin. A fixed-step walk crosses a
 ridge and keeps going, which is the mechanism behind a pattern gen-4's own record

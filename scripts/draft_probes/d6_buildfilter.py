@@ -1,7 +1,7 @@
 """D6 — where in a pack did the reinforcement learning actually move the policy?
 
 `deck_score` is computed on a *built* 40-card deck, so a card that does not make
-the drafter's best 23 spells contributes exactly zero to the reward. The gradient
+the drafter's best 23 nonland cards contributes exactly zero to the reward. The gradient
 therefore had nothing to say about the bottom of a pack. If the policy learned
 the reward's shape, the gen-4 − gen-1 logit residual should be a threshold
 function: large among cards that can plausibly make a deck, ≈ 0 among cards that

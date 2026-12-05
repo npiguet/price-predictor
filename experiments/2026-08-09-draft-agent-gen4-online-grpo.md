@@ -67,7 +67,7 @@ band of perplexity 2–3 and off-argmax 25–40 %, but it ran for 28 rounds unde
 `T = 2` lost the band mid-run and still produced the best candidate. The band and the
 outcome disagreed.
 
-Gen-4 warm-starts every run from the promoted gen-3 candidate
+Gen-4 starts every run from the promoted gen-3 candidate
 (`gen3/temperature-on-all-agents/lr1e-5_t2_20260805_221050.pt`) and uses it as the anchor as
 well.
 
@@ -371,7 +371,7 @@ improvement is worth. That is close to the builder's 73.9 %, and 92 matches put 
 about 5 points on the builder figure, so the two cannot be told apart. Changing who builds the
 deck buys roughly what a generation of better drafting buys.
 
-The winning builder holds a fixed 23 spells and under-plays nonbasic lands, because the scorer
+The winning builder holds a fixed 23 nonland cards and under-plays nonbasic lands, because the scorer
 it climbs reads a 24th card as dilution
 ([`2026-08-27-scorer-preferences.md`](2026-08-27-scorer-preferences.md), *A 24th card is nearly
 always refused*).
@@ -383,11 +383,11 @@ margin over any label is against `forge-native` rather than against any drafting
 ### Forge pads a tenth of its decks with basics rather than lowering its bar
 
 About a tenth of `forge-native` decks are not decks. Of the 615 built across the two runs, 65
-hold 21 or more lands in 40 cards, out to 33. Forge picks 22 spells if it can and fills the
+hold 21 or more lands in 40 cards, out to 33. Forge picks 22 nonland cards if it can and fills the
 rest of the deck with basic lands. Those decks win a tenth of their matches, and none at all
 past 25 lands, which costs `forge-native` around four points of win rate on its own.
 
-Two things leave Forge short of 22 spells. The first is the colour commitment: the drafter
+Two things leave Forge short of 22 nonland cards. The first is the colour commitment: the drafter
 fixes two colours early and the builder is handed the same pair, so a pool that ran dry in
 those colours has too little to play. Every drafter holding fewer than 22 on-colour cards built a
 land-heavy deck, without exception. The second is that Forge discards cards its own AI handles
@@ -504,7 +504,7 @@ Read these curves for their shape, not for any individual step. Three limits set
   than counts, and a small pool is scored as if its mean composition filled a whole deck
   ([`2026-08-27-scorer-preferences.md`](2026-08-27-scorer-preferences.md), *The scorer is a
   mean pool*). At picks 24 to 26 a
-  pool holding a drafted land has fewer than 23 spells, so the builder returns the whole pool
+  pool holding a drafted land has fewer than 23 nonland cards, so the builder returns the whole pool
   instead of choosing 23 out of it. Steps fall at 24.8 % over those three picks against 3.7 %
   after them.
 - Single steps are noisy. Adding a card to a pool cannot lower the best deck it supports, yet
@@ -764,7 +764,7 @@ between 2 and 3 %, and gen-4 no longer sits lowest. The chosen column is what su
 control, and gen-4 leads it.
 
 A card taken because nothing on-colour was left is one the seat never wanted. The builder fills
-the deck with the best 23 spells in the pool, so a forced card that makes the cut has been ranked
+the deck with the best 23 nonland cards in the pool, so a forced card that makes the cut has been ranked
 above cards the seat chose deliberately. That marks the chosen cards as weak, without saying
 whether the weakness came from the picks or from the packs the seat was passed. Grouping seats by
 how many forced picks ended up in their deck, against their own pod's mean `deck_score`:

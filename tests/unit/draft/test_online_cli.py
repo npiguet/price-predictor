@@ -134,9 +134,9 @@ def test_learner_label_also_bound_as_frozen_is_rejected(
 # --------------------------------------------------------------------------- #
 
 def test_unknown_mix_label_is_rejected(ckpt: Path, scorer: Path, capsys) -> None:
-    argv = _argv(ckpt, scorer, **{"--mix": "gen-3:5,gen-1:3,mystery-bot:1"})
+    argv = _argv(ckpt, scorer, **{"--mix": "gen-3:5,gen-1:3,mystery-agent:1"})
     assert _run(argv) == 2
-    assert "mystery-bot" in capsys.readouterr().err
+    assert "mystery-agent" in capsys.readouterr().err
 
 
 def test_anchor_defaults_to_the_sole_frozen_label(ckpt: Path, scorer: Path) -> None:
@@ -255,9 +255,9 @@ def test_naming_a_forge_builtin_is_rejected(ckpt: Path, scorer: Path, capsys) ->
 
 
 def test_naming_an_unbound_label_is_rejected(ckpt: Path, scorer: Path, capsys) -> None:
-    argv = _argv(ckpt, scorer, **{"--agent-temp": "gen-3=2.0,mystery-bot=1.0"})
+    argv = _argv(ckpt, scorer, **{"--agent-temp": "gen-3=2.0,mystery-agent=1.0"})
     assert _run(argv) == 2
-    assert "mystery-bot" in capsys.readouterr().err
+    assert "mystery-agent" in capsys.readouterr().err
 
 
 def test_a_negative_frozen_temperature_is_rejected(

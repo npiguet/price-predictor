@@ -5,7 +5,7 @@
 
 ## Summary
 
-`play-draft-games` samples pairs of decks drafted in the same pod, plays a best-of-N Forge
+`play-draft-games` samples pairs of decks of the same pod's drafters, plays a best-of-N Forge
 match between each pair, and appends the results to a file in the sealed match-outcome
 format so `scripts/analyze_winrates.py` reports per-agent win rates over them unchanged.
 

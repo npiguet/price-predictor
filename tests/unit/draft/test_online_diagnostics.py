@@ -215,7 +215,7 @@ def test_empty_example_list_is_a_safe_zero_sweep() -> None:
     assert diag.kl_init_new == 0.0
 
 
-# ── cumulative KL from the run's warm start (FR-016, research D17) ───────────
+# ── cumulative KL from the run's starting checkpoint (FR-016, research D17) ───────────
 
 def _three_models() -> tuple[DraftAgentModel, DraftAgentModel, DraftAgentModel]:
     """(init, prev, new) — all sharing weights, all in eval()."""
@@ -270,7 +270,7 @@ def test_cumulative_kl_ignores_prev_model() -> None:
 
 
 def test_cumulative_kl_equals_per_round_kl_when_init_and_prev_coincide() -> None:
-    """One round after the warm start, the two questions have the same answer."""
+    """One round after the starting checkpoint, the two questions have the same answer."""
     init, prev, new = _three_models()
     _nudge(new)
     diag = _sweep((init, prev, new), [_example(action_offset=o) for o in (0, 1, 2)])

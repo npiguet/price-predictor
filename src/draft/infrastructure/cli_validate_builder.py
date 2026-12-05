@@ -14,7 +14,7 @@ def _build_validate_builder_parser(subparsers) -> None:
         "validate-builder",
         help=(
             "Picker-vs-SA builder-validation diagnostic (FR-042): build each pool "
-            "with the picker and SA, score both, and print the gating "
+            "with the deck picker and SA, score both, and print the gating "
             "picker-vs-SA Spearman, the SA-picker score-gap median/IQR, and the "
             "SA-vs-SA reference ceiling. Run once per picker/scorer pair to choose "
             "--build-method."
@@ -47,7 +47,7 @@ def _build_validate_builder_parser(subparsers) -> None:
     )
     parser.add_argument(
         "--picker-checkpoint", required=True,
-        help="Picker.",
+        help="Sealed deck picker checkpoint.",
     )
     parser.add_argument(
         "--cards-path", required=True,

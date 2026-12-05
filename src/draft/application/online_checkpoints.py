@@ -33,7 +33,7 @@ def _stringify(value: Any) -> Any:
 
 
 def base_generation(rl_metadata: dict[str, Any] | None) -> int:
-    """The base checkpoint's lineage counter (gen-1 checkpoints carry none)."""
+    """The starting checkpoint's lineage counter (gen-1 checkpoints carry none)."""
     if not rl_metadata:
         return 1
     return int(rl_metadata.get("generation", 1))
@@ -69,13 +69,13 @@ def build_rl_metadata(
 @dataclass(frozen=True)
 class CheckpointSource:
     """What every checkpoint of one run is written from: the store, the live model
-    and its optimizer, the run's config, the base checkpoint and its lineage counter."""
+    and its optimizer, the run's config, the starting checkpoint and its lineage counter."""
 
     store: DraftAgentStore
     model: DraftAgentModel
     optimizer: torch.optim.Optimizer
     config: TrainDraftAgentOnlineConfig
-    base: Any
+    starting_checkpoint: Any
     generation: int
 
 
@@ -92,19 +92,19 @@ def _write_checkpoint(source: CheckpointSource, stamp: CheckpointStamp, path: Pa
     """Write one gen-1-format checkpoint carrying the critic head unchanged.
 
     ``best_validation_loss`` is ``inf`` because no validation set exists (FR-026), and
-    ``critic_mean``/``critic_std`` are copied verbatim from the base so the
+    ``critic_mean``/``critic_std`` are copied verbatim from the starting checkpoint so the
     (untrained) critic still de-standardizes to raw scorer-score space.
     """
-    base, config = source.base, source.config
+    starting_checkpoint, config = source.starting_checkpoint, source.config
     source.store.save_checkpoint(
         source.model,
         source.optimizer,
         stamp.rounds,
         float("inf"),
-        base.config,
+        starting_checkpoint.config,
         path,
-        critic_mean=base.critic_mean,
-        critic_std=base.critic_std,
+        critic_mean=starting_checkpoint.critic_mean,
+        critic_std=starting_checkpoint.critic_std,
         training_config=_stringify(asdict(config)),
         lr_decay_count=stamp.lr_decay_count,
         rl_metadata=build_rl_metadata(config, source.generation, stamp.lr_decay_count),

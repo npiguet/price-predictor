@@ -52,11 +52,11 @@ def seed_run(config: TrainDraftAgentOnlineConfig) -> SeededRun:
 
 @dataclass(frozen=True)
 class LoadedLearner:
-    """The learner's base checkpoint and the store that read it, the embedding width
+    """The learner's starting checkpoint and the store that read it, the embedding width
     it was checked against, the device, and the policies built from it."""
 
     store: DraftAgentStore
-    base: Any
+    starting_checkpoint: Any
     embedding_dim: int
     device: torch.device
     policies: SweepPolicies
@@ -67,27 +67,29 @@ def load_learner(config: TrainDraftAgentOnlineConfig) -> LoadedLearner:
     from draft.application.imitation_model_setup import _select_device
 
     store = DraftAgentStore()
-    base = store.load_checkpoint(config.learner_checkpoint)
-    embedding_dim = check_embedding_width(base.config, config)
+    starting_checkpoint = store.load_checkpoint(config.learner_checkpoint)
+    embedding_dim = check_embedding_width(starting_checkpoint.config, config)
     device = _select_device()
     return LoadedLearner(
-        store=store, base=base, embedding_dim=embedding_dim, device=device,
-        policies=_load_policies(base, device),
+        store=store, starting_checkpoint=starting_checkpoint,
+        embedding_dim=embedding_dim, device=device,
+        policies=_load_policies(starting_checkpoint, device),
     )
 
 
-def _load_policies(base: Any, device: torch.device) -> SweepPolicies:
+def _load_policies(starting_checkpoint: Any, device: torch.device) -> SweepPolicies:
     """The live model, πₖ and π₀, built in that order."""
-    model = DraftAgentModel(base.config)
-    model.load_state_dict(base.model_state_dict)
+    model = DraftAgentModel(starting_checkpoint.config)
+    model.load_state_dict(starting_checkpoint.model_state_dict)
     model.to(device)
     model.eval()
     # πₖ for the movement diagnostics: resident, never in train mode.
-    prev_model = _reference_model(base.config, device, state=None)
-    # π₀ for the cumulative-KL diagnostic: the learner's own warm start,
+    prev_model = _reference_model(starting_checkpoint.config, device, state=None)
+    # π₀ for the cumulative-KL diagnostic: the learner's own starting checkpoint,
     # frozen for the whole run. Not the anchor — that is a different
     # checkpoint whenever --learner and --frozen differ (research D17).
-    init_model = _reference_model(base.config, device, state=base.model_state_dict)
+    init_model = _reference_model(
+        starting_checkpoint.config, device, state=starting_checkpoint.model_state_dict)
     return SweepPolicies(prev_model=prev_model, model=model, init_model=init_model)
 
 
@@ -164,7 +166,7 @@ def build_pick_services(
             seed=config.seed + 1 + index if frozen_temperature > 0 else None,
         )
     services[config.learner_label] = AgentPickService.from_model(
-        loaded.policies.model, loaded.base.config, locator, device=loaded.device,
+        loaded.policies.model, loaded.starting_checkpoint.config, locator, device=loaded.device,
         pick_mode="sample", temperature=temperature, seed=config.seed,
     )
     return services

@@ -229,7 +229,7 @@ class TrainDraftAgentOnlineUseCase:
             config.cards_path, card_embeddings_path=config.card_embeddings_path,
         )
         loader = RoundLoader(locator)
-        generation = base_generation(loaded.base.rl_metadata)
+        generation = base_generation(loaded.starting_checkpoint.rl_metadata)
         learner, plateau = build_optimisation(config, loaded.policies.model)
         field = self._build_field(config, loaded, locator, seeded.temperature)
         startup = ResolvedStartup(
@@ -247,7 +247,8 @@ class TrainDraftAgentOnlineUseCase:
             plateau=plateau, loader=loader,
             checkpoints=CheckpointSource(
                 store=loaded.store, model=learner.model, optimizer=learner.optimizer,
-                config=config, base=loaded.base, generation=generation,
+                config=config, starting_checkpoint=loaded.starting_checkpoint,
+                generation=generation,
             ),
             field=field, window=window, latest_path=config.checkpoint_dir / "latest.pt",
             records=self._launch(field),

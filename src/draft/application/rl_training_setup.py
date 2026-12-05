@@ -1,5 +1,5 @@
 """The start of a gen-2 RL run: the corpora read into examples and learner
-trajectories, the actor, critic and KL reference loaded and the corpus split, the
+trajectories, the policy, critic and KL reference loaded and the corpus split, the
 optimizer with its LR and coefficient schedules, and the checkpoint paths.
 """
 

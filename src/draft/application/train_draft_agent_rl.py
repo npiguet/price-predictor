@@ -1,6 +1,6 @@
 """Gen-2 RL self-play fine-tuning of the two-headed draft agent (spec 020).
 
-On-policy actor-critic (REINFORCE + GAE baseline + KL anchor + entropy bonus)
+On-policy policy-critic (REINFORCE + GAE baseline + KL anchor + entropy bonus)
 over a self-play corpus the reference checkpoint generated. Per learner pick the
 loss is
 
@@ -102,7 +102,7 @@ class TrainDraftAgentRLResult:
 
 
 class TrainDraftAgentRLUseCase:
-    """On-policy actor-critic RL fine-tuning (spec 020 FR-001 … FR-021)."""
+    """On-policy policy-critic RL fine-tuning (spec 020 FR-001 … FR-021)."""
 
     def execute(self, config: TrainDraftAgentRLConfig) -> TrainDraftAgentRLResult:
         self._validate_config(config)

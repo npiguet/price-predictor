@@ -3,7 +3,7 @@
 **Feature**: 020-draft-agent-rl | **Date**: 2026-06-13
 **Inputs**: [spec.md](spec.md); normative source [`specs/2026-06-10-draft-agent-gen2-rl.md`](../2026-06-10-draft-agent-gen2-rl.md); rationale [`experiments/2026-06-10-draft-agent-gen2-design.md`](../../experiments/2026-06-10-draft-agent-gen2-design.md).
 
-This feature adds **one new application use case** — an on-policy actor-critic
+This feature adds **one new application use case** — an on-policy policy-critic
 RL trainer (`train-draft-agent-rl`) — over the existing gen-1 draft model,
 checkpoint format, corpus, state reconstruction, and training scorer. The
 yardstick (US2) and the self-play loop (US3) are operator runbooks over existing
@@ -16,7 +16,7 @@ trainer plus its multi-corpus input.
 
 | Existing concept | File / symbol | Decision |
 |---|---|---|
-| Two-headed agent (policy + critic) | `draft/domain/draft_agent_model.py` — `DraftAgentModel`, `DraftAgentConfig` | **Reuse unchanged.** The same model is the actor (policy head) + critic head. RL warm-starts both from a gen-1/champion checkpoint. No architecture change (spec Out of Scope). |
+| Two-headed agent (policy + critic) | `draft/domain/draft_agent_model.py` — `DraftAgentModel`, `DraftAgentConfig` | **Reuse unchanged.** The same model is the policy (policy head) + critic head. RL starts both from a gen-1/champion checkpoint. No architecture change (spec Out of Scope). |
 | Typed-token per-pick state | `draft/domain/draft_state.py` (`TYPE_POOL/PACK/PASSED/TAKEN`), `draft/domain/draft_geometry.py` (`DraftGeometry`, `DraftRecord/Drafter/Booster`) | **Reuse unchanged.** Every RL training state is the same `(seat, pack, pick)` typed-token state the gen-1 loader and `agent_pick_service` build. |
 | Per-pick example + corpus loader | `draft/application/train_draft_agent.py` — `DraftExample`, `_Loader`, `_emit_drafter/_emit_example` | **Extend (new sibling loader).** The gen-1 loader already emits exactly the per-pick states + the leave-one-out reward. The RL loader reuses its state-walk logic but emits RL fields (per-drafter trajectory grouping + ordering, `learner_active`, `critic_active`, terminal reward) instead of `(imitation_active, target_token)`. Shared state-walk pieces (`_emit_drafter` body, `_leave_one_out_rewards`) are extracted to a small shared module rather than copied (third-instance check below). |
 | Leave-one-out pod-relative reward | `train_draft_agent._leave_one_out_rewards` | **Reuse (extract).** Identical formula and failed-build handling the RL reward needs. |
@@ -77,7 +77,7 @@ The REINFORCE-specific helpers (`_policy_entropy`, `_kl_penalty`) exist only in
 
 **Decision**: Per learner pick, policy-gradient weight `ρ_t = log π(a_t|s_t)`
 times a **detached GAE(λ) advantage** `A_t`; no clipped importance ratio.
-**Rationale**: design doc — the strong warm start + KL anchor make destructive
+**Rationale**: design doc — the strong starting checkpoint + KL anchor make destructive
 updates unlikely, the regime where plain REINFORCE+baseline is adequate and
 simplest, and the machinery already exists in `train_picker`. PPO/vine are out
 of scope.
@@ -95,7 +95,7 @@ smoothing from the next pick's value.
 **Implication**: advantages need **per-drafter trajectory ordering**, so the RL
 loader groups examples by `(draft, seat)` and tags pick order; GAE is computed
 over a full seat trajectory. **Rationale**: design doc "Credit assignment:
-GAE(λ→1)"; reuses the gen-1 critic target (`R`) verbatim so the warm-started
+GAE(λ→1)"; reuses the gen-1 critic target (`R`) verbatim so the critic started from the starting checkpoint
 critic stays calibrated.
 
 ### D3 — Advantages recomputed per epoch from the current critic (no_grad)
@@ -103,7 +103,7 @@ critic stays calibrated.
 **Decision**: At the start of each epoch, run the critic over all learner
 trajectories in a **batched `no_grad` GPU pass** to compute `V(s_t)` and cache
 the detached `A_t` (and `R`); then do shuffled per-pick SGD where each step's
-loss reads the cached `A_t`. **Rationale**: standard on-policy actor-critic
+loss reads the cached `A_t`. **Rationale**: standard on-policy policy-critic
 ("compute advantages once per data pass with the value net at that point");
 keeps the heavy critic forward batched (Principle VIII) and lets the
 policy/value/entropy/KL terms batch over independently-shuffled picks (only the
@@ -158,9 +158,9 @@ SC-004). On-policy pairing is the operator's responsibility (US3 names corpora
 `drafts-genK.jsonl`). **Rationale**: the clarified, simplest safeguard that
 still flags a gross mismatch.
 
-### D7 — Warm-start, KL reference, and critic standardization
+### D7 — starting checkpoint, KL reference, and critic standardization
 
-**Decision**: `--checkpoint <πₖ>` bootstraps actor+critic weights (like gen-1's
+**Decision**: `--checkpoint <πₖ>` loads policy and critic weights as the starting checkpoint (like gen-1's
 `--checkpoint`); a **frozen deep copy** of those weights is the KL reference
 `π_ref` (like `train_picker`'s `reference_state`). The critic operates in the
 loaded checkpoint's **standardized reward space**: reuse the stored
@@ -168,7 +168,7 @@ loaded checkpoint's **standardized reward space**: reuse the stored
 `V` and the target share a scale (advantages are in standardized-reward units;
 absolute scale is absorbed by `--value-weight` / coefficients). `--resume`
 continues an RL run (weights+optimizer+epoch+best+anneal position, like gen-1).
-**Rationale**: keeps the warm-started critic calibrated; reuses gen-1 store
+**Rationale**: keeps the critic, started from the starting checkpoint, calibrated; reuses gen-1 store
 fields.
 
 ### D8 — Schedules for KL and entropy coefficients
@@ -199,7 +199,7 @@ out inside the trainer).
   `ConvertedCardLocator` memoized into one shared embedding table (gen-1
   `_Loader` pattern); each distinct card loaded once. Corpus read once via
   streaming `read_records`. **Addressed.**
-- **GPU placement**: model (actor), `π_ref`, and the critic run on CUDA when
+- **GPU placement**: model (policy), `π_ref`, and the critic run on CUDA when
   available; inputs collated onto the device per batch (gen-1 `_collate`).
   **Addressed.**
 - **GPU batching**: forward/backward batched via length-bucketed batches; the

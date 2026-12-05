@@ -14,7 +14,7 @@ def _build_play_draft_games_parser(subparsers) -> None:
     parser = subparsers.add_parser(
         "play-draft-games",
         help=(
-            "Play Forge matches between decks drafted in the same pod of a "
+            "Play Forge matches between the decks of one pod's drafters in a "
             "drafts.jsonl corpus, appending rows in the sealed match-outcome "
             "format. Tally them with scripts/analyze_winrates.py."
         ),

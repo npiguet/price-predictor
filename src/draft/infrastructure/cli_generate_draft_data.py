@@ -63,7 +63,8 @@ def _add_generate_labeling_flags(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--picker-checkpoint", default=None,
-        help="Picker; required with --build-method picker, ignored otherwise.",
+        help="Sealed deck picker checkpoint; required with --build-method picker, "
+             "ignored otherwise.",
     )
     parser.add_argument(
         "--cards-path", required=True,

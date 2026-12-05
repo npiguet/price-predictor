@@ -41,7 +41,7 @@ representation*, the two-headed *model*, the *training loop*, and a Java
 | Card-embedding feature layout (`FEATURE_COUNT`, `is_land_embedding`) | `sealed/domain/card_embedding_layout.py` | **Reuse** — `embedding_dim` (the `.npz` width) is read from a card embedding; `is_land_embedding` flags drive the nonland-card quota walk during labeling. |
 | Checkpoint save/load with dataclass config, `{timestamp}.pt` + `latest.pt` | `price_predictor/infrastructure/torch_checkpoint.py` (`save_checkpoint`/`load_checkpoint`); `PickerStore`/`ScorerStore` wrappers | **Reuse** — a new `DraftAgentStore` mirrors `PickerStore` (model weights + config + epoch + best-val + training metadata, here also the critic-target standardization mean/std). |
 | AdamW + linear-warmup-then-constant LR schedule, per-group max-norm clipping | `train_encoder.py:1030` (`LambdaLR` warmup), `train_picker.py` clip helper | **Reuse the recipe** (same `LambdaLR` lambda; same `clip_grad_norm_` per group). |
-| Resume / bootstrap-from-checkpoint guard, best-vs-latest persistence, early-stop on patience | `train_picker.py` `_resume_or_build_picker`, `_should_stop`; `train_scorer.py`; `train_encoder.py` | **Follow the convention** (see Third-instance check). |
+| Resume / starting-checkpoint guard, best-vs-latest persistence, early-stop on patience | `train_picker.py` `_resume_or_build_picker`, `_should_stop`; `train_scorer.py`; `train_encoder.py` | **Follow the convention** (see Third-instance check). |
 | Pick-order / wheel geometry | *none — new* | The booster-transcript→state reconstruction (FR-016/FR-031) is genuinely new domain logic; it lives in `draft/domain`. |
 | Resume an append-only output by counting/truncating partial lines | `pool_file_reader.count_complete_lines_and_truncate_partial`; `cards_played_reader` trailing-partial tolerance | **Reuse the idea** — JSONL reader tolerates a trailing partial line; `--resume` counts existing records. |
 
@@ -72,7 +72,7 @@ The feature mirrors **`sealed`** in every structural respect:
 ### Third-instance check
 
 **Shared training scaffolding.** `train_encoder`, `train_scorer`, and
-`train_picker` already share the resume/bootstrap/warmup/clip/best-checkpoint
+`train_picker` already share the resume/starting-checkpoint/warmup/clip/best-checkpoint
 /early-stop skeleton, and `train_picker.py:7` carries an explicit
 `TODO(shared-trainer)` that weighs extraction and concludes it is *premature
 today* because the three diverge on loss type, metric direction, and per-step
@@ -89,7 +89,7 @@ variants would be speculative. The draft trainer copies the small, stable
 helpers (warmup `LambdaLR` lambda, per-group clip, resume-guard shape) by
 following the pattern. **Follow-up task (non-blocking, to land in `tasks.md`):**
 re-evaluate extracting a `train_common` helper module (warmup schedule +
-per-group clip + resume/bootstrap guard + best/latest persistence) once the
+per-group clip + resume/starting-checkpoint guard + best/latest persistence) once the
 draft trainer is in place and the shared surface is concrete across four
 trainers — but only the genuinely identical pieces, leaving the loss/metric
 bodies per-trainer.

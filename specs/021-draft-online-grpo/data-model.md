@@ -17,7 +17,7 @@ echoed at startup (FR-013). Home: `draft/application/train_draft_agent_online.py
 | Field | Type | Default | Notes |
 |---|---|---|---|
 | `learner_label` | `str` | — | required; the agent name piloted by the live policy |
-| `learner_checkpoint` | `Path` | — | required; warm-starts the policy at round 0 |
+| `learner_checkpoint` | `Path` | — | required; starts the policy at round 0 from it |
 | `frozen` | `dict[str, Path]` | `{}` | label → checkpoint; untrained references |
 | `anchor` | `str \| None` | `None` | a `frozen` label; defaults to the sole frozen label |
 | `mix` | `list[tuple[str, int]]` | `gen-3:5,gen-1:3,forge-r30:1,forge-r100:1` | parsed by `agent_mix.parse_agent_mix` |
@@ -170,7 +170,7 @@ not `argmax π_k` over the same `PACK` set — exact, because both come from the
 same reconstructed state.
 
 **Three resident models.** The post-update sweep forwards `π_0` (a frozen copy of
-the learner's warm-start weights, held for the whole run), `π_k` (`prev_model`,
+the learner's starting-checkpoint weights, held for the whole run), `π_k` (`prev_model`,
 refreshed from the learner before each update) and `π_{k+1}` (the learner). All
 three are `eval()`-mode and on the training device; `π_0` and `π_k` never take a
 gradient. This is a third `DraftAgentModel` on the device — ~3× the agent's
@@ -229,8 +229,8 @@ Written by the unchanged `DraftAgentStore.save_checkpoint`:
 | `optimizer_state_dict` | AdamW state (snapshot only; there is no `--resume`) |
 | `epoch` | the round index |
 | `best_validation_loss` | `inf` — no held-out metric exists (FR-026) |
-| `critic_mean` / `critic_std` | carried through from the base checkpoint verbatim |
-| `config` | `DraftAgentConfig`, inherited from the base checkpoint |
+| `critic_mean` / `critic_std` | carried through from the starting checkpoint verbatim |
+| `config` | `DraftAgentConfig`, inherited from the starting checkpoint |
 | `training_config` | the resolved §1 config (paths stringified) |
 | `rl_metadata` | see below |
 
@@ -253,7 +253,7 @@ rl_metadata = {
 optimiser moments and the decay position (research D13).
 
 `generation` is the **lineage counter**, independent of the `--learner` mix
-label: a run labeled `gen-3` in the mix but warm-started from a gen-1 base writes
+label: a run labeled `gen-3` in the mix but started from a gen-1 starting checkpoint writes
 `generation: 2`. The label names a kind of seat; the counter records how many
 training generations deep the weights are.
 

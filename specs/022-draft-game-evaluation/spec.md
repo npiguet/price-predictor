@@ -3,7 +3,7 @@
 **Feature Branch**: `022-draft-game-evaluation`
 **Created**: 2026-08-09
 **Status**: Draft
-**Input**: User description: "Play Forge matches between decks drafted in the same pod of an existing draft corpus, and record the outcomes in the sealed match-outcome format so the existing win-rate tally reports per-agent results"
+**Input**: User description: "Play Forge matches between decks of the same pod's drafters of an existing draft corpus, and record the outcomes in the sealed match-outcome format so the existing win-rate tally reports per-agent results"
 
 Derived from the root spec [`../2026-08-09-draft-game-evaluation.md`](../2026-08-09-draft-game-evaluation.md).
 Rationale and sizing arithmetic live in
@@ -290,7 +290,7 @@ Forge-native decks
 
 - **SC-001**: The existing win-rate tally reads the output file and reports per-agent win
   rates and a head-to-head matrix, with no change to that tally.
-- **SC-002**: Every recorded match is between two decks drafted in the same pod, in 100% of
+- **SC-002**: Every recorded match is between two decks of the same pod's drafters, in 100% of
   rows.
 - **SC-003**: An interrupted run leaves an output file that parses completely, and a later
   run appends to it without altering earlier rows.

@@ -29,7 +29,7 @@ python -m draft train-draft-agent-rl \
 
 | Flag | Required | Default | Resumable | Meaning |
 |---|---|---|---|---|
-| `--checkpoint` | yes (xor `--resume`) | — | no (it *is* the load) | Reference πₖ: warm-starts actor+critic, KL anchor, must have generated `--drafts-path`. Bootstrap-from-weights. |
+| `--checkpoint` | yes (xor `--resume`) | — | no (it *is* the load) | Reference πₖ: starting checkpoint of policy and critic, KL anchor, must have generated `--drafts-path`. Starting-checkpoint weights. |
 | `--drafts-path` | yes | `output/draft/drafts.jsonl` | yes | On-policy corpus; sole policy-gradient source. |
 | `--critic-corpus` | no (repeatable) | none | yes (list) | Extra off-policy corpora, critic regression/coverage only — never the policy gradient. |
 | `--learner-agents` | yes | — | yes | Comma-separated whitelist of agent names feeding the policy gradient. Must be non-empty. |

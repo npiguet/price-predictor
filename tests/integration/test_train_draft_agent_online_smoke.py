@@ -62,7 +62,7 @@ def _transcript(draft_id: str) -> str:
     for k in range(PACKS * POD_SIZE):
         picks = names[k * PACK_SIZE:(k + 1) * PACK_SIZE]
         boosters.append({"set_code": "TST", "picks": picks})
-    # A learner-heavy pod with the frozen anchor and a Forge bot present, so the
+    # A learner-heavy pod with the frozen anchor and a Forge AI present, so the
     # anchor margin is defined and the leave-one-out baseline is populated.
     agents = [LEARNER, ANCHOR, LEARNER, ANCHOR, LEARNER, "forge-r30", LEARNER, ANCHOR]
     return SENTINEL + json.dumps({
@@ -122,7 +122,7 @@ def base_checkpoint(tmp_path: Path) -> Path:
 
 @dataclass(frozen=True)
 class _Inputs:
-    """The card embeddings folder and the base checkpoint a run is built on."""
+    """The card embeddings folder and the starting checkpoint a run is built on."""
 
     cards_path: Path
     base_checkpoint: Path

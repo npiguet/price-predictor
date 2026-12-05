@@ -33,8 +33,8 @@ def parse_learner_spec(specs: list[str] | None) -> tuple[str, Path]:
     if not specs:
         raise OnlineConfigError(
             "--learner LABEL=PATH is required: exactly one learner agent names "
-            "the agent name piloted by the live policy and the checkpoint that "
-            "warm-starts it"
+            "the agent name piloted by the live policy and the starting "
+            "checkpoint"
         )
     if len(specs) > 1:
         raise OnlineConfigError(

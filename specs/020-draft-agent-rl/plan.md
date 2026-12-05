@@ -5,10 +5,10 @@
 
 ## Summary
 
-Add one new application use case — an **on-policy actor-critic RL trainer**
+Add one new application use case — an **on-policy policy-critic RL trainer**
 (`python -m draft train-draft-agent-rl`) — that fine-tunes the gen-1 two-headed
 draft agent on a self-play corpus it generated, pushing the policy past the
-imitation ceiling. The trainer warm-starts actor+critic from a reference
+imitation ceiling. The trainer starts policy and critic from a reference
 checkpoint, recomputes per-pick critic values and **GAE(λ) advantages** over each
 learner drafter's 45-pick trajectory from the recorded corpus, and applies a
 KL-anchored policy-gradient + critic-MSE + entropy update (REINFORCE+GAE, not
@@ -43,7 +43,7 @@ batching, per-epoch batched `no_grad` advantage precompute — no per-pick host�
 sync in the loop
 **Constraints**: on-policy gradient correctness (policy term only from the
 `--checkpoint`-generated corpus; all distributions at the rollout temperature);
-warm-started critic stays in gen-1's standardized reward space; frozen encoder
+the critic, started from the starting checkpoint, stays in gen-1's standardized reward space; frozen encoder
 (Phase A); architecture inherited from the reference checkpoint
 **Scale/Scope**: corpora of thousands of drafts × pod_size seats × 45 picks;
 learner drafters feed the policy gradient, all non-failed seats feed the critic
@@ -96,7 +96,7 @@ warn-and-continue) plus research D1–D9 resolve the planning unknowns.
 - **I/O batching & caching** — addressed: `.npz` loaded once into a shared
   embedding table (gen-1 `_Loader` pattern); corpora streamed once via
   `read_records`.
-- **GPU placement** — addressed: actor, frozen `π_ref`, and critic on CUDA when
+- **GPU placement** — addressed: policy, frozen `π_ref`, and critic on CUDA when
   available; batches collated onto the device.
 - **GPU batching** — addressed: length-bucketed training batches; per-epoch
   advantage precompute is a batched `no_grad` critic forward over trajectories;
@@ -135,7 +135,7 @@ src/draft/
 │   ├── train_draft_agent.py        # gen-1 sibling (reused patterns; source of extracted state-walk)
 │   └── train_draft_agent_rl.py     # NEW — RL use case (config, loader, GAE, loss, loop)
 ├── domain/
-│   ├── draft_agent_model.py        # REUSED unchanged (actor + critic)
+│   ├── draft_agent_model.py        # REUSED unchanged (policy and critic)
 │   ├── draft_state.py, draft_geometry.py   # REUSED unchanged (state reconstruction)
 │   └── (rl advantage/GAE pure helpers live with the use case or a small pure module)
 └── infrastructure/

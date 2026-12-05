@@ -344,7 +344,7 @@ distribution of their score gap, and the SA-vs-SA reference correlation.
   resumed setting > default), and an overridden `--lr` is re-applied to the resumed
   optimiser. The LR-annealing position (`lr_decay_count`) is also restored so a
   resumed run continues annealing where it left off, unless `--lr` is explicitly
-  overridden, which restarts annealing from the new base. `--checkpoint` bootstraps a
+  overridden, which restarts annealing from the new base. `--checkpoint` starts a
   fresh run from weights only. Both forbid
   architecture flags and are mutually exclusive. `--epochs` (default 100) caps epochs
   and `--patience` (default 30) early-stops on no validation improvement, counted in
@@ -433,7 +433,7 @@ distribution of their score gap, and the SA-vs-SA reference correlation.
 ## Out of Scope
 
 - Live integration of the policy as a Forge draft seat (self-play) — generation 2.
-- RL fine-tuning of the policy (actor-critic, GAE, REINFORCE/PPO) — generation 2.
+- RL fine-tuning of the policy (policy-critic, GAE, REINFORCE/PPO) — generation 2.
 - Surgical pack-2 forking / vine-style advantage estimation — generation 2.
 - Self-play data regeneration across generations — generation 2.
 - An auxiliary opponent-archetype prediction head — generation 2.

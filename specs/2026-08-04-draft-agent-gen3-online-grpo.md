@@ -14,7 +14,7 @@ and
 | gen-0 | Forge AI |
 | gen-1 | offline imitation + critic ([`2026-05-28`](2026-05-28-draft-agent.md)) |
 | gen-2 | offline RL ([`2026-06-10`](2026-06-10-draft-agent-gen2-rl.md)) |
-| **gen-3** | this feature — a base checkpoint (gen-1 or gen-2) fine-tuned online |
+| **gen-3** | this feature — a starting checkpoint (gen-1 or gen-2) fine-tuned online |
 
 "gen-3" below means "the next generation" generically.
 
@@ -59,7 +59,7 @@ checkpoint that beats its base (and Forge) on that yardstick.
 # 3. How it works
 
 ```
-   base checkpoint π₀  (gen-1 or gen-2, an operator input; round 0 only)
+   starting checkpoint π₀  (gen-1 or gen-2, an operator input; round 0 only)
             │
             ▼
    START a long-lived Forge draft worker ONCE  (~20 s JVM startup, paid here)
@@ -71,7 +71,7 @@ checkpoint that beats its base (and Forge) on that yardstick.
    │  ROUND k   (worker stays resident — no JVM restart)            │
    │                                                                │
    │   drive the resident worker → ~10 fresh drafts (--agent-temp) │
-   │      πₖ pilots the LEARNER seats; frozen + Forge bots the rest │
+   │      πₖ pilots the LEARNER seats; frozen + Forge AIs the rest │
    │      each drafter's pool → build (--build-method) → score         │
    │      (--scorer-checkpoint) → deck_score = reward              │
    │            │                                                   │
@@ -221,13 +221,13 @@ either direction:
 | | Measures | Reads wrong when |
 |---|---|---|
 | `KL(π_{k} ‖ π_{k+1})` | this round's step | large / erratic ⇒ the step is too big for the round size |
-| `KL(π_0 ‖ π_{k})` | total distance from the run's warm start | flat ⇒ the LR is too small to move the policy at all |
+| `KL(π_0 ‖ π_{k})` | total distance from the run's starting checkpoint | flat ⇒ the LR is too small to move the policy at all |
 
 Neither alone is sufficient. A per-round KL near zero does **not** prove the
 policy is standing still: small steps taken in a consistent direction accumulate,
 and only the distance from `π_0` shows it. Conversely a healthy per-round KL with
 a cumulative KL that has stopped growing means the steps are cancelling rather
-than compounding. `π_0` here is the learner's own warm-start checkpoint, not the
+than compounding. `π_0` here is the learner's own starting checkpoint, not the
 anchor — the two coincide only when `--learner` and `--frozen` name the same file.
 
 Also printed:
@@ -359,7 +359,7 @@ per-round `generate-draft-data` subprocess.
 
 | Flag | Default | Meaning |
 |------|---------|---------|
-| `--learner NAME=PATH` | _(required; exactly one)_ | The agent under training. `NAME` = its agent name; `PATH` = warm-start checkpoint. Weights update every round, held in memory. |
+| `--learner NAME=PATH` | _(required; exactly one)_ | The agent under training. `NAME` = its agent name; `PATH` = starting checkpoint. Weights update every round, held in memory. |
 | `--frozen NAME=PATH` | _(repeatable)_ | A frozen (untrained) reference bound to a checkpoint — e.g. the gen-1 anchor. |
 | `--anchor NAME` | _(sole `--frozen` label)_ | Which frozen label is the anchor-margin baseline (§ 6). Required only with >1 `--frozen`. |
 | `--mix "label:weight,…"` | `gen-3:5,gen-1:3,forge-r30:1,forge-r100:1` | Per-drafter pod composition over learner + frozen + Forge labels. |
@@ -452,7 +452,7 @@ is played. A high learner weight makes this rare.
 
 ```
 python -m draft train-draft-agent-online \
-  --learner  gen-3=models/draft/agent/gen1/latest.pt \   # agent under training (warm-started from gen-1)
+  --learner  gen-3=models/draft/agent/gen1/latest.pt \   # agent under training (started from gen-1)
   --frozen   gen-1=models/draft/agent/gen1/latest.pt \   # frozen reference — the anchor
   --anchor   gen-1 \                                      # optional: sole --frozen, so it defaults here
   --mix      gen-3:5,gen-1:3,forge-r30:1,forge-r100:1 \   # ~50/30/10/10 per drafter
@@ -462,7 +462,7 @@ python -m draft train-draft-agent-online \
   --lr 1e-4  --drafts-per-round 10  --set BLB
 ```
 
-The gen-1 checkpoint appears twice — as the learner's warm-start and as the frozen
+The gen-1 checkpoint appears twice — as the learner's starting checkpoint and as the frozen
 anchor. They start identical; the learner evolves each round while the anchor stays
 put, so the anchor margin reads as improvement over a fixed point.
 
@@ -478,7 +478,7 @@ python -m draft train-draft-agent-online \
   --agent-temp gen-3=2.0 \n  --lr 1e-4  --drafts-per-round 10
 ```
 
-Only the `--learner` warm-start changes; `--anchor` defaults to the sole `--frozen`
+Only the `--learner` starting checkpoint changes; `--anchor` defaults to the sole `--frozen`
 label. Any consistent label set works as long as the validation rules hold.
 
 # 9. Records & artifacts

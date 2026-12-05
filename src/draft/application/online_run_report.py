@@ -49,7 +49,7 @@ def _format_agent_temperatures(config: TrainDraftAgentOnlineConfig) -> str:
 @dataclass(frozen=True)
 class ResolvedStartup:
     """What startup resolved beyond the config: the supervisor's run id, the anchor,
-    the base checkpoint's lineage counter, the device and the embedding width."""
+    the starting checkpoint's lineage counter, the device and the embedding width."""
 
     run_id: str
     anchor: str
@@ -63,9 +63,9 @@ def format_startup_echo(
 ) -> list[str]:
     """The resolved run configuration, echoed once before the worker launches.
 
-    ``generation`` is the **lineage counter** read from the base checkpoint, not
-    the ``--learner`` agent name: a run labeled ``gen-3`` warm-started from a
-    gen-1 base prints ``generation 1 -> 2``. The label names a kind of drafter; the
+    ``generation`` is the **lineage counter** read from the starting checkpoint, not
+    the ``--learner`` agent name: a run labeled ``gen-3`` started from a
+    gen-1 starting checkpoint prints ``generation 1 -> 2``. The label names a kind of drafter; the
     counter records how many training generations deep the weights are.
     """
     from draft.application.agent_mix import format_agent_mix

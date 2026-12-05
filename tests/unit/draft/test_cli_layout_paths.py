@@ -152,7 +152,8 @@ class TestTheOnlineTrainersRunDirectory:
             worker_log_dir=tmp_path / "run" / "logs",
         )
         source = CheckpointSource(
-            store=None, model=None, optimizer=None, config=config, base=None, generation=0,
+            store=None, model=None, optimizer=None, config=config,
+            starting_checkpoint=None, generation=0,
         )
         stamp = CheckpointStamp(rounds=1)
         original = online._write_checkpoint

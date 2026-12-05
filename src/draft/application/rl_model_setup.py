@@ -1,4 +1,4 @@
-"""The gen-2 model's start: actor and critic from ``--checkpoint`` or ``--resume``,
+"""The gen-2 model's start: policy and critic from ``--checkpoint`` or ``--resume``,
 checked against the cache's embedding width, and a frozen KL reference
 (research D7).
 """
@@ -42,7 +42,7 @@ def _check_dims(ckpt_config: DraftAgentConfig, embedding_dim: int, cards_path: P
 def _resume_or_build(
     config: TrainDraftAgentRLConfig, store: DraftAgentStore, embedding_dim: int,
 ) -> _Resume:
-    """Load actor+critic from --checkpoint or --resume; freeze a KL reference.
+    """Load policy and critic from --checkpoint or --resume; freeze a KL reference.
 
     The KL reference is a frozen copy of the model weights at run start: the
     reference πₖ on a fresh ``--checkpoint`` run; the resumed-from weights on

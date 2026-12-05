@@ -2,7 +2,7 @@
 
 ## Context — what gen-2 was, and why we are moving off it
 
-Gen-2 is an **offline actor-critic**: freeze a snapshot πₖ, generate a self-play
+Gen-2 is an **offline policy-critic**: freeze a snapshot πₖ, generate a self-play
 corpus with it, then train **many passes over that fixed corpus** with
 `REINFORCE + GAE baseline + KL anchor + entropy bonus`. The policy gradient term
 is `−A·logπ(a)`.
@@ -66,7 +66,7 @@ was written. Generation is 81–86 % of each round, 44–58 s against 8–12 s o
 at 10 drafts/round. Regenerating every round remains affordable. Speedup work belongs
 on the Forge side, and `--drafts-per-round` is close to free in training time.
 
-### Why critic-free (GRPO) instead of actor-critic + GAE
+### Why critic-free (GRPO) instead of policy-critic + GAE
 
 - **The group baseline is already in the reward.** The pod-relative
   leave-one-out `deck_score` *is* the RLOO/group baseline (each drafter measured
@@ -210,7 +210,7 @@ are directly comparable. Promotion is a **manual judgement**, no fixed rule.
 The yardstick needs training to stop. For a *continuous* read on progress without
 stopping, we exploit the fact that the self-play generation mix already contains
 **fixed-strength anchor seats** — a frozen gen-1 (~30–35 % of seats) plus the
-Forge bots (`forge-r30`, `forge-r100`). The learner (gen-3) is only ~50 % of each
+Forge AIs (`forge-r30`, `forge-r100`). The learner (gen-3) is only ~50 % of each
 pod; the rest is a stable reference field. So we log, over a sliding window of the
 last ~100 drafts:
 
@@ -273,7 +273,7 @@ gen-3`; the anchor seats serve purely as opponents and as this progress readout.
 
 ## Open questions
 
-- **Base checkpoint:** gen-2 or gen-1. Currently leaning gen-1, since gen-2 looks
+- **Starting checkpoint:** gen-2 or gen-1. Currently leaning gen-1, since gen-2 looks
   marginal; settle this against the yardstick before the first gen-3 round.
 - **`lr` and `T` starting values**, and how aggressive a single round can be
   before per-round KL gets uncomfortably large.
@@ -307,7 +307,7 @@ Gen-3 clears the objective gen-2 failed to move. Every candidate taken to the
 yardstick beats both the frozen gen-1 it was fine-tuned from and `forge-full`. Gen-2
 had tied Forge at 1.49.
 
-Config: learner and anchor both warm-started from the same gen-1 checkpoint; reward
+Config: learner and anchor both started from the same gen-1 checkpoint; reward
 from the frozen sealed scorer with `--build-method greedy`; 10 drafts/round, batch 32,
 clip 1.0, 200 warmup steps, 100-draft anchor window, random set, seed 42.
 
@@ -417,7 +417,7 @@ From the yardstick corpora, where gen-3 and gen-1 share pods:
 
 Every gen-3 drafts more creatures than the gen-1 it came from, on an unchanged curve,
 with slightly fewer rares and uncommons: on-colour commons in place of higher-rarity
-cards. This is the objective as specified. Forge pilots creatures better than spells,
+cards. This is the objective as specified. Forge pilots creatures better than noncreature nonland cards,
 and the scorer was fitted to Forge-piloted outcomes.
 
 Colour discipline is where the families separate, and they separate in opposite

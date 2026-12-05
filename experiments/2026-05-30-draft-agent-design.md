@@ -45,15 +45,15 @@ the input representation without an explicit opponent model.
 Accepted. Stage 1 (imitation) is supervised, stable, and cheap, and yields
 most of a working drafter. Stage 2 (RL self-play) refines it. Generation 1 is
 Stage 1 plus the critic that Stage 2 will need; the RL itself is generation 2.
-This is the "bootstrapping ladder": climb the cheap, certain rungs first
-(imitation, then critic on the same data) so the actor and critic are
+This is the "ladder": climb the cheap, certain rungs first
+(imitation, then critic on the same data) so the policy and critic are
 pre-aligned on one play distribution before any RL.
 
-## Imitation vs straight to actor-critic — why imitation first
+## Imitation vs straight to policy-critic — why imitation first
 
 Imitation is not an *alternative* to RL — it ceilings at Forge's skill (the
 agent can only copy what it's trained on). It's a launchpad that makes the
-subsequent RL stage tractable. Going straight to actor-critic from random
+subsequent RL stage tractable. Going straight to policy-critic from random
 init is possible in principle but brutal here:
 
 - **Sparse reward + long horizon.** A draft is ~45 sequential picks with
@@ -81,7 +81,7 @@ init is possible in principle but brutal here:
   evaluable drafter before committing GPU to the finicky RL stage.
 
 Same recipe as RLHF (SFT → PPO) and AlphaGo (supervised → self-play): the
-hard task gets a supervised warm-start so the RL stage has somewhere to stand.
+hard task gets a supervised pretraining so the RL stage has somewhere to stand.
 
 ### The picker cold-start counterexample, addressed
 
@@ -104,7 +104,7 @@ from-scratch-useless critic. That's the hard regime, and the cold-start risk
 there is well-founded.
 
 Even granting the uncertainty, imitation is nearly *free* in this project
-because the Forge draft environment must run anyway (Forge bots have to draft
+because the Forge draft environment must run anyway (Forge AIs have to draft
 to generate the critic data and to host the draft topology), and once Forge
 bots are drafting, their picks are demonstrations sitting right there.
 Imitation-first is a free pass over data that already exists rather than a
@@ -312,14 +312,14 @@ policy will actually use — is mostly benign here:
 - *Genuinely-bad pools score low whoever finishes them.* The continuation
   confound mainly bites for *middling* pools finished sloppily, not for the
   incoherent ones (which have low score for structural reasons).
-- *Gen-2 removes the bias outright.* On-policy actor-critic regresses the
+- *Gen-2 removes the bias outright.* On-policy policy-critic regresses the
   critic on the policy's own rollouts, so the continuation is the policy's
   by construction — `V^π` for free, no skill tag needed.
 
 So we accept the mild bias rather than reintroducing the agent tag (dropped
 as artificial). Together this gives the gen-1 foundation for gen-2's "steer
 away from bad picks": imitation establishes competent play, the
-broadly-trained critic learns to recognise bad states, and gen-2 actor-critic
+broadly-trained critic learns to recognise bad states, and gen-2 policy-critic
 wires the critic's advantage into the policy gradient so it actually steers.
 
 ### Why no agent (skill) tag in the model input
@@ -330,7 +330,7 @@ policy's tag for `V^π`. We dropped the tag:
 
 - It's an artefact of the synthetic data — not a property of the real draft
   state.
-- The actor never needs it (it always plays as itself).
+- The policy never needs it (it always plays as itself).
 - The critic gets a competent-continuation-ish target more simply by training
   on all seats and accepting the mild bias (or by training on whitelisted
   seats only, restricting coverage). The tag was a third option that adds an
@@ -513,7 +513,7 @@ term in each per-card logit is the card's own frozen embedding (pool-size
 invariant); the §5.3 validation confirms this empirically before the picker
 is trusted as the labeler.
 
-## Critic training (MC vs TD vs warm-start)
+## Critic training (MC vs TD vs pretraining)
 
 Accepted: **Monte-Carlo regression** — label every state with its draft's
 final pod-relative reward and fit by MSE. Stable, stationary target, cannot
@@ -524,24 +524,24 @@ two heads on the shared encoder).
   `V(s_{t+1}) + reward`): lower variance but biased with a moving target;
   not worth the instability on a solo / single-GPU budget. GAE(λ→1) leans on
   MC anyway; add TD only if measured variance forces it.
-- **Optional — warm-start from human/17lands data**: pretrain the critic by
+- **Optional — pretraining on human/17lands data**: pretrain the critic by
   regressing intermediate pool-states against final results. Cheap if the
   data is available; not required.
 
-## Critic-only greedy actor (rejected) → actor-critic
+## Critic-only greedy policy (rejected) → policy-critic
 
-A "try each card, keep the biggest value jump" greedy actor against the
-critic is a fine *bootstrap* but not the endpoint, for three reasons:
+A "try each card, keep the biggest value jump" greedy policy against the
+critic is a fine first step but not the endpoint, for three reasons:
 
 1. **Off-distribution exploitation.** Greedy argmax over an imperfect critic
    actively hunts its largest overestimate.
 2. **Inference cost.** One critic pass per candidate per pick is far costlier
    than one policy forward, compounding over millions of training picks.
 3. **Continuation mismatch.** The critic's value assumes a continuation
-   policy; if the greedy actor differs, it drifts off-distribution and the
+   policy; if the greedy policy differs, it drifts off-distribution and the
    guidance degrades.
 
-The resolution is **actor-critic**: the policy produces picks and the
+The resolution is **policy-critic**: the policy produces picks and the
 rollouts the critic learns from, so the critic's assumed continuation stays
 locked to the actual one. Gen 1 already trains both on the same body; gen 2
 closes the loop.
@@ -937,7 +937,7 @@ leans on the critic / keeps a Forge anchor."
 
 ## Open / future questions
 
-- **Gen-2 RL spec.** Actor-critic with GAE, the choice between REINFORCE
+- **Gen-2 RL spec.** Policy-critic with GAE, the choice between REINFORCE
   (simpler) and PPO (more sample-efficient), the KL anchor to the imitation
   policy, the reward calibration choice (mean vs product after temperature
   fitting), the role of surgical forking, and the self-play regeneration

@@ -55,7 +55,7 @@ separate, later specs.
 
 **Out of scope (later specs / unchanged):**
 
-- RL fine-tuning (actor-critic / PPO) from the self-play rollouts.
+- RL fine-tuning (policy-critic / PPO) from the self-play rollouts.
 - An automated multi-generation self-play *loop* — this spec produces one corpus
   per invocation; chaining generations is operator-driven.
 - Live use of the critic head for in-draft decisions — only the policy selects;

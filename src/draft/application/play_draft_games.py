@@ -1,4 +1,4 @@
-"""play-draft-games: play Forge matches between decks drafted in the same pod.
+"""play-draft-games: play Forge matches between the decks of one pod's drafters.
 
 The command projects the corpus into a pod table once, starts a pool of Forge
 workers over it, and lets them draw their own pairings. Its own job is then only

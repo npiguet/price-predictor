@@ -67,7 +67,7 @@ def diagnostics_sweep(
     a pass whose weights were moving. The same sweep yields ``KL(πₖ ‖ πₖ₊₁)``,
     which no pre-update measurement could.
 
-    ``init_model`` holds π₀, the run's warm start, and adds ``KL(π₀ ‖ πₖ₊₁)`` —
+    ``init_model`` holds π₀, the run's starting checkpoint, and adds ``KL(π₀ ‖ πₖ₊₁)`` —
     how far the policy has travelled in total. It answers a different question
     from the per-round KL and neither implies the other: small steps taken in a
     consistent direction accumulate, so a per-round KL that rounds to zero does

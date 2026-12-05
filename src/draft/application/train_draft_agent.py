@@ -7,7 +7,7 @@ standardized leave-one-out pod-relative reward of every non-failed drafter
 (FR-032). Loss = ``imitation_weight·CE + critic_weight·MSE``.
 
 Follows the ``train_picker`` / ``train_scorer`` / ``train_encoder`` scaffolding
-(warmup-then-constant LR, per-group max-norm clip, resume/bootstrap guard,
+(warmup-then-constant LR, per-group max-norm clip, resume/starting-checkpoint guard,
 best-by-validation + ``latest.pt``, early stop) without extracting a shared trainer —
 see research §Third-instance check.
 
