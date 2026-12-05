@@ -85,7 +85,7 @@ def _build_train_draft_agent_rl_parser(subparsers) -> None:
         "train-draft-agent-rl",
         help=(
             "RL self-play fine-tuning (gen-2): on-policy policy-critic "
-            "(REINFORCE + GAE + KL anchor) over a corpus the reference "
+            "(REINFORCE + GAE + KL penalty) over a corpus the reference "
             "checkpoint generated"
         ),
     )
@@ -100,7 +100,8 @@ def _add_rl_start_flags(parser: argparse.ArgumentParser) -> None:
     """What the run starts from: the reference checkpoint, or a run to continue."""
     parser.add_argument(
         "--checkpoint", default=None,
-        help="Reference checkpoint (starting checkpoint of policy and critic + KL anchor); the "
+        help="Reference checkpoint (starting checkpoint of policy and critic, and the "
+             "reference of the KL penalty); the "
              "policy that generated --drafts-path. Required; xor --resume.",
     )
     parser.add_argument(
@@ -154,7 +155,7 @@ def _add_rl_objective_flags(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--kl-coef", type=float, default=None, dest="kl_coef",
-        help="Initial KL-anchor coefficient (validation-driven schedule; default 0.1). Resumable.",
+        help="Initial KL coefficient (validation-driven schedule; default 0.1). Resumable.",
     )
     parser.add_argument(
         "--entropy-coef", type=float, default=None, dest="entropy_coef",

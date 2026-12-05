@@ -12,7 +12,7 @@ drives **one resident Forge draft worker** for `--drafts-per-round` fresh drafts
 whose learner drafters are piloted by the live in-training policy, builds + scores
 every drafter's deck to get the reward, takes **one minibatch pass** of the single
 term `−A·logπ_T(a|s)` over the learner picks, discards the batch, and drafts the
-next round with the updated weights. There is no critic term, GAE, KL anchor,
+next round with the updated weights. There is no critic term, GAE, KL penalty,
 entropy bonus, or val split. Checkpoint selection and stopping are likewise not
 loss-driven: an advisory best checkpoint plus optional patience and plateau LR
 annealing all key off the in-loop anchor margin, and all are opt-in (research

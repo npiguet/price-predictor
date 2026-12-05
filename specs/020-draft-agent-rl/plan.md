@@ -11,7 +11,7 @@ draft agent on a self-play corpus it generated, pushing the policy past the
 imitation ceiling. The trainer starts policy and critic from a reference
 checkpoint, recomputes per-pick critic values and **GAE(λ) advantages** over each
 learner drafter's 45-pick trajectory from the recorded corpus, and applies a
-KL-anchored policy-gradient + critic-MSE + entropy update (REINFORCE+GAE, not
+KL-penalised policy-gradient + critic-MSE + entropy update (REINFORCE+GAE, not
 PPO). It writes the next-generation checkpoint with self-describing RL metadata.
 
 Everything else is reuse: the model, typed-token state, corpus schema, frozen

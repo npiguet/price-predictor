@@ -13,13 +13,13 @@ Dataclass mirroring `TrainDraftAgentConfig`, in
 
 | Field | Type | Default | Notes |
 |---|---|---|---|
-| **`checkpoint`** | `Path` | _required_ | Reference πₖ: is the starting checkpoint of policy and critic, is the KL anchor, and must have generated `drafts_path` (FR-002). Starting-checkpoint weights (not `--resume`). |
+| **`checkpoint`** | `Path` | _required_ | Reference πₖ: is the starting checkpoint of policy and critic, is the reference, and must have generated `drafts_path` (FR-002). Starting-checkpoint weights (not `--resume`). |
 | `drafts_path` | `Path` | `output/draft/drafts.jsonl` | The on-policy corpus; **sole** source of the policy gradient (FR-003). |
 | **`critic_corpus`** | `tuple[Path, ...]` | `()` | Extra off-policy corpora, critic regression only (FR-004, repeatable). |
 | **`learner_agents`** | `tuple[str, ...]` | _required_ | Whitelist of agent names whose seats feed the policy gradient (FR-005). Non-empty (FR-017). |
 | **`rollout_temperature`** | `float` | _required_ | T the corpus was sampled at; all policy distributions use it (research D4). **Required, no default** — a forgotten flag must fail fast, not silently train at T=1.0. |
 | **`gae_lambda`** | `float` | `0.95` | GAE λ (research D2). |
-| **`kl_coef`** | `float` | `0.1`* | Initial KL-anchor coefficient (scheduled, research D8). |
+| **`kl_coef`** | `float` | `0.1`* | Initial KL coefficient (scheduled, research D8). |
 | **`entropy_coef`** | `float` | `0.01`* | Initial entropy-bonus coefficient (scheduled, research D8). |
 | `entropy_decay_after` | `int` | `5` | Evals of monotone val improvement before coefficient decay arms (picker pattern). |
 | **`value_weight`** | `float` | `1.0` | Critic-MSE coefficient. |

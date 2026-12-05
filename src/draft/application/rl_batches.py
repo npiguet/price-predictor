@@ -1,5 +1,5 @@
 """A padded, device-resident batch of gen-2 RL examples, the two-headed forward
-and the RL loss: policy gradient, critic MSE, entropy bonus and KL anchor
+and the RL loss: policy gradient, critic MSE, entropy bonus and KL penalty
 (data-model §4).
 """
 
@@ -45,7 +45,7 @@ class _Batch:
 
 @dataclass(frozen=True)
 class PolicyPair:
-    """The model being trained and the frozen KL reference it is anchored to."""
+    """The model being trained and the frozen reference the KL penalty keeps it near."""
 
     model: DraftAgentModel
     reference: DraftAgentModel

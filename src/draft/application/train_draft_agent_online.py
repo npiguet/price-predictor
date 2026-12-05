@@ -13,7 +13,7 @@ the PACK-masked softmax at the rollout temperature ``T``; ``A`` is the round-
 standardised pod-relative leave-one-out ``deck_score`` (terminal, γ=1), shared by
 all of a drafter's picks and detached.
 
-There is deliberately no critic term, GAE, KL anchor, entropy bonus, validation
+There is deliberately no critic term, GAE, KL penalty, entropy bonus, validation
 split, early stop, or best-checkpoint guard — see :class:`TrainDraftAgentOnlineConfig`.
 The per-pick state walk is the shared :mod:`draft.application.draft_pick_states`;
 the reward and batching helpers are :mod:`draft.application.draft_training_common`;

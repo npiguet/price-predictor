@@ -75,8 +75,8 @@ init is possible in principle but brutal here:
   value.
 - **Stability and anchoring.** Random-policy + random-critic RL is prone to
   collapse and to *reward-hacking* the (imperfect) scorer. Imitation gives a
-  baseline on the manifold of reasonable drafts and a reference to KL-anchor
-  RL against.
+  baseline on the manifold of reasonable drafts and a reference that keeps RL close
+  to sensible drafts through the KL penalty.
 - **Working measurable product early.** Imitation alone produces a competent,
   evaluable drafter before committing GPU to the finicky RL stage.
 
@@ -938,7 +938,7 @@ leans on the critic / keeps a Forge anchor."
 ## Open / future questions
 
 - **Gen-2 RL spec.** Policy-critic with GAE, the choice between REINFORCE
-  (simpler) and PPO (more sample-efficient), the KL anchor to the imitation
+  (simpler) and PPO (more sample-efficient), the KL penalty to the imitation
   policy, the reward calibration choice (mean vs product after temperature
   fitting), the role of surgical forking, and the self-play regeneration
   loop.

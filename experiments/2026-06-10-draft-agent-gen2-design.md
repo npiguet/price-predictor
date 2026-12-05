@@ -14,7 +14,7 @@ to steer picks** — the learning half that gen-1 deliberately left unbuilt.
 ## What gen-2 adds
 
 1. An **on-policy policy-critic trainer** that turns the critic's advantage into a
-   policy-gradient update, KL-anchored to the frozen gen-1 policy.
+   policy-gradient update, KL-penalised towards the frozen gen-1 reference.
 2. The **self-play regeneration loop**: freeze → roll out → update → repeat,
    across generations, with coverage and forgetting controls.
 
@@ -75,8 +75,8 @@ rejected: it hunts the critic's largest overestimate.)
 
 ## Algorithm: REINFORCE + GAE baseline
 
-**REINFORCE + a GAE baseline + KL anchor + entropy bonus.** The strong
-starting checkpoint plus the KL anchor make destructive updates unlikely — exactly the
+**REINFORCE + a GAE baseline + KL penalty + entropy bonus.** The strong
+starting checkpoint plus the KL penalty make destructive updates unlikely — exactly the
 regime where plain REINFORCE+baseline is adequate and simplest, and its
 policy-gradient + entropy + baseline machinery already exists in the repo.
 
@@ -119,7 +119,7 @@ tournament objective.
 The reward source stays the training scorer over picker-built decks; the failure
 modes that raises — and why neither needs active defence — are discussed below.
 
-## KL anchor to gen-1, and entropy for exploration
+## KL penalty towards the gen-1 reference, and entropy for exploration
 
 **A KL penalty `KL(π ‖ π_gen1)` against the frozen gen-1 policy.** It
 (a) keeps the policy on the manifold of reasonable drafts and (b) stabilises
@@ -206,7 +206,7 @@ gen-2 is gated on new code, not just a spec:
 
 - **An RL trainer** that loads a prior-gen checkpoint as policy and critic, reads one
   or more self-play corpora, recomputes log-probs/values from the generating
-  snapshot, computes GAE advantages, and applies the KL-anchored
+  snapshot, computes GAE advantages, and applies the KL-penalised
   policy-gradient + value + entropy update.
 - **Multi-corpus input** for the trainer, at least for the off-policy-safe
   critic/coverage roles.
@@ -366,7 +366,7 @@ meant to escape.
 - **PPO** — proximal policy optimisation; a clipped surrogate objective that
   permits several gradient epochs per batch without destructive updates.
 - **REINFORCE** — the plain policy-gradient estimator `∇ log π(a|s) · advantage`.
-- **KL anchor** — a penalty `KL(π ‖ π_ref)` keeping the policy near a reference
+- **KL penalty** — a penalty `KL(π ‖ π_ref)` keeping the policy near a reference
   (here, frozen gen-1) as a trust region against destructive updates.
 - **V^π** — the value assuming the current policy continues; obtained directly by
   regressing the critic on the policy's own on-policy rollouts.

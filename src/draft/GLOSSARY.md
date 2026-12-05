@@ -56,6 +56,10 @@ _Avoid_: behaviour cloning, supervised pretraining
 The policy loss of imitation: it grows as the policy gives less probability to the cards the imitated drafters took.
 _Avoid_: imit loss, cross-entropy (the formula, not its role)
 
+**Reference**:
+In RL training, the frozen copy of the starting checkpoint that a KL penalty keeps the trained policy close to.
+_Avoid_: KL anchor, anchor
+
 **Anchor margin**:
 In online training, the trained agent's mean deck score minus that of a fixed earlier agent drafting in the same pods, over the most recent drafts.
 _Avoid_: margin (unqualified)

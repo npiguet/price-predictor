@@ -102,7 +102,7 @@ Single project, hexagonal: `src/draft/{domain,application,infrastructure}`, test
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [x] T028 [P] Update `CLAUDE.md` draft-package section + `README.md` artifact layout: the `train-draft-agent-rl` subcommand (inputs/outputs), the checkpoint `rl_metadata` artifact, and the RL process rationale (REINFORCE+GAE, KL anchor, frozen encoder / Phase A) — Principle VI; spec tense per project convention.
+- [x] T028 [P] Update `CLAUDE.md` draft-package section + `README.md` artifact layout: the `train-draft-agent-rl` subcommand (inputs/outputs), the checkpoint `rl_metadata` artifact, and the RL process rationale (REINFORCE+GAE, KL penalty, frozen encoder / Phase A) — Principle VI; spec tense per project convention.
 - [ ] T029 [P] Follow-up from research §Third-instance check (non-blocking): extract the two byte-identical trainer atoms (warmup-LR `LambdaLR` lambda and the per-group `clip_grad_norm_` helper), now shared by 5 trainers, into a shared util and rewire all five — or document the deferral with the updated count. (Whole-loop extraction stays deferred.)
 - [x] T030 Performance review per Principle VIII over `train_draft_agent_rl.py`: confirm shared embedding table (each `.npz` loaded once), GPU placement of policy/critic/`π_ref`, batched `no_grad` advantage + behaviour-logprob passes, no per-pick `.item()`/`.cpu()` in the loop, streamed corpus read, load-once model/locator. Any optimization beyond the checklist needs a profile.
 - [x] T031 [P] Run `ruff check src/ tests/` and fix all findings (no new warnings — Quality Gates).

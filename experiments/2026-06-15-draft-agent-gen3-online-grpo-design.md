@@ -4,7 +4,7 @@
 
 Gen-2 is an **offline policy-critic**: freeze a snapshot πₖ, generate a self-play
 corpus with it, then train **many passes over that fixed corpus** with
-`REINFORCE + GAE baseline + KL anchor + entropy bonus`. The policy gradient term
+`REINFORCE + GAE baseline + KL penalty + entropy bonus`. The policy gradient term
 is `−A·logπ(a)`.
 
 That term is **unbounded below**: for a negative-advantage pick, minimising
@@ -35,7 +35,7 @@ auxiliary machinery to the minimum:
 2. **Critic-free GRPO advantage.** The advantage is the **pod-relative
    leave-one-out `deck_score`, standardised over the round** — the same scalar for
    all 45 of a seat's picks. No learned critic, no GAE.
-3. **No KL anchor.** Freshness is the trust region.
+3. **No KL penalty.** Freshness is the trust region.
 4. **No entropy bonus.** Exploration comes from the rollout temperature `T`.
 
 The loss collapses to a single term over the learner picks:
@@ -92,7 +92,7 @@ Concretely, going critic-free deletes `value_weight`, `gae_lambda`, the critic's
 training, the standardisation bookkeeping, and the per-round advantage-precompute
 pass.
 
-### Why drop the KL anchor
+### Why drop the KL penalty
 
 The KL leash was only ever needed to bound the unbounded surrogate over *stale*
 advantages. Online removes staleness, so the leash is no longer load-bearing.
@@ -183,7 +183,7 @@ just at the start; if they sag below the band, raise `T` (or, later, add a small
 - **Learned critic + GAE** — deferred. Revisit if gradient variance visibly
   stalls learning, or if a denser/shaped reward ever replaces `deck_score` (where
   per-pick credit would start to matter).
-- **KL anchor** (to frozen gen-1 or to the previous round) — deferred. Revisit by
+- **KL penalty** (to frozen gen-1 or to the previous round) — deferred. Revisit by
   adding a *small previous-round* KL if the policy lurches too far in a single
   round.
 - **Entropy bonus** — deferred. Revisit with a small **fixed** coefficient if the

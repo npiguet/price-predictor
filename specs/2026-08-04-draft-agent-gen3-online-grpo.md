@@ -28,7 +28,7 @@ reinforcement learning on its own self-play. Each round:
 - regenerate from the updated policy; repeat.
 
 Every update is on-policy by construction. The loss is a single term — no critic,
-GAE, KL anchor, or entropy bonus. Progress is read live from a printed anchor
+GAE, KL penalty, or entropy bonus. Progress is read live from a printed anchor
 margin (§ 6); promotion uses the gen-2 yardstick (§ 7). The deliverable is a gen-3
 checkpoint that beats its base (and Forge) on that yardstick.
 
@@ -116,7 +116,7 @@ one whose agent name is the `--learner` label; § 8):
 L = − Aₜ · logπ_T(aₜ | sₜ)
 ```
 
-- The whole loss. No critic/value term, GAE, KL anchor, or entropy bonus.
+- The whole loss. No critic/value term, GAE, KL penalty, or entropy bonus.
 - Exploration comes only from sampling at `T`; the pod-relative reward is the
   RLOO/group baseline (the pod is the group), so variance reduction lives in the
   reward, not a critic.

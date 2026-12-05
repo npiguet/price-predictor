@@ -77,7 +77,7 @@ The REINFORCE-specific helpers (`_policy_entropy`, `_kl_penalty`) exist only in
 
 **Decision**: Per learner pick, policy-gradient weight `ρ_t = log π(a_t|s_t)`
 times a **detached GAE(λ) advantage** `A_t`; no clipped importance ratio.
-**Rationale**: design doc — the strong starting checkpoint + KL anchor make destructive
+**Rationale**: design doc — the strong starting checkpoint + KL penalty make destructive
 updates unlikely, the regime where plain REINFORCE+baseline is adequate and
 simplest, and the machinery already exists in `train_picker`. PPO/vine are out
 of scope.
@@ -108,7 +108,7 @@ loss reads the cached `A_t`. **Rationale**: standard on-policy policy-critic
 keeps the heavy critic forward batched (Principle VIII) and lets the
 policy/value/entropy/KL terms batch over independently-shuffled picks (only the
 advantage precompute needs trajectory order). REINFORCE's mild
-cross-epoch policy staleness is bounded by the KL anchor; the operator keeps
+cross-epoch policy staleness is bounded by the KL penalty; the operator keeps
 `--epochs` modest, and regeneration each cycle (US3) restores strict on-policy
 data. **Alternative rejected**: batching whole trajectories every step — more
 complex batching for no accuracy gain at λ≈1.

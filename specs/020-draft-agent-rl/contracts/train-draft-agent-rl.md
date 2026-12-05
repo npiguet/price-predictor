@@ -29,13 +29,13 @@ python -m draft train-draft-agent-rl \
 
 | Flag | Required | Default | Resumable | Meaning |
 |---|---|---|---|---|
-| `--checkpoint` | yes (xor `--resume`) | — | no (it *is* the load) | Reference πₖ: starting checkpoint of policy and critic, KL anchor, must have generated `--drafts-path`. Starting-checkpoint weights. |
+| `--checkpoint` | yes (xor `--resume`) | — | no (it *is* the load) | Reference πₖ: starting checkpoint of policy and critic, the reference of the KL penalty, must have generated `--drafts-path`. Starting-checkpoint weights. |
 | `--drafts-path` | yes | `output/draft/drafts.jsonl` | yes | On-policy corpus; sole policy-gradient source. |
 | `--critic-corpus` | no (repeatable) | none | yes (list) | Extra off-policy corpora, critic regression/coverage only — never the policy gradient. |
 | `--learner-agents` | yes | — | yes | Comma-separated whitelist of agent names feeding the policy gradient. Must be non-empty. |
 | `--rollout-temperature` | **yes** | _none_ | yes | T the corpus was sampled at; all policy distributions use it. Required (no default) so a forgotten flag fails fast instead of silently training at T=1.0. MUST match the `generate-draft-data --temperature` that produced the corpus. |
 | `--gae-lambda` | no | `0.95` | yes | GAE λ (γ fixed at 1.0). |
-| `--kl-coef` | no | `0.1` | yes | Initial KL-anchor coefficient (val-driven schedule). |
+| `--kl-coef` | no | `0.1` | yes | Initial KL coefficient (val-driven schedule). |
 | `--entropy-coef` | no | `0.01` | yes | Initial entropy-bonus coefficient (val-driven schedule). |
 | `--value-weight` | no | `1.0` | yes | Critic-MSE coefficient. |
 | `--lr`, `--warmup-frac`, `--batch-size`, `--max-grad-norm`, `--epochs`, `--validation-fraction`, `--evals-per-epoch`, `--patience`, `--lr-decay-patience`, `--lr-decay-factor`, `--min-lr` | no | gen-1 defaults | yes | Identical semantics to `train-draft-agent`. |

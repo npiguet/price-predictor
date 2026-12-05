@@ -24,7 +24,7 @@ def _compute_loss(
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """``-mean(A · logπ_T(a|s))`` over the batch. Returns ``(loss, policy_logits)``.
 
-    The single term: no critic/value regression, no GAE, no KL anchor, no
+    The single term: no critic/value regression, no GAE, no KL penalty, no
     entropy bonus. The critic head is forwarded (the model returns it) and
     discarded, so it receives no gradient and is carried through the run
     unchanged (FR-027).

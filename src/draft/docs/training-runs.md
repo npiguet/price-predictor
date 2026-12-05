@@ -18,7 +18,7 @@ The two offline trainers (`train-draft-agent`, `train-draft-agent-rl`) only; the
 
 ## `train-draft-agent-rl` (gen-2)
 
-- `--checkpoint` is the starting checkpoint for policy and critic and is the KL anchor. It is exclusive with `--resume`.
+- `--checkpoint` is the starting checkpoint for policy and critic and is the reference. It is exclusive with `--resume`.
 - `--drafts-path` is the on-policy corpus and the sole source of the policy gradient. `--critic-corpus` adds off-policy corpora for the critic only.
 - `--learner-agents` is required: the labels whose drafters feed the policy gradient. All non-failed drafters feed the critic.
 - `--rollout-temperature` is required and has no default. It must match the `generate-draft-data --temperature` that produced the corpus, because every policy distribution in the loss is evaluated at it.
@@ -39,7 +39,7 @@ Gen-3 uses the same yardstick and promotion.
 
 ## `train-draft-agent-online` (gen-3)
 
-Shape of the loop: each round one resident Forge worker drafts `--drafts-per-round` pods with the learner's drafters piloted by the live policy, every deck is built and scored with the deck scorer, one pass of `−mean(A·logπ_T(a|s))` is taken over the learner's picks, and the batch is discarded. There is no critic term, GAE, KL anchor, entropy bonus, validation set or `--resume`. The operator tunes `--lr`, `--agent-temp` and `--drafts-per-round`.
+Shape of the loop: each round one resident Forge worker drafts `--drafts-per-round` pods with the learner's drafters piloted by the live policy, every deck is built and scored with the deck scorer, one pass of `−mean(A·logπ_T(a|s))` is taken over the learner's picks, and the batch is discarded. There is no critic term, GAE, KL penalty, entropy bonus, validation set or `--resume`. The operator tunes `--lr`, `--agent-temp` and `--drafts-per-round`.
 
 Agent wiring:
 

@@ -1,13 +1,13 @@
 """Gen-2 RL self-play fine-tuning of the two-headed draft agent (spec 020).
 
-On-policy policy-critic (REINFORCE + GAE baseline + KL anchor + entropy bonus)
+On-policy policy-critic (REINFORCE + GAE baseline + KL penalty + entropy bonus)
 over a self-play corpus the reference checkpoint generated. Per learner pick the
 loss is
 
     L = − A_t·logπ_T(a_t|s_t)              policy gradient (learner picks only)
       + value_weight · MSE(V(s_t), R_std)  critic regression (all non-failed drafters)
       − entropy_coef · H(π_T(·|s_t))       exploration bonus (learner picks)
-      + kl_coef · KL(π_T ‖ π_ref,T)        anchor to the reference policy
+      + kl_coef · KL(π_T ‖ π_ref,T)        pull toward the reference policy
 
 where π_T is the PACK-masked softmax at the rollout temperature T (research D4),
 A_t is the detached GAE(λ) advantage over the drafter's ordered trajectory
