@@ -377,8 +377,8 @@ def _testable_rules(inventories: Mapping[str, Mapping[RuleCell, int]]) -> list[s
     for inventory in inventories.values():
         for rule_id, polarity in inventory:
             seen.setdefault(rule_id, set()).add(polarity)
-    return sorted(rule_id for rule_id, sides in seen.items()
-                  if len(sides) == len(TEST_POLARITIES))
+    return sorted(rule_id for rule_id, by_polarity in seen.items()
+                  if len(by_polarity) == len(TEST_POLARITIES))
 
 
 def _missing_rules(games: frozenset[str], testable: list[str],

@@ -29,7 +29,7 @@ import java.util.Optional;
  * controls exactly one other permanent of the type the card champions. It
  * binds the active player, that permanent and the card.
  *
- * <p>Variant {@code no_creature_to_champion} ({@code remove_permanent}): the
+ * <p>Scenario variant {@code no_creature_to_champion} ({@code remove_permanent}): the
  * permanent is not on the battlefield, so the champion ability exiles nothing,
  * the card is sacrificed, and nothing ever returns. The fork forces the
  * card's cast (FR-010b), which Forge's AI does not make with nothing to

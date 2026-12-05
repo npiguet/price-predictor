@@ -23,7 +23,7 @@ import java.util.Optional;
  * begins and its graveyard holds a split card whose second half has
  * aftermath, a candidate it may cast from there. It binds that card.
  *
- * <p>Variant {@code from_hand} ({@code move_card}): the card is in the active
+ * <p>Scenario variant {@code from_hand} ({@code move_card}): the card is in the active
  * player's hand instead, where the aftermath half cannot be cast.
  *
  * <p>The fork keeps the card's decision candidates whatever the decision

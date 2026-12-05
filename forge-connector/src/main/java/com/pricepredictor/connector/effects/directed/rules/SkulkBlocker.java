@@ -28,7 +28,7 @@ import java.util.Optional;
  * whatever the defending player then blocks with. It binds the attacker and
  * that creature.
  *
- * <p>Variant {@code lesser_power} ({@code replace_card}): the creature is
+ * <p>Scenario variant {@code lesser_power} ({@code replace_card}): the creature is
  * Llanowar Elves, whose power 1, with what the creature's boosts and counters
  * add to it, is less than the attacker's, so it may block. The precondition
  * binds only a creature whose Elves stays below the attacker's power and

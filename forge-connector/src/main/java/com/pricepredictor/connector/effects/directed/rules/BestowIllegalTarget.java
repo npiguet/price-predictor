@@ -32,7 +32,7 @@ import java.util.Optional;
  * stack is empty, so the base is the board before the bestow cast; the
  * scenario's 702.103e-1, a Shock in response, is no fork's play.
  *
- * <p>Variant {@code skulking_ghost} ({@code replace_card}): Skulking Ghost
+ * <p>Scenario variant {@code skulking_ghost} ({@code replace_card}): Skulking Ghost
  * (when it becomes the target of a spell or ability, sacrifice it) is in that
  * creature's place. The fork forces the card's bestowed cast (FR-010b), its
  * target drawn, which is the Ghost, the one creature: the Ghost's trigger

@@ -106,12 +106,15 @@ def load_scenarios(rules_dir: Path = DEFAULT_RULES_DIR) -> ScenarioCatalogue:
     return ScenarioCatalogue(tuple(scenarios))
 
 
-def load_registered_variants(rules_dir: Path = DEFAULT_RULES_DIR) -> dict[str, frozenset[str]]:
-    """``rule -> variant labels`` the Java registry registers, from
-    ``rules_dir/directed-fork-variants.tsv`` (a header line, then one tab-separated
+def load_registered_scenario_variants(
+    rules_dir: Path = DEFAULT_RULES_DIR,
+) -> dict[str, frozenset[str]]:
+    """``rule -> scenario variant labels`` the Java registry registers, from
+    ``rules_dir/directed-fork-scenario-variants.tsv`` (a header line, then one tab-separated
     rule and label per line). ``DirectedRulesContractTest`` pins the file equal to
     the registry, which Python cannot see."""
-    lines = Path(rules_dir, "directed-fork-variants.tsv").read_text(encoding="utf-8").splitlines()
+    path = Path(rules_dir, "directed-fork-scenario-variants.tsv")
+    lines = path.read_text(encoding="utf-8").splitlines()
     registered: dict[str, set[str]] = {}
     for line in lines[1:]:
         rule, label = line.split("	")

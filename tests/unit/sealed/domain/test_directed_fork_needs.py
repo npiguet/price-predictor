@@ -1,6 +1,6 @@
 """DR1: ``match-outcomes`` recomputes each listed rule's
 directed-fork probability from the forks its workers kept, as ``collect-altered-cards``
-does from its shards, so a rule whose side fills within a run stops forking."""
+does from its shards, so a rule whose polarity fills within a run stops forking."""
 
 from __future__ import annotations
 
@@ -12,8 +12,8 @@ from tests.unit.worker_status_line import directed_counts, status_line
 
 #: 118.12b and 704.5f as `rules_catalogue.py directed-rules --probabilities-output`
 #: writes them from `rules/directed-fork-counts.json` (fires 0 records, its one
-#: registered side; does_not_fire 6814 records, over the count).
-NEEDS = DirectedForkNeeds(count_per_side=100, rules={
+#: registered polarity; does_not_fire 6814 records, over the count).
+NEEDS = DirectedForkNeeds(count_per_polarity=100, rules={
     "118.12b": DirectedRuleNeed("fires", 0),
     "704.5f": DirectedRuleNeed("does_not_fire", 6814),
 })
@@ -32,7 +32,7 @@ def test_the_starting_probabilities_follow_the_file_s_records():
     assert NEEDS.probabilities() == {"118.12b": 1.0, "704.5f": 0.0}
 
 
-def test_a_rule_at_1_whose_side_reaches_the_count_through_kept_forks_is_at_0():
+def test_a_rule_at_1_whose_polarity_reaches_the_count_through_kept_forks_is_at_0():
     assert NEEDS.probabilities(_tally({"118.12b": 100}))["118.12b"] == 0.0
 
 

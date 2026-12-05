@@ -31,7 +31,7 @@ import java.util.Optional;
  * and the spell. The live game, at nine, is
  * the common side; the fork adds the rare fact.
  *
- * <p>Variant {@code ten_permanents} ({@code add_permanent}): the player also
+ * <p>Scenario variant {@code ten_permanents} ({@code add_permanent}): the player also
  * controls a tapped Island, its tenth permanent, which makes no mana this
  * turn and so changes nothing else the turn can play; the spell resolving
  * gives the blessing, the state flag change 702.131a-1's declaration reads.

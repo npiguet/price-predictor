@@ -34,7 +34,7 @@ import java.util.Optional;
  * alive shows neither side. It
  * binds the attacker and the blocker.
  *
- * <p>Variant {@code knight_in_the_bears_place} ({@code replace_card}): the blocker
+ * <p>Scenario variant {@code knight_in_the_bears_place} ({@code replace_card}): the blocker
  * is Youthful Knight, a 2/1 with first strike, which deals its damage in the
  * first-strike step instead, carrying the old blocker's place in combat.
  */

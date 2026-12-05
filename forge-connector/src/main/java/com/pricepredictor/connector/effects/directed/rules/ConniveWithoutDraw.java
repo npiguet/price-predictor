@@ -30,7 +30,7 @@ import java.util.Optional;
  * player, the conniving card, whose cast the fork forces (FR-010b), and an
  * opponent.
  *
- * <p>Variant {@code spirit_added} ({@code add_permanent}): the opponent
+ * <p>Scenario variant {@code spirit_added} ({@code add_permanent}): the opponent
  * controls Spirit of the Labyrinth, since before this turn, so the player,
  * who has drawn this turn, cannot draw, and the connive draws nothing, the
  * rule's point; the connives trigger fires as before.

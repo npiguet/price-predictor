@@ -44,7 +44,8 @@ class Observability(StrEnum):
 
 
 class Polarity(StrEnum):
-    """Which side of a rule a scenario variant, or a tagged record, is on."""
+    """Whether a scenario variant, or a tagged record, shows its rule applying, not
+    applying or neither."""
 
     FIRES = "fires"
     DOES_NOT_FIRE = "does_not_fire"
@@ -92,7 +93,7 @@ OUTPUT_STATUS: frozenset[str] = frozenset(MapVerdict)
 INPUT_STATUS: frozenset[str] = frozenset(InputStatus)
 FORK_OPERATIONS: frozenset[str] = frozenset(ForkOperation)
 #: The card-level operations a variant also states as a Forge script change
-#: (``script_edit``), which the steered variant round applies (FR-058f).
+#: (``script_edit``), which the steered altered-card round applies (FR-058f).
 SCRIPT_EDIT_OPERATIONS: frozenset[ForkOperation] = frozenset({
     ForkOperation.PT, ForkOperation.KEYWORD, ForkOperation.COLOUR_TYPE,
     ForkOperation.COUNTERS, ForkOperation.REPLACE_CARD,

@@ -29,7 +29,7 @@ import java.util.Optional;
  * without +1/+1 counters the Aura can enchant, an opponent's first. It binds
  * the active player, the Aura and the creature.
  *
- * <p>Variant {@code counter-kept} ({@code counters}): the creature has one
+ * <p>Scenario variant {@code counter-kept} ({@code counters}): the creature has one
  * +1/+1 counter, which stays on it once it is a land. The fork forces the
  * Aura's cast at the creature (FR-010b), whose resolution applies the static
  * the rule is about: Forge's AI casts these Auras rarely, and the counts hold

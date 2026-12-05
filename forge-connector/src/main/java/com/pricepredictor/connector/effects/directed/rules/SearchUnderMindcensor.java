@@ -29,7 +29,7 @@ import java.util.Optional;
  * the mana for (Evolving Wilds), which it may activate at any priority. It
  * binds the watching player, the searcher and the permanent.
  *
- * <p>Variant {@code mindcensor_added} ({@code add_permanent}): the watching
+ * <p>Scenario variant {@code mindcensor_added} ({@code add_permanent}): the watching
  * player also controls Aven Mindcensor, so the searcher searches the top four
  * cards instead. The fork forces the searcher's activation (FR-010b): the
  * limited search and the trigger it fires are the rule's {@code fires} side,

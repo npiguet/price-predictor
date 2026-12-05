@@ -36,7 +36,7 @@ import java.util.Optional;
  * Aura card, so the swap has nothing to exchange with ({@link #bind}).
  * It binds the active player, the hand's first card and the attached Aura.
  *
- * <p>Variant {@code aura_in_hand} ({@code move_card}): a Holy Strength (enchant
+ * <p>Scenario variant {@code aura_in_hand} ({@code move_card}): a Holy Strength (enchant
  * creature) is in that card's place in the hand, so the swap exchanges it for
  * the attached Aura and attaches it where that one was: the side of the rules
  * the counts lack. The fork forces the swap ({@link #swap}).

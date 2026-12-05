@@ -30,7 +30,7 @@ import java.util.Optional;
  * no seat's choice decides beyond the attacker's assignment. It binds the
  * attacker.
  *
- * <p>Variant {@code trample_over_planeswalkers} ({@code replace_card}): the
+ * <p>Scenario variant {@code trample_over_planeswalkers} ({@code replace_card}): the
  * attacker is Thrasta, Tempest's Roar, whose trample over planeswalkers
  * assigns its damage to the departed planeswalker's controller. The
  * precondition binds only an attacker whose Thrasta would survive what it

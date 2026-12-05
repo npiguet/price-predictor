@@ -23,7 +23,7 @@ import java.util.Optional;
  * begins and its graveyard holds a card with unearth whose unearth cost it has
  * the lands for. It binds that card.
  *
- * <p>Variant {@code card_in_hand} ({@code move_card}): the card is in its
+ * <p>Scenario variant {@code card_in_hand} ({@code move_card}): the card is in its
  * owner's hand instead, where unearth does not function: its unearth
  * candidate fails the zone check 702.84a-5's declaration reads.
  *

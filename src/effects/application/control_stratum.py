@@ -318,8 +318,8 @@ def _collect_asks(cache: StratumCache, selection: SelectionSet, frozen: _FrozenH
     probes', then the rule tests', then the grids'."""
     asks: _ReadAsks = defaultdict(list)
     _ask_probes(cache, selection.probe_kinds, frozen.probes, asks)
-    for rule, sides in frozen.rule_tests.items():
-        cache.rules[rule] = _ask_rule(rule_outputs.get(rule, ()), sides, asks)
+    for rule, by_polarity in frozen.rule_tests.items():
+        cache.rules[rule] = _ask_rule(rule_outputs.get(rule, ()), by_polarity, asks)
     return _Asks(asks, _grid_requests(cache, frozen.grids))
 
 
@@ -335,7 +335,7 @@ def _ask_probes(cache: StratumCache, kinds: Mapping[str, str], probes: Mapping[s
             asks[row.record_id].append(_ProbeAsk(row.entity, readout, position))
 
 
-def _ask_rule(outputs: Sequence[str], sides: Mapping[str, Sequence[TaggedRecord]],
+def _ask_rule(outputs: Sequence[str], by_polarity: Mapping[str, Sequence[TaggedRecord]],
               asks: _ReadAsks) -> dict[str, OutputReading]:
     """A rule's readings, one per output a head carries, each asked of the
     rule's records of both polarities."""
@@ -345,16 +345,16 @@ def _ask_rule(outputs: Sequence[str], sides: Mapping[str, Sequence[TaggedRecord]
         if decoder is None:
             continue
         reading = readings[output] = OutputReading(decoder)
-        _ask_polarities(reading, sides, asks)
+        _ask_polarities(reading, by_polarity, asks)
     return readings
 
 
-def _ask_polarities(reading: OutputReading, sides: Mapping[str, Sequence[TaggedRecord]],
+def _ask_polarities(reading: OutputReading, by_polarity: Mapping[str, Sequence[TaggedRecord]],
                     asks: _ReadAsks) -> None:
     """One output's reading asked of the rule's ``fires`` records, then of
     its ``does_not_fire`` ones."""
     for polarity, held in ((FIRES, reading.fires), (DOES_NOT_FIRE, reading.does_not)):
-        for row in sides.get(polarity, ()):
+        for row in by_polarity.get(polarity, ()):
             asks[row.record_id].append(_RuleAsk(reading, polarity, row, held))
 
 

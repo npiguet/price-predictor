@@ -26,7 +26,7 @@ import java.util.Optional;
  * lands for, and it controls exactly one tapped creature, the only one it
  * could return. It binds that creature and the card.
  *
- * <p>Variant {@code creature_untapped} ({@code tap}): that creature is
+ * <p>Scenario variant {@code creature_untapped} ({@code tap}): that creature is
  * untapped, so nothing can be returned and the web-slinging cost cannot be
  * paid. The scenario's other variant taps the land paying the mana instead;
  * this one changes the fact web-slinging adds to the cost.

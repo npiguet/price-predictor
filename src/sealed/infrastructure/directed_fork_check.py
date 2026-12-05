@@ -41,8 +41,8 @@ def _detector_state(scenario: dict) -> str:
     return "untaggable" if scenario.get("id") in UNTAGGABLE_SCENARIOS else "declared"
 
 
-def _has_classified_variant(scenario: dict) -> bool:
-    """Whether a contrasting variant, any after the base one, is classified
+def _has_classified_scenario_variant(scenario: dict) -> bool:
+    """Whether a contrasting scenario variant, any after the base one, is classified
     into a fork operation."""
     return any(
         isinstance(variant.get("operation"), str)
@@ -70,7 +70,7 @@ class _Readiness:
 
 def rule_readiness(rules_dir: Path = DEFAULT_RULES_DIR) -> dict[str, tuple[str, bool]]:
     """Per rule id of the catalogue: its detector state, and whether a
-    contrasting variant of one of its scenarios is classified into a fork
+    contrasting scenario variant of one of its scenarios is classified into a fork
     operation.
 
     The detector state is ``"declared"`` when some scenario listing the rule
@@ -80,7 +80,7 @@ def rule_readiness(rules_dir: Path = DEFAULT_RULES_DIR) -> dict[str, tuple[str, 
     declares a family no record can show (:data:`UNTAGGABLE_SCENARIOS`), else
     ``"none"`` when one declares ``{"none": reason}``, else ``"missing"``.
     The base variant, the first, makes nothing, and an unclassifiable
-    variant's operation is an object.
+    scenario variant's operation is an object.
 
     Read here rather than through ``effects.infrastructure.rules_catalogue_io``,
     which this package may not import; ``test_directed_fork_flags.py`` pins the
@@ -89,7 +89,7 @@ def rule_readiness(rules_dir: Path = DEFAULT_RULES_DIR) -> dict[str, tuple[str, 
     readiness = _Readiness()
     for scenario in _scenarios(rules_dir):
         state = _detector_state(scenario)
-        classified = _has_classified_variant(scenario)
+        classified = _has_classified_scenario_variant(scenario)
         for rule in scenario.get("rules") or ():
             readiness.note(rule, state, classified)
     return readiness.by_rule()
@@ -148,7 +148,7 @@ def _declaration_error(rule: str, detector: str, rules_dir: Path) -> str | None:
 
 def _catalogue_error(rules: Sequence[str], rules_dir: Path) -> str | None:
     """The first listed rule the catalogue refuses: no usable detector, or no
-    contrasting variant classified into a fork operation."""
+    contrasting scenario variant classified into a fork operation."""
     readiness = rule_readiness(rules_dir)
     for rule in rules:
         detector, forkable = readiness.get(rule, ("missing", False))
@@ -157,7 +157,7 @@ def _catalogue_error(rules: Sequence[str], rules_dir: Path) -> str | None:
             return refusal
         if not forkable:
             return (
-                f"--directed-fork-rules: {rule} has no contrasting variant "
+                f"--directed-fork-rules: {rule} has no contrasting scenario variant "
                 "classified into a fork operation"
             )
     return None
@@ -194,7 +194,7 @@ def directed_fork_error(
 
     A listed rule needs a detector declared in its scenarios (not ``none``,
     not ``same_as``, not one only for an event its record never lists),
-    a contrasting variant classified into a fork operation, and a board
+    a contrasting scenario variant classified into a fork operation, and a board
     precondition registered in ``forge-connector``, which one run of
     ``DirectedRulesMain`` lists. The JVM is asked once the catalogue's checks
     pass, and not at all when no rule is listed; ``registered`` replaces that

@@ -30,7 +30,7 @@ import java.util.Optional;
  * the active player and the discovering card, whose cast the fork forces
  * (FR-010b).
  *
- * <p>Variant {@code empty_library} ({@code move_card}): the library is
+ * <p>Scenario variant {@code empty_library} ({@code move_card}): the library is
  * empty, so the discovery finds nothing, the rule's point; the discover
  * trigger fires as before.
  */

@@ -33,7 +33,7 @@ import java.util.Optional;
  * game, where the search finds nothing, is the common side; the fork adds the
  * rare fact.
  *
- * <p>Variant {@code named_card_in_library} ({@code move_card}): a card of the
+ * <p>Scenario variant {@code named_card_in_library} ({@code move_card}): a card of the
  * partner's name is in the top card's place, so the search finds it and
  * moves it to the hand, the move 702.124j-1's declaration reads. The fork
  * forces the cast of the card with partner with (FR-010b).

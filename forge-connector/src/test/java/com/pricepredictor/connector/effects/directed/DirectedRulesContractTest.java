@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The registry's contract with the catalogue (D1): every registered rule
  * names a scenario that lists it, and every registered variant is a
- * contrasting variant of that scenario classified into the same operation.
+ * contrasting scenario variant of that scenario classified into the same operation.
  *
  * <p>Read from {@code rules/scenarios/*.json} rather than restated, so a
  * reclassified variant fails here before a directed fork labels its records
@@ -148,12 +148,13 @@ class DirectedRulesContractTest {
         return wrong;
     }
 
-    /** The list the registry's pairs are committed in, which the Python collector reads for each rule's sides. */
-    private static final Path VARIANTS = Path.of("..", "rules", "directed-fork-variants.tsv");
+    /** The list the registry's pairs are committed in, which the Python collector reads for each rule's polarities. */
+    private static final Path SCENARIO_VARIANTS = Path.of("..", "rules", "directed-fork-scenario-variants.tsv");
 
     /**
-     * Every registered (rule id, variant label) pair as a list line, sorted:
-     * a registration of several rules lists its variants under each.
+     * Every registered (rule id, scenario variant label) pair as a list line,
+     * sorted: a registration of several rules lists its scenario variants
+     * under each.
      */
     static List<String> registeredPairs(DirectedRules registry) {
         return registry.rules().stream()
@@ -173,13 +174,13 @@ class DirectedRulesContractTest {
     }
 
     /**
-     * {@code rules/directed-fork-variants.tsv} is the registered pairs, so
-     * Python, which cannot see the registry, counts a rule's sides over the
-     * variants a fork can make.
+     * {@code rules/directed-fork-scenario-variants.tsv} is the registered
+     * pairs, so Python, which cannot see the registry, counts a rule's
+     * polarities over the scenario variants a fork can make.
      */
     @Test
-    void theVariantsListIsTheRegistry() throws IOException {
-        List<String> lines = Files.readAllLines(VARIANTS, StandardCharsets.UTF_8);
+    void theScenarioVariantsListIsTheRegistry() throws IOException {
+        List<String> lines = Files.readAllLines(SCENARIO_VARIANTS, StandardCharsets.UTF_8);
         assertEquals("rule	variant", lines.get(0));
         List<String> listed = lines.subList(1, lines.size());
         assertEquals(List.of(), listDifferences(registeredPairs(DirectedRules.registered()), listed));
@@ -356,7 +357,7 @@ class DirectedRulesContractTest {
                 disagreements(DirectedRules.of(shared), scenarios()));
     }
 
-    /** A registration of several rules lists its variants under each, so Python counts each rule's sides. */
+    /** A registration of several rules lists its scenario variants under each, so Python counts each rule's polarities. */
     @Test
     void aRegistrationOfSeveralRulesListsEachRulesPairs() {
         DirectedRule shared = rule("704.5f", "704.5f-1", "counters", ForkOperation.COUNTERS)

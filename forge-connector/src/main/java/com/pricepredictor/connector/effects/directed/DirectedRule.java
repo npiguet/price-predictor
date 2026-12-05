@@ -12,7 +12,7 @@ import java.util.function.Consumer;
 
 /**
  * A registration for directed forks (D1): the rules it forks for, its board
- * precondition and, per contrasting variant, the application that makes that
+ * precondition and, per contrasting scenario variant, the application that makes that
  * variant out of the bound board.
  *
  * <p>Rules that share a board, a binding and an edit are one registration

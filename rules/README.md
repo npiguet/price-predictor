@@ -30,7 +30,7 @@ survives, the spell resolves or fizzles, the trigger fires or does not.
 | `heads/<unit>.jsonl` | heads pass: for each mechanical or legality rule, whether an output is trained on its outcome and which deciding facts the model does not read | heads agents (`scripts/rules_heads_workflow.js`) |
 | `gen3-fields.json` | the canonical gen-3 inputs, outputs, extensions, planned items and fixes, with every heads-pass name merged into one of them or dropped with a reason; its `learnable` member lists the rules learnable at the last `gen3-fields` run | by hand; `learnable` by `gen3-fields` |
 | `GEN3-FIELDS.md` | each canonical field's slot, shape and source, and the rules it serves | `gen3-fields` |
-| `directed-fork-variants.tsv` | the (rule id, variant label) pairs the Java directed-rule registry registers: a header line, then one tab-separated pair per line, sorted; `DirectedRulesContractTest` pins it equal to the registry, and `collect-altered-cards` counts a rule's sides over these variants only | by hand, with the registry |
+| `directed-fork-scenario-variants.tsv` | the (rule id, scenario variant label) pairs the Java directed-rule registry registers: a header line, then one tab-separated pair per line, sorted; `DirectedRulesContractTest` pins it equal to the registry, and `collect-altered-cards` counts a rule's polarities over these scenario variants only | by hand, with the registry |
 | `STATUS.md` | per-unit checklist and totals | `status` |
 | `FINDINGS.md` | implementation notes: the rules that need new record fields, by family; why rules were skipped; the writers' Forge notes by kind, the Forge departures and how its code settles them, and the causes of the records whose board and outcome disagree; the verifier's error types; limits of the scenarios as written | by hand, from the sidecars |
 | `RUN-NOTES.md` | per chunk of units, what the scenario writer flagged (interactions whose outcome depends on Forge's implementation, rules skipped as unreachable) and what the verifier fixed | from the workflow results |
@@ -289,7 +289,7 @@ two.
   `game_end`) is read by no declaration. A rewrite's `buffered_events`, the run of an ability a
   damage replacement set aside, are a place of their own (`emittable_events.BUFFERED`): no family
   reads them as the rewrite's events, and a rewrite whose `incoming_unknown` says what came in is
-  unknown shows `rewrite_event` neither side.
+  unknown shows `rewrite_event` neither polarity.
 
   A detector reads `observed`, whether the rule's outcome happened, from the record it tags. Where
   the collector files the outcome in another record, the outcome is unreadable and the record goes

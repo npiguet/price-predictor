@@ -22,7 +22,7 @@ import java.util.Optional;
  * Aura card, which cannot enchant that creature ({@link AuraSwap#find}). It
  * binds that card and the attached Aura.
  *
- * <p>Variant {@code can_enchant} ({@code move_card}): a Holy Strength (enchant
+ * <p>Scenario variant {@code can_enchant} ({@code move_card}): a Holy Strength (enchant
  * creature) is in that card's place in the hand, so the exchange succeeds.
  * The fork forces the swap ({@link AuraSwap#swap}).
  */

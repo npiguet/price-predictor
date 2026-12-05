@@ -29,7 +29,7 @@ import java.util.Optional;
  * the exchange would raise it and happens. It binds the permanent and the
  * player.
  *
- * <p>Variant {@code leyline} ({@code add_permanent}): Leyline of Punishment
+ * <p>Scenario variant {@code leyline} ({@code add_permanent}): Leyline of Punishment
  * (players can't gain life) is on the battlefield under the player's
  * control, so the exchange, which would raise its life, does not happen: the
  * side of the rule the counts lack. The fork forces the activation (FR-010b),

@@ -22,7 +22,7 @@ Subcommands:
             rules/coverage-wording-cards.txt (the cards of their scenarios) from gen-3's
             per-rule counts, and rules/directed-fork-counts.json (the part of the counts
             the list is decided from); with --probabilities-output, also each listed rule's
-            records per registered side and the count a side needs, the file `sealed
+            records per registered polarity and the count a polarity needs, the file `sealed
             match-outcomes --directed-fork-probabilities` computes its probability from
 
 A unit is a three-digit section (704), except sections 701 and 702, whose units are their
@@ -86,13 +86,13 @@ def _directed_rules(sub):
                    help="the converted card tree whose names the wording list uses, "
                    "output/effects/<gen>/converted/cardsfolder")
     p.add_argument("--probabilities-output", type=Path, default=None,
-                   help="also write each listed rule's records per registered side and "
-                   "--count-per-side here, the JSON file `sealed match-outcomes "
+                   help="also write each listed rule's records per registered polarity "
+                   "and --count-per-polarity here, the JSON file `sealed match-outcomes "
                    "--directed-fork-probabilities` computes each rule's probability from "
                    "(none by default: nothing is written)")
-    p.add_argument("--count-per-side", type=int, default=DEFAULT_STEER_FLOOR,
-                   help="records each side of a rule needs; its probability is 0 once both "
-                   "have them (default: %(default)s)")
+    p.add_argument("--count-per-polarity", type=int, default=DEFAULT_STEER_FLOOR,
+                   help="records each polarity of a rule needs; its probability is 0 once "
+                   "both have them (default: %(default)s)")
     return p
 
 

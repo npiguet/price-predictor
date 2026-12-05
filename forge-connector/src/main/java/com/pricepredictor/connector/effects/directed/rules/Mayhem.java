@@ -29,7 +29,7 @@ import java.util.Optional;
  * ({@link Mana#noLandToPlay}): it holds no land, or its land drop is
  * used, so the turn's land drop cannot undo the mana the variant takes.
  *
- * <p>Variant {@code one_mountain} ({@code remove_permanent}): that land is
+ * <p>Scenario variant {@code one_mountain} ({@code remove_permanent}): that land is
  * gone, so the mayhem cost is one mana short and the card cannot be cast.
  *
  * <p>The fork keeps the card's decision candidates whatever the decision

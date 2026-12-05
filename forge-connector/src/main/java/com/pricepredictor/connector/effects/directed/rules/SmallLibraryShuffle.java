@@ -34,7 +34,7 @@ import java.util.Optional;
  * the active player): the common board, whose library holds cards. It binds
  * the searcher and its spell, whose cast the fork forces (FR-010b).
  *
- * <p>Variant {@code empty_library} ({@code move_card}): the searcher's
+ * <p>Scenario variant {@code empty_library} ({@code move_card}): the searcher's
  * library is empty, the rule's point, the one edit that makes a library of
  * zero cards out of any other. It moves no card to a graveyard, so no count
  * of one moves.

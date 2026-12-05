@@ -35,7 +35,7 @@ import java.util.Optional;
  * creature. The live game, unpaired, is the common side; the fork adds the
  * rare fact.
  *
- * <p>Variant {@code meld_pair} ({@code replace_card}): the partner is in the
+ * <p>Scenario variant {@code meld_pair} ({@code replace_card}): the partner is in the
  * creature's place, so at the beginning of combat the trigger fires and the
  * pair is exiled and melds, entering combined: the meld resolution
  * 701.42a-1's declaration reads. No seat decides it.

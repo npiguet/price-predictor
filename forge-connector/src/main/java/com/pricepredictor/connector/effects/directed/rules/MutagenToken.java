@@ -30,7 +30,7 @@ import java.util.stream.Stream;
  * Islands spent, and a creature is on the battlefield for the counter. It
  * binds the active player and the token.
  *
- * <p>Variant {@code mana_available} ({@code add_permanent}): the active
+ * <p>Scenario variant {@code mana_available} ({@code add_permanent}): the active
  * player also controls an untapped Island, the mana the {1} needs. The fork
  * forces the token's activation (FR-010b), its target drawn among the
  * creatures, so its resolution puts the counter.

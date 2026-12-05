@@ -36,7 +36,7 @@ import java.util.Set;
  * place) and carries nothing that card would die of
  * ({@link Boards#replacementSurvives}). It binds that creature.
  *
- * <p>Variant {@code no_keywords} ({@code replace_card}): Hill Giant is in that
+ * <p>Scenario variant {@code no_keywords} ({@code replace_card}): Hill Giant is in that
  * creature's place, so no creature has a listed keyword and none is granted.
  */
 public final class SharedKeywords {

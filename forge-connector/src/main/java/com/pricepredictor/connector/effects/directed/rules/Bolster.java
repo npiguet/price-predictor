@@ -26,7 +26,7 @@ import java.util.Optional;
  * whose spell bolsters (Cached Defenses), which finds no creature to put its
  * counters on. It binds the active player and the card.
  *
- * <p>Variant {@code has_creature} ({@code add_permanent}): Grizzly Bears is on
+ * <p>Scenario variant {@code has_creature} ({@code add_permanent}): Grizzly Bears is on
  * the battlefield under the player's control, so the bolster puts its
  * counters on it: the side of the rule the counts lack. The fork forces the
  * card's cast (FR-010b), which the live game's AI may not make this turn.

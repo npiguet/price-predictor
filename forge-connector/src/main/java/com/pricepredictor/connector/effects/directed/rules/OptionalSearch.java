@@ -30,7 +30,7 @@ import java.util.Optional;
  * AI deck ({@code AI:RemoveDeck:All}), so a live game almost never holds
  * it. It binds the active player.
  *
- * <p>Variant {@code sanctuary_added} ({@code add_permanent}): Elfhame
+ * <p>Scenario variant {@code sanctuary_added} ({@code add_permanent}): Elfhame
  * Sanctuary is on the player's battlefield since before this turn, so its
  * upkeep trigger triggers as the step's triggers are put on the stack (a
  * copy taken at the step's phase event sits ahead of them). The fork answers

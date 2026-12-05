@@ -1,9 +1,9 @@
 """What each listed directed-fork rule still needs within a ``match-outcomes``
 run, and the probability that follows.
 
-A rule's registered variants all make one side (``fires`` or
-``does_not_fire``), so each fork it keeps adds a game to that side. The
-supervisor starts from the records the side has in the counts
+A rule's registered scenario variants all have one polarity (``fires`` or
+``does_not_fire``), so each fork it keeps adds a game to that polarity. The
+supervisor starts from the records the polarity has in the counts
 ``--directed-fork-probabilities`` names, adds the forks the workers' status
 lines report kept (``price_predictor.domain.worker_status``) and
 recomputes the rule's probability with the formula ``collect-altered-cards`` uses.
@@ -22,30 +22,30 @@ KEPT = "kept"
 
 @dataclass(frozen=True)
 class DirectedRuleNeed:
-    """The one side a rule's registered variants make, and the records the
-    counts give it there."""
+    """The one polarity a rule's registered scenario variants have, and the
+    records the counts give it there."""
 
-    side: str
+    polarity: str
     records: int
 
 
 @dataclass(frozen=True)
 class DirectedForkNeeds:
-    """Each rule's need, and the records a side needs."""
+    """Each rule's need, and the records a polarity needs."""
 
-    count_per_side: int
+    count_per_polarity: int
     rules: Mapping[str, DirectedRuleNeed]
 
     def probabilities(
         self, tally: Mapping[str, Mapping[str, int]] | None = None,
     ) -> dict[str, float]:
         """Each rule's probability once the forks ``tally`` (``{rule: {count
-        name: n}}``, the run's summed tally) reports kept are added to its side;
-        without a tally, the starting probabilities. A tallied rule this does
-        not name gets none."""
+        name: n}}``, the run's summed tally) reports kept are added to its
+        polarity; without a tally, the starting probabilities. A tallied rule
+        this does not name gets none."""
         tally = tally or {}
         return {
             rule: directed_fork_probability(
-                [need.records + tally.get(rule, {}).get(KEPT, 0)], self.count_per_side)
+                [need.records + tally.get(rule, {}).get(KEPT, 0)], self.count_per_polarity)
             for rule, need in self.rules.items()
         }

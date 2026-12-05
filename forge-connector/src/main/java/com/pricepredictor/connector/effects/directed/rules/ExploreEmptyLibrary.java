@@ -29,7 +29,7 @@ import java.util.Optional;
  * board, whose explore reveals one. It binds the active player and the
  * exploring card, whose cast the fork forces (FR-010b).
  *
- * <p>Variant {@code empty_library} ({@code move_card}): the library is
+ * <p>Scenario variant {@code empty_library} ({@code move_card}): the library is
  * empty, so the explore reveals nothing, the rule's point; the explores
  * trigger fires as before.
  */

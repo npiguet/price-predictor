@@ -40,7 +40,7 @@ import java.util.Set;
  * on a permanent, or an instant-speed pump or damage spell it has the lands
  * for ({@link #canGrowTheAttack}). It binds the creature and that opponent.
  *
- * <p>Variant {@code tied} ({@code life}): the opponent's life is cut to the
+ * <p>Scenario variant {@code tied} ({@code life}): the opponent's life is cut to the
  * most any other player has, so it is tied for the most life and attacking it
  * triggers dethrone: the rare side of the rule, which the counts lack. The
  * most being more than the attack's reach keeps the attack from killing it.

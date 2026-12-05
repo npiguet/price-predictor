@@ -36,7 +36,7 @@ import java.util.Optional;
  * decision; the fork forces the cast at the bound creature (FR-010b), which
  * Forge's AI does not make at a creature the spell no longer kills.
  *
- * <p>Variant {@code tougher} ({@code pt}): the creature's base toughness rises
+ * <p>Scenario variant {@code tougher} ({@code pt}): the creature's base toughness rises
  * by N, so the spell leaves it at toughness 1 or more, as Drudge Skeletons is
  * a 1/3 in the scenario's variant.
  */

@@ -1,4 +1,4 @@
-"""``rule-counts``: how many records show each rule, per side and per source (FR-008).
+"""``rule-counts``: how many records show each rule, per polarity and per source (FR-008).
 
 Every record of a records set is tagged by the catalogue's detectors and
 counted under ``rule -> polarity -> source``. The source says where the record
@@ -72,7 +72,7 @@ class RuleCounts:
     counts: Counter = field(default_factory=Counter)
     #: Rules a declared detector needs a field for that the records lack (FR-007).
     not_countable: set = field(default_factory=set)
-    #: ``(record_id, scenario)`` of every finding whose outcome disagrees with its side.
+    #: ``(record_id, scenario)`` of every finding whose outcome disagrees with its polarity.
     review: set = field(default_factory=set)
     records: int = 0
     #: ``(rule, script file, key) -> records``: a carrier's own count under
@@ -461,8 +461,8 @@ def unit_of(rule: str) -> str:
     return section
 
 
-def _split(sides: dict, polarity: str) -> str:
-    found = sides.get(polarity, {})
+def _split(by_polarity: dict, polarity: str) -> str:
+    found = by_polarity.get(polarity, {})
     return "/".join(str(found.get(str(s), 0)) for s in RuleSource)
 
 
@@ -471,12 +471,12 @@ def _rule_table(rules: dict) -> list[str]:
     lines = [f"{'rule':12s} {'fires':>20s} {'does_not_fire':>20s}   "
              f"(each {' / '.join(str(s) for s in RuleSource)})"]
     unit = None
-    for rule, sides in sorted(rules.items(), key=lambda item: rule_order(item[0])):
+    for rule, by_polarity in sorted(rules.items(), key=lambda item: rule_order(item[0])):
         if unit_of(rule) != unit:
             unit = unit_of(rule)
             lines.append(f"-- {unit}")
-        lines.append(f"{rule:12s} {_split(sides, Polarity.FIRES):>20s} "
-                     f"{_split(sides, Polarity.DOES_NOT_FIRE):>20s}")
+        lines.append(f"{rule:12s} {_split(by_polarity, Polarity.FIRES):>20s} "
+                     f"{_split(by_polarity, Polarity.DOES_NOT_FIRE):>20s}")
     return lines
 
 

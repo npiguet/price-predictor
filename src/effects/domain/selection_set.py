@@ -333,8 +333,8 @@ def _rows_json(rows: Sequence[Any]) -> list[dict]:
     return [r.to_json() for r in rows]
 
 
-def _sides_json(sides: Mapping[str, Sequence[TaggedRecord]]) -> dict[str, list[dict]]:
-    return {polarity: _rows_json(rows) for polarity, rows in sorted(sides.items())}
+def _by_polarity_json(by_polarity: Mapping[str, Sequence[TaggedRecord]]) -> dict[str, list[dict]]:
+    return {polarity: _rows_json(rows) for polarity, rows in sorted(by_polarity.items())}
 
 
 def _halves_json(halves: Mapping[str, Mapping[str, Sequence[str]]]) -> dict:
@@ -354,9 +354,11 @@ def _probe_rows(rows: Sequence[Mapping]) -> tuple[ProbeRecord, ...]:
     return tuple(ProbeRecord.from_json(r) for r in rows)
 
 
-def _tagged_sides(sides: Mapping[str, Sequence[Mapping]]) -> dict[str, tuple[TaggedRecord, ...]]:
+def _tagged_by_polarity(
+    by_polarity: Mapping[str, Sequence[Mapping]],
+) -> dict[str, tuple[TaggedRecord, ...]]:
     return {polarity: tuple(TaggedRecord.from_json(r) for r in rows)
-            for polarity, rows in sides.items()}
+            for polarity, rows in by_polarity.items()}
 
 
 def _samples_read(data: Mapping) -> dict[str, dict[str, tuple[SampleRecord, ...]]]:
@@ -403,7 +405,7 @@ class SelectionSet:
             "probes": _write_by_half(self.probes, _rows_json),
             "probe_kinds": dict(sorted(self.probe_kinds.items())),
             "grids": _write_by_half(self.grids, FrozenGrid.to_json),
-            "rule_tests": _write_by_half(self.rule_tests, _sides_json),
+            "rule_tests": _write_by_half(self.rule_tests, _by_polarity_json),
             "deviance_samples": _samples_json(self.deviance_samples),
             "standard_errors": dict(sorted(self.standard_errors.items())),
             "left_out": _write_by_half(self.left_out, _rows_json),
@@ -422,7 +424,7 @@ class SelectionSet:
             probes=_by_half(data["probes"], _probe_rows),
             probe_kinds=dict(data["probe_kinds"]),
             grids=_by_half(data["grids"], FrozenGrid.from_json),
-            rule_tests=_by_half(data["rule_tests"], _tagged_sides),
+            rule_tests=_by_half(data["rule_tests"], _tagged_by_polarity),
             deviance_samples=_samples_read(data["deviance_samples"]),
             standard_errors=dict(data["standard_errors"]),
             left_out=_by_half(data["left_out"], _left_out_rows),

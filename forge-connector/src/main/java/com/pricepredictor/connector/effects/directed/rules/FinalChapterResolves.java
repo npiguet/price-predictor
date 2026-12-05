@@ -31,7 +31,7 @@ import java.util.Optional;
  * not the final one and the trigger does not fire. It binds the Saga and the
  * watching permanent.
  *
- * <p>Variant {@code final-chapter} ({@code counters}): the Saga has one lore
+ * <p>Scenario variant {@code final-chapter} ({@code counters}): the Saga has one lore
  * counter more, so the main phase's lore counter reaches its final chapter,
  * which resolves, and the trigger fires: the side of the rule the counts lack.
  *

@@ -27,7 +27,7 @@ import java.util.Optional;
  * (Ellivere of the Wild Court), and it controls a creature that trigger can
  * target. It binds the active player and the card.
  *
- * <p>Variant {@code two_enchantments} ({@code add_permanent}): the player
+ * <p>Scenario variant {@code two_enchantments} ({@code add_permanent}): the player
  * also controls Seal of Fire, so the Role counts two enchantments. The fork
  * forces the card's cast (FR-010b): its trigger's Role and the Role's static
  * are the rule's {@code fires} side, which the counts lack (45 records); the

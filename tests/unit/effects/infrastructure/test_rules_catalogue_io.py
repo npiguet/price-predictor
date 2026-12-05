@@ -95,7 +95,7 @@ def _one_scenario_tree(tmp_path, variant_extra):
 
 
 def test_a_variant_s_script_edit_and_the_scenario_s_cards_are_read(tmp_path):
-    """FR-058f: the steered variant round reads both off the catalogue."""
+    """FR-058f: the steered altered-card round reads both off the catalogue."""
     rules = _one_scenario_tree(tmp_path, {"script_edit": {
         "card": "Drudge Skeletons", "remove": ["PT:1/1"], "add": ["PT:1/3"],
         "note": "toughness 3"}})

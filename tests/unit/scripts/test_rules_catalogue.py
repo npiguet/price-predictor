@@ -157,7 +157,7 @@ class _Scenario:
 _UNCLASSIFIABLE = {"unclassifiable": "choice: a target"}
 
 
-def _sides(fires, does_not_fire):
+def _polarities(fires, does_not_fire):
     out = {}
     if fires:
         out["fires"] = {"forge_ai": fires - fires // 3, "random_player": fires // 3}
@@ -202,14 +202,14 @@ def catalogue(tmp_path, monkeypatch):
     counts = {
         "records": 1000,
         "rules": {
-            "121.2": _sides(0, 94402),       # rare: the fires side is lacking
-            "400.6": _sides(23335, 0),       # one-sided: no does_not_fire record
-            "500.1": _sides(5000, 4000),     # common and two-sided: out
-            "500.2": _sides(3, 0),           # rare, but nothing forkable: out
-            "702.9a": _sides(99, 7),         # one short of common
-            "702.10b": _sides(100, 0),       # common, one-sided
-            "702.10c": _sides(100, 1),       # common and two-sided: out
-            "704.5f": _sides(6814, 15221),   # always, though common
+            "121.2": _polarities(0, 94402),       # rare: the fires polarity is lacking
+            "400.6": _polarities(23335, 0),       # one-sided: no does_not_fire record
+            "500.1": _polarities(5000, 4000),     # common and two-sided: out
+            "500.2": _polarities(3, 0),           # rare, but nothing forkable: out
+            "702.9a": _polarities(99, 7),         # one short of common
+            "702.10b": _polarities(100, 0),       # common, one-sided
+            "702.10c": _polarities(100, 1),       # common and two-sided: out
+            "704.5f": _polarities(6814, 15221),   # always, though common
         },
         "not_countable": ["500.6"],
         "none": {},
@@ -220,7 +220,7 @@ def catalogue(tmp_path, monkeypatch):
     registered = sorted(
         (rule, v["label"]) for scenarios in units.values() for s in scenarios
         for rule in s["rules"] for v in s["variants"][1:] if isinstance(v["operation"], str))
-    (rules / "directed-fork-variants.tsv").write_text(
+    (rules / "directed-fork-scenario-variants.tsv").write_text(
         "rule\tvariant\n" + "".join(f"{rule}\t{label}\n" for rule, label in registered),
         encoding="utf-8")
     cards = tmp_path / "cardsfolder" / "c"
@@ -245,7 +245,7 @@ def _run(args, capsys):
 
 def test_the_rare_and_one_sided_forkable_rules_and_704_5f_are_listed_by_unit(catalogue, capsys):
     listed, _, _ = _run(catalogue, capsys)
-    # 500.3 has no record but a detector gen-3 records show: none of either side.
+    # 500.3 has no record but a detector gen-3 records show: none of either polarity.
     assert listed == ["121.2", "400.6", "500.3", "702.9a", "702.10b", "704.5f"]
 
 
@@ -326,7 +326,7 @@ def test_the_regenerated_list_is_the_committed_one():
     gen-2 counts could not show."""
     counts = json.loads((RULES / forks.DIRECTED_COUNTS).read_text(encoding="utf-8"))
     chosen = forks.directed_rules(counts, reading.load_scenarios_by_rule(RULES),
-                               forks.registered_sides(RULES))
+                               forks.registered_polarities(RULES))
     listed = (RULES / "directed-fork-rules.txt").read_text(encoding="utf-8").split()
     assert list(chosen) == listed
     assert not GEN3_ONLY_RULES & set(chosen), "unregistered, so never chosen"
@@ -341,7 +341,7 @@ def test_the_subcommand_writes_the_counts_it_decided_from(catalogue, capsys):
     assert written == forks.decided_from(counts)
     assert "review" not in written and "records" not in written
     assert list(forks.directed_rules(written, reading.load_scenarios_by_rule(catalogue.rules_dir),
-                                  forks.registered_sides(catalogue.rules_dir))) == (
+                                  forks.registered_polarities(catalogue.rules_dir))) == (
         catalogue.rules_dir / "directed-fork-rules.txt").read_text(encoding="utf-8").split()
 
 

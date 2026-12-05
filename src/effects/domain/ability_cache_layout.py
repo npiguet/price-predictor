@@ -3,7 +3,7 @@
 The cache is one ``float32`` array of shape ``(n_lines, e_dim)`` per source
 file, **row-aligned with that source's sidecar**: row *i* is the vector for
 ``sidecar.lines[i]``. Rendered lines for a converted tree, script lines for the
-variant tree. That alignment is the whole interface — a consumer holds the
+altered-card tree. That alignment is the whole interface — a consumer holds the
 cache file and the sidecar, and needs nothing else to know which vector is which
 ability.
 

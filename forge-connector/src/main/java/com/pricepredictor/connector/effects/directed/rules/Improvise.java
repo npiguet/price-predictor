@@ -33,7 +33,7 @@ import java.util.Optional;
  * ({@link Mana#noLandToPlay}): it holds no land, or its land drop is
  * used, so the turn's land drop cannot undo the mana the variant takes.
  *
- * <p>Variant {@code one_artifact_tapped} ({@code tap}): that artifact is
+ * <p>Scenario variant {@code one_artifact_tapped} ({@code tap}): that artifact is
  * tapped, so the generic mana is one short and the spell cannot be cast. Of
  * the scenario's two classified variants this is the less invasive (the other
  * removes the artifact).

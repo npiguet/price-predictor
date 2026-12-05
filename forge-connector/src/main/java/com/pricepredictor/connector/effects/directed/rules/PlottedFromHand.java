@@ -30,7 +30,7 @@ import java.util.Optional;
  * two mana values: one that could would cast the Bears beside Kellan, and the
  * trigger would find nothing to exile. It binds the first such card.
  *
- * <p>Variant {@code small_card_in_hand} ({@code move_card}): Grizzly Bears, of
+ * <p>Scenario variant {@code small_card_in_hand} ({@code move_card}): Grizzly Bears, of
  * mana value 2, is in that card's place, so the trigger exiles it and it
  * becomes plotted: the side of the rule the counts lack.
  *

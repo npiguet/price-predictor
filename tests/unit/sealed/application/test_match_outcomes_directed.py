@@ -1,6 +1,6 @@
 """DR1: the ``match-outcomes`` supervisor recomputes each listed
 rule's directed-fork probability at every log scan from the forks its workers
-kept, and starts each later worker with those, so a rule whose side fills
+kept, and starts each later worker with those, so a rule whose polarity fills
 within the run stops taking the game's budget."""
 
 from __future__ import annotations
@@ -15,12 +15,12 @@ from sealed.infrastructure.cli_match_outcomes import _effect_collection_caps
 from tests.unit.sealed.conftest import FakeProcess
 from tests.unit.worker_status_line import directed_counts, status_line
 
-NEEDS = DirectedForkNeeds(count_per_side=100, rules={
+NEEDS = DirectedForkNeeds(count_per_polarity=100, rules={
     "118.12b": DirectedRuleNeed("fires", 0),
     "704.5f": DirectedRuleNeed("does_not_fire", 6814),
 })
 
-#: 118.12b's side filled by this run's kept forks, in a worker's status line.
+#: 118.12b's polarity filled by this run's kept forks, in a worker's status line.
 TALLY = status_line("a", directed={"118.12b": directed_counts(
     matched=140, drawn=120, budget_blocked=20, taken=100, kept=100)}) + "\n"
 

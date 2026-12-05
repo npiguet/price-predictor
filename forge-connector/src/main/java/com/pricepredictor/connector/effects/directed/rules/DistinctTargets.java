@@ -30,7 +30,7 @@ import java.util.Optional;
  * more of any creatures, while exactly one creature on the battlefield is a
  * target the spell could choose. It binds the spell and the opponent.
  *
- * <p>Variant {@code two-creatures} ({@code add_permanent}): the opponent also
+ * <p>Scenario variant {@code two-creatures} ({@code add_permanent}): the opponent also
  * controls Craw Wurm, a vanilla creature, so the spell has two different
  * creatures to target and can be cast.
  *

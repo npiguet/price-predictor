@@ -6,12 +6,12 @@ operation}``. ``aimed_at`` names every rule of the fork's registration: one,
 or several rules sharing a board, a binding and an edit (the three meld rules,
 Aura swap's two), whose one fork counts under each. A registration forks at
 most once per game, so a rule's kept forks are the distinct games holding a
-record naming it. A fork's side is the
-polarity its variant has in the catalogue. The sides of a rule are the
-polarities of its registered variants that the catalogue classifies into an
-operation: a catalogue variant the Java registry does not register is never
-forked, so its side would never fill, and the side the live games already show
-is not made by a fork and is not counted.
+record naming it. A fork counts under the polarity its scenario variant has in
+the catalogue. The polarities a rule is counted under are those of its
+registered scenario variants that the catalogue classifies into an operation:
+a catalogue scenario variant the Java registry does not register is never
+forked, so its polarity would never fill, and the polarity the live games
+already show is not made by a fork and is not counted.
 """
 
 from __future__ import annotations
@@ -24,16 +24,16 @@ from effects.domain.records import EffectRecord
 from effects.domain.rule_catalogue import Polarity, ScenarioCatalogue
 from price_predictor.domain.directed_fork_probabilities import directed_fork_probability
 
-#: The polarities a fork's records are counted under; ``other`` names no side.
-COUNTED_SIDES = frozenset({Polarity.FIRES, Polarity.DOES_NOT_FIRE})
+#: The polarities a fork's records are counted under; ``other`` is never counted.
+COUNTED_POLARITIES = frozenset({Polarity.FIRES, Polarity.DOES_NOT_FIRE})
 
 
-def forkable_sides(
+def forkable_polarities(
     catalogue: ScenarioCatalogue, rules: Iterable[str],
     registered: Mapping[str, Collection[str]],
 ) -> dict[str, dict[str, Polarity]]:
     """``rule -> {variant label -> polarity}`` over each rule's non-base
-    variants classified into an operation and registered for it."""
+    scenario variants classified into an operation and registered for it."""
     by_rule = catalogue.by_rule()
     return {
         rule: {
@@ -70,30 +70,30 @@ class DirectedForkGames:
         self.games = {key: games for key, games in kept.items() if games}
 
     def count(self, rule: str, labels: Collection[str]) -> int:
-        """The games with a fork of ``rule`` by any variant of ``labels``."""
+        """The games with a fork of ``rule`` by any scenario variant of ``labels``."""
         return sum(len(games) for (r, label), games in self.games.items()
                    if r == rule and label in labels)
 
 
-def directed_side_counts(
-    sides: Mapping[str, Mapping[str, Polarity]], forks: DirectedForkGames,
+def directed_polarity_counts(
+    polarities: Mapping[str, Mapping[str, Polarity]], forks: DirectedForkGames,
 ) -> dict[str, list[int]]:
-    """Each rule's forks per counted side; a rule whose variants name no
-    counted side is left out."""
+    """Each rule's forks per counted polarity; a rule whose scenario variants
+    have no counted polarity is left out."""
     out: dict[str, list[int]] = {}
-    for rule, variants in sides.items():
-        polarities = sorted({p for p in variants.values() if p in COUNTED_SIDES})
-        if polarities:
+    for rule, variants in polarities.items():
+        counted = sorted({p for p in variants.values() if p in COUNTED_POLARITIES})
+        if counted:
             out[rule] = [
                 forks.count(rule, {label for label, p in variants.items() if p is polarity})
-                for polarity in polarities
+                for polarity in counted
             ]
     return out
 
 
 def directed_rule_probabilities(
-    sides: Mapping[str, Mapping[str, Polarity]], forks: DirectedForkGames, count: int,
+    polarities: Mapping[str, Mapping[str, Polarity]], forks: DirectedForkGames, count: int,
 ) -> dict[str, float]:
-    """Each rule's probability from the forks it has on each of its sides."""
+    """Each rule's probability from the forks it has on each of its counted polarities."""
     return {rule: directed_fork_probability(counts, count)
-            for rule, counts in directed_side_counts(sides, forks).items()}
+            for rule, counts in directed_polarity_counts(polarities, forks).items()}

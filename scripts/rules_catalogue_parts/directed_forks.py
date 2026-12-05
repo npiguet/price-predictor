@@ -13,16 +13,16 @@ from .reading import load_scenarios_by_rule
 FIRES, DOES_NOT_FIRE = "fires", "does_not_fire"
 
 
-class SideCounts(NamedTuple):
-    """A rule's records on each side, over some sources of the counts."""
+class PolarityCounts(NamedTuple):
+    """A rule's records of each polarity, over some sources of the counts."""
 
     fires: int
     does_not_fire: int
 
 
 class ForkableVariant(NamedTuple):
-    """A non-base variant a directed fork may play: its scenario, label, polarity and
-    board operation."""
+    """A non-base scenario variant a directed fork may play: its scenario, label,
+    polarity and board operation."""
 
     scenario_id: str
     label: str
@@ -35,19 +35,19 @@ class DirectedRule:
     """One rule ``directed_rules`` enables. ``counts`` are over every source but
     ``fork``, ``natural`` over ``DECIDING_SOURCES``, which decide ``lacking`` (each
     None where the counts cannot speak for the rule); ``by_counts`` is False for a
-    rule listed only as one of ``ALWAYS_DIRECTED``; ``sides`` are the counted
-    polarities of the rule's registered variants."""
+    rule listed only as one of ``ALWAYS_DIRECTED``; ``polarities`` are the counted
+    polarities of the rule's registered scenario variants."""
 
-    counts: SideCounts | None
-    natural: SideCounts | None
+    counts: PolarityCounts | None
+    natural: PolarityCounts | None
     lacking: set
     variants: list
     by_counts: bool
-    sides: frozenset
+    polarities: frozenset
 
     @property
     def why_listed(self):
-        """``rare`` and ``one-sided``, sorted, for the sides the counts lack."""
+        """``rare`` and ``one-sided``, sorted, for the polarities the counts lack."""
         return ", ".join(sorted(({"rare"} if FIRES in self.lacking else set())
                                 | ({"one-sided"} if DOES_NOT_FIRE in self.lacking else set())))
 
@@ -67,13 +67,13 @@ def has_detector(scenario):
 FORK_SOURCE = "fork"
 #: The sources the list is decided from: the natural records alone. A
 #: directed fork's records (``aimed``) are the forks' own, so a rule whose
-#: side only they show would read as covered, leave the list and stop the
+#: polarity only they show would read as covered, leave the list and stop the
 #: forks that make them.
 DECIDING_SOURCES = frozenset({"forge_ai", "random_player"})
 
 
-def side_records(by_source, sources=None):
-    """One side's records over ``sources``; every source but ``fork`` where None."""
+def polarity_records(by_source, sources=None):
+    """One polarity's records over ``sources``; every source but ``fork`` where None."""
     return sum(n for source, n in by_source.items() if _summed(source, sources))
 
 
@@ -89,64 +89,68 @@ def rule_counts(counts, rule, scenarios, sources=None):
     declared ``none``, or with no detector is not shown by them at all."""
     found = counts["rules"].get(rule)
     if found is not None:
-        return SideCounts(side_records(found.get(FIRES, {}), sources),
-                          side_records(found.get(DOES_NOT_FIRE, {}), sources))
+        return PolarityCounts(polarity_records(found.get(FIRES, {}), sources),
+                              polarity_records(found.get(DOES_NOT_FIRE, {}), sources))
     if rule in counts["not_countable"] or rule in counts["none"]:
         return None
-    return SideCounts(0, 0) if any(has_detector(s) for s in scenarios) else None
+    return PolarityCounts(0, 0) if any(has_detector(s) for s in scenarios) else None
 
 
 def lacking_polarities(fires, does_not_fire):
-    """The sides the counts lack: `fires` on a rare rule, `does_not_fire` on a one-sided one."""
+    """The polarities the counts lack: `fires` on a rare rule, `does_not_fire` on a
+    one-sided one."""
     return (({FIRES} if fires < RARE_FIRES else set())
             | ({DOES_NOT_FIRE} if does_not_fire == 0 else set()))
 
 
 def forkable_variants(scenarios, lacking, registered):
-    """The ``ForkableVariant`` of every non-base variant classified into an
-    operation and in ``registered`` (the labels the Java registry registers for
-    the rule), those of a polarity the counts lack first."""
+    """The ``ForkableVariant`` of every non-base scenario variant classified into
+    an operation and in ``registered`` (the labels the Java registry registers
+    for the rule), those of a polarity the counts lack first."""
     found = [ForkableVariant(s["id"], v["label"], v["polarity"], v["operation"])
              for s in scenarios for v in s.get("variants", [])[1:]
              if isinstance(v.get("operation"), str) and v["label"] in registered]
     return sorted(found, key=lambda f: f.polarity not in lacking)
 
 
-def registered_sides(rules_dir):
+def registered_polarities(rules_dir):
     """``rule -> {variant label -> Polarity}`` of every registered rule: the
-    collector's own definition of a rule's sides (``forkable_sides``)."""
-    from effects.domain.directed_sides import forkable_sides
-    from effects.infrastructure.rules_catalogue_io import load_registered_variants, load_scenarios
+    collector's own definition of a rule's polarities (``forkable_polarities``)."""
+    from effects.domain.directed_polarities import forkable_polarities
+    from effects.infrastructure.rules_catalogue_io import (
+        load_registered_scenario_variants,
+        load_scenarios,
+    )
 
-    registered = load_registered_variants(rules_dir)
-    return forkable_sides(load_scenarios(rules_dir), list(registered), registered)
-
-
-def counted_sides(variants):
-    """The polarities of a rule's registered variants that name a side: the
-    collector counts a rule's forks under these alone, ``other`` is no side."""
-    from effects.domain.directed_sides import COUNTED_SIDES
-
-    return frozenset(str(p) for p in variants.values() if p in COUNTED_SIDES)
+    registered = load_registered_scenario_variants(rules_dir)
+    return forkable_polarities(load_scenarios(rules_dir), list(registered), registered)
 
 
-def directed_rules(counts, by_rule, sides):
+def counted_polarities(variants):
+    """The polarities of a rule's registered scenario variants that are counted:
+    the collector counts a rule's forks under these alone, never under ``other``."""
+    from effects.domain.directed_polarities import COUNTED_POLARITIES
+
+    return frozenset(str(p) for p in variants.values() if p in COUNTED_POLARITIES)
+
+
+def directed_rules(counts, by_rule, polarities):
     """The rules FR-014b enables, in unit order: ``rule -> DirectedRule``, the
-    argument ``sides`` being ``registered_sides``. A rule of ``NOT_DIRECTED`` or
-    one no variant is registered for is never listed."""
+    argument ``polarities`` being ``registered_polarities``. A rule of
+    ``NOT_DIRECTED`` or one no scenario variant is registered for is never listed."""
     out = {}
     for rule, scenarios in by_rule.items():
-        if rule in NOT_DIRECTED or not sides.get(rule):
+        if rule in NOT_DIRECTED or not polarities.get(rule):
             continue
         natural = rule_counts(counts, rule, scenarios, DECIDING_SOURCES)
         lacking = lacking_polarities(*natural) if natural is not None else set()
         by_counts = bool(lacking)
         if not by_counts and rule not in ALWAYS_DIRECTED:
             continue
-        variants = forkable_variants(scenarios, lacking, sides[rule])
+        variants = forkable_variants(scenarios, lacking, polarities[rule])
         if variants:
             out[rule] = DirectedRule(rule_counts(counts, rule, scenarios), natural, lacking,
-                                     variants, by_counts, counted_sides(sides[rule]))
+                                     variants, by_counts, counted_polarities(polarities[rule]))
     return dict(sorted(out.items(), key=lambda item: (unit_sort_key(rule_unit(item[0])),
                                                       rule_sort_key(item[0]))))
 
@@ -221,28 +225,29 @@ def write_decided_from(path, counts):
                     "}\n", encoding="utf-8", newline="\n")
 
 
-def directed_side_records(chosen):
-    """``rule -> {side -> records}`` of each listed rule over the sides its
-    registered variants make (the collector's sides), each side's records 0
-    for a rule the counts cannot speak for. A rule whose registered variants
-    are all polarity ``other`` has no side to fill and no entry:
+def directed_polarity_records(chosen):
+    """``rule -> {polarity -> records}`` of each listed rule over the counted
+    polarities its registered scenario variants have (the collector's), each
+    polarity's records 0 for a rule the counts cannot speak for. A rule whose
+    registered scenario variants are all polarity ``other`` has no polarity to
+    fill and no entry:
     ``match-outcomes`` gives it the run's ``--directed-fork-probability``, as
     ``collect-altered-cards`` does."""
     out = {}
     for rule, row in chosen.items():
-        by_side = dict(zip((FIRES, DOES_NOT_FIRE), row.counts or (0, 0), strict=True))
-        if row.sides:
-            out[rule] = {side: by_side[side] for side in sorted(row.sides)}
+        by_polarity = dict(zip((FIRES, DOES_NOT_FIRE), row.counts or (0, 0), strict=True))
+        if row.polarities:
+            out[rule] = {polarity: by_polarity[polarity] for polarity in sorted(row.polarities)}
     return out
 
 
 def probabilities_document(chosen, count):
     """The file ``match-outcomes --directed-fork-probabilities`` reads: the
-    records a side needs and each listed rule's records per side, from which
+    records a polarity needs and each listed rule's records per polarity, from which
     it computes each rule's probability at start and as its workers keep
     forks (``sealed.infrastructure.directed_fork_probabilities_file``, its one
     reader)."""
-    return {"count_per_side": count, "rules": directed_side_records(chosen)}
+    return {"count_per_polarity": count, "rules": directed_polarity_records(chosen)}
 
 
 def _write_lists(rules_dir, chosen, counts):
@@ -253,12 +258,12 @@ def _write_lists(rules_dir, chosen, counts):
 
 
 def _write_probabilities(args, chosen):
-    """With ``--probabilities-output``, each listed rule's records per registered side."""
+    """With ``--probabilities-output``, each listed rule's records per registered polarity."""
     output = getattr(args, "probabilities_output", None)
     if output is None:
         return
     document = probabilities_document(
-        chosen, getattr(args, "count_per_side", DEFAULT_STEER_FLOOR))
+        chosen, getattr(args, "count_per_polarity", DEFAULT_STEER_FLOOR))
     output.write_text(json.dumps(document, indent=1) + "\n",
                       encoding="utf-8", newline="\n")
 
@@ -281,14 +286,14 @@ def _print_summary(chosen, cards):
         print(f"left out {rule}: {reason}")
     print(f"{len(chosen)} rules ({rare} rare, {one_sided} one-sided, "
           f"{sum(not row.by_counts for row in chosen.values())} always), {len(cards)} wording "
-          f"cards; * marks a variant of a polarity the counts lack")
+          f"cards; * marks a scenario variant of a polarity the counts lack")
 
 
 def cmd_directed_rules(args):
     rules_dir = args.rules_dir
     counts = json.loads(args.counts.read_text(encoding="utf-8"))
     by_rule = load_scenarios_by_rule(rules_dir)
-    chosen = directed_rules(counts, by_rule, registered_sides(rules_dir))
+    chosen = directed_rules(counts, by_rule, registered_polarities(rules_dir))
     cards, unknown = wording_cards(chosen, by_rule, converted_card_of_face(args.cards_folder))
     _write_lists(rules_dir, chosen, counts)
     _write_probabilities(args, chosen)

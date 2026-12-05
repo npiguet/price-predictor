@@ -3,7 +3,7 @@
 One function, ``directed_fork_error``, called by ``match-outcomes`` and
 ``collect-altered-cards`` and never by ``collect-coverage``, whose
 ``--directed-fork-rules`` is a label only. A listed rule needs a detector
-declared (not ``none``), a contrasting variant classified into a fork
+declared (not ``none``), a contrasting scenario variant classified into a fork
 operation, and a board precondition the worker registers, which one run of
 ``DirectedRulesMain`` lists; the JVM query is stubbed here except in the
 ``integration`` test.
@@ -86,7 +86,7 @@ class TestTheCatalogueChecks:
         ("1.6", "same_as"),
         ("1.7", "an event its record kind never lists"),
         ("1.3", "has no detector declaration"),
-        ("1.4", "no contrasting variant classified into a fork operation"),
+        ("1.4", "no contrasting scenario variant classified into a fork operation"),
         ("9.9", "has no detector declaration"),
     ])
     def test_a_rule_the_catalogue_cannot_fork_is_named(self, rules_dir, rule, complaint):

@@ -30,7 +30,7 @@ import java.util.Optional;
  * Forge's AI does not make it. It binds the active player, the permanent and
  * that opponent.
  *
- * <p>Variant {@code opponent_above} ({@code life}): the opponent's life is
+ * <p>Scenario variant {@code opponent_above} ({@code life}): the opponent's life is
  * above the toughness, the scenario's 20 where that is above it, so the
  * exchange lowers it and sets the toughness: the exchange happens, the side
  * of the rule the counts lack. The fork forces the activation at that

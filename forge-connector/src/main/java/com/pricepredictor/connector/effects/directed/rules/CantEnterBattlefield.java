@@ -34,7 +34,7 @@ import java.util.Optional;
  * that reanimates. The live game, where the creature
  * would enter, is the common side; the fork adds the rare fact.
  *
- * <p>Variant {@code cage} ({@code add_permanent}): Grafdigger's Cage is on
+ * <p>Scenario variant {@code cage} ({@code add_permanent}): Grafdigger's Cage is on
  * the battlefield under the active player's control, so a creature card the
  * spell returns from the graveyard stays there: the rewrite record of the
  * prevented move is what 614.17d-1's declaration reads. The fork forces the

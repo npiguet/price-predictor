@@ -313,8 +313,8 @@ class SteeredGeneration:
 
 def _add_section(rules: dict[str, dict[str, dict[str, int]]], section: Mapping) -> None:
     """Add one document's ``rules`` section into ``rules``."""
-    for rule, sides in section.items():
-        for polarity, sources in sides.items():
+    for rule, by_polarity in section.items():
+        for polarity, sources in by_polarity.items():
             into = rules.setdefault(rule, {}).setdefault(polarity, {})
             for source, n in sources.items():
                 into[source] = into.get(source, 0) + n

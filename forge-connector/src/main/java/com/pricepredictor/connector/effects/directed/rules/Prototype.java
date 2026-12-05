@@ -30,7 +30,7 @@ import java.util.Optional;
  * ({@link Mana#noLandToPlay}): it holds no land, or its land drop is
  * used, so the turn's land drop cannot undo the mana the variant takes.
  *
- * <p>Variant {@code two_mountains} ({@code remove_permanent}): that land is
+ * <p>Scenario variant {@code two_mountains} ({@code remove_permanent}): that land is
  * gone, so the prototype cost is one mana short and neither cast is legal.
  *
  * <p>The fork keeps the card's decision candidates whatever the decision

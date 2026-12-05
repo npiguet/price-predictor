@@ -626,11 +626,11 @@ class _Assembly:
         """A rule's drawn rows and their standard error, counting the rows a
         kept output reads; None, the rule named in ``left_out``, when it is
         left out before its error, and each output left out named too."""
-        sides = found.rule_tests.get(rule)
-        if not sides or not any(sides.values()):
+        by_polarity = found.rule_tests.get(rule)
+        if not by_polarity or not any(by_polarity.values()):
             self._leave_out(where, RULE_TESTS, rule, UNTESTED)
             return None
-        rows, reason = self._test_rows(rule, sides)
+        rows, reason = self._test_rows(rule, by_polarity)
         if reason is None:
             drawn = balanced(rows, self.limits.r, draw=BalanceDraw(
                 self.seed, f"rule-test|{where.stratum}|{where.half}|{rule}",
@@ -644,12 +644,12 @@ class _Assembly:
         self.errors[where.key(RULE_TESTS, rule)] = None
         return None
 
-    def _test_rows(self, rule: str, sides: Mapping[Polarity, list[TaggedRecord]],
+    def _test_rows(self, rule: str, by_polarity: Mapping[Polarity, list[TaggedRecord]],
                    ) -> tuple[dict[Polarity, list[TaggedRecord]], str | None]:
         """A rule's test rows per polarity, or why it is left out: a polarity
         with no row, or, for a rule read at entities only, none naming an
         outcome entity, the only rows such a rule's test reads."""
-        rows = {polarity: list(sides.get(polarity, ())) for polarity in TEST_POLARITIES}
+        rows = {polarity: list(by_polarity.get(polarity, ())) for polarity in TEST_POLARITIES}
         counts = {polarity: len(found) for polarity, found in rows.items()}
         if min(counts.values()) == 0:
             return {}, "one polarity only: " + ", ".join(

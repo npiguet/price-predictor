@@ -15,7 +15,7 @@ import java.util.function.Supplier;
 
 /**
  * A <b>directed fork</b> (FR-010): copy the live game at a phase boundary
- * where a rule's board precondition holds, apply one contrasting variant's
+ * where a rule's board precondition holds, apply one contrasting scenario variant's
  * change through its operation, play the copy on to the end of the turn and
  * write what it recorded.
  *

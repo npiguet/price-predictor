@@ -16,7 +16,7 @@ from enum import StrEnum
 
 from effects.domain.corpus_types import RuleCell
 from effects.domain.coverage import CoverageUnit
-from effects.domain.directed_sides import DirectedForkGames
+from effects.domain.directed_polarities import DirectedForkGames
 from effects.domain.provenance import ProvenanceKey, SourceTree
 from effects.domain.records import EffectRecord, acting_keys
 from effects.domain.rule_catalogue import (
@@ -173,8 +173,8 @@ def pair_records(counts: Mapping, rule: str, polarity: Polarity) -> int:
     document's ``rules`` section, ``fork`` included by decision (a combat
     counts once per probe toward ``--steer-floor``); zero for a rule it
     omits."""
-    sides = counts.get("rules", {}).get(rule, {})
-    return sum(sides.get(str(polarity), {}).values())
+    by_polarity = counts.get("rules", {}).get(rule, {})
+    return sum(by_polarity.get(str(polarity), {}).values())
 
 
 def detected_rules(catalogue: ScenarioCatalogue) -> frozenset[str]:

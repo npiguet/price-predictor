@@ -27,7 +27,7 @@ import java.util.Optional;
  * (its toughness without them above its marked damage). It binds the
  * attacker and that creature.
  *
- * <p>Variant {@code no_counter} ({@code counters}): the creature has no
+ * <p>Scenario variant {@code no_counter} ({@code counters}): the creature has no
  * +1/+1 counter, so it may block.
  */
 public final class UnleashCantBlock {

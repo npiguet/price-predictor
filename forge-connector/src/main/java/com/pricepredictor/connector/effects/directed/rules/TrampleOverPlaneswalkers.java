@@ -29,7 +29,7 @@ import java.util.Optional;
  * the loyalty too (the fork's side does not ask it). Its damage is the
  * step's turn-based action. It binds the attacker.
  *
- * <p>Variant {@code thrasta_in_the_dreadmaws_place} ({@code replace_card}):
+ * <p>Scenario variant {@code thrasta_in_the_dreadmaws_place} ({@code replace_card}):
  * the attacker is Thrasta, which has trample over planeswalkers, carrying the
  * old attacker's place in combat: the rule's {@code fires} side, which the
  * counts lack. The precondition binds only an attacker whose Thrasta would

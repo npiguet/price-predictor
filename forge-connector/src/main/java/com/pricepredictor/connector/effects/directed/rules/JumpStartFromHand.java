@@ -26,7 +26,7 @@ import java.util.Optional;
  * target and that it has the lands for, which the jump-start cast casts from
  * there. It binds the active player and the card.
  *
- * <p>Variant {@code cast_from_hand} ({@code move_card}): the card is in the
+ * <p>Scenario variant {@code cast_from_hand} ({@code move_card}): the card is in the
  * player's hand instead. The fork forces its cast from the hand (FR-010b),
  * which jump-start does not touch: the spell goes to its owner's graveyard as
  * it resolves, the rule's near miss, which the counts lack.

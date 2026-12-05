@@ -40,7 +40,7 @@ import java.util.function.Predicate;
  * creature card for transfigure). It binds the active player, the searching
  * card as {@code source} and that library card.
  *
- * <p>Transmute's variant {@code no_match} and transfigure's
+ * <p>Transmute's scenario variant {@code no_match} and transfigure's
  * {@code no_matching_value} ({@code move_card}): a card of another mana value
  * is in the library card's place, so the search finds nothing (a Centaur
  * Courser, mana value 3, for transmute, a Grizzly Bears when the transmuting

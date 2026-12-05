@@ -1,5 +1,5 @@
 """``match-outcomes --directed-fork-probabilities FILE``: each listed
-rule's one registered side and the records it has there, and the count a side
+rule's one registered polarity and the records it has there, and the count a polarity
 needs, from which the supervisor computes the rule's probability at start and
 again at every log scan."""
 
@@ -25,7 +25,7 @@ def _write(tmp_path, text):
 
 
 def _document(rules, count=100):
-    return json.dumps({"count_per_side": count, "rules": rules})
+    return json.dumps({"count_per_polarity": count, "rules": rules})
 
 
 def test_a_file_of_listed_rules_is_read(tmp_path):
@@ -44,10 +44,10 @@ def test_a_file_in_the_old_format_is_refused_with_a_message(tmp_path):
         read_directed_fork_needs(path, RULES)
 
 
-def test_a_rule_whose_registered_variants_span_two_sides_is_refused_naming_it(tmp_path):
-    """The workers' tally counts a rule's kept forks, not each side's."""
+def test_a_rule_whose_scenario_variants_span_two_polarities_is_refused_naming_it(tmp_path):
+    """The workers' tally counts a rule's kept forks, not each polarity's."""
     path = _write(tmp_path, _document({"704.5f": {"fires": 3, "does_not_fire": 5}}))
-    with pytest.raises(ValueError, match="704.5f.*two sides"):
+    with pytest.raises(ValueError, match="704.5f.*two polarities"):
         read_directed_fork_needs(path, RULES)
 
 
@@ -105,7 +105,7 @@ def test_a_two_sided_rule_exits_1_at_start(tmp_path, monkeypatch, capsys):
         ["match-outcomes", "--outcomes-dir", "out", "--directed-fork-rules", "704.5f",
          "--directed-fork-probabilities", str(path)])
     assert run_match_outcomes(args) == 1
-    assert "two sides" in capsys.readouterr().err
+    assert "two polarities" in capsys.readouterr().err
 
 
 def test_the_supervisor_starts_from_the_file_and_is_steered_by_it(tmp_path, monkeypatch):

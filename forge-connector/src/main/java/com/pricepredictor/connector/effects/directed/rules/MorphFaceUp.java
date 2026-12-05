@@ -33,7 +33,7 @@ import java.util.Optional;
  * ({@link Mana#noLandToPlay}): it holds no land, or its land drop is
  * used, so the turn's land drop cannot undo the mana the variant takes.
  *
- * <p>Variant {@code cannot_pay} ({@code tap}): the land is already tapped, so
+ * <p>Scenario variant {@code cannot_pay} ({@code tap}): the land is already tapped, so
  * the morph cost cannot be paid and turning the permanent face up is not
  * legal.
  *

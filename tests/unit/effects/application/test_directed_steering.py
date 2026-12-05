@@ -21,7 +21,7 @@ from effects.application.directed_steering import DirectedSteering
 from effects.domain.altered_card_rounds import AlteredCardGames
 from effects.domain.collection_caps import CollectionCaps
 from effects.domain.coverage import DeckCandidate
-from effects.domain.directed_sides import DirectedForkGames
+from effects.domain.directed_polarities import DirectedForkGames
 from effects.domain.provenance import ProvenanceKey
 from effects.infrastructure.record_codec import record_from_dict
 from tests.unit.effects.file_builders import write_ended_shard
@@ -56,8 +56,8 @@ def rules_dir(tmp_path: Path) -> Path:
     target = tmp_path / "rules"
     if not target.exists():
         shutil.copytree(RULES / "scenarios", target / "scenarios")
-        listed = (RULES / "directed-fork-variants.tsv").read_text(encoding="utf-8")
-        (target / "directed-fork-variants.tsv").write_text(
+        listed = (RULES / "directed-fork-scenario-variants.tsv").read_text(encoding="utf-8")
+        (target / "directed-fork-scenario-variants.tsv").write_text(
             listed + "702.19e\tplain_trample\n", encoding="utf-8")
     return target
 
@@ -85,7 +85,7 @@ class TestSteering:
             {"702.19e": 1.0, "702.19f": 1.0})
         assert "directed fork probabilities: 702.19e 1.00 (0/2), 702.19f 1.00 (0/2)" in caplog.text
 
-    def test_a_forked_side_lowers_its_rule_only(self, tmp_path, fake_supervisor):
+    def test_a_forked_polarity_lowers_its_rule_only(self, tmp_path, fake_supervisor):
         forks = DirectedForkGames()
         forks.add(fork_record("702.19e", "g1"))
         DirectedSteering.of(config(tmp_path, "702.19e", "702.19f")).steer(fake_supervisor, forks)
