@@ -94,10 +94,10 @@ class DraftAgentStore:
                 payload, "best_validation_loss", path, _RETRAIN,
             ),
             config=config,
-            critic_mean=payload.get("critic_mean", 0.0),
-            critic_std=payload.get("critic_std", 1.0),
+            critic_mean=required_entry(payload, "critic_mean", path, _RETRAIN),
+            critic_std=required_entry(payload, "critic_std", path, _RETRAIN),
             training_config=required_entry(payload, "training_config", path, _RETRAIN),
-            lr_decay_count=payload.get("lr_decay_count", 0),
+            lr_decay_count=required_entry(payload, "lr_decay_count", path, _RETRAIN),
             rl_metadata=payload.get("rl_metadata"),
         )
 
