@@ -127,7 +127,7 @@ class TestForgeNativeDiversion:
 
     ``forge-full`` names full-strength Forge *decisions* (against ``forge-r30`` /
     ``forge-r100``, which randomise 30% / 100% of picks); its deck is still built
-    by the SA/picker builder. A diverted drafter is Forge end to end, hence
+    by the search or picker build method. A diverted drafter is Forge end to end, hence
     ``forge-native``.
     """
 

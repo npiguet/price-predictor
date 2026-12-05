@@ -81,7 +81,7 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
                          "new pools (skips the Forge pool-generation step).")
     # build-decks search knobs; defaults mirror `sealed build-decks`.
     ap.add_argument("--sa-temperature", type=float, default=0.8,
-                    help="deck-builder SA initial temperature (0 = pure greedy).")
+                    help="deck-search initial temperature (0 = pure greedy).")
     ap.add_argument("--sa-cooling", type=float, default=0.85)
     ap.add_argument("--sa-max-iterations", type=int, default=200)
     return ap.parse_args(argv)

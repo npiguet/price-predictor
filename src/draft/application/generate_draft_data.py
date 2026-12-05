@@ -498,7 +498,7 @@ class _SearchLabeler:
     def build_and_score_many(
         self, pools: list[list[str]],
     ) -> list[tuple[list[str], float | None]]:
-        """Per-pool SA search (independent), then one batched scorer forward."""
+        """Per-pool deck search (independent), then one batched scorer forward."""
         from sealed.application.deck_assembly import (
             assemble_full_deck,
             load_pool_embeddings,

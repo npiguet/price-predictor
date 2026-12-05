@@ -1,13 +1,13 @@
 """Builder-validation diagnostic logic (FR-042).
 
-Decides whether the fast picker can stand in for the slow SA ``DeckSearch``
+Decides whether the fast picker can stand in for the slow ``DeckSearch``
 as the data-gen label-builder. Over a few hundred drafted pools it builds each
 pool both ways, scores both with the deck scorer, and reports:
 
-- the picker-vs-SA **Spearman** rank correlation (the gating number),
-- the SA−picker score-gap **median + IQR** (the named spread statistic),
-- the SA-vs-SA reference correlation across two independent SA restarts (the
-  ceiling: how well SA even tracks itself).
+- the picker-vs-search **Spearman** rank correlation (the gating number),
+- the search−picker score-gap **median + IQR** (the named spread statistic),
+- the search-vs-search reference correlation across two independent deck searches (the
+  ceiling: how well deck search even tracks itself).
 
 The pure statistics live in :func:`compute_diagnostic` (unit-tested without
 torch/Forge); the surrounding builder/scorer wiring reuses ``sealed``.
@@ -32,28 +32,28 @@ def _log(message: str) -> None:
 class BuilderDiagnostic:
     """The three reported numbers (FR-042, SC-007)."""
 
-    picker_vs_sa_spearman: float
-    gap_median: float            # median of (SA score − picker score)
+    picker_vs_search_spearman: float
+    gap_median: float            # median of (search score − picker score)
     gap_iqr: float               # IQR of the same gap
-    sa_vs_sa_spearman: float     # reference ceiling
+    search_vs_search_spearman: float     # reference ceiling
     n_pools: int
 
 
 def compute_diagnostic(
     picker_scores: list[float],
-    sa_scores_a: list[float],
-    sa_scores_b: list[float],
+    search_scores_a: list[float],
+    search_scores_b: list[float],
 ) -> BuilderDiagnostic:
     """Compute the diagnostic from three aligned per-pool score arrays.
 
-    ``sa_scores_a`` is the reference SA build (compared against the picker);
-    ``sa_scores_b`` is a second independent SA restart (for the SA-vs-SA ceiling).
+    ``search_scores_a`` is the reference deck search (compared against the picker);
+    ``search_scores_b`` is a second independent deck search (for the search-vs-search ceiling).
     """
     from scipy.stats import rankdata
 
     picker = np.asarray(picker_scores, dtype=np.float64)
-    sa_a = np.asarray(sa_scores_a, dtype=np.float64)
-    sa_b = np.asarray(sa_scores_b, dtype=np.float64)
+    search_a = np.asarray(search_scores_a, dtype=np.float64)
+    search_b = np.asarray(search_scores_b, dtype=np.float64)
     n = len(picker)
 
     def _spearman(x: np.ndarray, y: np.ndarray) -> float:
@@ -66,17 +66,17 @@ def compute_diagnostic(
             return float("nan")  # constant input -> correlation undefined
         return float(np.corrcoef(rx, ry)[0, 1])
 
-    gap = sa_a - picker
+    gap = search_a - picker
     if n:
         q1, med, q3 = np.percentile(gap, [25, 50, 75])
     else:
         q1 = med = q3 = float("nan")
 
     return BuilderDiagnostic(
-        picker_vs_sa_spearman=_spearman(picker, sa_a),
+        picker_vs_search_spearman=_spearman(picker, search_a),
         gap_median=float(med),
         gap_iqr=float(q3 - q1),
-        sa_vs_sa_spearman=_spearman(sa_a, sa_b),
+        search_vs_search_spearman=_spearman(search_a, search_b),
         n_pools=n,
     )
 
@@ -85,9 +85,9 @@ def format_diagnostic(diag: BuilderDiagnostic) -> str:
     """Human-readable summary of the gating numbers."""
     return (
         f"Builder validation over {diag.n_pools} pools:\n"
-        f"  picker-vs-SA Spearman : {diag.picker_vs_sa_spearman:.4f}  (gating)\n"
-        f"  SA-vs-SA  Spearman    : {diag.sa_vs_sa_spearman:.4f}  (reference ceiling)\n"
-        f"  SA-picker score gap   : median={diag.gap_median:.4f}  IQR={diag.gap_iqr:.4f}"
+        f"  picker-vs-search Spearman : {diag.picker_vs_search_spearman:.4f}  (gating)\n"
+        f"  search-vs-search Spearman: {diag.search_vs_search_spearman:.4f}  (reference ceiling)\n"
+        f"  search-picker score gap  : median={diag.gap_median:.4f}  IQR={diag.gap_iqr:.4f}"
     )
 
 
@@ -125,7 +125,7 @@ def draft_pools_from_corpus(path: Path, limit: int) -> list[list[str]]:
 
 
 def run_validate(config: ValidateBuilderConfig) -> BuilderDiagnostic:
-    """Build each pool with picker + two SA restarts, score, and diagnose."""
+    """Build each pool with picker + two deck searches, score, and diagnose."""
     import torch
 
     from sealed.application.deck_assembly import (
@@ -149,11 +149,11 @@ def run_validate(config: ValidateBuilderConfig) -> BuilderDiagnostic:
     _log(f"Loaded scorer + picker on {device}")
 
     pools = _source_pools(config)
-    _log(f"Sourced {len(pools)} pools; building picker + 2 SA decks each...")
+    _log(f"Sourced {len(pools)} pools; building picker + 2 deck searches each...")
 
     picker_scores: list[float] = []
-    sa_a: list[float] = []
-    sa_b: list[float] = []
+    search_a: list[float] = []
+    search_b: list[float] = []
     skipped = 0
     total = len(pools)
     report_every = max(1, total // 20)
@@ -173,16 +173,16 @@ def run_validate(config: ValidateBuilderConfig) -> BuilderDiagnostic:
         picker_deck = assemble_full_deck(
             pick_walk(logits[0].cpu(), embs, valid), locator,
         )
-        sa_deck_a = assemble_full_deck(
+        search_deck_a = assemble_full_deck(
             DeckSearch(scorer, embeddings).build(valid), locator,
         )
-        sa_deck_b = assemble_full_deck(
+        search_deck_b = assemble_full_deck(
             DeckSearch(scorer, embeddings).build(valid), locator,
         )
-        scores = score_decks(scorer, [picker_deck, sa_deck_a, sa_deck_b], locator)
+        scores = score_decks(scorer, [picker_deck, search_deck_a, search_deck_b], locator)
         picker_scores.append(scores[0])
-        sa_a.append(scores[1])
-        sa_b.append(scores[2])
+        search_a.append(scores[1])
+        search_b.append(scores[2])
         if i % report_every == 0 or i == total:
             _log(f"  {i}/{total} pools  ({len(picker_scores)} scored, {skipped} skipped)")
 
@@ -190,7 +190,7 @@ def run_validate(config: ValidateBuilderConfig) -> BuilderDiagnostic:
         f"Done: {len(picker_scores)} pools scored "
         f"({skipped} skipped for < {NONLAND_DECK_SIZE} embeddable cards)"
     )
-    return compute_diagnostic(picker_scores, sa_a, sa_b)
+    return compute_diagnostic(picker_scores, search_a, search_b)
 
 
 def _source_pools(config: ValidateBuilderConfig) -> list[list[str]]:
