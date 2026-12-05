@@ -81,9 +81,9 @@ class Fit:
 
 
 def fits(fr: S.ProbeFrame, label_name: str) -> tuple[Fit, Fit]:
-    """The fidelity prediction over every card, the honest one over the val cards."""
+    """The fidelity prediction over every card, the honest one over the validation cards."""
     return (Fit("fidelity/all", np.asarray(fr.pred_f[label_name], float), np.ones(len(fr), bool)),
-            Fit("honest/val", np.asarray(fr.pred_h[label_name], float), fr.val))
+            Fit("honest/validation", np.asarray(fr.pred_h[label_name], float), fr.validation))
 
 
 @dataclass(frozen=True)

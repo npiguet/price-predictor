@@ -69,11 +69,11 @@ def fig_memorization(probes: Path, save: Callable) -> None:
     r2 = read_json(probes / "r2ab_summary.json")["play_score"]
     agg = pd.read_csv(probes / "r1a_shuffle_r2_agg.csv")
     lines_destroyed = float(agg.loc[(agg["condition"] == "line_order")
-                                    & (agg["label"] == "play_score"), "train_r2"].iloc[0])
+                                    & (agg["label"] == "play_score"), "training_r2"].iloc[0])
     bars = [
-        ("cards in the training set", r2["honest_r2_train"]),
+        ("cards in the training set", r2["honest_r2_training"]),
         ("training-set cards,\nline order destroyed", lines_destroyed),
-        ("cards in the validation set", r2["honest_r2_val"]),
+        ("cards in the validation set", r2["honest_r2_validation"]),
     ]
     y = np.arange(len(bars))[::-1]
 
@@ -110,7 +110,7 @@ def fig_shuffle(probes: Path, save: Callable) -> None:
             ax.text(vi + 1.2, yi, f"{vi:.0f}%", va="center", fontsize=8.5)
     ax.set_yticks(y, cond_labels)
     ax.set_xlim(0, 112)
-    ax.set_xlabel("held-out R², as a share of the intact-text R²")
+    ax.set_xlabel("validation R², as a share of the intact-text R²")
     ax.set_title("Word order carries 40% of the transferable winnability knowledge\n"
                  "and most of the cast-frequency knowledge")
     ax.legend(frameon=False, fontsize=9, loc="lower right")
@@ -187,14 +187,14 @@ def fig_spells(probes: Path, save: Callable) -> None:
 
 def fig_decode(probes: Path, save: Callable) -> None:
     df = pd.read_csv(probes / "q3_decodability.csv")
-    r2 = df[df["kind"] == "R2"].sort_values("val_r2")
+    r2 = df[df["kind"] == "R2"].sort_values("validation_r2")
     auc = df[df["kind"] == "AUC"].sort_values("auc")
     labels = [("play_score", 0.370), ("cast_lift", 0.469), ("played_rate", 0.608)]
 
     fig, (ax1, ax2) = plt.subplots(
         1, 2, figsize=(8.6, 3.8), gridspec_kw={"width_ratios": [3, 2]})
     y = np.arange(len(r2))
-    ax1.barh(y, r2["val_r2"], height=0.62, color=BLUE,
+    ax1.barh(y, r2["validation_r2"], height=0.62, color=BLUE,
              edgecolor="white", linewidth=1.2)
     ax1.set_ylim(-0.6, len(r2) + 1.0)
     for i, (name, v) in enumerate(labels):

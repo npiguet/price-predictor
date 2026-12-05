@@ -70,7 +70,7 @@ def fig_calibration(inputs: Inputs, save: Callable) -> None:
             color=BLUE, label=f"fit: sigmoid({platt['intercept']:+.2f} + {platt['slope']:.2f}·Δ)")
     ax.plot(xs, 1 / (1 + np.exp(-xs)), color=GRAY, ls="--",
             label="training objective: sigmoid(Δ)")
-    ax.plot(d, emp, "o", color=ORANGE, ms=6, label="held-out matches (deciles)")
+    ax.plot(d, emp, "o", color=ORANGE, ms=6, label="validation matches (deciles)")
     ax.axhline(0.5, color=GRAY, lw=0.6)
     ax.set_xlabel("score difference  s(A) − s(B)")
     ax.set_ylabel("P(A wins the Bo7 match)")
@@ -97,7 +97,7 @@ def fig_ablation(inputs: Inputs, save: Callable) -> None:
     ax.axvline(0.5, color=RED, lw=1, ls=":")
     ax.text(0.501, -0.45, "coin flip", color=RED, fontsize=8)
     ax.set_xlim(0.45, 0.76)
-    ax.set_xlabel(f"held-out accuracy ({cond['full']['n_matches']:,} Bo7 matches)")
+    ax.set_xlabel(f"validation accuracy ({cond['full']['n_matches']:,} Bo7 matches)")
     ax.set_title("Erasing card text costs 9 points; erasing the 32 hand features costs 2")
     save(fig, "ablation")
 
@@ -111,14 +111,14 @@ def fig_pc_truncation(inputs: Inputs, save: Callable) -> None:
 
     fig, ax = plt.subplots(figsize=(6.6, 4.0))
     ax.plot(x, rho, "o-", color=ORANGE, label="ranking agreement with full model (ρ)")
-    ax.plot(x, acc, "s-", color=BLUE, label="held-out accuracy")
+    ax.plot(x, acc, "s-", color=BLUE, label="validation accuracy")
     ax.axhline(acc[-1], color=BLUE, lw=0.6, ls="--")
     ax.text(0.1, acc[-1] + 0.012, f"full model {acc[-1]:.3f}", color=BLUE, fontsize=8)
     ax.set_xticks(x, [str(k) for k in ks])
     ax.set_xlabel("top-k principal components of the text block kept")
     ax.set_ylabel("")
     ax.set_ylim(0.2, 1.05)
-    ax.set_title("Two text directions reproduce held-out accuracy; four saturate it")
+    ax.set_title("Two text directions reproduce validation accuracy; four saturate it")
     ax.legend(frameon=False, fontsize=9, loc="lower right")
     save(fig, "pc-truncation")
 
@@ -367,7 +367,7 @@ def fig_det_groups(inputs: Inputs, save: Callable) -> None:
     for i, (v, e) in enumerate(zip(vals, errs)):
         ax.text(min(v - e, 0) - 0.06, i, f"{v:+.2f}", va="center", ha="right", fontsize=8)
     ax.axvline(0, color=GRAY, lw=0.8)
-    ax.set_xlabel("change in held-out accuracy when the group is erased (pp; bars ±2 paired SE)")
+    ax.set_xlabel("change in validation accuracy when the group is erased (pp; bars ±2 paired SE)")
     ax.set_title("Color pips carry most of the deterministic features' contribution")
     ax.margins(x=0.12)
     save(fig, "det-groups")

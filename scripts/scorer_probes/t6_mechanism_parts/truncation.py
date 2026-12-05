@@ -1,6 +1,6 @@
 """T6 P1, PC-truncation of the text block: every card's text dims projected
 onto the top-k principal components of the text corpus and rescored, as score
-fidelity against the full model and as held-out match accuracy."""
+fidelity against the full model and as validation match accuracy."""
 
 from __future__ import annotations
 
@@ -61,11 +61,11 @@ class PcaBasis:
 @dataclass(frozen=True)
 class Truncation:
     """One rescoring per k: the deck sample against the full model, and the
-    held-out matches' decks for accuracy."""
+    validation matches' decks for accuracy."""
 
     ctx: Ctx
     sample: DeckSample
-    held_out: pl.MatchIndex
+    validation_matches: pl.MatchIndex
     basis: PcaBasis
 
     def row(self, k: int) -> dict:
@@ -77,8 +77,9 @@ class Truncation:
         s = self.ctx.score(self.ctx.mats(self.sample.decks, trunc))
         row = {"k": k, "explained_var": self.basis.explained(k),
                **fidelity(s, self.sample.scores)}
-        if self.held_out.decks:
-            diff = self.held_out.margin(self.ctx.score(self.ctx.mats(self.held_out.decks, trunc)))
+        if self.validation_matches.decks:
+            matches = self.validation_matches
+            diff = matches.margin(self.ctx.score(self.ctx.mats(matches.decks, trunc)))
             row["match_acc"] = float(pairwise_correct(diff).mean())
             row["match_tie_rate"] = float((diff == 0).mean())
         row["seconds"] = round(time.time() - t0, 1)
@@ -106,8 +107,8 @@ def print_fidelity(rows: list[dict], full_scores: np.ndarray, k95, k99) -> None:
     print(f"smallest k with spearman >= 0.99 : {k99}")
 
 
-def print_held_out(rows: list[dict], full_acc: float, n: int) -> None:
-    print("\n### P1b -- held-out match prediction (score(winner) > score(loser))\n")
+def print_validation(rows: list[dict], full_acc: float, n: int) -> None:
+    print("\n### P1b -- validation match prediction (score(winner) > score(loser))\n")
     print_table(["k", "accuracy", "tie rate", "delta vs full"], [
         [row["k"], fmt(row["match_acc"]), f"{100 * row['match_tie_rate']:.1f}%",
          fmt(row["match_acc"] - full_acc)]
@@ -116,30 +117,31 @@ def print_held_out(rows: list[dict], full_acc: float, n: int) -> None:
     print(f"\n(noise band +/-{band:.4f} = 2 SE at n={n} matches)")
     keep = [row["k"] for row in rows if abs(row["match_acc"] - full_acc) <= band]
     if keep:
-        print(f"smallest k whose held-out accuracy is within noise of the full "
+        print(f"smallest k whose validation accuracy is within noise of the full "
               f"model: k={min(keep)}")
 
 
-def probe1(ctx: Ctx, sample: DeckSample, held_out: pl.MatchIndex, ks: list[int]) -> dict:
+def probe1(ctx: Ctx, sample: DeckSample, validation_matches: pl.MatchIndex, ks: list[int]) -> dict:
     banner("## P1 -- PC-truncation of the text block")
     basis = PcaBasis.load(ctx.text_pca)
     print(f"PCA: {ctx.text_pca.name}  components={basis.components.shape}  "
           f"orthonormality err={basis.orthonormality_error():.2e}")
     print(f"score fidelity on {len(sample.decks)} real decks; "
-          f"held-out task on {len(held_out)} matches / {len(held_out.decks)} distinct decks")
+          f"validation task on {len(validation_matches)} matches / "
+          f"{len(validation_matches.decks)} distinct decks")
 
-    truncation = Truncation(ctx, sample, held_out, basis)
+    truncation = Truncation(ctx, sample, validation_matches, basis)
     rows = [truncation.row(k) for k in ks]
     k95, k99 = smallest_k(rows, 0.95), smallest_k(rows, 0.99)
     full_acc = max(rows, key=lambda r: r["k"]).get("match_acc")
     print_fidelity(rows, sample.scores, k95, k99)
-    if held_out.decks:
-        print_held_out(rows, full_acc, len(held_out))
+    if validation_matches.decks:
+        print_validation(rows, full_acc, len(validation_matches))
 
     print("\n**Reading**: k is the number of text directions the scorer is allowed "
           "to see. k=0 erases per-card text entirely (deterministic block only); "
           "the k where rho saturates is the effective text rank the scorer reads.")
     return {"ks": ks, "rows": rows, "smallest_k_rho95": k95, "smallest_k_rho99": k99,
-            "full_match_acc": full_acc, "n_matches": len(held_out),
-            "n_match_decks": len(held_out.decks),
+            "full_match_acc": full_acc, "n_matches": len(validation_matches),
+            "n_match_decks": len(validation_matches.decks),
             "explained_var_cumulative": {str(k): basis.explained(k) for k in ks}}

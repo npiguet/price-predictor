@@ -2,7 +2,7 @@
 
 Two things the per-probe scripts could not compute in place:
 
-* R1a's survival ratios (degraded val R² as a fraction of the control's).
+* R1a's survival ratios (degraded validation R² as a fraction of the control's).
 * R1c's *paired null-adjusted* flip effect — the placebo families are not
   mean-zero, so the honest statistic is ``mean(Δflip − Δnull)`` over the
   cards carrying both.
@@ -28,13 +28,13 @@ SD = pl.SD["play_score"]
 
 def r1a(args: argparse.Namespace) -> None:
     agg = pd.read_csv(args.r1a_r2_agg)
-    base = agg[agg["condition"] == "none"].set_index("label")["val_r2"]
-    agg["survival"] = [row.val_r2 / base[row.label] for row in agg.itertuples()]
-    piv = agg.pivot(index="label", columns="condition", values="val_r2").round(4)
+    base = agg[agg["condition"] == "none"].set_index("label")["validation_r2"]
+    agg["survival"] = [row.validation_r2 / base[row.label] for row in agg.itertuples()]
+    piv = agg.pivot(index="label", columns="condition", values="validation_r2").round(4)
     surv = agg.pivot(index="label", columns="condition", values="survival").round(3)
-    print("=== R1a val R² by condition\n", piv.to_string())
-    print("\n=== R1a survival (fraction of control val R²)\n", surv.to_string())
-    piv.to_csv(args.out_dir / "r1a_val_r2_table.csv")
+    print("=== R1a validation R² by condition\n", piv.to_string())
+    print("\n=== R1a survival (fraction of control validation R²)\n", surv.to_string())
+    piv.to_csv(args.out_dir / "r1a_validation_r2_table.csv")
     surv.to_csv(args.out_dir / "r1a_survival_table.csv")
 
     shift = pd.read_csv(args.r1a_pred_shift)

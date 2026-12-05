@@ -13,7 +13,7 @@ Five probes, all inference-time, all read-only w.r.t. the repo and Y::
         32 deterministic dims intact, and rescore. k=0 replaces the text block
         with the PCA mean (no per-card text at all); k=512 is the identity.
         Reported both as score fidelity vs the full model (400 real decks) and
-        as *held-out* match-prediction accuracy (first N matches of a file that
+        as *validation* match-prediction accuracy (first N matches of a file that
         postdates the scorer's training cutoff).
         => how many text directions the scorer actually reads.
 
@@ -103,7 +103,7 @@ def main() -> int | None:
     ap.add_argument("--device", default=None, help="cpu | cuda (default: auto)")
     ap.add_argument("--decks", type=int, default=None, help="deck sample size")
     ap.add_argument("--matches", type=int, default=None,
-                    help="held-out matches for P1b")
+                    help="validation matches for P1b")
     ap.add_argument("--batch", type=int, default=None, help="decks per forward")
     ap.add_argument("--probes", default="all",
                     help="comma-separated subset of p1,p2,p3,p4,p5")
@@ -131,12 +131,12 @@ def print_model(ctx: Ctx, args: argparse.Namespace) -> None:
           f"batch={ctx.batch}  smoke={args.smoke}")
 
 
-def load_held_out(ctx: Ctx, match_file: Path, limit: int) -> dict:
-    """P1b's held-out matches into ``ctx.held_out``, reported; their tallies."""
+def load_validation_matches(ctx: Ctx, match_file: Path, limit: int) -> dict:
+    """P1b's validation matches into ``ctx.validation_matches``, reported; their tallies."""
     rows, undecided, malformed = pl.decided_matches(match_file, limit)
     matches, dropped = pl.bank_matches(ctx.bank, rows)
-    ctx.held_out = pl.MatchIndex.of(matches)
-    print(f"held-out matches: parsed {len(rows)}, kept {len(matches)} "
+    ctx.validation_matches = pl.MatchIndex.of(matches)
+    print(f"validation matches: parsed {len(rows)}, kept {len(matches)} "
           f"({dropped} dropped for missing embeddings, "
           f"{undecided} undecided)")
     return {"parsed": len(rows), "undecided": undecided,
@@ -173,7 +173,7 @@ def run_probes(ctx: Ctx, sample: DeckSample, args: argparse.Namespace,
     """The results of the wanted probes, run in P1..P5 order."""
     jobs = {
         "p1": ("p1_pc_truncation",
-               lambda: truncation.probe1(ctx, sample, ctx.held_out, args.ks)),
+               lambda: truncation.probe1(ctx, sample, ctx.validation_matches, args.ks)),
         "p2": ("p2_oversmoothing", lambda: smoothing.probe2(ctx, sample)),
         "p3": ("p3_magnitude", lambda: magnitude.probe3(ctx, sample, args.p3_decks)),
         "p4": ("p4_replication",
@@ -199,7 +199,7 @@ def run(args: argparse.Namespace) -> None:
     print_model(ctx, args)
 
     sample = load_sample(ctx, args.decks)
-    m_meta = load_held_out(ctx, args.match_file, args.matches) if "p1" in want else {}
+    m_meta = load_validation_matches(ctx, args.match_file, args.matches) if "p1" in want else {}
 
     res = {"meta": build_meta(args, ctx, sample, want), "full_scores": score_summary(sample.scores)}
     res["meta"]["match_corpus"] = m_meta

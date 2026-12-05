@@ -1,10 +1,10 @@
 """R2c — is the encoder more brittle on cards it was trained on?
 
-Matched pairs of encoder-train and encoder-val cards (same ability-line
+Matched pairs of encoder-training and encoder-validation cards (same ability-line
 count, same total line count, nearest ``log n_in_deck``), each carrying at
 least two ability lines so ``swap_ability_lines`` applies. Every placebo
 edit is re-encoded and read off the fidelity/weighted ``play_score``
-probe; if the *train* half's predictions move more under a
+probe; if the *training* half's predictions move more under a
 meaning-preserving rewrite, the encoder is keying on the exact text
 fingerprint of the cards it memorised.
 
@@ -48,23 +48,25 @@ def match_features(join: pd.DataFrame, rows: np.ndarray) -> np.ndarray:
     ])
 
 
-def match_pairs(join: pd.DataFrame, is_train: np.ndarray, is_val: np.ndarray) -> list[tuple]:
-    """``(val row, train row, distance)``: up to ``N_PAIRS`` sampled val cards,
-    each matched to its own nearest train card."""
+def match_pairs(join: pd.DataFrame, is_training: np.ndarray,
+                is_validation: np.ndarray) -> list[tuple]:
+    """``(validation row, training row, distance)``: up to ``N_PAIRS`` sampled
+    validation cards,
+    each matched to its own nearest training card."""
     rng = np.random.default_rng(SEED)
-    val_idx = rng.choice(np.flatnonzero(is_val), min(N_PAIRS, int(is_val.sum())),
-                         replace=False)
-    train_pool = np.flatnonzero(is_train)
-    return [(int(val_idx[q]), int(train_pool[k]), d) for q, k, d in
-            match_without_replacement(match_features(join, val_idx),
-                                      match_features(join, train_pool), MATCH_WEIGHTS)]
+    validation_idx = rng.choice(np.flatnonzero(is_validation),
+                                min(N_PAIRS, int(is_validation.sum())), replace=False)
+    training_pool = np.flatnonzero(is_training)
+    return [(int(validation_idx[q]), int(training_pool[k]), d) for q, k, d in
+            match_without_replacement(match_features(join, validation_idx),
+                                      match_features(join, training_pool), MATCH_WEIGHTS)]
 
 
 def pair_variants(pairs: list[tuple], texts: list[str], freq) -> list[pl.Variant]:
     """Each paired card's base text and its placebo edits, ``family`` its split."""
     specs: list[pl.Variant] = []
     for vi, ti, _ in pairs:
-        for split, idx in (("val", vi), ("train", ti)):
+        for split, idx in (("validation", vi), ("training", ti)):
             base = pl.Variant(split, idx, "base", texts[idx])
             specs.append(base)
             specs += pl.placebo_variants(base, freq)
@@ -73,8 +75,8 @@ def pair_variants(pairs: list[tuple], texts: list[str], freq) -> list[pl.Variant
 
 def match_balance(join: pd.DataFrame, pairs: list[tuple]) -> dict:
     balance = {}
-    for split in ("train", "val"):
-        rows = [p[1] if split == "train" else p[0] for p in pairs]
+    for split in ("training", "validation"):
+        rows = [p[1] if split == "training" else p[0] for p in pairs]
         balance[split] = {
             "median_n_in_deck": float(join["n_in_deck"].iloc[rows].median()),
             "mean_n_ability_lines": float(join["n_ability_lines"].iloc[rows].mean()),
@@ -108,21 +110,21 @@ def median_ratio_ci(tr: np.ndarray, va: np.ndarray) -> list[float]:
     return [float(np.percentile(draws, 2.5)), float(np.percentile(draws, 97.5))]
 
 
-def train_vs_val(tr: np.ndarray, va: np.ndarray) -> dict:
+def training_vs_validation(tr: np.ndarray, va: np.ndarray) -> dict:
     _, p = mannwhitneyu(tr, va, alternative="two-sided")
     return {"mannwhitney_p_two_sided": float(p),
-            "ratio_train_over_val_median": float(np.median(tr) / np.median(va)),
+            "ratio_training_over_validation_median": float(np.median(tr) / np.median(va)),
             "ratio_ci95": median_ratio_ci(tr, va)}
 
 
 def edit_stats(frame: pd.DataFrame, base: pd.DataFrame, edit: str) -> tuple[dict, list[dict]]:
     """One placebo edit's per-split statistics and, when both splits have
-    them, the train-vs-val comparison; with the edit's table rows."""
+    them, the training-vs-validation comparison; with the edit's table rows."""
     sub = frame[frame["edit"] == edit]
     entry: dict = {}
     samples = {}
     rows = []
-    for split in ("train", "val"):
+    for split in ("training", "validation"):
         s = sub[sub["split"] == split]
         if len(s) < MIN_EDITED:
             continue
@@ -130,7 +132,7 @@ def edit_stats(frame: pd.DataFrame, base: pd.DataFrame, edit: str) -> tuple[dict
         entry[split] = split_stats(samples[split], abs_shift(s, base, "played_rate"))
         rows.append({"edit": edit, "split": split, **entry[split]})
     if len(samples) == 2:
-        entry.update(train_vs_val(samples["train"], samples["val"]))
+        entry.update(training_vs_validation(samples["training"], samples["validation"]))
     return entry, rows
 
 
@@ -147,10 +149,10 @@ def run(args: argparse.Namespace) -> None:
     join["n_ability_lines"] = [len(cc.ability_lines(t)) for t in texts]
 
     ok = (join["n_ability_lines"] >= 2).to_numpy()
-    is_train = (join["split"] == "train").to_numpy() & ok
-    is_val = (join["split"] == "val").to_numpy() & ok
-    print(f"eligible: {is_train.sum()} train / {is_val.sum()} val", flush=True)
-    pairs = match_pairs(join, is_train, is_val)
+    is_training = (join["split"] == "training").to_numpy() & ok
+    is_validation = (join["split"] == "validation").to_numpy() & ok
+    print(f"eligible: {is_training.sum()} training / {is_validation.sum()} validation", flush=True)
+    pairs = match_pairs(join, is_training, is_validation)
     print(f"matched {len(pairs)} pairs", flush=True)
 
     freq = pl.subtype_frequencies(paths.cards_path, paths.subtype_cache)

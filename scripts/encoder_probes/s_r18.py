@@ -1,8 +1,8 @@
 """R18 — the nameability curve: how much of the encoder's taste is a feature list.
 
 The curve (``s_r18.json``, ``s_r18_curve.pkl``) is 5-fold CV over every card.
-The honest probe's 0.370 is the encoder's own seed-42 val split, so the top of
-the curve is refitted on the encoder's train split and scored on its val split,
+The honest probe's 0.370 is the encoder's own seed-42 validation split, so the top of
+the curve is refitted on the encoder's training split and scored on its validation split,
 beside the union model, so the two numbers answer the same question
 (``s_r18b.json``).
 """
@@ -86,8 +86,8 @@ def nameability_curve(fr: S.ProbeFrame, out_dir: Path) -> dict:
     pf, ph = fr.pf, fr.ph
     out["reference"] = {
         "equivalence_class_text_explainable_vs_members": EXPLAINABLE_VS_MEMBERS,
-        "honest_val_r2_play_score": ph.probes["play_score"].metrics["val_r2"],
-        "honest_val_r2_played_rate": ph.probes["played_rate"].metrics["val_r2"],
+        "honest_validation_r2_play_score": ph.probes["play_score"].metrics["validation_r2"],
+        "honest_validation_r2_played_rate": ph.probes["played_rate"].metrics["validation_r2"],
         "fidelity_insample_r2_play_score": pf.probes["play_score"].metrics["in_sample_r2"],
         "fidelity_insample_r2_played_rate": pf.probes["played_rate"].metrics["in_sample_r2"],
     }
@@ -101,7 +101,7 @@ def nameability_curve(fr: S.ProbeFrame, out_dir: Path) -> dict:
 
 @dataclass(frozen=True)
 class LabelSplit:
-    """One label's values and weight, and the train and val rows that carry it."""
+    """One label's values and weight, and the training and validation rows that carry it."""
 
     y: np.ndarray
     w: np.ndarray
@@ -120,7 +120,7 @@ class FeatureModel:
 
 
 def _predict_split(v: FeatureModel, h: LabelSplit) -> tuple[np.ndarray, np.ndarray]:
-    """The variant fitted on the train rows, predicted on train and val."""
+    """The variant fitted on the training rows, predicted on training and validation."""
     X, tr, va = v.X, h.tr, h.va
     if v.kind == "gbm":
         g = S.gbm(300, 0.08, 0.12, v.cat)
@@ -147,7 +147,7 @@ def _feature_models(emb: np.ndarray, F: np.ndarray, cat: list[int]) -> dict[str,
 
 def same_split(fr: S.ProbeFrame) -> dict:
     """The nameable features, the embedding and their union, all fitted on the
-    encoder's train split and scored on its val split."""
+    encoder's training split and scored on its validation split."""
     cols = [c for _, block in S.nameable_blocks(fr.join) for c in block]
     cat = S.categorical_indices(cols)
     F = np.column_stack([c for _, c in cols])
@@ -155,7 +155,7 @@ def same_split(fr: S.ProbeFrame) -> dict:
     rows = []
     for label_name in LABELS:
         y, w, have = fr.label(label_name)
-        h = LabelSplit(y, w, have & fr.train, have & fr.val)
+        h = LabelSplit(y, w, have & fr.training, have & fr.validation)
         for vname, v in models.items():
             p_tr, p_va = _predict_split(v, h)
             rows.append([label_name, vname, int(h.tr.sum()), int(h.va.sum()),

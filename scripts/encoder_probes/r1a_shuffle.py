@@ -139,16 +139,16 @@ def run(args: argparse.Namespace) -> None:
             rows.append({
                 "condition": condition, "seed": seed, "label": label_name,
                 "alpha": ps.probes[label_name].alpha,
-                "train_r2": m.get("train_r2"), "val_r2": m.get("val_r2"),
-                "val_pearson": m.get("val_pearson"), "cv_r2": m.get("cv_r2"),
+                "training_r2": m.get("training_r2"), "validation_r2": m.get("validation_r2"),
+                "validation_pearson": m.get("validation_pearson"), "cv_r2": m.get("cv_r2"),
                 "mean_cosine_shift": float(cos.mean()),
                 "median_cosine_shift": float(np.median(cos)),
                 "median_manifold_dist": float(np.median(mdist)),
                 "frac_off_manifold": float((mdist > pl.MANIFOLD_GATE).mean()),
             })
         print(f"[{condition} seed={seed}] "
-              f"play_score val_r2={ps.probes['play_score'].metrics['val_r2']:.4f} "
-              f"played_rate val_r2={ps.probes['played_rate'].metrics['val_r2']:.4f} "
+              f"play_score validation_r2={ps.probes['play_score'].metrics['validation_r2']:.4f} "
+              f"played_rate validation_r2={ps.probes['played_rate'].metrics['validation_r2']:.4f} "
               f"cos={cos.mean():.4f}", flush=True)
 
     df = pd.DataFrame(rows)
@@ -156,8 +156,8 @@ def run(args: argparse.Namespace) -> None:
     pd.DataFrame(pred_rows).to_csv(paths.out_dir / "r1a_shuffle_pred_shift.csv", index=False)
 
     agg = (df.groupby(["condition", "label"])
-             .agg(val_r2=("val_r2", "mean"), train_r2=("train_r2", "mean"),
-                  val_pearson=("val_pearson", "mean"),
+             .agg(validation_r2=("validation_r2", "mean"), training_r2=("training_r2", "mean"),
+                  validation_pearson=("validation_pearson", "mean"),
                   cos=("mean_cosine_shift", "mean"),
                   off_manifold=("frac_off_manifold", "mean"))
              .reset_index())

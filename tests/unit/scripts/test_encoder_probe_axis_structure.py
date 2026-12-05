@@ -93,8 +93,9 @@ def test_divergence_row_needs_enough_rows_and_feature_cards(encoder_probes):
     assert row["label"] == "play_score" and row["fit"] == "fidelity/all"
     assert row["feature"] == "flag" and row["n"] == s_r17.MIN_FIT_FEATURE_CARDS
 
-    val_only = s_r17.Scope("honest/val", r.honest, np.arange(n) < s_r17.MIN_FIT_ROWS - 1)
-    assert s_r17.divergence_row(r, val_only, ("flag", enough), base) is None
+    validation_only = s_r17.Scope("honest/validation", r.honest,
+                                  np.arange(n) < s_r17.MIN_FIT_ROWS - 1)
+    assert s_r17.divergence_row(r, validation_only, ("flag", enough), base) is None
 
 
 def test_tested_features_keeps_features_enough_labelled_cards_carry(encoder_probes):

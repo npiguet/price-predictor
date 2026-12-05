@@ -21,7 +21,7 @@ SAMPLE_LINES = 700          # deck_A of the first N match lines feeds the sample
 
 class Ctx:
     """What the probes share: the scorer, the bank of distinct decks, batching,
-    the rng, the input files and the held-out matches P1 reads."""
+    the rng, the input files and the validation matches P1 reads."""
 
     def __init__(self, args):
         self.probe = pl.Probe.from_args(args, device=args.device)
@@ -35,7 +35,7 @@ class Ctx:
         self.batch = args.batch
         self.rng = np.random.default_rng(SEED)
         self.bank = DeckBank(self.probe.embedding)
-        self.held_out: pl.MatchIndex | None = None
+        self.validation_matches: pl.MatchIndex | None = None
 
     @cached_property
     def labels(self) -> dict:

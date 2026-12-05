@@ -1,8 +1,8 @@
 """R2a/R2b — memorization vs generalization, decomposed.
 
 R2a splits the fidelity-vs-honest gap into its two causes. A probe fitted
-on a random **half** of the encoder's own train split is evaluated on
-(i) the held-out half of train and (ii) the encoder's val split. Both are
+on a random **half** of the encoder's own training split is evaluated on
+(i) the other half of the training set and (ii) the encoder's validation split. Both are
 probe-honest, so (i) − (ii) is *encoder* memorization and fidelity_cv −
 (i) is probe overfit. Reported per label and per ``n_in_deck`` decile,
 and normalised by the label's split-half reliability at that n (from
@@ -67,22 +67,23 @@ def resid_sd(y, pred, w):
 
 @dataclass(frozen=True)
 class Splits:
-    """The encoder's train and val rows, the random half of train the half
-    probe is fitted on, and the other half of train it is scored on."""
+    """The encoder's training and validation rows, the random half of the training set the half
+    probe is fitted on, and the other half of the training set it is scored on."""
 
-    is_train: np.ndarray
-    is_val: np.ndarray
+    is_training: np.ndarray
+    is_validation: np.ndarray
     half: np.ndarray
-    train_holdout: np.ndarray
+    training_other_half: np.ndarray
 
     @classmethod
     def draw(cls, join: pd.DataFrame) -> Splits:
-        is_train = (join["split"] == "train").to_numpy()
+        is_training = (join["split"] == "training").to_numpy()
         rng = np.random.default_rng(SEED)
         half = np.zeros(len(join), dtype=bool)
-        tr_idx = np.flatnonzero(is_train)
+        tr_idx = np.flatnonzero(is_training)
         half[rng.choice(tr_idx, len(tr_idx) // 2, replace=False)] = True
-        return cls(is_train, (join["split"] == "val").to_numpy(), half, is_train & ~half)
+        is_validation = (join["split"] == "validation").to_numpy()
+        return cls(is_training, is_validation, half, is_training & ~half)
 
 
 def n_in_deck_deciles(n_in_deck: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -130,26 +131,29 @@ def fit_label(emb: np.ndarray, label: pl.Label, splits: Splits,
 
 def label_record(hf: LabelFit, splits: Splits, fidelity_cv_r2: float) -> dict:
     """The half probe's R² and residual SD on each group, the honest probe's
-    train and val R², and the two gaps they decompose into."""
+    training and validation R², and the two gaps they decompose into."""
     have = hf.label.have
-    groups = {"train_holdout": splits.train_holdout & have, "val": splits.is_val & have,
+    groups = {"training_other_half": splits.training_other_half & have,
+              "validation": splits.is_validation & have,
               "fit_half": hf.fit}
     rec: dict = {"alpha_half_probe": float(hf.alpha)}
     for gname, mask in groups.items():
         rec[f"halfprobe_r2_{gname}"] = hf.r2(hf.half, mask)
         rec[f"halfprobe_residsd_{gname}"] = hf.resid_sd(mask)
-    rec["honest_r2_train"] = hf.r2(hf.honest, splits.is_train & have)
-    rec["honest_r2_val"] = hf.r2(hf.honest, splits.is_val & have)
+    rec["honest_r2_training"] = hf.r2(hf.honest, splits.is_training & have)
+    rec["honest_r2_validation"] = hf.r2(hf.honest, splits.is_validation & have)
     rec["fidelity_cv_r2"] = fidelity_cv_r2
-    rec["encoder_memorization_gap"] = rec["halfprobe_r2_train_holdout"] - rec["halfprobe_r2_val"]
-    rec["probe_overfit_gap"] = rec["fidelity_cv_r2"] - rec["halfprobe_r2_train_holdout"]
+    rec["encoder_memorization_gap"] = (rec["halfprobe_r2_training_other_half"]
+                                       - rec["halfprobe_r2_validation"])
+    rec["probe_overfit_gap"] = rec["fidelity_cv_r2"] - rec["halfprobe_r2_training_other_half"]
     return rec
 
 
 def add_half_probe_cells(rec: dict, hf: LabelFit, splits: Splits, in_d: np.ndarray) -> None:
-    """The half probe on the decile's held-out train half and val cards, each
+    """The half probe on the decile's other training half and validation cards, each
     as a fraction of the decile's explainable variance."""
-    for gname, base in (("train_holdout", splits.train_holdout), ("val", splits.is_val)):
+    for gname, base in (("training_other_half", splits.training_other_half),
+                        ("validation", splits.is_validation)):
         m = in_d & base & hf.label.have
         if m.sum() < MIN_DECILE_CARDS:
             continue
@@ -178,9 +182,9 @@ def decile_record(label_name: str, hf: LabelFit, splits: Splits, decile: Decile)
     rec["reliability"] = (RELIABILITY_PLAYED_RATE if label_name == "played_rate"
                           else reliability_at(rec["n_median"]))
     add_half_probe_cells(rec, hf, splits, in_d)
-    m = in_d & splits.is_val & hf.label.have
+    m = in_d & splits.is_validation & hf.label.have
     if m.sum() >= MIN_DECILE_CARDS:
-        rec["honest_r2_val"] = hf.r2(hf.honest, m)
+        rec["honest_r2_validation"] = hf.r2(hf.honest, m)
     m = in_d & hf.label.have
     if m.sum() >= MIN_DECILE_CARDS:
         rec["fidelity_r2_all"] = hf.r2(hf.fidelity, m)
@@ -227,8 +231,9 @@ def memorization(join: pd.DataFrame, paths: pl.EncoderPaths) -> tuple[dict, pd.D
     honest = pl.load_probes("honest", True, paths.out_dir)
     fidelity = pl.load_probes("fidelity", True, paths.out_dir)
     summary: dict = {"n_fit_half": int(splits.half.sum()),
-                     "n_train_holdout": int(splits.train_holdout.sum()),
-                     "n_val": int(splits.is_val.sum()), "deciles": list(map(float, edges[1:-1]))}
+                     "n_training_other_half": int(splits.training_other_half.sum()),
+                     "n_validation": int(splits.is_validation.sum()),
+                     "deciles": list(map(float, edges[1:-1]))}
     rows: list[dict] = []
     deciles = [Decile(d, decile == d, n_in_deck[decile == d]) for d in range(N_DECILES)]
     for label_name in NON_COLOUR_LABELS:

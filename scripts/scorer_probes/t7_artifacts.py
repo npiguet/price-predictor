@@ -20,7 +20,7 @@ B -- Land-count opinion (H-landcount), GPU.
     overall and as a function of the deck's curve.
 
 C -- Per-set blind spots + score->win-prob calibration (H-perset), GPU.
-    Held-out gen5-vs-gen4/forge matches: pairwise accuracy sliced by set, and
+    Validation gen5-vs-gen4/forge matches: pairwise accuracy sliced by set, and
     a decile calibration table mapping score margin to empirical win rate.
 
 D -- Sibling-checkpoint agreement (H-swap-resolution), GPU, plus two

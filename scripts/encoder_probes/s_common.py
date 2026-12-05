@@ -35,8 +35,8 @@ class ProbeFrame:
         self.emb = pl.load_embedding_matrix(list(self.join["name"]), self.join)
         self.pf = pl.load_probes("fidelity", True, paths.out_dir)
         self.ph = pl.load_probes("honest", True, paths.out_dir)
-        self.val = (self.join["split"] == "val").to_numpy()
-        self.train = (self.join["split"] == "train").to_numpy()
+        self.validation = (self.join["split"] == "validation").to_numpy()
+        self.training = (self.join["split"] == "training").to_numpy()
 
     def __len__(self) -> int:
         return len(self.join)

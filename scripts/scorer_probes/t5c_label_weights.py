@@ -12,7 +12,7 @@ Causal: for each label axis, the step is the average text-space displacement
 that accompanies a one-standard-deviation increase of the label — the
 regression of the embedding on the standardized label, the same construction
 as a one-sd step along a principal component. Perturb one card at a time in
-real held-out decks by ±that step (central difference), score through the
+real validation decks by ±that step (central difference), score through the
 production model, and average. A ridge probe's R² per label is reported as a
 readability check but plays no part in the step. Perturbed vectors are
 synthetic but represent a typical card-to-card displacement.

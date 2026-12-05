@@ -65,7 +65,7 @@ def cost_share(fr: S.ProbeFrame, rate: pl.Label) -> list[list]:
     pt = [col("power"), col("toughness"), np.isfinite(fr.num("power")).astype(float)]
     kws = [col(c) for c in fr.join.columns if c.startswith("kw_")]
     phs = [col(c) for c in fr.join.columns if c.startswith("ph_")]
-    tr, va = rate.have & fr.train, rate.have & fr.val
+    tr, va = rate.have & fr.training, rate.have & fr.validation
     y, w = rate.y, rate.w
 
     rows = []
@@ -81,8 +81,8 @@ def cost_share(fr: S.ProbeFrame, rate: pl.Label) -> list[list]:
         rows.append([name, len(cols), f"{pl.r_squared(y[tr], X[tr] @ b, w[tr]):.4f}",
                      f"{pl.r_squared(y[va], X[va] @ b, w[va]):.4f}"])
     probe = fr.ph.probes["played_rate"].metrics
-    rows.append(["512-dim embedding, honest ridge probe", 512, f"{probe['train_r2']:.4f}",
-                 f"{probe['val_r2']:.4f}"])
+    rows.append(["512-dim embedding, honest ridge probe", 512, f"{probe['training_r2']:.4f}",
+                 f"{probe['validation_r2']:.4f}"])
     return rows
 
 

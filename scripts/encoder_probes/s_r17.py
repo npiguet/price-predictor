@@ -78,9 +78,9 @@ def residuals(fr: S.ProbeFrame) -> dict[str, LabelResidual]:
 
 
 def scopes(fr: S.ProbeFrame, r: LabelResidual) -> tuple[Scope, Scope]:
-    """The fidelity fit over every card, the honest fit over the val cards."""
+    """The fidelity fit over every card, the honest fit over the validation cards."""
     return (Scope("fidelity/all", r.fidelity, np.ones(len(fr), bool)),
-            Scope("honest/val", r.honest, fr.val))
+            Scope("honest/validation", r.honest, fr.validation))
 
 
 def residual_sds(fr: S.ProbeFrame, resid: dict[str, LabelResidual]) -> dict:
@@ -89,7 +89,8 @@ def residual_sds(fr: S.ProbeFrame, resid: dict[str, LabelResidual]) -> dict:
         hv = r.have
         out[f"resid_sd_{label_name}"] = {
             "fidelity, all": weighted_rms(r.fidelity[hv], r.w[hv]),
-            "honest, val": weighted_rms(r.honest[hv & fr.val], r.w[hv & fr.val]),
+            "honest, validation": weighted_rms(r.honest[hv & fr.validation],
+                                               r.w[hv & fr.validation]),
             "label SD": r.sd,
         }
     return out
@@ -159,7 +160,7 @@ def hits(div: pd.DataFrame) -> dict:
     """The large, clear divergences, and the cells the prior named."""
     big = (div.raw_sd.abs() >= HIT_SD) & (div.raw_t.abs() > HIT_T)
     hf = div[(div.fit == "fidelity/all") & big].sort_values(["label", "raw_sd"])
-    hh = div[(div.fit == "honest/val") & big].sort_values(["label", "raw_sd"])
+    hh = div[(div.fit == "honest/validation") & big].sort_values(["label", "raw_sd"])
     return {
         "r17_hits": [[h.label, h.feature, h.n, f"{h.raw_sd:+.3f}", f"{h.raw_t:+.1f}",
                       f"{h.adj_sd:+.3f}", f"{h.adj_t:+.1f}"] for h in hf.itertuples()],

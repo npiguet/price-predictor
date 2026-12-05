@@ -1,6 +1,6 @@
 """The pieces the encoder's R1/R2/Q2 counterfactual probes are built from
 (scripts review Q45): r1b's flier pools and family-A summary, r1c's per-family
-record, r2c's train-vs-val edit statistics, r2a's splits and decile rows, q2's
+record, r2c's training-vs-validation edit statistics, r2a's splits and decile rows, q2's
 line buckets and attention statistics."""
 
 from __future__ import annotations
@@ -98,12 +98,13 @@ def test_r1c_family_record_leaves_out_what_too_few_cards_carry(encoder_probes):
     assert r1c.family_record(_r1c_frame(r1c, 2), "a").keys() == {"n", "vs_nulls"}
 
 
-def _r2c_frame(n_train: int, n_val: int) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Base and ``swap_static`` rows: a train card's edit moves it by 0.02, a val card's by 0.01."""
+def _r2c_frame(n_training: int, n_validation: int) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Base and ``swap_static`` rows: a training card's edit moves it by 0.02, a
+    validation card's by 0.01."""
     rows = []
-    for split, n, shift in (("train", n_train, 0.02), ("val", n_val, 0.01)):
+    for split, n, shift in (("training", n_training, 0.02), ("validation", n_validation, 0.01)):
         for k in range(n):
-            row = (0 if split == "train" else 100) + k
+            row = (0 if split == "training" else 100) + k
             for edit, move in (("base", 0.0), ("swap_static", shift)):
                 rows.append({"split": split, "row": row, "edit": edit,
                              "play_score": 0.5 + move, "played_rate": 0.3 - move})
@@ -117,12 +118,12 @@ def test_r2c_edit_stats_compare_the_two_splits(encoder_probes):
 
     entry, rows = r2c.edit_stats(frame, base, "swap_static")
 
-    assert entry["train"]["n"] == 6 and entry["val"]["n"] == 5
-    assert entry["train"]["median_abs_delta"] == pytest.approx(0.02)
-    assert entry["ratio_train_over_val_median"] == pytest.approx(2.0)
+    assert entry["training"]["n"] == 6 and entry["validation"]["n"] == 5
+    assert entry["training"]["median_abs_delta"] == pytest.approx(0.02)
+    assert entry["ratio_training_over_validation_median"] == pytest.approx(2.0)
     assert entry["ratio_ci95"] == pytest.approx([2.0, 2.0])
-    assert [(r["edit"], r["split"]) for r in rows] == [("swap_static", "train"),
-                                                       ("swap_static", "val")]
+    assert [(r["edit"], r["split"]) for r in rows] == [("swap_static", "training"),
+                                                       ("swap_static", "validation")]
 
 
 def test_r2c_edit_stats_leave_out_a_split_below_the_floor(encoder_probes):
@@ -131,18 +132,18 @@ def test_r2c_edit_stats_leave_out_a_split_below_the_floor(encoder_probes):
 
     entry, rows = r2c.edit_stats(frame, base, "swap_static")
 
-    assert list(entry) == ["train"] and len(rows) == 1
+    assert list(entry) == ["training"] and len(rows) == 1
 
 
-def test_r2a_splits_halve_the_train_split(encoder_probes):
+def test_r2a_splits_halve_the_training_split(encoder_probes):
     r2a = encoder_probes("r2a_memorization")
-    join = pd.DataFrame({"split": ["train"] * 9 + ["val"] * 3})
+    join = pd.DataFrame({"split": ["training"] * 9 + ["validation"] * 3})
 
     splits = r2a.Splits.draw(join)
 
-    assert splits.half.sum() == 4 and not (splits.half & ~splits.is_train).any()
-    assert (splits.train_holdout == (splits.is_train & ~splits.half)).all()
-    assert splits.is_val.sum() == 3
+    assert splits.half.sum() == 4 and not (splits.half & ~splits.is_training).any()
+    assert (splits.training_other_half == (splits.is_training & ~splits.half)).all()
+    assert splits.is_validation.sum() == 3
 
 
 def test_r2a_deciles_cover_every_row(encoder_probes):
@@ -160,18 +161,18 @@ def test_r2a_decile_record_leaves_out_a_thin_cell(encoder_probes):
     label = pl.Label(y, np.ones(n), np.ones(n, dtype=bool))
     pred = y + 0.1 * rng.normal(size=n)
     hf = r2a.LabelFit(label, np.zeros(n, dtype=bool), 1.0, pred, pred, pred)
-    is_train = np.arange(n) < 70
-    splits = r2a.Splits(is_train, ~is_train, np.zeros(n, dtype=bool), is_train)
+    is_training = np.arange(n) < 70
+    splits = r2a.Splits(is_training, ~is_training, np.zeros(n, dtype=bool), is_training)
     n_in_deck = np.full(n, 300.0)
 
     rec = r2a.decile_record("play_score", hf, splits,
                             r2a.Decile(0, np.ones(n, dtype=bool), n_in_deck))
 
     assert rec["reliability"] == 0.731
-    assert rec["n_train_holdout"] == 70 and "r2_val" not in rec
-    assert rec["frac_explainable_train_holdout"] == pytest.approx(
-        rec["r2_train_holdout"] / 0.731)
-    assert "honest_r2_val" not in rec and rec["fidelity_r2_all"] > 0.9
+    assert rec["n_training_other_half"] == 70 and "r2_validation" not in rec
+    assert rec["frac_explainable_training_other_half"] == pytest.approx(
+        rec["r2_training_other_half"] / 0.731)
+    assert "honest_r2_validation" not in rec and rec["fidelity_r2_all"] > 0.9
 
 
 def test_q2_line_buckets_follow_the_line_key(encoder_probes):

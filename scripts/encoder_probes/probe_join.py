@@ -1,7 +1,7 @@
 """The label-card join: names → converted files, the encoder's split, the join table.
 
 Resolves each ``winnability-labels.txt`` row to its converted ``.txt`` through
-the corpus's own ``name:`` lines, rebuilds the encoder's seed-42 train/val
+the corpus's own ``name:`` lines, rebuilds the encoder's seed-42 training/validation
 partition, adds the Forge-side hints and the earliest printing, and caches
 the one-row-per-label-card table every probe starts from.
 """
@@ -105,7 +105,7 @@ def resolve_card_file(
     return None, "unresolved"
 
 
-# ── the encoder's own train/val split ───────────────────────────────────
+# ── the encoder's own training/validation split ───────────────────────────────────
 
 
 def reconstruct_split(labels: dict[str, dict]) -> tuple[set[str], set[str]]:
@@ -138,8 +138,8 @@ def reconstruct_split(labels: dict[str, dict]) -> tuple[set[str], set[str]]:
             raw_color_lift={c: rec[f"raw_color_lift_{c}"] for c in "WUBRG"},
             shrunk_color_lift={c: rec[f"shrunk_color_lift_{c}"] for c in "WUBRG"},
         )
-    train, val = _split_cards(label_map)
-    return set(train), set(val)
+    training, validation = _split_cards(label_map)
+    return set(training), set(validation)
 
 
 # ── external metadata ───────────────────────────────────────────────────
@@ -250,7 +250,7 @@ def build_join(
     """Build (and cache in ``paths.join_table``) the one-row-per-label-card join table.
 
     Columns: ``name``, ``txt_path``, ``npz_path``, ``join_method``,
-    ``split`` (``train``/``val``, the encoder's own seed-42 partition),
+    ``split`` (``training``/``validation``, the encoder's own seed-42 partition),
     the four counters, all eighteen raw/shrunk label cells, ``n_in_deck``,
     ``n_played``, a per-label ``n_<label>`` / ``w_<label>`` pair, the
     ``forge_hints`` columns, earliest-printing ``set_code`` / ``year`` /
@@ -266,7 +266,7 @@ def build_join(
 
     labels = load_labels(paths.winnability_labels)
     exact, aggressive = build_name_index(paths.cards_path)
-    train_names, val_names = reconstruct_split(labels)
+    training_names, validation_names = reconstruct_split(labels)
 
     rows: list[dict] = []
     unjoined: list[dict] = []
@@ -276,7 +276,7 @@ def build_join(
             unjoined.append({"name": name, "reason": "no converted card file",
                              "n_in_deck": rec["wins_when_in_deck"] + rec["losses_when_in_deck"]})
             continue
-        rows.append(_join_row(name, rec, (path, method), train_names))
+        rows.append(_join_row(name, rec, (path, method), training_names))
 
     df = pd.DataFrame(rows)
     _mark_duplicates(df)
@@ -289,7 +289,7 @@ def build_join(
     return df
 
 
-def _join_row(name: str, rec: dict, resolved: tuple[Path, str], train_names: set[str]) -> dict:
+def _join_row(name: str, rec: dict, resolved: tuple[Path, str], training_names: set[str]) -> dict:
     """One label row of the join table: its files, join method, split and weights."""
     path, method = resolved
     npz = path.with_suffix(".npz")
@@ -298,7 +298,7 @@ def _join_row(name: str, rec: dict, resolved: tuple[Path, str], train_names: set
         "txt_path": str(path),
         "npz_path": str(npz) if npz.exists() else None,
         "join_method": method,
-        "split": "train" if name in train_names else "val",
+        "split": "training" if name in training_names else "validation",
     }
     row.update(rec)
     row["n_in_deck"] = rec["wins_when_in_deck"] + rec["losses_when_in_deck"]

@@ -62,14 +62,14 @@ def _targets(join: pd.DataFrame) -> dict[str, tuple[np.ndarray, np.ndarray]]:
 
 def _block_probe_row(emb: np.ndarray, name: str, target: tuple[np.ndarray, np.ndarray],
                      masks: tuple[np.ndarray, np.ndarray]) -> dict:
-    """One target's honest val R2 on the whole vector and on each block."""
+    """One target's honest validation R2 on the whole vector and on each block."""
     y, keep = target
-    is_train, is_val = masks
-    full = pl.honest_ridge(emb, y, pl.HonestSplit(is_train, is_val, keep))
-    row = {"target": name, "n_val": full["n_val"], "full512": full["val_r2"]}
+    is_training, is_validation = masks
+    full = pl.honest_ridge(emb, y, pl.HonestSplit(is_training, is_validation, keep))
+    row = {"target": name, "n_validation": full["n_validation"], "full512": full["validation_r2"]}
     for k, block in enumerate(blocks(emb)):
-        split = pl.HonestSplit(is_train, is_val, keep)
-        row[f"b{k}"] = pl.honest_ridge(block, y, split)["val_r2"]
+        split = pl.HonestSplit(is_training, is_validation, keep)
+        row[f"b{k}"] = pl.honest_ridge(block, y, split)["validation_r2"]
     return row
 
 
@@ -87,28 +87,28 @@ def _per_block_probes(paths: pl.EncoderPaths, join: pd.DataFrame, emb: np.ndarra
 
 @dataclass(frozen=True)
 class AblationData:
-    """What every probe's ablation reads: the embeddings, the join, the val rows
-    and the train-split mean each block is replaced by."""
+    """What every probe's ablation reads: the embeddings, the join, the validation rows
+    and the training-split mean each block is replaced by."""
 
     emb: np.ndarray
     join: pd.DataFrame
-    is_val: np.ndarray
-    train_mean: np.ndarray
+    is_validation: np.ndarray
+    training_mean: np.ndarray
 
 
 def _ablation_row(data: AblationData, probe_name: str, probe) -> dict:
-    """The change in a probe's val R2 when each block in turn is mean-substituted."""
+    """The change in a probe's validation R2 when each block in turn is mean-substituted."""
     emb = data.emb
     y, w_all, have = pl.label(data.join, probe.label)
     if probe.space == "logit":
         y = pl.to_logit(y)
-    m = data.is_val & have
+    m = data.is_validation & have
     base = pl.r_squared(y[m], probe.predict(emb[m]), w_all[m])
-    row = {"probe": probe_name, "base_val_r2": base}
+    row = {"probe": probe_name, "base_validation_r2": base}
     for k in range(N_BLOCKS):
         sl = slice(k * BLOCK, (k + 1) * BLOCK)
         x = emb[m].copy()
-        x[:, sl] = data.train_mean[sl]
+        x[:, sl] = data.training_mean[sl]
         row[f"d_b{k}"] = pl.r_squared(y[m], probe.predict(x), w_all[m]) - base
     return row
 
@@ -116,9 +116,9 @@ def _ablation_row(data: AblationData, probe_name: str, probe) -> dict:
 def _block_ablation(paths: pl.EncoderPaths, join: pd.DataFrame, emb: np.ndarray,
                     masks: tuple[np.ndarray, np.ndarray]) -> None:
     """(b) mean-substitution ablation against the honest probes."""
-    is_train, is_val = masks
+    is_training, is_validation = masks
     ps = pl.load_probes("honest", True, paths.out_dir)
-    data = AblationData(emb, join, is_val, emb[is_train].mean(axis=0))
+    data = AblationData(emb, join, is_validation, emb[is_training].mean(axis=0))
     abl_rows = []
     for probe_name, probe in ps.probes.items():
         abl_rows.append(_ablation_row(data, probe_name, probe))
@@ -156,11 +156,12 @@ def run(args: argparse.Namespace) -> None:
     paths = pl.EncoderPaths.from_args(args)
     join = pl.load_frame(paths)
     emb = pl.load_embedding_matrix(list(join["name"]), join)
-    is_train = (join["split"] == "train").to_numpy()
-    is_val = (join["split"] == "val").to_numpy()
-    print(f"cards={len(join)} train={is_train.sum()} val={is_val.sum()}", flush=True)
-    _per_block_probes(paths, join, emb, (is_train, is_val))
-    _block_ablation(paths, join, emb, (is_train, is_val))
+    is_training = (join["split"] == "training").to_numpy()
+    is_validation = (join["split"] == "validation").to_numpy()
+    print(f"cards={len(join)} training={is_training.sum()} "
+          f"validation={is_validation.sum()}", flush=True)
+    _per_block_probes(paths, join, emb, (is_training, is_validation))
+    _block_ablation(paths, join, emb, (is_training, is_validation))
     _redundancy(paths, int(len(join)), emb)
 
 

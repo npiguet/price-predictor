@@ -27,8 +27,8 @@ def output_correlations(fr: S.ProbeFrame, play: pl.Label, draw: pl.Label,
                         w_both: np.ndarray) -> list[list]:
     """(a) play·draw correlation of the labels and of both probe sets' predictions."""
     rows = []
-    for tag, mask in (("all cards", np.ones(len(fr), bool)), ("val cards", fr.val),
-                      ("train cards", fr.train)):
+    for tag, mask in (("all cards", np.ones(len(fr), bool)), ("validation cards", fr.validation),
+                      ("training cards", fr.training)):
         have = mask & np.isfinite(play.y) & np.isfinite(draw.y) & (w_both > 0)
         n = int(have.sum())
         for label, series in (
@@ -48,13 +48,13 @@ def output_correlations(fr: S.ProbeFrame, play: pl.Label, draw: pl.Label,
 def difference_spread(fr: S.ProbeFrame, diff_lab: np.ndarray, n_in: np.ndarray) -> dict:
     """SD of the label difference, and of each probe set's predicted difference."""
     out = {}
-    for tag, mask in (("all", np.ones(len(fr), bool)), ("val", fr.val)):
+    for tag, mask in (("all", np.ones(len(fr), bool)), ("validation", fr.validation)):
         out[f"a_diff_sd_{tag}"] = float(np.std(diff_lab[mask & np.isfinite(diff_lab)]))
     out["a_diff_sd_n200"] = float(np.std(diff_lab[np.isfinite(diff_lab) & (n_in >= 200)]))
     out["a_diff_sd_pred_f"] = float(np.std(
         (fr.pred_f["play_score"] - fr.pred_f["draw_score"]).to_numpy()))
-    out["a_diff_sd_pred_h_val"] = float(np.std(
-        (fr.pred_h["play_score"] - fr.pred_h["draw_score"]).to_numpy()[fr.val]))
+    out["a_diff_sd_pred_h_validation"] = float(np.std(
+        (fr.pred_h["play_score"] - fr.pred_h["draw_score"]).to_numpy()[fr.validation]))
     return out
 
 
@@ -129,7 +129,7 @@ def ridge_on_difference(fr: S.ProbeFrame, label: DifferenceLabel, play: pl.Label
     emb = fr.emb
     diff_lab, w_both, n_in = label.diff, label.w, label.n_in
     have = np.isfinite(diff_lab) & (w_both > 0)
-    tr, va = have & fr.train, have & fr.val
+    tr, va = have & fr.training, have & fr.validation
     rows = []
     for floor, tag in ((0, "all"), (200, "n≥200"), (800, "n≥800")):
         trm, vam = tr & (n_in >= floor), va & (n_in >= floor)
@@ -146,7 +146,7 @@ def ridge_on_difference(fr: S.ProbeFrame, label: DifferenceLabel, play: pl.Label
                      wcorr(emb[vam] @ coef2 + b2, diff_lab[vam])])
     r2p, _, _, _ = pl.ridge_fit_eval(
         pl.RidgeSplit(emb[tr], play.y[tr], emb[va], play.y[va], play.w[tr]))
-    return {"c_ridge_on_difference": rows, "c_reference_play_score_val_r2": r2p}
+    return {"c_ridge_on_difference": rows, "c_reference_play_score_validation_r2": r2p}
 
 
 def difference_correlates(fr: S.ProbeFrame, diff_lab: np.ndarray, w_both: np.ndarray,
@@ -175,8 +175,9 @@ def difference_correlates(fr: S.ProbeFrame, diff_lab: np.ndarray, w_both: np.nda
     for tag in ("fidelity", "honest"):
         y = targets[f"{tag} pred diff"]
         out[f"d_corr_preddiff_labeldiff_{tag}_n200"] = wcorr(y[sel], diff_lab[sel], w_both[sel])
-        sv = sel & fr.val
-        out[f"d_corr_preddiff_labeldiff_{tag}_val_n200"] = wcorr(y[sv], diff_lab[sv], w_both[sv])
+        sv = sel & fr.validation
+        out[f"d_corr_preddiff_labeldiff_{tag}_validation_n200"] = wcorr(
+            y[sv], diff_lab[sv], w_both[sv])
     return out
 
 

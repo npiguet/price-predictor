@@ -2,7 +2,7 @@
 
 Loads the production sealed encoder once, joins the per-card winnability
 labels to the converted card text and its cached ``.npz`` embedding,
-reconstructs the encoder's own seed-42 train/val split, and fits ridge
+reconstructs the encoder's own seed-42 training/validation split, and fits ridge
 probes from the 512-dim pooled card vector to each of the nine shrunk labels.
 
 Also provides the counterfactual scaffolding the later probes need:
@@ -262,7 +262,7 @@ def ridge_fit(X: np.ndarray, y: np.ndarray, w: np.ndarray | None = None):
 
 @dataclass(frozen=True)
 class RidgeSplit:
-    """A train part and a test part of one ridge fit; ``w_tr`` weights the train rows."""
+    """A training part and a test part of one ridge fit; ``w_tr`` weights the training rows."""
 
     X_tr: np.ndarray
     y_tr: np.ndarray
@@ -272,45 +272,45 @@ class RidgeSplit:
 
 
 def ridge_fit_eval(split: RidgeSplit):
-    """Ridge fitted on the train part; returns ``(r2_te, alpha, coef, b)``."""
+    """Ridge fitted on the training part; returns ``(r2_te, alpha, coef, b)``."""
     alpha, _, coef, b = ridge_fit(split.X_tr, split.y_tr, split.w_tr)
     return r_squared(split.y_te, split.X_te @ coef + b), alpha, coef, b
 
 
 @dataclass(frozen=True)
 class HonestSplit:
-    """The encoder's train and val masks over the rows, and the rows ``keep``
+    """The encoder's training and validation masks over the rows, and the rows ``keep``
     admits (all of them when ``None``)."""
 
-    is_train: np.ndarray
-    is_val: np.ndarray
+    is_training: np.ndarray
+    is_validation: np.ndarray
     keep: np.ndarray | None = None
 
 
 def honest_ridge(X: np.ndarray, y: np.ndarray, split: HonestSplit) -> dict:
-    """Unweighted ridge fitted on the encoder's train split, scored on its val split.
+    """Unweighted ridge fitted on the encoder's training split, scored on its validation split.
 
-    Comparable to the p0 honest/unweighted table; ``val_r2`` is the number
+    Comparable to the p0 honest/unweighted table; ``validation_r2`` is the number
     to report.
     """
     keep = np.ones(len(y), dtype=bool) if split.keep is None else split.keep
     good = keep & np.isfinite(y)
-    tr = good & split.is_train
-    va = good & split.is_val
+    tr = good & split.is_training
+    va = good & split.is_validation
     alpha, cv_r2, coef, b = ridge_fit(X[tr], y[tr])
     pred_va = X[va] @ coef + b
     return {
         "alpha": alpha,
         "cv_r2": cv_r2,
-        "train_r2": r_squared(y[tr], X[tr] @ coef + b),
-        "val_r2": r_squared(y[va], pred_va),
-        "val_pearson": pearson(y[va], pred_va),
-        "n_train": int(tr.sum()),
-        "n_val": int(va.sum()),
+        "training_r2": r_squared(y[tr], X[tr] @ coef + b),
+        "validation_r2": r_squared(y[va], pred_va),
+        "validation_pearson": pearson(y[va], pred_va),
+        "n_training": int(tr.sum()),
+        "n_validation": int(va.sum()),
         "coef": coef,
         "intercept": b,
-        "val_mask": va,
-        "val_pred": pred_va,
+        "validation_mask": va,
+        "validation_pred": pred_va,
     }
 
 

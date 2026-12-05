@@ -1,11 +1,11 @@
-"""T5: input-block ablation of the gen-4 sealed scorer on held-out matches.
+"""T5: input-block ablation of the gen-4 sealed scorer on validation matches.
 
 Per-card input is (text || det): the leading ``d_model - 32`` dims are the
 sealed-trained encoder's pooled card vector, the trailing 32 are deterministic
 script features (pips, MV, color flags, P/T, is_land, ...).
 
 Question (experiments/2026-05-02-deterministic-feature-reliance.md): how much
-of the scorer's held-out ranking ability comes from each block?
+of the scorer's validation ranking ability comes from each block?
 
 Five inference-time conditions, each a transformation applied to the RAW 544-dim
 vector of EVERY card of EVERY deck (the model normalizes the trailing det block
@@ -21,7 +21,7 @@ Corpus means are taken over the *distinct cards* of the eval decks, one vote per
 distinct card.
 
 Eval corpus: matches-b07/match-outcomes-gen5-vs-gen4-forge.txt, which postdates
-the gen-4 scorer's training cutoff, so it is genuinely held out.
+the gen-4 scorer's training cutoff, so none of its matches is in the training set.
 
 ``--groups`` asks instead which of the 32 deterministic features the scorer
 reads: each condition erases one feature group's slots to their corpus means
@@ -137,7 +137,7 @@ class Condition:
 
 
 @dataclass
-class HeldOut:
+class ValidationMatches:
     """The decided matches of the match files whose decks are all embeddable,
     the bank holding their decks, and the parse/drop tallies."""
 
@@ -290,7 +290,7 @@ def print_pairing_reading(a: dict, band: float) -> None:
 def print_floor_reading(bm: float, band: float) -> None:
     if abs(bm - 0.5) <= band:
         print(f"- both_mean = {fmt(bm)} ~ 0.5 (within noise): with all card "
-              "content erased, deck size alone carries no held-out signal, so "
+              "content erased, deck size alone carries no validation signal, so "
               "0.5 is the true floor and the gains above are real.")
     elif bm > 0.5:
         print(f"- both_mean = {fmt(bm)} is ABOVE 0.5 (beyond noise): nonbasic "
@@ -301,7 +301,7 @@ def print_floor_reading(bm: float, band: float) -> None:
     else:
         print(f"- both_mean = {fmt(bm)} is BELOW 0.5 (beyond noise): deck size "
               "alone ANTI-predicts the winner -- the scorer's size preference "
-              "points the wrong way on held-out data. Also a size leak, with "
+              "points the wrong way on validation data. Also a size leak, with "
               "inverted sign; the honest floor is |acc-0.5| either way.")
 
 
@@ -339,38 +339,39 @@ def load_probe(args: argparse.Namespace) -> tuple[pl.Probe, int]:
     return probe, pooled_vector_dim
 
 
-def load_held_out(args: argparse.Namespace, probe: pl.Probe) -> HeldOut:
-    """The held-out matches, reported; exits when none is usable."""
+def load_validation_matches(args: argparse.Namespace, probe: pl.Probe) -> ValidationMatches:
+    """The validation matches, reported; exits when none is usable."""
     files = [args.match_file, args.groups_match_file] if args.groups else [args.match_file]
     # Decks are canonicalized to sorted order, which both dedups more and makes
     # the text_shuffle permutation reproducible.
-    held = HeldOut(files, DeckBank(probe.embedding))
-    held.load(args.limit)
-    bank = held.bank
-    print(f"kept {len(held.matches)} matches ({held.counts['dropped']} dropped for missing "
+    validation = ValidationMatches(files, DeckBank(probe.embedding))
+    validation.load(args.limit)
+    bank = validation.bank
+    print(f"kept {len(validation.matches)} matches "
+          f"({validation.counts['dropped']} dropped for missing "
           f"embeddings); {len(bank.keys)} distinct decks; "
           f"{len(bank.emb)} distinct cards; {len(bank.missing)} cards unembeddable")
-    if not held.matches:
+    if not validation.matches:
         raise SystemExit("no usable matches")
 
     print("\nmatches per method pair:")
-    for p, n in held.pair_counts.most_common():
+    for p, n in validation.pair_counts.most_common():
         print(f"  {p:<28} {n}")
-    return held
+    return validation
 
 
-def build_meta(args: argparse.Namespace, probe: pl.Probe, held: HeldOut,
+def build_meta(args: argparse.Namespace, probe: pl.Probe, validation: ValidationMatches,
                means: CorpusMeans) -> dict:
-    counts, bank = held.counts, held.bank
+    counts, bank = validation.counts, validation.bank
     return {
-        "match_files": [str(p) for p in held.files],
+        "match_files": [str(p) for p in validation.files],
         "matches_parsed": counts["parsed"],
         "matches_undecided": counts["undecided"],
         "matches_malformed": counts["malformed"],
         "matches_dropped_missing": counts["dropped"],
-        "matches_scored": len(held.matches),
-        "deck_instances": 2 * len(held.matches),
-        "distinct_decks": len({i for m in held.matches for i in (m.win, m.lose)}),
+        "matches_scored": len(validation.matches),
+        "deck_instances": 2 * len(validation.matches),
+        "distinct_decks": len({i for m in validation.matches for i in (m.win, m.lose)}),
         "distinct_cards": len(bank.emb),
         "missing_cards": sorted(bank.missing)[:50],
         "n_missing_cards": len(bank.missing),
@@ -382,7 +383,7 @@ def build_meta(args: argparse.Namespace, probe: pl.Probe, held: HeldOut,
         "seed": SEED,
         "limit": args.limit,
         "checkpoint": str(args.scorer_checkpoint),
-        "pair_counts": dict(held.pair_counts),
+        "pair_counts": dict(validation.pair_counts),
         "group_features": {g: len(GROUPS[g]) for g in GROUPS} if args.groups else {},
     }
 
@@ -393,9 +394,9 @@ def run(args: argparse.Namespace) -> None:
     out = args.out or args.out_dir / (GROUPS_OUT if args.groups else DEFAULT_OUT)
 
     probe, pooled_vector_dim = load_probe(args)
-    held = load_held_out(args, probe)
-    index = pl.MatchIndex.of(held.matches)
-    means = CorpusMeans.of(held.bank, index.decks, pooled_vector_dim)
+    validation = load_validation_matches(args, probe)
+    index = pl.MatchIndex.of(validation.matches)
+    means = CorpusMeans.of(validation.bank, index.decks, pooled_vector_dim)
     print(f"\ncorpus mean over {means.n_cards} distinct cards "
           f"(|text|={np.linalg.norm(means.text):.3f}, "
           f"|det|={np.linalg.norm(means.det):.3f})")
@@ -403,12 +404,12 @@ def run(args: argparse.Namespace) -> None:
     scores: dict[str, np.ndarray] = {}
     for cond in conditions:
         print(f"scoring {len(index.decks)} decks under condition {cond!r} ...")
-        scores[cond] = held.bank.score_all(probe, index.decks, args.batch,
+        scores[cond] = validation.bank.score_all(probe, index.decks, args.batch,
                                            transform=Condition(cond, means).apply)
 
-    pairs = [m.pair for m in held.matches]
+    pairs = [m.pair for m in validation.matches]
     res = {
-        "meta": build_meta(args, probe, held, means),
+        "meta": build_meta(args, probe, validation, means),
         "conditions": {c: condition_metrics(scores[c], scores["full"], index, pairs)
                        for c in conditions},
     }

@@ -40,15 +40,15 @@ def _log(message: str) -> None:
 
 
 def _split_sizes_from_log(path: Path) -> tuple[int, int] | None:
-    """Pull ``Card-level split: N train / M val`` out of the training log."""
+    """Pull ``Card-level split: N training / M validation`` out of the training log."""
     if not path.exists():
         return None
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         if "Card-level split:" in line:
             body = line.split("Card-level split:", 1)[1]
-            train = int(body.split("train")[0].strip())
-            val = int(body.split("/", 1)[1].split("val")[0].strip())
-            return train, val
+            training = int(body.split("training")[0].strip())
+            validation = int(body.split("/", 1)[1].split("validation")[0].strip())
+            return training, validation
     return None
 
 
@@ -111,23 +111,23 @@ def section_split(split: tuple[set[str], set[str]], join: pd.DataFrame,
     got = (len(split[0]), len(split[1]))
     counts = join["split"].value_counts()
     lines = [
-        "## Train/val split reconstruction",
+        "## Training/validation split reconstruction",
         "",
         "Rebuilt by importing `encoder_split._split_cards` and feeding it "
         "`WinnabilityLabels` reconstructed from the label snapshot — the snapshot is "
         "written immediately before the split, so it is the run's own label map.",
         "",
-        md_table(["source", "train", "val"], [
+        md_table(["source", "training", "validation"], [
             ["training log", logged[0] if logged else "?", logged[1] if logged else "?"],
             ["reconstruction", got[0], got[1]],
             ["join table (reconstruction minus unjoined rows)",
-             int(counts.get("train", 0)), int(counts.get("val", 0))],
+             int(counts.get("training", 0)), int(counts.get("validation", 0))],
         ]),
         "",
     ]
     if logged and tuple(logged) == got:
-        lines.append("**Exact match** — the honest probe's val set is the "
-                     "encoder's own held-out set.")
+        lines.append("**Exact match** — the honest probe's validation set is the "
+                     "encoder's own validation set.")
     else:
         lines.append("**MISMATCH** — treat the split as a labelled fallback, "
                      "not as the encoder's own partition.")
@@ -159,20 +159,20 @@ def section_probes(metrics: pd.DataFrame) -> str:
     lines += [
         "Ridge from the 512-dim pooled card vector to each shrunk label. "
         "**fidelity** fits on every joined card (the read-off model for "
-        "counterfactual edits); **honest** fits on the encoder's own train "
-        "split only, so its `val_r2` / `val_pearson` are unrecycled. "
+        "counterfactual edits); **honest** fits on the encoder's own training "
+        "split only, so its `validation_r2` / `validation_pearson` are unrecycled. "
         "`w` = per-label `n/(n+20)` sample weights (the training objective's), "
         "`u` = unweighted. `played_rate@logit` is the same label fitted in "
         "logit space with the rate clipped to [1e-3, 1−1e-3].",
         "",
-        "Read `cv_r2` and `val_r2` as different questions, not as a discrepancy. "
+        "Read `cv_r2` and `validation_r2` as different questions, not as a discrepancy. "
         "`cv_r2` holds out probe folds drawn from every card, four fifths of "
         "which the *encoder* trained on — so the embedding itself already "
-        "carries those labels. `val_r2` holds out cards the encoder never saw. "
+        "carries those labels. `validation_r2` holds out cards the encoder never saw. "
         "The gap between them (0.71 → 0.37 on `play_score`) is the R2 "
         "memorization-vs-generalization result arriving early, not a bug: use "
         "the fidelity fit only to read off counterfactual *edits*, and the "
-        "honest `val_r2` for any claim about unseen cards.",
+        "honest `validation_r2` for any claim about unseen cards.",
         "",
     ]
     for mode in ("fidelity", "honest"):
@@ -185,7 +185,7 @@ def section_probes(metrics: pd.DataFrame) -> str:
                 "",
                 _frame_table(sub[[
                     "probe", "alpha", "n_fit", "cv_r2", "in_sample_r2",
-                    "train_r2", "val_r2", "val_pearson",
+                    "training_r2", "validation_r2", "validation_pearson",
                 ]].rename(columns={"in_sample_r2": "insample_r2"})),
                 "",
             ]
@@ -490,7 +490,7 @@ def _fit_probe_sets(paths: pl.EncoderPaths, join: pd.DataFrame, embeddings: np.n
             if not mode.smoke:
                 pl.save_probes(ps, paths.out_dir)
             _log(f"  {ps.key}: "
-                 + " ".join(f"{k}={v.metrics.get('val_r2', float('nan')):.3f}"
+                 + " ".join(f"{k}={v.metrics.get('validation_r2', float('nan')):.3f}"
                             for k, v in ps.probes.items()))
     return probe_sets
 

@@ -27,7 +27,7 @@ OTHER_LABELS = ("play_score", "draw_score", "played_rate", "played_rate@logit")
 
 @dataclass(frozen=True)
 class CastRows:
-    """The cast_lift label, the val cards carrying it (``sel``), and each card's
+    """The cast_lift label, the validation cards carrying it (``sel``), and each card's
     mana value and total pips."""
 
     cast: pl.Label
@@ -38,7 +38,7 @@ class CastRows:
 
 def output_correlations(fr: S.ProbeFrame, cast_rows: CastRows) -> list[list]:
     """(a) the honest cast_lift prediction and label against the other labels,
-    MV and pips, on val cards."""
+    MV and pips, on validation cards."""
     cast, sel, mv, pips = cast_rows.cast, cast_rows.sel, cast_rows.mv, cast_rows.pips
     pred_h, n = fr.pred_h, int(sel.sum())
     lab_play, lab_rate = fr.label("play_score").y, fr.label("played_rate").y
@@ -149,10 +149,10 @@ def run(args: argparse.Namespace) -> None:
     mv = fr.num("mv", 0)
     pips = fr.num("pips_total", 0)
     cast = fr.label("cast_lift")
-    sel = fr.val & cast.have
+    sel = fr.validation & cast.have
     cast_rows = CastRows(cast, sel, mv, pips)
 
-    out: dict = {"a_n_val": int(sel.sum()),
+    out: dict = {"a_n_validation": int(sel.sum()),
                  "a_corr": output_correlations(fr, cast_rows)}
     # (b) probe-weight cosines
     out["b_cosines"] = {

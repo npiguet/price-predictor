@@ -1,4 +1,4 @@
-"""T7 C, per-set blind spots and score calibration (H-perset): held-out
+"""T7 C, per-set blind spots and score calibration (H-perset): validation
 gen5-vs-gen4/forge matches, pairwise accuracy by set, and a decile table
 mapping the score margin to the empirical win rate."""
 

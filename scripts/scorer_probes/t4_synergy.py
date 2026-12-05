@@ -2,7 +2,7 @@
 
 The scorer is permutation-invariant and behaves like a mean over per-card
 representations (T6-P2b: PMA attention entropy 0.999993; T5: shuffling the
-text<->det binding inside a deck barely moves held-out accuracy). Under a
+text<->det binding inside a deck barely moves validation accuracy). Under a
 strict mean, a card's contribution cannot depend on its deckmates, so synergy
 -- if the model has any -- must live in the SAB layers shifting a *payoff's*
 contextual value as the density of its *enablers* rises.

@@ -371,12 +371,12 @@ def _old_r1b_matching(stats_rows, multi_s, pool_idx, pool_feats):
     return matched
 
 
-def _old_r2c_matching(val_feats, val_idx, tp_feat, train_pool):
+def _old_r2c_matching(validation_feats, validation_idx, tp_feat, training_pool):
     used, pairs = set(), []
-    for vi, f in zip(val_idx, val_feats):
+    for vi, f in zip(validation_idx, validation_feats):
         d = (np.abs(tp_feat - f) * np.array([1.0, 3.0, 1.0])).sum(axis=1)
         for k in np.argsort(d):
-            ti = int(train_pool[k])
+            ti = int(training_pool[k])
             if ti not in used:
                 used.add(ti)
                 pairs.append((int(vi), ti, float(d[k])))
@@ -400,12 +400,13 @@ class TestMatchWithoutReplacement:
         rng = np.random.default_rng(6)
         feats = np.column_stack([np.log1p(rng.integers(0, 50, size=30).astype(float)),
                                  rng.integers(2, 5, size=30), rng.integers(3, 9, size=30)])
-        val_idx, train_pool = np.arange(0, 18), np.arange(18, 30)
-        new = [(int(val_idx[q]), int(train_pool[k]), d) for q, k, d in
-               stats.match_without_replacement(feats[val_idx], feats[train_pool],
+        validation_idx, training_pool = np.arange(0, 18), np.arange(18, 30)
+        new = [(int(validation_idx[q]), int(training_pool[k]), d) for q, k, d in
+               stats.match_without_replacement(feats[validation_idx], feats[training_pool],
                                                np.array([1.0, 3.0, 1.0]))]
-        assert new == _old_r2c_matching(feats[val_idx], val_idx, feats[train_pool], train_pool)
-        assert len(new) == len(train_pool)
+        assert new == _old_r2c_matching(feats[validation_idx], validation_idx,
+                                        feats[training_pool], training_pool)
+        assert len(new) == len(training_pool)
 
 
 # The percentages the draft analysers formatted by hand before ``Rate`` (Q52).

@@ -31,11 +31,11 @@ def colour_labels(fr: S.ProbeFrame) -> list[pl.Label]:
 
 @dataclass(frozen=True)
 class RidgeVsGbm:
-    """One label's ridge probe and GBM, both fitted on the train cards and scored
-    (val R²) on the val cards."""
+    """One label's ridge probe and GBM, both fitted on the training cards and scored
+    (validation R²) on the validation cards."""
 
-    n_train: int
-    n_val: int
+    n_training: int
+    n_validation: int
     alpha: float
     ridge: float
     gbm: float
@@ -45,7 +45,7 @@ class RidgeVsGbm:
 def ridge_and_gbm(fr: S.ProbeFrame, lab: pl.Label) -> RidgeVsGbm:
     """The ridge probe and the early-stopped GBM of one label's values."""
     emb = fr.emb
-    tr, va = lab.have & fr.train, lab.have & fr.val
+    tr, va = lab.have & fr.training, lab.have & fr.validation
     r2_ridge, alpha, _, _ = pl.ridge_fit_eval(
         pl.RidgeSplit(emb[tr], lab.y[tr], emb[va], lab.y[va], lab.w[tr]))
     g = S.gbm(400, 0.06, 0.15)
@@ -60,7 +60,7 @@ def ridge_vs_gbm(fr: S.ProbeFrame) -> dict:
     rows = []
     for c, lab in zip(S.COLORS, colour_labels(fr)):
         f = ridge_and_gbm(fr, lab)
-        rows.append([c, f.n_train, f.n_val, f.alpha,
+        rows.append([c, f.n_training, f.n_validation, f.alpha,
                      f"{f.ridge:.4f}", f"{f.gbm:.4f}", f"{f.gbm - f.ridge:+.4f}",
                      f.gbm_iterations])
     ref = []
@@ -129,16 +129,17 @@ def allied_enemy(mat: np.ndarray, own: np.ndarray, mono: np.ndarray):
 def identity_share(fr: S.ProbeFrame, cards: ColourCards, labs) -> dict:
     """(d) how much of the colour labels is colour identity?"""
     own, pips, n_colors = cards.own, cards.pips, cards.n_colors
-    emb, train, val = fr.emb, fr.train, fr.val
+    emb, training, validation = fr.emb, fr.training, fr.validation
     # d1: can the embedding read colour identity off the text?
     rows_d1 = []
     for i, c in enumerate(S.COLORS):
         y = own[:, i].astype(int)
         clf = LogisticRegression(max_iter=2000, C=1.0)
-        clf.fit(emb[train], y[train])
-        p = clf.predict_proba(emb[val])[:, 1]
-        acc = float(((p > 0.5).astype(int) == y[val]).mean())
-        rows_d1.append([c, int(y[val].sum()), f"{acc:.4f}", f"{auc(y[val] == 1, p):.4f}"])
+        clf.fit(emb[training], y[training])
+        p = clf.predict_proba(emb[validation])[:, 1]
+        acc = float(((p > 0.5).astype(int) == y[validation]).mean())
+        rows_d1.append([c, int(y[validation].sum()), f"{acc:.4f}",
+                        f"{auc(y[validation] == 1, p):.4f}"])
 
     # d2: R² of colour_lift from colour identity alone vs from the embedding
     rows_d2 = []
@@ -147,7 +148,7 @@ def identity_share(fr: S.ProbeFrame, cards: ColourCards, labs) -> dict:
     X_id2 = np.column_stack([np.ones(len(fr)), ident])
     for c, lab in zip(S.COLORS, labs):
         y, w = lab.y, lab.w
-        tr, va = lab.have & train, lab.have & val
+        tr, va = lab.have & training, lab.have & validation
         r2_id = pl.r_squared(y[va], X_id[va] @ wls(X_id[tr], y[tr], w[tr]).beta, w[va])
         b2 = wls(X_id2[tr], y[tr], w[tr]).beta
         r2_id2 = pl.r_squared(y[va], X_id2[va] @ b2, w[va])
