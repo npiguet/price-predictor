@@ -69,7 +69,7 @@ def fig_memorization(probes: Path, save: Callable) -> None:
     r2 = read_json(probes / "r2ab_summary.json")["play_score"]
     agg = pd.read_csv(probes / "r1a_shuffle_r2_agg.csv")
     lines_destroyed = float(agg.loc[(agg["condition"] == "line_order")
-                                    & (agg["head"] == "play_score"), "train_r2"].iloc[0])
+                                    & (agg["label"] == "play_score"), "train_r2"].iloc[0])
     bars = [
         ("cards in the training set", r2["honest_r2_train"]),
         ("training-set cards,\nline order destroyed", lines_destroyed),
@@ -99,11 +99,11 @@ def fig_shuffle(probes: Path, save: Callable) -> None:
     y = np.arange(len(conds))[::-1]
 
     fig, ax = plt.subplots(figsize=(6.6, 3.2))
-    for off, (head, color, lab) in zip(
+    for off, (label_name, color, lab) in zip(
             (0.19, -0.19),
             (("play_score", BLUE, "winnability (play_score)"),
              ("played_rate", ORANGE, "cast frequency (played_rate)"))):
-        v = surv.loc[head, conds].to_numpy() * 100
+        v = surv.loc[label_name, conds].to_numpy() * 100
         ax.barh(y + off, v, height=0.34, color=color, label=lab,
                 edgecolor="white", linewidth=1.2)
         for yi, vi in zip(y + off, v):
@@ -189,7 +189,7 @@ def fig_decode(probes: Path, save: Callable) -> None:
     df = pd.read_csv(probes / "q3_decodability.csv")
     r2 = df[df["kind"] == "R2"].sort_values("val_r2")
     auc = df[df["kind"] == "AUC"].sort_values("auc")
-    heads = [("play_score", 0.370), ("cast_lift", 0.469), ("played_rate", 0.608)]
+    labels = [("play_score", 0.370), ("cast_lift", 0.469), ("played_rate", 0.608)]
 
     fig, (ax1, ax2) = plt.subplots(
         1, 2, figsize=(8.6, 3.8), gridspec_kw={"width_ratios": [3, 2]})
@@ -197,7 +197,7 @@ def fig_decode(probes: Path, save: Callable) -> None:
     ax1.barh(y, r2["val_r2"], height=0.62, color=BLUE,
              edgecolor="white", linewidth=1.2)
     ax1.set_ylim(-0.6, len(r2) + 1.0)
-    for i, (name, v) in enumerate(heads):
+    for i, (name, v) in enumerate(labels):
         ax1.axvline(v, color="#444444", lw=1.2, ls=(0, (4, 3)))
         ax1.text(v, len(r2) - 0.05 + (0.55 if i % 2 else 0.0),
                  name.replace("_", " "), ha="center", va="bottom",

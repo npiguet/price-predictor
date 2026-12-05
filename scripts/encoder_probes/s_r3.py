@@ -59,7 +59,7 @@ def difference_spread(fr: S.ProbeFrame, diff_lab: np.ndarray, n_in: np.ndarray) 
 
 
 def probe_geometry(fr: S.ProbeFrame) -> dict:
-    """(b) cosines between head probes, the card cloud's spectrum, and the
+    """(b) cosines between label probes, the card cloud's spectrum, and the
     play·draw output correlation decomposed across its principal components."""
     pf, ph = fr.pf, fr.ph
     out = {"b_cosines": {

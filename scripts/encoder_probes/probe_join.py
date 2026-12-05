@@ -18,7 +18,7 @@ from pathlib import Path
 import pandas as pd
 from probe_paths import EncoderPaths
 
-from price_predictor.application.ridge_probes import HEADS, head_effective_n, head_weight
+from price_predictor.application.ridge_probes import LABELS, label_effective_n, label_weight
 from price_predictor.application.ridge_probes import load_labels as _load_labels
 
 # ── labels ──────────────────────────────────────────────────────────────
@@ -252,7 +252,7 @@ def build_join(
     Columns: ``name``, ``txt_path``, ``npz_path``, ``join_method``,
     ``split`` (``train``/``val``, the encoder's own seed-42 partition),
     the four counters, all eighteen raw/shrunk label cells, ``n_in_deck``,
-    ``n_played``, a per-head ``n_<head>`` / ``w_<head>`` pair, the
+    ``n_played``, a per-label ``n_<label>`` / ``w_<label>`` pair, the
     ``forge_hints`` columns, earliest-printing ``set_code`` / ``year`` /
     ``rarity``, and the join diagnostics ``dup_group`` (files claimed by
     more than one label row) and ``is_primary`` (False on the lower-``n``
@@ -303,10 +303,10 @@ def _join_row(name: str, rec: dict, resolved: tuple[Path, str], train_names: set
     row.update(rec)
     row["n_in_deck"] = rec["wins_when_in_deck"] + rec["losses_when_in_deck"]
     row["n_played"] = rec["wins_when_played"] + rec["losses_when_played"]
-    for head in HEADS:
-        n = head_effective_n(rec, head)
-        row[f"n_{head}"] = n
-        row[f"w_{head}"] = head_weight(n)
+    for label_name in LABELS:
+        n = label_effective_n(rec, label_name)
+        row[f"n_{label_name}"] = n
+        row[f"w_{label_name}"] = label_weight(n)
     return row
 
 

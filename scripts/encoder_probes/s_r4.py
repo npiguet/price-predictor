@@ -1,4 +1,4 @@
-"""R4 — cast_lift head anatomy: is it a (play_score, MV) re-encoding?"""
+"""R4 — cast_lift label anatomy: is it a (play_score, MV) re-encoding?"""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from _lib.stats import (
 )
 from sklearn.linear_model import LinearRegression
 
-OTHER_HEADS = ("play_score", "draw_score", "played_rate", "played_rate@logit")
+OTHER_LABELS = ("play_score", "draw_score", "played_rate", "played_rate@logit")
 
 
 @dataclass(frozen=True)
@@ -37,7 +37,7 @@ class CastRows:
 
 
 def output_correlations(fr: S.ProbeFrame, cast_rows: CastRows) -> list[list]:
-    """(a) the honest cast_lift prediction and label against the other heads,
+    """(a) the honest cast_lift prediction and label against the other labels,
     MV and pips, on val cards."""
     cast, sel, mv, pips = cast_rows.cast, cast_rows.sel, cast_rows.mv, cast_rows.pips
     pred_h, n = fr.pred_h, int(sel.sum())
@@ -74,8 +74,8 @@ def r2_of(X: np.ndarray, y: np.ndarray, w: np.ndarray) -> tuple[float, float]:
 
 
 def incremental_validity(fr: S.ProbeFrame, cast_rows: CastRows) -> dict:
-    """(c) what the cast_lift head adds over play_score, MV and played_rate,
-    in both directions, and how much of its weight vector the other heads span."""
+    """(c) what the cast_lift label adds over play_score, MV and played_rate,
+    in both directions, and how much of its weight vector the other labels span."""
     cast, sel, pips = cast_rows.cast, cast_rows.sel, cast_rows.pips
     p = fr.pred_h
     mvc = pl.mv_controls(fr.join)
@@ -112,7 +112,7 @@ def incremental_validity(fr: S.ProbeFrame, cast_rows: CastRows) -> dict:
     out["c_nested"] = rows
 
     # residual SD in label-SD units for the two key models
-    for name, cols in (("without cast head", core), ("with cast head", core + [p["cast_lift"]])):
+    for name, cols in (("without cast label", core), ("with cast label", core + [p["cast_lift"]])):
         X = design(cols)
         beta = wls(X, y, w).beta
         out[f"c_resid_sd_{name}"] = weighted_rms(y - X @ beta, w)
@@ -131,8 +131,8 @@ def incremental_validity(fr: S.ProbeFrame, cast_rows: CastRows) -> dict:
         rows_m.append([name, f"{pl.r_squared(yp, X @ wls(X, yp, w).beta, w):.4f}"])
     out["c_pred_cast_reencoding"] = rows_m
 
-    # what fraction of the cast head's 512 weights is spanned by the other heads?
-    B = np.stack([fr.ph.probes[h].coef for h in OTHER_HEADS], 1)
+    # what fraction of the cast label's 512 weights is spanned by the other labels?
+    B = np.stack([fr.ph.probes[h].coef for h in OTHER_LABELS], 1)
     c = fr.ph.probes["cast_lift"].coef
     proj = B @ np.linalg.lstsq(B, c, rcond=None)[0]
     out["c_weightvec_span_fraction"] = float((proj @ proj) / (c @ c))
@@ -158,7 +158,7 @@ def run(args: argparse.Namespace) -> None:
     out["b_cosines"] = {
         f"{tag} cast_lift·{other}": S.cosine(ps.probes["cast_lift"].coef, ps.probes[other].coef)
         for tag, ps in (("honest", fr.ph), ("fidelity", fr.pf))
-        for other in OTHER_HEADS
+        for other in OTHER_LABELS
     }
     out |= incremental_validity(fr, cast_rows)
 

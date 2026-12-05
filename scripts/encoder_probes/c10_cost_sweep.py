@@ -1,10 +1,10 @@
-"""C10 — the price of a mana: cost sweeps at fixed effect, on both heads.
+"""C10 — the price of a mana: cost sweeps at fixed effect, on both labels.
 
 Every battery holds a card's text fixed and rewrites only a cost, so the
 predicted change is the encoder's price for the mana itself. All edits are
 within-line token substitutions (the clean, mean-zero null family from R1c);
 readouts are the fidelity probes' ``play_score`` (winnability) and
-``played_rate`` (the castability/agency head), both in label-SD units.
+``played_rate`` (the castability/agency label), both in label-SD units.
 
 (i)   Mana-cost sweep: rewrite the generic component of the mana cost to
       k = 0..8, keeping colored pips, on three classes — vanilla creatures,
@@ -37,7 +37,7 @@ import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
 from _lib.stats import wls  # noqa: E402
-from probe_lib import head_ci  # noqa: E402
+from probe_lib import label_ci  # noqa: E402
 
 SEED = 11
 ACT_COST_RE = re.compile(
@@ -86,8 +86,8 @@ def set_act_cost(stripped: str, line_i: int, cost: str, effect: str) -> str:
 def curve_rows(cls: str, ks, S: pl.Scored) -> list[dict]:
     return [{
         "class": cls, "k": k, "n": S.sp.shape[0],
-        "play_score_sd": float(S.sp[:, i].mean()), **head_ci(S.sp[:, i], "sp_ci_lo", "sp_ci_hi"),
-        "played_rate_sd": float(S.pr[:, i].mean()), **head_ci(S.pr[:, i], "pr_ci_lo", "pr_ci_hi"),
+        "play_score_sd": float(S.sp[:, i].mean()), **label_ci(S.sp[:, i], "sp_ci_lo", "sp_ci_hi"),
+        "played_rate_sd": float(S.pr[:, i].mean()), **label_ci(S.pr[:, i], "pr_ci_lo", "pr_ci_hi"),
         "off_manifold": float(S.off[:, i].mean()),
     } for i, k in enumerate(ks)]
 
@@ -109,14 +109,14 @@ def delta_rows(cls: str, ks, S: pl.Scored, g_real: np.ndarray) -> list[dict]:
         dp = S.pr[r, col_t] - S.pr[r, col_0]
         rows.append({
             "class": cls, "delta_mana": dlt, "n": int(ok.sum()),
-            "d_play_score_sd": float(ds.mean()), **head_ci(ds, "ds_ci_lo", "ds_ci_hi"),
-            "d_played_rate_sd": float(dp.mean()), **head_ci(dp, "dp_ci_lo", "dp_ci_hi"),
+            "d_play_score_sd": float(ds.mean()), **label_ci(ds, "ds_ci_lo", "ds_ci_hi"),
+            "d_played_rate_sd": float(dp.mean()), **label_ci(dp, "dp_ci_lo", "dp_ci_hi"),
         })
     return rows
 
 
 def family_slope(sub: pd.DataFrame, group_cols: list[str]) -> list[dict]:
-    """Within-family WLS slope of each head on mana value.
+    """Within-family WLS slope of each label on mana value.
 
     Families are groups identical on ``group_cols``; keep only groups
     where mana value actually varies, demean with the WLS weights so
@@ -137,10 +137,10 @@ def family_slope(sub: pd.DataFrame, group_cols: list[str]) -> list[dict]:
 
     x = wdemean("mv")[:, None]
     rows = []
-    for head, col in (("play_score", "sp"), ("played_rate", "pr")):
+    for label_name, col in (("play_score", "sp"), ("played_rate", "pr")):
         fit = wls(x, wdemean(col), sub["w"].to_numpy())
         rows.append({
-            "head": head, "n_families": int(g.ngroups), "n_cards": len(sub),
+            "label": label_name, "n_families": int(g.ngroups), "n_cards": len(sub),
             "slope_sd_per_mana": float(fit.beta[0]), "se": float(fit.se[0]),
         })
     return rows
@@ -262,10 +262,10 @@ def _tap_contrasts(paths: pl.EncoderPaths, C: cc.CardCorpus, acts: ActivatedAbil
     for label, mask, arms in specs:
         idx = _sample(mask, Pick(400, "tap", label), rng)
         S = pl.score_texts(paths, acts.texts(C.text, idx, arms)).reshape(len(idx), 2)
-        for head, M in (("play_score", S.sp), ("played_rate", S.pr)):
+        for label_name, M in (("play_score", S.sp), ("played_rate", S.pr)):
             tap_rows.append(pl.contrast_row(
                 pl.ArmDelta(M[:, 1] - M[:, 0], off=S.off),
-                lead={"contrast": label, "head": head}))
+                lead={"contrast": label, "label": label_name}))
     pl.write_table(tap_rows, paths.out_dir / "c10_tap_contrasts.csv")
 
 

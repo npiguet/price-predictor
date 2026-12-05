@@ -4,7 +4,7 @@ R2a splits the fidelity-vs-honest gap into its two causes. A probe fitted
 on a random **half** of the encoder's own train split is evaluated on
 (i) the held-out half of train and (ii) the encoder's val split. Both are
 probe-honest, so (i) − (ii) is *encoder* memorization and fidelity_cv −
-(i) is probe overfit. Reported per head and per ``n_in_deck`` decile,
+(i) is probe overfit. Reported per label and per ``n_in_deck`` decile,
 and normalised by the label's split-half reliability at that n (from
 ``l_report.md`` §f) into a fraction-of-explainable.
 
@@ -34,8 +34,8 @@ from _lib.jsonio import write_json  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
 from probe_lib import r_squared as wr2  # noqa: E402
 
-# The heads R2a decomposes: every head but the five colour lifts.
-NON_COLOUR_HEADS = tuple(h for h in pl.HEADS if not h.startswith("color_lift"))
+# The labels R2a decomposes: every label but the five colour lifts.
+NON_COLOUR_LABELS = tuple(h for h in pl.LABELS if not h.startswith("color_lift"))
 SEED = 2024
 N_DECILES = 10
 MIN_DECILE_CARDS = 30   # labelled cards a decile cell's statistics are computed over
@@ -51,7 +51,7 @@ RELIABILITY_BUCKETS = [
     (50, 200, 0.533), (200, 500, 0.731), (500, 1000, 0.797),
     (1000, 2000, 0.818), (2000, 6000, 0.877), (6000, np.inf, 0.933),
 ]
-RELIABILITY_PLAYED_RATE = 0.988  # the same report, corpus-wide; the head is nearly noise-free
+RELIABILITY_PLAYED_RATE = 0.988  # the same report, corpus-wide; the label is nearly noise-free
 
 
 def reliability_at(n: float) -> float:
@@ -100,8 +100,8 @@ def fit_half_probe(emb: np.ndarray, label: pl.Label, fit: np.ndarray) -> tuple[f
 
 
 @dataclass(frozen=True)
-class HeadFit:
-    """One head's label and every row's prediction by the half probe, the
+class LabelFit:
+    """One label's values and every row's prediction by the half probe, the
     honest probe and the fidelity probe; ``fit`` is the half probe's rows."""
 
     label: pl.Label
@@ -118,17 +118,17 @@ class HeadFit:
         return resid_sd(self.label.y[mask], self.half[mask], self.label.w[mask])
 
 
-def fit_head(emb: np.ndarray, label: pl.Label, splits: Splits,
-             probes: tuple[pl.HeadProbe, pl.HeadProbe]) -> HeadFit:
+def fit_label(emb: np.ndarray, label: pl.Label, splits: Splits,
+             probes: tuple[pl.LabelProbe, pl.LabelProbe]) -> LabelFit:
     """The half probe fitted on the labelled fit half; ``probes`` is the
-    head's ``(honest, fidelity)`` probe."""
+    label's ``(honest, fidelity)`` probe."""
     fit = splits.half & label.have
     alpha, pred_half = fit_half_probe(emb, label, fit)
     honest, fidelity = (probe.predict(emb) for probe in probes)
-    return HeadFit(label, fit, alpha, pred_half, honest, fidelity)
+    return LabelFit(label, fit, alpha, pred_half, honest, fidelity)
 
 
-def head_record(hf: HeadFit, splits: Splits, fidelity_cv_r2: float) -> dict:
+def label_record(hf: LabelFit, splits: Splits, fidelity_cv_r2: float) -> dict:
     """The half probe's R² and residual SD on each group, the honest probe's
     train and val R², and the two gaps they decompose into."""
     have = hf.label.have
@@ -146,7 +146,7 @@ def head_record(hf: HeadFit, splits: Splits, fidelity_cv_r2: float) -> dict:
     return rec
 
 
-def add_half_probe_cells(rec: dict, hf: HeadFit, splits: Splits, in_d: np.ndarray) -> None:
+def add_half_probe_cells(rec: dict, hf: LabelFit, splits: Splits, in_d: np.ndarray) -> None:
     """The half probe on the decile's held-out train half and val cards, each
     as a fraction of the decile's explainable variance."""
     for gname, base in (("train_holdout", splits.train_holdout), ("val", splits.is_val)):
@@ -168,14 +168,14 @@ class Decile:
     n_in_deck: np.ndarray
 
 
-def decile_record(head: str, hf: HeadFit, splits: Splits, decile: Decile) -> dict:
+def decile_record(label_name: str, hf: LabelFit, splits: Splits, decile: Decile) -> dict:
     """One ``n_in_deck`` decile's row of ``r2a_decile_r2.csv``."""
     in_d = decile.rows
-    rec = {"head": head, "decile": decile.index + 1,
+    rec = {"label": label_name, "decile": decile.index + 1,
            "n_lo": float(decile.n_in_deck.min()),
            "n_hi": float(decile.n_in_deck.max()),
            "n_median": float(np.median(decile.n_in_deck))}
-    rec["reliability"] = (RELIABILITY_PLAYED_RATE if head == "played_rate"
+    rec["reliability"] = (RELIABILITY_PLAYED_RATE if label_name == "played_rate"
                           else reliability_at(rec["n_median"]))
     add_half_probe_cells(rec, hf, splits, in_d)
     m = in_d & splits.is_val & hf.label.have
@@ -219,7 +219,7 @@ def representativeness(stats: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]
 
 
 def memorization(join: pd.DataFrame, paths: pl.EncoderPaths) -> tuple[dict, pd.DataFrame]:
-    """R2a: the summary's split counts, deciles and per-head records, and the decile table."""
+    """R2a: the summary's split counts, deciles and per-label records, and the decile table."""
     emb = pl.load_embedding_matrix(list(join["name"]), join)
     splits = Splits.draw(join)
     n_in_deck = join["n_in_deck"].to_numpy(float)
@@ -231,11 +231,11 @@ def memorization(join: pd.DataFrame, paths: pl.EncoderPaths) -> tuple[dict, pd.D
                      "n_val": int(splits.is_val.sum()), "deciles": list(map(float, edges[1:-1]))}
     rows: list[dict] = []
     deciles = [Decile(d, decile == d, n_in_deck[decile == d]) for d in range(N_DECILES)]
-    for head in NON_COLOUR_HEADS:
-        head_probes = (honest.probes[head], fidelity.probes[head])
-        hf = fit_head(emb, pl.label(join, head), splits, head_probes)
-        summary[head] = head_record(hf, splits, fidelity.probes[head].metrics["cv_r2"])
-        rows += [decile_record(head, hf, splits, d) for d in deciles]
+    for label_name in NON_COLOUR_LABELS:
+        label_probes = (honest.probes[label_name], fidelity.probes[label_name])
+        hf = fit_label(emb, pl.label(join, label_name), splits, label_probes)
+        summary[label_name] = label_record(hf, splits, fidelity.probes[label_name].metrics["cv_r2"])
+        rows += [decile_record(label_name, hf, splits, d) for d in deciles]
     return summary, pd.DataFrame(rows)
 
 
@@ -273,11 +273,11 @@ def run(args: argparse.Namespace) -> None:
     summary["r2b"], rep = class_summary(join, args.vocab_path, paths.out_dir)
     write_json(paths.out_dir / "r2ab_summary.json", summary)
 
-    print(json.dumps({h: summary[h] for h in NON_COLOUR_HEADS}, indent=2, default=float))
+    print(json.dumps({h: summary[h] for h in NON_COLOUR_LABELS}, indent=2, default=float))
     print()
     print(rep.to_string())
     print()
-    print(dec[dec["head"] == "play_score"].to_string(index=False))
+    print(dec[dec["label"] == "play_score"].to_string(index=False))
 
 
 if __name__ == "__main__":

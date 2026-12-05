@@ -120,24 +120,25 @@ def run(args: argparse.Namespace) -> None:
 
         # 2. how far the *prediction* moved through the unshuffled probe
         pred = pl.predict_labels(emb, fidelity)
-        for head in pl.HEADS:
-            d = (pred[head] - base_pred[head]).to_numpy()
+        for label_name in pl.LABELS:
+            d = (pred[label_name] - base_pred[label_name]).to_numpy()
             pred_rows.append({
-                "condition": condition, "seed": seed, "head": head,
+                "condition": condition, "seed": seed, "label": label_name,
                 "mean_abs_delta": float(np.abs(d).mean()),
                 "median_abs_delta": float(np.median(np.abs(d))),
                 "mean_delta": float(d.mean()),
-                "pearson_vs_base": float(np.corrcoef(pred[head], base_pred[head])[0, 1]),
+                "pearson_vs_base": float(
+                    np.corrcoef(pred[label_name], base_pred[label_name])[0, 1]),
             })
 
         # 3. refit honest probes on the degraded embeddings
-        config = pl.ProbeConfig(mode="honest", weighted=True, heads=pl.HEADS)
+        config = pl.ProbeConfig(mode="honest", weighted=True, labels=pl.LABELS)
         ps = pl.fit_probes(join, emb, config=config)
-        for head in pl.HEADS:
-            m = ps.probes[head].metrics
+        for label_name in pl.LABELS:
+            m = ps.probes[label_name].metrics
             rows.append({
-                "condition": condition, "seed": seed, "head": head,
-                "alpha": ps.probes[head].alpha,
+                "condition": condition, "seed": seed, "label": label_name,
+                "alpha": ps.probes[label_name].alpha,
                 "train_r2": m.get("train_r2"), "val_r2": m.get("val_r2"),
                 "val_pearson": m.get("val_pearson"), "cv_r2": m.get("cv_r2"),
                 "mean_cosine_shift": float(cos.mean()),
@@ -154,7 +155,7 @@ def run(args: argparse.Namespace) -> None:
     df.to_csv(paths.out_dir / "r1a_shuffle_r2.csv", index=False)
     pd.DataFrame(pred_rows).to_csv(paths.out_dir / "r1a_shuffle_pred_shift.csv", index=False)
 
-    agg = (df.groupby(["condition", "head"])
+    agg = (df.groupby(["condition", "label"])
              .agg(val_r2=("val_r2", "mean"), train_r2=("train_r2", "mean"),
                   val_pearson=("val_pearson", "mean"),
                   cos=("mean_cosine_shift", "mean"),

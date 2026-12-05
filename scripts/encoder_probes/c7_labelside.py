@@ -50,7 +50,7 @@ CREATURE_TYPES = (("artifact creature (vs creature)", "is_artifact"),
                   ("enchantment creature (vs creature)", "is_enchantment"))
 TRIGGERS = (("dies_trigger", "ph_dies_trigger"), ("etb_trigger", "ph_etb"),
             ("sacrifice_self", "ph_sacrifice_self"))
-HEADS = ("label_sp", "pred_sp")
+Y_COLUMNS = ("label_sp", "pred_sp")
 MIN_TRIBE_CARDS = 15
 PT_TOTAL_RANGE = (4, 8)  # the statline totals the P-T gradient is fitted over
 
@@ -174,15 +174,15 @@ def pt_gradient(F: LabelFrames, ycol: str) -> dict:
 def summary(F: LabelFrames) -> dict:
     """The P-T asymmetry, the taplands, and the dies/ETB triggers and the
     sacrifice-self drawback, each on the labels and on the predictions."""
-    out = {f"pt_gradient_{ycol}": pt_gradient(F, ycol) for ycol in HEADS}
+    out = {f"pt_gradient_{ycol}": pt_gradient(F, ycol) for ycol in Y_COLUMNS}
     lands = F.j[pl.flag(F.j, "is_land")].reset_index(drop=True)
     tapped = pl.FeatureDesign(pl.flag(lands, "ph_enters_tapped"), [np.zeros(len(lands))])
-    out.update({f"tapland_{ycol}": effect(lands, tapped, ycol) for ycol in HEADS})
+    out.update({f"tapland_{ycol}": effect(lands, tapped, ycol) for ycol in Y_COLUMNS})
     creatures = F.creatures
     c2 = pl.mv_controls(creatures, statline=True)
     for name, col in TRIGGERS:
         design = pl.FeatureDesign(pl.flag(creatures, col), c2)
-        out.update({f"{name}_{ycol}": effect(creatures, design, ycol) for ycol in HEADS})
+        out.update({f"{name}_{ycol}": effect(creatures, design, ycol) for ycol in Y_COLUMNS})
     return out
 
 

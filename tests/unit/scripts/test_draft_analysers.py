@@ -38,7 +38,8 @@ def test_the_quality_scale_states_the_median_of_an_even_count(tmp_path, monkeypa
     monkeypatch.setattr(quality, "_require_winnability_labels", lambda path: None)
     monkeypatch.setattr(quality, "play_score",
                         lambda path: {"a": 0.0, "b": 0.2, "c": 0.4, "d": 0.6})
-    quality._quality_scale(argparse.Namespace(quality="winrates", winnability_labels=tmp_path), [])
+    args = argparse.Namespace(quality="winnability-labels", winnability_labels=tmp_path)
+    quality._quality_scale(args, [])
     assert "median +0.300" in capsys.readouterr().out
 
 

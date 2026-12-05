@@ -4,7 +4,7 @@ Extends C2's pairwise pip substitutions into a full ladder. Base cards are
 real cards whose printed cost is a single colored pip plus generic {k}{M},
 k 2–6 ({M} = one fixed color W–G; not the colorless symbol {C}). Each is
 re-encoded at the four color intensities its own mana value allows —
-{k+1}, {k}{M}, {k-1}{M}{M}, {k-2}{M}{M}{M} — and both heads are read as
+{k+1}, {k}{M}, {k-1}{M}{M}, {k-2}{M}{M}{M} — and both labels are read as
 same-card deltas against the printed single-pip form.
 
 Rows are written per card class (vanilla creature / creature with text /
@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_common as cc  # noqa: E402
 import probe_lib as pl  # noqa: E402
 from _lib.probe_run import run_probe  # noqa: E402
-from probe_lib import head_ci  # noqa: E402
+from probe_lib import label_ci  # noqa: E402
 
 SEED = 13
 CAP = 300
@@ -73,8 +73,8 @@ def ladder_row(L: pl.Scored, group: tuple[str, str, np.ndarray], pips: int) -> d
     dp = L.pr[m, pips] - L.pr[m, PRINTED_ARM]
     return {
         "class": cname, "color": cl, "n_pips": pips, "n": int(m.sum()),
-        "d_play_score_sd": float(ds.mean()), **head_ci(ds, "ds_ci_lo", "ds_ci_hi"),
-        "d_played_rate_sd": float(dp.mean()), **head_ci(dp, "dp_ci_lo", "dp_ci_hi"),
+        "d_play_score_sd": float(ds.mean()), **label_ci(ds, "ds_ci_lo", "ds_ci_hi"),
+        "d_played_rate_sd": float(dp.mean()), **label_ci(dp, "dp_ci_lo", "dp_ci_hi"),
         "off_manifold": float(L.off[m][:, pips].mean()),
     }
 

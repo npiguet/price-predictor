@@ -10,7 +10,7 @@ import pytest
 
 from tests.unit.scripts.conftest import SCRIPTS
 
-HEADS = ("play_score", "draw_score", "played_rate", "cast_lift",
+LABELS = ("play_score", "draw_score", "played_rate", "cast_lift",
          *(f"color_lift_{c}" for c in "WUBRG"))
 
 
@@ -30,8 +30,8 @@ def _write_inputs(tmp_path, names):
             "power toughness: 2/2\n", encoding="utf-8")
         np.savez(cards / f"{stem}.npz", embedding=np.zeros(544, dtype=np.float32))
     header = ["card_name", "wins_when_played", "wins_when_in_deck", "losses_when_played",
-              "losses_when_in_deck"] + [f"{k}_{h}" for h in HEADS for k in ("raw", "shrunk")]
-    rows = [";".join([name, "3", "5", "2", "4"] + ["0.1"] * 2 * len(HEADS)) for name in names]
+              "losses_when_in_deck"] + [f"{k}_{h}" for h in LABELS for k in ("raw", "shrunk")]
+    rows = [";".join([name, "3", "5", "2", "4"] + ["0.1"] * 2 * len(LABELS)) for name in names]
     (tmp_path / "wr.txt").write_text("\n".join([";".join(header), *rows]) + "\n",
                                      encoding="utf-8")
 

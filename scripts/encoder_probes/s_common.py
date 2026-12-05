@@ -49,8 +49,8 @@ class ProbeFrame:
     def pred_h(self) -> pd.DataFrame:
         return pl.predict_labels(self.emb, self.ph)
 
-    def label(self, head: str) -> pl.Label:
-        return pl.label(self.join, head)
+    def label(self, label_name: str) -> pl.Label:
+        return pl.label(self.join, label_name)
 
     def num(self, col: str, fill: float | None = None) -> np.ndarray:
         return pl.num(self.join, col, fill)

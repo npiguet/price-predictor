@@ -24,7 +24,7 @@ from _lib.probe_run import run_probe
 from _lib.stats import CrossFit, oof_predict, weighted_var, wls
 from sklearn.linear_model import LinearRegression
 
-HEADS = ("play_score", "played_rate")
+LABELS = ("play_score", "played_rate")
 # The upper bound on the text-explainable share of shrunk_play_score's variance,
 # from the identical-text equivalence classes: p0_report.md's "explainable
 # (vs members)" on the record's run (r2a_memorization's docstring quotes the
@@ -54,15 +54,15 @@ def cv_r2(data: CvData, model: str) -> float:
 
 
 def nameability_curve(fr: S.ProbeFrame, out_dir: Path) -> dict:
-    """Both CV fits on the nameable blocks added one at a time, for each head's
+    """Both CV fits on the nameable blocks added one at a time, for each label's
     label and the encoder's fidelity prediction of it; the curve is also
     pickled into ``out_dir``."""
     targets = {}
-    for head in HEADS:
-        y, w, have = fr.label(head)
-        targets[f"{head} — label"] = (y, w, have, head)
-        targets[f"{head} — encoder (fidelity pred)"] = (
-            np.asarray(fr.pred_f[head], float), w, have, head)
+    for label_name in LABELS:
+        y, w, have = fr.label(label_name)
+        targets[f"{label_name} — label"] = (y, w, have, label_name)
+        targets[f"{label_name} — encoder (fidelity pred)"] = (
+            np.asarray(fr.pred_f[label_name], float), w, have, label_name)
 
     rows = []
     blocks = S.nameable_blocks(fr.join)
@@ -92,16 +92,16 @@ def nameability_curve(fr: S.ProbeFrame, out_dir: Path) -> dict:
         "fidelity_insample_r2_played_rate": pf.probes["played_rate"].metrics["in_sample_r2"],
     }
     # variance budget: how much of the *label* variance the encoder's taste itself carries
-    for y, w, have, head in list(targets.values())[::2]:
-        p = np.asarray(fr.pred_f[head], float)
-        out[f"budget_{head}"] = {"var_label": weighted_var(y[have], w[have]),
+    for y, w, have, label_name in list(targets.values())[::2]:
+        p = np.asarray(fr.pred_f[label_name], float)
+        out[f"budget_{label_name}"] = {"var_label": weighted_var(y[have], w[have]),
                                  "var_encoder_taste": weighted_var(p[have], w[have])}
     return out
 
 
 @dataclass(frozen=True)
-class HeadSplit:
-    """One head's label and weight, and the train and val rows that carry it."""
+class LabelSplit:
+    """One label's values and weight, and the train and val rows that carry it."""
 
     y: np.ndarray
     w: np.ndarray
@@ -119,7 +119,7 @@ class FeatureModel:
     cat: list[int]
 
 
-def _predict_split(v: FeatureModel, h: HeadSplit) -> tuple[np.ndarray, np.ndarray]:
+def _predict_split(v: FeatureModel, h: LabelSplit) -> tuple[np.ndarray, np.ndarray]:
     """The variant fitted on the train rows, predicted on train and val."""
     X, tr, va = v.X, h.tr, h.va
     if v.kind == "gbm":
@@ -153,12 +153,12 @@ def same_split(fr: S.ProbeFrame) -> dict:
     F = np.column_stack([c for _, c in cols])
     models = _feature_models(fr.emb, F, cat)
     rows = []
-    for head in HEADS:
-        y, w, have = fr.label(head)
-        h = HeadSplit(y, w, have & fr.train, have & fr.val)
+    for label_name in LABELS:
+        y, w, have = fr.label(label_name)
+        h = LabelSplit(y, w, have & fr.train, have & fr.val)
         for vname, v in models.items():
             p_tr, p_va = _predict_split(v, h)
-            rows.append([head, vname, int(h.tr.sum()), int(h.va.sum()),
+            rows.append([label_name, vname, int(h.tr.sum()), int(h.va.sum()),
                          f"{pl.r_squared(y[h.tr], p_tr, w[h.tr]):.4f}",
                          f"{pl.r_squared(y[h.va], p_va, w[h.va]):.4f}"])
             print(rows[-1], flush=True)

@@ -2,7 +2,7 @@
 
 For every statline P/T (P 0–8, T 1–8) written onto real vanilla creature
 bodies, the cost is swept from {M} to {9}{M} (one pip of the card's own color
-kept, so mana value runs 1–10), and the winnability head is read at each
+kept, so mana value runs 1–10), and the winnability label is read at each
 step. The mana value that maximizes predicted winnability for a statline is
 the encoder's idea of that statline being on curve.
 

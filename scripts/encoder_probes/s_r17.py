@@ -17,7 +17,7 @@ from _lib.jsonio import write_json
 from _lib.probe_run import run_probe
 from _lib.stats import wcorr, weighted_rms, wls
 
-HEADS = ("play_score", "played_rate")
+LABELS = ("play_score", "played_rate")
 NAMED = ["ph_cycling", "ph_morph", "ph_sweeper", "ph_counterspell", "ai_remove_deck",
          "ph_kicker", "kw_defender", "ph_uncond_removal"]
 RARITIES = ("common", "uncommon", "rare", "mythic")
@@ -25,7 +25,7 @@ ERAS = ((1993, 1999), (2000, 2006), (2007, 2013), (2014, 2019), (2020, 2027))
 
 # A card-table flag is tested when at least this many cards are on each side of it.
 MIN_FLAG_SIDE = 40
-# A feature is tested on a head when this many of its cards carry the head's label,
+# A feature is tested on a label when this many of its cards carry a value of it,
 # and in a fit when that fit's rows hold this many rows and this many feature cards.
 MIN_FEATURE_CARDS = 20
 MIN_FIT_ROWS = 50
@@ -41,11 +41,11 @@ THIN_N_IN_DECK = 200
 
 
 @dataclass(frozen=True)
-class HeadResidual:
-    """One head's label, its weight, the rows carrying both, and both probe
+class LabelResidual:
+    """One label's values, its weight, the rows carrying both, and both probe
     sets' prediction − label (``fidelity``, ``honest``)."""
 
-    head: str
+    label: str
     y: np.ndarray
     w: np.ndarray
     have: np.ndarray
@@ -54,7 +54,7 @@ class HeadResidual:
 
     @property
     def sd(self) -> float:
-        return pl.SD[self.head]
+        return pl.SD[self.label]
 
 
 @dataclass(frozen=True)
@@ -66,28 +66,28 @@ class Scope:
     rows: np.ndarray
 
 
-def residuals(fr: S.ProbeFrame) -> dict[str, HeadResidual]:
-    """Per head: the label, its weight, and both probe sets' prediction − label."""
+def residuals(fr: S.ProbeFrame) -> dict[str, LabelResidual]:
+    """Per label: the values, its weight, and both probe sets' prediction − label."""
     resid = {}
-    for head in HEADS:
-        lab = fr.label(head)
-        resid[head] = HeadResidual(head, lab.y, lab.w, lab.have,
-                                   np.asarray(fr.pred_f[head], float) - lab.y,
-                                   np.asarray(fr.pred_h[head], float) - lab.y)
+    for label_name in LABELS:
+        lab = fr.label(label_name)
+        resid[label_name] = LabelResidual(label_name, lab.y, lab.w, lab.have,
+                                          np.asarray(fr.pred_f[label_name], float) - lab.y,
+                                          np.asarray(fr.pred_h[label_name], float) - lab.y)
     return resid
 
 
-def scopes(fr: S.ProbeFrame, r: HeadResidual) -> tuple[Scope, Scope]:
+def scopes(fr: S.ProbeFrame, r: LabelResidual) -> tuple[Scope, Scope]:
     """The fidelity fit over every card, the honest fit over the val cards."""
     return (Scope("fidelity/all", r.fidelity, np.ones(len(fr), bool)),
             Scope("honest/val", r.honest, fr.val))
 
 
-def residual_sds(fr: S.ProbeFrame, resid: dict[str, HeadResidual]) -> dict:
+def residual_sds(fr: S.ProbeFrame, resid: dict[str, LabelResidual]) -> dict:
     out = {}
-    for head, r in resid.items():
+    for label_name, r in resid.items():
         hv = r.have
-        out[f"resid_sd_{head}"] = {
+        out[f"resid_sd_{label_name}"] = {
             "fidelity, all": weighted_rms(r.fidelity[hv], r.w[hv]),
             "honest, val": weighted_rms(r.honest[hv & fr.val], r.w[hv & fr.val]),
             "label SD": r.sd,
@@ -121,7 +121,7 @@ def features(fr: S.ProbeFrame, n_in: np.ndarray, dec: np.ndarray) -> dict[str, n
     return feats
 
 
-def divergence_row(r: HeadResidual, scope: Scope, feature: tuple[str, np.ndarray],
+def divergence_row(r: LabelResidual, scope: Scope, feature: tuple[str, np.ndarray],
                    base: np.ndarray) -> dict | None:
     """One feature's raw and MV/creature-adjusted effect on one fit's residual,
     or None when the fit's rows are too few."""
@@ -134,19 +134,19 @@ def divergence_row(r: HeadResidual, scope: Scope, feature: tuple[str, np.ndarray
     raw = wls(np.column_stack([np.ones(int(mm.sum())), ff]), res, w)
     adj = wls(np.column_stack([base[mm], ff]), res, w)
     return {
-        "head": r.head, "fit": scope.tag, "feature": name, "n": int(fv[mm].sum()),
+        "label": r.label, "fit": scope.tag, "feature": name, "n": int(fv[mm].sum()),
         "raw_sd": raw.beta[-1] / r.sd, "raw_t": raw.t[-1],
         "adj_sd": adj.beta[-1] / r.sd, "adj_t": adj.t[-1],
     }
 
 
-def tested_features(r: HeadResidual, feats: dict) -> list[tuple[str, np.ndarray]]:
-    """The features enough of whose cards carry the head's label."""
+def tested_features(r: LabelResidual, feats: dict) -> list[tuple[str, np.ndarray]]:
+    """The features enough of whose cards carry a value of the label."""
     return [(name, fv) for name, fv in feats.items()
             if fv[r.have & np.isfinite(fv)].sum() >= MIN_FEATURE_CARDS]
 
 
-def divergence_table(fr: S.ProbeFrame, resid: dict[str, HeadResidual], feats: dict,
+def divergence_table(fr: S.ProbeFrame, resid: dict[str, LabelResidual], feats: dict,
                      base: np.ndarray) -> pd.DataFrame:
     """Each feature's raw and MV/creature-adjusted effect on each residual."""
     rows = [divergence_row(r, scope, feature, base)
@@ -158,24 +158,24 @@ def divergence_table(fr: S.ProbeFrame, resid: dict[str, HeadResidual], feats: di
 def hits(div: pd.DataFrame) -> dict:
     """The large, clear divergences, and the cells the prior named."""
     big = (div.raw_sd.abs() >= HIT_SD) & (div.raw_t.abs() > HIT_T)
-    hf = div[(div.fit == "fidelity/all") & big].sort_values(["head", "raw_sd"])
-    hh = div[(div.fit == "honest/val") & big].sort_values(["head", "raw_sd"])
+    hf = div[(div.fit == "fidelity/all") & big].sort_values(["label", "raw_sd"])
+    hh = div[(div.fit == "honest/val") & big].sort_values(["label", "raw_sd"])
     return {
-        "r17_hits": [[h.head, h.feature, h.n, f"{h.raw_sd:+.3f}", f"{h.raw_t:+.1f}",
+        "r17_hits": [[h.label, h.feature, h.n, f"{h.raw_sd:+.3f}", f"{h.raw_t:+.1f}",
                       f"{h.adj_sd:+.3f}", f"{h.adj_t:+.1f}"] for h in hf.itertuples()],
         "r17_n_tested": int((div.fit == "fidelity/all").sum()),
         "r17_n_hits": int(len(hf)),
-        "r17_hits_honest": [[h.head, h.feature, h.n, f"{h.raw_sd:+.3f}", f"{h.raw_t:+.1f}"]
+        "r17_hits_honest": [[h.label, h.feature, h.n, f"{h.raw_sd:+.3f}", f"{h.raw_t:+.1f}"]
                             for h in hh.itertuples()],
         "r17_named_cells": [
-            [r.head, r.fit, r.feature, r.n, f"{r.raw_sd:+.3f}", f"{r.raw_t:+.1f}",
+            [r.label, r.fit, r.feature, r.n, f"{r.raw_sd:+.3f}", f"{r.raw_t:+.1f}",
              f"{r.adj_sd:+.3f}", f"{r.adj_t:+.1f}"]
             for r in div[div.feature.isin(NAMED)].itertuples()],
     }
 
 
-def decile_cells(fr: S.ProbeFrame, r: HeadResidual, decile: np.ndarray) -> list[str]:
-    """The head's mean residual in the decile under each fit, "—" when too few rows."""
+def decile_cells(fr: S.ProbeFrame, r: LabelResidual, decile: np.ndarray) -> list[str]:
+    """The label's mean residual in the decile under each fit, "—" when too few rows."""
     cells = []
     for scope in scopes(fr, r):
         sub = decile & r.have & scope.rows
@@ -184,9 +184,9 @@ def decile_cells(fr: S.ProbeFrame, r: HeadResidual, decile: np.ndarray) -> list[
     return cells
 
 
-def decile_profile(fr: S.ProbeFrame, resid: dict[str, HeadResidual], n_in: np.ndarray,
+def decile_profile(fr: S.ProbeFrame, resid: dict[str, LabelResidual], n_in: np.ndarray,
                    dec: np.ndarray) -> list[list]:
-    """Mean residual per n_in_deck decile, both heads and both fits."""
+    """Mean residual per n_in_deck decile, both labels and both fits."""
     rows = []
     for k in range(int(np.nanmax(dec)) + 1):
         m = np.asarray(dec == k)
@@ -197,7 +197,7 @@ def decile_profile(fr: S.ProbeFrame, resid: dict[str, HeadResidual], n_in: np.nd
     return rows
 
 
-def blacklist(fr: S.ProbeFrame, resid: dict[str, HeadResidual], base: np.ndarray) -> list[list]:
+def blacklist(fr: S.ProbeFrame, resid: dict[str, LabelResidual], base: np.ndarray) -> list[list]:
     """The Forge AI blacklist's residual, raw and MV/creature-adjusted."""
     bl = fr.num("ai_remove_deck", 0) > 0
     rows = []
@@ -208,13 +208,13 @@ def blacklist(fr: S.ProbeFrame, resid: dict[str, HeadResidual], base: np.ndarray
             fit = wls(np.column_stack([base[m], bl[m].astype(float)]), res[m], r.w[m])
             mb = np.average(res[m & bl], weights=r.w[m & bl]) / r.sd
             mn = np.average(res[m & ~bl], weights=r.w[m & ~bl]) / r.sd
-            rows.append([r.head, scope.tag, int((m & bl).sum()), f"{mb:+.3f}", f"{mn:+.3f}",
+            rows.append([r.label, scope.tag, int((m & bl).sum()), f"{mb:+.3f}", f"{mn:+.3f}",
                          f"{fit.beta[-1] / r.sd:+.3f}",
                          f"{fit.se[-1] / r.sd:.3f}", f"{fit.t[-1]:+.1f}"])
     return rows
 
 
-def pull_row(r: HeadResidual, scope: Scope, subset: tuple[str, np.ndarray],
+def pull_row(r: LabelResidual, scope: Scope, subset: tuple[str, np.ndarray],
              pull: np.ndarray) -> list | None:
     """The fit's residual regressed on the neighbourhood pull over one subset of
     cards, or None when the subset is too thin."""
@@ -224,20 +224,20 @@ def pull_row(r: HeadResidual, scope: Scope, subset: tuple[str, np.ndarray],
         return None
     res = scope.residual
     fit = wls(np.column_stack([np.ones(int(m.sum())), pull[m]]), res[m], r.w[m])
-    return [r.head, scope.tag, sub_name, int(m.sum()), f"{fit.beta[1]:+.4f}",
+    return [r.label, scope.tag, sub_name, int(m.sum()), f"{fit.beta[1]:+.4f}",
             f"{fit.se[1]:.4f}", f"{fit.t[1]:+.1f}", f"{wcorr(res[m], pull[m], r.w[m]):+.3f}"]
 
 
-def pull_rows(fr: S.ProbeFrame, r: HeadResidual, nb_idx: np.ndarray,
+def pull_rows(fr: S.ProbeFrame, r: LabelResidual, nb_idx: np.ndarray,
               subsets: tuple[tuple[str, np.ndarray], ...]) -> list[list]:
-    """:func:`pull_row` for both fits of the head and every subset of cards."""
+    """:func:`pull_row` for both fits of the label and every subset of cards."""
     pull = S.neighbour_mean(r.y, nb_idx) - r.y
     rows = [pull_row(r, scope, subset, pull)
             for scope, subset in product(scopes(fr, r), subsets)]
     return [row for row in rows if row is not None]
 
 
-def rare_class_rows(r: HeadResidual, rare: dict[str, np.ndarray],
+def rare_class_rows(r: LabelResidual, rare: dict[str, np.ndarray],
                     nb_idx: np.ndarray) -> list[list]:
     """Per rare class, most cards first: the fidelity residual and the pull."""
     rows = []
@@ -252,7 +252,7 @@ def rare_class_rows(r: HeadResidual, rare: dict[str, np.ndarray],
     return rows
 
 
-def neighbourhood(fr: S.ProbeFrame, resid: dict[str, HeadResidual], n_in: np.ndarray,
+def neighbourhood(fr: S.ProbeFrame, resid: dict[str, LabelResidual], n_in: np.ndarray,
                   out_dir: Path) -> dict:
     """Is the residual pulled toward the embedding neighbourhood's labels?
     Saves the k=10 neighbour table ``s_r17b.py`` reuses into ``out_dir``."""

@@ -33,7 +33,7 @@ from _lib.stats import wls
 
 K = 10
 BOW_CACHE_NAME = "s_r17c_bow_neighbours.npy"
-HEADS = ("play_score", "played_rate")
+LABELS = ("play_score", "played_rate")
 # The thin- and the well-observed strata's n_in_deck bounds, and the fewest rows a
 # controlled regression is fitted on.
 THIN_N_IN_DECK = 200
@@ -73,35 +73,35 @@ def main() -> int | None:
 
 @dataclass(frozen=True)
 class Fit:
-    """One probe set's prediction of a head and the rows it is read on: ``tag`` names both."""
+    """One probe set's prediction of a label and the rows it is read on: ``tag`` names both."""
 
     tag: str
     pred: np.ndarray
     rows: np.ndarray
 
 
-def fits(fr: S.ProbeFrame, head: str) -> tuple[Fit, Fit]:
+def fits(fr: S.ProbeFrame, label_name: str) -> tuple[Fit, Fit]:
     """The fidelity prediction over every card, the honest one over the val cards."""
-    return (Fit("fidelity/all", np.asarray(fr.pred_f[head], float), np.ones(len(fr), bool)),
-            Fit("honest/val", np.asarray(fr.pred_h[head], float), fr.val))
+    return (Fit("fidelity/all", np.asarray(fr.pred_f[label_name], float), np.ones(len(fr), bool)),
+            Fit("honest/val", np.asarray(fr.pred_h[label_name], float), fr.val))
 
 
 @dataclass(frozen=True)
-class HeadNeighbourhood:
-    """One head's label, weight and labelled rows, and the label's neighbourhood mean."""
+class LabelNeighbourhood:
+    """One label's values, weight and labelled rows, and the label's neighbourhood mean."""
 
-    head: str
+    label: str
     y: np.ndarray
     w: np.ndarray
     have: np.ndarray
     nb_mean: np.ndarray
 
 
-def head_neighbourhoods(fr: S.ProbeFrame, nb_idx: np.ndarray) -> list[HeadNeighbourhood]:
+def label_neighbourhoods(fr: S.ProbeFrame, nb_idx: np.ndarray) -> list[LabelNeighbourhood]:
     out = []
-    for head in HEADS:
-        y, w, have = fr.label(head)
-        out.append(HeadNeighbourhood(head, y, w, have, S.neighbour_mean(y, nb_idx)))
+    for label_name in LABELS:
+        y, w, have = fr.label(label_name)
+        out.append(LabelNeighbourhood(label_name, y, w, have, S.neighbour_mean(y, nb_idx)))
     return out
 
 
@@ -119,7 +119,7 @@ class Controlled:
     r2_gain: bool
 
 
-def controlled_row(hn: HeadNeighbourhood, fit: Fit, subset: tuple[str, np.ndarray],
+def controlled_row(hn: LabelNeighbourhood, fit: Fit, subset: tuple[str, np.ndarray],
                    style: Controlled) -> list | None:
     """The prediction regressed on the label, then on the label and the
     neighbourhood mean, over one subset of cards; None when it is too thin."""
@@ -134,22 +134,22 @@ def controlled_row(hn: HeadNeighbourhood, fit: Fit, subset: tuple[str, np.ndarra
     fA, fB = wls(XA, p, w), wls(XB, p, w)
     r2A = pl.r_squared(p, XA @ fA.beta, w)
     r2B = pl.r_squared(p, XB @ fB.beta, w)
-    return ([hn.head, fit.tag, sub_name, int(m.sum()),
+    return ([hn.label, fit.tag, sub_name, int(m.sum()),
              f"{fA.beta[1]:+.3f}", f"{fB.beta[1]:+.3f}", f"{fB.beta[2]:+.3f}",
              f"{fB.se[2]:.3f}", f"{fB.t[2]:+.1f}", f"{r2A:.4f}", f"{r2B:.4f}"]
             + ([f"{r2B - r2A:+.4f}"] if style.r2_gain else []))
 
 
 def controlled_rows(fr: S.ProbeFrame, nb_idx: np.ndarray, style: Controlled) -> list[list]:
-    """:func:`controlled_row` for each head, both fits and every stratum of cards."""
+    """:func:`controlled_row` for each label, both fits and every stratum of cards."""
     n_in = fr.num("n_in_deck")
     subsets = (("all cards", np.ones(len(fr), bool)),
                ("rare-mechanic cards", rare_cards(fr)),
                (f"n_in_deck < {THIN_N_IN_DECK}", n_in < THIN_N_IN_DECK),
                (style.well_observed, n_in >= WELL_OBSERVED_N_IN_DECK))
     rows = [controlled_row(hn, fit, subset, style)
-            for hn in head_neighbourhoods(fr, nb_idx)
-            for fit, subset in product(fits(fr, hn.head), subsets)]
+            for hn in label_neighbourhoods(fr, nb_idx)
+            for fit, subset in product(fits(fr, hn.label), subsets)]
     return [row for row in rows if row is not None]
 
 
@@ -197,13 +197,13 @@ def run_bow(args: argparse.Namespace) -> None:
 def naive_slopes(fr: S.ProbeFrame, nb_idx: np.ndarray) -> list[list]:
     """The naive (biased) slope and its mechanical nulls, for the record."""
     rows = []
-    for hn in head_neighbourhoods(fr, nb_idx):
-        for fit in fits(fr, hn.head):
+    for hn in label_neighbourhoods(fr, nb_idx):
+        for fit in fits(fr, hn.label):
             rows.append(naive_slope_row(hn, fit))
     return rows
 
 
-def naive_slope_row(hn: HeadNeighbourhood, fit: Fit) -> list:
+def naive_slope_row(hn: LabelNeighbourhood, fit: Fit) -> list:
     """The naive slope of one fit and its two mechanical nulls."""
     y, w = hn.y, hn.w
     m = hn.have & np.isfinite(hn.nb_mean) & fit.rows
@@ -217,7 +217,7 @@ def naive_slope_row(hn: HeadNeighbourhood, fit: Fit) -> list:
     ps = p[m].copy()
     np.random.default_rng(0).shuffle(ps)
     permuted = wls(X, ps - y[m], w[m]).beta
-    return [hn.head, fit.tag, int(m.sum()), f"{observed[1]:+.3f}",
+    return [hn.label, fit.tag, int(m.sum()), f"{observed[1]:+.3f}",
             f"{to_mean[1]:+.3f}", f"{permuted[1]:+.3f}"]
 
 

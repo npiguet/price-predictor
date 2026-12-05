@@ -19,7 +19,7 @@ power, it has simply stopped weighing colour.
 
 Two quality scales, because neither alone is conclusive:
 
-``--quality winrates`` (default, preferred)
+``--quality winnability-labels`` (default, preferred)
     ``shrunk_play_score`` from a sealed ``winnability-labels.txt``. Derived from
     real game outcomes, so it is independent of any agent's pick behaviour.
 
@@ -184,7 +184,7 @@ def _require_winnability_labels(winnability_labels: Path | None) -> None:
 
 def _quality_scale(args: argparse.Namespace, corpora: list[Corpus]) -> dict[str, float]:
     """The card -> quality map the chosen ``--quality`` names, announced on stdout."""
-    if args.quality == "winrates":
+    if args.quality == "winnability-labels":
         _require_winnability_labels(args.winnability_labels)
         quality = play_score(args.winnability_labels)
         values = sorted(quality.values())
@@ -208,9 +208,10 @@ def main() -> None:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     add_corpus_arguments(parser)
-    parser.add_argument("--quality", choices=("winrates", "pickrate"), default="winrates")
+    parser.add_argument(
+        "--quality", choices=("winnability-labels", "pickrate"), default="winnability-labels")
     add_winnability_labels_arguments(
-        parser, required=False, help="Required with --quality winrates")
+        parser, required=False, help="Required with --quality winnability-labels")
     parser.add_argument(
         "--reference-agents", default="gen1,forge-full",
         help="seats defining the pickrate scale (--quality pickrate only)",

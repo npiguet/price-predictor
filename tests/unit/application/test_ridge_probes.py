@@ -12,15 +12,15 @@ import pytest
 
 from price_predictor.application.ridge_probes import (
     ALPHA_GRID,
-    HEADS,
     LABEL_FILE_COLUMNS,
+    LABELS,
     AlphaSearch,
     ProbeConfig,
     build_label_table,
     choose_alpha,
     fit_probes,
-    head_effective_n,
-    head_weight,
+    label_effective_n,
+    label_weight,
     load_labels,
     pearson,
     r_squared,
@@ -30,7 +30,7 @@ from price_predictor.application.ridge_probes import (
 )
 from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
 
-THREE_FOLDS = ProbeConfig(heads=("play_score",), folds=3)
+THREE_FOLDS = ProbeConfig(labels=("play_score",), folds=3)
 
 _WINNABILITY_LABELS_HEADER = (
     "card_name;wins_when_played;wins_when_in_deck;losses_when_played;"
@@ -151,19 +151,19 @@ class TestChooseAlpha:
 
 class TestHeadWeighting:
     def test_weight_is_n_over_n_plus_k(self):
-        assert head_weight(20.0, k=20.0) == pytest.approx(0.5)
-        assert head_weight(60.0, k=20.0) == pytest.approx(0.75)
+        assert label_weight(20.0, k=20.0) == pytest.approx(0.5)
+        assert label_weight(60.0, k=20.0) == pytest.approx(0.75)
 
     def test_a_dead_cell_weighs_nothing(self):
-        assert head_weight(None) == 0.0
-        assert head_weight(0.0) == 0.0
+        assert label_weight(None) == 0.0
+        assert label_weight(0.0) == 0.0
 
     def test_played_rate_n_is_the_in_deck_count(self):
         record = {
             "wins_when_in_deck": 30, "losses_when_in_deck": 20,
             "wins_when_played": 10, "losses_when_played": 5,
         }
-        assert head_effective_n(record, "played_rate") == 50.0
+        assert label_effective_n(record, "played_rate") == 50.0
 
     def test_cast_lift_n_is_the_smaller_side_of_the_split(self):
         record = {
@@ -171,7 +171,7 @@ class TestHeadWeighting:
             "wins_when_played": 10, "losses_when_played": 5,
         }
         # played = 15, not played = 35; the lift is limited by the smaller arm.
-        assert head_effective_n(record, "cast_lift") == 15.0
+        assert label_effective_n(record, "cast_lift") == 15.0
 
     def test_play_score_n_is_recovered_from_the_raw_shrunk_ratio(self):
         # shrunk / raw == n / (n + k); with k = 20 and n = 80 the ratio is 0.8.
@@ -181,7 +181,7 @@ class TestHeadWeighting:
             "raw_play_score": 0.5, "shrunk_play_score": 0.4,
             "raw_draw_score": None, "shrunk_draw_score": None,
         }
-        assert head_effective_n(record, "play_score") == pytest.approx(80.0)
+        assert label_effective_n(record, "play_score") == pytest.approx(80.0)
 
     def test_play_score_falls_back_to_half_the_in_deck_count(self):
         """A numerator at the rounding floor cannot carry the ratio identity."""
@@ -191,7 +191,7 @@ class TestHeadWeighting:
             "raw_play_score": 0.0, "shrunk_play_score": 0.0,
             "raw_draw_score": None, "shrunk_draw_score": None,
         }
-        assert head_effective_n(record, "play_score") == 200.0
+        assert label_effective_n(record, "play_score") == 200.0
 
 
 class TestLoadLabelsAndTable:
@@ -259,9 +259,9 @@ class TestLoadLabelsAndTable:
         table = build_label_table(["Known", "Unknown"], winnability_labels_path=path)
         assert len(table) == 2
         assert bool(table.loc[1, "has_label"]) is False
-        for head in HEADS:
-            assert table.loc[1, f"w_{head}"] == 0.0
-            assert np.isnan(table.loc[1, f"shrunk_{head}"])
+        for label_name in LABELS:
+            assert table.loc[1, f"w_{label_name}"] == 0.0
+            assert np.isnan(table.loc[1, f"shrunk_{label_name}"])
 
     def test_val_names_choose_the_split(self, tmp_path):
         path = self._write(tmp_path, [self._row("A"), self._row("B")])
@@ -289,9 +289,9 @@ class TestFitProbes:
                 "split": "val" if i % 5 == 0 else "train",
                 "is_primary": True,
             }
-            for head in HEADS:
-                row[f"shrunk_{head}"] = float(X[i] @ coef) + 0.1
-                row[f"w_{head}"] = 1.0
+            for label_name in LABELS:
+                row[f"shrunk_{label_name}"] = float(X[i] @ coef) + 0.1
+                row[f"w_{label_name}"] = 1.0
             rows.append(row)
         return pd.DataFrame(rows), X
 
@@ -310,14 +310,14 @@ class TestFitProbes:
     def test_honest_mode_fits_on_the_train_split_only(self):
         table, X = self._table_and_embeddings()
         honest = fit_probes(
-            table, X, config=ProbeConfig(heads=("play_score",), mode="honest", folds=3),
+            table, X, config=ProbeConfig(labels=("play_score",), mode="honest", folds=3),
         )
         n_train = int((table["split"] == "train").sum())
         assert honest.probes["play_score"].n_fit == n_train
 
     def test_played_rate_is_fitted_in_both_spaces(self):
         table, X = self._table_and_embeddings()
-        config = ProbeConfig(heads=("played_rate",), folds=3)
+        config = ProbeConfig(labels=("played_rate",), folds=3)
         probes = fit_probes(table, X, config=config)
         assert set(probes.probes) == {"played_rate", "played_rate@logit"}
 
@@ -344,7 +344,7 @@ class TestFitProbes:
         weighted = fit_probes(table, X, config=THREE_FOLDS)
         unweighted = fit_probes(
             table, X,
-            config=ProbeConfig(heads=("play_score",), weighted=False, folds=3),
+            config=ProbeConfig(labels=("play_score",), weighted=False, folds=3),
         )
         assert weighted.key == "fidelity_w"
         assert unweighted.key == "fidelity_u"

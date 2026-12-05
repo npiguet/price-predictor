@@ -25,9 +25,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-# Head order matches ``sealed.application.encoder_heads``' head names and the
+# Label order matches ``sealed.application.encoder_heads``' label names and the
 # column order of ``winnability-labels.txt``.
-HEADS: tuple[str, ...] = (
+LABELS: tuple[str, ...] = (
     "play_score", "draw_score", "played_rate", "cast_lift",
     "color_lift_W", "color_lift_U", "color_lift_B", "color_lift_R",
     "color_lift_G",
@@ -39,7 +39,7 @@ COUNTER_COLUMNS: tuple[str, ...] = (
 #: Every column of ``winnability-labels.txt``, in its order.
 LABEL_FILE_COLUMNS: tuple[str, ...] = (
     "card_name", *COUNTER_COLUMNS,
-    *(f"{kind}_{head}" for head in HEADS for kind in ("raw", "shrunk")),
+    *(f"{kind}_{label_name}" for label_name in LABELS for kind in ("raw", "shrunk")),
 )
 
 ALPHA_GRID: tuple[float, ...] = (0.1, 0.3, 1.0, 3.0, 10.0, 30.0, 100.0)
@@ -110,11 +110,11 @@ def _parse_record(header: list[str], parts: list[str]) -> dict:
     }
 
 
-def head_effective_n(record: dict, head: str, k: float = SHRINKAGE_K) -> float | None:
-    """Effective observation count behind one head's cell, or None.
+def label_effective_n(record: dict, label_name: str, k: float = SHRINKAGE_K) -> float | None:
+    """Effective observation count behind one label's cell, or None.
 
     ``played_rate`` and ``cast_lift`` read straight off the four counters. The
-    remaining seven heads use denominators (the played-first, drew-first and
+    remaining seven labels use denominators (the played-first, drew-first and
     per-color slices) that ``winnability-labels.txt`` does not carry, but every one of them is
     recoverable from the raw/shrunk pair: both share a numerator, so
     ``shrunk / raw == n / (n + k)`` and ``n = k · shrunk / (raw − shrunk)``.
@@ -125,27 +125,27 @@ def head_effective_n(record: dict, head: str, k: float = SHRINKAGE_K) -> float |
     ``n_in_deck`` for a color lift.
     """
     in_deck = record["wins_when_in_deck"] + record["losses_when_in_deck"]
-    if head == "played_rate":
+    if label_name == "played_rate":
         return float(in_deck)
-    if head == "cast_lift":
+    if label_name == "cast_lift":
         played = record["wins_when_played"] + record["losses_when_played"]
         return float(min(played, in_deck - played))
 
-    if head in ("play_score", "draw_score"):
-        cells = (record[f"raw_{head}"], record[f"shrunk_{head}"], in_deck / 2.0)
+    if label_name in ("play_score", "draw_score"):
+        cells = (record[f"raw_{label_name}"], record[f"shrunk_{label_name}"], in_deck / 2.0)
     else:
-        cells = _color_cells(record, head, k)
+        cells = _color_cells(record, label_name, k)
     if cells is None:
         return None
     return _implied_n(*cells, k)
 
 
 def _color_cells(
-    record: dict, head: str, k: float,
+    record: dict, label_name: str, k: float,
 ) -> tuple[float | None, float | None, float] | None:
     """``(raw, shrunk, fallback)`` of a color lift, overall score added back."""
     in_deck = record["wins_when_in_deck"] + record["losses_when_in_deck"]
-    color = head[-1]
+    color = label_name[-1]
     raw = record[f"raw_color_lift_{color}"]
     shrunk = record[f"shrunk_color_lift_{color}"]
     # color_lift subtracts the card's overall score, so undo that first.
@@ -172,8 +172,8 @@ def _implied_n(
     return float(k * ratio / (1.0 - ratio))
 
 
-def head_weight(n: float | None, k: float = SHRINKAGE_K) -> float:
-    """Per-head sample weight ``n / (n + k)``; 0.0 for a dead cell."""
+def label_weight(n: float | None, k: float = SHRINKAGE_K) -> float:
+    """Per-label sample weight ``n / (n + k)``; 0.0 for a dead cell."""
     if n is None or n <= 0:
         return 0.0
     return float(n / (n + k))
@@ -195,7 +195,7 @@ def build_label_table(
     pre-filter its cards.
 
     Columns are the ones :func:`fit_probes` reads (``split``, ``is_primary``,
-    and a ``shrunk_<head>`` / ``w_<head>`` pair per head) plus the raw cells and
+    and a ``shrunk_<label>`` / ``w_<label>`` pair per label) plus the raw cells and
     counters for callers that want them. ``val_names`` names the validation
     split; every other name is ``train``. The split is a parameter rather than
     something recomputed here, because the split that makes a comparison honest
@@ -228,21 +228,21 @@ def _fill_unlabelled(row: dict) -> None:
         row[column] = 0
     row["n_in_deck"] = 0
     row["n_played"] = 0
-    for head in HEADS:
-        row[f"raw_{head}"] = float("nan")
-        row[f"shrunk_{head}"] = float("nan")
-        row[f"n_{head}"] = 0.0
-        row[f"w_{head}"] = 0.0
+    for label_name in LABELS:
+        row[f"raw_{label_name}"] = float("nan")
+        row[f"shrunk_{label_name}"] = float("nan")
+        row[f"n_{label_name}"] = 0.0
+        row[f"w_{label_name}"] = 0.0
 
 
 def _fill_labelled(row: dict, record: dict, k: float) -> None:
     row.update(record)
     row["n_in_deck"] = record["wins_when_in_deck"] + record["losses_when_in_deck"]
     row["n_played"] = record["wins_when_played"] + record["losses_when_played"]
-    for head in HEADS:
-        n = head_effective_n(record, head, k=k)
-        row[f"n_{head}"] = n if n is not None else 0.0
-        row[f"w_{head}"] = head_weight(n, k=k)
+    for label_name in LABELS:
+        n = label_effective_n(record, label_name, k=k)
+        row[f"n_{label_name}"] = n if n is not None else 0.0
+        row[f"w_{label_name}"] = label_weight(n, k=k)
 
 
 def _mark_primary(table: pd.DataFrame) -> None:
@@ -268,10 +268,10 @@ def to_logit(p: np.ndarray, clip: float = LOGIT_CLIP) -> np.ndarray:
 
 
 @dataclass
-class HeadProbe:
+class LabelProbe:
     """One fitted ridge probe: its weights, an intercept, and its metrics."""
 
-    head: str
+    label: str
     space: str            # "linear" or "logit" (played_rate only)
     coef: np.ndarray      # (embedding_dim,)
     intercept: float
@@ -287,7 +287,7 @@ class HeadProbe:
 class ProbeSet:
     mode: str             # "fidelity" (all cards) or "honest" (train only)
     weighted: bool
-    probes: dict[str, HeadProbe]
+    probes: dict[str, LabelProbe]
 
     @property
     def key(self) -> str:
@@ -373,18 +373,18 @@ def choose_alpha(
 
 @dataclass(frozen=True)
 class ProbeConfig:
-    """What :func:`fit_probes` fits: mode, weighting, heads and the alpha search."""
+    """What :func:`fit_probes` fits: mode, weighting, labels and the alpha search."""
 
     mode: str = "fidelity"
     weighted: bool = True
-    heads: Sequence[str] = HEADS
+    labels: Sequence[str] = LABELS
     folds: int = 5
     alphas: Sequence[float] = ALPHA_GRID
 
 
 @dataclass(frozen=True)
-class _HeadCells:
-    """One head's shrunk labels, sample weights and the rows that carry both."""
+class _LabelCells:
+    """One label's shrunk values, sample weights and the rows that carry both."""
 
     y_all: np.ndarray
     w_all: np.ndarray
@@ -408,24 +408,24 @@ class _ProbeFitter:
             self.is_train if honest else np.ones_like(self.primary)
         )
 
-    def fit_head(self, head: str) -> dict[str, HeadProbe]:
+    def fit_label(self, label_name: str) -> dict[str, LabelProbe]:
         y_all = pd.to_numeric(
-            self.join[f"shrunk_{head}"], errors="coerce"
+            self.join[f"shrunk_{label_name}"], errors="coerce"
         ).to_numpy(float)
-        w_all = self.join[f"w_{head}"].to_numpy(float)
-        cells = _HeadCells(y_all, w_all, np.isfinite(y_all) & (w_all > 0))
+        w_all = self.join[f"w_{label_name}"].to_numpy(float)
+        cells = _LabelCells(y_all, w_all, np.isfinite(y_all) & (w_all > 0))
         spaces = [("linear", y_all)]
-        if head == "played_rate":
+        if label_name == "played_rate":
             spaces.append(("logit", to_logit(y_all)))
-        probes: dict[str, HeadProbe] = {}
+        probes: dict[str, LabelProbe] = {}
         for space, target in spaces:
-            name = head if space == "linear" else f"{head}@logit"
-            probes[name] = self._fit_space(head, space, target, cells)
+            name = label_name if space == "linear" else f"{label_name}@logit"
+            probes[name] = self._fit_space(label_name, space, target, cells)
         return probes
 
     def _fit_space(
-        self, head: str, space: str, target: np.ndarray, cells: _HeadCells,
-    ) -> HeadProbe:
+        self, label_name: str, space: str, target: np.ndarray, cells: _LabelCells,
+    ) -> LabelProbe:
         config = self.config
         fit_mask = self.fit_base & cells.have
         X, y = self.embeddings[fit_mask], target[fit_mask]
@@ -435,13 +435,13 @@ class _ProbeFitter:
         coef, b = ridge_solve(X, y, w, [alpha])[alpha]
         metrics = {"cv_r2": cv_r2, "in_sample_r2": r_squared(y, X @ coef + b, w)}
         metrics.update(self._split_metrics(target, (coef, b), cells))
-        return HeadProbe(
-            head=head, space=space, coef=coef, intercept=b, alpha=alpha,
+        return LabelProbe(
+            label=label_name, space=space, coef=coef, intercept=b, alpha=alpha,
             n_fit=int(fit_mask.sum()), metrics=metrics,
         )
 
     def _split_metrics(
-        self, target: np.ndarray, fit: tuple[np.ndarray, float], cells: _HeadCells,
+        self, target: np.ndarray, fit: tuple[np.ndarray, float], cells: _LabelCells,
     ) -> dict:
         coef, b = fit
         metrics: dict = {}
@@ -470,7 +470,7 @@ def fit_probes(
     ``config.mode='honest'`` fits only on the train split, so its metrics on the
     val split are an unrecycled generalization number.
 
-    ``config.weighted`` applies the training objective's ``n/(n+k)`` per-head
+    ``config.weighted`` applies the training objective's ``n/(n+k)`` per-label
     sample weight. ``played_rate`` is fitted twice — linearly and in logit space
     (``played_rate@logit``), since a rate bounded in [0, 1] with mass near both
     ends is not a linear target.
@@ -483,7 +483,7 @@ def fit_probes(
             f"mode must be 'fidelity' or 'honest', got {config.mode!r}"
         )
     fitter = _ProbeFitter(join, embeddings, config)
-    probes: dict[str, HeadProbe] = {}
-    for head in config.heads:
-        probes.update(fitter.fit_head(head))
+    probes: dict[str, LabelProbe] = {}
+    for label_name in config.labels:
+        probes.update(fitter.fit_label(label_name))
     return ProbeSet(mode=config.mode, weighted=config.weighted, probes=probes)

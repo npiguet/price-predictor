@@ -1,6 +1,6 @@
 """The helpers the encoder probe scripts share through ``probe_lib`` instead of
 importing each other (scripts review Q12): the pairwise scale C1 and C5 fit,
-C7's label-side effect, C10's per-head CI, the keyword flags the battery
+C7's label-side effect, C10's per-label CI, the keyword flags the battery
 reads from the card table, and the placebo variants R1c and R2c share (Q45)."""
 
 from __future__ import annotations
@@ -56,13 +56,13 @@ def test_probe_lib_reexports_the_pairwise_scale(encoder_probes):
     assert pl.fit_scale is scale.fit_scale and pl.CarrierGroups is scale.CarrierGroups
 
 
-def test_head_ci_brackets_the_mean_under_the_given_keys(encoder_probes):
+def test_label_ci_brackets_the_mean_under_the_given_keys(encoder_probes):
     pl = encoder_probes("probe_lib")
     values = np.random.default_rng(1).normal(0.5, 1.0, 400)
-    ci = pl.head_ci(values, "lo", "hi")
+    ci = pl.label_ci(values, "lo", "hi")
     assert list(ci) == ["lo", "hi"]
     assert ci["lo"] < values.mean() < ci["hi"]
-    assert pl.head_ci(values, "lo", "hi") == ci
+    assert pl.label_ci(values, "lo", "hi") == ci
 
 
 def _effect_frame(n: int = 200):

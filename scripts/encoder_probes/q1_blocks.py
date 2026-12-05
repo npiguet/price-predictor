@@ -48,9 +48,9 @@ def blocks(emb: np.ndarray) -> list[np.ndarray]:
 def _targets(join: pd.DataFrame) -> dict[str, tuple[np.ndarray, np.ndarray]]:
     """Each probed target's values and the rows carrying a usable one."""
     targets: dict[str, tuple[np.ndarray, np.ndarray]] = {}
-    for head in LABEL_TARGETS:
-        y, _, have = pl.label(join, head)
-        targets[head] = (y, have)
+    for label_name in LABEL_TARGETS:
+        y, _, have = pl.label(join, label_name)
+        targets[label_name] = (y, have)
     for feat in FEATURE_TARGETS:
         y = pd.to_numeric(join[feat], errors="coerce").to_numpy(float)
         keep = np.isfinite(y)
@@ -99,7 +99,7 @@ class AblationData:
 def _ablation_row(data: AblationData, probe_name: str, probe) -> dict:
     """The change in a probe's val R2 when each block in turn is mean-substituted."""
     emb = data.emb
-    y, w_all, have = pl.label(data.join, probe.head)
+    y, w_all, have = pl.label(data.join, probe.label)
     if probe.space == "logit":
         y = pl.to_logit(y)
     m = data.is_val & have

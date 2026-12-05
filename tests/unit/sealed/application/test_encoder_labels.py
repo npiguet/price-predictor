@@ -177,7 +177,7 @@ class TestWriteWinRates:
             "raw_color_lift_R;shrunk_color_lift_R;"
             "raw_color_lift_G;shrunk_color_lift_G"
         )
-        # 1 (card_name) + 4 (primary counters) + 9 heads × 2 (raw+shrunk)
+        # 1 (card_name) + 4 (primary counters) + 9 labels × 2 (raw+shrunk)
         # = 23 columns. (Supporting docs count "24" — typo; spec.md
         # FR-013a's column list adds to 23.)
         assert len(first.split(";")) == 23

@@ -72,7 +72,7 @@ def test_allied_enemy_reads_the_cells_as_the_per_card_loop_did(encoder_probes):
 
 def _head_residual(s_r17, n, rng):
     y = rng.normal(size=n)
-    return s_r17.HeadResidual("play_score", y, np.ones(n), np.ones(n, bool),
+    return s_r17.LabelResidual("play_score", y, np.ones(n), np.ones(n, bool),
                               rng.normal(size=n), rng.normal(size=n))
 
 
@@ -90,7 +90,7 @@ def test_divergence_row_needs_enough_rows_and_feature_cards(encoder_probes):
 
     assert s_r17.divergence_row(r, scope, ("thin", few), base) is None
     row = s_r17.divergence_row(r, scope, ("flag", enough), base)
-    assert row["head"] == "play_score" and row["fit"] == "fidelity/all"
+    assert row["label"] == "play_score" and row["fit"] == "fidelity/all"
     assert row["feature"] == "flag" and row["n"] == s_r17.MIN_FIT_FEATURE_CARDS
 
     val_only = s_r17.Scope("honest/val", r.honest, np.arange(n) < s_r17.MIN_FIT_ROWS - 1)
@@ -114,7 +114,7 @@ def test_controlled_row_ends_with_the_r2_gain_only_when_asked(encoder_probes):
     rng = np.random.default_rng(2)
     n = 200
     y = rng.normal(size=n)
-    hn = s_r17b.HeadNeighbourhood("play_score", y, np.ones(n), np.ones(n, bool),
+    hn = s_r17b.LabelNeighbourhood("play_score", y, np.ones(n), np.ones(n, bool),
                                   y + rng.normal(size=n))
     fit = s_r17b.Fit("fidelity/all", 2 * y + rng.normal(size=n), np.ones(n, bool))
     every = ("all cards", np.ones(n, bool))

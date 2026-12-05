@@ -161,8 +161,8 @@ def section_probes(metrics: pd.DataFrame) -> str:
         "**fidelity** fits on every joined card (the read-off model for "
         "counterfactual edits); **honest** fits on the encoder's own train "
         "split only, so its `val_r2` / `val_pearson` are unrecycled. "
-        "`w` = per-head `n/(n+20)` sample weights (the training objective's), "
-        "`u` = unweighted. `played_rate@logit` is the same head fitted in "
+        "`w` = per-label `n/(n+20)` sample weights (the training objective's), "
+        "`u` = unweighted. `played_rate@logit` is the same label fitted in "
         "logit space with the rate clipped to [1e-3, 1−1e-3].",
         "",
         "Read `cv_r2` and `val_r2` as different questions, not as a discrepancy. "
@@ -382,7 +382,7 @@ class PlaceboInputs:
 
 
 def compute_placebo_null(
-    inputs: PlaceboInputs, probe: pl.HeadProbe, *, sample: PlaceboSample = PlaceboSample(),
+    inputs: PlaceboInputs, probe: pl.LabelProbe, *, sample: PlaceboSample = PlaceboSample(),
 ) -> dict:
     paths, runner, join = inputs.paths, inputs.runner, inputs.join
     rng = random.Random(sample.seed)

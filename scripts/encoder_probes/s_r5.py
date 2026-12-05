@@ -1,4 +1,4 @@
-"""R5 — what the five color_lift heads actually taught the encoder."""
+"""R5 — what the five color_lift labels actually taught the encoder."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ def colour_labels(fr: S.ProbeFrame) -> list[pl.Label]:
 
 @dataclass(frozen=True)
 class RidgeVsGbm:
-    """One head's ridge probe and GBM, both fitted on the train cards and scored
+    """One label's ridge probe and GBM, both fitted on the train cards and scored
     (val R²) on the val cards."""
 
     n_train: int
@@ -43,7 +43,7 @@ class RidgeVsGbm:
 
 
 def ridge_and_gbm(fr: S.ProbeFrame, lab: pl.Label) -> RidgeVsGbm:
-    """The ridge probe and the early-stopped GBM of one head's label."""
+    """The ridge probe and the early-stopped GBM of one label's values."""
     emb = fr.emb
     tr, va = lab.have & fr.train, lab.have & fr.val
     r2_ridge, alpha, _, _ = pl.ridge_fit_eval(
@@ -55,7 +55,7 @@ def ridge_and_gbm(fr: S.ProbeFrame, lab: pl.Label) -> RidgeVsGbm:
 
 
 def ridge_vs_gbm(fr: S.ProbeFrame) -> dict:
-    """(a) the ridge ceiling of each colour head against a nonlinear upper
+    """(a) the ridge ceiling of each colour label against a nonlinear upper
     bound, and the same GBM on play_score and played_rate for reference."""
     rows = []
     for c, lab in zip(S.COLORS, colour_labels(fr)):
@@ -64,10 +64,10 @@ def ridge_vs_gbm(fr: S.ProbeFrame) -> dict:
                      f"{f.ridge:.4f}", f"{f.gbm:.4f}", f"{f.gbm - f.ridge:+.4f}",
                      f.gbm_iterations])
     ref = []
-    for head in ("play_score", "played_rate"):
-        f = ridge_and_gbm(fr, fr.label(head))
-        ref.append([head, f"{f.ridge:.4f}", f"{f.gbm:.4f}"])
-    return {"a_ridge_vs_gbm": rows, "a_reference_heads": ref}
+    for label_name in ("play_score", "played_rate"):
+        f = ridge_and_gbm(fr, fr.label(label_name))
+        ref.append([label_name, f"{f.ridge:.4f}", f"{f.gbm:.4f}"])
+    return {"a_ridge_vs_gbm": rows, "a_reference_labels": ref}
 
 
 def off_diagonal(fr: S.ProbeFrame, cards: ColourCards, lab, prd) -> dict:
@@ -127,7 +127,7 @@ def allied_enemy(mat: np.ndarray, own: np.ndarray, mono: np.ndarray):
 
 
 def identity_share(fr: S.ProbeFrame, cards: ColourCards, labs) -> dict:
-    """(d) how much of the colour heads is colour identity?"""
+    """(d) how much of the colour labels is colour identity?"""
     own, pips, n_colors = cards.own, cards.pips, cards.n_colors
     emb, train, val = fr.emb, fr.train, fr.val
     # d1: can the embedding read colour identity off the text?

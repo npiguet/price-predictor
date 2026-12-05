@@ -159,7 +159,7 @@ def test_r2a_decile_record_leaves_out_a_thin_cell(encoder_probes):
     y = rng.normal(size=n)
     label = pl.Label(y, np.ones(n), np.ones(n, dtype=bool))
     pred = y + 0.1 * rng.normal(size=n)
-    hf = r2a.HeadFit(label, np.zeros(n, dtype=bool), 1.0, pred, pred, pred)
+    hf = r2a.LabelFit(label, np.zeros(n, dtype=bool), 1.0, pred, pred, pred)
     is_train = np.arange(n) < 70
     splits = r2a.Splits(is_train, ~is_train, np.zeros(n, dtype=bool), is_train)
     n_in_deck = np.full(n, 300.0)

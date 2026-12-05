@@ -39,9 +39,9 @@ import pandas as pd
 
 from price_predictor.application.ridge_probes import (  # noqa: F401
     ALPHA_GRID,
-    HEADS,
+    LABELS,
     AlphaSearch,
-    HeadProbe,
+    LabelProbe,
     ProbeConfig,
     ProbeSet,
     choose_alpha,
@@ -86,12 +86,12 @@ from probe_paths import (  # noqa: E402, F401
 )
 from probe_placebo import placebo_edits, subtype_frequencies  # noqa: E402, F401
 
-# The ridge harness, the label reader, and the per-head weighting live in
+# The ridge harness, the label reader, and the per-label weighting live in
 # ``price_predictor.application.ridge_probes`` so the effects decodability
 # battery can import them too; the probe scripts reach them through here.
 
 # Label SDs every probe quotes effects in (one shared figure for the five
-# color_lift heads): the corpus SDs of the shrunk labels, the "label-SD ruler"
+# color_lift labels): the corpus SDs of the shrunk labels, the "label-SD ruler"
 # of experiments/2026-08-28-encoder-preferences.md. And the real-card p95
 # nearest-neighbour cosine distance (p0_report) beyond which an edit is
 # off-manifold.
@@ -161,7 +161,7 @@ def mv_controls(frame: pd.DataFrame, *, creature: bool = False, statline: bool =
 
 @dataclass(frozen=True)
 class Label:
-    """One head's shrunk label, its sample weight, and the rows carrying both."""
+    """One label's shrunk values, its sample weight, and the rows carrying both."""
 
     y: np.ndarray
     w: np.ndarray
@@ -171,9 +171,9 @@ class Label:
         return iter((self.y, self.w, self.have))
 
 
-def label(frame: pd.DataFrame, head: str) -> Label:
-    y = num(frame, f"shrunk_{head}")
-    w = num(frame, f"w_{head}")
+def label(frame: pd.DataFrame, label_name: str) -> Label:
+    y = num(frame, f"shrunk_{label_name}")
+    w = num(frame, f"w_{label_name}")
     return Label(y, w, np.isfinite(y) & (w > 0))
 
 
@@ -347,7 +347,7 @@ def predict_sd(paths: EncoderPaths, embeddings: np.ndarray) -> pd.DataFrame:
 
 @dataclass(frozen=True)
 class Scored:
-    """Read-off of a batch of texts, index-aligned: both headline heads in
+    """Read-off of a batch of texts, index-aligned: both headline labels in
     label-SD units, the manifold distance and the nearest real card's row."""
 
     sp: np.ndarray
@@ -370,7 +370,7 @@ class Scored:
 
 
 def score_texts(paths: EncoderPaths, texts: Sequence[str]) -> Scored:
-    """Encode edited card texts in one batched pass and read both heads off them."""
+    """Encode edited card texts in one batched pass and read both labels off them."""
     emb = runner(paths).encode_texts(list(texts), batch_size=96)
     pred = predict_sd(paths, emb)
     dist, nearest = manifold_distance(emb, reference_cloud(paths)[1])
@@ -420,7 +420,7 @@ def score_variants(paths: EncoderPaths, variants: Sequence[Variant], frame: pd.D
     return out
 
 
-def head_ci(values: np.ndarray, lo_key: str, hi_key: str) -> dict:
+def label_ci(values: np.ndarray, lo_key: str, hi_key: str) -> dict:
     """The seeded bootstrap CI of ``values``' mean, as ``{lo_key: lo, hi_key: hi}``."""
     lo, hi = bootstrap_ci(values, Resample(seed=7))
     return {lo_key: lo, hi_key: hi}

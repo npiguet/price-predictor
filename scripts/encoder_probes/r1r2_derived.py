@@ -28,27 +28,27 @@ SD = pl.SD["play_score"]
 
 def r1a(args: argparse.Namespace) -> None:
     agg = pd.read_csv(args.r1a_r2_agg)
-    base = agg[agg["condition"] == "none"].set_index("head")["val_r2"]
-    agg["survival"] = [row.val_r2 / base[row.head] for row in agg.itertuples()]
-    piv = agg.pivot(index="head", columns="condition", values="val_r2").round(4)
-    surv = agg.pivot(index="head", columns="condition", values="survival").round(3)
+    base = agg[agg["condition"] == "none"].set_index("label")["val_r2"]
+    agg["survival"] = [row.val_r2 / base[row.label] for row in agg.itertuples()]
+    piv = agg.pivot(index="label", columns="condition", values="val_r2").round(4)
+    surv = agg.pivot(index="label", columns="condition", values="survival").round(3)
     print("=== R1a val R² by condition\n", piv.to_string())
     print("\n=== R1a survival (fraction of control val R²)\n", surv.to_string())
     piv.to_csv(args.out_dir / "r1a_val_r2_table.csv")
     surv.to_csv(args.out_dir / "r1a_survival_table.csv")
 
     shift = pd.read_csv(args.r1a_pred_shift)
-    s = (shift.groupby(["condition", "head"])
+    s = (shift.groupby(["condition", "label"])
               .agg(mean_abs_delta=("mean_abs_delta", "mean"),
                    median_abs_delta=("median_abs_delta", "mean"),
                    pearson_vs_base=("pearson_vs_base", "mean"))
               .reset_index())
     s["mean_abs_delta_sd"] = np.where(
-        s["head"] == "played_rate", s["mean_abs_delta"] / pl.SD["played_rate"],
+        s["label"] == "played_rate", s["mean_abs_delta"] / pl.SD["played_rate"],
         s["mean_abs_delta"] / SD)
     s.to_csv(args.out_dir / "r1a_pred_shift_table.csv", index=False)
     print("\n=== R1a fidelity-probe prediction shift\n",
-          s[s["head"].isin(["play_score", "played_rate", "cast_lift"])]
+          s[s["label"].isin(["play_score", "played_rate", "cast_lift"])]
           .round(4).to_string(index=False))
 
 
