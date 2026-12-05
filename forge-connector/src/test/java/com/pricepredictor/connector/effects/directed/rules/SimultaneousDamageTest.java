@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 510.2's precondition binds only a blocker whose Youthful Knight, put in its
  * place, kills the attacker in the first-strike step: the detector tags a
  * creature dealt first-strike damage that dies there having dealt none, and
- * an attacker that survives the Knight's 2 damage shows neither side. The
+ * an attacker that survives the Knight's 2 damage shows neither polarity. The
  * rest of the rule's cases are {@code RegisteredRulesCombatTest}'s and
  * {@code RegisteredRulesUndoneTest}'s.
  */
@@ -76,7 +76,7 @@ class SimultaneousDamageTest {
     /**
      * Darksteel Gargoyle (indestructible) has 1 toughness left, which the
      * Knight's 2 damage reaches, yet it is not destroyed (702.12b): the fork
-     * would show neither side.
+     * would show neither polarity.
      */
     @Test
     void anIndestructibleAttackerDoesNotBind() {

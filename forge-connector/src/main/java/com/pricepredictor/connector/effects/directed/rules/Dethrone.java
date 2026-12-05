@@ -31,7 +31,7 @@ import java.util.Set;
  * creature with dethrone that can attack this turn, and an opponent has more
  * life than any other player, while the most any other player has is more
  * than the active player's creatures could deal this turn
- * ({@link #attackReach}), so the variant's cut leaves the opponent out of
+ * ({@link #attackReach}), so the scenario variant's cut leaves the opponent out of
  * reach of a lethal attack the base board did not offer. The reach is an
  * upper bound only where nothing can grow the attack once attackers are
  * declared, so the board binds nothing when the active player has an
@@ -42,7 +42,7 @@ import java.util.Set;
  *
  * <p>Scenario variant {@code tied} ({@code life}): the opponent's life is cut to the
  * most any other player has, so it is tied for the most life and attacking it
- * triggers dethrone: the rare side of the rule, which the counts lack. The
+ * triggers dethrone: the rule's rare polarity, which the counts lack. The
  * most being more than the attack's reach keeps the attack from killing it.
  * The fork forces the creature's attack on that opponent (FR-010b), added to
  * its seat's own declaration.

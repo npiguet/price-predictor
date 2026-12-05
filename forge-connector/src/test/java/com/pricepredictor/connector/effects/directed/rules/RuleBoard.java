@@ -34,7 +34,7 @@ final class RuleBoard {
     final Game game;
     final Player you;
     final Player opponent;
-    /** The object the variant changes. */
+    /** The object the scenario variant changes. */
     Card subject;
     /** The other object a precondition binds, where it binds two. */
     Card other;
@@ -86,17 +86,17 @@ final class RuleBoard {
     /**
      * Copy the game as a directed fork does, score-check the copy as every
      * fork is checked before it is changed, map the precondition's
-     * binding into the copy and apply the rule's one variant, then compare
+     * binding into the copy and apply the rule's one scenario variant, then compare
      * the copy with the live board. The live board is left as it was.
      *
      * <p>The edited copy is then put through the state-based check the
      * fork's first priority makes, which must move no card: an edit that
      * the check undoes (a creature dying of the toughness it was given,
      * an Aura falling off, the legend rule) would fork a board the rule's
-     * variant does not describe.
+     * scenario variant does not describe.
      */
     RuleTwin twin(DirectedRule rule) {
-        assertEquals(1, rule.variants().size(), rule.name() + " registers one variant");
+        assertEquals(1, rule.variants().size(), rule.name() + " registers one scenario variant");
         Binding binding = rule.precondition(game).orElseThrow(
                 () -> new AssertionError(rule.name() + ": the precondition does not hold"));
         Map<String, Object> real = BoardStates.of(game);
@@ -131,7 +131,7 @@ final class RuleBoard {
     }
 
     /**
-     * The variant's forced play (FR-010b), if it forces one, can be made
+     * The scenario variant's forced play (FR-010b), if it forces one, can be made
      * on the edited copy: its source, line or attack is there, and a cast
      * or an activation is playable now by the rules with its named
      * targets, the line the forcing seat would choose at this priority.

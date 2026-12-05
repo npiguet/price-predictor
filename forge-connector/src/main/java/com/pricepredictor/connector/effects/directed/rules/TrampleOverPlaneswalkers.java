@@ -26,12 +26,12 @@ import java.util.Optional;
  * planeswalker whose loyalty is below the power Thrasta would have in its
  * place, so the fork's attack has excess to assign: the common board, whose
  * records are the rule's near miss where the attacker's own power is above
- * the loyalty too (the fork's side does not ask it). Its damage is the
+ * the loyalty too (the fork's polarity does not ask it). Its damage is the
  * step's turn-based action. It binds the attacker.
  *
  * <p>Scenario variant {@code thrasta_in_the_dreadmaws_place} ({@code replace_card}):
  * the attacker is Thrasta, which has trample over planeswalkers, carrying the
- * old attacker's place in combat: the rule's {@code fires} side, which the
+ * old attacker's place in combat: the rule's {@code fires} polarity, which the
  * counts lack. The precondition binds only an attacker whose Thrasta would
  * survive what it carries.
  */

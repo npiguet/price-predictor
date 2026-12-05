@@ -32,7 +32,7 @@ import java.util.Optional;
  *
  * <p>Scenario variant {@code small_card_in_hand} ({@code move_card}): Grizzly Bears, of
  * mana value 2, is in that card's place, so the trigger exiles it and it
- * becomes plotted: the side of the rule the counts lack.
+ * becomes plotted: the rule's polarity the counts lack.
  *
  * <p>It also binds the active player; the fork forces the cast of Kellan
  * Joins Up first (FR-010b), before the AI could cast the other card.

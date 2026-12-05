@@ -5,8 +5,8 @@ condition and the rule's subject (``DetectorFamily.general``: the event, the
 check, the verdict bit, the API or keyword the rule is about) and the rest
 picking one situation of it (an event filter, a script parameter, a trigger's
 zones or selector, a qualifier). Per declared scenario, the check counts the
-records whose ``fires`` side the declaration finds (``tagged``) and those the
-family finds with the situation's parameters dropped (``pool``). A detector
+records the declaration tags ``fires`` (``tagged``) and those the family
+tags ``fires`` with the situation's parameters dropped (``pool``). A detector
 tagging a small share of a large pool is flagged for review: it is what a
 declaration copied from one scenario's specifics looks like, though a rule
 about a rare situation of a common subject looks the same, so a flag is a
@@ -69,7 +69,7 @@ class BreadthPlan:
 
     def counts(self, record: EffectRecord, lines: SidecarLookup | None = None) -> Counter:
         """``(scenario, POOL | TAGGED) -> 1`` for each declared scenario of the
-        record's kind whose pool, or whose own detector, finds a ``fires`` side."""
+        record's kind whose pool, or whose own detector, tags the record ``fires``."""
         found: Counter = Counter()
         if is_game_end(record):
             return found  # no detector reads the game-end marker, as tag_record says

@@ -11,8 +11,8 @@ copies stay each record's natural share:
    tagged records, and a record tagged with several rules counts toward each,
    its added copies too; a protection record's copy (FR-058) counts toward
    its drawn rule alone, since the copy shows that rule's protection only;
-3. each half is filled on its own: what a short side cannot reach stays its
-   shortfall and is never given to the other side;
+3. each half is filled on its own: what a short half cannot reach stays its
+   shortfall and is never given to the other half;
 4. a record's added copies never take its total past ``reuse_cap``, and a
    text's added copies never take its total in the class past ``text_cap``,
    its total counting the natural copies of every record of the text in the
@@ -138,8 +138,8 @@ class RuleBudgets:
     rows: dict[str, dict[str, dict[str, RuleRow]]]
     #: ``class -> one rule's share``; a class with no budgeted rule is absent.
     shares: dict[str, int]
-    #: ``class -> budgeted rules whose halves stay unequal`` (FR-054a).
-    one_sided: dict[str, tuple[str, ...]]
+    #: ``class -> budgeted rules whose polarity halves stay unequal`` (FR-054a).
+    unequal_halves: dict[str, tuple[str, ...]]
     #: ``rule -> polarity -> source -> distinct tagged records`` over every
     #: class, ``fork`` left out as in ``RuleRow.available``, for each tagged
     #: rule the map does not mark ``trained`` (FR-054).
@@ -175,7 +175,7 @@ def plan_rule_budgets(records: Iterable[BudgetedRecord], inputs: BudgetInputs) -
     copies: dict[str, dict[RecordHash, tuple[str, ...]]] = {}
     rows: dict[str, dict[str, dict[str, RuleRow]]] = {}
     shares: dict[str, int] = {}
-    one_sided: dict[str, tuple[str, ...]] = {}
+    unequal_halves: dict[str, tuple[str, ...]] = {}
     unbudgeted: dict[str, dict[str, Counter]] = defaultdict(lambda: defaultdict(Counter))
     for klass in sorted(by_class):
         plan = _ClassPlan(
@@ -188,13 +188,13 @@ def plan_rule_budgets(records: Iterable[BudgetedRecord], inputs: BudgetInputs) -
         rows[klass] = plan.rows()
         if plan.rules:
             shares[klass] = plan.share
-        sided = plan.one_sided()
-        if sided:
-            one_sided[klass] = sided
+        unequal = plan.unequal_halves()
+        if unequal:
+            unequal_halves[klass] = unequal
         for (rule, polarity, source), n in plan.unbudgeted_available():
             unbudgeted[rule][polarity][source] += n
     return RuleBudgets(
-        copies=copies, rows=rows, shares=shares, one_sided=one_sided,
+        copies=copies, rows=rows, shares=shares, unequal_halves=unequal_halves,
         unbudgeted=_sorted_counts(unbudgeted),
     )
 
@@ -359,9 +359,9 @@ class _ClassPlan:
         return [(cell, n) for cell, n in self.available.items()
                 if cell[0] not in self.budgeted and n]
 
-    def one_sided(self) -> tuple[str, ...]:
+    def unequal_halves(self) -> tuple[str, ...]:
         """Budgeted rules whose two halves end filled to different counts:
-        one side reached a count the other could not (FR-054a)."""
+        one polarity reached a count the other could not (FR-054a)."""
         return tuple(
             rule for rule in self.rules
             if len({min(self.half, self.totals[rule, polarity])

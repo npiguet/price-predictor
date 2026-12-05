@@ -59,7 +59,7 @@ def test_round_trips_through_a_dict():
 
 def test_the_digest_rule_is_pinned():
     """The hash rule is fixed: a checkpoint records this exact string (FR-147)."""
-    assert manifest().digest() == "ae58e82099b0441288a58563b1b89048"
+    assert manifest().digest() == "fbd37e2a3d975debe8f81be3858a8422"
 
 
 def test_every_field_is_written_and_the_manifest_names_its_generation(manifest_dict):
@@ -269,7 +269,7 @@ def test_the_gen3_fields_hold_what_the_build_decided():
     assert data["rules"]["effects"]["702.16e"]["does_not_fire"]["shortfall"] == 2
     assert data["rules"]["effects"]["510.1"]["fires"]["share"] is None
     assert data["unbudgeted_rules"] == {"510.1": {"fires": {"random_player": 1}}}
-    assert data["one_sided_rules"] == {"effects": ["702.16e"]}
+    assert data["unequal_half_rules"] == {"effects": ["702.16e"]}
     assert data["rule_map"]["702.16e"] == {"verdict": "trained",
                                            "outputs": ["damage_taken", "gate"]}
     assert data["halves"] == {"game-disjoint": {"selection": ["g4", "g5"], "reporting": []}}

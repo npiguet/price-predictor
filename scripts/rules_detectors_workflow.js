@@ -77,7 +77,7 @@ Each scenario in rules/scenarios/<unit>.json is a minimal pair illustrating a Co
 
 ### 1. detector (every scenario)
 
-A detector finds, in the self-play effect-record corpus, the records that show this scenario's rule, and says which side of the rule each record is on (fires / does_not_fire). Detectors are a fixed set of FAMILIES, one Python module each under src/effects/domain/rule_detectors/. Read every family module there before declaring anything: each module's docstring states what record shape it matches, its parameters and their allowed values (look at CHECKS and similar constants too). The registered families are: sba_zone_move, sba_game_loss, trigger_mode, keyword_combat, verdict_bit, continuous_contribution, rewrite_event, legality_membership, outcome_event, resolution_outcome. The record format the families read is in specs/023-ability-effect-model/contracts/record-schema.md (gen-2 records, the corpus today) and specs/025-ability-effect-model-gen3/contracts/record-schema-delta.md (fields gen-3 adds). Every event type a record can hold, with its parameters, is EVENT_PARAMS in src/effects/domain/event_schema.py.
+A detector finds, in the self-play effect-record corpus, the records that show this scenario's rule, and says which polarity of the rule each record shows (fires / does_not_fire). Detectors are a fixed set of FAMILIES, one Python module each under src/effects/domain/rule_detectors/. Read every family module there before declaring anything: each module's docstring states what record shape it matches, its parameters and their allowed values (look at CHECKS and similar constants too). The registered families are: sba_zone_move, sba_game_loss, trigger_mode, keyword_combat, verdict_bit, continuous_contribution, rewrite_event, legality_membership, outcome_event, resolution_outcome. The record format the families read is in specs/023-ability-effect-model/contracts/record-schema.md (gen-2 records, the corpus today) and specs/025-ability-effect-model-gen3/contracts/record-schema-delta.md (fields gen-3 adds). Every event type a record can hold, with its parameters, is EVENT_PARAMS in src/effects/domain/event_schema.py.
 
 THE MOST IMPORTANT RULE: a detector describes the rule's condition as it would show in ANY game, never the scenario's particular board. The scenario's cards only illustrate the rule. 704.5f's detector tags any creature at toughness 0 or less dying in the state-based check after any resolution, not Grizzly Bears after Shock. A detector written from the scenario's specifics matches that one board and almost nothing in the corpus. So "outcome" and "near_miss" are general sentences about the rule, and "params" hold only the family's declared parameters with general values (a check, a Mode$, a keyword, a verdict bit, an event type, an API type); never a card name, never a selector naming a card.
 
@@ -89,13 +89,13 @@ Facts earlier passes got wrong, check them yourself where they matter:
 - A resolution's cost half holds no events (only payload.costs: mana, tapped, life, sacrificed, discarded, exiled); a cost that puts or removes counters, such as a loyalty cost, shows on no gen-2 record.
 - A continuous record has no refs.source; its snapshot omits the static from its host's printed lines.
 - sba_zone_move sees one resolution's effect half: the snapshot before it and its events. It cannot tell which pass of the state-based check a death came from.
-- outcome_event's near miss is counted only with "api" set (the acting line's script API type, e.g. ChangeZone, Token, Destroy); without it the detector tags only the fires side, which is acceptable when no clean near miss exists.
+- outcome_event's near miss is counted only with "api" set (the acting line's script API type, e.g. ChangeZone, Token, Destroy); without it the detector tags only the fires polarity, which is acceptable when no clean near miss exists.
 
 For each scenario choose exactly one of:
 - a declaration: {"family", "record_kind" (= the scenario's record_kind), "outcome", "near_miss", "params", "needs"}. "needs" lists gen-3 record fields the detector reads (e.g. "timing", "failed_checks" for verdict_bit's gen-3 bits); empty when it runs on gen-2 records.
 - {"none": reason} when no record field or event shows the rule's outcome at all, in gen-2 or gen-3 records. Name what you looked for and where.
 - a REQUEST, when a record does show the outcome but no existing family (or no existing parameter value) can detect it. Do not force an ill-fitting family and do not invent families or parameters. Leave that scenario's "detector" field absent and put one JSON line in rules/detector-requests/<unit>.jsonl:
-  {"scenario": id, "rules": [...], "record_kind": kind, "what_to_detect": general description of the fires side, "near_miss": general description, "closest_family": family id or null, "missing": "new family" | "new parameter" | "new parameter value", "proposed": {"family": ..., "params": {...}}, "record_fields": [record fields/events that show it]}
+  {"scenario": id, "rules": [...], "record_kind": kind, "what_to_detect": general description of the fires polarity, "near_miss": general description, "closest_family": family id or null, "missing": "new family" | "new parameter" | "new parameter value", "proposed": {"family": ..., "params": {...}}, "record_fields": [record fields/events that show it]}
 
 ### 2. operation (every variant but the base)
 
@@ -200,7 +200,7 @@ Return the counts (for the ${MODE === 'variants' ? 'variants' : 'scenarios'} in 
 const DETECTOR_CHECKS = `Verify every declaration, operation and request in that scope against the rules below and fix what is wrong in place. Check in particular:
 - generality: a detector tied to the scenario's cards or board (a parameter, an outcome or near_miss sentence naming the scenario's cards, a selector naming a card) is wrong; rewrite it to the rule's general condition;
 - the family really matches the rule's record shape and the params are ones the family's module declares, with values it accepts (read the module);
-- the near_miss is the rule's does_not_fire side, and "needs" is right for the fields read;
+- the near_miss is the rule's does_not_fire polarity, and "needs" is right for the fields read;
 - "none" is used only where no record field shows the outcome; a request only where no family fits;
 - each operation produces exactly that variant's delta from the base, and unclassifiable has a concrete reason;
 - the request file holds exactly the scenarios still without a detector.`

@@ -32,7 +32,7 @@ import java.util.Optional;
  * trigger melds it with a partner it does not own and control, beside a
  * creature (not a token) it owns and controls that the partner can take the
  * place of ({@link Melds#unpairedOfActivePlayer}). It binds the host and that
- * creature. The live game, unpaired, is the common side; the fork adds the
+ * creature. The live game, unpaired, is the common polarity; the fork adds the
  * rare fact.
  *
  * <p>Scenario variant {@code meld_pair} ({@code replace_card}): the partner is in the

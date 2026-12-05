@@ -11,7 +11,7 @@ import java.util.stream.Stream;
 
 /**
  * The records a directed fork keeps whatever the samplers say (FR-010c): the
- * decision candidates of the cards its variant names, and the not-fired
+ * decision candidates of the cards its scenario variant names, and the not-fired
  * evaluations of the triggers those cards host.
  *
  * <p>Most directed forks reach their rule's point with no choice, and the
@@ -26,11 +26,11 @@ import java.util.stream.Stream;
  * each (candidate key, failed checks) pair once, at the first stop that
  * reads it ({@code PlayabilityChannel.firstKept}): the stops after it mostly
  * ask the same question of the same card, and their records would fill the
- * rule's lacking side with one game's near-identical records.
+ * rule's lacking polarity with one game's near-identical records.
  *
  * <p>Cards are named by id, which a card keeps through the fork's zone
- * changes; a card a variant puts in another's place has a new id, and is
- * named by the variant after the edit if at all.
+ * changes; a card a scenario variant puts in another's place has a new id, and is
+ * named by the scenario variant after the edit if at all.
  *
  * @param candidateHosts the ids of the cards whose decision candidates are kept
  * @param triggerHosts   the ids of the cards whose triggers' not-fired

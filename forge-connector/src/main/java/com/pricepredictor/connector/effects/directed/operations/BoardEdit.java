@@ -10,22 +10,22 @@ import forge.game.zone.ZoneType;
  * (FR-011): the objects it names are the fork's, already mapped from the live
  * game.
  *
- * <p>Every edit is <b>silent</b> (FR-011a, D2). A variant describes a
+ * <p>Every edit is <b>silent</b> (FR-011a, D2). A scenario variant describes a
  * different board, not an event on the board, so an edit raises none of the
  * events the same change would raise in play: no trigger, no replacement, no
  * zone-change event and no per-turn count. None goes through
  * {@code GameAction.moveTo}, which would fire the zone-change triggers and
  * replacements and add to the counts (cards drawn, permanents put into a
- * graveyard, lands played) a variant does not change. What the changed board
+ * graveyard, lands played) a scenario variant does not change. What the changed board
  * then does — an Aura left unattached going to its owner's graveyard, a
  * creature at 0 toughness dying — is the game's own consequence of the
  * board: the state-based check the fork runs once its collectors listen and
  * before it plays on, recorded as the fork's premise ({@code ForkPremise}).
  *
- * <p>An edit that cannot describe its variant on this board — a card no longer
+ * <p>An edit that cannot describe its scenario variant on this board — a card no longer
  * where the precondition found it, a keyword the card does not carry, a name
  * the card database lacks — throws, and {@code Forks.ForkRun} discards the
- * fork rather than record a board the variant does not name.
+ * fork rather than record a board the scenario variant does not name.
  */
 public interface BoardEdit {
 

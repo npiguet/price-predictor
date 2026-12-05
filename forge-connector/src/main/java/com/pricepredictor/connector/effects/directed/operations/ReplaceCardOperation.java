@@ -161,7 +161,7 @@ public record ReplaceCardOperation(Card permanent, String cardName) implements B
     /**
      * Whether the next state-based check puts the replacing card into a
      * graveyard ({@link #diesOf}), read off the card once the edit is made.
-     * No variant's point is that death (the rules' preconditions keep such
+     * No scenario variant's point is that death (the rules' preconditions keep such
      * boards out, through {@link #replacementDies}); this is the edit's own
      * guard for every rule using it.
      */

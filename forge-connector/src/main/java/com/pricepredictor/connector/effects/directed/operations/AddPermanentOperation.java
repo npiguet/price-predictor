@@ -18,10 +18,10 @@ import java.util.Objects;
  *
  * <p>Built under its owner, given a fresh timestamp as anything entering a
  * zone is (613.7d), added to its controller's battlefield list, then tapped,
- * summoning-sick and countered as the variant states. Nothing moved it there:
+ * summoning-sick and countered as the scenario variant states. Nothing moved it there:
  * no enters trigger fires (an Elvish Visionary draws nothing), no
  * enters-the-battlefield replacement applies (it does not enter tapped or with
- * counters unless the variant says so), and no per-turn count moves. Its
+ * counters unless the scenario variant says so), and no per-turn count moves. Its
  * static abilities apply from the static check this edit ends with.
  *
  * @param cardName   the card's name in the card database

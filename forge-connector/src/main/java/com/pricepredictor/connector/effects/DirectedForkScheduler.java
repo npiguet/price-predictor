@@ -204,7 +204,7 @@ final class DirectedForkScheduler {
         return true;
     }
 
-    /** One of the rule's variants, drawn from the game's generator when it has several. */
+    /** One of the rule's scenario variants, drawn from the game's generator when it has several. */
     private String variantOf(DirectedRule rule) {
         List<String> labels = List.copyOf(rule.variants().keySet());
         return labels.size() == 1 ? labels.get(0) : labels.get(random.nextInt(labels.size()));

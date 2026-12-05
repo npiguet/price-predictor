@@ -205,7 +205,7 @@ class TestProbabilities:
                        ("r", "b"): {f"b{n}" for n in range(25)}}
         assert directed_rule_probabilities(polarities, found, 100)["r"] == pytest.approx(0.75)
 
-    def test_a_variant_of_the_other_polarity_counts_for_no_polarity(self):
+    def test_a_scenario_variant_of_the_other_polarity_counts_for_no_polarity(self):
         polarities = {"r": {"a": Polarity.FIRES, "o": Polarity.OTHER}}
         found = DirectedForkGames()
         found.games = {("r", "o"): {f"o{n}" for n in range(100)}}

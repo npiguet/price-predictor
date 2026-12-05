@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * What makes a registered rule's variant come undone between the
+ * What makes a registered rule's scenario variant come undone between the
  * precondition and the fork: a land left to play,
  * a keyword from an attachment or a resolved effect, a sorcery in the
  * non-active hand, carried damage and counters, a defender left in reach.
@@ -33,11 +33,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ExtendWith(ForgeExtension.class)
 class RegisteredRulesUndoneTest {
 
-    // ── what makes a variant come undone ──────────
+    // ── what makes a scenario variant come undone ──────────
 
     /**
      * A land in the holder's hand would be played as the turn goes on
-     * and give back the mana a "one land short" variant takes, so the rule
+     * and give back the mana a "one land short" scenario variant takes, so the rule
      * does not bind; with the turn's land drop used it binds again.
      */
     private static void assertALandToPlayStopsTheBinding(RuleBoard board, DirectedRule rule) {

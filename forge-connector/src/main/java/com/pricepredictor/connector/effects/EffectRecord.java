@@ -183,7 +183,7 @@ public final class EffectRecord {
         return aimedAt != null;
     }
 
-    /** A directed fork's variant and operation; null leaves the member out. */
+    /** A directed fork's scenario variant and operation; null leaves the member out. */
     public EffectRecord directed(DirectedTag tag) {
         this.directed = tag;
         return this;

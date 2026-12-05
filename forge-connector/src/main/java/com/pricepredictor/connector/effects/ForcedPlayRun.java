@@ -115,7 +115,7 @@ public final class ForcedPlayRun {
 
     /**
      * The forced play of {@code application}'s fork, its roles read in the
-     * fork's binding after the edit, or null when the variant forces none.
+     * fork's binding after the edit, or null when the scenario variant forces none.
      *
      * @throws ForkRefusal when the edited copy offers the play no line, no
      *                     source or no defender ({@link ForkRefusal#FORCED_NO_LINE})
@@ -133,12 +133,12 @@ public final class ForcedPlayRun {
     }
 
     /**
-     * Why the variant's forced play cannot be made on the live board its
+     * Why the scenario variant's forced play cannot be made on the live board its
      * precondition bound, before the fork is taken, or empty when it may be:
      * its source holds the line, the named targets are legal for their
      * clauses (tried on a copy of the line, with throwaway draws for the
      * clauses named by no role), the named attack is legal. Mana is not
-     * asked: a variant may give the mana the play needs. A role the edit
+     * asked: a scenario variant may give the mana the play needs. A role the edit
      * makes ({@link Application#makes}) has no live card: what names it (the
      * line, when it is the source; a targeting clause; the defender)
      * is checked on the copy only, and the rest of the play here.

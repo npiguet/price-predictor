@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * (510.2), trample over planeswalkers and a planeswalker gone from combat
  * (702.19c, 702.19f), unleash's can't block (702.98a) and skulk
  * (702.118b). Each rule's scenario base binds, a board missing it binds
- * nothing, and the fork differs from its twin by the variant's one fact,
+ * nothing, and the fork differs from its twin by the scenario variant's one fact,
  * as {@link RegisteredRulesTest} sets out.
  */
 @ExtendWith(ForgeExtension.class)
@@ -149,7 +149,7 @@ class RegisteredRulesCombatTest {
         assertEquals(board.subject, TrampleOverPlaneswalkers.bind(board.game).orElseThrow().card("attacker"));
     }
 
-    /** Thrasta's own attack is the side the counts hold already. */
+    /** Thrasta's own attack is the polarity the counts hold already. */
     @Test
     void trampleOverPlaneswalkersBindsNothingWithTheKeyword() {
         assertTrue(TrampleOverPlaneswalkers.bind(planeswalkerBoard(named(Cards.THRASTA), 3).game).isEmpty());
@@ -249,7 +249,7 @@ class RegisteredRulesCombatTest {
         assertEquals(board.subject, NoDamageToAGonePlaneswalker.bind(board.game).orElseThrow().card("attacker"));
     }
 
-    /** Thrasta's own attack is the side 702.19f's counts hold already. */
+    /** Thrasta's own attack is the polarity 702.19f's counts hold already. */
     @Test
     void aGoneWalkersTramplerBindsNothing() {
         assertTrue(NoDamageToAGonePlaneswalker.bind(goneWalkerBoard(named(Cards.THRASTA)).game).isEmpty());

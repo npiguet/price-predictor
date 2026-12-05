@@ -12,7 +12,7 @@ import java.util.Objects;
 
 /**
  * {@code move_card} on a whole library: the player's library is empty
- * (FR-011a), the variant's one fact where its point is a library with
+ * (FR-011a), the scenario variant's one fact where its point is a library with
  * nothing to reveal or find (701.44b, 701.57b).
  *
  * <p>A raw edit of the library's card list, as {@link MoveCardOperation}'s:

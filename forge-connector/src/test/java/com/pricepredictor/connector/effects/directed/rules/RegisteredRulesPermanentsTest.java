@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * a Saga's last chapter (608.2p), a permanent that can't enter (614.17d),
  * bolster (701.39a) and ascend (702.131a). Each rule's scenario base
  * binds, a board missing it binds nothing, and the fork differs from its
- * twin by the variant's one fact, as {@link RegisteredRulesTest} sets out.
+ * twin by the scenario variant's one fact, as {@link RegisteredRulesTest} sets out.
  */
 @ExtendWith(ForgeExtension.class)
 class RegisteredRulesPermanentsTest {

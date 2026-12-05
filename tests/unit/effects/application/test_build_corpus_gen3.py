@@ -124,8 +124,8 @@ def test_every_written_copy_carries_its_curation(gen3_build):
 
 
 def test_the_manifest_holds_every_gen3_field(gen3_build):
-    """SC-007, FR-060, FR-060a. ``one_sided_rules`` is shown by
-    :func:`test_the_manifest_reports_the_rule_row_and_its_one_side`: a corpus
+    """SC-007, FR-060, FR-060a. ``unequal_half_rules`` is shown by
+    :func:`test_the_manifest_reports_the_rule_row_and_its_unequal_halves`: a corpus
     this small gives each tagged rule a share of nothing in its class."""
     import json
 

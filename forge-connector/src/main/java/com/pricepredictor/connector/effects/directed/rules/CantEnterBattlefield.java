@@ -32,7 +32,7 @@ import java.util.Optional;
  * card entering the battlefield from a graveyard. It binds the active player
  * and that spell's card; the fork casts that spell, the half of a split card
  * that reanimates. The live game, where the creature
- * would enter, is the common side; the fork adds the rare fact.
+ * would enter, is the common polarity; the fork adds the rare fact.
  *
  * <p>Scenario variant {@code cage} ({@code add_permanent}): Grafdigger's Cage is on
  * the battlefield under the active player's control, so a creature card the

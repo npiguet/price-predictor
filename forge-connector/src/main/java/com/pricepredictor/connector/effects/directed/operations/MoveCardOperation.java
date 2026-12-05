@@ -94,7 +94,7 @@ public record MoveCardOperation(Card card, ZoneType to, Integer position, String
     /**
      * Join {@code zone}'s list at {@code place}, as Forge's rollback does: the
      * one form of {@code Zone.add} that leaves the descended count alone,
-     * along with the card's "entered this turn" turn (the variant's card was
+     * along with the card's "entered this turn" turn (the scenario variant's card was
      * already there).
      */
     private static void addSilently(Zone zone, Card card, int place) {

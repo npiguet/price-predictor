@@ -244,9 +244,9 @@ class RecordCharacterizationForkTest extends RecordCharacterizationSupport {
     }
 
     /**
-     * A directed fork: 704.5f's variant "tougher" (a pt edit) on Grizzly
+     * A directed fork: 704.5f's scenario variant "tougher" (a pt edit) on Grizzly
      * Bears, the copy played to the end of the turn, every record naming the
-     * rule, the variant and the operation.
+     * rule, the scenario variant and the operation.
      */
     @Test
     void aDirectedFork() throws Throwable {

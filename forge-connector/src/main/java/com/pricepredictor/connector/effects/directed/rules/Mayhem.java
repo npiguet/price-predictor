@@ -27,7 +27,7 @@ import java.util.Optional;
  *
  * <p>The active player cannot add a land to its mana this turn
  * ({@link Mana#noLandToPlay}): it holds no land, or its land drop is
- * used, so the turn's land drop cannot undo the mana the variant takes.
+ * used, so the turn's land drop cannot undo the mana the scenario variant takes.
  *
  * <p>Scenario variant {@code one_mountain} ({@code remove_permanent}): that land is
  * gone, so the mayhem cost is one mana short and the card cannot be cast.

@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
  * up as the rule's base, recorded by a {@code GameRecording} that takes the
  * rule's directed fork at the boundary ({@code DirectedFork.take}), the live
  * turn played out and the fork played to its end; the fork's records then
- * show the variant's point happening, not only the edited board. Each case
+ * show the scenario variant's point happening, not only the edited board. Each case
  * picks a rule whose point is the engine's own (a turn-based action, a
  * trigger, combat damage, the collector's own reading of a priority stop's
  * candidates), so neither seat's choices decide it. Run with
@@ -160,7 +160,7 @@ abstract class DirectedForkPlayedForwardSupport {
     }
 
     /**
-     * The fork's records among {@code all}, each checked to name the variant
+     * The fork's records among {@code all}, each checked to name the scenario variant
      * and, in {@code aimed_at}, every rule of the rule's registration.
      */
     static List<String> forkOf(List<String> all, String rule, String variant) {

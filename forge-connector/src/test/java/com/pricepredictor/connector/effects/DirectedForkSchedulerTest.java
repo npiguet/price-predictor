@@ -129,9 +129,9 @@ class DirectedForkSchedulerTest {
     }
 
     /**
-     * A registration with two variants forks one of them, drawn from the
+     * A registration with two scenario variants forks one of them, drawn from the
      * game's generator: over sixteen game seeds both are drawn, and each
-     * seed draws the same variant again.
+     * seed draws the same scenario variant again.
      */
     @Test
     void aRuleWithTwoVariantsDrawsOneFromTheGamesGenerator() {
@@ -150,7 +150,7 @@ class DirectedForkSchedulerTest {
         assertEquals(Set.of("tapped", "untapped"), drawn);
     }
 
-    /** The variant the one fork of a game seeded {@code seed} is handed. */
+    /** The scenario variant the one fork of a game seeded {@code seed} is handed. */
     private static String variantForked(DirectedRule rule, long seed) {
         CollectionCaps caps = TestCaps.caps().directed(1, 1.0, "A").build();
         List<String> variants = new ArrayList<>();

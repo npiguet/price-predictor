@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * several permanents exploring (701.44d) and keywords shared by "the
  * same is true for" (702.1c). Each rule's scenario base binds, a board
  * missing it binds nothing, and the fork differs from its twin by the
- * variant's one fact, as {@link RegisteredRulesTest} sets out.
+ * scenario variant's one fact, as {@link RegisteredRulesTest} sets out.
  */
 @ExtendWith(ForgeExtension.class)
 class RegisteredRulesCreaturesTest {
@@ -183,7 +183,7 @@ class RegisteredRulesCreaturesTest {
         assertEquals(board.subject, SeveralExplore.bind(board.game).orElseThrow().card("creature"));
     }
 
-    /** Two Merfolk already explore two at a time, the side the counts hold, whatever else is there. */
+    /** Two Merfolk already explore two at a time, the polarity the counts hold, whatever else is there. */
     @Test
     void severalExploreBindsNothingWithTwoMerfolk() {
         RuleBoard board = hakbalBoard(SeveralExplore.BRANCHWALKER);

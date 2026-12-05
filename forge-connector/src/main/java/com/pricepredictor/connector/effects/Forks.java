@@ -27,7 +27,7 @@ import java.util.function.Supplier;
  * DamageStepProbe damage-step probe} re-runs one combat with a keyword
  * stripped; a {@link ProtectionFork protection fork} grants a creature a rare
  * protection and plays the turn on; a {@link DirectedFork directed fork}
- * edits the board as a rule's variant does and plays the turn on.
+ * edits the board as a rule's scenario variant does and plays the turn on.
  * {@link ForkBudget} decides how many of each a game may take. What all four
  * need is here: copying the live game and checking the copy, mapping live
  * objects into it, marking the thread while a fork runs, and making sure a

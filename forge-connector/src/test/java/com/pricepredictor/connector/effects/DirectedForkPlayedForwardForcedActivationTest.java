@@ -15,8 +15,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The forced-play cases (FR-010b) whose variant forces an activation or an
- * answer to a "you may", played forward: they find the play their variant
+ * The forced-play cases (FR-010b) whose scenario variant forces an activation or an
+ * answer to a "you may", played forward: they find the play their scenario variant
  * forces made, and what it did.
  */
 @ExtendWith(ForgeExtension.class)
@@ -24,7 +24,7 @@ class DirectedForkPlayedForwardForcedActivationTest extends DirectedForkPlayedFo
 
     // ── forced plays (FR-010b) ──────────────────────────────────────────
     //
-    // Each case's variant forces the play its point follows, which Forge's
+    // Each case's scenario variant forces the play its point follows, which Forge's
     // AI makes rarely or never on the fork's board; the fork's records show
     // the play made and what it did.
 

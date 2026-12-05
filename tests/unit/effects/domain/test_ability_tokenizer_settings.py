@@ -31,7 +31,7 @@ class TestTokenizerRulesByCheckpoint:
         from effects.domain.ability_tokenizer import tokenizer_surface
         from effects.domain.recorded_version import UnknownRecordedVersion
 
-        # gen-2 read a variant's script by the prose grammar on the prose
+        # gen-2 read an altered card's script by the prose grammar on the prose
         # surface, descriptions and all.
         for rules in ("gen-2", "gen-4"):
             with pytest.raises(UnknownRecordedVersion, match=rules):

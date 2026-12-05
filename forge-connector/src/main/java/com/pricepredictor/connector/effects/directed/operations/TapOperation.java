@@ -9,7 +9,7 @@ import forge.game.card.Card;
  *
  * <p>The tapped flag is set directly: tapping or untapping in play fires the
  * becomes-tapped and becomes-untapped triggers and replacements, which a
- * variant's "the creature is tapped" does not state.
+ * scenario variant's "the creature is tapped" does not state.
  *
  * @param permanent the fork's permanent
  * @param tapped    whether it is tapped afterwards

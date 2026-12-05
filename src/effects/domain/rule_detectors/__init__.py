@@ -46,10 +46,10 @@ from effects.domain.rule_detectors.emittable_events import carries
 
 @dataclass(frozen=True, slots=True)
 class RuleTag:
-    """One rule a record shows: which side of it, and whether its outcome happened.
+    """One rule a record shows: its polarity, and whether its outcome happened.
 
-    ``polarity`` comes from the board, the variant situation the record
-    matches; ``observed`` from the record's outcome, None where the record
+    ``polarity`` comes from the board, the scenario variant the record's
+    board matches; ``observed`` from the record's outcome, None where the record
     cannot show it (the collector files it in another record). A tag whose
     two disagree goes on the review list (FR-004); an unreadable outcome
     disagrees with nothing.

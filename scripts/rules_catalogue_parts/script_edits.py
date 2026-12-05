@@ -1,4 +1,5 @@
-"""``validate``: whether each variant's ``script_edit`` applies to its card's Forge script."""
+"""``validate``: whether each scenario variant's ``script_edit`` applies to its card's
+Forge script."""
 
 from .vocabulary import SCRIPT_EDIT_OPERATIONS
 
@@ -53,10 +54,11 @@ def _is_card_level(variant):
 
 
 def validate_script_edits(s, scripts):
-    """``(errors, warnings)`` of one scenario's variants' ``script_edit`` (FR-058f).
+    """``(errors, warnings)`` of the ``script_edit`` of one scenario's scenario
+    variants (FR-058f).
 
     ``scripts`` reads a card's Forge script lines by name (:func:`card_scripts`).
-    A card-level variant (``SCRIPT_EDIT_OPERATIONS``) without one is a warning:
+    A card-level scenario variant (``SCRIPT_EDIT_OPERATIONS``) without one is a warning:
     a fact no card script can state, such as a player's counters, has none.
     """
     errs, warns = [], []
@@ -65,5 +67,5 @@ def validate_script_edits(s, scripts):
         if "script_edit" in v:
             errs += _script_edit_errors(label, v["script_edit"], scripts)
         elif _is_card_level(v):
-            warns.append(f"{label}: {v['operation']} variant has no script_edit")
+            warns.append(f"{label}: {v['operation']} scenario variant has no script_edit")
     return errs, warns

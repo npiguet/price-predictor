@@ -32,7 +32,7 @@ import java.util.Optional;
  * <p>Scenario variant {@code leyline} ({@code add_permanent}): Leyline of Punishment
  * (players can't gain life) is on the battlefield under the player's
  * control, so the exchange, which would raise its life, does not happen: the
- * side of the rule the counts lack. The fork forces the activation (FR-010b),
+ * rule's polarity the counts lack. The fork forces the activation (FR-010b),
  * which Forge's AI does not make when the exchange gives it nothing.
  */
 public final class CantGainLifeExchange {

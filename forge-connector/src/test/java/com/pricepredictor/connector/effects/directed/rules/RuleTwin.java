@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * What a directed fork of the live game looks like once the variant is
+ * What a directed fork of the live game looks like once the scenario variant is
  * applied: the changes from the live board, both snapshots, and the
  * fork's binding and game.
  */

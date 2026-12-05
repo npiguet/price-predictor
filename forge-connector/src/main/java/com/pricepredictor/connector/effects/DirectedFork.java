@@ -27,12 +27,12 @@ import java.util.function.Supplier;
  * attachment, a stats change), which would otherwise land in the fork's
  * records as if the turn had done them. {@link ForkPlayForward#play} opens the
  * fork's recording only after the edit, runs the state-based check the edit
- * makes as the fork's premise ({@link ForkPremise}), keeps the records the variant
+ * makes as the fork's premise ({@link ForkPremise}), keeps the records the scenario variant
  * names whatever the samplers draw ({@link KeptRecords}, FR-010c), and
- * attaches the variant's forced play to its actor's seat in the copy
+ * attaches the scenario variant's forced play to its actor's seat in the copy
  * ({@link ForcedPlayRun}, FR-010b).
  *
- * <p>An edit that cannot describe its variant on this board, a bound object
+ * <p>An edit that cannot describe its scenario variant on this board, a bound object
  * the copy does not hold, or a fork that throws while playing on, discards
  * the fork with nothing written ({@link Forks.ForkRun}).
  */
@@ -81,7 +81,7 @@ final class DirectedFork {
      * The flags every record of a directed fork carries (FR-009a, D5): the
      * rules its registration names as {@code aimed_at}, one unless rules
      * share a board, a binding and an edit, narrower than a run's list; a
-     * non-interventional fork; and the variant and operation applied. No
+     * non-interventional fork; and the scenario variant and operation applied. No
      * {@code mirror_of}: a fork is taken at a phase boundary, which closes
      * every live record first, so none is open to mirror; the records are
      * paired with the live turn by {@code game_id}, turn and {@code directed}.

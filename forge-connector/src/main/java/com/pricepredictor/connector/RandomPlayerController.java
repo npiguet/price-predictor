@@ -68,7 +68,7 @@ import java.util.function.Supplier;
  * itself, before any controller declares, so the seat's declarations are
  * recorded like every other.
  *
- * <p>In a directed fork whose variant forces a play of this seat (FR-010b),
+ * <p>In a directed fork whose scenario variant forces a play of this seat (FR-010b),
  * the seat consults the play first ({@link ForcedPlaySeat}): at the
  * decisions the play is made in it answers as the play says, attached or
  * not, and everywhere else it is the random player it would be.

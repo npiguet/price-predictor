@@ -67,7 +67,7 @@ public final class DirectedRules {
      * Every registration, in the catalogue's order of its first rule: one
      * class per registration in {@code directed/rules/}, or one class
      * parameterised for two ({@link ManaValueSearch}), each naming its rules'
-     * scenarios, its board precondition and its variants. Rules sharing a
+     * scenarios, its board precondition and its scenario variants. Rules sharing a
      * board, a binding and an edit are one registration: the three meld
      * rules ({@link Meld}), Aura swap's two ({@link AuraSwap}). Together they
      * cover the ten operations (Feature 025 story 3, acceptance 3).

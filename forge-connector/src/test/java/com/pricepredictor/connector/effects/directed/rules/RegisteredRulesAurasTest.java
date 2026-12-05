@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The registered directed rules of Auras: a type-setting Aura (205.1a),
  * Aura swap (701.12e, 702.65a, 702.65b) and a bestowed Aura whose target
  * is gone (702.103e). Each rule's scenario base binds, a board missing it
- * binds nothing, and the fork differs from its twin by the variant's one
+ * binds nothing, and the fork differs from its twin by the scenario variant's one
  * fact, as {@link RegisteredRulesTest} sets out.
  */
 @ExtendWith(ForgeExtension.class)
@@ -56,7 +56,7 @@ class RegisteredRulesAurasTest {
         assertTrue(TypeSettingAura.bind(songBoard("Grizzly Bears", 2).game).isEmpty());
     }
 
-    /** A creature that already has a +1/+1 counter is no board the variant's one counter describes. */
+    /** A creature that already has a +1/+1 counter is no board the scenario variant's one counter describes. */
     @Test
     void typeSettingAuraBindsNothingOnACreatureWithACounter() {
         RuleBoard board = songBoard("Grizzly Bears", 3);

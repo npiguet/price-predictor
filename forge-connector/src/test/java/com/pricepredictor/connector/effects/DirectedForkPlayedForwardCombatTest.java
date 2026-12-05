@@ -195,7 +195,7 @@ class DirectedForkPlayedForwardCombatTest extends DirectedForkPlayedForwardSuppo
      * {@code replace_card}, 702.19f: Craw Wurm attacks a planeswalker that
      * has left combat and deals no combat damage; the fork's Thrasta,
      * Tempest's Roar deals its 7 to B. The same fork is 702.19e's
-     * {@code fires} side (an attacker with trample over planeswalkers whose
+     * {@code fires} polarity (an attacker with trample over planeswalkers whose
      * planeswalker left combat), which is why 702.19e has no fork of its own.
      */
     @Test

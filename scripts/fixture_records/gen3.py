@@ -102,7 +102,7 @@ def _legality_categories() -> dict[str, Test]:
 
 def _combat_keyword(lookup, keyword: str, polarity: str | None) -> Test:
     """An observed combat ``combat_keyword_effect`` matches for ``keyword``, on
-    the side ``polarity`` names (either, when None): the detector picks the
+    the polarity ``polarity`` names (either, when None): the detector picks the
     record, so the fixture holds what the family's real-record tests read."""
     def test(record: dict) -> bool:
         if record["kind"] != "combat" or record["fork"]:

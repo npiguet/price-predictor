@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The records of the directed forks: the rule, the variant and the operation
+ * The records of the directed forks: the rule, the scenario variant and the operation
  * each names.
  */
 @ExtendWith(ForgeExtension.class)
@@ -89,7 +89,7 @@ class DirectedForkRecordsTest {
 
     /**
      * Every record of a directed fork names its one rule, is a
-     * non-interventional fork and says which variant and operation it
+     * non-interventional fork and says which scenario variant and operation it
      * applied, and mirrors no live record. The live game's records carry
      * none of it on a match-outcomes run.
      */

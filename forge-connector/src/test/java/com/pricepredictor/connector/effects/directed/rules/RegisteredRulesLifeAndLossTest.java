@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The registered directed rules of life totals: a life exchange (701.12g,
  * 119.7), dethrone (702.105a) and an exchange a can't-gain-life effect
  * stops (119.7). Each rule's scenario base binds, a board missing it binds nothing, and the
- * fork differs from its twin by the variant's one fact, as
+ * fork differs from its twin by the scenario variant's one fact, as
  * {@link RegisteredRulesTest} sets out.
  */
 @ExtendWith(ForgeExtension.class)

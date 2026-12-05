@@ -28,7 +28,7 @@ import java.util.Optional;
  *
  * <p>Scenario variant {@code has_creature} ({@code add_permanent}): Grizzly Bears is on
  * the battlefield under the player's control, so the bolster puts its
- * counters on it: the side of the rule the counts lack. The fork forces the
+ * counters on it: the rule's polarity the counts lack. The fork forces the
  * card's cast (FR-010b), which the live game's AI may not make this turn.
  */
 public final class Bolster {

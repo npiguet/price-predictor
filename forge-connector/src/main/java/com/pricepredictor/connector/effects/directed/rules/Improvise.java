@@ -31,7 +31,7 @@ import java.util.Optional;
  *
  * <p>The active player cannot add a land to its mana this turn
  * ({@link Mana#noLandToPlay}): it holds no land, or its land drop is
- * used, so the turn's land drop cannot undo the mana the variant takes.
+ * used, so the turn's land drop cannot undo the mana the scenario variant takes.
  *
  * <p>Scenario variant {@code one_artifact_tapped} ({@code tap}): that artifact is
  * tapped, so the generic mana is one short and the spell cannot be cast. Of

@@ -11,7 +11,7 @@ import java.util.Objects;
 import java.util.function.Predicate;
 
 /**
- * The one play a directed rule's variant forces in its fork (FR-010b): made by
+ * The one play a directed rule's scenario variant forces in its fork (FR-010b): made by
  * the seat bound as {@link #actor}, in the fork's own step (an attack in the
  * turn's declare-attackers step, an answer whenever its question is asked),
  * while every other decision in the fork stays the seat's own.
@@ -30,7 +30,7 @@ import java.util.function.Predicate;
  * <p>A value of the registry, built when the registry is: a keyword is named
  * by its {@code Keyword} constant's name, read only inside a fork, so building
  * one touches no localised Forge enum ({@code DirectedRules} is loaded where
- * Forge is not). Which variants force what is fixed per rule here, and no
+ * Forge is not). Which scenario variants force what is fixed per rule here, and no
  * record member marks a forced play: a fork's records hold it as a live play.
  *
  * @param kind     what is forced
@@ -48,7 +48,7 @@ public record ForcedPlay(
         Kind kind, Role<Player> actor, Role<Card> source, Line line,
         List<List<Role<?>>> targets, boolean answer, Role<?> defender) {
 
-    /** What a variant forces. */
+    /** What a scenario variant forces. */
     public enum Kind {
         /** Cast the source, a spell. */
         CAST,

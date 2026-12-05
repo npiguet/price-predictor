@@ -12,7 +12,7 @@ import java.util.function.Function;
 
 /**
  * How one scenario variant is made out of a board its rule's precondition
- * bound: the {@link ForkOperation} the scenario classifies the variant into,
+ * bound: the {@link ForkOperation} its scenario classifies it into,
  * the edit that applies it to the fork's objects, the records of the fork
  * kept whatever the samplers say ({@link KeptRecords}, FR-010c), and the one
  * play its fork forces, if any ({@link ForcedPlay}, FR-010b).
@@ -23,7 +23,7 @@ import java.util.function.Function;
  * another operation, so the record's {@code directed.operation} is always the
  * scenario's.
  *
- * @param operation the variant's classified operation
+ * @param operation the scenario variant's classified operation
  * @param edit      builds the edit from the fork's binding
  * @param kept      names, from the fork's binding, the cards whose records
  *                  the fork keeps
@@ -48,13 +48,13 @@ public record Application(
         makes = Set.copyOf(makes);
     }
 
-    /** A variant whose fork keeps nothing beyond what the samplers draw and forces no play. */
+    /** A scenario variant whose fork keeps nothing beyond what the samplers draw and forces no play. */
     public Application(ForkOperation operation, Function<Binding, BoardEdit> edit) {
         this(operation, edit, fork -> KeptRecords.NONE, null, (fork, game) -> fork, Set.of());
     }
 
     /**
-     * This variant, its fork also keeping the records {@code more} names
+     * This scenario variant, its fork also keeping the records {@code more} names
      * (FR-010c), with those it kept already.
      */
     public Application keeping(Function<Binding, KeptRecords> more) {
@@ -64,13 +64,13 @@ public record Application(
                 makes);
     }
 
-    /** This variant, its fork forcing {@code play} (FR-010b). */
+    /** This scenario variant, its fork forcing {@code play} (FR-010b). */
     public Application forcing(ForcedPlay play) {
         return new Application(operation, edit, kept, Objects.requireNonNull(play, "play"), made, makes);
     }
 
     /**
-     * This variant, the card its edit makes bound as {@code role} once the
+     * This scenario variant, the card its edit makes bound as {@code role} once the
      * edit is applied, as {@code find} reads it on the edited copy: a role
      * no live card maps to, so what its forced play names of it is checked
      * on the copy only, never by the dry run on the live board.
@@ -97,22 +97,22 @@ public record Application(
         return Objects.requireNonNull(made.apply(forked, fork), "made");
     }
 
-    /** This variant, its fork keeping the decision candidates of the card bound as {@code role}. */
+    /** This scenario variant, its fork keeping the decision candidates of the card bound as {@code role}. */
     public Application keepingCandidatesOf(String role) {
         return keeping(fork -> KeptRecords.candidatesOf(fork.card(role)));
     }
 
-    /** This variant, its fork keeping the decision candidates of the card bound as {@code role}. */
+    /** This scenario variant, its fork keeping the decision candidates of the card bound as {@code role}. */
     public Application keepingCandidatesOf(Role<Card> role) {
         return keepingCandidatesOf(role.name());
     }
 
-    /** This variant, its fork keeping the not-fired evaluations of the triggers the card bound as {@code role} hosts. */
+    /** This scenario variant, its fork keeping the not-fired evaluations of the triggers the card bound as {@code role} hosts. */
     public Application keepingNegativesOf(Role<Card> role) {
         return keepingNegativesOf(role.name());
     }
 
-    /** This variant, its fork keeping the not-fired evaluations of the triggers the card bound as {@code role} hosts. */
+    /** This scenario variant, its fork keeping the not-fired evaluations of the triggers the card bound as {@code role} hosts. */
     public Application keepingNegativesOf(String role) {
         return keeping(fork -> KeptRecords.triggersOf(fork.card(role)));
     }
@@ -121,14 +121,14 @@ public record Application(
      * The edit for a fork's binding.
      *
      * @throws IllegalStateException when the edit is of another operation
-     *                               than the variant's, which discards the
+     *                               than the scenario variant's, which discards the
      *                               fork rather than mislabel its records
      */
     public BoardEdit edit(Binding fork) {
         BoardEdit built = edit.apply(fork);
         if (built.operation() != operation) {
             throw new IllegalStateException("a " + operation.wireName()
-                    + " variant built a " + built.operation().wireName() + " edit");
+                    + " scenario variant built a " + built.operation().wireName() + " edit");
         }
         return built;
     }

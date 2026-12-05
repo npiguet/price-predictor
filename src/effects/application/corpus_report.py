@@ -451,15 +451,17 @@ def _log_rules(manifest: CorpusManifest, decisions: Decisions, written: WriteRes
         dict(sorted(written.added.items())) or "none",
         dict(sorted(written.protection.items())) or "none",
     )
-    _log_one_sided(manifest)
+    _log_unequal(manifest)
     logger.info("%d (class, rule, polarity) half(s) short of their share", _short_halves(manifest))
     _log_halves(manifest, decisions)
 
 
-def _log_one_sided(manifest: CorpusManifest) -> None:
-    """The rules and the conditions seen on one side only, by class."""
-    for klass, rules in sorted(manifest.one_sided_rules.items()):
-        logger.info("%-22s %d one-sided rule(s): %s", klass, len(rules), ", ".join(rules[:10]))
+def _log_unequal(manifest: CorpusManifest) -> None:
+    """The rules whose polarity halves stay unequal, and the conditions seen
+    met only or unmet only, by class."""
+    for klass, rules in sorted(manifest.unequal_half_rules.items()):
+        logger.info("%-22s %d rule(s) with unequal halves: %s",
+                    klass, len(rules), ", ".join(rules[:10]))
     for klass, carriers in sorted(manifest.one_sided_conditions.items()):
         logger.info("%-22s condition(s) on one side only: %s", klass, ", ".join(carriers))
 

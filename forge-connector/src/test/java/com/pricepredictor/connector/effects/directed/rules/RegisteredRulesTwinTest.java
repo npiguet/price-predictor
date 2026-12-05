@@ -36,7 +36,7 @@ class RegisteredRulesTwinTest {
 
     // ── what the twin itself catches ────────────────────────────────────
 
-    /** A rule of one variant on the active player, for the twin's own tests. */
+    /** A rule of one scenario variant on the active player, for the twin's own tests. */
     private static DirectedRule onePlayerRule(ForkOperation operation,
                                               Function<Binding, BoardEdit> edit) {
         return DirectedRule.of("0.0", "0.0-1",

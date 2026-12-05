@@ -92,7 +92,7 @@ POLARITIES: frozenset[str] = frozenset(Polarity)
 OUTPUT_STATUS: frozenset[str] = frozenset(MapVerdict)
 INPUT_STATUS: frozenset[str] = frozenset(InputStatus)
 FORK_OPERATIONS: frozenset[str] = frozenset(ForkOperation)
-#: The card-level operations a variant also states as a Forge script change
+#: The card-level operations a scenario variant also states as a Forge script change
 #: (``script_edit``), which the steered altered-card round applies (FR-058f).
 SCRIPT_EDIT_OPERATIONS: frozenset[ForkOperation] = frozenset({
     ForkOperation.PT, ForkOperation.KEYWORD, ForkOperation.COLOUR_TYPE,
@@ -224,7 +224,8 @@ class Unclassifiable:
 
 @dataclass(frozen=True, slots=True)
 class ScriptEdit:
-    """A variant's one fact as a change to one card's Forge script (FR-058f).
+    """A scenario variant's one fact as a change to one card's Forge script
+    (FR-058f).
 
     ``card`` is the card as Forge's ``Name:`` line spells it; ``remove`` the
     lines of its script the change takes out, compared without surrounding
@@ -261,7 +262,7 @@ class ScriptEdit:
 
 @dataclass(frozen=True, slots=True)
 class ScenarioVariant:
-    """One variant of a scenario: the base, which is the first, or a one-fact change to it."""
+    """One scenario variant: the base, which is the first, or a one-fact change to it."""
 
     label: str
     polarity: Polarity

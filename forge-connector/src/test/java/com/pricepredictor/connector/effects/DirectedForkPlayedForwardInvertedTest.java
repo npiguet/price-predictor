@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ExtendWith(ForgeExtension.class)
 class DirectedForkPlayedForwardInvertedTest extends DirectedForkPlayedForwardSupport {
 
-    // ── inverted variants (DF-A item 3) ─────────────────────────────────
+    // ── inverted scenario variants (DF-A item 3) ─────────────────────────────────
 
     /**
      * {@code replace_card}, 701.44d, inverted: Hakbal of the Surging Soul is

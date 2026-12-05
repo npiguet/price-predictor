@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The checks the {@code RegisteredRules*Test} classes make of a
- * {@link RuleTwin}: the fork differs from the live board by the variant's
+ * {@link RuleTwin}: the fork differs from the live board by the scenario variant's
  * one removed, added, replaced, swapped or changed card alone.
  */
 final class RuleTwinChecks {
@@ -63,7 +63,7 @@ final class RuleTwinChecks {
      * The fork differs from the live board by a {@code name} in
      * {@code replaced}'s place alone: read with the new card's id wherever the
      * old one's stood, what is left differs only in what makes the card that
-     * card, and in the {@code alsoChanged} members the variant names besides
+     * card, and in the {@code alsoChanged} members the scenario variant names besides
      * (a token's {@code token_script_id}, where a card takes its place).
      * Returns the new card.
      */

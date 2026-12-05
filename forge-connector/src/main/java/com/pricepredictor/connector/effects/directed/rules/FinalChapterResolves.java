@@ -33,7 +33,7 @@ import java.util.Optional;
  *
  * <p>Scenario variant {@code final-chapter} ({@code counters}): the Saga has one lore
  * counter more, so the main phase's lore counter reaches its final chapter,
- * which resolves, and the trigger fires: the side of the rule the counts lack.
+ * which resolves, and the trigger fires: the rule's polarity the counts lack.
  *
  * <p>The fork also keeps the not-fired evaluations of the triggers the
  * watching permanent hosts whatever the trigger-negative sampler's balance

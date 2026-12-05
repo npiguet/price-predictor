@@ -38,7 +38,7 @@ import java.util.Optional;
  *
  * <p>Scenario variant {@code aura_in_hand} ({@code move_card}): a Holy Strength (enchant
  * creature) is in that card's place in the hand, so the swap exchanges it for
- * the attached Aura and attaches it where that one was: the side of the rules
+ * the attached Aura and attaches it where that one was: the rules' polarity
  * the counts lack. The fork forces the swap ({@link #swap}).
  */
 public final class AuraSwap {
@@ -93,7 +93,7 @@ public final class AuraSwap {
 
     /**
      * Whether the Aura is attached to a creature without protection: Holy
-     * Strength (enchant creature, white), which the variant puts in hand,
+     * Strength (enchant creature, white), which the scenario variant puts in hand,
      * can then enchant it, whatever the protection's quality would say.
      */
     private static boolean onUnprotectedCreature(Card aura) {

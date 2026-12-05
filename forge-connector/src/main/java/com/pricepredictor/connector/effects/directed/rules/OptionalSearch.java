@@ -36,7 +36,7 @@ import java.util.Optional;
  * copy taken at the step's phase event sits ahead of them). The fork answers
  * its "you may search" yes (FR-010b), which Forge's AI, playing a card no AI
  * deck holds, has no logic of its own for; the search, the shuffle and the
- * skipped draw step follow: the rule's {@code fires} side, which the counts
+ * skipped draw step follow: the rule's {@code fires} polarity, which the counts
  * lack. The Sanctuary is a card the edit makes, bound as {@code sanctuary} on
  * the edited copy ({@link Application#making}).
  */

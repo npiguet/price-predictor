@@ -89,7 +89,7 @@ scenario has been played in Forge, so each verdict is a reading of the code.
 | 104.2a-1 | the game's outcome reads the players' outcomes, not `Player.hasWon()`, so the remaining player wins over Platinum Angel | not a departure |
 
 **Records whose board and outcome disagree.** `effects rule-counts` lists 669 gen-2 records whose
-board puts them on one side of a rule while what the record shows is the other side. They come from
+board gives them one polarity of a rule while what the record shows is the other polarity. They come from
 six checks of the `sba_zone_move` family: toughness 0 (169 records), lethal damage (147), deathtouch
 damage (14), the legend rule (109), Auras (253) and battles at 0 defense (5). Each such record is
 either a Forge departure, a gap in the detector, or a gap in the collector. Samples of 10 to 30

@@ -32,7 +32,7 @@ import java.util.Optional;
  * <p>Scenario variant {@code mindcensor_added} ({@code add_permanent}): the watching
  * player also controls Aven Mindcensor, so the searcher searches the top four
  * cards instead. The fork forces the searcher's activation (FR-010b): the
- * limited search and the trigger it fires are the rule's {@code fires} side,
+ * limited search and the trigger it fires are the rule's {@code fires} polarity,
  * which the counts lack (2 records).
  */
 public final class SearchUnderMindcensor {

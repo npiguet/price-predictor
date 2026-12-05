@@ -30,7 +30,7 @@ final class Mana {
     /**
      * Whether {@code player} cannot add a land to its mana this turn: it holds
      * no card it could play as a land, or it has played as many lands this
-     * turn as it may. A "one land short" variant forked at a main phase
+     * turn as it may. A "one land short" scenario variant forked at a main phase
      * before the turn's land drop is undone by that drop.
      */
     static boolean noLandToPlay(Player player) {

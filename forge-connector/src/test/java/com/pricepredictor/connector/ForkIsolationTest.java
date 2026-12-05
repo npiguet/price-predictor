@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * byte. A fork that drew from the live game's random stream, took one of its
  * timestamps or ids, or changed its board shows here as a live record that
  * differs, from the first record it touched on. The directed forks include
- * ones whose variant forces a play (FR-010b): 704.5f's Disfigure or Last Gasp
+ * ones whose scenario variant forces a play (FR-010b): 704.5f's Disfigure or Last Gasp
  * cast at the bound creature, by a plain AI seat and by a random player.
  */
 @ExtendWith(ForgeExtension.class)
@@ -92,7 +92,7 @@ class ForkIsolationTest {
 
     /**
      * Small creatures and -N/-N spells (Disfigure, Last Gasp): the board
-     * 704.5f binds, whose variant forces the spell's cast at the creature it
+     * 704.5f binds, whose scenario variant forces the spell's cast at the creature it
      * no longer kills.
      */
     private static Deck rakdos() {

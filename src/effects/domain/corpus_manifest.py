@@ -394,7 +394,7 @@ class CorpusManifest:
         default_factory=dict, metadata=_reads(_rule_rows),
     )
     #: ``class -> budgeted rules whose polarity halves stay unequal`` (FR-054a).
-    one_sided_rules: dict[str, tuple[str, ...]] = field(
+    unequal_half_rules: dict[str, tuple[str, ...]] = field(
         default_factory=dict, metadata=_reads(_tuple_map),
     )
     #: ``class -> condition carriers seen on one side only`` (FR-056).
@@ -660,7 +660,7 @@ def rule_curation_fields(curation: RuleCuration) -> dict[str, Any]:
             for rule, entry in sorted(rule_map.items())
         },
         "rules": budgets.rows,
-        "one_sided_rules": dict(budgets.one_sided),
+        "unequal_half_rules": dict(budgets.unequal_halves),
         "one_sided_conditions": {
             klass: tuple(carriers) for klass, carriers in sorted(one_sided_conditions.items())
         },

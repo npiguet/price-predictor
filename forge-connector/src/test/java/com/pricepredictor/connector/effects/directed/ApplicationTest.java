@@ -15,7 +15,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
-/** A variant's {@link Application}: what its fork keeps (FR-010c) and the roles its edit makes. */
+/** A scenario variant's {@link Application}: what its fork keeps (FR-010c) and the roles its edit makes. */
 @ExtendWith(ForgeExtension.class)
 class ApplicationTest {
 

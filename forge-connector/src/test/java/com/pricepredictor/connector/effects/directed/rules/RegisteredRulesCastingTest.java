@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * chosen once (601.2c), improvise and web-slinging's costs (702.126a,
  * 702.188a) and a prototype's cost (718.3a). Each rule's scenario base
  * binds, a board missing it binds nothing, and the fork differs from its
- * twin by the variant's one fact, as {@link RegisteredRulesTest} sets out.
+ * twin by the scenario variant's one fact, as {@link RegisteredRulesTest} sets out.
  */
 @ExtendWith(ForgeExtension.class)
 class RegisteredRulesCastingTest {

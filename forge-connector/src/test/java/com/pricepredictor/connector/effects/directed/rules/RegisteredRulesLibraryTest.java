@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * with), a shuffle of one card (701.24e), and exploring, conniving and
  * discovering against a library or a draw that gives nothing (701.44b,
  * 701.50f, 701.57b). Each rule's scenario base binds, a board missing it
- * binds nothing, and the fork differs from its twin by the variant's one
+ * binds nothing, and the fork differs from its twin by the scenario variant's one
  * fact, as {@link RegisteredRulesTest} sets out.
  */
 @ExtendWith(ForgeExtension.class)

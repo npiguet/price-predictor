@@ -90,7 +90,7 @@ final class Scan {
     /**
      * The spells of the cards in {@code player}'s hand that are {@code line}
      * and that it has the mana for ({@link Mana#affordable(Player, SpellAbility)}),
-     * in hand order. A variant forcing the cast forces the same line, so a
+     * in hand order. A scenario variant forcing the cast forces the same line, so a
      * split card's matching half is the one cast.
      */
     static List<SpellAbility> castableSpellsInHand(Player player, ForcedPlay.Line line) {

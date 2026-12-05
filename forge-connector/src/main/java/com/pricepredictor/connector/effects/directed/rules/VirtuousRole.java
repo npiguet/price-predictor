@@ -30,7 +30,7 @@ import java.util.Optional;
  * <p>Scenario variant {@code two_enchantments} ({@code add_permanent}): the player
  * also controls Seal of Fire, so the Role counts two enchantments. The fork
  * forces the card's cast (FR-010b): its trigger's Role and the Role's static
- * are the rule's {@code fires} side, which the counts lack (45 records); the
+ * are the rule's {@code fires} polarity, which the counts lack (45 records); the
  * AI casts the card on its own only now and then.
  */
 public final class VirtuousRole {

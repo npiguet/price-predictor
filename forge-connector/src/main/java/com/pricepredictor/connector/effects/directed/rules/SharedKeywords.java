@@ -22,7 +22,7 @@ import java.util.Set;
 
 /**
  * 702.1c, "the same is true for" grants each listed keyword, with its
- * variants, to the creatures an effect names when one of them has it, on
+ * scenario variants, to the creatures an effect names when one of them has it, on
  * scenario {@code 702.1c-1}: Concerted Effort's upkeep trigger gives Grizzly
  * Bears the first strike and protection from black White Knight has.
  *

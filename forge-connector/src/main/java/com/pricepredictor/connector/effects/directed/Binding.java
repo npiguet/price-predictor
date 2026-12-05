@@ -12,13 +12,13 @@ import java.util.Objects;
 
 /**
  * What a board precondition found on the live board: the objects a rule's
- * variants act on, each under a role the rule names ({@code "creature"},
+ * scenario variants act on, each under a role the rule names ({@code "creature"},
  * {@code "attacker"}, {@code "defender"}).
  *
  * <p>A boolean is not enough for a directed fork (D1): the operation needs
  * the bound subject, and a scenario's delta is prose. The precondition binds
  * the live objects; {@link #inFork} maps them into the fork's copy, where the
- * variant's edit applies.
+ * scenario variant's edit applies.
  */
 public record Binding(Map<String, Card> cards, Map<String, Player> players) {
 
@@ -84,7 +84,7 @@ public record Binding(Map<String, Card> cards, Map<String, Player> players) {
      *
      * @throws ForkRefusal when the copy holds no counterpart of a bound
      *                     object, which the fork counts as a refusal: the
-     *                     variant cannot be described on it
+     *                     scenario variant cannot be described on it
      */
     public Binding inFork(GameCopier copier) {
         Map<String, Card> forkCards = new LinkedHashMap<>();

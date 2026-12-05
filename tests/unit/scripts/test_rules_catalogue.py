@@ -203,12 +203,12 @@ def catalogue(tmp_path, monkeypatch):
         "records": 1000,
         "rules": {
             "121.2": _polarities(0, 94402),       # rare: the fires polarity is lacking
-            "400.6": _polarities(23335, 0),       # one-sided: no does_not_fire record
-            "500.1": _polarities(5000, 4000),     # common and two-sided: out
+            "400.6": _polarities(23335, 0),       # fires-only: no does_not_fire record
+            "500.1": _polarities(5000, 4000),     # common, both polarities: out
             "500.2": _polarities(3, 0),           # rare, but nothing forkable: out
             "702.9a": _polarities(99, 7),         # one short of common
-            "702.10b": _polarities(100, 0),       # common, one-sided
-            "702.10c": _polarities(100, 1),       # common and two-sided: out
+            "702.10b": _polarities(100, 0),       # common, fires-only
+            "702.10c": _polarities(100, 1),       # common, both polarities: out
             "704.5f": _polarities(6814, 15221),   # always, though common
         },
         "not_countable": ["500.6"],
@@ -243,7 +243,7 @@ def _run(args, capsys):
     return listed.splitlines(), cards.splitlines(), capsys.readouterr().out
 
 
-def test_the_rare_and_one_sided_forkable_rules_and_704_5f_are_listed_by_unit(catalogue, capsys):
+def test_the_rare_and_fires_only_forkable_rules_and_704_5f_are_listed_by_unit(catalogue, capsys):
     listed, _, _ = _run(catalogue, capsys)
     # 500.3 has no record but a detector gen-3 records show: none of either polarity.
     assert listed == ["121.2", "400.6", "500.3", "702.9a", "702.10b", "704.5f"]
@@ -273,7 +273,7 @@ def test_each_rule_prints_its_counts_and_variants_lacking_polarity_first(catalog
     assert block[2].split() == ["121.2-1", "empty", "(does_not_fire):", "move_card"]
     assert "704.5f       fires      6814 does_not_fire     15221  always" in out
     assert out.splitlines()[-1].startswith(
-        "6 rules (3 rare, 3 one-sided, 1 always), 6 wording cards")
+        "6 rules (3 rare, 3 fires-only, 1 always), 6 wording cards")
 
 
 def test_the_subcommand_is_wired(catalogue, monkeypatch):
@@ -289,7 +289,7 @@ def test_a_rule_left_out_is_never_listed_and_its_reason_is_printed(
         catalogue, capsys, monkeypatch):
     monkeypatch.setattr(forks, "NOT_DIRECTED", {"400.6": "no detector tells its fork apart"})
     listed, cards, out = _run(catalogue, capsys)
-    # 400.6 is one-sided with a forkable variant, so its counts alone would list it.
+    # 400.6 is fires-only with a forkable scenario variant, so its counts alone would list it.
     assert listed == ["121.2", "500.3", "702.9a", "702.10b", "704.5f"]
     assert "rest in peace" not in cards
     assert "left out 400.6: no detector tells its fork apart" in out
@@ -300,7 +300,7 @@ def test_a_rule_always_listed_is_listed_whatever_its_counts_without_its_cards(
         catalogue, capsys, monkeypatch):
     monkeypatch.setattr(forks, "ALWAYS_DIRECTED", {"704.5f": "always", "500.1": "kept by hand"})
     listed, cards, out = _run(catalogue, capsys)
-    # 500.1 is common and two-sided; its card joins no wording list, as 704.5f's does not.
+    # 500.1 is common with both polarities; its card joins no wording list, as 704.5f's does not.
     assert listed == ["121.2", "400.6", "500.1", "500.3", "702.9a", "702.10b", "704.5f"]
     assert "common card" not in cards
     assert "always listed 500.1: kept by hand" in out

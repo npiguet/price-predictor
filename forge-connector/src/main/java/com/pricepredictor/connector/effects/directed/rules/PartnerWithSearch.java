@@ -30,7 +30,7 @@ import java.util.Optional;
  * library holds no card of the partner's name, and at least one card. It
  * binds the active player, that card with partner with and the library's
  * top card. The live
- * game, where the search finds nothing, is the common side; the fork adds the
+ * game, where the search finds nothing, is the common polarity; the fork adds the
  * rare fact.
  *
  * <p>Scenario variant {@code named_card_in_library} ({@code move_card}): a card of the

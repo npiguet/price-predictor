@@ -37,7 +37,7 @@ import java.util.Optional;
  * creature's place. The fork forces the card's bestowed cast (FR-010b), its
  * target drawn, which is the Ghost, the one creature: the Ghost's trigger
  * resolves first and sacrifices it, so the Aura spell's target is illegal and
- * it resolves as a creature spell, the side of the rule the counts lack. The
+ * it resolves as a creature spell, the rule's polarity the counts lack. The
  * card in the creature's place has a new id, so no role names it.
  */
 public final class BestowIllegalTarget {

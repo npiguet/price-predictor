@@ -47,9 +47,9 @@ class DirectedRule:
 
     @property
     def why_listed(self):
-        """``rare`` and ``one-sided``, sorted, for the polarities the counts lack."""
+        """``rare`` and ``fires-only``, sorted, for the polarities the counts lack."""
         return ", ".join(sorted(({"rare"} if FIRES in self.lacking else set())
-                                | ({"one-sided"} if DOES_NOT_FIRE in self.lacking else set())))
+                                | ({"fires-only"} if DOES_NOT_FIRE in self.lacking else set())))
 
 
 def has_detector(scenario):
@@ -98,7 +98,7 @@ def rule_counts(counts, rule, scenarios, sources=None):
 
 def lacking_polarities(fires, does_not_fire):
     """The polarities the counts lack: `fires` on a rare rule, `does_not_fire` on a
-    one-sided one."""
+    fires-only one."""
     return (({FIRES} if fires < RARE_FIRES else set())
             | ({DOES_NOT_FIRE} if does_not_fire == 0 else set()))
 
@@ -279,12 +279,12 @@ def _print_rule(rule, row):
 
 def _print_summary(chosen, cards):
     rare = sum(FIRES in row.lacking for row in chosen.values())
-    one_sided = sum(DOES_NOT_FIRE in row.lacking for row in chosen.values())
+    fires_only = sum(DOES_NOT_FIRE in row.lacking for row in chosen.values())
     for rule, reason in ALWAYS_DIRECTED.items():
         print(f"always listed {rule}: {reason}")
     for rule, reason in NOT_DIRECTED.items():
         print(f"left out {rule}: {reason}")
-    print(f"{len(chosen)} rules ({rare} rare, {one_sided} one-sided, "
+    print(f"{len(chosen)} rules ({rare} rare, {fires_only} fires-only, "
           f"{sum(not row.by_counts for row in chosen.values())} always), {len(cards)} wording "
           f"cards; * marks a scenario variant of a polarity the counts lack")
 

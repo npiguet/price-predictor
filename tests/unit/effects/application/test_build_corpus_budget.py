@@ -127,9 +127,9 @@ def test_added_copies_carry_their_rule_and_natural_copies_none(budget_build):
     assert _drawn_rules_of(training, f"{game}.plain") <= {()}
 
 
-def test_the_manifest_reports_the_rule_row_and_its_one_side(budget_build):
+def test_the_manifest_reports_the_rule_row_and_its_unequal_halves(budget_build):
     """FR-054, FR-054a, FR-060: a fires-only rule's half is filled from its
-    records, the other half stays its shortfall and the rule is one-sided."""
+    records, the other half stays its shortfall and the rule's halves stay unequal."""
     store, game = budget_build
     manifest = store.load()
     row = manifest.rules["resolution-effect"][_BUDGET_RULE]["fires"]
@@ -141,7 +141,7 @@ def test_the_manifest_reports_the_rule_row_and_its_one_side(budget_build):
     assert row.shortfall == max(0, row.share - len(tagged))
     assert manifest.rules["resolution-effect"][_BUDGET_RULE]["does_not_fire"].shortfall == (
         row.share)
-    assert manifest.one_sided_rules == {"resolution-effect": (_BUDGET_RULE,)}
+    assert manifest.unequal_half_rules == {"resolution-effect": (_BUDGET_RULE,)}
     assert manifest.budgeted_rules == {_BUDGET_RULE}
     # The damaged creature carries damage_taken, so the output is effective.
     assert manifest.effective_rule_outputs[_BUDGET_RULE] == ("damage_taken",)

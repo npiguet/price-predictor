@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * A directed rule's precondition binds only boards where the variant's
+ * A directed rule's precondition binds only boards where the scenario variant's
  * forced play, or the fact its edit takes away, works: the
  * mana a cast needs is asked colours included, a target is one the spell can
  * take, a reanimation spell can return the creature card that is there, mana
@@ -93,7 +93,7 @@ class PlayablePreconditionsTest {
 
     /**
      * Arcanum Wings on Black Knight (protection from white), Wild Growth in
-     * hand: the Holy Strength the variant puts in hand fails on the Knight as
+     * hand: the Holy Strength the scenario variant puts in hand fails on the Knight as
      * Wild Growth does, so the fork would show no exchange.
      */
     @Test

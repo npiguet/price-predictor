@@ -32,7 +32,7 @@ class DirectedForkPlayedForwardKeptRecordsTest extends DirectedForkPlayedForward
     //
     // Each case plays with no decision candidate sampled, live or in the
     // fork: the fork's records still hold the bound card's candidates, which
-    // its variant keeps, and the live game's hold none.
+    // its scenario variant keeps, and the live game's hold none.
 
     /** A case's board: the game and the card whose records the case reads. */
     record Setup(Game game, Card host) {

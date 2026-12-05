@@ -33,18 +33,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The registry's contract with the catalogue (D1): every registered rule
- * names a scenario that lists it, and every registered variant is a
+ * names a scenario that lists it, and every registered scenario variant is a
  * contrasting scenario variant of that scenario classified into the same operation.
  *
  * <p>Read from {@code rules/scenarios/*.json} rather than restated, so a
- * reclassified variant fails here before a directed fork labels its records
+ * reclassified scenario variant fails here before a directed fork labels its records
  * with an operation the catalogue no longer gives it.
  */
 class DirectedRulesContractTest {
 
     private static final Path SCENARIOS = Path.of("..", "rules", "scenarios");
 
-    /** One scenario as the contract reads it: the rules it lists and each variant's operation. */
+    /** One scenario as the contract reads it: the rules it lists and each scenario variant's operation. */
     private record Scenario(List<String> rules, Map<String, Optional<String>> operations, List<String> cards) {
     }
 
@@ -86,7 +86,7 @@ class DirectedRulesContractTest {
         return list(value).stream().map(String::valueOf).toList();
     }
 
-    /** Each variant's operation, by label. */
+    /** Each scenario variant's operation, by label. */
     private static Map<String, Optional<String>> operationsOf(Map<?, ?> scenario) {
         Map<String, Optional<String>> operations = new HashMap<>();
         for (Object v : list(scenario.get("variants"))) {
@@ -97,7 +97,7 @@ class DirectedRulesContractTest {
     }
 
     /**
-     * The variant's operation name. An unclassifiable variant's operation is an
+     * The scenario variant's operation name. An unclassifiable scenario variant's operation is an
      * object, the base's absent: neither is an operation a fork can apply.
      */
     private static Optional<String> operationOf(Map<?, ?> variant) {
@@ -138,9 +138,9 @@ class DirectedRulesContractTest {
         rule.variants().forEach((label, application) -> {
             Optional<String> classified = scenario.operations().get(label);
             if (classified == null) {
-                wrong.add(id + ": scenario " + named + " has no variant " + label);
+                wrong.add(id + ": scenario " + named + " has no scenario variant " + label);
             } else if (!Objects.equals(classified, Optional.of(application.operation().wireName()))) {
-                wrong.add(id + ": variant " + label + " is classified "
+                wrong.add(id + ": scenario variant " + label + " is classified "
                         + classified.orElse("as no operation") + ", registered "
                         + application.operation().wireName());
             }
@@ -203,7 +203,7 @@ class DirectedRulesContractTest {
         assertEquals(List.of(), disagreements(DirectedRules.registered(), scenarios()));
     }
 
-    /** 704.5f-1's {@code counters} variant is classified {@code counters}. */
+    /** 704.5f-1's {@code counters} scenario variant is classified {@code counters}. */
     @Test
     void aVariantClassifiedAsRegisteredAgrees() throws IOException {
         assertEquals(List.of(), disagreements(
@@ -215,7 +215,7 @@ class DirectedRulesContractTest {
         List<String> wrong = disagreements(
                 DirectedRules.of(rule("704.5f", "704.5f-1", "no-such-variant", ForkOperation.PT)), scenarios());
         assertEquals(1, wrong.size(), wrong.toString());
-        assertTrue(wrong.get(0).contains("has no variant no-such-variant"), wrong.get(0));
+        assertTrue(wrong.get(0).contains("has no scenario variant no-such-variant"), wrong.get(0));
     }
 
     @Test
@@ -268,7 +268,7 @@ class DirectedRulesContractTest {
 
     /**
      * The registry is tied to its scenarios by more than ids and labels.
-     * A card a rule class names (the Hill Giant a variant puts in a
+     * A card a rule class names (the Hill Giant a scenario variant puts in a
      * creature's place, the Lightning Bolt it puts in a library) is one of
      * the cards of the scenarios its registrations name: a rule that drifted
      * to another card would fork a board the scenario does not describe. A

@@ -774,7 +774,7 @@ class LossyForks:
     protection fork's ten records count ten times among the records. The
     wire names no fork, so the forks are counted as groups of records alike
     in game, game turn and origin (``RecordOrigin``: a probe also by the record
-    it mirrors, a directed fork by its variant and operation): two forks of one
+    it mirrors, a directed fork by its scenario variant and operation): two forks of one
     kind taken in one turn of one game count once, while an intervention and
     a protection fork there are two, so the fork count is a lower bound and
     both figures are reported.

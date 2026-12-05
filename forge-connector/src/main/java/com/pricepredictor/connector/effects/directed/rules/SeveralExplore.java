@@ -38,7 +38,7 @@ import java.util.Optional;
  *
  * <p>Scenario variant {@code branchwalker_in_the_bears_place} ({@code replace_card}):
  * Merfolk Branchwalker is in that creature's place, so two creatures explore,
- * one at a time, and two cards are revealed: the rule's {@code fires} side,
+ * one at a time, and two cards are revealed: the rule's {@code fires} polarity,
  * which the counts lack. Nothing moved the Branchwalker there, so its own
  * enters trigger does not explore.
  */

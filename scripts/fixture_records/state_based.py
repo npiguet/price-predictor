@@ -117,7 +117,7 @@ def _has_unresolved_zone_change(record: dict) -> bool:
 
 
 def sba_fires(check: str) -> Test:
-    """A death the ``sba_zone_move`` detector puts on the rule's fires side and
+    """A death the ``sba_zone_move`` detector tags ``fires`` for the rule and
     sees happen: the detector itself picks the record, so the fixture holds
     what the family test reads. Only effect halves with an unresolved
     battlefield death are parsed, which keeps the scan cheap."""

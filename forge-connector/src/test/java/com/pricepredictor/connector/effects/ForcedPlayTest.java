@@ -46,7 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * A directed fork's forced play (FR-010b), piece by piece: a live game set
- * up at a boundary, a test rule whose variant forces one play, the fork taken
+ * up at a boundary, a test rule whose scenario variant forces one play, the fork taken
  * there by the game's recording and played to the end of the turn; the
  * fork's records show the play made as named, and a play that cannot be made
  * ends the fork as a counted refusal with nothing written.

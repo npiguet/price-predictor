@@ -16,7 +16,7 @@ import forge.game.player.Player;
  * <p>The counter table is written directly: putting counters on or removing
  * them in play fires counter-added and counter-removed triggers and
  * replacements (Hardened Scales, Doubling Season) and adds to the counters
- * put this turn, none of which a variant states. A card's whole table is
+ * put this turn, none of which a scenario variant states. A card's whole table is
  * handed back at once, so a keyword counter (a flying counter) still grants
  * its keyword.
  *

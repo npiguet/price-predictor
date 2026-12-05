@@ -17,6 +17,6 @@ import java.util.Optional;
 @FunctionalInterface
 public interface BoardPrecondition {
 
-    /** The objects the variants act on, or empty when the board does not meet the base variant. */
+    /** The objects the scenario variants act on, or empty when the board does not meet the base variant. */
     Optional<Binding> bind(Game live);
 }

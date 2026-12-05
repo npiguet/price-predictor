@@ -77,7 +77,7 @@ def test_scenario_1_a_short_rule_repeats_to_the_reuse_cap_and_reports_its_shortf
     assert (fires.share, nots.share) == (5_000, 5_000)
     assert fires.written_total + nots.written_total == 8_000
     assert fires.shortfall + nots.shortfall == 2_000
-    assert "x" not in budgets.one_sided.get(KLASS, ())
+    assert "x" not in budgets.unequal_halves.get(KLASS, ())
 
 
 def test_scenario_2_a_copy_goes_to_the_rule_further_below_its_share():
@@ -104,10 +104,10 @@ def test_scenario_7_one_polarity_fills_and_the_other_stays_short_and_is_named():
     assert (fires.share, nots.share) == (5_000, 5_000)
     assert (fires.written_total, nots.written_total) == (5_000, 1_600)
     assert fires.shortfall + nots.shortfall == 3_400
-    assert "x" in budgets.one_sided[KLASS]
+    assert "x" in budgets.unequal_halves[KLASS]
 
 
-def test_a_short_side_is_never_given_to_the_other():
+def test_a_short_half_is_never_given_to_the_other():
     records = make(10, ("x", FIRES)) + make(1, ("x", NOT), shape=Shape(start=10))
     budgets = plan(records, target=1_000)
     assert written(budgets, "x", NOT) == 4
@@ -243,8 +243,8 @@ def test_a_fork_record_is_written_and_left_out_of_available():
     assert row.written == {"forge_ai": 2, "fork": 3}
 
 
-def test_a_side_only_forks_show_keeps_its_row():
-    """Deathtouch's near miss is a probe that strips it: the side has no
+def test_a_polarity_only_forks_show_keeps_its_row():
+    """Deathtouch's near miss is a probe that strips it: the polarity has no
     record available and its probes' copies written."""
     records = (make(2, ("x", FIRES), shape=Shape(natural=1))
                + make(3, ("x", NOT), shape=Shape(start=2, natural=1, source=RuleSource.FORK)))

@@ -10,7 +10,7 @@ import forge.game.card.Card;
  * <p>A setting effect in layer 7b with a fresh timestamp, the way a "becomes
  * a 3/3" effect sets it: it applies after every earlier setting effect, and
  * the boosts and counters of layers 7c and 7d still apply on top, so a
- * variant's "toughness 3 instead of 2" changes the base and nothing else. It
+ * scenario variant's "toughness 3 instead of 2" changes the base and nothing else. It
  * carries no static ability, so the static check does not take it away.
  *
  * @param creature  the fork's creature

@@ -29,7 +29,7 @@ import java.util.Optional;
  * battlefield zone for ascend, has no city's blessing, and holds an instant
  * or sorcery with ascend it has the untapped lands for. It binds the player
  * and the spell. The live game, at nine, is
- * the common side; the fork adds the rare fact.
+ * the common polarity; the fork adds the rare fact.
  *
  * <p>Scenario variant {@code ten_permanents} ({@code add_permanent}): the player also
  * controls a tapped Island, its tenth permanent, which makes no mana this

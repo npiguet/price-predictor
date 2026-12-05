@@ -13,13 +13,13 @@ import java.lang.reflect.Field;
  * no silent setter: {@code Player.setLife} goes through {@code gainLife} or
  * {@code loseLife}, which fire the life-gained and life-lost triggers (Ajani's
  * Pridemate, Sanguine Bond), run the can't-gain and can't-lose replacements
- * and add to the life gained or lost this turn. A variant's "the player is at
+ * and add to the life gained or lost this turn. A scenario variant's "the player is at
  * 5 life" states none of that. The player view, which only the desktop
  * interface reads, is left as it was; the engine, the AI and the snapshot read
  * the field.
  *
  * <p>The life the player started the turn with is set to the same total: the
- * variant's player has been at that life since the turn began, and a script
+ * scenario variant's player has been at that life since the turn began, and a script
  * comparing the two ({@code LifeStartedThisTurnWith}) reads no change the
  * edit made.
  *

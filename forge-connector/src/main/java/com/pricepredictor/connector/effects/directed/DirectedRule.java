@@ -13,7 +13,7 @@ import java.util.function.Consumer;
 /**
  * A registration for directed forks (D1): the rules it forks for, its board
  * precondition and, per contrasting scenario variant, the application that makes that
- * variant out of the bound board.
+ * scenario variant out of the bound board.
  *
  * <p>Rules that share a board, a binding and an edit are one registration
  * ({@link #alsoFor}): the scheduler draws, budgets and forks it once, and the
@@ -22,7 +22,7 @@ import java.util.function.Consumer;
  * records under each id, each fork spending a slot of the game's budget.
  *
  * <p>Each rule names its scenario, because a rule may have several and two
- * of them may share a variant label: the label is the scenario's, and the
+ * of them may share a scenario variant label: the label is the scenario's, and the
  * registry contract test checks it against that scenario alone.
  *
  * @param scenarios         each rule id, as {@code --directed-fork-rules} and
@@ -31,7 +31,7 @@ import java.util.function.Consumer;
  *                          waits for, e.g. {@code 704.5f} to {@code 704.5f-1};
  *                          in the order {@code aimed_at} lists them
  * @param boardPrecondition judges the live board against the base variant
- * @param variants          variant label to its application, in the order a
+ * @param variants          scenario variant label to its application, in the order a
  *                          fork draws among them
  */
 public record DirectedRule(
@@ -45,16 +45,16 @@ public record DirectedRule(
         Objects.requireNonNull(boardPrecondition, "boardPrecondition");
         scenarios = Collections.unmodifiableMap(new LinkedHashMap<>(scenarios));
         if (variants.isEmpty()) {
-            throw new IllegalArgumentException(String.join("+", scenarios.keySet()) + " registers no variant");
+            throw new IllegalArgumentException(String.join("+", scenarios.keySet()) + " registers no scenario variant");
         }
         variants = Collections.unmodifiableMap(new LinkedHashMap<>(variants));
     }
 
-    /** One variant of a registration: its label and the application that makes it. */
+    /** One scenario variant of a registration: its label and the application that makes it. */
     public record Variant(String label, Application application) {
     }
 
-    /** A registration of one rule with one variant, the common case. */
+    /** A registration of one rule with one scenario variant, the common case. */
     public static DirectedRule of(
             String rule, String scenario, BoardPrecondition precondition, Variant variant) {
         return new DirectedRule(Map.of(Objects.requireNonNull(rule, "rule"),
@@ -93,8 +93,8 @@ public record DirectedRule(
     }
 
     /**
-     * The objects the variants act on when the live board meets the base
-     * variant, else empty.
+     * The objects the scenario variants act on when the live board meets the base
+     * scenario variant, else empty.
      *
      * <p>A precondition that throws reads as not met: it is asked of every
      * board a game reaches, and a card it did not foresee is no reason to

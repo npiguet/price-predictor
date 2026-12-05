@@ -1,8 +1,8 @@
 """The ten changes a directed fork applies to a copied game (FR-011).
 
 A module of its own because both the record envelope (``records.py``, a
-directed fork's ``directed`` tag) and the rules catalogue (a variant's
-``operation``) name it, and the catalogue already imports the records.
+directed fork's ``directed`` tag) and the rules catalogue (a scenario
+variant's ``operation``) name it, and the catalogue already imports the records.
 
 Mirrored by the Java ``ForkOperation`` enum; ``ForkOperationContractTest`` and
 ``test_fork_operation.py`` each read the other side's source and pin the

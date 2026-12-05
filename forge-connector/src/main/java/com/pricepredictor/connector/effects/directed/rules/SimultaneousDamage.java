@@ -30,8 +30,8 @@ import java.util.Optional;
  * toughness less its marked damage and the attacker can be destroyed and takes
  * that damage (not indestructible, not protected from white), so the attacker
  * dies in the first-strike step having dealt no damage: the scenario's
- * {@code does_not_fire} side, the near miss. An attacker the Knight leaves
- * alive shows neither side. It
+ * {@code does_not_fire} polarity, the near miss. An attacker the Knight leaves
+ * alive shows neither polarity. It
  * binds the attacker and the blocker.
  *
  * <p>Scenario variant {@code knight_in_the_bears_place} ({@code replace_card}): the blocker
