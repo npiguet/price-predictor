@@ -234,7 +234,7 @@ Per class, rule and polarity, each count split by `RuleSource`:
 ### CorpusManifest (extended)
 
 Adds `rule_counts`, `rule_map`, `rule_map_digest`, `effective_outputs`, `rules` (class → rule → polarity → `RuleRow`),
-`one_sided_rules`, `one_sided_conditions`, `unbudgeted_rules` (rule → counts), `left_out_of_half`
+`unequal_half_rules`, `one_sided_conditions`, `unbudgeted_rules` (rule → counts), `left_out_of_half`
 (stratum → half → [rule]), `turn_action_left_out` (subkind → count), `subtypes` and `keywords` (the
 closed lists), `halves` (stratum → half → [game_id]), `validation_rules` (validation stratum → class →
 rule → polarity → `RuleRow`), `record_flags` (class → `fork` | `interventional` | `directed` | `aimed` |

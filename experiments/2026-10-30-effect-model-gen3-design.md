@@ -679,7 +679,7 @@ which its effect happens, or no near-miss record at all, and one of its scenario
 704.5f is enabled as well, because the first pilot checks the directed forks on it. Each enabled
 rule gets its hand-written board precondition.
 
-**One coverage round deals the cards of the rare and one-sided rules' scenarios.** A directed fork
+**One coverage round deals the cards of the directed rules' scenarios.** A directed fork
 waits for its rule's base board, and a rule that needs a card self-play rarely deals rarely gets that
 board. `collect-coverage --wording-cards` narrows a coverage round to a list of cards, here every
 card named in those rules' scenarios. The round runs beside the coverage round of cards with an
@@ -1609,8 +1609,8 @@ each fixed on master.
 
 ### The random player keeps gen-2's share of one match in four
 
-**Gen-3 keeps gen-2's random-player share.** The rules the per-rule counts over gen-2's corpus find
-rare or one-sided go to directed forks and to a coverage round of their scenarios' cards instead
+**Gen-3 keeps gen-2's random-player share.** The rules gen-2's corpus shows rarely or with one
+polarity only go to directed forks and to a coverage round of their scenarios' cards instead
 ([above](#a-directed-fork-needs-an-operation-and-a-trigger-on-the-live-board)). The paragraphs below
 give the case for and against a larger share.
 

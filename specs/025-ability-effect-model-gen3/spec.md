@@ -55,8 +55,8 @@ State on master when this feature starts (the gen-3 record's Result):
   stack and stop, so playing a fork on is new; the fork's copy carries the live game's delayed
   triggers and end-of-turn effects.
 - Q: How does a rule's share divide between its `fires` records and its near misses? → A:
-  Equally. Each polarity draws half the rule's share, a short side repeats up to the reuse cap, the
-  manifest names a rule left one-sided, and `other` records count toward the rule without a half
+  Equally. Each polarity draws half the rule's share, a short half repeats up to the reuse cap, the
+  manifest names a rule whose halves stay unequal, and `other` records count toward the rule without a half
   of their own (FR-054a).
 - Q: What happens to a rule whose confirmed Forge departure is accepted? → A: The scenario's
   expected outcome is rewritten to Forge's behaviour, and the rule returns to the rule tests,
@@ -438,7 +438,8 @@ near misses, and the build adds copies of a rule's records until each half is re
 reuse cap and the text cap. Each added copy carries the rule it was drawn for. Turn and step
 conditions are balanced met against unmet. Rare protection qualities get examples from
 rule-labelled copies, altered-card scripts and interventional forks. The manifest records per-rule
-counts, budgets, shortfalls per polarity, and one-sided conditions and rules.
+counts, budgets, shortfalls per polarity, the conditions seen met only or unmet only, and the
+rules whose polarity halves stay unequal.
 
 **Why this priority**: The rule balance is gen-3's goal, and the trainer refuses a corpus without
 per-rule counts.
@@ -467,7 +468,7 @@ copies carry none.
 7. **Given** the class of scenario 1 and a rule with 1,600 `fires` and 400 `does_not_fire` records
    and a reuse cap of 4, **When** `build-corpus` runs, **Then** each polarity's half is 5,000,
    `fires` is written 5,000 times, `does_not_fire` 1,600 times, the shortfall is 3,400, and the
-   manifest names the rule as one-sided in that class.
+   manifest names the rule as one whose halves stay unequal in that class.
 8. **Given** a records set holding `turn_action` records, **When** `build-corpus` runs, **Then**
    none of them is written to any stratum, and the manifest counts them by subkind.
 
@@ -1173,8 +1174,8 @@ and that the reporting half never enters the control score.
   no added copy, and no added copy is drawn for it; its records are still counted per polarity and
   keep their natural share, and the manifest names it as unbudgeted.
 - **FR-054a**: Within a rule's share, records of polarity `fires` and records of polarity
-  `does_not_fire` MUST each draw half. A short side repeats up to the reuse cap, and the rest of
-  its half stays unfilled as the rule's shortfall; it is not given to the other side. Records of
+  `does_not_fire` MUST each draw half. A short half repeats up to the reuse cap, and the rest of
+  it stays unfilled as the rule's shortfall; it is not given to the other half. Records of
   polarity `other` count toward the rule's written records and draw no half of their own. Every
   rule whose two sides stay unequal in a class MUST be named in the manifest.
 - **FR-055**: A record tagged with several rules MUST count toward each; each added copy MUST be
@@ -1315,7 +1316,7 @@ and that the reporting half never enters the control score.
   MUST NOT.
 - **FR-060**: The manifest MUST add the per-rule counts (FR-008's shape, four sources), per class
   and rule, by polarity, a row of the records available (distinct tagged records, fork records left out: a report figure no budget decision reads), written (every copy, fork copies included), added (the copies the budgets drew) and drawn (those drawn for this rule), each split by the same sources, and the share and shortfall, which are not split by source (the share is null on `other` and on an unbudgeted rule), for the training stratum and for each validation stratum, the one-sided conditions
-  and one-sided rules (FR-054a), the unbudgeted rules with their counts (FR-054), and the closed subtype
+  and the rules whose polarity halves stay unequal (FR-054a), the unbudgeted rules with their counts (FR-054), and the closed subtype
   and keyword lists the records name (the startup check's reference); per class, the kept records collected as forks,
   interventions, directed forks, aimed or degraded, and the resolutions acting only through
   runtime-only keys; the placement thresholds and the keyword-definition file's hash the build ran
@@ -1576,7 +1577,8 @@ and that the reporting half never enters the control score.
 - **SC-006**: After all input and output changes, the map's rerun reports a learnable count, and
   every rule it reports learnable after gen-3 lists an output and no missing input.
 - **SC-007**: A gen-3 curated corpus's manifest gives, for every tagged rule in every class, its
-  share, written count and shortfall per polarity, and every one-sided condition and rule.
+  share, written count and shortfall per polarity, every one-sided condition and every rule whose
+  polarity halves stay unequal.
 - **SC-008**: A training run selects its checkpoint by control score, and its scorecard reports
   every probe and the rule tests on the reporting half, which never entered selection.
 - **SC-009**: A gen-3 checkpoint loads in `encode-abilities`, `evaluate-effect-model` and the

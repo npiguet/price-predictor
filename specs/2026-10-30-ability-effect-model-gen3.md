@@ -1182,8 +1182,8 @@ The verdict head gains a column for `timing` and one for each identifier of
   per record. A record leaves the rounds once none of its rules is below its half. The reuse cap and `--text-cap` bound the added copies.
 - Added copies come on top of the class budget.
 - Within a rule's share, records of polarity `fires` and records of polarity
-  `does not fire` each draw half. A short side repeats up to the reuse cap. The rest of its
-  half stays unfilled, as the rule's shortfall, and is not given to the other side.
+  `does not fire` each draw half. A short half repeats up to the reuse cap. The rest of it
+  stays unfilled, as the rule's shortfall, and is not given to the other half.
 - Records of polarity `other` count toward the rule's written records and draw no half of
   their own.
 - A record tagged with several rules counts toward each. Each added copy is drawn for the
@@ -1193,7 +1193,7 @@ The verdict head gains a column for `timing` and one for each identifier of
   one added copy was drawn for.
 - The manifest records, per class, rule and polarity, the records available, the share,
   the records written and the shortfall, each split by the sources of § 5.2, and
-  names every rule whose two sides stay unequal in a class. The records available are the
+  names every rule whose two polarity halves stay unequal in a class. The records available are the
   distinct tagged records of the rule with fork records left out, a figure the manifest
   reports and no budget decision reads; the records written count every copy, fork copies
   included.
@@ -1638,7 +1638,7 @@ Printed output
 | effect-record shards | by collection | gen-3 records, `generation: 3`, aimed records marked by `aimed_at` (§ 8.1) |
 | `rules/directed-fork-rules.txt`, `rules/coverage-wording-cards.txt`, `rules/directed-fork-counts.json` | by `rules_catalogue.py directed-rules` | the rules the full collection's directed forks run for (§ 6), the cards of the wording-card coverage round (§ 8.11), and the part of the counts the list is decided from |
 | curated shards | by `build-corpus` | every record carries `curation` (natural share, copies, drawn rule, drawn rules, condition and outcome entities, class weight); a protection copy is the synthetic record `<record_id>~pc<i>` (§ 12.1, § 12.3) |
-| `manifest.json` | by `build-corpus` | adds per-rule counts by source (§ 5.2), the map snapshot: each tagged rule's verdict and outputs, with the map's content hash, and each rule's effective outputs (§ 12.1), per-rule budgets per polarity, one-sided rules and unbudgeted rules (§ 12.1), one-sided conditions (§ 12.2), rules left out of a validation half and `turn_action` records left out by subkind (§ 12.4), the closed subtype and keyword lists (§ 11.2, § 11.3), and each validation stratum's selection and reporting halves (§ 14.2) |
+| `manifest.json` | by `build-corpus` | adds per-rule counts by source (§ 5.2), the map snapshot: each tagged rule's verdict and outputs, with the map's content hash, and each rule's effective outputs (§ 12.1), per-rule budgets per polarity, the rules whose polarity halves stay unequal and unbudgeted rules (§ 12.1), one-sided conditions (§ 12.2), rules left out of a validation half and `turn_action` records left out by subkind (§ 12.4), the closed subtype and keyword lists (§ 11.2, § 11.3), and each validation stratum's selection and reporting halves (§ 14.2) |
 | the `rule-counts` file (`--output`) | by `rule-counts` | per-rule counts by source over a records set (§ 5.2), and per rule its carriers with the lines its tags act through (§ 8.15) |
 | the altered-card tree (`--altered-card-scripts`) | by `collect-altered-cards` | altered-card scripts of both rounds, named by their script's hash, with their sidecars (§ 8.15) |
 | `selection-set-<corpus digest>.json` in `--probe-set-dir` | by the freeze | per validation stratum and half: the probe items, the grid records, the rule tests and the deviance sample; the balance ratio r, each item's standard error, the items left out by the precision target and the thresholds; a content digest (§ 14.2) |
