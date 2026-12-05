@@ -92,7 +92,7 @@ each applied to every slot, to `[ACT]` only, and to card slots only.
 ## Scorecard
 
 `output/effects/reports/knowledge-probes-<checkpoint stem>-<date>/scorecard.json`, shape in
-[data-model.md § Scorecard](../data-model.md#scorecard). Tables beside it, one markdown file per family.
+[data-model.md § Scorecard](../data-model.md#scorecard-new). Tables beside it, one markdown file per family.
 
 ## Budget
 
