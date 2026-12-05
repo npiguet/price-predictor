@@ -1,6 +1,6 @@
 # Data Model: One-Shot Sealed Deck Picker
 
-**Branch**: `017-one-shot-deck-picker` | **Date**: 2026-05-20 | **Spec**: [spec.md](spec.md)
+**Branch**: `017-deck-picker` | **Date**: 2026-05-20 | **Spec**: [spec.md](spec.md)
 
 This document enumerates the entities, configs, runtime tensors, and on-disk
 artifacts the picker feature introduces or consumes. Each entry lists fields,

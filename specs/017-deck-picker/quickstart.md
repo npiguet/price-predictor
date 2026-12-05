@@ -1,6 +1,6 @@
 # Quickstart: One-Shot Sealed Deck Picker
 
-**Branch**: `017-one-shot-deck-picker` | **Spec**: [spec.md](spec.md)
+**Branch**: `017-deck-picker` | **Spec**: [spec.md](spec.md)
 
 End-to-end walkthrough: from a checked-out repository to a trained picker
 participating in self-play matches.

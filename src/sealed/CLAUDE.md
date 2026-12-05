@@ -5,7 +5,7 @@ Entry point: `python -m sealed <subcommand>` (see `src/sealed/infrastructure/cli
 This file lists the rules to respect and the file formats. It does not describe the commands:
 
 - Flags, defaults and what each run logs: each subcommand's `--help`.
-- What each stage specifies: `specs/2026-03-28-sealed-deck-picker.md`, `specs/2026-04-23-distributed-match-generation.md`, `specs/2026-04-27-encoder-fine-tuning.md`, `specs/2026-05-03-card-winnability-pretraining.md`, `specs/2026-05-19-one-shot-deck-picker.md`.
+- What each stage specifies: `specs/2026-03-28-sealed-deck-picker.md`, `specs/2026-04-23-distributed-match-generation.md`, `specs/2026-04-27-encoder-fine-tuning.md`, `specs/2026-05-03-card-winnability-pretraining.md`, `specs/2026-05-19-deck-picker.md`.
 - Why, and every benchmark: the sealed records under `experiments/`.
 
 ## Topic files — read on demand

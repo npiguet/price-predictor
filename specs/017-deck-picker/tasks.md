@@ -4,7 +4,7 @@ description: "Task list for One-Shot Sealed Deck Picker implementation"
 
 # Tasks: One-Shot Sealed Deck Picker
 
-**Input**: Design documents from `/specs/017-one-shot-deck-picker/`
+**Input**: Design documents from `/specs/017-deck-picker/`
 **Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/cli.md, contracts/checkpoint-format.md
 
 **Tests**: MANDATORY per the project constitution (Principle I: Fast Automated Tests). Every new module ships with unit tests; no integration tests (the end-to-end Forge validation is a documented manual procedure per spec § "End-of-training Forge validation").
@@ -137,7 +137,7 @@ Single project, hexagonal layout under `src/sealed/` (`domain` → `application`
 - [X] T033 [P] Add `deck_picker.py`, `train_picker.py`, `pick_decks.py`, `picker_store.py` to the "Key modules inside `sealed`" listing in `CLAUDE.md`.
 - [X] T034 Run `ruff check src/ tests/` and fix any new lint findings introduced by the picker modules.
 - [X] T035 Run the full `pytest` unit suite (`pytest tests/unit/sealed/`) and confirm all picker tests pass; confirm the fast suite stays fast (Principle I).
-- [X] T036 Walk through `specs/017-one-shot-deck-picker/quickstart.md` Steps 2–4 against a small real pools file to confirm the documented commands and outputs match the implementation.
+- [X] T036 Walk through `specs/017-deck-picker/quickstart.md` Steps 2–4 against a small real pools file to confirm the documented commands and outputs match the implementation.
 
 > **Note**: FR-031 (baseline auditor scorer correlation over the match-outcomes corpus) and the cold-start sanity check (spec § 3.6) are documented manual procedures, not code — no implementation task. They are described in `quickstart.md` Step 1 and the spec.
 

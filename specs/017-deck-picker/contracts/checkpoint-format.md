@@ -1,6 +1,6 @@
 # Checkpoint Format: One-Shot Sealed Deck Picker
 
-**Branch**: `017-one-shot-deck-picker` | **Spec**: [spec.md](../spec.md)
+**Branch**: `017-deck-picker` | **Spec**: [spec.md](../spec.md)
 
 The picker persists training-run state as PyTorch `.pt` files in
 `models/sealed/picker/`. Schema mirrors `LoadedScorerCheckpoint`

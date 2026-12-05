@@ -1,6 +1,6 @@
 # CLI Contracts: One-Shot Sealed Deck Picker
 
-**Branch**: `017-one-shot-deck-picker` | **Spec**: [spec.md](../spec.md)
+**Branch**: `017-deck-picker` | **Spec**: [spec.md](../spec.md)
 
 Two new subcommands are added to the `sealed` CLI (`python -m sealed`).
 Existing subcommands are unchanged.

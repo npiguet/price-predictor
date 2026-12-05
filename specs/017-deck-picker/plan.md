@@ -1,7 +1,7 @@
 # Implementation Plan: One-Shot Sealed Deck Picker
 
-**Branch**: `017-one-shot-deck-picker` | **Date**: 2026-05-20 | **Spec**: [spec.md](spec.md)
-**Input**: Feature specification from `/specs/017-one-shot-deck-picker/spec.md`
+**Branch**: `017-deck-picker` | **Date**: 2026-05-20 | **Spec**: [spec.md](spec.md)
+**Input**: Feature specification from `/specs/017-deck-picker/spec.md`
 
 ## Summary
 
@@ -70,7 +70,7 @@ Full survey: [research.md#codebase-survey](research.md#codebase-survey).
 ### Documentation (this feature)
 
 ```text
-specs/017-one-shot-deck-picker/
+specs/017-deck-picker/
 ├── plan.md                          # This file
 ├── research.md                      # Codebase survey + Phase 0 design decisions
 ├── data-model.md                    # Entities, configs, runtime tensors, artifacts

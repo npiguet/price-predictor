@@ -11,7 +11,7 @@ per-pool search (`build-decks`: greedy + simulated annealing against the
 scorer, up to 200 swap iterations with restarts), gen-5 trains a
 learned deck picker, called the **picker**, that ranks a whole pool in a single forward
 pass and reads off a deck via a deterministic walk (spec
-[`017-one-shot-deck-picker`](../specs/017-one-shot-deck-picker/spec.md)).
+[`017-deck-picker`](../specs/017-deck-picker/spec.md)).
 
 The framing that organizes everything below: the picker is an **amortized
 optimizer** and the SA builder is an **explicit** one. The builder refines

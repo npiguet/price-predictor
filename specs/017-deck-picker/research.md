@@ -1,6 +1,6 @@
 # Research: One-Shot Sealed Deck Picker
 
-**Branch**: `017-one-shot-deck-picker` | **Date**: 2026-05-20 | **Spec**: [spec.md](spec.md)
+**Branch**: `017-deck-picker` | **Date**: 2026-05-20 | **Spec**: [spec.md](spec.md)
 
 This document records the codebase survey (Constitution Principle VII) and the
 Phase 0 design decisions that resolve the open questions left by the spec.

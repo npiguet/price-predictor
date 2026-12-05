@@ -1,9 +1,9 @@
 # Feature Specification: One-Shot Sealed Deck Picker
 
-**Feature Branch**: `017-one-shot-deck-picker`
+**Feature Branch**: `017-deck-picker`
 **Created**: 2026-05-19
 **Status**: Draft
-**Input**: User description: "I need to implement the feature that is described in ./specs/2026-05-19-one-shot-deck-picker.md"
+**Input**: User description: "I need to implement the feature that is described in ./specs/2026-05-19-deck-picker.md"
 
 ## User Scenarios & Testing *(mandatory)*
 
