@@ -167,6 +167,35 @@ add to a records directory collected against another digest, and `build-corpus` 
 records too. Gen-3's records collected before the change would therefore no longer build into a
 corpus with the new conversion.
 
+### Two words in the effects code mean something other than the glossaries say
+
+**The effects code calls an evaluation baseline a "variant", a third meaning beside the two the
+effects glossary gives the word.** The glossary's altered card is a real card's script with one
+parameter changed, and its scenario variant is one version of a scenario's board. The `--variant`
+flag of `train-effect-model` and `encode-abilities` is neither. It chooses between the shipping
+model, `full`, and its four baselines. A baseline is the same model trained with part of its input
+zeroed or with its text encoder replaced, so that the evaluation can measure what that part adds:
+- `identity` replaces the encoder by a vector learned for each text, so it can memorize what a seen
+  text does and knows nothing of an unseen one.
+- `state-only` zeroes every ability's vector and reads only the board state.
+- `no-state` zeroes the board state and the board's abilities, and reads only the acting ability.
+- `taxonomy` replaces the encoder by a vector built from the ability's Forge API type and parameter
+  names.
+
+`evaluate-effect-model --variant-checkpoint NAME=PATH` names the checkpoint of the baseline to
+compare against. The checkpoint field that records which one a run trained, the ability cache's
+`.{variant}` file suffix and the error refusing a mismatched baseline checkpoint carry the same
+word. Gen-3 keeps these names.
+
+**About 450 uses of "seat" in the effects code mean a player in a game, but the draft glossary's
+seat is a drafter's position at a draft table.** The effects glossary already names the random
+player that way and lists "random seat" as a term to avoid. The code still says seat in the
+connector's `effects` package and in the `effects` Python package, tests included. The main names
+are `ForkSeats`, `ForcedPlaySeat` and `ForcingSeatController` in Java, and `SeatPolicy`, whether
+the acting player was Forge's AI or the random player, and `seat_games`, the games the random
+player played in, in Python. The random player's own Java classes, `RandomPlayerController` and
+the classes beside it, add about 180 more. Gen-3 keeps these names.
+
 ## Description of the experiment
 
 ### Training draws more of the records a weak output field needs, from the whole corpus
@@ -303,6 +332,21 @@ collection, so that no corpus mixes records keyed both ways.
 line's sidecar entry.** The Python copy of Forge's formatting then serves only the keywords granted
 while a game runs, which no sidecar line describes. The change goes in before the cards are
 converted for gen-4's first collection, so no collected record has to be given up for it.
+
+### The effects code says baseline and player where it says variant and seat
+
+**Gen-4's flags and fields call an evaluation baseline a baseline.** `--variant` becomes
+`--baseline` on `train-effect-model` and `encode-abilities`, and leaving it unset trains or encodes the shipping
+model, which `--variant full` names in gen-3. `--variant-checkpoint NAME=PATH` becomes
+`--baseline-checkpoint NAME=PATH`. The checkpoint field, the cache file suffix and the mismatch
+error follow. Gen-4's loader then refuses gen-3's checkpoints and baseline caches, and gen-4 trains
+and encodes its own. The effects glossary has no entry for baseline and needs one before the
+rename.
+
+**Gen-4 renames every "seat" in the effects code that means a player in a game to player.**
+`ForkSeats`, `ForcedPlaySeat`, `ForcingSeatController`, `SeatPolicy` and `seat_games` are the
+main names, and the random player's Java classes are renamed with them. The draft code keeps its
+seats, which are positions at a draft table.
 
 ## Result
 
