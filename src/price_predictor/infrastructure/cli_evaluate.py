@@ -63,7 +63,7 @@ def _writes_csv(args: argparse.Namespace, per_card: list[dict]) -> bool:
 
 
 def run_evaluate_sklearn(args: argparse.Namespace) -> int:
-    """Evaluate the sklearn model on held-out test data."""
+    """Evaluate the sklearn model on validation data."""
     from price_predictor.application.evaluate import EvaluateModelUseCase
     from price_predictor.infrastructure.model_store import ModelNotFoundError
 
@@ -75,7 +75,7 @@ def run_evaluate_sklearn(args: argparse.Namespace) -> int:
             output_dir=Path(args.output_dir),
             prices_path=Path(args.prices_path),
             printings_path=Path(args.printings_path),
-            held_out_fraction=args.test_split,
+            validation_fraction=args.validation_fraction,
             random_seed=args.random_seed,
         )
     except ModelNotFoundError:
@@ -102,7 +102,7 @@ def run_evaluate_sklearn(args: argparse.Namespace) -> int:
 
 
 def run_evaluate_transformer(args: argparse.Namespace) -> int:
-    """Evaluate the price transformer on the held-out split."""
+    """Evaluate the price transformer on the validation set."""
     from price_predictor.application.evaluate_transformer import evaluate_transformer
 
     vocab_path = Path(args.vocab_path)

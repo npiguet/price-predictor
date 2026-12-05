@@ -30,7 +30,7 @@ def trained_model_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
         prices_path=FIXTURES_DIR / "allprices_sample.json",
         printings_path=FIXTURES_DIR / "allprintings_sample.json",
         output_path=tmp,
-        held_out_fraction=0.2,
+        validation_fraction=0.2,
         random_seed=42,
     )
     return tmp

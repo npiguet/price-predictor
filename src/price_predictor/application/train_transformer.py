@@ -33,7 +33,7 @@ class TransformerTrainResult:
 
     model_path: Path
     best_epoch: int
-    best_held_out_loss: float
+    best_validation_loss: float
     stopped_early: bool
     final_epoch: int
     card_count: int
@@ -146,18 +146,18 @@ def _run_eval_epoch(
 
 
 class _BestCheckpoint:
-    """Tracks the lowest held_out_loss seen and the model weights at that epoch."""
+    """Tracks the lowest validation_loss seen and the model weights at that epoch."""
 
     def __init__(self) -> None:
-        self.best_held_out_loss: float = float("inf")
+        self.best_validation_loss: float = float("inf")
         self.best_epoch: int = 0
         self._state_dict: dict[str, torch.Tensor] | None = None
 
-    def update(self, epoch: int, held_out_loss: float, model: torch.nn.Module) -> bool:
-        """Snapshot model weights when held_out_loss improves. Returns True on new best."""
-        if held_out_loss >= self.best_held_out_loss:
+    def update(self, epoch: int, validation_loss: float, model: torch.nn.Module) -> bool:
+        """Snapshot model weights when validation_loss improves. Returns True on new best."""
+        if validation_loss >= self.best_validation_loss:
             return False
-        self.best_held_out_loss = held_out_loss
+        self.best_validation_loss = validation_loss
         self.best_epoch = epoch
         self._state_dict = {
             k: v.cpu().clone() for k, v in model.state_dict().items()
@@ -173,7 +173,7 @@ class _BestCheckpoint:
 def _train_loop(
     model: CardPriceTransformerModel,
     train_loader: DataLoader,
-    held_out_loader: DataLoader,
+    validation_loader: DataLoader,
     device: torch.device,
     epochs: int,
     lr: float,
@@ -182,7 +182,7 @@ def _train_loop(
 ) -> tuple[int, float, bool, int]:
     """Run the training loop with early stopping.
 
-    Returns (best_epoch, best_held_out_loss, stopped_early, final_epoch).
+    Returns (best_epoch, best_validation_loss, stopped_early, final_epoch).
     """
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr)
 
@@ -203,26 +203,26 @@ def _train_loop(
         train_loss = _run_training_epoch(
             model, train_loader, loss_fn, device, optimizer, scheduler,
         )
-        held_out_loss = _run_eval_epoch(model, held_out_loader, loss_fn, device)
+        validation_loss = _run_eval_epoch(model, validation_loader, loss_fn, device)
         elapsed = time.perf_counter() - epoch_start
 
         print(
             f"Epoch {epoch}/{epochs} — "
-            f"train_loss: {train_loss:.3f}, held_out_loss: {held_out_loss:.3f}, "
+            f"train_loss: {train_loss:.3f}, validation_loss: {validation_loss:.3f}, "
             f"{elapsed:.1f}s"
         )
 
-        if best.update(epoch, held_out_loss, model):
+        if best.update(epoch, validation_loss, model):
             patience_counter = 0
         else:
             patience_counter += 1
             if patience_counter >= patience:
                 print(f"Early stopping triggered at epoch {epoch}")
                 best.restore(model)
-                return best.best_epoch, best.best_held_out_loss, True, epoch
+                return best.best_epoch, best.best_validation_loss, True, epoch
 
     best.restore(model)
-    return best.best_epoch, best.best_held_out_loss, False, epochs
+    return best.best_epoch, best.best_validation_loss, False, epochs
 
 
 @dataclass
@@ -272,22 +272,22 @@ def _build_loaders(
     sampler_exponent: float,
     random_seed: int,
 ) -> tuple[DataLoader, DataLoader]:
-    """Stratified split + oversampled train loader + plain held-out loader."""
+    """Stratified split + oversampled train loader + plain validation loader."""
     buckets_all = [SAMPLING_BUCKETS.index_for(s.price_eur) for s in samples]
-    train_data, held_out_data = train_test_split(
+    train_data, validation_data = train_test_split(
         samples, test_size=0.2, random_state=random_seed, stratify=buckets_all,
     )
-    logger.info("Split: %d train, %d held out", len(train_data), len(held_out_data))
+    logger.info("Split: %d train, %d validation", len(train_data), len(validation_data))
 
     train_dataset = _build_dataset(train_data, max_seq_len, tokenizer, log_offset)
-    held_out_dataset = _build_dataset(held_out_data, max_seq_len, tokenizer, log_offset)
+    validation_dataset = _build_dataset(validation_data, max_seq_len, tokenizer, log_offset)
 
     sampler = _make_weighted_sampler(
         [s.price_eur for s in train_data], exponent=sampler_exponent,
     )
     train_loader = DataLoader(train_dataset, batch_size=batch_size, sampler=sampler)
-    held_out_loader = DataLoader(held_out_dataset, batch_size=batch_size, shuffle=False)
-    return train_loader, held_out_loader
+    validation_loader = DataLoader(validation_dataset, batch_size=batch_size, shuffle=False)
+    return train_loader, validation_loader
 
 
 def _build_model(
@@ -324,7 +324,7 @@ def _finalise_and_save(
     samples: list[TrainingSample],
     cards_skipped: int,
     best_epoch: int,
-    best_held_out_loss: float,
+    best_validation_loss: float,
     stopped_early: bool,
     final_epoch: int,
     epochs: int,
@@ -336,7 +336,7 @@ def _finalise_and_save(
     prices = [s.price_eur for s in samples]
     print(
         f"\nTraining complete. Best epoch: {best_epoch}/{epochs}, "
-        f"held_out_loss: {best_held_out_loss:.3f}. "
+        f"validation_loss: {best_validation_loss:.3f}. "
         + (f"Early stopping triggered at epoch {final_epoch}." if stopped_early else "")
     )
     print(f"Model saved to {model_path}")
@@ -344,7 +344,7 @@ def _finalise_and_save(
     return TransformerTrainResult(
         model_path=model_path,
         best_epoch=best_epoch,
-        best_held_out_loss=best_held_out_loss,
+        best_validation_loss=best_validation_loss,
         stopped_early=stopped_early,
         final_epoch=final_epoch,
         card_count=len(samples),
@@ -385,7 +385,7 @@ def train_transformer(
     )
     _log_sequence_length_stats(max_seq_len, stats)
 
-    train_loader, held_out_loader = _build_loaders(
+    train_loader, validation_loader = _build_loaders(
         loaded.samples, tokenizer, max_seq_len, batch_size,
         log_offset, sampler_exponent, random_seed,
     )
@@ -399,11 +399,11 @@ def train_transformer(
     device = _require_cuda_device()
     model = _build_model(config, device)
 
-    best_epoch, best_held_out_loss, stopped_early, final_epoch = _train_loop(
-        model, train_loader, held_out_loader, device, epochs, lr, patience,
+    best_epoch, best_validation_loss, stopped_early, final_epoch = _train_loop(
+        model, train_loader, validation_loader, device, epochs, lr, patience,
     )
 
     return _finalise_and_save(
         model, config, model_output, loaded.samples, loaded.cards_skipped,
-        best_epoch, best_held_out_loss, stopped_early, final_epoch, epochs,
+        best_epoch, best_validation_loss, stopped_early, final_epoch, epochs,
     )

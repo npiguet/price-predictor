@@ -39,7 +39,7 @@ class TrainModelUseCase:
         prices_path: Path,
         printings_path: Path,
         output_path: Path,
-        held_out_fraction: float = 0.2,
+        validation_fraction: float = 0.2,
         random_seed: int = 42,
     ) -> TrainResult:
         printing_data_map, price_map = build_printing_data_map(printings_path, prices_path)
@@ -78,10 +78,10 @@ class TrainModelUseCase:
 
         logger.info("Feature engineering complete (%d features)", X.shape[1])
 
-        # 8. Train/held-out split
+        # 8. Train/validation set
         if len(training_cards) >= 5:
-            X_train, _X_held_out, y_train, _y_held_out = train_test_split(
-                X, y, test_size=held_out_fraction, random_state=random_seed
+            X_train, _X_validation, y_train, _y_validation = train_test_split(
+                X, y, test_size=validation_fraction, random_state=random_seed
             )
         else:
             # Too few samples for a meaningful split

@@ -38,7 +38,7 @@ def train_kwargs(
         "prices_path": allprices_path,
         "printings_path": allprintings_path,
         "output_path": tmp_path,
-        "held_out_fraction": 0.2,
+        "validation_fraction": 0.2,
         "random_seed": 42,
     }
 
@@ -90,7 +90,7 @@ class TestTrainModelUseCase:
                 prices_path=prices,
                 printings_path=printings,
                 output_path=tmp_path / "out",
-                held_out_fraction=0.2,
+                validation_fraction=0.2,
                 random_seed=42,
             )
 

@@ -32,7 +32,7 @@ class TestEndToEnd:
             prices_path=fixtures_dir / "allprices_sample.json",
             printings_path=fixtures_dir / "allprintings_sample.json",
             output_path=tmp_path / "models",
-            held_out_fraction=0.2,
+            validation_fraction=0.2,
             random_seed=42,
         )
         model_path = train_result.model_path
@@ -77,7 +77,7 @@ class TestEndToEnd:
             output_dir=fixtures_dir / "converted_cards",
             prices_path=fixtures_dir / "allprices_sample.json",
             printings_path=fixtures_dir / "allprintings_sample.json",
-            held_out_fraction=0.2,
+            validation_fraction=0.2,
             random_seed=42,
         )
         assert eval_result.metrics.sample_count > 0
@@ -91,7 +91,7 @@ class TestEndToEnd:
             prices_path=fixtures_dir / "allprices_sample.json",
             printings_path=fixtures_dir / "allprintings_sample.json",
             output_path=tmp_path / "models",
-            held_out_fraction=0.2,
+            validation_fraction=0.2,
             random_seed=42,
         )
         card = Card(
@@ -119,7 +119,7 @@ class TestEndToEnd:
             prices_path=fixtures_dir / "allprices_sample.json",
             printings_path=fixtures_dir / "allprintings_sample.json",
             output_path=tmp_path / "models",
-            held_out_fraction=0.2,
+            validation_fraction=0.2,
             random_seed=42,
         )
         model_path = train_result.model_path

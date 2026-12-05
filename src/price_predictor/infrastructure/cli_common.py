@@ -25,5 +25,5 @@ def add_shared_dataset_args(parser: argparse.ArgumentParser) -> None:
                         default="resources/AllPricesToday.json")
     parser.add_argument("--printings-path", type=str,
                         default="resources/AllPrintings.json")
-    parser.add_argument("--test-split", type=float, default=0.2)
+    parser.add_argument("--validation-fraction", type=float, default=0.2)
     parser.add_argument("--random-seed", type=int, default=42)

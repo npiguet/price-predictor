@@ -97,7 +97,7 @@ def run_train_sklearn(args: argparse.Namespace) -> int:
             prices_path=prices_path,
             printings_path=printings_path,
             output_path=Path(args.model_output),
-            held_out_fraction=args.test_split,
+            validation_fraction=args.validation_fraction,
             random_seed=args.random_seed,
         )
     except ValueError as e:

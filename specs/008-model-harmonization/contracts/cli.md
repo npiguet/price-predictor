@@ -14,7 +14,7 @@ price-predictor train transformer [options]
 - `--prices-path` — AllPricesToday.json path (default: `resources/AllPricesToday.json`)
 - `--printings-path` — AllPrintings.json path (default: `resources/AllPrintings.json`)
 - `--model-output` — Model artifact output directory (default: `./models/<model>/`)
-- `--test-split` — Train/test split ratio (default: `0.2`)
+- `--validation-fraction` — Train/test split ratio (default: `0.2`)
 - `--random-seed` — Random seed (default: `42`)
 
 **Transformer-specific options**:
@@ -49,7 +49,7 @@ price-predictor evaluate transformer [options]
 - `--output-dir` — Converted card text directory (default: `./output`)
 - `--prices-path`, `--printings-path` — Same as train
 - `--model-path` — Model artifact path (default: `./models/<model>/`)
-- `--test-split`, `--random-seed` — Same as train
+- `--validation-fraction`, `--random-seed` — Same as train
 
 **Sklearn-specific options**:
 - `--output-csv` — Optional CSV output path for per-card results

@@ -23,7 +23,7 @@ def trained_model_path(tmp_path: Path) -> Path:
         prices_path=fixtures / "allprices_sample.json",
         printings_path=fixtures / "allprintings_sample.json",
         output_path=tmp_path,
-        held_out_fraction=0.2,
+        validation_fraction=0.2,
         random_seed=42,
     )
     return result.model_path

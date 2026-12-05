@@ -1,4 +1,4 @@
-"""Evaluate transformer use case: compute accuracy metrics on the held-out split."""
+"""Evaluate transformer use case: compute accuracy metrics on the validation set."""
 
 from __future__ import annotations
 
@@ -73,7 +73,7 @@ def evaluate_transformer(
     vocab_path: Path = Path("models/transformer/vocab.txt"),
     random_seed: int = 42,
 ) -> TransformerEvalResult:
-    """Load a saved transformer model and evaluate on the held-out split."""
+    """Load a saved transformer model and evaluate on the validation set."""
     logger.info("Loading transformer model from %s...", model_dir)
     model, config = load_model(model_dir)
     tokenizer = load_tokenizer(vocab_path)
@@ -88,17 +88,17 @@ def evaluate_transformer(
     if len(samples) < 2:
         raise ValueError("Insufficient data for evaluation")
 
-    # Re-derive the 80/20 held-out split using the same seed
+    # Re-derive the 80/20 validation set using the same seed
     from sklearn.model_selection import train_test_split
 
-    _train_data, held_out_data = train_test_split(
+    _train_data, validation_data = train_test_split(
         samples, test_size=0.2, random_state=random_seed
     )
 
-    logger.info("Held-out split: %d cards", len(held_out_data))
+    logger.info("Validation set: %d cards", len(validation_data))
 
     dataset = TransformerTrainingDataset(
-        held_out_data,
+        validation_data,
         max_seq_len=config.max_seq_len,
         tokenizer=tokenizer,
         log_offset=config.log_offset,
@@ -117,7 +117,7 @@ def evaluate_transformer(
 
     abs_errors = np.abs(predicted_prices - actual_prices)
     per_card = []
-    for i, sample in enumerate(held_out_data):
+    for i, sample in enumerate(validation_data):
         per_card.append({
             "name": sample.name,
             "actual_price_eur": round(float(actual_prices[i]), 2),

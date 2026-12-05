@@ -80,7 +80,7 @@ python -m price_predictor train [OPTIONS]
 --printings-path PATH     Path to AllPrintings.json
                           (default: resources/AllPrintings.json)
 --output-path PATH        Path to save trained model (default: models/)
---test-split FLOAT        Fraction for test set (default: 0.2)
+--validation-fraction FLOAT        Fraction for test set (default: 0.2)
 --random-seed INT         Random seed for reproducibility (default: 42)
 ```
 
@@ -139,7 +139,7 @@ python -m price_predictor evaluate [OPTIONS]
                           (default: resources/AllPricesToday.json)
 --printings-path PATH     Path to AllPrintings.json
                           (default: resources/AllPrintings.json)
---test-split FLOAT        Fraction for test set (default: 0.2)
+--validation-fraction FLOAT        Fraction for test set (default: 0.2)
 --random-seed INT         Random seed (default: 42) — must match
                           training seed
 --output-csv PATH         Optional: save per-card results to CSV

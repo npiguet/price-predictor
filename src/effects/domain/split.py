@@ -1,4 +1,4 @@
-"""The held-out split: which ability texts, cards and games a model never trains on.
+"""The split: which ability texts, cards and games a model never trains on.
 
 The split excludes whole games, not rows: a held-out card in the context of a
 training record would leak through its context role.

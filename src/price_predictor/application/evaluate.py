@@ -1,4 +1,4 @@
-"""Evaluate model use case: compute accuracy metrics on held-out test data."""
+"""Evaluate model use case: compute accuracy metrics on validation data."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ class EvaluateResult:
 
 
 class EvaluateModelUseCase:
-    """Load a trained model, re-derive the held-out split, and compute accuracy metrics."""
+    """Load a trained model, re-derive the validation set, and compute accuracy metrics."""
 
     def execute(
         self,
@@ -37,7 +37,7 @@ class EvaluateModelUseCase:
         output_dir: Path,
         prices_path: Path,
         printings_path: Path,
-        held_out_fraction: float = 0.2,
+        validation_fraction: float = 0.2,
         random_seed: int = 42,
     ) -> EvaluateResult:
         # Load model
@@ -54,34 +54,34 @@ class EvaluateModelUseCase:
         if len(eval_cards) < 2:
             raise ValueError("Insufficient data for evaluation")
 
-        # Re-derive the held-out split using the same seed
+        # Re-derive the validation set using the same seed
         all_indices = list(range(len(eval_cards)))
-        _, held_out_indices = train_test_split(
-            all_indices, test_size=held_out_fraction, random_state=random_seed
+        _, validation_indices = train_test_split(
+            all_indices, test_size=validation_fraction, random_state=random_seed
         )
 
-        held_out_cards = [eval_cards[i] for i in held_out_indices]
-        held_out_prices = np.array([eval_prices[i] for i in held_out_indices])
+        validation_cards = [eval_cards[i] for i in validation_indices]
+        validation_prices = np.array([eval_prices[i] for i in validation_indices])
 
-        if len(held_out_cards) == 0:
-            raise ValueError("Held-out split is empty")
+        if len(validation_cards) == 0:
+            raise ValueError("Validation set is empty")
 
         # Predict
         logger.info(
-            "Computing predictions on the held-out split (%d cards)...", len(held_out_cards),
+            "Computing predictions on the validation set (%d cards)...", len(validation_cards),
         )
-        X_held_out = fe.transform(held_out_cards)
-        log_predicted = model.predict(X_held_out)
+        X_validation = fe.transform(validation_cards)
+        log_predicted = model.predict(X_validation)
         predicted_prices = np.exp(log_predicted)
 
-        metrics = compute_regression_metrics(held_out_prices, predicted_prices)
+        metrics = compute_regression_metrics(validation_prices, predicted_prices)
 
-        abs_errors = np.abs(predicted_prices - held_out_prices)
+        abs_errors = np.abs(predicted_prices - validation_prices)
         per_card = []
-        for i, card in enumerate(held_out_cards):
+        for i, card in enumerate(validation_cards):
             per_card.append({
                 "name": card.name,
-                "actual_price_eur": round(float(held_out_prices[i]), 2),
+                "actual_price_eur": round(float(validation_prices[i]), 2),
                 "predicted_price_eur": round(float(predicted_prices[i]), 2),
                 "absolute_error_eur": round(float(abs_errors[i]), 2),
             })

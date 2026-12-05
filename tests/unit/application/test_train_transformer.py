@@ -97,25 +97,25 @@ def _make_batch(target: float = 1.0) -> dict:
 class TestBestCheckpoint:
     def test_first_update_is_always_improvement(self):
         best = _BestCheckpoint()
-        improved = best.update(epoch=1, held_out_loss=0.5, model=nn.Linear(2, 1))
+        improved = best.update(epoch=1, validation_loss=0.5, model=nn.Linear(2, 1))
         assert improved is True
         assert best.best_epoch == 1
-        assert best.best_held_out_loss == 0.5
+        assert best.best_validation_loss == 0.5
 
     def test_higher_loss_does_not_improve(self):
         best = _BestCheckpoint()
-        best.update(epoch=1, held_out_loss=0.5, model=nn.Linear(2, 1))
-        improved = best.update(epoch=2, held_out_loss=0.7, model=nn.Linear(2, 1))
+        best.update(epoch=1, validation_loss=0.5, model=nn.Linear(2, 1))
+        improved = best.update(epoch=2, validation_loss=0.7, model=nn.Linear(2, 1))
         assert improved is False
         assert best.best_epoch == 1
 
     def test_lower_loss_replaces_best(self):
         best = _BestCheckpoint()
-        best.update(epoch=1, held_out_loss=0.5, model=nn.Linear(2, 1))
-        improved = best.update(epoch=2, held_out_loss=0.3, model=nn.Linear(2, 1))
+        best.update(epoch=1, validation_loss=0.5, model=nn.Linear(2, 1))
+        improved = best.update(epoch=2, validation_loss=0.3, model=nn.Linear(2, 1))
         assert improved is True
         assert best.best_epoch == 2
-        assert best.best_held_out_loss == 0.3
+        assert best.best_validation_loss == 0.3
 
     def test_restore_loads_snapshot_back_into_model(self):
         torch.manual_seed(0)
@@ -123,7 +123,7 @@ class TestBestCheckpoint:
         snapshot_weight = snapshot_model.weight.detach().clone()
 
         best = _BestCheckpoint()
-        best.update(epoch=1, held_out_loss=0.1, model=snapshot_model)
+        best.update(epoch=1, validation_loss=0.1, model=snapshot_model)
 
         with torch.no_grad():
             snapshot_model.weight.fill_(99.0)
