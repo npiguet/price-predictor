@@ -11,7 +11,7 @@ A comparison of each converted card's converted ability text against the card's 
 _Avoid_: oracle check, validation
 
 **Word-bag similarity**:
-The share of words two texts have in common, counted with repetition and ignoring order, after both are normalised to the same conventions (reminder text removed, the card's name replaced, landwalk spelled one way).
+The share of words two texts have in common, counted with repetition and ignoring order, after both are normalised to the same conventions.
 _Avoid_: oracle similarity, match score
 
 ### Cards and prices
@@ -39,7 +39,7 @@ What is known about how a card has been printed rather than what it does: whethe
 _Avoid_: metadata, meta, side-channel, enrichment, printing metadata
 
 **Default printing data**:
-The printing data assumed for a card that has none of its own, such as a hypothetical card: rare, printed once, cheapest-printing year 1993, not on the reserved list, not ABU-only, legal in every recognized format.
+The printing data assumed for a card that has none of its own, such as a hypothetical card.
 _Avoid_: empty printing data, unknown printing data
 
 **Printings count**:
@@ -73,7 +73,7 @@ The price model that reads a converted card as a sequence of tokens and combines
 _Avoid_: BERT, transformer (unqualified, where the sealed encoder is also in play), neural model
 
 **Price encoder**:
-The part of the price transformer that turns a converted card into a pooled card vector, by putting the element-wise maximum and the mean of its per-token outputs side by side, without printing data or the price output. The sealed package can use it as its card encoder in place of the sealed encoder.
+The part of the price transformer that turns a converted card into a pooled card vector, without printing data or the price output. The sealed package can use it as its card encoder in place of the sealed encoder.
 _Avoid_: price-trained encoder, BERT
 
 **Shifted-log price**:
@@ -81,7 +81,7 @@ The logarithm of a card price plus the log offset; what the price transformer is
 _Avoid_: log price (unqualified), target
 
 **Log offset**:
-The constant added to a price before taking its logarithm. A smaller offset widens the gaps between cheap cards' targets and so weighs them more in training.
+The constant added to a card price before taking its logarithm.
 _Avoid_: price offset, epsilon
 
 **Model version**:
@@ -103,7 +103,7 @@ The six price buckets (below €0.10, €0.10–0.50, €0.50–2, €2–10, �
 _Avoid_: evaluation buckets
 
 **Sampler exponent**:
-How strongly training oversamples rare price buckets: each card is drawn with weight one over its sampling bucket's size raised to this exponent, so zero samples uniformly and one gives every bucket an equal share.
+How strongly training oversamples rare sampling buckets: zero draws cards uniformly, one gives every bucket an equal share.
 _Avoid_: oversampling factor, sampling temperature
 
 **Top-20 overlap**:

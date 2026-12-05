@@ -58,7 +58,7 @@ A board situation written down for one Comprehensive Rules rule: the cards in ea
 _Avoid_: test case, example
 
 **Scenario variant**:
-One version of a scenario's board. The base variant is the scenario as written; each other one differs from it by one fact. A directed fork can apply that difference to its copy of a live game.
+One version of a scenario's board: the scenario as written (the base variant), or one differing from it by one fact.
 _Avoid_: variant (unqualified), delta
 
 **Polarity**:
@@ -66,5 +66,5 @@ Whether a scenario variant shows its rule applying (fires), not applying (does n
 _Avoid_: side (that is a place in a match)
 
 **Directed rule**:
-A rule whose collection steers games toward the polarity its effect records lack, by playing on copies of the game changed by one of its scenario variants.
+A rule whose collection takes directed forks to fill the polarity its effect records lack.
 _Avoid_: directed-fork rule, steered rule, listed rule

@@ -11,15 +11,15 @@ The card pool one player opens for a sealed event: six boosters of one set.
 _Avoid_: booster pool, card pool (that is the general term, which also covers a draft pool)
 
 **Sealed-legal set**:
-A set a sealed pool can be opened from: a set that is neither an Un-set nor one Forge types as an online set, whose draft booster or play booster (for an old set with only one kind of booster, that booster) holds at least twelve cards. Forge's online sets (Magic Online and Arena releases, Alchemy) are excluded to keep out digital-only cards; a digital release Forge types otherwise, such as Pioneer Masters, an Arena set of paper reprints, is sealed-legal. Set boosters, collector boosters and every other kind of booster do not count.
+A set a sealed pool can be opened from: one whose draft or play booster holds at least twelve cards, other than an Un-set or a set Forge types as online-only.
 _Avoid_: eligible set, sealed-viable set
 
 **Excluded card**:
-A card no booster may contain. Each one drawn is replaced by another card from the same rarity slot, so the pool keeps its size and rarity mix.
+A card no booster may contain.
 _Avoid_: banned card, held-out card (that is the effects package's reason for excluding one)
 
 **Manabase heuristic**:
-The rule that fills a deck's remaining slots with basic lands: at least two for each color with a pip among the nonland cards' mana costs when there is room, the rest shared out in proportion to each color's pips, and an even split over all five colors when there are no colored pips.
+The rule that fills a deck's remaining slots with basic lands, in proportion to the colored pips of its nonland cards' mana costs.
 _Avoid_: land fill, basic-land balancer
 
 ### How decks are built
@@ -55,7 +55,7 @@ The two places in a match. Side A's deck is chosen first; side B's comes from a 
 _Avoid_: player 1 and player 2 (a player is the agent at a side), seat (that is a draft term)
 
 **Mirror match**:
-A match whose two decks hold the same cards in the same copy counts. Match collection never plays one.
+A match whose two decks hold the same cards in the same copy counts.
 _Avoid_: duplicate match, same-deck match
 
 **Self-play match**:
@@ -89,7 +89,7 @@ The play score's counterpart over the games the card's side drew first.
 _Avoid_: win rate on the draw
 
 **Played rate**:
-The share of the games with the card in its deck in which the card was played. It measures the Forge AI as well as the card: some cards are never played whatever their mana cost, because the Forge AI cannot handle them.
+The share of the games with the card in its deck in which the card was played, which depends on the Forge AI as well as on the card.
 _Avoid_: cast rate, play rate
 
 **Cast lift**:
@@ -97,11 +97,11 @@ The card's side's win rate in games where the card was played, minus the win rat
 _Avoid_: played lift, impact
 
 **Color lift**:
-For one color, the card's score over its games in decks that hold that color minus its score over all its games, a score being games won with the card played minus games lost with it played, per game. A deck holds a color when any of its nonbasic cards has that color in its mana cost.
+For one color, how much better the card's decks fare with it played when they hold that color than over all its games.
 _Avoid_: color synergy, color affinity
 
 **Raw label, shrunk label**:
-A winnability label as observed, and the same label pulled toward neutral by counting imaginary even games alongside the real ones, so that a rarely seen card cannot take an extreme value. The sealed encoder learns the shrunk labels. A label the corpus holds no games for is left empty, not neutral.
+A winnability label as observed, and the same label pulled toward neutral by counting imaginary even games beside the real ones, so that a rarely seen card cannot take an extreme value.
 _Avoid_: smoothed label, regularised label
 
 **Shrinkage strength**:
@@ -115,7 +115,7 @@ Whichever encoder turns converted cards into the card embeddings the deck scorer
 _Avoid_: BERT, text encoder
 
 **Sealed encoder**:
-The card encoder the sealed package trains for itself, by predicting each card's winnability labels and the tokens masked out of its converted card text. It pools a card's tokens by attention, alone or beside an element-wise maximum.
+The card encoder the sealed package trains for itself, by predicting each card's winnability labels and the words masked out of its converted card.
 _Avoid_: sealed BERT, winnability encoder, card encoder (when this one is meant)
 
 **Label head**:
@@ -147,8 +147,8 @@ _Avoid_: unfrozen phase, joint training, Phase 2
 ### Building decks with a scorer
 
 **Deck search**:
-Building a deck from a sealed pool with a deck scorer. Starting from 23 random nonland cards and no nonbasic lands, the search keeps making the single-card change the scorer scores highest (swapping a nonland card or a nonbasic land for one from the pool, adding a nonbasic land or removing one), then the manabase heuristic fills the deck.
-_Avoid_: greedy builder, greedy search
+Building a deck from a card pool by changing one card at a time toward a higher deck score, then filling it with the manabase heuristic.
+_Avoid_: greedy builder, greedy search, SA builder
 
 **Restart**:
 One of several deck searches over the same pool from different starting decks, of which the highest-scored result is kept.
@@ -161,7 +161,7 @@ _Avoid_: color seeding, guild restarts
 ### Building decks with a picker
 
 **Pick walk**:
-Reading a deck off a deck picker's ranking: going down from the top, take every nonland card until there are 23 and every nonbasic land met before then, then let the manabase heuristic fill the deck.
+Reading a deck off a deck picker's ranking: its top cards down to the 23rd nonland card, then basic lands from the manabase heuristic.
 _Avoid_: pick decomposition, § 1.1 walk
 
 **Training scorer**:
@@ -191,7 +191,7 @@ _Avoid_: aux head, auxiliary head
 ### Evaluation
 
 **Scorer playtest**:
-Measuring a deck scorer by building decks with it and playing them: from each of a number of fresh sealed pools, deck search with the scorer builds one deck and forge-best builds another, and every scorer deck plays every forge-best deck.
+Measuring a deck scorer by playing the decks deck search builds with it against forge-best decks from the same fresh sealed pools.
 _Avoid_: round-robin evaluation (round robin is only how the decks are paired), eval run, scorer evaluation
 
 **Pool delta**:

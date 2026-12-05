@@ -49,7 +49,7 @@ Training the policy toward the draft picks that turned out better than the criti
 _Avoid_: actor-critic (the usual name; here the actor is the policy)
 
 **Imitation**:
-Training the policy to make the draft picks that chosen drafters made in a drafts corpus, by default the Forge AI at full strength.
+Training the policy to make the draft picks that chosen drafters made in a drafts corpus.
 _Avoid_: behaviour cloning, supervised pretraining
 
 **Imitation loss**:

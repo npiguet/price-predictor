@@ -15,7 +15,7 @@ A card rewritten from its Forge card script into the project's own plain-text fo
 _Avoid_: LLM-friendly format, output card, card text file
 
 **Header line**:
-A converted card line stating one characteristic: name, mana cost, colors, types, power and toughness, loyalty, defense or layout, or the card's text that no ability carries (a text line: "CARDNAME can be your commander", "cast CARDNAME only during combat after blockers are declared"). A face has a colors line only when its colors are not its mana cost's, as with a color indicator, a token or a characteristic-defining ability (Ghostfire is colorless).
+A converted card line stating one characteristic of a face (name, mana cost, colors, types, power and toughness, loyalty, defense or layout), or the card's text that no ability carries, such as "CARDNAME can be your commander".
 _Avoid_: property line, metadata line
 
 **Ability line**:
@@ -33,7 +33,7 @@ _Avoid_: self-reference, ~
 ### Card names
 
 **Canonical name**:
-A card's name as MTGJSON spells it, with both halves for a split card. A card is found by its canonical name ignoring case, and one half's name finds the whole card.
+A card's name as MTGJSON spells it, with both halves for a split card.
 _Avoid_: card key, display name
 
 **Forge card name**:
@@ -141,5 +141,5 @@ The Forge worker processes one command runs side by side, each playing games in 
 _Avoid_: pool (unqualified, where a card pool is also in play)
 
 **Generation**:
-One step in a trained model's lineage, numbered from zero. For the deck-building and drafting agents, generation 0 is the Forge AI and each later generation is the agent trained on games its predecessors took part in. Never the name of a feature or a pipeline stage.
+One numbered step in a module's lineage of trained models and the data collected for them; for the deck-building and drafting agents, generation 0 is the Forge AI. Never the name of a feature or a pipeline stage.
 _Avoid_: version, round, iteration
