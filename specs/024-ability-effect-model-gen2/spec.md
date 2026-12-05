@@ -45,9 +45,9 @@ Generations:
 - Q: Underscore is a word character in the prose grammar, so `TokenScript$ w_1_1_soldier` tokenizes to `w_`, `1`, `_`, `1`, `_soldier`. How are token script names tokenized on the script surface? → A: The value of `TokenScript$` also splits on `_`, giving `w 1 1 soldier` (FR-009a); `_` stays a word character everywhere else.
 - Q: Should the camel-case split apply to script parameter keys and to the `$`-prefixes inside values, turning `ConditionCompare$` into `condition compare $` and `Count$Valid` into `count $ valid`? → A: Yes (FR-008, FR-009b): keys are built from a small set of shared parts (`Condition`, `Defined`, `Present`, `Compare`), so they split like values and `$` stays its own token; `build-vocab --surface script` seeds every part a key or prefix splits into, so no key tokenizes to `[UNK]`.
 - Q: Feature 023 never trains its verdict head (`verdict_loss` has no caller, and a `decision` record's `[ACT]` reads a zero `e` because the batcher never passes `candidate_index`), so the verdict bits, cost paid and trigger-fired bit are unlearned. Fix in this feature? → A: Yes (FR-060a): training wires the verdict head as the base spec defines it, and a `decision` record's `[ACT]` reads its candidate's `e`. The created-objects head, unwired the same way (`created_objects_loss` has no caller), is wired by the same requirement.
-- Q: Legality and decision records do not name the deciding player as `actor_player` (a `blockers` record names the attacking player; `attackers` and `decision` records name the active player whoever evaluates), so `random_player` would miss the random player's own blocks and off-turn candidates. Which rule applies? → A: `actor_player` is redefined on `playability` records to name the deciding player (FR-030a), and `random_player` keeps following `actor_player`; gen-1 shards keep feature 023's meaning.
+- Q: Legality and decision records do not name the deciding player as `actor_player` (a `blockers` record names the attacking player; `attackers` and `decision` records name the active player whoever evaluates), so `random_seat` would miss the random player's own blocks and off-turn candidates. Which rule applies? → A: `actor_player` is redefined on `playability` records to name the deciding player (FR-030a), and `random_seat` keeps following `actor_player`; gen-1 shards keep feature 023's meaning.
 - Q: Forge decides the land drop inside the same play choice the `P` draw would skip. How do land drops survive a random draw? → A: Land first (FR-022d): while the seat still has a land drop this turn and a land is playable, no `P` draw is made at that priority and the Forge AI decides it; random plays begin once the drop is used or no land is playable.
-- Q: Stage 0 reads gen-1 shards, which carry neither new field. What do readers do with an absent field? → A: Default it (FR-033): an absent `random_player` reads as `false`, an absent `what_if` reads as unknown and never counts as a real decision; `validate-corpus` requires each field on every record of a shard where any record carries it.
+- Q: Stage 0 reads gen-1 shards, which carry neither new field. What do readers do with an absent field? → A: Default it (FR-033): an absent `random_seat` reads as `false`, an absent `what_if` reads as unknown and never counts as a real decision; `validate-corpus` requires each field on every record of a shard where any record carries it.
 - Q: Feature 023's MLM and script-API heads are unwired as well (`mlm_loss` and `api_loss` have no caller, `n_api_types` is never set, and `--mlm-weight`, `--mlm-mask-prob` and `--api-weight` do nothing). What does gen-2 do with them? → A: Wire them (FR-060b), as feature 023's FR-063 specifies, with their existing flags and defaults.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -167,7 +167,7 @@ for a short session and read its report of texts under the floor.
 
 The operator collects with `--random-player-share 0.25 --random-player-probability 0.5`. In one match
 in four, one seat sometimes plays a random legal spell or ability, picks random targets, and
-declares random attacks and blocks. Its records are marked `random_player = true`. Legality records
+declares random attacks and blocks. Its records are marked `random_seat = true`. Legality records
 are marked as real decisions or what-if queries. Every real decision is written, and what-ifs are
 collected only at a `--legality-rate` above its default of 0. Each chosen mode of a charm is recorded as its own effect half, acting through that
 mode's `option` line.
@@ -201,7 +201,7 @@ half per chosen mode, each acting through an `option` line.
 5. **Given** a match with a random player, **When** it finishes, **Then** it has written effect
    records only, and no row to `match-outcomes.txt` or `cards-played.txt`.
 6. **Given** a record whose `actor_player` is the random player, **When** read, **Then**
-   `random_player = true`; every other record carries `random_player = false`.
+   `random_seat = true`; every other record carries `random_seat = false`.
 7. **Given** an `attackers` record whose snapshot phase is `combat_declare_attackers` and whose
    actor is the active player, **When** read, **Then** `what_if = false`; an `attackers` record
    anywhere else carries `what_if = true`.
@@ -238,8 +238,8 @@ half per chosen mode, each acting through an `option` line.
     writes the record as for a Forge seat.
 17. **Given** a random player declaring blockers, **When** its `blockers` records are written by
     either path, **Then** their `actor_player` is the random player and they carry
-    `random_player = true`; the attacking Forge seat's `attackers` records name the Forge seat and
-    carry `random_player = false`.
+    `random_seat = true`; the attacking Forge seat's `attackers` records name the Forge seat and
+    carry `random_seat = false`.
 18. **Given** a random player in its first main phase holding a playable land and an unused land
     drop, **When** it receives priority, **Then** no `P` draw is made and the Forge AI decides;
     **Given** the land drop is used, **When** it next receives priority, **Then** the `P` draw is
@@ -373,7 +373,7 @@ each new section and the "gate 1 skipped" line. Run each embedding-probe script 
    family results also averaged over families.
 2. **Given** both validation strata, **When** the report is written, **Then** per family it gives
    the game-disjoint result minus the card-disjoint result on the same fields.
-3. **Given** records with `random_player = true`, **When** the report is written, **Then** every
+3. **Given** records with `random_seat = true`, **When** the report is written, **Then** every
    field is reported separately on them.
 4. **Given** legality records with `what_if = false`, **When** the report is written, **Then** the
    legality fields are reported separately on them.
@@ -456,7 +456,7 @@ the sweeps, the ablation, and the recorded digest. Run `compare.py` over two sco
 - An `option` line that is not a charm mode, such as a die-roll outcome, gets no key and no chain
   (FR-005a); no record acts through it.
 - A gen-1 shard is read for stage 0. Its records carry neither new field; they read as
-  `random_player = false` and `what_if` unknown (FR-033), and its `actor_player` keeps feature 023's
+  `random_seat = false` and `what_if` unknown (FR-033), and its `actor_player` keeps feature 023's
   meaning.
 - A card carries two modal abilities, such as a modal spell and a modal triggered ability. Each
   root row is followed by its own `option` rows, so the option flag plus adjacency still names
@@ -709,7 +709,7 @@ the sweeps, the ablation, and the recorded digest. Run `compare.py` over two sco
 
 #### Envelope fields (root spec § 6.3)
 
-- **FR-030**: Every record MUST carry `random_player`: `true` when its `actor_player` is the random
+- **FR-030**: Every record MUST carry `random_seat`: `true` when its `actor_player` is the random
   player, `false` otherwise.
 - **FR-030a**: On `playability` records `actor_player` MUST name the deciding player: for an
   `attackers` record the controller of the candidate attackers, for a `blockers` record the
@@ -720,21 +720,21 @@ the sweeps, the ablation, and the recorded digest. Run `compare.py` over two sco
 - **FR-031**: Every `playability` record of subkind `attackers` or `blockers` MUST carry `what_if`:
   `true` for a what-if, `false` for a real decision, classed by FR-027 except on the records a
   random player writes for itself, which FR-022d stamps `false`. No other record carries it.
-- **FR-032**: `random_player` and `what_if` MUST NOT reach the model, like `mode`, `interventional`,
+- **FR-032**: `random_seat` and `what_if` MUST NOT reach the model, like `mode`, `interventional`,
   `fork` and `synthetic`.
 - **FR-033**: Both fields MUST be additive under feature 023's schema-compatibility contract tests,
   and no existing field is redefined except `actor_player` on `playability` records (FR-030a),
-  which the contract tests carry as a named exception. Every gen-2 record MUST carry `random_player`,
+  which the contract tests carry as a named exception. Every gen-2 record MUST carry `random_seat`,
   and every gen-2 legality record MUST carry `what_if`. Readers MUST still load gen-1 shards, which
-  stage 0 trains and probes on: an absent `random_player` reads as `false`, and an absent `what_if`
+  stage 0 trains and probes on: an absent `random_seat` reads as `false`, and an absent `what_if`
   reads as unknown, which never counts as a real decision. `validate-corpus` MUST fail a shard in
   which some records carry a field and others of the kinds that must carry it do not. A shard whose
-  records carry `random_player` is a gen-2 shard, and its `playability` records' `actor_player` has
+  records carry `random_seat` is a gen-2 shard, and its `playability` records' `actor_player` has
   the FR-030a meaning; a shard without it is a gen-1 shard. `build-corpus`, `train-effect-model`,
   `evaluate-effect-model` and the knowledge probes MUST refuse, before reading records, a records
   set that holds both gen-1 and gen-2 shards. A curated shard MUST keep its source's generation:
-  `build-corpus` MUST write `random_player` only on a record whose source line carried it (a record
-  read from a gen-1 line holds `random_player = None`, which reads as on-policy), so the guard reads a
+  `build-corpus` MUST write `random_seat` only on a record whose source line carried it (a record
+  read from a gen-1 line holds `random_seat = None`, which reads as on-policy), so the guard reads a
   curated corpus as the generation it was built from.
 - **FR-034**: `CLAUDE.md`'s effect-record shard format paragraph and
   `specs/023-ability-effect-model/contracts/record-schema.md` MUST list both fields, the widened
@@ -846,7 +846,7 @@ the sweeps, the ablation, and the recorded digest. Run `compare.py` over two sco
      text, repeats included. A text with more distinct records than the cap contributes a random
      cap's worth under `--seed`, unrepeated. A text whose repeats would pass the cap spreads the
      cap evenly over its records, each repeated the same number of times give or take one.
-- **FR-050**: `random_player` MUST NOT be a selection key.
+- **FR-050**: `random_seat` MUST NOT be a selection key.
 - **FR-051**: The card-disjoint validation sample MUST fill its resolution slots round-robin over
   the held-out texts, a fixed number of records per text taken by smallest record hash within the
   text, until the class quota is met.
@@ -868,7 +868,7 @@ the sweeps, the ablation, and the recorded digest. Run `compare.py` over two sco
 
 - **FR-053**: The curated-corpus manifest MUST add: per class and family, the available records,
   share, records written, repeats and shortfall; per family, records written per outcome signature;
-  per class, on-policy and off-policy (`random_player`) record counts; per legality subkind,
+  per class, on-policy and off-policy (`random_seat`) record counts; per legality subkind,
   real-decision and what-if counts; the games admitted to the game-disjoint stratum under the
   keyword threshold; the held-out texts with no gate-one resolution record, and those recorded in
   fewer than five games, both counted from resolution records; the holdout unit; surveyed legality
@@ -1023,7 +1023,7 @@ the sweeps, the ablation, and the recorded digest. Run `compare.py` over two sco
   family, with the family results also averaged over families.
 - **FR-065**: It MUST report the memorization gap: per rule family, the game-disjoint result minus
   the card-disjoint result on the same fields.
-- **FR-066**: It MUST report every field separately on records with `random_player = true`.
+- **FR-066**: It MUST report every field separately on records with `random_seat = true`.
 - **FR-067**: It MUST report the legality fields separately on records with `what_if = false`.
 - **FR-068**: It MUST report, for the checkpoint's withheld keyword, per-field results on records
   where that keyword is on the acting line or carried by an entity, beside the same fields over
@@ -1150,7 +1150,7 @@ the sweeps, the ablation, and the recorded digest. Run `compare.py` over two sco
   gate 3 MUST be printed as `GATES FAILED: <gates>` in place of `SHIPS`, so a sweep arm runs its
   probes after any verdict. Errors (hash, split or corpus mismatch, a missing file, a bad flag)
   MUST still exit non-zero.
-- **FR-092**: The record schema beyond `random_player`, `what_if` and the `actor_player` of FR-030a,
+- **FR-092**: The record schema beyond `random_seat`, `what_if` and the `actor_player` of FR-030a,
   the state snapshot, events, per-kind payloads, collectors, caps and budgets beyond FR-021 to
   FR-038, the provenance join beyond FR-005a and FR-029a, synthetic variants, depleted collection,
   the effect head and its output heads, its losses beyond FR-058b, FR-060a and FR-060b, its input
@@ -1167,7 +1167,7 @@ the sweeps, the ablation, and the recorded digest. Run `compare.py` over two sco
 - **Random player**: a Forge AI seat whose play, target, attack and block choices are replaced by a
   uniform legal draw with probability `P`, a draw that never passes priority while something other
   than a mana ability is playable. A play it draws at random has every casting choice drawn at
-  random too, and on a random draw the seat writes its own legality and `decision` records. Present in a share `F` of matches. Its records carry `random_player = true`.
+  random too, and on a random draw the seat writes its own legality and `decision` records. Present in a share `F` of matches. Its records carry `random_seat = true`.
 - **Option line**: a sidecar line for one mode of a modal ability, following its root line. It
   carries the mode's provenance key and chain, encodes to its own `e` row with the option-kind
   flag, and is the acting line of that mode's effect half.

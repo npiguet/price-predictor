@@ -27,7 +27,7 @@ Constitution Principle VII. Every bullet cites a concrete file or symbol.
 | `ProvenanceKey` (Python) | `E/domain/provenance.py:54-100` | **Extend** with `option: int \| None = None`. `_row_by_key` (`:198-208`) uses `setdefault`, so two lines sharing a key would collapse; with distinct mode keys they no longer share one. |
 | `SidecarLine`, `ProvenanceSidecar` | `E/domain/provenance.py:120-268`; reader `E/infrastructure/sidecar_io.py:101-351` | **Extend.** `option` lines now carry keys, chains and `script_api_type`. Adds `option_rows_after(row)` for FR-063a's expansion. |
 | `TraitScript` | `FC/effects/TraitScript.java:57-141` | **Extend.** Renders the chain (FR-001), renames labels (FR-002a), keeps the `TreeMap` parameter order per segment (`:62`), which is the order FR-002a's "first appearance" reads. |
-| `EffectRecord` (Java) / `EffectRecord` (Python) | `FC/effects/EffectRecord.java:59-227`; `E/domain/records.py:419-449`, `COLLECTION_METADATA_FIELDS` `:141-143` | **Extend** with `random_player` and `what_if`, both collection metadata. |
+| `EffectRecord` (Java) / `EffectRecord` (Python) | `FC/effects/EffectRecord.java:59-227`; `E/domain/records.py:419-449`, `COLLECTION_METADATA_FIELDS` `:141-143` | **Extend** with `random_seat` and `what_if`, both collection metadata. |
 | `CollectionCaps` | `E/domain/collection_caps.py:125` (`as_system_properties`); Java `CollectionCaps.legalityRate` (`PatchedCollectors.java:111-143`) | **Extend** with the random-player share and probability, so both supervisors' `-D` spellings stay pinned by `tests/unit/effects/domain/test_collection_caps.py`. |
 | `HeldOutCards`, `text_keyed_holdout`, `select_holdout` | `E/application/train_effect_model.py:229-310`; `E/domain/text_holdout.py:29-76` | **Extend.** `select_holdout` gains a `unit` parameter and a `masked_template` key function; `text_keyed_holdout` stays the single entry point for all three commands. `train-effect-model`, which today only reads the holdout from the manifest (`train_effect_model.py:1089-1097`), recomputes it with the same function under the manifest's unit and refuses a disagreement (FR-041). |
 | `CorpusManifest`, `SplitProvenance` | `E/domain/corpus_manifest.py:46-232`; `E/infrastructure/effect_model_store.py:87-138` | **Extend.** New fields serialize only when they differ from the gen-1 value, so gen-1 manifests keep their digest (`corpus_manifest.py:219-232`) and gen-1 checkpoints keep passing `check_corpus` (`evaluate_effect_model.py:684-699`). |
@@ -178,14 +178,14 @@ discards.
 
 **Decision**: `recordAttackers` takes the attacking player (controller of the candidates),
 `recordBlockers` the blocking player (controller of the candidate blockers), `recordCandidate` the
-candidate ability's activating player. `random_player` is `actor_player == randomPlayerId`, set
+candidate ability's activating player. `random_seat` is `actor_player == randomPlayerId`, set
 where each record is built. The Python schema-compatibility test gains a named exception for this
 one redefinition.
 
 **Rationale**: FR-030a. Today `decision` and `attackers` use `activePlayerId()` (`:1003, :3146`) and
 `blockers` uses the attacker's controller (`:1164`).
 
-### `random_player` matches skip the outcome writers per match
+### `random_seat` matches skip the outcome writers per match
 
 **Decision**: `GamePlayer.PlayedMatch` and `MatchGenerationResult` carry `randomPlayer`. `recordMatch`
 writes the progress line for every match and skips the match-outcome and cards-played writers for a
@@ -194,11 +194,11 @@ random-player match. Which matches get a random player is drawn per match from t
 
 ### Readers default the two fields for gen-1 shards, and never mix generations
 
-**Decision**: `record_from_dict` reads an absent `random_player` as `False` and an absent `what_if` as
+**Decision**: `record_from_dict` reads an absent `random_seat` as `False` and an absent `what_if` as
 `None` (unknown). `validate-corpus` adds a per-shard presence check: a shard in which any record
 carries a field must carry it on every record of the kinds that must (FR-033). `shard_generation(path)`
 in `record_io.py` reads a shard's first complete record and names it gen-1 or gen-2 by the presence
-of `random_player`; `build-corpus`, `train-effect-model`, `evaluate-effect-model` and the knowledge
+of `random_seat`; `build-corpus`, `train-effect-model`, `evaluate-effect-model` and the knowledge
 probes refuse a mixed set before reading records.
 
 **Rationale**: Principle III asks for a versioned schema change. The redefined `actor_player` has no

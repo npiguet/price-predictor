@@ -45,7 +45,7 @@ Report adds: held-out templates, held-out texts, held-out cards, share of conver
 ## Records-set generation (every command that reads a records set)
 
 `build-corpus`, `train-effect-model`, `evaluate-effect-model` and `run.py` refuse, before reading
-records, a records set holding both gen-1 shards (no `random_player`) and gen-2 shards.
+records, a records set holding both gen-1 shards (no `random_seat`) and gen-2 shards.
 
 ## `python -m sealed match-outcomes` (existing)
 

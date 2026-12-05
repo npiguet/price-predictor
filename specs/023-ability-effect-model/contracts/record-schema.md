@@ -36,7 +36,7 @@ final line — a JVM crash mid-write is expected, not exceptional.
   "interventional": false,
   "fork":           false,
   "synthetic":      false,
-  "random_player":    false,                  // gen-2: actor_player is the random player
+  "random_seat":    false,                  // gen-2: actor_player is the random player
   "what_if":        false,                  // gen-2, playability attackers/blockers only
   "actor_player":   "P0",
   "ability":        [ /* ProvenanceKey[] */ ],
@@ -57,10 +57,10 @@ final line — a JVM crash mid-write is expected, not exceptional.
 | `variant_of` | set only when `synthetic = true` |
 | `ability` | absent where no single line acts (`combat`, `playability`); on a patched modal resolution the cost half names the charm's root key and each effect half the chosen mode's key, root key plus `option` (feature 024, FR-029a); a degraded worker's single effect half names the root (FR-029e); several keys where the rendered line merged several traits |
 | `actor_player` | on `playability` records of a **gen-2** shard, the deciding player: the candidate attackers' controller (`attackers`), the candidate blockers' controller (`blockers`), the candidate ability's controller (`decision`). A gen-1 shard keeps feature 023's meaning: the active player (`attackers`, `decision`) or the anchored attacker's controller (`blockers`). The one named exception to compatibility rule 1 (feature 024, FR-030a), versioned by shard generation |
-| `random_player` | every gen-2 record; `true` when `actor_player` is the random player (feature 024, FR-030). Absent on a gen-1 record, read as `false` |
-| `what_if` | gen-2 `playability` records of subkind `attackers` or `blockers` only, after `random_player`: `false` for a real decision, `true` for a what-if query (FR-027, FR-031). A collector that records legality at Forge's declare steps writes only `false`. Absent on a gen-1 record, read as unknown, which never counts as a real decision |
+| `random_seat` | every gen-2 record; `true` when `actor_player` is the random player (feature 024, FR-030). Absent on a gen-1 record, read as `false` |
+| `what_if` | gen-2 `playability` records of subkind `attackers` or `blockers` only, after `random_seat`: `false` for a real decision, `true` for a what-if query (FR-027, FR-031). A collector that records legality at Forge's declare steps writes only `false`. Absent on a gen-1 record, read as unknown, which never counts as a real decision |
 | `ability_unresolved` | set only where `ability` is an empty array on a kind that does name a line; a closed vocabulary (`engine_effect` \| `no_card_state` \| `unknown_kind` \| `unindexable`) saying why no printed line was found. An empty `ability` alone cannot separate "the Monarch has no printed line in any tree" from "the resolver regressed", which is the ambiguity that hid a broken resolver for a whole collection run |
-| `mode`, `interventional`, `fork`, `synthetic`, `ability_unresolved`, `random_player`, `what_if` | **collection metadata; never model inputs** |
+| `mode`, `interventional`, `fork`, `synthetic`, `ability_unresolved`, `random_seat`, `what_if` | **collection metadata; never model inputs** |
 
 ### Flag signatures
 
@@ -74,9 +74,9 @@ The probe's `interventional = false` is what distinguishes it from an interventi
 
 ### Shard generation
 
-A shard whose records carry `random_player` is a gen-2 shard, and its `playability` records'
+A shard whose records carry `random_seat` is a gen-2 shard, and its `playability` records'
 `actor_player` has the deciding-player meaning; a shard without it is gen-1. Every record of a gen-2
-shard carries `random_player`, and every legality record carries `what_if`; `validate-corpus` fails a
+shard carries `random_seat`, and every legality record carries `what_if`; `validate-corpus` fails a
 shard where some records carry a field and others of the kinds that must do not. `build-corpus`,
 `train-effect-model`, `evaluate-effect-model` and the knowledge probes refuse a records set holding
 both generations before reading a record. A gen-3 record names its generation in the envelope
@@ -787,7 +787,7 @@ Within gen-3 the compatibility rules below hold unchanged.
 ### Version
 
 - Every gen-3 record carries `"generation": 3` as its first envelope member after `record_id`.
-- Readers decide a record's generation by `generation`, else by `random_player` (gen-2), else gen-1.
+- Readers decide a record's generation by `generation`, else by `random_seat` (gen-2), else gen-1.
 - `build-corpus`, `train-effect-model`, `evaluate-effect-model` and the probes accept gen-3 only.
   `rule-counts` accepts gen-2 or gen-3, not mixed.
 

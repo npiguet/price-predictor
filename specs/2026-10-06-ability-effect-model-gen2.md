@@ -289,18 +289,18 @@ Base-spec sections this spec amends
 
 | Field | Contents |
 |---|---|
-| `random_player` | `true` when the record's `actor_player` is the random player; `false` otherwise |
+| `random_seat` | `true` when the record's `actor_player` is the random player; `false` otherwise |
 | `what_if` | `playability` `attackers` and `blockers` records only: `true` for a what-if, `false` for a real decision; classed by § 6.2, except that a random player stamps its own records `false` (§ 6.1) |
 
 Both are collection metadata: like `mode`, `interventional`, `fork` and `synthetic`, they
 never reach the model. Both are additive under the base spec's schema-compatibility rules.
-Every gen-2 record carries `random_player`, and every gen-2 legality record carries
+Every gen-2 record carries `random_seat`, and every gen-2 legality record carries
 `what_if`.
 
 - Readers still load gen-1 shards, which stage 0 trains and probes on. An absent
-  `random_player` reads as `false`. An absent `what_if` reads as unknown and never counts as a
+  `random_seat` reads as `false`. An absent `what_if` reads as unknown and never counts as a
   real decision.
-- Shard generation. A shard whose records carry `random_player` is a gen-2 shard; one without
+- Shard generation. A shard whose records carry `random_seat` is a gen-2 shard; one without
   it is a gen-1 shard, whose `actor_player` keeps the base spec's meaning. `build-corpus`,
   `train-effect-model`, `evaluate-effect-model` and the knowledge probes refuse a records
   set holding both, before reading records.
@@ -458,7 +458,7 @@ cell's capacity is the sum of that over its texts.
    cap contributes a random cap's worth under `--seed`, unrepeated. A text whose repeats
    would pass the cap spreads the cap evenly over its records.
 
-`random_player` is not a selection key.
+`random_seat` is not a selection key.
 
 ## 8.4 Card-disjoint validation sample
 
@@ -640,7 +640,7 @@ names, so a corpus built from records collected afterwards needs no repair.
   results also averaged over families.
 - The memorization gap: per rule family, the difference between the game-disjoint and the
   card-disjoint results on the same fields.
-- The off-policy slice: every field reported separately on records with `random_player =
+- The off-policy slice: every field reported separately on records with `random_seat =
   true`.
 - Real legality decisions: the legality fields reported separately on records with
   `what_if = false`.
@@ -836,7 +836,7 @@ Startup validation, before any game, build or training step:
   - per class and family: available records, share, records written, repeats and
     shortfall;
   - per family: records written per outcome signature;
-  - per class: on-policy and off-policy (`random_player`) record counts;
+  - per class: on-policy and off-policy (`random_seat`) record counts;
   - per legality subkind: real-decision and what-if counts;
   - the games admitted to the game-disjoint stratum under the keyword threshold;
   - the held-out texts with no gate-one resolution record, and those recorded in fewer
