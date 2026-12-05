@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pickle
 import shutil
 import sys
 from collections.abc import Iterator
@@ -59,29 +60,31 @@ def load_checkpoint(
     config_cls: type[T],
     *,
     weights_only: bool = True,
-    safe_globals: list[type] | None = None,
 ) -> tuple[dict[str, Any], T]:
     """Load a checkpoint and return ``(payload_without_config, config)``.
 
-    Handles both legacy checkpoints (config stored as a dataclass instance)
-    and current ones (config stored as a dict via ``asdict``).
+    The checkpoint stores its config as a dict (``asdict``, as
+    :func:`save_checkpoint` writes it). A checkpoint holding anything else
+    raises :class:`MissingCheckpointEntry`: one whose config is not a dict,
+    and, under ``weights_only``, one holding an object a weights-only load
+    refuses to unpickle.
     """
-    kwargs: dict[str, Any] = {"map_location": "cpu", "weights_only": weights_only}
-    if weights_only and safe_globals:
-        ctx = torch.serialization.safe_globals(safe_globals)
-    else:
-        ctx = None
-
-    if ctx is not None:
-        with ctx:
-            raw = torch.load(path, **kwargs)
-    else:
-        raw = torch.load(path, **kwargs)
-
-    raw_config = raw.pop("config")
-    config = (
-        raw_config
-        if isinstance(raw_config, config_cls)
-        else config_cls(**raw_config)
+    try:
+        raw = torch.load(path, map_location="cpu", weights_only=weights_only)
+    except pickle.UnpicklingError as exc:
+        reason = str(exc).splitlines()[0]
+        raise MissingCheckpointEntry(
+            f"Checkpoint {path} holds an object a weights-only load refuses "
+            f"({reason}). Retrain the model to write a loadable checkpoint.",
+        ) from exc
+    raw_config = required_entry(
+        raw, "config", path, "Retrain the model to write a loadable checkpoint.",
     )
-    return raw, config
+    if not isinstance(raw_config, dict):
+        raise MissingCheckpointEntry(
+            f"Checkpoint {path} stores its 'config' entry as a "
+            f"{type(raw_config).__name__}, not a dict of {config_cls.__name__} "
+            "fields. Retrain the model to write a loadable checkpoint.",
+        )
+    del raw["config"]
+    return raw, config_cls(**raw_config)

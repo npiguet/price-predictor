@@ -57,12 +57,7 @@ def load_model(model_dir: Path) -> tuple[CardPriceTransformerModel, TransformerC
     if not model_path.exists():
         raise FileNotFoundError(f"Model file not found: {model_path}")
 
-    payload, config = load_checkpoint(
-        model_path,
-        TransformerConfig,
-        weights_only=True,
-        safe_globals=[TransformerConfig],
-    )
+    payload, config = load_checkpoint(model_path, TransformerConfig, weights_only=True)
     model = CardPriceTransformerModel(config)
     model.load_state_dict(payload["state_dict"])
     return model, config
