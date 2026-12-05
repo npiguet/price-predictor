@@ -9,7 +9,7 @@ came from, which decides what it can be trusted for:
 - ``aimed``: the record carries ``aimed_at`` (a directed fork, or a coverage or
   altered-card run aimed at rules), whatever its game;
 - ``random_player``: a natural record of a game with a random player;
-- ``forge_ai``: a natural record of a game the Forge AI played on both seats.
+- ``forge_ai``: a natural record of a game the Forge AI played for both players.
 
 Per rule the counts also list its carriers (FR-058f), the cards the steered
 altered-card round edits: the script file of every card that is a condition entity
@@ -335,7 +335,7 @@ def _settle_pending(out: RuleCounts, state: _ShardState, cut: frozenset[str]) ->
         out.review |= found.review
         out.carriers.update(found.carried)
         source = RuleSource.of(fork=found.fork, aimed=found.aimed,
-                               random_player_game=found.game_id in state.seat_games)
+                               random_player_game=found.game_id in state.random_player_games)
         for tag in found.tags:
             out.counts[(tag.rule, str(tag.polarity), str(source))] += 1
 
@@ -377,7 +377,7 @@ class _ShardState:
 
     side: _ReadSide
     by_game: _GameReads = field(default_factory=_GameReads)
-    seat_games: set[str] = field(default_factory=set)
+    random_player_games: set[str] = field(default_factory=set)
     ends: GameEnds = field(default_factory=GameEnds)
     pending: list[_Pending] = field(default_factory=list)
 
@@ -387,7 +387,7 @@ def _count_records(records, state: _ShardState) -> None:
         state.by_game.records[record.game_id] += 1
         state.ends.note(record)
         if record.random_player:
-            state.seat_games.add(record.game_id)
+            state.random_player_games.add(record.game_id)
         _note_tags(record, state)
 
 

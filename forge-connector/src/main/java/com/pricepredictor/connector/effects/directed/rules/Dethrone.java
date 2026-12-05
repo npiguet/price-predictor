@@ -45,7 +45,7 @@ import java.util.Set;
  * triggers dethrone: the rule's rare polarity, which the counts lack. The
  * most being more than the attack's reach keeps the attack from killing it.
  * The fork forces the creature's attack on that opponent (FR-010b), added to
- * its seat's own declaration.
+ * its player's own declaration.
  */
 public final class Dethrone {
 

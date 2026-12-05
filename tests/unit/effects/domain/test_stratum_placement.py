@@ -107,10 +107,10 @@ def test_a_random_player_game_naming_a_held_out_card_is_card_disjoint():
     """FR-059: the card-disjoint stratum keeps every game naming a
     held-out card, random-player games included; the random player casts held-out
     cards the AI never casts."""
-    seat_held = sorted(HELD)[:3]
+    random_player_held = sorted(HELD)[:3]
     strata = place_games(
-        replace(census(alternating("704.5f")), random_player=frozenset(seat_held)), rule())
-    for game in seat_held:
+        replace(census(alternating("704.5f")), random_player=frozenset(random_player_held)), rule())
+    for game in random_player_held:
         assert strata.stratum_of(game) is Stratum.CARD_DISJOINT
         assert _half_of(strata, game) is not None
 
@@ -118,11 +118,12 @@ def test_a_random_player_game_naming_a_held_out_card_is_card_disjoint():
 def test_the_game_disjoint_stratum_keeps_only_forge_ai_games():
     """FR-059: a random-player game naming no held-out card trains, even one
     gen-2's draw would have placed."""
-    seat_drawn = ids_drawn(0.0, 0.01)
+    random_player_drawn = ids_drawn(0.0, 0.01)
     strata = place_games(
-        replace(census(alternating("704.5f")), random_player=frozenset(seat_drawn)), rule())
-    assert not set(seat_drawn) & strata.game_disjoint
-    for game in seat_drawn:
+        replace(census(alternating("704.5f")), random_player=frozenset(random_player_drawn)),
+        rule())
+    assert not set(random_player_drawn) & strata.game_disjoint
+    for game in random_player_drawn:
         assert strata.stratum_of(game) is Stratum.TRAINING
         assert _half_of(strata, game) is None
 

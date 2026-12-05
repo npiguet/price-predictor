@@ -159,13 +159,13 @@ class RecordCharacterizationForkTest extends RecordCharacterizationSupport {
 
     /**
      * A forced "you may" its controller declines: Druidic Ritual's "you may
-     * mill three" refused by a seat that refuses every "you may", its half
+     * mill three" refused by a player that refuses every "you may", its half
      * holding the card's move off the stack and reading declined.
      */
     @Test
     void aForcedYouMayDeclined() throws Throwable {
         forge.game.Game game = TestBoard.twoPlayerGame(PhaseType.MAIN1,
-                new DecliningSeat("a"), new forge.ai.LobbyPlayerAi("b", null));
+                new DecliningPlayer("a"), new forge.ai.LobbyPlayerAi("b", null));
         game.setAge(forge.game.GameStage.Play);
         CharacterizationBoard board = CharacterizationBoard.on(game);
         for (int i = 0; i < 5; i++) {

@@ -206,7 +206,7 @@ public record CollectionCaps(
         return !directedForkRules.isEmpty() && directedForksPerGame > 0;
     }
 
-    /** Whether any match of this run may seat a random player at all. */
+    /** Whether any match of this run may have a random player at all. */
     public boolean randomPlayerEnabled() {
         return randomPlayerShare > 0.0;
     }

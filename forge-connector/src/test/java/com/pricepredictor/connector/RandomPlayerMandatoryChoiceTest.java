@@ -38,13 +38,13 @@ class RandomPlayerMandatoryChoiceTest {
         Card bonesplitter = TestBoard.inPlay(game, a, "Bonesplitter");
         Card bears = TestBoard.inPlay(game, a, "Grizzly Bears");
         bears.detain(game.getPlayers().get(1));
-        RandomPlayerController seat = GamePlayer.randomPlayerOf(game).orElseThrow();
-        seat.attach(game, null, null);
+        RandomPlayerController randomPlayer = GamePlayer.randomPlayerOf(game).orElseThrow();
+        randomPlayer.attach(game, null, null);
 
-        List<SpellAbility> chosen = seat.chooseSpellAbilityToPlay();
-        assertNotNull(chosen, "the Equip is the seat's one play");
+        List<SpellAbility> chosen = randomPlayer.chooseSpellAbilityToPlay();
+        assertNotNull(chosen, "the Equip is the player's one play");
         assertEquals("Bonesplitter", chosen.get(0).getHostCard().getName());
-        assertTrue(seat.playChosenSpellAbility(chosen.get(0)), "the Equip is activated");
+        assertTrue(randomPlayer.playChosenSpellAbility(chosen.get(0)), "the Equip is activated");
         game.getStack().resolveStack();
 
         assertSame(bears, game.getCardState(bonesplitter).getAttachedTo(),

@@ -96,7 +96,7 @@ public class GamePlayer {
     /**
      * Full match outcome returned by {@link #playMatch}.
      *
-     * @param randomPlayer whether one seat was the random player (024 FR-021), in
+     * @param randomPlayer whether one player was the random player (024 FR-021), in
      *                   which case the match is effect records only and
      *                   neither sealed corpus may take a row from it (024 FR-025)
      */
@@ -166,7 +166,7 @@ public class GamePlayer {
     }
 
     /**
-     * The two AI-controlled seats a match registers, one of them possibly the
+     * The two AI-controlled players a match registers, one of them possibly the
      * random player (024 FR-021).
      *
      * <p>Both {@link LobbyPlayerAi} instances are built with a null
@@ -185,39 +185,39 @@ public class GamePlayer {
      *
      * <p>The random player is a {@link RandomPlayerLobbyPlayer}, which is a
      * {@code LobbyPlayerAi} built with the same null option set as the
-     * ordinary seats, so the simulation-mode guard holds for it too.
+     * ordinary players, so the simulation-mode guard holds for it too.
      *
      * <p>Package-private so that test can call it directly rather than
      * playing a match.
      *
-     * @param seats which seat is the random player, if any, and what it draws from
+     * @param plan which player is the random player, if any, and what it draws from
      */
-    static List<RegisteredPlayer> registeredPlayers(Deck deckA, Deck deckB, SeatPlan seats) {
+    static List<RegisteredPlayer> registeredPlayers(Deck deckA, Deck deckB, RandomPlayerPlan plan) {
         return List.of(
-                new RegisteredPlayer(deckA).setPlayer(seat(Side.A, seats)),
-                new RegisteredPlayer(deckB).setPlayer(seat(Side.B, seats))
+                new RegisteredPlayer(deckA).setPlayer(lobbyPlayer(Side.A, plan)),
+                new RegisteredPlayer(deckB).setPlayer(lobbyPlayer(Side.B, plan))
         );
     }
 
     /**
-     * The match's seats.
+     * Which player of the match is the random player, and how it draws.
      *
-     * @param randomPlayer  the seat that is the random player, or empty when none is
+     * @param randomPlayer  the side of the random player, or empty when none is
      * @param probability the random player's probability of drawing a choice uniformly
      * @param seeds       the match's seeded source the random player's controllers
-     *                    draw their own seeds from; unused when the seat is none
+     *                    draw their own seeds from; unused when there is none
      */
-    record SeatPlan(Optional<Side> randomPlayer, double probability, java.util.Random seeds) {
+    record RandomPlayerPlan(Optional<Side> randomPlayer, double probability, java.util.Random seeds) {
     }
 
-    private static LobbyPlayerAi seat(Side side, SeatPlan seats) {
-        return seats.randomPlayer().equals(Optional.of(side))
-                ? new RandomPlayerLobbyPlayer(side.lobbyName(), seats.probability(), seats.seeds())
+    private static LobbyPlayerAi lobbyPlayer(Side side, RandomPlayerPlan plan) {
+        return plan.randomPlayer().equals(Optional.of(side))
+                ? new RandomPlayerLobbyPlayer(side.lobbyName(), plan.probability(), plan.seeds())
                 : new LobbyPlayerAi(side.lobbyName(), null);
     }
 
     /**
-     * Which seat this match gives to the random player, if any, drawn per
+     * Which player this match gives to the random player, if any, drawn per
      * match: the share decides whether, a coin decides which (024 FR-021).
      */
     static Optional<Side> drawRandomPlayer(
@@ -259,18 +259,18 @@ public class GamePlayer {
     public PlayedMatch playMatch(Deck deckA, Deck deckB, DeckRules deckRules) {
         long wallStart = System.currentTimeMillis();
         long startMillis = clock.getAsLong();
-        // The match's own seeded source: the seat consumer's stream of the
+        // The match's own seeded source: the random-player consumer's stream of the
         // match's first game's seed, which no other consumer shares.
         long matchSeed = matchSeed(startMillis);
-        java.util.Random matchRandom = SeedStreams.random(matchSeed, SeedStreams.Consumer.SEAT);
+        java.util.Random matchRandom = SeedStreams.random(matchSeed, SeedStreams.Consumer.RANDOM_PLAYER);
         Optional<Side> randomPlayer = drawRandomPlayer(caps, matchRandom);
-        SeatPlan seats = new SeatPlan(randomPlayer, caps.randomPlayerProbability(), matchRandom);
+        RandomPlayerPlan plan = new RandomPlayerPlan(randomPlayer, caps.randomPlayerProbability(), matchRandom);
 
         // The match's seed seeds its first game's recording, so a worker's
         // games sample independently of one another rather than all alike,
         // and two workers' games never replay one another's streams.
         List<GameOutcome> outcomes =
-                playGamesOf(new Matchup(deckA, deckB, deckRules), seats, matchSeed);
+                playGamesOf(new Matchup(deckA, deckB, deckRules), plan, matchSeed);
 
         int durationSeconds = (int) ((System.currentTimeMillis() - wallStart) / 1000);
         return new PlayedMatch(outcomes, durationSeconds, randomPlayer.isPresent());
@@ -281,19 +281,19 @@ public class GamePlayer {
     }
 
     /**
-     * The match's games, played from the seat's draw on: whatever fails is a
+     * The match's games, played from the player's draw on: whatever fails is a
      * random-player match's failure when the match has one: setting the match
      * up, playing a game, closing its recording.
      */
-    private List<GameOutcome> playGamesOf(Matchup matchup, SeatPlan seats, long firstGameSeed) {
+    private List<GameOutcome> playGamesOf(Matchup matchup, RandomPlayerPlan plan, long firstGameSeed) {
         try {
-            return playGames(matchup, seats, firstGameSeed);
+            return playGames(matchup, plan, firstGameSeed);
         } catch (RandomPlayerMatchFailed | WorkerStop.Requested passOn) {
             throw passOn;
         } catch (RuntimeException failure) {
-            throw seats.randomPlayer().isPresent() ? new RandomPlayerMatchFailed(failure) : failure;
+            throw plan.randomPlayer().isPresent() ? new RandomPlayerMatchFailed(failure) : failure;
         } catch (Error error) {
-            nameCutRandomPlayerMatch(seats, error);
+            nameCutRandomPlayerMatch(plan, error);
             throw error;
         }
     }
@@ -302,15 +302,15 @@ public class GamePlayer {
      * An Error is never caught: it ends the worker. Named first, in the
      * worker loop's own words, so a random-player match it cut is counted as one.
      */
-    private static void nameCutRandomPlayerMatch(SeatPlan seats, Error error) {
-        if (seats.randomPlayer().isPresent()) {
+    private static void nameCutRandomPlayerMatch(RandomPlayerPlan plan, Error error) {
+        if (plan.randomPlayer().isPresent()) {
             System.err.println("Error generating match: " + RandomPlayerMatchFailed.MARK + error);
             System.err.flush();
         }
     }
 
-    private List<GameOutcome> playGames(Matchup matchup, SeatPlan seats, long firstGameSeed) {
-        var players = registeredPlayers(matchup.deckA(), matchup.deckB(), seats);
+    private List<GameOutcome> playGames(Matchup matchup, RandomPlayerPlan plan, long firstGameSeed) {
+        var players = registeredPlayers(matchup.deckA(), matchup.deckB(), plan);
         var rules = new GameRules(GameType.Sealed);
         rules.setGamesPerMatch(gamesPerMatch);
         var match = new Match(rules, players, "sealed-match");
@@ -360,14 +360,14 @@ public class GamePlayer {
         var game = match.createGame();
         var collector = new PlayedCardCollector(game);
         game.subscribeToEvents(collector);
-        // The seat exists before the recording does: the match creates the
+        // The player exists before the recording does: the match creates the
         // player, and only then is there a game to record. Found by its
         // controller rather than by lobby name, because the lobby player is
         // what a fork clones and the controller is what a fork does not
         // attach.
-        Optional<RandomPlayerController> seat = randomPlayerOf(game);
-        GameRecording recording = recordingOf(game, seat, gameSeed, rules);
-        playRecorded(match, game, seat, recording);
+        Optional<RandomPlayerController> randomPlayer = randomPlayerOf(game);
+        GameRecording recording = recordingOf(game, randomPlayer, gameSeed, rules);
+        playRecorded(match, game, randomPlayer, recording);
         gamesPlayed++;
 
         // The game's rows are refused when a card could not be credited; the
@@ -378,7 +378,7 @@ public class GamePlayer {
 
     /** The game's recording, or null when the run is not instrumented. */
     private GameRecording recordingOf(
-            forge.game.Game game, Optional<RandomPlayerController> seat, long gameSeed,
+            forge.game.Game game, Optional<RandomPlayerController> randomPlayer, long gameSeed,
             DeckRules rules) {
         if (effectRecords == null) {
             return null;
@@ -386,14 +386,14 @@ public class GamePlayer {
         return new GameRecording(
                 GameRecordingRequest.of(game, effectRecords, effectRecords.nextGameId(), caps)
                         .seeded(gameSeed)
-                        .withRandomPlayer(seat.map(s -> Refs.of(s.getPlayer())).orElse(null))
-                        .withForkSeats(GamePlayer::attachForkSeats)
+                        .withRandomPlayer(randomPlayer.map(s -> Refs.of(s.getPlayer())).orElse(null))
+                        .withForkPlayers(GamePlayer::attachForkPlayers)
                         .withDecks(rules));
     }
 
     /** Play the game to its end with its recording open, closing the recording whatever happens. */
     private void playRecorded(
-            Match match, forge.game.Game game, Optional<RandomPlayerController> seat,
+            Match match, forge.game.Game game, Optional<RandomPlayerController> randomPlayer,
             GameRecording recording) {
         Throwable thrown = null;
         try {
@@ -403,7 +403,7 @@ public class GamePlayer {
             if (recording != null) {
                 recording.open();
             }
-            attachSeat(seat, game, recording);
+            attachRandomPlayer(randomPlayer, game, recording);
             driver.play(match, game); // blocks until game is finished
         } catch (RuntimeException | Error failure) {
             thrown = failure;
@@ -416,14 +416,14 @@ public class GamePlayer {
     }
 
     /**
-     * Live from here. A fork's clone of this seat plays as the ordinary AI
-     * unless the fork is played on, which attaches it (attachForkSeats).
-     * Without a recording the seat plays at random and reports nothing --
+     * Live from here. A fork's clone of this player plays as the ordinary AI
+     * unless the fork is played on, which attaches it (attachForkPlayers).
+     * Without a recording the player plays at random and reports nothing --
      * 024 FR-026 keeps that combination out of a run.
      */
-    private static void attachSeat(
-            Optional<RandomPlayerController> seat, forge.game.Game game, GameRecording recording) {
-        seat.ifPresent(s -> s.attach(
+    private static void attachRandomPlayer(
+            Optional<RandomPlayerController> randomPlayer, forge.game.Game game, GameRecording recording) {
+        randomPlayer.ifPresent(s -> s.attach(
                 game, recording == null ? null : recording.priorityCandidates(),
                 recording == null ? null : recording.fruitlessActivations()));
     }
@@ -465,13 +465,13 @@ public class GamePlayer {
     }
 
     /**
-     * Attach a fork's seats to the fork, as {@link #playGame} attaches the
+     * Attach a fork's players to the fork, as {@link #playGame} attaches the
      * live game's (D4): the random player with draws seeded from the game's
      * fork seed, so it chooses afresh in the fork as it would live, and
-     * nothing drawn from the match's source. Both other seats are the
+     * nothing drawn from the match's source. Both other players are the
      * plain AI the copy built.
      */
-    public static void attachForkSeats(
+    public static void attachForkPlayers(
             forge.game.Game fork, PriorityCandidates candidates,
             FruitlessActivations fruitless, java.util.Random random) {
         randomPlayerOf(fork).ifPresent(s -> s.attach(fork, candidates, fruitless, random));
@@ -480,8 +480,8 @@ public class GamePlayer {
     /** The game's random player, by its controller, or empty when it has none. */
     static Optional<RandomPlayerController> randomPlayerOf(forge.game.Game game) {
         for (Player player : game.getPlayers()) {
-            if (player.getController() instanceof RandomPlayerController seat) {
-                return Optional.of(seat);
+            if (player.getController() instanceof RandomPlayerController randomPlayer) {
+                return Optional.of(randomPlayer);
             }
         }
         return Optional.empty();

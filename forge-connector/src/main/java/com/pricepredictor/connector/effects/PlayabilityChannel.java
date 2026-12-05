@@ -170,7 +170,7 @@ public final class PlayabilityChannel {
      * <p>Asked by the engine's turn-based actions just before a player
      * declares, once per defender and once per attacker coming at the
      * defending player, so every record is a real declaration whoever
-     * controls the seat — the AI, the random player or a human. The engine
+     * controls the player — the AI, the random player or a human. The engine
      * names the deciding player, every creature that player controls is a
      * candidate, and the legal set comes from the rules alone, against a
      * combat holding the attackers and no blocks yet. The per-defender

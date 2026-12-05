@@ -29,7 +29,7 @@ import java.util.Optional;
  *
  * <p>The fork keeps the card's decision candidates whatever the decision
  * sample draws (FR-010c): the collector reads their verdicts at each of the
- * fork's priority stops itself, whether or not a seat plays them.
+ * fork's priority stops itself, whether or not a player plays them.
  */
 public final class Unearth {
 

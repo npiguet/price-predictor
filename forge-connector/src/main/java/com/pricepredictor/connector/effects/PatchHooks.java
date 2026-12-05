@@ -231,7 +231,7 @@ public final class PatchHooks {
             List.of(Callback.ON_STATE_BASED_LOOP_BEGIN, Callback.ON_STATE_BASED_LOOP_END));
     static final ListenerSetter PRIORITY_SETTLED_LISTENER = new ListenerSetter(
             new HookSite(PHASE_HANDLER, "setEffectRecordPrioritySettledListener"),
-            "the moment both seats' decision candidates are enumerated, "
+            "the moment both players' decision candidates are enumerated, "
             + "before the priority holder chooses",
             List.of(Callback.ON_PRIORITY_SETTLED));
     static final ListenerSetter CAST_LISTENER = new ListenerSetter(

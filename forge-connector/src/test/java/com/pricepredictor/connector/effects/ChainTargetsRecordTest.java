@@ -355,13 +355,13 @@ class ChainTargetsRecordTest {
         Game game = TestBoard.twoPlayerGame(PhaseType.MAIN2,
                 new RandomPlayerLobbyPlayer("a", 1.0, new Random(1L)),
                 new LobbyPlayerAi("b", null));
-        Player seat = game.getPlayers().get(0);
-        TestBoard.inPlay(game, seat, "Mountain");
-        TestBoard.inPlay(game, seat, "Mountain");
-        TestBoard.inPlay(game, seat, "Swamp");
+        Player player = game.getPlayers().get(0);
+        TestBoard.inPlay(game, player, "Mountain");
+        TestBoard.inPlay(game, player, "Mountain");
+        TestBoard.inPlay(game, player, "Swamp");
         TestBoard.inPlay(game, game.getPlayers().get(1), "Grizzly Bears");
-        TestBoard.inHand(game, seat, "Kolaghan's Command");
-        RandomPlayerController random = (RandomPlayerController) seat.getController();
+        TestBoard.inHand(game, player, "Kolaghan's Command");
+        RandomPlayerController random = (RandomPlayerController) player.getController();
         random.attach(game, null, null);
 
         List<String> records = ShardRun.recordsWithClauseHook(tempDir, game, WHY, () -> {

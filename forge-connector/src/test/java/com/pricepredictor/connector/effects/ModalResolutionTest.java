@@ -364,7 +364,7 @@ class ModalResolutionTest {
         }
     }
 
-    /** Grizzly Bears for the second seat and Fiery Confluence in the first's hand, in play. */
+    /** Grizzly Bears for the second player and Fiery Confluence in the first's hand, in play. */
     /**
      * A forced Kolaghan's Command's halves read the targets as the live
      * bracket reads them: each half's {@code targets_at_cast} is the hook's,

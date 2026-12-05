@@ -12,7 +12,7 @@ import forge.game.spellability.SpellAbility;
  *
  * <p>The rules let a player pay life down to 0 ({@code canPayLife} is true
  * at 1 life) and the verdict still calls such a play playable; only the
- * seat's draw leaves it out, so a game does not end on the seat's own
+ * player's draw leaves it out, so a game does not end on the player's own
  * payment.
  */
 final class LifeCostGate {

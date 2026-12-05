@@ -43,7 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * A fork taken at a phase event plays on to the end of the turn, with both
- * seats choosing, and is recorded by collectors of its own (D4).
+ * players choosing, and is recorded by collectors of its own (D4).
  *
  * <p>The board: Sneak Attack has put a Hill Giant in on the active player's
  * third turn, so the end step sacrifices it, and the opponent has an empty
@@ -273,7 +273,7 @@ class ForkPlayForwardTest {
 
     /**
      * A fork whose engine throws part way leaves no record behind, though
-     * its collectors had written some: its seat, asked for a play at its
+     * its collectors had written some: its player, asked for a play at its
      * first priority, throws, after the declaration and the priority stop
      * were recorded.
      */
@@ -283,9 +283,9 @@ class ForkPlayForwardTest {
         sneakAttack(game);
         CollectionCaps caps = TestCaps.caps().interventions(0).probes(0).everyDecision().build();
         List<String> heldBeforeTheThrow = new ArrayList<>();
-        ForkSeats throwing = (fork, candidates, fruitless, random) -> {
-            Player seat = fork.getPlayers().get(0);
-            seat.dangerouslySetController(new PlayerControllerAi(fork, seat, seat.getLobbyPlayer()) {
+        ForkPlayers throwing = (fork, candidates, fruitless, random) -> {
+            Player player = fork.getPlayers().get(0);
+            player.dangerouslySetController(new PlayerControllerAi(fork, player, player.getLobbyPlayer()) {
                 @Override
                 public List<SpellAbility> chooseSpellAbilityToPlay() {
                     throw new IllegalStateException("a card this fork cannot describe");
@@ -298,7 +298,7 @@ class ForkPlayForwardTest {
         try (GameRecording recording = new GameRecording(
                 GameRecordingRequest.of(game, writer, ShardRun.GAME_ID, caps)
                         .seeded(7L)
-                        .withForkSeats(throwing))) {
+                        .withForkPlayers(throwing))) {
             recording.open();
             forker = new Forker(game, recording, PhaseType.COMBAT_DECLARE_ATTACKERS, counting);
             game.subscribeToEvents(forker);
@@ -387,11 +387,11 @@ class ForkPlayForwardTest {
         }
     }
 
-    // ── the seats ───────────────────────────────────────────────────────
+    // ── the players ─────────────────────────────────────────────────────
 
     /**
      * The fork's random player is attached to the fork with draws of its own,
-     * and the match's source gives it none: the next game's seat draws what
+     * and the match's source gives it none: the next game's player draws what
      * it would have drawn without the fork.
      */
     @Test
@@ -401,11 +401,11 @@ class ForkPlayForwardTest {
         Game game = board(TestBoard.twoPlayerGame(PhaseType.MAIN1,
                 new RandomPlayerLobbyPlayer("a", 0.0, seeds), new LobbyPlayerAi("b", null)));
         Card giant = sneakAttack(game);
-        RandomPlayerController liveSeat = (RandomPlayerController) game.getPlayers().get(0).getController();
+        RandomPlayerController liveRandomPlayer = (RandomPlayerController) game.getPlayers().get(0).getController();
         AtomicReference<Game> attachedTo = new AtomicReference<>();
-        ForkSeats seats = (fork, candidates, fruitless, random) -> {
+        ForkPlayers forkPlayers = (fork, candidates, fruitless, random) -> {
             attachedTo.set(fork);
-            GamePlayer.attachForkSeats(fork, candidates, fruitless, random);
+            GamePlayer.attachForkPlayers(fork, candidates, fruitless, random);
         };
         CollectionCaps caps = TestCaps.caps().interventions(0).probes(0).build();
         RecordShardWriter writer = ShardRun.writer(tempDir);
@@ -415,9 +415,9 @@ class ForkPlayForwardTest {
                 GameRecordingRequest.of(game, writer, ShardRun.GAME_ID, caps)
                         .seeded(7L)
                         .withRandomPlayer(Refs.of(game.getPlayers().get(0)))
-                        .withForkSeats(seats))) {
+                        .withForkPlayers(forkPlayers))) {
             recording.open();
-            liveSeat.attach(game, recording.priorityCandidates(), recording.fruitlessActivations());
+            liveRandomPlayer.attach(game, recording.priorityCandidates(), recording.fruitlessActivations());
             expected.nextLong();
             forker = new Forker(game, recording, PhaseType.END_OF_TURN, DIRECTED);
             game.subscribeToEvents(forker);
@@ -427,22 +427,22 @@ class ForkPlayForwardTest {
         }
         all = ShardRun.readShard(writer.path());
 
-        assertTheSeatsWereAttachedToTheFork(forker, attachedTo, game);
-        assertTheForksSeatIsRandomAndTheMatchSourceUntouched(attachedTo, expected, seeds);
+        assertThePlayersWereAttachedToTheFork(forker, attachedTo, game);
+        assertTheForksPlayerIsRandomAndTheMatchSourceUntouched(attachedTo, expected, seeds);
         assertEquals(1, naming(forkRecords(all), deathOf(giant)));
     }
 
-    private static void assertTheSeatsWereAttachedToTheFork(
+    private static void assertThePlayersWereAttachedToTheFork(
             Forker forker, AtomicReference<Game> attachedTo, Game game) {
         assertNotNull(forker.played);
-        assertNotNull(attachedTo.get(), "the fork's seats were attached");
+        assertNotNull(attachedTo.get(), "the fork's players were attached");
         assertTrue(attachedTo.get() != game, "to the fork, not the live game");
     }
 
-    private static void assertTheForksSeatIsRandomAndTheMatchSourceUntouched(
+    private static void assertTheForksPlayerIsRandomAndTheMatchSourceUntouched(
             AtomicReference<Game> attachedTo, Random expected, Random seeds) {
         assertTrue(attachedTo.get().getPlayers().get(0).getController() instanceof RandomPlayerController,
-                "the fork's copy of the seat is a random player");
+                "the fork's copy of the player is a random player");
         assertEquals(expected.nextLong(), seeds.nextLong(), "the fork drew nothing from the match's source");
     }
 
@@ -518,7 +518,7 @@ class ForkPlayForwardTest {
 
     /**
      * FR-010d: Karn Liberated at 14 loyalty as a fork's first main phase
-     * begins, and a seat that activates its restart at its first priority.
+     * begins, and a player that activates its restart at its first priority.
      * The ability reaches the fork's stack, and the fork is refused as
      * {@code game restart} before it resolves: the JVM-wide trigger id
      * counter is not lowered, nothing counts the live game as moved, and the
@@ -533,9 +533,9 @@ class ForkPlayForwardTest {
         Card karn = TestBoard.inPlay(game, active, "Karn Liberated");
         karn.setCounters(forge.game.card.CounterEnumType.LOYALTY, 14);
         AtomicReference<SpellAbility> activated = new AtomicReference<>();
-        ForkSeats restarting = (fork, candidates, fruitless, random) -> {
-            Player seat = fork.getPlayers().get(0);
-            seat.dangerouslySetController(new PlayerControllerAi(fork, seat, seat.getLobbyPlayer()) {
+        ForkPlayers restarting = (fork, candidates, fruitless, random) -> {
+            Player player = fork.getPlayers().get(0);
+            player.dangerouslySetController(new PlayerControllerAi(fork, player, player.getLobbyPlayer()) {
                 @Override
                 public List<SpellAbility> chooseSpellAbilityToPlay() {
                     if (activated.get() != null || !fork.getPhaseHandler().is(PhaseType.MAIN1)) {
@@ -544,7 +544,7 @@ class ForkPlayForwardTest {
                     Card forked = fork.getCardsIn(ZoneType.Battlefield).stream()
                             .filter(card -> card.getName().equals("Karn Liberated")).findFirst().orElseThrow();
                     SpellAbility restart = TestBoard.ability(forked, ApiType.RestartGame);
-                    restart.setActivatingPlayer(seat);
+                    restart.setActivatingPlayer(player);
                     activated.set(restart);
                     return List.of(restart);
                 }
@@ -560,7 +560,7 @@ class ForkPlayForwardTest {
         try (GameRecording recording = new GameRecording(
                 GameRecordingRequest.of(game, writer, ShardRun.GAME_ID, caps)
                         .seeded(7L)
-                        .withForkSeats(restarting))) {
+                        .withForkPlayers(restarting))) {
             recording.open();
             forker = new Forker(game, recording, PhaseType.MAIN1, DIRECTED);
             game.subscribeToEvents(forker);
@@ -579,7 +579,7 @@ class ForkPlayForwardTest {
 
     private static void assertTheRestartWasRefused(
             AtomicReference<SpellAbility> activated, Forker forker, String refusal, long refusedBefore) {
-        assertNotNull(activated.get(), "the fork's seat activated the restart");
+        assertNotNull(activated.get(), "the fork's player activated the restart");
         assertNull(forker.played, "the fork was refused");
         assertEquals(refusedBefore + 1, ForkRefusals.counts().getOrDefault(refusal, 0L));
     }

@@ -12,7 +12,7 @@ import java.util.List;
  * The random player does not offer an attach line whose only legal target is
  * what its host is already attached to.
  *
- * <p>Attaching to what it is attached to does nothing (701.3b), and the seat
+ * <p>Attaching to what it is attached to does nothing (701.3b), and the player
  * never passes while a non-mana ability is playable, so an Equip with one
  * creature on the board would be drawn again and again, each a record with no
  * event. An Equip that can move the Equipment to another creature is not

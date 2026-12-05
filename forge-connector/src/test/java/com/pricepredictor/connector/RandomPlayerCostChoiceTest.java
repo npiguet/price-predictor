@@ -31,10 +31,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ExtendWith(ForgeExtension.class)
 class RandomPlayerCostChoiceTest {
 
-    private static RandomPlayerController seatOf(Game game) {
-        RandomPlayerController seat = GamePlayer.randomPlayerOf(game).orElseThrow();
-        seat.attach(game, null, null);
-        return seat;
+    private static RandomPlayerController randomPlayerOf(Game game) {
+        RandomPlayerController randomPlayer = GamePlayer.randomPlayerOf(game).orElseThrow();
+        randomPlayer.attach(game, null, null);
+        return randomPlayer;
     }
 
     private static Game newGame() {
@@ -42,11 +42,11 @@ class RandomPlayerCostChoiceTest {
                 new RandomPlayerLobbyPlayer("a", 1.0, new Random(1L)), new LobbyPlayerAi("b", null));
     }
 
-    /** Plays the seat's one play and returns where things stand, as text, for a failure message. */
-    private static String playOnce(RandomPlayerController seat, Game game, Card spellCard, boolean[] played) {
-        List<SpellAbility> chosen = seat.chooseSpellAbilityToPlay();
+    /** Plays the player's one play and returns where things stand, as text, for a failure message. */
+    private static String playOnce(RandomPlayerController randomPlayer, Game game, Card spellCard, boolean[] played) {
+        List<SpellAbility> chosen = randomPlayer.chooseSpellAbilityToPlay();
         assertNotNull(chosen, "the board has a play");
-        played[0] = seat.playChosenSpellAbility(chosen.get(0));
+        played[0] = randomPlayer.playChosenSpellAbility(chosen.get(0));
         return "played=" + played[0] + " card in " + game.getCardState(spellCard).getZone()
                 + " stack=" + game.getStack().size();
     }
@@ -62,17 +62,17 @@ class RandomPlayerCostChoiceTest {
         Card elves = TestBoard.inPlay(game, a, "Llanowar Elves");
         TestBoard.inPlay(game, a, "Forest");
         Card legacy = TestBoard.inHand(game, a, "Life's Legacy");
-        RandomPlayerController seat = seatOf(game);
+        RandomPlayerController randomPlayer = randomPlayerOf(game);
 
         boolean[] played = new boolean[1];
-        String where = playOnce(seat, game, legacy, played);
+        String where = playOnce(randomPlayer, game, legacy, played);
 
         assertTrue(played[0], where);
         assertEquals(ZoneType.Stack, game.getCardState(legacy).getZone().getZoneType(), where);
         assertEquals(1, game.getStack().size(), where);
         assertEquals(ZoneType.Graveyard, game.getCardState(elves).getZone().getZoneType(), where);
         game.getStack().resolveStack();
-        seat.chooseSpellAbilityToPlay();
+        randomPlayer.chooseSpellAbilityToPlay();
     }
 
     /**
@@ -87,9 +87,9 @@ class RandomPlayerCostChoiceTest {
         Player a = game.getPlayers().get(0);
         Card elves = TestBoard.inPlay(game, a, "Llanowar Elves");
         Card horn = TestBoard.inPlay(game, a, "Revelsong Horn");
-        RandomPlayerController seat = seatOf(game);
+        RandomPlayerController randomPlayer = randomPlayerOf(game);
 
-        List<SpellAbility> chosen = seat.chooseSpellAbilityToPlay();
+        List<SpellAbility> chosen = randomPlayer.chooseSpellAbilityToPlay();
 
         assertTrue(chosen == null || chosen.stream().noneMatch(sa -> sa.getHostCard().equals(horn)),
                 "the Horn is not offered: " + chosen);
@@ -110,16 +110,16 @@ class RandomPlayerCostChoiceTest {
             Card elves = TestBoard.inPlay(game, a, "Llanowar Elves");
             Card bears = TestBoard.inPlay(game, a, "Grizzly Bears");
             Card horn = TestBoard.inPlay(game, a, "Revelsong Horn");
-            RandomPlayerController seat = seatOf(game);
+            RandomPlayerController randomPlayer = randomPlayerOf(game);
 
-            List<SpellAbility> chosen = seat.chooseSpellAbilityToPlay();
+            List<SpellAbility> chosen = randomPlayer.chooseSpellAbilityToPlay();
             assertNotNull(chosen, "seed " + seed);
             SpellAbility play = chosen.stream().filter(sa -> sa.getHostCard().equals(horn))
                     .findFirst().orElse(chosen.get(0));
             if (!play.getHostCard().equals(horn)) {
-                continue; // the seat drew another play (the Elves are no candidate; the Bears neither)
+                continue; // the player drew another play (the Elves are no candidate; the Bears neither)
             }
-            boolean made = seat.playChosenSpellAbility(play);
+            boolean made = randomPlayer.playChosenSpellAbility(play);
             String where = "seed " + seed + " made=" + made + " stack=" + game.getStack().size();
             assertTrue(made, where);
             assertTrue(game.getCardState(bears).isTapped(), where);

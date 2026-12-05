@@ -40,7 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>Each board is a real two-player game with real cards in real zones,
  * built the way {@code CopiedTokenProvenanceTest} builds its board, and the
- * seat is the controller {@link RandomPlayerLobbyPlayer} installs when the game
+ * player is the controller {@link RandomPlayerLobbyPlayer} installs when the game
  * creates its players — the installation under test, not a stand-in for it.
  * {@code P} is one throughout, so every decision point draws and the
  * question is what the draw does; the gate itself is a coin, and the
@@ -52,20 +52,20 @@ class RandomPlayerControllerTest {
     @TempDir
     Path tempDir;
 
-    /** A game whose seat A is the random player, in {@code phase} on A's turn. */
+    /** A game whose player A is the random player, in {@code phase} on A's turn. */
     private static Game gameWithRandomPlayerA(PhaseType phase, double probability, long seed) {
         return TestBoard.twoPlayerGame(phase,
                 new RandomPlayerLobbyPlayer("a", probability, new Random(seed)),
                 new LobbyPlayerAi("b", null));
     }
 
-    private static RandomPlayerController seatOf(Game game) {
+    private static RandomPlayerController randomPlayerOf(Game game) {
         return GamePlayer.randomPlayerOf(game).orElseThrow(
                 () -> new AssertionError("the lobby player installs the controller"));
     }
 
     /**
-     * Seat A holding Pacifism, whose one legal target is A's own creature.
+     * Player A holding Pacifism, whose one legal target is A's own creature.
      *
      * <p>The AI never enchants its own creature with it, so on this board a
      * Pacifism chosen is a random draw's choice and anything else is the AI's.
@@ -85,17 +85,17 @@ class RandomPlayerControllerTest {
 
     // ── the play decision ───────────────────────────────────────────────
 
-    /** Scenario 3: a seat whose only playable abilities are mana abilities passes. */
+    /** Scenario 3: a player whose only playable abilities are mana abilities passes. */
     @Test
-    void aSeatWithOnlyManaAbilitiesPlayablePasses() {
+    void aRandomPlayerWithOnlyManaAbilitiesPlayablePasses() {
         Game game = gameWithRandomPlayerA(PhaseType.MAIN2, 1.0, 1L);
         Player a = game.getPlayers().get(0);
         TestBoard.inPlay(game, a, "Forest");
         TestBoard.inPlay(game, a, "Forest");
-        RandomPlayerController seat = seatOf(game);
-        seat.attach(game, null, null);
+        RandomPlayerController randomPlayer = randomPlayerOf(game);
+        randomPlayer.attach(game, null, null);
 
-        assertNull(seat.chooseSpellAbilityToPlay(), "nothing but mana to play: pass");
+        assertNull(randomPlayer.chooseSpellAbilityToPlay(), "nothing but mana to play: pass");
     }
 
     /**
@@ -107,10 +107,10 @@ class RandomPlayerControllerTest {
         Game game = gameWithRandomPlayerA(PhaseType.MAIN2, 1.0, 1L);
         Player a = game.getPlayers().get(0);
         Card pacifism = pacifismWithOnlyAnOwnTarget(game, a);
-        RandomPlayerController seat = seatOf(game);
-        seat.attach(game, null, null);
+        RandomPlayerController randomPlayer = randomPlayerOf(game);
+        randomPlayer.attach(game, null, null);
 
-        List<SpellAbility> chosen = seat.chooseSpellAbilityToPlay();
+        List<SpellAbility> chosen = randomPlayer.chooseSpellAbilityToPlay();
 
         assertNotNull(chosen, "a random draw never passes while anything is playable");
         assertEquals(1, chosen.size());
@@ -128,11 +128,11 @@ class RandomPlayerControllerTest {
         TestBoard.inPlay(game, a, "Forest");
         TestBoard.inPlay(game, a, "Forest");
         TestBoard.inHand(game, a, "Grizzly Bears");
-        RandomPlayerController seat = seatOf(game);
-        seat.attach(game, null, null);
+        RandomPlayerController randomPlayer = randomPlayerOf(game);
+        randomPlayer.attach(game, null, null);
 
-        SpellAbility bears = seat.chooseSpellAbilityToPlay().get(0);
-        assertTrue(seat.playChosenSpellAbility(bears));
+        SpellAbility bears = randomPlayer.chooseSpellAbilityToPlay().get(0);
+        assertTrue(randomPlayer.playChosenSpellAbility(bears));
 
         assertEquals(1, game.getStack().size(), "the spell is on the stack");
         assertTrue(a.getCardsIn(ZoneType.Hand).isEmpty(), "and no longer in hand");
@@ -146,12 +146,12 @@ class RandomPlayerControllerTest {
     }
 
     /**
-     * What the seat drew resolves: Arc Lightning, its 3 damage divided
+     * What the player drew resolves: Arc Lightning, its 3 damage divided
      * among the targets drawn, deals all of it, where an undivided draw would throw
      * at resolution and lose the match.
      */
     @Test
-    void aDividedSpellTheSeatDrewResolves() {
+    void aDividedSpellTheRandomPlayerDrewResolves() {
         for (long seed = 1; seed <= 5; seed++) {
             Game game = gameWithRandomPlayerA(PhaseType.MAIN2, 1.0, seed);
             Player a = game.getPlayers().get(0);
@@ -161,12 +161,12 @@ class RandomPlayerControllerTest {
             }
             TestBoard.inPlay(game, b, "Craw Wurm");
             TestBoard.inHand(game, a, "Arc Lightning");
-            RandomPlayerController seat = seatOf(game);
-            seat.attach(game, null, null);
+            RandomPlayerController randomPlayer = randomPlayerOf(game);
+            randomPlayer.attach(game, null, null);
             int life = a.getLife() + b.getLife();
 
-            SpellAbility arc = seat.chooseSpellAbilityToPlay().get(0);
-            assertTrue(seat.playChosenSpellAbility(arc), "seed " + seed);
+            SpellAbility arc = randomPlayer.chooseSpellAbilityToPlay().get(0);
+            assertTrue(randomPlayer.playChosenSpellAbility(arc), "seed " + seed);
             game.getStack().resolveStack();
 
             Card wurm = b.getCardsIn(ZoneType.Battlefield).stream()
@@ -177,14 +177,14 @@ class RandomPlayerControllerTest {
     }
 
     /**
-     * The seat never strands a card in the stack zone: Fireball with
+     * The player never strands a card in the stack zone: Fireball with
      * two Mountains against three creatures costs {1} more per target past
      * the first, which the rules-only affordability does not see. The AI's
      * payment is asked before the card moves, so a draw it cannot pay is
      * redrawn, never cast and left in the stack zone with an empty stack.
      */
     @Test
-    void theSeatNeverStrandsACardInTheStackZone() {
+    void theRandomPlayerNeverStrandsACardInTheStackZone() {
         for (long seed = 1; seed <= 6; seed++) {
             Game game = gameWithRandomPlayerA(PhaseType.MAIN2, 1.0, seed);
             Player a = game.getPlayers().get(0);
@@ -195,16 +195,16 @@ class RandomPlayerControllerTest {
                 TestBoard.inPlay(game, b, name);
             }
             TestBoard.inHand(game, a, "Fireball");
-            RandomPlayerController seat = seatOf(game);
-            seat.attach(game, null, null);
+            RandomPlayerController randomPlayer = randomPlayerOf(game);
+            randomPlayer.attach(game, null, null);
             java.io.PrintStream out = System.out;
             java.io.ByteArrayOutputStream printed = new java.io.ByteArrayOutputStream();
 
-            List<SpellAbility> chosen = seat.chooseSpellAbilityToPlay();
+            List<SpellAbility> chosen = randomPlayer.chooseSpellAbilityToPlay();
             System.setOut(new java.io.PrintStream(printed, true));
             try {
                 if (chosen != null) {
-                    seat.playChosenSpellAbility(chosen.get(0));
+                    randomPlayer.playChosenSpellAbility(chosen.get(0));
                 }
             } finally {
                 System.setOut(out);
@@ -218,12 +218,12 @@ class RandomPlayerControllerTest {
     }
 
     /**
-     * A divided X the seat draws is announced before the targets (601.2b,
+     * A divided X the player draws is announced before the targets (601.2b,
      * 601.2c): Rolling Thunder deals exactly the X paid, every target at
      * least one, where targets drawn before X shared an amount of zero.
      */
     @Test
-    void aDividedXTheSeatDrewDealsItsX() {
+    void aDividedXTheRandomPlayerDrewDealsItsX() {
         java.util.Set<Integer> xs = new java.util.TreeSet<>();
         for (long seed = 1; seed <= 10; seed++) {
             Game game = gameWithRandomPlayerA(PhaseType.MAIN2, 1.0, seed);
@@ -234,12 +234,12 @@ class RandomPlayerControllerTest {
             }
             TestBoard.inPlay(game, b, "Darksteel Colossus");
             TestBoard.inHand(game, a, "Rolling Thunder");
-            RandomPlayerController seat = seatOf(game);
-            seat.attach(game, null, null);
+            RandomPlayerController randomPlayer = randomPlayerOf(game);
+            randomPlayer.attach(game, null, null);
             int life = a.getLife() + b.getLife();
 
-            SpellAbility thunder = seat.chooseSpellAbilityToPlay().get(0);
-            assertTrue(seat.playChosenSpellAbility(thunder), "seed " + seed);
+            SpellAbility thunder = randomPlayer.chooseSpellAbilityToPlay().get(0);
+            assertTrue(randomPlayer.playChosenSpellAbility(thunder), "seed " + seed);
             int x = thunder.getXManaCostPaid() == null ? 0 : thunder.getXManaCostPaid();
             for (Object target : thunder.getTargets().getTargetEntities()) {
                 assertTrue(thunder.getDividedValue((forge.game.GameObject) target) >= 1,
@@ -258,7 +258,7 @@ class RandomPlayerControllerTest {
     }
 
     /**
-     * Scenario 18: holding a playable land with the drop unused, the seat
+     * Scenario 18: holding a playable land with the drop unused, the player
      * makes no draw and the AI decides; once the drop is used, it draws.
      */
     @Test
@@ -267,11 +267,11 @@ class RandomPlayerControllerTest {
         Player a = game.getPlayers().get(0);
         pacifismWithOnlyAnOwnTarget(game, a);
         Card land = TestBoard.inHand(game, a, "Plains");
-        RandomPlayerController seat = seatOf(game);
-        seat.attach(game, null, null);
+        RandomPlayerController randomPlayer = randomPlayerOf(game);
+        randomPlayer.attach(game, null, null);
 
         // A draw never picks a land, so a land played is the AI deciding.
-        List<SpellAbility> first = seat.chooseSpellAbilityToPlay();
+        List<SpellAbility> first = randomPlayer.chooseSpellAbilityToPlay();
         assertNotNull(first, "no draw while a land drop is open: the AI plays the land");
         assertTrue(first.get(0).isLandAbility(), first.toString());
         assertEquals(land, first.get(0).getHostCard());
@@ -279,7 +279,7 @@ class RandomPlayerControllerTest {
         a.playLand(land, null);
         assertEquals(1, a.getLandsPlayedThisTurn());
 
-        List<SpellAbility> second = seat.chooseSpellAbilityToPlay();
+        List<SpellAbility> second = randomPlayer.chooseSpellAbilityToPlay();
         assertTrue(plays(second, "Pacifism"), "the drop is used: the draw is made, " + second);
     }
 
@@ -289,11 +289,11 @@ class RandomPlayerControllerTest {
         Game game = gameWithRandomPlayerA(PhaseType.MAIN2, 0.0, 1L);
         Player a = game.getPlayers().get(0);
         pacifismWithOnlyAnOwnTarget(game, a);
-        RandomPlayerController seat = seatOf(game);
-        seat.attach(game, null, null);
+        RandomPlayerController randomPlayer = randomPlayerOf(game);
+        randomPlayer.attach(game, null, null);
 
         for (int i = 0; i < 20; i++) {
-            List<SpellAbility> chosen = seat.chooseSpellAbilityToPlay();
+            List<SpellAbility> chosen = randomPlayer.chooseSpellAbilityToPlay();
             assertFalse(plays(chosen, "Pacifism"), "P = 0 never draws: " + chosen);
         }
     }
@@ -317,12 +317,12 @@ class RandomPlayerControllerTest {
             }
             TestBoard.inHand(game, a, "Fiery Intervention");
             TestBoard.inHand(game, a, "Shock");
-            RandomPlayerController seat = seatOf(game);
-            seat.attach(game, null, null);
+            RandomPlayerController randomPlayer = randomPlayerOf(game);
+            randomPlayer.attach(game, null, null);
 
-            List<SpellAbility> chosen = seat.chooseSpellAbilityToPlay();
+            List<SpellAbility> chosen = randomPlayer.chooseSpellAbilityToPlay();
             assertNotNull(chosen, "both are playable");
-            assertTrue(seat.playChosenSpellAbility(chosen.get(0)), "seed " + seed);
+            assertTrue(randomPlayer.playChosenSpellAbility(chosen.get(0)), "seed " + seed);
             assertEquals(1, game.getStack().size());
             assertEquals("Shock", game.getStack().peekAbility().getHostCard().getName(),
                     "seed " + seed + " first drew " + chosen.get(0).getHostCard());
@@ -331,7 +331,7 @@ class RandomPlayerControllerTest {
 
     /**
      * A charm none of whose modes can be chosen is no candidate at all, so
-     * the seat passes rather than drawing a play it would have to abandon.
+     * the player passes rather than drawing a play it would have to abandon.
      */
     @Test
     void aCharmWithNoChoosableModeIsNotACandidate() {
@@ -341,14 +341,14 @@ class RandomPlayerControllerTest {
             TestBoard.inPlay(game, a, "Mountain");
         }
         TestBoard.inHand(game, a, "Fiery Intervention");
-        RandomPlayerController seat = seatOf(game);
-        seat.attach(game, null, null);
+        RandomPlayerController randomPlayer = randomPlayerOf(game);
+        randomPlayer.attach(game, null, null);
 
-        assertNull(seat.chooseSpellAbilityToPlay(), "no creature, no artifact: nothing to draw, pass");
+        assertNull(randomPlayer.chooseSpellAbilityToPlay(), "no creature, no artifact: nothing to draw, pass");
     }
 
     /**
-     * The seat draws by the verdict its decision records carry (FR-033,
+     * The player draws by the verdict its decision records carry (FR-033,
      * FR-040): an instant a static forbids is no candidate, though Forge's
      * own {@code canPlay} and timing allow it.
      */
@@ -361,40 +361,40 @@ class RandomPlayerControllerTest {
         TestBoard.inPlay(game, b, "Grand Abolisher");
         TestBoard.inPlay(game, a, "Mountain");
         SpellAbility bolt = TestBoard.inHand(game, a, "Lightning Bolt").getFirstSpellAbility();
-        RandomPlayerController seat = seatOf(game);
-        seat.attach(game, null, null);
+        RandomPlayerController randomPlayer = randomPlayerOf(game);
+        randomPlayer.attach(game, null, null);
 
         bolt.setActivatingPlayer(a);
         assertTrue(bolt.canPlay() && bolt.canCastTiming(a), "the board under test");
-        assertNull(seat.chooseSpellAbilityToPlay(),
+        assertNull(randomPlayer.chooseSpellAbilityToPlay(),
                 "Grand Abolisher forbids it on its controller's turn: nothing to draw, pass");
     }
 
     /**
-     * Land plays are candidates (FR-033a) but never the seat's draw: they
+     * Land plays are candidates (FR-033a) but never the player's draw: they
      * stay the AI's. Crucible of Worlds lets A play the Forest in its
      * graveyard; the AI's land-drop check reads the card's plain land play,
-     * which Crucible does not reach, so the seat draws, and the permitted
+     * which Crucible does not reach, so the player draws, and the permitted
      * land play is the one playable candidate it leaves out.
      */
     @Test
-    void theSeatNeverDrawsALandPlay() {
+    void theRandomPlayerNeverDrawsALandPlay() {
         Game game = gameWithRandomPlayerA(PhaseType.MAIN1, 1.0, 1L);
         Player a = game.getPlayers().get(0);
         TestBoard.inPlay(game, a, "Crucible of Worlds");
         Card forest = TestBoard.inGraveyard(game, a, "Forest");
         game.getAction().checkStaticAbilities();
-        RandomPlayerController seat = seatOf(game);
-        seat.attach(game, null, null);
+        RandomPlayerController randomPlayer = randomPlayerOf(game);
+        randomPlayer.attach(game, null, null);
 
         assertTrue(com.pricepredictor.connector.effects.PriorityCandidates.candidatesOf(game, a)
                         .stream().anyMatch(c -> c.ability().isLandAbility()
                                 && c.ability().getHostCard() == forest && c.playable()),
                 "the board under test: a playable land play from the graveyard");
         for (int i = 0; i < 10; i++) {
-            List<SpellAbility> chosen = seat.chooseSpellAbilityToPlay();
+            List<SpellAbility> chosen = randomPlayer.chooseSpellAbilityToPlay();
             assertTrue(chosen == null || chosen.stream().noneMatch(SpellAbility::isLandAbility),
-                    "the seat drew a land play: " + chosen);
+                    "the player drew a land play: " + chosen);
         }
     }
 
@@ -414,11 +414,11 @@ class RandomPlayerControllerTest {
                 TestBoard.inPlay(game, a, "Mountain");
             }
             TestBoard.inHand(game, a, "Fiery Confluence");
-            RandomPlayerController seat = seatOf(game);
-            seat.attach(game, null, null);
+            RandomPlayerController randomPlayer = randomPlayerOf(game);
+            randomPlayer.attach(game, null, null);
 
-            SpellAbility charm = seat.chooseSpellAbilityToPlay().get(0);
-            assertTrue(seat.playChosenSpellAbility(charm), "seed " + seed);
+            SpellAbility charm = randomPlayer.chooseSpellAbilityToPlay().get(0);
+            assertTrue(randomPlayer.playChosenSpellAbility(charm), "seed " + seed);
             SpellAbility onStack = game.getStack().peekAbility();
             List<forge.game.spellability.AbilitySub> choices =
                     onStack.getAdditionalAbilityList("Choices");
@@ -457,7 +457,7 @@ class RandomPlayerControllerTest {
         Game game = gameWithRandomPlayerA(PhaseType.MAIN2, 1.0, 1L);
         Player a = game.getPlayers().get(0);
         pacifismWithOnlyAnOwnTarget(game, a);
-        seatOf(game).attach(game, null, null);
+        randomPlayerOf(game).attach(game, null, null);
 
         Game fork = new GameCopier(game).makeCopy();
         RandomPlayerController forked = GamePlayer.randomPlayerOf(fork).orElseThrow(
@@ -465,7 +465,7 @@ class RandomPlayerControllerTest {
         assertFalse(forked.isLive());
 
         List<SpellAbility> chosen = forked.chooseSpellAbilityToPlay();
-        assertFalse(plays(chosen, "Pacifism"), "a fork's seat defers to the AI: " + chosen);
+        assertFalse(plays(chosen, "Pacifism"), "a fork's player defers to the AI: " + chosen);
     }
 
     /** Counts the resolutions of abilities of one card, off the game's bus. */
@@ -499,9 +499,9 @@ class RandomPlayerControllerTest {
 
     /**
      * FR-040 (research C9): a free activation whose resolution changed
-     * nothing is not drawn again until the turn ends. The seat's bears carry
+     * nothing is not drawn again until the turn ends. The player's bears carry
      * "{0}: this creature has base power and toughness 2/2", which on a 2/2
-     * changes nothing; the seat, which never passes while something is
+     * changes nothing; the player, which never passes while something is
      * playable, would otherwise activate it at every priority. Played on the
      * real loop over three turns, both players' priorities included: once a
      * turn, and again the next turn.
@@ -524,13 +524,13 @@ class RandomPlayerControllerTest {
         ResolutionsOf resolutions = new ResolutionsOf(game, bears);
         game.subscribeToEvents(resolutions);
         RecordShardWriter writer = new RecordShardWriter(tempDir, new ShardId("run", 0, "l1"));
-        RandomPlayerController seat = seatOf(game);
+        RandomPlayerController randomPlayer = randomPlayerOf(game);
         try (GameRecording recording = new GameRecording(
                 GameRecordingRequest.of(game, writer, "run.0-l1.0", TestCaps.caps().interventions(0).probes(0).build())
                         .seeded(1L)
                         .withRandomPlayer(Refs.of(a)))) {
             recording.open();
-            seat.attach(game, recording.priorityCandidates(), recording.fruitlessActivations());
+            randomPlayer.attach(game, recording.priorityCandidates(), recording.fruitlessActivations());
             for (int step = 0; step < 400 && game.getPhaseHandler().getTurn() <= 3
                     && !game.isGameOver(); step++) {
                 game.getPhaseHandler().mainLoopStep();
@@ -550,13 +550,13 @@ class RandomPlayerControllerTest {
 
     /**
      * Scenario 2: with nothing restricting attacks, each creature attacks in
-     * close to half the draws. The seat writes no {@code attackers} record of
+     * close to half the draws. The player writes no {@code attackers} record of
      * its own: the engine reports legality from the turn-based declaration,
-     * before any controller declares, and that report covers this seat as it
+     * before any controller declares, and that report covers this player as it
      * covers every other.
      */
     @Test
-    void eachCreatureAttacksInAboutHalfTheDrawsAndTheSeatWritesNoLegalityRecord() {
+    void eachCreatureAttacksInAboutHalfTheDrawsAndTheRandomPlayerWritesNoLegalityRecord() {
         Game game = gameWithRandomPlayerA(PhaseType.COMBAT_DECLARE_ATTACKERS, 1.0, 7L);
         Player a = game.getPlayers().get(0);
         Player b = game.getPlayers().get(1);
@@ -567,21 +567,21 @@ class RandomPlayerControllerTest {
                 TestBoard.inPlay(game, a, "Grizzly Bears"));
         RecordShardWriter writer = new RecordShardWriter(tempDir, new ShardId("run", 0, "l1"));
         Path path = writer.path();
-        RandomPlayerController seat = seatOf(game);
+        RandomPlayerController randomPlayer = randomPlayerOf(game);
         int draws = 400;
         int[] attacks = new int[creatures.size()];
         try (GameRecording recording = new GameRecording(
                 GameRecordingRequest.of(game, writer, "run.0-l1.0", TestCaps.unprobed())
                         .seeded(1L)
                         .withRandomPlayer(Refs.of(a)))) {
-            // Every collector live, so "no record" is the seat's doing and not
+            // Every collector live, so "no record" is the player's doing and not
             // a recording that never listened.
             recording.open();
-            seat.attach(game, recording.priorityCandidates(), recording.fruitlessActivations());
+            randomPlayer.attach(game, recording.priorityCandidates(), recording.fruitlessActivations());
             for (int draw = 0; draw < draws; draw++) {
                 Combat combat = new Combat(a);
                 game.getPhaseHandler().setCombat(combat);
-                seat.declareAttackers(a, combat);
+                randomPlayer.declareAttackers(a, combat);
                 for (int i = 0; i < creatures.size(); i++) {
                     if (combat.isAttacking(creatures.get(i))) {
                         attacks[i]++;
@@ -598,18 +598,18 @@ class RandomPlayerControllerTest {
             assertTrue(share > 0.4 && share < 0.6,
                     creatures.get(i) + " attacked in " + share + " of the draws");
         }
-        // Nothing at all: the seat's declarations write no record of any kind.
+        // Nothing at all: the player's declarations write no record of any kind.
         assertFalse(Files.exists(path),
-                "the engine's declaration hook records attacks, not the seat");
+                "the engine's declaration hook records attacks, not the player");
     }
 
     /**
      * Scenario 17: the random player draws both a block and no block, and the
-     * blocks it declares are its own creatures'. As with attacks, the seat
+     * blocks it declares are its own creatures'. As with attacks, the player
      * writes no {@code blockers} record of its own.
      */
     @Test
-    void aBlockDeclarationDrawsBothWaysAndTheSeatWritesNoLegalityRecord() {
+    void aBlockDeclarationDrawsBothWaysAndTheRandomPlayerWritesNoLegalityRecord() {
         Game game = gameWithRandomPlayerA(PhaseType.COMBAT_DECLARE_BLOCKERS, 1.0, 3L);
         Player a = game.getPlayers().get(0);
         Player b = game.getPlayers().get(1);
@@ -621,27 +621,27 @@ class RandomPlayerControllerTest {
                 TestBoard.inPlay(game, a, "Runeclaw Bear"));
         RecordShardWriter writer = new RecordShardWriter(tempDir, new ShardId("run", 0, "l1"));
         Path path = writer.path();
-        RandomPlayerController seat = seatOf(game);
+        RandomPlayerController randomPlayer = randomPlayerOf(game);
         boolean blockedOnce = false;
         boolean heldBackOnce = false;
         try (GameRecording recording = new GameRecording(
                 GameRecordingRequest.of(game, writer, "run.0-l1.0", TestCaps.unprobed())
                         .seeded(1L)
                         .withRandomPlayer(Refs.of(a)))) {
-            // Every collector live, so "no record" is the seat's doing and not
+            // Every collector live, so "no record" is the player's doing and not
             // a recording that never listened.
             recording.open();
-            seat.attach(game, recording.priorityCandidates(), recording.fruitlessActivations());
+            randomPlayer.attach(game, recording.priorityCandidates(), recording.fruitlessActivations());
             for (int draw = 0; draw < 100; draw++) {
                 Combat combat = new Combat(b);
                 combat.addAttacker(attacker, a);
                 game.getPhaseHandler().setCombat(combat);
-                seat.declareBlockers(a, combat);
+                randomPlayer.declareBlockers(a, combat);
                 List<Card> declared = new ArrayList<>(combat.getBlockers(attacker));
                 blockedOnce |= !declared.isEmpty();
                 heldBackOnce |= declared.isEmpty();
                 for (Card blocker : declared) {
-                    assertTrue(blockers.contains(blocker), "only the seat's creatures block");
+                    assertTrue(blockers.contains(blocker), "only the player's creatures block");
                 }
             }
         } finally {
@@ -650,34 +650,34 @@ class RandomPlayerControllerTest {
 
         assertTrue(blockedOnce && heldBackOnce, "no block and a block are both drawn");
         assertFalse(Files.exists(path),
-                "the engine's declaration hook records blocks, not the seat");
+                "the engine's declaration hook records blocks, not the player");
     }
 
     // ── the match-level draw ────────────────────────────────────────────
 
-    /** Scenario 1: one match in eight seats a random player, A or B alike. */
+    /** Scenario 1: one match in eight has a random player, A or B alike. */
     @Test
-    void closeToOneMatchInEightSeatsARandomPlayerOnEitherSide() {
+    void closeToOneMatchInEightHasARandomPlayerOnEitherSide() {
         CollectionCaps caps = TestCaps.caps().randomPlayer(new TestCaps.RandomPlayer(0.125, 0.5)).build();
         Random random = new Random(11L);
         int draws = 40_000;
         int a = 0;
         int b = 0;
         for (int i = 0; i < draws; i++) {
-            Optional<Side> seat = GamePlayer.drawRandomPlayer(caps, random);
-            if (seat.equals(Optional.of(Side.A))) {
+            Optional<Side> randomPlayer = GamePlayer.drawRandomPlayer(caps, random);
+            if (randomPlayer.equals(Optional.of(Side.A))) {
                 a++;
-            } else if (seat.equals(Optional.of(Side.B))) {
+            } else if (randomPlayer.equals(Optional.of(Side.B))) {
                 b++;
             }
         }
         double share = (a + b) / (double) draws;
         assertTrue(share > 0.11 && share < 0.14, "share " + share);
-        assertTrue(a > 0.4 * (a + b) && a < 0.6 * (a + b), "seat A " + a + " of " + (a + b));
+        assertTrue(a > 0.4 * (a + b) && a < 0.6 * (a + b), "side A " + a + " of " + (a + b));
     }
 
     @Test
-    void aShareOfZeroSeatsNobody() {
+    void aShareOfZeroMakesNobodyARandomPlayer() {
         Random random = new Random(1L);
         for (int i = 0; i < 1000; i++) {
             assertEquals(Optional.empty(),

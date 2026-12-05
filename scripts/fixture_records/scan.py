@@ -18,7 +18,7 @@ from effects.infrastructure.shard_io import iter_shard_lines
 from fixture_records.acceptance import burn_kill
 from fixture_records.shards import Partners, ended_games, joined, tag_line
 
-#: The category a game whose seats the Forge AI played both of fills.
+#: The category a game the Forge AI played for both players fills.
 FORGE_AI = "forge-ai"
 #: Records that follow a fired trigger in its game, kept so an interaction join
 #: (trigger -> the resolution it put on the stack) has its second half.
@@ -92,7 +92,7 @@ def _event_subjects(trigger: dict) -> set[str]:
 
 class ShardScan:
     """One shard's read: what lives only while the shard is read. Games never
-    span shards, so a game is known to be Forge AI on both seats, and every
+    span shards, so a game is known to have had no random player, and every
     partner of a chosen record is known, once its shard has been read through."""
 
     def __init__(self, selection: Selection, shard: Path, shard_no: int,
@@ -108,7 +108,7 @@ class ShardScan:
         #: record precedes the held effect half of the kill that fired it.
         self.recent_triggers: dict[str, deque] = defaultdict(
             lambda: deque(maxlen=_RECENT_TRIGGERS))
-        self.seat_games: set[str] = set()
+        self.random_player_games: set[str] = set()
         self.plain: dict[str, list[dict]] = defaultdict(list)
 
     def read(self) -> None:
@@ -137,7 +137,7 @@ class ShardScan:
         return True
 
     def _read(self, record: dict, game: str) -> None:
-        self._note_seat(record, game)
+        self._note_random_player(record, game)
         self._follow(record, game)
         self._keep_partner(record)
         if record["kind"] == "trigger":
@@ -146,9 +146,9 @@ class ShardScan:
         if name is not None:
             self._choose(name, record, game)
 
-    def _note_seat(self, record: dict, game: str) -> None:
+    def _note_random_player(self, record: dict, game: str) -> None:
         if record.get("random_player"):
-            self.seat_games.add(game)
+            self.random_player_games.add(game)
         elif self._may_be_forge_ai(record, game):
             self.plain[game].append(record)
 
@@ -187,7 +187,7 @@ class ShardScan:
 
     def _choose_forge_ai(self) -> None:
         for game, kept in self.plain.items():
-            if game not in self.seat_games and not self.selection.is_full(FORGE_AI):
+            if game not in self.random_player_games and not self.selection.is_full(FORGE_AI):
                 self.selection.chosen[FORGE_AI].append(kept[0])
                 self.games.add(game)
 

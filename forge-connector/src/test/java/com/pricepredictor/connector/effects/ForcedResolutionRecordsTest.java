@@ -289,7 +289,7 @@ class ForcedResolutionRecordsTest {
         assertEquals(observed, payloadOf(forced));
     }
 
-    /** Maro for the caster, whose hand is Pyroclasm alone, and the other seat's bears. */
+    /** Maro for the caster, whose hand is Pyroclasm alone, and the other player's bears. */
     private static Game maroBoard() {
         Game game = TestBoard.startedTwoPlayerGame(PhaseType.MAIN1);
         TestBoard.inPlay(game, game.getPlayers().get(0), "Maro");
@@ -298,7 +298,7 @@ class ForcedResolutionRecordsTest {
         return game;
     }
 
-    /** Two creatures for the other seat and Flametongue Kavu in the caster's hand. */
+    /** Two creatures for the other player and Flametongue Kavu in the caster's hand. */
     private static Game kavuBoard() {
         Game game = TestBoard.startedTwoPlayerGame(PhaseType.MAIN1);
         TestBoard.inPlay(game, game.getPlayers().get(1), "Llanowar Elves");
@@ -349,7 +349,7 @@ class ForcedResolutionRecordsTest {
         return records.get(0);
     }
 
-    /** A Mountain for its caster, Grizzly Bears for the other seat, and Pyroclasm in hand. */
+    /** A Mountain for its caster, Grizzly Bears for the other player, and Pyroclasm in hand. */
     private static Game pyroclasmBoard() {
         Game game = TestBoard.startedTwoPlayerGame(PhaseType.MAIN1);
         TestBoard.inPlay(game, game.getPlayers().get(0), "Mountain");

@@ -245,7 +245,7 @@ class MatchWorkerMainTest {
      * 024 FR-025: a match with a random player writes its progress line and nothing
      * to either sealed file, even with the sealed corpus wired (Feature 024 story 3
      * scenario 5). Its effect records were written as the games ran; the
-     * outcome of a game one seat played at random says nothing about a deck.
+     * outcome of a game one player played at random says nothing about a deck.
      */
     @Test
     void aRandomPlayerMatchAddsNoOutcomeOrCardsPlayedRow(@TempDir Path tmp) throws IOException {

@@ -67,7 +67,7 @@ class DirectedForkRecordsTest {
         try (GameRecording recording = new GameRecording(
                 GameRecordingRequest.of(game, shard, ShardRun.GAME_ID, caps)
                         .seeded(7L)
-                        .withForkSeats(ForkSeats.NONE)
+                        .withForkPlayers(ForkPlayers.NONE)
                         .withDirected(DirectedRules.of(tougherBears()), new DirectedForkTally()))) {
             recording.open();
             ForkPlayForwardTest.playTheTurnOut(game);
@@ -171,7 +171,7 @@ class DirectedForkRecordsTest {
                 GameRecordingRequest.of(game, shard, ShardRun.GAME_ID, caps)
                         .seeded(7L))) {
             recording.open();
-            // The main phase's boundary, before either seat has had priority
+            // The main phase's boundary, before either player has had priority
             // in it: given priority earlier, the AI casts Disfigure at once.
             TestBoard.enterStep(game, PhaseType.MAIN1);
             ForkPlayForwardTest.playTheTurnOut(game);

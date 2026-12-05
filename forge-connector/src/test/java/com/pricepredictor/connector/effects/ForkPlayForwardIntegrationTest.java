@@ -45,8 +45,8 @@ class ForkPlayForwardIntegrationTest {
 
     /**
      * Seeds Forge's shared generator, which shuffles the libraries and drives
-     * seat B's AI. Pinned so that the fork's turn is always one in which the
-     * seat to act casts a spell: on most games nothing resolves between turn
+     * player B's AI. Pinned so that the fork's turn is always one in which the
+     * player to act casts a spell: on most games nothing resolves between turn
      * 5's second main phase and its end, the fork rightly writes no record,
      * and the assertion that it wrote some failed about every other run.
      * Seed 3 gave a fork with records in 34 of 34 runs; the rest of the match
@@ -126,23 +126,23 @@ class ForkPlayForwardIntegrationTest {
         rules.setGamesPerMatch(1);
         Match match = new Match(rules, players, "fork-play-forward");
         Game game = match.createGame();
-        RandomPlayerController seat = null;
+        RandomPlayerController randomPlayer = null;
         for (Player player : game.getPlayers()) {
             if (player.getController() instanceof RandomPlayerController random) {
-                seat = random;
+                randomPlayer = random;
             }
         }
-        assertNotNull(seat);
+        assertNotNull(randomPlayer);
         CollectionCaps caps = TestCaps.caps().interventions(0).probes(0).build();
         RecordShardWriter writer = ShardRun.writer(tempDir);
         Forker forker;
         try (GameRecording recording = new GameRecording(
                 GameRecordingRequest.of(game, writer, ShardRun.GAME_ID, caps)
                         .seeded(11L)
-                        .withRandomPlayer(Refs.of(seat.getPlayer()))
-                        .withForkSeats(GamePlayer::attachForkSeats))) {
+                        .withRandomPlayer(Refs.of(randomPlayer.getPlayer()))
+                        .withForkPlayers(GamePlayer::attachForkPlayers))) {
             recording.open();
-            seat.attach(game, recording.priorityCandidates(), recording.fruitlessActivations());
+            randomPlayer.attach(game, recording.priorityCandidates(), recording.fruitlessActivations());
             forker = new Forker(game, recording);
             game.subscribeToEvents(forker);
             match.startGame(game);

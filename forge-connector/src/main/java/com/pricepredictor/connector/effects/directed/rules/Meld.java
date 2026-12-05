@@ -38,7 +38,7 @@ import java.util.Optional;
  * <p>Scenario variant {@code meld_pair} ({@code replace_card}): the partner is in the
  * creature's place, so at the beginning of combat the trigger fires and the
  * pair is exiled and melds, entering combined: the meld resolution
- * 701.42a-1's declaration reads. No seat decides it.
+ * 701.42a-1's declaration reads. No player decides it.
  */
 public final class Meld {
 

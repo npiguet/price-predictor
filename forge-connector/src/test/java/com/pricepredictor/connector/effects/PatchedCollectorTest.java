@@ -316,11 +316,11 @@ class PatchedCollectorTest {
         Listener handler = signals.prioritySettledHandler();
         Game fork = TestBoard.anotherGame();
 
-        handler.invoke(null, ON_PRIORITY_SETTLED, new Object[]{fork, new Player("fork-seat", fork, 92303)});
+        handler.invoke(null, ON_PRIORITY_SETTLED, new Object[]{fork, new Player("fork-player", fork, 92303)});
         handler.invoke(null, ON_PRIORITY_SETTLED,
-                new Object[]{TestCards.game(), new Player("live-seat", TestCards.game(), 93103)});
+                new Object[]{TestCards.game(), new Player("live-player", TestCards.game(), 93103)});
 
-        assertEquals(List.of("settled live-seat"), sink.seen);
+        assertEquals(List.of("settled live-player"), sink.seen);
     }
 
     @Test
@@ -366,7 +366,7 @@ class PatchedCollectorTest {
     void aNullAbilityOutcomeIsAssignedToTheGameOfItsSubjectsOrSource() {
         LiveGame live = new LiveGame(TestCards.game());
         Card forkCard = TestBoard.cardInAnotherGame("Grizzly Bears");
-        Player livePlayer = new Player("live-seat", TestCards.game(), 93201);
+        Player livePlayer = new Player("live-player", TestCards.game(), 93201);
 
         assertFalse(live.ownsNullAbilityOutcome(Map.of("subjects", List.of(forkCard))));
         assertFalse(live.ownsNullAbilityOutcome(Map.of("source", forkCard)));

@@ -1,7 +1,7 @@
 package com.pricepredictor.connector;
 
 import com.pricepredictor.connector.effects.ForcedPlayRun;
-import com.pricepredictor.connector.effects.ForcedPlaySeat;
+import com.pricepredictor.connector.effects.ForcedPlayPlayer;
 import com.pricepredictor.connector.effects.FruitlessActivations;
 import com.pricepredictor.connector.effects.LentActivator;
 import com.pricepredictor.connector.effects.MandatoryChoiceAi;
@@ -37,7 +37,7 @@ import java.util.function.Supplier;
  *
  * <p>Every outcome of an ordinary game is one Forge chose, so the model never saw what
  * happens when an ability is aimed at a target Forge would not pick or a
- * creature attacks into a board Forge would hold it back from. This seat
+ * creature attacks into a board Forge would hold it back from. This player
  * supplies those outcomes, and it supplies them <em>off-policy</em> rather
  * than as a different policy: on every draw that fails it is the ordinary
  * AI, so a match with one random player is still mostly a Forge game, with a
@@ -48,45 +48,45 @@ import java.util.function.Supplier;
  * {@link #declareBlockers}, plus {@link #chooseTargetsFor} for the clauses
  * whose targeting the engine asks for on its own. Everything else — land drops, mana payment, mulligans, what a
  * resolving effect asks its controller — is the AI's (024 FR-023), but for a
- * mandatory single choice the AI declines, which the seat draws among the
+ * mandatory single choice the AI declines, which the player draws among the
  * options offered ({@link MandatoryChoiceAi}). The nearest
  * relative is {@code InterventionFork}, which draws the same choices for an
  * ability it forces on a fork; it acts only <em>inside</em> a fork and this
  * acts only outside one, through the same test inverted: a controller is
  * live only once {@link GamePlayer} has attached it to the game it created.
  * The controller a fork's {@code GameCopier} clone builds for its copy of
- * this seat is attached only when the fork is played on to the end of the
- * turn ({@link GamePlayer#attachForkSeats}); in an intervention or a probe it
+ * this player is attached only when the fork is played on to the end of the
+ * turn ({@link GamePlayer#attachForkPlayers}); in an intervention or a probe it
  * never is, so every override there defers to {@code super}.
  *
- * <p>The seat writes no record of its own. The {@code decision} records come
- * from {@link PriorityCandidates}, which enumerates both seats' candidates at
- * every priority stop, and the seat draws its plays from that same stop, by
+ * <p>The player writes no record of its own. The {@code decision} records come
+ * from {@link PriorityCandidates}, which enumerates both players' candidates at
+ * every priority stop, and the player draws its plays from that same stop, by
  * the verdicts its records carry, so the two never disagree on
  * {@code can_play} (FR-033, FR-040). The {@code attackers} and
  * {@code blockers} records come from the engine's turn-based declaration
- * itself, before any controller declares, so the seat's declarations are
+ * itself, before any controller declares, so the player's declarations are
  * recorded like every other.
  *
- * <p>In a directed fork whose scenario variant forces a play of this seat (FR-010b),
- * the seat consults the play first ({@link ForcedPlaySeat}): at the
+ * <p>In a directed fork whose scenario variant forces a play of this player (FR-010b),
+ * the player consults the play first ({@link ForcedPlayPlayer}): at the
  * decisions the play is made in it answers as the play says, attached or
  * not, and everywhere else it is the random player it would be.
  */
-public final class RandomPlayerController extends MandatoryChoiceAi implements ForcedPlaySeat {
+public final class RandomPlayerController extends MandatoryChoiceAi implements ForcedPlayPlayer {
 
     private final double probability;
     /**
-     * The seat's draws for the game it plays in, drawn from the match's
+     * The player's draws for the game it plays in, drawn from the match's
      * source when the live game attaches it and never for a fork, so a fork
-     * leaves later games' seats as they would have been.
+     * leaves later games' players as they would have been.
      */
     private final Supplier<Random> liveRandom;
-    /** The seat's draws, set when it is attached; null before. */
+    /** The player's draws, set when it is attached; null before. */
     private Random random;
     private RandomChoices choices;
 
-    /** The game this seat plays for real, or null for a fork's clone. */
+    /** The game this player plays for real, or null for a fork's clone. */
     private Game liveGame;
     /** The game's priority stops, or null when the run collects no records. */
     private PriorityCandidates candidates;
@@ -98,14 +98,14 @@ public final class RandomPlayerController extends MandatoryChoiceAi implements F
 
     /** The play decision's draw, carried from one engine call to the next; set when attached. */
     private RandomPlayDraw playDraw;
-    /** The seat's attack and block draws; set when attached. */
+    /** The player's attack and block draws; set when attached. */
     private RandomCombatDeclarations combatDraws;
 
-    /** A directed fork's forced play of this seat, or null. */
+    /** A directed fork's forced play of this player, or null. */
     private ForcedPlayRun forced;
 
     /**
-     * @param liveRandom the seat's draws for the live game, asked for once,
+     * @param liveRandom the player's draws for the live game, asked for once,
      *                   when {@link GamePlayer} attaches it
      */
     public RandomPlayerController(
@@ -117,15 +117,15 @@ public final class RandomPlayerController extends MandatoryChoiceAi implements F
     }
 
     /**
-     * Make this seat live for {@code game}, drawing its plays from
+     * Make this player live for {@code game}, drawing its plays from
      * {@code candidates}.
      *
      * <p>Called by {@link GamePlayer} after {@code match.createGame()}, which
-     * is the first moment both exist; the seat's draws come from the match's
+     * is the first moment both exist; the player's draws come from the match's
      * source now. A controller never attached — the one an intervention or a
      * probe clones — stays an ordinary AI.
      *
-     * @param candidates null when the run writes no effect records; the seat
+     * @param candidates null when the run writes no effect records; the player
      *                   still plays at random, enumerating its own candidates
      * @param fruitless  the collector's report of free activations that
      *                   changed nothing this turn, or null with no records
@@ -135,8 +135,8 @@ public final class RandomPlayerController extends MandatoryChoiceAi implements F
     }
 
     /**
-     * Make this seat live for {@code game} with draws of its own: a fork's
-     * copy of the seat, played on with the seat choosing afresh (D4), takes
+     * Make this player live for {@code game} with draws of its own: a fork's
+     * copy of the player, played on with the player choosing afresh (D4), takes
      * a {@code Random} seeded from the game's fork seed rather than one from
      * the match's source.
      */
@@ -156,7 +156,7 @@ public final class RandomPlayerController extends MandatoryChoiceAi implements F
         this.forced = run;
     }
 
-    /** Whether this controller is the live seat rather than a fork's copy. */
+    /** Whether this controller is the live player rather than a fork's copy. */
     boolean isLive() {
         return liveGame != null && player.getGame() == liveGame;
     }
@@ -180,8 +180,8 @@ public final class RandomPlayerController extends MandatoryChoiceAi implements F
      *
      * <p>Land first (024 FR-022d): while a land drop is open and a land is
      * playable, no draw is made and the AI decides the priority, which keeps
-     * land drops the AI's without the seat having to understand land choice.
-     * Then the draw. On success the seat picks uniformly among what is
+     * land drops the AI's without the player having to understand land choice.
+     * Then the draw. On success the player picks uniformly among what is
      * playable — never passing while anything is, and never a mana ability —
      * and passes when nothing is.
      */
@@ -222,7 +222,7 @@ public final class RandomPlayerController extends MandatoryChoiceAi implements F
             return false;
         }
         // The hand's lands come back already checked against the drop; a land
-        // another zone lets the seat play (the top of the library, an exiled
+        // another zone lets the player play (the top of the library, an exiled
         // card) comes back on its permission alone, and without this check
         // would hold the draw off for the rest of a turn whose drop is used.
         for (Card land : lands) {
@@ -234,15 +234,15 @@ public final class RandomPlayerController extends MandatoryChoiceAi implements F
     }
 
     /**
-     * What the rules let this seat play now (024 FR-022a): the candidates of this
+     * What the rules let this player play now (024 FR-022a): the candidates of this
      * priority stop whose {@link com.pricepredictor.connector.effects.PlayabilityVerdict}
      * says they can be played, paid for and aimed — the stop the decision
-     * records were written of when the run records, so the seat plays only
+     * records were written of when the run records, so the player plays only
      * what its records call playable. Of those it leaves out a land play,
      * which stays the AI's ({@link #landDropPending}, FR-033a), and a free
      * activation that changed nothing earlier this turn (FR-040): still
      * playable, and still recorded so, but not drawn again until the turn
-     * ends. A play whose life payment would leave the seat at 0 or less is
+     * ends. A play whose life payment would leave the player at 0 or less is
      * left out the same way ({@link LifeCostGate}), as is an attach whose only
      * legal target is what its host is attached to ({@link RepeatAttachGate}).
      */
@@ -254,9 +254,9 @@ public final class RandomPlayerController extends MandatoryChoiceAi implements F
         for (PriorityCandidates.Candidate candidate : stop) {
             // A script whose check throws on this board reads as unplayable,
             // as the AI would have skipped it.
-            if (seatMayDraw(candidate)) {
+            if (mayDraw(candidate)) {
                 // The verdict put the ability's activating player back; the
-                // seat is about to play it, which is the seat's to write.
+                // player is about to play it, which is the player's to write.
                 candidate.ability().setActivatingPlayer(player);
                 playable.add(candidate.ability());
             }
@@ -264,15 +264,15 @@ public final class RandomPlayerController extends MandatoryChoiceAi implements F
         return playable;
     }
 
-    /** Whether the seat may draw {@code candidate}: playable, no land, not barred (see above). */
-    private boolean seatMayDraw(PriorityCandidates.Candidate candidate) {
+    /** Whether the player may draw {@code candidate}: playable, no land, not barred (see above). */
+    private boolean mayDraw(PriorityCandidates.Candidate candidate) {
         SpellAbility ability = candidate.ability();
         return candidate.playable()
                 && !ability.isLandAbility()
                 && LentActivator.holds(ability, player, () -> notBarred(ability));
     }
 
-    /** The gates, read inside the seat's lend of the activating player ({@link LentActivator}). */
+    /** The gates, read inside the random player's lend of itself as the activating player ({@link LentActivator}). */
     private boolean notBarred(SpellAbility ability) {
         return !LifeCostGate.wouldLeaveNoLife(ability, player)
                 && !RepeatAttachGate.attachesOnlyToWhatItIsOn(ability)
@@ -287,7 +287,7 @@ public final class RandomPlayerController extends MandatoryChoiceAi implements F
      * redrawn up to {@link RandomChoices#MAX_DRAWS} times when a draw leaves
      * a clause short of targets, and the additional costs are drawn as the
      * cast pays them. A play that cannot be completed is abandoned and the
-     * draw repeats over the remaining candidates; when none remains the seat
+     * draw repeats over the remaining candidates; when none remains the player
      * passes at its next priority. A play the AI chose keeps the AI's own
      * choices, with its targets alone under their own draw (024 FR-022).
      */
@@ -313,7 +313,7 @@ public final class RandomPlayerController extends MandatoryChoiceAi implements F
 
     /**
      * The play the random draw picked, then each candidate redrawn over the
-     * rest while one cannot be completed; with none completed the seat owes
+     * rest while one cannot be completed; with none completed the player owes
      * a pass.
      */
     private boolean playDrawn(SpellAbility sa) {
@@ -363,7 +363,7 @@ public final class RandomPlayerController extends MandatoryChoiceAi implements F
         return false;
     }
 
-    /** Whether the AI, which pays the seat's mana, can pay {@code sa} as drawn. */
+    /** Whether the AI, which pays the player's mana, can pay {@code sa} as drawn. */
     private boolean affordableByTheAi(SpellAbility sa) {
         try {
             return forge.ai.ComputerUtilCost.canPayCost(sa, player, false);
@@ -399,7 +399,7 @@ public final class RandomPlayerController extends MandatoryChoiceAi implements F
         return drawModeTargets(sa) && choices.chooseTargets(sa);
     }
 
-    /** Whether {@code sa}, as drawn, pays the seat's life down to 0 or less ({@link LifeCostGate}). */
+    /** Whether {@code sa}, as drawn, pays the player's life down to 0 or less ({@link LifeCostGate}). */
     private boolean paysLifeToZero(SpellAbility sa) {
         return LentActivator.holds(sa, player, () -> LifeCostGate.wouldLeaveNoLife(sa, player));
     }
@@ -472,7 +472,7 @@ public final class RandomPlayerController extends MandatoryChoiceAi implements F
     }
 
     /**
-     * Whether the live seat drew to choose {@code clause}'s targets at random
+     * Whether the live player drew to choose {@code clause}'s targets at random
      * and the draw completed; a clause that targets nothing takes no draw.
      */
     private boolean drewTargetsFor(SpellAbility clause) {
@@ -483,7 +483,7 @@ public final class RandomPlayerController extends MandatoryChoiceAi implements F
     }
 
     /**
-     * Attacks drawn at random when the live seat draws to (024 FR-022b,
+     * Attacks drawn at random when the live player draws to (024 FR-022b,
      * {@link RandomCombatDeclarations#declareAttackers}), else the AI's; a
      * forced attack is added after either.
      */
@@ -515,7 +515,7 @@ public final class RandomPlayerController extends MandatoryChoiceAi implements F
         return answer != null ? answer : super.confirmAction(sa, mode, message, options, cardToShow, params);
     }
 
-    /** The seat's own declaration, before a forced attack is added. */
+    /** The player's own declaration, before a forced attack is added. */
     private void declareOwnAttackers(Player attacker, Combat combat) {
         if (drawsToDeclare(attacker)) {
             combatDraws.declareAttackers(combat, () -> super.declareAttackers(attacker, combat));
@@ -525,7 +525,7 @@ public final class RandomPlayerController extends MandatoryChoiceAi implements F
     }
 
     /**
-     * Blocks drawn at random when the live seat draws to (024 FR-022b,
+     * Blocks drawn at random when the live player draws to (024 FR-022b,
      * {@link RandomCombatDeclarations#declareBlockers}), else the AI's.
      */
     @Override
@@ -538,7 +538,7 @@ public final class RandomPlayerController extends MandatoryChoiceAi implements F
     }
 
     /**
-     * Whether the live seat declares at random for {@code declaring}: its own
+     * Whether the live player declares at random for {@code declaring}: its own
      * declaration, and the draw succeeds; a fork's copy or another player's
      * declaration takes no draw.
      */

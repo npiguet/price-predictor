@@ -1,6 +1,6 @@
 """The random-player pilot against a real Forge (SC-001a).
 
-One worker plays ``match-outcomes``' own matches with every match seating a
+One worker plays ``match-outcomes``' own matches with every match having a
 random player (``--random-player-share 1 --random-player-probability 0.5``) and
 effect records on, the way the supervisor starts it, and the test reads what it
 left behind:
@@ -243,29 +243,29 @@ def test_both_envelope_fields_are_present_in_order(pilot) -> None:
 
 
 def _random_players_by_game(records) -> dict[str, set]:
-    seats: dict[str, set] = defaultdict(set)
+    random_players: dict[str, set] = defaultdict(set)
     for record in records:
         if record.random_player:
-            seats[record.game_id].add(record.actor_player)
-    return seats
+            random_players[record.game_id].add(record.actor_player)
+    return random_players
 
 
-def _assert_follows_seat(record, seats: dict[str, set]) -> None:
-    seat = next(iter(seats.get(record.game_id, {None})))
-    if seat is not None:
-        assert record.random_player == (record.actor_player == seat), record.record_id
+def _assert_follows_random_player(record, random_players: dict[str, set]) -> None:
+    random_player = next(iter(random_players.get(record.game_id, {None})))
+    if random_player is not None:
+        assert record.random_player == (record.actor_player == random_player), record.record_id
 
 
 def test_random_player_follows_the_actor(pilot) -> None:
-    """FR-030: within one game, ``random_player`` is exactly "the actor is the seat"."""
+    """FR-030: within one game, ``random_player`` is exactly "the actor is the random player"."""
     shards = pilot[3]
     records = _all_records(shards)
-    seats = _random_players_by_game(records)
-    assert seats, "no record named the random player"
-    for game, players in seats.items():
+    random_players = _random_players_by_game(records)
+    assert random_players, "no record named the random player"
+    for game, players in random_players.items():
         assert len(players) == 1, f"{game} has two random players: {players}"
     for record in records:
-        _assert_follows_seat(record, seats)
+        _assert_follows_random_player(record, random_players)
 
 
 def _turns_where(records, matches) -> set[tuple]:
@@ -278,7 +278,7 @@ def test_every_real_attack_declaration_is_written(pilot) -> None:
 
     A combat record means attackers were declared that turn, and the engine's
     declaration hook writes a real ``attackers`` record before the combat it
-    opens, whichever seat declared. The hook reports declarations only, so no
+    opens, whichever player declared. The hook reports declarations only, so no
     legality record is a what-if; a gen-3 attackers record carries no
     ``what_if`` at all, and only a blockers record could say so.
     """

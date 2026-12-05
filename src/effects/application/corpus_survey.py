@@ -723,14 +723,14 @@ class _ShardSurveyor:
             self.out.carried[rule, output] += 1
 
     def finish(self) -> ShardSurvey:
-        seat_games = self.out.games.random_player
-        self._count_sources(seat_games)
+        random_player_games = self.out.games.random_player
+        self._count_sources(random_player_games)
         # The records the tags were read on: a cut game's are not.
         self.out.rule_counts.records = self.out.records - self.out.cut.records
         candidates = self._candidate_games()
         inventories: dict[str, Counter[RuleCell]] = defaultdict(Counter)
         for pending in self.pending:
-            self._place(pending, candidates, seat_games, inventories)
+            self._place(pending, candidates, random_player_games, inventories)
         self.out.inventories = [
             (game, dict(inventory)) for game, inventory in sorted(inventories.items())
             if inventory
@@ -739,13 +739,13 @@ class _ShardSurveyor:
 
     def _place(
         self, pending: _PendingRecord, candidates: frozenset[str],
-        seat_games: set[str], inventories: dict[str, Counter[RuleCell]],
+        random_player_games: set[str], inventories: dict[str, Counter[RuleCell]],
     ) -> None:
         """Send one pending record where its game's fate puts it: a candidate
         game's records and inventory wait for placement, a training game's
         fold into the supply unless they act through a held-out text."""
         fate = self._fate(pending.game, candidates)
-        surveyed = self._surveyed(pending, seat_games)
+        surveyed = self._surveyed(pending, random_player_games)
         if pending.acts_through_held_out_text and pending.game not in self.out.games.held_out:
             self.out.held_out_text_dropped[pending.klass] += 1
         if fate is _Fate.CANDIDATE:
@@ -759,12 +759,12 @@ class _ShardSurveyor:
         if surveyed.tags or surveyed.protection:
             self.out.tagged.append(surveyed)
 
-    def _count_sources(self, seat_games: set[str]) -> None:
+    def _count_sources(self, random_player_games: set[str]) -> None:
         """Every tag read, under the source its record came from."""
         counts = self.out.rule_counts.counts
         for game, fork, aimed, tags, held in self.counted:
             source = REFUSED_SOURCE if not held else str(RuleSource.of(
-                fork=fork, aimed=aimed, random_player_game=game in seat_games))
+                fork=fork, aimed=aimed, random_player_game=game in random_player_games))
             for tag in tags:
                 counts[tag.rule, str(tag.polarity), source] += 1
 
@@ -785,13 +785,13 @@ class _ShardSurveyor:
     def _fate(self, game: str, candidates: frozenset[str]) -> _Fate:
         return _Fate.CANDIDATE if game in candidates else _Fate.TRAINS
 
-    def _surveyed(self, pending: _PendingRecord, seat_games: set[str]) -> SurveyedRecord:
+    def _surveyed(self, pending: _PendingRecord, random_player_games: set[str]) -> SurveyedRecord:
         return SurveyedRecord(
             game=pending.game, record_hash=pending.value, klass=pending.klass,
             cell=pending.cell, keys=pending.keys,
             tags=tuple((tag.rule, tag.polarity) for tag in pending.tags),
             source=RuleSource.of(fork=pending.fork, aimed=pending.aimed,
-                                 random_player_game=pending.game in seat_games),
+                                 random_player_game=pending.game in random_player_games),
             held_out_text=pending.acts_through_held_out_text,
             protection=pending.protection, protection_hash=pending.protection_hash,
         )

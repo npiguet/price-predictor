@@ -467,7 +467,7 @@ class StateBasedDeathTest {
     /**
      * Play the real main loop until {@code card} has died: a step that gives
      * priority runs the state-based loop, with its signals, before anyone
-     * acts. Two AI seats with nothing to cast pass.
+     * acts. Two Forge AI players with nothing to cast pass.
      */
     private static void stepUntilDead(Game game, Card card) {
         for (int step = 0; step < 20 && !inGraveyard(game, card); step++) {

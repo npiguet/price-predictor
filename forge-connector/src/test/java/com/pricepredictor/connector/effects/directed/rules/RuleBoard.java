@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * A started two-seat game in {@code phase} of your turn: you (P0, the
+ * A started two-player game in {@code phase} of your turn: you (P0, the
  * scenarios' A) and the opponent (P1, B).
  */
 final class RuleBoard {
@@ -134,7 +134,7 @@ final class RuleBoard {
      * The scenario variant's forced play (FR-010b), if it forces one, can be made
      * on the edited copy: its source, line or attack is there, and a cast
      * or an activation is playable now by the rules with its named
-     * targets, the line the forcing seat would choose at this priority.
+     * targets, the line the forcing player would choose at this priority.
      */
     private static void assertForcedPlayMayBeMade(
             DirectedRule rule, Application application, Binding forked, Game fork) {

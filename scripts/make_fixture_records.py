@@ -37,12 +37,12 @@ drain's effect half or a ``LoseMana`` rewrite), and colourless mana paid by a
 cost half or floating in a pool; then the shapes the
 rule detectors and detector families read (a creature killed in the state-based
 check, the legend rule, a damage-step probe, a keyword's own line, a random-player
-game and a game the Forge AI played on both seats), one per story-2 acceptance
+game and a game the Forge AI played for both players), one per story-2 acceptance
 scenario (``a1-`` … ``a11-``: a permanent with a static, a trigger and a
 replacement line; a creature stripped of every ability; flying granted by
 another permanent's static; ward and annihilator fragments; protection; a
 first-strike combat; a burn kill, which also brings the dies-trigger records of
-its game; a sorcery off turn and a candidate of the seat without priority; an
+its game; a sorcery off turn and a candidate of the player without priority; an
 unmet condition; a declared anchor tapped and one with vigilance), one per
 ``turn_action`` subkind and per failed check, the anchored legality shapes, and
 the new snapshot members (floating effects of both kinds, delayed triggers,

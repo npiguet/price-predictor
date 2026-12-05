@@ -66,24 +66,24 @@ class PlayabilityChannelTest {
         // Stage 2 keeps whatever stage 1 does, so the stream is stage 1's alone.
         CollectionCaps rate = caps().playabilityRate(0.8).candidateRates(new TestCaps.CandidateRates(0.8, 0.8)).build();
         Game live = oneCandidate(TestBoard.twoPlayerGame(PhaseType.MAIN1));
-        Player seat = live.getPlayers().get(0);
+        Player player = live.getPlayers().get(0);
         Game fork = oneCandidate(TestBoard.twoPlayerGame(PhaseType.MAIN1));
 
         Path solo = ShardRun.shardOf(tempDir.resolve("solo"), live, rate,
-                (bracket, collectors) -> settle(collectors, live, seat));
+                (bracket, collectors) -> settle(collectors, live, player));
         boolean soloAdmitted = admitsAPlayabilityRecord(solo);
 
         Path twice = ShardRun.shardOf(tempDir.resolve("twice"), live, rate,
                 (bracket, collectors) -> {
-                    settle(collectors, live, seat);
-                    settle(collectors, live, seat);
+                    settle(collectors, live, player);
+                    settle(collectors, live, player);
                 });
         boolean twiceAdmitted = admitsAPlayabilityRecord(twice);
 
         Path paired = ShardRun.shardOf(tempDir.resolve("paired"), live, rate,
                 (bracket, collectors) -> {
                     settle(collectors, fork, fork.getPlayers().get(0));
-                    settle(collectors, live, seat);
+                    settle(collectors, live, player);
                 });
         boolean pairedAdmitted = admitsAPlayabilityRecord(paired);
 
@@ -96,7 +96,7 @@ class PlayabilityChannelTest {
                         + " paired=" + pairedAdmitted);
     }
 
-    /** A board whose first seat has one candidate, a creature spell in hand. */
+    /** A board whose first player has one candidate, a creature spell in hand. */
     private static Game oneCandidate(Game game) {
         TestBoard.inHand(game, game.getPlayers().get(0), "Grizzly Bears");
         return game;
@@ -120,7 +120,7 @@ class PlayabilityChannelTest {
     // whatever the step -- an attackers record carries no what_if at all
     // (FR-037), a blockers record what_if=false -- and FR-030a's actor is the
     // player the engine names; FR-030 stamps random_player off that actor.
-    // These build a two-player game so the deciding player is a real seat.
+    // These build a two-player game so the deciding player is one of the game's own players.
     // An attackers declaration nothing ended is written when the collectors
     // close; AttackersRecordTest covers the declaration's end.
 
@@ -192,8 +192,8 @@ class PlayabilityChannelTest {
      */
     @Test
     void aPacifiedBlockerNamesPacifismAsItsResponsibleStatic() throws Throwable {
-        String record = bearsAgainstGiantRecord((seats, blocker) ->
-                TestBoard.inPlay(seats.game(), seats.attacking(), "Pacifism")
+        String record = bearsAgainstGiantRecord((players, blocker) ->
+                TestBoard.inPlay(players.game(), players.attacking(), "Pacifism")
                         .attachToEntity(blocker, null));
         assertTrue(record.contains("\"responsible_static\":[{\"script_file\":\"cardsfolder/p/pacifism.txt\""),
                 record);
@@ -232,18 +232,18 @@ class PlayabilityChannelTest {
      */
     @Test
     void aBlockerACantBlockEffectStopsNamesNoStatic() throws Throwable {
-        String record = bearsAgainstGiantRecord((seats, blocker) ->
-                blocker.addHiddenExtrinsicKeywords(seats.game().getNextTimestamp(), 0,
+        String record = bearsAgainstGiantRecord((players, blocker) ->
+                blocker.addHiddenExtrinsicKeywords(players.game().getNextTimestamp(), 0,
                         List.of("CARDNAME can't block.")));
         assertTrue(record.contains("\"responsible_static\":[]"), record);
         assertFalse(record.contains("required_elsewhere"), record);
     }
 
     /** The two players of a blockers declaration: who attacks, who may block, and their game. */
-    private record BlockSeats(Game game, Player attacking, Player blocking) {
-        static BlockSeats atBlockersDeclaration() {
+    private record BlockPlayers(Game game, Player attacking, Player blocking) {
+        static BlockPlayers atBlockersDeclaration() {
             Game game = TestBoard.twoPlayerGame(PhaseType.COMBAT_DECLARE_BLOCKERS);
-            return new BlockSeats(game, game.getPlayers().get(0), game.getPlayers().get(1));
+            return new BlockPlayers(game, game.getPlayers().get(0), game.getPlayers().get(1));
         }
 
         /** Sets a combat in which each of the attackers attacks the blocking player. */
@@ -258,31 +258,31 @@ class PlayabilityChannelTest {
     }
 
     /** The blockers record of one blocker, given no legal blocker, against the anchor. */
-    private String lonelyBlockerRecord(BlockSeats seats, Card anchor, List<Card> attackers,
+    private String lonelyBlockerRecord(BlockPlayers players, Card anchor, List<Card> attackers,
             Card blocker) throws Throwable {
-        seats.declare(attackers);
-        List<String> lines = ShardRun.records(tempDir, seats.game(), (bracket, collectors) ->
+        players.declare(attackers);
+        List<String> lines = ShardRun.records(tempDir, players.game(), (bracket, collectors) ->
                 collectors.playability().legalityHandler().invoke(null, ON_BLOCKERS_DECLARABLE,
-                        new Object[]{seats.blocking(), anchor, List.of(blocker), List.of(), 1}));
+                        new Object[]{players.blocking(), anchor, List.of(blocker), List.of(), 1}));
         return recordsOf(lines).get(0);
     }
 
     /** The blockers record of a Hill Giant against a Grizzly Bears, once the restriction is put on the giant. */
-    private String bearsAgainstGiantRecord(BiConsumer<BlockSeats, Card> restriction) throws Throwable {
-        BlockSeats seats = BlockSeats.atBlockersDeclaration();
-        Card attacker = TestBoard.inPlay(seats.game(), seats.attacking(), "Grizzly Bears");
-        Card blocker = TestBoard.inPlay(seats.game(), seats.blocking(), "Hill Giant");
-        restriction.accept(seats, blocker);
-        return lonelyBlockerRecord(seats, attacker, List.of(attacker), blocker);
+    private String bearsAgainstGiantRecord(BiConsumer<BlockPlayers, Card> restriction) throws Throwable {
+        BlockPlayers players = BlockPlayers.atBlockersDeclaration();
+        Card attacker = TestBoard.inPlay(players.game(), players.attacking(), "Grizzly Bears");
+        Card blocker = TestBoard.inPlay(players.game(), players.blocking(), "Hill Giant");
+        restriction.accept(players, blocker);
+        return lonelyBlockerRecord(players, attacker, List.of(attacker), blocker);
     }
 
     /** The blockers record of a Hill Giant against the named anchor, a Prized Unicorn attacking beside it. */
     private String lureAgainstGiantRecord(String anchorName) throws Throwable {
-        BlockSeats seats = BlockSeats.atBlockersDeclaration();
-        Card anchor = TestBoard.inPlay(seats.game(), seats.attacking(), anchorName);
-        Card unicorn = TestBoard.inPlay(seats.game(), seats.attacking(), "Prized Unicorn");
-        Card blocker = TestBoard.inPlay(seats.game(), seats.blocking(), "Hill Giant");
-        return lonelyBlockerRecord(seats, anchor, List.of(anchor, unicorn), blocker);
+        BlockPlayers players = BlockPlayers.atBlockersDeclaration();
+        Card anchor = TestBoard.inPlay(players.game(), players.attacking(), anchorName);
+        Card unicorn = TestBoard.inPlay(players.game(), players.attacking(), "Prized Unicorn");
+        Card blocker = TestBoard.inPlay(players.game(), players.blocking(), "Hill Giant");
+        return lonelyBlockerRecord(players, anchor, List.of(anchor, unicorn), blocker);
     }
 
     /**
@@ -292,11 +292,11 @@ class PlayabilityChannelTest {
      */
     private int declarations;
 
-    private String blockersRecord(BlockSeats seats, Card anchor,
+    private String blockersRecord(BlockPlayers players, Card anchor,
             List<Card> attackers, List<Card> candidates) throws Throwable {
-        Game game = seats.game();
-        Player blocking = seats.blocking();
-        Combat combat = seats.declare(attackers);
+        Game game = players.game();
+        Player blocking = players.blocking();
+        Combat combat = players.declare(attackers);
         List<Card> legal = candidates.stream()
                 .filter(c -> forge.game.combat.CombatUtil.canBlock(anchor, c, combat)).toList();
         List<String> lines = ShardRun.records(
@@ -332,7 +332,7 @@ class PlayabilityChannelTest {
         Card blocker = TestBoard.inPlay(game, blocking, "Hill Giant");
 
         String record = blockersRecord(
-                new BlockSeats(game, attacking, blocking), bears, List.of(bears, required), List.of(blocker));
+                new BlockPlayers(game, attacking, blocking), bears, List.of(bears, required), List.of(blocker));
 
         assertTrue(record.contains("\"legal_blockers\":[]"), "Forge refuses the block: " + record);
         assertTrue(record.contains("\"forbidden\":[{\"entity\":\"" + Refs.of(blocker)
@@ -349,7 +349,7 @@ class PlayabilityChannelTest {
         Card grakk = TestBoard.inPlay(game, blocking, "Grakk the Pacifist");
 
         String record = blockersRecord(
-                new BlockSeats(game, attacking, blocking), bears, List.of(bears), List.of(grakk));
+                new BlockPlayers(game, attacking, blocking), bears, List.of(bears), List.of(grakk));
 
         assertTrue(record.contains("\"forbidden\":[{\"entity\":\"" + Refs.of(grakk)
                 + "\",\"responsible_static\":[{\"script_file\":\"cardsfolder/g/grakk_the_pacifist.txt\""
@@ -371,14 +371,14 @@ class PlayabilityChannelTest {
         Card flunkies = TestBoard.inPlay(game, blocking, "Mogg Flunkies");
 
         String alone = blockersRecord(
-                new BlockSeats(game, attacking, blocking), bears, List.of(bears), List.of(flunkies));
+                new BlockPlayers(game, attacking, blocking), bears, List.of(bears), List.of(flunkies));
         assertTrue(alone.contains("\"responsible_static\":[{\"script_file\":"
                 + "\"cardsfolder/m/mogg_flunkies.txt\""), alone);
         assertTrue(alone.contains("\"responsible_own\":true"), alone);
 
         Card friend = TestBoard.inPlay(game, blocking, "Hill Giant");
         String together = blockersRecord(
-                new BlockSeats(game, attacking, blocking), bears, List.of(bears), List.of(flunkies, friend));
+                new BlockPlayers(game, attacking, blocking), bears, List.of(bears), List.of(flunkies, friend));
         assertTrue(together.contains("\"forbidden\":[]"), together);
     }
 
@@ -393,7 +393,7 @@ class PlayabilityChannelTest {
         TestBoard.inPlay(game, attacking, "Pacifism").attachToEntity(blocker, null);
 
         String record = blockersRecord(
-                new BlockSeats(game, attacking, blocking), bears, List.of(bears), List.of(blocker));
+                new BlockPlayers(game, attacking, blocking), bears, List.of(bears), List.of(blocker));
 
         assertTrue(record.contains("cardsfolder/p/pacifism.txt"), record);
         assertFalse(record.contains("responsible_own"), record);
@@ -424,7 +424,7 @@ class PlayabilityChannelTest {
                 != null, "the effect's static keeps the blocker out");
 
         String record = blockersRecord(
-                new BlockSeats(game, attacking, blocking), bears, List.of(bears), List.of(blocker));
+                new BlockPlayers(game, attacking, blocking), bears, List.of(bears), List.of(blocker));
 
         assertTrue(record.contains("\"responsible_static\":[],\"responsible_unresolved\":\"engine_effect\""),
                 record);

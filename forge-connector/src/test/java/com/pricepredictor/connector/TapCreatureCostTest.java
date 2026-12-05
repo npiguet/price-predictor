@@ -57,7 +57,7 @@ class TapCreatureCostTest {
         assertTrue(PlayabilityVerdict.of(horn, a).affordable());
     }
 
-    /** The Horn's activation as the seat's priority stop lists it. */
+    /** The Horn's activation as the player's priority stop lists it. */
     private static Game newGame() {
         Game game = TestBoard.twoPlayerGame(PhaseType.MAIN1,
                 new RandomPlayerLobbyPlayer("a", 1.0, new Random(1L)), new LobbyPlayerAi("b", null));

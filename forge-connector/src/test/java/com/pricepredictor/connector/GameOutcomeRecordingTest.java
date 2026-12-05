@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The game's outcome in a real match, played through {@link
  * GamePlayer#playMatch} as a worker plays it: a random player that never
  * passes while a non-mana ability is playable, with Mischievous Poltergeist's
- * "Pay 1 life" in the deck. The seat never draws a payment that leaves it at
+ * "Pay 1 life" in the deck. The player never draws a payment that leaves it at
  * 0 life, so these games end in combat, and a combat game-end record holds
  * the damage beside the outcome. Each game writes its loss and its win once
  * and its marker last. The match draws from a seeded Forge random stream,

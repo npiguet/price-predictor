@@ -14,16 +14,16 @@ import java.util.Map;
 
 /**
  * The Forge AI with one play forced (FR-010b): the controller a directed
- * fork puts on its actor's player, in the copy only, when that seat is the
+ * fork puts on its actor's player, in the copy only, when that player is the
  * plain AI. At the decisions the play is made in it answers as its
  * {@link ForcedPlayRun} says; everywhere else it is the AI it replaces, built
  * from the same lobby player with the same simulation mode.
  */
-final class ForcingSeatController extends PlayerControllerAi {
+final class ForcingPlayerController extends PlayerControllerAi {
 
     private final ForcedPlayRun forced;
 
-    ForcingSeatController(Game game, Player player, PlayerControllerAi replaced, ForcedPlayRun forced) {
+    ForcingPlayerController(Game game, Player player, PlayerControllerAi replaced, ForcedPlayRun forced) {
         super(game, player, player.getLobbyPlayer());
         if (replaced.getAi().usesFullSimulation()) {
             getAi().setUseSimulation(forge.ai.AIOption.USE_FULL_SIMULATION);

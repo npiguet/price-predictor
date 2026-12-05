@@ -9,8 +9,8 @@ import forge.game.player.PlayerView;
 import forge.game.spellability.SpellAbility;
 
 /**
- * A started two-player game in one step of the first seat's turn: the seat
- * that casts, the seat it plays against, and the engine's own moves a stack
+ * A started two-player game in one step of the first player's turn: the player
+ * that casts, the player it plays against, and the engine's own moves a stack
  * test makes on that game.
  *
  * <p>Every state-based check here is the loop a priority runs ({@link
@@ -18,18 +18,18 @@ import forge.game.spellability.SpellAbility;
  * and its end as it does before every priority of a worker's game.
  *
  * @param game     the game, past its start: state-based actions run and the stack resolves
- * @param caster   the first seat, whose turn it is
- * @param opponent the second seat
+ * @param caster   the first player, whose turn it is
+ * @param opponent the second player
  */
 record Duel(Game game, Player caster, Player opponent) {
 
-    /** A duel in {@code step} of the first seat's turn. */
+    /** A duel in {@code step} of the first player's turn. */
     static Duel at(PhaseType step) {
         Game game = TestBoard.startedTwoPlayerGame(step);
         return new Duel(game, game.getPlayers().get(0), game.getPlayers().get(1));
     }
 
-    /** A duel in the first seat's first main phase. */
+    /** A duel in the first player's first main phase. */
     static Duel inMainPhase() {
         return at(PhaseType.MAIN1);
     }

@@ -17,7 +17,7 @@ import java.util.function.Consumer;
  * Plays a fork on to the end of the current turn, recording it (D4).
  *
  * <p>A directed fork changes one fact of the board and then lets the game go
- * on: both seats choose afresh, as their live controllers would, and what
+ * on: both players choose afresh, as their live controllers would, and what
  * the turn does with the changed fact is the record. So the fork is played
  * the way {@code PhaseHandler.mainGameLoop} plays a game, one
  * {@code mainLoopStep} at a time, until its cleanup step leaves nothing to
@@ -37,7 +37,7 @@ import java.util.function.Consumer;
  *
  * <p>Not {@code InterventionFork.forceResolution}: that forces the resolution
  * of one chosen ability and stops, where this plays whole turns with both
- * seats choosing.
+ * players choosing.
  */
 final class ForkPlayForward {
 
@@ -49,18 +49,18 @@ final class ForkPlayForward {
     static final int MAX_STEPS = 5_000;
 
     private final GameRecording live;
-    private final ForkSeats seats;
-    /** Each fork's seat and sampling seeds, drawn per game rather than from the match's source. */
+    private final ForkPlayers forkPlayers;
+    /** Each fork's random-player and sampling seeds, drawn per game rather than from the match's source. */
     private final Random forkSeeds;
 
     /**
      * @param live  the live game's recording, whose hooks route to the fork's
-     * @param seats attaches the fork's seats to it
+     * @param forkPlayers attaches the fork's players to it
      * @param seed  the game's seed
      */
-    ForkPlayForward(GameRecording live, ForkSeats seats, long seed) {
+    ForkPlayForward(GameRecording live, ForkPlayers forkPlayers, long seed) {
         this.live = live;
-        this.seats = seats;
+        this.forkPlayers = forkPlayers;
         this.forkSeeds = SeedStreams.random(seed, SeedStreams.Consumer.PLAY_FORWARD_SEEDS);
     }
 
@@ -130,7 +130,7 @@ final class ForkPlayForward {
         GameRecording recording = live.forkRecording(fork, new ForkOutput(flags, held::add, kept), sampling);
         try {
             recording.open();
-            seats.attach(fork, recording.priorityCandidates(), recording.fruitlessActivations(), forkRandom);
+            forkPlayers.attach(fork, recording.priorityCandidates(), recording.fruitlessActivations(), forkRandom);
             if (forced != null) {
                 forced.attach(forcing);
             }

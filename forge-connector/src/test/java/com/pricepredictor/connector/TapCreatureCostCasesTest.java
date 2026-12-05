@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * part and mana, so those two boards give a real card a cost put together
  * here ({@code setPayCosts}). The third board is real: Mossbridge Troll's
  * total-power tap part, made to cost mana by Suppression Field. It passes
- * without a change of the seat, because the AI's own choice for that part
+ * without a change of the player, because the AI's own choice for that part
  * leaves the mana to the other creatures; a type-sharing tap part
  * (Weight of Conscience) is never paid by the AI at all
  * ({@code AiCostDecision.visit(CostTapType)} returns null for it).
@@ -108,11 +108,11 @@ class TapCreatureCostCasesTest {
             Card elves = TestBoard.inPlay(game, a, "Llanowar Elves");
             Card otherElves = TestBoard.inPlay(game, a, "Llanowar Elves");
             Card lastElves = TestBoard.inPlay(game, a, "Llanowar Elves");
-            RandomPlayerController seat = GamePlayer.randomPlayerOf(game).orElseThrow();
+            RandomPlayerController randomPlayer = GamePlayer.randomPlayerOf(game).orElseThrow();
 
-            List<SpellAbility> chosen = seat.chooseSpellAbilityToPlay();
+            List<SpellAbility> chosen = randomPlayer.chooseSpellAbilityToPlay();
             assertNotNull(chosen, "seed " + seed);
-            boolean made = seat.playChosenSpellAbility(chosen.get(0));
+            boolean made = randomPlayer.playChosenSpellAbility(chosen.get(0));
 
             String where = "seed " + seed + " made=" + made;
             assertTrue(made, where);
@@ -140,11 +140,11 @@ class TapCreatureCostCasesTest {
             for (SpellAbility sa : horn.getSpellAbilities()) {
                 sa.setPayCosts(new Cost("1 T tapXType<1/Creature> tapXType<1/Bear>", true));
             }
-            RandomPlayerController seat = GamePlayer.randomPlayerOf(game).orElseThrow();
+            RandomPlayerController randomPlayer = GamePlayer.randomPlayerOf(game).orElseThrow();
 
-            List<SpellAbility> chosen = seat.chooseSpellAbilityToPlay();
+            List<SpellAbility> chosen = randomPlayer.chooseSpellAbilityToPlay();
             assertNotNull(chosen, "seed " + seed);
-            boolean made = seat.playChosenSpellAbility(chosen.get(0));
+            boolean made = randomPlayer.playChosenSpellAbility(chosen.get(0));
 
             assertTrue(made, "seed " + seed);
             assertTrue(game.getCardState(one).isTapped() && game.getCardState(two).isTapped(), "seed " + seed);

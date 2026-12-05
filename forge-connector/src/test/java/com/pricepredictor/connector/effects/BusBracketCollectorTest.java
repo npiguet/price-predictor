@@ -546,7 +546,7 @@ class BusBracketCollectorTest {
      * shape, since {@code GameSimulator.resolveStack} runs the forced ability
      * through the same {@code PlayerControllerAi.confirmAction}/{@code
      * confirmBidAction} this hook is installed on, regardless of how this
-     * game's own two lobby seats were registered -- must not mark the live
+     * game's own two lobby players were registered -- must not mark the live
      * bracket's own open resolution {@code declined}. {@code GameCopier}
      * builds every copied {@code Card} against a new {@code Game} object, so a
      * fork's ability's own host card already carries a different {@code Game}

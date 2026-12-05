@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
  * show the scenario variant's point happening, not only the edited board. Each case
  * picks a rule whose point is the engine's own (a turn-based action, a
  * trigger, combat damage, the collector's own reading of a priority stop's
- * candidates), so neither seat's choices decide it. Run with
+ * candidates), so neither player's choices decide it. Run with
  * {@code -Ddirected.records.dump=DIR}, every case's records are copied to
  * {@code DIR} for tagging with the Python detectors.
  *
@@ -42,7 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
  * <p>{@code pt} is played forward by
  * {@code ForkRecordsTest.theRegisteredToughnessZeroRuleForksATougherCreatureToTheEndOfTheTurn}.
  * The families left out have no registered rule whose point happens
- * without a seat's choice ({@code tap}: a spell cast, an attack, a block),
+ * without a player's choice ({@code tap}: a spell cast, an attack, a block),
  * or no registered rule at all ({@code keyword}, {@code colour_type}).
  */
 abstract class DirectedForkPlayedForwardSupport {
@@ -52,7 +52,7 @@ abstract class DirectedForkPlayedForwardSupport {
     @TempDir
     Path tempDir;
 
-    /** A started two-seat game in {@code step} of the first seat's third turn. */
+    /** A started two-player game in {@code step} of the first player's third turn. */
     static Game board(PhaseType step) {
         Game game = ForkPlayForwardTest.board(TestBoard.twoPlayerGame(PhaseType.MAIN1));
         game.getPhaseHandler().devModeSet(step, game.getPlayers().get(0), 3);
@@ -116,7 +116,7 @@ abstract class DirectedForkPlayedForwardSupport {
 
     /**
      * The live turn played out with Forge's global random stream seeded: the
-     * live seats' choices (the AI's chance rolls) draw from it, and left to
+     * live players' choices (the AI's chance rolls) draw from it, and left to
      * its default, a secure generator, the same board played twice cast
      * different spells and wrote different records.
      */
@@ -200,7 +200,7 @@ abstract class DirectedForkPlayedForwardSupport {
         return "E" + card.getId();
     }
 
-    /** A started two-seat game in {@code step} of the first seat's third turn, both libraries ten Forests. */
+    /** A started two-player game in {@code step} of the first player's third turn, both libraries ten Forests. */
     static Game bare(PhaseType step) {
         Game game = TestBoard.startedTwoPlayerGame(PhaseType.MAIN1);
         Player active = game.getPlayers().get(0);
@@ -278,7 +278,7 @@ abstract class DirectedForkPlayedForwardSupport {
         return found;
     }
 
-    /** A started two-seat game in {@code step} of the first seat's third turn, both libraries empty. */
+    /** A started two-player game in {@code step} of the first player's third turn, both libraries empty. */
     static Game empty(PhaseType step) {
         Game game = TestBoard.startedTwoPlayerGame(PhaseType.MAIN1);
         game.getPhaseHandler().devModeSet(step, game.getPlayers().get(0), 3);

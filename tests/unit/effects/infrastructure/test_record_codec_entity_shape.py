@@ -305,7 +305,7 @@ def _assert_the_entity_blocks_read(states) -> None:
 
 
 def _entity_blocks_read_empty(entity: EntityState) -> bool:
-    """Owned by a seat, with a history and no choice made."""
+    """Owned by a player, with a history and no choice made."""
     return (entity.owner in ("P0", "P1") and entity.history is not None
             and entity.chosen == CardChoices())
 

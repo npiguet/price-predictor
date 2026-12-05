@@ -13,12 +13,12 @@ import java.util.List;
  * ({@code match-outcomes.txt} and {@code cards-played.txt}, its
  * {@link SealedCorpus}).
  *
- * <p>{@code randomPlayer} marks a match one of whose seats was the random player
+ * <p>{@code randomPlayer} marks a match one of whose players was the random player
  * (024 FR-021). Such a match is effect records only: the worker writes its
- * progress line and neither sealed row (024 FR-025), because one seat played at
+ * progress line and neither sealed row (024 FR-025), because one player played at
  * random and the outcome says nothing about either deck. The rows are still
  * carried, built the same way, so the result is one shape whatever the
- * seats; the row-count check is relaxed for it alone, since nothing reads
+ * players; the row-count check is relaxed for it alone, since nothing reads
  * the rows.
  */
 public record MatchGenerationResult(

@@ -8,7 +8,7 @@ import java.util.List;
 /**
  * What one game's {@link GameRecording} is built from.
  *
- * <p>A request starts from {@link #of} (a match that needs no seats attached
+ * <p>A request starts from {@link #of} (a match that needs no players attached
  * in a fork, decks aimed at no rule, the registered directed rules and the
  * JVM lifetime's tally, no random player) and each {@code with} method sets the
  * one thing a run adds.
@@ -24,7 +24,7 @@ import java.util.List;
  *                           another
  * @param randomPlayerId the match's random player, as a player id, or null
  *                           when it has none
- * @param forkSeats          attaches a fork's seats when a fork of this game
+ * @param forkPlayers        attaches a fork's players when a fork of this game
  *                           plays on
  * @param decks              the rules the game's decks are aimed at
  *                           (FR-058d): when either carries a rule, the game
@@ -36,7 +36,7 @@ import java.util.List;
  */
 public record GameRecordingRequest(
         Game game, RecordShardWriter writer, String gameId, CollectionCaps caps, long seed,
-        String randomPlayerId, ForkSeats forkSeats, DeckRules decks,
+        String randomPlayerId, ForkPlayers forkPlayers, DeckRules decks,
         DirectedRules directedRules, DirectedForkTally tally) {
 
     /**
@@ -46,41 +46,41 @@ public record GameRecordingRequest(
     public static GameRecordingRequest of(
             Game game, RecordShardWriter writer, String gameId, CollectionCaps caps) {
         return new GameRecordingRequest(
-                game, writer, gameId, caps, 0L, null, ForkSeats.NONE, DeckRules.NONE,
+                game, writer, gameId, caps, 0L, null, ForkPlayers.NONE, DeckRules.NONE,
                 DirectedRules.registered(), DirectedForkTally.lifetime());
     }
 
     /** This request with {@code newSeed} seeding its sampling and its forks' choices. */
     public GameRecordingRequest seeded(long newSeed) {
         return new GameRecordingRequest(
-                game, writer, gameId, caps, newSeed, randomPlayerId, forkSeats, decks,
+                game, writer, gameId, caps, newSeed, randomPlayerId, forkPlayers, decks,
                 directedRules, tally);
     }
 
     /** This request with the match's random player, as a player id, or null for none. */
     public GameRecordingRequest withRandomPlayer(String playerId) {
         return new GameRecordingRequest(
-                game, writer, gameId, caps, seed, playerId, forkSeats, decks, directedRules, tally);
+                game, writer, gameId, caps, seed, playerId, forkPlayers, decks, directedRules, tally);
     }
 
-    /** This request with {@code seats} attaching a fork's seats. */
-    public GameRecordingRequest withForkSeats(ForkSeats seats) {
+    /** This request with {@code forkPlayers} attaching a fork's players. */
+    public GameRecordingRequest withForkPlayers(ForkPlayers forkPlayers) {
         return new GameRecordingRequest(
-                game, writer, gameId, caps, seed, randomPlayerId, seats, decks,
+                game, writer, gameId, caps, seed, randomPlayerId, forkPlayers, decks,
                 directedRules, tally);
     }
 
     /** This request for a game whose decks are aimed at {@code aimedDecks}. */
     public GameRecordingRequest withDecks(DeckRules aimedDecks) {
         return new GameRecordingRequest(
-                game, writer, gameId, caps, seed, randomPlayerId, forkSeats, aimedDecks,
+                game, writer, gameId, caps, seed, randomPlayerId, forkPlayers, aimedDecks,
                 directedRules, tally);
     }
 
     /** This request with directed forks taken for {@code rules} and counted in {@code counts}. */
     GameRecordingRequest withDirected(DirectedRules rules, DirectedForkTally counts) {
         return new GameRecordingRequest(
-                game, writer, gameId, caps, seed, randomPlayerId, forkSeats, decks,
+                game, writer, gameId, caps, seed, randomPlayerId, forkPlayers, decks,
                 rules, counts);
     }
 

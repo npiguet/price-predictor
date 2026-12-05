@@ -165,7 +165,7 @@ class BusEventsTest {
      * {@code computeWinningPlayerName} returns null when {@code
      * GameOutcome.getWinningLobbyPlayer()} does -- a draw -- and a {@code
      * player_won} with no winner would be a false record. Read against a game
-     * with real seats, because a game with none finds no winner whatever the
+     * with real players, because a game with none finds no winner whatever the
      * event names.
      */
     @Test
@@ -197,9 +197,9 @@ class BusEventsTest {
         assertEquals(List.of(Refs.of(p1)), built.subjects());
     }
 
-    /** A winning name this game cannot resolve to any seat produces nothing. */
+    /** A winning name this game cannot resolve to any player produces nothing. */
     @Test
-    void aWinningNameNoSeatMatchesProducesNoEvent() {
+    void aWinningNameNoPlayerMatchesProducesNoEvent() {
         Game game = TestBoard.twoPlayerGame("p1", "p2");
         GameEventGameOutcome event = new GameEventGameOutcome(
                 4, List.of("nobody has won"), "a name nobody at this table has", "");
@@ -213,7 +213,7 @@ class BusEventsTest {
      * than throw -- the first match in {@code game.getPlayers()}'s own order.
      */
     @Test
-    void aSharedLobbyNameResolvesToTheFirstMatchingSeat() {
+    void aSharedLobbyNameResolvesToTheFirstMatchingPlayer() {
         Game game = TestBoard.twoPlayerGame("same", "same");
         Player first = game.getPlayers().get(0);
         GameEventGameOutcome event = new GameEventGameOutcome(

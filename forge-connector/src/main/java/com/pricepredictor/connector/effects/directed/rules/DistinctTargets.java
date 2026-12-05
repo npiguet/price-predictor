@@ -34,9 +34,9 @@ import java.util.Optional;
  * controls Craw Wurm, a vanilla creature, so the spell has two different
  * creatures to target and can be cast.
  *
- * <p>The point needs no seat's choice: the collector reads the spell's
+ * <p>The point needs no player's choice: the collector reads the spell's
  * verdict at each of the fork's priority stops itself
- * ({@code PriorityCandidates}), whether or not a seat casts it, and the fork
+ * ({@code PriorityCandidates}), whether or not a player casts it, and the fork
  * keeps the spell's decision candidates whatever the decision sample draws
  * (FR-010c).
  */

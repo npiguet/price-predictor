@@ -36,7 +36,7 @@ final class ForkOperationSupport {
     }
 
     /**
-     * A started two-seat game: you (P0) and the opponent (P1), with whatever
+     * A started two-player game: you (P0) and the opponent (P1), with whatever
      * each test puts on it, settled so no trigger is waiting before the edit.
      */
     static final class Board {

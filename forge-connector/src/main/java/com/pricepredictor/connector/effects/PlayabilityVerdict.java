@@ -14,7 +14,7 @@ import java.util.function.Supplier;
 
 /**
  * The rules' answers about a candidate ability, and the one place they are
- * computed for both seats (FR-030–032).
+ * computed for both players (FR-030–032).
  *
  * <p>Every answer is the game's, never the AI's. Two engine calls look like
  * rules checks and are not: {@code ComputerUtilCost.canPayCost} refuses costs

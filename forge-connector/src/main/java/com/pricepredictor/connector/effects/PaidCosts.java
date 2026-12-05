@@ -76,7 +76,7 @@ record PaidCosts(ManaCounts mana, PaymentTally moved, Map<CostChannel, List<Stri
      * costs nothing (research C9): no mana, no card moved (sacrificed,
      * discarded, exiled, returned to hand, delved), no life and no counter
      * moved. A tap, an untap symbol, a reveal, an exert and a convoke tap
-     * leave nothing a seat that repeats the activation at will loses.
+     * leave nothing a player that repeats the activation at will loses.
      */
     boolean paidNothingKept() {
         return mana.isZero() && life() == 0 && !movedACounter() && !movedACard();

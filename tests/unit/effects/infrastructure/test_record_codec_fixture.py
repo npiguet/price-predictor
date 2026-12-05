@@ -124,9 +124,9 @@ class TestTheGen3Fixture:
 
     def test_it_holds_a_random_player_game_and_a_forge_ai_game(self):
         records = self._records()
-        seat_games = {r.game_id for r in records if r.random_player}
-        assert seat_games
-        assert {r.game_id for r in records} - seat_games
+        random_player_games = {r.game_id for r in records if r.random_player}
+        assert random_player_games
+        assert {r.game_id for r in records} - random_player_games
 
     def test_every_turn_action_subkind_reads_with_its_events(self):
         actions = [r for r in self._records() if r.kind is RecordKind.TURN_ACTION]
@@ -148,7 +148,7 @@ class TestTheGen3Fixture:
                  and any(f.check == PlayabilityCheck.CASTING_SPEED for f in c.failed_checks)]
         assert found
 
-    def test_both_seats_have_candidates(self):
+    def test_both_players_have_candidates(self):
         """Story 2 acceptance 8: the player without priority is evaluated too."""
         decisions = [r for r in self._records()
                      if isinstance(r.payload, PlayabilityDecisionPayload)]

@@ -12,20 +12,20 @@ import java.util.function.Predicate;
 
 /**
  * The one play a directed rule's scenario variant forces in its fork (FR-010b): made by
- * the seat bound as {@link #actor}, in the fork's own step (an attack in the
+ * the player bound as {@link #actor}, in the fork's own step (an attack in the
  * turn's declare-attackers step, an answer whenever its question is asked),
- * while every other decision in the fork stays the seat's own.
+ * while every other decision in the fork stays the player's own.
  *
  * <p>Four kinds. A {@link Kind#CAST} or {@link Kind#ACTIVATE} plays a line of
  * the card bound as {@link #source}, chosen by {@link Line}, its targets named
  * by role clause by clause (a clause named by no role drawn from its legal
  * targets by the fork's own random stream), X drawn, its cost paid through the
- * engine's own payment with the seat's choices. A modal line (a charm) is no
+ * engine's own payment with the player's choices. A modal line (a charm) is no
  * line a forced play makes: the engine's cast asks its modes afresh. An
  * {@link Kind#ANSWER} answers yes or no the "you may" a line of the source
  * asks, the line chosen by {@link Line} (by default the source's triggered
  * abilities). An {@link Kind#ATTACK} adds the source's attack on the
- * object bound as {@link #defender} to the seat's own declaration.
+ * object bound as {@link #defender} to the player's own declaration.
  *
  * <p>A value of the registry, built when the registry is: a keyword is named
  * by its {@code Keyword} constant's name, read only inside a fork, so building
@@ -56,7 +56,7 @@ public record ForcedPlay(
         ACTIVATE,
         /** Answer a "you may" a line of the source asks. */
         ANSWER,
-        /** Add the source's attack to the seat's declaration. */
+        /** Add the source's attack to the player's declaration. */
         ATTACK
     }
 

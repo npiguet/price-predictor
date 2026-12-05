@@ -114,7 +114,7 @@ class CopiedTokenProvenanceTest {
      * fork, so a game that has taken no turn at all forks with a null active
      * player and the copy's own event bus logs an NPE.
      *
-     * <p>Both seats' decks are <b>empty</b>, and that is load-bearing rather
+     * <p>Both players' decks are <b>empty</b>, and that is load-bearing rather
      * than incidental: the token has to be the only entity in either snapshot,
      * because the assertions read the whole rendered JSON -- {@code contains}
      * over the two script paths, and a {@link #linesBlock} that takes the

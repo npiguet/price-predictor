@@ -154,7 +154,7 @@ class RegisteredRulesCreaturesTest {
         assertTrue(Meld.bind(board.game).isEmpty());
     }
 
-    /** An activated meld is a seat's choice: only a trigger melds with no choice made. */
+    /** An activated meld is a player's choice: only a trigger melds with no choice made. */
     @Test
     void meldBindsNothingForAnActivatedMeld() {
         assertTrue(Meld.bind(meldBoard("Hanweir Battlements", "Grizzly Bears", false, 5).game).isEmpty());

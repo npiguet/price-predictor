@@ -26,19 +26,19 @@ import java.util.Random;
 import java.util.Set;
 
 /**
- * One directed fork's {@link ForcedPlay} (FR-010b), as its forcing seat makes
+ * One directed fork's {@link ForcedPlay} (FR-010b), as its forcing player makes
  * it: the play's roles read in the fork's copy, and whether it has been made.
  *
  * <p>Consulted first by the actor's controller in the copy, a
- * {@link ForcingSeatController} or a random player ({@link ForcedPlaySeat}), at
+ * {@link ForcingPlayerController} or a random player ({@link ForcedPlayPlayer}), at
  * the decisions the play is made in: at a priority of the fork's step where
  * the line is playable by the rules ({@link PlayabilityVerdict}) and its named
  * targets are legal, the line; when the line is played, its X and targets,
  * and its cost paid through the engine's own cast path
  * ({@link RandomSpellPlayer#play}) with the AI's choices; a confirmation the
  * source's named line asks, the play's answer; a declaration of attackers,
- * the named attack added to the seat's own. Every other decision is the
- * seat's.
+ * the named attack added to the player's own. Every other decision is the
+ * player's.
  *
  * <p>It never throws inside the engine: a play that cannot be made flags its
  * refusal, and {@code ForkPlayForward} throws it between main-loop steps
@@ -249,24 +249,24 @@ public final class ForcedPlayRun {
         }
     }
 
-    // ── the seat's decisions ────────────────────────────────────────────
+    // ── the player's decisions ──────────────────────────────────────────
 
     /**
-     * Attach the play to the actor's controller in the fork: a seat that
+     * Attach the play to the actor's controller in the fork: a player that
      * knows forced plays takes it, a plain AI is replaced by a
-     * {@link ForcingSeatController}, in the copy only.
+     * {@link ForcingPlayerController}, in the copy only.
      *
      * @param random the fork's own draws for the play
      */
     void attach(Random random) {
         this.choices = new RandomChoices(random);
         PlayerController controller = actor.getController();
-        if (controller instanceof ForcedPlaySeat seat) {
-            seat.force(this);
+        if (controller instanceof ForcedPlayPlayer forcedPlayer) {
+            forcedPlayer.force(this);
         } else if (controller instanceof PlayerControllerAi ai) {
-            actor.dangerouslySetController(new ForcingSeatController(game, actor, ai, this));
+            actor.dangerouslySetController(new ForcingPlayerController(game, actor, ai, this));
         } else {
-            throw new IllegalStateException("the forced seat " + actor + " is not an AI");
+            throw new IllegalStateException("the forced player " + actor + " is not an AI");
         }
     }
 
@@ -376,7 +376,7 @@ public final class ForcedPlayRun {
     }
 
     /**
-     * Add the named attack to {@code player}'s declaration, once the seat
+     * Add the named attack to {@code player}'s declaration, once the player
      * has declared its own; a declaration the engine rejects with it flags
      * the refusal.
      */

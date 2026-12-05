@@ -118,8 +118,8 @@ final class ForcedResolution {
     /**
      * Push the forced item and resolve the fork's stack until it has left,
      * the opponent deciding as the simulator's AI, as {@code
-     * GameSimulator.resolveStack} has it decide, and the actor as its own
-     * seat, the plain AI with its mandatory choices made
+     * GameSimulator.resolveStack} has it decide, and the actor as itself,
+     * a plain Forge AI player with its mandatory choices made
      * ({@link MandatoryChoiceAi#deciding}).
      *
      * @throws ForkRefusal when nothing reached the stack, or a forced Aura

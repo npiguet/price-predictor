@@ -13,27 +13,27 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A seat whose controller refuses every "you may" it is asked, through the
+ * A player whose controller refuses every "you may" it is asked, through the
  * confirm hook, in the live game and in every copy of it: {@code GameCopier}
- * keeps a seat's lobby player, which builds the copy's controller. {@link
- * #accepting} is the same seat answering yes to every one.
+ * keeps a player's lobby player, which builds the copy's controller. {@link
+ * #accepting} is the same player answering yes to every one.
  */
-final class DecliningSeat extends LobbyPlayerAi {
+final class DecliningPlayer extends LobbyPlayerAi {
 
     private final boolean answer;
 
-    DecliningSeat(String name) {
+    DecliningPlayer(String name) {
         this(name, false);
     }
 
-    private DecliningSeat(String name, boolean answer) {
+    private DecliningPlayer(String name, boolean answer) {
         super(name, null);
         this.answer = answer;
     }
 
-    /** A seat that accepts every "you may" it is asked. */
-    static DecliningSeat accepting(String name) {
-        return new DecliningSeat(name, true);
+    /** A player that accepts every "you may" it is asked. */
+    static DecliningPlayer accepting(String name) {
+        return new DecliningPlayer(name, true);
     }
 
     @Override
@@ -58,7 +58,7 @@ final class DecliningSeat extends LobbyPlayerAi {
             return ForcedPlayRun.noted(sa, answer);
         }
 
-        /** An accepting seat takes every optional trigger; a declining one leaves them to the AI. */
+        /** An accepting player takes every optional trigger; a declining one leaves them to the AI. */
         @Override
         public boolean confirmTrigger(WrappedAbility wrapper) {
             return answer && !wrapper.isMandatory()

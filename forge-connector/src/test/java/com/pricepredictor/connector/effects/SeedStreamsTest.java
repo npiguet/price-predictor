@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The independent streams a game's seed yields: no two consumers of one game
  * share draws (a match's first game is seeded with the match's start time,
- * which also seeded the seat draw), no two games' first forks replay one
+ * which also seeded the random-player draw), no two games' first forks replay one
  * another, and the same seed always yields the same streams.
  */
 class SeedStreamsTest {

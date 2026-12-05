@@ -116,7 +116,7 @@ _DEATH_AND_NON_DEATH_GAME = "3550376f-3c30-4231-90cd-cc0f1b308e87.4-mwqw395jccfe
 
 def test_a_game_s_source_follows_any_of_its_records(tmp_path, gen3_dir):
     """One of the fixture's five 704.5f deaths and its one non-death are in
-    one game the Forge AI played on both seats. Marking one other record of
+    one game the Forge AI played for both players. Marking one other record of
     that game random-player moves its two tags, and no other, to
     ``random_player``.
     """
@@ -220,9 +220,9 @@ def test_a_record_carrying_aimed_at_counts_as_aimed_even_when_empty(
     from effects.infrastructure.shard_io import read_shard, write_shard
 
     every = list(read_shard(gen3_dir / GEN3.name))
-    seat_games = {record.game_id for record in every if record.random_player}
+    random_player_games = {record.game_id for record in every if record.random_player}
     records = [replace(record, aimed_at=aimed_at) for record in every
-               if record.game_id not in seat_games and not record.fork]
+               if record.game_id not in random_player_games and not record.fork]
     shard = tmp_path / "aimed" / GEN3.name
     write_shard(shard, records)
 

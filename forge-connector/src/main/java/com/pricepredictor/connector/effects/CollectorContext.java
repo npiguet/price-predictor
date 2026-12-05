@@ -25,7 +25,7 @@ final class CollectorContext {
      * The match's random player, as a player id, or null when it has none.
      *
      * <p>Every record is stamped against it at the write (FR-030), held records
-     * included: the seat is fixed for the game, so the stamp reads the same
+     * included: the player is fixed for the game, so the stamp reads the same
      * whenever it is applied.
      */
     private final String randomPlayerId;

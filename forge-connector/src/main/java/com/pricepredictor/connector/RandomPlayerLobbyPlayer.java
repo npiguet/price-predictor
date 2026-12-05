@@ -7,13 +7,13 @@ import forge.game.player.Player;
 import java.util.Random;
 
 /**
- * The lobby seat that installs a {@link RandomPlayerController} (024 FR-024).
+ * The lobby player that installs a {@link RandomPlayerController} (024 FR-024).
  *
  * <p>{@code LobbyPlayerAi.createControllerFor} is private, but
  * {@code createIngamePlayer} is public and not final and
  * {@code Player.setFirstController} is public, so a subclass is the whole
  * installation and the engine is untouched. Built with no {@code AIOption},
- * like the ordinary seats {@link GamePlayer#registeredPlayers} builds, and for
+ * like the ordinary players {@link GamePlayer#registeredPlayers} builds, and for
  * the same reason: an option would let the AI enter simulation mode, whose
  * hypothetical resolutions the static effect-record listeners cannot tell
  * from real ones.
@@ -44,12 +44,12 @@ public final class RandomPlayerLobbyPlayer extends LobbyPlayerAi {
 
     @Override
     public Player createIngamePlayer(Game game, final int id) {
-        Player seat = new Player(getName(), game, id);
-        // The seed is drawn when the live game attaches the seat, not here:
-        // a fork's GameCopier builds its copy of the seat through this method
-        // too, and a draw here would shift every later game's seat.
-        seat.setFirstController(new RandomPlayerController(
-                game, seat, this, probability, () -> new Random(seeds.nextLong())));
-        return seat;
+        Player player = new Player(getName(), game, id);
+        // The seed is drawn when the live game attaches the player, not here:
+        // a fork's GameCopier builds its copy of the player through this method
+        // too, and a draw here would shift every later game's player.
+        player.setFirstController(new RandomPlayerController(
+                game, player, this, probability, () -> new Random(seeds.nextLong())));
+        return player;
     }
 }

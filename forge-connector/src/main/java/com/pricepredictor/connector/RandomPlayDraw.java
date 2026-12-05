@@ -71,7 +71,7 @@ final class RandomPlayDraw {
         return remaining.isEmpty() ? null : pick();
     }
 
-    /** Every candidate was abandoned: the seat passes at its next priority. */
+    /** Every candidate was abandoned: the player passes at its next priority. */
     void exhausted() {
         passOwed = true;
     }

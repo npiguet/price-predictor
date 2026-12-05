@@ -157,7 +157,7 @@ def sorcery_off_turn(record: dict) -> bool:
     return _is_sorcery_in_hand(_candidate_card(record, found)) and _fails_casting_speed(found)
 
 
-def other_seat_candidate(record: dict) -> bool:
+def other_player_candidate(record: dict) -> bool:
     """Acceptance 8: a candidate of the player without priority."""
     return (candidate(record) is not None
             and global_state(record).get("priority") not in (None, record["actor_player"]))
@@ -206,7 +206,7 @@ def acceptance_categories(sidecars: Sidecars) -> dict[str, Test]:
         "a6-first-strike-combat": first_strike_combat,
         "a7-burn-kill": burn_kills,
         "a8-sorcery-off-turn": sorcery_off_turn,
-        "a8-other-seat": other_seat_candidate,
+        "a8-other-player": other_player_candidate,
         "a9-condition-unmet": condition_unmet,
     }
 

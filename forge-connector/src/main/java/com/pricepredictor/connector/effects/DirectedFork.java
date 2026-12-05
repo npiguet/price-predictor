@@ -29,7 +29,7 @@ import java.util.function.Supplier;
  * fork's recording only after the edit, runs the state-based check the edit
  * makes as the fork's premise ({@link ForkPremise}), keeps the records the scenario variant
  * names whatever the samplers draw ({@link KeptRecords}, FR-010c), and
- * attaches the scenario variant's forced play to its actor's seat in the copy
+ * attaches the scenario variant's forced play to its actor's player in the copy
  * ({@link ForcedPlayRun}, FR-010b).
  *
  * <p>An edit that cannot describe its scenario variant on this board, a bound object

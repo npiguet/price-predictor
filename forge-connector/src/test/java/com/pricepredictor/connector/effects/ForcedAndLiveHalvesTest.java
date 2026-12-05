@@ -64,7 +64,7 @@ class ForcedAndLiveHalvesTest {
 
     private static Game game(boolean declining) {
         Game game = TestBoard.twoPlayerGame(PhaseType.MAIN1,
-                declining ? new DecliningSeat("a") : new LobbyPlayerAi("a", null),
+                declining ? new DecliningPlayer("a") : new LobbyPlayerAi("a", null),
                 new LobbyPlayerAi("b", null));
         game.setAge(GameStage.Play);
         return game;
@@ -197,7 +197,7 @@ class ForcedAndLiveHalvesTest {
         assertAlike(play, false);
     }
 
-    /** Druidic Ritual's "you may mill three", accepted by the AI and refused by a declining seat. */
+    /** Druidic Ritual's "you may mill three", accepted by the AI and refused by a declining player. */
     @Test
     void aYouMaySpellAcceptedAndDeclined() throws Throwable {
         Play play = new Play(declining -> {

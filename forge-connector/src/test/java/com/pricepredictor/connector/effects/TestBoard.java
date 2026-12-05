@@ -46,7 +46,7 @@ public final class TestBoard {
     // ── games ───────────────────────────────────────────────────────────
 
     /**
-     * Two AI seats with empty decks, in {@code phase} of the first seat's
+     * Two Forge AI players with empty decks, in {@code phase} of the first player's
      * turn, not started.
      *
      * <p>Not started means the engine still treats it as being set up: {@code
@@ -64,7 +64,7 @@ public final class TestBoard {
         return game;
     }
 
-    /** Two seats of the caller's choosing, in {@code phase} of the first seat's turn. */
+    /** Two players of the caller's choosing, in {@code phase} of the first player's turn. */
     public static Game twoPlayerGame(PhaseType phase, LobbyPlayer first, LobbyPlayer second) {
         Game game = registered(first, second);
         game.getPhaseHandler().devModeSet(phase, game.getPlayers().get(0));
@@ -72,7 +72,7 @@ public final class TestBoard {
     }
 
     /**
-     * Two AI seats under these lobby names and no phase at all: the shape
+     * Two Forge AI players under these lobby names and no phase at all: the shape
      * {@code GamePlayer} registers for a match, minus the decks.
      */
     public static Game twoPlayerGame(String first, String second) {

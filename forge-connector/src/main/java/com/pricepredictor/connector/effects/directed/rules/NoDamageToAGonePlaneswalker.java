@@ -27,7 +27,7 @@ import java.util.Optional;
  * another combatant deals combat damage in the step
  * ({@link Combats#anotherDealsRegularDamage}), since a step dealing none
  * writes no combat record. Its damage is the step's turn-based action, which
- * no seat's choice decides beyond the attacker's assignment. It binds the
+ * no player's choice decides beyond the attacker's assignment. It binds the
  * attacker.
  *
  * <p>Scenario variant {@code trample_over_planeswalkers} ({@code replace_card}): the

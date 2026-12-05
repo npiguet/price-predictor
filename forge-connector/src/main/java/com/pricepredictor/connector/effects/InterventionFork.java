@@ -76,7 +76,7 @@ final class InterventionFork implements InterventionScheduler.Forcing {
         this.budget = budget;
         this.seed = seed;
         // Seeded so a rerun of a game forces the same choices, from a stream
-        // of its own: the sampler and the seat draw do not share it.
+        // of its own: the sampler and the random-player draw do not share it.
         this.random = SeedStreams.random(seed, SeedStreams.Consumer.INTERVENTION_CHOICES);
         this.choices = new RandomChoices(random);
     }

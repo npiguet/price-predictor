@@ -122,7 +122,7 @@ class PriorityCandidatesTest {
         Game fork = TestBoard.anotherGame();
 
         Path shard = ShardRun.shardOf(tempDir, game, EVERY_CANDIDATE, (bracket, collectors) ->
-                settle(collectors, fork, new Player("fork-seat", fork, 92304)));
+                settle(collectors, fork, new Player("fork-player", fork, 92304)));
 
         assertFalse(Files.exists(shard));
     }
@@ -167,7 +167,7 @@ class PriorityCandidatesTest {
         assertTrue(bears.playable());
     }
 
-    /** The stop of another player's priority is not the seat's to take. */
+    /** The stop of another player's priority is not the player's to take. */
     @Test
     void anotherPlayersStopIsNotTaken() throws Throwable {
         Game game = aSorceryInTheHandOfThePlayerWithoutPriority();
@@ -474,7 +474,7 @@ class PriorityCandidatesTest {
     /**
      * Enumerating and evaluating both players' candidates leaves the game as
      * it was: spells and abilities, a charm, a static prohibition, a
-     * split-second spell on the stack, in both seats' hands and on both
+     * split-second spell on the stack, in both players' hands and on both
      * sides of the battlefield, a spell with targets an evaluation left
      * chosen on each of its two clauses, which the verdict reads without,
      * and spells whose cost a payer's choices reduce: emerge, convoke,

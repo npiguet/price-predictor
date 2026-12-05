@@ -1,4 +1,4 @@
-"""Selection: seats, families, the reuse cap and per-class targets."""
+"""Selection: the random player, families, the reuse cap and per-class targets."""
 
 from __future__ import annotations
 

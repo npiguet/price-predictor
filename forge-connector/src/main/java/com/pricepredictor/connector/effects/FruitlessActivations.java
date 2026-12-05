@@ -13,20 +13,20 @@ import java.util.Set;
  * The free activations whose resolution changed nothing this turn, which the
  * random player does not draw again until the turn ends (FR-040, research C9).
  *
- * <p>The seat never passes while something is playable, so a free repeatable
+ * <p>The player never passes while something is playable, so a free repeatable
  * ability that does nothing — a Gigantoplasm setting its base to 0/0 under a
  * +2/+2 boost — would be activated until the game's own limits stop it, and
  * fill a corpus with one record. The collector is what sees that a
- * resolution did nothing, so it reports it here, and the seat filters what
+ * resolution did nothing, so it reports it here, and the player filters what
  * it reports from its candidates.
  *
  * <p>A free activation still on the stack counts too. The activating player
- * keeps priority, so the seat would stack the same free activation again and
+ * keeps priority, so the player would stack the same free activation again and
  * again before the first resolved and showed whether it changes anything; it
  * waits for that resolution instead.
  *
  * <p>Keyed by the card and the activated ability's printed line, as the
- * seat's candidates name them; an ability no line made, one an Aura or an
+ * player's candidates name them; an ability no line made, one an Aura or an
  * Equipment grants, is keyed by the card and the ability's text. The turn's
  * set is cleared, and the activations no longer on the stack are dropped, at
  * the first report, query or pending activation of a new turn.
@@ -105,7 +105,7 @@ public final class FruitlessActivations {
     }
 
     /**
-     * Whether {@code ability}, a candidate of the seat's priority stop, is an
+     * Whether {@code ability}, a candidate of the player's priority stop, is an
      * activation that changed nothing earlier this turn, or a free one whose
      * earlier activation is still on the stack.
      */

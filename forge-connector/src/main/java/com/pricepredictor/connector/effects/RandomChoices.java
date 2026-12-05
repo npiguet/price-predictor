@@ -346,7 +346,7 @@ public final class RandomChoices {
      * @param payer the player whose mana bounds the draw, or null for a
      *              resolution nobody pays for, where {@code floor} is the
      *              answer
-     * @param floor the least X worth announcing: zero for a seat that pays,
+     * @param floor the least X worth announcing: zero for a player that pays,
      *              one for a fork, where an X of zero resolves into the same
      *              silence a missing target does
      */

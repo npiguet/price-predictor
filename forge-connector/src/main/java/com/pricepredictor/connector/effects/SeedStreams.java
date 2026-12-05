@@ -31,7 +31,7 @@ public final class SeedStreams {
     /** The consumers of a game's seed, each with a fixed salt that is never reused. */
     public enum Consumer {
         /** The match's random-player draw (seeded from the match's first game's seed). */
-        SEAT(0x2C1B3C6D0A5E8F17L),
+        RANDOM_PLAYER(0x2C1B3C6D0A5E8F17L),
         /** The collectors' sampling stream. */
         SAMPLER(0x297A2D39B4C06E55L),
         /** The intervention fork's line order and choices. */
@@ -42,7 +42,7 @@ public final class SeedStreams {
         DIRECTED_FORKS(0x5DEECE66DA3C8B21L),
         /** The protection fork's probability draws. */
         PROTECTION(0x7F4A7C159E3779B9L),
-        /** The seeds a fork played on takes for its seats and its sampling. */
+        /** The seeds a fork played on takes for its players and its sampling. */
         PLAY_FORWARD_SEEDS(0x3F84D5B5B5470917L),
         /** The streams of the game's forks, advanced by each fork's ordinal. */
         FORK_STREAMS(0x1D8E4E27C47D124FL);

@@ -25,10 +25,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The random player aiming a play at a spell on the stack,
- * end to end on the real engine: the seat draws the counterspell, draws its
+ * end to end on the real engine: the player draws the counterspell, draws its
  * target, casts it, and the stack resolves.
  *
- * <p>The seat's only playable spell is the counterspell and {@code P} is one,
+ * <p>The player's only playable spell is the counterspell and {@code P} is one,
  * so the play and its target are the random draw's, never the AI's.
  */
 @ExtendWith(ForgeExtension.class)
@@ -40,7 +40,7 @@ class RandomPlayerStackTargetsTest {
     @TempDir
     Path tempDir;
 
-    /** Seat A random with {@code P} one, in A's second main phase, two Islands untapped. */
+    /** Player A random with {@code P} one, in A's second main phase, two Islands untapped. */
     private static Game gameWithRandomPlayerA(long seed) {
         Game game = TestBoard.twoPlayerGame(PhaseType.MAIN2,
                 new RandomPlayerLobbyPlayer("a", 1.0, new Random(seed)),
@@ -51,17 +51,17 @@ class RandomPlayerStackTargetsTest {
         return game;
     }
 
-    private static RandomPlayerController seatOf(Player player) {
-        RandomPlayerController seat = (RandomPlayerController) player.getController();
-        seat.attach(player.getGame(), null, null);
-        return seat;
+    private static RandomPlayerController randomPlayerOf(Player player) {
+        RandomPlayerController randomPlayer = (RandomPlayerController) player.getController();
+        randomPlayer.attach(player.getGame(), null, null);
+        return randomPlayer;
     }
 
-    /** The seat's one play, drawn and cast, then the stack resolved to empty. */
-    private static void playAndResolve(Game game, RandomPlayerController seat, String card) {
-        List<SpellAbility> chosen = seat.chooseSpellAbilityToPlay();
+    /** The player's one play, drawn and cast, then the stack resolved to empty. */
+    private static void playAndResolve(Game game, RandomPlayerController randomPlayer, String card) {
+        List<SpellAbility> chosen = randomPlayer.chooseSpellAbilityToPlay();
         assertEquals(card, chosen.get(0).getHostCard().getName());
-        assertTrue(seat.playChosenSpellAbility(chosen.get(0)), "the draw finds the spell");
+        assertTrue(randomPlayer.playChosenSpellAbility(chosen.get(0)), "the draw finds the spell");
         while (!game.getStack().isEmpty()) {
             game.getStack().resolveStack();
             game.getAction().checkStateEffects(false);
@@ -73,22 +73,22 @@ class RandomPlayerStackTargetsTest {
     }
 
     /**
-     * Negate the seat casts at a Lightning Bolt aimed at it: its effect half
+     * Negate the player casts at a Lightning Bolt aimed at it: its effect half
      * holds the Bolt's {@code spell_countered}, and the Bolt never deals its
      * damage. With the Bolt's card drawn as the target, Negate resolved
      * doing nothing and the Bolt then resolved.
      */
     @Test
-    void negateTheSeatDrewCountersTheInstant() throws Throwable {
+    void negateTheRandomPlayerDrewCountersTheInstant() throws Throwable {
         Game game = gameWithRandomPlayerA(1L);
         Player a = game.getPlayers().get(0);
         Player b = game.getPlayers().get(1);
         TestBoard.inHand(game, a, "Negate");
-        RandomPlayerController seat = seatOf(a);
+        RandomPlayerController randomPlayer = randomPlayerOf(a);
 
         List<String> all = ShardRun.recordsWithClauseHook(tempDir, game, WHY, () -> {
             TestBoard.cast(game, TestBoard.inHand(game, b, "Lightning Bolt"), b, a);
-            playAndResolve(game, seat, "Negate");
+            playAndResolve(game, randomPlayer, "Negate");
             TestBoard.nextStep(game);
         });
 
@@ -101,10 +101,10 @@ class RandomPlayerStackTargetsTest {
     /**
      * Essence Scatter at a creature spell can be drawn, and counters it: no
      * card of the stack zone was ever its candidate, so every draw failed and
-     * the seat could never counter a permanent spell.
+     * the player could never counter a permanent spell.
      */
     @Test
-    void essenceScatterTheSeatDrewCountersTheCreatureSpell() {
+    void essenceScatterTheRandomPlayerDrewCountersTheCreatureSpell() {
         for (long seed = 1; seed <= 3; seed++) {
             Game game = gameWithRandomPlayerA(seed);
             Player a = game.getPlayers().get(0);
@@ -112,9 +112,9 @@ class RandomPlayerStackTargetsTest {
             TestBoard.inHand(game, a, "Essence Scatter");
             SpellAbility bears = TestBoard.castUntargeted(game, b, "Grizzly Bears");
             Card bearsCard = bears.getHostCard();
-            RandomPlayerController seat = seatOf(a);
+            RandomPlayerController randomPlayer = randomPlayerOf(a);
 
-            playAndResolve(game, seat, "Essence Scatter");
+            playAndResolve(game, randomPlayer, "Essence Scatter");
 
             assertTrue(holds(b, ZoneType.Graveyard, bearsCard.getName()), "seed " + seed + ": countered");
             assertTrue(b.getCardsIn(ZoneType.Battlefield).isEmpty(), "seed " + seed + ": never resolved");

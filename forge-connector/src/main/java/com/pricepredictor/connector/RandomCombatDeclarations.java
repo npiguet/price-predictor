@@ -22,12 +22,12 @@ import java.util.function.BooleanSupplier;
 
 /**
  * The {@link RandomPlayerController}'s attack and block draws (024 FR-022b), once
- * the seat has drawn to declare at random.
+ * the player has drawn to declare at random.
  *
  * <p>Each declaration is drawn until the engine accepts it, at most
- * {@link RandomChoices#MAX_DRAWS} times, and a seat that never drew an
+ * {@link RandomChoices#MAX_DRAWS} times, and a player that never drew an
  * acceptable one is handed back to the AI with nothing declared. The draws
- * come from the seat's own stream, in the order the creatures and their
+ * come from the player's own stream, in the order the creatures and their
  * options are listed: a seeded run picks the same declaration only while
  * they are listed the same way.
  */
@@ -37,8 +37,8 @@ final class RandomCombatDeclarations {
     private final Random random;
 
     /**
-     * @param player the seat's player, whose creatures are declared
-     * @param random the seat's draws
+     * @param player the random player, whose creatures are declared
+     * @param random the player's draws
      */
     RandomCombatDeclarations(Player player, Random random) {
         this.player = player;
@@ -72,7 +72,7 @@ final class RandomCombatDeclarations {
      * attackers it may legally block.
      *
      * <p>{@code CombatUtil.validateBlocks} is the engine's own check and the
-     * engine never calls it, so the seat calls it before returning; a
+     * engine never calls it, so the player calls it before returning; a
      * declaration it rejects is redrawn, then left to the AI.
      *
      * @param fallBack declare as the AI would
@@ -80,7 +80,7 @@ final class RandomCombatDeclarations {
     void declareBlockers(Combat combat, Runnable fallBack) {
         List<Card> candidates = blockCandidates(combat);
         Map<Card, List<Card>> legalByAttacker = legalBy(
-                attackersAtThisSeat(combat), candidates,
+                attackersAtThisPlayer(combat), candidates,
                 (attacker, blocker) -> CombatUtil.canBlock(attacker, blocker, combat));
         drawUntilAccepted(
                 () -> clearBlocks(combat),
@@ -89,7 +89,7 @@ final class RandomCombatDeclarations {
                 fallBack);
     }
 
-    /** The seat's creatures that can block at all, in play order. */
+    /** The player's creatures that can block at all, in play order. */
     private List<Card> blockCandidates(Combat combat) {
         List<Card> candidates = new ArrayList<>();
         for (Card creature : player.getCreaturesInPlay()) {
@@ -100,8 +100,8 @@ final class RandomCombatDeclarations {
         return candidates;
     }
 
-    /** The attackers coming at whatever the seat defends, defender by defender. */
-    private List<Card> attackersAtThisSeat(Combat combat) {
+    /** The attackers coming at whatever the player defends, defender by defender. */
+    private List<Card> attackersAtThisPlayer(Combat combat) {
         List<Card> attackers = new ArrayList<>();
         for (GameEntity defended : combat.getDefendersControlledBy(player)) {
             attackers.addAll(combat.getAttackersOf(defended));
@@ -151,10 +151,10 @@ final class RandomCombatDeclarations {
 
     /**
      * Draw a combat declaration until the engine accepts one, at most
-     * {@link RandomChoices#MAX_DRAWS} times, and hand a seat that never drew
+     * {@link RandomChoices#MAX_DRAWS} times, and hand a player that never drew
      * an acceptable one back to the AI with nothing declared.
      *
-     * @param clear    withdraw everything the seat has declared so far
+     * @param clear    withdraw everything the player has declared so far
      * @param drawOnce declare one random draw
      * @param accepted whether the engine accepts the declaration as it stands
      * @param fallBack declare as the AI would
@@ -185,7 +185,7 @@ final class RandomCombatDeclarations {
     }
 
     /**
-     * Attackers whose attack cost the seat cannot pay are withdrawn before
+     * Attackers whose attack cost the player cannot pay are withdrawn before
      * validation, as the AI withdraws its own: the decision to pay a
      * Propaganda tax is made at declaration (CR 508.1d), and an attacker
      * left in that cannot pay is removed by the engine after the fact.
@@ -201,7 +201,7 @@ final class RandomCombatDeclarations {
         }
     }
 
-    /** Whether the seat can pay {@code attacker}'s attack cost, as the AI judges it. */
+    /** Whether the player can pay {@code attacker}'s attack cost, as the AI judges it. */
     private boolean canPayAttackCost(Card attacker, Cost attackCost) {
         SpellAbility fakeSA = new SpellAbility.EmptySa(attacker, attacker.getController());
         fakeSA.setCardState(attacker.getCurrentState());

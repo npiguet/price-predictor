@@ -155,7 +155,7 @@ class ClauseContractTest {
      * {@code InterventionFork.forceResolution} produces, since {@code
      * GameSimulator.resolveStack} runs the real resolution pipeline against a
      * {@code GameCopier} clone under {@code AIOption.USE_FULL_SIMULATION}
-     * regardless of how this game's own lobby seats were registered -- must
+     * regardless of how this game's own lobby players were registered -- must
      * not reach the live game's bracket. {@code GameCopier}
      * builds every copied {@code Card} against a new {@code Game} object, so
      * a fork's clause's own host card already carries a different

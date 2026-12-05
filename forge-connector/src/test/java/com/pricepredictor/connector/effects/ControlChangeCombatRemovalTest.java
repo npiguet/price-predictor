@@ -41,12 +41,12 @@ class ControlChangeCombatRemovalTest {
     @TempDir
     Path tempDir;
 
-    /** A game in the declare-blockers step of the first player's turn, and its two seats. */
-    private record Seats(Game game, Player you, Player opponent) {
+    /** A game in the declare-blockers step of the first player's turn, and its two players. */
+    private record Players(Game game, Player you, Player opponent) {
 
-        static Seats inCombat() {
+        static Players inCombat() {
             Game game = TestBoard.startedTwoPlayerGame(PhaseType.COMBAT_DECLARE_BLOCKERS);
-            return new Seats(game, game.getPlayers().get(0), game.getPlayers().get(1));
+            return new Players(game, game.getPlayers().get(0), game.getPlayers().get(1));
         }
 
         Card yours(String name) {
@@ -79,8 +79,8 @@ class ControlChangeCombatRemovalTest {
     }
 
     /** The records of {@code spell} put on the stack and resolved, and the next step entered. */
-    private List<String> resolving(Seats seats, SpellAbility spell) throws Throwable {
-        Game game = seats.game();
+    private List<String> resolving(Players players, SpellAbility spell) throws Throwable {
+        Game game = players.game();
         return ShardRun.recordsWithClauseHook(tempDir, game, WHY, () -> {
             game.getStack().add(spell);
             game.getStack().resolveStack();
@@ -110,11 +110,11 @@ class ControlChangeCombatRemovalTest {
      */
     @Test
     void anAttackerExchangedAwayIsRemovedFromCombat() throws Throwable {
-        Seats seats = Seats.inCombat();
-        Card giant = seats.theirs("Hill Giant");
-        yourAttackingBearsAreTaken(seats, bears -> seats.castAt(seats.you(), "Switcheroo", bears, giant),
+        Players players = Players.inCombat();
+        Card giant = players.theirs("Hill Giant");
+        yourAttackingBearsAreTaken(players, bears -> players.castAt(players.you(), "Switcheroo", bears, giant),
                 "cardsfolder/s/switcheroo.txt");
-        assertEquals(seats.you(), giant.getController(), "the premise: the exchange took place");
+        assertEquals(players.you(), giant.getController(), "the premise: the exchange took place");
     }
 
     /**
@@ -123,14 +123,14 @@ class ControlChangeCombatRemovalTest {
      */
     @Test
     void aBlockerControlMagicTakesIsRemovedFromCombat() throws Throwable {
-        Seats seats = Seats.inCombat();
-        Card bears = seats.yours("Grizzly Bears");
-        Card giant = seats.theirs("Hill Giant");
-        Combat combat = TestBoard.blockedCombat(new TestBoard.CombatSides(seats.game(), seats.you(), seats.opponent()), bears, giant);
+        Players players = Players.inCombat();
+        Card bears = players.yours("Grizzly Bears");
+        Card giant = players.theirs("Hill Giant");
+        Combat combat = TestBoard.blockedCombat(new TestBoard.CombatSides(players.game(), players.you(), players.opponent()), bears, giant);
 
-        List<String> records = resolving(seats, seats.castAt(seats.you(), "Control Magic", giant));
+        List<String> records = resolving(players, players.castAt(players.you(), "Control Magic", giant));
 
-        assertEquals(seats.you(), giant.getController(), "the premise: the static took the giant");
+        assertEquals(players.you(), giant.getController(), "the premise: the static took the giant");
         assertFalse(combat.isBlocking(giant), "the premise: the change removed it");
         assertTrue(combat.isAttacking(bears), "the premise: the bears still attack");
         removedOnce(only(records, "resolution", "cardsfolder/c/control_magic.txt"), giant);
@@ -143,17 +143,17 @@ class ControlChangeCombatRemovalTest {
      */
     @Test
     void anAttackerWhoseStealEndsIsRemovedFromCombat() throws Throwable {
-        Seats seats = Seats.inCombat();
-        Card giant = seats.theirs("Hill Giant");
-        Card magic = seats.yours("Control Magic");
+        Players players = Players.inCombat();
+        Card giant = players.theirs("Hill Giant");
+        Card magic = players.yours("Control Magic");
         magic.attachToEntity(giant, null);
-        seats.game().getAction().checkStateEffects(false);
-        assertEquals(seats.you(), giant.getController(), "the premise: you control the giant");
-        Combat combat = seats.attacking(giant);
+        players.game().getAction().checkStateEffects(false);
+        assertEquals(players.you(), giant.getController(), "the premise: you control the giant");
+        Combat combat = players.attacking(giant);
 
-        List<String> records = resolving(seats, seats.castAt(seats.opponent(), "Disenchant", magic));
+        List<String> records = resolving(players, players.castAt(players.opponent(), "Disenchant", magic));
 
-        assertEquals(seats.opponent(), giant.getController(), "the premise: the steal ended");
+        assertEquals(players.opponent(), giant.getController(), "the premise: the steal ended");
         assertFalse(combat.isAttacking(giant), "the premise: the change removed it");
         removedOnce(only(records, "resolution", "cardsfolder/d/disenchant.txt"), giant);
     }
@@ -165,8 +165,8 @@ class ControlChangeCombatRemovalTest {
      */
     @Test
     void aGainControlClausesRemovalIsToldOnce() throws Throwable {
-        Seats seats = Seats.inCombat();
-        yourAttackingBearsAreTaken(seats, bears -> seats.castAt(seats.opponent(), "Act of Treason", bears),
+        Players players = Players.inCombat();
+        yourAttackingBearsAreTaken(players, bears -> players.castAt(players.opponent(), "Act of Treason", bears),
                 "cardsfolder/a/act_of_treason.txt");
     }
 
@@ -182,20 +182,20 @@ class ControlChangeCombatRemovalTest {
     @Test
     void aRealTriggersControlChangeIsInItsRecord() throws Throwable {
         Game game = TestBoard.twoPlayerGame(PhaseType.COMBAT_DECLARE_BLOCKERS,
-                new forge.ai.LobbyPlayerAi("a", null), DecliningSeat.accepting("b"));
+                new forge.ai.LobbyPlayerAi("a", null), DecliningPlayer.accepting("b"));
         game.setAge(forge.game.GameStage.Play);
-        Seats seats = new Seats(game, game.getPlayers().get(0), game.getPlayers().get(1));
-        Card bears = seats.yours("Grizzly Bears");
-        Card tahngarth = seats.theirs("Tahngarth, First Mate");
+        Players players = new Players(game, game.getPlayers().get(0), game.getPlayers().get(1));
+        Card bears = players.yours("Grizzly Bears");
+        Card tahngarth = players.theirs("Tahngarth, First Mate");
         tahngarth.tap(true, null, null);
-        Combat combat = seats.attacking(bears);
+        Combat combat = players.attacking(bears);
         game.getTriggerHandler().resetActiveTriggers();
 
         List<String> records = ShardRun.recordsWithClauseHook(tempDir, game, WHY, () -> {
             Map<AbilityKey, Object> params = AbilityKey.newMap();
             params.put(AbilityKey.Attackers, combat.getAttackers());
-            params.put(AbilityKey.AttackingPlayer, seats.you());
-            params.put(AbilityKey.AttackedTarget, List.of(seats.opponent()));
+            params.put(AbilityKey.AttackingPlayer, players.you());
+            params.put(AbilityKey.AttackedTarget, List.of(players.opponent()));
             game.getTriggerHandler().runTrigger(TriggerType.AttackersDeclared, params, false);
             game.getStack().addAllTriggeredAbilitiesToStack();
             game.getStack().resolveStack();
@@ -203,7 +203,7 @@ class ControlChangeCombatRemovalTest {
             TestBoard.nextStep(game);
         });
 
-        assertEquals(seats.you(), tahngarth.getController(), "the premise: the trigger took Tahngarth");
+        assertEquals(players.you(), tahngarth.getController(), "the premise: the trigger took Tahngarth");
         String half = only(records, "resolution", "cardsfolder/t/tahngarth_first_mate.txt");
         List<Map<String, Object>> changes = events(half).stream()
                 .filter(event -> "control_change".equals(event.get("type"))).toList();
@@ -218,13 +218,13 @@ class ControlChangeCombatRemovalTest {
      * {@code script}.
      */
     private void yourAttackingBearsAreTaken(
-            Seats seats, Function<Card, SpellAbility> play, String script) throws Throwable {
-        Card bears = seats.yours("Grizzly Bears");
-        Combat combat = seats.attacking(bears);
+            Players players, Function<Card, SpellAbility> play, String script) throws Throwable {
+        Card bears = players.yours("Grizzly Bears");
+        Combat combat = players.attacking(bears);
 
-        List<String> records = resolving(seats, play.apply(bears));
+        List<String> records = resolving(players, play.apply(bears));
 
-        assertEquals(seats.opponent(), bears.getController(), "the premise: control changed");
+        assertEquals(players.opponent(), bears.getController(), "the premise: control changed");
         assertFalse(combat.isAttacking(bears), "the premise: the change removed it");
         removedOnce(only(records, "resolution", script), bears);
     }

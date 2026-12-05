@@ -130,7 +130,7 @@ class DirectedForkPlayedForwardInvertedTest extends DirectedForkPlayedForwardSup
      * registration whichever of the three is listed: Graf Rats beside Hill
      * Giant as the first main phase begins. The fork's Giant is
      * Midnight Scavengers, so at the beginning of combat Graf Rats' trigger
-     * melds the two into Chittering Host, with no seat's choice.
+     * melds the two into Chittering Host, with no player's choice.
      */
     @Test
     void thePartnerInTheGiantsPlaceMelds() throws Throwable {

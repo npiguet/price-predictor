@@ -43,14 +43,14 @@ class CombatEntryResolutionTest {
     Path tempDir;
 
     /**
-     * A started game in one combat step of the first seat's turn, both seats
+     * A started game in one combat step of the first player's turn, both players
      * answering yes to every "you may".
      */
     private record Fight(Game game, Player you, Player opponent) {
 
         static Fight at(PhaseType step) {
             Game game = TestBoard.twoPlayerGame(step,
-                    DecliningSeat.accepting("a"), DecliningSeat.accepting("b"));
+                    DecliningPlayer.accepting("a"), DecliningPlayer.accepting("b"));
             game.setAge(GameStage.Play);
             return new Fight(game, game.getPlayers().get(0), game.getPlayers().get(1));
         }

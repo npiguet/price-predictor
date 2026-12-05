@@ -140,7 +140,7 @@ class GameRecordingTest {
         GameRecording recording = new GameRecording(
                 GameRecordingRequest.of(TestCards.game(), writer, ShardRun.GAME_ID, TestCaps.caps().everyDecision().interventions(0).probes(0).aimedAt().build())
                         .seeded(1L)
-                        .withForkSeats(ForkSeats.NONE)
+                        .withForkPlayers(ForkPlayers.NONE)
                         .withDecks(decks));
         try {
             recording.open();
@@ -248,7 +248,7 @@ class GameRecordingTest {
         try (GameRecording recording = new GameRecording(
                 GameRecordingRequest.of(game, writer, ShardRun.GAME_ID, caps)
                         .seeded(7L)
-                        .withForkSeats(ForkSeats.NONE)
+                        .withForkPlayers(ForkPlayers.NONE)
                         .withDirected(com.pricepredictor.connector.effects.directed.DirectedRules.of(atUntap), tally))) {
             recording.open();
             // Enough untap boundaries, each in a game turn of its own, for

@@ -51,7 +51,7 @@ import java.util.TreeMap;
  *       positive odd integer; any size is valid (Bo1, Bo3, Bo7, Bo17, …).</li>
  *   <li>{@code -Deffect.random.player.share=<F>} and
  *       {@code -Deffect.random.player.probability=<P>} — in a share {@code F} of
- *       matches, one seat chosen per match is a {@link RandomPlayerController}
+ *       matches, one player chosen per match is a {@link RandomPlayerController}
  *       that draws uniformly from the legal options with probability {@code P}
  *       at each decision point (024 FR-021). Such a match writes effect records
  *       and its progress line, never a sealed row (024 FR-025). Read with the
@@ -456,7 +456,7 @@ public class MatchWorkerMain {
             Optional<SealedCorpus> sealedCorpus,
             Optional<ProgressWriter> progress) {
         // Records-only per match (024 FR-025), beside the per-worker mode an
-        // absent corpus expresses: a random-player match had one seat playing
+        // absent corpus expresses: a random-player match had one player playing
         // at random, so its outcome says nothing about either deck and
         // neither sealed file may take a row from it. Its effect records
         // were written as the games ran; only the progress line is left.

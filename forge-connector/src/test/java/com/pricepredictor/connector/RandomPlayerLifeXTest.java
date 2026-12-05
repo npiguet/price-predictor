@@ -16,9 +16,9 @@ import java.util.Random;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * A "Pay X life" cost is judged at the X the seat announced: Bond of Agony
+ * A "Pay X life" cost is judged at the X the player announced: Bond of Agony
  * ("As an additional cost, pay X life") at 2 life with five Swamps never
- * pays the seat to 0, and a draw of an X below its life is still made.
+ * pays the player to 0, and a draw of an X below its life is still made.
  */
 @ExtendWith(ForgeExtension.class)
 class RandomPlayerLifeXTest {
@@ -26,7 +26,7 @@ class RandomPlayerLifeXTest {
     private static final int SEEDS = 30;
 
     @Test
-    void aPayXLifeCostNeverPaysTheSeatToZeroAndAnXBelowItsLifeIsStillPlayed() {
+    void aPayXLifeCostNeverPaysTheRandomPlayerToZeroAndAnXBelowItsLifeIsStillPlayed() {
         int played = 0;
         for (long seed = 1; seed <= SEEDS; seed++) {
             Game game = TestBoard.twoPlayerGame(PhaseType.MAIN1,
@@ -37,11 +37,11 @@ class RandomPlayerLifeXTest {
                 TestBoard.inPlay(game, a, "Swamp");
             }
             Card bond = TestBoard.inHand(game, a, "Bond of Agony");
-            RandomPlayerController seat = GamePlayer.randomPlayerOf(game).orElseThrow();
-            seat.attach(game, null, null);
+            RandomPlayerController randomPlayer = GamePlayer.randomPlayerOf(game).orElseThrow();
+            randomPlayer.attach(game, null, null);
 
-            List<SpellAbility> chosen = seat.chooseSpellAbilityToPlay();
-            if (chosen != null && seat.playChosenSpellAbility(chosen.get(0))) {
+            List<SpellAbility> chosen = randomPlayer.chooseSpellAbilityToPlay();
+            if (chosen != null && randomPlayer.playChosenSpellAbility(chosen.get(0))) {
                 played++;
             }
 

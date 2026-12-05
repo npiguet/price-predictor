@@ -151,14 +151,14 @@ class LegalityDecision(StrEnum):
         return cls.WHAT_IF if record.what_if else cls.REAL
 
 
-class SeatPolicy(StrEnum):
-    """Whether the acting seat was Forge's AI or the random player (FR-030)."""
+class ActorPolicy(StrEnum):
+    """Whether the acting player was the Forge AI or the random player (FR-030)."""
 
     ON_POLICY = "on_policy"
     OFF_POLICY = "off_policy"
 
     @classmethod
-    def of(cls, record) -> SeatPolicy:
+    def of(cls, record) -> ActorPolicy:
         return cls.OFF_POLICY if record.random_player else cls.ON_POLICY
 
 

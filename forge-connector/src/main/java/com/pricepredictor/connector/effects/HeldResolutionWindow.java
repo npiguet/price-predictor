@@ -385,7 +385,7 @@ final class HeldResolutionWindow {
 
     /**
      * Reported once its state-based consequences are in: a free activation
-     * that changed nothing the seat will not repeat this turn (FR-040).
+     * that changed nothing the player will not repeat this turn (FR-040).
      */
     private void reportIfFruitless(Waiting writing) {
         if (writing.free && writing.halves.halves().stream()

@@ -20,25 +20,25 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 @ExtendWith(ForgeExtension.class)
 class RandomPlayerLifeCostTest {
 
-    private static RandomPlayerController seatWithNecropotence(int life) {
+    private static RandomPlayerController randomPlayerWithNecropotence(int life) {
         Game game = TestBoard.twoPlayerGame(PhaseType.MAIN1,
                 new RandomPlayerLobbyPlayer("a", 1.0, new Random(1L)), new LobbyPlayerAi("b", null));
         Player a = game.getPlayers().get(0);
         a.setLife(life, null);
         TestBoard.inPlay(game, a, "Necropotence");
-        RandomPlayerController seat = GamePlayer.randomPlayerOf(game).orElseThrow();
-        seat.attach(game, null, null);
-        return seat;
+        RandomPlayerController randomPlayer = GamePlayer.randomPlayerOf(game).orElseThrow();
+        randomPlayer.attach(game, null, null);
+        return randomPlayer;
     }
 
     @Test
-    void aSeatAtOneLifeIsNeverOfferedPayOneLife() {
-        assertNull(seatWithNecropotence(1).chooseSpellAbilityToPlay());
+    void aRandomPlayerAtOneLifeIsNeverOfferedPayOneLife() {
+        assertNull(randomPlayerWithNecropotence(1).chooseSpellAbilityToPlay());
     }
 
     @Test
-    void aSeatAtTwoLifeIsOfferedPayOneLife() {
-        List<SpellAbility> chosen = seatWithNecropotence(2).chooseSpellAbilityToPlay();
+    void aRandomPlayerAtTwoLifeIsOfferedPayOneLife() {
+        List<SpellAbility> chosen = randomPlayerWithNecropotence(2).chooseSpellAbilityToPlay();
 
         assertNotNull(chosen);
         assertEquals("Necropotence", chosen.get(0).getHostCard().getName());

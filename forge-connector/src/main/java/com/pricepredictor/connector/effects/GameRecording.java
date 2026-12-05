@@ -23,7 +23,7 @@ import java.util.function.Supplier;
  * mode, the match's random player and the rules the run aimed at, and each is
  * handed those in a context of
  * its own when it is built. Nothing is set after construction, so no
- * collector can be wired in the wrong order or miss a seat another one learnt.
+ * collector can be wired in the wrong order or miss a player another one learnt.
  *
  * <p>{@link #open()} and {@link #close()} are the whole lifecycle. The hooks
  * are JVM statics with no game of their own, so whatever {@code open}
@@ -77,7 +77,7 @@ public final class GameRecording implements AutoCloseable {
         boolean forking = mode == AttributionMode.PATCHED
                 && (caps.interventionsPerGame() > 0 || caps.probesEnabled());
         ForkBudget budget = new ForkBudget(caps);
-        this.playForward = new ForkPlayForward(this, request.forkSeats(), seed);
+        this.playForward = new ForkPlayForward(this, request.forkPlayers(), seed);
         this.interventions = when(forking, () -> interventionsOf(request, budget));
         this.probes = when(forking, () -> new ProbeScheduler(
                 game, request.gameId(), caps,

@@ -251,7 +251,7 @@ def worker_cap_properties(args: argparse.Namespace) -> dict[str, str]:
 def random_player_error(args: argparse.Namespace) -> str | None:
     """Why the random-player flags cannot run, or None when they can (FR-026).
 
-    A share with no ``P`` is a seat whose behaviour nobody chose.
+    A share with no ``P`` is a random player whose behaviour nobody chose.
     """
     share = getattr(args, "random_player_share", DEFAULT_RANDOM_PLAYER_SHARE)
     probability = getattr(args, "random_player_probability", None)

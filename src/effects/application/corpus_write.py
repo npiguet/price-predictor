@@ -35,11 +35,11 @@ from effects.domain.protection_copies import CopyDraw, protection_copy
 from effects.domain.protection_opportunities import qualify
 from effects.domain.record_quality import has_unattributed_events
 from effects.domain.records import (
+    ActorPolicy,
     Curation,
     EffectRecord,
     LegalityDecision,
     RecordKind,
-    SeatPolicy,
     acting_keys,
 )
 from effects.domain.sampling import SamplingClass
@@ -126,7 +126,7 @@ class FamilyTally:
     written: Counter[tuple[SamplingClass, str]] = field(default_factory=Counter)
     distinct: Counter[tuple[SamplingClass, str]] = field(default_factory=Counter)
     signatures: Counter[tuple[SamplingClass, str, str]] = field(default_factory=Counter)
-    policy: Counter[tuple[SamplingClass, SeatPolicy]] = field(default_factory=Counter)
+    policy: Counter[tuple[SamplingClass, ActorPolicy]] = field(default_factory=Counter)
     #: ``(legality subkind, real | what-if | unknown)``.
     legality: Counter[tuple[str, str]] = field(default_factory=Counter)
 
@@ -137,7 +137,7 @@ class FamilyTally:
         self.written[klass, label] += copies
         self.distinct[klass, label] += 1
         self.signatures[klass, label, cell.signature] += copies
-        self.policy[klass, SeatPolicy.of(record)] += copies
+        self.policy[klass, ActorPolicy.of(record)] += copies
         if cell.half:
             self.legality[record.subkind.value, LegalityDecision.of(record).value] += copies
 

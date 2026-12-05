@@ -35,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * timestamps or ids, or changed its board shows here as a live record that
  * differs, from the first record it touched on. The directed forks include
  * ones whose scenario variant forces a play (FR-010b): 704.5f's Disfigure or Last Gasp
- * cast at the bound creature, by a plain AI seat and by a random player.
+ * cast at the bound creature, by a plain Forge AI player and by a random player.
  */
 @ExtendWith(ForgeExtension.class)
 class ForkIsolationTest {
@@ -222,7 +222,7 @@ class ForkIsolationTest {
 
     /**
      * Whether a 704.5f fork's records hold a -N/-N spell's resolution whose
-     * actor is the random player ({@code random_player} true) or a plain AI seat:
+     * actor is the random player ({@code random_player} true) or a plain Forge AI player:
      * a kept 704.5f fork is one whose forced cast was made, a refused one
      * writing nothing.
      */
@@ -235,23 +235,23 @@ class ForkIsolationTest {
 
     /**
      * 704.5f's directed fork forces the -N/-N spell's cast (FR-010b) through
-     * a forcing seat that exists in the copy only: in a mirror of two plain
-     * AI seats, the live records stay as they were.
+     * a forcing player that exists in the copy only: in a mirror of two plain
+     * Forge AI players, the live records stay as they were.
      */
     @Test
     void forksForcingAPlayLeaveTheLiveRecordsAsTheyWere() throws IOException {
         for (long seed : new long[] {21, 22, 23}) {
             assertForksLeaveTheLiveGame(new Pairing("forced" + seed, rakdos(), rakdos(), seed));
         }
-        assertTrue(forcedCastRecorded(false), "a plain AI seat's forced cast");
+        assertTrue(forcedCastRecorded(false), "a plain Forge AI player's forced cast");
     }
 
     /**
      * The same, the forced cast made by a random player, which consults the
-     * forced play before drawing its own (ForcedPlaySeat). Every match has a
+     * forced play before drawing its own (ForcedPlayPlayer). Every match has a
      * random player, on either side; only the Rakdos deck holds -N/-N spells,
      * so a 704.5f fork's -N/-N resolution by the random player is the Rakdos
-     * seat's, which held the forced cast.
+     * player's, which held the forced cast.
      */
     @Test
     void forksForcingARandomPlayersPlayLeaveTheLiveRecordsAsTheyWere() throws IOException {

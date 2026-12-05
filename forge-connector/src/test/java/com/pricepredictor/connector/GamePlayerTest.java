@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * listeners as a real one and enter the corpus indistinguishable from it.
  *
  * <p>It is off today because {@link GamePlayer#registeredPlayers} builds both
- * seats with a null {@code Set<AIOption>}: {@code LobbyPlayerAi} only sets an
+ * players with a null {@code Set<AIOption>}: {@code LobbyPlayerAi} only sets an
  * option when it is given a non-empty set, and {@code AiController} only
  * enters hybrid or full simulation when an option is set. This test reads
  * that off the actual {@link LobbyPlayerAi} instances {@link GamePlayer}
@@ -45,13 +45,13 @@ class GamePlayerTest {
     void theRegisteredPlayersCarryNoAiOption() throws ReflectiveOperationException {
         List<RegisteredPlayer> players =
                 GamePlayer.registeredPlayers(
-                        new Deck(), new Deck(), new GamePlayer.SeatPlan(Optional.empty(), 0.0, null));
+                        new Deck(), new Deck(), new GamePlayer.RandomPlayerPlan(Optional.empty(), 0.0, null));
 
-        assertTrue(players.size() >= 2, "expected both seats: " + players);
+        assertTrue(players.size() >= 2, "expected both players: " + players);
         for (RegisteredPlayer registered : players) {
             LobbyPlayer lobbyPlayer = registered.getPlayer();
             assertTrue(lobbyPlayer instanceof LobbyPlayerAi,
-                    "expected an AI-controlled seat, got " + lobbyPlayer);
+                    "expected an AI-controlled player, got " + lobbyPlayer);
             assertNull(aiOptionOf((LobbyPlayerAi) lobbyPlayer),
                     lobbyPlayer.getName() + " carries an AIOption, which would let "
                             + "AiController enter full/hybrid simulation");

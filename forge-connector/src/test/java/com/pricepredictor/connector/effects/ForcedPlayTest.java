@@ -76,7 +76,7 @@ class ForcedPlayTest {
 
     private static int games;
 
-    /** A started two-seat game in {@code step} of the first seat's third turn, both libraries ten Forests. */
+    /** A started two-player game in {@code step} of the first player's third turn, both libraries ten Forests. */
     private static Game bare(PhaseType step) {
         Game game = TestBoard.startedTwoPlayerGame(PhaseType.MAIN1);
         game.getPhaseHandler().devModeSet(step, game.getPlayers().get(0), 3);
@@ -128,7 +128,7 @@ class ForcedPlayTest {
         try (GameRecording recording = new GameRecording(
                 GameRecordingRequest.of(game, shard, ShardRun.GAME_ID, caps)
                         .seeded(7L)
-                        .withForkSeats(ForkSeats.NONE)
+                        .withForkPlayers(ForkPlayers.NONE)
                         .withDirected(DirectedRules.of(rule), new DirectedForkTally()))) {
             recording.open();
             game.getTriggerHandler().resetActiveTriggers();
@@ -294,7 +294,7 @@ class ForcedPlayTest {
 
     /** The AI aims the forced creature at another defender: the attack is moved to the named one. */
     @Test
-    void anAttackTheSeatAimsElsewhereIsMovedToTheNamedDefender() {
+    void anAttackThePlayerAimsElsewhereIsMovedToTheNamedDefender() {
         Game game = bare(PhaseType.COMBAT_DECLARE_ATTACKERS);
         Player you = you(game);
         Card bears = permanent(game, you, "Grizzly Bears");
@@ -532,9 +532,9 @@ class ForcedPlayTest {
         Card bears = permanent(game, you, "Grizzly Bears");
         permanent(game, you, "Mountain");
         TestBoard.inHand(game, you, "Lightning Bolt");
-        RandomPlayerController seat = new RandomPlayerController(game, you, you.getLobbyPlayer(), 1.0, Random::new);
-        you.dangerouslySetController(seat);
-        seat.attach(game, null, null, new Random(3L));
+        RandomPlayerController randomPlayer = new RandomPlayerController(game, you, you.getLobbyPlayer(), 1.0, Random::new);
+        you.dangerouslySetController(randomPlayer);
+        randomPlayer.attach(game, null, null, new Random(3L));
         Binding binding = Binding.empty().with("player", you).with("outlet", bombardment)
                 .with("opponent", opponent(game));
         ForcedPlayRun run = ForcedPlayRun.start(new Application(ForkOperation.LIFE,
@@ -543,12 +543,12 @@ class ForcedPlayTest {
                                 .targeting(R_OPPONENT)),
                 binding, game);
         run.attach(new Random(5L));
-        assertSame(seat, you.getController(), "a random player takes the play itself");
+        assertSame(randomPlayer, you.getController(), "a random player takes the play itself");
 
-        List<SpellAbility> chosen = seat.chooseSpellAbilityToPlay();
+        List<SpellAbility> chosen = randomPlayer.chooseSpellAbilityToPlay();
         assertNotNull(chosen);
         assertEquals(bombardment, chosen.get(0).getHostCard());
-        assertTrue(seat.playChosenSpellAbility(chosen.get(0)));
+        assertTrue(randomPlayer.playChosenSpellAbility(chosen.get(0)));
         assertMadeOnceWithTheBearsPaying(run, game, bears, you);
     }
 
@@ -559,9 +559,9 @@ class ForcedPlayTest {
         assertEquals(null, run.choose(you), "made once");
     }
 
-    /** A plain AI seat is replaced, in the game the play is attached to only, by a forcing seat. */
+    /** A plain Forge AI player is replaced, in the game the play is attached to only, by a forcing player. */
     @Test
-    void aPlainAiSeatIsReplacedByAForcingSeat() {
+    void aPlainAiPlayerIsReplacedByAForcingPlayer() {
         Game game = bare(PhaseType.MAIN1);
         Player you = you(game);
         Card bears = permanent(game, you, "Grizzly Bears");
@@ -570,8 +570,8 @@ class ForcedPlayTest {
                         .forcing(ForcedPlay.attack(R_PLAYER, R_BEARS, R_OPPONENT)),
                 Binding.empty().with("player", you).with("bears", bears).with("opponent", opponent(game)), game);
         run.attach(new Random(5L));
-        assertTrue(you.getController() instanceof ForcingSeatController, you.getController().toString());
-        assertFalse(opponent(game).getController() instanceof ForcingSeatController);
+        assertTrue(you.getController() instanceof ForcingPlayerController, you.getController().toString());
+        assertFalse(opponent(game).getController() instanceof ForcingPlayerController);
         ForkRefusal refusal = assertThrows(ForkRefusal.class, run::finish);
         assertEquals(ForkRefusal.FORCED_NOT_MADE, refusal.reason());
     }

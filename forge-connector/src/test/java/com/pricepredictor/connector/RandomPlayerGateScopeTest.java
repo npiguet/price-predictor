@@ -40,10 +40,10 @@ class RandomPlayerGateScopeTest {
         SpellAbility equip = bonesplitter.getSpellAbilities().stream()
                 .filter(SpellAbility::isActivatedAbility).findFirst().orElseThrow();
         assertNull(equip.getActivatingPlayer(), "the board starts with no activator on the Equip");
-        RandomPlayerController seat = GamePlayer.randomPlayerOf(game).orElseThrow();
-        seat.attach(game, null, null);
+        RandomPlayerController randomPlayer = GamePlayer.randomPlayerOf(game).orElseThrow();
+        randomPlayer.attach(game, null, null);
 
-        assertNull(seat.chooseSpellAbilityToPlay(), "the one Equip puts it on the creature it is on");
+        assertNull(randomPlayer.chooseSpellAbilityToPlay(), "the one Equip puts it on the creature it is on");
 
         assertNull(equip.getActivatingPlayer(), "the lend is put back");
     }

@@ -31,7 +31,7 @@ final class CharacterizationBoard {
         this.opponent = game.getPlayers().get(1);
     }
 
-    /** A board on {@code game}, built by the caller (seats of its own choosing). */
+    /** A board on {@code game}, built by the caller (players of its own choosing). */
     static CharacterizationBoard on(Game game) {
         return new CharacterizationBoard(game);
     }

@@ -33,7 +33,7 @@ import java.util.Map;
  */
 public class MandatoryChoiceAi extends PlayerControllerAi {
 
-    /** A controller for {@code player} in {@code game}, seated by {@code lobbyPlayer}. */
+    /** A controller for {@code player} in {@code game}, set up by {@code lobbyPlayer}. */
     public MandatoryChoiceAi(Game game, Player player, LobbyPlayer lobbyPlayer) {
         super(game, player, lobbyPlayer);
     }

@@ -27,7 +27,7 @@ import java.util.function.Function;
  * @param edit      builds the edit from the fork's binding
  * @param kept      names, from the fork's binding, the cards whose records
  *                  the fork keeps
- * @param forced    the play the fork forces, or null when its seats make
+ * @param forced    the play the fork forces, or null when its players make
  *                  every decision
  * @param made      the fork's binding once the edit is applied: the binding
  *                  with the roles of cards the edit made, found on the edited

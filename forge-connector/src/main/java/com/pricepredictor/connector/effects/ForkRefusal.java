@@ -31,7 +31,7 @@ public final class ForkRefusal extends RuntimeException {
      * A directed fork's forced play could not be paid for: the AI's own check
      * ({@code ComputerUtilCost.canPayCost}) said no at the first priority
      * where the rules let the line be played, before any payment was tried;
-     * or the seat's payment failed.
+     * or the player's payment failed.
      */
     public static final String FORCED_COST_NOT_PAID = "forced play cost not paid";
 

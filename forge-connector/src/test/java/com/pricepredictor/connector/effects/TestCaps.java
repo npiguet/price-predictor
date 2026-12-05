@@ -104,13 +104,13 @@ public final class TestCaps {
         return this;
     }
 
-    /** The share of seats played at random, and the probability of a random choice there. */
+    /** The share of matches with a random player, and the probability of a random choice there. */
     public record RandomPlayer(double share, double probability) {
     }
 
-    public TestCaps randomPlayer(RandomPlayer seat) {
-        randomPlayerShare = seat.share();
-        randomPlayerProbability = seat.probability();
+    public TestCaps randomPlayer(RandomPlayer randomPlayer) {
+        randomPlayerShare = randomPlayer.share();
+        randomPlayerProbability = randomPlayer.probability();
         return this;
     }
 
