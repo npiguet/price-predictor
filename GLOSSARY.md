@@ -43,7 +43,7 @@ _Avoid_: canonical name (that is MTGJSON's spelling), card id
 ### Tokens and vocabulary
 
 **Vocabulary**:
-A fixed list of word-level tokens built from the converted-card corpus, through which a model reads converted cards; a word outside it reads as unknown. The price transformer and the sealed encoder each read cards through their own.
+A fixed list of word-level tokens built from the converted-card corpus, through which a model reads converted cards; a word outside it reads as unknown. Each package that tokenizes cards builds its own.
 _Avoid_: vocab (in prose), tokenizer dictionary
 
 **Multi-word keyword**:
@@ -91,12 +91,16 @@ An agent playing a game of Magic. By extension, the game's own object for that p
 _Avoid_: seat (that is a draft term), bot
 
 **Card pool**:
-The cards a builder builds one deck from, which belong to one player of the event: the cards that player opened for a sealed event, or the cards one drafter picked in a draft, never the cards of several. It can hold basic lands opened in its boosters, but never enough for a deck. The sealed pool and the draft pool are its two kinds.
+The cards a builder builds one deck from, all belonging to one player of the event: a sealed pool or a draft pool.
 _Avoid_: pool (unqualified, where a worker pool is also in play), card set
 
 **Builder**:
 An agent that builds a deck from a card pool: it chooses which of the pool's cards the deck plays, and adds as many basic lands, from outside the pool, as the deck needs.
 _Avoid_: deck generator, deckbuilder
+
+**Build method**:
+The name of the builder that builds a deck, as a match records it or a draft run chooses it: one of the four Forge build methods, a generated deck's deck label, the deck picker or deck search.
+_Avoid_: generation method, deck method, method tag
 
 **Picked cards**:
 The cards of a card pool that a builder picked for a deck. They may include lands, but not the basic lands the builder adds from outside the card pool.
@@ -109,7 +113,7 @@ _Avoid_: decklist, list, card set
 ### Forge play
 
 **Forge AI**:
-The Forge engine's own game-playing AI. It pilots every deck in every game the project collects, so every win the project learns from is a Forge-piloted win.
+The Forge engine's own AI, as a player, a drafter or a builder. It plays every game the project collects, except the decisions a random player makes at random.
 _Avoid_: Forge (unqualified, when the AI is meant), bot, engine
 
 **Generation**:

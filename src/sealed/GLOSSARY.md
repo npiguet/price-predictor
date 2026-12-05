@@ -7,7 +7,7 @@ Builds 40-card sealed decks from sealed pools. It collects Forge-played sealed m
 ### Pools and decks
 
 **Sealed pool**:
-The card pool one player opens for a sealed event: six boosters of one set, recorded without their basic lands.
+The card pool one player opens for a sealed event: six boosters of one set.
 _Avoid_: booster pool, card pool (that is the general term, which also covers a draft pool)
 
 **Sealed-legal set**:
@@ -27,10 +27,6 @@ The rule that fills a deck's remaining slots with basic lands: at least two for 
 _Avoid_: land fill, basic-land balancer
 
 ### How decks are built
-
-**Build method**:
-The name of the builder that built one deck in a match: one of the four Forge build methods, or, for a generated deck, its deck label.
-_Avoid_: generation method, deck method, method tag
 
 **Forge-built deck**:
 A deck built by one of the four Forge build methods: forge-best, forge-3sub, forge-8sub or random.
@@ -136,7 +132,7 @@ _Avoid_: sealed BERT, winnability encoder, card encoder (when this one is meant)
 
 **Label head**:
 A head of the sealed encoder whose outputs predict winnability labels: one head for each of the four scalar labels, and one with five outputs for the color lifts.
-_Avoid_: regression head, head (for a single label)
+_Avoid_: regression head, head (unqualified)
 
 **Card embedding**:
 What the deck scorer and the deck picker read a card as: the card encoder's pooled card vector for the card without its name line, followed by the card's deterministic features.
