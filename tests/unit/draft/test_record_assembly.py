@@ -44,6 +44,6 @@ def test_well_formed_record_fields() -> None:
 
 def test_failed_build_yields_empty_deck_and_null_score() -> None:
     record = assemble_record(_transcript(), run_id="run-1", labeler=_FailingLabeler())
-    for seat in record.drafters:
-        assert seat.deck == []
-        assert seat.deck_score is None
+    for drafter in record.drafters:
+        assert drafter.deck == []
+        assert drafter.deck_score is None

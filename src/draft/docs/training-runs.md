@@ -32,7 +32,7 @@ These are operator runbooks over existing commands, not code:
 
 1. Generate a corpus with the current checkpoint and `generate-draft-data --pick-mode sample`.
 2. Fine-tune on it with `train-draft-agent-rl`.
-3. Evaluate with one greedy `generate-draft-data --pick-mode argmax` run on a fixed mix with the agents co-seated, then `analyze-generated-decks --agent <each>` for per-agent mean `deck_score`.
+3. Evaluate with one greedy `generate-draft-data --pick-mode argmax` run on a fixed mix with the agents drafting in the same pods, then `analyze-generated-decks --agent <each>` for per-agent mean `deck_score`.
 4. Promotion is a manual judgment.
 
 Gen-3 uses the same yardstick and promotion.

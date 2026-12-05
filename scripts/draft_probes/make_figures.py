@@ -335,7 +335,7 @@ def fig_context(probes: Path, save: Callable) -> None:
     ax.set_xlabel("picks made so far")
     twin_legend(ax, ax2, frameon=False, fontsize=9, loc="lower right")
     ax.set_title("The colours are settled by pick 10, and gen-1 — the one "
-                 "generation\nwhose value head was trained — reads the final "
+                 "generation\nwhose critic was trained — reads the final "
                  "score better")
     save(fig, "context")
 

@@ -14,7 +14,7 @@ from draft.domain.draft_geometry import (
 
 def _make_record(pod_size: int, packs: int, pack_size: int) -> DraftRecord:
     """A record whose every booster pick is a unique 'k:offset' token."""
-    seats = [Drafter(agent="forge-full", deck=[], deck_score=0.0) for _ in range(pod_size)]
+    drafters = [Drafter(agent="forge-full", deck=[], deck_score=0.0) for _ in range(pod_size)]
     boosters = [
         Booster(
             set_code="TST",
@@ -22,7 +22,7 @@ def _make_record(pod_size: int, packs: int, pack_size: int) -> DraftRecord:
         )
         for k in range(pod_size * packs)
     ]
-    return DraftRecord("d", "r", "t", seats, boosters)
+    return DraftRecord("d", "r", "t", drafters, boosters)
 
 
 def test_derived_sizes_from_record() -> None:
@@ -40,10 +40,10 @@ def test_direction_is_plus_for_packs_1_and_3_minus_for_pack_2() -> None:
 
 
 def test_inconsistent_booster_count_raises() -> None:
-    seats = [Drafter("forge-full", [], 0.0) for _ in range(4)]
+    drafters = [Drafter("forge-full", [], 0.0) for _ in range(4)]
     boosters = [Booster("TST", ["a"]) for _ in range(6)]  # 6 not a multiple of 4
     with pytest.raises(ValueError):
-        DraftGeometry.from_record(DraftRecord("d", "r", "t", seats, boosters))
+        DraftGeometry.from_record(DraftRecord("d", "r", "t", drafters, boosters))
 
 
 @pytest.mark.parametrize(
@@ -72,14 +72,14 @@ def test_forward_inverse_round_trip_all_picks(
 
 def test_hand_worked_draft_pools() -> None:
     """A 2x2x2 draft worked out by hand (see module docstring conventions)."""
-    seats = [Drafter("forge-full", [], 0.0) for _ in range(2)]
+    drafters = [Drafter("forge-full", [], 0.0) for _ in range(2)]
     boosters = [
         Booster("TST", ["a0", "a1"]),  # k=0, pack1 open seat0
         Booster("TST", ["b0", "b1"]),  # k=1, pack1 open seat1
         Booster("TST", ["c0", "c1"]),  # k=2, pack2 open seat0
         Booster("TST", ["d0", "d1"]),  # k=3, pack2 open seat1
     ]
-    record = DraftRecord("d", "r", "t", seats, boosters)
+    record = DraftRecord("d", "r", "t", drafters, boosters)
     geo = DraftGeometry.from_record(record)
 
     assert geo.draft_pool(record, 0) == ["a0", "b1", "c0", "d1"]

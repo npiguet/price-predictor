@@ -38,11 +38,11 @@ class _FakeLocator:
 def _write_corpus(path: Path, n_drafts: int) -> None:
     lines = []
     for d in range(n_drafts):
-        seats = [Drafter("gen-k", [], 2.0 + d), Drafter("forge-full", [], 1.0)]
+        drafters = [Drafter("gen-k", [], 2.0 + d), Drafter("forge-full", [], 1.0)]
         boosters = [
             Booster("TST", [f"d{d}_k{k}_{j}" for j in range(4)]) for k in range(2)
         ]
-        rec = DraftRecord(f"draft{d}", "run", "2026-06-14T00:00:00Z", seats, boosters)
+        rec = DraftRecord(f"draft{d}", "run", "2026-06-14T00:00:00Z", drafters, boosters)
         lines.append(format_record_line(rec))
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 

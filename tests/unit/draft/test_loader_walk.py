@@ -35,11 +35,11 @@ class _FakeLocator:
 
 
 def _make_record(pod_size: int, packs: int, P: int) -> DraftRecord:
-    seats = [Drafter("forge-full", [], 1.0) for _ in range(pod_size)]
+    drafters = [Drafter("forge-full", [], 1.0) for _ in range(pod_size)]
     boosters = [
         Booster("TST", [f"k{k}_{j}" for j in range(P)]) for k in range(pod_size * packs)
     ]
-    return DraftRecord("d", "r", "t", seats, boosters)
+    return DraftRecord("d", "r", "t", drafters, boosters)
 
 
 @dataclass(frozen=True)

@@ -1,7 +1,7 @@
 """Mixed-pod scoring is on one scale from shared boosters (US2, SC-006).
 
-gen-1 labeling scores *every* seat regardless of who piloted it, so a mixed pod
-(agent + Forge seats) yields a per-draft agent-minus-Forge ``deck_score`` delta
+gen-1 labeling scores *every* drafter regardless of who piloted it, so a mixed pod
+(agent + Forge drafters) yields a per-draft agent-minus-Forge ``deck_score`` delta
 with no cross-pod normalization. This story adds no production code — it is
 verified, reusing the gen-1 record-assembly path.
 """
@@ -19,7 +19,7 @@ class _PoolSizeLabeler:
 
 
 def _mixed_pod_transcript() -> dict:
-    # pod_size=4, packs=1, P=2 → 4 boosters; agent + forge seats share them.
+    # pod_size=4, packs=1, P=2 → 4 boosters; agent + Forge drafters share them.
     return {
         "draft_id": "d1",
         "boosters": [
@@ -37,15 +37,15 @@ def _mixed_pod_transcript() -> dict:
     }
 
 
-def test_every_seat_scored_on_same_scale_from_shared_boosters() -> None:
+def test_every_drafter_scored_on_same_scale_from_shared_boosters() -> None:
     record = assemble_record(
         _mixed_pod_transcript(), run_id="r", labeler=_PoolSizeLabeler(),
     )
-    # Both agent and Forge seats carry a deck + numeric deck_score.
+    # Both agent and Forge drafters carry a deck + numeric deck_score.
     assert {s.agent for s in record.drafters} == {"draft-agent", "forge-full"}
-    for seat in record.drafters:
-        assert len(seat.deck) == 40
-        assert seat.deck_score is not None
+    for drafter in record.drafters:
+        assert len(drafter.deck) == 40
+        assert drafter.deck_score is not None
 
     # A per-draft agent-minus-Forge delta is well-defined (same boosters).
     agent = [s.deck_score for s in record.drafters if s.agent == "draft-agent"]

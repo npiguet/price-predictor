@@ -56,7 +56,7 @@ def _cards() -> list[str]:
 
 
 def _transcript(draft_id: str) -> str:
-    """A full-geometry pod: 8 seats, 3 packs, 4 cards per booster."""
+    """A full-geometry pod: 8 drafters, 3 packs, 4 cards per booster."""
     names = _cards()
     boosters = []
     for k in range(PACKS * POD_SIZE):
@@ -73,7 +73,7 @@ def _transcript(draft_id: str) -> str:
 
 
 class _VaryingLabeler:
-    """Scores each seat differently so the round's advantages are non-degenerate."""
+    """Scores each drafter differently so the round's advantages are non-degenerate."""
 
     def __init__(self) -> None:
         self.calls = 0

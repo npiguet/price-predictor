@@ -14,7 +14,7 @@ pick:
   the pool itself reveals it.
 - **the drafter's final pod-relative `deck_score`** — the exact quantity GRPO
   optimised, and the one the untrained critic head would have carried. A trunk
-  that predicts it has learned a value function without a value head.
+  that predicts it carries the critic's estimate without a trained critic.
 - **the pool's current colour fractions** — the control. The model can read this
   straight off its own POOL tokens, so it bounds what "the probe can decode X"
   is worth.

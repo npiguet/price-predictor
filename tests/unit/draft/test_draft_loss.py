@@ -23,8 +23,8 @@ class _FakeLocator:
 
 
 def _record() -> DraftRecord:
-    # pod_size=4, packs=1, P=2.  Seats: whitelisted+ok, other+ok, whitelisted+failed, other+ok.
-    seats = [
+    # pod_size=4, packs=1, P=2.  Drafters: whitelisted+ok, other+ok, whitelisted+failed, other+ok.
+    drafters = [
         Drafter("forge-full", ["x"] * 40, 10.0),
         Drafter("forge-r30", ["x"] * 40, 6.0),
         Drafter("forge-full", [], None),   # failed build
@@ -33,10 +33,10 @@ def _record() -> DraftRecord:
     boosters = [
         Booster("TST", [f"k{k}c{j}" for j in range(2)]) for k in range(4)
     ]
-    return DraftRecord("d", "r", "t", seats, boosters)
+    return DraftRecord("d", "r", "t", drafters, boosters)
 
 
-def test_leave_one_out_excludes_failed_seats() -> None:
+def test_leave_one_out_excludes_failed_drafters() -> None:
     rewards = leave_one_out_rewards(_record())
     assert rewards[0] == 10.0 - (6.0 + 2.0) / 2  # 6.0
     assert rewards[1] == 6.0 - (10.0 + 2.0) / 2  # 0.0
@@ -47,28 +47,28 @@ def test_leave_one_out_excludes_failed_seats() -> None:
 def test_loss_gating_flags() -> None:
     loader = _Loader(_FakeLocator(), whitelist={"forge-full"})
     examples = loader.build([_record()])
-    by_seat: dict[tuple[bool, bool], int] = {}
+    by_flags: dict[tuple[bool, bool], int] = {}
     # Group examples by (imitation_active, critic_active); every (seat,pack,pick)
-    # of the same seat shares those flags.
+    # of the same drafter shares those flags.
     for ex in examples:
-        by_seat[(ex.imitation_active, ex.critic_active)] = (
-            by_seat.get((ex.imitation_active, ex.critic_active), 0) + 1
+        by_flags[(ex.imitation_active, ex.critic_active)] = (
+            by_flags.get((ex.imitation_active, ex.critic_active), 0) + 1
         )
     # seat0: whitelisted + ok -> (True, True)
-    assert (True, True) in by_seat
+    assert (True, True) in by_flags
     # seat1/seat3: not whitelisted + ok -> (False, True)
-    assert (False, True) in by_seat
+    assert (False, True) in by_flags
     # seat2: whitelisted + failed -> imitation active, critic inactive (True, False)
-    assert (True, False) in by_seat
+    assert (True, False) in by_flags
 
 
-def test_whitelisted_failed_seat_has_imitation_not_critic() -> None:
+def test_whitelisted_failed_drafter_has_imitation_not_critic() -> None:
     loader = _Loader(_FakeLocator(), whitelist={"forge-full"})
     examples = loader.build([_record()])
-    # Critic targets are only emitted for non-failed seats.
+    # Critic targets are only emitted for non-failed drafters.
     critic_examples = [ex for ex in examples if ex.critic_active]
     assert all(ex.critic_target is not None for ex in critic_examples)
-    # The failed whitelisted seat (seat 2) still produced imitation-active examples.
+    # The failed whitelisted drafter (seat 2) still produced imitation-active examples.
     imitation_only = [ex for ex in examples if ex.imitation_active and not ex.critic_active]
     assert imitation_only
 

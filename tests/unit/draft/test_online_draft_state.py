@@ -29,12 +29,12 @@ def _record(pod_size: int, packs: int, pack_size: int) -> DraftRecord:
     Booster ``k``'s drained picks are ``c{k}_{j}`` for ``j`` in pick order; the
     geometry alone assigns each offset to its drafting seat.
     """
-    seats = [Drafter("forge-full", [], 0.0) for _ in range(pod_size)]
+    drafters = [Drafter("forge-full", [], 0.0) for _ in range(pod_size)]
     boosters = [
         Booster("TST", [f"c{k}_{j}" for j in range(pack_size)])
         for k in range(packs * pod_size)
     ]
-    return DraftRecord("d", "r", "t", seats, boosters)
+    return DraftRecord("d", "r", "t", drafters, boosters)
 
 
 def _assert_tracker_matches_build_state(

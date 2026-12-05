@@ -18,7 +18,7 @@ def _build_generate_draft_data_parser(subparsers) -> None:
         "generate-draft-data",
         help=(
             "Drive Forge's draft AI for all of a pod's drafters, build+score a deck per "
-            "seat, and append one self-contained JSON record per draft"
+            "drafter, and append one self-contained JSON record per draft"
         ),
     )
     parser.set_defaults(func=run_generate_draft_data)

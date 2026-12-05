@@ -1,9 +1,9 @@
 """Online (request-stream) typed-token draft-state reconstruction (data-model §2.4).
 
-A live model-piloted seat is shown one pack at a time: at pick ``(pack, pick)``
-the worker sends the cards currently in the seat's held pack and asks the policy
+A live model-piloted drafter is shown one pack at a time: at pick ``(pack, pick)``
+the worker sends the cards currently in the drafter's held pack and asks the policy
 for a choice. This tracker rebuilds — incrementally, from that stream of
-sightings plus the seat's own committed picks — the *identical* typed-token
+sightings plus the drafter's own committed picks — the *identical* typed-token
 :class:`~draft.domain.draft_state.DraftState` that
 :func:`draft.domain.draft_state.build_state` produces for the same
 ``(seat, pack, pick)`` from a *finished* :class:`DraftRecord`.
@@ -50,7 +50,7 @@ from draft.domain.draft_state import (
 class OnlineDraftStateTracker:
     """Incremental per-drafter reconstruction of ``DraftState`` from pick requests.
 
-    Lifecycle: created lazily on a seat's first request, advanced by
+    Lifecycle: created lazily on a drafter's first request, advanced by
     :meth:`observe` (which returns the state the policy consumes) followed by
     :meth:`commit` (which records the card the policy chose), and discarded when
     the draft completes or is abandoned.
@@ -58,7 +58,7 @@ class OnlineDraftStateTracker:
 
     def __init__(self) -> None:
         # Persistent state, mirroring build_state's locals (which it rebuilds per
-        # call); here they accumulate across the seat's picks instead.
+        # call); here they accumulate across the drafter's picks instead.
         self._pool: list[str] = []                      # self-drafted, ordered
         self._taken: list[str] = []                     # known taken by others
         self._passed: dict[str, tuple[int, int]] = {}   # current-pack unresolved
@@ -87,7 +87,7 @@ class OnlineDraftStateTracker:
     ) -> DraftState:
         """Advance to ``(pack_number, pick_number)`` and return its typed-token state.
 
-        ``pack`` is the cards currently in the seat's held pack (the legal
+        ``pack`` is the cards currently in the drafter's held pack (the legal
         actions). The returned :class:`DraftState` carries ``target_index = -1``;
         the taken card is revealed by the following :meth:`commit`.
         """
@@ -173,7 +173,7 @@ class OnlineDraftStateTracker:
         """Record the card the policy chose for the last :meth:`observe`.
 
         Advances persistent state past that pick exactly as build_state advances
-        a completed pick: the card joins the seat's pool, every sighted card's
+        a completed pick: the card joins the drafter's draft pool, every sighted card's
         last-seen updates, and the rest of the pack becomes PASSED.
         """
         if self._pending is None:

@@ -60,7 +60,7 @@ def test_batched_picker_matches_per_pool() -> None:
 
     assert len(batched) == len(pools)
     for (s_deck, s_score), (b_deck, b_score) in zip(single, batched):
-        assert s_deck == b_deck  # identical card selection
+        assert s_deck == b_deck  # identical picked cards
         if s_score is None:
             assert b_score is None
         else:

@@ -20,11 +20,11 @@ ANCHOR = "gen-1"
 
 
 def _draft(learner: float | None, anchor: float | None) -> DraftRecord:
-    seats = []
+    drafters = []
     for label, score in ((LEARNER, learner), (ANCHOR, anchor)):
         if score is not None:
-            seats.append(Drafter(label, ["x"] * 40, score))
-    return DraftRecord("d", "r", "t", seats, [Booster("TST", ["c0", "c1"])])
+            drafters.append(Drafter(label, ["x"] * 40, score))
+    return DraftRecord("d", "r", "t", drafters, [Booster("TST", ["c0", "c1"])])
 
 
 def _window(maxlen: int = 4) -> AnchorWindow:

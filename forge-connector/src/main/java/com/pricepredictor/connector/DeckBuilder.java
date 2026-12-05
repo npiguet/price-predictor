@@ -82,7 +82,7 @@ public class DeckBuilder {
      * was never drafted for, leaving too few on-colour playables and a deck padded out with
      * basic lands.
      *
-     * @param picksInPickOrder the seat's drafted cards, earliest pick first — the order is
+     * @param picksInPickOrder the drafter's draft picks, earliest pick first — the order is
      *                         load-bearing, since the colour commitment is replayed from it
      * @return the 40-card deck
      */

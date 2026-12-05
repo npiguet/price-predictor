@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Tests that replaying a seat's picks recovers the colour pair it committed to.
+ * Tests that replaying a drafter's draft picks recovers the colour pair it committed to.
  *
  * <p>This is the rule {@code forge-native} decks are built against, so it has to match
  * {@code LimitedPlayerAI}'s: commit as you pick, at most two colours, colourless picks

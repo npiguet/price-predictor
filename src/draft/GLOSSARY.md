@@ -11,11 +11,11 @@ An agent taking part in a draft, which ends it with a deck built from its draft 
 _Avoid_: seat (that is where a drafter sits), player (that is who plays a game)
 
 **Pod**:
-The eight drafters of one draft, one at each drafter.
+The eight drafters of one draft, one at each seat.
 _Avoid_: table, draft group
 
 **Seat**:
-The position a drafter sits at in a pod. Each drafter has two neighbours, one on its left and one on its right.
+The position a drafter sits at in a pod. Each seat has two neighbours, one on its left and one on its right.
 _Avoid_: drafter (a seat is a place, not the agent at it)
 
 **Draft pick**:

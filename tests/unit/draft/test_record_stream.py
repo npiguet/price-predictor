@@ -113,7 +113,7 @@ def test_yields_fully_assembled_labeled_records() -> None:
     assert record.run_id == supervisor.run_id
     assert record.timestamp
     assert len(record.drafters) == 2
-    assert all(seat.deck_score == 1.0 for seat in record.drafters)
+    assert all(drafter.deck_score == 1.0 for drafter in record.drafters)
     assert len(record.boosters) == 2
 
 

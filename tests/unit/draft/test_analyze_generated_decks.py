@@ -15,9 +15,9 @@ from draft.infrastructure.cli import build_parser
 from draft.infrastructure.cli_analyze_generated_decks import run_analyze_generated_decks
 
 
-def _record(draft_id, seats, set_code="BLB") -> DraftRecord:
+def _record(draft_id, drafters, set_code="BLB") -> DraftRecord:
     return DraftRecord(
-        draft_id=draft_id, run_id="r", timestamp="t", drafters=seats,
+        draft_id=draft_id, run_id="r", timestamp="t", drafters=drafters,
         boosters=[Booster(set_code, ["A"]), Booster(set_code, ["B"])],
     )
 

@@ -42,11 +42,11 @@ def _make_record(draft_id: str, rng: np.random.Generator) -> DraftRecord:
     n_boosters = _POD * 1  # one pack
     picks = rng.choice(_CARD_NAMES, size=(n_boosters, _PACK_SIZE), replace=True)
     boosters = [Booster("TST", list(row)) for row in picks]
-    seats = [
+    drafters = [
         Drafter("forge-full", [_CARD_NAMES[0]] * 40, float(rng.uniform(-5, 5)))
         for _ in range(_POD)
     ]
-    return DraftRecord(draft_id, "run-1", "2026-06-01T00:00:00Z", seats, boosters)
+    return DraftRecord(draft_id, "run-1", "2026-06-01T00:00:00Z", drafters, boosters)
 
 
 def test_train_draft_agent_smoke(tmp_path: Path, monkeypatch) -> None:

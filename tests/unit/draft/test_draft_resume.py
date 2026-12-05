@@ -1,7 +1,7 @@
 """Resume precedence for train-draft-agent: CLI > resumed checkpoint > default.
 
 Also covers ``generate-draft-data --resume`` counting of model-labeled records
-(FR-014): a corpus whose seats carry a model label counts toward
+(FR-014): a corpus whose drafters carry a model label counts toward
 ``--n-drafts`` exactly as gen-1, and a pick-fault-abandoned draft leaves no
 partial record for resume to miscount (SC-005).
 """
@@ -147,7 +147,7 @@ def _record(draft_id: str, agent: str) -> DraftRecord:
 
 
 def test_resume_counts_model_labeled_records(tmp_path) -> None:
-    """A model-piloted seat's label is just an agent name — counted like gen-1."""
+    """A record with a model-piloted drafter counts like any other, as in gen-1."""
     path = tmp_path / "drafts.jsonl"
     with open(path, "w", encoding="utf-8") as out:
         append_record(out, _record("d1", "draft-agent"))

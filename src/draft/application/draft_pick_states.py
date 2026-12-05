@@ -1,6 +1,6 @@
 """Shared per-pick typed-token state walk for draft corpora (spec 020 FR-007).
 
-For one seat, walk its booster sightings once and yield the raw typed-token state
+For the drafter at one seat, walk its booster sightings once and yield the raw typed-token state
 at every pick — the four mutually-exclusive token blocks
 (``POOL``/``PACK``/``PASSED``/``TAKEN``) with per-card recency, plus the position
 of the taken action. The state is identical to building each pick via
@@ -70,7 +70,7 @@ def iter_seat_pick_states(
     A pick whose entire PACK is un-embeddable yields nothing (a gap in the
     sequence), matching the gen-1 loader.
     """
-    walk = _SeatWalk(geo, card_index)
+    walk = _DrafterWalk(geo, card_index)
     for p in range(1, geo.packs + 1):
         for i in range(1, geo.pack_size + 1):
             k, off = geo.booster_for_pick(seat, p, i)
@@ -101,7 +101,7 @@ class _Block:
         return len(self.idx)
 
 
-class _SeatWalk:
+class _DrafterWalk:
     """The running state of one drafter's walk: POOL / TAKEN blocks, PASSED and last-seen."""
 
     def __init__(self, geo: DraftGeometry, card_index: Callable[[str], int | None]) -> None:

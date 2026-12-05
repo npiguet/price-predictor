@@ -3,28 +3,28 @@
 For a target pick ``(seat s, pack p, pick i)`` this rebuilds the four
 mutually-exclusive token groups the agent sees — ``POOL`` / ``PACK`` /
 ``PASSED`` / ``TAKEN`` — plus per-card recency ``(packs_ago, pick_ago)``, by
-walking the seat's booster sightings through :mod:`draft.domain.draft_geometry`.
+walking the drafter's booster sightings through :mod:`draft.domain.draft_geometry`.
 Pure domain logic, no torch.
 
 Token-type lifecycle (data-model §3):
 
-- ``POOL``   — cards the seat itself drafted; accumulates across all packs.
+- ``POOL``   — cards the drafter itself drafted; accumulates across all packs.
 - ``PACK``   — the legal actions at this pick (cards currently in the held
   pack); reset each pick.
-- ``PASSED`` — cards the seat saw earlier *this pack* and passed, whose fate is
+- ``PASSED`` — cards the drafter saw earlier *this pack* and passed, whose fate is
   not yet known; emptied at every pack boundary.
-- ``TAKEN``  — cards the seat knows were taken by *others*; accumulates across
+- ``TAKEN``  — cards the drafter knows were taken by *others*; accumulates across
   the draft. Cards enter ``TAKEN`` via (a) a wheel diff — when a booster the
-  seat already saw returns, the cards it passed that are now gone were taken by
+  drafter already saw returns, the cards it passed that are now gone were taken by
   others (FR-019a) — and (b) a pack-end flush — anything still in ``PASSED``
   when a pack is exhausted (FR-019b). Wheel *survivors* (still present on
   return) re-enter ``PACK`` instead.
 
 Recency (FR-021):
 
-- ``packs_ago ∈ {0,1,2}`` = packs since the card was last in the seat's pack
+- ``packs_ago ∈ {0,1,2}`` = packs since the card was last in the drafter's pack
   (``0`` = this pack, wheel-capable), capped at 2.
-- ``pick_ago ∈ {0,…,P-1}`` = picks since the card was last in the seat's pack
+- ``pick_ago ∈ {0,…,P-1}`` = picks since the card was last in the drafter's pack
   *prior to this pick* (``0`` if never before), and **frozen** at its
   end-of-pack value (``P - last_pick``) once ``packs_ago ≥ 1``.
 """
@@ -79,7 +79,7 @@ def _recency(
 ) -> tuple[int, int]:
     """Compute ``(packs_ago, pick_ago)`` from the pre-target last-sighting map."""
     if name not in prior_last_seen:
-        return 0, 0  # never in the seat's pack before this pick (fresh PACK card)
+        return 0, 0  # never in the drafter's pack before this pick (fresh PACK card)
     last_pack, last_pick = prior_last_seen[name]
     packs_ago = min(_PACKS_AGO_CAP, target_pack - last_pack)
     if packs_ago == 0:
@@ -112,7 +112,7 @@ def build_state(
     pool: list[str] = []                       # self-drafted (multiset, ordered)
     taken: list[str] = []                      # known taken by others (one per instance)
     passed: dict[str, tuple[int, int]] = {}    # current-pack, unresolved: name -> last (pack,pick)
-    last_seen: dict[str, tuple[int, int]] = {} # name -> last (pack,pick) in seat's pack
+    last_seen: dict[str, tuple[int, int]] = {} # name -> last (pack,pick) in the drafter's pack
 
     def visible(p: int, i: int) -> tuple[int, int, list[str]]:
         k, offset = geometry.booster_for_pick(seat, p, i)
@@ -146,7 +146,7 @@ def build_state(
     prior_last_seen = dict(last_seen)
 
     # Target observation. If the target booster is wheeling back, resolve its
-    # diff first (FR-019a): cards the seat passed from it that are gone now were
+    # diff first (FR-019a): cards the drafter passed from it that are gone now were
     # taken by others; survivors are the PACK below.
     _k, off_t, vis_t = visible(pack, pick)
     if off_t >= pod_size:

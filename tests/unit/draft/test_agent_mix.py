@@ -42,7 +42,7 @@ def test_sample_returns_pod_size_labels_verbatim() -> None:
     assert set(agents) <= {"forge-full", "forge-r30", "forge-r100"}
 
 
-def test_single_label_mix_assigns_all_seats() -> None:
+def test_single_label_mix_assigns_every_drafter() -> None:
     mix = parse_agent_mix("forge-full:1")
     agents = sample_agents(mix, pod_size=8, rng=random.Random(1))
     assert agents == ["forge-full"] * 8
@@ -57,8 +57,8 @@ def test_weights_are_honored_in_distribution() -> None:
     assert 0.85 < share_full < 0.95
 
 
-def test_draws_are_independent_per_seat() -> None:
-    # With a balanced 1:1 mix, an 8-seat pod should not be forced to all-same.
+def test_draws_are_independent_per_drafter() -> None:
+    # With a balanced 1:1 mix, an 8-drafter pod should not be forced to all-same.
     mix = parse_agent_mix("a:1,b:1")
     rng = random.Random(7)
     # Across many pods, mixed pods dominate (P(all same) = 2 * 0.5^8 per pod).

@@ -96,7 +96,7 @@ class DraftWorkerMainTest {
         return size > 0;
     }
 
-    /** A pick channel that routes no agent: every seat picks in-process. */
+    /** A pick channel that routes no agent: every drafter picks in-process. */
     private static DraftPickProtocol.PickChannel forgeOnlyChannel() {
         return new DraftPickProtocol.PickChannel(
                 new PrintStream(new ByteArrayOutputStream()),
@@ -111,7 +111,7 @@ class DraftWorkerMainTest {
                 new Random(0), channel, null);
     }
 
-    /** A Forge-only draft of {@code setCode}, every seat {@code forge-full}. */
+    /** A Forge-only draft of {@code setCode}, every drafter {@code forge-full}. */
     private static DraftWorkerMain.DraftResult forgeDraft(String setCode) {
         return DraftWorkerMain.generateDraft(
                 settings("forge-full:1", forgeOnlyChannel()), setCode, "test-draft");
@@ -199,13 +199,13 @@ class DraftWorkerMainTest {
                 .toList();
     }
 
-    // ── Live model-seat pick side-channel (Forge-driven) ──────────────────────
+    // ── Live model-piloted drafter pick side-channel (Forge-driven) ──────────────────────
 
     /**
-     * Drives a full pod where every seat is the external label "draft-agent": a
+     * Drives a full pod where every drafter is the external label "draft-agent": a
      * responder thread answers each {@code <<DRAFT-PICK-REQUEST>>} by echoing the
      * first card in the held pack, and the draft completes with a normal
-     * transcript whose seats all carry the model label.
+     * transcript whose drafters all carry the model label.
      */
     @Test
     void liveModelSeatDraftProducesTranscript() throws Exception {

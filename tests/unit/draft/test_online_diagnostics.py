@@ -318,12 +318,12 @@ def test_sweep_without_an_init_model_reports_zero_cumulative_kl() -> None:
 # --------------------------------------------------------------------------- #
 
 def _draft(scores: dict[str, list[float | None]]) -> DraftRecord:
-    seats = [
+    drafters = [
         Drafter(label, ["x"] * 40 if s is not None else [], s)
         for label, values in scores.items()
         for s in values
     ]
-    return DraftRecord("d", "r", "t", seats, [Booster("TST", ["c0", "c1"])])
+    return DraftRecord("d", "r", "t", drafters, [Booster("TST", ["c0", "c1"])])
 
 
 def test_margin_is_learner_mean_minus_anchor_mean() -> None:
@@ -336,7 +336,7 @@ def test_margin_is_learner_mean_minus_anchor_mean() -> None:
     assert window.window_drafts == 1
 
 
-def test_margin_is_none_until_both_labels_have_a_scored_seat() -> None:
+def test_margin_is_none_until_both_labels_have_a_scored_drafter() -> None:
     window = AnchorWindow(maxlen=100, learner_label="gen-3", anchor_label="gen-1")
     assert window.margin is None
 

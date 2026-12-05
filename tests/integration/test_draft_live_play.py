@@ -1,6 +1,6 @@
 """End-to-end live model-pilot smoke (Forge-dependent, US1).
 
-Drives the real Java ``DraftWorkerMain`` with a model-piloted seat: the trained
+Drives the real Java ``DraftWorkerMain`` with a model-piloted drafter: the trained
 policy answers every pick over the live side-channel, and the completed draft is
 labeled + scored and appended to ``drafts.jsonl``. Skips when the built JAR, the
 agent/scorer/picker checkpoints, or stored card embeddings are absent (so the fast suite
@@ -45,8 +45,8 @@ def test_model_piloted_draft_is_labeled_and_recorded(tmp_path: Path) -> None:
     _require(_CARDS.is_dir(), f"missing {_CARDS}")
 
     out_path = tmp_path / "drafts.jsonl"
-    # An all-draft-agent mix guarantees every seat is model-piloted (≥1 model
-    # seat), exercising the full pick side-channel for the whole pod.
+    # An all-draft-agent mix guarantees every drafter is model-piloted (≥1 model
+    # drafter), exercising the full pick side-channel for the whole pod.
     config = GenerateDraftDataConfig(
         n_drafts=1,
         set_code="BLB",
@@ -67,6 +67,6 @@ def test_model_piloted_draft_is_labeled_and_recorded(tmp_path: Path) -> None:
     record = records[0]
     geo = DraftGeometry.from_record(record)
     assert geo.pod_size == len(record.drafters)
-    # Every seat carries the model label and a built + scored deck (US1).
+    # Every drafter carries the model label and a built + scored deck (US1).
     assert all(s.agent == "draft-agent" for s in record.drafters)
     assert all(len(s.deck) == 40 and s.deck_score is not None for s in record.drafters)

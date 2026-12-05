@@ -23,7 +23,7 @@ from sealed.infrastructure.pool_file_reader import GeneratedDeck
 
 def available_agents(records: Iterable[DraftRecord]) -> list[str]:
     """Sorted distinct agent/label values present across all drafters."""
-    return sorted({seat.agent for record in records for seat in record.drafters})
+    return sorted({drafter.agent for record in records for drafter in record.drafters})
 
 
 def generated_decks_from_drafts(
@@ -42,13 +42,13 @@ def generated_decks_from_drafts(
         if not record.boosters:
             continue
         set_code = record.boosters[0].set_code
-        for seat in record.drafters:
-            if agent is not None and seat.agent != agent:
+        for drafter in record.drafters:
+            if agent is not None and drafter.agent != agent:
                 continue
-            if not seat.deck:
+            if not drafter.deck:
                 continue
             decks.append(GeneratedDeck(
-                label=seat.agent, set_code=set_code, deck=Deck.of(seat.deck),
+                label=drafter.agent, set_code=set_code, deck=Deck.of(drafter.deck),
             ))
     return decks
 
@@ -59,18 +59,18 @@ def deck_score_summary(
 ) -> list[tuple[str, float, float, int]]:
     """Per-label ``(mean, median, n)`` deck score, sorted by label.
 
-    Aggregates ``seat.deck_score`` across every record, skipping drafters whose
+    Aggregates each drafter's ``deck_score`` across every record, skipping drafters whose
     score is ``None`` (failed build). When ``agent`` is given, only that agent's
     drafters are summarized. Labels with no scored drafter are omitted.
     """
     scores_by_label: dict[str, list[float]] = {}
     for record in records:
-        for seat in record.drafters:
-            if agent is not None and seat.agent != agent:
+        for drafter in record.drafters:
+            if agent is not None and drafter.agent != agent:
                 continue
-            if seat.deck_score is None:
+            if drafter.deck_score is None:
                 continue
-            scores_by_label.setdefault(seat.agent, []).append(seat.deck_score)
+            scores_by_label.setdefault(drafter.agent, []).append(drafter.deck_score)
     return [
         (label, mean(scores), median(scores), len(scores))
         for label, scores in sorted(scores_by_label.items())

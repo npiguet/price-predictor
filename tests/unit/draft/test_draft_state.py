@@ -18,12 +18,12 @@ def _by_type(state, token_type) -> set[str]:
 
 def _wheel_record() -> DraftRecord:
     """pod_size=2, packs=1, P=4 — boosters wheel back (P > pod_size)."""
-    seats = [Drafter("forge-full", [], 0.0), Drafter("forge-full", [], 0.0)]
+    drafters = [Drafter("forge-full", [], 0.0), Drafter("forge-full", [], 0.0)]
     boosters = [
         Booster("TST", ["c00", "c01", "c02", "c03"]),  # k=0, opened by seat 0
         Booster("TST", ["c10", "c11", "c12", "c13"]),  # k=1, opened by seat 1
     ]
-    return DraftRecord("d", "r", "t", seats, boosters)
+    return DraftRecord("d", "r", "t", drafters, boosters)
 
 
 def test_layout_and_disjoint_types_on_wheel() -> None:
@@ -48,14 +48,14 @@ def test_layout_and_disjoint_types_on_wheel() -> None:
 def test_recency_freezes_across_packs() -> None:
     """packs_ago capped at {0,1,2}; pick_ago frozen once packs_ago>=1 (FR-021)."""
     # pod_size=2, packs=2, P=2: pack-2 target sees pack-1 picks at packs_ago=1.
-    seats = [Drafter("forge-full", [], 0.0), Drafter("forge-full", [], 0.0)]
+    drafters = [Drafter("forge-full", [], 0.0), Drafter("forge-full", [], 0.0)]
     boosters = [
         Booster("TST", ["a0", "a1"]),  # k=0 pack1 seat0
         Booster("TST", ["b0", "b1"]),  # k=1 pack1 seat1
         Booster("TST", ["c0", "c1"]),  # k=2 pack2 seat0
         Booster("TST", ["d0", "d1"]),  # k=3 pack2 seat1
     ]
-    record = DraftRecord("d", "r", "t", seats, boosters)
+    record = DraftRecord("d", "r", "t", drafters, boosters)
     geo = DraftGeometry.from_record(record)
     # Seat 0 pack 2 pick 1: pool from pack 1 = {a0, b1}; both at packs_ago=1.
     state = build_state(record, geo, seat=0, pack=2, pick=1)
@@ -83,9 +83,9 @@ def test_first_pick_has_only_pack_tokens() -> None:
 def test_pack_end_flush_to_taken() -> None:
     """Unresolved PASSED cards flush to TAKEN at a pack boundary (FR-019b)."""
     # pod_size=4, packs=2, P=2: no wheel within a pack; pack-1 passes flush.
-    seats = [Drafter("forge-full", [], 0.0) for _ in range(4)]
+    drafters = [Drafter("forge-full", [], 0.0) for _ in range(4)]
     boosters = [Booster("TST", [f"k{k}c{j}" for j in range(2)]) for k in range(8)]
-    record = DraftRecord("d", "r", "t", seats, boosters)
+    record = DraftRecord("d", "r", "t", drafters, boosters)
     geo = DraftGeometry.from_record(record)
     # Seat 0 in pack 2 pick 1: everything it passed in pack 1 has flushed to TAKEN.
     state = build_state(record, geo, seat=0, pack=2, pick=1)

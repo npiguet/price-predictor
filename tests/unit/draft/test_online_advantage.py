@@ -12,16 +12,16 @@ from draft.application.online_round_loader import learner_drafter_rewards
 from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
 
 
-def _record(seats: list[Drafter], pod_size: int = 4, pack_size: int = 2) -> DraftRecord:
+def _record(drafters: list[Drafter], pod_size: int = 4, pack_size: int = 2) -> DraftRecord:
     boosters = [
         Booster("TST", [f"k{k}c{j}" for j in range(pack_size)]) for k in range(pod_size)
     ]
-    return DraftRecord("d", "r", "t", seats, boosters)
+    return DraftRecord("d", "r", "t", drafters, boosters)
 
 
-def _learner_rewards(seats: list[Drafter]) -> tuple[list[tuple[int, float]], int]:
+def _learner_rewards(drafters: list[Drafter]) -> tuple[list[tuple[int, float]], int]:
     """The ``gen-3`` learner's per-drafter rewards and dropped count for a pod."""
-    return learner_drafter_rewards(_record(seats), "gen-3")
+    return learner_drafter_rewards(_record(drafters), "gen-3")
 
 
 # --------------------------------------------------------------------------- #
@@ -102,7 +102,7 @@ def test_only_learner_drafters_contribute_rewards() -> None:
 
     assert [seat for seat, _ in rewards] == [0, 2]
     assert dropped == 0
-    # Leave-one-out baseline spans ALL non-failed seats, not just learner ones.
+    # Leave-one-out baseline spans ALL non-failed drafters, not just learner ones.
     assert rewards[0][1] == 10.0 - (6.0 + 2.0 + 4.0) / 3
     assert rewards[1][1] == 2.0 - (10.0 + 6.0 + 4.0) / 3
 
@@ -119,8 +119,8 @@ def test_failed_learner_build_is_excluded_and_counted() -> None:
     assert dropped == 1
 
 
-def test_learner_drafter_with_no_other_scored_seat_is_dropped() -> None:
-    # Only one non-failed seat in the whole pod: its leave-one-out baseline is
+def test_learner_drafter_with_no_other_scored_drafter_is_dropped() -> None:
+    # Only one non-failed drafter in the whole pod: its leave-one-out baseline is
     # undefined, so it is excluded rather than silently baselined against 0.
     record = _record([
         Drafter("gen-3", ["x"] * 40, 10.0),
