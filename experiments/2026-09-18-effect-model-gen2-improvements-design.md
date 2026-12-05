@@ -517,7 +517,7 @@ Stage 2 pilots `python -m sealed match-outcomes --effect-records` with both new 
 
 #### Stage 3 collects for training and for the card-disjoint stratum
 
-Depleted sealed self-play with the random player collects for training, and full-strength collection with the random player collects for the card-disjoint stratum. `python -m effects collect-coverage --training-corpus` covers the cards self-play never reaches, a coverage round restricted to the held-out cards follows, and `python -m effects collect-altered-cards` collects the variant scripts. Each run gets `validate-corpus` over its first minutes.
+Depleted sealed self-play with the random player collects for training, and full-strength collection with the random player collects for the card-disjoint stratum. `python -m effects collect-coverage --training-corpus` covers the cards self-play never reaches, a coverage round restricted to the held-out cards follows, and `python -m effects collect-altered-cards` collects the altered-card scripts. Each run gets `validate-corpus` over its first minutes.
 
 #### Stage 4 builds the one corpus every arm reads
 
