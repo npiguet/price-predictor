@@ -1,6 +1,6 @@
 # Generating drafts and piloting live seats
 
-Rules to respect when running or changing `generate-draft-data`, live-seat piloting, `validate-builder` or `analyze-generated-decks`. Flags and defaults are in `--help`; the live-play protocol is specified in `specs/2026-06-04-draft-agent-live-play.md`.
+Rules to respect when running or changing `generate-draft-data`, model-piloted drafter play, `validate-builder` or `analyze-generated-decks`. Flags and defaults are in `--help`; the live-play protocol is specified in `specs/2026-06-04-draft-agent-live-play.md`.
 
 ## `generate-draft-data`
 

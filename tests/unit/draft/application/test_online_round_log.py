@@ -21,7 +21,7 @@ def _logged(lines: list[str]) -> list[str]:
 def _round(index: int, *, margin: float | None = 0.123) -> RoundDiagnostics:
     return RoundDiagnostics(
         learner_label="gen4", anchor_label="gen1", index=index, drafts=8,
-        total_drafts=8 * (index + 1), learner_drafters=24, dropped_seats=1,
+        total_drafts=8 * (index + 1), learner_drafters=24, dropped_drafters=1,
         learner_picks=1000, gen_seconds=30.0, train_seconds=12.0,
         reward=AdvantageStats(reward_mean=-0.25, reward_std=0.5, adv_std=0.9,
                               adv_near_zero_frac=0.125, adv_large_frac=0.375,

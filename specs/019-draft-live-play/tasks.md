@@ -141,7 +141,7 @@ configurable; all three stories independently functional.
 - [X] T021 [P] Forge-dependent integration smoke test in `tests/integration/test_draft_live_play.py` (pytest `integration` marker): run one live-JVM draft with ≥1 model seat and assert a labeled record with the agent label + scored decks is appended (US1 end-to-end). Pair with the Forge-tagged Java protocol test (`@Tag("integration")`) in `DraftWorkerMainTest.java`.
 - [X] T022 Performance review per Principle VIII over the new code (`agent_pick_service.py`, supervisor loop): confirm model/registry/locator load-once, `.npz` embeddings memoized, single host↔device sync per pick, no batching needed under strict synchrony (plan.md §Performance Review).
 - [X] T023 Run the `specs/019-draft-live-play/quickstart.md` workflows 1–3 and the SC-004 no-`--agent-checkpoint` regression check; record results.
-- [X] T024 [P] Record the non-blocking follow-up surfaced in plan.md §Codebase Survey / research.md §third-instance check — evaluate factoring a shared wheel-diff/pack-flush/recency kernel across `draft_state.build_state`, `train_draft_agent._Loader._emit_seat`, and `online_draft_state.OnlineDraftStateTracker` (alongside the gen-1 `train_common` follow-up) — as a tracked backlog note. Not a gate for this feature.
+- [X] T024 [P] Record the non-blocking follow-up surfaced in plan.md §Codebase Survey / research.md §third-instance check — evaluate factoring a shared wheel-diff/pack-flush/recency kernel across `draft_state.build_state`, `train_draft_agent._Loader._emit_drafter`, and `online_draft_state.OnlineDraftStateTracker` (alongside the gen-1 `train_common` follow-up) — as a tracked backlog note. Not a gate for this feature.
 
 ---
 

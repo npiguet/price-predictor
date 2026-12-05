@@ -63,7 +63,7 @@ Mirrors `src/draft/` (itself a sibling of `src/sealed/`): pure logic in `domain`
 ### Third-instance check
 
 Typed-token reconstruction now exists in three places: `build_state` (full-record
-oracle), `_Loader._emit_seat` (full-record incremental, vectorized for training
+oracle), `_Loader._emit_drafter` (full-record incremental, vectorized for training
 throughput), and the new `OnlineDraftStateTracker` (request-stream incremental).
 **Decision: do not force a shared-core extraction in this feature.** The three
 differ on input contract (complete record vs. partial stream) and on hot-path

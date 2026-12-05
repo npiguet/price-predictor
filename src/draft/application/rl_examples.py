@@ -45,9 +45,9 @@ class RLExample:
 
 
 @dataclass(frozen=True)
-class _SeatLabels:
-    """One scored seat of one draft: the draft's index and the seat's, whether the
-    seat is a learner (its picks feed the policy gradient) and its pod-relative
+class _DrafterLabels:
+    """One scored drafter of one draft: the draft's index and its seat's, whether the
+    drafter is a learner (its picks feed the policy gradient) and its pod-relative
     reward."""
 
     draft_index: int
@@ -57,11 +57,11 @@ class _SeatLabels:
 
 
 class _Loader:
-    """Builds ``RLExample``s + per-learner-seat trajectories from corpora.
+    """Builds ``RLExample``s + per-learner-drafter trajectories from corpora.
 
     Mirrors ``imitation_examples._Loader``'s shared-table memoization (each
     distinct card's ``.npz`` loaded once; examples keep int rows). The on-policy
-    corpus contributes both learner-seat trajectories (policy gradient + critic)
+    corpus contributes both learner-drafter trajectories (policy gradient + critic)
     and non-learner critic coverage; ``critic_corpus`` corpora contribute critic
     coverage only — never learner trajectories (FR-013).
     """
@@ -124,31 +124,31 @@ class _Loader:
         allow_learner: bool,
     ) -> None:
         for ri, record in enumerate(records):
-            for seat_examples, traj in self._record_seats(ri, record, allow_learner):
-                examples.extend(seat_examples)
+            for drafter_examples, traj in self._record_drafters(ri, record, allow_learner):
+                examples.extend(drafter_examples)
                 if traj:
                     trajectories.append(traj)
 
-    def _record_seats(
+    def _record_drafters(
         self, draft_index: int, record: DraftRecord, allow_learner: bool,
     ) -> Iterator[tuple[list[RLExample], list[RLExample]]]:
-        """Each scored seat's examples, with its trajectory (the same examples for
-        a learner seat, none for any other)."""
+        """Each scored drafter's examples, with its trajectory (the same examples for
+        a learner drafter, none for any other)."""
         geo = DraftGeometry.from_record(record)
         self.max_packs = max(self.max_packs, geo.packs)
         self.max_pack_size = max(self.max_pack_size, geo.pack_size)
         rewards = leave_one_out_rewards(record)
-        for seat_idx, seat in enumerate(record.drafters):
-            reward = rewards[seat_idx]
+        for drafter_idx, drafter in enumerate(record.drafters):
+            reward = rewards[drafter_idx]
             if reward is None:
                 continue  # failed build → excluded entirely (FR-015)
-            is_learner = allow_learner and seat.agent in self._learner
-            labels = _SeatLabels(draft_index, seat_idx, is_learner, float(reward))
-            seat_examples = self._seat_examples(record, geo, labels)
-            yield seat_examples, (list(seat_examples) if is_learner else [])
+            is_learner = allow_learner and drafter.agent in self._learner
+            labels = _DrafterLabels(draft_index, drafter_idx, is_learner, float(reward))
+            drafter_examples = self._drafter_examples(record, geo, labels)
+            yield drafter_examples, (list(drafter_examples) if is_learner else [])
 
-    def _seat_examples(
-        self, record: DraftRecord, geo: DraftGeometry, labels: _SeatLabels,
+    def _drafter_examples(
+        self, record: DraftRecord, geo: DraftGeometry, labels: _DrafterLabels,
     ) -> list[RLExample]:
         return [
             _example(state, labels)
@@ -158,7 +158,7 @@ class _Loader:
         ]
 
 
-def _example(state: RawPickState, labels: _SeatLabels) -> RLExample:
+def _example(state: RawPickState, labels: _DrafterLabels) -> RLExample:
     return RLExample(
         draft_index=labels.draft_index,
         card_idx=state.card_idx,

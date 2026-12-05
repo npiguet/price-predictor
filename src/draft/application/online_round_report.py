@@ -21,7 +21,7 @@ class RoundDiagnostics:
     drafts: int = 0
     total_drafts: int = 0
     learner_drafters: int = 0
-    dropped_seats: int = 0
+    dropped_drafters: int = 0
     learner_picks: int = 0
     gen_seconds: float = 0.0
     train_seconds: float = 0.0
@@ -72,7 +72,7 @@ def format_round_lines(diag: RoundDiagnostics) -> list[str]:
     reward, sweep = diag.reward, diag.sweep
     summary = (
         f"{head} | "
-        f"picks {diag.learner_picks} ({diag.dropped_seats} seats dropped) | "
+        f"picks {diag.learner_picks} ({diag.dropped_drafters} drafters dropped) | "
         f"gen {diag.gen_seconds:.0f}s train {diag.train_seconds:.0f}s | "
         f"R {reward.reward_mean:+.3f}+-{reward.reward_std:.3f} | "
         f"|A|<0.1 {reward.adv_near_zero_frac * 100:.0f}% | "
@@ -106,7 +106,7 @@ def format_round_lines(diag: RoundDiagnostics) -> list[str]:
         ),
         (
             f"  progress : anchor margin={_fmt_margin(diag.anchor_margin)} | "
-            f"{label_means or 'no scored seats yet'} | "
+            f"{label_means or 'no scored drafters yet'} | "
             f"window={diag.window_drafts} drafts"
         ),
     ]

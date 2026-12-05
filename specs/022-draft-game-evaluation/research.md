@@ -27,7 +27,7 @@ No parallel concept is introduced, so no rename is proposed.
 | `PlaytestConnector` — spawns workers over shard files, polls, restarts | `src/sealed/infrastructure/playtest_connector.py` | **Do not reuse.** Its poll loop assumes a bounded, pre-enumerated work list; this feature's workers are autonomous. |
 | `GeneratedDecksIndex` — loads a Python-written flat deck file, indexes it, serves random decks with mirror exclusion | `forge-connector/.../GeneratedDecksIndex.java` | **Mirror directly.** It is the precedent for the pod table (D3): same file-in, sample-autonomously shape. |
 | `DeckBuilder.buildStandard` — `new SealedDeckBuilder(pool).buildDeck()` | `forge-connector/.../DeckBuilder.java` | **Reuse unchanged.** Package-visible, and the new worker shares its package. |
-| `DraftGeometry.drafted_pool` — reconstructs a seat's drafted pool from a record | `src/draft/domain/draft_geometry.py` | **Reuse unchanged.** Keeps the booster arithmetic in one language. |
+| `DraftGeometry.draft_pool` — reconstructs a seat's drafted pool from a record | `src/draft/domain/draft_geometry.py` | **Reuse unchanged.** Keeps the booster arithmetic in one language. |
 | `build_jvm_command`, `build_forge_classpath`, `kill_process_tree` | `src/price_predictor/infrastructure/forge_jvm.py` | **Reuse unchanged.** Already the shared JVM entry point for every worker in the repo. |
 | `scripts/analyze_winrates.py` — tallies match-outcome rows by method label | `scripts/` | **Reuse unchanged, and do not modify.** It is the whole reporting story (spec § 7). |
 | `DraftWorkerConnector` | `src/draft/infrastructure/draft_worker_connector.py` | **Mirror its shape** for the new connector; it is the draft package's existing Forge bridge. |
@@ -195,12 +195,12 @@ same. Forge ends the match at a majority, so `games` has the length the format e
 ### D9 — Forge-native decks: Python reconstructs the pool, Java builds it
 
 **Decision**: for a diverted drafter, Python computes the drafted pool with
-`DraftGeometry.drafted_pool` and writes it into the pod table with `kind = pool`. The worker
+`DraftGeometry.draft_pool` and writes it into the pod table with `kind = pool`. The worker
 resolves the names and calls `DeckBuilder.buildStandard`, which is
 `new SealedDeckBuilder(pool).buildDeck()` — Forge's own builder.
 
 **Rationale**: both halves already exist and neither needs changing.
-`drafted_pool(record, seat)` walks the booster geometry and returns the seat's full pool;
+`draft_pool(record, seat)` walks the booster geometry and returns the seat's full pool;
 its docstring already describes rebuilding a pool for exactly this purpose.
 `DeckBuilder.buildStandard` is package-visible, and the new worker lives in the same
 package, so no visibility change is needed. Keeping reconstruction in Python means the JVM

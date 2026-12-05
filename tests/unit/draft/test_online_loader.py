@@ -57,21 +57,21 @@ def test_only_learner_drafters_yield_examples() -> None:
     batch = loader.build([_record(_default_seats())], "gen-3")
 
     # Two learner drafters × pack_size picks each.
-    assert len(batch.seat_examples) == 2
+    assert len(batch.drafter_examples) == 2
     assert len(batch.examples) == 2 * _PACK_SIZE
     assert len(batch.learner_rewards) == 2
-    assert batch.dropped_seats == 0
+    assert batch.dropped_drafters == 0
 
 
-def test_a_learner_seat_with_a_failed_build_yields_no_examples() -> None:
+def test_a_learner_drafter_with_a_failed_build_yields_no_examples() -> None:
     seats = _default_seats()
     seats[2] = Drafter("gen-3", [], None)
     loader = RoundLoader(_FakeLocator())
     batch = loader.build([_record(seats)], "gen-3")
 
-    assert len(batch.seat_examples) == 1
+    assert len(batch.drafter_examples) == 1
     assert len(batch.learner_rewards) == 1
-    assert batch.dropped_seats == 1
+    assert batch.dropped_drafters == 1
 
 
 def test_no_learner_label_in_the_pod_yields_an_empty_round() -> None:
@@ -80,7 +80,7 @@ def test_no_learner_label_in_the_pod_yields_an_empty_round() -> None:
 
     assert batch.examples == []
     assert batch.learner_rewards == []
-    assert batch.dropped_seats == 0
+    assert batch.dropped_drafters == 0
 
 
 def test_a_pick_whose_taken_card_is_unembeddable_is_dropped() -> None:
@@ -117,8 +117,8 @@ def test_every_example_action_token_points_at_a_pack_position() -> None:
 # then the single card left in the booster that wheels to it at pick 2. The card
 # another seat took from that booster is never visible to this seat, so it is
 # never loaded — the table holds sightings, not the whole pod's cards.
-_CARDS_SEEN_PER_SEAT = _PACK_SIZE + 1
-_LEARNER_SEATS = 2
+_CARDS_SEEN_PER_DRAFTER = _PACK_SIZE + 1
+_LEARNER_DRAFTERS = 2
 
 
 def test_table_covers_only_this_rounds_cards() -> None:
@@ -126,7 +126,7 @@ def test_table_covers_only_this_rounds_cards() -> None:
     batch = loader.build([_record(_default_seats(), tag="a")], "gen-3")
 
     # The two learner drafters open disjoint boosters, so their sightings are disjoint.
-    assert batch.table.shape == (_LEARNER_SEATS * _CARDS_SEEN_PER_SEAT, _DIM)
+    assert batch.table.shape == (_LEARNER_DRAFTERS * _CARDS_SEEN_PER_DRAFTER, _DIM)
     assert batch.table.shape[0] < _POD * _PACK_SIZE  # strictly less than every card
     assert batch.table.dtype == np.float32
     max_row = max(int(ex.card_idx.max()) for ex in batch.examples)
@@ -146,8 +146,8 @@ def test_all_of_a_seats_picks_share_one_advantage_slot() -> None:
     loader = RoundLoader(_FakeLocator())
     batch = loader.build([_record(_default_seats())], "gen-3")
 
-    for seat_examples in batch.seat_examples:
-        assert len({ex.advantage for ex in seat_examples}) == 1
+    for drafter_examples in batch.drafter_examples:
+        assert len({ex.advantage for ex in drafter_examples}) == 1
 
 
 def test_multiple_records_accumulate_into_one_round() -> None:
@@ -160,10 +160,10 @@ def test_multiple_records_accumulate_into_one_round() -> None:
         "gen-3",
     )
 
-    assert len(batch.seat_examples) == 4
+    assert len(batch.drafter_examples) == 4
     assert len(batch.learner_rewards) == 4
     # Both records' sightings land in the one round table (distinct card names).
-    assert batch.table.shape[0] == 2 * _LEARNER_SEATS * _CARDS_SEEN_PER_SEAT
+    assert batch.table.shape[0] == 2 * _LEARNER_DRAFTERS * _CARDS_SEEN_PER_DRAFTER
 
 
 def test_card_embeddings_are_loaded_once_per_distinct_card() -> None:

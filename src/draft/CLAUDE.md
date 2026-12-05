@@ -10,7 +10,7 @@ This file holds what applies to any work in the package. The rest is in `src/dra
 
 | Read | Before |
 |---|---|
-| `docs/generating-drafts.md` | running or changing `generate-draft-data`, live-seat piloting, `validate-builder` or `analyze-generated-decks` |
+| `docs/generating-drafts.md` | running or changing `generate-draft-data`, model-piloted drafter play, `validate-builder` or `analyze-generated-decks` |
 | `docs/training-runs.md` | running or changing `train-draft-agent`, `train-draft-agent-rl` or `train-draft-agent-online`; reading an anchor margin; pairing a corpus with a checkpoint |
 | `docs/draft-games.md` | running or changing `play-draft-games`; comparing agents by games won; anything about `forge-native` |
 

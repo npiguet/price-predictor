@@ -143,8 +143,8 @@ class DraftGeometry:
         k, offset = self.booster_for_pick(seat, pack, pick)
         return record.boosters[k].picks[offset]
 
-    def drafted_pool(self, record: DraftRecord, seat: int) -> list[str]:
-        """Reconstruct one seat's full drafted pool (``packs × pack_size`` cards).
+    def draft_pool(self, record: DraftRecord, seat: int) -> list[str]:
+        """Reconstruct one drafter's full draft pool (``packs × pack_size`` cards).
 
         Walks every booster position and collects the cards this seat authored,
         in (pack, pick) order. Used by the US1 supervisor to rebuild the pool a

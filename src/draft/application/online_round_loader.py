@@ -26,43 +26,43 @@ class RoundBatch:
     """One round's fresh, single-use data. Built, consumed once, then dropped."""
 
     examples: list[OnlineExample] = field(default_factory=list)
-    seat_examples: list[list[OnlineExample]] = field(default_factory=list)
+    drafter_examples: list[list[OnlineExample]] = field(default_factory=list)
     learner_rewards: list[float] = field(default_factory=list)
     table: np.ndarray = field(
         default_factory=lambda: np.zeros((0, 1), dtype=np.float32),
     )
-    dropped_seats: int = 0
+    dropped_drafters: int = 0
     index: int = 0
     records: list[DraftRecord] = field(default_factory=list)
     gen_seconds: float = 0.0
 
 
-def learner_seat_rewards(
+def learner_drafter_rewards(
     record: DraftRecord, learner_label: str,
 ) -> tuple[list[tuple[int, float]], int]:
-    """``(seat_index, R)`` for every surviving learner seat, plus the drop count.
+    """``(drafter_index, R)`` for every surviving learner drafter, plus the drop count.
 
     ``R`` is the pod-relative leave-one-out ``deck_score`` (FR-008). Two kinds of
-    learner seat are excluded and counted as dropped (FR-022, data-model §4):
+    learner drafter are excluded and counted as dropped (FR-022, data-model §4):
 
     * a failed build (``deck_score is None``) — no score, so no reward; and
-    * a seat whose pod has **no other** scored seat, whose leave-one-out
+    * a drafter whose pod has **no other** scored drafter, whose leave-one-out
       baseline is undefined. ``leave_one_out_rewards`` substitutes ``0.0`` for
       the empty mean there, which would silently turn the raw ``deck_score``
-      into the reward on a different scale from every other seat's.
+      into the reward on a different scale from every other drafter's.
     """
     rewards = leave_one_out_rewards(record)
-    n_scored = sum(1 for seat in record.drafters if seat.deck_score is not None)
+    n_scored = sum(1 for drafter in record.drafters if drafter.deck_score is not None)
     surviving: list[tuple[int, float]] = []
     dropped = 0
-    for seat_idx, seat in enumerate(record.drafters):
-        if seat.agent != learner_label:
+    for drafter_idx, drafter in enumerate(record.drafters):
+        if drafter.agent != learner_label:
             continue
-        reward = rewards[seat_idx]
+        reward = rewards[drafter_idx]
         if reward is None or n_scored < 2:
             dropped += 1
             continue
-        surviving.append((seat_idx, float(reward)))
+        surviving.append((drafter_idx, float(reward)))
     return surviving, dropped
 
 
@@ -108,17 +108,17 @@ class RoundLoader:
         return np.stack(self._table_rows).astype(np.float32)
 
     def build(self, records: list[DraftRecord], learner_label: str) -> RoundBatch:
-        """Walk every learner seat of every record into a fresh :class:`RoundBatch`."""
+        """Walk every learner drafter of every record into a fresh :class:`RoundBatch`."""
         self._table_rows = []
         self._name_to_idx = {}
 
         batch = RoundBatch(records=list(records))
         for record in records:
             geo = DraftGeometry.from_record(record)
-            surviving, dropped = learner_seat_rewards(record, learner_label)
-            batch.dropped_seats += dropped
-            for seat_idx, reward in surviving:
-                seat_examples = [
+            surviving, dropped = learner_drafter_rewards(record, learner_label)
+            batch.dropped_drafters += dropped
+            for drafter_idx, reward in surviving:
+                drafter_examples = [
                     OnlineExample(
                         card_idx=state.card_idx,
                         type_idx=state.type_idx,
@@ -129,15 +129,15 @@ class RoundLoader:
                         action_token=state.action_position,
                     )
                     for state in iter_seat_pick_states(
-                        geo, record.boosters, seat_idx, self._card_index,
+                        geo, record.boosters, drafter_idx, self._card_index,
                     )
                     # action_position == -1 ⇒ the taken card has no .npz, so
                     # there is no usable action to reinforce at this pick.
                     if state.action_position >= 0
                 ]
-                batch.seat_examples.append(seat_examples)
+                batch.drafter_examples.append(drafter_examples)
                 batch.learner_rewards.append(reward)
-                batch.examples.extend(seat_examples)
+                batch.examples.extend(drafter_examples)
 
         if self._missing_total:
             sample = ", ".join(sorted(self._missing))

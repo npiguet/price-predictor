@@ -397,7 +397,7 @@ class TrainDraftAgentOnlineUseCase:
             drafts=len(fresh),
             total_drafts=tally.total_drafts,
             learner_drafters=len(batch.learner_rewards),
-            dropped_seats=batch.dropped_seats,
+            dropped_drafters=batch.dropped_drafters,
             learner_picks=len(batch.examples),
             gen_seconds=gen_seconds,
             reward=stats,

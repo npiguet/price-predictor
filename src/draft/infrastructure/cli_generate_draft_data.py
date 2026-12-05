@@ -25,7 +25,7 @@ def _build_generate_draft_data_parser(subparsers) -> None:
     _add_generate_scope_flags(parser)
     _add_generate_labeling_flags(parser)
     _add_generate_output_flags(parser)
-    _add_generate_live_seat_flags(parser)
+    _add_generate_live_drafter_flags(parser)
 
 
 def _add_generate_scope_flags(parser: argparse.ArgumentParser) -> None:
@@ -73,7 +73,7 @@ def _add_generate_labeling_flags(parser: argparse.ArgumentParser) -> None:
 
 
 def _add_generate_output_flags(parser: argparse.ArgumentParser) -> None:
-    """The corpus appended to and the live-seat worker's log."""
+    """The corpus appended to and the model-piloted drafter worker's log."""
     parser.add_argument(
         "--output-path", required=True,
         help="Destination JSONL; appended, created if missing.",
@@ -81,7 +81,7 @@ def _add_generate_output_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--logs-dir", required=True,
         help=(
-            "Directory of the live-seat worker's stderr log, worker-<run id>.log "
+            "Directory of the model-piloted drafter worker's stderr log, worker-<run id>.log "
             "(under the layout, logs/ in the run directory)."
         ),
     )
@@ -91,7 +91,7 @@ def _add_generate_output_flags(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def _add_generate_live_seat_flags(parser: argparse.ArgumentParser) -> None:
+def _add_generate_live_drafter_flags(parser: argparse.ArgumentParser) -> None:
     """Live model-pilot flags (opt-in; absent ⇒ byte-for-byte gen-1, SC-004)."""
     parser.add_argument(
         "--agent-checkpoint", action="append", default=[], dest="agent_checkpoints",

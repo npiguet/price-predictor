@@ -24,7 +24,7 @@ spawns, restarts, recycles, and counts output rows; it issues no work.
 
 `--forge-native-fraction` diverts a share of `forge-full` seats to Forge's own sealed deck
 builder, working from the seat's drafted pool and reporting under the label `forge-native`.
-Both halves exist already: `DraftGeometry.drafted_pool` reconstructs the pool in Python, and
+Both halves exist already: `DraftGeometry.draft_pool` reconstructs the pool in Python, and
 `DeckBuilder.buildStandard` wraps Forge's `SealedDeckBuilder` in the same Java package as
 the new worker. Diversion is applied when the table is written, so it reaches the worker as
 nothing more than a seat's label and `kind`.
@@ -134,7 +134,7 @@ specs/022-draft-game-evaluation/
 src/draft/
 ├── domain/
 │   ├── pod_table.py                # NEW — corpus → drafter entries, diversion, line formatting
-│   └── draft_geometry.py           # REUSED — drafted_pool() reconstructs a diverted drafter's pool
+│   └── draft_geometry.py           # REUSED — draft_pool() reconstructs a diverted drafter's pool
 ├── application/
 │   └── play_draft_games.py         # NEW — project the table, supervise workers, summarise
 └── infrastructure/

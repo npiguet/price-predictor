@@ -112,7 +112,7 @@ class LaneStats:
         seat = record.drafters[index]
         agent = seat.agent
         self.seats_seen[agent] += 1
-        pool = geometry.drafted_pool(record, index)
+        pool = geometry.draft_pool(record, index)
         top2 = top_two_colours(pool, self.colours)
         self._width(agent, seat)
         self._concentration(agent, pool, top2, geometry)

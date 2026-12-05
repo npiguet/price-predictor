@@ -8,7 +8,7 @@ from __future__ import annotations
 import numpy as np
 
 from draft.application.online_advantages import standardize_round_advantages
-from draft.application.online_round_loader import learner_seat_rewards
+from draft.application.online_round_loader import learner_drafter_rewards
 from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
 
 
@@ -21,7 +21,7 @@ def _record(seats: list[Drafter], pod: int = 4, pack_size: int = 2) -> DraftReco
 
 def _learner_rewards(seats: list[Drafter]) -> tuple[list[tuple[int, float]], int]:
     """The ``gen-3`` learner's per-seat rewards and dropped count for a pod."""
-    return learner_seat_rewards(_record(seats), "gen-3")
+    return learner_drafter_rewards(_record(seats), "gen-3")
 
 
 # --------------------------------------------------------------------------- #
@@ -98,7 +98,7 @@ def test_only_learner_drafters_contribute_rewards() -> None:
         Drafter("gen-3", ["x"] * 40, 2.0),
         Drafter("forge-r30", ["x"] * 40, 4.0),
     ])
-    rewards, dropped = learner_seat_rewards(record, "gen-3")
+    rewards, dropped = learner_drafter_rewards(record, "gen-3")
 
     assert [seat for seat, _ in rewards] == [0, 2]
     assert dropped == 0
@@ -119,7 +119,7 @@ def test_failed_learner_build_is_excluded_and_counted() -> None:
     assert dropped == 1
 
 
-def test_learner_seat_with_no_other_scored_seat_is_dropped() -> None:
+def test_learner_drafter_with_no_other_scored_seat_is_dropped() -> None:
     # Only one non-failed seat in the whole pod: its leave-one-out baseline is
     # undefined, so it is excluded rather than silently baselined against 0.
     record = _record([
@@ -128,7 +128,7 @@ def test_learner_seat_with_no_other_scored_seat_is_dropped() -> None:
         Drafter("forge-r30", [], None),
         Drafter("forge-r100", [], None),
     ])
-    rewards, dropped = learner_seat_rewards(record, "gen-3")
+    rewards, dropped = learner_drafter_rewards(record, "gen-3")
 
     assert rewards == []
     assert dropped == 1

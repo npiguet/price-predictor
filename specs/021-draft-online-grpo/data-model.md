@@ -91,7 +91,7 @@ consumed by the update, then dropped.
 | `examples` | `list[OnlineExample]` | learner picks only, flattened |
 | `table` | `np.ndarray (C, embedding_dim)` | per-round card table (research D14) |
 | `learner_rewards` | `list[float]` | one per surviving learner seat (pre-standardisation) |
-| `dropped_seats` | `int` | learner seats excluded (failed build / no LOO baseline) |
+| `dropped_drafters` | `int` | learner seats excluded (failed build / no LOO baseline) |
 | `gen_seconds` | `float` | wall-clock spent generating |
 
 **Invariants**: `len(records) == drafts_per_round`; every record has ≥1 learner
@@ -133,7 +133,7 @@ A_i      = (R_i − mean(R over the round's learner seats)) / std(R over the rou
 - `deck_score is None` (failed build) ⇒ the seat is excluded from `R`, from every
   pod mean, and from the gradient (FR-022).
 - A learner seat whose pod has **no other** non-failed seat has an undefined
-  leave-one-out baseline ⇒ excluded (counts toward `dropped_seats`).
+  leave-one-out baseline ⇒ excluded (counts toward `dropped_drafters`).
 - **Degenerate round** (FR-023): fewer than 2 surviving learner rewards, or
   `std < 1e-8` ⇒ the round is a **no-op** — no optimizer step, so the weights do
   not move — logged as `skipped (no signal)`. The per-round `latest.pt` write,
@@ -159,7 +159,7 @@ pre-update weights `π_k` (research D9).
 
 | Axis | Field | Source |
 |---|---|---|
-| identity | `index`, `drafts`, `total_drafts`, `learner_drafters`, `dropped_seats`, `learner_picks`, `gen_seconds`, `train_seconds`, `skipped` | round bookkeeping |
+| identity | `index`, `drafts`, `total_drafts`, `learner_drafters`, `dropped_drafters`, `learner_picks`, `gen_seconds`, `train_seconds`, `skipped` | round bookkeeping |
 | reward | `reward_mean`, `reward_std`, `adv_std`, `adv_near_zero_frac` (`\|A\|<0.1`), `adv_large_frac` (`\|A\|>0.5`), `adv_absmax` | §4 |
 | exploration | `entropy`, `perplexity` = `exp(entropy)`, `off_argmax_rate` | `π_k` forward |
 | movement | `mean_logp` (of taken actions under `π_k`), `policy_loss` (mean over the round's steps), `grad_norm` (pre-clip, mean over steps), `kl_prev_new` = `KL(π_k ‖ π_{k+1})`, `kl_init_new` = `KL(π_0 ‖ π_{k+1})`, `lr` (current, post-annealing) | steps + `π_0`/`π_k`/`π_{k+1}` forward |

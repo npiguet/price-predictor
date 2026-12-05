@@ -7,7 +7,7 @@ of the taken action. The state is identical to building each pick via
 :func:`draft.domain.draft_state.build_state` (locked by the gen-1 equivalence
 test); recency follows FR-019/FR-021 of the gen-1 spec.
 
-This logic was previously inlined in the gen-1 loader's ``_Loader._emit_seat``
+This logic was previously inlined in the gen-1 loader's ``_Loader._emit_drafter``
 (now in ``imitation_examples``) / ``_emit_example``. It is extracted here so
 both the gen-1 imitation loader and the gen-2 RL loader build per-pick states
 from one implementation (research §Overlapping vocabulary — extract, don't

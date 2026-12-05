@@ -118,7 +118,7 @@ class PrefixJob(NamedTuple):
 
 def _seat_jobs(record, geo, index: int, done: set[tuple[str, int, int]]) -> Iterator[PrefixJob]:
     """The not-yet-scored prefixes of one seat's pool, shortest first."""
-    pool = geo.drafted_pool(record, index)
+    pool = geo.draft_pool(record, index)
     agent = record.drafters[index].agent
     for t in range(1, len(pool) + 1):
         if (record.draft_id, index, t) not in done:

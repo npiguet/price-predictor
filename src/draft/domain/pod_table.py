@@ -92,7 +92,7 @@ def drafter_entries(
         if divert:
             if geometry is None:
                 geometry = DraftGeometry.from_record(record)
-            cards = tuple(geometry.drafted_pool(record, index))
+            cards = tuple(geometry.draft_pool(record, index))
             label, kind = FORGE_NATIVE_LABEL, KIND_POOL
         else:
             cards = tuple(drafter.deck)

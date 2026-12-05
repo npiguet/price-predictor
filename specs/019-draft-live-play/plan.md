@@ -117,7 +117,7 @@ Full findings: [`research.md#codebase-survey`](./research.md#codebase-survey).
   the worker extension stays inside the existing `DraftWorkerMain`.
 - **Third-instance check**: `OnlineDraftStateTracker` is a **third** typed-token
   reconstruction alongside `draft_state.build_state` (full-record oracle) and
-  `train_draft_agent._Loader._emit_seat` (full-record incremental). Decision:
+  `train_draft_agent._Loader._emit_drafter` (full-record incremental). Decision:
   add the third as a thin sibling that **reuses** `CardInstance`/`DraftState`/
   `_recency` and is **locked to `build_state` by a gating equivalence test**;
   do **not** force-extract a shared core now because the *input contract differs*

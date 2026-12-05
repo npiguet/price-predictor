@@ -70,7 +70,7 @@ def test_forward_inverse_round_trip_all_picks(
         assert len(seen) == pod_size * pack_size
 
 
-def test_hand_worked_drafted_pools() -> None:
+def test_hand_worked_draft_pools() -> None:
     """A 2x2x2 draft worked out by hand (see module docstring conventions)."""
     seats = [Drafter("forge-full", [], 0.0) for _ in range(2)]
     boosters = [
@@ -82,8 +82,8 @@ def test_hand_worked_drafted_pools() -> None:
     record = DraftRecord("d", "r", "t", seats, boosters)
     geo = DraftGeometry.from_record(record)
 
-    assert geo.drafted_pool(record, 0) == ["a0", "b1", "c0", "d1"]
-    assert geo.drafted_pool(record, 1) == ["b0", "a1", "d0", "c1"]
+    assert geo.draft_pool(record, 0) == ["a0", "b1", "c0", "d1"]
+    assert geo.draft_pool(record, 1) == ["b0", "a1", "d0", "c1"]
 
 
 def test_legal_actions_and_taken_card() -> None:

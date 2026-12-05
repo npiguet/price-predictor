@@ -125,7 +125,7 @@ class QualityTally:
     def _add_seat(self, record, geometry, index: int) -> None:
         colours = self.setup.colours
         agent = record.drafters[index].agent
-        lane = Lane(frozenset(top_two_colours(geometry.drafted_pool(record, index),
+        lane = Lane(frozenset(top_two_colours(geometry.draft_pool(record, index),
                                               colours)), colours)
         for decision in seat_decisions(record, geometry, index):
             if decision.taken in self.setup.quality:

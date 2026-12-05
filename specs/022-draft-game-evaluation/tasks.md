@@ -141,7 +141,7 @@ recorded and rebuilt variants as two separate rows with comparable sample sizes.
 
 ### Implementation
 
-- [X] T025 [US4] Add diversion to `src/draft/domain/pod_table.py`: select `forge-full` drafters with the given probability, emit their pool from `DraftGeometry.drafted_pool` with `kind = pool`, and rewrite their label to `forge-native`
+- [X] T025 [US4] Add diversion to `src/draft/domain/pod_table.py`: select `forge-full` drafters with the given probability, emit their pool from `DraftGeometry.draft_pool` with `kind = pool`, and rewrite their label to `forge-native`
 - [X] T026 [US4] Add the `pool` branch to `DraftGamePlayer.java` in `forge-connector/src/main/java/com/pricepredictor/connector/`, calling `DeckBuilder.buildStandard` and recording the built deck on the row
 - [X] T027 [US4] Add `--forge-native-fraction` to `src/draft/infrastructure/cli.py` with range validation on [0, 1] and a startup-echo line reporting how many seats were diverted out of how many
 

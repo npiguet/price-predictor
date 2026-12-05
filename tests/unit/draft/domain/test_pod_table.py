@@ -177,7 +177,7 @@ class TestForgeNativeDiversion:
         row = drafter_entries(record, native_fraction=1.0)[0]
 
         geometry = DraftGeometry.from_record(record)
-        assert row.cards == tuple(geometry.drafted_pool(record, 0))
+        assert row.cards == tuple(geometry.draft_pool(record, 0))
         assert row.cards != tuple(record.drafters[0].deck)
 
     def test_pool_is_larger_than_the_deck_it_replaces(self):

@@ -22,7 +22,7 @@ One pod's draft. Read from `output/draft/drafts.jsonl`; schema fixed by
 | `boosters[].picks` | list | Read only for diverted drafters, to reconstruct the drafted pool |
 
 Not read: `timestamp`. Draft state is never reconstructed; the pick lists are walked only
-by `DraftGeometry.drafted_pool`, and only when the native fraction diverts a seat.
+by `DraftGeometry.draft_pool`, and only when the native fraction diverts a seat.
 
 **Validation**: parse-level only — the record must parse, and a trailing partial line is
 ignored. No semantic record validation, per the root spec.
@@ -41,7 +41,7 @@ the root spec, so nothing in this feature reads them.
 
 **Diversion.** A seat labelled `forge-full` is diverted with probability
 `--forge-native-fraction`, decided once at corpus load and fixed for the run. A diverted
-seat contributes its drafted pool — from `DraftGeometry.drafted_pool` — instead of its
+seat contributes its drafted pool — from `DraftGeometry.draft_pool` — instead of its
 recorded deck, and reports under the label `forge-native`. Every other seat is undiverted.
 Both variants can occupy the same pod, so they can be drawn against each other.
 

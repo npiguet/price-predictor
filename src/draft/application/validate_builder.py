@@ -109,8 +109,8 @@ class ValidateBuilderConfig:
     card_embeddings_path: Path | None = None
 
 
-def drafted_pools_from_corpus(path: Path, limit: int) -> list[list[str]]:
-    """Every seat's drafted pool from a ``drafts.jsonl``, up to ``limit`` pools."""
+def draft_pools_from_corpus(path: Path, limit: int) -> list[list[str]]:
+    """Every drafter's draft pool from a ``drafts.jsonl``, up to ``limit`` pools."""
     from draft.domain.draft_geometry import DraftGeometry
     from draft.infrastructure.draft_record_io import read_records
 
@@ -118,7 +118,7 @@ def drafted_pools_from_corpus(path: Path, limit: int) -> list[list[str]]:
     for record in read_records(path):
         geo = DraftGeometry.from_record(record)
         for seat_idx in range(geo.pod_size):
-            pools.append(geo.drafted_pool(record, seat_idx))
+            pools.append(geo.draft_pool(record, seat_idx))
             if len(pools) >= limit:
                 return pools
     return pools
@@ -195,20 +195,20 @@ def run_validate(config: ValidateBuilderConfig) -> BuilderDiagnostic:
 
 def _source_pools(config: ValidateBuilderConfig) -> list[list[str]]:
     if config.pools_from is not None:
-        return drafted_pools_from_corpus(config.pools_from, config.n_pools)
+        return draft_pools_from_corpus(config.pools_from, config.n_pools)
     if config.fresh_pools:
-        return fresh_drafted_pools(config.set_code, config.n_pools)
+        return fresh_draft_pools(config.set_code, config.n_pools)
     raise ValueError("Provide either --pools-from or --fresh-pools")
 
 
-def fresh_drafted_pools(set_code: str | None, limit: int) -> list[list[str]]:
+def fresh_draft_pools(set_code: str | None, limit: int) -> list[list[str]]:
     """Run the draft worker and return freshly-*drafted* pools (``packs × P`` cards).
 
     "Fresh pools" for this diagnostic means freshly *drafted* pools — the exact
     45-card shape the picker labels in ``generate-draft-data`` — not 6-booster
     sealed pools, whose 23-of-~75 selection problem is a different distribution
     and would make the gating decision misleading (spec §5.3). Drives
-    ``DraftWorkerMain`` (restarting on crash) and reconstructs each seat's pool
+    ``DraftWorkerMain`` (restarting on crash) and reconstructs each drafter's draft pool
     from the booster transcript until ``limit`` pools are collected.
     """
     from draft.application.agent_mix import format_agent_mix, parse_agent_mix
@@ -236,8 +236,8 @@ def fresh_drafted_pools(set_code: str | None, limit: int) -> list[list[str]]:
     return collector.pools
 
 
-def _seat_pools(transcript: dict) -> Iterator[list[str]]:
-    """Each seat's drafted pool, rebuilt from a worker transcript's boosters."""
+def _draft_pools(transcript: dict) -> Iterator[list[str]]:
+    """Each drafter's draft pool, rebuilt from a worker transcript's boosters."""
     from draft.domain.draft_geometry import Booster, Drafter, DraftGeometry, DraftRecord
 
     boosters = [
@@ -251,11 +251,11 @@ def _seat_pools(transcript: dict) -> Iterator[list[str]]:
     )
     geo = DraftGeometry.from_record(record)
     for seat_idx in range(geo.pod_size):
-        yield geo.drafted_pool(record, seat_idx)
+        yield geo.draft_pool(record, seat_idx)
 
 
 class _FreshPools:
-    """The pools :func:`fresh_drafted_pools` has collected so far, and the
+    """The pools :func:`fresh_draft_pools` has collected so far, and the
     number of drafts they came from."""
 
     def __init__(self, limit: int) -> None:
@@ -275,8 +275,8 @@ class _FreshPools:
         return False
 
     def _add_draft(self, transcript: dict) -> bool:
-        """Take one draft's seat pools; True when that reached ``limit``."""
-        for pool in _seat_pools(transcript):
+        """Take one draft's draft pools; True when that reached ``limit``."""
+        for pool in _draft_pools(transcript):
             self.pools.append(pool)
             if len(self.pools) >= self.limit:
                 _log(f"  collected {len(self.pools)} pools from {self.drafts + 1} drafts")

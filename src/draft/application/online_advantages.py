@@ -85,7 +85,7 @@ def assign_advantages(batch: RoundBatch) -> AdvantageStats:
     advantages, stats = standardize_round_advantages(batch.learner_rewards)
     if stats.degenerate:
         return stats
-    for seat_examples, advantage in zip(batch.seat_examples, advantages):
-        for example in seat_examples:
+    for drafter_examples, advantage in zip(batch.drafter_examples, advantages):
+        for example in drafter_examples:
             example.advantage = advantage
     return stats

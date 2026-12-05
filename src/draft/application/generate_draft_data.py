@@ -105,7 +105,7 @@ class GenerateDraftDataConfig:
     # independent per-seat mix draw produced none (spec 021 FR-003). ``None``
     # leaves sampling byte-for-byte as it was.
     required_agent: str | None = None
-    #: Where a live-seat worker's stderr log (``worker-<run id>.log``) goes.
+    #: Where a model-piloted drafter worker's stderr log (``worker-<run id>.log``) goes.
     worker_log_dir: Path
 
 
@@ -335,7 +335,7 @@ def assemble_record(
         boosters=boosters,
     )
     geo = DraftGeometry.from_record(placeholder)
-    pools = [geo.drafted_pool(placeholder, i) for i in range(len(agents))]
+    pools = [geo.draft_pool(placeholder, i) for i in range(len(agents))]
     labeled = _label_pools(labeler, pools)
     drafters = [
         Drafter(agent=agent, deck=deck, deck_score=score)

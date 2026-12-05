@@ -1,6 +1,6 @@
 """The fused single-pass loader must match the reference build_state path.
 
-``_Loader._emit_seat`` walks each seat once and materializes typed-token arrays
+``_Loader._emit_drafter`` walks each seat once and materializes typed-token arrays
 directly (perf). This test locks it to the tested-but-slow per-pick
 ``build_state`` semantics: for every (seat, pack, pick) the two must agree on
 the per-type token multisets (name, packs_ago, pick_ago), the target token, and
@@ -14,7 +14,7 @@ from dataclasses import dataclass
 import numpy as np
 import pytest
 
-from draft.application.imitation_examples import DraftExample, SeatLabels, _Loader
+from draft.application.imitation_examples import DrafterLabels, DraftExample, _Loader
 from draft.domain.draft_geometry import Booster, Drafter, DraftGeometry, DraftRecord
 from draft.domain.draft_state import TYPE_PACK, build_state
 
@@ -96,10 +96,10 @@ def test_fused_matches_build_state(pod: int, packs: int, P: int) -> None:
 
     for seat in range(pod):
         emitted: list[DraftExample] = []
-        labels = SeatLabels(
+        labels = DrafterLabels(
             draft_index=0, seat=seat, whitelisted=True, critic_active=True, reward=1.0,
         )
-        loader._emit_seat(record, geo, labels, emitted)
+        loader._emit_drafter(record, geo, labels, emitted)
         # One example per (pack, pick), in order.
         assert len(emitted) == packs * P
         rev = {v: k for k, v in loader._name_to_idx.items() if v is not None}

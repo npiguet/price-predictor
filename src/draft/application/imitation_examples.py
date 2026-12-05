@@ -51,8 +51,8 @@ class DraftExample:
 
 
 @dataclass(frozen=True)
-class SeatLabels:
-    """What one seat of one draft teaches: the draft's index and the seat's, whether
+class DrafterLabels:
+    """What one drafter of one draft teaches: the draft's index and its seat's, whether
     the policy imitates its picks, whether the critic learns from it, and its
     pod-relative reward (None for a failed build)."""
 
@@ -156,26 +156,26 @@ class _Loader:
     def _emit_record(
         self, record: DraftRecord, draft_index: int, examples: list[DraftExample],
     ) -> None:
-        """Emit the examples of every seat either head learns from."""
+        """Emit the examples of every drafter either head learns from."""
         geo = DraftGeometry.from_record(record)
         self.max_packs = max(self.max_packs, geo.packs)
         self.max_pack_size = max(self.max_pack_size, geo.pack_size)
         rewards = leave_one_out_rewards(record)
-        for seat_idx, seat in enumerate(record.drafters):
-            whitelisted = seat.agent in self._whitelist
-            critic_active = rewards[seat_idx] is not None
+        for drafter_idx, drafter in enumerate(record.drafters):
+            whitelisted = drafter.agent in self._whitelist
+            critic_active = rewards[drafter_idx] is not None
             if not whitelisted and not critic_active:
-                continue  # neither head learns from this seat
-            labels = SeatLabels(
-                draft_index, seat_idx, whitelisted, critic_active, rewards[seat_idx],
+                continue  # neither head learns from this drafter
+            labels = DrafterLabels(
+                draft_index, drafter_idx, whitelisted, critic_active, rewards[drafter_idx],
             )
-            self._emit_seat(record, geo, labels, examples)
+            self._emit_drafter(record, geo, labels, examples)
 
-    def _emit_seat(
+    def _emit_drafter(
         self,
         record: DraftRecord,
         geo: DraftGeometry,
-        labels: SeatLabels,
+        labels: DrafterLabels,
         examples: list[DraftExample],
     ) -> None:
         """Emit one ``DraftExample`` per pick for ``labels.seat``.
