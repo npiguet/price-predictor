@@ -16,7 +16,7 @@ import java.util.Random;
  * Builds a 40-card sealed deck from a sealed pool using one of the four
  * weighted {@link BuildMethod}s.
  *
- * <p>"Nonland card" means a spell (creature, instant, sorcery, enchantment, artifact,
+ * <p>"Nonland card" means a card that is not a land (creature, instant, sorcery, enchantment, artifact,
  * planeswalker) — cards whose type line does not include "Land". Non-basic lands (dual
  * lands, utility lands) are treated as lands throughout.
  *
@@ -26,8 +26,8 @@ public class DeckBuilder {
 
     static final int DECK_SIZE = 40;
 
-    /** Spells {@link BuildMethod#RANDOM} draws: a typical 23-spell, 17-land deck. */
-    static final int RANDOM_DECK_SPELLS = 23;
+    /** Nonland cards {@link BuildMethod#RANDOM} draws: a typical 23-nonland-card, 17-land deck. */
+    static final int RANDOM_DECK_NONLANDS = 23;
 
     private final Random random;
 
@@ -94,18 +94,18 @@ public class DeckBuilder {
     Deck buildWithSwaps(List<PaperCard> pool, int swapCount) {
         List<PaperCard> standard = buildStandard(pool).getMain().toFlatList();
         // Basic lands are dropped from both halves: they are rebalanced to the
-        // swapped spells' pips at the end.
+        // swapped nonland cards' pips at the end.
         NonBasics chosen = NonBasics.of(standard);
         NonBasics remaining = NonBasics.of(poolMinus(pool, standard));
         swapTypeMatched(chosen, remaining, swapCount);
-        return rebalanceLands(chosen.spells(), chosen.lands());
+        return rebalanceLands(chosen.nonlandCards(), chosen.lands());
     }
 
     /**
-     * A card list's nonbasic cards split by type: spells, and nonbasic lands.
+     * A card list's nonbasic cards split by type: nonland cards, and nonbasic lands.
      * Both lists are mutable, so a swap can move cards between them in place.
      */
-    record NonBasics(List<PaperCard> spells, List<PaperCard> lands) {
+    record NonBasics(List<PaperCard> nonlandCards, List<PaperCard> lands) {
 
         static NonBasics of(List<PaperCard> cards) {
             NonBasics split = new NonBasics(new ArrayList<>(), new ArrayList<>());
@@ -114,13 +114,13 @@ public class DeckBuilder {
                     continue;
                 }
                 boolean land = BasicLands.isLand(card);
-                (land ? split.lands : split.spells).add(card);
+                (land ? split.lands : split.nonlandCards).add(card);
             }
             return split;
         }
 
         int size() {
-            return spells.size() + lands.size();
+            return nonlandCards.size() + lands.size();
         }
     }
 
@@ -135,36 +135,36 @@ public class DeckBuilder {
 
     /**
      * Swap {@code swapCount} of {@code chosen}'s cards for {@code remaining}'s,
-     * spells only for spells and nonbasic lands only for nonbasic lands. Each
+     * nonland cards only for nonland cards and nonbasic lands only for nonbasic lands. Each
      * swap picks uniformly from all of {@code chosen}; a pick whose type has no
      * replacement left still uses up a swap.
      */
     private void swapTypeMatched(NonBasics chosen, NonBasics remaining, int swapCount) {
         for (int swapsLeft = swapCount; swapsLeft > 0 && chosen.size() > 0; swapsLeft--) {
             int pick = random.nextInt(chosen.size());
-            boolean spell = pick < chosen.spells().size();
-            List<PaperCard> from = spell ? chosen.spells() : chosen.lands();
-            List<PaperCard> replacements = spell ? remaining.spells() : remaining.lands();
+            boolean nonland = pick < chosen.nonlandCards().size();
+            List<PaperCard> from = nonland ? chosen.nonlandCards() : chosen.lands();
+            List<PaperCard> replacements = nonland ? remaining.nonlandCards() : remaining.lands();
             if (replacements.isEmpty()) {
                 continue;
             }
-            from.remove(spell ? pick : pick - chosen.spells().size());
+            from.remove(nonland ? pick : pick - chosen.nonlandCards().size());
             from.add(replacements.remove(random.nextInt(replacements.size())));
         }
     }
 
     Deck buildRandom(List<PaperCard> pool) {
-        // Pick 23 random spells from pool; non-basic lands in the pool are excluded
-        List<PaperCard> spellPool = new ArrayList<>();
+        // Pick 23 random nonland cards from pool; non-basic lands in the pool are excluded
+        List<PaperCard> nonlandPool = new ArrayList<>();
         for (PaperCard card : pool) {
             if (!BasicLands.isLand(card)) {
-                spellPool.add(card);
+                nonlandPool.add(card);
             }
         }
 
-        int pickCount = Math.min(RANDOM_DECK_SPELLS, spellPool.size());
+        int pickCount = Math.min(RANDOM_DECK_NONLANDS, nonlandPool.size());
         List<PaperCard> chosen = new ArrayList<>(pickCount);
-        List<PaperCard> mutablePool = new ArrayList<>(spellPool);
+        List<PaperCard> mutablePool = new ArrayList<>(nonlandPool);
         for (int i = 0; i < pickCount; i++) {
             int idx = random.nextInt(mutablePool.size());
             chosen.add(mutablePool.remove(idx));
@@ -174,28 +174,28 @@ public class DeckBuilder {
     }
 
     /**
-     * Build a 40-card deck from the given spells and non-basic lands by adding basic
-     * lands proportional to the WUBRG mana pip counts of the spells.
+     * Build a 40-card deck from the given nonland cards and non-basic lands by adding basic
+     * lands proportional to the WUBRG mana pip counts of the nonland cards.
      *
      * <p>Note: {@code LimitedDeckBuilder.addLands()} is private and cannot be called
      * externally. Passing cards to {@code SealedDeckBuilder} as a pool re-selects a
      * subset rather than treating all cards as already chosen, producing severely
      * land-heavy decks. This method reimplements the pip-proportional allocation directly.
      *
-     * @param spells        chosen nonland spells (creatures, instants, etc.)
+     * @param nonlandCards        chosen nonland cards (creatures, instants, etc.)
      * @param nonbasicLands non-basic lands to retain unchanged from the standard deck
      * @return 40-card Deck
      */
-    Deck rebalanceLands(List<PaperCard> spells, List<PaperCard> nonbasicLands) {
-        int basicLandsNeeded = DECK_SIZE - spells.size() - nonbasicLands.size();
+    Deck rebalanceLands(List<PaperCard> nonlandCards, List<PaperCard> nonbasicLands) {
+        int basicLandsNeeded = DECK_SIZE - nonlandCards.size() - nonbasicLands.size();
         if (basicLandsNeeded < 0) {
             throw new IllegalArgumentException("Cannot build a " + DECK_SIZE + "-card deck from "
-                    + spells.size() + " spells and " + nonbasicLands.size() + " non-basic lands");
+                    + nonlandCards.size() + " nonland cards and " + nonbasicLands.size() + " non-basic lands");
         }
 
-        List<PaperCard> cards = new ArrayList<>(spells);
+        List<PaperCard> cards = new ArrayList<>(nonlandCards);
         cards.addAll(nonbasicLands);
-        cards.addAll(BasicLandAllocation.basicsFor(spells, basicLandsNeeded));
+        cards.addAll(BasicLandAllocation.basicsFor(nonlandCards, basicLandsNeeded));
         return DeckMaterializer.deckOf(cards);
     }
 }

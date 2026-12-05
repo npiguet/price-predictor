@@ -14,13 +14,13 @@ import java.util.List;
 
 /**
  * The basic lands that fill a deck's remaining slots, in proportion to the
- * WUBRG mana pips of its spells.
+ * WUBRG mana pips of its nonland cards.
  *
  * <p>Needs an initialized Forge: the lands are Forge's own printings.
  */
 final class BasicLandAllocation {
 
-    /** Where basics come from when no spell's set prints them; GRN always does. */
+    /** Where basics come from when no nonland card's set prints them; GRN always does. */
     static final String FALLBACK_BASIC_LAND_SET = "GRN";
 
     private BasicLandAllocation() {
@@ -28,13 +28,13 @@ final class BasicLandAllocation {
 
     /**
      * {@code basicLandsNeeded} basic land cards, split across the five colours by
-     * the pips of {@code spells}, each colour's lands grouped together in WUBRG order.
+     * the pips of {@code nonlandCards}, each colour's lands grouped together in WUBRG order.
      */
-    static List<PaperCard> basicsFor(List<PaperCard> spells, int basicLandsNeeded) {
-        int[] basicCounts = distributeBasics(countColourPips(spells), basicLandsNeeded);
+    static List<PaperCard> basicsFor(List<PaperCard> nonlandCards, int basicLandsNeeded) {
+        int[] basicCounts = distributeBasics(countColourPips(nonlandCards), basicLandsNeeded);
 
-        // Source basic land cards from a set in the spell pool, else the fallback
-        String setCode = findBasicLandSet(spells);
+        // Source basic land cards from a set in the nonland pool, else the fallback
+        String setCode = findBasicLandSet(nonlandCards);
         List<PaperCard> basics = new ArrayList<>();
         for (int i = 0; i < basicCounts.length; i++) {
             if (basicCounts[i] == 0) continue;
@@ -47,12 +47,12 @@ final class BasicLandAllocation {
     }
 
     /**
-     * Count WUBRG mana pips across spells to determine basic land proportions.
+     * Count WUBRG mana pips across nonland cards to determine basic land proportions.
      * Non-basic lands are intentionally excluded — they have no mana cost.
      */
-    private static int[] countColourPips(List<PaperCard> spells) {
+    private static int[] countColourPips(List<PaperCard> nonlandCards) {
         int[] pips = new int[MagicColor.WUBRG.length]; // W=0, U=1, B=2, R=3, G=4
-        for (PaperCard card : spells) {
+        for (PaperCard card : nonlandCards) {
             for (ManaCostShard shard : card.getRules().getMainPart().getManaCost()) {
                 addShardPips(pips, shard);
             }

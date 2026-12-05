@@ -191,7 +191,7 @@ class DeckBuilderTest {
                     "buildDeck must always produce exactly 40 cards, seed " + seed);
             assertEquals(rolled, built.method(), "seed " + seed);
             if (rolled == BuildMethod.RANDOM) {
-                assertTrue(nonbasics(built.deck()).size() <= DeckBuilder.RANDOM_DECK_SPELLS,
+                assertTrue(nonbasics(built.deck()).size() <= DeckBuilder.RANDOM_DECK_NONLANDS,
                         "a random-tagged deck holds at most 23 nonbasic cards");
             }
             seen.add(built.method());
