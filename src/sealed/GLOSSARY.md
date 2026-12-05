@@ -18,10 +18,6 @@ _Avoid_: eligible set, sealed-viable set
 A card no booster may contain. Each one drawn is replaced by another card from the same rarity slot, so the pool keeps its size and rarity mix.
 _Avoid_: banned card, held-out card (that is the effects package's reason for excluding one)
 
-**Deck**:
-In this package, always forty cards: cards chosen from one sealed pool plus as many basic lands as the deck needs. A deck is identified by its cards and their copy counts, not by their order.
-_Avoid_: build, list, decklist
-
 **Manabase heuristic**:
 The rule that fills a deck's remaining slots with basic lands: at least two for each color with a pip among the nonland cards' mana costs when there is room, the rest shared out in proportion to each color's pips, and an even split over all five colors when there are no colored pips.
 _Avoid_: land fill, basic-land balancer
@@ -54,10 +50,6 @@ _Avoid_: method tag, generation tag
 
 ### Matches and corpora
 
-**Match**:
-A best-of-N series of games between two decks of the same set, both piloted by the Forge AI.
-_Avoid_: game (one game of a match), duel
-
 **Side A, side B**:
 The two places in a match. Side A's deck is chosen first; side B's comes from a different sealed pool of side A's set and never has the same cards as side A's.
 _Avoid_: player 1 and player 2 (a player is the agent at a side), seat (that is a draft term)
@@ -69,10 +61,6 @@ _Avoid_: duplicate match, same-deck match
 **Self-play match**:
 A match in which at least one deck is a generated deck, so that the next deck scorer learns from decks its predecessors built.
 _Avoid_: refinement match, gen-N match
-
-**Collection run**:
-One invocation of match collection; every record it writes carries its run id.
-_Avoid_: session, generation (one generation's data spans many runs)
 
 **Match-outcomes corpus**:
 The append-only record of every collected match: its set, both decks and their build methods, the winner of each game and which side played first in it.
@@ -134,23 +122,11 @@ _Avoid_: sealed BERT, winnability encoder, card encoder (when this one is meant)
 A head of the sealed encoder whose outputs predict winnability labels: one head for each of the four scalar labels, and one with five outputs for the color lifts.
 _Avoid_: regression head, head (unqualified)
 
-**Card embedding**:
-What the deck scorer and the deck picker read a card as: the card encoder's pooled card vector for the card without its name line, followed by the card's deterministic features.
-_Avoid_: card vector, embedding (unqualified), npz, embedding cache (that is the effects package's ability embeddings)
-
 **Deterministic features**:
 The fixed list of numbers read straight off a converted card rather than learned: whether it is a land; its mana cost's pips by color, colorless and generic mana, X count and mana value; its colors; the colors and amount of mana it produces; and its power, toughness and starting loyalty.
 _Avoid_: game features, det features, hand-built features (that is the price package's sklearn model)
 
 ### Deck scorer
-
-**Deck scorer**:
-The model that reads a deck, less its basic lands, as an unordered set of card embeddings and gives it a deck score. It is trained so that, in each collected match, the winner's deck scores above the loser's.
-_Avoid_: Set Transformer (the architecture, not the model's role), evaluator, value model
-
-**Deck score**:
-A deck scorer's output for one deck: a number meaningful only against other decks' scores from the same scorer, the higher-scored deck predicted to win the match.
-_Avoid_: rating, deck quality, win probability
 
 **Match margin**:
 How many more games a match's winner won than its loser, by which scorer training can weigh the match.
@@ -183,10 +159,6 @@ One restart per two-color pair, each starting from nonland cards of only those t
 _Avoid_: color seeding, guild restarts
 
 ### Building decks with a picker
-
-**Deck picker**:
-The model that reads a whole sealed pool's card embeddings at once and ranks every card in it, a deck being read off the ranking by the pick walk. It is trained to maximise the picker reward.
-_Avoid_: policy, one-shot builder, picker model
 
 **Pick walk**:
 Reading a deck off a deck picker's ranking: going down from the top, take every nonland card until there are 23 and every nonbasic land met before then, then let the manabase heuristic fill the deck.

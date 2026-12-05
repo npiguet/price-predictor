@@ -84,6 +84,10 @@ _Avoid_: log price (unqualified), target
 The constant added to a price before taking its logarithm. A smaller offset widens the gaps between cheap cards' targets and so weighs them more in training.
 _Avoid_: price offset, epsilon
 
+**Model version**:
+The name a trained model is saved and reported under: the timestamp of its training run.
+_Avoid_: model id, checkpoint name
+
 ### Price buckets and evaluation
 
 **Price bucket**:

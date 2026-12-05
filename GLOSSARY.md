@@ -56,7 +56,7 @@ _Avoid_: mana cost sentinel, null cost
 
 **Pooled card vector**:
 A single vector standing for a whole card, made by pooling an encoder's per-token outputs into one.
-_Avoid_: CLS vector, card embedding (in the sealed package that term also carries the card's deterministic features)
+_Avoid_: CLS vector, card embedding (that also carries the card's deterministic features)
 
 ### Training
 
@@ -75,10 +75,6 @@ _Avoid_: bootstrap, warm start, seed checkpoint
 **Head**:
 An output layer that a model puts on top of what it computes in common; each of its outputs is one prediction, and one head can have several.
 _Avoid_: output (for the layer itself)
-
-**Model version**:
-The name a trained model is saved and reported under: the timestamp of its training run.
-_Avoid_: model id, checkpoint name
 
 ### Agents, card pools and decks
 
@@ -107,14 +103,38 @@ The cards of a card pool that a builder picked for a deck. They may include land
 _Avoid_: chosen cards, nonland cards (when lands are among them), spells
 
 **Deck**:
-The cards, copies counted, that a player plays a game with.
-_Avoid_: decklist, list, card set
+The forty cards, copies counted, that a player plays a game with, identified by which cards and how many copies, not by their order.
+_Avoid_: decklist, list, build, card set
+
+**Deck scorer**:
+The model that reads a deck, less its basic lands, as an unordered set of card embeddings and gives it a deck score.
+_Avoid_: Set Transformer (the architecture, not the model's role), evaluator, value model
+
+**Deck score**:
+A deck scorer's output for one deck: a number meaningful only against other decks' scores from the same scorer, the higher-scored deck predicted to win the match.
+_Avoid_: rating, deck quality, win probability
+
+**Deck picker**:
+The model that reads a whole card pool's card embeddings at once and ranks every card in it, a deck being read off the ranking by the pick walk.
+_Avoid_: policy (that is the draft agent's), one-shot builder, picker model
+
+**Card embedding**:
+The fixed vector the deck scorer, the deck picker and the draft agent read a card as: a card encoder's pooled card vector for the card followed by the card's deterministic features.
+_Avoid_: card vector, embedding (unqualified), npz, ability cache (that is the effects package's)
 
 ### Forge play
 
 **Forge AI**:
 The Forge engine's own AI, as a player, a drafter or a builder. It plays every game the project collects, except the decisions a random player makes at random.
 _Avoid_: Forge (unqualified, when the AI is meant), bot, engine
+
+**Match**:
+A best-of-N series of games between two decks.
+_Avoid_: game (one game of a match), duel
+
+**Collection run**:
+One invocation of a command that plays Forge games and appends what they produce to a corpus; every record it writes carries its run id.
+_Avoid_: session, generation (one generation's data spans many runs)
 
 **Generation**:
 One step in a trained model's lineage, numbered from zero. For the deck-building and drafting agents, generation 0 is the Forge AI and each later generation is the agent trained on games its predecessors took part in. Never the name of a feature or a pipeline stage.
