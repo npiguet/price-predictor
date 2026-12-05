@@ -6,7 +6,7 @@ Starting point: commit `bd9a7b13` ("Make log_offset configurable and persist it 
 
 At that point the price transformer used **Huber loss on log(price + offset)** — a single scalar output per card trained to predict the shifted-log price. The model had a three-layer output head: `Linear(d_model → 64) → ReLU → Linear(64 → 1)`.
 
-The results on the held-out split at that baseline (with the ABU-only flag and no-mana-cost marker applied) were:
+The results on the validation set at that baseline (with the ABU-only flag and no-mana-cost marker applied) were:
 
 ```
 median_abs_error_log: 0.864   top_20_overlap: 0.62
@@ -24,7 +24,7 @@ The per-bucket breakdown revealed a systematic bias: the model overpredicts chea
 
 ## Root cause analysis
 
-~90% of cards cost less than €2 (5461/6057 in the held-out split). The model's gradient is dominated by cheap cards. Any signal from the ~85 expensive training cards is overwhelmed.
+~90% of cards cost less than €2 (5461/6057 in the validation set). The model's gradient is dominated by cheap cards. Any signal from the ~85 expensive training cards is overwhelmed.
 
 ---
 

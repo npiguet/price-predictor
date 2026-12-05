@@ -177,7 +177,7 @@ The pipeline to produce training examples:
 3. **Load** `AllPrintings.json` and build a `PrintingData` object for each matched card (reserve list, rarity,
    printings count, cheapest-printing year, legalities, ABU-only)
 4. **Pair** each card's text + printing data with its card price to produce `(text, price, PrintingData)` training tuples
-5. **Split** into 80% training cards and a 20% held-out split (random, seeded for reproducibility)
+5. **Split** into 80% training cards and a 20% validation set (random, seeded for reproducibility)
 
 Cards that fail parsing or have no matching price are skipped and reported. Typical yield: ~24,000 usable training
 examples from ~32,000 converted scripts.
@@ -382,8 +382,8 @@ compared to MSE.
 
 **Batch size:** 64 (fits comfortably in 8GB VRAM on a GeForce RTX 3060 Ti).
 
-**Early stopping:** patience of 20 epochs. The best checkpoint is selected by accuracy on the held-out split (fraction of
-held-out cards where the predicted price bucket matches the actual price bucket), not by loss — this favors models that get the
+**Early stopping:** patience of 20 epochs. The best checkpoint is selected by accuracy on the validation set (fraction of
+validation cards where the predicted price bucket matches the actual price bucket), not by loss — this favors models that get the
 rank order right over models that minimize average error.
 
 **Price-bucket oversampling:** Training batches are resampled so that expensive cards (which are rare in the dataset)
@@ -415,7 +415,7 @@ Entry point: `python -m price_predictor <subcommand>`
 | `train transformer` | Train the price transformer (GPU required) |
 | `predict sklearn` | Predict price from `--file` or inline `--card` text using sklearn |
 | `predict transformer` | Predict price using the price transformer |
-| `evaluate sklearn` | Compute accuracy metrics on the held-out split |
+| `evaluate sklearn` | Compute accuracy metrics on the validation set |
 | `evaluate transformer` | Compute accuracy metrics with a breakdown by reporting bucket |
 | `serve` | Start the FastAPI prediction service |
 
@@ -464,7 +464,7 @@ The `forge-connector` Maven module serves two roles:
 
 # Evaluation
 
-Both models are evaluated on the same 20% held-out split. Five metrics are reported:
+Both models are evaluated on the same 20% validation set. Five metrics are reported:
 
 | Metric | What it measures |
 |--------|-----------------|
@@ -472,7 +472,7 @@ Both models are evaluated on the same 20% held-out split. Five metrics are repor
 | Median Percentage Error | Typical relative error — less sensitive to outliers than mean |
 | Median Log Error | Error in log-price space — treats a €1→€2 error the same as €10→€20 |
 | Top-20 Overlap | Precision of expensive-card detection: what fraction of the predicted top 20% actually are in the true top 20% |
-| Sample Count | Number of held-out cards evaluated |
+| Sample Count | Number of validation cards evaluated |
 
 The price transformer evaluation additionally reports a **breakdown by reporting bucket** — accuracy and error within price
 ranges (e.g., €0-€1, €1-€5, €5-€20, €20+). This reveals whether the model is good across the price spectrum or

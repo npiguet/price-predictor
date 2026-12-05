@@ -112,7 +112,7 @@
 
 ### Implementation for User Story 3
 
-- [x] T028 [US3] Implement EvaluateModelUseCase in `src/price_predictor/application/evaluate.py` — load model, re-derive test split from data (same seed as training to get held-out set), predict on test cards, compute: mean absolute error (EUR), median percentage error, top-20% overlap (fraction of actual top-20% cards that appear in predicted top-20%), sample count. Optionally output per-card CSV (card name, actual price, predicted price, absolute error)
+- [x] T028 [US3] Implement EvaluateModelUseCase in `src/price_predictor/application/evaluate.py` — load model, re-derive the validation split from data (same seed as training to get the validation set), predict on test cards, compute: mean absolute error (EUR), median percentage error, top-20% overlap (fraction of actual top-20% cards that appear in predicted top-20%), sample count. Optionally output per-card CSV (card name, actual price, predicted price, absolute error)
 - [x] T029 [US3] Implement `evaluate` CLI subcommand in `src/price_predictor/infrastructure/cli.py` — add `evaluate` subparser with options per contracts/cli.md (--model-path, --forge-cards-path, --prices-path, --printings-path, --validation-fraction, --random-seed, --output-csv). Call EvaluateModelUseCase. Output JSON metrics to stdout. Errors to stderr with exit codes 1/2
 - [x] T030 [US3] Wire `evaluate` subcommand into `src/price_predictor/__main__.py` entry point
 

@@ -201,7 +201,7 @@ Log transform because price distribution is heavily right-skewed
 (many cheap cards, few expensive ones). Predictions are
 exp-transformed back to EUR.
 
-**Train/test split**: 80/20 random split with fixed seed (42) for
+**Train/validation split**: 80/20 random split with fixed seed (42) for
 reproducibility. No stratification by rarity (not available).
 
 **Alternatives considered**:

@@ -55,7 +55,7 @@ The system assembles its training dataset by reading card attributes from MTG Fo
 
 ### User Story 3 - Evaluate Model Accuracy (Priority: P3)
 
-A user wants to understand how accurate the prediction model is. They provide a held-out test set of cards with known prices, and the system reports accuracy metrics — showing how close predictions are to actual prices.
+A user wants to understand how accurate the prediction model is. They provide a validation set of cards with known prices, and the system reports accuracy metrics — showing how close predictions are to actual prices.
 
 **Why this priority**: Accuracy evaluation is essential for trust and iterative improvement, but the system can deliver value (P1) and be trained (P2) without a formal evaluation workflow.
 
@@ -64,7 +64,7 @@ A user wants to understand how accurate the prediction model is. They provide a 
 **Acceptance Scenarios**:
 
 1. **Given** a trained model and a test dataset of cards with known prices, **When** the user runs model evaluation, **Then** the system returns accuracy metrics including mean absolute error and median percentage error.
-2. **Given** a test dataset, **When** the evaluation completes, **Then** the system provides a per-card breakdown showing predicted vs. actual price for each card in the test set.
+2. **Given** a validation set, **When** the evaluation completes, **Then** the system provides a per-card breakdown showing predicted vs. actual price for each card in the validation set.
 
 ---
 
@@ -145,7 +145,7 @@ A user initiates model training or evaluation and wants to see that the system i
 ### Measurable Outcomes
 
 - **SC-001**: The system produces a price estimate for any valid card input in under 2 seconds.
-- **SC-002**: On a held-out test set, the model achieves a median percentage error of 50% or less (i.e., for the median card, the prediction is within 50% of the actual price).
+- **SC-002**: On a validation set, the model achieves a median percentage error of 50% or less (i.e., for the median card, the prediction is within 50% of the actual price).
 - **SC-003**: The model correctly distinguishes price tiers — cards predicted in the top 20% by price should overlap with at least 60% of actual top-20% cards.
 - **SC-004**: Training on a dataset of 10,000+ cards completes within 10 minutes on a standard workstation.
 - **SC-005**: Predictions are reproducible — running the same input through the same model version yields identical results 100% of the time.

@@ -80,7 +80,7 @@ A model developer wants to evaluate how well the transformer architecture perfor
 
 **Why this priority**: Evaluation confirms the architecture choice is sound for this specific task. It depends on having a working model (P1) that produces predictions (P2).
 
-**Independent Test**: Can be tested by running the trained model against the held-out validation dataset and verifying that accuracy metrics meet the thresholds defined in feature 001.
+**Independent Test**: Can be tested by running the trained model against the validation set and verifying that accuracy metrics meet the thresholds defined in feature 001.
 
 **Acceptance Scenarios**:
 
@@ -189,7 +189,7 @@ Input token IDs (from standard tokenizer)
 
 - **SC-001**: Model training completes on a GeForce RTX 3060 Ti (8GB VRAM) without out-of-memory errors, using the full training dataset.
 - **SC-002**: Peak VRAM usage during training stays below 8GB as measured by GPU monitoring tools.
-- **SC-003**: The trained model achieves a median absolute error of 0.25 or less in shifted-log price space (`log(price + 2)`) on the held-out validation dataset. This replaces the original median percentage error target from feature 001 SC-002 because the shifted-log transform intentionally compresses price differences below the €2 bulk threshold, making EUR percentage error misleading (bulk cards at €0.02 predicted as €0.06 register as 200% error despite being negligible in log space). The 0.25 threshold is derived from the original 50% EUR percentage error goal: a 50% price error maps to ~0.22–0.29 in shifted-log space across the non-bulk price range (€2–€50), so 0.25 is the representative midpoint.
+- **SC-003**: The trained model achieves a median absolute error of 0.25 or less in shifted-log price space (`log(price + 2)`) on the validation set. This replaces the original median percentage error target from feature 001 SC-002 because the shifted-log transform intentionally compresses price differences below the €2 bulk threshold, making EUR percentage error misleading (bulk cards at €0.02 predicted as €0.06 register as 200% error despite being negligible in log space). The 0.25 threshold is derived from the original 50% EUR percentage error goal: a 50% price error maps to ~0.22–0.29 in shifted-log space across the non-bulk price range (€2–€50), so 0.25 is the representative midpoint.
 - **SC-004**: Single-card inference completes in under 100 milliseconds, well within the 3-second endpoint requirement from feature 005.
 - **SC-005**: Training on the full dataset (20,000+ cards) completes within 10 minutes on the target hardware (per feature 001 SC-004).
 - **SC-006**: Training loss consistently decreases over the course of training, demonstrating that the model learns from the data rather than producing random predictions.

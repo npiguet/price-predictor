@@ -14,7 +14,7 @@ price-predictor train transformer [options]
 - `--prices-path` — AllPricesToday.json path (default: `resources/AllPricesToday.json`)
 - `--printings-path` — AllPrintings.json path (default: `resources/AllPrintings.json`)
 - `--model-output` — Model artifact output directory (default: `./models/<model>/`)
-- `--validation-fraction` — Train/test split ratio (default: `0.2`)
+- `--validation-fraction` — Validation fraction (default: `0.2`)
 - `--random-seed` — Random seed (default: `42`)
 
 **Transformer-specific options**:

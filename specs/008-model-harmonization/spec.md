@@ -100,7 +100,7 @@ An API consumer sends a card in the converted text format to the prediction endp
 - **FR-002**: The `train` command MUST use converted card text files from the `./output` folder as the sole training input for all models. Raw Forge card scripts MUST NOT be used directly for training.
 - **FR-003**: The `train` command MUST save each model's output artifacts to a dedicated subdirectory under `./models/` named after the model identifier (e.g., `./models/sklearn/`, `./models/transformer/`). All models MUST use the same versioning convention: timestamped artifact filenames plus a `latest` copy.
 - **FR-004**: The `predict` command MUST default to loading the model from the corresponding `./models/<model>/` subdirectory when no explicit model path is provided.
-- **FR-005**: The `train` command MUST retain all model-specific tuning parameters (e.g., batch size, epochs, learning rate for transformer; test split, random seed for sklearn) as optional arguments.
+- **FR-005**: The `train` command MUST retain all model-specific tuning parameters (e.g., batch size, epochs, learning rate for transformer; validation fraction, random seed for sklearn) as optional arguments.
 - **FR-006**: The CLI MUST provide a single `predict` command that accepts a positional model argument with the same allowed values as `train`.
 - **FR-007**: The `predict` command MUST accept exactly one of two mutually exclusive input methods: `--file` / `-f` (path to a converted card text file) or `--card` / `-c` (inline multiline string in converted card text format).
 - **FR-008**: The `predict` command MUST run prediction locally by calling the relevant model's inference logic directly, without requiring or contacting the REST service.
