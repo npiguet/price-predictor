@@ -1,6 +1,6 @@
 """Estimate the split-half reliability of the per-card winnability labels.
 
-``train-encoder``'s ``val corr (pred vs target)`` numbers only mean
+``train-encoder``'s ``validation corr (pred vs target)`` numbers only mean
 something relative to a ceiling. The labels in ``cards-played.txt`` are
 aggregated from a finite pile of games and then shrunk toward neutral,
 so even a perfect model cannot correlate with the noise in the labels
@@ -18,7 +18,7 @@ per label:
           standard correction that projects the reliability up to the
           full game count.
 
-Compare your latest ``val corr`` line against ``r_full``: a model corr
+Compare your latest ``validation corr`` line against ``r_full``: a model corr
 already near ``r_full`` means there is essentially no signal left to
 chase, and a low ``r_full`` on a colour lift explains a low model corr
 without anything being wrong.
@@ -134,7 +134,7 @@ def main() -> int:
 
     print(
         "\nCompare 'r_full (SB)' against the latest "
-        "'val corr (pred vs target)' line from train-encoder:\n"
+        "'validation corr (pred vs target)' line from train-encoder:\n"
         "  model corr near r_full  -> at the ceiling; little signal left.\n"
         "  model corr well below   -> headroom remains.\n"
         "  low r_full (esp. colour lifts) -> the label itself is noisy; "
