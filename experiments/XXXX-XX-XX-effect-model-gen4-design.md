@@ -132,7 +132,7 @@ Treasure and a creature, Forge's AI cast Deadly Dispute this way on every seed t
 2026-11-23 pilot played only AI against AI, and at least 17 of its 5,080 casts with a sacrifice cost
 were paid this way, some with another untapped source of the paid colour. That count is a lower
 bound: collection keeps one record per kind of mana ability per game, so most such casts cannot be
-checked. Gen-3's random seat, a seat that draws its plays at random among the legal ones, pays its
+checked. Gen-3's random player, a seat that draws its plays at random among the legal ones, pays its
 mana through the same AI code and inherits the fault. Gen-3 leaves Forge's payment code as it is.
 
 ### An ability two saga chapters grant reaches the model with no text
@@ -283,7 +283,7 @@ first collection, so that every record in the corpus keys these lines the same w
 spend.** A trial payment of the mana, run before the decision, names the sources it would use, and
 the cost part chooses among the others. A source that only taps for mana stays available to the
 cost, because tapping does not move it: tapping Llanowar Elves for {G} and then sacrificing them is
-legal. The random seat draws its sacrifice the same way. Before each part pays, the payment also
+legal. The random player draws its sacrifice the same way. Before each part pays, the payment also
 checks that the cards decided for it are still where they were, and refuses the cast otherwise. A
 refused spell's card goes back to the zone it was cast from, instead of staying in the stack zone
 with nothing on the stack, as it does in gen-3. The change is in Forge's AI and cost code, before gen-4's first collection, so that no

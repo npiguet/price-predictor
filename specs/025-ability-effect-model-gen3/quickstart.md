@@ -237,7 +237,7 @@ if (-not (Test-Path variable:auditStart)) { $auditStart = Run-Start "$gen3\scrat
 $audit = "$gen3\scratch\$auditStart-fork-fidelity"
 if (-not (Test-Path variable:auditChecksStart)) { $auditChecksStart = Run-Start "$gen3\scratch" fork-fidelity-checks }
 $auditChecks = "$gen3\scratch\$auditChecksStart-fork-fidelity-checks"
-Run-Logged $audit "$py -u -m sealed match-outcomes --workers 6 --effect-records $audit --cards-folder $gen3\converted\cardsfolder --outcomes-dir $audit --random-seat-share 0.25 --random-seat-probability 0.5 --interventions-per-game 4 --probes-per-game 4 --directed-fork-rules $rules --directed-fork-probabilities $probabilities --count-dropped-events"
+Run-Logged $audit "$py -u -m sealed match-outcomes --workers 6 --effect-records $audit --cards-folder $gen3\converted\cardsfolder --outcomes-dir $audit --random-player-share 0.25 --random-player-probability 0.5 --interventions-per-game 4 --probes-per-game 4 --directed-fork-rules $rules --directed-fork-probabilities $probabilities --count-dropped-events"
 Run-Logged $auditChecks "$py -u -m effects validate-corpus --effect-records $audit $cards --variant-scripts $variants"
 ```
 
@@ -245,9 +245,9 @@ The collection itself, one run directory per collecting command under `$gen3\rec
 first:
 
 - `$runFlags`, the flags all six collecting commands take (`--workers`, the three decision-sampling
-  rates, the fork and random-seat flags). Gen 3 keeps gen-2's rates, with the three
+  rates, the fork and random-player flags). Gen 3 keeps gen-2's rates, with the three
   decision-sampling rates at their defaults:
-  `$runFlags = "--workers 6 --count-dropped-events --random-seat-share 0.25 --random-seat-probability 0.5 --interventions-per-game 4 --probes-per-game 4"`;
+  `$runFlags = "--workers 6 --count-dropped-events --random-player-share 0.25 --random-player-probability 0.5 --interventions-per-game 4 --probes-per-game 4"`;
 - `$coverageFlags`, the budget flags of `collect-coverage` (`--decks-per-round`,
   `--target-records`, `--no-progress-rounds`), `""` for its defaults;
 - `$variantFlags`, the budget flags of `collect-variants` (`--decks-per-round`,
@@ -337,7 +337,7 @@ After the first full gen-3 round, the directed-fork list is decided from gen-3 c
 it stays as Stage 1 decided it from gen-2's counts: a pilot is too small to say which rules are
 rare, and its directed forks count as records of the rules they forced. Run `directed-rules` on
 `$counts`, the round's `rule-counts` above. It decides the list from the `forge_ai` and
-`random_seat` records alone: `aimed` records are the directed forks' own, and `fork` records
+`random_player` records alone: `aimed` records are the directed forks' own, and `fork` records
 re-record a live moment, so a rule whose side only they show (118.12b's `fires` side in the
 2026-11-21 review pilots) stays on the list. The probabilities file still counts the `aimed`
 records toward a side. The command rewrites the three files

@@ -258,7 +258,7 @@ Output layout under `--output`:
 - A training game's record acting through a held-out text (a token or variant script printing it, or
   its template under `--holdout-unit template`) is not written, and is counted under the
   `dropped-held-out-text` stratum.
-- A written record keeps its source's generation: `random_seat` is written only where the source
+- A written record keeps its source's generation: `random_player` is written only where the source
   carried it.
 - Reports, per class and per stratum: records read, records kept, records the cap dropped, and the
   unique ability texts each output holds.

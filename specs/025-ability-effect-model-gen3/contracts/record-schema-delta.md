@@ -11,7 +11,7 @@ within gen-3. Relative to gen-2 a field may change meaning or go away.
 ## Version
 
 - Every gen-3 record carries `"generation": 3` as its first envelope member after `record_id`.
-- Readers decide a record's generation by `generation`, else by `random_seat` (gen-2), else gen-1.
+- Readers decide a record's generation by `generation`, else by `shard_generation.GEN_2_MEMBER`, the member every gen-2 record carries (gen-2), else gen-1.
 - A `generation` other than the integer `3` (`4`, `"3"`, `true`, `null`) names no generation:
   readers refuse the record.
 - `build-corpus`, `train-effect-model`, `evaluate-effect-model` and the probes accept gen-3 only.
@@ -618,7 +618,7 @@ loses as a step or phase ends with no `LoseMana` replacement (500.4).
     one that ceased to exist), never those left after Forge's check for illegal targets; a modal
     half's are its own: the charm's root's and its mode's, a fizzled charm's halves too;
   - a cost half: the chain's targets at its cast event, the refs `refs.targets` lists, after its
-    modes and any deferred targets are chosen (Forge chains a charm's modes, and the random seat
+    modes and any deferred targets are chosen (Forge chains a charm's modes, and the random player
     draws a charm's targets, after the card moves to the stack). A target chosen then that the
     board read before the move does not hold is added to its entities, as read at the cast event,
     with its own `controls`, `owns` and other card-field links;
@@ -758,7 +758,7 @@ loses as a step or phase ends with no `LoseMana` replacement (500.4).
   `this_turn.lands_played` has reached `max_land_plays`. `can_play` is `canPlayLand`'s answer;
   `affordable` and `has_legal_target` are `true`, `legal_targets` `[]` and `cost_after_adjustment`
   carries no mana. Its `ability` is the card's land-play trait, which the sidecar lists in
-  `dropped_keys`, as it does a permanent's plain cast. The random seat never draws one.
+  `dropped_keys`, as it does a permanent's plain cast. The random player never draws one.
 - `land_play_limit` is an identifier of its own, not `activation_limit`: `activation_limit` counts
   one ability's activations per turn or per game (`getLimitToCheck`, `getGameLimitToCheck`), while
   the land-play limit counts the turn's land plays against `max_land_plays`.

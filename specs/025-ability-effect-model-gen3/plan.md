@@ -65,7 +65,7 @@ record p99 195 on gen-2 records, more in gen-3
 | Principle | Status |
 |---|---|
 | I. Fast Automated Tests | **Pass.** Detectors, rule budgets, placement, the selection-set freeze and its standard errors, the relation layer's four properties, the averaged weights, the negative binomial and the rule mask are each pure functions tested without a JVM or, for the layer, on CPU with a tiny config. Collector changes and the fork operations are JUnit-tested on scripted Forge games as feature 023's are. Directed forks played forward are an `integration` test. |
-| II. Simplicity First | **Pass with notes.** Detectors are families, not one function per scenario (research R1). One enumerator serves decision records and the random seat. One scorer serves selection, reporting and the probe scripts. The clean break (M1) removes three compatibility paths instead of adding a fourth. |
+| II. Simplicity First | **Pass with notes.** Detectors are families, not one function per scenario (research R1). One enumerator serves decision records and the random player. One scorer serves selection, reporting and the probe scripts. The clean break (M1) removes three compatibility paths instead of adding a fourth. |
 | III. Data Integrity | **Pass.** The schema change is versioned by `generation` (FR-018), and every consumer but `rule-counts` refuses earlier generations. Gen-3 is collected from scratch, so no migration is needed (Assumptions). Placement, halves, subsampling and rule copies are seeded and deterministic for a given corpus. Placement is no longer stable across corpus growth (R3); the docs that promised it are corrected. Map snapshot, selection set and checkpoints each carry content digests. |
 | IV. DDD & Separation of Concerns | **Pass.** Detectors, budgets, placement, the selection set, score scales and rule outcomes live in `effects/domain`. Orchestration lives in `application`, IO and the CLI in `infrastructure`. The architecture exception covers `relation_attention.py`. Probe cores move into the package, so `scripts/` imports `effects` and never the reverse. Board preconditions live in `forge-connector` (FR-078). |
 | V. Forge Interoperability | **N/A.** The stub library and remote API are untouched. Collection stays in `forge-connector`'s worker role. Engine changes are new commits on `effect-record-hooks`. |
@@ -142,7 +142,7 @@ permanent.
 **Stage-3 pilot, measured (T079, 2026-11-02): bytes per game more than double, so stage 5 waits on
 the user's decision.** Gen-3 writes about twenty times gen-2's gzipped bytes per game and plays about
 half as many games per worker-hour. Both runs are `match-outcomes --effect-records
---random-seat-share 0.25 --random-seat-probability 0.5` at the default caps (`--playability-rate
+--random-player-share 0.25 --random-player-probability 0.5` at the default caps (`--playability-rate
 0.1`, two interventions and two probes per game). The gen-3 pilot adds `--count-dropped-events`
 (`output/effects/records-gen3-pilot/`, 10 workers, 30 minutes). The gen-2 baseline is the full-strength
 run that fed `corpus-gen2` (run `e4713c96`, `output/effects/records-gen2/full-strength/`, 12 workers,
@@ -291,7 +291,7 @@ forge-connector/src/main/java/com/pricepredictor/connector/
 │   ├── CollectionCaps.java                        # directed-fork and dropped-event properties
 │   └── directed/                                  # NEW: DirectedRules, DirectedRule, BoardPrecondition, Binding,
 │                                                  #      ForkOperation, KeywordEdit, the ten operations, DirectedForkScheduler
-├── RandomSeatController.java, GamePlayer.java     # FR-040; seats inside a fork; JVM-lifetime directed counters
+├── RandomPlayerController.java, GamePlayer.java     # FR-040; seats inside a fork; JVM-lifetime directed counters
 ├── MatchWorkerMain.java                           # new properties
 └── DirectedRulesMain.java                         # NEW: print registered rule ids
 
@@ -382,7 +382,7 @@ did not cover:
 | Map (FR-015…017) | `scripts/rules_heads_workflow.js`, `rules_catalogue.py gen3-fields`, `rules/MODEL-FIELDS.md` |
 | Schema and envelope (FR-018…020) | `EffectRecord.java`, `records.py`, `record_codec.py`, `shard_generation.py`, `shard_io.require_generation`; schema-compatibility tests; base contract |
 | Lines of a permanent (FR-021…023) | `EntityJson`, `SnapshotBuilder`, `ProvenanceResolver` |
-| Snapshot, links, records (FR-024…042) | `SnapshotBuilder`, `EntityJson`, `PlayerJson`, `FloatingEffects`, `CombatStepBracket`, `BusBracketCollector`, `HeldResolutionWindow`, `PriorityCandidates`, `PlayabilityVerdict`, `PlayabilityChannel`, `MustBlock`, `ClauseOutcomeRouter`, `RunParamNormalizer`, `StackBrackets`, `RandomSeatController`; three hooks; `collect_coverage.py`; `validate_corpus.py`, `field_coverage.py` |
+| Snapshot, links, records (FR-024…042) | `SnapshotBuilder`, `EntityJson`, `PlayerJson`, `FloatingEffects`, `CombatStepBracket`, `BusBracketCollector`, `HeldResolutionWindow`, `PriorityCandidates`, `PlayabilityVerdict`, `PlayabilityChannel`, `MustBlock`, `ClauseOutcomeRouter`, `RunParamNormalizer`, `StackBrackets`, `RandomPlayerController`; three hooks; `collect_coverage.py`; `validate_corpus.py`, `field_coverage.py` |
 | Model input (FR-043…045) | `effect_head_input.py`, `state_snapshot.py`, `effect_model.py`, `kept_keyword_flags.py`, `scan_keyword_flags.py`, `train_effect_model.py` (e-dim) |
 | Relation trunk (FR-046…051) | `relation_attention.py`, `relation_types.py`, `effect_head_input.SurfaceBuilder`, `surface_collation.py`, `surface_batching._masked` |
 | Outputs (FR-052…053b) | `effect_head_layout.py`, `effect_targets.py`, `entity_field_targets.py`, `aux_heads.py`, `aux_head_targets.py`, `effect_model.py` |
@@ -396,7 +396,7 @@ Five requirements are easy to lose between owners:
 
 - **FR-028 and FR-029** need the state-based-loop hook in Forge, the `beginBracket` change and the
   dropped-event count to land together, or a pilot files loop deaths in trigger records.
-- **FR-033's enumerator** and **FR-040's random-seat filter** both read `PriorityCandidates`; the seat
+- **FR-033's enumerator** and **FR-040's random-player filter** both read `PriorityCandidates`; the seat
   must switch to it in the same change, or its plays and its records disagree on `can_play`.
 - **FR-061's mask** is built on the host from `curation`, but the gate's per-row mask is in
   `effect_losses._gate_term`. A test must check that a hard-masked added copy trains the gate only on

@@ -73,7 +73,7 @@ Reused unchanged
 - Gen-2's lethality copies ([gen-2 spec](2026-10-06-ability-effect-model-gen2.md) § 9).
 - `build-corpus`'s class budgets, water-filling allocator, reuse cap and repacking, beside
   which § 12 adds rule budgets.
-- The random seat and its share of matches ([gen-2 spec](2026-10-06-ability-effect-model-gen2.md) § 6.1).
+- The random player and its share of matches ([gen-2 spec](2026-10-06-ability-effect-model-gen2.md) § 6.1).
 - The knowledge-probe suite and its scorecards ([gen-2 spec](2026-10-06-ability-effect-model-gen2.md) § 11.2), which § 14 extends.
 
 Out of scope
@@ -84,7 +84,7 @@ Out of scope
   mask modes only).
 - Puzzle-style starting states as a source of rule records: considered once detectors and
   directed forks show which rules remain.
-- A larger random-seat share, or a softer random seat.
+- A larger random-player share, or a softer random player.
 - A directed fork that forces more than one play, a play made in response to a spell on the
   stack, or a charm's modes (§ 6).
 - Lethality copies for combat: decided once the gen-3 combat changes (§ 8.6) are measured.
@@ -247,7 +247,7 @@ minimal pair of boards on which changing one fact flips the rule's outcome.
   `rule-counts` (§ 15).
 - Per rule, the counts separate records in which the rule's effect happens from records
   in which it does not.
-- Each count is split into four sources: natural records of random-seat games, natural
+- Each count is split into four sources: natural records of random-player games, natural
   records of games between two Forge AIs, aimed records (§ 5.3), and fork records, each of
   the last two whatever its game. A gen-2 record is natural.
 - A fork record is the record of a damage-step probe, an intervention or a protection fork.
@@ -287,7 +287,7 @@ from a real game.
   records are tagged afterwards by the rule detectors (§ 5.1) like any other record. The
   worker makes no call to Python during a game. The decisions
   that produced the forked board are the live game's.
-- From the fork on, each seat keeps its live controller, Forge AI or random seat, and
+- From the fork on, each seat keeps its live controller, Forge AI or random player, and
   decides afresh, as in interventional forks. A fork is kept whether or not its decisions
   match the ones the live game goes on to make.
 - Each variant's change is classified into one fork operation, or marked unclassifiable
@@ -518,7 +518,7 @@ bracket they follow.
   `timing` is false outside its player's turn or where the player could not cast a sorcery
   and the play has no flash, and its failed checks are among `whose_turn`, `casting_speed`,
   `zone`, `static_prohibition` and `land_play_limit`.
-- The random seat leaves land plays to the Forge AI, as in gen-2: it never draws a
+- The random player leaves land plays to the Forge AI, as in gen-2: it never draws a
   land-play candidate.
   The AI's playability hook produces no decision records, because Forge filters a spell on
   timing before the hook and calls it for the player with priority only.
@@ -530,7 +530,7 @@ bracket they follow.
     did not cast it narrow no cross-target rule, and are left on it as they were;
   - a charm judged by how many of its offered modes have reachable targets in every clause of
     the mode.
-- The random seat filters its own plays on the same verdict.
+- The random player filters its own plays on the same verdict.
 - `legal_targets` lists every card and player the rules allow as a target of the
   candidate before any target is chosen, whatever the AI would choose or left chosen. A
   spell or ability on the stack it may target is listed as its card.
@@ -573,7 +573,7 @@ bracket they follow.
   | plain | not special and not zone |
 
 - A run whose `--playability-rate` is 1 evaluates every candidate and writes every special one.
-- The random seat draws from every enumerated candidate, written or not.
+- The random player draws from every enumerated candidate, written or not.
 
 ## 8.9 Resolution branches
 
@@ -610,12 +610,12 @@ keyed as `attributed_to` spells the segment; `[]` where none resolved.
 - A coverage round targets the cards named in the scenarios of the rules § 6 registers for
   their gen-2 counts.
 
-## 8.12 Keying, random seat and dropped events
+## 8.12 Keying, random player and dropped events
 
 - A charm mode cast through Flashback is keyed to a sidecar line.
 - An ability a clone gains from the card it copies is keyed to that card's line.
 - A variant record's key names its file under `variant-scripts/`.
-- The random seat does not repeat a free activation whose resolution changes nothing.
+- The random player does not repeat a free activation whose resolution changes nothing.
 - Under `--count-dropped-events`, the collector counts each event that arrives while no
   record is open, by event type and engine phase.
 - At the untap boundary the collector writes no `continuous` record and forces no
@@ -1226,7 +1226,7 @@ get examples from three sources, in amounts per-rule rebalancing sets:
 ## 12.4 Strata and refusals
 
 - The game-disjoint stratum keeps games between two Forge AIs. The card-disjoint stratum
-  keeps a game naming a held-out card, random-seat games included, when the game resolves a
+  keeps a game naming a held-out card, random-player games included, when the game resolves a
   held-out text and every held-out text it resolves has fewer than `--card-disjoint-text-cap`
   games in the stratum (0 sets no cap). A held-out game it does not keep is written to no
   stratum.
@@ -1609,7 +1609,7 @@ Exit codes
 |---|---|
 | 0 | success |
 | 1 | a startup check failed; or, at `build-corpus` (the rule tests) or the freeze of the selection set, a validation component missed its precision target or a grid cell is empty; or, in training, a validation component had nothing to score (§ 14.2) |
-| 2 | `match-outcomes` only: a sampling rate outside [0, 1], or a candidate rate above `--playability-rate` (the sealed CLI's code for a refused flag, as for the random-seat flags) |
+| 2 | `match-outcomes` only: a sampling rate outside [0, 1], or a candidate rate above `--playability-rate` (the sealed CLI's code for a refused flag, as for the random-player flags) |
 
 Printed output
 

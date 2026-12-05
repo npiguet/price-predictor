@@ -26,7 +26,7 @@ effect half. A record names the ability that acted by its provenance key, the sc
 trait kind and index of the Forge trait. A sidecar is the file beside each converted card that maps
 those keys to the card's rendered ability lines. An output field is one quantity the effect head
 predicts for a card or a player, such as damage taken or life change, and the gate is the head's
-predicted chance that a card is affected at all. The random seat is a player that makes a random
+predicted chance that a card is affected at all. The random player is a player that makes a random
 legal choice at a share of its decisions instead of the Forge AI's. A probe fork is a copy of the
 game, taken at the combat damage step, in which one keyword is stripped from one creature to see
 what changes.
@@ -250,7 +250,7 @@ answered, so a sorcery the AI weighs during the opponent's turn is written as pl
 
 **The AI writes only candidates that already passed `canPlay`.** `AiController.canPlayAndPayFor`
 returns before the hook for a candidate that fails it, so every `can_play = false` in the corpus
-comes from the random seat.
+comes from the random player.
 
 **On the AI seat, gen-1 and gen-2 `has_legal_target` and `affordable` record the AI's choices
 rather than the rules.** `has_legal_target` reads whether the AI had set targets on the candidate.
@@ -258,7 +258,7 @@ The AI sets targets only when its evaluation gets that far and finds a target it
 candidate the AI put off is written with no legal target. `affordable` comes from
 `ComputerUtilCost.canPayCost`, which applies the AI's cost preferences on top of the rules. It
 refuses a planeswalker's last loyalty and a Ward cost the AI dislikes, and it draws from the shared
-random stream to decide. The random seat uses the same cost check, and walks a charm's leftover
+random stream to decide. The random player uses the same cost check, and walks a charm's leftover
 chain of chosen modes instead of the modes the charm offers. Verdict-head results and probes on
 gen-1 and gen-2 records inherit all of these errors.
 
@@ -429,10 +429,10 @@ run name files like `cardsfolder/a/a_cosmos_charger_variant_5001.txt` instead of
 path, so the key resolves to no text, and the record is dropped or kept without text rather than
 failing the build. The cause has not been looked into.
 
-### The random seat can repeat a free activation that changes nothing
+### The random player can repeat a free activation that changes nothing
 
-**The random seat never passes while an ability is still activatable.** In one gen-2 coverage game,
-the random seat activated the Gigantoplasm's granted ability about 2,190 times in a single turn, at
+**The random player never passes while an ability is still activatable.** In one gen-2 coverage game,
+the random player activated the Gigantoplasm's granted ability about 2,190 times in a single turn, at
 X = 0. Each activation cost nothing and resolved to an empty change. The ability sets base power and
 toughness, which sits below the creature's +2/+2 boost, so the creature stayed a 2/2 rather than
 dying as a 0/0. Once such records are keyed, the corpus's per-text cap trims the repeats to a
@@ -492,7 +492,7 @@ the plan rests on them:
    a verdict failed, whose turn it is, combat as it starts, each action's state-based deaths in the
    action's own record, and gen-2's collector defects closed.
 
-The subsections below take these in order, then the random seat's share, which the per-rule counts
+The subsections below take these in order, then the random player's share, which the per-rule counts
 settle, and one option still open. Each points to its outcome
 in [Result](#result) where one exists. The catalogue, the mapping of rules to inputs and outputs,
 and the fixes to gen-2's defects have run so far, and no gen-3 corpus has been collected.
@@ -542,7 +542,7 @@ reaches. The order in which to fill those can follow how often each rule's mecha
 sets collection draws from.
 
 **The counts keep aimed records apart from natural ones.** Each rule's count is split three ways:
-random-seat games, games between two Forge AIs, and records from collection aimed at a rule. On
+random-player games, games between two Forge AIs, and records from collection aimed at a rule. On
 gen-2's corpus the third column is empty. On a gen-3 corpus, directed forks and coverage rounds add
 records for exactly the rules self-play misses. Counted with the natural records, they would make a
 rule look covered by self-play when no natural game shows it. Aimed records also never become rule
@@ -632,7 +632,7 @@ in gen-3.** From the fork on, each seat decides afresh with its own controller. 
 kind of choice through its own callback: targets, modes, payment, attackers and blockers. Forcing one
 choice would mean overriding that callback inside the fork's controllers, for every kind of choice a
 variant names. A variant that differs by timing needs the fork to wait for another step, which
-changes when the collector forks rather than what the board holds. Random-seat games already hold
+changes when the collector forks rather than what the board holds. Random-player games already hold
 the choices Forge's AI would not make.
 
 **The collector checks each enabled rule's board precondition at each phase boundary, the moment
@@ -1326,11 +1326,11 @@ and the horsemanship blocker's lift against flying and fear attackers should fal
 AI's hook passes only the candidate, before the AI evaluates it and ahead of its `canPlay` filter.
 The collector's `PlayabilityVerdict` checks mana and additional costs without the AI's cost
 preferences. It counts each targeting clause's candidates against the clause's minimum. It judges a
-charm by how many of its offered modes have reachable targets. The random seat filters its own
+charm by how many of its offered modes have reachable targets. The random player filters its own
 plays on the same verdict.
 
 **Each candidate carries a fourth verdict bit, `timing`, and Forge's own answer is the label.** The
-bit holds `canCastTiming`, computed by `PlayabilityVerdict` for the AI seat and the random seat
+bit holds `canCastTiming`, computed by `PlayabilityVerdict` for the AI seat and the random player
 alike. Recomputing the rule in Python from the snapshot would miss what Forge already applies:
 
 - flash granted by a static, such as Leyline of Anticipation or Vedalken Orrery;
@@ -1456,7 +1456,7 @@ its timing: rule 305.3 lets a player play a land only on their own turn, where a
 `whose_turn` is a restriction its own text adds. A land therefore counts `whose_turn` beside
 `casting_speed`, and is special only for the reasons a spell is, the land-play limit among them.
 
-**The random seat still draws from every enumerated candidate.** Sampling decides which candidates
+**The random player still draws from every enumerated candidate.** Sampling decides which candidates
 are written, not which the seat may play, so its plays and its records still agree on every
 candidate they share.
 
@@ -1604,30 +1604,30 @@ each fixed on master.
   `assignment_choices`.
 - **Abilities reached through Flashback or a clone's copy are keyed.** The plays they record are
   ones the model should learn from. The variant keys under the card tree are looked into.
-- **The random seat stops looping on a free, repeatable ability**, and the snapshot's report of a
+- **The random player stops looping on a free, repeatable ability**, and the snapshot's report of a
   set base under a boost is checked on more cards than the Gigantoplasm.
 
-### The random seat keeps gen-2's share of one match in four
+### The random player keeps gen-2's share of one match in four
 
-**Gen-3 keeps gen-2's random-seat share.** The rules the per-rule counts over gen-2's corpus find
+**Gen-3 keeps gen-2's random-player share.** The rules the per-rule counts over gen-2's corpus find
 rare or one-sided go to directed forks and to a coverage round of their scenarios' cards instead
 ([above](#a-directed-fork-needs-an-operation-and-a-trigger-on-the-live-board)). The paragraphs below
 give the case for and against a larger share.
 
-**Gen-3 could put a random seat in far more matches than gen-2's one in four.** One option is a
-random seat in every match, acting at random at half its decisions. Gen-2's second pilot found that
-a random seat does not lengthen a game: its games ended on a median turn of 18, against 19 for games
+**Gen-3 could put a random player in far more matches than gen-2's one in four.** One option is a
+random player in every match, acting at random at half its decisions. Gen-2's second pilot found that
+a random player does not lengthen a game: its games ended on a median turn of 18, against 19 for games
 between two Forge AIs. Its records hold the outcomes Forge's AI never chooses, such as Bolt aimed at
 an 8/8 or a block the AI would not make. Every `can_play = false` in the corpus comes from it,
 because the AI records only the candidates that already passed its own legality check.
 
-**Five things count against a random seat in every match.**
+**Five things count against a random player in every match.**
 
 - **Random choices vary the outcome, not the rule.** Most rules the corpus lacks need a card or a
   board that self-play rarely deals: two legends, a Saga, a battle, an anthem beside a −1/−1
-  effect. A random seat changes what happens to the cards on the table and brings no new ones.
+  effect. A random player changes what happens to the cards on the table and brings no new ones.
   Coverage decks and directed forks are what bring them.
-- **Random-seat boards are thinner.** In the second pilot they held 4.40 creatures per record,
+- **Random-player boards are thinner.** In the second pilot they held 4.40 creatures per record,
   against 5.62 in games between two Forge AIs, because random attacks and blocks lose creatures.
   The rules that need crowded boards, such as layers, the legend rule and combats with several
   blockers, would grow rarer.
@@ -1635,19 +1635,19 @@ because the AI records only the candidates that already passed its own legality 
   fewer complex combats. In gen-2 that applied to a quarter of the corpus. In every match it applies
   to all of it.
 - **The validation strata would have no games between two Forge AIs.** Nothing would then measure
-  the model on the boards Forge's own play produces, the comparison gen-2's random-seat slice is
+  the model on the boards Forge's own play produces, the comparison gen-2's random-player slice is
   scored against.
 - **Wasted records and the looping play grow with the share.** Random targets on a wide board
   mostly produce a resolution that changes nothing, which gen-2 accepted as a limit. The looping
   free activation has to be fixed first.
 
-**The per-rule detectors decide the share.** Gen-2's records carry the random-seat flag, so the
-detectors run over gen-2's corpus can count each rule per game in random-seat games and in games
-between two Forge AIs. A rule found mostly in random-seat games argues for a larger share, and one
+**The per-rule detectors decide the share.** Gen-2's records carry the random-player flag, so the
+detectors run over gen-2's corpus can count each rule per game in random-player games and in games
+between two Forge AIs. A rule found mostly in random-player games argues for a larger share, and one
 found only in rich boards argues against. Whatever share is chosen, the validation strata keep
 games between two Forge AIs.
 
-**A softer random seat stays outside gen-3.** Instead of drawing uniformly at half its decisions,
+**A softer random player stays outside gen-3.** Instead of drawing uniformly at half its decisions,
 the seat would choose among the Forge AI's better options with some temperature. Its play would
 stay plausible but differ from the AI's, without throwing creatures away. It depends on whether
 Forge's AI exposes a ranking of its options, which has not been checked.
@@ -2198,9 +2198,9 @@ line gives every field's card-disjoint explained deviance, and each run's "Const
 
 - **Rerun the map against master's targets**, then make the input and output changes in the order
   the Description sets, rerunning the map after each to count what it made learnable.
-- **Run the per-rule detectors over gen-2's corpus.** The counts, split by random-seat games, games
+- **Run the per-rule detectors over gen-2's corpus.** The counts, split by random-player games, games
   between two Forge AIs and aimed records, say which rules self-play covers,
-  which need directed forks, and how large a share of matches the random seat should get.
+  which need directed forks, and how large a share of matches the random player should get.
 - **Classify the scenarios' variant changes into fork operations**, build all ten operations and
   a board precondition for each rule enabled for directed forks, and leave puzzle-style setups for
   the rules that remain.

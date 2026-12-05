@@ -61,7 +61,7 @@ table and, through `MaskedTemplate`, the holdout.
 
 | Field | Type | Kinds | Rule |
 |---|---|---|---|
-| `random_seat` | bool | all | `actor_player` is the random seat. Absent (gen-1) reads `false` |
+| `random_player` | bool | all | `actor_player` is the random player. Absent (gen-1) reads `false` |
 | `what_if` | bool | `playability`/`attackers`, `blockers` | real decision `false`, what-if `true`. Absent (gen-1) reads unknown |
 | `actor_player` | player id | `playability` | **redefined** (FR-030a): the deciding player — candidates' controller (`attackers`), blockers' controller (`blockers`), candidate ability's controller (`decision`). Gen-1 shards keep the active player / attacking player meaning |
 | `link_id` | string | `resolution` | **widened** (FR-029d): joins one cost record with every effect half of its resolution, one per chosen mode for a patched modal resolution |
@@ -69,12 +69,12 @@ table and, through `MaskedTemplate`, the holdout.
 Both new fields are collection metadata, never model inputs: `test_schema_compatibility.py`
 checks that flipping either leaves `SurfaceBuilder.build` unchanged.
 
-**Shard generation**: a shard whose records carry `random_seat` is gen-2; one without it is gen-1.
+**Shard generation**: a shard whose records carry `random_player` is gen-2; one without it is gen-1.
 Readers that consume a records set refuse one that mixes the two (FR-033).
 
 Validation (`validate-corpus`):
 
-- A shard where any record carries `random_seat` carries it on every record.
+- A shard where any record carries `random_player` carries it on every record.
 - A shard where any legality record carries `what_if` carries it on every legality record.
 - `what_if` appears on no other kind.
 - A `link_id` joins exactly one cost half and at least one effect half. More than one effect half is
@@ -202,7 +202,7 @@ A charm root line has no amounts, so its amount targets are all masked.
 |---|---|
 | `rarity_bucket` | `1`, `2-4`, `5-19`, `20+` games (shared with the epoch line) |
 | `family` | `RuleFamily` |
-| `policy` | `on` / `off` (`random_seat`) |
+| `policy` | `on` / `off` (`random_player`) |
 | `decision` | `real` / `what-if` / `unknown` (`what_if`) |
 
 `measure` returns per-record losses and predictions; a pure `breakdowns.py` groups them by the keys

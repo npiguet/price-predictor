@@ -89,7 +89,7 @@ except where an ordering fix changed a line's or a face's order;
 ```bash
 python -m sealed match-outcomes --effect-records output/effects/records-pilot/ \
     --exclude-cards output/effects/holdout-cards.txt \
-    --random-seat-share 0.25 --random-seat-probability 0.5
+    --random-player-share 0.25 --random-player-probability 0.5
 # stop it (Ctrl-C) once the progress line shows a few hundred games
 python -m effects validate-corpus --effect-records output/effects/records-pilot/
 python -m effects field-coverage --effect-records output/effects/records-pilot/
@@ -98,24 +98,24 @@ python -m effects build-corpus --records-dir output/effects/records-pilot/ \
 ```
 
 Check: both envelope fields vary; `match-outcomes.txt` and `cards-played.txt` gained rows only for
-matches without a random seat; every real legality decision is present; a charm resolution has one
+matches without a random player; every real legality decision is present; a charm resolution has one
 effect half per chosen mode; the legality class holds real decisions only, since what-if queries
 are not collected at the default `--legality-rate` of 0; the manifest's per-family shortfalls,
 signatures and on/off-policy counts look as intended. The real block decisions against the random
-seat's attacks are what replaces the what-if queries, so raise `--random-seat-probability` if they
+player's attacks are what replaces the what-if queries, so raise `--random-player-probability` if they
 are too few.
 
 ## Stage 3 — full collection
 
 ```bash
-# depleted self-play with the random seat, for training; stop at 9,860 match rows
+# depleted self-play with the random player, for training; stop at 9,860 match rows
 python -m sealed match-outcomes --effect-records output/effects/records/depleted/ \
     --exclude-cards output/effects/holdout-cards.txt \
-    --random-seat-share 0.25 --random-seat-probability 0.5 \
+    --random-player-share 0.25 --random-player-probability 0.5 \
     --interventions-per-game 4 --probes-per-game 4
-# full strength with the random seat, for the card-disjoint stratum; stop at 3,150 match rows
+# full strength with the random player, for the card-disjoint stratum; stop at 3,150 match rows
 python -m sealed match-outcomes --effect-records output/effects/records/full-strength/ \
-    --random-seat-share 0.25 --random-seat-probability 0.5
+    --random-player-share 0.25 --random-player-probability 0.5
 # coverage of uncovered training cards
 python -m effects collect-coverage --training-corpus output/effects/records/depleted/ \
     --interventions-per-game 4 --probes-per-game 4

@@ -31,8 +31,8 @@ Collection (Java and the record envelope):
 
 | Existing concept | Where | Decision |
 |---|---|---|
-| `EffectRecord` (Java) | `FE/EffectRecord.java:238-270` (`toJson`, fixed field order); stamping `FE/CollectorContext.java:48-105` | **Extend** with `generation`, `aimed_at`, `directed`. `aimed_at` is stamped in `CollectorContext` as `random_seat` is (`:104`). |
-| `EffectRecord` (Python), `ShardGeneration` | `E/domain/records.py` (`random_seat` `:530`), `E/infrastructure/record_codec.py`, `E/domain/shard_generation.py` (`ShardGeneration.of` keys on `random_seat`) | **Extend** with `GEN_3`, keyed on `generation`. |
+| `EffectRecord` (Java) | `FE/EffectRecord.java:238-270` (`toJson`, fixed field order); stamping `FE/CollectorContext.java:48-105` | **Extend** with `generation`, `aimed_at`, `directed`. `aimed_at` is stamped in `CollectorContext` as `random_player` is (`:104`). |
+| `EffectRecord` (Python), `ShardGeneration` | `E/domain/records.py` (`random_player` `:530`), `E/infrastructure/record_codec.py`, `E/domain/shard_generation.py` (`ShardGeneration.of` keys on `random_player`) | **Extend** with `GEN_3`, keyed on `generation`. |
 | `refuse_mixed_generations` | `E/infrastructure/shard_io.py:423-434`; callers `build_corpus.py:522`, `train_effect_model.py:444`, `evaluation_context.py:181`, exit map `cli.py:738` | **Replace** with `require_generation(paths, GEN_3)`. `rule-counts` accepts gen-2 and gen-3. |
 | `PatchedCollectors`, `PatchHooks.REQUIRED` | `FE/PatchedCollectors.java`; `FE/PatchHooks.java:319-325` (18 hooks) | **Extend.** Three hooks are added (Decision C1). The handlers dispatch by `Game` identity so a fork can be recorded (Decision D4). |
 | `BusBracketCollector`, `HeldResolutionWindow`, `BusEventReader.isStateBasedLeave` | `FE/BusBracketCollector.java` (`beginBracket :131`, `fileMove :345`, `route :529`, `onPriority :579`); `FE/HeldResolutionWindow.java`; `FE/BusEventReader.java:99` | **Extend.** The held half's window is the state-based loop, not the frozen tracker (Decision C2). |
@@ -44,7 +44,7 @@ Collection (Java and the record envelope):
 | `ProvenanceResolver` | `FE/ProvenanceResolver.java:57-90`; Secondary handling `FC/FaceParser.java:445-461` | **Reuse.** It already resolves all five trait kinds. |
 | `PlayabilityVerdict`, `DecisionCandidate`, `PlayabilityChannel` | `FE/PlayabilityVerdict.java:38-105`; `FE/DecisionCandidate.java` (`legalTargetsOf :72-89`, cap `:21`); `FE/PlayabilityChannel.java:61-80, 180-237` | **Extend.** Add `timing`, `failed_checks` and the static-prohibition check. Lift the 32-target cap and the top-clause-only walk. Decision records come from a collector-side enumerator (Decision C3). Attackers records become one per attacker. |
 | `CollectionCaps` (Java and Python), flag plumbing | `FE/CollectionCaps.java`; `FC/MatchWorkerMain.java:223`; `src/sealed/infrastructure/effect_collection_flags.py:28` `add_cap_flags`; `src/sealed/infrastructure/cli.py:1017`; `E/domain/collection_caps.py` | **Extend** with the directed-fork properties and `effect.count.dropped.events`. `test_collection_caps.py` pins both spellings. |
-| Random seat | `FC/RandomSeatController.java:248-277` `playableCandidates`; `FC/RandomSeatLobbyPlayer.java:46-49`; `FC/GamePlayer.java:224-239` | **Extend** for FR-040 and for seats inside a fork (Decision D4). |
+| Random player | `FC/RandomPlayerController.java:248-277` `playableCandidates`; `FC/RandomPlayerLobbyPlayer.java:46-49`; `FC/GamePlayer.java:224-239` | **Extend** for FR-040 and for seats inside a fork (Decision D4). |
 
 Model, curation and evaluation (Python):
 
@@ -99,7 +99,7 @@ Concepts gen-3 adds, none colliding with an existing name once the renames below
 | `ControlScore`, `StratumScore` | `E/application/control_score.py` | `Validator.epoch` (`E/application/validation_pass.py:241-263`) and its compute-once `FloorCache :181-199`; the probe runner scoring a frozen set against one checkpoint, `scripts/effect_knowledge_probes/run.py:678 probe` with `ladder.score :89-110` |
 | `DirectedRule`, `BoardPrecondition`, fork operations | `FE/directed/` | `InterventionFork`, `DamageStepProbe`, `VariantRegistry` |
 | `DirectedForkScheduler` | `FE/directed/DirectedForkScheduler.java` | `InterventionScheduler.collect` (`FE/InterventionScheduler.java:43-60`, once per line per game through `interveneSeen :34`); `ProbeScheduler.collect :45-81` and its rotation over a flag's list, `probeFocus :89-96`; both called from `GameRecording.PhaseBridge.onPhase` (`FE/GameRecording.java:141-149`); per-game seeded `Random` as `InterventionFork :44` builds it; spend-when-taken in `ForkBudget` (`:52`, `:81`) |
-| `PriorityCandidates` | `FE/PriorityCandidates.java` | `RandomSeatController.playableCandidates`, the AI playability hook |
+| `PriorityCandidates` | `FE/PriorityCandidates.java` | `RandomPlayerController.playableCandidates`, the AI playability hook |
 | `ForkPlayForward` | `FE/ForkPlayForward.java` | `InterventionFork.forceResolution`; Forge's `AITest` driving `mainLoopStep` |
 | `FloatingEffects` (floating effects as command-zone objects) | `FE/FloatingEffects.java` | `LayerContributions.addCard` (`FE/LayerContributions.java:43-69`) over the same timestamp-keyed layer tables; `ContinuousChannel.record` skipping static id 0 (`FE/ContinuousChannel.java:79-83`); `ClauseOutcomeRouter.clauseResolving` (`FE/ClauseOutcomeRouter.java:87-103`); `EventAttribution.declaredDuration :203-215`; `SnapshotBuilder.emblems :209-217`; `ProvenanceResolver.effectSource :331-334` (Decision C4) |
 | Protection copies | `E/domain/protection_copies.py` | `lethality_counterfactuals.qualify :301` and `counterfactual :448`; `evasion_grid.edited :106` granting protection through `BoardEdit.grant_keyword` (`scripts/effect_knowledge_probes/board_edits.py:81`) and deciding the block by `may_block :63`; copies written by `_ShardWriter._train` (`E/application/corpus_write.py:186-205`) (Decision R5) |
@@ -164,8 +164,8 @@ package, because `src/effects` cannot import `scripts/` and training scores them
 | Sub-problem | Instances | Extraction |
 |---|---|---|
 | Fork run skeleton (asFork, spend budget, copyAndVerify, map objects, snapshot builder, run, catch `RuntimeException \| StackOverflowError`, emit with flags) | `InterventionFork.intervene`, `DamageStepProbe.probe`; directed forks third | `Forks.ForkRun` template |
-| Candidate enumeration with verdict | `RandomSeatController.playableCandidates`, the AI playability hook path; FR-033 third | `FE/PriorityCandidates.java` |
-| Targeting-clause walk | `PlayabilityVerdict.hasLegalTargets`, `DecisionCandidate.legalTargetsOf`, `RandomSeatController.targetingClausesOf :397-430` | `FE/TargetingClauses.java` |
+| Candidate enumeration with verdict | `RandomPlayerController.playableCandidates`, the AI playability hook path; FR-033 third | `FE/PriorityCandidates.java` |
+| Targeting-clause walk | `PlayabilityVerdict.hasLegalTargets`, `DecisionCandidate.legalTargetsOf`, `RandomPlayerController.targetingClausesOf :397-430` | `FE/TargetingClauses.java` |
 | Keyword normalize and strip | `ProbeScheduler.normalizeKeyword`, `DamageStepProbe.stripKeyword`; the keyword operation third | `FE/directed/KeywordEdit.java` |
 | Stable seeded ordering | `corpus_curation.game_hash :246`, `record_hash`, `validation_samples._sample_hash`, `admit_card_disjoint`'s shuffle, the probes' `common.stable_hash :45`, `sweeps.SweepSelector :297` | `E/domain/seeded_draw.py` (`stable_order(ids, seed)`, `smallest_k`) for placement, halves and the freeze subsampling |
 | Canonical JSON digest | `E/domain/canonical_digest.py:14` (blake2b-16), `probe_set.canonical_digest` (sha256) | one module with both variants; the selection set and the map snapshot use it |
@@ -303,7 +303,7 @@ The training supply is kept per game for a candidate pool (games whose game-disj
 ten times the share, plus every card-disjoint candidate), and folded after placement. Games outside
 the pool fold in the shard worker as today.
 
-A game counts as a random-seat game when any of its records carries `random_seat = true`; games never span
+A game counts as a random-player game when any of its records carries `random_player = true`; games never span
 shards, so the survey decides this per shard.
 
 **Rationale**: FR-068a's goal needs a global view. A per-game inventory is small. A pool avoids a
@@ -430,7 +430,7 @@ The loop boundary is the mechanism the spec's intent needs. Spec correction S1(1
 static, the existing affordability path, and every targeting clause through `TargetingClauses`.
 `can_play` is `canPlay` and `canCastTiming` and no static prohibition. A check Forge evaluates alone
 is reported under its own identifier; `checkOtherRestrictions` reports `script_restriction`.
-`legal_targets` is the union over clauses with no cap. The random seat reads the same enumerator.
+`legal_targets` is the union over clauses with no cap. The random player reads the same enumerator.
 The AI playability hook no longer produces decision records.
 
 The verdict must not write to the game. `cantBeCastAbility` calls `card.setCastSA(spell)` and
@@ -442,8 +442,8 @@ into `whose_turn`, `casting_speed`, `zone`, `static_prohibition` (`cantPlayLandA
 `land_play_limit` (`getLandsPlayedThisTurn() >= getMaxLandPlays()`, never under
 `getMaxLandPlaysInfinite()`). The limit gets its own identifier rather than `activation_limit`,
 which is `getLimitToCheck`/`getGameLimitToCheck` on one ability. Mana abilities stay out. The random
-seat filters land-play candidates out of its draw, keeping gen-2's rule that the AI makes land drops
-(`RandomSeatController.landDropPending`).
+player filters land-play candidates out of its draw, keeping gen-2's rule that the AI makes land drops
+(`RandomPlayerController.landDropPending`).
 
 **Rationale**: in the patched `canPlayAndPayFor` (`FA/AiController.java:840-868`), a spell returns
 `CantPlaySa` before the hook when `canPlayFromHost()` is null. The hook's list is pre-filtered (lands,
@@ -518,7 +518,7 @@ the lasting ones.
 **Alternatives considered**: a whitelist of scripts whose remembered list persists (rejected: it
 would need upkeep for every new card).
 
-#### C9. The random seat skips a free activation that changed nothing, until the turn ends
+#### C9. The random player skips a free activation that changed nothing, until the turn ends
 
 **Decision**: `HeldResolutionWindow.close` reports an empty effect half for an activation whose cost
 half paid no mana and moved no card. The seat keeps a per-turn set of (card, ability key) and
@@ -589,7 +589,7 @@ such as Sneak Attack's sacrifice. Chosen by the user over accepting the loss or 
 **Decision**: `ForkPlayForward` loops `fork.getPhaseHandler().mainLoopStep()` until the turn number
 changes or the game ends, under the existing fork exception guard. During that span, hook handlers
 dispatch by `Game` identity to a fork-bound `PatchedCollectors` and `BusBracketCollector`; the fork's
-recorder schedules no intervention, probe or directed fork of its own. A random seat's controller in
+recorder schedules no intervention, probe or directed fork of its own. A random player's controller in
 the copy is attached to the fork with a `Random` seeded from the per-game fork seed, not drawn from the
 match source.
 

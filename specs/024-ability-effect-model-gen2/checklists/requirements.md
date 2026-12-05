@@ -39,10 +39,10 @@
 - **Two clarifications resolved with the user (2026-10-06)**, both gaps in the root spec:
   - a modal `option` line encodes its own mode's chain, and `convert` gives option lines
     provenance and `script_text` (FR-005a);
-  - the random seat's draw at the play decision never passes while something is playable, whether
+  - the random player's draw at the play decision never passes while something is playable, whether
     the Forge AI would have played or passed (FR-022a).
 - **`/speckit.clarify` session 2026-10-06 resolved four more points**, recorded in the spec's
-  Clarifications section: the random seat's element-by-element draws (FR-022b), `--text-cap`
+  Clarifications section: the random player's element-by-element draws (FR-022b), `--text-cap`
   counting repeated copies (FR-049), cost targets from `Cost$` only (FR-058a), and charms exposed
   as a root plus option lines and recorded per mode (FR-001, FR-005a, FR-029a–f, FR-063a). All four
   amend or extend the root spec, which has not yet been updated to match.

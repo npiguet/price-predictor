@@ -100,7 +100,7 @@ The manifest stores `{rule → RuleMapEntry}` and `rule_map_digest`, and `effect
 
 ### RuleSource (enum, new)
 
-`random_seat` (natural, game has a random seat), `forge_ai` (natural, two Forge AIs), `aimed` (record
+`random_player` (natural, game has a random player), `forge_ai` (natural, two Forge AIs), `aimed` (record
 carries `aimed_at`), `fork` (`origin` is `probe`, `forced` or `protection_fork`, whatever else the
 record carries). A gen-2 record is natural.
 
@@ -259,10 +259,10 @@ games, written to no stratum. Gen-3 manifests only; no gen-2 compatibility.
 
 ### Placement (new, `stratum_placement.py`)
 
-Input: `GameCensus` (games, held-out games, random-seat games, keyword-combat games, held-out text
+Input: `GameCensus` (games, held-out games, random-player games, keyword-combat games, held-out text
 games, per-game inventories `game → {(rule, polarity): n}` of rule-test-eligible records) and a
 `PlacementRule` (gen-2's draws, the pool factor, the half minimum, the item error). Only Forge-AI
-games enter the game-disjoint stratum; the card-disjoint stratum admits a held-out game, a random-seat
+games enter the game-disjoint stratum; the card-disjoint stratum admits a held-out game, a random-player
 game included, only while it resolves a held-out text and every held-out text it resolves is under the
 per-text cap. Output: `GameStrata` gains `halves`, `left_out_of_half` and
 `surveyed` (every game the survey saw); a game outside `surveyed` is `dropped-unsurveyed`, never

@@ -143,7 +143,7 @@ policy (`--learner`, updated every round) and the anchor label to a frozen agent
 1. **Generate** — drive the resident worker for `--drafts-per-round` fresh drafts.
    The current policy pilots the learner drafters, **sampled** at its `--agent-temp`;
    frozen agents pilot theirs at **argmax** unless `--agent-temp` names them too;
-   Forge/random seats fill the rest (`--mix`, § 8.1).
+   Forge/random players fill the rest (`--mix`, § 8.1).
    Each drafter's pool is built (`--build-method`) and scored
    (`--scorer-checkpoint`) → `deck_score`.
 2. **Update** — one-pass GRPO over the learner picks (§ 4): πₖ → πₖ₊₁.

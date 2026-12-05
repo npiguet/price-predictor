@@ -27,8 +27,8 @@ Constitution Principle VII. Every bullet cites a concrete file or symbol.
 | `ProvenanceKey` (Python) | `E/domain/provenance.py:54-100` | **Extend** with `option: int \| None = None`. `_row_by_key` (`:198-208`) uses `setdefault`, so two lines sharing a key would collapse; with distinct mode keys they no longer share one. |
 | `SidecarLine`, `ProvenanceSidecar` | `E/domain/provenance.py:120-268`; reader `E/infrastructure/sidecar_io.py:101-351` | **Extend.** `option` lines now carry keys, chains and `script_api_type`. Adds `option_rows_after(row)` for FR-063a's expansion. |
 | `TraitScript` | `FC/effects/TraitScript.java:57-141` | **Extend.** Renders the chain (FR-001), renames labels (FR-002a), keeps the `TreeMap` parameter order per segment (`:62`), which is the order FR-002a's "first appearance" reads. |
-| `EffectRecord` (Java) / `EffectRecord` (Python) | `FC/effects/EffectRecord.java:59-227`; `E/domain/records.py:419-449`, `COLLECTION_METADATA_FIELDS` `:141-143` | **Extend** with `random_seat` and `what_if`, both collection metadata. |
-| `CollectionCaps` | `E/domain/collection_caps.py:125` (`as_system_properties`); Java `CollectionCaps.legalityRate` (`PatchedCollectors.java:111-143`) | **Extend** with the random-seat share and probability, so both supervisors' `-D` spellings stay pinned by `tests/unit/effects/domain/test_collection_caps.py`. |
+| `EffectRecord` (Java) / `EffectRecord` (Python) | `FC/effects/EffectRecord.java:59-227`; `E/domain/records.py:419-449`, `COLLECTION_METADATA_FIELDS` `:141-143` | **Extend** with `random_player` and `what_if`, both collection metadata. |
+| `CollectionCaps` | `E/domain/collection_caps.py:125` (`as_system_properties`); Java `CollectionCaps.legalityRate` (`PatchedCollectors.java:111-143`) | **Extend** with the random-player share and probability, so both supervisors' `-D` spellings stay pinned by `tests/unit/effects/domain/test_collection_caps.py`. |
 | `HeldOutCards`, `text_keyed_holdout`, `select_holdout` | `E/application/train_effect_model.py:229-310`; `E/domain/text_holdout.py:29-76` | **Extend.** `select_holdout` gains a `unit` parameter and a `masked_template` key function; `text_keyed_holdout` stays the single entry point for all three commands. `train-effect-model`, which today only reads the holdout from the manifest (`train_effect_model.py:1089-1097`), recomputes it with the same function under the manifest's unit and refuses a disagreement (FR-041). |
 | `CorpusManifest`, `SplitProvenance` | `E/domain/corpus_manifest.py:46-232`; `E/infrastructure/effect_model_store.py:87-138` | **Extend.** New fields serialize only when they differ from the gen-1 value, so gen-1 manifests keep their digest (`corpus_manifest.py:219-232`) and gen-1 checkpoints keep passing `check_corpus` (`evaluate_effect_model.py:684-699`). |
 | `sampling_class`, `DEFAULT_KIND_MIX`, `class_targets` | `E/application/train_effect_model.py:57-131`; `E/domain/corpus_curation.py:99-139` | **Reuse** the eight classes and the class mixture unchanged (FR-092). Selection *within* a class is replaced (FR-049). |
@@ -40,24 +40,24 @@ Constitution Principle VII. Every bullet cites a concrete file or symbol.
 | MLM head, script-API heads | `E/domain/effect_model.py:256-257, 316-334, 751-765` | **Wire** (FR-060b). `mlm_head` is built from the `ENCODER_D_MODEL` constant (`:38, :317`) and must follow `--encoder-d-model`. |
 | `pairing_proj`, `pairing_loss` | `E/domain/effect_model.py:329, 923`; test `tests/unit/effects/domain/test_effect_model.py:477` | **Remove** (FR-060). |
 | `AbilityEncoderConfig.e_noise` | `E/domain/ability_encoder.py:64, 82, 177-181` | **Remove** (FR-057), with a load shim that drops the key (`effect_model_store.py:257`). |
-| `RandomSeatController` | — | **New, no prior concept.** The nearest relatives are `ForkCollector`'s random choosers (see adjacent prior art) and its live-game test (`LiveGame.owns`), used here inverted. |
+| `RandomPlayerController` | — | **New, no prior concept.** The nearest relatives are `ForkCollector`'s random choosers (see adjacent prior art) and its live-game test (`LiveGame.owns`), used here inverted. |
 | `keyword_formatting` | — | **New.** Mirrors Forge's per-keyword-class reminder formatting (`KeywordWithCost.java:30-35`, `KeywordWithCostAndAmount.java:55-60`, `KeywordWithAmount`); no Python equivalent exists, and `_instantiate` (`ability_tokenizer.py:339-359`) fills `%s` with raw text today. |
 | `RuleFamily`, `OutcomeSignature`, `MaskedTemplate`, `ProbeSet`, `Scorecard` | — | **New.** No existing concept shares the name or the responsibility. `price_predictor/domain/price_buckets.py` is the nearest pattern for rarity buckets but buckets prices, not game counts; the names do not collide. |
 
 Nine concepts extended, two reused, one moved, one replaced, two wired, two removed, and six new
-(the random seat controller, `keyword_formatting`, and four curation/training concepts); zero
+(the random player controller, `keyword_formatting`, and four curation/training concepts); zero
 renames required.
 
 ### Adjacent prior art
 
 | Sub-problem | Prior art | Decision |
 |---|---|---|
-| Random targets, modes and X for a play Forge did not choose | `ForkCollector.chooseTargets` `:463-485`, `chooseModes` `:418-442`, `announceX` `:495` | **Extract and widen** into `FC/effects/RandomChoices.java`, used by `ForkCollector` and the random seat. `chooseModes` ignores `MinCharmNum`, repeats and Pawprint today; FR-022c and FR-029f need all three, so one widened implementation fixes both callers. |
-| Installing a custom controller on one seat | `LobbyPlayerAi.createIngamePlayer` (forge/`forge-ai/.../LobbyPlayerAi.java:49`, public, non-final); `Player.setFirstController` (forge/`Player.java:2590`) | **Subclass**, no engine change (FR-024): `RandomSeatLobbyPlayer` overrides `createIngamePlayer`. `GamePlayer.registeredPlayers` (`FC/GamePlayer.java:105-110`) builds it for the chosen seat. |
-| Legal option lists and validation | `CombatUtil.canAttack` `:192`, `validateAttackers` `:83`, `canBlock` `:907`, `validateBlocks` `:638`, `getMinNumBlockersForAttacker`; `AttackConstraints.getLegalAttackers` `:77`; `TargetRestrictions.getAllCandidates`; `ComputerUtilMana.determineLeftoverMana` `:1621` | **Reuse.** The engine never calls `validateBlocks`, so the random seat calls it itself before returning a block declaration. |
+| Random targets, modes and X for a play Forge did not choose | `ForkCollector.chooseTargets` `:463-485`, `chooseModes` `:418-442`, `announceX` `:495` | **Extract and widen** into `FC/effects/RandomChoices.java`, used by `ForkCollector` and the random player. `chooseModes` ignores `MinCharmNum`, repeats and Pawprint today; FR-022c and FR-029f need all three, so one widened implementation fixes both callers. |
+| Installing a custom controller on one seat | `LobbyPlayerAi.createIngamePlayer` (forge/`forge-ai/.../LobbyPlayerAi.java:49`, public, non-final); `Player.setFirstController` (forge/`Player.java:2590`) | **Subclass**, no engine change (FR-024): `RandomPlayerLobbyPlayer` overrides `createIngamePlayer`. `GamePlayer.registeredPlayers` (`FC/GamePlayer.java:105-110`) builds it for the chosen seat. |
+| Legal option lists and validation | `CombatUtil.canAttack` `:192`, `validateAttackers` `:83`, `canBlock` `:907`, `validateBlocks` `:638`, `getMinNumBlockersForAttacker`; `AttackConstraints.getLegalAttackers` `:77`; `TargetRestrictions.getAllCandidates`; `ComputerUtilMana.determineLeftoverMana` `:1621` | **Reuse.** The engine never calls `validateBlocks`, so the random player calls it itself before returning a block declaration. |
 | Playing a chosen spell with a cost-choice override | `ComputerUtil.handlePlayingSpellAbility` (forge/`ComputerUtil.java:80-124`), which hard-codes `new AiCostDecision(ai, sa, false)` | **Reimplement a copy in the connector, documented reason.** The cost-decision instance is not injectable, so randomising sacrifice/discard/exile/tap choices (FR-022c) needs a ~50-line copy that passes a `RandomCostDecision extends AiCostDecision`. Mana payment stays the AI's `CostPartMana` visit. |
-| Writing legality and decision records | `PatchedCollectors.emitAttackers` `:1099`, `emitBlockers` `:1132` (private), `playabilityHandler` `:922-1008` (package-private) | **Extend.** Expose `recordAttackers`, `recordBlockers`, `recordCandidate` as public methods taking the deciding player and a `whatIf`; the hook handlers call them too. The random seat receives the per-game instance from `GamePlayer` after `createGame` (`:140, 157-177`). |
-| Records-only output | `MatchWorkerMain` `WorkerConfig.recordsOnly()` `:102, 255-258, 389-408` | **Extend per match.** Today records-only is per worker; FR-025 needs it per match, so `MatchGenerationResult` carries a `randomSeat` flag and `recordMatch` skips both writers for it. |
+| Writing legality and decision records | `PatchedCollectors.emitAttackers` `:1099`, `emitBlockers` `:1132` (private), `playabilityHandler` `:922-1008` (package-private) | **Extend.** Expose `recordAttackers`, `recordBlockers`, `recordCandidate` as public methods taking the deciding player and a `whatIf`; the hook handlers call them too. The random player receives the per-game instance from `GamePlayer` after `createGame` (`:140, 157-177`). |
+| Records-only output | `MatchWorkerMain` `WorkerConfig.recordsOnly()` `:102, 255-258, 389-408` | **Extend per match.** Today records-only is per worker; FR-025 needs it per match, so `MatchGenerationResult` carries a `randomPlayer` flag and `recordMatch` skips both writers for it. |
 | Threading collection flags to workers | `src/sealed/infrastructure/cli.py:988-1050, 1836-1890`; `src/sealed/infrastructure/match_worker_connector.py:137-140` | **Extend.** Two flags join `_effect_collection_caps`; FR-026's refusal sits in `run_match_outcomes` beside the side-b check. |
 | Per-card coverage loop | `E/application/collect_coverage.py:69-625`; refusals in `load_exclusions` `:427-457` and `coverage_config_from` (`E/infrastructure/cli.py:422-436`) | **Extend** with a text-keyed mode (`TextCoverage`, a shard counter keyed by held-out text and distinct `game_id`). Rounds, retirement and workers are reused. |
 | Keyword definition extraction | `FC/KeywordDefinitionMain.java:83-206` | **Extend** with `formatter`, the keyword's `Keyword.type` simple name (forge/`Keyword.java:218`), which selects the value formatting (FR-018). |
@@ -71,14 +71,14 @@ renames required.
 Mirror **feature 023's own `src/effects/` layout**, which mirrors `src/draft/`. Every Python change
 lands in an existing module of the right layer, and the four new domain modules follow the
 `domain/*.py` pure-dataclass style of `records.py` and `corpus_curation.py`. Java changes stay in
-`FC/effects/` beside the collectors, and the random seat sits beside `GamePlayer` in `FC/`. The
+`FC/effects/` beside the collectors, and the random player sits beside `GamePlayer` in `FC/`. The
 knowledge-probe suite mirrors `scripts/effect_embedding_probes/`: a `common`-style loader module,
 one module per measurement, argparse entry points, no import-time work. Its tests load modules by
 path as `tests/unit/scripts/test_regenerate_forge_api_list.py` does. No deviation.
 
 ### Third-instance check
 
-- **Random play choices** exist once (`ForkCollector`) and the random seat would be the second.
+- **Random play choices** exist once (`ForkCollector`) and the random player would be the second.
   They are extracted anyway, because the two must agree on the rules FR-022c lists and
   `ForkCollector`'s copy is wrong on three of them.
 - **Equal split with redistribution** appears three times inside FR-049 alone (families within a
@@ -122,22 +122,22 @@ chosen list and opens two halves.
 **Rationale**: `resolveApiAbility` (forge/`AbilityUtils.java:1583-1608`) nests the hooks: mode 1's
 "resolved" fires after mode 2 finishes, so "resolved" cannot delimit modes. "Resolving" of a mode's
 first clause is exactly the moment FR-029b's snapshot must be taken. The chosen list is null unless
-the AI or a fork set it, so the random seat and `RandomChoices` always call `setChosenList`.
+the AI or a fork set it, so the random player and `RandomChoices` always call `setChosenList`.
 
-### The random seat is a lobby-player subclass, and its collector arrives after game creation
+### The random player is a lobby-player subclass, and its collector arrives after game creation
 
-**Decision**: `RandomSeatLobbyPlayer extends LobbyPlayerAi` overrides `createIngamePlayer` to install
-`RandomSeatController extends PlayerControllerAi`. `GamePlayer` gives the controller the per-game
+**Decision**: `RandomPlayerLobbyPlayer extends LobbyPlayerAi` overrides `createIngamePlayer` to install
+`RandomPlayerController extends PlayerControllerAi`. `GamePlayer` gives the controller the per-game
 `PatchedCollectors` (or the degraded bracket collector) after `match.createGame()`, and the seat's
 `Random` seeded from the match seed.
 
 **Rationale**: `createControllerFor` is private but `createIngamePlayer` is public and not final;
 `Player.setFirstController` is public. No engine change (FR-024). Forks clone players through
 `GameCopier.clonePlayer` (forge/`GameCopier.java:211-219`), which keeps any `LobbyPlayerAi` subclass,
-so the controller checks that its game is the live game (`RandomSeatController.isLive()`)
+so the controller checks that its game is the live game (`RandomPlayerController.isLive()`)
 and defers to `super` everywhere in a fork.
 
-### The random seat's decision points and how each draw is made
+### The random player's decision points and how each draw is made
 
 **Decision**:
 
@@ -178,27 +178,27 @@ discards.
 
 **Decision**: `recordAttackers` takes the attacking player (controller of the candidates),
 `recordBlockers` the blocking player (controller of the candidate blockers), `recordCandidate` the
-candidate ability's activating player. `random_seat` is `actor_player == randomSeatPlayerId`, set
+candidate ability's activating player. `random_player` is `actor_player == randomPlayerId`, set
 where each record is built. The Python schema-compatibility test gains a named exception for this
 one redefinition.
 
 **Rationale**: FR-030a. Today `decision` and `attackers` use `activePlayerId()` (`:1003, :3146`) and
 `blockers` uses the attacker's controller (`:1164`).
 
-### `random_seat` matches skip the outcome writers per match
+### `random_player` matches skip the outcome writers per match
 
-**Decision**: `GamePlayer.PlayedMatch` and `MatchGenerationResult` carry `randomSeat`. `recordMatch`
+**Decision**: `GamePlayer.PlayedMatch` and `MatchGenerationResult` carry `randomPlayer`. `recordMatch`
 writes the progress line for every match and skips the match-outcome and cards-played writers for a
-random-seat match. Which matches get a random seat is drawn per match from the worker's seeded
-`Random` with probability `--random-seat-share`, and the seat (A or B) with probability ½.
+random-player match. Which matches get a random player is drawn per match from the worker's seeded
+`Random` with probability `--random-player-share`, and the seat (A or B) with probability ½.
 
 ### Readers default the two fields for gen-1 shards, and never mix generations
 
-**Decision**: `record_from_dict` reads an absent `random_seat` as `False` and an absent `what_if` as
+**Decision**: `record_from_dict` reads an absent `random_player` as `False` and an absent `what_if` as
 `None` (unknown). `validate-corpus` adds a per-shard presence check: a shard in which any record
 carries a field must carry it on every record of the kinds that must (FR-033). `shard_generation(path)`
 in `record_io.py` reads a shard's first complete record and names it gen-1 or gen-2 by the presence
-of `random_seat`; `build-corpus`, `train-effect-model`, `evaluate-effect-model` and the knowledge
+of `random_player`; `build-corpus`, `train-effect-model`, `evaluate-effect-model` and the knowledge
 probes refuse a mixed set before reading records.
 
 **Rationale**: Principle III asks for a versioned schema change. The redefined `actor_player` has no

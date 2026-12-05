@@ -12,7 +12,7 @@ same change that implements it (FR-034).
 
 | Field | Type | Present on | Rule | Compatibility |
 |---|---|---|---|---|
-| `random_seat` | bool | every gen-2 record | `actor_player` is the random seat | rule 1 (added); absent reads `false` |
+| `random_player` | bool | every gen-2 record | `actor_player` is the random player | rule 1 (added); absent reads `false` |
 | `what_if` | bool | gen-2 `playability` `attackers`/`blockers` | `false` real decision, `true` what-if | rule 1 (added); absent reads unknown |
 | `actor_player` | player id | `playability` | the deciding player (table below) | **named exception to rule 1**, gen-2 only |
 | `link_id` | string | `resolution` | one cost half + one or more effect halves | meaning widened, type and spelling unchanged |
@@ -28,15 +28,15 @@ same change that implements it (FR-034).
 Both new fields are collection metadata; compatibility rule 4 applies, and
 `test_schema_compatibility.py` checks that flipping either leaves `SurfaceBuilder.build` unchanged.
 
-Envelope key order in `EffectRecord.toJson`: `random_seat` after `synthetic`; `what_if` after
-`random_seat`, written only on the two subkinds.
+Envelope key order in `EffectRecord.toJson`: `random_player` after `synthetic`; `what_if` after
+`random_player`, written only on the two subkinds.
 
 ## Shard generation
 
 | Shard | Marker | `actor_player` on `playability` |
 |---|---|---|
-| gen-2 | every record carries `random_seat` | the deciding player |
-| gen-1 | no record carries `random_seat` | feature 023's meaning |
+| gen-2 | every record carries `random_player` | the deciding player |
+| gen-1 | no record carries `random_player` | feature 023's meaning |
 
 Readers of a records set refuse one holding both.
 
@@ -44,8 +44,8 @@ Readers of a records set refuse one holding both.
 
 | Subkind | Real when |
 |---|---|
-| `attackers` | snapshot phase `combat_declare_attackers` and `actor_player` is the active player, or written by the random seat for its own declaration |
-| `blockers` | snapshot phase `combat_declare_blockers` and the anchored attacker is attacking, or written by the random seat for its own declaration |
+| `attackers` | snapshot phase `combat_declare_attackers` and `actor_player` is the active player, or written by the random player for its own declaration |
+| `blockers` | snapshot phase `combat_declare_blockers` and the anchored attacker is attacking, or written by the random player for its own declaration |
 
 De-duplication key: `(subkind, payload, snapshot)`. `--legality-rate` samples what-ifs only.
 

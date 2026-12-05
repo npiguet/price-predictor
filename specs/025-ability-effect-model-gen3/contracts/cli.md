@@ -78,7 +78,7 @@ and the count: 0 when every side has reached the count, 1 when a side has none, 
 | `--workers N` | 12, as `build-corpus` | parallel shard readers, 1 to 12 (exit 2, usage); never the CPU count |
 
 Prints one line per rule, grouped by unit: `fires` and `does_not_fire` counts, each split
-`random_seat / forge_ai / aimed / fork`; then the rules declared `none` with their reasons, the rules not
+`random_player / forge_ai / aimed / fork`; then the rules declared `none` with their reasons, the rules not
 countable on the records' generation, and the size of the review list; before them the rules
 declared with zero records, the untaggable scenarios with their reasons and the `same_as` scenarios
 with what they are counted under. The counts file lists a rule no record tags under
@@ -204,7 +204,7 @@ The three sampling rates ride `effect.playability.rate`, `effect.zone.candidate.
 `effect.plain.candidate.rate`, and are shared with `collect-coverage` and `collect-variants` through
 the common cap flags (`add_cap_flags`; Python `CollectionCaps.zone_candidate_rate`,
 `plain_candidate_rate`). A rate outside [0, 1], or a candidate rate above `--playability-rate`, is
-refused before any game, as the random-seat flags are (`candidate_rate_error`): exit 2 on
+refused before any game, as the random-player flags are (`candidate_rate_error`): exit 2 on
 `match-outcomes`, 1 on the `effects` collectors. A special candidate (FR-033b) is written whenever
 stage 1 keeps it. Every collecting run of a corpus, the held-out coverage round included, uses
 the same three rates (FR-059a).
@@ -212,7 +212,7 @@ the same three rates (FR-059a).
 `--workers N` is 1 to 12 (exit 2, usage). With `--effect-records DIR`, `DIR` is the run directory:
 the shards at its top level, every worker log under `DIR/logs/` (`<run id>.<slot>.log`, never
 beside the shards), each worker's stop file beside its log and the run's progress file
-(`logs/<run id>.progress.txt`, a line per match played to its end, random-seat matches
+(`logs/<run id>.progress.txt`, a line per match played to its end, random-player matches
 included). The workers honour the stop protocol (§ Match worker stop protocol, with
 `--stop-timeout` and `--recycle-seconds`, both refused without `--effect-records`, exit 2; the
 workers' engine is judged there too, `--allow-degraded` refused without `--effect-records`, exit 2). At
@@ -223,7 +223,7 @@ ended, and records in
 its `run.json` entry, at start, the resolved `caps` (the collectors' members, so the three rates of every run can be compared), and at the end `run_id`, `matches` (outcome rows), `matches_played` (progress lines),
 `worker_failures`, `worker_failure_examples`, `hook_failures`, `fork_refusals`, `directed_fork_tally`, `worker_survivors`,
 `worker_stops`, `worker_engine`, `conversion`, `collection_version`, `stop_timeout`, `recycle_seconds`, `match_outcomes` (the outcome file's path) and `final_directed_rule_probabilities` (each listed rule's probability as last recomputed; the caps' `directed_rule_probabilities` when the run was given no `--directed-fork-probabilities`). A run that played matches (outcome rows, progress lines or
-random-seat match errors, so a run of random-seat matches alone counts) and wrote no effect
+random-player match errors, so a run of random-player matches alone counts) and wrote no effect
 record exits 1. `match-outcomes.txt` and `cards-played.txt` go to `--outcomes-dir`, which defaults
 to `DIR`: a collection writes nothing outside its run directory. Their format and content do not
 depend on `--effect-records`. The run directory is `--effect-records` when given, else
@@ -275,7 +275,7 @@ level, `run.json`, every worker log and each round's progress file under `logs/`
 (`logs/<run id>.<slot>.log`, `logs/<run id>.round-NNNN.progress.txt`), and the decks file the
 workers read under `decks/` (`decks/coverage-decks.<run id>.txt`, `decks/variant-decks.<run id>.txt`).
 After each round the collector scans the round's additions to the worker logs for failure lines
-(`price_predictor.domain.worker_failures`: unresolved deck, random-seat match error, match
+(`price_predictor.domain.worker_failures`: unresolved deck, random-player match error, match
 error, worker gave up, hook, emitter, boundary step, unwritten game-end marker, withheld
 records, fork score mismatch, fork fidelity, staging, JVM error and the rest, each found
 anywhere in a line, since a worker's stdout and stderr interleave mid-line), prints them by kind,
@@ -419,11 +419,11 @@ abandoned: it writes no outcome row and no progress line, while its finished gam
 records and markers.
 
 A match that threw prints `Error generating match: <message>` with its stack trace, as before;
-when the match had a random seat, `<message>` starts with `[random-seat match] `, whatever failed
+when the match had a random player, `<message>` starts with `[random-player match] `, whatever failed
 after the seat was drawn: the match's set-up, a game, a game's recording closing. An `Error`
-(out of memory, a stack overflow) ends the worker; in a random-seat match it first prints
-`Error generating match: [random-seat match] <error>` on stderr. A failure before the seat is drawn
-(building or loading the decks) names no random seat: the match had none yet.
+(out of memory, a stack overflow) ends the worker; in a random-player match it first prints
+`Error generating match: [random-player match] <error>` on stderr. A failure before the seat is drawn
+(building or loading the decks) names no random player: the match had none yet.
 
 A game whose marker could not be written prints, once per worker,
 `Effect records: the game-end marker of game <game id> could not be written, so the game reads as cut (later failures are counted, not printed): <exception>`;
@@ -476,8 +476,8 @@ precondition prints
 `Effect records: directed rule <rule>'s precondition threw and reads as not met (later throws are counted in the directed fork tally, not printed): <exception>`
 with its stack; the line is the failure kind `directed_precondition_threw`.
 
-The supervisor's log scan reads these: `Error generating match: [random-seat match] ` is the
-failure kind `random_seat_match_error`, counted apart from `match_error`; the marker line is
+The supervisor's log scan reads these: `Error generating match: [random-player match] ` is the
+failure kind `random_player_match_error`, counted apart from `match_error`; the marker line is
 `game_end_marker_unwritten`; a fork's first-failure line is `fork_failed` and its live-game line
 `fork_moved_live_game`. The status line is running counts per worker JVM, not a failure line,
 and the only line the scan reads counts from: it parses everything after the prefix as one JSON

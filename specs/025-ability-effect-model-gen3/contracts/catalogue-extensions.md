@@ -163,7 +163,7 @@ drawn. A line is chosen by `ForcedPlay.Line.SPELL` (the card's own cast, no alte
 `Line.keyword(name)` or a test of the rule's own; names are strings, read only inside a fork. A
 modal line (a charm) is no line a forced play makes: `RandomSpellPlayer.play` asks its modes
 afresh (`CharmEffect.makeChoices`), so its forced play has no legal line. The fork attaches the
-play to its actor's seat in the copy only: a random seat consults it first (`ForcedPlaySeat`), a
+play to its actor's seat in the copy only: a random player consults it first (`ForcedPlaySeat`), a
 plain AI seat is replaced by a `ForcingSeatController`. At the actor's first priority in the step
 where the rules let the line be played (`PlayabilityVerdict`) with its named targets legal
 (`canTarget`), the seat plays it through `RandomSpellPlayer.play`, the engine's own paid cast

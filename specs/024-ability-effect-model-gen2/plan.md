@@ -10,7 +10,7 @@ Gen-2 changes what the ability effect model is trained on and how it is judged, 
 1. **Encoding text.** `convert` writes each sidecar line's whole script chain with chain labels
    renamed by position. Charm modes become keyed `option` lines. The script surface gets its own
    tokenization rules and vocabulary seeding.
-2. **Collection.** A random seat that sometimes plays, targets, attacks and blocks at random. Two
+2. **Collection.** A random player that sometimes plays, targets, attacks and blocks at random. Two
    envelope fields mark its records and the legality records that are real decisions. `actor_player`
    on playability records names the deciding player, and modal resolutions split into one effect
    half per mode.
@@ -23,7 +23,7 @@ Gen-2 changes what the ability effect model is trained on and how it is judged, 
 
 Nearly all of it extends feature 023's code in place. The new pieces are four pure domain modules
 (`rule_families`, `budget_allocation`, `value_targets`, `rarity`), one evaluation module
-(`breakdowns`), the random seat (three Java classes plus one extracted helper) and the probe suite
+(`breakdowns`), the random player (three Java classes plus one extracted helper) and the probe suite
 under `scripts/`.
 
 ## Technical Context
@@ -53,11 +53,11 @@ sweep arm
 
 | Principle | Status |
 |---|---|
-| I. Fast Automated Tests | **Pass.** Every new rule is a pure function testable without a JVM or GPU: chain-label renaming and masked templates (string → string), script tokenization, family assignment, the allocator, copy counts, stratum placement, value targets, breakdowns, the share and its minimum-gap rule, fold assignment. The random seat's draw rules are unit-tested in JUnit against a scripted Forge game, as feature 023's collector tests are. The knowledge probes are tested on fixtures cut from real records (FR-089). |
-| II. Simplicity First | **Pass.** One allocator serves three levels of FR-049. One random-choices class serves the random seat and `ForkCollector`. No configuration point is added that the spec does not name. The copy-count model replaces the threshold model rather than sitting beside it. |
-| III. Data Integrity | **Pass.** Both envelope fields are additive. `actor_player` on playability records is redefined for gen-2 shards (FR-030a), and the redefinition is versioned by shard generation (FR-033): the presence of `random_seat` marks a gen-2 shard, and every reader refuses a records set mixing the two. It is also a named exception in the schema-compatibility tests and both contracts. Gen-1 shards keep their meaning and stay readable. Manifest and checkpoint additions are omitted at their gen-1 value, so existing digests and `check_corpus` keep passing. Stratum placement and selection are deterministic functions of record and game hashes. |
+| I. Fast Automated Tests | **Pass.** Every new rule is a pure function testable without a JVM or GPU: chain-label renaming and masked templates (string → string), script tokenization, family assignment, the allocator, copy counts, stratum placement, value targets, breakdowns, the share and its minimum-gap rule, fold assignment. The random player's draw rules are unit-tested in JUnit against a scripted Forge game, as feature 023's collector tests are. The knowledge probes are tested on fixtures cut from real records (FR-089). |
+| II. Simplicity First | **Pass.** One allocator serves three levels of FR-049. One random-choices class serves the random player and `ForkCollector`. No configuration point is added that the spec does not name. The copy-count model replaces the threshold model rather than sitting beside it. |
+| III. Data Integrity | **Pass.** Both envelope fields are additive. `actor_player` on playability records is redefined for gen-2 shards (FR-030a), and the redefinition is versioned by shard generation (FR-033): the presence of `random_player` marks a gen-2 shard, and every reader refuses a records set mixing the two. It is also a named exception in the schema-compatibility tests and both contracts. Gen-1 shards keep their meaning and stay readable. Manifest and checkpoint additions are omitted at their gen-1 value, so existing digests and `check_corpus` keep passing. Stratum placement and selection are deterministic functions of record and game hashes. |
 | IV. DDD & Separation of Concerns | **Pass.** New rules live in `effects/domain` (families, allocation, value targets, rarity, masked templates, stratum placement). Orchestration stays in `application`, and IO and the CLI in `infrastructure`. The model-architecture exception covers only `effect_model.py` and `ability_encoder.py`, as before. `effects` still imports nothing from `sealed.application`: the smoke test runs Phase A as a subprocess. |
-| V. Forge Interoperability | **N/A.** The stub library and remote API are untouched. The random seat is a worker-side controller in `forge-connector`'s established second role. |
+| V. Forge Interoperability | **N/A.** The stub library and remote API are untouched. The random player is a worker-side controller in `forge-connector`'s established second role. |
 | VI. Documentation | **Tracked as tasks.** `CLAUDE.md`'s shard and sidecar paragraphs, both base contracts (FR-034), `src/effects/CLAUDE.md` (new commands and flags), and the README's effects workflow, each in the change that alters the behaviour. |
 | VII. Codebase-Aware Planning | **Pass.** See below. |
 | VIII. Performance-Conscious Implementation | **Applies.** See below. |
@@ -85,12 +85,12 @@ Full findings: [research.md § Codebase Survey](research.md#codebase-survey).
 **Follow-up tasks this surfaced, to be carried into `tasks.md`:**
 
 1. Extract `RandomChoices` from `ForkCollector` and widen it (MinCharmNum, repeats, Pawprint,
-   `setChosenList`) before the random seat is built. `ForkCollector`'s per-mode output (FR-029f)
+   `setChosenList`) before the random player is built. `ForkCollector`'s per-mode output (FR-029f)
    depends on it.
 2. Move `KeywordResolver` and `qualifying_observations` from `application/gate_two.py` to
    `domain/damage_step_keywords.py` before build-corpus uses them.
 3. Make `PatchedCollectors`' three emitters public, taking the deciding player and `whatIf`, and
-   route the hook handlers through them, before either the random seat or FR-030a lands.
+   route the hook handlers through them, before either the random player or FR-030a lands.
 4. Remove `tokenize_script` with its tests and move `keyword_expansion.py`'s call to `tokenize`.
 5. Invert `PatchedCollectorTest`'s legality de-dup pin (`:1310-1317`) and `test_validate_corpus.py`'s
    three-halves test (`:389`).
@@ -149,23 +149,23 @@ forge-connector/src/main/java/com/pricepredictor/connector/
 │   ├── ProvenanceRecorder.java       # attribute charm option lines with mode keys
 │   ├── ProvenanceKey.java            # option component; clone → Choices$ index
 │   ├── ProvenanceSidecar.java        # option lines' keys, chains, API types
-│   ├── EffectRecord.java             # random_seat, what_if
+│   ├── EffectRecord.java             # random_player, what_if
 │   ├── PatchedCollectors.java        # public emitters; deciding-player actor; FR-027/028/029; per-mode halves via clause hook
 │   ├── BusBracketCollector.java      # per-mode effect halves sharing link_id
 │   ├── ForkCollector.java            # modes via RandomChoices; per-mode halves
 │   └── RandomChoices.java            # NEW, extracted from ForkCollector and widened
-├── RandomSeatLobbyPlayer.java        # NEW: installs the controller on one seat
-├── RandomSeatController.java         # NEW: PlayerControllerAi subclass (FR-021–023)
+├── RandomPlayerLobbyPlayer.java        # NEW: installs the controller on one seat
+├── RandomPlayerController.java         # NEW: PlayerControllerAi subclass (FR-021–023)
 ├── RandomSpellPlayer.java            # NEW: copy of handlePlayingSpellAbility + RandomCostDecision
 ├── GamePlayer.java                   # seat choice per match, collector injection
-├── MatchWorkerMain.java              # per-match records-only; random-seat properties
+├── MatchWorkerMain.java              # per-match records-only; random-player properties
 ├── RulesParser.java                  # option TextAbility attribution
 └── KeywordDefinitionMain.java        # formatter field
 
 src/effects/
 ├── domain/
 │   ├── provenance.py                 # ProvenanceKey.option; option-row adjacency
-│   ├── records.py                    # random_seat, what_if; defaults; actor exception
+│   ├── records.py                    # random_player, what_if; defaults; actor exception
 │   ├── ability_tokenizer.py          # script-surface rules; display-name expansion; formatter fill; tokenize_script removed
 │   ├── ability_encoder.py            # size from config; e_noise removed; MAX tokens report hook
 │   ├── effect_model.py               # option-kind embedding; mlm_head width; pairing removed; value head
@@ -175,7 +175,7 @@ src/effects/
 │   ├── corpus_curation.py            # copy counts; stratum placement
 │   ├── corpus_manifest.py            # new fields, omitted at gen-1 values
 │   ├── damage_step_keywords.py       # + KeywordResolver, qualifying_observations (moved)
-│   ├── collection_caps.py            # random-seat share and probability
+│   ├── collection_caps.py            # random-player share and probability
 │   ├── keyword_formatting.py         # NEW: value formatting per Keyword.type
 │   ├── rule_families.py              # NEW
 │   ├── budget_allocation.py          # NEW: equal split with redistribution
@@ -207,7 +207,7 @@ src/effects/
     └── model_runner.py               # size from checkpoint
 
 src/sealed/infrastructure/
-├── cli.py                            # --random-seat-share/-probability, FR-026 refusal
+├── cli.py                            # --random-player-share/-probability, FR-026 refusal
 └── match_worker_connector.py         # (unchanged code path; new properties ride the caps dict)
 
 src/price_predictor/infrastructure/cli.py   # convert: report missing SVars
@@ -219,12 +219,12 @@ scripts/make_fixture_records.py       # NEW: real-record test fixture
 tests/unit/effects/                   # mirrors the modules above
 tests/unit/scripts/                   # knowledge-probe tests, loaded by path
 tests/fixtures/effects/               # gen-1 records and their sidecars, cut from real shards
-forge-connector/src/test/java/...     # RandomChoices, RandomSeatController, emitters, modal halves, TraitScript chains
+forge-connector/src/test/java/...     # RandomChoices, RandomPlayerController, emitters, modal halves, TraitScript chains
 ```
 
 **Structure Decision**: no new package or module root. Every change extends feature 023's
 `src/effects/` and `forge-connector/.../effects/` in place, with new pure domain modules beside their
-siblings. The random seat sits beside `GamePlayer` because it is a seat-construction concern. The
+siblings. The random player sits beside `GamePlayer` because it is a seat-construction concern. The
 knowledge-probe suite sits beside the embedding probes under `scripts/`, which keeps analysis tooling
 out of the installed package (FR-090).
 
@@ -236,7 +236,7 @@ check did not cover:
 - **Principle III**: the `actor_player` redefinition is visible at every layer that could misread
   it. The contracts show the gen-1 and gen-2 meanings side by side. The compatibility test names the
   exception. `validate-corpus` refuses a shard that mixes records with and without the new fields.
-- **Principle IV**: the random seat reaches the collectors through public `PatchedCollectors`
+- **Principle IV**: the random player reaches the collectors through public `PatchedCollectors`
   methods, never through the hook proxies, so the Java-side boundary between collection and engine
   hooks stays one-directional.
 - **Principle I**: the knowledge probes are testable without a GPU. The MLP probe runs on CPU in
@@ -251,7 +251,7 @@ Every spec section and its FR range, with its owner. `tasks.md` follows this map
 | Encoding text (FR-001…006) | `TraitScript`, `ProvenanceRecorder`, `RulesParser`, `ProvenanceSidecar` (write); `provenance.py`, `sidecar_io.py` (read); `ability_encoder.py` + `encode_abilities.py` (truncation report); `price_predictor` `convert` (missing-SVar report) |
 | Script tokenization (FR-007…011) | `ability_tokenizer.py`, `application/build_vocab.py` |
 | Keyword expansion (FR-012…020) | `ability_tokenizer.py`, `KeywordDefinitionMain` + `extract_keyword_definitions.py`, `build_vocab.py`, `build_corpus.py` (FR-015) |
-| Random seat (FR-021…026) | `RandomSeatLobbyPlayer`, `RandomSeatController`, `RandomSpellPlayer`, `RandomChoices`, `GamePlayer`, `MatchWorkerMain`; flags and FR-026 in `sealed/infrastructure/cli.py` |
+| Random player (FR-021…026) | `RandomPlayerLobbyPlayer`, `RandomPlayerController`, `RandomSpellPlayer`, `RandomChoices`, `GamePlayer`, `MatchWorkerMain`; flags and FR-026 in `sealed/infrastructure/cli.py` |
 | Legality records (FR-027…029) | `PatchedCollectors` emitters |
 | Modal resolutions (FR-029a…029f) | `PatchedCollectors.clauseHandler`, `BusBracketCollector`, `ProvenanceResolver.resolve`, `ForkCollector`; `validate_corpus.py` (FR-029d readers) |
 | Envelope fields (FR-030…034) | `EffectRecord.java`, `records.py`, `record_io.py` (incl. `shard_generation`), `validate_corpus.py`; schema-compatibility tests; `CLAUDE.md` and both base contracts |
@@ -268,11 +268,11 @@ Every spec section and its FR range, with its owner. `tasks.md` follows this map
 
 Three requirements are easy to lose between owners:
 
-- **FR-022d's land-first rule** sits in `RandomSeatController.chooseSpellAbilityToPlay`, but its test
+- **FR-022d's land-first rule** sits in `RandomPlayerController.chooseSpellAbilityToPlay`, but its test
   needs a board where the AI would play a land and a spell. It belongs in the JUnit scripted-game
   fixture, not a unit test of the draw.
-- **FR-030a** changes the `actor` argument at three emit sites and the `random_seat` stamp at every
-  emit site. Both must land in one change, or a pilot would write records whose `random_seat`
+- **FR-030a** changes the `actor` argument at three emit sites and the `random_player` stamp at every
+  emit site. Both must land in one change, or a pilot would write records whose `random_player`
   follows the old actor.
 - **FR-060a's `candidate_index`** is in the batcher, but the verdict targets come from
   `effect_targets.py`. A test must check that a `decision` record yields both a non-zero `[ACT]` and

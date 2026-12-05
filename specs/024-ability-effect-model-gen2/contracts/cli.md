@@ -45,21 +45,21 @@ Report adds: held-out templates, held-out texts, held-out cards, share of conver
 ## Records-set generation (every command that reads a records set)
 
 `build-corpus`, `train-effect-model`, `evaluate-effect-model` and `run.py` refuse, before reading
-records, a records set holding both gen-1 shards (no `random_seat`) and gen-2 shards.
+records, a records set holding both gen-1 shards (no `random_player`) and gen-2 shards.
 
 ## `python -m sealed match-outcomes` (existing)
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--random-seat-share` | 0 | share of matches with one random seat |
-| `--random-seat-probability` | none | `P`, the chance the random seat draws at random at a decision point |
+| `--random-player-share` | 0 | share of matches with one random player |
+| `--random-player-probability` | none | `P`, the chance the random player draws at random at a decision point |
 | `--legality-rate` | 0 | share of what-if legality queries kept; every real decision is written |
 
-Refuses: `--random-seat-share` > 0 without `--random-seat-probability`; > 0 without
-`--effect-records`; either value outside [0, 1]. Passed to workers as `-Deffect.random.seat.share`
-and `-Deffect.random.seat.probability`.
+Refuses: `--random-player-share` > 0 without `--random-player-probability`; > 0 without
+`--effect-records`; either value outside [0, 1]. Passed to workers as `-Deffect.random.player.share`
+and `-Deffect.random.player.probability`.
 
-A random-seat match writes effect records and the progress line only.
+A random-player match writes effect records and the progress line only.
 
 ## `python -m effects collect-coverage` (existing)
 
@@ -134,7 +134,7 @@ constant (0). Reports each truncated line by provenance key.
 | `--variant-scripts` | the tree the corpus manifest records | the perturbed-script tree |
 
 A checkpoint that records no curated corpus is refused (exit 1). Report adds: per-text card-disjoint results by rarity bucket and family (also averaged over
-families); per-family memorization gap; random-seat slice; real-decision legality slice; withheld
+families); per-family memorization gap; random-player slice; real-decision legality slice; withheld
 keyword zero-shot, beside trained keywords; "gate 1 skipped" when no identity variant is given; `[todo]` lines for the three unbuilt FR-116 checks.
 
 ## `scripts/effect_embedding_probes/*.py` (existing)

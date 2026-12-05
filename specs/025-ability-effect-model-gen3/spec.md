@@ -73,7 +73,7 @@ State on master when this feature starts (the gen-3 record's Result):
   standard error at most 0.1, each component's at most 0.05, computed from labels alone at freeze
   time; items that miss it are left out and reported (FR-068b).
 - Q: Who makes a directed fork's decisions after the one-fact change, given the live game has not
-  made them yet? → A: Each seat keeps its live controller (Forge AI or random seat) and decides
+  made them yet? → A: Each seat keeps its live controller (Forge AI or random player) and decides
   afresh, as interventional forks do; every fork is kept, whether or not its decisions match the
   live game's (FR-010).
 - Q: Does the rule mask treat directed-fork records as natural records or as copies drawn for
@@ -109,7 +109,7 @@ State on master when this feature starts (the gen-3 record's Result):
   into the manifest with the map's content hash; budgets, the rule mask, the rule-test freeze and
   evaluation read only the manifest, and the checkpoint records the hash (FR-060a).
 - Q: Do `rule-counts` and the manifest count aimed records apart from natural ones? → A: Yes:
-  per rule and polarity, three sources — natural random-seat games, natural Forge-AI games, and
+  per rule and polarity, three sources — natural random-player games, natural Forge-AI games, and
   aimed records (carrying `aimed_at`) — in `rule-counts` and in the manifest's per-class counts
   (FR-008, FR-060).
 
@@ -126,13 +126,13 @@ State on master when this feature starts (the gen-3 record's Result):
 - Q: Which rules are enabled for directed forks? → A: 704.5f, and every rule gen-2's counts show
   with fewer than 100 `fires` records, or with no `does_not_fire` record, that has a variant
   classified into an operation (FR-014b).
-- Q: What random-seat share, and how many coverage rounds? → A: Gen-2's share, unchanged. One
+- Q: What random-player share, and how many coverage rounds? → A: Gen-2's share, unchanged. One
   coverage round beside FR-038's, over every card named in the scenarios of the rules FR-014b
   enables for their counts (FR-038a).
 - Q: Are land plays playability candidates? → A: Yes, with verdicts and failed checks; mana
   abilities stay out (FR-033a). The per-turn land limit is a new failed-check identifier,
   `land_play_limit`, not `activation_limit`, which counts one ability's activations (FR-032). The
-  random seat still leaves land plays to the Forge AI.
+  random player still leaves land plays to the Forge AI.
 - Q: How does the model read the land limit and what raises it? → A: The player carries
   `max_land_plays` (Forge's `getMaxLandPlays()`, null when unlimited) beside
   `this_turn.lands_played` (FR-024), the player slot reads it (FR-044), and the `affects` link
@@ -166,10 +166,10 @@ State on master when this feature starts (the gen-3 record's Result):
 
 ### Session 2026-11-10
 
-- Q: What happens to a random-seat game that names a held-out card? → A: It goes to the
+- Q: What happens to a random-player game that names a held-out card? → A: It goes to the
   card-disjoint stratum beside the Forge-AI games; the game-disjoint stratum stays Forge-AI only
-  (FR-059). Dropping it is rejected: the random seat casts held-out cards the AI never casts, and
-  the evaluation's random-seat slice is otherwise empty. The held-out coverage round keeps counting
+  (FR-059). Dropping it is rejected: the random player casts held-out cards the AI never casts, and
+  the evaluation's random-player slice is otherwise empty. The held-out coverage round keeps counting
   those games.
 - Q: May the strata differ in record composition? → A: No. Every collecting run uses the same three
   decision-sampling rates, the held-out round included, and `build-corpus` gives every stratum the
@@ -184,7 +184,7 @@ State on master when this feature starts (the gen-3 record's Result):
   script file and sidecar are written before any deck holds it and never removed, so its records
   join and the encoder reads its text in training (FR-058b). A scenario's card change reaches the
   script through the variant's `script_edit` (FR-058f).
-- Q: Do the card-disjoint stratum's random-seat records serve as rule-test records? → A: Yes, as
+- Q: Do the card-disjoint stratum's random-player records serve as rule-test records? → A: Yes, as
   any natural record there (FR-071, FR-072 unchanged).
 
 ### Session 2026-11-14
@@ -214,13 +214,13 @@ training run and needs no gen-3 data. Stories 5 to 8 consume the gen-3 corpus.
 An operator runs `python -m effects rule-counts --records-dir <gen-3 records>`. Every scenario of
 the catalogue has a detector, or a declared reason it has none. The command tags each record with
 the rules it shows and prints, per rule, how many records show the rule's effect happening and how
-many show its near miss, split between natural records of random-seat games, natural records of
+many show its near miss, split between natural records of random-player games, natural records of
 games between two Forge AIs, and aimed records (directed forks and coverage or variant runs). A
 record whose outcome contradicts its scenario's expected outcome is listed for review against
 Forge, and a confirmed Forge departure is recorded on its scenario.
 
 **Why this priority**: The per-rule counts decide which rules self-play already covers, which need
-directed forks or coverage rounds, and whether the random seat needs a larger share. The same
+directed forks or coverage rounds, and whether the random player needs a larger share. The same
 detectors later drive rule budgets, the rule mask and the rule tests, so nothing rule-balanced can
 be built before them.
 
@@ -234,7 +234,7 @@ hand-built near-miss record, and that the counts file and the printed table agre
    `rule-counts` runs, **Then** a resolution record whose effect half moves a 0-toughness creature
    to the graveyard during the state-based check is tagged `704.5f` with polarity `fires`, a
    resolution that leaves a creature at toughness 1 is tagged with polarity `does_not_fire`, and the
-   rule's line reports both counts split by natural random-seat games, natural Forge-AI games and
+   rule's line reports both counts split by natural random-player games, natural Forge-AI games and
    aimed records.
 2. **Given** rule 702.2 (deathtouch), **When** `rule-counts` runs, **Then** combat records with a
    deathtouch creature and the probe forks that strip deathtouch are tagged 702.2 through the combat
@@ -312,7 +312,7 @@ only if the collector writes them. The corpus is collected from scratch and cann
     `max_land_plays = 2`, and an `affects` link runs from Exploration's static line to the player.
 14. **Given** a land in the hand of the player without priority, **When** candidates are evaluated,
     **Then** its candidate carries `timing = false` with `whose_turn` and `casting_speed` entries,
-    and the random seat never plays it.
+    and the random player never plays it.
 
 ---
 
@@ -680,7 +680,7 @@ and that the reporting half never enters the control score.
   --variant-scripts DIR [--rules-dir DIR] [--workers N]` (`--cards-folder`, `--variant-scripts` and `--rules-dir` for the sidecars and
   catalogue the detectors read, the converted trees and `rules` by default, an empty `--variant-scripts` reading none; `--cards-folder`
   repeatable, as on `build-corpus`; `--workers` the parallel shard readers) MUST count, per
-  rule, the records of each polarity, split into four sources: natural records of random-seat
+  rule, the records of each polarity, split into four sources: natural records of random-player
   games, natural records of games between two Forge AIs, aimed records (those carrying
   `aimed_at`, FR-009a, whatever their game), and fork records (a damage-step probe's, an
   intervention's or a protection fork's, by `origin`, whatever their game and `aimed_at`). It MUST write them to `--output` and print them. It reads gen-3 records only and refuses a set
@@ -711,7 +711,7 @@ and that the reporting half never enters the control score.
   as the rule's board precondition (FR-014a) judges it, at a phase boundary; fork the game; apply one
   contrasting variant's change through its classified operation; and play the fork on to the end
   of the current turn, recording it. The decisions that produced the forked board are the live
-  game's. From the fork on, each seat keeps its live controller (Forge AI or random seat) and
+  game's. From the fork on, each seat keeps its live controller (Forge AI or random player) and
   decides afresh, as interventional forks do, but for the one play its variant may force
   (FR-010b). A fork is kept whether or not its decisions match
   the ones the live game goes on to make; its records carry the decisions it made and are tagged
@@ -832,7 +832,7 @@ and that the reporting half never enters the control score.
   rule's probability, which follows its counts under the directed-fork probability rule), and for every rule that gen-2's
   per-rule counts (`rule-counts` over the gen-2 shards; the part the list is decided from is checked
   in as `rules/directed-fork-counts.json`) show with fewer than 100 `fires` records
-  over the natural sources (`forge_ai`, `random_seat`; `aimed` and `fork` records are left out), or
+  over the natural sources (`forge_ai`, `random_player`; `aimed` and `fork` records are left out), or
   with no `does_not_fire` record there, and that has a non-base variant classified
   into an operation after the rerun of FR-003, except the rules of `NOT_DIRECTED`: 104.2a, 500.11,
   701.12d and 702.62d, whose forks no detector can tell from their live games; 121.4, 122.1g,
@@ -945,7 +945,7 @@ and that the reporting half never enters the control score.
   `PlayabilityVerdict` MUST compute `can_play`,
   `affordable` and `has_legal_target` for both seats from the rules alone: costs without the AI's
   cost preferences, each targeting clause's candidates against the clause's minimum, a charm by how
-  many offered modes have reachable targets. The random seat MUST filter its own plays on the same
+  many offered modes have reachable targets. The random player MUST filter its own plays on the same
   verdict.
 - **FR-031**: `legal_targets` MUST list every card and player the rules allow as a target of the
   candidate. Each candidate MUST carry `timing` (`canCastTiming`); `can_play` MUST be `canPlay` and
@@ -968,7 +968,7 @@ and that the reporting half never enters the control score.
   `failed_checks` among `whose_turn` (not its player's turn), `casting_speed` (whenever `timing` is
   false), `zone`, `static_prohibition` (with its static) and `land_play_limit`. Its `ability` is the
   land-play trait, which the sidecar lists in `dropped_keys` as it does a permanent's plain cast.
-  Mana abilities MUST NOT be candidates. The random seat MUST NOT draw a land-play candidate: land
+  Mana abilities MUST NOT be candidates. The random player MUST NOT draw a land-play candidate: land
   plays stay the Forge AI's, as in gen-2.
 - **FR-033b**: Decision records MUST be written for a two-stage sample of the enumerated
   candidates, both stages drawn from the game's sampling stream. Stage 1, before evaluation, keeps
@@ -991,7 +991,7 @@ and that the reporting half never enters the control score.
   Stage 2 keeps a zone or plain candidate with probability its rate divided by
   `--playability-rate`, and draws nothing for a special one. Every collecting command MUST refuse,
   before any game, a rate outside [0, 1] or a candidate rate above `--playability-rate`. The
-  random seat MUST draw from every enumerated candidate, whether written or not.
+  random player MUST draw from every enumerated candidate, whether written or not.
 - **FR-034**: Every resolution effect half MUST carry `conditions_met`: for each conditional clause
   that resolved in it, a clause carrying any parameter Forge's `SpellAbilityCondition` reads
   (`Condition$`, `ConditionPresent$`, `ConditionPlayerTurn$`, …), `{segment, met}`, keyed as
@@ -1013,12 +1013,12 @@ and that the reporting half never enters the control score.
   cards, those with an activated "any target" damage ability.
 - **FR-038a**: The full collection MUST run one more coverage round, `collect-coverage
   --wording-cards`, over every card named in the scenarios of the rules FR-014b enables for their
-  counts (`rules/coverage-wording-cards.txt`, converted lower-case names). The random seat keeps
+  counts (`rules/coverage-wording-cards.txt`, converted lower-case names). The random player keeps
   gen-2's share of matches.
 - **FR-039**: A charm mode cast through Flashback MUST be keyed to a sidecar line. An ability a
   clone gains from the card it copies MUST be keyed to that card's line. A variant record's key
   MUST name its file under `variant-scripts/`.
-- **FR-040**: The random seat MUST NOT repeat a free activation whose resolution changes nothing.
+- **FR-040**: The random player MUST NOT repeat a free activation whose resolution changes nothing.
 - **FR-041**: Under `--count-dropped-events` (`match-outcomes`, `collect-coverage`,
   `collect-variants`; default off), the collector MUST count each event that arrives while no
   record is open, by event type and engine phase, and print the counts when the run ends.
@@ -1288,15 +1288,15 @@ and that the reporting half never enters the control score.
 - **FR-058j**: The collectors' coverage and variant counters MUST credit no unit from a gen-3 game
   whose shard holds no game-end marker, reading the markers in the pass that already reads each
   shard (a damaged shard's game past the damage counts as cut), and MUST report the cut games each
-  round and in `run.json` (`cut_games`). The worker-log scan MUST count a random-seat match error
-  (`Error generating match: [random-seat match] `) apart from other match errors and an unwritten
+  round and in `run.json` (`cut_games`). The worker-log scan MUST count a random-player match error
+  (`Error generating match: [random-player match] `) apart from other match errors and an unwritten
   game-end marker as a kind of its own, and MUST record the latest counts of the workers'
   hook-failure report (`hook_failures`) and of their fork refusal tally (`fork_refusals`), the
   refusals counting toward no failure kind, threshold or exit code; `match-outcomes` MUST count every match played to its end
-  (random-seat ones, which write no outcome row, included) and its random-seat match errors when
+  (random-player ones, which write no outcome row, included) and its random-player match errors when
   deciding that a run collected nothing.
 - **FR-059**: The game-disjoint stratum MUST keep only games between two Forge AIs; the card-disjoint
-  stratum MUST admit a game naming a held-out card, random-seat games included, only while it resolves
+  stratum MUST admit a game naming a held-out card, random-player games included, only while it resolves
   a held-out text and every held-out text it resolves is under `--card-disjoint-text-cap`. A permanent spell's
   resolution record MUST survive `build-corpus`, keyed to the permanent's card. A decision record
   whose candidate's key is unjoinable MUST be refused as `unjoinable-key`. A `turn_action` record
@@ -1517,11 +1517,11 @@ and that the reporting half never enters the control score.
   it: the collectors, hooks, fork budgets and shard format except where FR-018 to FR-042 change
   them; the gen-2 encoding text, script tokenization and keyword expansion; the masked-template
   holdout and its coverage round; lethality copies; `build-corpus`'s class budgets, allocator, reuse
-  cap and repacking; the random seat and its share; the knowledge-probe suite and scorecards beyond
+  cap and repacking; the random player and its share; the knowledge-probe suite and scorecards beyond
   FR-074.
 - **FR-080**: Nothing root § 2 lists as out of scope is built: a controller drawing records for weak
   fields during training, thresholded or focal masks, puzzle-style starting states, a larger or
-  softer random seat, combat lethality copies, other rule-labelled copies, layer attribution,
+  softer random player, combat lethality copies, other rule-labelled copies, layer attribution,
   subgames and restarts, casual mechanics, banding outputs, engine procedure mid-action, derived
   characteristics, per-clause target legality.
 
@@ -1564,7 +1564,7 @@ and that the reporting half never enters the control score.
 - **SC-001**: Every scenario in the catalogue declares a detector or a reason for none, and every
   non-base variant is classified into a fork operation or marked unclassifiable; `validate` passes.
 - **SC-002**: `rule-counts` over a gen-3 corpus reports, for every rule with a detector, its counts
-  per polarity split by natural random-seat games, natural Forge-AI games and aimed records, or
+  per polarity split by natural random-player games, natural Forge-AI games and aimed records, or
   "not countable".
 - **SC-003**: In a gen-3 pilot, every record carries `generation: 3`, every field of root § 8.13
   appears with a non-constant value in `field-coverage` or is listed as constant or absent with a
@@ -1594,7 +1594,7 @@ and that the reporting half never enters the control score.
   gen-3 collection.
 - The review against Forge (FR-004) starts from the suspected departures listed in
   `rules/FINDINGS.md`.
-- Which rules to enable for directed forks, how many coverage rounds to run, the random-seat share,
+- Which rules to enable for directed forks, how many coverage rounds to run, the random-player share,
   and whether to try the soft mask are run-time decisions recorded in the gen-3 record, not
   defaults this feature fixes; the first three were taken on 2026-11-02 (FR-014b, FR-038a). The run
   plan trains with the hard mask first.

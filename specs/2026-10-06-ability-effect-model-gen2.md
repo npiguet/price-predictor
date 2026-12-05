@@ -34,7 +34,7 @@ probe set, and the arms are compared by hand.
 In scope
 
 - The encoding text and its tokenization (§ 4), and keyword expansion (§ 5).
-- The random seat, legality-record handling, two envelope fields, the held-out coverage
+- The random player, legality-record handling, two envelope fields, the held-out coverage
   round, and per-mode modal records (§ 6).
 - The masked-template holdout (§ 7).
 - Curation: the game-disjoint stratum, rule-family and outcome balancing, and the manifest
@@ -84,8 +84,8 @@ Base-spec sections this spec amends
    holdout-cards --holdout-unit template          masked-template holdout (§ 7)
             │
             ▼
-   generate-pools / match-outcomes --exclude-cards  depleted, with a random seat (§ 6.1)
-   match-outcomes (full strength)                   card-disjoint games, random seat too
+   generate-pools / match-outcomes --exclude-cards  depleted, with a random player (§ 6.1)
+   match-outcomes (full strength)                   card-disjoint games, random player too
    collect-coverage --only-cards                    held-out texts to their floor (§ 6.4)
    collect-coverage, collect-variants               uncovered cards, variants
             │
@@ -106,7 +106,7 @@ Base-spec sections this spec amends
 ```
 
 - Every collection-time decision is fixed before the first game: the holdout, the envelope
-  fields, the random seat's share, and the stratum rule.
+  fields, the random player's share, and the stratum rule.
 - Every arm reads the same curated dataset and split, and differs only in the swept flags.
 - The order of the work, including a pilot collection and the runs on gen-1, is the gen-2
   record's run plan.
@@ -217,14 +217,14 @@ Base-spec sections this spec amends
 
 # 6. Collection
 
-## 6.1 Random seat
+## 6.1 Random player
 
-- `python -m sealed match-outcomes --random-seat-share F` (default 0) makes one seat a
-  random seat in a share `F` of matches. The seat is chosen at random per match, and the
+- `python -m sealed match-outcomes --random-player-share F` (default 0) makes one seat a
+  random player in a share `F` of matches. The seat is chosen at random per match, and the
   other seat is always the standard Forge AI.
-- `--random-seat-probability P` is the chance that the random seat acts at random at a
+- `--random-player-probability P` is the chance that the random player acts at random at a
   decision point.
-- The random seat overrides four decision points: the spell or ability to play, its
+- The random player overrides four decision points: the spell or ability to play, its
   targets, the attackers to declare, and the blocks to assign. At each, with probability
   `P`, it draws from the legal options as below; otherwise it takes the Forge AI's choice.
   Land drops, mana payment and mulligans are always the Forge AI's.
@@ -257,7 +257,7 @@ Base-spec sections this spec amends
   Forge AI chose keeps its own choices, with only its targets under the `P` draw.
 - The `P` draw comes before the Forge AI's computation. When it fails, the Forge AI
   decides and its hooks write records as for a Forge seat. When it succeeds, the AI's
-  decision code does not run, and the random seat writes the records that code's hooks
+  decision code does not run, and the random player writes the records that code's hooks
   would have written, through the same emitters, from the lists it draws from:
   - a `decision` record per candidate it evaluated, sampled at `--playability-rate` as the
     hook path samples them;
@@ -269,10 +269,10 @@ Base-spec sections this spec amends
 - While the seat still has a land drop this turn and a land is playable, it makes no `P`
   draw at a play decision point. The Forge AI decides that priority, so the land drop stays
   the AI's. Random plays begin once the drop is used or no land is playable.
-- The random seat is a `PlayerControllerAi` subclass the match worker installs on one
+- The random player is a `PlayerControllerAi` subclass the match worker installs on one
   seat. No engine hook is added or changed, and the `effect-record-hooks` branch is
   unchanged.
-- A match with a random seat writes effect records only, never `match-outcomes.txt` or
+- A match with a random player writes effect records only, never `match-outcomes.txt` or
   `cards-played.txt`.
 
 ## 6.2 Legality records
@@ -289,18 +289,18 @@ Base-spec sections this spec amends
 
 | Field | Contents |
 |---|---|
-| `random_seat` | `true` when the record's `actor_player` is the random seat; `false` otherwise |
-| `what_if` | `playability` `attackers` and `blockers` records only: `true` for a what-if, `false` for a real decision; classed by § 6.2, except that a random seat stamps its own records `false` (§ 6.1) |
+| `random_player` | `true` when the record's `actor_player` is the random player; `false` otherwise |
+| `what_if` | `playability` `attackers` and `blockers` records only: `true` for a what-if, `false` for a real decision; classed by § 6.2, except that a random player stamps its own records `false` (§ 6.1) |
 
 Both are collection metadata: like `mode`, `interventional`, `fork` and `synthetic`, they
 never reach the model. Both are additive under the base spec's schema-compatibility rules.
-Every gen-2 record carries `random_seat`, and every gen-2 legality record carries
+Every gen-2 record carries `random_player`, and every gen-2 legality record carries
 `what_if`.
 
 - Readers still load gen-1 shards, which stage 0 trains and probes on. An absent
-  `random_seat` reads as `false`. An absent `what_if` reads as unknown and never counts as a
+  `random_player` reads as `false`. An absent `what_if` reads as unknown and never counts as a
   real decision.
-- Shard generation. A shard whose records carry `random_seat` is a gen-2 shard; one without
+- Shard generation. A shard whose records carry `random_player` is a gen-2 shard; one without
   it is a gen-1 shard, whose `actor_player` keeps the base spec's meaning. `build-corpus`,
   `train-effect-model`, `evaluate-effect-model` and the knowledge probes refuse a records
   set holding both, before reading records.
@@ -458,7 +458,7 @@ cell's capacity is the sum of that over its texts.
    cap contributes a random cap's worth under `--seed`, unrepeated. A text whose repeats
    would pass the cap spreads the cap evenly over its records.
 
-`random_seat` is not a selection key.
+`random_player` is not a selection key.
 
 ## 8.4 Card-disjoint validation sample
 
@@ -640,7 +640,7 @@ names, so a corpus built from records collected afterwards needs no repair.
   results also averaged over families.
 - The memorization gap: per rule family, the difference between the game-disjoint and the
   card-disjoint results on the same fields.
-- The off-policy slice: every field reported separately on records with `random_seat =
+- The off-policy slice: every field reported separately on records with `random_player =
   true`.
 - Real legality decisions: the legality fields reported separately on records with
   `what_if = false`.
@@ -769,8 +769,8 @@ win-rate file the decodability battery reads.
 
 ```
 python -m sealed match-outcomes
-    [--random-seat-share F]              default 0
-    [--random-seat-probability P]        required when --random-seat-share > 0,
+    [--random-player-share F]              default 0
+    [--random-player-probability P]        required when --random-player-share > 0,
                                          as is --effect-records
 
 python -m effects holdout-cards
@@ -816,8 +816,8 @@ python scripts/effect_knowledge_probes/compare.py SCORECARD ...
 
 Startup validation, before any game, build or training step:
 
-- `match-outcomes` refuses a `--random-seat-share` above 0 without
-  `--random-seat-probability` or without `--effect-records`, and either value outside 0
+- `match-outcomes` refuses a `--random-player-share` above 0 without
+  `--random-player-probability` or without `--effect-records`, and either value outside 0
   to 1;
 - `collect-coverage` refuses `--only-cards` beside `--exclude-cards`, `--training-corpus`
   or `--split-from`;
@@ -836,7 +836,7 @@ Startup validation, before any game, build or training step:
   - per class and family: available records, share, records written, repeats and
     shortfall;
   - per family: records written per outcome signature;
-  - per class: on-policy and off-policy (`random_seat`) record counts;
+  - per class: on-policy and off-policy (`random_player`) record counts;
   - per legality subkind: real-decision and what-if counts;
   - the games admitted to the game-disjoint stratum under the keyword threshold;
   - the held-out texts with no gate-one resolution record, and those recorded in fewer
