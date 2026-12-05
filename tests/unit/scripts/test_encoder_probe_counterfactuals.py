@@ -135,7 +135,7 @@ def test_r2c_edit_stats_leave_out_a_split_below_the_floor(encoder_probes):
     assert list(entry) == ["training"] and len(rows) == 1
 
 
-def test_r2a_splits_halve_the_training_split(encoder_probes):
+def test_r2a_splits_halve_the_training_set(encoder_probes):
     r2a = encoder_probes("r2a_memorization")
     join = pd.DataFrame({"split": ["training"] * 9 + ["validation"] * 3})
 

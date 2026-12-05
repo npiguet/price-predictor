@@ -1,8 +1,8 @@
 """R2a/R2b — memorization vs generalization, decomposed.
 
 R2a splits the fidelity-vs-honest gap into its two causes. A probe fitted
-on a random **half** of the encoder's own training split is evaluated on
-(i) the other half of the training set and (ii) the encoder's validation split. Both are
+on a random **half** of the encoder's own training set is evaluated on
+(i) the other half of the training set and (ii) the encoder's validation set. Both are
 probe-honest, so (i) − (ii) is *encoder* memorization and fidelity_cv −
 (i) is probe overfit. Reported per label and per ``n_in_deck`` decile,
 and normalised by the label's split-half reliability at that n (from

@@ -2,7 +2,7 @@
 
 Loads the production sealed encoder once, joins the per-card winnability
 labels to the converted card text and its cached ``.npz`` embedding,
-reconstructs the encoder's own seed-42 training/validation split, and fits ridge
+reconstructs the encoder's own seed-42 training set and validation set, and fits ridge
 probes from the 512-dim pooled card vector to each of the nine shrunk labels.
 
 Also provides the counterfactual scaffolding the later probes need:
@@ -288,7 +288,7 @@ class HonestSplit:
 
 
 def honest_ridge(X: np.ndarray, y: np.ndarray, split: HonestSplit) -> dict:
-    """Unweighted ridge fitted on the encoder's training split, scored on its validation split.
+    """Unweighted ridge fitted on the encoder's training set, scored on its validation set.
 
     Comparable to the p0 honest/unweighted table; ``validation_r2`` is the number
     to report.

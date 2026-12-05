@@ -1,8 +1,8 @@
 """R18 — the nameability curve: how much of the encoder's taste is a feature list.
 
 The curve (``s_r18.json``, ``s_r18_curve.pkl``) is 5-fold CV over every card.
-The honest probe's 0.370 is the encoder's own seed-42 validation split, so the top of
-the curve is refitted on the encoder's training split and scored on its validation split,
+The honest probe's 0.370 is the encoder's own seed-42 validation set, so the top of
+the curve is refitted on the encoder's training set and scored on its validation set,
 beside the union model, so the two numbers answer the same question
 (``s_r18b.json``).
 """
@@ -147,7 +147,7 @@ def _feature_models(emb: np.ndarray, F: np.ndarray, cat: list[int]) -> dict[str,
 
 def same_split(fr: S.ProbeFrame) -> dict:
     """The nameable features, the embedding and their union, all fitted on the
-    encoder's training split and scored on its validation split."""
+    encoder's training set and scored on its validation set."""
     cols = [c for _, block in S.nameable_blocks(fr.join) for c in block]
     cat = S.categorical_indices(cols)
     F = np.column_stack([c for _, c in cols])

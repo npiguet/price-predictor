@@ -407,13 +407,18 @@ def zero_recency(*types: int) -> Intervention:
 
 
 def load_agent(path: Path, device=None):
-    """Load a checkpoint into an eval-mode model on ``device``; return (model, cfg)."""
+    """Load a checkpoint into an eval-mode model on ``device``; return (model, cfg).
+
+    A checkpoint missing an entry the draft agent requires ends the probe with
+    exit 2 and the message naming it."""
     import torch
 
     from draft.infrastructure.draft_agent_store import DraftAgentStore
+    from price_predictor.infrastructure.torch_checkpoint import exit_2_on_missing_entry
 
     device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model = DraftAgentStore().load_model(path, device)
+    with exit_2_on_missing_entry():
+        model = DraftAgentStore().load_model(path, device)
     return model, model.config
 
 

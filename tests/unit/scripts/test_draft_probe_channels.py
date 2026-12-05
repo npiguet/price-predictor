@@ -3,11 +3,15 @@ is read against the placebo ladder at its own size."""
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
+import pytest
 from draft_probes import d1_channels as d1
 from draft_probes import probe_lib as pl
 
 from draft.application.draft_pick_states import RawPickState
+from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
 from draft.domain.draft_state import TYPE_PACK, TYPE_POOL
 
 
@@ -50,3 +54,19 @@ def test_a_block_is_read_against_the_placebo_ladder_at_its_own_size():
     first = [(r["block"], r["placebo_flip"], r["ratio"]) for r in rows if r["pack"] == 1]
     assert first == [("POOL", 0.05, 6.0), ("PASSED", 0.2, 1.5), ("TAKEN", 0.3, 1.0)]
     assert [r["pack"] for r in rows] == [1, 1, 1, 2, 2, 2, 3, 3, 3]
+
+
+def test_a_checkpoint_without_training_config_ends_the_probe_with_exit_2(tmp_path: Path, capsys):
+    from price_predictor.infrastructure.torch_checkpoint import save_checkpoint
+
+    cfg = DraftAgentConfig(embedding_dim=8, packs=3, P=15)
+    path = tmp_path / "old.pt"
+    save_checkpoint(path, {
+        "model_state_dict": DraftAgentModel(cfg).state_dict(), "epoch": 1,
+        "best_validation_loss": 0.7, "critic_mean": 0.0, "critic_std": 1.0,
+        "lr_decay_count": 0,
+    }, cfg)
+    with pytest.raises(SystemExit) as exit_:
+        pl.load_agent(path, "cpu")
+    assert exit_.value.code == 2
+    assert "'training_config'" in capsys.readouterr().err
