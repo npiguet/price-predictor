@@ -98,10 +98,10 @@ def _log_epoch(at: EvalPoint, stats: _EpochStats, report: ValidationReport) -> N
     if report.auditor_corr is not None and not math.isnan(report.auditor_corr):
         parts.append(f"auditor_corr={report.auditor_corr:.4f}")
     d = report.distrib
-    hist = "[" + ", ".join(f"{x:.1f}" for x in d.cmc_hist) + "]"
+    hist = "[" + ", ".join(f"{x:.1f}" for x in d.mana_value_hist) + "]"
     parts.append(
         f"| colors_mean={d.colors_mean:.2f} creatures_mean={d.creatures_mean:.2f} "
-        f"type_creature_share={d.type_creature_share:.2f} cmc_hist={hist}"
+        f"type_creature_share={d.type_creature_share:.2f} mana_value_hist={hist}"
     )
     _log("  ".join(parts))
 

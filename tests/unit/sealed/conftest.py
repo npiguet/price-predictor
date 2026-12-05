@@ -21,7 +21,7 @@ from sealed.infrastructure.scorer_store import ScorerStore
 
 def _zero_is_land(embedding: np.ndarray) -> np.ndarray:
     """Force the IS_LAND deterministic-feature flag to 0 so the deckbuilder
-    treats the synthetic embedding as a spell, not a land. Without this,
+    treats the synthetic embedding as a nonland card, not a land. Without this,
     random embeddings have nonzero IS_LAND values and confuse land-aware
     code paths."""
     embedding[-FEATURE_COUNT + IS_LAND] = 0.0

@@ -26,7 +26,7 @@ class DistribSummary:
     colors_mean: float
     creatures_mean: float
     type_creature_share: float
-    cmc_hist: list[float]  # 5 bins: CMC<=2, 3, 4, 5, 6+
+    mana_value_hist: list[float]  # 5 bins: mana value <=2, 3, 4, 5, 6+
 
 
 _COLOR_START = -FEATURE_COUNT + COLOR_FLAGS.start
@@ -37,8 +37,8 @@ def _empty_distrib() -> DistribSummary:
     return DistribSummary(0.0, 0.0, 0.0, [0.0] * 5)
 
 
-def _cmc_bin(v: float) -> int:
-    """The CMC histogram bin of one mana value: <=2, 3, 4, 5, 6+."""
+def _mana_value_bin(v: float) -> int:
+    """The mana value histogram bin of one mana value: <=2, 3, 4, 5, 6+."""
     if v <= 2:
         return 0
     if v <= 3:
@@ -71,7 +71,7 @@ class _DistribTally:
         self.creatures_per_deck.append(n_creatures)
         self.shares.append(n_creatures / n_cards)
         for v in embs[:, -FEATURE_COUNT + MANA_VALUE]:
-            self.hist[_cmc_bin(v)] += 1
+            self.hist[_mana_value_bin(v)] += 1
 
     def summary(self) -> DistribSummary:
         if self.n_decks == 0:
@@ -80,7 +80,7 @@ class _DistribTally:
             colors_mean=float(np.mean(self.colors_per_deck)),
             creatures_mean=float(np.mean(self.creatures_per_deck)),
             type_creature_share=float(np.mean(self.shares)),
-            cmc_hist=[float(x / self.n_decks) for x in self.hist],
+            mana_value_hist=[float(x / self.n_decks) for x in self.hist],
         )
 
 

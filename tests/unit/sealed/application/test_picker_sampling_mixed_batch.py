@@ -15,8 +15,8 @@ from sealed.domain.deck_search import NONLAND_DECK_SIZE
 
 
 def _batch(spells_in_small_pool: int, lands_in_big_pool: int):
-    """Two pools padded to one width: a small pool of spells only, a big one of
-    ``NONLAND_DECK_SIZE`` spells and many lands that needs more sampling steps."""
+    """Two pools padded to one width: a small pool of nonland cards only, a big one of
+    ``NONLAND_DECK_SIZE`` nonland cards and many lands that needs more sampling steps."""
     big_n = NONLAND_DECK_SIZE + lands_in_big_pool
     pool_mask = torch.zeros(2, big_n, dtype=torch.bool)
     pool_mask[0, :spells_in_small_pool] = True
@@ -43,7 +43,7 @@ def test_a_pool_whose_every_card_is_picked_before_a_batch_mate_finishes_stays_fi
     assert torch.isfinite(logits.grad).all()
 
 
-def test_a_pool_under_the_spell_quota_stays_finite():
+def test_a_pool_under_the_nonland_quota_stays_finite():
     logits, is_land, pool_mask = _batch(NONLAND_DECK_SIZE - 3, lands_in_big_pool=12)
     pool_mask[0, NONLAND_DECK_SIZE - 3:] = False
     log_prob = _log_prob(logits, is_land, pool_mask)

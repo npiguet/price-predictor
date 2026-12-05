@@ -78,7 +78,7 @@ def card_colors(embedding) -> frozenset[str]:
     """Return the set of WUBRG colors flagged by ``COLOR_FLAGS``.
 
     Empty for colorless and Devoid cards; ``COLOR_FLAGS`` is an approximation
-    of color identity derived from cast-cost pips with the Devoid override
+    of the card's colors derived from cast-cost pips with the Devoid override
     zeroing the slots — see ``deterministic_features._fill_color_flags``.
     Hybrid mana sets multiple flags. Rules-text-only colors are not captured.
     """

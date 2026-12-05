@@ -25,18 +25,18 @@ from sealed.domain.deck_search import NONLAND_DECK_SIZE
 # Sampler
 # --------------------------------------------------------------------------- #
 
-def _pool(n_spells: int, n_lands: int) -> tuple[torch.Tensor, torch.Tensor]:
-    n = n_spells + n_lands
+def _pool(n_nonlands: int, n_lands: int) -> tuple[torch.Tensor, torch.Tensor]:
+    n = n_nonlands + n_lands
     is_land = torch.zeros(1, n, dtype=torch.bool)
-    is_land[0, n_spells:] = True
+    is_land[0, n_nonlands:] = True
     pool_mask = torch.ones(1, n, dtype=torch.bool)
     return is_land, pool_mask
 
 
 class TestSampler:
-    def test_stops_at_spell_quota(self):
+    def test_stops_at_nonland_quota(self):
         torch.manual_seed(0)
-        is_land, pool_mask = _pool(n_spells=30, n_lands=4)
+        is_land, pool_mask = _pool(n_nonlands=30, n_lands=4)
         logits = torch.randn(1, 34)
         picks, mask = _sample_decks(
             logits, is_land, pool_mask, SamplingSpec(n_samples=8, temperature=1.0),
@@ -46,12 +46,12 @@ class TestSampler:
         for row in range(8):
             real_idx = picks[row][mask[row]]
             land_flags = is_land[0][real_idx]
-            n_spells = int((~land_flags).sum())
-            assert n_spells == NONLAND_DECK_SIZE
+            n_nonlands = int((~land_flags).sum())
+            assert n_nonlands == NONLAND_DECK_SIZE
 
     def test_no_card_picked_twice(self):
         torch.manual_seed(1)
-        is_land, pool_mask = _pool(n_spells=30, n_lands=5)
+        is_land, pool_mask = _pool(n_nonlands=30, n_lands=5)
         logits = torch.randn(1, 35)
         picks, mask = _sample_decks(
             logits, is_land, pool_mask, SamplingSpec(n_samples=16, temperature=1.0),
@@ -62,8 +62,8 @@ class TestSampler:
 
     def test_lands_bucketed_not_counted(self):
         # Lands have the highest logits so they're picked early but don't count
-        # toward the spell quota; the walk still ends with exactly 23 spells.
-        is_land, pool_mask = _pool(n_spells=25, n_lands=3)
+        # toward the nonland quota; the walk still ends with exactly 23 nonland cards.
+        is_land, pool_mask = _pool(n_nonlands=25, n_lands=3)
         logits = torch.zeros(1, 28)
         logits[0, 25:] = 10.0  # lands ranked highest
         picks, mask = _sample_decks(
@@ -480,20 +480,20 @@ def _make_scorer_checkpoint(path, width=WIDTH):
     )
 
 
-def _make_cards(cards_dir, n_spells=25, n_lands=5):
+def _make_cards(cards_dir, n_nonlands=25, n_lands=5):
     from sealed.domain.card_embedding_layout import FEATURE_COUNT, IS_LAND
     letter_dir = cards_dir / "c"
     letter_dir.mkdir(parents=True)
     names = []
     rng = np.random.default_rng(0)
-    for i in range(n_spells + n_lands):
+    for i in range(n_nonlands + n_lands):
         emb = rng.standard_normal(WIDTH).astype(np.float32)
         emb[-FEATURE_COUNT:] = 0.0
-        if i >= n_spells:
+        if i >= n_nonlands:
             emb[-FEATURE_COUNT + IS_LAND] = 1.0
         name = f"card{i:02d}"
         np.savez(letter_dir / f"{name}.npz", embedding=emb)
-        card_type = "land" if i >= n_spells else "creature"
+        card_type = "land" if i >= n_nonlands else "creature"
         (letter_dir / f"{name}.txt").write_text(
             f"name: {name}\ntypes: {card_type}\n", encoding="utf-8",
         )
@@ -675,7 +675,7 @@ class TestDistribSummaries:
         assert summary.colors_mean == pytest.approx(2.0)  # {W, U}
         assert summary.creatures_mean == pytest.approx(2.0)
         assert summary.type_creature_share == pytest.approx(2 / 3)
-        assert summary.cmc_hist == pytest.approx([1.0, 0.0, 1.0, 0.0, 1.0])
+        assert summary.mana_value_hist == pytest.approx([1.0, 0.0, 1.0, 0.0, 1.0])
 
     def test_creature_is_the_type_not_printed_power_toughness(self, tmp_path):
         """A Vehicle prints power/toughness but is no creature; a 0/0 creature is one."""

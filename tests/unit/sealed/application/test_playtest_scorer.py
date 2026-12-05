@@ -34,7 +34,7 @@ def _make_model():
 def _make_pool_embeddings(n_cards=60, n_lands=0):
     """Create synthetic card embeddings for a pool.
 
-    The IS_LAND deterministic-feature flag is set explicitly: spells get 0,
+    The IS_LAND deterministic-feature flag is set explicitly: nonland cards get 0,
     lands get 1. ``n_lands`` of the ``n_cards`` total are marked as lands.
     """
     from sealed.domain.card_embedding_layout import FEATURE_COUNT, IS_LAND
@@ -49,7 +49,7 @@ def _make_pool_embeddings(n_cards=60, n_lands=0):
 
 
 class TestDeckSearch:
-    def test_returns_23_spells_when_pool_is_all_spells(self):
+    def test_returns_23_nonlands_when_pool_is_all_spells(self):
         model = _make_model()
         pool_names, pool_embeddings = _make_pool_embeddings(60, n_lands=0)
         deck = DeckSearch(model, pool_embeddings).build(pool_names)
@@ -71,7 +71,7 @@ class TestDeckSearch:
 
     def test_pool_with_lands_can_yield_more_than_23_picks(self):
         """When the pool has lands, the greedy may pick some of them in
-        addition to 23 spells — total picks then exceed 23 by however many
+        addition to 23 nonlands — total picks then exceed 23 by however many
         lands the scorer included."""
         model = _make_model()
         pool_names, pool_embeddings = _make_pool_embeddings(60, n_lands=5)
@@ -79,23 +79,23 @@ class TestDeckSearch:
         # Strict invariant: at least 23 picks, no more than 23 + n_lands.
         assert 23 <= len(deck) <= 23 + 5
 
-    def test_deck_holds_23_spell_invariant(self):
+    def test_deck_holds_23_nonland_invariant(self):
         """With a mixed pool, the picked deck always contains exactly 23
         non-land cards, regardless of how many lands were added."""
         from sealed.domain.card_embedding_layout import is_land_embedding
         model = _make_model()
         pool_names, pool_embeddings = _make_pool_embeddings(60, n_lands=5)
         deck = DeckSearch(model, pool_embeddings).build(pool_names)
-        spell_count = sum(
+        nonland_count = sum(
             1 for name in deck if not is_land_embedding(pool_embeddings[name])
         )
-        assert spell_count == 23
+        assert nonland_count == 23
 
     def test_falls_back_when_too_few_spells(self):
-        """If the pool can't supply 23 spells, the builder returns the whole
+        """If the pool can't supply 23 nonland cards, the builder returns the whole
         pool unchanged rather than crashing."""
         model = _make_model()
-        # 30 cards, 25 of them lands → only 5 spells, far short of 23.
+        # 30 cards, 25 of them lands → only 5 nonland cards, far short of 23.
         pool_names, pool_embeddings = _make_pool_embeddings(30, n_lands=25)
         deck = DeckSearch(model, pool_embeddings).build(pool_names)
         assert sorted(deck) == sorted(pool_names)
@@ -225,8 +225,8 @@ class TestBuildDeckPairs:
         assert connector.pools_sent == [pools[0], pools[2]]
         assert len(a_decks) == len(b_decks) == 2
         for a_deck, b_deck, pool_id in zip(a_decks, b_decks, ["p0", "p2"]):
-            spells = {_pool_of(c) for c in a_deck if c.startswith("p")}
-            assert spells == {pool_id}
+            nonlands = {_pool_of(c) for c in a_deck if c.startswith("p")}
+            assert nonlands == {pool_id}
             assert _pool_of(b_deck[0]) == pool_id
 
 

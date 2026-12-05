@@ -8,7 +8,7 @@ strict mean, a card's contribution cannot depend on its deckmates, so synergy
 contextual value as the density of its *enablers* rises.
 
 Three probes, all fixed-deck-size swap designs (every deck in a comparison has
-exactly the same number of cards, so the 23-spell size prior found in T1 can
+exactly the same number of cards, so the 23-nonland-card size prior found in T1 can
 never leak into a contrast):
 
 P-A  dose-response Delta-Delta (the headline).

@@ -117,9 +117,9 @@ class DeckPicker(nn.Module):
 def walk_pick_indices(logits: torch.Tensor, is_land_flags) -> list[int]:
     """The pick walk, returning indices.
 
-    Sorts pool cards by logit (descending) and walks the order: each spell is
-    taken until the 23-spell quota fills, and each nonbasic land encountered
-    before the quota fills is also taken. The walk halts as soon as the spell
+    Sorts pool cards by logit (descending) and walks the order: each nonland card is
+    taken until the 23 nonland cards are chosen, and each nonbasic land encountered
+    before the quota fills is also taken. The walk halts as soon as the nonland card
     quota is met.
 
     Args:
@@ -127,20 +127,20 @@ def walk_pick_indices(logits: torch.Tensor, is_land_flags) -> list[int]:
         is_land_flags: indexable of ``N`` booleans, True = nonbasic land.
 
     Returns:
-        Chosen pool indices: spells first (ranked order), then any nonbasic
+        Chosen pool indices: nonland cards first (ranked order), then any nonbasic
         lands taken along the way. No index appears twice.
     """
     order = torch.argsort(logits, descending=True).tolist()
-    chosen_spells: list[int] = []
+    chosen_nonlands: list[int] = []
     chosen_lands: list[int] = []
     for idx in order:
-        if len(chosen_spells) >= NONLAND_DECK_SIZE:
+        if len(chosen_nonlands) >= NONLAND_DECK_SIZE:
             break
         if is_land_flags[idx]:
             chosen_lands.append(idx)
         else:
-            chosen_spells.append(idx)
-    return chosen_spells + chosen_lands
+            chosen_nonlands.append(idx)
+    return chosen_nonlands + chosen_lands
 
 
 def pick_walk(
@@ -150,7 +150,7 @@ def pick_walk(
 ) -> list[str]:
     """The pick walk, returning card names.
 
-    Thin wrapper over ``walk_pick_indices`` that derives the land/spell
+    Thin wrapper over ``walk_pick_indices`` that derives the land/nonland
     partition from each embedding's ``is_land_embedding`` flag and maps the
     chosen indices back to names.
     """

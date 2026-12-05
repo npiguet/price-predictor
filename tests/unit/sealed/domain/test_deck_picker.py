@@ -83,7 +83,7 @@ class TestConfigValidation:
 class TestDeterministicWalk:
     def test_walk_matches_pseudocode(self):
         # 28 cards: lands at ranks 0, 1 (high logits) and 27 (lowest); the rest
-        # spells. Logits descend with position so argsort order is 0..27.
+        # nonland cards. Logits descend with position so argsort order is 0..27.
         n = 28
         land_positions = {0, 1, 27}
         embeddings = [
@@ -94,13 +94,13 @@ class TestDeterministicWalk:
 
         chosen = pick_walk(logits, embeddings, names)
 
-        # 23 spells (positions 2..24) + 2 nonbasic lands (positions 0, 1) = 25.
+        # 23 nonland cards (positions 2..24) + 2 nonbasic lands (positions 0, 1) = 25.
         assert len(chosen) == 25
         assert len(set(chosen)) == 25  # no card picked twice
-        spells = [c for c in chosen if c not in {"card0", "card1", "card27"}]
+        nonlands = [c for c in chosen if c not in {"card0", "card1", "card27"}]
         lands = [c for c in chosen if c in {"card0", "card1", "card27"}]
-        assert len(spells) == 23
+        assert len(nonlands) == 23
         assert set(lands) == {"card0", "card1"}  # the bottom land never reached
         # Spells precede lands in the returned list (FR-006 ordering).
-        assert chosen[:23] == spells
+        assert chosen[:23] == nonlands
         assert chosen[23:] == lands

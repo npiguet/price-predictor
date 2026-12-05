@@ -32,11 +32,11 @@ def _write_pools(path: Path, pools: list[tuple[str, list[str]]]) -> None:
     )
 
 
-def _make_locator(land_names: set[str], spell_names: set[str]) -> MagicMock:
+def _make_locator(land_names: set[str], nonland_names: set[str]) -> MagicMock:
     locator = MagicMock()
     rng = np.random.default_rng(7)
     embeddings: dict[str, np.ndarray] = {}
-    for n in land_names | spell_names:
+    for n in land_names | nonland_names:
         emb = rng.standard_normal(WIDTH).astype(np.float32)
         emb[-FEATURE_COUNT:] = 0.0
         emb[_IS_LAND_OFFSET] = 1.0 if n in land_names else 0.0
@@ -76,10 +76,10 @@ def _config(tmp_path, pools_path, **fields) -> PickDecksConfig:
 
 class TestPickDecks:
     def test_zero_lands_yields_40_cards(self, tmp_path):
-        spells = [f"s{i}" for i in range(30)]
+        nonlands = [f"s{i}" for i in range(30)]
         pools_path = tmp_path / "pools.txt"
-        _write_pools(pools_path, [("MH3", spells)])
-        locator = _make_locator(set(), set(spells))
+        _write_pools(pools_path, [("MH3", nonlands)])
+        locator = _make_locator(set(), set(nonlands))
         use_case = PickDecksUseCase()
         config = _config(tmp_path, pools_path)
         with _patch(use_case, locator):
@@ -88,19 +88,19 @@ class TestPickDecks:
         label, set_code, names = config.output.read_text("utf-8").strip().split(";", 2)
         cards = names.split("|")
         assert len(cards) == 40
-        # 23 spells + 17 basics (no nonbasic land in the pool).
-        nonbasic = [c for c in cards if c in spells]
+        # 23 nonland cards + 17 basics (no nonbasic land in the pool).
+        nonbasic = [c for c in cards if c in nonlands]
         assert len(nonbasic) == 23
 
     def test_picked_lands_still_total_40(self, tmp_path):
         # Lands ranked first (StubPicker logits decrease with position) so they
-        # are taken before the 23-spell quota fills: 23 spells + 5 lands + 12
+        # are taken before the 23-nonland-card quota fills: 23 nonland cards + 5 lands + 12
         # basics = 40.
         lands = [f"land{i}" for i in range(5)]
-        spells = [f"s{i}" for i in range(23)]
+        nonlands = [f"s{i}" for i in range(23)]
         pools_path = tmp_path / "pools.txt"
-        _write_pools(pools_path, [("BLB", lands + spells)])
-        locator = _make_locator(set(lands), set(spells))
+        _write_pools(pools_path, [("BLB", lands + nonlands)])
+        locator = _make_locator(set(lands), set(nonlands))
         use_case = PickDecksUseCase()
         config = _config(tmp_path, pools_path)
         with _patch(use_case, locator):
@@ -112,10 +112,10 @@ class TestPickDecks:
         assert len(picked_lands) == 5
 
     def test_label_written_verbatim(self, tmp_path):
-        spells = [f"s{i}" for i in range(30)]
+        nonlands = [f"s{i}" for i in range(30)]
         pools_path = tmp_path / "pools.txt"
-        _write_pools(pools_path, [("MH3", spells), ("BLB", spells)])
-        locator = _make_locator(set(), set(spells))
+        _write_pools(pools_path, [("MH3", nonlands), ("BLB", nonlands)])
+        locator = _make_locator(set(), set(nonlands))
         use_case = PickDecksUseCase()
         config = _config(tmp_path, pools_path, label="picker-gen5")
         with _patch(use_case, locator):
@@ -172,12 +172,12 @@ class TestWidthMismatch:
             model, opt, epoch=0, best_validation_reward=0.0, config=model.config, path=ckpt,
         )
 
-        spells = [f"s{i}" for i in range(30)]
+        nonlands = [f"s{i}" for i in range(30)]
         pools_path = tmp_path / "pools.txt"
-        _write_pools(pools_path, [("MH3", spells)])
+        _write_pools(pools_path, [("MH3", nonlands)])
         # Cache rows are 36-wide, but the checkpoint expects 40.
         locator = MagicMock()
-        embeddings = {n: np.zeros(36, dtype=np.float32) for n in spells}
+        embeddings = {n: np.zeros(36, dtype=np.float32) for n in nonlands}
         locator.load_embedding.side_effect = lambda n: embeddings.get(n)
         use_case = PickDecksUseCase()
         config = _config(tmp_path, pools_path, picker_checkpoint=ckpt)

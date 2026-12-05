@@ -71,7 +71,7 @@ def _write_fixture_cards(cards_dir: Path) -> tuple[Path, list[str], dict[str, np
         name = f"card_{i}"
         card_names.append(name)
         emb = rng.standard_normal(card_dim).astype(np.float32)
-        emb[-FEATURE_COUNT + IS_LAND] = 0.0  # mark as spell, not land
+        emb[-FEATURE_COUNT + IS_LAND] = 0.0  # mark as nonland card, not land
         initial_npz[name] = emb
         np.savez_compressed(letter / f"{name}.npz", embedding=emb)
         (letter / f"{name}.txt").write_text(

@@ -67,7 +67,7 @@ def parse_deterministic_features(converted: ConvertedCardText) -> np.ndarray:
     _fill_mana_cost_features(feats, card.mana_cost, converted)
     _fill_color_flags(feats, card)
     _fill_mana_production(feats, converted)
-    _fill_combat_stats(feats, card)
+    _fill_power_toughness_loyalty(feats, card)
 
     return feats
 
@@ -110,7 +110,7 @@ def _fill_mana_production(feats: np.ndarray, converted: ConvertedCardText) -> No
     feats[MANA_PRODUCED] = float(production.max_mana_count)
 
 
-def _fill_combat_stats(feats: np.ndarray, card: Card) -> None:
+def _fill_power_toughness_loyalty(feats: np.ndarray, card: Card) -> None:
     feats[POWER] = parse_combat_stat(card.power)
     feats[TOUGHNESS] = parse_combat_stat(card.toughness)
     feats[LOYALTY] = parse_combat_stat(card.loyalty)

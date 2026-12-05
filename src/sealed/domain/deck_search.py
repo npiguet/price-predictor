@@ -1,17 +1,17 @@
-"""Deck search: build a 23-spell + N-land deck from a sealed pool.
+"""Deck search: build a deck of 23 nonland cards and N lands from a sealed pool.
 
-The search holds the invariant "exactly 23 non-land cards in the deck" but
+The search holds the invariant "exactly 23 nonland cards in the deck" but
 lets the land count vary from 0 up to the basic-land budget. Each iteration
 considers four operations in a single batched scoring pass:
 
-- swap a deck spell for a pool spell (deck size unchanged);
+- swap a deck nonland card for a pool nonland card (deck size unchanged);
 - swap a deck land for a pool land (deck size unchanged);
 - add a pool land to the deck (deck size grows by one, basics shrink by one);
 - remove a deck land (deck size shrinks by one, basics grow by one).
 
 This shape lets the scorer make joint decisions like "splash a third color
-because the pool has fixers" — adding a dual land and changing a spell to a
-splash spell happen in separate iterations, but the search walks toward
+because the pool has fixers" — adding a dual land and changing a nonland card to a
+splash nonland card happen in separate iterations, but the search walks toward
 configurations where both are present whenever the score rewards them.
 """
 
@@ -37,9 +37,9 @@ MAX_LANDS_IN_DECK = DECK_SIZE - NONLAND_DECK_SIZE  # 17 — basics shrink to 0 a
 _EFFECTIVELY_GREEDY_TEMPERATURE = 1e-3
 
 # Sentinel value for the ``restarts`` parameter selecting color-pair
-# restarts: one restart per MTG two-color pair, each restart's starting 23 spells
+# restarts: one restart per MTG two-color pair, each restart's starting 23 nonland cards
 # filtered to cards whose colors are a subset of the pair. The full pool
-# remains available as ``spells_remaining``/``lands_remaining``, so the
+# remains available as ``nonlands_remaining``/``lands_remaining``, so the
 # search is unconstrained after the start.
 COLOR_PAIRS_STRATEGY = "color-pairs"
 
@@ -54,7 +54,7 @@ COLOR_PAIRS: tuple[frozenset[str], ...] = (
 
 class MoveKind(IntEnum):
     """The four single-card local-search operators."""
-    SWAP_SPELL = 0
+    SWAP_NONLAND = 0
     SWAP_LAND = 1
     ADD_LAND = 2
     REMOVE_LAND = 3
@@ -66,7 +66,7 @@ class Move:
 
     Field meaning per ``kind``:
 
-    - ``SWAP_SPELL``: ``position`` indexes into ``deck_spells``;
+    - ``SWAP_NONLAND``: ``position`` indexes into ``deck_nonlands``;
       ``new_card`` and ``old_card`` are pool indices.
     - ``SWAP_LAND``: ``position`` indexes into ``deck_lands``;
       ``new_card`` and ``old_card`` are pool indices.
@@ -89,22 +89,22 @@ class _RestartState:
     when the SA loop has converged at effectively-greedy temperature or when
     no legal moves remain).
     """
-    deck_spells: list[int]
+    deck_nonlands: list[int]
     deck_lands: list[int]
-    spells_remaining: list[int]
+    nonlands_remaining: list[int]
     lands_remaining: list[int]
     current_score: float = 0.0
     best_score: float = float("-inf")
-    best_spells: list[int] = field(default_factory=list)
+    best_nonlands: list[int] = field(default_factory=list)
     best_lands: list[int] = field(default_factory=list)
     finished: bool = False
 
 
 class DeckSearch:
-    """Build the best (23-spell + N-land) deck from a pool via single-card moves.
+    """Build the best deck (23 nonland cards and N lands) from a pool via single-card moves.
 
-    Starts from a random 23-spell, 0-land subset, then iteratively scores
-    every legal one-step move (spell-spell swap, land-land swap, land
+    Starts from a random subset of 23 nonland cards and no lands, then iteratively scores
+    every legal one-step move (nonland-nonland swap, land-land swap, land
     addition, land removal) in batched forward passes and applies the best.
 
     With ``temperature == 0`` (default), this is pure greedy hill-climbing:
@@ -157,23 +157,23 @@ class DeckSearch:
         # then uses forward_prenormalized and skips a (B, L, d_model) clone.
         pool_arr = self._model.normalize_features(pool_arr)
 
-        spell_pool, land_pool = self._partition_pool(pool_names)
-        if len(spell_pool) < NONLAND_DECK_SIZE:
-            # Not enough spells to satisfy the invariant; fall back to the
+        nonland_pool, land_pool = self._partition_pool(pool_names)
+        if len(nonland_pool) < NONLAND_DECK_SIZE:
+            # Not enough nonland cards to satisfy the invariant; fall back to the
             # whole pool, scorer-be-damned. This is a degenerate case in
-            # practice (sealed pools of ~80+ cards always have enough spells).
+            # practice (sealed pools of ~80+ cards always have enough nonland cards).
             return list(pool_names)
 
-        states = self._init_restart_states(pool_names, spell_pool, land_pool)
+        states = self._init_restart_states(pool_names, nonland_pool, land_pool)
         self._run_search(pool_arr, states)
 
         best = max(states, key=lambda s: s.best_score)
-        return [pool_names[i] for i in best.best_spells + best.best_lands]
+        return [pool_names[i] for i in best.best_nonlands + best.best_lands]
 
     def _init_restart_states(
         self,
         pool_names: list[str],
-        spell_pool: list[int],
+        nonland_pool: list[int],
         land_pool: list[int],
     ) -> list[_RestartState]:
         """Initialize one ``_RestartState`` per restart.
@@ -182,27 +182,27 @@ class DeckSearch:
 
         - integer ``N`` → ``N`` random-shuffle inits (legacy behavior).
         - ``COLOR_PAIRS_STRATEGY`` → one init per MTG two-color pair,
-          each restart's initial 23 spells filtered to on-color cards.
-          The full pool remains as ``spells_remaining``/``lands_remaining``,
+          each restart's initial 23 nonland cards filtered to on-color cards.
+          The full pool remains as ``nonlands_remaining``/``lands_remaining``,
           so the search is unconstrained after the start.
         """
         if self._restarts == COLOR_PAIRS_STRATEGY:
-            return self._color_pair_states(pool_names, spell_pool, land_pool)
+            return self._color_pair_states(pool_names, nonland_pool, land_pool)
         assert isinstance(self._restarts, int)
-        return self._random_restart_states(spell_pool, land_pool, self._restarts)
+        return self._random_restart_states(nonland_pool, land_pool, self._restarts)
 
     @staticmethod
     def _random_restart_states(
-        spell_pool: list[int], land_pool: list[int], count: int,
+        nonland_pool: list[int], land_pool: list[int], count: int,
     ) -> list[_RestartState]:
         states: list[_RestartState] = []
         for _ in range(count):
-            shuffled = list(spell_pool)
+            shuffled = list(nonland_pool)
             random.shuffle(shuffled)
             states.append(_RestartState(
-                deck_spells=shuffled[:NONLAND_DECK_SIZE],
+                deck_nonlands=shuffled[:NONLAND_DECK_SIZE],
                 deck_lands=[],
-                spells_remaining=shuffled[NONLAND_DECK_SIZE:],
+                nonlands_remaining=shuffled[NONLAND_DECK_SIZE:],
                 lands_remaining=list(land_pool),
             ))
         return states
@@ -210,41 +210,41 @@ class DeckSearch:
     def _color_pair_states(
         self,
         pool_names: list[str],
-        spell_pool: list[int],
+        nonland_pool: list[int],
         land_pool: list[int],
     ) -> list[_RestartState]:
         """Build up to 10 restart states, one per color pair.
 
-        For each pair, the initial 23 spells are drawn from cards whose
+        For each pair, the initial 23 nonland cards are drawn from cards whose
         colors are a subset of the pair (colorless cards always qualify).
-        ``spells_remaining`` and ``lands_remaining`` are the full pool minus
+        ``nonlands_remaining`` and ``lands_remaining`` are the full pool minus
         the chosen 23 — the color filter applies only to the starting deck.
 
-        Pairs without 23 eligible on-color spells are skipped. If every pair
+        Pairs without 23 eligible on-color nonland cards are skipped. If every pair
         is skipped (degenerate pool), falls back to one random restart so
         the build always returns a deck.
         """
         states: list[_RestartState] = []
         for pair in COLOR_PAIRS:
             on_color = [
-                i for i in spell_pool
+                i for i in nonland_pool
                 if card_colors(self._pool_embeddings[pool_names[i]]).issubset(pair)
             ]
             if len(on_color) < NONLAND_DECK_SIZE:
                 continue
             random.shuffle(on_color)
-            deck_spells = on_color[:NONLAND_DECK_SIZE]
-            chosen = set(deck_spells)
-            spells_remaining = [i for i in spell_pool if i not in chosen]
+            deck_nonlands = on_color[:NONLAND_DECK_SIZE]
+            chosen = set(deck_nonlands)
+            nonlands_remaining = [i for i in nonland_pool if i not in chosen]
             states.append(_RestartState(
-                deck_spells=deck_spells,
+                deck_nonlands=deck_nonlands,
                 deck_lands=[],
-                spells_remaining=spells_remaining,
+                nonlands_remaining=nonlands_remaining,
                 lands_remaining=list(land_pool),
             ))
 
         if not states:
-            return self._random_restart_states(spell_pool, land_pool, count=1)
+            return self._random_restart_states(nonland_pool, land_pool, count=1)
         return states
 
     def _run_search(
@@ -279,7 +279,7 @@ class DeckSearch:
         self, pool_arr: torch.Tensor, states: list[_RestartState],
     ) -> None:
         """Score every restart's initial deck in a single batched forward."""
-        base_lengths = [len(s.deck_spells) + len(s.deck_lands) for s in states]
+        base_lengths = [len(s.deck_nonlands) + len(s.deck_lands) for s in states]
         max_len = max(base_lengths)
         n = len(states)
 
@@ -287,14 +287,14 @@ class DeckSearch:
         mask_np = np.zeros((n, max_len), dtype=bool)
         for i, s in enumerate(states):
             length = base_lengths[i]
-            indices_np[i, :length] = s.deck_spells + s.deck_lands
+            indices_np[i, :length] = s.deck_nonlands + s.deck_lands
             mask_np[i, :length] = True
 
         scores = self._score_batch(pool_arr, indices_np, mask_np).cpu().tolist()
         for s, score in zip(states, scores):
             s.current_score = float(score)
             s.best_score = float(score)
-            s.best_spells = list(s.deck_spells)
+            s.best_nonlands = list(s.deck_nonlands)
             s.best_lands = list(s.deck_lands)
 
     def _gather_active_batches(
@@ -310,7 +310,7 @@ class DeckSearch:
             if s.finished:
                 continue
             indices_np, mask_np, moves = self._build_candidate_batch(
-                s.deck_spells, s.deck_lands, s.spells_remaining, s.lands_remaining,
+                s.deck_nonlands, s.deck_lands, s.nonlands_remaining, s.lands_remaining,
             )
             if not moves:
                 s.finished = True
@@ -363,33 +363,33 @@ class DeckSearch:
                 continue
 
             (
-                s.deck_spells, s.deck_lands, s.spells_remaining, s.lands_remaining,
+                s.deck_nonlands, s.deck_lands, s.nonlands_remaining, s.lands_remaining,
             ) = self._apply(
                 moves[chosen_idx],
-                s.deck_spells, s.deck_lands, s.spells_remaining, s.lands_remaining,
+                s.deck_nonlands, s.deck_lands, s.nonlands_remaining, s.lands_remaining,
             )
             s.current_score = candidate_score
 
             if candidate_score > s.best_score:
                 s.best_score = candidate_score
-                s.best_spells = list(s.deck_spells)
+                s.best_nonlands = list(s.deck_nonlands)
                 s.best_lands = list(s.deck_lands)
 
     def _partition_pool(self, pool_names: list[str]) -> tuple[list[int], list[int]]:
-        spells: list[int] = []
+        nonlands: list[int] = []
         lands: list[int] = []
         for i, name in enumerate(pool_names):
             if is_land_embedding(self._pool_embeddings[name]):
                 lands.append(i)
             else:
-                spells.append(i)
-        return spells, lands
+                nonlands.append(i)
+        return nonlands, lands
 
     @staticmethod
     def _build_candidate_batch(
-        deck_spells: list[int],
+        deck_nonlands: list[int],
         deck_lands: list[int],
-        spells_remaining: list[int],
+        nonlands_remaining: list[int],
         lands_remaining: list[int],
     ) -> tuple[np.ndarray, np.ndarray, list[Move]]:
         """Enumerate every legal one-step move and produce the score batch.
@@ -404,18 +404,18 @@ class DeckSearch:
         ~2200 list allocations the per-candidate copy/concat pattern would
         otherwise incur.
         """
-        n_spells = len(deck_spells)
+        n_nonlands = len(deck_nonlands)
         n_lands = len(deck_lands)
-        n_sr = len(spells_remaining)
+        n_sr = len(nonlands_remaining)
         n_lr = len(lands_remaining)
-        base_len = n_spells + n_lands
+        base_len = n_nonlands + n_lands
         can_add = n_lands < MAX_LANDS_IN_DECK
 
-        n_swap_spell = n_spells * n_sr
+        n_swap_nonland = n_nonlands * n_sr
         n_swap_land = n_lands * n_lr
         n_add_land = n_lr if can_add else 0
         n_remove_land = n_lands
-        batch_size = n_swap_spell + n_swap_land + n_add_land + n_remove_land
+        batch_size = n_swap_nonland + n_swap_land + n_add_land + n_remove_land
         max_len = base_len + (1 if can_add else 0)
 
         if batch_size == 0:
@@ -425,8 +425,8 @@ class DeckSearch:
                 [],
             )
 
-        base_indices = np.asarray(deck_spells + deck_lands, dtype=np.int64)
-        spells_remaining_arr = np.asarray(spells_remaining, dtype=np.int64)
+        base_indices = np.asarray(deck_nonlands + deck_lands, dtype=np.int64)
+        nonlands_remaining_arr = np.asarray(nonlands_remaining, dtype=np.int64)
         lands_remaining_arr = np.asarray(lands_remaining, dtype=np.int64)
 
         indices_np = np.zeros((batch_size, max_len), dtype=np.int64)
@@ -437,24 +437,24 @@ class DeckSearch:
 
         moves: list[Move] = []
 
-        # swap_spell: position i in deck_spells cycles through spells_remaining
-        for i in range(n_spells):
-            old = deck_spells[i]
+        # swap_nonland: position i in deck_nonlands cycles through nonlands_remaining
+        for i in range(n_nonlands):
+            old = deck_nonlands[i]
             row_lo = i * n_sr
             row_hi = row_lo + n_sr
-            indices_np[row_lo:row_hi, i] = spells_remaining_arr
+            indices_np[row_lo:row_hi, i] = nonlands_remaining_arr
             moves.extend(
-                Move(MoveKind.SWAP_SPELL, i, int(new), old)
-                for new in spells_remaining
+                Move(MoveKind.SWAP_NONLAND, i, int(new), old)
+                for new in nonlands_remaining
             )
 
         # swap_land: position i in deck_lands cycles through lands_remaining
-        swap_land_offset = n_swap_spell
+        swap_land_offset = n_swap_nonland
         for i in range(n_lands):
             old = deck_lands[i]
             row_lo = swap_land_offset + i * n_lr
             row_hi = row_lo + n_lr
-            indices_np[row_lo:row_hi, n_spells + i] = lands_remaining_arr
+            indices_np[row_lo:row_hi, n_nonlands + i] = lands_remaining_arr
             moves.extend(
                 Move(MoveKind.SWAP_LAND, i, int(new), old)
                 for new in lands_remaining
@@ -462,7 +462,7 @@ class DeckSearch:
 
         # add_land: append at slot base_len (deck length grows by 1)
         if can_add:
-            row_lo = n_swap_spell + n_swap_land
+            row_lo = n_swap_nonland + n_swap_land
             row_hi = row_lo + n_add_land
             indices_np[row_lo:row_hi, base_len] = lands_remaining_arr
             mask_np[row_lo:row_hi, base_len] = True
@@ -472,11 +472,11 @@ class DeckSearch:
             )
 
         # remove_land: shift trailing lands left and mask the last real slot
-        remove_offset = n_swap_spell + n_swap_land + n_add_land
+        remove_offset = n_swap_nonland + n_swap_land + n_add_land
         for i in range(n_lands):
             old = deck_lands[i]
             row = remove_offset + i
-            slot = n_spells + i
+            slot = n_nonlands + i
             if slot < base_len - 1:
                 indices_np[row, slot:base_len - 1] = base_indices[slot + 1:base_len]
             mask_np[row, base_len - 1] = False
@@ -487,16 +487,16 @@ class DeckSearch:
     @staticmethod
     def _apply(
         move: Move,
-        deck_spells: list[int],
+        deck_nonlands: list[int],
         deck_lands: list[int],
-        spells_remaining: list[int],
+        nonlands_remaining: list[int],
         lands_remaining: list[int],
     ) -> tuple[list[int], list[int], list[int], list[int]]:
-        if move.kind is MoveKind.SWAP_SPELL:
-            deck_spells = deck_spells.copy()
-            deck_spells[move.position] = move.new_card
-            spells_remaining = [
-                s for s in spells_remaining if s != move.new_card
+        if move.kind is MoveKind.SWAP_NONLAND:
+            deck_nonlands = deck_nonlands.copy()
+            deck_nonlands[move.position] = move.new_card
+            nonlands_remaining = [
+                s for s in nonlands_remaining if s != move.new_card
             ] + [move.old_card]
         elif move.kind is MoveKind.SWAP_LAND:
             deck_lands = deck_lands.copy()
@@ -511,7 +511,7 @@ class DeckSearch:
             deck_lands = deck_lands.copy()
             deck_lands.pop(move.position)
             lands_remaining = lands_remaining + [move.old_card]
-        return deck_spells, deck_lands, spells_remaining, lands_remaining
+        return deck_nonlands, deck_lands, nonlands_remaining, lands_remaining
 
     def _score_batch(
         self,

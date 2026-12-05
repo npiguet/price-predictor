@@ -79,7 +79,7 @@ def _delta_summary(d: np.ndarray) -> dict:
 
 
 def _print_deltas(deltas: dict[str, np.ndarray]) -> None:
-    print("\n### Score deltas vs the as-built 23-spell deck\n")
+    print("\n### Score deltas vs the as-built 23-nonland-card deck\n")
     rows = [("drop worst-label spell -> 22", deltas["d22"]),
             ("add best-label spell   -> 24", deltas["d24"]),
             ("drop RANDOM spell      -> 22 (control)", deltas["d22_rand"]),

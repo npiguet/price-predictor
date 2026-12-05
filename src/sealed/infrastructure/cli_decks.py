@@ -171,7 +171,7 @@ def _add_build_decks_search_flags(build_parser: argparse.ArgumentParser) -> None
             "Restart strategy. Either a positive integer N (run the deck "
             "search N times per pool from different random starting decks; default: 1) "
             "or the literal 'color-pairs' (run one search per MTG two-color "
-            "pair, each starting from a 23-spell deck filtered to "
+            "pair, each starting from a deck of 23 nonland cards filtered to "
             "on-color cards; the search is unconstrained after the start). The "
             "highest-scored restart is kept."
         ),

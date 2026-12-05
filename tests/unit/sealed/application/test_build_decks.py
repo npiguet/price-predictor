@@ -42,7 +42,7 @@ def _make_locator(known_cards: set[str]) -> MagicMock:
     embeddings: dict[str, np.ndarray] = {}
     for n in known_cards:
         emb = rng.standard_normal(D_MODEL).astype(np.float32)
-        emb[_IS_LAND_OFFSET] = 0.0  # synthetic spell — no land flag set
+        emb[_IS_LAND_OFFSET] = 0.0  # synthetic nonland card — no land flag set
         embeddings[n] = emb
 
     def load_embedding(name: str):

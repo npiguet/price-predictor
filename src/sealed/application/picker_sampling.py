@@ -39,7 +39,7 @@ def _sample_decks(
     """GPU-batched sequential without-replacement sampler (spec § 3.2, FR-013).
 
     Operates on the full ``(B*S, N)`` tensor in vectorized steps. Each row picks
-    one card per step via ``torch.multinomial`` until its 23-spell quota fills
+    one card per step via ``torch.multinomial`` until its 23 nonland cards are picked
     (per-row stop; finished rows still draw but their picks are discarded).
 
     Returns ``(pick_indices (B*S, K), picked_mask (B*S, K))`` where ``K`` is the
@@ -56,7 +56,7 @@ def _sample_decks(
     valid_bs = pool_mask.unsqueeze(1).expand(b, n_samples, n).reshape(bs, n)
 
     picked = torch.zeros(bs, n, dtype=torch.bool, device=device)
-    spells = torch.zeros(bs, dtype=torch.long, device=device)
+    nonlands = torch.zeros(bs, dtype=torch.long, device=device)
     arange = torch.arange(bs, device=device)
 
     pick_steps: list[torch.Tensor] = []
@@ -66,7 +66,7 @@ def _sample_decks(
         for _ in range(n):
             remaining = (~picked) & valid_bs
             has_remaining = remaining.any(dim=-1)
-            active = spells < NONLAND_DECK_SIZE
+            active = nonlands < NONLAND_DECK_SIZE
             real = active & has_remaining
             if not bool(real.any()):
                 break
@@ -84,7 +84,7 @@ def _sample_decks(
             picked = picked | upd
 
             is_land_pick = land_bs[arange, pick]
-            spells = spells + (real & ~is_land_pick).long()
+            nonlands = nonlands + (real & ~is_land_pick).long()
 
             pick_steps.append(pick)
             real_steps.append(real)

@@ -16,7 +16,7 @@ B -- Land-count opinion (H-landcount), GPU.
     The scorer only ever sees nonbasic cards, so a deck's basic-land count is
     invisible to it and "how many spells does it want?" IS its land-count
     opinion. For real gen-4 pool/deck pairs we build a 22-spell, the actual
-    23-spell, and a 24-spell version of each deck and ask which it prefers,
+    23-nonland-card, and a 24-nonland-card version of each deck and ask which it prefers,
     overall and as a function of the deck's curve.
 
 C -- Per-set blind spots + score->win-prob calibration (H-perset), GPU.

@@ -1,5 +1,5 @@
 """Per-card win/loss counters for ``train-encoder``: the single streaming
-pass over ``cards-played.txt`` that fills them (FR-010), the color identity
+pass over ``cards-played.txt`` that fills them (FR-010), the colors
 each deck is sliced by, and the drop of cards with no converted text.
 """
 
@@ -148,7 +148,7 @@ def _aggregate(
 
     For every card observed in either side's deck, fills the four
     primary, four played-first, and 4×5 per-color counters. Each card's
-    color identity (as ``_COLOR_INDEX`` values) is resolved lazily from
+    colors (as ``_COLOR_INDEX`` values) is resolved lazily from
     its converted ``mana cost:`` line and cached per card; each game's
     deck-color set is the union over its contents. Cards with no
     converted text contribute an empty color set (and are pruned
