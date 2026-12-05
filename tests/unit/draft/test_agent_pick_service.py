@@ -76,7 +76,7 @@ def test_pick_number_beyond_checkpoint_capacity_is_a_fault(tmp_path) -> None:
         service.pick(_request(pack, pick_number=P + 1))
 
 
-# ── from_model: the live in-training policy pilots the learner seats ──────────
+# ── from_model: the live in-training policy pilots the learner drafters ───────
 # (contracts/rollout-stream.md § 2, research D3, spec 021 FR-012)
 
 def _live_model():

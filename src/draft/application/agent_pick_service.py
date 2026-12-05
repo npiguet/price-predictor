@@ -77,7 +77,7 @@ class AgentPickService:
 
         The service holds the model by reference, so a weight update is visible
         to the very next pick with no copy and no explicit push — which is how
-        the online trainer's learner seats are guaranteed to be piloted by the
+        the online trainer's learner drafters are guaranteed to be piloted by the
         current in-training policy (spec 021 FR-012).
 
         The **caller owns the model**: this does not call ``.eval()``,

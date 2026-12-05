@@ -2,7 +2,7 @@
 
 A streaming generate → update → discard → regenerate loop in one process. Each
 round drives **one resident Forge draft worker** for ``drafts_per_round`` fresh
-drafts whose learner seats are piloted by the live in-training policy, builds and
+drafts whose learner drafters are piloted by the live in-training policy, builds and
 scores every seat's deck to get the reward, takes **one minibatch pass** of the
 single critic-free term
 

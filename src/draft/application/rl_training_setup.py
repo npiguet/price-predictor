@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class RLCorpus:
-    """Every example of the corpora, the on-policy learner seats' trajectories, the
+    """Every example of the corpora, the on-policy learner drafters' trajectories, the
     shared embedding table and the shape the loader saw."""
 
     examples: list[RLExample]

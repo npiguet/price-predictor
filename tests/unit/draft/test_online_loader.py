@@ -52,11 +52,11 @@ def _default_seats() -> list[Drafter]:
     ]
 
 
-def test_only_learner_seats_yield_examples() -> None:
+def test_only_learner_drafters_yield_examples() -> None:
     loader = RoundLoader(_FakeLocator())
     batch = loader.build([_record(_default_seats())], "gen-3")
 
-    # Two learner seats × pack_size picks each.
+    # Two learner drafters × pack_size picks each.
     assert len(batch.seat_examples) == 2
     assert len(batch.examples) == 2 * _PACK_SIZE
     assert len(batch.learner_rewards) == 2
@@ -125,7 +125,7 @@ def test_table_covers_only_this_rounds_cards() -> None:
     loader = RoundLoader(_FakeLocator())
     batch = loader.build([_record(_default_seats(), tag="a")], "gen-3")
 
-    # The two learner seats open disjoint boosters, so their sightings are disjoint.
+    # The two learner drafters open disjoint boosters, so their sightings are disjoint.
     assert batch.table.shape == (_LEARNER_SEATS * _CARDS_SEEN_PER_SEAT, _DIM)
     assert batch.table.shape[0] < _POD * _PACK_SIZE  # strictly less than every card
     assert batch.table.dtype == np.float32

@@ -1,5 +1,5 @@
 """Gen-2 RL training states: one ``(draft, seat, pack, pick)`` example per pick,
-the corpus loader that builds them and the learner seats' trajectories over a
+the corpus loader that builds them and the learner drafters' trajectories over a
 shared embedding table (FR-013, FR-015), and the draft-disjoint split (FR-035).
 """
 

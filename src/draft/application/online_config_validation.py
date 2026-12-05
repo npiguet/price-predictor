@@ -145,7 +145,7 @@ def _learner_in_mix_problem(config: TrainDraftAgentOnlineConfig) -> str | None:
     if config.learner_label not in {label for label, _ in config.mix}:
         return (
             f"learner label {config.learner_label!r} must appear in --mix, or "
-            "no learner seats are ever drafted and there is nothing to train on"
+            "no learner drafter ever drafts and there is nothing to train on"
         )
     if config.learner_label in config.frozen:
         return (

@@ -1,5 +1,5 @@
 """One round's records turned into learner examples over a per-round embedding
-table (data-model §2/§3), with the learner seats' rewards.
+table (data-model §2/§3), with the learner drafters' rewards.
 """
 
 from __future__ import annotations

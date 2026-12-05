@@ -91,7 +91,7 @@ def test_near_zero_variance_is_degenerate_below_the_epsilon() -> None:
 # Per-seat reward extraction (FR-008, FR-022)
 # --------------------------------------------------------------------------- #
 
-def test_only_learner_seats_contribute_rewards() -> None:
+def test_only_learner_drafters_contribute_rewards() -> None:
     record = _record([
         Drafter("gen-3", ["x"] * 40, 10.0),
         Drafter("gen-1", ["x"] * 40, 6.0),
@@ -134,7 +134,7 @@ def test_learner_seat_with_no_other_scored_seat_is_dropped() -> None:
     assert dropped == 1
 
 
-def test_failed_non_learner_seats_do_not_count_as_dropped() -> None:
+def test_failed_non_learner_drafters_do_not_count_as_dropped() -> None:
     rewards, dropped = _learner_rewards([
         Drafter("gen-3", ["x"] * 40, 10.0),
         Drafter("gen-1", [], None),          # not a learner seat
