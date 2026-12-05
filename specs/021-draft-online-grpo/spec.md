@@ -73,7 +73,7 @@ KL-to-previous-round).
 A single command runs the loop: generate ~10 fresh drafts from the current policy,
 apply one online update (US1), discard the batch, regenerate from the updated
 policy, repeat — while logging a live **anchor margin** (mean deck-quality of the
-gen-3 seats minus that of a frozen gen-1 reference held in the self-play mix, over
+gen-3 seats minus that of a frozen gen-1 anchor agent held in the self-play mix, over
 a recent window) as the progress signal.
 
 **Why this priority**: The update (US1) delivers value only when run in the loop
@@ -91,7 +91,7 @@ rounds.
 1. **Given** the current checkpoint and a fixed generation mix (gen-3 learner drafters + a frozen gen-1 anchor + a Forge/random-bot field), **When** the loop runs a round, **Then** it generates a fresh small batch in sample mode with the *current* policy piloting the learner drafters, applies exactly one pass over it (US1), and drafts the next round with the updated policy — driving a single resident Forge worker (started once, kept alive across rounds) and never re-showing a batch.
 2. **Given** an accumulating self-play corpus, **When** the operator reads progress, **Then** they obtain the per-agent mean deck score over a recent window and compute the **anchor margin** = mean(gen-3 seats) − mean(frozen gen-1 seats).
 3. **Given** the loop's per-round diagnostics, **When** exploration decays (perplexity / off-argmax rate drifting below the target band at fixed `T`), **Then** it is visible in the logs so the operator can raise `T`.
-4. **Given** the run, **When** it proceeds, **Then** the reference anchor in the mix stays fixed for the whole run (never swapped to a later generation or to "previous round").
+4. **Given** the run, **When** it proceeds, **Then** the anchor agent in the mix stays fixed for the whole run (never swapped to a later generation or to "previous round").
 5. **Given** the loop running in one process, **When** it advances from one round to the next, **Then** the optimiser state and learning-rate schedule continue in-process across rounds (a single warmup at the start, then constant) rather than resetting each round; periodic checkpoints are written only for snapshotting/recovery, not to carry per-round training state.
 
 ---
@@ -172,7 +172,7 @@ diagnostics MUST at minimum cover four axes each round: **reward signal**,
 - **FR-018**: Each round MUST log a single consolidated **round-summary line** (round index, drafts and learner-pick counts this round, generation + training wall-clock for the round, and the headline figures from FR-014–FR-017) so the whole run's trajectory is scannable from one column of stdout. The detailed per-axis lines (FR-014–FR-017) accompany it.
 - **FR-019**: At run end or on operator interrupt the system MUST log a **final summary**: rounds completed, total drafts generated, the latest checkpoint path, the best-checkpoint path (FR-033, or an explicit "none" when no best was recorded), and the best anchor margin observed and the round it occurred at.
 - **FR-020**: The streaming self-play corpus MUST also accumulate on disk in the unchanged corpus schema, **appended to the shared `output/draft/drafts.jsonl`** (the same corpus file gen-1 / live-play use), so the same anchor margin (and full deck-composition detail) can be recomputed post-hoc by the existing per-agent deck-composition analysis. The live FR-017 log is the in-loop signal; the on-disk corpus is the authoritative/detailed read. (Sample-mode online rollouts mixing into the canonical corpus is accepted — clarified 2026-08-05.)
-- **FR-021**: The frozen reference used for the anchor margin MUST stay fixed for the whole run (never swapped to a later generation or to "previous round") and MUST play at argmax (FR-004), so that what it passes downstream is the play of a properly-functioning agent rather than a deliberately noised one.
+- **FR-021**: The frozen anchor agent used for the anchor margin MUST stay fixed for the whole run (never swapped to a later generation or to "previous round") and MUST play at argmax (FR-004), so that what it passes downstream is the play of a properly-functioning agent rather than a deliberately noised one.
 - **FR-021a**: Two properties of the anchor margin follow from seats competing for one pool of cards, and MUST be documented rather than corrected for. (a) **The margin does not start at zero.** At round 0 the learner carries its sampling handicap while the anchor carries whatever `--agent-temp` gives it — nothing, by default — so the margin opens negative by the *difference* between the two handicaps; round 0 measures that offset directly, since learner and anchor start from identical weights. Under the default argmax anchor the offset is the learner's own handicap and crossing zero means it has overtaken a properly-playing anchor; if the anchor is given a temperature the offset shrinks and zero loses that meaning, so the round-0 reading — not zero — is what defines the scale. (b) **The margin is field-relative, and MUST NOT be discounted.** A learner that improves also takes cards its podmates would have had, so the learner rises *and* the anchor falls. That is the game, not measurement inflation: an 8-seat pod allocates one shared pool, denial is a legitimate draft strategy, and the FR-009 reward is itself pod-relative (leave-one-out `deck_score`), so the objective pays for it directly. There is no smaller "standalone" figure underneath — the margin is the competitive result against a **stated field**, which MUST be reported alongside it. The FR-030 yardstick co-seats on the same principle and is read the same way. Margins are consequently **not comparable** across a change of field — `--mix`, `-T`, or the FR-004 pick modes.
 
 **Failure handling & integrity**
@@ -220,9 +220,9 @@ current policy by roughly half that span.
 - **Current/next checkpoint (round k → k+1)**: each round starts from the current checkpoint and writes the next; there is no separate frozen reference inside the trainer.
 - **Fresh self-play batch**: a small per-round set of draft records generated by the current checkpoint in sample mode at temperature `T`, against a fixed mix (gen-3 learners + a frozen gen-1 anchor + a Forge/random-bot field). Consumed once, then discarded.
 - **Learner drafter**: a drafter whose agent name is the learner label — the single generation being trained. Its picks and batch-standardised pod-relative reward drive the policy update.
-- **Frozen anchor seat**: a fixed-strength reference seat (frozen gen-1, plus the Forge AIs) held in the generation mix; supplies opponents and the anchor-margin baseline. Never enters the gradient and never changes generation during a run.
+- **Frozen anchor seat**: a fixed-strength anchor seat (frozen gen-1, plus the Forge AIs) held in the generation mix; supplies opponents and the anchor-margin baseline. Never enters the gradient and never changes generation during a run.
 - **Per-pick training quantity**: for each learner pick — state, action (taken card), temperature-`T` policy log-prob, and the seat's shared batch-standardised advantage.
-- **Anchor margin**: mean deck-quality of gen-3 seats minus mean deck-quality of the frozen reference seats over a recent window.
+- **Anchor margin**: mean deck-quality of gen-3 seats minus mean deck-quality of the frozen anchor seats over a recent window.
 - **Cross-generation yardstick run**: the gen-2 greedy fixed-mix, randomly co-seated evaluation producing each agent's mean deck score for the promotion decision.
 
 ## Success Criteria *(mandatory)*

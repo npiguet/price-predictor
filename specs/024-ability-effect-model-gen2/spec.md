@@ -581,7 +581,7 @@ the sweeps, the ablation, and the recorded digest. Run `compare.py` over two sco
 #### Keyword expansion (root spec § 5)
 
 - **FR-012**: One constant MUST set the keyword-expansion probability for validation, evaluation and
-  the embedding cache, read by `SurfaceBatcher`'s scoring path and by `encode-abilities`. Its value
+  the ability cache, read by `SurfaceBatcher`'s scoring path and by `encode-abilities`. Its value
   MUST be 0. Training MUST keep `--keyword-expand-p`. Unknown keywords MUST expand at every
   probability, including 0.
 - **FR-013**: A keyword line's display name MUST be its script text before the first colon. It
@@ -1154,7 +1154,7 @@ the sweeps, the ablation, and the recorded digest. Run `compare.py` over two sco
   the state snapshot, events, per-kind payloads, collectors, caps and budgets beyond FR-021 to
   FR-038, the provenance join beyond FR-005a and FR-029a, synthetic variants, depleted collection,
   the effect predictor and its output heads, its losses beyond FR-058b, FR-060a and FR-060b, its input
-  beyond FR-063a and FR-063c, the class mixture, and the embedding-cache layout MUST stay as feature 023 built them.
+  beyond FR-063a and FR-063c, the class mixture, and the ability-cache layout MUST stay as feature 023 built them.
 
 ### Key Entities
 

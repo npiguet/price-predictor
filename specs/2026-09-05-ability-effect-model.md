@@ -1,6 +1,6 @@
 # Ability effect model
 
-The ability effect model is a pretrained model of what each card ability does in play. It ships two artifacts: a per-ability-line embedding cache (one fixed-width vector `e` per unique ability line, computed offline) and a state-conditional effect predictor that predicts an ability's effect on a given game state. Training data is a corpus of game-effect records collected from instrumented Forge matches. Rationale, rejected alternatives, corpus statistics, and Forge feasibility evidence: [`experiments/2026-09-04-ability-effect-model-design.md`](../experiments/2026-09-04-ability-effect-model-design.md).
+The ability effect model is a pretrained model of what each card ability does in play. It ships two artifacts: an ability cache (one fixed-width vector `e` per unique ability line, computed offline) and a state-conditional effect predictor that predicts an ability's effect on a given game state. Training data is a corpus of game-effect records collected from instrumented Forge matches. Rationale, rejected alternatives, corpus statistics, and Forge feasibility evidence: [`experiments/2026-09-04-ability-effect-model-design.md`](../experiments/2026-09-04-ability-effect-model-design.md).
 
 **Scope:** corpus collection, the provenance join (§ Ability identity), the keyword-definition extractor, the model, training, the cache and its consumer-side layout contract, and the evaluation battery and gates. Consuming `e` in the scorer, picker, or draft agent is a separate later feature.
 
@@ -445,7 +445,7 @@ Hardcoded (mirroring the sealed encoder's conventions):
 | gradient clip | per-parameter-group max-norm 1.0 |
 | seed | 42 |
 
-# Embedding cache and card representation
+# Ability cache and card representation
 
 `python -m effects encode-abilities`:
 

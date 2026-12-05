@@ -6,7 +6,7 @@
 ## Summary
 
 Build a pretrained model of what each card ability does in play, shipping two artifacts: a per-ability
-embedding cache (one fixed-width vector `e` per unique ability line, computed offline) and a
+ability cache (one fixed-width vector `e` per unique ability line, computed offline) and a
 state-conditional effect predictor that predicts an ability's effect on a given game state. Training data
 is a corpus of game-effect records collected from instrumented Forge matches, written as append-only
 JSONL shards under one fixed schema.
@@ -296,7 +296,7 @@ spec's numbering — sub-ranges invented here would. This is the map `tasks.md` 
 | Model (FR-061…082) — encoder surfaces and vocabulary, tokenization (`domain/ability_tokenizer.py`, because the shared `MtgTokenizer` returns bare strings with no character offsets and seeds neither `[MASK]` nor `[CLS]`), number and role embeddings, keyword-expansion dropout, effect predictor's input geometry, per-kind input variation, the three output heads, losses, curriculum | `effects/domain/ability_encoder.py`, `effect_predictor_input.py`, `effect_predictor.py`; `effects/application/build_vocab.py`; save-time head filtering in `infrastructure/effect_model_store.py` |
 | Training (FR-083…095) — batching, mixture, rarity weighting, records with no acting text, splits and their whole-game exclusion, split/hash provenance, checkpoints, variants | `effects/application/train_effect_model.py`. **FR-092** sits in this section but binds the *inference* commands: the hash check belongs to `encode_abilities.py` and `evaluate_effect_model.py` |
 | CLI surface (FR-096…097) | `effects/infrastructure/cli.py`; `contracts/cli.md` |
-| Embedding cache (FR-098…105) — cache layout, idempotence, variant resolution, and the downstream card representation incl. the `[ALTERNATE]` layout tag | `effects/application/encode_abilities.py`, `effects/domain/ability_cache_layout.py`, `effects/infrastructure/ability_cache_store.py` |
+| Ability cache (FR-098…105) — cache layout, idempotence, variant resolution, and the downstream card representation incl. the `[ALTERNATE]` layout tag | `effects/application/encode_abilities.py`, `effects/domain/ability_cache_layout.py`, `effects/infrastructure/ability_cache_store.py` |
 | Evaluation (FR-106…124) — strata, the twelve reported checks, and **all three gates with their numeric thresholds** | `effects/application/evaluate_effect_model.py`; `effects/domain/damage_step_keywords.py` (gate 2's per-keyword table), `effects/domain/ward_twins.py` (the ward canary's twin list) |
 
 The gate thresholds are contract and live in spec.md FR-118…FR-123, not restated here: gate 1's three

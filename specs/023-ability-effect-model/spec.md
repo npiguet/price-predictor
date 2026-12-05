@@ -32,7 +32,7 @@ the shipping gates, and the routing canary that decides whether the probe machin
 all. If the embeddings are poor, that is learned here, before any patch exists to maintain.
 
 **Independent Test**: Run `match-outcomes --effect-records` for a short session, train on the shard
-directory, run `encode-abilities`, then `evaluate-effect-model`. Delivers a populated embedding cache
+directory, run `encode-abilities`, then `evaluate-effect-model`. Delivers a populated ability cache
 plus gate 1, gate 3, and per-keyword gate-2 verdicts — none of which any existing tool produces.
 
 **Acceptance Scenarios**:
@@ -816,7 +816,7 @@ loss.
 - **FR-097a**: `evaluate-effect-model --altered-card-scripts` MUST default to the variant tree the corpus
   manifest records, when the evaluated corpus records one.
 
-#### Embedding cache
+#### Ability cache
 
 - **FR-098**: `python -m effects encode-abilities` MUST write one file per converted card, token
   script, and variant script under `output/effects/abilities/`, in a subtree named for
@@ -1035,7 +1035,7 @@ loss.
 - **SC-001**: A model trained on the collected corpus beats a per-text free-embedding baseline on
   never-before-seen card text by all three of gate 1's margins, demonstrating that the encoder reads
   text rather than memorizing identities.
-- **SC-002**: The embedding cache is not collapsed: mean pairwise cosine similarity stays at or below
+- **SC-002**: The ability cache is not collapsed: mean pairwise cosine similarity stays at or below
   0.5 over 10,000 random pairs, and no single principal component explains more than 30% of variance.
 - **SC-003**: Every one of the eight damage-step keywords receives a canary verdict, and each failing
   or under-sampled keyword is routed to a probe, so no gated decision is left to post-hoc judgment.
