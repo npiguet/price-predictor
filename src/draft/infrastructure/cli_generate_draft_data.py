@@ -17,7 +17,7 @@ def _build_generate_draft_data_parser(subparsers) -> None:
     parser = subparsers.add_parser(
         "generate-draft-data",
         help=(
-            "Drive Forge's draft AI for all pod seats, build+score a deck per "
+            "Drive Forge's draft AI for all of a pod's drafters, build+score a deck per "
             "seat, and append one self-contained JSON record per draft"
         ),
     )
@@ -29,7 +29,7 @@ def _build_generate_draft_data_parser(subparsers) -> None:
 
 
 def _add_generate_scope_flags(parser: argparse.ArgumentParser) -> None:
-    """How many drafts, from which sets, with which seats."""
+    """How many drafts, from which sets, with which drafters."""
     parser.add_argument(
         "--n-drafts", type=int, required=True,
         help="Number of complete drafts to generate (counts pre-existing under --resume).",
@@ -45,14 +45,14 @@ def _add_generate_scope_flags(parser: argparse.ArgumentParser) -> None:
         "--agent-mix", default="forge-full:6,forge-r30:1,forge-r100:1",
         help=(
             "Categorical agent weights, 'label:weight,...'; each of pod_size "
-            "seats is sampled independently (FR-006). "
+            "drafters is sampled independently (FR-006). "
             "Default: forge-full:6,forge-r30:1,forge-r100:1"
         ),
     )
 
 
 def _add_generate_labeling_flags(parser: argparse.ArgumentParser) -> None:
-    """The deck builder and the deck scorer that label every seat, and their inputs."""
+    """The deck builder and the deck scorer that label every drafter, and their inputs."""
     parser.add_argument(
         "--scorer-checkpoint", required=True,
         help="Frozen scorer labeling decks.",
@@ -97,8 +97,8 @@ def _add_generate_live_drafter_flags(parser: argparse.ArgumentParser) -> None:
         "--agent-checkpoint", action="append", default=[], dest="agent_checkpoints",
         metavar="LABEL=PATH",
         help=(
-            "Bind a mix label to a trained agent checkpoint (repeatable). A bare "
-            "PATH is shorthand for label 'draft-agent'. A mix label that is "
+            "Bind an agent name to a trained agent checkpoint (repeatable). A bare "
+            "PATH is shorthand for label 'draft-agent'. An agent name that is "
             "neither a Forge built-in nor bound here fails fast (FR-011)."
         ),
     )

@@ -54,7 +54,7 @@ def _add_online_agent_flags(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--mix", default=_ONLINE_DEFAULT_MIX, metavar="LABEL:WEIGHT,...",
-        help=f"Per-seat categorical over learner + frozen + Forge built-ins "
+        help=f"Per-drafter categorical over learner + frozen + Forge built-ins "
              f"(default: {_ONLINE_DEFAULT_MIX}).",
     )
 
@@ -63,7 +63,7 @@ def _add_online_reward_flags(parser: argparse.ArgumentParser) -> None:
     """Deck building & reward (same meaning as generate-draft-data), and the run directory."""
     parser.add_argument(
         "--scorer-checkpoint", required=True,
-        help="Frozen scorer producing each seat's deck_score (the reward). Must exist.",
+        help="Frozen scorer producing each drafter's deck_score (the reward). Must exist.",
     )
     parser.add_argument(
         "--build-method", choices=("greedy", "picker"), default="greedy",
@@ -185,7 +185,7 @@ def _add_online_step_flags(parser: argparse.ArgumentParser) -> None:
 @dataclass(frozen=True)
 class _OnlineAgents:
     """The parsed agent wiring: the learner's binding, the frozen references, the
-    seat mix and the per-label sampling temperatures."""
+    drafter mix and the per-label sampling temperatures."""
 
     learner_label: str
     learner_checkpoint: Path

@@ -113,7 +113,7 @@ def test_every_example_action_token_points_at_a_pack_position() -> None:
         assert ex.type_idx[ex.action_token] == TYPE_PACK
 
 
-# Cards one learner seat actually sees: both cards of its own booster at pick 1,
+# Cards one learner drafter actually sees: both cards of its own booster at pick 1,
 # then the single card left in the booster that wheels to it at pick 2. The card
 # another seat took from that booster is never visible to this seat, so it is
 # never loaded — the table holds sightings, not the whole pod's cards.

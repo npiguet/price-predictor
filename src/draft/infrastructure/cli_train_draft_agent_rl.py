@@ -136,10 +136,10 @@ def _add_rl_path_flags(parser: argparse.ArgumentParser) -> None:
 
 
 def _add_rl_objective_flags(parser: argparse.ArgumentParser) -> None:
-    """The learner's seats, the rollout temperature and the RL loss coefficients."""
+    """The learner's drafters, the rollout temperature and the RL loss coefficients."""
     parser.add_argument(
         "--learner-agents", default=None,
-        help="Comma-separated whitelist of mix labels whose seats feed the policy "
+        help="Comma-separated whitelist of agent names whose drafters feed the policy "
              "gradient (the generation's own label). Required. Resumable.",
     )
     parser.add_argument(
@@ -237,7 +237,7 @@ def _rl_start_refusal(args: argparse.Namespace) -> bool:
 
 def _rl_config_refusal(config) -> bool:
     """Print the error and return True when the resolved config has no learner
-    seats or no positive rollout temperature."""
+    drafters or no positive rollout temperature."""
     if not config.learner_agents:
         print("Error: --learner-agents must be a non-empty whitelist.", file=sys.stderr)
         return True

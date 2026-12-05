@@ -1,8 +1,8 @@
 """Generalized Advantage Estimation for a terminal-reward draft trajectory.
 
-A draft seat's reward is **terminal**: a single scalar `R` (the pod-relative
+A drafter's reward is **terminal**: a single scalar `R` (the pod-relative
 leave-one-out `deck_score`) arrives after the last pick; intermediate picks have
-no reward. Given the critic's value at each of the seat's ordered picks, GAE(λ)
+no reward. Given the critic's value at each of the drafter's ordered picks, GAE(λ)
 turns that into a per-pick advantage `A_t` (spec 020 FR-011; research D2).
 
 With `γ = 1` (draft reward is terminal, so the return is `R` for every pick):
@@ -31,7 +31,7 @@ def gae_advantages(
 ) -> np.ndarray:
     """Per-pick GAE(λ) advantages for one ordered trajectory.
 
-    ``values`` is ``(T,)`` — the critic value at each of the seat's picks in
+    ``values`` is ``(T,)`` — the critic value at each of the drafter's picks in
     (pack, pick) order. ``reward`` is the terminal scalar ``R``. Returns a
     ``(T,)`` float64 array of detached advantages. An empty trajectory returns an
     empty array.

@@ -38,7 +38,7 @@ by design, not a bias to correct.
 
 A researcher runs a single command to produce a corpus of complete Forge drafts.
 Forge's draft AI fills all eight seats (some seats optionally degraded with random
-picks), and for every seat the system builds a 40-card deck from the seat's full
+picks), and for every drafter the system builds a 40-card deck from the seat's full
 drafted pool and scores it with the frozen sealed scorer. Each finished draft is appended as one
 self-contained JSON record to an append-only file.
 
@@ -46,7 +46,7 @@ self-contained JSON record to an append-only file.
 foundation of the feature and is independently valuable as a reusable dataset.
 
 **Independent Test**: Run `generate-draft-data --n-drafts N` and confirm the output
-file gains N parseable records, each containing per-seat agents, per-seat decks with
+file gains N parseable records, each containing per-drafter agents, per-drafter decks with
 scores, and the full per-booster pick transcript; readers can reconstruct any seat's
 state at any pick from the record alone.
 
@@ -73,7 +73,7 @@ state at any pick from the record alone.
 A researcher trains the policy and critic jointly on a recorded corpus with one
 command. Each `(draft, seat, pack, pick)` decision becomes a training example. The
 policy head learns to imitate the picks of whitelisted (competent) agents; the
-critic head regresses every seat's final pod-relative reward. Training reports its
+critic head regresses every drafter's final pod-relative reward. Training reports its
 loss decomposition and validation metrics each mini-epoch and saves the best
 checkpoint.
 
@@ -111,7 +111,7 @@ pack number, and selects a best checkpoint by validation loss.
 
 Before committing to a large corpus run, a researcher runs a one-off diagnostic that
 decides whether the fast deck picker can be trusted to build the deck used for
-each seat's label, or whether the slower stochastic SA builder is required. The
+each drafter's label, or whether the slower stochastic SA builder is required. The
 diagnostic reports a rank-correlation gating number against a self-consistency
 reference ceiling.
 
@@ -187,12 +187,12 @@ distribution of their score gap, and the SA-vs-SA reference correlation.
   `forge-r100` (30% / 100% of that seat's picks replaced by uniform-random legal
   picks).
 - **FR-007**: For each completed draft the supervisor MUST build a 40-card deck from
-  each seat's full drafted pool using `--build-method` (default `picker`; alternative
+  each drafter's full drafted pool using `--build-method` (default `picker`; alternative
   `greedy`), score the non-basic subset with the training scorer
   (`--scorer-checkpoint`, default `models/sealed/scorer/latest.pt`), and append one
   complete JSON record.
 - **FR-008**: When `--build-method picker`, the picker (`--picker-checkpoint`,
-  default `models/sealed/picker/latest.pt`) MUST be fed each seat's full drafted pool
+  default `models/sealed/picker/latest.pt`) MUST be fed each drafter's full drafted pool
   with no padding or resizing, producing the 23-nonland-card deck via the existing nonland-card quota walk,
   with basics filled by the existing basic-land computation.
 - **FR-009**: `--set` MUST restrict all drafts to one set code; when omitted, each
@@ -200,7 +200,7 @@ distribution of their score gap, and the SA-vs-SA reference correlation.
 - **FR-010**: Worker→supervisor transport MUST be sentinel-prefixed stdout: the
   worker emits each completed draft as one flushed line beginning with
   `<<DRAFT-EVENT-JSON>>` followed by the compact, newline-free JSON transcript
-  (boosters + per-seat agents, without deck/score); the supervisor filters for the
+  (boosters + per-drafter agents, without deck/score); the supervisor filters for the
   sentinel and defensively parses the suffix, skipping anything that fails to parse.
 - **FR-011**: The supervisor MUST restart a crashed worker JVM and continue; worker
   stderr MUST be piped to a log file and Forge's incidental stdout ignored.
@@ -372,7 +372,7 @@ distribution of their score gap, and the SA-vs-SA reference correlation.
 ### Key Entities
 
 - **Draft record**: one completed draft; groups `draft_id`, `run_id`, `timestamp`,
-  the per-seat results, and the full booster transcript. The unit of the corpus and
+  the per-drafter results, and the full booster transcript. The unit of the corpus and
   of the draft-disjoint split.
 - **Drafter**: one drafter in the pod; carries an `agent` identifier, a built 40-card
   `deck`, and a `deck_score`. Source of imitation targets (when whitelisted) and of

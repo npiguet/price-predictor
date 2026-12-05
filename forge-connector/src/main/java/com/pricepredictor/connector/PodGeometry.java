@@ -21,7 +21,7 @@ final class PodGeometry {
 
     static final int POD_SIZE = 8;
     static final int PACKS = 3;
-    /** Every booster the pod opens: one per seat per pack. */
+    /** Every booster the pod opens: one per drafter per pack. */
     static final int BOOSTERS = PACKS * POD_SIZE;
 
     private PodGeometry() {

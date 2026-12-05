@@ -10,7 +10,7 @@ subcommand (FR-042).
 ## `generate-draft-data`  (FR-004 … FR-012)
 
 Spawns a supervised Java `DraftWorkerMain`; for each completed draft builds and
-scores a deck per seat and appends one JSONL record.
+scores a deck per drafter and appends one JSONL record.
 
 | Flag | Default | Meaning |
 |---|---|---|

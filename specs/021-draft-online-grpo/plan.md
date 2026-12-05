@@ -9,8 +9,8 @@ Add one new application use case — an **online, critic-free GRPO trainer**
 (`python -m draft train-draft-agent-online`) — that owns a streaming
 generate → update → discard → regenerate loop in a single process. Each round it
 drives **one resident Forge draft worker** for `--drafts-per-round` fresh drafts
-whose learner seats are piloted by the live in-training policy, builds + scores
-every seat's deck to get the reward, takes **one minibatch pass** of the single
+whose learner drafters are piloted by the live in-training policy, builds + scores
+every drafter's deck to get the reward, takes **one minibatch pass** of the single
 term `−A·logπ_T(a|s)` over the learner picks, discards the batch, and drafts the
 next round with the updated weights. There is no critic term, GAE, KL anchor,
 entropy bonus, or val split. Checkpoint selection and stopping are likewise not
@@ -22,12 +22,12 @@ The build is: the round loop + the update + four-axis per-round stdout
 diagnostics (reward signal, exploration, movement, live anchor margin), plus five
 small named extensions to existing components —
 `GenerateDraftDataSupervisor.iter_records()` (the resident-worker record stream),
-`AgentPickService.from_model()` (learner seats served by the live model),
+`AgentPickService.from_model()` (learner drafters served by the live model),
 `AgentRegistry.build(preloaded=…)`, `build_labeler(…, locator=…)` (so one
 memoizing card locator serves the whole run), and a `-Ddraft.required.agent`
 property in the Java worker — plumbed end-to-end through a
 `GenerateDraftDataConfig.required_agent` field and the existing launcher — that
-guarantees ≥1 learner seat per pod. Model, typed-token state, corpus schema,
+guarantees ≥1 learner drafter per pod. Model, typed-token state, corpus schema,
 checkpoint format, deck labeler, scorer, and the cross-generation yardstick are
 reused unchanged.
 
@@ -55,9 +55,9 @@ sibling Forge checkout at `../forge`
 one process; Forge JVM startup (~20 s) paid **once per run**, not per round; the
 round's ~1.8 k learner picks trained in length-bucketed minibatches and
 diagnosed in one batched `no_grad` pass
-**Constraints**: on-policy by construction (learner seats piloted by the live
+**Constraints**: on-policy by construction (learner drafters piloted by the live
 model; batch used once, then discarded); batch size 32 within the **8 GB VRAM**
-budget; every pod has ≥1 learner seat; frozen anchor never changes during a run;
+budget; every pod has ≥1 learner drafter; frozen anchor never changes during a run;
 frozen encoder (Phase A); architecture inherited from the `--learner` checkpoint
 **Scale/Scope**: hours-long runs of hundreds of rounds × 10 drafts × 8 seats × 45
 picks; only learner-label seats feed the gradient
@@ -87,7 +87,7 @@ during `/speckit.clarify` is settled by D12.
   `--resume` is added (D13). PASS.
 - **III. Data Integrity** — Corpus schema unchanged and append-only via the
   existing partial-line-tolerant IO; failed builds excluded deterministically;
-  startup validation of every external input (checkpoints, mix labels, cache
+  startup validation of every external input (checkpoints, agent names, cache
   width, temperature) before any update; `--seed` fixes everything Python-side,
   with the unseeded Forge-side randomness stated explicitly rather than implied
   (D12). PASS.
@@ -209,7 +209,7 @@ tests/
 ├── unit/draft/
 │   ├── test_online_advantage.py      # NEW — round standardisation + degenerate-round no-op
 │   ├── test_online_loss.py           # NEW — single-term loss, PACK masking, temperature
-│   ├── test_online_loader.py         # NEW — learner-only picks, failed-build drop, per-seat advantage
+│   ├── test_online_loader.py         # NEW — learner-only picks, failed-build drop, per-drafter advantage
 │   ├── test_online_diagnostics.py    # NEW — entropy/perplexity/off-argmax/KL + anchor-margin window
 │   ├── test_online_cli.py            # NEW — startup validation, label wiring, exit codes
 │   ├── test_record_stream.py         # NEW — iter_records(): yield/suspend/restart, fault routing
@@ -224,7 +224,7 @@ tests/
     └── test_train_draft_agent_online_smoke.py  # NEW — two rounds end-to-end against a fake worker
 
 forge-connector/src/test/java/com/pricepredictor/connector/
-└── DraftWorkerMainTest.java          # EXTENDED — forced learner seat when the mix draws none
+└── DraftWorkerMainTest.java          # EXTENDED — forced learner drafter when the mix draws none
 ```
 
 **Structure Decision**: Single project, hexagonal. The feature is one new

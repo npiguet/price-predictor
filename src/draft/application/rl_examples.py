@@ -46,7 +46,7 @@ class RLExample:
 
 @dataclass(frozen=True)
 class _DrafterLabels:
-    """One scored drafter of one draft: the draft's index and its seat's, whether the
+    """One scored drafter of one draft: the draft's index and its drafter's, whether the
     drafter is a learner (its picks feed the policy gradient) and its pod-relative
     reward."""
 

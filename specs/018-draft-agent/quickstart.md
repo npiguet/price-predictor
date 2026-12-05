@@ -44,7 +44,7 @@ python -m draft generate-draft-data --n-drafts 1000 --resume
 
 Produces `output/draft/drafts.jsonl` (one self-contained JSON record per line).
 The supervisor restarts crashed worker JVMs automatically and continues toward
-`--n-drafts`. Each record carries per-seat agents/decks/scores and the full
+`--n-drafts`. Each record carries per-drafter agents/decks/scores and the full
 per-booster pick transcript (see `contracts/drafts-jsonl.md`).
 
 ## 3. Train the two-headed agent  (User Story 2)

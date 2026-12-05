@@ -1,7 +1,7 @@
 """Gating equivalence: OnlineDraftStateTracker ↔ build_state (SC-003, research D3).
 
 The single load-bearing correctness property of the live-play feature: the
-online tracker, fed each seat's pick-requests reconstructed from a finished
+online tracker, fed each drafter's pick-requests reconstructed from a finished
 record (and the seat's committed picks), must emit the *identical* typed-token
 ``DraftState`` that ``build_state`` produces for the same ``(seat, pack, pick)``
 — same typed-token multiset, same per-instance ``(packs_ago, pick_ago)``, same

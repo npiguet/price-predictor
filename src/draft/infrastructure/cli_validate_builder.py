@@ -24,7 +24,7 @@ def _build_validate_builder_parser(subparsers) -> None:
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument(
         "--pools-from",
-        help="drafts.jsonl whose per-seat drafted pools are the eval pools.",
+        help="drafts.jsonl whose per-drafter drafted pools are the eval pools.",
     )
     source.add_argument(
         "--fresh-pools", action="store_true",

@@ -1,6 +1,6 @@
-"""Registry of model-piloted mix labels → their pick services (data-model §2.6).
+"""Registry of model-piloted agent names → their pick services (data-model §2.6).
 
-Parses the ``--agent-checkpoint LABEL=PATH`` bindings, validates every mix label
+Parses the ``--agent-checkpoint LABEL=PATH`` bindings, validates every agent name
 (a Forge built-in or a bound checkpoint — FR-011) and each checkpoint's geometry
 against the live draft (FR-012), and builds one :class:`AgentPickService` per
 bound label. Exposes the set of external (model) labels the worker routes
@@ -92,7 +92,7 @@ def _check_mix_labels(mix_labels: set[str], bound: set[str]) -> None:
     for label in mix_labels:
         if label not in FORGE_BUILTINS and label not in bound:
             raise AgentRegistryError(
-                f"mix label {label!r} is neither a Forge built-in "
+                f"agent name {label!r} is neither a Forge built-in "
                 f"({', '.join(sorted(FORGE_BUILTINS))}) nor bound via "
                 "--agent-checkpoint"
             )
@@ -135,7 +135,7 @@ class AgentRegistry:
 
     @property
     def external_labels(self) -> frozenset[str]:
-        """Mix labels routed through the pick side-channel (the bound labels)."""
+        """Agent names routed through the pick side-channel (the bound labels)."""
         return frozenset(self._services)
 
     @classmethod
@@ -153,7 +153,7 @@ class AgentRegistry:
 
         ``options.preloaded`` labels count as **bound** for label validation
         and go through the same geometry checks, so there is still exactly one
-        place that owns "every mix label is a built-in, a frozen agent, or the
+        place that owns "every agent name is a built-in, a frozen agent, or the
         learner".
         """
         preloaded = dict(options.preloaded or {})

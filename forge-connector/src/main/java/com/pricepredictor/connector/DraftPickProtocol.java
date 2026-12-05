@@ -36,7 +36,7 @@ final class DraftPickProtocol {
             externalAgents = Set.copyOf(externalAgents);
         }
 
-        /** Whether a seat drafting as {@code agent} asks the supervisor for its picks. */
+        /** Whether a drafter drafting as {@code agent} asks the supervisor for its picks. */
         boolean routes(String agent) {
             return externalAgents.contains(agent);
         }
@@ -103,7 +103,7 @@ final class DraftPickProtocol {
     }
 
     /**
-     * One outstanding pick request: the seat asking, where it is in the draft,
+     * One outstanding pick request: the drafter asking, where it is in the draft,
      * and the pack it holds. A response must name the same position and
      * choose a card from {@code pack}.
      */
@@ -172,7 +172,7 @@ final class DraftPickProtocol {
     }
 
     /**
-     * Ask the supervisor for a model-piloted seat's pick. Emits the request,
+     * Ask the supervisor for a model-piloted drafter's pick. Emits the request,
      * blocks on the channel for the matching response, validates it, and
      * returns the chosen card from the held pack.
      */

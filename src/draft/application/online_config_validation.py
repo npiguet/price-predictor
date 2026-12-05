@@ -85,10 +85,10 @@ def _default_anchor_problem(frozen: dict[str, Path]) -> str | None:
 
 
 def _anchor_in_mix_problem(anchor: str, mix_labels: set[str]) -> str | None:
-    """Rule 4: the anchor's seats are drafted, so the margin is defined."""
+    """Rule 4: the anchor's drafters are drafted, so the margin is defined."""
     if anchor not in mix_labels:
         return (
-            f"--anchor {anchor!r} must also appear in --mix, or no anchor seats "
+            f"--anchor {anchor!r} must also appear in --mix, or no anchor drafters "
             "are ever drafted and the margin is never defined"
         )
     return None
@@ -156,13 +156,13 @@ def _learner_in_mix_problem(config: TrainDraftAgentOnlineConfig) -> str | None:
 
 
 def _unknown_mix_label_problem(config: TrainDraftAgentOnlineConfig) -> str | None:
-    """Rule 3 — every mix label is a built-in, a frozen agent, or the learner."""
+    """Rule 3 — every agent name is a built-in, a frozen agent, or the learner."""
     from draft.application.agent_registry import FORGE_BUILTINS
 
     mix_labels = {label for label, _ in config.mix}
     known = FORGE_BUILTINS | set(config.frozen) | {config.learner_label}
     return _first_problem(
-        f"mix label {label!r} is neither a Forge built-in "
+        f"agent name {label!r} is neither a Forge built-in "
         f"({', '.join(sorted(FORGE_BUILTINS))}), a --frozen agent, nor the "
         "learner"
         for label in sorted(mix_labels - known)
@@ -244,7 +244,7 @@ def _scorer_problem(config: TrainDraftAgentOnlineConfig) -> str | None:
     if not config.scorer_checkpoint.exists():
         return (
             f"scorer checkpoint not found: {config.scorer_checkpoint} (the "
-            "deck scorer produces every seat's deck_score, i.e. the reward)"
+            "deck scorer produces every drafter's deck_score, i.e. the reward)"
         )
     return None
 

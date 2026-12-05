@@ -18,10 +18,10 @@ trainer plus its multi-corpus input.
 |---|---|---|
 | Two-headed agent (policy + critic) | `draft/domain/draft_agent_model.py` — `DraftAgentModel`, `DraftAgentConfig` | **Reuse unchanged.** The same model is the actor (policy head) + critic head. RL warm-starts both from a gen-1/champion checkpoint. No architecture change (spec Out of Scope). |
 | Typed-token per-pick state | `draft/domain/draft_state.py` (`TYPE_POOL/PACK/PASSED/TAKEN`), `draft/domain/draft_geometry.py` (`DraftGeometry`, `DraftRecord/Drafter/Booster`) | **Reuse unchanged.** Every RL training state is the same `(seat, pack, pick)` typed-token state the gen-1 loader and `agent_pick_service` build. |
-| Per-pick example + corpus loader | `draft/application/train_draft_agent.py` — `DraftExample`, `_Loader`, `_emit_drafter/_emit_example` | **Extend (new sibling loader).** The gen-1 loader already emits exactly the per-pick states + the leave-one-out reward. The RL loader reuses its state-walk logic but emits RL fields (per-seat trajectory grouping + ordering, `learner_active`, `critic_active`, terminal reward) instead of `(imitation_active, target_token)`. Shared state-walk pieces (`_emit_drafter` body, `_leave_one_out_rewards`) are extracted to a small shared module rather than copied (third-instance check below). |
+| Per-pick example + corpus loader | `draft/application/train_draft_agent.py` — `DraftExample`, `_Loader`, `_emit_drafter/_emit_example` | **Extend (new sibling loader).** The gen-1 loader already emits exactly the per-pick states + the leave-one-out reward. The RL loader reuses its state-walk logic but emits RL fields (per-drafter trajectory grouping + ordering, `learner_active`, `critic_active`, terminal reward) instead of `(imitation_active, target_token)`. Shared state-walk pieces (`_emit_drafter` body, `_leave_one_out_rewards`) are extracted to a small shared module rather than copied (third-instance check below). |
 | Leave-one-out pod-relative reward | `train_draft_agent._leave_one_out_rewards` | **Reuse (extract).** Identical formula and failed-build handling the RL reward needs. |
 | Draft-disjoint split / length-bucketed batches / critic standardization | `train_draft_agent.split_draft_disjoint`, `length_bucketed_batches`, `critic_standardization` | **Reuse (extract or copy).** Same split semantics (`random_seed=42`), same batching, and the RL critic reuses the gen-1 standardized reward space. |
-| Agent / mix label | `draft/application/agent_mix.py`, `agent_registry.py`; corpus `Drafter.agent` | **Reuse.** `--learner-agents` is a whitelist of mix labels, exactly like gen-1's `--imitation-agents`. |
+| Agent / agent name | `draft/application/agent_mix.py`, `agent_registry.py`; corpus `Drafter.agent` | **Reuse.** `--learner-agents` is a whitelist of agent names, exactly like gen-1's `--imitation-agents`. |
 
 No parallel concept is introduced; no rename needed.
 
@@ -92,7 +92,7 @@ over the seat's ordered 45-pick value sequence: `δ_t = γ·V(s_{t+1}) − V(s_t
 non-terminal picks, `δ_T = R − V(s_T)`, `A_t = Σ_l (γλ)^l δ_{t+l}`. With the
 default `--gae-lambda 0.95` (≈1) this is dominated by `R − V(s_t)` with light TD
 smoothing from the next pick's value.
-**Implication**: advantages need **per-seat trajectory ordering**, so the RL
+**Implication**: advantages need **per-drafter trajectory ordering**, so the RL
 loader groups examples by `(draft, seat)` and tags pick order; GAE is computed
 over a full seat trajectory. **Rationale**: design doc "Credit assignment:
 GAE(λ→1)"; reuses the gen-1 critic target (`R`) verbatim so the warm-started
@@ -134,7 +134,7 @@ is still an operator error, surfaced only by the D6 warning.
 **Decision** (spec FR-012/FR-013), per the loss
 `L = −A_t·log π(a_t|s_t) + value_weight·MSE(V(s_t), R) − entropy_coef·H(π(·|s_t)) + kl_coef·KL(π(·|s_t)‖π_ref(·|s_t))`:
 
-- **Policy-gradient + entropy + KL terms**: only **learner seats** (seat
+- **Policy-gradient + entropy + KL terms**: only **learner drafters** (seat
   `agent ∈ --learner-agents`) and only at picks with an embeddable taken action
   (`learner_active`). Drawn **only** from the on-policy `--drafts-path` corpus.
 - **Critic MSE term**: every **non-failed seat** (`critic_active`), from the

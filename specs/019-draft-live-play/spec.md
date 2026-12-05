@@ -34,19 +34,19 @@ seat) and appended to the existing draft corpus, producing a **self-play corpus*
 that can train the next agent generation.
 
 **Why this priority**: This is the feature's reason to exist. Until a trained
-agent can pilot a live seat and have its drafts recorded, there is no way to
+agent can pilot a drafter and have its drafts recorded, there is no way to
 produce self-play data or to put the agent into a live pod at all. On its own it
 is a complete, valuable MVP: the operator gets a usable self-play corpus.
 
 **Independent Test**: Run the generation command with one agent label bound to a
 checkpoint and a mix that assigns that label to at least one seat. Confirm the
 output corpus gains completed-draft records in which the agent-piloted seats carry
-the agent label and each seat has a built, scored deck, and that those seats' picks
+the agent label and each drafter has a built, scored deck, and that those seats' picks
 are the agent's own choices.
 
 **Acceptance Scenarios**:
 
-1. **Given** a trained agent checkpoint bound to a label that the seat-assignment mix can select, **When** the operator runs the generation command for N drafts, **Then** completed drafts are appended to the corpus with agent-piloted seats carrying that label and each seat having a built+scored deck.
+1. **Given** a trained agent checkpoint bound to a label that the seat-assignment mix can select, **When** the operator runs the generation command for N drafts, **Then** completed drafts are appended to the corpus with agent-piloted seats carrying that label and each drafter having a built+scored deck.
 2. **Given** a run with no agent labels (Forge labels only), **When** the operator runs the command, **Then** the behavior and output are identical to the prior Forge-only generation (no regression).
 3. **Given** a fault prevents an agent seat from making its genuine pick (protocol desync, policy error, or no usable action), **When** that draft is in progress, **Then** the entire draft is abandoned and never written to the corpus, an error is logged prominently, the run continues toward N, and no substitute pick is ever recorded.
 4. **Given** the worker process crashes mid-draft, **When** the supervisor detects it, **Then** the in-flight draft is discarded, the worker is restarted, and the run continues toward N.
@@ -57,7 +57,7 @@ are the agent's own choices.
 
 The operator runs a **mixed pod** in which some seats are agent-piloted and the
 rest are Forge-piloted, all drafting from the same physical boosters. Because the
-finished-draft records score every seat's built deck on the same scale and pin the
+finished-draft records score every drafter's built deck on the same scale and pin the
 shared booster geometry, the operator can compare the agent seats' deck scores
 against the Forge seats' within each pod — a like-for-like strength measurement
 where set and pool luck cancel out.
@@ -125,7 +125,7 @@ identical across the two runs.
 - **FR-006**: On any fault that prevents an agent seat from making its genuine pick, the system MUST abandon the entire in-flight draft, omit it from the corpus, log the error prominently, and continue toward the requested draft count without counting the abandoned draft.
 - **FR-007**: A protocol or policy fault MUST never hang the pod or crash the run; the draft is abandoned and generation proceeds.
 - **FR-008**: With no agent labels in the mix, the command MUST behave identically to the prior Forge-only generation and produce the same record format (backward compatible).
-- **FR-009**: Every completed draft MUST be labeled (a deck built and scored for each seat) and appended to the existing corpus with no schema change, regardless of which seats were agent-piloted.
+- **FR-009**: Every completed draft MUST be labeled (a deck built and scored for each drafter) and appended to the existing corpus with no schema change, regardless of which seats were agent-piloted.
 - **FR-010**: The system MUST support binding multiple distinct labels to different checkpoints in one run so checkpoints can be pitted against each other.
 - **FR-011**: A seat-assignment label that is neither a Forge built-in nor bound to a checkpoint MUST cause a fast, clear startup failure.
 - **FR-012**: A checkpoint whose expected draft geometry (pack size, pod size) disagrees with the live draft MUST cause a fast, clear failure rather than silent misbehavior.
@@ -137,7 +137,7 @@ identical across the two runs.
 ### Key Entities
 
 - **Trained draft agent**: a frozen checkpoint whose policy chooses a card for an agent-piloted seat. Only the pick-making (policy) behavior is used for selection.
-- **Agent mix**: the per-seat categorical assignment of labels (Forge built-ins and/or agent labels) that decides, per draft, which seats are agent-piloted.
+- **Agent mix**: the per-drafter categorical assignment of labels (Forge built-ins and/or agent labels) that decides, per draft, which seats are agent-piloted.
 - **Live pick exchange**: a single request/response interaction for one agent-seat pick — the pack currently in hand plus draft position goes out, the chosen card comes back. At most one is outstanding at a time.
 - **Reconstructed draft context**: the agent seat's accumulated knowledge (its picked pool, what it has passed, what opponents are known to have taken, and per-card recency), rebuilt incrementally from the packs the seat has been shown.
 - **Draft record (corpus entry)**: one completed draft — its seats (each with an agent label, a built deck, and a deck score) and its boosters (pinning the shared geometry). Schema is unchanged from the prior generation.
@@ -158,7 +158,7 @@ identical across the two runs.
 ## Assumptions & Dependencies
 
 - **Trained agent available**: at least one draft-agent checkpoint already exists (produced by the offline draft-agent training feature); this feature consumes it and does not train.
-- **Deck labeling reused**: the existing frozen deck builder and scorer label every seat's pool identically regardless of who piloted it; agent seats are scored on the same scale as Forge seats.
+- **Deck labeling reused**: the existing frozen deck builder and scorer label every drafter's pool identically regardless of who piloted it; agent seats are scored on the same scale as Forge seats.
 - **Corpus format frozen**: the draft corpus schema is unchanged; existing readers and downstream training consume the new records as-is.
 - **One worker per run**: a single Forge worker drives the pod; the supervisor restarts it on crash. Parallel multi-worker throughput is out of scope.
 - **Strict single-pick synchrony**: at most one agent pick is awaited at any moment, so picks are handled one at a time in order (no concurrent or out-of-order picks).

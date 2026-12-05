@@ -59,7 +59,7 @@ messages parse/serialize. User-story work can begin.
 
 ## Phase 3: User Story 1 - Pilot a trained agent as a live draft seat (Priority: P1) 🎯 MVP
 
-**Goal**: Bind one checkpoint to a mix label and run `generate-draft-data`; agent
+**Goal**: Bind one checkpoint to an agent name and run `generate-draft-data`; agent
 seats pick via the trained policy, each completed draft is labeled/scored and
 appended to `drafts.jsonl`, faults abandon the whole draft (never substitute),
 and a deterministic fault auto-aborts the run.
@@ -73,7 +73,7 @@ agent seats carry that label with built+scored decks and the policy's own picks.
 > Write these FIRST and ensure they FAIL before implementation.
 
 - [X] T006 [P] [US1] Unit test in `tests/unit/draft/test_agent_pick_service.py`: argmax pick masks to PACK and returns a held-pack card; individual un-embeddable cards are dropped (normal, FR-... edge case); a request whose PACK is *entirely* un-embeddable raises `PickFault`; a `pick_number` exceeding the checkpoint's `P` is a `PickFault` (data-model.md §2.5, §3).
-- [X] T007 [P] [US1] Unit test in `tests/unit/draft/test_agent_registry.py`: `LABEL=PATH` parsing incl. bare-`PATH`→`draft-agent`; unknown mix label (neither Forge built-in nor bound) fails fast exit 2 (FR-011); `config.packs ≠ live PACKS` or `config.P < pack size` fails fast exit 2 (FR-012); missing checkpoint file fails fast (contracts/cli.md §Validation).
+- [X] T007 [P] [US1] Unit test in `tests/unit/draft/test_agent_registry.py`: `LABEL=PATH` parsing incl. bare-`PATH`→`draft-agent`; unknown agent name (neither Forge built-in nor bound) fails fast exit 2 (FR-011); `config.packs ≠ live PACKS` or `config.P < pack size` fails fast exit 2 (FR-012); missing checkpoint file fails fast (contracts/cli.md §Validation).
 - [X] T008 [P] [US1] Unit test in `tests/unit/draft/test_supervisor_pick_routing.py` driving the supervisor read loop with a **fake worker** stream: a `<<DRAFT-PICK-REQUEST>>` is answered with the registry's pick; a Python-side `PickFault` sends `abort:true` and the draft is dropped (no record, SC-002); a `<<DRAFT-ABANDONED>>` is logged + counted; the consecutive-fault counter resets on any completed `<<DRAFT-EVENT-JSON>>`; `--max-consecutive-faults` consecutive faults raises a fatal nonzero-exit error (FR-016, SC-008); with an empty registry the loop emits no responses and behaves identically to gen-1 (SC-004).
 - [X] T009 [P] [US1] Java unit test (non-Forge) in `forge-connector/src/test/java/com/pricepredictor/connector/DraftWorkerMainTest.java`: `<<DRAFT-PICK-REQUEST>>` payload formatting (data-model.md §2.1 fields); response routing-field validation (`draft_id`/`seat`/`pack_number`/`pick_number` must match outstanding request; `pick` must be a held-pack card); mismatch ⇒ `<<DRAFT-ABANDONED>>` emitted; `abort:true` ⇒ draft dropped.
 - [X] T025 [P] [US1] Extend `tests/unit/draft/test_draft_resume.py`: a corpus containing records whose seats carry a model label is counted by `--resume` toward `--n-drafts` exactly as gen-1 (FR-014), and an abandoned (pick-fault) draft leaves no partial record that resume would miscount (SC-005). REUSE the gen-1 resume-count path in `src/draft/infrastructure/draft_record_io.py`.
@@ -81,13 +81,13 @@ agent seats carry that label with built+scored decks and the policy's own picks.
 ### Implementation for User Story 1
 
 - [X] T010 [US1] Implement `AgentPickService` in `src/draft/application/agent_pick_service.py`: holds one `DraftAgentModel` (moved to CUDA-if-available once), the per-label `OnlineDraftStateTracker` registry, and the `ConvertedCardLocator`; `pick(request) -> str` = tracker.observe → embed (drop un-embeddable via the locator's per-name memo) → one-example tensorization on the model device → forward → mask logits to PACK → argmax → name → tracker.commit; raise `PickFault` when no PACK card is embeddable (data-model.md §2.5, research D4). Prior art: gen-1 `_PickerLabeler` device co-location; reimplement a minimal one-example tensorizer (research §adjacent prior art "Tiny single-example tensorization"). Principle VIII: model/locator load-once, memoized `.npz`, single host↔device sync per pick.
-- [X] T011 [US1] Implement `AgentRegistry` in `src/draft/application/agent_registry.py`: build label→`AgentPickService` map from `agent_checkpoints`; validate every mix label is a Forge built-in or bound (FR-011) and each checkpoint's `config.packs`/`config.P` against live geometry (FR-012, research D5; mirror `train_draft_agent._check_dims`); expose the external-label set for the worker. Loads checkpoints via the reused `DraftAgentStore` (`src/draft/infrastructure/draft_agent_store.py`).
+- [X] T011 [US1] Implement `AgentRegistry` in `src/draft/application/agent_registry.py`: build label→`AgentPickService` map from `agent_checkpoints`; validate every agent name is a Forge built-in or bound (FR-011) and each checkpoint's `config.packs`/`config.P` against live geometry (FR-012, research D5; mirror `train_draft_agent._check_dims`); expose the external-label set for the worker. Loads checkpoints via the reused `DraftAgentStore` (`src/draft/infrastructure/draft_agent_store.py`).
 - [X] T012 [US1] Extend CLI in `src/draft/infrastructure/cli.py`: add `--agent-checkpoint LABEL=PATH` (repeatable) and `--max-consecutive-faults` (default 5); populate the new `GenerateDraftDataConfig` fields (data-model.md §4); validation failures exit `2` (contracts/cli.md). Argmax-only here; `--pick-mode`/`--temperature`/`--seed` land in US3.
 - [X] T013 [US1] Extend the connector in `src/draft/infrastructure/draft_worker_connector.py`: open the worker with `stdin=PIPE`, redirect worker stderr to a per-run log `output/draft/worker-<run_id>.log` (research D8, FR-015), and pass `-Ddraft.external.agents=<labels>` (contracts/pick-protocol.md §Worker JVM properties). Empty external set ⇒ unchanged gen-1 launch.
 - [X] T014 [US1] Extend `DraftWorkerMain.java` in `forge-connector/src/main/java/com/pricepredictor/connector/DraftWorkerMain.java`: allocate `draft_id` at draft start and thread it through the pick loop + transcript (research D2); branch `decidePick` for external labels to emit `<<DRAFT-PICK-REQUEST>>` and block on stdin for `<<DRAFT-PICK-RESPONSE>>` under strict synchrony (≤1 outstanding); validate routing fields + held-pack membership; on mismatch/garbled response emit `<<DRAFT-ABANDONED>>` and drop the draft; on `abort:true` drop the draft; on stdin EOF exit (supervisor restart path). Keep UTF-8 sentinel-on-stdout / Forge-chatter-to-stderr discipline.
-- [X] T015 [US1] Extend the supervisor in `src/draft/application/generate_draft_data.py`: build the `AgentRegistry` (skip entirely when `agent_checkpoints` is empty, SC-004); in the single read loop route a parsed `PickRequest` → `registry.pick` → write `PickResponse` (`pick` or `abort` on `PickFault`); reset per-draft trackers on completion; handle `AbandonedNotice` (log prominently + increment the consecutive-fault counter); reset the counter on any completed draft; raise a fatal nonzero-exit error at `--max-consecutive-faults` (FR-016, research D7); add startup + per-draft progress logging of model seats and a prominent `ERROR` on abandonment (FR-013). REUSE gen-1 labeling/scoring/JSONL-append/run-id/crash-restart/`--resume` count unchanged (FR-014); confirm resume counts pre-existing model-labeled records toward `--n-drafts` (no re-piloting of already-recorded drafts).
+- [X] T015 [US1] Extend the supervisor in `src/draft/application/generate_draft_data.py`: build the `AgentRegistry` (skip entirely when `agent_checkpoints` is empty, SC-004); in the single read loop route a parsed `PickRequest` → `registry.pick` → write `PickResponse` (`pick` or `abort` on `PickFault`); reset per-draft trackers on completion; handle `AbandonedNotice` (log prominently + increment the consecutive-fault counter); reset the counter on any completed draft; raise a fatal nonzero-exit error at `--max-consecutive-faults` (FR-016, research D7); add startup + per-draft progress logging of model-piloted drafters and a prominent `ERROR` on abandonment (FR-013). REUSE gen-1 labeling/scoring/JSONL-append/run-id/crash-restart/`--resume` count unchanged (FR-014); confirm resume counts pre-existing model-labeled records toward `--n-drafts` (no re-piloting of already-recorded drafts).
 
-**Checkpoint**: A single trained agent can pilot live seats; faults abandon
+**Checkpoint**: A single trained agent can pilot drafters; faults abandon
 cleanly; deterministic faults auto-abort. US1 is an independently testable MVP.
 
 ---
@@ -103,10 +103,10 @@ completed record holds both seat kinds from the same boosters, each with a
 comparable `deck_score`.
 
 > No new production code: gen-1 labeling already scores **every** seat regardless
-> of who piloted it (research §adjacent prior art "Deck build + score per seat").
+> of who piloted it (research §adjacent prior art "Deck build + score per drafter").
 > This story is verified, not built.
 
-- [X] T016 [P] [US2] Unit test in `tests/unit/draft/test_mixed_pod_scoring.py`: assemble a completed mixed-pod `DraftRecord` (agent + `forge-full` seats) and assert every seat carries a `deck` + `deck_score` on the same scale from the shared `boosters`, so a per-draft agent-minus-Forge `deck_score` delta is well-defined (SC-006). REUSE the gen-1 record-assembly path exercised in `tests/unit/draft/test_record_assembly.py`.
+- [X] T016 [P] [US2] Unit test in `tests/unit/draft/test_mixed_pod_scoring.py`: assemble a completed mixed-pod `DraftRecord` (agent + `forge-full` seats) and assert every drafter carries a `deck` + `deck_score` on the same scale from the shared `boosters`, so a per-draft agent-minus-Forge `deck_score` delta is well-defined (SC-006). REUSE the gen-1 record-assembly path exercised in `tests/unit/draft/test_record_assembly.py`.
 
 **Checkpoint**: Mixed-pod records yield a within-pod agent-vs-Forge scoreboard.
 
@@ -138,7 +138,7 @@ configurable; all three stories independently functional.
 ## Phase 6: Polish & Cross-Cutting Concerns
 
 - [X] T020 [P] Update the `generate-draft-data` documentation in **both** `CLAUDE.md` and the root `README.md`: the model-pilot flags (`--agent-checkpoint`, `--pick-mode`, `--temperature`, `--seed`, `--max-consecutive-faults`), the pick side-channel, fault-abandon/auto-abort semantics, and the per-run worker stderr log (Constitution VI Quality Gate — docs complete for changed CLI commands; FR-013/FR-015).
-- [X] T021 [P] Forge-dependent integration smoke test in `tests/integration/test_draft_live_play.py` (pytest `integration` marker): run one live-JVM draft with ≥1 model seat and assert a labeled record with the agent label + scored decks is appended (US1 end-to-end). Pair with the Forge-tagged Java protocol test (`@Tag("integration")`) in `DraftWorkerMainTest.java`.
+- [X] T021 [P] Forge-dependent integration smoke test in `tests/integration/test_draft_live_play.py` (pytest `integration` marker): run one live-JVM draft with ≥1 model-piloted drafter and assert a labeled record with the agent label + scored decks is appended (US1 end-to-end). Pair with the Forge-tagged Java protocol test (`@Tag("integration")`) in `DraftWorkerMainTest.java`.
 - [X] T022 Performance review per Principle VIII over the new code (`agent_pick_service.py`, supervisor loop): confirm model/registry/locator load-once, `.npz` embeddings memoized, single host↔device sync per pick, no batching needed under strict synchrony (plan.md §Performance Review).
 - [X] T023 Run the `specs/019-draft-live-play/quickstart.md` workflows 1–3 and the SC-004 no-`--agent-checkpoint` regression check; record results.
 - [X] T024 [P] Record the non-blocking follow-up surfaced in plan.md §Codebase Survey / research.md §third-instance check — evaluate factoring a shared wheel-diff/pack-flush/recency kernel across `draft_state.build_state`, `train_draft_agent._Loader._emit_drafter`, and `online_draft_state.OnlineDraftStateTracker` (alongside the gen-1 `train_common` follow-up) — as a tracked backlog note. Not a gate for this feature.
@@ -196,7 +196,7 @@ Task: "Resume count with model labels in tests/unit/draft/test_draft_resume.py"
 ### MVP First (User Story 1 only)
 
 1. Phase 1 Setup → Phase 2 Foundational (tracker pinned to `build_state`, messages parse).
-2. Phase 3 US1 → a single agent pilots live seats, faults abandon cleanly, drafts are recorded.
+2. Phase 3 US1 → a single agent pilots live drafters, faults abandon cleanly, drafts are recorded.
 3. **STOP and VALIDATE** US1 independently (run the command with one checkpoint; inspect new records; force a fault and confirm abandonment + auto-abort).
 
 ### Incremental Delivery

@@ -16,7 +16,7 @@ this file records *how* that maps onto the current code.
 | `DraftAgentStore` (`config` carries `embedding_dim`, `packs`, `P`, `critic_mean/std`) | `draft/infrastructure/draft_agent_store.py` | **Reuse** — load checkpoints; `config.packs`/`config.P`/`config.embedding_dim` drive the geometry/width validation (FR-012). |
 | `DraftState` / `CardInstance` / `_recency` / `TYPE_*` | `draft/domain/draft_state.py` | **Reuse** — the online tracker emits the same `DraftState`/`CardInstance` types and shares `_recency`; the inference glue tensorizes exactly these. |
 | `DraftGeometry` (pod/pack/pick maps, `direction`, wheel offset) | `draft/domain/draft_geometry.py` | **Reuse** — the online tracker uses the same conventions (pod_size, `direction`, wheel = offset ≥ pod) so its output matches `build_state`. |
-| `parse_agent_mix` / `format_agent_mix` / `sample_agents` | `draft/application/agent_mix.py` | **Reuse** — mix grammar is unchanged; model labels are just mix labels that also appear in `--agent-checkpoint`. |
+| `parse_agent_mix` / `format_agent_mix` / `sample_agents` | `draft/application/agent_mix.py` | **Reuse** — mix grammar is unchanged; model labels are just agent names that also appear in `--agent-checkpoint`. |
 | `ConvertedCardLocator.load_embedding` (per-name memo) | `sealed/infrastructure/converted_card_locator.py` | **Reuse** — single source of `.npz` embeddings; un-embeddable card ⇒ `None` ⇒ dropped (matches training). |
 | gen-1 supervisor (`run_id`, crash-restart, status loop, JSONL append) | `draft/application/generate_draft_data.py` | **Reuse/extend** — the existing read loop is extended to also answer pick-requests; labeling/scoring/append untouched. |
 
@@ -45,10 +45,10 @@ this file records *how* that maps onto the current code.
 |---|---|---|
 | Spawn/restart a Forge worker, run-id, status/ETA, SIGINT | `draft/application/generate_draft_data.py`, `sealed/application/match_outcomes.py` | **Reuse** — extend the loop, keep restart/append semantics. |
 | Launch `DraftWorkerMain` with JVM props | `draft/infrastructure/draft_worker_connector.py` (`build_forge_classpath`, `build_jvm_command`) | **Wrap/extend** — add `stdin=PIPE`, a stderr log file, and `-Ddraft.external.agents=…`. |
-| Deck build + score per seat (batched, GPU) | gen-1 `_PickerLabeler` / `_GreedyLabeler` + `score_decks` | **Reuse unchanged** — labeling is identical regardless of who piloted a seat. |
+| Deck build + score per drafter (batched, GPU) | gen-1 `_PickerLabeler` / `_GreedyLabeler` + `score_decks` | **Reuse unchanged** — labeling is identical regardless of who piloted a seat. |
 | JSONL append + `--resume` count + partial-line tolerance | `draft/infrastructure/draft_record_io.py` | **Reuse unchanged.** |
 | `<<DRAFT-EVENT-JSON>>` transcript parse | `generate_draft_data.parse_sentinel_line` | **Reuse** — add sibling parsers for the two new sentinels. |
-| Weighted per-seat agent sampling (Java) | `DraftWorkerMain.AgentMix` + `decidePick` | **Reuse/extend** — `decidePick` branches to the request path for external labels. |
+| Weighted per-drafter agent sampling (Java) | `DraftWorkerMain.AgentMix` + `decidePick` | **Reuse/extend** — `decidePick` branches to the request path for external labels. |
 | UTF-8 stdout sentinel discipline (Forge chatter → stderr) | `DraftWorkerMain.main` | **Reuse** — the stdin reader follows the same single-FD discipline. |
 | Tiny single-example tensorization | gen-1 `_collate` (batched) | **Reimplement minimally** — a one-example builder reusing the same field layout; documented reason: `_collate` is keyed on a shared table + standardization for training batches, heavier than a per-pick path needs. |
 
@@ -159,7 +159,7 @@ randomness is not seeded here (design §5).
 
 ### D5 — Geometry & label validation, fail fast (FR-011, FR-012)
 
-**Decision.** At startup: (a) every mix label must be a Forge built-in
+**Decision.** At startup: (a) every agent name must be a Forge built-in
 (`forge-full`/`forge-r30`/`forge-r100`) **or** bound via `--agent-checkpoint`,
 else exit nonzero with a clear message (FR-011); (b) each bound checkpoint's
 `config.packs` must equal the live `PACKS` (3) and its `config.P` must be ≥ the

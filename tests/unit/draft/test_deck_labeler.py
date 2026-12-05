@@ -1,4 +1,4 @@
-"""Batched pod labeling matches per-seat labeling (perf path for generate-draft-data)."""
+"""Batched pod labeling matches per-drafter labeling (perf path for generate-draft-data)."""
 
 from __future__ import annotations
 

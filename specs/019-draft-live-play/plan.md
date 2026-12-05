@@ -6,9 +6,9 @@ design note `specs/2026-06-04-draft-agent-live-play.md`
 
 ## Summary
 
-Let a trained draft agent **pilot a live seat** in a real Forge pod. The existing
+Let a trained draft agent **pilot a drafter** in a real Forge pod. The existing
 `generate-draft-data` command is *extended* (no new subcommand): operators bind
-mix labels to agent checkpoints; whenever the Java worker reaches a pick for a
+agent names to agent checkpoints; whenever the Java worker reaches a pick for a
 model-piloted seat it asks the Python supervisor for the card over a new
 request/response side-channel, and the supervisor answers with the trained
 policy's genuine choice. Every finished draft is labeled and appended to the

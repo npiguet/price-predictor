@@ -12,7 +12,7 @@ def _build_analyze_generated_decks_parser(subparsers) -> None:
         "analyze-generated-decks",
         help=(
             "Aggregate composition stats (colors, curve, types, lands, pips, "
-            "rarity) over the per-seat decks in a drafts.jsonl corpus, plus a "
+            "rarity) over the per-drafter decks in a drafts.jsonl corpus, plus a "
             "per-label deck-score summary (agent vs Forge). Per-label breakdowns "
             "follow the global report."
         ),
@@ -21,7 +21,7 @@ def _build_analyze_generated_decks_parser(subparsers) -> None:
     parser.add_argument(
         "--agent", required=True,
         help=(
-            "Restrict the analysis to seats piloted by this agent/mix label "
+            "Restrict the analysis to drafters piloted by this agent/agent name "
             "(e.g. draft-agent, forge-full). Run once per agent to compare."
         ),
     )

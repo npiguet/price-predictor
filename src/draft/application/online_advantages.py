@@ -1,5 +1,5 @@
 """The round's learner rewards standardised into the shared, detached advantage
-of each seat (data-model §4, FR-009/FR-023).
+of each drafter (data-model §4, FR-009/FR-023).
 """
 
 from __future__ import annotations
@@ -76,9 +76,9 @@ def standardize_round_advantages(
 
 
 def assign_advantages(batch: RoundBatch) -> AdvantageStats:
-    """Standardise the round's rewards and stamp each seat's shared ``A``.
+    """Standardise the round's rewards and stamp each drafter's shared ``A``.
 
-    The reward is terminal (γ=1), so one detached scalar covers all of a seat's
+    The reward is terminal (γ=1), so one detached scalar covers all of a drafter's
     picks. On a degenerate round every advantage stays ``0.0`` and the caller
     skips the update entirely.
     """

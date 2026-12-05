@@ -48,7 +48,7 @@ from draft.domain.draft_state import (
 
 
 class OnlineDraftStateTracker:
-    """Incremental per-seat reconstruction of ``DraftState`` from pick requests.
+    """Incremental per-drafter reconstruction of ``DraftState`` from pick requests.
 
     Lifecycle: created lazily on a seat's first request, advanced by
     :meth:`observe` (which returns the state the policy consumes) followed by
@@ -65,7 +65,7 @@ class OnlineDraftStateTracker:
         self._last_seen: dict[str, tuple[int, int]] = {}  # name -> last (pack,pick)
 
         # Per-pack sightings + committed picks, parallel by pick offset, so the
-        # wheel diff at pick i can read what this booster held pod picks earlier.
+        # wheel diff at pick i can read what this booster held pod_size picks earlier.
         self._pack_sightings: list[list[str]] = []
         self._pack_picks: list[str] = []
         self._current_pack: int | None = None
@@ -93,7 +93,7 @@ class OnlineDraftStateTracker:
         """
         if self._pack_size is None:
             # The opening pack is fully intact, so its length is the real pack
-            # size (build_state's geometry.pack_size). Model seats see every one
+            # size (build_state's geometry.pack_size). Model-piloted drafters see every one
             # of their picks, so the first request is always (pack 1, pick 1).
             self._pack_size = len(pack)
         self._enter_pack(pack_number)
@@ -133,7 +133,7 @@ class OnlineDraftStateTracker:
         self._pack_picks = []
 
     def _resolve_wheel(self, offset: int, pod_size: int, pack: list[str]) -> None:
-        """Wheel diff (FR-019a): if this booster has wheeled back (held pod picks
+        """Wheel diff (FR-019a): if this booster has wheeled back (held pod_size picks
         ago), the cards I then passed that are gone now were taken by others."""
         if offset < pod_size:
             return

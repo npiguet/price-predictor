@@ -1,10 +1,10 @@
 """Draft-side adapter for ``draft analyze-generated-decks``.
 
 Sources decks from a ``drafts.jsonl`` corpus instead of a generated-decks file:
-each seat's built ``deck`` becomes a :class:`GeneratedDeck` (label = the seat's
+each drafter's built ``deck`` becomes a :class:`GeneratedDeck` (label = the drafter's
 agent, set code = the draft's set), which feeds the shared composition engine in
 :mod:`sealed.application.analyze_generated_decks`. Because the corpus also
-carries each seat's ``deck_score`` (which generated-decks files lack), this
+carries each drafter's ``deck_score`` (which generated-decks files lack), this
 module additionally summarizes per-label deck score — the agent-vs-Forge
 headline — printed above the composition report.
 
@@ -22,7 +22,7 @@ from sealed.infrastructure.pool_file_reader import GeneratedDeck
 
 
 def available_agents(records: Iterable[DraftRecord]) -> list[str]:
-    """Sorted distinct agent/label values present across all seats."""
+    """Sorted distinct agent/label values present across all drafters."""
     return sorted({seat.agent for record in records for seat in record.drafters})
 
 
@@ -30,12 +30,12 @@ def generated_decks_from_drafts(
     records: Iterable[DraftRecord],
     agent: str | None = None,
 ) -> list[GeneratedDeck]:
-    """One :class:`GeneratedDeck` per built seat across all records.
+    """One :class:`GeneratedDeck` per built drafter across all records.
 
-    The seat's ``agent`` is the deck label and the draft's set (from its first
-    booster) is the set code. Seats whose build failed (empty ``deck``) are
+    The drafter's ``agent`` is the deck label and the draft's set (from its first
+    booster) is the set code. Drafters whose build failed (empty ``deck``) are
     skipped, matching the ``deck_score is None`` convention. When ``agent`` is
-    given, only seats piloted by that agent are included.
+    given, only drafters piloted by that agent are included.
     """
     decks: list[GeneratedDeck] = []
     for record in records:
@@ -59,9 +59,9 @@ def deck_score_summary(
 ) -> list[tuple[str, float, float, int]]:
     """Per-label ``(mean, median, n)`` deck score, sorted by label.
 
-    Aggregates ``seat.deck_score`` across every record, skipping seats whose
+    Aggregates ``seat.deck_score`` across every record, skipping drafters whose
     score is ``None`` (failed build). When ``agent`` is given, only that agent's
-    seats are summarized. Labels with no scored seat are omitted.
+    drafters are summarized. Labels with no scored drafter are omitted.
     """
     scores_by_label: dict[str, list[float]] = {}
     for record in records:

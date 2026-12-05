@@ -12,15 +12,15 @@ from draft.application.online_round_loader import learner_drafter_rewards
 from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
 
 
-def _record(seats: list[Drafter], pod: int = 4, pack_size: int = 2) -> DraftRecord:
+def _record(seats: list[Drafter], pod_size: int = 4, pack_size: int = 2) -> DraftRecord:
     boosters = [
-        Booster("TST", [f"k{k}c{j}" for j in range(pack_size)]) for k in range(pod)
+        Booster("TST", [f"k{k}c{j}" for j in range(pack_size)]) for k in range(pod_size)
     ]
     return DraftRecord("d", "r", "t", seats, boosters)
 
 
 def _learner_rewards(seats: list[Drafter]) -> tuple[list[tuple[int, float]], int]:
-    """The ``gen-3`` learner's per-seat rewards and dropped count for a pod."""
+    """The ``gen-3`` learner's per-drafter rewards and dropped count for a pod."""
     return learner_drafter_rewards(_record(seats), "gen-3")
 
 
@@ -88,7 +88,7 @@ def test_near_zero_variance_is_degenerate_below_the_epsilon() -> None:
 
 
 # --------------------------------------------------------------------------- #
-# Per-seat reward extraction (FR-008, FR-022)
+# Per-drafter reward extraction (FR-008, FR-022)
 # --------------------------------------------------------------------------- #
 
 def test_only_learner_drafters_contribute_rewards() -> None:
@@ -137,7 +137,7 @@ def test_learner_drafter_with_no_other_scored_seat_is_dropped() -> None:
 def test_failed_non_learner_drafters_do_not_count_as_dropped() -> None:
     rewards, dropped = _learner_rewards([
         Drafter("gen-3", ["x"] * 40, 10.0),
-        Drafter("gen-1", [], None),          # not a learner seat
+        Drafter("gen-1", [], None),          # not a learner drafter
         Drafter("forge-r30", ["x"] * 40, 2.0),
         Drafter("forge-r100", ["x"] * 40, 4.0),
     ])

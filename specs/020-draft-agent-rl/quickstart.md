@@ -28,7 +28,7 @@ PIK=models/draft/agent/<champion>.pt    # gen-1 the first cycle
 
 ## Step 2 — Generate the on-policy training corpus (sample mode)
 
-`πₖ` pilots learner seats against Forge and a random-bot minority, sampling for
+`πₖ` pilots learner drafters against Forge and a random-bot minority, sampling for
 exploration, seeded for reproducibility. Name the file per cycle so the on-policy
 pairing is unambiguous (operator-convention provenance — no schema change):
 

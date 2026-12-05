@@ -130,7 +130,7 @@ def test_learner_label_also_bound_as_frozen_is_rejected(
 
 
 # --------------------------------------------------------------------------- #
-# Mix labels + anchor (rules 3 & 4)
+# Agent names + anchor (rules 3 & 4)
 # --------------------------------------------------------------------------- #
 
 def test_unknown_mix_label_is_rejected(ckpt: Path, scorer: Path, capsys) -> None:

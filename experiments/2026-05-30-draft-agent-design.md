@@ -324,7 +324,7 @@ wires the critic's advantage into the policy gradient so it actually steers.
 
 ### Why no agent (skill) tag in the model input
 
-An earlier design fed a per-seat agent tag (`full` / `r30` / `r100`) to the
+An earlier design fed a per-drafter agent tag (`full` / `r30` / `r100`) to the
 model so the critic could learn an agent-aware `V` and be queried with the
 policy's tag for `V^π`. We dropped the tag:
 
@@ -449,7 +449,7 @@ win-rate deltas.
 ## Builder for critic labels (picker default, SA fallback)
 
 The picker is the default label-builder over the SA builder purely for
-**throughput** — one build per seat per draft (eight per draft); the picker's
+**throughput** — one build per drafter per draft (eight per draft); the picker's
 ~5 ms forward vs the SA builder's ~5 s is the difference between labeling
 taking minutes and taking days at corpus scale.
 
@@ -563,12 +563,12 @@ full draft) remains the trivial fallback. None of this is built in gen 1.
 
 ## Agent-mixed pods (probabilistic, opponent-diversity + critic coverage)
 
-The `--agent-mix` is interpreted as probability weights, with each seat
+The `--agent-mix` is interpreted as probability weights, with each drafter
 sampled independently from the categorical distribution per pod. Two
 reasons:
 
 - **Pod-level diversity.** Fixed counts (every pod 6 + 1 + 1) make every pod
-  structurally identical. Independent per-seat sampling produces varied pod
+  structurally identical. Independent per-drafter sampling produces varied pod
   compositions and surfaces a real signal the policy should learn: "if a
   good card reaches me late, take it" — the late-pick signal of opponents
   being weak. With a fixed mix, that scenario is under-represented.
@@ -863,12 +863,12 @@ gen-2+ territory — for gen 1, 6 layers is the pick.
 
 ## Gen-1 live play: agent vs Forge deck composition (2026-06-10)
 
-First analysis of the gen-1 agent **piloting live seats** (the 019 live-play
+First analysis of the gen-1 agent **piloting drafters** (the 019 live-play
 integration), via `draft analyze-generated-decks --agent <label>` over the
 argmax-piloted corpus `drafts-gen1-argmax.jsonl` (`--pick-mode argmax`, no
 sampling; 6-layer gen-1 model, 512-d scorer/picker, `output/cardsfolder-512/`).
 The corpus is a mixed pod of Forge (`forge-full`) and gen-1 (`gen1`) seats, so
-every seat drafts the **same boosters**, and every seat's pool is built + scored
+every drafter drafts the **same boosters**, and every drafter's pool is built + scored
 by the **same** frozen picker + scorer. The only variable is who made the picks
 — a clean apples-to-apples read on the agent's drafting against gen-0.
 

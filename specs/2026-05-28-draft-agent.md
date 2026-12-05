@@ -33,7 +33,7 @@ arrive in gen 2.
 | Artefact | Role here |
 |----------|-----------|
 | Sealed scorer (`models/sealed/scorer/latest.pt`) | Labels each finished drafted deck with a scalar score. |
-| One-shot picker (`models/sealed/picker/latest.pt`) | Builds a 40-card deck from each seat's drafted pool for scoring. |
+| One-shot picker (`models/sealed/picker/latest.pt`) | Builds a 40-card deck from each drafter's drafted pool for scoring. |
 | stored card embeddings from `encode-cards` (`output/cardsfolder/`) | Per-card embeddings of width `embedding_dim = pooled_dim + FEATURE_COUNT`. |
 | `DeckSearch` + `compute_basic_lands` | Fallback (SA) deck builder for labeling. |
 | Forge-connector pattern (Python supervisor + Java worker) | Same as `generate-pools` / `match-outcomes`. |
@@ -321,13 +321,13 @@ is kept for JVM-crash recovery (the supervisor restarts the worker on
 crash); a single worker suffices. The supervisor generates a fresh
 `run_id` (UUID) at startup and stamps it on every record. For each
 completed draft the supervisor receives the transcript from the worker,
-builds a deck from each seat's drafted pool, scores it, and appends one
+builds a deck from each drafter's drafted pool, scores it, and appends one
 complete JSONL record to `drafts.jsonl`.
 
 **Worker → supervisor transport.** The worker emits each completed draft
 as one line on stdout, prefixed with the sentinel `<<DRAFT-EVENT-JSON>>`
 followed by the compact (no embedded newlines) JSON transcript (boosters +
-per-seat agent identifiers, without `deck`/`deck_score`); `flush()` after
+per-drafter agent identifiers, without `deck`/`deck_score`); `flush()` after
 each line. The supervisor reads stdout line-by-line, filters for the
 sentinel, defensively parses the suffix as JSON (skipping anything that
 fails to parse), completes each record with the picker-built `deck` and
@@ -388,7 +388,7 @@ pair before committing to a large `generate-draft-data` run.
 **Procedure.**
 
 1. Sample a few hundred drafted pools. The natural source is an
-   existing `drafts.jsonl` (each seat's final pool is derivable by
+   existing `drafts.jsonl` (each drafter's final pool is derivable by
    walking its picks across its three boosters, per § 4.1 conventions);
    fresh pools also work.
 2. Build each pool two ways: the deck picker and the SA

@@ -114,9 +114,9 @@ class TestRunIdScope:
         ):
             written, _, _ = write_pod_table_file(config, destination)
 
-        pods = {line.split(";")[0] for line in destination.read_text().splitlines()}
+        draft_ids = {line.split(";")[0] for line in destination.read_text().splitlines()}
         assert written == 2
-        assert pods == {"d2"}
+        assert draft_ids == {"d2"}
 
 
 class TestStoppingCondition:

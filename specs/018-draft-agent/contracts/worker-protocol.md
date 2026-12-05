@@ -15,7 +15,7 @@ record (deck build + score) and appends it to `drafts.jsonl`.
 
   - Prefix sentinel: literal `<<DRAFT-EVENT-JSON>>`.
   - Suffix: compact, **newline-free** JSON transcript = `draft_id` + `boosters`
-    (each `{set_code, picks}`) + per-seat `agent` ids. **No** `deck` /
+    (each `{set_code, picks}`) + per-drafter `agent` ids. **No** `deck` /
     `deck_score` (the supervisor fills those).
   - `flush()` after each line.
 - The worker's diagnostics and Forge's incidental logging go to **stderr**,
@@ -28,8 +28,8 @@ record (deck build + score) and appends it to `drafts.jsonl`.
 3. Defensively `json.loads` the suffix; **skip** anything that fails to parse
    (no crash). Forge stdout noise is silently dropped.
 4. For each parsed transcript:
-   - reconstruct each seat's full drafted pool from the boosters (FR-016),
-   - build a 40-card deck per seat via `--build-method` (picker default / SA),
+   - reconstruct each drafter's full drafted pool from the boosters (FR-016),
+   - build a 40-card deck per drafter via `--build-method` (picker default / SA),
    - score the non-basic subset with the training scorer → `deck_score`
      (`null` + `deck=[]` on failed build),
    - assemble the complete record (`draft_id`, `run_id`, `timestamp`, `drafters`

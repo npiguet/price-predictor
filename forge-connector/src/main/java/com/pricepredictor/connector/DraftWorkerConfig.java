@@ -7,7 +7,7 @@ import java.util.Set;
  *
  * @param agentMixSpec   the raw {@code draft.agent.mix} value
  * @param setCode        the one set every draft uses, or null for a random one per draft
- * @param externalAgents the mix labels routed through the pick side-channel
+ * @param externalAgents the agent names routed through the pick side-channel
  * @param requiredAgent  the label every pod must carry, or null for none
  */
 record DraftWorkerConfig(
@@ -25,7 +25,7 @@ record DraftWorkerConfig(
     /**
      * The configured mix, every label of it and the required agent known, so a
      * misspelt label fails the run at start rather than at every pick of the
-     * seat that carries it.
+     * drafter that carries it.
      *
      * @throws ToolMain.Exit with {@link ExitCode#BAD_CONFIG}, the label named
      */

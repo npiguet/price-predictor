@@ -1,9 +1,9 @@
 """generate-draft-data supervisor: drive a Java draft worker, label + record drafts.
 
-The Java ``DraftWorkerMain`` runs Forge's draft AI for all pod seats and streams
+The Java ``DraftWorkerMain`` runs Forge's draft AI for all of a pod's drafters and streams
 one ``<<DRAFT-EVENT-JSON>>`` transcript line per completed draft (boosters +
-per-seat agent, no deck/score). This supervisor reconstructs each seat's drafted
-pool from the booster geometry (FR-016), builds a 40-card deck per seat with the
+per-drafter agent, no deck/score). This supervisor reconstructs each drafter's drafted
+pool from the booster geometry (FR-016), builds a 40-card deck per drafter with the
 deck picker (default) or deck search, scores the non-basic subset with
 the deck scorer, assembles a self-contained record, and appends it to
 ``drafts.jsonl``. A crashed worker is restarted until ``--n-drafts`` is reached
@@ -101,8 +101,8 @@ class GenerateDraftDataConfig:
     temperature: float = 1.0
     seed: int | None = None
     max_consecutive_faults: int = 5
-    # When set, the worker forces one seat of every pod to this label if the
-    # independent per-seat mix draw produced none (spec 021 FR-003). ``None``
+    # When set, the worker forces one drafter of every pod to this label if the
+    # independent per-drafter mix draw produced none (spec 021 FR-003). ``None``
     # leaves sampling byte-for-byte as it was.
     required_agent: str | None = None
     #: Where a model-piloted drafter worker's stderr log (``worker-<run id>.log``) goes.
@@ -138,7 +138,7 @@ def parse_sentinel_line(line: str) -> dict[str, Any] | None:
 
 @dataclass(frozen=True)
 class PickRequest:
-    """Worker→supervisor request for one external (model-piloted) seat's pick.
+    """Worker→supervisor request for one external (model-piloted) drafter's pick.
 
     Parsed from a ``<<DRAFT-PICK-REQUEST>>`` line. ``pack`` holds the card names
     remaining in the held pack, in pick (offset) order (order is insignificant
@@ -285,10 +285,10 @@ def parse_abandoned(line: str) -> AbandonedNotice | None:
 
 
 class DeckLabeler(Protocol):
-    """Builds + scores a 40-card deck from one seat's drafted pool.
+    """Builds + scores a 40-card deck from one drafter's drafted pool.
 
     A labeler MAY additionally implement ``build_and_score_many(pools)`` to label
-    a whole pod's seats in one batched GPU pass; :func:`_label_pools` uses it when
+    a whole pod's drafters in one batched GPU pass; :func:`_label_pools` uses it when
     present and otherwise falls back to per-pool ``build_and_score``.
     """
 
@@ -300,10 +300,10 @@ class DeckLabeler(Protocol):
 def _label_pools(
     labeler: DeckLabeler, pools: list[list[str]],
 ) -> list[tuple[list[str], float | None]]:
-    """Label all of a pod's seat pools, batching when the labeler supports it.
+    """Label all of a pod's draft pools, batching when the labeler supports it.
 
     The real picker/greedy labelers expose ``build_and_score_many`` so the 8
-    seats of a draft go through one picker forward + one scorer forward instead
+    drafters of a draft go through one picker forward + one scorer forward instead
     of 16 batch-of-1 calls; simple test doubles only need ``build_and_score``.
     """
     batch = getattr(labeler, "build_and_score_many", None)
@@ -317,8 +317,8 @@ def assemble_record(
 ) -> DraftRecord:
     """Turn a worker transcript into a complete, self-contained ``DraftRecord``.
 
-    Reconstructs every seat's drafted pool via :mod:`draft.domain.draft_geometry`
-    and labels each with ``labeler``. A seat whose pool yields no legal deck gets
+    Reconstructs every drafter's drafted pool via :mod:`draft.domain.draft_geometry`
+    and labels each with ``labeler``. A drafter whose pool yields no legal deck gets
     ``deck=[]`` / ``deck_score=None`` (FR-007, FR-014).
     """
     boosters = [
@@ -685,7 +685,7 @@ class GenerateDraftDataSupervisor:
 
         Back-pressure is safe by construction. The pick protocol is strictly
         synchronous, so as soon as the consumer stops reading, the worker blocks
-        on stdin at the next model seat's pick — it can neither run ahead nor
+        on stdin at the next model-piloted drafter's pick — it can neither run ahead nor
         fill the pipe. It also means no draft straddles a weight swap: every
         learner pick of a draft is answered by one policy version.
 
@@ -728,7 +728,7 @@ class GenerateDraftDataSupervisor:
         self, line: str, proc: Any, labeler: DeckLabeler,
     ) -> DraftRecord | None:
         """The record a worker line completes, or ``None`` for any other line."""
-        # Live pick side-channel (only when model seats are bound).
+        # Live pick side-channel (only when model-piloted drafters are bound).
         if self._registry is not None and self._route_pick_line(line, proc):
             return None  # answered a request / logged an abandonment
         transcript = parse_sentinel_line(line)

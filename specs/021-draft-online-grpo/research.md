@@ -36,7 +36,7 @@ named extension.
 | Corpus IO | `draft/infrastructure/draft_record_io.py` — `append_record`, `read_records` | **Reuse unchanged.** One append-mode handle held open for the run (spec FR-020). |
 | Per-agent deck-score summary | `draft/application/analyze_generated_decks.py` — `deck_score_summary` | **Reuse (post-hoc read + yardstick).** The *live* anchor margin is computed in-loop from `deck_score`s already in hand; the same figure is recomputable from the corpus with this command (spec FR-020, US3). |
 | Forge worker launcher | `draft/infrastructure/draft_worker_connector.py` — `DraftWorkerConnector.start` | **Extend (one optional kwarg).** Forward the new `-Ddraft.required.agent` system property (D2). |
-| Java draft worker | `forge-connector/.../DraftWorkerMain.java` — per-seat `mix.sample(random)` | **Extend (~6 lines).** Honour `-Ddraft.required.agent`: after sampling the pod's agents, if none carries the required label, overwrite one uniformly-chosen seat with it (spec FR-003's "force one seat to the learner"). |
+| Java draft worker | `forge-connector/.../DraftWorkerMain.java` — per-drafter `mix.sample(random)` | **Extend (~6 lines).** Honour `-Ddraft.required.agent`: after sampling the pod's agents, if none carries the required label, overwrite one uniformly-chosen seat with it (spec FR-003's "force one seat to the learner"). |
 
 No parallel domain concept is introduced and no rename is needed: gen-3 reuses
 `DraftRecord`/`Drafter`/`Booster`, the typed-token state, the mix-label vocabulary,
@@ -48,7 +48,7 @@ and the checkpoint format as-is.
 |---|---|---|
 | Driving Forge for drafts, restarting a crashed worker | `GenerateDraftDataSupervisor._supervise` | **Reuse via extraction** (D1). Not reimplemented. |
 | Answering live pick requests / fault handling / consecutive-fault abort | `GenerateDraftDataSupervisor._route_pick_line`, `_answer_pick`, `_register_fault`; `contracts/pick-protocol.md` (spec 019) | **Reuse unchanged.** Gen-3 inherits the "abandon the draft, never substitute" discipline and `--max-consecutive-faults`. |
-| Building + scoring each seat's pool (the reward source) | `generate_draft_data.build_labeler`, `_GreedyLabeler`, `_PickerLabeler` (batched per pod) | **Reuse unchanged.** `--scorer-checkpoint` / `--build-method` / `--picker-checkpoint` / `--cards-path` mean exactly what they mean for `generate-draft-data` (spec FR-005). |
+| Building + scoring each drafter's pool (the reward source) | `generate_draft_data.build_labeler`, `_GreedyLabeler`, `_PickerLabeler` (batched per pod) | **Reuse unchanged.** `--scorer-checkpoint` / `--build-method` / `--picker-checkpoint` / `--cards-path` mean exactly what they mean for `generate-draft-data` (spec FR-005). |
 | Shared card-embedding table + per-pick collate | `train_draft_agent_rl._Loader`, `_collate`, `RLExample` | **Mirror structurally** (a smaller sibling): the gen-3 loader drops `critic_active`, `value`, GAE fields and the multi-corpus split, keeping `card_idx`-into-shared-table memoization and the length-bucketed collate. |
 | `.npz` card embeddings | `sealed/infrastructure/converted_card_locator.py` — `ConvertedCardLocator.load_embedding` (memoized by name) | **Reuse unchanged.** One locator instance shared by the labeler, the pick services, and the trainer, so each card's `.npz` is decompressed once per run (D14). |
 | Batched policy forward at temperature `T` over PACK positions | `agent_pick_service._select` (single pick), `train_draft_agent_rl._compute_loss` (batched) | **Reuse the batched form.** The update and the diagnostics pass are the same masked-softmax-over-`PACK`-at-`T` computation, batched. |
@@ -126,7 +126,7 @@ terminates the JVM via the generator's `finally`.
 
 **Rationale**: suspension is exactly the resident-worker semantics FR-005 asks
 for, with zero new process-management code. Back-pressure is automatic and safe:
-because every pod has ≥1 learner seat (D2) and the pick protocol is strictly
+because every pod has ≥1 learner drafter (D2) and the pick protocol is strictly
 synchronous (spec 019 contract), the worker blocks on stdin at the first learner
 pick of the *next* draft the moment we stop reading, so it can neither run ahead
 nor fill the pipe. It also means no draft ever straddles a weight swap: a draft
@@ -138,7 +138,7 @@ Forge's ~20 s JVM startup every round (explicitly rejected by the spec);
 (b) a second, parallel supervisor class for streaming — duplicates the
 restart/fault/labeling logic that is already tested.
 
-### D2 — Guaranteeing ≥1 learner seat per pod: a forced seat in the Java worker
+### D2 — Guaranteeing ≥1 learner drafter per pod: a forced seat in the Java worker
 
 **Decision**: New JVM system property `-Ddraft.required.agent=<label>`, forwarded
 by `DraftWorkerConnector.start`. After `DraftWorkerMain` samples the pod's eight
@@ -166,7 +166,7 @@ change alone is inert — the launch site is what arms it.
 **Cost**: the fat JAR must be rebuilt (`cd forge-connector && mvn package
 -DskipTests`) before the first gen-3 run; called out in quickstart.md.
 
-### D3 — The learner seat is piloted by the live in-training model instance
+### D3 — The learner drafter is piloted by the live in-training model instance
 
 **Decision**: `AgentPickService.from_model(model, config, locator, …)` wraps an
 existing `DraftAgentModel` rather than loading a checkpoint. The trainer passes
@@ -191,7 +191,7 @@ round. Identical behaviour, extra copy, and one more way to forget the push.
 for FR-003 validation; the geometry checks (`config.packs == PACKS`,
 `config.P ≥ pack_size`) run over preloaded services too.
 
-**Rationale**: keeps one place that owns "every mix label is a built-in, a frozen
+**Rationale**: keeps one place that owns "every agent name is a built-in, a frozen
 agent, or the learner", instead of a second validation path in the trainer.
 Avoids loading the learner checkpoint twice (once into the trainer, once into a
 throwaway service).
@@ -285,10 +285,10 @@ what the learner is passed.
 
 ### D6 — Training states are rebuilt from the finished record, not captured at pick time
 
-**Decision**: After a round's records arrive, walk each learner seat with
+**Decision**: After a round's records arrive, walk each learner drafter with
 `iter_seat_pick_states` (the shared gen-1/gen-2 walk) to get
 `(state, action_position)` per pick. The action is the card the booster geometry
-records as taken — which for a model seat *is* the policy's own choice.
+records as taken — which for a model-piloted drafter *is* the policy's own choice.
 
 **Rationale**: reuses the walk that is already pinned by the gen-1 equivalence
 test, keeps zero new state-reconstruction code, and needs no plumbing from the
@@ -422,7 +422,7 @@ defaulting to it picks up the in-progress gen-3 mid-run.
 **Decision**: `--seed` (default 42) seeds the torch/numpy init, the per-round
 batch shuffling, and the pick-sampling RNG of every model service. Forge-side
 randomness — booster contents, per-draft set choice, the Forge AI, the
-`forge-r30`/`forge-r100` rolls, and the per-seat mix draw — is **not** seeded, so
+`forge-r30`/`forge-r100` rolls, and the per-drafter mix draw — is **not** seeded, so
 a run is reproducible only up to the rollouts it is given. This is stated in the
 startup echo and in quickstart.md rather than enforced.
 

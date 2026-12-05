@@ -106,7 +106,7 @@ def build_state(
     actually taken (the model is permutation-equivariant over card tokens, so
     this order is not a positional leak).
     """
-    pod = geometry.pod_size
+    pod_size = geometry.pod_size
     P = geometry.pack_size
 
     pool: list[str] = []                       # self-drafted (multiset, ordered)
@@ -123,9 +123,9 @@ def build_state(
         last_i = P if p < pack else pick - 1
         for i in range(1, last_i + 1):
             _k, offset, vis = visible(p, i)
-            # Wheel diff: this booster was held pod picks ago (same booster).
-            if offset >= pod:
-                for c in record.boosters[_k].picks[offset - pod + 1: offset]:
+            # Wheel diff: this booster was held pod_size picks ago (same booster).
+            if offset >= pod_size:
+                for c in record.boosters[_k].picks[offset - pod_size + 1: offset]:
                     passed.pop(c, None)
                     taken.append(c)  # taken by others; recency frozen at last sighting
             taken_card = vis[0]
@@ -149,8 +149,8 @@ def build_state(
     # diff first (FR-019a): cards the seat passed from it that are gone now were
     # taken by others; survivors are the PACK below.
     _k, off_t, vis_t = visible(pack, pick)
-    if off_t >= pod:
-        for c in record.boosters[_k].picks[off_t - pod + 1: off_t]:
+    if off_t >= pod_size:
+        for c in record.boosters[_k].picks[off_t - pod_size + 1: off_t]:
             passed.pop(c, None)
             taken.append(c)
 

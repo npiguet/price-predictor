@@ -17,7 +17,7 @@ the Forge AI; **gen-1** is the first trained agent (the
 [`2026-05-28`](2026-05-28-draft-agent.md) checkpoint); **gen-2** would be the
 next agent trained on self-play data. This spec is not itself a generation — it
 is the machinery that pilots a trained agent (gen-1 today, or any later
-generation) as a live seat and emits the self-play corpus that **trains** the
+generation) as a live drafter and emits the self-play corpus that **trains** the
 next generation.
 
 # 1. What this feature does
@@ -34,7 +34,7 @@ The result is two things at once:
 
 - a drop-in **self-play corpus** — the model's own drafts feed the next
   generation's training;
-- a **strength measurement** — within each pod, the model seats' built-deck
+- a **strength measurement** — within each pod, the model-piloted drafters' built-deck
   scores can be compared against the Forge seats' over shared boosters.
 
 This spec covers only live play and self-play data generation. RL fine-tuning of
@@ -46,10 +46,10 @@ separate, later specs.
 **In scope:**
 
 - A request/response side-channel layered onto the existing draft worker so
-  Forge can ask Python for a model seat's pick (§ 4).
+  Forge can ask Python for a model-piloted drafter's pick (§ 4).
 - Live model-piloting of selected seats: those seats' picks come from the trained
   policy; all other seats remain pure Forge AI, and the finished-draft transcript
-  is shaped identically regardless of who piloted each seat.
+  is shaped identically regardless of who piloted each drafter.
 - An extension of the `generate-draft-data` command that registers model-backed
   agent labels and routes their picks through the policy (§ 5).
 
@@ -90,7 +90,7 @@ as gen-1 does. For a **model** ("external") seat it hands the pack currently in
 hand to the supervisor and waits for the chosen card. The Python supervisor runs
 the trained policy and answers. At draft completion the worker emits the
 unchanged completed-draft transcript, which the supervisor labels (build + score
-each seat's deck with the frozen picker and scorer) and appends to
+each drafter's deck with the frozen picker and scorer) and appends to
 `drafts.jsonl` — exactly the gen-1 path, with the only difference being where
 each pick came from.
 
@@ -98,13 +98,13 @@ The deck-labeling, scoring, run-id stamping, resume counting, progress logging,
 and JSONL append are all reused from gen-1 unchanged, so the blast radius is the
 pick side-channel and the policy glue. The single new correctness requirement is
 that the state the supervisor reconstructs online — incrementally, from the packs
-it has shown a model seat — is **identical** to the state the offline trainer
+it has shown a model-piloted drafter — is **identical** to the state the offline trainer
 built for that same `(seat, pack, pick)` from a finished draft record (same
 typed-token multiset, same per-card recency). This is what lets the pick-request
-stay minimal (§ 4.1). It is the **gating test**: replaying a model seat's
+stay minimal (§ 4.1). It is the **gating test**: replaying a model-piloted drafter's
 pick-requests through the online reconstruction must reproduce that offline state
 at every `(seat, pack, pick)`; an end-to-end smoke draft additionally confirms a
-model seat completes a pod and its record round-trips through the loader.
+model-piloted drafter completes a pod and its record round-trips through the loader.
 
 # 4. The pick protocol (stdin/stdout, UTF-8)
 
@@ -182,10 +182,10 @@ never tries to repair it with a substitute pick.
 
 ## 4.3 Failure handling — drop the draft, never substitute
 
-A model seat's recorded picks must always be the policy's **genuine** choices: a
+A model-piloted drafter's recorded picks must always be the policy's **genuine** choices: a
 substituted pick would silently teach the next generation a move the model never
 made. So the corpus is kept clean by construction — **any fault that prevents a
-model seat from making its real pick abandons the entire in-flight draft**. The
+model-piloted drafter from making its real pick abandons the entire in-flight draft**. The
 draft is not recorded to `drafts.jsonl`, the supervisor logs the error, and the
 run continues toward `--n-drafts` (the abandoned draft does not count). No
 Forge/first-card/random substitute is ever written. Faults that trigger this:
@@ -217,7 +217,7 @@ it is byte-for-byte the gen-1 command; model agents are opt-in.
 | Flag | Default | Meaning |
 |------|---------|---------|
 | `--agent-mix` | `forge-full:6,forge-r30:1,forge-r100:1` | Unchanged grammar. Labels may now also be **model labels** (any label given a checkpoint below). Each of `pod_size` seats samples a label independently, so the model/Forge split varies per draft. |
-| `--agent-checkpoint` | _(none; repeatable)_ | `LABEL=PATH` binding a mix label to an agent checkpoint (e.g. `draft-agent=models/draft/agent/latest.pt`). Repeat to pit checkpoints against each other (e.g. `a=…/best_A.pt b=…/best_B.pt`). A bare `PATH` is shorthand for label `draft-agent`. A mix label that is neither a Forge built-in nor bound here ⇒ fail fast. |
+| `--agent-checkpoint` | _(none; repeatable)_ | `LABEL=PATH` binding an agent name to an agent checkpoint (e.g. `draft-agent=models/draft/agent/latest.pt`). Repeat to pit checkpoints against each other (e.g. `a=…/best_A.pt b=…/best_B.pt`). A bare `PATH` is shorthand for label `draft-agent`. An agent name that is neither a Forge built-in nor bound here ⇒ fail fast. |
 | `--pick-mode` | `argmax` | `argmax` (strongest line — for evaluation and high-quality self-play) or `sample` (temperature-scaled softmax, for rollout diversity). |
 | `--temperature` | `1.0` | Softmax temperature for `--pick-mode sample`; ignored for `argmax`. |
 | `--seed` | _(none → nondeterministic)_ | Seeds the Python-side sampling RNG for reproducible rollouts. Forge-side randomness (boosters, Forge-AI seats) is the JVM's own RNG and is not seeded here. |
@@ -226,7 +226,7 @@ All gen-1 flags (`--n-drafts`, `--set`, `--scorer-checkpoint`, `--build-method`,
 `--picker-checkpoint`, `--cards-path`, `--output-path`, `--resume`) keep their
 meanings.
 
-Example — a pod of one model seat (sampled ~⅛ of seats) against Forge:
+Example — a pod of one model-piloted drafter (sampled ~⅛ of seats) against Forge:
 
 ```
 python -m draft generate-draft-data --n-drafts 500 --set BLB \
@@ -257,10 +257,10 @@ generate-draft-data: target 500 drafts, set BLB, resume off
   agent mix: forge-full:7, draft-agent:1
   model agents: draft-agent -> models/draft/agent/latest.pt  (pick-mode=argmax)
   scorer: models/sealed/scorer/latest.pt   builder: picker
-draft 1/500  set BLB  model seats [3]  done in 14s   ETA ~1h57m
-draft 2/500  set BLB  model seats [0,5] done in 13s  ETA ~1h49m
+draft 1/500  set BLB  model-piloted drafters [3]  done in 14s   ETA ~1h57m
+draft 2/500  set BLB  model-piloted drafters [0,5] done in 13s  ETA ~1h49m
 ERROR pick fault on draft <uuid> seat 5 (pack 2 pick 3): <reason> — draft abandoned, not recorded
-draft 3/500  set BLB  model seats [2]  done in 15s   ETA ~1h47m
+draft 3/500  set BLB  model-piloted drafters [2]  done in 15s   ETA ~1h47m
 ...
 ```
 
@@ -277,7 +277,7 @@ existing `models/draft/agent/*.pt` checkpoints and writes nothing under
 # 7. Records (`drafts.jsonl`)
 
 Output is the **unchanged** gen-1 `drafts.jsonl`: one self-contained JSON record
-per completed draft, `drafters[i].agent` carrying the mix label (now possibly a
+per completed draft, `drafters[i].agent` carrying the agent name (now possibly a
 model label), `drafters[i].deck` / `deck_score` from the frozen picker + scorer over
 that seat's reconstructed pool, and `boosters` pinning all geometry. A run mixing
 model and Forge labels is therefore:
@@ -285,8 +285,8 @@ model and Forge labels is therefore:
 - a **self-play corpus** — concatenate it with prior `drafts.jsonl` and retrain;
   the model's own picks (under its label) become imitation targets only if that
   label is whitelisted via `train-draft-agent --imitation-agents`, while the
-  critic trains on every seat regardless;
-- a **strength measurement** — within each draft, compare the model seats'
+  critic trains on every drafter regardless;
+- a **strength measurement** — within each draft, compare the model-piloted drafters'
   `deck_score` against the Forge seats' in the same pod (shared boosters cancel
   set/pool luck).
 

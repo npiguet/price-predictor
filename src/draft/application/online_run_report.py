@@ -64,8 +64,8 @@ def format_startup_echo(
     """The resolved run configuration, echoed once before the worker launches.
 
     ``generation`` is the **lineage counter** read from the base checkpoint, not
-    the ``--learner`` mix label: a run labeled ``gen-3`` warm-started from a
-    gen-1 base prints ``generation 1 -> 2``. The label names a kind of seat; the
+    the ``--learner`` agent name: a run labeled ``gen-3`` warm-started from a
+    gen-1 base prints ``generation 1 -> 2``. The label names a kind of drafter; the
     counter records how many training generations deep the weights are.
     """
     from draft.application.agent_mix import format_agent_mix
@@ -83,7 +83,7 @@ def format_startup_echo(
     if config.build_method == "picker":
         reward += f" | picker {config.picker_checkpoint}"
     lines += [
-        f"  mix       : {format_agent_mix(config.mix)}  (>=1 learner seat forced)",
+        f"  mix       : {format_agent_mix(config.mix)}  (>=1 learner drafter forced)",
         reward,
         (
             f"  rollout   : T {_format_agent_temperatures(config)} | "

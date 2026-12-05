@@ -27,17 +27,17 @@ import java.util.UUID;
 /**
  * Draft worker entry point.
  *
- * <p>Drives Forge's draft AI for all pod seats and streams one completed-draft
+ * <p>Drives Forge's draft AI for all of a pod's drafters and streams one completed-draft
  * transcript per draft on stdout. The Python supervisor
  * ({@code draft.application.generate_draft_data}) reads these lines, builds and
- * scores a deck per seat, and appends one self-contained JSON record to
+ * scores a deck per drafter, and appends one self-contained JSON record to
  * {@code drafts.jsonl}.
  *
  * <p>Transport (worker-protocol.md): one flushed line per completed draft,
  * <pre>{@code <<DRAFT-EVENT-JSON>>{"draft_id":..,"boosters":[..],"drafters":[{"agent":..}]}}</pre>
  * Diagnostics and Forge's incidental logging go to stderr.
  *
- * <p>Live model-pilot side-channel (contracts/pick-protocol.md): when a seat's
+ * <p>Live model-pilot side-channel (contracts/pick-protocol.md): when a drafter's
  * sampled agent is in {@code -Ddraft.external.agents}, the worker emits a
  * <pre>{@code <<DRAFT-PICK-REQUEST>>{..}}</pre> line and blocks on stdin for the
  * matching <pre>{@code <<DRAFT-PICK-RESPONSE>>{..}}</pre> (the supervisor's
@@ -48,18 +48,18 @@ import java.util.UUID;
  *
  * <p>System properties:
  * <ul>
- *   <li>{@code -Ddraft.agent.mix=<label:weight,...>} — required; each seat draws
+ *   <li>{@code -Ddraft.agent.mix=<label:weight,...>} — required; each drafter draws
  *       its agent independently per draft (021 FR-006).</li>
  *   <li>{@code -Ddraft.set=<CODE>} — optional; restrict every draft to one set,
  *       recorded under its edition's code when named by an alias.
  *       When absent, a random sealed-legal set is chosen per draft (021 FR-009).</li>
- *   <li>{@code -Ddraft.external.agents=<label,...>} — optional; the mix labels
+ *   <li>{@code -Ddraft.external.agents=<label,...>} — optional; the agent names
  *       routed through the pick side-channel. Absent/empty ⇒ byte-for-byte
  *       gen-1 behavior (no pick requests are ever emitted, 021 SC-004).</li>
- *   <li>{@code -Ddraft.required.agent=<label>} — optional; after the per-seat
- *       mix draw, if no seat carries this label one uniformly-chosen seat is
+ *   <li>{@code -Ddraft.required.agent=<label>} — optional; after the per-drafter
+ *       mix draw, if no drafter carries this label one uniformly-chosen drafter is
  *       overwritten with it. Guarantees every played pod carries at least one
- *       such seat (spec 021 FR-003) — a learner-free pod carries no on-policy
+ *       such drafter (spec 021 FR-003) — a learner-free pod carries no on-policy
  *       picks and must never be drafted. Absent/blank ⇒ sampling is unchanged
  *       and the random stream is not touched.</li>
  * </ul>
@@ -164,15 +164,15 @@ public class DraftWorkerMain {
     }
 
     /**
-     * What every draft of one worker shares: the Forge context its AI seats
-     * hang off, the agent mix each seat is drawn from, the random stream the
-     * draws and random picks take, and the channel model-piloted seats ask
+     * What every draft of one worker shares: the Forge context its AI drafters
+     * hang off, the agent mix each drafter is drawn from, the random stream the
+     * draws and random picks take, and the channel model-piloted drafters ask
      * through.
      *
-     * @param context       shared context object for the AI seats (used only
+     * @param context       shared context object for the AI drafters (used only
      *                      by conspiracy-card hooks, which standard sets do
      *                      not trigger)
-     * @param requiredAgent a label at least one seat of every pod must carry,
+     * @param requiredAgent a label at least one drafter of every pod must carry,
      *                      or null (or blank) for none; see
      *                      {@link PodDraft#withRequiredAgent}
      */
@@ -203,10 +203,10 @@ public class DraftWorkerMain {
             return new DraftResult.Skipped(problem.get());
         }
 
-        PodDraft pod = new PodDraft(settings, setCode, draftId, boosters[0].size());
+        PodDraft draft = new PodDraft(settings, setCode, draftId, boosters[0].size());
         try {
             for (int pack = 1; pack <= PodGeometry.PACKS; pack++) {
-                pod.runPack(pack, boosters);
+                draft.runPack(pack, boosters);
             }
         } catch (DraftAbortedException e) {
             // Supervisor-initiated abandonment (it already knows); drop silently.
@@ -217,7 +217,7 @@ public class DraftWorkerMain {
             settings.channel().out().flush();
             return new DraftResult.Abandoned();
         }
-        return new DraftResult.Completed(SENTINEL + pod.toJson());
+        return new DraftResult.Completed(SENTINEL + draft.toJson());
     }
 
     /**

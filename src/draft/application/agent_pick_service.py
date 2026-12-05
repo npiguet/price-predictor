@@ -1,8 +1,8 @@
 """Live policy inference glue: a pick-request → a chosen card (data-model §2.5).
 
-Wraps one loaded draft-agent checkpoint and turns each external-seat
+Wraps one loaded draft-agent checkpoint and turns each external drafter
 ``PickRequest`` into the card the trained policy would take: reconstruct the
-typed-token state with a per-seat :class:`OnlineDraftStateTracker`, embed it
+typed-token state with a per-drafter :class:`OnlineDraftStateTracker`, embed it
 (dropping un-embeddable cards as in training), run one policy forward, mask the
 logits to the ``PACK`` positions, and pick (argmax or seeded temperature
 sample). Raises :class:`PickFault` when no genuine pick is possible.
@@ -26,7 +26,7 @@ if TYPE_CHECKING:  # avoid a runtime import cycle with generate_draft_data
 
 
 class PickFault(Exception):
-    """A condition preventing a model seat's genuine pick (data-model §3).
+    """A condition preventing a model-piloted drafter's genuine pick (data-model §3).
 
     Carrying it out abandons the in-flight draft; the policy never substitutes a
     Forge/first-card/random choice (SC-002).
@@ -34,7 +34,7 @@ class PickFault(Exception):
 
 
 class AgentPickService:
-    """One loaded checkpoint serving live picks for its mix label."""
+    """One loaded checkpoint serving live picks for its agent name."""
 
     def __init__(
         self,

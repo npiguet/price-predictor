@@ -25,7 +25,7 @@ representation*, the two-headed *model*, the *training loop*, and a Java
 | `DeckPickerConfig` / `DeckPicker` (SAB trunk + per-card head + aux head, `embedding_dim`→`d_model`, optional input projection, fail-fast `d_model % n_heads`) | `sealed/domain/deck_picker.py` | **Reuse as the template** for `DraftAgentConfig` / `DraftAgentModel`. The draft model is the same SAB-trunk-over-a-card-set shape with a per-`PACK`-token policy head (identical to the picker's per-card head) plus a `CONTEXT`-token critic head. The `d_model`/`n_heads` validation and optional-input-projection logic are copied verbatim in spirit. New sibling justified: the draft model adds typed tokens, recency/context embedding tables, and a second head — too divergent to extend `DeckPicker` in place, but it follows its conventions exactly. |
 | `SAB` self-attention block | `sealed/domain/deck_scorer.py:26` | **Reuse** — import `from sealed.domain.deck_scorer import SAB`, exactly as `deck_picker.py:20` does. No re-implementation. |
 | `ScorerConfig` / `DeckScorer` | `sealed/domain/deck_scorer.py` | **Reuse as a frozen labeler** via `ScorerStore`. The draft critic is a *separate* head; it does not subclass the scorer. The scorer's `score_decks` batched-forward helper (`playtest_scorer.py:45`) is reused to label decks. |
-| Deck "score" / pod-relative reward | `match_outcomes`, scorer outputs | **Extend** — the scorer's scalar is the per-seat `deck_score`; the new *pod-relative reward* (leave-one-out mean subtraction) is computed at load time in the trainer, not stored. New concept, but a thin derived value, not a parallel entity. |
+| Deck "score" / pod-relative reward | `match_outcomes`, scorer outputs | **Extend** — the scorer's scalar is the per-drafter `deck_score`; the new *pod-relative reward* (leave-one-out mean subtraction) is computed at load time in the trainer, not stored. New concept, but a thin derived value, not a parallel entity. |
 | "pool" / drafted pool | sealed pools (`pool_file_reader.py`, `parse_pools`) | **Distinguish** — a sealed *pool* is 6 boosters' worth of cards in one file line; a draft *seat pool* is the 45 cards one seat drafted, reconstructed from the booster transcript. Same builder code path (`load_pool_embeddings` + picker/greedy) consumes both. Kept as distinct record shapes (sealed `pools.txt` vs draft `drafts.jsonl`) because their provenance and geometry differ. |
 
 ### Adjacent prior art
@@ -34,9 +34,9 @@ representation*, the two-headed *model*, the *training loop*, and a Java
 |---|---|---|
 | Forge supervisor that spawns/monitors/restarts a Java worker, stamps a `run_id`, reports throughput, handles SIGINT | `sealed/application/match_outcomes.py` (`MatchOutcomeSupervisor`) | **Reuse the pattern** for `generate-draft-data`'s supervisor. Gen-1 needs a single worker (not a pool), but the crash-restart + run-id + line-count-status loop is the same. The new supervisor additionally **reads** worker stdout (filter for `<<DRAFT-EVENT-JSON>>`), which the match supervisor does not (it discards stdout). |
 | Launch a Forge JVM worker, build classpath, kill process tree | `price_predictor/infrastructure/forge_jvm.py` (`build_jvm_command`, `build_forge_classpath`, `run_forge_worker`, `kill_process_tree`) | **Reuse** directly — the draft worker connector calls these exactly like `MatchWorkerConnector`/`PoolConnector`. |
-| Build a 40-card deck from a pool with the picker (forward → nonland-card quota walk → basics) | `sealed/application/pick_decks.py` + `deck_assembly.py` (`load_pool_embeddings`, `assemble_full_deck`) + `deck_picker.pick_walk` + `manabase.compute_basic_lands` | **Reuse** — the supervisor builds each seat's deck with this exact path. The picker runs on a 45-card pool unchanged (length-agnostic set transformer). |
+| Build a 40-card deck from a pool with the picker (forward → nonland-card quota walk → basics) | `sealed/application/pick_decks.py` + `deck_assembly.py` (`load_pool_embeddings`, `assemble_full_deck`) + `deck_picker.pick_walk` + `manabase.compute_basic_lands` | **Reuse** — the supervisor builds each drafter's deck with this exact path. The picker runs on a 45-card pool unchanged (length-agnostic set transformer). |
 | Build a 40-card deck from a pool with SA | `sealed/domain/deck_search.py` (`DeckSearch`) | **Reuse** for `--build-method greedy` and for the §5.3 builder-validation diagnostic's SA reference. |
-| Score decks with the training scorer in one batched pass | `sealed/application/playtest_scorer.py:45` (`score_decks`) | **Reuse** to label each seat's deck. |
+| Score decks with the training scorer in one batched pass | `sealed/application/playtest_scorer.py:45` (`score_decks`) | **Reuse** to label each drafter's deck. |
 | Load per-card `.npz` embeddings by Forge name, tolerate missing | `sealed/infrastructure/converted_card_locator.py` (`ConvertedCardLocator.load_embedding/load_text`) | **Reuse** — the loader and the supervisor both resolve card embeddings through it; missing-embedding warning (≤20 names + total) mirrors existing pipelines. |
 | Card-embedding feature layout (`FEATURE_COUNT`, `is_land_embedding`) | `sealed/domain/card_embedding_layout.py` | **Reuse** — `embedding_dim` (the `.npz` width) is read from a card embedding; `is_land_embedding` flags drive the nonland-card quota walk during labeling. |
 | Checkpoint save/load with dataclass config, `{timestamp}.pt` + `latest.pt` | `price_predictor/infrastructure/torch_checkpoint.py` (`save_checkpoint`/`load_checkpoint`); `PickerStore`/`ScorerStore` wrappers | **Reuse** — a new `DraftAgentStore` mirrors `PickerStore` (model weights + config + epoch + best-val + training metadata, here also the critic-target standardization mean/std). |
@@ -108,15 +108,15 @@ are the implementation-level resolutions the plan needs.
 - **Decision**: `DraftWorkerMain` uses Forge's `BoosterDraft`
   (`forge.gamemodes.limited.BoosterDraft`) + `LimitedPlayer`
   (`getAllPlayers()`, `getPlayer(i)`, `getDeck()`, `getLastPick()`,
-  `nextChoice()`/`setChoice()`/`chooseCard()`). Forge's AI fills every seat;
-  the worker records, per booster and per pick, the card each seat took, in
+  `nextChoice()`/`setChoice()`/`chooseCard()`). Forge's AI fills every drafter;
+  the worker records, per booster and per pick, the card each drafter took, in
   pick order. Random-override agents (`forge-r30`/`forge-r100`) replace a
   fraction of a seat's AI picks with a uniform-random legal pick from that
   seat's current pack.
 - **Rationale**: `BoosterDraft` already models the full 8-seat pod, pack
   passing direction (L in packs 1 & 3, R in pack 2), the wheel, and AI
   picking. Reusing it avoids re-implementing draft topology. The
-  per-seat `getDeck()` yields the drafted pool the supervisor needs to build a
+  per-drafter `getDeck()` yields the drafted pool the supervisor needs to build a
   deck from.
 - **Alternatives considered**: hand-rolling pod topology in Java (rejected —
   duplicates Forge's tested draft engine); driving the draft from Python via
@@ -133,7 +133,7 @@ are the implementation-level resolutions the plan needs.
 
 - **Decision**: sentinel-prefixed stdout. Worker prints one flushed line per
   completed draft: `<<DRAFT-EVENT-JSON>>` + compact newline-free JSON
-  (boosters + per-seat agent ids, **no** deck/score). Supervisor filters for
+  (boosters + per-drafter agent ids, **no** deck/score). Supervisor filters for
   the sentinel, defensively `json.loads` the suffix, skips parse failures,
   pipes worker stderr to a log file, ignores Forge's incidental stdout.
 - **Rationale**: matches the design rationale's chosen transport (robust
@@ -146,7 +146,7 @@ are the implementation-level resolutions the plan needs.
 ### D3 — Where the picker/scorer run
 
 - **Decision**: on the **Python supervisor** side. The worker emits only the
-  transcript; the supervisor reconstructs each seat's 45-card pool from the
+  transcript; the supervisor reconstructs each drafter's 45-card pool from the
   transcript, builds a deck with the picker (default) or SA (`--build-method`),
   scores it with the training scorer, and writes the completed record.
 - **Rationale**: gen-1 model is not in the draft loop, so no per-pick IPC; the

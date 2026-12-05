@@ -3,7 +3,7 @@
 Reuses the shared ``forge_classpath`` and ``jvm_processes`` helpers exactly as
 ``MatchWorkerConnector`` / ``PoolConnector`` do. The worker streams one
 ``<<DRAFT-EVENT-JSON>>`` line per completed draft on stdout (piped, text-mode,
-line-buffered), plus — for model-piloted seats — ``<<DRAFT-PICK-REQUEST>>`` /
+line-buffered), plus — for model-piloted drafters — ``<<DRAFT-PICK-REQUEST>>`` /
 ``<<DRAFT-ABANDONED>>`` lines answered over its stdin (the live-play
 side-channel, contracts/pick-protocol.md). Its diagnostics go to a per-run
 stderr log file (FR-015). Run parameters (set restriction, agent mix, pod size,
@@ -29,18 +29,18 @@ class DraftWorkerLaunch:
 
     Attributes:
         agent_mix: canonical ``label:weight,...`` spec; the worker samples each
-            seat's agent from it per draft (``-Ddraft.agent.mix``).
+            drafter's agent from it per draft (``-Ddraft.agent.mix``).
         set_code: when given, every draft uses this set (``-Ddraft.set``);
             when None, the worker picks a random sealed-legal set per draft.
-        external_agents: mix labels that are model-piloted; the worker routes
-            only these seats through the pick request side-channel
+        external_agents: agent names that are model-piloted; the worker routes
+            only these drafters through the pick request side-channel
             (``-Ddraft.external.agents``). Empty/None => byte-for-byte gen-1
             behavior (no requests are ever emitted, SC-004).
         run_id: supervisor run id; names the per-run stderr log file.
         required_agent: when given, the worker overwrites one uniformly-chosen
-            seat with this label if the independent per-seat mix draw produced
+            drafter with this label if the independent per-drafter mix draw produced
             none (``-Ddraft.required.agent``), guaranteeing every played pod
-            carries at least one such seat (spec 021 FR-003). None => sampling
+            carries at least one such drafter (spec 021 FR-003). None => sampling
             is byte-for-byte unchanged.
         log_dir: directory for the per-run worker stderr log (FR-015); required
             with ``external_agents`` (the only workers that keep a log).

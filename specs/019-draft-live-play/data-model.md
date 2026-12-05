@@ -25,7 +25,7 @@ from `<<DRAFT-PICK-REQUEST>>` JSON.
 |---|---|---|
 | `draft_id` | str (uuid) | Allocated by the worker at draft start; stable across the draft. |
 | `seat` | int | 0-based pod seat. |
-| `agent` | str | The seat's mix label (a model label). |
+| `agent` | str | The seat's agent name (a model label). |
 | `pod_size` | int | Live pod size (8). |
 | `pack_number` | int | 1-based. |
 | `pick_number` | int | 1-based. |
@@ -55,7 +55,7 @@ the fault. EOF abandonment is instead observed as worker exit.
 
 ### 2.4 OnlineDraftStateTracker
 
-Pure-domain object, one per `(draft_id, seat)` for the run's model seats.
+Pure-domain object, one per `(draft_id, seat)` for the run's model-piloted drafters.
 
 State held: the seat's `pool` (own picks, ordered), `last_seen: name→(pack,pick)`,
 `passed: name→(pack,pick)`, and the per-pack contents-as-last-seen needed for
@@ -87,7 +87,7 @@ forwarded to the worker. Built once.
 
 ## 3. Fault model (SC-002, FR-006/FR-007/FR-016)
 
-A **pick fault** is any condition preventing a model seat's genuine pick:
+A **pick fault** is any condition preventing a model-piloted drafter's genuine pick:
 Python-side policy/tracker error; a request whose legal actions are entirely
 un-embeddable; a malformed/mismatched response; or stdin EOF / vanished peer.
 Dropping *individual* un-embeddable cards from the action set is **normal**, not

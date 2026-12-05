@@ -1,4 +1,4 @@
-"""--agent-mix parsing + per-seat categorical sampling (FR-006)."""
+"""--agent-mix parsing + per-drafter categorical sampling (FR-006)."""
 
 from __future__ import annotations
 

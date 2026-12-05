@@ -12,7 +12,7 @@ from draft.application.generate_draft_data import assemble_record
 
 
 class _PoolSizeLabeler:
-    """Scores every seat on one scale (a function of its drafted pool)."""
+    """Scores every drafter on one scale (a function of its drafted pool)."""
 
     def build_and_score(self, pool):
         return ["Plains"] * 40, float(len(pool))

@@ -64,7 +64,7 @@ def iter_seat_pick_states(
 ) -> Iterator[RawPickState]:
     """Yield the :class:`RawPickState` for every pick ``seat`` made, in order.
 
-    Walks the seat's boosters once. ``passed`` and ``last_seen`` track *all*
+    Walks the drafter's boosters once. ``passed`` and ``last_seen`` track *all*
     cards (the wheel/flush logic needs them); POOL/TAKEN/PACK/PASSED *emission*
     drops cards with no ``.npz`` (consistent with the missing-embedding policy).
     A pick whose entire PACK is un-embeddable yields nothing (a gap in the
@@ -102,7 +102,7 @@ class _Block:
 
 
 class _SeatWalk:
-    """The running state of one seat's walk: POOL / TAKEN blocks, PASSED and last-seen."""
+    """The running state of one drafter's walk: POOL / TAKEN blocks, PASSED and last-seen."""
 
     def __init__(self, geo: DraftGeometry, card_index: Callable[[str], int | None]) -> None:
         self._pod = geo.pod_size

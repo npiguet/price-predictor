@@ -85,7 +85,7 @@ def _usable_width(
         raise ValueError("Could not determine embedding dimension from the cache")
     if not trajectories:
         raise ValueError(
-            "No learner trajectories — does --drafts-path contain seats with a "
+            "No learner trajectories — does --drafts-path contain drafters with a "
             f"--learner-agents label ({', '.join(sorted(config.learner_agents))})?"
         )
     return embedding_dim

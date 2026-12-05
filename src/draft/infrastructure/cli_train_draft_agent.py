@@ -136,7 +136,7 @@ def _add_train_architecture_flags(parser: argparse.ArgumentParser) -> None:
 
 
 def _add_train_loss_flags(parser: argparse.ArgumentParser) -> None:
-    """The two heads' loss weights and the seats the policy imitates."""
+    """The two heads' loss weights and the drafters the policy imitates."""
     parser.add_argument(
         "--imitation-weight", type=float, default=None,
         help="CE coefficient; 0 => critic-only (default: 1.0). Resumable.",

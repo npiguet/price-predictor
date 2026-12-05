@@ -30,7 +30,7 @@ Forge canonical names. Readers MUST tolerate a trailing partial final line
 | `draft_id` | string (UUID) | Groups this record; train/val split unit (FR-013, FR-035). |
 | `run_id` | string (UUID) | One per `generate-draft-data` invocation, stamped on every record (FR-005). |
 | `timestamp` | string (ISO 8601 UTC) | Draft completion time. |
-| `drafters[i].agent` | string | Per-seat agent id sampled from `--agent-mix` (FR-006/FR-014). |
+| `drafters[i].agent` | string | Per-drafter agent id sampled from `--agent-mix` (FR-006/FR-014). |
 | `drafters[i].deck` | array<string> (len 40) \| `[]` | Built deck incl. basics; `[]` on failed build (FR-014). |
 | `drafters[i].deck_score` | number \| `null` | Scorer scalar over non-basics; `null` on failed build (FR-014). |
 | `boosters[k].set_code` | string | Per-booster set (Chaos-draft-capable) (FR-015). |

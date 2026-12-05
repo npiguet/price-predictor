@@ -58,7 +58,7 @@ load-bearing. The freshness *is* the trust region. The whole gen-2 failure mode
 is no stale corpus.
 
 The cost of online is rollout generation, but drafts are cheap: several per minute,
-~180 learner examples each at a 50% learner seat mix. Regenerating every round is
+~180 learner examples each at a 50% learner drafter mix. Regenerating every round is
 affordable, so the central objection to online — rollout cost — does not bind here.
 
 The runs put a number on that cost, and it is not the even split assumed when this
@@ -69,14 +69,14 @@ on the Forge side, and `--drafts-per-round` is close to free in training time.
 ### Why critic-free (GRPO) instead of actor-critic + GAE
 
 - **The group baseline is already in the reward.** The pod-relative
-  leave-one-out `deck_score` *is* the RLOO/group baseline (each seat measured
+  leave-one-out `deck_score` *is* the RLOO/group baseline (each drafter measured
   against the mean of the other seats in its pod). The main variance reducer lives
   in the reward construction, not in the critic; the gen-2 critic was a *second*
   baseline layered on an already-centred signal.
 - **The reward is coarse, so fine credit assignment buys little.** `deck_score`
   is a build-filtered terminal reward that barely moves with any single pick, so
   GAE's per-pick credit had little real signal to assign. Monte-Carlo return
-  (one shared advantage per seat) loses almost nothing here.
+  (one shared advantage per drafter) loses almost nothing here.
 - **Online would make the critic harder, not easier.** A learned critic online
   must track a *moving* `V^π` and carry standardisation/refresh bookkeeping every
   round. Dropping it removes that whole problem.
@@ -238,7 +238,7 @@ means over the 2026-08-08 run:
 The learner's own raw mean fell too, on a steeper fitted slope than the anchor's. So
 the margin is a competitive result against a stated field, not a measurement of
 absolute strength. A rising margin can mean pulling away from a field that is itself
-sinking. Whether the absolute decline is denial, the three learner seats competing
+sinking. Whether the absolute decline is denial, the three learner drafters competing
 for the same cards, or genuine degradation is unresolved and worth its own run.
 
 Two disciplines keep this valid:
@@ -496,7 +496,7 @@ below is where a mechanism has to come from.
 
 ### What the pick record says
 
-The corpus stores every booster in pick order, so each seat's 45 picks reconstruct
+The corpus stores every booster in pick order, so each drafter's 45 picks reconstruct
 exactly, along with every card it passed at each of them. Why the colours drift is
 therefore answerable from the record rather than by conjecture. (Data extracted with
 `scripts/analyze_draft_lanes.py` and `scripts/analyze_pick_quality.py`.)

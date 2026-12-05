@@ -3,15 +3,15 @@
 A streaming generate → update → discard → regenerate loop in one process. Each
 round drives **one resident Forge draft worker** for ``drafts_per_round`` fresh
 drafts whose learner drafters are piloted by the live in-training policy, builds and
-scores every seat's deck to get the reward, takes **one minibatch pass** of the
+scores every drafter's deck to get the reward, takes **one minibatch pass** of the
 single critic-free term
 
-    L = − mean( A · logπ_T(a|s) )        over learner-seat picks only
+    L = − mean( A · logπ_T(a|s) )        over learner-drafter picks only
 
 then discards the batch and drafts the next round with the updated weights. π_T is
 the PACK-masked softmax at the rollout temperature ``T``; ``A`` is the round-
 standardised pod-relative leave-one-out ``deck_score`` (terminal, γ=1), shared by
-all of a seat's picks and detached.
+all of a drafter's picks and detached.
 
 There is deliberately no critic term, GAE, KL anchor, entropy bonus, validation
 split, early stop, or best-checkpoint guard — see :class:`TrainDraftAgentOnlineConfig`.
@@ -304,7 +304,7 @@ class TrainDraftAgentOnlineUseCase:
 
         Not relying on ``GenerateDraftDataConfig``'s defaults is deliberate: its
         ``build_method`` defaults to ``"picker"`` while gen-3's default is
-        ``"greedy"``, so an omitted field would silently label every seat with a
+        ``"greedy"``, so an omitted field would silently label every drafter with a
         different builder than the operator asked for.
         """
         from draft.application.generate_draft_data import GenerateDraftDataConfig

@@ -1,9 +1,9 @@
 """Train the two-headed draft agent (policy + critic) on a recorded corpus.
 
 Each ``(draft, seat, pack, pick)`` is one typed-token example (FR-030). The
-imitation policy is trained with cross-entropy over the whitelisted seats'
+imitation policy is trained with cross-entropy over the whitelisted drafters'
 ``PACK`` tokens (FR-033); the Monte-Carlo critic is trained with MSE over the
-standardized leave-one-out pod-relative reward of every non-failed seat
+standardized leave-one-out pod-relative reward of every non-failed drafter
 (FR-032). Loss = ``imitation_weight·CE + critic_weight·MSE``.
 
 Follows the ``train_picker`` / ``train_scorer`` / ``train_encoder`` scaffolding

@@ -16,7 +16,7 @@ echoed at startup (FR-013). Home: `draft/application/train_draft_agent_online.py
 
 | Field | Type | Default | Notes |
 |---|---|---|---|
-| `learner_label` | `str` | — | required; the mix label piloted by the live policy |
+| `learner_label` | `str` | — | required; the agent name piloted by the live policy |
 | `learner_checkpoint` | `Path` | — | required; warm-starts the policy at round 0 |
 | `frozen` | `dict[str, Path]` | `{}` | label → checkpoint; untrained references |
 | `anchor` | `str \| None` | `None` | a `frozen` label; defaults to the sole frozen label |
@@ -90,8 +90,8 @@ consumed by the update, then dropped.
 | `records` | `list[DraftRecord]` | exactly `drafts_per_round` completed drafts |
 | `examples` | `list[OnlineExample]` | learner picks only, flattened |
 | `table` | `np.ndarray (C, embedding_dim)` | per-round card table (research D14) |
-| `learner_rewards` | `list[float]` | one per surviving learner seat (pre-standardisation) |
-| `dropped_drafters` | `int` | learner seats excluded (failed build / no LOO baseline) |
+| `learner_rewards` | `list[float]` | one per surviving learner drafter (pre-standardisation) |
+| `dropped_drafters` | `int` | learner drafters excluded (failed build / no LOO baseline) |
 | `gen_seconds` | `float` | wall-clock spent generating |
 
 **Invariants**: `len(records) == drafts_per_round`; every record has ≥1 learner
@@ -116,7 +116,7 @@ flag (non-learner picks are never materialised).
 | `advantage` | `float` | the seat's shared, detached `A` (§4) |
 | `n_tokens` | property | `card_idx.shape[0]`, for length bucketing |
 
-Produced by walking each learner seat with
+Produced by walking each learner drafter with
 `draft_pick_states.iter_seat_pick_states` (research D6). A pick whose whole
 `PACK` is un-embeddable yields no state; a pick whose *taken* card is
 un-embeddable yields `action_position == -1` and is **dropped** (no usable
@@ -125,14 +125,14 @@ action).
 ## 4. Reward → advantage (spec FR-008, FR-009, FR-023)
 
 ```
-R_i      = deck_score_i − mean({deck_score_j : j ≠ i, deck_score_j is not None})   # per seat, any label
-A_i      = (R_i − mean(R over the round's learner seats)) / std(R over the round's learner seats)
+R_i      = deck_score_i − mean({deck_score_j : j ≠ i, deck_score_j is not None})   # per drafter, any label
+A_i      = (R_i − mean(R over the round's learner drafters)) / std(R over the round's learner drafters)
 ```
 
 - Terminal (γ = 1): `A_i` is shared by all of seat `i`'s picks.
 - `deck_score is None` (failed build) ⇒ the seat is excluded from `R`, from every
   pod mean, and from the gradient (FR-022).
-- A learner seat whose pod has **no other** non-failed seat has an undefined
+- A learner drafter whose pod has **no other** non-failed seat has an undefined
   leave-one-out baseline ⇒ excluded (counts toward `dropped_drafters`).
 - **Degenerate round** (FR-023): fewer than 2 surviving learner rewards, or
   `std < 1e-8` ⇒ the round is a **no-op** — no optimizer step, so the weights do
@@ -272,11 +272,11 @@ Paths, all under `models/draft/agent/`:
 
 | Property | Type | Meaning |
 |---|---|---|
-| `-Ddraft.required.agent=<label>` | optional string | After the pod's per-seat mix draw, if no seat carries `<label>`, one uniformly-chosen seat is overwritten with it. Absent/blank ⇒ unchanged behaviour. |
+| `-Ddraft.required.agent=<label>` | optional string | After the pod's per-drafter mix draw, if no seat carries `<label>`, one uniformly-chosen seat is overwritten with it. Absent/blank ⇒ unchanged behaviour. |
 
 Set by `DraftWorkerConnector.start(required_agent=…)` to the learner label; it is
 the mechanism behind spec FR-003's "every generated draft has at least one
-learner seat".
+learner drafter".
 
 The value reaches the connector through the existing launcher rather than a
 bespoke one: `GenerateDraftDataConfig` gains an optional

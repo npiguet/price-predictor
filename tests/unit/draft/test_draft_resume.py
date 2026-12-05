@@ -147,7 +147,7 @@ def _record(draft_id: str, agent: str) -> DraftRecord:
 
 
 def test_resume_counts_model_labeled_records(tmp_path) -> None:
-    """A model-piloted seat's label is just a mix label — counted like gen-1."""
+    """A model-piloted seat's label is just an agent name — counted like gen-1."""
     path = tmp_path / "drafts.jsonl"
     with open(path, "w", encoding="utf-8") as out:
         append_record(out, _record("d1", "draft-agent"))

@@ -33,7 +33,7 @@ class AnchorWindow:
         self.rounds_since_best = 0
 
     def add(self, record: DraftRecord) -> None:
-        """Append one draft's scored seats, evicting the oldest when full."""
+        """Append one draft's scored drafters, evicting the oldest when full."""
         entry: dict[str, list[float]] = {}
         for seat in record.drafters:
             if seat.deck_score is None:

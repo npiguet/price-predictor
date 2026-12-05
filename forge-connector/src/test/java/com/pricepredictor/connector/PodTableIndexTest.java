@@ -17,9 +17,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Unit tests for the pod table's parsing, pod grouping and pair drawing. */
 class PodTableIndexTest {
 
-    private static PodTableIndex.DrafterEntry drafter(String pod, String label) {
+    private static PodTableIndex.DrafterEntry drafter(String draftId, String label) {
         return new PodTableIndex.DrafterEntry(
-                pod, "BLB", label, PodTableIndex.DrafterEntryKind.DECK, List.of("Forest", "Island"));
+                draftId, "BLB", label, PodTableIndex.DrafterEntryKind.DECK, List.of("Forest", "Island"));
     }
 
     // ── Line parsing ────────────────────────────────────────────────

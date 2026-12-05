@@ -35,7 +35,7 @@ built-in AI — it wins about three matches in four. How it drafts:
 
 - **Its edge comes early in each pack.** Gen-4 pulls ahead over the first half of packs 1
   and 2, where packs are fresh and choices are real. It gives some of that back in the
-  picked-over second half of each pack, when every seat is mostly taking what is left. Pack 3
+  picked-over second half of each pack, when every drafter is mostly taking what is left. Pack 3
   brings no recovery, because by then every pick can only replace a card already in the deck.
 
 - **Its edge depends on the set.** Gen-4 wins by the most in complex formats: Masters-style
@@ -208,10 +208,10 @@ drafted ones, and finds about 18 points per unit
 ([`2026-08-27-scorer-preferences.md`](2026-08-27-scorer-preferences.md), *The ruler*). The two
 corpora agree on the order of the rate and differ modestly on its size.
 
-## Crowding a pod with strong drafters costs every seat in it
+## Crowding a pod with strong drafters costs every drafter in it
 
 Gen-3 attributed the field's decline to denial and left the size of the effect open. The
-yardstick corpora measure it, because `--agent-mix` is sampled per seat, so pods vary in how
+yardstick corpora measure it, because `--agent-mix` is sampled per drafter, so pods vary in how
 many gen-4 seats they hold. All four checkpoints are pooled, about 7900 gen-4 seats per family.
 Gen-1 and `forge-full` are one label here, since they decline in step.
 
@@ -251,7 +251,7 @@ pod than the field it beats, which is why the gap column widens as the pod fills
 support that ratio, so read it as a suggestion rather than a measurement.
 
 The same effect explains why the frozen labels lose ground during a training run. The number of
-learner seats never changes, it is three throughout, but the learner sitting in them gets
+learner drafters never changes, it is three throughout, but the learner sitting in them gets
 stronger, and a stronger seat takes more cards from everyone else just as an extra seat would.
 `gen3a` losing 0.40 over the long run is that effect, not a sign that something went wrong.
 
@@ -389,7 +389,7 @@ past 25 lands, which costs `forge-native` around four points of win rate on its 
 
 Two things leave Forge short of 22 spells. The first is the colour commitment: the drafter
 fixes two colours early and the builder is handed the same pair, so a pool that ran dry in
-those colours has too little to play. Every seat holding fewer than 22 on-colour cards built a
+those colours has too little to play. Every drafter holding fewer than 22 on-colour cards built a
 land-heavy deck, without exception. The second is that Forge discards cards its own AI handles
 badly. These are build-around cards, flagged `RemRandomDecks`: the builder keeps one when the
 partners it needs are already in the deck and drops it when they never arrived. The drafter
@@ -463,7 +463,7 @@ chooses 23 non-lands out of a growing pool, so a pick is worth something only wh
 the deck's current worst card. It is the same hill-climbing pass that produced the corpora's own
 `deck_score`, which keeps the levels commensurate with the reward GRPO trained against. At
 exactly 23 the builder has no choice either, and the two paths agree to six decimal places on
-every seat tested, which is what licenses joining them.
+every drafter tested, which is what licenses joining them.
 
 ![The deck the builder makes from the first t picks](images/2026-08-09-prefix-deck-value.png)
 
@@ -755,7 +755,7 @@ was forced into.
 | `gen4`       | 61.5 %  | 41.1 %          | 10.6 %          |
 
 All three play an on-lane pick at nearly the same rate, so the whole difference sits in the two
-off-lane columns. Every seat's deck is assembled by the same frozen picker, so this belongs to
+off-lane columns. Every drafter's deck is assembled by the same frozen picker, so this belongs to
 the cards drafted rather than to the builder.
 
 The forced column is mostly a mana-base effect. Forge builds 2.51 colours to gen-4's 2.38, and a

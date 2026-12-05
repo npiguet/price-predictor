@@ -26,7 +26,7 @@ python -m draft generate-draft-data --n-drafts 500 --set BLB \
 ```
 
 Each completed draft is appended to `output/draft/drafts.jsonl` with the
-agent-piloted seats carrying the `draft-agent` label and every seat built +
+agent-piloted seats carrying the `draft-agent` label and every drafter built +
 scored. Concatenate this with prior `drafts.jsonl` and retrain the next
 generation; the model's own picks become imitation targets only if you pass
 `train-draft-agent --imitation-agents draft-agent` (the critic trains on every
@@ -69,7 +69,7 @@ card.
 
 ## What happens on a fault
 
-If a model seat ever can't make a genuine pick (policy error, protocol desync, or
+If a model-piloted drafter ever can't make a genuine pick (policy error, protocol desync, or
 every legal card un-embeddable), the **whole draft is abandoned**: it is never
 written, an `ERROR` line is logged, and the run continues toward `--n-drafts`
 without counting it (no substitute pick is ever recorded). A persistent
@@ -80,7 +80,7 @@ worker crashes don't count.
 ## Verify
 
 - `output/draft/drafts.jsonl` gains N records, each with ≥ 1 agent-piloted seat
-  (`drafters[i].agent` = your model label) and every seat carrying `deck` +
+  (`drafters[i].agent` = your model label) and every drafter carrying `deck` +
   `deck_score`.
 - Running with **no** `--agent-checkpoint` reproduces gen-1 output exactly
   (SC-004).

@@ -1,6 +1,6 @@
 """The fused single-pass loader must match the reference build_state path.
 
-``_Loader._emit_drafter`` walks each seat once and materializes typed-token arrays
+``_Loader._emit_drafter`` walks each drafter once and materializes typed-token arrays
 directly (perf). This test locks it to the tested-but-slow per-pick
 ``build_state`` semantics: for every (seat, pack, pick) the two must agree on
 the per-type token multisets (name, packs_ago, pick_ago), the target token, and
@@ -34,10 +34,10 @@ class _FakeLocator:
         return self._tbl[name]
 
 
-def _make_record(pod: int, packs: int, P: int) -> DraftRecord:
-    seats = [Drafter("forge-full", [], 1.0) for _ in range(pod)]
+def _make_record(pod_size: int, packs: int, P: int) -> DraftRecord:
+    seats = [Drafter("forge-full", [], 1.0) for _ in range(pod_size)]
     boosters = [
-        Booster("TST", [f"k{k}_{j}" for j in range(P)]) for k in range(pod * packs)
+        Booster("TST", [f"k{k}_{j}" for j in range(P)]) for k in range(pod_size * packs)
     ]
     return DraftRecord("d", "r", "t", seats, boosters)
 
@@ -85,16 +85,16 @@ def _assert_matches_reference(ex: DraftExample, reference, rev: dict[int, str], 
 
 
 @pytest.mark.parametrize(
-    ("pod", "packs", "P"),
+    ("pod_size", "packs", "P"),
     [(2, 1, 4), (4, 1, 4), (8, 3, 15), (4, 3, 6), (6, 2, 14), (3, 2, 7)],
 )
-def test_fused_matches_build_state(pod: int, packs: int, P: int) -> None:
-    record = _make_record(pod, packs, P)
+def test_fused_matches_build_state(pod_size: int, packs: int, P: int) -> None:
+    record = _make_record(pod_size, packs, P)
     geo = DraftGeometry.from_record(record)
     locator = _FakeLocator()
     loader = _Loader(locator, {"forge-full"})
 
-    for seat in range(pod):
+    for seat in range(pod_size):
         emitted: list[DraftExample] = []
         labels = DrafterLabels(
             draft_index=0, seat=seat, whitelisted=True, critic_active=True, reward=1.0,

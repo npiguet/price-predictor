@@ -14,13 +14,13 @@ The two offline trainers (`train-draft-agent`, `train-draft-agent-rl`) only; the
 
 ## `train-draft-agent` (gen-1)
 
-- The policy imitates only the seats whitelisted by `--imitation-agents` (default `forge-full`). The critic learns from every non-failed seat.
+- The policy imitates only the drafters whitelisted by `--imitation-agents` (default `forge-full`). The critic learns from every non-failed drafter.
 
 ## `train-draft-agent-rl` (gen-2)
 
 - `--checkpoint` warm-starts actor and critic and is the KL anchor. It is exclusive with `--resume`.
 - `--drafts-path` is the on-policy corpus and the sole source of the policy gradient. `--critic-corpus` adds off-policy corpora for the critic only.
-- `--learner-agents` is required: the labels whose seats feed the policy gradient. All non-failed seats feed the critic.
+- `--learner-agents` is required: the labels whose drafters feed the policy gradient. All non-failed drafters feed the critic.
 - `--rollout-temperature` is required and has no default. It must match the `generate-draft-data --temperature` that produced the corpus, because every policy distribution in the loss is evaluated at it.
 - Pairing a corpus with the checkpoint that generated it is the operator's responsibility. No provenance is stored. The only safeguard is a one-time behaviour-anomaly summary that warns and never aborts.
 - Best-checkpoint and early stop use the RL objective on the validation set as an in-run guard only. Strength across generations is judged by the yardstick below.
@@ -39,7 +39,7 @@ Gen-3 uses the same yardstick and promotion.
 
 ## `train-draft-agent-online` (gen-3)
 
-Shape of the loop: each round one resident Forge worker drafts `--drafts-per-round` pods with the learner's seats piloted by the live policy, every deck is built and scored with the deck scorer, one pass of `−mean(A·logπ_T(a|s))` is taken over the learner's picks, and the batch is discarded. There is no critic term, GAE, KL anchor, entropy bonus, validation set or `--resume`. The operator tunes `--lr`, `--agent-temp` and `--drafts-per-round`.
+Shape of the loop: each round one resident Forge worker drafts `--drafts-per-round` pods with the learner's drafters piloted by the live policy, every deck is built and scored with the deck scorer, one pass of `−mean(A·logπ_T(a|s))` is taken over the learner's picks, and the batch is discarded. There is no critic term, GAE, KL anchor, entropy bonus, validation set or `--resume`. The operator tunes `--lr`, `--agent-temp` and `--drafts-per-round`.
 
 Agent wiring:
 
@@ -48,7 +48,7 @@ Agent wiring:
 - Frozen labels default to argmax. Sampling the frozen field would not merely lower its scores: a draft allocates one fixed pool of cards, so a card a frozen agent wrongly declines flows to its podmates and hands the learner cards a properly playing agent would have kept.
 - A Forge built-in cannot be given a temperature; naming one is a startup error.
 - The trainer builds all pick services itself and passes them through `AgentRegistry.build(..., BuildOptions(preloaded=...))` with `agent_checkpoints` empty, so `BuildOptions.pick_mode` never applies.
-- Every generated pod carries at least one learner seat, through `-Ddraft.required.agent`. The fat JAR must be rebuilt before the first gen-3 run.
+- Every generated pod carries at least one learner drafter, through `-Ddraft.required.agent`. The fat JAR must be rebuilt before the first gen-3 run.
 
 Reading the margin:
 

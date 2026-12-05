@@ -32,7 +32,7 @@ class OnlineExample:
     pack_number: int          # 1-based
     pick_number: int          # 1-based
     action_token: int         # absolute index of the taken PACK token
-    advantage: float = 0.0    # the seat's shared, detached A (§4)
+    advantage: float = 0.0    # the drafter's shared, detached A (§4)
 
     @property
     def n_tokens(self) -> int:

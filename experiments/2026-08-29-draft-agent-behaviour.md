@@ -83,7 +83,7 @@ span 0.28 logit units against gen-4's 2.5. One preference is Forge's, and every
 generation has it: colourless cards are discounted by seven to ten points.
 
 The reward pays for the colours gen-4 takes. Online GRPO carries one signal, the
-scorer's deck score centred on the rest of the pod, and every seat records both
+scorer's deck score centred on the rest of the pod, and every drafter records both
 its finished deck and that score, so regressing one on the deck's five colour
 shares prices each colour in the units the policy trained in.
 `d10_rewardcolour.py` does it over 3,989 seats.
@@ -301,10 +301,10 @@ nothing about the order cards arrive in.
 The corpus records who sat where and which way the packs moved; the state the
 model consumes records neither, which makes the seating a clean test bed.
 `d5_corpus.py` measures it over 16,000 seats in 2,000 drafts, clustered on the
-draft, and reproduces the known crowding effect — every seat in a pod loses as
+draft, and reproduces the known crowding effect — every drafter in a pod loses as
 gen-4 seats are added to it
 ([`2026-08-09-draft-agent-gen4-online-grpo.md`](2026-08-09-draft-agent-gen4-online-grpo.md),
-*Crowding a pod with strong drafters costs every seat in it*). Net of crowding,
+*Crowding a pod with strong drafters costs every drafter in it*). Net of crowding,
 where a seat sits relative to gen-4 is what matters.
 
 | what changes | effect on the seat's pod-relative score |
@@ -368,7 +368,7 @@ then holds is what the drafters *downstream* took, not upstream.
 Denial is priced below what the estimator can see, at `1/(pod_size − 1)` or 0.143
 per unit of harm to a rival. One terminal pod-relative scalar is shared by all 45
 of a seat's picks and gen-3 and gen-4 together saw about 12,500 of them, which
-resolves nothing below roughly 0.014 per seat against a typical hate-draft's
+resolves nothing below roughly 0.014 per drafter against a typical hate-draft's
 0.004. Measuring gen-4's denial as indistinguishable from zero is what the
 training setup predicts, not a shortcoming of the agent.
 

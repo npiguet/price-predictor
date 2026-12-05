@@ -52,7 +52,7 @@ class TestProjection:
         record = _record(agents=("gen4", "gen1", "forge-full"))
         assert len(drafter_entries(record)) == 3
 
-    def test_row_carries_pod_set_and_label(self):
+    def test_row_carries_draft_and_set_and_label(self):
         row = drafter_entries(_record(agents=("gen4",), set_code="MH3"))[0]
         assert (row.draft_id, row.set_code, row.label) == ("d1", "MH3", "gen4")
 

@@ -26,14 +26,14 @@ def parse_learner_spec(specs: list[str] | None) -> tuple[str, Path]:
     """Parse the single ``--learner LABEL=PATH``.
 
     A bare ``PATH`` is deliberately **not** accepted (unlike
-    ``--agent-checkpoint``): the learner's mix label is load-bearing — it names
-    the seats that feed the gradient and the anchor margin's learner side.
+    ``--agent-checkpoint``): the learner's agent name is load-bearing — it names
+    the drafters that feed the gradient and the anchor margin's learner side.
     """
     specs = list(specs or [])
     if not specs:
         raise OnlineConfigError(
             "--learner LABEL=PATH is required: exactly one learner agent names "
-            "the mix label piloted by the live policy and the checkpoint that "
+            "the agent name piloted by the live policy and the checkpoint that "
             "warm-starts it"
         )
     if len(specs) > 1:
@@ -44,7 +44,7 @@ def parse_learner_spec(specs: list[str] | None) -> tuple[str, Path]:
     binding = _split_binding(specs[0])
     if binding is None:
         raise OnlineConfigError(
-            f"--learner {specs[0]!r} must be 'LABEL=PATH' — the mix label is "
+            f"--learner {specs[0]!r} must be 'LABEL=PATH' — the agent name is "
             "load-bearing, so a bare PATH is not accepted"
         )
     label, path_str = binding

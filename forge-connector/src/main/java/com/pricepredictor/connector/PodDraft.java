@@ -17,8 +17,8 @@ import java.util.Random;
 /** One draft in progress: its drafters, their agents, and every pick so far. */
 final class PodDraft {
 
-    /** One drafter of the pod: its seat, its Forge AI player, and the agent it drafts as. */
-    record Drafter(int seat, LimitedPlayerAI player, String agent) {
+    /** One drafter of the pod: its seat, its Forge AI, and the agent it drafts as. */
+    record Drafter(int seat, LimitedPlayerAI drafterAi, String agent) {
     }
 
     private final DraftWorkerMain.DraftSettings settings;
@@ -34,25 +34,25 @@ final class PodDraft {
         this.setCode = setCode;
         this.draftId = draftId;
         this.packSize = packSize;
-        // One AI seat per pod position; agents sampled per draft (021 FR-006).
-        List<LimitedPlayerAI> players = new ArrayList<>(PodGeometry.POD_SIZE);
+        // One AI drafter per pod position; agents sampled per draft (021 FR-006).
+        List<LimitedPlayerAI> drafterAis = new ArrayList<>(PodGeometry.POD_SIZE);
         List<String> agents = new ArrayList<>(PodGeometry.POD_SIZE);
         for (int s = 0; s < PodGeometry.POD_SIZE; s++) {
-            players.add(new LimitedPlayerAI(s, settings.context()));
+            drafterAis.add(new LimitedPlayerAI(s, settings.context()));
             agents.add(settings.mix().sample(settings.random()));
         }
         agents = withRequiredAgent(agents, settings.requiredAgent(), settings.random());
-        List<Drafter> pod = new ArrayList<>(PodGeometry.POD_SIZE);
+        List<Drafter> podDrafters = new ArrayList<>(PodGeometry.POD_SIZE);
         for (int s = 0; s < PodGeometry.POD_SIZE; s++) {
-            pod.add(new Drafter(s, players.get(s), agents.get(s)));
+            podDrafters.add(new Drafter(s, drafterAis.get(s), agents.get(s)));
         }
-        this.drafters = List.copyOf(pod);
+        this.drafters = List.copyOf(podDrafters);
         for (int k = 0; k < PodGeometry.BOOSTERS; k++) {
             picksByBooster.add(new ArrayList<>(packSize));
         }
     }
 
-    /** Drain one pack round: every seat picks, then the packs pass. */
+    /** Drain one pack round: every drafter picks, then the packs pass. */
     void runPack(int pack, DraftPack[] boosters) {
         DraftPack[] held = new DraftPack[PodGeometry.POD_SIZE];
         for (int o = 0; o < PodGeometry.POD_SIZE; o++) {
@@ -71,17 +71,17 @@ final class PodDraft {
 
     /** {@code drafter} picks from {@code current}; returns the pack it passes on. */
     private DraftPack pickFor(Drafter drafter, int pack, int pick, DraftPack current) {
-        LimitedPlayerAI player = drafter.player();
-        player.receiveOpenedPack(current);  // make it the player's choice pack
+        LimitedPlayerAI drafterAi = drafter.drafterAi();
+        drafterAi.receiveOpenedPack(current);  // make it the drafter's choice pack
         HeldPack held = new HeldPack(current);
         PaperCard chosen = settings.channel().routes(drafter.agent())
                 ? requestExternalPick(settings.channel(), new PickRequest(
                         new PickPosition(draftId, drafter.seat(), pack, pick),
                         drafter.agent(), PodGeometry.POD_SIZE, setCode, held.names()), held)
-                : decidePick(player, current, drafter.agent(), settings.random());
+                : decidePick(drafterAi, current, drafter.agent(), settings.random());
         picksByBooster.get(current.getId()).add(chosen.getName());
-        player.draftCard(chosen);
-        return player.passPack();  // pull the pack back out
+        drafterAi.draftCard(chosen);
+        return drafterAi.passPack();  // pull the pack back out
     }
 
     /** The transcript the supervisor reads, without the sentinel. */
@@ -99,8 +99,8 @@ final class PodDraft {
     }
 
     /**
-     * {@code agents} with one uniformly-chosen seat overwritten by
-     * {@code requiredAgent} when the per-seat draw produced none (spec 021
+     * {@code agents} with one uniformly-chosen drafter overwritten by
+     * {@code requiredAgent} when the per-drafter draw produced none (spec 021
      * FR-003).
      *
      * <p>{@code agents} itself, unchanged — and, deliberately, with no draw
@@ -124,17 +124,17 @@ final class PodDraft {
     }
 
     /**
-     * Decide a seat's pick: the Forge AI's choice ({@code forge-full}), or a
+     * Decide a drafter's pick: the Forge AI's choice ({@code forge-full}), or a
      * uniform-random legal card for the random-override agents
      * ({@code forge-r30} replaces 30% of picks, {@code forge-r100} all of them).
      */
     private static PaperCard decidePick(
-            LimitedPlayerAI player, DraftPack pack, String agent, Random random) {
+            LimitedPlayerAI drafterAi, DraftPack pack, String agent, Random random) {
         double randomFraction = DraftAgent.randomOverrideFraction(agent);
         if (randomFraction > 0 && random.nextDouble() < randomFraction) {
             return pack.get(random.nextInt(pack.size()));
         }
-        PaperCard aiPick = player.chooseCard();
+        PaperCard aiPick = drafterAi.chooseCard();
         if (aiPick == null) {
             // Defensive: AI declined (shouldn't happen with a non-empty pack).
             return pack.get(random.nextInt(pack.size()));

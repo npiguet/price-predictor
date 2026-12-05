@@ -10,7 +10,7 @@ Add one new application use case — an **on-policy actor-critic RL trainer**
 draft agent on a self-play corpus it generated, pushing the policy past the
 imitation ceiling. The trainer warm-starts actor+critic from a reference
 checkpoint, recomputes per-pick critic values and **GAE(λ) advantages** over each
-learner seat's 45-pick trajectory from the recorded corpus, and applies a
+learner drafter's 45-pick trajectory from the recorded corpus, and applies a
 KL-anchored policy-gradient + critic-MSE + entropy update (REINFORCE+GAE, not
 PPO). It writes the next-generation checkpoint with self-describing RL metadata.
 
@@ -46,7 +46,7 @@ sync in the loop
 warm-started critic stays in gen-1's standardized reward space; frozen encoder
 (Phase A); architecture inherited from the reference checkpoint
 **Scale/Scope**: corpora of thousands of drafts × pod_size seats × 45 picks;
-learner seats feed the policy gradient, all non-failed seats feed the critic
+learner drafters feed the policy gradient, all non-failed seats feed the critic
 
 No unresolved NEEDS CLARIFICATION — the three spec clarifications (provenance =
 operator convention; best-checkpoint = held-out RL objective; gating =

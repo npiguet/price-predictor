@@ -52,7 +52,7 @@ class DraftExample:
 
 @dataclass(frozen=True)
 class DrafterLabels:
-    """What one drafter of one draft teaches: the draft's index and its seat's, whether
+    """What one drafter of one draft teaches: the draft's index and its drafter's, whether
     the policy imitates its picks, whether the critic learns from it, and its
     pod-relative reward (None for a failed build)."""
 

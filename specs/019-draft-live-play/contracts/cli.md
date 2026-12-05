@@ -11,7 +11,7 @@ Gen-1 flags (`--n-drafts`, `--set`, `--agent-mix`, `--scorer-checkpoint`,
 
 | Flag | Default | Meaning |
 |------|---------|---------|
-| `--agent-checkpoint LABEL=PATH` | _(none; repeatable)_ | Bind a mix label to a trained agent checkpoint. Repeat to pit checkpoints (e.g. `a=…/best_A.pt b=…/best_B.pt`). A bare `PATH` is shorthand for label `draft-agent`. A mix label that is neither a Forge built-in nor bound here ⇒ **fail fast** (FR-011). |
+| `--agent-checkpoint LABEL=PATH` | _(none; repeatable)_ | Bind an agent name to a trained agent checkpoint. Repeat to pit checkpoints (e.g. `a=…/best_A.pt b=…/best_B.pt`). A bare `PATH` is shorthand for label `draft-agent`. An agent name that is neither a Forge built-in nor bound here ⇒ **fail fast** (FR-011). |
 | `--pick-mode {argmax,sample}` | `argmax` | `argmax` = the policy's strongest legal card (default; evaluation + high-quality self-play). `sample` = temperature-scaled softmax over PACK logits (rollout diversity). |
 | `--temperature FLOAT` | `1.0` | Softmax temperature for `--pick-mode sample`; ignored for `argmax`. |
 | `--seed INT` | _(none → nondeterministic)_ | Seeds the supervisor's pick-sampling RNG for reproducible sampled rollouts (SC-007). Forge-side randomness (boosters, Forge-AI seats) is the JVM's own RNG and is not seeded here. |
@@ -19,7 +19,7 @@ Gen-1 flags (`--n-drafts`, `--set`, `--agent-mix`, `--scorer-checkpoint`,
 
 ## Validation & exit codes
 
-- **Unknown label** (mix label neither Forge built-in nor bound) → stderr error,
+- **Unknown label** (agent name neither Forge built-in nor bound) → stderr error,
   exit `2` (FR-011).
 - **Geometry mismatch** (a bound checkpoint's `packs` ≠ live packs, or `P` <
   live pack size when `--set` fixes it) → stderr error, exit `2` (FR-012).
@@ -31,7 +31,7 @@ Gen-1 flags (`--n-drafts`, `--set`, `--agent-mix`, `--scorer-checkpoint`,
 
 ## Examples
 
-One model seat (sampled ~⅛ of seats) against Forge:
+One model-piloted drafter (sampled ~⅛ of seats) against Forge:
 
 ```
 python -m draft generate-draft-data --n-drafts 500 --set BLB \
@@ -62,9 +62,9 @@ generate-draft-data: target 500 drafts, set BLB, resume off
   agent mix: forge-full:7, draft-agent:1
   model agents: draft-agent -> models/draft/agent/latest.pt  (pick-mode=argmax)
   scorer: models/sealed/scorer/latest.pt   builder: picker
-draft 1/500  set BLB  model seats [3]   done in 14s  ETA ~1h57m
+draft 1/500  set BLB  model-piloted drafters [3]   done in 14s  ETA ~1h57m
 ERROR pick fault on draft <uuid> seat 5 (pack 2 pick 3): <reason> — draft abandoned, not recorded
-draft 2/500  set BLB  model seats [0,5] done in 13s  ETA ~1h49m
+draft 2/500  set BLB  model-piloted drafters [0,5] done in 13s  ETA ~1h49m
 ```
 
 ## Files

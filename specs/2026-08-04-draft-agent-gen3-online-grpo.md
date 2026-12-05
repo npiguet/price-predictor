@@ -72,7 +72,7 @@ checkpoint that beats its base (and Forge) on that yardstick.
    │                                                                │
    │   drive the resident worker → ~10 fresh drafts (--agent-temp) │
    │      πₖ pilots the LEARNER seats; frozen + Forge bots the rest │
-   │      each seat's pool → build (--build-method) → score         │
+   │      each drafter's pool → build (--build-method) → score         │
    │      (--scorer-checkpoint) → deck_score = reward              │
    │            │                                                   │
    │            ▼  fresh batch = πₖ's own picks (consumed once)     │
@@ -84,7 +84,7 @@ checkpoint that beats its base (and Forge) on that yardstick.
    │   print round diagnostics (§ 6)  +  save latest.pt            │
    │      (+ best_*.pt on a new best anchor margin — § 6.1)         │
    └───────────────────────────────────────────────────────────────┘
-            │  repeat: next round's learner seats are piloted by πₖ₊₁
+            │  repeat: next round's learner drafters are piloted by πₖ₊₁
             ▼
    watch the live anchor margin (§ 6); on a plateau, run the yardstick (§ 7)
 ```
@@ -99,8 +99,8 @@ checkpoint that beats its base (and Forge) on that yardstick.
 # 4. The GRPO update contract
 
 Input each round: the current checkpoint and the fresh batch it just generated in
-sample mode at the learner's `--agent-temp`. Per learner seat, per pick `t` (a learner seat is
-one whose mix label is the `--learner` label; § 8):
+sample mode at the learner's `--agent-temp`. Per learner drafter, per pick `t` (a learner drafter is
+one whose agent name is the `--learner` label; § 8):
 
 | Quantity | Definition |
 |----------|------------|
@@ -141,10 +141,10 @@ policy (`--learner`, updated every round) and the anchor label to a frozen agent
 (`--frozen` / `--anchor`, never updated). Each round:
 
 1. **Generate** — drive the resident worker for `--drafts-per-round` fresh drafts.
-   The current policy pilots the learner seats, **sampled** at its `--agent-temp`;
+   The current policy pilots the learner drafters, **sampled** at its `--agent-temp`;
    frozen agents pilot theirs at **argmax** unless `--agent-temp` names them too;
    Forge/random seats fill the rest (`--mix`, § 8.1).
-   Each seat's pool is built (`--build-method`) and scored
+   Each drafter's pool is built (`--build-method`) and scored
    (`--scorer-checkpoint`) → `deck_score`.
 2. **Update** — one-pass GRPO over the learner picks (§ 4): πₖ → πₖ₊₁.
 3. **Swap** — push πₖ₊₁ into the learner pick service (frozen services untouched).
@@ -153,7 +153,7 @@ policy (`--learner`, updated every round) and the anchor label to a frozen agent
 
 Rules:
 
-- **On-policy** — learner seats always draft with the current weights, regenerated
+- **On-policy** — learner drafters always draft with the current weights, regenerated
   every round.
 - **Continuity** — optimiser + LR schedule live in memory across rounds (one
   warmup at run start); checkpoints are for snapshot/recovery only, not to carry
@@ -258,7 +258,7 @@ both are reported at startup:
 
 Lag is governed by the window's length *in rounds*, not in drafts, so a larger
 `--drafts-per-round` buys precision and low lag together. Rounds are also better
-conditioned when larger (more learner seats per standardisation).
+conditioned when larger (more learner drafters per standardisation).
 
 **Best checkpoint.** The run tracks the best anchor margin and writes
 `best_{timestamp}.pt` on each new best (§ 9). Two rules keep the selection honest:
@@ -359,10 +359,10 @@ per-round `generate-draft-data` subprocess.
 
 | Flag | Default | Meaning |
 |------|---------|---------|
-| `--learner NAME=PATH` | _(required; exactly one)_ | The agent under training. `NAME` = its mix label; `PATH` = warm-start checkpoint. Weights update every round, held in memory. |
+| `--learner NAME=PATH` | _(required; exactly one)_ | The agent under training. `NAME` = its agent name; `PATH` = warm-start checkpoint. Weights update every round, held in memory. |
 | `--frozen NAME=PATH` | _(repeatable)_ | A frozen (untrained) reference bound to a checkpoint — e.g. the gen-1 anchor. |
 | `--anchor NAME` | _(sole `--frozen` label)_ | Which frozen label is the anchor-margin baseline (§ 6). Required only with >1 `--frozen`. |
-| `--mix "label:weight,…"` | `gen-3:5,gen-1:3,forge-r30:1,forge-r100:1` | Per-seat pod composition over learner + frozen + Forge labels. |
+| `--mix "label:weight,…"` | `gen-3:5,gen-1:3,forge-r30:1,forge-r100:1` | Per-drafter pod composition over learner + frozen + Forge labels. |
 
 **Deck building & reward** (same inputs as `generate-draft-data`):
 
@@ -401,7 +401,7 @@ plateau annealing under § 6.2) is a separate thing and is kept.
 
 ## 8.1 Agent categories — `--learner`, `--frozen`, `--anchor`, `--mix`
 
-A mix label names a kind of seat. Every label is exactly one of three categories:
+An agent name names a kind of seat. Every label is exactly one of three categories:
 
 | Category | Flag | Plays at | Notes |
 |----------|------|----------|-------|
@@ -428,10 +428,10 @@ is a startup error.
 
 `--mix "label:weight,…"` — each of the pod's seats is drawn independently from this
 categorical (weights are relative, not exact counts).
-`gen-3:5,gen-1:3,forge-r30:1,forge-r100:1` ≈ 50 % / 30 % / 10 % / 10 % per seat, so
+`gen-3:5,gen-1:3,forge-r30:1,forge-r100:1` ≈ 50 % / 30 % / 10 % / 10 % per drafter, so
 an 8-seat pod averages ~4 learner, ~2–3 anchor, ~1 of each random bot.
 
-At least one learner seat per pod is guaranteed: because seats are drawn
+At least one learner drafter per pod is guaranteed: because seats are drawn
 independently a pod could come up learner-free (no on-policy picks, useless), so a
 learner-free draw is resampled (or one seat forced to the learner) before the draft
 is played. A high learner weight makes this rare.
@@ -455,7 +455,7 @@ python -m draft train-draft-agent-online \
   --learner  gen-3=models/draft/agent/gen1/latest.pt \   # agent under training (warm-started from gen-1)
   --frozen   gen-1=models/draft/agent/gen1/latest.pt \   # frozen reference — the anchor
   --anchor   gen-1 \                                      # optional: sole --frozen, so it defaults here
-  --mix      gen-3:5,gen-1:3,forge-r30:1,forge-r100:1 \   # ~50/30/10/10 per seat
+  --mix      gen-3:5,gen-1:3,forge-r30:1,forge-r100:1 \   # ~50/30/10/10 per drafter
   --scorer-checkpoint models/sealed/scorer/latest.pt \   # training scorer → deck_score = reward
   --build-method greedy \
   --agent-temp gen-3=2.0 \                                # frozen gen-1 unnamed ⇒ argmax

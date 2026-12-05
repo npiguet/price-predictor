@@ -39,7 +39,7 @@ the critic's pod-relative reward.
 
 | Field | Type | Rules |
 |---|---|---|
-| `agent` | string | Free-form identifier (`forge-full`/`forge-r30`/`forge-r100`/…), sampled per seat from `--agent-mix` (FR-006). Read by `--imitation-agents` whitelist (FR-033). |
+| `agent` | string | Free-form identifier (`forge-full`/`forge-r30`/`forge-r100`/…), sampled per drafter from `--agent-mix` (FR-006). Read by `--imitation-agents` whitelist (FR-033). |
 | `deck` | array<string> | 40-card built deck incl. basics, or `[]` on failed build (FR-014). |
 | `deck_score` | number \| null | training scorer scalar over the non-basic subset, or `null` on failed build (FR-014). |
 

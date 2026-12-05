@@ -1,10 +1,10 @@
 """Parse and sample the ``--agent-mix`` categorical (FR-006).
 
 ``--agent-mix`` is a comma-separated ``label:weight`` spec, e.g.
-``forge-full:6,forge-r30:1,forge-r100:1``. Each pod seat draws its agent
+``forge-full:6,forge-r30:1,forge-r100:1``. Each drafter draws its agent
 independently from this categorical (weights honored, identifier recorded
 verbatim). The supervisor validates and normalizes the spec here, then forwards
-it to the Java worker, which performs the actual per-seat sampling + override
+it to the Java worker, which performs the actual per-drafter sampling + override
 application; this module is the single owner of the spec's grammar and the
 sampling contract (also used by tests and any Python-side draw).
 """

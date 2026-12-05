@@ -19,11 +19,11 @@ from draft.domain.draft_geometry import DraftRecord
 
 
 def leave_one_out_rewards(record: DraftRecord) -> list[float | None]:
-    """Per-seat ``deck_score − mean(other non-failed deck_scores)``.
+    """Per-drafter ``deck_score − mean(other non-failed deck_scores)``.
 
-    The pod-relative (RLOO / group-baseline) reward. A seat with a failed build
+    The pod-relative (RLOO / group-baseline) reward. A drafter with a failed build
     (``deck_score is None``) yields ``None`` and is excluded from every other
-    seat's baseline.
+    drafter's baseline.
     """
     scores = [s.deck_score for s in record.drafters]
     rewards: list[float | None] = []

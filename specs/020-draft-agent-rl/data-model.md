@@ -16,7 +16,7 @@ Dataclass mirroring `TrainDraftAgentConfig`, in
 | **`checkpoint`** | `Path` | _required_ | Reference πₖ: warm-starts actor+critic, is the KL anchor, and must have generated `drafts_path` (FR-002). Bootstrap-from-weights (not `--resume`). |
 | `drafts_path` | `Path` | `output/draft/drafts.jsonl` | The on-policy corpus; **sole** source of the policy gradient (FR-003). |
 | **`critic_corpus`** | `tuple[Path, ...]` | `()` | Extra off-policy corpora, critic regression only (FR-004, repeatable). |
-| **`learner_agents`** | `tuple[str, ...]` | _required_ | Whitelist of mix labels whose seats feed the policy gradient (FR-005). Non-empty (FR-017). |
+| **`learner_agents`** | `tuple[str, ...]` | _required_ | Whitelist of agent names whose seats feed the policy gradient (FR-005). Non-empty (FR-017). |
 | **`rollout_temperature`** | `float` | _required_ | T the corpus was sampled at; all policy distributions use it (research D4). **Required, no default** — a forgotten flag must fail fast, not silently train at T=1.0. |
 | **`gae_lambda`** | `float` | `0.95` | GAE λ (research D2). |
 | **`kl_coef`** | `float` | `0.1`* | Initial KL-anchor coefficient (scheduled, research D8). |
@@ -38,7 +38,7 @@ cache width (reuse gen-1 `_check_dims`); `learner_agents` non-empty;
 usage error, not a silent default); `resume` xor `checkpoint`. No provenance
 check (research D6).
 
-## 2. Trajectory (per-seat ordered states for GAE)
+## 2. Trajectory (per-drafter ordered states for GAE)
 
 Built by the RL loader; one per `(draft, seat)` that contributes any pick.
 

@@ -85,7 +85,7 @@ exit and handled by the restart path.)
 
 ## Failure handling — drop the draft, never substitute (design §4.3, SC-002)
 
-A model seat's recorded picks are always the policy's genuine choices. **Any**
+A model-piloted drafter's recorded picks are always the policy's genuine choices. **Any**
 fault that prevents a genuine pick abandons the entire in-flight draft: no
 transcript/record, error logged, run continues toward `--n-drafts` (abandoned
 draft not counted). Faults:
@@ -114,7 +114,7 @@ it.
 
 ## Worker JVM system properties (added)
 
-- `-Ddraft.external.agents=<label,label,…>` — the set of mix labels that are
+- `-Ddraft.external.agents=<label,label,…>` — the set of agent names that are
   model-piloted (the worker routes only these seats through the request path).
   Absent/empty ⇒ no requests are ever emitted (byte-for-byte gen-1 behavior).
 

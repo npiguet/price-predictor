@@ -14,12 +14,12 @@ Runs the online, critic-free GRPO loop in one process: generate
 
 | Flag | Type | Default | Meaning |
 |---|---|---|---|
-| `--learner NAME=PATH` | `LABEL=PATH` | *(required, exactly one)* | The agent under training. `NAME` is its mix label; `PATH` warm-starts the policy at round 0. Its weights update every round, in memory. A bare `PATH` is **not** accepted — the label is load-bearing. |
+| `--learner NAME=PATH` | `LABEL=PATH` | *(required, exactly one)* | The agent under training. `NAME` is its agent name; `PATH` warm-starts the policy at round 0. Its weights update every round, in memory. A bare `PATH` is **not** accepted — the label is load-bearing. |
 | `--frozen NAME=PATH` | repeatable `LABEL=PATH` | *(none)* | An untrained reference bound to a checkpoint (e.g. the gen-1 anchor). Never enters the gradient. |
 | `--anchor NAME` | `LABEL` | sole `--frozen` label | Which frozen label is the anchor-margin baseline. Required only when more than one `--frozen` is given. |
-| `--mix "label:weight,…"` | mix spec | `gen-3:5,gen-1:3,forge-r30:1,forge-r100:1` | Per-seat categorical over learner + frozen + Forge built-ins (`forge-full`, `forge-r30`, `forge-r100`). Weights are relative. |
+| `--mix "label:weight,…"` | mix spec | `gen-3:5,gen-1:3,forge-r30:1,forge-r100:1` | Per-drafter categorical over learner + frozen + Forge built-ins (`forge-full`, `forge-r30`, `forge-r100`). Weights are relative. |
 
-Every generated pod carries **≥1 learner seat**: the worker forces one seat to
+Every generated pod carries **≥1 learner drafter**: the worker forces one seat to
 the learner label when the independent draw produces none
 ([rollout-stream.md](rollout-stream.md)).
 
@@ -27,7 +27,7 @@ the learner label when the independent draw produces none
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--scorer-checkpoint` | `models/sealed/scorer/latest.pt` | training scorer → each seat's `deck_score` = the reward. Must exist. |
+| `--scorer-checkpoint` | `models/sealed/scorer/latest.pt` | training scorer → each drafter's `deck_score` = the reward. Must exist. |
 | `--build-method {greedy,picker}` | `greedy` | Pool → deck before scoring. |
 | `--picker-checkpoint` | `models/sealed/picker/latest.pt` | Used only with `--build-method picker`; must exist then. |
 | `--cards-path` | `output/cardsfolder/` | the stored card embeddings; fixes the model/scorer input width. |
@@ -90,7 +90,7 @@ Timestamped `[YYYY-MM-DD HH:MM:SS] ` prefix on every line (the project's
 Online GRPO run <run_id>: generation 1 -> 2
   learner   : gen-3 <- models/draft/agent/gen1/latest.pt
   frozen    : gen-1 <- models/draft/agent/gen1/latest.pt  (anchor)
-  mix       : gen-3:5,gen-1:3,forge-r30:1,forge-r100:1  (>=1 learner seat forced)
+  mix       : gen-3:5,gen-1:3,forge-r30:1,forge-r100:1  (>=1 learner drafter forced)
   reward    : scorer models/sealed/scorer/latest.pt | build-method greedy
   rollout   : T gen-3=2.0 gen-1=argmax | drafts/round=10 | set=BLB | seed=42 (Forge-side rollouts unseeded)
   optimiser : lr=1e-04 batch=32 clip=1.0 warmup=200 steps
@@ -102,7 +102,7 @@ Online GRPO run <run_id>: generation 1 -> 2
 The `generation N -> N+1` figure is the **lineage counter** written to
 `rl_metadata["generation"]` — `base_checkpoint's generation (1 when the base has
 no rl_metadata) + 1`, exactly as the gen-2 trainer computes it. It is independent
-of the `--learner` mix label: the run above is labeled `gen-3` in the mix but
+of the `--learner` agent name: the run above is labeled `gen-3` in the mix but
 warm-starts from a gen-1 base, so its counter is `2`. Basing the same run off a
 gen-2 checkpoint prints `generation 2 -> 3`.
 
@@ -169,7 +169,7 @@ recorded rather than naming a checkpoint chosen on partial evidence (FR-033).
 
 ## Behavioural contract
 
-1. **On-policy by construction** — the learner seats of round *k* are piloted by
+1. **On-policy by construction** — the learner drafters of round *k* are piloted by
    the weights that round *k*'s pass updates; the batch is used once and dropped
    (FR-011, FR-012, SC-008).
 2. **One resident worker** — the Forge JVM starts once per run and is driven every
