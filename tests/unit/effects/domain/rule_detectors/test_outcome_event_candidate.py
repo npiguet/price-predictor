@@ -58,7 +58,7 @@ def test_an_activated_ability_of_an_aura_is_not_608_3c(equip_activation, gen3_si
 
 def test_a_qualified_near_miss_needs_a_wanted_event(equip_activation, gen3_sidecars):
     """The Equip activation read as the cast, its ``zone_change`` events removed:
-    no Equipment entered, so the rule is not shown on either side."""
+    no Equipment entered, so the rule is not shown on either polarity."""
     record = replace(equip_activation, ability=(SUN_CLASP_CAST,))
     bare = replace(record, payload=replace(record.payload, events=tuple(
         e for e in record.payload.events if e.type.value != "zone_change")))

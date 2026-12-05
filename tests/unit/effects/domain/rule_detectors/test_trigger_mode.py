@@ -71,7 +71,7 @@ def _keyword_trigger(by_kind, sidecars, fired):
 
 
 class TestKeyword:
-    def test_a_trigger_a_keyword_generates_shows_on_its_side(self, by_kind, gen3_sidecars):
+    def test_a_trigger_a_keyword_generates_shows_on_its_polarity(self, by_kind, gen3_sidecars):
         for fired, polarity in ((True, Polarity.FIRES), (False, Polarity.DOES_NOT_FIRE)):
             record = _keyword_trigger(by_kind, gen3_sidecars, fired)
             name = gen3_sidecars.first_line(record.ability).keyword_display_name
@@ -142,7 +142,7 @@ class TestT030Parameters:
         assert FAMILY.match(copied, None, declared).polarity is Polarity.FIRES
         assert FAMILY.match(self._source_as(record, copy_source=None), None, declared) is None
 
-    def test_a_designation_counts_on_the_side_it_explains(self, by_kind):
+    def test_a_designation_counts_on_the_polarity_it_explains(self, by_kind):
         for fired, polarity in ((True, Polarity.FIRES), (False, Polarity.DOES_NOT_FIRE)):
             record = self._sourced(by_kind, fired)
             declared = {"step": record.state.global_.phase.lower(),

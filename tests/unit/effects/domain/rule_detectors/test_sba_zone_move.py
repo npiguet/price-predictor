@@ -238,7 +238,7 @@ def _granted(record, entity_id, keyword):
 def test_a_wither_or_infect_kill_is_no_lethal_damage(gen3_records, keyword):
     """Damage from a source with wither or infect is dealt as -1/-1
     counters (702.80a, 702.90b) and marks none, so its kill is 704.5f's, not
-    704.5g's: neither side of ``lethal_damage``."""
+    704.5g's: neither polarity of ``lethal_damage``."""
     record = _fires(gen3_records, "lethal_damage")
     found = FAMILY.match(record, None, {"check": "lethal_damage"})
     hits = [e for e in record.payload.events if e.type is EventType.DAMAGE_DEALT

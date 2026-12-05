@@ -3,11 +3,11 @@
 A rule test reads a rule's per-entity outputs at the tag's outcome entities,
 so a ``does_not_fire`` tag naming none gives its rule no reading on that
 polarity. ``outcome_event``'s absence tags (a scoped near miss without the
-event, an ``absent`` declaration's ``fires`` side) name the acting clause's
+event, an ``absent`` declaration's ``fires`` polarity) name the acting clause's
 targets as the effect half's refs block holds them, or its controller where
 it targets nothing. ``resolution_outcome`` names the stack object on both
-sides already, and a ``trigger`` record supervises no per-entity output, so
-``trigger_mode`` names none on either side. Each case reads a real gen-3
+polarities already, and a ``trigger`` record supervises no per-entity output, so
+``trigger_mode`` names none on either polarity. Each case reads a real gen-3
 fixture record.
 """
 
@@ -57,7 +57,7 @@ def test_a_scoped_near_miss_targeting_nothing_names_its_controller(by_kind, gen3
     assert found.outcome == (record.actor_player,)
 
 
-def test_an_absent_declaration_s_fires_side_names_the_acting_clause_s_targets(
+def test_an_absent_declaration_s_fires_polarity_names_the_acting_clause_s_targets(
         by_kind, gen3_sidecars):
     record = _effect_half(by_kind, gen3_sidecars, targeted=True)
     found = OUTCOME.match(record, gen3_sidecars, _no_token(record, gen3_sidecars, absent=True))
@@ -117,7 +117,7 @@ def test_a_resolution_outcome_near_miss_names_the_stack_object(by_kind):
 
 def test_a_trigger_near_miss_names_no_outcome_entity(by_kind, gen3_sidecars):
     """The trigger's effect arrives as its resolution's record: no per-entity
-    output is supervised on a trigger record, so neither side names one."""
+    output is supervised on a trigger record, so neither polarity names one."""
     record = next(r for r in by_kind("trigger") if not r.payload.fired
                   and (acting_root_params(r, gen3_sidecars) or {}).get("Mode"))
     mode = acting_root_params(record, gen3_sidecars)["Mode"]

@@ -1,6 +1,6 @@
 """Detector family ``keyword_combat``: a damage-step keyword in a combat, or stripped from one.
 
-The ``fires`` side is a real combat in which a creature carries the keyword
+The ``fires`` polarity is a real combat in which a creature carries the keyword
 and gate 2's table says the keyword's effect is observable for it (it deals
 damage, a lone opponent survives a normal hit …); the near miss is a
 damage-step probe fork that re-ran that combat with the keyword stripped from
@@ -78,7 +78,7 @@ class KeywordCombatMatcher:
                            (entity,) if entity else (), outcome)
 
     def _carried(self, record: EffectRecord, lines: SidecarLookup | None) -> FamilyMatch | None:
-        """The ``fires`` side: a real combat with an observable carrier."""
+        """The ``fires`` polarity: a real combat with an observable carrier."""
         row = self.row
         resolver = self.keywords.of(lines)
         found = qualifying_observations(record, (row,), resolver)
@@ -117,7 +117,7 @@ class KeywordCombat(EventlessFamily):
 def _read_combat(record: EffectRecord) -> bool:
     """A combat, real or probe, whose changes do not end the game
     (``sba_board.game_ends``): Forge destroys no creature in a combat that
-    ends the game, so neither side shows what the keyword did (decision D13)."""
+    ends the game, so neither polarity shows what the keyword did (decision D13)."""
     return record.kind is RecordKind.COMBAT and not game_ends(record)
 
 

@@ -46,10 +46,10 @@ def test_the_same_resolution_edited_to_create_nothing_is_the_near_miss_of_its_ap
 
 
 @pytest.mark.parametrize("hookless", [{"mode": CollectionMode.DEGRADED}])
-def test_a_hookless_record_without_a_hook_event_shows_no_side(by_kind, gen3_sidecars, hookless):
+def test_a_hookless_record_without_a_hook_event_shows_no_polarity(by_kind, gen3_sidecars, hookless):
     """A degraded worker hears no hook, so a missing ``token_created``
     (an outcome-hook event) may have happened: neither the near miss nor an
-    ``absent`` declaration's ``fires`` side is read; the event present still fires."""
+    ``absent`` declaration's ``fires`` polarity is read; the event present still fires."""
     record = _token_maker(by_kind, gen3_sidecars)
     api = acting_api(record, gen3_sidecars)
     emptied = replace(record, payload=ResolutionPayload(events=tuple(
@@ -83,7 +83,7 @@ def test_a_forced_resolution_without_a_hook_event_is_a_near_miss(by_kind, gen3_s
 
 def test_a_list_of_apis_counts_a_line_of_any_of_them(by_kind, gen3_sidecars):
     """One mechanic two APIs carry (702.1c's shared keywords, through Pump and
-    PumpAll): either side is read for a line of any API listed, and only those."""
+    PumpAll): either polarity is read for a line of any API listed, and only those."""
     record = _token_maker(by_kind, gen3_sidecars)
     api = acting_api(record, gen3_sidecars)
     edited = replace(record, payload=ResolutionPayload(events=tuple(
@@ -142,7 +142,7 @@ class TestEventParameters:
 
 
 class TestAbsent:
-    def test_the_half_without_the_event_is_the_fires_side(self, by_kind, gen3_sidecars):
+    def test_the_half_without_the_event_is_the_fires_polarity(self, by_kind, gen3_sidecars):
         record = _token_maker(by_kind, gen3_sidecars)
         api = acting_api(record, gen3_sidecars)
         declared = {"event": "token_created", "api": api, "absent": True}

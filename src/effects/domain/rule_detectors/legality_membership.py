@@ -3,7 +3,7 @@
 Legality records list who may attack, who may block an anchored attacker, and
 which entities a candidate may target; the ``attackers`` and ``blockers``
 subkinds also list the entities a static forbids. A legality rule is on its
-``fires`` side for an entity the rule puts on the side ``fires_when`` names
+``fires`` polarity for an entity the rule puts on the side ``fires_when`` names
 (``outside`` by default: "can't block", "can't be the target of"), and on its
 near miss for an entity on the other side.
 
@@ -46,15 +46,15 @@ Parameters:
   ``responsible_static`` leaves them out; ``must_block`` takes no universe,
   its outside being listed already;
 - ``keyword``: only a listed entity whose card prints this keyword counts, on
-  either side, read off its sidecar as ``outcome_event``'s ``source_keyword``
+  either polarity, read off its sidecar as ``outcome_event``'s ``source_keyword``
   is: the restriction a keyword makes, on the creatures carrying it (unleash's
   "can't block");
 - ``counter_type``: the restriction holds while the entity has a counter of
-  this type (unleash's +1/+1 counter), so an entity on the ``fires`` side
-  counts only holding one and an entity on the near-miss side only holding
+  this type (unleash's +1/+1 counter), so an entity on the ``fires`` polarity
+  counts only holding one and an entity on the near-miss polarity only holding
   none, in ``normalize_counter_type``'s spelling;
 - ``judged_type``: only a judged entity of this card type counts, on either
-  side (a battle among an attacker's defenders), compared without case;
+  polarity (a battle among an attacker's defenders), compared without case;
 - ``restriction`` (``legal_blockers`` and ``legal_targets``): the one rule
   that keeps an entity out, decided by ``rule_outcomes``
   (``legality_restrictions``: an evasion, ``tapped``, ``landwalk`` or
@@ -69,12 +69,12 @@ Parameters:
 - ``designation``: only a judged entity holding this gen-3 designation counts
   (a suspected creature);
 - ``judged_not_type``: only a judged entity without this card type counts,
-  on either side (a noncreature permanent, 506.3);
+  on either polarity (a noncreature permanent, 506.3);
 - ``restriction`` on ``legal_attackers``: ``tapped`` or ``sick`` (summoning
   sick without haste), 508.1a's two conditions, judged on a gen-3 record's
   anchor alone;
 - ``min_types``: only a judged entity with at least this many card types
-  counts, on either side (an artifact creature, 205.2b).
+  counts, on either polarity (an artifact creature, 205.2b).
 
 Without a ``restriction``, a near miss is counted only under one of the
 parameters that narrow the judged entities (``SCOPES``: ``keyword``,
@@ -115,7 +115,7 @@ from effects.domain.rule_detectors import (
     EventlessFamily,
     FamilyMatch,
     Matcher,
-    first_side,
+    first_polarity,
     register,
 )
 from effects.domain.rule_detectors import declared_values as dv
@@ -143,7 +143,7 @@ from effects.domain.rule_detectors.legality_restrictions import (
     TargetPool,
     attacker_judgements,
     blocker_judgements,
-    sides,
+    polarities,
     target_judgements,
 )
 from effects.domain.state_snapshot import EntityState, normalize_counter_type
@@ -173,7 +173,7 @@ _FIELD_OF = {
 }
 
 _Ids = tuple[str, ...]
-_Sides = tuple[_Ids, _Ids]
+_Polarities = tuple[_Ids, _Ids]
 
 
 @dataclass(frozen=True, slots=True)
@@ -245,12 +245,12 @@ class _Listed:
                    bool(params.get("responsible_static")), params.get("universe"),
                    int(params.get("at_least", 2)), bool(SCOPES & set(params)))
 
-    def __call__(self, reading: _Reading) -> _Sides:
-        inside, outside = _LIST_SIDES[self.listed](self, reading.record)
+    def __call__(self, reading: _Reading) -> _Polarities:
+        inside, outside = _LIST_POLARITIES[self.listed](self, reading.record)
         fires, near = (outside, inside) if self.fires_outside else (inside, outside)
         return fires, near if self.scoped else ()
 
-    def anchor_sides(self, record: EffectRecord) -> _Sides:
+    def anchor_polarities(self, record: EffectRecord) -> _Polarities:
         """The anchor attacker inside or outside an anchor list."""
         payload = record.payload
         anchor = payload.anchor_attacker
@@ -260,7 +260,7 @@ class _Listed:
                   else payload.min_blockers >= self.at_least)
         return ((anchor,), ()) if inside else ((), (anchor,))
 
-    def must_block_sides(self, record: EffectRecord) -> _Sides:
+    def must_block_polarities(self, record: EffectRecord) -> _Polarities:
         """The creatures a requirement makes block the anchor, and the other listed ones."""
         payload = record.payload
         if payload.must_block is None:
@@ -270,7 +270,7 @@ class _Listed:
         return (tuple(payload.must_block),
                 tuple(e for e in dict.fromkeys(listed_ids) if e not in bound))
 
-    def defender_sides(self, record: EffectRecord) -> _Sides:
+    def defender_polarities(self, record: EffectRecord) -> _Polarities:
         """The anchor's legal defenders, and outside them the universe's others."""
         payload = record.payload
         if payload.anchor_attacker is None:
@@ -282,7 +282,7 @@ class _Listed:
                             if e not in inside)
         return inside, outside
 
-    def target_sides(self, record: EffectRecord) -> _Sides:
+    def target_polarities(self, record: EffectRecord) -> _Polarities:
         """The legal targets of the candidates that target; nothing is listed outside."""
         candidates = record.payload.candidates
         if self.universe is not None:
@@ -292,17 +292,17 @@ class _Listed:
         inside = tuple(dict.fromkeys(t for c in candidates for t in c.legal_targets))
         return self._with_universe(record, inside, ())
 
-    def blocker_sides(self, record: EffectRecord) -> _Sides:
+    def blocker_polarities(self, record: EffectRecord) -> _Polarities:
         return self._with_universe(record, *self._legal_and_forbidden(record))
 
-    def attacker_sides(self, record: EffectRecord) -> _Sides:
+    def attacker_polarities(self, record: EffectRecord) -> _Polarities:
         inside, outside = self._legal_and_forbidden(record)
         anchor = getattr(record.payload, "anchor_attacker", None)
         if anchor is None:
             return self._with_universe(record, inside, outside)
         return self._anchored(record, anchor, inside, outside)
 
-    def _legal_and_forbidden(self, record: EffectRecord) -> _Sides:
+    def _legal_and_forbidden(self, record: EffectRecord) -> _Polarities:
         """The list's members, and the forbidden entities (those a static
         forbids alone under ``responsible_static``)."""
         payload = record.payload
@@ -311,7 +311,7 @@ class _Listed:
                       if not self.statics_only or f.responsible_static))
 
     def _anchored(self, record: EffectRecord, anchor: str, inside: _Ids,
-                  outside: _Ids) -> _Sides:
+                  outside: _Ids) -> _Polarities:
         """A gen-3 declaration writes one record per creature, each listing
         the declaration's whole lists: each judges its own anchor, and the
         universe's unlisted permanents are judged once, on the record whose
@@ -323,8 +323,8 @@ class _Listed:
         return (tuple(e for e in inside if e == anchor),
                 tuple(e for e in outside if _judged_here(e, anchor, listed_ids, first)))
 
-    def _with_universe(self, record: EffectRecord, inside: _Ids, outside: _Ids) -> _Sides:
-        """The sides, the universe's unlisted entities outside where the
+    def _with_universe(self, record: EffectRecord, inside: _Ids, outside: _Ids) -> _Polarities:
+        """The polarities, the universe's unlisted entities outside where the
         declaration draws one."""
         if not self._draws_universe():
             return inside, outside
@@ -349,14 +349,14 @@ def _judged_here(entity_id: str, anchor: str, listed_ids: tuple[str, ...], first
 
 
 #: How each list reads its inside and outside.
-_LIST_SIDES: dict[str, Callable[[_Listed, EffectRecord], _Sides]] = {
-    "must_attack": _Listed.anchor_sides,
-    "min_blockers": _Listed.anchor_sides,
-    "must_block": _Listed.must_block_sides,
-    "legal_defenders": _Listed.defender_sides,
-    "legal_targets": _Listed.target_sides,
-    "legal_attackers": _Listed.attacker_sides,
-    "legal_blockers": _Listed.blocker_sides,
+_LIST_POLARITIES: dict[str, Callable[[_Listed, EffectRecord], _Polarities]] = {
+    "must_attack": _Listed.anchor_polarities,
+    "min_blockers": _Listed.anchor_polarities,
+    "must_block": _Listed.must_block_polarities,
+    "legal_defenders": _Listed.defender_polarities,
+    "legal_targets": _Listed.target_polarities,
+    "legal_attackers": _Listed.attacker_polarities,
+    "legal_blockers": _Listed.blocker_polarities,
 }
 
 
@@ -425,7 +425,7 @@ class _Restricted:
                    tuple(make(params[name]) for name, make in _CANDIDATE_TESTS if name in params),
                    None if judged is None else judged == "player")
 
-    def __call__(self, reading: _Reading) -> _Sides:
+    def __call__(self, reading: _Reading) -> _Polarities:
         record, keywords_of = reading.record, reading.keywords_of
         if self.listed == "legal_blockers":
             judged = blocker_judgements(record, keywords_of, self.restriction)
@@ -433,7 +433,7 @@ class _Restricted:
             judged = attacker_judgements(record, keywords_of, self.restriction.name)
         else:
             judged = target_judgements(record, keywords_of, self.restriction, self._pool(reading))
-        return sides(judged, self.fires_when)
+        return polarities(judged, self.fires_when)
 
     def _pool(self, reading: _Reading) -> TargetPool:
         record = reading.record
@@ -453,7 +453,7 @@ class _Restricted:
 
 
 #: A filter of the judged entities with its declared value bound: whether an
-#: entity on the ``fires`` side (``True``) or the near miss counts.
+#: entity on the ``fires`` polarity (``True``) or the near miss counts.
 _EntityTest = Callable[[EntityState, "SidecarLookup | None", bool], bool]
 
 
@@ -467,7 +467,7 @@ class _PrintsKeyword:
 
 @dataclass(frozen=True, slots=True)
 class _HoldsCounter:
-    """On the ``fires`` side an entity holding the counter, on the near miss one without."""
+    """On the ``fires`` polarity an entity holding the counter, on the near miss one without."""
 
     counter: str
 
@@ -552,7 +552,7 @@ class MembershipMatcher:
 
     listed: str
     subkind: PlayabilitySubkind
-    sides: Callable[[_Reading], _Sides]
+    polarities: Callable[[_Reading], _Polarities]
     tests: tuple[_EntityTest, ...]
     keywords: KeywordReading = field(default_factory=KeywordReading)
 
@@ -566,11 +566,12 @@ class MembershipMatcher:
         if record.kind is not RecordKind.PLAYABILITY or record.subkind is not self.subkind:
             return None
         reading = _Reading(record, lines, self.keywords.of(lines).keywords_of)
-        fires, near = self.sides(reading)
-        side = first_side(self._kept(reading, fires, True), self._kept(reading, near, False))
-        if side is None:
+        fires, near = self.polarities(reading)
+        first = first_polarity(self._kept(reading, fires, True),
+                               self._kept(reading, near, False))
+        if first is None:
             return None
-        polarity, judged = side
+        polarity, judged = first
         condition, outcome = _roles(record, self.listed, judged)
         return FamilyMatch(polarity, polarity is Polarity.FIRES, condition, outcome)
 

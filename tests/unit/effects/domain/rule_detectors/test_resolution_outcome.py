@@ -42,7 +42,7 @@ def test_targeted_counts_only_stack_objects_that_had_a_target(by_kind):
     assert FAMILY.match(untargeted, None, {"outcome": "fizzled", "targeted": True}) is None
 
 
-def test_an_outcome_outside_both_sides_shows_nothing(by_kind):
+def test_an_outcome_outside_both_polarities_shows_nothing(by_kind):
     record = _resolved(by_kind)
     declined = replace(record,
                        payload=replace(record.payload, outcome=ResolutionOutcome.DECLINED))

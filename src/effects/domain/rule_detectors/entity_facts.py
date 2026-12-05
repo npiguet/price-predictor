@@ -3,7 +3,7 @@
 Not a family: the entity reads several families share, so "a copy", "a
 merged permanent" or "holding a designation" means one thing whichever
 family a declaration names. A read returns None where the record cannot
-say, and an unreadable fact puts an entity on neither side of a rule.
+say, and an unreadable fact puts an entity on neither polarity of a rule.
 """
 
 from __future__ import annotations

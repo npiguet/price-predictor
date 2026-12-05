@@ -82,7 +82,7 @@ def test_a_scenario_declaring_no_detector_tags_nothing():
     assert tag_record(make_record(), index).tags == ()
 
 
-def test_a_record_whose_outcome_disagrees_with_its_side_goes_on_the_review_list():
+def test_a_record_whose_outcome_disagrees_with_its_polarity_goes_on_the_review_list():
     """Story 1 acceptance 5: ``observed != (polarity == fires)``."""
     index = _index(("704.5f-1", ("704.5f",), _Fixed(FamilyMatch(Polarity.DOES_NOT_FIRE, True))))
     result = tag_record(make_record(), index)
@@ -94,7 +94,7 @@ def test_a_record_whose_outcome_disagrees_with_its_side_goes_on_the_review_list(
 
 def test_an_outcome_the_record_cannot_show_goes_on_no_review_list():
     """A family answering ``observed=None`` (the outcome is filed in another
-    record) counts the record's side and disagrees with nothing."""
+    record) counts the record's polarity and disagrees with nothing."""
     index = _index(("704.5a-1", ("704.5a",), _Fixed(FamilyMatch(Polarity.FIRES, None, ("P1",)))))
     result = tag_record(make_record(), index)
     (tag,) = result.tags

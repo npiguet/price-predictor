@@ -74,13 +74,13 @@ class TestQualifiers:
         first, other = list(dict.fromkeys(e.type.value for e in record.payload.events))[:2]
         missing = next(t.value for t in EventType
                        if t not in {e.type for e in record.payload.events})
-        sides = {
+        polarities = {
             ("with_event", other): Polarity.FIRES,
             ("without_event", other): Polarity.DOES_NOT_FIRE,
             ("with_event", missing): Polarity.DOES_NOT_FIRE,
             ("without_event", missing): Polarity.FIRES,
         }
-        for (name, value), polarity in sides.items():
+        for (name, value), polarity in polarities.items():
             found = FAMILY.match(record, gen3_sidecars, _on_its_api(
                 record, gen3_sidecars, {"event": first, name: value}))
             assert found.polarity is polarity, (name, value)

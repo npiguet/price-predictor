@@ -24,7 +24,7 @@ class TestSourceDies:
     victim: a creature with power above 0 dealt damage in the first-strike
     step, dying there having dealt none. A step in which no such creature
     dies, a 0-power creature dying, and a creature dying in the regular step
-    having dealt none there are neither side."""
+    having dealt none there are neither polarity."""
 
     DECLARED = {"event": "damage_dealt", "combat": True, "source_dies": True}
 
@@ -87,14 +87,14 @@ class TestSourceDies:
         assert found.polarity is Polarity.DOES_NOT_FIRE and not found.observed
         assert victim in found.outcome
 
-    def test_a_victim_dying_in_the_regular_step_is_neither_side(self, by_kind):
+    def test_a_victim_dying_in_the_regular_step_is_neither_polarity(self, by_kind):
         """A first striker killed in the regular step dealt its damage in the
         first-strike step's record, so this one shows it dealing none; a
         creature without first strike dying there is no first striker's victim."""
         struck, _victim = self._struck(by_kind, "regular")
         assert FAMILY.match(struck, None, self.DECLARED) is None
 
-    def test_a_zero_power_victim_is_neither_side(self, by_kind):
+    def test_a_zero_power_victim_is_neither_polarity(self, by_kind):
         """A 0-power creature dealt no damage because it had none to deal."""
         struck_first, _victim = self._struck(by_kind, "first_strike", power=0)
         assert FAMILY.match(struck_first, None, self.DECLARED) is None
@@ -103,13 +103,13 @@ class TestSourceDies:
         struck, _victim = self._struck(by_kind, None)
         assert FAMILY.match(struck, None, self.DECLARED) is None
 
-    def test_a_damage_step_in_which_no_creature_dies_is_neither_side(self, by_kind):
+    def test_a_damage_step_in_which_no_creature_dies_is_neither_polarity(self, by_kind):
         """An ordinary unblocked attack, or a block both creatures survive:
         no creature dies, so nothing shows whether the damage was dealt at once."""
         record, dealt = self._combat(by_kind)
         assert FAMILY.match(self._events(record, dealt), None, self.DECLARED) is None
 
-    def test_a_creature_dying_that_was_dealt_no_damage_there_is_neither_side(self, by_kind):
+    def test_a_creature_dying_that_was_dealt_no_damage_there_is_neither_polarity(self, by_kind):
         record, dealt = self._combat(by_kind)
         bystander = next(e.id for e in record.state.entities
                          if "creature" in {t.lower() for t in e.types}
@@ -118,7 +118,7 @@ class TestSourceDies:
         died = self._events(record, (*dealt, self._dies(bystander)))
         assert FAMILY.match(died, None, self.DECLARED) is None
 
-    def test_false_flips_the_sides(self, by_kind):
+    def test_false_flips_the_polarities(self, by_kind):
         record, dealt = self._combat(by_kind)
         striker = dealt[0]
         declared = {**self.DECLARED, "source_dies": False}

@@ -59,7 +59,7 @@ def test_a_pt_boost_fires_the_pt_field(by_kind):
 
 def test_a_pt_set_alone_fires_value_equals(by_kind):
     """208.2a's ``=`` asks for a set base P/T: an anthem's boost is never its
-    ``fires`` side, and no near miss either without a scope."""
+    ``fires`` polarity, and no near miss either without a scope."""
     record = next(r for r in by_kind("continuous")
                   if any(c.pt_boost != (0, 0) for c in r.payload.contributions)
                   and all(c.set_pt is None for c in r.payload.contributions))
@@ -215,7 +215,7 @@ class TestT030Parameters:
         assert FAMILY.match(self._carriers_as(record, face_state="front"), None, declared) is None
         assert FAMILY.needs(declared) == {"face_state"}
 
-    def test_a_designation_counts_where_it_explains_the_side(self, by_kind):
+    def test_a_designation_counts_where_it_explains_the_polarity(self, by_kind):
         record = _keyword_grant(by_kind)
         record = replace(record, payload=ContinuousPayload(contributions=tuple(
             c for c in record.payload.contributions if _GRANTED in c.keywords)))
@@ -227,7 +227,7 @@ class TestT030Parameters:
             replace(c, keywords=()) for c in record.payload.contributions)))
         lacking = self._carriers_as(stripped, designations=())
         assert FAMILY.match(lacking, None, declared).polarity is Polarity.DOES_NOT_FIRE
-        # Granted to an entity lacking it, or withheld from one holding it: neither side.
+        # Granted to an entity lacking it, or withheld from one holding it: neither polarity.
         assert FAMILY.match(self._carriers_as(record, designations=()), None, declared) is None
         assert FAMILY.match(self._carriers_as(stripped, designations=("suspected",)), None,
                             declared) is None

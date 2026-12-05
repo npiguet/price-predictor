@@ -2,7 +2,7 @@
 
 A stack object leaves the stack ``resolved``, ``fizzled`` (every target
 became illegal, 608.2b), ``partially_fizzled``, ``declined`` or ``countered``
-(701.6a). A rule about leaving the stack is on its ``fires`` side when the
+(701.6a). A rule about leaving the stack is on its ``fires`` polarity when the
 outcome is the one it names, and on its near miss when the outcome is one of
 ``near``. The near miss is counted only where ``keyword``, ``source_keyword``,
 ``ability_kind`` or ``targeted`` says which stack objects the rule speaks for
@@ -19,7 +19,7 @@ naming ``countered``, and every other outcome is the effect half's own.
 
 Parameters:
 
-- ``outcome`` (required): the outcome on the ``fires`` side;
+- ``outcome`` (required): the outcome on the ``fires`` polarity;
 - ``near``: the outcomes of the near miss, ``["resolved"]`` by default;
 - ``keyword``: the record acts through this keyword's line (ward's
   trigger, the half that counters or resolves);

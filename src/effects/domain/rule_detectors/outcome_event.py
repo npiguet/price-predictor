@@ -3,7 +3,7 @@
 Many rules are stated by what a resolution does: a permanent spell enters the
 battlefield (608.3a), an instant goes to the graveyard (608.2n), a token or a
 delayed trigger is created, a planeswalker enters with loyalty counters. A
-record shows such a rule on its ``fires`` side when its effect half holds the
+record shows such a rule on its ``fires`` polarity when its effect half holds the
 event. A cost half holds no events, only a summary of what was paid, so a cost
 is no outcome this family reads. A ``combat`` record's damage step and a
 ``turn_action`` record's action list their events too, and a declaration of
@@ -27,7 +27,7 @@ Parameters:
   (``Treasure``, ``Food``: a kind rule 111.10 defines);
 - ``min_count``: how many such events the record must hold, 1 by default;
 - ``api``: the acting line's script API type (``ChangeZone``, ``Token`` …),
-  which restricts both sides to resolutions of that API; or a list of them,
+  which restricts both polarities to resolutions of that API; or a list of them,
   any of which counts (``["Pump", "PumpAll"]``: one mechanic two APIs carry);
 - ``api_in_chain``: true to let ``api`` name any segment of the acting line's
   chain, a sub-ability as well as the root (Aura Graft's ``Attach`` below its
@@ -37,14 +37,14 @@ Parameters:
 - ``keyword``: the acting line is the line this keyword produced (``Equip``,
   ``Cycling``, ``Outlast``: an ability a keyword generates acts through the
   keyword's own line, whose API is no API of its own), compared in
-  ``keyword_names``' spelling; like ``api`` it restricts both sides, and
+  ``keyword_names``' spelling; like ``api`` it restricts both polarities, and
   given beside ``api`` a line either names counts (an Attach resolution or
   an equip, both of which attach);
 - ``source_keyword``: the acting line's card prints this keyword on any of its
   lines, read off its sidecar as ``verdict_bit`` reads it: an enters-with-
   counters keyword (amplify, modular, sunburst, bloodthirst, graft) works in
   the permanent spell's resolution, whose acting line is the implicit spell,
-  no keyword's; it restricts both sides too;
+  no keyword's; it restricts both polarities too;
 - ``candidate`` (``cast`` or ``activated``, as ``acting_line.ability_kind``
   reads the acting key): the acting ability is its card's cast or an
   activated ability. ``source_keyword`` is the card's, so a declaration about
@@ -63,13 +63,13 @@ Parameters:
   another root API);
 - ``absent``: true where the rule is that the event does *not* happen (a token
   whose characteristics the battlefield forbids, a duration already over): the
-  half without the event is the ``fires`` side and the one holding it the near
+  half without the event is the ``fires`` polarity and the one holding it the near
   miss; it needs ``api`` or ``keyword``, or every other resolution would fire;
 - ``source_token_kind``: the acting ability's source is a token of this kind
   (a Food's or a Clue's own ability).
 
 Qualifiers. A rule stated about *which* such event happened is on its
-``fires`` side when one of the events meets every qualifier given, and on its
+``fires`` polarity when one of the events meets every qualifier given, and on its
 near miss when the record holds such events and none meets them (a creature
 leaving the battlefield that was not in combat). As for the unqualified
 near miss, that is counted only when ``api``, ``keyword`` or
@@ -118,14 +118,14 @@ miss of every rule about which creature it moved.
   creature with power above 0 that such an event deals damage to in the
   first-strike damage step (the snapshot's ``combat_substep``) and that dies
   in the record having dealt none of them. Every other record is neither
-  side: one in which no such creature dies (an ordinary unblocked attack), a
+  polarity: one in which no such creature dies (an ordinary unblocked attack), a
   0-power creature dying (it had no damage to deal), and a creature dying in
   the regular step having dealt none there (a first striker that dealt its
   damage in the first-strike step's record).
 
 A qualifier cannot be combined with ``absent``.
 
-Record filters, which narrow both sides to records whose acting source or
+Record filters, which narrow both polarities to records whose acting source or
 targets are of one kind: ``source_type`` (the source card, as the
 snapshot shows it, has this card type: a resolving artifact spell, an
 instant), ``acting_face`` (``front`` or ``alternative``: an acting key on
@@ -138,7 +138,7 @@ A record kind lists only some event types (``emittable_events``): a
 declaration asking its kind for one it never lists is set aside by the index
 as untaggable. On a degraded worker's record a missing event only the engine
 hooks build may have happened, so neither an ``absent`` declaration's
-``fires`` side nor a scoped near miss is read there; a forced resolution's
+``fires`` polarity nor a scoped near miss is read there; a forced resolution's
 fork forwards the hook events, so its missing event reads as real.
 
 Entities. The condition entities are the acting ability's source, its
@@ -149,7 +149,7 @@ spell copy, a permanent copy, a retarget or a venture, which Forge names no
 subject for, the object it happened to), and for a card a ``zone_change``
 moves out of a hand or a library, its owner too, whose cards discarded,
 drawn or milled and library events count the move. A tag whose outcome is an
-absence — an ``absent`` declaration's ``fires`` side, a scoped near miss
+absence — an ``absent`` declaration's ``fires`` polarity, a scoped near miss
 holding no such event — names as its outcome entities where the outcome
 would have fallen: the acting clause's targets as the effect half's refs
 block holds them, else its controller (``actor_player``), so a rule test

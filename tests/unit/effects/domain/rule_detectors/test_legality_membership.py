@@ -257,7 +257,7 @@ class TestKeywordAndCounter:
         found = FAMILY.match(edited, gen3_sidecars, self._declared(keyword))
         assert found.polarity is Polarity.DOES_NOT_FIRE and entity_id in found.entities
 
-    def test_a_carrier_on_the_side_its_counter_does_not_explain_is_not_counted(
+    def test_a_carrier_on_the_polarity_its_counter_does_not_explain_is_not_counted(
             self, by_kind, gen3_sidecars):
         record, entity_id, keyword = self._carrier(by_kind, gen3_sidecars)
         for counters, forbidden in (({}, True), ({"P1P1": 2}, False)):
@@ -378,7 +378,7 @@ class TestAttackerRestrictions:
         assert (found.polarity, found.condition) == (Polarity.FIRES, ("E3",))
         assert FAMILY.match(self._anchor("E2"), None, declared) is None
 
-    def test_a_kept_out_creature_neither_tapped_nor_sick_shows_no_side(self):
+    def test_a_kept_out_creature_neither_tapped_nor_sick_shows_no_polarity(self):
         for restriction in ("tapped", "sick"):
             assert FAMILY.match(self._anchor("E3"), None,
                                 {"list": "legal_attackers", "restriction": restriction}) is None

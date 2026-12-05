@@ -1,7 +1,7 @@
 """Detector family ``trigger_mode``: a trigger evaluated, fired or not.
 
-A ``trigger`` record says which side of a triggering rule it is on:
-``fired`` true is the rule's ``fires`` side, a trigger Forge ran (gen-3: its
+A ``trigger`` record says which polarity of a triggering rule it is on:
+``fired`` true is the rule's ``fires`` polarity, a trigger Forge ran (gen-3: its
 condition held and it went on the stack, ``onTriggerRun``; an evaluation that
 held and never ran writes no record), false its near miss, an evaluation
 whose condition did not hold. The trigger
@@ -21,7 +21,7 @@ Parameters, each a condition of the rule rather than of a card:
 - ``origin``, ``destination``: a ``ChangesZone`` trigger's zones, compared
   without case and as sets: a script's comma list holds a declared zone, and
   its ``Any`` holds a zone of ordinary play (``ORDINARY_ZONES``) the script's
-  other side is not alone;
+  other polarity is not alone;
 - ``phase``: a ``Phase`` trigger's ``Phase$`` (``EndCombat``, ``Upkeep``),
   compared as written;
 - ``script_param``: the trigger's segment holds this parameter, a name or a
@@ -48,7 +48,7 @@ evaluated:
 - ``source_designation``: a gen-3 designation the trigger's condition reads
   on its source (``harnessed``, ``solved``): a fired trigger counts only
   with its source holding it, an unfired one only with its source lacking
-  it, so each side is the one the designation explains;
+  it, so each polarity is the one the designation explains;
 - ``source_subtype``: the trigger's source has this subtype (``Class``,
   ``Case``), compared without case;
 - ``outcome_event``'s subject qualifiers (``subject_face_state``,
@@ -156,7 +156,7 @@ def _zone_fits(found: Mapping[str, str], name: str, wanted: str) -> bool:
 def _any_holds(found: Mapping[str, str], name: str, declared: frozenset[str]) -> bool:
     """``Any`` holds a zone of ordinary play (:data:`ORDINARY_ZONES`: a rare
     zone's trigger is a rule of its own) other than the one the script's other
-    side is alone, since no card moves from a zone to itself."""
+    polarity is alone, since no card moves from a zone to itself."""
     other = found.get(_SCRIPT_PARAMS["destination" if name == "origin" else "origin"])
     return declared <= ORDINARY_ZONES and (other is None or _zones(other) != declared)
 
@@ -261,7 +261,7 @@ class TriggerMatcher:
     def __call__(self, record: EffectRecord, lines: SidecarLookup | None) -> FamilyMatch | None:
         if record.kind is not RecordKind.TRIGGER or not self._selected(record, lines):
             return None
-        return self._side(record)
+        return self._polarity(record)
 
     def _selected(self, record: EffectRecord, lines: SidecarLookup | None) -> bool:
         """Whether the trigger is one the declaration names, before its fired bit."""
@@ -310,7 +310,7 @@ class TriggerMatcher:
         return wanted is None or any(
             wanted in {s.lower() for s in e.subtypes} for e in sources)
 
-    def _side(self, record: EffectRecord) -> FamilyMatch | None:
+    def _polarity(self, record: EffectRecord) -> FamilyMatch | None:
         fired = record.payload.fired
         if self.designation is not None:
             held = [has_designation(entity, self.designation)

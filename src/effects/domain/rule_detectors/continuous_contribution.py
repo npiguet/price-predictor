@@ -2,7 +2,7 @@
 
 A ``continuous`` record lists, per affected entity, what the acting static
 contributes: a P/T boost, keywords, types, colours. A rule about a layer's
-effect is on its ``fires`` side when some contribution carries it, and on its
+effect is on its ``fires`` polarity when some contribution carries it, and on its
 near miss when the static applies to the board and contributes nothing of it.
 The near miss is counted only where a scoping parameter (``SCOPES``) says
 which statics the rule speaks for: without one, every static of the corpus
@@ -33,9 +33,9 @@ Parameters:
   a name -> value map as ``outcome_event`` reads it (``{"Condition":
   "MaxSpeed"}``, ``{"IsPresent": "Card.Self+IsSolved"}``);
 - ``affected_face_state``: only contributions to an entity in this gen-3 face
-  state count, on either side (a flipped permanent, a face-down one);
+  state count, on either polarity (a flipped permanent, a face-down one);
 - ``designation``: the contribution is the work of a gen-3 designation
-  (``suspected``): a contribution counts on the ``fires`` side only to an
+  (``suspected``): a contribution counts on the ``fires`` polarity only to an
   entity holding it, and the near miss is the static contributing nothing to
   an entity lacking it.
 
@@ -43,7 +43,7 @@ The condition entity is the static's host (``acting_line.source_ids``: a
 ``continuous`` record names no source, so the battlefield entity printed by
 or made from the static's script file); the outcome entities are the
 contributions' entities, those carrying the contribution on the ``fires``
-side, every one the static applies to on the near miss.
+polarity, every one the static applies to on the near miss.
 
 Prior art: ``effect_targets`` derives the P/T, keyword, type and colour
 targets of a ``continuous`` record from the same contributions.
@@ -249,7 +249,7 @@ class ContributionMatcher:
         contributions = self._affected(record)
         if not contributions:
             return None
-        carrying, applied = self._sides(record, contributions)
+        carrying, applied = self._polarities(record, contributions)
         host = source_ids(record)
         if carrying:
             return FamilyMatch(Polarity.FIRES, True, host, carrying)
@@ -286,7 +286,7 @@ class ContributionMatcher:
         return conditioned_on_counters(line.script_text if line else None,
                                        self.counter_condition)
 
-    def _sides(self, record: EffectRecord, contributions: tuple[Contribution, ...]
+    def _polarities(self, record: EffectRecord, contributions: tuple[Contribution, ...]
                ) -> tuple[tuple[str, ...], tuple[str, ...]]:
         """``(carrying, applied)``: the entities a contribution carrying the
         declared field reaches, and every entity the static applies to; under a

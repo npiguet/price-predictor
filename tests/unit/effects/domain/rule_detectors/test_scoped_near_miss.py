@@ -155,7 +155,7 @@ class TestVigilance:
         record = self._attack_without_vigilance(by_kind)
         assert COMBAT_KEYWORD.match(record, None, {"keyword": "vigilance"}) is None
 
-    def test_it_is_the_fires_side_of_attackers_tapping(self, by_kind):
+    def test_it_is_the_fires_polarity_of_attackers_tapping(self, by_kind):
         record = self._attack_without_vigilance(by_kind)
         found = COMBAT_KEYWORD.match(record, None, {"keyword": "vigilance",
                                                     "fires_when": "absent"})

@@ -144,7 +144,7 @@ def test_trample_over_planeswalkers_judges_only_the_step_it_strikes_in():
 
 
 def test_vigilance_fires_on_its_carriers_and_has_no_near_miss():
-    """An attacker without vigilance is 508.1f's ``fires`` side, and says
+    """An attacker without vigilance is 508.1f's ``fires`` polarity, and says
     nothing of vigilance."""
     vigilant = _creature("E1", ("vigilance",), combat=_attacking())
     plain = _creature("E2", seat=_Seat(tapped=True), combat=_attacking())
@@ -154,7 +154,7 @@ def test_vigilance_fires_on_its_carriers_and_has_no_near_miss():
     assert FAMILY.match(_combat([plain]), None, {"keyword": "vigilance"}) is None
 
 
-def test_vigilance_absent_puts_the_tapped_attacker_on_the_fires_side():
+def test_vigilance_absent_puts_the_tapped_attacker_on_the_fires_polarity():
     """508.1f: an attacker without vigilance is tapped by attacking."""
     plain = _creature("E2", seat=_Seat(tapped=True), combat=_attacking())
     found = FAMILY.match(_combat([plain]), None,
@@ -440,7 +440,7 @@ _PLAYED = Path(__file__).parents[4] / "fixtures" / "effects" / "directed-702.19e
     ("702.19f", {"keyword": "trample_over_planeswalkers", "defender": "gone",
                  "fires_when": "absent"}),
 ])
-def test_a_played_gone_planeswalker_fork_reads_both_sides(rule, params):
+def test_a_played_gone_planeswalker_fork_reads_both_polarities(rule, params):
     import json
 
     from effects.infrastructure.record_codec import record_from_dict
@@ -449,7 +449,7 @@ def test_a_played_gone_planeswalker_fork_reads_both_sides(rule, params):
     at = next(i for i, line in enumerate(lines) if json.loads(line).get("aimed_at") == [rule])
     records = [record_from_dict(json.loads(line)) for line in lines[at:at + 2]]
     assert [record.fork for record in records] == [True, False]
-    sides = {record.fork: FAMILY.match(record, None, params) for record in records}
-    assert (sides[False].polarity, sides[False].observed) == (Polarity.FIRES, True)
-    assert (sides[True].polarity, sides[True].observed) == (Polarity.DOES_NOT_FIRE, False)
-    assert sides[True].outcome == sides[False].outcome == ("P1",)
+    polarities = {record.fork: FAMILY.match(record, None, params) for record in records}
+    assert (polarities[False].polarity, polarities[False].observed) == (Polarity.FIRES, True)
+    assert (polarities[True].polarity, polarities[True].observed) == (Polarity.DOES_NOT_FIRE, False)
+    assert polarities[True].outcome == polarities[False].outcome == ("P1",)

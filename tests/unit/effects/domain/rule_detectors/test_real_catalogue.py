@@ -89,7 +89,7 @@ def _normalised(family: str, params) -> str:
     case, lists in order, defaults dropped."""
     defaults = {k: _norm(v) for k, v in _DEFAULTS.get(family, {}).items()}
     if family == "rewrite_event" and params.get("prevention"):
-        defaults.pop("result")  # a prevention's fires side is every preventing result
+        defaults.pop("result")  # a prevention's fires polarity is every preventing result
     kept = {k: _norm(v) for k, v in params.items() if defaults.get(k, object()) != _norm(v)}
     return json.dumps(kept, sort_keys=True)
 

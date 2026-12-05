@@ -142,16 +142,16 @@ class FamilyMatch:
         return tuple(dict.fromkeys((*self.condition, *self.outcome)))
 
 
-#: A declaration compiled by its family: the declaration's side of its rule in
+#: A declaration compiled by its family: the declaration's polarity of its rule in
 #: one record (read with the sidecar lines), or None where the record does not
 #: show it.
 Matcher = Callable[[EffectRecord, SidecarLookup | None], FamilyMatch | None]
 
 
-def first_side(fires: Sequence[str], spared: Sequence[str]
+def first_polarity(fires: Sequence[str], spared: Sequence[str]
                ) -> tuple[Polarity, tuple[str, ...]] | None:
-    """The side a family judging entities one by one reports: the entities it
-    judged on the ``fires`` side where there are any, else those the rule's
+    """The polarity a family judging entities one by one reports: the entities it
+    judged on the ``fires`` polarity where there are any, else those the rule's
     condition spared; None where it judged none."""
     for polarity, judged in ((Polarity.FIRES, fires), (Polarity.DOES_NOT_FIRE, spared)):
         if judged:
@@ -205,7 +205,7 @@ class DetectorFamily(Protocol):
 
     def match(self, record: EffectRecord, lines: SidecarLookup | None,
               params: Mapping[str, Any]) -> FamilyMatch | None:
-        """The record's side of the rule, or None where the record does not
+        """The record's polarity of the rule, or None where the record does not
         show it: what ``compile(params)`` finds in it."""
         ...
 
@@ -319,7 +319,7 @@ class KindPlan:
 
     def found(self, record: EffectRecord,
               lines: SidecarLookup | None) -> Iterator[tuple[Scenario, FamilyMatch]]:
-        """Each scenario of which ``record`` shows a side, in index order."""
+        """Each scenario of which ``record`` shows a polarity, in index order."""
         results: list[Any] = [_UNRUN] * len(self.matchers)
         for scenario, slot in self.scenarios:
             if results[slot] is _UNRUN:
@@ -482,7 +482,7 @@ def _merge(rule: str, found: Iterable[RuleTag]) -> RuleTag:
     """Several scenarios of one rule on one record: ``fires`` if any says so,
     else ``does_not_fire``, else ``other``; each role the union of that role
     over the scenarios (research R1); observed where any readable one of the
-    chosen side says so, None where none of them is readable."""
+    chosen polarity says so, None where none of them is readable."""
     found = list(found)
     best = min(found, key=lambda tag: _ORDER[tag.polarity])
     condition = tuple(dict.fromkeys(e for tag in found for e in tag.condition))

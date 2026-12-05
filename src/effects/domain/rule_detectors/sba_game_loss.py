@@ -2,7 +2,7 @@
 
 704.5a: a player at 0 or less life loses; 704.5c: a player with ten or more
 poison counters loses. The record whose events take a player there (a
-resolution's effect half, or a combat) shows the rule; its ``fires`` side is
+resolution's effect half, or a combat) shows the rule; its ``fires`` polarity is
 a player whose life or poison, after the record's own changes, crosses the
 line, and its near miss a player who lost life or gained poison and stayed
 short of it. ``observed`` is the game ending against that player: a
@@ -16,7 +16,7 @@ has infect (poison counters instead, 702.90b), and every other hit to a
 player is filed with its own ``life_change``.
 
 A player the record takes over the other check's line too (a combat dealing
-lethal damage and the tenth poison counter at once) is on neither side: the
+lethal damage and the tenth poison counter at once) is on neither polarity: the
 game's end cannot say which rule ended it.
 
 The collector writes a non-combat kill's game end in a record of its own
@@ -26,7 +26,7 @@ battlefield, not the game's end; only an ability that ends the game outright,
 a ``WinsGame`` or ``LosesGame`` line, holds it, ``emittable_events``), so an
 effect half holding no game-end event (:data:`_GAME_END`) has its outcome
 unreadable (``observed`` None). The game-end record itself
-shows no side: its board is read at the game's end, with the loser gone. A
+shows no polarity: its board is read at the game's end, with the loser gone. A
 combat record holds its damage step's game end.
 """
 
@@ -43,7 +43,7 @@ from effects.domain.rule_detectors import (
     EventlessFamily,
     FamilyMatch,
     Matcher,
-    first_side,
+    first_polarity,
     register,
 )
 from effects.domain.state_snapshot import PlayerState
@@ -100,7 +100,7 @@ class SbaGameLoss(EventlessFamily):
             raise ValueError(f"sba_game_loss: unknown check {check!r}; known: {sorted(CHECKS)}")
 
     def compile(self, params: Mapping[str, Any]) -> Matcher:
-        return GameLossMatcher(_CHECK_SIDES[params.get("check")])
+        return GameLossMatcher(_CHECK_POLARITIES[params.get("check")])
 
     def match(self, record: EffectRecord, lines: SidecarLookup | None,
               params: Mapping[str, Any]) -> FamilyMatch | None:
@@ -118,25 +118,25 @@ class _Toll:
     poisoned: bool
 
 
-def _life_side(toll: _Toll) -> bool | None:
-    """``life_zero``'s side of a player: None where no life was lost or poison
+def _life_polarity(toll: _Toll) -> bool | None:
+    """``life_zero``'s polarity of a player: None where no life was lost or poison
     would end the game first."""
     if toll.loss <= 0 or toll.poisoned:
         return None
     return toll.dead
 
 
-def _poison_side(toll: _Toll) -> bool | None:
-    """``poison_ten``'s side of a player: None where no poison was gained or
+def _poison_polarity(toll: _Toll) -> bool | None:
+    """``poison_ten``'s polarity of a player: None where no poison was gained or
     life loss would end the game first."""
     if toll.poison <= 0 or toll.dead:
         return None
     return toll.poisoned
 
 
-#: Each check's side of a player: True on the ``fires`` side, False spared, None unjudged.
-_CHECK_SIDES: dict[str, Callable[[_Toll], bool | None]] = {
-    "life_zero": _life_side, "poison_ten": _poison_side}
+#: Each check's polarity of a player: True on the ``fires`` polarity, False spared, None unjudged.
+_CHECK_POLARITIES: dict[str, Callable[[_Toll], bool | None]] = {
+    "life_zero": _life_polarity, "poison_ten": _poison_polarity}
 
 
 def _toll(record: EffectRecord, player: PlayerState) -> tuple[_Toll, bool]:
@@ -151,7 +151,7 @@ def _toll(record: EffectRecord, player: PlayerState) -> tuple[_Toll, bool]:
 class GameLossMatcher:
     """A compiled ``sba_game_loss`` declaration."""
 
-    side_of: Callable[[_Toll], bool | None]
+    polarity_of: Callable[[_Toll], bool | None]
 
     def __call__(self, record: EffectRecord, lines: SidecarLookup | None) -> FamilyMatch | None:
         if not record.is_effect_half and record.kind is not RecordKind.COMBAT:
@@ -161,7 +161,7 @@ class GameLossMatcher:
         fires, spared, observed = self._players(record)
         # The player's life or poison is both what the check reads and
         # where the game loss falls.
-        first = first_side(fires, spared)
+        first = first_polarity(fires, spared)
         if first is None:
             return None
         polarity, judged = first
@@ -170,22 +170,22 @@ class GameLossMatcher:
                            judged, judged)
 
     def _players(self, record: EffectRecord) -> tuple[list[str], list[str], list[str]]:
-        """The players on the ``fires`` side, the spared ones, and those the
+        """The players on the ``fires`` polarity, the spared ones, and those the
         record shows lost."""
         fires, spared, observed = [], [], []
         for player in record.state.players:
-            side, lost = self._judge(record, player)
-            if side is None:
+            polarity, lost = self._judge(record, player)
+            if polarity is None:
                 continue
-            (fires if side else spared).append(player.id)
+            (fires if polarity else spared).append(player.id)
             if lost:
                 observed.append(player.id)
         return fires, spared, observed
 
     def _judge(self, record: EffectRecord, player: PlayerState) -> tuple[bool | None, bool]:
-        """``(side, lost)`` of one player; the side None where the check leaves them out."""
+        """``(polarity, lost)`` of one player; the polarity None where the check leaves them out."""
         toll, lost = _toll(record, player)
-        return self.side_of(toll), lost
+        return self.polarity_of(toll), lost
 
 
 FAMILY = register(SbaGameLoss())

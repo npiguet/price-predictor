@@ -2,7 +2,7 @@
 
 A ``decision`` record lists the candidates a player could play and, for each,
 the verdict bits the rules decided. A restricting rule (a sorcery's timing,
-"can't be cast", "no legal target") is on its ``fires`` side when a
+"can't be cast", "no legal target") is on its ``fires`` polarity when a
 candidate's bit takes the value the restriction gives it, by default false.
 
 Parameters:
@@ -11,14 +11,14 @@ Parameters:
   or on gen-3 records ``timing`` or ``failed_check``;
 - ``check``: with ``bit = failed_check``, the ``failed_checks`` identifier
   (:class:`PlayabilityCheck`, ``land_play_limit`` among them);
-- ``fires_when``: the bit's value on the ``fires`` side, ``false`` by default;
+- ``fires_when``: the bit's value on the ``fires`` polarity, ``false`` by default;
 - ``responsible_static``: true to count only candidates a static restricts.
 
 The near miss of an ``affordable`` rule is a candidate failing no check but
 ``cost`` (its ``failed_checks``): one a timing, a zone or a limit also keeps
 from being played says nothing of what its cost allows.
 
-The candidates a rule speaks for, each filter narrowing both sides:
+The candidates a rule speaks for, each filter narrowing both polarities:
 
 - ``land_play``: true for land-play candidates only (FR-033a), false for
   every other;
@@ -64,11 +64,11 @@ The candidates a rule speaks for, each filter narrowing both sides:
   targeting clause (one segment with ``ValidTgts$``), whose ``TargetMin$``
   is at least this; read off the sidecar, so a candidate whose line it
   dropped is unreadable. Its ``legal_targets`` are then that clause's, and
-  with ``some_legal_target`` the ``fires`` side of ``has_legal_target``
+  with ``some_legal_target`` the ``fires`` polarity of ``has_legal_target``
   false is a clause that has a legal object but fewer than it must name,
   which it cannot name twice (601.2c: Undo with one creature out). A
   candidate with no legal choice whose clause has as many legal objects as
-  its ``TargetMin$`` or more is on neither side: a restriction over the
+  its ``TargetMin$`` or more is on neither polarity: a restriction over the
   chosen set (different controllers, a shared type) decides it, not the
   count;
 - ``some_legal_target``: the candidate's ``legal_targets`` list is (true) or
@@ -82,7 +82,7 @@ The candidates a rule speaks for, each filter narrowing both sides:
   off the candidate's provenance key, whose ``face`` counts the card's faces
   from 0; which kind of second face it is, the key does not say.
 
-A candidate a filter cannot read is on neither side.
+A candidate a filter cannot read is on neither polarity.
 
 The verdict bits are the verdict head's, read at ``[ACT]`` (the candidate is
 the acting line), which is no entity. The condition entity is the
@@ -470,7 +470,7 @@ class VerdictMatcher:
 
     bit: str
     check: str | None
-    #: The bit's value on the ``fires`` side. A failed_check "bit" reads true
+    #: The bit's value on the ``fires`` polarity. A failed_check "bit" reads true
     #: where the check passed, so the default false is a candidate the named
     #: check failed.
     fires_when: bool

@@ -3,10 +3,10 @@
 A ``rewrite`` record is written whenever a replacement or prevention effect
 is checked against an event: ``incoming`` is the event as proposed, and
 ``result`` what the handler did with it. A replacement rule is on its
-``fires`` side when the event of its kind was replaced as the rule says, and
+``fires`` polarity when the event of its kind was replaced as the rule says, and
 on its near miss when such an event met the effect and was not. A gen-3
 record whose ``incoming_unknown`` says Forge could not copy the event as it
-arrived shows neither side: its ``incoming`` is the event as it left, which
+arrived shows neither polarity: its ``incoming`` is the event as it left, which
 may differ from what came in in type, subjects and amounts. A set-aside
 ability's run (``buffered_events``) is no event of this family.
 
@@ -14,7 +14,7 @@ Parameters:
 
 - ``event`` (required): the incoming event's type (``damage_dealt``,
   ``zone_change``, ``card_drawn`` …);
-- ``result``: the handler result on the ``fires`` side, ``replaced`` by
+- ``result``: the handler result on the ``fires`` polarity, ``replaced`` by
   default (``prevented``, ``updated`` …), or a list of them (a skipped step
   is ``replaced`` by a one-shot effect and ``skipped`` by a lasting one);
 - ``mode``: the replacement's Forge mode, which the incoming event carries as
@@ -44,7 +44,7 @@ Parameters:
   mana ability's own effects, an ability Forge resolves without the stack
   (``ComputerUtil.playNoStack``, a ``Static$ True`` trigger's effect). It
   misses every cost paid while the stack holds something, which is on
-  neither side. A declaration keeps to a cost's action through its other
+  neither polarity. A declaration keeps to a cost's action through its other
   parameters (118.11-1's ``zone_change`` from the battlefield to a
   graveyard leaves out a land played);
 - ``prevention``: true to count only prevention effects. Forge reports a
@@ -54,14 +54,14 @@ Parameters:
   it absorbs part, as a doubling or a redirection also does. So a prevention
   effect is recognised by its line, whose chain prevents (``Prevent…`` in a
   key or an API, ``Fog``, a protection keyword), or by a ``prevented``
-  result, and its ``fires`` side is any of the three results that prevented
+  result, and its ``fires`` polarity is any of the three results that prevented
   something; ``not_replaced`` (damage that can't be prevented) is its near
-  miss. A ``result`` given beside it still names the ``fires`` side;
+  miss. A ``result`` given beside it still names the ``fires`` polarity;
 - ``outcome_event``'s subject qualifiers (``subject_is_copy``,
   ``subject_merged``, ``subject_face_state``, ``subject_designation``,
   ``subject_is_token`` …): the incoming event's subject is such an object in
   the snapshot (a merged or melded permanent moving, a copy entering), which
-  picks the events the rule speaks for on both sides; an event whose subjects
+  picks the events the rule speaks for on both polarities; an event whose subjects
   cannot be read is on neither.
 
 The condition entities are the incoming event's subjects and the replacing
@@ -218,7 +218,7 @@ class RewriteMatcher:
             return None
         result = record.payload.result
         if result is None:
-            return None  # collected before the result was recorded: no side to read
+            return None  # collected before the result was recorded: no polarity to read
         outgoing = record.payload.outgoing
         if self.amount_change is not None and not _amount_changed(
                 incoming, outgoing, self.amount_change):

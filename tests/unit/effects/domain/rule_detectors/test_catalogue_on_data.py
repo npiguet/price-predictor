@@ -4,7 +4,7 @@ Two reports a whole-catalogue reading needs and no single detector test can
 give: a declaration that reads no situation at all tags most records of its
 kind ("unscoped"), and two scenarios of different rules, not linked by
 ``same_as``, whose ``fires`` and near-miss records are the same records tag
-one population (over records of both sides, at least two of the fires side:
+one population (over records of both polarities, at least two of the fires polarity:
 a sample showing one rule happening once cannot tell two rules apart). Each
 is listed; a declaration that joins either list fails here until it is
 scoped or linked, or, for the first, its rule is the kind's own general fact.
@@ -24,7 +24,7 @@ from effects.infrastructure.rules_catalogue_io import load_scenarios
 RULES = Path(__file__).parents[5] / "rules"
 FIXTURES = Path(__file__).parents[4] / "fixtures" / "effects"
 
-#: A side of a declaration (its ``fires`` records, or its near-miss records)
+#: A polarity of a declaration (its ``fires`` records, or its near-miss records)
 #: holding more than this share of its record kind's records, over at least
 #: ``_MIN_KIND`` records of the kind, reads no situation of its own: a rule's
 #: condition holds on a minority of what a kind records, and a near miss is
@@ -60,7 +60,7 @@ GENERAL = {
     # out of the defenders
     "506.3-1", "506.3-3",
     # a static applies while its source is on the battlefield (604.2): every
-    # continuous record is one, and its other side writes no record
+    # continuous record is one, and its other polarity writes no record
     "604.2-1",
     # each turn-action kind's own action: a draw step draws (504.1), an untap step
     # untaps (703.4c), a cleanup step discards to hand size (514.1)
@@ -94,15 +94,15 @@ def tagged():
     tags = _Tags(matchers)
     for number, (records, lines) in enumerate(sets):
         tags.add_all(number, records, lines)
-    return tags.sides, tags.kinds, tags.rules
+    return tags.polarities, tags.kinds, tags.rules
 
 
 class _Tags:
-    """The scenario sides, kind populations and rules a pass over records fills."""
+    """The scenario polarities, kind populations and rules a pass over records fills."""
 
     def __init__(self, matchers):
         self.matchers = matchers
-        self.sides: dict[str, dict[Polarity, set[str]]] = defaultdict(lambda: defaultdict(set))
+        self.polarities: dict[str, dict[Polarity, set[str]]] = defaultdict(lambda: defaultdict(set))
         self.kinds: dict[str, set[str]] = defaultdict(set)
         self.rules = {}
 
@@ -118,31 +118,32 @@ class _Tags:
                 self._record(scenario, found.polarity, rid, record)
 
     def _record(self, scenario, polarity, rid, record):
-        self.sides[scenario.id][polarity].add(rid)
-        self.sides[scenario.id]["label"] = _label(record)
+        self.polarities[scenario.id][polarity].add(rid)
+        self.polarities[scenario.id]["label"] = _label(record)
         self.rules[scenario.id] = scenario.rules
 
 
 def unscoped(tagged) -> list[tuple[str, str, float]]:
-    """``(scenario, side, share)`` of every side above ``UNSCOPED_SHARE``."""
-    sides, kinds, _ = tagged
+    """``(scenario, polarity, share)`` of every polarity above ``UNSCOPED_SHARE``."""
+    polarities, kinds, _ = tagged
     found = []
-    for sid, polarity in sides.items():
-        kind = kinds[polarity["label"]]
-        for side in (Polarity.FIRES, Polarity.DOES_NOT_FIRE):
-            hits = polarity[side]
+    for sid, by_polarity in polarities.items():
+        kind = kinds[by_polarity["label"]]
+        for polarity in (Polarity.FIRES, Polarity.DOES_NOT_FIRE):
+            hits = by_polarity[polarity]
             if len(kind) >= _MIN_KIND and len(hits) > UNSCOPED_SHARE * len(kind):
-                found.append((sid, side.value, len(hits) / len(kind)))
+                found.append((sid, polarity.value, len(hits) / len(kind)))
     return sorted(found)
 
 
-def _side_sets(sides) -> dict:
+def _polarity_sets(polarities) -> dict:
     """Scenario ids grouped by their (fires, near-miss) record sets, those whose
     sample can tell rules apart only."""
     by_sets = defaultdict(list)
-    for sid, polarity in sides.items():
-        key = (frozenset(polarity[Polarity.FIRES]), frozenset(polarity[Polarity.DOES_NOT_FIRE]))
-        # Both sides must hold records: a sample showing one rule's fires side
+    for sid, by_polarity in polarities.items():
+        key = (frozenset(by_polarity[Polarity.FIRES]),
+               frozenset(by_polarity[Polarity.DOES_NOT_FIRE]))
+        # Both polarities must hold records: a sample showing one rule's fires polarity
         # on a single record, or no near miss, cannot tell two rules apart.
         if len(key[0]) >= 2 and key[1]:
             by_sets[key].append(sid)
@@ -160,16 +161,16 @@ def _unlinked_pairs(group, rules, links) -> list[tuple[str, str]]:
 
 
 def identical(tagged) -> list[tuple[str, str]]:
-    sides, _, rules = tagged
+    polarities, _, rules = tagged
     links = {s.id: set(getattr(s.detector, "scenarios", ()))
              for s in load_scenarios(RULES).scenarios}
     pairs = []
-    for group in _side_sets(sides).values():
+    for group in _polarity_sets(polarities).values():
         pairs.extend(_unlinked_pairs(group, rules, links))
     return pairs
 
 
-def test_no_side_of_a_declaration_tags_most_of_its_kind_unless_its_rule_is_the_kind_s_own(
+def test_no_polarity_of_a_declaration_tags_most_of_its_kind_unless_its_rule_is_the_kind_s_own(
         tagged):
     found = unscoped(tagged)
     print("unscoped:", found)
@@ -180,8 +181,8 @@ def test_no_side_of_a_declaration_tags_most_of_its_kind_unless_its_rule_is_the_k
                                  "305.7-1", "702.114a-1", "702.22b-1"])
 def test_an_unscoped_static_rule_has_no_near_miss_on_a_static_that_says_nothing_of_it(
         tagged, sid):
-    sides, _, _ = tagged
-    assert not sides.get(sid, {}).get(Polarity.DOES_NOT_FIRE)
+    polarities, _, _ = tagged
+    assert not polarities.get(sid, {}).get(Polarity.DOES_NOT_FIRE)
 
 
 def test_no_two_rules_tag_the_same_records(tagged):

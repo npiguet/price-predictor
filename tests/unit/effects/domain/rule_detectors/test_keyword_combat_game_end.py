@@ -1,4 +1,4 @@
-"""``keyword_combat`` tags no combat that ends the game, on either side
+"""``keyword_combat`` tags no combat that ends the game, on either polarity
 (decision D13).
 
 Forge destroys no creature in a combat whose damage ends the game, so neither
@@ -7,7 +7,7 @@ detector leaves such a record out by the test ``sba_zone_move`` uses
 (``sba_board.game_ends``).
 
 The probe is the fixture's real one: it stripped deathtouch from E7 in a
-combat that takes P1 to -2 life. The ``fires`` side is the probe's live
+combat that takes P1 to -2 life. The ``fires`` polarity is the probe's live
 combat, its blocker E56 (1/2, blocking E25 4/6) granted deathtouch (no real
 case is in the fixture).
 """

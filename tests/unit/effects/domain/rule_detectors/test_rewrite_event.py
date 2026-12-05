@@ -167,9 +167,9 @@ class TestSubjectQualifiers:
         assert FAMILY.needs(self._declared(record)) == frozenset()
 
 
-def test_a_record_whose_incoming_event_is_unknown_shows_no_side(by_kind):
+def test_a_record_whose_incoming_event_is_unknown_shows_no_polarity(by_kind):
     """``incoming`` then holds the event as it left; what came in, and
-    whether the replacement edited it, are unknown, so no side is read."""
+    whether the replacement edited it, are unknown, so no polarity is read."""
     record = _entering(by_kind)
     params = {"event": "zone_change", "result": "replaced"}
     assert FAMILY.match(record, None, params) is not None
@@ -183,7 +183,7 @@ class TestPaidAsCost:
     while the stack is empty. Forge pays an activated ability's costs before
     it puts the ability on the stack, so a cost paid then is read; so is any
     other event a cause made off the stack, and a cost paid while the stack
-    held something is on neither side."""
+    held something is on neither polarity."""
 
     PARAMS = {"event": "zone_change", "from_zone": "battlefield", "to_zone": "graveyard",
               "caused_with_empty_stack": True}
@@ -208,10 +208,10 @@ class TestPaidAsCost:
         record = self._sacrificed(by_kind, result=RewriteResult.NOT_REPLACED)
         assert FAMILY.match(record, None, self.PARAMS).polarity is Polarity.DOES_NOT_FIRE
 
-    def test_a_move_while_the_stack_holds_something_shows_no_side(self, by_kind):
+    def test_a_move_while_the_stack_holds_something_shows_no_polarity(self, by_kind):
         assert FAMILY.match(self._sacrificed(by_kind, stack_size=1), None, self.PARAMS) is None
 
-    def test_a_move_nothing_caused_shows_no_side(self, by_kind):
+    def test_a_move_nothing_caused_shows_no_polarity(self, by_kind):
         """A state-based death names no cause."""
         assert FAMILY.match(self._sacrificed(by_kind, cause=None), None, self.PARAMS) is None
         declared = {key: value for key, value in self.PARAMS.items()

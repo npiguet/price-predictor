@@ -4,7 +4,7 @@ parameters once, and the matcher that reads one record.
 The matcher reads a record in three stages: the record tests (the record
 kind, the acting line, the source and target filters, in the order the
 family has always read them, each a named predicate with its declared value
-bound); the events the declaration wants among the record's; and the side,
+bound); the events the declaration wants among the record's; and the polarity,
 unqualified or qualified, that those events put the record on.
 """
 
@@ -286,13 +286,13 @@ class Found:
     listed: tuple[Event, ...]
     wanted: list[Event]
     #: Whether an event's absence can be read: a hook-derived event a hookless
-    #: record lacks may have happened, so no side reads its absence.
+    #: record lacks may have happened, so no polarity reads its absence.
     absence: bool
 
 
 @dataclass(frozen=True, slots=True)
 class Unqualified:
-    """The side of a declaration without qualifiers: whether the events happened."""
+    """The polarity of a declaration without qualifiers: whether the events happened."""
 
     min_count: int
     absent: bool
@@ -301,7 +301,7 @@ class Unqualified:
     def __call__(self, record: EffectRecord, found: Found) -> FamilyMatch | None:
         happened = len(found.wanted) >= self.min_count
         if self.absent:
-            return self._absence_side(record, found, happened)
+            return self._absence_polarity(record, found, happened)
         if happened:
             return FamilyMatch(Polarity.FIRES, True, condition_entities(record),
                                outcome_entities(record, found.wanted))
@@ -311,7 +311,7 @@ class Unqualified:
                            would_fall_on(record))
 
     @staticmethod
-    def _absence_side(record: EffectRecord, found: Found, happened: bool) -> FamilyMatch | None:
+    def _absence_polarity(record: EffectRecord, found: Found, happened: bool) -> FamilyMatch | None:
         """The rule's outcome is the event's absence, so that is what is observed."""
         if happened:
             return FamilyMatch(Polarity.DOES_NOT_FIRE, False, condition_entities(record),
@@ -324,7 +324,7 @@ class Unqualified:
 
 @dataclass(frozen=True, slots=True)
 class Qualified:
-    """The side of a declaration with qualifiers: among the events that happened."""
+    """The polarity of a declaration with qualifiers: among the events that happened."""
 
     min_count: int
     scoped: bool
@@ -351,7 +351,7 @@ class Qualified:
                                outcome_entities(record, meeting))
         if not found.absence or not found.wanted:
             return None
-        return self._near_side(record, found, [e for e, _ in read if e not in meeting])
+        return self._near_polarity(record, found, [e for e, _ in read if e not in meeting])
 
     def _holds_with(self, listed: tuple[Event, ...]) -> bool:
         return self.with_event is None or self.with_event.held_in(listed)
@@ -373,7 +373,7 @@ class Qualified:
                     player_damage_unblocked(record, event, self.subjects))
         return None if None in verdicts else all(verdicts)
 
-    def _near_side(self, record: EffectRecord, found: Found,
+    def _near_polarity(self, record: EffectRecord, found: Found,
                    missed: list[Event]) -> FamilyMatch | None:
         if self.source_dies is True:
             # The contrast 510.2 draws: a first striker's victim, dying before
@@ -388,7 +388,7 @@ class Qualified:
                            near_outcome(record, missed))
 
 
-def _side_of(params: Mapping[str, Any]) -> Unqualified | Qualified:
+def _polarity_of(params: Mapping[str, Any]) -> Unqualified | Qualified:
     if QUALIFIERS & set(params):
         return Qualified.of(params)
     return Unqualified(int(params.get("min_count", 1)), bool(params.get("absent")),
@@ -403,12 +403,12 @@ class OutcomeMatcher:
     wanted: EventWanted
     #: Every event type the declaration reads (``declared_events``).
     declared: frozenset[EventType]
-    side: Callable[[EffectRecord, Found], FamilyMatch | None]
+    polarity: Callable[[EffectRecord, Found], FamilyMatch | None]
 
     @classmethod
     def of(cls, params: Mapping[str, Any]) -> OutcomeMatcher:
         return cls(record_tests(params), EventWanted.of(params), declared_events(params),
-                   _side_of(params))
+                   _polarity_of(params))
 
     def __call__(self, record: EffectRecord, lines: SidecarLookup | None) -> FamilyMatch | None:
         if not all(test(record, lines) for test in self.tests):
@@ -416,4 +416,4 @@ class OutcomeMatcher:
         listed = record.payload.listed_events()
         wanted = [e for e in listed if self.wanted.matches(e)]
         absence = all(absence_readable(record, e) for e in self.declared)
-        return self.side(record, Found(listed, wanted, absence))
+        return self.polarity(record, Found(listed, wanted, absence))

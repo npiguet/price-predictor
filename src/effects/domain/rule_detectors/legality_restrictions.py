@@ -40,11 +40,11 @@ names the one rule a declaration speaks for, decided by ``rule_outcomes``:
 
 A restriction *applies* to an entity where the rule would forbid it, and is
 *in play* where the rule's keyword is there at all (the attacker flies; the
-entity has hexproof). Under ``fires_when = outside`` the ``fires`` side is an
+entity has hexproof). Under ``fires_when = outside`` the ``fires`` polarity is an
 entity outside the list the restriction applies to, and the near miss an
 entity inside it with the restriction in play but not applying (a flier
 blocked by a creature with reach, a hexproof creature its own controller
-targets). Under ``inside`` the ``fires`` side is an entity the restriction
+targets). Under ``inside`` the ``fires`` polarity is an entity the restriction
 applies to that is inside nonetheless (an effect lifting hexproof), and the
 near miss one it applies to, outside. ``selector`` applies to every entity
 no other reason explains, and is in play everywhere; ``effect`` applies to
@@ -113,7 +113,7 @@ class Judgement:
     in_play: bool
 
 
-def _outside_side(j: Judgement) -> bool | None:
+def _outside_polarity(j: Judgement) -> bool | None:
     """``fires_when = outside``: outside where the restriction applies, the
     near miss inside where it is in play and does not."""
     if j.applies:
@@ -121,20 +121,21 @@ def _outside_side(j: Judgement) -> bool | None:
     return False if j.in_play and j.inside else None
 
 
-def _inside_side(j: Judgement) -> bool | None:
+def _inside_polarity(j: Judgement) -> bool | None:
     """``fires_when = inside``: inside nonetheless where the restriction
     applies, the near miss outside."""
     return j.inside if j.applies else None
 
 
-def sides(judged: Iterable[Judgement], fires_when: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
+def polarities(judged: Iterable[Judgement], fires_when: str
+               ) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """``(fires, near)`` entity ids, each once, in the order judged."""
-    side_of = _outside_side if fires_when == "outside" else _inside_side
+    polarity_of = _outside_polarity if fires_when == "outside" else _inside_polarity
     fires, near = [], []
     for j in judged:
-        side = side_of(j)
-        if side is not None:
-            (fires if side else near).append(j.entity)
+        polarity = polarity_of(j)
+        if polarity is not None:
+            (fires if polarity else near).append(j.entity)
     return tuple(dict.fromkeys(fires)), tuple(dict.fromkeys(near))
 
 

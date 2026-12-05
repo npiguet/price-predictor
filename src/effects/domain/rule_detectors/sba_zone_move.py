@@ -100,7 +100,7 @@ from effects.domain.rule_detectors import (
     EventlessFamily,
     FamilyMatch,
     Matcher,
-    first_side,
+    first_polarity,
     register,
 )
 from effects.domain.rule_detectors import declared_values as dv
@@ -141,7 +141,7 @@ _PROTECTION_FROM = {f"protection from {name}": code for name, code in (
     ("white", "W"), ("blue", "U"), ("black", "B"), ("red", "R"), ("green", "G"))}
 
 
-def _protection_side(aura: EntityState, protections: list[str]) -> bool | None:
+def _protection_polarity(aura: EntityState, protections: list[str]) -> bool | None:
     """Whether a protection the host gains makes the Aura illegal on it: a
     colour's against the Aura's colours; None for any other protection, whose
     quality the record does not spell out."""
@@ -164,14 +164,14 @@ _COUNTER_DAMAGE = frozenset({"wither", "infect"})
 
 @dataclass(slots=True)
 class _Found:
-    """The permanents a check judged on each side, and those the record moved."""
+    """The permanents a check judged on each polarity, and those the record moved."""
 
     fires: list[str] = field(default_factory=list)
     spared: list[str] = field(default_factory=list)
     observed: list[str] = field(default_factory=list)
 
-    def add(self, entity_id: str, side: bool, died: bool) -> None:
-        (self.fires if side else self.spared).append(entity_id)
+    def add(self, entity_id: str, polarity: bool, died: bool) -> None:
+        (self.fires if polarity else self.spared).append(entity_id)
         if died:
             self.observed.append(entity_id)
 
@@ -238,10 +238,10 @@ def _lethal(c: _Creature) -> bool:
 def _lethal_damage(board: Board, c: _Creature) -> bool | None:
     if not _destroyable(board, c) or board.source_has(c.touched, _COUNTER_DAMAGE):
         return None  # -1/-1 counters, no marked damage: 704.5f's
-    side = _lethal(c)
-    if not side and board.source_has(c.touched, _DEATHTOUCH):
+    polarity = _lethal(c)
+    if not polarity and board.source_has(c.touched, _DEATHTOUCH):
         return None  # 704.5h's, not a near miss of 704.5g
-    return side
+    return polarity
 
 
 def _deathtouch_damage(board: Board, c: _Creature) -> bool | None:
@@ -251,10 +251,10 @@ def _deathtouch_damage(board: Board, c: _Creature) -> bool | None:
     return board.source_has(c.touched, _DEATHTOUCH)
 
 
-_CreatureSide = Callable[[Board, _Creature], "bool | None"]
+_CreaturePolarity = Callable[[Board, _Creature], "bool | None"]
 
-#: Each creature check's side of one creature; None where it judges none.
-_CREATURE_SIDES: dict[str, _CreatureSide] = {
+#: Each creature check's polarity of one creature; None where it judges none.
+_CREATURE_POLARITIES: dict[str, _CreaturePolarity] = {
     "toughness_zero": _toughness_zero,
     "lethal_damage": _lethal_damage,
     "deathtouch_damage": _deathtouch_damage,
@@ -263,7 +263,7 @@ _CREATURE_SIDES: dict[str, _CreatureSide] = {
 
 @dataclass(frozen=True, slots=True)
 class _CreatureCheck:
-    side_of: _CreatureSide
+    polarity_of: _CreaturePolarity
     #: Damage accumulating over the turn (120.6): only a creature the board
     #: shows damage already marked on.
     marked_before: bool
@@ -271,9 +271,9 @@ class _CreatureCheck:
     def __call__(self, board: Board) -> _Found:
         found = _Found()
         for c in _creatures(board):
-            side = self.side_of(board, c)
-            if side is not None and self._kept(c):
-                found.add(c.id, side, c.touched.died)
+            polarity = self.polarity_of(board, c)
+            if polarity is not None and self._kept(c):
+                found.add(c.id, polarity, c.touched.died)
         return found
 
     def _kept(self, c: _Creature) -> bool:
@@ -291,12 +291,12 @@ class _CounterCheck:
     def __call__(self, board: Board) -> _Found:
         found = _Found()
         for entity_id, t in board.touched.items():
-            side = self._side(board.entity(entity_id), t)
-            if side is not None:
-                found.add(entity_id, side, t.died)
+            polarity = self._polarity(board.entity(entity_id), t)
+            if polarity is not None:
+                found.add(entity_id, polarity, t.died)
         return found
 
-    def _side(self, entity: EntityState | None, t: Touched) -> bool | None:
+    def _polarity(self, entity: EntityState | None, t: Touched) -> bool | None:
         """Whether the counters the record removed leave none; None for a
         permanent of another type, moved by the record, or losing none."""
         if entity is None or not self._judged(entity, t):
@@ -324,10 +324,10 @@ class _UniquenessCheck:
     def __call__(self, board: Board) -> _Found:
         found = _Found()
         for members in self._groups(board).values():
-            side = _group_side(board, members)
-            if side is not None:
+            polarity = _group_polarity(board, members)
+            if polarity is not None:
                 for member in members:
-                    found.add(member, side, board.touch(member).died)
+                    found.add(member, polarity, board.touch(member).died)
         return found
 
     def _groups(self, board: Board) -> dict[tuple, list[str]]:
@@ -348,8 +348,8 @@ class _UniquenessCheck:
         return (entity.name, entity.controller) if self.by_name else ()
 
 
-def _group_side(board: Board, members: list[str]) -> bool | None:
-    """A pair or more is the ``fires`` side where the record touched one of
+def _group_polarity(board: Board, members: list[str]) -> bool | None:
+    """A pair or more is the ``fires`` polarity where the record touched one of
     them (a pair it did not make, as under Mirror Gallery, or one the check
     already let stand, shows no check); a lone permanent entering is the near
     miss, unless it dies entering at toughness 0, by 704.5f."""
@@ -403,13 +403,13 @@ class _AuraCheck:
     def __call__(self, board: Board) -> _Found:
         found = _Found()
         for aura, host in _judged_auras(board):
-            side = self._side(aura, host)
-            if side is not None:
-                found.add(aura.id, side, board.touch(aura.id).died)
+            polarity = self._polarity(aura, host)
+            if polarity is not None:
+                found.add(aura.id, polarity, board.touch(aura.id).died)
         return found
 
-    def _side(self, aura: EntityState, host: Touched) -> bool | None:
-        protected = _protection_side(
+    def _polarity(self, aura: EntityState, host: Touched) -> bool | None:
+        protected = _protection_polarity(
             aura, [k for k in host.gained if k.startswith("protection")])
         if protected is None or host.left_creatures:
             # What the Aura may enchant is not on the record, so a host
@@ -450,8 +450,8 @@ def _judged_aura(board: Board, aura: EntityState, acted_on: set[str | None]) -> 
 
 def _compiled_check(params: Mapping[str, Any]) -> _Check:
     check = params.get("check")
-    if check in _CREATURE_SIDES:
-        return _CreatureCheck(_CREATURE_SIDES[check], bool(params.get("marked_before")))
+    if check in _CREATURE_POLARITIES:
+        return _CreatureCheck(_CREATURE_POLARITIES[check], bool(params.get("marked_before")))
     if check in _COUNTER_OF:
         return _CounterCheck(*_COUNTER_OF[check])
     if check == "aura_illegal":
@@ -492,10 +492,10 @@ class ZoneMoveMatcher:
             return None
         board = Board(record, touched_by(record), self.keywords.of(lines).keywords_of)
         found = self.check(board)
-        side = first_side(found.fires, found.spared)
-        if side is None:
+        first = first_polarity(found.fires, found.spared)
+        if first is None:
             return None
-        polarity, judged = side
+        polarity, judged = first
         return FamilyMatch(polarity, any(e in found.observed for e in judged),
                            self._condition(record, judged), judged)
 

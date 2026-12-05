@@ -215,7 +215,7 @@ class TestLandPlays:
 
     def test_the_filter_keeps_land_plays_apart_from_every_other_candidate(self):
         """The fixture's other decisions predate land candidates (the first
-        pilot), so the other side is the golden decision's spell."""
+        pilot), so the other polarity is the golden decision's spell."""
         from effects.infrastructure.record_codec import record_from_dict
         from tests.unit.effects.builders import java_golden_records
 
@@ -236,7 +236,7 @@ class TestLandPlays:
             FAMILY.validate({"bit": "failed_check", "check": "land_limit"})
 
     def test_rule_305_s_declarations_read_the_fixture_s_land_plays(self):
-        """Each declared 305 scenario finds both sides among the land plays."""
+        """Each declared 305 scenario finds both polarities among the land plays."""
         import json
         from pathlib import Path
 
@@ -250,8 +250,8 @@ class TestLandPlays:
         land = self._land(lambda c: True)
         for scenario, params in declared.items():
             assert params["land_play"] is True, scenario
-            sides = {FAMILY.match(record, None, params).polarity for record in land}
-            assert sides == {Polarity.FIRES, Polarity.DOES_NOT_FIRE}, scenario
+            polarities = {FAMILY.match(record, None, params).polarity for record in land}
+            assert polarities == {Polarity.FIRES, Polarity.DOES_NOT_FIRE}, scenario
 
 
 class TestCandidateFace:

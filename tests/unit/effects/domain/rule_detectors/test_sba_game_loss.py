@@ -78,7 +78,7 @@ def test_a_burn_kill_s_game_end_is_in_the_next_record_so_unreadable(gen3_records
     assert found.entities == ("P1",)
 
 
-def test_the_game_end_rescue_shows_no_side(gen3_records):
+def test_the_game_end_rescue_shows_no_polarity(gen3_records):
     """A real rescue record edited to hold the game end the collector files there."""
     rescue = next(r for r in gen3_records if r.is_game_end_record)
     won = Event(type=EventType.PLAYER_WON, subjects=("P0",))

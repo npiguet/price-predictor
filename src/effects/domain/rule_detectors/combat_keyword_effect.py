@@ -3,7 +3,7 @@
 Gate 2's eight damage-step keywords are ``keyword_combat``'s, and their table
 stays what it is, since it is how the generations compare; this family reads
 the other keywords whose effect a damage step's record shows. Each keyword
-fixes the situation it judges and what tells its two sides apart, read off a
+fixes the situation it judges and what tells its two polarities apart, read off a
 real combat (a damage-step probe strips only gate 2's keywords, so a probe
 shows nothing here):
 
@@ -12,16 +12,16 @@ shows nothing here):
   strike deals none in the first-strike step, one with first strike alone none
   in the regular step; so for ``poisonous`` and
   ``trample_over_planeswalkers``). It is
-  on its ``fires`` side when its combat damage reaches that player and on its
+  on its ``fires`` polarity when its combat damage reaches that player and on its
   near miss when none does (blocked, prevented); the outcome entity is that
   player, observed by a ``poison_change`` at them in the step's own record
   (unreadable on the near miss when another source's combat damage also
   reached them, since a poison change names no creature).
-- ``poisonous``: the same situation and sides; the poison comes from a
+- ``poisonous``: the same situation and polarities; the poison comes from a
   trigger whose resolution is another record, so the outcome is unreadable.
 - ``vigilance``: an attacking creature carrying the keyword, ``fires``, with
   no near miss: an attacker without it says nothing of vigilance and is the
-  ``fires`` side of ``fires_when: absent`` (508.1f: attacking taps it), whose
+  ``fires`` polarity of ``fires_when: absent`` (508.1f: attacking taps it), whose
   near miss is an attacker carrying it; the outcome entity is the attacker,
   observed untapped.
 - ``trample_over_planeswalkers``: an attacker with power attacking a
@@ -39,8 +39,8 @@ shows nothing here):
   attacking a player, or fighting a creature). A creature that had first
   strike when the first-strike step began dealt its damage there, so one
   dealing damage in the regular step gained it afterwards (702.7c), its
-  ``fires`` side; one dealing none is the near miss. The outcome entities are
-  what it hits, or would; the side is read off the outcome, so it is never
+  ``fires`` polarity; one dealing none is the near miss. The outcome entities are
+  what it hits, or would; the polarity is read off the outcome, so it is never
   reviewed.
 
 A lost or gained double strike between the two steps (702.4c-d), or a first
@@ -51,9 +51,9 @@ Parameters:
 
 - ``keyword`` (required): one of the six above;
 - ``fires_when``: ``carried`` (default) or ``absent``, for ``vigilance`` and
-  ``trample_over_planeswalkers``, whose sides are carriers against
+  ``trample_over_planeswalkers``, whose polarities are carriers against
   non-carriers: ``absent`` puts the creatures without the keyword on the
-  ``fires`` side, its outcome being the keyword's effect not happening (an
+  ``fires`` polarity, its outcome being the keyword's effect not happening (an
   attacker tapped by attacking, 508.1f; one dealing no damage once its
   planeswalker is gone, 702.19f);
 - ``defender``: ``planeswalker`` (default) or ``gone``, with
@@ -63,7 +63,7 @@ Parameters:
   the carrier dealing combat damage, the outcome entities what it damaged.
 
 The condition entity is always the carrier, or the creature without the
-keyword on the sides that judge one. Keywords are read as ``keyword_combat``
+keyword on the polarities that judge one. Keywords are read as ``keyword_combat``
 reads them (``KeywordResolver``).
 """
 
@@ -102,12 +102,12 @@ _LOYALTY = normalize_counter_type("LOYALTY")
 
 @dataclass(frozen=True, slots=True)
 class _Finding:
-    """One creature's side of the rule in one record."""
+    """One creature's polarity of the rule in one record."""
 
     carrier: str
-    #: The keyword's effect side: True where the situation's ``fires`` side
+    #: The keyword's effect polarity: True where the situation's ``fires`` polarity
     #: holds before ``fires_when`` flips it.
-    effect_side: bool
+    effect_polarity: bool
     outcome: tuple[str, ...]
     #: Whether the keyword's effect happened; None where unreadable.
     effect_seen: bool | None
@@ -142,7 +142,7 @@ class _Combat:
     def strikes(self, entity: EntityState) -> bool:
         """Whether ``entity`` deals combat damage in this record's step (510.4,
         702.7b, 702.4b): a creature striking in the other step shows neither
-        side of a rule about its damage here."""
+        polarity of a rule about its damage here."""
         step = self.state.global_.combat_substep or CombatSubstep.REGULAR
         return strikes_in_step(self.keywords_of(entity), str(step))
 
@@ -172,7 +172,7 @@ class _Declared:
     """What a keyword shape reads off its declaration, read once."""
 
     keyword: str
-    #: ``fires_when: absent``: the creatures without the keyword on the ``fires`` side.
+    #: ``fires_when: absent``: the creatures without the keyword on the ``fires`` polarity.
     flip: bool
     defender: str
     tapped: bool
@@ -234,7 +234,7 @@ def _vigilance(combat: _Combat, declared: _Declared) -> Iterator[_Finding]:
 
 
 def _vigilant(combat: _Combat, declared: _Declared) -> Iterator[_Finding]:
-    # An attacker without vigilance is the fires side of attacking tapping it
+    # An attacker without vigilance is the fires polarity of attacking tapping it
     # (508.1f), and says nothing of vigilance: no near miss of the keyword.
     judged = (True, False) if declared.flip else (True,)
     for entity, _participant in combat.attackers():
@@ -354,7 +354,7 @@ _SHAPES: dict[str, _Shape] = {
     "first_strike": _first_strike,
 }
 
-#: The keywords whose two sides are carriers against non-carriers.
+#: The keywords whose two polarities are carriers against non-carriers.
 _FLIPPABLE = frozenset({"vigilance", "trample_over_planeswalkers"})
 
 
@@ -388,28 +388,28 @@ def _loyalty(card: EntityState) -> int:
     return card.counters.get(_LOYALTY, 0)
 
 
-# ── the sides ───────────────────────────────────────────────────────────
+# ── the polarities ───────────────────────────────────────────────────────────
 
 
-def _side_match(found: list[_Finding], flip: bool) -> FamilyMatch | None:
-    """The ``fires`` side where any finding is on it, else the near miss."""
+def _polarity_match(found: list[_Finding], flip: bool) -> FamilyMatch | None:
+    """The ``fires`` polarity where any finding is on it, else the near miss."""
     for polarity, fires in ((Polarity.FIRES, True), (Polarity.DOES_NOT_FIRE, False)):
-        side = [f for f in found if (f.effect_side != flip) is fires]
-        if side:
-            return _side(polarity, side, flip)
+        on_it = [f for f in found if (f.effect_polarity != flip) is fires]
+        if on_it:
+            return _match_of(polarity, on_it, flip)
     return None
 
 
-def _side(polarity: Polarity, side: list[_Finding], flip: bool) -> FamilyMatch:
-    seen = [f.effect_seen != flip for f in side if f.effect_seen is not None]
+def _match_of(polarity: Polarity, on_it: list[_Finding], flip: bool) -> FamilyMatch:
+    seen = [f.effect_seen != flip for f in on_it if f.effect_seen is not None]
     return FamilyMatch(
         polarity, _observed(seen, polarity is Polarity.FIRES),
-        tuple(dict.fromkeys(f.carrier for f in side)),
-        tuple(dict.fromkeys(e for f in side for e in f.outcome)))
+        tuple(dict.fromkeys(f.carrier for f in on_it)),
+        tuple(dict.fromkeys(e for f in on_it for e in f.outcome)))
 
 
 def _observed(seen: list[bool], fires: bool) -> bool | None:
-    """Every creature of the side must show the rule's outcome for a
+    """Every creature of the polarity must show the rule's outcome for a
     ``fires``; any one showing it on the near miss is a disagreement."""
     if not seen:
         return None
@@ -444,7 +444,7 @@ class CombatKeywordMatcher:
         if record.kind is not RecordKind.COMBAT or record.is_probe:
             return None
         combat = _Combat(record, _by_entity_id(self.keywords.of(lines).keywords_of))
-        return _side_match(list(self.shape(combat, self.declared)), self.declared.flip)
+        return _polarity_match(list(self.shape(combat, self.declared)), self.declared.flip)
 
 
 # ── the family ──────────────────────────────────────────────────────────

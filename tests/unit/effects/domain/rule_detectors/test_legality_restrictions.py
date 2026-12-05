@@ -75,12 +75,13 @@ def _blockers(attacker, legal=(), forbidden=()):
                        state=state, payload=payload, generation=3)
 
 
-def _sides(index, record, rules):
+def _polarities(index, record, rules):
     return {t.rule: t.polarity for t in tag_record(record, index).tags if t.rule in rules}
 
 
 def _fires(index, record, rules):
-    return {rule for rule, side in _sides(index, record, rules).items() if side is Polarity.FIRES}
+    found = _polarities(index, record, rules)
+    return {rule for rule, polarity in found.items() if polarity is Polarity.FIRES}
 
 
 def test_one_tapped_forbidden_creature_fires_the_tapped_rule_alone(index):
@@ -88,7 +89,7 @@ def test_one_tapped_forbidden_creature_fires_the_tapped_rule_alone(index):
     fired all fourteen blocking rules, flying included."""
     tapped = _creature("E2", look=_Look(tapped=True))
     record = _blockers(_creature("E1", controller="P0"), forbidden=(tapped,))
-    assert _sides(index, record, BLOCKING) == {"509.1a": Polarity.FIRES}
+    assert _polarities(index, record, BLOCKING) == {"509.1a": Polarity.FIRES}
 
 
 def test_a_flier_fires_flying_and_a_reach_blocker_is_its_near_miss(index):
@@ -97,13 +98,13 @@ def test_a_flier_fires_flying_and_a_reach_blocker_is_its_near_miss(index):
                        forbidden=(_creature("E2"),))
     assert _fires(index, record, BLOCKING) == {"702.9b"}
     reach_only = _blockers(flier, legal=(_creature("E3", "reach"),))
-    assert _sides(index, reach_only, BLOCKING)["702.9b"] is Polarity.DOES_NOT_FIRE
+    assert _polarities(index, reach_only, BLOCKING)["702.9b"] is Polarity.DOES_NOT_FIRE
     assert not _fires(index, reach_only, BLOCKING)
 
 
 def test_shadow_forbids_both_ways_and_intimidate_reads_colours(index):
     shadow = _blockers(_creature("E1", controller="P0"), forbidden=(_creature("E2", "shadow"),))
-    assert _sides(index, shadow, BLOCKING) == {"702.28b": Polarity.FIRES}
+    assert _polarities(index, shadow, BLOCKING) == {"702.28b": Polarity.FIRES}
     intimidating = _creature("E1", "intimidate", controller="P0", look=_Look(colors=("R",)))
     record = _blockers(intimidating, legal=(_creature("E3", look=_Look(colors=("R",))),),
                        forbidden=(_creature("E2"),))
@@ -132,17 +133,17 @@ def test_an_opponents_hexproof_creature_fires_hexproof_alone(index):
     hexproof = _creature("E3", "hexproof")
     land = make_entity("E4", "forest", controller="P1", types=("Land",))
     record = _decision(shock, (bears, hexproof, land), legal=("E2", "P0", "P1"))
-    assert _sides(index, record, TARGETING) == {"702.11b": Polarity.FIRES}
+    assert _polarities(index, record, TARGETING) == {"702.11b": Polarity.FIRES}
     own = _creature("E3", "hexproof", controller="P0")
     mine = _decision(shock, (bears, own), legal=("E2", "E3", "P0", "P1"))
-    assert _sides(index, mine, TARGETING) == {"702.11b": Polarity.DOES_NOT_FIRE}
+    assert _polarities(index, mine, TARGETING) == {"702.11b": Polarity.DOES_NOT_FIRE}
 
 
 def test_protection_from_red_keeps_a_red_source_out(index):
     shock = make_entity("E9", "shock", zone="stack", types=("Instant",), colors=("R",))
     protected = _creature("E3", "protection_from_red")
     record = _decision(shock, (protected,), legal=("P0", "P1"))
-    assert _sides(index, record, TARGETING) == {"702.16b": Polarity.FIRES}
+    assert _polarities(index, record, TARGETING) == {"702.16b": Polarity.FIRES}
 
 
 def test_the_restriction_functions():
@@ -178,16 +179,16 @@ def _with_power(entity, power):
     return replace(entity, pt=PowerToughness((power, power)))
 
 
-def _outside_sides(record, restriction):
-    """``sides`` of a blockers record under ``restriction``, read without sidecars."""
+def _outside_polarities(record, restriction):
+    """``polarities`` of a blockers record under ``restriction``, read without sidecars."""
     from effects.domain.damage_step_keywords import KeywordResolver
     from effects.domain.rule_detectors.legality_restrictions import (
         Restriction,
         blocker_judgements,
-        sides,
+        polarities,
     )
 
-    return sides(blocker_judgements(record, KeywordResolver().keywords_of,
+    return polarities(blocker_judgements(record, KeywordResolver().keywords_of,
                                     Restriction(restriction)), "outside")
 
 
@@ -196,7 +197,7 @@ def test_skulk_forbids_a_blocker_with_greater_power():
     skulker = _with_power(_creature("E1", "skulk", controller="P0"), 2)
     record = _blockers(skulker, legal=(_with_power(_creature("E3"), 1),),
                        forbidden=(_with_power(_creature("E2"), 3),))
-    assert _outside_sides(record, "skulk") == (("E2",), ("E3",))
+    assert _outside_polarities(record, "skulk") == (("E2",), ("E3",))
 
 
 def test_landwalk_needs_the_land_it_names_on_the_defender_s_battlefield():
@@ -221,13 +222,13 @@ def test_landwalk_needs_the_land_it_names_on_the_defender_s_battlefield():
     forest = make_entity("E6", "forest", controller="P1", types=("Land",),
                          subtypes=("Forest",), supertypes=("Basic",))
     wastes = make_entity("E7", "evolving wilds", controller="P1", types=("Land",))
-    fires = _outside_sides(board(walker("Swamp"), swamp), "landwalk")
+    fires = _outside_polarities(board(walker("Swamp"), swamp), "landwalk")
     assert fires == (("E2",), ())
-    near = _outside_sides(board(walker("Swamp"), forest, forbidden=False), "landwalk")
+    near = _outside_polarities(board(walker("Swamp"), forest, forbidden=False), "landwalk")
     assert near == ((), ("E2",))
     nonbasic = board(walker("Land.nonBasic"), forest)
-    assert _outside_sides(nonbasic, "landwalk") == ((), ())
-    assert _outside_sides(board(walker("Land.nonBasic"), wastes), "landwalk") == (("E2",), ())
+    assert _outside_polarities(nonbasic, "landwalk") == ((), ())
+    assert _outside_polarities(board(walker("Land.nonBasic"), wastes), "landwalk") == (("E2",), ())
 
 
 def test_a_changeling_has_every_creature_type():
@@ -274,7 +275,7 @@ def test_a_blocker_a_static_forbids_is_the_static_s_rule_not_detain(index):
     attacker = _creature("E1", controller="P0")
     record = _forbidding(attacker, forbidden=((_creature("E2"), (_PACIFISM,), False),))
     assert _fires(index, record, _RESTRICTED) == {"509.1b"}
-    assert "701.35a" not in _sides(index, record, _RESTRICTED)
+    assert "701.35a" not in _polarities(index, record, _RESTRICTED)
 
 
 def test_a_lure_bound_blocker_and_a_hidden_can_t_block_are_no_detain(index):
@@ -283,15 +284,15 @@ def test_a_lure_bound_blocker_and_a_hidden_can_t_block_are_no_detain(index):
                            granted_temporary=GrantedTemporary(
                                hidden_keywords=("CARDNAME can't block.",)))
     record = _forbidding(attacker, forbidden=((_creature("E2"), (), True), (panicked, (), False)))
-    assert _sides(index, record, _RESTRICTED) == {}
-    assert "701.35a" not in _sides(index, record, _RESTRICTED)
+    assert _polarities(index, record, _RESTRICTED) == {}
+    assert "701.35a" not in _polarities(index, record, _RESTRICTED)
 
 
 def test_detain_has_no_near_miss(index):
     """No record marks a detained creature: a legal blocker is no near miss."""
     attacker = _creature("E1", controller="P0")
     record = _forbidding(attacker, legal=(_creature("E3"),))
-    assert "701.35a" not in _sides(index, record, _RESTRICTED)
+    assert "701.35a" not in _polarities(index, record, _RESTRICTED)
 
 
 _GRAKK = ProvenanceKey("cardsfolder/g/grakk_the_pacifist.txt", 0, "keyword", 0)
@@ -360,6 +361,6 @@ def test_a_can_t_block_keyword_of_its_own_explains_without_the_record_s_key(inde
     beside = _explained_as_written(
         attacker, _creature("E2", "cardname can't attack or block alone."),
         _Entry(extra=(_creature("E3"),)))
-    assert "701.35a" not in _sides(index, grakk, _RESTRICTED)
-    assert "701.35a" not in _sides(index, alone, _RESTRICTED)
+    assert "701.35a" not in _polarities(index, grakk, _RESTRICTED)
+    assert "701.35a" not in _polarities(index, alone, _RESTRICTED)
     assert _fires(index, beside, _RESTRICTED) == {"701.35a"}
