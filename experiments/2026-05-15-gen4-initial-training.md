@@ -323,7 +323,7 @@ so a sub-pp swing at this corpus size is in line with the prior
 estimate of "useful but not transformative".
 
 **Default the production gen-4 scorer to unweighted.** Reopen if a
-future run with more match data and exhausted data-side levers still
+future run with more collected matches and exhausted data-side levers still
 leaves a measurable gap to the irreducible Bo7 oracle noise floor.
 
 ### Overfitting accelerates under margin weighting

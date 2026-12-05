@@ -39,7 +39,7 @@ Full survey in [research.md#codebase-survey](research.md#codebase-survey).
 
 **Overlapping vocabulary**: 12 existing concepts surveyed. 10 reused as-is, 2 extended (`PoolConnector`, `MatchWorkerConnector`). 0 parallel concepts introduced.
 
-**Adjacent prior art**: All 6 prior art areas surveyed (pool generation, match generation, evaluation, scorer deck building, Forge JVM helpers, match data loading). All reused or extended.
+**Adjacent prior art**: All 6 prior art areas surveyed (pool generation, match generation, evaluation, scorer deck building, Forge JVM helpers, match-outcomes loading). All reused or extended.
 
 **Convention alignment**: Mirrors existing `sealed` package conventions for CLI registration, application-layer signatures, connector patterns, Java main classes, and test style. No deviations.
 

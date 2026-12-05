@@ -36,7 +36,7 @@ python -m sealed build-decks \
 
 Produces `output/sealed/generated-decks.txt`. Each line: `SET_CODE;Card1|Card2|...|Card40` — a complete 40-card deck (23 nonland + 17 basic lands).
 
-### Step 3: Generate self-play match data
+### Step 3: Collect self-play matches
 
 ```bash
 python -m sealed match-outcomes \
@@ -68,7 +68,7 @@ Evaluates on a randomly selected set by default. Use `--set RVR` to evaluate on 
 
 ### Step 6: Repeat
 
-Go back to Step 1 with the new scorer checkpoint. Each iteration should produce a scorer that builds better decks, creating harder training data for the next iteration.
+Go back to Step 1 with the new scorer checkpoint. Each iteration should produce a scorer that builds better decks, adding harder matches to the match-outcomes corpus for the next iteration.
 
 ## Phase 0 (unchanged)
 

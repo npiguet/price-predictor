@@ -328,8 +328,8 @@ Forge-native decks
   evaluation.
 - Matches are played by the same Forge match execution path the sealed evaluation uses;
   this feature adds sampling and recording, not game logic.
-- The output file is a distinct file from the sealed match-outcome corpus, so draft games
-  never enter scorer training data.
+- The output file is a distinct file from the match-outcomes corpus, so draft games
+  never enter it.
 
 ## Dependencies
 

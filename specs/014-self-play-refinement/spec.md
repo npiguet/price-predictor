@@ -10,7 +10,7 @@
 ### User Story 1 — Random-Set Pool Generation (Priority: P1)
 
 As a practitioner, I want to generate sealed pools from randomly selected sets so that my
-training data and evaluation cover the full range of sealed-legal expansions, not just one
+match collection and evaluation cover the full range of sealed-legal expansions, not just one
 hardcoded set.
 
 **Why this priority**: Every downstream step (deck building, match generation, evaluation)
@@ -182,7 +182,7 @@ pools come from a randomly selected set. Run with `--set RVR` and verify all poo
   Output of `build-decks`. Contains complete 40-card decks (spells + non-basic lands + basic
   lands) built by the scorer-guided deck search.
 - **Match-outcomes file** (`match-outcomes.txt`): append-only; format
-  `deck_A_cards;deck_B_cards;wins_A;wins_B`. Training data consumed by `train-scorer`.
+  `deck_A_cards;deck_B_cards;wins_A;wins_B`. The match-outcomes corpus `train-scorer` reads.
 
 ## Success Criteria *(mandatory)*
 

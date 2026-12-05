@@ -55,7 +55,7 @@
 
 ### Implementation for User Story 1
 
-- [X] T010 [US1] Modify `PoolMain.java` at `forge-connector/src/main/java/com/pricepredictor/connector/PoolMain.java` to support omitting `--set`: when `--set` is not provided, select a random sealed-legal set per pool using `MatchGenerator.computeSealedLegalSets()`. Each pool line must still be prefixed with its (randomly chosen) set code.
+- [X] T010 [US1] Modify `PoolMain.java` at `forge-connector/src/main/java/com/pricepredictor/connector/PoolMain.java` to support omitting `--set`: when `--set` is not provided, select a random sealed-legal set per pool drawn from `BoosterTemplates.sealedLegalSets()`. Each pool line must still be prefixed with its (randomly chosen) set code.
 - [X] T011 [US1] Modify `PoolConnector.generate()` in `src/sealed/infrastructure/pool_connector.py` to accept `set_code: str | None`. When `None`, omit the `--set` argument from the Java command. Update the method signature and docstring.
 - [X] T012 [US1] Modify `GeneratePoolsUseCase.execute()` in `src/sealed/application/generate_pools.py` to accept `set_code: str | None` and pass it through to `PoolConnector.generate()`.
 - [X] T013 [US1] Modify the `generate-pools` CLI parser in `src/sealed/infrastructure/cli.py:66-89` — change `--set` default from `"RVR"` to `None`, update the `--pools-path` default logic (when `--set` is `None`, default to `output/sealed/pools/`; when `--set` is given, keep `output/sealed/pools/{set}/`), and update help text to document both defaults per FR-001.

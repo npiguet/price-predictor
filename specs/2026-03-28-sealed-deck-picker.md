@@ -12,9 +12,9 @@ The system is built in five sequential phases:
    deck is. This is the core model and the most training-intensive component.
 2. **Search-Based Deck Builder** — At inference, a heuristic builder seeds a starting deck, and greedy hill-climbing
    guided by the scorer iteratively swaps cards to improve the deck. No ML needed for this step.
-3. **Self-Play Refinement** — Iteratively improve the scorer by adding generated decks to the training data,
-   retraining, and evaluating against an external baseline until the results are satisfactory.
-4. **One-Shot Policy Model (optional)** — Once the scorer is reliable, distill the search-based builder into a single
+3. **Self-Play Refinement** — Iteratively improve the scorer by adding generated decks' matches to the match-outcomes
+   corpus, retraining, and evaluating against an external baseline until the results are satisfactory.
+4. **Deck Picker (optional)** — Once the scorer is reliable, distill the search-based builder into a single
    forward-pass model that directly selects cards from a pool.
 
 ## Why This Approach
@@ -174,10 +174,10 @@ reasonable scale. Only the 32 deterministic features are standardized (zero mean
 
 # Phase 0 — Training Dataset Generation
 
-Producing training data is the most time-consuming part of the pipeline. The scorer learns entirely from pairwise game
-outcomes, so this phase generates pools, builds deck variants, plays games, and stores the results.
+Collecting the match-outcomes corpus is the most time-consuming part of the pipeline. The scorer learns entirely from
+pairwise game outcomes, so this phase generates pools, builds deck variants, plays games, and stores the results.
 
-The training dataset consists of the outcomes of a collection of 1v1 best-of-N matches between decks generated from
+The match-outcomes corpus consists of the outcomes of a collection of 1v1 best-of-N matches between decks generated from
 distinct card pools. N is configurable via the `--best-of` CLI flag (default 7, any positive odd integer).
 
 ## Card Embedding Generation
@@ -406,7 +406,7 @@ same weights). The model learns one scoring function, not a comparison function.
 
 ## Training Loop
 
-Training data comes from Phase 0.
+The match-outcomes corpus comes from Phase 0.
 
 For each training batch:
 
@@ -519,7 +519,7 @@ on choosing `temperature`, `cooling`, and the restart strategy.
 
 # Phase 3 — Self-Play Refinement
 
-Once the initial scorer (Phase 1) and search-based builder (Phase 2) are working, the training data can be improved
+Once the initial scorer (Phase 1) and search-based builder (Phase 2) are working, the match-outcomes corpus can be improved
 by adding generated decks to the mix. This creates a curriculum: early data (Phase 0) distinguishes bad decks from
 decent ones; self-play data distinguishes good decks from great ones.
 
@@ -624,7 +624,7 @@ python -m sealed match-outcomes \
 Each iteration of the self-play loop:
 
 1. Pre-build scorer decks (see Generated Decks Preparation above)
-2. Generate self-play training data using `match-outcomes --side-a-decks` (and optionally `--side-b-decks`) — runs indefinitely, Ctrl-C to stop
+2. Collect self-play matches using `match-outcomes --side-a-decks` (and optionally `--side-b-decks`) — runs indefinitely, Ctrl-C to stop
 3. Retrain the scorer from scratch on the full corpus (Phase 0 data + self-play data, all in `match-outcomes.txt`)
 4. Run the external baseline evaluation (see below)
 5. Inspect: Are scorer decks improving? Do they beat Forge? Do they look strategically coherent?
@@ -687,10 +687,10 @@ Training is considered done when all of the following are stable across several 
 - Scorer validation loss → converged
 - Human spot check → built decks look strategically coherent
 
-This tracks absolute quality independently of training data generation, catching the trap where the scorer learns to
+This tracks absolute quality independently of match collection, catching the trap where the scorer learns to
 rank training variants correctly but doesn't generalize to truly strong decks.
 
-# Phase 4 — One-Shot Policy Model (Optional)
+# Phase 4 — Deck Picker (Optional)
 
 Once the scorer is reliable, distill the search-based builder into a model that selects a deck from a pool in a single
 forward pass.
@@ -714,7 +714,7 @@ per card (include or not). Train with binary cross-entropy against the search-pr
 ## Optional RL Fine-Tuning
 
 After distillation, fine-tune the deck picker using RL with the **scorer as the reward signal**. The model proposes
-a deck, the scorer evaluates it, and gradients improve the policy. This can exceed the search-produced labels if the
+a deck, the scorer evaluates it, and gradients improve the deck picker. This can exceed the search-produced labels if the
 model finds better solutions.
 
 This is the RL approach that previously failed — but now it works because:

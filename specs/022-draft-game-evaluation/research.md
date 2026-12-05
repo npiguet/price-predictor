@@ -173,7 +173,7 @@ with it a per-worker reporting channel that would otherwise have been needed. A 
 workers are failing shows up as a flat match count and a low live-worker count on the status
 line, which is what SC-006 now asks for.
 
-### D7 — Draft games must not enter scorer training data
+### D7 — Draft games must not enter the match-outcomes corpus
 
 **Decision**: the new player does not write `cards-played.txt`, and the output file is
 `output/draft/draft-games.txt`, never `output/sealed/match-outcomes.txt`.

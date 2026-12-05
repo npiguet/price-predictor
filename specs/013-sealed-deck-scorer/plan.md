@@ -12,7 +12,7 @@ Train a Set Transformer-based deck scorer on pairwise match outcomes using Bradl
 
 **Language/Version**: Python 3.14+ (scorer, training, evaluation CLI), Java 17+ (evaluation workers)
 **Primary Dependencies**: PyTorch (model architecture, training), numpy (embeddings, data loading); existing: scikit-learn, pandas, joblib, FastAPI, uvicorn; Java: forge-game 2.0.10-SNAPSHOT (already in pom.xml)
-**Storage**: `.npz` embedding files (544-dim card embeddings), `.pt` model checkpoints (scorer), `match-outcomes.txt` flat text (training data from feature 012)
+**Storage**: `.npz` embedding files (544-dim card embeddings), `.pt` model checkpoints (scorer), `match-outcomes.txt` flat text (the match-outcomes corpus, from feature 012)
 **Testing**: pytest (Python unit + integration), JUnit 5 (Java)
 **Target Platform**: Windows 11 (primary dev), Linux compatible
 **Project Type**: CLI + ML training pipeline
