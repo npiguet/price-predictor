@@ -1,0 +1,10 @@
+output,input,rules
+missing,complete,59
+missing,incomplete,36
+recorded,complete,120
+recorded,incomplete,26
+trained,complete,1268
+trained,incomplete,138
+"learnable, gen-2 map",,505
+"learnable, gen-3 rerun",,1268
+all rules,,1647
