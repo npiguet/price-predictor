@@ -26,7 +26,7 @@ survives, the spell resolves or fizzles, the trigger fires or does not.
 | `packets.json` | units grouped into agent work packets | `packets` |
 | `triage/<unit>.jsonl` | phase 1: one classification line per rule | triage agents |
 | `scenarios/<unit>.json` | phase 2: scenarios for the unit's mechanical and legality rules, with their variants | scenario agents |
-| `MODEL-FIELDS.md` | what the gen-2 effect model reads and is trained on, compiled from the code; the reference the heads pass checks against | by hand |
+| `MODEL-FIELDS.md` | what the gen-3 effect model reads and is trained on, compiled from the code, and which gen-3 plan items were built; the reference the heads pass checks against | by hand |
 | `heads/<unit>.jsonl` | heads pass: for each mechanical or legality rule, whether an output is trained on its outcome and which deciding facts the model does not read | heads agents (`scripts/rules_heads_workflow.js`) |
 | `gen3-fields.json` | the canonical gen-3 inputs, outputs, extensions, planned items and fixes, with every heads-pass name merged into one of them or dropped with a reason; its `learnable` member lists the rules learnable at the last `gen3-fields` run | by hand; `learnable` by `gen3-fields` |
 | `GEN3-FIELDS.md` | each canonical field's slot, shape and source, and the rules it serves | `gen3-fields` |
@@ -77,13 +77,13 @@ One line per rule whose category is `mechanical` or `legality` and whose observa
 ```
 
 - `output`: `trained` (an existing output is trained on the outcome), `recorded` (a record
-  carries it, no output is trained on it), `missing` (no record carries it), `planned` (the gen-3
-  design plans the output: timing or failed-check columns).
+  carries it, no output is trained on it), `missing` (no record carries it), `planned` (a later
+  design plans the output; the gen-3 rerun uses none).
 - `outputs`: existing output names as `MODEL-FIELDS.md` spells them, or tagged `record:<field or
   event:type>`, `new:<output>`, `planned:<output>`.
 - `input`: `complete` when the model reads every fact that decides the outcome, else
   `incomplete`; `inputs_missing` lists those facts tagged `snapshot:` (recorded, not read),
-  `planned:` (planned in gen-3) or `new:` (not recorded).
+  `planned:` (planned by a later design) or `new:` (not recorded).
 
 `gen3-fields` adds, from `gen3-fields.json`, the canonical ids each rule needs:
 `gen3_inputs`, `gen3_outputs` (new outputs, extensions and planned verdict columns),
