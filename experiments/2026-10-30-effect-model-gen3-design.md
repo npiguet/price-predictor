@@ -1676,12 +1676,16 @@ The combat grid measures the result on blocks from the validation strata, which 
 
 ## Result
 
+**The first gen-3 collection pilot passes every check the run plan sets before the full collection.**
+Its records are all gen-3, every new record field varies or is constant for a known reason, and
+directed forks and the state-based check behave as the design says. No gen-3 corpus has been
+curated and no gen-3 model trained.
+
 **Gen-2's model can learn under a third of the rules that have an outcome, and the planned inputs and
-outputs would make all but 77 of them learnable.** No gen-3 corpus has been collected and no gen-3
-model trained. What has run is the rules catalogue, the map of every rule to the model's inputs and
-outputs, the merge of that map into a list of gen-3 fields, the fixes to gen-2's defects on
-master, and the measurement of the deviance floor from gen-2's logs. A rule is learnable when an
-output is trained on its outcome and the model reads every fact that decides it.
+outputs would make all but 77 of them learnable.** These counts come from the rules catalogue, the
+map of every rule to the model's inputs and outputs, and the merge of that map into a list of gen-3
+fields. A rule is learnable when an output is trained on its outcome and the model reads every fact
+that decides it.
 
 | mechanical and legality rules | count |
 |---|---:|
@@ -1689,6 +1693,91 @@ output is trained on its outcome and the model reads every fact that decides it.
 | learnable with every planned input, output and fix | 1,570 |
 | left out on purpose | 77 |
 | all | 1,647 |
+
+### The first collection pilot passes every stage-3 check
+
+**Every check the run plan sets on a collection pilot passes.** The run plan is the gen-3
+quickstart (`specs/025-ability-effect-model-gen3/quickstart.md`), and its stage 3 is a short
+collection whose records are checked before the full collection starts. The pilot is one
+`sealed match-outcomes` run of 2026-12-06: six workers for twenty minutes, the default
+decision-sampling rates, two interventional forks and two damage-step probes per game, and no
+random player. Directed forks were aimed at one rule, 704.5f, the death of a creature with toughness
+0 or less, at probability 1. A directed fork is a copy of the live game with one edit made to its
+board, played on so that a rule is recorded on the side self-play leaves short.
+
+| check | result |
+|---|---|
+| every record carries `generation: 3` | 173,358 of 173,358 |
+| every new record field varies, or is constant for a reason | all but the constant fields listed below vary |
+| the dropped-event table is printed, with the `mana_produced` events that name no mana | printed; 0 of 5,396 name no mana |
+| no trigger record holds a death of the state-based check its trigger arrived in | none, by either test below |
+| every directed-fork record carries `aimed_at`, `directed` and `fork = true` | all 190 do, and no other record carries `directed` |
+
+**A pilot game writes 371 KB of gzipped shards, and six workers play about 2,650 games an hour.**
+At that size and speed, the 100,000 games of the full collection take about 37 GB and a day and a
+half. The pilot had no random player. The full collection gives a random player to a quarter of
+its matches, and its boards are thinner, so its games may run smaller and faster than the pilot's.
+
+| pilot, 2026-12-06, six workers | value |
+|---|---:|
+| games (with a game-end marker) | 883 (878) |
+| hours, first to last record | 0.33 |
+| games per hour | 2,653 |
+| gzipped shard bytes per game | 371 KB |
+| JSON bytes per game | 7.4 MB |
+| records per game | 196 |
+| decision records per game | 10.9 |
+| directed-fork records | 190 |
+
+Data: `2026-10-30-effect-model-gen3/data/pilots.csv`.
+
+#### No trigger record holds a death of the check its trigger arrived in
+
+**The deaths of a state-based check stay in the record of the resolution before it.** A
+resolution's effect half is held open across the state-based check that follows it and takes every
+death that check causes. A trigger that fires during the check, such as a dies trigger, gets a
+record of its own, and that record must hold none of those deaths. A death the trigger's own
+resolution causes later is the trigger's.
+
+**Two tests over the pilot's live games find no trigger record holding such a death.**
+- No triggered ability's effect half holds, as no clause's doing, the death of the permanent whose
+  death fired that same trigger.
+- No permanent's death is filed in two effect halves, one of them a trigger's, without the
+  permanent returning to the battlefield between the two. A permanent that dies, returns and dies
+  again is two deaths. Spined Thopter, sacrificed on turn 10, returned on turn 19 and killed by Pith
+  Driller's −1/−1 counter on turn 20, is one such permanent, and its second death is in Pith
+  Driller's record.
+
+#### The fields that stay constant are fixed by the run's flags, fixed by the record's construction, or rare
+
+**Each record field the pilot never varied has a reason, and none is a field the writer fails to fill.**
+`field-coverage` lists every record field whose value never changed over a corpus. A field the
+writer fills with a fixed value reads the same as one it never fills, so each constant field needs
+a reason.
+- Fixed by the run's flags: the run id, the worker mode (every worker ran on the patched engine),
+  the random-player flag (the pilot had none), and the directed fork's variant and operation (one
+  rule with one variant).
+- Fixed by how the record is built: a cost half's events are always the cast card's move to the
+  stack, attributed to no clause. A turn action's events are attributed to no clause. A trigger's
+  firing event, the pending event and a rewrite's incoming and outgoing events are the event as it
+  arrived, so they carry no duration and no clause. A draw, mill or discard writes one event per
+  card, so its count is 1. Each event type's trigger mode is one name.
+- Rare in 878 games: rad counters and unlimited land plays (both known limits below), emblems, a
+  continuous effect that changes a name, an attacker that must attack another defender, a rewrite
+  of an unknown event, a destruction that cannot be regenerated, dice, piles, extra phases, and a
+  speed change other than +1.
+
+**Eleven of the record members fixed by the record's construction are reported as `const` rather
+than `fixed`.** `field-coverage` tags a member `fixed` only when the table of gen-3 record members
+(`src/effects/domain/gen3_members.py`) says the writer fixes it, and those eleven are not marked
+there. Event parameters have no `fixed` tag at all. Each pilot therefore lists them again.
+
+#### The dropped events are the ones no record is meant to hold
+
+**Nearly all dropped events happen while no record is open by design.** The largest are the draws,
+shuffles and moves before the first turn, land plays, attackers tapping as they are declared, and
+the cleanup step ending "until end of turn" effects. No `mana_produced` event was written without
+the mana it made.
 
 ### Gen-2's model can learn under a third of the rules, and reading every line of a permanent is the change that adds the most
 

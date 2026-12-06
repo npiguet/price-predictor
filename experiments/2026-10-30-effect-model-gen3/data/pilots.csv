@@ -1,0 +1,2 @@
+pilot,workers,records,records_generation_3,games,games_with_end_marker,hours,games_per_hour,gzipped_kb_per_game,json_mb_per_game,records_per_game,decision_records_per_game,directed_fork_records,directed_fork_records_incomplete,records_directed_outside_directed_forks,trigger_halves_holding_own_firing_death,leaves_filed_twice_with_a_trigger
+2026-12-06-pilot,6,173358,173358,883,878,0.333,2653,371,7.4,196,10.9,190,0,0,0,0
