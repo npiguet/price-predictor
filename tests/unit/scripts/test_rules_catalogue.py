@@ -467,16 +467,18 @@ def test_recording_the_list_leaves_the_rest_of_the_registry_as_written(mapped, c
     assert after == before.rstrip()[:-1].rstrip() + ',\n  "learnable": ["500.1", "500.2"]\n}\n'
 
 
-def test_learnable_after_gen3_is_recomputed_from_the_heads_line(mapped, capsys):
+def test_learnable_after_gen3_is_learnable_today_since_every_gen3_field_is_built(
+        mapped, capsys):
     _gen3_fields(mapped, capsys)
     heads = _heads_on_disk(mapped)
-    assert heads["500.2"]["learnable_after_gen3"] is True
+    # 500.2 still lacks subtypes: a gen-3 field, built narrower than it needs.
     assert heads["500.2"]["gen3_inputs"] == ["in.subtypes"]
-    assert heads["500.3"]["learnable_after_gen3"] is False
+    assert heads["500.2"]["learnable_after_gen3"] is False
     assert heads["500.3"]["gen3_dropped"] == ["new:subgame_boundary"]
-    _edit_heads(mapped.rules_dir, "500.3", inputs_missing=["snapshot:subtypes"])
+    assert heads["500.3"]["learnable_after_gen3"] is False
+    _edit_heads(mapped.rules_dir, "500.2", input="complete", inputs_missing=[])
     _gen3_fields(mapped, capsys)
-    assert _heads_on_disk(mapped)["500.3"]["learnable_after_gen3"] is True
+    assert _heads_on_disk(mapped)["500.2"]["learnable_after_gen3"] is True
 
 
 def test_the_turn_action_only_rules_ignore_a_none_detector_and_not_a_declared_one(mapped):

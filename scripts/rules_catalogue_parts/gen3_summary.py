@@ -40,9 +40,9 @@ def _header(reg, rows):
            "`rules/gen3-fields.json` and `rules/heads/`; do not edit by hand. Each rule's line "
            "in `rules/heads/<unit>.jsonl` carries `gen3_inputs`, `gen3_outputs`, `gen3_fixes`, "
            "`gen3_dropped` and `learnable_after_gen3`.", "",
-           f"Rules: {len(rows)}. Learnable today: {now}. Learnable once every field, extension, "
-           f"planned item and fix below is in: {after}. "
-           f"Left out by a dropped name: {len(rows) - after}.", "",
+           f"Rules: {len(rows)}. Learnable today: {now}. Learnable after gen-3, every field, "
+           f"extension, planned item and fix below being built: {after}. "
+           f"Left out by a dropped name: {sum(1 for r in rows if r['gen3_dropped'])}.", "",
            "Columns: rules = rules that need it, counting the rules that need it through another "
            "entry's requires; alone = rules for which it, with what it requires, is the whole "
            "change needed.", "",

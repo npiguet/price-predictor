@@ -89,7 +89,10 @@ One line per rule whose category is `mechanical` or `legality` and whose observa
 `gen3_inputs`, `gen3_outputs` (new outputs, extensions and planned verdict columns),
 `gen3_fixes`, `gen3_dropped` (the names left out by design), and `learnable_after_gen3`. A name
 is looked up in its own role, so `new:text_change` as a missing input and as an output can map to
-different fields. Rerun it after editing either the registry or a heads line.
+different fields. Rerun it after editing either the registry or a heads line. Every gen-3 field is
+built, so `learnable_after_gen3` is true exactly when the rule is learnable today and names no
+dropped name: a missing name that still maps to a gen-3 field names a field built narrower than
+the rule needs.
 
 A rule is learnable when its `output` is `trained` and its `input` is `complete`. Each run prints
 the rules learnable now that the `learnable` list of `gen3-fields.json` did not hold (and any it
