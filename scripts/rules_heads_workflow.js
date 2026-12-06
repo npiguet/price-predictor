@@ -3,14 +3,17 @@ export const meta = {
   description: 'Re-judge every mechanical and legality rule against the gen-3 model: the output trained on it and the inputs it needs, then verify',
   phases: [
     { title: 'Map', detail: 'one Sonnet agent per packet writes rules/heads/<unit>.jsonl', model: 'sonnet' },
-    { title: 'Verify', detail: 'Opus re-checks each packet against MODEL-FIELDS.md and fixes in place', model: 'opus' },
+    { title: 'Verify', detail: 'one Sonnet agent per packet re-checks it, fixes what it is sure of, and logs every change, undecided line and problem', model: 'sonnet' },
+    { title: 'Settle', detail: 'Opus settles every logged finding, about 40 per agent, one agent at a time', model: 'opus' },
   ],
 }
 
 // The checkout the agents work in; pass args.root to run against a worktree.
 // args.packets: an array of unit lists, one per map agent (rules/packets.json's units).
 const WT = args.root || 'C:/Users/nicol/IdeaProjects/price-predictor'
-const VERIFY_MODEL = args.verifyModel || 'opus'
+const VERIFY_MODEL = args.verifyModel || 'sonnet'
+const SETTLE_MODEL = args.settleModel || 'opus'
+const SETTLE_BATCH = args.settleBatch || 40
 
 function limiter(n) {
   let active = 0
@@ -23,7 +26,7 @@ function limiter(n) {
   }
   return fn => new Promise((res, rej) => { q.push({ fn, res, rej }); next() })
 }
-const slot = limiter(4)
+const slot = limiter(6)
 // One Opus agent at a time: the operator's budget allows no more.
 const opusSlot = limiter(1)
 const run = (prompt, opts) => {
@@ -76,14 +79,37 @@ const MAP_SCHEMA = {
   },
   required: ['units', 'heads_errors'],
 }
+const FINDING = {
+  type: 'object',
+  properties: {
+    rule: { type: 'string', description: 'rule id, e.g. 704.5f; for a problem not tied to one rule, the unit' },
+    kind: { type: 'string', enum: ['changed', 'undecided', 'problem'] },
+    before: { type: 'string', description: 'changed/undecided: the mapper\'s output, outputs and inputs_missing, compactly' },
+    after: { type: 'string', description: 'changed: what you changed them to; undecided: the competing reading you could not rule out' },
+    reason: { type: 'string', description: 'one to three sentences: why, citing MODEL-FIELDS.md, the scenario or the code' },
+  },
+  required: ['rule', 'kind', 'reason'],
+}
 const VERIFY_SCHEMA = {
   type: 'object',
   properties: {
-    changed: { type: 'integer', description: 'heads lines changed' },
-    fixes: { type: 'string', description: 'at most three sentences: what kinds of mistakes were fixed, with one example rule id each' },
+    findings: { type: 'array', items: FINDING, description: 'every line you changed, every line you could not decide, every problem' },
     heads_errors: { type: 'integer' },
   },
-  required: ['changed', 'fixes', 'heads_errors'],
+  required: ['findings', 'heads_errors'],
+}
+const SETTLE_SCHEMA = {
+  type: 'object',
+  properties: {
+    settlements: { type: 'array', items: { type: 'object', properties: {
+      rule: { type: 'string' },
+      kind: { type: 'string', enum: ['changed', 'undecided', 'problem'] },
+      decision: { type: 'string', enum: ['kept', 'changed', 'open'], description: 'kept: the line as it stands is right; changed: you edited it; open: a problem you cannot settle inside rules/heads/' },
+      summary: { type: 'string', description: 'one or two sentences: the final verdict and why' },
+    }, required: ['rule', 'kind', 'decision', 'summary'] } },
+    heads_errors: { type: 'integer' },
+  },
+  required: ['settlements', 'heads_errors'],
 }
 
 const validateCmd = units => `.venv/Scripts/python.exe scripts/rules_catalogue.py validate ${units.join(' ')} --no-cards --heads`
@@ -106,14 +132,34 @@ const verifyPrompt = units => `${COMMON}
 
 Units: ${units.join(', ')}.
 
-Another agent rewrote rules/heads/<unit>.jsonl for these units, re-judging each rule against the gen-3 model. Check every line independently, as a skeptical reviewer, and fix what is wrong in place. The usual mistakes: a missing input listed that gen-3 now reads (every line of a permanent, subtypes, owner, designations, a relation such as attached-to or blocks); a fact still not read that the line calls complete (MODEL-FIELDS.md lists what is in the snapshot and not read, and what no record holds); calling an outcome "trained" when its output is not supervised on the record class that shows it, or when build-corpus refuses those records (game-ending records, turn_action records); naming an output that does not exist or misspelling one; a turn_action-only rule not marked "recorded"; a game-end-only rule without its D13 note.
+Another agent rewrote rules/heads/<unit>.jsonl for these units, re-judging each rule against the gen-3 model. Check every line independently, as a skeptical reviewer. Fix in place only what you are sure of, and log it: a stronger reviewer settles every finding you report afterwards, so report rather than guess. The usual mistakes: a missing input listed that gen-3 now reads (every line of a permanent, subtypes, owner, designations, a relation such as attached-to or blocks); a fact still not read that the line calls complete (MODEL-FIELDS.md lists what is in the snapshot and not read, and what no record holds); calling an outcome "trained" when its output is not supervised on the record class that shows it, or when build-corpus refuses those records (game-ending records, turn_action records); naming an output that does not exist or misspelling one; a turn_action-only rule not marked "recorded"; a game-end-only rule without its D13 note.
 ${SCHEMA_TEXT}
 ## Steps
 
 1. Read rules/MODEL-FIELDS.md in full, then for each unit rules/triage/<unit>.jsonl, rules/scenarios/<unit>.json and rules/heads/<unit>.jsonl; the rule text in rules/cr/<unit>.md where needed; the source files named above where MODEL-FIELDS.md leaves a doubt.
-2. Correct each wrong line in place. Leave correct lines byte-identical.
-3. Run: ${validateCmd(units)}
+2. Correct each line you are sure is wrong, in place, and report it as a finding of kind "changed" (before, after, reason). Leave correct lines byte-identical.
+3. A line you cannot decide (two readings both plausible, MODEL-FIELDS.md silent, the code ambiguous): leave it as the mapper wrote it and report it as "undecided", with the competing reading in "after".
+4. Anything wider than one line's verdict (MODEL-FIELDS.md unclear or contradicted by the code, a scenario that looks wrong, the same mechanism judged two ways across rules): report it as "problem". Never edit outside rules/heads/.
+5. Run: ${validateCmd(units)}
    ${VALIDATE_SCOPE} Fix until no heads error is left.`
+
+const settlePrompt = findings => `${COMMON}
+
+A first pass re-judged every mechanical and legality rule in rules/heads/ against the gen-3 model, and a second pass checked it and logged the findings below. Settle each one.
+${SCHEMA_TEXT}
+## Findings to settle
+
+${findings.map((f, i) => `${i + 1}. [${f.kind}] ${f.rule} (unit ${f.unit})${f.before ? `\n   before: ${f.before}` : ''}${f.after ? `\n   after: ${f.after}` : ''}\n   reason: ${f.reason}`).join('\n')}
+
+## Steps
+
+1. Read rules/MODEL-FIELDS.md in full. For each finding, read the rule's current line in rules/heads/<unit>.jsonl, its triage line, its scenarios, and its text in rules/cr/<unit>.md where needed; read the source code named above where MODEL-FIELDS.md leaves a doubt.
+2. "changed": the line now holds the checker's version. Keep it if it is right; otherwise rewrite the line (restore the mapper's version or write a better one).
+3. "undecided": decide, and rewrite the line if the decision differs from what it holds.
+4. "problem": fix every heads line it affects; if it cannot be settled inside rules/heads/ (MODEL-FIELDS.md is wrong, a scenario is wrong, the code does something unexpected), settle it as "open" and say exactly what is wrong and where.
+5. Run the validate command for every unit you edited: ${validateCmd(['<unit> ...'])}
+   ${VALIDATE_SCOPE} Fix until no heads error is left.
+6. Report one settlement per finding, in the order given.`
 
 const short = units => units.length > 3 ? `${units[0]}..${units[units.length - 1]}` : units.join(',')
 
@@ -123,4 +169,19 @@ const results = await pipeline(
   (m, units) => m && run(verifyPrompt(units), { label: `verify:${short(units)}`, phase: 'Verify', model: VERIFY_MODEL, effort: 'medium', schema: VERIFY_SCHEMA })
     .then(v => ({ units, map: m, verify: v })),
 )
-return results
+
+// The unit a finding's rule belongs to: the packet unit that prefixes it (702.2 for 702.2c).
+const unitOf = (rule, units) => units.filter(u => rule === u || rule.startsWith(`${u}.`) || rule.startsWith(u))
+  .sort((a, b) => b.length - a.length)[0] || units[0]
+const findings = results.filter(r => r && r.verify).flatMap(r =>
+  r.verify.findings.map(f => ({ ...f, unit: unitOf(f.rule, r.units) })))
+const failed = results.map((r, i) => (r && r.verify ? null : args.packets[i])).filter(Boolean)
+if (failed.length) log(`packets with no verify result, not settled: ${failed.map(short).join('; ')}`)
+log(`${findings.length} findings to settle: ${['changed', 'undecided', 'problem'].map(k => `${findings.filter(f => f.kind === k).length} ${k}`).join(', ')}`)
+
+const batches = []
+for (let i = 0; i < findings.length; i += SETTLE_BATCH) batches.push(findings.slice(i, i + SETTLE_BATCH))
+const settled = await parallel(batches.map((batch, i) => () =>
+  run(settlePrompt(batch), { label: `settle:${i + 1}/${batches.length}`, phase: 'Settle', model: SETTLE_MODEL, effort: 'medium', schema: SETTLE_SCHEMA })
+    .then(s => ({ findings: batch, settle: s }))))
+return { results, failed, settled }
