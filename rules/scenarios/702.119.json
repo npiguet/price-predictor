@@ -31,10 +31,6 @@
             {
               "card": "Grizzly Bears",
               "summoning_sick": false
-            },
-            {
-              "card": "Mons's Goblin Raiders",
-              "summoning_sick": false
             }
           ],
           "B": []
@@ -47,28 +43,43 @@
         "graveyard": {},
         "library": {},
         "exile": {},
-        "notes": ""
+        "notes": "Grizzly Bears (mana value 2) is the only creature A controls in the base."
       },
       "decisions": [
-        "A chooses to cast Abundant Maw for its emerge cost {6}{B}, choosing Grizzly Bears as the creature to sacrifice.",
-        "A sacrifices Grizzly Bears and pays the reduced total cost by tapping all five Swamps.",
+        "A casts Abundant Maw for its emerge cost {6}{B}, sacrificing the creature A controls (Grizzly Bears in the base), if it can.",
+        "A pays the reduced total cost by tapping the five Swamps.",
         "The cast trigger of Abundant Maw targets B; both players pass and the trigger and then Abundant Maw resolve."
       ],
       "variants": [
         {
-          "label": "sacrifice_mv2",
+          "label": "creature_mv2",
           "polarity": "fires",
           "delta": "",
-          "expected": "Casting Abundant Maw for its emerge cost is legal: the total cost is {6}{B} reduced by 2 (the mana value of Grizzly Bears) to {4}{B}, five mana, paid with the five Swamps. Grizzly Bears is sacrificed and moves to A's graveyard. Abundant Maw ends on the battlefield. The cast trigger resolves first: B loses 3 life (17) and A gains 3 life (23)."
+          "expected": "Casting Abundant Maw for its emerge cost is legal and affordable: the total cost is {6}{B} reduced by 2 (the mana value of Grizzly Bears) to {4}{B}, five mana, paid with the five Swamps. Grizzly Bears is sacrificed and moves to A's graveyard. Abundant Maw ends on the battlefield. The cast trigger resolves first: B loses 3 life (17) and A gains 3 life (23)."
         },
         {
-          "label": "sacrifice_mv1",
+          "label": "creature_mv1",
           "polarity": "does_not_fire",
-          "delta": "A chooses Mons's Goblin Raiders (mana value 1) as the creature to sacrifice instead of Grizzly Bears.",
-          "expected": "Casting Abundant Maw by sacrificing Mons's Goblin Raiders is not payable: the total cost is {6}{B} reduced by 1 to {5}{B}, six mana, and A has only five lands. Abundant Maw stays in A's hand, and nothing is sacrificed.",
-          "operation": {
-            "unclassifiable": "choice: A chooses a different creature to sacrifice"
+          "delta": "A's creature is Mons's Goblin Raiders (mana value 1) instead of Grizzly Bears.",
+          "expected": "Abundant Maw's emerge cost is not affordable: sacrificing Mons's Goblin Raiders reduces {6}{B} by 1 to {5}{B}, six mana, and A has five lands. Abundant Maw stays in A's hand and nothing is sacrificed.",
+          "operation": "replace_card",
+          "script_edit": {
+            "card": "Grizzly Bears",
+            "remove": [
+              "ManaCost:1 G"
+            ],
+            "add": [
+              "ManaCost:R"
+            ],
+            "note": "Mons's Goblin Raiders (mana value 1) replaces Grizzly Bears in the scenario; the Bears take its mana cost"
           }
+        },
+        {
+          "label": "no_creature",
+          "polarity": "does_not_fire",
+          "delta": "Grizzly Bears is not on the battlefield: A controls no creature.",
+          "expected": "A has no creature to sacrifice, so Abundant Maw cannot be cast for its emerge cost, and its mana cost {8} is more than A's five lands make. Abundant Maw stays in A's hand.",
+          "operation": "remove_permanent"
         }
       ],
       "cards": [
@@ -117,10 +128,6 @@
               "summoning_sick": false
             },
             {
-              "card": "Ornithopter",
-              "summoning_sick": false
-            },
-            {
               "card": "Grizzly Bears",
               "summoning_sick": false
             }
@@ -135,38 +142,44 @@
         "graveyard": {},
         "library": {},
         "exile": {},
-        "notes": ""
+        "notes": "Bronze Sable (an artifact creature, mana value 2) is A's only artifact in the base; Grizzly Bears (mana value 2) is no artifact."
       },
       "decisions": [
-        "A chooses to cast Crabomination for its emerge from artifact cost {5}{B}{B}, choosing Bronze Sable as the artifact to sacrifice.",
-        "A sacrifices Bronze Sable and pays the reduced total cost by tapping all five Swamps.",
+        "A casts Crabomination for its emerge from artifact cost {5}{B}{B}, sacrificing the artifact A controls (Bronze Sable in the base), if it can.",
+        "A pays the reduced total cost by tapping all five Swamps.",
         "Both players pass; Crabomination resolves and enters the battlefield.",
         "Its enters trigger targets B; both players pass and it resolves. B's library, graveyard and hand are empty, so nothing is exiled and A casts nothing."
       ],
       "variants": [
         {
-          "label": "sacrifice_artifact_mv2",
+          "label": "artifact_mv2",
           "polarity": "fires",
           "delta": "",
-          "expected": "Casting Crabomination for its emerge cost is legal: the total cost is {5}{B}{B} reduced by 2 (the mana value of Bronze Sable) to {3}{B}{B}, five mana, paid with the five Swamps. Bronze Sable is sacrificed and moves to A's graveyard. Crabomination ends on the battlefield. Its enters trigger resolves and exiles nothing."
+          "expected": "Casting Crabomination for its emerge cost is legal and affordable: the total cost is {5}{B}{B} reduced by 2 (the mana value of Bronze Sable) to {3}{B}{B}, five mana, paid with the five Swamps. Bronze Sable is sacrificed and moves to A's graveyard. Crabomination ends on the battlefield. Its enters trigger resolves and exiles nothing."
         },
         {
-          "label": "sacrifice_nonartifact",
+          "label": "artifact_mv0",
           "polarity": "does_not_fire",
-          "delta": "A tries to sacrifice Grizzly Bears (a mana value 2 creature that is not an artifact) instead of Bronze Sable.",
-          "expected": "Grizzly Bears is not a legal choice for emerge from artifact, so the emerge cost cannot be paid. Crabomination, costing {4}{B}{B} (six mana) with no emerge, cannot be cast with five lands and stays in A's hand.",
-          "operation": {
-            "unclassifiable": "choice: A chooses a different creature to sacrifice"
+          "delta": "A's artifact is Ornithopter (an artifact creature with mana value 0) instead of Bronze Sable.",
+          "expected": "Sacrificing Ornithopter reduces the emerge cost by 0, so the total cost is {5}{B}{B}, seven mana, and A has five lands. Crabomination stays in A's hand and nothing is sacrificed.",
+          "operation": "replace_card",
+          "script_edit": {
+            "card": "Bronze Sable",
+            "remove": [
+              "ManaCost:2"
+            ],
+            "add": [
+              "ManaCost:0"
+            ],
+            "note": "Ornithopter (mana value 0) replaces Bronze Sable in the scenario; the Sable takes its mana cost"
           }
         },
         {
-          "label": "sacrifice_artifact_mv0",
+          "label": "no_artifact",
           "polarity": "does_not_fire",
-          "delta": "A sacrifices Ornithopter (an artifact with mana value 0) instead of Bronze Sable.",
-          "expected": "The emerge cost is reduced by 0, so the total cost is {5}{B}{B}, seven mana, and A has only five lands. Crabomination stays in A's hand and nothing is sacrificed.",
-          "operation": {
-            "unclassifiable": "choice: A chooses a different creature to sacrifice"
-          }
+          "delta": "Bronze Sable is not on the battlefield: A's only creature is Grizzly Bears, which is no artifact.",
+          "expected": "A controls no artifact, so the emerge from artifact cost cannot be paid, although sacrificing Grizzly Bears (mana value 2) would make a plain emerge cost affordable. Crabomination's mana cost {4}{B}{B} is six mana, more than A's five Swamps make, and it stays in A's hand.",
+          "operation": "remove_permanent"
         }
       ],
       "cards": [
@@ -178,7 +191,7 @@
       ],
       "forge_notes": "",
       "detector": {
-        "none": "Could not express: emerge's quality is read by no verdict_bit filter."
+        "none": "Could not express: emerge's quality is the last field of the keyword line (Emerge:<cost>:Artifact), and the candidate's failed checks and the board's artifacts are in the record; but verdict_bit's keyword names the keyword alone and its script_param reads a root segment's parameters, which a keyword line has none of, so emerge from a quality is not told from plain emerge (keyword Emerge with bit affordable is 702.119a-1's declaration)."
       }
     }
   ]

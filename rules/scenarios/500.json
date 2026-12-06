@@ -552,7 +552,7 @@
       "rules": [
         "500.9"
       ],
-      "title": "An effect that adds a step inserts it directly after the specified step",
+      "title": "An effect that adds a step inserts it directly after the specified step, inside that step's phase",
       "record_kind": "resolution",
       "setup": {
         "active": "A",
@@ -581,43 +581,55 @@
           ]
         },
         "exile": {},
-        "notes": "Paradox Haze is an Aura on player A: 'At the beginning of enchanted player's first upkeep each turn, that player gets an additional upkeep step after this step.' It is controlled by A."
+        "notes": "The Aura in the variant (Paradox Haze in the base) is attached to player A and controlled by A. Paradox Haze: 'At the beginning of enchanted player's first upkeep each turn, that player gets an additional upkeep step after this step.' A's library holds enough cards for every draw."
       },
       "decisions": [
-        "The untap step passes with nothing to untap; the upkeep step begins.",
-        "Paradox Haze's trigger and Juzám Djinn's trigger are put on the stack; A orders them with Paradox Haze's trigger resolving first, and both resolve.",
-        "A passes priority at the end of the first upkeep step with an empty stack, B passes; the additional upkeep step begins.",
-        "Any triggers go on the stack and resolve; A passes priority with an empty stack, B passes, and the draw step begins."
+        "The untap step passes with nothing to untap; A's first upkeep step begins.",
+        "The Aura's trigger and Juzám Djinn's trigger go on the stack; A orders them so the Aura's trigger resolves first, and both resolve.",
+        "For the rest of the turn A and B pass priority with an empty stack in every step; A casts nothing and attacks with nothing. Any trigger resolves when it goes on the stack."
       ],
       "variants": [
         {
-          "label": "haze_on_a",
+          "label": "haze",
           "polarity": "fires",
           "delta": "",
-          "expected": "A gets an additional upkeep step directly after the first one, before the draw step, and Juzám Djinn triggers again at its beginning (Paradox Haze does not trigger again, it says 'first upkeep'). A takes 2 damage in total (life 18)."
+          "expected": "Paradox Haze adds an upkeep step directly after A's first upkeep step, inside the beginning phase: A's turn runs untap, upkeep, additional upkeep, draw, then the rest of the turn with nothing added. Juzám Djinn triggers again at the additional upkeep, before A's draw step, and A draws one card in the draw step that follows (A's life 18)."
         },
         {
-          "label": "haze_on_b",
+          "label": "shadow",
           "polarity": "does_not_fire",
-          "delta": "Paradox Haze enchants B instead of A.",
-          "expected": "A's upkeep is not B's first upkeep, so no step is added: A has only one upkeep step, Juzám Djinn triggers once, and A's life is 19.",
-          "operation": {
-            "unclassifiable": "not a board edit: Paradox Haze enchants player B instead of player A; no operation sets what an Aura is attached to"
+          "delta": "The Aura enchanting A is Shadow of the Second Sun instead of Paradox Haze.",
+          "expected": "No step is added after any step: A's beginning phase runs untap, upkeep, draw, and Juzám Djinn triggers once there. At the beginning of A's postcombat main phase, Shadow of the Second Sun adds a whole beginning phase after that phase, all three of its steps taking place before the end step: A's permanents untap, Juzám Djinn triggers again (A's life 18) and A draws a second card.",
+          "operation": "replace_card",
+          "script_edit": {
+            "card": "Paradox Haze",
+            "remove": [
+              "T:Mode$ Phase | FirstUpkeep$ True | ValidPlayer$ Player.EnchantedBy | TriggerZones$ Battlefield | Execute$ AddUpkeep | TriggerDescription$ At the beginning of enchanted player's first upkeep each turn, that player gets an additional upkeep step after this step.",
+              "SVar:AddUpkeep:DB$ AddPhase | ExtraPhase$ Upkeep"
+            ],
+            "add": [
+              "T:Mode$ Phase | Phase$ Main2 | ValidPlayer$ Player.EnchantedBy | TriggerZones$ Battlefield | Execute$ AddUpkeep | TriggerDescription$ At the beginning of each of enchanted player's postcombat main phases, there is an additional beginning phase after this phase.",
+              "SVar:AddUpkeep:DB$ AddPhase | ExtraPhase$ Beginning"
+            ],
+            "note": "Shadow of the Second Sun, another Aura enchanting a player, replaces Paradox Haze in the scenario; the Haze takes its trigger, which adds a whole phase after a phase rather than a step after a step"
           }
         }
       ],
       "cards": [
         "Juzám Djinn",
-        "Paradox Haze"
+        "Paradox Haze",
+        "Shadow of the Second Sun",
+        "Island"
       ],
-      "forge_notes": "Paradox Haze uses AddPhase with ExtraPhase$ Upkeep.",
+      "forge_notes": "Paradox Haze uses AddPhase with ExtraPhase$ Upkeep and no AfterPhase$, so Forge adds the step after the step the ability resolves in. Shadow of the Second Sun uses ExtraPhase$ Beginning: a phase added after a phase (500.8), with no step inserted into any phase.",
       "detector": {
         "family": "outcome_event",
         "record_kind": "resolution",
-        "outcome": "A resolution's effect half holds a phase_added event: an AddPhase ability adds a step to the turn at the place the effect names.",
-        "near_miss": "An AddPhase ability resolves and adds no phase.",
+        "outcome": "An AddPhase resolution's effect half holds a phase_added event whose added part is a step (an upkeep, the step Forge's step-adding scripts add), which the engine inserts directly after the step it names.",
+        "near_miss": "An AddPhase resolution (the root's API) that adds no upkeep step: it adds a whole phase instead (a beginning or combat phase, 500.8) or nothing. The event names the step added and not what it follows, so upkeep steps added after a phase (500.10) are tagged on the fires polarity too.",
         "params": {
           "event": "phase_added",
+          "phase": "Upkeep",
           "api": "AddPhase"
         },
         "needs": []
@@ -645,48 +657,61 @@
             },
             "Juzám Djinn"
           ],
-          "B": [
-            "Grizzly Bears",
-            "Grizzly Bears"
-          ]
+          "B": []
         },
         "hand": {},
         "graveyard": {},
-        "library": {},
+        "library": {
+          "A": [
+            "Island",
+            "Island",
+            "Island"
+          ]
+        },
         "exile": {},
-        "notes": "Obeka has menace and 'Whenever Obeka deals combat damage to a player, you get that many additional upkeep steps after this phase.' A's library holds enough cards that nothing is drawn from an empty library."
+        "notes": "The attacker in the variant (Obeka in the base) has been under A's control since the turn began. Obeka has menace and 'Whenever Obeka deals combat damage to a player, you get that many additional upkeep steps after this phase.' A's library holds enough cards for every draw."
       },
       "decisions": [
-        "A attacks B with Obeka, Splitter of Seconds.",
-        "B declares blockers as named by the variant (no blockers in the base).",
-        "If damage assignment is needed, Obeka assigns its 2 damage to the first Grizzly Bears.",
-        "Combat damage is dealt, any triggers resolve, and both players pass priority in every following step without taking any action."
+        "A attacks B with the creature the variant names (Obeka in the base).",
+        "B declares no blockers.",
+        "Combat damage is dealt and the attacker's combat damage trigger resolves.",
+        "For the rest of the turn A and B pass priority with an empty stack in every step. Any trigger resolves when it goes on the stack."
       ],
       "variants": [
         {
-          "label": "unblocked",
+          "label": "upkeep_steps",
           "polarity": "fires",
           "delta": "",
-          "expected": "Obeka deals 2 combat damage to B (life 18) and its trigger gives A 2 additional upkeep steps after the combat phase. Each comes in its own additional beginning phase that holds only an upkeep step (no untap step, no draw step): Obeka stays tapped, A draws no extra card, and Juzám Djinn triggers twice (A life 18)."
+          "expected": "Obeka deals 2 combat damage to B (life 18) and its trigger adds 2 upkeep steps after the combat phase. Each comes in a beginning phase of its own that holds only the upkeep step, its untap and draw steps skipped: Obeka stays tapped, A draws no card, and Juzám Djinn triggers twice (A's life 18) before A's postcombat main phase."
         },
         {
-          "label": "double_blocked",
+          "label": "whole_phase",
           "polarity": "does_not_fire",
-          "delta": "Both Grizzly Bears block Obeka (menace allows two blockers).",
-          "expected": "Obeka deals no damage to a player (one Grizzly Bears dies, the other is undamaged; Obeka has 4 damage and survives). The trigger does not fire, no extra upkeep step occurs, and both life totals are 20.",
-          "operation": {
-            "unclassifiable": "choice: both Grizzly Bears block Obeka"
+          "delta": "A's attacker is Cyclonus, Cybertronian Fighter (Cyclonus, the Saboteur converted: a 5/5 flying Vehicle that living metal makes a creature on A's turn) instead of Obeka.",
+          "expected": "Cyclonus deals 5 combat damage to B (life 15); its trigger converts it to Cyclonus, the Saboteur and adds one whole beginning phase after the combat phase, no step of it skipped: in its untap step A's permanents untap, Cyclonus among them; Juzám Djinn triggers in its upkeep (A's life 19); and A draws a card in its draw step.",
+          "operation": "replace_card",
+          "script_edit": {
+            "card": "Obeka, Splitter of Seconds",
+            "remove": [
+              "SVar:TrigAddPhase:DB$ AddPhase | ConditionPlayerTurn$ True | NumPhases$ TriggerCount$DamageAmount | ExtraPhase$ Upkeep | AfterPhase$ EndCombat"
+            ],
+            "add": [
+              "SVar:TrigAddPhase:DB$ AddPhase | ConditionPlayerTurn$ True | ExtraPhase$ Beginning"
+            ],
+            "note": "Cyclonus, Cybertronian Fighter replaces Obeka in the scenario; Obeka's combat damage trigger takes the converted Cyclonus's added phase, a whole beginning phase after the phase instead of upkeep steps after it"
           }
         }
       ],
       "cards": [
         "Obeka, Splitter of Seconds",
         "Juzám Djinn",
-        "Grizzly Bears"
+        "Island",
+        "Cyclonus, the Saboteur",
+        "Cyclonus, Cybertronian Fighter"
       ],
-      "forge_notes": "Obeka's AddPhase uses AfterPhase$ EndCombat and NumPhases from the damage amount; check that each added phase contains only the upkeep step.",
+      "forge_notes": "Obeka's AddPhase uses ExtraPhase$ Upkeep with AfterPhase$ EndCombat and NumPhases from the damage amount; check that each added upkeep runs without an untap or a draw step. In whole_phase, Cyclonus is on the battlefield converted (its back face up); its trigger's AddPhase uses ExtraPhase$ Beginning.",
       "detector": {
-        "none": "Could not express: that the added step makes a phase of its own is read by no outcome_event parameter."
+        "none": "No record shows that a step added after a phase comes as a phase of its own: the resolution's phase_added event names the step added (Upkeep) and its count, the same event an upkeep added after a step writes (500.9-1), and the skipped untap and draw steps write nothing (a skipped step files no event, and no turn_action record is written for an untap or a draw that does not happen)."
       }
     },
     {

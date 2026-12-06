@@ -486,7 +486,7 @@
       ],
       "forge_notes": "",
       "detector": {
-        "none": "Could not express: the prevention's kind (a chosen source's shield, a rule-changing effect, protection from everything or from a player) is compared by no rewrite_event parameter; protection's quality is not read on a rewrite."
+        "none": "Could not express: the rewrite record holds the shield's replacing line (an Effect's DamageDone replacement whose ValidSource$ is the chosen card) and the incoming damage_dealt's source and combat flag; but rewrite_event's prevention reads only that the line prevents, and no parameter reads that the line is keyed to a chosen source, so a chosen-source shield meeting noncombat damage is not told from any other prevention (combat false alone would tag every noncombat prevention)."
       }
     },
     {
@@ -556,7 +556,7 @@
       ],
       "forge_notes": "The shield tracks the chosen card by identity; whether Forge keeps it across the spell becoming a permanent should be checked.",
       "detector": {
-        "none": "Could not express: the prevention's kind (a chosen source's shield, a rule-changing effect, protection from everything or from a player) is compared by no rewrite_event parameter; protection's quality is not read on a rewrite."
+        "none": "Could not express: the rewrite record names the damage's source (the incoming damage_dealt's source) and the shield's replacing line, but no rewrite_event parameter reads whether that source is the object the shield's chooser picked, here a spell that has since become the permanent, nor tells a chosen-source shield from any other prevention (prevention reads only that the line prevents)."
       }
     },
     {
@@ -688,7 +688,7 @@
       ],
       "forge_notes": "",
       "detector": {
-        "none": "Could not express: what the replacement does to the damage (doubles it, heals instead, keyed to a source off the battlefield) shows only in comparing the incoming and outgoing amounts or the source's zone, which no rewrite_event parameter compares."
+        "none": "Could not express: the rewrite record's incoming damage_dealt names its source, whose zone the snapshot holds (a spell on the stack), and amount_change reads the increase a damage replacement makes; but no rewrite_event parameter reads the source's zone (its subject qualifiers read the event's subject, the object dealt damage), so a static replacement applied to a source off the battlefield is not told from one applied to a permanent."
       }
     }
   ]

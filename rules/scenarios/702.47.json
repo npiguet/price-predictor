@@ -234,8 +234,8 @@
       "rules": [
         "702.47c"
       ],
-      "title": "A spliced spell keeps the main spell's color, so protection is checked against the main spell",
-      "record_kind": "playability",
+      "title": "A spliced spell keeps the main spell's colour, so protection is checked against the main spell",
+      "record_kind": "resolution",
       "setup": {
         "active": "A",
         "step": "main1",
@@ -250,59 +250,66 @@
             "Mountain"
           ],
           "B": [
-            "Knights of Thorn"
+            "Grizzly Bears",
+            "Plains"
           ]
         },
         "hand": {
           "A": [
             "Reach Through Mists",
-            "Lava Spike",
             "Glacial Ray"
+          ],
+          "B": [
+            "Gods Willing"
           ]
         },
         "graveyard": {},
         "library": {
           "A": [
             "Forest"
+          ],
+          "B": [
+            "Plains"
           ]
         },
         "exile": {},
-        "notes": "Knights of Thorn is a 2/2 with protection from red (and banding, which is inert here). Reach Through Mists is blue and Lava Spike is red."
+        "notes": "Reach Through Mists is a blue Arcane instant ('Draw a card'); Glacial Ray is a red Arcane instant with splice onto Arcane {1}{R} ('Glacial Ray deals 2 damage to any target'). Gods Willing gives target creature its caster controls protection from the colour of the caster's choice until end of turn, then its caster scries 1."
       },
       "decisions": [
-        "A casts Reach Through Mists, splicing Glacial Ray onto it and choosing Knights of Thorn as the target of the spliced text.",
-        "A pays {U} with the Island and the splice cost {1}{R} with both Mountains.",
-        "Both players pass; the spell resolves."
+        "A casts Reach Through Mists, splicing Glacial Ray onto it and choosing Grizzly Bears as the target of the spliced text; A pays {U} with the Island and the splice cost {1}{R} with both Mountains.",
+        "B, with priority, casts Gods Willing targeting Grizzly Bears, tapping Plains, and chooses the colour the variant names (red in the base). Both players pass; Gods Willing resolves and B keeps Plains on top of its library.",
+        "Both players pass; Reach Through Mists resolves or is removed from the stack."
       ],
       "variants": [
         {
-          "label": "blue_main_spell",
+          "label": "protection_from_red",
           "polarity": "fires",
           "delta": "",
-          "expected": "Knights of Thorn is a legal target for the spliced text because the spell is blue. Reach Through Mists resolves: A draws Forest and Knights of Thorn is dealt 2 damage and moves to B's graveyard."
+          "expected": "Grizzly Bears has protection from red, but the spell has only the main spell's colour, blue: Grizzly Bears is still a legal target and the damage is not prevented. Reach Through Mists resolves: A draws Forest, and Grizzly Bears is dealt 2 damage and moves to B's graveyard."
         },
         {
-          "label": "red_main_spell",
+          "label": "protection_from_blue",
           "polarity": "does_not_fire",
-          "delta": "A casts Lava Spike (red) as the main spell, targeting B, and splices Glacial Ray onto it instead of Reach Through Mists.",
-          "expected": "Knights of Thorn is not a legal target for the spliced text because the spell is red. Knights of Thorn stays on the battlefield undamaged; the spliced text can target only B or other permanents.",
+          "delta": "B chooses blue for Gods Willing instead of red.",
+          "expected": "Grizzly Bears has protection from blue, the spell's colour, so the spell's only target is illegal: Reach Through Mists does not resolve and is removed from the stack. A draws nothing, and Grizzly Bears stays on the battlefield undamaged.",
           "operation": {
-            "unclassifiable": "choice: A casts Lava Spike as the main spell and splices onto it instead"
+            "unclassifiable": "choice: B chooses blue as Gods Willing's colour"
           }
         }
       ],
       "cards": [
         "Island",
         "Mountain",
-        "Knights of Thorn",
+        "Plains",
+        "Grizzly Bears",
         "Reach Through Mists",
-        "Lava Spike",
         "Glacial Ray",
+        "Gods Willing",
         "Forest"
       ],
-      "forge_notes": "In the red_main_spell variant A pays {R} for Lava Spike with one Mountain and the splice cost {1}{R} with the other Mountain and the Island.",
+      "forge_notes": "Forge adds the spliced card's ability to the main spell (a granted line of the splice kind); the spell keeps the main spell's colour.",
       "detector": {
-        "none": "A decision record's legal_targets belong to the candidate spell before anything is spliced onto it; no decision candidate carries the spliced text's targets, so a protection check against the main spell's colour leaves no listed entity."
+        "none": "Could not express: the resolution record holds the outcome (the damage_dealt the resolved spell deals to a creature with protection from red, or the spell removed when its target has protection from blue) and the spell's colour in the snapshot, the spliced clause being a granted splice line of the spell; but no family parameter reads a protection's colour against the colour of the spell it is checked against, nor that splicing added the clause (outcome_event and resolution_outcome scope by the acting line's API, keyword or source keyword, and the main spell's card prints no splice)."
       }
     },
     {

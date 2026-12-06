@@ -824,7 +824,7 @@
           "label": "flying_after_declaration",
           "polarity": "does_not_fire",
           "delta": "",
-          "expected": "Grizzly Bears has no flying when declared, so Raking Canopy does not trigger even after Jump gives it flying. Grizzly Bears survives and deals 2 combat damage to B (life 18)."
+          "expected": "Raking Canopy's trigger is evaluated once, as Grizzly Bears is declared without flying, and does not fire (a trigger record with fired false). When Jump gives Grizzly Bears flying afterwards, no attack trigger is evaluated and none fires. Grizzly Bears survives and deals 2 combat damage to B (life 18)."
         },
         {
           "label": "flying_before_declaration",
@@ -842,9 +842,9 @@
         "Raking Canopy",
         "Jump"
       ],
-      "forge_notes": "",
+      "forge_notes": "Forge runs Attacks triggers only at declaration (CombatUtil.checkDeclaredAttacker): the record that shows the does_not_fire polarity is the declaration's evaluation, fired false because the attacker then lacked flying. Jump's keyword change runs no Attacks trigger, so no trigger record is written when the attacker gains the quality; the negative record may also be left out by the collector's sampling of not-fired evaluations.",
       "detector": {
-        "none": "Could not express: when the attacker gained its quality, or that it entered attacking, is read by no trigger_mode parameter."
+        "none": "Could not express: the rule's does_not_fire record is the declaration's evaluation of the attack trigger (fired false while the attacker lacks the quality), which trigger_mode's Attacks near miss already reads (508.1m-1); what sets this rule's case apart, the attacker gaining the quality after the declaration, is in a later record (the resolution of the change), and no trigger_mode parameter joins the two, the gain itself evaluating no trigger and writing no trigger record."
       }
     },
     {
@@ -1373,8 +1373,8 @@
       "rules": [
         "508.4"
       ],
-      "title": "A creature put onto the battlefield attacking enters attacking whatever it is attacking, if the permanent is still there",
-      "record_kind": "combat",
+      "title": "A creature put onto the battlefield attacking is attacking but never attacked",
+      "record_kind": "trigger",
       "setup": {
         "active": "A",
         "step": "declare_attackers",
@@ -1385,63 +1385,57 @@
         "battlefield": {
           "A": [
             {
-              "card": "Grizzly Bears",
+              "card": "Ilharg, the Raze-Boar",
               "summoning_sick": false
-            },
-            "Island",
-            "Island",
-            "Mountain"
+            }
           ],
-          "B": [
-            "Jace Beleren"
-          ]
+          "B": []
         },
         "hand": {
           "A": [
-            "Ninja of the Deep Hours",
-            "Lightning Bolt"
+            "Inferno Hellion"
           ]
         },
         "graveyard": {},
-        "library": {},
+        "library": {
+          "A": [
+            "Mountain"
+          ]
+        },
         "exile": {},
-        "notes": ""
+        "notes": "Inferno Hellion: 'At the beginning of each end step, if Inferno Hellion attacked or blocked this turn, its owner shuffles it into their library.' Ilharg: 'Whenever Ilharg attacks, you may put a creature card from your hand onto the battlefield tapped and attacking. Return that creature to your hand at the beginning of the next end step.'"
       },
       "decisions": [
-        "A declares Grizzly Bears as the only attacker against Jace Beleren.",
-        "B declares no blockers.",
-        "In the declare blockers step A activates ninjutsu of Ninja of the Deep Hours, tapping both Islands and returning Grizzly Bears to hand.",
-        "Holding priority, A casts Lightning Bolt targeting Jace Beleren, tapping Mountain. Both players pass; Lightning Bolt resolves.",
-        "Both players pass; the ninjutsu ability resolves. Combat damage is dealt."
+        "A declares Ilharg, the Raze-Boar as the only attacker against B.",
+        "Ilharg's trigger resolves: A puts Inferno Hellion from its hand onto the battlefield tapped and attacking B.",
+        "B declares no blockers; combat damage is dealt.",
+        "A and B pass priority with an empty stack until A's end step begins. At its beginning A puts Ilharg's delayed trigger on the stack and, if it triggered, Inferno Hellion's trigger above it."
       ],
       "variants": [
         {
-          "label": "planeswalker_gone",
-          "polarity": "does_not_fire",
+          "label": "entered_attacking",
+          "polarity": "fires",
           "delta": "",
-          "expected": "Jace Beleren (loyalty 3) is dealt 3 damage and goes to B's graveyard. Ninja of the Deep Hours enters the battlefield tapped but is not an attacking creature and deals no combat damage. B's life stays 20."
+          "expected": "Inferno Hellion is an attacking creature: unblocked, it deals 7 combat damage to B beside Ilharg's 6 (B's life 7). It never attacked, so at the beginning of the end step Inferno Hellion's trigger does not fire and the Hellion is not shuffled into A's library; Ilharg's delayed trigger returns it to A's hand."
         },
         {
-          "label": "planeswalker_present",
-          "polarity": "fires",
-          "delta": "A does not cast Lightning Bolt.",
-          "expected": "Ninja of the Deep Hours enters tapped and attacking Jace Beleren and deals 2 combat damage to it; Jace Beleren has loyalty 1. B's life stays 20.",
+          "label": "declared",
+          "polarity": "does_not_fire",
+          "delta": "Inferno Hellion starts on A's battlefield, not summoning sick, instead of in A's hand; A declares it as an attacker beside Ilharg, whose trigger puts no card onto the battlefield.",
+          "expected": "Both creatures are declared attackers and deal 13 combat damage to B (B's life 7). Inferno Hellion attacked this turn, so at the beginning of the end step its trigger fires and its owner shuffles it into A's library.",
           "operation": {
-            "unclassifiable": "choice: A casts no Lightning Bolt, a different spell choice."
+            "unclassifiable": "more than one fact: Inferno Hellion starts on the battlefield instead of in hand, and A declares it as an attacker"
           }
         }
       ],
       "cards": [
-        "Grizzly Bears",
-        "Island",
-        "Mountain",
-        "Jace Beleren",
-        "Ninja of the Deep Hours",
-        "Lightning Bolt"
+        "Ilharg, the Raze-Boar",
+        "Inferno Hellion",
+        "Mountain"
       ],
-      "forge_notes": "Ninjutsu enters attacking the defender of the returned creature (702.49c). Check that Forge leaves the Ninja non-attacking rather than redirecting it to B when that planeswalker is gone.",
+      "forge_notes": "Forge counts a creature's attack only at declaration (CombatUtil.checkDeclaredAttacker sets its attacked-this-turn history), so a creature Ilharg puts onto the battlefield attacking is in combat but has not attacked; Inferno Hellion's trigger reads IsPresent$ Card.Self+attackedThisTurn.",
       "detector": {
-        "none": "The scenario's detector tags a different rule's polarity; no family yet expresses this rule's own contrast."
+        "none": "Could not express: the combat record's snapshot holds the creature in combat with attacked_this_turn false (CardFacts writes it from Forge's per-turn attack history, which only a declaration adds to), and the end-step trigger record holds the same history beside its fired-false verdict; but no family parameter reads attacked_this_turn, so a creature that is attacking without having attacked is not told from a declared attacker, nor this trigger's near miss from any other Phase trigger's."
       }
     },
     {

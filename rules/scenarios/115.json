@@ -215,7 +215,7 @@
       ],
       "forge_notes": "",
       "detector": {
-        "none": "No record field shows one object chosen by separate instances of 'target': refs.targets and stack_extras.targets read only the root ability's targets, not a sub-ability's, and no event names a per-instance target."
+        "none": "Could not express: a record carries it. The connector reads targets over the whole sub-ability chain, per link (ChainTargets, used by BusBracketCollector and CastTracker): stack_extras.targets and refs.targets list each target once, root first, while stack_extras.up_to_counts' chosen counts the targets per link, a target two links share counted twice, and the snapshot's targets_i links name each link's targets. So one object chosen by both instances shows as a chosen count above the number of distinct targets; no family parameter compares the two."
       }
     },
     {

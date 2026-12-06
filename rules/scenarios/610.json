@@ -819,7 +819,7 @@
       ],
       "forge_notes": "",
       "detector": {
-        "none": "Could not express: when the until-event happened relative to the trigger is read by no parameter."
+        "none": "Could not express: the absent phase-out is what 610.4b-1 reads (outcome_event: no phased-out event on a Phases chain with WontPhaseInNormal$), and what sets 610.4c's case apart is that the acting line is a triggered ability, which the record's acting key holds (acting_line reads a triggered line's kind); but no outcome_event parameter restricts to triggered acting lines (candidate takes only cast or activated)."
       }
     },
     {

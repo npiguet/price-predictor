@@ -512,7 +512,7 @@
       ],
       "forge_notes": "",
       "detector": {
-        "none": "The Ring-bearer designation is in no snapshot entity field; ring_tempts names the bearer only when it is chosen, and no event marks the designation ending: a control_change shows the steal but not that the creature stopped being a Ring-bearer."
+        "none": "Could not express: the snapshot holds the ring_bearer designation (CardFacts writes every Designation) and each card's controller, and a continuous record of the Ring emblem's static (Affected$ Card.YouCtrl+IsRingbearer, AddType$ Legendary) shows which creature it makes legendary. But Forge builds the emblem in code (Player.setRingLevel) with no card script, so no source filter of continuous_contribution can name its static; its designation parameter without one makes every static's contribution to a creature lacking the designation a near miss, most continuous records; and no parameter reads the bearer's controller against the emblem's owner."
       }
     },
     {
@@ -587,7 +587,7 @@
       ],
       "forge_notes": "701.54b has no does_not_fire branch: the designation is never copied. The printed_legendary variant contrasts it with a copiable supertype.",
       "detector": {
-        "none": "Whether a permanent is a Ring-bearer, and that a copy lacks the designation, shows in no record field or event; copiable values appear only as characteristics."
+        "none": "Could not express: the snapshot holds the ring_bearer designation (CardFacts writes every Designation) and whether an entity is a copy (its copy_source, the gen-3 copy_of link), so a continuous record of the Ring emblem's static shows the copy of the Ring-bearer lacking both the designation and the Ring's legendary. But no continuous_contribution parameter reads whether the affected entity is a copy, and none can name the emblem's static, which Forge builds in code with no card script; its designation parameter alone makes every static's contribution to a creature lacking the designation a near miss."
       }
     }
   ]

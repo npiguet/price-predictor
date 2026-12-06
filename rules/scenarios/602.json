@@ -141,7 +141,7 @@
       ],
       "forge_notes": "The Lightning Bolt on the stack can be reached by A casting it from hand with a Mountain.",
       "detector": {
-        "none": "A playability decision record lists, for each player, candidates for that player's own spells and abilities (gen-3 enumerates both seats, FR-033); an ability the player does not control is never one of its candidates, and no failed_checks identifier names the activator, so no field shows a non-controller's activation being refused."
+        "none": "Could not express: a record carries it. The collector's candidates come from Forge's ComputerUtilAbility.getAvailableCards, which lists every battlefield card for each player, so a non-controller's activation of a permanent's ability is a decision candidate failing script_restriction, the activator check (DecisionSample files it in its zone bucket), and the snapshot gives the card's controller beside the deciding player. But no verdict_bit filter reads whether the candidate's card is controlled by the deciding player, and failed_check script_restriction with candidate activated alone would tag every activation a script restriction refuses (an activation limit, a condition of the ability's own text)."
       }
     },
     {

@@ -18,12 +18,7 @@
     "709.5h-1: other_door's delta reworded as the single varied fact (which door is locked) with its payment.",
     "709.5d-1 listed 709.5d, which right_half applies as much as the base; 709.5d removed (709.5d-2 covers it) and the scenario renamed 709.5h-2."
   ],
-  "skipped": [
-    {
-      "id": "709.5b",
-      "reason": "cannot be illustrated reliably: the rule concerns the copiable values of a Room spell on the stack, whose only observable consequence (the designation a copied Room spell's token enters with) is fixed by rulings outside the rule text, and no record field exposes copiable values"
-    }
-  ],
+  "skipped": [],
   "scenarios": [
     {
       "id": "709.2-1",
@@ -788,6 +783,79 @@
         "Ice"
       ],
       "forge_notes": "Rooms are split cards in Forge (AlternateMode:Split) whose halves each carry Types:Enchantment Room."
+    },
+    {
+      "id": "709.5b-1",
+      "rules": [
+        "709.5b"
+      ],
+      "title": "A copy of a Room spell keeps both halves, so its token has the half not cast",
+      "record_kind": "resolution",
+      "setup": {
+        "active": "A",
+        "step": "main1",
+        "life": {
+          "A": 20,
+          "B": 20
+        },
+        "battlefield": {
+          "A": [
+            "Lithoform Engine",
+            "Plains",
+            "Plains",
+            "Plains",
+            "Plains",
+            "Plains",
+            "Plains",
+            "Plains",
+            "Plains",
+            "Plains"
+          ],
+          "B": []
+        },
+        "hand": {
+          "A": [
+            "Grand Entryway"
+          ]
+        },
+        "graveyard": {},
+        "library": {},
+        "exile": {},
+        "notes": "Grand Entryway // Elegant Rotunda is a Room: Grand Entryway {1}{W} ('When you unlock this door, create a 1/1 white Glimmer enchantment creature token') and Elegant Rotunda {2}{W} ('When you unlock this door, put a +1/+1 counter on each of up to two target creatures'). Lithoform Engine: '{4}, {T}: Copy target permanent spell you control. (The copy becomes a token.)'"
+      },
+      "decisions": [
+        "A casts the half the variant names (Grand Entryway in the base), tapping Plains for its cost.",
+        "Holding priority, A activates Lithoform Engine's {4}, {T} ability targeting the Room spell, tapping four Plains.",
+        "Both players pass; the ability resolves and puts a copy of the Room spell on the stack. Both players pass; the copy resolves and becomes a token Room; then the Room spell resolves. Each unlock trigger resolves when it goes on the stack, Elegant Rotunda's targeting no creature.",
+        "With the stack empty, A pays the cost of the token Room's locked door with the remaining Plains to unlock it, and its trigger resolves."
+      ],
+      "variants": [
+        {
+          "label": "left_half_cast",
+          "polarity": "fires",
+          "delta": "",
+          "expected": "The copy is a Room spell with both halves although only Grand Entryway was cast: the token enters with Grand Entryway unlocked (A creates a Glimmer token) and Elegant Rotunda locked. A then unlocks the token's Elegant Rotunda for {2}{W}, and its unlock trigger fires. With the card's own Grand Entryway, A ends with two Glimmer tokens."
+        },
+        {
+          "label": "right_half_cast",
+          "polarity": "fires",
+          "delta": "A casts the Elegant Rotunda half ({2}{W}) instead of Grand Entryway.",
+          "expected": "The copy is a Room spell with both halves although only Elegant Rotunda was cast: the token enters with Elegant Rotunda unlocked and Grand Entryway locked. A then unlocks the token's Grand Entryway for {1}{W}, and A creates a Glimmer token.",
+          "operation": {
+            "unclassifiable": "choice: A casts the other half of the Room"
+          }
+        }
+      ],
+      "cards": [
+        "Lithoform Engine",
+        "Plains",
+        "Grand Entryway",
+        "Elegant Rotunda"
+      ],
+      "forge_notes": "The rule has no does_not_fire branch: a copied Room spell always keeps both halves (an exception to 709.3b, whose copy of a split spell has only the half cast). Check that Forge's CopySpellAbility on a Room spell gives the token both halves, one door unlocked.",
+      "detector": {
+        "none": "No record of the copy shows the halves it kept (triage: needs_new_fields): the copying ability's resolution holds a spell_copied event, and the copy's resolution holds its token entering and the door it unlocks; the half not cast shows only as a locked, inactive door line of the token Room in the board of a later record (CardLines lists a Room's locked doors), which no family reads, and no record field holds a spell's copiable values."
+      }
     },
     {
       "id": "709.5h-2",

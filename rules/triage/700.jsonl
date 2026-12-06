@@ -1,7 +1,7 @@
 {"id": "700.1", "category": "definitional", "observability": "none", "record_kinds": [], "outcome": "", "note": ""}
 {"id": "700.2", "category": "definitional", "observability": "none", "record_kinds": [], "outcome": "", "note": ""}
 {"id": "700.2a", "category": "decision", "observability": "none", "record_kinds": [], "outcome": "", "note": ""}
-{"id": "700.2b", "category": "mechanical", "observability": "direct", "record_kinds": ["resolution"], "outcome": "A modal triggered ability with no mode chosen is removed from the stack without resolving.", "note": ""}
+{"id": "700.2b", "category": "mechanical", "observability": "needs_new_fields", "record_kinds": ["resolution"], "outcome": "A modal triggered ability with no mode chosen is removed from the stack without resolving.", "note": ""}
 {"id": "700.2c", "category": "decision", "observability": "none", "record_kinds": [], "outcome": "", "note": ""}
 {"id": "700.2d", "category": "mechanical", "observability": "indirect", "record_kinds": ["resolution"], "outcome": "A mode chosen multiple times is carried out that many times in sequence on resolution.", "note": ""}
 {"id": "700.2e", "category": "decision", "observability": "none", "record_kinds": [], "outcome": "", "note": ""}

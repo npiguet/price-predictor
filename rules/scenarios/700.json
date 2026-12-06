@@ -69,7 +69,7 @@
       ],
       "forge_notes": "Forge may never put the trigger on the stack at all when no mode is choosable; either way the ability does not resolve.",
       "detector": {
-        "none": "The trigger record shows only that the modal trigger fired; that it was then removed for want of a choosable mode is in no field. No resolution pair is written for it, a missing resolution is no record, and EVENT_PARAMS has no event for a trigger removed from the stack."
+        "none": "No record carries a modal trigger's removal from the stack (triage: needs_new_fields): a trigger record says only whether the trigger fired, written when Forge runs it whatever its modes, and not at all for an evaluation that held and never ran; no resolution record is written for an ability that never resolves; and no event type reports a trigger removed from the stack. It needs a new field (trigger_removed_unresolved)."
       }
     },
     {

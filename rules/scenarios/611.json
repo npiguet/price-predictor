@@ -353,7 +353,7 @@
       ],
       "forge_notes": "Holy Day is the Fog effect; Forge implements prevention as a replacement effect, so it should apply to a blocker that entered after resolution.",
       "detector": {
-        "none": "Could not express: the prevention's kind (a chosen source's shield, a rule-changing effect, protection from everything or from a player) is compared by no rewrite_event parameter; protection's quality is not read on a rewrite."
+        "none": "Could not express: the rewrite record holds the Fog-line prevention (rewrite_event's prevention reads it) and the damage's source and subject, whose entered_this_turn history the snapshot holds; but no rewrite_event parameter reads whether the source or subject entered after the prevention effect began, and the effect's start is in no field, so a rule-changing effect reaching a creature that entered later is not told from any combat-damage Fog."
       }
     },
     {
@@ -499,7 +499,7 @@
       ],
       "forge_notes": "Rise from the Grave applies its Zombie type through StaticEffect$ Animate; check that Forge applies it before the enters trigger is evaluated.",
       "detector": {
-        "none": "Whether a continuous effect modified the entering permanent before its enters triggers were checked is in no field: the trigger record gives the verdict, not the characteristics it read."
+        "none": "Could not express: the trigger record's snapshot holds the entering permanent's characteristics as the trigger read them (a Zombie, black) and the affects link from the resolution's floating effect (F) that gave them; but trigger_mode's subject qualifiers read no characteristic an effect gave the subject (subject_type reads card types only, and no parameter reads the affects link), so an enters trigger that saw the effect is not told from one whose subject printed the characteristic."
       }
     },
     {
@@ -798,7 +798,7 @@
       ],
       "forge_notes": "",
       "detector": {
-        "none": "Whether a continuous effect modified the entering permanent before its enters triggers were checked is in no field: the trigger record gives the verdict, not the characteristics it read."
+        "none": "Could not express: the trigger record's snapshot holds the entering permanent's characteristics as the trigger read them (3/3) and the affects link from the static that modified them; but trigger_mode's subject qualifiers read no characteristic a static gave the subject (no power qualifier, and no parameter reads the affects link), so an enters trigger that saw the static's change is not told from one whose subject had it printed."
       }
     },
     {
