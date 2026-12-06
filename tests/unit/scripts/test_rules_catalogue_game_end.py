@@ -16,7 +16,7 @@ from rules_catalogue_parts.reading import read_jsonl
 #: The committed catalogue.
 RULES = Path(__file__).resolve().parents[3] / "rules"
 #: The names a game's end was recorded under, which no output reads any more.
-GAME_END_NAMES = {"new:game_result", "record:event:player_removed", "record:event:player_won"}
+GAME_END_NAMES = {"new:game_result", "record:event:player_lost", "record:event:player_won"}
 #: Rules that also train a real output: the game's end left their outcome, they stay trained.
 STAYS_TRAINED = {"118.3b", "405.3", "603.4", "608.2a"}
 

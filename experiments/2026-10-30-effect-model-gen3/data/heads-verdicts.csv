@@ -1,10 +1,10 @@
 output,input,rules
-missing,complete,59
+missing,complete,60
 missing,incomplete,36
-recorded,complete,120
+recorded,complete,113
 recorded,incomplete,26
-trained,complete,1268
-trained,incomplete,138
+trained,complete,1275
+trained,incomplete,137
 "learnable, gen-2 map",,505
-"learnable, gen-3 rerun",,1268
+"learnable, gen-3 rerun",,1275
 all rules,,1647

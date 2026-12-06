@@ -48,7 +48,7 @@ Judge where the outcome actually lands as records carry it today. Examples:
 - A replacement such as "if it would die, exile it instead": the destroy spell's effect half carries the zone change to exile, so zone_outcome is trained; the rewrite record's replacement_result trains what the replacement did.
 - A static ability on a permanent other than the acting one (an anthem, "creatures can't block"): gen-3 reads every line of every permanent, so check MODEL-FIELDS.md for the line and its flags rather than calling the input missing.
 - A rule whose outcome only a turn_action record shows (a creature that does not untap, a skipped draw): turn_action records are kept out of every corpus stratum, so the verdict is "recorded"; gen3-fields refuses any other verdict for such a rule.
-- A rule whose only outcome is the game's end (a player losing or winning): game-ending records are not curated (decision D13), so output "recorded" with "record:event:player_removed" and "new:game_result", and the note exactly "game-ending records are not curated (D13)."
+- A rule whose only outcome is the game's end (a player losing or winning): game-ending records are not curated (decision D13), so output "recorded" with "record:event:player_lost" and "new:game_result" (a draw writes no event: output "missing" with "new:game_result"), and the note exactly "game-ending records are not curated (D13)."
 - An output that exists but is not supervised on the record class that shows the outcome (MODEL-FIELDS.md says which records supervise each field) is not "trained" for that rule.
 
 ## Output format: rules/heads/<unit>.jsonl

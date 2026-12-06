@@ -167,7 +167,7 @@ Card fields (any card slot: permanent, stack object, card in another zone):
 | `copied` | binary: the permanent became a copy (placed on the Clone entering) | 0: effect, rewrite, combat |
 | `spell_copies` | count of copies made of this spell (placed on the targeted stack object, else the cause) | 0: effect, rewrite, combat |
 | `targets_changed` | binary: this spell's targets changed (placed likewise) | 0: effect, rewrite, combat |
-| `designations_gained`, `designations_lost` | multi-binary over the 18 designations; only **goaded** (goad) and **phased_out** (phasing) are ever written | none |
+| `designations_gained`, `designations_lost` | multi-binary over the two designations a record writes a change of: **goaded** (goad's `restriction_change`) and **phased_out** (phasing). The other 16 input designations have no output column: no event records their change | none |
 | `class_levels_gained` | count of Class levels gained | 0: effect only |
 | `door_unlocked` | binary: a Room door unlocked | none |
 | `paired` | binary: soulbond pairing | 0: effect only |
@@ -299,9 +299,10 @@ are no heads-line output.
   stack.
 - **Resolution**: `conditions_met`; the random results (inputs, not outputs).
 - **Continuous contributions**: `hidden_keywords`, a name change.
-- **Fields with no writer**: `protector_changed` (Forge publishes nothing); 16 of the 18
-  `designations_*` members (everything but goaded and phased_out: monstrous, renowned, suspected,
-  saddled, ring_bearer, solved … are read as inputs but no event writes their change).
+- **Fields with no writer**: `protector_changed` (Forge publishes nothing).
+- **Designation changes other than goad and phasing**: monstrous, renowned, suspected, saddled,
+  ring_bearer, solved and the rest are read as inputs, but no event writes their change and no
+  output column holds it.
 - **No silent value**, so trained only where written: `door_unlocked`, `became_blocked`,
   `entered_in_combat`, `face_after`, `base_*_delta`, `designations_*`, both durations, `tap_state`.
 - **Outside the closed lists**: a subtype or keyword gained or lost that the 565-subtype or
@@ -358,7 +359,7 @@ plus `SnapshotLinks.java`, `ol` = `output_layout.py`, `et` = `effect_targets.py`
 | id | status | where and how |
 |---|---|---|
 | `out.copies` | built | `copied` (permanent) and `spell_copies` (stack object), placed by `et._RecordPass._copies` since Forge names no subject |
-| `out.designations_changed` | built differently | `designations_gained`/`_lost` exist but only goaded and phased_out are ever written; `class_levels_gained`, `door_unlocked`, `paired`, `merged` built; `protector_changed` exists and is never written |
+| `out.designations_changed` | built differently | `designations_gained`/`_lost` over goaded and phased_out only, the two designations a record writes a change of; `class_levels_gained`, `door_unlocked`, `paired`, `merged` built; `protector_changed` exists and is never written |
 | `out.face_after` | built | `face_after` from `face_change.to_state` or a spell entering from the stack |
 | `out.cost_adjustment` | built | verdict `cost_adjustment`, decision records casting a card's first spell only (`at.cost_adjustment`) |
 | `out.player_state_change` | built | `became_monarch`, `took_initiative`, `gained_city_blessing`, `ventured`, `completed_dungeon`, `speed_gained` |

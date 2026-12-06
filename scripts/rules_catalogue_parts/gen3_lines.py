@@ -41,15 +41,17 @@ def gen3_line(row, entries, lookup, overrides):
     """The gen3_* fields of one heads line, and the names nothing maps.
 
     Every gen-3 field is built, so a rule is learnable after gen-3 exactly when
-    it is learnable today and names no dropped gap: a missing name that maps to
-    a gen-3 field names a field built narrower than the rule needs.
+    it is learnable today: a missing name that maps to a gen-3 field names a
+    field built narrower than the rule needs, and a dropped name on a learnable
+    rule names a part of its outcome left out by design.
+    An unmapped name still counts against the rule until the registry files it.
     """
     ins, outs, dropped, unmapped = _mapped_names(row, lookup, overrides)
     _add_requirements(ins, outs, entries)
     fixes = {i for i in ins | outs if i.startswith("fix.")}
     ins -= fixes
     outs -= fixes
-    learnable = learnable_today(row) and not dropped and not unmapped
+    learnable = learnable_today(row) and not unmapped
     return {
         "gen3_inputs": sorted(ins), "gen3_outputs": sorted(outs), "gen3_fixes": sorted(fixes),
         "gen3_dropped": sorted(dropped), "learnable_after_gen3": learnable,

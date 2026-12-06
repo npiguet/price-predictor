@@ -90,9 +90,8 @@ One line per rule whose category is `mechanical` or `legality` and whose observa
 `gen3_fixes`, `gen3_dropped` (the names left out by design), and `learnable_after_gen3`. A name
 is looked up in its own role, so `new:text_change` as a missing input and as an output can map to
 different fields. Rerun it after editing either the registry or a heads line. Every gen-3 field is
-built, so `learnable_after_gen3` is true exactly when the rule is learnable today and names no
-dropped name: a missing name that still maps to a gen-3 field names a field built narrower than
-the rule needs.
+built, so `learnable_after_gen3` is true exactly when the rule is learnable today: a missing name
+that still maps to a gen-3 field names a field built narrower than the rule needs.
 
 A rule is learnable when its `output` is `trained` and its `input` is `complete`. Each run prints
 the rules learnable now that the `learnable` list of `gen3-fields.json` did not hold (and any it
@@ -101,7 +100,7 @@ change reports what the change made learnable. A run refuses, writing nothing, w
 declared detectors all read `turn_action` records has a verdict other than `recorded`: no class
 of the mixture writes those records, so no output trains on them.
 
-The rules whose outcome is the game's end (the win and loss rules of 104, 704.5a-c and the rest that name `new:game_result`, `record:event:player_removed` or `record:event:player_won`) are not trained: game-ending records are not curated (D13), those names are `dropped` in `gen3-fields.json`, and each such line's note says so. A rule that also trains a real output (118.3b, 405.3, 603.4, 608.2a) stays trained and does not list the game's end.
+The rules whose outcome is the game's end (the win and loss rules of 104, 704.5a-c and the rest that name `new:game_result`, `record:event:player_lost` or `record:event:player_won`) are not trained: game-ending records are not curated (D13), those names are `dropped` in `gen3-fields.json`, and each such line's note says so. A rule that also trains a real output (118.3b, 405.3, 603.4, 608.2a) stays trained and does not list the game's end.
 
 `validate --heads` checks completeness, the enums and the gen-3 ids, and reports (never as an error) how many
 rules end only in the game's end and so train nothing. Rerun the pass whenever the input layout or
