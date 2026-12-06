@@ -2162,24 +2162,24 @@ the mana it made.
 
 ### Gen-3's model as built can learn three quarters of the rules, short of what the plan expected
 
-**The rules map, rerun against the gen-3 model as built, finds 1,268 of the 1,647 mechanical and
+**The rules map, rerun against the gen-3 model as built, finds 1,275 of the 1,647 mechanical and
 legality rules learnable.** The map against gen-2's model found 505, and the plan expected 1,570
 ([Description](#33-new-inputs-and-22-new-outputs-would-make-all-but-77-rules-learnable)). Each of
-the 379 rules still out of reach names what it lacks, and those gaps fall into three groups. The
+the 372 rules still out of reach names what it lacks, and those gaps fall into three groups. The
 largest are gen-3 fields built narrower than the rules need: a library card below the top gets no
 slot, so no output sees it move, and the history of the turn and game holds only a few counts. A
 rule can fall in more than one group.
 
 | what keeps a rule from being learnable | gaps named | rules |
 |---|---:|---:|
-| a gen-3 field built narrower than the rule needs | 54 | 182 |
-| a gap the plan did not foresee, left to a later generation: a choice made on resolution read only as a count, a card's back face, the values a copy took | 135 | 179 |
-| left out on purpose: the game's end, subgames, casual mechanics, engine procedure | 45 | 97 |
+| a gen-3 field built narrower than the rule needs | 51 | 182 |
+| a gap the plan did not foresee, left to a later generation: a choice made on resolution read only as a count, a card's back face, the values a copy took | 115 | 174 |
+| left out on purpose: the game's end, subgames, casual mechanics, engine procedure | 45 | 95 |
 
 A second reading of every rule logged 356 disagreements and open questions, each settled against
-the code. Fourteen point at faults outside the map's own lines. The four in `rules/MODEL-FIELDS.md`,
-the reference the map reads, are corrected. Nine in scenarios and triage are left to the scenario
-work, and one asks that the rules ending the game name the event Forge writes for a loss.
+the code. Fourteen pointed at faults outside the map's own lines: in `rules/MODEL-FIELDS.md`, the
+reference the map reads, in the scenarios and the triage, and in the event the rules ending the game
+named. All are corrected.
 
 Data: `2026-10-30-effect-model-gen3/data/heads-gaps.csv` (every gap with the rules it keeps out of
 reach), `heads-verdicts.csv` (the verdict counts) and `heads-findings.csv` (every finding of the
