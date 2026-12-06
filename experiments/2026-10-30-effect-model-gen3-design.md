@@ -9,8 +9,9 @@ without gen-2's defects, rebalance training rule by rule, read every line of a p
 card, and judge checkpoints by probes and rule scenarios. A catalogue of the Comprehensive Rules finds 1,647 rules
 with an outcome the engine decides, and gives all but 95 of them a minimal pair of boards. Checked
 against the model, only 505 of those rules are learnable today. 33 new inputs, 22 new outputs and
-three collection fixes, with the items already planned, would make 1,570 learnable. No gen-3 corpus is collected yet, and no
-scenario has been checked against Forge.
+three collection fixes, with the items already planned, would make 1,570 learnable. A first
+collection pilot passes every check set before the full collection. No gen-3 corpus is collected
+yet, and no scenario has been checked against Forge.
 
 ## Background
 
@@ -45,10 +46,75 @@ mode. Whether the corpus shows the legend rule, a creature dying at toughness 0,
 effects applied in layer order is never counted. Coverage rounds target cards, and a rare
 interaction between rules may never occur in a sealed game at all.
 
-**The rules run to thousands of numbered subrules, and many can never appear in a record.** Deck
-construction, mulligans, multiplayer variants and most priority bookkeeping have no counterpart in
-an effect record. How much of the document a record can show, and how much of that the corpus does
-show, is unknown.
+**Only about half of the Comprehensive Rules have an outcome a record could show, and how many of
+those the corpus shows is never counted.** Deck construction, mulligans, multiplayer variants and
+most priority bookkeeping have no counterpart in an effect record. A catalogue of the rules, built
+for gen-3 in `rules/`, sorts every rule by whether a record can show it. It took the 2026-09-25
+edition of the Comprehensive Rules, from magic.wizards.com, split it into units, triaged every rule,
+and wrote a scenario for every rule with an outcome
+([Description](#gen-3-indexes-its-corpus-by-the-rules-of-the-game)). `rules/README.md` gives its
+formats, `rules/STATUS.md` the per-unit checklist, and `rules/FINDINGS.md` the detail behind this
+section.
+
+#### Triage finds half of the rules have an observable outcome, and one in eight of those needs a new record field
+
+**Triage asked of every rule whether the engine decides an observable outcome once the decisions are
+made.** Each rule got one of five categories:
+
+- **mechanical:** the engine decides an outcome, such as a zone change, damage, a resolution or
+  fizzle, or a trigger firing. Legality rechecked at resolution, as in 608.2b, counts here.
+- **legality:** the engine decides whether an action is allowed when it is taken, such as casting
+  timing, legal targets or legal blocks.
+- **decision:** a choice a player makes, such as ordering triggers or assigning combat damage.
+- **definitional:** a term or characteristic with no outcome of its own.
+- **out of scope:** cannot occur in a Forge two-player game, or is not game mechanics.
+
+A mechanical or legality rule also got its observability, the gen-2 record kinds that could show it,
+and its outcome in one sentence.
+
+**Mechanical and legality rules are about half the document.** Chapter 7, the keyword sections,
+holds more than half of the mechanical rules.
+
+| category | rules |
+|---|---:|
+| mechanical | 1,422 |
+| legality | 226 |
+| definitional | 775 |
+| out of scope | 608 |
+| decision | 135 |
+
+Out of scope covers the 302 rules of chapters 8 and 9 and 306 others: game start and mulligans,
+deck construction, stickers, the casual-variant card types of chapter 3, ante, and physical card
+handling.
+
+**Most mechanical and legality rules are visible in gen-2's record fields, and one in eight needs a
+new field.** A direct rule shows in a field such as a resolution's outcome or a playability verdict.
+An indirect rule needs a detector over a record's events, such as a state-based death after a
+resolution. A rule that needs new fields has an outcome a game shows but no record captures.
+
+| observability, mechanical and legality rules | rules |
+|---|---:|
+| direct | 708 |
+| indirect | 729 |
+| needs new fields | 210 |
+| none | 1 |
+
+**The rules that need new fields fall into a few families, and game-level designations are the
+largest.** Those designations are day and night, the monarch, the initiative, dungeon progress, speed
+and the city's blessing. The other families are designations on a permanent, such as renowned, a
+soulbond pair or a Room's unlocked halves; characteristics the snapshot does not carry, such as the
+X chosen and an Adventure's face on the stack; which layer applied which effect; what a linked
+ability remembers; and what happened earlier in the turn. `rules/FINDINGS.md` maps each family to
+its rules.
+
+#### The rules split into 410 units, one per section or per keyword
+
+**The edition holds 3,166 numbered rules.** The split writes one line per rule, with its text,
+examples and cross-references, and one readable file per unit. A unit is one three-digit section,
+such as 704, state-based actions. Sections 701 and 702, keyword actions and keyword abilities, hold
+a third of all rules, so there each keyword is its own unit: 702.2 is deathtouch. Chapters 8 and 9,
+the multiplayer rules and the casual variants, are out of scope without further reading, because
+collection plays two-player games.
 
 ### A record that shows a rule does not make the model learn it
 
@@ -69,6 +135,143 @@ which attacker.
 The monarch, day and night or a dungeon's room appear in no record. Recording them would let a
 detector count the rules that use them. The model would also need a slot to read each one, and an
 output to predict when it changes.
+
+### Gen-2's model can learn under a third of the rules, and reading every line of a permanent is the change that adds the most
+
+**Gen-2's model can learn fewer than a third of the mechanical and legality rules.** A rule is
+learnable when an output is trained on its outcome and the model reads every fact that decides it.
+Gen-3 counts this with a map of every rule to the model's inputs and outputs. The map checks each
+rule against gen-2's input layout and output heads, as gen-2's code built them, and gives it one of
+four output verdicts:
+
+- **trained:** an existing output is trained on the outcome, as gen-2 collects and curates records.
+- **recorded:** a record carries the outcome, but no output is trained on it.
+- **missing:** no record carries the outcome.
+- **planned:** the turn-rule plan already adds the output, as a timing or failed-check column of the
+  legality verdict.
+
+`rules/MODEL-FIELDS.md` lists what the model reads and predicts, and `rules/heads/` holds one line
+per rule.
+
+#### Three quarters of the rules reach an existing output, and under a third are learnable today
+
+**Most rules that reach an output still depend on a fact the model does not read.**
+
+| output | inputs complete | inputs incomplete | all |
+|---|---:|---:|---:|
+| trained | 505 | 753 | 1,258 |
+| recorded | 58 | 144 | 202 |
+| missing | 26 | 101 | 127 |
+| planned | 33 | 27 | 60 |
+| all | 622 | 1,025 | 1,647 |
+
+**The zone outcome, the trigger bit and the castability verdict carry the most rules.** The zone
+outcome says whether a permanent died, was exiled or returned to hand. The trigger bit says whether
+a triggered ability fired. The castability verdict says whether a spell or ability could be played.
+
+| existing output, on trained rules | rules |
+|---|---:|
+| zone outcome | 378 |
+| trigger fired | 319 |
+| can play | 245 |
+| life change | 146 |
+| damage taken | 120 |
+| affordable | 116 |
+| +1/+1 counters | 89 |
+| power change | 88 |
+| toughness change | 78 |
+| gate | 77 |
+
+#### Reading every line of a permanent is the input that matters most, and gen-3 already plans it
+
+**More than a quarter of the rules turn on a line the model does not read.** A rule that depends on a
+static, triggered or replacement ability of a permanent other than the acting one cannot be learned:
+an anthem on another creature, an enchantment that says creatures can't block, a cost reducer. For
+187 rules those lines are the only gap.
+
+**The map counts a line as read whichever card it sits on.** Gen-2's input does not say which card
+that is ([Background](#the-model-cannot-tell-which-card-an-ability-line-sits-on-nor-what-a-link-between-two-cards-points-to)),
+so for a rule that turns on which permanent carries a line, the count of rules learnable today is
+an upper bound. The counts with every planned change assume the `line of` relation.
+
+| fact the model does not read | rules needing it | rules for which it is the only gap |
+|---|---:|---:|
+| every line of a permanent (planned) | 432 | 187 |
+| values chosen earlier: a named colour or creature type, X paid, an optional cost paid | 175 | 75 |
+| designations and game-level state: day and night, monarch, dungeon room, Class level | 139 | 47 |
+| what happened earlier in the turn or the game | 97 | 35 |
+| subtypes | 90 | 17 |
+| which face is up, and what a card is a copy of | 88 | 35 |
+| the objects exiled with a card, and the contents of hidden zones | 68 | 29 |
+| card name, mana cost, token script | 59 | 17 |
+| pending shields and delayed triggers: a regeneration shield, "the next time" effects | 57 | 36 |
+| what a permanent is attached to, what an attacker attacks, what a stack object targets | 54 | 18 |
+| timestamps and order | 28 | 6 |
+| owner, active player, priority holder (planned) | 24 | 4 |
+
+**241 rules miss a fact the snapshot already records, which needs only a change to the input
+layout.** Subtypes, which face is up, what a card is a copy of, its name, what it is attached to,
+what an attacker attacks and what a stack object targets are all in the snapshot and left out of
+the model's input. "Goblins you control get +1/+1" is the plainest case: the snapshot knows which
+creatures are Goblins, and the model does not.
+
+**Values chosen earlier are the largest gap that needs new collection.** The snapshot records the
+choices of the acting ability only: its targets, modes and X. It does not keep a choice made earlier
+for a permanent on the board, such as the colour Gods Willing named or the creature type Cavern of
+Souls named.
+
+#### 389 rules reach no existing output, and timing and game-level state are the largest families
+
+**A fizzle is the plainest case of a recorded outcome no output is trained on.** The record says
+that Red Elemental Blast fizzled, the model reads that as an input, and no output predicts it. The
+same holds for a player losing the game, a permanent being copied, or day becoming night.
+
+| outcome with no existing output | rules | rules for which it is the only gap |
+|---|---:|---:|
+| timing and failed checks of a legality verdict (planned) | 76 | 39 |
+| designations and game-level state changing | 76 | 8 |
+| zone destinations the zone outcome merges | 51 | 4 |
+| copies of spells and permanents | 40 | 4 |
+| subtypes, abilities and text gained or lost | 38 | 8 |
+| a face turning up, transforming or flipping | 33 | 10 |
+| costs after reductions and increases | 30 | 3 |
+| phasing in, regeneration, prevention, a replacement's result | 28 | 1 |
+| permanent spell resolutions | 27 | 1 |
+| a player winning or losing | 26 | 20 |
+| targets changed, delayed triggers created, libraries shuffled | 26 | 3 |
+| removed from combat, became blocked | 20 | 7 |
+| a spell fizzling or partly fizzling | 18 | 10 |
+| extra and skipped turns and phases | 16 | 6 |
+| legal targets and attack targets | 16 | 4 |
+| turn-based actions | 15 | 1 |
+| subgames and restarts | 15 | 1 |
+
+**Three of these families are gaps in what gen-2 collects and trains on, not in its heads.**
+
+- **A permanent spell's resolution never reaches training.** A creature or other permanent spell
+  resolves through Forge's implicit cast ability, which has no line of text. `build-corpus` refuses
+  every resolution record whose acting ability maps to no line. The record of a permanent entering
+  the battlefield is therefore dropped, and with it the legend rule after a second Isamaru, Hound of
+  Konda resolves.
+- **Turn-based actions are dropped.** The draw in the draw step, the cleanup discard, untapping and
+  a Saga's lore counter happen while no record is open, and the collector discards events that
+  arrive then.
+- **The zone outcome merges destinations.** Any move to a library reads as the top of the library,
+  and entering the battlefield from any zone reads as a blink. A card shuffled into its library, put
+  on the bottom, or returned from the graveyard to the battlefield is labelled as something else.
+
+#### The map reads gen-2's training targets as they were before three later changes
+
+**The map's verdicts predate three changes to gen-2's training targets.** Each output
+field is now supervised where the gate fires and the field is present, a trigger record trains only
+whether it fired, and `target_legal` sees only positives. A rule the map counts as trained through
+the triggering event's targets, or through `target_legal`, may no longer be. The 58 rules trained
+on `target_legal` are the largest group affected. `rules/MODEL-FIELDS.md` describes the earlier
+targets too.
+
+**Neighbouring rules can read one mechanism differently.** The map was judged rule by rule, so two
+rules about one mechanism can get different verdicts. A rule's line carries a note where the
+judgement was close.
 
 ### The model never reads a permanent's statics, triggers or replacements
 
@@ -493,9 +696,8 @@ the plan rests on them:
    action's own record, and gen-2's collector defects closed.
 
 The subsections below take these in order, then the random player's share, which the per-rule counts
-settle, and one option still open. Each points to its outcome
-in [Result](#result) where one exists. The catalogue, the mapping of rules to inputs and outputs,
-and the fixes to gen-2's defects have run so far, and no gen-3 corpus has been collected.
+settle, and one option still open. [Result](#result) gives the first collection pilot and the
+limits collection keeps. No gen-3 corpus has been curated and no gen-3 model trained.
 
 ### Gen-3 indexes its corpus by the rules of the game
 
@@ -507,8 +709,8 @@ and the fixes to gen-2's defects have run so far, and no gen-3 corpus has been c
 3. which game situations would illustrate it, as a unit test illustrates one behaviour of code.
 
 The counts feed corpus balancing and collection, and the illustrations become a test set. The
-catalogue's triage and scenarios are in [Result](#half-of-the-comprehensive-rules-have-an-observable-outcome-and-all-but-95-of-those-have-a-scenario-not-yet-checked-against-forge),
-and no detector has been written yet.
+catalogue's triage is in [Background](#gen-2-balances-its-corpus-by-card-text-and-rule-family-so-whether-a-rule-of-the-game-is-covered-is-never-counted),
+and its scenarios are at the end of this subsection.
 
 **A triage pass comes first, because many rules can never appear in a record.** Sorting every rule
 into observable in a record, observable only indirectly, or out of scope decides how large the
@@ -697,6 +899,53 @@ target, pay, attack, block, assign damage, pass. Whether a collecting worker can
 not been checked. Converting scenarios to puzzles waits until the detectors and directed forks show
 how many rules are left.
 
+#### Every mechanical or legality rule but 95 has a pair of boards that flips its outcome
+
+**Nearly every scenario pairs a scenario variant in which the rule's effect happens with a close one in which
+it does not.** Every card is named as Forge names it, and a vanilla card is preferred so that no
+other ability interferes. Expected outcomes are observable only: zone moves, life, damage, counters,
+power and toughness, whether a stack object resolved, fizzled or was countered, whether a trigger
+fired, or whether an action was legal. Each scenario was checked against the rules text and against
+the Forge script of every card it uses. Resolution and playability records carry more than half of
+the scenarios.
+
+| scenarios by record kind | count |
+|---|---:|
+| resolution | 646 |
+| playability | 414 |
+| trigger | 308 |
+| continuous | 196 |
+| rewrite | 94 |
+| combat | 86 |
+| turn action | 20 |
+| all scenarios | 1,764 |
+
+| scenario variants by polarity | count |
+|---|---:|
+| fires | 1,985 |
+| does not fire | 1,961 |
+| other, a third branch | 307 |
+
+**Most of the 95 skipped rules describe a situation no Forge card produces.** Two instances of
+rampage on one creature and mana produced as a Phyrexian symbol are examples. The rest need a
+command zone or a sideboard, or have no observable difference between their cases.
+
+**The scenarios lean on a few vanilla cards, with Grizzly Bears in about half of them.** A rule test
+built from them would test the rule for Grizzly Bears only, which is why the rule tests come from
+real games.
+
+#### No scenario has been checked against Forge yet, and about 75 point at a suspected Forge departure from the rules
+
+**Every expected outcome is a reading of the rules text and of the cards' Forge scripts.** Until
+they are compared with what Forge does in the same situation, some of them are wrong at a rate not
+yet measured.
+
+**Many scenarios depend on how Forge implements the situation.** 762 scenarios carry a note about
+it. Most of these notes flag engine behaviour that reading the scripts could not settle, or describe
+how a card is scripted. About 90 need setup state that a starting-state file may not express, such
+as a designation or a turn's history. About 75 name a suspected Forge departure from the rules, such
+as connive 0 firing the "connives" trigger. `rules/FINDINGS.md` lists ten to test first.
+
 ### A rule is learnable only when the model reads what decides it and an output is trained on its outcome
 
 **Gen-3 maps every rule to its input and output before changing either.** For each mechanical and
@@ -706,8 +955,10 @@ deciding facts the model does not read. The scenarios make the check concrete: t
 between a scenario variant in which the rule's effect happens and one in which it does not is the
 outcome an output has to be trained on, and each scenario variant's change is a fact the model has to read. The new
 outputs and input slots then follow from how many rules each would serve, and they change together
-with the record schema. [Result](#gen-2s-model-can-learn-under-a-third-of-the-rules-and-reading-every-line-of-a-permanent-is-the-change-that-adds-the-most)
-gives the map and the fields it produced.
+with the record schema. [Background](#gen-2s-model-can-learn-under-a-third-of-the-rules-and-reading-every-line-of-a-permanent-is-the-change-that-adds-the-most)
+gives what the map finds for gen-2, and [the next
+subsection](#33-new-inputs-and-22-new-outputs-would-make-all-but-77-rules-learnable) the fields it
+produced.
 
 **What rules text describes is read as lines, never as a vocabulary of effect kinds.** Forge itself
 builds most lasting effects as lines. A prevention shield, "creatures can't block this turn" or
@@ -815,6 +1066,107 @@ alone moves onto the attackers record.
 
 **Running the map again over each new layout measures what the change bought.** The map is a pure
 reading of the layout and the scenarios, so a rerun counts the rules each change made learnable.
+
+### 33 new inputs and 22 new outputs would make all but 77 rules learnable
+
+**With every planned input, output and fix, the model could learn nearly every mechanical and
+legality rule, against under a third for gen-2's model.** The 77 rules left out are left out on
+purpose. The counts come from merging the map's proposals into one list of gen-3 fields.
+
+| mechanical and legality rules | count |
+|---|---:|
+| learnable today | 505 |
+| learnable with every planned input, output and fix | 1,570 |
+| left out on purpose | 77 |
+| all | 1,647 |
+
+**Every name the map proposed is merged into one list of fields, each with a slot, a shape and a
+source.** The map named what each rule lacks one rule at a time, so it used many names for one
+thing: a choice remembered by a permanent appeared as chosen values, a linked choice and stored die
+results. Each name now maps to one field, to an extension or a fix, or to a reason it is left out.
+Each rule's line in `rules/heads/` carries the fields it needs and whether it is learnable once they
+are in. `rules/gen3-fields.json` holds the list and the merge, and `rules/GEN3-FIELDS.md` gives every
+field's shape and the rules it serves.
+
+| change | count |
+|---|---:|
+| new inputs | 33 |
+| new outputs | 22 |
+| existing inputs or outputs extended | 5 |
+| already planned in this record | 7 |
+| fixes to collection and curation | 3 |
+
+#### The card slot takes the most new inputs, and seven only expose what the snapshot records
+
+**The 33 inputs fall into seven places in the model's input.**
+
+| where | inputs |
+|---|---|
+| card slot (13) | subtypes, face state, is a copy, is a token, pending-event details, mana cost, printed loyalty and defense, designations, X paid, chosen values, costs paid, history, order rank |
+| ability-token flags (1) | active, granted temporarily, cast with, chosen |
+| edges (9) | attached to, attacks, targets, source of a stack object, soulbond pair, a battle's protector, exiled with, merged with, same name |
+| player slot (5) | speed, city's blessing, rad counters, monarch, initiative |
+| global slot (1) | day or night |
+| command-zone and library card slots (3) | floating effects, dungeons, the top card of a library an effect touches |
+| acting-ability slot (1) | die rolls and coin flips, taken as given |
+
+**Seven inputs need no new collection.** Subtypes, whether a card is a copy, whether it is a token,
+the same-name edges, and what a card is attached to, attacks or targets are already in the
+snapshot. Face state and pending-event details are partly there.
+
+**Chosen values, line flags and history are the inputs the most rules need.** A rule counts for an
+input it needs through another one: every rule that needs floating effects needs every line of a
+permanent as well.
+
+| input | rules needing it | rules for which it, with what it requires, is the whole change |
+|---|---:|---:|
+| chosen values | 119 | 35 |
+| line flags | 115 | 24 |
+| history | 91 | 29 |
+| subtypes | 90 | 14 |
+| order rank | 66 | 6 |
+| designations | 61 | 15 |
+| face state | 57 | 31 |
+| floating effects | 57 | 38 |
+
+Every line of a permanent, already planned, still leads all of them: 573 rules need it, and it is
+the whole change for 166.
+
+#### The new outputs are each small, and most train on a field the records already carry
+
+**Copies, designation changes and the face a card ends on are the outputs the most rules need.** No
+new output serves more than 40 rules. A player losing and a spell fizzling serve fewer, but for more
+of their rules they are the whole change.
+
+| output | rules needing it | rules for which it, with what it requires, is the whole change |
+|---|---:|---:|
+| copies of spells and permanents | 40 | 4 |
+| designations changed | 39 | 4 |
+| face after a face change | 33 | 8 |
+| cost adjustment | 30 | 4 |
+| player state changed (monarch, initiative, dungeon, speed) | 27 | 2 |
+| game lost | 26 | 20 |
+| combat status changed | 20 | 7 |
+| resolution outcome | 18 | 10 |
+
+The other 14 outputs serve between 2 and 19 rules each. The five extensions change existing outputs
+and inputs. The largest is the zone outcome, which 64 rules need to tell apart the destinations it
+now merges. Seventeen of the 22 outputs need no new collection, because the records already carry
+the event or field they would be trained on, and three more need it only in part.
+
+**Four outputs take a shape other than the one the map named.** They are a player losing, a cost
+adjustment, a base power and toughness change, and the legality of an attack target. The [gen-3
+spec](../specs/2026-10-30-ability-effect-model-gen3.md#112-new-outputs) gives each its shape.
+
+#### The 77 rules left out are subgames, casual mechanics, engine procedure and banding
+
+**No left-out rule needs a field the design meant to keep.** Subgames and the restart of the game
+(Shahrazad, Karn Liberated) and controlling another player (Mindslaver) leave out 20 rules.
+Attractions, sideboards and other casual mechanics leave out 17, procedure in the middle of an
+action, such as the order of pending extra turns, 15, and banding 8. The rest are characteristics
+the input already shows with no change to predict, such as a colour derived from a mana cost, and a
+few names of one or two rules. A rule can fall in more than one group. `rules/GEN3-FIELDS.md` lists
+each with its reason.
 
 ### Drawing more of the records a weak output field needs is deferred to gen-4
 
@@ -971,9 +1323,8 @@ explained deviance, and the score reads the mean over the fields.
 - **A field with almost nothing to learn is left out of the mean.** A field whose constant
   prediction already has a tiny loss, such as `poison_delta`, has an explained deviance that swings
   widely on a few records. A field enters the mean only when its constant-prediction loss is above
-  a floor. The floor is read off the last five epochs of gen-2's 256-wide continuation runs: it is
-  the largest constant-prediction loss among the fields whose explained deviance moves by more than
-  5 points from one epoch to the next.
+  a floor of 0.04 nats, where gen-2's output fields turn noisy
+  ([the floor](#the-deviance-floor-is-004-nats-where-gen-2s-output-fields-turn-noisy)).
 - **An equal mean rewards a weak field going from 20% to 30% as much as life going from 80% to
   90%.** That is the intent, but it lets a weak field's noise steer stopping, which makes the
   smoothing more necessary, not less.
@@ -1018,6 +1369,47 @@ agent, so the control score weighs the two evenly by default.
 - **A fixed schedule that keeps the last epoch.** It would end every run with a tenth of the
   learning rate and keep the last epoch, as gen-2's runs B64 and B128 suggest works. It avoids a
   poor measure instead of replacing it with a better one.
+
+#### The deviance floor is 0.04 nats, where gen-2's output fields turn noisy
+
+**Below a constant-prediction loss of about 0.04 nats, nearly every output field's explained
+deviance is unstable, and above it most fields are steady.** The floor decides which fields the
+control score leaves out of its mean, and below which the training loss stops dividing by a smaller
+number. A field counts as noisy here when its explained deviance moves by more than 5 points between
+two consecutive epochs in either of gen-2's two 256-wide continuation runs, over each run's last
+five epochs. Every floor from 0.037 to 0.045 splits the fields the same way, and 0.04 is taken as
+the default.
+
+| floor, constant-prediction loss in nats | noisy fields at or below it | noisy fields above it |
+|---:|---:|---:|
+| 0.03 | 4 of 5 | 7 of 30 |
+| 0.04 | 7 of 8 | 4 of 27 |
+| 0.06 | 9 of 13 | 2 of 22 |
+| 0.174 | 11 of 25 | 0 of 10 |
+
+**A floor at the largest constant-prediction loss among the noisy fields is rejected: it would be
+0.174, which leaves out most of the steady fields.** That loss belongs to `blocker_legal`, noisy in
+both runs. A floor there leaves out `min_blockers`, `tap_state`, `cards_drawn` and most of the mana
+deltas, whose explained deviance barely moves. Noise does not rise steadily as the constant-prediction loss
+falls: `blocker_legal` and `poison_delta` are noisy among steady neighbours, and the break comes
+far lower.
+
+**At 0.04, the fields left out are the unstable or negative ones, and four noisy fields stay in.**
+The fields left out include the charge and −1/−1 counter deltas, `types_lost`, `keywords_lost` and
+`library_events`. The four noisy fields kept are `blocker_legal`, `poison_delta`, `mana_delta_c` and
+`types_gained`; only the first two are noisy in both runs. The averaged weights damp the
+epoch-to-epoch movement the measure counts, so it overstates the noise a gen-3 run will see.
+
+**The losses are gen-2's, so the count fields' constant predictions are Poisson.** A negative
+binomial fits a count field at least as well as a Poisson, so under gen-3 a count field's
+constant-prediction loss can only fall. The floor then leaves out no fewer count fields than this
+measurement shows.
+
+**The numbers come from the training logs of the two runs.** They are
+`models/effects/runs/2026-10-gen2-e256-lethality-ext20/train.log`, epochs 49 to 53, and
+`models/effects/runs/2026-10-gen2-e256-lethality-lr0.1/train.log`, epochs 69 to 73. Each epoch's
+line gives every field's card-disjoint explained deviance, and each run's "Constant-predictor floor
+(card-disjoint)" line gives the constant-prediction losses.
 
 ### Gate 2 reports how much of the right move each damage-step keyword produces
 
@@ -1678,21 +2070,9 @@ The combat grid measures the result on blocks from the validation strata, which 
 
 **The first gen-3 collection pilot passes every check the run plan sets before the full collection.**
 Its records are all gen-3, every new record field varies or is constant for a known reason, and
-directed forks and the state-based check behave as the design says. No gen-3 corpus has been
-curated and no gen-3 model trained.
-
-**Gen-2's model can learn under a third of the rules that have an outcome, and the planned inputs and
-outputs would make all but 77 of them learnable.** These counts come from the rules catalogue, the
-map of every rule to the model's inputs and outputs, and the merge of that map into a list of gen-3
-fields. A rule is learnable when an output is trained on its outcome and the model reads every fact
-that decides it.
-
-| mechanical and legality rules | count |
-|---|---:|
-| learnable today | 505 |
-| learnable with every planned input, output and fix | 1,570 |
-| left out on purpose | 77 |
-| all | 1,647 |
+directed forks and the state-based check behave as the design says. Collection also keeps thirteen
+known limits, each left in place on purpose. No gen-3 corpus has been curated and no gen-3 model
+trained.
 
 ### The first collection pilot passes every stage-3 check
 
@@ -1779,346 +2159,6 @@ shuffles and moves before the first turn, land plays, attackers tapping as they 
 the cleanup step ending "until end of turn" effects. No `mana_produced` event was written without
 the mana it made.
 
-### Gen-2's model can learn under a third of the rules, and reading every line of a permanent is the change that adds the most
-
-**The map checks each of the 1,647 mechanical and legality rules against gen-2's input layout and
-output heads, as the code builds them.** Each rule gets one of four output verdicts:
-
-- **trained:** an existing output is trained on the outcome, as gen-2 collects and curates records.
-- **recorded:** a record carries the outcome, but no output is trained on it.
-- **missing:** no record carries the outcome.
-- **planned:** the turn-rule plan already adds the output, as a timing or failed-check column of the
-  legality verdict.
-
-`rules/MODEL-FIELDS.md` lists what the model reads and predicts, and `rules/heads/` holds one line
-per rule.
-
-#### Three quarters of the rules reach an existing output, and under a third are learnable today
-
-**Most rules that reach an output still depend on a fact the model does not read.**
-
-| output | inputs complete | inputs incomplete | all |
-|---|---:|---:|---:|
-| trained | 505 | 753 | 1,258 |
-| recorded | 58 | 144 | 202 |
-| missing | 26 | 101 | 127 |
-| planned | 33 | 27 | 60 |
-| all | 622 | 1,025 | 1,647 |
-
-**The zone outcome, the trigger bit and the castability verdict carry the most rules.** The zone
-outcome says whether a permanent died, was exiled or returned to hand. The trigger bit says whether
-a triggered ability fired. The castability verdict says whether a spell or ability could be played.
-
-| existing output, on trained rules | rules |
-|---|---:|
-| zone outcome | 378 |
-| trigger fired | 319 |
-| can play | 245 |
-| life change | 146 |
-| damage taken | 120 |
-| affordable | 116 |
-| +1/+1 counters | 89 |
-| power change | 88 |
-| toughness change | 78 |
-| gate | 77 |
-
-#### Reading every line of a permanent is the input that matters most, and gen-3 already plans it
-
-**More than a quarter of the rules turn on a line the model does not read.** A rule that depends on a
-static, triggered or replacement ability of a permanent other than the acting one cannot be learned:
-an anthem on another creature, an enchantment that says creatures can't block, a cost reducer. For
-187 rules those lines are the only gap.
-
-**The map counts a line as read whichever card it sits on.** Gen-2's input does not say which card
-that is ([Background](#the-model-cannot-tell-which-card-an-ability-line-sits-on-nor-what-a-link-between-two-cards-points-to)),
-so for a rule that turns on which permanent carries a line, the count of rules learnable today is
-an upper bound. The counts with every planned change assume the `line of` relation.
-
-| fact the model does not read | rules needing it | rules for which it is the only gap |
-|---|---:|---:|
-| every line of a permanent (planned) | 432 | 187 |
-| values chosen earlier: a named colour or creature type, X paid, an optional cost paid | 175 | 75 |
-| designations and game-level state: day and night, monarch, dungeon room, Class level | 139 | 47 |
-| what happened earlier in the turn or the game | 97 | 35 |
-| subtypes | 90 | 17 |
-| which face is up, and what a card is a copy of | 88 | 35 |
-| the objects exiled with a card, and the contents of hidden zones | 68 | 29 |
-| card name, mana cost, token script | 59 | 17 |
-| pending shields and delayed triggers: a regeneration shield, "the next time" effects | 57 | 36 |
-| what a permanent is attached to, what an attacker attacks, what a stack object targets | 54 | 18 |
-| timestamps and order | 28 | 6 |
-| owner, active player, priority holder (planned) | 24 | 4 |
-
-**241 rules miss a fact the snapshot already records, which needs only a change to the input
-layout.** Subtypes, which face is up, what a card is a copy of, its name, what it is attached to,
-what an attacker attacks and what a stack object targets are all in the snapshot and left out of
-the model's input. "Goblins you control get +1/+1" is the plainest case: the snapshot knows which
-creatures are Goblins, and the model does not.
-
-**Values chosen earlier are the largest gap that needs new collection.** The snapshot records the
-choices of the acting ability only: its targets, modes and X. It does not keep a choice made earlier
-for a permanent on the board, such as the colour Gods Willing named or the creature type Cavern of
-Souls named.
-
-#### 389 rules reach no existing output, and timing and game-level state are the largest families
-
-**A fizzle is the plainest case of a recorded outcome no output is trained on.** The record says
-that Red Elemental Blast fizzled, the model reads that as an input, and no output predicts it. The
-same holds for a player losing the game, a permanent being copied, or day becoming night.
-
-| outcome with no existing output | rules | rules for which it is the only gap |
-|---|---:|---:|
-| timing and failed checks of a legality verdict (planned) | 76 | 39 |
-| designations and game-level state changing | 76 | 8 |
-| zone destinations the zone outcome merges | 51 | 4 |
-| copies of spells and permanents | 40 | 4 |
-| subtypes, abilities and text gained or lost | 38 | 8 |
-| a face turning up, transforming or flipping | 33 | 10 |
-| costs after reductions and increases | 30 | 3 |
-| phasing in, regeneration, prevention, a replacement's result | 28 | 1 |
-| permanent spell resolutions | 27 | 1 |
-| a player winning or losing | 26 | 20 |
-| targets changed, delayed triggers created, libraries shuffled | 26 | 3 |
-| removed from combat, became blocked | 20 | 7 |
-| a spell fizzling or partly fizzling | 18 | 10 |
-| extra and skipped turns and phases | 16 | 6 |
-| legal targets and attack targets | 16 | 4 |
-| turn-based actions | 15 | 1 |
-| subgames and restarts | 15 | 1 |
-
-**Three of these families are gaps in what gen-2 collects and trains on, not in its heads.**
-
-- **A permanent spell's resolution never reaches training.** A creature or other permanent spell
-  resolves through Forge's implicit cast ability, which has no line of text. `build-corpus` refuses
-  every resolution record whose acting ability maps to no line. The record of a permanent entering
-  the battlefield is therefore dropped, and with it the legend rule after a second Isamaru, Hound of
-  Konda resolves.
-- **Turn-based actions are dropped.** The draw in the draw step, the cleanup discard, untapping and
-  a Saga's lore counter happen while no record is open, and the collector discards events that
-  arrive then.
-- **The zone outcome merges destinations.** Any move to a library reads as the top of the library,
-  and entering the battlefield from any zone reads as a blink. A card shuffled into its library, put
-  on the bottom, or returned from the graveyard to the battlefield is labelled as something else.
-
-### 33 new inputs and 22 new outputs would make all but 77 rules learnable
-
-**Every name the map proposed is merged into one list of fields, each with a slot, a shape and a
-source.** The map named what each rule lacks one rule at a time, so it used many names for one
-thing: a choice remembered by a permanent appeared as chosen values, a linked choice and stored die
-results. Each name now maps to one field, to an extension or a fix, or to a reason it is left out.
-Each rule's line in `rules/heads/` carries the fields it needs and whether it is learnable once they
-are in. `rules/gen3-fields.json` holds the list and the merge, and `rules/GEN3-FIELDS.md` gives every
-field's shape and the rules it serves.
-
-| change | count |
-|---|---:|
-| new inputs | 33 |
-| new outputs | 22 |
-| existing inputs or outputs extended | 5 |
-| already planned in this record | 7 |
-| fixes to collection and curation | 3 |
-
-#### The card slot takes the most new inputs, and seven only expose what the snapshot records
-
-**The 33 inputs fall into seven places in the model's input.**
-
-| where | inputs |
-|---|---|
-| card slot (13) | subtypes, face state, is a copy, is a token, pending-event details, mana cost, printed loyalty and defense, designations, X paid, chosen values, costs paid, history, order rank |
-| ability-token flags (1) | active, granted temporarily, cast with, chosen |
-| edges (9) | attached to, attacks, targets, source of a stack object, soulbond pair, a battle's protector, exiled with, merged with, same name |
-| player slot (5) | speed, city's blessing, rad counters, monarch, initiative |
-| global slot (1) | day or night |
-| command-zone and library card slots (3) | floating effects, dungeons, the top card of a library an effect touches |
-| acting-ability slot (1) | die rolls and coin flips, taken as given |
-
-**Seven inputs need no new collection.** Subtypes, whether a card is a copy, whether it is a token,
-the same-name edges, and what a card is attached to, attacks or targets are already in the
-snapshot. Face state and pending-event details are partly there.
-
-**Chosen values, line flags and history are the inputs the most rules need.** A rule counts for an
-input it needs through another one: every rule that needs floating effects needs every line of a
-permanent as well.
-
-| input | rules needing it | rules for which it, with what it requires, is the whole change |
-|---|---:|---:|
-| chosen values | 119 | 35 |
-| line flags | 115 | 24 |
-| history | 91 | 29 |
-| subtypes | 90 | 14 |
-| order rank | 66 | 6 |
-| designations | 61 | 15 |
-| face state | 57 | 31 |
-| floating effects | 57 | 38 |
-
-Every line of a permanent, already planned, still leads all of them: 573 rules need it, and it is
-the whole change for 166.
-
-#### The new outputs are each small, and most train on a field the records already carry
-
-**Copies, designation changes and the face a card ends on are the outputs the most rules need.** No
-new output serves more than 40 rules. A player losing and a spell fizzling serve fewer, but for more
-of their rules they are the whole change.
-
-| output | rules needing it | rules for which it, with what it requires, is the whole change |
-|---|---:|---:|
-| copies of spells and permanents | 40 | 4 |
-| designations changed | 39 | 4 |
-| face after a face change | 33 | 8 |
-| cost adjustment | 30 | 4 |
-| player state changed (monarch, initiative, dungeon, speed) | 27 | 2 |
-| game lost | 26 | 20 |
-| combat status changed | 20 | 7 |
-| resolution outcome | 18 | 10 |
-
-The other 14 outputs serve between 2 and 19 rules each. The five extensions change existing outputs
-and inputs. The largest is the zone outcome, which 64 rules need to tell apart the destinations it
-now merges. Seventeen of the 22 outputs need no new collection, because the records already carry
-the event or field they would be trained on, and three more need it only in part.
-
-**Four outputs take a shape other than the one the map named.** They are a player losing, a cost
-adjustment, a base power and toughness change, and the legality of an attack target. The [gen-3
-spec](../specs/2026-10-30-ability-effect-model-gen3.md#112-new-outputs) gives each its shape.
-
-#### The 77 rules left out are subgames, casual mechanics, engine procedure and banding
-
-**No left-out rule needs a field the design meant to keep.** Subgames and the restart of the game
-(Shahrazad, Karn Liberated) and controlling another player (Mindslaver) leave out 20 rules.
-Attractions, sideboards and other casual mechanics leave out 17, procedure in the middle of an
-action, such as the order of pending extra turns, 15, and banding 8. The rest are characteristics
-the input already shows with no change to predict, such as a colour derived from a mana cost, and a
-few names of one or two rules. A rule can fall in more than one group. `rules/GEN3-FIELDS.md` lists
-each with its reason.
-
-#### The map read gen-2's targets as they were before the review changed them
-
-**The map's verdicts predate the target changes master made after the gen-2 review.** Each output
-field is now supervised where the gate fires and the field is present, a trigger record trains only
-whether it fired, and `target_legal` sees only positives. A rule the map counts as trained through
-the triggering event's targets, or through `target_legal`, may no longer be. The 58 rules trained
-on `target_legal` are the largest group affected. `rules/MODEL-FIELDS.md` describes the earlier
-targets too.
-
-**Neighbouring rules can read one mechanism differently.** The map was judged rule by rule. A
-planeswalker's and a battle's entering counters were first read as trained, while the rule beside
-them filed the same counters under the refused permanent-spell resolution; the refusal decides it,
-and both now read as recorded. Others may remain, so a rule's line carries a note where the
-judgement was close.
-
-### Half of the Comprehensive Rules have an observable outcome, and all but 95 of those have a scenario not yet checked against Forge
-
-**The catalogue lives in `rules/`.** `rules/README.md` gives its formats, `rules/STATUS.md` the
-per-unit checklist, and `rules/FINDINGS.md` the detail behind this section. It took the
-2026-09-25 edition of the Comprehensive Rules, from magic.wizards.com, split it into units, triaged
-every rule, and wrote a scenario for every rule with an outcome.
-
-#### The rules split into 410 units, one per section or per keyword
-
-**The edition holds 3,166 numbered rules.** The split writes one line per rule, with its text,
-examples and cross-references, and one readable file per unit. A unit is one three-digit section,
-such as 704, state-based actions. Sections 701 and 702, keyword actions and keyword abilities, hold
-a third of all rules, so there each keyword is its own unit: 702.2 is deathtouch. Chapters 8 and 9,
-the multiplayer rules and the casual variants, are out of scope without further reading, because
-collection plays two-player games.
-
-#### Triage finds half of the rules have an observable outcome, and one in eight of those needs a new record field
-
-**Triage asked of every rule whether the engine decides an observable outcome once the decisions are
-made.** Each rule got one of five categories:
-
-- **mechanical:** the engine decides an outcome, such as a zone change, damage, a resolution or
-  fizzle, or a trigger firing. Legality rechecked at resolution, as in 608.2b, counts here.
-- **legality:** the engine decides whether an action is allowed when it is taken, such as casting
-  timing, legal targets or legal blocks.
-- **decision:** a choice a player makes, such as ordering triggers or assigning combat damage.
-- **definitional:** a term or characteristic with no outcome of its own.
-- **out of scope:** cannot occur in a Forge two-player game, or is not game mechanics.
-
-A mechanical or legality rule also got its observability, the gen-2 record kinds that could show it,
-and its outcome in one sentence.
-
-**Mechanical and legality rules are about half the document.** Chapter 7, the keyword sections,
-holds more than half of the mechanical rules.
-
-| category | rules |
-|---|---:|
-| mechanical | 1,422 |
-| legality | 226 |
-| definitional | 775 |
-| out of scope | 608 |
-| decision | 135 |
-
-Out of scope covers the 302 rules of chapters 8 and 9 and 306 others: game start and mulligans,
-deck construction, stickers, the casual-variant card types of chapter 3, ante, and physical card
-handling.
-
-**Most mechanical and legality rules are visible in gen-2's record fields, and one in eight needs a
-new field.** A direct rule shows in a field such as a resolution's outcome or a playability verdict.
-An indirect rule needs a detector over a record's events, such as a state-based death after a
-resolution. A rule that needs new fields has an outcome a game shows but no record captures.
-
-| observability, mechanical and legality rules | rules |
-|---|---:|
-| direct | 708 |
-| indirect | 729 |
-| needs new fields | 210 |
-| none | 1 |
-
-**The rules that need new fields fall into a few families, and game-level designations are the
-largest.** Those designations are day and night, the monarch, the initiative, dungeon progress, speed
-and the city's blessing. The other families are designations on a permanent, such as renowned, a
-soulbond pair or a Room's unlocked halves; characteristics the snapshot does not carry, such as the
-X chosen and an Adventure's face on the stack; which layer applied which effect; what a linked
-ability remembers; and what happened earlier in the turn. `rules/FINDINGS.md` maps each family to
-its rules.
-
-#### Every mechanical or legality rule but 95 has a pair of boards that flips its outcome
-
-**Nearly every scenario pairs a scenario variant in which the rule's effect happens with a close one in which
-it does not.** Every card is named as Forge names it, and a vanilla card is preferred so that no
-other ability interferes. Expected outcomes are observable only: zone moves, life, damage, counters,
-power and toughness, whether a stack object resolved, fizzled or was countered, whether a trigger
-fired, or whether an action was legal. Each scenario was checked against the rules text and against
-the Forge script of every card it uses. Resolution and playability records carry more than half of
-the scenarios.
-
-| scenarios by record kind | count |
-|---|---:|
-| resolution | 646 |
-| playability | 414 |
-| trigger | 308 |
-| continuous | 196 |
-| rewrite | 94 |
-| combat | 86 |
-| turn action | 20 |
-| all scenarios | 1,764 |
-
-| scenario variants by polarity | count |
-|---|---:|
-| fires | 1,985 |
-| does not fire | 1,961 |
-| other, a third branch | 307 |
-
-**Most of the 95 skipped rules describe a situation no Forge card produces.** Two instances of
-rampage on one creature and mana produced as a Phyrexian symbol are examples. The rest need a
-command zone or a sideboard, or have no observable difference between their cases.
-
-**The scenarios lean on a few vanilla cards, with Grizzly Bears in about half of them.** A rule test
-built from them would test the rule for Grizzly Bears only, which is why the rule tests come from
-real games.
-
-#### No scenario has been checked against Forge yet, and about 75 point at a suspected Forge departure from the rules
-
-**Every expected outcome is a reading of the rules text and of the cards' Forge scripts.** Until
-they are compared with what Forge does in the same situation, some of them are wrong at a rate not
-yet measured.
-
-**Many scenarios depend on how Forge implements the situation.** 762 scenarios carry a note about
-it. Most of these notes flag engine behaviour that reading the scripts could not settle, or describe
-how a card is scripted. About 90 need setup state that a starting-state file may not express, such
-as a designation or a turn's history. About 75 name a suspected Forge departure from the rules, such
-as connive 0 firing the "connives" trigger. `rules/FINDINGS.md` lists ten to test first.
-
 ### Collection keeps thirteen known limits, in mana counting, fork speed, games that crawl, two constant fields, one kind of cast, a sacrifice Forge's AI leaves unpaid, a trigger with no legal target, an ability two saga chapters grant, two rules the records cannot count, the rules without a detector and the rules no directed fork can record
 
 **Thirteen limits of collection were found and left in place.**
@@ -2137,7 +2177,7 @@ as connive 0 firing the "connives" trigger. `rules/FINDINGS.md` lists ten to tes
   the pool, and that kill is what ends a crawling game. A game cut this way writes no game-end
   marker, and `build-corpus` drops it whole. Games that reach a very large board are therefore
   rarer in the corpus than in self-play.
-- `field-coverage` found two snapshot fields constant on the audit shards. A player's rad counters
+- `field-coverage` finds two snapshot fields constant on the pilot. A player's rad counters
   come only from Fallout cards, which sealed pools do not hold, and unlimited land plays are rare.
   Both are checked again after the coverage round.
 - A spell that may be cast at instant speed for an extra cost is listed as one decision candidate,
@@ -2147,22 +2187,20 @@ as connive 0 firing the "connives" trigger. `rules/FINDINGS.md` lists ten to tes
 - A spell Forge's AI casts can resolve with its sacrifice cost unpaid. The AI decides which
   permanent a cost sacrifices before it pays the mana, and its mana payment can then sacrifice
   that same permanent, a Treasure or an Eldrazi Spawn, for mana. The sacrifice part reports itself
-  paid all the same. At least 17 of the 2026-11-23 pilot's 5,080 casts with a sacrifice cost were
-  paid this way, in ordinary games of the AI against itself. Forge's payment code is left as it
-  is.
+  paid all the same. It happens in ordinary games of the AI against itself. Forge's payment code
+  is left as it is.
 - An ability that two chapters of a saga grant to a permanent reaches the model with no text. Song
   of Freyalise's chapters I and II both give creatures "{T}: Add one mana of any color." Forge
   builds the granted ability with no link back to the chapter that granted it. A record of it
   therefore keys the saga's chapter keyword without naming a chapter, and that key matches all
-  three chapter lines. One of the 104,875 ability keys in the 2026-11-28 pilot's records was such
-  a key.
+  three chapter lines. Such keys are rare.
 - A mandatory triggered ability with no legal target can resolve and fizzle. Rule 603.3d removes
   such a trigger from the stack when it is put there, so it never resolves. Forge's AI puts it on
   the stack with no target instead, and it fizzles on resolution. Its record is a resolution
   whose outcome is fizzled, with no target and no event, where the rules would leave no record.
   The board ends the same either way. Cloudspire Skycycle returning to the battlefield with no
-  other creature or Vehicle to target is the one such record among the 50,496 resolution records
-  of the second 2026-11-28 pilot. Forge's trigger handling is left as it is.
+  other creature or Vehicle to target is one such record, and they are rare. Forge's trigger
+  handling is left as it is.
 - About 150 rule scenarios have no detector although a record field holds what decides them. A
   detector is the declaration that says which records show a rule firing and which show it not
   firing. For these scenarios no detector parameter reads the field. `rule-counts` therefore
@@ -2237,47 +2275,6 @@ as connive 0 firing the "connives" trigger. `rules/FINDINGS.md` lists ten to tes
     static's line. The detector of 702.70b looks for the keyword's own line and tags that record
     with neither polarity. A fork that gives Grizzly Bears poisonous and makes it attack does poison the
     defending player, and its records are tagged with neither polarity either.
-
-### The deviance floor is 0.04 nats, where gen-2's output fields turn noisy
-
-**Below a constant-prediction loss of about 0.04 nats, nearly every output field's explained
-deviance is unstable, and above it most fields are steady.** The floor decides which fields the
-control score leaves out of its mean, and below which the training loss stops dividing by a smaller
-number. A field counts as noisy here when its explained deviance moves by more than 5 points between
-two consecutive epochs in either of gen-2's two 256-wide continuation runs, over each run's last
-five epochs. Every floor from 0.037 to 0.045 splits the fields the same way, and 0.04 is taken as
-the default.
-
-| floor, constant-prediction loss in nats | noisy fields at or below it | noisy fields above it |
-|---:|---:|---:|
-| 0.03 | 4 of 5 | 7 of 30 |
-| 0.04 | 7 of 8 | 4 of 27 |
-| 0.06 | 9 of 13 | 2 of 22 |
-| 0.174 | 11 of 25 | 0 of 10 |
-
-**The rule Description set gives 0.174, which would leave out most of the steady fields.** The
-largest constant-prediction loss among the noisy fields belongs to `blocker_legal`, noisy in both
-runs. A floor there leaves out `min_blockers`, `tap_state`, `cards_drawn` and most of the mana
-deltas, whose explained deviance barely moves. Noise does not rise steadily as the constant-prediction loss
-falls: `blocker_legal` and `poison_delta` are noisy among steady neighbours, and the break comes
-far lower.
-
-**At 0.04, the fields left out are the unstable or negative ones, and four noisy fields stay in.**
-The fields left out include the charge and −1/−1 counter deltas, `types_lost`, `keywords_lost` and
-`library_events`. The four noisy fields kept are `blocker_legal`, `poison_delta`, `mana_delta_c` and
-`types_gained`; only the first two are noisy in both runs. The averaged weights damp the
-epoch-to-epoch movement the measure counts, so it overstates the noise a gen-3 run will see.
-
-**The losses are gen-2's, so the count fields' constant predictions are Poisson.** A negative
-binomial fits a count field at least as well as a Poisson, so under gen-3 a count field's
-constant-prediction loss can only fall. The floor then leaves out no fewer count fields than this
-measurement shows.
-
-**The numbers come from the training logs of the two runs.** They are
-`models/effects/runs/2026-10-gen2-e256-lethality-ext20/train.log`, epochs 49 to 53, and
-`models/effects/runs/2026-10-gen2-e256-lethality-lr0.1/train.log`, epochs 69 to 73. Each epoch's
-line gives every field's card-disjoint explained deviance, and each run's "Constant-predictor floor
-(card-disjoint)" line gives the constant-prediction losses.
 
 ## Future plans
 
