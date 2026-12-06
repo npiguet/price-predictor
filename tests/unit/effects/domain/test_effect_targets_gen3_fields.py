@@ -229,13 +229,13 @@ class TestGen3EventFields:
         assert targets["P1"].fields == {"ventured": 1}
 
     def test_a_goad_is_a_designation_gained(self):
-        from effects.domain.input_vocabularies import DESIGNATIONS
+        from effects.domain.output_layout import DESIGNATIONS_CHANGED
 
         fields = derive_targets(_resolution(
             Event(type=EventType.RESTRICTION_CHANGE, subjects=("E1",),
                   params={"restriction": "goad", "value": True}),
         ))["E1"].fields
-        assert fields["designations_gained"][DESIGNATIONS.index("goaded")] == 1.0
+        assert fields["designations_gained"][DESIGNATIONS_CHANGED.index("goaded")] == 1.0
 
     def test_a_type_change_reads_subtypes_and_supertypes_too(self):
         from effects.domain.input_vocabularies import SUPERTYPES

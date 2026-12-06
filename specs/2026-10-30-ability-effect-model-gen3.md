@@ -1055,7 +1055,7 @@ The outputs of `rules/gen3-fields.json` the model has, every one but `out.game_l
 | output | slot | shape |
 |---|---|---|
 | copies | stack object and card | count of copies of a spell; binary for a permanent becoming a copy |
-| designations changed | card | multi-binary gained and lost over the designation list; count of Class levels gained; binary each for a door unlocked, paired, protector changed, merged |
+| designations changed | card | multi-binary gained and lost over the designations a record writes a change of: goaded and phased out; count of Class levels gained; binary each for a door unlocked, paired, protector changed, merged |
 | face after | card | categorical over the face states, where a face change names the card or it enters |
 | cost adjustment | verdict head, decision records | signed delta per mana symbol kind against the printed cost |
 | player state change | player | binary each for became the monarch, took the initiative, gained the city's blessing, ventured, completed a dungeon; count of speed gained |

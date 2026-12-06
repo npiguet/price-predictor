@@ -35,7 +35,6 @@ from effects.domain.event_placement import from_zone, placed_subjects, to_zone
 from effects.domain.event_schema import DamageType, Event, EventType, StateFlag, signed_delta
 from effects.domain.input_vocabularies import (
     CARD_TYPES,
-    DESIGNATIONS,
     FACE_STATES,
     SUPERTYPES,
     vocabulary_slot,
@@ -49,6 +48,7 @@ from effects.domain.lasting_change_labels import (
 from effects.domain.legality_targets import apply_playability
 from effects.domain.legality_targets import target_legality_subjects as target_legality_subjects
 from effects.domain.output_layout import (
+    DESIGNATIONS_CHANGED,
     DURATIONS,
     LIBRARY_EVENTS,
     OTHER_COUNTER,
@@ -502,10 +502,10 @@ def _flag_keyword(entry: EntityTargets, name: str, keyword: str) -> None:
 
 
 def _flag_designation(entry: EntityTargets, designation: str, gained: bool) -> None:
-    index = vocabulary_slot(designation, DESIGNATIONS)
+    index = vocabulary_slot(designation, DESIGNATIONS_CHANGED)
     if index is not None:
         name = HeadField.DESIGNATIONS_GAINED if gained else HeadField.DESIGNATIONS_LOST
-        entry.flag(name, index, len(DESIGNATIONS))
+        entry.flag(name, index, len(DESIGNATIONS_CHANGED))
 
 
 def _apply_phased(entry: EntityTargets, event: Event) -> None:
@@ -538,8 +538,6 @@ def _apply_state_flag(entry: EntityTargets, event: Event) -> None:
     field = _STATE_FLAG_FIELDS.get(flag)
     if field is not None:
         entry.set(field, 1.0 if event.params.get("value", True) else 0.0)
-        return
-    _flag_designation(entry, flag, gained=bool(event.params.get("value", True)))
 
 
 def _apply_ability_change(entry: EntityTargets, event: Event) -> None:

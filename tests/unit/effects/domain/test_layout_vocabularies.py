@@ -69,7 +69,7 @@ def test_the_generated_counter_fields_keep_their_names():
 
 def test_the_heads_keep_their_widths():
     """Gen-3's widths (root spec § 11.3) over every subtype and keyword Forge
-    knows: 565 subtypes and 203 keywords. The per-entity head is 1,132 columns
+    knows: 565 subtypes and 203 keywords. The per-entity head is 1,100 columns
     beside the lists plus a gained and a lost column per subtype and keyword
     (932 of the 1,132 for the 233 counter fields); a created-objects slot is 34
     columns beside the lists plus one per subtype and keyword, and the head holds
@@ -79,7 +79,7 @@ def test_the_heads_keep_their_widths():
     Forge adds a subtype or a keyword and the lists are regenerated."""
     listed = len(SUBTYPES_CHANGED) + len(KEYWORDS_CHANGED)
     assert (len(SUBTYPES_CHANGED), len(KEYWORDS_CHANGED)) == (565, 203)
-    assert PER_ENTITY_WIDTH == 1132 + 2 * listed
+    assert PER_ENTITY_WIDTH == 1100 + 2 * listed
     assert CREATED_SLOT_WIDTH == 34 + listed
     assert CREATED_OBJECTS_WIDTH == 4 * CREATED_SLOT_WIDTH + 1
     assert VERDICT_WIDTH == 169

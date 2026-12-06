@@ -139,7 +139,7 @@ class TestZoneOutcomeExtensions:
         assert targets["E1"].fields["zone_outcome"] == _zone("ceased_to_exist")
 
     def test_phasing_in_and_out_are_distinct(self):
-        from effects.domain.input_vocabularies import DESIGNATIONS
+        from effects.domain.output_layout import DESIGNATIONS_CHANGED
 
         out = derive_targets(_resolution(
             Event(type=EventType.PHASED, subjects=("E1",), params={"out": True}),
@@ -149,6 +149,6 @@ class TestZoneOutcomeExtensions:
         ))["E1"].fields
         assert out["zone_outcome"] == _zone("phased_out")
         assert back["zone_outcome"] == _zone("phased_in")
-        phased = DESIGNATIONS.index("phased_out")
+        phased = DESIGNATIONS_CHANGED.index("phased_out")
         assert out["designations_gained"][phased] == 1.0
         assert back["designations_lost"][phased] == 1.0

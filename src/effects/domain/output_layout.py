@@ -20,7 +20,6 @@ from effects.domain.forge_vocabularies import NAMED_COUNTERS
 from effects.domain.input_layout import THERMOMETER_STEPS
 from effects.domain.input_vocabularies import (
     CARD_TYPES,
-    DESIGNATIONS,
     FACE_STATES,
     MANA_SYMBOLS,
     SUPERTYPES,
@@ -73,6 +72,12 @@ class ZoneOutcome(StrEnum):
     CEASED_TO_EXIST = "ceased_to_exist"
     PHASED_IN = "phased_in"
 
+
+#: The designations whose change a record writes, in the head's column order:
+#: goad's ``restriction_change`` and phasing's ``phased``. The connector writes no
+#: event for any other designation of ``input_vocabularies.DESIGNATIONS`` (its
+#: ``StateFlag`` list holds none), and a column nothing writes is deleted.
+DESIGNATIONS_CHANGED: tuple[str, ...] = ("goaded", "phased_out")
 
 #: The zone outcomes in the head's column order, which a target stores as an index.
 ZONE_OUTCOMES: tuple[str, ...] = tuple(outcome.value for outcome in ZoneOutcome)
@@ -451,9 +456,9 @@ PER_ENTITY_FIELDS: tuple[FieldSpec, ...] = (
     _sparse(HeadField.SPELL_COPIES, FieldType.COUNT, FieldScope.PERMANENT, silent=0.0),
     _sparse(HeadField.TARGETS_CHANGED, FieldType.BINARY, FieldScope.PERMANENT, silent=0.0),
     _sparse(HeadField.DESIGNATIONS_GAINED, FieldType.MULTI_BINARY, FieldScope.PERMANENT,
-            classes=DESIGNATIONS),
+            classes=DESIGNATIONS_CHANGED),
     _sparse(HeadField.DESIGNATIONS_LOST, FieldType.MULTI_BINARY, FieldScope.PERMANENT,
-            classes=DESIGNATIONS),
+            classes=DESIGNATIONS_CHANGED),
     # Class levels, soulbond pairs and merges come only from their own APIs
     # (ClassLevelUp, Bond, Mutate), each a clause rule, so an effect half
     # that names none of them did none.
