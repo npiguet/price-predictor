@@ -18,7 +18,7 @@ Commands are PowerShell, run from the repository root. The interpreter is
 dependencies). Paste this block once per session; no command below needs editing.
 
 - `$stage0` is the day the Stage 0 runs started, the date in their `inputs\` directory names, not
-  today: `2026-11-21` for the runs that wrote `output\effects\gen3\inputs\2026-11-21-*`.
+  today: `2026-12-06` for the runs that wrote `output\effects\gen3\inputs\2026-12-06-*`.
 - Every later run's directory is `<parent>\<start>-<slug>`, its start date held in a variable set
   on the line before its directory's (`$pilotStart` before `$pilot`). A run's start date is the day
   it started, and a run that is resumed or restarted keeps its directory. `Run-Start` gives the
@@ -61,7 +61,7 @@ function Run-Start($parent, $slug) {
 }
 
 # Inputs every later step reads. Stage 0 wrote the first three, on the day $stage0 names.
-$stage0   = "2026-11-21"
+$stage0   = "2026-12-06"
 $cards    = "--cards-folder $gen3\converted\cardsfolder --cards-folder $gen3\converted\tokenscripts"
 $kw       = "$gen3\inputs\$stage0-keyword-definitions\keyword-definitions.json"
 $vocab    = "$gen3\inputs\$stage0-vocab\vocab.txt"
@@ -252,15 +252,21 @@ first:
   `--target-records`, `--no-progress-rounds`), `""` for its defaults;
 - `$variantFlags`, the budget flags of `collect-altered-cards` (`--decks-per-round`,
   `--no-progress-rounds`; it takes no `--target-records`), `""` for its defaults;
-- `$anyTargetCards`, the any-target coverage round's `--wording-cards` file (FR-038): every card
-  with an activated `AB$ DealDamage` line targeting `ValidTgts$ Any`, one lower-case name per line.
-  The 2026-11-22 list holds 240 cards, every one with converted text:
-  `$anyTargetCards = "$gen3\inputs\2026-11-22-any-target-cards\any-target-cards.txt"`; the
-  script that wrote it from `..\forge\forge-gui\res\cardsfolder` is beside it, with its console.
 
-At these rates the 2026-11-21 and 2026-11-22 review pilots wrote about 0.37 MB of shards per game
-and played 1,400 to 2,700 games an hour at `--workers 6`: 100,000 games take about 37 GB and 1.5 to
-3 days. `build-corpus`'s survey holds about 590 bytes per record read, about 12 GB at 100,000 games
+The any-target coverage round's `--wording-cards` file (FR-038), `$anyTargetCards`, is every card
+with an activated `AB$ DealDamage` line targeting `ValidTgts$ Any`, one lower-case name per line.
+The block below sets it, and writes it with `scripts/any_target_cards.py` when its run directory
+holds none (the 2026-12-06 list holds 240 cards, every one with converted text):
+
+```powershell
+if (-not (Test-Path variable:anyTargetStart)) { $anyTargetStart = Run-Start "$gen3\inputs" any-target-cards }
+$anyTargetCards = "$gen3\inputs\$anyTargetStart-any-target-cards\any-target-cards.txt"
+if (-not (Test-Path $anyTargetCards)) { Run-Logged (Split-Path $anyTargetCards) "$py -u scripts\any_target_cards.py --forge-cards-path ..\forge\forge-gui\res\cardsfolder --cards-folder $gen3\converted\cardsfolder --output $anyTargetCards" }
+```
+
+At these rates, without the random player, the 2026-12-06 pilot wrote about 0.37 MB of shards per
+game and played about 2,650 games an hour at `--workers 6`: 100,000 games take about 37 GB and
+about a day and a half. `build-corpus`'s survey holds about 590 bytes per record read, about 12 GB at 100,000 games
 (200 records a game).
 
 Run the seven commands one at a time, each after the one before it has ended. `match-outcomes` has
