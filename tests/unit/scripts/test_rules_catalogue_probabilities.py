@@ -148,3 +148,6 @@ def test_the_subcommand_writes_the_file_when_asked(tmp_path, monkeypatch, capsys
     assert json.loads(out.read_text(encoding="utf-8")) == {
         "count_per_polarity": 100, "rules": {"121.2": {"does_not_fire": 40}}}
     assert (rules / "directed-fork-rules.txt").read_text(encoding="utf-8") == "121.2\n"
+    manifest = json.loads((out.parent / "run.json").read_text(encoding="utf-8"))
+    assert manifest["status"] == "finished"
+    assert "directed-rules" in manifest["commands"][0]

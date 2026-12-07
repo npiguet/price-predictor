@@ -2,9 +2,11 @@
 
 import json
 from dataclasses import dataclass
+from pathlib import Path
 from typing import NamedTuple
 
 from effects.domain.altered_card_rounds import DEFAULT_STEER_FLOOR
+from price_predictor.infrastructure.run_manifest import ScriptRun, run_script
 
 from .directed_exclusions import ALWAYS_DIRECTED, NOT_DIRECTED, RARE_FIRES
 from .ordering import rule_sort_key, rule_unit, unit_sort_key
@@ -289,7 +291,23 @@ def _print_summary(chosen, cards):
           f"cards; * marks a scenario variant of a polarity the counts lack")
 
 
+#: The script a ``directed-rules`` run is recorded as.
+_SCRIPT = Path(__file__).resolve().parents[1] / "rules_catalogue.py"
+
+
 def cmd_directed_rules(args):
+    """Decide the list; with ``--probabilities-output``, record the run in that
+    file's directory (``run.json``), the ``inputs`` run ``match-outcomes`` reads.
+    Without it the command writes only the committed ``rules/`` files, which have
+    no run directory."""
+    output = getattr(args, "probabilities_output", None)
+    if output is None:
+        return _directed_rules(args)
+    return run_script(output.parent, lambda: _directed_rules(args), ScriptRun(
+        script=_SCRIPT, inputs=[args.counts, args.cards_folder, args.rules_dir]))
+
+
+def _directed_rules(args):
     rules_dir = args.rules_dir
     counts = json.loads(args.counts.read_text(encoding="utf-8"))
     by_rule = load_scenarios_by_rule(rules_dir)
