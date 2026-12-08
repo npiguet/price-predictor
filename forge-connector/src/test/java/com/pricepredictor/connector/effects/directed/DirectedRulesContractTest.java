@@ -249,21 +249,21 @@ class DirectedRulesContractTest {
     }
 
     /**
-     * The rules {@code rules/directed-fork-rules.txt} lists are the registered
-     * rules: a listed rule without a registration the supervisor's startup
-     * check otherwise finds only by running {@code DirectedRulesMain}, and a
-     * registration no run lists is code no run exercises.
+     * Every rule {@code rules/directed-fork-rules.txt} lists is registered: a
+     * listed rule without a registration the supervisor's startup check
+     * otherwise finds only by running {@code DirectedRulesMain}. A registered
+     * rule may be unlisted: {@code directed-rules} takes a rule off the list
+     * once natural play shows both its polarities, and its registration stays
+     * for the day the counts put it back.
      */
     @Test
-    void theListedRulesAreTheRegisteredRules() throws IOException {
+    void theListedRulesAreRegistered() throws IOException {
         List<String> listed = Files.readAllLines(Path.of("..", "rules", "directed-fork-rules.txt"),
                 StandardCharsets.UTF_8).stream().map(String::trim).filter(line -> !line.isEmpty()).toList();
         List<String> registered = DirectedRules.registered().rules().stream()
                 .flatMap(rule -> rule.rules().stream()).toList();
         assertEquals(List.of(), listed.stream().filter(rule -> !registered.contains(rule)).toList(),
                 "listed, not registered");
-        assertEquals(List.of(), registered.stream().filter(rule -> !listed.contains(rule)).toList(),
-                "registered, not listed");
     }
 
     /**

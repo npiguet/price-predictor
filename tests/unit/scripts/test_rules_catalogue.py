@@ -313,25 +313,17 @@ def test_every_rule_left_out_or_always_listed_states_its_reason():
         assert table and all(reason.strip() for reason in table.values())
 
 
-#: The rules whose detectors read gen-3 fields only: the counts checked in
-#: beside the list are the gen-2 corpus's and omit them, so they read as rules
-#: with a detector and no record; the Java registry registers none of them, so
-#: ``directed-rules`` never chooses them.
-GEN3_ONLY_RULES = frozenset({"514.1", "702.26a", "703.4c"})
-
-
 def test_the_regenerated_list_is_the_committed_one():
     """``directed-rules`` over the counts checked in beside the list writes
-    the committed list, order included, on any machine, bar the rules the
-    gen-2 counts could not show."""
+    the committed list, order included, on any machine."""
     counts = json.loads((RULES / forks.DIRECTED_COUNTS).read_text(encoding="utf-8"))
     chosen = forks.directed_rules(counts, reading.load_scenarios_by_rule(RULES),
                                forks.registered_polarities(RULES))
     listed = (RULES / "directed-fork-rules.txt").read_text(encoding="utf-8").split()
     assert list(chosen) == listed
-    assert not GEN3_ONLY_RULES & set(chosen), "unregistered, so never chosen"
-    assert all(row.natural == row.counts for row in chosen.values()), (
-        "the committed gen-2 counts hold natural records only")
+    assert all(natural <= total for row in chosen.values() if row.natural is not None
+               for natural, total in zip(row.natural, row.counts, strict=True)), (
+        "the natural records are a part of every source's")
 
 
 def test_the_subcommand_writes_the_counts_it_decided_from(catalogue, capsys):

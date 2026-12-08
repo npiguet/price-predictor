@@ -88,7 +88,9 @@ def test_the_real_list_s_file_is_accepted_by_match_outcomes_at_its_counts_probab
              for polarity in sorted(row.polarities)], 100)
         for rule, row in chosen.items() if row.polarities
     }
-    assert (starting["118.12b"], starting["704.5f"]) == (1.0, 0.0)
+    # 118.12b is listed for the fires polarity natural play never shows, and
+    # its directed forks' aimed records already fill it, so it starts at 0.
+    assert (starting["118.12b"], starting["704.5f"]) == (0.0, 0.0)
 
 
 def test_a_rule_at_1_filled_by_this_run_s_kept_forks_is_written_at_0_for_the_next_spawn(

@@ -2,31 +2,22 @@ arcanum wings
 archivist of oghma
 aven mindcensor
 blitz automaton
-cached defenses
 centaur courser
 changeling hero
 colossal dreadmaw
-concerted effort
 cosi's trickster
-counterspell
 craw wurm
 crustacean commando
-cut
 demonic tutor
-dimir infiltrator
-dregscape zombie
 dryad arbor
 echo inspector
 electro's bolt
 elfhame sanctuary
 ellivere of the wild court
-enraged revolutionary
 everlasting torment
 evolving wilds
-exalted angel
 fleshwrither
 forest
-furtive homunculus
 geological appraiser
 giant growth
 glorious purpose
@@ -43,7 +34,6 @@ jace beleren
 kellan joins up
 leyline of punishment
 lightning bolt
-llanowar elves
 merfolk branchwalker
 midnight scavengers
 mountain
@@ -52,19 +42,15 @@ naturalize
 ornithopter
 pir, imaginative rascal
 plains
-radical idea
+rakdos cackler
 reverse engineer
 runeclaw bear
-savannah lions
 seal of fire
-secrets of the golden city
 shock
 skulking ghost
 song of the dryads
 spider-man, web-slinger
 spirit of the labyrinth
-spiteful blow
-standard bearer
 stifle
 swamp
 swords to plowshares
@@ -72,13 +58,9 @@ thrasta, tempest's roar
 toothy, imaginary friend
 tree of perdition
 tree of redemption
-undo
 val, marooned surveyor
 vampiric tutor
-wall of wood
-white knight
 wild growth
 wild mongrel
 wildgrowth walker
-youthful knight
 zombify
