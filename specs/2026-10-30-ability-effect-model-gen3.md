@@ -1286,7 +1286,8 @@ get examples from three sources, in amounts per-rule rebalancing sets:
 - A `turn_action` record is written to no stratum. The manifest counts the records left
   out by subkind.
 - An excluded card is one no sealed pool deals: every listing of it in Forge's editions
-  (`--forge-editions-path`) is in an edition of type `Online` or `Funny`, the types
+  (`--forge-editions-path`), the listings of `Promo` editions left out, is in an edition of
+  type `Online` or `Funny`, the types
   `sealed generate-pools` deals from no set of, or in a `[rebalanced]` section (Alchemy's
   rebalanced cards). A card whose name starts with `A-` (Forge's name for every Alchemy
   rebalanced card) is excluded whether or not an edition lists it; any other card no edition

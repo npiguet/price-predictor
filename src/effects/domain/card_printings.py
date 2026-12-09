@@ -5,12 +5,13 @@ A sealed pool is opened from a sealed-legal set's boosters, and the connector
 keeps every edition of type ``ONLINE`` (Magic Online and Arena releases,
 Alchemy among them) or ``FUNNY`` (the Un-sets) out of that list
 (``BoosterTemplates.NOT_SEALED_LEGAL_TYPES``). A card is **excluded** when
-every listing of it in Forge's editions (``forge-gui/res/editions/*.txt``)
-is such an edition's, or a ``[rebalanced]`` section's (Alchemy's rebalanced
+every listing of it in Forge's editions (``forge-gui/res/editions/*.txt``),
+an edition of type ``PROMO`` left out (a promo reprint alone keeps no card
+in), is such an edition's, or a ``[rebalanced]`` section's (Alchemy's rebalanced
 cards are listed in the paper set they rebalance, and exist on Arena alone),
 and whenever its name starts with ``A-``, Forge's name for every rebalanced
-card, an edition lists it or not. Any other card no edition lists is not
-excluded.
+card, an edition lists it or not. Any other card no edition but a promo one
+lists is not excluded.
 
 The editions are read as Forge's ``CardEdition.Reader`` reads them: the
 ``Type=`` of ``[metadata]`` and the card names of the sections it parses as
@@ -32,6 +33,10 @@ from effects.domain.provenance import SourceTree, split_script_file
 #: The edition types no sealed-legal set has, as Forge's ``CardEdition.Type``
 #: names them (``BoosterTemplates.NOT_SEALED_LEGAL_TYPES``).
 NOT_SEALED_LEGAL_TYPES: frozenset[str] = frozenset({"ONLINE", "FUNNY"})
+
+#: The edition type no listing of which is judged: a promo reprint (Arena
+#: League's Booster Tutor) neither keeps a card in nor lists it.
+PROMO_TYPE = "PROMO"
 
 #: The edition sections Forge reads as card listings
 #: (``CardEdition.EditionSectionWithCollectorNumbers``); every other section
@@ -124,10 +129,12 @@ class ExcludedCards:
     @classmethod
     def of(cls, editions: Iterable[Edition]) -> ExcludedCards:
         """The cards every listing of which is an online or Un-set edition's,
-        or a rebalanced section's."""
+        or a rebalanced section's, a promo edition's listings left out."""
         listed: set[str] = set()
         dealt: set[str] = set()
         for edition in editions:
+            if edition.type == PROMO_TYPE:
+                continue
             for section, name in edition.listings:
                 key = card_key(name)
                 listed.add(key)

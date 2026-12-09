@@ -57,6 +57,18 @@ def test_a_card_any_other_edition_lists_is_not_excluded():
     assert not excluded.excludes("Lightning Bolt")
 
 
+def test_a_promo_reprint_alone_keeps_no_card_in():
+    """Booster Tutor: Unhinged and Unsanctioned (Funny), and Arena League 2004
+    (Promo), which is not judged at all."""
+    excluded = _excluded(_edition("Funny", "Booster Tutor"),
+                         _edition("Promo", "Booster Tutor", "Only A Promo"),
+                         _edition("Expansion", "Lightning Bolt"),
+                         _edition("Promo", "Lightning Bolt"))
+    assert excluded.excludes("Booster Tutor")
+    assert not excluded.excludes("Lightning Bolt")
+    assert not excluded.excludes("Only A Promo")
+
+
 def test_a_card_no_edition_lists_is_not_excluded():
     assert not _excluded(_edition("Online", "Oracle of the Alpha")).excludes("Unlisted Card")
 
