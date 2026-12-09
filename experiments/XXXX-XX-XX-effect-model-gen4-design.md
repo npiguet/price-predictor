@@ -12,7 +12,9 @@ moves a prediction, an effect half cannot see the mana its source was cast with,
 builds anew on a copy reaches the model with no text, Forge's AI can pay a sacrifice cost with the
 permanent it spent on mana, an ability two saga chapters grant reaches the model with no text, and
 keyword reminder text comes from a hand-written copy of Forge's
-formatting.
+formatting. It also plans to score each member of the wide subtype and keyword output lists against
+the vector the model's input reads that member by, as language models score each token against its
+own input vector.
 Nothing has run.
 
 ## Background
@@ -42,6 +44,22 @@ average. The table reads gen-2's first arm, which predicts 46 output fields per 
 **Which fields are weak after gen-3 is not known until gen-3 trains.** Gen-3 adds outputs, reads
 every line of a permanent, ties each line to its card, rebalances by rule and puts every field on
 one scale in the loss. Gen-4 starts from gen-3's per-field scores rather than gen-2's.
+
+### Each subtype and keyword an output can name is learned on its own, apart from what the input knows of it
+
+**The model learns each of the 565 subtypes and 203 keywords its outputs can name as a separate
+yes-or-no answer with weights of its own.** Four per-entity outputs carry these lists:
+`subtypes_gained`, `subtypes_lost`, `keywords_gained` and `keywords_lost`. Each of the four groups
+of created objects carries them too. A subtype is gained or lost far more rarely than damage is
+dealt, so most members of these lists appear in only a handful of training records, and their
+weights learn from those records alone.
+
+**The input already holds a learned description of each member, and the outputs never use it.** A
+card slot reads its subtypes through a table of one learned vector per subtype. A keyword reaches
+the model as a line of text, read through its reminder text, with its own ability vector `e`, the
+fixed-width vector the text encoder makes of a line. When
+the model learns that Goblin and Kobold behave alike, that knowledge sits in the input table and
+does not reach the output column that predicts a creature becoming a Goblin.
 
 ### The model sees both players' hidden information, though it is meant to play as one player
 
@@ -242,6 +260,44 @@ choice between pools, an index and a database.
 training records.** Gen-3 scores each field that way on the card-disjoint stratum to judge
 checkpoints, so the training side and checkpoint selection share their bookkeeping and keep their
 data apart.
+
+### A wide output list scores each member against the vector the input reads it by
+
+**Each member of a wide output list is scored by comparing the head's output with that member's
+input vector.** The score of subtype Goblin is the dot product of the head's output for the slot
+with Goblin's row of the input's subtype table, plus a bias of its own. The score of a keyword is
+the dot product with that keyword's `e`, the vector its reminder text encodes to. Each member keeps
+its own yes-or-no probability, so an outcome that gains two creature types is two members answered
+yes, and the loss, the explained deviance and the control score read the list as they read it in
+gen-3. The change covers the per-entity `subtypes_gained`, `subtypes_lost`, `keywords_gained` and
+`keywords_lost`, and the subtype and keyword lists of each created-objects group.
+
+**Language models score their next token the same way.** Their output layer reuses the input
+embedding table: a token's score is the dot product of the model's state with that token's input
+vector, a practice known as weight tying (Press and Wolf, 2017). A rare token then gains from every
+token whose vector lies near its own. Here a rare subtype gains from the subtypes the input has
+learned to read alike, and a keyword never seen gained in training still gets a score from its
+reminder text.
+
+**Predicting the member's vector itself is rejected.** The head would output one vector, trained to
+land on the member's input vector, or on the sum of the vectors when an outcome names several. It
+has precedents: an image model predicting the word vector of its label (DeViSE, 2013), text
+generation that predicts each word's vector and decodes the nearest word (Kumar and Tsvetkov, 2019),
+and multi-label methods that predict a compressed sum of the labels. Three problems rule it out
+here:
+- A sum of two members' vectors can lie close to a third member, so reading the set back is a
+  recovery step that can fail.
+- A distance to a vector gives no probability, and the loss, the explained deviance and the control
+  score all read a likelihood.
+- The input vectors train at the same time as the head, so shrinking every vector toward zero would
+  shrink the error without the model learning anything.
+
+**A run with the tied lists is compared with a run without them, on one corpus and one selection
+set.** The selection set is the frozen set of validation records the control score picks a
+checkpoint on. The two runs are compared by the explained deviance of the four per-entity list fields and of the
+created-objects head, read apart for the list members with the fewest training records. Each list
+is scored as one loss term in both runs, so the comparison measures how the members are scored, not
+how they are weighed in the loss.
 
 ### The model sees the board as one player sees it
 
