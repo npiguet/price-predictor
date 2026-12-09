@@ -128,7 +128,7 @@ class TestEveryShippedHeadScales:
             HeadScoring(log_dispersion=dispersion, scale=scale),
         )) == pytest.approx(float((terms * scale).sum()) / 3, rel=1e-5)
 
-    def test_the_created_objects_head_divides_each_column_by_its_own(self):
+    def test_the_created_objects_head_divides_each_term_by_its_own(self):
         generator = torch.Generator().manual_seed(2)
         prediction = torch.randn(2, CREATED_OBJECTS_WIDTH, generator=generator)
         target = torch.rand(2, CREATED_OBJECTS_WIDTH, generator=generator).round()

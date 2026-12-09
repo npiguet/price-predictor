@@ -257,7 +257,10 @@ its set-aside ability's run.
   present, scripted (has a token script), count, power, toughness, counters per type (P1P1, M1M1,
   LOYALTY, CHARGE, TIME, STUN, SHIELD, OIL, POISON, EXPERIENCE, KI, LEVEL, LORE, DEFENSE, other),
   controlled by a player other than the actor, kind (token, effect object or emblem, card made
-  outside the game), card types, subtypes (565), keywords (203). No name.
+  outside the game), card types, subtypes (565), keywords (203). No name. Its loss has one term
+  per list (present, scripted, count, power, toughness, counters, other controller, kind, types,
+  subtypes, keywords), each summed over its columns and the four slots, and one for the overflow
+  flag.
 
 The value, script-API and MLM heads are training-only text heads on `e`; they read no board and
 are no heads-line output.

@@ -76,8 +76,8 @@ run's mask (each one's standard error at most the freeze's item target):
 every shipped head's terms, the ones the loss denominators divide by — the
 per-entity head's fields and gate (by their names), the verdict head's fields
 at ``[ACT]``, the global head's at ``[GLOBAL]`` and the created-objects
-head's slot columns and overflow flag (``<head>.<term>``,
-``selection_set.deviance_item``). The model's loss on each is the deviance
+head's terms, one per list of a slot's columns and the overflow flag
+(``<head>.<term>``, ``selection_set.deviance_item``). The model's loss on each is the deviance
 steps' own, weighed by the run's ``--rule-mask`` as training weighs it and
 by each copy's ``class_weight``, and its constant-prediction loss the
 floor's over the same steps, the constant fitted at those weights

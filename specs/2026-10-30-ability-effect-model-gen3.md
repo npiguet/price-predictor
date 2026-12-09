@@ -1093,6 +1093,15 @@ The outputs of `rules/gen3-fields.json` the model has, every one but `out.game_l
 - Each created-objects group carries a binary for being controlled by a player other than
   the actor, its subtypes, its counters per type, and a group kind for effect objects (an
   emblem is one) and cards made outside the game.
+- The created-objects head's loss has one term per list of a slot's columns, each summed
+  over its columns and the four slots, and one term for the overflow flag:
+
+  | term | columns |
+  |---|---|
+  | present, scripted, count, power, toughness, other controller | one each |
+  | counters | one per counter type, then other |
+  | kind | token, effect, card |
+  | types, subtypes, keywords | one per card type, subtype and keyword |
 - `keywords_gained` and `keywords_lost` cover every keyword Forge knows.
 - The subtype list is every subtype of Forge's `TypeLists.txt`, in its order; the keyword list
   is the overlay keywords, then every keyword of Forge's `Keyword` enum alphabetically.
@@ -1343,8 +1352,8 @@ and the gen-2 spec's patience and `resume-best.pt` rules, which read that loss.
   - the rule tests (§ 14.4), each rule counting equally;
   - the mean of every output field's explained deviance, each field counting equally. The
     output fields are the ones § 13.2 divides, in every shipped head: the per-entity
-    fields and gate, the verdict and global fields, and the created-objects head's slot
-    columns. A field whose constant-prediction loss is at or below `--deviance-floor` is
+    fields and gate, the verdict and global fields, and the created-objects head's terms
+    (§ 11.3). A field whose constant-prediction loss is at or below `--deviance-floor` is
     left out of the mean.
 - Each score is rescaled so that 0 is no better than its baseline and 1 is perfect, then
   clipped below at −1. An item with any reading of the model that is not finite scores −1, and

@@ -285,7 +285,7 @@ def _sample(entity_records: int, heads: dict):
 
 class TestEveryHead:
     """One function gives every shipped head's floor: the verdict and
-    global heads by field, the created-objects head by slot column."""
+    global heads by field, the created-objects head by term."""
 
     def test_a_verdict_bit_s_floor_is_its_entropy_per_record_of_the_sample(self):
         """Two of four records set the bit, one of them positive: the floor
@@ -367,7 +367,7 @@ class TestEveryHead:
         assert losses["day_night_change"] == pytest.approx(math.log(3), abs=1e-5)
         assert losses["turn_structure_change"] > 0.0
 
-    def test_the_created_objects_head_reports_each_slot_column(self):
+    def test_the_created_objects_head_reports_each_term(self):
         from effects.domain.loss_floor import constant_predictor_losses
         from effects.domain.output_layout import (
             CREATED_OBJECTS_WIDTH,
@@ -392,6 +392,23 @@ class TestEveryHead:
         # Unsaid in the first slot only: the later slots still give it a floor.
         assert "other_controller" in losses
         assert losses["scripted"] == 0.0  # never set: degenerate
+
+    def test_a_created_objects_term_s_floor_sums_its_columns(self):
+        """Two subtype columns each set on one of two records: the subtypes
+        term's floor is both columns' entropy, one term over every column."""
+        from effects.domain.loss_floor import constant_predictor_losses
+        from effects.domain.output_layout import CREATED_OBJECTS_WIDTH, CreatedSlot
+
+        target = torch.zeros(2, CREATED_OBJECTS_WIDTH)
+        target[:, CreatedSlot.PRESENT] = 1.0
+        target[0, CreatedSlot.SUBTYPES] = 1.0
+        target[1, CreatedSlot.SUBTYPES + 1] = 1.0
+        losses = constant_predictor_losses(
+            _sample(2, {"created_objects": _created(
+                target, torch.tensor([True, True]), torch.ones_like(target))}), fields=(),
+        )["created_objects"]
+        assert losses["subtypes"] == pytest.approx(2 * math.log(2), abs=1e-2)
+        assert losses["types"] == 0.0  # no column ever varies: degenerate
 
     def test_a_created_objects_head_without_a_mask_is_refused(self):
         from effects.domain.loss_floor import constant_predictor_losses

@@ -616,14 +616,50 @@ def _created_slot_columns() -> tuple[str, ...]:
     )
 
 
-#: A slot's columns by name, in :class:`CreatedSlot` order. A column is one
-#: field of the created-objects head, the same over every slot.
+#: A slot's columns by name, in :class:`CreatedSlot` order, the same over every slot.
 CREATED_SLOT_COLUMNS: tuple[str, ...] = _created_slot_columns()
-#: The overflow flag after the slots: more groups than slots were created.
-CREATED_OVERFLOW = "overflow"
-#: The created-objects head's loss terms, in the order a per-term vector holds
-#: them: each slot column, then the overflow flag.
-CREATED_TERMS: tuple[str, ...] = (*CREATED_SLOT_COLUMNS, CREATED_OVERFLOW)
+
+
+class CreatedTerm(StrEnum):
+    """The created-objects head's loss terms, in the order a per-term vector
+    holds them: one per list of a slot's columns, as a per-entity multi-binary
+    field is one term over its members, then the overflow flag."""
+
+    PRESENT = "present"
+    SCRIPTED = "scripted"
+    COUNT = "count"
+    POWER = "power"
+    TOUGHNESS = "toughness"
+    COUNTERS = "counters"
+    OTHER_CONTROLLER = "other_controller"
+    KIND = "kind"
+    TYPES = "types"
+    SUBTYPES = "subtypes"
+    KEYWORDS = "keywords"
+    #: After the slots: more groups than slots were created.
+    OVERFLOW = "overflow"
+
+
+def _created_term_columns() -> dict[CreatedTerm, slice]:
+    starts = (
+        (CreatedTerm.PRESENT, CreatedSlot.PRESENT), (CreatedTerm.SCRIPTED, CreatedSlot.SCRIPTED),
+        (CreatedTerm.COUNT, CreatedSlot.COUNT), (CreatedTerm.POWER, CreatedSlot.POWER),
+        (CreatedTerm.TOUGHNESS, CreatedSlot.TOUGHNESS),
+        (CreatedTerm.COUNTERS, CreatedSlot.COUNTERS),
+        (CreatedTerm.OTHER_CONTROLLER, CreatedSlot.OTHER_CONTROLLER),
+        (CreatedTerm.KIND, CreatedSlot.KIND), (CreatedTerm.TYPES, CreatedSlot.TYPES),
+        (CreatedTerm.SUBTYPES, CreatedSlot.SUBTYPES), (CreatedTerm.KEYWORDS, CreatedSlot.KEYWORDS),
+    )
+    ends = (*(start for _, start in starts[1:]), CREATED_SLOT_WIDTH)
+    return {term: slice(start, end) for (term, start), end in zip(starts, ends, strict=True)}
+
+
+#: Each slot term's columns within a slot: a term sums them over every slot.
+CREATED_TERM_COLUMNS: dict[CreatedTerm, slice] = _created_term_columns()
+#: The overflow flag's name, its term after the slot terms.
+CREATED_OVERFLOW = CreatedTerm.OVERFLOW.value
+#: The created-objects head's loss terms by name, in :class:`CreatedTerm` order.
+CREATED_TERMS: tuple[str, ...] = tuple(term.value for term in CreatedTerm)
 #: A slot's magnitude columns, scored by a negative binomial: count, power,
 #: toughness and the counters.
 CREATED_MAGNITUDES = slice(CreatedSlot.COUNT, CreatedSlot.OTHER_CONTROLLER)
