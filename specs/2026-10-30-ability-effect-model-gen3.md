@@ -610,6 +610,7 @@ keyed as `attributed_to` spells the segment; `[]` where none resolved.
 - A coverage round targets cards with an activated "any target" damage ability.
 - A coverage round targets the cards named in the scenarios of the rules § 6 registers for
   their gen-2 counts.
+- Neither round's list holds an excluded card (§ 12.4).
 
 ## 8.12 Keying, random player and dropped events
 
@@ -698,7 +699,8 @@ This section replaces the base spec's single variant round and its `--variant-vo
 Both rounds
 
 - An eligible source script is a single-faced Forge script of a card that is not held out
-  under `build-corpus`'s holdout, with a parameter the base spec's perturbations can change.
+  under `build-corpus`'s holdout and is no excluded card (§ 12.4, read from
+  `--forge-editions-path`), with a parameter the base spec's perturbations can change.
 - An altered card's games are the distinct games holding a record whose acting key, or decision
   candidate's key, names the altered card's script file.
 - A round plays `--decks-per-round` matches at a time, as the coverage collector does, each
@@ -740,7 +742,8 @@ Steered round
   polarities.
 - A pair's carriers are the cards its rule's scenarios name, and the cards whose lines are
   condition entities of the rule's tags in the counted records, as `rule-counts` lists them
-  (§ 16). A held-out card and a multi-faced card yield no altered card.
+  (§ 16). A held-out card, an excluded card (§ 12.4) and a multi-faced card yield no altered
+  card.
 - A carrier gets two kinds of edit:
   - the `script_edit` of a scenario variant of the pair's rule and polarity that names the
     carrier (§ 4.3);
@@ -1513,6 +1516,10 @@ python scripts/rules_catalogue.py split | packets | premark | validate | status 
 python scripts/rules_catalogue.py directed-rules
     --counts PATH                        gen-2's per-rule counts, as rule-counts writes them
     [--cards-folder DIR]                 default output/cardsfolder; names of the wording cards
+    [--forge-editions-path DIR]          default ../forge/forge-gui/res/editions/; the excluded cards (§ 12.4)
+
+python scripts/any_target_cards.py
+    [--forge-editions-path DIR]          default ../forge/forge-gui/res/editions/; the excluded cards (§ 12.4)
 
 python -m effects build-corpus
     [--forge-editions-path DIR]          default ../forge/forge-gui/res/editions/; the excluded cards (§ 12.4)
@@ -1574,6 +1581,7 @@ protocol).
 ```
 python -m effects collect-altered-cards
     [--round untargeted|steered]         default untargeted (§ 8.15)
+    [--forge-editions-path DIR]          default ../forge/forge-gui/res/editions/; the excluded cards (§ 12.4)
     [--altered-card-games N]                  default 2; games each altered card is played to
     [--rule-counts PATH]                 steered only, required there; the corpus's own counts
     [--steer-floor N]                    default 100; records below which a (rule, polarity) is short

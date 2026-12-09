@@ -63,6 +63,7 @@ from effects.domain.altered_card_scripts import (
     script_mana_cost,
 )
 from effects.domain.card_names import fold_card_name
+from effects.domain.card_printings import ExcludedCards
 from effects.domain.coverage import DeckCandidate, is_complete
 from effects.domain.directed_polarities import DirectedForkGames
 from effects.domain.rule_outcomes import (
@@ -92,6 +93,13 @@ class CollectAlteredCardsConfig(CollectorConfig):
     forge_cards_path: Path = field(
         default=Path(default_paths.DEFAULT_FORGE_CARDS_PATH), metadata={"help": (
             "Forge's source card scripts: an altered card is a script Forge must load"
+        )},
+    )
+    forge_editions_path: Path = field(
+        default=Path(default_paths.DEFAULT_FORGE_EDITIONS_PATH), metadata={"help": (
+            "Forge's editions: no altered card is made of a card no sealed pool deals "
+            "(listed only in Online or Funny editions, or as rebalanced) "
+            f"(default: {default_paths.DEFAULT_FORGE_EDITIONS_PATH})"
         )},
     )
     #: The help names the default as typed, trailing slash and all.
@@ -330,9 +338,12 @@ def generate_altered_cards(
     *,
     held_out: frozenset[str],
     seed: int = RANDOM_SEED,
+    excluded: ExcludedCards = ExcludedCards(),
 ) -> list[GeneratedAlteredCard]:
     """Write one perturbed script of every eligible source script into the
-    altered-card tree (FR-058a): single-faced, not held out, with a parameter the
+    altered-card tree (FR-058a): single-faced, not held out, not an excluded
+    card's (one no sealed pool deals, ``card_printings``, whose altered
+    copies' records ``build-corpus`` drops), with a parameter the
     perturbations can change.
 
     No altered card is generated from a held-out card (FR-057): its changed text
@@ -361,6 +372,8 @@ def generate_altered_cards(
             continue
         card_name = script_card_name(lines)
         if card_name is None or fold_card_name(card_name) in held_out:
+            continue
+        if excluded.excludes(card_name):
             continue
         if is_multi_face(lines):
             continue
@@ -458,14 +471,15 @@ def _generate(
     config: CollectAlteredCardsConfig,
 ) -> list[GeneratedAlteredCard]:
     held_out = config.deck_holdout.exclusions()
+    excluded = excluded_cards(config)
     altered_cards = generate_altered_cards(
         config.forge_cards_path, config.altered_card_scripts,
-        held_out=held_out, seed=config.seed,
+        held_out=held_out, seed=config.seed, excluded=excluded,
     )
     logger.info(
         "Generated %d altered-card scripts into %s (%d cards held out with their "
-        "sources)",
-        len(altered_cards), config.altered_card_scripts, len(held_out),
+        "sources, %d no sealed pool deals left out)",
+        len(altered_cards), config.altered_card_scripts, len(held_out), len(excluded),
     )
     for altered_card in altered_cards:
         logger.info("  %s, from %s: %s", altered_card.name, altered_card.source_card,
@@ -474,6 +488,19 @@ def _generate(
         logger.error("No script had a perturbable parameter")
         raise CollectorAbort
     return altered_cards
+
+
+def excluded_cards(config: CollectAlteredCardsConfig) -> ExcludedCards:
+    """The cards no sealed pool deals, from ``--forge-editions-path``; aborts
+    when the folder is missing or holds no edition file, since read as none
+    it would make altered cards of every one."""
+    from effects.infrastructure.card_editions import read_excluded_cards
+
+    try:
+        return read_excluded_cards(config.forge_editions_path)
+    except FileNotFoundError as exc:
+        logger.error("%s", exc)
+        raise CollectorAbort from exc
 
 
 def _write_sidecars(altered_card_scripts: Path) -> None:

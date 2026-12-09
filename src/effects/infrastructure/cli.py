@@ -253,7 +253,8 @@ RUN_MANIFESTS: ManifestTable = {
     "collect-altered-cards": Writes(
         _collection_dir,
         inputs=(
-            "forge_cards_path", "altered_card_scripts", "rule_counts", _steered_catalogue,
+            "forge_cards_path", "forge_editions_path", "altered_card_scripts", "rule_counts",
+            _steered_catalogue,
             "cards_folders", _collection_inputs,
         ),
     ),

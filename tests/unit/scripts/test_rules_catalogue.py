@@ -26,6 +26,8 @@ from rules_catalogue_parts import (
     directed_forks as forks,
 )
 
+from tests.unit.effects.file_builders import write_edition
+
 _UNIT = "704"
 #: The committed catalogue.
 RULES = Path(__file__).resolve().parents[3] / "rules"
@@ -232,8 +234,10 @@ def catalogue(tmp_path, monkeypatch):
                  "drudge skeletons"):
         (cards / f"{name.replace(' ', '_')}.txt").write_text(f"name: {name}\n",
                                                               encoding="utf-8")
+    editions = tmp_path / "editions"
+    write_edition(editions, "Core", "Core", "Mind Rot", "Swamp", "Forest")
     return argparse.Namespace(rules_dir=rules, counts=counts_path,
-                              cards_folder=tmp_path / "cardsfolder")
+                              cards_folder=tmp_path / "cardsfolder", forge_editions_path=editions)
 
 
 def _run(args, capsys):
@@ -258,6 +262,15 @@ def test_the_wording_cards_are_those_rules_scenarios_cards_as_converted_names(
     assert "no converted card" not in out
 
 
+def test_a_card_no_sealed_pool_deals_leaves_the_wording_cards(catalogue, capsys):
+    """Listed only by an Online edition (``card_printings``), Rest in Peace is
+    never dealt to a collection, though its rule stays listed."""
+    write_edition(catalogue.forge_editions_path, "Alchemy", "Online", "Rest in Peace")
+    listed, cards, _ = _run(catalogue, capsys)
+    assert "400.6" in listed
+    assert cards == ["cut", "forest", "mind rot", "swamp", "unseen card"]
+
+
 def test_a_card_no_converted_file_carries_is_kept_and_named(catalogue, capsys):
     (catalogue.cards_folder / "c" / "forest.txt").unlink()
     _, cards, out = _run(catalogue, capsys)
@@ -279,7 +292,8 @@ def test_each_rule_prints_its_counts_and_variants_lacking_polarity_first(catalog
 def test_the_subcommand_is_wired(catalogue, monkeypatch):
     monkeypatch.setattr(sys, "argv", [
         "rules_catalogue.py", "--rules-dir", str(catalogue.rules_dir), "directed-rules",
-        "--counts", str(catalogue.counts), "--cards-folder", str(catalogue.cards_folder)])
+        "--counts", str(catalogue.counts), "--cards-folder", str(catalogue.cards_folder),
+        "--forge-editions-path", str(catalogue.forge_editions_path)])
     rc.main()
     assert (catalogue.rules_dir / "directed-fork-rules.txt").read_text(
         encoding="utf-8").splitlines()[0] == "121.2"

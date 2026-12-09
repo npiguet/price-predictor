@@ -15,6 +15,7 @@ from effects.application.collect_altered_cards import (
     GeneratedAlteredCard,
 )
 from effects.domain.records import EffectRecord
+from tests.unit.effects.file_builders import EDITIONS_FIXTURE
 from tests.unit.effects.record_builders import make_record
 
 
@@ -81,7 +82,7 @@ class TestTheAlteredCardRoundPlaysTheAlteredCards:
             collect_altered_cards.run(
                 collect_altered_cards.CollectAlteredCardsConfig(
                     effect_records=records,
-                    forge_cards_path=source,
+                    forge_cards_path=source, forge_editions_path=EDITIONS_FIXTURE,
                     altered_card_scripts=tmp_path / "altered-cards",
                     decks_per_round=3, workers=1,
                     # An empty converted tree holds no text out, rather than
@@ -217,6 +218,7 @@ class TestTheUntargetedRound:
         config.setdefault("cards_folders", (_empty_card_tree(tmp_path),))
         return collect_altered_cards, CollectAlteredCardsConfig(
             effect_records=records, forge_cards_path=forge_cards,
+            forge_editions_path=EDITIONS_FIXTURE,
             altered_card_scripts=tmp_path / "altered-card-scripts", decks_per_round=4,
             workers=1, **config,
         )

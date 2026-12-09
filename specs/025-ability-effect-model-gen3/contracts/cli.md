@@ -40,6 +40,7 @@ records the baseline.
 | `--probabilities-output FILE` | none | also write each listed rule's records per registered polarity here, the file `match-outcomes` computes its directed-fork probabilities from (below); nothing is written without it |
 | `--count-per-polarity N` | 100 | the records each polarity (`fires`, `does_not_fire`) of a rule needs; written into the file as `count_per_polarity` |
 | `--cards-folder DIR` | `output/cardsfolder` | the converted tree whose card names the wording list uses |
+| `--forge-editions-path DIR` | `../forge/forge-gui/res/editions/` | Forge's editions: a card no sealed pool deals (every listing an `Online` or `Funny` edition's, or a `[rebalanced]` section's) leaves the wording list |
 
 Writes `rules/directed-fork-rules.txt` (FR-014b: the rules of `ALWAYS_DIRECTED`, 704.5f and 702.98a,
 each printed with its reason, and every rule with fewer than 100 `fires`
@@ -47,7 +48,7 @@ records or no `does_not_fire` record that has a forkable scenario variant; a rul
 zero when one of its scenarios declares a detector that tags gen-2 records; never a rule of
 `NOT_DIRECTED`, which FR-014b lists, each printed with its reason) and
 `rules/coverage-wording-cards.txt` (FR-038a: every card those rules' scenarios name, a back face or
-meld result under its front card's converted name), and `rules/directed-fork-counts.json`: the
+meld result under its front card's converted name, less the cards no sealed pool deals), and `rules/directed-fork-counts.json`: the
 members of `--counts` the list is decided from (`rules`, and the rule ids of `not_countable` and
 `none`), one rule a line, so the list regenerates from checked-in files alone. Prints, per rule, its
 forkable scenario variants, those of the polarity its counts lack first and starred.
@@ -592,6 +593,7 @@ round's line is preceded by `directed fork probabilities: <rule> <p> (<shorter p
 | Flag | Default | Meaning |
 |---|---|---|
 | `--round untargeted\|steered` | `untargeted` | which altered-card round runs (FR-058a, FR-058c) |
+| `--forge-editions-path DIR` | `../forge/forge-gui/res/editions/` | Forge's editions: no altered card, untargeted or steered, is made of a card no sealed pool deals (every listing an `Online` or `Funny` edition's, or a `[rebalanced]` section's); exit 1 when the folder is missing or holds no edition file; listed among the run manifest's inputs |
 | `--altered-card-games N` | 2 | games each altered card is played to |
 | `--no-progress-rounds N` | 3 | rounds without a new game before an altered card retires |
 | `--rule-counts PATH` | — | steered only, required there: `rule-counts` over the corpus being collected |
