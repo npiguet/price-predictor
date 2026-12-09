@@ -60,6 +60,7 @@ from effects.domain.output_layout import (
     GATE_INDEX,
     GATE_TERM,
     GLOBAL_LAYOUT,
+    PER_ENTITY_FIELDS,
     PER_ENTITY_WIDTH,
     VERDICT_LAYOUT,
     CreatedTerm,
@@ -76,7 +77,7 @@ from effects.domain.record_head_losses import (
     record_head_row_terms,
     record_head_terms,
 )
-from effects.domain.selection_set import PER_ENTITY_HEAD
+from effects.domain.selection_set import PER_ENTITY_HEAD, deviance_items
 
 #: A guard on dividing by a floor, not the degenerate-field detector.
 FLOOR_EPSILON = 1e-9
@@ -95,6 +96,20 @@ RECORD_LAYOUTS: dict[str, RecordHeadLayout] = {
 
 #: ``head -> term -> loss``, nats per record.
 HeadLosses = dict[str, dict[str, float]]
+
+
+def deviance_terms() -> frozenset[str]:
+    """Every term a floor can be reported for, by its deviance item name
+    (``selection_set.deviance_item``): each per-entity field and the gate,
+    each verdict and global field, each created-objects term. A frozen
+    deviance item outside it names a term of another output layout."""
+    terms = {
+        PER_ENTITY: (*(spec.name for spec in PER_ENTITY_FIELDS), GATE_TERM),
+        **{head: tuple(spec.name for spec in layout.fields)
+           for head, layout in RECORD_LAYOUTS.items()},
+        Head.CREATED_OBJECTS.value: CREATED_TERMS,
+    }
+    return frozenset(deviance_items({head: dict.fromkeys(names) for head, names in terms.items()}))
 
 
 class TargetSample:

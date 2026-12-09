@@ -1378,7 +1378,8 @@ and the gen-2 spec's patience and `resume-best.pt` rules, which read that loss.
     output fields are the ones § 13.2 divides, in every shipped head: the per-entity
     fields and gate, the verdict and global fields, and the created-objects head's terms
     (§ 11.3). A field whose constant-prediction loss is at or below `--deviance-floor` is
-    left out of the mean.
+    left out of the mean. A selection set keeping a field no shipped head has (one frozen
+    against another output layout) is refused when the score starts, naming the field.
 - Each score is rescaled so that 0 is no better than its baseline and 1 is perfect, then
   clipped below at −1. An item with any reading of the model that is not finite scores −1, and
   the epoch log counts those readings per stratum:

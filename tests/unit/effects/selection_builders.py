@@ -71,7 +71,7 @@ def _standard_errors(halves) -> dict:
     from effects.domain.output_layout import GATE_TERM
     from effects.domain.selection_set import DEVIANCE, item_key
 
-    terms = (GATE_TERM, "zone_outcome", "damage_taken", "pt_change",
+    terms = (GATE_TERM, "zone_outcome", "damage_taken", "power_delta",
              "verdict.can_play", "created_objects.present", "created_objects.count")
     return {item_key(stratum, half, DEVIANCE, name): {"hard": 0.05, "soft": 0.05}
             for stratum in FIXTURE_STRATA for half in halves for name in terms}

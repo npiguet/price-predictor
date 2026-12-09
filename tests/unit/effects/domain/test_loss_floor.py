@@ -482,3 +482,23 @@ class TestNegativeBinomialFloor:
         fields = (FIELDS_BY_NAME["damage_taken"], FIELDS_BY_NAME["cards_drawn"])
         fitted = constant_predictor_dispersion([batch], fields=fields)
         assert fitted[DISPERSION_INDEX["damage_taken"]] < fitted[DISPERSION_INDEX["cards_drawn"]]
+
+
+def test_the_deviance_terms_are_every_shipped_head_s_terms_by_item_name():
+    """``selection_set.deviance_item``'s names: a per-entity field and the gate
+    bare, every other head's term as ``<head>.<term>``."""
+    from effects.domain.loss_floor import deviance_terms
+    from effects.domain.output_layout import (
+        CREATED_TERMS,
+        GATE_TERM,
+        GLOBAL_LAYOUT,
+        PER_ENTITY_FIELDS,
+        VERDICT_LAYOUT,
+    )
+
+    terms = deviance_terms()
+    assert {GATE_TERM, *(spec.name for spec in PER_ENTITY_FIELDS)} <= terms
+    assert {f"verdict.{spec.name}" for spec in VERDICT_LAYOUT.fields} <= terms
+    assert {f"global.{spec.name}" for spec in GLOBAL_LAYOUT.fields} <= terms
+    assert {f"created_objects.{term}" for term in CREATED_TERMS} <= terms
+    assert "created_objects.present_0" not in terms
