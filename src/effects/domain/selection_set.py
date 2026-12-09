@@ -290,6 +290,23 @@ def deviance_by_head(items: Mapping[str, float]) -> dict[str, tuple[float, int]]
 DEVIANCE_HEADS: tuple[str, ...] = (PER_ENTITY_HEAD, "verdict", "created_objects", "global")
 
 
+def deviance_items_with_errors(items: Mapping[str, float], errors: Mapping[str, float]) -> str:
+    """Every scored deviance item with its frozen standard error, grouped by
+    head: ``per_entity damage_taken 0.412±0.031 gate 0.205±0.012 | verdict
+    can_play 0.300±0.020``, the heads in :func:`deviance_by_head`'s order,
+    each head's items by name and each named by its term (``can_play`` for
+    ``verdict.can_play``); empty with no item. ``errors`` holds every item
+    of ``items`` (the freeze kept each with a finite error)."""
+    grouped: dict[str, list[str]] = {}
+    for item in sorted(items):
+        head, dot, term = item.partition(".")
+        grouped.setdefault(head if dot else PER_ENTITY_HEAD, []).append(
+            f"{term if dot else item} {items[item]:.3f}±{errors[item]:.3f}")
+    order = {head: i for i, head in enumerate(DEVIANCE_HEADS)}
+    return " | ".join(f"{head} {' '.join(shown)}" for head, shown
+                      in sorted(grouped.items(), key=lambda kv: order.get(kv[0], 9)))
+
+
 def deviance_items(losses: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
     """``head -> term -> X`` flattened to ``item -> X`` by :func:`deviance_item`."""
     return {deviance_item(head, term): value

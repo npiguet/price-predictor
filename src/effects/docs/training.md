@@ -21,7 +21,7 @@ Rules to respect when running or changing `train-effect-model`. Each says what m
 - A trainer flag is a `TrainEffectModelConfig` field declared with `run_settings.setting`, which classes it twice beside its help: whether a resume may change it, and whether the run's settings record it always, when set, or never (`checkpoints.md` § Checkpoints). A field declaring neither fails `test_train_effect_model.py`; one recorded never is absent from every checkpoint.
 - A resume without `--seed` takes the seed `resume.pt` records (`resume_state.run_seed`), logged and written to `run.json` as any seed; with `--seed` given and different it is the usual settings mismatch (`ResumeMismatchError`, exit 1).
 - A run that ends with no best epoch (every epoch ended before the averaged weights' start, or every control score was NaN, or the curriculum switch reset the best and no epoch after it set one) logs an error and exits 1; `resume.pt` stays on disk.
-- The epoch summary line's numbers may be negative (worse than the constant) or `nan`/`inf`; `training_log.parse_epoch_summaries` keeps those epochs. The `epoch N | non-finite readings: ...` line is no summary.
+- The epoch summary line's numbers may be negative (worse than the constant) or `nan`/`inf`; `training_log.parse_epoch_summaries` keeps those epochs. The `epoch N | non-finite readings: ...`, `deviance by head: ...` and `deviance items, <stratum>: ...` lines are no summary, and none comes between the summary and the `fields:` line `_fields_after` reads beneath it.
 
 ## Sampling
 

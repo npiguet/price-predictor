@@ -183,7 +183,7 @@ def _half_rules(with_entities) -> dict:
 
 
 def _half_errors(stratum: str, half: str) -> dict:
-    errors = {item_key(stratum, half, DEVIANCE, name): {"hard": 0.05, "soft": 0.05}
+    errors = {item_key(stratum, half, DEVIANCE, name): {"hard": 0.05, "soft": 0.07}
               for name in KEPT_ITEMS}
     for name in ("affected_unkept", "verdict.affordable"):
         errors[item_key(stratum, half, DEVIANCE, name)] = {"hard": 0.5, "soft": 0.5}
@@ -381,6 +381,11 @@ class TestEveryHeadsTermsAreDevianceItems:
             # An item the freeze left out (standard error above 0.1) is not read.
             assert "verdict.affordable" not in items
             assert "verdict.affordable" not in scorer.strata[stratum].kept_items
+
+    def test_each_kept_items_frozen_error_under_the_runs_mask_is_scored_beside_it(self, scored):
+        _, _, _, _, score = scored
+        for stratum in STRATA:
+            assert score.strata[stratum].deviance_errors == dict.fromkeys(KEPT_ITEMS, 0.05)
 
     def test_each_items_floor_is_the_constant_predictors_over_the_sample(self, scored):
         from effects.domain.loss_floor import TargetSample, constant_predictor_losses

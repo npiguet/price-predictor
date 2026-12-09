@@ -14,7 +14,13 @@ from typing import TYPE_CHECKING
 
 from effects.domain.check_label import CheckLabel
 from effects.domain.evaluation_report import CheckName, CheckResult, CheckStatus
-from effects.domain.selection_set import COMPONENTS, DEVIANCE, RULE_TESTS, deviance_by_head
+from effects.domain.selection_set import (
+    COMPONENTS,
+    DEVIANCE,
+    RULE_TESTS,
+    deviance_by_head,
+    deviance_items_with_errors,
+)
 
 if TYPE_CHECKING:
     from effects.application.control_score import ControlScore, StratumScore
@@ -89,8 +95,8 @@ def _component_check(
         name = CheckLabel.of(CheckName.RULE_TESTS, stratum, reading.half)
     else:
         name = CheckLabel.of(reading.prefix, stratum).then(component)
-    return CheckResult(str(name), CheckStatus.REPORTED,
-                       _items_detail(component, items, left_out), items)
+    detail = _items_detail(component, items, left_out, scored.deviance_errors)
+    return CheckResult(str(name), CheckStatus.REPORTED, detail, items)
 
 
 def _control_checks(score: ControlScore, reading: HalfReading) -> list[CheckResult]:
@@ -114,15 +120,18 @@ def _control_detail(score: ControlScore, reading: HalfReading) -> str:
     return detail
 
 
-def _items_detail(component: str, items: Mapping[str, float], left_out: tuple[str, ...]) -> str:
+def _items_detail(component: str, items: Mapping[str, float], left_out: tuple[str, ...],
+                  errors: Mapping[str, float]) -> str:
     """How many items a component scored, each rescaled and clipped at -1, and
-    which it left out."""
+    which it left out; the deviance items summed up by head, then each with
+    its frozen standard error (``errors``)."""
     unit = "rules" if component == RULE_TESTS else "items"
     detail = f"{len(items)} {unit} scored, rescaled and clipped below at -1"
     if component == DEVIANCE and items:
         heads = deviance_by_head(items)
         detail += "; by head: " + ", ".join(
             f"{head} {mean:.3f} ({count})" for head, (mean, count) in heads.items())
+        detail += "; each ±its frozen standard error: " + deviance_items_with_errors(items, errors)
     if left_out:
         named = ", ".join(left_out[:NAMED_LEFT_OUT])
         more = len(left_out) - NAMED_LEFT_OUT

@@ -702,7 +702,12 @@ and component.
 Epoch line adds, per stratum: `probes`, `grids`, `rule_tests`, `deviance`, `score`; then `control`
 and `best`; then a line `deviance by head:` giving per stratum each head's mean explained deviance
 over the items it scored and their count (`per_entity`, `verdict`, `created_objects`, `global`; a
-head with none not shown); then a line of its own giving the control score's seconds against the
+head with none not shown); then one line per stratum, `deviance items, <stratum>:`, giving every
+item it scored grouped by head, the heads ` | `-separated, each item as `<term> <value>±<error>`
+(the item's explained deviance this epoch clipped below at −1, and its frozen standard error under
+the run's `--rule-mask`; `none` when no item is scored):
+`deviance items, card-disjoint: per_entity damage_taken 0.412±0.031 gate 0.205±0.012 | verdict
+can_play 0.300±0.020`; then a line of its own giving the control score's seconds against the
 epoch's training seconds. Shard line adds `rel_k_norm` and `rel_v_norm` (pre-clip, last step of the shard).
 
 ## `python -m effects evaluate-effect-model` and the knowledge probes (existing)
@@ -721,7 +726,7 @@ the checkpoint's `input_layout` is not `gen-3`. It scores the reporting halves o
 found by the corpus digest under `--reports-dir`, under the
 checkpoint's recorded `--rule-mask`, `--stratum-weight` and `--deviance-floor`, and prints per stratum
 `reporting-half <stratum>` (components and score) with each component's items (the deviance items
-also summed up by head), `rule-tests <stratum> reporting` per rule, and `reporting-half control` beside the checkpoint's `control_score` (the score of the epoch whose weights the file holds);
+also summed up by head, then listed as the epoch line lists them, each with its frozen standard error), `rule-tests <stratum> reporting` per rule, and `reporting-half control` beside the checkpoint's `control_score` (the score of the epoch whose weights the file holds);
 without a set it prints that the reporting half is skipped.
 
 Each check prints when it is made, the three gates first, and the last line is the verdict, which names only gates 1 and 3 (gate 2 routes and never enters it):
