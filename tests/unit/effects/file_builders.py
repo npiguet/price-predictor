@@ -150,9 +150,25 @@ def write_edition(folder, name: str, edition_type: str, *cards: str,
     return path
 
 
+def write_forge_script(folder, name: str, *lines: str) -> Path:
+    """One Forge card script named ``name`` holding ``lines``, filed under its
+    sanitized name's first letter as ``forge-gui/res/cardsfolder`` files it."""
+    stem = name.lower().replace(" ", "_").replace(",", "")
+    path = Path(folder) / stem[0] / f"{stem}.txt"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(f"{line}\n" for line in (f"Name:{name}", *lines)), encoding="utf-8")
+    return path
+
+
 #: A Forge editions folder excluding one card no fixture plays: the default a
 #: test build or collection reads, so none reads the sibling Forge checkout.
 EDITIONS_FIXTURE = Path(__file__).resolve().parents[2] / "fixtures" / "effects" / "editions"
+#: A Forge card-script folder whose one card-making script (Emerald Collector)
+#: no fixture plays, read beside :data:`EDITIONS_FIXTURE`.
+FORGE_CARDS_FIXTURE = (Path(__file__).resolve().parents[2] / "fixtures" / "effects"
+                       / "forge-cardsfolder")
+#: Both Forge sources a test build or collection reads, as config fields.
+FORGE_SOURCES = {"forge_editions_path": EDITIONS_FIXTURE, "forge_cards_path": FORGE_CARDS_FIXTURE}
 
 
 def fresh_interpreter_env(**overrides: str) -> dict[str, str]:

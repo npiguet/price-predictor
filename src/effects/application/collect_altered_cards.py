@@ -37,7 +37,6 @@ from effects.application.collector_common import (
 )
 from effects.application.directed_steering import DirectedSteering
 from effects.application.shard_ledger import ShardLedger, ShardPass, read_records
-from effects.domain import default_paths
 from effects.domain.altered_card_rounds import (
     DEFAULT_ALTERED_CARD_GAMES,
     DEFAULT_NO_PROGRESS_ROUNDS,
@@ -90,11 +89,6 @@ PROGRESS_EVERY_SHARDS = 50
 
 @dataclass
 class CollectAlteredCardsConfig(CollectorConfig):
-    forge_cards_path: Path = field(
-        default=Path(default_paths.DEFAULT_FORGE_CARDS_PATH), metadata={"help": (
-            "Forge's source card scripts: an altered card is a script Forge must load"
-        )},
-    )
     #: The help names the default as typed, trailing slash and all.
     altered_card_scripts: Path = field(kw_only=True, metadata={"help": (
         "Where perturbed scripts are written, an inputs run "

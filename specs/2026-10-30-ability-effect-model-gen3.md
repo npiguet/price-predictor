@@ -1290,7 +1290,9 @@ get examples from three sources, in amounts per-rule rebalancing sets:
   type `Other` (Vanguard), or of type `Online` or `Funny`, the types
   `sealed generate-pools` deals from no set of, or in a `[rebalanced]` section (Alchemy's
   rebalanced cards). A card whose name starts with `A-` (Forge's name for every Alchemy
-  rebalanced card) is excluded whether or not an edition lists it; any other card no edition
+  rebalanced card) is excluded whether or not an edition lists it, and so is a card whose
+  Forge script (`--forge-cards-path`) uses the `MakeCard` API anywhere (a spell, an ability,
+  an SVar a trigger or static executes), whatever its editions; any other card no edition
   lists is not excluded.
 - A record any of whose acting keys is an excluded card's script, or an altered copy of one
   (§ 8.15), is written to no stratum, in every stratum's games, in both passes, before it is
@@ -1298,7 +1300,7 @@ get examples from three sources, in amounts per-rule rebalancing sets:
   under `refused`. The rest of its game is placed as before; an excluded card on the board
   drops nothing. The manifest counts these records as `dropped-excluded-card` in
   `per_stratum` and records `excluded_cards_digest`, the sha256 of the sorted excluded card
-  names and the `A-` rule, inside its digest.
+  names (the `MakeCard` cards among them) and the `A-` rule, inside its digest.
 
 # 13. Training
 
@@ -1522,12 +1524,15 @@ python scripts/rules_catalogue.py directed-rules
     --counts PATH                        gen-2's per-rule counts, as rule-counts writes them
     [--cards-folder DIR]                 default output/cardsfolder; names of the wording cards
     [--forge-editions-path DIR]          default ../forge/forge-gui/res/editions/; the excluded cards (§ 12.4)
+    [--forge-cards-path DIR]             default ../forge/forge-gui/res/cardsfolder/; the excluded cards (§ 12.4)
 
 python scripts/any_target_cards.py
     [--forge-editions-path DIR]          default ../forge/forge-gui/res/editions/; the excluded cards (§ 12.4)
+    [--forge-cards-path DIR]             default ../forge/forge-gui/res/cardsfolder/; the excluded cards (§ 12.4)
 
 python -m effects build-corpus
     [--forge-editions-path DIR]          default ../forge/forge-gui/res/editions/; the excluded cards (§ 12.4)
+    [--forge-cards-path DIR]             default ../forge/forge-gui/res/cardsfolder/; the excluded cards (§ 12.4)
 
 python -m effects rule-counts
     --records-dir DIR                    records to count; gen-2 or gen-3
@@ -1554,6 +1559,7 @@ python -m sealed match-outcomes
 python -m effects collect-coverage
     [--wording-cards PATH]               cards for the "any target" coverage round (§ 8.11)
     [--forge-editions-path DIR]          default ../forge/forge-gui/res/editions/; the excluded cards (§ 12.4)
+    [--forge-cards-path DIR]             default ../forge/forge-gui/res/cardsfolder/; the excluded cards (§ 12.4)
 
 python scripts/effect_knowledge_probes/run.py --freeze-probe-set
     --corpus DIR                         the curated corpus the selection set is frozen for
@@ -1588,6 +1594,7 @@ protocol).
 python -m effects collect-altered-cards
     [--round untargeted|steered]         default untargeted (§ 8.15)
     [--forge-editions-path DIR]          default ../forge/forge-gui/res/editions/; the excluded cards (§ 12.4)
+    [--forge-cards-path DIR]             default ../forge/forge-gui/res/cardsfolder/; the excluded cards (§ 12.4)
     [--altered-card-games N]                  default 2; games each altered card is played to
     [--rule-counts PATH]                 steered only, required there; the corpus's own counts
     [--steer-floor N]                    default 100; records below which a (rule, polarity) is short

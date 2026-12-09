@@ -26,7 +26,7 @@ from rules_catalogue_parts import (
     directed_forks as forks,
 )
 
-from tests.unit.effects.file_builders import write_edition
+from tests.unit.effects.file_builders import FORGE_CARDS_FIXTURE, write_edition
 
 _UNIT = "704"
 #: The committed catalogue.
@@ -237,7 +237,8 @@ def catalogue(tmp_path, monkeypatch):
     editions = tmp_path / "editions"
     write_edition(editions, "Core", "Core", "Mind Rot", "Swamp", "Forest")
     return argparse.Namespace(rules_dir=rules, counts=counts_path,
-                              cards_folder=tmp_path / "cardsfolder", forge_editions_path=editions)
+                              cards_folder=tmp_path / "cardsfolder", forge_editions_path=editions,
+                              forge_cards_path=FORGE_CARDS_FIXTURE)
 
 
 def _run(args, capsys):
@@ -293,7 +294,8 @@ def test_the_subcommand_is_wired(catalogue, monkeypatch):
     monkeypatch.setattr(sys, "argv", [
         "rules_catalogue.py", "--rules-dir", str(catalogue.rules_dir), "directed-rules",
         "--counts", str(catalogue.counts), "--cards-folder", str(catalogue.cards_folder),
-        "--forge-editions-path", str(catalogue.forge_editions_path)])
+        "--forge-editions-path", str(catalogue.forge_editions_path),
+        "--forge-cards-path", str(catalogue.forge_cards_path)])
     rc.main()
     assert (catalogue.rules_dir / "directed-fork-rules.txt").read_text(
         encoding="utf-8").splitlines()[0] == "121.2"

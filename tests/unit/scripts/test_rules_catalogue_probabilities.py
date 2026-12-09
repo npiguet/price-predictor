@@ -12,7 +12,7 @@ import rules_catalogue as rc
 from rules_catalogue_parts import directed_forks as forks
 from rules_catalogue_parts import reading
 
-from tests.unit.effects.file_builders import EDITIONS_FIXTURE
+from tests.unit.effects.file_builders import EDITIONS_FIXTURE, FORGE_CARDS_FIXTURE
 
 #: The committed catalogue.
 RULES = Path(__file__).resolve().parents[3] / "rules"
@@ -148,6 +148,7 @@ def test_the_subcommand_writes_the_file_when_asked(tmp_path, monkeypatch, capsys
         "rules_catalogue.py", "--rules-dir", str(rules), "directed-rules",
         "--counts", str(counts), "--cards-folder", str(cards),
         "--forge-editions-path", str(EDITIONS_FIXTURE),
+        "--forge-cards-path", str(FORGE_CARDS_FIXTURE),
         "--probabilities-output", str(out), "--count-per-polarity", "100"])
     rc.main()
     assert json.loads(out.read_text(encoding="utf-8")) == {

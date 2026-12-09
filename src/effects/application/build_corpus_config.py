@@ -59,6 +59,13 @@ class BuildCorpusConfig:
         "Curated dataset directory, a corpus run (output/effects/<gen>/corpus/<run>/)"
     )})
     cards_folders: tuple[Path, ...] = default_paths.DEFAULT_CARDS_FOLDER_PATHS
+    forge_cards_path: Path = field(
+        default=Path(default_paths.DEFAULT_FORGE_CARDS_PATH), metadata={"help": (
+            "Forge's card scripts: a record acting through a card whose script makes "
+            "cards (the MakeCard API), or through an altered copy of one, is written to "
+            f"no stratum (default: {default_paths.DEFAULT_FORGE_CARDS_PATH})"
+        )},
+    )
     forge_editions_path: Path = field(
         default=Path(default_paths.DEFAULT_FORGE_EDITIONS_PATH), metadata={"help": (
             "Forge's editions: a record acting through a card no sealed pool deals "

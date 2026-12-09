@@ -1,0 +1,7 @@
+Name:Emerald Collector
+ManaCost:2 G
+Types:Creature Elf
+PT:2/2
+T:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigConjure | TriggerDescription$ Whenever CARDNAME attacks, conjure an Emerald card into your hand.
+SVar:TrigConjure:DB$ MakeCard | Name$ Emerald | Zone$ Hand
+Oracle:Whenever Emerald Collector attacks, conjure an Emerald card into your hand.

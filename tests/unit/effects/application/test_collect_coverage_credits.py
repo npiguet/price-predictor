@@ -18,7 +18,7 @@ from tests.unit.effects.application.collect_coverage_support import (
     _turn_action,
 )
 from tests.unit.effects.domain.test_coverage import _record
-from tests.unit.effects.file_builders import EDITIONS_FIXTURE, write_plain_shard
+from tests.unit.effects.file_builders import FORGE_SOURCES, write_plain_shard
 from tests.unit.effects.record_builders import make_entity
 
 # ── what a coverage count credits (the generation) ──
@@ -173,7 +173,7 @@ class TestTheCountersUseTheRunsWorkers:
         with patch.object(collect_coverage, "consult_castability", return_value={}), \
                 patch.object(collect_coverage.CoverageCounter, "update", _spy):
             collect_coverage.run(CollectCoverageConfig(
-    forge_editions_path=EDITIONS_FIXTURE,
+    **FORGE_SOURCES,
                 effect_records=tmp_path / "records", cards_folders=(cards,),
                 target_records=1, decks_per_round=1, no_progress_rounds=1, workers=7,
             ))

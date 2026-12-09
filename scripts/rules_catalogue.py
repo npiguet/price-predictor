@@ -18,6 +18,7 @@ Subcommands:
             the last run, and record the new list there; refuses a turn_action-only rule whose
             verdict is not `recorded`
   directed-rules --counts FILE --cards-folder DIR [--forge-editions-path DIR]
+            [--forge-cards-path DIR]
             [--probabilities-output FILE]
             write rules/directed-fork-rules.txt (the rules enabled for directed forks) and
             rules/coverage-wording-cards.txt (the cards of their scenarios, less those no
@@ -92,6 +93,10 @@ def _directed_rules(sub):
                    default=Path(default_paths.DEFAULT_FORGE_EDITIONS_PATH),
                    help="Forge's editions: a card no sealed pool deals leaves the wording "
                    f"cards (default: {default_paths.DEFAULT_FORGE_EDITIONS_PATH})")
+    p.add_argument("--forge-cards-path", type=Path,
+                   default=Path(default_paths.DEFAULT_FORGE_CARDS_PATH),
+                   help="Forge's card scripts: a card whose script makes cards leaves the "
+                   f"wording cards (default: {default_paths.DEFAULT_FORGE_CARDS_PATH})")
     p.add_argument("--probabilities-output", type=Path, default=None,
                    help="also write each listed rule's records per registered polarity "
                    "and --count-per-polarity here, the JSON file `sealed match-outcomes "

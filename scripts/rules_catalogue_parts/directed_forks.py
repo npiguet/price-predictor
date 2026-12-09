@@ -307,7 +307,8 @@ def cmd_directed_rules(args):
         return _directed_rules(args)
     return run_script(output.parent, lambda: _directed_rules(args), ScriptRun(
         script=_SCRIPT,
-        inputs=[args.counts, args.cards_folder, args.forge_editions_path, args.rules_dir]))
+        inputs=[args.counts, args.cards_folder, args.forge_editions_path,
+                args.forge_cards_path, args.rules_dir]))
 
 
 def _directed_rules(args):
@@ -318,7 +319,8 @@ def _directed_rules(args):
     from effects.infrastructure.card_editions import read_excluded_cards
 
     cards, unknown = wording_cards(chosen, by_rule, converted_card_of_face(args.cards_folder),
-                                   read_excluded_cards(args.forge_editions_path))
+                                   read_excluded_cards(args.forge_editions_path,
+                                                       args.forge_cards_path))
     _write_lists(rules_dir, chosen, counts)
     _write_probabilities(args, chosen)
     (rules_dir / "coverage-wording-cards.txt").write_text(

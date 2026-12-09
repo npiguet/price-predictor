@@ -46,12 +46,12 @@ def _gen3_config(records: Path, output: Path, **overrides) -> BuildCorpusConfig:
     """The fixture under the real ``rules/``: a holdout leaving games in both
     validation strata and in training, two games a half."""
     from tests.unit.effects.builders import GEN3_SIDECAR_FOLDERS
-    from tests.unit.effects.file_builders import EDITIONS_FIXTURE
+    from tests.unit.effects.file_builders import FORGE_SOURCES
 
     values = dict(
         records_dir=records, output=output, cards_folders=GEN3_SIDECAR_FOLDERS,
         keyword_definitions=None, vocab_path=str(write_vocabulary(records.parent / "vocab.txt")),
-        forge_editions_path=EDITIONS_FIXTURE,
+        **FORGE_SOURCES,
         workers=1,
         holdout=HoldoutRule(permille=30),
         game_disjoint_share=0.05, validation_sample=0, min_games_per_half=2,

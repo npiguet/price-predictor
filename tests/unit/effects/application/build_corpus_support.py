@@ -61,7 +61,7 @@ from effects.infrastructure.shard_io import (
 )
 from effects.infrastructure.sidecar_io import sidecar_path_for
 from tests.unit.effects.file_builders import (
-    EDITIONS_FIXTURE,
+    FORGE_SOURCES,
     write_ended_shard,
     write_sidecar,
     write_vocabulary,
@@ -316,7 +316,7 @@ class CorpusFixture:
             "records_dir": self.records, "cards_folders": self.cards,
             "output": output, "workers": 1,
             "vocab_path": str(write_vocabulary(self.records.parent / "vocab.txt")),
-            "keyword_definitions": None, "forge_editions_path": EDITIONS_FIXTURE,
+            "keyword_definitions": None, **FORGE_SOURCES,
             **rules, **overrides,
         })
 

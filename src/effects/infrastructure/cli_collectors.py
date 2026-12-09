@@ -72,7 +72,7 @@ def _collect_coverage_parser(subparsers) -> None:
     add_config_flags(parser, CollectCoverageConfig, only=(
         "wording_cards", "min_text_games", "target_records", "no_progress_rounds",
         "decks_per_round", "workers", "stop_timeout", "recycle_seconds", "seed",
-        "allow_degraded", "forge_editions_path",
+        "allow_degraded", "forge_cards_path", "forge_editions_path",
     ))
     parser.add_argument(
         "--count-from", type=Path, action="append", default=None, metavar="DIR",

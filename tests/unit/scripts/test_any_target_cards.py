@@ -10,8 +10,9 @@ from tests.unit.effects.file_builders import write_edition
 _PING = "A:AB$ DealDamage | Cost$ T | ValidTgts$ Any | NumDmg$ 1"
 
 
-def _card(forge, converted, stem: str, name: str) -> None:
-    scripts = ((forge, f"Name:{name}\n{_PING}\n"), (converted, f"name: {name.lower()}\n"))
+def _card(forge, converted, stem: str, name: str, *extra: str) -> None:
+    script = "".join(f"{line}\n" for line in (f"Name:{name}", _PING, *extra))
+    scripts = ((forge, script), (converted, f"name: {name.lower()}\n"))
     for folder, text in scripts:
         path = folder / stem[0] / f"{stem}.txt"
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -22,7 +23,8 @@ def test_a_card_no_sealed_pool_deals_is_left_out_of_the_list(tmp_path):
     forge, converted, editions = tmp_path / "forge", tmp_path / "converted", tmp_path / "editions"
     _card(forge, converted, "prodigal_pyromancer", "Prodigal Pyromancer")
     _card(forge, converted, "a_pyre_sledge_arsonist", "A-Pyre-Sledge Arsonist")
-    write_edition(editions, "Magic 2010", "Core", "Prodigal Pyromancer")
+    _card(forge, converted, "conjurer", "Conjurer", "SVar:DBConjure:DB$ MakeCard | Name$ Bolt")
+    write_edition(editions, "Magic 2010", "Core", "Prodigal Pyromancer", "Conjurer")
     write_edition(editions, "Streets", "Expansion", "A-Pyre-Sledge Arsonist", section="rebalanced")
     output = tmp_path / "run" / "any-target-cards.txt"
 

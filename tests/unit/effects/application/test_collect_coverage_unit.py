@@ -16,7 +16,7 @@ from tests.unit.effects.application.collect_coverage_support import (
     _holding,
     _two_cards,
 )
-from tests.unit.effects.file_builders import EDITIONS_FIXTURE
+from tests.unit.effects.file_builders import FORGE_SOURCES
 
 
 class TestNonDeckTypesLeaveTheUnit:
@@ -70,7 +70,7 @@ class TestNonDeckTypesLeaveTheUnit:
 
         with patch.object(collect_coverage, "consult_castability", _consult):
             collect_coverage.run(collect_coverage.CollectCoverageConfig(
-    forge_editions_path=EDITIONS_FIXTURE,
+    **FORGE_SOURCES,
                 effect_records=tmp_path / "records", cards_folders=(cards,),
                 target_records=1, decks_per_round=5, workers=1,
             ))
@@ -100,7 +100,7 @@ class TestNonDeckTypesLeaveTheUnit:
 
         with patch.object(collect_coverage, "consult_castability", _consult):
             collect_coverage.run(collect_coverage.CollectCoverageConfig(
-    forge_editions_path=EDITIONS_FIXTURE,
+    **FORGE_SOURCES,
                 effect_records=tmp_path / "records", cards_folders=(cards,),
                 target_records=1, decks_per_round=5, workers=1,
             ))
@@ -155,7 +155,7 @@ class TestNonDeckTypesLeaveTheUnit:
                    return_value=held_out), \
              caplog.at_level(logging.INFO, logger=held_out_round.__name__):
             collect_coverage.run(collect_coverage.CollectCoverageConfig(
-    forge_editions_path=EDITIONS_FIXTURE,
+    **FORGE_SOURCES,
                 effect_records=tmp_path / "records", cards_folders=(cards,),
                 deck_holdout=DeckHoldout(only_cards=listed), min_text_games=0,
                 workers=1,
@@ -197,7 +197,7 @@ class TestTheWordingRound:
 
         with patch.object(collect_coverage, "consult_castability", _consult):
             code = collect_coverage.run(collect_coverage.CollectCoverageConfig(
-    forge_editions_path=EDITIONS_FIXTURE,
+    **FORGE_SOURCES,
                 effect_records=tmp_path / "records", cards_folders=(cards,),
                 target_records=1, decks_per_round=5, no_progress_rounds=1, workers=1,
                 wording_cards=wording, **config,
@@ -240,7 +240,7 @@ class TestTheWordingRound:
     def test_it_is_refused_beside_the_held_out_round(self, tmp_path):
         with pytest.raises(ValueError, match="--wording-cards or --only-cards"):
             CollectCoverageConfig(
-    forge_editions_path=EDITIONS_FIXTURE,
+    **FORGE_SOURCES,
                 effect_records=tmp_path / "records",
                 wording_cards=tmp_path / "w.txt",
                 deck_holdout=DeckHoldout(only_cards=tmp_path / "h.txt"),
@@ -279,7 +279,7 @@ class TestACardForgeCannotResolve:
         )
         with patch.object(collect_coverage, "consult_castability", return_value=verdicts):
             collect_coverage.run(CollectCoverageConfig(
-    forge_editions_path=EDITIONS_FIXTURE,
+    **FORGE_SOURCES,
                 effect_records=tmp_path / "records", cards_folders=(cards,),
                 target_records=1, decks_per_round=4, no_progress_rounds=1, workers=1,
             ))

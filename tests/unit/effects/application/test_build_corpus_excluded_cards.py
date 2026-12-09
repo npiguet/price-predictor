@@ -29,7 +29,7 @@ from tests.unit.effects.application.test_build_corpus_survey import (
     a_state_naming,
     converted_tree,
 )
-from tests.unit.effects.file_builders import write_edition, write_ended_shard
+from tests.unit.effects.file_builders import FORGE_CARDS_FIXTURE, write_edition, write_ended_shard
 
 _ORACLE = "Oracle of the Alpha"
 _ORACLE_FILE = "cardsfolder/o/oracle_of_the_alpha.txt"
@@ -123,5 +123,6 @@ def test_the_manifest_counts_the_dropped_records_and_records_the_exclusion(exclu
     store, editions = excluded_build
     manifest = store.load()
     assert manifest.per_stratum[str(Stratum.DROPPED_EXCLUDED_CARD)] == len(_DROPPED)
-    assert manifest.excluded_cards_digest == read_excluded_cards(editions).digest
+    excluded = read_excluded_cards(editions, FORGE_CARDS_FIXTURE)
+    assert manifest.excluded_cards_digest == excluded.digest
     assert not manifest.quality_dropped.get("no-acting-text")

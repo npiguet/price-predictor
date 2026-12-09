@@ -1,5 +1,6 @@
-"""The cards no sealed pool deals: those Forge prints only in online or Un-set
-editions, and Alchemy's rebalanced cards.
+"""The cards the corpus deals no deck and trains no record of: those Forge
+prints only in online, Un-set or Vanguard editions, Alchemy's rebalanced
+cards, and every card whose script makes cards.
 
 A sealed pool is opened from a sealed-legal set's boosters, and the connector
 keeps every edition of type ``ONLINE`` (Magic Online and Arena releases,
@@ -11,8 +12,12 @@ an edition of type ``PROMO`` left out (a promo reprint alone keeps no card
 in), is such an edition's, or a ``[rebalanced]`` section's (Alchemy's rebalanced
 cards are listed in the paper set they rebalance, and exist on Arena alone),
 and whenever its name starts with ``A-``, Forge's name for every rebalanced
-card, an edition lists it or not. Any other card no edition but a promo one
-lists is not excluded.
+card, an edition lists it or not; and whenever its Forge script uses the
+``MakeCard`` API anywhere (a spell, an ability, an SVar a trigger or static
+executes: :func:`makes_cards`), whatever its editions. Forge's
+``MakeCardEffect`` is the one writer of a record's ``card_made`` event, and
+no format the corpus serves plays such a card. Any other card no edition but
+a promo one lists is not excluded.
 
 The editions are read as Forge's ``CardEdition.Reader`` reads them: the
 ``Type=`` of ``[metadata]`` and the card names of the sections it parses as
@@ -26,7 +31,7 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from effects.domain.altered_card_scripts import altered_card_source
+from effects.domain.altered_card_scripts import altered_card_source, script_card_name
 from effects.domain.canonical_digest import canonical_sha256
 from effects.domain.card_names import fold_card_name
 from effects.domain.provenance import SourceTree, split_script_file
@@ -69,6 +74,11 @@ _CARD_LINE = re.compile(
 #: Dragon``), folded: such a card is excluded whether or not an edition lists it.
 REBALANCED_PREFIX = "a-"
 
+#: A script segment whose ApiType is ``MakeCard``: ``SP$``, ``AB$`` or ``DB$``
+#: (on any line, an SVar's included) followed by the API's name. A label naming
+#: it (``Execute$ TrigMakeCard``, ``SubAbility$ DBMakeCard``) is no use of it.
+_MAKE_CARD = re.compile(r"\b(?:SP|AB|DB)\$\s*MakeCard\b")
+
 #: How Forge joins a split card's faces into its one name.
 _SPLIT_SEPARATOR = " // "
 
@@ -79,6 +89,11 @@ def card_key(name: str) -> str:
     card's ``name:`` and its sidecar's ``card`` name it; an edition lists a
     split card by its combined name (``Fire // Ice``)."""
     return fold_card_name(name.split(_SPLIT_SEPARATOR, 1)[0].strip())
+
+
+def makes_cards(script_text: str) -> bool:
+    """Whether a Forge card script uses the ``MakeCard`` API anywhere."""
+    return _MAKE_CARD.search(script_text) is not None
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,16 +142,18 @@ _CARD_TREES = frozenset({SourceTree.CARDSFOLDER, SourceTree.ALTERED_CARD_SCRIPTS
 
 @dataclass(frozen=True, slots=True)
 class ExcludedCards:
-    """The cards no sealed pool deals: ``names``, the ones the editions list
-    only where no pool deals them, by :func:`card_key`; and every card named
-    with :data:`REBALANCED_PREFIX`."""
+    """The excluded cards: ``names``, by :func:`card_key`, the ones the
+    editions list only where no pool deals them and the ones whose script
+    makes cards; and every card named with :data:`REBALANCED_PREFIX`."""
 
     names: frozenset[str] = frozenset()
 
     @classmethod
-    def of(cls, editions: Iterable[Edition]) -> ExcludedCards:
-        """The cards every listing of which is an online, Un-set or Vanguard edition's,
-        or a rebalanced section's, a promo edition's listings left out."""
+    def of(cls, editions: Iterable[Edition], scripts: Iterable[str] = ()) -> ExcludedCards:
+        """The cards every listing of which is an online, Un-set or Vanguard
+        edition's, or a rebalanced section's, a promo edition's listings left
+        out; and the cards of ``scripts`` (Forge card scripts' text) that make
+        cards, named by their first ``Name:`` line."""
         listed: set[str] = set()
         dealt: set[str] = set()
         for edition in editions:
@@ -147,7 +164,9 @@ class ExcludedCards:
                 listed.add(key)
                 if edition.dealt(section):
                     dealt.add(key)
-        return cls(frozenset(listed - dealt))
+        making = {card_key(name) for text in scripts if makes_cards(text)
+                  if (name := script_card_name(text.splitlines())) is not None}
+        return cls(frozenset((listed - dealt) | making))
 
     def excludes(self, name: str) -> bool:
         """Whether the card named ``name`` (any case, a split card by either

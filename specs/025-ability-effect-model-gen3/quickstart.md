@@ -138,7 +138,7 @@ Set first: `$gen2Variants`, gen-2's variant-script tree (its run directory under
 if (-not (Test-Path variable:gen2CountsStart)) { $gen2CountsStart = Run-Start "$gen2\inputs" rule-counts }
 $gen2Counts = "$gen2\inputs\$gen2CountsStart-rule-counts"
 Run-Logged $gen2Counts "$py -u -m effects rule-counts --records-dir $gen2\records --cards-folder $gen2\converted\cardsfolder --cards-folder $gen2\converted\tokenscripts --altered-card-scripts $gen2Variants --rules-dir rules --workers 10 --output $gen2Counts\rule-counts.json"
-Run-Logged (Split-Path $probabilities) "$py -u scripts\rules_catalogue.py directed-rules --counts $gen2Counts\rule-counts.json --cards-folder $gen3\converted\cardsfolder --forge-editions-path ..\forge\forge-gui\res\editions --probabilities-output $probabilities"
+Run-Logged (Split-Path $probabilities) "$py -u scripts\rules_catalogue.py directed-rules --counts $gen2Counts\rule-counts.json --cards-folder $gen3\converted\cardsfolder --forge-editions-path ..\forge\forge-gui\res\editions --forge-cards-path ..\forge\forge-gui\res\cardsfolder --probabilities-output $probabilities"
 ```
 
 Check: `validate` passes with every scenario declaring a detector or `none` and every non-base
@@ -255,7 +255,7 @@ first:
 
 The any-target coverage round's `--wording-cards` file (FR-038), `$anyTargetCards`, is every card
 with an activated `AB$ DealDamage` line targeting `ValidTgts$ Any`, one lower-case name per line,
-less the cards no sealed pool deals (listed only by Online, Funny or Other editions, Promo editions aside, or Alchemy's rebalanced `A-` cards).
+less the excluded cards (listed only by Online, Funny or Other editions, Promo editions aside; Alchemy's rebalanced `A-` cards; cards whose script uses the `MakeCard` API).
 The block below sets it, and writes it with `scripts/any_target_cards.py` when its run directory
 holds none (the 2026-12-06 list holds 240 cards, every one with converted text):
 
@@ -291,8 +291,8 @@ $steered   = "$gen3\records\$steeredStart-altered-cards-steered"
 
 Run-Logged $full      "$py -u -m sealed match-outcomes --effect-records $full --cards-folder $gen3\converted\cardsfolder --outcomes-dir $full --directed-fork-rules $rules --directed-fork-probabilities $probabilities $runFlags"
 Run-Logged $depleted  "$py -u -m sealed match-outcomes --effect-records $depleted --cards-folder $gen3\converted\cardsfolder --outcomes-dir $depleted --exclude-cards $holdout --directed-fork-rules $rules --directed-fork-probabilities $probabilities $runFlags"
-Run-Logged $anytarget "$py -u -m effects collect-coverage --effect-records $anytarget $cards --forge-editions-path ..\forge\forge-gui\res\editions --wording-cards $anyTargetCards --exclude-cards $holdout --count-from $depleted $runFlags $coverageFlags"
-Run-Logged $wording   "$py -u -m effects collect-coverage --effect-records $wording $cards --forge-editions-path ..\forge\forge-gui\res\editions --wording-cards rules\coverage-wording-cards.txt --directed-fork-rules $rules --exclude-cards $holdout --count-from $depleted --count-from $anytarget $runFlags $coverageFlags"
+Run-Logged $anytarget "$py -u -m effects collect-coverage --effect-records $anytarget $cards --forge-editions-path ..\forge\forge-gui\res\editions --forge-cards-path ..\forge\forge-gui\res\cardsfolder --wording-cards $anyTargetCards --exclude-cards $holdout --count-from $depleted $runFlags $coverageFlags"
+Run-Logged $wording   "$py -u -m effects collect-coverage --effect-records $wording $cards --forge-editions-path ..\forge\forge-gui\res\editions --forge-cards-path ..\forge\forge-gui\res\cardsfolder --wording-cards rules\coverage-wording-cards.txt --directed-fork-rules $rules --exclude-cards $holdout --count-from $depleted --count-from $anytarget $runFlags $coverageFlags"
 Run-Logged $untarget  "$py -u -m effects collect-altered-cards --round untargeted --effect-records $untarget --forge-cards-path ..\forge\forge-gui\res\cardsfolder --forge-editions-path ..\forge\forge-gui\res\editions --altered-card-scripts $alteredCards $cards --exclude-cards $holdout $runFlags $variantFlags"
 Run-Logged (Split-Path $counts) "$py -u -m effects rule-counts --records-dir $gen3\records $cards --altered-card-scripts $alteredCards --rules-dir rules --workers 10 --output $counts"
 Run-Logged $steered   "$py -u -m effects collect-altered-cards --round steered --rule-counts $counts --directed-fork-rules $rules --effect-records $steered --forge-cards-path ..\forge\forge-gui\res\cardsfolder --forge-editions-path ..\forge\forge-gui\res\editions --altered-card-scripts $alteredCards $cards --exclude-cards $holdout $runFlags $variantFlags"
@@ -360,7 +360,7 @@ if (-not (Test-Path variable:corpusStart)) { $corpusStart = Run-Start "$gen3\cor
 $corpus = "$gen3\corpus\$corpusStart-curated"
 if (-not (Test-Path variable:freezeStart)) { $freezeStart = Run-Start "$gen3\reports" selection-set }
 $freeze = "$gen3\reports\$freezeStart-selection-set"
-Run-Logged $corpus "$py -u -m effects build-corpus --records-dir $gen3\records --output $corpus $cards --altered-card-scripts $alteredCards --forge-editions-path ..\forge\forge-gui\res\editions $tokens --workers 10"
+Run-Logged $corpus "$py -u -m effects build-corpus --records-dir $gen3\records --output $corpus $cards --altered-card-scripts $alteredCards --forge-editions-path ..\forge\forge-gui\res\editions --forge-cards-path ..\forge\forge-gui\res\cardsfolder $tokens --workers 10"
 Run-Logged $freeze "$py -u scripts\effect_knowledge_probes\run.py --freeze-probe-set --corpus $corpus $cards $tokens --reports-dir $freeze"
 ```
 

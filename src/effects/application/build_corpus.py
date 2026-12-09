@@ -140,15 +140,15 @@ def build(config: BuildCorpusConfig) -> int:
 
 
 def _read_excluded_cards(config: BuildCorpusConfig) -> ExcludedCards:
-    """The cards no sealed pool deals, from ``--forge-editions-path``; a
-    folder holding no edition file stops the build (``FileNotFoundError``,
-    exit 1) before ``--output`` is touched."""
+    """The excluded cards, from ``--forge-editions-path`` and
+    ``--forge-cards-path``; a folder holding no file stops the build
+    (``FileNotFoundError``, exit 1) before ``--output`` is touched."""
     from effects.infrastructure.card_editions import read_excluded_cards
 
-    excluded = read_excluded_cards(config.forge_editions_path)
-    logger.info("%d card(s) no sealed pool deals, from %s: a record acting through one, "
+    excluded = read_excluded_cards(config.forge_editions_path, config.forge_cards_path)
+    logger.info("%d excluded card(s), from %s and %s: a record acting through one, "
                 "or an altered copy of one, is written to no stratum.",
-                len(excluded), config.forge_editions_path)
+                len(excluded), config.forge_editions_path, config.forge_cards_path)
     return excluded
 
 

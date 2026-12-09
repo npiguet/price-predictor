@@ -10,9 +10,9 @@ name per line, sorted: the ``--wording-cards`` file of ``collect-coverage``'s
 any-target round. A card is named as the converted tree names it (its file's
 first face), and only a card with converted text is written, since the round
 decks from converted cards; the scripts left out for that are printed. A card
-no sealed pool deals (listed in ``--forge-editions-path`` only by Online, Other or
-Funny editions or as rebalanced, or an ``A-`` card,
-``effects.domain.card_printings``) is left out, and counted.
+an excluded card (one no sealed pool deals, or whose script makes cards:
+``effects.domain.card_printings``, read from ``--forge-editions-path`` and
+``--forge-cards-path``) is left out, and counted.
 """
 
 from __future__ import annotations
@@ -72,7 +72,7 @@ def main(argv: list[str] | None = None) -> int | None:
 
 
 def _run(args: argparse.Namespace) -> int:
-    excluded = read_excluded_cards(args.forge_editions_path)
+    excluded = read_excluded_cards(args.forge_editions_path, args.forge_cards_path)
     targeting = {name for script in sorted(args.forge_cards_path.rglob("*.txt"))
                  if (name := any_target_card(script))}
     found = {name for name in targeting if not excluded.excludes(name)}

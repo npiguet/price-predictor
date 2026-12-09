@@ -13,6 +13,7 @@ from effects.domain.card_printings import (
     NOT_SEALED_LEGAL_TYPES,
     ExcludedCards,
     card_key,
+    makes_cards,
     parse_edition,
 )
 from tests.unit.forge_sources import FORGE, connector_source, forge_source
@@ -146,3 +147,27 @@ def test_the_listing_sections_are_forge_s_collector_number_sections():
 def test_a_card_line_reads_its_name_as_forge_s_pattern_does(line, name):
     edition = parse_edition(f"[metadata]\nType=Core\n[cards]\n{line}\n")
     assert edition.listings == (("cards", name),)
+
+
+@pytest.mark.parametrize("script, making", [
+    ("A:SP$ MakeCard | Name$ Emerald | Zone$ Hand", True),
+    ("A:AB$ MakeCard | Cost$ T | Spellbook$ A,B", True),
+    ("SVar:DBConjure:DB$ MakeCard | Defined$ You | Name$ Utility Knife", True),
+    ("T:Mode$ ChangesZone | Execute$ TrigMakeCard\nSVar:TrigMakeCard:DB$Token | X$ 1", False),
+    ("A:AB$ Animate | SubAbility$ DBMakeCard\nSVar:DBMakeCard:DB$ Draw", False),
+    ("A:SP$ Token | TokenScript$ c_a_treasure_sac", False),
+])
+def test_a_script_makes_cards_through_the_make_card_api_alone(script, making):
+    assert makes_cards(script) is making
+
+
+def test_a_card_whose_script_makes_cards_is_excluded_whatever_its_editions():
+    excluded = ExcludedCards.of(
+        [parse_edition(_edition("Core", "Emerald Collector", "Grizzly Bears"))],
+        ["Name:Emerald Collector\nT:Mode$ Attacks | Execute$ TrigConjure\n"
+         "SVar:TrigConjure:DB$ MakeCard | Name$ Emerald\n",
+         "Name:Grizzly Bears\nPT:2/2\n"])
+    assert excluded.excludes("Emerald Collector")
+    assert not excluded.excludes("Grizzly Bears")
+    assert excluded.digest != ExcludedCards.of(
+        [parse_edition(_edition("Core", "Emerald Collector"))]).digest
