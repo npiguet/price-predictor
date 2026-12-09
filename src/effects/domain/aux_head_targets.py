@@ -304,6 +304,9 @@ class CreatedGroup:
     other_controller: bool | None = None
     #: Counter type to count, None where the event does not say.
     counters: dict[str, int] | None = None
+    #: The slot terms a token's event does not establish beside the
+    #: controller and the counters (:meth:`_token`).
+    unestablished: frozenset[CreatedTerm] = frozenset()
     count: int = 0
 
     @classmethod
@@ -322,12 +325,14 @@ class CreatedGroup:
         traits = params.get("characteristics") or {}
         controller = traits.get("controller")
         counters = traits.get("counters")
+        types = str(traits.get("types", ""))
         return cls(
             kind=CreatedKind.TOKEN, scripted=script is not None, id=str(script or ""),
             power=traits.get("power"), toughness=traits.get("toughness"),
-            types=str(traits.get("types", "")), keywords=_keywords_of(traits),
+            types=types, keywords=_keywords_of(traits),
             other_controller=None if controller is None else controller != actor,
             counters=dict(counters) if isinstance(counters, dict) else None,
+            unestablished=_token_unestablished(bool(traits), script is not None, types),
         )
 
     @property
@@ -342,8 +347,9 @@ class CreatedGroup:
     @property
     def unsaid(self) -> frozenset[CreatedTerm]:
         """The slot terms this group's events do not establish, which train
-        nothing: the controller and the counters where the event names none."""
-        return frozenset(term for term, unsaid in (
+        nothing: the controller and the counters where the event names none,
+        and what a token's event leaves unsaid (:data:`unestablished`)."""
+        return self.unestablished | frozenset(term for term, unsaid in (
             (CreatedTerm.OTHER_CONTROLLER, self.other_controller is None),
             (CreatedTerm.COUNTERS, self.counters is None),
         ) if unsaid)
@@ -383,6 +389,29 @@ class CreatedGroup:
                 if name in COUNTER_TYPES else other
             )
             target[column] += max(_number(amount), 0.0)
+
+
+#: What a token's characteristics say: with none (an in-place rewrite's
+#: outgoing ``token_created`` names its count alone), none of these trains.
+_DESCRIBED_BY_TRAITS = frozenset({
+    CreatedTerm.TYPES, CreatedTerm.SUBTYPES, CreatedTerm.KEYWORDS,
+    CreatedTerm.POWER, CreatedTerm.TOUGHNESS,
+})
+_POWER_AND_TOUGHNESS = frozenset({CreatedTerm.POWER, CreatedTerm.TOUGHNESS})
+
+
+def _token_unestablished(described: bool, scripted: bool, types: str) -> frozenset[CreatedTerm]:
+    """The slot terms a token's event does not establish. Without
+    characteristics, its types, subtypes, keywords, power and toughness, and
+    whether it is scripted where it names no script either. With them, its
+    power and toughness unless it is a creature or a Vehicle, the tokens whose
+    text states them: Forge writes 0/0 for every token, a Clue's included."""
+    if not described:
+        return _DESCRIBED_BY_TRAITS if scripted else _DESCRIBED_BY_TRAITS | {CreatedTerm.SCRIPTED}
+    tokens = type_tokens(types)
+    if "creature" in tokens or "vehicle" in subtypes_of(tokens):
+        return frozenset()
+    return _POWER_AND_TOUGHNESS
 
 
 def _mark_slots(target: list[float], start: int, indices) -> None:

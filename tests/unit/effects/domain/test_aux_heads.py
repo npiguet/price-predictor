@@ -293,14 +293,17 @@ class TestCreatedObjects:
             replace(event, params={**event.params, "characteristics": kept}),)))
         _, known = created_objects_targets(silent)
         unknown = {column for column, said in enumerate(known[:CREATED_SLOT_WIDTH]) if not said}
-        assert unknown == set(range(CreatedSlot.COUNTERS, CreatedSlot.OTHER_CONTROLLER + 1))
+        assert unknown == {CreatedSlot.POWER, CreatedSlot.TOUGHNESS,  # a Treasure states none
+                           *range(CreatedSlot.COUNTERS, CreatedSlot.OTHER_CONTROLLER + 1)}
 
-    def test_the_collector_s_token_event_says_every_column(self):
+    def test_the_collector_s_token_event_says_every_column_its_text_states(self):
         """The collector writes the sample token's controller and counters
         (025 ``record-schema-delta.md``, ``token_created``), so a real token
-        group trains every column of its slot."""
+        group trains every column of its slot but a Treasure's power and
+        toughness."""
         _, known = created_objects_targets(_fixture()[f"{_RUN}.2-mwqvqdxrusnv.201"])
-        assert all(known[:CREATED_SLOT_WIDTH])
+        unknown = {column for column, said in enumerate(known[:CREATED_SLOT_WIDTH]) if not said}
+        assert unknown == {CreatedSlot.POWER, CreatedSlot.TOUGHNESS}
 
     def test_a_token_event_naming_its_controller_and_counters_trains_them(self):
         target, known = created_objects_targets(_resolution(Event(
@@ -312,6 +315,59 @@ class TestCreatedObjects:
         )))
         assert known[CreatedSlot.OTHER_CONTROLLER] and target[CreatedSlot.OTHER_CONTROLLER] == 1.0
         assert target[CreatedSlot.COUNTERS] == 3.0  # P1P1 leads the counter list
+
+    @staticmethod
+    def _token(types: str, power: int, toughness: int, **params):
+        return created_objects_targets(_resolution(Event(
+            type=EventType.TOKEN_CREATED,
+            params={"count": 1, "token_script_id": "a_token",
+                    "characteristics": {"power": power, "toughness": toughness,
+                                        "types": types, "keywords": [],
+                                        "controller": "P0", "counters": {}},
+                    **params},
+        )))
+
+    def test_a_noncreature_token_trains_no_power_or_toughness(self):
+        """Forge writes 0/0 for every token; an Incubator states none."""
+        target, known = self._token("Artifact - Incubator", 0, 0)
+        assert not known[CreatedSlot.POWER] and not known[CreatedSlot.TOUGHNESS]
+        assert known[CreatedSlot.TYPES] and known[CreatedSlot.SUBTYPES]
+        assert target[CreatedSlot.TYPES + CARD_TYPES.index("artifact")] == 1.0
+
+    @pytest.mark.parametrize(("types", "power", "toughness"), [
+        ("Creature - Goblin", 1, 1),
+        ("Artifact Creature - Servo", 1, 1),
+        ("Artifact - Vehicle", 3, 2),
+    ])
+    def test_a_creature_or_vehicle_token_trains_its_power_and_toughness(
+        self, types, power, toughness,
+    ):
+        target, known = self._token(types, power, toughness)
+        assert known[CreatedSlot.POWER] and known[CreatedSlot.TOUGHNESS]
+        assert (target[CreatedSlot.POWER], target[CreatedSlot.TOUGHNESS]) == (power, toughness)
+
+    def test_a_token_event_without_characteristics_or_script_says_only_the_group(self):
+        """An in-place rewrite's outgoing ``token_created`` names its count
+        alone: what the tokens are trains nothing."""
+        target, known = created_objects_targets(_resolution(Event(
+            type=EventType.TOKEN_CREATED, subjects=("P1",),
+            params={"mode": "CreateToken", "count": 3, "cause": "E77"},
+        )))
+        said = {column for column in range(CREATED_SLOT_WIDTH) if known[column]}
+        kinds = range(CreatedSlot.KIND, CreatedSlot.TYPES)
+        assert said == {CreatedSlot.PRESENT, CreatedSlot.COUNT, *kinds}
+        assert target[CreatedSlot.COUNT] == 3.0
+        assert target[CreatedSlot.KIND + CREATED_KINDS.index("token")] == 1.0
+
+    def test_a_scripted_token_without_characteristics_says_it_is_scripted(self):
+        target, known = created_objects_targets(_resolution(Event(
+            type=EventType.TOKEN_CREATED,
+            params={"count": 1, "token_script_id": "c_a_clue_draw"},
+        )))
+        assert known[CreatedSlot.SCRIPTED] and target[CreatedSlot.SCRIPTED] == 1.0
+        for column in (CreatedSlot.POWER, CreatedSlot.TOUGHNESS, CreatedSlot.TYPES,
+                       CreatedSlot.SUBTYPES, CreatedSlot.KEYWORDS):
+            assert not known[column]
 
     def test_an_empty_slot_trains_its_present_flag_alone(self):
         """A slot no group fills says the group is absent and nothing else:

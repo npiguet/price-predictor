@@ -1104,6 +1104,13 @@ The outputs of `rules/gen3-fields.json` the model has, every one but `out.game_l
   | types, subtypes, keywords | one per card type, subtype and keyword |
 
 - A slot no group fills supervises its present flag alone, at 0.
+- A token group supervises only what its `token_created` event establishes:
+  - power and toughness where its types include Creature or the subtype Vehicle;
+  - types, subtypes, keywords, power and toughness only where the event carries
+    characteristics, and whether it is scripted where the event carries characteristics or
+    names a token script;
+  - the controller bit and the counters where the characteristics name them;
+  - present, count and kind always.
 - `keywords_gained` and `keywords_lost` cover every keyword Forge knows.
 - The subtype list is every subtype of Forge's `TypeLists.txt`, in its order; the keyword list
   is the overlay keywords, then every keyword of Forge's `Keyword` enum alphabetically.

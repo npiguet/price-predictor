@@ -258,7 +258,10 @@ its set-aside ability's run.
   LOYALTY, CHARGE, TIME, STUN, SHIELD, OIL, POISON, EXPERIENCE, KI, LEVEL, LORE, DEFENSE, other),
   controlled by a player other than the actor, kind (token, effect object or emblem, card made
   outside the game), card types, subtypes (565), keywords (203). No name. A slot no group fills
-  trains its present flag alone. Its loss has one term
+  trains its present flag alone. A token group trains power and toughness only when it is a
+  creature or a Vehicle, and its types, subtypes, keywords, power and toughness only when its
+  event carries characteristics (whether it is scripted, too, when the event names no token
+  script); controller and counters only where the event names them. Its loss has one term
   per list (present, scripted, count, power, toughness, counters, other controller, kind, types,
   subtypes, keywords), each summed over its columns and the four slots, and one for the overflow
   flag.
