@@ -386,6 +386,25 @@ class TestCreatedObjects:
                         for slot in range(CREATED_OBJECT_SLOTS)} | {CREATED_OBJECTS_WIDTH - 1}
         assert not any(target)
 
+    def test_a_record_s_delayed_triggers_are_one_effect_group(self):
+        """``effects_created`` counts delayed triggers beside continuous
+        effects; the effect group does too, every delayed trigger of the
+        record in one group, apart from any continuous effect."""
+        delayed = Event(type=EventType.DELAYED_TRIGGER_CREATED, subjects=("E3",),
+                        params={"cause": "E3"})
+        target, known = created_objects_targets(_resolution(
+            delayed, delayed,
+            Event(type=EventType.CONTINUOUS_EFFECT_CREATED, params={"layers": ""}),
+        ))
+        groups = [
+            (target[base + CreatedSlot.KIND + CREATED_KINDS.index("effect")],
+             target[base + CreatedSlot.COUNT])
+            for base in range(0, CREATED_OBJECTS_WIDTH - 1, CREATED_SLOT_WIDTH)
+            if target[base + CreatedSlot.PRESENT]
+        ]
+        assert groups == [(1.0, 2.0), (1.0, 1.0)]
+        assert known[CreatedSlot.COUNT] and known[CreatedSlot.KIND]
+
     def test_cards_made_and_effect_objects_are_groups_of_their_own_kinds(self):
         target, _ = created_objects_targets(_resolution(
             Event(type=EventType.CARD_MADE,

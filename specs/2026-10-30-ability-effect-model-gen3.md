@@ -1092,7 +1092,8 @@ The outputs of `rules/gen3-fields.json` the model has, every one but `out.game_l
   tutor, and gains `shuffle`.
 - Each created-objects group carries a binary for being controlled by a player other than
   the actor, its subtypes, its counters per type, and a group kind for effect objects (an
-  emblem is one) and cards made outside the game.
+  emblem and a delayed trigger are each one) and cards made outside the game. A record's
+  continuous effects group by their layers, and all its delayed triggers form one group.
 - The created-objects head's loss has one term per list of a slot's columns, each summed
   over its columns and the four slots, and one term for the overflow flag:
 

@@ -256,8 +256,8 @@ its set-aside ability's run.
 - `created_objects`: up to four groups of created objects, then an overflow flag. Each group:
   present, scripted (has a token script), count, power, toughness, counters per type (P1P1, M1M1,
   LOYALTY, CHARGE, TIME, STUN, SHIELD, OIL, POISON, EXPERIENCE, KI, LEVEL, LORE, DEFENSE, other),
-  controlled by a player other than the actor, kind (token, effect object or emblem, card made
-  outside the game), card types, subtypes (565), keywords (203). No name. A slot no group fills
+  controlled by a player other than the actor, kind (token, effect object, emblem or delayed
+  trigger, card made outside the game; a record's delayed triggers are one group), card types, subtypes (565), keywords (203). No name. A slot no group fills
   trains its present flag alone. A token group trains power and toughness only when it is a
   creature or a Vehicle, and its types, subtypes, keywords, power and toughness only when its
   event carries characteristics (whether it is scripted, too, when the event names no token

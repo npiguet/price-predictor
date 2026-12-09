@@ -50,6 +50,10 @@ from effects.domain.records import (
 )
 from effects.domain.state_snapshot import COLORS, Zone
 
+#: The id of a record's delayed-trigger group: an event type's name, which
+#: no Forge layer set (a continuous effect group's id) is spelt as.
+_DELAYED_TRIGGERS = EventType.DELAYED_TRIGGER_CREATED.value
+
 #: A record head's targets: one value per target column, one flag per field.
 HeadRow = tuple[list[float], list[bool]]
 
@@ -290,7 +294,10 @@ def created_objects_targets(record: EffectRecord) -> tuple[list[float], list[boo
 class CreatedGroup:
     """Objects one record created that the head counts as one group (FR-078):
     tokens by token-script id where the event names one, else by
-    characteristics; a made card by name; an effect object by what it does."""
+    characteristics; a made card by name; a continuous effect by what it
+    does (its ``layers``); and every delayed trigger of the record as one
+    effect group, since its event names nothing but the source that set it
+    up (:data:`_DELAYED_TRIGGERS`)."""
 
     kind: CreatedKind
     scripted: bool
@@ -317,6 +324,8 @@ class CreatedGroup:
             return cls(kind=CreatedKind.CARD, scripted=False, id=str(params.get("card_name", "")))
         if event_type is EventType.CONTINUOUS_EFFECT_CREATED:
             return cls(kind=CreatedKind.EFFECT, scripted=False, id=str(params.get("layers", "")))
+        if event_type is EventType.DELAYED_TRIGGER_CREATED:
+            return cls(kind=CreatedKind.EFFECT, scripted=False, id=_DELAYED_TRIGGERS)
         return None
 
     @classmethod
