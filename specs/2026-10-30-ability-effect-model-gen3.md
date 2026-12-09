@@ -1281,6 +1281,17 @@ get examples from three sources, in amounts per-rule rebalancing sets:
 - The manifest counts the refused records by reason and by reason and sampling class.
 - A `turn_action` record is written to no stratum. The manifest counts the records left
   out by subkind.
+- An excluded card is one no sealed pool deals: every listing of it in Forge's editions
+  (`--forge-editions-path`) is in an edition of type `Online` or `Funny`, the types
+  `sealed generate-pools` deals from no set of, or in a `[rebalanced]` section (Alchemy's
+  rebalanced cards). A card no edition lists is not excluded.
+- A record any of whose acting keys is an excluded card's script, or an altered copy of one
+  (§ 8.15), is written to no stratum, in every stratum's games, in both passes, before it is
+  admitted: no budget, rarity, placement or rule-test count includes it, and its tags count
+  under `refused`. The rest of its game is placed as before; an excluded card on the board
+  drops nothing. The manifest counts these records as `dropped-excluded-card` in
+  `per_stratum` and records `excluded_cards_digest`, the sha256 of the sorted excluded card
+  names, inside its digest.
 
 # 13. Training
 
@@ -1503,6 +1514,9 @@ python scripts/rules_catalogue.py directed-rules
     --counts PATH                        gen-2's per-rule counts, as rule-counts writes them
     [--cards-folder DIR]                 default output/cardsfolder; names of the wording cards
 
+python -m effects build-corpus
+    [--forge-editions-path DIR]          default ../forge/forge-gui/res/editions/; the excluded cards (§ 12.4)
+
 python -m effects rule-counts
     --records-dir DIR                    records to count; gen-2 or gen-3
     --output PATH                        the counts file, inside an inputs run
@@ -1657,7 +1671,7 @@ Printed output
 | effect-record shards | by collection | gen-3 records, `generation: 3`, aimed records marked by `aimed_at` (§ 8.1) |
 | `rules/directed-fork-rules.txt`, `rules/coverage-wording-cards.txt`, `rules/directed-fork-counts.json` | by `rules_catalogue.py directed-rules` | the rules the full collection's directed forks run for (§ 6), the cards of the wording-card coverage round (§ 8.11), and the part of the counts the list is decided from |
 | curated shards | by `build-corpus` | every record carries `curation` (natural share, copies, drawn rule, drawn rules, condition and outcome entities, class weight); a protection copy is the synthetic record `<record_id>~pc<i>` (§ 12.1, § 12.3) |
-| `manifest.json` | by `build-corpus` | adds per-rule counts by source (§ 5.2), the map snapshot: each tagged rule's verdict and outputs, with the map's content hash, and each rule's effective outputs (§ 12.1), per-rule budgets per polarity, the rules whose polarity halves stay unequal and unbudgeted rules (§ 12.1), one-sided conditions (§ 12.2), rules left out of a validation half and `turn_action` records left out by subkind (§ 12.4), the closed subtype and keyword lists (§ 11.2, § 11.3), and each validation stratum's selection and reporting halves (§ 14.2) |
+| `manifest.json` | by `build-corpus` | adds per-rule counts by source (§ 5.2), the map snapshot: each tagged rule's verdict and outputs, with the map's content hash, and each rule's effective outputs (§ 12.1), per-rule budgets per polarity, the rules whose polarity halves stay unequal and unbudgeted rules (§ 12.1), one-sided conditions (§ 12.2), rules left out of a validation half, `turn_action` records left out by subkind, and the excluded cards' digest with the records dropped through them (§ 12.4), the closed subtype and keyword lists (§ 11.2, § 11.3), and each validation stratum's selection and reporting halves (§ 14.2) |
 | the `rule-counts` file (`--output`) | by `rule-counts` | per-rule counts by source over a records set (§ 5.2), and per rule its carriers with the lines its tags act through (§ 8.15) |
 | the altered-card tree (`--altered-card-scripts`) | by `collect-altered-cards` | altered-card scripts of both rounds, named by their script's hash, with their sidecars (§ 8.15) |
 | `selection-set-<corpus digest>.json` in `--probe-set-dir` | by the freeze | per validation stratum and half: the probe items, the grid records, the rule tests and the deviance sample; the balance ratio r, each item's standard error, the items left out by the precision target and the thresholds; a content digest (§ 14.2) |

@@ -83,6 +83,11 @@ def test_verify_writes_none(tmp_path: Path, monkeypatch):
     assert not out.exists()
 
 
+def test_build_corpus_records_the_editions_it_excluded_cards_from():
+    args = parse_cli(["build-corpus", "--forge-editions-path", "forge/editions"])
+    assert Path("forge/editions") in cli.RUN_MANIFESTS["build-corpus"].input_paths(args)
+
+
 def test_a_collector_records_in_the_corpus_it_extends():
     corpus = "output/effects/gen3/records/2026-11-13-depleted"
     args = parse_cli(["collect-coverage", "--training-corpus", corpus])

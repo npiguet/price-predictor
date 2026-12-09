@@ -485,6 +485,11 @@ class CorpusManifest:
     #: ``per_stratum["dropped-cut"]``. Inside the digest: which games are cut decides which records
     #: the corpus holds.
     cut_games: int = field(default=0, metadata=_reads(int))
+    #: sha256 over the sorted names of the cards no sealed pool deals
+    #: (``card_printings.ExcludedCards.digest``), read from Forge's editions:
+    #: the records acting through one are ``per_stratum["dropped-excluded-card"]``.
+    #: Inside the digest: the exclusion decides which records the corpus holds.
+    excluded_cards_digest: str = field(default="", metadata=_reads(str))
     #: ``output stratum -> its shards``, each by file name inside the
     #: stratum's directory with the records the write pass put in it, sorted
     #: by name; a stratum holding none lists none. What a reader compares the

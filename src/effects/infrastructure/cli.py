@@ -240,7 +240,7 @@ RUN_MANIFESTS: ManifestTable = {
     ),
     "build-corpus": Writes(
         "output", when=lambda args: not args.verify,
-        inputs=("records_dir", *_SOURCE_TREES, *_TOKENIZER_PATHS),
+        inputs=("records_dir", *_SOURCE_TREES, *_TOKENIZER_PATHS, "forge_editions_path"),
     ),
     "field-coverage": READ_ONLY,
     "rule-counts": Writes(

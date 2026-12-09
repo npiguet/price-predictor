@@ -59,6 +59,14 @@ class BuildCorpusConfig:
         "Curated dataset directory, a corpus run (output/effects/<gen>/corpus/<run>/)"
     )})
     cards_folders: tuple[Path, ...] = default_paths.DEFAULT_CARDS_FOLDER_PATHS
+    forge_editions_path: Path = field(
+        default=Path(default_paths.DEFAULT_FORGE_EDITIONS_PATH), metadata={"help": (
+            "Forge's editions: a record acting through a card no sealed pool deals "
+            "(listed only in Online or Funny editions, or as rebalanced), or through an "
+            "altered copy of one, is written to no stratum "
+            f"(default: {default_paths.DEFAULT_FORGE_EDITIONS_PATH})"
+        )},
+    )
     #: A string rather than a path: the manifest records it, and a Path would
     #: rewrite its separators on Windows.
     vocab_path: str = field(kw_only=True, metadata={"help": (

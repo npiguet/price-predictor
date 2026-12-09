@@ -13,7 +13,9 @@ class's weight in the class mix (FR-059a); and a record's protection copies
 (FR-058), each a synthetic record of its own. ``turn_action``
 records are written nowhere and counted by subkind (FR-059). A game the survey
 found cut (no game-end marker in its shard) is written nowhere, every record
-counted under ``dropped-cut``.
+counted under ``dropped-cut``. A record acting through an excluded card
+(``card_printings``) or an altered copy of one is written nowhere, in any
+stratum, and counted under ``dropped-excluded-card``.
 """
 
 from __future__ import annotations
@@ -231,7 +233,8 @@ class _ShardWriter:
 
     def _left_out(self, record: EffectRecord) -> bool:
         """Whether ``record`` is written nowhere before admission (unsurveyed,
-        cut or ``turn_action``), counted as its reason says."""
+        cut, ``turn_action`` or acting through an excluded card), counted as
+        its reason says."""
         if self.surveyed is not None and self.read > self.surveyed:
             self.out.strata.note(Stratum.DROPPED_UNSURVEYED, ())
             return True
@@ -240,6 +243,9 @@ class _ShardWriter:
             return True
         if record.kind is RecordKind.TURN_ACTION:
             self.out.turn_actions[str(record.subkind)] += 1
+            return True
+        if self.context.acts_through_excluded_card(record):
+            self.out.strata.note(Stratum.DROPPED_EXCLUDED_CARD, ())
             return True
         return False
 

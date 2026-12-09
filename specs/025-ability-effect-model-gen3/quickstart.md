@@ -359,7 +359,7 @@ if (-not (Test-Path variable:corpusStart)) { $corpusStart = Run-Start "$gen3\cor
 $corpus = "$gen3\corpus\$corpusStart-curated"
 if (-not (Test-Path variable:freezeStart)) { $freezeStart = Run-Start "$gen3\reports" selection-set }
 $freeze = "$gen3\reports\$freezeStart-selection-set"
-Run-Logged $corpus "$py -u -m effects build-corpus --records-dir $gen3\records --output $corpus $cards --altered-card-scripts $alteredCards $tokens --workers 10"
+Run-Logged $corpus "$py -u -m effects build-corpus --records-dir $gen3\records --output $corpus $cards --altered-card-scripts $alteredCards --forge-editions-path ..\forge\forge-gui\res\editions $tokens --workers 10"
 Run-Logged $freeze "$py -u scripts\effect_knowledge_probes\run.py --freeze-probe-set --corpus $corpus $cards $tokens --reports-dir $freeze"
 ```
 

@@ -96,7 +96,7 @@ def a_state_naming(*entity_names: str):
     return make_snapshot(entities=tuple(make_entity(f"E-{name}", name) for name in entity_names))
 
 
-def converted_tree(tmp_path, *keys: ProvenanceKey, text=None) -> dict[str, Path]:
+def converted_tree(tmp_path, *keys: ProvenanceKey, text=None, cards=None) -> dict[str, Path]:
     """A converted tree whose sidecars render one line for each of ``keys``.
 
     ``sidecar_roots`` for a survey config. The survey refuses a resolution
@@ -104,6 +104,8 @@ def converted_tree(tmp_path, *keys: ProvenanceKey, text=None) -> dict[str, Path]
     about what the survey *keys* on has to say that its keys carry text —
     otherwise it measures the refusal instead of the keying. ``text`` names
     each line's script text by its key; the default is the script's stem.
+    ``cards`` names a sidecar's card by its script file; the default is the
+    script's stem.
     """
     root = tmp_path / "converted"
     by_script: dict[str, list[ProvenanceKey]] = {}
@@ -115,7 +117,7 @@ def converted_tree(tmp_path, *keys: ProvenanceKey, text=None) -> dict[str, Path]
         path.parent.mkdir(parents=True, exist_ok=True)
         write_sidecar(
             ProvenanceSidecar(
-                card=path.stem,
+                card=(cards or {}).get(script_file, path.stem),
                 script_file=script_file,
                 lines=tuple(
                     SidecarLine(

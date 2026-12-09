@@ -615,7 +615,11 @@ removes its staged altered cards from Forge's custom-cards directory when it end
 
 ## `python -m effects build-corpus` (existing)
 
-No new flag. Behaviour:
+| Flag | Default | Meaning |
+|---|---|---|
+| `--forge-editions-path DIR` | `../forge/forge-gui/res/editions/` | Forge's editions, which decide the excluded cards; listed among the run manifest's inputs |
+
+Behaviour:
 
 - Exit 1 unless every record carries `generation: 3`.
 - Reads `rules/heads/` and `rules/scenarios/` once; writes the map snapshot and its digest. Exit 1
@@ -631,6 +635,11 @@ No new flag. Behaviour:
   go to no stratum (`dropped-cut` in `per_stratum`), the manifest counts the games in `cut_games`,
   and the build warns with the share of games dropped. Exit 1 before `--output` is touched when
   none of the gen-3 games has a marker.
+- Writes no record any of whose acting keys is an excluded card's script (every listing of the
+  card in `--forge-editions-path` is an `Online` or `Funny` edition's, or a `[rebalanced]`
+  section's) or an altered copy of one, in any stratum, in both passes: `dropped-excluded-card`
+  in `per_stratum`; the manifest records `excluded_cards_digest`, inside its digest. Exit 1
+  before `--output` is touched when the folder does not exist or holds no edition file.
 - Writes a `curation` member on every record it writes, and each protection copy drawn as a
   synthetic record `<record_id>~pc<i>`.
 - Exit 1 when it can already tell that a rule-test component misses its precision target, naming
