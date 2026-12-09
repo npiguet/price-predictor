@@ -1,0 +1,135 @@
+"""The cards no sealed pool deals: those Forge prints only in online or Un-set
+editions.
+
+A sealed pool is opened from a sealed-legal set's boosters, and the connector
+keeps every edition of type ``ONLINE`` (Magic Online and Arena releases,
+Alchemy among them) or ``FUNNY`` (the Un-sets) out of that list
+(``BoosterTemplates.NOT_SEALED_LEGAL_TYPES``). A card is **excluded** when
+every listing of it in Forge's editions (``forge-gui/res/editions/*.txt``)
+is such an edition's, or a ``[rebalanced]`` section's: Alchemy's rebalanced
+``A-`` cards are listed in the paper set they rebalance, and exist on Arena
+alone. A card no edition lists is not excluded.
+
+The editions are read as Forge's ``CardEdition.Reader`` reads them: the
+``Type=`` of ``[metadata]`` and the card names of the sections it parses as
+collector-numbered listings (:data:`LISTING_SECTIONS`), each line by its
+``CARD_PATTERN``. Reading the files is ``infrastructure/card_editions.py``.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable
+from dataclasses import dataclass
+
+from effects.domain.canonical_digest import canonical_sha256
+from effects.domain.card_names import fold_card_name
+
+#: The edition types no sealed-legal set has, as Forge's ``CardEdition.Type``
+#: names them (``BoosterTemplates.NOT_SEALED_LEGAL_TYPES``).
+NOT_SEALED_LEGAL_TYPES: frozenset[str] = frozenset({"ONLINE", "FUNNY"})
+
+#: The edition sections Forge reads as card listings
+#: (``CardEdition.EditionSectionWithCollectorNumbers``); every other section
+#: is metadata, tokens, a booster slot or a print sheet naming other sets'
+#: printings.
+LISTING_SECTIONS: frozenset[str] = frozenset({
+    "cards", "special slot", "precon product", "borderless", "etched", "showcase",
+    "full art", "extended art", "alternate art", "retro frame", "buy a box", "promo",
+    "prerelease promo", "bundle", "box topper", "jumpstart", "rebalanced", "eternal",
+    "conjured", "scheme", "printsheets",
+})
+
+#: The section listing Alchemy's rebalanced cards: an Arena printing whatever
+#: the edition's type.
+REBALANCED_SECTION = "rebalanced"
+
+#: Forge's ``CardEdition.Reader.CARD_PATTERN``: collector number, rarity,
+#: name, artist, extra parameters; the name is group 3 here.
+_CARD_LINE = re.compile(
+    r"(?:^(.?[0-9A-Z-]+\S*[A-Z]*)\s)?(?:([SCURML])\s)?([^@$]+)(?: @([^$]*))?(?: \$\{(.+)\})?$")
+
+#: How Forge joins a split card's faces into its one name.
+_SPLIT_SEPARATOR = " // "
+
+
+def card_key(name: str) -> str:
+    """The spelling a card is compared in: its first face, folded
+    (:func:`fold_card_name`), as a script's first ``Name:`` line, a converted
+    card's ``name:`` and its sidecar's ``card`` name it; an edition lists a
+    split card by its combined name (``Fire // Ice``)."""
+    return fold_card_name(name.split(_SPLIT_SEPARATOR, 1)[0].strip())
+
+
+@dataclass(frozen=True, slots=True)
+class Edition:
+    """One edition file: its ``Type`` as Forge's enum names it (upper case)
+    and every ``(section, card name)`` its listing sections hold, in file
+    order."""
+
+    type: str
+    listings: tuple[tuple[str, str], ...]
+
+    def dealt(self, section: str) -> bool:
+        """Whether a listing in ``section`` is a printing a sealed pool can deal."""
+        return self.type not in NOT_SEALED_LEGAL_TYPES and section != REBALANCED_SECTION
+
+
+def parse_edition(text: str) -> Edition:
+    """An edition file's text, read as Forge's ``FileSection.parseSections``
+    splits it: trimmed lines, ``#`` comments and blank lines skipped, a
+    ``[name]`` line opening a section."""
+    edition_type = ""
+    listings: list[tuple[str, str]] = []
+    section = None
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            section = line[1:-1]
+            continue
+        if section == "metadata":
+            key, _, value = line.partition("=")
+            if key.strip().lower() == "type":
+                edition_type = value.strip().upper()
+        elif section in LISTING_SECTIONS:
+            matched = _CARD_LINE.fullmatch(line)
+            if matched is not None:
+                listings.append((section, matched[3].strip()))
+    return Edition(edition_type, tuple(listings))
+
+
+@dataclass(frozen=True, slots=True)
+class ExcludedCards:
+    """The cards no sealed pool deals, by :func:`card_key`."""
+
+    names: frozenset[str] = frozenset()
+
+    @classmethod
+    def of(cls, editions: Iterable[Edition]) -> ExcludedCards:
+        """The cards every listing of which is an online or Un-set edition's,
+        or a rebalanced section's."""
+        listed: set[str] = set()
+        dealt: set[str] = set()
+        for edition in editions:
+            for section, name in edition.listings:
+                key = card_key(name)
+                listed.add(key)
+                if edition.dealt(section):
+                    dealt.add(key)
+        return cls(frozenset(listed - dealt))
+
+    def excludes(self, name: str) -> bool:
+        """Whether the card named ``name`` (any case, a split card by either
+        spelling) is excluded."""
+        return card_key(name) in self.names
+
+    @property
+    def digest(self) -> str:
+        """sha256 over the sorted excluded names: what a corpus manifest records
+        of the exclusion it was built under."""
+        return canonical_sha256(sorted(self.names))
+
+    def __len__(self) -> int:
+        return len(self.names)

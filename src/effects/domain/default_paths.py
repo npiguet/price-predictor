@@ -1,7 +1,8 @@
 """Where the effects pipeline reads by default, relative to the repo root.
 
 Only sources are named here: the converted trees of generation 3 (the one
-layout path every command shares), Forge's card scripts and MTGJSON's dump.
+layout path every command shares), Forge's card scripts and editions, and
+MTGJSON's dump.
 Every other path a command reads or writes is a required flag
 (``.claude/skills/artifact-layout/SKILL.md`` rule 2). Spelled as an operator
 types them (trailing slash on a directory), because ``--help`` prints them.
@@ -24,5 +25,7 @@ DEFAULT_CARDS_FOLDER_PATHS: tuple[Path, ...] = tuple(
 )
 #: Forge's source card scripts: an altered card is a script Forge must load.
 DEFAULT_FORGE_CARDS_PATH = "../forge/forge-gui/res/cardsfolder/"
+#: Forge's editions: which cards no sealed pool deals (``domain/card_printings.py``).
+DEFAULT_FORGE_EDITIONS_PATH = "../forge/forge-gui/res/editions/"
 #: MTGJSON's card dump, read for Forge's printed card names.
 DEFAULT_PRINTINGS_PATH = "resources/AllPrintings.json"
