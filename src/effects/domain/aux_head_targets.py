@@ -20,6 +20,7 @@ from effects.domain.output_layout import (
     CREATED_OBJECT_SLOTS,
     CREATED_OBJECTS_WIDTH,
     CREATED_SLOT_WIDTH,
+    CREATED_TERM_COLUMNS,
     DAY_NIGHT_CHANGES,
     FAILED_CHECKS,
     GLOBAL_LAYOUT,
@@ -29,6 +30,7 @@ from effects.domain.output_layout import (
     VERDICT_LAYOUT,
     CreatedKind,
     CreatedSlot,
+    CreatedTerm,
     DayNightChange,
     GlobalField,
     VerdictField,
@@ -256,8 +258,9 @@ def created_objects_targets(record: EffectRecord) -> tuple[list[float], list[boo
 
     Tokens, cards made outside the game and effect objects, each kind in
     groups; scripted groups first by id, then the rest by descending count;
-    the flag past the last slot marks more than K groups. A group's
-    controller and counters are trained only where its event names them.
+    the flag past the last slot marks more than K groups. A slot no group
+    fills trains its present flag alone, and a group's controller and
+    counters are trained only where its event names them.
     """
     groups: dict[tuple, CreatedGroup] = {}
     for event in events_of(record):
@@ -273,10 +276,13 @@ def created_objects_targets(record: EffectRecord) -> tuple[list[float], list[boo
         (g for g in groups.values() if not g.scripted), key=lambda g: -g.count,
     )
     target = [0.0] * CREATED_OBJECTS_WIDTH
-    known = [True] * CREATED_OBJECTS_WIDTH
+    known = [False] * CREATED_OBJECTS_WIDTH
+    for slot in range(CREATED_OBJECT_SLOTS):
+        known[slot * CREATED_SLOT_WIDTH + CreatedSlot.PRESENT] = True
     for slot, group in enumerate(ordered[:CREATED_OBJECT_SLOTS]):
         group.write(target, known, slot * CREATED_SLOT_WIDTH)
     target[-1] = 1.0 if len(ordered) > CREATED_OBJECT_SLOTS else 0.0
+    known[-1] = True
     return target, known
 
 
@@ -333,23 +339,31 @@ class CreatedGroup:
         return ("traits", self.types, self.power, self.toughness,
                 tuple(sorted(map(str, self.keywords))))
 
+    @property
+    def unsaid(self) -> frozenset[CreatedTerm]:
+        """The slot terms this group's events do not establish, which train
+        nothing: the controller and the counters where the event names none."""
+        return frozenset(term for term, unsaid in (
+            (CreatedTerm.OTHER_CONTROLLER, self.other_controller is None),
+            (CreatedTerm.COUNTERS, self.counters is None),
+        ) if unsaid)
+
     def write(self, target: list[float], known: list[bool], base: int) -> None:
-        """This group's slot, from ``base`` on."""
+        """This group's slot, from ``base`` on, and the columns it says."""
+        unsaid = self.unsaid
+        for term, span in CREATED_TERM_COLUMNS.items():
+            if term not in unsaid:
+                known[base + span.start:base + span.stop] = [True] * (span.stop - span.start)
         target[base + CreatedSlot.PRESENT] = 1.0
         target[base + CreatedSlot.SCRIPTED] = 1.0 if self.scripted else 0.0
         target[base + CreatedSlot.COUNT] = float(self.count)
         target[base + CreatedSlot.POWER] = max(_number(self.power), 0.0)
         target[base + CreatedSlot.TOUGHNESS] = max(_number(self.toughness), 0.0)
         target[base + CreatedSlot.KIND + CREATED_KINDS.index(self.kind)] = 1.0
-        self._write_controller(target, known, base)
-        self._write_counters(target, known, base)
-        self._write_vocabularies(target, base)
-
-    def _write_controller(self, target: list[float], known: list[bool], base: int) -> None:
-        if self.other_controller is None:
-            known[base + CreatedSlot.OTHER_CONTROLLER] = False
-        else:
+        if self.other_controller is not None:
             target[base + CreatedSlot.OTHER_CONTROLLER] = 1.0 if self.other_controller else 0.0
+        self._write_counters(target, base)
+        self._write_vocabularies(target, base)
 
     def _write_vocabularies(self, target: list[float], base: int) -> None:
         tokens = type_tokens(self.types)
@@ -360,13 +374,9 @@ class CreatedGroup:
         _mark_slots(target, base + CreatedSlot.KEYWORDS,
                     (keyword_index(str(keyword)) for keyword in self.keywords))
 
-    def _write_counters(self, target: list[float], known: list[bool], base: int) -> None:
+    def _write_counters(self, target: list[float], base: int) -> None:
         other = base + CreatedSlot.COUNTERS + len(COUNTER_TYPES)
-        if self.counters is None:
-            for column in range(base + CreatedSlot.COUNTERS, other + 1):
-                known[column] = False
-            return
-        for counter_type, amount in self.counters.items():
+        for counter_type, amount in (self.counters or {}).items():
             name = str(counter_type)
             column = (
                 base + CreatedSlot.COUNTERS + COUNTER_TYPES.index(name)

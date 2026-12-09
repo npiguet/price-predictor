@@ -1102,6 +1102,8 @@ The outputs of `rules/gen3-fields.json` the model has, every one but `out.game_l
   | counters | one per counter type, then other |
   | kind | token, effect, card |
   | types, subtypes, keywords | one per card type, subtype and keyword |
+
+- A slot no group fills supervises its present flag alone, at 0.
 - `keywords_gained` and `keywords_lost` cover every keyword Forge knows.
 - The subtype list is every subtype of Forge's `TypeLists.txt`, in its order; the keyword list
   is the overlay keywords, then every keyword of Forge's `Keyword` enum alphabetically.

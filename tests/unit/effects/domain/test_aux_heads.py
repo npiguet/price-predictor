@@ -28,6 +28,7 @@ from effects.domain.field_types import FieldType
 from effects.domain.input_vocabularies import CARD_TYPES, MANA_SYMBOLS
 from effects.domain.output_layout import (
     CREATED_KINDS,
+    CREATED_OBJECT_SLOTS,
     CREATED_OBJECTS_WIDTH,
     CREATED_SLOT_WIDTH,
     DAY_NIGHT_CHANGES,
@@ -293,14 +294,13 @@ class TestCreatedObjects:
         _, known = created_objects_targets(silent)
         unknown = {column for column, said in enumerate(known[:CREATED_SLOT_WIDTH]) if not said}
         assert unknown == set(range(CreatedSlot.COUNTERS, CreatedSlot.OTHER_CONTROLLER + 1))
-        assert all(known[CREATED_SLOT_WIDTH:])
 
     def test_the_collector_s_token_event_says_every_column(self):
         """The collector writes the sample token's controller and counters
         (025 ``record-schema-delta.md``, ``token_created``), so a real token
         group trains every column of its slot."""
         _, known = created_objects_targets(_fixture()[f"{_RUN}.2-mwqvqdxrusnv.201"])
-        assert all(known)
+        assert all(known[:CREATED_SLOT_WIDTH])
 
     def test_a_token_event_naming_its_controller_and_counters_trains_them(self):
         target, known = created_objects_targets(_resolution(Event(
@@ -312,6 +312,23 @@ class TestCreatedObjects:
         )))
         assert known[CreatedSlot.OTHER_CONTROLLER] and target[CreatedSlot.OTHER_CONTROLLER] == 1.0
         assert target[CreatedSlot.COUNTERS] == 3.0  # P1P1 leads the counter list
+
+    def test_an_empty_slot_trains_its_present_flag_alone(self):
+        """A slot no group fills says the group is absent and nothing else:
+        its other columns describe no group."""
+        _, known = created_objects_targets(_fixture()[f"{_RUN}.2-mwqvqdxrusnv.201"])
+        for slot in range(1, CREATED_OBJECT_SLOTS):
+            base = slot * CREATED_SLOT_WIDTH
+            said = {column for column in range(CREATED_SLOT_WIDTH) if known[base + column]}
+            assert said == {CreatedSlot.PRESENT}
+        assert known[-1]  # the overflow flag
+
+    def test_a_record_creating_nothing_trains_every_present_flag_and_the_overflow(self):
+        target, known = created_objects_targets(_resolution())
+        said = {column for column, flag in enumerate(known) if flag}
+        assert said == {slot * CREATED_SLOT_WIDTH + CreatedSlot.PRESENT
+                        for slot in range(CREATED_OBJECT_SLOTS)} | {CREATED_OBJECTS_WIDTH - 1}
+        assert not any(target)
 
     def test_cards_made_and_effect_objects_are_groups_of_their_own_kinds(self):
         target, _ = created_objects_targets(_resolution(
