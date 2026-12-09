@@ -40,7 +40,7 @@ records the baseline.
 | `--probabilities-output FILE` | none | also write each listed rule's records per registered polarity here, the file `match-outcomes` computes its directed-fork probabilities from (below); nothing is written without it |
 | `--count-per-polarity N` | 100 | the records each polarity (`fires`, `does_not_fire`) of a rule needs; written into the file as `count_per_polarity` |
 | `--cards-folder DIR` | `output/cardsfolder` | the converted tree whose card names the wording list uses |
-| `--forge-editions-path DIR` | `../forge/forge-gui/res/editions/` | Forge's editions: a card no sealed pool deals (every listing an `Online` or `Funny` edition's or a `[rebalanced]` section's, `Promo` editions not judged, or a name starting `A-`) leaves the wording list |
+| `--forge-editions-path DIR` | `../forge/forge-gui/res/editions/` | Forge's editions: a card no sealed pool deals (every listing an `Online`, `Funny` or `Other` edition's or a `[rebalanced]` section's, `Promo` editions not judged, or a name starting `A-`) leaves the wording list |
 
 Writes `rules/directed-fork-rules.txt` (FR-014b: the rules of `ALWAYS_DIRECTED`, 704.5f and 702.98a,
 each printed with its reason, and every rule with fewer than 100 `fires`
@@ -237,7 +237,7 @@ shards by suffix).
 | Flag | Default | Meaning |
 |---|---|---|
 | `--wording-cards PATH` | none | one card name per line; a coverage round over them |
-| `--forge-editions-path DIR` | `../forge/forge-gui/res/editions/` | Forge's editions: no card no sealed pool deals (every listing an `Online` or `Funny` edition's or a `[rebalanced]` section's, `Promo` editions not judged, or a name starting `A-`) is a unit or decked, in any round, and no record acting through one is credited; exit 1 when the folder is missing or holds no edition file; listed among the run manifest's inputs |
+| `--forge-editions-path DIR` | `../forge/forge-gui/res/editions/` | Forge's editions: no card no sealed pool deals (every listing an `Online`, `Funny` or `Other` edition's or a `[rebalanced]` section's, `Promo` editions not judged, or a name starting `A-`) is a unit or decked, in any round, and no record acting through one is credited; exit 1 when the folder is missing or holds no edition file; listed among the run manifest's inputs |
 | `--count-from DIR` | none | repeatable; an earlier run's records directory whose coverage counts toward satisfaction, read once at the start and never written |
 | `--count-dropped-events` | off | as `match-outcomes` |
 | `--max-records-per-game N` | 5000 | as `match-outcomes` |
@@ -594,7 +594,7 @@ round's line is preceded by `directed fork probabilities: <rule> <p> (<shorter p
 | Flag | Default | Meaning |
 |---|---|---|
 | `--round untargeted\|steered` | `untargeted` | which altered-card round runs (FR-058a, FR-058c) |
-| `--forge-editions-path DIR` | `../forge/forge-gui/res/editions/` | Forge's editions: no altered card, untargeted or steered, is made of a card no sealed pool deals (every listing an `Online` or `Funny` edition's or a `[rebalanced]` section's, `Promo` editions not judged, or a name starting `A-`); exit 1 when the folder is missing or holds no edition file; listed among the run manifest's inputs |
+| `--forge-editions-path DIR` | `../forge/forge-gui/res/editions/` | Forge's editions: no altered card, untargeted or steered, is made of a card no sealed pool deals (every listing an `Online`, `Funny` or `Other` edition's or a `[rebalanced]` section's, `Promo` editions not judged, or a name starting `A-`); exit 1 when the folder is missing or holds no edition file; listed among the run manifest's inputs |
 | `--altered-card-games N` | 2 | games each altered card is played to |
 | `--no-progress-rounds N` | 3 | rounds without a new game before an altered card retires |
 | `--rule-counts PATH` | — | steered only, required there: `rule-counts` over the corpus being collected |
@@ -639,7 +639,7 @@ Behaviour:
   and the build warns with the share of games dropped. Exit 1 before `--output` is touched when
   none of the gen-3 games has a marker.
 - Writes no record any of whose acting keys is an excluded card's script (every listing of the
-  card in `--forge-editions-path` is an `Online` or `Funny` edition's or a `[rebalanced]`
+  card in `--forge-editions-path` is an `Online`, `Funny` or `Other` edition's or a `[rebalanced]`
   section's, or its name starts with `A-`) or an altered copy of one, in any stratum, in both passes: `dropped-excluded-card`
   in `per_stratum`; the manifest records `excluded_cards_digest`, inside its digest. Exit 1
   before `--output` is touched when the folder does not exist or holds no edition file.

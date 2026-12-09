@@ -4,7 +4,8 @@ editions, and Alchemy's rebalanced cards.
 A sealed pool is opened from a sealed-legal set's boosters, and the connector
 keeps every edition of type ``ONLINE`` (Magic Online and Arena releases,
 Alchemy among them) or ``FUNNY`` (the Un-sets) out of that list
-(``BoosterTemplates.NOT_SEALED_LEGAL_TYPES``). A card is **excluded** when
+(``BoosterTemplates.NOT_SEALED_LEGAL_TYPES``); the corpus adds ``OTHER``
+(Vanguard). A card is **excluded** when
 every listing of it in Forge's editions (``forge-gui/res/editions/*.txt``),
 an edition of type ``PROMO`` left out (a promo reprint alone keeps no card
 in), is such an edition's, or a ``[rebalanced]`` section's (Alchemy's rebalanced
@@ -33,6 +34,12 @@ from effects.domain.provenance import SourceTree, split_script_file
 #: The edition types no sealed-legal set has, as Forge's ``CardEdition.Type``
 #: names them (``BoosterTemplates.NOT_SEALED_LEGAL_TYPES``).
 NOT_SEALED_LEGAL_TYPES: frozenset[str] = frozenset({"ONLINE", "FUNNY"})
+#: The edition types a card listed only in is excluded: the sealed rule's,
+#: and ``OTHER``, the corpus's own addition. Forge's two ``OTHER`` editions
+#: are Vanguard's (Magic Online Avatars, Vanguard Series), whose avatars no
+#: format the corpus serves plays; the sealed rule never needed them, since
+#: neither edition has a booster to open.
+EXCLUDED_EDITION_TYPES: frozenset[str] = NOT_SEALED_LEGAL_TYPES | {"OTHER"}
 
 #: The edition type no listing of which is judged: a promo reprint (Arena
 #: League's Booster Tutor) neither keeps a card in nor lists it.
@@ -85,7 +92,7 @@ class Edition:
 
     def dealt(self, section: str) -> bool:
         """Whether a listing in ``section`` is a printing a sealed pool can deal."""
-        return self.type not in NOT_SEALED_LEGAL_TYPES and section != REBALANCED_SECTION
+        return self.type not in EXCLUDED_EDITION_TYPES and section != REBALANCED_SECTION
 
 
 def parse_edition(text: str) -> Edition:
@@ -128,7 +135,7 @@ class ExcludedCards:
 
     @classmethod
     def of(cls, editions: Iterable[Edition]) -> ExcludedCards:
-        """The cards every listing of which is an online or Un-set edition's,
+        """The cards every listing of which is an online, Un-set or Vanguard edition's,
         or a rebalanced section's, a promo edition's listings left out."""
         listed: set[str] = set()
         dealt: set[str] = set()

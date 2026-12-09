@@ -131,7 +131,7 @@ class CollectorConfig:
     holdout: HoldoutRule = HoldoutRule()
     forge_editions_path: Path = field(
         default=Path(default_paths.DEFAULT_FORGE_EDITIONS_PATH), metadata={"help": (
-            "Forge's editions: no card no sealed pool deals (listed only in Online or "
+            "Forge's editions: no card no sealed pool deals (listed only in Online, Other or "
             "Funny editions, or an Alchemy rebalanced A- card) is dealt, nor an altered "
             f"copy of one (default: {default_paths.DEFAULT_FORGE_EDITIONS_PATH})"
         )},

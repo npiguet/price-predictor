@@ -8,6 +8,7 @@ import re
 import pytest
 
 from effects.domain.card_printings import (
+    EXCLUDED_EDITION_TYPES,
     LISTING_SECTIONS,
     NOT_SEALED_LEGAL_TYPES,
     ExcludedCards,
@@ -107,14 +108,24 @@ def test_the_digest_follows_the_excluded_set_alone():
     assert len(one) == 2
 
 
-def test_the_excluded_types_are_the_connector_s_unsealed_types():
-    """``BoosterTemplates.NOT_SEALED_LEGAL_TYPES`` keeps these editions out of
-    every sealed pool; the exclusion must name the same types."""
+def test_the_excluded_types_are_the_connector_s_unsealed_types_and_other():
+    """``BoosterTemplates.NOT_SEALED_LEGAL_TYPES`` keeps Online and Funny
+    editions out of every sealed pool; the corpus adds Other (Vanguard)."""
     source = connector_source("BoosterTemplates.java")
     declared = re.search(r"NOT_SEALED_LEGAL_TYPES\s*=\s*EnumSet\.of\(([^)]*)\)", source)
     assert declared is not None
     names = {part.strip().removeprefix("CardEdition.Type.") for part in declared[1].split(",")}
     assert names == NOT_SEALED_LEGAL_TYPES
+    assert EXCLUDED_EDITION_TYPES == NOT_SEALED_LEGAL_TYPES | {"OTHER"}
+
+
+def test_a_card_only_other_editions_list_is_excluded():
+    """Forge's two Other editions are Vanguard's (Magic Online Avatars,
+    Vanguard Series)."""
+    excluded = _excluded(_edition("Other", "Maelstrom Archangel Avatar"),
+                         _edition("Other", "Gerrard"), _edition("Core", "Gerrard"))
+    assert excluded.excludes("Maelstrom Archangel Avatar")
+    assert not excluded.excludes("Gerrard")
 
 
 def test_the_listing_sections_are_forge_s_collector_number_sections():

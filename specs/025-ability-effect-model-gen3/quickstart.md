@@ -255,7 +255,7 @@ first:
 
 The any-target coverage round's `--wording-cards` file (FR-038), `$anyTargetCards`, is every card
 with an activated `AB$ DealDamage` line targeting `ValidTgts$ Any`, one lower-case name per line,
-less the cards no sealed pool deals (listed only by Online or Funny editions, Promo editions aside, or Alchemy's rebalanced `A-` cards).
+less the cards no sealed pool deals (listed only by Online, Funny or Other editions, Promo editions aside, or Alchemy's rebalanced `A-` cards).
 The block below sets it, and writes it with `scripts/any_target_cards.py` when its run directory
 holds none (the 2026-12-06 list holds 240 cards, every one with converted text):
 
