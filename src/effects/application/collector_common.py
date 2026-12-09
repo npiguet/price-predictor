@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING
 
 from effects.domain import default_paths
 from effects.domain.card_names import fold_card_name
+from effects.domain.card_printings import ExcludedCards
 from effects.domain.collection_caps import CollectionCaps
 from effects.domain.split import HoldoutRule
 from price_predictor.domain.worker_status import ALLOW_DEGRADED_HELP
@@ -128,6 +129,25 @@ class CollectorConfig:
     #: credits a game to a held-out text by it. Given the flags
     #: ``build-corpus`` is, so the three agree.
     holdout: HoldoutRule = HoldoutRule()
+    forge_editions_path: Path = field(
+        default=Path(default_paths.DEFAULT_FORGE_EDITIONS_PATH), metadata={"help": (
+            "Forge's editions: no card no sealed pool deals (listed only in Online or "
+            "Funny editions, or an Alchemy rebalanced A- card) is dealt, nor an altered "
+            f"copy of one (default: {default_paths.DEFAULT_FORGE_EDITIONS_PATH})"
+        )},
+    )
+
+    def excluded_cards(self) -> ExcludedCards:
+        """The cards no sealed pool deals (``card_printings``), from
+        ``--forge-editions-path``: ``FileNotFoundError`` when the folder is
+        missing or holds no edition file, since read as none it would deal
+        every one."""
+        from effects.infrastructure.card_editions import read_excluded_cards
+
+        excluded = read_excluded_cards(self.forge_editions_path)
+        logger.info("%d card(s) no sealed pool deals, from %s, are dealt to no deck.",
+                    len(excluded), self.forge_editions_path)
+        return excluded
 
     @property
     def source_trees(self) -> SourceTrees:

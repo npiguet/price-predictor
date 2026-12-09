@@ -24,8 +24,10 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from effects.domain.altered_card_scripts import altered_card_source
 from effects.domain.canonical_digest import canonical_sha256
 from effects.domain.card_names import fold_card_name
+from effects.domain.provenance import SourceTree, split_script_file
 
 #: The edition types no sealed-legal set has, as Forge's ``CardEdition.Type``
 #: names them (``BoosterTemplates.NOT_SEALED_LEGAL_TYPES``).
@@ -106,6 +108,11 @@ def parse_edition(text: str) -> Edition:
     return Edition(edition_type, tuple(listings))
 
 
+#: The source trees whose scripts are cards a pool could deal, or altered
+#: copies of them; a token script is neither.
+_CARD_TREES = frozenset({SourceTree.CARDSFOLDER, SourceTree.ALTERED_CARD_SCRIPTS})
+
+
 @dataclass(frozen=True, slots=True)
 class ExcludedCards:
     """The cards no sealed pool deals: ``names``, the ones the editions list
@@ -133,6 +140,18 @@ class ExcludedCards:
         spelling) is excluded."""
         key = card_key(name)
         return key in self.names or key.startswith(REBALANCED_PREFIX)
+
+    def excludes_script(self, script_file: str, card: str | None) -> bool:
+        """Whether ``script_file``, whose sidecar names ``card``, is an excluded
+        card's script or an altered copy of one (named ``<source> Altered
+        <digest>``, :func:`altered_card_source`). A token script, or a script
+        with no sidecar (``card`` None), is no card's."""
+        tree = split_script_file(script_file)[0]
+        if card is None or tree not in _CARD_TREES:
+            return False
+        if tree == SourceTree.ALTERED_CARD_SCRIPTS:
+            card = altered_card_source(card)
+        return card is not None and self.excludes(card)
 
     @property
     def digest(self) -> str:

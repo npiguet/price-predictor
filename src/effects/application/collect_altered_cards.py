@@ -95,13 +95,6 @@ class CollectAlteredCardsConfig(CollectorConfig):
             "Forge's source card scripts: an altered card is a script Forge must load"
         )},
     )
-    forge_editions_path: Path = field(
-        default=Path(default_paths.DEFAULT_FORGE_EDITIONS_PATH), metadata={"help": (
-            "Forge's editions: no altered card is made of a card no sealed pool deals "
-            "(listed only in Online or Funny editions, or an Alchemy rebalanced A- card) "
-            f"(default: {default_paths.DEFAULT_FORGE_EDITIONS_PATH})"
-        )},
-    )
     #: The help names the default as typed, trailing slash and all.
     altered_card_scripts: Path = field(kw_only=True, metadata={"help": (
         "Where perturbed scripts are written, an inputs run "
@@ -491,13 +484,10 @@ def _generate(
 
 
 def excluded_cards(config: CollectAlteredCardsConfig) -> ExcludedCards:
-    """The cards no sealed pool deals, from ``--forge-editions-path``; aborts
-    when the folder is missing or holds no edition file, since read as none
-    it would make altered cards of every one."""
-    from effects.infrastructure.card_editions import read_excluded_cards
-
+    """:meth:`CollectorConfig.excluded_cards`; aborts when the folder is
+    missing or holds no edition file."""
     try:
-        return read_excluded_cards(config.forge_editions_path)
+        return config.excluded_cards()
     except FileNotFoundError as exc:
         logger.error("%s", exc)
         raise CollectorAbort from exc

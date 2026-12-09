@@ -18,7 +18,7 @@ from tests.unit.effects.application.collect_coverage_support import (
     _turn_action,
 )
 from tests.unit.effects.domain.test_coverage import _record
-from tests.unit.effects.file_builders import write_plain_shard
+from tests.unit.effects.file_builders import EDITIONS_FIXTURE, write_plain_shard
 from tests.unit.effects.record_builders import make_entity
 
 # ── what a coverage count credits (the generation) ──
@@ -62,6 +62,50 @@ class TestOnlyWhatBuildCorpusKeepsCounts:
         ])
 
         assert count_shard(shard).credits == {"shock": 1}
+
+
+class TestARecordActingThroughAnExcludedCardCreditsNothing:
+    """build-corpus drops such a record (``card_printings``), so it moves no
+    card toward its target, in the card run or the held-out round."""
+
+    @staticmethod
+    def _shard(tmp_path, stem: str, card: str):
+        from dataclasses import replace
+
+        from effects.domain.provenance import ProvenanceKey, ProvenanceSidecar, SidecarLine
+        from tests.unit.effects.file_builders import write_ended_shard, write_sidecar
+
+        key = ProvenanceKey(f"cardsfolder/a/{stem}.txt", 0, "spell", 0)
+        write_sidecar(ProvenanceSidecar(card=card, script_file=key.script_file, lines=(
+            SidecarLine(0, "spell", (key,), script_text="SP$ Draw | NumCards$ 2",
+                        prose_offset=0),)),
+            tmp_path / "cardsfolder" / "a" / f"{stem}.provenance.json")
+        record = replace(_record([make_entity("E1", card)], source="E1"), ability=(key,))
+        shard = tmp_path / "records" / f"run.0-{stem}.jsonl.gz"
+        write_ended_shard(shard, [record])
+        return shard, {"cardsfolder": tmp_path / "cardsfolder"}
+
+    def test_the_card_run_credits_nothing(self, tmp_path):
+        from effects.application.coverage_counting import count_shard
+        from effects.domain.card_printings import ExcludedCards
+
+        excluded = ExcludedCards(frozenset({"oracle of the alpha"}))
+        shard, roots = self._shard(tmp_path, "oracle", "oracle of the alpha")
+        assert count_shard(shard, roots=roots, excluded=excluded).credits == {}
+        shard, roots = self._shard(tmp_path, "shock", "shock")
+        assert count_shard(shard, roots=roots, excluded=excluded).credits == {"shock": 1}
+
+    def test_the_held_out_round_counts_no_game(self, tmp_path):
+        from effects.application.coverage_counting import count_text_shard
+        from effects.domain.card_printings import ExcludedCards
+
+        held_out = _holding({"SP$ Draw | NumCards$ 2"})
+        shard, roots = self._shard(tmp_path, "a_oracle", "a-oracle of the alpha")
+        assert count_text_shard(shard, roots=roots, held_out=held_out,
+                                excluded=ExcludedCards()).games == {}
+        shard, roots = self._shard(tmp_path, "oracle", "oracle of the alpha")
+        assert count_text_shard(shard, roots=roots, held_out=held_out,
+                                excluded=ExcludedCards()).games
 
 
 class TestAnOlderRecordStopsTheCount:
@@ -129,6 +173,7 @@ class TestTheCountersUseTheRunsWorkers:
         with patch.object(collect_coverage, "consult_castability", return_value={}), \
                 patch.object(collect_coverage.CoverageCounter, "update", _spy):
             collect_coverage.run(CollectCoverageConfig(
+    forge_editions_path=EDITIONS_FIXTURE,
                 effect_records=tmp_path / "records", cards_folders=(cards,),
                 target_records=1, decks_per_round=1, no_progress_rounds=1, workers=7,
             ))

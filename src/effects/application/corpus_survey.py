@@ -52,7 +52,6 @@ from typing import TYPE_CHECKING
 
 from effects.application.parallel_map import run_parallel
 from effects.application.rule_counts import RuleCounts
-from effects.domain.altered_card_scripts import altered_card_source
 from effects.domain.card_printings import ExcludedCards
 from effects.domain.closed_list_misses import closed_list_misses
 from effects.domain.condition_balance import CONDITION_CLASSES, condition_key, read_condition
@@ -71,7 +70,7 @@ from effects.domain.output_list_survey import keywords_named, subtypes_named
 from effects.domain.protection_copies import CopyDraw, protection_copy
 from effects.domain.protection_model import PROTECTION_RULES, rules_offered
 from effects.domain.protection_opportunities import qualify
-from effects.domain.provenance import JOIN_GAP_KINDS, KeyResolution, ProvenanceKey, SourceTree
+from effects.domain.provenance import JOIN_GAP_KINDS, KeyResolution, ProvenanceKey
 from effects.domain.record_quality import QualityDefect, record_refusal
 from effects.domain.record_reading import RecordReading
 from effects.domain.records import (
@@ -131,11 +130,6 @@ def protection_hash(record_id: str, *, seed: int) -> RecordHash:
     """The hash a record's protection copies (FR-058) are planned under: a
     second, distinct entry beside the record's own in the rule budgets."""
     return record_hash(f"{record_id}~pc", seed=seed)
-
-
-#: The source trees whose scripts are cards a sealed pool could deal, or
-#: altered copies of them; a token script is neither.
-_CARD_TREES = frozenset({SourceTree.CARDSFOLDER, SourceTree.ALTERED_CARD_SCRIPTS})
 
 
 class WorkerContext:
@@ -253,24 +247,18 @@ class WorkerContext:
 
     def _excluded_script(self, key: ProvenanceKey) -> bool:
         """Whether ``key``'s script is an excluded card's, named by its
-        sidecar's ``card``: a card tree's script by its card, an altered card's
-        by the card it was made from (``altered_card_source``). A token script,
-        or a script with no sidecar, is no excluded card's."""
+        sidecar's ``card`` (``ExcludedCards.excludes_script``)."""
         script_file = key.script_file
         if script_file not in self._excluded_scripts:
             self._excluded_scripts[script_file] = self._names_excluded_card(key)
         return self._excluded_scripts[script_file]
 
     def _names_excluded_card(self, key: ProvenanceKey) -> bool:
-        if key.tree not in _CARD_TREES:
-            return False
         try:
             card = self.sidecars.get(key.script_file).card
         except KeyError:
-            return False
-        if key.tree == SourceTree.ALTERED_CARD_SCRIPTS:
-            card = altered_card_source(card)
-        return card is not None and self.read.excluded.excludes(card)
+            card = None
+        return self.read.excluded.excludes_script(key.script_file, card)
 
     def held_out_text(self, keys: Keys) -> str | None:
         """The held-out script text these acting keys resolve to, normalized,

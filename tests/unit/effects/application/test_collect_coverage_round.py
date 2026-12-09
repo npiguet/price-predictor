@@ -11,7 +11,7 @@ import pytest
 from effects.application.collect_coverage import CollectCoverageConfig
 from tests.unit.effects.application.collect_coverage_support import _convert_acting_line
 from tests.unit.effects.domain.test_coverage import _record
-from tests.unit.effects.file_builders import PlainShard, write_plain_shard
+from tests.unit.effects.file_builders import EDITIONS_FIXTURE, PlainShard, write_plain_shard
 from tests.unit.effects.record_builders import make_entity
 
 
@@ -26,6 +26,7 @@ def _one_card_run(
         "name: aa\nmana cost: {G}\ntypes: creature\n", encoding="utf-8",
     )
     return CollectCoverageConfig(
+    forge_editions_path=EDITIONS_FIXTURE,
         effect_records=tmp_path / "records",
         cards_folders=(cards,),
         target_records=target_records,
@@ -95,6 +96,7 @@ class TestTheRoundPlaysTheComputedDecks:
         with patch.object(collect_coverage, "consult_castability", return_value={}):
             collect_coverage.run(
                 collect_coverage.CollectCoverageConfig(
+    forge_editions_path=EDITIONS_FIXTURE,
                     effect_records=tmp_path / "records",
                     cards_folders=(cards,),
                     target_records=10,

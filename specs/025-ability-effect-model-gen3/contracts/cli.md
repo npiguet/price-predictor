@@ -237,6 +237,7 @@ shards by suffix).
 | Flag | Default | Meaning |
 |---|---|---|
 | `--wording-cards PATH` | none | one card name per line; a coverage round over them |
+| `--forge-editions-path DIR` | `../forge/forge-gui/res/editions/` | Forge's editions: no card no sealed pool deals (every listing an `Online` or `Funny` edition's or a `[rebalanced]` section's, or a name starting `A-`) is a unit or decked, in any round, and no record acting through one is credited; exit 1 when the folder is missing or holds no edition file; listed among the run manifest's inputs |
 | `--count-from DIR` | none | repeatable; an earlier run's records directory whose coverage counts toward satisfaction, read once at the start and never written |
 | `--count-dropped-events` | off | as `match-outcomes` |
 | `--max-records-per-game N` | 5000 | as `match-outcomes` |

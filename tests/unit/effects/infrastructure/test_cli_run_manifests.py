@@ -93,6 +93,11 @@ def test_collect_altered_cards_records_the_editions_it_excluded_cards_from():
     assert Path("forge/editions") in cli.RUN_MANIFESTS["collect-altered-cards"].input_paths(args)
 
 
+def test_collect_coverage_records_the_editions_it_excluded_cards_from():
+    args = parse_cli(["collect-coverage", "--forge-editions-path", "forge/editions"])
+    assert Path("forge/editions") in cli.RUN_MANIFESTS["collect-coverage"].input_paths(args)
+
+
 def test_a_collector_records_in_the_corpus_it_extends():
     corpus = "output/effects/gen3/records/2026-11-13-depleted"
     args = parse_cli(["collect-coverage", "--training-corpus", corpus])

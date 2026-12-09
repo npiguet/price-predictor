@@ -236,7 +236,7 @@ RUN_MANIFESTS: ManifestTable = {
     ),
     "extract-keyword-definitions": Writes("output", file=True),
     "collect-coverage": Writes(
-        _collection_dir, inputs=("cards_folders", _collection_inputs),
+        _collection_dir, inputs=("cards_folders", "forge_editions_path", _collection_inputs),
     ),
     "build-corpus": Writes(
         "output", when=lambda args: not args.verify,

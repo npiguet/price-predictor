@@ -610,7 +610,8 @@ keyed as `attributed_to` spells the segment; `[]` where none resolved.
 - A coverage round targets cards with an activated "any target" damage ability.
 - A coverage round targets the cards named in the scenarios of the rules § 6 registers for
   their gen-2 counts.
-- Neither round's list holds an excluded card (§ 12.4).
+- Neither round's list holds an excluded card (§ 12.4), and no coverage round, the card run
+  and the held-out round included, decks one or credits a record acting through one.
 
 ## 8.12 Keying, random player and dropped events
 
@@ -1551,6 +1552,7 @@ python -m sealed match-outcomes
 
 python -m effects collect-coverage
     [--wording-cards PATH]               cards for the "any target" coverage round (§ 8.11)
+    [--forge-editions-path DIR]          default ../forge/forge-gui/res/editions/; the excluded cards (§ 12.4)
 
 python scripts/effect_knowledge_probes/run.py --freeze-probe-set
     --corpus DIR                         the curated corpus the selection set is frozen for
