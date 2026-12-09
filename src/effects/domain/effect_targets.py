@@ -259,12 +259,14 @@ def unsupervised_kind(event: Event) -> str | None:
     else None: a change of Forge's hidden keywords (its text, ``CARDNAME can't
     block.``, names no keyword column), a reveal from any zone but a library
     (``library_events`` reads a library's only), a name change and a mana cost
-    change (no column in the gen-3 layout)."""
+    change (no column in the gen-3 layout), and a card made outside the game
+    (``card_made``: build-corpus drops every card whose script makes one,
+    ``card_printings``, so no kept record carries it and no column reads it)."""
     if event.type is EventType.KEYWORD_CHANGE and event.params.get("hidden"):
         return "hidden_keyword_change"
     if event.type is EventType.CARD_REVEALED and not _from_a_library(event):
         return "card_revealed_off_library"
-    if event.type in (EventType.NAME_CHANGE, EventType.MANA_COST_CHANGE):
+    if event.type in (EventType.NAME_CHANGE, EventType.MANA_COST_CHANGE, EventType.CARD_MADE):
         return event.type.value
     return None
 

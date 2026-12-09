@@ -71,7 +71,7 @@ def test_the_heads_keep_their_widths():
     """Gen-3's widths (root spec § 11.3) over every subtype and keyword Forge
     knows: 565 subtypes and 203 keywords. The per-entity head is 1,100 columns
     beside the lists plus a gained and a lost column per subtype and keyword
-    (932 of the 1,132 for the 233 counter fields); a created-objects slot is 34
+    (932 of the 1,132 for the 233 counter fields); a created-objects slot is 33
     columns beside the lists plus one per subtype and keyword, and the head holds
     four slots and one column besides. The verdict head's 169 are 136 for the
     cost adjustment's 34 mana symbols and 4 for the resolution outcome (FR-052:
@@ -80,7 +80,7 @@ def test_the_heads_keep_their_widths():
     listed = len(SUBTYPES_CHANGED) + len(KEYWORDS_CHANGED)
     assert (len(SUBTYPES_CHANGED), len(KEYWORDS_CHANGED)) == (565, 203)
     assert PER_ENTITY_WIDTH == 1100 + 2 * listed
-    assert CREATED_SLOT_WIDTH == 34 + listed
+    assert CREATED_SLOT_WIDTH == 33 + listed
     assert CREATED_OBJECTS_WIDTH == 4 * CREATED_SLOT_WIDTH + 1
     assert VERDICT_WIDTH == 169
     assert GLOBAL_WIDTH == 7

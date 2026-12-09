@@ -576,8 +576,6 @@ class CreatedKind(StrEnum):
     TOKEN = "token"
     #: An effect object Forge builds in the command zone for a lasting effect.
     EFFECT = "effect"
-    #: A card made outside the game (``MakeCard``).
-    CARD = "card"
 
 
 CREATED_KINDS: tuple[str, ...] = tuple(kind.value for kind in CreatedKind)

@@ -1096,8 +1096,10 @@ The outputs of `rules/gen3-fields.json` the model has, every one but `out.game_l
   tutor, and gains `shuffle`.
 - Each created-objects group carries a binary for being controlled by a player other than
   the actor, its subtypes, its counters per type, and a group kind for effect objects (an
-  emblem and a delayed trigger are each one) and cards made outside the game. A record's
-  continuous effects group by their layers, and all its delayed triggers form one group.
+  emblem and a delayed trigger are each one). A record's continuous effects group by their
+  layers, and all its delayed triggers form one group. A card made outside the game
+  (`card_made`) is no group, and no output column reads the event: no kept record carries
+  one (§ 12.4).
 - The created-objects head's loss has one term per list of a slot's columns, each summed
   over its columns and the four slots, and one term for the overflow flag:
 
@@ -1105,7 +1107,7 @@ The outputs of `rules/gen3-fields.json` the model has, every one but `out.game_l
   |---|---|
   | present, scripted, count, power, toughness, other controller | one each |
   | counters | one per counter type, then other |
-  | kind | token, effect, card |
+  | kind | token, effect |
   | types, subtypes, keywords | one per card type, subtype and keyword |
 
 - A slot no group fills supervises its present flag alone, at 0.
@@ -1123,7 +1125,7 @@ The outputs of `rules/gen3-fields.json` the model has, every one but `out.game_l
   `scripts/scan_output_vocabularies.py` writes them from Forge, and with them the output widths
   (565 subtypes and 203 keywords).
 - With those lists the per-entity head is 2,668 columns (299 fields, 932 of the columns for
-  the 233 counter fields), each created-objects slot 802 columns (3,209 for the head), the
+  the 233 counter fields), each created-objects slot 801 columns (3,205 for the head), the
   verdict head 169, the global head 7 and the value head 541.
 - Every named counter other than a keyword counter gets a signed-delta output.
 - `tap_state` is supervised on the anchor of an attackers record carrying

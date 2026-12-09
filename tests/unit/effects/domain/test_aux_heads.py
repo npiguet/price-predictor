@@ -405,19 +405,25 @@ class TestCreatedObjects:
         assert groups == [(1.0, 2.0), (1.0, 1.0)]
         assert known[CreatedSlot.COUNT] and known[CreatedSlot.KIND]
 
-    def test_cards_made_and_effect_objects_are_groups_of_their_own_kinds(self):
+    def test_a_card_made_is_no_group_and_no_kind(self):
+        """No kept record carries ``card_made``: build-corpus drops every card
+        whose script uses MakeCard (``card_printings``), Forge's one writer of
+        it, so the head has no card kind and the event no column."""
+        from effects.domain.effect_targets import unsupervised_kind
+
+        made = Event(type=EventType.CARD_MADE,
+                     params={"card_name": "Lightning Bolt", "count": 2, "to_zone": "Hand"})
         target, _ = created_objects_targets(_resolution(
-            Event(type=EventType.CARD_MADE,
-                  params={"card_name": "Lightning Bolt", "count": 2, "to_zone": "Hand"}),
-            Event(type=EventType.CONTINUOUS_EFFECT_CREATED, params={"layers": "Unblockable"}),
+            made, Event(type=EventType.CONTINUOUS_EFFECT_CREATED, params={"layers": "Unblockable"}),
         ))
-        kinds = {
-            CREATED_KINDS[target[base + CreatedSlot.KIND:base + CreatedSlot.TYPES].index(1.0)]:
-                target[base + CreatedSlot.COUNT]
+        kinds = [
+            CREATED_KINDS[target[base + CreatedSlot.KIND:base + CreatedSlot.TYPES].index(1.0)]
             for base in range(0, CREATED_OBJECTS_WIDTH - 1, CREATED_SLOT_WIDTH)
             if target[base + CreatedSlot.PRESENT]
-        }
-        assert kinds == {"card": 2.0, "effect": 1.0}
+        ]
+        assert kinds == ["effect"]
+        assert CREATED_KINDS == ("token", "effect")
+        assert unsupervised_kind(made) == "card_made"
 
 
 class TestRecordHeadLosses:

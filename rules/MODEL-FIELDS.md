@@ -256,8 +256,8 @@ its set-aside ability's run.
 - `created_objects`: up to four groups of created objects, then an overflow flag. Each group:
   present, scripted (has a token script), count, power, toughness, counters per type (P1P1, M1M1,
   LOYALTY, CHARGE, TIME, STUN, SHIELD, OIL, POISON, EXPERIENCE, KI, LEVEL, LORE, DEFENSE, other),
-  controlled by a player other than the actor, kind (token, effect object, emblem or delayed
-  trigger, card made outside the game; a record's delayed triggers are one group), card types, subtypes (565), keywords (203). No name. A slot no group fills
+  controlled by a player other than the actor, kind (token, or effect object: an emblem or a
+  delayed trigger; a record's delayed triggers are one group), card types, subtypes (565), keywords (203). No name. A slot no group fills
   trains its present flag alone. A token group trains power and toughness only when it is a
   creature or a Vehicle, and its types, subtypes, keywords, power and toughness only when its
   event carries characteristics (whether it is scripted, too, when the event names no token
@@ -306,6 +306,8 @@ are no heads-line output.
   stack.
 - **Resolution**: `conditions_met`; the random results (inputs, not outputs).
 - **Continuous contributions**: `hidden_keywords`, a name change.
+- **A card made outside the game** (`card_made`): no kept record carries one, since
+  `build-corpus` drops every card whose script uses `MakeCard`, its one writer.
 - **Fields with no writer**: `protector_changed` (Forge publishes nothing).
 - **Designation changes other than goad and phasing**: monstrous, renowned, suspected, saddled,
   ring_bearer, solved and the rest are read as inputs, but no event writes their change and no
@@ -393,7 +395,7 @@ plus `SnapshotLinks.java`, `ol` = `output_layout.py`, `et` = `effect_targets.py`
 |---|---|---|
 | `ext.zone_outcome` | built differently | entered, shuffled_into_library, to_command, ceased_to_exist, phased_in added; library_bottom set from the move's library position; but a library card below the top gets no target, so only the top card and exiled-with slots gain targets |
 | `ext.library_events` | built | `shuffle` added; scry, surveil, tutor from the look-at's mode |
-| `ext.created_objects` | built | other-controller bit, subtypes (565), counters over 14 types plus other, kind token/effect/card (an emblem is an effect group) |
+| `ext.created_objects` | built | other-controller bit, subtypes (565), counters over 14 types plus other, kind token/effect (an emblem is an effect group) |
 | `ext.counter_types` | built differently | keyword counters read as granted keyword lines and keyword flags; other named counters as learned counter-table rows scaled by the count, not a scalar column each; a signed-delta output per named counter |
 | `ext.keywords` | built differently | input as planned (effect-granted keywords are reminder-text lines flagged granted by an effect); output list is 203 keywords from Forge, not a corpus list |
 

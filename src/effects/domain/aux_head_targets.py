@@ -252,7 +252,7 @@ _TURN_STRUCTURE: tuple[EventType, ...] = (
 #: what a lethality copy keeps of its source's events, as it changes none.
 RECORD_HEAD_EVENTS: frozenset[EventType] = frozenset({
     *_EFFECT_OBJECTS, *_TURN_STRUCTURE, EventType.DAY_NIGHT_CHANGED,
-    EventType.TOKEN_CREATED, EventType.CARD_MADE,
+    EventType.TOKEN_CREATED,
 })
 
 
@@ -260,9 +260,9 @@ def created_objects_targets(record: EffectRecord) -> tuple[list[float], list[boo
     """The created-objects head's targets at ``[GLOBAL]`` (FR-078), and which
     columns the record says.
 
-    Tokens, cards made outside the game and effect objects, each kind in
-    groups; scripted groups first by id, then the rest by descending count;
-    the flag past the last slot marks more than K groups. A slot no group
+    Tokens and effect objects, each kind in groups; scripted groups first
+    by id, then the rest by descending count; the flag past the last slot
+    marks more than K groups. A slot no group
     fills trains its present flag alone, and a group's controller and
     counters are trained only where its event names them.
     """
@@ -294,7 +294,7 @@ def created_objects_targets(record: EffectRecord) -> tuple[list[float], list[boo
 class CreatedGroup:
     """Objects one record created that the head counts as one group (FR-078):
     tokens by token-script id where the event names one, else by
-    characteristics; a made card by name; a continuous effect by what it
+    characteristics; a continuous effect by what it
     does (its ``layers``); and every delayed trigger of the record as one
     effect group, since its event names nothing but the source that set it
     up (:data:`_DELAYED_TRIGGERS`)."""
@@ -320,8 +320,6 @@ class CreatedGroup:
     def of(cls, event_type: EventType, params: dict, actor: str) -> CreatedGroup | None:
         if event_type is EventType.TOKEN_CREATED:
             return cls._token(params, actor)
-        if event_type is EventType.CARD_MADE:
-            return cls(kind=CreatedKind.CARD, scripted=False, id=str(params.get("card_name", "")))
         if event_type is EventType.CONTINUOUS_EFFECT_CREATED:
             return cls(kind=CreatedKind.EFFECT, scripted=False, id=str(params.get("layers", "")))
         if event_type is EventType.DELAYED_TRIGGER_CREATED:
