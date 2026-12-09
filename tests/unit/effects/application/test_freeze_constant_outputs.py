@@ -149,7 +149,7 @@ def test_a_rule_whose_every_output_is_constant_is_left_out_and_counts_no_error(t
 # ── the scorer and the freeze read one target ───────────────────────────
 
 
-OUTPUTS = ("gate", "zone_outcome", "damage_taken", "pt_change", "can_play", "trigger_fired",
+OUTPUTS = ("gate", "zone_outcome", "damage_taken", "power_delta", "can_play", "trigger_fired",
            "created_objects")
 
 
