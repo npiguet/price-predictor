@@ -1287,14 +1287,16 @@ get examples from three sources, in amounts per-rule rebalancing sets:
 - An excluded card is one no sealed pool deals: every listing of it in Forge's editions
   (`--forge-editions-path`) is in an edition of type `Online` or `Funny`, the types
   `sealed generate-pools` deals from no set of, or in a `[rebalanced]` section (Alchemy's
-  rebalanced cards). A card no edition lists is not excluded.
+  rebalanced cards). A card whose name starts with `A-` (Forge's name for every Alchemy
+  rebalanced card) is excluded whether or not an edition lists it; any other card no edition
+  lists is not excluded.
 - A record any of whose acting keys is an excluded card's script, or an altered copy of one
   (§ 8.15), is written to no stratum, in every stratum's games, in both passes, before it is
   admitted: no budget, rarity, placement or rule-test count includes it, and its tags count
   under `refused`. The rest of its game is placed as before; an excluded card on the board
   drops nothing. The manifest counts these records as `dropped-excluded-card` in
   `per_stratum` and records `excluded_cards_digest`, the sha256 of the sorted excluded card
-  names, inside its digest.
+  names and the `A-` rule, inside its digest.
 
 # 13. Training
 

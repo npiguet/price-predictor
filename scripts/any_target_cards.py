@@ -11,8 +11,8 @@ any-target round. A card is named as the converted tree names it (its file's
 first face), and only a card with converted text is written, since the round
 decks from converted cards; the scripts left out for that are printed. A card
 no sealed pool deals (listed in ``--forge-editions-path`` only by Online or
-Funny editions or as rebalanced, ``effects.domain.card_printings``) is left
-out, and counted.
+Funny editions or as rebalanced, or an ``A-`` card,
+``effects.domain.card_printings``) is left out, and counted.
 """
 
 from __future__ import annotations

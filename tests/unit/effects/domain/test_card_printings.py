@@ -71,6 +71,16 @@ def test_a_rebalanced_listing_is_digital_whatever_its_edition_s_type():
     assert not excluded.excludes("Pyre-Sledge Arsonist")
 
 
+def test_an_alchemy_rebalanced_card_is_excluded_though_no_edition_lists_it():
+    """Forge names every rebalanced card ``A-<card>``; some (A-Goldspan Dragon)
+    no edition lists."""
+    excluded = _excluded(_edition("Expansion", "Goldspan Dragon"))
+    assert excluded.excludes("A-Goldspan Dragon")
+    assert excluded.excludes("a-the meathook massacre")
+    assert not excluded.excludes("Goldspan Dragon")
+    assert not excluded.excludes("A Golden Opportunity")
+
+
 def test_a_split_card_is_keyed_by_its_first_face_as_a_script_names_it():
     excluded = _excluded(_edition("Online", "Fire // Ice"))
     assert card_key("Fire // Ice") == card_key("FIRE") == "fire"

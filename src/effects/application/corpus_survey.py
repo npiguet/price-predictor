@@ -262,7 +262,7 @@ class WorkerContext:
         return self._excluded_scripts[script_file]
 
     def _names_excluded_card(self, key: ProvenanceKey) -> bool:
-        if not self.read.excluded.names or key.tree not in _CARD_TREES:
+        if key.tree not in _CARD_TREES:
             return False
         try:
             card = self.sidecars.get(key.script_file).card

@@ -98,7 +98,7 @@ class CollectAlteredCardsConfig(CollectorConfig):
     forge_editions_path: Path = field(
         default=Path(default_paths.DEFAULT_FORGE_EDITIONS_PATH), metadata={"help": (
             "Forge's editions: no altered card is made of a card no sealed pool deals "
-            "(listed only in Online or Funny editions, or as rebalanced) "
+            "(listed only in Online or Funny editions, or an Alchemy rebalanced A- card) "
             f"(default: {default_paths.DEFAULT_FORGE_EDITIONS_PATH})"
         )},
     )

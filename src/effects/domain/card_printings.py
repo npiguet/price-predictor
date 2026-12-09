@@ -1,14 +1,16 @@
 """The cards no sealed pool deals: those Forge prints only in online or Un-set
-editions.
+editions, and Alchemy's rebalanced cards.
 
 A sealed pool is opened from a sealed-legal set's boosters, and the connector
 keeps every edition of type ``ONLINE`` (Magic Online and Arena releases,
 Alchemy among them) or ``FUNNY`` (the Un-sets) out of that list
 (``BoosterTemplates.NOT_SEALED_LEGAL_TYPES``). A card is **excluded** when
 every listing of it in Forge's editions (``forge-gui/res/editions/*.txt``)
-is such an edition's, or a ``[rebalanced]`` section's: Alchemy's rebalanced
-``A-`` cards are listed in the paper set they rebalance, and exist on Arena
-alone. A card no edition lists is not excluded.
+is such an edition's, or a ``[rebalanced]`` section's (Alchemy's rebalanced
+cards are listed in the paper set they rebalance, and exist on Arena alone),
+and whenever its name starts with ``A-``, Forge's name for every rebalanced
+card, an edition lists it or not. Any other card no edition lists is not
+excluded.
 
 The editions are read as Forge's ``CardEdition.Reader`` reads them: the
 ``Type=`` of ``[metadata]`` and the card names of the sections it parses as
@@ -48,6 +50,10 @@ REBALANCED_SECTION = "rebalanced"
 #: name, artist, extra parameters; the name is group 3 here.
 _CARD_LINE = re.compile(
     r"(?:^(.?[0-9A-Z-]+\S*[A-Z]*)\s)?(?:([SCURML])\s)?([^@$]+)(?: @([^$]*))?(?: \$\{(.+)\})?$")
+
+#: The prefix Forge names every Alchemy rebalanced card with (``A-Goldspan
+#: Dragon``), folded: such a card is excluded whether or not an edition lists it.
+REBALANCED_PREFIX = "a-"
 
 #: How Forge joins a split card's faces into its one name.
 _SPLIT_SEPARATOR = " // "
@@ -102,7 +108,9 @@ def parse_edition(text: str) -> Edition:
 
 @dataclass(frozen=True, slots=True)
 class ExcludedCards:
-    """The cards no sealed pool deals, by :func:`card_key`."""
+    """The cards no sealed pool deals: ``names``, the ones the editions list
+    only where no pool deals them, by :func:`card_key`; and every card named
+    with :data:`REBALANCED_PREFIX`."""
 
     names: frozenset[str] = frozenset()
 
@@ -123,13 +131,14 @@ class ExcludedCards:
     def excludes(self, name: str) -> bool:
         """Whether the card named ``name`` (any case, a split card by either
         spelling) is excluded."""
-        return card_key(name) in self.names
+        key = card_key(name)
+        return key in self.names or key.startswith(REBALANCED_PREFIX)
 
     @property
     def digest(self) -> str:
-        """sha256 over the sorted excluded names: what a corpus manifest records
-        of the exclusion it was built under."""
-        return canonical_sha256(sorted(self.names))
+        """sha256 over the sorted excluded names and the rebalanced prefix: what
+        a corpus manifest records of the exclusion it was built under."""
+        return canonical_sha256({"names": sorted(self.names), "prefix": REBALANCED_PREFIX})
 
     def __len__(self) -> int:
         return len(self.names)
