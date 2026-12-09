@@ -2072,8 +2072,9 @@ The combat grid measures the result on blocks from the validation strata, which 
 Its records are all gen-3, every new record field varies or is constant for a known reason, and
 directed forks and the state-based check behave as the design says. The model as built can learn
 three quarters of the mechanical and legality rules, fewer than the plan expected. Collection also
-keeps thirteen known limits, each left in place on purpose. No gen-3 corpus has been curated and no gen-3 model
-trained.
+keeps thirteen known limits, each left in place on purpose. The metrics a gen-3 training run
+reports share their names with gen-2's, but not the records or the definitions, so none compares
+with gen-2's figures. No gen-3 training run has finished.
 
 ### The first collection pilot passes every stage-3 check
 
@@ -2184,6 +2185,43 @@ named. All are corrected.
 Data: `2026-10-30-effect-model-gen3/data/heads-gaps.csv` (every gap with the rules it keeps out of
 reach), `heads-verdicts.csv` (the verdict counts) and `heads-findings.csv` (every finding of the
 second reading with its settlement).
+
+### Gen-3's epoch metrics share gen-2's names but measure other records under other definitions
+
+**No number a gen-3 training run reports can be set beside gen-2's.** The rules map above is the
+one comparison between the two generations, and it compares what each model can learn, not how
+well it learns it. Two things separate the epoch metrics: the records they are computed on, and how
+each is computed.
+
+**Gen-3 validates on a corpus that holds other boards.** Gen-3's corpus is collected from scratch
+under a new record schema and balanced rule by rule
+([Description](#gen-3-indexes-its-corpus-by-the-rules-of-the-game)). Its validation records hold
+the boards that each rule's share of the corpus draws in. Gen-2's held the boards its self-play
+produced most often. A metric computed the same way in both generations still reads a different mix
+of easy and hard boards.
+
+**Every epoch metric gen-2 reported changed its definition in gen-3.** The table gives the range
+gen-2's best checkpoints reached and what gen-3 changes in each metric.
+
+| metric | gen-2's best checkpoints | what gen-3 changes |
+|---|---|---|
+| affected gate F1 | 0.807–0.827 | The gate learns only whether an action changed an entity. Gen-2 also raised it on a decision record's legal targets, which gen-3 trains as a legality output of its own ([Description](#legality-is-an-output-of-its-own-and-the-affected-gate-learns-only-what-an-action-changed)). |
+| zone-outcome accuracy | 0.958–0.974 | Gen-2 counted the share of affected entities whose zone the model predicted. Most affected entities stay where they are, so a model that always answers "stayed" scores the share of them that stayed. Gen-3 takes the accuracy of each zone outcome seen at least 10 times and averages them with equal weight, so always answering "stayed" scores about one over the number of outcomes. The zone outcome also gains the destinations gen-2 merged. |
+| explained deviance | 0.018–0.028 | Gen-3 averages it over the amount fields whose constant-prediction loss is above the deviance floor ([Description](#the-deviance-floor-is-004-nats-where-gen-2s-output-fields-turn-noisy)), and scores amounts by a negative binomial where gen-2 used a Poisson. |
+| card-disjoint and game-disjoint validation loss | 3.51–3.93 and 2.83–3.18 | Gen-2 summed 47 output-field terms. Gen-3 sums more than 300 terms over its new outputs, each divided by its constant prediction's loss ([Description](#the-training-loss-puts-every-output-field-on-one-scale-with-amount-distributions-that-fit)). |
+| control score | none | Gen-3's stopping and checkpoint choice read it; gen-2 had no counterpart. |
+
+The affected gate's F1 scores its yes-or-no answer to whether an entity was affected, weighing
+missed entities and false alarms together. Explained deviance is the share of a field's
+constant-prediction loss the model removes: 0 is no better than always predicting the field's mean,
+and negative is worse.
+
+A direct comparison would need both models scored on one set of boards, over the outputs both
+have: the affected gate, the zone outcome and the amounts. Gen-3's evaluation and probes refuse a
+checkpoint with another input layout, so no such comparison exists.
+
+Data: `2026-09-18-effect-model-gen2/data/checkpoints.csv` (gen-2's checkpoints, rows with role
+`best`).
 
 ### Collection keeps thirteen known limits, in mana counting, fork speed, games that crawl, two constant fields, one kind of cast, a sacrifice Forge's AI leaves unpaid, a trigger with no legal target, an ability two saga chapters grant, two rules the records cannot count, the rules without a detector and the rules no directed fork can record
 
