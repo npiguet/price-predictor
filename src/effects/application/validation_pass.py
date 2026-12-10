@@ -289,19 +289,23 @@ class Validator:
         run's epochs score, the run's rule mask, the grids edited on the run's
         surface. Raises ``ControlScoreError`` on a component with no item."""
         from effects.application.control_score import ControlFlags, ControlScorer
-        from effects.application.control_stratum import ScoringSource
-        from effects.domain.grid_edits import GridEdits
+        from effects.application.control_workers import StepScoringRecipe, StratumWorkers
 
         if selection is None:
             raise MissingTrainingInputError(
                 "No selection set: train-effect-model selects its checkpoint by "
                 "the control score of the corpus's frozen selection set (FR-069).")
+        recipe = StepScoringRecipe(run.preparer.settings, tuple(run.fields.values()),
+                                   rule_outputs)
+        # Each stratum in a process of its own where the run prepares its
+        # steps in workers; in process under --prefetch-workers 0.
+        workers = (StratumWorkers(recipe, run.preparer.truncations)
+                   if self.config.prefetch_workers > 0 else None)
         self.scorer = ControlScorer.prepare(
-            selection,
-            ScoringSource(run.preparer, list(run.fields.values()), rule_outputs,
-                          editor=GridEdits(run.preparer.scoring_batcher())),
+            selection, recipe.source(run.preparer),
             ControlFlags(self.config.rule_mask, self.config.stratum_weight,
                          self.config.deviance_floor),
+            workers=workers,
         )
 
     def control(self, run: RunContext, fields: tuple[FieldSpec, ...]) -> ControlScore:

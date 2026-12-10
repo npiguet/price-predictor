@@ -164,6 +164,7 @@ from effects.domain.selection_set import (
 from effects.domain.strata import Stratum
 
 if TYPE_CHECKING:
+    from effects.application.control_workers import StratumWorkers
     from effects.application.step_loss import StepLossComputer
     from effects.domain.records import EffectRecord
 
@@ -281,9 +282,12 @@ class ControlScorer:
 
     @classmethod
     def prepare(cls, frozen: FrozenSelection, source: ScoringSource, flags: ControlFlags,
-                scope: HalfScope = HalfScope()) -> ControlScorer:
+                scope: HalfScope = HalfScope(), *,
+                workers: StratumWorkers | None = None) -> ControlScorer:
         """Read each stratum's ``scope.half`` once, through ``source``, and
-        prepare every item's host half (research E2).
+        prepare every item's host half (research E2): in process, or each
+        stratum in a process of its own through ``workers``, which build the
+        same source.
 
         ``scope.half`` is the selection half for a training run, which never
         reads the reporting half; ``scope.components`` narrows what is
@@ -295,8 +299,13 @@ class ControlScorer:
         plan = StratumPlan(source, union, flags.mask or "hard",
                            HalfScope(str(scope.half), wanted, scope.strict))
         selection = frozen.selection
-        strata = {stratum: prepare_stratum(selection, stratum, frozen.strata[stratum], plan)
-                  for stratum in sorted(selection.halves)}
+        if workers is None:
+            strata = {stratum: prepare_stratum(selection, stratum, frozen.strata[stratum], plan)
+                      for stratum in sorted(selection.halves)}
+        else:
+            strata = workers.prepare(
+                selection, {stratum: frozen.strata[stratum] for stratum in selection.halves},
+                plan)
         scorer = cls(strata, stratum_weight=flags.stratum_weight,
                      deviance_floor=flags.deviance_floor, strict=scope.strict)
         logger.info("Control score (%s half): %s, %.1f MB on the host.", scope.half,

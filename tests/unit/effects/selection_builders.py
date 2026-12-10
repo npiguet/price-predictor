@@ -108,6 +108,17 @@ FIXTURE_RULE_OUTPUTS: dict[str, tuple[str, ...]] = {
 }
 
 
+class OneShardStratum:
+    """A stratum reader of ``records`` as one shard; picklable, so a
+    control-score worker reads it (``control_workers``)."""
+
+    def __init__(self, records) -> None:
+        self.records = list(records)
+
+    def __call__(self) -> list[list]:
+        return [self.records]
+
+
 def fixture_selection(records):
     """A ``FrozenSelection`` of :func:`fixture_selection_set` whose strata
     both read ``records`` as one shard."""
@@ -115,7 +126,7 @@ def fixture_selection(records):
 
     records = list(records)
     return FrozenSelection(fixture_selection_set(records),
-                           dict.fromkeys(FIXTURE_STRATA, lambda: [records]))
+                           dict.fromkeys(FIXTURE_STRATA, OneShardStratum(records)))
 
 
 def control_score_of(value: float, weight: float = 0.5):

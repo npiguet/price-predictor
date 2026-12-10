@@ -45,6 +45,17 @@ def stratum_copies(read: StratumReader) -> CountedShard:
         yield from shard
 
 
+def of_games(read: StratumReader, games: frozenset[str]) -> StratumReader:
+    """``read`` narrowed to ``games`` where it can skip the other games' lines
+    undecoded (``freeze_selection_set.ListedStratum``), else ``read`` itself.
+
+    Copies count the same narrowed: a record id is one game's, so every
+    earlier occurrence of a kept record is in a kept game.
+    """
+    narrow = getattr(read, "of_games", None)
+    return read if narrow is None else narrow(games)
+
+
 def selection_records(
     read: StratumReader, *, games: frozenset[str], records: frozenset[str],
     copies: frozenset[tuple[str, int]],
@@ -53,7 +64,7 @@ def selection_records(
     first occurrence of a record in ``records`` (``distinct``) or a copy in
     ``copies`` (``copy``), copies counted as the freeze counts them
     (:func:`stratum_copies`)."""
-    for record, copy in stratum_copies(read):
+    for record, copy in stratum_copies(of_games(read, games)):
         if record.game_id not in games:
             continue
         distinct = copy == 0 and record.record_id in records

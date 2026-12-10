@@ -6,8 +6,9 @@ from the frozen records' targets (``control_score``)."""
 from __future__ import annotations
 
 import logging
+import time
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol
 
@@ -23,7 +24,7 @@ from effects.application.control_reads import (
 )
 from effects.application.host_cache import pack
 from effects.application.step_preparation import DeviceStep
-from effects.application.stratum_records import StratumReader, selection_records
+from effects.application.stratum_records import StratumReader, of_games, selection_records
 from effects.application.surface_batching import SurfaceBatcher
 from effects.domain.grid_edits import CellRead
 from effects.domain.head_decoding import decoder_of
@@ -46,6 +47,9 @@ if TYPE_CHECKING:
     from effects.domain.records import EffectRecord
 
 logger = logging.getLogger(__name__)
+
+#: Seconds between two progress lines of one stratum's preparation.
+PROGRESS_SECONDS = 60.0
 
 #: Records per prepared chunk of the probes', grids' and rule tests' forward,
 #: and per deviance step: forward passes only, so a chunk this large fits the
@@ -201,11 +205,52 @@ def prepare_stratum(selection: SelectionSet, stratum: str, read: StratumReader,
                                 "the selection set holds grids and no grid editor was given")
     asks = _collect_asks(cache, selection, frozen, plan.source.rule_outputs)
     reading = _HalfReading(cache, asks, plan)
-    reading.read(selection_records(read, games=frozen.games, records=asks.records(),
+    progress = _Progress(cache, reading)
+    reading.read(selection_records(progress.reader(of_games(read, frozen.games)),
+                                   games=frozen.games, records=asks.records(),
                                    copies=frozen.copies()))
     _drop_unread(cache)
     _settle_and_check(cache, selection, plan)
+    progress.done()
     return cache
+
+
+class _Progress:
+    """One stratum's preparation logged as it goes: a line when its read
+    starts, at most one a minute (:data:`PROGRESS_SECONDS`) as its shards are
+    read, and one when it is prepared."""
+
+    def __init__(self, cache: StratumCache, reading: _HalfReading) -> None:
+        self.label = f"Control score, {cache.stratum} {cache.half}"
+        self.reading = reading
+        self.started = self.logged = time.monotonic()
+
+    def reader(self, read: StratumReader) -> StratumReader:
+        """``read`` with a progress line after each shard that ends a minute."""
+        total = len(read) if hasattr(read, "__len__") else None
+        logger.info("%s: reading %s shard(s) for its items.", self.label,
+                    "?" if total is None else total)
+
+        def shards() -> Iterator[Iterable]:
+            for number, shard in enumerate(read(), start=1):
+                yield shard
+                now = time.monotonic()
+                if now - self.logged >= PROGRESS_SECONDS:
+                    self.logged = now
+                    logger.info("%s: %d of %s shard(s) read, %d record(s) prepared, %s.",
+                                self.label, number, "?" if total is None else total,
+                                self.reading.records, _elapsed(now - self.started))
+
+        return shards
+
+    def done(self) -> None:
+        logger.info("%s: %d record(s) prepared in %s.", self.label, self.reading.records,
+                    _elapsed(time.monotonic() - self.started))
+
+
+def _elapsed(seconds: float) -> str:
+    minutes, seconds = divmod(int(seconds), 60)
+    return f"{minutes}m{seconds:02d}s"
 
 
 # ── collect the requests ──
@@ -385,11 +430,14 @@ class _HalfReading:
         self.edited = ChunkBuilder(preparer.scoring_batcher(), size)
         self.sampled: list = []
         self.steps: list = []
+        #: The records read so far, each for its items or as a deviance copy.
+        self.records = 0
 
     def read(self, records: Iterable[tuple[EffectRecord, bool, bool]]) -> None:
         """Every ``(record, distinct, copy)`` read, then the chunks and steps
         closed into the cache."""
         for record, distinct, copy in records:
+            self.records += 1
             if distinct:
                 self._distinct(record)
             if copy:

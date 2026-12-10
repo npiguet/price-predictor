@@ -69,7 +69,7 @@ class WorkerFailed:
         return self.error
 
 
-def _portable(error: BaseException) -> BaseException | None:
+def portable(error: BaseException) -> BaseException | None:
     """``error`` if a pickle round trip rebuilds it, else None: an exception
     with a constructor of its own may not unpickle on the far side."""
     try:
@@ -79,8 +79,8 @@ def _portable(error: BaseException) -> BaseException | None:
     return error
 
 
-def _exit_with_parent() -> None:
-    """Exit this worker when the training process does, even when it is
+def exit_with_parent() -> None:
+    """Exit this worker process when the training process does, even when it is
     killed outright and runs none of its shutdown."""
     parent = multiprocessing.parent_process()
     if parent is None:
@@ -100,7 +100,7 @@ def work(index: int, settings: PreparerSettings, tasks, results) -> None:
     then never exits on its own: on Windows the shared memory of steps it
     queued ahead would die with it, before the traceback is read.
     """
-    _exit_with_parent()
+    exit_with_parent()
     # Single-threaded Python; torch's own pool would only oversubscribe cores.
     torch.set_num_threads(1)
     try:
@@ -116,7 +116,7 @@ def work(index: int, settings: PreparerSettings, tasks, results) -> None:
     except KeyboardInterrupt:
         return
     except BaseException as error:
-        results.put(WorkerFailed(index, traceback.format_exc(), _portable(error)))
+        results.put(WorkerFailed(index, traceback.format_exc(), portable(error)))
         while tasks.get() is not None:
             continue
 

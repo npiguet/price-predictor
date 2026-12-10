@@ -33,7 +33,13 @@ class ControlScoreError(RuntimeError):
 
     def __init__(self, stratum: str, half: str, component: str, detail: str) -> None:
         self.stratum, self.half, self.component = stratum, half, component
+        self.detail = detail
         super().__init__(f"{stratum} {half}, {component}: {detail}")
+
+    def __reduce__(self):
+        """Rebuilt from its four parts, so it crosses from a control-score
+        worker (``control_workers``) as itself."""
+        return type(self), (self.stratum, self.half, self.component, self.detail)
 
 
 def mixed(card_disjoint: float, game_disjoint: float, weight: float) -> float:

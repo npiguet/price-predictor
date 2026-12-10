@@ -194,6 +194,9 @@ class StepPreparer:
     def __init__(
         self, settings: PreparerSettings, *, truncations: TruncationLog | None = None,
     ) -> None:
+        #: What it was built from: a control-score worker builds its twin
+        #: (``control_workers``).
+        self.settings = settings
         self.config = settings.config
         self.seed = settings.seed
         self.surface_spec = SurfaceSpec.for_training(settings.config)

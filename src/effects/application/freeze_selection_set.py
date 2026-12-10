@@ -867,16 +867,35 @@ def _streamed(read: StratumReader, wanted: set[tuple[str, int]],
 # ── the command ──────────────────────────────────────────────────────────
 
 
-def stratum_reader(shards: Sequence[Path]) -> StratumReader:
+@dataclass(frozen=True)
+class ListedStratum:
     """A stratum's listed ``shards`` in the order given, each read lazily
     (``curated_shards.require_listed_shards`` names them: no directory is
-    walked, so a stale shard is never read)."""
-    from effects.infrastructure.shard_io import read_shard
+    walked, so a stale shard is never read). Narrowed to ``games``, a line of
+    another game is skipped undecoded (:meth:`of_games`). Picklable, so a
+    control-score worker reads it (``control_workers``)."""
 
-    def read() -> Iterable[Iterable[EffectRecord]]:
-        return (read_shard(path) for path in shards)
+    shards: tuple[Path, ...]
+    games: frozenset[str] | None = None
 
-    return read
+    def __call__(self) -> Iterable[Iterable[EffectRecord]]:
+        from effects.infrastructure.shard_io import iter_shard_matching, read_shard
+
+        if self.games is None:
+            return (read_shard(path) for path in self.shards)
+        return (iter_shard_matching(path, game_ids=self.games) for path in self.shards)
+
+    def __len__(self) -> int:
+        return len(self.shards)
+
+    def of_games(self, games: Iterable[str]) -> ListedStratum:
+        """The stratum's records of ``games`` alone, in the same order."""
+        return ListedStratum(self.shards, frozenset(games))
+
+
+def stratum_reader(shards: Sequence[Path]) -> ListedStratum:
+    """A reader of a stratum's listed ``shards`` (:class:`ListedStratum`)."""
+    return ListedStratum(tuple(shards))
 
 
 @dataclass(frozen=True)
@@ -976,7 +995,7 @@ def _froze_line(selection: SelectionSet, path: Path) -> str:
 
 __all__ = [
     "AMOUNT", "BINARY", "MASK_MODES", "DevianceLosses", "FreezeMiss", "FreezePorts",
-    "FreezeRunPorts", "FreezeThresholds", "GridQualification", "GridSource", "ProbeItem",
-    "ProbeItemSource", "RuleTestRules", "SelectionSetRefused", "blocked_rules",
+    "FreezeRunPorts", "FreezeThresholds", "GridQualification", "GridSource", "ListedStratum",
+    "ProbeItem", "ProbeItemSource", "RuleTestRules", "SelectionSetRefused", "blocked_rules",
     "freeze_selection_set", "left_out_lines", "run", "small_halves", "stratum_reader",
 ]
