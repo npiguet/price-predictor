@@ -3,8 +3,9 @@
 A step-preparation worker keeps its memos for the whole training run, and a run
 has several workers, each with its own copy. Unbounded, a memo keyed by card,
 key or text grows with every card a worker has met, which the altered-card
-records make tens of thousands (``docs/training-hot-paths.md`` § 6). Every value cached here is a pure function of
-its key, so evicting one costs only its recomputation, never a different result.
+records make tens of thousands (``docs/training-hot-paths.md`` § 6). Every value
+cached here is a pure function of its key, so evicting one costs only its
+recomputation, never a different result.
 """
 
 from __future__ import annotations
