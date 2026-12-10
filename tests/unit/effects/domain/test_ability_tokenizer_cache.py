@@ -53,12 +53,15 @@ class TestTokenizeCache:
         assert tokenizer.tokenize("draw a card")[0].role is None
         assert calls == ["draw a card", "draw a card"]
 
-    def test_the_cache_is_capped(self, tokenizer, monkeypatch):
-        monkeypatch.setattr(AbilityTokenizer, "_TOKENIZE_CACHE_CAP", 2)
+    def test_the_cache_is_capped_least_recently_used_first(self, tokenizer):
+        tokenizer._tokenize_cache.capacity = 2
         first = tokenizer.tokenize("draw a card")
         tokenizer.tokenize("deal damage")
+        tokenizer.tokenize("draw a card")  # now the most recent
         tokenizer.tokenize("put counter")
-        assert len(tokenizer._tokenize_cache) <= 2
+        assert len(tokenizer._tokenize_cache) == 2
+        assert ("deal damage", ()) not in tokenizer._tokenize_cache
+        assert ("draw a card", ()) in tokenizer._tokenize_cache
         assert [t.text for t in tokenizer.tokenize("draw a card")] == [
             t.text for t in first
         ]

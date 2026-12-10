@@ -171,6 +171,21 @@ class TestSidecarCache:
         cache = self._write_trees(tmp_path)
         assert cache.get(_SCRIPT) is cache.get(_SCRIPT)
 
+    def test_the_cache_keeps_a_bounded_number_of_cards_and_rereads_an_evicted_one(
+        self, tmp_path,
+    ):
+        """A step worker holds its cache for the whole run: it keeps the most
+        recently read cards only, and a card read again after eviction is the
+        same sidecar."""
+        cache = self._write_trees(tmp_path)
+        cache._cache.capacity = 1
+        first = cache.get(_SCRIPT)
+        cache.get("tokenscripts/ajanis_pridemate.txt")
+        assert len(cache._cache) == 1
+        again = cache.get(_SCRIPT)
+        assert again is not first
+        assert again == first
+
     def test_an_unconfigured_tree_fails_loudly(self, tmp_path):
         cache = self._write_trees(tmp_path)
         with pytest.raises(KeyError, match="no converted root configured"):

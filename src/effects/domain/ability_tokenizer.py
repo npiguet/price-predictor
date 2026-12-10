@@ -16,6 +16,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
+from effects.domain.bounded_cache import BoundedCache
 from effects.domain.keyword_definitions import KeywordDefinition
 from effects.domain.keyword_formatting import (
     format_reminder,
@@ -279,7 +280,9 @@ class AbilityTokenizer:
     CLS = "[CLS]"
 
     #: A guard against an unbounded caller, far above a training run's texts.
-    _TOKENIZE_CACHE_CAP = 500_000
+    #: Entries each of the two token caches keeps, least recently used evicted
+    #: (``bounded_cache``): every step worker holds its own tokenizer.
+    _TOKENIZE_CACHE_CAP = 50_000
 
     def __init__(
         self,
@@ -309,13 +312,14 @@ class AbilityTokenizer:
             self._multi_word_by_first.setdefault(parts[0], []).append(
                 (entry, parts),
             )
-        self._tokenize_cache: dict[
+        self._tokenize_cache: BoundedCache[
             tuple[str, tuple[RoleSpan, ...]], tuple[Token, ...]
-        ] = {}
+        ] = BoundedCache(self._TOKENIZE_CACHE_CAP)
         #: ``(display name, details or None for a bare token) -> tokens``,
         #: before the role is applied: the batcher expands the same keywords
         #: every batch.
-        self._expansion_cache: dict[tuple[str, str | None], tuple[Token, ...]] = {}
+        self._expansion_cache: BoundedCache[tuple[str, str | None], tuple[Token, ...]] = (
+            BoundedCache(self._TOKENIZE_CACHE_CAP))
 
     # ── ids ─────────────────────────────────────────────────────────────
 
@@ -368,9 +372,7 @@ class AbilityTokenizer:
                 for token in tokens
             ]
         tokens = self._tag_keyword_line(tokens, text)
-        if len(self._tokenize_cache) >= self._TOKENIZE_CACHE_CAP:
-            self._tokenize_cache.clear()
-        self._tokenize_cache[key] = tuple(tokens)
+        self._tokenize_cache.put(key, tuple(tokens))
         return list(tokens)
 
     def _split_with_offsets(self, text: str) -> list[Token]:
@@ -612,9 +614,7 @@ class AbilityTokenizer:
                 replace(part, start=None, end=None, expanded_from=keyword)
                 for part in self._merge_multi_word(self._split_with_offsets(text))
             )
-            if len(self._expansion_cache) >= self._TOKENIZE_CACHE_CAP:
-                self._expansion_cache.clear()
-            self._expansion_cache[key] = expanded
+            self._expansion_cache.put(key, expanded)
         if role is None:
             return list(expanded)
         return [replace(part, role=role) for part in expanded]

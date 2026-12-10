@@ -188,7 +188,7 @@ class _Amounts:
         )
 
 
-@lru_cache(maxsize=None)
+@lru_cache(maxsize=50_000)  # every step worker holds its own
 def value_targets(script: str | None, *, keyword: bool = False) -> ValueTargets:
     """The value head's targets for one line's script. Cached per script.
 

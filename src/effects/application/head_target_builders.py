@@ -12,6 +12,7 @@ import torch
 from effects.application.record_head_targets import HeadTargets, shipped_head_targets
 from effects.application.surface_batching import PreparedBatch
 from effects.domain.aux_heads import Head
+from effects.domain.bounded_cache import BoundedCache
 from effects.domain.provenance import SidecarLine
 from effects.domain.rule_mask import CopyWeights
 from effects.domain.script_text import params, segments
@@ -37,6 +38,11 @@ def value_batch(
     )
 
 
+#: Distinct script lines the API memo keeps, least recently used evicted
+#: (``bounded_cache``).
+LINES_KEPT = 50_000
+
+
 class ApiTargetBuilder:
     """The script-API head's targets for a batch's texts, with a memo of what
     one sidecar line determines, keyed by that line's script."""
@@ -45,7 +51,7 @@ class ApiTargetBuilder:
         self._param_key_count = len(param_keys)
         self._type_index = {name: i for i, name in enumerate(api_types)}
         self._key_index = {name: i for i, name in enumerate(param_keys)}
-        self._memo: dict[tuple, tuple[int, tuple[int, ...]]] = {}
+        self._memo: BoundedCache[tuple, tuple[int, tuple[int, ...]]] = BoundedCache(LINES_KEPT)
 
     def batch(self, texts: Sequence[str], lines: Mapping[str, SidecarLine]) -> ApiTargets:
         """The targets for the batch's texts, in row order: the API type
@@ -80,10 +86,7 @@ class ApiTargetBuilder:
         if line is None:
             return -1, ()
         key = (line.script_api_type, line.script_param_keys, line.script_text)
-        cached = self._memo.get(key)
-        if cached is None:
-            cached = self._memo[key] = self._read(line)
-        return cached
+        return self._memo.get_or_compute(key, lambda _: self._read(line))
 
     def _read(self, line: SidecarLine) -> tuple[int, tuple[int, ...]]:
         found = set(line.script_param_keys)

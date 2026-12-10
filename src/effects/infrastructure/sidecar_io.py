@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
+from effects.domain.bounded_cache import BoundedCache
 from effects.domain.line_text import encoding_text
 from effects.domain.provenance import (
     JOIN_GAP_KINDS,
@@ -396,6 +397,13 @@ class JoinGaps:
         return lines
 
 
+#: Parsed sidecars a :class:`SidecarCache` keeps: a training shard names about
+#: 1,000 to 1,300 cards, so this holds a few shards' worth; a miss re-reads one file.
+SIDECARS_KEPT = 4_000
+#: Normalized script texts it keeps, one per key.
+LINES_KEPT = 50_000
+
+
 class SidecarCache:
     """Sidecars held by script file, read once per card.
 
@@ -406,11 +414,13 @@ class SidecarCache:
     def __init__(self, roots: dict[str, Path]) -> None:
         """``roots`` maps a source tree name to the directory it was written to."""
         self._roots = {str(name): Path(root) for name, root in roots.items()}
-        self._cache: dict[str, ProvenanceSidecar] = {}
+        #: Bounded (``bounded_cache``): every step worker holds its own, and
+        #: unbounded each grew with every card it met.
+        self._cache: BoundedCache[str, ProvenanceSidecar] = BoundedCache(SIDECARS_KEPT)
         #: Script files found to have no sidecar, so a miss stats the disk once.
         self._missing: set[str] = set()
-        self._prose: dict[str, list[str]] = {}
-        self._script_texts: dict[ProvenanceKey, str | None] = {}
+        self._prose: BoundedCache[str, list[str]] = BoundedCache(SIDECARS_KEPT)
+        self._script_texts: BoundedCache[ProvenanceKey, str | None] = BoundedCache(LINES_KEPT)
         #: Every key :meth:`join` read as no line, by why, counted so a broken
         #: conversion or a missing tree shows.
         self._gaps = JoinGaps()
@@ -438,8 +448,7 @@ class SidecarCache:
             raise UnconvertedScript(
                 f"{script_file} was never converted: no sidecar at {path}"
             )
-        cached = self._cache[script_file] = read_sidecar(path)
-        return cached
+        return self._cache.put(script_file, read_sidecar(path))
 
     def join(self, key: ProvenanceKey) -> Joined:
         """The key's resolution and the line it names: the one lookup.
@@ -530,13 +539,14 @@ class SidecarCache:
         """The normalized script text of the line a key names, under
         :meth:`line_or_none`; resolved once per key, since the holdout tests
         and the coverage counts ask for the same keys shard after shard."""
-        if key not in self._script_texts:
-            line = self.line_or_none(key)
-            self._script_texts[key] = (
-                normalize_script_text(line.script_text)
-                if line is not None and line.script_text else None
-            )
-        return self._script_texts[key]
+        return self._script_texts.get_or_compute(key, self._normalized_script_text)
+
+    def _normalized_script_text(self, key: ProvenanceKey) -> str | None:
+        line = self.line_or_none(key)
+        return (
+            normalize_script_text(line.script_text)
+            if line is not None and line.script_text else None
+        )
 
     def prose_for(self, key: ProvenanceKey) -> str | None:
         """The converted prose of the line a key names, under :meth:`line_for`.
@@ -554,7 +564,7 @@ class SidecarCache:
             rendered = prose_lines(
                 converted_text_path(self.path_for(key.script_file))
             )
-            self._prose[key.script_file] = rendered
+            self._prose.put(key.script_file, rendered)
         return line.prose_in(rendered)
 
     def resolution_of(self, key: ProvenanceKey) -> KeyResolution:

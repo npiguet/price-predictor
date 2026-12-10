@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from effects.domain.ability_tokenizer import Surface
+from effects.domain.bounded_cache import BoundedCache
 from effects.domain.line_text import encoding_text
 from effects.domain.provenance import ProvenanceKey, SidecarLine, SidecarLookup, first_text
 from effects.domain.records import EffectRecord, acting_keys
@@ -68,6 +69,12 @@ def known_texts(roots: Mapping[str, Path], surface: Surface) -> list[str]:
     return sorted(set(texts_by_key(roots, surface).values()))
 
 
+#: Keys each of a :class:`KeyResolver`'s memos keeps, least recently used
+#: evicted (``bounded_cache``): a resolved key holds its sidecar line, so an
+#: unbounded memo kept every card a step worker met alive.
+KEYS_KEPT = 20_000
+
+
 class KeyResolver:
     """:func:`resolve_key` and a charm's option keys, memoised for a run.
 
@@ -78,18 +85,23 @@ class KeyResolver:
     def __init__(self, sidecars: SidecarLookup, surface: Surface) -> None:
         self.sidecars = sidecars
         self.surface = surface
-        self._resolved: dict[ProvenanceKey, tuple[str | None, SidecarLine | None]] = {}
-        self._options: dict[ProvenanceKey, tuple[ProvenanceKey, ...]] = {}
-        self._board: dict[ProvenanceKey, tuple[ProvenanceKey, ...]] = {}
-        #: ``text -> keys resolved to it``: how a truncated text is named.
-        self._keys_by_text: dict[str, list[ProvenanceKey]] = defaultdict(list)
+        self._resolved: BoundedCache[ProvenanceKey, tuple[str | None, SidecarLine | None]] = (
+            BoundedCache(KEYS_KEPT))
+        self._options: BoundedCache[ProvenanceKey, tuple[ProvenanceKey, ...]] = (
+            BoundedCache(KEYS_KEPT))
+        self._board: BoundedCache[ProvenanceKey, tuple[ProvenanceKey, ...]] = (
+            BoundedCache(KEYS_KEPT))
+        #: ``text -> keys resolved to it``, each once, in the order first
+        #: resolved: how a truncated text is named. A key resolved again after
+        #: its memo entry was evicted is not added twice.
+        self._keys_by_text: dict[str, dict[ProvenanceKey, None]] = defaultdict(dict)
 
     def resolve(self, key: ProvenanceKey) -> tuple[str | None, SidecarLine | None]:
         cached = self._resolved.get(key)
         if cached is None:
-            cached = self._resolved[key] = resolve_key(key, self.sidecars, self.surface)
+            cached = self._resolved.put(key, resolve_key(key, self.sidecars, self.surface))
             if cached[0] is not None:
-                self._keys_by_text[cached[0]].append(key)
+                self._keys_by_text[cached[0]][key] = None
         return cached
 
     def text_of(self, key: ProvenanceKey) -> str | None:
@@ -124,8 +136,7 @@ class KeyResolver:
                     next(k for k in sidecar.lines[r].provenance if k.option is not None)
                     for r in sidecar.option_rows_after(row)
                 )
-        self._options[key] = found
-        return found
+        return self._options.put(key, found)
 
     def room_of(self, key: ProvenanceKey) -> str | None:
         """The dungeon room ``key``'s line is (:attr:`SidecarLine.room`);
@@ -146,5 +157,5 @@ class KeyResolver:
                 cached = self.sidecars.get(key.script_file).board_keys(key)
             except KeyError:
                 cached = (key,)
-            self._board[key] = cached
+            self._board.put(key, cached)
         return cached
