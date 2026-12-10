@@ -15,6 +15,7 @@ from effects.application.control_stratum import HalfScope
 from effects.application.control_workers import StepScoringRecipe, StratumWorkers
 from effects.application.freeze_selection_set import stratum_reader
 from effects.application.stratum_records import selection_records
+from effects.domain.probe_readouts import READOUTS
 from effects.domain.selection_set import DEVIANCE, PROBES, RULE_TESTS
 from effects.infrastructure.shard_io import read_shard, write_shard
 from tests.unit.effects.application.test_control_score import (
@@ -135,3 +136,20 @@ def test_a_stratum_that_cannot_be_sent_raises_its_own_error(run, records):
             FrozenSelection(_selection(records), unsendable), recipe.source(run.preparer),
             ControlFlags("hard", 0.3, 0.0), NO_GRIDS,
             workers=StratumWorkers(recipe, run.preparer.truncations))
+
+
+@pytest.mark.parametrize("name", sorted(READOUTS))
+def test_every_probe_readout_pickles_and_reads_alike(name):
+    """A control score's cache holds a readout per probe item, and a worker
+    sends its cache pickled."""
+    import torch
+
+    from effects.domain.output_layout import PER_ENTITY_WIDTH, VERDICT_LAYOUT
+
+    readout = READOUTS[name]
+    generator = torch.Generator().manual_seed(0)
+    outputs = torch.randn(2, 3, PER_ENTITY_WIDTH, generator=generator)
+    verdict = torch.randn(2, VERDICT_LAYOUT.width, generator=generator)
+    again = pickle.loads(pickle.dumps(readout))
+    assert torch.equal(torch.as_tensor(again(outputs, verdict, 1, 2)),
+                       torch.as_tensor(readout(outputs, verdict, 1, 2)))

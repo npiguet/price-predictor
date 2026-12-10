@@ -80,34 +80,41 @@ def _affordable(outputs, verdict, row: int, slot: int):
     return torch.sigmoid(verdict[row, VERDICT_BITS.index("affordable")])
 
 
-def _verdict_column(field: str, member: str | None = None) -> Readout:
+@dataclass(frozen=True)
+class _VerdictColumn:
     """A binary verdict output at ``[ACT]``: ``field``'s column, or one
-    member's column of a field with members (``failed_checks``)."""
+    member's column of a field with members (``failed_checks``). A class, not
+    a closure, so a control score's cache holding it pickles
+    (``control_workers``)."""
 
-    def read(outputs, verdict, row: int, slot: int):
+    field: str
+    member: str | None = None
+
+    def __call__(self, outputs, verdict, row: int, slot: int):
         import torch
 
-        start, _ = VERDICT_LAYOUT.slices[field]
-        offset = 0 if member is None else VERDICT_LAYOUT.by_name[field].members.index(member)
+        start, _ = VERDICT_LAYOUT.slices[self.field]
+        offset = (0 if self.member is None
+                  else VERDICT_LAYOUT.by_name[self.field].members.index(self.member))
         return torch.sigmoid(verdict[row, start + offset])
 
-    return read
 
-
-def _legality_field(field: str) -> Readout:
+@dataclass(frozen=True)
+class _LegalityField:
     """A legality field at an entity's slot, read alone: the legality fields
-    train wherever present, gate or no gate (``FieldSpec.gated`` false)."""
+    train wherever present, gate or no gate (``FieldSpec.gated`` false). A
+    class, so it pickles."""
 
-    def read(outputs, verdict, row: int, slot: int):
+    field: str
+
+    def __call__(self, outputs, verdict, row: int, slot: int):
         import torch
 
-        return torch.sigmoid(outputs[row, slot, FIELD_SLICES[field][0]])
-
-    return read
+        return torch.sigmoid(outputs[row, slot, FIELD_SLICES[self.field][0]])
 
 
 def _failed_check_readouts() -> dict[str, Readout]:
-    return {f"failed_{check}": _verdict_column(VerdictField.FAILED_CHECKS, check)
+    return {f"failed_{check}": _VerdictColumn(VerdictField.FAILED_CHECKS, check)
             for check in FAILED_CHECKS}
 
 
@@ -121,16 +128,16 @@ READOUTS: dict[str, Readout] = {
     # on every card and player of a decision whose candidate targets, 1 at a
     # legal target and 0 elsewhere, and trains no gate on a decision record,
     # which observes what could be chosen rather than what changed.
-    "legal_target": _legality_field("target_legal"),
-    "legal_target_protected": _legality_field("target_legal"),
+    "legal_target": _LegalityField("target_legal"),
+    "legal_target_protected": _LegalityField("target_legal"),
     "affordable": _affordable,
-    "fires": _verdict_column("trigger_fired"),
+    "fires": _VerdictColumn("trigger_fired"),
     # Gen-3 trains the field itself on every card and player of a decision
     # whose candidate targets: 1 at a legal target, 0 elsewhere (FR-074).
-    "target_legal": _legality_field("target_legal"),
-    "may_attack": _legality_field("attacker_legal"),
-    "can_play": _verdict_column("can_play"),
-    "timing": _verdict_column("timing"),
+    "target_legal": _LegalityField("target_legal"),
+    "may_attack": _LegalityField("attacker_legal"),
+    "can_play": _VerdictColumn("can_play"),
+    "timing": _VerdictColumn("timing"),
     # One per check a candidate can fail: the probability it fails.
     **_failed_check_readouts(),
 }
