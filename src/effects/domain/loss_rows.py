@@ -4,6 +4,7 @@ over a batch's rows and the scaling by loss denominators (FR-062)."""
 from __future__ import annotations
 
 import functools
+import warnings
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TypeVar
@@ -46,6 +47,18 @@ def scaled(sums: torch.Tensor, scale: torch.Tensor | None) -> torch.Tensor:
     return sums.sum() if scale is None else (sums * scale).sum()
 
 
+def ignore_compile_notices() -> None:
+    """Silence Inductor's notice that it computes a softmax in two passes
+    rather than one, which it gives when it splits a long reduction (a
+    scoring step's few rows over many classes): the result is the same, and
+    the notice asks only for an upstream issue. Every place that compiles
+    calls this first."""
+    warnings.filterwarnings(
+        "ignore", message=r"\s*Online softmax is disabled on the fly",
+        category=UserWarning, module=r"torch\._inductor\.lowering",
+    )
+
+
 def compiled_on_gpu(function: F) -> F:
     """``function`` compiled (``torch.compile``, dynamic shapes) wherever its
     first tensor argument is on a CUDA device, and run as written elsewhere:
@@ -63,6 +76,7 @@ def compiled_on_gpu(function: F) -> F:
         if first.device.type != "cuda":
             return function(*args, **kwargs)
         if compiled is None:
+            ignore_compile_notices()
             compiled = torch.compile(function, dynamic=True)
         return compiled(*args, **kwargs)
 

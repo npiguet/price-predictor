@@ -47,6 +47,7 @@ from effects.domain.checkpoint_layout import layout_settings
 from effects.domain.effect_predictor import EffectPredictor, EffectPredictorConfig
 from effects.domain.input_layout import SlotKind
 from effects.domain.loss_denominators import LossDenominators
+from effects.domain.loss_rows import ignore_compile_notices
 from effects.domain.output_layout import FieldSpec
 from effects.domain.settings_shape import SETTINGS_SHAPE, SETTINGS_SHAPE_KEY
 from effects.infrastructure.sidecar_io import script_vocabularies
@@ -232,6 +233,7 @@ def compile_modules(encoder: AbilityEncoder, predictor: EffectPredictor) -> None
     logger.info(
         "Compiling the encoder and the effect predictor (torch.compile, dynamic shapes): "
         "the first steps and the first scoring of this start compile.")
+    ignore_compile_notices()
     encoder.compile(dynamic=True)
     predictor.compile(dynamic=True)
 
