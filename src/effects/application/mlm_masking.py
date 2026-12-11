@@ -1,5 +1,6 @@
 """The MLM pass (FR-060b): which of a batch's encoder inputs it masks, drawn
-on the host, and the encoder forward over them on the device.
+on the host, and the encoder's outputs at them on the device. The masked copy
+is encoded in the main pass's own passes (``text_staging.encode_with_copy``).
 
 The mask draws only from the generator it is handed, after the step's own
 draws, so a step's mask follows its place in the run wherever it is prepared.
@@ -12,8 +13,6 @@ from dataclasses import dataclass
 
 import torch
 
-from effects.application.text_staging import encode_by_length
-from effects.domain.ability_encoder import AbilityEncoder
 from effects.infrastructure.torch_device import pinned
 
 
@@ -40,9 +39,10 @@ class MaskedTokens:
 
 @dataclass(frozen=True)
 class MlmMasker:
-    """The MLM pass: a second encoder forward over a batch's encoder inputs,
-    so the effect predictor keeps reading the unmasked ``e``. The mask is drawn on
-    the host, so the device never has to report which positions it picked."""
+    """The MLM pass: the encoder over a masked copy of a batch's encoder
+    inputs, so the effect predictor keeps reading the unmasked ``e``. The mask is
+    drawn on the host, so the device never has to report which positions it
+    picked."""
 
     pad_id: int
     mask_id: int
@@ -78,12 +78,11 @@ class MlmMasker:
         return MaskedTokens(inputs=batch, positions=positions, targets=targets)
 
     @staticmethod
-    def forward(
-        encoder: AbilityEncoder, masked: MaskedTokens, device,
+    def at_masked(
+        hidden: torch.Tensor, masked: MaskedTokens, device,
     ) -> tuple[torch.Tensor, torch.Tensor]:
-        """The device half: the encoder's outputs at the masked positions, and
-        the ids that stood there."""
-        _e, hidden = encode_by_length(encoder, masked.inputs, device, hidden=True)
+        """The device half: the masked copy's token outputs ``hidden``, padded
+        to its width, at the masked positions, and the ids that stood there."""
         selected = hidden.reshape(-1, hidden.shape[-1]).index_select(
             0, masked.positions.to(device, non_blocking=True),
         )

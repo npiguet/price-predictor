@@ -131,3 +131,35 @@ class TestGateFreeFields:
             outputs[0, :, start], values["attack_target_legal"][0], reduction="sum",
         )
         assert abs(parts.as_dict()["attack_target_legal"] - float(expected)) < 1e-5
+
+
+
+def test_a_plan_built_ahead_scores_as_the_one_the_loss_builds():
+    """A training step's worker builds its loss plan, which reaches the
+    training process through the step's shared buffer; the loss scores with
+    it exactly as with the plan it builds itself from the same targets."""
+    from dataclasses import replace
+
+    from effects.domain.effect_losses import EntityLossPlan
+    from effects.domain.output_layout import DISPERSED_FIELDS
+    from effects.infrastructure.tensor_packing import pack, unpack
+
+    records = [r for r in _fixture().values() if r.kind.value != "turn_action"][:24]
+    targets = entity_target_tensors(
+        [_surface_of(r) for r in records], [derive_targets(r) for r in records],
+        PER_ENTITY_FIELDS,
+    )
+    generator = torch.Generator().manual_seed(3)
+    outputs = torch.randn(len(records), targets.mask.shape[1], PER_ENTITY_WIDTH,
+                          generator=generator)
+    scoring = EntityLossScoring(
+        fields=PER_ENTITY_FIELDS, report_parts=True,
+        log_dispersion=torch.randn(len(DISPERSED_FIELDS), generator=generator),
+    )
+    ahead = unpack(pack(EntityLossPlan.of(targets, PER_ENTITY_FIELDS)))
+    assert len(ahead.groups) > 1
+    built_here = per_entity_loss(outputs, targets, scoring)
+    planned = per_entity_loss(outputs, targets, replace(scoring, plan=ahead))
+    assert torch.equal(planned[0], built_here[0])
+    assert planned[1].names == built_here[1].names
+    assert torch.equal(planned[1].values, built_here[1].values)

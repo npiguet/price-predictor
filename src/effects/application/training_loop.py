@@ -512,11 +512,13 @@ class TrainingLoop:
         """One step's device half: forward, backward, and the optimizer on the
         accumulation boundary."""
         run, tally = scope.run, scope.tally
+        started = time.perf_counter()
         computed = self.losses.device_loss(
             prepared, run, run.training, LossRequest(step=run.step, report_parts=due),
         )
+        forward_done = time.perf_counter()
         (computed.total / self.config.grad_accum).backward()
-        self.losses.mlm_backward(computed, run.encoder, run.predictor)
+        backward_done = time.perf_counter()
         # Counted within the epoch, not by run.step: each epoch drops any
         # partial accumulation, so the run's step would misplace boundaries.
         if (tally.taken + 1) % self.config.grad_accum == 0:
@@ -524,6 +526,9 @@ class TrainingLoop:
                 self._relation_tables = relation_tables(run.predictor)
             stats.unread_norms = _optimizer_step(run.optimizer, self._relation_tables)
             run.average.after_optimizer_step(run.step + 1)
+        stats.forward += forward_done - started
+        stats.backward += backward_done - forward_done
+        stats.optimizer += time.perf_counter() - backward_done
         if due:
             stats.norms = read_back(stats.unread_norms)
         tally.add_step(computed)

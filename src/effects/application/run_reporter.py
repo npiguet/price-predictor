@@ -86,6 +86,13 @@ class ShardStats:
     heads: dict[str, float] = field(default_factory=dict)
     #: The last optimizer step's norms, still on the device until reported.
     unread_norms: dict[str, torch.Tensor] = field(default_factory=dict)
+    #: Host seconds the shard's steps spent issuing each part of the step:
+    #: the forward pass with its losses, backward, and the optimizer step
+    #: with the weight average. The GPU runs behind the host, which waits
+    #: for it inside these only where the GPU's queue is full.
+    forward: float = 0.0
+    backward: float = 0.0
+    optimizer: float = 0.0
 
     def add_step(self, loss: StepLoss, *, reported: bool) -> None:
         self.loss += loss.shipped.detach()
@@ -202,11 +209,13 @@ class RunReporter:
         logger.info(
             "epoch %d | shard %d/%d %s | %d records | "
             "%d steps | loss %.4f | lr %.2e | %.1f steps/s | "
-            "wait %.1fs, batch wait %.1fs, train %.1fs%s%s%s",
+            "wait %.1fs, batch wait %.1fs, train %.1fs "
+            "(forward %.1fs, backward %.1fs, optimizer %.1fs)%s%s%s",
             task.epoch, task.position, of, name, trainable, task.budget,
             float(stats.loss) / stats.steps if stats.steps else float("nan"),
             stats.learning_rate, task.budget / trained if trained > 0 else float("nan"),
-            stats.waited, stats.batch_waited, trained, format_norms(stats.norms),
+            stats.waited, stats.batch_waited, trained,
+            stats.forward, stats.backward, stats.optimizer, format_norms(stats.norms),
             format_parts(stats.parts), format_terms(stats.heads),
         )
 

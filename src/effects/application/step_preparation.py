@@ -34,6 +34,7 @@ from effects.application.train_effect_model import (
 from effects.domain.aux_heads import TRAINING_HEADS, Head
 from effects.domain.damage_step_keywords import KeywordResolver
 from effects.domain.effect_families import effect_family
+from effects.domain.effect_losses import EntityLossPlan
 from effects.domain.effect_targets import derive_targets
 from effects.domain.entity_field_targets import EntityTargetBatch
 from effects.domain.lethality_counterfactuals import Counterfactual
@@ -105,11 +106,17 @@ class DeviceStep:
     fields: tuple[FieldSpec, ...]
     targets: EntityTargetBatch
     heads: HeadTargets
+    #: What the per-entity loss reads off ``targets``, picked ahead of the
+    #: step: a training step's, built where the step is prepared so the
+    #: training process does not; None, a scoring step's, has the loss build it.
+    loss_plan: EntityLossPlan | None = None
 
     def pin(self) -> None:
         self.batch.pin()
         self.targets = self.targets.pinned()
         self.heads.pin()
+        if self.loss_plan is not None:
+            self.loss_plan = self.loss_plan.pinned()
 
 
 @dataclass(frozen=True)
@@ -307,10 +314,11 @@ class StepPreparer:
         """The surfaces, the per-entity targets and the heads' targets, each
         record's outputs weighed by ``rows.weights``."""
         batch = batcher.prepare(rows.records)
+        targets = entity_target_tensors(batch.surfaces, rows.targets, fields, rows.weights)
         return DeviceStep(
-            batch=stripped(batch), fields=fields,
-            targets=entity_target_tensors(batch.surfaces, rows.targets, fields, rows.weights),
+            batch=stripped(batch), fields=fields, targets=targets,
             heads=self.head_builder.build(rows.records, rows.weights, batcher, batch),
+            loss_plan=EntityLossPlan.of(targets, fields),
         )
 
     def _texts(self, records: Sequence[EffectRecord]) -> dict[str, str | None]:

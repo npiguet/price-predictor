@@ -8,6 +8,9 @@ the batch's records. The other heads' losses are in
 
 Every mask is tested and indexed on the host, where it was built, and rows are
 gathered by index: a device mask would stall the step until the GPU drains.
+What the host picks is an :class:`EntityLossPlan`, which a training step's
+worker builds ahead of the step, so the training process only gathers and
+scores; any other caller has it built on the spot (:meth:`EntityLossPlan.of`).
 
 A shipped head's loss takes ``scale``, each term's reciprocal loss denominator
 (FR-062), and sums its terms scaled; its reported parts stay in nats.
@@ -15,7 +18,7 @@ A shipped head's loss takes ``scale``, each term's reciprocal loss denominator
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, replace
 
 import torch
 import torch.nn.functional as functional
@@ -62,17 +65,102 @@ class LossParts:
 
 
 @dataclass(frozen=True, slots=True)
+class FieldGroupPlan:
+    """One group of same-kind fields as the loss scores it: the flat entity
+    rows any member is scored at, the members' output columns, their
+    targets and weights at those rows (0 where a member is not scored), and
+    their log-dispersions' indices where their type has a magnitude."""
+
+    names: tuple[str, ...]
+    type: FieldType
+    arity: int
+    width: int
+    rows: torch.Tensor
+    columns: torch.Tensor
+    target: torch.Tensor
+    weights: torch.Tensor
+    dispersion: torch.Tensor | None
+
+
+@dataclass(frozen=True, slots=True)
+class EntityLossPlan:
+    """What the per-entity loss reads off one batch's targets, picked on the
+    host: where the gate trains, with its targets and weights, each scored
+    group of fields (:class:`FieldGroupPlan`), the scored fields' names in
+    the step's field order, the permutation from group order to that order
+    (None when they agree), and every term's index in
+    :data:`PER_ENTITY_TERMS`, the gate's first."""
+
+    gate_rows: torch.Tensor
+    gate_target: torch.Tensor
+    gate_weights: torch.Tensor | None
+    groups: tuple[FieldGroupPlan, ...]
+    names: tuple[str, ...]
+    order: torch.Tensor | None
+    term_index: torch.Tensor
+
+    @classmethod
+    def of(cls, targets: EntityTargetBatch, fields: tuple[FieldSpec, ...]) -> EntityLossPlan:
+        """``targets``' plan under the step's ``fields``. Indices and masks
+        are the host's; a target is taken wherever its values are."""
+        scored = Rows.of(targets.gate_scored, torch.device("cpu")).host
+        weights = targets.gate_weights()
+        groups = [
+            plan for group in _same_kind([
+                spec for spec in fields if spec.name in targets.fields.values])
+            if (plan := _group_plan(targets, group)) is not None
+        ]
+        named = [name for plan in groups for name in plan.names]
+        position = {spec.name: index for index, spec in enumerate(fields)}
+        permutation = sorted(range(len(named)), key=lambda i: position[named[i]])
+        names = tuple(named[i] for i in permutation)
+        return cls(
+            gate_rows=scored,
+            gate_target=targets.gate.detach().cpu().flatten().index_select(0, scored).float(),
+            gate_weights=(None if weights is None
+                          else weights.flatten().index_select(0, scored)),
+            groups=tuple(groups), names=names,
+            order=(None if permutation == list(range(len(named)))
+                   else torch.tensor(permutation)),
+            term_index=torch.tensor([_PER_ENTITY_TERM_INDEX[name]
+                                     for name in (GATE_TERM, *names)]),
+        )
+
+    def to(self, device, *, non_blocking: bool = False) -> EntityLossPlan:
+        """The plan with every tensor on ``device``."""
+        return _moved(self, lambda tensor: tensor.to(device, non_blocking=non_blocking))
+
+    def pinned(self) -> EntityLossPlan:
+        """The plan in page-locked host memory, for a ``non_blocking`` :meth:`to`."""
+        return _moved(self, lambda tensor: tensor.pin_memory())
+
+
+def _moved(value, move):
+    """``value``, a plan or a group plan, with ``move`` applied to every tensor in it."""
+    changed = {}
+    for spec in fields(value):
+        item = getattr(value, spec.name)
+        if isinstance(item, torch.Tensor):
+            changed[spec.name] = move(item)
+        elif spec.name == "groups":
+            changed[spec.name] = tuple(_moved(group, move) for group in item)
+    return replace(value, **changed)
+
+
+@dataclass(frozen=True, slots=True)
 class EntityLossScoring:
     """How the per-entity head is scored: the ``fields`` active at the step,
     the head's log-dispersions in :data:`DISPERSED_FIELDS` order (which a
     count or signed-delta field needs), each term's reciprocal loss
     denominator in :data:`PER_ENTITY_TERMS` order (FR-062; None scores every
-    term unscaled), and whether the terms are reported."""
+    term unscaled), whether the terms are reported, and the batch's
+    :class:`EntityLossPlan` when it was built ahead (None builds it)."""
 
     fields: tuple[FieldSpec, ...]
     log_dispersion: torch.Tensor | None = None
     scale: torch.Tensor | None = None
     report_parts: bool = False
+    plan: EntityLossPlan | None = None
 
 
 def magnitude_target(spec: FieldSpec, target: torch.Tensor) -> torch.Tensor:
@@ -107,15 +195,19 @@ def per_entity_loss(
             and each term's reciprocal loss denominator (:class:`EntityLossScoring`).
 
     The gate trains wherever :attr:`~EntityTargetBatch.gate_scored` puts it,
-    a field wherever :meth:`~EntityTargetBatch.scored` does. The parts are
-    each term's loss in nats per record, before any scaling, so they compare
-    with a constant predictor's; the loss is their scaled sum.
+    a field wherever :meth:`~EntityTargetBatch.scored` does: what
+    ``scoring.plan`` picked, or :meth:`EntityLossPlan.of` picks here. The
+    parts are each term's loss in nats per record, before any scaling, so
+    they compare with a constant predictor's; the loss is their scaled sum.
     """
+    plan = scoring.plan if scoring.plan is not None else EntityLossPlan.of(targets, scoring.fields)
+    plan = plan.to(outputs.device, non_blocking=True)
     flat_outputs = outputs.reshape(-1, outputs.shape[-1])
-    gate = _gate_term(flat_outputs, targets)
-    names, sums = _field_sums(flat_outputs, targets, scoring.fields, scoring.log_dispersion)
+    gate = _gate_term(flat_outputs, plan)
+    names, sums = plan.names, _field_sums(flat_outputs, plan, scoring.log_dispersion)
     terms = torch.cat([gate.reshape(1), sums])
-    total = scaled(terms, _term_scale(scoring.scale, (GATE_TERM, *names)))
+    total = scaled(terms, None if scoring.scale is None
+                   else scoring.scale.index_select(0, plan.term_index))
 
     records = int(outputs.shape[0])
     parts = LossParts()
@@ -124,39 +216,20 @@ def per_entity_loss(
     return per_row(total, records), parts
 
 
-def _term_scale(scale: torch.Tensor | None, names: tuple[str, ...]) -> torch.Tensor | None:
-    """``scale`` (every per-entity term's) cut to the terms ``names``."""
-    if scale is None:
-        return None
-    return scale.index_select(0, _term_index(names, scale.device))
-
-
 _PER_ENTITY_TERM_INDEX: dict[str, int] = {name: i for i, name in enumerate(PER_ENTITY_TERMS)}
 
 
-def _term_index(names: tuple[str, ...], device: torch.device) -> torch.Tensor:
-    return torch.tensor([_PER_ENTITY_TERM_INDEX[name] for name in names]).to(
-        device, non_blocking=True,
-    )
-
-
-def _gate_term(flat_outputs: torch.Tensor, targets: EntityTargetBatch) -> torch.Tensor:
+def _gate_term(flat_outputs: torch.Tensor, plan: EntityLossPlan) -> torch.Tensor:
     """The affected gate's BCE over every real entity of a record that trains
     it, summed (a playability record trains none, root spec § 11.4), each
     entity at its rule-mask weight (FR-061): under the hard mask an added
     copy trains the gate on its drawn rule's entities alone."""
-    device = flat_outputs.device
-    scored = Rows.of(targets.gate_scored, device)
-    if scored.empty:
+    if plan.gate_rows.numel() == 0:
         return flat_outputs.new_zeros((), dtype=torch.float32)
-    affected = scored.select(targets.gate.detach().cpu().flatten()).float()
-    weights = targets.gate_weights()
-    if weights is not None:
-        weights = scored.select(weights.flatten()).to(device, non_blocking=True)
     return functional.binary_cross_entropy_with_logits(
-        scored.select(flat_outputs)[:, GATE_INDEX].float(),
-        affected.to(device, non_blocking=True),
-        weight=weights,
+        flat_outputs.index_select(0, plan.gate_rows)[:, GATE_INDEX].float(),
+        plan.gate_target,
+        weight=plan.gate_weights,
         reduction="sum",
     )
 
@@ -171,60 +244,61 @@ def _same_kind(fields) -> list[list[FieldSpec]]:
 
 
 def _field_sums(
-    flat_outputs: torch.Tensor, targets: EntityTargetBatch,
-    fields: tuple[FieldSpec, ...], log_dispersion: torch.Tensor | None,
-) -> tuple[tuple[str, ...], torch.Tensor]:
-    """Each field's loss summed over the entities it is scored at, as one
-    vector, beside the names of the fields it holds, in ``fields`` order: a
-    field the batch carries no target for, or scores nowhere, is left out.
+    flat_outputs: torch.Tensor, plan: EntityLossPlan, log_dispersion: torch.Tensor | None,
+) -> torch.Tensor:
+    """Each scored field's loss summed over the entities it is scored at, as
+    one vector in ``plan.names`` order.
 
     Fields of one type and width are scored together, over every entity any
     of them is scored at, each weighted 1 where it is scored and 0 elsewhere:
     the sums the field-by-field loop takes, at one call per group. A field
     the rule mask weighs (FR-061) takes its weight where it is scored.
     """
-    named: list[str] = []
-    sums: list[torch.Tensor] = []
-    carried = [spec for spec in fields if spec.name in targets.fields.values]
-    for group in _same_kind(carried):
-        found = _group_sums(flat_outputs, targets, group, log_dispersion)
-        if found is not None:
-            named.extend(found[0])
-            sums.append(found[1])
-    if not sums:
-        return (), flat_outputs.new_zeros(0, dtype=torch.float32)
-    order = {spec.name: position for position, spec in enumerate(fields)}
-    permutation = sorted(range(len(named)), key=lambda i: order[named[i]])
-    stacked = torch.cat(sums)
-    if permutation != list(range(len(named))):
-        stacked = stacked.index_select(
-            0, torch.tensor(permutation).to(stacked.device, non_blocking=True),
-        )
-    return tuple(named[i] for i in permutation), stacked
+    if not plan.groups:
+        return flat_outputs.new_zeros(0, dtype=torch.float32)
+    stacked = torch.cat([_group_sums(flat_outputs, group, log_dispersion)
+                         for group in plan.groups])
+    return stacked if plan.order is None else stacked.index_select(0, plan.order)
 
 
 def _group_sums(
-    flat_outputs: torch.Tensor, targets: EntityTargetBatch,
-    group: list[FieldSpec], log_dispersion: torch.Tensor | None,
-) -> tuple[list[str], torch.Tensor] | None:
-    """One same-kind group's per-field sums; None where it scores nothing."""
+    flat_outputs: torch.Tensor, group: FieldGroupPlan, log_dispersion: torch.Tensor | None,
+) -> torch.Tensor:
+    """One same-kind group's per-field sums."""
+    predicted = flat_outputs.index_select(0, group.rows).index_select(1, group.columns).reshape(
+        -1, len(group.names), group.width,
+    )
+    dispersion = None
+    if group.dispersion is not None:
+        if log_dispersion is None:
+            raise ValueError(
+                f"{group.names[0]} is scored by a negative binomial and needs the "
+                "per-entity head's log-dispersions"
+            )
+        dispersion = log_dispersion.index_select(0, group.dispersion)
+    terms = FIELD_KINDS[group.type].terms(
+        predicted.float(), group.target, FieldScoring(group.arity, MAGNITUDE_CAP, dispersion),
+    )
+    return (terms * group.weights).sum(0)
+
+
+def _group_plan(targets: EntityTargetBatch, group: list[FieldSpec]) -> FieldGroupPlan | None:
+    """One same-kind group's plan; None where it scores nothing."""
     kept = _scored_members(targets, group)
     if kept is None:
         return None
     group, masks = kept
-    device = flat_outputs.device
-    rows = Rows.of(masks.any(1), device)
-    weights = rows.select(_weighed(masks, targets, group)).to(
-        device, torch.float32, non_blocking=True,
-    )
+    rows = Rows.of(masks.any(1), torch.device("cpu"))
     first = group[0]
-    predicted = _group_predicted(flat_outputs, rows, group)
-    target = _group_target(targets, rows, group, masks.shape[0]).to(device, non_blocking=True)
-    dispersion = _group_dispersion(group, log_dispersion)
-    terms = FIELD_KINDS[first.type].terms(
-        predicted.float(), target, FieldScoring(first.arity, MAGNITUDE_CAP, dispersion),
+    return FieldGroupPlan(
+        names=tuple(spec.name for spec in group), type=first.type, arity=first.arity,
+        width=first.width, rows=rows.host,
+        columns=torch.cat([torch.arange(*FIELD_SLICES[spec.name]) for spec in group]),
+        target=_group_target(targets, rows.host, group, masks.shape[0]),
+        weights=rows.select(_weighed(masks, targets, group)).to(torch.float32),
+        dispersion=(torch.tensor([DISPERSION_INDEX[spec.name] for spec in group])
+                    if first.type.has_magnitude else None),
     )
-    return [spec.name for spec in group], (terms * weights).sum(0)
 
 
 def _scored_members(
@@ -257,42 +331,17 @@ def _weighed(
     ], dim=1)
 
 
-def _group_predicted(
-    flat_outputs: torch.Tensor, rows: Rows, group: list[FieldSpec],
-) -> torch.Tensor:
-    """``(rows, members, width)``: the group's columns at the selected rows."""
-    columns = torch.cat([
-        torch.arange(*FIELD_SLICES[spec.name]) for spec in group
-    ]).to(flat_outputs.device, non_blocking=True)
-    return rows.select(flat_outputs).index_select(1, columns).reshape(
-        -1, len(group), group[0].width,
-    )
-
-
 def _group_target(
-    targets: EntityTargetBatch, rows: Rows, group: list[FieldSpec], entities: int,
+    targets: EntityTargetBatch, rows: torch.Tensor, group: list[FieldSpec], entities: int,
 ) -> torch.Tensor:
-    """``(rows, members[, arity])``: the group's targets at the selected rows."""
+    """``(rows, members[, arity])``: the group's targets at the host ``rows``,
+    taken wherever the targets are."""
     first = group[0]
     member = (first.arity,) if first.type.per_member else ()
     target = torch.stack([
         targets.fields.values[spec.name].reshape(entities, *member)
         for spec in group
     ], dim=1)
-    return rows.select(target)
+    return target.index_select(0, rows.to(target.device, non_blocking=True))
 
 
-def _group_dispersion(
-    group: list[FieldSpec], log_dispersion: torch.Tensor | None,
-) -> torch.Tensor | None:
-    """The members' log-dispersions, None for a group no negative binomial scores."""
-    first = group[0]
-    if not first.type.has_magnitude:
-        return None
-    if log_dispersion is None:
-        raise ValueError(
-            f"{first.name} is scored by a negative binomial and needs the "
-            "per-entity head's log-dispersions"
-        )
-    index = torch.tensor([DISPERSION_INDEX[spec.name] for spec in group])
-    return log_dispersion.index_select(0, index.to(log_dispersion.device, non_blocking=True))

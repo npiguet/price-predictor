@@ -125,7 +125,8 @@ class HeadSpec:
     weight_field: str | None = None
     #: ``(predictor, input, targets) -> loss``, a shipped head's also taking its
     #: loss denominators' reciprocals as ``scale`` (FR-062); None for the MLM
-    #: head, whose second encoder pass the training loop runs itself.
+    #: head, whose term ``StepLossComputer.mlm_term`` computes from the token
+    #: outputs of the step's masked copy.
     loss: Callable[..., torch.Tensor] | None = None
     #: A shipped head's ``(predictor, input, targets) -> per-term sums``, in
     #: nats over the batch's records and unscaled, in its loss-denominator

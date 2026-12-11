@@ -78,7 +78,7 @@ def one_parameter_module():
 
 class StubLosses:
     """Stands in for a loop's ``StepLossComputer``: a step's loss is
-    ``loss(prepared)``, a ``StepLoss`` or a scalar tensor, and no MLM pass runs."""
+    ``loss(prepared)``, a ``StepLoss`` or a scalar tensor."""
 
     def __init__(self, loss) -> None:
         self.loss = loss
@@ -95,9 +95,6 @@ class StubLosses:
         if isinstance(computed, StepLoss):
             return computed
         return StepLoss(total=computed, shipped=computed.detach(), parts=LossParts(), terms={})
-
-    def mlm_backward(self, loss, encoder, model) -> None:
-        return None
 
 
 def stub_validator(loop, on_score=None, controls=None) -> None:

@@ -139,7 +139,7 @@ def api_loss(
     if not known.empty:
         total = functional.cross_entropy(
             known.select(type_logits),
-            known.select(type_targets).to(type_logits.device),
+            known.select(type_targets).to(type_logits.device, non_blocking=True),
             reduction="sum",
         )
     if key_logits is not None and key_targets is not None:

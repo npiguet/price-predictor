@@ -21,7 +21,6 @@ from effects.application.surface_batching import EncodedBatch, Materializer
 from effects.application.train_effect_model import TrainEffectModelConfig
 from effects.domain.ability_encoder import AbilityEncoder
 from effects.domain.aux_heads import (
-    AUX_HEAD,
     AUX_HEADS,
     SHIPPED_HEADS,
     TRAINING_HEADS,
@@ -71,15 +70,14 @@ def read_back(scalars: Mapping[str, torch.Tensor]) -> dict[str, float]:
 class StepLoss:
     """One batch's losses, on the device."""
 
-    #: What backward runs on: ``shipped`` plus the weighted training-only heads.
+    #: What backward runs on: ``shipped`` plus the weighted training-only
+    #: heads, the MLM term among them.
     total: torch.Tensor
     #: The objective validation scores and the train line prints: the
     #: per-entity loss and the shipped heads.
     shipped: torch.Tensor
     parts: LossParts
     terms: dict[str, torch.Tensor]
-    #: The MLM pass's masked tokens, left for after the main backward.
-    pending_mlm: MaskedTokens | None = None
     #: The per-entity head's output at each target entity, detached.
     gathered: torch.Tensor | None = None
     #: Every shipped record head's terms in nats per record, unscaled,
@@ -167,35 +165,42 @@ class StepLossComputer:
         """One prepared step's losses, as ``request`` asks: the device half.
 
         Autocast encloses ``materialize`` too, because the encoder's forward
-        runs there; backward and the optimizer step stay outside it (bf16
-        needs no grad scaler).
+        runs there, over the step's MLM copy too when it has one; backward and
+        the optimizer step stay outside it (bf16 needs no grad scaler).
         """
+        masked: MaskedTokens | None = prepared.heads.get(Head.MLM)
         with self._autocast():
-            batch, _surfaces, encoded = materializer.materialize(
-                prepared.batch, modules.encoder, step=request.step,
+            materialized = materializer.materialize(
+                prepared.batch, modules.encoder, step=request.step, masked=masked,
             )
-            hidden = modules.predictor(batch)
+            encoded = materialized.encoded
+            hidden = modules.predictor(materialized.inputs)
             targets = prepared.targets
             gathered = modules.predictor.per_entity_at(
                 hidden, targets.index.to(self.device, non_blocking=True),
             )
+            # A plan carries its own targets; only one built here reads them.
             loss, parts = per_entity_loss(
-                gathered, targets.fields_on(self.device, non_blocking=True),
+                gathered, (targets if prepared.loss_plan is not None
+                           else targets.fields_on(self.device, non_blocking=True)),
                 EntityLossScoring(
                     fields=prepared.fields,
                     log_dispersion=modules.predictor.per_entity_dispersion(),
                     scale=None if self.scales is None else self.scales.per_entity,
-                    report_parts=request.report_parts,
+                    report_parts=request.report_parts, plan=prepared.loss_plan,
                 ),
             )
             terms = self.head_terms(prepared.heads, encoded, modules.predictor, hidden)
+            if materialized.masked_hidden is not None:
+                terms[Head.MLM] = self.mlm_term(
+                    masked, materialized.masked_hidden, modules.predictor)
             extra = (self.record_head_parts(prepared.heads, modules.predictor, hidden,
                                             records=int(targets.gate.shape[0]))
                      if request.head_parts else LossParts())
         total, shipped = combine_terms(loss, terms, self.weights)
         return StepLoss(
             total=total, shipped=shipped, parts=parts, terms=terms,
-            pending_mlm=prepared.heads.get(Head.MLM), gathered=gathered.detach(),
+            gathered=gathered.detach(),
             head_parts=extra,
         )
 
@@ -245,20 +250,10 @@ class StepLossComputer:
             return {}
         return {"scale": self.scales.heads.get(spec.head)}
 
-    def mlm_backward(self, loss: StepLoss, encoder, predictor) -> None:
-        """The MLM term's forward and backward, after the main loss's backward
-        has freed its activations: with both graphs alive at once, long texts
-        overflowed 8 GB. The accumulated gradient is the same sum either way.
-        """
-        masked: MaskedTokens | None = loss.pending_mlm
-        if masked is None:
-            return
-        loss.pending_mlm = None
-        with self._autocast():
-            token_hidden, token_targets = MlmMasker.forward(encoder, masked, self.device)
-            term = mlm_loss(
-                predictor.mlm_head(token_hidden).float(), token_targets, rows=masked.rows,
-            )
-        weight = AUX_HEAD[Head.MLM].weight(self.config)
-        (weight * term / self.config.grad_accum).backward()
-        loss.terms[Head.MLM] = term.detach()
+    def mlm_term(self, masked: MaskedTokens, token_hidden: torch.Tensor,
+                 predictor) -> torch.Tensor:
+        """The MLM term over the masked copy's token outputs ``token_hidden``,
+        under the caller's autocast. Its weight joins it in
+        :func:`combine_terms`, among the training-only heads'."""
+        selected, targets = MlmMasker.at_masked(token_hidden, masked, self.device)
+        return mlm_loss(predictor.mlm_head(selected).float(), targets, rows=masked.rows)

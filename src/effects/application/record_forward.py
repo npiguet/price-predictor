@@ -138,7 +138,8 @@ class RecordForward:
     def forward(self, prepared: PreparedBatch) -> ForwardOutputs:
         """One prepared chunk through the encoder and the trunk; call inside
         :meth:`running`."""
-        inputs, _surfaces, encoded = self.materializer.materialize(prepared, self.encoder)
+        materialized = self.materializer.materialize(prepared, self.encoder)
+        inputs, encoded = materialized.inputs, materialized.encoded
         return ForwardOutputs(self.predictor, self.predictor(inputs), encoded)
 
     def records(

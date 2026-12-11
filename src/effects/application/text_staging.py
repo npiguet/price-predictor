@@ -1,8 +1,9 @@
 """Ability texts to the encoder's inputs, and the encoder pass over them.
 
 The stager draws only from the generator it is handed, so a step's draws
-follow its place in the run wherever it is prepared. The MLM pass over the
-same inputs is ``mlm_masking``'s.
+follow its place in the run wherever it is prepared. A training step's MLM
+copy of the same inputs (``mlm_masking``) is encoded in the same passes
+(:func:`encode_with_copy`).
 """
 
 from __future__ import annotations
@@ -105,15 +106,49 @@ def encode_by_length(
         vectors, tokens = encoder(EncoderInputs(**batch))
         return vectors, tokens if hidden else None
     results = [_encode_rows(encoder, inputs, chunk, device) for chunk in chunks]
-    order = torch.cat([rows for rows, _ in chunks])
-    inverse = torch.empty_like(order)
-    inverse[order] = torch.arange(order.numel())
-    vectors = torch.cat([v for v, _ in results]).index_select(
-        0, inverse.to(device, non_blocking=True),
-    )
+    vectors = _in_row_order(chunks, [v for v, _ in results], device)
     if not hidden:
         return vectors, None
     return vectors, _padded_tokens(chunks, [t for _, t in results], inputs, device)
+
+
+def encode_with_copy(
+    encoder: AbilityEncoder, inputs: dict[str, torch.Tensor],
+    copy: dict[str, torch.Tensor], device,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """``encoder`` over a batch's ``inputs`` and a ``copy`` of them as long
+    row by row (the MLM pass's, some tokens masked), each length-sorted group
+    of texts in one pass with its copies: the texts' vectors in row order,
+    and the copy's token outputs padded to the batch's width (unspecified at
+    a padding position).
+
+    One pass where two passes would do the same work: a pass costs the host
+    the same whatever its size, and the GPU waits on the host.
+    """
+    chunks = _length_chunks(inputs["attention_mask"])
+    vectors, tokens = [], []
+    for rows, width in chunks:
+        batch = {
+            key: torch.cat([
+                inputs[key].index_select(0, rows)[:, :width],
+                copy[key].index_select(0, rows)[:, :width],
+            ]).to(device, non_blocking=True)
+            for key in inputs
+        }
+        encoded, hidden = encoder(EncoderInputs(**batch))
+        vectors.append(encoded[:rows.numel()])
+        tokens.append(hidden[rows.numel():])
+    return _in_row_order(chunks, vectors, device), _padded_tokens(chunks, tokens, inputs, device)
+
+
+def _in_row_order(
+    chunks: list[tuple[torch.Tensor, int]], vectors: list[torch.Tensor], device,
+) -> torch.Tensor:
+    """Each group's vectors, concatenated, back in the inputs' row order."""
+    order = torch.cat([rows for rows, _ in chunks])
+    inverse = torch.empty_like(order)
+    inverse[order] = torch.arange(order.numel())
+    return torch.cat(vectors).index_select(0, inverse.to(device, non_blocking=True))
 
 
 # ── the encoder's inputs ────────────────────────────────────────────────

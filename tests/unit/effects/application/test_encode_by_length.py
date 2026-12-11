@@ -108,3 +108,49 @@ def test_short_texts_share_one_pass():
     chunks = text_staging._length_chunks(inputs["attention_mask"])
     assert len(chunks) == 1
     assert chunks[0][0].numel() == 400
+
+
+def _masked_copy(inputs: dict, seed: int = 5) -> dict:
+    """``inputs`` with some real tokens replaced, as the MLM pass's copy."""
+    copy = dict(inputs)
+    picks = (torch.rand(inputs["token_ids"].shape, generator=torch.Generator().manual_seed(seed))
+             < 0.3) & inputs["attention_mask"].bool()
+    picks[:, 0] = False
+    copy["token_ids"] = inputs["token_ids"].masked_fill(picks, _VOCAB - 1)
+    return copy
+
+
+def test_a_copy_shares_the_passes_and_reads_as_two_passes_would(encoder, small_chunks):
+    """The texts' vectors and the copy's token outputs, from shared passes,
+    are each what a pass of their own gives."""
+    inputs = collate_lines(_lines(_LENGTHS), _PAD)
+    copy = _masked_copy(inputs)
+    vectors, copy_tokens = text_staging.encode_with_copy(encoder, inputs, copy, torch.device("cpu"))
+    whole, _ = encoder(EncoderInputs(**inputs))
+    _, copy_whole = encoder(EncoderInputs(**copy))
+    torch.testing.assert_close(vectors, whole, rtol=1e-5, atol=1e-5)
+    real = inputs["attention_mask"].bool()
+    torch.testing.assert_close(copy_tokens[real], copy_whole[real], rtol=1e-5, atol=1e-5)
+
+
+def test_a_shared_pass_trains_as_the_two_passes_did(encoder, small_chunks):
+    """One backward over both outputs is the sum of the two passes' gradients."""
+    inputs = collate_lines(_lines(_LENGTHS), _PAD)
+    copy = _masked_copy(inputs)
+    weights = torch.randn(len(_LENGTHS), 8, generator=torch.Generator().manual_seed(1))
+    real = inputs["attention_mask"].bool()
+
+    def loss(vectors, tokens):
+        return (vectors * weights).sum() + tokens[real].square().sum()
+
+    whole, _ = encoder(EncoderInputs(**inputs))
+    _, copy_whole = encoder(EncoderInputs(**copy))
+    loss(whole, copy_whole).backward()
+    expected = {n: p.grad.clone() for n, p in encoder.named_parameters() if p.grad is not None}
+    encoder.zero_grad()
+
+    loss(*text_staging.encode_with_copy(encoder, inputs, copy, torch.device("cpu"))).backward()
+    for name, grad in expected.items():
+        torch.testing.assert_close(
+            dict(encoder.named_parameters())[name].grad, grad, rtol=1e-4, atol=1e-5,
+        )

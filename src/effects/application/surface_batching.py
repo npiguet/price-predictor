@@ -30,6 +30,7 @@ from effects.application.text_staging import (
     StageInputs,
     TextStager,
     encode_by_length,
+    encode_with_copy,
 )
 from effects.domain.ability_encoder import AbilityEncoder
 from effects.domain.ability_tokenizer import Surface
@@ -111,11 +112,13 @@ class PreparedBatch:
 
 class Materialized(NamedTuple):
     """One batch on the device: the trunk's inputs, the surfaces they came
-    from, and the batch's encoded texts."""
+    from, the batch's encoded texts, and the MLM copy's token outputs when
+    one was asked for."""
 
     inputs: TrunkInputs
     surfaces: list
     encoded: EncodedBatch
+    masked_hidden: torch.Tensor | None = None
 
 
 @dataclass
@@ -153,11 +156,18 @@ class Materializer:
 
     def materialize(
         self, prepared: PreparedBatch, encoder: AbilityEncoder, *,
-        step: int | None = None,
+        step: int | None = None, masked: MaskedTokens | None = None,
     ) -> Materialized:
         """``prepared`` on the device, its texts encoded and scattered;
-        ``step`` is the training step, which places the noise on its ramp."""
-        matrix = self.encode(prepared.staged, encoder)
+        ``step`` is the training step, which places the noise on its ramp.
+        ``masked``, the step's MLM copy of its texts, is encoded in the same
+        passes, its token outputs returned beside them."""
+        masked_hidden = None
+        if masked is None:
+            matrix = self.encode(prepared.staged, encoder)
+        else:
+            matrix, masked_hidden = encode_with_copy(
+                encoder, prepared.staged.encoder_inputs, masked.inputs, self.device)
         if self.noise is not None:
             # Every e of the batch, whichever variant produced it (FR-056).
             matrix = self.noise.apply(matrix, step=step)
@@ -166,6 +176,7 @@ class Materializer:
         return Materialized(
             inputs, prepared.surfaces,
             EncodedBatch(texts=prepared.staged.ordered, lines=prepared.texts, matrix=matrix),
+            masked_hidden,
         )
 
 

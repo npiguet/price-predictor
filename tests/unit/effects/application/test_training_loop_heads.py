@@ -16,10 +16,9 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from effects.application.mlm_masking import MlmMasker
+from effects.application.mlm_masking import MaskedTokens
 from effects.application.run_context import build_run, training_settings
 from effects.application.shard_plan import NO_TEXT_BUCKET
-from effects.application.step_loss import StepLoss
 from effects.application.step_preparation import training_heads
 from effects.application.surface_batching import EncodedBatch, PreparedBatch
 from effects.application.text_staging import StagedTexts
@@ -34,7 +33,6 @@ from effects.domain.aux_head_targets import (
     verdict_targets,
 )
 from effects.domain.aux_heads import Head
-from effects.domain.effect_losses import LossParts
 from effects.domain.effect_predictor import EffectPredictor, EffectPredictorConfig
 from effects.domain.event_schema import EventType
 from effects.domain.provenance import SidecarLine
@@ -93,8 +91,13 @@ class _Batcher:
         )
 
     def draw_mlm_mask(self, inputs, mask_prob):
+        """One masked token per text, the second of three."""
         self.mlm_calls += 1
-        return SimpleNamespace(rows=len(self.encoded.texts))
+        rows = len(self.encoded.texts)
+        return MaskedTokens(
+            inputs={"token_ids": torch.full((rows, 3), 5)},
+            positions=torch.arange(rows) * 3 + 1, targets=torch.full((rows,), 5),
+        )
 
 
 def _scripted(*scripts: str) -> _Batcher:
@@ -111,9 +114,8 @@ def _scripted(*scripts: str) -> _Batcher:
 
 @dataclass(frozen=True)
 class _Rig:
-    """What computes the terms: the patcher, the preparer and the losses."""
+    """What computes the terms: the preparer and the losses."""
 
-    monkeypatch: pytest.MonkeyPatch
     preparer: object
     losses: object
 
@@ -131,11 +133,10 @@ class _StepInputs:
 def _terms(rig: _Rig, step: _StepInputs, *, training):
     """Both halves of the head terms: targets on the host, losses after.
 
-    The MLM term is computed after the main backward in training, so the step
-    is finished here the way the loop finishes it; the MLM pass's encoder
-    forward is stood in for by the token outputs it would read.
+    The MLM term reads the token outputs of the step's masked copy, which the
+    encoder's pass would give; random ones stand in for them here.
     """
-    preparer, losses, monkeypatch = rig.preparer, rig.losses, rig.monkeypatch
+    preparer, losses = rig.preparer, rig.losses
     records, batcher, predictor, hidden = step.records, step.batcher, step.predictor, step.hidden
     builder = replace(preparer.head_builder, heads=(
         training_heads(preparer.config, api_types=preparer.api_types)
@@ -145,18 +146,11 @@ def _terms(rig: _Rig, step: _StepInputs, *, training):
         records, preparer.rule_mask(records), batcher, batcher.prepared(),
     )
     terms = losses.head_terms(targets, batcher.encoded, predictor, hidden)
-    rows = len(batcher.encoded.texts)
-    monkeypatch.setattr(MlmMasker, "forward", staticmethod(
-        lambda encoder, masked, device: (
-            torch.randn(rows, 8), torch.zeros(rows, dtype=torch.long),
-        ),
-    ))
-    loss = StepLoss(
-        total=torch.zeros(()), shipped=torch.zeros(()), parts=LossParts(), terms=terms,
-        pending_mlm=targets.get(Head.MLM),
-    )
-    losses.mlm_backward(loss, None, predictor)
-    return loss.terms
+    masked = targets.get(Head.MLM)
+    if masked is not None:
+        token_hidden = torch.randn(*masked.inputs["token_ids"].shape, 8)
+        terms[Head.MLM] = losses.mlm_term(masked, token_hidden, predictor)
+    return terms
 
 
 def _kinds(records):
@@ -241,7 +235,7 @@ class TestTheHeadTerms:
         hidden = torch.randn(len(batch), 6, 8)
         batcher = _scripted("NumDmg$ 2 | SP$ DealDamage", "SP$ Draw | NumCards$ 1")
         terms = _terms(
-            _Rig(monkeypatch, preparer, losses),
+            _Rig(preparer, losses),
             _StepInputs(batch, batcher, predictor, hidden), training=True,
         )
         assert {"verdict", "value", "api", "mlm"} <= set(terms)
@@ -256,7 +250,7 @@ class TestTheHeadTerms:
         batch = _kinds(records)
         batcher = _scripted("SP$ Draw | NumCards$ 1")
         terms = _terms(
-            _Rig(monkeypatch, preparer, losses),
+            _Rig(preparer, losses),
             _StepInputs(batch, batcher, _model(), torch.randn(len(batch), 6, 8)),
             training=True,
         )
@@ -268,7 +262,7 @@ class TestTheHeadTerms:
         preparer = make_preparer(tmp_path, PreparerOptions(api_types=["Draw"]))
         batch = _kinds(records)
         terms = _terms(
-            _Rig(monkeypatch, preparer, losses),
+            _Rig(preparer, losses),
             _StepInputs(
                 batch, _scripted("SP$ Draw"), _model(), torch.randn(len(batch), 6, 8),
             ),

@@ -6,6 +6,7 @@ import torch
 
 from effects.application.mlm_masking import MlmMasker
 from effects.application.surface_batching import SurfaceBatcher
+from effects.domain.ability_encoder import EncoderInputs
 from effects.domain.baselines import BaselineMasks
 from effects.domain.grid_edits import TextOverride
 from effects.domain.provenance import ProvenanceKey
@@ -59,7 +60,8 @@ def _mlm_pass(batcher, lines, mask_prob):
     masked = batcher.draw_mlm_mask(_mlm_inputs(lines), mask_prob)
     if masked is None:
         return None
-    return MlmMasker.forward(_EchoEncoder(), masked, torch.device("cpu"))
+    _e, hidden = _EchoEncoder()(EncoderInputs(**masked.inputs))
+    return MlmMasker.at_masked(hidden, masked, torch.device("cpu"))
 
 
 def test_the_mlm_pass_returns_only_the_masked_positions():

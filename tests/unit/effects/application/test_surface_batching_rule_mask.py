@@ -9,7 +9,12 @@ import torch
 import torch.nn.functional as functional
 
 from effects.application import record_head_targets
-from effects.domain.effect_losses import EntityLossScoring, _gate_term, per_entity_loss
+from effects.domain.effect_losses import (
+    EntityLossPlan,
+    EntityLossScoring,
+    _gate_term,
+    per_entity_loss,
+)
 from effects.domain.input_layout import EffectPredictorInput, Slot, SlotKind
 from effects.domain.output_layout import (
     CREATED_OBJECTS_WIDTH,
@@ -140,8 +145,8 @@ def test_a_hard_masked_copy_drawn_for_702_2_trains_only_its_rules_outputs():
 
 
 def test_a_hard_masked_copy_trains_the_gate_on_its_rules_entities_alone():
-    """The gate's mask lives in ``effect_losses._gate_term``, apart from the
-    host-built field masks (plan: easy to lose): the copy's gate loss is the
+    """The gate's mask lives in ``EntityLossPlan.of``'s gate rows, apart from the
+    field groups' (plan: easy to lose): the copy's gate loss is the
     BCE at its rule's entities, the others adding neither loss nor gradient."""
     added = _Copy(natural_share=0, copies=1, drawn_rule="702.2",
                   drawn_rules=("702.2",), rule_entities=("E2", "P0"))
@@ -155,7 +160,7 @@ def test_a_hard_masked_copy_trains_the_gate_on_its_rules_entities_alone():
     expected = functional.binary_cross_entropy_with_logits(
         logits[1:], torch.tensor([1.0, 0.0]), reduction="sum",
     )
-    gate = _gate_term(flat, _mask_batch([added], RuleMask.HARD, targets))
+    gate = _gate_term(flat, EntityLossPlan.of(_mask_batch([added], RuleMask.HARD, targets), ()))
     assert torch.allclose(gate, expected)
 
 
