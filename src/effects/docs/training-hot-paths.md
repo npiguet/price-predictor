@@ -1,6 +1,6 @@
 # Performance invariants of the hot paths
 
-Six properties of the training and encoding hot paths are load-bearing, and each has a failure mode that looks like a working run. Read before changing the batcher, step preparation, the step workers, loss read-back, shard loading or `encode-abilities`' encoding loop.
+Seven properties of the training and encoding hot paths are load-bearing, and each has a failure mode that looks like a working run. Read before changing the batcher, step preparation, the step workers, loss read-back, shard loading or `encode-abilities`' encoding loop.
 
 ## 1. `e` enters the effect predictor by row index, never by value
 
@@ -52,3 +52,10 @@ Six properties of the training and encoding hot paths are load-bearing, and each
 - Under `--control-score-cache DIR` (one per corpus, `output/effects/<gen>/cache/<corpus run>/`) the workers' cache files are kept, with a `key.json`, in a directory named by the key's hash (`control_workers._CacheEntry`), and a start whose key matches loads them instead of preparing: a resume, or another run on the same corpus. The key is `PREPARATION_VERSION`, the selection set's digest, every recorded setting but those in `NOT_PREPARATION` (the seed among them: two seeds prepare the same tensors), the field sets, mask, scope and rule outputs. A change to what preparation produces bumps `PREPARATION_VERSION`; `test_control_workers.py` pins the version to a fingerprint of the fixture's prepared tensors and fails until the bump. Keeping an entry deletes those of other versions.
 - A stratum's half is read narrowed to the half's games (`stratum_records.of_games`, `freeze_selection_set.ListedStratum`): a line of another game is skipped on its envelope head, undecoded. It saves about a tenth of a stratum's preparation: nearly all of it is preparing the half's reads, which is why the strata are prepared side by side. Copy numbers count the same, because a record id is one game's. Each stratum logs its read at most once a minute and once when prepared (`control_stratum._Progress`).
 - Gate 1, gate 2, `model_loading` and the probes call `build`, the two halves back to back in process. Validation runs the same two halves as training.
+
+## 7. A run on the GPU compiles the encoder and the effect predictor
+
+- `build_run` compiles both in place (`run_context.compile_modules`: `Module.compile`, dynamic shapes, Triton's kernels). Fused kernels mean fewer launches, and the host issuing launches is what a step waits on. The parameter names, so every checkpoint and resume file, are an uncompiled module's.
+- Shapes are dynamic because a step's text groups and slot counts vary. A start compiles a few graphs over its first steps and a few more at its first scoring (evaluation mode), then reuses them, so a start's first shards and first scoring are slow. A graph compiled per shape instead would recompile on nearly every step.
+- Compiled outputs differ from uncompiled ones by rounding alone, a few parts per million of a step's loss in bf16, and the weight average's swap (`param.data` rebound) reaches the compiled graphs, which read the parameters on every call.
+- A run on the CPU, the tests', stays uncompiled: Inductor's CPU code needs a C++ compiler. On Windows Triton is `triton-windows`, a dependency in `pyproject.toml` pinned to the series torch's version takes (3.6 for torch 2.10); a torch upgrade moves the pin with it.

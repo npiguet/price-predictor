@@ -149,6 +149,21 @@ def _built_run(monkeypatch, tmp_path):
     ), device=loop.device)
 
 
+def test_a_compiled_run_keeps_the_parameter_names_checkpoints_hold(monkeypatch, tmp_path):
+    """A run on the GPU compiles its modules in place, so a checkpoint and a
+    resume file of a compiled run load into an uncompiled one and back."""
+    from effects.application.run_context import compile_modules
+
+    _loop, run = _built_run(monkeypatch, tmp_path)
+    names = {"encoder": list(run.encoder.state_dict()),
+             "predictor": list(run.predictor.state_dict())}
+    compile_modules(run.encoder, run.predictor)
+    assert run.encoder._compiled_call_impl is not None
+    assert run.predictor._compiled_call_impl is not None
+    assert list(run.encoder.state_dict()) == names["encoder"]
+    assert list(run.predictor.state_dict()) == names["predictor"]
+
+
 def test_a_checkpoint_records_the_settings_the_resume_file_holds(monkeypatch, tmp_path):
     """One record of the run's settings: what a checkpoint
     holds is what a resume compares."""

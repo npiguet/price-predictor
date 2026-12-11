@@ -16,6 +16,9 @@ dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.34",
     "torch>=2.2",
+    # torch.compile's GPU kernels (train-effect-model); Linux torch ships
+    # Triton. 3.6 is torch 2.10's.
+    "triton-windows>=3.6,<3.7; sys_platform == 'win32'",
     "transformers>=4.38",
     "scipy>=1.11",
     "umap-learn>=0.5",
@@ -38,6 +41,11 @@ where = ["src"]
 testpaths = ["tests"]
 markers = [
     "integration: marks tests as integration tests (deselect with '-m \"not integration\"')",
+]
+filterwarnings = [
+    # Torch's own Inductor modules use torch.jit.script_method, which warns on
+    # Python 3.14 when torch.compile first imports them.
+    "ignore:`torch.jit.script_method` is not supported in Python 3.14:DeprecationWarning:torch.jit._script",
 ]
 
 [tool.ruff]

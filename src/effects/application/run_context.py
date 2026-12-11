@@ -220,6 +220,22 @@ def epoch_fields(spec: RunSpec) -> dict[int, tuple[FieldSpec, ...]]:
     }
 
 
+def compile_modules(encoder: AbilityEncoder, predictor: EffectPredictor) -> None:
+    """Compile the encoder and the effect predictor's trunk in place, as a
+    run on the GPU does (Triton's kernels): fewer, fused launches per step,
+    and results that differ from uncompiled ones by rounding alone. Their
+    parameter names, and so every checkpoint, stay as they are. Shapes are
+    dynamic, since a step's text groups and slot counts vary: a start
+    compiles a few graphs in its first steps, a few more at its first
+    scoring (evaluation mode), and reuses them after. A run on the CPU, the
+    tests', stays uncompiled: Inductor's CPU code needs a C++ compiler."""
+    logger.info(
+        "Compiling the encoder and the effect predictor (torch.compile, dynamic shapes): "
+        "the first steps and the first scoring of this start compile.")
+    encoder.compile(dynamic=True)
+    predictor.compile(dynamic=True)
+
+
 def build_run(spec: RunSpec, preparer: StepPreparer, *, device: torch.device) -> RunContext:
     """The encoder, the predictor, the optimizer and both device halves, sized by
     ``preparer``."""
@@ -247,6 +263,8 @@ def build_run(spec: RunSpec, preparer: StepPreparer, *, device: torch.device) ->
     )
     encoder = AbilityEncoder(encoder_config).to(device)
     predictor = EffectPredictor(predictor_config).to(device)
+    if device.type == "cuda":
+        compile_modules(encoder, predictor)
     masks = baseline_masks(config.variant)
     # The identity baseline's table replaces the encoder's output, so the
     # optimizer has to see it.
