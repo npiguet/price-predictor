@@ -170,9 +170,13 @@ class StepLossComputer:
         """
         masked: MaskedTokens | None = prepared.heads.get(Head.MLM)
         with self._autocast():
-            materialized = materializer.materialize(
-                prepared.batch, modules.encoder, step=request.step, masked=masked,
-            )
+            masked_hidden = None
+            if masked is None:
+                materialized = materializer.materialize(
+                    prepared.batch, modules.encoder, step=request.step)
+            else:
+                materialized, masked_hidden = materializer.materialize_with_copy(
+                    prepared.batch, modules.encoder, masked, step=request.step)
             encoded = materialized.encoded
             hidden = modules.predictor(materialized.inputs)
             targets = prepared.targets
@@ -191,9 +195,8 @@ class StepLossComputer:
                 ),
             )
             terms = self.head_terms(prepared.heads, encoded, modules.predictor, hidden)
-            if materialized.masked_hidden is not None:
-                terms[Head.MLM] = self.mlm_term(
-                    masked, materialized.masked_hidden, modules.predictor)
+            if masked_hidden is not None:
+                terms[Head.MLM] = self.mlm_term(masked, masked_hidden, modules.predictor)
             extra = (self.record_head_parts(prepared.heads, modules.predictor, hidden,
                                             records=int(targets.gate.shape[0]))
                      if request.head_parts else LossParts())

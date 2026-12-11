@@ -112,13 +112,11 @@ class PreparedBatch:
 
 class Materialized(NamedTuple):
     """One batch on the device: the trunk's inputs, the surfaces they came
-    from, the batch's encoded texts, and the MLM copy's token outputs when
-    one was asked for."""
+    from, and the batch's encoded texts."""
 
     inputs: TrunkInputs
     surfaces: list
     encoded: EncodedBatch
-    masked_hidden: torch.Tensor | None = None
 
 
 @dataclass
@@ -156,18 +154,24 @@ class Materializer:
 
     def materialize(
         self, prepared: PreparedBatch, encoder: AbilityEncoder, *,
-        step: int | None = None, masked: MaskedTokens | None = None,
+        step: int | None = None,
     ) -> Materialized:
         """``prepared`` on the device, its texts encoded and scattered;
-        ``step`` is the training step, which places the noise on its ramp.
-        ``masked``, the step's MLM copy of its texts, is encoded in the same
-        passes, its token outputs returned beside them."""
-        masked_hidden = None
-        if masked is None:
-            matrix = self.encode(prepared.staged, encoder)
-        else:
-            matrix, masked_hidden = encode_with_copy(
-                encoder, prepared.staged.encoder_inputs, masked.inputs, self.device)
+        ``step`` is the training step, which places the noise on its ramp."""
+        return self._assembled(prepared, self.encode(prepared.staged, encoder), step)
+
+    def materialize_with_copy(
+        self, prepared: PreparedBatch, encoder: AbilityEncoder, masked: MaskedTokens, *,
+        step: int | None = None,
+    ) -> tuple[Materialized, torch.Tensor]:
+        """:meth:`materialize`, the step's MLM copy of its texts (``masked``)
+        encoded in the same passes: the batch, and the copy's token outputs."""
+        matrix, masked_hidden = encode_with_copy(
+            encoder, prepared.staged.encoder_inputs, masked.inputs, self.device)
+        return self._assembled(prepared, matrix, step), masked_hidden
+
+    def _assembled(self, prepared: PreparedBatch, matrix, step: int | None) -> Materialized:
+        """``prepared``'s trunk inputs on the device, reading ``matrix`` as ``e``."""
         if self.noise is not None:
             # Every e of the batch, whichever variant produced it (FR-056).
             matrix = self.noise.apply(matrix, step=step)
@@ -176,7 +180,6 @@ class Materializer:
         return Materialized(
             inputs, prepared.surfaces,
             EncodedBatch(texts=prepared.staged.ordered, lines=prepared.texts, matrix=matrix),
-            masked_hidden,
         )
 
 
