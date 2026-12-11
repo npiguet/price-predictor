@@ -136,7 +136,7 @@ from effects.application.control_stratum import (
     StratumPlan,
     prepare_stratum,
 )
-from effects.application.host_cache import host_bytes, unpack
+from effects.application.host_cache import drawn_ahead, host_bytes, unpack
 from effects.application.record_forward import RecordForward
 from effects.application.step_preparation import DeviceStep, scoring_step
 from effects.application.stratum_records import StratumReader
@@ -146,6 +146,7 @@ from effects.application.validation_pass import (
     KeptTargets,
     StepScoring,
     score_steps,
+    staged_for,
 )
 from effects.domain.loss_floor import constant_predictor_losses
 from effects.domain.output_layout import FieldSpec, active_fields
@@ -277,6 +278,8 @@ class ControlScorer:
         #: Whether a component with nothing to score raises (training) or is
         #: NaN and named (a saved checkpoint's report).
         self.strict = strict
+        #: Each stratum's asks on the device, by stratum (:meth:`_asks`).
+        self._asks_held: dict[str, list] = {}
 
     # ── startup ──
 
@@ -367,19 +370,34 @@ class ControlScorer:
         values = np.full(cache.values, np.nan)
         if not cache.chunks:
             return values
-        batches = (unpack(chunk.batch) for chunk in cache.chunks)
+        device = _device_of(forward)
+        batches = drawn_ahead(_pinned(unpack(chunk.batch), device) for chunk in cache.chunks)
         positions, reads = [], []
         with forward.running():  # evaluation mode until every read is taken, however it ends
-            for chunk, outputs in zip(cache.chunks, forward.prepared(batches)):
+            for chunk, (index, asks), outputs in zip(
+                    cache.chunks, self._asks(cache, device), forward.prepared(batches)):
                 if not chunk.groups:
                     continue
-                heads = Heads(outputs, chunk.index)
-                reads.append(torch.cat([group.read(heads, group.rows, group.columns).float()
-                                        .reshape(-1) for group in chunk.groups]))
+                heads = Heads(outputs, index)
+                reads.append(torch.cat([group.read(heads, rows, columns).float().reshape(-1)
+                                        for group, (rows, columns) in zip(chunk.groups, asks)]))
                 positions.append(chunk.positions)
         if reads:  # one copy to the host per stratum, so no chunk waits on the device
             values[np.concatenate(positions)] = torch.cat(reads).cpu().numpy()
         return values
+
+    def _asks(self, cache: StratumCache, device: torch.device) -> list:
+        """Each chunk's gathered slots, and each of its groups' rows and
+        columns, on ``device``: copied on the first epoch and kept, since
+        every epoch reads them and they are small. Read from the host, each
+        would be a copy that holds the host until the GPU catches up."""
+        held = self._asks_held.get(cache.stratum)
+        if held is None:
+            held = self._asks_held[cache.stratum] = [
+                (chunk.index.to(device), [(group.rows.to(device), group.columns.to(device))
+                                          for group in chunk.groups])
+                for chunk in cache.chunks]
+        return held
 
     def _deviance(self, cache: StratumCache, epoch: _Epoch) -> dict[str, float]:
         """The deviance items; ``cache.unreadable_terms`` takes the number of
@@ -464,13 +482,23 @@ def _deviance_parts(cache: StratumCache, epoch: _Epoch, key: tuple[str, ...]) ->
     kept = KeptTargets() if key not in cache.floors else None
     collectors = (parts,) if kept is None else (parts, kept)
     fields = epoch.fields
-    scoring = StepScoring(epoch.forward, epoch.losses, _device_of(epoch.forward))
-    score_steps((unpack(replace(step, fields=fields)) for step in cache.steps),
-                scoring, collectors)
+    device = _device_of(epoch.forward)
+    scoring = StepScoring(epoch.forward, epoch.losses, device)
+    score_steps(drawn_ahead(staged_for(unpack(replace(step, fields=fields)), device)
+                            for step in cache.steps), scoring, collectors)
     if kept is not None:
         cache.floors[key] = deviance_items(
             constant_predictor_losses(kept.sample, fields=fields, weighted=True))
     return parts
+
+
+def _pinned(batch, device: torch.device):
+    """An unpacked chunk in page-locked memory on a CUDA run: unpacked, it is
+    fresh pageable memory, whose copy to the GPU holds the host until the GPU
+    has run what was queued before it."""
+    if device.type == "cuda":
+        batch.pin()
+    return batch
 
 
 def _device_of(forward: RecordForward) -> torch.device:

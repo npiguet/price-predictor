@@ -268,8 +268,11 @@ class _CreatedDecoder(Decoder):
     categorical = False
 
     def candidates(self, heads, rows, columns):
-        present = heads.created[rows][:, [slot * CREATED_SLOT_WIDTH + CreatedSlot.PRESENT
-                                          for slot in range(CREATED_OBJECT_SLOTS)]]
+        # Each slot's PRESENT column through a view of the slots: a list of
+        # columns would be a host tensor, copied to the device on every read.
+        slots = heads.created[rows][:, :CREATED_OBJECT_SLOTS * CREATED_SLOT_WIDTH]
+        present = slots.reshape(-1, CREATED_OBJECT_SLOTS, CREATED_SLOT_WIDTH)[
+            :, :, CreatedSlot.PRESENT]
         return torch.sigmoid(present.float()).sum(-1, keepdim=True)
 
 

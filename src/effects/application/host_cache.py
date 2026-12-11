@@ -35,8 +35,12 @@ on tensors whose first dimension is the batch's ``rows``.
 from __future__ import annotations
 
 import math
+import queue
+import threading
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, is_dataclass, replace
 from dataclasses import fields as dataclass_fields
+from typing import NamedTuple, TypeVar
 
 import numpy as np
 import torch
@@ -243,18 +247,20 @@ class _Blocks:
                    _narrowest(torch.tensor(sizes, dtype=torch.long)), _narrowest(blocks))
 
     def dense(self) -> torch.Tensor:
-        sizes = self.sizes.long().tolist()
-        kept = torch.split(self.blocks.to(self.dtype), sizes) if sizes else ()
-        parts, cursor, previous = [], 0, None
-        for row, repeat in enumerate(self.same.tolist()):
-            if not repeat:
-                previous = kept[cursor]
-                cursor += 1
-            parts.append(torch.cat([torch.full((previous.shape[0], 1), row, dtype=self.dtype),
-                                    previous], dim=1))
-        if not parts:
+        """Each row's block after its batch row, gathered in one indexing
+        rather than a step per row: a row reads the last kept block at or
+        before it (row 0's is always kept)."""
+        sizes = self.sizes.long()
+        if self.same.numel() == 0 or sizes.numel() == 0:
             return torch.zeros((0, self.width), dtype=self.dtype)
-        return torch.cat(parts)
+        block = torch.cumsum(~self.same, 0) - 1
+        row_sizes = sizes[block]
+        rows = torch.arange(block.numel()).repeat_interleave(row_sizes)
+        within = torch.arange(rows.numel()) - (
+            torch.cumsum(row_sizes, 0) - row_sizes).repeat_interleave(row_sizes)
+        source = (torch.cumsum(sizes, 0) - sizes)[block].repeat_interleave(row_sizes) + within
+        return torch.cat([rows.to(self.dtype).unsqueeze(1),
+                          self.blocks.to(self.dtype)[source]], dim=1)
 
     @property
     def nbytes(self) -> int:
@@ -435,3 +441,51 @@ def host_bytes(value) -> int:
 
 
 __all__ = ["PACKED", "host_bytes", "map_tensors", "pack", "unpack"]
+
+
+T = TypeVar("T")
+
+
+class _Raised(NamedTuple):
+    error: BaseException
+
+
+def drawn_ahead(items: Iterable[T], depth: int = 2) -> Iterator[T]:
+    """``items``, in order, drawn by a thread up to ``depth`` ahead: the host
+    unpacks and pins the next chunks while the caller issues the current
+    one's work to the GPU. Unpacking and pinning are mostly copies, which
+    torch runs without the interpreter lock. An exception drawing an item is
+    raised where the caller would have received it; a caller that stops
+    early stops the thread."""
+    held: queue.Queue = queue.Queue(maxsize=depth)
+    stop, end = threading.Event(), object()
+
+    def offer(item) -> bool:
+        while not stop.is_set():
+            try:
+                held.put(item, timeout=0.1)
+                return True
+            except queue.Full:
+                continue
+        return False
+
+    def draw() -> None:
+        try:
+            for item in items:
+                if not offer(item):
+                    return
+        except BaseException as error:  # noqa: BLE001 - raised again in the caller
+            offer(_Raised(error))
+            return
+        offer(end)
+
+    thread = threading.Thread(target=draw, name="drawn-ahead", daemon=True)
+    thread.start()
+    try:
+        while (item := held.get()) is not end:
+            if isinstance(item, _Raised):
+                raise item.error
+            yield item
+    finally:
+        stop.set()
+        thread.join()

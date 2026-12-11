@@ -28,6 +28,7 @@ from effects.application.train_effect_model import (
     TrainEffectModelConfig,
 )
 from effects.application.training_log import format_floor
+from effects.domain.effect_losses import EntityLossPlan
 from effects.domain.gate_metrics import GateOneMetrics, MarginAccumulator
 from effects.domain.loss_floor import PartsMean, TargetSample, constant_predictor_floor
 from effects.domain.output_layout import FieldSpec
@@ -84,16 +85,32 @@ class HostSteps:
 
     def steps(
         self, records: list, preparer, fields: tuple[FieldSpec, ...], size: int,
+        device: torch.device,
     ) -> list[DeviceStep]:
-        """``records`` as host-half scoring steps of ``size`` records each."""
+        """``records`` as host-half scoring steps of ``size`` records each,
+        staged for ``device`` (:func:`staged_for`)."""
         if self._preparer is not preparer or self._fields != fields:
             self._preparer, self._fields, self._held = preparer, fields, []
         for held, steps in self._held:
             if held is records:
                 return steps
-        steps = list(scoring_steps(records, preparer, fields, size))
+        steps = [staged_for(step, device)
+                 for step in scoring_steps(records, preparer, fields, size)]
         self._held.append((records, steps))
         return steps
+
+
+def staged_for(step: DeviceStep, device: torch.device) -> DeviceStep:
+    """A scoring step as a training step reaches the device: its per-entity
+    loss plan picked on the host, and on a CUDA run every tensor in
+    page-locked memory. Built on the device, the plan reads sizes back; out
+    of pageable memory, a copy holds the host until the GPU has run what was
+    queued before it. Either way the GPU idles while the host catches up."""
+    if step.loss_plan is None:
+        step.loss_plan = EntityLossPlan.of(step.targets, step.fields)
+    if device.type == "cuda":
+        step.pin()
+    return step
 
 
 def scoring_steps(
@@ -366,7 +383,7 @@ class Validator:
         """
         if not records:
             return float("nan")
-        prepared = self._host.steps(records, run.preparer, fields, self.batch_size)
+        prepared = self._host.steps(records, run.preparer, fields, self.batch_size, self.device)
         scoring = StepScoring(
             RecordForward(run.encoder, run.predictor, run.scoring), self.losses, self.device,
         )

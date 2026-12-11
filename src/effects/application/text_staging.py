@@ -63,30 +63,44 @@ def _length_chunks(attention_mask: torch.Tensor) -> list[tuple[torch.Tensor, int
     return chunks
 
 
+def _on_device(inputs: dict[str, torch.Tensor], device) -> dict[str, torch.Tensor]:
+    """``inputs`` copied to ``device`` whole, so each group's rows are picked
+    there. Picked on the host, a group is a fresh tensor in pageable memory,
+    and its copy holds the host until the GPU has run everything queued
+    before it: the next group could not be issued while this one runs."""
+    return {key: value.to(device, non_blocking=True) for key, value in inputs.items()}
+
+
+def _device_rows(chunks: list[tuple[torch.Tensor, int]], device) -> list[torch.Tensor]:
+    """Each group's rows on ``device``, from one copy of their order out of
+    page-locked memory."""
+    order = torch.cat([rows for rows, _ in chunks])
+    if torch.device(device).type == "cuda":
+        order = order.pin_memory()
+    order = order.to(device, non_blocking=True)
+    return list(order.split([rows.numel() for rows, _ in chunks]))
+
+
 def _encode_rows(
-    encoder: AbilityEncoder, inputs: dict[str, torch.Tensor],
-    chunk: tuple[torch.Tensor, int], device,
+    encoder: AbilityEncoder, inputs: dict[str, torch.Tensor], rows: torch.Tensor, width: int,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """``encoder`` over one ``(rows, width)`` group of ``inputs``."""
-    rows, width = chunk
-    batch = {
-        k: v.index_select(0, rows)[:, :width].to(device, non_blocking=True)
-        for k, v in inputs.items()
-    }
-    return encoder(EncoderInputs(**batch))
+    """``encoder`` over one ``(rows, width)`` group of ``inputs``, both on the
+    encoder's device."""
+    return encoder(EncoderInputs(**{
+        key: value.index_select(0, rows)[:, :width] for key, value in inputs.items()
+    }))
 
 
 def _padded_tokens(
-    chunks: list[tuple[torch.Tensor, int]], outputs: list[torch.Tensor],
-    inputs: dict[str, torch.Tensor], device,
+    rows: list[torch.Tensor], outputs: list[torch.Tensor], width: int,
 ) -> torch.Tensor:
-    """Each group's token outputs in the inputs' row order, padded to their width."""
-    count = sum(rows.numel() for rows, _ in chunks)
+    """Each group's token outputs in the inputs' row order, padded to the
+    batch's ``width``."""
     full = outputs[0].new_zeros(
-        (count, inputs["attention_mask"].shape[1], outputs[0].shape[-1]),
+        (sum(group.numel() for group in rows), width, outputs[0].shape[-1]),
     )
-    for (rows, width), tokens in zip(chunks, outputs):
-        full[rows.to(device, non_blocking=True), :width] = tokens
+    for group, tokens in zip(rows, outputs):
+        full[group, :tokens.shape[1]] = tokens
     return full
 
 
@@ -101,15 +115,18 @@ def encode_by_length(
     sits at a padding position is unspecified.
     """
     chunks = _length_chunks(inputs["attention_mask"])
+    on_device = _on_device(inputs, device)
     if len(chunks) == 1:
-        batch = {k: v.to(device, non_blocking=True) for k, v in inputs.items()}
-        vectors, tokens = encoder(EncoderInputs(**batch))
+        vectors, tokens = encoder(EncoderInputs(**on_device))
         return vectors, tokens if hidden else None
-    results = [_encode_rows(encoder, inputs, chunk, device) for chunk in chunks]
-    vectors = _in_row_order(chunks, [v for v, _ in results], device)
+    rows = _device_rows(chunks, device)
+    results = [_encode_rows(encoder, on_device, group, width)
+               for group, (_, width) in zip(rows, chunks)]
+    vectors = _in_row_order(rows, [v for v, _ in results])
     if not hidden:
         return vectors, None
-    return vectors, _padded_tokens(chunks, [t for _, t in results], inputs, device)
+    width = inputs["attention_mask"].shape[1]
+    return vectors, _padded_tokens(rows, [t for _, t in results], width)
 
 
 def encode_with_copy(
@@ -126,29 +143,31 @@ def encode_with_copy(
     the same whatever its size, and the GPU waits on the host.
     """
     chunks = _length_chunks(inputs["attention_mask"])
+    rows = _device_rows(chunks, device)
+    on_device, copy_on_device = _on_device(inputs, device), _on_device(copy, device)
     vectors, tokens = [], []
-    for rows, width in chunks:
+    for group, (_, width) in zip(rows, chunks):
         batch = {
             key: torch.cat([
-                inputs[key].index_select(0, rows)[:, :width],
-                copy[key].index_select(0, rows)[:, :width],
-            ]).to(device, non_blocking=True)
+                on_device[key].index_select(0, group)[:, :width],
+                copy_on_device[key].index_select(0, group)[:, :width],
+            ])
             for key in inputs
         }
         encoded, hidden = encoder(EncoderInputs(**batch))
-        vectors.append(encoded[:rows.numel()])
-        tokens.append(hidden[rows.numel():])
-    return _in_row_order(chunks, vectors, device), _padded_tokens(chunks, tokens, inputs, device)
+        vectors.append(encoded[:group.numel()])
+        tokens.append(hidden[group.numel():])
+    width = inputs["attention_mask"].shape[1]
+    return _in_row_order(rows, vectors), _padded_tokens(rows, tokens, width)
 
 
-def _in_row_order(
-    chunks: list[tuple[torch.Tensor, int]], vectors: list[torch.Tensor], device,
-) -> torch.Tensor:
-    """Each group's vectors, concatenated, back in the inputs' row order."""
-    order = torch.cat([rows for rows, _ in chunks])
+def _in_row_order(rows: list[torch.Tensor], vectors: list[torch.Tensor]) -> torch.Tensor:
+    """Each group's vectors, concatenated, back in the inputs' row order;
+    ``rows`` on the vectors' device."""
+    order = torch.cat(rows)
     inverse = torch.empty_like(order)
-    inverse[order] = torch.arange(order.numel())
-    return torch.cat(vectors).index_select(0, inverse.to(device, non_blocking=True))
+    inverse[order] = torch.arange(order.numel(), device=order.device)
+    return torch.cat(vectors).index_select(0, inverse)
 
 
 # ── the encoder's inputs ────────────────────────────────────────────────

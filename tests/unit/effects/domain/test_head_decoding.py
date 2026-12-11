@@ -144,3 +144,26 @@ class TestSignedDeltaAtTheLossOptimum:
     def test_the_decode_is_the_mean_of_the_targets(self, targets, expected):
         got = self._fitted_expectation([float(t) for t in targets])
         assert got == pytest.approx(expected, abs=1e-3)
+
+
+def test_the_created_objects_reading_sums_each_slot_s_presence():
+    """The expected number of created groups: every slot's PRESENT column
+    through its sigmoid, summed; no other column and not the overflow flag."""
+    from types import SimpleNamespace
+
+    from effects.domain.head_decoding import CREATED_OBJECTS_OUTPUT, decoder_of
+    from effects.domain.output_layout import (
+        CREATED_OBJECT_SLOTS,
+        CREATED_OBJECTS_WIDTH,
+        CREATED_SLOT_WIDTH,
+        CreatedSlot,
+    )
+
+    created = torch.randn(3, CREATED_OBJECTS_WIDTH, generator=torch.Generator().manual_seed(2))
+    rows = torch.tensor([2, 0])
+    read = decoder_of(CREATED_OBJECTS_OUTPUT).candidates(
+        SimpleNamespace(created=created), rows, torch.tensor([0, 0]))
+    columns = [slot * CREATED_SLOT_WIDTH + CreatedSlot.PRESENT
+               for slot in range(CREATED_OBJECT_SLOTS)]
+    expected = torch.sigmoid(created[rows][:, columns]).sum(-1, keepdim=True)
+    assert torch.equal(read, expected)

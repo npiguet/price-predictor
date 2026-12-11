@@ -134,6 +134,24 @@ class TestRowsOfOneRecord:
         _same(relations, packed.dense())
         assert isinstance(pack(relations, rows=len(blocks)), _Blocks)
 
+    def test_blocks_round_trip_whatever_repeats_and_empty_rows_they_hold(self):
+        generator = torch.Generator().manual_seed(7)
+        for _ in range(20):
+            blocks, previous = [], None
+            for _ in range(int(torch.randint(1, 9, (1,), generator=generator))):
+                if previous is not None and torch.rand(1, generator=generator) < 0.5:
+                    block = previous
+                else:
+                    length = int(torch.randint(0, 4, (1,), generator=generator))
+                    block = torch.randint(0, 50, (length, 3),
+                                          generator=generator)
+                blocks.append(block)
+                previous = block
+            relations = torch.cat([torch.cat([torch.full((len(b), 1), row), b], dim=1)
+                                   for row, b in enumerate(blocks)])
+            packed = _Blocks.of(relations, rows=len(blocks))
+            _same(relations, packed.dense())
+
     def test_a_list_not_grouped_by_row_is_not_kept_by_blocks(self):
         relations = torch.tensor([[1, 2, 3, 0], [0, 4, 5, 1]])
         assert _Blocks.of(relations, rows=2) is None
@@ -194,3 +212,32 @@ def test_one_grid_records_real_cells_cost_a_fraction_of_their_packed_cells(run, 
     assert host_bytes(together) < host_bytes(alone) / 4
     for want, got in zip(_tensors_of(stripped), _tensors_of(unpack(together)), strict=True):
         _same(want, got)
+
+
+class TestDrawnAhead:
+    def test_items_arrive_in_order(self):
+        from effects.application.host_cache import drawn_ahead
+
+        assert list(drawn_ahead(iter(range(50)), depth=3)) == list(range(50))
+
+    def test_an_error_drawing_an_item_is_raised_where_the_item_was_due(self):
+        from effects.application.host_cache import drawn_ahead
+
+        def items():
+            yield 1
+            raise KeyError("no such chunk")
+
+        drawn = drawn_ahead(items())
+        assert next(drawn) == 1
+        with pytest.raises(KeyError, match="no such chunk"):
+            next(drawn)
+
+    def test_a_caller_that_stops_early_stops_the_thread(self):
+        import threading
+
+        from effects.application.host_cache import drawn_ahead
+
+        drawn = drawn_ahead(iter(range(1000)), depth=1)
+        assert next(drawn) == 0
+        drawn.close()
+        assert not any(thread.name == "drawn-ahead" for thread in threading.enumerate())
