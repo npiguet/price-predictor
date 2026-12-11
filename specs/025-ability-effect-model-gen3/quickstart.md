@@ -388,23 +388,60 @@ Run-Logged $gen3Trunk "$py -u scripts\measure_trunk_step.py --shard $gen3Shard -
 
 ## Stage 7 — train (story 7)
 
+The block sets stage 6's corpus and selection set again, so it also runs in a fresh session (a
+resume after a reboot) without pasting stage 6, whose block would rerun `build-corpus`.
+
 ```powershell
+if (-not (Test-Path variable:corpusStart)) { $corpusStart = Run-Start "$gen3\corpus" curated }
+$corpus = "$gen3\corpus\$corpusStart-curated"
+if (-not (Test-Path variable:freezeStart)) { $freezeStart = Run-Start "$gen3\reports" selection-set }
+$freeze = "$gen3\reports\$freezeStart-selection-set"
+# The prepared control score, kept for every start of a training run on this corpus.
+$controlCache = "$gen3\cache\$corpusStart-curated"
+$trainFlags = "--corpus $corpus $cards --altered-card-scripts $alteredCards $tokens --reports-dir $freeze --control-score-cache $controlCache"
 if (-not (Test-Path variable:trainStart)) { $trainStart = Run-Start "$models\effect-model" rule-mask-hard }
 $train = "$models\effect-model\$trainStart-rule-mask-hard"
-# The prepared control score, kept for every later start of a run on this corpus.
-$controlCache = "$gen3\cache\$corpusStart-curated"
-Run-Logged $train "$py -u -m effects train-effect-model --corpus $corpus $cards --altered-card-scripts $alteredCards $tokens --reports-dir $freeze --model-output $train --rule-mask hard --control-score-cache $controlCache"
+Run-Logged $train "$py -u -m effects train-effect-model $trainFlags --model-output $train --rule-mask hard"
 ```
 
-A resume is the same command with `--resume` added. A start finds the control score kept under
-`$controlCache` when one was prepared under the same selection set, preparation settings and
-`PREPARATION_VERSION`, and loads it instead of preparing it (most of an hour).
+A stopped run (Ctrl-C, a crash, a reboot) resumes from its last `resume.pt`, at the start of the
+epoch it was in, with the same command and `--resume`:
+
+```powershell
+Run-Logged $train "$py -u -m effects train-effect-model $trainFlags --model-output $train --rule-mask hard --resume"
+```
+
+Follow it from a second window, its timestamped lines and any error only:
+
+```powershell
+Get-Content "$train\console.log" -Wait -Tail 40 | Where-Object { $_ -match '^\d\d:\d\d:\d\d ' -or $_ -match 'Traceback|Error' }
+```
+
+Before the first epoch, a start checks the corpus against its manifest: every listed shard is on
+disk and no other, and a sample of each stratum's shards has the record counts the manifest gives.
+It then prepares the control score, both validation strata's selection halves, each stratum in a
+process of its own, logging its progress once a minute. Preparing takes most of an hour.
+`--control-score-cache` keeps what it prepared under `$controlCache`, and a later start whose key
+matches loads it instead:
+
+- the key is `PREPARATION_VERSION`, the selection set, and the settings preparation reads
+  (`--rule-mask`, `--keyword-expand-p`, `--context-dropout`, `--e-dim` and the like; not the seed,
+  the epochs, the learning rate or the encoder's size);
+- a resume, and a new run on the same corpus with other training settings or other model code,
+  load the kept one; a `--rule-mask soft` run prepares one of its own, once;
+- a change to the preparation code bumps `PREPARATION_VERSION` (`test_control_workers.py` fails
+  until it does); every start then prepares again, and keeping the new one deletes the old;
+- `$controlCache` may be deleted at any time; the next start prepares it again.
+
+Check: the first start logs `Control score: kept in …`, a later start `Control score: loaded from …`
+within minutes of its first line. A later start logging `none kept … preparing it` has another key.
 
 Check: each epoch line prints both strata's four components and the control score; the best epoch
 saves encoder, trunk and heads together; `resume-best.pt` follows it. A soft-mask run is tried only if
 a comparison shows the hard mask costs the other outputs. A `--relation-values off` run is scored on
 the anthem probe and the combat grids beside the default. Each such run is a run of its own, in its
-own directory under `$models\effect-model\`, its slug naming the one setting it varies.
+own directory under `$models\effect-model\`, its slug naming the one setting it varies, and passes
+`$trainFlags` with its own `--model-output`.
 
 ## Stage 8 — report
 
