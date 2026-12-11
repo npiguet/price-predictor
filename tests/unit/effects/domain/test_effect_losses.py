@@ -401,6 +401,59 @@ class TestGen2Losses:
             value_loss(wrong, target, mask, log_dispersion=dispersion)
         )
 
+    def test_the_value_loss_scores_as_each_target_scored_alone_would(self):
+        """Every type's targets in one call give the loss, and the gradient,
+        that scoring each target over the rows stating it gives; a row's
+        unstated target is garbage here (a class index and a count no field
+        allows), which must neither reach the loss nor make its gradient NaN."""
+        from effects.domain.field_kinds import FIELD_KINDS, FieldScoring
+        from effects.domain.output_layout import (
+            AT_LEAST_SLICES,
+            AT_LEAST_STEPS,
+            VALUE_DISPERSED,
+            VALUE_SLICES,
+            VALUE_WIDTH,
+        )
+        from effects.domain.text_head_losses import at_least_targets, value_loss
+        from effects.domain.value_targets import VALUE_TARGETS
+
+        generator = torch.Generator().manual_seed(11)
+        rows = 9
+        prediction = torch.randn(rows, VALUE_WIDTH, generator=generator, requires_grad=True)
+        stated = torch.rand(rows, len(VALUE_TARGETS), generator=generator) < 0.6
+        target = torch.where(
+            stated, torch.randint(-4, 9, (rows, len(VALUE_TARGETS)), generator=generator),
+            -1e9).float()
+        dispersion = torch.randn(len(VALUE_DISPERSED), generator=generator, requires_grad=True)
+
+        def one_target_at_a_time():
+            total = torch.zeros(())
+            for index, (name, field_type) in enumerate(VALUE_TARGETS):
+                picked = stated[:, index]
+                if not picked.any():
+                    continue
+                predicted, wanted = prediction[picked].float(), target[picked, index]
+                scoring = FieldScoring(1, None, dispersion[VALUE_DISPERSED.index(name)]
+                                       if field_type.has_magnitude else None)
+                start, end = VALUE_SLICES[name]
+                total = total + FIELD_KINDS[field_type].loss(
+                    predicted[:, start:end], wanted, scoring)
+                if name in AT_LEAST_SLICES:
+                    start, end = AT_LEAST_SLICES[name]
+                    total = total + functional.binary_cross_entropy_with_logits(
+                        predicted[:, start:end], at_least_targets(wanted), reduction="sum",
+                    ) / AT_LEAST_STEPS
+            return total / rows
+
+        expected = one_target_at_a_time()
+        expected_grads = torch.autograd.grad(expected, (prediction, dispersion))
+        grouped = value_loss(prediction, target, stated, log_dispersion=dispersion)
+        grouped_grads = torch.autograd.grad(grouped, (prediction, dispersion))
+        assert torch.allclose(grouped, expected, rtol=1e-5)
+        for got, wanted in zip(grouped_grads, expected_grads):
+            assert torch.isfinite(got).all()
+            assert torch.allclose(got, wanted, rtol=1e-5, atol=1e-6)
+
     def test_the_api_loss_skips_a_line_with_no_api_type(self):
         logits = torch.randn(2, 5)
         alone = api_loss(logits, torch.tensor([-1, -1]), None, None)

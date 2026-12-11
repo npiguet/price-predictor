@@ -12,6 +12,7 @@ Seven properties of the training and encoding hot paths are load-bearing, and ea
 
 - Loss parts come back stacked on the device and are read with one `.tolist()`. Each read synchronizes the device; a read per field stalled every validation batch some forty-five times.
 - The per-entity loss scores its fields by kind, not one by one: fields of one type and width are one call. `test_effect_losses.py` checks the loss, every part and the gradient against the field-by-field loop.
+- The value head's loss scores its targets a field type at a time, every row and target of the type in one call, with a row's unstated targets zeroed out of the sum (`text_head_losses.value_loss`). Scored target by target, with a row selection each, it was the largest share of a training step's loss. An unstated target is scored on a stand-in 0 so its zero weight cannot make a NaN gradient; `test_effect_losses.py` checks the loss and gradient against the target-by-target loop.
 
 ## 3. `encode-abilities` batches by unique text
 

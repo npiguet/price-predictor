@@ -7,6 +7,7 @@ A row's loss is averaged over the rows of the pass
 
 from __future__ import annotations
 
+import functools
 from dataclasses import dataclass
 from typing import ClassVar
 
@@ -69,50 +70,96 @@ def value_loss(
 ) -> torch.Tensor:
     """The value head's loss, one row per unique text (FR-058, FR-058b): the
     per-entity fields' losses by type, plus each amount's at-least bits;
-    ``log_dispersion`` in :data:`VALUE_DISPERSED` order."""
+    ``log_dispersion`` in :data:`VALUE_DISPERSED` order.
+
+    Scored a field type at a time, every row and target of the type in one
+    call, the targets a row does not state zeroed out of the sum: a call
+    per target cost the host a row selection and a handful of launches each,
+    the largest share of a training step's loss. A target's loss at a row it
+    does not state is computed on a stand-in target of 0, so it stays finite
+    and its zero weight never makes a NaN gradient.
+    """
     rows = int(prediction.shape[0])
-    mask = mask.detach().bool().cpu()
-    target = target.to(prediction.device)
+    device = prediction.device
+    columns = _value_columns(device)
+    stated = mask.detach().bool().to(device, non_blocking=True)
+    target = target.to(device, non_blocking=True)
+    predicted = prediction.float()
     total = prediction.new_zeros((), dtype=torch.float32)
-    for index, entry in enumerate(VALUE_TARGETS):
-        selected = Rows.of(mask[:, index], prediction.device)
-        if selected.empty:
-            continue
-        predicted = selected.select(prediction).float()
-        wanted = selected.select(target)[:, index]
-        for term in _value_target_terms(predicted, wanted, entry, log_dispersion):
-            total = total + term
+    for group in columns.groups:
+        picked = stated.index_select(1, group.targets)
+        wanted = torch.where(picked, target.index_select(1, group.targets), 0)
+        dispersion = None
+        if group.type.has_magnitude:
+            if log_dispersion is None:
+                raise ValueError(
+                    "the value head's amounts are scored by a negative binomial "
+                    "and need the head's log-dispersions"
+                )
+            dispersion = log_dispersion.index_select(0, group.dispersion)
+        # Uncapped: a stated amount is the text's own, which no game compounds.
+        terms = FIELD_KINDS[group.type].terms(
+            predicted[:, group.columns], wanted, FieldScoring(1, None, dispersion),
+        )
+        total = total + torch.where(picked, terms, 0).sum()
+    picked = stated.index_select(1, columns.at_least_targets)
+    amounts = torch.where(picked, target.index_select(1, columns.at_least_targets), 0)
+    # Averaged over the steps, so forty bits weigh what one binary target
+    # does rather than dominating the encoder's gradient.
+    bits = functional.binary_cross_entropy_with_logits(
+        predicted[:, columns.at_least], at_least_targets(amounts.float()), reduction="none",
+    ).sum(-1) / AT_LEAST_STEPS
+    total = total + torch.where(picked, bits, 0).sum()
     return per_row(total, rows)
 
 
-def _value_target_terms(
-    predicted: torch.Tensor, wanted: torch.Tensor, entry: tuple[str, FieldType],
-    log_dispersion: torch.Tensor | None,
-) -> list[torch.Tensor]:
-    """One value target's terms, in the order they are summed: its field's
-    loss, then its at-least bits where it has them."""
-    name, field_type = entry
-    dispersion = None
-    if field_type.has_magnitude:
-        if log_dispersion is None:
-            raise ValueError(
-                f"the value head's {name} is scored by a negative binomial "
-                "and needs the head's log-dispersions"
-            )
-        dispersion = log_dispersion[_VALUE_DISPERSION_INDEX[name]]
-    start, end = VALUE_SLICES[name]
-    # Uncapped: a stated amount is the text's own, which no game compounds.
-    terms = [FIELD_KINDS[field_type].loss(
-        predicted[:, start:end], wanted, FieldScoring(1, None, dispersion),
-    )]
-    if name in AT_LEAST_SLICES:
-        # Averaged over the steps, so forty bits weigh what one binary
-        # target does rather than dominating the encoder's gradient.
-        start, end = AT_LEAST_SLICES[name]
-        terms.append(functional.binary_cross_entropy_with_logits(
-            predicted[:, start:end], at_least_targets(wanted.float()), reduction="sum",
-        ) / AT_LEAST_STEPS)
-    return terms
+@dataclass(frozen=True)
+class _ValueGroup:
+    """The value targets of one field type: their positions in
+    :data:`VALUE_TARGETS`, their output columns ``(targets, width)`` and,
+    for a type with a magnitude, their log-dispersions' positions."""
+
+    type: FieldType
+    targets: torch.Tensor
+    columns: torch.Tensor
+    dispersion: torch.Tensor
+
+
+@dataclass(frozen=True)
+class _ValueColumns:
+    """Every index the value loss reads, on one device: each type's group,
+    and the at-least amounts' positions and bit columns ``(amounts, steps)``."""
+
+    groups: tuple[_ValueGroup, ...]
+    at_least_targets: torch.Tensor
+    at_least: torch.Tensor
+
+
+@functools.cache
+def _value_columns(device: torch.device) -> _ValueColumns:
+    """The value loss's indices on ``device``, built once per device."""
+    def on_device(values) -> torch.Tensor:
+        return torch.tensor(values, dtype=torch.long).to(device)
+
+    by_type: dict[FieldType, list[int]] = {}
+    for index, (_name, field_type) in enumerate(VALUE_TARGETS):
+        by_type.setdefault(field_type, []).append(index)
+    groups = []
+    for field_type, indices in by_type.items():
+        names = [VALUE_TARGETS[index][0] for index in indices]
+        groups.append(_ValueGroup(
+            field_type, on_device(indices),
+            on_device([list(range(*VALUE_SLICES[name])) for name in names]),
+            on_device([_VALUE_DISPERSION_INDEX[name] for name in names]
+                      if field_type.has_magnitude else []),
+        ))
+    amounts = [index for index, (name, _type) in enumerate(VALUE_TARGETS)
+               if name in AT_LEAST_SLICES]
+    return _ValueColumns(
+        tuple(groups), on_device(amounts),
+        on_device([list(range(*AT_LEAST_SLICES[VALUE_TARGETS[index][0]]))
+                   for index in amounts]),
+    )
 
 
 def mlm_loss(
