@@ -391,8 +391,14 @@ Run-Logged $gen3Trunk "$py -u scripts\measure_trunk_step.py --shard $gen3Shard -
 ```powershell
 if (-not (Test-Path variable:trainStart)) { $trainStart = Run-Start "$models\effect-model" rule-mask-hard }
 $train = "$models\effect-model\$trainStart-rule-mask-hard"
-Run-Logged $train "$py -u -m effects train-effect-model --corpus $corpus $cards --altered-card-scripts $alteredCards $tokens --reports-dir $freeze --model-output $train --rule-mask hard"
+# The prepared control score, kept for every later start of a run on this corpus.
+$controlCache = "$gen3\cache\$corpusStart-curated"
+Run-Logged $train "$py -u -m effects train-effect-model --corpus $corpus $cards --altered-card-scripts $alteredCards $tokens --reports-dir $freeze --model-output $train --rule-mask hard --control-score-cache $controlCache"
 ```
+
+A resume is the same command with `--resume` added. A start finds the control score kept under
+`$controlCache` when one was prepared under the same selection set, preparation settings and
+`PREPARATION_VERSION`, and loads it instead of preparing it (most of an hour).
 
 Check: each epoch line prints both strata's four components and the control score; the best epoch
 saves encoder, trunk and heads together; `resume-best.pt` follows it. A soft-mask run is tried only if

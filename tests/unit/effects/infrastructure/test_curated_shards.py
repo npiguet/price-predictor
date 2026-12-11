@@ -76,3 +76,21 @@ def test_records_are_counted_by_line_without_decoding_them(tmp_path):
     with gzip.open(tmp_path / "a.jsonl.gz", "wt", encoding="utf-8") as out:
         out.write("not json" + chr(10) * 2 + "nor this" + chr(10))
     assert count_records(tmp_path / "a.jsonl.gz") == 2
+
+
+def test_records_are_counted_on_a_sample_of_each_strata_shards(store, monkeypatch):
+    """A start counts a few shards per stratum, the same ones every time."""
+    from effects.infrastructure import curated_shards
+
+    counted: list[str] = []
+    monkeypatch.setattr(curated_shards, "COUNTED_SHARDS", 1)
+    monkeypatch.setattr(curated_shards, "count_records",
+                        lambda path: counted.append(path.name) or 2)
+    manifest = _manifest(shards=_listing(
+        training=[("shard-00001.jsonl.gz", 2), ("shard-00002.jsonl.gz", 2)],
+        **{"game-disjoint": [("shard-00001.jsonl.gz", 2)]},
+    ))
+    require_listed_shards(store, manifest)
+    first, counted[:] = list(counted), []
+    require_listed_shards(store, manifest)
+    assert len(first) == 2 and counted == first

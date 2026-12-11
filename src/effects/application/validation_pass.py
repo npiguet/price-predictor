@@ -299,7 +299,8 @@ class Validator:
                                    rule_outputs)
         # Each stratum in a process of its own where the run prepares its
         # steps in workers; in process under --prefetch-workers 0.
-        workers = (StratumWorkers(recipe, run.preparer.truncations)
+        workers = (StratumWorkers(recipe, run.preparer.truncations,
+                                  cache=self.config.control_score_cache)
                    if self.config.prefetch_workers > 0 else None)
         self.scorer = ControlScorer.prepare(
             selection, recipe.source(run.preparer),

@@ -261,6 +261,7 @@ RUN_MANIFESTS: ManifestTable = {
         "model_output",
         inputs=(
             "corpus", *_SOURCE_TREES, _corpus_altered_card_tree, *_TOKENIZER_PATHS, "reports_dir",
+            "control_score_cache",
         ),
     ),
     "encode-abilities": Writes(

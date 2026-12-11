@@ -18,7 +18,6 @@ from effects.application.closed_list_check import ClosedListMismatchError
 from effects.application.tokenizer_inputs import KeywordDefinitionsError
 from effects.application.train_effect_model import (
     CorpusFacts,
-    HoldoutMismatchError,
     MissingTrainingInputError,
     TrainEffectModelConfig,
     run,
@@ -512,7 +511,6 @@ def _operator_error(failure: str):
 
     return {
         "MissingTrainingInputError": train_effect_model.MissingTrainingInputError,
-        "HoldoutMismatchError": train_effect_model.HoldoutMismatchError,
         "UnacceptedGenerationError": UnacceptedGenerationError,
         "ValidationGameInTrainingError": train_effect_model.ValidationGameInTrainingError,
         "ResumeMismatchError": effect_model_store.ResumeMismatchError,
@@ -524,7 +522,6 @@ def _operator_error(failure: str):
 
 @pytest.mark.parametrize("failure, code", [
     ("MissingTrainingInputError", 1),
-    ("HoldoutMismatchError", 1),
     ("UnacceptedGenerationError", 1),
     ("ValidationGameInTrainingError", 1),
     ("ResumeMismatchError", 1),
@@ -579,16 +576,6 @@ def test_a_kept_aside_tree_resolves_the_keys_of_its_original(tmp_path):
     for sidecars in (trainer, config.source_trees.sidecar_cache()):
         assert sidecars.path_for(key.script_file).parent.parent == kept
         sidecars.resolution_of(key)  # neither raises nor reports no tree
-
-
-# ── the holdout recompute (FR-041, FR-042) ─────────────────────────
-
-
-def test_a_recomputed_holdout_that_disagrees_is_refused(corpus, config):
-    corpus.save(_manifest(held_out_texts=("SP$ Bespoke | Weird$ du",)))
-    _freeze(corpus, config.reports_dir)
-    with pytest.raises(HoldoutMismatchError, match="recomputed"):
-        run(config)
 
 
 def test_a_gen1_shard_among_gen3_ones_is_refused_naming_it(corpus, config, make_record):

@@ -8,7 +8,6 @@ import logging
 from effects.application.closed_list_check import ClosedListMismatchError
 from effects.application.train_effect_model import (
     EmptyHoldoutError,
-    HoldoutMismatchError,
     MissingTrainingInputError,
     SurfaceMismatchError,
     TrainEffectModelConfig,
@@ -64,7 +63,6 @@ def _train_effect_model_parser(subparsers) -> None:
     _LAYOUT_REFUSED: 1,
     _MANIFEST_REFUSED: 1,
     _SIDECARS_CHANGED: 1,
-    HoldoutMismatchError: 1,
     ClosedListMismatchError: 1,
     # Raised in a prefetch worker too, which hands the exception itself over.
     ValidationGameInTrainingError: 1,

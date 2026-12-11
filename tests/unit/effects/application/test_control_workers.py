@@ -153,3 +153,107 @@ def test_every_probe_readout_pickles_and_reads_alike(name):
     again = pickle.loads(pickle.dumps(readout))
     assert torch.equal(torch.as_tensor(again(outputs, verdict, 1, 2)),
                        torch.as_tensor(readout(outputs, verdict, 1, 2)))
+
+
+class TestTheKeptControlScore:
+    """``--control-score-cache``: a start that matches a kept entry loads it."""
+
+    def _prepared(self, run, records, shards, cache, recipe=None):
+        recipe = recipe or StepScoringRecipe(run.preparer.settings, tuple(run.fields.values()),
+                                             RULE_OUTPUTS)
+        return ControlScorer.prepare(
+            FrozenSelection(_selection(records), dict.fromkeys(STRATA, stratum_reader(shards))),
+            recipe.source(run.preparer), ControlFlags("hard", 0.3, 0.0), NO_GRIDS,
+            workers=StratumWorkers(recipe, run.preparer.truncations, cache=cache))
+
+    def test_a_second_start_loads_what_the_first_kept(self, run, records, shards, tmp_path,
+                                                      caplog, both):
+        with caplog.at_level(logging.INFO):
+            self._prepared(run, records, shards, tmp_path)
+            caplog.clear()
+            loaded = self._prepared(run, records, shards, tmp_path)
+        assert any("loaded from" in m for m in caplog.messages)
+        assert not any("side by side" in m for m in caplog.messages)
+        assert loaded.describe() == both[0].describe()
+        assert loaded.host_bytes() == both[0].host_bytes()
+
+    def test_a_new_preparation_version_prepares_it_again_and_drops_the_old(
+            self, run, records, shards, tmp_path, caplog, monkeypatch):
+        from effects.application import control_workers
+
+        self._prepared(run, records, shards, tmp_path)
+        (old,) = (p for p in tmp_path.iterdir() if p.is_dir())
+        monkeypatch.setattr(control_workers, "PREPARATION_VERSION",
+                            control_workers.PREPARATION_VERSION + 1)
+        with caplog.at_level(logging.INFO):
+            self._prepared(run, records, shards, tmp_path)
+        assert any("side by side" in m for m in caplog.messages)
+        (new,) = (p for p in tmp_path.iterdir() if p.is_dir())
+        assert new != old
+
+    def test_only_a_setting_preparation_reads_moves_the_key(self, run, records):
+        from dataclasses import replace
+
+        from effects.application.control_stratum import StratumPlan
+        from effects.application.control_workers import _entry_key
+
+        def key(**changed):
+            settings = run.preparer.settings
+            recipe = StepScoringRecipe(
+                replace(settings, config=replace(settings.config, **changed)),
+                tuple(run.fields.values()), RULE_OUTPUTS)
+            plan = StratumPlan(recipe.source(run.preparer), (), "hard", NO_GRIDS)
+            return _entry_key(recipe, _selection(records), plan)
+
+        assert key(epochs=99, patience=1, seed=7) == key()
+        assert key(keyword_expand_p=0.123) != key()
+
+
+#: The fingerprint of the fixture's prepared control score under each
+#: ``PREPARATION_VERSION``: a change to what preparation produces fails
+#: :func:`test_the_preparation_version_is_bumped_with_what_it_prepares`.
+PREPARED_FINGERPRINTS = {
+    1: "a6ccdd73968d313af1b4869b3e409f0a78bd3e5e2b21788066bcc9a4b119aff9",
+}
+
+
+def _tensor_fingerprint(value, digest) -> None:
+    """Every tensor in ``value`` fed to ``digest``, in a fixed walk order."""
+    import dataclasses
+
+    import numpy as np
+    import torch
+
+    if isinstance(value, torch.Tensor):
+        digest.update(str((tuple(value.shape), value.dtype)).encode())
+        digest.update(value.detach().cpu().contiguous().view(torch.uint8).numpy().tobytes())
+    elif isinstance(value, np.ndarray):
+        digest.update(np.ascontiguousarray(value).tobytes())
+    elif dataclasses.is_dataclass(value) and not isinstance(value, type):
+        for field in dataclasses.fields(value):
+            _tensor_fingerprint(getattr(value, field.name), digest)
+    elif isinstance(value, dict):
+        for key in sorted(value, key=str):
+            _tensor_fingerprint(value[key], digest)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            _tensor_fingerprint(item, digest)
+    elif hasattr(value, "__dict__") and not callable(value):
+        _tensor_fingerprint(vars(value), digest)
+
+
+def test_the_preparation_version_is_bumped_with_what_it_prepares(both):
+    """A kept control score is found by ``PREPARATION_VERSION``: a change to
+    what preparation produces without a bump would load stale scores. On a
+    failure, bump the version and pin the new fingerprint under it."""
+    import hashlib
+
+    from effects.application.control_workers import PREPARATION_VERSION
+
+    digest = hashlib.sha256()
+    for stratum, cache in sorted(both[0].strata.items()):
+        _tensor_fingerprint([[chunk.batch, chunk.index] for chunk in cache.chunks]
+                            + list(cache.steps), digest)
+    assert PREPARED_FINGERPRINTS.get(PREPARATION_VERSION) == digest.hexdigest(), (
+        f"the prepared tensors are {digest.hexdigest()} under PREPARATION_VERSION "
+        f"{PREPARATION_VERSION}: bump it if preparation changed, and pin the new value")

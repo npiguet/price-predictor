@@ -48,7 +48,7 @@ Rules to respect when running or changing `build-corpus` or `holdout-cards`, or 
 - Membership depends on the text's own bytes (`crc32` of the masked template of the normalized script text) and on the carrier count (a text more cards carry than `--holdout-max-carriers` is never eligible), so a Forge upgrade never reassigns an existing text. That is what lets a depleted corpus stay valid.
 - The holdout unit is the masked template, the only unit and no flag: digit runs outside chain labels, `CARDNAME` and description values are masked, so `NumDmg$ 2` and `NumDmg$ 3` fall on one side.
 - Token scripts count as carriers, toward `--holdout-max-carriers` too.
-- The trainer recomputes the holdout over its sidecars and refuses a disagreement with the manifest.
+- The trainer does not recompute the holdout: the sidecar digest it checks at startup is the one the corpus was built against, so the same sidecars hold the same held-out texts.
 - A game counts toward the text `build-corpus` credits it to: its first acting key whose text is held out, through the one `HeldOutCards.text_acted_through` that `build-corpus` and `collect-coverage --only-cards` both call. Under `template`, a game whose first acting key prints a held-out template no listed card carries counts toward no listed text.
 
 ## `holdout-cards`

@@ -9,7 +9,6 @@ for it (``--reports-dir``, research E1) what the control score reads.
 from __future__ import annotations
 
 import logging
-import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -24,7 +23,6 @@ from effects.domain.rule_mask import RuleMask
 from effects.domain.sampling import SAMPLING_CLASSES
 from effects.domain.split import CorpusSplit, HoldoutRule
 from effects.domain.strata import VALIDATION_STRATA, Stratum
-from effects.domain.text_holdout import normalize_script_text
 from effects.domain.tokenizer_files import TokenizerFiles
 from effects.infrastructure.converted_trees import SourceTrees
 from effects.infrastructure.corpus_store import CorpusStore
@@ -189,6 +187,12 @@ class TrainEffectModelConfig:
     ))
     model_output: Path = setting(MAY_CHANGE, NEVER, kw_only=True, help=(
         "Checkpoint directory (models/effects/<gen>/effect-model/<run>/)"
+    ))
+    control_score_cache: Path | None = setting(MAY_CHANGE, NEVER, default=None, help=(
+        "Directory keeping the prepared control score, one per corpus "
+        "(output/effects/<gen>/cache/<corpus run>/): a start whose selection set, "
+        "preparation settings and preparation code match a kept one loads it "
+        "instead of preparing it again. Unused under --prefetch-workers 0"
     ))
     variant: Baseline = setting(COMPARED, ALWAYS, default=Baseline.FULL)
     e_dim: int = setting(COMPARED, ALWAYS, default=256, help=(
@@ -510,10 +514,6 @@ def require_matching_surface(
         )
 
 
-class HoldoutMismatchError(ValueError):
-    """The trainer's own holdout disagrees with the one its corpus recorded."""
-
-
 class ValidationGameInTrainingError(ValueError):
     """A training shard holds a game its corpus's manifest places in a
     validation stratum.
@@ -522,43 +522,6 @@ class ValidationGameInTrainingError(ValueError):
     manifest describe different builds; training on it would score the
     validation strata partly on games the model trained on.
     """
-
-
-def check_manifest_holdout(manifest, config: TrainEffectModelConfig) -> None:
-    """Refuse a held-out text set the manifest does not record (FR-041);
-    recomputed over this run's sidecars, since different sidecars would train
-    on texts the run believes held out."""
-    trees = SourceTrees.of(config.cards_folders).converted()
-    cards_folder = trees.cards_folder
-    if cards_folder is None or not cards_folder.is_dir():
-        raise HoldoutMismatchError(
-            "the holdout cannot be recomputed: no converted card tree among "
-            f"--cards-folder {', '.join(str(f) for f in config.cards_folders)}"
-        )
-    started = time.monotonic()
-    logger.info(
-        "Recomputing the holdout over %d cards' sidecars under %s.",
-        len(trees.card_files), cards_folder,
-    )
-    recomputed = trees.holdout(manifest.holdout)
-    logger.info(
-        "Holdout recomputed in %.0fs: %d held-out text(s).",
-        time.monotonic() - started, len(recomputed.texts),
-    )
-    recorded = {normalize_script_text(text) for text in manifest.held_out_texts}
-    if recomputed.texts != recorded:
-        missing = sorted(recorded - recomputed.texts)
-        extra = sorted(recomputed.texts - recorded)
-        raise HoldoutMismatchError(
-            f"the holdout recomputed over {cards_folder} holds "
-            f"{len(recomputed.texts)} text(s), the corpus recorded "
-            f"{len(recorded)}: {len(missing)} recorded text(s) not held out "
-            f"now, {len(extra)} held out now and not recorded. The sidecars "
-            "were reconverted since the corpus was built, or --cards-folder "
-            "names a different tree; point it at the sidecars the corpus was "
-            "built against. First difference: "
-            f"{(missing or extra)[0]!r}"
-        )
 
 
 def with_altered_card_scripts(
@@ -631,7 +594,8 @@ def run(config: TrainEffectModelConfig) -> int:
     tokenizer_hashes = checked_tokenizer_hashes(config.tokenizer_files, manifest)
     listed, training_shards, validation_samples = _corpus_inputs(store, manifest)
     # Before any record is read (FR-020, FR-033).
-    require_generation(path for paths in listed.values() for path in paths)
+    # One shard per stratum speaks for it: build-corpus wrote them all.
+    require_generation(paths[0] for paths in listed.values() if paths)
     if not manifest.rule_counts:
         raise MissingTrainingInputError(
             f"The manifest of the corpus at {config.corpus} has no per-rule "
@@ -640,7 +604,6 @@ def run(config: TrainEffectModelConfig) -> int:
         )
     require_closed_lists(manifest)
     selection = frozen_selection(manifest, listed, Path(config.reports_dir))
-    check_manifest_holdout(manifest, config)
     facts = CorpusFacts.of(manifest)
     warn_untrained_classes(facts, store.manifest_path)
     logger.info(

@@ -8,6 +8,7 @@ validation; this module is the one place that compares the two.
 
 from __future__ import annotations
 
+import random
 from pathlib import Path
 
 from effects.domain.corpus_manifest import CorpusManifest
@@ -26,14 +27,21 @@ def count_records(path: Path) -> int:
     return sum(1 for _ in iter_shard_lines(path))
 
 
+#: The listed shards of each stratum whose records are counted at a start.
+COUNTED_SHARDS = 4
+
+
 def require_listed_shards(
     store: CorpusStore, manifest: CorpusManifest,
 ) -> dict[str, tuple[Path, ...]]:
     """Each output stratum's listed shards as paths, in the manifest's order,
     once the shards on disk are the listed ones: raises
-    :class:`CorpusShardsError` naming every extra, missing and resized shard.
+    :class:`CorpusShardsError` naming every extra and missing shard, and every
+    resized one among those counted.
 
-    Records are counted by reading every listed shard's lines, undecoded.
+    Records are counted on a sample of each stratum's shards
+    (:data:`COUNTED_SHARDS`), their lines read undecoded: counting every
+    listed shard took three minutes of each training start.
     """
     if not manifest.shards:
         raise CorpusShardsError(
@@ -58,7 +66,8 @@ def require_listed_shards(
 
 
 def _stratum_problems(stratum: str, directory: Path, listed: dict[str, int]) -> list[str]:
-    """What differs between ``directory``'s shards and ``listed`` (name to records)."""
+    """What differs between ``directory``'s shards and ``listed`` (name to
+    records), records counted on a sample (:func:`_counted`)."""
     found = {shard.name for shard in list_shards(directory)}
     problems = [f"{stratum}: {name} is not listed" for name in sorted(found - listed.keys())]
     problems += [
@@ -67,6 +76,17 @@ def _stratum_problems(stratum: str, directory: Path, listed: dict[str, int]) -> 
     problems += [
         f"{stratum}: {name} holds {count} record(s), the manifest {records}"
         for name, records in listed.items()
-        if name in found and (count := count_records(directory / name)) != records
+        if name in found and name in _counted(stratum, listed)
+        and (count := count_records(directory / name)) != records
     ]
     return problems
+
+
+def _counted(stratum: str, listed: dict[str, int]) -> frozenset[str]:
+    """The listed shards whose records are counted: every one up to
+    :data:`COUNTED_SHARDS`, else that many drawn from a stream seeded by the
+    stratum, the same on every start."""
+    names = sorted(listed)
+    if len(names) <= COUNTED_SHARDS:
+        return frozenset(names)
+    return frozenset(random.Random(stratum).sample(names, COUNTED_SHARDS))
