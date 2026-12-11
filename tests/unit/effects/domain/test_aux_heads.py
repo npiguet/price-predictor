@@ -25,6 +25,7 @@ from effects.domain.aux_heads import AUX_HEADS, SHIPPED_HEADS, Head
 from effects.domain.event_schema import Event, EventType
 from effects.domain.field_kinds import FIELD_KINDS, FieldScoring
 from effects.domain.field_types import FieldType
+from effects.domain.input_layout import MAGNITUDE_CAP
 from effects.domain.input_vocabularies import CARD_TYPES, MANA_SYMBOLS
 from effects.domain.output_layout import (
     CREATED_KINDS,
@@ -50,6 +51,7 @@ from effects.domain.record_head_losses import (
     RecordHeadTargets,
     global_loss,
     record_head_loss,
+    record_head_terms,
     verdict_loss,
 )
 from effects.domain.records import (
@@ -376,3 +378,73 @@ class TestRecordHeadLosses:
         assert right < float(
             global_loss(prediction, RecordHeadTargets(target, mask), HeadScoring()),
         )
+
+
+def _random_record_head(layout, records: int, seed: int, *, weighted: bool):
+    """A prediction, targets valid where set and garbage elsewhere, a mask
+    (floating weights when ``weighted``), and log-dispersions."""
+    generator = torch.Generator().manual_seed(seed)
+    prediction = torch.randn(records, layout.width, generator=generator, requires_grad=True)
+    target = torch.zeros(records, layout.target_width)
+    for spec in layout.fields:
+        first, last = layout.target_slices[spec.name]
+        high = spec.arity if spec.type is FieldType.CATEGORICAL else 7
+        low = -3 if spec.type is FieldType.SIGNED_DELTA else 0
+        target[:, first:last] = torch.randint(low, max(high, 2), (records, last - first),
+                                              generator=generator).float()
+    flags = torch.rand(records, len(layout.fields), generator=generator) < 0.6
+    for spec_position, spec in enumerate(layout.fields):
+        first, last = layout.target_slices[spec.name]
+        target[~flags[:, spec_position], first:last] = -1e9
+    mask = (flags * torch.rand(records, len(layout.fields), generator=generator).add(0.5)
+            if weighted else flags)
+    dispersion = torch.randn(len(layout.dispersed), generator=generator, requires_grad=True)
+    return prediction, RecordHeadTargets(target, mask), dispersion
+
+
+def _one_field_at_a_time(prediction, targets, layout, dispersion, *, rows: bool):
+    """Each field scored over the records that set it alone, as a reference."""
+    mask = targets.mask
+    out = torch.zeros(prediction.shape[0], len(layout.fields))
+    sums = []
+    for position, spec in enumerate(layout.fields):
+        picked = mask[:, position] != 0
+        start, end = layout.slices[spec.name]
+        first, last = layout.target_slices[spec.name]
+        predicted = prediction[picked][:, start:end].float().reshape(
+            -1, spec.count, spec.type.width(spec.arity))
+        scoring = FieldScoring(spec.arity, MAGNITUDE_CAP, dispersion[
+            layout.dispersion_index[spec.name]] if spec.type.has_magnitude else None)
+        terms = FIELD_KINDS[spec.type].terms(predicted, targets.target[picked][:, first:last],
+                                             scoring)
+        per_record = terms.reshape(terms.shape[0], -1).sum(-1)
+        if rows:
+            out = out.index_put((picked.nonzero().squeeze(1), torch.tensor(position)),
+                                per_record)
+        else:
+            weight = mask[picked, position].float() if mask.is_floating_point() else 1.0
+            sums.append((per_record * weight).sum())
+    return out if rows else torch.stack(sums)
+
+
+@pytest.mark.parametrize("layout", [VERDICT_LAYOUT, GLOBAL_LAYOUT], ids=["verdict", "global"])
+@pytest.mark.parametrize("weighted", [False, True], ids=["set", "weighted"])
+def test_a_record_head_scores_as_each_field_scored_alone_would(layout, weighted):
+    """Every field scored on every record, the unset ones dropped, gives the
+    sums, per-record terms and gradients of scoring each field over the
+    records that set it; garbage in an unset target reaches none of them."""
+    from effects.domain.record_head_losses import record_head_row_terms
+
+    prediction, targets, dispersion = _random_record_head(layout, 11, 5, weighted=weighted)
+    scoring = HeadScoring(log_dispersion=dispersion)
+    for rows, score in ((False, record_head_terms), (True, record_head_row_terms)):
+        if rows and weighted:
+            continue
+        got = score(prediction, targets, layout, scoring)
+        expected = _one_field_at_a_time(prediction, targets, layout, dispersion, rows=rows)
+        assert torch.allclose(got, expected, rtol=1e-5, atol=1e-6)
+        got_grads = torch.autograd.grad(got.sum(), (prediction, dispersion))
+        expected_grads = torch.autograd.grad(expected.sum(), (prediction, dispersion))
+        for got_grad, expected_grad in zip(got_grads, expected_grads):
+            assert torch.isfinite(got_grad).all()
+            assert torch.allclose(got_grad, expected_grad, rtol=1e-5, atol=1e-6)

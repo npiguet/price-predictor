@@ -17,7 +17,7 @@ import torch.nn.functional as functional
 from effects.domain.field_kinds import FIELD_KINDS, FieldScoring
 from effects.domain.field_types import FieldType
 from effects.domain.head_targets import HeadTargetParts
-from effects.domain.loss_rows import Rows, per_row
+from effects.domain.loss_rows import Rows, compiled_on_gpu, per_row
 from effects.domain.output_layout import (
     AT_LEAST_SLICES,
     AT_LEAST_STEPS,
@@ -79,24 +79,33 @@ def value_loss(
     does not state is computed on a stand-in target of 0, so it stays finite
     and its zero weight never makes a NaN gradient.
     """
-    rows = int(prediction.shape[0])
+    if log_dispersion is None and any(kind.has_magnitude for kind in _GROUP_TYPES):
+        raise ValueError(
+            "the value head's amounts are scored by a negative binomial "
+            "and need the head's log-dispersions"
+        )
     device = prediction.device
-    columns = _value_columns(device)
-    stated = mask.detach().bool().to(device, non_blocking=True)
-    target = target.to(device, non_blocking=True)
+    total = _value_sum(
+        prediction, target.to(device, non_blocking=True),
+        mask.detach().to(device, non_blocking=True).bool(), log_dispersion,
+        _value_columns(device),
+    )
+    return per_row(total, int(prediction.shape[0]))
+
+
+@compiled_on_gpu
+def _value_sum(
+    prediction: torch.Tensor, target: torch.Tensor, stated: torch.Tensor,
+    log_dispersion: torch.Tensor | None, columns: _ValueColumns,
+) -> torch.Tensor:
+    """:func:`value_loss` summed over its rows, every input on one device."""
     predicted = prediction.float()
     total = prediction.new_zeros((), dtype=torch.float32)
     for group in columns.groups:
         picked = stated.index_select(1, group.targets)
         wanted = torch.where(picked, target.index_select(1, group.targets), 0)
-        dispersion = None
-        if group.type.has_magnitude:
-            if log_dispersion is None:
-                raise ValueError(
-                    "the value head's amounts are scored by a negative binomial "
-                    "and need the head's log-dispersions"
-                )
-            dispersion = log_dispersion.index_select(0, group.dispersion)
+        dispersion = (log_dispersion.index_select(0, group.dispersion)
+                      if group.type.has_magnitude else None)
         # Uncapped: a stated amount is the text's own, which no game compounds.
         terms = FIELD_KINDS[group.type].terms(
             predicted[:, group.columns], wanted, FieldScoring(1, None, dispersion),
@@ -109,8 +118,7 @@ def value_loss(
     bits = functional.binary_cross_entropy_with_logits(
         predicted[:, columns.at_least], at_least_targets(amounts.float()), reduction="none",
     ).sum(-1) / AT_LEAST_STEPS
-    total = total + torch.where(picked, bits, 0).sum()
-    return per_row(total, rows)
+    return total + torch.where(picked, bits, 0).sum()
 
 
 @dataclass(frozen=True)
@@ -133,6 +141,10 @@ class _ValueColumns:
     groups: tuple[_ValueGroup, ...]
     at_least_targets: torch.Tensor
     at_least: torch.Tensor
+
+
+#: The field types the value targets take, in their first target's order.
+_GROUP_TYPES: tuple[FieldType, ...] = tuple(dict.fromkeys(t for _n, t in VALUE_TARGETS))
 
 
 @functools.cache

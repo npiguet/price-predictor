@@ -3,9 +3,14 @@ over a batch's rows and the scaling by loss denominators (FR-062)."""
 
 from __future__ import annotations
 
+import functools
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TypeVar
 
 import torch
+
+F = TypeVar("F", bound=Callable)
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,3 +44,27 @@ def scaled(sums: torch.Tensor, scale: torch.Tensor | None) -> torch.Tensor:
     holds each term's reciprocal, in the same order; None leaves them as they
     are."""
     return sums.sum() if scale is None else (sums * scale).sum()
+
+
+def compiled_on_gpu(function: F) -> F:
+    """``function`` compiled (``torch.compile``, dynamic shapes) wherever its
+    first tensor argument is on a CUDA device, and run as written elsewhere:
+    a loss of fixed structure, its fields masked rather than selected, fuses
+    into a few kernels forward and backward, where op by op each field cost
+    the host a handful of launches. Inductor's CPU code needs a C++ compiler,
+    so the tests and the host-side floor run it uncompiled."""
+    compiled = None
+
+    @functools.wraps(function)
+    def run(*args, **kwargs):
+        nonlocal compiled
+        first = next(value for value in (*args, *kwargs.values())
+                     if isinstance(value, torch.Tensor))
+        if first.device.type != "cuda":
+            return function(*args, **kwargs)
+        if compiled is None:
+            compiled = torch.compile(function, dynamic=True)
+        return compiled(*args, **kwargs)
+
+    return run
+
