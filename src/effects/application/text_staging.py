@@ -85,9 +85,11 @@ def _encode_rows(
     encoder: AbilityEncoder, inputs: dict[str, torch.Tensor], rows: torch.Tensor, width: int,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """``encoder`` over one ``(rows, width)`` group of ``inputs``, both on the
-    encoder's device."""
+    encoder's device. Cut to the width before the rows are picked, so the
+    group is a compact tensor: the compiled encoder is specialised to its
+    inputs' layout as well as their shapes."""
     return encoder(EncoderInputs(**{
-        key: value.index_select(0, rows)[:, :width] for key, value in inputs.items()
+        key: value[:, :width].index_select(0, rows) for key, value in inputs.items()
     }))
 
 
@@ -149,8 +151,8 @@ def encode_with_copy(
     for group, (_, width) in zip(rows, chunks):
         batch = {
             key: torch.cat([
-                on_device[key].index_select(0, group)[:, :width],
-                copy_on_device[key].index_select(0, group)[:, :width],
+                on_device[key][:, :width].index_select(0, group),
+                copy_on_device[key][:, :width].index_select(0, group),
             ])
             for key in inputs
         }
