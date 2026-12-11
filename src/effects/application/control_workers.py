@@ -182,7 +182,10 @@ def _entry_key(recipe: StepScoringRecipe, selection: SelectionSet, plan: Stratum
                      if name not in NOT_PREPARATION},
         "api_types": list(settings.api_types),
         "param_keys": list(settings.param_keys),
-        "fields": [[spec.name for spec in fields] for fields in recipe.fields],
+        # Each distinct field set once: a set per epoch would make the key,
+        # and so a kept score, depend on --epochs, which preparation never reads.
+        "fields": [list(names) for names in dict.fromkeys(
+            tuple(spec.name for spec in fields) for fields in recipe.fields)],
         "union": [spec.name for spec in plan.union],
         "mask": plan.mask,
         "half": str(plan.scope.half),

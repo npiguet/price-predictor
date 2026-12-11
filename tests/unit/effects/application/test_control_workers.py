@@ -208,6 +208,20 @@ class TestTheKeptControlScore:
         assert key(epochs=99, patience=1, seed=7) == key()
         assert key(keyword_expand_p=0.123) != key()
 
+    def test_more_epochs_of_the_same_field_sets_keep_the_key(self, run, records):
+        """A resume under a larger --epochs has a field set for every epoch,
+        all of them sets the run already had: its kept score still loads."""
+        from effects.application.control_stratum import StratumPlan
+        from effects.application.control_workers import _entry_key
+
+        def key(fields):
+            recipe = StepScoringRecipe(run.preparer.settings, fields, RULE_OUTPUTS)
+            plan = StratumPlan(recipe.source(run.preparer), (), "hard", NO_GRIDS)
+            return _entry_key(recipe, _selection(records), plan)
+
+        fields = tuple(run.fields.values())
+        assert key(fields + (fields[-1],) * 60) == key(fields)
+
 
 #: The fingerprint of the fixture's prepared control score under each
 #: ``PREPARATION_VERSION``: a change to what preparation produces fails
