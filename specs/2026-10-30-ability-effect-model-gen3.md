@@ -1526,6 +1526,7 @@ python -m effects train-effect-model
     [--relation-values on|off]           default on
     [--stratum-weight W]                 default 0.5; card-disjoint share of the control score
     [--patience N]                       default 5; epochs without a new best control score
+    [--prefetch-workers N]               default 5; processes preparing each step's host half
 ```
 
 `collect-coverage` and `collect-altered-cards` take `--count-dropped-events`, `--max-records-per-game`,

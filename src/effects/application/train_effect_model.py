@@ -44,10 +44,13 @@ MIN_HOLDOUT_RECORDS = 2000
 #: second, so the limit is how thinly a shard is worth sampling, not time.
 DEFAULT_SHARDS_PER_EPOCH = 256
 
-#: Worker processes preparing training steps (``--prefetch-workers``): a
-#: step's host half costs about as much CPU as its device half takes, so two
-#: keep up with no margin and the third covers one parsing its next shard.
-DEFAULT_PREFETCH_WORKERS = 3
+#: Worker processes preparing training steps (``--prefetch-workers``). A
+#: worker prepares a shard in about two and a half times as long as the
+#: compiled trainer takes to train it, and may hold only one shard ahead, so
+#: three keep up on average but leave a third of shards waiting for a slow
+#: one; five prepare nearly twice what the trainer takes. Each costs a core
+#: and about 2.5 GB of memory.
+DEFAULT_PREFETCH_WORKERS = 5
 
 
 class EmptyHoldoutError(RuntimeError):
