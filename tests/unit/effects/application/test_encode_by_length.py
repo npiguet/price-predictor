@@ -43,9 +43,10 @@ def encoder() -> AbilityEncoder:
     return model.eval()
 
 
+#: A budget of 24 padded positions groups ``_LENGTHS`` four ways.
 @pytest.fixture
 def small_chunks(monkeypatch):
-    monkeypatch.setattr(text_staging, "ENCODE_CHUNK", 2)
+    monkeypatch.setattr(text_staging, "ENCODE_POSITIONS", 24)
 
 
 # Shuffled lengths, so the groups reorder rows and the inverse has work to do.
@@ -89,5 +90,21 @@ def test_gradient_matches_one_padded_batch(encoder, small_chunks):
 def test_each_group_is_padded_to_its_own_longest(small_chunks):
     inputs = collate_lines(_lines(_LENGTHS), _PAD)
     chunks = text_staging._length_chunks(inputs["attention_mask"])
-    assert [width for _, width in chunks] == [3, 5, 12, 30]
+    assert [(rows.numel(), width) for rows, width in chunks] == [(4, 5), (2, 12), (1, 17), (1, 30)]
     assert sorted(torch.cat([rows for rows, _ in chunks]).tolist()) == list(range(8))
+
+
+def test_a_group_holds_what_fits_the_budget_and_a_text_too_long_alone(small_chunks):
+    """Within budget a group takes one more text; past it a text starts the
+    next group, and a text alone longer than the budget is its own pass."""
+    inputs = collate_lines(_lines(_LENGTHS), _PAD)
+    for rows, width in text_staging._length_chunks(inputs["attention_mask"]):
+        assert rows.numel() * width <= text_staging.ENCODE_POSITIONS or rows.numel() == 1
+
+
+def test_short_texts_share_one_pass():
+    """A step's many short texts are one pass, not one per 32 texts."""
+    inputs = collate_lines(_lines([5, 7, 3, 6] * 100), _PAD)
+    chunks = text_staging._length_chunks(inputs["attention_mask"])
+    assert len(chunks) == 1
+    assert chunks[0][0].numel() == 400

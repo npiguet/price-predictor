@@ -33,20 +33,33 @@ from effects.domain.line_text import encoding_role_spans
 from effects.domain.provenance import SidecarLine
 from effects.infrastructure.torch_device import pinned
 
-#: Texts per length-sorted encoder pass. Padded to the batch's longest instead,
-#: one 512-token chain makes every line cost 512 positions and the saved
-#: activations overrun the 8 GB card.
-ENCODE_CHUNK = 32
+#: Padded positions (texts times their group's longest) per length-sorted
+#: encoder pass. Padded to the batch's longest instead, one 512-token chain
+#: makes every line cost 512 positions and the saved activations overrun the
+#: 8 GB card. Budgeted in positions rather than texts, a step's hundreds of
+#: short texts share a few passes: a pass costs the host the same whatever
+#: its size, and a step of about 600 texts made some 40 passes of 32 texts,
+#: the GPU idle between them. 4096 cuts a real step to about 5 passes (and 5
+#: more for the MLM pass) at the padding 32 texts gave; a larger budget
+#: groups texts of more different lengths and pads more.
+ENCODE_POSITIONS = 4096
 
 
 def _length_chunks(attention_mask: torch.Tensor) -> list[tuple[torch.Tensor, int]]:
-    """``(rows, width)`` per encoder pass, rows grouped by length, on the host."""
+    """``(rows, width)`` per encoder pass, on the host: rows sorted by length,
+    each group as many as fit :data:`ENCODE_POSITIONS` padded to its longest
+    (one text alone when it does not)."""
     lengths = attention_mask.sum(dim=1)
     order = torch.argsort(lengths, stable=True)
-    return [
-        (rows, int(lengths[rows].max()))
-        for rows in order.split(ENCODE_CHUNK)
-    ]
+    widths = lengths[order].tolist()
+    chunks: list[tuple[torch.Tensor, int]] = []
+    start = 0
+    for end, width in enumerate(widths):
+        if end > start and (end - start + 1) * width > ENCODE_POSITIONS:
+            chunks.append((order[start:end], int(widths[end - 1])))
+            start = end
+    chunks.append((order[start:], int(widths[-1])))
+    return chunks
 
 
 def _encode_rows(

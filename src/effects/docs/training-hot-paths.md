@@ -22,6 +22,7 @@ Six properties of the training and encoding hot paths are load-bearing, and each
 ## 4. A training step encodes its texts in length-sorted groups
 
 - `encode_by_length` (`text_staging.py`) sorts a step's texts by length and pads each group to its own longest, for both the main pass and the MLM pass.
+- A group holds as many texts as fit `ENCODE_POSITIONS` padded positions (a text longer than that alone), so a step's hundreds of short texts share a few passes. Each pass costs the host the same whatever its size: grouped by a fixed 32 texts, a step of about 600 texts made about 40 encoder passes and the GPU sat idle between them. A larger budget groups texts of more different lengths, and the padding it adds is saved for backward.
 - Padded to the step's longest instead, one 512-token chain makes every line in the step cost 512 positions, and the activations saved for backward overran the 8 GB card at 16 records per batch.
 - Padding is masked out of attention, so grouping changes no output and no gradient; `test_encode_by_length.py` checks both.
 
