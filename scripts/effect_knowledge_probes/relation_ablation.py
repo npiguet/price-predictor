@@ -31,6 +31,7 @@ Nothing here does work at import time.
 from __future__ import annotations
 
 import argparse
+import logging
 import sys
 from collections import Counter
 from contextlib import contextmanager
@@ -249,6 +250,8 @@ def main() -> None:
     from price_predictor.infrastructure.run_manifest import ScriptRun, run_script
 
     args = _parser().parse_args()
+    # The scorer reports its preparation through logging: shards read, records prepared.
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
     args.output.mkdir(parents=True, exist_ok=True)
     raise SystemExit(run_script(args.output, lambda: run(args), ScriptRun(
         script=__file__, inputs=[args.checkpoint, args.probe_set_dir, args.corpus])))
