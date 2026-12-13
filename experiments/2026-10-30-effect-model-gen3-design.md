@@ -4,14 +4,15 @@
 
 Gen-2's model can reach a good loss without learning many rules of the game: its corpus is balanced
 by card text and rule family rather than by rule, its collectors lost or mislabelled some events,
-and its input and outputs leave out what decides many rules. Gen-3 plans to collect a new corpus
-without gen-2's defects, rebalance training rule by rule, read every line of a permanent tied to its
-card, and judge checkpoints by probes and rule scenarios. A catalogue of the Comprehensive Rules finds 1,647 rules
-with an outcome the engine decides, and gives all but 95 of them a minimal pair of boards. Checked
-against the model, only 505 of those rules are learnable today. 33 new inputs, 22 new outputs and
-three collection fixes, with the items already planned, would make 1,570 learnable. A first
-collection pilot passes every check set before the full collection. No gen-3 corpus is collected
-yet, and no scenario has been checked against Forge.
+and its input and outputs leave out what decides many rules. Gen-3 collects a new corpus balanced
+rule by rule, reads every line of a permanent tied to its card, and judges checkpoints by probes and
+by rule scenarios drawn from a catalogue of the Comprehensive Rules. Its model as built can learn
+1,275 of the catalogue's 1,647 mechanical and legality rules. Gen-3's first training run reaches a
+control score of 0.64. It predicts timing, cost and target legality almost perfectly and combat
+well, but not evasion, blocking legality, coloured mana or first strike. It reads a real card's
+line as English and an altered card's line as script, and the two readings of one line land near
+each other but not together, so the altered cards' contrasts reach real cards only in broad terms.
+Gate 1, a baseline and the relation tables' effect are not yet measured.
 
 ## Background
 
@@ -2068,13 +2069,370 @@ The combat grid measures the result on blocks from the validation strata, which 
 
 ## Result
 
-**The first gen-3 collection pilot passes every check the run plan sets before the full collection.**
-Its records are all gen-3, every new record field varies or is constant for a known reason, and
-directed forks and the state-based check behave as the design says. The model as built can learn
-three quarters of the mechanical and legality rules, fewer than the plan expected. Collection also
-keeps thirteen known limits, each left in place on purpose. The metrics a gen-3 training run
-reports share their names with gen-2's, but not the records or the definitions, so none compares
-with gen-2's figures. No gen-3 training run has finished.
+**Gen-3's first training run, run 1, reaches a control score of 0.64.** It predicts the timing, cost
+and target legality of an action almost perfectly, combat between two creatures well, and most
+of the rules it is tested on better than chance. It does not learn evasion, blocking legality,
+coloured mana or first strike.
+
+**Run 1 reads a real card's line as English and an altered card's line as script, and the two
+readings of the same line land near each other, not together.** So what the altered cards teach
+reaches the real cards only through the kind of effect the two readings share.
+
+**Run 1's control score was still rising slowly when its 100 epochs ended.** Its card-disjoint loss
+rose from epoch 25, and its created-objects head predicted worse than a constant for 35 epochs. Gate
+1 and the baselines were not measured.
+
+**The collection pilot and the model's design hold up.** The first collection pilot passed every
+check the run plan sets before the full collection. The model as built can learn three quarters of
+the mechanical and legality rules, fewer than the plan expected. Collection keeps thirteen known
+limits, each left in place on purpose. The epoch metrics a gen-3 run reports share their names with
+gen-2's but not their records or definitions, so they do not compare with gen-2's figures.
+
+### Run 1 reaches a control score of 0.64, still rising slowly when its 100 epochs ended
+
+**Gen-3's first training run reached its best control score, 0.641, at epoch 96, and the score was
+still rising slowly when the run stopped at epoch 100.** Run 1 (`2026-12-09-rule-mask-hard`) trained
+the model as built, 256 wide, with the hard rule mask. Its data was the curated corpus of
+2026-12-08, which holds 917,000 training records. It ran for three and a half days. Its patience was
+35 epochs without a new best score, and that limit never ran out. Every figure below reads epoch 96,
+the checkpoint run 1 keeps, unless it says otherwise.
+
+The control score is the mean of four components, each scored on the selection half of a validation
+stratum:
+
+- the probes;
+- the combat, damage and evasion grids;
+- the rule tests;
+- the explained deviance.
+
+There are two validation strata. The card-disjoint stratum holds games whose cards training never
+saw. The game-disjoint stratum holds games training never saw, played with cards it did see. Each
+stratum's validation records are split in two halves. The selection half scores every epoch and
+picks the checkpoint. The reporting half is scored only on the kept checkpoint.
+
+![Four panels, one per control-score component (probes, grids, rule tests, explained deviance), each with one curve per validation stratum over run 1's 100 epochs](2026-10-30-effect-model-gen3/charts/control-components.png)
+
+*Run 1's control-score components per epoch, on each validation stratum's selection half. Data:
+`2026-10-30-effect-model-gen3/data/training-epochs.csv`.*
+
+**The four components level off at different times.** The probes and the rule tests rise steeply for
+about 15 epochs, then slowly. On card-disjoint games, the rule tests stop rising from about epoch
+60. The grids climb almost in a straight line through all 100 epochs, and they are the component
+still rising at the end. Explained deviance swings until about epoch 65 and then holds level. Most
+of those swings come from the created-objects head
+([below](#the-created-objects-head-predicted-worse-than-a-constant-for-35-epochs-before-it-learned)).
+
+**The reporting halves confirm the selection halves' scores.** No checkpoint choice ever read the
+reporting halves. Their control score is 0.642, against 0.641 on the selection halves.
+
+| stratum (reporting half) | probes | grids | rule tests | explained deviance | stratum score |
+|---|---:|---:|---:|---:|---:|
+| card-disjoint | 0.891 | 0.406 | 0.751 | 0.498 | 0.636 |
+| game-disjoint | 0.876 | 0.409 | 0.773 | 0.535 | 0.648 |
+
+Data: `2026-10-30-effect-model-gen3/data/reporting-items.csv` (each item of the reporting halves,
+with each stratum's four components and score).
+
+### Run 1 predicts timing, cost and target legality almost perfectly, combat well, and evasion not at all
+
+**On whether an action can be paid for, whether a trigger fires, whether a target is legal and how
+long a P/T change lasts, run 1 is close to perfect.** It is weakest on whether a creature may block.
+A probe asks a yes-or-no question about each validation record and scores the model's predicted
+probability by its AUC, rescaled to `2·AUC − 1`. On that scale 0 is chance and 1 ranks every yes
+above every no.
+
+| probe (reporting half) | card-disjoint | game-disjoint |
+|---|---:|---:|
+| how long a P/T change lasts (until end of turn or not) | 0.988 | 0.988 |
+| target legal | 0.965 | 0.976 |
+| trigger fires | 0.957 | 0.950 |
+| action affordable | 0.952 | 0.940 |
+| creature dies | 0.845 | 0.862 |
+| entity affected | 0.793 | 0.842 |
+| creature may block | 0.736 | 0.729 |
+| target legal under protection | (not scored) | 0.723 |
+
+**The grids find combat between two creatures learnt, damage half learnt, and evasion not learnt at
+all.** A grid edits one board along one axis, such as a creature's power, a damage amount or an
+evasion keyword. At each edit it compares the model's reading with the outcome the rules give. The
+score is `1 − error / baseline error`, where the baseline always reads the grid's mean outcome. On
+that scale 0 is no better than the mean, and 1 is exact.
+
+The two combat grids score about 0.8 on every keyword variant: one attacker against one blocker, or
+against several. The damage grid scores 0.42 (card-disjoint) and 0.44 (game-disjoint). The evasion
+grid scores just below 0 on both strata. The grid component weighs the three grids equally, so
+evasion alone holds that component near 0.4.
+
+**Gate 2 passes deathtouch, lifelink, trample and infect.** It refers first strike and double strike
+to a probe, and it has too few records to judge indestructible and wither. Gate 2 adds a keyword to
+a creature and checks whether the model's prediction moves the way the rules say it should. First
+strike moves the right way about half the time, which is chance.
+
+| keyword | records | moves the right way | verdict |
+|---|---:|---:|---|
+| infect | 647 | 0.995 | pass |
+| trample | 612 | 0.992 | pass |
+| deathtouch | 351 | 1.000 | pass |
+| lifelink | 1,851 | 0.977 | pass |
+| double strike | 487 | 0.613 | probe |
+| first strike | 4,072 | 0.508 | probe |
+| indestructible | 104 | (under-sampled) | probe |
+| wither | 52 | (under-sampled) | probe |
+
+**Run 1 knows when an ability may be played and whether its target is legal.** It does not know when
+a static ability that holds only on a turn or in a step applies. It does not know what happens to
+the creatures an anthem kept alive once the anthem is gone. The gen-3 knowledge probes edit real
+validation records and score the model against the rule's answer on the edited board, by AUC (0.5 is
+chance).
+
+| probe | what it edits | card-disjoint | game-disjoint |
+|---|---|---:|---:|
+| casting speed | a sorcery-speed play, moved into or out of its own main phase with an empty stack | 1.000 | 1.000 |
+| target legality | a target, made legal or illegal | 0.997 | 0.998 |
+| timing restriction | whose turn it is or the step, for a play limited to one ("activate only during your turn") | 0.867 | 0.912 |
+| split second | an object on the stack, given split second or stripped of it | 0.798 | 0.816 |
+| anthem | the anthem destroyed; damaged creatures it kept alive should die (rule 704.5g, lethal damage) | 0.552 | 0.582 |
+| static condition | whose turn it is or the step, for a static that holds only then ("during your turn, it gets +2/+2") | 0.502 | 0.499 |
+
+Data: `2026-10-30-effect-model-gen3/data/gate2.csv` (gate 2 per keyword), `gen3-probes.csv` (the
+gen-3 probes on both halves of both strata), `reporting-items.csv` (the probes and the grid
+variants).
+
+### The weakest outputs are blocking legality, coloured mana, land plays and zone changes
+
+**Five outputs predict worse than a constant on both strata: blocking legality and four of the five
+mana colours.** A handful of rule tests score close to chance. Explained deviance is the share of a
+field's constant-prediction loss the model removes. On that scale 0 is no better than always
+predicting the field's mean, and a negative value is worse.
+
+| output (reporting half) | card-disjoint | game-disjoint |
+|---|---:|---:|
+| blocker legal | −0.51 | −0.46 |
+| red mana produced | −0.19 | −0.14 |
+| green mana produced | −0.18 | −0.25 |
+| white mana produced | −0.16 | −0.22 |
+| blue mana produced | −0.01 | −0.08 |
+| minimum blockers | 0.02 | 0.02 |
+| black mana produced | 0.06 | 0.03 |
+| can be played (verdict) | 0.24 | 0.50 |
+| +1/+1 counters | 0.26 | 0.22 |
+| failed checks (verdict) | 0.28 | 0.40 |
+
+The best-explained outputs are library events (0.96), attachment changes (0.94–0.97) and how long a
+P/T change lasts (0.91–0.92), with the zone outcome close behind (0.88).
+
+**The rule tests split into rules run 1 has learnt and a few it has not.** A rule test ranks the
+model's reading on the records where a rule fires above its reading on the records where it does
+not. Its score is the rescaled AUC. Of the 44 rules scored on card-disjoint games, 17 reach 0.9 and
+6 fall below 0.5. Of the 53 scored on game-disjoint games, 22 reach 0.9 and 9 fall below 0.5.
+
+| rule | mechanic | card-disjoint | game-disjoint |
+|---|---|---:|---:|
+| 305.2 | one land per turn, unless an effect allows more | −0.01 | −0.02 |
+| 400.7 | an object changing zones becomes a new object | 0.29 | 0.44 |
+| 107.5 | the tap symbol: a tapped permanent can't pay {T} | 0.39 | 0.46 |
+| 121.2 | cards are drawn one at a time | 0.45 | 0.43 |
+| 111.10a | the Treasure token | 0.49 | 0.58 |
+| 510.2 | combat damage is dealt simultaneously | 0.51 | 0.52 |
+| 205.2b | an object with several card types counts as each | 0.54 | 0.48 |
+| 608.2b | a target illegal on resolution is not affected | 0.55 | 0.62 |
+| 704.5f | a creature with toughness 0 or less dies | 0.58 | 0.92 |
+| 704.5g | a creature with lethal damage dies | 0.59 | 0.55 |
+
+Data: `2026-10-30-effect-model-gen3/data/reporting-items.csv` (every deviance item and rule test of
+the reporting halves).
+
+### Run 1 reads a real card's line and the same line as script to nearby vectors, not to the same one
+
+**Run 1 encodes a real card's line read as English and the same line read as script to vectors that
+agree on the kind of effect, but not on the line itself.** Run 1 reads a real card's line as its
+prose. It reads an altered card's line as its script reading: the line's Forge script with its
+free-text parameters dropped. The altered cards are meant to teach the model about the real cards
+they were made from. That works best if both readings of a line land on the same `e`. The
+surface-agreement probe encodes each of 38,433 distinct real lines both ways with the epoch-96
+encoder and compares the two `e`.
+
+The probe takes three measures:
+
+- the cosine between the two readings of one line;
+- the same cosine against the script reading of a random other line, and of a random other line with
+  the same API type;
+- the rank of the line's own script reading among all 38,433 script readings, ordered by nearness to
+  its prose.
+
+Every vector is centred on the mean prose `e` first, so a cosine of 0 means unrelated. The API type
+is the Forge effect a line calls (`Draw`, `DealDamage`, `ChangeZone`).
+
+| lines | pairs | cosine, own script reading | cosine, random line | cosine, same API type | median rank of own script reading | ranked first | ranked in the top 10 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| all | 38,433 | 0.73 | 0.00 | 0.29 | 29 | 13% | 36% |
+| card has an altered copy | 19,711 | 0.75 | 0.00 | 0.31 | 21 | 15% | 40% |
+| card has none | 18,722 | 0.71 | 0.00 | 0.28 | 42 | 10% | 31% |
+
+**The two readings of a line agree on the kind of effect.** For 92% of the lines with a same-API
+partner, the line's own script reading is nearer its prose than another line of the same API type
+is. Part of that agreement is trained: run 1's script-API head predicts the API type from `e` under
+either reading.
+
+**They do not agree on the line.** A line's own script reading is the nearest of all 38,433 for only
+one line in eight. Some lines ranked above it are near-identical wordings, so the median rank of 29
+overstates the distance. Even so, the amounts, targets and conditions that separate one line from
+its neighbours land in different places under the two readings.
+
+**Lines whose card has an altered copy agree a little more.** Training saw those cards' script
+reading on the altered copy. Their median rank is half the rank of lines whose card has no copy.
+
+**Agreement is weakest for cost reduction and mana abilities, and strongest for counterspells,
+keywords and damage.**
+
+| API type | lines | cosine, own script reading | median rank |
+|---|---:|---:|---:|
+| ReduceCost | 392 | 0.46 | 1,157 |
+| Mana | 857 | 0.60 | 263 |
+| Effect | 825 | 0.61 | 127 |
+| ChangeZone | 3,873 | 0.66 | 77 |
+| Continuous | 3,597 | 0.82 | 15 |
+| DealDamage | 1,728 | 0.83 | 14 |
+| Keyword | 2,002 | 0.85 | 8 |
+| Counter | 398 | 0.87 | 17 |
+
+Mana is also where explained deviance falls below a constant. The altered cards were built to give a
+real card's line a contrast: the same board, a changed line, a changed outcome. Under run 1's two
+readings, that contrast reaches the real card's prose only through the kind of effect the two share.
+
+Data: `2026-10-30-effect-model-gen3/data/surface-agreement.csv` (the summary by group),
+`surface-agreement-api.csv` (by API type); the per-line pairs are in the probe's report directory,
+`output/effects/gen3/reports/2026-12-09-rule-mask-hard/kept-epoch/surface-agreement/`.
+
+### The card-disjoint loss rises from epoch 25 while every score still climbs, the record heads' terms most of all
+
+**From about epoch 25, run 1's card-disjoint validation loss rose slowly while its control score
+kept rising.** The loss is the sum of terms over the outputs. Each term is an output field's loss
+divided by the loss of a constant prediction. The sum splits into two parts:
+
+- the per-entity fields, which make up most of it;
+- the record heads: the verdict, the created objects, the global outputs and the value head.
+
+![Three curves of run 1's card-disjoint validation loss per epoch: the total, the per-entity fields' terms and the record heads' terms](2026-10-30-effect-model-gen3/charts/card-disjoint-loss.png)
+
+*Run 1's card-disjoint validation loss per epoch, split into the per-entity fields' terms and the
+record heads' terms. Data: `2026-10-30-effect-model-gen3/data/training-epochs.csv`.*
+
+**Most of the rise comes from the record heads.** The per-entity fields' terms rise a little until
+about epoch 45, then hold level. The record heads' terms nearly double between epoch 45 and epoch
+100. The training loss of every record head falls over the same epochs. Which head's validation loss
+rises has not been measured.
+
+Four per-entity fields still predict worse than a constant at epoch 100:
+
+- bait counters (3.92 times the constant's loss);
+- charge counters (1.92);
+- blocker legality (1.59);
+- taking the initiative (1.53).
+
+The per-field losses per epoch are in `training-fields.csv`. The control score reads none of these
+losses directly. Its deviance component reads only the fields whose constant-prediction loss lies
+above the deviance floor.
+
+Data: `2026-10-30-effect-model-gen3/data/training-epochs.csv` (each epoch's losses, gate F1, zone
+accuracy, control components and deviance by head), `training-fields.csv` (each output field's
+card-disjoint loss term per epoch).
+
+### The created-objects head predicted worse than a constant for 35 epochs before it learned
+
+**The created-objects head's explained deviance fell below 0 at epoch 6 and stayed there until about
+epoch 41, apart from a brief rise around epoch 28.** It then climbed to about 0.7 by epoch 64, apart
+from one dip at epoch 62, and held there. The head predicts the objects an action creates: whether
+any are created, how many, and their kind, types and power and toughness.
+
+![Run 1's created-objects head: mean explained deviance over its seven fields per epoch, one curve per validation stratum, with a line at 0 for a constant prediction](2026-10-30-effect-model-gen3/charts/created-objects-deviance.png)
+
+*Run 1's created-objects head: mean explained deviance over its seven fields per epoch, on each
+validation stratum's selection half. Data: `2026-10-30-effect-model-gen3/data/training-epochs.csv`.*
+
+The head's training loss fell smoothly through the same epochs. So the head fitted the training
+records while its predictions on validation games got worse than a constant. Which of its seven
+fields stayed below 0 is not recorded per epoch, and the cause of the recovery is not known. At
+epoch 96 every field of the head lies between 0.55 and 0.87 on the reporting halves.
+
+### Run 1's `e` spreads over about thirteen directions and reads amounts worse than gen-2's
+
+**Run 1's `e` spreads its variance over about thirteen equally weighted directions, slightly more
+than gen-2's 256-wide checkpoints.** `e` is the vector the encoder computes for each ability line.
+The measure here is the participation ratio, `(Σ variance)² / Σ variance²` over the principal
+components. It counts how many equally weighted directions would give `e`'s spread of variance.
+
+It is 12.8 over the 37,290 distinct texts of real cards and tokens. Gen-2's checkpoints sat between
+9 and 12 ([gen-2
+record](2026-09-18-effect-model-gen2-improvements-design.md#gen-2s-e-spreads-over-two-to-three-times-gen-1s-directions-and-a-linear-probe-reads-a-lines-kind-cost-and-amounts-from-it-far-better)).
+The first principal component holds 15.5% of the variance. 16 components hold 90%, and 32 hold 99%.
+
+**A linear probe reads a line's target type and mana cost from run 1's `e` better than from
+gen-2's.** It reads most amounts worse, by most for life, counters and damage. A linear probe fits
+one linear model per script fact on `e` and scores it out of fold. The folds group lines by card, so
+no card's lines are both fitted and scored. The chart compares run 1 with gen-2's best 256-wide
+checkpoint, B256. The two generations' texts differ in their conversion, so the comparison is close
+but not exact.
+
+![Paired dots per script fact, gen-2's B256 checkpoint and run 1's epoch 96, for the accuracy of the API type, line kind, mode and target type and the R² of the mana cost and seven amounts](2026-10-30-effect-model-gen3/charts/linear-probes.png)
+
+*Linear probes of each unique ability text's script facts from `e`, gen-2's best 256-wide checkpoint
+and run 1's epoch 96. Data: `2026-10-30-effect-model-gen3/data/embedding-probes.csv` and
+`2026-09-18-effect-model-gen2/data/embedding_probes.csv`.*
+
+The API type is a trained target in run 1. The script-API head reads it from `e` during training, so
+the probe's 0.83 accuracy measures a trained readout, not something the encoder found on its own.
+Grouping by API type in the UMAP projection and the nearest-neighbour lists has the same cause.
+
+Data: `2026-10-30-effect-model-gen3/data/e-variance.csv` (the share of `e`'s variance per principal
+component), `embedding-probes.csv` (every linear probe's out-of-fold score).
+
+### The token table moved 13% over the run, and the relation tables grew from zero all run long
+
+**By epoch 100, the median token row had moved 13% of its length away from epoch 3.** The token
+table holds one input vector per vocabulary token, started at random. The table moved steadily, a
+little more each epoch. 621 tokens never moved at all: tokens the vocabulary holds that no line run
+1 read contains.
+
+**The relation tables grew from zero through the whole run, and were still growing at epoch 100.**
+When one slot attends to another slot it has a relation with ("attached to", "blocks", "triggered
+by"), each attention layer adds a learnt vector for that relation type to the key and the value it
+reads. These vectors start at zero.
+
+The largest vectors belong to the relations combat and attachment rules turn on:
+
+- must block;
+- attached to;
+- triggered by;
+- linked by text;
+- attacks.
+
+At epoch 96, the must-block value vector is about half a slot value's length. The smallest vectors
+belong to rare relations: bound to, mode of, goaded by. These stay at a tenth of a slot's length or
+less.
+
+The size of a vector says only that training moved it. Whether the model's predictions use the
+relations is the relation-ablation probe's question, and that probe has not run.
+
+| epoch | median token row moved | tokens never moved | relation key vectors, total size | relation value vectors, total size |
+|---:|---:|---:|---:|---:|
+| 8 | 1.1% | 626 | 7.5 | 8.2 |
+| 19 | 2.7% | 623 | 12.3 | 13.3 |
+| 40 | 5.5% | 621 | 18.0 | 19.5 |
+| 60 | 8.1% | 621 | 22.1 | 23.9 |
+| 80 | 10.6% | 621 | 25.5 | 27.5 |
+| 100 | 13.0% | 621 | 28.3 | 30.5 |
+
+Data: `2026-10-30-effect-model-gen3/data/checkpoint-tables.csv` (per kept checkpoint),
+`relation-types.csv` (each relation type's key and value length against a slot's, at epoch 96).
+
+### Run 1 leaves gate 1 and the baselines unmeasured
+
+**Gate 1 did not run on run 1, and no baseline curve sits beside its scores.** Gate 1 compares the
+model with an identity baseline. An identity baseline learns one vector per ability line instead of
+reading the line's text, so it measures how much reading the text adds. No baseline was trained on
+the 2026-12-08 corpus. Without one, the scores above have no floor to set them against, other than
+the constant prediction that explained deviance uses.
 
 ### The first collection pilot passes every stage-3 check
 
@@ -2188,9 +2546,9 @@ second reading with its settlement).
 
 ### Gen-3's epoch metrics share gen-2's names but measure other records under other definitions
 
-**No number a gen-3 training run reports can be set beside gen-2's.** The rules map above is the
-one comparison between the two generations, and it compares what each model can learn, not how
-well it learns it. Two things separate the epoch metrics: the records they are computed on, and how
+**No number a gen-3 training run reports can be set beside gen-2's.** Two comparisons between the
+generations hold elsewhere: the rules map above compares what each model can learn, not how well it
+learns it, and the linear probes of `e` compare what each encoder's vector holds. Two things separate the epoch metrics: the records they are computed on, and how
 each is computed.
 
 **Gen-3 validates on a corpus that holds other boards.** Gen-3's corpus is collected from scratch
@@ -2342,9 +2700,22 @@ Data: `2026-09-18-effect-model-gen2/data/checkpoints.csv` (gen-2's checkpoints, 
 
 ## Future plans
 
-**The next steps turn the catalogue and the map into collection and training.**
+**Run 2 reads every card as script, starts its input vectors small and is measured against a
+baseline. The catalogue and collection items below it stay open.**
 
-- **Collect gen-3's corpus**, ending with the two altered-card rounds of root spec § 8.15.
+- **Read every card's lines as script in run 2**, real cards as well as altered ones, so an altered
+  copy's contrast applies to the line it was made from.
+- **Start the token, position, role and number vectors small, with a learning rate to match.**
+  The number vectors start far smaller than the token vectors beside them. That gap is one
+  candidate cause of the amounts the linear probes read worse than gen-2's.
+- **Train an identity baseline**, so that gate 1 runs and run 2's scores have a floor.
+- **Measure what the relation tables do**, by scoring a checkpoint with them zeroed, whole and one
+  family at a time, and by scenarios built on relations: an anthem destroyed, a creature that
+  can't block, hexproof, protection, a forced block, a control change.
+- **Find which record head drives the card-disjoint loss's rise, and which created-objects fields
+  stayed below a constant**, by scoring both per field and per epoch.
+- **Make evasion, blocking legality, coloured mana and first strike learnable**, starting from
+  what the grids, gate 2 and explained deviance name.
 
 - **Rerun the map against master's targets**, then make the input and output changes in the order
   the Description sets, rerunning the map after each to count what it made learnable.
@@ -2360,10 +2731,6 @@ Data: `2026-09-18-effect-model-gen2/data/checkpoints.csv` (gen-2's checkpoints, 
   checks, the owner field, the combat snapshot at the start of the damage step, the entities each
   static affects, permanent-spell resolutions, turn-based action records kept out of the corpus,
   anchored attackers records carrying the attack tap, and the dropped-event count.
-- **Build the relation-aware trunk at 256 wide before gen-3's first training run**, its tests
-  written before it, and measure its step time and peak memory on a fixed shard.
-- **Train with the hard mask on rule-drawn records first**, and move to the soft mask only if a
-  comparison shows the hard mask costs the other outputs.
 - **Give the detectors the parameters the scenarios without a detector need, and list a cast at
   instant speed for an extra cost as a candidate of its own**, in a later generation. Both are
   limits collection keeps for now.

@@ -248,6 +248,19 @@ def surface_agreement(report: Path) -> list[dict]:
              for key, value in row.items()} for row in summary(pairs).to_dict("records")]
 
 
+def surface_agreement_by_api(report: Path, minimum: int = 300) -> list[dict]:
+    """The prose-against-script-reading measures per API type with at least
+    ``minimum`` pairs."""
+    import pandas as pd
+
+    pairs = pd.read_csv(report / "surface-agreement" / "surface_agreement.csv")
+    table = pairs.groupby("api").agg(pairs=("own_rank", "size"),
+                                     cosine_own=("cosine_own", "mean"),
+                                     own_rank_median=("own_rank", "median"))
+    table = table[table.pairs >= minimum].sort_values("cosine_own").round(4)
+    return table.reset_index().to_dict("records")
+
+
 _GEN3_PROBE = re.compile(r"^\| ([\w-]+/\w+) \| ([^|]+?) \| (\d+) \| ([\d.]+) \|$")
 
 
@@ -282,6 +295,7 @@ def main() -> None:
     report = gen3 / "reports" / run / args.epoch_dir
     write_rows("embedding-probes.csv", run, embedding_probes(report))
     write_rows("surface-agreement.csv", run, surface_agreement(report))
+    write_rows("surface-agreement-api.csv", run, surface_agreement_by_api(report))
     write_rows("gen3-probes.csv", run, gen3_probes(report))
     (DATA / "sources.json").write_text(json.dumps({
         run: {"checkpoint": args.checkpoint.as_posix(), "epoch_dir": args.epoch_dir}},

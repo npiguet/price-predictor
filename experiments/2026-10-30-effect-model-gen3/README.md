@@ -7,9 +7,11 @@ To regenerate, from the repository root:
 ```
 python scripts/effect_gen3_report/build_data.py output/effects/gen3/scratch/2026-12-06-pilot
 python scripts/effect_gen3_report/build_heads_data.py
+python scripts/effect_gen3_report/build_run_data.py models/effects/gen3/effect-model/2026-12-09-rule-mask-hard --checkpoint models/effects/gen3/effect-model/2026-12-09-rule-mask-hard/epochs/epoch-96.pt
+python scripts/effect_gen3_report/make_charts.py
 ```
 
-`build_data.py` takes each pilot's run directory; a pilot already in the CSV and not named keeps its row, so a pilot whose run directory has been deleted keeps its figures. `build_heads_data.py` reads `rules/heads/` and `rules/gen3-fields.json`. With `--findings`, the heads workflow's output JSON, it also rewrites `heads-findings.csv`; without it that file is kept, since the workflow's output is kept nowhere else.
+`build_data.py` takes each pilot's run directory; a pilot already in the CSV and not named keeps its row, so a pilot whose run directory has been deleted keeps its figures. `build_heads_data.py` reads `rules/heads/` and `rules/gen3-fields.json`. With `--findings`, the heads workflow's output JSON, it also rewrites `heads-findings.csv`; without it that file is kept, since the workflow's output is kept nowhere else. `build_run_data.py` takes one training run's directory and the checkpoint it reports, reads that run's console log, checkpoints, ability cache (`output/effects/gen3/cache/<run>/<epoch dir>/`) and reports (`output/effects/gen3/reports/<run>/<epoch dir>/`), and replaces that run's rows in each file below, keeping other runs' rows by their `run` column; `sources.json` names each run's checkpoint. `make_charts.py` draws `charts/` from these files and gen-2's `embedding_probes.csv`.
 
 ## Data
 
@@ -19,3 +21,14 @@ python scripts/effect_gen3_report/build_heads_data.py
 | `heads-verdicts.csv` | output verdict and input completeness of the rules map's rerun against the gen-3 model, with the rules learnable by gen-2's model (the earlier map) and by gen-3's | `rules/heads/` |
 | `heads-gaps.csv` | name a heads line gives for what keeps its rule from being learnable: input or output, the reason (the registry's dropped reason, or the gen-3 field it maps to, built narrower than the rule needs), and the rules that name it | `rules/heads/`, `rules/gen3-fields.json` |
 | `heads-findings.csv` | finding of the rerun's second reading (a line it changed, a line it could not decide, a wider problem) with the settlement that decided it: kept, changed, or open outside the map | the heads workflow's result, transcribed |
+| `training-epochs.csv` | training run and epoch: training and both strata's validation losses, gate F1, zone accuracy, mean explained deviance, the sum of the per-entity fields' terms in the card-disjoint loss, explained deviance by head (per-entity, verdict, created objects) on each stratum, each stratum's four control components and score, the control score and the best so far | the run's `console.log` |
+| `training-fields.csv` | training run, epoch and output field: the field's card-disjoint loss and the percentage of its constant-prediction loss the model removes | the run's `console.log` |
+| `checkpoint-tables.csv` | training run and kept checkpoint: the median token row's change since the first kept checkpoint (as a share of its length), the tokens that never changed, and the total size of the relation key and value tables | the run's checkpoints |
+| `relation-types.csv` | training run and relation type (forward or reverse): the length of its key and value vectors against a slot's key and value, averaged over layers and heads | the reported checkpoint |
+| `e-variance.csv` | training run and principal component of `e` over the distinct texts of real cards and tokens: its share of the variance | the reported checkpoint's ability cache |
+| `reporting-items.csv` | training run, stratum, control component and item on the reporting half: the item's score, with each stratum's four components and score as `summary` rows | the evaluation's `console.log` |
+| `gate2.csv` | training run and keyword: gate 2's verdict, records, share of records moving the way the rules say, whether under-sampled, and the keyword's share of the move | the evaluation's `console.log` |
+| `embedding-probes.csv` | training run and script target: the linear probe's metric and out-of-fold score from the full `e` | the embedding probes' `probes_script.csv` |
+| `surface-agreement.csv` | training run and group of real lines (all, by altered copy, by line kind): pairs, the mean cosine of a line's prose `e` with its own, a random and a same-API line's script `e`, the share nearer its own than the same-API line's, and its own script reading's median rank and share ranked first and in the top 10 | the surface-agreement probe's per-pair CSV |
+| `surface-agreement-api.csv` | training run and API type with at least 300 pairs: pairs, the mean cosine with its own script reading, and its median rank | the surface-agreement probe's per-pair CSV |
+| `gen3-probes.csv` | training run, stratum half and gen-3 knowledge probe (conditions, anthem, target legality): records and AUC | the knowledge probes' `halves.md` |

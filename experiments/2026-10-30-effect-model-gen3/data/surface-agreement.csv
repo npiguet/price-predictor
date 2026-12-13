@@ -1,15 +1,15 @@
-run,lines,pairs,cosine own,cosine random,cosine same API,own rank median,own rank 1,own rank in top 10
-2026-12-09-rule-mask-hard,all lines,38433,0.7329,0.0002,0.294,29.0,0.1262,0.3596
-2026-12-09-rule-mask-hard,card has an altered copy,19711,0.7522,-0.0001,0.3087,21.0,0.1495,0.4033
-2026-12-09-rule-mask-hard,card has none,18722,0.7125,0.0006,0.2786,42.0,0.1018,0.3135
-2026-12-09-rule-mask-hard,line kind: activated,7716,0.7572,-0.0041,0.2869,12.0,0.1853,0.4798
-2026-12-09-rule-mask-hard,line kind: additional cost,290,0.6954,0.013,0.31,36.0,0.1034,0.3345
-2026-12-09-rule-mask-hard,line kind: alternate cost,837,0.8905,0.0292,0.3332,8.0,0.1314,0.5723
-2026-12-09-rule-mask-hard,line kind: chapter,567,0.684,-0.0092,0.2894,74.0,0.097,0.2787
-2026-12-09-rule-mask-hard,line kind: level,102,0.6687,-0.0251,0.242,88.5,0.098,0.2451
-2026-12-09-rule-mask-hard,line kind: option,1438,0.7573,-0.0025,0.3344,24.0,0.1231,0.3713
-2026-12-09-rule-mask-hard,line kind: planeswalker,957,0.8034,0.0062,0.284,5.0,0.2863,0.6447
-2026-12-09-rule-mask-hard,line kind: replacement,1130,0.6297,0.0115,0.2668,116.0,0.0416,0.1681
-2026-12-09-rule-mask-hard,line kind: spell,6011,0.7773,0.0042,0.3187,18.0,0.1619,0.4267
-2026-12-09-rule-mask-hard,line kind: static,5280,0.7279,0.009,0.1811,32.0,0.1186,0.3443
-2026-12-09-rule-mask-hard,line kind: triggered,14068,0.6971,-0.0047,0.3263,61.0,0.0794,0.2573
+run,lines,pairs,cosine own,cosine random,cosine same API,own nearer than same API,own rank median,own rank 1,own rank in top 10
+2026-12-09-rule-mask-hard,all lines,38433,0.7329,0.0002,0.294,0.92,29.0,0.1262,0.3596
+2026-12-09-rule-mask-hard,card has an altered copy,19711,0.7522,-0.0001,0.3087,0.9302,21.0,0.1495,0.4033
+2026-12-09-rule-mask-hard,card has none,18722,0.7125,0.0006,0.2786,0.9093,42.0,0.1018,0.3135
+2026-12-09-rule-mask-hard,line kind: activated,7716,0.7572,-0.0041,0.2869,0.9478,12.0,0.1853,0.4798
+2026-12-09-rule-mask-hard,line kind: additional cost,290,0.6954,0.013,0.31,0.9172,36.0,0.1034,0.3345
+2026-12-09-rule-mask-hard,line kind: alternate cost,837,0.8905,0.0292,0.3332,0.9785,8.0,0.1314,0.5723
+2026-12-09-rule-mask-hard,line kind: chapter,567,0.684,-0.0092,0.2894,0.9224,74.0,0.097,0.2787
+2026-12-09-rule-mask-hard,line kind: level,102,0.6687,-0.0251,0.242,0.951,88.5,0.098,0.2451
+2026-12-09-rule-mask-hard,line kind: option,1438,0.7573,-0.0025,0.3344,0.9305,24.0,0.1231,0.3713
+2026-12-09-rule-mask-hard,line kind: planeswalker,957,0.8034,0.0062,0.284,0.9718,5.0,0.2863,0.6447
+2026-12-09-rule-mask-hard,line kind: replacement,1130,0.6297,0.0115,0.2668,0.8652,116.0,0.0416,0.1681
+2026-12-09-rule-mask-hard,line kind: spell,6011,0.7773,0.0042,0.3187,0.9431,18.0,0.1619,0.4267
+2026-12-09-rule-mask-hard,line kind: static,5280,0.7279,0.009,0.1811,0.8962,32.0,0.1186,0.3443
+2026-12-09-rule-mask-hard,line kind: triggered,14068,0.6971,-0.0047,0.3263,0.9,61.0,0.0794,0.2573

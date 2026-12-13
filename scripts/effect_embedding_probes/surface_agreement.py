@@ -125,6 +125,8 @@ def summary(pairs: pd.DataFrame) -> pd.DataFrame:
         "cosine own": rows.cosine_own.mean(),
         "cosine random": rows.cosine_random.mean(),
         "cosine same API": rows.cosine_same_api.mean(),
+        "own nearer than same API": (rows.cosine_own > rows.cosine_same_api)[
+            rows.cosine_same_api.notna()].mean(),
         "own rank median": rows.own_rank.median(),
         "own rank 1": (rows.own_rank == 1).mean(),
         "own rank in top 10": (rows.own_rank <= 10).mean(),
