@@ -1,0 +1,6 @@
+{
+  "2026-12-09-rule-mask-hard": {
+    "checkpoint": "models/effects/gen3/effect-model/2026-12-09-rule-mask-hard/epochs/epoch-96.pt",
+    "epoch_dir": "kept-epoch"
+  }
+}

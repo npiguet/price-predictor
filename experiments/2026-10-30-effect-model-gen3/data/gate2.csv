@@ -1,0 +1,9 @@
+run,keyword,verdict,records,direction_agreement,under_sampled,share_of_move
+2026-12-09-rule-mask-hard,first_strike,probe,4072,0.508,False,0.22
+2026-12-09-rule-mask-hard,double_strike,probe,487,0.613,False,0.23
+2026-12-09-rule-mask-hard,deathtouch,pass,351,1.0,False,0.87
+2026-12-09-rule-mask-hard,lifelink,pass,1851,0.977,False,0.91
+2026-12-09-rule-mask-hard,trample,pass,612,0.992,False,0.54
+2026-12-09-rule-mask-hard,indestructible,probe,104,,True,0.9
+2026-12-09-rule-mask-hard,wither,probe,52,,True,0.99
+2026-12-09-rule-mask-hard,infect,pass,647,0.995,False,1.0
