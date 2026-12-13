@@ -272,6 +272,16 @@ def gen3_probes(report: Path) -> list[dict]:
             for line in section.splitlines() if (m := _GEN3_PROBE.match(line))]
 
 
+
+def relation_ablation(report: Path) -> list[dict]:
+    """The relation ablation's items and summaries, one row per variant,
+    stratum, component and item."""
+    with open(report / "relation-ablation" / "relation_ablation.csv", newline="",
+              encoding="utf-8") as handle:
+        return [{**row, "value": round(float(row["value"]), 6)}
+                for row in csv.DictReader(handle)]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("training_run", type=Path)
@@ -297,6 +307,7 @@ def main() -> None:
     write_rows("surface-agreement.csv", run, surface_agreement(report))
     write_rows("surface-agreement-api.csv", run, surface_agreement_by_api(report))
     write_rows("gen3-probes.csv", run, gen3_probes(report))
+    write_rows("relation-ablation.csv", run, relation_ablation(report))
     (DATA / "sources.json").write_text(json.dumps({
         run: {"checkpoint": args.checkpoint.as_posix(), "epoch_dir": args.epoch_dir}},
         indent=2) + "\n", encoding="utf-8")

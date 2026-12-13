@@ -1,6 +1,6 @@
 # Gen-3 effect model: data
 
-The data behind [`../2026-10-30-effect-model-gen3-design.md`](../2026-10-30-effect-model-gen3-design.md), the gen-3 record.
+The data behind [`../2026-10-30-effect-model-gen3-design.md`](../2026-10-30-effect-model-gen3-design.md), the gen-3 record, and [`run-1.md`](run-1.md), its first training run's result.
 
 To regenerate, from the repository root:
 
@@ -35,4 +35,5 @@ python scripts/effect_gen3_report/make_charts.py
 | `surface-agreement-api.csv` | training run and API type with at least 300 pairs: pairs, the mean cosine with its own script reading, and its median rank | the surface-agreement probe's per-pair CSV |
 | `validation-terms.csv` | training run, kept checkpoint, validation stratum and loss term (a per-entity field, or a record head's term as `<head>.<term>`): its loss and the best constant's loss on the validation sample, in nats per record, the denominator the run divides it by, and its share of the logged validation loss (loss over denominator); the terms a sample never varies are summed into one `<head>.unvaried` row per head, and a `total` row holds the logged validation loss, which the shares sum to | the run's checkpoints, rescored |
 | `deviance-items.csv` | training run, kept checkpoint, stratum and control-score deviance item on the selection half: its explained deviance, clipped at −1 as the control score clips it | the run's checkpoints, rescored |
+| `relation-ablation.csv` | training run, relation variant (as trained, every relation removed, or one family removed), reporting-half stratum, control component and item: the item's score, with each stratum's four components and score as `summary` rows | the relation ablation's `relation_ablation.csv` |
 | `gen3-probes.csv` | training run, stratum half and gen-3 knowledge probe (conditions, anthem, target legality): records and AUC | the knowledge probes' `halves.md` |
