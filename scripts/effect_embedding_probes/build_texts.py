@@ -161,6 +161,10 @@ class _TextRows:
         row_tax = self._empty if rows.tax is None else rows.tax[index]
         return {
             "text": text,
+            # The features are parsed from the line's script on either surface:
+            # a prose text has no `$` parameter to read. A line with no script
+            # (a keyword's) is parsed from the text it is encoded from.
+            "script": line.script_text or text,
             "prose": prose or "",
             "card": rows.sidecar.card,
             "tree": rows.tree,
@@ -220,7 +224,7 @@ def _finished_table(table: pd.DataFrame, held_out: set[str], rarity: dict[str, i
     table["rarity_games"] = table.text.map(lambda t: rarity.get(t, 0))
     # The root segment's parameters only: a chained text's later [SEG]
     # segments are its sub-abilities, not the trait's own line.
-    table["pairs"] = table.text.map(lambda text: params(root(text)))
+    table["pairs"] = table.script.map(lambda script: params(root(script)))
     return add_features(table)
 
 
@@ -236,14 +240,16 @@ def _mode_features(pairs: dict[str, str], kind: str) -> dict[str, object]:
     }
 
 
-def _text_features(pairs: dict[str, str], api: str, text: str) -> dict[str, float | str]:
-    """Duration, head, length and parameter-key presence of a script text."""
+def _text_features(pairs: dict[str, str], api: str, script: str, text: str,
+                   ) -> dict[str, float | str]:
+    """Duration, head and parameter-key presence of a line's script, and the
+    length of the text it is encoded from."""
     return {
         "dur_eot": float("until end of turn" in text.lower()
                          or pairs.get("Duration") == "UntilEndOfTurn"),
         "dur_permanent": float(pairs.get("Duration") == "Permanent"),
-        "script_head": text.split("$", 1)[0] if "$" in text else "(keyword)",
-        "keyword_name": text.split(":", 1)[0].strip() if api == "Keyword" else "(none)",
+        "script_head": script.split("$", 1)[0] if "$" in script else "(keyword)",
+        "keyword_name": script.split(":", 1)[0].strip() if api == "Keyword" else "(none)",
         "n_params": float(len(pairs)),
         "len_chars": float(len(text)),
         "log_len": float(np.log1p(len(text))),
@@ -254,7 +260,8 @@ def _text_features(pairs: dict[str, str], api: str, text: str) -> dict[str, floa
     }
 
 
-def _script_features(pairs: dict[str, str], api: str, kind: str, text: str) -> dict:
+def _script_features(pairs: dict[str, str], api: str, kind: str, script: str, text: str,
+                     ) -> dict:
     """One text's hand-parsed script features."""
     row: dict[str, object] = {}
     row.update(cost_features(pairs.get("Cost")))
@@ -262,14 +269,15 @@ def _script_features(pairs: dict[str, str], api: str, kind: str, text: str) -> d
     row.update(affected_features(pairs, api))
     row.update(count_amounts(pairs, api))
     row.update(_mode_features(pairs, kind))
-    row.update(_text_features(pairs, api, text))
+    row.update(_text_features(pairs, api, script, text))
     return row
 
 
 def add_features(table: pd.DataFrame) -> pd.DataFrame:
     feats = [
-        _script_features(pairs, api, kind, text)
-        for pairs, api, kind, text in zip(table.pairs, table.api, table.line_kind, table.text)
+        _script_features(pairs, api, kind, script, text)
+        for pairs, api, kind, script, text in zip(
+            table.pairs, table.api, table.line_kind, table.script, table.text)
     ]
     feats = pd.DataFrame(feats, index=table.index)
     return pd.concat([table.drop(columns=["facts"]), _add_card_features(table, feats)], axis=1)

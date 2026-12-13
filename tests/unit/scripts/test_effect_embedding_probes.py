@@ -180,6 +180,27 @@ class TestTheTextTable:
         assert not common.has_taxonomy(table)
         assert paths.text_table.exists()
 
+    def test_a_prose_checkpoint_s_rows_parse_their_line_s_script(self, tree):
+        """A prose text has no `$` parameter: the script features come from
+        the line's script, as a script checkpoint's do."""
+        tables = {}
+        for surface in ("script", "prose"):
+            paths = _paths_for(
+                tree.root / surface / "latest.pt", tree.abilities, _provenance(surface),
+                options=common.PathOptions(
+                    cards_folders=[tree.cards], reports_dir=tree.root / surface),
+            )
+            paths.out.mkdir(parents=True)
+            tables[surface] = build_texts.build(paths).set_index("card")
+        script, prose = tables["script"], tables["prose"]
+        assert (prose.text != prose.script).any()
+        # Each surface keeps one line per text it encodes, so only the values
+        # a column takes are compared, not their counts.
+        for column in ("target", "mode", "script_head"):
+            assert set(prose[column]) == set(script[column]), column
+        assert set(prose.script_head) != {"(keyword)"}
+        assert (prose.n_params > 0).any()
+
     def test_keys_name_the_source_tree_not_the_kept_aside_folder(self, tree, monkeypatch):
         import pickle
 
