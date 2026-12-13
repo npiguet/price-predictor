@@ -406,3 +406,34 @@ class TestPcaVarianceTable:
             pca_directions.Decomposition(paths, "full", [1, 2, 3], None, None, share, []))
         text = (tmp_path / "pca_full_variance.md").read_text(encoding="utf-8")
         assert "Participation ratio" in text
+
+
+class TestSurfaceAgreement:
+    """The two readings of one line: cosines against random partners, and rank."""
+
+    def _pairs(self, apis):
+        import pandas as pd
+
+        return pd.DataFrame({"prose_unit": [None] * len(apis), "script_unit": [None] * len(apis),
+                             "card": [f"c{i}" for i in range(len(apis))], "api": apis,
+                             "line_kind": ["spell"] * len(apis),
+                             "altered_copy": [i % 2 == 0 for i in range(len(apis))]})
+
+    def test_identical_readings_rank_first_and_agree_fully(self):
+        from effect_embedding_probes import surface_agreement
+
+        rng = np.random.default_rng(1)
+        e = rng.normal(size=(40, 8))
+        measured = surface_agreement.measure(self._pairs(["A", "B"] * 20), e, e.copy())
+        assert np.allclose(measured.cosine_own, 1.0)
+        assert (measured.own_rank == 1).all()
+        assert measured.cosine_random.mean() < 0.5
+
+    def test_a_same_api_partner_is_another_row_of_that_type(self):
+        from effect_embedding_probes import surface_agreement
+
+        apis = np.array(["A", "A", "B", "A", "C"])
+        partner = surface_agreement.same_api_partner(apis, np.random.default_rng(0))
+        assert all(apis[partner[i]] == apis[i] for i in range(len(apis)))
+        assert all(partner[i] != i for i in (0, 1, 3))
+        assert partner[2] == 2 and partner[4] == 4
