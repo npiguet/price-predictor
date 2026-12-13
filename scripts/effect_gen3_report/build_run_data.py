@@ -229,6 +229,36 @@ def evaluation(log: Path) -> tuple[list[dict], list[dict]]:
     return items, keywords
 
 
+def embedding_probes(report: Path) -> list[dict]:
+    """The linear probes' score of each script target from the full ``e``."""
+    import pandas as pd
+
+    table = pd.read_csv(report / "embedding-probes" / "probes_script.csv")
+    return [{"target": row.target, "metric": row.metric, "score": round(float(row.full), 4)}
+            for row in table.itertuples()]
+
+
+def surface_agreement(report: Path) -> list[dict]:
+    """The prose-against-script-reading summary rows, recomputed from the pairs."""
+    import pandas as pd
+    from effect_embedding_probes.surface_agreement import summary
+
+    pairs = pd.read_csv(report / "surface-agreement" / "surface_agreement.csv")
+    return [{key: (round(value, 4) if isinstance(value, float) else value)
+             for key, value in row.items()} for row in summary(pairs).to_dict("records")]
+
+
+_GEN3_PROBE = re.compile(r"^\| ([\w-]+/\w+) \| ([^|]+?) \| (\d+) \| ([\d.]+) \|$")
+
+
+def gen3_probes(report: Path) -> list[dict]:
+    """The knowledge probes' gen-3 probes (conditions, anthem, target legality)."""
+    text = (report / "knowledge-probes" / "halves.md").read_text(encoding="utf-8")
+    section = text.split("## Gen-3 probes", 1)[1]
+    return [{"half": m[1], "probe": m[2], "records": int(m[3]), "auc": float(m[4])}
+            for line in section.splitlines() if (m := _GEN3_PROBE.match(line))]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("training_run", type=Path)
@@ -249,6 +279,10 @@ def main() -> None:
         gen3 / "reports" / run / args.epoch_dir / "evaluation" / "console.log")
     write_rows("reporting-items.csv", run, items)
     write_rows("gate2.csv", run, keywords)
+    report = gen3 / "reports" / run / args.epoch_dir
+    write_rows("embedding-probes.csv", run, embedding_probes(report))
+    write_rows("surface-agreement.csv", run, surface_agreement(report))
+    write_rows("gen3-probes.csv", run, gen3_probes(report))
     (DATA / "sources.json").write_text(json.dumps({
         run: {"checkpoint": args.checkpoint.as_posix(), "epoch_dir": args.epoch_dir}},
         indent=2) + "\n", encoding="utf-8")

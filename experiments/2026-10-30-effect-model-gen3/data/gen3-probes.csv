@@ -1,0 +1,29 @@
+run,half,probe,records,auc
+2026-12-09-rule-mask-hard,card-disjoint/reporting,conditions: restriction,13,0.867
+2026-12-09-rule-mask-hard,card-disjoint/reporting,conditions: casting-speed,911,1.0
+2026-12-09-rule-mask-hard,card-disjoint/reporting,conditions: split-second,50,0.798
+2026-12-09-rule-mask-hard,card-disjoint/reporting,conditions: static,52,0.502
+2026-12-09-rule-mask-hard,card-disjoint/reporting,anthem,80,0.552
+2026-12-09-rule-mask-hard,card-disjoint/reporting,target legality: target_legal,1000,0.997
+2026-12-09-rule-mask-hard,card-disjoint/reporting,target legality: affected,1000,0.906
+2026-12-09-rule-mask-hard,card-disjoint/selection,conditions: restriction,13,0.861
+2026-12-09-rule-mask-hard,card-disjoint/selection,conditions: casting-speed,922,1.0
+2026-12-09-rule-mask-hard,card-disjoint/selection,conditions: split-second,53,0.782
+2026-12-09-rule-mask-hard,card-disjoint/selection,conditions: static,42,0.478
+2026-12-09-rule-mask-hard,card-disjoint/selection,anthem,58,0.605
+2026-12-09-rule-mask-hard,card-disjoint/selection,target legality: target_legal,1000,0.998
+2026-12-09-rule-mask-hard,card-disjoint/selection,target legality: affected,1000,0.912
+2026-12-09-rule-mask-hard,game-disjoint/reporting,conditions: restriction,21,0.912
+2026-12-09-rule-mask-hard,game-disjoint/reporting,conditions: casting-speed,901,1.0
+2026-12-09-rule-mask-hard,game-disjoint/reporting,conditions: split-second,53,0.816
+2026-12-09-rule-mask-hard,game-disjoint/reporting,conditions: static,54,0.499
+2026-12-09-rule-mask-hard,game-disjoint/reporting,anthem,136,0.582
+2026-12-09-rule-mask-hard,game-disjoint/reporting,target legality: target_legal,1000,0.998
+2026-12-09-rule-mask-hard,game-disjoint/reporting,target legality: affected,1000,0.911
+2026-12-09-rule-mask-hard,game-disjoint/selection,conditions: restriction,19,0.866
+2026-12-09-rule-mask-hard,game-disjoint/selection,conditions: casting-speed,909,1.0
+2026-12-09-rule-mask-hard,game-disjoint/selection,conditions: split-second,53,0.744
+2026-12-09-rule-mask-hard,game-disjoint/selection,conditions: static,55,0.49
+2026-12-09-rule-mask-hard,game-disjoint/selection,anthem,101,0.505
+2026-12-09-rule-mask-hard,game-disjoint/selection,target legality: target_legal,1000,0.998
+2026-12-09-rule-mask-hard,game-disjoint/selection,target legality: affected,1000,0.906
