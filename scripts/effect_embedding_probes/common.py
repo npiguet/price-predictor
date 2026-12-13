@@ -674,7 +674,9 @@ def with_profiles(table: pd.DataFrame, paths: ProbePaths) -> pd.DataFrame:
         table["log_train_records"] = 0.0
         return table
     profiles = pd.read_csv(profile_table)
-    joined = table.merge(profiles, on="text", how="left")
+    # One block per dtype: a merge of a few hundred profile columns leaves the
+    # frame in pieces, and every column added to it below would warn.
+    joined = table.merge(profiles, on="text", how="left").copy()
     joined["n_records"] = joined["n_records"].fillna(0.0)
     joined["log_train_records"] = np.log1p(joined["n_records"])
     return joined
