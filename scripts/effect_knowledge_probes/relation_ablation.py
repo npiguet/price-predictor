@@ -89,11 +89,15 @@ def zeroed(module, types: list[int]):
 
 
 def linked_types(scorer) -> Counter:
-    """How many links of each relation type the prepared records hold."""
+    """How many links of each relation type the prepared records hold: each
+    chunk's batch is a prepared batch, its links in ``inputs.relations``, kept
+    packed on the host, so unpacked first."""
+    from effects.application.host_cache import unpack
+
     counts: Counter = Counter()
     for cache in scorer.strata.values():
         for chunk in cache.chunks:
-            relations = getattr(chunk.batch, "relations", None)
+            relations = unpack(chunk.batch.inputs.relations)
             if relations is not None and relations.numel():
                 counts.update(relations[:, 3].tolist())
     return counts

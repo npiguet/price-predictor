@@ -76,3 +76,15 @@ def test_the_report_tables_compare_each_variant_with_the_model_as_trained():
     moved = relation_ablation.moved_items(table, top=1)
     assert moved.iloc[0][["component", "item"]].tolist() == ["grids", "combat"]
     assert moved.iloc[0]["change"] == pytest.approx(-0.2)
+
+
+def test_the_links_are_counted_in_the_scorer_s_packed_batches():
+    from types import SimpleNamespace
+
+    from effects.application.host_cache import pack
+
+    relations = torch.tensor([[0, 1, 2, 8], [0, 2, 1, 9], [1, 0, 3, 8]])
+    batch = pack(SimpleNamespace(inputs=SimpleNamespace(relations=relations)), rows=2)
+    scorer = SimpleNamespace(strata={"card-disjoint": SimpleNamespace(
+        chunks=[SimpleNamespace(batch=batch)])})
+    assert relation_ablation.linked_types(scorer) == {8: 2, 9: 1}
