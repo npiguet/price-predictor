@@ -52,6 +52,11 @@ def _anthem_board(records, sidecars):
 
 
 class TestAnthem:
+    def test_an_anthem_never_reaches_its_own_permanent(self, records, sidecars):
+        found = [a for record in filter(_combat_or_resolution, records)
+                 for a in anthem.anthems(record, sidecars)]
+        assert found and all(a.entity not in a.affected for a in found)
+
     def test_destroying_the_anthem_kills_what_it_kept_alive(self, records, sidecars):
         record, found, creature = _anthem_board(records, sidecars)
         assert anthem.dies_without(record, found, creature)

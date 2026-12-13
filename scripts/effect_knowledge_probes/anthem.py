@@ -86,20 +86,22 @@ def _toughness_params(line, lines) -> dict | None:
     return found
 
 
-def _reached_creatures(record, line) -> tuple[str, ...]:
-    """The line's affected cards that are creatures with a power and toughness."""
+def _reached_creatures(record, line, own: str) -> tuple[str, ...]:
+    """The line's affected cards that are creatures with a power and toughness,
+    the anthem's own permanent ``own`` left out: destroying the anthem takes it
+    off the board, so it has no slot to read on the edited board."""
     def creature(ref) -> bool:
         card = record.state.entity(ref)
         return card is not None and card.is_creature and card.pt is not None
 
-    return tuple(ref for ref in line.affected if creature(ref))
+    return tuple(ref for ref in line.affected if ref != own and creature(ref))
 
 
 def _line_anthem(record, entity, line, lines) -> Anthem | None:
     found = _toughness_params(line, lines)
     if found is None:
         return None
-    affected = _reached_creatures(record, line)
+    affected = _reached_creatures(record, line, entity.id)
     if not affected:
         return None
     boost = (_literal(found.get("AddPower")), _literal(found.get("AddToughness")))
