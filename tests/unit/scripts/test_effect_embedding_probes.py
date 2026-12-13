@@ -201,6 +201,22 @@ class TestTheTextTable:
         assert set(prose.script_head) != {"(keyword)"}
         assert (prose.n_params > 0).any()
 
+    def test_a_prose_checkpoint_finds_its_held_out_texts_by_script(self, tree, monkeypatch):
+        """The manifest names a held-out text by its script, whatever the
+        surface the checkpoint encodes."""
+        paths = _paths_for(
+            tree.root / "arm" / "latest.pt", tree.abilities, _provenance("prose"),
+            options=common.PathOptions(
+                cards_folders=[tree.cards], reports_dir=tree.root / "reports"),
+        )
+        paths.out.mkdir(parents=True)
+        first = build_texts.build(paths)
+        held_out = first.loc[first.text != first.script, "script"].iloc[0]
+        monkeypatch.setattr(build_texts, "load_manifest_sets",
+                            lambda _paths: ({held_out}, {}))
+        table = build_texts.build(paths)
+        assert list(table.loc[table.held_out == 1, "script"]) == [held_out]
+
     def test_keys_name_the_source_tree_not_the_kept_aside_folder(self, tree, monkeypatch):
         import pickle
 

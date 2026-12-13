@@ -220,7 +220,9 @@ def _finished_table(table: pd.DataFrame, held_out: set[str], rarity: dict[str, i
     # card stay on one side of a fold.
     table["group"] = table.carriers.map(lambda c: sorted(set(c))[0])
     table = table.drop(columns=["carriers"])
-    table["held_out"] = table.text.isin(held_out).astype(int)
+    # The holdout is decided on the script (corpus-building.md), the rarity
+    # table on the text each surface encodes.
+    table["held_out"] = table.script.isin(held_out).astype(int)
     table["rarity_games"] = table.text.map(lambda t: rarity.get(t, 0))
     # The root segment's parameters only: a chained text's later [SEG]
     # segments are its sub-abilities, not the trait's own line.
