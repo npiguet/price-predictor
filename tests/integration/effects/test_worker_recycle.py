@@ -336,6 +336,9 @@ def test_validate_corpus_reports_on_the_java_written_shards(recycled_run) -> Non
     assert "games end with their game-end marker: 0 of " in printed, printed[-4000:]
 
 
+#: What build-corpus prints when it writes the corpus but exits 1 for a rule
+#: test short of its precision target.
+_PRECISION_MISSED = "miss the rule-test precision target; the corpus and its manifest are written"
 #: build-corpus's refusals of a corpus a few games cannot fill: the two
 #: validation strata gate 1 and the trainer read.
 _TOO_FEW_GAMES = (
@@ -370,7 +373,9 @@ def test_build_corpus_reads_the_java_written_shards(recycled_run) -> None:
         printed[-4000:]
     )
     manifest = output / "manifest.json"
-    if result.returncode == 0:
+    # A rule-test component short of its precision target exits 1 with the
+    # corpus written and readable (research E5); a small collection often is.
+    if result.returncode == 0 or _PRECISION_MISSED in printed:
         document = json.loads(manifest.read_text(encoding="utf-8"))
         assert document["cut_games"] == 0, document["cut_games"]
     else:
