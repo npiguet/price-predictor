@@ -20,6 +20,7 @@ timestamps. SC-004 is read two ways over the live records of each game:
 
 from __future__ import annotations
 
+import argparse
 import csv
 import json
 import re
@@ -222,12 +223,16 @@ def measure(run_dir: Path) -> dict:
     }
 
 
-def main(run_dirs: list[str]) -> None:
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("run_dirs", nargs="+", type=Path, metavar="PILOT_RUN_DIR",
+                        help="a pilot's run directory")
+    run_dirs = parser.parse_args().run_dirs
     rows = {}
     if OUT.exists():
         with open(OUT, newline="", encoding="utf-8") as f:
             rows = {row["pilot"]: row for row in csv.DictReader(f)}
-    for run_dir in map(Path, run_dirs):
+    for run_dir in run_dirs:
         print(f"reading {run_dir}", flush=True)
         rows[run_dir.name] = measure(run_dir)
     OUT.parent.mkdir(parents=True, exist_ok=True)
@@ -239,4 +244,4 @@ def main(run_dirs: list[str]) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    main()

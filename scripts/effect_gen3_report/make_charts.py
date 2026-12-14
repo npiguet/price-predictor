@@ -11,6 +11,7 @@ draw only those charts.
 
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -210,11 +211,21 @@ def linear_probes() -> None:
     save(fig, "linear-probes")
 
 
+#: Every chart, in the order drawn.
+CHARTS_DRAWN = (control_components, created_objects, card_disjoint_loss, relation_ablation,
+                linear_probes)
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    names = [draw.__name__ for draw in CHARTS_DRAWN]
+    parser.add_argument("charts", nargs="*", metavar="CHART_NAME",
+                        help=f"draw only these charts, of {', '.join(names)} (default: all)")
+    only = set(parser.parse_args().charts)
+    if unknown := only - set(names):
+        parser.error(f"no chart named {', '.join(sorted(unknown))}")
     use_probe_style()
-    only = set(sys.argv[1:])
-    for draw in (control_components, created_objects, card_disjoint_loss,
-                 relation_ablation, linear_probes):
+    for draw in CHARTS_DRAWN:
         if not only or draw.__name__ in only:
             draw()
 
