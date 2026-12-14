@@ -31,6 +31,7 @@ from price_predictor.infrastructure.forge_classpath import project_root
 if TYPE_CHECKING:
     from effects.application.build_corpus_config import BuildCorpusConfig
     from effects.application.corpus_decisions import Decisions
+    from effects.domain.card_printings import ExcludedCards
     from effects.domain.split import HeldOutCards
     from effects.infrastructure.build_inputs import KeywordTable
 
@@ -279,6 +280,7 @@ class BuildOutcome:
     survey: Survey
     decisions: Decisions
     written: WriteResult
+    excluded: ExcludedCards
 
 
 def build_manifest(config: BuildCorpusConfig, outcome: BuildOutcome) -> CorpusManifest:
@@ -386,8 +388,9 @@ def _collection_fields(config: BuildCorpusConfig, outcome: BuildOutcome) -> dict
     """How the records were collected and read, and what the build ran under: the manifest's
     ``validation_rules``, ``record_flags``, ``placement_thresholds``,
     ``keyword_definitions_digest``, ``decode_off_list``, ``damaged_tails``, ``join_gaps`` and
-    ``cut_games``, the survey's: the write pass reads the same bytes, and a difference is warned of
-    (:func:`report_write_pass`)."""
+    ``cut_games``, the survey's: the write pass reads the same bytes, and a difference is warned
+    of (:func:`report_write_pass`); and ``excluded_cards_digest``, the exclusion both passes
+    applied."""
     import math
 
     totals, decisions = outcome.survey.totals, outcome.decisions
@@ -412,6 +415,7 @@ def _collection_fields(config: BuildCorpusConfig, outcome: BuildOutcome) -> dict
             _under(where, config.records_dir) for where in reading.damaged_tails)),
         "unsupervised_events": dict(sorted(totals.unsupervised.items())),
         "cut_games": len(totals.cut.games),
+        "excluded_cards_digest": outcome.excluded.digest,
         "code_version": code_version(),
         "sidecar_digest": config.source_trees.converted_sidecar_digest(),
         "join_gaps": _join_gaps(reading),

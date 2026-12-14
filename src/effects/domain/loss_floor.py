@@ -50,7 +50,9 @@ from effects.domain.output_layout import (
     CREATED_MAGNITUDES,
     CREATED_OBJECT_SLOTS,
     CREATED_OBJECTS_WIDTH,
+    CREATED_OVERFLOW,
     CREATED_SLOT_WIDTH,
+    CREATED_TERM_COLUMNS,
     CREATED_TERMS,
     DISPERSED_FIELDS,
     DISPERSION_INDEX,
@@ -58,8 +60,10 @@ from effects.domain.output_layout import (
     GATE_INDEX,
     GATE_TERM,
     GLOBAL_LAYOUT,
+    PER_ENTITY_FIELDS,
     PER_ENTITY_WIDTH,
     VERDICT_LAYOUT,
+    CreatedTerm,
     FieldSpec,
     FieldType,
     RecordHeadLayout,
@@ -73,7 +77,7 @@ from effects.domain.record_head_losses import (
     record_head_row_terms,
     record_head_terms,
 )
-from effects.domain.selection_set import PER_ENTITY_HEAD
+from effects.domain.selection_set import PER_ENTITY_HEAD, deviance_items
 
 #: A guard on dividing by a floor, not the degenerate-field detector.
 FLOOR_EPSILON = 1e-9
@@ -92,6 +96,20 @@ RECORD_LAYOUTS: dict[str, RecordHeadLayout] = {
 
 #: ``head -> term -> loss``, nats per record.
 HeadLosses = dict[str, dict[str, float]]
+
+
+def deviance_terms() -> frozenset[str]:
+    """Every term a floor can be reported for, by its deviance item name
+    (``selection_set.deviance_item``): each per-entity field and the gate,
+    each verdict and global field, each created-objects term. A frozen
+    deviance item outside it names a term of another output layout."""
+    terms = {
+        PER_ENTITY: (*(spec.name for spec in PER_ENTITY_FIELDS), GATE_TERM),
+        **{head: tuple(spec.name for spec in layout.fields)
+           for head, layout in RECORD_LAYOUTS.items()},
+        Head.CREATED_OBJECTS.value: CREATED_TERMS,
+    }
+    return frozenset(deviance_items({head: dict.fromkeys(names) for head, names in terms.items()}))
 
 
 class TargetSample:
@@ -530,11 +548,11 @@ def _created_objects_losses(sample: TargetSample, weighted: bool = False) -> dic
         ).double()
     records = max(sample.records, 1)
     losses = {}
-    for column, name in enumerate(CREATED_TERMS):
-        values = _column_values(target, known, column)
-        if values.numel() == 0:
+    for position, name in enumerate(CREATED_TERMS):
+        values = _term_values(target, known, name)
+        if not any(column.numel() for column in values):
             continue
-        losses[name] = 0.0 if _degenerate(values) else float(summed[column]) / records
+        losses[name] = 0.0 if _term_degenerate(values) else float(summed[position]) / records
     return losses
 
 
@@ -547,14 +565,24 @@ def _created_batches(sample: TargetSample) -> list[tuple[torch.Tensor, torch.Ten
     return [rows for rows in batches if rows is not None]
 
 
-def _column_values(target: torch.Tensor, known: torch.Tensor, column: int) -> torch.Tensor:
-    """The targets one created-objects term is said at: a slot column over
-    every slot of every record, or the overflow flag."""
-    if column < CREATED_SLOT_WIDTH:
-        slots = (-1, CREATED_OBJECT_SLOTS, CREATED_SLOT_WIDTH)
-        said = known[:, :-1].reshape(slots)[..., column] > 0
-        return target[:, :-1].reshape(slots)[..., column][said]
-    return target[:, -1][known[:, -1] > 0]
+def _term_values(target: torch.Tensor, known: torch.Tensor, term: str) -> list[torch.Tensor]:
+    """The targets one created-objects term is said at, column by column:
+    each of its slot columns over every slot of every record, or the
+    overflow flag."""
+    if term == CREATED_OVERFLOW:
+        return [target[:, -1][known[:, -1] > 0]]
+    slots = (-1, CREATED_OBJECT_SLOTS, CREATED_SLOT_WIDTH)
+    wanted = target[:, :-1].reshape(slots)
+    said = known[:, :-1].reshape(slots) > 0
+    span = CREATED_TERM_COLUMNS[CreatedTerm(term)]
+    return [wanted[..., column][said[..., column]] for column in range(span.start, span.stop)]
+
+
+def _term_degenerate(values: list[torch.Tensor]) -> bool:
+    """Whether a created-objects term's said targets never vary: each of its
+    columns holds one value wherever said, as a per-entity multi-binary
+    field's rows are all one row (:func:`_degenerate`)."""
+    return all(_degenerate(column) for column in values)
 
 
 def created_objects_record_losses(
@@ -564,8 +592,8 @@ def created_objects_record_losses(
     """Each created-objects term's constant-prediction loss on each record,
     unweighted: the head's best constant over the records ``mask`` selects,
     each at its weight where ``weights`` (one a record) is given, scored on
-    each of them and zero elsewhere, a term summed over the slots as the
-    head's loss sums it. A term no record says is absent; one whose targets
+    each of them and zero elsewhere, a term summed over its columns and the
+    slots as the head's loss sums it. A term no record says is absent; one whose targets
     never vary is all zero, as its floor is (research E4's ``ℓ_i``)."""
     rows = _created_rows(CreatedTargets(target, mask, known))
     if rows is None:
@@ -578,13 +606,13 @@ def created_objects_record_losses(
     ).double()
     selected = mask.detach().bool().cpu().nonzero()[:, 0]
     out = {}
-    for column, name in enumerate(CREATED_TERMS):
-        values = _column_values(wanted, said, column)
-        if values.numel() == 0:
+    for position, name in enumerate(CREATED_TERMS):
+        values = _term_values(wanted, said, name)
+        if not any(column.numel() for column in values):
             continue
         per_record = torch.zeros(int(target.shape[0]), dtype=torch.float64)
-        if not _degenerate(values):
-            per_record.index_copy_(0, selected, terms[:, column])
+        if not _term_degenerate(values):
+            per_record.index_copy_(0, selected, terms[:, position])
         out[name] = per_record
     return out
 

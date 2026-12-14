@@ -40,6 +40,8 @@ records the baseline.
 | `--probabilities-output FILE` | none | also write each listed rule's records per registered polarity here, the file `match-outcomes` computes its directed-fork probabilities from (below); nothing is written without it |
 | `--count-per-polarity N` | 100 | the records each polarity (`fires`, `does_not_fire`) of a rule needs; written into the file as `count_per_polarity` |
 | `--cards-folder DIR` | `output/cardsfolder` | the converted tree whose card names the wording list uses |
+| `--forge-editions-path DIR` | `../forge/forge-gui/res/editions/` | Forge's editions: a card no sealed pool deals (every listing an `Online`, `Funny` or `Other` edition's or a `[rebalanced]` section's, `Promo` editions not judged, or a name starting `A-`) leaves the wording list |
+| `--forge-cards-path DIR` | `../forge/forge-gui/res/cardsfolder/` | Forge's card scripts: a card whose script uses the `MakeCard` API anywhere is excluded as the editions' cards are; a missing folder or one holding no script exits 1; listed among the run manifest's inputs |
 
 Writes `rules/directed-fork-rules.txt` (FR-014b: the rules of `ALWAYS_DIRECTED`, 704.5f and 702.98a,
 each printed with its reason, and every rule with fewer than 100 `fires`
@@ -47,7 +49,7 @@ records or no `does_not_fire` record that has a forkable scenario variant; a rul
 zero when one of its scenarios declares a detector that tags gen-2 records; never a rule of
 `NOT_DIRECTED`, which FR-014b lists, each printed with its reason) and
 `rules/coverage-wording-cards.txt` (FR-038a: every card those rules' scenarios name, a back face or
-meld result under its front card's converted name), and `rules/directed-fork-counts.json`: the
+meld result under its front card's converted name, less the cards no sealed pool deals), and `rules/directed-fork-counts.json`: the
 members of `--counts` the list is decided from (`rules`, and the rule ids of `not_countable` and
 `none`), one rule a line, so the list regenerates from checked-in files alone. Prints, per rule, its
 forkable scenario variants, those of the polarity its counts lack first and starred.
@@ -236,6 +238,8 @@ shards by suffix).
 | Flag | Default | Meaning |
 |---|---|---|
 | `--wording-cards PATH` | none | one card name per line; a coverage round over them |
+| `--forge-editions-path DIR` | `../forge/forge-gui/res/editions/` | Forge's editions: no card no sealed pool deals (every listing an `Online`, `Funny` or `Other` edition's or a `[rebalanced]` section's, `Promo` editions not judged, or a name starting `A-`) is a unit or decked, in any round, and no record acting through one is credited; exit 1 when the folder is missing or holds no edition file; listed among the run manifest's inputs |
+| `--forge-cards-path DIR` | `../forge/forge-gui/res/cardsfolder/` | Forge's card scripts: a card whose script uses the `MakeCard` API anywhere is excluded as the editions' cards are; a missing folder or one holding no script exits 1; listed among the run manifest's inputs |
 | `--count-from DIR` | none | repeatable; an earlier run's records directory whose coverage counts toward satisfaction, read once at the start and never written |
 | `--count-dropped-events` | off | as `match-outcomes` |
 | `--max-records-per-game N` | 5000 | as `match-outcomes` |
@@ -592,6 +596,7 @@ round's line is preceded by `directed fork probabilities: <rule> <p> (<shorter p
 | Flag | Default | Meaning |
 |---|---|---|
 | `--round untargeted\|steered` | `untargeted` | which altered-card round runs (FR-058a, FR-058c) |
+| `--forge-editions-path DIR` | `../forge/forge-gui/res/editions/` | Forge's editions: no altered card, untargeted or steered, is made of a card no sealed pool deals (every listing an `Online`, `Funny` or `Other` edition's or a `[rebalanced]` section's, `Promo` editions not judged, or a name starting `A-`); exit 1 when the folder is missing or holds no edition file; listed among the run manifest's inputs |
 | `--altered-card-games N` | 2 | games each altered card is played to |
 | `--no-progress-rounds N` | 3 | rounds without a new game before an altered card retires |
 | `--rule-counts PATH` | — | steered only, required there: `rule-counts` over the corpus being collected |
@@ -615,7 +620,12 @@ removes its staged altered cards from Forge's custom-cards directory when it end
 
 ## `python -m effects build-corpus` (existing)
 
-No new flag. Behaviour:
+| Flag | Default | Meaning |
+|---|---|---|
+| `--forge-editions-path DIR` | `../forge/forge-gui/res/editions/` | Forge's editions, which decide the excluded cards; listed among the run manifest's inputs |
+| `--forge-cards-path DIR` | `../forge/forge-gui/res/cardsfolder/` | Forge's card scripts: a card whose script uses the `MakeCard` API anywhere is excluded as the editions' cards are; a missing folder or one holding no script exits 1; listed among the run manifest's inputs |
+
+Behaviour:
 
 - Exit 1 unless every record carries `generation: 3`.
 - Reads `rules/heads/` and `rules/scenarios/` once; writes the map snapshot and its digest. Exit 1
@@ -631,6 +641,12 @@ No new flag. Behaviour:
   go to no stratum (`dropped-cut` in `per_stratum`), the manifest counts the games in `cut_games`,
   and the build warns with the share of games dropped. Exit 1 before `--output` is touched when
   none of the gen-3 games has a marker.
+- Writes no record any of whose acting keys is an excluded card's script (every listing of the
+  card in `--forge-editions-path` is an `Online`, `Funny` or `Other` edition's or a `[rebalanced]`
+  section's, or its name starts with `A-`, or its script under `--forge-cards-path` uses
+  the `MakeCard` API) or an altered copy of one, in any stratum, in both passes: `dropped-excluded-card`
+  in `per_stratum`; the manifest records `excluded_cards_digest`, inside its digest. Exit 1
+  before `--output` is touched when the folder does not exist or holds no edition file.
 - Writes a `curation` member on every record it writes, and each protection copy drawn as a
   synthetic record `<record_id>~pc<i>`.
 - Exit 1 when it can already tell that a rule-test component misses its precision target, naming
@@ -686,7 +702,12 @@ and component.
 Epoch line adds, per stratum: `probes`, `grids`, `rule_tests`, `deviance`, `score`; then `control`
 and `best`; then a line `deviance by head:` giving per stratum each head's mean explained deviance
 over the items it scored and their count (`per_entity`, `verdict`, `created_objects`, `global`; a
-head with none not shown); then a line of its own giving the control score's seconds against the
+head with none not shown); then one line per stratum, `deviance items, <stratum>:`, giving every
+item it scored grouped by head, the heads ` | `-separated, each item as `<term> <value>±<error>`
+(the item's explained deviance this epoch clipped below at −1, and its frozen standard error under
+the run's `--rule-mask`; `none` when no item is scored):
+`deviance items, card-disjoint: per_entity damage_taken 0.412±0.031 gate 0.205±0.012 | verdict
+can_play 0.300±0.020`; then a line of its own giving the control score's seconds against the
 epoch's training seconds. Shard line adds `rel_k_norm` and `rel_v_norm` (pre-clip, last step of the shard).
 
 ## `python -m effects evaluate-effect-model` and the knowledge probes (existing)
@@ -705,7 +726,7 @@ the checkpoint's `input_layout` is not `gen-3`. It scores the reporting halves o
 found by the corpus digest under `--reports-dir`, under the
 checkpoint's recorded `--rule-mask`, `--stratum-weight` and `--deviance-floor`, and prints per stratum
 `reporting-half <stratum>` (components and score) with each component's items (the deviance items
-also summed up by head), `rule-tests <stratum> reporting` per rule, and `reporting-half control` beside the checkpoint's `control_score` (the score of the epoch whose weights the file holds);
+also summed up by head, then listed as the epoch line lists them, each with its frozen standard error), `rule-tests <stratum> reporting` per rule, and `reporting-half control` beside the checkpoint's `control_score` (the score of the epoch whose weights the file holds);
 without a set it prints that the reporting half is skipped.
 
 Each check prints when it is made, the three gates first, and the last line is the verdict, which names only gates 1 and 3 (gate 2 routes and never enters it):

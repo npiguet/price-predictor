@@ -76,8 +76,8 @@ run's mask (each one's standard error at most the freeze's item target):
 every shipped head's terms, the ones the loss denominators divide by — the
 per-entity head's fields and gate (by their names), the verdict head's fields
 at ``[ACT]``, the global head's at ``[GLOBAL]`` and the created-objects
-head's slot columns and overflow flag (``<head>.<term>``,
-``selection_set.deviance_item``). The model's loss on each is the deviance
+head's terms, one per list of a slot's columns and the overflow flag
+(``<head>.<term>``, ``selection_set.deviance_item``). The model's loss on each is the deviance
 steps' own, weighed by the run's ``--rule-mask`` as training weighs it and
 by each copy's ``class_weight``, and its constant-prediction loss the
 floor's over the same steps, the constant fitted at those weights
@@ -219,6 +219,9 @@ class StratumScore:
     #: The model readings (and deviance terms) this epoch that were not
     #: finite; each was scored at the floor (:data:`SCORE_FLOOR`) with its item.
     non_finite: int = 0
+    #: ``deviance item -> its frozen standard error under the run's mask``,
+    #: for every deviance item the freeze kept.
+    deviance_errors: Mapping[str, float] = field(default_factory=dict)
 
     @property
     def score(self) -> float:
@@ -356,6 +359,7 @@ class ControlScorer:
             {component: _clipped_items(by_item) for component, by_item in items.items()},
             _left_out(cache, items),
             non_finite(values[_scored_positions(cache)]) + cache.unreadable_terms,
+            dict(cache.kept_errors),
         )
 
     def _items(self, component: str, cache: StratumCache, values: np.ndarray,

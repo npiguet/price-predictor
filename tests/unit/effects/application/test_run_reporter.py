@@ -43,6 +43,28 @@ def test_the_deviance_line_sums_up_each_stratums_items_by_head():
         "created_objects -0.100 (2) global 0.100 (1) | game-disjoint none")
 
 
+def test_the_deviance_items_lines_give_each_item_by_head_with_its_frozen_error():
+    """contracts/cli.md: one line per stratum, every item it scored grouped
+    by head as ``term value±error``, the value clipped as the head's mean
+    reads it; a stratum with none says so."""
+    from effects.application.control_score import ControlScore, StratumScore
+    from effects.application.run_reporter import format_deviance_items
+
+    card = StratumScore({}, {"deviance": {"verdict.can_play": 0.5, "gate": 0.2,
+                                          "created_objects.present": -1.0,
+                                          "damage_taken": 0.4123}},
+                        deviance_errors={"verdict.can_play": 0.021, "gate": 0.0124,
+                                         "created_objects.present": 0.05,
+                                         "damage_taken": 0.031, "verdict.unscored": 0.09})
+    game = StratumScore({}, {"deviance": {}}, deviance_errors={"gate": 0.01})
+    lines = format_deviance_items(ControlScore({"game-disjoint": game, "card-disjoint": card},
+                                               0.5))
+    assert lines == [
+        "deviance items, card-disjoint: per_entity damage_taken 0.412±0.031 gate 0.200±0.012"
+        " | verdict can_play 0.500±0.021 | created_objects present -1.000±0.050",
+        "deviance items, game-disjoint: none"]
+
+
 def test_the_control_line_prints_each_stratums_components_then_control_and_best():
     """FR-075, contracts/cli.md: per stratum probes, grids, rule_tests,
     deviance and score, then the control score and the run's best."""

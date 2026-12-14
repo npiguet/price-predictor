@@ -1,0 +1,7 @@
+[metadata]
+Code=YTST
+Name=Alchemy: Test
+Type=Online
+
+[cards]
+1 M Oracle of the Alpha @Nino Vecia

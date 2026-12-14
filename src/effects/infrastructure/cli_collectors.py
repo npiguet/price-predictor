@@ -72,7 +72,7 @@ def _collect_coverage_parser(subparsers) -> None:
     add_config_flags(parser, CollectCoverageConfig, only=(
         "wording_cards", "min_text_games", "target_records", "no_progress_rounds",
         "decks_per_round", "workers", "stop_timeout", "recycle_seconds", "seed",
-        "allow_degraded",
+        "allow_degraded", "forge_cards_path", "forge_editions_path",
     ))
     parser.add_argument(
         "--count-from", type=Path, action="append", default=None, metavar="DIR",
@@ -106,7 +106,8 @@ def _collect_altered_cards_parser(subparsers) -> None:
         help_text="Destination shard directory, a records run; this or --training-corpus names it",
     )
     add_config_flags(parser, CollectAlteredCardsConfig, only=(
-        "forge_cards_path", "altered_card_scripts", "round", "altered_card_games",
+        "forge_cards_path", "forge_editions_path", "altered_card_scripts", "round",
+        "altered_card_games",
         "no_progress_rounds", "rule_counts", "steer_floor", "steer_altered_cards",
         "steer_min_gain", "steer_iterations", "seed",
     ))

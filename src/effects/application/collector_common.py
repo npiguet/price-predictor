@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING
 
 from effects.domain import default_paths
 from effects.domain.card_names import fold_card_name
+from effects.domain.card_printings import ExcludedCards
 from effects.domain.collection_caps import CollectionCaps
 from effects.domain.split import HoldoutRule
 from price_predictor.domain.worker_status import ALLOW_DEGRADED_HELP
@@ -128,6 +129,32 @@ class CollectorConfig:
     #: credits a game to a held-out text by it. Given the flags
     #: ``build-corpus`` is, so the three agree.
     holdout: HoldoutRule = HoldoutRule()
+    forge_cards_path: Path = field(
+        default=Path(default_paths.DEFAULT_FORGE_CARDS_PATH), metadata={"help": (
+            "Forge's source card scripts: no card whose script makes cards (the "
+            "MakeCard API) is dealt; collect-altered-cards perturbs them, since an "
+            "altered card is a script Forge must load"
+        )},
+    )
+    forge_editions_path: Path = field(
+        default=Path(default_paths.DEFAULT_FORGE_EDITIONS_PATH), metadata={"help": (
+            "Forge's editions: no card no sealed pool deals (listed only in Online, Other or "
+            "Funny editions, or an Alchemy rebalanced A- card) is dealt, nor an altered "
+            f"copy of one (default: {default_paths.DEFAULT_FORGE_EDITIONS_PATH})"
+        )},
+    )
+
+    def excluded_cards(self) -> ExcludedCards:
+        """The excluded cards (``card_printings``), from
+        ``--forge-editions-path`` and ``--forge-cards-path``:
+        ``FileNotFoundError`` when a folder is missing or holds no file, since
+        read as none it would deal every one."""
+        from effects.infrastructure.card_editions import read_excluded_cards
+
+        excluded = read_excluded_cards(self.forge_editions_path, self.forge_cards_path)
+        logger.info("%d excluded card(s), from %s and %s, are dealt to no deck.",
+                    len(excluded), self.forge_editions_path, self.forge_cards_path)
+        return excluded
 
     @property
     def source_trees(self) -> SourceTrees:

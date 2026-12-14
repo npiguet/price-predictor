@@ -240,7 +240,9 @@ class TestHalfScoreChecks:
             {"probes": {"dies": 0.4}, "grids": {}, "rule_tests": {"704.5f": 0.3, "702.2b": 0.1},
              "deviance": {"gate": 0.1, "zone_outcome": 0.3, "verdict.can_play": 0.5,
                           "created_objects.count": -0.2}},
-            {"grids": ("damage",), "rule_tests": ("701.3a",)})
+            {"grids": ("damage",), "rule_tests": ("701.3a",)},
+            deviance_errors={"gate": 0.012, "zone_outcome": 0.034, "verdict.can_play": 0.02,
+                             "created_objects.count": 0.061})
         game = StratumScore(dict.fromkeys(("probes", "grids", "rule_tests", "deviance"), 0.5),
                             {"rule_tests": {"704.5f": 0.5}})
         return ControlScore({"card-disjoint": card, "game-disjoint": game}, 0.5)
@@ -271,6 +273,9 @@ class TestHalfScoreChecks:
         assert deviance.detail.startswith("4 items scored")
         assert ("by head: per_entity 0.200 (2), verdict 0.500 (1), "
                 "created_objects -0.200 (1)") in deviance.detail
+        assert ("; each ±its frozen standard error: per_entity gate 0.100±0.012 "
+                "zone_outcome 0.300±0.034 | verdict can_play 0.500±0.020 | "
+                "created_objects count -0.200±0.061") in deviance.detail
 
     def test_the_control_score_sits_beside_the_selection_halfs(self):
         checks = {c.name: c for c in half_score_checks(

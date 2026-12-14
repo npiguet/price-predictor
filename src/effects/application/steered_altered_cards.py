@@ -39,6 +39,7 @@ from effects.application.collect_altered_cards import (
     AlteredCardRounds,
     CollectAlteredCardsConfig,
     GeneratedAlteredCard,
+    excluded_cards,
     finish,
     play_altered_card_rounds,
     prepare_altered_cards,
@@ -67,6 +68,7 @@ from effects.domain.altered_card_scripts import (
     script_card_name,
 )
 from effects.domain.card_names import fold_card_name
+from effects.domain.card_printings import ExcludedCards
 from effects.domain.provenance import ProvenanceKey, SourceTree, split_script_file
 from effects.domain.rule_catalogue import RuleMapEntry, ScenarioCatalogue, ScriptEdit
 from effects.domain.tally_merge import merge_into
@@ -118,12 +120,14 @@ def script_index(sources: list[Path]) -> dict[str, Path]:
 @dataclass(frozen=True)
 class CarrierSources:
     """Where a rule's carriers are looked for: the scenario catalogue, the
-    card-to-script index, Forge's cards folder and the held-out cards."""
+    card-to-script index, Forge's cards folder, the held-out cards and the
+    cards no sealed pool deals."""
 
     catalogue: ScenarioCatalogue
     index: Mapping[str, Path]
     forge_cards_path: Path
     held_out: frozenset[str]
+    excluded: ExcludedCards = ExcludedCards()
 
 
 def _scenario_paths(rule: str, sources: CarrierSources) -> dict[Path, set[ProvenanceKey]]:
@@ -150,15 +154,17 @@ def _add_counted_paths(
             paths.setdefault(path, set()).update(carrier.keys)
 
 
-def _excluded(card: str | None, lines: list[str], held_out: frozenset[str]) -> bool:
-    return card is None or is_multi_face(lines) or fold_card_name(card) in held_out
+def _carries_nothing(card: str | None, lines: list[str], sources: CarrierSources) -> bool:
+    return (card is None or is_multi_face(lines) or fold_card_name(card) in sources.held_out
+            or sources.excluded.excludes(card))
 
 
-def _read_carrier(path: Path, held_out: frozenset[str]) -> Carrier | None:
-    """The carrier a script makes; None for a multi-faced or held-out card."""
+def _read_carrier(path: Path, sources: CarrierSources) -> Carrier | None:
+    """The carrier a script makes; None for a multi-faced, held-out or
+    excluded card (one no sealed pool deals)."""
     lines = path.read_text(encoding="utf-8").splitlines()
     card = script_card_name(lines)
-    if _excluded(card, lines, held_out):
+    if _carries_nothing(card, lines, sources):
         return None
     return Carrier(card, path, lines)
 
@@ -166,13 +172,13 @@ def _read_carrier(path: Path, held_out: frozenset[str]) -> Carrier | None:
 def rule_carriers(rule: str, counts: Mapping, sources: CarrierSources) -> dict[str, Carrier]:
     """``card -> Carrier`` of one rule (FR-058c): the cards its scenarios name
     and the cardsfolder carriers the counts list, read from Forge's source
-    scripts; a held-out or multi-faced card, or one with no source script,
-    carries nothing."""
+    scripts; a held-out, excluded or multi-faced card, or one with no source
+    script, carries nothing."""
     paths = _scenario_paths(rule, sources)
     _add_counted_paths(paths, rule, counts, sources.forge_cards_path)
     found: dict[str, Carrier] = {}
     for path, keys in paths.items():
-        carrier = _read_carrier(path, sources.held_out)
+        carrier = _read_carrier(path, sources)
         if carrier is not None:
             found.setdefault(carrier.card, carrier).keys.update(keys)
     return found
@@ -238,13 +244,16 @@ class SteeredGeneration:
     script_text_of: ScriptTextOf
     output_path: Path
     rng: random.Random
+    #: The cards no sealed pool deals (``card_printings``): no carrier.
+    excluded: ExcludedCards = ExcludedCards()
     #: Every altered-card name an earlier pair or iteration made: a (carrier, edit)
     #: yields at most one altered card in the whole round.
     used: set[str] = field(default_factory=set)
 
     @property
     def sources(self) -> CarrierSources:
-        return CarrierSources(self.catalogue, self.index, self.forge_cards_path, self.held_out)
+        return CarrierSources(self.catalogue, self.index, self.forge_cards_path, self.held_out,
+                              self.excluded)
 
     def carriers(self, rule: str, counts: Mapping) -> dict[str, Carrier]:
         """The carriers of one rule (FR-058c)."""
@@ -394,7 +403,7 @@ def _steered_generation(config: CollectAlteredCardsConfig, sources: list[Path],
         forge_cards_path=config.forge_cards_path,
         held_out=config.deck_holdout.exclusions(),
         script_text_of=script_text_of, output_path=config.altered_card_scripts,
-        rng=random.Random(config.seed),
+        rng=random.Random(config.seed), excluded=excluded_cards(config),
     )
 
 

@@ -21,7 +21,7 @@ from effects.domain.coverage import (
 )
 from tests.unit.effects.application.collect_coverage_support import _turn_action
 from tests.unit.effects.domain.test_coverage import _record
-from tests.unit.effects.file_builders import write_plain_shard
+from tests.unit.effects.file_builders import FORGE_SOURCES, write_plain_shard
 from tests.unit.effects.record_builders import make_entity
 
 
@@ -217,6 +217,7 @@ class TestOnlyDeckedCardsCountAStalledRound:
         with patch.object(collect_coverage, "consult_castability", return_value={}), \
              patch.object(collection_rounds, "retire_stalled", _spy):
             collect_coverage.run(CollectCoverageConfig(
+    **FORGE_SOURCES,
                 effect_records=tmp_path / "records",
                 cards_folders=(cards,),
                 target_records=1,
@@ -273,6 +274,7 @@ class TestARoundChargesTheCardsItsGamesShowed:
                 patch.object(coverage_rounds, "build_coverage_decks",
                              return_value=[["shown", "unseen"]]):
             collect_coverage.run(CollectCoverageConfig(
+    **FORGE_SOURCES,
                 effect_records=records_dir, cards_folders=(cards,),
                 target_records=1, decks_per_round=1, no_progress_rounds=1, workers=1,
             ))

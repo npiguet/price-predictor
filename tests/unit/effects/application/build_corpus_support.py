@@ -60,7 +60,12 @@ from effects.infrastructure.shard_io import (
     read_records,
 )
 from effects.infrastructure.sidecar_io import sidecar_path_for
-from tests.unit.effects.file_builders import write_ended_shard, write_sidecar, write_vocabulary
+from tests.unit.effects.file_builders import (
+    FORGE_SOURCES,
+    write_ended_shard,
+    write_sidecar,
+    write_vocabulary,
+)
 from tests.unit.effects.record_builders import make_entity, make_snapshot
 from tests.unit.effects.record_builders import make_record as _any_generation_record
 
@@ -311,7 +316,8 @@ class CorpusFixture:
             "records_dir": self.records, "cards_folders": self.cards,
             "output": output, "workers": 1,
             "vocab_path": str(write_vocabulary(self.records.parent / "vocab.txt")),
-            "keyword_definitions": None, **rules, **overrides,
+            "keyword_definitions": None, **FORGE_SOURCES,
+            **rules, **overrides,
         })
 
     def build(self, output: Path, **overrides) -> CorpusStore:

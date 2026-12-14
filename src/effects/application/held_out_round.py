@@ -38,6 +38,7 @@ from effects.domain.coverage import (
 
 if TYPE_CHECKING:
     from effects.application.collect_coverage import CollectCoverageConfig
+    from effects.domain.card_printings import ExcludedCards
     from effects.domain.split import HeldOutCards
     from effects.infrastructure.converted_trees import ConvertedTrees
 
@@ -107,14 +108,15 @@ class TextRounds(CoverageRounds):
 
 def _held_out_carriers(
     listed: Iterable[str], texts_by_card: Mapping[str, list[str]],
-    non_deck: set[str], held_out: HeldOutCards,
+    undealt: set[str], held_out: HeldOutCards,
 ) -> dict[str, frozenset[str]]:
-    """``held-out text -> its deckable listed carriers``, for each text some
-    deckable card carries.
+    """``held-out text -> its dealt listed carriers``, for each text some
+    dealt card carries; ``undealt`` are the listed cards of a non-deck type
+    and the excluded ones (``card_printings``).
 
-    Held-out texts are decided over every listed card, non-deck ones
+    Held-out texts are decided over every listed card, undealt ones
     included, or those would read as unlisted carriers and take their texts
-    out of the round; only then do non-deck cards leave as carriers. A text
+    out of the round; only then do undealt cards leave as carriers. A text
     only listed cards carry is a unit only when ``held_out`` holds it: a held-out
     card's other lines are carried by it alone too, and under ``template`` their
     template is often printed elsewhere, so no game could ever be credited to
@@ -123,9 +125,9 @@ def _held_out_carriers(
     """
     carriers = held_out_texts_of(frozenset(listed), texts_by_card)
     return {
-        text: cards - non_deck
+        text: cards - undealt
         for text, cards in carriers.items()
-        if cards - non_deck and held_out.holds_text(text)
+        if cards - undealt and held_out.holds_text(text)
     }
 
 
@@ -169,7 +171,9 @@ class _Listing:
         }
 
 
-def _held_out_listing(config: CollectCoverageConfig, trees: ConvertedTrees) -> _Listing | None:
+def _held_out_listing(
+    config: CollectCoverageConfig, trees: ConvertedTrees, excluded: ExcludedCards,
+) -> _Listing | None:
     """What the ``--only-cards`` list decks, or None (logged) when there is
     no converted card or no listed card carries a held-out text."""
     converted = trees.converted_cards
@@ -184,9 +188,13 @@ def _held_out_listing(config: CollectCoverageConfig, trees: ConvertedTrees) -> _
     }
     texts = {name: converted[name].text for name in listed_files}
     non_deck = non_deck_names(texts)
-    present = frozenset(name for name in listed_files if name not in non_deck)
+    undealt = non_deck | {name for name in listed_files if excluded.excludes(name)}
+    present = frozenset(name for name in listed_files if name not in undealt)
     held_out = trees.holdout(config.holdout)
-    carriers = _held_out_carriers(listed_files, trees.card_texts(), non_deck, held_out)
+    carriers = _held_out_carriers(listed_files, trees.card_texts(), undealt, held_out)
+    if len(undealt) > len(non_deck):
+        logger.info("Held-out round: %d listed card(s) no sealed pool deals left out",
+                    len(undealt - non_deck))
     if non_deck:
         logger.info(
             "Held-out round: %d listed card(s) of a non-deck type left out",
@@ -201,10 +209,12 @@ def _held_out_listing(config: CollectCoverageConfig, trees: ConvertedTrees) -> _
     return _Listing(texts, present, held_out, carriers)
 
 
-def _text_rounds(config: CollectCoverageConfig, trees: ConvertedTrees) -> TextRounds | None:
+def _text_rounds(
+    config: CollectCoverageConfig, trees: ConvertedTrees, excluded: ExcludedCards,
+) -> TextRounds | None:
     """The round's units, consulted and counted as the corpus stands; None
     when there is nothing to cover."""
-    listing = _held_out_listing(config, trees)
+    listing = _held_out_listing(config, trees, excluded)
     if listing is None:
         return None
     verdicts = consult_castability(sorted(listing.present))
@@ -212,7 +222,8 @@ def _text_rounds(config: CollectCoverageConfig, trees: ConvertedTrees) -> TextRo
     listing = listing.without(frozenset(unresolved.cards))
     coverage = _text_coverage(listing.carriers, verdicts)
     floor = config.min_text_games
-    counter = TextCoverageCounter(config.source_trees.sidecar_roots(), listing.held_out)
+    counter = TextCoverageCounter(config.source_trees.sidecar_roots(), listing.held_out,
+                                  excluded=excluded)
     count_existing(counter, coverage, config)
     logger.info(
         "Held-out round: %d text(s) on %d card(s); %d already at %d games; %d "
@@ -228,9 +239,9 @@ def _text_rounds(config: CollectCoverageConfig, trees: ConvertedTrees) -> TextRo
     )
 
 
-def run_text_coverage(config: CollectCoverageConfig) -> int:
+def run_text_coverage(config: CollectCoverageConfig, excluded: ExcludedCards) -> int:
     """The held-out coverage round: listed cards only, keyed by held-out text."""
-    rounds = _text_rounds(config, config.source_trees.converted())
+    rounds = _text_rounds(config, config.source_trees.converted(), excluded)
     if rounds is None:
         return 1
     # The run's own caps, the three decision-sampling rates included: every

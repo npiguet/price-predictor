@@ -242,6 +242,19 @@ def altered_card_name(card_name: str, digest: str) -> str:
     return f"{card_name} Altered {digest}"
 
 
+#: The words :func:`altered_card_name` appends, in any case: a sidecar's
+#: ``card`` holds the name folded.
+_ALTERED_SUFFIX = re.compile(
+    rf" altered [0-9a-f]{{{ALTERED_CARD_DIGEST_LENGTH}}}$", re.IGNORECASE)
+
+
+def altered_card_source(name: str) -> str | None:
+    """The source card's name an altered card's name (:func:`altered_card_name`,
+    in any case) was made from; None for a name no altered card has."""
+    source, found = _ALTERED_SUFFIX.subn("", name)
+    return source if found else None
+
+
 def script_card_name(lines: list[str]) -> str | None:
     """The card name a Forge script's first ``Name:`` line declares."""
     for line in lines:

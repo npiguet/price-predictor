@@ -48,7 +48,9 @@ from effects.domain.kept_keyword_flags import KEPT_KEYWORD_FLAGS
 from effects.domain.output_layout import (
     COUNTER_TYPES,
     CREATED_KINDS,
-    CREATED_TERMS,
+    CREATED_OVERFLOW,
+    CREATED_SLOT_COLUMNS,
+    CREATED_TERM_COLUMNS,
     DAY_NIGHT_CHANGES,
     DESIGNATIONS_CHANGED,
     DURATIONS,
@@ -109,6 +111,16 @@ def _record_head(layout: RecordHeadLayout) -> tuple[str, ...]:
     )
 
 
+def _created_objects_head() -> tuple[str, ...]:
+    """Each slot term and the slot columns it sums, in column order, then the
+    overflow flag: the columns the head's weights hang on and the terms its
+    loss denominators are keyed by."""
+    return (*(
+        name for term, span in CREATED_TERM_COLUMNS.items()
+        for name in (str(term), *(f"{term}={column}" for column in CREATED_SLOT_COLUMNS[span]))
+    ), CREATED_OVERFLOW)
+
+
 def _value_head() -> tuple[str, ...]:
     return tuple(name for target, field_type in VALUE_TARGETS
                  for name in _field_names(target, field_type))
@@ -166,7 +178,7 @@ LAYOUT_VOCABULARIES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("turn_structure_changes", TURN_STRUCTURE_CHANGES),
     ("day_night_changes", DAY_NIGHT_CHANGES),
     ("per_entity_head", _per_entity_head()),
-    ("created_objects_head", CREATED_TERMS),
+    ("created_objects_head", _created_objects_head()),
     ("verdict_head", _record_head(VERDICT_LAYOUT)),
     ("global_head", _record_head(GLOBAL_LAYOUT)),
     ("value_head", _value_head()),

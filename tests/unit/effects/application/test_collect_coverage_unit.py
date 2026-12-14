@@ -16,6 +16,7 @@ from tests.unit.effects.application.collect_coverage_support import (
     _holding,
     _two_cards,
 )
+from tests.unit.effects.file_builders import FORGE_SOURCES
 
 
 class TestNonDeckTypesLeaveTheUnit:
@@ -69,6 +70,7 @@ class TestNonDeckTypesLeaveTheUnit:
 
         with patch.object(collect_coverage, "consult_castability", _consult):
             collect_coverage.run(collect_coverage.CollectCoverageConfig(
+    **FORGE_SOURCES,
                 effect_records=tmp_path / "records", cards_folders=(cards,),
                 target_records=1, decks_per_round=5, workers=1,
             ))
@@ -76,6 +78,36 @@ class TestNonDeckTypesLeaveTheUnit:
         assert consulted == [["aa"]]
         decked = {name for deck in fake_supervisor.play_round.call_args.args[0] for name in deck}
         assert "my_plan" not in decked and "squee" not in decked
+
+    def test_the_training_unit_holds_no_excluded_card(self, tmp_path, fake_supervisor):
+        """A card no sealed pool deals (``card_printings``: the fixture's
+        editions list Oracle of the Alpha only online; an A- card) is never
+        dealt: build-corpus drops its records."""
+        from effects.application import collect_coverage
+
+        cards = tmp_path / "cardsfolder"
+        (cards / "a").mkdir(parents=True)
+        for stem, name in (("aa", "aa"), ("oracle", "oracle of the alpha"),
+                           ("a_goldspan", "a-goldspan dragon")):
+            (cards / "a" / f"{stem}.txt").write_text(
+                f"name: {name}\nmana cost: {{G}}\ntypes: creature\n", encoding="utf-8")
+        (tmp_path / "records").mkdir()
+        consulted: list[list[str]] = []
+
+        def _consult(names):
+            consulted.append(list(names))
+            return {}
+
+        with patch.object(collect_coverage, "consult_castability", _consult):
+            collect_coverage.run(collect_coverage.CollectCoverageConfig(
+    **FORGE_SOURCES,
+                effect_records=tmp_path / "records", cards_folders=(cards,),
+                target_records=1, decks_per_round=5, workers=1,
+            ))
+
+        assert consulted == [["aa"]]
+        decked = {name for deck in fake_supervisor.play_round.call_args.args[0] for name in deck}
+        assert not decked & {"oracle of the alpha", "a-goldspan dragon"}
 
     def test_the_held_out_round_drops_non_deck_carriers_only(
         self, tmp_path, caplog, fake_supervisor,
@@ -93,18 +125,21 @@ class TestNonDeckTypesLeaveTheUnit:
         cards = tmp_path / "cardsfolder"
         (cards / "a").mkdir(parents=True)
         for stem, types in (("alpha", "creature"), ("plan", "scheme"),
-                            ("gamma", "creature")):
+                            ("gamma", "creature"), ("a-alpha", "creature")):
             (cards / "a" / f"{stem}.txt").write_text(
                 f"name: {stem}\nmana cost: {{G}}\ntypes: {types}\n",
                 encoding="utf-8",
             )
         listed = tmp_path / "holdout-cards.txt"
-        listed.write_text("alpha\nplan\n", encoding="utf-8")
+        # An excluded card (A-, ``card_printings``) carries a listed text and
+        # is never dealt either.
+        listed.write_text("alpha\nplan\na-alpha\n", encoding="utf-8")
         (tmp_path / "records").mkdir()
         texts_by_card = {
             "alpha": ["SP$ Shared", "SP$ Alpha"],
             "plan": ["SP$ Shared", "SP$ Plan"],
             "gamma": ["SP$ Common"],
+            "a-alpha": ["SP$ Alpha"],
         }
         consulted: list[list[str]] = []
 
@@ -120,6 +155,7 @@ class TestNonDeckTypesLeaveTheUnit:
                    return_value=held_out), \
              caplog.at_level(logging.INFO, logger=held_out_round.__name__):
             collect_coverage.run(collect_coverage.CollectCoverageConfig(
+    **FORGE_SOURCES,
                 effect_records=tmp_path / "records", cards_folders=(cards,),
                 deck_holdout=DeckHoldout(only_cards=listed), min_text_games=0,
                 workers=1,
@@ -161,6 +197,7 @@ class TestTheWordingRound:
 
         with patch.object(collect_coverage, "consult_castability", _consult):
             code = collect_coverage.run(collect_coverage.CollectCoverageConfig(
+    **FORGE_SOURCES,
                 effect_records=tmp_path / "records", cards_folders=(cards,),
                 target_records=1, decks_per_round=5, no_progress_rounds=1, workers=1,
                 wording_cards=wording, **config,
@@ -203,6 +240,7 @@ class TestTheWordingRound:
     def test_it_is_refused_beside_the_held_out_round(self, tmp_path):
         with pytest.raises(ValueError, match="--wording-cards or --only-cards"):
             CollectCoverageConfig(
+    **FORGE_SOURCES,
                 effect_records=tmp_path / "records",
                 wording_cards=tmp_path / "w.txt",
                 deck_holdout=DeckHoldout(only_cards=tmp_path / "h.txt"),
@@ -241,6 +279,7 @@ class TestACardForgeCannotResolve:
         )
         with patch.object(collect_coverage, "consult_castability", return_value=verdicts):
             collect_coverage.run(CollectCoverageConfig(
+    **FORGE_SOURCES,
                 effect_records=tmp_path / "records", cards_folders=(cards,),
                 target_records=1, decks_per_round=4, no_progress_rounds=1, workers=1,
             ))

@@ -610,6 +610,8 @@ keyed as `attributed_to` spells the segment; `[]` where none resolved.
 - A coverage round targets cards with an activated "any target" damage ability.
 - A coverage round targets the cards named in the scenarios of the rules § 6 registers for
   their gen-2 counts.
+- Neither round's list holds an excluded card (§ 12.4), and no coverage round, the card run
+  and the held-out round included, decks one or credits a record acting through one.
 
 ## 8.12 Keying, random player and dropped events
 
@@ -698,7 +700,8 @@ This section replaces the base spec's single variant round and its `--variant-vo
 Both rounds
 
 - An eligible source script is a single-faced Forge script of a card that is not held out
-  under `build-corpus`'s holdout, with a parameter the base spec's perturbations can change.
+  under `build-corpus`'s holdout and is no excluded card (§ 12.4, read from
+  `--forge-editions-path`), with a parameter the base spec's perturbations can change.
 - An altered card's games are the distinct games holding a record whose acting key, or decision
   candidate's key, names the altered card's script file.
 - A round plays `--decks-per-round` matches at a time, as the coverage collector does, each
@@ -740,7 +743,8 @@ Steered round
   polarities.
 - A pair's carriers are the cards its rule's scenarios name, and the cards whose lines are
   condition entities of the rule's tags in the counted records, as `rule-counts` lists them
-  (§ 16). A held-out card and a multi-faced card yield no altered card.
+  (§ 16). A held-out card, an excluded card (§ 12.4) and a multi-faced card yield no altered
+  card.
 - A carrier gets two kinds of edit:
   - the `script_edit` of a scenario variant of the pair's rule and polarity that names the
     carrier (§ 4.3);
@@ -1092,7 +1096,28 @@ The outputs of `rules/gen3-fields.json` the model has, every one but `out.game_l
   tutor, and gains `shuffle`.
 - Each created-objects group carries a binary for being controlled by a player other than
   the actor, its subtypes, its counters per type, and a group kind for effect objects (an
-  emblem is one) and cards made outside the game.
+  emblem and a delayed trigger are each one). A record's continuous effects group by their
+  layers, and all its delayed triggers form one group. A card made outside the game
+  (`card_made`) is no group, and no output column reads the event: no kept record carries
+  one (§ 12.4).
+- The created-objects head's loss has one term per list of a slot's columns, each summed
+  over its columns and the four slots, and one term for the overflow flag:
+
+  | term | columns |
+  |---|---|
+  | present, scripted, count, power, toughness, other controller | one each |
+  | counters | one per counter type, then other |
+  | kind | token, effect |
+  | types, subtypes, keywords | one per card type, subtype and keyword |
+
+- A slot no group fills supervises its present flag alone, at 0.
+- A token group supervises only what its `token_created` event establishes:
+  - power and toughness where its types include Creature or the subtype Vehicle;
+  - types, subtypes, keywords, power and toughness only where the event carries
+    characteristics, and whether it is scripted where the event carries characteristics or
+    names a token script;
+  - the controller bit and the counters where the characteristics name them;
+  - present, count and kind always.
 - `keywords_gained` and `keywords_lost` cover every keyword Forge knows.
 - The subtype list is every subtype of Forge's `TypeLists.txt`, in its order; the keyword list
   is the overlay keywords, then every keyword of Forge's `Keyword` enum alphabetically.
@@ -1100,7 +1125,7 @@ The outputs of `rules/gen3-fields.json` the model has, every one but `out.game_l
   `scripts/scan_output_vocabularies.py` writes them from Forge, and with them the output widths
   (565 subtypes and 203 keywords).
 - With those lists the per-entity head is 2,668 columns (299 fields, 932 of the columns for
-  the 233 counter fields), each created-objects slot 802 columns (3,209 for the head), the
+  the 233 counter fields), each created-objects slot 801 columns (3,205 for the head), the
   verdict head 169, the global head 7 and the value head 541.
 - Every named counter other than a keyword counter gets a signed-delta output.
 - `tap_state` is supervised on the anchor of an attackers record carrying
@@ -1262,6 +1287,22 @@ get examples from three sources, in amounts per-rule rebalancing sets:
 - The manifest counts the refused records by reason and by reason and sampling class.
 - A `turn_action` record is written to no stratum. The manifest counts the records left
   out by subkind.
+- An excluded card is one no sealed pool deals: every listing of it in Forge's editions
+  (`--forge-editions-path`), the listings of `Promo` editions left out, is in an edition of
+  type `Other` (Vanguard), or of type `Online` or `Funny`, the types
+  `sealed generate-pools` deals from no set of, or in a `[rebalanced]` section (Alchemy's
+  rebalanced cards). A card whose name starts with `A-` (Forge's name for every Alchemy
+  rebalanced card) is excluded whether or not an edition lists it, and so is a card whose
+  Forge script (`--forge-cards-path`) uses the `MakeCard` API anywhere (a spell, an ability,
+  an SVar a trigger or static executes), whatever its editions; any other card no edition
+  lists is not excluded.
+- A record any of whose acting keys is an excluded card's script, or an altered copy of one
+  (§ 8.15), is written to no stratum, in every stratum's games, in both passes, before it is
+  admitted: no budget, rarity, placement or rule-test count includes it, and its tags count
+  under `refused`. The rest of its game is placed as before; an excluded card on the board
+  drops nothing. The manifest counts these records as `dropped-excluded-card` in
+  `per_stratum` and records `excluded_cards_digest`, the sha256 of the sorted excluded card
+  names (the `MakeCard` cards among them) and the `A-` rule, inside its digest.
 
 # 13. Training
 
@@ -1343,9 +1384,10 @@ and the gen-2 spec's patience and `resume-best.pt` rules, which read that loss.
   - the rule tests (§ 14.4), each rule counting equally;
   - the mean of every output field's explained deviance, each field counting equally. The
     output fields are the ones § 13.2 divides, in every shipped head: the per-entity
-    fields and gate, the verdict and global fields, and the created-objects head's slot
-    columns. A field whose constant-prediction loss is at or below `--deviance-floor` is
-    left out of the mean.
+    fields and gate, the verdict and global fields, and the created-objects head's terms
+    (§ 11.3). A field whose constant-prediction loss is at or below `--deviance-floor` is
+    left out of the mean. A selection set keeping a field no shipped head has (one frozen
+    against another output layout) is refused when the score starts, naming the field.
 - Each score is rescaled so that 0 is no better than its baseline and 1 is perfect, then
   clipped below at −1. An item with any reading of the model that is not finite scores −1, and
   the epoch log counts those readings per stratum:
@@ -1483,6 +1525,16 @@ python scripts/rules_catalogue.py split | packets | premark | validate | status 
 python scripts/rules_catalogue.py directed-rules
     --counts PATH                        gen-2's per-rule counts, as rule-counts writes them
     [--cards-folder DIR]                 default output/cardsfolder; names of the wording cards
+    [--forge-editions-path DIR]          default ../forge/forge-gui/res/editions/; the excluded cards (§ 12.4)
+    [--forge-cards-path DIR]             default ../forge/forge-gui/res/cardsfolder/; the excluded cards (§ 12.4)
+
+python scripts/any_target_cards.py
+    [--forge-editions-path DIR]          default ../forge/forge-gui/res/editions/; the excluded cards (§ 12.4)
+    [--forge-cards-path DIR]             default ../forge/forge-gui/res/cardsfolder/; the excluded cards (§ 12.4)
+
+python -m effects build-corpus
+    [--forge-editions-path DIR]          default ../forge/forge-gui/res/editions/; the excluded cards (§ 12.4)
+    [--forge-cards-path DIR]             default ../forge/forge-gui/res/cardsfolder/; the excluded cards (§ 12.4)
 
 python -m effects rule-counts
     --records-dir DIR                    records to count; gen-2 or gen-3
@@ -1508,6 +1560,8 @@ python -m sealed match-outcomes
 
 python -m effects collect-coverage
     [--wording-cards PATH]               cards for the "any target" coverage round (§ 8.11)
+    [--forge-editions-path DIR]          default ../forge/forge-gui/res/editions/; the excluded cards (§ 12.4)
+    [--forge-cards-path DIR]             default ../forge/forge-gui/res/cardsfolder/; the excluded cards (§ 12.4)
 
 python scripts/effect_knowledge_probes/run.py --freeze-probe-set
     --corpus DIR                         the curated corpus the selection set is frozen for
@@ -1542,6 +1596,8 @@ protocol).
 ```
 python -m effects collect-altered-cards
     [--round untargeted|steered]         default untargeted (§ 8.15)
+    [--forge-editions-path DIR]          default ../forge/forge-gui/res/editions/; the excluded cards (§ 12.4)
+    [--forge-cards-path DIR]             default ../forge/forge-gui/res/cardsfolder/; the excluded cards (§ 12.4)
     [--altered-card-games N]                  default 2; games each altered card is played to
     [--rule-counts PATH]                 steered only, required there; the corpus's own counts
     [--steer-floor N]                    default 100; records below which a (rule, polarity) is short
@@ -1639,7 +1695,7 @@ Printed output
 | effect-record shards | by collection | gen-3 records, `generation: 3`, aimed records marked by `aimed_at` (§ 8.1) |
 | `rules/directed-fork-rules.txt`, `rules/coverage-wording-cards.txt`, `rules/directed-fork-counts.json` | by `rules_catalogue.py directed-rules` | the rules the full collection's directed forks run for (§ 6), the cards of the wording-card coverage round (§ 8.11), and the part of the counts the list is decided from |
 | curated shards | by `build-corpus` | every record carries `curation` (natural share, copies, drawn rule, drawn rules, condition and outcome entities, class weight); a protection copy is the synthetic record `<record_id>~pc<i>` (§ 12.1, § 12.3) |
-| `manifest.json` | by `build-corpus` | adds per-rule counts by source (§ 5.2), the map snapshot: each tagged rule's verdict and outputs, with the map's content hash, and each rule's effective outputs (§ 12.1), per-rule budgets per polarity, the rules whose polarity halves stay unequal and unbudgeted rules (§ 12.1), one-sided conditions (§ 12.2), rules left out of a validation half and `turn_action` records left out by subkind (§ 12.4), the closed subtype and keyword lists (§ 11.2, § 11.3), and each validation stratum's selection and reporting halves (§ 14.2) |
+| `manifest.json` | by `build-corpus` | adds per-rule counts by source (§ 5.2), the map snapshot: each tagged rule's verdict and outputs, with the map's content hash, and each rule's effective outputs (§ 12.1), per-rule budgets per polarity, the rules whose polarity halves stay unequal and unbudgeted rules (§ 12.1), one-sided conditions (§ 12.2), rules left out of a validation half, `turn_action` records left out by subkind, and the excluded cards' digest with the records dropped through them (§ 12.4), the closed subtype and keyword lists (§ 11.2, § 11.3), and each validation stratum's selection and reporting halves (§ 14.2) |
 | the `rule-counts` file (`--output`) | by `rule-counts` | per-rule counts by source over a records set (§ 5.2), and per rule its carriers with the lines its tags act through (§ 8.15) |
 | the altered-card tree (`--altered-card-scripts`) | by `collect-altered-cards` | altered-card scripts of both rounds, named by their script's hash, with their sidecars (§ 8.15) |
 | `selection-set-<corpus digest>.json` in `--probe-set-dir` | by the freeze | per validation stratum and half: the probe items, the grid records, the rule tests and the deviance sample; the balance ratio r, each item's standard error, the items left out by the precision target and the thresholds; a content digest (§ 14.2) |

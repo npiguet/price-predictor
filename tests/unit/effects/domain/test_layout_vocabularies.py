@@ -71,7 +71,7 @@ def test_the_heads_keep_their_widths():
     """Gen-3's widths (root spec § 11.3) over every subtype and keyword Forge
     knows: 565 subtypes and 203 keywords. The per-entity head is 1,100 columns
     beside the lists plus a gained and a lost column per subtype and keyword
-    (932 of the 1,132 for the 233 counter fields); a created-objects slot is 34
+    (932 of the 1,132 for the 233 counter fields); a created-objects slot is 33
     columns beside the lists plus one per subtype and keyword, and the head holds
     four slots and one column besides. The verdict head's 169 are 136 for the
     cost adjustment's 34 mana symbols and 4 for the resolution outcome (FR-052:
@@ -80,7 +80,7 @@ def test_the_heads_keep_their_widths():
     listed = len(SUBTYPES_CHANGED) + len(KEYWORDS_CHANGED)
     assert (len(SUBTYPES_CHANGED), len(KEYWORDS_CHANGED)) == (565, 203)
     assert PER_ENTITY_WIDTH == 1100 + 2 * listed
-    assert CREATED_SLOT_WIDTH == 34 + listed
+    assert CREATED_SLOT_WIDTH == 33 + listed
     assert CREATED_OBJECTS_WIDTH == 4 * CREATED_SLOT_WIDTH + 1
     assert VERDICT_WIDTH == 169
     assert GLOBAL_WIDTH == 7
@@ -177,7 +177,8 @@ _RECORDED_THROUGH = {
     "FAMILIES": "relation_types, derived from them",
     "PER_ENTITY_TERMS": "per_entity_head",
     "DISPERSED_FIELDS": "per_entity_head, the fields' types",
-    "CREATED_SLOT_COLUMNS": "created_objects_head",
+    "CREATED_SLOT_COLUMNS": "created_objects_head, each under its term",
+    "CREATED_TERMS": "created_objects_head, each term before its columns",
     "CREATED_DISPERSED": "created_objects_head",
     "VERDICT_BITS": "verdict_head",
     "VALUE_DISPERSED": "value_head, the targets' types",
@@ -260,3 +261,16 @@ def test_the_slot_kinds_and_the_heads_are_recorded():
     assert names["slot_kinds"] == tuple(kind.name for kind in SlotKind)
     assert {"per_entity_head", "created_objects_head", "verdict_head", "global_head",
             "value_head"} <= names.keys()
+
+
+def test_the_created_objects_head_records_its_terms_and_their_columns():
+    """The head's columns and their grouping into loss terms are one record: a
+    regrouping changes the terms a run's denominators are keyed by."""
+    from effects.domain.checkpoint_layout import LAYOUT_VOCABULARIES
+    from effects.domain.output_layout import CREATED_SLOT_COLUMNS, CREATED_TERMS
+
+    recorded = dict(LAYOUT_VOCABULARIES)["created_objects_head"]
+    assert [name for name in recorded if "=" not in name] == list(CREATED_TERMS)
+    assert [name.split("=", 1)[1] for name in recorded if "=" in name] == list(
+        CREATED_SLOT_COLUMNS)
+    assert f"subtypes=subtype_{SUBTYPES_CHANGED[0]}" in recorded

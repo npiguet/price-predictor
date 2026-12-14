@@ -89,14 +89,17 @@ each grid's mean over its scored variants (`combat/…` and `combat-several/…`
 grid's; `grid_edits.grid_of`), a grid with none scored left out. `control = W · card_disjoint + (1 − W) · game_disjoint`. The deviance
 component's items are the terms the loss denominators divide by: each per-entity field and the gate
 (item named by the field, `damage_taken`), each verdict field at `[ACT]`, each global field at
-`[GLOBAL]`, and each created-objects slot column summed over the slots plus the overflow flag (items
-named `<head>.<term>`: `verdict.can_play`, `global.turn_structure_change`, `created_objects.count`).
+`[GLOBAL]`, and each created-objects term, one per list of a slot's columns summed over its columns
+and the slots, plus the overflow flag (items named `<head>.<term>`: `verdict.can_play`,
+`global.turn_structure_change`, `created_objects.count`, `created_objects.subtypes`).
 A term's loss is the deviance sample's under the run's mask, the verdict and global fields weighed by
 their own output's weight and the created-objects terms by the head's, every copy also weighed by its
 `class_weight`; its constant loss is the best constant's over the same copies at the same weights,
 the constant fitted at them. A copy of class weight k scores as k repeated copies. Probes, grids and
 rule tests read no class weight. The component leaves out items whose constant loss is at or
-below `--deviance-floor`.
+below `--deviance-floor`. A kept deviance item naming no term of the shipped heads (a set frozen
+against another output layout) is refused when the scorer starts, in training and in a report
+alike, naming every such item (`SelectionSetError`, exit 1 from `train-effect-model`).
 
 Selection reads the selection halves each epoch, on the averaged weights, under bf16 autocast: its
 records are prepared once at startup and kept packed on the host, and each epoch runs the forward

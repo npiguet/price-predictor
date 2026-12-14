@@ -236,11 +236,13 @@ RUN_MANIFESTS: ManifestTable = {
     ),
     "extract-keyword-definitions": Writes("output", file=True),
     "collect-coverage": Writes(
-        _collection_dir, inputs=("cards_folders", _collection_inputs),
+        _collection_dir, inputs=(
+            "cards_folders", "forge_cards_path", "forge_editions_path", _collection_inputs),
     ),
     "build-corpus": Writes(
         "output", when=lambda args: not args.verify,
-        inputs=("records_dir", *_SOURCE_TREES, *_TOKENIZER_PATHS),
+        inputs=("records_dir", *_SOURCE_TREES, *_TOKENIZER_PATHS, "forge_cards_path",
+                "forge_editions_path"),
     ),
     "field-coverage": READ_ONLY,
     "rule-counts": Writes(
@@ -253,7 +255,8 @@ RUN_MANIFESTS: ManifestTable = {
     "collect-altered-cards": Writes(
         _collection_dir,
         inputs=(
-            "forge_cards_path", "altered_card_scripts", "rule_counts", _steered_catalogue,
+            "forge_cards_path", "forge_editions_path", "altered_card_scripts", "rule_counts",
+            _steered_catalogue,
             "cards_folders", _collection_inputs,
         ),
     ),

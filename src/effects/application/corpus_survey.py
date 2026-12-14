@@ -23,6 +23,9 @@ game:
 
 ``turn_action`` records are written to no stratum (FR-059): the survey counts
 them by subkind and reads nothing else of them but their game's properties.
+Nor is a record acting through an excluded card (``card_printings``) or an
+altered copy of one: counted, tagged under ``refused``, and read for its
+game's properties alone, so no budget, placement or rarity counts it.
 
 A game whose shard holds no game-end marker (``turn_action`` /
 ``game_end``) was cut: a killed worker, a game or an end-of-game write
@@ -49,6 +52,7 @@ from typing import TYPE_CHECKING
 
 from effects.application.parallel_map import run_parallel
 from effects.application.rule_counts import RuleCounts
+from effects.domain.card_printings import ExcludedCards
 from effects.domain.closed_list_misses import closed_list_misses
 from effects.domain.condition_balance import CONDITION_CLASSES, condition_key, read_condition
 from effects.domain.corpus_curation import game_hash, record_hash
@@ -66,7 +70,7 @@ from effects.domain.output_list_survey import keywords_named, subtypes_named
 from effects.domain.protection_copies import CopyDraw, protection_copy
 from effects.domain.protection_model import PROTECTION_RULES, rules_offered
 from effects.domain.protection_opportunities import qualify
-from effects.domain.provenance import JOIN_GAP_KINDS, KeyResolution
+from effects.domain.provenance import JOIN_GAP_KINDS, KeyResolution, ProvenanceKey
 from effects.domain.record_quality import QualityDefect, record_refusal
 from effects.domain.record_reading import RecordReading
 from effects.domain.records import (
@@ -111,6 +115,9 @@ class ReadConfig:
     #: ``rule -> outputs`` the map names (FR-060a): what the survey checks
     #: each tagged record carries (``rule_output_carriage``).
     rule_outputs: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    #: The cards no sealed pool deals (``card_printings``): a record acting
+    #: through one, or an altered copy of one, is written to no stratum.
+    excluded: ExcludedCards = field(default_factory=ExcludedCards)
 
 
 #: The source a tag is counted under when its record is one no stratum can
@@ -143,6 +150,7 @@ class WorkerContext:
         self._index: DetectorIndex | None = None
         self._held_text: dict[Keys, str | None] = {}
         self._altered_card_held: dict[str, bool] = {}
+        self._excluded_scripts: dict[str, bool] = {}
 
     @property
     def sidecars(self) -> SidecarCache:
@@ -230,6 +238,27 @@ class WorkerContext:
                 for line in lines
             )
         return self._altered_card_held[script_file]
+
+    def acts_through_excluded_card(self, record: EffectRecord) -> bool:
+        """Whether any acting key of ``record`` is an excluded card's script or
+        an altered copy of one: the one test both passes apply, so no stratum
+        holds such a record and no budget counts it."""
+        return any(self._excluded_script(key) for key in acting_keys(record))
+
+    def _excluded_script(self, key: ProvenanceKey) -> bool:
+        """Whether ``key``'s script is an excluded card's, named by its
+        sidecar's ``card`` (``ExcludedCards.excludes_script``)."""
+        script_file = key.script_file
+        if script_file not in self._excluded_scripts:
+            self._excluded_scripts[script_file] = self._names_excluded_card(key)
+        return self._excluded_scripts[script_file]
+
+    def _names_excluded_card(self, key: ProvenanceKey) -> bool:
+        try:
+            card = self.sidecars.get(key.script_file).card
+        except KeyError:
+            card = None
+        return self.read.excluded.excludes_script(key.script_file, card)
 
     def held_out_text(self, keys: Keys) -> str | None:
         """The held-out script text these acting keys resolve to, normalized,
@@ -414,6 +443,9 @@ class ShardSurvey:
     unsupervised: Counter[str] = field(default_factory=Counter)
     #: Gen-3 games with no game-end marker in the shard, dropped whole.
     cut: CutTally = field(default_factory=CutTally)
+    #: Records acting through an excluded card, read for their game's
+    #: properties and tags alone (``WorkerContext.acts_through_excluded_card``).
+    excluded_card_records: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -575,10 +607,15 @@ class _ShardSurveyor:
         self._note_game_properties(record)
         reading = RecordReading(record)
         turn_action = record.kind is RecordKind.TURN_ACTION
-        klass = None if turn_action else self.context.admit(record, self.out.refusals)
+        excluded = not turn_action and self.context.acts_through_excluded_card(record)
+        klass = None if turn_action or excluded else self.context.admit(
+            record, self.out.refusals)
         found = self._count_tags(reading, held=klass is not None)
         if turn_action:
             self.out.turn_actions[str(record.subkind)] += 1
+            return
+        if excluded:
+            self.out.excluded_card_records += 1
             return
         if klass is None:
             return
@@ -629,7 +666,7 @@ class _ShardSurveyor:
 
     def _count_tags(self, reading: RecordReading, *, held: bool) -> TagResult:
         """Tag the reading's record and count its tags; ``held`` is False for a
-        record no stratum can hold (refused, or a turn action), whose tags are
+        record no stratum can hold (refused, excluded or a turn action), whose tags are
         counted under :data:`REFUSED_SOURCE` and no natural source."""
         record = reading.record
         found = self.context.tags(record)

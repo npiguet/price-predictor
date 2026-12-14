@@ -13,6 +13,7 @@ from effects.domain.altered_card_scripts import (
     PerturbationKind,
     altered_card_digest,
     altered_card_name,
+    altered_card_source,
     double,
     numeric_params,
     perturb,
@@ -143,6 +144,18 @@ class TestSelectorPerturbation:
 def test_altered_card_name_derives_from_its_source_and_its_script_s_digest():
     """FR-058b: ``<card> Altered <h>``, so one perturbed script has one name."""
     assert altered_card_name("Lightning Bolt", "0a1b2c3d") == "Lightning Bolt Altered 0a1b2c3d"
+
+
+@pytest.mark.parametrize("name, source", [
+    ("Lightning Bolt Altered 0a1b2c3d", "Lightning Bolt"),
+    # A sidecar's ``card``: the name folded.
+    ("a-baba lysaga, night witch altered aeab714e", "a-baba lysaga, night witch"),
+    ("Lightning Bolt", None),
+    ("Altered Beast", None),
+    ("Bolt Altered 0a1b2c3", None),
+])
+def test_an_altered_card_s_name_gives_back_its_source(name, source):
+    assert altered_card_source(name) == source
 
 
 def test_the_digest_is_the_first_eight_hex_digits_of_the_script_s_sha256():

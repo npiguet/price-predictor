@@ -23,6 +23,7 @@ from effects.application.collect_altered_cards import (
     swap_protection_quality,
 )
 from effects.domain.altered_card_scripts import altered_card_name, is_multi_face
+from effects.domain.card_printings import ExcludedCards
 from effects.domain.rule_outcomes import ProtectionQuality, QualityKind
 from tests.unit.effects.domain.test_altered_card_scripts import _BOLT_SCRIPT
 
@@ -61,6 +62,19 @@ class TestAlteredCardGeneration:
             held_out=frozenset({"lightning bolt"}),
         )
         assert altered_cards == []
+
+    def test_no_altered_card_is_generated_from_an_excluded_card(self, tmp_path):
+        """A card no sealed pool deals (``card_printings``) is never dealt,
+        nor any altered copy of it: build-corpus drops its records."""
+        source = tmp_path / "cards"
+        source.mkdir()
+        self._write_source(source, "bolt", "Lightning Bolt", _BOLT_SCRIPT)
+        self._write_source(source, "oracle", "Oracle of the Alpha", _BOLT_SCRIPT)
+        altered_cards = generate_altered_cards(
+            source, tmp_path / "altered-cards", held_out=frozenset(),
+            excluded=ExcludedCards(frozenset({"oracle of the alpha"})),
+        )
+        assert [card.source_card for card in altered_cards] == ["Lightning Bolt"]
 
     def test_an_altered_card_file_is_named_for_the_key_that_resolves_it(
         self, tmp_path,

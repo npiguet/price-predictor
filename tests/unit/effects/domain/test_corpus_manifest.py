@@ -59,7 +59,7 @@ def test_round_trips_through_a_dict():
 
 def test_the_digest_rule_is_pinned():
     """The hash rule is fixed: a checkpoint records this exact string (FR-147)."""
-    assert manifest().digest() == "fbd37e2a3d975debe8f81be3858a8422"
+    assert manifest().digest() == "7e24e7422ab43863bace23be26c1e756"
 
 
 def test_every_field_is_written_and_the_manifest_names_its_generation(manifest_dict):
@@ -91,6 +91,13 @@ def test_a_manifest_missing_a_member_is_refused(manifest_dict):
 
 def test_digest_changes_when_a_recorded_decision_changes():
     assert manifest().digest() != manifest(text_cap=100).digest()
+
+
+def test_the_exclusion_a_build_ran_under_moves_the_digest():
+    """Which cards no sealed pool deals decides which records the corpus holds."""
+    assert manifest(excluded_cards_digest="ab").digest() != manifest().digest()
+    back = manifest(excluded_cards_digest="ab")
+    assert CorpusManifest.from_dict(json.loads(json.dumps(back.as_dict()))) == back
 
 
 def test_digest_ignores_the_order_a_source_list_was_built_in():

@@ -23,6 +23,7 @@ from effects.domain.output_layout import (
     CREATED_MAGNITUDES,
     CREATED_OBJECT_SLOTS,
     CREATED_SLOT_WIDTH,
+    CREATED_TERM_COLUMNS,
     GLOBAL_LAYOUT,
     VERDICT_LAYOUT,
     CreatedSlot,
@@ -72,8 +73,8 @@ def created_objects_terms(
     prediction: torch.Tensor, targets: CreatedTargets, scoring: HeadScoring,
 ) -> torch.Tensor:
     """The created-objects head's loss by term, summed over records, in
-    :data:`CREATED_TERMS` order: each slot column over every slot, then the
-    overflow flag.
+    :data:`CREATED_TERMS` order: each slot term over its columns and every
+    slot (:data:`CREATED_TERM_COLUMNS`), then the overflow flag.
 
     The K slots are in canonical order (FR-078), so no assignment problem
     arises. ``targets.mask`` selects the records that supervise the head;
@@ -99,7 +100,7 @@ def _created_sums(
     """:func:`created_objects_terms` once its targets are on the device."""
     elementwise, overflow = _created_elementwise(
         prediction, target, known, log_dispersion, supervised)
-    return torch.cat([elementwise.sum((0, 1)), overflow.sum().reshape(1)])
+    return torch.cat([_by_term(elementwise.sum(0)), overflow.sum().reshape(1)])
 
 
 def created_objects_row_terms(
@@ -107,10 +108,20 @@ def created_objects_row_terms(
     *, log_dispersion: torch.Tensor,
 ) -> torch.Tensor:
     """:func:`created_objects_terms` before the sum over records: ``(records,
-    len(CREATED_TERMS))``, each slot column summed over the slots, every
-    record scored (the deviance sample's per-record losses, research E4)."""
+    len(CREATED_TERMS))``, each slot term summed over its columns and the
+    slots, every record scored (the deviance sample's per-record losses,
+    research E4)."""
     elementwise, overflow = _created_elementwise(prediction, target, known, log_dispersion)
-    return torch.cat([elementwise.sum(1), overflow.reshape(-1, 1)], dim=-1)
+    return torch.cat([_by_term(elementwise), overflow.reshape(-1, 1)], dim=-1)
+
+
+def _by_term(elementwise: torch.Tensor) -> torch.Tensor:
+    """``(..., slots, slot width)`` column losses as ``(..., slot terms)``:
+    each term's columns summed over every slot."""
+    columns = elementwise.sum(-2)
+    return torch.stack(
+        [columns[..., span].sum(-1) for span in CREATED_TERM_COLUMNS.values()], dim=-1,
+    )
 
 
 def _created_elementwise(

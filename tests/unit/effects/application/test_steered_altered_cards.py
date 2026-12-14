@@ -22,10 +22,12 @@ from effects.application.steered_altered_cards import (
     steer,
 )
 from effects.domain.altered_card_rounds import AlteredCardGames, ShortPair, detected_rules
+from effects.domain.card_printings import ExcludedCards
 from effects.domain.coverage import DeckCandidate
 from effects.domain.provenance import ProvenanceKey
 from effects.domain.rule_catalogue import Polarity
 from effects.infrastructure.rules_catalogue_io import load_heads, load_scenarios
+from tests.unit.effects.file_builders import EDITIONS_FIXTURE
 
 _SCRIPTS = {
     "s/servant_of_the_stinger.txt": [
@@ -112,6 +114,15 @@ def test_a_rule_s_carriers_are_its_scenario_cards_and_its_counted_cards(world):
     carriers = rule_carriers("702.2b", counts, generation.sources)
     assert set(carriers) == {"Servant of the Stinger", "Grizzly Bears", "Venom Slinger"}
     assert carriers["Venom Slinger"].keys == {_SLINGER_PING, _SLINGER_TOUCH}
+
+
+def test_an_excluded_card_carries_nothing(world):
+    """A card no sealed pool deals (``card_printings``) yields no altered card,
+    named by a scenario or counted alike."""
+    generation, counts, _ = world
+    generation.excluded = ExcludedCards(frozenset({"venom slinger", "grizzly bears"}))
+    carriers = rule_carriers("702.2b", counts, generation.sources)
+    assert set(carriers) == {"Servant of the Stinger"}
 
 
 def test_a_carrier_takes_its_pair_s_script_edits_then_near_misses(world):
@@ -298,7 +309,8 @@ def test_collect_steered_unstages_however_it_ends(world, monkeypatch, tmp_path, 
     config = CollectAlteredCardsConfig(
         round=collect_altered_cards.AlteredCardRound.STEERED, rule_counts=counts_path,
         rules_dir=rules,
-        forge_cards_path=forge, effect_records=tmp_path / "records",
+        forge_cards_path=forge, forge_editions_path=EDITIONS_FIXTURE,
+        effect_records=tmp_path / "records",
         altered_card_scripts=tmp_path / "altered-card-scripts", cards_folders=(tmp_path / "none",),
     )
     with pytest.raises(RuntimeError):

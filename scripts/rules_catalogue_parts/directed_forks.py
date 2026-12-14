@@ -191,16 +191,18 @@ def converted_card_of_face(cards_folder):
     return out
 
 
-def wording_cards(chosen, by_rule, card_of_face):
+def wording_cards(chosen, by_rule, card_of_face, excluded):
     """The cards of the scenarios of the rules enabled for their counts, as
-    the converted lower-case names (FR-038a), and the folded names no
-    converted card carries."""
+    the converted lower-case names (FR-038a), less the cards no sealed pool
+    deals (``excluded``, ``effects.domain.card_printings.ExcludedCards``),
+    and the folded names no converted card carries."""
     from effects.domain.card_names import fold_card_name
 
     named = {fold_card_name(card) for rule, row in chosen.items() if row.by_counts
              for scenario in by_rule[rule] for card in scenario.get("cards", [])}
     unknown = sorted(name for name in named if name not in card_of_face)
-    return sorted({card_of_face.get(name, name) for name in named}), unknown
+    cards = {card_of_face.get(name, name) for name in named}
+    return sorted(card for card in cards if not excluded.excludes(card)), unknown
 
 
 #: The part of the counts ``directed_rules`` reads, checked in beside the list.
@@ -304,7 +306,9 @@ def cmd_directed_rules(args):
     if output is None:
         return _directed_rules(args)
     return run_script(output.parent, lambda: _directed_rules(args), ScriptRun(
-        script=_SCRIPT, inputs=[args.counts, args.cards_folder, args.rules_dir]))
+        script=_SCRIPT,
+        inputs=[args.counts, args.cards_folder, args.forge_editions_path,
+                args.forge_cards_path, args.rules_dir]))
 
 
 def _directed_rules(args):
@@ -312,7 +316,11 @@ def _directed_rules(args):
     counts = json.loads(args.counts.read_text(encoding="utf-8"))
     by_rule = load_scenarios_by_rule(rules_dir)
     chosen = directed_rules(counts, by_rule, registered_polarities(rules_dir))
-    cards, unknown = wording_cards(chosen, by_rule, converted_card_of_face(args.cards_folder))
+    from effects.infrastructure.card_editions import read_excluded_cards
+
+    cards, unknown = wording_cards(chosen, by_rule, converted_card_of_face(args.cards_folder),
+                                   read_excluded_cards(args.forge_editions_path,
+                                                       args.forge_cards_path))
     _write_lists(rules_dir, chosen, counts)
     _write_probabilities(args, chosen)
     (rules_dir / "coverage-wording-cards.txt").write_text(

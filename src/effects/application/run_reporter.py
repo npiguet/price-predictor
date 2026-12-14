@@ -35,7 +35,12 @@ from effects.application.training_log import (
 )
 from effects.application.validation_pass import EpochScores
 from effects.domain.rarity import RARITY_BUCKETS
-from effects.domain.selection_set import COMPONENTS, DEVIANCE, deviance_by_head
+from effects.domain.selection_set import (
+    COMPONENTS,
+    DEVIANCE,
+    deviance_by_head,
+    deviance_items_with_errors,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -239,6 +244,8 @@ class RunReporter:
         )
         logger.info("epoch %d | %s", epoch, format_control(scores.control, best))
         logger.info("epoch %d | %s", epoch, format_deviance(scores.control))
+        for line in format_deviance_items(scores.control):
+            logger.info("epoch %d | %s", epoch, line)
         logger.info("epoch %d | %s", epoch, format_non_finite(scores.control))
         logger.info(
             "epoch %d | control score scored in %.1fs, %.2f of the epoch's %.0fs of "
@@ -313,3 +320,16 @@ def format_deviance(control) -> str:
                          in deviance_by_head(score.items.get(DEVIANCE, {})).items())
         parts.append(f"{stratum} {shown or 'none'}")
     return "deviance by head: " + " | ".join(parts)
+
+
+def format_deviance_items(control) -> list[str]:
+    """One line per stratum giving every deviance item it scored, by head, as
+    ``term value±error``: the item's explained deviance this epoch, clipped
+    below at −1 as the head's mean reads it, and its frozen standard error
+    (contracts/cli.md): ``deviance items, card-disjoint: per_entity
+    damage_taken 0.412±0.031 gate 0.205±0.012 | verdict can_play
+    0.300±0.020``; ``none`` for a stratum with no item scored."""
+    return [f"deviance items, {stratum}: "
+            + (deviance_items_with_errors(score.items.get(DEVIANCE, {}), score.deviance_errors)
+               or "none")
+            for stratum, score in sorted(control.strata.items())]

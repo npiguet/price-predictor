@@ -76,7 +76,7 @@ NOT_PREPARATION = frozenset({
 #: requests, targets or layout), so every kept entry is prepared again.
 #: ``test_control_workers.py`` pins it to a fingerprint of the fixture's
 #: prepared tensors.
-PREPARATION_VERSION = 1
+PREPARATION_VERSION = 2
 
 
 @dataclass(frozen=True)

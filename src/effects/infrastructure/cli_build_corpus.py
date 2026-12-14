@@ -62,7 +62,8 @@ def _add_corpus_inputs(parser: argparse.ArgumentParser) -> None:
         "an altered-card line resolves to no ability text, so it escapes the rarity "
         "table and the per-text cap"
     ))
-    add_config_flags(parser, BuildCorpusConfig, only=("keyword_definitions",))
+    add_config_flags(parser, BuildCorpusConfig, only=(
+        "keyword_definitions", "forge_cards_path", "forge_editions_path"))
 
 
 # A bare ValueError is NOT mapped: `decide`'s cap-mismatch guard and

@@ -17,9 +17,12 @@ Subcommands:
             print the rules newly learnable against the list rules/gen3-fields.json recorded at
             the last run, and record the new list there; refuses a turn_action-only rule whose
             verdict is not `recorded`
-  directed-rules --counts FILE --cards-folder DIR [--probabilities-output FILE]
+  directed-rules --counts FILE --cards-folder DIR [--forge-editions-path DIR]
+            [--forge-cards-path DIR]
+            [--probabilities-output FILE]
             write rules/directed-fork-rules.txt (the rules enabled for directed forks) and
-            rules/coverage-wording-cards.txt (the cards of their scenarios) from gen-3's
+            rules/coverage-wording-cards.txt (the cards of their scenarios, less those no
+            sealed pool deals) from gen-3's
             per-rule counts, and rules/directed-fork-counts.json (the part of the counts
             the list is decided from); with --probabilities-output, also each listed rule's
             records per registered polarity and the count a polarity needs, the file `sealed
@@ -41,6 +44,7 @@ from rules_catalogue_parts.status import cmd_status
 from rules_catalogue_parts.triage import cmd_premark
 from rules_catalogue_parts.validation import cmd_validate
 
+from effects.domain import default_paths
 from effects.domain.altered_card_rounds import DEFAULT_STEER_FLOOR
 
 
@@ -85,6 +89,14 @@ def _directed_rules(sub):
     p.add_argument("--cards-folder", type=Path, required=True,
                    help="the converted card tree whose names the wording list uses, "
                    "output/effects/<gen>/converted/cardsfolder")
+    p.add_argument("--forge-editions-path", type=Path,
+                   default=Path(default_paths.DEFAULT_FORGE_EDITIONS_PATH),
+                   help="Forge's editions: a card no sealed pool deals leaves the wording "
+                   f"cards (default: {default_paths.DEFAULT_FORGE_EDITIONS_PATH})")
+    p.add_argument("--forge-cards-path", type=Path,
+                   default=Path(default_paths.DEFAULT_FORGE_CARDS_PATH),
+                   help="Forge's card scripts: a card whose script makes cards leaves the "
+                   f"wording cards (default: {default_paths.DEFAULT_FORGE_CARDS_PATH})")
     p.add_argument("--probabilities-output", type=Path, default=None,
                    help="also write each listed rule's records per registered polarity "
                    "and --count-per-polarity here, the JSON file `sealed match-outcomes "

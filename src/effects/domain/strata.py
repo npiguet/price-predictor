@@ -27,6 +27,10 @@ class Stratum(StrEnum):
     #: game cut by a killed worker or one that threw, its records incomplete;
     #: counted, never written.
     DROPPED_CUT = "dropped-cut"
+    #: Records acting through an excluded card (one no sealed pool deals,
+    #: ``card_printings``) or an altered copy of one, in any game: counted,
+    #: never written, while the rest of the game is placed as before.
+    DROPPED_EXCLUDED_CARD = "dropped-excluded-card"
 
 
 class Half(StrEnum):
@@ -45,7 +49,7 @@ OUTPUT_STRATA: tuple[Stratum, ...] = (
 #: The strata a build counts and never writes, in report order.
 DROPPED_STRATA: tuple[Stratum, ...] = (
     Stratum.DROPPED_HELD_OUT, Stratum.DROPPED_HELD_OUT_TEXT, Stratum.DROPPED_UNSURVEYED,
-    Stratum.DROPPED_CUT,
+    Stratum.DROPPED_CUT, Stratum.DROPPED_EXCLUDED_CARD,
 )
 #: The two strata the trainer validates on, each with a fixed sample.
 VALIDATION_STRATA: tuple[Stratum, ...] = (Stratum.CARD_DISJOINT, Stratum.GAME_DISJOINT)

@@ -3,9 +3,11 @@ cards and to the held-out round's texts, each shard counted once across the
 run through the shard ledger.
 
 Only the records build-corpus keeps count: no ``turn_action`` (a
-draw or an untap is no record of the card), none it refuses, and none of a
-game its shard holds no game-end marker for (a cut game, which build-corpus
-drops whole; credits are held per game until the shard is read).
+draw or an untap is no record of the card), none it refuses, none acting
+through an excluded card (``card_printings``) when the sidecars name the
+acting scripts' cards, and none of a game its shard holds no game-end marker
+for (a cut game, which build-corpus drops whole; credits are held per game
+until the shard is read).
 """
 
 from __future__ import annotations
@@ -20,6 +22,7 @@ from typing import TYPE_CHECKING, Any
 
 from effects.application.shard_ledger import ShardLedger, ShardPass, ShardRead, read_records
 from effects.domain.card_names import fold_card_name
+from effects.domain.card_printings import ExcludedCards
 from effects.domain.coverage import (
     CardCoverage,
     CardOfScript,
@@ -88,14 +91,36 @@ def _card_of_script(sidecars: SidecarLookup | None) -> CardOfScript | None:
     return card_of
 
 
-def _kept(record: EffectRecord, sidecars: SidecarLookup | None) -> bool:
-    """Whether build-corpus would keep the record: not a ``turn_action``, and
-    not refused (its quality rule alone without sidecars)."""
+def _kept(record: EffectRecord, sidecars: SidecarLookup | None,
+          excluded: ExcludedCards) -> bool:
+    """Whether build-corpus would keep the record: not a ``turn_action``, not
+    acting through an excluded card, and not refused (its quality rule alone,
+    and no exclusion, without sidecars)."""
     if record.kind is RecordKind.TURN_ACTION:
         return False
     if sidecars is None:
         return quality_defect(record) is None
+    if acts_through_excluded_card(record, sidecars, excluded):
+        return False
     return record_refusal(record, sidecars.resolution_of) is None
+
+
+def acts_through_excluded_card(
+    record: EffectRecord, sidecars: SidecarLookup, excluded: ExcludedCards,
+) -> bool:
+    """Whether an acting key of ``record`` is an excluded card's script or an
+    altered copy of one, as build-corpus drops it
+    (``ExcludedCards.excludes_script``)."""
+    return any(excluded.excludes_script(key.script_file, _sidecar_card(sidecars, key.script_file))
+               for key in acting_keys(record))
+
+
+def _sidecar_card(sidecars: SidecarLookup, script_file: str) -> str | None:
+    """The card ``script_file``'s sidecar names; None for one with none."""
+    try:
+        return sidecars.get(script_file).card
+    except (KeyError, OSError, ValueError):
+        return None
 
 
 @dataclass
@@ -105,6 +130,7 @@ class _CardCredits:
 
     card_of: CardOfScript | None
     sidecars: SidecarLookup | None
+    excluded: ExcludedCards
     by_game: dict[str, Counter[str]] = field(default_factory=lambda: defaultdict(Counter))
     seen: set[str] = field(default_factory=set)
     records: int = 0
@@ -112,7 +138,7 @@ class _CardCredits:
     def add(self, record: EffectRecord) -> None:
         self.records += 1
         self.seen.update(fold_card_name(name) for name in cards_shown(record, self.card_of))
-        if not _kept(record, self.sidecars):
+        if not _kept(record, self.sidecars, self.excluded):
             return
         for name in qualifying_cards(record, self.card_of):
             self.by_game[record.game_id][fold_card_name(name)] += 1
@@ -127,7 +153,10 @@ class _CardCredits:
         )
 
 
-def count_shard(shard: Path, *, roots: Mapping[str, Path] | None = None) -> ShardCoverage:
+def count_shard(
+    shard: Path, *, roots: Mapping[str, Path] | None = None,
+    excluded: ExcludedCards = ExcludedCards(),
+) -> ShardCoverage:
     """One shard's qualifying records, keyed by folded card name to match the
     converted (lowercase) unit names. Top-level so a process pool can pickle it.
 
@@ -142,7 +171,7 @@ def count_shard(shard: Path, *, roots: Mapping[str, Path] | None = None) -> Shar
     from effects.infrastructure.shard_io import read_shard
 
     sidecars = process_sidecars(roots) if roots else None
-    credits = _CardCredits(_card_of_script(sidecars), sidecars)
+    credits = _CardCredits(_card_of_script(sidecars), sidecars, excluded)
     return credits.coverage(read_records(read_shard(shard), credits.add))
 
 
@@ -154,6 +183,7 @@ class _TextGames:
     sidecars: Any
     card_of: CardOfScript | None
     held_out: HeldOutCards
+    excluded: ExcludedCards
     games: dict[str, set[str]] = field(default_factory=lambda: defaultdict(set))
     seen: set[str] = field(default_factory=set)
     records: int = 0
@@ -170,6 +200,8 @@ class _TextGames:
         self.seen.update(fold_card_name(name) for name in cards_shown(record, self.card_of))
         if record_refusal(record, self.sidecars.resolution_of) is not None:
             return
+        if acts_through_excluded_card(record, self.sidecars, self.excluded):
+            return
         text = self.held_out.text_acted_through(acting_keys(record), self.sidecars.script_text)
         if text is not None:
             self.games[text].add(record.game_id)
@@ -183,6 +215,7 @@ class _TextGames:
 
 def count_text_shard(
     shard: Path, *, roots: dict[str, Path], held_out: HeldOutCards,
+    excluded: ExcludedCards = ExcludedCards(),
 ) -> TextShardCoverage:
     """``held-out text -> the game ids it resolved in``, over one shard.
 
@@ -202,7 +235,7 @@ def count_text_shard(
     from effects.infrastructure.shard_io import iter_shard_matching
 
     sidecars = process_sidecars(roots)
-    games = _TextGames(sidecars, _card_of_script(sidecars), held_out)
+    games = _TextGames(sidecars, _card_of_script(sidecars), held_out, excluded)
     return games.coverage(read_records(
         iter_shard_matching(shard, where=games.every_record), games.add,
     ))
@@ -239,9 +272,11 @@ class CoverageCounter(ShardLedger):
     def __init__(
         self, roots: Mapping[str, Path] | None = None,
         progress_every: int = PROGRESS_EVERY_SHARDS,
+        excluded: ExcludedCards = ExcludedCards(),
     ) -> None:
         super().__init__()
         self._roots = dict(roots) if roots else None
+        self._excluded = excluded
         self._progress_every = progress_every
         #: Every card the shards of the last ``update`` showed.
         self.seen: set[str] = set()
@@ -263,7 +298,8 @@ class CoverageCounter(ShardLedger):
                 if card is not None:
                     card.records += records
 
-        how = ShardPass(partial(count_shard, roots=self._roots), workers, self._progress_every)
+        how = ShardPass(partial(count_shard, roots=self._roots, excluded=self._excluded),
+                        workers, self._progress_every)
         return _count_fresh(self, records_dir, how, add)
 
 
@@ -278,10 +314,12 @@ class TextCoverageCounter(ShardLedger):
     def __init__(
         self, roots: dict[str, Path], held_out: HeldOutCards,
         progress_every: int = PROGRESS_EVERY_SHARDS,
+        excluded: ExcludedCards = ExcludedCards(),
     ) -> None:
         super().__init__()
         self._roots = dict(roots)
         self._held_out = held_out
+        self._excluded = excluded
         self._progress_every = progress_every
         #: Every card the shards of the last ``update`` showed.
         self.seen: set[str] = set()
@@ -299,5 +337,6 @@ class TextCoverageCounter(ShardLedger):
                 if text in coverage:
                     coverage[text].games |= games
 
-        count = partial(count_text_shard, roots=self._roots, held_out=self._held_out)
+        count = partial(count_text_shard, roots=self._roots, held_out=self._held_out,
+                        excluded=self._excluded)
         return _count_fresh(self, records_dir, ShardPass(count, workers, self._progress_every), add)

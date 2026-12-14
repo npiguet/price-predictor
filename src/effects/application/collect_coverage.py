@@ -35,6 +35,7 @@ from effects.application.coverage_rounds import (
     unresolvable,
 )
 from effects.application.held_out_round import run_text_coverage
+from effects.domain.card_printings import ExcludedCards
 from effects.domain.coverage import (
     HELD_OUT_GAME_FLOOR,
     CardCoverage,
@@ -218,22 +219,34 @@ def run(config: CollectCoverageConfig) -> int:
     # ``--only-cards``, the ``holdout-cards`` list: the held-out coverage
     # round (FR-035), decks from these cards alone, each unit a held-out
     # ability text rather than a card.
+    try:
+        excluded = config.excluded_cards()
+    except FileNotFoundError as exc:
+        logger.error("%s", exc)
+        return 1
     if config.deck_holdout.only_cards is not None:
-        return run_text_coverage(config)
-    rounds = _card_rounds(config, config.source_trees.converted())
+        return run_text_coverage(config, excluded)
+    rounds = _card_rounds(config, config.source_trees.converted(), excluded)
     if rounds is None:
         return 1
     return play_to_completion(rounds, config)
 
 
-def _deck_texts(config: CollectCoverageConfig, trees: ConvertedTrees) -> dict[str, str] | None:
+def _deck_texts(
+    config: CollectCoverageConfig, trees: ConvertedTrees, excluded: ExcludedCards,
+) -> dict[str, str] | None:
     """The converted text of every card the run decks from, the
-    ``--wording-cards`` list's alone when given; None (logged) when none has
-    converted text."""
+    ``--wording-cards`` list's alone when given, no excluded card among them
+    (one no sealed pool deals, ``card_printings``, whose records build-corpus
+    drops); None (logged) when none has converted text."""
     converted = trees.converted_cards
     if not converted:
         logger.error("%s", no_converted_cards(trees))
         return None
+    dealt = {name: card for name, card in converted.items() if not excluded.excludes(name)}
+    logger.info("%d converted card(s) no sealed pool deals left out of the decks",
+                len(converted) - len(dealt))
+    converted = dealt
     if config.wording_cards is not None:
         converted = wording_cards_of(converted, config.wording_cards)
         if not converted:
@@ -280,14 +293,16 @@ def _consulted(
     return unresolved
 
 
-def _card_rounds(config: CollectCoverageConfig, trees: ConvertedTrees) -> CardRounds | None:
+def _card_rounds(
+    config: CollectCoverageConfig, trees: ConvertedTrees, excluded: ExcludedCards,
+) -> CardRounds | None:
     """The card run's units, counted as the corpus stands and consulted; None
     (logged) when there is no card to deck."""
-    texts = _deck_texts(config, trees)
+    texts = _deck_texts(config, trees, excluded)
     coverage = None if texts is None else _card_units(config, trees, texts)
     if coverage is None:
         return None
-    counter = CoverageCounter(config.source_trees.sidecar_roots())
+    counter = CoverageCounter(config.source_trees.sidecar_roots(), excluded=excluded)
     seeded = count_existing(counter, coverage, config)
     logger.info(
         "Counted %d existing shard(s); %d of %d cards already at target",

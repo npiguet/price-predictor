@@ -1,0 +1,7 @@
+[metadata]
+Code=TST
+Name=Test Core Set
+Type=Core
+
+[cards]
+1 C Grizzly Bears @Jeff A. Menges

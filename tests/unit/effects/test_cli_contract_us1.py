@@ -292,6 +292,7 @@ class TestBuildCorpus:
         assert args.cards_folders == BOTH_TREES
         assert args.vocab_path == "v.txt"  # a string: the manifest records it
         assert args.altered_card_scripts is None
+        assert args.forge_editions_path == Path("../forge/forge-gui/res/editions/")
 
     def test_the_holdout_defaults_match_the_trainers(self):
         """The same two values must be passed here and at `holdout-cards`, or

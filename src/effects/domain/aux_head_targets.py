@@ -20,6 +20,7 @@ from effects.domain.output_layout import (
     CREATED_OBJECT_SLOTS,
     CREATED_OBJECTS_WIDTH,
     CREATED_SLOT_WIDTH,
+    CREATED_TERM_COLUMNS,
     DAY_NIGHT_CHANGES,
     FAILED_CHECKS,
     GLOBAL_LAYOUT,
@@ -29,6 +30,7 @@ from effects.domain.output_layout import (
     VERDICT_LAYOUT,
     CreatedKind,
     CreatedSlot,
+    CreatedTerm,
     DayNightChange,
     GlobalField,
     VerdictField,
@@ -47,6 +49,10 @@ from effects.domain.records import (
     events_of,
 )
 from effects.domain.state_snapshot import COLORS, Zone
+
+#: The id of a record's delayed-trigger group: an event type's name, which
+#: no Forge layer set (a continuous effect group's id) is spelt as.
+_DELAYED_TRIGGERS = EventType.DELAYED_TRIGGER_CREATED.value
 
 #: A record head's targets: one value per target column, one flag per field.
 HeadRow = tuple[list[float], list[bool]]
@@ -246,7 +252,7 @@ _TURN_STRUCTURE: tuple[EventType, ...] = (
 #: what a lethality copy keeps of its source's events, as it changes none.
 RECORD_HEAD_EVENTS: frozenset[EventType] = frozenset({
     *_EFFECT_OBJECTS, *_TURN_STRUCTURE, EventType.DAY_NIGHT_CHANGED,
-    EventType.TOKEN_CREATED, EventType.CARD_MADE,
+    EventType.TOKEN_CREATED,
 })
 
 
@@ -254,10 +260,11 @@ def created_objects_targets(record: EffectRecord) -> tuple[list[float], list[boo
     """The created-objects head's targets at ``[GLOBAL]`` (FR-078), and which
     columns the record says.
 
-    Tokens, cards made outside the game and effect objects, each kind in
-    groups; scripted groups first by id, then the rest by descending count;
-    the flag past the last slot marks more than K groups. A group's
-    controller and counters are trained only where its event names them.
+    Tokens and effect objects, each kind in groups; scripted groups first
+    by id, then the rest by descending count; the flag past the last slot
+    marks more than K groups. A slot no group
+    fills trains its present flag alone, and a group's controller and
+    counters are trained only where its event names them.
     """
     groups: dict[tuple, CreatedGroup] = {}
     for event in events_of(record):
@@ -273,10 +280,13 @@ def created_objects_targets(record: EffectRecord) -> tuple[list[float], list[boo
         (g for g in groups.values() if not g.scripted), key=lambda g: -g.count,
     )
     target = [0.0] * CREATED_OBJECTS_WIDTH
-    known = [True] * CREATED_OBJECTS_WIDTH
+    known = [False] * CREATED_OBJECTS_WIDTH
+    for slot in range(CREATED_OBJECT_SLOTS):
+        known[slot * CREATED_SLOT_WIDTH + CreatedSlot.PRESENT] = True
     for slot, group in enumerate(ordered[:CREATED_OBJECT_SLOTS]):
         group.write(target, known, slot * CREATED_SLOT_WIDTH)
     target[-1] = 1.0 if len(ordered) > CREATED_OBJECT_SLOTS else 0.0
+    known[-1] = True
     return target, known
 
 
@@ -284,7 +294,10 @@ def created_objects_targets(record: EffectRecord) -> tuple[list[float], list[boo
 class CreatedGroup:
     """Objects one record created that the head counts as one group (FR-078):
     tokens by token-script id where the event names one, else by
-    characteristics; a made card by name; an effect object by what it does."""
+    characteristics; a continuous effect by what it
+    does (its ``layers``); and every delayed trigger of the record as one
+    effect group, since its event names nothing but the source that set it
+    up (:data:`_DELAYED_TRIGGERS`)."""
 
     kind: CreatedKind
     scripted: bool
@@ -298,16 +311,19 @@ class CreatedGroup:
     other_controller: bool | None = None
     #: Counter type to count, None where the event does not say.
     counters: dict[str, int] | None = None
+    #: The slot terms a token's event does not establish beside the
+    #: controller and the counters (:meth:`_token`).
+    unestablished: frozenset[CreatedTerm] = frozenset()
     count: int = 0
 
     @classmethod
     def of(cls, event_type: EventType, params: dict, actor: str) -> CreatedGroup | None:
         if event_type is EventType.TOKEN_CREATED:
             return cls._token(params, actor)
-        if event_type is EventType.CARD_MADE:
-            return cls(kind=CreatedKind.CARD, scripted=False, id=str(params.get("card_name", "")))
         if event_type is EventType.CONTINUOUS_EFFECT_CREATED:
             return cls(kind=CreatedKind.EFFECT, scripted=False, id=str(params.get("layers", "")))
+        if event_type is EventType.DELAYED_TRIGGER_CREATED:
+            return cls(kind=CreatedKind.EFFECT, scripted=False, id=_DELAYED_TRIGGERS)
         return None
 
     @classmethod
@@ -316,12 +332,14 @@ class CreatedGroup:
         traits = params.get("characteristics") or {}
         controller = traits.get("controller")
         counters = traits.get("counters")
+        types = str(traits.get("types", ""))
         return cls(
             kind=CreatedKind.TOKEN, scripted=script is not None, id=str(script or ""),
             power=traits.get("power"), toughness=traits.get("toughness"),
-            types=str(traits.get("types", "")), keywords=_keywords_of(traits),
+            types=types, keywords=_keywords_of(traits),
             other_controller=None if controller is None else controller != actor,
             counters=dict(counters) if isinstance(counters, dict) else None,
+            unestablished=_token_unestablished(bool(traits), script is not None, types),
         )
 
     @property
@@ -333,23 +351,32 @@ class CreatedGroup:
         return ("traits", self.types, self.power, self.toughness,
                 tuple(sorted(map(str, self.keywords))))
 
+    @property
+    def unsaid(self) -> frozenset[CreatedTerm]:
+        """The slot terms this group's events do not establish, which train
+        nothing: the controller and the counters where the event names none,
+        and what a token's event leaves unsaid (:data:`unestablished`)."""
+        return self.unestablished | frozenset(term for term, unsaid in (
+            (CreatedTerm.OTHER_CONTROLLER, self.other_controller is None),
+            (CreatedTerm.COUNTERS, self.counters is None),
+        ) if unsaid)
+
     def write(self, target: list[float], known: list[bool], base: int) -> None:
-        """This group's slot, from ``base`` on."""
+        """This group's slot, from ``base`` on, and the columns it says."""
+        unsaid = self.unsaid
+        for term, span in CREATED_TERM_COLUMNS.items():
+            if term not in unsaid:
+                known[base + span.start:base + span.stop] = [True] * (span.stop - span.start)
         target[base + CreatedSlot.PRESENT] = 1.0
         target[base + CreatedSlot.SCRIPTED] = 1.0 if self.scripted else 0.0
         target[base + CreatedSlot.COUNT] = float(self.count)
         target[base + CreatedSlot.POWER] = max(_number(self.power), 0.0)
         target[base + CreatedSlot.TOUGHNESS] = max(_number(self.toughness), 0.0)
         target[base + CreatedSlot.KIND + CREATED_KINDS.index(self.kind)] = 1.0
-        self._write_controller(target, known, base)
-        self._write_counters(target, known, base)
-        self._write_vocabularies(target, base)
-
-    def _write_controller(self, target: list[float], known: list[bool], base: int) -> None:
-        if self.other_controller is None:
-            known[base + CreatedSlot.OTHER_CONTROLLER] = False
-        else:
+        if self.other_controller is not None:
             target[base + CreatedSlot.OTHER_CONTROLLER] = 1.0 if self.other_controller else 0.0
+        self._write_counters(target, base)
+        self._write_vocabularies(target, base)
 
     def _write_vocabularies(self, target: list[float], base: int) -> None:
         tokens = type_tokens(self.types)
@@ -360,19 +387,38 @@ class CreatedGroup:
         _mark_slots(target, base + CreatedSlot.KEYWORDS,
                     (keyword_index(str(keyword)) for keyword in self.keywords))
 
-    def _write_counters(self, target: list[float], known: list[bool], base: int) -> None:
+    def _write_counters(self, target: list[float], base: int) -> None:
         other = base + CreatedSlot.COUNTERS + len(COUNTER_TYPES)
-        if self.counters is None:
-            for column in range(base + CreatedSlot.COUNTERS, other + 1):
-                known[column] = False
-            return
-        for counter_type, amount in self.counters.items():
+        for counter_type, amount in (self.counters or {}).items():
             name = str(counter_type)
             column = (
                 base + CreatedSlot.COUNTERS + COUNTER_TYPES.index(name)
                 if name in COUNTER_TYPES else other
             )
             target[column] += max(_number(amount), 0.0)
+
+
+#: What a token's characteristics say: with none (an in-place rewrite's
+#: outgoing ``token_created`` names its count alone), none of these trains.
+_DESCRIBED_BY_TRAITS = frozenset({
+    CreatedTerm.TYPES, CreatedTerm.SUBTYPES, CreatedTerm.KEYWORDS,
+    CreatedTerm.POWER, CreatedTerm.TOUGHNESS,
+})
+_POWER_AND_TOUGHNESS = frozenset({CreatedTerm.POWER, CreatedTerm.TOUGHNESS})
+
+
+def _token_unestablished(described: bool, scripted: bool, types: str) -> frozenset[CreatedTerm]:
+    """The slot terms a token's event does not establish. Without
+    characteristics, its types, subtypes, keywords, power and toughness, and
+    whether it is scripted where it names no script either. With them, its
+    power and toughness unless it is a creature or a Vehicle, the tokens whose
+    text states them: Forge writes 0/0 for every token, a Clue's included."""
+    if not described:
+        return _DESCRIBED_BY_TRAITS if scripted else _DESCRIBED_BY_TRAITS | {CreatedTerm.SCRIPTED}
+    tokens = type_tokens(types)
+    if "creature" in tokens or "vehicle" in subtypes_of(tokens):
+        return frozenset()
+    return _POWER_AND_TOUGHNESS
 
 
 def _mark_slots(target: list[float], start: int, indices) -> None:

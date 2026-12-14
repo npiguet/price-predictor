@@ -49,6 +49,7 @@ from effects.domain.strata import OUTPUT_STRATA
 from effects.domain.stratum_placement import rule_test_misses
 
 if TYPE_CHECKING:
+    from effects.domain.card_printings import ExcludedCards
     from effects.infrastructure.build_inputs import KeywordTable
     from effects.infrastructure.converted_trees import ConvertedTrees
     from effects.infrastructure.corpus_store import CorpusStore
@@ -89,6 +90,7 @@ def build(config: BuildCorpusConfig) -> int:
         return _verify(config, store)
 
     _require_generation(config.records_dir)
+    excluded = _read_excluded_cards(config)
     rules = _read_rules(config.rules_dir)
     roots = config.source_trees.sidecar_roots()
     trees = _converted_trees(config, roots)
@@ -100,6 +102,7 @@ def build(config: BuildCorpusConfig) -> int:
         max_events=config.max_events_per_record, held_out=held_out, seed=config.seed,
         catalogue=rules.scenarios,
         rule_outputs={rule: tuple(entry.outputs) for rule, entry in rules.heads.items()},
+        excluded=excluded,
     )
     keywords = read_keyword_table(config.keyword_definitions)
     with _unreadable_shards("nothing under --output was touched"):
@@ -125,7 +128,7 @@ def build(config: BuildCorpusConfig) -> int:
 
     manifest = replace(build_manifest(config, BuildOutcome(
         surface=surface, held_out=held_out, keywords=keywords, survey=survey,
-        decisions=decisions, written=written,
+        decisions=decisions, written=written, excluded=excluded,
     )), shards=shards)
     store.save(manifest)
     log_report(manifest, survey, decisions, written)
@@ -134,6 +137,19 @@ def build(config: BuildCorpusConfig) -> int:
         sum(written.training.kept.values()), store.directory, manifest.digest(),
     )
     return _precision_exit(config, decisions)
+
+
+def _read_excluded_cards(config: BuildCorpusConfig) -> ExcludedCards:
+    """The excluded cards, from ``--forge-editions-path`` and
+    ``--forge-cards-path``; a folder holding no file stops the build
+    (``FileNotFoundError``, exit 1) before ``--output`` is touched."""
+    from effects.infrastructure.card_editions import read_excluded_cards
+
+    excluded = read_excluded_cards(config.forge_editions_path, config.forge_cards_path)
+    logger.info("%d excluded card(s), from %s and %s: a record acting through one, "
+                "or an altered copy of one, is written to no stratum.",
+                len(excluded), config.forge_editions_path, config.forge_cards_path)
+    return excluded
 
 
 def _precision_exit(config: BuildCorpusConfig, decisions: Decisions) -> int:
@@ -308,10 +324,12 @@ def _survey(
         "Surveyed %d record(s) in %d game(s); %d game(s) name a held-out card, "
         "%d have a random player; %d game(s) are placement candidates; %d "
         "turn-action record(s) are written nowhere; %d record(s) act through a "
-        "held-out text in a game naming no held-out card.",
+        "held-out text in a game naming no held-out card; %d record(s) act through "
+        "an excluded card.",
         totals.records, len(totals.games.games), len(totals.games.held_out),
         len(totals.games.random_player), len({r.game for r in totals.candidates}),
         sum(totals.turn_actions.values()), sum(totals.held_out_text_dropped.values()),
+        totals.excluded_card_records,
     )
     return survey
 

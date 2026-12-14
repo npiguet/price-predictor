@@ -160,3 +160,21 @@ class TestEpochSummariesOfBadEpochs:
         line = "epoch 3 | non-finite readings: card-disjoint 0 | game-disjoint 3"
 
         assert parse_epoch_summaries([line]) == []
+
+    def test_the_deviance_lines_are_no_summary_and_leave_the_epochs_fields(self) -> None:
+        from effects.application.control_score import ControlScore, StratumScore
+        from effects.application.run_reporter import format_deviance, format_deviance_items
+
+        card = StratumScore({}, {"deviance": {"gate": -0.25, "verdict.can_play": 0.5}},
+                            deviance_errors={"gate": 0.01, "verdict.can_play": 0.02})
+        control = ControlScore({"card-disjoint": card, "game-disjoint": card}, 0.5)
+        parts = format_parts({"gate": 1.0}, {"gate": 2.0})
+        lines = [*_epoch_line(4, 3.0, parts).splitlines(),
+                 *(f"12:00:01 epoch 4 | {line}"
+                   for line in [format_deviance(control), *format_deviance_items(control)])]
+
+        [summary] = parse_epoch_summaries(lines)
+
+        assert (summary.epoch, summary.card_disjoint) == (4, 3.0)
+        assert summary.fields == {"gate": (1.0, 50.0)}
+        assert parse_epoch_summaries(lines[2:]) == []

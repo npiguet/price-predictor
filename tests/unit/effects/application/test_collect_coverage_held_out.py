@@ -20,6 +20,7 @@ from tests.unit.effects.application.collect_coverage_support import (
     _texts_by_game,
 )
 from tests.unit.effects.builders import write_cut_gen3_fixture
+from tests.unit.effects.file_builders import FORGE_SOURCES
 
 
 class TestHeldOutExclusion:
@@ -342,6 +343,7 @@ class TestHeldOutRoundCaps:
                   return_value=_holding({"SP$ Alpha"})),
         ):
             collect_coverage.run(collect_coverage.CollectCoverageConfig(
+    **FORGE_SOURCES,
                 effect_records=tmp_path / "records", cards_folders=(cards,),
                 deck_holdout=DeckHoldout(only_cards=listed), min_text_games=0,
                 caps=caps, workers=1,

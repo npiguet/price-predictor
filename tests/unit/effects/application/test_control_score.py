@@ -50,6 +50,7 @@ from effects.domain.selection_set import (
     ProbeRecord,
     SampleRecord,
     SelectionSet,
+    SelectionSetError,
     TaggedRecord,
     item_key,
 )
@@ -182,7 +183,7 @@ def _half_rules(with_entities) -> dict:
 
 
 def _half_errors(stratum: str, half: str) -> dict:
-    errors = {item_key(stratum, half, DEVIANCE, name): {"hard": 0.05, "soft": 0.05}
+    errors = {item_key(stratum, half, DEVIANCE, name): {"hard": 0.05, "soft": 0.07}
               for name in KEPT_ITEMS}
     for name in ("affected_unkept", "verdict.affordable"):
         errors[item_key(stratum, half, DEVIANCE, name)] = {"hard": 0.5, "soft": 0.5}
@@ -228,7 +229,7 @@ def _selection(records) -> SelectionSet:
 
 #: The deviance items :func:`_selection` keeps: per-entity fields, the gate,
 #: a verdict field and two created-objects terms (``selection_set.deviance_item``).
-KEPT_ITEMS = (GATE_TERM, "zone_outcome", "damage_taken", "pt_change", "verdict.can_play",
+KEPT_ITEMS = (GATE_TERM, "zone_outcome", "damage_taken", "power_delta", "verdict.can_play",
               "verdict.trigger_fired", "created_objects.present", "created_objects.count")
 
 
@@ -381,6 +382,11 @@ class TestEveryHeadsTermsAreDevianceItems:
             assert "verdict.affordable" not in items
             assert "verdict.affordable" not in scorer.strata[stratum].kept_items
 
+    def test_each_kept_items_frozen_error_under_the_runs_mask_is_scored_beside_it(self, scored):
+        _, _, _, _, score = scored
+        for stratum in STRATA:
+            assert score.strata[stratum].deviance_errors == dict.fromkeys(KEPT_ITEMS, 0.05)
+
     def test_each_items_floor_is_the_constant_predictors_over_the_sample(self, scored):
         from effects.domain.loss_floor import TargetSample, constant_predictor_losses
         from effects.domain.selection_set import deviance_items
@@ -399,6 +405,14 @@ class TestEveryHeadsTermsAreDevianceItems:
         fields = tuple(spec for spec in cache.steps[0].fields)
         want = deviance_items(constant_predictor_losses(sample, fields=fields))
         assert floors["verdict.can_play"] == pytest.approx(want["verdict.can_play"])
+
+    def test_every_term_a_floor_scores_is_a_deviance_term(self, scored):
+        from effects.domain.loss_floor import deviance_terms
+
+        _, scorer, _, _, _ = scored
+        for cache in scorer.strata.values():
+            (floors,) = cache.floors.values()
+            assert set(floors) <= deviance_terms()
 
     def test_a_term_at_or_below_the_deviance_floor_is_left_out(self, run, scored):
         _, scorer, _, _, score = scored
@@ -461,6 +475,27 @@ class TestAnEmptyComponentExitsOne:
             _epoch(run, scorer)
         assert (raised.value.stratum, raised.value.half, raised.value.component) == (
             "card-disjoint", "selection", DEVIANCE)
+
+
+class TestADevianceItemNoTermHasRefusesAtStartup:
+    """A kept deviance item no shipped head's term is named (a selection set
+    frozen against an older output layout) would be skipped every epoch,
+    leaving the component a mean over fewer items than the set froze."""
+
+    @pytest.mark.parametrize("strict", [True, False])
+    def test_it_is_named_in_training_and_in_a_report(self, run, records, strict):
+        selection = _selection(records)
+        stale = {item_key(stratum, "selection", DEVIANCE, "created_objects.present_0"):
+                 {"hard": 0.05, "soft": 0.05} for stratum in STRATA}
+        selection = replace(selection,
+                            standard_errors={**selection.standard_errors, **stale})
+        with pytest.raises(SelectionSetError, match=r"created_objects\.present_0"):
+            _prepare(run, records, selection, strict=strict)
+
+    def test_an_item_the_freeze_did_not_keep_refuses_nothing(self, run, records):
+        """``affected_unkept`` names no term, and its error leaves it unread."""
+        scorer, _, _ = _prepare(run, records, _selection(records))
+        assert "affected_unkept" not in scorer.strata["card-disjoint"].kept_items
 
 
 def test_copies_are_counted_as_the_freeze_counts_them(records):

@@ -38,6 +38,7 @@ from effects.domain.selection_set import (
     RULE_TESTS,
     FrozenGrid,
     SelectionSet,
+    SelectionSetError,
     TaggedRecord,
     error_of,
     item_key,
@@ -133,11 +134,18 @@ class StratumCache:
     grids: dict[str, GridItem] = field(default_factory=dict)
     rules: dict[str, dict[str, OutputReading]] = field(default_factory=dict)
     steps: list = field(default_factory=list)
-    kept_items: frozenset[str] = frozenset()
+    #: Each deviance item the freeze kept, with its frozen standard error
+    #: under the run's mask.
+    kept_errors: dict[str, float] = field(default_factory=dict)
     left_out: dict[str, list[str]] = field(default_factory=lambda: defaultdict(list))
     floors: dict[tuple, dict[str, float]] = field(default_factory=dict)
     #: The deviance terms the last epoch found with a loss that is not finite.
     unreadable_terms: int = 0
+
+    @property
+    def kept_items(self) -> frozenset[str]:
+        """The deviance items the freeze kept."""
+        return frozenset(self.kept_errors)
 
     def position(self) -> int:
         self.values += 1
@@ -539,7 +547,9 @@ def _settle_and_check(cache: StratumCache, selection: SelectionSet, plan: Stratu
     """The deviance items the freeze kept, each rule's outputs settled, and
     every component checked for an item to read (raising on an empty one
     when strict, else logging it)."""
-    cache.kept_items = _kept_items(selection, cache.stratum, plan.mask, half=cache.half)
+    cache.kept_errors = _kept_errors(selection, cache.stratum, plan.mask, half=cache.half)
+    if DEVIANCE in cache.components:
+        _refuse_unknown_items(cache)
     _settle_rules(cache)
     empty = _empty_components(cache)
     if empty and plan.scope.strict:
@@ -554,6 +564,23 @@ def _settle_and_check(cache: StratumCache, selection: SelectionSet, plan: Stratu
         logger.info("Control score, %s: %d rule(s) or output(s) are left out (no output a head "
                     "reads, or a target the same in both polarities): %s", cache.stratum,
                     len(left_out), ", ".join(left_out[:12]))
+
+
+def _refuse_unknown_items(cache: StratumCache) -> None:
+    """Refuse kept deviance items no shipped head's term is named
+    (``loss_floor.deviance_terms``), naming them: the set was frozen against
+    another output layout, and each such item would be skipped every epoch,
+    the component a mean over fewer items than the set froze. Strict or
+    lenient alike, since the set itself is stale."""
+    from effects.domain.loss_floor import deviance_terms
+
+    unknown = sorted(cache.kept_items - deviance_terms())
+    if unknown:
+        raise SelectionSetError(
+            f"the selection set's {cache.stratum} {cache.half} deviance items "
+            f"{', '.join(unknown)} name no term a head scores: it was frozen against "
+            "another output layout. Freeze it again over the corpus "
+            "(scripts/effect_knowledge_probes/run.py --freeze-probe-set).")
 
 
 def _empty_components(cache: StratumCache) -> list[str]:
@@ -587,17 +614,18 @@ def _deviance_step(preparer: ScoringPreparer, sampled: list,
     return pack(preparer.prepare_scoring_step(sampled, union, class_weighted=True))
 
 
-def _kept_items(selection: SelectionSet, stratum: str, mask: str, *,
-                 half: str = SELECTION) -> frozenset[str]:
+def _kept_errors(selection: SelectionSet, stratum: str, mask: str, *,
+                 half: str = SELECTION) -> dict[str, float]:
     """The deviance items (every shipped head's output terms) the freeze
-    kept in ``half`` under ``mask``: those whose standard error is at most
-    the freeze's item target."""
+    kept in ``half`` under ``mask``, those whose standard error is at most
+    the freeze's item target, each with that standard error."""
     limit = float(selection.settings.get("max_item_error", 0.1))
     prefix = item_key(stratum, half, DEVIANCE, "")
-    kept = set()
+    kept = {}
     for key, error in selection.standard_errors.items():
         if not key.startswith(prefix) or not isinstance(error, dict):
             continue
-        if error_of(error.get(mask)) <= limit:
-            kept.add(key[len(prefix):])
-    return frozenset(kept)
+        value = error_of(error.get(mask))
+        if value <= limit:
+            kept[key[len(prefix):]] = value
+    return kept

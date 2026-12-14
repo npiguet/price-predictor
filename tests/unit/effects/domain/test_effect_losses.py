@@ -18,6 +18,8 @@ from effects.domain.output_layout import (
     CREATED_OBJECT_SLOTS,
     CREATED_OBJECTS_WIDTH,
     CREATED_SLOT_WIDTH,
+    CREATED_TERM_COLUMNS,
+    CREATED_TERMS,
     DISPERSED_FIELDS,
     FIELD_SLICES,
     FIELDS_BY_NAME,
@@ -28,6 +30,7 @@ from effects.domain.output_layout import (
     VERDICT_LAYOUT,
     VERDICT_WIDTH,
     ZONE_OUTCOMES,
+    CreatedTerm,
     FieldType,
 )
 from effects.domain.record_head_losses import (
@@ -35,6 +38,7 @@ from effects.domain.record_head_losses import (
     HeadScoring,
     RecordHeadTargets,
     created_objects_loss,
+    created_objects_terms,
     verdict_loss,
 )
 from effects.domain.text_head_losses import api_loss, mlm_loss
@@ -289,6 +293,32 @@ class TestLosses:
             assert created_objects_loss(
                 wrong, CreatedTargets(target), HeadScoring(log_dispersion=CREATED),
             ) > baseline
+
+    def test_the_created_objects_head_has_one_term_per_list(self):
+        """Each list of a slot's columns is one term, as a per-entity
+        multi-binary field is: the 565 subtype columns weigh one term, not 565."""
+        assert CREATED_TERMS == (
+            "present", "scripted", "count", "power", "toughness", "counters",
+            "other_controller", "kind", "types", "subtypes", "keywords", "overflow",
+        )
+
+    def test_a_created_objects_term_sums_its_columns_over_every_slot(self):
+        generator = torch.Generator().manual_seed(4)
+        prediction = torch.randn(3, CREATED_OBJECTS_WIDTH, generator=generator)
+        target = torch.rand(3, CREATED_OBJECTS_WIDTH, generator=generator).round()
+        known = torch.rand(3, CREATED_OBJECTS_WIDTH, generator=generator).round()
+        terms = created_objects_terms(
+            prediction, CreatedTargets(target, known=known), HeadScoring(log_dispersion=CREATED),
+        )
+        span = CREATED_TERM_COLUMNS[CreatedTerm.SUBTYPES]
+        columns = [slot * CREATED_SLOT_WIDTH + column for slot in range(CREATED_OBJECT_SLOTS)
+                   for column in range(span.start, span.stop)]
+        expected = (functional.binary_cross_entropy_with_logits(
+            prediction[:, columns], target[:, columns], reduction="none",
+        ) * known[:, columns]).sum()
+        assert terms.shape == (len(CREATED_TERMS),)
+        assert float(terms[CREATED_TERMS.index("subtypes")]) == pytest.approx(
+            float(expected), rel=1e-5)
 
     def test_verdict_loss_skips_records_with_no_verdict(self):
         prediction = torch.zeros(2, VERDICT_WIDTH)

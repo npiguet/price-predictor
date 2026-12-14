@@ -10,7 +10,7 @@ import pytest
 from effects.application.collect_coverage import CollectCoverageConfig
 from tests.unit.effects.application.collect_coverage_support import _two_cards
 from tests.unit.effects.domain.test_coverage import _record
-from tests.unit.effects.file_builders import PlainShard, write_plain_shard
+from tests.unit.effects.file_builders import FORGE_SOURCES, PlainShard, write_plain_shard
 from tests.unit.effects.record_builders import make_entity
 
 
@@ -28,6 +28,7 @@ class TestTheDeckFileIsTheRunsOwn:
         )
         with patch.object(collect_coverage, "consult_castability", return_value={}):
             collect_coverage.run(CollectCoverageConfig(
+    **FORGE_SOURCES,
                 effect_records=tmp_path / "records", cards_folders=(cards,),
                 target_records=1, decks_per_round=1, no_progress_rounds=1, workers=1,
             ))
@@ -64,6 +65,7 @@ class TestCountFrom:
 
         with patch.object(collect_coverage, "consult_castability", return_value={}):
             collect_coverage.run(CollectCoverageConfig(
+    **FORGE_SOURCES,
                 effect_records=tmp_path / "records", cards_folders=(cards,),
                 count_from=(earlier,), target_records=5, decks_per_round=2,
                 no_progress_rounds=1, workers=1,
@@ -86,6 +88,7 @@ class TestCountFrom:
     def test_a_missing_directory_is_refused(self, tmp_path):
         with pytest.raises(ValueError, match="no such directory"):
             CollectCoverageConfig(
+    **FORGE_SOURCES,
                 effect_records=tmp_path / "records", count_from=(tmp_path / "absent",),
             )
 
@@ -97,6 +100,7 @@ class TestWhatTheRunItselfPlayedAndWrote:
     def _config(self, tmp_path):
         cards = _two_cards(tmp_path, "aa", "bb")
         return CollectCoverageConfig(
+    **FORGE_SOURCES,
             effect_records=tmp_path / "records", cards_folders=(cards,),
             target_records=1, decks_per_round=2, no_progress_rounds=1, workers=1,
         )
