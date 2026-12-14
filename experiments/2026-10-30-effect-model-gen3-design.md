@@ -2393,6 +2393,10 @@ baseline. The catalogue and collection items below it stay open.**
   token, type and power-and-toughness columns only where an object fills it. Then check whether its
   yes-or-no fields still fall below a constant, and whether they fail by predicting objects that are
   not created or by missing those that are.
+- **Train the per-entity counter changes as one term in run 2**, summed over the 232 counter types
+  with one denominator, as `subtypes_gained` is over its subtypes. An event changes one or two
+  counter types out of several hundred, and in run 1 the rarest types each counted up to 25 times
+  per nat.
 - **Make evasion, blocking legality, coloured mana and first strike learnable**, starting from
   what the grids, gate 2 and explained deviance name.
 
