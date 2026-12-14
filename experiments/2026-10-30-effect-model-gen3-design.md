@@ -2397,6 +2397,20 @@ baseline. The catalogue and collection items below it stay open.**
   with one denominator, as `subtypes_gained` is over its subtypes. An event changes one or two
   counter types out of several hundred, and in run 1 the rarest types each counted up to 25 times
   per nat.
+- **In run 3, predict a counter change in three steps, and score each counter type, token type,
+  subtype and keyword against its name's embedding.** The first step says whether any counter
+  changed on the entity. The second says which types changed, one yes-or-no per type, trained only
+  where the first step is yes. The third says by how much, trained only on the types that changed.
+  In run 2 every counter type trains a zero on every entity the affected gate marks, a creature that
+  only took damage included. Each type keeps a yes-or-no of its own, so a proliferate that moves two
+  counter types is two yeses, as a token with two subtypes is. The created-objects head already
+  trains its lists only on a slot an object fills, so it takes the embedding scoring alone. A type
+  scored against the ability encoder's token vectors for its name reaches a card training never
+  saw through the word in its text, "create a 1/1 Thopter". A counter type scored against the board
+  input's row for that type lets proliferate match the types the permanent already holds.
+- **Keep a softmax over the types as the lossy alternative in run 3.** Its target splits evenly over
+  the types that changed, and a separate output says how many changed. It loses the probability
+  that a given type changes, which the probes and gates read.
 - **Make evasion, blocking legality, coloured mana and first strike learnable**, starting from
   what the grids, gate 2 and explained deviance name.
 
