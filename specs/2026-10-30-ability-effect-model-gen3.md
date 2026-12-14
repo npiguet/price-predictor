@@ -1331,6 +1331,10 @@ added.
 
 - Each output field's loss is divided by the loss of its constant prediction on the same
   records, with that denominator clamped below at `--deviance-floor`.
+- The per-entity counter fields, `counters_delta_<type>` for every counter type and
+  `counters_delta_other`, are one term, `counters_delta`: their losses are summed and
+  divided by one denominator, the sum of each field's constant-prediction loss. Each field
+  keeps its own columns, targets and dispersion.
 - The constant prediction is computed under the same distribution as the field's own
   loss.
 - The records are a seeded sample of training steps, prepared as training prepares them:
@@ -1384,7 +1388,7 @@ and the gen-2 spec's patience and `resume-best.pt` rules, which read that loss.
   - the rule tests (§ 14.4), each rule counting equally;
   - the mean of every output field's explained deviance, each field counting equally. The
     output fields are the ones § 13.2 divides, in every shipped head: the per-entity
-    fields and gate, the verdict and global fields, and the created-objects head's terms
+    fields and gate, the counter fields as their one term, the verdict and global fields, and the created-objects head's terms
     (§ 11.3). A field whose constant-prediction loss is at or below `--deviance-floor` is
     left out of the mean. A selection set keeping a field no shipped head has (one frozen
     against another output layout) is refused when the score starts, naming the field.

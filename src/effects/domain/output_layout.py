@@ -254,6 +254,10 @@ class FieldSpec:
     #: legal target that nothing affected, and a playability record trains
     #: no gate at all.
     gated: bool = True
+    #: The loss term the field's loss is summed into, where it shares one
+    #: with the fields of its kind (every counter type's
+    #: :data:`COUNTERS_DELTA_TERM`); None for a term of its own.
+    loss_term: str | None = None
     #: The supervising classes whose records give the silent value: every one
     #: but a cost half, which supervises only what its payment wrote.
     silent_by: frozenset[SamplingClass] = field(init=False, repr=False, compare=False)
@@ -264,6 +268,12 @@ class FieldSpec:
         if not isinstance(self.type, FieldType):
             raise ValueError(f"unhandled field type {self.type}")
         object.__setattr__(self, "silent_by", self.supervised_by - _COST_HALVES)
+
+    @property
+    def term(self) -> str:
+        """The loss term the field's loss is summed into, with one
+        denominator (FR-062): its own name unless it shares one."""
+        return self.loss_term or str(self.name)
 
     @property
     def arity(self) -> int:
@@ -311,6 +321,13 @@ class FieldSpec:
 OTHER_COUNTER = "OTHER"
 
 
+#: The one loss term every counter type's field is summed into, as a
+#: multi-binary field's members are: an event moves one or two of the 232
+#: types, and a term per type gives each rare type a denominator of its own,
+#: clamped at ``--deviance-floor``.
+COUNTERS_DELTA_TERM = "counters_delta"
+
+
 def counter_field(counter_type: str) -> str:
     """The generated per-entity field one counter type's changes land in."""
     return f"counters_delta_{counter_type.lower().replace(' ', '_')}"
@@ -351,6 +368,7 @@ def _counter_fields() -> tuple[FieldSpec, ...]:
             group=FieldGroup.SPARSE,
             supervised_by=_PAID,
             silent=0.0,
+            loss_term=COUNTERS_DELTA_TERM,
         )
         for name in (*OUTPUT_COUNTER_TYPES, OTHER_COUNTER)
     )
@@ -547,8 +565,14 @@ FIELDS_BY_NAME: dict[str, FieldSpec] = {s.name: s for s in PER_ENTITY_FIELDS}
 #: The gate's name among the per-entity head's loss terms.
 GATE_TERM = "gate"
 #: The per-entity head's loss terms in the order a per-term vector holds them:
-#: the gate, then every field in head order.
-PER_ENTITY_TERMS: tuple[str, ...] = (GATE_TERM, *(str(s.name) for s in PER_ENTITY_FIELDS))
+#: the gate, then each field's term (:attr:`FieldSpec.term`) where its first
+#: field stands in head order.
+PER_ENTITY_TERMS: tuple[str, ...] = (GATE_TERM, *dict.fromkeys(s.term for s in PER_ENTITY_FIELDS))
+#: ``term -> the fields summed into it``, in head order, the gate's none.
+PER_ENTITY_TERM_FIELDS: dict[str, tuple[str, ...]] = {
+    term: tuple(str(s.name) for s in PER_ENTITY_FIELDS if s.term == term)
+    for term in PER_ENTITY_TERMS[1:]
+}
 
 
 def _dispersed_fields() -> tuple[str, ...]:

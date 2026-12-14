@@ -217,7 +217,8 @@ scream scroll shell shield shred silver skewer sleep slumber sleight slime soul 
 stash storage story strife study stun supply takeover task theft tide time tower training trap
 treasure unity unlock valor velocity verse vitality vortex voyage wage winch wind wish wreck
 contract energy experience poison rad ticket, and `other` (keyword counters such as a flying
-counter, and any unlisted type). Mana-colour family `mana_delta_<colour>`: `mana_delta_w`,
+counter, and any unlisted type). The family is one loss term, `counters_delta`: its fields'
+losses are summed under one denominator. Mana-colour family `mana_delta_<colour>`: `mana_delta_w`,
 `mana_delta_u`, `mana_delta_b`, `mana_delta_r`, `mana_delta_g`, `mana_delta_c`.
 
 ### Legality fields (per entity, gate-free, no silent value)

@@ -60,8 +60,9 @@ class _ChunkOutputs:
 
 
 def _record_losses(row: int, chunk: _ChunkOutputs) -> dict[str, float]:
-    """One record's per-entity loss by field: ``per_entity_loss`` on it alone,
-    so the breakdowns cannot drift from what training minimized. A field with
+    """One record's per-entity loss by term (every counter type's field
+    summed into ``counters_delta``): ``per_entity_loss`` on it alone,
+    so the breakdowns cannot drift from what training minimized. A term with
     no supervised entity is left out rather than reported as zero, the gate
     included: a record that scores no gate entity (a playability record) has no
     ``gate`` key. A record that supervises no term at all has no ``total``

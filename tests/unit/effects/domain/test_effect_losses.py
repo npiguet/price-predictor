@@ -129,6 +129,49 @@ class TestLosses:
         assert parts.names == ("gate", *(spec.name for spec in fields))
         assert parts.as_dict() == pytest.approx(expected, rel=1e-6)
 
+    def test_every_counter_type_is_summed_into_one_term_and_one_denominator(self):
+        """An event moves one or two of the 232 counter types: their fields
+        share one term, reported once and divided by one denominator."""
+        from effects.domain.output_layout import (
+            COUNTERS_DELTA_TERM,
+            PER_ENTITY_TERMS,
+            counter_field,
+        )
+
+        torch.manual_seed(6)
+        outputs = torch.randn(2, 3, PER_ENTITY_WIDTH)
+        names = (counter_field("P1P1"), "tap_state", counter_field("CHARGE"))
+        fields = tuple(FIELDS_BY_NAME[name] for name in names)
+        values = {name: torch.randint(-2, 3, (2, 3)).float() for name in names}
+        values["tap_state"] = values["tap_state"].clamp(0, 1)
+        targets = make_entity_targets(torch.ones(2, 3), values)
+        _, parts = per_entity_loss(
+            outputs, targets,
+            EntityLossScoring(fields=fields, log_dispersion=DISPERSION, report_parts=True),
+        )
+
+        flat = outputs.reshape(6, PER_ENTITY_WIDTH)
+
+        def alone(name):
+            start, end = FIELD_SLICES[name]
+            return float(field_loss(FIELDS_BY_NAME[name], flat[:, start:end],
+                                    values[name].reshape(6), log_dispersion=ONE)) / 2
+
+        assert parts.names == ("gate", COUNTERS_DELTA_TERM, "tap_state")
+        assert parts.as_dict()[COUNTERS_DELTA_TERM] == pytest.approx(
+            alone(names[0]) + alone(names[2]), rel=1e-6)
+        assert counter_field("P1P1") not in PER_ENTITY_TERMS
+
+        scale = torch.ones(len(PER_ENTITY_TERMS))
+        scale[PER_ENTITY_TERMS.index(COUNTERS_DELTA_TERM)] = 0.0
+        scaled_total, _ = per_entity_loss(
+            outputs, targets,
+            EntityLossScoring(fields=fields, log_dispersion=DISPERSION, scale=scale),
+        )
+        reported = parts.as_dict()
+        assert float(scaled_total) == pytest.approx(
+            reported["gate"] + reported["tap_state"], rel=1e-6)
+
     def test_the_total_is_the_same_either_way(self):
         """Reporting must not change what is optimized."""
         outputs = self._outputs()

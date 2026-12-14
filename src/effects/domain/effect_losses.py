@@ -86,17 +86,17 @@ class FieldGroupPlan:
 class EntityLossPlan:
     """What the per-entity loss reads off one batch's targets, picked on the
     host: where the gate trains, with its targets and weights, each scored
-    group of fields (:class:`FieldGroupPlan`), the scored fields' names in
-    the step's field order, the permutation from group order to that order
-    (None when they agree), and every term's index in
-    :data:`PER_ENTITY_TERMS`, the gate's first."""
+    group of fields (:class:`FieldGroupPlan`), the scored fields' loss terms
+    (:attr:`FieldSpec.term`) in the step's field order, the 0/1
+    matrix summing the fields, in group order, into those terms, and every
+    term's index in :data:`PER_ENTITY_TERMS`, the gate's first."""
 
     gate_rows: torch.Tensor
     gate_target: torch.Tensor
     gate_weights: torch.Tensor | None
     groups: tuple[FieldGroupPlan, ...]
     names: tuple[str, ...]
-    order: torch.Tensor | None
+    term_sums: torch.Tensor
     term_index: torch.Tensor
 
     @classmethod
@@ -110,18 +110,19 @@ class EntityLossPlan:
                 spec for spec in fields if spec.name in targets.fields.values])
             if (plan := _group_plan(targets, group)) is not None
         ]
-        named = [name for plan in groups for name in plan.names]
-        position = {spec.name: index for index, spec in enumerate(fields)}
-        permutation = sorted(range(len(named)), key=lambda i: position[named[i]])
-        names = tuple(named[i] for i in permutation)
+        term = {spec.name: spec.term for spec in fields}
+        term_of = [term[name] for plan in groups for name in plan.names]
+        named = set(term_of)
+        names = tuple(dict.fromkeys(spec.term for spec in fields if spec.term in named))
+        position = {term: index for index, term in enumerate(names)}
+        term_sums = torch.zeros(len(names), len(term_of))
+        term_sums[[position[term] for term in term_of], range(len(term_of))] = 1.0
         return cls(
             gate_rows=scored,
             gate_target=targets.gate.detach().cpu().flatten().index_select(0, scored).float(),
             gate_weights=(None if weights is None
                           else weights.flatten().index_select(0, scored)),
-            groups=tuple(groups), names=names,
-            order=(None if permutation == list(range(len(named)))
-                   else torch.tensor(permutation)),
+            groups=tuple(groups), names=names, term_sums=term_sums,
             term_index=torch.tensor([_PER_ENTITY_TERM_INDEX[name]
                                      for name in (GATE_TERM, *names)]),
         )
@@ -246,19 +247,22 @@ def _same_kind(fields) -> list[list[FieldSpec]]:
 def _field_sums(
     flat_outputs: torch.Tensor, plan: EntityLossPlan, log_dispersion: torch.Tensor | None,
 ) -> torch.Tensor:
-    """Each scored field's loss summed over the entities it is scored at, as
-    one vector in ``plan.names`` order.
+    """Each scored term's loss, its fields' losses summed over the entities
+    each is scored at, as one vector in ``plan.names`` order.
 
     Fields of one type and width are scored together, over every entity any
     of them is scored at, each weighted 1 where it is scored and 0 elsewhere:
     the sums the field-by-field loop takes, at one call per group. A field
-    the rule mask weighs (FR-061) takes its weight where it is scored.
+    the rule mask weighs (FR-061) takes its weight where it is scored. The
+    fields' sums reach their terms through ``plan.term_sums``: a product
+    summed in float32, outside autocast's reach, in an order that does not
+    vary from run to run as an ``index_add`` on the GPU would.
     """
     if not plan.groups:
         return flat_outputs.new_zeros(0, dtype=torch.float32)
     stacked = torch.cat([_group_sums(flat_outputs, group, log_dispersion)
                          for group in plan.groups])
-    return stacked if plan.order is None else stacked.index_select(0, plan.order)
+    return (plan.term_sums * stacked).sum(1)
 
 
 def _group_sums(

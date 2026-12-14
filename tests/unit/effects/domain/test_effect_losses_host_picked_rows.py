@@ -138,7 +138,8 @@ class TestHostPickedRowsMatchBooleanMasks:
             if not where.any():
                 continue
             start, end = FIELD_SLICES[spec.name]
-            expected[spec.name] = float(field_loss(
+            # The counter types' fields share one term.
+            expected[spec.term] = expected.get(spec.term, 0.0) + float(field_loss(
                 spec, outputs[..., start:end][where], everywhere.values[spec.name][where],
                 log_dispersion=(
                     self.DISPERSION[DISPERSION_INDEX[spec.name]]

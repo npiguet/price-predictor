@@ -3,23 +3,25 @@ each rule-mask mode: the reader ``freeze_selection_set`` takes for an output
 field's worst-case standard error (research E4).
 
 E4's loss-ratio bound clusters ``w_i·ℓ_i`` by game, ``ℓ_i`` the constant
-prediction's loss on record i and ``w_i`` the record's weight in the
-component. Here ``ℓ_i`` is a head's own loss term at the sample's best
-constant, fitted over the whole sample as ``loss_floor`` fits it (a rate,
-class frequencies or a mean, a count's dispersion by moments and Newton
-steps): for a per-entity field summed over the entities the record scores it
-at, for a verdict or global field at the record, for a created-objects term
-summed over the record's slots. ``w_i`` is the copy's ``curation.class_weight``
-(FR-059a) times its weight under the mode (``rule_mask.copy_weights``): a
-verdict or global field's own, the created-objects head's whole (the map
-names that head whole); the affected gate, which the hard mask trains on a
-drawn rule's entities alone, weighs the share of the record's gate entities
-the rule names. Every constant is fitted with each copy at its class weight,
-so a copy of class weight k reads as k repeated copies; the mode's weight
-stays out of the fit, which serves both modes.
+prediction's loss on record i and ``w_i`` the record's weight in the component.
+Here ``ℓ_i`` is a head's own loss term at the sample's best constant, fitted
+over the whole sample as ``loss_floor`` fits it (a rate, class frequencies or a
+mean, a count's dispersion by moments and Newton steps): for a per-entity field
+summed over the entities the record scores it at, for a verdict or global field
+at the record, for a created-objects term summed over the record's slots; a
+per-entity term several fields share (every counter type's,
+``output_layout.COUNTERS_DELTA_TERM``) sums its fields'. ``w_i`` is the copy's
+``curation.class_weight`` (FR-059a) times its weight under the mode
+(``rule_mask.copy_weights``): a verdict or global field's own, the
+created-objects head's whole (the map names that head whole); the affected
+gate, which the hard mask trains on a drawn rule's entities alone, weighs the
+share of the record's gate entities the rule names. Every constant is fitted
+with each copy at its class weight, so a copy of class weight k reads as k
+repeated copies; the mode's weight stays out of the fit, which serves both
+modes.
 
 Every shipped head's terms are items, named by ``selection_set.deviance_item``
-(a per-entity field by its name, any other head's term ``<head>.<term>``):
+(a per-entity term by its name, any other head's term ``<head>.<term>``):
 the terms the loss denominators divide by.
 
 Targets come unmasked from the scoring step, and each mode's weight is
@@ -181,16 +183,22 @@ class _Gathered:
 
     def _field_losses(self, specs: Mapping[str, FieldSpec],
                       sample: _Sample) -> dict[str, dict[str, list[float]]]:
-        out: dict[str, dict[str, list[float]]] = {}
+        """The gate's and each per-entity term's losses by mode, a term
+        several fields share (:attr:`FieldSpec.term`) summing theirs, each
+        field at its own mode weight."""
+        sums: dict[str, dict[str, torch.Tensor]] = {}
         for name, parts in self.rows.items():
             index = torch.cat([part[0] for part in parts])
             target = torch.cat([part[1] for part in parts])
-            per_record = _per_record_losses(specs.get(name), target, index, sample
-                                            ) * sample.classes
-            out[name] = {mode: (per_record * torch.tensor(
-                self._mode_weights(name, mode), dtype=torch.float64)).tolist()
-                for mode in self.modes}
-        return out
+            spec = specs.get(name)
+            per_record = _per_record_losses(spec, target, index, sample) * sample.classes
+            term = sums.setdefault(name if spec is None else spec.term, {})
+            for mode in self.modes:
+                weighed = per_record * torch.tensor(
+                    self._mode_weights(name, mode), dtype=torch.float64)
+                term[mode] = weighed if mode not in term else term[mode] + weighed
+        return {term: {mode: losses.tolist() for mode, losses in by_mode.items()}
+                for term, by_mode in sums.items()}
 
     def _head_item_losses(self, sample: _Sample) -> dict[str, dict[str, list[float]]]:
         out: dict[str, dict[str, list[float]]] = {}

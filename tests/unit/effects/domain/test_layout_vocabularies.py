@@ -274,3 +274,20 @@ def test_the_created_objects_head_records_its_terms_and_their_columns():
     assert [name.split("=", 1)[1] for name in recorded if "=" in name] == list(
         CREATED_SLOT_COLUMNS)
     assert f"subtypes=subtype_{SUBTYPES_CHANGED[0]}" in recorded
+
+
+def test_the_per_entity_head_records_the_term_each_counter_field_shares():
+    """Every counter type's field is summed into one loss term: a regrouping
+    changes the terms a run's denominators are keyed by, so it is recorded."""
+    from effects.domain.checkpoint_layout import LAYOUT_VOCABULARIES
+    from effects.domain.output_layout import (
+        COUNTERS_DELTA_TERM,
+        PER_ENTITY_TERM_FIELDS,
+        counter_field,
+    )
+
+    recorded = dict(LAYOUT_VOCABULARIES)["per_entity_head"]
+    shared = [name.split("~") for name in recorded if "~" in name]
+    assert {term for _, term in shared} == {COUNTERS_DELTA_TERM}
+    assert tuple(name for name, _ in shared) == PER_ENTITY_TERM_FIELDS[COUNTERS_DELTA_TERM]
+    assert f"{counter_field('P1P1')}~{COUNTERS_DELTA_TERM}" in recorded

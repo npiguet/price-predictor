@@ -1368,6 +1368,10 @@ and that the reporting half never enters the control score.
   exclusion from the rule tests (FR-009, FR-072).
 - **FR-062**: Each output field's loss MUST be divided by the loss of its constant prediction on the
   same records under the same distribution, clamped below at `--deviance-floor` (default 0.04 nats).
+  A field family that is one term MUST be divided as one: the per-entity counter fields
+  (`counters_delta_<type>` and `counters_delta_other`, term `counters_delta`) and each list of a
+  created-objects slot's columns, summed over the slots, the denominator the sum of the members'
+  constant-prediction losses.
 - **FR-063**: Count and amount fields MUST be scored by a negative binomial likelihood in place of
   the Poisson. Gate 1's deviance margin MUST read the negative binomial deviance as the mean over the
   magnitude fields of each field's mean deviance, leaving out a field whose constant-prediction
@@ -1401,8 +1405,9 @@ and that the reporting half never enters the control score.
   every cell, averaged; the rule tests, each rule counting equally; the mean explained deviance over
   fields, leaving out any field whose constant-prediction loss is at or below `--deviance-floor`. The
   fields are every shipped head's output terms, the ones FR-062's denominators divide: the per-entity
-  head's fields and gate, the verdict head's fields at `[ACT]`, the global head's at `[GLOBAL]`, and
-  the created-objects head's slot columns and overflow flag.
+  head's terms and gate (the counter fields as `counters_delta`), the verdict head's fields at
+  `[ACT]`, the global head's at `[GLOBAL]`, and the created-objects head's terms, one per list of a
+  slot's columns, and its overflow flag.
   Rescaling: AUC as 2 × AUC − 1; R² and explained deviance as is; a grid as one minus the ratio of
   its mean absolute error to the error of predicting the grid's mean outcome in every cell.
 - **FR-068a**: The validation strata MUST be curated balanced, by four rules:

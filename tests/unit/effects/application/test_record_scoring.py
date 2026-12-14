@@ -158,7 +158,8 @@ class TestPerRecordLosses:
                 if not bool(where.any()):
                     continue
                 start, end = FIELD_SLICES[spec.name]
-                expected[spec.name] = float(field_loss(
+                # The counter types' fields share one term.
+                expected[spec.term] = expected.get(spec.term, 0.0) + float(field_loss(
                     spec, outputs[row, :, start:end][where],
                     values[spec.name][row][where],
                     log_dispersion=(

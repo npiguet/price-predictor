@@ -98,9 +98,13 @@ def _field_names(name: str, field_type: FieldType, classes: Iterable[str] = (),
 
 
 def _per_entity_head() -> tuple[str, ...]:
+    """The gate, then each field's columns, a field that shares a loss term
+    followed by ``<field>~<term>``: the columns the head's weights hang on and
+    the terms its loss denominators are keyed by."""
     return (GATE_TERM, *(
         name for spec in PER_ENTITY_FIELDS
-        for name in _field_names(spec.name, spec.type, spec.classes)
+        for name in (*_field_names(spec.name, spec.type, spec.classes),
+                     *((f"{spec.name}~{spec.term}",) if spec.loss_term else ()))
     ))
 
 
