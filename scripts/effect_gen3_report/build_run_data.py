@@ -14,7 +14,8 @@ Reads, for the training run ``models/effects/gen3/effect-model/<run>``:
 - the cache run ``output/effects/gen3/cache/<run>/<epoch-dir>``: the variance
   of ``e`` over the unique ability texts, by principal component;
 - the relation tables of the checkpoint the epoch directory holds, per type;
-- the same reports run's relation ablation and anthem probe.
+- the same reports run's relation ablation and anthem probe, and the relation-size
+  probe of every epoch it probed.
 
 Every file has a ``run`` column; rows of other runs already in a file are kept,
 so each run is added once. Writes into
@@ -308,6 +309,18 @@ def anthem(report: Path) -> list[dict]:
     return rows
 
 
+def relation_size(reports_run: Path) -> list[dict]:
+    """The relation-size probe of every probed epoch of the reports run: per
+    epoch, layer and measure, how large the relations are beside the slots."""
+    rows = []
+    for table in sorted(reports_run.glob("*/relation-size/relation_size.csv")):
+        with open(table, newline="", encoding="utf-8") as handle:
+            rows += [{"epoch": int(row["epoch"]), "layer": int(row["layer"]),
+                      "measure": row["measure"], "value": float(row["value"])}
+                     for row in csv.DictReader(handle)]
+    return sorted(rows, key=lambda row: (row["epoch"], row["layer"]))
+
+
 def relation_ablation(report: Path) -> list[dict]:
     """The relation ablation's items and summaries, one row per variant,
     stratum, component and item."""
@@ -344,6 +357,7 @@ def main() -> None:
     write_rows("gen3-probes.csv", run, gen3_probes(report))
     write_rows("relation-ablation.csv", run, relation_ablation(report))
     write_rows("anthem.csv", run, anthem(report))
+    write_rows("relation-size.csv", run, relation_size(gen3 / "reports" / run))
     (DATA / "sources.json").write_text(json.dumps({
         run: {"checkpoint": args.checkpoint.as_posix(), "epoch_dir": args.epoch_dir}},
         indent=2) + "\n", encoding="utf-8")

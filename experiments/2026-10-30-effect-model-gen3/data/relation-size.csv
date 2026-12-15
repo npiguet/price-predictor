@@ -1,0 +1,163 @@
+run,epoch,layer,measure,value
+2026-12-09-rule-mask-hard,33,0,bonus,0.185836
+2026-12-09-rule-mask-hard,33,0,ordinary score,1.547039
+2026-12-09-rule-mask-hard,33,0,row spread,1.479709
+2026-12-09-rule-mask-hard,33,0,"bonus / spread, 90th percentile",0.296691
+2026-12-09-rule-mask-hard,33,0,value share,0.108812
+2026-12-09-rule-mask-hard,33,0,weight on linked pairs,0.013733
+2026-12-09-rule-mask-hard,33,0,"weight on linked pairs, relations off",0.011166
+2026-12-09-rule-mask-hard,33,0,rows above 0.9,0.084522
+2026-12-09-rule-mask-hard,33,0,"rows above 0.9, relations off",0.084135
+2026-12-09-rule-mask-hard,33,1,bonus,0.17469
+2026-12-09-rule-mask-hard,33,1,ordinary score,1.717952
+2026-12-09-rule-mask-hard,33,1,row spread,1.476164
+2026-12-09-rule-mask-hard,33,1,"bonus / spread, 90th percentile",0.508859
+2026-12-09-rule-mask-hard,33,1,value share,0.094697
+2026-12-09-rule-mask-hard,33,1,weight on linked pairs,0.020015
+2026-12-09-rule-mask-hard,33,1,"weight on linked pairs, relations off",0.014643
+2026-12-09-rule-mask-hard,33,1,rows above 0.9,0.029461
+2026-12-09-rule-mask-hard,33,1,"rows above 0.9, relations off",0.028504
+2026-12-09-rule-mask-hard,33,2,bonus,0.313032
+2026-12-09-rule-mask-hard,33,2,ordinary score,2.810295
+2026-12-09-rule-mask-hard,33,2,row spread,1.857887
+2026-12-09-rule-mask-hard,33,2,"bonus / spread, 90th percentile",0.388133
+2026-12-09-rule-mask-hard,33,2,value share,0.098965
+2026-12-09-rule-mask-hard,33,2,weight on linked pairs,0.017618
+2026-12-09-rule-mask-hard,33,2,"weight on linked pairs, relations off",0.014122
+2026-12-09-rule-mask-hard,33,2,rows above 0.9,0.076582
+2026-12-09-rule-mask-hard,33,2,"rows above 0.9, relations off",0.074817
+2026-12-09-rule-mask-hard,33,3,bonus,0.273868
+2026-12-09-rule-mask-hard,33,3,ordinary score,2.932099
+2026-12-09-rule-mask-hard,33,3,row spread,1.889198
+2026-12-09-rule-mask-hard,33,3,"bonus / spread, 90th percentile",0.510282
+2026-12-09-rule-mask-hard,33,3,value share,0.093048
+2026-12-09-rule-mask-hard,33,3,weight on linked pairs,0.018561
+2026-12-09-rule-mask-hard,33,3,"weight on linked pairs, relations off",0.014327
+2026-12-09-rule-mask-hard,33,3,rows above 0.9,0.137298
+2026-12-09-rule-mask-hard,33,3,"rows above 0.9, relations off",0.13799
+2026-12-09-rule-mask-hard,33,4,bonus,0.204565
+2026-12-09-rule-mask-hard,33,4,ordinary score,3.163095
+2026-12-09-rule-mask-hard,33,4,row spread,1.911285
+2026-12-09-rule-mask-hard,33,4,"bonus / spread, 90th percentile",0.650629
+2026-12-09-rule-mask-hard,33,4,value share,0.100392
+2026-12-09-rule-mask-hard,33,4,weight on linked pairs,0.016885
+2026-12-09-rule-mask-hard,33,4,"weight on linked pairs, relations off",0.014955
+2026-12-09-rule-mask-hard,33,4,rows above 0.9,0.109387
+2026-12-09-rule-mask-hard,33,4,"rows above 0.9, relations off",0.10633
+2026-12-09-rule-mask-hard,33,5,bonus,0.137725
+2026-12-09-rule-mask-hard,33,5,ordinary score,5.599863
+2026-12-09-rule-mask-hard,33,5,row spread,2.276217
+2026-12-09-rule-mask-hard,33,5,"bonus / spread, 90th percentile",0.295091
+2026-12-09-rule-mask-hard,33,5,value share,0.089697
+2026-12-09-rule-mask-hard,33,5,weight on linked pairs,0.021367
+2026-12-09-rule-mask-hard,33,5,"weight on linked pairs, relations off",0.018409
+2026-12-09-rule-mask-hard,33,5,rows above 0.9,0.347855
+2026-12-09-rule-mask-hard,33,5,"rows above 0.9, relations off",0.341838
+2026-12-09-rule-mask-hard,59,0,bonus,0.275449
+2026-12-09-rule-mask-hard,59,0,ordinary score,1.333004
+2026-12-09-rule-mask-hard,59,0,row spread,1.382328
+2026-12-09-rule-mask-hard,59,0,"bonus / spread, 90th percentile",0.430225
+2026-12-09-rule-mask-hard,59,0,value share,0.174351
+2026-12-09-rule-mask-hard,59,0,weight on linked pairs,0.015642
+2026-12-09-rule-mask-hard,59,0,"weight on linked pairs, relations off",0.010891
+2026-12-09-rule-mask-hard,59,0,rows above 0.9,0.090486
+2026-12-09-rule-mask-hard,59,0,"rows above 0.9, relations off",0.089953
+2026-12-09-rule-mask-hard,59,1,bonus,0.298718
+2026-12-09-rule-mask-hard,59,1,ordinary score,1.566465
+2026-12-09-rule-mask-hard,59,1,row spread,1.397758
+2026-12-09-rule-mask-hard,59,1,"bonus / spread, 90th percentile",0.852687
+2026-12-09-rule-mask-hard,59,1,value share,0.145801
+2026-12-09-rule-mask-hard,59,1,weight on linked pairs,0.021122
+2026-12-09-rule-mask-hard,59,1,"weight on linked pairs, relations off",0.013216
+2026-12-09-rule-mask-hard,59,1,rows above 0.9,0.031127
+2026-12-09-rule-mask-hard,59,1,"rows above 0.9, relations off",0.030189
+2026-12-09-rule-mask-hard,59,2,bonus,0.462278
+2026-12-09-rule-mask-hard,59,2,ordinary score,2.444405
+2026-12-09-rule-mask-hard,59,2,row spread,1.572773
+2026-12-09-rule-mask-hard,59,2,"bonus / spread, 90th percentile",0.805628
+2026-12-09-rule-mask-hard,59,2,value share,0.156842
+2026-12-09-rule-mask-hard,59,2,weight on linked pairs,0.021474
+2026-12-09-rule-mask-hard,59,2,"weight on linked pairs, relations off",0.014848
+2026-12-09-rule-mask-hard,59,2,rows above 0.9,0.074478
+2026-12-09-rule-mask-hard,59,2,"rows above 0.9, relations off",0.072585
+2026-12-09-rule-mask-hard,59,3,bonus,0.431153
+2026-12-09-rule-mask-hard,59,3,ordinary score,3.144003
+2026-12-09-rule-mask-hard,59,3,row spread,1.873374
+2026-12-09-rule-mask-hard,59,3,"bonus / spread, 90th percentile",0.764637
+2026-12-09-rule-mask-hard,59,3,value share,0.137604
+2026-12-09-rule-mask-hard,59,3,weight on linked pairs,0.033779
+2026-12-09-rule-mask-hard,59,3,"weight on linked pairs, relations off",0.015352
+2026-12-09-rule-mask-hard,59,3,rows above 0.9,0.128677
+2026-12-09-rule-mask-hard,59,3,"rows above 0.9, relations off",0.125667
+2026-12-09-rule-mask-hard,59,4,bonus,0.265368
+2026-12-09-rule-mask-hard,59,4,ordinary score,3.098082
+2026-12-09-rule-mask-hard,59,4,row spread,1.646349
+2026-12-09-rule-mask-hard,59,4,"bonus / spread, 90th percentile",1.025582
+2026-12-09-rule-mask-hard,59,4,value share,0.146618
+2026-12-09-rule-mask-hard,59,4,weight on linked pairs,0.019426
+2026-12-09-rule-mask-hard,59,4,"weight on linked pairs, relations off",0.015269
+2026-12-09-rule-mask-hard,59,4,rows above 0.9,0.084562
+2026-12-09-rule-mask-hard,59,4,"rows above 0.9, relations off",0.080265
+2026-12-09-rule-mask-hard,59,5,bonus,0.159782
+2026-12-09-rule-mask-hard,59,5,ordinary score,4.801351
+2026-12-09-rule-mask-hard,59,5,row spread,1.81519
+2026-12-09-rule-mask-hard,59,5,"bonus / spread, 90th percentile",0.45854
+2026-12-09-rule-mask-hard,59,5,value share,0.121717
+2026-12-09-rule-mask-hard,59,5,weight on linked pairs,0.025438
+2026-12-09-rule-mask-hard,59,5,"weight on linked pairs, relations off",0.020625
+2026-12-09-rule-mask-hard,59,5,rows above 0.9,0.182635
+2026-12-09-rule-mask-hard,59,5,"rows above 0.9, relations off",0.175481
+2026-12-09-rule-mask-hard,96,0,bonus,0.302658
+2026-12-09-rule-mask-hard,96,0,ordinary score,1.189052
+2026-12-09-rule-mask-hard,96,0,row spread,1.284405
+2026-12-09-rule-mask-hard,96,0,"bonus / spread, 90th percentile",0.656753
+2026-12-09-rule-mask-hard,96,0,value share,0.246614
+2026-12-09-rule-mask-hard,96,0,weight on linked pairs,0.016484
+2026-12-09-rule-mask-hard,96,0,"weight on linked pairs, relations off",0.011244
+2026-12-09-rule-mask-hard,96,0,rows above 0.9,0.08855
+2026-12-09-rule-mask-hard,96,0,"rows above 0.9, relations off",0.087306
+2026-12-09-rule-mask-hard,96,1,bonus,0.39855
+2026-12-09-rule-mask-hard,96,1,ordinary score,1.294658
+2026-12-09-rule-mask-hard,96,1,row spread,1.2444
+2026-12-09-rule-mask-hard,96,1,"bonus / spread, 90th percentile",1.283955
+2026-12-09-rule-mask-hard,96,1,value share,0.208537
+2026-12-09-rule-mask-hard,96,1,weight on linked pairs,0.024453
+2026-12-09-rule-mask-hard,96,1,"weight on linked pairs, relations off",0.013398
+2026-12-09-rule-mask-hard,96,1,rows above 0.9,0.02496
+2026-12-09-rule-mask-hard,96,1,"rows above 0.9, relations off",0.024147
+2026-12-09-rule-mask-hard,96,2,bonus,0.515033
+2026-12-09-rule-mask-hard,96,2,ordinary score,2.062071
+2026-12-09-rule-mask-hard,96,2,row spread,1.462823
+2026-12-09-rule-mask-hard,96,2,"bonus / spread, 90th percentile",1.125178
+2026-12-09-rule-mask-hard,96,2,value share,0.231866
+2026-12-09-rule-mask-hard,96,2,weight on linked pairs,0.023596
+2026-12-09-rule-mask-hard,96,2,"weight on linked pairs, relations off",0.014896
+2026-12-09-rule-mask-hard,96,2,rows above 0.9,0.058199
+2026-12-09-rule-mask-hard,96,2,"rows above 0.9, relations off",0.056162
+2026-12-09-rule-mask-hard,96,3,bonus,0.46419
+2026-12-09-rule-mask-hard,96,3,ordinary score,2.902414
+2026-12-09-rule-mask-hard,96,3,row spread,1.63682
+2026-12-09-rule-mask-hard,96,3,"bonus / spread, 90th percentile",1.340899
+2026-12-09-rule-mask-hard,96,3,value share,0.207713
+2026-12-09-rule-mask-hard,96,3,weight on linked pairs,0.040592
+2026-12-09-rule-mask-hard,96,3,"weight on linked pairs, relations off",0.014369
+2026-12-09-rule-mask-hard,96,3,rows above 0.9,0.091369
+2026-12-09-rule-mask-hard,96,3,"rows above 0.9, relations off",0.08501
+2026-12-09-rule-mask-hard,96,4,bonus,0.297069
+2026-12-09-rule-mask-hard,96,4,ordinary score,2.707788
+2026-12-09-rule-mask-hard,96,4,row spread,1.411535
+2026-12-09-rule-mask-hard,96,4,"bonus / spread, 90th percentile",1.237831
+2026-12-09-rule-mask-hard,96,4,value share,0.186294
+2026-12-09-rule-mask-hard,96,4,weight on linked pairs,0.021691
+2026-12-09-rule-mask-hard,96,4,"weight on linked pairs, relations off",0.01655
+2026-12-09-rule-mask-hard,96,4,rows above 0.9,0.045252
+2026-12-09-rule-mask-hard,96,4,"rows above 0.9, relations off",0.041563
+2026-12-09-rule-mask-hard,96,5,bonus,0.136125
+2026-12-09-rule-mask-hard,96,5,ordinary score,3.747722
+2026-12-09-rule-mask-hard,96,5,row spread,1.518847
+2026-12-09-rule-mask-hard,96,5,"bonus / spread, 90th percentile",0.536505
+2026-12-09-rule-mask-hard,96,5,value share,0.162608
+2026-12-09-rule-mask-hard,96,5,weight on linked pairs,0.025715
+2026-12-09-rule-mask-hard,96,5,"weight on linked pairs, relations off",0.02024
+2026-12-09-rule-mask-hard,96,5,rows above 0.9,0.079461
+2026-12-09-rule-mask-hard,96,5,"rows above 0.9, relations off",0.073092

@@ -475,9 +475,7 @@ The largest vectors belong to the relations combat and attachment rules turn on:
 - linked by text;
 - attacks.
 
-At epoch 96, the must-block value vector is about half a slot value's length. The smallest vectors
-belong to rare relations: bound to, mode of, goaded by. These stay at a tenth of a slot's length or
-less.
+The smallest vectors belong to rare relations: bound to, mode of, goaded by.
 
 The size of a vector says only that training moved it. Which relations the predictions use is the
 relation ablation's question
@@ -496,6 +494,30 @@ by less than 0.001.
 
 Data: `data/checkpoint-tables.csv` (per kept checkpoint),
 `relation-types.csv` (each relation type's key and value length against a slot's, at epoch 96).
+
+**On real records, a relation's value vector is about a fifth as long as the value of the slot it
+links to, twice its share at epoch 33.** The relation-size probe runs 256 validation records through
+the checkpoints of epochs 33, 59 and 96 and measures every linked pair in each of the six trunk
+layers.
+
+**A relation shifts the attention towards the slots it links, without deciding it alone.** At epoch
+96 the median bonus a relation adds to a linked pair's attention score is about a quarter of the
+median spread of the attending slot's scores. In four of the six layers, one linked pair in ten gets
+a bonus larger than that spread. With its relations, a slot puts about 60% more weight on the slots
+it is linked to. The share of attention rows that put more than 0.9 on one slot barely
+changes, so the relations do not make the attention lock onto one slot.
+
+| epoch | value share | bonus | row spread | weight on linked pairs | the same, relations off | rows above 0.9 | the same, relations off |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 33 | 0.097 | 0.195 | 1.874 | 0.018 | 0.014 | 0.097 | 0.095 |
+| 59 | 0.146 | 0.287 | 1.610 | 0.021 | 0.015 | 0.088 | 0.085 |
+| 96 | 0.208 | 0.351 | 1.437 | 0.024 | 0.015 | 0.069 | 0.065 |
+
+Each value is the median over the six layers of that layer's measure. Value share is a relation's
+value vector's length against the linked slot's value. Bonus is the relation's addition to the
+pair's attention score, and row spread the standard deviation of the attending slot's scores over
+its row. The weights are the mean attention a slot puts on each slot it is linked to. Data:
+`data/relation-size.csv` (every layer and measure at each epoch).
 
 ## Run 1 leaves gate 1 and the baselines unmeasured
 
