@@ -370,7 +370,7 @@ that adds a type or a keyword, `tests\unit\scripts\test_scan_output_vocabularies
 `& $py scripts\scan_output_vocabularies.py --forge ..\forge` rewrites the module. A checkpoint
 loads only against the lists it trained on, so the rewrite comes before any training.
 `test_layout_vocabularies.py` pins the output widths those lists give (565 subtypes and 203
-keywords, a per-entity head of 2,668 columns): when the lists move, set its pinned counts to the
+keywords, a per-entity head of 2,623 columns): when the lists move, set its pinned counts to the
 new lists', then commit both files.
 
 Check: the manifest gives, for every tagged rule in every class, share, written and shortfall per

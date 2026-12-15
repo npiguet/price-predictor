@@ -1142,7 +1142,7 @@ The outputs of `rules/gen3-fields.json` the model has, every one but `out.game_l
   Any subtype and any keyword can be gained or removed, so neither list depends on the corpus.
   `scripts/scan_output_vocabularies.py` writes them from Forge, and with them the output widths
   (565 subtypes and 203 keywords).
-- With those lists the per-entity head is 2,668 columns (299 fields, 932 of the columns for
+- With those lists the per-entity head is 2,623 columns (296 fields, 932 of the columns for
   the 233 counter fields), each created-objects slot 801 columns (3,205 for the head), the
   verdict head 169, the global head 7 and the value head 541.
 - Every named counter other than a keyword counter gets a signed-delta output.
