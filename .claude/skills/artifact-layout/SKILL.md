@@ -48,13 +48,12 @@ A run directory under `models/<module>/<gen>/<model>/` holds the checkpoints (`{
 checkpoints are not inside it: they go to `output/<module>/<gen>/cache/<run>/` and
 `output/<module>/<gen>/reports/<run>/`, where `<run>` is the training run's own name, its date
 included, however much later they are computed. Each of the two is one run, however many commands
-write into it:
+write into it, and each command keeps its own `run.json` in the directory it writes:
 
 ```
 output/effects/gen3/reports/2026-11-20-e256-rule-mask/
-  run.json              # one line in commands, one entry in invocations, per report command
   kept-epoch/           # the checkpoint the training run keeps
-    knowledge-probes/   # one directory per report command, holding its console.log
+    knowledge-probes/   # one directory per report command: its run.json and console.log
     combat-grid/
   last-epoch/           # the run's final epoch, when it is not the kept one
     knowledge-probes/
@@ -63,12 +62,16 @@ output/effects/gen3/reports/2026-11-20-e256-rule-mask/
 - Each probed checkpoint gets a directory named for which epoch it is: `kept-epoch/`, `last-epoch/`,
   or `epoch-NN/` (`epoch-52/`) for any other, whatever made that epoch interesting. Each report
   command on it writes one directory inside that, named for the command (`knowledge-probes/`,
-  `embedding-probes/`, `combat-grid/`), with its own `console.log`.
-- A report command run later on the same training run appends to that reports run's `run.json`
-  (`commands`, `invocations`). It does not start a new dated run.
-- The cache run is a separate run with its own `run.json` and the same epoch directories; each epoch
-  directory holds that checkpoint's cache directly, with the encoding command's `console.log` beside
-  it.
+  `embedding-probes/`, `combat-grid/`), with its own `run.json` and `console.log`. Two report
+  commands running at once never share a manifest.
+- A report command run later on the same training run writes into that reports run, in its
+  epoch's directory. It does not start a new dated run; run again in the same directory, it appends
+  to that directory's `run.json` (`commands`, `invocations`).
+- The cache run is a separate run with the same epoch directories; each epoch directory holds that
+  checkpoint's cache directly, with the encoding command's `run.json` and `console.log` beside it.
+- A cache a training command keeps for later starts of its own kind (the effects control-score
+  cache, `cache/<corpus run>/`) holds no `run.json`: each training run's manifest lists it among its
+  inputs.
 - An evaluation or analysis that reads checkpoints of more than one training run is a run of its
   own under `reports/`, named for its own start date and purpose.
 
