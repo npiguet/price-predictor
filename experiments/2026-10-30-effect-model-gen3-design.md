@@ -2397,6 +2397,16 @@ baseline. The catalogue and collection items below it stay open.**
   with one denominator, as `subtypes_gained` is over its subtypes. An event changes one or two
   counter types out of several hundred, and in run 1 the rarest types each counted up to 25 times
   per nat.
+- **Predict a player's mana change in three steps in run 2: whether the pool changed, by how
+  much in all, and how that total divides among the colours.** In run 1 each of the six colours
+  was a loss term of its own. Each colour's constant-prediction loss fell below the 0.04 floor,
+  so each counted 25 times per nat. On game-disjoint, white and blue ended worse than a constant.
+  Whether the
+  pool changed fires whenever any colour moves, so its denominator is all six colours' together.
+  The total and the split train only where the pool changed, where a constant guess of 1 mana or
+  3, green or black, is genuinely unsure. The split is a softmax over W, U, B, R, G and C, scored
+  by each unit of mana's share: every unit has exactly one colour, so the colours do compete for
+  a fixed total. No curated record has a player's pool gain one colour while it loses another.
 - **In run 3, predict a counter change in three steps, and score each counter type, token type,
   subtype and keyword against its name's embedding.** The first step says whether any counter
   changed on the entity. The second says which types changed, one yes-or-no per type, trained only
