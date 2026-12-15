@@ -144,8 +144,7 @@ def _table_norms(tables: dict[str, list[torch.Tensor]]) -> dict[str, torch.Tenso
     for name, params in tables.items():
         grads = [p.grad for p in params if p.grad is not None]
         if grads:
-            norms[name] = torch.linalg.vector_norm(
-                torch.stack([torch.linalg.vector_norm(g) for g in grads]))
+            norms[name] = torch.nn.utils.get_total_norm(grads)
     return norms
 
 
