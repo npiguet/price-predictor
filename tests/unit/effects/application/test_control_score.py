@@ -38,7 +38,7 @@ from effects.application.record_forward import RecordForward
 from effects.application.stratum_records import selection_records
 from effects.domain.grid_edits import CellRead, TextOverride
 from effects.domain.head_decoding import decoder_of
-from effects.domain.output_layout import GATE_TERM, ZONE_OUTCOMES, ZoneOutcome
+from effects.domain.output_layout import AFFECTED_TERM, ZONE_OUTCOMES, ZoneOutcome
 from effects.domain.selection_set import (
     COMPONENTS,
     DEVIANCE,
@@ -151,7 +151,7 @@ class TestRuleReadout:
         assert not reading.settle()
 
     def test_only_the_shipped_heads_outputs_have_a_readout(self):
-        for name in ("gate", "created_objects", "zone_outcome", "life_delta", "can_play",
+        for name in ("affected", "created_objects", "zone_outcome", "life_delta", "can_play",
                      "trigger_fired", "mana_paid", "day_night_change"):
             assert decoder_of(name) is not None, name
         for name in ("new:face_change", "planned:timing", "record:event:counter_change"):
@@ -227,14 +227,14 @@ def _selection(records) -> SelectionSet:
     )
 
 
-#: The deviance items :func:`_selection` keeps: per-entity fields, the gate,
+#: The deviance items :func:`_selection` keeps: per-entity fields, the affected output,
 #: a verdict field and two created-objects terms (``selection_set.deviance_item``).
-KEPT_ITEMS = (GATE_TERM, "zone_outcome", "damage_taken", "power_delta", "verdict.can_play",
+KEPT_ITEMS = (AFFECTED_TERM, "zone_outcome", "damage_taken", "power_delta", "verdict.can_play",
               "verdict.trigger_fired", "created_objects.present", "created_objects.count")
 
 
 RULE_OUTPUTS = {
-    "r.board": ("gate", "zone_outcome", "damage_taken", "can_play", "trigger_fired",
+    "r.board": ("affected", "zone_outcome", "damage_taken", "can_play", "trigger_fired",
                 "created_objects", "new:not_a_head"),
     "r.unread": ("new:not_a_head",),
 }
@@ -338,7 +338,7 @@ class TestTheScorer:
         assert set(items[GRIDS]) == {"grid"}
         assert set(items[RULE_TESTS]) == {"r.board"}
         assert set(items[DEVIANCE]) <= set(KEPT_ITEMS)
-        assert GATE_TERM in items[DEVIANCE]
+        assert AFFECTED_TERM in items[DEVIANCE]
 
     def test_the_reporting_half_is_never_read(self, scored, records):
         selection, _, spy, editor, _ = scored
@@ -394,7 +394,7 @@ class TestEveryHeadsTermsAreDevianceItems:
         _, scorer, _, _, _ = scored
         cache = scorer.strata["card-disjoint"]
         (floors,) = cache.floors.values()
-        assert {"verdict.can_play", "created_objects.present", GATE_TERM} <= set(floors)
+        assert {"verdict.can_play", "created_objects.present", AFFECTED_TERM} <= set(floors)
         assert all(not name.startswith("per_entity.") for name in floors)
         sample = TargetSample()
         for step in cache.steps:

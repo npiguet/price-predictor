@@ -50,7 +50,7 @@ class TestSurfaceShape:
         assert len(slots_of_kind(surface, SlotKind.CARD)) == 2
 
     def test_the_per_entity_head_targets_every_card_and_player(self):
-        """FR-081: the gate trains on every entity, players included."""
+        """FR-081: the affected output trains on every entity, players included."""
         surface = _build(_record())
         targeted = {surface.slots[i].kind for i in surface.entity_slots}
         assert targeted == {SlotKind.PLAYER, SlotKind.CARD}

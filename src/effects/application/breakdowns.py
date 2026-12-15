@@ -22,7 +22,7 @@ from effects.domain.records import LEGALITY_SUBKINDS, LegalityDecision
 from effects.domain.strata import Stratum
 
 #: The loss key every scored record carries: the per-entity loss summed over
-#: the gate and every supervised field, as the trainer's validation reads it.
+#: the affected output and every supervised field, as the trainer's validation reads it.
 TOTAL = "total"
 
 ON_POLICY, OFF_POLICY = "on", "off"
@@ -37,7 +37,7 @@ class RecordResult:
     ``losses`` holds :data:`TOTAL` and every field the record supervised; an
     unsupervised field is absent rather than zero, and a record that supervised
     nothing holds no :data:`TOTAL` either. ``keywords`` is every
-    keyword on the acting line or the board, in the gate's spelling
+    keyword on the acting line or the board, in gate 2's spelling
     (``first_strike``).
     """
 

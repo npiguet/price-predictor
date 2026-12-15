@@ -289,7 +289,7 @@ class Curation:
     @property
     def rule_entities(self) -> tuple[str, ...]:
         """Both roles, condition first, each entity once: where the hard
-        rule mask trains the affected gate (FR-061)."""
+        rule mask trains the affected output (FR-061)."""
         return tuple(dict.fromkeys((*self.condition_entities, *self.outcome_entities)))
 
 

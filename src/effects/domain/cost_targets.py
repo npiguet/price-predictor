@@ -1,8 +1,9 @@
 """What a resolution's cost half trains: what its payment did.
 
 Whether an entity was affected is the effect half's question, so a cost half
-trains no affected gate (:func:`effect_targets.derive_targets`). Its payment
-still moved permanents and cards, and those moves train without the gate at
+does not train the affected output (:func:`effect_targets.derive_targets`).
+Its payment still moved permanents and cards, and those moves train without
+the affected output at
 the entities ``payload.costs`` names:
 
 - a sacrificed permanent and a discarded card go to the graveyard, an exiled
@@ -143,7 +144,8 @@ def _source_bore(source: EntityState, counter: str, delta: int) -> bool:
 
 
 def _paid(entry):
-    """``entry``, affected: the field targets of a gated field train only at an
-    affected entity, and a cost half trains no gate to be wrong about it."""
+    """``entry``, affected: the field targets of an affected-only field train only
+    at an affected entity, and a cost half trains no affected output to be
+    wrong about it."""
     entry.affected = True
     return entry

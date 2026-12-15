@@ -132,12 +132,12 @@ Supervising classes: `effect` = a resolution's effect half; `cost` = its cost ha
 `combat`, `continuous`, `trigger`; `decision` = a playability decision; `legality` = an attackers or
 blockers record. A field trains where a record writes it; it also takes its **silent** value (zero,
 "stayed", "none") on an affected entity of a record whose class gives silence, else it is absent.
-A cost half never gives silence. Per-entity fields train only where the gate fires, except the
-legality fields.
+A cost half never gives silence. Per-entity fields train only where the entity was affected (the
+affected-only fields), except the legality fields.
 
 ### Per-entity head (one vector per card slot and player slot)
 
-`gate` (index 0): whether any event of the record names the entity. Trained on every slotted
+`affected` (index 0, the affected output): whether any event of the record names the entity. Trained on every slotted
 entity of effect, rewrite, combat, continuous and trigger records (a trigger record's entities are
 all negatives); never on playability records or cost halves, nor on a rewrite whose incoming
 event is unknown. Command-zone `F`/`D` cards and library cards below the top have no target.
@@ -228,7 +228,7 @@ name them. Mana-colour readings `mana_delta_<colour>`
 `mana_delta_c`): no field of their own, each read off `mana_changed`, `mana_delta` and
 `mana_split`, the colour's expected signed change; a heads line may name them.
 
-### Legality fields (per entity, gate-free, no silent value)
+### Legality fields (per entity, affected or not, no silent value)
 
 | output | supervised on |
 |---|---|
@@ -292,7 +292,7 @@ are no heads-line output.
 - **Turn-based actions**: `turn_action` records (draw, cleanup discard, untap, untap-step phasing,
   day/night, lore counter) are collected but kept out of every stratum; no input kind and no output
   reads them. A turn-based action's change is learned only where another record shows it.
-- **Event types with no output** (their subjects still set the gate): `ability_activated`,
+- **Event types with no output** (their subjects still set the affected target): `ability_activated`,
   `ability_countered`, `attackers_declared`, `blockers_declared`, `choice_made`, `clash_resolved`,
   `coin_flipped`, `combat_ended`, `dice_rolled`, `game_drawn`, `ownership_change`,
   `piles_made`, `player_lost`, `player_removed`, `player_won`, `replacement_applied`, `ring_tempts`,
@@ -303,7 +303,7 @@ are no heads-line output.
 - **Sources of change**: the damage-dealt event's source, which object made a token, which line
   prevented or regenerated: outputs say what happened to an entity, not from what.
 - **Rewrite records**: `replaced_by` is not trained; a rewrite whose incoming event is unknown
-  trains no gate and no outgoing event.
+  trains neither the affected output nor the outgoing event.
 - **Trigger records**: their events are what caused them and derive no per-entity target. A
   trigger record is written only for a trigger Forge evaluates: one outside its zones, outside its
   phase or removed by a static such as Humility writes no record, so no negative; a trigger a static

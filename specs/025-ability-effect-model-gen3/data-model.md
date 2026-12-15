@@ -92,7 +92,7 @@ The manifest stores `{rule → RuleMapEntry}` and `rule_map_digest`, and `effect
 - A record's tags hold one `RuleTag` per rule. When several scenarios of a rule tag it, polarity is
   `fires` if any says so, else `does_not_fire`, else `other`; each role is the union of that role
   over the scenarios (R1). `entities`, both roles condition first, is where the hard mask trains
-  the gate.
+  the affected output.
 - A tag whose polarity is not `other` and whose `observed` is not null, with `observed ≠ (polarity == fires)`,
   puts the record on the review list. Such a record is not a rule-test record.
 - Tags are computed, never stored in collected shards. `build-corpus` stores them only through
@@ -208,7 +208,7 @@ Member `curation` on every record `build-corpus` writes (T1):
 | `drawn_rule` | rule id or null | set on an added copy only |
 | `drawn_rules` | list of rule ids | every rule any added copy of this record was drawn for |
 | `condition_entities` | list of entity refs | the drawn rule's tag condition entities, on an added copy |
-| `outcome_entities` | list of entity refs | the drawn rule's tag outcome entities, on an added copy; the hard mask trains the gate at both lists |
+| `outcome_entities` | list of entity refs | the drawn rule's tag outcome entities, on an added copy; the hard mask trains the affected output at both lists |
 | `class_weight` | float ≥ 1 | the stratum's multiplier for the record's class, which weighs a validation stratum into the class mix (FR-059a); 1 on a training row |
 
 Invariants: `copies ≤ reuse cap`, in every stratum, its one natural copy included in a validation
@@ -304,7 +304,7 @@ Parameters: stock `TransformerEncoderLayer` names plus `rel_k`, `rel_v` of shape
 
 The outputs of root § 11.2 and the § 11.3 extensions as `FieldSpec` rows (66 per-entity fields,
 1,929 columns with the 565 subtypes and 203 keywords Forge knows, root § 11.3);
-legality fields scored on a gate-free path; a new shipped `global` head (turn-structure
+legality fields scored whether or not the entity was affected; a new shipped `global` head (turn-structure
 changes, day/night change); the verdict head (169 columns) gains `timing`, one failed-check column per
 `PlayabilityCheck`, a cost-adjustment delta per mana symbol kind (on casts only),
 `resolution_outcome`, `effects_created` and `replacement_result`, each a `RecordField` with its own
@@ -367,7 +367,7 @@ File `<probe-set-dir>/selection-set-<corpus digest>.json`, written by the freeze
 A grid keeps the fewest records, smallest keyed hash first, that bring its worst-case standard error
 to 0.09, at most 512; the deviance sample holds every copy up to 16,384 a half. The deviance
 component's items are every shipped head's output terms, the terms the loss denominators divide by:
-the per-entity head's fields and the gate, keyed by the field's name (`gate`, `damage_taken`); the
+the per-entity head's fields and the affected output, keyed by the field's name (`affected`, `damage_taken`); the
 verdict head's fields, the global head's fields and the created-objects head's slot columns (each
 summed over the slots) and overflow flag, keyed `<head>.<term>` (`verdict.can_play`,
 `global.day_night_change`, `created_objects.count`). Their standard errors are keyed

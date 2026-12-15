@@ -173,7 +173,7 @@ class FieldParts:
         parts = computed.parts
         if self.wants_head_parts and computed.head_parts:
             parts = parts.joined(computed.head_parts)
-        self._means.add(parts, rows=int(prepared.targets.gate.shape[0]))
+        self._means.add(parts, rows=int(prepared.targets.affected_target.shape[0]))
 
     def finish(self) -> None:
         pass
@@ -258,7 +258,7 @@ class ValidationPass:
         """Gate 1's three numbers on the whole card-disjoint sample, every
         epoch.
 
-        A progress reading, not the gate: the evaluator scores only the
+        A progress reading, not gate 1: the evaluator scores only the
         unique-text stratum, where this pass reads the whole sample.
         """
         assert self.margins is not None

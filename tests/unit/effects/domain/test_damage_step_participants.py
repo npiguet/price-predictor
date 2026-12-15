@@ -166,7 +166,7 @@ class _WhiteKnightSidecar:
 
 
 class TestQualifyingObservations:
-    """``qualifying_observations``: every carrier of a combat record the gate
+    """``qualifying_observations``: every carrier of a combat record gate 2
     can observe, its keywords read from the overlay and the sidecar alike."""
 
     _FIRST_STRIKE = (KEYWORDS_BY_NAME["first_strike"],)

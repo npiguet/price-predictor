@@ -86,7 +86,7 @@ def format_terms(terms: Mapping[str, float]) -> str:
 _NUMBER = r"-?(?:[\d.]+|nan|inf)"
 _EPOCH_LINE = re.compile(
     rf"epoch (\d+) \| train ({_NUMBER}) \| card-disjoint ({_NUMBER}) \| "
-    rf"game-disjoint ({_NUMBER}) \| gate F1 ({_NUMBER}) \| zone acc ({_NUMBER}) \| "
+    rf"game-disjoint ({_NUMBER}) \| affected F1 ({_NUMBER}) \| zone acc ({_NUMBER}) \| "
     rf"deviance ({_NUMBER})"
 )
 _FIELD_ITEM = re.compile(rf"(\w+) ({_NUMBER}) \((-?\d+%|n/a)\)")
@@ -104,7 +104,7 @@ class EpochSummary:
     train: float
     card_disjoint: float
     game_disjoint: float
-    gate_f1: float
+    affected_f1: float
     zone_accuracy: float
     deviance: float
     fields: dict[str, tuple[float, float | None]]

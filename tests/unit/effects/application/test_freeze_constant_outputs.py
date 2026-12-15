@@ -3,9 +3,10 @@ polarities, as the control score does.
 
 The records are the real gen-3 fixture's, each its own game. In it the
 playability records alone supervise ``can_play`` (seven say 1, 29 say 0) and
-train no gate, so a rule tagged ``fires`` on the first and ``does_not_fire``
-on the second, plus ten records a polarity that train the gate and leave the
-actor unaffected, has an informative ``can_play`` and a ``gate`` that is 0 on
+do not train the affected output, so a rule tagged ``fires`` on the first and
+``does_not_fire`` on the second, plus ten records a polarity that train it and
+leave the actor unaffected, has an informative ``can_play`` and an
+``affected`` that is 0 on
 every row it reads.
 """
 
@@ -66,19 +67,19 @@ def _playable(eligible) -> list:
     return [(r, FIRES if value == [1.0] else NOT) for r, value in said if value is not None]
 
 
-def _reads_the_gate_only(record) -> bool:
-    """A record saying nothing of ``can_play`` that trains the gate and
+def _reads_affected_only(record) -> bool:
+    """A record saying nothing of ``can_play`` that trains the affected output and
     leaves its actor unaffected."""
     if record_indicators("can_play", record) is not None:
         return False
-    return RecordIndicators(record).of("gate", (record.actor_player,)) == [0.0]
+    return RecordIndicators(record).of("affected", (record.actor_player,)) == [0.0]
 
 
 @pytest.fixture(scope="module")
 def tagged(records):
     """``[(record, polarity)]``, each record its own game."""
     eligible = [r for r in records if _eligible(r)]
-    unaffected = [r for r in eligible if _reads_the_gate_only(r)]
+    unaffected = [r for r in eligible if _reads_affected_only(r)]
     rows = _playable(eligible) + [(r, FIRES) for r in unaffected[:10]] + [
         (r, NOT) for r in unaffected[10:20]]
     assert Counter(p for _, p in rows) == {FIRES: 17, NOT: 39}
@@ -114,15 +115,15 @@ def _left_out(frozen, half):
 
 
 def test_a_rule_with_one_constant_output_is_frozen_with_it_named(tagged):
-    frozen = _freeze(tagged, ("gate", "can_play"))
+    frozen = _freeze(tagged, ("affected", "can_play"))
     for half in HALVES:
         assert RULE in frozen.rule_tests[GD][half]
-        assert LeftOut(f"{RULE}/gate", SAME_TARGETS) in _left_out(frozen, half)
+        assert LeftOut(f"{RULE}/affected", SAME_TARGETS) in _left_out(frozen, half)
 
 
 def test_its_standard_error_counts_the_rows_its_informative_output_reads(tagged):
     reads = {r.record_id for r, _ in tagged if record_indicators("can_play", r) is not None}
-    frozen = _freeze(tagged, ("gate", "can_play"))
+    frozen = _freeze(tagged, ("affected", "can_play"))
     for half in HALVES:
         sides = frozen.rule_tests[GD][half][RULE]
         every = [[row.game_id for row in sides[p]] for p in ("fires", "does_not_fire")]
@@ -136,7 +137,7 @@ def test_its_standard_error_counts_the_rows_its_informative_output_reads(tagged)
 
 def test_a_rule_whose_every_output_is_constant_is_left_out_and_counts_no_error(tagged):
     with pytest.raises(SelectionSetRefused) as refused:
-        _freeze(tagged, ("gate",))
+        _freeze(tagged, ("affected",))
     frozen = refused.value.selection
     for half in HALVES:
         assert RULE not in frozen.rule_tests[GD][half]
@@ -149,7 +150,7 @@ def test_a_rule_whose_every_output_is_constant_is_left_out_and_counts_no_error(t
 # ── the scorer and the freeze read one target ───────────────────────────
 
 
-OUTPUTS = ("gate", "zone_outcome", "damage_taken", "power_delta", "can_play", "trigger_fired",
+OUTPUTS = ("affected", "zone_outcome", "damage_taken", "power_delta", "can_play", "trigger_fired",
            "created_objects")
 
 

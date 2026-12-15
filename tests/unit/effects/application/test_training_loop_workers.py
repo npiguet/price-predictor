@@ -156,7 +156,7 @@ def test_a_resume_reuses_the_loss_denominators_the_run_started_with(
     stored = load_resume_state(out)["loss_denominators"]
     values = [v for terms in stored["values"].values() for v in terms.values()]
     assert values and min(values) >= stored["floor"] == 0.04
-    assert "gate" in stored["values"]["per_entity"]
+    assert "affected" in stored["values"]["per_entity"]
 
     runner.run(out, RunPlan(workers=0, resume=True))
     assert not any("Loss denominators from" in m for m in runner.caplog.messages)

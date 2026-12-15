@@ -10,7 +10,7 @@ import torch
 
 from effects.application.selection_deviance import DevianceSettings, TargetDevianceLosses
 from effects.domain.entity_field_targets import EntityFieldTargets, EntityTargetBatch
-from effects.domain.output_layout import FIELDS_BY_NAME, GATE_TERM
+from effects.domain.output_layout import AFFECTED_TERM, FIELDS_BY_NAME
 
 
 @dataclass(frozen=True)
@@ -22,25 +22,26 @@ class _Record:
 @dataclass(frozen=True)
 class _Weights:
     elsewhere: float = 1.0
-    gate_entities: frozenset | None = None
+    affected_entities: frozenset | None = None
 
     def weight(self, output: str) -> float:
         return self.elsewhere
 
 
-#: Per record: the gate at two entities, and ``tap_state`` at each.
-_GATE = {"a": [1, 1], "b": [1, 0], "c": [0, 0], "d": [1, 1]}
+#: Per record: the affected target at two entities, and ``tap_state`` at each.
+_AFFECTED = {"a": [1, 1], "b": [1, 0], "c": [0, 0], "d": [1, 1]}
 _TAP = {"a": [1, 0], "b": [1, 0], "c": [0, 0], "d": [1, 1]}
 
 
 def _prepare(records):
-    gate = torch.tensor([_GATE[r.record_id] for r in records], dtype=torch.float32)
+    affected_target = torch.tensor([_AFFECTED[r.record_id] for r in records], dtype=torch.float32)
     tap = torch.tensor([_TAP[r.record_id] for r in records], dtype=torch.float32)
-    ones = torch.ones_like(gate, dtype=torch.bool)
+    ones = torch.ones_like(affected_target, dtype=torch.bool)
     return EntityTargetBatch(
-        gate=gate,
+        affected_target=affected_target,
         fields=EntityFieldTargets({"tap_state": tap}, {"tap_state": ones}),
-        mask=torch.ones_like(gate), index=torch.zeros_like(gate, dtype=torch.long),
+        mask=torch.ones_like(affected_target),
+        index=torch.zeros_like(affected_target, dtype=torch.long),
     ), {}
 
 
@@ -57,12 +58,12 @@ def test_each_record_carries_the_constant_loss_of_its_scored_targets() -> None:
             weights_of=lambda record, mode: (_Weights() if record.record_id != "a"
                                              else weights[mode])))
     out = reader.losses(iter(records))
-    # The gate trains on all eight entities, five of them affected.
+    # The affected output trains on all eight entities, five of them affected.
     p = 5 / 8
-    gate = [sum(_bce(p, y) for y in _GATE[r]) for r in "abcd"]
-    assert out[GATE_TERM]["soft"] == pytest.approx([0.5 * gate[0], *gate[1:]], rel=1e-5)
-    assert out[GATE_TERM]["hard"] == pytest.approx([0.0, *gate[1:]], rel=1e-5)
-    # tap_state is scored only where the gate fired: a's two, b's first, d's two.
+    affected = [sum(_bce(p, y) for y in _AFFECTED[r]) for r in "abcd"]
+    assert out[AFFECTED_TERM]["soft"] == pytest.approx([0.5 * affected[0], *affected[1:]], rel=1e-5)
+    assert out[AFFECTED_TERM]["hard"] == pytest.approx([0.0, *affected[1:]], rel=1e-5)
+    # tap_state is scored only where the entity was affected: a's two, b's first, d's two.
     q = 4 / 5
     tap = [_bce(q, 1) + _bce(q, 0), _bce(q, 1), 0.0, 2 * _bce(q, 1)]
     assert out["tap_state"]["soft"] == pytest.approx([0.5 * tap[0], *tap[1:]], rel=1e-5)
@@ -76,7 +77,7 @@ def test_a_field_whose_targets_never_vary_has_no_loss() -> None:
     assert out["tap_state"]["hard"] == [0.0]
 
 
-def test_the_hard_masks_gate_weighs_the_share_of_entities_its_rule_names() -> None:
+def test_the_hard_masks_affected_output_weighs_the_share_of_entities_its_rule_names() -> None:
     records = [_Record("a", "g"), _Record("b", "g")]
     out = TargetDevianceLosses(
         _prepare, {}, settings=DevianceSettings(
@@ -85,8 +86,8 @@ def test_the_hard_masks_gate_weighs_the_share_of_entities_its_rule_names() -> No
     ).losses(records)
     p = 3 / 4
     whole = [_bce(p, 1) * 2, _bce(p, 1) + _bce(p, 0)]
-    # One named entity of the record's two gate entities: half the record's loss.
-    assert out[GATE_TERM]["hard"] == pytest.approx([w / 2 for w in whole], rel=1e-5)
+    # One named entity of the two the record trains it at: half the record's loss.
+    assert out[AFFECTED_TERM]["hard"] == pytest.approx([w / 2 for w in whole], rel=1e-5)
 
 
 # ── the record heads ────────────────────────────────────────────────────
@@ -97,7 +98,7 @@ class _ByOutput:
     """A copy's weights, one per output name, one wherever unnamed."""
 
     weights: dict
-    gate_entities: frozenset | None = None
+    affected_entities: frozenset | None = None
 
     def weight(self, output: str) -> float:
         return self.weights.get(output, 1.0)
@@ -143,7 +144,7 @@ def test_verdict_fields_and_created_objects_terms_are_items_of_their_own() -> No
     out = TargetDevianceLosses(_prepare_with_heads, {}, settings=DevianceSettings(
         fields=(), weights_of=lambda record, mode: _ByOutput({}))).losses(records)
     assert "verdict.can_play" in out and "created_objects.count" in out
-    assert "created_objects.present" in out and "gate" in out
+    assert "created_objects.present" in out and "affected" in out
     # A head no record supervises has no item, and a verdict field none sets neither.
     assert not any(name.startswith("global.") for name in out)
     assert "verdict.affordable" not in out

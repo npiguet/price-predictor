@@ -20,7 +20,7 @@ falls into six layers, built in the spec's story order:
    applications), ten fork operations, and a driver that plays a fork to the end of the turn with
    its own collectors and players.
 4. **Model.** Width 256 throughout, the gen-3 input layout, a relation-aware attention layer replacing
-   `nn.TransformerEncoderLayer`, the 22 new outputs, gate-free legality outputs, and the negative
+   `nn.TransformerEncoderLayer`, the 22 new outputs, legality outputs trained whether or not an entity was affected, and the negative
    binomial. Gen-1 and gen-2 checkpoints stop loading.
 5. **Curation and training.** Per-rule budgets after the natural share, per-record rule copies with a
    `curation` annotation, global stratum placement steered by per-game rule inventories, the rule
@@ -316,7 +316,7 @@ src/effects/
 │   ├── surface_collation.py        # relation tensor
 │   ├── effect_predictor.py             # relation trunk, global head, line-flag projection, subtype embedding
 │   ├── output_layout.py, aux_heads.py, aux_head_targets.py   # outputs, verdict columns, global head
-│   ├── effect_targets.py, entity_field_targets.py  # new targets; gate-free legality
+│   ├── effect_targets.py, entity_field_targets.py  # new targets; unconditional legality
 │   ├── field_kinds.py, effect_losses.py, gate_metrics.py, loss_floor.py  # negative binomial; masks; denominators
 │   ├── corpus_plan.py, corpus_curation.py, corpus_manifest.py, sampling.py  # signature condition bit; RuleRow; manifest
 │   ├── protection_copies.py        # NEW: FR-058 rule-labelled copies (qualifier and copy, pure)
@@ -398,8 +398,8 @@ Five requirements are easy to lose between owners:
   dropped-event count to land together, or a pilot files loop deaths in trigger records.
 - **FR-033's enumerator** and **FR-040's random-player filter** both read `PriorityCandidates`; the random player
   must switch to it in the same change, or its plays and its records disagree on `can_play`.
-- **FR-061's mask** is built on the host from `curation`, but the gate's per-row mask is in
-  `effect_losses._gate_term`. A test must check that a hard-masked added copy trains the gate only on
+- **FR-061's mask** is built on the host from `curation`, but the affected output's per-row mask is in
+  `effect_losses._affected_term`. A test must check that a hard-masked added copy trains the affected output only on
   its rule's entities.
 - **FR-068a's placement** changes which games are in the strata, and the selection set is frozen
   against the corpus digest. Rebuilding the corpus invalidates the set, and training refuses to start

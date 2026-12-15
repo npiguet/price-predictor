@@ -27,7 +27,7 @@ class TestTargetLegality:
             legal = set(record.payload.candidates[0].legal_targets)
             assert {ref for ref, is_legal in items if is_legal} == legal & refs
 
-    def test_the_field_and_the_gate_are_read_at_cards_and_players(
+    def test_the_field_and_the_affected_output_are_read_at_cards_and_players(
         self, records, sidecars, probe_model,
     ):
         chosen = self._decisions(records, sidecars)

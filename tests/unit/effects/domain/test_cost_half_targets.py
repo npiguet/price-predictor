@@ -1,9 +1,10 @@
-"""A cost half trains no affected gate, and trains what its payment did
+"""A cost half does not train the affected output, and trains what its payment did
 .
 
 Whether an entity was affected is the effect half's question, so a cost half
-trains the gate nowhere, as a playability record does not. Its payment still
-moved permanents and cards, and those train without the gate at the entities
+trains the affected output nowhere, as a playability record does not. Its
+payment still moved permanents and cards, and those train without the affected
+output at the entities
 ``payload.costs`` names: a sacrificed or discarded card's move to the
 graveyard, an exiled card's to exile, a returned permanent's to its owner's
 hand, a tapped permanent's tap state 1 and an untapped one's 0, the source's
@@ -114,8 +115,8 @@ def _cost_halves() -> list[EffectRecord]:
 
 def _scored(record: EffectRecord) -> dict[str, dict[str, object]]:
     """``entity -> {field: target}``: every field the record trains at each
-    entity, written or silent, where the field trains (a gated field only at
-    an affected entity)."""
+    entity, written or silent, where the field trains (an affected-only field
+    only at an affected entity)."""
     out: dict[str, dict[str, object]] = {}
     for subject, entry in derive_targets(record).items():
         trained = {spec.name: _trained(entry, spec) for spec in PER_ENTITY_FIELDS}
@@ -127,7 +128,7 @@ def _scored(record: EffectRecord) -> dict[str, dict[str, object]]:
 
 def _trained(entry, spec):
     """The target ``spec`` trains on at ``entry``, None where it trains none."""
-    if spec.gated and not entry.affected:
+    if spec.affected_only and not entry.affected:
         return None
     return entry.supervised(spec)
 
@@ -155,19 +156,19 @@ def _column(surface, subject: str) -> int:
                 if surface.slots[slot].subject_id == subject)
 
 
-class TestACostHalfTrainsNoGate:
-    def test_no_cost_half_trains_the_gate(self):
+class TestACostHalfTrainsNoAffectedOutput:
+    def test_no_cost_half_trains_the_affected_output(self):
         halves = _cost_halves()
         assert len(halves) == 46 + 9
-        assert not [record.record_id for record in halves if derive_targets(record).gated]
+        assert not [record.record_id for record in halves if derive_targets(record).trains_affected]
 
-    def test_a_sacrifice_scores_no_gate_anywhere(self):
+    def test_a_sacrifice_scores_no_affected_output_anywhere(self):
         _, targets = _batch(_record(_BODYGUARD))
         assert targets.real.any()
-        assert not targets.gate_scored.any()
+        assert not targets.affected_scored.any()
 
-    def test_the_gate_term_is_zero_and_the_zone_term_is_not(self):
-        """The sacrificed creature's move reaches the loss with the gate's
+    def test_the_affected_term_is_zero_and_the_zone_term_is_not(self):
+        """The sacrificed creature's move reaches the loss with the affected output's
         weight zero and the field's mask one."""
         _, targets = _batch(_record(_BODYGUARD))
         torch.manual_seed(0)
@@ -182,7 +183,7 @@ class TestACostHalfTrainsNoGate:
             ),
         )
         by_name = parts.as_dict()
-        assert by_name["gate"] == 0.0
+        assert by_name["affected"] == 0.0
         assert by_name[HeadField.ZONE_OUTCOME] > 0.0
 
 
@@ -270,7 +271,7 @@ class TestNothingElseOfACostHalfTrains:
         assert record.payload.costs.mana_by_color and record.payload.events
         assert _scored(record) == {}
         _, targets = _batch(record)
-        assert not targets.gate_scored.any()
+        assert not targets.affected_scored.any()
         assert not any(targets.scored(spec.name).any() for spec in PER_ENTITY_FIELDS)
 
     @pytest.mark.parametrize("channel", ["revealed", "exerted", "convoked", "delved"])

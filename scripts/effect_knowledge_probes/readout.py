@@ -1,7 +1,7 @@
 """The probes' reads of the model's answers, as ``common.predict`` takes them.
 
-The answers themselves — :data:`READOUTS`, one per probe question, gated as
-gate 2 reads them — and :func:`card_slots` are the package's
+The answers themselves — :data:`READOUTS`, one per probe question, scaled by
+P(affected) as gate 2 reads them — and :func:`card_slots` are the package's
 (``effects.domain.probe_readouts``), so a probe reads the very number the
 control score selects on. This module adapts them to ``common.predict``'s
 ``read(outputs, verdict, surface, row)``: at one entity's card, at each row's

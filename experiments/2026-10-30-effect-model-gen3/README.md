@@ -17,13 +17,19 @@ python scripts/effect_gen3_report/make_charts.py
 
 ## Data
 
+The data files call the affected output `gate`, the name run 1 logged it under. The affected
+output is the per-entity head's probability that the ability changed an entity, P(affected). Its
+rows are the `gate` rows of `training-fields.csv`, `validation-terms.csv`, `deviance-items.csv`,
+`relation-ablation.csv` and `reporting-items.csv`, and its F1 is the `gate_f1` column of
+`training-epochs.csv`.
+
 | file | one row per | source |
 |---|---|---|
 | `pilots.csv` | collection pilot: workers, records and how many are gen-3, games and games with a game-end marker, hours from first to last record, games per hour, gzipped shard KB and JSON MB per game, records and decision records per game, directed-fork records and those missing `fork`, `aimed_at` or `directed`, records outside directed forks carrying `directed`, and the two SC-004 counts (a trigger's effect half holding the death that fired it; one death filed in two effect halves, one a trigger's, with no return to the battlefield between) | the pilot's shards and `run.json` |
 | `heads-verdicts.csv` | output verdict and input completeness of the rules map's rerun against the gen-3 model, with the rules learnable by gen-2's model (the earlier map) and by gen-3's | `rules/heads/` |
 | `heads-gaps.csv` | name a heads line gives for what keeps its rule from being learnable: input or output, the reason (the registry's dropped reason, or the gen-3 field it maps to, built narrower than the rule needs), and the rules that name it | `rules/heads/`, `rules/gen3-fields.json` |
 | `heads-findings.csv` | finding of the rerun's second reading (a line it changed, a line it could not decide, a wider problem) with the settlement that decided it: kept, changed, or open outside the map | the heads workflow's result, transcribed |
-| `training-epochs.csv` | training run and epoch: training and both strata's validation losses, gate F1, zone accuracy, mean explained deviance, the sum of the per-entity fields' terms in the card-disjoint loss, explained deviance by head (per-entity, verdict, created objects) on each stratum, each stratum's four control components and score, the control score and the best so far | the run's `console.log` |
+| `training-epochs.csv` | training run and epoch: training and both strata's validation losses, the affected output's F1 (`gate_f1`), zone accuracy, mean explained deviance, the sum of the per-entity fields' terms in the card-disjoint loss, explained deviance by head (per-entity, verdict, created objects) on each stratum, each stratum's four control components and score, the control score and the best so far | the run's `console.log` |
 | `training-fields.csv` | training run, epoch and output field: the field's card-disjoint loss and the percentage of its constant-prediction loss the model removes | the run's `console.log` |
 | `checkpoint-tables.csv` | training run and kept checkpoint: the median token row's change since the first kept checkpoint (as a share of its length), the tokens that never changed, and the total size of the relation key and value tables | the run's checkpoints |
 | `relation-types.csv` | training run and relation type (forward or reverse): the length of its key and value vectors against a slot's key and value, averaged over layers and heads | the reported checkpoint |

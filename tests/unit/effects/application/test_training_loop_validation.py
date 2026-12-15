@@ -107,10 +107,10 @@ class TestFloorCache:
         for epoch, fields in ((1, dense), (2, dense), (3, sparse), (4, sparse)):
             if cache.stale(fields):
                 computed.append(epoch)
-                cache.update(fields, {"gate": float(epoch)})
+                cache.update(fields, {"affected": float(epoch)})
 
         assert computed == [1, 3]
-        assert cache.floor == {"gate": 3.0}
+        assert cache.floor == {"affected": 3.0}
 
     def test_an_unfilled_cache_scales_nothing(self):
         assert FloorCache().floor == {}
@@ -123,16 +123,16 @@ def test_a_field_whose_targets_never_vary_reads_not_applicable_end_to_end():
     against it is not a percentage of anything — the term says so rather than
     reporting the ratio the rate clamp would otherwise produce.
     """
-    gate = torch.ones(2, 2)
+    affected_target = torch.ones(2, 2)
     batch = make_entity_targets(
-        gate=gate,
+        affected_target=affected_target,
         fields=fields_everywhere({"damage_taken": torch.zeros(2, 2)}),
-        mask=gate,
+        mask=affected_target,
     )
     fields = (FIELDS_BY_NAME["damage_taken"],)
 
     floor = constant_predictor_floor([batch], fields=fields)
-    line = format_parts({"damage_taken": 0.0067, "gate": 0.5}, floor)
+    line = format_parts({"damage_taken": 0.0067, "affected": 0.5}, floor)
 
     assert floor["damage_taken"] == 0.0
     assert "damage_taken 0.007 (n/a)" in line

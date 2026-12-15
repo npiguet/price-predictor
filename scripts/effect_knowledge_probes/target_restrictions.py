@@ -11,11 +11,11 @@ ability and Forge's legal targets for it; every card and every player on its boa
 one item, labelled legal or not by Forge, and the model's answer is its ``target_legal``
 output at that card's or player's slot (FR-074): gen-3 trains that field on every card
 and player of a decision whose candidate targets, 1 at a legal target and 0 elsewhere.
-The affected gate, which an earlier probe read because its field was only ever trained
+The affected output, which an earlier probe read because its field was only ever trained
 to 1, is reported beside it.
 
 Two breakdowns are reported, each as AUC over the items it holds (``target_legal``,
-then the gate):
+then the affected output):
 
 - by **family**, the kind of condition the restriction states: a card type alone,
   who controls it, a supertype (nonLegendary), a colour, a keyword it has, a number
@@ -207,7 +207,7 @@ def decision_items(record, sidecars):
     return (restriction, items) if items else None
 
 
-#: The two answers read at every item: the field, then the gate an earlier probe read.
+#: The two answers read at every item: the field, then the affected output an earlier probe read.
 READOUTS: tuple[str, ...] = ("target_legal", "affected")
 
 
@@ -287,14 +287,14 @@ def _enough_of_both(cell, min_each: int) -> bool:
 
 def _print_by_family(tables) -> None:
     print("\nby family")
-    print_table(["family", "items", "legal", "AUC, target_legal", "AUC, gate"],
+    print_table(["family", "items", "legal", "AUC, target_legal", "AUC, affected"],
                 [[key, len(cell[READOUTS[0]][0]), sum(cell[READOUTS[0]][0]), *_aucs(cell)]
                  for key, cell in _largest_first(tables["family"])], "lrrrr")
 
 
 def _print_by_restriction(tables, min_each: int) -> None:
     print("\nby restriction")
-    print_table(["restriction", "family", "items", "legal", "AUC, target_legal", "AUC, gate"],
+    print_table(["restriction", "family", "items", "legal", "AUC, target_legal", "AUC, affected"],
                 [[f"`{key}`", family(key), len(cell[READOUTS[0]][0]),
                   sum(cell[READOUTS[0]][0]), *_aucs(cell)]
                  for key, cell in _largest_first(tables["restriction"])

@@ -53,9 +53,9 @@ half and component, which ``train-effect-model`` turns into exit 1 (FR-068c).
 **A rule test's readout** (research E6). For a binary or categorical output the
 reading is the probability of the scenario's category, for a count or delta
 its expected value under the negative binomial; per-entity readings are the
-unconditional ones gate 2 and the probes read (``HeadReading``: the gate's
-probability times the field's, a legality field ungated), except on a record
-that trains no gate (a cost half, a playability record, a rewrite whose outcome
+unconditional ones gate 2 and the probes read (``HeadReading``: P(affected)
+times the field's reading, a legality field unscaled), except on a record
+that does not train the affected output (a cost half, a playability record, a rewrite whose outcome
 is partly unknown), where a field trains at the entities its targets mark
 affected and is read conditionally (``control_reads._ConditionalRead``). The selection set
 names a rule's records and their polarity, not the scenario's category, so
@@ -74,7 +74,7 @@ half; a rule with no output left is left out of its component.
 **The deviance component** reads the items the frozen set kept under the
 run's mask (each one's standard error at most the freeze's item target):
 every shipped head's terms, the ones the loss denominators divide by — the
-per-entity head's fields and gate (by their names), the verdict head's fields
+per-entity head's fields and affected output (by their names), the verdict head's fields
 at ``[ACT]``, the global head's at ``[GLOBAL]`` and the created-objects
 head's terms, one per list of a slot's columns and the overflow flag
 (``<head>.<term>``, ``selection_set.deviance_item``). The model's loss on each is the deviance
@@ -325,7 +325,8 @@ class ControlScorer:
                 f"{name} {len(cache.probes)} probe type(s), {len(cache.grids)} grid(s), "
                 f"{len(cache.rules)} rule(s), {len(cache.kept_items)} deviance item(s) over "
                 f"{sum(c.reads for c in cache.chunks)} read(s) and "
-                f"{sum(int(s.targets.gate.shape[0]) for s in cache.steps)} deviance copies")
+                f"{sum(int(s.targets.affected_target.shape[0]) for s in cache.steps)} "
+                "deviance copies")
         return "; ".join(parts)
 
     def host_bytes(self) -> int:

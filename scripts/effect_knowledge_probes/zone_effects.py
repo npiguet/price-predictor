@@ -14,14 +14,14 @@ from) and reports four things:
 
 1. **Card counts at each player.** Every player slot of every chosen record is an
    item, labelled by the cards that player actually drew, discarded or milled. The
-   model's answer is the affected gate times the field's predicted rate. AUC says
+   model's answer is P(affected) times the field's predicted rate. AUC says
    whether the model knows a player is affected at all; on records where exactly
    one player was, the share where it predicts more for that player than for the
    other says whether it knows which.
 2. **Where a moved card goes, by the zone it starts in.** Every card the
    resolution moved is an item, grouped by its zone before the move (battlefield,
    graveyard, hand, exile, stack) and the outcome it got. The model's answer is
-   its zone-outcome distribution at that card's slot, times the affected gate as
+   its zone-outcome distribution at that card's slot, times P(affected) as
    every count here is; the table gives the mean
    probability of the right outcome and how often it is the most probable outcome
    other than ``stayed``. The outcome vocabulary is the head's: a card put into a
@@ -125,8 +125,9 @@ def chosen_record(record, sidecars) -> ZoneResolution | None:
 def _read(outputs, surface, row) -> dict:
     """``{"players": {id: {field: count}}, "cards": {id: outcome probabilities}}``.
 
-    Both gated (:class:`HeadReading`): a count is the gate times the predicted
-    rate, and each outcome's probability the gate times the class's, so the
+    Both scaled by P(affected) (:class:`HeadReading`): a count is P(affected)
+    times the predicted rate, and each outcome's probability P(affected) times
+    the class's, so the
     ``stayed``-or-unaffected mass is ``1 - sum`` of the moved outcomes.
     """
     from effects.domain.head_decoding import HeadReading

@@ -35,7 +35,7 @@ def _tag(rule, outcome, polarity=Polarity.FIRES, condition=()):
 
 
 def test_an_outcome_on_the_carrier_misses_the_outputs_its_victim_carries():
-    audit = audit_script.Audit({"702.2b": ("zone_outcome", "damage_taken", "gate")})
+    audit = audit_script.Audit({"702.2b": ("zone_outcome", "damage_taken", "affected")})
     audit.add(_deathtouch_combat(), [("keyword_combat", _tag("702.2b", ["E1"]))])
 
     tally = audit.tallies[("702.2b", "keyword_combat", "fires")]
@@ -43,14 +43,14 @@ def test_an_outcome_on_the_carrier_misses_the_outputs_its_victim_carries():
     assert tally.kinds == {"card:battlefield": 1}
     zone = tally.outputs["zone_outcome"]
     assert (zone.sets["outcome"].pairs, zone.sets["outcome"].supervised) == (1, 0)
-    # The carrier is unaffected, so a rule test reads the gated field's zero there.
-    assert zone.sets["outcome"].gate_zero == 1
+    # The carrier is unaffected, so a rule test reads the affected-only field's zero there.
+    assert zone.sets["outcome"].affected_zero == 1
     # Other entities (in neither role): E2, E3, P0, P1; only E2 moved.
     assert (zone.sets["other"].pairs, zone.sets["other"].changed) == (4, 1)
     assert (zone.sets["affected"].pairs, zone.sets["affected"].changed) == (1, 1)
     assert (zone.changed_anywhere, zone.changed_at_tagged, zone.changed_at_other) == (1, 0, 1)
-    gate = tally.outputs["gate"]
-    assert (gate.sets["outcome"].supervised, gate.sets["outcome"].changed) == (1, 0)
+    affected = tally.outputs["affected"]
+    assert (affected.sets["outcome"].supervised, affected.sets["outcome"].changed) == (1, 0)
 
     [miss] = audit_script.misses(audit)
     assert miss.hit == 0.0 and miss.tagged == 0.0 and miss.affected == 1.0

@@ -119,14 +119,14 @@ class OutputReading:
 
     def at(self, targets: EntityTargetBatch, row: int, column: int) -> Read:
         """The read of one entity: this one, or :attr:`conditional` where the
-        decoder leaves the gate out there."""
+        decoder leaves the affected output out there."""
         if self.decoder.reads_conditionally(targets, row, column):
             return self.conditional
         return self
 
     @property
     def conditional(self) -> Read:
-        """The settled reading without the affected gate, one per output so
+        """The settled reading without the affected output, one per output so
         its asks gather into one group."""
         if self._conditional is None:
             self._conditional = _ConditionalRead(self)
@@ -134,7 +134,7 @@ class OutputReading:
 
 
 class _ConditionalRead:
-    """An output's settled reading without the affected gate: a :data:`Read`."""
+    """An output's settled reading without the affected output: a :data:`Read`."""
 
     def __init__(self, reading: OutputReading) -> None:
         self.reading = reading

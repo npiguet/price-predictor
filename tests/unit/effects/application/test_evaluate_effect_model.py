@@ -44,7 +44,7 @@ def _context(tmp_path, selection_digest=None):
         config=evaluation_config(reports_dir=tmp_path),
         manifest=SimpleNamespace(
             digest=lambda: "corpus-digest",
-            rule_map={"r.board": SimpleNamespace(outputs=["gate", "zone_outcome"])},
+            rule_map={"r.board": SimpleNamespace(outputs=["affected", "zone_outcome"])},
             effective_rule_outputs={"r.board": ("zone_outcome",)}),
         main=SimpleNamespace(scored_under=lambda: ScoringFlags("soft", 0.25, 0.1),
                              control_score=0.4,

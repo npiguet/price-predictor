@@ -54,14 +54,14 @@ def fixture_rows() -> list[RecordResult]:
             family=effect_family(record, sidecars),
             random_player=record.random_player,
             what_if=record.what_if,
-            losses={"gate": float(position % 3), bd.TOTAL: float(position % 5)},
+            losses={"affected": float(position % 3), bd.TOTAL: float(position % 5)},
         ))
     return out
 
 
 def _row(*, text="t", game="g1", total=1.0, **fields) -> RecordResult:
     losses = {bd.TOTAL: total}
-    losses.update({k: v for k, v in fields.items() if k in ("gate", "zone_outcome")})
+    losses.update({k: v for k, v in fields.items() if k in ("affected", "zone_outcome")})
     rest = {k: v for k, v in fields.items() if k not in losses}
     return RecordResult(
         game_id=game, text=text,
@@ -134,7 +134,7 @@ class TestMemorizationGap:
     """Scenario 2: per family, game-disjoint minus card-disjoint."""
 
     def test_the_gap_is_game_disjoint_minus_card_disjoint_on_shared_fields(self):
-        card = bd.by_family([_row(family="Draw", total=3.0, gate=1.0)])
+        card = bd.by_family([_row(family="Draw", total=3.0, affected=1.0)])
         game = bd.by_family([_row(family="Draw", total=1.0)])
         gap = bd.memorization_gap(game, card)
         assert gap == {"Draw": {bd.TOTAL: pytest.approx(-2.0)}}
@@ -238,10 +238,10 @@ class TestHalfScoreChecks:
         card = StratumScore(
             {"probes": 0.4, "grids": math.nan, "rule_tests": 0.2, "deviance": 0.1},
             {"probes": {"dies": 0.4}, "grids": {}, "rule_tests": {"704.5f": 0.3, "702.2b": 0.1},
-             "deviance": {"gate": 0.1, "zone_outcome": 0.3, "verdict.can_play": 0.5,
+             "deviance": {"affected": 0.1, "zone_outcome": 0.3, "verdict.can_play": 0.5,
                           "created_objects.count": -0.2}},
             {"grids": ("damage",), "rule_tests": ("701.3a",)},
-            deviance_errors={"gate": 0.012, "zone_outcome": 0.034, "verdict.can_play": 0.02,
+            deviance_errors={"affected": 0.012, "zone_outcome": 0.034, "verdict.can_play": 0.02,
                              "created_objects.count": 0.061})
         game = StratumScore(dict.fromkeys(("probes", "grids", "rule_tests", "deviance"), 0.5),
                             {"rule_tests": {"704.5f": 0.5}})
@@ -268,12 +268,12 @@ class TestHalfScoreChecks:
         checks = {c.name: c for c in half_score_checks(
             self._score(), HalfReading("reporting", {}))}
         deviance = checks["reporting-half card-disjoint deviance"]
-        assert set(deviance.values) == {"gate", "zone_outcome", "verdict.can_play",
+        assert set(deviance.values) == {"affected", "zone_outcome", "verdict.can_play",
                                         "created_objects.count"}
         assert deviance.detail.startswith("4 items scored")
         assert ("by head: per_entity 0.200 (2), verdict 0.500 (1), "
                 "created_objects -0.200 (1)") in deviance.detail
-        assert ("; each ±its frozen standard error: per_entity gate 0.100±0.012 "
+        assert ("; each ±its frozen standard error: per_entity affected 0.100±0.012 "
                 "zone_outcome 0.300±0.034 | verdict can_play 0.500±0.020 | "
                 "created_objects count -0.200±0.061") in deviance.detail
 

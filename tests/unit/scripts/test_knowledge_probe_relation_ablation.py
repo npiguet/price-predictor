@@ -62,7 +62,7 @@ def _score(grid: float, rule: float) -> ControlScore:
             components={"probes": 0.9, "grids": grid + shift, "rule_tests": rule,
                         "deviance": 0.5},
             items={"grids": {"combat": grid + shift}, "rule_tests": {"510.2": rule},
-                   "probes": {"fires": 0.9}, "deviance": {"gate": 0.5}})
+                   "probes": {"fires": 0.9}, "deviance": {"affected": 0.5}})
     return ControlScore({"card-disjoint": stratum(0.0), "game-disjoint": stratum(0.02)}, 0.5)
 
 

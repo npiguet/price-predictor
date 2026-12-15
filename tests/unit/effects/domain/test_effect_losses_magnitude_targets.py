@@ -15,7 +15,7 @@ ONE = torch.tensor(0.0)  # a log-dispersion of zero: a dispersion of one
 def _floor(value):
     """The constant predictor's outputs for a damage_taken target of ``value``."""
     batch = make_entity_targets(
-        gate=torch.ones(1, 2),
+        affected_target=torch.ones(1, 2),
         fields=fields_everywhere({"damage_taken": torch.tensor([[2.0, value]])}),
         mask=torch.ones(1, 2),
     )

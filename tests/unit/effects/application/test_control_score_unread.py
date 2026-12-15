@@ -1,8 +1,8 @@
 """A value position no forward reads is not a non-finite reading (CPD1 I-1).
 
 A rule-test row is asked at each of its tag's entities; one the record gives
-no slot, or where it says nothing about the output (a record that trains no
-gate, for the gate), is read nowhere. Such a position is left out of its
+no slot, or where it says nothing about the output (a record that does not
+train the affected output, for that output), is read nowhere. Such a position is left out of its
 record's mean, and a record read at no entity is left out of the rule, as
 the freeze counts it (``rule_output_targets.RecordIndicators.of``); a value a
 forward wrote and that is not finite still floors its item and is counted.
@@ -49,20 +49,22 @@ def _affected(targets, entity: str) -> bool:
     return entry is not None and entry.affected
 
 
-def _gated_rows(records, affected: bool) -> list[TaggedRecord]:
-    """Eight gated records' rows at an entity the record did (or did not) affect."""
+def _rows_training_affected(records, affected: bool) -> list[TaggedRecord]:
+    """Rows of eight records that train the affected output, at an entity the
+    record did (or did not) affect."""
     rows = []
     for record in records:
-        entity = _slotted(record, affected) if derive_targets(record).gated else None
+        entity = _slotted(record, affected) if derive_targets(record).trains_affected else None
         if entity is not None:
             rows.append(TaggedRecord(record.record_id, record.game_id, (entity,)))
     assert len(rows) >= 8
     return rows[:8]
 
 
-def _ungated_row(records, taken: set[str]) -> TaggedRecord:
-    """A row at a slotted entity of a record that trains no gate."""
-    record = next(r for r in records if not derive_targets(r).gated
+def _row_not_training_affected(records, taken: set[str]) -> TaggedRecord:
+    """A row at a slotted entity of a record that does not train the affected
+    output."""
+    record = next(r for r in records if not derive_targets(r).trains_affected
                   and r.record_id not in taken and any(has_card_slot(e) for e in r.state.entities))
     entity = next(e.id for e in record.state.entities if has_card_slot(e))
     return TaggedRecord(record.record_id, record.game_id, (entity,))
@@ -90,7 +92,7 @@ def _scored(run, records, selection, components=(RULE_TESTS,)):  # noqa: F811
 
 def _scorer(run, records, selection, components=(RULE_TESTS,)):  # noqa: F811
     scorer, _, _ = _prepare(run, records, selection, half="reporting", strict=False,
-                            components=components, rule_outputs={RULE: ("gate",)})
+                            components=components, rule_outputs={RULE: ("affected",)})
     return scorer
 
 
@@ -109,9 +111,10 @@ def _spoiled(run, scorer, spoil):  # noqa: F811
 
 @pytest.fixture(scope="module")
 def rows(records):
-    fires, does_not = _gated_rows(records, True), _gated_rows(records, False)
+    fires = _rows_training_affected(records, True)
+    does_not = _rows_training_affected(records, False)
     taken = {row.record_id for row in (*fires, *does_not)}
-    return fires, does_not, _ungated_row(records, taken)
+    return fires, does_not, _row_not_training_affected(records, taken)
 
 
 @pytest.fixture(scope="module")
@@ -120,16 +123,16 @@ def base(run, records, rows):  # noqa: F811
     return _scored(run, records, _selection(records, fires, does_not))
 
 
-def test_the_gated_rows_score_a_finite_rule(base):
+def test_the_rows_training_affected_score_a_finite_rule(base):
     assert -1.0 < base.items[RULE_TESTS][RULE] <= 1.0
     assert base.non_finite == 0
 
 
-def test_a_row_on_a_record_that_trains_no_gate_changes_nothing(run, records, rows, base):  # noqa: F811
+def test_a_row_on_a_record_that_trains_no_affected_output_changes_nothing(run, records, rows, base):  # noqa: F811
     """The reviewer's case: before the fix the extra row's unread position
     floored the rule at −1 and counted one non-finite reading."""
-    fires, does_not, ungated = rows
-    score = _scored(run, records, _selection(records, fires, [*does_not, ungated]))
+    fires, does_not, untrained = rows
+    score = _scored(run, records, _selection(records, fires, [*does_not, untrained]))
     assert score.items[RULE_TESTS][RULE] == pytest.approx(base.items[RULE_TESTS][RULE])
     assert score.non_finite == 0
 
@@ -143,12 +146,12 @@ def test_a_row_whose_other_entity_is_read_is_read_at_it_alone(run, records, rows
 
 
 def test_a_non_finite_value_a_forward_wrote_still_floors_the_rule(run, records, rows):  # noqa: F811
-    fires, does_not, ungated = rows
+    fires, does_not, untrained = rows
 
     def spoil(cache, values):
-        values[cache.rules[RULE]["gate"].fires[0][0]] = INF
+        values[cache.rules[RULE]["affected"].fires[0][0]] = INF
 
-    scorer = _scorer(run, records, _selection(records, fires, [*does_not, ungated]))
+    scorer = _scorer(run, records, _selection(records, fires, [*does_not, untrained]))
     score = _spoiled(run, scorer, spoil)
     assert score.items[RULE_TESTS][RULE] == -1.0
     assert score.non_finite == 1

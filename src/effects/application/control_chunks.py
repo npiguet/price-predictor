@@ -212,7 +212,8 @@ def _gather_index(surfaces: Sequence, asked: list[dict[int, int]]) -> torch.Tens
 
 @dataclass(frozen=True)
 class _RowTargets:
-    """A chunk's targets: the per-entity batch a read chooses its gate by,
+    """A chunk's targets: the per-entity batch that decides where a read
+    leaves P(affected) out,
     and each record's derived targets its indicators are read from."""
 
     batch: EntityTargetBatch

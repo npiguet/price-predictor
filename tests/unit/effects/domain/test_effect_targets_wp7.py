@@ -38,9 +38,9 @@ class TestASetAsideAbilitysRun:
         never = replace(record, payload=replace(
             record.payload, buffered_ran=False, buffered_events=()))
         targets = derive_targets(never)
-        assert dict(targets) == {} and targets.gated
+        assert dict(targets) == {} and targets.trains_affected
 
-    def test_a_record_whose_run_another_record_took_trains_no_gate(self):
+    def test_a_record_whose_run_another_record_took_trains_no_affected_output(self):
         """The run happened and its events are another record's: who it
         touched is not this record's to say, so no entity is trained as
         unaffected (the holder of the same run says P0 drew two)."""
@@ -48,8 +48,8 @@ class TestASetAsideAbilitysRun:
         other = replace(record, payload=replace(record.payload, buffered_events=()))
         targets = derive_targets(other)
         assert other.payload.buffered_ran and dict(targets) == {}
-        assert not targets.gated
-        assert derive_targets(record).gated
+        assert not targets.trains_affected
+        assert derive_targets(record).trains_affected
 
     def test_a_non_holder_with_its_own_outgoing_event_supervises_that_alone(self):
         record = _buffered()
@@ -57,7 +57,7 @@ class TestASetAsideAbilitysRun:
         other = replace(record, payload=replace(
             record.payload, buffered_events=(), outgoing=event))
         targets = derive_targets(other)
-        assert not targets.gated
+        assert not targets.trains_affected
         assert set(targets) == set(event.subjects)
         assert all(targets[subject].affected for subject in event.subjects)
 
@@ -77,14 +77,14 @@ class TestAnUnknownIncomingEvent:
         assert dict(targets) == {}
         assert supervises_created_objects(record) is False
 
-    def test_what_changed_is_unknown_so_no_gate_trains(self):
-        """Its known-incoming twin, the same replacement, trains the gate: an
+    def test_what_changed_is_unknown_so_the_affected_output_does_not_train(self):
+        """Its known-incoming twin, the same replacement, trains the affected output: an
         unknown incoming event must not teach "nobody affected" instead."""
         record = _golden(lambda raw: raw["kind"] == "rewrite"
                          and raw["payload"].get("incoming_unknown"))
-        assert not derive_targets(record).gated
+        assert not derive_targets(record).trains_affected
         known = replace(record, payload=replace(record.payload, incoming_unknown=False))
-        assert derive_targets(known).gated
+        assert derive_targets(known).trains_affected
 
 
 class TestAManaRecordsOwnEffects:

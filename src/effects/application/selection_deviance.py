@@ -12,9 +12,9 @@ at, for a verdict or global field at the record, for a created-objects term
 summed over the record's slots. ``w_i`` is the copy's ``curation.class_weight``
 (FR-059a) times its weight under the mode (``rule_mask.copy_weights``): a
 verdict or global field's own, the created-objects head's whole (the map
-names that head whole); the affected gate, which the hard mask trains on a
-drawn rule's entities alone, weighs the share of the record's gate entities
-the rule names. Every constant is fitted with each copy at its class weight,
+names that head whole); the affected output, which the hard mask trains on
+a drawn rule's entities alone, weighs the share of the entities the record
+trains it at that the rule names. Every constant is fitted with each copy at its class weight,
 so a copy of class weight k reads as k repeated copies; the mode's weight
 stays out of the fit, which serves both modes.
 
@@ -45,9 +45,9 @@ from effects.domain.loss_floor import (
     weighted_mean,
 )
 from effects.domain.output_layout import (
+    AFFECTED_TERM,
     CREATED_OBJECTS_WIDTH,
     FIELD_SLICES,
-    GATE_TERM,
     GLOBAL_LAYOUT,
     PER_ENTITY_FIELDS,
     VERDICT_LAYOUT,
@@ -89,7 +89,7 @@ class DevianceSettings:
 
 class TargetDevianceLosses:
     """``DevianceLosses`` over every shipped head's targets: the per-entity
-    head's gate and fields, the verdict and global heads' fields and the
+    head's affected output and fields, the verdict and global heads' fields and the
     created-objects head's terms, each keyed by its item name
     (``selection_set.deviance_item``).
 
@@ -148,7 +148,8 @@ _HeldTargets = RecordHeadTargets | CreatedTargets
 class _Gathered:
     """What :meth:`TargetDevianceLosses.losses` reads off its chunks: each
     field's scored targets beside their record, each head's targets, each
-    copy's weights by mode, its class weight and its gate entities."""
+    copy's weights by mode, its class weight and the entities it trains the
+    affected output at."""
 
     def __init__(self, modes: Sequence[str]) -> None:
         self.modes = tuple(modes)
@@ -156,14 +157,14 @@ class _Gathered:
         self.heads: dict[str, list[tuple[int, _HeldTargets]]] = {}
         self.weights: dict[str, list] = {mode: [] for mode in self.modes}
         self.classes: list[float] = []
-        self.gate_entities: list[int] = []
+        self.affected_entities: list[int] = []
         self.count = 0
 
     def keep_targets(self, batch: EntityTargetBatch, head_targets: Mapping | None,
                      fields: tuple[FieldSpec, ...]) -> None:
-        scored = batch.gate_scored
-        self.gate_entities.extend(int(n) for n in scored.sum(-1))
-        _keep(self.rows, GATE_TERM, (scored, batch.gate.detach().cpu()), self.count)
+        scored = batch.affected_scored
+        self.affected_entities.extend(int(n) for n in scored.sum(-1))
+        _keep(self.rows, AFFECTED_TERM, (scored, batch.affected_target.detach().cpu()), self.count)
         for spec in fields:
             if spec.name in batch.fields:
                 _keep(self.rows, spec.name, (batch.scored(spec.name),
@@ -206,8 +207,9 @@ class _Gathered:
         return out
 
     def _mode_weights(self, name: str, mode: str) -> list[float]:
-        if name == GATE_TERM:
-            return [_gate_weight(cw, n) for cw, n in zip(self.weights[mode], self.gate_entities)]
+        if name == AFFECTED_TERM:
+            return [_affected_weight(cw, n)
+                    for cw, n in zip(self.weights[mode], self.affected_entities)]
         return [cw.weight(name) for cw in self.weights[mode]]
 
 
@@ -312,14 +314,15 @@ def _per_record_losses(spec: FieldSpec | None, target: torch.Tensor, index: torc
     return totals.index_add_(0, index, terms.detach().double().reshape(-1))
 
 
-def _gate_weight(weights, scored_entities: int) -> float:
-    """The gate's weight on one copy: its output weight, or under the hard
-    mask the share of the record's gate entities the drawn rule names."""
-    if weights.gate_entities is None:
-        return weights.weight(GATE_TERM)
+def _affected_weight(weights, scored_entities: int) -> float:
+    """The affected output's weight on one copy: its output weight, or under
+    the hard mask the share of the entities the record trains it at that the
+    drawn rule names."""
+    if weights.affected_entities is None:
+        return weights.weight(AFFECTED_TERM)
     if not scored_entities:
         return 0.0
-    return min(1.0, len(weights.gate_entities) / scored_entities)
+    return min(1.0, len(weights.affected_entities) / scored_entities)
 
 
 def scoring_targets(corpus: Path, manifest, *,

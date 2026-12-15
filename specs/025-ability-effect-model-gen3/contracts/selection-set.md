@@ -87,8 +87,8 @@ is left out. Every item is clipped below at −1, and an item with any non-finit
 of its four components; the grid component is the mean over the damage, combat and evasion grids of
 each grid's mean over its scored variants (`combat/…` and `combat-several/…` both being the combat
 grid's; `grid_edits.grid_of`), a grid with none scored left out. `control = W · card_disjoint + (1 − W) · game_disjoint`. The deviance
-component's items are the terms the loss denominators divide by: each per-entity field and the gate
-(item named by the field, `damage_taken`), each verdict field at `[ACT]`, each global field at
+component's items are the terms the loss denominators divide by: each per-entity field and the
+affected output (item named by the field, `damage_taken`), each verdict field at `[ACT]`, each global field at
 `[GLOBAL]`, and each created-objects term, one per list of a slot's columns summed over its columns
 and the slots, plus the overflow flag (items named `<head>.<term>`: `verdict.can_play`,
 `global.turn_structure_change`, `created_objects.count`, `created_objects.subtypes`).

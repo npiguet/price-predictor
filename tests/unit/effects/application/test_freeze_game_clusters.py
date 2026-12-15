@@ -48,7 +48,7 @@ def records():
     eligible = [r for r in curated_fixture_records()
                 if not (r.fork or r.interventional or r.synthetic or r.aimed_at is not None
                         or r.directed is not None)
-                and carried_outputs(r, [r.actor_player], ("gate",))]
+                and carried_outputs(r, [r.actor_player], ("affected",))]
     assert len(eligible) >= 80
     games = SELECTION + REPORTING
     return [replace(record, game_id=games[i // 10]) for i, record in enumerate(eligible[:80])]

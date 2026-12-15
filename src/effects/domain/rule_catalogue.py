@@ -108,8 +108,8 @@ OUTPUT_TAGS: tuple[str, ...] = ("record:", "new:", "planned:")
 INPUT_TAGS: tuple[str, ...] = ("snapshot:", "new:", "planned:")
 
 #: Outputs a heads line names that are neither a per-entity field nor a
-#: verdict or global head field: the gate and the created-objects head.
-_NON_ENTITY_OUTPUTS: tuple[str, ...] = ("gate", "created_objects")
+#: verdict or global head field: the affected output and the created-objects head.
+_NON_ENTITY_OUTPUTS: tuple[str, ...] = ("affected", "created_objects")
 
 
 def head_outputs() -> frozenset[str]:

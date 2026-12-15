@@ -60,8 +60,8 @@ Model, curation and evaluation (Python):
 | `SurfaceBuilder` | `effect_predictor_input.py:542-632` (`build`, `_entity_block`, `_keeps :615-623`) | **Extend.** Relations are emitted here, after context dropout and gate-2 stripping have fixed slot indices. |
 | `TrunkInputs`, `collate_surfaces` | `E/domain/surface_collation.py:20-140` | **Extend** with a COO relation tensor `(N, 4) = [batch, from, to, type]`. `tensor_packing` already carries tensors generically. |
 | Baseline masks | `SurfaceBatcher._masked` (`E/application/surface_batching.py:481-498`) | **Extend.** `no-state` drops the relations too, or they would carry board structure. |
-| `derive_targets`, `_apply_playability`, `EntityTargetBatch.scored` | `E/domain/effect_targets.py:139-162, 321-340`; `E/domain/entity_field_targets.py:82-85` | **Replace** the playability path: legality fields score on a gate-free path, write 0 outside the legal set, and no playability record supervises the gate (FR-053a). |
-| Gate loss | `_gate_term` (`E/domain/effect_losses.py:150`) | **Extend** with a per-row mask (playability off; the hard rule mask limits it to the rule's entities). |
+| `derive_targets`, `_apply_playability`, `EntityTargetBatch.scored` | `E/domain/effect_targets.py:139-162, 321-340`; `E/domain/entity_field_targets.py:82-85` | **Replace** the playability path: legality fields score whether or not the entity was affected, write 0 outside the legal set, and no playability record supervises the affected output (FR-053a). |
+| Affected loss | `_affected_term` (`E/domain/effect_losses.py:150`) | **Extend** with a per-row mask (playability off; the hard rule mask limits it to the rule's entities). |
 | Output layout | `PER_ENTITY_FIELDS`, `FIELD_SLICES`, widths (`E/domain/output_layout.py:230-343`) | **Extend** for the 22 new outputs and the § 11.3 extensions. No layout versioning (Decision M1). |
 | Heads, `AUX_HEADS` | `effect_predictor.py:105-124`; `E/domain/aux_heads.py:102-120` | **Extend.** The global head is one more `AUX_HEADS` row. The verdict head gains columns. |
 | Poisson | `E/domain/field_kinds.py:55, 141-180`; `effect_losses.py:206, 239, 249-277`; `E/domain/gate_metrics.py:64-183` | **Replace** by the negative binomial inside `FieldKind` (Decision T2). |
@@ -221,7 +221,7 @@ curation, the rule mask, the selection-set freeze and the rule tests.
   them, else its controller.
 - A record that carries no per-entity target (a `trigger` record, a rewrite that ran another
   ability) gives its tags no outcome entity a per-entity output can be read at.
-- A cost half trains no affected gate, and trains what its payment did at the entities
+- A cost half does not train the affected output, and trains what its payment did at the entities
   `payload.costs` names (root spec § 11.6): a sacrificed or discarded card's zone outcome
   `died`, an exiled card's `exiled`, a returned permanent's `to_hand`, a tapped or untapped
   permanent's `tap_state`, the counter deltas at the acting source on the battlefield and the
@@ -245,10 +245,10 @@ Per family:
 | `rewrite_event` | the incoming event's subjects and the replacing effect's source | the subjects of the event as proposed and as it went out |
 | `resolution_outcome` | the stack object and its targets | the stack object |
 
-The hard rule mask trains the affected gate at both roles; a rule test reads its outputs at the
+The hard rule mask trains the affected output at both roles; a rule test reads its outputs at the
 outcome entities. A rule's effective outputs are those of its map entry that at least one of its
-tagged records carries: a per-entity output supervised at an outcome entity, the gate on a record
-that trains it, a verdict, global or created-objects output the record supervises. The manifest
+tagged records carries: a per-entity output supervised at an outcome entity, the affected output on a
+record that trains it, a verdict, global or created-objects output the record supervises. The manifest
 records them beside the map's outputs, and the mask and the rule tests read them alone.
 
 **Rationale**: 1763 scenarios over 1561 rules cannot each get a bespoke function, and most share a
@@ -693,7 +693,7 @@ keywords through that channel.
 [...], outcome_entities: [...]}`, the drawn rule's tag entities in their two roles (R1).
 `drawn_rule` is set on added copies only; `drawn_rules` lists every rule any added copy of the record
 was drawn for. The surface batcher turns it into per-entity, per-field loss weights in
-`entity_target_tensors`, and into the gate's per-row mask.
+`entity_target_tensors`, and into the affected output's per-row mask.
 
 **Rationale**: the hard mask needs the copy's rule and entities; the soft mask needs n, d and every
 drawn rule. Copies are planned per (cell, text), so none of this can be derived at training time.
@@ -822,7 +822,7 @@ is still read (user decision).
 several), or at `[ACT]` for a verdict-head output. An output is read only where the record's targets
 define it; a read at an entity with no slot is logged. A categorical output reads the probability of the scenario's
 category, a count or delta its expected value under the negative binomial. A per-entity field is
-read through the affected gate, except on a record that trains no gate (a cost half, a playability
+read scaled by P(affected), except on a record that does not train the affected output (a cost half, a playability
 record, a rewrite whose outcome is partly unknown): there the field head alone is read, at the
 entities the record's targets mark affected, as training reads it.
 

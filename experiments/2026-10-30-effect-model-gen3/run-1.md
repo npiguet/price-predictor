@@ -372,9 +372,11 @@ losses directly. Its deviance component reads only the fields whose constant-pre
 above the deviance floor.
 
 Data: `data/validation-terms.csv` (each kept checkpoint's validation loss term by term, with each
-term's constant and denominator), `training-epochs.csv` (each epoch's losses, gate F1, zone
-accuracy, control components and deviance by head), `training-fields.csv` (each output field's
-card-disjoint loss term per epoch, as logged).
+term's constant and denominator), `training-epochs.csv` (each epoch's losses, the F1 of the affected
+output in the `gate_f1` column, zone accuracy, control components and deviance by head),
+`training-fields.csv` (each output field's card-disjoint loss term per epoch, as logged, the
+affected output's under `gate`). The affected output is the per-entity head's probability that the
+ability changed an entity, P(affected).
 
 ## Four yes-or-no fields of the created-objects head predicted worse than a constant for 35 epochs before they learned
 

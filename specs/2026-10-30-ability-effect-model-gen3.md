@@ -669,7 +669,8 @@ its events and payload are what the moment changed. No board after the moment is
 | mana record | a mana ability's activation | before its costs are paid and its mana is added | a `tapped` event for each permanent its cost tapped, then `mana_produced` |
 
 - The cost half carries no outcome. It is written when its costs are paid.
-- The cost half supervises no affected gate. Its card's move to the stack supervises nothing.
+- The cost half supervises no affected output (the per-entity head's probability that the
+  ability changed the entity, P(affected)). Its card's move to the stack supervises nothing.
   What its costs did supervises the per-entity outputs of § 11.6.
 - The effect half carries the stack item's outcome: resolved, fizzled, partially fizzled or
   declined. A fizzled or declined spell writes effect halves whose only event is its card's
@@ -1176,7 +1177,7 @@ This section replaces how the base spec derives targets from playability records
 
 - On a decision record, `target_legal` is supervised on every card and player in the
   record: 1 for those in the candidate's `legal_targets`, 0 for the others. It trains
-  independently of the affected gate. A candidate with no targeting clause leaves it
+  independently of the affected output. A candidate with no targeting clause leaves it
   unsupervised.
 - For a candidate with several targeting clauses, `target_legal` labels the union of the
   clauses' legal targets.
@@ -1186,15 +1187,16 @@ This section replaces how the base spec derives targets from playability records
 - On an anchored attackers record, attack target legal is supervised on every player,
   planeswalker and battle: 1 for those in `legal_defenders`, 0 for the others. The
   attack/block requirement is supervised on the anchor.
-- These outputs train independently of the affected gate.
-- Playability records do not supervise the affected gate.
+- These outputs train independently of the affected output.
+- Playability records do not supervise the affected output.
 
 ## 11.6 Cost-half outputs
 
 This section replaces how the base spec derives targets from the cost half.
 
-- A cost half supervises no affected gate.
-- It supervises these outputs at the entities its `costs` name, independently of the gate:
+- A cost half supervises no affected output.
+- It supervises these outputs at the entities its `costs` name, independently of the
+  affected output:
 
 | `costs` member | entity | output |
 |---|---|---|
@@ -1212,7 +1214,7 @@ This section replaces how the base spec derives targets from the cost half.
   silent value on a cost half.
 - `revealed`, `exerted`, `convoked` and `delved` supervise no per-entity output.
 - `mana_by_color` supervises the verdict head's `mana_paid`.
-- A reader of a cost half's outputs reads them conditionally, never through the affected gate.
+- A reader of a cost half's outputs reads them conditionally, never scaled by P(affected).
 
 ## 11.5 Verdict head columns
 
@@ -1234,8 +1236,8 @@ The verdict head gains a column for `timing` and one for each identifier of
   manifest only.
 - The manifest also records each rule's effective outputs: the outputs of its map entry that
   at least one of its tagged records carries. A record carries a per-entity output it
-  supervises at one of the tag's outcome entities, the affected gate where it trains the
-  gate, and a verdict, global or created-objects output it supervises. The rule mask and
+  supervises at one of the tag's outcome entities, the affected output where it trains
+  it, and a verdict, global or created-objects output it supervises. The rule mask and
   the rule tests read the effective outputs only.
 - A budgeted rule is one the manifest's map snapshot marks `trained` (§ 7). A tagged rule with
   any other verdict gets no share and no added copy. Its records are still counted per
@@ -1350,8 +1352,8 @@ For a record, n is its natural share and d the number of its copies written, nat
 added.
 
 - Under `--rule-mask hard`, an added copy trains the effective outputs (§ 12.1) of the
-  rule it was drawn for, and the affected gate on that rule's tag entities, condition and
-  outcome alike (§ 5.1), where the record supervises the gate. Every other output is masked. A copy within the natural share
+  rule it was drawn for, and the affected output on that rule's tag entities, condition and
+  outcome alike (§ 5.1), where the record supervises it. Every other output is masked. A copy within the natural share
   trains every output.
 - Under `--rule-mask soft`, every copy trains every output. Outputs other than those of a
   rule an added copy was drawn for weigh n / d on each copy.
@@ -1422,7 +1424,7 @@ and the gen-2 spec's patience and `resume-best.pt` rules, which read that loss.
   - the rule tests (§ 14.4), each rule counting equally;
   - the mean of every output field's explained deviance, each field counting equally. The
     output fields are the ones § 13.2 divides, in every shipped head: the per-entity
-    fields and gate, the verdict and global fields, and the created-objects head's terms
+    fields and affected output, the verdict and global fields, and the created-objects head's terms
     (§ 11.3). A field whose constant-prediction loss is at or below `--deviance-floor` is
     left out of the mean. A selection set keeping a field no shipped head has (one frozen
     against another output layout) is refused when the score starts, naming the field.
@@ -1518,7 +1520,7 @@ Gate 1 keeps the base spec's three margins and thresholds, read as follows.
   prediction at the tag's outcome entities (§ 5.1), or at the record for an output on the
   acting ability: the probability of the scenario's outcome for a binary or categorical
   output, the expected value for a count or a delta. An output is read only where the
-  record's targets define it. On a record that supervises no affected gate, a per-entity
+  record's targets define it. On a record that supervises no affected output, a per-entity
   output is read conditionally, at the entities its targets mark affected.
 - A rule test's score is the AUC with which that prediction ranks the records where the
   outcome happens above those where it does not, averaged over the rule's outputs.

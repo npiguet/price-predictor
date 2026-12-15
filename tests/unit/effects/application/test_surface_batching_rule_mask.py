@@ -12,16 +12,16 @@ from effects.application import record_head_targets
 from effects.domain.effect_losses import (
     EntityLossPlan,
     EntityLossScoring,
-    _gate_term,
+    _affected_term,
     per_entity_loss,
 )
 from effects.domain.input_layout import EffectPredictorInput, Slot, SlotKind
 from effects.domain.output_layout import (
+    AFFECTED_INDEX,
     CREATED_OBJECTS_WIDTH,
     DISPERSED_FIELDS,
     FIELD_SLICES,
     FIELDS_BY_NAME,
-    GATE_INDEX,
     PER_ENTITY_WIDTH,
     VERDICT_LAYOUT,
 )
@@ -112,8 +112,8 @@ def _gradients(records, mode) -> torch.Tensor:
 
 
 def _output_columns(output: str) -> slice:
-    if output == "gate":
-        return slice(GATE_INDEX, GATE_INDEX + 1)
+    if output == "affected":
+        return slice(AFFECTED_INDEX, AFFECTED_INDEX + 1)
     return slice(*FIELD_SLICES[output])
 
 
@@ -127,7 +127,7 @@ def _trains(gradient: torch.Tensor, row: int, output: str) -> set[str]:
 
 def test_a_hard_masked_copy_drawn_for_702_2_trains_only_its_rules_outputs():
     """Story 7 acceptance 1: only the outputs the map names for 702.2, plus
-    the affected gate on the rule's own entities; a natural copy of the same
+    the affected output on the rule's own entities; a natural copy of the same
     record trains everything."""
     added = _Copy(natural_share=1, copies=2, drawn_rule="702.2",
                   drawn_rules=("702.2",), rule_entities=("E1",))
@@ -135,54 +135,55 @@ def test_a_hard_masked_copy_drawn_for_702_2_trains_only_its_rules_outputs():
     gradient = _gradients([added, natural], RuleMask.HARD)
 
     assert _trains(gradient, 0, "zone_outcome") == {"E1", "E2"}
-    assert _trains(gradient, 0, "gate") == {"E1"}
+    assert _trains(gradient, 0, "affected") == {"E1"}
     assert _trains(gradient, 0, "damage_taken") == set()
     assert _trains(gradient, 0, "life_delta") == set()
     assert _trains(gradient, 1, "zone_outcome") == {"E1", "E2"}
     assert _trains(gradient, 1, "damage_taken") == {"E1", "E2"}
     assert _trains(gradient, 1, "life_delta") == {"P0"}
-    assert _trains(gradient, 1, "gate") == set(_MASK_ENTITIES)
+    assert _trains(gradient, 1, "affected") == set(_MASK_ENTITIES)
 
 
-def test_a_hard_masked_copy_trains_the_gate_on_its_rules_entities_alone():
-    """The gate's mask lives in ``EntityLossPlan.of``'s gate rows, apart from the
-    field groups' (plan: easy to lose): the copy's gate loss is the
+def test_a_hard_masked_copy_trains_the_affected_output_on_its_rules_entities_alone():
+    """The affected output's mask lives in ``EntityLossPlan.of``'s affected rows,
+    apart from the field groups' (plan: easy to lose): the copy's affected loss is the
     BCE at its rule's entities, the others adding neither loss nor gradient."""
     added = _Copy(natural_share=0, copies=1, drawn_rule="702.2",
                   drawn_rules=("702.2",), rule_entities=("E2", "P0"))
-    assert _trains(_gradients([added], RuleMask.HARD), 0, "gate") == {"E2", "P0"}
+    assert _trains(_gradients([added], RuleMask.HARD), 0, "affected") == {"E2", "P0"}
 
     targets = _mask_targets()
     targets["P0"].affected = False
     logits = torch.tensor([0.5, -1.0, 2.0])
     flat = torch.zeros(len(_MASK_ENTITIES), PER_ENTITY_WIDTH)
-    flat[:, GATE_INDEX] = logits
+    flat[:, AFFECTED_INDEX] = logits
     expected = functional.binary_cross_entropy_with_logits(
         logits[1:], torch.tensor([1.0, 0.0]), reduction="sum",
     )
-    gate = _gate_term(flat, EntityLossPlan.of(_mask_batch([added], RuleMask.HARD, targets), ()))
-    assert torch.allclose(gate, expected)
+    plan = EntityLossPlan.of(_mask_batch([added], RuleMask.HARD, targets), ())
+    affected = _affected_term(flat, plan)
+    assert torch.allclose(affected, expected)
 
 
-def test_a_hard_masked_copy_whose_rule_names_no_entity_trains_no_gate():
+def test_a_hard_masked_copy_whose_rule_names_no_entity_trains_no_affected_output():
     """A detector naming no entity (an outcome on a created token, a
-    ``does_not_fire`` tag) leaves the gate nothing to train on; the rule's
+    ``does_not_fire`` tag) leaves the affected output nothing to train on; the rule's
     outputs still train."""
     added = _Copy(natural_share=0, copies=1, drawn_rule="702.2",
                   drawn_rules=("702.2",), rule_entities=())
     gradient = _gradients([added], RuleMask.HARD)
-    assert _trains(gradient, 0, "gate") == set()
+    assert _trains(gradient, 0, "affected") == set()
     assert _trains(gradient, 0, "zone_outcome") == {"E1", "E2"}
 
 
-def test_a_hard_masked_copy_whose_rule_names_a_missing_output_trains_only_the_gate():
+def test_a_hard_masked_copy_whose_rule_names_a_missing_output_trains_only_the_affected_output():
     """Edge case: 702.15 names ``poison_delta``, which this record does not
-    carry, so its copy trains the gate on the rule's entities and nothing
+    carry, so its copy trains the affected output on the rule's entities and nothing
     else."""
     added = _Copy(natural_share=1, copies=2, drawn_rule="702.15",
                   drawn_rules=("702.15",), rule_entities=("E1",))
     gradient = _gradients([added], RuleMask.HARD)
-    assert _trains(gradient, 0, "gate") == {"E1"}
+    assert _trains(gradient, 0, "affected") == {"E1"}
     for output in ("zone_outcome", "damage_taken", "life_delta", "poison_delta"):
         assert _trains(gradient, 0, output) == set(), output
 
@@ -198,7 +199,7 @@ def test_a_soft_masked_record_weighs_other_outputs_n_over_d():
     full = _gradients([natural, added], None)
 
     for row in (0, 1):
-        for output in ("gate", "damage_taken", "life_delta"):
+        for output in ("affected", "damage_taken", "life_delta"):
             columns = _output_columns(output)
             assert torch.allclose(soft[row, :, columns], full[row, :, columns] / 4), output
         columns = _output_columns("zone_outcome")

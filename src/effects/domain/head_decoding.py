@@ -12,11 +12,11 @@ import torch
 
 from effects.domain.field_types import DIRECTIONS, SIGNED_DIRECTIONS, Direction
 from effects.domain.output_layout import (
+    AFFECTED_INDEX,
     CREATED_OBJECT_SLOTS,
     CREATED_SLOT_WIDTH,
     FIELD_SLICES,
     FIELDS_BY_NAME,
-    GATE_INDEX,
     GLOBAL_LAYOUT,
     READINGS,
     VERDICT_LAYOUT,
@@ -28,7 +28,7 @@ from effects.domain.output_layout import (
     RecordHeadLayout,
     ZoneOutcome,
 )
-from effects.domain.rule_mask import CREATED_OBJECTS_OUTPUT, GATE_OUTPUT
+from effects.domain.rule_mask import AFFECTED_OUTPUT, CREATED_OBJECTS_OUTPUT
 
 if TYPE_CHECKING:
     from effects.domain.entity_field_targets import EntityTargetBatch
@@ -80,12 +80,12 @@ class HeadReading:
 
     @property
     def p_affected(self) -> torch.Tensor:
-        return torch.sigmoid(self.outputs[..., GATE_INDEX].float())
+        return torch.sigmoid(self.outputs[..., AFFECTED_INDEX].float())
 
     def _columns(self, spec: FieldSpec) -> torch.Tensor:
         return field_outputs(self.outputs, spec).float()
 
-    def _gated(self, value: torch.Tensor, conditional: bool) -> torch.Tensor:
+    def _times_affected(self, value: torch.Tensor, conditional: bool) -> torch.Tensor:
         return value if conditional else self.p_affected * value
 
     def expected(self, field: str, *, conditional: bool = False) -> torch.Tensor:
@@ -106,7 +106,7 @@ class HeadReading:
         value = expected_magnitude(spec, columns)
         if spec.type.has_direction:
             value = nonzero_direction_balance(spec, columns) * value
-        return self._gated(value, conditional)
+        return self._times_affected(value, conditional)
 
     def p_class(
         self, field: str, category: str, *, conditional: bool = False,
@@ -117,7 +117,7 @@ class HeadReading:
             raise ValueError(f"{field} is a {spec.type} field and has no classes")
         probabilities = torch.softmax(self._columns(spec), dim=-1)
         value = probabilities[..., spec.classes.index(category)]
-        return self._gated(value, conditional)
+        return self._times_affected(value, conditional)
 
     def ladder_amount(
         self, ladder: Ladder, index: int, *, conditional: bool = False,
@@ -129,7 +129,7 @@ class HeadReading:
         whether = torch.sigmoid(self._columns(changed)[..., 0])
         total = self.expected(ladder.total, conditional=True)
         share = torch.softmax(self._columns(split), dim=-1)[..., index]
-        return self._gated(whether * total * share, conditional)
+        return self._times_affected(whether * total * share, conditional)
 
     def p_zone(self, outcome: ZoneOutcome, *, conditional: bool = False) -> torch.Tensor:
         """The probability of one zone outcome: ``died``, ``exiled``, …"""
@@ -182,29 +182,30 @@ class Decoder:
 
     def conditional_candidates(self, heads: HeadOutputs, rows: torch.Tensor,
                                columns: torch.Tensor) -> torch.Tensor:
-        """:meth:`candidates` read without the affected gate, where
+        """:meth:`candidates` read without the affected output, where
         :meth:`reads_conditionally` says so; the same reading elsewhere."""
         return self.candidates(heads, rows, columns)
 
     def reads_conditionally(self, targets: EntityTargetBatch, row: int, column: int) -> bool:
-        """Whether one entity's reading leaves the affected gate out."""
+        """Whether one entity's reading leaves the affected output out."""
         return False
 
 
-class _GateDecoder(Decoder):
-    output = GATE_OUTPUT
+class _AffectedDecoder(Decoder):
+    output = AFFECTED_OUTPUT
     per_entity = True
 
     def candidates(self, heads, rows, columns):
-        return torch.sigmoid(heads.gathered[rows, columns, GATE_INDEX].float()).unsqueeze(-1)
+        return torch.sigmoid(heads.gathered[rows, columns, AFFECTED_INDEX].float()).unsqueeze(-1)
 
 
 class _EntityFieldDecoder(Decoder):
-    """A per-entity field, read unconditionally (gated by the affected gate,
-    a legality field ungated), except on a record that trains no gate (a cost
-    half, a playability record, a rewrite whose outcome is partly unknown),
-    where a gated field trains at the entities the gate's target marks and is
-    read conditionally, as training reads it."""
+    """A per-entity field, read unconditionally (scaled by P(affected), a
+    legality field unscaled), except on a record that does not train the
+    affected output (a cost half, a playability record, a rewrite whose
+    outcome is partly unknown), where an affected-only field trains at the
+    entities the affected target marks and is read conditionally, as training
+    reads it."""
 
     per_entity = True
 
@@ -214,7 +215,7 @@ class _EntityFieldDecoder(Decoder):
         self.categorical = not spec.type.has_magnitude
 
     def candidates(self, heads, rows, columns):
-        return self._read(heads, rows, columns, conditional=not self.spec.gated)
+        return self._read(heads, rows, columns, conditional=not self.spec.affected_only)
 
     def conditional_candidates(self, heads, rows, columns):
         return self._read(heads, rows, columns, conditional=True)
@@ -235,13 +236,13 @@ class _EntityFieldDecoder(Decoder):
         return value
 
     def reads_conditionally(self, targets, row, column):
-        return self.spec.gated and not bool(targets.gate_scored[row, column])
+        return self.spec.affected_only and not bool(targets.affected_scored[row, column])
 
 
 class _ReadingDecoder(Decoder):
     """One class's expected signed change off its ladder
     (:meth:`HeadReading.ladder_amount`); times the probability the entity is
-    affected unless read conditionally, as a gated field is."""
+    affected unless read conditionally, as an affected-only field is."""
 
     per_entity = True
     categorical = False
@@ -262,7 +263,7 @@ class _ReadingDecoder(Decoder):
                                      conditional=conditional).unsqueeze(-1)
 
     def reads_conditionally(self, targets, row, column):
-        return not bool(targets.gate_scored[row, column])
+        return not bool(targets.affected_scored[row, column])
 
 
 class _RecordFieldDecoder(Decoder):
@@ -320,8 +321,8 @@ class _CreatedDecoder(Decoder):
 def decoder_of(output: str) -> Decoder | None:
     """The decoder of an output the manifest's map names; None for a name no
     shipped head carries."""
-    if output == GATE_OUTPUT:
-        return _GateDecoder()
+    if output == AFFECTED_OUTPUT:
+        return _AffectedDecoder()
     if output == CREATED_OBJECTS_OUTPUT:
         return _CreatedDecoder()
     if output in FIELDS_BY_NAME:

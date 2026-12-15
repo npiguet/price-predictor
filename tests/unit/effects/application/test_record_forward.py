@@ -60,8 +60,8 @@ class TestEntityChunks:
                 want = run.predictor.per_entity_at(hidden, entity_index(built.surfaces))
                 assert torch.equal(gathered, want.float())
                 assert gathered.device.type == "cpu"
-                assert torch.equal(targets.gate, per_entity_targets(
-                    list(expected), built.surfaces, fields).gate)
+                assert torch.equal(targets.affected_target, per_entity_targets(
+                    list(expected), built.surfaces, fields).affected_target)
         run.encoder.train()
         run.predictor.train()
 

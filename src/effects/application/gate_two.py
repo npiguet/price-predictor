@@ -126,13 +126,13 @@ class KeywordScore:
 
 
 def read_field(vector: torch.Tensor, output: str, category: str | None) -> float:
-    """One output's prediction as a single scalar, gated by ``P(affected)``:
+    """One output's prediction as a single scalar, scaled by ``P(affected)``:
     a per-entity field, or a class's reading off its ladder
     (``output_layout.READINGS``).
 
-    Gated because the field heads train only where an entity was affected, so
+    Scaled because the field heads train only where an entity was affected, so
     a move to "unaffected" (removing first strike leaves the blocker untouched
-    in the first-strike step) shows in the gate alone. Any other field type
+    in the first-strike step) shows in the affected output alone. Any other field type
     raises: a row naming one is a table bug.
     """
     reading = HeadReading(vector)

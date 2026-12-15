@@ -191,7 +191,7 @@ def test_balance_ignores_an_empty_group() -> None:
 
 def test_a_deviance_item_is_a_per_entity_field_or_a_heads_qualified_term() -> None:
     assert deviance_item("per_entity", "damage_taken") == "damage_taken"
-    assert deviance_item("per_entity", "gate") == "gate"
+    assert deviance_item("per_entity", "affected") == "affected"
     assert deviance_item("verdict", "can_play") == "verdict.can_play"
     assert deviance_item("created_objects", "subtype_urza's") == "created_objects.subtype_urza's"
     for item in ("damage_taken", "verdict.can_play", "global.day_night_change",
@@ -205,8 +205,8 @@ def test_deviance_items_flatten_the_floors_heads() -> None:
     from effects.domain.selection_set import DEVIANCE_HEADS, PER_ENTITY_HEAD
 
     assert DEVIANCE_HEADS == FLOOR_HEADS and PER_ENTITY == PER_ENTITY_HEAD
-    flat = deviance_items({"per_entity": {"gate": 1.0}, "global": {"day_night_change": 0.5}})
-    assert flat == {"gate": 1.0, "global.day_night_change": 0.5}
+    flat = deviance_items({"per_entity": {"affected": 1.0}, "global": {"day_night_change": 0.5}})
+    assert flat == {"affected": 1.0, "global.day_night_change": 0.5}
 
 
 def test_no_per_entity_term_reads_as_another_heads() -> None:
@@ -216,7 +216,7 @@ def test_no_per_entity_term_reads_as_another_heads() -> None:
 
 
 def test_deviance_by_head_averages_each_heads_items_in_floor_order() -> None:
-    got = deviance_by_head({"global.turn_structure_change": 0.1, "gate": 0.2,
+    got = deviance_by_head({"global.turn_structure_change": 0.1, "affected": 0.2,
                             "verdict.timing": 0.6, "zone_outcome": 0.4})
     assert list(got) == ["per_entity", "verdict", "global"]
     assert got["per_entity"] == pytest.approx((0.3, 2))

@@ -52,10 +52,10 @@ def _vector(**values: float) -> torch.Tensor:
 
 
 def _affected(vector: torch.Tensor) -> torch.Tensor:
-    """``vector`` with the gate certain the entity was affected."""
-    from effects.domain.output_layout import GATE_INDEX
+    """``vector`` with the affected output certain the entity was affected."""
+    from effects.domain.output_layout import AFFECTED_INDEX
 
-    vector[GATE_INDEX] = 20.0
+    vector[AFFECTED_INDEX] = 20.0
     return vector
 
 
@@ -94,9 +94,9 @@ class TestReadField:
         value = read_field(vector, "life_delta", None)
         assert value == pytest.approx(-4.0, abs=1e-4)
 
-    def test_every_reading_is_scaled_by_the_affected_gate(self):
+    def test_every_reading_is_scaled_by_p_affected(self):
         """The field heads train only where an entity was affected."""
-        vector = _vector(damage_taken=math.log(3.0))  # gate logit 0: P = 0.5
+        vector = _vector(damage_taken=math.log(3.0))  # affected logit 0: P = 0.5
         value = read_field(vector, "damage_taken", None)
         assert value == pytest.approx(1.5)
 
@@ -153,22 +153,22 @@ class TestScoreObservation:
         agreed, _per_effect = self._first_strike(2.0, 2.0)
         assert not agreed
 
-    def test_a_move_in_the_affected_gate_alone_agrees(self):
+    def test_a_move_in_the_affected_output_alone_agrees(self):
         """Stripped of first strike, the blocker takes nothing in this step.
 
-        The head says so through the gate, while the damage head — supervised
+        The head says so through the affected output, while the damage head — supervised
         only where an entity was affected — still reads how much a hit would
         deal. A reading of the field head alone sees no change and calls the
         keyword ignored.
         """
-        from effects.domain.output_layout import GATE_INDEX
+        from effects.domain.output_layout import AFFECTED_INDEX
 
         record = _printed_board()
         participant = _participant(record, "A")
         hit = _vector(damage_taken=math.log(3.0))
-        hit[GATE_INDEX] = 4.0
+        hit[AFFECTED_INDEX] = 4.0
         untouched = _vector(damage_taken=math.log(3.0))
-        untouched[GATE_INDEX] = -4.0
+        untouched[AFFECTED_INDEX] = -4.0
         agreed, per_effect = score_observation(
             _only(KEYWORDS_BY_NAME["first_strike"], "damage_taken"), participant,
             PairedVectors({"B0": hit}, {"B0": untouched}),

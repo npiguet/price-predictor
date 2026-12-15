@@ -70,7 +70,7 @@ Accepting rewrites every scenario variant's `expected` to Forge's behaviour in t
 ```
 
 `outputs` keeps only names in the head-output list `rule_catalogue.head_outputs()` derives from
-`HeadField`, the verdict and global heads' layouts, `gate` and `created_objects`. A rule with
+`HeadField`, the verdict and global heads' layouts, `affected` and `created_objects`. A rule with
 no heads line is `missing`. The snapshot holds every tagged rule and every rule a copy can be drawn
 for.
 

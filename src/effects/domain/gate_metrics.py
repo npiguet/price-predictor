@@ -26,14 +26,14 @@ from effects.domain.head_decoding import (
 )
 from effects.domain.input_layout import MAGNITUDE_CAP
 from effects.domain.output_layout import (
+    AFFECTED_INDEX,
     DISPERSION_INDEX,
     FIELDS_BY_NAME,
-    GATE_INDEX,
     HeadField,
 )
 
 # Gate thresholds (FR-118, FR-123): contract, not tuning.
-GATE1_MIN_GATE_F1_GAIN = 0.05
+GATE1_MIN_AFFECTED_F1_GAIN = 0.05
 GATE1_MIN_ZONE_ACCURACY_GAIN = 0.05
 GATE1_MIN_DEVIANCE_REDUCTION = 0.05
 #: A zone outcome observed in fewer cells than this in the stratum is left out
@@ -46,7 +46,7 @@ GATE3_MAX_TOP_COMPONENT = 0.30
 
 
 def f1_score(predicted: np.ndarray, observed: np.ndarray) -> float:
-    """Binary F1 over the affected/unaffected gate."""
+    """Binary F1 over the affected output: affected or not."""
     predicted = np.asarray(predicted).astype(bool)
     observed = np.asarray(observed).astype(bool)
     if not observed.size:
@@ -194,9 +194,9 @@ def cosine_distance(a: np.ndarray, b: np.ndarray) -> float:
 class GateOneMetrics:
     """One model's scores on the card-disjoint split's unique-text stratum."""
 
-    affected_gate_f1: float
+    affected_f1: float
     zone_outcome_accuracy: float
-    #: :func:`per_field_deviance` under the dispersions the gate reads every
+    #: :func:`per_field_deviance` under the dispersions gate 1 reads every
     #: model under, the main model's: a wider dispersion alone forgives a miss.
     mean_deviance: float
     #: The same fields' deviance under the model's own dispersions: printed
@@ -235,21 +235,21 @@ class MarginAccumulator:
             else _host(own_log_dispersion)
         )
         self._deviance_floor = deviance_floor
-        self._gate_pred: list[np.ndarray] = []
-        self._gate_true: list[np.ndarray] = []
+        self._affected_pred: list[np.ndarray] = []
+        self._affected_true: list[np.ndarray] = []
         self._zone_pred: list[np.ndarray] = []
         self._zone_true: list[np.ndarray] = []
         self._count_pred: dict[str, list[np.ndarray]] = {}
         self._count_true: dict[str, list[np.ndarray]] = {}
 
     def add(self, gathered: torch.Tensor, targets: EntityTargetBatch) -> None:
-        """Fold one chunk in: the gate wherever it trains, zone and
+        """Fold one chunk in: the affected output wherever it trains, zone and
         magnitude only where they train (target affected, field present)."""
-        real = targets.gate_scored
-        self._gate_pred.append(
-            (gathered[..., GATE_INDEX][real] > 0).numpy().astype(np.int8)
+        real = targets.affected_scored
+        self._affected_pred.append(
+            (gathered[..., AFFECTED_INDEX][real] > 0).numpy().astype(np.int8)
         )
-        self._gate_true.append(targets.gate[real].numpy().astype(np.int8))
+        self._affected_true.append(targets.affected_target[real].numpy().astype(np.int8))
         self._add_zone(gathered, targets)
         for spec in self._magnitude_specs:
             self._add_magnitude(spec, gathered, targets)
@@ -286,7 +286,7 @@ class MarginAccumulator:
             for name, predicted in self._count_pred.items()
         }
         return GateOneMetrics(
-            affected_gate_f1=f1_score(_cat(self._gate_pred), _cat(self._gate_true)),
+            affected_f1=f1_score(_cat(self._affected_pred), _cat(self._affected_true)),
             zone_outcome_accuracy=balanced_accuracy(
                 _cat(self._zone_pred), _cat(self._zone_true),
             ),

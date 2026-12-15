@@ -1,7 +1,8 @@
-"""Where the per-entity head's gate and fields train.
+"""Where the per-entity head's affected output and fields train.
 
 Root spec section 11.4: the legality outputs train on every entity they name,
-whatever the affected gate's target, and a playability record trains no gate.
+whether or not they were affected, and a playability record does not train
+the affected output.
 """
 
 from __future__ import annotations
@@ -16,9 +17,9 @@ from effects.domain.effect_losses import EntityLossScoring, per_entity_loss
 from effects.domain.effect_targets import derive_targets
 from effects.domain.input_layout import Slot, SlotKind
 from effects.domain.output_layout import (
+    AFFECTED_INDEX,
     FIELD_SLICES,
     FIELDS_BY_NAME,
-    GATE_INDEX,
     PER_ENTITY_FIELDS,
     PER_ENTITY_WIDTH,
 )
@@ -53,8 +54,8 @@ def _surface_of(record) -> _Surface:
     return _Surface(tuple(slots), tuple(range(2, len(slots))))
 
 
-class TestTheGateMask:
-    def test_a_playability_record_trains_no_gate_and_an_effect_record_does(self):
+class TestTheAffectedMask:
+    def test_a_playability_record_trains_no_affected_output_and_an_effect_record_does(self):
         decision = _fixture()[_SHREDDERS_TECHNIQUE]
         resolution = _fixture()[f"{_RUN}.2-mwqvqdxrusnv.201"]
         records = [decision, resolution]
@@ -62,9 +63,9 @@ class TestTheGateMask:
             [_surface_of(r) for r in records], [derive_targets(r) for r in records],
             PER_ENTITY_FIELDS,
         )
-        assert batch.gated.tolist() == [False, True]
-        assert not batch.gate_scored[0].any()
-        assert batch.gate_scored[1].equal(batch.real[1])
+        assert batch.trains_affected.tolist() == [False, True]
+        assert not batch.affected_scored[0].any()
+        assert batch.affected_scored[1].equal(batch.real[1])
 
     def test_target_legal_trains_on_every_entity_slot_of_the_decision(self):
         """Story 5 acceptance 3, as the loss reads it: scored on every card
@@ -82,13 +83,13 @@ class TestTheGateMask:
             subject = surface.slots[slot].subject_id
             assert values[column] == (1.0 if subject in legal else 0.0), subject
 
-    def test_the_gate_term_skips_an_ungated_record(self):
+    def test_the_affected_term_skips_a_record_that_does_not_train_it(self):
         torch.manual_seed(0)
         outputs = torch.randn(2, 3, PER_ENTITY_WIDTH)
-        gate = torch.tensor([[1.0, 0.0, 1.0], [0.0, 1.0, 0.0]])
-        targets = make_entity_targets(gate)
+        affected_target = torch.tensor([[1.0, 0.0, 1.0], [0.0, 1.0, 0.0]])
+        targets = make_entity_targets(affected_target)
         targets = type(targets)(
-            targets.gate, targets.fields, targets.mask, targets.index,
+            targets.affected_target, targets.fields, targets.mask, targets.index,
             torch.tensor([True, False]),
         )
         loss, parts = per_entity_loss(
@@ -96,23 +97,23 @@ class TestTheGateMask:
             EntityLossScoring(fields=(), report_parts=True),
         )
         expected = functional.binary_cross_entropy_with_logits(
-            outputs[0, :, GATE_INDEX], gate[0], reduction="sum",
+            outputs[0, :, AFFECTED_INDEX], affected_target[0], reduction="sum",
         ) / 2
         assert torch.allclose(loss, expected)
-        assert parts.as_dict()["gate"] == float(expected)
+        assert parts.as_dict()["affected"] == float(expected)
 
 
-class TestGateFreeFields:
-    def test_a_legality_field_trains_where_the_gate_target_is_off(self):
-        gate = torch.zeros(1, 3)
+class TestUnconditionalFields:
+    def test_a_legality_field_trains_where_the_affected_target_is_off(self):
+        affected_target = torch.zeros(1, 3)
         values = {"target_legal": torch.tensor([[1.0, 0.0, 1.0]]),
                   "damage_taken": torch.zeros(1, 3)}
-        targets = make_entity_targets(gate, fields_everywhere(values))
+        targets = make_entity_targets(affected_target, fields_everywhere(values))
         assert targets.scored("target_legal").all()
         assert not targets.scored("damage_taken").any()
 
-    def test_every_legality_field_is_gate_free_and_no_other_is(self):
-        free = {spec.name for spec in PER_ENTITY_FIELDS if not spec.gated}
+    def test_every_legality_field_is_unconditional_and_no_other_is(self):
+        free = {spec.name for spec in PER_ENTITY_FIELDS if not spec.affected_only}
         assert free == {"target_legal", "attacker_legal", "blocker_legal", "min_blockers",
                         "attack_target_legal", "combat_requirement"}
 

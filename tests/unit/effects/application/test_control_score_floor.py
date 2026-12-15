@@ -142,19 +142,19 @@ def _rules(run, records, outputs, **overrides):
 
 
 def test_a_rule_scores_as_its_informative_output_alone(run, records):
-    """In the fixture ``can_play`` differs between the polarities and ``gate``
+    """In the fixture ``can_play`` differs between the polarities and ``affected``
     is the same on both."""
     alone = _rules(run, records, ("can_play",))
-    both = _rules(run, records, ("gate", "can_play"))
+    both = _rules(run, records, ("affected", "can_play"))
     for stratum in STRATA:
         assert set(both.strata[stratum].rules["r.board"]) == {"can_play"}
-        assert "r.board/gate" in both.strata[stratum].left_out[RULE_TESTS]
+        assert "r.board/affected" in both.strata[stratum].left_out[RULE_TESTS]
     assert (_epoch(run, both).strata[STRATA[0]].items[RULE_TESTS]["r.board"]
             == pytest.approx(_epoch(run, alone).strata[STRATA[0]].items[RULE_TESTS]["r.board"]))
 
 
 def test_a_rule_whose_every_output_is_constant_is_left_out_as_a_whole(run, records):
-    scorer = _rules(run, records, ("gate", "damage_taken"), strict=False)
+    scorer = _rules(run, records, ("affected", "damage_taken"), strict=False)
     cache = scorer.strata[STRATA[0]]
     assert "r.board" not in cache.rules
     assert "r.board" in cache.left_out[RULE_TESTS]

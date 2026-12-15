@@ -16,10 +16,10 @@ from effects.domain.field_kinds import FIELD_KINDS, FieldScoring
 from effects.domain.field_types import FieldType
 from effects.domain.head_decoding import HeadReading, decoder_of
 from effects.domain.output_layout import (
+    AFFECTED_INDEX,
     COUNTER_LADDER,
     FIELD_SLICES,
     FIELDS_BY_NAME,
-    GATE_INDEX,
     LADDERS,
     MANA_LADDER,
     OTHER_COUNTER,
@@ -185,7 +185,7 @@ def test_a_class_s_reading_is_the_ladder_s_product(reading, ladder):
     total = HeadReading(outputs).expected(ladder.total, conditional=True)
     start, end = FIELD_SLICES[ladder.split]
     share = torch.softmax(outputs[:, start:end], dim=-1)[:, READINGS[reading][1]]
-    affected = torch.sigmoid(outputs[:, GATE_INDEX])
+    affected = torch.sigmoid(outputs[:, AFFECTED_INDEX])
     assert torch.allclose(read, (affected * changed * total * share).unsqueeze(-1))
     conditional = decoder_of(reading).conditional_candidates(heads, rows, columns)
     assert torch.allclose(conditional, (changed * total * share).unsqueeze(-1))

@@ -31,7 +31,7 @@ def test_the_deviance_line_sums_up_each_stratums_items_by_head():
     from effects.application.control_score import ControlScore, StratumScore
     from effects.application.run_reporter import format_deviance
 
-    card = StratumScore({}, {"deviance": {"gate": 0.2, "damage_taken": 0.4,
+    card = StratumScore({}, {"deviance": {"affected": 0.2, "damage_taken": 0.4,
                                           "verdict.can_play": 0.5,
                                           "global.turn_structure_change": 0.1,
                                           "created_objects.present": -0.3,
@@ -50,17 +50,17 @@ def test_the_deviance_items_lines_give_each_item_by_head_with_its_frozen_error()
     from effects.application.control_score import ControlScore, StratumScore
     from effects.application.run_reporter import format_deviance_items
 
-    card = StratumScore({}, {"deviance": {"verdict.can_play": 0.5, "gate": 0.2,
+    card = StratumScore({}, {"deviance": {"verdict.can_play": 0.5, "affected": 0.2,
                                           "created_objects.present": -1.0,
                                           "damage_taken": 0.4123}},
-                        deviance_errors={"verdict.can_play": 0.021, "gate": 0.0124,
+                        deviance_errors={"verdict.can_play": 0.021, "affected": 0.0124,
                                          "created_objects.present": 0.05,
                                          "damage_taken": 0.031, "verdict.unscored": 0.09})
-    game = StratumScore({}, {"deviance": {}}, deviance_errors={"gate": 0.01})
+    game = StratumScore({}, {"deviance": {}}, deviance_errors={"affected": 0.01})
     lines = format_deviance_items(ControlScore({"game-disjoint": game, "card-disjoint": card},
                                                0.5))
     assert lines == [
-        "deviance items, card-disjoint: per_entity damage_taken 0.412±0.031 gate 0.200±0.012"
+        "deviance items, card-disjoint: per_entity affected 0.200±0.012 damage_taken 0.412±0.031"
         " | verdict can_play 0.500±0.021 | created_objects present -1.000±0.050",
         "deviance items, game-disjoint: none"]
 

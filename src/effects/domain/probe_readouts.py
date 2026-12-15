@@ -9,11 +9,11 @@ bit of the record. Reading every answer through :data:`READOUTS` keeps a grid's
 "predicted death" the very number the ladder scores, and the number training
 selects on the number the probes report.
 
-Field answers are gated as gate 2 reads them (``HeadReading``): a field head
-trains only where an entity was affected, so its answer is scaled by the
-gate's. ``damage_taken`` is the exception: every one of its items took damage,
-so the gate's doubt would scale the amount by noise, and the amount is read
-alone.
+Field answers are scaled by P(affected) as gate 2 reads them (``HeadReading``):
+a field head trains only where an entity was affected, so its answer is scaled
+by the affected output's. ``damage_taken`` is the exception: every one of its
+items took damage, so the affected output's doubt would scale the amount by
+noise, and the amount is read alone.
 
 An item scores as an AUC for a yes/no target and an R² for an amount
 (:func:`item_score`), both from ``score_scales``.
@@ -102,7 +102,8 @@ class _VerdictColumn:
 @dataclass(frozen=True)
 class _LegalityField:
     """A legality field at an entity's slot, read alone: the legality fields
-    train wherever present, gate or no gate (``FieldSpec.gated`` false). A
+    train wherever present, affected or not (``FieldSpec.affected_only``
+    false). A
     class, so it pickles."""
 
     field: str
@@ -124,9 +125,9 @@ READOUTS: dict[str, Readout] = {
     "damage_taken": _damage_taken,
     "pt_until_end_of_turn": _pt_until_end_of_turn,
     "may_block": _may_block,
-    # The `target_legal` field, not the gate (FR-074): gen-3 trains the field
+    # The `target_legal` field, not the affected output (FR-074): gen-3 trains the field
     # on every card and player of a decision whose candidate targets, 1 at a
-    # legal target and 0 elsewhere, and trains no gate on a decision record,
+    # legal target and 0 elsewhere, and no affected output on a decision record,
     # which observes what could be chosen rather than what changed.
     "legal_target": _LegalityField("target_legal"),
     "legal_target_protected": _LegalityField("target_legal"),

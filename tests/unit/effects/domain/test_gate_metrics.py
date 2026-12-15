@@ -20,11 +20,11 @@ from effects.domain.gate_metrics import (
     top_component_share,
 )
 from effects.domain.output_layout import (
+    AFFECTED_INDEX,
     DISPERSED_FIELDS,
     DISPERSION_INDEX,
     FIELD_SLICES,
     FIELDS_BY_NAME,
-    GATE_INDEX,
     PER_ENTITY_WIDTH,
 )
 from tests.unit.effects.batch_builders import fields_everywhere, make_entity_targets
@@ -51,7 +51,7 @@ def model_dispersion(value: float = 0.0) -> torch.Tensor:
 
 
 class TestGateOneMetrics:
-    def test_f1_is_one_for_a_perfect_gate(self):
+    def test_f1_is_one_for_a_perfect_prediction(self):
         observed = np.array([1, 0, 1, 1])
         assert f1_score(observed, observed) == pytest.approx(1.0)
 
@@ -123,7 +123,7 @@ class TestGateOneMetrics:
 
     def test_a_class_of_three_cells_does_not_move_the_zone_accuracy(self):
         """Balanced over a 3-cell class, one of its cells would move the
-        accuracy by a twelfth of a class's weight, near the gate's 0.05 margin."""
+        accuracy by a twelfth of a class's weight, near gate 1's 0.05 margin."""
         observed = np.array([0] * 20 + [1] * 12 + [2] * 3)
         wrong = np.where(observed == 2, 0, observed)
         assert balanced_accuracy(wrong, observed) == balanced_accuracy(observed, observed)
@@ -194,7 +194,7 @@ def _cells(field: str, means, observed):
     ``means`` the predicted magnitudes, ``observed`` the targets."""
     count = len(means)
     gathered = torch.zeros(1, count, PER_ENTITY_WIDTH)
-    gathered[0, :, GATE_INDEX] = 3.0
+    gathered[0, :, AFFECTED_INDEX] = 3.0
     start, _ = FIELD_SLICES[field]
     column = start + FIELDS_BY_NAME[field].type.magnitude_column
     gathered[0, :, column] = torch.log(torch.tensor(means, dtype=torch.float32))
@@ -222,7 +222,7 @@ class TestMarginAccumulator:
 
     def test_a_perfect_chunk_scores_perfectly(self):
         metrics = _deviance(("damage_taken",), _cells("damage_taken", [2.0, 5.0], [2.0, 5.0]))
-        assert metrics.affected_gate_f1 == pytest.approx(1.0)
+        assert metrics.affected_f1 == pytest.approx(1.0)
         assert metrics.mean_deviance == pytest.approx(0.0, abs=1e-6)
 
     def test_the_deviance_reads_the_dispersion_it_is_given(self):
@@ -283,5 +283,5 @@ class TestMarginAccumulator:
 
     def test_nothing_added_is_unmeasured_rather_than_perfect(self):
         metrics = MarginAccumulator((), deviance_floor=FLOOR).metrics()
-        assert math.isnan(metrics.affected_gate_f1)
+        assert math.isnan(metrics.affected_f1)
         assert math.isnan(metrics.mean_deviance)

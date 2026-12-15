@@ -12,15 +12,15 @@ Measured on `output/effects/corpus-gen3-pilot3-roles` with `scripts/rule_entity_
 | 107.4f | life_delta | can_play, affordable | verdict_bit | 3 | a decision record supervises its verdict and target legality alone |
 | 107.16a | trigger_fired | can_play | verdict_bit | 38 | a decision record supervises its verdict and target legality alone |
 | 111.2 | trigger_fired | created_objects | outcome_event | 106 | its tagged records never supervise it at the tag's outcome entities |
-| 111.5 | gate | created_objects | outcome_event | 106 | its tagged records never supervise it at the tag's outcome entities |
+| 111.5 | affected | created_objects | outcome_event | 106 | its tagged records never supervise it at the tag's outcome entities |
 | 111.10a | zone_outcome, mana_delta_g | created_objects | outcome_event | 106 | its tagged records never supervise it at the tag's outcome entities |
 | 111.10b | affordable | created_objects, life_delta | outcome_event | 7 | its tagged records never supervise it at the tag's outcome entities |
 | 111.10f | affordable | created_objects, cards_drawn | outcome_event | 9 | its tagged records never supervise it at the tag's outcome entities |
 | 111.10g | affordable | created_objects, cards_discarded, cards_drawn | outcome_event | 6 | its tagged records never supervise it at the tag's outcome entities |
 | 111.10q | trigger_fired, life_delta, zone_outcome | power_delta, toughness_delta | continuous_contribution | 22 | a continuous record supervises P/T, keyword, type and colour changes alone |
 | 111.10s | counters_delta_p1p1, affordable | created_objects, library_events | outcome_event | 4 | its tagged records never supervise it at the tag's outcome entities |
-| 111.10w | zone_outcome, gate | (none) | outcome_event | 106 | its tagged records never supervise it at the tag's outcome entities |
-| 111.12 | gate | created_objects | outcome_event | 22 | its tagged records never supervise it at the tag's outcome entities |
+| 111.10w | zone_outcome, affected | (none) | outcome_event | 106 | its tagged records never supervise it at the tag's outcome entities |
+| 111.12 | affected | created_objects | outcome_event | 22 | its tagged records never supervise it at the tag's outcome entities |
 | 112.1 | zone_outcome | has_legal_target, can_play, target_legal | resolution_outcome, verdict_bit | 3333 | the tagged record is the cost half, which holds no events; a decision record supervises its verdict and target legality alone |
 | 113.6k | damage_taken | trigger_fired | trigger_mode | 9 | a trigger record supervises `trigger_fired` alone; what the trigger does arrives as its resolution's record |
 | 116.2c | blocker_legal | (none) | verdict_bit | 1769 | a decision record supervises its verdict and target legality alone |
@@ -72,11 +72,11 @@ Measured on `output/effects/corpus-gen3-pilot3-roles` with `scripts/rule_entity_
 | 514.1 | cards_discarded | (none) | (untagged) | 0 | no record of the curated corpus is tagged with it (tagged only on `turn_action` records, which no stratum holds, or a protection rule drawn for copies alone) |
 | 602.2a | zone_outcome, damage_taken, life_delta | (none) | resolution_outcome | 3309 | the tagged record is the cost half, which holds no events |
 | 603.3a | life_delta | (none) | trigger_mode | 525 | a trigger record supervises `trigger_fired` alone; what the trigger does arrives as its resolution's record |
-| 603.4 | gate | trigger_fired | trigger_mode | 268 | a trigger record supervises `trigger_fired` alone; what the trigger does arrives as its resolution's record |
-| 603.5 | life_delta, gate | (none) | trigger_mode | 162 | a trigger record supervises `trigger_fired` alone; what the trigger does arrives as its resolution's record |
+| 603.4 | affected | trigger_fired | trigger_mode | 268 | a trigger record supervises `trigger_fired` alone; what the trigger does arrives as its resolution's record |
+| 603.5 | life_delta, affected | (none) | trigger_mode | 162 | a trigger record supervises `trigger_fired` alone; what the trigger does arrives as its resolution's record |
 | 604.5 | can_play | zone_outcome | outcome_event | 27 | its tagged records never supervise it at the tag's outcome entities |
 | 607.2i | life_delta, zone_outcome | trigger_fired | trigger_mode | 7 | a trigger record supervises `trigger_fired` alone; what the trigger does arrives as its resolution's record |
-| 607.2k | life_delta | gate, zone_outcome | outcome_event | 26 | its tagged records never supervise it at the tag's outcome entities |
+| 607.2k | life_delta | affected, zone_outcome | outcome_event | 26 | its tagged records never supervise it at the tag's outcome entities |
 | 607.4 | mana_delta_r, life_delta | trigger_fired | trigger_mode | 8 | a trigger record supervises `trigger_fired` alone; what the trigger does arrives as its resolution's record |
 | 608.2c | tap_state | zone_outcome | outcome_event | 23 | its tagged records never supervise it at the tag's outcome entities |
 | 608.2f | trigger_fired | zone_outcome, life_delta | outcome_event | 121 | its tagged records never supervise it at the tag's outcome entities |
@@ -109,10 +109,10 @@ Measured on `output/effects/corpus-gen3-pilot3-roles` with `scripts/rule_entity_
 | 701.26a | tap_state | trigger_fired | trigger_mode | 26 | a trigger record supervises `trigger_fired` alone; what the trigger does arrives as its resolution's record |
 | 701.26b | tap_state | trigger_fired | trigger_mode | 23 | a trigger record supervises `trigger_fired` alone; what the trigger does arrives as its resolution's record |
 | 701.27a | zone_outcome | (none) | outcome_event | 17 | its tagged records never supervise it at the tag's outcome entities |
-| 701.27c | gate | (none) | outcome_event | 17 | its tagged records never supervise it at the tag's outcome entities |
+| 701.27c | affected | (none) | outcome_event | 17 | its tagged records never supervise it at the tag's outcome entities |
 | 701.27f | zone_outcome | (none) | outcome_event | 17 | its tagged records never supervise it at the tag's outcome entities |
 | 701.28a | zone_outcome | (none) | outcome_event | 17 | its tagged records never supervise it at the tag's outcome entities |
-| 701.28c | gate | (none) | outcome_event | 17 | its tagged records never supervise it at the tag's outcome entities |
+| 701.28c | affected | (none) | outcome_event | 17 | its tagged records never supervise it at the tag's outcome entities |
 | 701.28e | zone_outcome | (none) | outcome_event | 17 | its tagged records never supervise it at the tag's outcome entities |
 | 701.28f | zone_outcome | (none) | outcome_event | 17 | its tagged records never supervise it at the tag's outcome entities |
 | 701.34a | poison_delta | counters_delta_p1p1 | outcome_event | 4 | its tagged records never supervise it at the tag's outcome entities |
@@ -144,7 +144,7 @@ Measured on `output/effects/corpus-gen3-pilot3-roles` with `scripts/rule_entity_
 | 702.43b | trigger_fired | counters_delta_p1p1 | outcome_event | 8 | its tagged records never supervise it at the tag's outcome entities |
 | 702.45a | power_delta, toughness_delta, pt_duration | trigger_fired | trigger_mode | 8 | a trigger record supervises `trigger_fired` alone; what the trigger does arrives as its resolution's record |
 | 702.46a | zone_outcome | trigger_fired | trigger_mode | 14 | a trigger record supervises `trigger_fired` alone; what the trigger does arrives as its resolution's record |
-| 702.49a | tap_state | zone_outcome, gate | outcome_event | 4 | its tagged records never supervise it at the tag's outcome entities |
+| 702.49a | tap_state | zone_outcome, affected | outcome_event | 4 | its tagged records never supervise it at the tag's outcome entities |
 | 702.51a | tap_state, mana_paid | affordable | verdict_bit | 7 | a decision record supervises its verdict and target legality alone |
 | 702.51b | mana_paid | affordable | verdict_bit | 7 | a decision record supervises its verdict and target legality alone |
 | 702.52a | cards_milled, cards_drawn, zone_outcome | (none) | (untagged) | 0 | no record of the curated corpus is tagged with it (tagged only on `turn_action` records, which no stratum holds, or a protection rule drawn for copies alone) |
@@ -215,10 +215,10 @@ Measured on `output/effects/corpus-gen3-pilot3-roles` with `scripts/rule_entity_
 | 703.4n | cards_discarded | (none) | (untagged) | 0 | no record of the curated corpus is tagged with it (tagged only on `turn_action` records, which no stratum holds, or a protection rule drawn for copies alone) |
 | 704.5g | tap_state | zone_outcome | sba_zone_move | 152 | its tagged records never supervise it at the tag's outcome entities |
 | 706.2 | zone_outcome | life_delta | outcome_event | 7 | its tagged records never supervise it at the tag's outcome entities |
-| 706.3a | zone_outcome | library_events, gate | outcome_event | 7 | its tagged records never supervise it at the tag's outcome entities |
+| 706.3a | zone_outcome | library_events, affected | outcome_event | 7 | its tagged records never supervise it at the tag's outcome entities |
 | 707.10 | life_delta | trigger_fired | trigger_mode | 162 | a trigger record supervises `trigger_fired` alone; what the trigger does arrives as its resolution's record |
 | 707.10b | counters_delta_p1p1 | (none) | (untagged) | 0 | no record of the curated corpus is tagged with it (tagged only on `turn_action` records, which no stratum holds, or a protection rule drawn for copies alone) |
-| 712.9 | zone_outcome, gate | (none) | outcome_event | 17 | its tagged records never supervise it at the tag's outcome entities |
+| 712.9 | zone_outcome, affected | (none) | outcome_event | 17 | its tagged records never supervise it at the tag's outcome entities |
 | 714.3c | trigger_fired, counters_delta_lore | (none) | (untagged) | 0 | no record of the curated corpus is tagged with it (tagged only on `turn_action` records, which no stratum holds, or a protection rule drawn for copies alone) |
 | 715.3c | life_delta, has_legal_target | (none) | (untagged) | 0 | no record of the curated corpus is tagged with it (tagged only on `turn_action` records, which no stratum holds, or a protection rule drawn for copies alone) |
 | 715.4 | has_legal_target, target_legal | zone_outcome | outcome_event | 185 | its tagged records never supervise it at the tag's outcome entities |

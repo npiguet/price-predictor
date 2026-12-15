@@ -17,9 +17,9 @@ from effects.domain.loss_floor import (
     constant_predictor_outputs,
 )
 from effects.domain.output_layout import (
+    AFFECTED_TERM,
     FIELD_SLICES,
     FIELDS_BY_NAME,
-    GATE_TERM,
     PER_ENTITY_WIDTH,
 )
 from effects.domain.state_snapshot import COLORS
@@ -34,15 +34,15 @@ class TestConstantPredictorFloor:
     constant prediction reaches on the same targets under the same masking.
     """
 
-    def _batch(self, gate, fields, mask=None):
-        gate = torch.tensor(gate, dtype=torch.float32)
+    def _batch(self, affected_target, fields, mask=None):
+        affected_target = torch.tensor(affected_target, dtype=torch.float32)
         return make_entity_targets(
-            gate=gate,
+            affected_target=affected_target,
             fields=fields_everywhere({
                 name: torch.tensor(value, dtype=torch.float32)
                 for name, value in fields.items()
             }),
-            mask=torch.ones_like(gate) if mask is None
+            mask=torch.ones_like(affected_target) if mask is None
             else torch.tensor(mask, dtype=torch.float32),
         )
 
@@ -52,7 +52,8 @@ class TestConstantPredictorFloor:
         Both records are the same board, so the constant is unchanged and
         only the weighting moves the floor."""
         values = [[1.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0]]
-        batch = self._batch(gate=[[1.0, 0.0, 1.0, 0.0]] * 2, fields={"tap_state": values})
+        batch = self._batch(affected_target=[[1.0, 0.0, 1.0, 0.0]] * 2,
+                            fields={"tap_state": values})
         fields = (FIELDS_BY_NAME["tap_state"],)
         plain = constant_predictor_floor([batch], fields=fields)
 
@@ -60,19 +61,19 @@ class TestConstantPredictorFloor:
             return replace(
                 batch,
                 fields=replace(batch.fields, weights={"tap_state": torch.tensor([1.0, weight])}),
-                gate_weight=torch.tensor([[1.0] * 4, [weight] * 4]),
+                affected_weight=torch.tensor([[1.0] * 4, [weight] * 4]),
             )
 
         soft = constant_predictor_floor([masked(0.25)], fields=fields)
         hard = constant_predictor_floor([masked(0.0)], fields=fields)
-        for term in (GATE_TERM, "tap_state"):
+        for term in (AFFECTED_TERM, "tap_state"):
             assert soft[term] == pytest.approx(plain[term] * 1.25 / 2), term
             assert hard[term] == pytest.approx(plain[term] / 2), term
 
     def test_a_binary_fields_floor_is_the_entropy_of_its_positive_rate(self):
         """Eight affected entities, a quarter of them positive, two records."""
         values = [[1.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0]]
-        batch = self._batch(gate=[[1.0] * 4] * 2, fields={"tap_state": values})
+        batch = self._batch(affected_target=[[1.0] * 4] * 2, fields={"tap_state": values})
 
         floor = constant_predictor_floor(
             [batch], fields=(FIELDS_BY_NAME["tap_state"],),
@@ -84,7 +85,7 @@ class TestConstantPredictorFloor:
 
     def test_a_count_fields_floor_is_the_negative_binomial_nll_of_its_fit(self):
         values = [[0.0, 1.0, 2.0, 9.0], [4.0, 0.0, 1.0, 7.0]]
-        batch = self._batch(gate=[[1.0] * 4] * 2, fields={"damage_taken": values})
+        batch = self._batch(affected_target=[[1.0] * 4] * 2, fields={"damage_taken": values})
 
         floor = constant_predictor_floor(
             [batch], fields=(FIELDS_BY_NAME["damage_taken"],),
@@ -102,7 +103,7 @@ class TestConstantPredictorFloor:
         """Zero explained deviance is a head sitting at the base rate."""
         names = ("tap_state", "damage_taken", "zone_outcome", "life_delta")
         batch = self._batch(
-            gate=[[1.0, 1.0, 0.0], [1.0, 0.0, 1.0]],
+            affected_target=[[1.0, 1.0, 0.0], [1.0, 0.0, 1.0]],
             fields={
                 "tap_state": [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
                 "damage_taken": [[2.0, 0.0, 0.0], [3.0, 0.0, 1.0]],
@@ -124,13 +125,13 @@ class TestConstantPredictorFloor:
         )
         parts = reported.as_dict()
 
-        assert set(parts) == set(floor) == {"gate", *names}
+        assert set(parts) == set(floor) == {"affected", *names}
         for name, value in parts.items():
             assert value == pytest.approx(floor[name], abs=1e-5)
 
     def test_a_head_that_predicts_the_targets_explains_nearly_all_of_it(self):
         values = [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]
-        batch = self._batch(gate=[[1.0] * 3] * 2, fields={"tap_state": values})
+        batch = self._batch(affected_target=[[1.0] * 3] * 2, fields={"tap_state": values})
         fields = (FIELDS_BY_NAME["tap_state"],)
         floor = constant_predictor_floor([batch], fields=fields)
 
@@ -145,22 +146,22 @@ class TestConstantPredictorFloor:
 
         assert 1 - parts.as_dict()["tap_state"] / floor["tap_state"] > 0.99
 
-    def test_the_floor_reads_the_gate_over_the_entities_the_mask_keeps(self):
+    def test_the_floor_reads_the_affected_output_over_the_entities_the_mask_keeps(self):
         """A padded entity is not a base rate: it is not an entity at all.
 
-        Two of the four real entities are affected, so the constant gate is a
-        coin flip; counting the padding would make it one in three and hand the
+        Two of the four real entities are affected, so the constant affected
+        prediction is a coin flip; counting the padding would make it one in three and hand the
         breakdown a floor no prediction was ever scored against.
         """
         batch = self._batch(
-            gate=[[1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+            affected_target=[[1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
             fields={},
             mask=[[1.0, 1.0, 0.0], [1.0, 1.0, 0.0]],
         )
 
         floor = constant_predictor_floor([batch], fields=())
 
-        assert floor["gate"] == pytest.approx(4 * math.log(2) / 2, abs=1e-5)
+        assert floor["affected"] == pytest.approx(4 * math.log(2) / 2, abs=1e-5)
 
 
 class TestPartsMean:
@@ -168,17 +169,19 @@ class TestPartsMean:
         """A term a batch does not carry counts zero there, and each batch
         weighs its records: the unit of a step's loss term and of the floor."""
         batches = [
-            (LossParts(("gate", "tap_state"), torch.tensor([0.1, 0.7], dtype=torch.float64)), 2),
-            (LossParts(("gate",), torch.tensor([0.3], dtype=torch.float64)), 4),
+            (LossParts(("affected", "tap_state"),
+                       torch.tensor([0.1, 0.7], dtype=torch.float64)), 2),
+            (LossParts(("affected",), torch.tensor([0.3], dtype=torch.float64)), 4),
             (LossParts(), 1),
-            (LossParts(("gate", "tap_state"), torch.tensor([0.2, 0.9], dtype=torch.float64)), 3),
+            (LossParts(("affected", "tap_state"),
+                       torch.tensor([0.2, 0.9], dtype=torch.float64)), 3),
         ]
         means = PartsMean()
         for parts, rows in batches:
             means.add(parts, rows=rows)
 
         assert means.means() == pytest.approx({
-            "gate": (0.1 * 2 + 0.3 * 4 + 0.2 * 3) / 10, "tap_state": (0.7 * 2 + 0.9 * 3) / 10,
+            "affected": (0.1 * 2 + 0.3 * 4 + 0.2 * 3) / 10, "tap_state": (0.7 * 2 + 0.9 * 3) / 10,
         })
 
     def test_nothing_added_reads_as_no_fields(self):
@@ -194,19 +197,19 @@ class TestDegenerateFields:
     the floor is zero and the term reports no deviance at all.
     """
 
-    def _batch(self, gate, fields):
-        gate = torch.tensor(gate, dtype=torch.float32)
+    def _batch(self, affected_target, fields):
+        affected_target = torch.tensor(affected_target, dtype=torch.float32)
         return make_entity_targets(
-            gate=gate,
+            affected_target=affected_target,
             fields=fields_everywhere({
                 name: torch.tensor(value, dtype=torch.float32)
                 for name, value in fields.items()
             }),
-            mask=torch.ones_like(gate),
+            mask=torch.ones_like(affected_target),
         )
 
     def _floor(self, name, values):
-        batch = self._batch(gate=[[1.0] * len(values[0])] * len(values),
+        batch = self._batch(affected_target=[[1.0] * len(values[0])] * len(values),
                             fields={name: values})
         return constant_predictor_floor(
             [batch], fields=(FIELDS_BY_NAME[name],),
@@ -236,16 +239,16 @@ class TestDegenerateFields:
         assert self._floor("colors_gained", constant) == 0.0
         assert self._floor("colors_gained", varying) > 0.0
 
-    def test_the_gate_keeps_its_floor_whatever_the_fields_do(self):
-        """The gate is supervised on every entity and always has a base rate."""
+    def test_the_affected_output_keeps_its_floor_whatever_the_fields_do(self):
+        """The affected output is supervised on every entity and always has a base rate."""
         batch = self._batch(
-            gate=[[1.0, 0.0], [1.0, 0.0]],
+            affected_target=[[1.0, 0.0], [1.0, 0.0]],
             fields={"damage_taken": [[0.0, 0.0], [0.0, 0.0]]},
         )
         floor = constant_predictor_floor(
             [batch], fields=(FIELDS_BY_NAME["damage_taken"],),
         )
-        assert floor["gate"] == pytest.approx(4 * math.log(2) / 2, abs=1e-5)
+        assert floor["affected"] == pytest.approx(4 * math.log(2) / 2, abs=1e-5)
         assert floor["damage_taken"] == 0.0
 
 
@@ -448,9 +451,9 @@ _TAP = (FIELDS_BY_NAME["tap_state"],)
 
 
 def _tap_batch(values):
-    gate = torch.ones(len(values), len(values[0]))
+    affected_target = torch.ones(len(values), len(values[0]))
     return make_entity_targets(
-        gate, fields_everywhere({"tap_state": torch.tensor(values)}),
+        affected_target, fields_everywhere({"tap_state": torch.tensor(values)}),
     )
 
 
@@ -488,19 +491,19 @@ class TestNegativeBinomialFloor:
 
 
 def test_the_deviance_terms_are_every_shipped_head_s_terms_by_item_name():
-    """``selection_set.deviance_item``'s names: a per-entity field and the gate
-    bare, every other head's term as ``<head>.<term>``."""
+    """``selection_set.deviance_item``'s names: a per-entity field and the affected
+    output bare, every other head's term as ``<head>.<term>``."""
     from effects.domain.loss_floor import deviance_terms
     from effects.domain.output_layout import (
+        AFFECTED_TERM,
         CREATED_TERMS,
-        GATE_TERM,
         GLOBAL_LAYOUT,
         PER_ENTITY_FIELDS,
         VERDICT_LAYOUT,
     )
 
     terms = deviance_terms()
-    assert {GATE_TERM, *(spec.name for spec in PER_ENTITY_FIELDS)} <= terms
+    assert {AFFECTED_TERM, *(spec.name for spec in PER_ENTITY_FIELDS)} <= terms
     assert {f"verdict.{spec.name}" for spec in VERDICT_LAYOUT.fields} <= terms
     assert {f"global.{spec.name}" for spec in GLOBAL_LAYOUT.fields} <= terms
     assert {f"created_objects.{term}" for term in CREATED_TERMS} <= terms

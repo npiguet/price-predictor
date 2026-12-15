@@ -169,16 +169,16 @@ class TestTheFloorReadsPresenceToo:
         from effects.domain.loss_floor import constant_predictor_floor
 
         spec = FIELDS_BY_NAME["tap_state"]
-        gate = torch.ones(1, 4)
+        affected_target = torch.ones(1, 4)
 
         def floor(present):
             batch = make_entity_targets(
-                gate=gate,
+                affected_target=affected_target,
                 fields=EntityFieldTargets(
                     {"tap_state": torch.tensor([[1.0, 0.0, 0.0, 0.0]])},
                     {"tap_state": torch.tensor([present])},
                 ),
-                mask=gate,
+                mask=affected_target,
             )
             return constant_predictor_floor([batch], fields=(spec,))["tap_state"]
 
@@ -213,13 +213,13 @@ _SILENT_ON_CONTINUOUS = ("abilities_gained", "abilities_lost")
 
 def _scored_values(records, name: str) -> dict[SamplingClass, set[str]]:
     """``sampling class -> {"0", "+"}``: the values ``name`` is scored on
-    over ``records``, on the entities the gate trains."""
+    over ``records``, on the entities the affected output trains."""
     spec = FIELDS_BY_NAME[name]
     seen: dict[SamplingClass, set[str]] = {}
     for record in records:
         targets = derive_targets(record)
         for entry in targets.values():
-            value = entry.supervised(spec) if targets.gated and entry.affected else None
+            value = entry.supervised(spec) if targets.trains_affected and entry.affected else None
             if value is not None:
                 seen.setdefault(entry.record_class, set()).add("+" if float(value) > 0 else "0")
     return seen

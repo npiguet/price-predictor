@@ -143,7 +143,7 @@ def stated_targets(text: str) -> dict[str, float | None]:
     }
 
 
-def make_entity_targets(gate, fields=None, mask=None, index=None):
+def make_entity_targets(affected_target, fields=None, mask=None, index=None):
     """An ``EntityTargetBatch`` for a loss test. A mapping of ``fields`` is
     present everywhere; ``mask`` defaults to every entity real and ``index``
     to column zero, which no loss reads."""
@@ -154,7 +154,7 @@ def make_entity_targets(gate, fields=None, mask=None, index=None):
     if not isinstance(fields, EntityFieldTargets):
         fields = fields_everywhere(fields or {})
     if mask is None:
-        mask = torch.ones_like(gate)
+        mask = torch.ones_like(affected_target)
     if index is None:
-        index = torch.zeros(gate.shape, dtype=torch.long)
-    return EntityTargetBatch(gate, fields, mask, index)
+        index = torch.zeros(affected_target.shape, dtype=torch.long)
+    return EntityTargetBatch(affected_target, fields, mask, index)

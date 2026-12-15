@@ -157,11 +157,11 @@ class TestTrainingTexts:
 
 
 def _metrics(
-    affected_gate_f1: float, zone_outcome_accuracy: float, mean_deviance: float,
+    affected_f1: float, zone_outcome_accuracy: float, mean_deviance: float,
 ) -> GateOneMetrics:
     """One model's scores, its own dispersions the main model's."""
     return GateOneMetrics(
-        affected_gate_f1, zone_outcome_accuracy, mean_deviance, mean_deviance,
+        affected_f1, zone_outcome_accuracy, mean_deviance, mean_deviance,
     )
 
 
@@ -170,14 +170,14 @@ class TestGateOne:
 
     def _identity(self) -> GateOneMetrics:
         return _metrics(
-            affected_gate_f1=0.60,
+            affected_f1=0.60,
             zone_outcome_accuracy=0.50,
             mean_deviance=1.00,
         )
 
     def _passing(self) -> GateOneMetrics:
         return _metrics(
-            affected_gate_f1=0.70, zone_outcome_accuracy=0.60,
+            affected_f1=0.70, zone_outcome_accuracy=0.60,
             mean_deviance=0.90,
         )
 
@@ -186,11 +186,11 @@ class TestGateOne:
         assert result.status is CheckStatus.PASS
         assert not result.blocks
 
-    def test_a_short_gate_f1_gain_fails(self):
+    def test_a_short_affected_f1_gain_fails(self):
         model = _metrics(0.64, 0.60, 0.90)
         result = evaluate_gate_one(model, self._identity())
         assert result.status is CheckStatus.FAIL
-        assert "affected-gate F1" in result.detail
+        assert "affected F1" in result.detail
 
     def test_a_short_zone_accuracy_gain_fails(self):
         model = _metrics(0.70, 0.54, 0.90)
@@ -211,7 +211,7 @@ class TestGateOne:
     def test_failing_two_margins_reports_both(self):
         model = _metrics(0.60, 0.50, 0.90)
         result = evaluate_gate_one(model, self._identity())
-        assert "affected-gate F1" in result.detail
+        assert "affected F1" in result.detail
         assert "zone-outcome accuracy" in result.detail
 
     def test_it_blocks_shipping(self):
@@ -321,7 +321,7 @@ def test_measure_reads_the_fixture_stratum(run, stratum):
     own = run.predictor.per_entity_dispersion().detach()
     metrics = measure(stratum, _runnable(run, run.predictor, stratum),
                       log_dispersion=own, deviance_floor=FLOOR)
-    assert math.isfinite(metrics.affected_gate_f1)
+    assert math.isfinite(metrics.affected_f1)
     assert math.isfinite(metrics.mean_deviance)
     assert metrics.own_dispersion_deviance == metrics.mean_deviance
 
@@ -342,7 +342,7 @@ def test_two_models_differing_only_in_dispersion_have_a_zero_deviance_margin(run
     margin."""
     result = run_gate_one(context, _wider(run.predictor))
     assert result.values["deviance_reduction"] == 0.0
-    assert result.values["affected_gate_f1_gain"] == 0.0
+    assert result.values["affected_f1_gain"] == 0.0
     assert (result.values["identity_own_dispersion_deviance"]
             != result.values["identity_deviance"])
     assert result.status is CheckStatus.FAIL

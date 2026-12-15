@@ -9,7 +9,7 @@ the manifest's rule map names per rule that its tagged records carry
 (FR-060a, ``rule_output_carriage``).
 
 ``hard`` (the default): an added copy trains the outputs of every rule its
-record was drawn for, and the affected gate only on its drawn rule's tag
+record was drawn for, and the affected output only on its drawn rule's tag
 entities, both roles (research R1: the condition entities its condition
 reads and the outcome entities its outcome falls on); every other output is
 masked. ``soft``: every copy trains every output,
@@ -30,7 +30,7 @@ taking each record once read :func:`copy_weights` alone.
 
 An output is named as the map names it: a per-entity field, a verdict or
 global field, ``created_objects`` for the whole created-objects head, or
-``gate`` for the affected gate. A per-class reading (``mana_delta_g``,
+``affected`` for the affected output. A per-class reading (``mana_delta_g``,
 ``counters_delta_p1p1``) weighs the three fields of the ladder it is read off
 (``output_layout.output_fields``). The training-only value, script-API and MLM
 heads read encoded texts, not records, and no mask reaches them.
@@ -46,8 +46,8 @@ from enum import StrEnum
 
 from effects.domain.output_layout import output_fields
 
-#: The affected gate, as the rule map names it.
-GATE_OUTPUT = "gate"
+#: The affected output, as the rule map names it.
+AFFECTED_OUTPUT = "affected"
 #: The created-objects head, which the map names whole.
 CREATED_OBJECTS_OUTPUT = "created_objects"
 
@@ -65,8 +65,8 @@ class CopyWeights:
     """One copy's weight on each output.
 
     ``full`` names the outputs that train at weight one, ``elsewhere`` is
-    every other output's weight. ``gate_entities``, when set, are the only
-    entities the affected gate trains on, at weight one; None trains the gate
+    every other output's weight. ``affected_entities``, when set, are the only
+    entities the affected output trains on, at weight one; None trains it
     on every entity at its output weight. ``scale`` multiplies every weight:
     a validation row's class weight where a reader weighs rows
     (:func:`weighed_by_class`), one everywhere else.
@@ -74,23 +74,23 @@ class CopyWeights:
 
     elsewhere: float = 1.0
     full: frozenset[str] = frozenset()
-    gate_entities: frozenset[str] | None = None
+    affected_entities: frozenset[str] | None = None
     scale: float = 1.0
 
     def weight(self, output: str) -> float:
         """The weight of ``output`` on this copy."""
         return self.scale * (1.0 if output in self.full else self.elsewhere)
 
-    def gate_weight(self, subject: str | None) -> float:
-        """The affected gate's weight at one entity of this copy."""
-        if self.gate_entities is None:
-            return self.weight(GATE_OUTPUT)
-        return self.scale if subject in self.gate_entities else 0.0
+    def affected_weight(self, subject: str | None) -> float:
+        """The affected output's weight at one entity of this copy."""
+        if self.affected_entities is None:
+            return self.weight(AFFECTED_OUTPUT)
+        return self.scale if subject in self.affected_entities else 0.0
 
     @property
     def unmasked(self) -> bool:
         """Whether every output trains at weight one."""
-        return self.elsewhere == 1.0 and self.gate_entities is None and self.scale == 1.0
+        return self.elsewhere == 1.0 and self.affected_entities is None and self.scale == 1.0
 
 
 #: A copy every output trains at full weight.
@@ -105,9 +105,9 @@ def copy_weights(
 
     ``rule_outputs`` is the manifest's ``rule -> effective outputs``
     (FR-060a). An added copy whose drawn rule names no output the record
-    carries trains nothing but the gate on its rule's entities, since a
+    carries trains nothing but the affected output on its rule's entities, since a
     masked-in output with no target trains nothing; one whose rule names no
-    entity in either role trains no gate.
+    entity in either role does not train the affected output.
     """
     curation = getattr(record, "curation", None)
     if mode is None or curation is None:

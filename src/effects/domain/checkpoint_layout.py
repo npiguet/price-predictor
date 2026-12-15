@@ -46,6 +46,7 @@ from effects.domain.input_vocabularies import (
 )
 from effects.domain.kept_keyword_flags import KEPT_KEYWORD_FLAGS
 from effects.domain.output_layout import (
+    AFFECTED_TERM,
     COUNTER_LADDER,
     COUNTER_TYPES,
     CREATED_KINDS,
@@ -56,7 +57,6 @@ from effects.domain.output_layout import (
     DESIGNATIONS_CHANGED,
     DURATIONS,
     FAILED_CHECKS,
-    GATE_TERM,
     GLOBAL_LAYOUT,
     LIBRARY_EVENTS,
     PER_ENTITY_FIELDS,
@@ -99,7 +99,7 @@ def _field_names(name: str, field_type: FieldType, classes: Iterable[str] = (),
 
 
 def _per_entity_head() -> tuple[str, ...]:
-    return (GATE_TERM, *(
+    return (AFFECTED_TERM, *(
         name for spec in PER_ENTITY_FIELDS
         for name in _field_names(spec.name, spec.type, spec.classes)
     ))

@@ -259,7 +259,7 @@ PER_ENTITY_HEAD = "per_entity"
 
 
 def deviance_item(head: str, term: str) -> str:
-    """A deviance item's name: a per-entity field (the gate included) by its
+    """A deviance item's name: a per-entity field (the affected output included) by its
     own name, any other head's term as ``<head>.<term>`` (``verdict.can_play``,
     ``global.day_night_change``, ``created_objects.count``), the terms the loss
     denominators divide by (``loss_floor.constant_predictor_losses``)."""
@@ -292,7 +292,7 @@ DEVIANCE_HEADS: tuple[str, ...] = (PER_ENTITY_HEAD, "verdict", "created_objects"
 
 def deviance_items_with_errors(items: Mapping[str, float], errors: Mapping[str, float]) -> str:
     """Every scored deviance item with its frozen standard error, grouped by
-    head: ``per_entity damage_taken 0.412±0.031 gate 0.205±0.012 | verdict
+    head: ``per_entity affected 0.205±0.012 damage_taken 0.412±0.031 | verdict
     can_play 0.300±0.020``, the heads in :func:`deviance_by_head`'s order,
     each head's items by name and each named by its term (``can_play`` for
     ``verdict.can_play``); empty with no item. ``errors`` holds every item

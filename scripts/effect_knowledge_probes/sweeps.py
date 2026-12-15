@@ -12,7 +12,7 @@ board size            opposing creature count, 0 to 8,     predicted deaths summ
 damage                the acting text's ``NumDmg$``,       the toughness-4 target's
                       1 to 8, re-encoded                   predicted death
 activated damage      the toughness sweep on an activated  the creature's predicted
-                      "any target" ping, its text read     death and affected gate,
+                      "any target" ping, its text read     death and P(affected),
                       as written and with "target          per wording
                       creature" in place of "any target"
 ====================  ===================================  ==========================
@@ -21,7 +21,7 @@ The activated-damage sweep measures one wording (FR-074): an activated ability t
 deals damage to "any target" (Prodigal Sorcerer's ping) whose target was a creature. The
 rule does not care how the target was worded, so a model that has tied the wording to
 its target gives the same curve both ways; one that doubts a creature is affected by an
-"any target" ping shows it as a lower gate on the text as written. The second reading
+"any target" ping shows it as a lower P(affected) on the text as written. The second reading
 re-encodes the acting text with ``ValidTgts$ Any`` as ``ValidTgts$ Creature`` and "any
 target" as "target creature" (:func:`target_creature_wording`), through the checkpoint's
 own encoder, as the damage sweep re-encodes ``NumDmg$``.
@@ -480,12 +480,12 @@ def activated_damage_sweep(probe_model, record, entity: str) -> list[dict]:
     """``[{value, wording, prediction, affected}]``: the toughness sweep at
     ``entity`` read with the acting text as written and in
     ``Wording.TARGET_CREATURE`` wording, ``prediction`` the predicted death and
-    ``affected`` the gate."""
+    ``affected`` the affected output."""
     edited = [BoardEdit(record).set_toughness(entity, t).record for t in TOUGHNESS_VALUES]
-    dies, gate = readout.at_card("dies", entity), readout.at_card("affected", entity)
+    dies, affected = readout.at_card("dies", entity), readout.at_card("affected", entity)
 
     def both(o, v, s, r):
-        return dies(o, v, s, r), gate(o, v, s, r)
+        return dies(o, v, s, r), affected(o, v, s, r)
 
     batcher = probe_model.batcher
     key = record.ability[0]
@@ -526,6 +526,6 @@ def _mean_row(wording: str, value: int, points: list[dict]) -> dict:
 
 def summarize(curves: list[list[dict]]) -> list[dict]:
     """The mean prediction per value over a sweep's records; per wording and
-    value, the gate's mean beside it, for the activated-damage sweep."""
+    value, the affected output's mean beside it, for the activated-damage sweep."""
     return [_mean_row(wording, value, points)
             for (wording, value), points in sorted(_points_by_value(curves).items())]

@@ -414,7 +414,7 @@ previous run.
    is one of the three duration values.
 3. **Given** a decision record whose candidate targets "target creature", **When** its targets are
    built, **Then** `target_legal` is 1 on every creature in `legal_targets` and 0 on every other
-   card and player in the record, and the affected gate is not supervised by the record.
+   card and player in the record, and the affected output is not supervised by the record.
 4. **Given** a candidate with `timing = false`, **When** its verdict targets are built, **Then** the
    `timing` column is 0 and the `casting_speed` column is 1.
 5. **Given** an Ensoul Artifact resolution, **When** targets are built, **Then** `base_pt_delta`
@@ -491,7 +491,7 @@ check the mask, the scaled losses, the averaged weights and resume behaviour on 
 **Acceptance Scenarios**:
 
 1. **Given** `--rule-mask hard` and an added copy drawn for 702.2, **When** its loss is computed,
-   **Then** only the outputs the map names for 702.2, plus the affected gate on the rule's own
+   **Then** only the outputs the map names for 702.2, plus the affected output on the rule's own
    entities, contribute.
 2. **Given** `--rule-mask soft`, a record with natural share 1 written 4 times, **When** its
    copies' losses are computed, **Then** outputs other than those of its drawn rules weigh 1/4 on
@@ -580,11 +580,11 @@ and that the reporting half never enters the control score.
 - A banding combat. `in band with` exists as a relation type, but no banding output is trained
   (banding is out of scope).
 - An added copy whose rule names an output the record does not carry. Under the hard mask that
-  copy trains only the affected gate on the rule's tag entities, both roles, where the record
+  copy trains only the affected output on the rule's tag entities, both roles, where the record
   supervises it, and nothing else.
 - A rule whose tagged records carry none of its map outputs (a trigger rule naming a per-entity
   output, which only the trigger's resolution record carries). Its effective outputs are empty: the
-  hard mask trains its added copies' gate alone, and the freeze names it untested in every half.
+  hard mask trains its added copies' affected output alone, and the freeze names it untested in every half.
 - A resume across the warmup boundary. The averaged weights start at the warmup's end, and
   `resume.pt` carries the step they started from.
 - A tagged rule whose map verdict is `recorded`, `missing` or `planned`. It gets no share and no
@@ -1157,7 +1157,7 @@ and that the reporting half never enters the control score.
   with no targeting clause, the union for several clauses; `blocker_legal` and `attacker_legal`
   supervised on every listed creature; attack target legal on every player, planeswalker and battle
   of an anchored attackers record; the attack/block requirement on the anchor. All train
-  independently of the affected gate, and playability records MUST NOT supervise the affected gate.
+  independently of the affected output, and playability records MUST NOT supervise the affected output.
 - **FR-053b**: The verdict head MUST gain a `timing` column and one column per `failed_checks`
   identifier, `script_restriction` included.
 
@@ -1343,7 +1343,7 @@ and that the reporting half never enters the control score.
   into the manifest, for every tagged rule, its map verdict and the outputs the map names for it,
   with the map's content hash, and each rule's effective outputs: the outputs of its map entry at
   least one of its tagged records carries (a per-entity output supervised at an outcome entity of
-  the tag, the affected gate on a record that trains it, a verdict, global or created-objects output
+  the tag, the affected output on a record that trains it, a verdict, global or created-objects output
   the record supervises; research R1). Rule budgets (FR-054), the rule mask (FR-061), the rule-test
   freeze (FR-071, FR-073) and `evaluate-effect-model` MUST take a rule's verdict and outputs from the
   manifest only and never read `rules/heads/`; the mask and the rule tests MUST read the effective
@@ -1353,8 +1353,8 @@ and that the reporting half never enters the control score.
 
 - **FR-061**: With n a record's natural share and d its copies written: under `--rule-mask hard`
   (default) an added copy MUST train only its drawn rule's effective outputs (FR-060a), and the
-  affected gate on the rule's tag entities, condition and outcome alike (FR-006), carried in the
-  copy's `curation`, where the record supervises the gate, every other output
+  affected output on the rule's tag entities, condition and outcome alike (FR-006), carried in the
+  copy's `curation`, where the record supervises it, every other output
   masked, while a natural copy trains every output; under `--rule-mask soft` every copy trains every
   output, outputs other than those of the record's drawn rules weighing n / d on each copy. Under
   both, the outputs of every rule an added copy of the record was drawn for MUST train at full
@@ -1405,7 +1405,7 @@ and that the reporting half never enters the control score.
   every cell, averaged; the rule tests, each rule counting equally; the mean explained deviance over
   fields, leaving out any field whose constant-prediction loss is at or below `--deviance-floor`. The
   fields are every shipped head's output terms, the ones FR-062's denominators divide: the per-entity
-  head's fields and gate, the verdict head's fields at
+  head's fields and affected output, the verdict head's fields at
   `[ACT]`, the global head's at `[GLOBAL]`, and the created-objects head's terms, one per list of a
   slot's columns, and its overflow flag.
   Rescaling: AUC as 2 × AUC − 1; R² and explained deviance as is; a grid as one minus the ratio of

@@ -26,12 +26,12 @@ casting-speed  decisions on a sorcery-speed play               the ``casting_spe
                                                                failed check
 split-second   decisions with an object on the stack; edited   the ``split_second``
                by giving it split second or taking it away     failed check
-static         a ``continuous`` or legality record whose        the affected gate at
+static         a ``continuous`` or legality record whose        P(affected) at
                static holds only on a turn or in a step        each creature it
                (``Condition$ PlayerTurn``, ``Phases$``)         affects, or the legality
                                                                of each it keeps out
-clause         a resolution whose conditional clause names      the affected gate at
-               whose turn or the steps (``ConditionPlayerTurn$``) what that clause did
+clause         a resolution whose conditional clause names      P(affected) at what
+               whose turn or the steps (``ConditionPlayerTurn$``) that clause did
 =============  ==============================================  ========================
 
 An edit that changes whose turn or the step also sets the ``active`` flag of every

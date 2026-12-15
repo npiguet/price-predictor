@@ -27,8 +27,9 @@ legality decision. A resolution record comes in two halves joined by a link, the
 effect half. A record names the ability that acted by its provenance key, the script file, face,
 trait kind and index of the Forge trait. A sidecar is the file beside each converted card that maps
 those keys to the card's rendered ability lines. An output field is one quantity the effect predictor
-predicts for a card or a player, such as damage taken or life change, and the gate is the head's
-predicted chance that a card is affected at all. The random player is a player that makes a random
+predicts for a card or a player, such as damage taken or life change. The affected output is the
+head's predicted chance that the ability changed a card or a player at all, P(affected); the gen-2
+record calls it the gate. The random player is a player that makes a random
 legal choice at a share of its decisions instead of the Forge AI's. A probe fork is a copy of the
 game, taken at the combat damage step, in which one keyword is stripped from one creature to see
 what changes.
@@ -181,7 +182,7 @@ a triggered ability fired. The castability verdict says whether a spell or abili
 | +1/+1 counters | 89 |
 | power change | 88 |
 | toughness change | 78 |
-| gate | 77 |
+| affected | 77 |
 
 #### Reading every line of a permanent is the input that matters most, and gen-3 already plans it
 
@@ -264,7 +265,7 @@ same holds for a player losing the game, a permanent being copied, or day becomi
 #### The map reads gen-2's training targets as they were before three later changes
 
 **The map's verdicts predate three changes to gen-2's training targets.** Each output
-field is now supervised where the gate fires and the field is present, a trigger record trains only
+field is now supervised where the entity was affected and the field is present, a trigger record trains only
 whether it fired, and `target_legal` sees only positives. A rule the map counts as trained through
 the triggering event's targets, or through `target_legal`, may no longer be. The 58 rules trained
 on `target_legal` are the largest group affected. `rules/MODEL-FIELDS.md` describes the earlier
@@ -371,19 +372,20 @@ corpus is built, and the trainer only shuffles within the one shard it holds.
 pings.** Prodigal Sorcerer's "{T}: deal 1 damage to any target" and its relatives resolve about 70
 times in gen-2's whole training corpus, about 45 of them at a creature. "Any target" damage spells
 resolve about seven times as often. On arm `e64-lethality`, run B64's last epoch and arm
-`e256-lethality`, the gate at the pinged creature sits near an even chance. Reading the same
+`e256-lethality`, P(affected) at the pinged creature sits near an even chance. Reading the same
 records with "target creature" in place of "any target" lifts it above nine in ten. The model
 therefore knows the effect and has not tied this wording to its target. The last epochs of runs
 B128 and B256 learn it, so whether a checkpoint does is the luck of its fit ([the gen-2
 record](2026-09-18-effect-model-gen2-improvements-design.md#where-the-model-doubts-that-a-hit-creature-is-affected-the-text-leaves-the-victim-open-or-is-rare-in-training)).
 
-**The field's loss averages the weak spot away.** The gate removes about three quarters of its
+**The field's loss averages the weak spot away.** The affected output removes about three quarters of its
 constant prediction's loss over the whole corpus and stays level after epoch 20, so a controller
 watching each field's loss would have no reason to raise it. The weak spot is one wording in one
 situation, an activated "any target" ability whose target is a creature.
 
-**Gen-2's lethality copies do not show the gate new boards.** They already copy most qualifying
-pings, but each copy keeps its record's board and target, so the gate sees the same 45 boards over
+**Gen-2's lethality copies do not show the affected output new boards.** They already copy most
+qualifying pings, but each copy keeps its record's board and target, so the affected output sees
+the same 45 boards over
 and over.
 
 ### The validation loss is too noisy to stop on, and it disagrees with the probes about which epoch is best
@@ -425,7 +427,7 @@ game-disjoint loss points the same way as the probes in the two 128-wide runs on
 | run B128 | 3.634 → 3.689 | 2.860 → 2.846 | 0.945 → 0.948 | 0.952 → 0.955 | 0.981 → 0.982 |
 
 **The loss rises because the model grows more confident, not because it ranks worse.** The rise
-sits mostly in the gate and in poison, with power and toughness changes next. In three runs of
+sits mostly in the affected output and in poison, with power and toughness changes next. In three runs of
 four, the probe asking whether a card is affected scores higher on the same records. Log-loss
 charges heavily for a confident miss, and a text the model never saw produces a few of those. The
 summed loss therefore mixes how well the model ranks outcomes with how well its confidence matches
@@ -433,8 +435,8 @@ its accuracy, and the second can move it the wrong way.
 
 ### A few large fields carry most of the loss, and a Poisson likelihood fits amounts badly
 
-**The loss is a sum over the 46 output fields, and the gate, damage taken and life carry most of
-it.** A field such as `keywords_gained` can get worse without moving the total.
+**The loss is a sum over the 46 output fields, and the affected output, damage taken and life carry
+most of it.** A field such as `keywords_gained` can get worse without moving the total.
 
 **Life, damage and card counts are scored by a Poisson likelihood, which assumes the variance
 equals the mean.** Life and damage swings vary more than that, so a rare large swing is penalized
@@ -513,7 +515,7 @@ keep only a blocking bit and a count of blockers. With two blocked attackers on 
 cannot tell which blocker deals damage to which attacker. Gen-2's combat grid reads only combats
 with one blocked attacker for this reason. The gap reaches abilities too: Skewer Slinger deals 1
 damage to the creature it blocks or is blocked by, and run B256's last epoch gives the damaged
-creature a gate of 0.13 and 0.02 on gen-2's two probe records for it ([the gen-2
+creature a P(affected) of 0.13 and 0.02 on gen-2's two probe records for it ([the gen-2
 record](2026-09-18-effect-model-gen2-improvements-design.md#where-the-model-doubts-that-a-hit-creature-is-affected-the-text-leaves-the-victim-open-or-is-rare-in-training)).
 
 **Gen-2's keyword flags collapse every protection into one flag.** The overlay maps
@@ -1181,7 +1183,7 @@ and the five constraints any of them has to meet.
 
 **A record drawn extra times for one rule also repeats every other label it carries.** A trample
 combat drawn three extra times to balance rule 702.19 also teaches damage taken, life change and
-the gate three extra times. None of those outputs was short of records. Rebalancing by rule would
+the affected output three extra times. None of those outputs was short of records. Rebalancing by rule would
 therefore unbalance the outputs it did not target. Multi-label learning calls this label
 co-occurrence: oversampling an example for a rare label oversamples the common labels it carries.
 
@@ -1213,10 +1215,11 @@ the player who discards. One entity can hold both roles, as a creature dying to 
 does. A tag whose outcome is an absence, such as a token the battlefield forbids, names condition
 entities only.
 
-**The gate stays on for the rule's entities in both roles.** When a rule's effect does not happen,
-the model usually learns it as an entity left unaffected. A creature that survives Shock has no
-event, and its only label is the gate at zero. Masking the gate would remove the negative half of
-every minimal pair. The gate trains at the condition entities too. At the deathtouch creature it
+**The affected output keeps training at the rule's entities in both roles.** When a rule's effect
+does not happen, the model usually learns it as an entity left unaffected. A creature that survives
+Shock has no event, and its only label is the affected output at zero. Masking the affected output
+would remove the negative half of every minimal pair. The affected output trains at the condition
+entities too. At the deathtouch creature it
 says whether that creature was itself damaged or destroyed in the same combat.
 
 **A rule test reads the rule's outputs at its outcome entities, and only outputs its records
@@ -1293,11 +1296,11 @@ Forge played.
   taken.** Rule 115, targets, crossed with activated abilities would give these pings a quota of
   their own, but the quota repeats the same 45 boards.
 - **Retargeting copies are not taken.** A copy that hands the ping to another creature on the board
-  would show the gate new boards, but its damage and death would be labelled by the rule rather
+  would show the affected output new boards, but its damage and death would be labelled by the rule rather
   than played by Forge.
 
-**The measure is gen-2's toughness sweep.** Its activated damage records should give the same gate
-read with "any target" and with "target creature". Probes that pick training records should also
+**The measure is gen-2's toughness sweep.** Its activated damage records should give the same
+P(affected) read with "any target" and with "target creature". Probes that pick training records should also
 drop repeated rows: the curated corpus writes a rare text's records several times, and gen-2's
 boundary chart counted three Suffocating Blast resolutions as twelve of its 40 rows.
 
@@ -1483,7 +1486,7 @@ the open options are one candidate.
 - **Learned field weights**, such as uncertainty weighting. Each field's weight is trained along
   with the model, and a field the model finds hard ends up weighted down, which works against the
   per-rule rebalancing.
-- **Label smoothing on the gate.** It would cap the gate's confidence, the main cause of the loss
+- **Label smoothing on the affected output.** It would cap how confident the affected output can be, the main cause of the loss
   rise. Once checkpoints are judged by probes, that confidence no longer misleads the choice.
 
 ### The snapshot should list every line of a permanent, not only its spell and activated abilities
@@ -1884,35 +1887,36 @@ The per-check rule the collector applies, check by check:
   a may-play static permits, or a spell or land play that has flash only through a static while its
   player could not play it at sorcery speed.
 
-### Legality is an output of its own, and the affected gate learns only what an action changed
+### Legality is an output of its own, and the affected output learns only what an action changed
 
-**The affected gate answers whether an action changed an entity, and legality answers whether the
+**The affected output answers whether an action changed an entity, and legality answers whether the
 entity could be chosen.** The two come apart in both directions. Destroy all creatures affects every
 creature on the board and targets none. Destroy target creature can target every creature that
-hexproof, shroud or protection does not shield, and affects nothing until a target is picked. Gen-2 raises the gate on a
-decision record's legal targets, so the gate learns legality on decision records and effects
-everywhere else.
+hexproof, shroud or protection does not shield, and affects nothing until a target is picked. Gen-2 raises the affected
+output on a decision record's legal targets, so it learns legality on decision records and
+effects everywhere else.
 
-**`target_legal` is trained on every entity of a decision record, independently of the gate.** It
+**`target_legal` is trained on every entity of a decision record, independently of the affected
+output.** It
 is 1 for each card or player in the candidate's `legal_targets` and 0 for every other entity in the
 record. A decision record holds one candidate, so the label is defined for each entity. A candidate
 with no targeting clause leaves the field unsupervised. The verdict computed from the rules alone
 has to list every legal target, because every entity missing from the list becomes a negative.
 
-**Playability records no longer train the gate.** A decision record observes no effect, so it says
-nothing about whether an entity is affected. Setting the gate to 0 there would teach that Shock
+**Playability records no longer train the affected output.** A decision record observes no effect,
+so it says nothing about whether an entity is affected. Setting the affected output to 0 there would teach that Shock
 affects nothing, against every Shock resolution record.
 
 **Combat legality follows the same rule.** `attacker_legal` and `blocker_legal` train on their own
-records, 1 for a legal creature and 0 for a forbidden one, and the gate is not raised. The
-target-legality probe reads `target_legal` instead of the gate.
+records, 1 for a legal creature and 0 for a forbidden one, and the affected output is not raised. The
+target-legality probe reads `target_legal` instead of the affected output.
 
 **A spell with several targeting clauses labels the union of their legal targets.** "Target
 creature and target player" marks every legal creature and every legal player. The label cannot
 say which clause an entity is legal for. Recording targets per clause would change the decision
 payload, and gen-3 leaves it out.
 
-**Dropping `target_legal` is not taken.** The gate already ranks legal targets above other
+**Dropping `target_legal` is not taken.** The affected output already ranks legal targets above other
 entities on decision records, but it would keep meaning two things depending on the record kind.
 
 ### A combat record's snapshot should be taken before the damage step deals any damage
@@ -2240,19 +2244,19 @@ gen-2's best checkpoints reached and what gen-3 changes in each metric.
 
 | metric | gen-2's best checkpoints | what gen-3 changes |
 |---|---|---|
-| affected gate F1 | 0.807–0.827 | The gate learns only whether an action changed an entity. Gen-2 also raised it on a decision record's legal targets, which gen-3 trains as a legality output of its own ([Description](#legality-is-an-output-of-its-own-and-the-affected-gate-learns-only-what-an-action-changed)). |
+| affected F1 | 0.807–0.827 | The affected output learns only whether an action changed an entity. Gen-2 also raised it on a decision record's legal targets, which gen-3 trains as a legality output of its own ([Description](#legality-is-an-output-of-its-own-and-the-affected-output-learns-only-what-an-action-changed)). |
 | zone-outcome accuracy | 0.958–0.974 | Gen-2 counted the share of affected entities whose zone the model predicted. Most affected entities stay where they are, so a model that always answers "stayed" scores the share of them that stayed. Gen-3 takes the accuracy of each zone outcome seen at least 10 times and averages them with equal weight, so always answering "stayed" scores about one over the number of outcomes. The zone outcome also gains the destinations gen-2 merged. |
 | explained deviance | 0.018–0.028 | Gen-3 averages it over the amount fields whose constant-prediction loss is above the deviance floor ([Description](#the-deviance-floor-is-004-nats-where-gen-2s-output-fields-turn-noisy)), and scores amounts by a negative binomial where gen-2 used a Poisson. |
 | card-disjoint and game-disjoint validation loss | 3.51–3.93 and 2.83–3.18 | Gen-2 summed 47 output-field terms. Gen-3 sums more than 300 terms over its new outputs, each divided by its constant prediction's loss ([Description](#the-training-loss-puts-every-output-field-on-one-scale-with-amount-distributions-that-fit)). |
 | control score | none | Gen-3's stopping and checkpoint choice read it; gen-2 had no counterpart. |
 
-The affected gate's F1 scores its yes-or-no answer to whether an entity was affected, weighing
+The affected F1 scores the affected output's yes-or-no answer to whether an entity was affected, weighing
 missed entities and false alarms together. Explained deviance is the share of a field's
 constant-prediction loss the model removes: 0 is no better than always predicting the field's mean,
 and negative is worse.
 
 A direct comparison would need both models scored on one set of boards, over the outputs both
-have: the affected gate, the zone outcome and the amounts. Gen-3's evaluation and probes refuse a
+have: the affected output, the zone outcome and the amounts. Gen-3's evaluation and probes refuse a
 checkpoint with another input layout, so no such comparison exists.
 
 Data: `2026-09-18-effect-model-gen2/data/checkpoints.csv` (gen-2's checkpoints, rows with role
@@ -2386,8 +2390,16 @@ baseline. The catalogue and collection items below it stay open.**
   The number vectors start far smaller than the token vectors beside them. That gap is one
   candidate cause of the amounts the linear probes read worse than gen-2's.
 - **Train an identity baseline**, so that gate 1 runs and run 2's scores have a floor.
-- **Test the relations the control score does not reach**, with scenarios built on them: an anthem
-  destroyed, a creature that can't block, hexproof, protection, a forced block, a control change.
+- **In run 3, test the relations the control score does not reach**, with scenarios built on
+  them: an anthem destroyed, a creature that can't block, hexproof, protection, a forced block, a
+  control change. Each scenario edits a real validation board by removing one object. It reads an
+  output on the entities the relation reached, which should change, and on comparable entities it
+  did not reach, which should not. It runs with every relation, with none, and with only the
+  scenario's own relation removed.
+- **In run 3, measure the affected output's recall on changes that reach an entity through a
+  static ability.** When an anthem leaves, the affected output gives the creatures that lose its
+  boost a low P(affected), on training records as well as on validation ones. If the recall stays
+  low, weigh those changes more in the affected output's training.
 - **Train the created-objects head on one term per list in run 2**, so that its ~795 rare token
   type, subtype and keyword flags no longer each count up to 25 times per nat, and train a slot's
   token, type and power-and-toughness columns only where an object fills it. Then check whether its

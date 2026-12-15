@@ -244,7 +244,7 @@ def run_ablation(probe_model, records: list, stats: CacheStatistics, *,
                  settings: AblationSettings = AblationSettings()) -> dict:
     """``{field: {replacement: {scope: loss increase}}}`` over ``records``.
 
-    Losses are the per-entity head's own terms, the affected gate among them,
+    Losses are the per-entity head's own terms, the affected output among them,
     averaged per record exactly as training reports them.
     """
     return _Ablation(probe_model, stats, settings).run(records)

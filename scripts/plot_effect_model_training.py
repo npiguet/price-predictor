@@ -2,7 +2,7 @@
 
 Reads the per-epoch summary lines that ``train-effect-model`` writes to each
 run's ``train.log`` (a line like ``epoch 40 | train 4.0311 | card-disjoint
-2.9648 | game-disjoint 2.6789 | gate F1 0.824 | zone acc 0.978 | deviance
+2.9648 | game-disjoint 2.6789 | affected F1 0.824 | zone acc 0.978 | deviance
 0.014``, immediately followed by a ``  fields: ...`` line breaking the
 card-disjoint loss down per output field) and renders:
 
@@ -78,7 +78,7 @@ CURRICULUM_EPOCH = 2.5  # sparse fields turn on at the first step of epoch 3
 # model's best epoch (floor recovered as loss / (1 - pct/100)), i.e. the
 # fields carrying the most loss mass -- see chart 2 and chart 3.
 TOP_FIELDS = (
-    "gate",
+    "affected",
     "life_delta",
     "damage_taken",
     "power_delta",

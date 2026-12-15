@@ -3,7 +3,7 @@
 A rule tag (``RuleTag``) names entities in two roles (research R1):
 condition entities, what the rule's condition reads, and outcome entities,
 where its outcome falls. The hard rule mask trains an added copy's affected
-gate at both; the control score's rule tests read each of the rule's
+output at both; the control score's rule tests read each of the rule's
 effective outputs at the outcome entities. This script measures how often a
 rule's map outputs are actually trained at the outcome entities its tags
 name, against its condition entities, the record's other entities and its
@@ -15,7 +15,8 @@ so a rule declared in several families is reported per family. A record is
 read once, deduplicated by ``record_id`` across the strata. "Supervised" is
 the per-entity target training reads (``derive_targets``, unmasked): an
 entity with targets, the field present (written or silent under its scope and
-the record's sampling class) and, for a gated field, the entity affected.
+the record's sampling class) and, for an affected-only field, the entity
+affected.
 "Changed" is supervised at a value other than the field's silent one (any
 written value for a field with none). Verdict, global and created-objects
 outputs are record-level and reported per record.
@@ -60,7 +61,7 @@ from effects.domain.output_layout import (
 )
 from effects.domain.records import EffectRecord
 from effects.domain.rule_detectors import DetectorIndex, RuleTag, tag_record
-from effects.domain.rule_mask import CREATED_OBJECTS_OUTPUT, GATE_OUTPUT
+from effects.domain.rule_mask import AFFECTED_OUTPUT, CREATED_OBJECTS_OUTPUT
 from effects.domain.stratum_placement import rule_test_eligible
 
 logger = logging.getLogger("rule_entity_audit")
@@ -73,14 +74,14 @@ ACT = "[ACT]"
 TAGGED, CONDITION, OTHER, AFFECTED = "outcome", "condition", "other", "affected"
 SETS = (TAGGED, CONDITION, OTHER, AFFECTED)
 
-#: How an output is read: at entities (a per-entity field or the gate), at
+#: How an output is read: at entities (a per-entity field or the affected output), at
 #: the record (verdict, global, created objects), or by no shipped head.
-ENTITY, GATE, RECORD, UNREAD = "entity", "gate", "record", "unread"
+ENTITY, AFFECTED_LEVEL, RECORD, UNREAD = "entity", "affected", "record", "unread"
 
 
 def output_level(output: str) -> str:
-    if output == GATE_OUTPUT:
-        return GATE
+    if output == AFFECTED_OUTPUT:
+        return AFFECTED_LEVEL
     if output in FIELDS_BY_NAME or output in READINGS:
         return ENTITY
     if _is_record_level(output):
@@ -96,11 +97,11 @@ def _is_record_level(output: str) -> bool:
 
 def output_need(output: str) -> str:
     """The kind of entity an output is read at: a per-entity field's scope,
-    ``entity`` for the gate, ``record`` for a record-level head."""
+    ``entity`` for the affected output, ``record`` for a record-level head."""
     level = output_level(output)
     if level == ENTITY:
         return f"entity:{FIELDS_BY_NAME[output_fields(output)[0]].scope.value}"
-    return {GATE: "entity:any", RECORD: "record", UNREAD: "unread"}[level]
+    return {AFFECTED_LEVEL: "entity:any", RECORD: "record", UNREAD: "unread"}[level]
 
 
 def entity_kind(record: EffectRecord, ref: str) -> str:
@@ -132,49 +133,51 @@ def _differs(spec: FieldSpec, value) -> bool:
 @dataclass(frozen=True, slots=True)
 class Reading:
     """One output at one entity: whether training reads a target there,
-    whether that target moved, and whether a rule test reads the gated
-    field's off-gate zero there (gate trained, entity not affected)."""
+    whether that target moved, and whether a rule test reads the
+    affected-only field's zero at an unaffected entity there (affected output
+    trained, entity not affected)."""
 
     supervised: bool
     changed: bool
-    gate_zero: bool = False
+    affected_zero: bool = False
 
 
 def entity_reading(targets: RecordTargets, output: str, ref: str, on_board: bool) -> Reading:
-    """``output`` (a per-entity field or the gate) at ``ref``, as training reads it."""
+    """``output`` (a per-entity field or the affected output) at ``ref``, as training reads it."""
     entry = targets.get(ref) if on_board else None
-    if output == GATE_OUTPUT:
-        return _gate_reading(targets, entry, on_board)
+    if output == AFFECTED_OUTPUT:
+        return _affected_reading(targets, entry, on_board)
     # A per-colour mana reading is supervised, and moved, where mana_changed is.
     return _field_reading(targets, FIELDS_BY_NAME[output_fields(output)[0]], entry, on_board)
 
 
-def _gate_reading(targets: RecordTargets, entry, on_board: bool) -> Reading:
-    """The gate at one entity: trained wherever the record trains it."""
-    supervised = on_board and targets.gated
+def _affected_reading(targets: RecordTargets, entry, on_board: bool) -> Reading:
+    """The affected output at one entity: trained wherever the record trains it."""
+    supervised = on_board and targets.trains_affected
     return Reading(supervised, supervised and entry is not None and entry.affected)
 
 
 def _field_reading(targets: RecordTargets, spec: FieldSpec, entry, on_board: bool) -> Reading:
     """A per-entity field at one entity (``entry`` None where it has no targets)."""
     affected = entry is not None and entry.affected
-    gate_zero = _reads_gate_zero(targets, spec, on_board, affected)
+    affected_zero = _reads_unaffected_zero(targets, spec, on_board, affected)
     if entry is None:
-        return Reading(False, False, gate_zero)
+        return Reading(False, False, affected_zero)
     value = entry.supervised(spec)
-    if value is None or _off_gate(spec, affected):
-        return Reading(False, False, gate_zero)
+    if value is None or _unaffected_and_affected_only(spec, affected):
+        return Reading(False, False, affected_zero)
     return Reading(True, _differs(spec, value))
 
 
-def _reads_gate_zero(targets: RecordTargets, spec: FieldSpec, on_board: bool,
-                     affected: bool) -> bool:
-    """A rule test reads the gated field's off-gate zero: gate trained, entity unaffected."""
-    return on_board and spec.gated and targets.gated and not affected
+def _reads_unaffected_zero(targets: RecordTargets, spec: FieldSpec, on_board: bool,
+                           affected: bool) -> bool:
+    """A rule test reads the affected-only field's zero at an unaffected entity:
+    affected output trained, entity unaffected."""
+    return on_board and spec.affected_only and targets.trains_affected and not affected
 
 
-def _off_gate(spec: FieldSpec, affected: bool) -> bool:
-    return spec.gated and not affected
+def _unaffected_and_affected_only(spec: FieldSpec, affected: bool) -> bool:
+    return spec.affected_only and not affected
 
 
 def record_reading(record: EffectRecord, output: str) -> Reading:
@@ -207,13 +210,13 @@ class SetTally:
     pairs: int = 0
     supervised: int = 0
     changed: int = 0
-    gate_zero: int = 0
+    affected_zero: int = 0
 
     def add(self, reading: Reading) -> None:
         self.pairs += 1
         self.supervised += reading.supervised
         self.changed += reading.changed
-        self.gate_zero += reading.gate_zero
+        self.affected_zero += reading.affected_zero
 
 
 @dataclass
@@ -446,7 +449,7 @@ CSV_COLUMNS = (
     "rule", "family", "polarity", "output", "effective", "level", "need", "records",
     "empty_outcome_share", "empty_both_share",
     "fork_records", "eligible_records", "eligible_empty_share",
-    "outcome_pairs", "outcome_supervised", "outcome_changed", "outcome_gate_zero",
+    "outcome_pairs", "outcome_supervised", "outcome_changed", "outcome_affected_zero",
     "condition_pairs", "condition_supervised", "condition_changed",
     "other_pairs", "other_supervised", "other_changed",
     "affected_pairs", "affected_supervised", "affected_changed",
@@ -487,7 +490,7 @@ def _counted_columns(counted: OutputTally, tally: RuleTally, level: str) -> dict
         row[f"{name}_pairs"] = held.pairs
         row[f"{name}_supervised"] = _share(held.supervised, held.pairs)
         row[f"{name}_changed"] = _share(held.changed, held.pairs)
-    row["outcome_gate_zero"] = _share(counted.sets[TAGGED].gate_zero,
+    row["outcome_affected_zero"] = _share(counted.sets[TAGGED].affected_zero,
                                      counted.sets[TAGGED].pairs)
     row["records_changed_anywhere"] = counted.changed_anywhere
     row["hit_rate"] = _share(counted.changed_at_tagged, counted.changed_anywhere)
@@ -516,7 +519,7 @@ class Miss:
     empty: float
     #: Tags a rule test may draw (``rule_test_eligible``).
     eligible: int
-    #: Mean over per-entity outputs (gate excluded) of each set's supervised share.
+    #: Mean over per-entity outputs (the affected output excluded) of each set's supervised share.
     tagged: float
     other: float
     affected: float
@@ -548,8 +551,8 @@ def misses(audit: Audit) -> list[Miss]:
 
 def _output_detail(output: str, tally: RuleTally, effective: str = "") -> str:
     """One output of one row: ``t`` supervised/changed at the outcome
-    entities (``z`` the share a rule test reads as the gated field's
-    off-gate zero), ``c`` supervised at the condition entities, ``a`` the
+    entities (``z`` the share a rule test reads as the affected-only
+    field's zero at an unaffected entity), ``c`` supervised at the condition entities, ``a`` the
     same over the affected set, ``h`` the share of records whose output
     moved that moved at an outcome entity and ``o`` at another; a
     record-level output's ``r`` supervised/non-zero per record. A name
@@ -567,7 +570,7 @@ def _output_detail(output: str, tally: RuleTally, effective: str = "") -> str:
     moved = counted.changed_anywhere
     return (f"{name}[t{_pct(_ratio(tagged.supervised, tagged.pairs)).strip()}/"
             f"{_pct(_ratio(tagged.changed, tagged.pairs)).strip()}"
-            f" z{_pct(_ratio(tagged.gate_zero, tagged.pairs)).strip()}"
+            f" z{_pct(_ratio(tagged.affected_zero, tagged.pairs)).strip()}"
             f" c{_pct(_ratio(condition.supervised, condition.pairs)).strip()}"
             f" a{_pct(_ratio(affected.supervised, affected.pairs)).strip()}/"
             f"{_pct(_ratio(affected.changed, affected.pairs)).strip()}"
@@ -594,17 +597,18 @@ def _legend_lines(audit: Audit) -> list[str]:
     return [f"{audit.records} distinct records; {len(audit.tallies)} (rule, family, polarity) "
              "rows over trained rules.",
              "Shares in percent. empty = tags naming no outcome entity. tag/oth/aff = mean "
-             "over the rule's per-entity outputs (gate excluded) of the share of (record, "
-             "entity) pairs supervised at the outcome entities / the entities in neither role "
-             "/ the affected set; hit = mean over those outputs of the share of records whose "
-             "output changed somewhere that changed at an outcome entity. Ranked by hit, then "
-             "tag, ascending (worst first).",
+             "over the rule's per-entity outputs (affected output excluded) of the share of "
+             "(record, entity) pairs supervised at the outcome entities / the entities in "
+             "neither role / the affected set; hit = mean over those outputs of the share of "
+             "records whose output changed somewhere that changed at an outcome entity. Ranked "
+             "by hit, then tag, ascending (worst first).",
              "Per output: t supervised/changed at outcome pairs, z share of outcome pairs a "
-             "rule test reads as the gated field's off-gate zero (gate trained, entity "
-             "unaffected), c supervised at condition pairs, a supervised/changed over the "
-             "affected set, h/o share of the n records where the output changed that changed "
-             "at an outcome / another entity; record-level outputs r supervised/non-zero per "
-             "record; ~ marks an output the manifest does not count effective."]
+             "rule test reads as the affected-only field's zero at an unaffected entity "
+             "(affected output trained, entity unaffected), c supervised at condition pairs, "
+             "a supervised/changed over the affected set, h/o share of the n records where "
+             "the output changed that changed at an outcome / another entity; record-level "
+             "outputs r supervised/non-zero per record; ~ marks an output the manifest does "
+             "not count effective."]
 
 
 @dataclass

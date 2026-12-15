@@ -262,33 +262,34 @@ def entity_target_tensors(
     ``index`` selects the ``[CARD]`` and ``[PLAYER]`` columns of the trunk
     output; an entity no slot represents is not gathered. A field's value
     where it is not present is a zero the loss never reads. A record's
-    targets carrying ``gated`` false (:class:`RecordTargets`) train no gate.
+    targets carrying ``trains_affected`` false (:class:`RecordTargets`) do
+    not train the affected output.
     ``weights`` is each record's rule mask (FR-061): a field it weighs zero
-    is not present there, the gate trains only at the entities it weighs
+    is not present there, the affected output trains only at the entities it weighs
     above zero, and a fractional weight rides beside the targets; None
     trains every record at full weight.
     """
     batch = len(surfaces)
     width = max((len(s.entity_slots) for s in surfaces), default=1)
-    gated = _gated(targets_per_surface, batch)
+    trains_affected = _trains_affected(targets_per_surface, batch)
     arrays = _TargetArrays.zeros((batch, width), fields)
     for row, (surface, targets) in enumerate(zip(surfaces, targets_per_surface)):
         arrays.fill(row, surface, targets)
-    field_weights, gate_weight = arrays.rule_mask(surfaces, weights)
+    field_weights, affected_weight = arrays.rule_mask(surfaces, weights)
     return EntityTargetBatch(
-        torch.from_numpy(arrays.gate),
+        torch.from_numpy(arrays.affected_target),
         arrays.field_targets(field_weights),
         torch.from_numpy(arrays.mask),
         entity_index(surfaces),
-        torch.from_numpy(gated),
-        gate_weight,
+        torch.from_numpy(trains_affected),
+        affected_weight,
     )
 
 
-def _gated(targets_per_surface: list[dict], batch: int) -> np.ndarray:
-    """``(batch,)`` bool: whether each record's targets train the gate."""
+def _trains_affected(targets_per_surface: list[dict], batch: int) -> np.ndarray:
+    """``(batch,)`` bool: whether each record's targets train the affected output."""
     return np.array(
-        [getattr(targets, "gated", True) for targets in targets_per_surface] or [True],
+        [getattr(targets, "trains_affected", True) for targets in targets_per_surface] or [True],
         dtype=np.bool_,
     )[:batch]
 
@@ -300,7 +301,7 @@ class _TargetArrays:
     a time."""
 
     fields: tuple[FieldSpec, ...]
-    gate: np.ndarray
+    affected_target: np.ndarray
     mask: np.ndarray
     collected: dict[str, np.ndarray]
     present: dict[str, np.ndarray]
@@ -308,7 +309,7 @@ class _TargetArrays:
     @classmethod
     def zeros(cls, shape: tuple[int, int], fields: tuple[FieldSpec, ...]) -> _TargetArrays:
         """Blank arrays of ``shape``: no entity real, affected or present."""
-        gate = np.zeros(shape, dtype=np.float32)
+        affected_target = np.zeros(shape, dtype=np.float32)
         mask = np.zeros(shape, dtype=np.float32)
         collected: dict[str, np.ndarray] = {}
         present: dict[str, np.ndarray] = {}
@@ -316,11 +317,12 @@ class _TargetArrays:
             values = (*shape, spec.arity) if spec.type.per_member else shape
             collected[spec.name] = np.zeros(values, dtype=np.float32)
             present[spec.name] = np.zeros(shape, dtype=np.bool_)
-        return cls(fields, gate, mask, collected, present)
+        return cls(fields, affected_target, mask, collected, present)
 
     def fill(self, row: int, surface, targets) -> None:
         """``surface``'s entities' targets from ``targets``, along ``row``."""
-        fields, gate, collected, present = self.fields, self.gate, self.collected, self.present
+        fields, collected, present = self.fields, self.collected, self.present
+        affected_target = self.affected_target
         slots = surface.slots
         self.mask[row, : len(surface.entity_slots)] = 1
         found = {
@@ -337,19 +339,19 @@ class _TargetArrays:
                     collected[spec.name][row, column, : len(value)] = value
                 else:
                     collected[spec.name][row, column] = float(value)
-            gate[row, column] = 1.0 if entry.affected else 0.0
+            affected_target[row, column] = 1.0 if entry.affected else 0.0
 
     def rule_mask(
         self, surfaces: list, weights: list[CopyWeights] | None,
     ) -> tuple[dict[str, torch.Tensor], torch.Tensor | None]:
         """Each record's rule-mask weights (FR-061) as the batch carries them:
         a field weighed zero cleared from ``present`` in place, the fractional
-        field weights by field, and the gate's per-entity weight, None where
+        field weights by field, and the affected output's per-entity weight, None where
         every record is unmasked."""
         if weights is None or all(copy.unmasked for copy in weights):
             return {}, None
         field_weights = self._field_weights(weights)
-        return field_weights, _gate_weights(surfaces, weights, self.mask.shape)
+        return field_weights, _affected_weights(surfaces, weights, self.mask.shape)
 
     def _field_weights(self, weights: list[CopyWeights]) -> dict[str, torch.Tensor]:
         """Each field's per-record weight, where any is fractional; a field
@@ -371,18 +373,19 @@ class _TargetArrays:
         )
 
 
-def _gate_weights(
+def _affected_weights(
     surfaces: list, weights: list[CopyWeights], shape: tuple[int, ...],
 ) -> torch.Tensor:
-    """``shape`` float: the gate's weight at each entity of a masked record,
+    """``shape`` float: the affected output's weight at each entity of a masked record,
     one at an unmasked record's and at padding."""
-    gate_weight = np.ones(shape, dtype=np.float32)
+    affected_weight = np.ones(shape, dtype=np.float32)
     for row, (surface, copy) in enumerate(zip(surfaces, weights)):
         if copy.unmasked:
             continue
         for column, slot_index in enumerate(surface.entity_slots):
-            gate_weight[row, column] = copy.gate_weight(surface.slots[slot_index].subject_id)
-    return torch.from_numpy(gate_weight)
+            subject = surface.slots[slot_index].subject_id
+            affected_weight[row, column] = copy.affected_weight(subject)
+    return torch.from_numpy(affected_weight)
 
 
 def per_entity_targets(

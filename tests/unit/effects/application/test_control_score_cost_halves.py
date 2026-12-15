@@ -1,7 +1,7 @@
-"""The control score reads a gated field conditionally on a record that trains
-no gate, as training reads it.
+"""The control score reads an affected-only field conditionally on a record that
+does not train the affected output, as training reads it.
 
-A cost half trains no affected gate and trains what its payment did at the
+A cost half does not train the affected output and trains what its payment did at the
 entities ``payload.costs`` names; a rule test of such a row reads the
 field head alone there, never ``P(affected) ×`` it, and its targets are the
 payment's. The records are the real gen-3 fixture's cost halves; the rule-test
@@ -20,8 +20,8 @@ from effects.domain.cost_targets import is_cost_half, paid_entities
 from effects.domain.effect_targets import derive_targets
 from effects.domain.head_decoding import decoder_of
 from effects.domain.output_layout import (
+    AFFECTED_INDEX,
     FIELD_SLICES,
-    GATE_INDEX,
     PER_ENTITY_WIDTH,
     ZONE_OUTCOMES,
     HeadField,
@@ -72,9 +72,9 @@ class TestTheSacrificedCreaturesZoneOutcome:
         reading = OutputReading(decoder_of(_ZONE))
         assert reading.at(targets, 0, column) is reading.conditional
 
-    def test_the_conditional_reading_leaves_the_gate_out(self):
+    def test_the_conditional_reading_leaves_p_affected_out(self):
         outputs = torch.zeros(1, 1, PER_ENTITY_WIDTH)
-        outputs[0, 0, GATE_INDEX] = -2.0
+        outputs[0, 0, AFFECTED_INDEX] = -2.0
         start, _ = FIELD_SLICES[_ZONE]
         outputs[0, 0, start + _DIED] = 6.0
         heads = SimpleNamespace(gathered=outputs)
@@ -82,13 +82,13 @@ class TestTheSacrificedCreaturesZoneOutcome:
         reading.candidate = _DIED
         rows = columns = torch.tensor([0])
         alone = float(reading.conditional(heads, rows, columns)[0])
-        gated = float(reading(heads, rows, columns)[0])
-        assert alone == pytest.approx(gated / float(torch.sigmoid(torch.tensor(-2.0))))
+        scaled = float(reading(heads, rows, columns)[0])
+        assert alone == pytest.approx(scaled / float(torch.sigmoid(torch.tensor(-2.0))))
         assert alone > 0.9
 
 
-def test_a_gated_records_entity_keeps_the_gated_reading(records):
-    record = next(r for r in records if derive_targets(r).gated and r.state.entities)
+def test_an_entity_of_a_record_training_affected_keeps_the_scaled_reading(records):
+    record = next(r for r in records if derive_targets(r).trains_affected and r.state.entities)
     (surface,), targets = _batch(record)
     column = _column(surface, record.state.entities[0].id)
     reading = OutputReading(decoder_of(_ZONE))
@@ -107,11 +107,12 @@ def _trained_fields(record):
 
 
 def _unaffected_rows(records):
-    """Gated resolutions at an entity nothing affected: the zone stayed."""
+    """Resolutions that train the affected output, at an entity nothing
+    affected: the zone stayed."""
     rows = []
     for record in records:
         targets = derive_targets(record)
-        if not targets.gated or is_cost_half(record):
+        if not targets.trains_affected or is_cost_half(record):
             continue
         entity = next((e.id for e in record.state.entities
                        if has_card_slot(e) and not _affected(targets, e.id)), None)

@@ -46,7 +46,7 @@ their labels alone:
    a rule with a verdict, global or
    created-objects output keeps every row, read at the record.
    A deviance item is an output term of any shipped head — a per-entity
-   field or the gate, a verdict or global field, a created-objects term
+   field or the affected output, a verdict or global field, a created-objects term
    (one per list of a slot's columns, or the overflow flag:
    ``output_layout.CREATED_TERMS``; ``selection_set.deviance_item``), the terms
    the loss denominators divide by — and its standard error is computed

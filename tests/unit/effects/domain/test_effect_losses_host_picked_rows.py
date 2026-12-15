@@ -13,11 +13,11 @@ import torch
 from effects.domain.effect_losses import EntityLossScoring, field_loss, per_entity_loss
 from effects.domain.entity_field_targets import EntityFieldTargets
 from effects.domain.output_layout import (
+    AFFECTED_INDEX,
     CREATED_DISPERSED,
     DISPERSED_FIELDS,
     DISPERSION_INDEX,
     FIELD_SLICES,
-    GATE_INDEX,
     PER_ENTITY_WIDTH,
     VERDICT_LAYOUT,
     FieldSpec,
@@ -38,7 +38,7 @@ class _Scene:
     """One batch the per-entity loss scores: outputs, targets and the entity mask."""
 
     outputs: torch.Tensor
-    gate: torch.Tensor
+    affected_target: torch.Tensor
     targets: EntityFieldTargets
     mask: torch.Tensor
     fields: tuple[FieldSpec, ...]
@@ -49,13 +49,13 @@ def _reference(scene: _Scene, dispersion: torch.Tensor) -> torch.Tensor:
     outputs = scene.outputs
     mask = scene.mask.bool()
     total = torch.nn.functional.binary_cross_entropy_with_logits(
-        outputs[..., GATE_INDEX][mask], scene.gate[mask].float(), reduction="sum",
+        outputs[..., AFFECTED_INDEX][mask], scene.affected_target[mask].float(), reduction="sum",
     )
-    affected = mask & scene.gate.bool()
+    affected = mask & scene.affected_target.bool()
     for spec in scene.fields:
         start, end = FIELD_SLICES[spec.name]
-        # A legality field trains gate or no gate (root spec § 11.4).
-        where = affected if spec.gated else mask
+        # A legality field trains affected or not (root spec § 11.4).
+        where = affected if spec.affected_only else mask
         if where.any():
             total = total + field_loss(
                 spec, outputs[..., start:end][where],
@@ -108,12 +108,12 @@ class TestHostPickedRowsMatchBooleanMasks:
         batch, entities = 6, 9
         outputs = torch.randn(batch, entities, PER_ENTITY_WIDTH, generator=generator)
         entity_mask = torch.randint(0, 2, (batch, entities), generator=generator)
-        gate = torch.randint(0, 2, (batch, entities), generator=generator)
+        affected_target = torch.randint(0, 2, (batch, entities), generator=generator)
         fields, targets = self._targets(generator, batch, entities)
-        scene = _Scene(outputs, gate, targets, entity_mask, fields)
+        scene = _Scene(outputs, affected_target, targets, entity_mask, fields)
         expected = _reference(scene, self.DISPERSION)
         got, _ = per_entity_loss(
-            outputs, make_entity_targets(gate, targets, entity_mask),
+            outputs, make_entity_targets(affected_target, targets, entity_mask),
             EntityLossScoring(fields=fields, log_dispersion=self.DISPERSION),
         )
         assert torch.allclose(got, expected, rtol=1e-6, atol=1e-6)
@@ -124,13 +124,14 @@ class TestHostPickedRowsMatchBooleanMasks:
         generator = torch.Generator().manual_seed(21)
         batch, entities = 5, 7
         outputs = torch.randn(batch, entities, PER_ENTITY_WIDTH, generator=generator)
-        gate = torch.randint(0, 2, (batch, entities), generator=generator)
+        affected_target = torch.randint(0, 2, (batch, entities), generator=generator)
         fields, everywhere = self._targets(generator, batch, entities)
         present = {
             name: torch.rand(batch, entities, generator=generator) < 0.4
             for name in everywhere.values
         }
-        targets = make_entity_targets(gate, EntityFieldTargets(everywhere.values, present))
+        targets = make_entity_targets(
+            affected_target, EntityFieldTargets(everywhere.values, present))
         _, parts = per_entity_loss(
             outputs, targets,
             EntityLossScoring(fields=fields, log_dispersion=self.DISPERSION, report_parts=True),
@@ -149,7 +150,7 @@ class TestHostPickedRowsMatchBooleanMasks:
                 ),
             )) / batch
         got = parts.as_dict()
-        got.pop("gate")
+        got.pop("affected")
         assert list(got) == list(expected)
         assert got == pytest.approx(expected, rel=1e-5, abs=1e-6)
 
@@ -157,7 +158,7 @@ class TestHostPickedRowsMatchBooleanMasks:
         generator = torch.Generator().manual_seed(17)
         batch, entities = 4, 6
         outputs = torch.randn(batch, entities, PER_ENTITY_WIDTH, generator=generator)
-        gate = torch.randint(0, 2, (batch, entities), generator=generator)
+        affected_target = torch.randint(0, 2, (batch, entities), generator=generator)
         fields, targets = self._targets(generator, batch, entities)
         mask = torch.ones(batch, entities)
 
@@ -168,27 +169,27 @@ class TestHostPickedRowsMatchBooleanMasks:
             return leaf.grad, dispersion.grad
 
         grouped = gradients(lambda leaf, dispersion: per_entity_loss(
-            leaf, make_entity_targets(gate, targets, mask),
+            leaf, make_entity_targets(affected_target, targets, mask),
             EntityLossScoring(fields=fields, log_dispersion=dispersion),
         )[0])
 
         def looped(leaf, dispersion):
-            return _reference(_Scene(leaf, gate, targets, mask, fields), dispersion)
+            return _reference(_Scene(leaf, affected_target, targets, mask, fields), dispersion)
 
         reference = gradients(looped)
         for got, expected in zip(grouped, reference):
             assert torch.allclose(got, expected, rtol=1e-5, atol=1e-7)
 
-    def test_a_batch_with_nothing_affected_scores_the_gate_alone(self):
+    def test_a_batch_with_nothing_affected_scores_the_affected_output_alone(self):
         generator = torch.Generator().manual_seed(12)
         outputs = torch.randn(3, 4, PER_ENTITY_WIDTH, generator=generator)
         fields, targets = self._targets(generator, 3, 4)
-        gate = torch.zeros(3, 4)
+        affected_target = torch.zeros(3, 4)
         got, _ = per_entity_loss(
-            outputs, make_entity_targets(gate, targets),
+            outputs, make_entity_targets(affected_target, targets),
             EntityLossScoring(fields=fields, log_dispersion=self.DISPERSION),
         )
-        scene = _Scene(outputs, gate, targets, torch.ones(3, 4), fields)
+        scene = _Scene(outputs, affected_target, targets, torch.ones(3, 4), fields)
         expected = _reference(scene, self.DISPERSION)
         assert torch.allclose(got, expected)
 

@@ -27,8 +27,8 @@ from effects.domain.evaluation_report import (
     gate_verdict,
 )
 from effects.domain.gate_metrics import (
+    GATE1_MIN_AFFECTED_F1_GAIN,
     GATE1_MIN_DEVIANCE_REDUCTION,
-    GATE1_MIN_GATE_F1_GAIN,
     GATE1_MIN_ZONE_ACCURACY_GAIN,
     GATE1_MIN_ZONE_CLASS_CELLS,
     GateOneMetrics,
@@ -162,7 +162,7 @@ def evaluate_gate_one(
 ) -> CheckResult:
     """All three margins must hold (FR-118).
 
-    They fail differently: the gate F1 says whether the model knows *that*
+    They fail differently: the affected F1 says whether the model knows *that*
     something happens, the zone accuracy *what*, the deviance *how much*. A
     model can beat the baseline on one and tie on the others by learning the
     corpus's priors. Each model's deviance is printed beside the margins,
@@ -172,10 +172,10 @@ def evaluate_gate_one(
         CheckName.GATE_1,
         (
             Margin(
-                "affected_gate_f1_gain", "affected-gate F1 gain",
-                model.affected_gate_f1 - identity.affected_gate_f1,
-                GATE1_MIN_GATE_F1_GAIN, Bound.FLOOR, value_format="+.3f",
-                unmeasured="no entity of the stratum trains the gate",
+                "affected_f1_gain", "affected F1 gain",
+                model.affected_f1 - identity.affected_f1,
+                GATE1_MIN_AFFECTED_F1_GAIN, Bound.FLOOR, value_format="+.3f",
+                unmeasured="no entity of the stratum trains the affected output",
             ),
             Margin(
                 "zone_outcome_accuracy_gain", "zone-outcome accuracy gain",

@@ -25,11 +25,11 @@ def _combat():
 
 def test_a_per_entity_output_is_carried_only_at_an_affected_outcome_entity():
     record = _combat()
-    outputs = ("zone_outcome", "damage_taken", "life_delta", "gate")
-    assert carried_outputs(record, ("E2",), outputs) == {"zone_outcome", "damage_taken", "gate"}
-    assert carried_outputs(record, ("P0",), outputs) == {"life_delta", "gate"}
-    # The unaffected attacker carries nothing but the gate, which trains everywhere.
-    assert carried_outputs(record, ("E1",), outputs) == {"gate"}
+    outputs = ("zone_outcome", "damage_taken", "life_delta", "affected")
+    assert carried_outputs(record, ("E2",), outputs) == {"zone_outcome", "damage_taken", "affected"}
+    assert carried_outputs(record, ("P0",), outputs) == {"life_delta", "affected"}
+    # The unaffected attacker carries nothing but the affected output, which trains everywhere.
+    assert carried_outputs(record, ("E1",), outputs) == {"affected"}
     assert carried_outputs(record, (), outputs) == frozenset()
 
 

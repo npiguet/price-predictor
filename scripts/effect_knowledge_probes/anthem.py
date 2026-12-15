@@ -339,7 +339,7 @@ def leaving_items(record, anthem: Anthem, targets) -> list[LeavingItem]:
 
 def _pt_change_at(entity_id: str):
     """A ``common.predict`` read: the expected power and toughness change at
-    one card, unconditional (the gate's probability times the field's)."""
+    one card, unconditional (P(affected) times the field's reading)."""
     from effects.domain.head_decoding import HeadReading
     from effects.domain.output_layout import HeadField
     from effects.domain.probe_readouts import card_slots

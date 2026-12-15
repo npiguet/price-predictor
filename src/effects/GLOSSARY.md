@@ -31,6 +31,10 @@ _Avoid_: e (in prose), card embedding (that is a whole card's)
 The part of the effect model that predicts, from a game state and one ability's ability embedding, what that ability does in that state: a trunk with a head for each kind of effect.
 _Avoid_: effect head
 
+**Affected**:
+The effect predictor's output for each entity giving the probability that the ability changed that entity (P(affected)). The entity fields trained only where an entity was affected are the affected-only fields, and reading one unconditionally multiplies it by P(affected).
+_Avoid_: gate, affected gate (its former names; gate 1, gate 2 and gate 3 are the evaluation gates, a different thing)
+
 **Ability cache**:
 The ability embeddings of every ability line of the converted cards, computed once and stored so that other models read them instead of running the ability encoder.
 _Avoid_: embedding cache, per-ability embedding cache

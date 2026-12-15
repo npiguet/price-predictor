@@ -29,8 +29,8 @@ class TestProgressFormatting:
 
     def test_field_terms_are_ordered_largest_first(self):
         """A blow-up is one field carrying the loss; name order buries it."""
-        line = format_parts({"gate": 0.41, "zone": 0.63, "pt": 0.28})
-        assert line.index("zone") < line.index("gate") < line.index("pt")
+        line = format_parts({"affected": 0.41, "zone": 0.63, "pt": 0.28})
+        assert line.index("zone") < line.index("affected") < line.index("pt")
 
     def test_no_field_section_when_the_batch_reported_none(self):
         assert format_parts({}) == ""
@@ -46,21 +46,21 @@ class TestExplainedDeviance:
 
     def test_each_field_carries_its_explained_deviance(self):
         line = format_parts(
-            {"gate": 2.878, "damage_taken": 0.761},
-            floor={"gate": 3.105, "damage_taken": 1.902},
+            {"affected": 2.878, "damage_taken": 0.761},
+            floor={"affected": 3.105, "damage_taken": 1.902},
         )
-        assert line == "\n  fields: gate 2.878 (7%), damage_taken 0.761 (60%)"
+        assert line == "\n  fields: affected 2.878 (7%), damage_taken 0.761 (60%)"
 
     def test_the_largest_term_still_comes_first(self):
         line = format_parts(
-            {"damage_taken": 0.761, "gate": 2.878},
-            floor={"gate": 3.105, "damage_taken": 1.902},
+            {"damage_taken": 0.761, "affected": 2.878},
+            floor={"affected": 3.105, "damage_taken": 1.902},
         )
-        assert line.index("gate") < line.index("damage_taken")
+        assert line.index("affected") < line.index("damage_taken")
 
     def test_a_head_worse_than_the_constant_reads_negative(self):
-        line = format_parts({"gate": 4.0}, floor={"gate": 2.0})
-        assert "gate 4.000 (-100%)" in line
+        line = format_parts({"affected": 4.0}, floor={"affected": 2.0})
+        assert "affected 4.000 (-100%)" in line
 
     def test_a_field_with_no_deviance_to_explain_reads_not_applicable(self):
         """A field whose targets never vary has nothing for a head to beat."""
@@ -76,12 +76,12 @@ class TestExplainedDeviance:
         assert "c -inf (n/a)" in line
 
     def test_the_per_shard_training_breakdown_is_unchanged(self):
-        assert format_parts({"gate": 2.0}) == "\n  fields: gate 2.000"
+        assert format_parts({"affected": 2.0}) == "\n  fields: affected 2.000"
 
     def test_the_floor_is_logged_largest_first(self):
         assert format_floor(
-            {"damage_taken": 1.902, "gate": 3.105},
-        ) == "gate 3.105, damage_taken 1.902"
+            {"damage_taken": 1.902, "affected": 3.105},
+        ) == "affected 3.105, damage_taken 1.902"
 
 
 class TestEpochShares:
@@ -96,21 +96,22 @@ class TestEpochShares:
 
 def _epoch_line(epoch: int, card: float, parts: str = "") -> str:
     return (f"12:00:00 epoch {epoch} | train 4.0311 | card-disjoint {card:.4f} | "
-            f"game-disjoint 2.6789 | gate F1 0.824 | zone acc 0.978 | deviance 0.014{parts}")
+            f"game-disjoint 2.6789 | affected F1 0.824 | zone acc 0.978 | deviance 0.014{parts}")
 
 
 class TestEpochSummaries:
     """Reading a training log's epoch summaries back."""
 
     def test_reads_the_summary_and_the_fields_breakdown_written_beneath_it(self) -> None:
-        parts = format_parts({"gate": 1.265, "poison_delta": 0.096, "never_varies": 0.001},
-                             {"gate": 4.0, "poison_delta": 0.08, "never_varies": 0.0})
+        parts = format_parts({"affected": 1.265, "poison_delta": 0.096, "never_varies": 0.001},
+                             {"affected": 4.0, "poison_delta": 0.08, "never_varies": 0.0})
         [summary] = parse_epoch_summaries(_epoch_line(5, 2.9648, parts).splitlines())
 
         assert (summary.epoch, summary.train, summary.card_disjoint, summary.game_disjoint) == (
             5, 4.0311, 2.9648, 2.6789)
-        assert (summary.gate_f1, summary.zone_accuracy, summary.deviance) == (0.824, 0.978, 0.014)
-        assert summary.fields == {"gate": (1.265, 68.0), "poison_delta": (0.096, -20.0),
+        assert (summary.affected_f1, summary.zone_accuracy, summary.deviance) == (
+            0.824, 0.978, 0.014)
+        assert summary.fields == {"affected": (1.265, 68.0), "poison_delta": (0.096, -20.0),
                                   "never_varies": (0.001, None)}
 
     def test_a_resumed_epoch_keeps_the_line_logged_after_the_restart(self) -> None:
@@ -146,14 +147,14 @@ class TestEpochSummariesOfBadEpochs:
         assert summary.epoch == 2 and math.isnan(summary.game_disjoint)
 
     def test_a_non_finite_field_loss_is_kept_with_no_deviance(self) -> None:
-        parts = format_parts({"damage_taken": math.nan, "gate": math.inf, "zone": 1.0},
-                             {"damage_taken": 2.0, "gate": 2.0, "zone": 2.0})
+        parts = format_parts({"damage_taken": math.nan, "affected": math.inf, "zone": 1.0},
+                             {"damage_taken": 2.0, "affected": 2.0, "zone": 2.0})
 
         [summary] = parse_epoch_summaries(_epoch_line(1, 3.0, parts).splitlines())
 
         assert math.isnan(summary.fields["damage_taken"][0])
         assert summary.fields["damage_taken"][1] is None
-        assert summary.fields["gate"] == (math.inf, None)
+        assert summary.fields["affected"] == (math.inf, None)
         assert summary.fields["zone"] == (1.0, 50.0)
 
     def test_the_non_finite_readings_line_is_not_a_summary(self) -> None:
@@ -165,10 +166,10 @@ class TestEpochSummariesOfBadEpochs:
         from effects.application.control_score import ControlScore, StratumScore
         from effects.application.run_reporter import format_deviance, format_deviance_items
 
-        card = StratumScore({}, {"deviance": {"gate": -0.25, "verdict.can_play": 0.5}},
-                            deviance_errors={"gate": 0.01, "verdict.can_play": 0.02})
+        card = StratumScore({}, {"deviance": {"affected": -0.25, "verdict.can_play": 0.5}},
+                            deviance_errors={"affected": 0.01, "verdict.can_play": 0.02})
         control = ControlScore({"card-disjoint": card, "game-disjoint": card}, 0.5)
-        parts = format_parts({"gate": 1.0}, {"gate": 2.0})
+        parts = format_parts({"affected": 1.0}, {"affected": 2.0})
         lines = [*_epoch_line(4, 3.0, parts).splitlines(),
                  *(f"12:00:01 epoch 4 | {line}"
                    for line in [format_deviance(control), *format_deviance_items(control)])]
@@ -176,5 +177,5 @@ class TestEpochSummariesOfBadEpochs:
         [summary] = parse_epoch_summaries(lines)
 
         assert (summary.epoch, summary.card_disjoint) == (4, 3.0)
-        assert summary.fields == {"gate": (1.0, 50.0)}
+        assert summary.fields == {"affected": (1.0, 50.0)}
         assert parse_epoch_summaries(lines[2:]) == []

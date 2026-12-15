@@ -55,25 +55,25 @@ def test_a_field_without_a_magnitude_is_refused():
 # ── HeadReading: one entity's output, read the way the head was trained ────
 
 
-def _outputs(gate_logit: float, **columns: float) -> torch.Tensor:
-    from effects.domain.output_layout import FIELD_SLICES, GATE_INDEX
+def _outputs(affected_logit: float, **columns: float) -> torch.Tensor:
+    from effects.domain.output_layout import AFFECTED_INDEX, FIELD_SLICES
 
     vector = torch.zeros(PER_ENTITY_WIDTH)
-    vector[GATE_INDEX] = gate_logit
+    vector[AFFECTED_INDEX] = affected_logit
     for name, value in columns.items():
         vector[FIELD_SLICES[name][0]] = value
     return vector
 
 
 class TestHeadReading:
-    """Field heads train only where the gate fires, so each reads "if affected"."""
+    """Field heads train only where the entity was affected, so each reads "if affected"."""
 
-    def test_p_affected_is_the_gate_s_sigmoid(self):
+    def test_p_affected_is_the_affected_logits_sigmoid(self):
         from effects.domain.head_decoding import HeadReading
 
         assert float(HeadReading(_outputs(0.0)).p_affected) == pytest.approx(0.5)
 
-    def test_an_expected_count_is_the_gate_times_the_rate(self):
+    def test_an_expected_count_is_p_affected_times_the_rate(self):
         from effects.domain.head_decoding import HeadReading
 
         reading = HeadReading(_outputs(0.0, damage_taken=math.log(4.0)))
@@ -82,7 +82,7 @@ class TestHeadReading:
             pytest.approx(4.0)
         )
 
-    def test_an_expected_signed_delta_carries_its_direction_and_the_gate(self):
+    def test_an_expected_signed_delta_carries_its_direction_and_p_affected(self):
         from effects.domain.head_decoding import HeadReading
         from effects.domain.output_layout import FIELD_SLICES
 
@@ -93,7 +93,7 @@ class TestHeadReading:
             -3.0, abs=1e-4,
         )
 
-    def test_a_class_probability_is_gated_unless_asked_conditional(self):
+    def test_a_class_probability_is_scaled_unless_asked_conditional(self):
         from effects.domain.head_decoding import HeadReading
         from effects.domain.output_layout import FIELD_SLICES, ZONE_OUTCOMES
 

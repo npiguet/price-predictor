@@ -29,10 +29,10 @@ from effects.domain.field_types import FieldType
 from effects.domain.input_layout import MAGNITUDE_CAP
 from effects.domain.loss_rows import Rows, per_row, scaled
 from effects.domain.output_layout import (
+    AFFECTED_INDEX,
+    AFFECTED_TERM,
     DISPERSION_INDEX,
     FIELD_SLICES,
-    GATE_INDEX,
-    GATE_TERM,
     PER_ENTITY_TERMS,
     FieldSpec,
 )
@@ -85,15 +85,15 @@ class FieldGroupPlan:
 @dataclass(frozen=True, slots=True)
 class EntityLossPlan:
     """What the per-entity loss reads off one batch's targets, picked on the
-    host: where the gate trains, with its targets and weights, each scored
+    host: where the affected output trains, with its targets and weights, each scored
     group of fields (:class:`FieldGroupPlan`), the scored fields' names in
     the step's field order, the permutation from group order to that order
     (None when they agree), and every term's index in
-    :data:`PER_ENTITY_TERMS`, the gate's first."""
+    :data:`PER_ENTITY_TERMS`, the affected output's first."""
 
-    gate_rows: torch.Tensor
-    gate_target: torch.Tensor
-    gate_weights: torch.Tensor | None
+    affected_rows: torch.Tensor
+    affected_target: torch.Tensor
+    affected_weights: torch.Tensor | None
     groups: tuple[FieldGroupPlan, ...]
     names: tuple[str, ...]
     order: torch.Tensor | None
@@ -103,8 +103,8 @@ class EntityLossPlan:
     def of(cls, targets: EntityTargetBatch, fields: tuple[FieldSpec, ...]) -> EntityLossPlan:
         """``targets``' plan under the step's ``fields``. Indices and masks
         are the host's; a target is taken wherever its values are."""
-        scored = Rows.of(targets.gate_scored, torch.device("cpu")).host
-        weights = targets.gate_weights()
+        scored = Rows.of(targets.affected_scored, torch.device("cpu")).host
+        weights = targets.affected_weights()
         groups = [
             plan for group in _same_kind([
                 spec for spec in fields if spec.name in targets.fields.values])
@@ -115,15 +115,16 @@ class EntityLossPlan:
         permutation = sorted(range(len(named)), key=lambda i: position[named[i]])
         names = tuple(named[i] for i in permutation)
         return cls(
-            gate_rows=scored,
-            gate_target=targets.gate.detach().cpu().flatten().index_select(0, scored).float(),
-            gate_weights=(None if weights is None
+            affected_rows=scored,
+            affected_target=targets.affected_target.detach().cpu().flatten()
+            .index_select(0, scored).float(),
+            affected_weights=(None if weights is None
                           else weights.flatten().index_select(0, scored)),
             groups=tuple(groups), names=names,
             order=(None if permutation == list(range(len(named)))
                    else torch.tensor(permutation)),
             term_index=torch.tensor([_PER_ENTITY_TERM_INDEX[name]
-                                     for name in (GATE_TERM, *names)]),
+                                     for name in (AFFECTED_TERM, *names)]),
         )
 
     def to(self, device, *, non_blocking: bool = False) -> EntityLossPlan:
@@ -194,42 +195,43 @@ def per_entity_loss(
         scoring: the fields active at this step, the head's log-dispersions
             and each term's reciprocal loss denominator (:class:`EntityLossScoring`).
 
-    The gate trains wherever :attr:`~EntityTargetBatch.gate_scored` puts it,
-    a field wherever :meth:`~EntityTargetBatch.scored` does: what
-    ``scoring.plan`` picked, or :meth:`EntityLossPlan.of` picks here. The
-    parts are each term's loss in nats per record, before any scaling, so
-    they compare with a constant predictor's; the loss is their scaled sum.
+    The affected output trains wherever
+    :attr:`~EntityTargetBatch.affected_scored` puts it, a field wherever
+    :meth:`~EntityTargetBatch.scored` does: what ``scoring.plan`` picked, or
+    :meth:`EntityLossPlan.of` picks here. The parts are each term's loss in
+    nats per record, before any scaling, so they compare with a constant
+    predictor's; the loss is their scaled sum.
     """
     plan = scoring.plan if scoring.plan is not None else EntityLossPlan.of(targets, scoring.fields)
     plan = plan.to(outputs.device, non_blocking=True)
     flat_outputs = outputs.reshape(-1, outputs.shape[-1])
-    gate = _gate_term(flat_outputs, plan)
+    affected = _affected_term(flat_outputs, plan)
     names, sums = plan.names, _field_sums(flat_outputs, plan, scoring.log_dispersion)
-    terms = torch.cat([gate.reshape(1), sums])
+    terms = torch.cat([affected.reshape(1), sums])
     total = scaled(terms, None if scoring.scale is None
                    else scoring.scale.index_select(0, plan.term_index))
 
     records = int(outputs.shape[0])
     parts = LossParts()
     if scoring.report_parts:
-        parts = LossParts((GATE_TERM, *names), terms.detach().double() / max(records, 1))
+        parts = LossParts((AFFECTED_TERM, *names), terms.detach().double() / max(records, 1))
     return per_row(total, records), parts
 
 
 _PER_ENTITY_TERM_INDEX: dict[str, int] = {name: i for i, name in enumerate(PER_ENTITY_TERMS)}
 
 
-def _gate_term(flat_outputs: torch.Tensor, plan: EntityLossPlan) -> torch.Tensor:
-    """The affected gate's BCE over every real entity of a record that trains
+def _affected_term(flat_outputs: torch.Tensor, plan: EntityLossPlan) -> torch.Tensor:
+    """The affected output's BCE over every real entity of a record that trains
     it, summed (a playability record trains none, root spec § 11.4), each
     entity at its rule-mask weight (FR-061): under the hard mask an added
-    copy trains the gate on its drawn rule's entities alone."""
-    if plan.gate_rows.numel() == 0:
+    copy trains the affected output on its drawn rule's entities alone."""
+    if plan.affected_rows.numel() == 0:
         return flat_outputs.new_zeros((), dtype=torch.float32)
     return functional.binary_cross_entropy_with_logits(
-        flat_outputs.index_select(0, plan.gate_rows)[:, GATE_INDEX].float(),
-        plan.gate_target,
-        weight=plan.gate_weights,
+        flat_outputs.index_select(0, plan.affected_rows)[:, AFFECTED_INDEX].float(),
+        plan.affected_target,
+        weight=plan.affected_weights,
         reduction="sum",
     )
 

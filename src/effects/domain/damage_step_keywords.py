@@ -679,7 +679,7 @@ class KeywordResolver:
 def qualifying_observations(
     record, rows: tuple[DamageStepKeyword, ...], resolver: KeywordResolver,
 ) -> list[tuple[DamageStepKeyword, CombatParticipant]]:
-    """Every ``(row, carrier)`` in one combat record the gate can observe, by
+    """Every ``(row, carrier)`` in one combat record gate 2 can observe, by
     the row's own ``qualifies``, in a combat that does not end the game; each
     combatant's keywords are resolved once (:class:`CombatBoard`)."""
     if not _shows_its_combat(record):

@@ -242,7 +242,7 @@ def _gen3_fields(**extra_map) -> dict:
     return rule_curation_fields(RuleCuration(
         budgets=budgets, strata=strata,
         rule_map={
-            "702.16e": RuleMapEntry("702.16e", MapVerdict.TRAINED, ("damage_taken", "gate")),
+            "702.16e": RuleMapEntry("702.16e", MapVerdict.TRAINED, ("damage_taken", "affected")),
             "510.1": RuleMapEntry("510.1", MapVerdict.RECORDED),
             **extra_map,
         },
@@ -278,7 +278,7 @@ def test_the_gen3_fields_hold_what_the_build_decided():
     assert data["unbudgeted_rules"] == {"510.1": {"fires": {"random_player": 1}}}
     assert data["unequal_half_rules"] == {"effects": ["702.16e"]}
     assert data["rule_map"]["702.16e"] == {"verdict": "trained",
-                                           "outputs": ["damage_taken", "gate"]}
+                                           "outputs": ["damage_taken", "affected"]}
     assert data["halves"] == {"game-disjoint": {"selection": ["g4", "g5"], "reporting": []}}
     assert data["left_out_of_half"] == {"game-disjoint": {"reporting": ["702.16e"]}}
     assert gen3.subtypes == tuple(sorted(("zombie", "plains"), key=SUBTYPES.index))

@@ -423,7 +423,7 @@ def _run_rows(epochs: dict[str, list[EpochSummary]]) -> list[list]:
 
 
 def _epoch_rows(name: str, eps: list[EpochSummary]) -> list[list]:
-    return [[name, e.epoch, e.train, e.card_disjoint, e.game_disjoint, e.gate_f1,
+    return [[name, e.epoch, e.train, e.card_disjoint, e.game_disjoint, e.affected_f1,
              e.zone_accuracy, e.deviance] for e in eps]
 
 
@@ -439,7 +439,7 @@ def _per_run(epochs: dict[str, list[EpochSummary]], rows_of) -> list[list]:
 def _checkpoint_row(probed: tuple[Checkpoint, EpochSummary]) -> list:
     ck, e = probed
     return [ck.id, ck.run.name, ck.role, e.epoch, ck.run.width, ck.run.copies,
-            ck.run.lr_scale, e.card_disjoint, e.game_disjoint, e.gate_f1,
+            ck.run.lr_scale, e.card_disjoint, e.game_disjoint, e.affected_f1,
             e.zone_accuracy, e.deviance, ck.directory]
 
 

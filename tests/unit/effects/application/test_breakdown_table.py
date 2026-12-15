@@ -39,14 +39,14 @@ class TestTheLines:
         overall = next(c for c in _checks(rows) if c.name == Stratum.CARD_DISJOINT)
         assert set(overall.values) == {bd.TOTAL, f"text:{bd.TOTAL}"}
         fields = {row.field: row for row in overall.table}
-        assert {"gate", "counter.a", "text:counter.b"} <= set(fields)
+        assert {"affected", "counter.a", "text:counter.b"} <= set(fields)
         assert fields[bd.TOTAL].records == len(rows) + 1
         assert "counter.a" not in EvaluationReport(checks=[overall]).render()
 
     def test_a_memorization_gap_prints_its_total_and_tables_every_field(self, rows):
         gap = next(c for c in _checks(rows) if c.name.startswith("memorization-gap "))
         assert set(gap.values) <= {bd.TOTAL}
-        assert {row.field for row in gap.table} >= {"gate", "counter.a"}
+        assert {row.field for row in gap.table} >= {"affected", "counter.a"}
 
 
 class TestTheNames:

@@ -1,7 +1,7 @@
 """A cost half's tag names the entities its payment trains at, so an added
 copy of it trains what the payment did under the hard rule mask.
 
-G11 made a cost half train, without the gate, ``zone_outcome``, ``tap_state``,
+G11 made a cost half train, without the affected output, ``zone_outcome``, ``tap_state``,
 the counter deltas and ``life_delta`` at the entities ``payload.costs`` names.
 A rule's effective outputs are the map outputs its tagged records carry at the
 tags' outcome entities (``rule_output_carriage.carried_outputs``), and the
@@ -32,7 +32,7 @@ from effects.domain.output_layout import (
 from effects.domain.records import Curation
 from effects.domain.rule_catalogue import DetectorDeclaration, Polarity, Scenario
 from effects.domain.rule_detectors import DetectorIndex, FamilyMatch, tag_record
-from effects.domain.rule_mask import GATE_OUTPUT, RuleMask, copy_weights
+from effects.domain.rule_mask import AFFECTED_OUTPUT, RuleMask, copy_weights
 from effects.domain.surface_collation import entity_target_tensors
 from tests.unit.effects.domain.test_cost_half_targets import (
     _BODYGUARD,
@@ -46,8 +46,8 @@ from tests.unit.effects.domain.test_cost_half_targets import (
 )
 
 RULE = "701.21a"
-#: The map outputs a sacrifice rule might name: the gate and the zone outcome.
-MAP_OUTPUTS = (GATE_OUTPUT, HeadField.ZONE_OUTCOME)
+#: The map outputs a sacrifice rule might name: the affected output and the zone outcome.
+MAP_OUTPUTS = (AFFECTED_OUTPUT, HeadField.ZONE_OUTCOME)
 _DIED = ZONE_OUTCOMES.index(ZoneOutcome.TO_GRAVEYARD)
 
 
@@ -136,7 +136,7 @@ class TestAnAddedCopyTrainsWhatThePaymentDid:
         zone = targets.scored(HeadField.ZONE_OUTCOME)[0]
         assert zone.nonzero().flatten().tolist() == [column]
         assert targets.fields.values[HeadField.ZONE_OUTCOME][0, column] == _DIED
-        assert not targets.gate_scored.any()
+        assert not targets.affected_scored.any()
 
     def test_the_soft_mask_trains_it_at_full_weight(self):
         from effects.domain.rule_output_carriage import carried_outputs

@@ -209,7 +209,7 @@ class TrainEffectModelConfig:
     ))
     rule_mask: RuleMask = setting(COMPARED, ALWAYS, default=RuleMask.HARD, type=RuleMask, help=(
         "hard: a copy rule budgets added trains only the outputs the rule map "
-        "names for the rules its record was drawn for, and the affected gate on "
+        "names for the rules its record was drawn for, and the affected output on "
         "its rule's entities; soft: every copy trains every output, the rest "
         "weighing natural share / copies (default: %(default)s)"
     ))

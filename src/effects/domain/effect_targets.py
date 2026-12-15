@@ -7,12 +7,13 @@ unless the layout gives it a silent value for this record's class and entity
 kind (:meth:`EntityTargets.supervised`); zero everywhere would teach the head
 that a destroyed creature was untapped.
 
-A playability record trains no gate (root spec § 11.4): what it observes is
-which entities could be chosen, not what an action changed, so its legality
-fields train on every entity they name whether or not the gate's target fires.
-A cost half trains no gate either: whether an entity was affected is the
-effect half's question, and what its payment did trains without the gate at
-the entities that paid (:mod:`effects.domain.cost_targets`).
+A playability record does not train the affected output (root spec § 11.4):
+what it observes is which entities could be chosen, not what an action
+changed, so its legality fields train on every entity they name whether or
+not it was affected. A cost half does not train the affected output either:
+whether an entity was affected is the effect half's question, and what its
+payment did trains without the affected output at the entities that paid
+(:mod:`effects.domain.cost_targets`).
 
 The legality fields are read off the payload in
 :mod:`effects.domain.legality_targets`, and where an event Forge names no
@@ -240,7 +241,7 @@ class EntityTargets:
 
 class RecordTargets(dict[str, EntityTargets]):
     """``entity or player id -> EntityTargets`` for one record, and whether
-    the record trains the affected gate (a playability record does not).
+    the record trains the affected output (a playability record does not).
 
     ``unsupervised`` counts, by kind, the events the record carries that no
     output column reads (:func:`unsupervised_kind`): their subjects are
@@ -250,11 +251,11 @@ class RecordTargets(dict[str, EntityTargets]):
     """
 
     def __init__(
-        self, *, gated: bool = True, record_class: SamplingClass | None = None,
+        self, *, trains_affected: bool = True, record_class: SamplingClass | None = None,
         players: frozenset[str] = frozenset(),
     ) -> None:
         super().__init__()
-        self.gated = gated
+        self.trains_affected = trains_affected
         self.unsupervised: Counter[str] = Counter()
         self._record_class = record_class
         self._players = players
@@ -291,11 +292,11 @@ def unsupervised_kind(event: Event) -> str | None:
 
 def derive_targets(record: EffectRecord) -> RecordTargets:
     """``entity or player id -> EntityTargets`` for one record; none for the
-    game-end marker, which names nobody and trains no gate."""
+    game-end marker, which names nobody and does not train the affected output."""
     if is_game_end(record):
-        return RecordTargets(gated=False)
+        return RecordTargets(trains_affected=False)
     targets = RecordTargets(
-        gated=_trains_gate(record), record_class=sampling_class(record),
+        trains_affected=_trains_affected(record), record_class=sampling_class(record),
         players=frozenset(player.id for player in record.state.players),
     )
     events = _target_events(record)
@@ -321,15 +322,15 @@ def derive_targets(record: EffectRecord) -> RecordTargets:
 
 def _drop_slotless(record: EffectRecord, targets: RecordTargets) -> None:
     """A snapshot entity with no ``[CARD]`` slot, a library card below the
-    top, trains no gate and no field; its player's draw, mill and library
+    top, trains neither the affected output nor a field; its player's draw, mill and library
     events stay (:func:`surface_builder.has_card_slot`)."""
     for entity in record.state.entities:
         if not has_card_slot(entity):
             targets.pop(entity.id, None)
 
 
-def _trains_gate(record: EffectRecord) -> bool:
-    """Whether the record trains the affected gate: neither a playability
+def _trains_affected(record: EffectRecord) -> bool:
+    """Whether the record trains the affected output: neither a playability
     record nor a cost half, nor a rewrite that cannot say who its
     replacement left unaffected."""
     return not (
@@ -338,7 +339,7 @@ def _trains_gate(record: EffectRecord) -> bool:
 
 def _outcome_partly_unknown(record: EffectRecord) -> bool:
     """Whether a rewrite record cannot say who its replacement left
-    unaffected, so it trains no gate: what came in is unknown
+    unaffected, so it does not train the affected output: what came in is unknown
     (``incoming_unknown``: what changed is unknown), or the ability it set
     aside ran and another record holds that run's events. The events it does
     hold (its own outgoing event, a run it holds) are still supervised."""

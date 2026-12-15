@@ -1,6 +1,7 @@
 """A playability record's legality fields: ``target_legal``,
 ``attacker_legal``, ``blocker_legal``, ``min_blockers``,
-``attack_target_legal`` and ``combat_requirement``, trained without the gate
+``attack_target_legal`` and ``combat_requirement``, trained without the
+affected output
 (root spec section 11.4)."""
 
 from __future__ import annotations
@@ -93,7 +94,7 @@ class TestLegalityBits:
 
 class TestTargetLegalityOnADecisionRecord:
     """Story 5 acceptance 3: ``target_legal`` on every card and player of the
-    record, gate-free (root spec section 11.4)."""
+    record, affected or not (root spec section 11.4)."""
 
     SHREDDERS_TECHNIQUE = f"{_RUN}.5-mwqw5tpydi06.4292"
 
@@ -107,9 +108,9 @@ class TestTargetLegalityOnADecisionRecord:
         for ref in refs:
             assert targets[ref].fields["target_legal"] == (1 if ref in legal else 0), ref
 
-    def test_the_record_trains_no_gate(self):
+    def test_the_record_trains_no_affected_output(self):
         targets = derive_targets(_fixture()[self.SHREDDERS_TECHNIQUE])
-        assert targets.gated is False
+        assert targets.trains_affected is False
         assert not any(entry.affected for entry in targets.values())
 
     def test_a_candidate_with_no_targeting_clause_leaves_it_unsupervised(self):
@@ -134,10 +135,10 @@ class TestTargetLegalityOnADecisionRecord:
             "E1": 0, "P0": 0, "P1": 0,
         }
 
-    def test_an_effect_record_still_trains_the_gate(self):
+    def test_an_effect_record_still_trains_the_affected_output(self):
         assert derive_targets(_resolution(
             Event(type=EventType.DESTROYED, subjects=("E1",)),
-        )).gated is True
+        )).trains_affected is True
 
 
 class TestCombatLegality:
@@ -160,7 +161,7 @@ class TestCombatLegality:
                  if "attack_target_legal" in e.fields}
         assert legal == {"P0": 0, "P1": 1, "E3": 1, "E4": 0}
         assert targets["E1"].fields["combat_requirement"] == 1
-        assert targets.gated is False
+        assert targets.trains_affected is False
 
     def test_a_declared_anchor_carries_the_tap_its_attack_made(self):
         """FR-037: tapped where ``tapped_by_attack`` is true, unchanged where false."""
@@ -189,4 +190,4 @@ class TestCombatLegality:
         must = set(payload.must_block)
         for ref in (*payload.legal_blockers, *(f.entity for f in payload.forbidden)):
             assert targets[ref].fields["combat_requirement"] == (1 if ref in must else 0)
-        assert targets.gated is False
+        assert targets.trains_affected is False

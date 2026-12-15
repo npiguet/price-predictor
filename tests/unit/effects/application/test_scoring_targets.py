@@ -51,7 +51,7 @@ def _same(left, right) -> bool:
 
 def test_the_scoring_step_returns_targets_over_the_fixture_corpus(corpus, records) -> None:
     targets, heads = _targets(corpus, records)
-    assert targets.gate.shape[0] == _SCORED
+    assert targets.affected_target.shape[0] == _SCORED
     assert isinstance(heads, dict)
 
 
@@ -64,7 +64,7 @@ def test_the_keyword_table_changes_no_target(corpus, records, monkeypatch) -> No
         classmethod(lambda cls, **o: unpathed(
             **{**o, "keyword_definitions": FIXTURE_KEYWORD_DEFINITIONS})))
     with_table, heads_with = _targets(corpus, records)
-    assert torch.equal(without_table.gate, with_table.gate)
+    assert torch.equal(without_table.affected_target, with_table.affected_target)
     assert torch.equal(without_table.mask, with_table.mask)
     assert without_table.fields.values.keys() == with_table.fields.values.keys()
     for name, value in with_table.fields.values.items():

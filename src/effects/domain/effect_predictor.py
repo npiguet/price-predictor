@@ -1,10 +1,10 @@
 """The effect predictor: a game state plus an ability, to what that ability does.
 
 A transformer trunk over the token surface, with four shipped heads: one
-per-entity head shared over every ``[CARD]`` and ``[PLAYER]`` output (a gate,
-then fields where the gate fires), a created-objects head and a global head
-(turn structure, day and night) at ``[GLOBAL]``, and a verdict head at
-``[ACT]``.
+per-entity head shared over every ``[CARD]`` and ``[PLAYER]`` output (the
+affected output, then fields trained where the entity was affected), a
+created-objects head and a global head (turn structure, day and night) at
+``[GLOBAL]``, and a verdict head at ``[ACT]``.
 """
 
 from __future__ import annotations

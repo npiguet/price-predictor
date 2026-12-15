@@ -499,7 +499,7 @@ def test_every_heads_terms_are_deviance_items_judged_together() -> None:
             ones = [1.0] * len(records)
             rare = [1.0 if r.game_id == rare_game else 0.0 for r in records]
             return {name: {"hard": values, "soft": values} for name, values in (
-                ("gate", ones), ("verdict.can_play", ones), ("created_objects.count", ones),
+                ("affected", ones), ("verdict.can_play", ones), ("created_objects.count", ones),
                 ("global.day_night_change", rare))}
 
     def frozen_with(max_component_error):
@@ -513,7 +513,7 @@ def test_every_heads_terms_are_deviance_items_judged_together() -> None:
 
     frozen, misses = frozen_with(0.05)
     errors = frozen.standard_errors
-    for name in ("gate", "verdict.can_play", "created_objects.count"):
+    for name in ("affected", "verdict.can_play", "created_objects.count"):
         error = errors[item_key(GD, "selection", "deviance", name)]
         assert error["hard"] == pytest.approx(1 / math.sqrt(150))
     rare = errors[item_key(GD, "selection", "deviance", "global.day_night_change")]

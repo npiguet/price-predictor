@@ -712,7 +712,7 @@ head with none not shown); then one line per stratum, `deviance items, <stratum>
 item it scored grouped by head, the heads ` | `-separated, each item as `<term> <value>±<error>`
 (the item's explained deviance this epoch clipped below at −1, and its frozen standard error under
 the run's `--rule-mask`; `none` when no item is scored):
-`deviance items, card-disjoint: per_entity damage_taken 0.412±0.031 gate 0.205±0.012 | verdict
+`deviance items, card-disjoint: per_entity affected 0.205±0.012 damage_taken 0.412±0.031 | verdict
 can_play 0.300±0.020`; then a line of its own giving the control score's seconds against the
 epoch's training seconds. Shard line adds `rel_k_norm` and `rel_v_norm` (pre-clip, last step of the shard).
 

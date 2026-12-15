@@ -1,7 +1,7 @@
 """A rule-test output's targets, and the direction they settle.
 
 A rule test reads each of its rule's effective outputs at the tag's outcome
-entities (a per-entity field or the affected gate) or at the record (a
+entities (a per-entity field or the affected output) or at the record (a
 verdict, global or created-objects output). The record's own targets say
 which of the output's categories (or members) the rule moves: the one whose
 mean indicator differs most between the ``fires`` and the ``does_not_fire``
@@ -48,7 +48,7 @@ from effects.domain.output_layout import (
 )
 from effects.domain.records import EffectRecord
 from effects.domain.rule_catalogue import Polarity
-from effects.domain.rule_mask import CREATED_OBJECTS_OUTPUT, GATE_OUTPUT
+from effects.domain.rule_mask import AFFECTED_OUTPUT, CREATED_OBJECTS_OUTPUT
 from effects.domain.selection_set import (
     NO_DIFFERING_OUTPUT,
     SAME_TARGETS,
@@ -66,7 +66,7 @@ Indicators = list[float]
 
 def reads_output(output: str) -> bool:
     """Whether a shipped head carries ``output``, so a rule test can read it."""
-    return (output in (GATE_OUTPUT, CREATED_OBJECTS_OUTPUT) or output in FIELDS_BY_NAME
+    return (output in (AFFECTED_OUTPUT, CREATED_OBJECTS_OUTPUT) or output in FIELDS_BY_NAME
             or output in READINGS
             or output in VERDICT_LAYOUT.by_name or output in GLOBAL_LAYOUT.by_name)
 
@@ -75,8 +75,8 @@ def entity_indicators(output: str, targets: RecordTargets, subject: str) -> Indi
     """A per-entity output's target indicators at ``subject``, one per
     category or member, or one value; None where the record does not say
     what the output is there."""
-    if output == GATE_OUTPUT:
-        return _gate_indicators(targets, subject)
+    if output == AFFECTED_OUTPUT:
+        return _affected_indicators(targets, subject)
     if output in READINGS:
         return _reading_indicators(output, targets, subject)
     return _field_indicators(FIELDS_BY_NAME[output], targets, subject)
@@ -84,7 +84,7 @@ def entity_indicators(output: str, targets: RecordTargets, subject: str) -> Indi
 
 def _reading_indicators(output: str, targets: RecordTargets, subject: str) -> Indicators | None:
     """One class's signed change off its ladder (``effect_targets.ladder_amount``),
-    zero at an unaffected entity where the record trains the gate; None where
+    zero at an unaffected entity where the record trains the affected output; None where
     the record does not say."""
     ladder, index = READINGS[output]
     whether = _field_indicators(FIELDS_BY_NAME[ladder.changed], targets, subject)
@@ -94,8 +94,8 @@ def _reading_indicators(output: str, targets: RecordTargets, subject: str) -> In
     return None if amount is None else [amount]
 
 
-def _gate_indicators(targets: RecordTargets, subject: str) -> Indicators | None:
-    if not targets.gated:
+def _affected_indicators(targets: RecordTargets, subject: str) -> Indicators | None:
+    if not targets.trains_affected:
         return None
     return [1.0 if _affected(targets, subject) else 0.0]
 
@@ -107,10 +107,11 @@ def _affected(targets: RecordTargets, subject: str) -> bool:
 
 def _field_indicators(spec: FieldSpec, targets: RecordTargets,
                       subject: str) -> Indicators | None:
-    """A gated field at an entity nothing affected is nothing happening
-    where the record trains the gate, unread where it trains none."""
-    if spec.gated and not _affected(targets, subject):
-        return [0.0] * _width(spec) if targets.gated else None
+    """An affected-only field at an entity nothing affected is nothing
+    happening where the record trains the affected output, unread where it
+    does not."""
+    if spec.affected_only and not _affected(targets, subject):
+        return [0.0] * _width(spec) if targets.trains_affected else None
     entry = targets.get(subject)
     value = None if entry is None else entry.supervised(spec)
     if value is None:
@@ -183,7 +184,7 @@ class RecordIndicators:
         read, as for an output no shipped head carries."""
         if not reads_output(output):
             return None
-        if output != GATE_OUTPUT and output not in FIELDS_BY_NAME and output not in READINGS:
+        if output != AFFECTED_OUTPUT and output not in FIELDS_BY_NAME and output not in READINGS:
             return record_indicators(output, self.record)
         seen = [found for found in (self._at(output, entity) for entity in entities)
                 if found is not None]

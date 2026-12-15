@@ -1,6 +1,6 @@
 """The heads' losses.
 
-A conditional field contributes nothing where the gate's target is off, and
+A conditional field contributes nothing where the entity was not affected, and
 every head's term reduces one way.
 """
 
@@ -14,6 +14,7 @@ import torch.nn.functional as functional
 
 from effects.domain.effect_losses import EntityLossScoring, field_loss, per_entity_loss
 from effects.domain.output_layout import (
+    AFFECTED_INDEX,
     CREATED_DISPERSED,
     CREATED_OBJECT_SLOTS,
     CREATED_OBJECTS_WIDTH,
@@ -23,7 +24,6 @@ from effects.domain.output_layout import (
     DISPERSED_FIELDS,
     FIELD_SLICES,
     FIELDS_BY_NAME,
-    GATE_INDEX,
     PER_ENTITY_FIELDS,
     PER_ENTITY_WIDTH,
     VERDICT_BITS,
@@ -56,7 +56,7 @@ class TestLosses:
         torch.manual_seed(1)
         return torch.randn(batch, entities, PER_ENTITY_WIDTH)
 
-    def test_a_conditional_field_contributes_nothing_where_the_gate_is_off(self):
+    def test_a_conditional_field_contributes_nothing_where_the_entity_is_unaffected(self):
         outputs = self._outputs()
         entity_mask = torch.ones(2, 3)
         targets = fields_everywhere({"damage_taken": torch.zeros(2, 3)})
@@ -72,12 +72,12 @@ class TestLosses:
         assert "damage_taken" not in off.names
         assert "damage_taken" in on.names
 
-    def test_the_gate_trains_on_every_entity_including_unaffected_ones(self):
+    def test_the_affected_output_trains_on_every_entity_including_unaffected_ones(self):
         _, parts = per_entity_loss(
             self._outputs(), make_entity_targets(torch.zeros(2, 3)),
             EntityLossScoring(fields=(), report_parts=True),
         )
-        assert parts.as_dict()["gate"] > 0.0
+        assert parts.as_dict()["affected"] > 0.0
 
     def test_the_decomposition_is_off_by_default(self):
         """The training loop discards the terms on every step but the one that
@@ -116,8 +116,8 @@ class TestLosses:
         )
 
         flat = outputs.reshape(6, PER_ENTITY_WIDTH)
-        expected = {"gate": float(functional.binary_cross_entropy_with_logits(
-            flat[:, GATE_INDEX], torch.ones(6), reduction="sum",
+        expected = {"affected": float(functional.binary_cross_entropy_with_logits(
+            flat[:, AFFECTED_INDEX], torch.ones(6), reduction="sum",
         )) / 2}
         for spec in fields:
             start, end = FIELD_SLICES[spec.name]
@@ -126,7 +126,7 @@ class TestLosses:
                 spec, flat[:, start:end], target.reshape(6, *target.shape[2:]),
                 log_dispersion=ONE,
             )) / 2
-        assert parts.names == ("gate", *(spec.name for spec in fields))
+        assert parts.names == ("affected", *(spec.name for spec in fields))
         assert parts.as_dict() == pytest.approx(expected, rel=1e-6)
 
     def test_the_total_is_the_same_either_way(self):
@@ -179,7 +179,7 @@ class TestLosses:
             EntityLossScoring(fields=fields, log_dispersion=DISPERSION, report_parts=True),
         )
         parts = reported.as_dict()
-        assert set(parts) == {"gate", "damage_taken"}
+        assert set(parts) == {"affected", "damage_taken"}
         assert sum(parts.values()) == pytest.approx(float(total), abs=1e-4)
 
     def test_padded_entities_contribute_nothing(self):
@@ -187,13 +187,13 @@ class TestLosses:
         full = per_entity_loss(
             outputs, make_entity_targets(torch.ones(2, 3), {}, torch.ones(2, 3)),
             EntityLossScoring(fields=(), report_parts=True),
-        )[1].as_dict()["gate"]
+        )[1].as_dict()["affected"]
         masked = per_entity_loss(
             outputs, make_entity_targets(
                 torch.ones(2, 3), mask=torch.tensor([[1.0, 1.0, 0.0], [1.0, 0.0, 0.0]]),
             ),
             EntityLossScoring(fields=(), report_parts=True),
-        )[1].as_dict()["gate"]
+        )[1].as_dict()["affected"]
         assert masked < full
 
     def test_a_count_field_uses_a_negative_binomial_loss(self):

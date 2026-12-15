@@ -198,7 +198,7 @@ class StepLossComputer:
             if masked_hidden is not None:
                 terms[Head.MLM] = self.mlm_term(masked, masked_hidden, modules.predictor)
             extra = (self.record_head_parts(prepared.heads, modules.predictor, hidden,
-                                            records=int(targets.gate.shape[0]))
+                                            records=int(targets.affected_target.shape[0]))
                      if request.head_parts else LossParts())
         total, shipped = combine_terms(loss, terms, self.weights)
         return StepLoss(

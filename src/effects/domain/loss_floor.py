@@ -46,6 +46,8 @@ from effects.domain.field_kinds import (
 )
 from effects.domain.input_layout import MAGNITUDE_CAP
 from effects.domain.output_layout import (
+    AFFECTED_INDEX,
+    AFFECTED_TERM,
     CREATED_DISPERSED,
     CREATED_MAGNITUDES,
     CREATED_OBJECT_SLOTS,
@@ -58,8 +60,6 @@ from effects.domain.output_layout import (
     DISPERSED_FIELDS,
     DISPERSION_INDEX,
     FIELD_SLICES,
-    GATE_INDEX,
-    GATE_TERM,
     GLOBAL_LAYOUT,
     PER_ENTITY_FIELDS,
     PER_ENTITY_WIDTH,
@@ -101,11 +101,11 @@ HeadLosses = dict[str, dict[str, float]]
 
 def deviance_terms() -> frozenset[str]:
     """Every term a floor can be reported for, by its deviance item name
-    (``selection_set.deviance_item``): each per-entity field and the gate,
+    (``selection_set.deviance_item``): each per-entity field and the affected output,
     each verdict and global field, each created-objects term. A frozen
     deviance item outside it names a term of another output layout."""
     terms = {
-        PER_ENTITY: (*(spec.name for spec in PER_ENTITY_FIELDS), GATE_TERM),
+        PER_ENTITY: (*(spec.name for spec in PER_ENTITY_FIELDS), AFFECTED_TERM),
         **{head: tuple(spec.name for spec in layout.fields)
            for head, layout in RECORD_LAYOUTS.items()},
         Head.CREATED_OBJECTS.value: CREATED_TERMS,
@@ -115,7 +115,7 @@ def deviance_terms() -> frozenset[str]:
 
 class TargetSample:
     """A sample's supervised targets, gathered batch by batch and kept
-    compact: the gate's targets where it trains, each per-entity field's where
+    compact: the affected output's targets where it trains, each per-entity field's where
     it is scored, and each shipped head's ``(target, mask[, known])`` rows that
     supervise anything; beside the per-entity targets, their rule-mask
     weights (FR-061). Compact because the floor needs nothing else (the
@@ -124,8 +124,8 @@ class TargetSample:
 
     def __init__(self) -> None:
         self.records = 0
-        self._gate: list[torch.Tensor] = []
-        self._gate_weights: list[torch.Tensor] = []
+        self._affected_target: list[torch.Tensor] = []
+        self._affected_weights: list[torch.Tensor] = []
         self._fields: dict[str, list[torch.Tensor]] = {}
         self._field_weights: dict[str, list[torch.Tensor]] = {}
         self._heads: dict[str, list[RecordHeadTargets | CreatedTargets]] = {}
@@ -134,10 +134,10 @@ class TargetSample:
         """Fold in one batch: its per-entity targets and its shipped heads'
         tuples, keyed by :class:`Head` or its value; a head a batch lacks
         supervises nothing there."""
-        self.records += int(entity.gate.shape[0])
-        gate_scored = entity.gate_scored
-        self._gate.append(entity.gate.detach().cpu()[gate_scored])
-        self._gate_weights.append(_weights_at(entity.gate_weights(), gate_scored))
+        self.records += int(entity.affected_target.shape[0])
+        affected_scored = entity.affected_scored
+        self._affected_target.append(entity.affected_target.detach().cpu()[affected_scored])
+        self._affected_weights.append(_weights_at(entity.affected_weights(), affected_scored))
         for name, values in entity.fields.values.items():
             self._add_field(entity, name, values)
         for head, targets in (heads or {}).items():
@@ -162,15 +162,16 @@ class TargetSample:
         return sample
 
     @property
-    def gate(self) -> torch.Tensor:
-        """The gate's targets over every entity it trains on."""
-        return torch.cat(self._gate) if self._gate else torch.zeros(0)
+    def affected_target(self) -> torch.Tensor:
+        """The affected output's targets over every entity it trains on."""
+        return (torch.cat(self._affected_target) if self._affected_target
+                else torch.zeros(0))
 
     @property
-    def gate_weights(self) -> torch.Tensor | None:
-        """The rule mask's weight on each of :attr:`gate`'s targets; None
+    def affected_weights(self) -> torch.Tensor | None:
+        """The rule mask's weight on each of :attr:`affected_target`'s targets; None
         where every one weighs one."""
-        return _unless_unit(self._gate_weights)
+        return _unless_unit(self._affected_weights)
 
     def weights(self, name: str) -> torch.Tensor | None:
         """The rule mask's weight on each of :meth:`supervised`'s targets;
@@ -244,7 +245,7 @@ def constant_predictor_losses(
     Scored through the heads' own loss terms over the entities and records
     they supervise, so each floor carries the loss's masking. A term whose
     supervised targets never vary reports exactly zero: it has no floor. A
-    term the sample never supervises is absent, but for the per-entity gate.
+    term the sample never supervises is absent, but for the affected output.
     ``fields`` are the per-entity fields to cover; ``weighted`` fits each
     constant at the targets' weights.
     """
@@ -279,15 +280,15 @@ def constant_predictor_outputs(
     batches: Sequence[EntityTargetBatch] | TargetSample, *, fields: tuple[FieldSpec, ...],
     weighted: bool = False,
 ) -> torch.Tensor:
-    """The best constant prediction for the gate and each active field: one
+    """The best constant prediction for the affected output and each active field: one
     ``(PER_ENTITY_WIDTH,)`` vector, each slice the maximum-likelihood constant
     under that field's own loss, at the targets' weights where ``weighted``."""
     sample = _as_sample(batches)
     vector = torch.zeros(PER_ENTITY_WIDTH)
-    # The gate is one binary column over every entity it trains on.
-    vector[GATE_INDEX] = FIELD_KINDS[FieldType.BINARY].best_constant(
-        sample.gate, arity=1, cap=MAGNITUDE_CAP,
-        weights=sample.gate_weights if weighted else None,
+    # The affected output is one binary column over every entity it trains on.
+    vector[AFFECTED_INDEX] = FIELD_KINDS[FieldType.BINARY].best_constant(
+        sample.affected_target, arity=1, cap=MAGNITUDE_CAP,
+        weights=sample.affected_weights if weighted else None,
     )
     for spec in fields:
         target = sample.supervised(spec.name)
@@ -335,10 +336,11 @@ def _per_entity_losses(sample: TargetSample, fields: tuple[FieldSpec, ...],
     vector = constant_predictor_outputs(sample, fields=fields, weighted=weighted)
     log_dispersion = constant_predictor_dispersion(sample, fields=fields, weighted=weighted)
     records = max(sample.records, 1)
-    gate = sample.gate
-    losses = {GATE_TERM: _weighted_sum(FIELD_KINDS[FieldType.BINARY].terms(
-        vector[GATE_INDEX].expand(gate.shape[0], 1), gate, FieldScoring(1, MAGNITUDE_CAP),
-    ), sample.gate_weights) / records}
+    affected = sample.affected_target
+    losses = {AFFECTED_TERM: _weighted_sum(FIELD_KINDS[FieldType.BINARY].terms(
+        vector[AFFECTED_INDEX].expand(affected.shape[0], 1), affected,
+        FieldScoring(1, MAGNITUDE_CAP),
+    ), sample.affected_weights) / records}
     for spec in fields:
         target = sample.supervised(spec.name)
         if target is None:

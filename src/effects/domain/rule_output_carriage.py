@@ -17,14 +17,14 @@ A record carries:
   the field at one of the tag's outcome entities, by the presence training
   reads (``effect_targets.derive_targets``, ``FieldSpec.supervised_value``:
   the field written or silent under its scope and the record's sampling
-  class), a gated field only where the entity is affected;
-- the affected gate where the record trains the gate (it is no playability
+  class), an affected-only field only where the entity is affected;
+- the affected output where the record trains it (it is no playability
   record) and the tag names an outcome entity the snapshot holds;
 - a verdict or global field where the record's row masks it in;
   ``created_objects`` where the record supervises the created-objects head;
 - an output no shipped head carries never.
 
-A per-entity output (a per-entity field or the gate, :func:`per_entity_output`)
+A per-entity output (a per-entity field or the affected output, :func:`per_entity_output`)
 is read at entities, every other at the record; a rule test of a rule whose
 effective outputs are all per-entity (:func:`read_at_entities_only`) reads
 nothing on a tag naming no outcome entity.
@@ -52,13 +52,13 @@ from effects.domain.output_layout import (
     output_fields,
 )
 from effects.domain.records import EffectRecord
-from effects.domain.rule_mask import CREATED_OBJECTS_OUTPUT, GATE_OUTPUT
+from effects.domain.rule_mask import AFFECTED_OUTPUT, CREATED_OBJECTS_OUTPUT
 
 
 def per_entity_output(output: str) -> bool:
     """Whether ``output`` is read at an entity: a per-entity field or the
-    affected gate, never a verdict, global or created-objects output."""
-    return output == GATE_OUTPUT or output in FIELDS_BY_NAME or output in READINGS
+    affected output, never a verdict, global or created-objects output."""
+    return output == AFFECTED_OUTPUT or output in FIELDS_BY_NAME or output in READINGS
 
 
 def read_at_entities_only(outputs: Iterable[str]) -> bool:
@@ -123,8 +123,8 @@ class _Carrier:
 
 
 def _entity_carries(targets: RecordTargets, output: str, outcome: tuple[str, ...]) -> bool:
-    if output == GATE_OUTPUT:
-        return targets.gated
+    if output == AFFECTED_OUTPUT:
+        return targets.trains_affected
     # A per-colour mana reading is carried where its ladder's first field is.
     spec = FIELDS_BY_NAME[output_fields(output)[0]]
     return any(_supervised_at(targets, entity, spec) for entity in outcome)
@@ -132,11 +132,11 @@ def _entity_carries(targets: RecordTargets, output: str, outcome: tuple[str, ...
 
 def _supervised_at(targets: RecordTargets, entity: str, spec: FieldSpec) -> bool:
     entry = targets.get(entity)
-    if entry is None or _unaffected_gated(entry, spec):
+    if entry is None or _affected_only_and_unaffected(entry, spec):
         return False
     return entry.supervised(spec) is not None
 
 
-def _unaffected_gated(entry, spec: FieldSpec) -> bool:
-    return spec.gated and not entry.affected
+def _affected_only_and_unaffected(entry, spec: FieldSpec) -> bool:
+    return spec.affected_only and not entry.affected
 

@@ -38,14 +38,14 @@ class TestDenominators:
     def test_a_field_at_a_hundredth_of_a_nat_is_divided_by_the_floor(self):
         """Story 7, acceptance 3."""
         denominators = LossDenominators.of(
-            {PER_ENTITY: {"damage_taken": 0.01, "gate": 0.7}}, floor=FLOOR,
+            {PER_ENTITY: {"damage_taken": 0.01, "affected": 0.7}}, floor=FLOOR,
         )
         assert denominators.of_term(PER_ENTITY, "damage_taken") == FLOOR
-        assert denominators.of_term(PER_ENTITY, "gate") == 0.7
+        assert denominators.of_term(PER_ENTITY, "affected") == 0.7
 
     def test_a_field_at_a_hundredth_of_a_nat_trains_at_its_loss_over_the_floor(self):
         """Acceptance 3 where the loss is computed: the field's term is its
-        nats divided by 0.04, the gate's by its own denominator."""
+        nats divided by 0.04, the affected output's by its own denominator."""
         torch.manual_seed(0)
         outputs = torch.randn(2, 3, PER_ENTITY_WIDTH)
         targets = make_entity_targets(
@@ -54,7 +54,7 @@ class TestDenominators:
         fields = (FIELDS_BY_NAME["damage_taken"],)
         dispersion = torch.zeros(len(DISPERSED_FIELDS))
         denominators = LossDenominators.of(
-            {PER_ENTITY: {"damage_taken": 0.01, "gate": 0.7}}, floor=FLOOR,
+            {PER_ENTITY: {"damage_taken": 0.01, "affected": 0.7}}, floor=FLOOR,
         )
         scaled, _ = per_entity_loss(
             outputs, targets,
@@ -70,7 +70,7 @@ class TestDenominators:
         )
         raw = parts.as_dict()
         assert float(scaled) == pytest.approx(
-            raw["gate"] / 0.7 + raw["damage_taken"] / FLOOR, rel=1e-5,
+            raw["affected"] / 0.7 + raw["damage_taken"] / FLOOR, rel=1e-5,
         )
 
     def test_a_term_the_sample_never_supervised_divides_by_the_floor(self):
@@ -87,7 +87,7 @@ class TestDenominators:
 
     def test_they_round_trip_through_a_plain_value(self):
         denominators = LossDenominators.of(
-            {PER_ENTITY: {"gate": 0.5}, Head.VERDICT.value: {"can_play": 0.3}}, floor=FLOOR,
+            {PER_ENTITY: {"affected": 0.5}, Head.VERDICT.value: {"can_play": 0.3}}, floor=FLOOR,
         )
         assert LossDenominators.from_dict(denominators.as_dict()) == denominators
 

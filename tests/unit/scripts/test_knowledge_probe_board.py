@@ -111,35 +111,35 @@ class TestBoard:
 class TestRung3ReadsTheRightOutput:
     """Rung 3 is the model's own prediction, read from the output that learned it."""
 
-    def _outputs(self, gate_logit: float, legal_logit: float):
+    def _outputs(self, affected_logit: float, legal_logit: float):
         import torch
 
-        from effects.domain.output_layout import FIELD_SLICES, GATE_INDEX, PER_ENTITY_WIDTH
+        from effects.domain.output_layout import AFFECTED_INDEX, FIELD_SLICES, PER_ENTITY_WIDTH
 
         vector = torch.zeros(1, 1, PER_ENTITY_WIDTH)
-        vector[0, 0, GATE_INDEX] = gate_logit
+        vector[0, 0, AFFECTED_INDEX] = affected_logit
         vector[0, 0, FIELD_SLICES["target_legal"][0]] = legal_logit
         return vector
 
     @pytest.mark.parametrize("target", ["legal_target", "legal_target_protected"])
-    def test_target_legality_reads_the_field_not_the_gate(self, target):
+    def test_target_legality_reads_the_field_not_p_affected(self, target):
         """Gen-3 trains `target_legal` on every card and player of a targeting
-        decision, 1 at a legal target and 0 elsewhere, and no gate on a
+        decision, 1 at a legal target and 0 elsewhere, and no affected output on a
         decision record (FR-074): the field is what learned legality."""
         import torch
 
-        outputs = self._outputs(gate_logit=-3.0, legal_logit=5.0)
+        outputs = self._outputs(affected_logit=-3.0, legal_logit=5.0)
         value = readout.read(target, outputs, None, readout.ReadAt(0, 0))
         assert value == pytest.approx(float(torch.sigmoid(torch.tensor(5.0))))
 
     def test_damage_taken_reads_the_amount_alone(self):
-        """Every damage_taken item took damage, so the gate's doubt about
+        """Every damage_taken item took damage, so the affected output's doubt about
         whether the creature was hit must not scale the head's amount."""
         import math
 
         from effects.domain.output_layout import FIELD_SLICES
 
-        outputs = self._outputs(gate_logit=-3.0, legal_logit=0.0)
+        outputs = self._outputs(affected_logit=-3.0, legal_logit=0.0)
         outputs[0, 0, FIELD_SLICES["damage_taken"][0]] = math.log(3.0)
         value = readout.read("damage_taken", outputs, None, readout.ReadAt(0, 0))
         assert value == pytest.approx(3.0)

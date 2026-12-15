@@ -83,7 +83,7 @@ class TestReadouts:
             float(torch.sigmoid(torch.tensor(3.0))))
         assert read("failed_whose_turn", None, verdict, ReadAt(0, 0)) == pytest.approx(0.5)
 
-    def test_target_legality_reads_the_field_at_the_slot_ungated(self):
+    def test_target_legality_reads_the_field_at_the_slot_unscaled(self):
         import torch
 
         from effects.domain.output_layout import FIELD_SLICES, PER_ENTITY_WIDTH

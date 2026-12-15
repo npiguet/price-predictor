@@ -30,9 +30,9 @@ class TestPerRecordLosses:
         dispersion = torch.zeros(len(DISPERSED_FIELDS))
         fields = PER_ENTITY_FIELDS
         outputs = torch.randn(2, 3, PER_ENTITY_WIDTH)
-        gate = torch.tensor([[1.0, 0.0, 1.0], [0.0, 0.0, 0.0]])
+        affected_target = torch.tensor([[1.0, 0.0, 1.0], [0.0, 0.0, 0.0]])
         mask = torch.tensor([[1.0, 1.0, 1.0], [1.0, 1.0, 0.0]])
-        targets = make_entity_targets(gate, {
+        targets = make_entity_targets(affected_target, {
             spec.name: torch.zeros(
                 (2, 3, spec.arity) if spec.type.per_member else (2, 3)
             )
@@ -40,7 +40,7 @@ class TestPerRecordLosses:
         }, mask)
         for row in range(2):
             alone = make_entity_targets(
-                gate[row : row + 1], targets.fields.select(slice(row, row + 1)),
+                affected_target[row : row + 1], targets.fields.select(slice(row, row + 1)),
                 mask[row : row + 1],
             )
             expected, _ = per_entity_loss(
@@ -50,7 +50,7 @@ class TestPerRecordLosses:
             losses = _record_losses(row, _ChunkOutputs(outputs, targets, fields, dispersion))
             assert losses[TOTAL] == pytest.approx(float(expected), rel=1e-5)
 
-    def test_a_record_with_nothing_affected_supervises_only_the_gate(self):
+    def test_a_record_with_nothing_affected_supervises_only_the_affected_output(self):
         import torch
 
         from effects.application.breakdowns import TOTAL
@@ -66,10 +66,11 @@ class TestPerRecordLosses:
             outputs, make_entity_targets(torch.zeros(1, 2)), PER_ENTITY_FIELDS,
             torch.zeros(len(DISPERSED_FIELDS)),
         ))
-        assert set(losses) == {"gate", TOTAL}
+        assert set(losses) == {"affected", TOTAL}
 
-    def test_a_record_that_trains_no_gate_has_no_gate_key(self):
-        """A playability record with no supervised field scores no gate: its
+    def test_a_record_that_trains_no_affected_output_has_no_affected_key(self):
+        """A playability record with no supervised field scores no affected
+        output: its
         result names no term and no total, so no breakdown mean or count reads
         a zero it never trained."""
         import torch
@@ -85,7 +86,7 @@ class TestPerRecordLosses:
 
         plain = make_entity_targets(torch.zeros(2, 2))
         targets = EntityTargetBatch(
-            plain.gate, plain.fields, plain.mask, plain.index, torch.tensor([0.0, 1.0]),
+            plain.affected_target, plain.fields, plain.mask, plain.index, torch.tensor([0.0, 1.0]),
         )
         outputs = torch.randn(2, 2, PER_ENTITY_WIDTH)
         dispersion = torch.zeros(len(DISPERSED_FIELDS))
@@ -97,10 +98,10 @@ class TestPerRecordLosses:
         )
         assert playability == {}
         assert TOTAL not in playability
-        assert "gate" in trained
+        assert "affected" in trained
 
     def test_every_term_equals_the_masked_sum_over_that_record(self):
-        """Each reported term, not only the total, is the gate BCE over the real
+        """Each reported term, not only the total, is the affected BCE over the real
         entities plus each field's loss over the target-affected ones (a
         legality field's over the real ones) — the same numbers a hand-masked
         sum gives, on targets that are not all zero."""
@@ -111,10 +112,10 @@ class TestPerRecordLosses:
         from effects.application.record_scoring import _ChunkOutputs, _record_losses
         from effects.domain.effect_losses import field_loss
         from effects.domain.output_layout import (
+            AFFECTED_INDEX,
             DISPERSED_FIELDS,
             DISPERSION_INDEX,
             FIELD_SLICES,
-            GATE_INDEX,
             PER_ENTITY_FIELDS,
             PER_ENTITY_WIDTH,
             FieldType,
@@ -124,7 +125,7 @@ class TestPerRecordLosses:
         dispersion = torch.linspace(-1.0, 3.0, len(DISPERSED_FIELDS))
         fields = PER_ENTITY_FIELDS
         outputs = torch.randn(3, 4, PER_ENTITY_WIDTH, generator=generator)
-        gate = torch.tensor([
+        affected_target = torch.tensor([
             [1.0, 0.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0],
         ])
         mask = torch.tensor([
@@ -146,16 +147,16 @@ class TestPerRecordLosses:
             return torch.randint(0, 2, (3, 4), generator=generator)
 
         values = {spec.name: target(spec).float() for spec in fields}
-        targets = make_entity_targets(gate, values, mask)
+        targets = make_entity_targets(affected_target, values, mask)
         for row in range(3):
             real = mask[row].bool()
-            affected = real & gate[row].bool()
-            expected = {"gate": float(functional.binary_cross_entropy_with_logits(
-                outputs[row, :, GATE_INDEX][real], gate[row][real], reduction="sum",
+            affected = real & affected_target[row].bool()
+            expected = {"affected": float(functional.binary_cross_entropy_with_logits(
+                outputs[row, :, AFFECTED_INDEX][real], affected_target[row][real], reduction="sum",
             ))}
             for spec in fields:
-                # A legality field trains gate or no gate (root spec 11.4).
-                where = affected if spec.gated else real
+                # A legality field trains affected or not (root spec 11.4).
+                where = affected if spec.affected_only else real
                 if not bool(where.any()):
                     continue
                 start, end = FIELD_SLICES[spec.name]

@@ -3,7 +3,7 @@ rather than off events: which entities a decision's candidate may target,
 which creatures may attack or block, what each attacker may attack, what a
 requirement makes it do, and the tap a declared attack made.
 
-They are written on every entity each one is defined for, the affected gate
+They are written on every entity each one is defined for, the affected output
 untouched (root spec § 11.4); :func:`effects.domain.effect_targets.derive_targets`
 calls :func:`apply_playability` with its entry maker.
 """
@@ -26,7 +26,8 @@ if TYPE_CHECKING:
 
 def apply_playability(record: EffectRecord, slot) -> None:
     """Legality fields from the payload rather than from events, on every
-    entity each one is defined for, the gate untouched (root spec § 11.4)."""
+    entity each one is defined for, the affected output untouched (root spec
+    § 11.4)."""
     payload = record.payload
     if isinstance(payload, PlayabilityDecisionPayload):
         _decision_legality(record, payload, slot)
@@ -102,8 +103,8 @@ def _is_attackable(entity) -> bool:
 def _tap_by_attack(record: EffectRecord, payload: PlayabilityAttackersPayload,
                    entry: EntityTargets) -> None:
     """The tap the attack made: what the declaration did to the anchor, so
-    the anchor is affected; the record trains no gate, so that is all it
-    says."""
+    the anchor is affected; the record does not train the affected output,
+    so that is all it says."""
     anchor = payload.anchor_attacker
     entity = next((e for e in record.state.entities if e.id == anchor), None)
     before = 1 if entity is not None and entity.tapped else 0

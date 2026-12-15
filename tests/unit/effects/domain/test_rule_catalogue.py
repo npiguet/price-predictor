@@ -22,7 +22,7 @@ from effects.domain.rule_catalogue import (
 #: The hand-kept list ``scripts/rules_catalogue.py`` carried before the derived
 #: one replaced it; every name in it must still be nameable.
 _FORMER_HAND_LIST = {
-    "gate", "zone_outcome", "tap_state", "damage_taken", "power_delta", "toughness_delta",
+    "affected", "zone_outcome", "tap_state", "damage_taken", "power_delta", "toughness_delta",
     "pt_duration", "types_gained", "types_lost", "colors_gained", "colors_lost",
     "type_color_duration", "keywords_gained", "keywords_lost", "control_change",
     "attached_to_change", "life_delta", "cards_drawn", "cards_discarded", "cards_milled",

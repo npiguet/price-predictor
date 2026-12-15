@@ -66,12 +66,12 @@ def _component(build, by_half) -> dict:
 
 
 def _standard_errors(halves) -> dict:
-    """The deviance sample's kept terms in each stratum and half: the gate,
+    """The deviance sample's kept terms in each stratum and half: the affected output,
     three per-entity fields, a verdict field and two created-objects terms."""
-    from effects.domain.output_layout import GATE_TERM
+    from effects.domain.output_layout import AFFECTED_TERM
     from effects.domain.selection_set import DEVIANCE, item_key
 
-    terms = (GATE_TERM, "zone_outcome", "damage_taken", "power_delta",
+    terms = (AFFECTED_TERM, "zone_outcome", "damage_taken", "power_delta",
              "verdict.can_play", "created_objects.present", "created_objects.count")
     return {item_key(stratum, half, DEVIANCE, name): {"hard": 0.05, "soft": 0.05}
             for stratum in FIXTURE_STRATA for half in halves for name in terms}
@@ -83,7 +83,7 @@ def fixture_selection_set(records, *, corpus_digest: str = "fixture"):
     game, each half's items over its own games' records: two probe types, the
     real damage grid (its 64 cells, edited by ``grid_edits.GridEdits``) over
     records with an acting line and a creature, a rule test, and a deviance
-    sample whose gate, three per-entity fields, a verdict field and two
+    sample whose affected output, three per-entity fields, a verdict field and two
     created-objects terms the freeze kept."""
     from effects.domain.selection_set import SelectionSet
 
@@ -103,7 +103,7 @@ def fixture_selection_set(records, *, corpus_digest: str = "fixture"):
 
 #: The rule map's outputs of :func:`fixture_selection_set`'s rule test.
 FIXTURE_RULE_OUTPUTS: dict[str, tuple[str, ...]] = {
-    "r.board": ("gate", "zone_outcome", "damage_taken", "can_play", "trigger_fired",
+    "r.board": ("affected", "zone_outcome", "damage_taken", "can_play", "trigger_fired",
                 "created_objects"),
 }
 

@@ -253,11 +253,11 @@ class FieldSpec:
     #: supervising class names no change to the field; every member of a
     #: multi-binary field. None for a field only a written value supervises.
     silent: float | None = None
-    #: Whether the field trains only where the affected gate's target fires.
-    #: The legality outputs do not (root spec § 11.4): an entity can be a
-    #: legal target that nothing affected, and a playability record trains
-    #: no gate at all.
-    gated: bool = True
+    #: Whether the field trains only where the entity was affected (an
+    #: affected-only field). The legality outputs do not (root spec § 11.4):
+    #: an entity can be a legal target that nothing affected, and a
+    #: playability record does not train the affected output at all.
+    affected_only: bool = True
     #: The supervising classes whose records give the silent value: every one
     #: but a cost half, which supervises only what its payment wrote.
     silent_by: frozenset[SamplingClass] = field(init=False, repr=False, compare=False)
@@ -480,15 +480,15 @@ PER_ENTITY_FIELDS: tuple[FieldSpec, ...] = (
     # Not in FR-077's player group, but gate 2's infect row needs it.
     FieldSpec(HeadField.POISON_DELTA, FieldType.SIGNED_DELTA, FieldScope.PLAYER, silent=0.0),
     *_ladder_fields(MANA_LADDER, FieldScope.PLAYER),
-    # ── legality bits: only a payload's own marks set them, gate or no gate ──
+    # ── legality bits: only a payload's own marks set them, affected or not ──
     FieldSpec(HeadField.TARGET_LEGAL, FieldType.BINARY, FieldScope.LEGALITY,
-              supervised_by=_DECISIONS, gated=False),
+              supervised_by=_DECISIONS, affected_only=False),
     FieldSpec(HeadField.ATTACKER_LEGAL, FieldType.BINARY, FieldScope.LEGALITY,
-              supervised_by=_DECLARATIONS, gated=False),
+              supervised_by=_DECLARATIONS, affected_only=False),
     FieldSpec(HeadField.BLOCKER_LEGAL, FieldType.BINARY, FieldScope.LEGALITY,
-              supervised_by=_DECLARATIONS, gated=False),
+              supervised_by=_DECLARATIONS, affected_only=False),
     FieldSpec(HeadField.MIN_BLOCKERS, FieldType.COUNT, FieldScope.LEGALITY,
-              supervised_by=_DECLARATIONS, gated=False),
+              supervised_by=_DECLARATIONS, affected_only=False),
     # ── gen-3: stack objects and cards (root spec § 11.2) ──
     _sparse(HeadField.COPIED, FieldType.BINARY, FieldScope.PERMANENT, silent=0.0),
     _sparse(HeadField.SPELL_COPIES, FieldType.COUNT, FieldScope.PERMANENT, silent=0.0),
@@ -560,16 +560,16 @@ PER_ENTITY_FIELDS: tuple[FieldSpec, ...] = (
     _sparse(HeadField.ENERGY_DELTA, FieldType.SIGNED_DELTA, FieldScope.PLAYER, silent=0.0),
     # ── gen-3: legality (root spec § 11.4) ──
     FieldSpec(HeadField.ATTACK_TARGET_LEGAL, FieldType.BINARY, FieldScope.LEGALITY,
-              supervised_by=_DECLARATIONS, gated=False),
+              supervised_by=_DECLARATIONS, affected_only=False),
     FieldSpec(HeadField.COMBAT_REQUIREMENT, FieldType.BINARY, FieldScope.LEGALITY,
-              supervised_by=_DECLARATIONS, gated=False),
+              supervised_by=_DECLARATIONS, affected_only=False),
 )
 
 
 def _field_slices() -> tuple[dict[str, tuple[int, int]], int]:
     """Every field's slice in head order, and the vector's width."""
     slices: dict[str, tuple[int, int]] = {}
-    offset = 1  # index 0 is the affected/unaffected gate
+    offset = 1  # index 0 is the affected output
     for spec in PER_ENTITY_FIELDS:
         slices[spec.name] = (offset, offset + spec.width)
         offset += spec.width
@@ -578,15 +578,15 @@ def _field_slices() -> tuple[dict[str, tuple[int, int]], int]:
 
 #: ``{field name: (start, end)}`` into the per-entity head's output vector.
 FIELD_SLICES, PER_ENTITY_WIDTH = _field_slices()
-GATE_INDEX = 0
+AFFECTED_INDEX = 0
 
 FIELDS_BY_NAME: dict[str, FieldSpec] = {s.name: s for s in PER_ENTITY_FIELDS}
 
-#: The gate's name among the per-entity head's loss terms.
-GATE_TERM = "gate"
+#: The affected output's name among the per-entity head's loss terms.
+AFFECTED_TERM = "affected"
 #: The per-entity head's loss terms in the order a per-term vector holds them:
-#: the gate, then every field in head order.
-PER_ENTITY_TERMS: tuple[str, ...] = (GATE_TERM, *(str(s.name) for s in PER_ENTITY_FIELDS))
+#: the affected output, then every field in head order.
+PER_ENTITY_TERMS: tuple[str, ...] = (AFFECTED_TERM, *(str(s.name) for s in PER_ENTITY_FIELDS))
 
 
 def _dispersed_fields() -> tuple[str, ...]:

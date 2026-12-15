@@ -62,62 +62,63 @@ class EntityFieldTargets:
 class EntityTargetBatch:
     """One batch's per-entity targets, aligned column for column.
 
-    ``gate`` is 1 where an entity was affected, ``mask`` 1 for a real entity,
-    and ``index`` the trunk-output column each entity is gathered from; all
-    three are ``(batch, entities)``. ``gated`` is ``(batch,)``, 1 for a record
-    that trains the gate (a playability record does not); None trains it on
-    every record. ``gate_weight``, ``(batch, entities)`` float, is the rule
-    mask's weight on the gate at each entity (FR-061); None weighs one
+    ``affected_target`` is 1 where an entity was affected, ``mask`` 1 for a
+    real entity, and ``index`` the trunk-output column each entity is gathered
+    from; all three are ``(batch, entities)``. ``trains_affected`` is
+    ``(batch,)``, 1 for a record that trains the affected output (a
+    playability record does not); None trains it on every record.
+    ``affected_weight``, ``(batch, entities)`` float, is the rule mask's
+    weight on the affected output at each entity (FR-061); None weighs one
     everywhere. Kept whole, so the loss, the margins and the
     constant-predictor floor all read exactly the entities the head did,
-    selected by :attr:`real`, :attr:`gate_scored`, :attr:`affected` and
+    selected by :attr:`real`, :attr:`affected_scored`, :attr:`affected` and
     :meth:`scored`. No slots: the masks are cached, since the loss reads
     ``affected`` once per field.
     """
 
-    gate: torch.Tensor
+    affected_target: torch.Tensor
     fields: EntityFieldTargets
     mask: torch.Tensor
     index: torch.Tensor
-    gated: torch.Tensor | None = None
-    gate_weight: torch.Tensor | None = None
+    trains_affected: torch.Tensor | None = None
+    affected_weight: torch.Tensor | None = None
 
     @cached_property
     def real(self) -> torch.Tensor:
         """``(batch, entities)`` bool on the host: a real entity, not padding.
-        The gate trains on every one, players included."""
+        The affected output trains on every one, players included."""
         return self.mask.detach().bool().cpu()
 
     @cached_property
-    def gate_scored(self) -> torch.Tensor:
-        """``(batch, entities)`` bool on the host: where the gate trains, every
+    def affected_scored(self) -> torch.Tensor:
+        """``(batch, entities)`` bool on the host: where the affected output trains, every
         real entity of a record that trains it (root spec § 11.4) the rule
         mask leaves a weight on (FR-061)."""
         scored = self.real
-        if self.gated is not None:
-            scored = scored & self.gated.detach().bool().cpu().unsqueeze(-1)
-        if self.gate_weight is not None:
-            scored = scored & (self.gate_weight.detach().cpu() > 0)
+        if self.trains_affected is not None:
+            scored = scored & self.trains_affected.detach().bool().cpu().unsqueeze(-1)
+        if self.affected_weight is not None:
+            scored = scored & (self.affected_weight.detach().cpu() > 0)
         return scored
 
-    def gate_weights(self) -> torch.Tensor | None:
-        """``(batch, entities)`` float on the host: the gate's weight at each
-        entity, read where :attr:`gate_scored` is set; None weighs one."""
-        return None if self.gate_weight is None else self.gate_weight.detach().cpu().float()
+    def affected_weights(self) -> torch.Tensor | None:
+        """``(batch, entities)`` float on the host: the affected output's weight at each
+        entity, read where :attr:`affected_scored` is set; None weighs one."""
+        return None if self.affected_weight is None else self.affected_weight.detach().cpu().float()
 
     @cached_property
     def affected(self) -> torch.Tensor:
         """The real entities the record's *target* says were affected; never
-        the prediction's, or a head that gates everything off would escape
+        the prediction's, or a head that predicts nothing affected would escape
         the field terms."""
-        return self.real & self.gate.detach().bool().cpu()
+        return self.real & self.affected_target.detach().bool().cpu()
 
     def scored(self, name: str) -> torch.Tensor:
         """Where field ``name`` trains: an affected entity the field is
         present at (FR-081); a legality field, every real entity it is
-        present at, whatever the gate's target (root spec § 11.4)."""
+        present at, whether or not it was affected (root spec § 11.4)."""
         spec = FIELDS_BY_NAME.get(name)
-        where = self.affected if spec is None or spec.gated else self.real
+        where = self.affected if spec is None or spec.affected_only else self.real
         where = where & self.fields.present[name].detach().bool().cpu()
         weight = self.fields.weights.get(name)
         if weight is not None:
@@ -134,20 +135,20 @@ class EntityTargetBatch:
         return weight.detach().cpu().float().unsqueeze(-1).expand_as(self.mask)
 
     def fields_on(self, device, *, non_blocking: bool = False) -> EntityTargetBatch:
-        """The batch with its field values on ``device``. The gate, mask and
+        """The batch with its field values on ``device``. The affected target, mask and
         index stay where they are: the loss picks its rows on the host, so
         picking them never waits on the device."""
         return replace(self, fields=self.fields.to(device, non_blocking=non_blocking))
 
     def pinned(self) -> EntityTargetBatch:
         """The batch with what reaches the device, the field values and
-        ``index``, in page-locked host memory; the gate and mask stay host
+        ``index``, in page-locked host memory; the affected target and mask stay host
         tensors, since the loss picks its rows from them on the host."""
         return replace(self, fields=self.fields.pinned(), index=self.index.pin_memory())
 
     def select(self, rows) -> EntityTargetBatch:
         return EntityTargetBatch(
-            self.gate[rows], self.fields.select(rows), self.mask[rows], self.index[rows],
-            None if self.gated is None else self.gated[rows],
-            None if self.gate_weight is None else self.gate_weight[rows],
+            self.affected_target[rows], self.fields.select(rows), self.mask[rows], self.index[rows],
+            None if self.trains_affected is None else self.trains_affected[rows],
+            None if self.affected_weight is None else self.affected_weight[rows],
         )

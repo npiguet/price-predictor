@@ -41,7 +41,7 @@ from tests.unit.effects.application.test_freeze_selection_set import (
 FIRES, NOT = Polarity.FIRES, Polarity.DOES_NOT_FIRE
 RULE = "121.2"
 #: Carried at the actor player by every record the fixture below keeps.
-OUTPUTS = ("gate",)
+OUTPUTS = ("affected",)
 HALVES = {GD: {"selection": [f"s{i}" for i in range(16)],
                "reporting": [f"r{i}" for i in range(16)]}}
 
@@ -133,8 +133,8 @@ def test_a_rule_read_at_the_record_keeps_its_rows_without_an_entity(fixture_reco
 
 
 def test_a_rule_is_read_at_entities_only_when_every_effective_output_is_per_entity():
-    assert read_at_entities_only(("gate", "zone_outcome"))
-    assert not read_at_entities_only(("gate", "can_play"))
+    assert read_at_entities_only(("affected", "zone_outcome"))
+    assert not read_at_entities_only(("affected", "can_play"))
     assert not read_at_entities_only(("created_objects",))
     assert not read_at_entities_only(())
 
@@ -144,9 +144,9 @@ def test_the_rules_read_at_entities_only_come_from_the_manifest_s_effective_outp
 
     manifest = replace(
         _manifest(HALVES),
-        rule_map={rule: RuleMapEntry(rule, MapVerdict.TRAINED, ("gate", "can_play"))
+        rule_map={rule: RuleMapEntry(rule, MapVerdict.TRAINED, ("affected", "can_play"))
                   for rule in ("121.2", "601.2", "704.5a")},
-        effective_outputs={"121.2": ("gate", "zone_outcome"), "601.2": ("gate", "can_play"),
+        effective_outputs={"121.2": ("affected", "zone_outcome"), "601.2": ("affected", "can_play"),
                            "704.5a": ()})
     rules = RuleTestRules.of(load_scenarios(), manifest)
-    assert rules.entity_read == {"121.2": ("gate", "zone_outcome")}
+    assert rules.entity_read == {"121.2": ("affected", "zone_outcome")}

@@ -23,7 +23,7 @@ from tests.unit.effects.domain.effect_targets_support import (
 from tests.unit.effects.file_builders import fresh_interpreter_env
 
 
-class TestTheGate:
+class TestTheAffectedTarget:
     def test_an_entity_named_by_any_event_is_affected(self):
         targets = derive_targets(_resolution(
             Event(type=EventType.DAMAGE_DEALT, subjects=("E1",),

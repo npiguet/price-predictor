@@ -74,7 +74,7 @@ class RuleTag:
     @property
     def entities(self) -> tuple[str, ...]:
         """Both roles, condition first, each entity once: where the hard
-        rule mask trains the affected gate."""
+        rule mask trains the affected output."""
         return tuple(dict.fromkeys((*self.condition, *self.outcome)))
 
     @property

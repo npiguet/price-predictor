@@ -236,10 +236,10 @@ class RunReporter:
         metrics = card.progress()
         logger.info(
             "epoch %d | train %.4f | card-disjoint %.4f | "
-            "game-disjoint %.4f | gate F1 %.3f | zone acc %.3f | "
+            "game-disjoint %.4f | affected F1 %.3f | zone acc %.3f | "
             "deviance %.3f%s",
             epoch, tally.train_loss, card.loss, game.loss,
-            metrics.affected_gate_f1, metrics.zone_outcome_accuracy,
+            metrics.affected_f1, metrics.zone_outcome_accuracy,
             metrics.mean_deviance, format_parts(card.parts, floor),
         )
         logger.info("epoch %d | %s", epoch, format_control(scores.control, best))
@@ -327,7 +327,7 @@ def format_deviance_items(control) -> list[str]:
     ``term value±error``: the item's explained deviance this epoch, clipped
     below at −1 as the head's mean reads it, and its frozen standard error
     (contracts/cli.md): ``deviance items, card-disjoint: per_entity
-    damage_taken 0.412±0.031 gate 0.205±0.012 | verdict can_play
+    affected 0.205±0.012 damage_taken 0.412±0.031 | verdict can_play
     0.300±0.020``; ``none`` for a stratum with no item scored."""
     return [f"deviance items, {stratum}: "
             + (deviance_items_with_errors(score.items.get(DEVIANCE, {}), score.deviance_errors)

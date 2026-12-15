@@ -70,7 +70,7 @@ def test_a_class_weight_scales_every_weight_of_a_copy() -> None:
     masked = CopyWeights(0.25, frozenset({"zone_outcome"}), frozenset({"E1"}))
     scaled = weighed_by_class(masked, _Copy(Curation(1, 2, class_weight=3.0)))
     assert scaled.weight("zone_outcome") == 3.0 and scaled.weight("pt_change") == 0.75
-    assert scaled.gate_weight("E1") == 3.0 and scaled.gate_weight("E2") == 0.0
+    assert scaled.affected_weight("E1") == 3.0 and scaled.affected_weight("E2") == 0.0
     assert not weighed_by_class(FULL_WEIGHT, _Copy(Curation(1, 1, class_weight=2.0))).unmasked
 
 
