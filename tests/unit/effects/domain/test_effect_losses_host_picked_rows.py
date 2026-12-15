@@ -85,6 +85,9 @@ class TestHostPickedRowsMatchBooleanMasks:
                 case FieldType.MULTI_BINARY:
                     out[spec.name] = torch.randint(
                         0, 2, (batch, entities, width), generator=generator)
+                case FieldType.SPLIT:
+                    out[spec.name] = torch.randint(
+                        0, 3, (batch, entities, width), generator=generator)
                 case FieldType.COUNT:
                     out[spec.name] = torch.randint(0, 5, (batch, entities), generator=generator)
                 case FieldType.SIGNED_DELTA:

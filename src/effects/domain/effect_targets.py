@@ -59,7 +59,6 @@ from effects.domain.output_layout import (
     LibraryEvent,
     ZoneOutcome,
     counter_delta_field,
-    mana_field,
 )
 from effects.domain.output_vocabularies import KEYWORDS_CHANGED, SUBTYPES_CHANGED
 from effects.domain.records import (
@@ -292,6 +291,7 @@ def derive_targets(record: EffectRecord) -> RecordTargets:
 
     if events:
         _RecordPass(record, events, targets).run()
+    _settle_mana(targets)
     apply_playability(record, targets.entry)
     _apply_continuous(record, targets.entry)
     apply_paid_costs(record, targets.entry)
@@ -557,10 +557,33 @@ def _apply_speed(entry: EntityTargets, event: Event) -> None:
 
 
 def _apply_mana(entry: EntityTargets, mana, *, sign: int) -> None:
+    """A mana event's amounts, signed, added to the player's per-colour sums,
+    which :func:`_settle_mana` turns into the mana ladder."""
     for color, amount in (mana or {}).items():
         key = str(color).strip().upper()
         if key in COLORS:
-            entry.add(mana_field(key), sign * float(amount))
+            sums = entry.fields.setdefault(HeadField.MANA_SPLIT, [0.0] * len(COLORS))
+            sums[COLORS.index(key)] += sign * float(amount)
+
+
+def _settle_mana(targets: RecordTargets) -> None:
+    """Each player's per-colour sums as the mana ladder trains them
+    (``output_layout.MANA_LADDER``): a pool whose sums are all zero did not
+    change, and takes ``mana_changed``'s silent 0; one that changed writes
+    ``mana_changed`` 1, the signed total as ``mana_delta`` and each colour's
+    amount as ``mana_split``. A pool that loses one colour as it gains
+    another (Kruphix's conversion) has no split that says so, and its split
+    is unknown."""
+    for entry in targets.values():
+        sums = entry.fields.pop(HeadField.MANA_SPLIT, None)
+        if sums is None or not any(sums):
+            continue
+        entry.set(HeadField.MANA_CHANGED, 1.0)
+        entry.set(HeadField.MANA_DELTA, sum(sums))
+        if min(sums) < 0 < max(sums):
+            entry.forget(HeadField.MANA_SPLIT)
+        else:
+            entry.set(HeadField.MANA_SPLIT, [abs(amount) for amount in sums])
 
 
 def _appliers() -> dict[EventType, Callable[[EntityTargets, Event], None]]:

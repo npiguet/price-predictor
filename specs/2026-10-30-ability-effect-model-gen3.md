@@ -1045,8 +1045,10 @@ The trunk's layer has these properties, each checked by a test:
 
 ## 11.1 Field types
 
-- A new output is a binary, a count, a signed delta, a categorical or a multi-binary,
-  supervised only by the records that carry it.
+- A new output is a binary, a count, a signed delta, a categorical, a multi-binary or a
+  split, supervised only by the records that carry it.
+- A split divides a total among classes: a softmax gives each class its share, and its
+  loss is `-Σ count · log share` over the classes, each unit of the total counting once.
 - Per-card and per-player outputs join the per-entity head. Outputs on the acting ability
   join the verdict head.
 - A global head beside the created-objects head carries outputs that belong to no card or
@@ -1094,6 +1096,19 @@ The outputs of `rules/gen3-fields.json` the model has, every one but `out.game_l
   there is no separate transformed outcome.
 - `library_events` sets `scry` for a scry only, `surveil` for a surveil and `tutor` for a
   tutor, and gains `shuffle`.
+- A player's mana delta is three fields, each trained only where the one before it fires:
+
+  | field | type | trained |
+  |---|---|---|
+  | `mana_changed` | binary: the player's mana pool changed | every player row; silent 0 |
+  | `mana_delta` | signed delta: mana added minus mana lost, all colours together | where the pool changed |
+  | `mana_split` | split of the total's units over W U B R G C | where the pool changed |
+
+  A pool whose per-colour sums are all zero did not change. A pool that loses one colour as
+  it gains another has no split, and its `mana_split` is unknown. A rule-map output
+  `mana_delta_<colour>` is read off the three: the probability the pool changed, times the
+  expected total, times the colour's share; its target is the colour's amount, signed as
+  the total.
 - Each created-objects group carries a binary for being controlled by a player other than
   the actor, its subtypes, its counters per type, and a group kind for effect objects (an
   emblem and a delayed trigger are each one). A record's continuous effects group by their

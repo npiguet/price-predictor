@@ -17,7 +17,6 @@ from effects.domain.output_layout import (
     active_fields,
 )
 from effects.domain.sampling import SAMPLING_CLASSES, SamplingClass
-from effects.domain.state_snapshot import COLORS
 
 
 class TestFieldLayout:
@@ -41,7 +40,7 @@ class TestFieldLayout:
         player = {s.name for s in PER_ENTITY_FIELDS if s.scope is FieldScope.PLAYER}
         assert {"life_delta", "cards_drawn", "cards_discarded", "cards_milled",
                 "library_events"} <= player
-        assert {f"mana_delta_{c.lower()}" for c in COLORS} <= player
+        assert {"mana_changed", "mana_delta", "mana_split"} <= player
 
     def test_every_named_counter_has_a_delta_plus_a_catch_all(self):
         """Root spec § 11.3: a signed delta per named counter, a keyword

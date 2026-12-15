@@ -29,8 +29,8 @@ def test_a_drain_s_loss_is_negative_in_each_colour():
 
     fields = derive_targets(record)["P1"].fields
 
-    assert (fields["mana_delta_r"], fields["mana_delta_g"]) == (-1.0, -1.0)
-    assert "mana_delta_u" not in fields
+    assert (fields["mana_changed"], fields["mana_delta"]) == (1.0, -2.0)
+    assert fields["mana_split"] == [0.0, 0.0, 0.0, 1.0, 1.0, 0.0]
 
 
 def test_a_would_be_loss_a_replacement_kept_trains_nothing():
@@ -42,4 +42,5 @@ def test_a_would_be_loss_a_replacement_kept_trains_nothing():
 
     targets = derive_targets(record)
 
-    assert "P0" not in targets or "mana_delta_u" not in targets["P0"].fields
+    assert "P0" not in targets or not {"mana_changed", "mana_delta", "mana_split"} & set(
+        targets["P0"].fields)

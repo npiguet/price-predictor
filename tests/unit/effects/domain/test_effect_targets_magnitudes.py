@@ -112,20 +112,45 @@ class TestMagnitudes:
         assert targets["E1"].fields["power_delta"] == 3.0
         assert targets["E1"].fields["toughness_delta"] == -1.0
 
-    def test_mana_lands_in_the_colours_field(self):
+    def test_mana_trains_the_ladder_whether_how_much_and_which_colours(self):
         targets = derive_targets(_resolution(
             Event(type=EventType.MANA_PRODUCED, subjects=("P0",),
                   params={"mana_by_color": {"R": 2, "G": 1}}),
         ))
-        assert targets["P0"].fields["mana_delta_r"] == 2.0
-        assert targets["P0"].fields["mana_delta_g"] == 1.0
+        fields = targets["P0"].fields
+        assert (fields["mana_changed"], fields["mana_delta"]) == (1.0, 3.0)
+        assert fields["mana_split"] == [0.0, 0.0, 0.0, 2.0, 1.0, 0.0]
 
-    def test_lost_mana_is_negative(self):
+    def test_lost_mana_is_a_negative_total_split_by_its_amounts(self):
         targets = derive_targets(_resolution(
             Event(type=EventType.MANA_LOST, subjects=("P0",),
                   params={"mana_by_color": {"U": 2}}),
         ))
-        assert targets["P0"].fields["mana_delta_u"] == -2.0
+        fields = targets["P0"].fields
+        assert (fields["mana_changed"], fields["mana_delta"]) == (1.0, -2.0)
+        assert fields["mana_split"] == [0.0, 2.0, 0.0, 0.0, 0.0, 0.0]
+
+    def test_a_pool_that_gains_and_loses_the_same_mana_did_not_change(self):
+        """Pygmy Hippo: the defending player taps for {G} and loses it."""
+        targets = derive_targets(_resolution(
+            Event(type=EventType.MANA_PRODUCED, subjects=("P1",),
+                  params={"mana_by_color": {"G": 1}}),
+            Event(type=EventType.MANA_LOST, subjects=("P1",),
+                  params={"mana_by_color": {"G": 1}}),
+        ))
+        fields = targets["P1"].fields
+        assert not {"mana_changed", "mana_delta", "mana_split"} & set(fields)
+
+    def test_a_pool_losing_one_colour_as_it_gains_another_has_no_split(self):
+        targets = derive_targets(_resolution(
+            Event(type=EventType.MANA_LOST, subjects=("P0",),
+                  params={"mana_by_color": {"G": 2}}),
+            Event(type=EventType.MANA_PRODUCED, subjects=("P0",),
+                  params={"mana_by_color": {"C": 2}}),
+        ))
+        entry = targets["P0"]
+        assert (entry.fields["mana_changed"], entry.fields["mana_delta"]) == (1.0, 0.0)
+        assert "mana_split" in entry.unknown and "mana_split" not in entry.fields
 
     def test_poison_reaches_its_own_field(self):
         targets = derive_targets(_resolution(

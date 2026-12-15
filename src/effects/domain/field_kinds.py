@@ -357,10 +357,32 @@ class _Categorical(FieldKind):
         return _log_frequencies(_counts(target, weights, arity))
 
 
+class _Split(FieldKind):
+    """A total divided among classes: a softmax gives each class its share,
+    and the target, each class's count, is scored by the multinomial
+    likelihood without its constant, ``-Σ count · log share``. A proper
+    scoring rule: the shares it expects to score best are the true ones,
+    neither the common class nor a rare one favoured. Each unit counts once,
+    so a record of three units weighs three of one; counts are capped."""
+
+    __slots__ = ()
+
+    def terms(self, prediction, target, scoring):
+        counts = counted(target.float(), scoring.cap)
+        return -(counts * functional.log_softmax(prediction.float(), dim=-1)).sum(-1)
+
+    def best_constant(self, target, *, arity, cap, weights=None):
+        counts = counted(target.float(), cap)
+        if weights is not None:
+            counts = counts * _row_weights(weights, counts)
+        return _log_frequencies(counts.reshape(-1, arity).sum(0))
+
+
 FIELD_KINDS: dict[FieldType, FieldKind] = {
     FieldType.BINARY: _Binary(),
     FieldType.MULTI_BINARY: _MultiBinary(),
     FieldType.COUNT: _Count(),
     FieldType.SIGNED_DELTA: _SignedDelta(),
     FieldType.CATEGORICAL: _Categorical(),
+    FieldType.SPLIT: _Split(),
 }

@@ -36,6 +36,9 @@ class FieldType(StrEnum):
     COUNT = "count"
     SIGNED_DELTA = "signed_delta"
     CATEGORICAL = "categorical"
+    #: A total's division among classes: one share a class, a softmax, the
+    #: target each class's count (``mana_split``).
+    SPLIT = "split"
 
     def width(self, arity: int) -> int:
         """The field's columns, given its ``arity`` classes or members."""
@@ -48,7 +51,7 @@ class FieldType(StrEnum):
         """Whether a target holds one value per member rather than one value:
         a categorical's target stays one class index, since cross-entropy
         takes indices, not one-hots."""
-        return self is FieldType.MULTI_BINARY
+        return self in (FieldType.MULTI_BINARY, FieldType.SPLIT)
 
     @property
     def magnitude_column(self) -> int | None:
@@ -65,7 +68,9 @@ class FieldType(StrEnum):
         return self is FieldType.SIGNED_DELTA
 
 
-_A_COLUMN_PER_CLASS = frozenset({FieldType.MULTI_BINARY, FieldType.CATEGORICAL})
+_A_COLUMN_PER_CLASS = frozenset({
+    FieldType.MULTI_BINARY, FieldType.CATEGORICAL, FieldType.SPLIT,
+})
 _MAGNITUDE_COLUMNS: dict[FieldType, int] = {
     FieldType.COUNT: 0, FieldType.SIGNED_DELTA: SIGNED_MAGNITUDE,
 }

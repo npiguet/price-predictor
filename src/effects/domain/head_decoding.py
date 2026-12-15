@@ -18,6 +18,8 @@ from effects.domain.output_layout import (
     FIELDS_BY_NAME,
     GATE_INDEX,
     GLOBAL_LAYOUT,
+    MANA_LADDER,
+    MANA_READINGS,
     VERDICT_LAYOUT,
     CreatedSlot,
     FieldSpec,
@@ -212,7 +214,7 @@ class _EntityFieldDecoder(Decoder):
             return HeadReading(outputs).expected(spec.name, conditional=conditional).unsqueeze(-1)
         start, end = FIELD_SLICES[spec.name]
         read = outputs[:, start:end].float()
-        if spec.type is FieldType.CATEGORICAL:
+        if spec.type in (FieldType.CATEGORICAL, FieldType.SPLIT):
             value = torch.softmax(read, dim=-1)
         else:
             value = torch.sigmoid(read)
@@ -222,6 +224,40 @@ class _EntityFieldDecoder(Decoder):
 
     def reads_conditionally(self, targets, row, column):
         return self.spec.gated and not bool(targets.gate_scored[row, column])
+
+
+class _ManaReadingDecoder(Decoder):
+    """One colour's expected signed mana change, off the mana ladder: the
+    probability the pool changed, times the expected signed total where it
+    did, times the colour's share of it; times the probability the player
+    is affected unless read conditionally, as a gated field is."""
+
+    per_entity = True
+    categorical = False
+
+    def __init__(self, output: str) -> None:
+        self.output = output
+        self.color = MANA_READINGS[output]
+
+    def candidates(self, heads, rows, columns):
+        return self._read(heads, rows, columns, conditional=False)
+
+    def conditional_candidates(self, heads, rows, columns):
+        return self._read(heads, rows, columns, conditional=True)
+
+    def _read(self, heads, rows, columns, *, conditional: bool) -> torch.Tensor:
+        outputs = heads.gathered[rows, columns]
+        changed, delta, split = (FIELDS_BY_NAME[name] for name in MANA_LADDER)
+        whether = torch.sigmoid(field_outputs(outputs, changed)[..., 0].float())
+        total = HeadReading(outputs).expected(delta.name, conditional=True)
+        share = torch.softmax(field_outputs(outputs, split).float(), dim=-1)[..., self.color]
+        value = whether * total * share
+        if not conditional:
+            value = HeadReading(outputs).p_affected * value
+        return value.unsqueeze(-1)
+
+    def reads_conditionally(self, targets, row, column):
+        return not bool(targets.gate_scored[row, column])
 
 
 class _RecordFieldDecoder(Decoder):
@@ -285,6 +321,8 @@ def decoder_of(output: str) -> Decoder | None:
         return _CreatedDecoder()
     if output in FIELDS_BY_NAME:
         return _EntityFieldDecoder(FIELDS_BY_NAME[output])
+    if output in MANA_READINGS:
+        return _ManaReadingDecoder(output)
     if output in VERDICT_LAYOUT.by_name:
         return _RecordFieldDecoder(VERDICT_LAYOUT, output, "verdict")
     if output in GLOBAL_LAYOUT.by_name:

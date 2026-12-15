@@ -45,9 +45,11 @@ from effects.domain.effect_targets import RecordTargets, derive_targets
 from effects.domain.output_layout import (
     FIELDS_BY_NAME,
     GLOBAL_LAYOUT,
+    MANA_READINGS,
     VERDICT_LAYOUT,
     FieldSpec,
     RecordHeadLayout,
+    output_fields,
 )
 from effects.domain.records import EffectRecord
 from effects.domain.rule_mask import CREATED_OBJECTS_OUTPUT, GATE_OUTPUT
@@ -56,7 +58,7 @@ from effects.domain.rule_mask import CREATED_OBJECTS_OUTPUT, GATE_OUTPUT
 def per_entity_output(output: str) -> bool:
     """Whether ``output`` is read at an entity: a per-entity field or the
     affected gate, never a verdict, global or created-objects output."""
-    return output == GATE_OUTPUT or output in FIELDS_BY_NAME
+    return output == GATE_OUTPUT or output in FIELDS_BY_NAME or output in MANA_READINGS
 
 
 def read_at_entities_only(outputs: Iterable[str]) -> bool:
@@ -123,7 +125,8 @@ class _Carrier:
 def _entity_carries(targets: RecordTargets, output: str, outcome: tuple[str, ...]) -> bool:
     if output == GATE_OUTPUT:
         return targets.gated
-    spec = FIELDS_BY_NAME[output]
+    # A per-colour mana reading is carried where its ladder's first field is.
+    spec = FIELDS_BY_NAME[output_fields(output)[0]]
     return any(_supervised_at(targets, entity, spec) for entity in outcome)
 
 

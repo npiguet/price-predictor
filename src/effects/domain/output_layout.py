@@ -133,8 +133,8 @@ _EFFECT_HALVES = frozenset({SamplingClass.RESOLUTION_EFFECT})
 
 
 class HeadField(StrEnum):
-    """The per-entity fields code names one by one; the counter and mana
-    fields are generated per counter type and colour, so their builders name them."""
+    """The per-entity fields code names one by one; the counter fields are
+    generated per counter type, so their builder names them."""
 
     ZONE_OUTCOME = "zone_outcome"
     TAP_STATE = "tap_state"
@@ -158,6 +158,9 @@ class HeadField(StrEnum):
     CARDS_DISCARDED = "cards_discarded"
     CARDS_MILLED = "cards_milled"
     LIBRARY_EVENTS = "library_events"
+    MANA_CHANGED = "mana_changed"
+    MANA_DELTA = "mana_delta"
+    MANA_SPLIT = "mana_split"
     POISON_DELTA = "poison_delta"
     TARGET_LEGAL = "target_legal"
     ATTACKER_LEGAL = "attacker_legal"
@@ -354,9 +357,27 @@ def counter_delta_field(raw: str) -> str:
     return HeadField.COUNTERS_DELTA_OTHER
 
 
-def mana_field(color: str) -> str:
-    """The generated per-entity field one colour's mana changes land in."""
+def mana_reading(color: str) -> str:
+    """The output name one colour's mana change is read under
+    (``mana_delta_w``): a reading of :data:`MANA_LADDER`, no field of its own."""
     return f"mana_delta_{color.lower()}"
+
+
+#: The three fields a player's mana pool change is predicted by, each one
+#: trained only where the one before it fires: whether the pool changed
+#: (``mana_changed``), by how much in all, signed (``mana_delta``), and how
+#: that total divides among the colours (``mana_split``, a softmax over
+#: :data:`COLORS`).
+MANA_LADDER: tuple[str, ...] = ("mana_changed", "mana_delta", "mana_split")
+#: ``mana_delta_<colour> -> its colour's index in`` :data:`COLORS`: the
+#: per-colour readings the rule map names, each read off :data:`MANA_LADDER`.
+MANA_READINGS: dict[str, int] = {mana_reading(color): i for i, color in enumerate(COLORS)}
+
+
+def output_fields(output: str) -> tuple[str, ...]:
+    """The per-entity fields an output name trains and reads: a mana
+    reading's ladder, or the output itself."""
+    return MANA_LADDER if output in MANA_READINGS else (output,)
 
 
 def _counter_fields() -> tuple[FieldSpec, ...]:
@@ -375,14 +396,14 @@ def _counter_fields() -> tuple[FieldSpec, ...]:
 
 
 def _mana_fields() -> tuple[FieldSpec, ...]:
-    return tuple(
-        FieldSpec(
-            name=mana_field(color),
-            type=FieldType.SIGNED_DELTA,
-            scope=FieldScope.PLAYER,
-            silent=0.0,
-        )
-        for color in COLORS
+    """:data:`MANA_LADDER`: ``mana_changed`` takes its silent 0 wherever a
+    player field does; ``mana_delta`` and ``mana_split`` have no silent value,
+    so they train only where the pool changed and the record wrote them."""
+    changed, delta, split = (HeadField(name) for name in MANA_LADDER)
+    return (
+        FieldSpec(changed, FieldType.BINARY, FieldScope.PLAYER, silent=0.0),
+        FieldSpec(delta, FieldType.SIGNED_DELTA, FieldScope.PLAYER),
+        FieldSpec(split, FieldType.SPLIT, FieldScope.PLAYER, classes=COLORS),
     )
 
 

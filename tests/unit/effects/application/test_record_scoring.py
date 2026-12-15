@@ -24,7 +24,6 @@ class TestPerRecordLosses:
             DISPERSED_FIELDS,
             PER_ENTITY_FIELDS,
             PER_ENTITY_WIDTH,
-            FieldType,
         )
 
         torch.manual_seed(0)
@@ -35,7 +34,7 @@ class TestPerRecordLosses:
         mask = torch.tensor([[1.0, 1.0, 1.0], [1.0, 1.0, 0.0]])
         targets = make_entity_targets(gate, {
             spec.name: torch.zeros(
-                (2, 3, spec.arity) if spec.type is FieldType.MULTI_BINARY else (2, 3)
+                (2, 3, spec.arity) if spec.type.per_member else (2, 3)
             )
             for spec in fields
         }, mask)
@@ -136,6 +135,8 @@ class TestPerRecordLosses:
             match spec.type:
                 case FieldType.MULTI_BINARY:
                     return torch.randint(0, 2, (3, 4, spec.arity), generator=generator)
+                case FieldType.SPLIT:
+                    return torch.randint(0, 3, (3, 4, spec.arity), generator=generator)
                 case FieldType.CATEGORICAL:
                     return torch.randint(0, spec.arity, (3, 4), generator=generator)
                 case FieldType.SIGNED_DELTA:

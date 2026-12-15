@@ -30,7 +30,9 @@ taking each record once read :func:`copy_weights` alone.
 
 An output is named as the map names it: a per-entity field, a verdict or
 global field, ``created_objects`` for the whole created-objects head, or
-``gate`` for the affected gate. The training-only value, script-API and MLM
+``gate`` for the affected gate. A per-colour mana reading (``mana_delta_g``)
+weighs the three fields of the mana ladder it is read off
+(``output_layout.output_fields``). The training-only value, script-API and MLM
 heads read encoded texts, not records, and no mask reaches them.
 
 Torch-free, so the surface collation and the heads' targets read one answer.
@@ -41,6 +43,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from enum import StrEnum
+
+from effects.domain.output_layout import output_fields
 
 #: The affected gate, as the rule map names it.
 GATE_OUTPUT = "gate"
@@ -108,8 +112,10 @@ def copy_weights(
     curation = getattr(record, "curation", None)
     if mode is None or curation is None:
         return FULL_WEIGHT
+    # A per-colour mana reading the map names trains the ladder it reads.
     full = frozenset(
-        output for rule in curation.drawn_rules for output in rule_outputs.get(rule, ())
+        field for rule in curation.drawn_rules for output in rule_outputs.get(rule, ())
+        for field in output_fields(output)
     )
     if RuleMask(mode) is RuleMask.HARD:
         if not curation.is_added:

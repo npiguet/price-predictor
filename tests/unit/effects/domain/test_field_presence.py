@@ -124,7 +124,7 @@ class TestAbsentFieldsAreNotScored:
 
     def test_a_permanent_is_not_scored_on_a_players_fields(self):
         assert not _moves(_resolution(_DESTROYED), "life_delta")
-        assert not _moves(_resolution(_DESTROYED), "mana_delta_r")
+        assert not _moves(_resolution(_DESTROYED), "mana_delta")
 
 
 class TestSilentFieldsReadTheirKnownValue:

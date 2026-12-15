@@ -101,7 +101,8 @@ SCRIPT_EDIT_OPERATIONS: frozenset[ForkOperation] = frozenset({
 
 # ── the model's output names, as a heads line spells them ────────────────
 
-#: Generated output families: one field per counter type and per mana colour.
+#: Generated output families: one field per counter type, and one reading per
+#: mana colour, read off the mana ladder (``output_layout.MANA_READINGS``).
 HEAD_OUTPUT_PREFIXES: tuple[str, ...] = ("counters_delta_", "mana_delta_")
 #: A heads output that names something the model lacks: a payload field only
 #: (``record:``), a proposed output (``new:``) or one a later generation plans.

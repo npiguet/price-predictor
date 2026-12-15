@@ -188,7 +188,9 @@ Player fields:
 | `cards_drawn`, `cards_discarded`, `cards_milled` | counts | 0: effect, rewrite, combat |
 | `library_events` | multi-binary: scry, surveil, tutor (a library search), reveal (from a library), reorder, shuffle | 0: effect, rewrite, combat |
 | `poison_delta` | signed | 0: effect, rewrite, combat |
-| `mana_delta_<colour>` | signed: mana produced minus mana lost, per colour | 0: effect, rewrite, combat |
+| `mana_changed` | binary: the mana pool changed (some colour's mana produced minus mana lost is not zero) | 0: effect, rewrite, combat |
+| `mana_delta` | signed: mana produced minus mana lost, all colours together; trained only where `mana_changed` is 1 | none |
+| `mana_split` | split: how the total's units divide among W U B R G C (a softmax); trained only where `mana_changed` is 1 | none |
 | `became_monarch` | binary | 0: effect, rewrite, combat |
 | `took_initiative` | binary | 0: effect, rewrite, combat |
 | `gained_city_blessing` | binary | 0: effect only |
@@ -218,8 +220,10 @@ stash storage story strife study stun supply takeover task theft tide time tower
 treasure unity unlock valor velocity verse vitality vortex voyage wage winch wind wish wreck
 contract energy experience poison rad ticket, and `other` (keyword counters such as a flying
 counter, and any unlisted type). The family is one loss term, `counters_delta`: its fields'
-losses are summed under one denominator. Mana-colour family `mana_delta_<colour>`: `mana_delta_w`,
-`mana_delta_u`, `mana_delta_b`, `mana_delta_r`, `mana_delta_g`, `mana_delta_c`.
+losses are summed under one denominator. Mana-colour readings `mana_delta_<colour>`
+(`mana_delta_w`, `mana_delta_u`, `mana_delta_b`, `mana_delta_r`, `mana_delta_g`,
+`mana_delta_c`): no field of their own, each read off `mana_changed`, `mana_delta` and
+`mana_split`, the colour's expected signed change; a heads line may name them.
 
 ### Legality fields (per entity, gate-free, no silent value)
 

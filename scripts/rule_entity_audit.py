@@ -52,9 +52,11 @@ from effects.domain.output_layout import (
     CREATED_SLOT_WIDTH,
     FIELDS_BY_NAME,
     GLOBAL_LAYOUT,
+    MANA_READINGS,
     VERDICT_LAYOUT,
     CreatedSlot,
     FieldSpec,
+    output_fields,
 )
 from effects.domain.records import EffectRecord
 from effects.domain.rule_detectors import DetectorIndex, RuleTag, tag_record
@@ -79,7 +81,7 @@ ENTITY, GATE, RECORD, UNREAD = "entity", "gate", "record", "unread"
 def output_level(output: str) -> str:
     if output == GATE_OUTPUT:
         return GATE
-    if output in FIELDS_BY_NAME:
+    if output in FIELDS_BY_NAME or output in MANA_READINGS:
         return ENTITY
     if _is_record_level(output):
         return RECORD
@@ -97,7 +99,7 @@ def output_need(output: str) -> str:
     ``entity`` for the gate, ``record`` for a record-level head."""
     level = output_level(output)
     if level == ENTITY:
-        return f"entity:{FIELDS_BY_NAME[output].scope.value}"
+        return f"entity:{FIELDS_BY_NAME[output_fields(output)[0]].scope.value}"
     return {GATE: "entity:any", RECORD: "record", UNREAD: "unread"}[level]
 
 
@@ -143,7 +145,8 @@ def entity_reading(targets: RecordTargets, output: str, ref: str, on_board: bool
     entry = targets.get(ref) if on_board else None
     if output == GATE_OUTPUT:
         return _gate_reading(targets, entry, on_board)
-    return _field_reading(targets, FIELDS_BY_NAME[output], entry, on_board)
+    # A per-colour mana reading is supervised, and moved, where mana_changed is.
+    return _field_reading(targets, FIELDS_BY_NAME[output_fields(output)[0]], entry, on_board)
 
 
 def _gate_reading(targets: RecordTargets, entry, on_board: bool) -> Reading:
