@@ -770,7 +770,8 @@ Steered round
 
 ## 9.1 Widths
 
-The ability encoder, `e` and the trunk are each 256 wide.
+The ability encoder, `e` and the trunk are each 256 wide. The encoder's token, position, role and
+number vectors start drawn from a normal distribution of standard deviation 0.02.
 
 ## 9.2 Lines and line flags
 

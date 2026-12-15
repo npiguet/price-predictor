@@ -63,6 +63,13 @@ class AbilityEncoderConfig:
             )
 
 
+#: The standard deviation every input vector of the encoder starts at: token,
+#: position, role and number. At PyTorch's default N(0, 1) a token row is about
+#: 16 long against a number's 0.3, and the learning rate moves it a few percent
+#: of that over a run, so the table stays mostly its random start.
+INPUT_INIT_STD = 0.02
+
+
 class MonotoneNumberEmbedding(nn.Module):
     """``base + log1p(n) * direction``: ``log1p`` because 1 against 2 damage
     decides a combat and 17 against 18 rarely does."""
@@ -71,8 +78,8 @@ class MonotoneNumberEmbedding(nn.Module):
         super().__init__()
         self.base = nn.Parameter(torch.zeros(d_model))
         self.direction = nn.Parameter(torch.zeros(d_model))
-        nn.init.normal_(self.base, std=0.02)
-        nn.init.normal_(self.direction, std=0.02)
+        nn.init.normal_(self.base, std=INPUT_INIT_STD)
+        nn.init.normal_(self.direction, std=INPUT_INIT_STD)
 
     def forward(self, values: torch.Tensor) -> torch.Tensor:
         """``values``: ``(...,)`` numbers. Returns ``(..., d_model)``."""
@@ -102,6 +109,8 @@ class AbilityEncoder(nn.Module):
         self.position_embedding = nn.Embedding(config.max_seq_len, config.d_model)
         # +1 for "no role": a token outside every span.
         self.role_embedding = nn.Embedding(len(ROLE_ORDER) + 1, config.d_model)
+        for table in (self.token_embedding, self.position_embedding, self.role_embedding):
+            nn.init.normal_(table.weight, std=INPUT_INIT_STD)
         self.number_embedding = MonotoneNumberEmbedding(config.d_model)
         self.dropout = nn.Dropout(config.dropout)
         self.encoder = nn.TransformerEncoder(

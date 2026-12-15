@@ -82,8 +82,11 @@ def test_gradient_matches_one_padded_batch(encoder, small_chunks):
     grouped, _ = encode_by_length(encoder, inputs, torch.device("cpu"))
     (grouped * weights).sum().backward()
     for name, grad in expected.items():
+        # Summation order differs between the passes, so float32 noise scales
+        # with the gradient's own size.
         torch.testing.assert_close(
-            dict(encoder.named_parameters())[name].grad, grad, rtol=1e-4, atol=1e-5,
+            dict(encoder.named_parameters())[name].grad, grad,
+            rtol=1e-4, atol=1e-5 * max(1.0, grad.abs().max().item()),
         )
 
 
@@ -151,6 +154,9 @@ def test_a_shared_pass_trains_as_the_two_passes_did(encoder, small_chunks):
 
     loss(*text_staging.encode_with_copy(encoder, inputs, copy, torch.device("cpu"))).backward()
     for name, grad in expected.items():
+        # Summation order differs between the passes, so float32 noise scales
+        # with the gradient's own size.
         torch.testing.assert_close(
-            dict(encoder.named_parameters())[name].grad, grad, rtol=1e-4, atol=1e-5,
+            dict(encoder.named_parameters())[name].grad, grad,
+            rtol=1e-4, atol=1e-5 * max(1.0, grad.abs().max().item()),
         )
