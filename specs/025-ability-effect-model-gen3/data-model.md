@@ -302,8 +302,8 @@ Parameters: stock `TransformerEncoderLayer` names plus `rel_k`, `rel_v` of shape
 
 ### Output layout (extended)
 
-The outputs of root § 11.2 and the § 11.3 extensions as `FieldSpec` rows (296 per-entity fields,
-2,623 columns with the 565 subtypes and 203 keywords Forge knows, root § 11.3);
+The outputs of root § 11.2 and the § 11.3 extensions as `FieldSpec` rows (66 per-entity fields,
+1,929 columns with the 565 subtypes and 203 keywords Forge knows, root § 11.3);
 legality fields scored on a gate-free path; a new shipped `global` head (turn-structure
 changes, day/night change); the verdict head (169 columns) gains `timing`, one failed-check column per
 `PlayabilityCheck`, a cost-adjustment delta per mana symbol kind (on casts only),

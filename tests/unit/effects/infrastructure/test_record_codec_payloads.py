@@ -104,7 +104,7 @@ class TestTheRewriteResult:
 class TestEveryEventReadsOneCounterSpelling:
     """``+1/+1`` becomes ``P1P1`` on read wherever an event sits, not only in a
     resolution's event list: a rewrite's outgoing event is a target too, and a
-    raw spelling there falls through to ``counters_delta_other``."""
+    raw spelling there falls through to the counter ladder's ``OTHER`` class."""
 
     @staticmethod
     def _counter_event() -> Event:

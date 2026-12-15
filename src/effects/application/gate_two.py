@@ -41,7 +41,7 @@ from effects.domain.evaluation_report import (
     KeywordVerdict,
 )
 from effects.domain.head_decoding import HeadReading
-from effects.domain.output_layout import FIELDS_BY_NAME, FieldSpec, FieldType
+from effects.domain.output_layout import FIELDS_BY_NAME, READINGS, FieldType, output_fields
 from effects.domain.records import EffectRecord, distinct_records
 from effects.domain.strata import Stratum
 from effects.domain.surface_builder import NO_STRIP
@@ -125,10 +125,10 @@ class KeywordScore:
             )
 
 
-def read_field(
-    vector: torch.Tensor, spec: FieldSpec, category: str | None,
-) -> float:
-    """One field's prediction as a single scalar, gated by ``P(affected)``.
+def read_field(vector: torch.Tensor, output: str, category: str | None) -> float:
+    """One output's prediction as a single scalar, gated by ``P(affected)``:
+    a per-entity field, or a class's reading off its ladder
+    (``output_layout.READINGS``).
 
     Gated because the field heads train only where an entity was affected, so
     a move to "unaffected" (removing first strike leaves the blocker untouched
@@ -136,6 +136,9 @@ def read_field(
     raises: a row naming one is a table bug.
     """
     reading = HeadReading(vector)
+    if output in READINGS:
+        return float(reading.ladder_amount(*READINGS[output]))
+    spec = FIELDS_BY_NAME[output]
     if spec.type.has_magnitude:
         return float(reading.expected(spec.name))
     if spec.type is FieldType.CATEGORICAL:
@@ -190,7 +193,8 @@ def observation_moves(
     report their sizes."""
     return tuple(
         move for effect in row.effects
-        if effect.field in active and effect.observable(participant)
+        if all(name in active for name in output_fields(effect.field))
+        and effect.observable(participant)
         for move in _effect_moves(effect, participant, vectors)
     )
 
@@ -220,8 +224,8 @@ def _effect_moves(
 def _change(effect: KeywordEffect, before: torch.Tensor, after: torch.Tensor) -> float:
     """One subject's predicted move on the effect's field, keyword present
     minus stripped."""
-    spec = FIELDS_BY_NAME[effect.field]
-    return read_field(before, spec, effect.category) - read_field(after, spec, effect.category)
+    return (read_field(before, effect.field, effect.category)
+            - read_field(after, effect.field, effect.category))
 
 
 def _agrees(effect: KeywordEffect, change: float) -> bool:

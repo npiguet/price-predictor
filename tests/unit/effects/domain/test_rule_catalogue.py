@@ -39,7 +39,9 @@ def test_the_derived_output_list_keeps_every_name_of_the_hand_list():
 @pytest.mark.parametrize("name, known", [
     ("zone_outcome", True),
     ("counters_delta_p1p1", True),
-    ("mana_delta_R", True),
+    ("mana_delta_r", True),
+    ("counters_delta_other", True),
+    ("mana_delta_R", False),
     ("new:timing", False),
     ("record:events", False),
     ("not_an_output", False),

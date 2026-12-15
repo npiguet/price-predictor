@@ -257,8 +257,8 @@ def normalize_counter_type(raw: str) -> str:
     """Forge's spelling of a counter type, in the one this package reads.
 
     Forge prints ``"+1/+1"`` where :data:`COUNTER_TYPES` spells ``P1P1``;
-    without this the commonest counters fall through to
-    ``counters_delta_other``. Forge's naming rule read backwards, so rarer
+    without this the commonest counters fall through to the counter ladder's
+    ``OTHER`` class. Forge's naming rule read backwards, so rarer
     shapes (``+1/+0``) need no table.
     """
     return (

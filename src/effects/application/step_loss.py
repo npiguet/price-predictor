@@ -110,7 +110,7 @@ class LossRequest:
     """What one :meth:`StepLossComputer.device_loss` call is asked for.
 
     ``step`` is a training step's place in the run, for the noise on ``e``;
-    ``report_parts`` keeps each per-entity term, stacked on the
+    ``report_parts`` keeps each per-entity field's term, stacked on the
     device; ``head_parts`` each shipped record head's term too
     (:meth:`StepLossComputer.record_head_parts`), which the control score's
     deviance reads.

@@ -18,13 +18,13 @@ from effects.domain.output_layout import (
     FIELDS_BY_NAME,
     GATE_INDEX,
     GLOBAL_LAYOUT,
-    MANA_LADDER,
-    MANA_READINGS,
+    READINGS,
     VERDICT_LAYOUT,
     CreatedSlot,
     FieldSpec,
     FieldType,
     HeadField,
+    Ladder,
     RecordHeadLayout,
     ZoneOutcome,
 )
@@ -118,6 +118,18 @@ class HeadReading:
         probabilities = torch.softmax(self._columns(spec), dim=-1)
         value = probabilities[..., spec.classes.index(category)]
         return self._gated(value, conditional)
+
+    def ladder_amount(
+        self, ladder: Ladder, index: int, *, conditional: bool = False,
+    ) -> torch.Tensor:
+        """One class's expected signed change off a ladder: the probability
+        the amount changed, times the expected signed total where it did,
+        times the class's share of it."""
+        changed, _total, split = (FIELDS_BY_NAME[name] for name in ladder.fields)
+        whether = torch.sigmoid(self._columns(changed)[..., 0])
+        total = self.expected(ladder.total, conditional=True)
+        share = torch.softmax(self._columns(split), dim=-1)[..., index]
+        return self._gated(whether * total * share, conditional)
 
     def p_zone(self, outcome: ZoneOutcome, *, conditional: bool = False) -> torch.Tensor:
         """The probability of one zone outcome: ``died``, ``exiled``, …"""
@@ -226,18 +238,17 @@ class _EntityFieldDecoder(Decoder):
         return self.spec.gated and not bool(targets.gate_scored[row, column])
 
 
-class _ManaReadingDecoder(Decoder):
-    """One colour's expected signed mana change, off the mana ladder: the
-    probability the pool changed, times the expected signed total where it
-    did, times the colour's share of it; times the probability the player
-    is affected unless read conditionally, as a gated field is."""
+class _ReadingDecoder(Decoder):
+    """One class's expected signed change off its ladder
+    (:meth:`HeadReading.ladder_amount`); times the probability the entity is
+    affected unless read conditionally, as a gated field is."""
 
     per_entity = True
     categorical = False
 
     def __init__(self, output: str) -> None:
         self.output = output
-        self.color = MANA_READINGS[output]
+        self.ladder, self.index = READINGS[output]
 
     def candidates(self, heads, rows, columns):
         return self._read(heads, rows, columns, conditional=False)
@@ -246,15 +257,9 @@ class _ManaReadingDecoder(Decoder):
         return self._read(heads, rows, columns, conditional=True)
 
     def _read(self, heads, rows, columns, *, conditional: bool) -> torch.Tensor:
-        outputs = heads.gathered[rows, columns]
-        changed, delta, split = (FIELDS_BY_NAME[name] for name in MANA_LADDER)
-        whether = torch.sigmoid(field_outputs(outputs, changed)[..., 0].float())
-        total = HeadReading(outputs).expected(delta.name, conditional=True)
-        share = torch.softmax(field_outputs(outputs, split).float(), dim=-1)[..., self.color]
-        value = whether * total * share
-        if not conditional:
-            value = HeadReading(outputs).p_affected * value
-        return value.unsqueeze(-1)
+        reading = HeadReading(heads.gathered[rows, columns])
+        return reading.ladder_amount(self.ladder, self.index,
+                                     conditional=conditional).unsqueeze(-1)
 
     def reads_conditionally(self, targets, row, column):
         return not bool(targets.gate_scored[row, column])
@@ -321,8 +326,8 @@ def decoder_of(output: str) -> Decoder | None:
         return _CreatedDecoder()
     if output in FIELDS_BY_NAME:
         return _EntityFieldDecoder(FIELDS_BY_NAME[output])
-    if output in MANA_READINGS:
-        return _ManaReadingDecoder(output)
+    if output in READINGS:
+        return _ReadingDecoder(output)
     if output in VERDICT_LAYOUT.by_name:
         return _RecordFieldDecoder(VERDICT_LAYOUT, output, "verdict")
     if output in GLOBAL_LAYOUT.by_name:

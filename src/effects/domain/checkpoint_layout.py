@@ -46,6 +46,7 @@ from effects.domain.input_vocabularies import (
 )
 from effects.domain.kept_keyword_flags import KEPT_KEYWORD_FLAGS
 from effects.domain.output_layout import (
+    COUNTER_LADDER,
     COUNTER_TYPES,
     CREATED_KINDS,
     CREATED_OVERFLOW,
@@ -98,13 +99,9 @@ def _field_names(name: str, field_type: FieldType, classes: Iterable[str] = (),
 
 
 def _per_entity_head() -> tuple[str, ...]:
-    """The gate, then each field's columns, a field that shares a loss term
-    followed by ``<field>~<term>``: the columns the head's weights hang on and
-    the terms its loss denominators are keyed by."""
     return (GATE_TERM, *(
         name for spec in PER_ENTITY_FIELDS
-        for name in (*_field_names(spec.name, spec.type, spec.classes),
-                     *((f"{spec.name}~{spec.term}",) if spec.loss_term else ()))
+        for name in _field_names(spec.name, spec.type, spec.classes)
     ))
 
 
@@ -141,6 +138,7 @@ LAYOUT_VOCABULARIES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("subtypes", SUBTYPES),
     ("named_counters", NAMED_COUNTERS),
     ("keyword_counters", KEYWORD_COUNTERS),
+    ("counter_ladder_classes", COUNTER_LADDER.classes),
     ("kept_keyword_flags", KEPT_KEYWORD_FLAGS),
     ("card_parts", CARD_PARTS),
     ("phases", PHASES),

@@ -210,7 +210,7 @@ class TestDegenerateFields:
                             fields={name: values})
         return constant_predictor_floor(
             [batch], fields=(FIELDS_BY_NAME[name],),
-        )[FIELDS_BY_NAME[name].term]
+        )[name]
 
     def test_a_count_field_nothing_ever_happens_to_has_no_floor(self):
         assert self._floor("damage_taken", [[0.0, 0.0], [0.0, 0.0]]) == 0.0
@@ -247,22 +247,6 @@ class TestDegenerateFields:
         )
         assert floor["gate"] == pytest.approx(4 * math.log(2) / 2, abs=1e-5)
         assert floor["damage_taken"] == 0.0
-
-    def test_every_counter_types_floor_sums_into_one_term(self):
-        """The counter types share one loss term: its floor is each field's
-        own, at its own best constant, summed; a field that never moves adds
-        nothing, and no field reports a floor of its own."""
-        from effects.domain.output_layout import COUNTERS_DELTA_TERM, counter_field
-
-        p1p1, charge, oil = counter_field("P1P1"), counter_field("CHARGE"), counter_field("OIL")
-        values = {p1p1: [[1.0, 0.0], [0.0, 0.0]], charge: [[0.0, 2.0], [0.0, -1.0]],
-                  oil: [[0.0, 0.0], [0.0, 0.0]]}
-        batch = self._batch(gate=[[1.0, 1.0], [1.0, 1.0]], fields=values)
-        floor = constant_predictor_floor(
-            [batch], fields=tuple(FIELDS_BY_NAME[name] for name in values))
-        assert not set(values) & set(floor)
-        assert floor[COUNTERS_DELTA_TERM] == pytest.approx(
-            self._floor(p1p1, values[p1p1]) + self._floor(charge, values[charge]), rel=1e-6)
 
 
 def _verdict_batch(rows: int, values: dict, supervised: dict):
@@ -501,21 +485,19 @@ class TestNegativeBinomialFloor:
 
 
 def test_the_deviance_terms_are_every_shipped_head_s_terms_by_item_name():
-    """``selection_set.deviance_item``'s names: a per-entity term and the gate
+    """``selection_set.deviance_item``'s names: a per-entity field and the gate
     bare, every other head's term as ``<head>.<term>``."""
     from effects.domain.loss_floor import deviance_terms
     from effects.domain.output_layout import (
-        COUNTERS_DELTA_TERM,
         CREATED_TERMS,
+        GATE_TERM,
         GLOBAL_LAYOUT,
-        PER_ENTITY_TERMS,
+        PER_ENTITY_FIELDS,
         VERDICT_LAYOUT,
-        counter_field,
     )
 
     terms = deviance_terms()
-    assert set(PER_ENTITY_TERMS) <= terms
-    assert COUNTERS_DELTA_TERM in terms and counter_field("P1P1") not in terms
+    assert {GATE_TERM, *(spec.name for spec in PER_ENTITY_FIELDS)} <= terms
     assert {f"verdict.{spec.name}" for spec in VERDICT_LAYOUT.fields} <= terms
     assert {f"global.{spec.name}" for spec in GLOBAL_LAYOUT.fields} <= terms
     assert {f"created_objects.{term}" for term in CREATED_TERMS} <= terms

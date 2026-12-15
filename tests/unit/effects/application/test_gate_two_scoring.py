@@ -24,8 +24,8 @@ from effects.domain.damage_step_keywords import (
     combat_participant,
 )
 from effects.domain.output_layout import (
+    COUNTER_LADDER,
     FIELD_SLICES,
-    FIELDS_BY_NAME,
     PER_ENTITY_FIELDS,
     PER_ENTITY_WIDTH,
     ZONE_OUTCOMES,
@@ -62,7 +62,7 @@ def _affected(vector: torch.Tensor) -> torch.Tensor:
 class TestReadField:
     def test_a_count_field_reads_as_its_rate(self):
         vector = _affected(_vector(damage_taken=math.log(3.0)))
-        value = read_field(vector, FIELDS_BY_NAME["damage_taken"], None)
+        value = read_field(vector, "damage_taken", None)
         assert value == pytest.approx(3.0)
 
     def test_a_categorical_field_reads_as_the_classs_probability(self):
@@ -70,7 +70,7 @@ class TestReadField:
         start, end = FIELD_SLICES["zone_outcome"]
         vector[start:end] = -20.0
         vector[start + ZONE_OUTCOMES.index("died")] = 20.0
-        value = read_field(vector, FIELDS_BY_NAME["zone_outcome"], "died")
+        value = read_field(vector, "zone_outcome", "died")
         assert value == pytest.approx(1.0, abs=1e-6)
 
     def test_a_signed_delta_reads_as_its_expected_signed_value(self):
@@ -81,7 +81,7 @@ class TestReadField:
         vector[start + 1] = -20.0   # zero
         vector[start + 2] = 20.0    # positive
         vector[start + 3] = math.log(4.0)
-        value = read_field(vector, FIELDS_BY_NAME["life_delta"], None)
+        value = read_field(vector, "life_delta", None)
         assert value == pytest.approx(4.0, abs=1e-4)
 
     def test_a_negative_signed_delta_reads_negative(self):
@@ -91,19 +91,23 @@ class TestReadField:
         vector[start + 1] = -20.0
         vector[start + 2] = -20.0
         vector[start + 3] = math.log(4.0)
-        value = read_field(vector, FIELDS_BY_NAME["life_delta"], None)
+        value = read_field(vector, "life_delta", None)
         assert value == pytest.approx(-4.0, abs=1e-4)
 
     def test_every_reading_is_scaled_by_the_affected_gate(self):
         """The field heads train only where an entity was affected."""
         vector = _vector(damage_taken=math.log(3.0))  # gate logit 0: P = 0.5
-        value = read_field(vector, FIELDS_BY_NAME["damage_taken"], None)
+        value = read_field(vector, "damage_taken", None)
         assert value == pytest.approx(1.5)
 
     def test_a_field_type_the_table_should_never_name_raises(self):
-        spec = next(s for s in PER_ENTITY_FIELDS if s.name == "tap_state")
         with pytest.raises(ValueError, match="tap_state"):
-            read_field(torch.zeros(PER_ENTITY_WIDTH), spec, None)
+            read_field(torch.zeros(PER_ENTITY_WIDTH), "tap_state", None)
+
+    def test_a_counter_reading_is_its_ladder_s_expected_change(self):
+        vector = _affected(_wither_side(counters=2.0, damage=0.0))
+        assert read_field(vector, "counters_delta_m1m1", None) == pytest.approx(2.0, rel=1e-3)
+        assert read_field(vector, "counters_delta_p1p1", None) == pytest.approx(0.0, abs=1e-3)
 
 
 # ── agreement ────────────────────────────────────────────────────────────
@@ -281,7 +285,11 @@ def _player(*, poison: float, life: float) -> torch.Tensor:
 
 def _wither_side(*, counters: float, damage: float) -> torch.Tensor:
     vector = torch.zeros(PER_ENTITY_WIDTH)
-    _signed(vector, "counters_delta_m1m1", counters)
+    start, _end = FIELD_SLICES[COUNTER_LADDER.changed]
+    vector[start] = 20.0 if counters else -20.0
+    _signed(vector, COUNTER_LADDER.total, counters)
+    start, _end = FIELD_SLICES[COUNTER_LADDER.split]
+    vector[start + COUNTER_LADDER.classes.index("M1M1")] = 20.0
     start, _end = FIELD_SLICES["damage_taken"]
     vector[start] = math.log(damage) if damage else -20.0
     return vector

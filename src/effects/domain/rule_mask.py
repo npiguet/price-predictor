@@ -30,8 +30,8 @@ taking each record once read :func:`copy_weights` alone.
 
 An output is named as the map names it: a per-entity field, a verdict or
 global field, ``created_objects`` for the whole created-objects head, or
-``gate`` for the affected gate. A per-colour mana reading (``mana_delta_g``)
-weighs the three fields of the mana ladder it is read off
+``gate`` for the affected gate. A per-class reading (``mana_delta_g``,
+``counters_delta_p1p1``) weighs the three fields of the ladder it is read off
 (``output_layout.output_fields``). The training-only value, script-API and MLM
 heads read encoded texts, not records, and no mask reaches them.
 

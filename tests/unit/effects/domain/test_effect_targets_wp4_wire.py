@@ -58,7 +58,7 @@ class TestTheWp4Wire:
                   params={"counter_type": "M1M1", "delta": 2}),
         ))
         fields = targets["E1"].fields
-        assert "damage_taken" not in fields and fields["counters_delta_m1m1"] == 2.0
+        assert "damage_taken" not in fields and fields["counters_delta"] == 2.0
 
     def test_a_deathtouch_witherer_s_damage_is_counted_once(self):
         """Forge reads ``deathtouch`` for a deathtouch source with wither: the

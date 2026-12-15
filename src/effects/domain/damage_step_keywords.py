@@ -33,7 +33,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from effects.domain.keyword_names import with_implied
-from effects.domain.output_layout import HeadField, ZoneOutcome, counter_field
+from effects.domain.output_layout import HeadField, ZoneOutcome, counter_reading
 from effects.domain.provenance import ProvenanceKey, SidecarLookup
 from effects.domain.records import RecordKind
 from effects.domain.rule_detectors.sba_board import game_ends
@@ -60,7 +60,7 @@ class Subject(StrEnum):
 _STRIKES_FIRST = frozenset({"first_strike", "double_strike"})
 _COUNTER_DAMAGE = frozenset({"wither", "infect"})
 #: Where wither's and infect's damage to a creature lands.
-_M1M1_COUNTERS = counter_field("M1M1")
+_M1M1_COUNTERS = counter_reading("M1M1")
 
 #: ``EntityState -> the keywords it carries``, in this table's spelling.
 KeywordsOf = Callable[[EntityState], "set[str]"]

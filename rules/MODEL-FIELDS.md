@@ -148,10 +148,12 @@ Card fields (any card slot: permanent, stack object, card in another zone):
 |---|---|---|
 | `zone_outcome` | categorical: stayed, died (destroyed, sacrificed, to graveyard), exiled, to_hand, library_top, library_bottom (a move into a library by its recorded position), face_changed (any face change, transform included), phased_out, blinked (onto the battlefield after leaving it in the same record), countered, entered (onto the battlefield otherwise: a permanent spell resolving, a reanimation, a land put onto the battlefield), shuffled_into_library, to_command, ceased_to_exist (a token or copy leaving the zones), phased_in. A move into a library with neither position nor shuffle, or to the stack or another zone, is unknown. Cost halves write died, exiled, to_hand for what they sacrificed, discarded, exiled, returned | stayed: effect, rewrite, combat |
 | `tap_state` | 1 tapped, 0 untapped (`tapped`/`untapped`; cost halves' tapped/untapped; the declared attacker of an anchored attackers record) | none |
-| `damage_taken` | count: damage marked (minus damage healed); damage dealt as -1/-1 counters goes to the counter field | 0: effect, rewrite, combat |
+| `damage_taken` | count: damage marked (minus damage healed); damage dealt as -1/-1 counters goes to the counter ladder | 0: effect, rewrite, combat |
 | `power_delta`, `toughness_delta` | signed: `pt_change` deltas; a continuous contribution's boost | 0: effect, rewrite, combat, continuous |
 | `pt_duration` | instant, end_of_turn, permanent; unknown when the entity's P/T changes last different times | none |
-| `counters_delta_<type>` | signed delta per named counter type, cost halves included (see the family below); keyword counters and unlisted types in `counters_delta_other` | 0: effect, rewrite, combat |
+| `counters_changed` | binary: the permanent's counters changed (some type's added minus removed is not zero), cost halves included | 0: effect, rewrite, combat |
+| `counters_delta` | signed: counters added minus counters removed, all types together; trained only where `counters_changed` is 1 | none |
+| `counters_split` | split: how the total's counters divide among the counter types below and `other` (a softmax); trained only where `counters_changed` is 1 | none |
 | `types_gained`, `types_lost` | multi-binary over the ten card types (a card type lost takes its subtypes) | 0: effect, rewrite, combat, continuous |
 | `subtypes_gained`, `subtypes_lost` | multi-binary over Forge's 565 subtypes | 0: effect, rewrite, combat, continuous |
 | `supertypes_gained`, `supertypes_lost` | multi-binary: basic, legendary, snow, world | 0: effect, rewrite, combat, continuous |
@@ -200,7 +202,7 @@ Player fields:
 | `rad_delta` | signed: rad counters | 0: effect, rewrite, combat |
 | `energy_delta` | signed | 0: effect, rewrite, combat |
 
-Counter-type family `counters_delta_<type>` (card scope only; a player's counters reach only
+Counter-type readings `counters_delta_<type>` (card scope only; a player's counters reach only
 `poison_delta`, `energy_delta`, `rad_delta`): m1m1 p1p1 loyalty acorn acquired_taste aegis age aim
 arrow arrowhead awakening bait blaze blessing blight blood bloodline bloodstain bore bounty brain
 bribery brick burden cage carrion charge chorus coin collection component conqueror contested
@@ -219,8 +221,9 @@ scream scroll shell shield shred silver skewer sleep slumber sleight slime soul 
 stash storage story strife study stun supply takeover task theft tide time tower training trap
 treasure unity unlock valor velocity verse vitality vortex voyage wage winch wind wish wreck
 contract energy experience poison rad ticket, and `other` (keyword counters such as a flying
-counter, and any unlisted type). The family is one loss term, `counters_delta`: its fields'
-losses are summed under one denominator. Mana-colour readings `mana_delta_<colour>`
+counter, and any unlisted type): no field of their own, each read off `counters_changed`,
+`counters_delta` and `counters_split`, the type's expected signed change; a heads line may
+name them. Mana-colour readings `mana_delta_<colour>`
 (`mana_delta_w`, `mana_delta_u`, `mana_delta_b`, `mana_delta_r`, `mana_delta_g`,
 `mana_delta_c`): no field of their own, each read off `mana_changed`, `mana_delta` and
 `mana_split`, the colour's expected signed change; a heads line may name them.

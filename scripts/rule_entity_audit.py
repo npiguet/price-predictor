@@ -52,7 +52,7 @@ from effects.domain.output_layout import (
     CREATED_SLOT_WIDTH,
     FIELDS_BY_NAME,
     GLOBAL_LAYOUT,
-    MANA_READINGS,
+    READINGS,
     VERDICT_LAYOUT,
     CreatedSlot,
     FieldSpec,
@@ -81,7 +81,7 @@ ENTITY, GATE, RECORD, UNREAD = "entity", "gate", "record", "unread"
 def output_level(output: str) -> str:
     if output == GATE_OUTPUT:
         return GATE
-    if output in FIELDS_BY_NAME or output in MANA_READINGS:
+    if output in FIELDS_BY_NAME or output in READINGS:
         return ENTITY
     if _is_record_level(output):
         return RECORD

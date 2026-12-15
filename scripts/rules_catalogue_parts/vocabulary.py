@@ -14,7 +14,6 @@ OUTPUT_STATUS = rule_catalogue.OUTPUT_STATUS
 INPUT_STATUS = rule_catalogue.INPUT_STATUS
 # Derived from the model's own layout rather than kept by hand.
 HEAD_OUTPUTS = rule_catalogue.head_outputs()
-HEAD_OUTPUT_PREFIXES = rule_catalogue.HEAD_OUTPUT_PREFIXES
 OUTPUT_TAGS = rule_catalogue.OUTPUT_TAGS
 INPUT_TAGS = rule_catalogue.INPUT_TAGS
 FORK_OPERATIONS = rule_catalogue.FORK_OPERATIONS

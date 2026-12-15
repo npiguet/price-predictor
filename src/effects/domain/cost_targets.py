@@ -34,10 +34,12 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from effects.domain.output_layout import (
+    COUNTER_LADDER,
     ZONE_OUTCOMES,
     HeadField,
+    Ladder,
     ZoneOutcome,
-    counter_delta_field,
+    counter_class,
 )
 from effects.domain.records import ActivationPayload, Costs, EffectRecord
 from effects.domain.state_snapshot import EntityState, Zone
@@ -104,6 +106,12 @@ class _Reached:
     def forget(self, name: str) -> None:
         """What the payment left unknown, not kept."""
 
+    def add_to(self, ladder: Ladder, index: int, amount: float) -> None:
+        """What the payment wrote, not kept."""
+
+    def forget_ladder(self, ladder: Ladder) -> None:
+        """What the payment left unknown, not kept."""
+
 
 def _source(record: EffectRecord) -> EntityState | None:
     source = record.state.refs.source
@@ -119,9 +127,9 @@ def _paid_counters(entry, source: EntityState, counters: dict[str, int]) -> None
     _paid(entry)
     for counter, delta in counters.items():
         if _source_bore(source, counter, delta):
-            entry.add(counter_delta_field(counter), delta)
+            entry.add_to(COUNTER_LADDER, counter_class(counter), delta)
         else:
-            entry.forget(counter_delta_field(counter))
+            entry.forget_ladder(COUNTER_LADDER)
 
 
 def _source_bore(source: EntityState, counter: str, delta: int) -> bool:

@@ -142,8 +142,9 @@ class HeadField(StrEnum):
     POWER_DELTA = "power_delta"
     TOUGHNESS_DELTA = "toughness_delta"
     PT_DURATION = "pt_duration"
-    #: The generated counter field a counter type the layout does not list lands in.
-    COUNTERS_DELTA_OTHER = "counters_delta_other"
+    COUNTERS_CHANGED = "counters_changed"
+    COUNTERS_DELTA = "counters_delta"
+    COUNTERS_SPLIT = "counters_split"
     TYPES_GAINED = "types_gained"
     TYPES_LOST = "types_lost"
     COLORS_GAINED = "colors_gained"
@@ -257,10 +258,6 @@ class FieldSpec:
     #: legal target that nothing affected, and a playability record trains
     #: no gate at all.
     gated: bool = True
-    #: The loss term the field's loss is summed into, where it shares one
-    #: with the fields of its kind (every counter type's
-    #: :data:`COUNTERS_DELTA_TERM`); None for a term of its own.
-    loss_term: str | None = None
     #: The supervising classes whose records give the silent value: every one
     #: but a cost half, which supervises only what its payment wrote.
     silent_by: frozenset[SamplingClass] = field(init=False, repr=False, compare=False)
@@ -271,12 +268,6 @@ class FieldSpec:
         if not isinstance(self.type, FieldType):
             raise ValueError(f"unhandled field type {self.type}")
         object.__setattr__(self, "silent_by", self.supervised_by - _COST_HALVES)
-
-    @property
-    def term(self) -> str:
-        """The loss term the field's loss is summed into, with one
-        denominator (FR-062): its own name unless it shares one."""
-        return self.loss_term or str(self.name)
 
     @property
     def arity(self) -> int:
@@ -319,91 +310,98 @@ class FieldSpec:
         return self.scope.covers(scope) and record_class in self.silent_by
 
 
-#: The counter type named for the generated field every counter type the
-#: layout does not list lands in, :attr:`HeadField.COUNTERS_DELTA_OTHER`.
+#: The counter type every counter type the layout does not list is read
+#: under, the last class of :data:`COUNTER_LADDER`.
 OTHER_COUNTER = "OTHER"
 
 
-#: The one loss term every counter type's field is summed into, as a
-#: multi-binary field's members are: an event moves one or two of the 232
-#: types, and a term per type gives each rare type a denominator of its own,
-#: clamped at ``--deviance-floor``.
-COUNTERS_DELTA_TERM = "counters_delta"
-
-
-def counter_field(counter_type: str) -> str:
-    """The generated per-entity field one counter type's changes land in."""
-    return f"counters_delta_{counter_type.lower().replace(' ', '_')}"
-
-
-#: The counter types with a signed-delta output each (root spec § 11.3):
-#: every named counter Forge defines. A keyword counter has none; what it
-#: grants reaches ``keywords_gained`` through the keyword change it makes, and
-#: its count lands in :attr:`HeadField.COUNTERS_DELTA_OTHER` with every type
-#: this list lacks.
+#: The counter types the counter ladder splits a change over (root spec
+#: § 11.3): every named counter Forge defines, then :data:`OTHER_COUNTER`. A
+#: keyword counter has no class of its own; what it grants reaches
+#: ``keywords_gained`` through the keyword change it makes, and its count
+#: lands in :data:`OTHER_COUNTER` with every type this list lacks.
 OUTPUT_COUNTER_TYPES: tuple[str, ...] = NAMED_COUNTERS
 
 
-_OUTPUT_COUNTERS = frozenset(OUTPUT_COUNTER_TYPES)
+@dataclass(frozen=True)
+class Ladder:
+    """Three per-entity fields predicting one amount that divides among
+    classes, each trained only where the one before it fires: whether it
+    changed (``changed``, a binary with a silent 0), by how much in all,
+    signed (``total``), and how that total divides among the classes
+    (``split``, a softmax). A unit of the amount has exactly one class, as a
+    mana has one colour and a counter one type. The rule map's per-class
+    outputs (``mana_delta_w``) are its readings, no fields of their own."""
+
+    changed: str
+    total: str
+    split: str
+    classes: tuple[str, ...]
+    #: A reading's name is this prefix and its class, lower case.
+    reading_prefix: str
+
+    @property
+    def fields(self) -> tuple[str, str, str]:
+        return (self.changed, self.total, self.split)
+
+    def reading(self, cls: str) -> str:
+        """The output name one class's change is read under."""
+        return f"{self.reading_prefix}{cls.lower().replace(' ', '_')}"
+
+    def readings(self) -> dict[str, int]:
+        """``reading -> its class's index``."""
+        return {self.reading(cls): i for i, cls in enumerate(self.classes)}
 
 
-def counter_delta_field(raw: str) -> str:
-    """The generated field a change of counter type ``raw``, in any spelling
-    Forge writes, lands in: its own, or :attr:`HeadField.COUNTERS_DELTA_OTHER`
-    for a type the layout does not list."""
+#: A player's mana pool change, split over the colours.
+MANA_LADDER = Ladder(
+    HeadField.MANA_CHANGED, HeadField.MANA_DELTA, HeadField.MANA_SPLIT,
+    classes=COLORS, reading_prefix="mana_delta_",
+)
+#: A permanent's counter change, split over the counter types: nearly every
+#: change moves one type, and a term per type gave each rare type a
+#: denominator of its own, clamped at ``--deviance-floor``.
+COUNTER_LADDER = Ladder(
+    HeadField.COUNTERS_CHANGED, HeadField.COUNTERS_DELTA, HeadField.COUNTERS_SPLIT,
+    classes=(*OUTPUT_COUNTER_TYPES, OTHER_COUNTER), reading_prefix="counters_delta_",
+)
+LADDERS: tuple[Ladder, ...] = (MANA_LADDER, COUNTER_LADDER)
+#: ``reading -> (its ladder, its class's index)``, for every ladder.
+READINGS: dict[str, tuple[Ladder, int]] = {
+    name: (ladder, index) for ladder in LADDERS for name, index in ladder.readings().items()
+}
+
+_COUNTER_CLASSES = {cls: i for i, cls in enumerate(COUNTER_LADDER.classes)}
+
+
+def counter_class(raw: str) -> int:
+    """The index in :data:`COUNTER_LADDER`'s classes a change of counter type
+    ``raw``, in any spelling Forge writes, is split under: its own, or
+    :data:`OTHER_COUNTER`'s for a type the layout does not list."""
     counter = normalize_counter_type(raw)
-    if counter in _OUTPUT_COUNTERS:
-        return counter_field(counter)
-    return HeadField.COUNTERS_DELTA_OTHER
+    return _COUNTER_CLASSES.get(counter, _COUNTER_CLASSES[OTHER_COUNTER])
 
 
-def mana_reading(color: str) -> str:
-    """The output name one colour's mana change is read under
-    (``mana_delta_w``): a reading of :data:`MANA_LADDER`, no field of its own."""
-    return f"mana_delta_{color.lower()}"
-
-
-#: The three fields a player's mana pool change is predicted by, each one
-#: trained only where the one before it fires: whether the pool changed
-#: (``mana_changed``), by how much in all, signed (``mana_delta``), and how
-#: that total divides among the colours (``mana_split``, a softmax over
-#: :data:`COLORS`).
-MANA_LADDER: tuple[str, ...] = ("mana_changed", "mana_delta", "mana_split")
-#: ``mana_delta_<colour> -> its colour's index in`` :data:`COLORS`: the
-#: per-colour readings the rule map names, each read off :data:`MANA_LADDER`.
-MANA_READINGS: dict[str, int] = {mana_reading(color): i for i, color in enumerate(COLORS)}
+def counter_reading(counter_type: str) -> str:
+    """The output one counter type's change is read under (``counters_delta_p1p1``)."""
+    return COUNTER_LADDER.reading(counter_type)
 
 
 def output_fields(output: str) -> tuple[str, ...]:
-    """The per-entity fields an output name trains and reads: a mana
-    reading's ladder, or the output itself."""
-    return MANA_LADDER if output in MANA_READINGS else (output,)
+    """The per-entity fields an output name trains and reads: a reading's
+    ladder, or the output itself."""
+    found = READINGS.get(output)
+    return found[0].fields if found else (output,)
 
 
-def _counter_fields() -> tuple[FieldSpec, ...]:
-    return tuple(
-        FieldSpec(
-            name=counter_field(name),
-            type=FieldType.SIGNED_DELTA,
-            scope=FieldScope.PERMANENT,
-            group=FieldGroup.SPARSE,
-            supervised_by=_PAID,
-            silent=0.0,
-            loss_term=COUNTERS_DELTA_TERM,
-        )
-        for name in (*OUTPUT_COUNTER_TYPES, OTHER_COUNTER)
-    )
-
-
-def _mana_fields() -> tuple[FieldSpec, ...]:
-    """:data:`MANA_LADDER`: ``mana_changed`` takes its silent 0 wherever a
-    player field does; ``mana_delta`` and ``mana_split`` have no silent value,
-    so they train only where the pool changed and the record wrote them."""
-    changed, delta, split = (HeadField(name) for name in MANA_LADDER)
+def _ladder_fields(ladder: Ladder, scope: FieldScope, **settings) -> tuple[FieldSpec, ...]:
+    """A ladder's three fields: ``changed`` takes its silent 0 where the
+    scope's fields do; the total and the split have no silent value, so they
+    train only where the amount changed and the record wrote them."""
     return (
-        FieldSpec(changed, FieldType.BINARY, FieldScope.PLAYER, silent=0.0),
-        FieldSpec(delta, FieldType.SIGNED_DELTA, FieldScope.PLAYER),
-        FieldSpec(split, FieldType.SPLIT, FieldScope.PLAYER, classes=COLORS),
+        FieldSpec(ladder.changed, FieldType.BINARY, scope, silent=0.0, **settings),
+        FieldSpec(ladder.total, FieldType.SIGNED_DELTA, scope, **settings),
+        FieldSpec(ladder.split, FieldType.SPLIT, scope, classes=ladder.classes, **settings),
     )
 
 
@@ -444,7 +442,8 @@ PER_ENTITY_FIELDS: tuple[FieldSpec, ...] = (
     FieldSpec(HeadField.PT_DURATION, FieldType.CATEGORICAL, FieldScope.PERMANENT,
               classes=DURATIONS, group=FieldGroup.SPARSE,
               supervised_by=_STATIC_CHANNELS),
-    *_counter_fields(),
+    *_ladder_fields(COUNTER_LADDER, FieldScope.PERMANENT,
+                    group=FieldGroup.SPARSE, supervised_by=_PAID),
     FieldSpec(HeadField.TYPES_GAINED, FieldType.MULTI_BINARY, FieldScope.PERMANENT,
               classes=CARD_TYPES, group=FieldGroup.SPARSE,
               supervised_by=_STATIC_CHANNELS, silent=0.0),
@@ -480,7 +479,7 @@ PER_ENTITY_FIELDS: tuple[FieldSpec, ...] = (
               classes=LIBRARY_EVENTS, silent=0.0),
     # Not in FR-077's player group, but gate 2's infect row needs it.
     FieldSpec(HeadField.POISON_DELTA, FieldType.SIGNED_DELTA, FieldScope.PLAYER, silent=0.0),
-    *_mana_fields(),
+    *_ladder_fields(MANA_LADDER, FieldScope.PLAYER),
     # ── legality bits: only a payload's own marks set them, gate or no gate ──
     FieldSpec(HeadField.TARGET_LEGAL, FieldType.BINARY, FieldScope.LEGALITY,
               supervised_by=_DECISIONS, gated=False),
@@ -586,14 +585,8 @@ FIELDS_BY_NAME: dict[str, FieldSpec] = {s.name: s for s in PER_ENTITY_FIELDS}
 #: The gate's name among the per-entity head's loss terms.
 GATE_TERM = "gate"
 #: The per-entity head's loss terms in the order a per-term vector holds them:
-#: the gate, then each field's term (:attr:`FieldSpec.term`) where its first
-#: field stands in head order.
-PER_ENTITY_TERMS: tuple[str, ...] = (GATE_TERM, *dict.fromkeys(s.term for s in PER_ENTITY_FIELDS))
-#: ``term -> the fields summed into it``, in head order, the gate's none.
-PER_ENTITY_TERM_FIELDS: dict[str, tuple[str, ...]] = {
-    term: tuple(str(s.name) for s in PER_ENTITY_FIELDS if s.term == term)
-    for term in PER_ENTITY_TERMS[1:]
-}
+#: the gate, then every field in head order.
+PER_ENTITY_TERMS: tuple[str, ...] = (GATE_TERM, *(str(s.name) for s in PER_ENTITY_FIELDS))
 
 
 def _dispersed_fields() -> tuple[str, ...]:

@@ -38,9 +38,9 @@ from effects.domain.damage_step_keywords import (
     DamageStepKeyword,
     KeywordEffect,
 )
-from effects.domain.effect_targets import RecordTargets, derive_targets
+from effects.domain.effect_targets import RecordTargets, derive_targets, ladder_amount
 from effects.domain.evaluation_report import CheckName, CheckResult, CheckStatus
-from effects.domain.output_layout import ZONE_OUTCOMES, HeadField
+from effects.domain.output_layout import READINGS, ZONE_OUTCOMES, HeadField
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +74,8 @@ def observed_value(targets: RecordTargets, effect: KeywordEffect, subject: str) 
     entry = targets.get(subject)
     if entry is None or not entry.affected:
         return 0.0
+    if effect.field in READINGS:
+        return ladder_amount(entry, *READINGS[effect.field])
     if effect.field in entry.unknown:
         return None
     value = entry.fields.get(effect.field)

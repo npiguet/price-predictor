@@ -60,7 +60,7 @@ from effects.domain.output_layout import (
     GATE_INDEX,
     GATE_TERM,
     GLOBAL_LAYOUT,
-    PER_ENTITY_TERMS,
+    PER_ENTITY_FIELDS,
     PER_ENTITY_WIDTH,
     VERDICT_LAYOUT,
     CreatedTerm,
@@ -100,11 +100,11 @@ HeadLosses = dict[str, dict[str, float]]
 
 def deviance_terms() -> frozenset[str]:
     """Every term a floor can be reported for, by its deviance item name
-    (``selection_set.deviance_item``): each per-entity term and the gate,
+    (``selection_set.deviance_item``): each per-entity field and the gate,
     each verdict and global field, each created-objects term. A frozen
     deviance item outside it names a term of another output layout."""
     terms = {
-        PER_ENTITY: PER_ENTITY_TERMS,
+        PER_ENTITY: (*(spec.name for spec in PER_ENTITY_FIELDS), GATE_TERM),
         **{head: tuple(spec.name for spec in layout.fields)
            for head, layout in RECORD_LAYOUTS.items()},
         Head.CREATED_OBJECTS.value: CREATED_TERMS,
@@ -342,27 +342,18 @@ def _per_entity_losses(sample: TargetSample, fields: tuple[FieldSpec, ...],
         target = sample.supervised(spec.name)
         if target is None:
             continue
-        # A term several fields share sums their floors, each field at its
-        # own best constant, as the loss sums their losses.
-        losses[spec.term] = losses.get(spec.term, 0.0) + _field_floor(
-            spec, target, vector, log_dispersion, sample) / records
+        if _degenerate(target):
+            losses[spec.name] = 0.0
+            continue
+        start, end = FIELD_SLICES[spec.name]
+        dispersion = (
+            log_dispersion[DISPERSION_INDEX[spec.name]] if spec.type.has_magnitude else None
+        )
+        losses[spec.name] = _weighted_sum(FIELD_KINDS[spec.type].terms(
+            vector[start:end].expand(target.shape[0], end - start), target,
+            FieldScoring(spec.arity, MAGNITUDE_CAP, dispersion),
+        ), sample.weights(spec.name)) / records
     return losses
-
-
-def _field_floor(spec: FieldSpec, target: torch.Tensor, vector: torch.Tensor,
-                 log_dispersion: torch.Tensor, sample: TargetSample) -> float:
-    """One field's constant-prediction loss summed over the sample; zero
-    for a field whose targets never vary."""
-    if _degenerate(target):
-        return 0.0
-    start, end = FIELD_SLICES[spec.name]
-    dispersion = (
-        log_dispersion[DISPERSION_INDEX[spec.name]] if spec.type.has_magnitude else None
-    )
-    return _weighted_sum(FIELD_KINDS[spec.type].terms(
-        vector[start:end].expand(target.shape[0], end - start), target,
-        FieldScoring(spec.arity, MAGNITUDE_CAP, dispersion),
-    ), sample.weights(spec.name))
 
 
 def constant_predictor_floor(

@@ -6,9 +6,11 @@ import pytest
 
 from effects.domain.forge_vocabularies import KEYWORD_COUNTERS, NAMED_COUNTERS
 from effects.domain.output_layout import (
+    COUNTER_LADDER,
     DURATIONS,
     FIELD_SLICES,
     FIELDS_BY_NAME,
+    OTHER_COUNTER,
     PER_ENTITY_FIELDS,
     PER_ENTITY_WIDTH,
     ZONE_OUTCOMES,
@@ -42,14 +44,12 @@ class TestFieldLayout:
                 "library_events"} <= player
         assert {"mana_changed", "mana_delta", "mana_split"} <= player
 
-    def test_every_named_counter_has_a_delta_plus_a_catch_all(self):
-        """Root spec § 11.3: a signed delta per named counter, a keyword
-        counter none (it lands in the catch-all)."""
-        counters = [s for s in PER_ENTITY_FIELDS if s.name.startswith("counters_delta_")]
-        assert len(counters) == len(NAMED_COUNTERS) + 1
-        names = {s.name for s in counters}
-        assert "counters_delta_p1p1" in names and "counters_delta_acquired_taste" in names
-        assert not {f"counters_delta_{k}" for k in KEYWORD_COUNTERS} & names
+    def test_the_counter_ladder_splits_over_every_named_counter_and_a_catch_all(self):
+        """Root spec § 11.3: a class per named counter, a keyword counter
+        none (it lands in the catch-all)."""
+        assert COUNTER_LADDER.classes == (*NAMED_COUNTERS, OTHER_COUNTER)
+        assert not set(KEYWORD_COUNTERS) & set(COUNTER_LADDER.classes)
+        assert not [s.name for s in PER_ENTITY_FIELDS if s.name.startswith("counters_delta_")]
 
 
 class TestFieldActivation:

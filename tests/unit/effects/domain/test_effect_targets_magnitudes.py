@@ -78,7 +78,7 @@ class TestMagnitudes:
             Event(type=EventType.COUNTER_CHANGE, subjects=("E1",),
                   params={"counter_type": "P1P1", "delta": 2, "mode": mode}),
         ))
-        assert targets["E1"].fields["counters_delta_p1p1"] == -2.0
+        assert targets["E1"].fields["counters_delta"] == -2.0
 
     def test_gaining_hexproof_from_a_quality_sets_the_hexproof_column(self):
         from effects.domain.output_vocabularies import KEYWORDS_CHANGED
@@ -89,20 +89,6 @@ class TestMagnitudes:
         ))
         vector = targets["E1"].fields["keywords_gained"]
         assert vector[KEYWORDS_CHANGED.index("hexproof")] == 1.0
-
-    def test_a_tracked_counter_type_gets_its_own_field(self):
-        targets = derive_targets(_resolution(
-            Event(type=EventType.COUNTER_CHANGE, subjects=("E1",),
-                  params={"counter_type": "P1P1", "delta": 2}),
-        ))
-        assert targets["E1"].fields["counters_delta_p1p1"] == 2.0
-
-    def test_an_untracked_counter_type_falls_into_the_catch_all(self):
-        targets = derive_targets(_resolution(
-            Event(type=EventType.COUNTER_CHANGE, subjects=("E1",),
-                  params={"counter_type": "FLYING", "delta": 1}),
-        ))
-        assert targets["E1"].fields["counters_delta_other"] == 1.0
 
     def test_a_pt_change_splits_into_two_fields(self):
         targets = derive_targets(_resolution(

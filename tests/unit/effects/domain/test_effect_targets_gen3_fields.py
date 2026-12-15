@@ -8,6 +8,7 @@ import pytest
 from effects.domain.effect_targets import derive_targets
 from effects.domain.event_schema import Event, EventType
 from effects.domain.input_vocabularies import CARD_TYPES
+from effects.domain.output_layout import COUNTER_LADDER
 from effects.domain.records import (
     ContinuousPayload,
     Contribution,
@@ -22,6 +23,14 @@ from tests.unit.effects.domain.effect_targets_support import (
     _resolution,
     _spec,
 )
+
+
+def _counter_split(**amounts: float) -> list[float]:
+    """The counter ladder's split with each named type's amount."""
+    split = [0.0] * len(COUNTER_LADDER.classes)
+    for counter, amount in amounts.items():
+        split[COUNTER_LADDER.classes.index(counter)] = amount
+    return split
 
 
 class TestBasePowerAndToughness:
@@ -204,7 +213,8 @@ class TestGen3EventFields:
         (EventType.REMOVED_FROM_COMBAT, "E1", {}, {"removed_from_combat": 1}),
         (EventType.TEXT_CHANGE, "E1", {}, {"text_changed": 1}),
         (EventType.COUNTER_CHANGE, "E1", {"counter_type": "PAGE", "delta": 1},
-         {"counters_delta_page": 1.0}),
+         {"counters_changed": 1.0, "counters_delta": 1.0,
+          "counters_split": _counter_split(PAGE=1.0)}),
         (EventType.ABILITY_CHANGE, "E1", {"abilities": "ABPump,ABTap", "removed": True},
          {"abilities_gained": 2.0, "abilities_lost": 1}),
     ])

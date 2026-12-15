@@ -14,10 +14,10 @@ from collections.abc import Callable, Iterable
 
 from effects.domain.damage_step_keywords import KeywordEffect
 from effects.domain.event_schema import Event, EventType
-from effects.domain.output_layout import HeadField, counter_field
+from effects.domain.output_layout import HeadField, counter_reading
 
 _DEATH_ZONES = frozenset({"graveyard", "exile"})
-_M1M1 = counter_field("M1M1")
+_M1M1 = counter_reading("M1M1")
 
 
 def _delta_has_sign(event: Event, direction: int) -> bool:

@@ -184,36 +184,3 @@ def test_a_record_heads_items_weigh_each_copy_as_the_mask_weighs_its_output() ->
         assert out[item]["hard"] == pytest.approx([0.0, *whole[item]["hard"][1:]])
         assert out[item]["soft"] == pytest.approx(
             [share * whole[item]["soft"][0], *whole[item]["soft"][1:]])
-
-
-def test_every_counter_fields_losses_sum_into_one_item() -> None:
-    """The counter types share one loss term, so they are one deviance item:
-    each record's item is its fields' losses summed, each at its own fit."""
-    from effects.domain.output_layout import COUNTERS_DELTA_TERM, counter_field
-
-    p1p1, charge = counter_field("P1P1"), counter_field("CHARGE")
-    values = {p1p1: {"a": [1, 0], "b": [0, 0]}, charge: {"a": [0, 0], "b": [2, 0]}}
-
-    def prepare(records):
-        gate = torch.ones(len(records), 2)
-        targets = {name: torch.tensor([by[r.record_id] for r in records], dtype=torch.float32)
-                   for name, by in values.items()}
-        ones = torch.ones_like(gate, dtype=torch.bool)
-        return EntityTargetBatch(
-            gate=gate, fields=EntityFieldTargets(targets, {name: ones for name in targets}),
-            mask=torch.ones_like(gate), index=torch.zeros_like(gate, dtype=torch.long),
-        ), {}
-
-    records = [_Record("a", "g"), _Record("b", "g")]
-
-    def read(fields):
-        return TargetDevianceLosses(prepare, {}, settings=DevianceSettings(
-            fields=fields, weights_of=lambda record, mode: _Weights())).losses(records)
-
-    together = read((FIELDS_BY_NAME[p1p1], FIELDS_BY_NAME[charge]))
-    assert p1p1 not in together and charge not in together
-    alone = [read((FIELDS_BY_NAME[name],))[COUNTERS_DELTA_TERM]["soft"]
-             for name in (p1p1, charge)]
-    assert together[COUNTERS_DELTA_TERM]["soft"] == pytest.approx(
-        [a + b for a, b in zip(*alone)], rel=1e-6)
-    assert all(value > 0 for value in together[COUNTERS_DELTA_TERM]["soft"])

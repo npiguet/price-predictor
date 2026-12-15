@@ -1113,6 +1113,19 @@ The outputs of `rules/gen3-fields.json` the model has, every one but `out.game_l
   `mana_delta_<colour>` is read off the three: the probability the pool changed, times the
   expected total, times the colour's share; its target is the colour's amount, signed as
   the total.
+- A permanent's counter change is three fields of the same shape, each trained only where
+  the one before it fires:
+
+  | field | type | trained |
+  |---|---|---|
+  | `counters_changed` | binary: the permanent's counters changed | every permanent row; silent 0 |
+  | `counters_delta` | signed delta: counters added minus counters removed, all types together | where the counters changed |
+  | `counters_split` | split of the total's counters over every named counter type, then other | where the counters changed |
+
+  Counters whose per-type sums are all zero did not change. Counters that move one type
+  down as another goes up have no split, and their `counters_split` is unknown. A keyword
+  counter and a type the list lacks are split as other. A rule-map output
+  `counters_delta_<type>` is read off the three as `mana_delta_<colour>` is.
 - Each created-objects group carries a binary for being controlled by a player other than
   the actor, its subtypes, its counters per type, and a group kind for effect objects (an
   emblem and a delayed trigger are each one). A record's continuous effects group by their
@@ -1143,10 +1156,10 @@ The outputs of `rules/gen3-fields.json` the model has, every one but `out.game_l
   Any subtype and any keyword can be gained or removed, so neither list depends on the corpus.
   `scripts/scan_output_vocabularies.py` writes them from Forge, and with them the output widths
   (565 subtypes and 203 keywords).
-- With those lists the per-entity head is 2,623 columns (296 fields, 932 of the columns for
-  the 233 counter fields), each created-objects slot 801 columns (3,205 for the head), the
+- With those lists the per-entity head is 1,929 columns (66 fields, 238 of the columns for
+  the counter fields), each created-objects slot 801 columns (3,205 for the head), the
   verdict head 169, the global head 7 and the value head 541.
-- Every named counter other than a keyword counter gets a signed-delta output.
+- Every named counter other than a keyword counter is a class of `counters_split`.
 - `tap_state` is supervised on the anchor of an attackers record carrying
   `tapped_by_attack`: tapped where it is true, unchanged where it is false. The record
   supervises no other output beside its legality outputs.
@@ -1350,10 +1363,6 @@ added.
 
 - Each output field's loss is divided by the loss of its constant prediction on the same
   records, with that denominator clamped below at `--deviance-floor`.
-- The per-entity counter fields, `counters_delta_<type>` for every counter type and
-  `counters_delta_other`, are one term, `counters_delta`: their losses are summed and
-  divided by one denominator, the sum of each field's constant-prediction loss. Each field
-  keeps its own columns, targets and dispersion.
 - The constant prediction is computed under the same distribution as the field's own
   loss.
 - The records are a seeded sample of training steps, prepared as training prepares them:
@@ -1407,7 +1416,7 @@ and the gen-2 spec's patience and `resume-best.pt` rules, which read that loss.
   - the rule tests (§ 14.4), each rule counting equally;
   - the mean of every output field's explained deviance, each field counting equally. The
     output fields are the ones § 13.2 divides, in every shipped head: the per-entity
-    fields and gate, the counter fields as their one term, the verdict and global fields, and the created-objects head's terms
+    fields and gate, the verdict and global fields, and the created-objects head's terms
     (§ 11.3). A field whose constant-prediction loss is at or below `--deviance-floor` is
     left out of the mean. A selection set keeping a field no shipped head has (one frozen
     against another output layout) is refused when the score starts, naming the field.

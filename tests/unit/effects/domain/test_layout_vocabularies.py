@@ -33,8 +33,7 @@ from effects.domain.output_layout import (
     VALUE_WIDTH,
     VERDICT_WIDTH,
     ZONE_OUTCOMES,
-    HeadField,
-    counter_field,
+    counter_reading,
 )
 from effects.domain.output_vocabularies import KEYWORDS_CHANGED, SUBTYPES_CHANGED
 from effects.domain.slot_widths import layout_widths
@@ -62,16 +61,17 @@ def test_a_derived_vocabulary_is_its_literal_tuple_of_plain_strings(derived, lit
     assert all(type(member) is str for member in derived)
 
 
-def test_the_generated_counter_fields_keep_their_names():
-    assert counter_field("M1M1") == "counters_delta_m1m1"
-    assert counter_field(OTHER_COUNTER) == HeadField.COUNTERS_DELTA_OTHER == "counters_delta_other"
+def test_the_counter_readings_keep_their_names():
+    assert counter_reading("M1M1") == "counters_delta_m1m1"
+    assert counter_reading(OTHER_COUNTER) == "counters_delta_other"
 
 
 def test_the_heads_keep_their_widths():
     """Gen-3's widths (root spec § 11.3) over every subtype and keyword Forge
-    knows: 565 subtypes and 203 keywords. The per-entity head is 1,087 columns
+    knows: 565 subtypes and 203 keywords. The per-entity head is 393 columns
     beside the lists plus a gained and a lost column per subtype and keyword
-    (932 of the 1,132 for the 233 counter fields); a created-objects slot is 33
+    (238 of the 393 for the counter ladder: whether, a signed total of four
+    columns, a split over 233 counter types); a created-objects slot is 33
     columns beside the lists plus one per subtype and keyword, and the head holds
     four slots and one column besides. The verdict head's 169 are 136 for the
     cost adjustment's 34 mana symbols and 4 for the resolution outcome (FR-052:
@@ -79,7 +79,7 @@ def test_the_heads_keep_their_widths():
     Forge adds a subtype or a keyword and the lists are regenerated."""
     listed = len(SUBTYPES_CHANGED) + len(KEYWORDS_CHANGED)
     assert (len(SUBTYPES_CHANGED), len(KEYWORDS_CHANGED)) == (565, 203)
-    assert PER_ENTITY_WIDTH == 1087 + 2 * listed
+    assert PER_ENTITY_WIDTH == 393 + 2 * listed
     assert CREATED_SLOT_WIDTH == 33 + listed
     assert CREATED_OBJECTS_WIDTH == 4 * CREATED_SLOT_WIDTH + 1
     assert VERDICT_WIDTH == 169
@@ -176,7 +176,6 @@ _RECORDED_THROUGH = {
     "OVERLAY_KEYWORDS": "keywords_changed, which begins with them",
     "FAMILIES": "relation_types, derived from them",
     "PER_ENTITY_TERMS": "per_entity_head",
-    "MANA_LADDER": "per_entity_head, its three fields",
     "DISPERSED_FIELDS": "per_entity_head, the fields' types",
     "CREATED_SLOT_COLUMNS": "created_objects_head, each under its term",
     "CREATED_TERMS": "created_objects_head, each term before its columns",
@@ -275,20 +274,3 @@ def test_the_created_objects_head_records_its_terms_and_their_columns():
     assert [name.split("=", 1)[1] for name in recorded if "=" in name] == list(
         CREATED_SLOT_COLUMNS)
     assert f"subtypes=subtype_{SUBTYPES_CHANGED[0]}" in recorded
-
-
-def test_the_per_entity_head_records_the_term_each_counter_field_shares():
-    """Every counter type's field is summed into one loss term: a regrouping
-    changes the terms a run's denominators are keyed by, so it is recorded."""
-    from effects.domain.checkpoint_layout import LAYOUT_VOCABULARIES
-    from effects.domain.output_layout import (
-        COUNTERS_DELTA_TERM,
-        PER_ENTITY_TERM_FIELDS,
-        counter_field,
-    )
-
-    recorded = dict(LAYOUT_VOCABULARIES)["per_entity_head"]
-    shared = [name.split("~") for name in recorded if "~" in name]
-    assert {term for _, term in shared} == {COUNTERS_DELTA_TERM}
-    assert tuple(name for name, _ in shared) == PER_ENTITY_TERM_FIELDS[COUNTERS_DELTA_TERM]
-    assert f"{counter_field('P1P1')}~{COUNTERS_DELTA_TERM}" in recorded

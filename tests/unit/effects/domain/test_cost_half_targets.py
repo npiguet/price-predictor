@@ -32,6 +32,7 @@ import torch
 from effects.domain.effect_losses import EntityLossScoring, per_entity_loss
 from effects.domain.effect_targets import derive_targets
 from effects.domain.output_layout import (
+    COUNTER_LADDER,
     DISPERSED_FIELDS,
     FIELDS_BY_NAME,
     PER_ENTITY_FIELDS,
@@ -80,10 +81,16 @@ _SYLEX = f"{_PILOT_RUN}.2-mwt1pha2byfh.9957"
 _DIED = ZONE_OUTCOMES.index(ZoneOutcome.TO_GRAVEYARD)
 _EXILED = ZONE_OUTCOMES.index(ZoneOutcome.EXILED)
 _TO_HAND = ZONE_OUTCOMES.index(ZoneOutcome.TO_HAND)
-_LOYALTY = "counters_delta_loyalty"
-_M1M1 = "counters_delta_m1m1"
-_P1P1 = "counters_delta_p1p1"
-_OIL = "counters_delta_oil"
+#: The counter ladder's three fields, unknown together.
+_COUNTERS = set(COUNTER_LADDER.fields)
+
+
+def _loyalty(delta: float) -> dict[str, object]:
+    """The counter ladder's targets for a loyalty change of ``delta``."""
+    split = [0.0] * len(COUNTER_LADDER.classes)
+    split[COUNTER_LADDER.classes.index("LOYALTY")] = abs(delta)
+    return {COUNTER_LADDER.changed: 1.0, COUNTER_LADDER.total: delta,
+            COUNTER_LADDER.split: split}
 
 
 def _is_cost_half(record: EffectRecord) -> bool:
@@ -192,7 +199,7 @@ class TestWhatThePaymentDidTrains:
         record = _record(_TYVAR)
         tyvar = record.state.refs.source
         assert record.state.entity(tyvar).name == "Tyvar, Jubilant Brawler"
-        assert _scored(record) == {tyvar: {_LOYALTY: -2}}
+        assert _scored(record) == {tyvar: _loyalty(-2)}
 
     def test_counters_put_by_a_blight_cost_are_unknown_and_life_paid_scores_the_payer(self):
         """Champion of the Weird's blight 2 counts on a creature its payer
@@ -200,7 +207,7 @@ class TestWhatThePaymentDidTrains:
         record = _record(_CHAMPION)
         champion = record.state.entity(record.state.refs.source)
         assert _scored(record) == {champion.controller: {HeadField.LIFE_DELTA: -1}}
-        assert _unknown(record, champion.id) == {_M1M1}
+        assert _unknown(record, champion.id) == _COUNTERS
 
     def test_counters_put_as_a_loyalty_cost_score_the_planeswalker(self):
         """Hand-built: Tyvar's -2 as the +1 of a loyalty cost, which always
@@ -208,20 +215,18 @@ class TestWhatThePaymentDidTrains:
         record = _record(_TYVAR)
         tyvar = record.state.refs.source
         edited = _with_counters(record, {"LOYALTY": 1})
-        assert _scored(edited) == {tyvar: {_LOYALTY: 1}}
+        assert _scored(edited) == {tyvar: _loyalty(1)}
 
-    @pytest.mark.parametrize(("record_id", "counter", "field"), [
-        (_SPIDER, "P1P1", _P1P1), (_SYLEX, "OIL", _OIL)])
-    def test_counters_removed_that_the_source_did_not_hold_are_unknown(
-            self, record_id, counter, field):
+    @pytest.mark.parametrize(("record_id", "counter"), [(_SPIDER, "P1P1"), (_SYLEX, "OIL")])
+    def test_counters_removed_that_the_source_did_not_hold_are_unknown(self, record_id, counter):
         """Iron Spider, Stark Upgrade's ``RemoveAnyCounter`` of +1/+1 and The
         Filigree Sylex's oil came off other permanents: the source held fewer
-        than the payment removed, so its field is unknown, not the full net."""
+        than the payment removed, so its counter ladder is unknown, not the full net."""
         record = _record(record_id)
         source = record.state.entity(record.state.refs.source)
         assert source.counters[counter] < -record.payload.costs.counters[counter]
-        assert field not in _scored(record).get(source.id, {})
-        assert _unknown(record, source.id) == {field}
+        assert not _COUNTERS & set(_scored(record).get(source.id, {}))
+        assert _unknown(record, source.id) == _COUNTERS
 
     def test_life_paid_scores_the_payers_life_alone(self):
         record = _record(_BATS)

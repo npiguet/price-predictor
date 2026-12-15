@@ -8,7 +8,6 @@ from .ordering import rule_sort_key
 from .reading import read_jsonl
 from .triage import wanted_rules
 from .vocabulary import (
-    HEAD_OUTPUT_PREFIXES,
     HEAD_OUTPUTS,
     INPUT_STATUS,
     INPUT_TAGS,
@@ -18,11 +17,11 @@ from .vocabulary import (
 
 
 def _names_existing_output(output):
-    return output in HEAD_OUTPUTS or output.startswith(HEAD_OUTPUT_PREFIXES)
+    return output in HEAD_OUTPUTS
 
 
 def _is_known_output(output):
-    return output in HEAD_OUTPUTS or output.startswith(HEAD_OUTPUT_PREFIXES + OUTPUT_TAGS)
+    return output in HEAD_OUTPUTS or output.startswith(OUTPUT_TAGS)
 
 
 def _coverage_errors(rows, triage):

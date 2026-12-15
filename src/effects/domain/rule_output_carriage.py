@@ -45,7 +45,7 @@ from effects.domain.effect_targets import RecordTargets, derive_targets
 from effects.domain.output_layout import (
     FIELDS_BY_NAME,
     GLOBAL_LAYOUT,
-    MANA_READINGS,
+    READINGS,
     VERDICT_LAYOUT,
     FieldSpec,
     RecordHeadLayout,
@@ -58,7 +58,7 @@ from effects.domain.rule_mask import CREATED_OBJECTS_OUTPUT, GATE_OUTPUT
 def per_entity_output(output: str) -> bool:
     """Whether ``output`` is read at an entity: a per-entity field or the
     affected gate, never a verdict, global or created-objects output."""
-    return output == GATE_OUTPUT or output in FIELDS_BY_NAME or output in MANA_READINGS
+    return output == GATE_OUTPUT or output in FIELDS_BY_NAME or output in READINGS
 
 
 def read_at_entities_only(outputs: Iterable[str]) -> bool:

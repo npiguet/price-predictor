@@ -23,6 +23,7 @@ from effects.domain.damage_step_keywords import (
 from effects.domain.evaluation_report import CheckStatus
 from effects.domain.output_layout import (
     FIELDS_BY_NAME,
+    READINGS,
 )
 from tests.unit.effects.selection_builders import keyword_score
 
@@ -39,7 +40,7 @@ class TestGateTwo:
     def test_every_affected_field_is_a_real_head_output(self):
         for row in DAMAGE_STEP_KEYWORDS:
             for effect in row.effects:
-                assert effect.field in FIELDS_BY_NAME, (
+                assert effect.field in FIELDS_BY_NAME or effect.field in READINGS, (
                     f"{row.keyword} names {effect.field}, which the per-entity "
                     "head does not predict"
                 )

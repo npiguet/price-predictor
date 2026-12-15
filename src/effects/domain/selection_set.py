@@ -259,17 +259,16 @@ PER_ENTITY_HEAD = "per_entity"
 
 
 def deviance_item(head: str, term: str) -> str:
-    """A deviance item's name: a per-entity term (the gate included) by its
-    own name, a field's or one several fields share (``counters_delta``),
-    any other head's term as ``<head>.<term>`` (``verdict.can_play``,
-    ``global.day_night_change``, ``created_objects.count``), the terms the
-    loss denominators divide by (``loss_floor.constant_predictor_losses``)."""
+    """A deviance item's name: a per-entity field (the gate included) by its
+    own name, any other head's term as ``<head>.<term>`` (``verdict.can_play``,
+    ``global.day_night_change``, ``created_objects.count``), the terms the loss
+    denominators divide by (``loss_floor.constant_predictor_losses``)."""
     return str(term) if head == PER_ENTITY_HEAD else f"{head}.{term}"
 
 
 def deviance_head(item: str) -> str:
     """The head a deviance item belongs to: the part before its first ``.``,
-    or the per-entity head for a bare term name (no per-entity term's name
+    or the per-entity head for a bare field name (no per-entity field's name
     holds a ``.``)."""
     head, dot, _ = item.partition(".")
     return head if dot else PER_ENTITY_HEAD

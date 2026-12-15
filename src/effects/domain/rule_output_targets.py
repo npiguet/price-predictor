@@ -33,15 +33,14 @@ from effects.domain.aux_head_targets import (
     supervises_created_objects,
     verdict_targets,
 )
-from effects.domain.effect_targets import RecordTargets, derive_targets
+from effects.domain.effect_targets import RecordTargets, derive_targets, ladder_amount
 from effects.domain.field_types import FieldType
 from effects.domain.output_layout import (
     CREATED_OBJECT_SLOTS,
     CREATED_SLOT_WIDTH,
     FIELDS_BY_NAME,
     GLOBAL_LAYOUT,
-    MANA_LADDER,
-    MANA_READINGS,
+    READINGS,
     VERDICT_LAYOUT,
     CreatedSlot,
     FieldSpec,
@@ -68,7 +67,7 @@ Indicators = list[float]
 def reads_output(output: str) -> bool:
     """Whether a shipped head carries ``output``, so a rule test can read it."""
     return (output in (GATE_OUTPUT, CREATED_OBJECTS_OUTPUT) or output in FIELDS_BY_NAME
-            or output in MANA_READINGS
+            or output in READINGS
             or output in VERDICT_LAYOUT.by_name or output in GLOBAL_LAYOUT.by_name)
 
 
@@ -78,24 +77,21 @@ def entity_indicators(output: str, targets: RecordTargets, subject: str) -> Indi
     what the output is there."""
     if output == GATE_OUTPUT:
         return _gate_indicators(targets, subject)
-    if output in MANA_READINGS:
-        return _mana_indicators(MANA_READINGS[output], targets, subject)
+    if output in READINGS:
+        return _reading_indicators(output, targets, subject)
     return _field_indicators(FIELDS_BY_NAME[output], targets, subject)
 
 
-def _mana_indicators(color: int, targets: RecordTargets, subject: str) -> Indicators | None:
-    """One colour's signed change at a player, off the mana ladder: zero
-    where the pool did not change, the total's sign times the colour's
-    amount where it did; None where the record does not say."""
-    changed, delta, split = (FIELDS_BY_NAME[name] for name in MANA_LADDER)
-    whether = _field_indicators(changed, targets, subject)
+def _reading_indicators(output: str, targets: RecordTargets, subject: str) -> Indicators | None:
+    """One class's signed change off its ladder (``effect_targets.ladder_amount``),
+    zero at an unaffected entity where the record trains the gate; None where
+    the record does not say."""
+    ladder, index = READINGS[output]
+    whether = _field_indicators(FIELDS_BY_NAME[ladder.changed], targets, subject)
     if whether is None or not whether[0]:
         return whether
-    entry = targets[subject]
-    total, amounts = entry.supervised(delta), entry.supervised(split)
-    if total is None or amounts is None:
-        return None
-    return [float(amounts[color]) * (1.0 if total >= 0 else -1.0)]
+    amount = ladder_amount(targets[subject], ladder, index)
+    return None if amount is None else [amount]
 
 
 def _gate_indicators(targets: RecordTargets, subject: str) -> Indicators | None:
@@ -187,7 +183,7 @@ class RecordIndicators:
         read, as for an output no shipped head carries."""
         if not reads_output(output):
             return None
-        if output != GATE_OUTPUT and output not in FIELDS_BY_NAME and output not in MANA_READINGS:
+        if output != GATE_OUTPUT and output not in FIELDS_BY_NAME and output not in READINGS:
             return record_indicators(output, self.record)
         seen = [found for found in (self._at(output, entity) for entity in entities)
                 if found is not None]

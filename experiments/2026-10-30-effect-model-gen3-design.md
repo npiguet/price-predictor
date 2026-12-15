@@ -2393,34 +2393,30 @@ baseline. The catalogue and collection items below it stay open.**
   token, type and power-and-toughness columns only where an object fills it. Then check whether its
   yes-or-no fields still fall below a constant, and whether they fail by predicting objects that are
   not created or by missing those that are.
-- **Train the per-entity counter changes as one term in run 2**, summed over the 232 counter types
-  with one denominator, as `subtypes_gained` is over its subtypes. An event changes one or two
-  counter types out of several hundred, and in run 1 the rarest types each counted up to 25 times
-  per nat.
 - **Predict a player's mana change in three steps in run 2: whether the pool changed, by how
   much in all, and how that total divides among the colours.** In run 1 each of the six colours
   was a loss term of its own. Each colour's constant-prediction loss fell below the 0.04 floor,
   so each counted 25 times per nat. On game-disjoint, white and blue ended worse than a constant.
-  Whether the
-  pool changed fires whenever any colour moves, so its denominator is all six colours' together.
+  Whether the pool changed fires whenever any colour moves, so its denominator is all six
+  colours' together.
   The total and the split train only where the pool changed, where a constant guess of 1 mana or
   3, green or black, is genuinely unsure. The split is a softmax over W, U, B, R, G and C, scored
   by each unit of mana's share: every unit has exactly one colour, so the colours do compete for
   a fixed total. No curated record has a player's pool gain one colour while it loses another.
-- **In run 3, predict a counter change in three steps, and score each counter type, token type,
-  subtype and keyword against its name's embedding.** The first step says whether any counter
-  changed on the entity. The second says which types changed, one yes-or-no per type, trained only
-  where the first step is yes. The third says by how much, trained only on the types that changed.
-  In run 2 every counter type trains a zero on every entity the affected gate marks, a creature that
-  only took damage included. Each type keeps a yes-or-no of its own, so a proliferate that moves two
-  counter types is two yeses, as a token with two subtypes is. The created-objects head already
-  trains its lists only on a slot an object fills, so it takes the embedding scoring alone. A type
-  scored against the ability encoder's token vectors for its name reaches a card training never
-  saw through the word in its text, "create a 1/1 Thopter". A counter type scored against the board
-  input's row for that type lets proliferate match the types the permanent already holds.
-- **Keep a softmax over the types as the lossy alternative in run 3.** Its target splits evenly over
-  the types that changed, and a separate output says how many changed. It loses the probability
-  that a given type changes, which the probes and gates read.
+- **Predict a permanent's counter change in the same three steps in run 2: whether its counters
+  changed, by how much in all, and how that total divides among the counter types.** In run 1
+  each of the 233 counter types was a loss term of its own, and the rarest each counted up to 25
+  times per nat. A field per type trains a zero on every entity whose counters did not change, so
+  a rare type's field can sit near zero everywhere at little cost. The split is a softmax, so the
+  types compete for one total, and a type gains share each time it appears. Nearly every permanent
+  whose counters change moves a single type. The few that move two mostly move them in opposite
+  directions: −1/−1 counters arrive where +1/+1 counters were, and the two annihilate (rule
+  704.5q). Their split is left unknown.
+- **In run 3, score each counter type, token type, subtype and keyword against its name's
+  embedding.** A type scored against the ability encoder's token vectors for its name reaches a
+  card training never saw through the word in its text, "create a 1/1 Thopter". A counter type
+  scored against the board input's row for that type lets proliferate match the types the
+  permanent already holds.
 - **Make evasion, blocking legality, coloured mana and first strike learnable**, starting from
   what the grids, gate 2 and explained deviance name.
 

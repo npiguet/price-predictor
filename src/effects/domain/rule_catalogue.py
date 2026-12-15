@@ -18,7 +18,7 @@ from enum import StrEnum
 from typing import Any
 
 from effects.domain.fork_operation import ForkOperation
-from effects.domain.output_layout import GLOBAL_LAYOUT, VERDICT_LAYOUT, HeadField
+from effects.domain.output_layout import GLOBAL_LAYOUT, READINGS, VERDICT_LAYOUT, HeadField
 from effects.domain.records import RecordKind
 
 # ── triage and scenario enums ────────────────────────────────────────────
@@ -101,9 +101,6 @@ SCRIPT_EDIT_OPERATIONS: frozenset[ForkOperation] = frozenset({
 
 # ── the model's output names, as a heads line spells them ────────────────
 
-#: Generated output families: one field per counter type, and one reading per
-#: mana colour, read off the mana ladder (``output_layout.MANA_READINGS``).
-HEAD_OUTPUT_PREFIXES: tuple[str, ...] = ("counters_delta_", "mana_delta_")
 #: A heads output that names something the model lacks: a payload field only
 #: (``record:``), a proposed output (``new:``) or one a later generation plans.
 OUTPUT_TAGS: tuple[str, ...] = ("record:", "new:", "planned:")
@@ -119,18 +116,18 @@ def head_outputs() -> frozenset[str]:
     """Every untagged output name a heads line may use, from the layout itself.
 
     Derived rather than listed, so an output the layout gains is nameable at
-    once and one it drops stops validating. The generated counter fields are
-    matched by :data:`HEAD_OUTPUT_PREFIXES`, so the catch-all counter field is
-    not listed by name.
+    once and one it drops stops validating: every per-entity field, and each
+    mana colour's and counter type's reading off its ladder
+    (``output_layout.READINGS``).
     """
-    entity = {f.value for f in HeadField if f is not HeadField.COUNTERS_DELTA_OTHER}
+    entity = {f.value for f in HeadField} | set(READINGS)
     record_heads = {str(spec.name) for spec in (*VERDICT_LAYOUT.fields, *GLOBAL_LAYOUT.fields)}
     return frozenset(entity | record_heads | set(_NON_ENTITY_OUTPUTS))
 
 
 def is_model_output(name: str) -> bool:
     """Whether ``name`` is an output the model has, untagged."""
-    return name in head_outputs() or name.startswith(HEAD_OUTPUT_PREFIXES)
+    return name in head_outputs()
 
 
 # ── value objects read from the sidecars ─────────────────────────────────

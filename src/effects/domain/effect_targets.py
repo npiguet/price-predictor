@@ -48,17 +48,22 @@ from effects.domain.lasting_change_labels import (
 from effects.domain.legality_targets import apply_playability
 from effects.domain.legality_targets import target_legality_subjects as target_legality_subjects
 from effects.domain.output_layout import (
+    COUNTER_LADDER,
     DESIGNATIONS_CHANGED,
     DURATIONS,
+    FIELDS_BY_NAME,
+    LADDERS,
     LIBRARY_EVENTS,
+    MANA_LADDER,
     OTHER_COUNTER,
     ZONE_OUTCOMES,
     FieldScope,
     FieldSpec,
     HeadField,
+    Ladder,
     LibraryEvent,
     ZoneOutcome,
-    counter_delta_field,
+    counter_class,
 )
 from effects.domain.output_vocabularies import KEYWORDS_CHANGED, SUBTYPES_CHANGED
 from effects.domain.records import (
@@ -218,6 +223,20 @@ class EntityTargets:
         self.fields.pop(name, None)
         self.unknown.add(name)
 
+    def add_to(self, ladder: Ladder, index: int, amount: float) -> None:
+        """Add a signed ``amount`` of class ``index`` to the ladder's
+        per-class sums, which :func:`settle_ladders` turns into its fields."""
+        if ladder.split in self.unknown:
+            return
+        sums = self.fields.setdefault(ladder.split, [0.0] * len(ladder.classes))
+        sums[index] += amount
+
+    def forget_ladder(self, ladder: Ladder) -> None:
+        """Declare the whole ladder unknown: one class the record cannot say
+        leaves the total and the split unknown, and whether it changed."""
+        for name in ladder.fields:
+            self.forget(name)
+
 
 class RecordTargets(dict[str, EntityTargets]):
     """``entity or player id -> EntityTargets`` for one record, and whether
@@ -291,10 +310,10 @@ def derive_targets(record: EffectRecord) -> RecordTargets:
 
     if events:
         _RecordPass(record, events, targets).run()
-    _settle_mana(targets)
     apply_playability(record, targets.entry)
     _apply_continuous(record, targets.entry)
     apply_paid_costs(record, targets.entry)
+    settle_ladders(targets)
     targets.unsupervised.update(closed_list_misses(record))
     _drop_slotless(record, targets)
     return targets
@@ -438,7 +457,7 @@ def _apply_damage_dealt(entry: EntityTargets, event: Event) -> None:
 
 def _apply_counter_change(entry: EntityTargets, event: Event) -> None:
     counter = str(event.params.get("counter_type", OTHER_COUNTER))
-    entry.add(counter_delta_field(counter), signed_delta(event))
+    entry.add_to(COUNTER_LADDER, counter_class(counter), signed_delta(event))
 
 
 def _apply_pt_change(entry: EntityTargets, event: Event) -> None:
@@ -557,33 +576,46 @@ def _apply_speed(entry: EntityTargets, event: Event) -> None:
 
 
 def _apply_mana(entry: EntityTargets, mana, *, sign: int) -> None:
-    """A mana event's amounts, signed, added to the player's per-colour sums,
-    which :func:`_settle_mana` turns into the mana ladder."""
+    """A mana event's amounts, signed, added to the player's per-colour sums."""
     for color, amount in (mana or {}).items():
         key = str(color).strip().upper()
         if key in COLORS:
-            sums = entry.fields.setdefault(HeadField.MANA_SPLIT, [0.0] * len(COLORS))
-            sums[COLORS.index(key)] += sign * float(amount)
+            entry.add_to(MANA_LADDER, COLORS.index(key), sign * float(amount))
 
 
-def _settle_mana(targets: RecordTargets) -> None:
-    """Each player's per-colour sums as the mana ladder trains them
-    (``output_layout.MANA_LADDER``): a pool whose sums are all zero did not
-    change, and takes ``mana_changed``'s silent 0; one that changed writes
-    ``mana_changed`` 1, the signed total as ``mana_delta`` and each colour's
-    amount as ``mana_split``. A pool that loses one colour as it gains
-    another (Kruphix's conversion) has no split that says so, and its split
-    is unknown."""
+def ladder_amount(entry: EntityTargets, ladder: Ladder, index: int) -> float | None:
+    """One class's signed change at an affected entity, off its ladder: 0
+    where the amount did not change, the total's sign times the class's
+    amount where it did; None where the record does not say."""
+    changed, total, split = (FIELDS_BY_NAME[name] for name in ladder.fields)
+    whether = entry.supervised(changed)
+    if whether is None or not whether:
+        return whether
+    amount, amounts = entry.supervised(total), entry.supervised(split)
+    if amount is None or amounts is None:
+        return None
+    return float(amounts[index]) * (1.0 if amount >= 0 else -1.0)
+
+
+def settle_ladders(targets: RecordTargets) -> None:
+    """Each entity's per-class sums as its ladders train them
+    (``output_layout.Ladder``): sums that are all zero did not change, and
+    take ``changed``'s silent 0; sums that changed write ``changed`` 1, the
+    signed total and each class's amount as the split. Sums that move one
+    class down as another goes up (Kruphix's conversion of mana, −1/−1
+    counters meeting +1/+1 counters) have no split that says so, and the
+    split is unknown."""
     for entry in targets.values():
-        sums = entry.fields.pop(HeadField.MANA_SPLIT, None)
-        if sums is None or not any(sums):
-            continue
-        entry.set(HeadField.MANA_CHANGED, 1.0)
-        entry.set(HeadField.MANA_DELTA, sum(sums))
-        if min(sums) < 0 < max(sums):
-            entry.forget(HeadField.MANA_SPLIT)
-        else:
-            entry.set(HeadField.MANA_SPLIT, [abs(amount) for amount in sums])
+        for ladder in LADDERS:
+            sums = entry.fields.pop(ladder.split, None)
+            if sums is None or not any(sums):
+                continue
+            entry.set(ladder.changed, 1.0)
+            entry.set(ladder.total, sum(sums))
+            if min(sums) < 0 < max(sums):
+                entry.forget(ladder.split)
+            else:
+                entry.set(ladder.split, [abs(amount) for amount in sums])
 
 
 def _appliers() -> dict[EventType, Callable[[EntityTargets, Event], None]]:

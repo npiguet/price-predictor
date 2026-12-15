@@ -419,7 +419,7 @@ def effect_profile(record) -> np.ndarray | None:
         share(lambda f: (f.get(HeadField.DAMAGE_TAKEN) or 0) > 0),
         share(lambda f: f.get(HeadField.ZONE_OUTCOME) not in (None, stayed)),
         share(lambda f: bool(f.get(HeadField.POWER_DELTA) or f.get(HeadField.TOUGHNESS_DELTA))),
-        share(lambda f: any(k.startswith("counters_delta") for k in f)),
+        share(lambda f: bool(f.get(HeadField.COUNTERS_CHANGED))),
         share(lambda f: bool(f.get(HeadField.LIFE_DELTA))),
         share(lambda f: bool(f.get(HeadField.CARDS_DRAWN))),
     ], dtype=np.float64)

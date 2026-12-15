@@ -74,8 +74,7 @@ half; a rule with no output left is left out of its component.
 **The deviance component** reads the items the frozen set kept under the
 run's mask (each one's standard error at most the freeze's item target):
 every shipped head's terms, the ones the loss denominators divide by — the
-per-entity head's terms and gate (by their names: a field's own, every
-counter type's ``counters_delta``), the verdict head's fields
+per-entity head's fields and gate (by their names), the verdict head's fields
 at ``[ACT]``, the global head's at ``[GLOBAL]`` and the created-objects
 head's terms, one per list of a slot's columns and the overflow flag
 (``<head>.<term>``, ``selection_set.deviance_item``). The model's loss on each is the deviance
