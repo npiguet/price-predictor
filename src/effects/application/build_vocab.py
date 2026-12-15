@@ -63,7 +63,9 @@ class BuildVocabConfig:
     #: run's artifact, so the command names where it goes and what it read.
     vocab_path: Path = field(kw_only=True)
     keyword_definitions: Path = field(kw_only=True)
-    surface: Surface = Surface.PROSE
+    #: Script: every line reads as its script, so a real card and its altered
+    #: copies share their tokens (gen-3 run 2 on).
+    surface: Surface = Surface.SCRIPT
     cards_folders: tuple[Path, ...] = default_paths.DEFAULT_CARDS_FOLDER_PATHS
     target_size: int = DEFAULT_TARGET_SIZE
 

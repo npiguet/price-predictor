@@ -729,7 +729,7 @@ Both rounds
   `SelectPrompt$`, `ChoiceTitle$`, `CostDesc$` and `RepeatOptionalMessage$` parameter
   dropped, read by the script surface's grammar (camel case split, `$` and `|` as tokens).
   These parameters restate the card's printed wording, which the perturbation does not change.
-- `build-vocab` stages the script lines of the converted trees on both surfaces, so the
+- `build-vocab` stages the script lines of the converted trees on both surfaces, so a
   prose vocabulary holds every API name and parameter key an altered card reads. The vocabulary
   file's header records its surface, and every reader takes the surface from it.
 
@@ -776,6 +776,9 @@ The ability encoder, `e` and the trunk are each 256 wide.
 
 - What rules text describes reaches the model as lines carrying `e`, never as a
   vocabulary of effect kinds.
+- Every line, a real card's as well as an altered card's, is encoded from its script
+  reading (§ 8.15): the run's vocabulary is built on the script surface (`build-vocab
+  --surface script`, the default), and its corpus is built against that vocabulary.
 - Every ability slot carries line flags:
 
   | flag | set on |
@@ -1550,6 +1553,9 @@ python scripts/rules_catalogue.py directed-rules
 python scripts/any_target_cards.py
     [--forge-editions-path DIR]          default ../forge/forge-gui/res/editions/; the excluded cards (§ 12.4)
     [--forge-cards-path DIR]             default ../forge/forge-gui/res/cardsfolder/; the excluded cards (§ 12.4)
+
+python -m effects build-vocab
+    [--surface prose|script]             default script; every line read as its script (§ 9.2)
 
 python -m effects build-corpus
     [--forge-editions-path DIR]          default ../forge/forge-gui/res/editions/; the excluded cards (§ 12.4)

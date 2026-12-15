@@ -118,7 +118,7 @@ committed.
 ```powershell
 Run-Logged "$gen3\converted" "$py -u -m price_predictor convert --cards-path ..\forge\forge-gui\res\cardsfolder --tokens-path ..\forge\forge-gui\res\tokenscripts --output-path $gen3\converted\cardsfolder --tokens-output-path $gen3\converted\tokenscripts"
 Run-Logged (Split-Path $kw)      "$py -u -m effects extract-keyword-definitions --output $kw"
-Run-Logged (Split-Path $vocab)   "$py -u -m effects build-vocab --surface prose $cards --keyword-definitions $kw --vocab-path $vocab"
+Run-Logged (Split-Path $vocab)   "$py -u -m effects build-vocab --surface script $cards --keyword-definitions $kw --vocab-path $vocab"
 Run-Logged (Split-Path $holdout) "$py -u -m effects holdout-cards $cards --printings-path resources\AllPrintings.json --out $holdout"
 ```
 

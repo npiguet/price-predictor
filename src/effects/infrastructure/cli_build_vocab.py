@@ -21,10 +21,10 @@ def _build_vocab_parser(subparsers) -> None:
     )
     parser.set_defaults(func=run_build_vocab)
     parser.add_argument(
-        "--surface", type=Surface, choices=list(Surface), default=Surface.PROSE,
+        "--surface", type=Surface, choices=list(Surface), default=Surface.SCRIPT,
         help=(
-            "prose reads the converted text; script adds the sidecars' script "
-            "lines (default: %(default)s)"
+            "script reads every line as its script, as an altered card is read; "
+            "prose reads a line's printed text where it has one (default: %(default)s)"
         ),
     )
     _add_cards_folder(parser)
