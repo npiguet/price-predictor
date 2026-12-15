@@ -621,15 +621,20 @@ CREATED_KINDS: tuple[str, ...] = tuple(kind.value for kind in CreatedKind)
 
 class CreatedSlot:
     """Offsets within one created-objects slot: the two flags, the magnitudes
-    (count, power, toughness, then counters per type), then the binaries."""
+    (count, power, toughness, how many subtypes and keywords, then counters
+    per type), the binaries, then the subtype and keyword splits."""
 
     PRESENT = 0
     SCRIPTED = 1
     COUNT = 2
     POWER = 3
     TOUGHNESS = 4
+    #: How many subtypes the group's objects have, and how many keywords:
+    #: each list's total, which its split divides.
+    SUBTYPE_COUNT = 5
+    KEYWORD_COUNT = 6
     #: One count per :data:`COUNTER_TYPES` member, then every other type.
-    COUNTERS = 5
+    COUNTERS = 7
     OTHER_CONTROLLER = COUNTERS + len(COUNTER_TYPES) + 1
     KIND = OTHER_CONTROLLER + 1
     TYPES = KIND + len(CREATED_KINDS)
@@ -642,7 +647,7 @@ CREATED_OBJECTS_WIDTH = CREATED_OBJECT_SLOTS * CREATED_SLOT_WIDTH + 1
 
 def _created_slot_columns() -> tuple[str, ...]:
     return (
-        "present", "scripted", "count", "power", "toughness",
+        "present", "scripted", "count", "power", "toughness", "subtype_count", "keyword_count",
         *(f"counters_{name.lower()}" for name in COUNTER_TYPES), "counters_other",
         "other_controller",
         *(f"kind_{kind}" for kind in CREATED_KINDS),
@@ -666,6 +671,8 @@ class CreatedTerm(StrEnum):
     COUNT = "count"
     POWER = "power"
     TOUGHNESS = "toughness"
+    SUBTYPE_COUNT = "subtype_count"
+    KEYWORD_COUNT = "keyword_count"
     COUNTERS = "counters"
     OTHER_CONTROLLER = "other_controller"
     KIND = "kind"
@@ -681,6 +688,8 @@ def _created_term_columns() -> dict[CreatedTerm, slice]:
         (CreatedTerm.PRESENT, CreatedSlot.PRESENT), (CreatedTerm.SCRIPTED, CreatedSlot.SCRIPTED),
         (CreatedTerm.COUNT, CreatedSlot.COUNT), (CreatedTerm.POWER, CreatedSlot.POWER),
         (CreatedTerm.TOUGHNESS, CreatedSlot.TOUGHNESS),
+        (CreatedTerm.SUBTYPE_COUNT, CreatedSlot.SUBTYPE_COUNT),
+        (CreatedTerm.KEYWORD_COUNT, CreatedSlot.KEYWORD_COUNT),
         (CreatedTerm.COUNTERS, CreatedSlot.COUNTERS),
         (CreatedTerm.OTHER_CONTROLLER, CreatedSlot.OTHER_CONTROLLER),
         (CreatedTerm.KIND, CreatedSlot.KIND), (CreatedTerm.TYPES, CreatedSlot.TYPES),
@@ -697,10 +706,20 @@ CREATED_OVERFLOW = CreatedTerm.OVERFLOW.value
 #: The created-objects head's loss terms by name, in :class:`CreatedTerm` order.
 CREATED_TERMS: tuple[str, ...] = tuple(term.value for term in CreatedTerm)
 #: A slot's magnitude columns, scored by a negative binomial: count, power,
-#: toughness and the counters.
+#: toughness, how many subtypes and keywords, and the counters.
 CREATED_MAGNITUDES = slice(CreatedSlot.COUNT, CreatedSlot.OTHER_CONTROLLER)
 #: Their names, one learned log-dispersion each, shared over the slots.
 CREATED_DISPERSED: tuple[str, ...] = CREATED_SLOT_COLUMNS[CREATED_MAGNITUDES]
+#: A slot's yes-or-no columns: the controller, the kind and the card types.
+CREATED_BINARIES = slice(CreatedSlot.OTHER_CONTROLLER, CreatedSlot.SUBTYPES)
+#: A slot's splits, each a softmax over its list scored by ``-Σ count · log
+#: share`` (``FieldType.SPLIT``): how the group's subtypes, and its
+#: keywords, divide among the list. The count column before each says how
+#: many, so a reading takes that many of the largest shares; a group with
+#: none trains its split nothing.
+CREATED_SPLITS: tuple[slice, ...] = (
+    CREATED_TERM_COLUMNS[CreatedTerm.SUBTYPES], CREATED_TERM_COLUMNS[CreatedTerm.KEYWORDS],
+)
 
 
 @dataclass(frozen=True, slots=True)

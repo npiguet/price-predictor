@@ -227,7 +227,7 @@ class TestTheKeptControlScore:
 #: ``PREPARATION_VERSION``: a change to what preparation produces fails
 #: :func:`test_the_preparation_version_is_bumped_with_what_it_prepares`.
 PREPARED_FINGERPRINTS = {
-    5: "c099e35031fba2282cc05c943e0479f827003e75c73d689f6671f727497f0bcb",
+    6: "31d1023ef0e66a418a5062c6d49696c83debd53388cf0c992008f9c5364a2a35",
 }
 
 

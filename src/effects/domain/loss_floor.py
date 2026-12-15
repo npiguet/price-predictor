@@ -52,6 +52,7 @@ from effects.domain.output_layout import (
     CREATED_OBJECTS_WIDTH,
     CREATED_OVERFLOW,
     CREATED_SLOT_WIDTH,
+    CREATED_SPLITS,
     CREATED_TERM_COLUMNS,
     CREATED_TERMS,
     DISPERSED_FIELDS,
@@ -659,12 +660,19 @@ def _created_constant(
     mean = (wanted * said).sum(0) / said.sum(0).clamp(min=1.0)
     binary = FIELD_KINDS[FieldType.BINARY]
     count = FIELD_KINDS[FieldType.COUNT]
+    split = FIELD_KINDS[FieldType.SPLIT]
     columns = torch.empty(CREATED_OBJECT_SLOTS, CREATED_SLOT_WIDTH)
     for slot in range(CREATED_OBJECT_SLOTS):
-        for column in range(CREATED_SLOT_WIDTH):
+        for column in range(CREATED_SPLITS[0].start):
             rate = mean[slot, column].reshape(1)
             kind = count if magnitudes.start <= column < magnitudes.stop else binary
             columns[slot, column] = kind.best_constant(rate, arity=1, cap=None)
+        # A split's best constant is its pooled shares over every record
+        # that says it, each at the weight ``known`` gives it.
+        for span in CREATED_SPLITS:
+            units = wanted[:, slot, span] * said[:, slot, span]
+            columns[slot, span] = split.best_constant(
+                units, arity=span.stop - span.start, cap=None)
     overflow = known[:, -1] > 0
     outputs = torch.cat([
         columns.reshape(-1),

@@ -71,8 +71,9 @@ def test_the_heads_keep_their_widths():
     knows: 565 subtypes and 203 keywords. The per-entity head is 393 columns
     beside the lists plus a gained and a lost column per subtype and keyword
     (238 of the 393 for the counter ladder: whether, a signed total of four
-    columns, a split over 233 counter types); a created-objects slot is 33
-    columns beside the lists plus one per subtype and keyword, and the head holds
+    columns, a split over 233 counter types); a created-objects slot is 35
+    columns beside the lists (a count of its subtypes and one of its keywords
+    among them) plus a split column per subtype and keyword, and the head holds
     four slots and one column besides. The verdict head's 169 are 136 for the
     cost adjustment's 34 mana symbols and 4 for the resolution outcome (FR-052:
     resolved, fizzled, partially fizzled, declined). The widths move only when
@@ -80,7 +81,7 @@ def test_the_heads_keep_their_widths():
     listed = len(SUBTYPES_CHANGED) + len(KEYWORDS_CHANGED)
     assert (len(SUBTYPES_CHANGED), len(KEYWORDS_CHANGED)) == (565, 203)
     assert PER_ENTITY_WIDTH == 393 + 2 * listed
-    assert CREATED_SLOT_WIDTH == 33 + listed
+    assert CREATED_SLOT_WIDTH == 35 + listed
     assert CREATED_OBJECTS_WIDTH == 4 * CREATED_SLOT_WIDTH + 1
     assert VERDICT_WIDTH == 169
     assert GLOBAL_WIDTH == 7

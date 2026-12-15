@@ -298,8 +298,9 @@ class TestLosses:
         """Each list of a slot's columns is one term, as a per-entity
         multi-binary field is: the 565 subtype columns weigh one term, not 565."""
         assert CREATED_TERMS == (
-            "present", "scripted", "count", "power", "toughness", "counters",
-            "other_controller", "kind", "types", "subtypes", "keywords", "overflow",
+            "present", "scripted", "count", "power", "toughness", "subtype_count",
+            "keyword_count", "counters", "other_controller", "kind", "types", "subtypes",
+            "keywords", "overflow",
         )
 
     def test_a_created_objects_term_sums_its_columns_over_every_slot(self):
@@ -310,13 +311,32 @@ class TestLosses:
         terms = created_objects_terms(
             prediction, CreatedTargets(target, known=known), HeadScoring(log_dispersion=CREATED),
         )
-        span = CREATED_TERM_COLUMNS[CreatedTerm.SUBTYPES]
+        span = CREATED_TERM_COLUMNS[CreatedTerm.TYPES]
         columns = [slot * CREATED_SLOT_WIDTH + column for slot in range(CREATED_OBJECT_SLOTS)
                    for column in range(span.start, span.stop)]
         expected = (functional.binary_cross_entropy_with_logits(
             prediction[:, columns], target[:, columns], reduction="none",
         ) * known[:, columns]).sum()
         assert terms.shape == (len(CREATED_TERMS),)
+        assert float(terms[CREATED_TERMS.index("types")]) == pytest.approx(
+            float(expected), rel=1e-5)
+
+    def test_a_created_objects_list_is_a_split_summed_over_every_slot(self):
+        """A slot's subtypes are scored as a split, ``-Σ count · log share``
+        over its own softmax, the slots' losses summed."""
+        generator = torch.Generator().manual_seed(5)
+        prediction = torch.randn(3, CREATED_OBJECTS_WIDTH, generator=generator)
+        target = (torch.rand(3, CREATED_OBJECTS_WIDTH, generator=generator) > 0.99).float()
+        known = torch.ones(3, CREATED_OBJECTS_WIDTH)
+        terms = created_objects_terms(
+            prediction, CreatedTargets(target, known=known), HeadScoring(log_dispersion=CREATED),
+        )
+        span = CREATED_TERM_COLUMNS[CreatedTerm.SUBTYPES]
+        expected = sum(
+            -(target[:, base + span.start:base + span.stop] * functional.log_softmax(
+                prediction[:, base + span.start:base + span.stop], dim=-1)).sum()
+            for base in range(0, CREATED_OBJECT_SLOTS * CREATED_SLOT_WIDTH, CREATED_SLOT_WIDTH)
+        )
         assert float(terms[CREATED_TERMS.index("subtypes")]) == pytest.approx(
             float(expected), rel=1e-5)
 

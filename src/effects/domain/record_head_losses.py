@@ -20,9 +20,11 @@ from effects.domain.head_targets import HeadTargetParts
 from effects.domain.input_layout import MAGNITUDE_CAP
 from effects.domain.loss_rows import compiled_on_gpu, per_row, scaled
 from effects.domain.output_layout import (
+    CREATED_BINARIES,
     CREATED_MAGNITUDES,
     CREATED_OBJECT_SLOTS,
     CREATED_SLOT_WIDTH,
+    CREATED_SPLITS,
     CREATED_TERM_COLUMNS,
     GLOBAL_LAYOUT,
     VERDICT_LAYOUT,
@@ -147,7 +149,6 @@ def _created_elementwise(
     wanted = target[:, :-1].reshape(slots)
     weight = weights[:, :-1].reshape(slots)
     flags = slice(CreatedSlot.PRESENT, CreatedSlot.COUNT)
-    binaries = slice(CreatedSlot.OTHER_CONTROLLER, CREATED_SLOT_WIDTH)
     elementwise = torch.cat([
         functional.binary_cross_entropy_with_logits(
             predicted[..., flags], wanted[..., flags], reduction="none",
@@ -158,8 +159,12 @@ def _created_elementwise(
             log_dispersion,
         ),
         functional.binary_cross_entropy_with_logits(
-            predicted[..., binaries], wanted[..., binaries], reduction="none",
+            predicted[..., CREATED_BINARIES], wanted[..., CREATED_BINARIES], reduction="none",
         ),
+        # A split's loss spread over its columns, ``-count · log share``
+        # each: the term sums them back to the list's ``-Σ count · log share``.
+        *(-wanted[..., span] * functional.log_softmax(predicted[..., span], dim=-1)
+          for span in CREATED_SPLITS),
     ], dim=-1)
     overflow = functional.binary_cross_entropy_with_logits(
         prediction[:, -1], target[:, -1], reduction="none",

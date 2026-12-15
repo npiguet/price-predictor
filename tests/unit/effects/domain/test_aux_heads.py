@@ -329,6 +329,24 @@ class TestCreatedObjects:
                     **params},
         )))
 
+    def test_a_token_counts_its_subtypes_and_keywords_beside_their_splits(self):
+        """A 1/1 Human Soldier with flying and vigilance: two subtypes and two
+        keywords, each list's count the number of its columns set."""
+        from effects.domain.output_vocabularies import KEYWORDS_CHANGED
+
+        target, known = self._token("Creature - Human Soldier", 1, 1,
+                                    characteristics={"power": 1, "toughness": 1,
+                                                     "types": "Creature - Human Soldier",
+                                                     "keywords": ["Flying", "Vigilance"],
+                                                     "controller": "P0", "counters": {}})
+        assert target[CreatedSlot.SUBTYPE_COUNT] == 2.0
+        assert target[CreatedSlot.KEYWORD_COUNT] == 2.0
+        assert known[CreatedSlot.SUBTYPE_COUNT] and known[CreatedSlot.KEYWORD_COUNT]
+        for name in ("human", "soldier"):
+            assert target[CreatedSlot.SUBTYPES + SUBTYPES_CHANGED.index(name)] == 1.0
+        for name in ("flying", "vigilance"):
+            assert target[CreatedSlot.KEYWORDS + KEYWORDS_CHANGED.index(name)] == 1.0
+
     def test_a_noncreature_token_trains_no_power_or_toughness(self):
         """Forge writes 0/0 for every token; an Incubator states none."""
         target, known = self._token("Artifact - Incubator", 0, 0)

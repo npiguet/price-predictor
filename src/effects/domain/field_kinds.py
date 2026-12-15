@@ -158,8 +158,12 @@ def _logit(rate: torch.Tensor) -> torch.Tensor:
 
 
 def _log_frequencies(counts: torch.Tensor) -> torch.Tensor:
-    """Log class frequencies, which cross-entropy reads back as frequencies."""
-    return torch.log((counts / counts.sum()).clamp(min=_RATE_FLOOR))
+    """Log class frequencies, which cross-entropy reads back as frequencies;
+    equal ones where no class was counted, which a split's loss then never
+    reads (a created-objects slot no group gives a subtype)."""
+    total = counts.sum()
+    shares = counts / total if total > 0 else torch.zeros_like(counts)
+    return torch.log(shares.clamp(min=_RATE_FLOOR))
 
 
 def _log_rate(magnitudes: torch.Tensor, weights: torch.Tensor | None = None) -> torch.Tensor:

@@ -393,9 +393,10 @@ class TestEveryHead:
         assert "other_controller" in losses
         assert losses["scripted"] == 0.0  # never set: degenerate
 
-    def test_a_created_objects_term_s_floor_sums_its_columns(self):
-        """Two subtype columns each set on one of two records: the subtypes
-        term's floor is both columns' entropy, one term over every column."""
+    def test_a_created_objects_list_s_floor_is_its_pooled_shares(self):
+        """Two subtypes, each a group's one subtype on one of two records: the
+        subtypes split's best constant gives each a share of a half, so each
+        record's floor is ``-log ½``."""
         from effects.domain.loss_floor import constant_predictor_losses
         from effects.domain.output_layout import CREATED_OBJECTS_WIDTH, CreatedSlot
 
@@ -403,11 +404,13 @@ class TestEveryHead:
         target[:, CreatedSlot.PRESENT] = 1.0
         target[0, CreatedSlot.SUBTYPES] = 1.0
         target[1, CreatedSlot.SUBTYPES + 1] = 1.0
+        target[:, CreatedSlot.SUBTYPE_COUNT] = 1.0
         losses = constant_predictor_losses(
             _sample(2, {"created_objects": _created(
                 target, torch.tensor([True, True]), torch.ones_like(target))}), fields=(),
         )["created_objects"]
-        assert losses["subtypes"] == pytest.approx(2 * math.log(2), abs=1e-2)
+        # Each of the 563 unseen subtypes keeps the rate floor's share.
+        assert losses["subtypes"] == pytest.approx(math.log(2), abs=1e-3)
         assert losses["types"] == 0.0  # no column ever varies: degenerate
 
     def test_a_created_objects_head_without_a_mask_is_refused(self):

@@ -262,15 +262,19 @@ its set-aside ability's run.
   event's count times each player it names).
 - `day_night_change`: became_day, became_night, unchanged.
 - `created_objects`: up to four groups of created objects, then an overflow flag. Each group:
-  present, scripted (has a token script), count, power, toughness, counters per type (P1P1, M1M1,
+  present, scripted (has a token script), count, power, toughness, how many subtypes, how many
+  keywords, counters per type (P1P1, M1M1,
   LOYALTY, CHARGE, TIME, STUN, SHIELD, OIL, POISON, EXPERIENCE, KI, LEVEL, LORE, DEFENSE, other),
   controlled by a player other than the actor, kind (token, or effect object: an emblem or a
-  delayed trigger; a record's delayed triggers are one group), card types, subtypes (565), keywords (203). No name. A slot no group fills
+  delayed trigger; a record's delayed triggers are one group), card types, then a split of its
+  subtypes over the 565 and one of its keywords over the 203 (a softmax each, read back as that
+  many of the largest shares). No name. A slot no group fills
   trains its present flag alone. A token group trains power and toughness only when it is a
   creature or a Vehicle, and its types, subtypes, keywords, power and toughness only when its
   event carries characteristics (whether it is scripted, too, when the event names no token
-  script); controller and counters only where the event names them. Its loss has one term
-  per list (present, scripted, count, power, toughness, counters, other controller, kind, types,
+  script); controller and counters only where the event names them; a split only where the
+  group has at least one of its list. Its loss has one term per list (present, scripted, count,
+  power, toughness, subtype count, keyword count, counters, other controller, kind, types,
   subtypes, keywords), each summed over its columns and the four slots, and one for the overflow
   flag.
 

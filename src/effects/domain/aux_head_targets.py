@@ -386,6 +386,9 @@ class CreatedGroup:
                     (vocabulary_slot(subtype, SUBTYPES_CHANGED) for subtype in subtypes_of(tokens)))
         _mark_slots(target, base + CreatedSlot.KEYWORDS,
                     (keyword_index(str(keyword)) for keyword in self.keywords))
+        for count, listed in _LIST_COUNTS:
+            span = CREATED_TERM_COLUMNS[listed]
+            target[base + count] = sum(target[base + span.start:base + span.stop])
 
     def _write_counters(self, target: list[float], base: int) -> None:
         other = base + CreatedSlot.COUNTERS + len(COUNTER_TYPES)
@@ -398,10 +401,17 @@ class CreatedGroup:
             target[column] += max(_number(amount), 0.0)
 
 
+#: Each list's count column, the number of its members a group has.
+_LIST_COUNTS = (
+    (CreatedSlot.SUBTYPE_COUNT, CreatedTerm.SUBTYPES),
+    (CreatedSlot.KEYWORD_COUNT, CreatedTerm.KEYWORDS),
+)
+
 #: What a token's characteristics say: with none (an in-place rewrite's
 #: outgoing ``token_created`` names its count alone), none of these trains.
 _DESCRIBED_BY_TRAITS = frozenset({
     CreatedTerm.TYPES, CreatedTerm.SUBTYPES, CreatedTerm.KEYWORDS,
+    CreatedTerm.SUBTYPE_COUNT, CreatedTerm.KEYWORD_COUNT,
     CreatedTerm.POWER, CreatedTerm.TOUGHNESS,
 })
 _POWER_AND_TOUGHNESS = frozenset({CreatedTerm.POWER, CreatedTerm.TOUGHNESS})

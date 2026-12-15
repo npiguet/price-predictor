@@ -2393,6 +2393,14 @@ baseline. The catalogue and collection items below it stay open.**
   token, type and power-and-toughness columns only where an object fills it. Then check whether its
   yes-or-no fields still fall below a constant, and whether they fail by predicting objects that are
   not created or by missing those that are.
+- **Predict a created group's subtypes and keywords as a count and a split in run 2.** The count
+  says how many subtypes the group has, and the split is a softmax over all 565; keywords are the
+  same over all 203. A reading takes the count's worth of the largest shares. A yes-or-no output
+  per subtype sees a zero on nearly every slot, so a rare subtype's output can stay below one half
+  everywhere at little cost and is never read as present. In the softmax the subtypes compete for
+  the group's total, so a rare one gains share each time it appears and only needs to rank above
+  the others to be read. Nearly every Forge token has one subtype or two, and most have no
+  keyword or one. The ten card types stay yes-or-no outputs.
 - **Predict a player's mana change in three steps in run 2: whether the pool changed, by how
   much in all, and how that total divides among the colours.** In run 1 each of the six colours
   was a loss term of its own. Each colour's constant-prediction loss fell below the 0.04 floor,

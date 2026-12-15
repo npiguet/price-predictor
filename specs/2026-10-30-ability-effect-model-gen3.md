@@ -1138,9 +1138,15 @@ The outputs of `rules/gen3-fields.json` the model has, every one but `out.game_l
   | term | columns |
   |---|---|
   | present, scripted, count, power, toughness, other controller | one each |
+  | subtype count, keyword count | one each: how many subtypes, and how many keywords, the group has |
   | counters | one per counter type, then other |
   | kind | token, effect |
-  | types, subtypes, keywords | one per card type, subtype and keyword |
+  | types | one per card type |
+  | subtypes, keywords | a split each: a softmax over every subtype, and every keyword |
+
+- A slot's subtypes and keywords are each scored as a split, `-Σ count · log share` over
+  the list's softmax, so a group with none trains its split nothing. A slot's subtypes or
+  keywords are read as its count's worth of the largest shares.
 
 - A slot no group fills supervises its present flag alone, at 0.
 - A token group supervises only what its `token_created` event establishes:
@@ -1157,7 +1163,7 @@ The outputs of `rules/gen3-fields.json` the model has, every one but `out.game_l
   `scripts/scan_output_vocabularies.py` writes them from Forge, and with them the output widths
   (565 subtypes and 203 keywords).
 - With those lists the per-entity head is 1,929 columns (66 fields, 238 of the columns for
-  the counter fields), each created-objects slot 801 columns (3,205 for the head), the
+  the counter fields), each created-objects slot 803 columns (3,213 for the head), the
   verdict head 169, the global head 7 and the value head 541.
 - Every named counter other than a keyword counter is a class of `counters_split`.
 - `tap_state` is supervised on the anchor of an attackers record carrying
