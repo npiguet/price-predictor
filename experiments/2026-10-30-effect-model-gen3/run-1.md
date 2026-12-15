@@ -225,6 +225,35 @@ control score.
 Data: `data/relation-ablation.csv` (every item and component of both reporting halves under each
 variant).
 
+**When an anthem leaves the battlefield in a record, run 1 tells which creatures lose toughness, and
+the affects relation carries most of that.** Affects links a static ability's line to each permanent
+the static applies to. The anthem probe reads 494 validation records in which an anthem leaves, with
+2,449 creatures on their boards. It asks how well the predicted toughness change ranks the 231
+creatures that lost toughness above the rest. As trained, the ranking is good. Removing affects
+alone loses about a third of what it achieves above chance, and removing every relation loses more
+than half. Removing attached to costs almost nothing.
+
+**Run 1 predicts about a tenth of the toughness those creatures lose.** The 252 creatures the anthem
+reached lost 1.10 toughness on average. The model's expected change for them is −0.10.
+
+**On a board edited so that the anthem is destroyed, the relations do not help.** That probe
+removes an anthem keeping a damaged creature alive and asks whether the creature now dies. With the
+anthem gone from the board, no relation links it to the creature, so no relation can carry the
+answer. The model scores near chance with or without its relations.
+
+| relations | anthem leaves: AUC, toughness fell | anthem leaves: predicted change, reached creatures | anthem destroyed: AUC against the rule |
+|---|---:|---:|---:|
+| as trained | 0.849 | −0.100 | 0.561 |
+| every relation removed | 0.645 | −0.009 | 0.627 |
+| affects removed | 0.728 | −0.027 | 0.585 |
+| attached to removed | 0.839 | −0.082 | 0.582 |
+
+The recorded change of the reached creatures is −1.099. AUC is the probability that a creature
+which lost toughness, or which the rule kills, is ranked above one that did not; 0.5 is chance.
+
+Data: `data/anthem.csv` (both scenarios, every measure under each relation variant, and the record
+and creature counts).
+
 ## Run 1 reads a real card's line and the same line as script to nearby vectors, not to the same one
 
 **Run 1 encodes a real card's line read as English and the same line read as script to vectors that

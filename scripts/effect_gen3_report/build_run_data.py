@@ -13,7 +13,8 @@ Reads, for the training run ``models/effects/gen3/effect-model/<run>``:
   the reporting half's items and gate 2's keywords;
 - the cache run ``output/effects/gen3/cache/<run>/<epoch-dir>``: the variance
   of ``e`` over the unique ability texts, by principal component;
-- the relation tables of the checkpoint the epoch directory holds, per type.
+- the relation tables of the checkpoint the epoch directory holds, per type;
+- the same reports run's relation ablation and anthem probe.
 
 Every file has a ``run`` column; rows of other runs already in a file are kept,
 so each run is added once. Writes into
@@ -273,6 +274,40 @@ def gen3_probes(report: Path) -> list[dict]:
 
 
 
+_ANTHEM_RUN = "scripts/effect_knowledge_probes/anthem.py"
+_ANTHEM_COUNTS = {
+    "records": re.compile(r"(\d+) records"),
+    "reached": re.compile(r"(\d+) creatures it reached"),
+    "rule kills": re.compile(r"(\d+) of which the rule kills"),
+    "toughness fell": re.compile(r"\((\d+) creatures in all lose toughness\)"),
+    "unreached": re.compile(r"(\d+) (?:creatures it did not reach|it did not)"),
+}
+
+
+def anthem(report: Path) -> list[dict]:
+    """The anthem probe's last run: one row per scenario (the anthem destroyed
+    in an edited board, or leaving in the record itself), relation variant
+    and measure, its counts under the variant ``all``."""
+    lines = (report / "anthem" / "console.log").read_text(encoding="utf-8").splitlines()
+    start = max(i for i, line in enumerate(lines) if _ANTHEM_RUN in line)
+    rows, scenario, columns = [], None, []
+    for line in lines[start:]:
+        if line.startswith("the anthem "):
+            scenario = "destroyed" if line.startswith("the anthem destroyed") else "leaves"
+            rows += [{"scenario": scenario, "relations": "all", "measure": name,
+                      "value": int(match[1])}
+                     for name, pattern in _ANTHEM_COUNTS.items()
+                     if (match := pattern.search(line))]
+        elif line.startswith("| relations |"):
+            columns = [cell.strip() for cell in line.strip("|").split("|")][1:]
+        elif line.startswith("| ") and not line.startswith("|---") and columns:
+            cells = [cell.strip() for cell in line.strip("|").split("|")]
+            rows += [{"scenario": scenario, "relations": cells[0], "measure": measure,
+                      "value": float(value)}
+                     for measure, value in zip(columns, cells[1:]) if value != "nan"]
+    return rows
+
+
 def relation_ablation(report: Path) -> list[dict]:
     """The relation ablation's items and summaries, one row per variant,
     stratum, component and item."""
@@ -308,6 +343,7 @@ def main() -> None:
     write_rows("surface-agreement-api.csv", run, surface_agreement_by_api(report))
     write_rows("gen3-probes.csv", run, gen3_probes(report))
     write_rows("relation-ablation.csv", run, relation_ablation(report))
+    write_rows("anthem.csv", run, anthem(report))
     (DATA / "sources.json").write_text(json.dumps({
         run: {"checkpoint": args.checkpoint.as_posix(), "epoch_dir": args.epoch_dir}},
         indent=2) + "\n", encoding="utf-8")

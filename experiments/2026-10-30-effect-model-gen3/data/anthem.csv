@@ -1,0 +1,49 @@
+run,scenario,relations,measure,value
+2026-12-09-rule-mask-hard,destroyed,all,records,233
+2026-12-09-rule-mask-hard,destroyed,all,reached,285
+2026-12-09-rule-mask-hard,destroyed,all,rule kills,237
+2026-12-09-rule-mask-hard,destroyed,all,unreached,1138
+2026-12-09-rule-mask-hard,destroyed,as trained,AUC against the rule,0.561
+2026-12-09-rule-mask-hard,destroyed,as trained,reached: death as collected,0.044
+2026-12-09-rule-mask-hard,destroyed,as trained,"destroyed, rule kills",0.059
+2026-12-09-rule-mask-hard,destroyed,as trained,"destroyed, rule spares",0.004
+2026-12-09-rule-mask-hard,destroyed,as trained,unreached: as collected,0.045
+2026-12-09-rule-mask-hard,destroyed,as trained,unreached: destroyed,0.044
+2026-12-09-rule-mask-hard,destroyed,no relations,AUC against the rule,0.627
+2026-12-09-rule-mask-hard,destroyed,no relations,reached: death as collected,0.012
+2026-12-09-rule-mask-hard,destroyed,no relations,"destroyed, rule kills",0.025
+2026-12-09-rule-mask-hard,destroyed,no relations,"destroyed, rule spares",0.001
+2026-12-09-rule-mask-hard,destroyed,no relations,unreached: as collected,0.016
+2026-12-09-rule-mask-hard,destroyed,no relations,unreached: destroyed,0.017
+2026-12-09-rule-mask-hard,destroyed,affects removed,AUC against the rule,0.585
+2026-12-09-rule-mask-hard,destroyed,affects removed,reached: death as collected,0.037
+2026-12-09-rule-mask-hard,destroyed,affects removed,"destroyed, rule kills",0.057
+2026-12-09-rule-mask-hard,destroyed,affects removed,"destroyed, rule spares",0.004
+2026-12-09-rule-mask-hard,destroyed,affects removed,unreached: as collected,0.045
+2026-12-09-rule-mask-hard,destroyed,affects removed,unreached: destroyed,0.044
+2026-12-09-rule-mask-hard,destroyed,attached to removed,AUC against the rule,0.582
+2026-12-09-rule-mask-hard,destroyed,attached to removed,reached: death as collected,0.037
+2026-12-09-rule-mask-hard,destroyed,attached to removed,"destroyed, rule kills",0.058
+2026-12-09-rule-mask-hard,destroyed,attached to removed,"destroyed, rule spares",0.004
+2026-12-09-rule-mask-hard,destroyed,attached to removed,unreached: as collected,0.046
+2026-12-09-rule-mask-hard,destroyed,attached to removed,unreached: destroyed,0.044
+2026-12-09-rule-mask-hard,leaves,all,records,494
+2026-12-09-rule-mask-hard,leaves,all,reached,252
+2026-12-09-rule-mask-hard,leaves,all,toughness fell,231
+2026-12-09-rule-mask-hard,leaves,all,unreached,2197
+2026-12-09-rule-mask-hard,leaves,as trained,reached: predicted toughness change,-0.1
+2026-12-09-rule-mask-hard,leaves,as trained,unreached: predicted toughness change,-0.004
+2026-12-09-rule-mask-hard,leaves,as trained,mean absolute error,0.124
+2026-12-09-rule-mask-hard,leaves,as trained,"AUC, toughness fell",0.849
+2026-12-09-rule-mask-hard,leaves,no relations,reached: predicted toughness change,-0.009
+2026-12-09-rule-mask-hard,leaves,no relations,unreached: predicted toughness change,-0.002
+2026-12-09-rule-mask-hard,leaves,no relations,mean absolute error,0.132
+2026-12-09-rule-mask-hard,leaves,no relations,"AUC, toughness fell",0.645
+2026-12-09-rule-mask-hard,leaves,affects removed,reached: predicted toughness change,-0.027
+2026-12-09-rule-mask-hard,leaves,affects removed,unreached: predicted toughness change,-0.002
+2026-12-09-rule-mask-hard,leaves,affects removed,mean absolute error,0.13
+2026-12-09-rule-mask-hard,leaves,affects removed,"AUC, toughness fell",0.728
+2026-12-09-rule-mask-hard,leaves,attached to removed,reached: predicted toughness change,-0.082
+2026-12-09-rule-mask-hard,leaves,attached to removed,unreached: predicted toughness change,-0.004
+2026-12-09-rule-mask-hard,leaves,attached to removed,mean absolute error,0.126
+2026-12-09-rule-mask-hard,leaves,attached to removed,"AUC, toughness fell",0.839
