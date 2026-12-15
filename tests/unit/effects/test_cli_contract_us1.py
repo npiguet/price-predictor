@@ -38,7 +38,7 @@ BOTH_TREES = (
 class TestBuildVocab:
     def test_the_defaults_are_the_contracts(self):
         args = parse("build-vocab")
-        assert args.surface == "prose"
+        assert args.surface == "script"
         assert args.cards_folders == BOTH_TREES
         assert args.target_size == 5000
 

@@ -618,6 +618,12 @@ deck's rule (`LABEL;SET_CODE;Card1|...|Card40;RULE`); the worker stamps every re
 whose decks carry one with `aimed_at` listing its two decks' rules. The loadable list is `loadable.lst` in the altered-card tree, never a `.txt` file, and a round
 removes its staged altered cards from Forge's custom-cards directory when it ends (FR-058b).
 
+## `python -m effects build-vocab` (existing)
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--surface` | `script` | `prose` \| `script`; on `script` every line, a real card's as well as an altered card's, reads its script reading (root § 9.2) |
+
 ## `python -m effects build-corpus` (existing)
 
 | Flag | Default | Meaning |
