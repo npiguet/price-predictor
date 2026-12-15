@@ -60,11 +60,13 @@ function Run-Start($parent, $slug) {
     return $date
 }
 
-# Inputs every later step reads. Stage 0 wrote the first three, on the day $stage0 names.
+# Inputs every later step reads. Stage 0 wrote the keyword table and the holdout on the day $stage0
+# names, and the vocabulary, on the script surface, on a day of its own.
 $stage0   = "2026-12-06"
 $cards    = "--cards-folder $gen3\converted\cardsfolder --cards-folder $gen3\converted\tokenscripts"
 $kw       = "$gen3\inputs\$stage0-keyword-definitions\keyword-definitions.json"
-$vocab    = "$gen3\inputs\$stage0-vocab\vocab.txt"
+if (-not (Test-Path variable:vocabStart)) { $vocabStart = Run-Start "$gen3\inputs" script-vocab }
+$vocab    = "$gen3\inputs\$vocabStart-script-vocab\vocab.txt"
 $holdout  = "$gen3\inputs\$stage0-holdout-cards\holdout-cards.txt"
 $tokens   = "--vocab-path $vocab --keyword-definitions $kw"
 # The altered-card tree every altered-card run extends, and stage 5's rule counts the steered round reads.
