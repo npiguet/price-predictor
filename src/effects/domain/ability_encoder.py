@@ -15,6 +15,7 @@ from dataclasses import dataclass
 
 import torch
 import torch.nn as nn
+import torch.nn.functional as functional
 
 from effects.domain.provenance import Role
 
@@ -87,6 +88,43 @@ class MonotoneNumberEmbedding(nn.Module):
         return self.base + scaled * self.direction
 
 
+class EncoderLayer(nn.TransformerEncoderLayer):
+    """:class:`torch.nn.TransformerEncoderLayer` (``batch_first``,
+    ``norm_first``), its self-attention block computed from the same
+    parameters by one ``scaled_dot_product_attention`` call on views of the
+    packed query-key-value projection.
+
+    torch's own block (``multi_head_attention_forward``) copies the packed
+    projection into three contiguous tensors in every layer of every pass,
+    and backward assembles their gradients through three zero-filled
+    tensors: about a sixth of a training step. The parameters, their
+    names and the arithmetic are torch's, so a checkpoint loads into either;
+    ``test_ability_encoder.py`` checks outputs and gradients against
+    torch's layer. The encoder passes no attention mask besides the key
+    padding mask.
+    """
+
+    def _sa_block(
+        self, x: torch.Tensor, attn_mask: torch.Tensor | None,
+        key_padding_mask: torch.Tensor | None, is_causal: bool = False,
+    ) -> torch.Tensor:
+        attention = self.self_attn
+        batch, length, width = x.shape
+        heads = attention.num_heads
+        packed = functional.linear(x, attention.in_proj_weight, attention.in_proj_bias)
+        query, key, value = packed.view(
+            batch, length, 3, heads, width // heads).permute(2, 0, 3, 1, 4).unbind(0)
+        # The layer receives the padding mask as torch's, additive: 0 to
+        # attend, -inf to skip.
+        mask = None if key_padding_mask is None else key_padding_mask.view(batch, 1, 1, length)
+        attended = functional.scaled_dot_product_attention(
+            query, key, value, attn_mask=mask,
+            dropout_p=attention.dropout if self.training else 0.0,
+        )
+        merged = attended.transpose(1, 2).reshape(batch, length, width)
+        return self.dropout1(attention.out_proj(merged))
+
+
 @dataclass(frozen=True, slots=True)
 class EncoderInputs:
     """A padded ``(batch, seq)`` batch of lines, ``[CLS]`` first, as
@@ -114,7 +152,7 @@ class AbilityEncoder(nn.Module):
         self.number_embedding = MonotoneNumberEmbedding(config.d_model)
         self.dropout = nn.Dropout(config.dropout)
         self.encoder = nn.TransformerEncoder(
-            nn.TransformerEncoderLayer(
+            EncoderLayer(
                 d_model=config.d_model,
                 nhead=config.n_heads,
                 dim_feedforward=config.ff_dim,
