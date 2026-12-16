@@ -183,3 +183,33 @@ def test_the_value_term_reads_the_dropped_out_attention_weights():
         dropped += same
         kept += not same
     assert dropped and kept
+
+
+def test_the_relation_terms_sum_every_relation_repeats_included():
+    """Each score adds q_i · K_r / √d for every relation (b, i, j, r), and each
+    output adds Σ a(i, j) V_r over them, a pair or a slot and type named twice
+    counted twice: the layer against a sum written relation by relation."""
+    layer = _layer().eval()
+    with torch.no_grad():
+        layer.rel_k.normal_()
+        layer.rel_v.normal_()
+    x, pad = _batch()
+    rel = _relations([[0, 0, 1, 2], [0, 0, 1, 4], [0, 0, 1, 2], [2, 3, 0, 4],
+                      [1, 4, 2, 0], [2, 3, 5, 4]])
+    inputs = layer.norm1(x)
+    found = layer._attend(inputs, pad, rel)
+
+    batch, slots, _ = inputs.shape
+    d = layer.head_width
+    q, k, v = nn.functional.linear(inputs, layer.self_attn.in_proj_weight,
+                                   layer.self_attn.in_proj_bias).chunk(3, dim=-1)
+    q, k, v = (t.view(batch, slots, HEADS, d).transpose(1, 2) for t in (q, k, v))
+    scores = q @ k.transpose(-1, -2) / d ** 0.5
+    for b, i, j, r in rel.tolist():
+        scores[b, :, i, j] += (q[b, :, i] * layer.rel_k[:, r]).sum(-1) / d ** 0.5
+    weights = torch.softmax(scores.masked_fill(pad[:, None, None, :], float("-inf")), dim=-1)
+    out = weights @ v
+    for b, i, j, r in rel.tolist():
+        out[b, :, i] += weights[b, :, i, j, None] * layer.rel_v[:, r]
+    expected = layer.self_attn.out_proj(out.transpose(1, 2).reshape(batch, slots, D))
+    assert torch.allclose(found, expected, atol=1e-5)
