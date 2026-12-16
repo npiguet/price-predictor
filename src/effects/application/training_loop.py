@@ -89,6 +89,12 @@ MAX_STEPS_AHEAD = 32
 #: slow instead of failing.
 CUDA_MEMORY_FRACTION = 0.9
 
+#: The share of the cap past which the memory the allocator holds unused goes
+#: back to the driver after a shard (``TrainingLoop._release_cache``). Below
+#: it the hand-back costs the next shard a fresh allocation of every block,
+#: about 270 at the gen-3 sizes, and 5% of its steps' time.
+RELEASE_AT = 0.8
+
 
 class EpochPlan(NamedTuple):
     """One epoch's shard tasks in the drawn order, and how many shards were
@@ -454,11 +460,15 @@ class TrainingLoop:
 
     def _release_cache(self) -> None:
         """Hand the GPU memory the allocator holds unused back to the driver
-        after each shard. Batch shapes vary, so the reserved blocks fragment;
-        without the hand-back the reservation reaches the cap, where each
-        allocation that fits no free block waits for the GPU, frees every
-        unused block and retries."""
-        if self.is_cuda:
+        after a shard whose reservation passed :data:`RELEASE_AT` of the cap.
+        Batch shapes vary, so the reserved blocks fragment; without the
+        hand-back the reservation reaches the cap, where each allocation that
+        fits no free block waits for the GPU, frees every unused block and
+        retries."""
+        if not self.is_cuda:
+            return
+        cap = CUDA_MEMORY_FRACTION * torch.cuda.get_device_properties(self.device).total_memory
+        if torch.cuda.memory_reserved(self.device) > RELEASE_AT * cap:
             torch.cuda.empty_cache()
 
     def _log_peak_memory(self, epoch: int) -> None:

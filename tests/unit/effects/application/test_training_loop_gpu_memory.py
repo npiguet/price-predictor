@@ -26,9 +26,15 @@ def test_each_epoch_logs_its_peak_and_starts_the_next_one_over(monkeypatch, capl
     assert reset == ["cuda:0"]
 
 
-def test_the_unused_memory_is_handed_back_after_each_shard_on_cuda(monkeypatch):
+def test_the_unused_memory_is_handed_back_after_a_shard_near_the_cap(monkeypatch):
+    """Past RELEASE_AT of the cap (7.2 GiB of 8: 5.76 GiB) and on CUDA only."""
     released: list[bool] = []
+    reserved = [0]
     monkeypatch.setattr(torch.cuda, "empty_cache", lambda: released.append(True))
-    TrainingLoop._release_cache(SimpleNamespace(is_cuda=True))
-    TrainingLoop._release_cache(SimpleNamespace(is_cuda=False))
+    monkeypatch.setattr(torch.cuda, "memory_reserved", lambda device: reserved[0])
+    monkeypatch.setattr(torch.cuda, "get_device_properties",
+                        lambda device: SimpleNamespace(total_memory=8 * 2 ** 30))
+    for gib, cuda in ((5.7, True), (5.8, True), (6.5, False)):
+        reserved[0] = int(gib * 2 ** 30)
+        TrainingLoop._release_cache(SimpleNamespace(is_cuda=cuda, device="cuda:0"))
     assert released == [True]
