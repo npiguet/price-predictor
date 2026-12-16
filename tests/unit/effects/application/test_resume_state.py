@@ -35,7 +35,7 @@ def test_the_flags_a_resume_may_change_place_no_step():
     """The paths are compared by digest or hash; the rest change speed, the
     learning rate's factor, or how long the run goes on."""
     assert free_on_resume(TrainEffectModelConfig) == {
-        "epochs", "patience", "lr_scale", "save_every_epoch", "model_output",
+        "epochs", "patience", "lr_scale", "save_every_epoch", "keep_cuda_cache", "model_output",
         "prefetch_workers", "resume", "corpus", "cards_folders", "altered_card_scripts",
         "vocab_path", "keyword_definitions", "reports_dir", "control_score_cache",
     }

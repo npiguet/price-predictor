@@ -28,8 +28,10 @@ from sealed.infrastructure.match_worker_connector import (
 #: it writes anything; this is generous enough for a cold JVM on a slow disk.
 COLLECTION_SECONDS = 240
 POLL_SECONDS = 5
-#: How long a worker asked to stop may take to finish the game it is playing.
-STOP_SECONDS = 300
+#: How long a worker asked to stop may take to finish the game it is playing:
+#: a game has no fixed length, and under the full suite's six test processes
+#: and their JVMs one ran past 300 s. A worker that ignores the stop still fails.
+STOP_SECONDS = 600
 
 
 #: The worker-failure kinds (``price_predictor.domain.worker_failures``) whose
