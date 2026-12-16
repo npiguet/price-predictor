@@ -40,10 +40,11 @@ from effects.infrastructure.torch_device import pinned
 #: 8 GB card. Budgeted in positions rather than texts, a step's hundreds of
 #: short texts share a few passes: a pass costs the host the same whatever
 #: its size, and a step of about 600 texts made some 40 passes of 32 texts,
-#: the GPU idle between them. 4096 cuts a real step to about 5 passes (and 5
-#: more for the MLM pass) at the padding 32 texts gave; a larger budget
-#: groups texts of more different lengths and pads more.
-ENCODE_POSITIONS = 4096
+#: the GPU idle between them. A larger budget makes fewer passes but groups
+#: texts of more different lengths and pads more; 6144 is the fastest of the
+#: budgets from 4096 to 16384 on a gen-3 script-surface step (about 8 passes
+#: of 600 texts, each with its MLM copy, 25% padding).
+ENCODE_POSITIONS = 6144
 
 
 def _length_chunks(attention_mask: torch.Tensor) -> list[tuple[torch.Tensor, int]]:
