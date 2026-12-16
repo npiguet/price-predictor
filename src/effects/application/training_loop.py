@@ -355,7 +355,6 @@ class TrainingLoop:
                 if run.pool is None else run.pool.shard()
             )
             self._train_on_shard(task, steps, scope)
-            self._release_cache()
         if run.pool is not None and epoch < self.config.epochs:
             # Queued before validation so the workers prepare while this
             # process validates; nothing validation decides changes them.
@@ -452,13 +451,6 @@ class TrainingLoop:
             raise
         return pool
 
-    def _release_cache(self) -> None:
-        """Release the CUDA allocator's cache between shards: one shard's
-        cached blocks rarely fit the next one's batch shapes. Kept under
-        ``--keep-cuda-cache``."""
-        if self.is_cuda and not self.config.keep_cuda_cache:
-            torch.cuda.empty_cache()
-
     def _log_peak_memory(self, epoch: int) -> None:
         """The GPU memory the epoch's training peaked at, allocated and
         reserved by the allocator, against the process's cap; the peak then
@@ -469,11 +461,10 @@ class TrainingLoop:
         total = torch.cuda.get_device_properties(self.device).total_memory
         logger.info(
             "Epoch %d GPU memory peak: %.2f GiB allocated, %.2f GiB reserved, "
-            "cap %.2f GiB (cache %s between shards)",
+            "cap %.2f GiB",
             epoch, torch.cuda.max_memory_allocated(self.device) / gib,
             torch.cuda.max_memory_reserved(self.device) / gib,
             CUDA_MEMORY_FRACTION * total / gib,
-            "kept" if self.config.keep_cuda_cache else "released",
         )
         torch.cuda.reset_peak_memory_stats(self.device)
 
