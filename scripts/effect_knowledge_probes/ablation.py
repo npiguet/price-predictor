@@ -257,7 +257,7 @@ def entity_loss_parts(predictor, batch, targets, fields) -> dict[str, float]:
     hidden = predictor(batch)
     gathered = predictor.per_entity_at(hidden, targets.index.to(hidden.device)).float()
     _total, parts = per_entity_loss(
-        gathered, targets.fields_on(gathered.device),
+        gathered, targets,
         EntityLossScoring(
             fields=fields,
             log_dispersion=predictor.per_entity_dispersion(),

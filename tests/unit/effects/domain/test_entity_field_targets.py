@@ -158,7 +158,7 @@ def test_a_plan_built_ahead_scores_as_the_one_the_loss_builds():
         log_dispersion=torch.randn(len(DISPERSED_FIELDS), generator=generator),
     )
     ahead = unpack(pack(EntityLossPlan.of(targets, PER_ENTITY_FIELDS)))
-    assert len(ahead.groups) > 1
+    assert len(ahead.layout.groups) > 1
     built_here = per_entity_loss(outputs, targets, scoring)
     planned = per_entity_loss(outputs, targets, replace(scoring, plan=ahead))
     assert torch.equal(planned[0], built_here[0])

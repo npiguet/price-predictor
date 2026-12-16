@@ -235,3 +235,66 @@ class TestHostPickedRowsMatchBooleanMasks:
             RecordHeadTargets(verdict_target, torch.zeros(4, fields)),
             HeadScoring(log_dispersion=VERDICT),
         )) == 0.0
+
+
+class TestTheMaskedLossDropsWhatItDoesNotTrain:
+    """Every field is scored at every entity, on a stand-in target of 0 where
+    it does not train, and dropped: what sits in an untrained target moves
+    neither the loss, nor its parts, nor its gradient."""
+
+    DISPERSION = torch.linspace(-2.0, 4.0, len(DISPERSED_FIELDS))
+
+    def _scene(self, generator, values_at_untrained):
+        from effects.domain.output_layout import PER_ENTITY_FIELDS
+
+        batch, entities = 4, 6
+        gate = torch.randint(0, 2, (batch, entities), generator=generator)
+        mask = torch.ones(batch, entities)
+        mask[:, -2:] = 0
+        present, values = {}, {}
+        for spec in PER_ENTITY_FIELDS:
+            shape = ((batch, entities, spec.arity) if spec.type.per_member
+                     else (batch, entities))
+            high = spec.arity if spec.type.name == "CATEGORICAL" else 2
+            values[spec.name] = torch.randint(0, high, shape, generator=generator).float()
+            present[spec.name] = torch.rand(batch, entities, generator=generator) < 0.5
+        targets = make_entity_targets(gate, EntityFieldTargets(values, present), mask)
+        if values_at_untrained is not None:
+            for spec in PER_ENTITY_FIELDS:
+                untrained = ~targets.scored(spec.name)
+                if spec.type.per_member:
+                    untrained = untrained.unsqueeze(-1).expand_as(values[spec.name])
+                values[spec.name][untrained] = values_at_untrained
+        return targets, PER_ENTITY_FIELDS
+
+    def _scored(self, values_at_untrained):
+        generator = torch.Generator().manual_seed(5)
+        targets, fields = self._scene(generator, values_at_untrained)
+        outputs = torch.randn(4, 6, PER_ENTITY_WIDTH, generator=torch.Generator().manual_seed(6))
+        outputs.requires_grad_(True)
+        dispersion = self.DISPERSION.clone().requires_grad_(True)
+        loss, parts = per_entity_loss(outputs, targets, EntityLossScoring(
+            fields=fields, log_dispersion=dispersion, report_parts=True))
+        loss.backward()
+        return loss.detach(), parts.as_dict(), outputs.grad, dispersion.grad
+
+    @pytest.mark.parametrize("garbage", [-1000.0, 3.0, 99.0])
+    def test_garbage_in_an_untrained_target_changes_nothing(self, garbage):
+        clean = self._scored(None)
+        dirty = self._scored(garbage)
+        assert torch.allclose(clean[0], dirty[0])
+        assert clean[1] == pytest.approx(dirty[1])
+        for got, expected in zip(dirty[2:], clean[2:]):
+            assert torch.isfinite(got).all()
+            assert torch.allclose(got, expected)
+
+    def test_a_field_trained_nowhere_is_not_reported(self):
+        generator = torch.Generator().manual_seed(8)
+        targets, fields = self._scene(generator, None)
+        silent = fields[0].name
+        targets.fields.present[silent][:] = False
+        _, parts = per_entity_loss(
+            torch.randn(4, 6, PER_ENTITY_WIDTH, generator=generator), targets,
+            EntityLossScoring(fields=fields, log_dispersion=self.DISPERSION, report_parts=True))
+        assert silent not in parts.as_dict()
+        assert len(parts.as_dict()) == len(fields)

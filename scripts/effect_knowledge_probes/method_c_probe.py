@@ -58,7 +58,7 @@ def _train_step(shallow, optimizer, probe_model, chunk: list) -> None:
     device = hidden.device
     gathered = shallow.per_entity_at(hidden, targets.index.to(device))
     loss, _ = per_entity_loss(
-        gathered, targets.fields_on(device),
+        gathered, targets,
         EntityLossScoring(fields=fields, log_dispersion=shallow.per_entity_dispersion()),
     )
     optimizer.zero_grad()

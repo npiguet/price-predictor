@@ -18,7 +18,7 @@ class EntityFieldTargets:
 
     ``values[name]`` is ``(batch, entities)``, or ``(batch, entities, arity)``
     for a multi-binary field; ``present[name]`` is a ``(batch, entities)``
-    bool mask that stays on the host whatever device the values move to.
+    bool mask. All of them stay on the host.
     ``weights[name]``, where set, is a ``(batch,)`` float on the host: each
     record's weight on the field under the rule mask (FR-061); a field it
     does not hold weighs one wherever present.
@@ -30,25 +30,6 @@ class EntityFieldTargets:
 
     def __contains__(self, name: str) -> bool:
         return name in self.values
-
-    def to(self, device, *, non_blocking: bool = False) -> EntityFieldTargets:
-        return EntityFieldTargets(
-            {
-                name: value.to(device, non_blocking=non_blocking)
-                for name, value in self.values.items()
-            },
-            self.present,
-            self.weights,
-        )
-
-    def pinned(self) -> EntityFieldTargets:
-        """The values in page-locked host memory, ready for a ``non_blocking``
-        :meth:`to`; ``present`` stays where it is, never leaving the host."""
-        return EntityFieldTargets(
-            {name: value.pin_memory() for name, value in self.values.items()},
-            self.present,
-            self.weights,
-        )
 
     def select(self, rows) -> EntityFieldTargets:
         return EntityFieldTargets(
@@ -134,17 +115,12 @@ class EntityTargetBatch:
             return None
         return weight.detach().cpu().float().unsqueeze(-1).expand_as(self.mask)
 
-    def fields_on(self, device, *, non_blocking: bool = False) -> EntityTargetBatch:
-        """The batch with its field values on ``device``. The affected target, mask and
-        index stay where they are: the loss picks its rows on the host, so
-        picking them never waits on the device."""
-        return replace(self, fields=self.fields.to(device, non_blocking=non_blocking))
-
     def pinned(self) -> EntityTargetBatch:
-        """The batch with what reaches the device, the field values and
-        ``index``, in page-locked host memory; the affected target and mask stay host
-        tensors, since the loss picks its rows from them on the host."""
-        return replace(self, fields=self.fields.pinned(), index=self.index.pin_memory())
+        """The batch with what reaches the device, ``index``, in page-locked
+        host memory; the rest stays as it is, since the loss reads its targets
+        through the plan (``effect_losses.EntityLossPlan``) built from them on
+        the host."""
+        return replace(self, index=self.index.pin_memory())
 
     def select(self, rows) -> EntityTargetBatch:
         return EntityTargetBatch(

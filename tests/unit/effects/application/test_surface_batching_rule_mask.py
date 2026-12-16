@@ -12,7 +12,6 @@ from effects.application import record_head_targets
 from effects.domain.effect_losses import (
     EntityLossPlan,
     EntityLossScoring,
-    _affected_term,
     per_entity_loss,
 )
 from effects.domain.input_layout import EffectPredictorInput, Slot, SlotKind
@@ -145,8 +144,8 @@ def test_a_hard_masked_copy_drawn_for_702_2_trains_only_its_rules_outputs():
 
 
 def test_a_hard_masked_copy_trains_the_affected_output_on_its_rules_entities_alone():
-    """The affected output's mask lives in ``EntityLossPlan.of``'s affected rows,
-    apart from the field groups' (plan: easy to lose): the copy's affected loss is the
+    """The affected output's mask lives in ``EntityLossPlan.of``'s affected
+    weights, apart from the fields' (plan: easy to lose): the copy's affected loss is the
     BCE at its rule's entities, the others adding neither loss nor gradient."""
     added = _Copy(natural_share=0, copies=1, drawn_rule="702.2",
                   drawn_rules=("702.2",), rule_entities=("E2", "P0"))
@@ -160,9 +159,12 @@ def test_a_hard_masked_copy_trains_the_affected_output_on_its_rules_entities_alo
     expected = functional.binary_cross_entropy_with_logits(
         logits[1:], torch.tensor([1.0, 0.0]), reduction="sum",
     )
-    plan = EntityLossPlan.of(_mask_batch([added], RuleMask.HARD, targets), ())
-    affected = _affected_term(flat, plan)
-    assert torch.allclose(affected, expected)
+    batch = _mask_batch([added], RuleMask.HARD, targets)
+    _loss, parts = per_entity_loss(
+        flat.unsqueeze(0), batch,
+        EntityLossScoring(fields=(), report_parts=True, plan=EntityLossPlan.of(batch, ())),
+    )
+    assert torch.allclose(parts.values[0].float(), expected)
 
 
 def test_a_hard_masked_copy_whose_rule_names_no_entity_trains_no_affected_output():

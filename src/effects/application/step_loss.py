@@ -183,10 +183,8 @@ class StepLossComputer:
             gathered = modules.predictor.per_entity_at(
                 hidden, targets.index.to(self.device, non_blocking=True),
             )
-            # A plan carries its own targets; only one built here reads them.
             loss, parts = per_entity_loss(
-                gathered, (targets if prepared.loss_plan is not None
-                           else targets.fields_on(self.device, non_blocking=True)),
+                gathered, targets,
                 EntityLossScoring(
                     fields=prepared.fields,
                     log_dispersion=modules.predictor.per_entity_dispersion(),
