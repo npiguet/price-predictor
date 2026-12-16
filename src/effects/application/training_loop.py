@@ -355,6 +355,7 @@ class TrainingLoop:
                 if run.pool is None else run.pool.shard()
             )
             self._train_on_shard(task, steps, scope)
+            self._release_cache()
         if run.pool is not None and epoch < self.config.epochs:
             # Queued before validation so the workers prepare while this
             # process validates; nothing validation decides changes them.
@@ -450,6 +451,15 @@ class TrainingLoop:
             pool.close()
             raise
         return pool
+
+    def _release_cache(self) -> None:
+        """Hand the GPU memory the allocator holds unused back to the driver
+        after each shard. Batch shapes vary, so the reserved blocks fragment;
+        without the hand-back the reservation reaches the cap, where each
+        allocation that fits no free block waits for the GPU, frees every
+        unused block and retries."""
+        if self.is_cuda:
+            torch.cuda.empty_cache()
 
     def _log_peak_memory(self, epoch: int) -> None:
         """The GPU memory the epoch's training peaked at, allocated and

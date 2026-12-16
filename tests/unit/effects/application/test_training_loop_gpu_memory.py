@@ -24,3 +24,11 @@ def test_each_epoch_logs_its_peak_and_starts_the_next_one_over(monkeypatch, capl
     assert ("Epoch 4 GPU memory peak: 3.00 GiB allocated, 5.00 GiB reserved, "
             "cap 7.20 GiB") in caplog.text
     assert reset == ["cuda:0"]
+
+
+def test_the_unused_memory_is_handed_back_after_each_shard_on_cuda(monkeypatch):
+    released: list[bool] = []
+    monkeypatch.setattr(torch.cuda, "empty_cache", lambda: released.append(True))
+    TrainingLoop._release_cache(SimpleNamespace(is_cuda=True))
+    TrainingLoop._release_cache(SimpleNamespace(is_cuda=False))
+    assert released == [True]
