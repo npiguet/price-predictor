@@ -14,7 +14,7 @@ from typing import Protocol
 
 import torch
 
-from effects.application.mlm_masking import MaskedTokens, MlmMasker
+from effects.application.mlm_masking import MaskedTokens
 from effects.application.record_head_targets import HeadTargets
 from effects.application.step_preparation import DeviceStep
 from effects.application.surface_batching import EncodedBatch, Materializer
@@ -253,8 +253,8 @@ class StepLossComputer:
 
     def mlm_term(self, masked: MaskedTokens, token_hidden: torch.Tensor,
                  predictor) -> torch.Tensor:
-        """The MLM term over the masked copy's token outputs ``token_hidden``,
-        under the caller's autocast. Its weight joins it in
-        :func:`combine_terms`, among the training-only heads'."""
-        selected, targets = MlmMasker.at_masked(token_hidden, masked, self.device)
-        return mlm_loss(predictor.mlm_head(selected).float(), targets, rows=masked.rows)
+        """The MLM term over the masked copy's token outputs at its masked
+        positions, ``token_hidden``, under the caller's autocast. Its weight
+        joins it in :func:`combine_terms`, among the training-only heads'."""
+        targets = masked.targets.to(self.device, non_blocking=True)
+        return mlm_loss(predictor.mlm_head(token_hidden).float(), targets, rows=masked.rows)

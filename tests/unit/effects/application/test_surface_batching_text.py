@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import torch
 
-from effects.application.mlm_masking import MlmMasker
 from effects.application.surface_batching import SurfaceBatcher
 from effects.domain.ability_encoder import EncoderInputs
 from effects.domain.baselines import BaselineMasks
@@ -61,7 +60,7 @@ def _mlm_pass(batcher, lines, mask_prob):
     if masked is None:
         return None
     _e, hidden = _EchoEncoder()(EncoderInputs(**masked.inputs))
-    return MlmMasker.at_masked(hidden, masked, torch.device("cpu"))
+    return hidden.reshape(-1, hidden.shape[-1]).index_select(0, masked.positions), masked.targets
 
 
 def test_the_mlm_pass_returns_only_the_masked_positions():

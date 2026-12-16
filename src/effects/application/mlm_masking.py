@@ -1,6 +1,7 @@
 """The MLM pass (FR-060b): which of a batch's encoder inputs it masks, drawn
-on the host, and the encoder's outputs at them on the device. The masked copy
-is encoded in the main pass's own passes (``text_staging.encode_with_copy``).
+on the host. The masked copy is encoded in the main pass's own passes, which
+pick its token outputs at the masked positions
+(``text_staging.encode_with_copy``).
 
 The mask draws only from the generator it is handed, after the step's own
 draws, so a step's mask follows its place in the run wherever it is prepared.
@@ -77,13 +78,3 @@ class MlmMasker:
         batch["number_mask"] = batch["number_mask"].masked_fill(picks, 0)
         return MaskedTokens(inputs=batch, positions=positions, targets=targets)
 
-    @staticmethod
-    def at_masked(
-        hidden: torch.Tensor, masked: MaskedTokens, device,
-    ) -> tuple[torch.Tensor, torch.Tensor]:
-        """The device half: the masked copy's token outputs ``hidden``, padded
-        to its width, at the masked positions, and the ids that stood there."""
-        selected = hidden.reshape(-1, hidden.shape[-1]).index_select(
-            0, masked.positions.to(device, non_blocking=True),
-        )
-        return selected, masked.targets.to(device, non_blocking=True)

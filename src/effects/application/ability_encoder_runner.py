@@ -106,7 +106,7 @@ class AbilityEncoderRunner:
                 inputs = collate_lines(
                     [prepared[row] for row in block], self.stager.tokenizer.pad_id,
                 )
-                vectors, _hidden = encode_by_length(self.encoder, inputs, self.device)
+                vectors = encode_by_length(self.encoder, inputs, self.device)
                 rows[block] = vectors.cpu().numpy()
         return rows
 

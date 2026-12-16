@@ -56,18 +56,8 @@ _LENGTHS = [9, 2, 30, 5, 5, 17, 3, 12]
 def test_vectors_match_one_padded_batch(encoder, small_chunks):
     inputs = collate_lines(_lines(_LENGTHS), _PAD)
     whole, _ = encoder(EncoderInputs(**inputs))
-    grouped, hidden = encode_by_length(encoder, inputs, torch.device("cpu"))
-    assert hidden is None
+    grouped = encode_by_length(encoder, inputs, torch.device("cpu"))
     torch.testing.assert_close(grouped, whole, rtol=1e-5, atol=1e-5)
-
-
-def test_token_outputs_match_at_every_real_position(encoder, small_chunks):
-    inputs = collate_lines(_lines(_LENGTHS), _PAD)
-    _, whole = encoder(EncoderInputs(**inputs))
-    _, grouped = encode_by_length(encoder, inputs, torch.device("cpu"), hidden=True)
-    assert grouped.shape == whole.shape
-    real = inputs["attention_mask"].bool()
-    torch.testing.assert_close(grouped[real], whole[real], rtol=1e-5, atol=1e-5)
 
 
 def test_gradient_matches_one_padded_batch(encoder, small_chunks):
@@ -79,7 +69,7 @@ def test_gradient_matches_one_padded_batch(encoder, small_chunks):
     expected = {n: p.grad.clone() for n, p in encoder.named_parameters() if p.grad is not None}
     encoder.zero_grad()
 
-    grouped, _ = encode_by_length(encoder, inputs, torch.device("cpu"))
+    grouped = encode_by_length(encoder, inputs, torch.device("cpu"))
     (grouped * weights).sum().backward()
     for name, grad in expected.items():
         # Summation order differs between the passes, so float32 noise scales
@@ -123,17 +113,40 @@ def _masked_copy(inputs: dict, seed: int = 5) -> dict:
     return copy
 
 
+def _positions(inputs: dict, share: float = 1.0, seed: int = 7) -> torch.Tensor:
+    """Flat indices of a ``share`` of ``inputs``' real tokens, as the MLM
+    pass's masked positions."""
+    real = inputs["attention_mask"].bool()
+    real &= torch.rand(real.shape, generator=torch.Generator().manual_seed(seed)) < share
+    return real.flatten().nonzero().squeeze(1)
+
+
 def test_a_copy_shares_the_passes_and_reads_as_two_passes_would(encoder, small_chunks):
-    """The texts' vectors and the copy's token outputs, from shared passes,
-    are each what a pass of their own gives."""
+    """The texts' vectors and the copy's token outputs at every real position,
+    from shared passes, are each what a pass of their own gives."""
     inputs = collate_lines(_lines(_LENGTHS), _PAD)
     copy = _masked_copy(inputs)
-    vectors, copy_tokens = text_staging.encode_with_copy(encoder, inputs, copy, torch.device("cpu"))
+    vectors, copy_tokens = text_staging.encode_with_copy(
+        encoder, inputs, copy, _positions(inputs), torch.device("cpu"))
     whole, _ = encoder(EncoderInputs(**inputs))
     _, copy_whole = encoder(EncoderInputs(**copy))
     torch.testing.assert_close(vectors, whole, rtol=1e-5, atol=1e-5)
     real = inputs["attention_mask"].bool()
-    torch.testing.assert_close(copy_tokens[real], copy_whole[real], rtol=1e-5, atol=1e-5)
+    torch.testing.assert_close(copy_tokens, copy_whole[real], rtol=1e-5, atol=1e-5)
+
+
+def test_the_copy_s_outputs_come_back_at_the_positions_asked_for(encoder, small_chunks):
+    """Some positions, in the order given, wherever their rows' groups fell."""
+    inputs = collate_lines(_lines(_LENGTHS), _PAD)
+    copy = _masked_copy(inputs)
+    positions = _positions(inputs, share=0.3)
+    shuffle = torch.randperm(positions.numel(), generator=torch.Generator().manual_seed(2))
+    positions = positions[shuffle]
+    _, copy_tokens = text_staging.encode_with_copy(
+        encoder, inputs, copy, positions, torch.device("cpu"))
+    _, copy_whole = encoder(EncoderInputs(**copy))
+    expected = copy_whole.reshape(-1, copy_whole.shape[-1]).index_select(0, positions)
+    torch.testing.assert_close(copy_tokens, expected, rtol=1e-5, atol=1e-5)
 
 
 def test_a_shared_pass_trains_as_the_two_passes_did(encoder, small_chunks):
@@ -144,15 +157,16 @@ def test_a_shared_pass_trains_as_the_two_passes_did(encoder, small_chunks):
     real = inputs["attention_mask"].bool()
 
     def loss(vectors, tokens):
-        return (vectors * weights).sum() + tokens[real].square().sum()
+        return (vectors * weights).sum() + tokens.square().sum()
 
     whole, _ = encoder(EncoderInputs(**inputs))
     _, copy_whole = encoder(EncoderInputs(**copy))
-    loss(whole, copy_whole).backward()
+    loss(whole, copy_whole[real]).backward()
     expected = {n: p.grad.clone() for n, p in encoder.named_parameters() if p.grad is not None}
     encoder.zero_grad()
 
-    loss(*text_staging.encode_with_copy(encoder, inputs, copy, torch.device("cpu"))).backward()
+    loss(*text_staging.encode_with_copy(
+        encoder, inputs, copy, _positions(inputs), torch.device("cpu"))).backward()
     for name, grad in expected.items():
         # Summation order differs between the passes, so float32 noise scales
         # with the gradient's own size.

@@ -133,8 +133,9 @@ class _StepInputs:
 def _terms(rig: _Rig, step: _StepInputs, *, training):
     """Both halves of the head terms: targets on the host, losses after.
 
-    The MLM term reads the token outputs of the step's masked copy, which the
-    encoder's pass would give; random ones stand in for them here.
+    The MLM term reads the token outputs of the step's masked copy at its
+    masked positions, which the encoder's pass would give; random ones stand
+    in for them here.
     """
     preparer, losses = rig.preparer, rig.losses
     records, batcher, predictor, hidden = step.records, step.batcher, step.predictor, step.hidden
@@ -148,7 +149,7 @@ def _terms(rig: _Rig, step: _StepInputs, *, training):
     terms = losses.head_terms(targets, batcher.encoded, predictor, hidden)
     masked = targets.get(Head.MLM)
     if masked is not None:
-        token_hidden = torch.randn(*masked.inputs["token_ids"].shape, 8)
+        token_hidden = torch.randn(masked.positions.numel(), 8)
         terms[Head.MLM] = losses.mlm_term(masked, token_hidden, predictor)
     return terms
 

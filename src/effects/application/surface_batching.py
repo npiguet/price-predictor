@@ -149,7 +149,7 @@ class Materializer:
             return staged.taxonomy_vectors.to(self.device, non_blocking=True)
         if staged.encoder_inputs is None:
             return None
-        vectors, _hidden = encode_by_length(encoder, staged.encoder_inputs, self.device)
+        vectors = encode_by_length(encoder, staged.encoder_inputs, self.device)
         return vectors
 
     def materialize(
@@ -165,9 +165,11 @@ class Materializer:
         step: int | None = None,
     ) -> tuple[Materialized, torch.Tensor]:
         """:meth:`materialize`, the step's MLM copy of its texts (``masked``)
-        encoded in the same passes: the batch, and the copy's token outputs."""
+        encoded in the same passes: the batch, and the copy's token outputs
+        at its masked positions."""
         matrix, masked_hidden = encode_with_copy(
-            encoder, prepared.staged.encoder_inputs, masked.inputs, self.device)
+            encoder, prepared.staged.encoder_inputs, masked.inputs, masked.positions,
+            self.device)
         return self._assembled(prepared, matrix, step), masked_hidden
 
     def _assembled(self, prepared: PreparedBatch, matrix, step: int | None) -> Materialized:
