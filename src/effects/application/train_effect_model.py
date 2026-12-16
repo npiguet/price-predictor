@@ -258,6 +258,10 @@ class TrainEffectModelConfig:
     lr_scale: float = setting(MAY_CHANGE, ALWAYS, default=1.0, help=(
         "Factor on the learning rate; may differ from the run a --resume continues"
     ))
+    keep_cuda_cache: bool = setting(MAY_CHANGE, NEVER, default=False, help=(
+        "Keep the CUDA allocator's cache between shards in place of releasing "
+        "it after each; every epoch logs its peak GPU memory either way"
+    ))
     save_every_epoch: bool = setting(MAY_CHANGE, NEVER, default=False, help=(
         "Also keep every epoch's checkpoint under <model-output>/epochs/, so "
         "any epoch can be probed"

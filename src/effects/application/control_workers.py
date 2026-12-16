@@ -65,7 +65,7 @@ LAST_MESSAGE_SECONDS = 10.0
 #: setting missing here only costs a needless preparation.
 NOT_PREPARATION = frozenset({
     "seed", "ema_epochs", "e_noise", "encoder_layers", "encoder_d_model",
-    "relation_values", "lr_scale", "save_every_epoch", "curriculum_rewarm_steps",
+    "relation_values", "lr_scale", "save_every_epoch", "keep_cuda_cache", "curriculum_rewarm_steps",
     "grad_accum", "batch_size", "steps_per_epoch", "shards_per_epoch",
     "prefetch_workers", "epochs", "patience", "resume", "stratum_weight",
     "deviance_floor",
