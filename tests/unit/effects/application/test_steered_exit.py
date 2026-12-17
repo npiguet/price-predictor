@@ -15,6 +15,7 @@ from effects.application.steered_altered_cards import (
     SteerOutcome,
     collect_steered,
 )
+from effects.domain.card_printings import ExcludedCards
 from tests.unit.effects.application.test_steered_altered_cards import _steer, world  # noqa: F401
 
 
@@ -41,7 +42,10 @@ def _exit_of(outcome, monkeypatch, tmp_path, world_):  # noqa: F811
     monkeypatch.setattr(steered_altered_cards, "unstage_altered_cards", MagicMock())
     monkeypatch.setattr(steered_altered_cards, "steer", lambda *args: outcome)
     monkeypatch.setattr(steered_altered_cards, "finish", lambda *a, **k: 0)
-    config = CollectAlteredCardsConfig(
+    # The round's exclusions, which would read --forge-editions-path, by
+    # default the Forge checkout beside the working directory.
+    monkeypatch.setattr(steered_altered_cards, "excluded_cards", lambda config: ExcludedCards())
+    config =CollectAlteredCardsConfig(
         round=AlteredCardRound.STEERED, rule_counts=counts_path, rules_dir=rules,
         forge_cards_path=tmp_path / "cardsfolder", effect_records=tmp_path / "records",
         altered_card_scripts=tmp_path / "altered-card-scripts", cards_folders=(tmp_path / "none",),
