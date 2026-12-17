@@ -1,8 +1,9 @@
 """What a pinned batch of per-entity targets page-locks, and what it leaves.
 
-Only what a step copies to the device is pinned: the field values and the
-gather index. The affected target, mask and presence stay ordinary host tensors, since
-the loss picks its rows from them on the host.
+Only what a step copies to the device is pinned: the gather index. The
+affected target, mask, field values and presence stay ordinary host tensors,
+since the loss reads them through its plan (``effect_losses.EntityLossPlan``),
+built from them on the host.
 """
 
 from __future__ import annotations
@@ -21,10 +22,9 @@ def test_a_pinned_batch_pins_what_reaches_the_device_and_nothing_else():
     affected_target = torch.tensor([[1.0, 0.0]])
     batch = make_entity_targets(affected_target, {"damage_taken": torch.tensor([[2.0, 0.0]])})
     pinned = batch.pinned()
-    assert pinned.fields.values["damage_taken"].is_pinned()
     assert pinned.index.is_pinned()
+    assert not pinned.fields.values["damage_taken"].is_pinned()
     assert not pinned.affected_target.is_pinned()
     assert not pinned.mask.is_pinned()
     assert not pinned.fields.present["damage_taken"].is_pinned()
-    assert torch.equal(pinned.fields.values["damage_taken"], batch.fields.values["damage_taken"])
     assert torch.equal(pinned.index, batch.index)
