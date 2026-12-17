@@ -7,16 +7,16 @@ training descends.
 from __future__ import annotations
 
 import operator
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import reduce
 from typing import Protocol
 
 import torch
 
+from effects.application.device_step import DeviceStep, PieceShare
 from effects.application.mlm_masking import MaskedTokens
 from effects.application.record_head_targets import HeadTargets
-from effects.application.step_preparation import DeviceStep
 from effects.application.surface_batching import EncodedBatch, Materializer
 from effects.application.train_effect_model import TrainEffectModelConfig
 from effects.domain.ability_encoder import AbilityEncoder
@@ -105,6 +105,39 @@ def combine_terms(
     return total, shipped
 
 
+def summed_losses(losses: Sequence[StepLoss]) -> StepLoss:
+    """A split step's pieces' losses as the whole step's: each piece's terms
+    are already scaled by its share (``PieceShare``), so they sum. ``total``
+    is detached, its pieces having had their backward; no ``gathered``."""
+    if len(losses) == 1:
+        return losses[0]
+    terms: dict[str, torch.Tensor] = {}
+    for loss in losses:
+        for head, value in loss.terms.items():
+            terms[head] = value if head not in terms else terms[head] + value
+    return StepLoss(
+        total=reduce(operator.add, (loss.total.detach() for loss in losses)),
+        shipped=reduce(operator.add, (loss.shipped for loss in losses)),
+        parts=summed_parts([loss.parts for loss in losses]),
+        terms=terms,
+    )
+
+
+def summed_parts(parts: Sequence[LossParts]) -> LossParts:
+    """``parts`` summed by name, each name where its first holder has it; no
+    host index reaches the device."""
+    held = [part for part in parts if part]
+    if not held:
+        return LossParts()
+    names = tuple(dict.fromkeys(name for part in held for name in part.names))
+    rows = [{name: row for row, name in enumerate(part.names)} for part in held]
+    return LossParts(names, torch.stack([
+        reduce(operator.add, (part.values[index[name]] for part, index in zip(held, rows)
+                              if name in index))
+        for name in names
+    ]))
+
+
 @dataclass(frozen=True)
 class LossRequest:
     """What one :meth:`StepLossComputer.device_loss` call is asked for.
@@ -113,12 +146,14 @@ class LossRequest:
     ``report_parts`` keeps each per-entity field's term, stacked on the
     device; ``head_parts`` each shipped record head's term too
     (:meth:`StepLossComputer.record_head_parts`), which the control score's
-    deviance reads.
+    deviance reads. ``share`` is a split step's piece's share of the step's
+    loss, which scales its terms; None for a whole step.
     """
 
     step: int | None = None
     report_parts: bool = False
     head_parts: bool = False
+    share: PieceShare | None = None
 
 
 class TrainedModules(Protocol):
@@ -198,6 +233,8 @@ class StepLossComputer:
             extra = (self.record_head_parts(prepared.heads, modules.predictor, hidden,
                                             records=int(targets.affected_target.shape[0]))
                      if request.head_parts else LossParts())
+        if request.share is not None:
+            loss, parts, terms = request.share.scaled(loss, parts, terms)
         total, shipped = combine_terms(loss, terms, self.weights)
         return StepLoss(
             total=total, shipped=shipped, parts=parts, terms=terms,

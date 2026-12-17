@@ -31,8 +31,8 @@ from effects.application.step_loss import LossRequest, autocast_enabled
 from effects.domain.surface_collation import entity_index, per_entity_targets
 
 if TYPE_CHECKING:
+    from effects.application.device_step import DeviceStep
     from effects.application.step_loss import StepLoss, StepLossComputer
-    from effects.application.step_preparation import DeviceStep
     from effects.application.surface_batching import (
         EncodedBatch,
         Materializer,

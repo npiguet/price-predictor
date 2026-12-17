@@ -20,9 +20,9 @@ from typing import TYPE_CHECKING, NamedTuple, Protocol
 
 import torch
 
+from effects.application.device_step import DeviceStep
 from effects.application.record_forward import RecordForward
 from effects.application.step_loss import StepLoss, StepLossComputer
-from effects.application.step_preparation import DeviceStep
 from effects.application.train_effect_model import (
     MissingTrainingInputError,
     TrainEffectModelConfig,

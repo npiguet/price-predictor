@@ -50,7 +50,7 @@ def run(tmp_path, make_record, monkeypatch):
     # handed stands in for what it would have prepared.
     monkeypatch.setattr(
         StepPreparer, "prepare_training_step",
-        lambda self, plan, *a, fields=None, **k: ({"fields": fields}, 0),
+        lambda self, plan, *a, fields=None, **k: ({"fields": fields}, 0, 0.0),
     )
 
     resets = []
@@ -172,7 +172,7 @@ def test_the_best_control_score_epoch_is_the_one_checkpoint_and_patience_counts_
     model, _encoder = stub_below_the_loop(monkeypatch)
     monkeypatch.setattr(
         StepPreparer, "prepare_training_step",
-        lambda self, plan, *a, fields=None, **k: ({"fields": fields}, 0),
+        lambda self, plan, *a, fields=None, **k: ({"fields": fields}, 0, 0.0),
     )
     out = tmp_path / "out"
     config = TrainEffectModelConfig.unpathed(
@@ -210,7 +210,7 @@ def test_a_run_with_no_best_epoch_logs_an_error_and_exits_1(
     model, _encoder = stub_below_the_loop(monkeypatch)
     monkeypatch.setattr(
         StepPreparer, "prepare_training_step",
-        lambda self, plan, *a, fields=None, **k: ({"fields": fields}, 0),
+        lambda self, plan, *a, fields=None, **k: ({"fields": fields}, 0, 0.0),
     )
     config = TrainEffectModelConfig.unpathed(
         corpus=str(tmp_path), epochs=2, curriculum_epoch=1, steps_per_epoch=2,

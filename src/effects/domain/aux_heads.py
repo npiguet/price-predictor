@@ -104,6 +104,10 @@ def _value(predictor, matrix, targets: ValueTargets) -> torch.Tensor:
 
 
 def _api(predictor, matrix, targets: ApiTargets) -> torch.Tensor:
+    """One row per text the targets name: the matrix's first rows, which are
+    every row but in a split step's piece, whose later rows are texts an
+    earlier piece scores (``step_split``)."""
+    matrix = matrix[: targets.types.shape[0]]
     keyed = predictor.param_key_head is not None
     return api_loss(
         predictor.api_type_head(matrix).float(), targets.types,

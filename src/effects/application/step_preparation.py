@@ -10,17 +10,20 @@ from __future__ import annotations
 import random
 from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import NamedTuple
 
 from effects.application.ability_text import KeyResolver
+from effects.application.device_step import DeviceStep, SplitStep, stripped
 from effects.application.head_target_builders import ApiTargetBuilder, HeadTargetBuilder
 from effects.application.lethality_augmenter import LethalityAugmenter
 from effects.application.line_preparation import TruncationLog
-from effects.application.record_head_targets import HeadTargets, shipped_head_targets
+from effects.application.record_head_targets import shipped_head_targets
 from effects.application.shard_plan import ShardPlan
+from effects.application.step_memory import StepSize
+from effects.application.step_split import DrawnStep, split_step
 from effects.application.surface_batching import (
-    PreparedBatch,
     StepDraws,
     SurfaceBatcher,
     SurfaceSpec,
@@ -36,7 +39,6 @@ from effects.domain.damage_step_keywords import KeywordResolver
 from effects.domain.effect_families import effect_family
 from effects.domain.effect_losses import EntityLossPlan
 from effects.domain.effect_targets import derive_targets
-from effects.domain.entity_field_targets import EntityTargetBatch
 from effects.domain.lethality_counterfactuals import Counterfactual
 from effects.domain.output_layout import (
     FieldSpec,
@@ -94,31 +96,6 @@ class StepRows:
         )
 
 
-@dataclass
-class DeviceStep:
-    """One step as its device half reads it: tensors, and the rows ``e`` fills.
-
-    ``batch`` keeps only what ``Materializer.materialize`` reads; the host
-    intermediates are dropped, as the bulk of what a worker would pickle.
-    """
-
-    batch: PreparedBatch
-    fields: tuple[FieldSpec, ...]
-    targets: EntityTargetBatch
-    heads: HeadTargets
-    #: What the per-entity loss reads off ``targets``, picked ahead of the
-    #: step: a training step's, built where the step is prepared so the
-    #: training process does not; None, a scoring step's, has the loss build it.
-    loss_plan: EntityLossPlan | None = None
-
-    def pin(self) -> None:
-        self.batch.pin()
-        self.targets = self.targets.pinned()
-        self.heads.pin()
-        if self.loss_plan is not None:
-            self.loss_plan = self.loss_plan.pinned()
-
-
 @dataclass(frozen=True)
 class ShardTask:
     """One shard's share of an epoch, small and picklable for a worker."""
@@ -130,6 +107,9 @@ class ShardTask:
     budget: int
     #: The epoch's field set (FR-082).
     fields: tuple[FieldSpec, ...]
+    #: ``--split-above``: a step whose memory estimate exceeds it is prepared
+    #: as pieces; None splits none.
+    split_above: float | None = None
 
 
 @dataclass(frozen=True)
@@ -146,10 +126,22 @@ class ShardOpened:
 class StepReady:
     """One prepared step, with the epoch-line shares of the records it planned."""
 
-    prepared: DeviceStep
+    prepared: DeviceStep | SplitStep
     #: Trained records by rarity bucket and by effect family (FR-055).
     buckets: dict[str, int]
     families: dict[str, int]
+    #: The whole step's memory estimate (``StepSize.estimate``).
+    estimate: float
+
+
+class TrainingStep(NamedTuple):
+    """One training step's host half: whole or in pieces, how many
+    counterfactual copies it appended to its records (FR-063e), and its
+    memory estimate, taken whole."""
+
+    prepared: DeviceStep | SplitStep
+    copies: int
+    estimate: float
 
 
 @dataclass(frozen=True)
@@ -265,13 +257,15 @@ class StepPreparer:
 
     def prepare_training_step(
         self, records: Sequence[EffectRecord], *, fields: tuple[FieldSpec, ...],
-        rng: random.Random, pin: bool = False,
-    ) -> tuple[DeviceStep, int]:
-        """One training step's host half over its planned ``records``, and how
-        many counterfactual copies it appended to them (FR-063e).
+        rng: random.Random, pin: bool = False, split_above: float | None = None,
+    ) -> TrainingStep:
+        """One training step's host half over its planned ``records``.
 
-        ``pin`` is for the training process only: page-locked memory does not
-        survive a trip between processes.
+        The step is drawn whole, and a step of two rows or more whose memory
+        estimate exceeds ``split_above`` is then cut into pieces
+        (``step_split``), so no draw depends on the threshold. ``pin`` is for
+        the training process only: page-locked memory does not survive a trip
+        between processes.
         """
         batcher = self.training_batcher(rng)
         records = list(records)
@@ -280,10 +274,15 @@ class StepPreparer:
         copies = []
         if self.config.lethality_copies > 0:
             copies = self.lethality.copies_of(rows.records, rows.targets, batcher)
-        step = self._build(rows.with_copies(copies), fields, batcher)
+        drawn = self._drawn(rows.with_copies(copies), fields, batcher)
+        prepared = whole = self._whole(drawn)
+        estimate = StepSize.of(whole).estimate
+        if (split_above is not None and estimate > split_above
+                and len(drawn.rows.records) > 1):
+            prepared = split_step(drawn, batcher, self.head_builder.api)
         if pin:
-            step.pin()
-        return step, len(copies)
+            prepared.pin()
+        return TrainingStep(prepared, len(copies), estimate)
 
     def prepare_scoring_step(
         self, records: Sequence[EffectRecord], fields: tuple[FieldSpec, ...], *,
@@ -308,16 +307,25 @@ class StepPreparer:
             for record in records
         ]
 
-    def _build(
+    def _drawn(
         self, rows: StepRows, fields: tuple[FieldSpec, ...], batcher: SurfaceBatcher,
-    ) -> DeviceStep:
-        """The surfaces, the per-entity targets and the heads' targets, each
-        record's outputs weighed by ``rows.weights``."""
+    ) -> DrawnStep:
+        """The surfaces and the heads' targets, every draw of the step made:
+        keyword expansion and context dropout, then the MLM mask."""
         batch = batcher.prepare(rows.records)
-        targets = entity_target_tensors(batch.surfaces, rows.targets, fields, rows.weights)
+        return DrawnStep(
+            rows, batch, self.head_builder.build(rows.records, rows.weights, batcher, batch),
+            fields,
+        )
+
+    @staticmethod
+    def _whole(drawn: DrawnStep) -> DeviceStep:
+        """``drawn`` as one step, its per-entity targets weighed by each
+        record's rule mask."""
+        rows, fields = drawn.rows, drawn.fields
+        targets = entity_target_tensors(drawn.batch.surfaces, rows.targets, fields, rows.weights)
         return DeviceStep(
-            batch=stripped(batch), fields=fields, targets=targets,
-            heads=self.head_builder.build(rows.records, rows.weights, batcher, batch),
+            batch=stripped(drawn.batch), fields=fields, targets=targets, heads=drawn.heads,
             loss_plan=EntityLossPlan.of(targets, fields),
         )
 
@@ -368,13 +376,13 @@ class StepPreparer:
         for index in range(task.budget):
             planned = next(batches)
             buckets, families = plan.shares(planned.records)
-            step, copies = self.prepare_training_step(
-                planned.records, fields=task.fields, pin=pin,
+            step, copies, estimate = self.prepare_training_step(
+                planned.records, fields=task.fields, pin=pin, split_above=task.split_above,
                 rng=step_rng(self.seed, task.epoch, task.position, index),
             )
             if copies:
                 families[COUNTERFACTUAL_FAMILY] += copies
-            yield StepReady(step, dict(buckets), dict(families))
+            yield StepReady(step, dict(buckets), dict(families), estimate)
 
     def _refuse_validation_games(self, task: ShardTask, records: list) -> None:
         excluded = self.split.validation_games
@@ -397,14 +405,6 @@ class StepPreparer:
         unresolved = dict(self.sidecars.join_gaps().unresolved - before)
         truncated, self.truncated = tuple(self.truncated), []
         yield ShardClosed(unresolved=unresolved, truncated=truncated)
-
-
-def stripped(batch: PreparedBatch) -> PreparedBatch:
-    """A prepared batch without the host intermediates no device half reads."""
-    return replace(
-        batch, texts={}, staged=replace(batch.staged, prepared=[]), surfaces=[],
-        value_lines=(),
-    )
 
 
 def scoring_step(

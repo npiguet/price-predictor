@@ -12,8 +12,8 @@ import numpy as np
 import torch
 
 from effects.application.control_reads import Observation, Read
+from effects.application.device_step import stripped
 from effects.application.host_cache import pack
-from effects.application.step_preparation import stripped
 from effects.domain.effect_targets import RecordTargets, derive_targets
 from effects.domain.grid_edits import TextOverride
 from effects.domain.output_layout import FIELDS_BY_NAME

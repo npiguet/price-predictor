@@ -302,6 +302,12 @@ class TrainEffectModelConfig:
         "--steps-per-epoch fixes how long an epoch takes, this how many shards "
         "its steps spread over (default: %(default)s)"
     ))
+    split_above: float | None = setting(MAY_CHANGE, ALWAYS, default=None, help=(
+        "Prepare a training step whose estimated activation memory, in GiB, "
+        "exceeds this as two halves run one after the other under one "
+        "optimizer update; the same records and draws, the same loss and "
+        "gradients up to rounding. Unset splits no step"
+    ))
     prefetch_workers: int = setting(MAY_CHANGE, NEVER, default=DEFAULT_PREFETCH_WORKERS, help=(
         "Worker processes preparing each step's host half while this process "
         "trains; 0 prepares each step here, just before it trains. Changes speed, never results "

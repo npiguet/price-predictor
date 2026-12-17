@@ -174,3 +174,20 @@ def test_a_shared_pass_trains_as_the_two_passes_did(encoder, small_chunks):
             dict(encoder.named_parameters())[name].grad, grad,
             rtol=1e-4, atol=1e-5 * max(1.0, grad.abs().max().item()),
         )
+
+
+def test_a_copy_of_the_first_rows_alone_reads_as_its_own_pass(encoder, small_chunks):
+    """A split step's piece copies only the texts it scores, its first rows:
+    every text's vector still comes back in row order, and the copy's outputs
+    at its positions are what a pass over those rows alone gives."""
+    inputs = collate_lines(_lines(_LENGTHS), _PAD)
+    first = 5
+    copy = {key: value[:first] for key, value in _masked_copy(inputs).items()}
+    positions = _positions(copy, share=0.5)
+    vectors, copy_tokens = text_staging.encode_with_copy(
+        encoder, inputs, copy, positions, torch.device("cpu"))
+    whole, _ = encoder(EncoderInputs(**inputs))
+    _, copy_whole = encoder(EncoderInputs(**copy))
+    torch.testing.assert_close(vectors, whole, rtol=1e-5, atol=1e-5)
+    expected = copy_whole.reshape(-1, copy_whole.shape[-1]).index_select(0, positions)
+    torch.testing.assert_close(copy_tokens, expected, rtol=1e-5, atol=1e-5)

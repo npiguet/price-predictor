@@ -55,7 +55,7 @@ class _Preparer:
         for index in range(task.budget):
             batch = [records[(2 * index + offset) % len(records)] for offset in (0, 1)]
             step = SimpleNamespace(targets=_targets(batch), heads={"value": "not a tuple"})
-            yield StepReady(step, {}, {})
+            yield StepReady(step, {}, {}, 0.0)
 
 
 SHARDS = {

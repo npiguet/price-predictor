@@ -68,7 +68,7 @@ NOT_PREPARATION = frozenset({
     "relation_values", "lr_scale", "save_every_epoch", "curriculum_rewarm_steps",
     "grad_accum", "batch_size", "steps_per_epoch", "shards_per_epoch",
     "prefetch_workers", "epochs", "patience", "resume", "stratum_weight",
-    "deviance_floor",
+    "deviance_floor", "split_above",
 })
 
 #: What the control score's preparation produces, in a kept entry's key:

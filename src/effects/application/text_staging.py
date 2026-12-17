@@ -64,6 +64,12 @@ def _length_chunks(attention_mask: torch.Tensor) -> list[tuple[torch.Tensor, int
     return chunks
 
 
+def padded_positions(attention_mask: torch.Tensor) -> int:
+    """The padded positions the encoder's passes over a batch hold: each
+    length-sorted group's texts times its longest."""
+    return sum(rows.numel() * width for rows, width in _length_chunks(attention_mask))
+
+
 def _on_device(inputs: dict[str, torch.Tensor], device) -> dict[str, torch.Tensor]:
     """``inputs`` copied to ``device`` whole, so each group's rows are picked
     there. Picked on the host, a group is a fresh tensor in pageable memory,
@@ -134,11 +140,12 @@ def encode_with_copy(
     encoder: AbilityEncoder, inputs: dict[str, torch.Tensor],
     copy: dict[str, torch.Tensor], positions: torch.Tensor, device,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """``encoder`` over a batch's ``inputs`` and a ``copy`` of them as long
-    row by row (the MLM pass's, some tokens masked), each length-sorted group
-    of texts in one pass with its copies: the texts' vectors in row order,
-    and the copy's token outputs at ``positions`` (flat indices into the
-    copy's ``(rows, width)``, real tokens only).
+    """``encoder`` over a batch's ``inputs`` and a ``copy`` of their first
+    rows, as wide (the MLM pass's, some tokens masked; a whole step's copies
+    every row, a split step's piece the rows whose texts it scores), each
+    length-sorted group of texts in one pass with its copies: the texts'
+    vectors in row order, and the copy's token outputs at ``positions`` (flat
+    indices into the copy's ``(rows, width)``, real tokens only).
 
     One pass where two passes would do the same work: a pass costs the host
     the same whatever its size, and the GPU waits on the host. The positions
@@ -149,14 +156,19 @@ def encode_with_copy(
     mask = inputs["attention_mask"]
     chunks = _length_chunks(mask)
     rows = _device_rows(chunks, device)
-    picks = _in_groups(chunks, positions, mask.shape[1], device)
+    copied = copy["attention_mask"].shape[0]
+    copy_chunks, copy_rows = chunks, rows
+    if copied < mask.shape[0]:
+        copy_chunks = [(group[group < copied], width) for group, width in chunks]
+        copy_rows = _device_rows(copy_chunks, device)
+    picks = _in_groups(copy_chunks, positions, mask.shape[1], device)
     on_device, copy_on_device = _on_device(inputs, device), _on_device(copy, device)
     vectors, tokens = [], []
-    for group, (_, width) in zip(rows, chunks):
+    for group, copy_group, (_, width) in zip(rows, copy_rows, chunks):
         batch = {
             key: torch.cat([
                 on_device[key][:, :width].index_select(0, group),
-                copy_on_device[key][:, :width].index_select(0, group),
+                copy_on_device[key][:, :width].index_select(0, copy_group),
             ])
             for key in inputs
         }

@@ -25,6 +25,7 @@ import torch
 
 from effects.application.control_score import FrozenSelection
 from effects.application.denominator_pass import denominator_tasks, loss_denominators
+from effects.application.device_step import pieces_of
 from effects.application.resume_state import restore_resume, run_seed, save_resume
 from effects.application.run_context import (
     RunContext,
@@ -38,9 +39,14 @@ from effects.application.run_reporter import (
     ShardOutcome,
     ShardStats,
 )
-from effects.application.step_loss import LossRequest, StepLossComputer, read_back
+from effects.application.step_loss import (
+    LossRequest,
+    StepLossComputer,
+    read_back,
+    summed_losses,
+)
+from effects.application.step_memory import EpochMemory
 from effects.application.step_preparation import (
-    DeviceStep,
     PreparerSettings,
     ShardClosed,
     ShardOpened,
@@ -94,6 +100,8 @@ CUDA_MEMORY_FRACTION = 0.9
 #: it the hand-back costs the next shard a fresh allocation of every block,
 #: about 270 at the gen-3 sizes, and 5% of its steps' time.
 RELEASE_AT = 0.8
+
+GIB = 2.0 ** 30
 
 
 class EpochPlan(NamedTuple):
@@ -334,7 +342,7 @@ class TrainingLoop:
         started = time.perf_counter()
         self._train_epoch(epoch, run, tally)
         trained = time.perf_counter() - started
-        self._log_peak_memory(epoch)
+        self._log_peak_memory(epoch, tally.memory)
         run.average.at_epoch_end(run.step)
         # An epoch ending before the average starts (warmup's end, or one
         # epoch past the curriculum switch) is validated on the current
@@ -425,6 +433,7 @@ class TrainingLoop:
             ShardTask(
                 shard=Path(shard), epoch=epoch, position=position,
                 budget=budget, fields=run.fields[epoch],
+                split_above=self.config.split_above,
             )
             for position, (shard, budget) in enumerate(
                 zip(shards, allocation), start=1,
@@ -471,22 +480,34 @@ class TrainingLoop:
         if torch.cuda.memory_reserved(self.device) > RELEASE_AT * cap:
             torch.cuda.empty_cache()
 
-    def _log_peak_memory(self, epoch: int) -> None:
-        """The GPU memory the epoch's training peaked at, allocated and
-        reserved by the allocator, against the process's cap; the peak then
-        starts over for the next epoch."""
+    def _log_peak_memory(self, epoch: int, memory: EpochMemory) -> None:
+        """The GPU memory the epoch's training steps peaked at, allocated and
+        reserved by the allocator, against the process's cap; how many steps
+        were split under ``--split-above``, the allocated peak over the
+        unsplit and the split steps apart, and the largest estimate an
+        unsplit step had."""
         if not self.is_cuda:
             return
-        gib = 2.0 ** 30
         total = torch.cuda.get_device_properties(self.device).total_memory
         logger.info(
             "Epoch %d GPU memory peak: %.2f GiB allocated, %.2f GiB reserved, "
-            "cap %.2f GiB",
-            epoch, torch.cuda.max_memory_allocated(self.device) / gib,
-            torch.cuda.max_memory_reserved(self.device) / gib,
-            CUDA_MEMORY_FRACTION * total / gib,
+            "cap %.2f GiB; %d step(s) split (--split-above %s): %s allocated over "
+            "the unsplit steps, %s over the split; largest unsplit estimate %s",
+            epoch, max(memory.unsplit_peak, memory.split_peak) / GIB,
+            memory.reserved_peak / GIB, CUDA_MEMORY_FRACTION * total / GIB,
+            memory.split, self.config.split_above,
+            _gib(memory.unsplit_peak), _gib(memory.split_peak),
+            "none" if memory.largest_unsplit_estimate is None
+            else f"{memory.largest_unsplit_estimate:.2f} GiB",
         )
-        torch.cuda.reset_peak_memory_stats(self.device)
+
+    def _step_peaks(self) -> tuple[int, int] | None:
+        """The allocator's peak allocated and reserved bytes since the step's
+        start, on CUDA: host-side counters, read with no device sync."""
+        if not self.is_cuda:
+            return None
+        stats = torch.cuda.memory_stats(self.device)
+        return stats["allocated_bytes.all.peak"], stats["reserved_bytes.all.peak"]
 
     def _train_on_shard(self, task: ShardTask, steps: Iterator, scope: EpochScope) -> None:
         """Take ``task.budget`` steps on one shard.
@@ -519,7 +540,7 @@ class TrainingLoop:
                         # per-field decomposition has to be asked for.
                         due = reports_now(index=index, budget=task.budget)
                         index += 1
-                        self._train_step(message.prepared, scope, stats, due)
+                        self._train_step(message, scope, stats, due)
                     case _:
                         raise TypeError(f"unexpected shard message {type(message).__name__}")
         finally:
@@ -537,17 +558,28 @@ class TrainingLoop:
         return rate
 
     def _train_step(
-        self, prepared: DeviceStep, scope: EpochScope, stats: ShardStats, due: bool,
+        self, ready: StepReady, scope: EpochScope, stats: ShardStats, due: bool,
     ) -> None:
-        """One step's device half: forward, backward, and the optimizer on the
-        accumulation boundary."""
+        """One step's device half: forward and backward, for each piece of a
+        split step one after the other at the same step, and the optimizer on
+        the accumulation boundary."""
         run, tally = scope.run, scope.tally
-        started = time.perf_counter()
-        computed = self.losses.device_loss(
-            prepared, run, run.training, LossRequest(step=run.step, report_parts=due),
-        )
-        forward_done = time.perf_counter()
-        (computed.total / self.config.grad_accum).backward()
+        pieces = pieces_of(ready.prepared)
+        if self.is_cuda:
+            torch.cuda.reset_peak_memory_stats(self.device)
+        losses = []
+        for piece in pieces:
+            started = time.perf_counter()
+            computed = self.losses.device_loss(
+                piece.step, run, run.training,
+                LossRequest(step=run.step, report_parts=due, share=piece.share),
+            )
+            forward_done = time.perf_counter()
+            (computed.total / self.config.grad_accum).backward()
+            stats.forward += forward_done - started
+            stats.backward += time.perf_counter() - forward_done
+            losses.append(computed)
+        computed = summed_losses(losses)
         backward_done = time.perf_counter()
         # Counted within the epoch, not by run.step: each epoch drops any
         # partial accumulation, so the run's step would misplace boundaries.
@@ -556,11 +588,16 @@ class TrainingLoop:
                 self._relation_tables = relation_tables(run.predictor)
             stats.unread_norms = _optimizer_step(run.optimizer, self._relation_tables)
             run.average.after_optimizer_step(run.step + 1)
-        stats.forward += forward_done - started
-        stats.backward += backward_done - forward_done
         stats.optimizer += time.perf_counter() - backward_done
         if due:
             stats.norms = read_back(stats.unread_norms)
+        tally.memory.add(split=len(pieces) > 1, estimate=ready.estimate,
+                         peaks=self._step_peaks())
         tally.add_step(computed)
         stats.add_step(computed, reported=due)
         run.step += 1
+
+
+def _gib(peak: int) -> str:
+    """A peak in GiB at two decimals; ``none`` where no step of its kind ran."""
+    return f"{peak / GIB:.2f} GiB" if peak else "none"

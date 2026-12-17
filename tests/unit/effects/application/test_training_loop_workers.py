@@ -408,7 +408,7 @@ def test_a_packed_step_unpacks_to_the_tensors_it_was_packed_from():
     """Every dtype a step carries, a scalar, an empty tensor and a view."""
     base = torch.arange(24, dtype=torch.float32).reshape(4, 6)
     message = StepReady(
-        prepared=None, buckets={"1": 3}, families={"Draw": 3},
+        prepared=None, buckets={"1": 3}, families={"Draw": 3}, estimate=1.5,
     )
     payload = {
         "float": torch.randn(3, 5),

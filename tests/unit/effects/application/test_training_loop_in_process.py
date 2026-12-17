@@ -103,6 +103,7 @@ def epoch(tmp_path, make_record, monkeypatch):
                 ShardOpened(trainable=1, rarity_coverage=None),
                 StepReady(
                     prepared=(task.shard.name, records), buckets={}, families={},
+                    estimate=0.0,
                 ),
             ]),
         )
@@ -176,7 +177,7 @@ def _shard(monkeypatch, directory, *, failing_at: int | None = None):
         _mark(marks, "prepare", which, "start")
         if which == failing_at:
             raise RuntimeError(f"step {which} could not be prepared")
-        return which, 0
+        return which, 0, 0.0
 
     def device_loss(prepared):
         _mark(marks, "train", prepared, "start")

@@ -16,6 +16,7 @@ import torch
 from effects.application.line_preparation import TruncationLog, log_truncation
 from effects.application.shard_plan import NO_TEXT_BUCKET
 from effects.application.step_loss import StepLoss, read_back
+from effects.application.step_memory import EpochMemory
 from effects.application.step_preparation import (
     ShardClosed,
     ShardOpened,
@@ -55,6 +56,8 @@ class EpochTally:
     #: Trained records by rarity bucket and by effect family (FR-055).
     buckets: Counter[str] = field(default_factory=Counter)
     families: Counter[str] = field(default_factory=Counter)
+    #: The steps' GPU memory, split and unsplit apart.
+    memory: EpochMemory = field(default_factory=EpochMemory)
 
     def add_shares(self, ready: StepReady) -> None:
         self.buckets.update(ready.buckets)

@@ -136,9 +136,10 @@ from effects.application.control_stratum import (
     StratumPlan,
     prepare_stratum,
 )
+from effects.application.device_step import DeviceStep
 from effects.application.host_cache import drawn_ahead, host_bytes, unpack
 from effects.application.record_forward import RecordForward
-from effects.application.step_preparation import DeviceStep, scoring_step
+from effects.application.step_preparation import scoring_step
 from effects.application.stratum_records import StratumReader
 from effects.application.surface_batching import StepDraws, SurfaceBatcher
 from effects.application.validation_pass import (
