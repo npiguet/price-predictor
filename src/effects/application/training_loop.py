@@ -433,7 +433,7 @@ class TrainingLoop:
             ShardTask(
                 shard=Path(shard), epoch=epoch, position=position,
                 budget=budget, fields=run.fields[epoch],
-                split_above=self.config.split_above,
+                halve_steps_over_gib=self.config.halve_steps_over_gib,
             )
             for position, (shard, budget) in enumerate(
                 zip(shards, allocation), start=1,
@@ -483,7 +483,7 @@ class TrainingLoop:
     def _log_peak_memory(self, epoch: int, memory: EpochMemory) -> None:
         """The GPU memory the epoch's training steps peaked at, allocated and
         reserved by the allocator, against the process's cap; how many steps
-        were split under ``--split-above``, the allocated peak over the
+        were split under ``--halve-steps-over-gib``, the allocated peak over the
         unsplit and the split steps apart, and the largest estimate an
         unsplit step had."""
         if not self.is_cuda:
@@ -491,11 +491,11 @@ class TrainingLoop:
         total = torch.cuda.get_device_properties(self.device).total_memory
         logger.info(
             "Epoch %d GPU memory peak: %.2f GiB allocated, %.2f GiB reserved, "
-            "cap %.2f GiB; %d step(s) split (--split-above %s): %s allocated over "
-            "the unsplit steps, %s over the split; largest unsplit estimate %s",
+            "cap %.2f GiB; %d step(s) halved (--halve-steps-over-gib %s): %s allocated "
+            "over the whole steps, %s over the halved; largest whole-step estimate %s",
             epoch, max(memory.unsplit_peak, memory.split_peak) / GIB,
             memory.reserved_peak / GIB, CUDA_MEMORY_FRACTION * total / GIB,
-            memory.split, self.config.split_above,
+            memory.split, self.config.halve_steps_over_gib,
             _gib(memory.unsplit_peak), _gib(memory.split_peak),
             "none" if memory.largest_unsplit_estimate is None
             else f"{memory.largest_unsplit_estimate:.2f} GiB",

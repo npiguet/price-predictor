@@ -1,5 +1,5 @@
 """Measure each training step's peak GPU memory against its estimate, to
-calibrate ``train-effect-model --split-above``.
+calibrate ``train-effect-model --halve-steps-over-gib``.
 
 Builds the trainer's run over a curated corpus (the same encoder and effect
 predictor, compiled on CUDA, the optimizer and the averaged weights, the
@@ -16,7 +16,7 @@ in GiB, its peak allocated and reserved memory in GiB, the memory allocated
 before it, and whether it ran out of memory: a step that does is recorded
 and passed over) and ``step_memory.json``: a least-squares line of the peak
 allocated against the estimate over the steps past ``--warmup`` (the first
-steps compile), a fit against each driver, and the ``--split-above`` that
+steps compile), a fit against each driver, and the ``--halve-steps-over-gib`` that
 keeps the line, shifted up by the largest step above it, at ``--target-share``
 of the cap.
 
@@ -222,15 +222,15 @@ def fit(rows: list[dict], *, cap_gib: float, target_share: float) -> dict:
         "largest_peak_reserved_gib": max(row["peak_reserved_gib"] for row in kept),
         "out_of_memory_steps": len(failed),
         "smallest_out_of_memory_estimate_gib": min(failed) if failed else None,
-        "split_above": (target - intercept - margin) / slope,
-        "split_above_line_only": (target - intercept) / slope,
+        "halve_steps_over_gib": (target - intercept - margin) / slope,
+        "halve_steps_over_gib_line_only": (target - intercept) / slope,
     }
 
 
 def with_split_share(summary: dict, rows: list[dict]) -> dict:
     """``summary`` with the share of the measured steps its threshold splits."""
     kept = [row for row in rows if not row["warmup"]]
-    split = sum(row["estimate_gib"] > summary["split_above"] for row in kept)
+    split = sum(row["estimate_gib"] > summary["halve_steps_over_gib"] for row in kept)
     return {**summary, "split_share": split / len(kept)}
 
 

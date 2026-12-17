@@ -94,21 +94,21 @@ def test_the_threshold_keeps_the_shifted_line_at_the_target_share_of_the_cap():
     margin = line["largest_residual_gib"]
     assert margin > 0
     expected = (0.85 * 8.0 - line["intercept_gib"] - margin) / line["slope"]
-    assert summary["split_above"] == pytest.approx(expected)
-    assert summary["split_above"] < summary["split_above_line_only"]
+    assert summary["halve_steps_over_gib"] == pytest.approx(expected)
+    assert summary["halve_steps_over_gib"] < summary["halve_steps_over_gib_line_only"]
     assert summary["largest_peak_allocated_gib"] == 6.0
     assert summary["split_share"] == pytest.approx(
-        sum(e > summary["split_above"] for e in estimates[1:]) / 5)
+        sum(e > summary["halve_steps_over_gib"] for e in estimates[1:]) / 5)
 
 
 def test_the_outputs_are_one_row_per_step_and_the_summary(tmp_path):
     rows = _rows([0.5, 1.0, 1.5], [2.0, 3.0, 4.0])
-    msm.write_outputs(tmp_path, rows, {"split_above": 1.25})
+    msm.write_outputs(tmp_path, rows, {"halve_steps_over_gib": 1.25})
     with (tmp_path / msm.CSV_NAME).open(encoding="utf-8") as file:
         read = list(csv.DictReader(file))
     assert [row["step"] for row in read] == ["0", "1", "2"]
     assert json.loads((tmp_path / msm.JSON_NAME).read_text(encoding="utf-8")) == {
-        "split_above": 1.25}
+        "halve_steps_over_gib": 1.25}
 
 
 def test_a_step_out_of_memory_is_recorded_and_passed_over(measured, corpus, monkeypatch):  # noqa: F811

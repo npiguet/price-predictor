@@ -1,4 +1,4 @@
-"""A training step too large for the card, run as two pieces (``--split-above``).
+"""A training step too large for the card, run as two pieces (``--halve-steps-over-gib``).
 
 The step is drawn whole and cut after: the pieces carry the whole step's
 draws, and their losses and gradients, each piece scaled by its share, sum to
@@ -48,10 +48,10 @@ def _fields(run):
     return run.fields[max(run.fields)]
 
 
-def _prepared(run, records, index: int, split_above: float | None):
+def _prepared(run, records, index: int, halve_steps_over_gib: float | None):
     return run.preparer.prepare_training_step(
         records, fields=_fields(run), rng=step_rng(SEED, 1, 1, index),
-        split_above=split_above,
+        halve_steps_over_gib=halve_steps_over_gib,
     )
 
 
@@ -128,7 +128,7 @@ def test_the_draws_do_not_depend_on_the_threshold(run, trainable):
     (context dropout), and the MLM pass masking the same tokens."""
     task = ShardTask(shard=Path("fixture"), epoch=1, position=1, budget=4, fields=_fields(run))
     whole = [m for m in run.preparer.shard_steps(task, trainable) if isinstance(m, StepReady)]
-    split = [m for m in run.preparer.shard_steps(replace(task, split_above=0.0), trainable)
+    split = [m for m in run.preparer.shard_steps(replace(task, halve_steps_over_gib=0.0), trainable)
              if isinstance(m, StepReady)]
     assert len(whole) == len(split) == task.budget
     for one, cut in zip(whole, split):
@@ -195,7 +195,9 @@ def test_a_run_splitting_some_steps_trains_the_same_steps(runner, tmp_path):
 
     steps: list[tuple[bool, float]] = []
     _recording_estimates(runner.monkeypatch, steps)
-    cut = runner.run(tmp_path / "cut", RunPlan(workers=0, config={"split_above": threshold}))
+    cut = runner.run(
+        tmp_path / "cut", RunPlan(workers=0, config={"halve_steps_over_gib": threshold}),
+    )
 
     assert not any(split for split, _estimate in unsplit)
     assert [estimate for _split, estimate in steps] == [e for _split, e in unsplit]
@@ -211,7 +213,9 @@ def test_a_resume_may_change_the_threshold_silently(runner, tmp_path, caplog):
     runner.run(out, RunPlan(workers=0, interrupt_after=1))
     saved = load_resume_state(out)["step"]
     with caplog.at_level(logging.WARNING, logger="effects.application.resume_state"):
-        resumed = runner.run(out, RunPlan(workers=0, resume=True, config={"split_above": 0.0}))
+        resumed = runner.run(
+            out, RunPlan(workers=0, resume=True, config={"halve_steps_over_gib": 0.0}),
+        )
     assert resumed["losses"]
-    assert "split_above" not in caplog.text
+    assert "halve_steps_over_gib" not in caplog.text
     assert load_resume_state(out)["step"] == 2 * saved

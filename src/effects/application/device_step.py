@@ -1,5 +1,5 @@
 """What a step's device half reads: one prepared step, or a step too large for
-the card prepared as pieces (``--split-above``), each piece with its share of
+the card prepared as pieces (``--halve-steps-over-gib``), each piece with its share of
 the whole step's loss."""
 
 from __future__ import annotations

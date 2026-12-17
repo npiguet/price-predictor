@@ -52,6 +52,12 @@ DEFAULT_SHARDS_PER_EPOCH = 256
 #: and about 2.5 GB of memory.
 DEFAULT_PREFETCH_WORKERS = 5
 
+#: ``--halve-steps-over-gib``'s default, in GiB of estimate: on an 8 GB card, a whole
+#: step under it peaks near 5.4 GiB allocated against the trainer's 7.2 GiB
+#: cap, room left for the allocator's fragmentation (``step_memory.StepSize``;
+#: ``scripts/measure_step_memory.py`` fits the peak against the estimate).
+DEFAULT_HALVE_STEPS_OVER_GIB = 4.0
+
 
 class EmptyHoldoutError(RuntimeError):
     """The card-disjoint stratum holds no records."""
@@ -302,11 +308,12 @@ class TrainEffectModelConfig:
         "--steps-per-epoch fixes how long an epoch takes, this how many shards "
         "its steps spread over (default: %(default)s)"
     ))
-    split_above: float | None = setting(MAY_CHANGE, NEVER, default=None, help=(
+    halve_steps_over_gib: float = setting(
+        MAY_CHANGE, NEVER, default=DEFAULT_HALVE_STEPS_OVER_GIB, help=(
         "Prepare a training step whose estimated activation memory, in GiB, "
         "exceeds this as two halves run one after the other under one "
         "optimizer update; the same records and draws, the same loss and "
-        "gradients up to rounding. Unset splits no step"
+        "gradients up to rounding (default: %(default)s, for an 8 GB card)"
     ))
     prefetch_workers: int = setting(MAY_CHANGE, NEVER, default=DEFAULT_PREFETCH_WORKERS, help=(
         "Worker processes preparing each step's host half while this process "

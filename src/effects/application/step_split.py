@@ -1,5 +1,5 @@
 """A training step too large for the card, cut into two pieces after it was
-drawn whole (``--split-above``).
+drawn whole (``--halve-steps-over-gib``).
 
 The step is prepared as one, so every draw (keyword expansion, context
 dropout, the MLM mask, the lethality copies) is the one the whole step makes,

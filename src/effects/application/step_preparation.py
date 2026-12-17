@@ -107,9 +107,9 @@ class ShardTask:
     budget: int
     #: The epoch's field set (FR-082).
     fields: tuple[FieldSpec, ...]
-    #: ``--split-above``: a step whose memory estimate exceeds it is prepared
+    #: ``--halve-steps-over-gib``: a step whose memory estimate exceeds it is prepared
     #: as pieces; None splits none.
-    split_above: float | None = None
+    halve_steps_over_gib: float | None = None
 
 
 @dataclass(frozen=True)
@@ -257,12 +257,12 @@ class StepPreparer:
 
     def prepare_training_step(
         self, records: Sequence[EffectRecord], *, fields: tuple[FieldSpec, ...],
-        rng: random.Random, pin: bool = False, split_above: float | None = None,
+        rng: random.Random, pin: bool = False, halve_steps_over_gib: float | None = None,
     ) -> TrainingStep:
         """One training step's host half over its planned ``records``.
 
         The step is drawn whole, and a step of two rows or more whose memory
-        estimate exceeds ``split_above`` is then cut into pieces
+        estimate exceeds ``halve_steps_over_gib`` is then cut into pieces
         (``step_split``), so no draw depends on the threshold. ``pin`` is for
         the training process only: page-locked memory does not survive a trip
         between processes.
@@ -277,7 +277,7 @@ class StepPreparer:
         drawn = self._drawn(rows.with_copies(copies), fields, batcher)
         prepared = whole = self._whole(drawn)
         estimate = StepSize.of(whole).estimate
-        if (split_above is not None and estimate > split_above
+        if (halve_steps_over_gib is not None and estimate > halve_steps_over_gib
                 and len(drawn.rows.records) > 1):
             prepared = split_step(drawn, batcher, self.head_builder.api)
         if pin:
@@ -377,7 +377,8 @@ class StepPreparer:
             planned = next(batches)
             buckets, families = plan.shares(planned.records)
             step, copies, estimate = self.prepare_training_step(
-                planned.records, fields=task.fields, pin=pin, split_above=task.split_above,
+                planned.records, fields=task.fields, pin=pin,
+                halve_steps_over_gib=task.halve_steps_over_gib,
                 rng=step_rng(self.seed, task.epoch, task.position, index),
             )
             if copies:

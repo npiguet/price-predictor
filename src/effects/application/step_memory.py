@@ -1,5 +1,5 @@
 """How much GPU memory a training step will need, estimated on the host from
-its prepared tensors before any of them reaches the device (``--split-above``).
+its prepared tensors before any of them reaches the device (``--halve-steps-over-gib``).
 
 The estimate is a weighted sum of the step's memory drivers (:class:`StepSize`),
 each weighed by the bytes of activations a unit of it keeps for backward
@@ -72,7 +72,7 @@ class StepSize:
     @property
     def estimate(self) -> float:
         """The activations the step keeps for backward, in GiB: the number
-        ``--split-above`` is compared with."""
+        ``--halve-steps-over-gib`` is compared with."""
         return step_memory_estimate(self.terms())
 
 
@@ -98,7 +98,7 @@ class EpochMemory:
     """An epoch's training steps by GPU memory: how many were split, the
     allocator's peak over the unsplit ones and over the split ones (bytes),
     the most it reserved, and the largest estimate an unsplit step had, so
-    the margin under ``--split-above`` shows. The peaks stay 0 off CUDA."""
+    the margin under ``--halve-steps-over-gib`` shows. The peaks stay 0 off CUDA."""
 
     split: int = 0
     unsplit_peak: int = 0

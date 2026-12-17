@@ -24,13 +24,13 @@ def test_each_epoch_logs_its_peaks_split_and_unsplit_and_the_largest_unsplit_est
         memory.add(split=split, estimate=estimate,
                    peaks=(int(allocated * 2 ** 30), int(reserved * 2 ** 30)))
     trainer = SimpleNamespace(is_cuda=True, device="cuda:0",
-                              config=SimpleNamespace(split_above=4.0))
+                              config=SimpleNamespace(halve_steps_over_gib=4.0))
     with caplog.at_level(logging.INFO, logger="effects.application.training_loop"):
         TrainingLoop._log_peak_memory(trainer, 4, memory)
     assert ("Epoch 4 GPU memory peak: 4.50 GiB allocated, 5.00 GiB reserved, "
-            "cap 7.20 GiB; 1 step(s) split (--split-above 4.0): 3.00 GiB allocated "
-            "over the unsplit steps, 4.50 GiB over the split; largest unsplit "
-            "estimate 3.25 GiB") in caplog.text
+            "cap 7.20 GiB; 1 step(s) halved (--halve-steps-over-gib 4.0): 3.00 GiB "
+            "allocated over the whole steps, 4.50 GiB over the halved; largest "
+            "whole-step estimate 3.25 GiB") in caplog.text
 
 
 def test_an_epoch_with_no_split_step_says_so(monkeypatch, caplog):
@@ -39,11 +39,11 @@ def test_an_epoch_with_no_split_step_says_so(monkeypatch, caplog):
     memory = EpochMemory()
     memory.add(split=False, estimate=1.0, peaks=(2 ** 30, 2 ** 31))
     trainer = SimpleNamespace(is_cuda=True, device="cuda:0",
-                              config=SimpleNamespace(split_above=None))
+                              config=SimpleNamespace(halve_steps_over_gib=4.0))
     with caplog.at_level(logging.INFO, logger="effects.application.training_loop"):
         TrainingLoop._log_peak_memory(trainer, 1, memory)
-    assert ("0 step(s) split (--split-above None): 1.00 GiB allocated over the "
-            "unsplit steps, none over the split; largest unsplit estimate 1.00 GiB"
+    assert ("0 step(s) halved (--halve-steps-over-gib 4.0): 1.00 GiB allocated over the "
+            "whole steps, none over the halved; largest whole-step estimate 1.00 GiB"
             ) in caplog.text
 
 
