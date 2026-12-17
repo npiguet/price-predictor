@@ -24,7 +24,7 @@ import pytest
 
 from effects.domain.collection_caps import CollectionCaps
 from effects.domain.event_schema import EventType
-from effects.domain.records import EffectRecord
+from effects.domain.records import EffectRecord, Moment
 from effects.infrastructure.shard_io import read_records
 from price_predictor.infrastructure.jvm_processes import kill_process_tree
 from sealed.infrastructure.match_worker_connector import (
@@ -136,14 +136,16 @@ def test_a_fork_record_carries_the_forks_own_state(forked) -> None:
         # describe a situation the resolution never saw.
         assert fork.state.entities or fork.state.players
 
-    # A forced resolution writes its effect half alone; a protection fork,
-    # played on to the turn's end (FR-058), links its cost halves as a live
-    # game does, so a linked interventional record finds its partner there.
+    # A forced resolution writes its effect half alone, unlinked; a protection
+    # fork, played on to the turn's end (FR-058), links its halves as a live
+    # game does: every linked effect half finds its cost half, and a cost half
+    # may stand alone, as a countered item's does (record-format.md).
     interventional = [f for f in forks if f.interventional]
     linked = {f.link_id for f in interventional if f.link_id is not None}
     for link_id in linked:
         halves = [f for f in interventional if f.link_id == link_id]
-        assert len(halves) >= 2, f"interventional half {link_id} has no partner"
+        assert any(f.moment is Moment.ACTIVATION for f in halves), (
+            f"interventional effect half {link_id} has no cost half")
 
 
 def test_forks_pair_to_the_records_they_mirror(forked) -> None:
