@@ -207,7 +207,7 @@ def test_early_stopping_with_no_patience_never_stops():
 
 
 #: Each class a field's metadata may declare (``run_settings.setting``).
-ON_RESUME = {"compared", "may change"}
+ON_RESUME = {"compared", "may change", "warned"}
 RECORDED = {"always", "when set", "never"}
 
 
@@ -224,14 +224,14 @@ def test_every_flag_declares_how_a_resume_and_the_settings_treat_it():
     assert unclassified == []
 
 
-def test_a_flag_a_resume_compares_is_one_the_settings_record():
-    """The comparison reads the recorded settings, so a compared flag recorded
-    nowhere would be compared against nothing."""
+def test_a_flag_a_resume_compares_or_warns_of_is_one_the_settings_record():
+    """The comparison reads the recorded settings, so a compared or warned
+    flag recorded nowhere would be compared against nothing."""
     from dataclasses import fields
 
     assert [
         spec.name for spec in fields(TrainEffectModelConfig)
-        if spec.metadata.get("resume") == "compared"
+        if spec.metadata.get("resume") in ("compared", "warned")
         and spec.metadata.get("recorded") == "never"
     ] == []
 

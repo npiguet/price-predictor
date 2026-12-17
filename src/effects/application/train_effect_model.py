@@ -32,7 +32,7 @@ from effects.infrastructure.shard_io import require_generation
 logger = logging.getLogger(__name__)
 
 #: The classes each config field declares (``run_settings.setting``).
-COMPARED, MAY_CHANGE = OnResume.COMPARED, OnResume.MAY_CHANGE
+COMPARED, MAY_CHANGE, WARNED = OnResume.COMPARED, OnResume.MAY_CHANGE, OnResume.WARNED
 ALWAYS, WHEN_SET, NEVER = Recorded.ALWAYS, Recorded.WHEN_SET, Recorded.NEVER
 
 #: Unique-text resolution records the card-disjoint stratum should hold
@@ -177,7 +177,7 @@ class TrainEffectModelConfig:
     ))
     #: ``None`` draws one, so runs do not all measure one arrangement of the
     #: corpus; the checkpoint records the drawn value.
-    seed: int | None = setting(COMPARED, ALWAYS, default=None, help=(
+    seed: int | None = setting(WARNED, ALWAYS, default=None, help=(
         "Seeds weight init, batch planning and each epoch's shard draw; drawn "
         "from the OS and logged when omitted, so any run can be repeated"
     ))
@@ -207,32 +207,32 @@ class TrainEffectModelConfig:
         "much it attends; off: the value tables stay at zero and untrained "
         "(default: on)"
     ))
-    rule_mask: RuleMask = setting(COMPARED, ALWAYS, default=RuleMask.HARD, type=RuleMask, help=(
+    rule_mask: RuleMask = setting(WARNED, ALWAYS, default=RuleMask.HARD, type=RuleMask, help=(
         "hard: a copy rule budgets added trains only the outputs the rule map "
         "names for the rules its record was drawn for, and the affected output on "
         "its rule's entities; soft: every copy trains every output, the rest "
         "weighing natural share / copies (default: %(default)s)"
     ))
-    deviance_floor: float = setting(COMPARED, ALWAYS, default=0.04, help=(
+    deviance_floor: float = setting(WARNED, ALWAYS, default=0.04, help=(
         "Floor on each output term's loss denominator, its constant-prediction "
         "loss on a sample of training shards, in nats per record "
         "(default: %(default)s)"
     ))
-    ema_epochs: float = setting(COMPARED, ALWAYS, default=1.0, help=(
+    ema_epochs: float = setting(WARNED, ALWAYS, default=1.0, help=(
         "Span of the averaged weights validation, stopping and checkpoints "
         "read, in epochs: each optimizer step after the average starts (warmup's "
         "end, or one epoch after the curriculum switch when later) weighs "
         "grad-accum / (steps-per-epoch x this) (default: %(default)s)"
     ))
-    stratum_weight: float = setting(COMPARED, ALWAYS, default=0.5, help=(
+    stratum_weight: float = setting(WARNED, ALWAYS, default=0.5, help=(
         "Card-disjoint share of the control score, in [0, 1]; the game-disjoint "
         "stratum takes the rest (default: %(default)s)"
     ))
-    e_noise: float = setting(COMPARED, ALWAYS, default=0.1, help=(
+    e_noise: float = setting(WARNED, ALWAYS, default=0.1, help=(
         "Noise ratio on e relative to e's running covariance (FR-056), ramped "
         "in over the first --steps-per-epoch steps (default: %(default)s)"
     ))
-    value_weight: float = setting(COMPARED, ALWAYS, default=0.05, help=(
+    value_weight: float = setting(WARNED, ALWAYS, default=0.05, help=(
         "Loss weight of the training-only value head (default: %(default)s)"
     ))
     encoder_layers: int = setting(COMPARED, ALWAYS, default=4, help=(
@@ -242,15 +242,15 @@ class TrainEffectModelConfig:
         "Ability-encoder width, recorded in the checkpoint; must divide by the "
         "encoder's head count (default: %(default)s)"
     ))
-    keyword_expand_p: float = setting(COMPARED, ALWAYS, default=0.25, help=(
+    keyword_expand_p: float = setting(WARNED, ALWAYS, default=0.25, help=(
         "Probability, per known keyword in an ability text, of expanding it to "
         "its reminder text instead of keeping its token (default: %(default)s)"
     ))
-    context_dropout: float = setting(COMPARED, ALWAYS, default=0.15, help=(
+    context_dropout: float = setting(WARNED, ALWAYS, default=0.15, help=(
         "Probability that an ability on the board but the acting one's loses its "
         "token from the input (default: %(default)s)"
     ))
-    lethality_copies: int = setting(COMPARED, WHEN_SET, default=0, help=(
+    lethality_copies: int = setting(WARNED, WHEN_SET, default=0, help=(
         "Counterfactual copies per qualifying damage or -X/-X resolution per "
         "step, toughness and amount redrawn and the death labelled by the rules "
         "(default: %(default)s)"
@@ -262,42 +262,42 @@ class TrainEffectModelConfig:
         "Also keep every epoch's checkpoint under <model-output>/epochs/, so "
         "any epoch can be probed"
     ))
-    mlm_weight: float = setting(COMPARED, ALWAYS, default=0.1, help=(
+    mlm_weight: float = setting(WARNED, ALWAYS, default=0.1, help=(
         "Loss weight of the encoder's masked-token prediction (default: %(default)s)"
     ))
-    mlm_mask_prob: float = setting(COMPARED, ALWAYS, default=0.15, help=(
+    mlm_mask_prob: float = setting(WARNED, ALWAYS, default=0.15, help=(
         "Share of an ability text's tokens masked for the masked-token "
         "prediction (default: %(default)s)"
     ))
     #: Small because the script-API term sums a BCE per parameter key, which
     #: starts two orders of magnitude above the value term.
-    api_weight: float = setting(COMPARED, ALWAYS, default=0.003, help=(
+    api_weight: float = setting(WARNED, ALWAYS, default=0.003, help=(
         "Loss weight of the script-API head, which predicts an ability's API "
         "type and parameter keys (default: %(default)s)"
     ))
     #: An epoch rather than a step, so the field set never changes inside an
     #: epoch whose end validates the new fields' untrained heads.
-    curriculum_epoch: int = setting(COMPARED, ALWAYS, default=3, help=(
+    curriculum_epoch: int = setting(WARNED, ALWAYS, default=3, help=(
         "Epoch whose first step enables the sparse field group (default: %(default)s)"
     ))
-    curriculum_rewarm_steps: int = setting(COMPARED, ALWAYS, default=500, help=(
+    curriculum_rewarm_steps: int = setting(WARNED, ALWAYS, default=500, help=(
         "Training steps over which the learning rate ramps linearly from 0 back "
         "to the scheduled rate at the curriculum switch; 0 turns the re-warm off "
         "(default: %(default)s)"
     ))
-    batch_size: int = setting(COMPARED, ALWAYS, default=32, help=(
+    batch_size: int = setting(WARNED, ALWAYS, default=32, help=(
         "Records per training micro-step, and per validation batch "
         "(default: %(default)s)"
     ))
-    grad_accum: int = setting(COMPARED, ALWAYS, default=1, help=(
+    grad_accum: int = setting(WARNED, ALWAYS, default=1, help=(
         "Micro-steps per optimizer step; must divide --steps-per-epoch "
         "(default: %(default)s)"
     ))
-    steps_per_epoch: int = setting(COMPARED, ALWAYS, default=5_000, help=(
+    steps_per_epoch: int = setting(WARNED, ALWAYS, default=5_000, help=(
         "Micro-steps in an epoch, which fixes how long an epoch takes "
         "(default: %(default)s)"
     ))
-    shards_per_epoch: int = setting(COMPARED, ALWAYS, default=DEFAULT_SHARDS_PER_EPOCH, help=(
+    shards_per_epoch: int = setting(WARNED, ALWAYS, default=DEFAULT_SHARDS_PER_EPOCH, help=(
         "Record shards an epoch reads, drawn at random across the corpus: "
         "--steps-per-epoch fixes how long an epoch takes, this how many shards "
         "its steps spread over (default: %(default)s)"
@@ -315,7 +315,7 @@ class TrainEffectModelConfig:
         "Epochs without a new best control score before stopping, counted from "
         "the averaged weights' start; 0 never stops early (default: %(default)s)"
     ))
-    withhold_keyword: str | None = setting(COMPARED, ALWAYS, default=None, help=(
+    withhold_keyword: str | None = setting(WARNED, ALWAYS, default=None, help=(
         "Hold one implemented keyword's token out of training, always expanding "
         "it instead, so the zero-shot check has something to measure"
     ))

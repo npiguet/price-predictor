@@ -41,22 +41,3 @@ def test_a_run_interrupted_inside_the_re_warm_resumes_to_the_same_weights(
         for owner, tensors in whole["average"]["state"].items()
         for name, value in tensors.items()
     )
-
-
-def test_a_resume_file_recording_no_re_warm_is_refused_by_name(
-    runner, tmp_path,
-):
-    """A ``resume.pt`` written before the flag existed."""
-    from effects.infrastructure.effect_model_store import (
-        ResumeMismatchError,
-        load_resume_state,
-        save_resume_state,
-    )
-
-    out = tmp_path / "older"
-    runner.run(out, RunPlan(workers=0, interrupt_after=1, config=REWARM))
-    state = load_resume_state(out)
-    del state["settings"]["curriculum_rewarm_steps"]
-    save_resume_state(out, state)
-    with pytest.raises(ResumeMismatchError, match="curriculum_rewarm_steps"):
-        runner.run(out, RunPlan(workers=0, resume=True, config=REWARM))

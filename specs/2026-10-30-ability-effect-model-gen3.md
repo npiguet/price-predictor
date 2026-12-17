@@ -1400,10 +1400,13 @@ spec's Poisson. Gate 1's deviance margin reads the negative binomial deviance.
   ends before the average starts is validated on the current weights, and is neither a
   best candidate nor counted by `--patience`.
 - `resume.pt` carries the averaged weights and the step they started from.
-- A resume refuses a change to `--rule-mask`, `--deviance-floor`, `--ema-epochs`,
-  `--stratum-weight`, `--relation-values` or `--curriculum-rewarm-steps`. The re-warm and
-  the average's start follow from the step, the warmup `resume.pt` records and flags a
-  resume compares, so `resume.pt` stores nothing more for them.
+- A resume refuses a change to `--relation-values`, as to any flag that fixes the model's
+  shape. A change to `--rule-mask`, `--deviance-floor`, `--ema-epochs`, `--stratum-weight`,
+  `--curriculum-rewarm-steps` or another training flag continues, with a warning naming
+  both values. The re-warm and the average's start follow from the step, the warmup
+  `resume.pt` records and the curriculum's flags, so `resume.pt` stores nothing more for
+  them. A resume under another `--steps-per-epoch` carries the step, the warmup and the
+  average's start over by the ratio of the two.
 
 # 14. Checkpoint selection and evaluation
 
@@ -1675,8 +1678,8 @@ Startup validation
   check that every record carries `generation: 3`.
 - `train-effect-model` checks that the corpus manifest carries per-rule counts, and that
   the selection set frozen for the corpus exists under `--reports-dir`, frozen against that
-  corpus and unedited. A resume refuses a change to `--rule-mask`, `--deviance-floor`,
-  `--ema-epochs`, `--stratum-weight` or `--relation-values`.
+  corpus and unedited. A resume refuses a change to a flag that fixes the model's shape,
+  `--relation-values` among them, and warns of a change to a training flag (§ 13.4).
 - The freeze checks that each half of each validation stratum holds at least 300 games.
 - Every collecting command checks that `--playability-rate`, `--zone-candidate-rate` and
   `--plain-candidate-rate` lie in [0, 1], and that neither candidate rate exceeds
@@ -1742,7 +1745,7 @@ Printed output
 | the `rule-counts` file (`--output`) | by `rule-counts` | per-rule counts by source over a records set (§ 5.2), and per rule its carriers with the lines its tags act through (§ 8.15) |
 | the altered-card tree (`--altered-card-scripts`) | by `collect-altered-cards` | altered-card scripts of both rounds, named by their script's hash, with their sidecars (§ 8.15) |
 | `selection-set-<corpus digest>.json` in `--probe-set-dir` | by the freeze | per validation stratum and half: the probe items, the grid records, the rule tests and the deviance sample; the balance ratio r, each item's standard error, the items left out by the precision target and the thresholds; a content digest (§ 14.2) |
-| checkpoints | by `train-effect-model` | add the relation tables, the averaged weights, the best control score, the loss denominators, the run's settings as one dict that `resume.pt` holds too (every flag that shapes a step, `--rule-mask`, `--deviance-floor`, `--ema-epochs`, `--stratum-weight` and `--relation-values` included, and the altered-card tree the run read), the manifest's map content hash and the selection set's digest; record the input layout `gen-3` and a sha256 digest of every ordered name list that fixes a row or column of the model's tables (the relation types in table order (§ 10.3), every input vocabulary, each output head's fields and classes), and every loader refuses a checkpoint of any other layout, gen-1 and gen-2 included, with a different digest, recording no digest of a list, or recording its settings in another shape |
+| checkpoints | by `train-effect-model` | add the relation tables, the averaged weights, the best control score, the loss denominators, the run's settings as one dict that `resume.pt` holds too (every flag that shapes the model or a step, `--rule-mask`, `--deviance-floor`, `--ema-epochs`, `--stratum-weight` and `--relation-values` included, and the altered-card tree the run read), the manifest's map content hash and the selection set's digest; record the input layout `gen-3` and a sha256 digest of every ordered name list that fixes a row or column of the model's tables (the relation types in table order (§ 10.3), every input vocabulary, each output head's fields and classes), and every loader refuses a checkpoint of any other layout, gen-1 and gen-2 included, with a different digest, recording no digest of a list, or recording its settings in another shape |
 | `resume.pt` | every epoch | adds the averaged weights, the loss denominators and the best control score |
 | knowledge-probe scorecards | per checkpoint | add the selection set's digest and, per stratum and half, the probes of § 14.5 and the rule tests |
 | `ability-cache[.<variant>].stamp.json` in `--output-root` | by `encode-abilities`, after the variant's last cache file (removed before its first) | the sha256 of the checkpoint file, its vocabulary's encoding surface, its vocabulary hash and the sidecar digest of the `--cards-folder` trees the cache was encoded from |

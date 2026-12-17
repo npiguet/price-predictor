@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 
 import torch
 
-from effects.application.run_settings import compared_settings
+from effects.application.run_settings import compared_settings, warned_on_resume
 from effects.application.train_effect_model import TrainEffectModelConfig
 from effects.application.training_schedule import StopperStateError
 from effects.domain.loss_denominators import LossDenominators
@@ -66,6 +66,30 @@ def settings_mismatches(saved: dict, current: dict) -> list[str]:
     )
 
 
+def carry_steps(state: dict, run: RunContext) -> None:
+    """Set ``run``'s step, warmup and averaged weights' start from ``state``,
+    in this run's training steps. A resume may change --steps-per-epoch
+    (splitting each step under --grad-accum, say), and the three count
+    training steps: carried over, the re-warm and the schedule fall where
+    the saved run had them. The run that started fixed its warmup from its
+    own --epochs, which a resume may change; the average's start follows
+    from it and the curriculum's flags, as the re-warm does from the step."""
+    per_step = run.spec.config.steps_per_epoch / state["settings"]["steps_per_epoch"]
+    run.step = round(state["step"] * per_step)
+    run.fix_warmup(round(state["warmup"] * per_step))
+    run.average.rescale_steps(per_step)
+
+
+def warned_changes(saved: dict, current: dict) -> list[str]:
+    """Every setting a resume may change with a warning whose value differs
+    between a resume file's settings and this run's."""
+    warned = warned_on_resume(TrainEffectModelConfig)
+    return resume_mismatches(
+        {name: value for name, value in saved.items() if name in warned},
+        {name: value for name, value in current.items() if name in warned},
+    )
+
+
 def _require_members(state: dict) -> None:
     """Refuse a resume file missing a member of :data:`RESUME_MEMBERS`, by its
     name, naming the keys it holds that no member reads."""
@@ -87,10 +111,18 @@ def _require_same_settings(saved: dict, run: RunContext) -> None:
     except SettingsShapeError as error:
         raise ResumeMismatchError(str(error)) from error
     mismatches = settings_mismatches(saved, run.training_settings)
+    if (saved.get("api_weight", 0.0) > 0.0) != (run.training_settings.get("api_weight", 0.0) > 0.0):
+        mismatches.append(
+            "api_weight: the script-API head trains in one run and not the other, "
+            f"resume file {saved.get('api_weight')!r}, this run "
+            f"{run.training_settings.get('api_weight')!r}"
+        )
     if mismatches:
         raise ResumeMismatchError(
             "The resume file was written under other settings: " + "; ".join(mismatches)
         )
+    for change in warned_changes(saved, run.training_settings):
+        logger.warning("Resuming under a changed setting: %s.", change)
 
 
 def save_resume(run: RunContext, epoch: int, *, best: bool = False) -> None:
@@ -190,11 +222,8 @@ def restore_resume(run: RunContext) -> int | None:
     )
     run.average.load_state_dict(state.get("weight_average"))
     _restore_rng(state["rng"])
-    epoch, run.step = state["epoch"], state["step"]
-    # The run that started fixed its warmup from its own --epochs, which a
-    # resume may change; the average's start follows from it and flags a
-    # resume compares, as the re-warm does from the step.
-    run.fix_warmup(state["warmup"])
+    epoch = state["epoch"]
+    carry_steps(state, run)
     # Recomputed under this run's patience rather than read from the file, so
     # a run that stopped early continues when given more patience, or none
     # (FR-063f).

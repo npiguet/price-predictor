@@ -29,6 +29,9 @@ class OnResume(StrEnum):
     #: A resume may set it differently: it places no step, or what it names
     #: is compared by digest or hash instead.
     MAY_CHANGE = "may change"
+    #: A resume may set it differently and logs a warning naming both values:
+    #: it changes how training goes on, not whether the saved state fits.
+    WARNED = "warned"
 
 
 class Recorded(StrEnum):
@@ -84,10 +87,18 @@ def recorded_settings(config: Any) -> dict[str, Any]:
 
 
 def free_on_resume(config_type: type) -> frozenset[str]:
-    """The fields of ``config_type`` a resume may change."""
+    """The fields of ``config_type`` a resume may change, warned of or not."""
     return frozenset(
         spec.name for spec in fields(config_type)
-        if setting_classes(spec)[0] is OnResume.MAY_CHANGE
+        if setting_classes(spec)[0] in (OnResume.MAY_CHANGE, OnResume.WARNED)
+    )
+
+
+def warned_on_resume(config_type: type) -> frozenset[str]:
+    """The fields of ``config_type`` a resume may change with a warning."""
+    return frozenset(
+        spec.name for spec in fields(config_type)
+        if setting_classes(spec)[0] is OnResume.WARNED
     )
 
 

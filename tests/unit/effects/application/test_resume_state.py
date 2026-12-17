@@ -1,20 +1,24 @@
-"""Which settings a resume compares: every recorded flag unless its field
-declares that a resume may change it, and the digests the run recorded."""
+"""Which settings a resume compares: the recorded flags that fix the model's
+shape, and the digests the run recorded; the rest a resume may change, the
+training knobs with a warning naming both values."""
 
 from __future__ import annotations
 
 from dataclasses import fields, replace
+from types import SimpleNamespace
 
 import pytest
 
-from effects.application.resume_state import settings_mismatches
+from effects.application import resume_state
+from effects.application.resume_state import carry_steps, settings_mismatches, warned_changes
 from effects.application.run_context import training_settings
-from effects.application.run_settings import free_on_resume
+from effects.application.run_settings import free_on_resume, warned_on_resume
 from effects.application.train_effect_model import (
     CorpusFacts,
     RunSpec,
     TrainEffectModelConfig,
 )
+from effects.application.weight_average import WeightAverage
 from effects.domain.rule_mask import RuleMask
 from effects.infrastructure.effect_model_store import tokenizer_hashes
 
@@ -31,40 +35,81 @@ def _settings(config: TrainEffectModelConfig, facts: CorpusFacts | None = None) 
     )
 
 
-def test_the_flags_a_resume_may_change_place_no_step():
+WARNED = {
+    "seed", "rule_mask", "deviance_floor", "ema_epochs", "stratum_weight", "e_noise",
+    "value_weight", "keyword_expand_p", "context_dropout", "mlm_weight", "mlm_mask_prob",
+    "api_weight", "curriculum_epoch", "curriculum_rewarm_steps", "batch_size",
+    "grad_accum", "steps_per_epoch", "shards_per_epoch", "withhold_keyword",
+    "lethality_copies",
+}
+
+
+def test_the_flags_a_resume_may_change():
     """The paths are compared by digest or hash; the rest change speed, the
-    learning rate's factor, or how long the run goes on."""
+    learning rate's factor, how long the run goes on, or how it trains on."""
     assert free_on_resume(TrainEffectModelConfig) == {
         "epochs", "patience", "lr_scale", "save_every_epoch", "model_output",
         "prefetch_workers", "resume", "corpus", "cards_folders", "altered_card_scripts",
         "vocab_path", "keyword_definitions", "reports_dir", "control_score_cache",
-    }
+    } | WARNED
+    assert warned_on_resume(TrainEffectModelConfig) == WARNED
 
 
-def test_every_other_recorded_flag_is_compared():
+def test_only_the_flags_that_fix_the_model_s_shape_are_compared():
     compared = set(_settings(TrainEffectModelConfig.unpathed())) & FLAGS
     assert compared - free_on_resume(TrainEffectModelConfig) == {
-        "seed", "variant", "e_dim", "relation_values", "rule_mask", "deviance_floor",
-        "ema_epochs", "stratum_weight", "e_noise", "value_weight", "encoder_layers",
-        "encoder_d_model", "keyword_expand_p", "context_dropout", "mlm_weight",
-        "mlm_mask_prob", "api_weight", "curriculum_epoch", "curriculum_rewarm_steps",
-        "batch_size", "grad_accum", "steps_per_epoch", "shards_per_epoch",
-        "withhold_keyword",
+        "variant", "e_dim", "relation_values", "encoder_layers", "encoder_d_model",
     }
 
 
 @pytest.mark.parametrize("flag, value", [
-    ("rule_mask", RuleMask.SOFT), ("deviance_floor", 0.05), ("ema_epochs", 2.0),
-    ("stratum_weight", 0.25), ("relation_values", False), ("curriculum_rewarm_steps", 100),
-    ("e_noise", 0.2), ("batch_size", 16), ("context_dropout", 0.3),
+    ("relation_values", False), ("e_dim", 128), ("encoder_layers", 2),
+    ("encoder_d_model", 128),
 ])
-def test_a_resume_changing_a_flag_that_shapes_a_step_is_a_mismatch(flag, value):
-    """Story 7 acceptance 5, for every flag contracts/cli.md lists, and more."""
+def test_a_resume_changing_the_model_s_shape_is_a_mismatch(flag, value):
     config = TrainEffectModelConfig.unpathed()
     mismatches = settings_mismatches(
         _settings(config), _settings(replace(config, **{flag: value})),
     )
     assert len(mismatches) == 1 and mismatches[0].startswith(f"{flag}:")
+
+
+@pytest.mark.parametrize("flag, value", [
+    ("rule_mask", RuleMask.SOFT), ("deviance_floor", 0.05), ("ema_epochs", 2.0),
+    ("stratum_weight", 0.25), ("curriculum_rewarm_steps", 100), ("e_noise", 0.2),
+    ("batch_size", 16), ("grad_accum", 2), ("steps_per_epoch", 10_000),
+    ("context_dropout", 0.3),
+])
+def test_a_resume_changing_a_training_knob_continues_with_a_warning(flag, value):
+    config = TrainEffectModelConfig.unpathed()
+    saved, current = _settings(config), _settings(replace(config, **{flag: value}))
+    assert settings_mismatches(saved, current) == []
+    changes = warned_changes(saved, current)
+    assert len(changes) == 1 and changes[0].startswith(f"{flag}:")
+
+
+def test_a_resume_turning_the_api_head_on_or_off_is_refused(monkeypatch):
+    """The head is a module only while it trains, so the saved weights and
+    this run's would not match."""
+    config = TrainEffectModelConfig.unpathed()
+    monkeypatch.setattr(resume_state, "require_settings_shape", lambda saved, holder: None)
+    run = SimpleNamespace(training_settings=_settings(replace(config, api_weight=0.0)))
+    with pytest.raises(resume_state.ResumeMismatchError, match="api_weight"):
+        resume_state._require_same_settings(_settings(replace(config, api_weight=0.5)), run)
+
+
+def test_a_resume_under_twice_the_steps_per_epoch_carries_every_step_count():
+    """Each step split in two under --grad-accum 2: the step, the warmup and
+    the average's start double, so the schedule and the re-warm stay put."""
+    average = WeightAverage({}, rate=0.5, start=0)
+    average.start_step = 12_500
+    warmups: list[int] = []
+    run = SimpleNamespace(
+        spec=SimpleNamespace(config=SimpleNamespace(steps_per_epoch=10_000)),
+        step=0, average=average, fix_warmup=warmups.append,
+    )
+    carry_steps({"settings": {"steps_per_epoch": 5_000}, "step": 20_000, "warmup": 5_000}, run)
+    assert (run.step, warmups, average.start_step) == (40_000, [10_000], 25_000)
 
 
 def test_a_free_flag_that_moved_is_no_mismatch():
@@ -74,13 +119,14 @@ def test_a_free_flag_that_moved_is_no_mismatch():
     )
 
 
-def test_a_resume_dropping_the_copies_of_the_run_it_continues_is_a_mismatch():
+def test_a_resume_dropping_the_copies_of_the_run_it_continues_is_warned_of():
     """Recorded only when set, so the saved side alone can hold the key."""
     config = TrainEffectModelConfig.unpathed()
     saved = _settings(replace(config, lethality_copies=3))
     assert "lethality_copies" not in _settings(config)
-    assert settings_mismatches(saved, _settings(config))
-    assert settings_mismatches(_settings(config), saved)
+    assert warned_changes(saved, _settings(config))
+    assert warned_changes(_settings(config), saved)
+    assert not settings_mismatches(saved, _settings(config))
 
 
 def test_a_vocabulary_rebuilt_at_the_same_path_is_a_mismatch(tmp_path):

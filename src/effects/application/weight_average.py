@@ -133,6 +133,12 @@ class WeightAverage:
             "start_step": self.start_step,
         }
 
+    def rescale_steps(self, factor: float) -> None:
+        """Carry ``start_step`` into a resumed run whose epochs hold ``factor``
+        times as many training steps."""
+        if self.start_step is not None:
+            self.start_step = round(self.start_step * factor)
+
     def load_state_dict(self, state: Mapping | None) -> None:
         """Restore what :meth:`state_dict` wrote; None or an unstarted state
         leaves the average to start at ``start``, as the run it continues

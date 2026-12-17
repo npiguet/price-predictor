@@ -16,6 +16,7 @@ leaves no process behind.
 
 from __future__ import annotations
 
+import logging
 import multiprocessing
 from dataclasses import replace
 from pathlib import Path
@@ -275,32 +276,63 @@ def test_a_resume_across_warmup_starts_the_average_at_warmups_end(
     _assert_same_average(whole["average"], resumed["average"])
 
 
+def test_a_resume_changing_the_model_s_shape_is_refused(runner, tmp_path):
+    from effects.infrastructure.effect_model_store import ResumeMismatchError
+
+    out = tmp_path / "interrupted"
+    runner.run(out, RunPlan(workers=0, interrupt_after=1))
+    with pytest.raises(ResumeMismatchError, match="relation_values"):
+        runner.run(out, RunPlan(workers=0, resume=True, config={"relation_values": False}))
+
+
 @pytest.mark.parametrize("flag, value", [
     ("rule_mask", "soft"), ("deviance_floor", 0.05), ("ema_epochs", 2.0),
-    ("stratum_weight", 0.25), ("relation_values", False),
+    ("stratum_weight", 0.25),
 ])
-def test_a_resume_changing_a_training_objective_flag_is_refused(
-    runner, tmp_path, flag, value,
+def test_a_resume_changing_a_training_flag_continues_with_a_warning(
+    runner, tmp_path, caplog, flag, value,
 ):
-    """Story 7 acceptance 5, for each flag contracts/cli.md lists."""
     from effects.domain.rule_mask import RuleMask
-    from effects.infrastructure.effect_model_store import ResumeMismatchError
 
     if flag == "rule_mask":
         value = RuleMask(value)
     out = tmp_path / "interrupted"
     runner.run(out, RunPlan(workers=0, interrupt_after=1))
-    with pytest.raises(ResumeMismatchError, match=flag):
-        runner.run(out, RunPlan(workers=0, resume=True, config={flag: value}))
+    with caplog.at_level(logging.WARNING, logger="effects.application.resume_state"):
+        resumed = runner.run(out, RunPlan(workers=0, resume=True, config={flag: value}))
+    assert resumed["losses"]
+    assert f"Resuming under a changed setting: {flag}:" in caplog.text
 
 
-def test_a_resume_under_another_seed_is_refused(runner, tmp_path):
-    from effects.infrastructure.effect_model_store import ResumeMismatchError
+def test_a_resume_under_another_seed_continues_with_a_warning(runner, tmp_path, caplog):
+    out = tmp_path / "interrupted"
+    runner.run(out, RunPlan(workers=0, interrupt_after=1))
+    with caplog.at_level(logging.WARNING, logger="effects.application.resume_state"):
+        resumed = runner.run(out, RunPlan(workers=0, seed=SEED + 1, resume=True))
+    assert resumed["losses"]
+    assert "Resuming under a changed setting: seed:" in caplog.text
+
+
+def test_a_resume_splitting_each_step_in_two_carries_the_step_count(
+    runner, tmp_path, caplog,
+):
+    """Half the batch, twice the accumulation and twice the steps per epoch:
+    the resumed run counts the steps already taken in its own, twice as
+    many, and trains on."""
+    from effects.infrastructure.effect_model_store import load_resume_state
 
     out = tmp_path / "interrupted"
     runner.run(out, RunPlan(workers=0, interrupt_after=1))
-    with pytest.raises(ResumeMismatchError, match="seed"):
-        runner.run(out, RunPlan(workers=0, seed=SEED + 1, resume=True))
+    state = load_resume_state(out)
+    saved, per_epoch = state["step"], state["settings"]["steps_per_epoch"]
+    with caplog.at_level(logging.INFO, logger="effects.application.resume_state"):
+        resumed = runner.run(out, RunPlan(workers=0, resume=True, config={
+            "batch_size": 4, "grad_accum": 2, "steps_per_epoch": 2 * per_epoch}))
+    assert resumed["losses"]
+    assert f"Resuming after epoch 1, step {2 * saved}:" in caplog.text
+    assert (f"Resuming under a changed setting: steps_per_epoch: resume file {per_epoch}, "
+            f"this run {2 * per_epoch}") in caplog.text
+    assert load_resume_state(out)["step"] > 2 * saved
 
 
 def test_resuming_a_run_that_reached_its_last_epoch_trains_nothing(
