@@ -280,7 +280,7 @@ def _run(args: argparse.Namespace) -> int:
     device = torch.device(args.device)
     if device.type == "cuda":
         # Before anything is allocated, as the trainer does.
-        torch.cuda.set_per_process_memory_fraction(CUDA_MEMORY_FRACTION, device)
+        torch.cuda.set_per_process_memory_fraction(CUDA_MEMORY_FRACTION)
     memory = CudaMemory(device)
     measured_run = open_run(args, device)
     rows = measure_steps(measured_run, list(args.shard), steps_per_shard=args.steps_per_shard,
