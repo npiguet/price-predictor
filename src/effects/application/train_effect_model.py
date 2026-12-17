@@ -302,7 +302,7 @@ class TrainEffectModelConfig:
         "--steps-per-epoch fixes how long an epoch takes, this how many shards "
         "its steps spread over (default: %(default)s)"
     ))
-    split_above: float | None = setting(MAY_CHANGE, ALWAYS, default=None, help=(
+    split_above: float | None = setting(MAY_CHANGE, NEVER, default=None, help=(
         "Prepare a training step whose estimated activation memory, in GiB, "
         "exceeds this as two halves run one after the other under one "
         "optimizer update; the same records and draws, the same loss and "

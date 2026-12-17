@@ -49,8 +49,9 @@ def test_the_flags_a_resume_may_change():
     learning rate's factor, how long the run goes on, or how it trains on."""
     assert free_on_resume(TrainEffectModelConfig) == {
         "epochs", "patience", "lr_scale", "save_every_epoch", "model_output",
-        "prefetch_workers", "resume", "corpus", "cards_folders", "altered_card_scripts",
-        "vocab_path", "keyword_definitions", "reports_dir", "control_score_cache",
+        "prefetch_workers", "split_above", "resume", "corpus", "cards_folders",
+        "altered_card_scripts",
+        "vocab_path", "keyword_definitions", "reports_dir", "control_score_cache", "split_above",
     } | WARNED
     assert warned_on_resume(TrainEffectModelConfig) == WARNED
 
