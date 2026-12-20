@@ -2437,6 +2437,15 @@ baseline. The catalogue and collection items below it stay open.**
   card training never saw through the word in its text, "create a 1/1 Thopter". A counter type
   scored against the board input's row for that type lets proliferate match the types the
   permanent already holds.
+- **In run 3, read a real card's lines without their free-text parameters, as an altered card's
+  lines are read.** A real card's script still carries its `SpellDescription$`, `TgtPrompt$` and
+  the other free-text parameters. They make up over a third of the tokens the encoder reads, and
+  they bring into the vocabulary about 700 tokens that no script parameter uses, among them a
+  second spelling of the mana symbols: `{G}` in the prose, `G` in the script. One arm of run 3
+  reads every line without them, under run 2's vocabulary, and is compared with run 2 on
+  card-disjoint validation loss and rule tests, where reading new text shows. If it scores no
+  worse, the vocabulary is rebuilt without them, and the encoder time saved pays for a deeper
+  encoder than run 2's four layers.
 - **Make evasion, blocking legality, coloured mana and first strike learnable**, starting from
   what the grids, gate 2 and explained deviance name.
 
