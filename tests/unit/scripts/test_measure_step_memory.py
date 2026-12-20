@@ -10,7 +10,7 @@ import measure_step_memory as msm
 import pytest
 import torch
 
-from effects.application.step_memory import StepSize
+from effects.application.step_memory import EncoderShape, StepSize
 from tests.unit.effects.application.conftest import corpus  # noqa: F401
 from tests.unit.effects.training_builders import fixture_run
 
@@ -65,7 +65,8 @@ def test_each_step_is_measured_and_trains_nothing(measured, corpus):  # noqa: F8
     for row in rows:
         terms = {name: row[name] for name in StepSize.__dataclass_fields__}
         assert row["encoder_positions"] > 0 and row["slots"] > 0
-        assert row["estimate_gib"] == pytest.approx(StepSize(**terms).estimate)
+        assert row["estimate_gib"] == pytest.approx(
+            StepSize(**terms).estimate(EncoderShape.of(measured.run.spec.config)))
     for name, value in measured.run.predictor.state_dict().items():
         assert torch.equal(value, before[name]), name
 

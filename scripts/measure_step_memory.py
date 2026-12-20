@@ -44,7 +44,7 @@ import torch
 
 from effects.application.run_context import RunContext, build_run, preparer_settings
 from effects.application.step_loss import LossRequest, StepLossComputer
-from effects.application.step_memory import StepSize
+from effects.application.step_memory import EncoderShape, StepSize
 from effects.application.step_preparation import ShardTask, StepPreparer, StepReady
 from effects.application.train_effect_model import (
     CorpusFacts,
@@ -103,14 +103,15 @@ class MeasuredRun:
 
 
 def open_run(args: argparse.Namespace, device: torch.device) -> MeasuredRun:
-    """The run ``train-effect-model`` builds over ``args.corpus`` at the
-    default sizes, with ``args``' batch size and seed."""
+    """The run ``train-effect-model`` builds over ``args.corpus`` with
+    ``args``' encoder shape, batch size and seed."""
     manifest = CorpusStore(args.corpus).load()
     config = with_altered_card_scripts(TrainEffectModelConfig.unpathed(
         corpus=str(args.corpus), cards_folders=tuple(args.cards_folder),
         altered_card_scripts=args.altered_card_scripts, vocab_path=args.vocab_path,
         keyword_definitions=args.keyword_definitions, batch_size=args.batch_size,
-        seed=args.seed, prefetch_workers=0,
+        seed=args.seed, prefetch_workers=0, encoder_layers=args.encoder_layers,
+        encoder_d_model=args.encoder_d_model,
     ), manifest)
     spec = RunSpec(config, CorpusFacts.of(manifest), args.seed)
     run = build_run(spec, StepPreparer(preparer_settings(spec)), device=device)
@@ -173,10 +174,11 @@ def measure_steps(
             fitted = _fits(measured_run, ready, len(rows), memory)
             allocated, reserved = memory.peaks()
             size = StepSize.of(ready.prepared)
+            encoder = EncoderShape.of(measured_run.run.spec.config)
             rows.append({
                 "step": len(rows), "shard": shard.name, "warmup": len(rows) < warmup,
                 "records": int(ready.prepared.targets.mask.shape[0]),
-                **size.terms(), "estimate_gib": size.estimate,
+                **size.terms(), "estimate_gib": size.estimate(encoder),
                 "before_gib": before / GIB, "peak_allocated_gib": allocated / GIB,
                 "peak_reserved_gib": reserved / GIB, "out_of_memory": not fitted,
             })
@@ -259,6 +261,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--warmup", type=int, default=10,
                         help="first steps left out of the fit: they compile (default: %(default)s)")
     parser.add_argument("--batch-size", type=int, default=32)
+    parser.add_argument("--encoder-layers", type=int,
+                        default=TrainEffectModelConfig.encoder_layers,
+                        help="the encoder depth of the run to calibrate for (default: %(default)s)")
+    parser.add_argument("--encoder-d-model", type=int,
+                        default=TrainEffectModelConfig.encoder_d_model,
+                        help="the encoder width of the run to calibrate for (default: %(default)s)")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--target-share", type=float, default=0.85,
                         help="share of the cap the threshold aims the peak at "

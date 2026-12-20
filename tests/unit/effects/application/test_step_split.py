@@ -18,7 +18,12 @@ import torch
 
 from effects.application.device_step import DeviceStep, SplitStep, pieces_of
 from effects.application.step_loss import LossRequest, StepLossComputer, summed_losses
-from effects.application.step_memory import EpochMemory, StepSize
+from effects.application.step_memory import (
+    LAYER_BYTES_PER_DIMENSION,
+    EncoderShape,
+    EpochMemory,
+    StepSize,
+)
 from effects.application.step_preparation import ShardTask, StepReady, step_rng
 from effects.domain.aux_heads import Head
 from effects.infrastructure.effect_model_store import load_resume_state
@@ -134,7 +139,8 @@ def test_the_draws_do_not_depend_on_the_threshold(run, trainable):
     for one, cut in zip(whole, split):
         assert (one.estimate, one.buckets, one.families) == (cut.estimate, cut.buckets,
                                                              cut.families)
-        assert one.estimate == StepSize.of(one.prepared).estimate
+        assert one.estimate == StepSize.of(one.prepared).estimate(
+            EncoderShape.of(run.preparer.config))
         staged = one.prepared.batch.staged
         masked = []
         for piece in cut.prepared.pieces:
@@ -155,6 +161,21 @@ def _assert_reads_the_whole_step_s_encodings(piece: DeviceStep, staged) -> None:
                                value[whole_row, :length]), key
     e_rows = piece.batch.inputs.e_rows
     assert set(e_rows[e_rows >= 0].tolist()) <= set(range(len(own.rows)))
+
+
+def test_the_estimate_reads_the_run_s_encoder_shape(run, trainable, monkeypatch):
+    """An encoder twice as deep keeps twice the activations per position, so
+    the step's estimate grows by its encoder term, the default shape's
+    estimate passing whole a step the deeper encoder cannot hold."""
+    records = trainable[:BATCH]
+    shallow = _prepared(run, records, 0, None)
+    config = run.preparer.config
+    monkeypatch.setattr(run.preparer, "config",
+                        replace(config, encoder_layers=2 * config.encoder_layers))
+    deep = _prepared(run, records, 0, None)
+    positions = StepSize.of(shallow.prepared).encoder_positions
+    added = positions * LAYER_BYTES_PER_DIMENSION * config.encoder_d_model * config.encoder_layers
+    assert deep.estimate - shallow.estimate == pytest.approx(added / 2 ** 30)
 
 
 def test_one_record_is_never_split(run, trainable):

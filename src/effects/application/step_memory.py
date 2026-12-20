@@ -3,12 +3,12 @@ its prepared tensors before any of them reaches the device (``--halve-steps-over
 
 The estimate is a weighted sum of the step's memory drivers (:class:`StepSize`),
 each weighed by the bytes of activations a unit of it keeps for backward
-(:data:`TERM_BYTES`): the encoder's padded positions, which the MLM copy
-doubles, the trunk's slots and slot pairs, the per-entity head's entities and
-the relation triples. The weights come from the layers' shapes, not from a
-measurement; ``scripts/measure_step_memory.py`` fits the measured peaks
-against the estimate and against each term, which is what a threshold is
-read from.
+(:meth:`EncoderShape.term_bytes`): the encoder's padded positions, which the
+MLM copy doubles, the trunk's slots and slot pairs, the per-entity head's
+entities and the relation triples. The weights come from the layers' shapes,
+the run's own encoder depth and width among them, not from a measurement;
+``scripts/measure_step_memory.py`` fits the measured peaks against the
+estimate and against each term, which is what a threshold is read from.
 """
 
 from __future__ import annotations
@@ -17,7 +17,6 @@ from dataclasses import astuple, dataclass, fields
 
 from effects.application.device_step import DeviceStep
 from effects.application.text_staging import padded_positions
-from effects.domain.ability_encoder import ENCODER_D_MODEL, ENCODER_N_LAYERS
 from effects.domain.aux_heads import Head
 from effects.domain.effect_predictor import TRUNK_D_MODEL, TRUNK_N_HEADS, TRUNK_N_LAYERS
 from effects.domain.output_layout import PER_ENTITY_WIDTH
@@ -66,19 +65,40 @@ class StepSize:
         )
 
     def terms(self) -> dict[str, int]:
-        """The drivers by name, in :data:`TERM_BYTES` order."""
+        """The drivers by name, in :meth:`EncoderShape.term_bytes` order."""
         return {spec.name: value for spec, value in zip(fields(self), astuple(self))}
 
-    @property
-    def estimate(self) -> float:
-        """The activations the step keeps for backward, in GiB: the number
-        ``--halve-steps-over-gib`` is compared with."""
-        return step_memory_estimate(self.terms())
+    def estimate(self, encoder: EncoderShape) -> float:
+        """The activations the step keeps for backward under ``encoder``, in
+        GiB: the number ``--halve-steps-over-gib`` is compared with."""
+        return step_memory_estimate(self.terms(), encoder)
 
 
-#: Each driver's bytes per unit, from the default encoder's and trunk's shapes.
-TERM_BYTES: dict[str, float] = {
-    "encoder_positions": LAYER_BYTES_PER_DIMENSION * ENCODER_D_MODEL * ENCODER_N_LAYERS,
+@dataclass(frozen=True)
+class EncoderShape:
+    """The run's ability encoder, ``--encoder-layers`` deep and
+    ``--encoder-d-model`` wide: the encoder's term grows with both, so an
+    estimate read at the default shape would pass a deeper encoder's steps
+    whole that do not fit. The trunk's shape is fixed."""
+
+    layers: int
+    d_model: int
+
+    @classmethod
+    def of(cls, config) -> EncoderShape:
+        """``config``'s (a ``TrainEffectModelConfig``'s) encoder."""
+        return cls(layers=config.encoder_layers, d_model=config.encoder_d_model)
+
+    def term_bytes(self) -> dict[str, float]:
+        """Each driver's bytes per unit, in :class:`StepSize` order."""
+        return {
+            "encoder_positions": LAYER_BYTES_PER_DIMENSION * self.d_model * self.layers,
+            **_TRUNK_TERM_BYTES,
+        }
+
+
+#: The trunk's and the heads' drivers' bytes per unit, from their fixed shapes.
+_TRUNK_TERM_BYTES: dict[str, float] = {
     "slots": LAYER_BYTES_PER_DIMENSION * TRUNK_D_MODEL * TRUNK_N_LAYERS,
     "slot_pairs": PAIR_BYTES_PER_HEAD * TRUNK_N_HEADS * TRUNK_N_LAYERS,
     # The head's bf16 outputs, their float32 copy and the loss's terms.
@@ -88,9 +108,11 @@ TERM_BYTES: dict[str, float] = {
 }
 
 
-def step_memory_estimate(terms: dict[str, int]) -> float:
-    """``terms`` (:meth:`StepSize.terms`) weighed by :data:`TERM_BYTES`, in GiB."""
-    return sum(TERM_BYTES[name] * value for name, value in terms.items()) / 2 ** 30
+def step_memory_estimate(terms: dict[str, int], encoder: EncoderShape) -> float:
+    """``terms`` (:meth:`StepSize.terms`) weighed by ``encoder``'s
+    :meth:`EncoderShape.term_bytes`, in GiB."""
+    weights = encoder.term_bytes()
+    return sum(weights[name] * value for name, value in terms.items()) / 2 ** 30
 
 
 @dataclass

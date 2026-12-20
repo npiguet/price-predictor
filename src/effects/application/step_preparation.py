@@ -21,7 +21,7 @@ from effects.application.lethality_augmenter import LethalityAugmenter
 from effects.application.line_preparation import TruncationLog
 from effects.application.record_head_targets import shipped_head_targets
 from effects.application.shard_plan import ShardPlan
-from effects.application.step_memory import StepSize
+from effects.application.step_memory import EncoderShape, StepSize
 from effects.application.step_split import DrawnStep, split_step
 from effects.application.surface_batching import (
     StepDraws,
@@ -276,7 +276,7 @@ class StepPreparer:
             copies = self.lethality.copies_of(rows.records, rows.targets, batcher)
         drawn = self._drawn(rows.with_copies(copies), fields, batcher)
         prepared = whole = self._whole(drawn)
-        estimate = StepSize.of(whole).estimate
+        estimate = StepSize.of(whole).estimate(EncoderShape.of(self.config))
         if (halve_steps_over_gib is not None and estimate > halve_steps_over_gib
                 and len(drawn.rows.records) > 1):
             prepared = split_step(drawn, batcher, self.head_builder.api)
