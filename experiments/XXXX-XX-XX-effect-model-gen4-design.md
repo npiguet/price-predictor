@@ -10,9 +10,9 @@ both players' hidden information, no output says which library cards a player kn
 fields learn only from the times they happened, checkpoint selection does not see how far a keyword
 moves a prediction, an effect half cannot see the mana its source was cast with, an ability Forge
 builds anew on a copy reaches the model with no text, Forge's AI can pay a sacrifice cost with the
-permanent it spent on mana, an ability two saga chapters grant reaches the model with no text, and
-keyword reminder text comes from a hand-written copy of Forge's
-formatting. It also plans to score each member of the wide subtype and keyword output lists against
+permanent it spent on mana, an ability two saga chapters grant reaches the model with no text,
+keyword reminder text comes from a hand-written copy of Forge's formatting, and an outcome that a
+player's choice during the resolution decides records the choice of Forge's AI along with the rules. It also plans to score each member of the wide subtype and keyword output lists against
 the vector the model's input reads that member by, as language models score each token against its
 own input vector.
 Nothing has run.
@@ -68,6 +68,31 @@ design: a record holds both hands, the real face of every face-down card and the
 library. Gen-3's reader puts all of it in the input. It gives both hands' cards a slot each, and it
 reads a face-down card's real face and the ability lines printed on it whoever controls the card. A model meant
 to advise one player therefore learns from information that player never has.
+
+### Where a player chooses during the resolution, the outcome records the choice of Forge's AI as well as the rules
+
+**A record's outcome follows from the rules and its board only when nobody chooses anything while
+the ability resolves.** Collection writes a resolution as two records: the cost half holds what
+was paid, and the effect half holds what the resolution did. The effect half's board is read when
+the resolution starts. By then every
+response has resolved and the targets are fixed. A choice made during the resolution comes after
+that board. Such choices include the creature a player gives up to "target opponent sacrifices a
+creature", the card a player discards when that player picks it, the card a search finds, and
+whether a "you may" is taken. Forge's AI makes these choices even for gen-3's random player, a player that
+draws its plays at random among the legal ones: the random player answers only a mandatory choice
+that the AI leaves unanswered
+([gen-3 record](2026-10-30-effect-model-gen3-design.md#where-a-player-chooses-during-the-resolution-the-outcome-records-the-forge-ais-choice-as-well-as-the-rules)).
+
+**On those records the outputs learn the choice of Forge's AI along with the rule.** An edict's zone
+outcome teaches which creature Forge's AI gives up, not only that one creature goes to the
+graveyard. However well the model knows the rules, it cannot be certain on such a record, and its
+probabilities there describe the AI's habits. The zone outcome is the output most exposed, because
+edicts, discards and searches all move cards between zones. Gen-3's collector does not record which
+player chose what, so the share of records a choice decides is not measured.
+
+**Seeing the board as one player makes these records harder still.** A choice the other player makes
+then often turns on cards the model no longer sees, such as the card that player picks to discard
+from a hand the model sees only as a count.
 
 ### No output says how many cards from the top of a library a player knows
 
@@ -313,6 +338,22 @@ recollection.
 - What an outcome the point-of-view player cannot predict does to the loss, such as a random discard from the other
   player's hand or the card a tutor finds.
 - Which of the rules catalogue's 68 hidden-zone rules become unlearnable from one player's view.
+
+### The collector records each choice made during a resolution, and the choice is kept apart from the rules
+
+**The collector writes, for each resolution, which player made each choice and what that player
+chose.** The records then say which outcomes a choice decided. Zone accuracy and the rule tests are
+scored separately on the records a choice decided and on the others, which measures what share of
+the records the choices decide and how much they cost each output.
+
+**Two ways to keep the choice apart from the rules are open.** The measurement decides between them,
+and whether either is needed.
+- The choice becomes an input. The effect predictor reads the choices made during the resolution,
+  so the outcome given the choice follows from the rules alone. An output of its own predicts the
+  choice, and that output is where the habits of Forge's AI are learned. A consumer asking what an
+  ability will do reads the predicted choice, or sets the choice it wants to test.
+- Each option gets a fork. A resolution with a choice is forked once per option, so that every
+  option's outcome is recorded. It costs one fork per option of every such resolution.
 
 ### An output says how many cards from the top of a library are known
 
