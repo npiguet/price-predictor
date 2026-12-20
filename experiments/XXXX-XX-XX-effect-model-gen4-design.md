@@ -80,8 +80,7 @@ that board. Such choices include the creature a player gives up to "target oppon
 creature", the card a player discards when that player picks it, the card a search finds, and
 whether a "you may" is taken. Forge's AI makes these choices even for gen-3's random player, a player that
 draws its plays at random among the legal ones: the random player answers only a mandatory choice
-that the AI leaves unanswered
-([gen-3 record](2026-10-30-effect-model-gen3-design.md#where-a-player-chooses-during-the-resolution-the-outcome-records-the-forge-ais-choice-as-well-as-the-rules)).
+that the AI leaves unanswered.
 
 **On those records the outputs learn the choice of Forge's AI along with the rule.** An edict's zone
 outcome teaches which creature Forge's AI gives up, not only that one creature goes to the

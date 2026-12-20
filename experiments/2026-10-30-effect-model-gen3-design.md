@@ -2269,23 +2269,6 @@ checkpoint with another input layout, so no such comparison exists.
 Data: `2026-09-18-effect-model-gen2/data/checkpoints.csv` (gen-2's checkpoints, rows with role
 `best`).
 
-### Where a player chooses during the resolution, the outcome records the Forge AI's choice as well as the rules
-
-**A record's outcome follows from the rules and its board only when nobody chooses anything while
-the ability resolves.** The effect half's board is read when the resolution starts. By then every
-response has resolved and the targets are fixed. A choice made during the resolution comes after
-that board. Such choices include the creature a player gives up to "target opponent sacrifices a
-creature", the card a player discards when that player picks it, the card a search finds, and
-whether a "you may" is taken. The Forge AI makes these choices in random-player games too: the
-random player answers only a mandatory choice that the AI leaves unanswered.
-
-**On those records the outputs learn the AI's choice along with the rule.** An edict's zone outcome
-teaches which creature the AI gives up, not only that one creature goes to the graveyard. However
-well the model knows the rules, it cannot be certain on such a record, and its probabilities there
-describe the AI's habits. The zone outcome is the output most exposed, because edicts, discards
-and searches all move cards between zones. What share of the records a choice decides is not
-measured.
-
 ### Collection keeps thirteen known limits, in mana counting, fork speed, games that crawl, two constant fields, one kind of cast, a sacrifice Forge's AI leaves unpaid, a trigger with no legal target, an ability two saga chapters grant, two rules the records cannot count, the rules without a detector and the rules no directed fork can record
 
 **Thirteen limits of collection were found and left in place.**
@@ -2470,13 +2453,6 @@ baseline. The catalogue and collection items below it stay open.**
   card-disjoint validation loss and rule tests, where reading new text shows. If it scores no
   worse, the vocabulary is rebuilt without them, and the encoder time saved pays for a deeper
   encoder than run 2's four layers.
-- **Keep the choices a player makes during a resolution apart from the rules.** The first step is
-  to measure them: the collector writes which player chose what during each resolution, and zone
-  accuracy and the rule tests are scored with and without the records a choice decided. How to
-  separate the AI's choices from the rules is open. One way gives the effect predictor the choice
-  as an input, so that the outcome given the choice follows from the rules alone, and predicts the
-  choice with an output of its own. Another forks each such resolution once per option, so that
-  every option's outcome is recorded.
 - **Make evasion, blocking legality, coloured mana and first strike learnable**, starting from
   what the grids, gate 2 and explained deviance name.
 
