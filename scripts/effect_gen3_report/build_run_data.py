@@ -1,7 +1,7 @@
 """Collect a gen-3 training run's figures into the CSVs beside the gen-3 record.
 
-    python scripts/effect_gen3_report/build_run_data.py TRAINING_RUN_DIR --checkpoint PT [--epoch-dir NAME]
-    python scripts/effect_gen3_report/build_run_data.py TRAINING_RUN_DIR --log-only
+    python scripts/effect_gen3_report/build_run_data.py RUN_DIR --checkpoint PT [--epoch-dir NAME]
+    python scripts/effect_gen3_report/build_run_data.py RUN_DIR --log-only
 
 Reads, for the training run ``models/effects/gen3/effect-model/<run>``:
 
