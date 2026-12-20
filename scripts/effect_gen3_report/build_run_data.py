@@ -358,9 +358,10 @@ def main() -> None:
     write_rows("relation-ablation.csv", run, relation_ablation(report))
     write_rows("anthem.csv", run, anthem(report))
     write_rows("relation-size.csv", run, relation_size(gen3 / "reports" / run))
-    (DATA / "sources.json").write_text(json.dumps({
-        run: {"checkpoint": args.checkpoint.as_posix(), "epoch_dir": args.epoch_dir}},
-        indent=2) + "\n", encoding="utf-8")
+    sources_path = DATA / "sources.json"
+    sources = json.loads(sources_path.read_text(encoding="utf-8")) if sources_path.exists() else {}
+    sources[run] = {"checkpoint": args.checkpoint.as_posix(), "epoch_dir": args.epoch_dir}
+    sources_path.write_text(json.dumps(sources, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
