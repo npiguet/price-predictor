@@ -1,6 +1,6 @@
 # Gen-3 effect model: data
 
-The data behind [`../2026-10-30-effect-model-gen3-design.md`](../2026-10-30-effect-model-gen3-design.md), the gen-3 record, and [`run-1.md`](run-1.md), its first training run's result.
+The data behind [`../2026-10-30-effect-model-gen3-design.md`](../2026-10-30-effect-model-gen3-design.md), the gen-3 record, [`run-1.md`](run-1.md), its first training run's result, and [`run-2.md`](run-2.md), its second's.
 
 To regenerate, from the repository root:
 
@@ -8,12 +8,14 @@ To regenerate, from the repository root:
 python scripts/effect_gen3_report/build_data.py output/effects/gen3/scratch/2026-12-06-pilot
 python scripts/effect_gen3_report/build_heads_data.py
 python scripts/effect_gen3_report/build_run_data.py models/effects/gen3/effect-model/2026-12-09-rule-mask-hard --checkpoint models/effects/gen3/effect-model/2026-12-09-rule-mask-hard/epochs/epoch-96.pt
+python scripts/effect_gen3_report/build_run_data.py models/effects/gen3/effect-model/2026-12-16-lr-scale-1 --log-only
+python scripts/effect_gen3_report/build_run_data.py models/effects/gen3/effect-model/2026-12-18-lr-scale-2 --log-only
 python scripts/effect_gen3_report/build_validation_terms.py models/effects/gen3/effect-model/2026-12-09-rule-mask-hard
 python scripts/effect_gen3_report/build_deviance_items.py models/effects/gen3/effect-model/2026-12-09-rule-mask-hard --probe-set-dir output/effects/gen3/reports/2026-12-08-selection-set
 python scripts/effect_gen3_report/make_charts.py
 ```
 
-`build_data.py` takes each pilot's run directory; a pilot already in the CSV and not named keeps its row, so a pilot whose run directory has been deleted keeps its figures. `build_heads_data.py` reads `rules/heads/` and `rules/gen3-fields.json`. With `--findings`, the heads workflow's output JSON, it also rewrites `heads-findings.csv`; without it that file is kept, since the workflow's output is kept nowhere else. `build_run_data.py` takes one training run's directory and the checkpoint it reports, reads that run's console log, checkpoints, ability cache (`output/effects/gen3/cache/<run>/<epoch dir>/`) and reports (`output/effects/gen3/reports/<run>/<epoch dir>/`), and replaces that run's rows in each file below, keeping other runs' rows by their `run` column; `sources.json` names each run's checkpoint. `build_validation_terms.py` and `build_deviance_items.py` rescore every checkpoint a training run kept (with `PYTHONPATH` holding `src` and `scripts`), on the corpus's two validation samples and on the selection set's selection half; each takes about 20 minutes on the GPU. `make_charts.py` draws `charts/` from these files and gen-2's `embedding_probes.csv`.
+`build_data.py` takes each pilot's run directory; a pilot already in the CSV and not named keeps its row, so a pilot whose run directory has been deleted keeps its figures. `build_heads_data.py` reads `rules/heads/` and `rules/gen3-fields.json`. With `--findings`, the heads workflow's output JSON, it also rewrites `heads-findings.csv`; without it that file is kept, since the workflow's output is kept nowhere else. `build_run_data.py` takes one training run's directory and the checkpoint it reports, reads that run's console log, checkpoints, ability cache (`output/effects/gen3/cache/<run>/<epoch dir>/`) and reports (`output/effects/gen3/reports/<run>/<epoch dir>/`), and replaces that run's rows in each file below, keeping other runs' rows by their `run` column; `sources.json` names each run's checkpoint. With `--log-only` it reads only the console log and writes only `training-epochs.csv` and `training-fields.csv`, for a run with no reports yet. `build_validation_terms.py` and `build_deviance_items.py` rescore every checkpoint a training run kept (with `PYTHONPATH` holding `src` and `scripts`), on the corpus's two validation samples and on the selection set's selection half; each takes about 20 minutes on the GPU. `make_charts.py` draws `charts/` from these files and gen-2's `embedding_probes.csv`.
 
 ## Data
 

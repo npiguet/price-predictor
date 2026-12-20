@@ -2115,6 +2115,13 @@ kept apart for its length. Its sections are:
 - [The token table moved 13% over the run, and the relation tables grew from zero all run long](2026-10-30-effect-model-gen3/run-1.md#the-token-table-moved-13-over-the-run-and-the-relation-tables-grew-from-zero-all-run-long)
 - [Run 1 leaves gate 1 and the baselines unmeasured](2026-10-30-effect-model-gen3/run-1.md#run-1-leaves-gate-1-and-the-baselines-unmeasured)
 
+### Run 2's full result is in a document of its own
+
+**Run 2's result is in [`2026-10-30-effect-model-gen3/run-2.md`](2026-10-30-effect-model-gen3/run-2.md),**
+kept apart for its length. Its sections are:
+
+- [Games of unseen cards lose more than games of known cards from epoch 5 on, yet the model explains as much of their outcomes](2026-10-30-effect-model-gen3/run-2.md#games-of-unseen-cards-lose-more-than-games-of-known-cards-from-epoch-5-on-yet-the-model-explains-as-much-of-their-outcomes)
+
 ### The first collection pilot passes every stage-3 check
 
 **Every check the run plan sets on a collection pilot passes.** The run plan is the gen-3

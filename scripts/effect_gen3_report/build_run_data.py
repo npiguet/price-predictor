@@ -1,6 +1,7 @@
 """Collect a gen-3 training run's figures into the CSVs beside the gen-3 record.
 
-    python scripts/effect_gen3_report/build_run_data.py TRAINING_RUN_DIR [--epoch-dir NAME]
+    python scripts/effect_gen3_report/build_run_data.py TRAINING_RUN_DIR --checkpoint PT [--epoch-dir NAME]
+    python scripts/effect_gen3_report/build_run_data.py TRAINING_RUN_DIR --log-only
 
 Reads, for the training run ``models/effects/gen3/effect-model/<run>``:
 
@@ -66,7 +67,7 @@ def write_rows(name: str, run: str, rows: list[dict]) -> None:
 
 _EPOCH = re.compile(
     rf"{_TIME}epoch (\d+) \| train ({_NUMBER}) \| card-disjoint ({_NUMBER}) \| "
-    rf"game-disjoint ({_NUMBER}) \| gate F1 ({_NUMBER}) \| zone acc ({_NUMBER}) \| "
+    rf"game-disjoint ({_NUMBER}) \| (?:gate|affected) F1 ({_NUMBER}) \| zone acc ({_NUMBER}) \| "
     rf"deviance ({_NUMBER})")
 _CONTROL = re.compile(rf"epoch (\d+) \| card-disjoint probes .* \| control ({_NUMBER}) \| "
                       rf"best ({_NUMBER})")
@@ -335,13 +336,21 @@ def main() -> None:
     parser.add_argument("training_run", type=Path)
     parser.add_argument("--epoch-dir", default="kept-epoch",
                         help="the probed checkpoint's directory in the reports and cache runs")
-    parser.add_argument("--checkpoint", type=Path, required=True,
-                        help="the checkpoint the epoch directory holds")
+    parser.add_argument("--checkpoint", type=Path,
+                        help="the checkpoint the epoch directory holds; required "
+                             "unless --log-only")
+    parser.add_argument("--log-only", action="store_true",
+                        help="write only what the console log holds (training-epochs.csv "
+                             "and training-fields.csv), for a run with no reports yet")
     args = parser.parse_args()
+    if not args.log_only and args.checkpoint is None:
+        parser.error("--checkpoint is required unless --log-only")
     run = args.training_run.name
     epochs, fields = training_log(args.training_run / "console.log")
     write_rows("training-epochs.csv", run, epochs)
     write_rows("training-fields.csv", run, fields)
+    if args.log_only:
+        return
     write_rows("checkpoint-tables.csv", run, checkpoint_tables(args.training_run))
     write_rows("relation-types.csv", run, relation_types(args.checkpoint))
     gen3 = REPO / "output" / "effects" / "gen3"
