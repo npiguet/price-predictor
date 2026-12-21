@@ -8,6 +8,7 @@ import joblib
 import numpy as np
 import pytest
 
+from price_predictor.application.converted_card_dataset import CardDataPaths
 from price_predictor.application.train import TrainModelUseCase
 
 
@@ -34,9 +35,11 @@ def train_kwargs(
     tmp_path: Path,
 ) -> dict:
     return {
-        "output_dir": converted_cards_dir,
-        "prices_path": allprices_path,
-        "printings_path": allprintings_path,
+        "cards": CardDataPaths(
+            output_dir=converted_cards_dir,
+            prices_path=allprices_path,
+            printings_path=allprintings_path,
+        ),
         "output_path": tmp_path,
         "validation_fraction": 0.2,
         "random_seed": 42,
@@ -86,9 +89,11 @@ class TestTrainModelUseCase:
         use_case = TrainModelUseCase()
         with pytest.raises(ValueError, match="[Ii]nsufficient"):
             use_case.execute(
-                output_dir=cards_dir,
-                prices_path=prices,
-                printings_path=printings,
+                cards=CardDataPaths(
+                    output_dir=cards_dir,
+                    prices_path=prices,
+                    printings_path=printings,
+                ),
                 output_path=tmp_path / "out",
                 validation_fraction=0.2,
                 random_seed=42,

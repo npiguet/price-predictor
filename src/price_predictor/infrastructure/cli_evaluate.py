@@ -7,7 +7,7 @@ import json
 import logging
 from pathlib import Path
 
-from price_predictor.infrastructure.cli_common import add_shared_dataset_args
+from price_predictor.infrastructure.cli_common import add_shared_dataset_args, card_data_paths
 
 logger = logging.getLogger(__name__)
 
@@ -72,9 +72,7 @@ def run_evaluate_sklearn(args: argparse.Namespace) -> int:
         use_case = EvaluateModelUseCase()
         result = use_case.execute(
             model_path=model_path,
-            output_dir=Path(args.output_dir),
-            prices_path=Path(args.prices_path),
-            printings_path=Path(args.printings_path),
+            cards=card_data_paths(args),
             validation_fraction=args.validation_fraction,
             random_seed=args.random_seed,
         )
@@ -118,9 +116,7 @@ def run_evaluate_transformer(args: argparse.Namespace) -> int:
     try:
         result = evaluate_transformer(
             model_dir=model_path,
-            output_dir=Path(args.output_dir),
-            prices_path=Path(args.prices_path),
-            printings_path=Path(args.printings_path),
+            cards=card_data_paths(args),
             vocab_path=vocab_path,
             random_seed=args.random_seed,
         )

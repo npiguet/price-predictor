@@ -7,6 +7,7 @@ from pathlib import Path
 import joblib
 import pytest
 
+from price_predictor.application.converted_card_dataset import CardDataPaths
 from price_predictor.application.evaluate import EvaluateModelUseCase
 from price_predictor.application.predict import PredictPriceUseCase
 from price_predictor.application.train import TrainModelUseCase
@@ -28,9 +29,11 @@ class TestEndToEnd:
         # 1. Train
         train_uc = TrainModelUseCase()
         train_result = train_uc.execute(
-            output_dir=fixtures_dir / "converted_cards",
-            prices_path=fixtures_dir / "allprices_sample.json",
-            printings_path=fixtures_dir / "allprintings_sample.json",
+            cards=CardDataPaths(
+                output_dir=fixtures_dir / "converted_cards",
+                prices_path=fixtures_dir / "allprices_sample.json",
+                printings_path=fixtures_dir / "allprintings_sample.json",
+            ),
             output_path=tmp_path / "models",
             validation_fraction=0.2,
             random_seed=42,
@@ -74,9 +77,11 @@ class TestEndToEnd:
         eval_uc = EvaluateModelUseCase()
         eval_result = eval_uc.execute(
             model_path=model_path,
-            output_dir=fixtures_dir / "converted_cards",
-            prices_path=fixtures_dir / "allprices_sample.json",
-            printings_path=fixtures_dir / "allprintings_sample.json",
+            cards=CardDataPaths(
+                output_dir=fixtures_dir / "converted_cards",
+                prices_path=fixtures_dir / "allprices_sample.json",
+                printings_path=fixtures_dir / "allprintings_sample.json",
+            ),
             validation_fraction=0.2,
             random_seed=42,
         )
@@ -87,9 +92,11 @@ class TestEndToEnd:
         """Same model + same input = same output across multiple runs."""
         train_uc = TrainModelUseCase()
         train_result = train_uc.execute(
-            output_dir=fixtures_dir / "converted_cards",
-            prices_path=fixtures_dir / "allprices_sample.json",
-            printings_path=fixtures_dir / "allprintings_sample.json",
+            cards=CardDataPaths(
+                output_dir=fixtures_dir / "converted_cards",
+                prices_path=fixtures_dir / "allprices_sample.json",
+                printings_path=fixtures_dir / "allprintings_sample.json",
+            ),
             output_path=tmp_path / "models",
             validation_fraction=0.2,
             random_seed=42,
@@ -115,9 +122,11 @@ class TestEndToEnd:
         # Train with the training fixtures (which include cards with printing data)
         train_uc = TrainModelUseCase()
         train_result = train_uc.execute(
-            output_dir=fixtures_dir / "converted_cards_training",
-            prices_path=fixtures_dir / "allprices_sample.json",
-            printings_path=fixtures_dir / "allprintings_sample.json",
+            cards=CardDataPaths(
+                output_dir=fixtures_dir / "converted_cards_training",
+                prices_path=fixtures_dir / "allprices_sample.json",
+                printings_path=fixtures_dir / "allprintings_sample.json",
+            ),
             output_path=tmp_path / "models",
             validation_fraction=0.2,
             random_seed=42,

@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from price_predictor.application.converted_card_dataset import CardDataPaths
 from price_predictor.application.train import TrainModelUseCase
 
 TRAIN_LOGGER = "price_predictor.application.train"
@@ -16,13 +17,13 @@ LoggedMessages = Callable[[str], list[str]]
 
 @pytest.fixture
 def logged_messages(
-    card_data_paths: dict[str, Path], tmp_path: Path, caplog: pytest.LogCaptureFixture
+    card_data_paths: CardDataPaths, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> LoggedMessages:
     """Run one training and return the messages the named logger emitted."""
 
     def run(logger_name: str) -> list[str]:
         with caplog.at_level(logging.INFO, logger=logger_name):
-            TrainModelUseCase().execute(**card_data_paths, output_path=tmp_path)
+            TrainModelUseCase().execute(card_data_paths, output_path=tmp_path)
         return [r.message for r in caplog.records]
 
     return run

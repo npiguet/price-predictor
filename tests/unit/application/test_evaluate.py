@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from price_predictor.application.converted_card_dataset import CardDataPaths
 from price_predictor.application.evaluate import EvaluateModelUseCase
 from price_predictor.application.train import TrainModelUseCase
 from price_predictor.infrastructure.model_store import ModelNotFoundError
@@ -20,9 +21,11 @@ def fixtures_dir() -> Path:
 def trained_model_path(fixtures_dir: Path, tmp_path: Path) -> Path:
     use_case = TrainModelUseCase()
     result = use_case.execute(
-        output_dir=fixtures_dir / "converted_cards",
-        prices_path=fixtures_dir / "allprices_sample.json",
-        printings_path=fixtures_dir / "allprintings_sample.json",
+        cards=CardDataPaths(
+            output_dir=fixtures_dir / "converted_cards",
+            prices_path=fixtures_dir / "allprices_sample.json",
+            printings_path=fixtures_dir / "allprintings_sample.json",
+        ),
         output_path=tmp_path,
         validation_fraction=0.2,
         random_seed=42,
@@ -34,9 +37,11 @@ def trained_model_path(fixtures_dir: Path, tmp_path: Path) -> Path:
 def evaluate_kwargs(fixtures_dir: Path, trained_model_path: Path) -> dict:
     return {
         "model_path": trained_model_path,
-        "output_dir": fixtures_dir / "converted_cards",
-        "prices_path": fixtures_dir / "allprices_sample.json",
-        "printings_path": fixtures_dir / "allprintings_sample.json",
+        "cards": CardDataPaths(
+            output_dir=fixtures_dir / "converted_cards",
+            prices_path=fixtures_dir / "allprices_sample.json",
+            printings_path=fixtures_dir / "allprintings_sample.json",
+        ),
         "validation_fraction": 0.2,
         "random_seed": 42,
     }
@@ -73,7 +78,9 @@ class TestEvaluateModelUseCase:
         with pytest.raises(ModelNotFoundError):
             use_case.execute(
                 model_path=Path("nonexistent.joblib"),
-                output_dir=fixtures_dir / "converted_cards",
-                prices_path=fixtures_dir / "allprices_sample.json",
-                printings_path=fixtures_dir / "allprintings_sample.json",
+                cards=CardDataPaths(
+                    output_dir=fixtures_dir / "converted_cards",
+                    prices_path=fixtures_dir / "allprices_sample.json",
+                    printings_path=fixtures_dir / "allprintings_sample.json",
+                ),
             )

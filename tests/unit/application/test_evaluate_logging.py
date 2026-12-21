@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from price_predictor.application.converted_card_dataset import CardDataPaths
 from price_predictor.application.evaluate import EvaluateModelUseCase
 from price_predictor.application.train import TrainModelUseCase
 
@@ -16,22 +17,22 @@ LoggedMessages = Callable[[str], list[str]]
 
 
 @pytest.fixture
-def trained_model_path(card_data_paths: dict[str, Path], tmp_path: Path) -> Path:
-    result = TrainModelUseCase().execute(**card_data_paths, output_path=tmp_path)
+def trained_model_path(card_data_paths: CardDataPaths, tmp_path: Path) -> Path:
+    result = TrainModelUseCase().execute(card_data_paths, output_path=tmp_path)
     return result.model_path
 
 
 @pytest.fixture
 def logged_messages(
     trained_model_path: Path,
-    card_data_paths: dict[str, Path],
+    card_data_paths: CardDataPaths,
     caplog: pytest.LogCaptureFixture,
 ) -> LoggedMessages:
     """Run one evaluation and return the messages the named logger emitted."""
 
     def run(logger_name: str) -> list[str]:
         with caplog.at_level(logging.INFO, logger=logger_name):
-            EvaluateModelUseCase().execute(model_path=trained_model_path, **card_data_paths)
+            EvaluateModelUseCase().execute(model_path=trained_model_path, cards=card_data_paths)
         return [r.message for r in caplog.records]
 
     return run

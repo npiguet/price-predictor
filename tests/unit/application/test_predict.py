@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from price_predictor.application.converted_card_dataset import CardDataPaths
 from price_predictor.application.predict import PredictPriceUseCase
 from price_predictor.application.train import TrainModelUseCase
 from price_predictor.domain.entities import Card
@@ -19,9 +20,11 @@ def trained_model_path(tmp_path: Path) -> Path:
     fixtures = Path(__file__).parents[2] / "fixtures"
     use_case = TrainModelUseCase()
     result = use_case.execute(
-        output_dir=fixtures / "converted_cards_training",
-        prices_path=fixtures / "allprices_sample.json",
-        printings_path=fixtures / "allprintings_sample.json",
+        cards=CardDataPaths(
+            output_dir=fixtures / "converted_cards_training",
+            prices_path=fixtures / "allprices_sample.json",
+            printings_path=fixtures / "allprintings_sample.json",
+        ),
         output_path=tmp_path,
         validation_fraction=0.2,
         random_seed=42,

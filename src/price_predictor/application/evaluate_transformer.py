@@ -9,7 +9,10 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from price_predictor.application.converted_card_dataset import load_training_samples
+from price_predictor.application.converted_card_dataset import (
+    CardDataPaths,
+    load_training_samples,
+)
 from price_predictor.application.metrics import compute_regression_metrics
 from price_predictor.application.transformer_inference import predict_batch
 from price_predictor.domain.price_buckets import REPORTING_BUCKETS
@@ -67,9 +70,7 @@ class TransformerEvalResult:
 
 def evaluate_transformer(
     model_dir: Path,
-    output_dir: Path,
-    prices_path: Path,
-    printings_path: Path,
+    cards: CardDataPaths,
     vocab_path: Path = Path("models/transformer/vocab.txt"),
     random_seed: int = 42,
 ) -> TransformerEvalResult:
@@ -81,8 +82,10 @@ def evaluate_transformer(
     model.to(device)
     model.eval()
 
-    printing_data_map, price_map = build_printing_data_map(printings_path, prices_path)
-    samples = load_training_samples(output_dir, price_map, printing_data_map)
+    printing_data_map, price_map = build_printing_data_map(
+        cards.printings_path, cards.prices_path,
+    )
+    samples = load_training_samples(cards.output_dir, price_map, printing_data_map)
     logger.info("Matched %d cards to texts and prices", len(samples))
 
     if len(samples) < 2:

@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 from sklearn.model_selection import train_test_split
 
-from price_predictor.application.converted_card_dataset import load_parsed_cards
+from price_predictor.application.converted_card_dataset import CardDataPaths, load_parsed_cards
 from price_predictor.application.feature_engineering import FeatureEngineering
 from price_predictor.application.metrics import compute_regression_metrics
 from price_predictor.domain.entities import EvaluationMetrics
@@ -34,9 +34,7 @@ class EvaluateModelUseCase:
     def execute(
         self,
         model_path: Path,
-        output_dir: Path,
-        prices_path: Path,
-        printings_path: Path,
+        cards: CardDataPaths,
         validation_fraction: float = 0.2,
         random_seed: int = 42,
     ) -> EvaluateResult:
@@ -46,8 +44,10 @@ class EvaluateModelUseCase:
         model = artifact["model"]
         fe: FeatureEngineering = artifact["feature_engineering"]
 
-        printing_data_map, price_map = build_printing_data_map(printings_path, prices_path)
-        dataset = load_parsed_cards(output_dir, price_map, printing_data_map)
+        printing_data_map, price_map = build_printing_data_map(
+            cards.printings_path, cards.prices_path,
+        )
+        dataset = load_parsed_cards(cards.output_dir, price_map, printing_data_map)
         eval_cards = dataset.cards
         eval_prices = dataset.prices
 

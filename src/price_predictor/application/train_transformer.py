@@ -13,7 +13,10 @@ import torch
 from sklearn.model_selection import train_test_split
 from torch.utils.data import DataLoader, WeightedRandomSampler
 
-from price_predictor.application.converted_card_dataset import load_training_samples
+from price_predictor.application.converted_card_dataset import (
+    CardDataPaths,
+    load_training_samples,
+)
 from price_predictor.application.training_sample import TrainingSample
 from price_predictor.domain.entities import TransformerConfig
 from price_predictor.domain.price_buckets import SAMPLING_BUCKETS
@@ -175,9 +178,7 @@ class _BestCheckpoint:
 class TransformerTrainingInputs:
     """Where a training run reads its cards, card prices, printing data and vocabulary."""
 
-    output_dir: Path
-    prices_path: Path
-    printings_path: Path
+    cards: CardDataPaths
     vocab_path: Path = Path("models/transformer/vocab.txt")
 
 
@@ -300,13 +301,13 @@ class _LoadedSamples:
     cards_skipped: int
 
 
-def _load_samples(
-    output_dir: Path, prices_path: Path, printings_path: Path
-) -> _LoadedSamples:
+def _load_samples(cards: CardDataPaths) -> _LoadedSamples:
     """Resolve cards against card prices + printing data and report skip count."""
-    printing_data_map, price_map = build_printing_data_map(printings_path, prices_path)
-    txt_file_count = len(list(output_dir.rglob("*.txt")))
-    samples = load_training_samples(output_dir, price_map, printing_data_map)
+    printing_data_map, price_map = build_printing_data_map(
+        cards.printings_path, cards.prices_path,
+    )
+    txt_file_count = len(list(cards.output_dir.rglob("*.txt")))
+    samples = load_training_samples(cards.output_dir, price_map, printing_data_map)
     logger.info("Matched %d cards to texts and prices", len(samples))
 
     if len(samples) < 5:
@@ -431,7 +432,7 @@ def train_transformer(
     torch.manual_seed(settings.random_seed)
     tokenizer = load_tokenizer(inputs.vocab_path)
 
-    loaded = _load_samples(inputs.output_dir, inputs.prices_path, inputs.printings_path)
+    loaded = _load_samples(inputs.cards)
 
     max_seq_len, stats = analyze_sequence_lengths(
         [s.text for s in loaded.samples], tokenizer,

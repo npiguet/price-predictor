@@ -31,6 +31,16 @@ logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
+class CardDataPaths:
+    """Where a train or evaluate run reads its cards: the converted-card directory,
+    the MTGJSON card prices and the MTGJSON printings."""
+
+    output_dir: Path
+    prices_path: Path
+    printings_path: Path
+
+
+@dataclass(frozen=True)
 class ParsedCardDataset:
     """A list of parsed, price-joined cards plus per-reason skip counters."""
 

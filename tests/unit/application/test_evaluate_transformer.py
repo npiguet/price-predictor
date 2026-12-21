@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import DEFAULT, MagicMock, patch
 
 import numpy as np
+import pytest
 import torch
 
+from price_predictor.application.converted_card_dataset import CardDataPaths
 from price_predictor.domain.entities import TransformerConfig
 from price_predictor.domain.tokenizer import MtgTokenizer
 
@@ -29,21 +31,28 @@ def _make_fixture_tokenizer(vocab_size: int = 30522) -> MtgTokenizer:
     return MtgTokenizer(vocab)
 
 
+@pytest.fixture
+def loaders():
+    """The loaders evaluate_transformer reads its model, vocabulary and cards through,
+    mocked, by name."""
+    with patch.multiple(
+        "price_predictor.application.evaluate_transformer",
+        load_tokenizer=DEFAULT,
+        load_model=DEFAULT,
+        build_printing_data_map=DEFAULT,
+        load_training_samples=DEFAULT,
+    ) as mocks:
+        yield mocks
+
+
 class TestEvaluateTransformer:
-    @patch("price_predictor.application.evaluate_transformer.load_tokenizer")
-    @patch("price_predictor.application.evaluate_transformer.load_model")
-    @patch("price_predictor.application.evaluate_transformer.build_printing_data_map")
-    @patch("price_predictor.application.evaluate_transformer.load_training_samples")
-    def test_returns_eval_result_with_metrics(
-        self, mock_load_samples, mock_printing_data_map, mock_load,
-        mock_load_tokenizer, tmp_path
-    ):
+    def test_returns_eval_result_with_metrics(self, loaders, tmp_path):
         from price_predictor.application.evaluate_transformer import evaluate_transformer
         from price_predictor.application.training_sample import TrainingSample
 
         config = _make_config()
         tokenizer = _make_fixture_tokenizer()
-        mock_load_tokenizer.return_value = tokenizer
+        loaders["load_tokenizer"].return_value = tokenizer
 
         # Create a mock model that returns fixed shifted-log predictions
         mock_model = MagicMock()
@@ -54,9 +63,9 @@ class TestEvaluateTransformer:
         mock_model.return_value = shifted_log_preds
         mock_model.eval = MagicMock()
         mock_model.to = MagicMock(return_value=mock_model)
-        mock_load.return_value = (mock_model, config)
+        loaders["load_model"].return_value = (mock_model, config)
 
-        mock_printing_data_map.return_value = ({}, {})
+        loaders["build_printing_data_map"].return_value = ({}, {})
 
         from price_predictor.domain.value_objects import PrintingData
         pd = PrintingData()
@@ -69,16 +78,18 @@ class TestEvaluateTransformer:
             )
             for i in range(25)
         ]
-        mock_load_samples.return_value = samples
+        loaders["load_training_samples"].return_value = samples
 
         vocab_path = tmp_path / "vocab.txt"
         vocab_path.write_text("[PAD]\n[UNK]\n", encoding="utf-8")
 
         result = evaluate_transformer(
             model_dir=Path("fake/model"),
-            output_dir=tmp_path,
-            prices_path=Path("fake/prices.json"),
-            printings_path=Path("fake/printings.json"),
+            cards=CardDataPaths(
+                output_dir=tmp_path,
+                prices_path=Path("fake/prices.json"),
+                printings_path=Path("fake/printings.json"),
+            ),
             vocab_path=vocab_path,
             random_seed=42,
         )

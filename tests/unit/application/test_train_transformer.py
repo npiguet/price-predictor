@@ -9,6 +9,7 @@ import pytest
 import torch
 from torch import nn
 
+from price_predictor.application.converted_card_dataset import CardDataPaths
 from price_predictor.application.train_transformer import (
     TransformerTrainingInputs,
     _BestCheckpoint,
@@ -191,9 +192,11 @@ class TestTrainTransformer:
                 mock_tok.return_value = _make_fixture_tokenizer()
                 train_transformer(
                     TransformerTrainingInputs(
-                        output_dir=Path("output/"),
-                        prices_path=Path("fake/prices.json"),
-                        printings_path=Path("fake/printings.json"),
+                        cards=CardDataPaths(
+                            output_dir=Path("output/"),
+                            prices_path=Path("fake/prices.json"),
+                            printings_path=Path("fake/printings.json"),
+                        ),
                         vocab_path=vocab_path,
                     ),
                     model_output=Path("models/transformer/"),

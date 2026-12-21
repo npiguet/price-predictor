@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from price_predictor.application.converted_card_dataset import CardDataPaths
 from price_predictor.application.predict import PredictPriceUseCase
 from price_predictor.application.train import TrainModelUseCase
 from price_predictor.domain.card_text import ConvertedCardText
@@ -26,9 +27,11 @@ def trained_model_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
     tmp = tmp_path_factory.mktemp("models")
     use_case = TrainModelUseCase()
     use_case.execute(
-        output_dir=FIXTURES_DIR / "converted_cards",
-        prices_path=FIXTURES_DIR / "allprices_sample.json",
-        printings_path=FIXTURES_DIR / "allprintings_sample.json",
+        cards=CardDataPaths(
+            output_dir=FIXTURES_DIR / "converted_cards",
+            prices_path=FIXTURES_DIR / "allprices_sample.json",
+            printings_path=FIXTURES_DIR / "allprintings_sample.json",
+        ),
         output_path=tmp,
         validation_fraction=0.2,
         random_seed=42,

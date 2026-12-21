@@ -9,6 +9,7 @@ from pathlib import Path
 
 from price_predictor.infrastructure.cli_common import (
     add_shared_dataset_args,
+    card_data_paths,
     require_path_exists,
 )
 
@@ -78,6 +79,7 @@ def _add_train_transformer(train_subparsers: argparse._SubParsersAction) -> None
 
 def run_train_sklearn(args: argparse.Namespace) -> int:
     """Train the sklearn model using converted card text files."""
+    from price_predictor.application.converted_card_dataset import CardDataPaths
     from price_predictor.application.train import TrainModelUseCase
 
     output_dir = Path(args.output_dir)
@@ -93,9 +95,11 @@ def run_train_sklearn(args: argparse.Namespace) -> int:
     try:
         use_case = TrainModelUseCase()
         result = use_case.execute(
-            output_dir=output_dir,
-            prices_path=prices_path,
-            printings_path=printings_path,
+            cards=CardDataPaths(
+                output_dir=output_dir,
+                prices_path=prices_path,
+                printings_path=printings_path,
+            ),
             output_path=Path(args.model_output),
             validation_fraction=args.validation_fraction,
             random_seed=args.random_seed,
@@ -138,12 +142,7 @@ def run_train_transformer(args: argparse.Namespace) -> int:
 
     try:
         train_transformer(
-            TransformerTrainingInputs(
-                output_dir=Path(args.output_dir),
-                prices_path=Path(args.prices_path),
-                printings_path=Path(args.printings_path),
-                vocab_path=vocab_path,
-            ),
+            TransformerTrainingInputs(cards=card_data_paths(args), vocab_path=vocab_path),
             model_output=Path(args.model_output),
             settings=TransformerTrainingSettings(
                 batch_size=args.batch_size,
