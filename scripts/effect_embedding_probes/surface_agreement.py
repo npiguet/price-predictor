@@ -53,24 +53,33 @@ def altered_sources(altered_root: Path) -> set[str]:
             if (match := _ALTERED.match(sidecar.card))}
 
 
+def _sidecar_pairs(runner, sidecar_path: Path, sidecar, sources: set[str]):
+    """``(key, row)`` for each line of ``sidecar`` with both a prose and a
+    script reading: the key is the pair of readings."""
+    from effects.infrastructure.sidecar_io import rendered_prose
+
+    rendered = rendered_prose(sidecar_path, sidecar)
+    for line in sidecar.lines:
+        prose = line.prose_in(rendered)
+        if not prose or not line.script_text:
+            continue
+        prose_unit, script_unit = runner.unit_of(line, prose), runner.unit_of(line, None)
+        yield (prose_unit, script_unit), {
+            "prose_unit": prose_unit, "script_unit": script_unit,
+            "card": sidecar.card, "api": line.script_api_type or "(none)",
+            "line_kind": line.line_kind, "altered_copy": sidecar.card in sources,
+        }
+
+
 def reading_pairs(runner, cards_folders, sources: set[str]) -> pd.DataFrame:
     """One row per distinct (prose, script reading) pair of a real line."""
-    from effects.infrastructure.sidecar_io import iter_sidecars, rendered_prose
+    from effects.infrastructure.sidecar_io import iter_sidecars
 
     rows: dict[tuple, dict] = {}
     for folder in cards_folders:
         for sidecar_path, sidecar in iter_sidecars(folder):
-            rendered = rendered_prose(sidecar_path, sidecar)
-            for line in sidecar.lines:
-                prose = line.prose_in(rendered)
-                if not prose or not line.script_text:
-                    continue
-                prose_unit, script_unit = runner.unit_of(line, prose), runner.unit_of(line, None)
-                rows.setdefault((prose_unit, script_unit), {
-                    "prose_unit": prose_unit, "script_unit": script_unit,
-                    "card": sidecar.card, "api": line.script_api_type or "(none)",
-                    "line_kind": line.line_kind, "altered_copy": sidecar.card in sources,
-                })
+            for key, row in _sidecar_pairs(runner, sidecar_path, sidecar, sources):
+                rows.setdefault(key, row)
     return pd.DataFrame(list(rows.values()))
 
 
