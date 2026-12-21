@@ -26,33 +26,38 @@ def parse_agent_mix(spec: str) -> list[tuple[str, int]]:
     """
     if not spec or not spec.strip():
         raise AgentMixError("agent mix must be a non-empty 'label:weight,...' spec")
-    out: list[tuple[str, int]] = []
-    for token in spec.split(","):
-        token = token.strip()
-        if not token:
-            continue
-        if token.count(":") != 1:
-            raise AgentMixError(
-                f"agent-mix entry {token!r} must be exactly 'label:weight'"
-            )
-        label, _, weight_str = token.partition(":")
-        label = label.strip()
-        if not label:
-            raise AgentMixError(f"agent-mix entry {token!r} has an empty label")
-        try:
-            weight = int(weight_str)
-        except ValueError:
-            raise AgentMixError(
-                f"agent-mix weight for {label!r} must be an integer, got {weight_str!r}"
-            ) from None
-        if weight < 1:
-            raise AgentMixError(
-                f"agent-mix weight for {label!r} must be >= 1, got {weight}"
-            )
-        out.append((label, weight))
+    tokens = (token.strip() for token in spec.split(","))
+    out = [_parse_entry(token) for token in tokens if token]
     if not out:
         raise AgentMixError("agent mix must contain at least one 'label:weight' entry")
     return out
+
+
+def _parse_entry(token: str) -> tuple[str, int]:
+    """One stripped, non-empty ``label:weight`` entry."""
+    if token.count(":") != 1:
+        raise AgentMixError(
+            f"agent-mix entry {token!r} must be exactly 'label:weight'"
+        )
+    label, _, weight_str = token.partition(":")
+    label = label.strip()
+    if not label:
+        raise AgentMixError(f"agent-mix entry {token!r} has an empty label")
+    return label, _parse_weight(label, weight_str)
+
+
+def _parse_weight(label: str, weight_str: str) -> int:
+    try:
+        weight = int(weight_str)
+    except ValueError:
+        raise AgentMixError(
+            f"agent-mix weight for {label!r} must be an integer, got {weight_str!r}"
+        ) from None
+    if weight < 1:
+        raise AgentMixError(
+            f"agent-mix weight for {label!r} must be >= 1, got {weight}"
+        )
+    return weight
 
 
 def format_agent_mix(mix: list[tuple[str, int]]) -> str:
