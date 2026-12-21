@@ -45,29 +45,40 @@ def _scorer_without_training_config(path: Path) -> Path:
     return path
 
 
+@pytest.fixture
+def run_cli(monkeypatch, capsys):
+    """Run ``python -m sealed`` with the given arguments; return its exit code
+    and what it wrote to stderr."""
+    def run(*argv: str) -> tuple[int, str]:
+        monkeypatch.setattr(sys, "argv", ["sealed", *argv])
+        with pytest.raises(SystemExit) as exit_:
+            cli.main()
+        return exit_.value.code, capsys.readouterr().err
+
+    return run
+
+
 @pytest.mark.parametrize(("write_scorer", "entry"), [
     (_scorer_without_best_scorer_accuracy, "'best_scorer_accuracy'"),
     (_scorer_without_training_config, "'training_config'"),
 ])
 def test_build_decks_exits_2_naming_the_missing_entry(
-    tmp_path: Path, monkeypatch, capsys, write_scorer, entry,
+    tmp_path: Path, run_cli, write_scorer, entry,
 ) -> None:
     scorer = write_scorer(tmp_path / "scorer.pt")
     pools = tmp_path / "pools.txt"
     pools.write_text("", encoding="utf-8")
-    monkeypatch.setattr(sys, "argv", [
-        "sealed", "build-decks", "--pools-path", str(pools), "--label", "x",
+    code, err = run_cli(
+        "build-decks", "--pools-path", str(pools), "--label", "x",
         "--cards-path", str(tmp_path), "--checkpoint", str(scorer),
         "--output", str(tmp_path / "decks.txt"),
-    ])
-    with pytest.raises(SystemExit) as exit_:
-        cli.main()
-    assert exit_.value.code == 2
-    assert entry in capsys.readouterr().err
+    )
+    assert code == 2
+    assert entry in err
 
 
 def test_train_picker_resume_without_training_config_exits_2_naming_it(
-    tmp_path: Path, monkeypatch, capsys,
+    tmp_path: Path, monkeypatch, run_cli,
 ) -> None:
     from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
     from sealed.infrastructure.picker_store import PickerSnapshot, PickerStore
@@ -92,9 +103,7 @@ def test_train_picker_resume_without_training_config_exits_2_naming_it(
     executed = []
     monkeypatch.setattr("sealed.application.train_picker.TrainPickerUseCase.execute",
                         lambda _self, config: executed.append(config))
-    monkeypatch.setattr(sys, "argv", ["sealed", "train-picker", "--resume", str(resume)])
-    with pytest.raises(SystemExit) as exit_:
-        cli.main()
-    assert exit_.value.code == 2
+    code, err = run_cli("train-picker", "--resume", str(resume))
+    assert code == 2
     assert executed == []
-    assert "has no 'training_config' entry" in capsys.readouterr().err
+    assert "has no 'training_config' entry" in err
