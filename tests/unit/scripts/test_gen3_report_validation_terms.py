@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from effect_gen3_report.build_deviance_items import item_rows
-from effect_gen3_report.build_validation_terms import by_term, head_of, term_rows
+from effect_gen3_report.build_validation_terms import ScoredPass, by_term, head_of, term_rows
 
 from effects.domain.loss_denominators import LossDenominators
 
@@ -30,7 +30,8 @@ def test_unvaried_terms_fold_into_one_row_per_head_and_shares_sum_to_the_total()
     # gate / 0.5 + life_delta / 0.04 (the floor) + created_objects.present / 0.2,
     # and the unvaried power_delta and subtype_food each over the floor.
     total = 0.5 + 0.5 + 0.5 + 0.1 + 0.2
-    rows = term_rows("card-disjoint", 7, total, losses, constants, _denominators())
+    rows = term_rows(ScoredPass("card-disjoint", 7, total, losses), constants,
+                     _denominators())
     by_name = {row["term"]: row for row in rows}
     assert set(by_name) == {"total", "gate", "life_delta", "created_objects.present",
                             "per_entity.unvaried", "created_objects.unvaried"}

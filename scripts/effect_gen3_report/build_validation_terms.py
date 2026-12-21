@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -69,17 +70,29 @@ def head_of(term: str) -> str:
     return term.split(".", 1)[0] if "." in term else "per_entity"
 
 
-def term_rows(stratum: str, epoch: int, total: float, losses: dict[str, float],
-              constants: dict[str, float], denominators: LossDenominators) -> list[dict]:
+@dataclass(frozen=True)
+class ScoredPass:
+    """One validation pass of one checkpoint over one stratum's sample: the
+    epoch, the loss it totals and each term's loss."""
+
+    stratum: str
+    epoch: int
+    total: float
+    losses: dict[str, float]
+
+
+def term_rows(scored: ScoredPass, constants: dict[str, float],
+              denominators: LossDenominators) -> list[dict]:
     """The pass's ``total``; one row per term whose constant's loss on the
     sample is above zero; and per head, one ``<head>.unvaried`` row summing
     the terms the sample never varies, whose loss still counts in the total.
     The ``share`` column of every row but the total sums to the total."""
     divide = by_term(denominators.values)
+    epoch, stratum, total = scored.epoch, scored.stratum, scored.total
     rows = [{"epoch": epoch, "stratum": stratum, "term": "total", "loss": round(total, 6),
              "constant": "", "denominator": "", "share": round(total, 6)}]
     unvaried: dict[str, list[float]] = {}
-    for term, loss in sorted(losses.items()):
+    for term, loss in sorted(scored.losses.items()):
         denominator = divide.get(term, denominators.floor)
         if constants.get(term, 0) > 0:
             rows.append({"epoch": epoch, "stratum": stratum, "term": term,
@@ -96,61 +109,90 @@ def term_rows(stratum: str, epoch: int, total: float, losses: dict[str, float],
                    for head, (loss, share) in sorted(unvaried.items())]
 
 
-def main() -> None:
-    import torch
-    from effect_knowledge_probes.common import probe_context
+class _ValidationScorer:
+    """Scores checkpoints over the corpus's validation samples: the steps are
+    prepared once, through the context checkpoint's batcher with every field
+    active, and each sample's constants' losses read off them."""
 
-    from effects.application.control_score import CHECKPOINT_FIELDS, CheckpointPreparer
-    from effects.application.model_loading import load_model
-    from effects.application.record_forward import RecordForward
-    from effects.application.step_loss import StepLossComputer
-    from effects.application.train_effect_model import TrainEffectModelConfig
-    from effects.application.validation_pass import (
-        FieldParts,
-        KeptTargets,
-        StepScoring,
-        score_steps,
-        staged_for,
-    )
-    from effects.domain.loss_denominators import LossDenominators
-    from effects.domain.loss_floor import constant_predictor_losses
-    from effects.infrastructure.effect_model_store import (
-        inference_files,
-        load_effect_checkpoint,
-        load_weights,
-    )
-    from effects.infrastructure.shard_io import load_shard
+    def __init__(self, context) -> None:
+        from effects.application.control_score import CheckpointPreparer
+        from effects.application.model_loading import load_model
+        from effects.application.step_loss import StepLossComputer
+        from effects.application.train_effect_model import TrainEffectModelConfig
+        from effects.domain.loss_denominators import LossDenominators
+        from effects.infrastructure.effect_model_store import inference_files
 
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("training_run", type=Path)
-    args = parser.parse_args()
-    paths = checkpoints(args.training_run)
-    context = probe_context(paths[-1])
-    loaded = load_model(context.checkpoint, files=inference_files(context.checkpoint),
-                        sidecars=context.sidecars())
-    batcher = loaded.batcher()
-    preparer = CheckpointPreparer(batcher, mask=context.checkpoint.scored_under().mask or "hard",
-                                  rule_outputs=context.manifest.effective_rule_outputs)
-    config = TrainEffectModelConfig.unpathed()
-    size = config.batch_size
-    losses = StepLossComputer(config, loaded.device)
-    # The run divides by one set of numbers, saved in every checkpoint (FR-062).
-    denominators = LossDenominators.from_dict(context.checkpoint.loss_denominators)
-    losses.use_denominators(denominators)
-    steps, constants = {}, {}
-    for stratum in SAMPLES:
-        records = load_shard(context.corpus / "validation" / "samples" / f"{stratum}.jsonl.gz")
-        steps[stratum] = [staged_for(preparer.prepare_scoring_step(records[i:i + size],
-                                                                   CHECKPOINT_FIELDS),
-                                     loaded.device)
-                          for i in range(0, len(records), size)]
+        self.loaded = load_model(context.checkpoint, files=inference_files(context.checkpoint),
+                                 sidecars=context.sidecars())
+        self.batcher = self.loaded.batcher()
+        self.preparer = CheckpointPreparer(
+            self.batcher, mask=context.checkpoint.scored_under().mask or "hard",
+            rule_outputs=context.manifest.effective_rule_outputs)
+        config = TrainEffectModelConfig.unpathed()
+        self.size = config.batch_size
+        self.losses = StepLossComputer(config, self.loaded.device)
+        # The run divides by one set of numbers, saved in every checkpoint (FR-062).
+        self.denominators = LossDenominators.from_dict(context.checkpoint.loss_denominators)
+        self.losses.use_denominators(self.denominators)
+        self.steps: dict[str, list] = {}
+        self.constants: dict[str, dict[str, float]] = {}
+        for stratum in SAMPLES:
+            self._prepare(context.corpus, stratum)
+
+    def _prepare(self, corpus: Path, stratum: str) -> None:
+        """``stratum``'s sample as steps, and its constants' losses."""
+        from effects.application.control_score import CHECKPOINT_FIELDS
+        from effects.application.record_forward import RecordForward
+        from effects.application.validation_pass import (
+            KeptTargets,
+            StepScoring,
+            score_steps,
+            staged_for,
+        )
+        from effects.domain.loss_floor import constant_predictor_losses
+        from effects.infrastructure.shard_io import load_shard
+
+        records = load_shard(corpus / "validation" / "samples" / f"{stratum}.jsonl.gz")
+        size, device = self.size, self.loaded.device
+        self.steps[stratum] = [staged_for(self.preparer.prepare_scoring_step(records[i:i + size],
+                                                                             CHECKPOINT_FIELDS),
+                                          device)
+                               for i in range(0, len(records), size)]
         kept = KeptTargets()
-        score_steps(steps[stratum], StepScoring(RecordForward(loaded.encoder, loaded.predictor,
-                                                  batcher.materializer), losses, loaded.device),
-                    (kept,))
-        constants[stratum] = by_term(constant_predictor_losses(kept.sample,
-                                                               fields=CHECKPOINT_FIELDS))
-        print(f"{stratum}: {len(records)} records in {len(steps[stratum])} steps", flush=True)
+        forward = RecordForward(self.loaded.encoder, self.loaded.predictor,
+                                self.batcher.materializer)
+        score_steps(self.steps[stratum], StepScoring(forward, self.losses, device), (kept,))
+        self.constants[stratum] = by_term(constant_predictor_losses(kept.sample,
+                                                                    fields=CHECKPOINT_FIELDS))
+        print(f"{stratum}: {len(records)} records in {len(self.steps[stratum])} steps",
+              flush=True)
+
+    def checkpoint_rows(self, saved) -> list[dict]:
+        """``saved``'s term rows over every sample."""
+        from effects.application.record_forward import RecordForward
+        from effects.application.validation_pass import FieldParts, StepScoring, score_steps
+        from effects.infrastructure.effect_model_store import load_weights
+
+        encoder, predictor = load_weights(saved, self.loaded.device)
+        encoder.eval()
+        predictor.eval()
+        forward = RecordForward(encoder, predictor, self.batcher.materializer)
+        rows = []
+        for stratum in SAMPLES:
+            parts = FieldParts(heads=True)
+            total = score_steps(self.steps[stratum],
+                                StepScoring(forward, self.losses, self.loaded.device), (parts,))
+            rows += term_rows(ScoredPass(stratum, saved.epoch, total, parts.means()),
+                              self.constants[stratum], self.denominators)
+        return rows
+
+
+def _scored_rows(paths: list[Path], scorer: _ValidationScorer) -> list[dict]:
+    """Every kept checkpoint's term rows, an epoch saved twice scored once."""
+    import torch
+
+    from effects.infrastructure.effect_model_store import load_effect_checkpoint
+
     rows, seen = [], set()
     with torch.no_grad():
         for number, path in enumerate(paths, 1):
@@ -159,18 +201,20 @@ def main() -> None:
                 # A best checkpoint saved again under epochs/.
                 continue
             seen.add(saved.epoch)
-            encoder, predictor = load_weights(saved, loaded.device)
-            encoder.eval()
-            predictor.eval()
-            forward = RecordForward(encoder, predictor, batcher.materializer)
-            for stratum in SAMPLES:
-                parts = FieldParts(heads=True)
-                total = score_steps(steps[stratum], StepScoring(forward, losses, loaded.device),
-                                    (parts,))
-                rows += term_rows(stratum, saved.epoch, total, parts.means(),
-                                  constants[stratum], denominators)
+            rows += scorer.checkpoint_rows(saved)
             print(f"[{number}/{len(paths)}] epoch {saved.epoch}", flush=True)
-    write_rows("validation-terms.csv", args.training_run.name, rows)
+    return rows
+
+
+def main() -> None:
+    from effect_knowledge_probes.common import probe_context
+
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("training_run", type=Path)
+    args = parser.parse_args()
+    paths = checkpoints(args.training_run)
+    scorer = _ValidationScorer(probe_context(paths[-1]))
+    write_rows("validation-terms.csv", args.training_run.name, _scored_rows(paths, scorer))
 
 
 if __name__ == "__main__":
