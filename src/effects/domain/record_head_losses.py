@@ -90,18 +90,31 @@ def created_objects_terms(
         )
     supervised = (None if targets.mask is None
                   else targets.mask.to(prediction.device, non_blocking=True) != 0)
-    return _created_sums(prediction, targets.target.to(prediction.device, non_blocking=True),
-                         targets.known, supervised, scoring.log_dispersion)
+    return _created_sums(
+        prediction,
+        _CreatedInputs(targets.target.to(prediction.device, non_blocking=True),
+                       targets.known, supervised),
+        scoring.log_dispersion,
+    )
+
+
+@dataclass(frozen=True)
+class _CreatedInputs:
+    """The created-objects head's targets as its loss reads them: ``target``,
+    the columns each record says (``known``, None for all) and the records
+    that supervise the head (``supervised``, None for all)."""
+
+    target: torch.Tensor
+    known: torch.Tensor | None
+    supervised: torch.Tensor | None = None
 
 
 @compiled_on_gpu
 def _created_sums(
-    prediction: torch.Tensor, target: torch.Tensor, known: torch.Tensor | None,
-    supervised: torch.Tensor | None, log_dispersion: torch.Tensor,
+    prediction: torch.Tensor, inputs: _CreatedInputs, log_dispersion: torch.Tensor,
 ) -> torch.Tensor:
     """:func:`created_objects_terms` once its targets are on the device."""
-    elementwise, overflow = _created_elementwise(
-        prediction, target, known, log_dispersion, supervised)
+    elementwise, overflow = _created_elementwise(prediction, inputs, log_dispersion)
     return torch.cat([_by_term(elementwise.sum(0)), overflow.sum().reshape(1)])
 
 
@@ -113,7 +126,8 @@ def created_objects_row_terms(
     len(CREATED_TERMS))``, each slot term summed over its columns and the
     slots, every record scored (the deviance sample's per-record losses,
     research E4)."""
-    elementwise, overflow = _created_elementwise(prediction, target, known, log_dispersion)
+    elementwise, overflow = _created_elementwise(
+        prediction, _CreatedInputs(target, known), log_dispersion)
     return torch.cat([_by_term(elementwise), overflow.reshape(-1, 1)], dim=-1)
 
 
@@ -127,15 +141,15 @@ def _by_term(elementwise: torch.Tensor) -> torch.Tensor:
 
 
 def _created_elementwise(
-    prediction: torch.Tensor, target: torch.Tensor, known: torch.Tensor | None,
-    log_dispersion: torch.Tensor, supervised: torch.Tensor | None = None,
+    prediction: torch.Tensor, inputs: _CreatedInputs, log_dispersion: torch.Tensor,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Each slot column's loss ``(records, slots, slot width)`` and the
-    overflow flag's ``(records,)``, each at the weight ``known`` gives it,
-    and zero on a record ``supervised`` leaves out (scored on a stand-in
-    target of 0, so its term stays finite)."""
+    overflow flag's ``(records,)``, each at the weight ``inputs.known`` gives
+    it, and zero on a record ``inputs.supervised`` leaves out (scored on a
+    stand-in target of 0, so its term stays finite)."""
     prediction = prediction.float()
-    target = target.to(prediction.device).float()
+    target = inputs.target.to(prediction.device).float()
+    known, supervised = inputs.known, inputs.supervised
     weights = (
         torch.ones_like(target) if known is None
         else known.to(prediction.device, non_blocking=True).to(target.dtype)
@@ -202,9 +216,19 @@ def _field_masks(
     return mask != 0, mask.float() if mask.is_floating_point() else None
 
 
+@dataclass(frozen=True)
+class _FieldInputs:
+    """A per-record head's targets as its loss reads them, on the device:
+    ``target``, whether each record sets each field (``flags``, ``(records,
+    fields)``) and the head's log-dispersions."""
+
+    target: torch.Tensor
+    flags: torch.Tensor
+    log_dispersion: torch.Tensor
+
+
 def _record_field_terms(
-    prediction: torch.Tensor, target: torch.Tensor, flags: torch.Tensor,
-    layout: RecordHeadLayout, log_dispersion: torch.Tensor,
+    prediction: torch.Tensor, inputs: _FieldInputs, layout: RecordHeadLayout,
 ) -> list[torch.Tensor]:
     """Each field's loss on every record, ``(records,)`` a field: its
     members' terms summed. A record that does not set the field is scored on
@@ -216,9 +240,10 @@ def _record_field_terms(
         first, last = layout.target_slices[spec.name]
         predicted = prediction[:, start:end].float().reshape(
             -1, spec.count, spec.type.width(spec.arity))
-        wanted = torch.where(flags[:, position].unsqueeze(-1), target[:, first:last], 0)
+        wanted = torch.where(inputs.flags[:, position].unsqueeze(-1),
+                             inputs.target[:, first:last], 0)
         terms = FIELD_KINDS[spec.type].terms(
-            predicted, wanted, _field_scoring(spec, layout, log_dispersion))
+            predicted, wanted, _field_scoring(spec, layout, inputs.log_dispersion))
         per_field.append(terms.reshape(records, -1).sum(-1).float())
     return per_field
 
@@ -254,30 +279,28 @@ def _dispersion_of(
 
 @compiled_on_gpu
 def _record_field_sums(
-    prediction: torch.Tensor, target: torch.Tensor, flags: torch.Tensor,
-    weights: torch.Tensor | None, layout: RecordHeadLayout, log_dispersion: torch.Tensor,
+    prediction: torch.Tensor, inputs: _FieldInputs, weights: torch.Tensor | None,
+    layout: RecordHeadLayout,
 ) -> torch.Tensor:
     """Each field's loss summed over the records that set it, each at its
     weight where ``weights`` is given."""
     sums = []
-    for position, terms in enumerate(
-            _record_field_terms(prediction, target, flags, layout, log_dispersion)):
+    for position, terms in enumerate(_record_field_terms(prediction, inputs, layout)):
         if weights is not None:
             terms = terms * weights[:, position]
-        sums.append(torch.where(flags[:, position], terms, 0).sum())
+        sums.append(torch.where(inputs.flags[:, position], terms, 0).sum())
     return torch.stack(sums)
 
 
 @compiled_on_gpu
 def _record_field_rows(
-    prediction: torch.Tensor, target: torch.Tensor, flags: torch.Tensor,
-    layout: RecordHeadLayout, log_dispersion: torch.Tensor,
+    prediction: torch.Tensor, inputs: _FieldInputs, layout: RecordHeadLayout,
 ) -> torch.Tensor:
     """Each field's loss on each record that sets it, zero elsewhere:
     ``(records, fields)``."""
     return torch.stack([
-        torch.where(flags[:, position], terms, 0) for position, terms in enumerate(
-            _record_field_terms(prediction, target, flags, layout, log_dispersion))
+        torch.where(inputs.flags[:, position], terms, 0) for position, terms in enumerate(
+            _record_field_terms(prediction, inputs, layout))
     ], dim=1)
 
 
@@ -296,7 +319,8 @@ def record_head_terms(
     dispersion = _dispersion_of(scoring, targets.mask, layout, prediction.device)
     flags, weights = _field_masks(targets.mask, layout, prediction.device)
     target = targets.target.to(prediction.device, non_blocking=True)
-    return _record_field_sums(prediction, target, flags, weights, layout, dispersion)
+    return _record_field_sums(
+        prediction, _FieldInputs(target, flags, dispersion), weights, layout)
 
 
 def record_head_row_terms(
@@ -311,7 +335,7 @@ def record_head_row_terms(
     dispersion = _dispersion_of(scoring, targets.mask, layout, prediction.device)
     flags, _weights = _field_masks(targets.mask, layout, prediction.device)
     target = targets.target.to(prediction.device, non_blocking=True)
-    return _record_field_rows(prediction, target, flags, layout, dispersion)
+    return _record_field_rows(prediction, _FieldInputs(target, flags, dispersion), layout)
 
 
 def record_head_loss(
