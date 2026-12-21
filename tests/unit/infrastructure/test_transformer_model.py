@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 import torch
 
 from price_predictor.domain.entities import TransformerConfig
@@ -22,39 +23,25 @@ def _make_printing_data_vector(batch_size: int, meta_dim: int = 15) -> torch.Ten
     return torch.zeros(batch_size, meta_dim)
 
 
+def _forward_unmasked(batch_size: int) -> torch.Tensor:
+    """The output of a fresh model in eval mode on random cards with no padding."""
+    config = _make_config()
+    model = CardPriceTransformerModel(config)
+    model.eval()
+    input_ids = torch.randint(0, config.vocab_size, (batch_size, config.max_seq_len))
+    attention_mask = torch.ones(batch_size, config.max_seq_len)
+    return model(input_ids, attention_mask, _make_printing_data_vector(batch_size))
+
+
 class TestCardPriceTransformerModelForward:
     """Test forward pass shapes and basic properties."""
 
-    def test_output_shape_single_sample(self):
-        config = _make_config()
-        model = CardPriceTransformerModel(config)
-        model.eval()
-        input_ids = torch.randint(0, config.vocab_size, (1, config.max_seq_len))
-        attention_mask = torch.ones(1, config.max_seq_len)
-        printing_data_vector = _make_printing_data_vector(1)
-        output = model(input_ids, attention_mask, printing_data_vector)
-        assert output.shape == (1,)
-
-    def test_output_shape_batch(self):
-        config = _make_config()
-        model = CardPriceTransformerModel(config)
-        model.eval()
-        batch_size = 4
-        input_ids = torch.randint(0, config.vocab_size, (batch_size, config.max_seq_len))
-        attention_mask = torch.ones(batch_size, config.max_seq_len)
-        printing_data_vector = _make_printing_data_vector(batch_size)
-        output = model(input_ids, attention_mask, printing_data_vector)
-        assert output.shape == (batch_size,)
+    @pytest.mark.parametrize("batch_size", [1, 4], ids=["single_sample", "batch"])
+    def test_output_shape(self, batch_size):
+        assert _forward_unmasked(batch_size).shape == (batch_size,)
 
     def test_output_is_float(self):
-        config = _make_config()
-        model = CardPriceTransformerModel(config)
-        model.eval()
-        input_ids = torch.randint(0, config.vocab_size, (1, config.max_seq_len))
-        attention_mask = torch.ones(1, config.max_seq_len)
-        printing_data_vector = _make_printing_data_vector(1)
-        output = model(input_ids, attention_mask, printing_data_vector)
-        assert output.dtype == torch.float32
+        assert _forward_unmasked(1).dtype == torch.float32
 
     def test_deterministic_with_same_seed(self):
         config = _make_config(dropout=0.0)
