@@ -62,7 +62,9 @@ public enum DecisionSample {
                 return SPECIAL;
             }
         }
-        if (zone || (notItsPlayers && verdict.failed(PlayabilityCheck.SCRIPT_RESTRICTION))) {
+        boolean anotherPlayersRestriction =
+                notItsPlayers && verdict.failed(PlayabilityCheck.SCRIPT_RESTRICTION);
+        if (zone || anotherPlayersRestriction) {
             return ZONE;
         }
         return playedUnusually(candidate, activator) ? SPECIAL : PLAIN;
@@ -86,10 +88,20 @@ public enum DecisionSample {
      */
     private static boolean bulk(
             PlayabilityCheck check, SpellAbility candidate, boolean zone, boolean notItsPlayers) {
-        return BULK.contains(check)
-                || (check == PlayabilityCheck.WHOSE_TURN && candidate.isLandAbility())
-                || (zone && check != PlayabilityCheck.STATIC_PROHIBITION)
-                || (notItsPlayers && check == PlayabilityCheck.SCRIPT_RESTRICTION);
+        return BULK.contains(check) || landPlayTiming(check, candidate)
+                || besideAFailedZone(check, zone) || anotherPlayersActivator(check, notItsPlayers);
+    }
+
+    private static boolean landPlayTiming(PlayabilityCheck check, SpellAbility candidate) {
+        return check == PlayabilityCheck.WHOSE_TURN && candidate.isLandAbility();
+    }
+
+    private static boolean besideAFailedZone(PlayabilityCheck check, boolean zone) {
+        return zone && check != PlayabilityCheck.STATIC_PROHIBITION;
+    }
+
+    private static boolean anotherPlayersActivator(PlayabilityCheck check, boolean notItsPlayers) {
+        return notItsPlayers && check == PlayabilityCheck.SCRIPT_RESTRICTION;
     }
 
     /**
@@ -107,12 +119,22 @@ public enum DecisionSample {
             return false;
         }
         boolean castOrLand = candidate.isSpell() || candidate.isLandAbility();
-        ZoneType usual = castOrLand ? ZoneType.Hand : ZoneType.Battlefield;
-        Zone zone = host.getZone();
-        if (zone == null || !zone.is(usual)) {
+        if (outsideItsUsualZone(host, castOrLand)) {
             return true;
         }
-        return castOrLand && !activator.canCastSorcery() && !nativeFlash(candidate, host)
+        return castOrLand && flashOnlyFromAStatic(candidate, host, activator);
+    }
+
+    /** Whether {@code host} is elsewhere than the hand (a cast or a land) or the battlefield. */
+    private static boolean outsideItsUsualZone(Card host, boolean castOrLand) {
+        ZoneType usual = castOrLand ? ZoneType.Hand : ZoneType.Battlefield;
+        Zone zone = host.getZone();
+        return zone == null || !zone.is(usual);
+    }
+
+    /** Whether only a static's flash lets the play happen now, its player unable to act at sorcery speed. */
+    private static boolean flashOnlyFromAStatic(SpellAbility candidate, Card host, Player activator) {
+        return !activator.canCastSorcery() && !nativeFlash(candidate, host)
                 && flashFromAStatic(candidate, host, activator);
     }
 
