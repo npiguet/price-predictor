@@ -87,8 +87,8 @@ def labelled_cards(args: argparse.Namespace, files: list[str]) -> tuple[list[int
     stems = {Path(f).stem: i for i, f in enumerate(files)}
     keep, rows = [], []
     for name, rec in corpora.load_winnability_labels(args.winnability_labels).items():
-        p = loc.embedding_path(name)
-        i = stems.get(p.stem) if p is not None else None
+        stem = loc.stem(name)
+        i = stems.get(stem) if stem is not None else None
         vals = [rec.get(k) for k in MAIN + COLOR]
         if i is None or None in vals:
             continue

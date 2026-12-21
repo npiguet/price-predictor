@@ -64,7 +64,7 @@ def test_the_colour_resolver_reads_every_symbol_of_the_cost(cost, colours):
 
     text = ConvertedCardText(f"name: some card\nmana cost: {cost}\ntypes: instant")
     resolver = ColourResolver(Path("."))
-    resolver._locator = SimpleNamespace(load_text=lambda name: text)
+    resolver._locator = SimpleNamespace(text=lambda name: text)
     assert resolver("Some Card") == frozenset(colours)
 
 

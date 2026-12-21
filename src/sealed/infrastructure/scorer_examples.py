@@ -14,7 +14,6 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from enum import Enum
-from pathlib import Path
 
 import numpy as np
 import torch
@@ -27,7 +26,7 @@ from sealed.domain.card_embedding_layout import FEATURE_COUNT
 from sealed.domain.deck import Deck
 from sealed.domain.deck_scorer import ScorerConfig
 from sealed.domain.match import MatchOutcome
-from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCards
 
 __all__ = [
     "EmbeddingTable",
@@ -132,10 +131,7 @@ class EmbeddingTable(nn.Module):
 
 
 def build_training_examples(
-    outcomes: list[MatchOutcome],
-    cards_path: Path,
-    *,
-    card_embeddings_path: Path | None = None,
+    outcomes: list[MatchOutcome], cards: ConvertedCards,
 ) -> tuple[list[MatchTrainingExample], EmbeddingTable]:
     """Build a shared embedding table and per-match training examples.
 
@@ -143,18 +139,14 @@ def build_training_examples(
     ``EmbeddingTable``. Each example then carries integer indices into that
     table instead of repeating the full card embeddings. Matches that reference
     cards without an embedding on disk are skipped with a warning to stderr.
-
-    ``card_embeddings_path`` is the ``.npz`` tree when it is not ``cards_path``.
     """
-    builder = _ExampleBuilder(
-        ConvertedCardLocator(cards_path, card_embeddings_path=card_embeddings_path),
-    )
+    builder = _ExampleBuilder(cards)
     examples = builder.build(outcomes)
     return examples, builder.into_table()
 
 
 class _ExampleBuilder:
-    def __init__(self, locator: ConvertedCardLocator) -> None:
+    def __init__(self, locator: ConvertedCards) -> None:
         self._locator = locator
         self._name_to_idx: dict[str, int] = {}
         self._vectors: list[np.ndarray] = []
@@ -189,7 +181,7 @@ class _ExampleBuilder:
         })
         with ThreadPoolExecutor(max_workers=_LOAD_WORKERS) as executor:
             embeddings = list(
-                executor.map(self._locator.load_embedding, unique_names),
+                executor.map(self._locator.embedding, unique_names),
             )
         for name, emb in zip(unique_names, embeddings, strict=True):
             if emb is None:
@@ -243,7 +235,7 @@ class _ExampleBuilder:
         cached = self._name_to_idx.get(name)
         if cached is not None:
             return cached
-        emb = self._locator.load_embedding(name)
+        emb = self._locator.embedding(name)
         if emb is None:
             self._record_missing(name)
             return None
@@ -255,7 +247,7 @@ class _ExampleBuilder:
     def _record_missing(self, name: str) -> None:
         if name in self._missing:
             return
-        expected = self._locator.expected_path(name, ".npz")
+        expected = self._locator.expected_embedding_path(name)
         print(
             f"Missing card embedding: {expected} (card: {name})",
             file=sys.stderr,

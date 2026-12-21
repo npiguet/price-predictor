@@ -52,8 +52,8 @@ def _make_locator(land_names: set[str], nonland_names: set[str]) -> MagicMock:
         text.mana_cost_line.return_value = None
         return text
 
-    locator.load_embedding.side_effect = load_embedding
-    locator.load_text.side_effect = load_text
+    locator.embedding.side_effect = load_embedding
+    locator.text.side_effect = load_text
     return locator
 
 
@@ -62,7 +62,7 @@ def _patch(use_case, locator, model=None):
         model = _StubPicker()
     use_case._load_picker = MagicMock(return_value=(model, WIDTH))
     return patch(
-        "sealed.application.pick_decks.ConvertedCardLocator", return_value=locator,
+        "sealed.application.pick_decks.ConvertedCards", return_value=locator,
     )
 
 
@@ -186,10 +186,10 @@ class TestWidthMismatch:
         # Cache rows are 36-wide, but the checkpoint expects 40.
         locator = MagicMock()
         embeddings = {n: np.zeros(36, dtype=np.float32) for n in nonlands}
-        locator.load_embedding.side_effect = lambda n: embeddings.get(n)
+        locator.embedding.side_effect = lambda n: embeddings.get(n)
         use_case = PickDecksUseCase()
         config = _config(tmp_path, pools_path, picker_checkpoint=ckpt)
         with patch(
-            "sealed.application.pick_decks.ConvertedCardLocator", return_value=locator,
+            "sealed.application.pick_decks.ConvertedCards", return_value=locator,
         ), pytest.raises(ValueError, match="wide"):
             use_case.execute(config)

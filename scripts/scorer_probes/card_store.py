@@ -18,7 +18,7 @@ from _domain.card_features import card_classes
 
 from sealed.domain import card_embedding_layout as layout
 from sealed.domain.deck import BASIC_LAND_NAMES
-from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCards
 
 FC = layout.FEATURE_COUNT
 
@@ -41,14 +41,14 @@ class CardStore:
     coloured pips read once."""
 
     def __init__(self, cards_path: Path):
-        self.locator = ConvertedCardLocator(cards_path)
+        self.locator = ConvertedCards(cards_path)
         self._cards: dict[str, Card | None] = {}
         self._pips: dict[str, np.ndarray | None] = {}
 
     def card(self, name: str) -> Card | None:
         """The card's converted text; None when the tree has no such card."""
         if name not in self._cards:
-            text = self.locator.load_text(name)
+            text = self.locator.text(name)
             self._cards[name] = None if text is None else Card(text)
         return self._cards[name]
 
@@ -58,8 +58,8 @@ class CardStore:
 
     def embedded_card(self, name: str) -> Card | None:
         """The card with its embedding; None when either is missing."""
-        text = self.locator.load_text(name)
-        embedding = self.locator.load_embedding(name)
+        text = self.locator.text(name)
+        embedding = self.locator.embedding(name)
         if text is None or embedding is None:
             return None
         return Card(text, embedding)
@@ -68,7 +68,7 @@ class CardStore:
         """The coloured pip counts (W, U, B, R, G) of the card's deterministic
         block; None when it has no embedding."""
         if name not in self._pips:
-            embedding = self.locator.load_embedding(name)
+            embedding = self.locator.embedding(name)
             self._pips[name] = (None if embedding is None
                                 else det_block(embedding)[layout.COLOR_PIPS])
         return self._pips[name]

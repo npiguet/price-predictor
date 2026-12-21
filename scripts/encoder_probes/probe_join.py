@@ -31,7 +31,7 @@ def load_labels(path: Path) -> dict[str, dict]:
 
 # ── name → converted-file join ──────────────────────────────────────────
 #
-# The repo's ConvertedCardLocator resolves names through filename munging
+# The repo's ConvertedCards resolves names through filename munging
 # plus a prefix search, which silently mis-joins a handful of cards (the
 # prefix search maps "Undercity" onto ``undercity_dire_rat.txt``, and a
 # stale FILENAME_CORRECTIONS entry maps "Village Watch" onto

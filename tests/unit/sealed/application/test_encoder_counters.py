@@ -14,7 +14,7 @@ from sealed.application.encoder_counters import (
 )
 from sealed.domain.encoder_model import COLOR_ORDER
 from sealed.domain.match import CardsPlayedRow, Side
-from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCards
 
 # Per-color counter lists on CardCounters are indexed by WUBRG position.
 _CI: dict[str, int] = {c: i for i, c in enumerate(COLOR_ORDER)}
@@ -64,7 +64,7 @@ def _seed_card(folder: Path, card_name: str, mana_cost: str | None) -> None:
 
 class TestAggregate:
     def test_winning_and_losing_sides_both_counted(self, tmp_path: Path):
-        loc = ConvertedCardLocator(tmp_path)
+        loc = ConvertedCards(tmp_path)
         rows = [
             _row(_Game(cp_a=["LB"], cp_b=["GB"], cnp_a=[], cnp_b=[],
                  winner="A", starter="A")),
@@ -86,7 +86,7 @@ class TestAggregate:
             _row(_Game(cp_a=["LB"], cp_b=[], cnp_a=["GB"], cnp_b=[],
                  winner="A", starter="A")),
         ]
-        counters = _aggregate(rows, ConvertedCardLocator(tmp_path))
+        counters = _aggregate(rows, ConvertedCards(tmp_path))
         assert counters["LB"].wins_when_played == 1
         assert counters["LB"].wins_when_in_deck == 1
         assert counters["GB"].wins_when_played == 0
@@ -101,7 +101,7 @@ class TestAggregate:
             _row(_Game(cp_a=["LB"], cp_b=[], cnp_a=[], cnp_b=[],
                  winner="A", starter="B")),
         ]
-        c = _aggregate(rows, ConvertedCardLocator(tmp_path))["LB"]
+        c = _aggregate(rows, ConvertedCards(tmp_path))["LB"]
         assert c.wins_when_played_played_first == 1   # only the first row
         assert c.wins_when_in_deck_played_first == 1
         # On-draw counterparts: derivable by subtraction (FR-010a).
@@ -117,7 +117,7 @@ class TestAggregate:
             _row(_Game(cp_a=["LB"], cp_b=[], cnp_a=[], cnp_b=[],
                  winner="B", starter="A")),
         ]
-        c = _aggregate(rows, ConvertedCardLocator(tmp_path))["LB"]
+        c = _aggregate(rows, ConvertedCards(tmp_path))["LB"]
         assert c.wins_when_played == 2
         assert c.losses_when_played == 1
         assert c.wins_when_in_deck == 2
@@ -133,7 +133,7 @@ class TestAggregate:
             _row(_Game(cp_a=["LB"], cp_b=[], cnp_a=["GB"], cnp_b=[],
                  winner="A", starter="A")),
         ]
-        counters = _aggregate(rows, ConvertedCardLocator(tmp_path))
+        counters = _aggregate(rows, ConvertedCards(tmp_path))
         c_lb = counters["LB"]
         assert c_lb.wins_when_played_with[_CI["R"]] == 1
         assert c_lb.wins_when_played_with[_CI["G"]] == 1
@@ -152,7 +152,7 @@ class TestAggregate:
             _row(_Game(cp_a=["LB"], cp_b=["GB"], cnp_a=[], cnp_b=[],
                  winner="A", starter="A")),
         ]
-        counters = _aggregate(rows, ConvertedCardLocator(tmp_path))
+        counters = _aggregate(rows, ConvertedCards(tmp_path))
         # GB (loser): losses_when_played_with_G should be 1.
         assert counters["GB"].losses_when_played_with[_CI["G"]] == 1
         assert counters["GB"].losses_when_in_deck_with[_CI["G"]] == 1
@@ -165,7 +165,7 @@ class TestAggregate:
             _row(_Game(cp_a=["LB"], cp_b=[], cnp_a=["Plains-ish"], cnp_b=[],
                  winner="A", starter="A")),
         ]
-        counters = _aggregate(rows, ConvertedCardLocator(tmp_path))
+        counters = _aggregate(rows, ConvertedCards(tmp_path))
         # Plains-ish is "not played" but still in deck running color R.
         assert counters["Plains-ish"].wins_when_in_deck_with[_CI["R"]] == 1
         # It contributed no color of its own.
@@ -178,7 +178,7 @@ class TestAggregate:
             _row(_Game(cp_a=["Mystery Card"], cp_b=[], cnp_a=[], cnp_b=[],
                  winner="A", starter="A")),
         ]
-        counters = _aggregate(rows, ConvertedCardLocator(tmp_path))
+        counters = _aggregate(rows, ConvertedCards(tmp_path))
         c = counters["Mystery Card"]
         assert c.wins_when_played == 1
         assert all(v == 0 for v in c.wins_when_in_deck_with)
@@ -192,7 +192,7 @@ class TestDropMissingCards:
         for name in ("Lightning Bolt", "Grizzly Bears"):
             _seed_card(tmp_path, name, "{R}")
         counters = {n: CardCounters() for n in ("Lightning Bolt", "Grizzly Bears")}
-        dropped = _drop_missing_cards(counters, ConvertedCardLocator(tmp_path))
+        dropped = _drop_missing_cards(counters, ConvertedCards(tmp_path))
         assert dropped == 0
         assert set(counters) == {"Lightning Bolt", "Grizzly Bears"}
 
@@ -202,7 +202,7 @@ class TestDropMissingCards:
             n: CardCounters()
             for n in ("Lightning Bolt", "Counterspell", "Llanowar Elves")
         }
-        dropped = _drop_missing_cards(counters, ConvertedCardLocator(tmp_path))
+        dropped = _drop_missing_cards(counters, ConvertedCards(tmp_path))
         assert dropped == 2
         # Missing cards are removed; the resolvable one survives.
         assert set(counters) == {"Lightning Bolt"}
@@ -216,7 +216,7 @@ class TestDropMissingCards:
 
     def test_caps_displayed_card_names_at_20(self, tmp_path: Path, capsys):
         counters = {f"Card {i}": CardCounters() for i in range(30)}
-        dropped = _drop_missing_cards(counters, ConvertedCardLocator(tmp_path))
+        dropped = _drop_missing_cards(counters, ConvertedCards(tmp_path))
         assert dropped == 30
         assert counters == {}
         assert "and 10 more" in capsys.readouterr().out

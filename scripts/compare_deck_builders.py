@@ -46,7 +46,7 @@ from sealed.application.pick_decks import LoadedPicker, PickDecksUseCase
 from sealed.application.playtest_scorer import format_decks_for_display, score_decks
 from sealed.domain.deck import SealedPool
 from sealed.domain.deck_search import NONLAND_DECK_SIZE
-from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCards
 from sealed.infrastructure.checkpoints import PickerStore, ScorerStore
 from sealed.infrastructure.corpus_files import read_pools
 from sealed.infrastructure.forge_workers import PlaytestConnector
@@ -99,7 +99,7 @@ def _load_pools(args: argparse.Namespace) -> tuple[Path, list[SealedPool]]:
 
 
 def _keep_buildable(
-    raw_pools: list[SealedPool], locator: ConvertedCardLocator,
+    raw_pools: list[SealedPool], locator: ConvertedCards,
 ) -> list[list[str]]:
     """Keep only pools with >=23 embeddable cards.
 
@@ -117,7 +117,7 @@ class BuilderSetup:
 
     use_case: BuildDecksUseCase
     scorer: object
-    locator: ConvertedCardLocator
+    locator: ConvertedCards
     config: BuildDecksConfig
 
 
@@ -128,7 +128,7 @@ class PickerSetup:
     use_case: PickDecksUseCase
     picker: object
     picker_dim: int
-    locator: ConvertedCardLocator
+    locator: ConvertedCards
     device: torch.device
     picker_checkpoint: Path
     cards_path: Path
@@ -181,7 +181,7 @@ def main(argv: list[str]) -> int:
 
 def _run(args: argparse.Namespace) -> int:
     _log(f"Output dir: {args.output_dir}")
-    locator = ConvertedCardLocator(args.cards_path)
+    locator = ConvertedCards(args.cards_path)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     pools_file, raw_pools = _load_pools(args)

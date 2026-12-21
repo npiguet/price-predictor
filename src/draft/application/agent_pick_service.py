@@ -206,7 +206,7 @@ class AgentPickService:
     def _embed(self, state) -> _EmbeddedState:
         embedded = _EmbeddedState()
         for card in state.cards:
-            emb = self._locator.load_embedding(card.name)
+            emb = self._locator.embedding(card.name)
             if emb is not None:  # dropping individual un-embeddable cards is normal
                 embedded.add(card, emb)
         if not embedded.pack_positions:

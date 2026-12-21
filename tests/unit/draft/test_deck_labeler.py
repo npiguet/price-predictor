@@ -18,14 +18,14 @@ class _FakeLocator:
     def __init__(self) -> None:
         self._tbl: dict[str, np.ndarray] = {}
 
-    def load_embedding(self, name: str) -> np.ndarray:
+    def embedding(self, name: str) -> np.ndarray:
         if name not in self._tbl:
             v = np.random.randn(_DIM).astype(np.float32)
             v[-32] = 0.0  # IS_LAND flag off
             self._tbl[name] = v
         return self._tbl[name].copy()
 
-    def load_text(self, name: str):
+    def text(self, name: str):
         return None
 
 

@@ -47,19 +47,19 @@ from sealed.application.encoder_heads import (
 )
 from sealed.application.encoder_labels import _build_label_map
 from sealed.domain.match import CardsPlayedRow
-from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCards
 from sealed.infrastructure.corpus_files import iter_cards_played
 
 
 def _labels_for(
     rows: list[CardsPlayedRow],
-    locator: ConvertedCardLocator,
+    locator: ConvertedCards,
     shrinkage_k: float,
     drop_missing: bool,
 ):
     counters = _aggregate(rows, locator)
     if drop_missing:
-        for name in [n for n in counters if locator.text_path(n) is None]:
+        for name in [n for n in counters if n not in locator]:
             del counters[name]
     return _build_label_map(counters, shrinkage_k)
 
@@ -109,7 +109,7 @@ def main() -> int:
         f"-> {len(rows_a)} / {len(rows_b)}"
     )
 
-    locator = ConvertedCardLocator(args.cards_folder)
+    locator = ConvertedCards(args.cards_folder)
     drop_missing = not args.keep_missing
     labels_a = _labels_for(rows_a, locator, args.shrinkage_k, drop_missing)
     labels_b = _labels_for(rows_b, locator, args.shrinkage_k, drop_missing)

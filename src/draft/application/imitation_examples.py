@@ -16,7 +16,7 @@ from draft.application.draft_pick_states import iter_seat_pick_states
 from draft.application.draft_training_common import leave_one_out_rewards
 from draft.application.imitation_log import _fmt_dur, _log
 from draft.domain.draft_geometry import DraftGeometry, DraftRecord
-from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCards
 
 RANDOM_SEED = 42  # hardcoded (FR-035): governs init, the draft-disjoint split.
 _MISSING_WARN_CAP = 20
@@ -95,7 +95,7 @@ class _LoadProgress:
 class _Loader:
     """Builds ``DraftExample`` objects from a corpus, dropping missing-``.npz`` picks."""
 
-    def __init__(self, locator: ConvertedCardLocator, whitelist: set[str]) -> None:
+    def __init__(self, locator: ConvertedCards, whitelist: set[str]) -> None:
         self._locator = locator
         self._whitelist = whitelist
         self.embedding_dim: int | None = None
@@ -117,7 +117,7 @@ class _Loader:
         idx = self._name_to_idx.get(name, -1)
         if idx != -1:
             return idx
-        emb = self._locator.load_embedding(name)
+        emb = self._locator.embedding(name)
         if emb is None:
             self._name_to_idx[name] = None
             if len(self._missing) < _MISSING_WARN_CAP:

@@ -22,7 +22,7 @@ class _FakeLocator:
         rng = np.random.default_rng(0)
         self._embs = {name: rng.standard_normal(EMB_DIM).astype(np.float32) for name in embeddable}
 
-    def load_embedding(self, name: str):
+    def embedding(self, name: str):
         emb = self._embs.get(name)
         return None if emb is None else emb.copy()
 

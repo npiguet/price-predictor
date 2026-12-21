@@ -14,7 +14,7 @@ from price_predictor.infrastructure.converted_card_parser import parse_converted
 from sealed.domain.card_embedding_layout import is_land_embedding
 from sealed.domain.deck import SealedPool
 from sealed.domain.deck_search import NONLAND_DECK_SIZE
-from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCards
 
 
 @dataclass(frozen=True)
@@ -101,7 +101,7 @@ class _EmbeddingTable:
     """The shared embedding table ``_prepare_pools`` builds: each distinct
     card's embedding loaded once, a missing card remembered as ``None``."""
 
-    def __init__(self, locator: ConvertedCardLocator) -> None:
+    def __init__(self, locator: ConvertedCards) -> None:
         self.locator = locator
         self.rows: list[np.ndarray] = []
         self.is_land: list[bool] = []
@@ -112,14 +112,14 @@ class _EmbeddingTable:
         idx = self.name_to_idx.get(name, -1)
         if idx != -1:
             return idx
-        emb = self.locator.load_embedding(name)
+        emb = self.locator.embedding(name)
         if emb is None:
             self.name_to_idx[name] = None
             return None
         new_idx = len(self.rows)
         self.rows.append(np.asarray(emb, dtype=np.float32))
         self.is_land.append(bool(is_land_embedding(emb)))
-        card = parse_converted_text(self.locator.load_text(name))
+        card = parse_converted_text(self.locator.text(name))
         self.is_creature.append(card.is_creature())
         self.name_to_idx[name] = new_idx
         return new_idx
@@ -155,7 +155,7 @@ class _EmbeddingTable:
 
 
 def _prepare_pools(
-    pools: list[SealedPool], locator: ConvertedCardLocator,
+    pools: list[SealedPool], locator: ConvertedCards,
 ) -> list[PreparedPool]:
     """Load embeddings for every pool; skip pools with < 23 embeddable cards.
 

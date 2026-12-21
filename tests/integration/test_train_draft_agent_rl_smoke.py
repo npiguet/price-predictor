@@ -24,10 +24,11 @@ DIM = 8  # concat_width 24 is divisible by the default 8 heads
 
 
 class _FakeLocator:
-    def __init__(self, _path, card_embeddings_path=None) -> None:
+    def __init__(self, path, card_embeddings_path=None) -> None:
+        self.embeddings_dir = card_embeddings_path or path
         self._tbl: dict[str, np.ndarray] = {}
 
-    def load_embedding(self, name: str) -> np.ndarray:
+    def embedding(self, name: str) -> np.ndarray:
         if name not in self._tbl:
             self._tbl[name] = np.random.default_rng(
                 abs(hash(name)) % 2**32,
@@ -68,7 +69,7 @@ def test_rl_training_writes_gen2_checkpoint(tmp_path, monkeypatch) -> None:
     _write_corpus(corpus, n_drafts=6)
 
     # Fake the card embeddings and write checkpoints under tmp.
-    monkeypatch.setattr(rl_training_setup, "ConvertedCardLocator", _FakeLocator)
+    monkeypatch.setattr(rl_training_setup, "ConvertedCards", _FakeLocator)
     monkeypatch.chdir(tmp_path)
 
     config = rl.TrainDraftAgentRLConfig(

@@ -45,11 +45,12 @@ def _check_scorer_width(
 
 
 def _resume_or_build_model(
-    config: TrainScorerConfig, store: ScorerStore, embedding_dim: int,
+    config: TrainScorerConfig, store: ScorerStore, embedding_dim: int, embeddings_dir: Path,
 ) -> ResumeState:
     """Build the scorer model and decide what to seed it (and the encoder)
-    from. ``embedding_dim`` is the width of the stored card embeddings; a
-    fresh scorer is sized to it, and a loaded scorer is validated against it.
+    from. ``embedding_dim`` is the width of the stored card embeddings under
+    ``embeddings_dir``; a fresh scorer is sized to it, and a loaded scorer is
+    validated against it.
     Cross-phase resume MUST raise per FR-004 (the CLI catches that earlier;
     this is the second layer of defense)."""
     requested_phase = config.phase
@@ -68,7 +69,7 @@ def _resume_or_build_model(
             )
         _check_scorer_width(
             checkpoint.config.d_model, embedding_dim,
-            f"--resume {config.resume}", config.card_embeddings_path or config.cards_path,
+            f"--resume {config.resume}", embeddings_dir,
         )
         model = DeckScorer(checkpoint.config)
         model.load_state_dict(checkpoint.model_state_dict)
@@ -86,8 +87,7 @@ def _resume_or_build_model(
         checkpoint = store.load_checkpoint(config.scorer_checkpoint)
         _check_scorer_width(
             checkpoint.config.d_model, embedding_dim,
-            f"--scorer-checkpoint {config.scorer_checkpoint}",
-            config.card_embeddings_path or config.cards_path,
+            f"--scorer-checkpoint {config.scorer_checkpoint}", embeddings_dir,
         )
         model = DeckScorer(checkpoint.config)
         model.load_state_dict(checkpoint.model_state_dict)

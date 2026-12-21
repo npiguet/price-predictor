@@ -36,7 +36,7 @@ def _probe():
     texts = {n: ConvertedCardText(t) for n, t in TEXTS.items()}
     embs = {n: np.concatenate([np.full(4, float(i)), parse_deterministic_features(t)])
             for i, (n, t) in enumerate(texts.items()) if n != "No Embedding"}
-    return SimpleNamespace(locator=SimpleNamespace(load_text=texts.get),
+    return SimpleNamespace(locator=SimpleNamespace(text=texts.get),
                            embedding=lambda n: None if pl.is_basic(n) else embs.get(n))
 
 

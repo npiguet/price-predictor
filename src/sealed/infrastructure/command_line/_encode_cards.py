@@ -161,7 +161,7 @@ def run_encode_cards(args: argparse.Namespace) -> int:
     from price_predictor.infrastructure.tokenizer_store import load_tokenizer
     from sealed.application.encode_cards import EncodeCardsUseCase
     from sealed.domain.card_encoder import CardEncoder
-    from sealed.infrastructure.card_files import ConvertedCardLocator
+    from sealed.infrastructure.card_files import ConvertedCards
 
     loaded = _load_encode_model(args)
     if isinstance(loaded, int):
@@ -188,7 +188,7 @@ def run_encode_cards(args: argparse.Namespace) -> int:
     result = use_case.execute(
         EncodeCardsConfig(clean=args.clean),
         encoder,
-        ConvertedCardLocator(cards_path, card_embeddings_path=card_embeddings_path),
+        ConvertedCards(cards_path, card_embeddings_path=card_embeddings_path),
         progress=_report_progress,
     )
     return _report_result(result, config.pooled_dim)  # SealedEncoderConfig | TransformerConfig

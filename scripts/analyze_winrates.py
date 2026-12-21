@@ -19,8 +19,7 @@ from _lib.rates import Rate
 
 from price_predictor.domain.entities import Card
 from price_predictor.domain.value_objects import WUBRG
-from price_predictor.infrastructure.converted_card_parser import parse_converted_file
-from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCards
 
 BEST_OFS = [1, 3, 5, 7]  # match-length variants to simulate
 COLOR_BUCKETS = (1, 2, 3, 4, 5)
@@ -258,13 +257,12 @@ def card_reader(cards_path: Path) -> Callable[[str], Card | None] | None:
     """A memoised name -> parsed card lookup, or None without a converted corpus."""
     if not cards_path.exists():
         return None
-    locator = ConvertedCardLocator(cards_path)
+    locator = ConvertedCards(cards_path)
     cache: dict[str, Card | None] = {}
 
     def card(name: str) -> Card | None:
         if name not in cache:
-            text = locator.text_path(name)
-            cache[name] = parse_converted_file(text) if text else None
+            cache[name] = locator.card(name)
         return cache[name]
 
     return card

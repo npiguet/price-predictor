@@ -359,7 +359,7 @@ def build_labeler(
 ) -> DeckLabeler:
     """Construct the picker or search labeler from frozen checkpoints (FR-007/8).
 
-    ``locator`` lets a caller supply its own :class:`ConvertedCardLocator` so one
+    ``locator`` lets a caller supply its own :class:`ConvertedCards` so one
     memoizing instance serves the labeler, the pick services, and (for the online
     trainer) the training loader — decompressing each card's ``.npz`` once per
     run instead of once per consumer. Omitted, the labeler builds its own, which
@@ -367,12 +367,12 @@ def build_labeler(
     """
     import torch
 
-    from sealed.infrastructure.card_files import ConvertedCardLocator
+    from sealed.infrastructure.card_files import ConvertedCards
     from sealed.infrastructure.checkpoints import ScorerStore
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     if locator is None:
-        locator = ConvertedCardLocator(
+        locator = ConvertedCards(
             config.cards_path, card_embeddings_path=config.card_embeddings_path,
         )
 
@@ -578,9 +578,9 @@ class GenerateDraftDataSupervisor:
     def _build_registry(self) -> Any:
         from draft.application.agent_pick_service import Picking
         from draft.application.agent_registry import AgentRegistry, BuildOptions
-        from sealed.infrastructure.card_files import ConvertedCardLocator
+        from sealed.infrastructure.card_files import ConvertedCards
 
-        locator = ConvertedCardLocator(
+        locator = ConvertedCards(
             self._config.cards_path, card_embeddings_path=self._config.card_embeddings_path,
         )
         mix_labels = {label for label, _ in self._config.agent_mix}

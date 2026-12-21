@@ -23,7 +23,7 @@ class _FakeLocator:
         self._dim = dim
         self.loads: list[str] = []
 
-    def load_embedding(self, name: str):
+    def embedding(self, name: str):
         self.loads.append(name)
         if "missing" in name:
             return None

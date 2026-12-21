@@ -17,7 +17,7 @@ class _FakeLocator:
         self._dim = dim
         self._tbl: dict[str, np.ndarray] = {}
 
-    def load_embedding(self, name: str) -> np.ndarray:
+    def embedding(self, name: str) -> np.ndarray:
         if name not in self._tbl:
             self._tbl[name] = np.random.default_rng(
                 abs(hash(name)) % 2**32,

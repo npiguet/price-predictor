@@ -41,6 +41,7 @@ def _check_dims(ckpt_config: DraftAgentConfig, embedding_dim: int, cards_path: P
 
 def _resume_or_build(
     config: TrainDraftAgentRLConfig, store: DraftAgentStore, embedding_dim: int,
+    embeddings_dir: Path,
 ) -> _Resume:
     """Load policy and critic from --checkpoint or --resume; freeze a KL reference.
 
@@ -51,7 +52,7 @@ def _resume_or_build(
     source = config.resume if config.resume is not None else config.checkpoint
     assert source is not None  # CLI guarantees exactly one
     ckpt = store.load_checkpoint(source)
-    _check_dims(ckpt.config, embedding_dim, config.card_embeddings_path or config.cards_path)
+    _check_dims(ckpt.config, embedding_dim, embeddings_dir)
     model = DraftAgentModel(ckpt.config)
     model.load_state_dict(ckpt.model_state_dict)
     reference = DraftAgentModel(ckpt.config)

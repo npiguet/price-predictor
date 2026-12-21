@@ -89,7 +89,7 @@ class _VaryingLabeler:
 def cards_path(tmp_path: Path) -> Path:
     """The stored card embeddings covering every card the fake boosters use.
 
-    Letter-keyed, as ``ConvertedCardLocator`` reads a ``cardsfolder``: every
+    Letter-keyed, as ``ConvertedCards`` reads a ``cardsfolder``: every
     ``c*`` card sits under ``c/``.
     """
     folder = tmp_path / "cardsfolder"

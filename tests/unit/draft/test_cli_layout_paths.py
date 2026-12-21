@@ -4,6 +4,7 @@ each path has a flag, and none has a default (025 LAYOUT-2)."""
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -256,11 +257,15 @@ class TestEmbeddingsPath:
     def test_the_online_width_probe_reads_the_embeddings_tree(self, tmp_path):
         import numpy as np
 
-        from draft.application.online_config_validation import probe_embedding_width
+        from draft.application.online_config_validation import check_embedding_width
 
         (tmp_path / "cache" / "a").mkdir(parents=True)
         np.savez(tmp_path / "cache" / "a" / "c.npz", embedding=np.zeros(6, dtype=np.float32))
-        assert probe_embedding_width(tmp_path / "cache") == 6
+        config = SimpleNamespace(cards_path=tmp_path / "cards",
+                                 card_embeddings_path=tmp_path / "cache")
+        assert check_embedding_width(SimpleNamespace(embedding_dim=6), config) == 6
+        with pytest.raises(ValueError, match=r"under .*cache are 6-wide"):
+            check_embedding_width(SimpleNamespace(embedding_dim=8), config)
 
     @pytest.mark.parametrize("argv", [
         ["generate-draft-data", "--n-drafts", "1", "--scorer-checkpoint", "s.pt",

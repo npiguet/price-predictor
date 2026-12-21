@@ -15,7 +15,7 @@ from price_predictor.domain.tokenizer import MtgTokenizer
 from sealed.application.encoder_heads import N_LABELS, _label_value, _per_label_weight
 from sealed.application.encoder_labels import WinnabilityLabelMap
 from sealed.application.encoder_training_common import RANDOM_SEED
-from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCards
 
 _MAX_SEQ_LEN_MULTIPLE: int = 8
 _MIN_MAX_SEQ_LEN: int = 64
@@ -27,7 +27,7 @@ _MIN_MAX_SEQ_LEN: int = 64
 def _tokenize_corpus(
     card_names: Iterable[str],
     tokenizer: MtgTokenizer,
-    locator: ConvertedCardLocator,
+    locator: ConvertedCards,
 ) -> tuple[dict[str, list[int]], int]:
     """Tokenize every card once.
 
@@ -43,7 +43,7 @@ def _tokenize_corpus(
     by_name: dict[str, list[int]] = {}
     max_len = 1
     for name in card_names:
-        converted = locator.load_text(name)
+        converted = locator.text(name)
         if converted is None:
             raise FileNotFoundError(f"No converted card text on disk for {name!r}")
         ids = tokenizer.tokenize_to_ids(converted.without_name_line())

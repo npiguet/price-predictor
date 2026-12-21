@@ -55,7 +55,7 @@ class CardFacts:
 
     def features(self, name: str) -> dict | None:
         if name not in self._features:
-            text = self.probe.locator.load_text(name)
+            text = self.probe.locator.text(name)
             self._features[name] = card_features(Card(text)) if text else None
         return self._features[name]
 

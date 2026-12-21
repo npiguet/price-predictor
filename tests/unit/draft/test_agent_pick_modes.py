@@ -23,7 +23,7 @@ class _FakeLocator:
         self._embs: dict[str, np.ndarray] = {}
         self._rng = rng
 
-    def load_embedding(self, name: str):
+    def embedding(self, name: str):
         if name not in self._embs:
             self._embs[name] = self._rng.standard_normal(EMB_DIM).astype(np.float32)
         return self._embs[name].copy()

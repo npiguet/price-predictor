@@ -26,7 +26,7 @@ from draft.application.imitation_model_setup import CorpusShape, _Resume, _resum
 from draft.application.imitation_training_loop import CheckpointTargets, Learner
 from draft.infrastructure.draft_agent_store import DraftAgentStore
 from draft.infrastructure.draft_record_io import read_records
-from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCards
 
 if TYPE_CHECKING:
     from draft.application.train_draft_agent import TrainDraftAgentConfig
@@ -47,7 +47,8 @@ class PreparedCorpus:
 
 def load_corpus(config: TrainDraftAgentConfig) -> PreparedCorpus:
     """Read, convert, split and standardize the corpus; refuse one with nothing to train on."""
-    loader, examples = _convert_records(config)
+    cards = ConvertedCards(config.cards_path, card_embeddings_path=config.card_embeddings_path)
+    loader, examples = _convert_records(config, cards)
     table = loader.table()  # shared (num_unique_cards, dim) embedding table
     training_examples, validation_examples = split_draft_disjoint(
         examples, config.validation_fraction,
@@ -63,12 +64,16 @@ def load_corpus(config: TrainDraftAgentConfig) -> PreparedCorpus:
         f"(embedding_dim={loader.embedding_dim}, packs={loader.max_packs}, "
         f"P={loader.max_pack_size}); critic mean={mean:.4f} std={std:.4f}"
     )
-    shape = CorpusShape(loader.embedding_dim, loader.max_packs, loader.max_pack_size)
+    shape = CorpusShape(
+        loader.embedding_dim, loader.max_packs, loader.max_pack_size, cards.embeddings_dir,
+    )
     return PreparedCorpus(training_examples, validation_examples, table, shape, mean, std)
 
 
-def _convert_records(config: TrainDraftAgentConfig) -> tuple[_Loader, list[DraftExample]]:
-    """The corpus's examples and the loader that built them.
+def _convert_records(
+    config: TrainDraftAgentConfig, cards: ConvertedCards,
+) -> tuple[_Loader, list[DraftExample]]:
+    """The corpus's examples and the loader that built them over ``cards``.
 
     The parsed records (~1 GB of JSON on a big corpus) are freed on return,
     once the examples are built.
@@ -77,10 +82,7 @@ def _convert_records(config: TrainDraftAgentConfig) -> tuple[_Loader, list[Draft
     if not records:
         raise ValueError(f"No records in {config.drafts_path}")
 
-    locator = ConvertedCardLocator(
-        config.cards_path, card_embeddings_path=config.card_embeddings_path,
-    )
-    loader = _Loader(locator, set(config.imitation_agents))
+    loader = _Loader(cards, set(config.imitation_agents))
     examples = loader.build(records)
     if not examples:
         raise ValueError("No usable training examples (all picks missing embeddings?)")

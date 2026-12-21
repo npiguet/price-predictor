@@ -29,7 +29,7 @@ from sealed.application.scorer_resume import (
     _resume_or_build_model,
 )
 from sealed.application.scorer_training_context import _TrainingContext
-from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCards
 from sealed.infrastructure.checkpoints import ScorerStore
 from sealed.infrastructure.scorer_examples import EmbeddingTable
 
@@ -47,7 +47,7 @@ class PhaseBEncoder:
     encoder: torch.nn.Module | None = None
     tokenizer: MtgTokenizer | None = None
     max_seq_len: int | None = None
-    locator: ConvertedCardLocator | None = None
+    locator: ConvertedCards | None = None
     idx_to_name: dict[int, str] | None = None
 
 
@@ -64,10 +64,18 @@ def _log_scorer_source(config: TrainScorerConfig, resume: ResumeState) -> None:
         )
 
 
+@dataclass(frozen=True)
+class _StoredCards:
+    """The run's converted cards and the table of their stored embeddings."""
+
+    cards: ConvertedCards
+    table: EmbeddingTable
+
+
 def _load_phase_b_encoder(
     config: TrainScorerConfig,
     resume: ResumeState,
-    embedding_table: EmbeddingTable,
+    stored: _StoredCards,
     device: torch.device,
 ) -> PhaseBEncoder:
     """The run's Phase B encoder, checked against the stored card embeddings'
@@ -75,13 +83,11 @@ def _load_phase_b_encoder(
     if config.phase != "B":
         return PhaseBEncoder()
     encoder, tokenizer, max_seq_len = _build_phase_b_encoder(config, resume)
-    _check_encoder_width(encoder, embedding_table.embedding_dim, config)
+    _check_encoder_width(encoder, stored.table.embedding_dim, stored.cards.embeddings_dir)
     encoder.to(device)
-    locator = ConvertedCardLocator(
-        config.cards_path, card_embeddings_path=config.card_embeddings_path,
-    )
+    locator = stored.cards
     idx_to_name = {
-        idx: name for name, idx in embedding_table.name_to_idx.items()
+        idx: name for name, idx in stored.table.name_to_idx.items()
     }
     _log(
         f"Phase B encoder loaded (d_model={encoder.config.d_model}, "  # type: ignore[attr-defined]
@@ -110,14 +116,19 @@ def _prepare(
 ) -> _TrainingContext:
     t0 = time.monotonic()
     _log(f"Loading dataset from {config.outcomes_path}")
-    training_examples, validation_examples, embedding_table = _load_dataset(config)
+    cards = ConvertedCards(
+        config.cards_path, card_embeddings_path=config.card_embeddings_path,
+    )
+    training_examples, validation_examples, embedding_table = _load_dataset(config, cards)
     _log(
         f"Dataset ready: {len(training_examples)} training + {len(validation_examples)} validation "
         f"examples, {embedding_table.num_cards} unique cards "
         f"({time.monotonic() - t0:.1f}s)",
     )
 
-    resume = _resume_or_build_model(config, store, embedding_table.embedding_dim)
+    resume = _resume_or_build_model(
+        config, store, embedding_table.embedding_dim, cards.embeddings_dir,
+    )
     _log_scorer_source(config, resume)
 
     _log("Computing per-card feature normalization stats")
@@ -127,7 +138,9 @@ def _prepare(
     resume.model.to(device)
     embedding_table.to(device)
 
-    phase_b = _load_phase_b_encoder(config, resume, embedding_table, device)
+    phase_b = _load_phase_b_encoder(
+        config, resume, _StoredCards(cards, embedding_table), device,
+    )
     _log(f"Model and embedding table moved to {device}")
 
     optimizer = _restored_optimizer(config, resume, phase_b.encoder, device)

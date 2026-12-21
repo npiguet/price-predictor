@@ -34,7 +34,7 @@ def _write_pools(path: Path, pools: list[tuple[str, list[str]]]) -> None:
 def _make_locator(known_cards: set[str]) -> MagicMock:
     """Locator that returns deterministic embeddings for known cards, None otherwise.
 
-    `load_text` returns a stub with `mana_cost_line()` returning `None`,
+    `text` returns a stub with `mana_cost_line()` returning `None`,
     which `compute_basic_lands` accepts (it falls back to even WUBRG split).
     """
     locator = MagicMock()
@@ -55,8 +55,8 @@ def _make_locator(known_cards: set[str]) -> MagicMock:
         text.mana_cost_line.return_value = None
         return text
 
-    locator.load_embedding.side_effect = load_embedding
-    locator.load_text.side_effect = load_text
+    locator.embedding.side_effect = load_embedding
+    locator.text.side_effect = load_text
     return locator
 
 
@@ -65,7 +65,7 @@ def _patch_use_case(model, locator):
     use_case = BuildDecksUseCase()
     use_case._load_model = MagicMock(return_value=model)
     return use_case, patch(
-        "sealed.application.build_decks.ConvertedCardLocator",
+        "sealed.application.build_decks.ConvertedCards",
         return_value=locator,
     )
 

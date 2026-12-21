@@ -51,7 +51,7 @@ from sealed.application.picker_training_run import (
 from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.domain.deck_search import NONLAND_DECK_SIZE
-from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCards
 from sealed.infrastructure.checkpoints import PickerStore, ScorerStore
 from sealed.infrastructure.corpus_files import read_pools
 
@@ -123,14 +123,14 @@ def _prepare_training_pools(
 ) -> tuple[list[PreparedPool], Path]:
     """Every usable pool, and the embeddings root they were read from; refuse
     a pools file with none, or card embeddings the scorer's width does not match."""
-    locator = ConvertedCardLocator(
+    locator = ConvertedCards(
         config.cards_path, card_embeddings_path=config.card_embeddings_path,
     )
     prepared = _prepare_pools(read_pools(config.pools_path), locator)
     if not prepared:
         raise ValueError(
             f"No usable pools in {config.pools_path} (every pool had fewer "
-            f"than {NONLAND_DECK_SIZE} embeddable cards under {locator.card_embeddings_dir})."
+            f"than {NONLAND_DECK_SIZE} embeddable cards under {locator.embeddings_dir})."
         )
     cache_width = prepared[0].dim
     _check_picker_width(
@@ -138,9 +138,9 @@ def _prepare_training_pools(
             scorer.config.d_model, f"--scorer-checkpoint {config.scorer_checkpoint}",
             _SCORER_REMEDY,
         ),
-        cache_width, locator.card_embeddings_dir,
+        cache_width, locator.embeddings_dir,
     )
-    return prepared, locator.card_embeddings_dir
+    return prepared, locator.embeddings_dir
 
 
 def _load_auditor(
@@ -196,7 +196,7 @@ class TrainPickerUseCase:
             f"({time.monotonic() - t0:.1f}s)"
         )
 
-        resume = _resume_or_build_picker(config, store, embedding_dim)
+        resume = _resume_or_build_picker(config, store, embedding_dim, card_embeddings_dir)
         picker = resume.model.to(device)
         optimizer = _restored_optimizer(picker, config, resume, device)
         reference = _reference_picker(config, resume, picker, device)

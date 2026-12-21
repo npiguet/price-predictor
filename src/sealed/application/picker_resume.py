@@ -70,7 +70,7 @@ class _PickerResume:
 
 
 def _resume_or_build_picker(
-    config: TrainPickerConfig, store: PickerStore, embedding_dim: int,
+    config: TrainPickerConfig, store: PickerStore, embedding_dim: int, embeddings_dir: Path,
 ) -> _PickerResume:
     if config.resume is not None:
         ckpt = store.load_checkpoint(config.resume)
@@ -78,7 +78,7 @@ def _resume_or_build_picker(
             _CheckpointWidth(
                 ckpt.config.embedding_dim, f"--resume {config.resume}", _PICKER_REMEDY,
             ),
-            embedding_dim, config.card_embeddings_path or config.cards_path,
+            embedding_dim, embeddings_dir,
         )
         model = DeckPicker(ckpt.config)
         model.load_state_dict(ckpt.model_state_dict)
@@ -98,7 +98,7 @@ def _resume_or_build_picker(
                 f"--picker-checkpoint {config.picker_checkpoint}",
                 _PICKER_REMEDY,
             ),
-            embedding_dim, config.card_embeddings_path or config.cards_path,
+            embedding_dim, embeddings_dir,
         )
         model = DeckPicker(ckpt.config)
         model.load_state_dict(ckpt.model_state_dict)

@@ -34,7 +34,7 @@ from price_predictor.infrastructure.torch_checkpoint import exit_2_on_missing_en
 from sealed.domain import card_embedding_layout as layout
 from sealed.domain.deck import GeneratedDeck, SealedPool
 from sealed.domain.match import MatchOutcome
-from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCards
 from sealed.infrastructure.checkpoints import ScorerStore
 from sealed.infrastructure.corpus_files import iter_match_outcomes, read_generated_decks, read_pools
 
@@ -114,7 +114,7 @@ class Probe:
         self.checkpoint = checkpoint
         with exit_2_on_missing_entry():
             self.model = ScorerStore().load_model(checkpoint, self.device)
-        self.locator = ConvertedCardLocator(cards_path)
+        self.locator = ConvertedCards(cards_path)
         self.d_model = self.model.config.d_model
 
     @classmethod
@@ -126,7 +126,7 @@ class Probe:
         """Embedding for a card name; None for basics/missing."""
         if is_basic(name):
             return None
-        return self.locator.load_embedding(name)
+        return self.locator.embedding(name)
 
     def deck_matrix(self, deck: list[str]) -> np.ndarray:
         """Stack the deck's non-basic embeddings; silently drops basics,
@@ -617,7 +617,7 @@ class CardBook:
         if is_basic(name):
             return None
         emb = self.probe.embedding(name)
-        text = None if emb is None else self.probe.locator.load_text(name)
+        text = None if emb is None else self.probe.locator.text(name)
         return None if text is None else Card(text, emb)
 
     def _label(self, name: str) -> tuple[float | None, float | None]:

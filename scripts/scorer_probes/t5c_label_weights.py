@@ -88,7 +88,7 @@ def label_steps(probe: pl.Probe, pooled_vector_dim: int, winnability_labels: dic
         vals = [rec.get(k) for k in LABELS]
         if any(v is None for v in vals):
             continue
-        e = probe.locator.load_embedding(name)
+        e = probe.locator.embedding(name)
         if e is None:
             continue
         X_rows.append(e[:pooled_vector_dim])

@@ -67,7 +67,7 @@ class TestDistribSummaries:
         from sealed.application.picker_pools import _prepare_pools
         from sealed.application.picker_validation import _distrib_summaries
         from sealed.domain.deck import SealedPool
-        from sealed.infrastructure.card_files import ConvertedCardLocator
+        from sealed.infrastructure.card_files import ConvertedCards
 
         letter_dir = tmp_path / "c"
         letter_dir.mkdir()
@@ -90,7 +90,7 @@ class TestDistribSummaries:
             )
             names.append(name)
         prepared = _prepare_pools(
-            [SealedPool("SET", names)], ConvertedCardLocator(tmp_path),
+            [SealedPool("SET", names)], ConvertedCards(tmp_path),
         )
         by_name = dict(zip(prepared[0].names, prepared[0].is_creature))
         assert by_name["card_vehicle"] is np.False_

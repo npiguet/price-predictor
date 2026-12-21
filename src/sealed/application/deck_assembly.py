@@ -13,11 +13,11 @@ from __future__ import annotations
 import numpy as np
 
 from sealed.domain.manabase import compute_basic_lands
-from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCards
 
 
 def load_pool_embeddings(
-    pool_names: list[str], locator: ConvertedCardLocator,
+    pool_names: list[str], locator: ConvertedCards,
 ) -> tuple[dict[str, np.ndarray], list[str]]:
     """Load each pool card's ``.npz`` embedding, dropping names with none.
 
@@ -28,7 +28,7 @@ def load_pool_embeddings(
     embeddings: dict[str, np.ndarray] = {}
     valid_names: list[str] = []
     for name in pool_names:
-        emb = locator.load_embedding(name)
+        emb = locator.embedding(name)
         if emb is not None:
             embeddings[name] = emb
             valid_names.append(name)
@@ -36,7 +36,7 @@ def load_pool_embeddings(
 
 
 def assemble_full_deck(
-    picked_cards: list[str], locator: ConvertedCardLocator,
+    picked_cards: list[str], locator: ConvertedCards,
 ) -> list[str]:
     """Complete a deck's picked cards to 40 cards.
 
@@ -47,7 +47,7 @@ def assemble_full_deck(
     picked_texts = [
         text
         for name in picked_cards
-        if (text := locator.load_text(name)) is not None
+        if (text := locator.text(name)) is not None
     ]
     lands = compute_basic_lands(picked_texts)
     full_deck: list[str] = list(picked_cards)

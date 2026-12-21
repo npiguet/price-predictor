@@ -13,7 +13,7 @@ from torch.utils.data import DataLoader
 
 from price_predictor.domain.tokenizer import MtgTokenizer
 from sealed.domain.deck_scorer import DeckScorer
-from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCards
 from sealed.infrastructure.scorer_examples import EmbeddingTable
 
 
@@ -44,7 +44,7 @@ class _TrainingContext:
     encoder: torch.nn.Module | None = None
     tokenizer: MtgTokenizer | None = None
     card_token_cache: dict[int, tuple[torch.Tensor, torch.Tensor]] | None = None
-    locator: ConvertedCardLocator | None = None
+    locator: ConvertedCards | None = None
     idx_to_name: dict[int, str] | None = None
     reference_batch: ReferenceBatch | None = None
     max_seq_len: int | None = None

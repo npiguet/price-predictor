@@ -10,8 +10,6 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-import numpy as np
-
 if TYPE_CHECKING:
     from draft.application.train_draft_agent_online import TrainDraftAgentOnlineConfig
 
@@ -329,22 +327,6 @@ def resolve_min_lr(lr: float, min_lr: float | None) -> float:
     return min_lr if min_lr is not None else lr * 1e-3
 
 
-def probe_embedding_width(cards_path: Path) -> int | None:
-    """Width of the stored card embeddings, read from the first cached card found.
-
-    The trainers that read a corpus learn this from the loader after ingesting
-    it; an online run has no corpus at startup, so the cache is probed directly
-    to get the width *before* the Forge worker launches.
-    """
-    for path in sorted(cards_path.rglob("*.npz")):
-        try:
-            with np.load(path) as data:
-                return int(data["embedding"].shape[0])
-        except Exception:
-            continue  # a truncated/foreign .npz — try the next one
-    return None
-
-
 def check_embedding_width(
     agent_config: Any, config: TrainDraftAgentOnlineConfig,
 ) -> int:
@@ -352,16 +334,20 @@ def check_embedding_width(
 
     Without this the mismatch would surface as a torch shape error deep inside
     the first round's forward — after Forge has already started and drafted.
+    The trainers that read a corpus learn the width from the loader after
+    ingesting it; an online run has no corpus at startup, so the stored
+    embeddings are asked for it directly, *before* the Forge worker launches.
     """
     from draft.application.imitation_model_setup import _check_dims
+    from sealed.infrastructure.card_files import ConvertedCards
 
-    embeddings = config.card_embeddings_path or config.cards_path
-    width = probe_embedding_width(embeddings)
+    cards = ConvertedCards(config.cards_path, card_embeddings_path=config.card_embeddings_path)
+    width = cards.embedding_width()
     if width is None:
         raise OnlineConfigError(
-            f"no .npz card embeddings found under {embeddings}; run "
+            f"no .npz card embeddings found under {cards.embeddings_dir}; run "
             "`python -m sealed encode-cards` with the encoder this agent was "
             "trained on"
         )
-    _check_dims(agent_config, width, embeddings)
+    _check_dims(agent_config, width, cards.embeddings_dir)
     return width

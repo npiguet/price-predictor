@@ -11,6 +11,7 @@ import torch
 from sealed.domain.card_embedding_layout import total_dim
 from sealed.domain.deck import Deck
 from sealed.domain.match import MatchOutcome
+from sealed.infrastructure.card_files import ConvertedCards
 from sealed.infrastructure.scorer_examples import (
     EmbeddingTable,
     MatchTrainingExample,
@@ -61,7 +62,7 @@ class TestBuildMatchTrainingExamples:
             "card_b": emb + 1,
         })
         outcomes = [_outcome(["card_a"], ["card_b"], "AA")]
-        examples, table = build_training_examples(outcomes, cards_dir)
+        examples, table = build_training_examples(outcomes, ConvertedCards(cards_dir))
         assert len(examples) == 1
         assert examples[0].winner_indices.shape == (1,)
         assert examples[0].loser_indices.shape == (1,)
@@ -79,7 +80,7 @@ class TestBuildMatchTrainingExamples:
             _outcome(["card_a"], ["card_b"], "ABABABA"),      # 4-3 squeaker
             _outcome(["card_a"], ["card_b"], "BABBAB"),       # 2-4, margin=2
         ]
-        examples, _ = build_training_examples(outcomes, cards_dir)
+        examples, _ = build_training_examples(outcomes, ConvertedCards(cards_dir))
         assert [ex.margin for ex in examples] == [4, 1, 2]
 
     def test_filters_basic_lands(self, tmp_path):
@@ -90,7 +91,7 @@ class TestBuildMatchTrainingExamples:
             ["card_a"],
             "AA",
         )]
-        examples, _ = build_training_examples(outcomes, cards_dir)
+        examples, _ = build_training_examples(outcomes, ConvertedCards(cards_dir))
         assert examples[0].winner_indices.shape[0] == 1
 
     def test_double_slash_card_name_resolved(self, tmp_path):
@@ -104,7 +105,7 @@ class TestBuildMatchTrainingExamples:
             ["Glassworks // Shattered Yard"],
             "AA",
         )]
-        examples, _ = build_training_examples(outcomes, cards_dir)
+        examples, _ = build_training_examples(outcomes, ConvertedCards(cards_dir))
         assert len(examples) == 1
 
     def test_accented_card_name_resolved(self, tmp_path):
@@ -116,7 +117,7 @@ class TestBuildMatchTrainingExamples:
             ["Dandân"],
             "AA",
         )]
-        examples, _ = build_training_examples(outcomes, cards_dir)
+        examples, _ = build_training_examples(outcomes, ConvertedCards(cards_dir))
         assert len(examples) == 1
 
     def test_double_faced_card_found_by_prefix(self, tmp_path):
@@ -128,7 +129,7 @@ class TestBuildMatchTrainingExamples:
             ["Mosswood Dreadknight"],
             "AA",
         )]
-        examples, table = build_training_examples(outcomes, cards_dir)
+        examples, table = build_training_examples(outcomes, ConvertedCards(cards_dir))
         assert len(examples) == 1
         idx = examples[0].winner_indices[0].item()
         np.testing.assert_array_equal(table.embedding.weight[idx].numpy(), emb)
@@ -137,7 +138,7 @@ class TestBuildMatchTrainingExamples:
         cards_dir = tmp_path / "cards"
         cards_dir.mkdir()
         outcomes = [_outcome(["nonexistent"], ["also_missing"], "AA")]
-        examples, _ = build_training_examples(outcomes, cards_dir)
+        examples, _ = build_training_examples(outcomes, ConvertedCards(cards_dir))
         assert len(examples) == 0
 
     def test_shared_table_across_examples(self, tmp_path):
@@ -151,7 +152,7 @@ class TestBuildMatchTrainingExamples:
             _outcome(["card_a"], ["card_b"], "AA"),
             _outcome(["card_a"], ["card_b"], "ABA"),
         ]
-        examples, table = build_training_examples(outcomes, cards_dir)
+        examples, table = build_training_examples(outcomes, ConvertedCards(cards_dir))
         assert len(examples) == 2
         assert table.num_cards == 2
         assert examples[0].winner_indices.tolist() == examples[1].winner_indices.tolist()

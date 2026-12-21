@@ -409,7 +409,7 @@ def print_audit(probe: pl.Probe, rows: list[dict], n: int) -> None:
             seen[r["name"]] += r["avail"]
     print(f"=== {len(seen)} distinct cards still 'other' ===")
     for name, k in seen.most_common(n):
-        rec = probe.locator.load_text(name)
+        rec = probe.locator.text(name)
         body = " / ".join(ln.split(":", 1)[1].strip()
                           for ln in rec.text.lower().splitlines()
                           if ln.startswith(("spell", "static", "triggered", "activated")))

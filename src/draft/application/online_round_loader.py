@@ -88,7 +88,7 @@ class RoundLoader:
         idx = self._name_to_idx.get(name, -1)
         if idx != -1:
             return idx
-        emb = self._locator.load_embedding(name)
+        emb = self._locator.embedding(name)
         if emb is None:
             self._name_to_idx[name] = None
             if len(self._missing) < _MISSING_WARN_CAP:

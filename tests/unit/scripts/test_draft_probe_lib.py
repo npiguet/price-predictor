@@ -26,7 +26,7 @@ def _table(missing: frozenset = frozenset()) -> pl.CardTable:
         loads.append(name)
         return None if name in missing else np.full(3, float(len(name)))
 
-    table._locator = SimpleNamespace(load_embedding=load_embedding)
+    table._locator = SimpleNamespace(embedding=load_embedding)
     table.loads = loads
     return table
 

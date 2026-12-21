@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from sealed.infrastructure.command_line import build_parser
@@ -163,24 +164,19 @@ class TestEncodeCardsWritesWhereTheFlagSays:
 
 def test_encode_cards_writes_the_embeddings_into_the_flag_s_tree(tmp_path, monkeypatch):
     """End to end through ``run_encode_cards``: the cards tree gains nothing."""
-    from sealed.application import encode_cards
-
     cards = tmp_path / "cardsfolder"
     (cards / "a").mkdir(parents=True)
     (cards / "a" / "card_a.txt").write_text("type: creature", encoding="utf-8")
     cache = tmp_path / "cache"
-    seen = []
 
-    def execute(_self, config, encoder, cards_tree, progress=None):
-        seen.extend(cards_tree.embedding_slots())
-        return encode_cards.EncodeCardsResult(processed=1, skipped=0, errors=[])
-
-    monkeypatch.setattr(encode_cards.EncodeCardsUseCase, "execute", execute)
     monkeypatch.setattr("sealed.infrastructure.checkpoints.load_card_encoder", _stub_encoder)
     monkeypatch.setattr("price_predictor.infrastructure.tokenizer_store.load_tokenizer",
                         lambda _path: object())
-    monkeypatch.setattr("sealed.domain.card_encoder.CardEncoder",
-                        lambda *_args, **_kwargs: object())
+    monkeypatch.setattr(
+        "sealed.domain.card_encoder.CardEncoder",
+        lambda *_args, **_kwargs: SimpleNamespace(
+            encode=lambda _text: np.zeros(4, dtype=np.float32)),
+    )
     vocab = tmp_path / "vocab.txt"
     vocab.write_text("[PAD]\n", encoding="utf-8")
     encoder = tmp_path / "encoder.pt"
@@ -190,7 +186,8 @@ def test_encode_cards_writes_the_embeddings_into_the_flag_s_tree(tmp_path, monke
         "--cards-path", str(cards), "--card-embeddings-path", str(cache),
     ])
     assert args.func(args) == 0
-    assert seen == [(cards / "a" / "card_a.txt", cache / "a" / "card_a.npz")]
+    assert [p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*.npz")] == [
+        "cache/a/card_a.npz"]
 
 
 def _stub_encoder(_path):

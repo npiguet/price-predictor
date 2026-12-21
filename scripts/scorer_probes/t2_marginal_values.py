@@ -489,7 +489,7 @@ class RowBuilder:
         return {} if emb is None else cells(DET_COLUMNS, det_cells(DetBlock.of(emb)))
 
     def feat_cells(self, name: str) -> dict:
-        text = self.probe.locator.load_text(name)
+        text = self.probe.locator.text(name)
         self.n_no_text += text is None
         if text is None:
             return {}

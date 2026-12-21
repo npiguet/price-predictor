@@ -23,10 +23,9 @@ from statistics import mean
 
 from price_predictor.domain.entities import Card
 from price_predictor.domain.value_objects import PrintingData
-from price_predictor.infrastructure.converted_card_parser import parse_converted_file
 from price_predictor.infrastructure.mtgjson_loader import build_printing_data_map
 from sealed.domain.deck import BASIC_LAND_NAMES, GeneratedDeck
-from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCards
 
 ALLPRINTINGS_PATH = Path("resources/AllPrintings.json")
 ALLPRICES_PATH = Path("resources/AllPricesToday.json")
@@ -70,7 +69,7 @@ def analyze_decks(
     drafts corpus). ``decks`` must be non-empty.
     """
     distinct_names = sorted({name for deck in decks for name in deck.cards})
-    card_cache = _resolve_cards(distinct_names, ConvertedCardLocator(cards_path))
+    card_cache = _resolve_cards(distinct_names, ConvertedCards(cards_path))
     unresolved_total = sum(
         1 for name, card in card_cache.items()
         if card is None and name.lower() not in BASIC_LAND_NAMES
@@ -92,12 +91,11 @@ def analyze_decks(
 
 
 def _resolve_cards(
-    names: list[str], locator: ConvertedCardLocator,
+    names: list[str], locator: ConvertedCards,
 ) -> dict[str, Card | None]:
     card_cache: dict[str, Card | None] = {}
     for name in names:
-        path = locator.text_path(name)
-        card_cache[name] = parse_converted_file(path) if path else None
+        card_cache[name] = locator.card(name)
     return card_cache
 
 

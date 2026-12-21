@@ -97,7 +97,7 @@ class TestArchitectureInheritance:
             # the scorer must inherit the checkpoint's smaller architecture.
         )
         resume = _resume_or_build_model(
-            config, ScorerStore(), embedding_dim=custom_cfg.d_model,
+            config, ScorerStore(), custom_cfg.d_model, tmp_path / "cards",
         )
         assert resume.model.config.n_layers == 3
         assert resume.model.config.d_ff == 64
@@ -227,7 +227,7 @@ class TestEmbeddingWidth:
             tmp_path / "ckpt",
             card_encoder_lr=0.0,
         )
-        resume = _resume_or_build_model(config, ScorerStore(), embedding_dim=embedding_dim)
+        resume = _resume_or_build_model(config, ScorerStore(), embedding_dim, tmp_path / "c")
         assert resume.model.config.d_model == embedding_dim
         assert resume.model.feature_offset == 128
 
@@ -242,15 +242,16 @@ class TestEmbeddingWidth:
         _check_scorer_width(160, 160, "--scorer-checkpoint foo.pt", tmp_path / "c")
 
     def test_check_encoder_width_raises_on_mismatch(self, tmp_path):
-        config = _config(ScorerCorpus(tmp_path / "o.txt", tmp_path / "c"), tmp_path / "ckpt")
+        cache = tmp_path / "c"
         attn_encoder = _tiny_sealed_encoder(128, pool_mode="attn")  # text width 128
         # Cache says text width is 256 (≠ 128) → mismatch.
         with pytest.raises(
             ValueError, match="128-wide pooled card vector.*256-wide pooled card vector",
-        ):
-            _check_encoder_width(attn_encoder, 256 + FEATURE_COUNT, config)
+        ) as raised:
+            _check_encoder_width(attn_encoder, 256 + FEATURE_COUNT, cache)
+        assert f"stored card embeddings under {cache} have" in str(raised.value)
         # Matching cache: no error.
-        _check_encoder_width(attn_encoder, 128 + FEATURE_COUNT, config)
+        _check_encoder_width(attn_encoder, 128 + FEATURE_COUNT, cache)
         # Dual-pool sealed encoder: text width = 2*d_model.
         dual_encoder = _tiny_sealed_encoder(64, pool_mode="dual")  # text width 128
-        _check_encoder_width(dual_encoder, 128 + FEATURE_COUNT, config)
+        _check_encoder_width(dual_encoder, 128 + FEATURE_COUNT, cache)

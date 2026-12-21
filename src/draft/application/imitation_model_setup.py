@@ -33,11 +33,13 @@ class _Resume:
 @dataclass(frozen=True)
 class CorpusShape:
     """What a fresh model is sized from, and a loaded one checked against: the
-    cache's embedding width and the corpus's packs and pack size."""
+    cache's embedding width and the corpus's packs and pack size, with the
+    directory the stored embeddings were read under (for a message)."""
 
     embedding_dim: int
     packs: int
     pack_size: int
+    embeddings_dir: Path
 
 
 def _resume_or_build(
@@ -45,28 +47,28 @@ def _resume_or_build(
 ) -> tuple[_Resume, float, float]:
     """Return (resume bundle, critic_mean, critic_std) — stats from checkpoint when loading."""
     if config.resume is not None:
-        return _resume(config, store, shape.embedding_dim)
+        return _resume(config, store, shape)
     if config.checkpoint is not None:
-        return _start_from_checkpoint(config, store, shape.embedding_dim)
+        return _start_from_checkpoint(config, store, shape)
     return _Resume(_fresh_model(config, shape), 0, float("inf"), None), 0.0, 1.0
 
 
 def _load_checked(
-    path: Path, config: TrainDraftAgentConfig, store: DraftAgentStore, embedding_dim: int,
+    path: Path, store: DraftAgentStore, shape: CorpusShape,
 ) -> tuple[LoadedDraftAgentCheckpoint, DraftAgentModel]:
     """The checkpoint at ``path``, width-checked, and the model it holds."""
     ckpt = store.load_checkpoint(path)
-    _check_dims(ckpt.config, embedding_dim, config.card_embeddings_path or config.cards_path)
+    _check_dims(ckpt.config, shape.embedding_dim, shape.embeddings_dir)
     model = DraftAgentModel(ckpt.config)
     model.load_state_dict(ckpt.model_state_dict)
     return ckpt, model
 
 
 def _resume(
-    config: TrainDraftAgentConfig, store: DraftAgentStore, embedding_dim: int,
+    config: TrainDraftAgentConfig, store: DraftAgentStore, shape: CorpusShape,
 ) -> tuple[_Resume, float, float]:
     """``--resume``: the run continues from the epoch after the checkpoint's."""
-    ckpt, model = _load_checked(config.resume, config, store, embedding_dim)
+    ckpt, model = _load_checked(config.resume, store, shape)
     # Inherit the annealing position unless --lr was explicitly overridden
     # (a different base LR restarts annealing from decay_count 0). --lr is a
     # resumable flag, so an *absent* --lr resolves equal to the stored lr.
@@ -82,10 +84,10 @@ def _resume(
 
 
 def _start_from_checkpoint(
-    config: TrainDraftAgentConfig, store: DraftAgentStore, embedding_dim: int,
+    config: TrainDraftAgentConfig, store: DraftAgentStore, shape: CorpusShape,
 ) -> tuple[_Resume, float, float]:
     """``--checkpoint``: the checkpoint's weights, a fresh optimizer from epoch 0."""
-    ckpt, model = _load_checked(config.checkpoint, config, store, embedding_dim)
+    ckpt, model = _load_checked(config.checkpoint, store, shape)
     return (
         _Resume(model, 0, float("inf"), None),
         ckpt.critic_mean, ckpt.critic_std,

@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
 
 def _check_encoder_width(
-    encoder: torch.nn.Module, embedding_dim: int, config: TrainScorerConfig,
+    encoder: torch.nn.Module, embedding_dim: int, embeddings_dir: Path,
 ) -> None:
     """Phase B: raise if the encoder's pooled card vector width doesn't match the
     pooled-vector slice of the stored ``.npz`` card embeddings the scorer was tuned on —
@@ -33,8 +33,7 @@ def _check_encoder_width(
     if enc_width != pooled_width:
         raise ValueError(
             f"Phase B encoder produces a {enc_width}-wide pooled card vector, but the "
-            "stored card embeddings under "
-            f"{config.card_embeddings_path or config.cards_path} have a "
+            f"stored card embeddings under {embeddings_dir} have a "
             f"{pooled_width}-wide pooled card vector "
             f"slice ({embedding_dim}-wide total). Pass --encoder-checkpoint for "
             "the encoder that produced them, or re-run `sealed encode-cards` "

@@ -15,7 +15,7 @@ class _FakeLocator:
     def __init__(self, dim: int = 8) -> None:
         self._dim = dim
 
-    def load_embedding(self, name: str):
+    def embedding(self, name: str):
         if name == "missing":
             return None
         rng = np.random.default_rng(abs(hash(name)) % (2**32))

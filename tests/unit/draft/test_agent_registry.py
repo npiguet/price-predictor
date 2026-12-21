@@ -20,7 +20,7 @@ EMB_DIM = 8
 
 
 class _FakeLocator:
-    def load_embedding(self, name: str):
+    def embedding(self, name: str):
         return None
 
 

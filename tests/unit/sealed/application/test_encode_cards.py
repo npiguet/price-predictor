@@ -12,18 +12,21 @@ from sealed.application.encode_cards import (
     EncodeCardsResult,
     EncodeCardsUseCase,
 )
-from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCards
 
 
-def _execute(cards_dir, encoder, store, *, clean=False):
-    """Encode ``cards_dir``, every embedding written through ``store.save``."""
-    cards = ConvertedCardLocator(cards_dir)
-    cards.save_embedding = store.save
+def _execute(cards_dir, encoder, *, clean=False):
+    """Encode ``cards_dir``, the embeddings written beside the cards."""
     return EncodeCardsUseCase().execute(
         EncodeCardsConfig(clean=clean),
         encoder,
-        cards,
+        ConvertedCards(cards_dir),
     )
+
+
+def _saved(path: Path) -> np.ndarray:
+    with np.load(path) as f:
+        return f["embedding"]
 
 
 def _make_fixture_dir(tmp_path: Path, cards: dict[str, str]) -> Path:
@@ -41,12 +44,6 @@ def _mock_encoder(embedding: np.ndarray | None = None):
     return enc
 
 
-def _mock_store():
-    store = MagicMock()
-    store.save = MagicMock()
-    return store
-
-
 def _encode_over_existing(
     tmp_path: Path, *, existing_dim: int, embedding: np.ndarray | None = None, clean: bool = False,
 ):
@@ -55,7 +52,7 @@ def _encode_over_existing(
     npz_path = cards_dir / "card_a.npz"
     np.savez_compressed(npz_path, embedding=np.zeros(existing_dim, dtype=np.float32))
     encoder = _mock_encoder(embedding)
-    result = _execute(cards_dir, encoder, _mock_store(), clean=clean)
+    result = _execute(cards_dir, encoder, clean=clean)
     return encoder, result
 
 
@@ -66,11 +63,10 @@ class TestEncodeCardsSkipLogic:
         npz_path.touch()  # simulate already-encoded
 
         encoder = _mock_encoder()
-        store = _mock_store()
-        result = _execute(cards_dir, encoder, store)
+        result = _execute(cards_dir, encoder)
 
         encoder.encode.assert_not_called()
-        store.save.assert_not_called()
+        assert npz_path.stat().st_size == 0
         assert result.skipped == 1
         assert result.processed == 0
 
@@ -78,11 +74,10 @@ class TestEncodeCardsSkipLogic:
         cards_dir = _make_fixture_dir(tmp_path, {"card_a.txt": "type: Creature"})
 
         encoder = _mock_encoder()
-        store = _mock_store()
-        result = _execute(cards_dir, encoder, store)
+        result = _execute(cards_dir, encoder)
 
         encoder.encode.assert_called_once()
-        store.save.assert_called_once()
+        assert _saved(cards_dir / "card_a.npz").shape == (16,)
         assert result.processed == 1
         assert result.skipped == 0
 
@@ -95,8 +90,7 @@ class TestEncodeCardsSkipLogic:
         (cards_dir / "card_b.npz").touch()  # already encoded
 
         encoder = _mock_encoder()
-        store = _mock_store()
-        result = _execute(cards_dir, encoder, store)
+        result = _execute(cards_dir, encoder)
 
         assert result.processed == 2
         assert result.skipped == 1
@@ -112,8 +106,7 @@ class TestEncodeCardsErrorHandling:
         encoder = _mock_encoder()
         # Make the first call raise, second succeed
         encoder.encode.side_effect = [RuntimeError("bad card"), np.zeros(16, dtype=np.float32)]
-        store = _mock_store()
-        result = _execute(cards_dir, encoder, store)
+        result = _execute(cards_dir, encoder)
 
         assert len(result.errors) == 1
         assert result.processed == 1
@@ -126,8 +119,7 @@ class TestEncodeCardsErrorHandling:
 
         encoder = _mock_encoder()
         encoder.encode.side_effect = RuntimeError("boom")
-        store = _mock_store()
-        result = _execute(cards_dir, encoder, store)
+        result = _execute(cards_dir, encoder)
 
         assert len(result.errors) == 2
 
@@ -153,12 +145,10 @@ class TestEncodeCards544DimSkipLogic:
         embedding_544 = np.zeros(544, dtype=np.float32)
 
         encoder = _mock_encoder(embedding_544)
-        store = _mock_store()
-        result = _execute(cards_dir, encoder, store)
+        result = _execute(cards_dir, encoder)
 
         assert result.processed == 1
-        saved_embedding = store.save.call_args[0][1]
-        assert saved_embedding.shape == (544,)
+        assert _saved(cards_dir / "card_a.npz").shape == (544,)
 
     def test_existing_544_dim_file_skipped(self, tmp_path):
         """Cards with existing .npz (any dimension) are skipped."""
@@ -185,16 +175,21 @@ class TestEncodeCards544DimSkipLogic:
 
 
 class TestEncodeCardsSaveArgs:
-    def test_save_called_with_npz_path(self, tmp_path):
+    def test_the_embedding_is_saved_under_the_cards_own_name(self, tmp_path):
         cards_dir = _make_fixture_dir(tmp_path, {"mycard.txt": "type: Creature"})
 
-        encoder = _mock_encoder()
-        store = _mock_store()
-        _execute(cards_dir, encoder, store)
+        _execute(cards_dir, _mock_encoder())
 
-        saved_path = store.save.call_args[0][0]
-        assert saved_path.suffix == ".npz"
-        assert saved_path.stem == "mycard"
+        assert [p.name for p in cards_dir.glob("*.npz")] == ["mycard.npz"]
+
+    def test_a_failed_card_is_reported_by_its_converted_file(self, tmp_path):
+        cards_dir = _make_fixture_dir(tmp_path, {"mycard.txt": "type: Creature"})
+        encoder = _mock_encoder()
+        encoder.encode.side_effect = RuntimeError("boom")
+
+        result = _execute(cards_dir, encoder)
+
+        assert result.errors == [f"{cards_dir / 'mycard.txt'}: boom"]
 
 
 class TestEmbeddingsApartFromTheCards:
@@ -213,7 +208,7 @@ class TestEmbeddingsApartFromTheCards:
         return EncodeCardsUseCase().execute(
             EncodeCardsConfig(clean=clean),
             _mock_encoder(np.ones(4, dtype=np.float32)),
-            ConvertedCardLocator(cards, card_embeddings_path=embeddings),
+            ConvertedCards(cards, card_embeddings_path=embeddings),
         )
 
     def test_the_embeddings_mirror_the_cards_tree_elsewhere(self, tmp_path):

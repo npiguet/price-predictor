@@ -12,7 +12,7 @@ from price_predictor.domain.value_objects import cost_colours
 from sealed.application.encoder_training_common import _log
 from sealed.domain.encoder_model import COLOR_ORDER
 from sealed.domain.match import CardsPlayedRow, Side
-from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCards
 
 # ── Per-card counters ───────────────────────────────────────────────────
 
@@ -141,7 +141,7 @@ def _record_side(counters: dict[str, CardCounters], side: SideDeck) -> None:
 
 
 def _aggregate(
-    rows: Iterable[CardsPlayedRow], locator: ConvertedCardLocator,
+    rows: Iterable[CardsPlayedRow], locator: ConvertedCards,
 ) -> dict[str, CardCounters]:
     """Single streaming pass over ``cards-played.txt`` (FR-010).
 
@@ -160,7 +160,7 @@ def _aggregate(
         cached = color_cache.get(name)
         if cached is not None:
             return cached
-        converted = locator.load_text(name)
+        converted = locator.text(name)
         cost_line = converted.mana_cost_line() if converted is not None else None
         result = frozenset(_COLOR_INDEX[c] for c in cost_colours(cost_line))
         color_cache[name] = result
@@ -196,7 +196,7 @@ _MISSING_CARD_DISPLAY_CAP: int = 20
 
 
 def _drop_missing_cards(
-    counters: dict[str, CardCounters], locator: ConvertedCardLocator,
+    counters: dict[str, CardCounters], locator: ConvertedCards,
 ) -> int:
     """Run after aggregation, before label-map construction.
 
@@ -217,7 +217,7 @@ def _drop_missing_cards(
     contributed a color to any deck's color set in the first place.
     """
     missing = sorted(
-        name for name in counters if locator.text_path(name) is None
+        name for name in counters if name not in locator
     )
     if not missing:
         return 0

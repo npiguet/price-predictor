@@ -25,7 +25,7 @@ from draft.application.rl_training_loop import RLCheckpointTargets, RLLearner
 from draft.domain.draft_geometry import DraftRecord
 from draft.infrastructure.draft_agent_store import DraftAgentStore
 from draft.infrastructure.draft_record_io import read_records
-from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCards
 
 if TYPE_CHECKING:
     from draft.application.train_draft_agent_rl import TrainDraftAgentRLConfig
@@ -42,12 +42,14 @@ class RLCorpus:
     embedding_dim: int
     max_packs: int
     max_pack_size: int
+    #: Where the stored card embeddings were read, for a message.
+    embeddings_dir: Path
 
 
 def load_corpus(config: TrainDraftAgentRLConfig) -> RLCorpus:
     """Read and convert the corpora; refuse one with nothing for the learner."""
     on_policy, critic_only = _read_corpora(config)
-    locator = ConvertedCardLocator(
+    locator = ConvertedCards(
         config.cards_path, card_embeddings_path=config.card_embeddings_path,
     )
     loader = _Loader(locator, set(config.learner_agents))
@@ -55,7 +57,7 @@ def load_corpus(config: TrainDraftAgentRLConfig) -> RLCorpus:
     embedding_dim = _usable_width(config, loader, examples, trajectories)
     return RLCorpus(
         examples, trajectories, loader.table(), embedding_dim,
-        loader.max_packs, loader.max_pack_size,
+        loader.max_packs, loader.max_pack_size, locator.embeddings_dir,
     )
 
 
@@ -110,7 +112,7 @@ def start_run(
 ) -> RLStart:
     """Load the models, split the corpus (refusing an empty training set) and log
     the run's shape."""
-    resume = _resume_or_build(config, store, corpus.embedding_dim)
+    resume = _resume_or_build(config, store, corpus.embedding_dim, corpus.embeddings_dir)
     mean, std = resume.critic_mean, resume.critic_std
     models = PolicyPair(resume.model.to(device), resume.reference.to(device))
     source = BatchSource(corpus.table, mean, std, device)

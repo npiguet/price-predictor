@@ -31,7 +31,7 @@ from sealed.application.encoder_training_loop import (
     _TrainContext,
 )
 from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
-from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCards
 
 if TYPE_CHECKING:
     from sealed.application.train_encoder import TrainEncoderConfig
@@ -53,7 +53,7 @@ def _build_training_setup(
     config: TrainEncoderConfig,
     labels: WinnabilityLabelMap,
     split: CardSplit,
-    locator: ConvertedCardLocator,
+    locator: ConvertedCards,
 ) -> _TrainingSetup:
     """Tokenize the corpus once, build the model + datasets + loaders +
     optimizer for the epoch loop. ``max_seq_len`` (the position-embedding

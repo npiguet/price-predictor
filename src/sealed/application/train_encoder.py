@@ -49,7 +49,7 @@ from sealed.application.encoder_training_setup import (
     _TrainingSetup,
 )
 from sealed.application.encoder_winnability_labels import _write_winnability_labels
-from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCards
 from sealed.infrastructure.checkpoints import SealedEncoderStore
 from sealed.infrastructure.corpus_files import iter_cards_played
 
@@ -169,7 +169,7 @@ def _run_preflight(config: TrainEncoderConfig) -> None:
 
 
 def _labels_from_corpus(
-    config: TrainEncoderConfig, locator: ConvertedCardLocator,
+    config: TrainEncoderConfig, locator: ConvertedCards,
 ) -> WinnabilityLabelMap:
     """Aggregate ``cards-played.txt``, drop cards with no converted text,
     build the label map and write its snapshot.
@@ -281,7 +281,7 @@ def run(config: TrainEncoderConfig) -> Path:
     reported via a log warning and dropped — they do not block the run.
     """
     _run_preflight(config)
-    locator = ConvertedCardLocator(config.cards_folder)
+    locator = ConvertedCards(config.cards_folder)
     labels = _labels_from_corpus(config, locator)
     split = _card_split(config, labels)
     setup = _build_training_setup(config, labels, split, locator)

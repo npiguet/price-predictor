@@ -31,7 +31,7 @@ from price_predictor.domain.value_objects import (  # noqa: F401 (WUBRG re-expor
     WUBRG,
     cost_colours,
 )
-from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCards
 
 BASIC_LAND_TYPES = frozenset(
     {"Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes"}
@@ -47,7 +47,7 @@ class ColourResolver:
     """
 
     def __init__(self, cards_path: Path) -> None:
-        self._locator = ConvertedCardLocator(cards_path)
+        self._locator = ConvertedCards(cards_path)
         self._cache: dict[str, frozenset] = {}
         self.unresolved: Counter = Counter()
 
@@ -55,7 +55,7 @@ class ColourResolver:
         cached = self._cache.get(card_name)
         if cached is not None:
             return cached
-        text = self._locator.load_text(card_name)
+        text = self._locator.text(card_name)
         if text is None:
             self.unresolved[card_name] += 1
             out: frozenset = frozenset()
@@ -234,14 +234,14 @@ class ScoringKit:
 
     labeler: object
     scorer: object
-    locator: ConvertedCardLocator
+    locator: ConvertedCards
 
 
 def load_scoring_kit(models: ModelPaths, build_method: str) -> ScoringKit:
     """The :class:`ScoringKit` over ``models``, building decks by ``build_method``."""
     from price_predictor.infrastructure.torch_checkpoint import exit_2_on_missing_entry
 
-    locator = ConvertedCardLocator(models.cards_path)
+    locator = ConvertedCards(models.cards_path)
     with exit_2_on_missing_entry():
         return _scoring_kit(models, build_method, locator)
 

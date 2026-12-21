@@ -31,7 +31,7 @@ _CONVERTED_DIR = _FIXTURE_DIR / "converted_cards_training"
 
 def _ensure_letter_layout(dst: Path) -> None:
     """Copy the flat fixture corpus into the letter-keyed layout
-    expected by ``ConvertedCardLocator``."""
+    expected by ``ConvertedCards``."""
     dst.mkdir(parents=True, exist_ok=True)
     for src_file in _CONVERTED_DIR.glob("*.txt"):
         if not src_file.name.endswith(".txt"):

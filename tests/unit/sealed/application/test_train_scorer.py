@@ -169,12 +169,13 @@ class TestDeterministicTrainValSplit:
 
     def test_same_seed_same_split(self, tmp_path, scorer_corpus):
         from sealed.application.scorer_dataset import _load_dataset
+        from sealed.infrastructure.card_files import ConvertedCards
 
         config1 = _config(scorer_corpus, tmp_path / "ckpts1", random_seed=42)
         config2 = _config(scorer_corpus, tmp_path / "ckpts2", random_seed=42)
 
-        train1, val1, _ = _load_dataset(config1)
-        train2, val2, _ = _load_dataset(config2)
+        train1, val1, _ = _load_dataset(config1, ConvertedCards(config1.cards_path))
+        train2, val2, _ = _load_dataset(config2, ConvertedCards(config2.cards_path))
 
         def _signature(examples):
             return [

@@ -120,11 +120,11 @@ def _tokenize_card(
     assert ctx.idx_to_name is not None
     assert ctx.max_seq_len is not None
     name = ctx.idx_to_name[idx]
-    converted = ctx.locator.load_text(name)
+    converted = ctx.locator.text(name)
     if converted is None:
         raise FileNotFoundError(
             f"Phase B: no converted card .txt for {name!r} under "
-            f"{ctx.locator._cards_path}",
+            f"{ctx.locator.cards_dir}",
         )
     text = converted.without_name_line()
     input_ids, attention_mask = ctx.tokenizer.encode(text, ctx.max_seq_len)

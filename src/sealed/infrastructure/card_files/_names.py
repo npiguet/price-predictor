@@ -1,7 +1,7 @@
 """How a card name becomes its converted file's name and directory.
 
-The name sanitising, the rebalanced-card spelling and directory, the flat and
-letter-keyed tree layouts, and the table of filename corrections below.
+The name sanitising, the rebalanced-card spelling and directory, the
+letter-keyed tree layout, and the table of filename corrections below.
 
 The corrections:
 
@@ -42,60 +42,21 @@ FILENAME_CORRECTIONS: dict[str, str] = {
 }
 
 
-_LETTER_KEYED = "letter-keyed"
-_FLAT = "flat"
-
-#: How each converted source tree lays its files out.
-SOURCE_TREE_LAYOUTS: dict[str, str] = {
-    "cardsfolder": _LETTER_KEYED,
-    "tokenscripts": _FLAT,
-    "altered-card-scripts": _FLAT,
-}
-
 _REBALANCED_DIR = "rebalanced"
 
 
-def check_tree(tree: str) -> None:
-    """Raise ValueError for a tree that is not a converted source tree."""
-    if tree not in SOURCE_TREE_LAYOUTS:
-        raise ValueError(
-            f"unknown converted source tree {tree!r}; "
-            f"known trees: {sorted(SOURCE_TREE_LAYOUTS)}"
-        )
-
-
-def split_filename(card_name: str, tree: str) -> tuple[str, str]:
+def split_filename(card_name: str) -> tuple[str, str]:
     """The card's sanitized filename stem and the directory it sits in under
-    the tree's root: its first letter in a letter-keyed tree, none in a flat one.
+    the tree's root: its first letter.
 
     Alchemy/Arena rebalanced cards are named "A-Akki Ronin" and live under
     cardsfolder/rebalanced/ as "a-akki_ronin.txt": the literal "a-" prefix is
     kept (the general sanitizer would turn it into "a_"), and the directory is
-    "rebalanced" rather than first-letter. An altered-card tree is the
-    exception: an altered card is filed under its sanitized name alone
-    (``a_acererak_...``), as ``write_altered_card`` writes it and
-    ``CardFilenames.alteredCardScriptFile`` keys it.
+    "rebalanced" rather than first-letter.
     """
-    if _is_rebalanced(card_name, tree):
+    if card_name[:2].upper() == "A-" and len(card_name) > 2:
         stem = sanitize_card_name(card_name[2:], FILENAME_CORRECTIONS)
-        filename, first_letter = f"a-{stem}", _REBALANCED_DIR
-    else:
-        filename, first_letter = _plain_split(card_name)
-    # A flat tree has no per-letter directories, so everything sits at the
-    # root; the sanitized filename is unchanged either way.
-    if SOURCE_TREE_LAYOUTS[tree] == _FLAT:
-        return filename, ""
-    return filename, first_letter
-
-
-def _is_rebalanced(card_name: str, tree: str) -> bool:
-    return (
-        card_name[:2].upper() == "A-" and len(card_name) > 2
-        and tree != "altered-card-scripts"
-    )
-
-
-def _plain_split(card_name: str) -> tuple[str, str]:
+        return f"a-{stem}", _REBALANCED_DIR
     resolved = sanitize_card_name(card_name, FILENAME_CORRECTIONS)
     if "/" in resolved:
         first_letter, filename = resolved.split("/", 1)

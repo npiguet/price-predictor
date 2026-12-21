@@ -183,11 +183,11 @@ class _EmbeddedCardsLocator:
             name: np.random.randn(D_MODEL).astype(np.float32) for name in embedded
         }
 
-    def load_embedding(self, name: str):
+    def embedding(self, name: str):
         emb = self._embeddings.get(name)
         return None if emb is None else emb.copy()
 
-    def load_text(self, name: str):
+    def text(self, name: str):
         return None
 
 

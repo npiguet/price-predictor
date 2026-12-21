@@ -72,11 +72,12 @@ class TestWardCanary:
             prose_lines,
             read_sidecar,
         )
-        from sealed.infrastructure.card_files import ConvertedCardLocator
+        from sealed.infrastructure.card_files import ConvertedCards
 
-        locator = ConvertedCardLocator(EFFECTS_FIXTURES / "pinned-lines" / "cardsfolder")
+        root = EFFECTS_FIXTURES / "pinned-lines" / "cardsfolder"
+        cards = ConvertedCards(root)
         for query in (*WARD_TWINS, *NEIGHBOUR_QUERIES):
-            path = locator.expected_path(query.card, ".provenance.json")
+            (path,) = root.rglob(f"{cards.stem(query.card)}.provenance.json")
             sidecar = read_sidecar(path)
             rendered = prose_lines(converted_text_path(path))
             printed = {

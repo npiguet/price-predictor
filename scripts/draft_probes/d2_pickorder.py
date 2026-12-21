@@ -85,7 +85,7 @@ from draft_probes.probe_lib import (
 )
 
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
-from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCards
 
 GENS = list(COMPARED)
 COLOURS = list(WUBRG) + ["C"]
@@ -213,7 +213,7 @@ def card_category(feats: dict) -> str:
 def card_meta(args, cards, table: CardTable, colour_of: ColourResolver) -> dict[str, dict]:
     """Per card: colours, category, the exogenous card values, and its leading
     text axes plus deterministic features read off its embedding."""
-    locator = ConvertedCardLocator(args.cards_path)
+    locator = ConvertedCards(args.cards_path)
     hints = read_forge_hints(args.forge_hints)
     v_swap = card_column(args.card_values, "v_swap")
     play_score = card_column(args.card_values, "shrunk_play_score")
@@ -229,7 +229,7 @@ def card_meta(args, cards, table: CardTable, colour_of: ColourResolver) -> dict[
             proj = (mat[row][:-FEATURE_COUNT] - pc_mean) @ pc_comp[:2].T
             pcs = (float(proj[0]), float(proj[1]))
             det = mat[row][-FEATURE_COUNT:].astype(np.float64)
-        text = locator.load_text(name)
+        text = locator.text(name)
         h = hints.get(name, {})
         meta[name] = {
             "colours": sorted(colour_of(name)),

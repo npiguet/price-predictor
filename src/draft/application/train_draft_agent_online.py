@@ -219,13 +219,13 @@ class TrainDraftAgentOnlineUseCase:
 
     def _start(self, config: TrainDraftAgentOnlineConfig) -> _OnlineRun:
         """Validate, load the learner, build the field, echo the run, and launch the worker."""
-        from sealed.infrastructure.card_files import ConvertedCardLocator
+        from sealed.infrastructure.card_files import ConvertedCards
 
         seeded = seed_run(config)
         loaded = load_learner(config)
         # One memoizing locator for the labeler, every pick service, and the
         # trainer, so each card's .npz is decompressed once for the whole run.
-        locator = ConvertedCardLocator(
+        locator = ConvertedCards(
             config.cards_path, card_embeddings_path=config.card_embeddings_path,
         )
         loader = RoundLoader(locator)

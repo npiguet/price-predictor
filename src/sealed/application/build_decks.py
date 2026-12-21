@@ -17,7 +17,7 @@ from sealed.application.playtest_scorer import format_decks_for_display, score_d
 from sealed.domain.deck import Deck
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch, DeckSearchSettings
-from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCards
 from sealed.infrastructure.checkpoints import ScorerStore
 from sealed.infrastructure.corpus_files import format_generated_deck, read_pools
 
@@ -98,7 +98,7 @@ class _BuildRun:
     """What one ``execute`` call builds with and where it writes."""
 
     model: DeckScorer
-    locator: ConvertedCardLocator
+    locator: ConvertedCards
     config: BuildDecksConfig
     total: int
     skip: int
@@ -130,7 +130,7 @@ class BuildDecksUseCase:
     def execute(self, config: BuildDecksConfig) -> int:
         pools = read_pools(config.pools_path)
         model = self._load_model(config.checkpoint)
-        locator = ConvertedCardLocator(
+        locator = ConvertedCards(
             config.cards_path, card_embeddings_path=config.card_embeddings_path,
         )
 
@@ -187,7 +187,7 @@ class BuildDecksUseCase:
         self,
         model: DeckScorer,
         pool_names: list[str],
-        locator: ConvertedCardLocator,
+        locator: ConvertedCards,
         config: BuildDecksConfig,
     ) -> Deck | None:
         pool_embeddings, valid_names = load_pool_embeddings(pool_names, locator)

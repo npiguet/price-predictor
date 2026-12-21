@@ -24,7 +24,7 @@ from sealed.application.deck_assembly import (
 from sealed.domain.deck import Deck
 from sealed.domain.deck_picker import DeckPicker, pick_walk
 from sealed.domain.deck_search import NONLAND_DECK_SIZE
-from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCards
 from sealed.infrastructure.checkpoints import PickerStore
 from sealed.infrastructure.corpus_files import format_generated_deck, read_pools
 
@@ -74,7 +74,7 @@ class LoadedPicker:
 
     model: DeckPicker
     embedding_dim: int
-    locator: ConvertedCardLocator
+    locator: ConvertedCards
     device: torch.device
 
 
@@ -108,7 +108,7 @@ class PickDecksUseCase:
         pools = read_pools(config.pools_path)
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         model, embedding_dim = self._load_picker(config.picker_checkpoint, device)
-        locator = ConvertedCardLocator(
+        locator = ConvertedCards(
             config.cards_path, card_embeddings_path=config.card_embeddings_path,
         )
 
@@ -145,7 +145,7 @@ class PickDecksUseCase:
         if not progress.width_checked:
             self._check_width(
                 run.picker.embedding_dim, embeddings[valid_names[0]].shape[0],
-                run.config.picker_checkpoint, locator.card_embeddings_dir,
+                run.config.picker_checkpoint, locator.embeddings_dir,
             )
             progress.width_checked = True
         deck = self._build_one_deck(run.picker, embeddings, valid_names)

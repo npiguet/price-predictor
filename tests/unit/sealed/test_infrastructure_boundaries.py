@@ -31,7 +31,7 @@ _PREFIX = "sealed.infrastructure"
 
 #: Each package's interface. Widening one is a decision: it is made here.
 _INTERFACES: dict[str, set[str]] = {
-    "card_files": {"ConvertedCardLocator"},
+    "card_files": {"ConvertedCards"},
     "checkpoints": {
         "PickerSnapshot", "PickerStore", "ScorerSnapshot", "ScorerStore",
         "SealedEncoderStore", "load_card_encoder",

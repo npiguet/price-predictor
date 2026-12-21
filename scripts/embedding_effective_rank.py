@@ -170,20 +170,20 @@ def _label_maps(sources: LabelSources):
     """The shrunk label map, and the canonical name of each card file stem."""
     from sealed.application.encoder_counters import _aggregate
     from sealed.application.encoder_labels import _build_label_map
-    from sealed.infrastructure.card_files import ConvertedCardLocator
+    from sealed.infrastructure.card_files import ConvertedCards
     from sealed.infrastructure.corpus_files import iter_cards_played
 
-    locator = ConvertedCardLocator(sources.cards_folder)
+    locator = ConvertedCards(sources.cards_folder)
     labels = _build_label_map(
         _aggregate(iter_cards_played(sources.cards_played_path), locator), sources.shrinkage_k,
     )
     # Embeddings are keyed by file stem; the label map by canonical name —
-    # ConvertedCardLocator.text_path(name).stem bridges the two.
+    # ConvertedCards.stem(name) bridges the two.
     stem_to_name: dict[str, str] = {}
     for name in labels:
-        path = locator.text_path(name)
-        if path is not None:
-            stem_to_name[path.stem] = name
+        stem = locator.stem(name)
+        if stem is not None:
+            stem_to_name[stem] = name
     return labels, stem_to_name
 
 

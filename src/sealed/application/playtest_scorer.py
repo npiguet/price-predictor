@@ -22,7 +22,7 @@ from sealed.domain.deck_scorer import DeckScorer
 from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch
 from sealed.domain.playtest_results import PlaytestResults, aggregate_results
 from sealed.domain.round_robin_scheduling import row_major_pairings, split_evenly
-from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCards
 from sealed.infrastructure.checkpoints import ScorerStore
 from sealed.infrastructure.corpus_files import read_pools
 from sealed.infrastructure.forge_workers import PlaytestConnector
@@ -46,7 +46,7 @@ class ScorerPlaytestConfig:
 def score_decks(
     model: DeckScorer,
     decks: list[list[str]],
-    locator: ConvertedCardLocator,
+    locator: ConvertedCards,
 ) -> list[float]:
     """Score each deck's picked cards using the scorer model in one batched forward pass."""
     model.eval()
@@ -76,13 +76,13 @@ def score_decks(
 
 
 def _load_picked_embeddings(
-    deck: list[str], locator: ConvertedCardLocator,
+    deck: list[str], locator: ConvertedCards,
 ) -> list[np.ndarray]:
     embeds: list[np.ndarray] = []
     for name in deck:
         if name.lower() in BASIC_LAND_NAMES:
             continue
-        emb = locator.load_embedding(name)
+        emb = locator.embedding(name)
         if emb is not None:
             embeds.append(emb)
     return embeds
@@ -108,7 +108,7 @@ class ScorerPlaytestUseCase:
             )
         else:
             model = self._load_model(config.checkpoint)
-            locator = ConvertedCardLocator(
+            locator = ConvertedCards(
                 config.cards_path, card_embeddings_path=config.card_embeddings_path,
             )
 
@@ -167,7 +167,7 @@ class ScorerPlaytestUseCase:
         work_dir: Path,
         model: DeckScorer,
         deck_pairs: tuple[list[list[str]], list[list[str]]],
-        locator: ConvertedCardLocator,
+        locator: ConvertedCards,
     ) -> None:
         """Write the scorer decks (A) and the forge-best decks (B), each deck
         with its score, beside the matches."""
@@ -187,7 +187,7 @@ def _mana_value(cost: str) -> int:
 
 def format_decks_for_display(
     decks: list[list[str]],
-    locator: ConvertedCardLocator,
+    locator: ConvertedCards,
     scores: list[float],
 ) -> str:
     """Format decks for human inspection: one card per line with mana cost,
@@ -200,7 +200,7 @@ def format_decks_for_display(
 
     def cost_for(name: str) -> str:
         if name not in cost_cache:
-            converted = locator.load_text(name)
+            converted = locator.text(name)
             cost_cache[name] = (converted.mana_cost_line() if converted else None) or ""
         return cost_cache[name]
 
@@ -220,7 +220,7 @@ def format_decks_for_display(
 def write_decks_file(
     path: Path,
     decks: list[list[str]],
-    locator: ConvertedCardLocator,
+    locator: ConvertedCards,
     scores: list[float],
 ) -> None:
     path.write_text(format_decks_for_display(decks, locator, scores), encoding="utf-8")
@@ -229,7 +229,7 @@ def write_decks_file(
 def build_deck_pairs(
     model: DeckScorer,
     pools: list[list[str]],
-    locator: ConvertedCardLocator,
+    locator: ConvertedCards,
     playtest_connector: PlaytestConnector,
 ) -> tuple[list[list[str]], list[list[str]]]:
     """Build a scorer deck (A) and a forge-best deck (B) for every usable pool.
@@ -255,7 +255,7 @@ def build_deck_pairs(
 
 
 def _usable_pools(
-    pools: list[list[str]], locator: ConvertedCardLocator,
+    pools: list[list[str]], locator: ConvertedCards,
 ) -> list[list[str]]:
     """The pools with at least ``NONLAND_DECK_SIZE`` embedded cards, in order."""
     return [
@@ -267,7 +267,7 @@ def _usable_pools(
 def _build_a_decks(
     model: DeckScorer,
     pools: list[list[str]],
-    locator: ConvertedCardLocator,
+    locator: ConvertedCards,
 ) -> list[list[str]]:
     """Build one 40-card scorer deck per pool via deck search.
 

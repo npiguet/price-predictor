@@ -222,7 +222,7 @@ def main() -> int | None:
 def card_rows(labels: pd.DataFrame, cards_path: Path) -> list[dict | None]:
     """Each labelled card's row, None for a card without converted text.
 
-    The join table's own name index, not ConvertedCardLocator, whose prefix
+    The join table's own name index, not ConvertedCards, whose prefix
     search mis-joins a handful of names (see probe_lib).
     """
     exact, aggressive = pl.build_name_index(cards_path)

@@ -41,7 +41,7 @@ from draft.domain.draft_geometry import Drafter, DraftGeometry, DraftRecord
 from draft.domain.draft_state import TYPE_PACK, TYPE_POOL, DraftState, PickPosition, build_state
 from draft.infrastructure.draft_record_io import exit_2_on_missing_draft_field, read_records
 from price_predictor.domain.value_objects import WUBRG
-from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCards
 
 # The draft agents the probes compare, by name, and the flag naming each checkpoint.
 # gen4b is a second gen-4 run from the same base and the same hyper-parameters. The
@@ -113,7 +113,7 @@ class CardTable:
     """Lazy ``name -> row`` embedding table shared by every state in a run."""
 
     def __init__(self, cards_path: Path) -> None:
-        self._locator = ConvertedCardLocator(cards_path)
+        self._locator = ConvertedCards(cards_path)
         self._rows: list[np.ndarray] = []
         self.names: list[str] = []
         self._index: dict[str, int | None] = {}
@@ -124,7 +124,7 @@ class CardTable:
         """Row of ``name``, loading its ``.npz`` once; ``None`` if it has none."""
         if name in self._index:
             return self._index[name]
-        emb = self._locator.load_embedding(name)
+        emb = self._locator.embedding(name)
         if emb is None:
             self.missing.add(name)
             row = None

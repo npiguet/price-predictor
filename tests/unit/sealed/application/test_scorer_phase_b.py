@@ -87,8 +87,8 @@ class TestPhaseBTraining:
         from price_predictor.infrastructure.tokenizer_store import load_tokenizer
         tokenizer = load_tokenizer(phase_b_setup["vocab_path"])
 
-        from sealed.infrastructure.card_files import ConvertedCardLocator
-        locator = ConvertedCardLocator(phase_b_setup["cards_dir"])
+        from sealed.infrastructure.card_files import ConvertedCards
+        locator = ConvertedCards(phase_b_setup["cards_dir"])
 
         d_model = encoder_cfg.d_model
         from sealed.domain.card_embedding_layout import total_dim
