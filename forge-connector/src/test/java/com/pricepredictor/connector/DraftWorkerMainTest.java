@@ -147,14 +147,14 @@ class DraftWorkerMainTest {
      */
     @Test
     void anAliasedSetIsRecordedUnderItsCanonicalCode() {
-        assertEquals(Collections.nCopies(24, "CFX"), setCodes(completedLine(forgeDraft("CON"))));
+        assertEquals(Collections.nCopies(24, "CFX"), setCodes(forgeDraft("CON")));
     }
 
     /** A set named by its own code is recorded under that code. */
     @Test
     void aPlainSetCodeIsRecordedUnchanged() {
         String setCode = uniformBoosterSet();
-        assertEquals(Collections.nCopies(24, setCode), setCodes(completedLine(forgeDraft(setCode))));
+        assertEquals(Collections.nCopies(24, setCode), setCodes(forgeDraft(setCode)));
     }
 
     private static String completedLine(DraftWorkerMain.DraftResult result) {
@@ -193,8 +193,8 @@ class DraftWorkerMainTest {
     }
 
     /** The set code each booster of a completed draft is recorded under, in order. */
-    private static List<Object> setCodes(String line) {
-        return entries(transcript(line), "boosters").stream()
+    private static List<Object> setCodes(DraftWorkerMain.DraftResult result) {
+        return entries(transcript(completedLine(result)), "boosters").stream()
                 .map(booster -> booster.get("set_code"))
                 .toList();
     }
@@ -219,27 +219,7 @@ class DraftWorkerMainTest {
         PrintStream respOut = new PrintStream(new PipedOutputStream(respIn), true, StandardCharsets.UTF_8);
         BufferedReader stdin = new BufferedReader(new InputStreamReader(respIn, StandardCharsets.UTF_8));
 
-        Thread responder = new Thread(() -> {
-            try {
-                String line;
-                while ((line = reqReader.readLine()) != null) {
-                    if (!line.startsWith(DraftPickProtocol.PICK_REQUEST_SENTINEL)) {
-                        continue;
-                    }
-                    Map<?, ?> request = (Map<?, ?>) JSON.parse(
-                            line.substring(DraftPickProtocol.PICK_REQUEST_SENTINEL.length()));
-                    respOut.println(DraftPickProtocol.PICK_RESPONSE_SENTINEL + Json.object()
-                            .value("draft_id", request.get("draft_id"))
-                            .value("seat", request.get("seat"))
-                            .value("pack_number", request.get("pack_number"))
-                            .value("pick_number", request.get("pick_number"))
-                            .value("pick", ((Object[]) request.get("pack"))[0])
-                            .render());
-                }
-            } catch (IOException e) {
-                // The request pipe closed when the draft finished; expected.
-            }
-        });
+        Thread responder = new Thread(() -> answerWithFirstCards(reqReader, respOut));
         responder.setDaemon(true);
         responder.start();
 
@@ -262,5 +242,31 @@ class DraftWorkerMainTest {
         for (Map<String, Object> booster : boosters) {
             assertTrue(((Object[]) booster.get("picks")).length > 0, "every booster drained");
         }
+    }
+
+    /** Answer every pick request read from {@code requests} with its pack's first card. */
+    private static void answerWithFirstCards(BufferedReader requests, PrintStream responses) {
+        try {
+            String line;
+            while ((line = requests.readLine()) != null) {
+                if (line.startsWith(DraftPickProtocol.PICK_REQUEST_SENTINEL)) {
+                    responses.println(firstCardResponse((Map<?, ?>) JSON.parse(
+                            line.substring(DraftPickProtocol.PICK_REQUEST_SENTINEL.length()))));
+                }
+            }
+        } catch (IOException e) {
+            // The request pipe closed when the draft finished; expected.
+        }
+    }
+
+    /** The response picking the first card of the pack a parsed request holds. */
+    private static String firstCardResponse(Map<?, ?> fields) {
+        return DraftPickProtocol.PICK_RESPONSE_SENTINEL + Json.object()
+                .value("draft_id", fields.get("draft_id"))
+                .value("seat", fields.get("seat"))
+                .value("pack_number", fields.get("pack_number"))
+                .value("pick_number", fields.get("pick_number"))
+                .value("pick", ((Object[]) fields.get("pack"))[0])
+                .render();
     }
 }
