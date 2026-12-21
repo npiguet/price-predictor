@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from pathlib import Path
 
 import pytest
@@ -81,37 +82,29 @@ class TestSaveLoadRoundTrip:
         assert target.read_bytes() == latest.read_bytes()
 
 
+def _saved_with_extra_key(tmp_path: Path, key: str, shape: tuple[int, int]) -> Path:
+    """An encoder checkpoint re-saved with the non-encoder weight ``key`` sneaked in."""
+    cfg = _config()
+    ckpt = SealedEncoderStore().save_encoder(
+        SealedEncoderModel(cfg), cfg, tmp_path, version="tampered",
+    )
+    raw = torch.load(ckpt, weights_only=False)
+    raw["model_state_dict"][key] = torch.zeros(*shape)
+    raw["config"] = asdict(cfg)
+    torch.save(raw, ckpt)
+    return ckpt
+
+
 class TestLoadStrictness:
-    def test_raises_on_extra_label_head_key(self, tmp_path: Path):
-        cfg = _config()
-        store = SealedEncoderStore()
-        ckpt = store.save_encoder(SealedEncoderModel(cfg), cfg, tmp_path, version="v4")
-
-        # Tamper: re-save with a label-head key sneaked in.
-        from dataclasses import asdict
-        raw = torch.load(ckpt, weights_only=False)
-        raw["model_state_dict"]["label_heads.play_score.0.weight"] = (
-            torch.zeros(1, 2 * cfg.d_model)
-        )
-        raw["config"] = asdict(cfg)
-        torch.save(raw, ckpt)
+    @pytest.mark.parametrize(("key", "shape"), [
+        ("label_heads.play_score.0.weight", (1, 2 * _config().d_model)),
+        ("mlm_head.weight", (_config().vocab_size, _config().d_model)),
+    ], ids=["extra_label_head_key", "extra_mlm_head_key"])
+    def test_raises_on_extra_head_key(self, tmp_path: Path, key, shape):
+        ckpt = _saved_with_extra_key(tmp_path, key, shape)
 
         with pytest.raises(RuntimeError, match="non-encoder keys"):
-            store.load_encoder(ckpt)
-
-    def test_raises_on_extra_mlm_head_key(self, tmp_path: Path):
-        cfg = _config()
-        store = SealedEncoderStore()
-        ckpt = store.save_encoder(SealedEncoderModel(cfg), cfg, tmp_path, version="v5")
-        from dataclasses import asdict
-        raw = torch.load(ckpt, weights_only=False)
-        raw["model_state_dict"]["mlm_head.weight"] = torch.zeros(
-            cfg.vocab_size, cfg.d_model,
-        )
-        raw["config"] = asdict(cfg)
-        torch.save(raw, ckpt)
-        with pytest.raises(RuntimeError, match="non-encoder keys"):
-            store.load_encoder(ckpt)
+            SealedEncoderStore().load_encoder(ckpt)
 
     def test_raises_on_missing_file(self, tmp_path: Path):
         with pytest.raises(FileNotFoundError):
