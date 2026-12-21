@@ -14,7 +14,7 @@ from torch.utils.data import DataLoader
 from price_predictor.domain.tokenizer import MtgTokenizer
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.infrastructure.card_files import ConvertedCardLocator
-from sealed.infrastructure.match_outcomes_loader import EmbeddingTable
+from sealed.infrastructure.scorer_examples import EmbeddingTable
 
 
 @dataclass

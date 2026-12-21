@@ -15,11 +15,11 @@ from torch.utils.data import DataLoader
 from sealed.application.scorer_log import _log
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.infrastructure.corpus_files import iter_match_outcomes
-from sealed.infrastructure.match_outcomes_loader import (
+from sealed.infrastructure.scorer_examples import (
     EmbeddingTable,
     MatchTrainingExample,
     build_training_examples,
-    collate_training_examples,
+    example_loader,
 )
 
 if TYPE_CHECKING:
@@ -58,19 +58,10 @@ def _make_loaders(
     validation_examples: list[MatchTrainingExample],
     batch_size: int,
 ) -> tuple[DataLoader, DataLoader]:
-    training_loader = DataLoader(
-        training_examples,
-        batch_size=batch_size,
-        shuffle=True,
-        collate_fn=collate_training_examples,
+    return (
+        example_loader(training_examples, batch_size, shuffle=True),
+        example_loader(validation_examples, batch_size, shuffle=False),
     )
-    validation_loader = DataLoader(
-        validation_examples,
-        batch_size=batch_size,
-        shuffle=False,
-        collate_fn=collate_training_examples,
-    )
-    return training_loader, validation_loader
 
 
 def _set_normalization_stats(

@@ -11,7 +11,7 @@ import torch
 import torch.nn.functional as F
 
 from sealed.domain.deck_scorer import DeckScorer
-from sealed.infrastructure.match_outcomes_loader import EmbeddingTable, TrainingBatch
+from sealed.infrastructure.scorer_examples import EmbeddingTable, TrainingBatch
 
 
 @dataclass(frozen=True)

@@ -1,7 +1,7 @@
 """Resolve card names to converted-card files on disk.
 
 Centralises the sanitization, prefix-fallback lookup, and basic-land sets
-that previously lived (duplicated) in ``match_outcomes_loader`` and
+that previously lived (duplicated) in the scorer's example builder and
 ``playtest_scorer``. Both ``.txt`` (converted cards) and ``.npz``
 (card embeddings) live in the same letter-keyed directory layout, so a
 single locator handles both.

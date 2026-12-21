@@ -1,4 +1,5 @@
-"""Unit tests for the match-outcomes loader (parse match-outcomes.txt, build datasets)."""
+"""``scorer_examples``: match outcomes built into training examples over one
+embedding table, and batched by ``example_loader``."""
 
 from __future__ import annotations
 
@@ -10,11 +11,11 @@ import torch
 from sealed.domain.card_embedding_layout import total_dim
 from sealed.domain.deck import Deck
 from sealed.domain.match import MatchOutcome
-from sealed.infrastructure.match_outcomes_loader import (
+from sealed.infrastructure.scorer_examples import (
     EmbeddingTable,
     MatchTrainingExample,
     build_training_examples,
-    collate_training_examples,
+    example_loader,
 )
 
 D_MODEL = total_dim(256)
@@ -230,24 +231,30 @@ def _example(winners: int, losers: int, margin: int = 1) -> MatchTrainingExample
     )
 
 
-class TestCollateFunction:
+def _one_batch(examples):
+    """The single batch ``example_loader`` makes of ``examples``, in order."""
+    (batch,) = example_loader(examples, batch_size=len(examples), shuffle=False)
+    return batch
+
+
+class TestExampleLoaderBatches:
     def test_variable_length_padding(self):
         """Collate should pad to max length with boolean masks."""
-        batch = collate_training_examples([_example(5, 3), _example(8, 6)])
+        batch = _one_batch([_example(5, 3), _example(8, 6)])
         assert batch.winner_indices.shape == (2, 8)
         assert batch.loser_indices.shape == (2, 6)
         assert batch.winner_mask.shape == (2, 8)
         assert batch.loser_mask.shape == (2, 6)
 
     def test_mask_marks_real_cards_true(self):
-        batch = collate_training_examples([_example(3, 2), _example(5, 4)])
+        batch = _one_batch([_example(3, 2), _example(5, 4)])
         assert batch.winner_mask[0, :3].all()
         assert not batch.winner_mask[0, 3:].any()
         assert batch.winner_mask[1, :5].all()
 
     def test_collate_propagates_margin(self):
         """Per-example margin lands in batch.margins as float tensor."""
-        batch = collate_training_examples([_example(3, 2, margin=1), _example(4, 3, margin=4)])
+        batch = _one_batch([_example(3, 2, margin=1), _example(4, 3, margin=4)])
         assert batch.margins.dtype == torch.float
         assert batch.margins.shape == (2,)
         assert batch.margins.tolist() == [1.0, 4.0]

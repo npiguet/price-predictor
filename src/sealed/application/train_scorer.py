@@ -25,7 +25,7 @@ from sealed.application.scorer_training_loop import (
 from sealed.application.scorer_training_setup import _prepare
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.infrastructure.checkpoints import ScorerStore
-from sealed.infrastructure.match_outcomes_loader import EmbeddingTable
+from sealed.infrastructure.scorer_examples import EmbeddingTable
 
 
 @dataclass

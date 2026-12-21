@@ -31,7 +31,7 @@ from sealed.application.scorer_resume import (
 from sealed.application.scorer_training_context import _TrainingContext
 from sealed.infrastructure.card_files import ConvertedCardLocator
 from sealed.infrastructure.checkpoints import ScorerStore
-from sealed.infrastructure.match_outcomes_loader import EmbeddingTable
+from sealed.infrastructure.scorer_examples import EmbeddingTable
 
 if TYPE_CHECKING:
     from sealed.application.train_scorer import TrainScorerConfig

@@ -1,4 +1,11 @@
-"""Build PyTorch training datasets from parsed match outcomes."""
+"""Match outcomes as the deck scorer's training tensors.
+
+Hides how a match becomes a training example (each deck's non-basic cards as
+rows of one shared ``EmbeddingTable`` loaded from the ``.npz`` card embeddings,
+the margin, which matches are dropped and why) and how examples are padded and
+masked into batches. Splitting examples into training and validation sets is
+the trainer's (``sealed.application.scorer_dataset``).
+"""
 
 from __future__ import annotations
 
@@ -14,6 +21,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from torch.nn.utils.rnn import pad_sequence
+from torch.utils.data import DataLoader
 
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
 from sealed.domain.deck import Deck
@@ -21,10 +29,18 @@ from sealed.domain.deck_scorer import ScorerConfig
 from sealed.domain.match import MatchOutcome
 from sealed.infrastructure.card_files import ConvertedCardLocator
 
+__all__ = [
+    "EmbeddingTable",
+    "MatchTrainingExample",
+    "TrainingBatch",
+    "build_training_examples",
+    "example_loader",
+]
+
 _LOAD_WORKERS = 8
 
 
-class MatchDropReason(Enum):
+class _MatchDropReason(Enum):
     MISSING_CARD = "missing_card"
     EMPTY_AFTER_BASICS = "empty_after_basics"
 
@@ -147,10 +163,10 @@ class _ExampleBuilder:
     def build(self, outcomes: list[MatchOutcome]) -> list[MatchTrainingExample]:
         self._preload_embeddings(outcomes)
         examples: list[MatchTrainingExample] = []
-        drops: Counter[MatchDropReason] = Counter()
+        drops: Counter[_MatchDropReason] = Counter()
         for outcome in outcomes:
             result = self._resolve_match(outcome)
-            if isinstance(result, MatchDropReason):
+            if isinstance(result, _MatchDropReason):
                 drops[result] += 1
             else:
                 examples.append(result)
@@ -184,23 +200,23 @@ class _ExampleBuilder:
 
     def _resolve_match(
         self, outcome: MatchOutcome,
-    ) -> MatchTrainingExample | MatchDropReason:
+    ) -> MatchTrainingExample | _MatchDropReason:
         winner = self._resolve_deck(outcome.winner)
         loser = self._resolve_deck(outcome.loser)
         if winner is None or loser is None:
-            return MatchDropReason.MISSING_CARD
+            return _MatchDropReason.MISSING_CARD
         if not winner or not loser:
-            return MatchDropReason.EMPTY_AFTER_BASICS
+            return _MatchDropReason.EMPTY_AFTER_BASICS
         return MatchTrainingExample(
             winner_indices=torch.tensor(winner, dtype=torch.long),
             loser_indices=torch.tensor(loser, dtype=torch.long),
             margin=abs(outcome.wins_a - outcome.wins_b),
         )
 
-    def _report_drops(self, drops: Counter[MatchDropReason]) -> None:
+    def _report_drops(self, drops: Counter[_MatchDropReason]) -> None:
         if not drops:
             return
-        parts = [f"{reason.value}={drops[reason]}" for reason in MatchDropReason]
+        parts = [f"{reason.value}={drops[reason]}" for reason in _MatchDropReason]
         print(
             f"Skipped matches: {', '.join(parts)} "
             f"({len(self._missing)} unique missing cards)",
@@ -247,7 +263,7 @@ class _ExampleBuilder:
         self._missing.add(name)
 
 
-def collate_training_examples(batch: list[MatchTrainingExample]) -> TrainingBatch:
+def _collate(batch: list[MatchTrainingExample]) -> TrainingBatch:
     """Collate variable-length training examples into a padded batch."""
     winner_seqs = [ex.winner_indices for ex in batch]
     loser_seqs = [ex.loser_indices for ex in batch]
@@ -264,3 +280,11 @@ def collate_training_examples(batch: list[MatchTrainingExample]) -> TrainingBatc
 def _length_mask(sequences: list[torch.Tensor], padded_len: int) -> torch.Tensor:
     lengths = torch.tensor([s.size(0) for s in sequences])
     return torch.arange(padded_len)[None, :] < lengths[:, None]
+
+
+def example_loader(
+    examples: list[MatchTrainingExample], batch_size: int, *, shuffle: bool,
+) -> DataLoader:
+    """Batches of ``examples``, each a :class:`TrainingBatch`: each deck's card
+    rows padded to the batch's longest, with a mask of the real ones."""
+    return DataLoader(examples, batch_size=batch_size, shuffle=shuffle, collate_fn=_collate)
