@@ -186,9 +186,7 @@ def run_encode_cards(args: argparse.Namespace) -> int:
     use_case = EncodeCardsUseCase()
 
     result = use_case.execute(
-        EncodeCardsConfig(
-            cards_path=cards_path, clean=args.clean, card_embeddings_path=card_embeddings_path,
-        ),
+        EncodeCardsConfig(clean=args.clean),
         encoder,
         ConvertedCardLocator(cards_path, card_embeddings_path=card_embeddings_path),
         progress=_report_progress,

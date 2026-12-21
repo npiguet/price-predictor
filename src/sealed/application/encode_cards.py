@@ -11,11 +11,8 @@ from price_predictor.domain.card_text import ConvertedCardText
 
 @dataclass
 class EncodeCardsConfig:
-    cards_path: Path
+    #: Empty the embeddings tree before encoding, so every card is encoded again.
     clean: bool = False
-    #: Where the ``.npz`` files go, laid out like ``cards_path``; None puts
-    #: each beside its card.
-    card_embeddings_path: Path | None = None
 
 
 @dataclass
@@ -28,9 +25,9 @@ class EncodeCardsResult:
 class EncodeCardsUseCase:
     """Scan a directory of converted card .txt files and produce card embeddings.
 
-    ``cards`` is the converted-card tree (a ``ConvertedCardLocator`` over
-    ``config``'s two paths): it names each card's embedding slot and writes
-    the embeddings. Already-encoded cards (whose slot holds a file) are
+    ``cards`` is the converted-card tree (a ``ConvertedCardLocator``): it
+    knows where the cards and their embeddings are, names each card's
+    embedding slot and writes the embeddings. Already-encoded cards (whose slot holds a file) are
     skipped, and ``clean`` empties the embeddings tree first. Errors in
     individual cards are collected; processing continues.
     """

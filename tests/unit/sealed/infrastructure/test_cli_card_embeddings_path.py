@@ -144,8 +144,8 @@ def test_encode_cards_writes_the_embeddings_into_the_flag_s_tree(tmp_path, monke
     cache = tmp_path / "cache"
     seen = []
 
-    def execute(_self, config, encoder, store, progress=None):
-        seen.append(config)
+    def execute(_self, config, encoder, cards_tree, progress=None):
+        seen.extend(cards_tree.embedding_slots())
         return encode_cards.EncodeCardsResult(processed=1, skipped=0, errors=[])
 
     monkeypatch.setattr(encode_cards.EncodeCardsUseCase, "execute", execute)
@@ -163,7 +163,7 @@ def test_encode_cards_writes_the_embeddings_into_the_flag_s_tree(tmp_path, monke
         "--cards-path", str(cards), "--card-embeddings-path", str(cache),
     ])
     assert cli_encode_cards.run_encode_cards(args) == 0
-    assert seen[0].card_embeddings_path == cache and seen[0].cards_path == cards
+    assert seen == [(cards / "a" / "card_a.txt", cache / "a" / "card_a.npz")]
 
 
 def _stub_encoder(_path):

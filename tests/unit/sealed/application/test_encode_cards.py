@@ -20,7 +20,7 @@ def _execute(cards_dir, encoder, store, *, clean=False):
     cards = ConvertedCardLocator(cards_dir)
     cards.save_embedding = store.save
     return EncodeCardsUseCase().execute(
-        EncodeCardsConfig(cards_path=cards_dir, clean=clean),
+        EncodeCardsConfig(clean=clean),
         encoder,
         cards,
     )
@@ -211,7 +211,7 @@ class TestEmbeddingsApartFromTheCards:
 
     def _run(self, cards, embeddings, *, clean=False):
         return EncodeCardsUseCase().execute(
-            EncodeCardsConfig(cards_path=cards, clean=clean, card_embeddings_path=embeddings),
+            EncodeCardsConfig(clean=clean),
             _mock_encoder(np.ones(4, dtype=np.float32)),
             ConvertedCardLocator(cards, card_embeddings_path=embeddings),
         )
