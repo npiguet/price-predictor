@@ -286,28 +286,51 @@ _ANTHEM_COUNTS = {
 }
 
 
+def _anthem_counts(line: str, scenario: str) -> list[dict]:
+    """A scenario line's counts, under the variant ``all``."""
+    return [{"scenario": scenario, "relations": "all", "measure": name, "value": int(match[1])}
+            for name, pattern in _ANTHEM_COUNTS.items() if (match := pattern.search(line))]
+
+
+def _is_table_row(line: str) -> bool:
+    return line.startswith("| ") and not line.startswith("|---")
+
+
+class _AnthemLog:
+    """The anthem probe's console output read line by line: the scenario it is
+    in, its table's columns and the rows read so far."""
+
+    def __init__(self) -> None:
+        self.rows: list[dict] = []
+        self.scenario: str | None = None
+        self.columns: list[str] = []
+
+    def read(self, line: str) -> None:
+        if line.startswith("the anthem "):
+            self.scenario = "destroyed" if line.startswith("the anthem destroyed") else "leaves"
+            self.rows += _anthem_counts(line, self.scenario)
+        elif line.startswith("| relations |"):
+            self.columns = [cell.strip() for cell in line.strip("|").split("|")][1:]
+        elif _is_table_row(line) and self.columns:
+            self._read_table_row(line)
+
+    def _read_table_row(self, line: str) -> None:
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        self.rows += [{"scenario": self.scenario, "relations": cells[0], "measure": measure,
+                       "value": float(value)}
+                      for measure, value in zip(self.columns, cells[1:]) if value != "nan"]
+
+
 def anthem(report: Path) -> list[dict]:
     """The anthem probe's last run: one row per scenario (the anthem destroyed
     in an edited board, or leaving in the record itself), relation variant
     and measure, its counts under the variant ``all``."""
     lines = (report / "anthem" / "console.log").read_text(encoding="utf-8").splitlines()
     start = max(i for i, line in enumerate(lines) if _ANTHEM_RUN in line)
-    rows, scenario, columns = [], None, []
+    log = _AnthemLog()
     for line in lines[start:]:
-        if line.startswith("the anthem "):
-            scenario = "destroyed" if line.startswith("the anthem destroyed") else "leaves"
-            rows += [{"scenario": scenario, "relations": "all", "measure": name,
-                      "value": int(match[1])}
-                     for name, pattern in _ANTHEM_COUNTS.items()
-                     if (match := pattern.search(line))]
-        elif line.startswith("| relations |"):
-            columns = [cell.strip() for cell in line.strip("|").split("|")][1:]
-        elif line.startswith("| ") and not line.startswith("|---") and columns:
-            cells = [cell.strip() for cell in line.strip("|").split("|")]
-            rows += [{"scenario": scenario, "relations": cells[0], "measure": measure,
-                      "value": float(value)}
-                     for measure, value in zip(columns, cells[1:]) if value != "nan"]
-    return rows
+        log.read(line)
+    return log.rows
 
 
 def relation_size(reports_run: Path) -> list[dict]:
