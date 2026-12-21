@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * The live model-pilot side-channel of the draft worker
@@ -82,18 +83,21 @@ final class DraftPickProtocol {
             Optional<Integer> seat = intField(fields, "seat");
             Optional<Integer> pack = intField(fields, "pack_number");
             Optional<Integer> pick = intField(fields, "pick_number");
-            if (seat.isEmpty() || pack.isEmpty() || pick.isEmpty()) {
+            if (Stream.of(seat, pack, pick).anyMatch(Optional::isEmpty)) {
                 return Optional.empty();
             }
             return Optional.of(new PickPosition(draftId, seat.get(), pack.get(), pick.get()));
         }
 
         private static Optional<Integer> intField(Map<String, Object> fields, String key) {
-            if (fields.get(key) instanceof Long value
-                    && value >= Integer.MIN_VALUE && value <= Integer.MAX_VALUE) {
+            if (fields.get(key) instanceof Long value && fitsAnInt(value)) {
                 return Optional.of(value.intValue());
             }
             return Optional.empty();
+        }
+
+        private static boolean fitsAnInt(long value) {
+            return value >= Integer.MIN_VALUE && value <= Integer.MAX_VALUE;
         }
 
         @Override
@@ -225,10 +229,19 @@ final class DraftPickProtocol {
         return pick.card();
     }
 
-    static String formatAbandoned(String draftId, String reason) {
-        return ABANDONED_SENTINEL + Json.object()
-                .value("draft_id", draftId)
-                .value("reason", reason == null ? "" : reason)
-                .render();
+    /**
+     * A draft the worker gives up on a fault it detected, and why.
+     *
+     * @param reason the fault's message, or null when it has none
+     */
+    record Abandonment(String draftId, String reason) {
+
+        /** The {@code <<DRAFT-ABANDONED>>} line (contracts/pick-protocol.md). */
+        String toWireLine() {
+            return ABANDONED_SENTINEL + Json.object()
+                    .value("draft_id", draftId)
+                    .value("reason", reason == null ? "" : reason)
+                    .render();
+        }
     }
 }

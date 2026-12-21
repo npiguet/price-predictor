@@ -45,7 +45,7 @@ class DraftPickProtocolTest {
     @Test
     void anAbandonedLineNamesTheDraftAndTheReason() {
         assertEquals("<<DRAFT-ABANDONED>>{\"draft_id\":\"d1\",\"reason\":\"pick 'X' not in held pack\"}",
-                DraftPickProtocol.formatAbandoned("d1", "pick 'X' not in held pack"));
+                new DraftPickProtocol.Abandonment("d1", "pick 'X' not in held pack").toWireLine());
     }
 
     @Test

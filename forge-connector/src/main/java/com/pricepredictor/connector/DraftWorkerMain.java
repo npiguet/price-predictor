@@ -1,5 +1,6 @@
 package com.pricepredictor.connector;
 
+import com.pricepredictor.connector.DraftPickProtocol.Abandonment;
 import com.pricepredictor.connector.DraftPickProtocol.DraftAbandonedException;
 import com.pricepredictor.connector.DraftPickProtocol.DraftAbortedException;
 import com.pricepredictor.connector.DraftPickProtocol.PickChannel;
@@ -10,8 +11,6 @@ import forge.gamemodes.limited.LimitedPoolType;
 import forge.item.SealedTemplate;
 import forge.item.generation.UnOpenedProduct;
 import forge.util.MyRandom;
-
-import static com.pricepredictor.connector.DraftPickProtocol.formatAbandoned;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -213,7 +212,8 @@ public class DraftWorkerMain {
             return new DraftResult.Abandoned();
         } catch (DraftAbandonedException e) {
             // Worker-detected fault: tell the supervisor (it logs + counts it).
-            settings.channel().out().println(formatAbandoned(draftId, e.getMessage()));
+            settings.channel().out().println(
+                    new Abandonment(draftId, e.getMessage()).toWireLine());
             settings.channel().out().flush();
             return new DraftResult.Abandoned();
         }
