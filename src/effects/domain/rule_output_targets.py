@@ -167,6 +167,12 @@ def _row_indicators(layout: RecordHeadLayout, derive: Callable, output: str,
     return [float(sum(given))]
 
 
+def _read_per_entity(output: str) -> bool:
+    """Whether ``output`` is read on the row's entities rather than on the
+    record as a whole: the affected output, an entity field or a reading."""
+    return output == AFFECTED_OUTPUT or output in FIELDS_BY_NAME or output in READINGS
+
+
 class RecordIndicators:
     """One rule-test record's indicators for each output it is read for:
     the targets and the slotted subjects derived once, the first time a
@@ -184,7 +190,7 @@ class RecordIndicators:
         read, as for an output no shipped head carries."""
         if not reads_output(output):
             return None
-        if output != AFFECTED_OUTPUT and output not in FIELDS_BY_NAME and output not in READINGS:
+        if not _read_per_entity(output):
             return record_indicators(output, self.record)
         seen = [found for found in (self._at(output, entity) for entity in entities)
                 if found is not None]
