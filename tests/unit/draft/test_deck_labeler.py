@@ -59,12 +59,18 @@ def test_batched_picker_matches_per_pool() -> None:
     batched = lab.build_and_score_many(pools)
 
     assert len(batched) == len(pools)
-    for (s_deck, s_score), (b_deck, b_score) in zip(single, batched):
-        assert s_deck == b_deck  # identical picked cards
-        if s_score is None:
-            assert b_score is None
-        else:
-            assert b_score is not None and abs(s_score - b_score) < 1e-4
+    assert [deck for deck, _ in batched] == [deck for deck, _ in single]  # identical picks
+    for (_, single_score), (_, batched_score) in zip(single, batched):
+        _assert_same_score(single_score, batched_score)
+
+
+def _assert_same_score(single: float | None, batched: float | None) -> None:
+    """Both builds failed (no score), or both scored within 1e-4."""
+    if single is None:
+        assert batched is None
+        return
+    assert batched is not None
+    assert abs(single - batched) < 1e-4
 
 
 def test_too_small_pool_fails_in_batch() -> None:
