@@ -150,21 +150,43 @@ def sample_weights(
     texts = [text_of(record) for record in records]
     if games is None:
         games = TextGames.of(records, text_of)
+    out = [1.0] * len(records)
+    for members in _class_members(records, class_of).values():
+        _weigh_by_rarity(members, texts, games, out)
+        _normalise_to_mean_one(members, out)
+    return out
+
+
+def _one_class(record: EffectRecord) -> str:
+    return ""
+
+
+def _class_members(records: Sequence[EffectRecord], class_of) -> dict[str, list[int]]:
+    """The indices of ``records`` in each class, classes in first-seen order."""
+    key = class_of if class_of is not None else _one_class
     by_class: dict[str, list[int]] = defaultdict(list)
     for i, record in enumerate(records):
-        by_class[class_of(record) if class_of is not None else ""].append(i)
-    out = [1.0] * len(records)
-    for members in by_class.values():
-        present = {texts[i] for i in members if texts[i] is not None}
-        weights = rarity_weights({text: games.games(text) for text in present})
+        by_class[key(record)].append(i)
+    return by_class
+
+
+def _weigh_by_rarity(
+    members: list[int], texts: list[str | None], games: TextGames, out: list[float],
+) -> None:
+    """Set each of ``members`` that has a text to its capped rarity weight
+    within the class; one with none keeps its weight of one."""
+    present = {texts[i] for i in members if texts[i] is not None}
+    weights = rarity_weights({text: games.games(text) for text in present})
+    for i in members:
+        if texts[i] is not None:
+            out[i] = weights.get(texts[i], 1.0)
+
+
+def _normalise_to_mean_one(members: list[int], out: list[float]) -> None:
+    mean = sum(out[i] for i in members) / len(members)
+    if mean > 0:
         for i in members:
-            if texts[i] is not None:
-                out[i] = weights.get(texts[i], 1.0)
-        mean = sum(out[i] for i in members) / len(members)
-        if mean > 0:
-            for i in members:
-                out[i] /= mean
-    return out
+            out[i] /= mean
 
 
 @dataclass(frozen=True, slots=True)
