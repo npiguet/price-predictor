@@ -33,6 +33,9 @@ curl -s "${H[@]}" "https://api.codescene.io/v2/projects/87853/analyses/latest/fi
 - The cloud analysis is of a past commit (`analysis_repo_revisions[0].revision`). Before naming
   the worst files, run `git diff --stat <that revision> HEAD` and re-score with `cs review` every
   changed file among the candidates: a file refactored since then still ranks at its old score.
+- **Leave `.specify/` out** of every ranking and every refactor: it is spec-kit's vendored
+  tooling, not our code, and a spec-kit upgrade overwrites it (the user, 2026-12-21). "All files"
+  means all files outside `.specify/`.
 - "Worst" means lowest score unless the user says otherwise. When they ask what is worth fixing,
   weigh in `hotspot` and `change_frequency`: a low score in a script nobody edits costs little.
 
