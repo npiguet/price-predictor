@@ -40,12 +40,15 @@ class FakeProcess:
     def wait(self, timeout: float | None = None):
         """``Popen.wait``'s signature and its ``TimeoutExpired`` on a timeout."""
         if self._hang:
-            deadline = None if timeout is None else time.monotonic() + timeout
-            while not self._terminated:
-                if deadline is not None and time.monotonic() >= deadline:
-                    raise subprocess.TimeoutExpired(f"fake process {self.pid}", timeout)
-                time.sleep(0.01)
+            self._wait_for_termination(timeout)
         return self.returncode
+
+    def _wait_for_termination(self, timeout: float | None) -> None:
+        deadline = None if timeout is None else time.monotonic() + timeout
+        while not self._terminated:
+            if deadline is not None and time.monotonic() >= deadline:
+                raise subprocess.TimeoutExpired(f"fake process {self.pid}", timeout)
+            time.sleep(0.01)
 
     def terminate(self):
         self._terminated = True
@@ -118,13 +121,41 @@ def phase_b_setup(tmp_path: Path):
     enables real Phase B forward passes in tests.
     """
     encoder_d_model = 16
+    encoder_dir = tmp_path / "encoder"
+    encoder_cfg = _save_tiny_price_encoder(encoder_dir, encoder_d_model)
+
+    cards_dir = tmp_path / "cards"
+    card_dim = total_dim(encoder_d_model)
+    card_names = _write_phase_b_cards(cards_dir, card_dim)
+
+    outcomes = tmp_path / "outcomes.txt"
+    _write_phase_b_outcomes(outcomes, card_names)
+
+    scorer_cfg = ScorerConfig(d_model=card_dim)
+    phase_a_path = tmp_path / "phase_a.pt"
+    _save_phase_a_scorer(phase_a_path, scorer_cfg, {
+        "lr": 1e-5, "card_encoder_lr": 0.0, "patience": 5,
+        "outcomes_path": str(outcomes), "cards_path": str(cards_dir),
+    })
+
+    return {
+        "encoder_checkpoint": encoder_dir / "latest.pt",
+        "vocab_path": encoder_dir / "vocab.txt",
+        "cards_dir": cards_dir,
+        "outcomes_file": outcomes,
+        "phase_a_checkpoint": phase_a_path,
+        "scorer_config": scorer_cfg,
+        "encoder_config": encoder_cfg,
+    }
+
+
+def _save_tiny_price_encoder(encoder_dir: Path, d_model: int) -> TransformerConfig:
+    """Save a tiny price encoder and a ``vocab.txt`` beside it; return its config."""
     encoder_cfg = TransformerConfig(
-        d_model=encoder_d_model, n_layers=1, n_heads=2, ff_dim=32,
+        d_model=d_model, n_layers=1, n_heads=2, ff_dim=32,
         max_seq_len=32, vocab_size=64, dropout=0.0,
     )
-    encoder = CardPriceTransformerModel(encoder_cfg)
-    encoder_dir = tmp_path / "encoder"
-    save_model(encoder, encoder_cfg, encoder_dir, version="v1")
+    save_model(CardPriceTransformerModel(encoder_cfg), encoder_cfg, encoder_dir, version="v1")
     vocab = {"[PAD]": 0, "[UNK]": 1}
     extras = [
         "creature", "instant", "land", "sorcery", "type", "types", "mana",
@@ -133,12 +164,14 @@ def phase_b_setup(tmp_path: Path):
     for token in extras:
         vocab[token] = len(vocab)
     save_vocabulary(vocab, encoder_dir / "vocab.txt")
+    return encoder_cfg
 
-    cards_dir = tmp_path / "cards"
-    cards_dir.mkdir()
+
+def _write_phase_b_cards(cards_dir: Path, card_dim: int) -> list[str]:
+    """Write 10 cards, each a ``.npz`` embedding and a converted ``.txt``,
+    under one letter directory; return their names."""
     letter_dir = cards_dir / "c"
-    letter_dir.mkdir()
-    card_dim = total_dim(encoder_d_model)
+    letter_dir.mkdir(parents=True)
     rng = np.random.default_rng(7)
     card_names: list[str] = []
     for i in range(10):
@@ -154,47 +187,36 @@ def phase_b_setup(tmp_path: Path):
             f"name: {name}\ntypes: creature\nmana cost: none\n",
             encoding="utf-8",
         )
+    return card_names
 
-    outcomes = tmp_path / "outcomes.txt"
+
+def _write_phase_b_outcomes(outcomes: Path, card_names: list[str]) -> None:
+    """Write 10 matches of two 4-card decks drawn from ``card_names``."""
     lines: list[str] = []
-    rng2 = np.random.default_rng(11)
+    rng = np.random.default_rng(11)
     for _ in range(10):
-        deck_a = list(rng2.choice(card_names, 4, replace=False))
-        deck_b = list(rng2.choice(card_names, 4, replace=False))
+        deck_a = list(rng.choice(card_names, 4, replace=False))
+        deck_b = list(rng.choice(card_names, 4, replace=False))
         lines.append(
             "2026-04-22T14:30:05Z;fixture;RVR;forge-best;forge-3sub;"
             f"{'|'.join(deck_a)};{'|'.join(deck_b)};AA;BA;12"
         )
     outcomes.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
-    scorer_cfg = ScorerConfig(d_model=card_dim)
+
+def _save_phase_a_scorer(path: Path, scorer_cfg: ScorerConfig, training_config: dict) -> None:
     scorer = DeckScorer(scorer_cfg)
-    optimizer = torch.optim.AdamW(scorer.parameters(), lr=1e-3)
-    phase_a_path = tmp_path / "phase_a.pt"
     ScorerStore().save_checkpoint(
         ScorerSnapshot(
             scorer,
-            optimizer,
+            torch.optim.AdamW(scorer.parameters(), lr=1e-3),
             epoch=0,
             best_scorer_accuracy=0.5,
             config=scorer_cfg,
-            training_config={
-            "lr": 1e-5, "card_encoder_lr": 0.0, "patience": 5,
-            "outcomes_path": str(outcomes), "cards_path": str(cards_dir),
-        },
+            training_config=training_config,
         ),
-        phase_a_path,
+        path,
     )
-
-    return {
-        "encoder_checkpoint": encoder_dir / "latest.pt",
-        "vocab_path": encoder_dir / "vocab.txt",
-        "cards_dir": cards_dir,
-        "outcomes_file": outcomes,
-        "phase_a_checkpoint": phase_a_path,
-        "scorer_config": scorer_cfg,
-        "encoder_config": encoder_cfg,
-    }
 
 
 def _write_outcomes(tmp_path: Path, n_matches: int, n_cards_per_deck: int) -> Path:
