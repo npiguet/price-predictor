@@ -7,7 +7,7 @@ reads shards and drives Forge.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from itertools import chain
@@ -213,12 +213,19 @@ def qualifying_cards(
             card_name(entity, card_of_script)
             for entity in source_entities(record.state, keys)
         }
-        if card_of_script is not None:
-            credited |= {
-                name for key in keys
-                if (name := card_of_script(key.script_file)) is not None
-            }
+        credited |= _acting_script_cards(keys, card_of_script)
     return credited
+
+
+def _acting_script_cards(keys, card_of_script: CardOfScript | None) -> set[str]:
+    """The cards the acting scripts ``keys`` are, under ``card_of_script``;
+    none without it."""
+    if card_of_script is None:
+        return set()
+    return {
+        name for key in keys
+        if (name := card_of_script(key.script_file)) is not None
+    }
 
 
 def cards_shown(
@@ -279,27 +286,47 @@ def rank_by_consult(
     return ranked
 
 
+@dataclass(frozen=True)
+class RoundCharge:
+    """The units a round's stalls are charged to: those its games showed
+    (``decked``), and those its decks held (``written``), which a worker
+    drawing its decks with replacement may never have played."""
+
+    decked: set[str]
+    written: set[str]
+
+    def stalled(self, name: str, unit: CoverageUnit, no_progress_rounds: int) -> bool:
+        """Count one round without progress against ``unit``, and whether
+        that stalls it: a round in ``decked`` as a round without progress, one
+        only in ``written`` as an unseen round; any other unit sat the round
+        out."""
+        if name in self.decked:
+            unit.rounds_unseen = 0
+            unit.rounds_without_progress += 1
+            return unit.rounds_without_progress >= no_progress_rounds
+        if name in self.written:
+            unit.rounds_unseen += 1
+            return unit.rounds_unseen >= UNSEEN_RETIRE_FACTOR * no_progress_rounds
+        return False
+
+
 def retire_stalled(
     coverage: Mapping[str, CoverageUnit],
     previous: Mapping[str, int],
+    charge: RoundCharge,
     *,
     no_progress_rounds: int,
-    decked: Collection[str],
-    written: Collection[str] | None = None,
 ) -> list[str]:
     """Retire units that gained no qualifying record this round (FR-050).
 
-    Only units in ``decked``, the ones this round's games showed, can stall:
-    at the defaults most cards sit out any given round, and a worker draws its
-    decks with replacement, so about one written deck in seven is never
-    played; counting either against a card would retire it untried. Required
-    rather than defaulted to everything for that reason. A unit in
-    ``written`` (the round's decks; ``decked`` when not given) but not in
-    ``decked`` counts an unseen round instead, and retires after
+    Only units in ``charge.decked``, the ones this round's games showed, can
+    stall: at the defaults most cards sit out any given round, and a worker
+    draws its decks with replacement, so about one written deck in seven is
+    never played; counting either against a card would retire it untried. A
+    unit in ``charge.written`` (the round's decks) but not in ``decked``
+    counts an unseen round instead, and retires after
     ``UNSEEN_RETIRE_FACTOR × no_progress_rounds`` of them in a row.
     """
-    decked_names = frozenset(decked)
-    written_names = decked_names if written is None else frozenset(written)
     retired: list[str] = []
     for name, unit in coverage.items():
         if unit.retired:
@@ -307,17 +334,7 @@ def retire_stalled(
         if unit.progress > previous.get(name, 0):
             unit.rounds_without_progress = 0
             unit.rounds_unseen = 0
-            continue
-        if name in decked_names:
-            unit.rounds_unseen = 0
-            unit.rounds_without_progress += 1
-            stalled = unit.rounds_without_progress >= no_progress_rounds
-        elif name in written_names:
-            unit.rounds_unseen += 1
-            stalled = unit.rounds_unseen >= UNSEEN_RETIRE_FACTOR * no_progress_rounds
-        else:
-            continue
-        if stalled:
+        elif charge.stalled(name, unit, no_progress_rounds):
             unit.retired = True
             retired.append(name)
     return retired

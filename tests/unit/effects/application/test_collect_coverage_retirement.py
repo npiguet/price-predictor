@@ -16,6 +16,7 @@ from effects.application.collect_coverage import (
 from effects.domain.coverage import (
     CardCoverage,
     ConsultVerdict,
+    RoundCharge,
     is_complete,
     retire_stalled,
 )
@@ -29,7 +30,8 @@ class TestRetirement:
     def test_a_card_that_gained_a_record_resets_its_counter(self):
         coverage = {"a": CardCoverage("a", records=5, rounds_without_progress=2)}
         retire_stalled(
-            coverage, {"a": 3}, no_progress_rounds=3, decked={"a"},
+            coverage, {"a": 3}, RoundCharge({"a"}, {"a"}),
+            no_progress_rounds=3,
         )
         assert coverage["a"].rounds_without_progress == 0
         assert not coverage["a"].retired
@@ -38,11 +40,13 @@ class TestRetirement:
         coverage = {"a": CardCoverage("a", records=0)}
         for _ in range(DEFAULT_NO_PROGRESS_ROUNDS - 1):
             retire_stalled(
-                coverage, {"a": 0}, no_progress_rounds=3, decked={"a"},
+                coverage, {"a": 0}, RoundCharge({"a"}, {"a"}),
+                no_progress_rounds=3,
             )
             assert not coverage["a"].retired
         retired = retire_stalled(
-            coverage, {"a": 0}, no_progress_rounds=3, decked={"a"},
+            coverage, {"a": 0}, RoundCharge({"a"}, {"a"}),
+            no_progress_rounds=3,
         )
         assert coverage["a"].retired
         assert retired == ["a"]
@@ -50,7 +54,8 @@ class TestRetirement:
     def test_an_already_retired_card_is_not_retired_twice(self):
         coverage = {"a": CardCoverage("a", retired=True)}
         assert retire_stalled(
-            coverage, {"a": 0}, no_progress_rounds=1, decked={"a"},
+            coverage, {"a": 0}, RoundCharge({"a"}, {"a"}),
+            no_progress_rounds=1,
         ) == []
 
     def test_the_run_terminates_once_every_card_is_done(self):
@@ -178,8 +183,8 @@ class TestOnlyDeckedCardsCountAStalledRound:
 
         for _ in range(5):
             retire_stalled(
-                coverage, {"undecked": 0}, no_progress_rounds=1,
-                decked=frozenset(),
+                coverage, {"undecked": 0}, RoundCharge(frozenset(), frozenset()),
+                no_progress_rounds=1,
             )
 
         assert coverage["undecked"].rounds_without_progress == 0
@@ -207,12 +212,9 @@ class TestOnlyDeckedCardsCountAStalledRound:
         seen = []
         real = collection_rounds.retire_stalled
 
-        def _spy(coverage, previous, *, no_progress_rounds, decked, written):
-            seen.append(frozenset(written))
-            return real(
-                coverage, previous, no_progress_rounds=no_progress_rounds,
-                decked=decked, written=written,
-            )
+        def _spy(coverage, previous, charge, *, no_progress_rounds):
+            seen.append(frozenset(charge.written))
+            return real(coverage, previous, charge, no_progress_rounds=no_progress_rounds)
 
         with patch.object(collect_coverage, "consult_castability", return_value={}), \
              patch.object(collection_rounds, "retire_stalled", _spy):
@@ -265,9 +267,9 @@ class TestARoundChargesTheCardsItsGamesShowed:
         calls = []
         real = collection_rounds.retire_stalled
 
-        def _spy(coverage, previous, **kwargs):
-            calls.append(kwargs)
-            return real(coverage, previous, **kwargs)
+        def _spy(coverage, previous, charge, **kwargs):
+            calls.append(charge)
+            return real(coverage, previous, charge, **kwargs)
 
         with patch.object(collect_coverage, "consult_castability", return_value={}), \
                 patch.object(collection_rounds, "retire_stalled", _spy), \
@@ -280,5 +282,5 @@ class TestARoundChargesTheCardsItsGamesShowed:
             ))
 
         first = calls[0]
-        assert first["written"] == {"shown", "unseen"}
-        assert first["decked"] == {"shown"}
+        assert first.written == {"shown", "unseen"}
+        assert first.decked == {"shown"}

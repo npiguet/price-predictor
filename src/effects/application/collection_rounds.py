@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, NamedTuple, Protocol
 
 from effects.application.collector_common import record_damaged_shards
-from effects.domain.coverage import CoverageUnit, is_complete, retire_stalled
+from effects.domain.coverage import CoverageUnit, RoundCharge, is_complete, retire_stalled
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -34,16 +34,6 @@ class RoundDecks(NamedTuple):
 
     decks: list[list[str]]
     rules: list[str | None] | None = None
-
-
-@dataclass(frozen=True)
-class RoundCharge:
-    """The units a round's stalls are charged to: those its games showed
-    (``decked``), and those its decks held (``written``), which a worker
-    drawing its decks with replacement may never have played."""
-
-    decked: set[str]
-    written: set[str]
 
 
 @dataclass(frozen=True)
@@ -209,7 +199,7 @@ def _settle(
     rounds.after_count(supervisor)
     charge = rounds.charged(cards, shown)
     retired = retire_stalled(
-        rounds.units, played.previous, no_progress_rounds=played.plan.no_progress_rounds,
-        decked=charge.decked, written=charge.written,
+        rounds.units, played.previous, charge,
+        no_progress_rounds=played.plan.no_progress_rounds,
     )
     logger.info("%s", rounds.summary(played.round_number, retired))

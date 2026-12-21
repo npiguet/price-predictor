@@ -23,7 +23,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
 from effects.application.collection_rounds import (
-    RoundCharge,
     RoundDecks,
     RoundPlan,
     play_rounds,
@@ -63,7 +62,7 @@ from effects.domain.altered_card_scripts import (
 )
 from effects.domain.card_names import fold_card_name
 from effects.domain.card_printings import ExcludedCards
-from effects.domain.coverage import DeckCandidate, is_complete
+from effects.domain.coverage import DeckCandidate, RoundCharge, is_complete
 from effects.domain.directed_polarities import DirectedForkGames
 from effects.domain.rule_outcomes import (
     CARD_TYPES,

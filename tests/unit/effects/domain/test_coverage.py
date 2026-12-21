@@ -13,6 +13,7 @@ from effects.domain.coverage import (
     UNSEEN_RETIRE_FACTOR,
     CardCoverage,
     ConsultVerdict,
+    RoundCharge,
     deck_weights,
     qualifying_cards,
     rank_by_consult,
@@ -237,8 +238,8 @@ class TestOnlyPlayedDecksCountAStalledRound:
         coverage = {"unplayed": CardCoverage("unplayed")}
 
         retire_stalled(
-            coverage, {"unplayed": 0}, no_progress_rounds=1,
-            decked=frozenset(), written=frozenset({"unplayed"}),
+            coverage, {"unplayed": 0}, RoundCharge(frozenset(), frozenset({"unplayed"})),
+            no_progress_rounds=1,
         )
 
         assert coverage["unplayed"].rounds_without_progress == 0
@@ -248,8 +249,8 @@ class TestOnlyPlayedDecksCountAStalledRound:
         coverage = {"shown": CardCoverage("shown")}
 
         retired = retire_stalled(
-            coverage, {"shown": 0}, no_progress_rounds=1,
-            decked=frozenset({"shown"}), written=frozenset({"shown"}),
+            coverage, {"shown": 0}, RoundCharge(frozenset({"shown"}), frozenset({"shown"})),
+            no_progress_rounds=1,
         )
 
         assert retired == ["shown"]
@@ -258,14 +259,14 @@ class TestOnlyPlayedDecksCountAStalledRound:
         coverage = {"never": CardCoverage("never")}
         for _ in range(UNSEEN_RETIRE_FACTOR * 2 - 1):
             retire_stalled(
-                coverage, {"never": 0}, no_progress_rounds=2,
-                decked=frozenset(), written=frozenset({"never"}),
+                coverage, {"never": 0}, RoundCharge(frozenset(), frozenset({"never"})),
+                no_progress_rounds=2,
             )
         assert not coverage["never"].retired
 
         retire_stalled(
-            coverage, {"never": 0}, no_progress_rounds=2,
-            decked=frozenset(), written=frozenset({"never"}),
+            coverage, {"never": 0}, RoundCharge(frozenset(), frozenset({"never"})),
+            no_progress_rounds=2,
         )
 
         assert coverage["never"].retired
