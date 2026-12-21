@@ -23,8 +23,8 @@ from price_predictor.infrastructure.transformer_store import save_model
 from sealed.application.train_scorer import TrainScorerConfig, TrainScorerUseCase
 from sealed.domain.card_embedding_layout import FEATURE_COUNT, IS_LAND, total_dim
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
+from sealed.infrastructure.checkpoints import ScorerSnapshot, ScorerStore
 from sealed.infrastructure.cli_encode_cards import run_encode_cards
-from sealed.infrastructure.scorer_store import ScorerSnapshot, ScorerStore
 
 _ENCODER_D_MODEL = 16
 

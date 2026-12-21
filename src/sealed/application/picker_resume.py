@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any
 import torch
 
 from sealed.domain.deck_picker import DeckPicker
-from sealed.infrastructure.picker_store import PickerStore
+from sealed.infrastructure.checkpoints import PickerStore
 
 if TYPE_CHECKING:
     from sealed.application.train_picker import TrainPickerConfig

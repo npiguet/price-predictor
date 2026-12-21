@@ -13,7 +13,7 @@ WIDTH = 40  # 8 text + 32 deterministic features
 
 def make_scorer_checkpoint(path, width=WIDTH):
     from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
-    from sealed.infrastructure.scorer_store import ScorerSnapshot, ScorerStore
+    from sealed.infrastructure.checkpoints import ScorerSnapshot, ScorerStore
     cfg = ScorerConfig(
         d_model=width, n_layers=1, n_heads=2, n_seeds=2, d_ff=32,
         mlp_hidden=16, dropout=0.0,
@@ -56,7 +56,7 @@ def make_cards(cards_dir, n_nonlands=25, n_lands=5):
 
 def make_picker_checkpoint(path, *, training_config=None, seed=7):
     from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
-    from sealed.infrastructure.picker_store import PickerSnapshot, PickerStore
+    from sealed.infrastructure.checkpoints import PickerSnapshot, PickerStore
     torch.manual_seed(seed)
     cfg = DeckPickerConfig(embedding_dim=WIDTH, n_layers=1, n_heads=2, d_ff=32)
     model = DeckPicker(cfg)

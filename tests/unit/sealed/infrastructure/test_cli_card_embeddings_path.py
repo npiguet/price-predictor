@@ -149,7 +149,7 @@ def test_encode_cards_writes_the_embeddings_into_the_flag_s_tree(tmp_path, monke
         return encode_cards.EncodeCardsResult(processed=1, skipped=0, errors=[])
 
     monkeypatch.setattr(encode_cards.EncodeCardsUseCase, "execute", execute)
-    monkeypatch.setattr(cli_encode_cards, "_load_encoder_for_encode_cards", _stub_encoder)
+    monkeypatch.setattr("sealed.infrastructure.checkpoints.load_card_encoder", _stub_encoder)
     monkeypatch.setattr("price_predictor.infrastructure.tokenizer_store.load_tokenizer",
                         lambda _path: object())
     monkeypatch.setattr("sealed.domain.card_encoder.CardEncoder",

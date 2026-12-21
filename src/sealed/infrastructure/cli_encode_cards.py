@@ -61,32 +61,13 @@ def _build_encode_cards_parser(subparsers) -> None:
     )
 
 
-def _load_encoder_for_encode_cards(encoder_path: Path):
-    """Dispatch encoder loading by checkpoint shape.
-
-    Sealed encoders carry ``n_pool_queries`` in their stored config; the
-    price encoder does not. Picking by config schema lets the
-    same ``encode-cards`` command consume both checkpoint families
-    without a separate flag (FR-027).
-    """
-    import torch
-
-    raw = torch.load(encoder_path, map_location="cpu", weights_only=False)
-    config_dict = raw.get("config")
-    if isinstance(config_dict, dict) and "n_pool_queries" in config_dict:
-        from sealed.infrastructure.encoder_store import SealedEncoderStore
-        return SealedEncoderStore().load_encoder(encoder_path)
-    from price_predictor.infrastructure.transformer_store import load_model
-    return load_model(encoder_path)
-
-
 def _model_from_scorer(scorer_path: Path):
     """The encoder a Phase B scorer checkpoint carries, sealed or price
     encoder, as ``(model, config)``; exit 2 when the checkpoint is missing,
     lacks an entry or is Phase A."""
     from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
     from sealed.application.scorer_encoder_loading import _build_encoder_from_config
-    from sealed.infrastructure.scorer_store import ScorerStore
+    from sealed.infrastructure.checkpoints import ScorerStore
 
     if not scorer_path.exists():
         print(f"Error: Scorer checkpoint not found: {scorer_path}", file=sys.stderr)
@@ -115,7 +96,9 @@ def _model_from_encoder(encoder_path: Path):
     if not encoder_path.exists():
         print(f"Error: Encoder model not found: {encoder_path}", file=sys.stderr)
         return 2
-    return _load_encoder_for_encode_cards(encoder_path)
+    from sealed.infrastructure.checkpoints import load_card_encoder
+
+    return load_card_encoder(encoder_path)
 
 
 def _load_encode_model(args: argparse.Namespace):

@@ -1,8 +1,8 @@
 """Save and load draft-agent checkpoints (.pt files).
 
-Mirrors ``sealed/infrastructure/picker_store.py``: ``model_state_dict`` +
-``config`` + ``epoch`` + ``best_validation_loss`` + optimizer state + training
-metadata. The draft agent additionally stores the critic-target
+Mirrors the sealed picker checkpoint (``sealed.infrastructure.checkpoints``):
+``model_state_dict`` + ``config`` + ``epoch`` + ``best_validation_loss`` +
+optimizer state + training metadata. The draft agent additionally stores the critic-target
 standardization ``mean``/``std`` so inference can de-standardize the critic
 back to raw scorer-score space (FR-032, FR-040, FR-041), plus the LR-plateau
 ``lr_decay_count`` so a resumed run continues annealing where it left off. No

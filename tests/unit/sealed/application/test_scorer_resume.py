@@ -23,8 +23,8 @@ from sealed.application.train_scorer import TrainScorerConfig, TrainScorerUseCas
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
+from sealed.infrastructure.checkpoints import ScorerSnapshot, ScorerStore
 from sealed.infrastructure.cli_train_scorer import run_train_scorer
-from sealed.infrastructure.scorer_store import ScorerSnapshot, ScorerStore
 from tests.unit.sealed.application.train_scorer_support import (
     ScorerCorpus,
     _config,

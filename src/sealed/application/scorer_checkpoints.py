@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from sealed.application.scorer_training_context import _TrainingContext
-from sealed.infrastructure.scorer_store import ScorerSnapshot, ScorerStore
+from sealed.infrastructure.checkpoints import ScorerSnapshot, ScorerStore
 
 if TYPE_CHECKING:
     from sealed.application.train_scorer import TrainScorerConfig

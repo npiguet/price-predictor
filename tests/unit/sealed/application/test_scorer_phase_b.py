@@ -23,7 +23,7 @@ class TestPhaseBTraining:
             TrainScorerConfig,
             TrainScorerUseCase,
         )
-        from sealed.infrastructure.scorer_store import ScorerStore
+        from sealed.infrastructure.checkpoints import ScorerStore
 
         ckpt_dir = phase_b_setup["cards_dir"].parent / "checkpoints"
         config = TrainScorerConfig(

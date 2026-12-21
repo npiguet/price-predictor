@@ -15,7 +15,7 @@ import torch
 from sealed.application.picker_pools import PreparedPool
 from sealed.domain.deck_picker import DeckPicker
 from sealed.domain.deck_scorer import DeckScorer
-from sealed.infrastructure.picker_store import PickerStore
+from sealed.infrastructure.checkpoints import PickerStore
 
 if TYPE_CHECKING:
     from sealed.application.train_picker import TrainPickerConfig

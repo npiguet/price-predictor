@@ -359,7 +359,7 @@ def _load_resumed_picker(args: argparse.Namespace) -> _ResumedPicker | int:
     """Load ``--resume``'s checkpoint; exit 2 when it is missing or lacks an
     entry the run needs."""
     from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
-    from sealed.infrastructure.picker_store import PickerStore
+    from sealed.infrastructure.checkpoints import PickerStore
 
     if args.resume is None:
         return _ResumedPicker()

@@ -16,7 +16,7 @@ from price_predictor.infrastructure.transformer_model import CardPriceTransforme
 from price_predictor.infrastructure.transformer_store import save_model
 from sealed.domain.card_embedding_layout import FEATURE_COUNT, IS_LAND, total_dim
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
-from sealed.infrastructure.scorer_store import ScorerSnapshot, ScorerStore
+from sealed.infrastructure.checkpoints import ScorerSnapshot, ScorerStore
 
 
 def _zero_is_land(embedding: np.ndarray) -> np.ndarray:

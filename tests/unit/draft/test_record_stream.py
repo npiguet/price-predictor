@@ -334,7 +334,7 @@ def test_build_labeler_uses_a_supplied_locator(monkeypatch) -> None:
 
     monkeypatch.setattr(gdd, "_SearchLabeler", fake_search)
     monkeypatch.setattr(
-        "sealed.infrastructure.scorer_store.ScorerStore",
+        "sealed.infrastructure.checkpoints.ScorerStore",
         lambda: _FakeScorerStore(),
     )
 
@@ -353,7 +353,7 @@ def test_build_labeler_constructs_its_own_locator_when_absent(monkeypatch) -> No
 
     monkeypatch.setattr(gdd, "_SearchLabeler", fake_search)
     monkeypatch.setattr(
-        "sealed.infrastructure.scorer_store.ScorerStore",
+        "sealed.infrastructure.checkpoints.ScorerStore",
         lambda: _FakeScorerStore(),
     )
 

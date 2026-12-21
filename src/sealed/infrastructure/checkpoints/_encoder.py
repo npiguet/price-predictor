@@ -165,3 +165,20 @@ class SealedEncoderStore:
         model.token_encoder.load_state_dict(token_state, strict=True)
         model.card_encoder.load_state_dict(card_state, strict=True)
         return model, config
+
+
+def load_card_encoder(path: Path) -> tuple[Any, Any]:
+    """The card encoder an encoder checkpoint holds, as ``(model, config)``:
+    a sealed encoder, or the price encoder.
+
+    Sealed encoders carry ``n_pool_queries`` in their stored config; the
+    price encoder does not. Picking by config schema lets ``encode-cards``
+    consume both checkpoint families without a separate flag (FR-027).
+    """
+    raw = torch.load(path, map_location="cpu", weights_only=False)
+    config_dict = raw.get("config")
+    if isinstance(config_dict, dict) and "n_pool_queries" in config_dict:
+        return SealedEncoderStore().load_encoder(path)
+    from price_predictor.infrastructure.transformer_store import load_model
+
+    return load_model(path)

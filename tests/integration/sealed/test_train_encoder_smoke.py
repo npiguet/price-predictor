@@ -22,7 +22,7 @@ from sealed.application.encoder_training_loop import _make_optimizer
 from sealed.application.train_encoder import TrainEncoderConfig
 from sealed.application.train_encoder import run as run_train_encoder
 from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
-from sealed.infrastructure.encoder_store import SealedEncoderStore
+from sealed.infrastructure.checkpoints import SealedEncoderStore
 
 _FIXTURE_DIR = Path(__file__).parent.parent.parent / "fixtures"
 _CARDS_PLAYED_FIXTURE = _FIXTURE_DIR / "sealed" / "cards-played.sample.txt"

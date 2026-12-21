@@ -47,11 +47,10 @@ from sealed.application.playtest_scorer import format_decks_for_display, score_d
 from sealed.domain.deck import SealedPool
 from sealed.domain.deck_search import NONLAND_DECK_SIZE
 from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.checkpoints import PickerStore, ScorerStore
 from sealed.infrastructure.corpus_files import read_pools
-from sealed.infrastructure.picker_store import PickerStore
 from sealed.infrastructure.playtest_connector import PlaytestConnector
 from sealed.infrastructure.pool_connector import PoolConnector
-from sealed.infrastructure.scorer_store import ScorerStore
 
 
 def _log(msg: str) -> None:

@@ -270,8 +270,8 @@ class TestEncodeCardsScorerCheckpointHappyPath:
             CardPriceTransformerModel,
         )
         from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
+        from sealed.infrastructure.checkpoints import ScorerSnapshot, ScorerStore
         from sealed.infrastructure.cli_encode_cards import run_encode_cards
-        from sealed.infrastructure.scorer_store import ScorerSnapshot, ScorerStore
 
         encoder_cfg = TransformerConfig(
             d_model=16, n_layers=1, n_heads=2, ff_dim=32,
@@ -338,8 +338,8 @@ class TestEncodeCardsScorerCheckpointHappyPath:
         from price_predictor.infrastructure.tokenizer_store import save_vocabulary
         from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
         from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
+        from sealed.infrastructure.checkpoints import ScorerSnapshot, ScorerStore
         from sealed.infrastructure.cli_encode_cards import run_encode_cards
-        from sealed.infrastructure.scorer_store import ScorerSnapshot, ScorerStore
 
         encoder_cfg = SealedEncoderConfig(
             vocab_size=32, d_model=16, n_layers=1, n_heads=2, ff_dim=32,

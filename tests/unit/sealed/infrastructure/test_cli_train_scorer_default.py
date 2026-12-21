@@ -9,7 +9,7 @@ import torch
 
 from sealed.application.train_scorer import TrainScorerConfig
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
-from sealed.infrastructure.scorer_store import ScorerSnapshot, ScorerStore
+from sealed.infrastructure.checkpoints import ScorerSnapshot, ScorerStore
 
 
 def _save_minimal_phase_a_checkpoint(path: Path) -> None:

@@ -14,7 +14,7 @@ from sealed.application.train_scorer import (
     TrainScorerUseCase,
 )
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
-from sealed.infrastructure.scorer_store import ScorerStore
+from sealed.infrastructure.checkpoints import ScorerStore
 from tests.unit.sealed.application.train_scorer_support import ScorerCorpus, _config
 
 

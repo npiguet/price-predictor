@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any, Literal
 import torch
 
 from sealed.domain.deck_scorer import DeckScorer
-from sealed.infrastructure.scorer_store import ScorerStore
+from sealed.infrastructure.checkpoints import ScorerStore
 
 if TYPE_CHECKING:
     from sealed.application.train_scorer import TrainScorerConfig

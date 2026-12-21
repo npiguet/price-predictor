@@ -11,13 +11,13 @@ import pytest
 import torch
 
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
+from sealed.infrastructure.checkpoints import ScorerSnapshot, ScorerStore
 from sealed.infrastructure.cli_decks import _parse_restarts
 from sealed.infrastructure.cli_encode_cards import run_encode_cards
 from sealed.infrastructure.cli_match_outcomes import run_match_outcomes
 from sealed.infrastructure.cli_playtest_scorer import run_playtest_scorer
 from sealed.infrastructure.cli_train_scorer import run_train_scorer
 from sealed.infrastructure.match_worker_connector import DEFAULT_SIDE_B_DECKS_WEIGHT
-from sealed.infrastructure.scorer_store import ScorerSnapshot, ScorerStore
 
 #: Where the worker prerequisites check looks the JAR and ``java`` up.
 CONNECTOR_JAR = "price_predictor.infrastructure.forge_classpath.resolve_connector_jar"

@@ -23,10 +23,10 @@ from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch
 from sealed.domain.playtest_results import PlaytestResults, aggregate_results
 from sealed.domain.round_robin_scheduling import row_major_pairings, split_evenly
 from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.checkpoints import ScorerStore
 from sealed.infrastructure.corpus_files import read_pools
 from sealed.infrastructure.playtest_connector import PlaytestConnector
 from sealed.infrastructure.pool_connector import PoolConnector
-from sealed.infrastructure.scorer_store import ScorerStore
 
 
 @dataclass

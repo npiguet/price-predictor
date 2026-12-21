@@ -50,8 +50,8 @@ from sealed.application.encoder_training_setup import (
 )
 from sealed.application.encoder_winnability_labels import _write_winnability_labels
 from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.checkpoints import SealedEncoderStore
 from sealed.infrastructure.corpus_files import iter_cards_played
-from sealed.infrastructure.encoder_store import SealedEncoderStore
 
 # ── Config ──────────────────────────────────────────────────────────────
 

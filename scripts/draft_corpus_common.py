@@ -250,7 +250,7 @@ def _scoring_kit(models: ModelPaths, build_method: str, locator) -> ScoringKit:
     import torch
 
     from draft.application.generate_draft_data import GenerateDraftDataConfig, build_labeler
-    from sealed.infrastructure.scorer_store import ScorerStore
+    from sealed.infrastructure.checkpoints import ScorerStore
 
     labeler = build_labeler(GenerateDraftDataConfig(
         n_drafts=0, agent_mix=[], scorer_checkpoint=models.scorer,

@@ -11,7 +11,7 @@ import torch
 
 from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
 from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
-from sealed.infrastructure.picker_store import PickerSnapshot, PickerStore
+from sealed.infrastructure.checkpoints import PickerSnapshot, PickerStore
 
 EMB_DIM = 34
 

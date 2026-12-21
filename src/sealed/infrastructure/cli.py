@@ -69,7 +69,7 @@ def _checkpoint_dir(args: argparse.Namespace) -> Path | None:
 def _train_scorer_inputs(args: argparse.Namespace) -> list[str | Path | None]:
     """What a scorer run reads: the flags given, and on ``--resume`` the paths its
     checkpoint recorded for those not given."""
-    from sealed.infrastructure.scorer_store import ScorerStore
+    from sealed.infrastructure.checkpoints import ScorerStore
 
     return [
         *resumed_input_paths(args, (
@@ -82,7 +82,7 @@ def _train_scorer_inputs(args: argparse.Namespace) -> list[str | Path | None]:
 def _train_picker_inputs(args: argparse.Namespace) -> list[str | Path | None]:
     """What a picker run reads: the flags given, and on ``--resume`` the paths its
     checkpoint recorded for those not given."""
-    from sealed.infrastructure.picker_store import PickerStore
+    from sealed.infrastructure.checkpoints import PickerStore
 
     return [
         *resumed_input_paths(args, (

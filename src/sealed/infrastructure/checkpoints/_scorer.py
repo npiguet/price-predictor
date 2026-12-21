@@ -15,7 +15,7 @@ from price_predictor.infrastructure.torch_checkpoint import (
     save_checkpoint,
 )
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
-from sealed.infrastructure.encoder_store import require_sealed_encoder_entries
+from sealed.infrastructure.checkpoints._encoder import require_sealed_encoder_entries
 
 _RETRAIN = "Train the deck scorer again with `train-scorer`."
 

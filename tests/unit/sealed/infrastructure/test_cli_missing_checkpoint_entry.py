@@ -12,7 +12,7 @@ import torch
 
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.infrastructure import cli
-from sealed.infrastructure.scorer_store import ScorerSnapshot, ScorerStore
+from sealed.infrastructure.checkpoints import ScorerSnapshot, ScorerStore
 
 
 def _scorer_without_best_scorer_accuracy(path: Path) -> Path:
@@ -81,7 +81,7 @@ def test_train_picker_resume_without_training_config_exits_2_naming_it(
     tmp_path: Path, monkeypatch, run_cli,
 ) -> None:
     from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
-    from sealed.infrastructure.picker_store import PickerSnapshot, PickerStore
+    from sealed.infrastructure.checkpoints import PickerSnapshot, PickerStore
 
     config = DeckPickerConfig(embedding_dim=16, n_layers=1, n_heads=2, d_ff=32)
     picker = DeckPicker(config)

@@ -17,7 +17,7 @@ from sealed.application.picker_validation import (
     ValidationReport,
     _validate,
 )
-from sealed.infrastructure.picker_store import PickerSnapshot
+from sealed.infrastructure.checkpoints import PickerSnapshot
 
 
 def _log(message: str) -> None:

@@ -96,7 +96,7 @@ def _load_encoder_dispatch(encoder_path: Path) -> tuple[torch.nn.Module, int]:
     raw = torch.load(encoder_path, map_location="cpu", weights_only=False)
     config_dict = raw["config"]
     if "n_pool_queries" in config_dict:
-        from sealed.infrastructure.encoder_store import SealedEncoderStore
+        from sealed.infrastructure.checkpoints import SealedEncoderStore
         encoder, sealed_cfg = SealedEncoderStore().load_encoder(encoder_path)
         return encoder, sealed_cfg.max_seq_len
     from price_predictor.infrastructure.transformer_store import load_model

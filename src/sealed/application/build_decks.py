@@ -18,8 +18,8 @@ from sealed.domain.deck import Deck
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch, DeckSearchSettings
 from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.checkpoints import ScorerStore
 from sealed.infrastructure.corpus_files import format_generated_deck, read_pools
-from sealed.infrastructure.scorer_store import ScorerStore
 
 
 def _log(message: str) -> None:

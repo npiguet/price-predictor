@@ -44,7 +44,7 @@ import torch
 
 from price_predictor.domain.card_text import ConvertedCardText
 from price_predictor.infrastructure.tokenizer_store import load_tokenizer
-from sealed.infrastructure.encoder_store import SealedEncoderStore
+from sealed.infrastructure.checkpoints import SealedEncoderStore
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _lib.markdown import utf8_console  # noqa: E402

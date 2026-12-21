@@ -368,7 +368,7 @@ def build_labeler(
     import torch
 
     from sealed.infrastructure.card_files import ConvertedCardLocator
-    from sealed.infrastructure.scorer_store import ScorerStore
+    from sealed.infrastructure.checkpoints import ScorerStore
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     if locator is None:
@@ -427,7 +427,7 @@ class _PickerLabeler:
     def __init__(self, picker_checkpoint, scorer, locator, device) -> None:
         import torch
 
-        from sealed.infrastructure.picker_store import PickerStore
+        from sealed.infrastructure.checkpoints import PickerStore
 
         self._torch = torch
         self._model = PickerStore().load_model(picker_checkpoint, device)

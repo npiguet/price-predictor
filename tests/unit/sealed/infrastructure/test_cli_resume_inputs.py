@@ -6,8 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from sealed.infrastructure import cli
-from sealed.infrastructure.picker_store import PickerStore
-from sealed.infrastructure.scorer_store import ScorerStore
+from sealed.infrastructure.checkpoints import PickerStore, ScorerStore
 
 
 class _Loaded:

@@ -9,7 +9,7 @@ import pytest
 import torch
 
 from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
-from sealed.infrastructure.encoder_store import SealedEncoderStore
+from sealed.infrastructure.checkpoints import SealedEncoderStore
 
 
 def _config() -> SealedEncoderConfig:

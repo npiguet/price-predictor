@@ -10,7 +10,7 @@ import torch
 
 from price_predictor.domain.card_text import ConvertedCardText
 from price_predictor.infrastructure.tokenizer_store import load_tokenizer
-from sealed.infrastructure.encoder_store import SealedEncoderStore
+from sealed.infrastructure.checkpoints import SealedEncoderStore
 
 POOLED_VECTOR_DIM = 512          # pooled card vector; the cached .npz is 512 + 32 features
 

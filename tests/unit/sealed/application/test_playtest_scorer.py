@@ -18,7 +18,7 @@ from sealed.application.playtest_scorer import (
 from sealed.domain.card_embedding_layout import total_dim
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.domain.deck_search import DeckSearch, DeckSearchSettings
-from sealed.infrastructure.scorer_store import ScorerSnapshot, ScorerStore
+from sealed.infrastructure.checkpoints import ScorerSnapshot, ScorerStore
 
 D_MODEL = total_dim(256)
 

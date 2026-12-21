@@ -46,7 +46,7 @@ class TestUseCaseEndToEnd:
         )
         result = TrainPickerUseCase().execute(config)
 
-        from sealed.infrastructure.picker_store import PickerStore
+        from sealed.infrastructure.checkpoints import PickerStore
         latest = ckpt_dir / "latest.pt"
         assert latest.exists()
         assert result.best_path.exists()
@@ -57,7 +57,7 @@ class TestUseCaseEndToEnd:
 
     def test_resumed_kl_run_keeps_its_reference_picker(self, tmp_path, monkeypatch):
         import sealed.application.train_picker as tp
-        from sealed.infrastructure.picker_store import PickerStore
+        from sealed.infrastructure.checkpoints import PickerStore
         scorer_path = tmp_path / "scorer.pt"
         cards_dir = tmp_path / "cardsfolder"
         make_scorer_checkpoint(scorer_path)
@@ -149,8 +149,8 @@ class TestAuditorEndToEnd:
         from sealed.application.train_picker import TrainPickerUseCase
         from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
         from sealed.infrastructure.card_files import ConvertedCardLocator
+        from sealed.infrastructure.checkpoints import ScorerStore
         from sealed.infrastructure.corpus_files import read_pools
-        from sealed.infrastructure.scorer_store import ScorerStore
 
         # The use case runs cleanly with an auditor configured.
         config = TrainPickerConfig(

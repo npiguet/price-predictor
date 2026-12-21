@@ -163,7 +163,7 @@ class TestPickDecks:
 class TestWidthMismatch:
     def test_picker_cache_width_mismatch_fails_fast(self, tmp_path):
         from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
-        from sealed.infrastructure.picker_store import PickerSnapshot, PickerStore
+        from sealed.infrastructure.checkpoints import PickerSnapshot, PickerStore
 
         ckpt = tmp_path / "picker.pt"
         model = DeckPicker(DeckPickerConfig(embedding_dim=WIDTH, d_model=WIDTH, n_heads=2))

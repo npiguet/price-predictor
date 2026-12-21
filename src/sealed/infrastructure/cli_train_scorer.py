@@ -422,7 +422,7 @@ def _load_scorer_checkpoints(args: argparse.Namespace) -> _ResumedScorer | int:
     """Load ``--resume``'s and ``--scorer-checkpoint``'s checkpoints; exit 2
     when one is missing or lacks an entry the run needs."""
     from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
-    from sealed.infrastructure.scorer_store import ScorerStore
+    from sealed.infrastructure.checkpoints import ScorerStore
 
     resumed = _ResumedScorer()
     try:
