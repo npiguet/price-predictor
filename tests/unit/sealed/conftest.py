@@ -16,7 +16,7 @@ from price_predictor.infrastructure.transformer_model import CardPriceTransforme
 from price_predictor.infrastructure.transformer_store import save_model
 from sealed.domain.card_embedding_layout import FEATURE_COUNT, IS_LAND, total_dim
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
-from sealed.infrastructure.scorer_store import ScorerStore
+from sealed.infrastructure.scorer_store import ScorerSnapshot, ScorerStore
 
 
 def _zero_is_land(embedding: np.ndarray) -> np.ndarray:
@@ -172,12 +172,18 @@ def phase_b_setup(tmp_path: Path):
     optimizer = torch.optim.AdamW(scorer.parameters(), lr=1e-3)
     phase_a_path = tmp_path / "phase_a.pt"
     ScorerStore().save_checkpoint(
-        scorer, optimizer, epoch=0, best_scorer_accuracy=0.5,
-        config=scorer_cfg, path=phase_a_path,
-        training_config={
+        ScorerSnapshot(
+            scorer,
+            optimizer,
+            epoch=0,
+            best_scorer_accuracy=0.5,
+            config=scorer_cfg,
+            training_config={
             "lr": 1e-5, "card_encoder_lr": 0.0, "patience": 5,
             "outcomes_path": str(outcomes), "cards_path": str(cards_dir),
         },
+        ),
+        phase_a_path,
     )
 
     return {

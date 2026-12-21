@@ -18,7 +18,7 @@ from sealed.application.playtest_scorer import (
 from sealed.domain.card_embedding_layout import total_dim
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.domain.deck_search import DeckSearch, DeckSearchSettings
-from sealed.infrastructure.scorer_store import ScorerStore
+from sealed.infrastructure.scorer_store import ScorerSnapshot, ScorerStore
 
 D_MODEL = total_dim(256)
 
@@ -281,11 +281,17 @@ class TestPlaytestScorerToleratesPhaseBCheckpoints:
         encoder = CardPriceTransformerModel(encoder_cfg)
         path = tmp_path / "phase_b.pt"
         ScorerStore().save_checkpoint(
-            model, optimizer, epoch=3, best_scorer_accuracy=0.7,
-            config=scorer_cfg, path=path,
-            encoder_state_dict=encoder.state_dict(),
-            encoder_config=asdict(encoder_cfg),
-            training_config={"lr": 1e-5, "card_encoder_lr": 1e-7},
+            ScorerSnapshot(
+                model,
+                optimizer,
+                epoch=3,
+                best_scorer_accuracy=0.7,
+                config=scorer_cfg,
+                encoder_state_dict=encoder.state_dict(),
+                encoder_config=asdict(encoder_cfg),
+                training_config={"lr": 1e-5, "card_encoder_lr": 1e-7},
+            ),
+            path,
         )
         loaded_model = ScorerPlaytestUseCase()._load_model(path)
         assert isinstance(loaded_model, DeckScorer)

@@ -268,7 +268,7 @@ class TestEncodeCardsScorerCheckpointHappyPath:
         )
         from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
         from sealed.infrastructure.cli_encode_cards import run_encode_cards
-        from sealed.infrastructure.scorer_store import ScorerStore
+        from sealed.infrastructure.scorer_store import ScorerSnapshot, ScorerStore
 
         encoder_cfg = TransformerConfig(
             d_model=16, n_layers=1, n_heads=2, ff_dim=32,
@@ -281,11 +281,17 @@ class TestEncodeCardsScorerCheckpointHappyPath:
         opt = torch.optim.AdamW(scorer.parameters(), lr=1e-3)
         ckpt = tmp_path / "phase_b.pt"
         ScorerStore().save_checkpoint(
-            scorer, opt, epoch=0, best_scorer_accuracy=0.5,
-            config=scorer_cfg, path=ckpt,
-            encoder_state_dict=encoder.state_dict(),
-            encoder_config=asdict(encoder_cfg),
-            training_config={},
+            ScorerSnapshot(
+                scorer,
+                opt,
+                epoch=0,
+                best_scorer_accuracy=0.5,
+                config=scorer_cfg,
+                encoder_state_dict=encoder.state_dict(),
+                encoder_config=asdict(encoder_cfg),
+                training_config={},
+            ),
+            ckpt,
         )
         vocab_path = tmp_path / "vocab.txt"
         save_vocabulary({"[PAD]": 0, "[UNK]": 1, "type": 2, "creature": 3}, vocab_path)
@@ -330,7 +336,7 @@ class TestEncodeCardsScorerCheckpointHappyPath:
         from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
         from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
         from sealed.infrastructure.cli_encode_cards import run_encode_cards
-        from sealed.infrastructure.scorer_store import ScorerStore
+        from sealed.infrastructure.scorer_store import ScorerSnapshot, ScorerStore
 
         encoder_cfg = SealedEncoderConfig(
             vocab_size=32, d_model=16, n_layers=1, n_heads=2, ff_dim=32,
@@ -341,11 +347,17 @@ class TestEncodeCardsScorerCheckpointHappyPath:
         scorer = DeckScorer(scorer_cfg)
         ckpt = tmp_path / "phase_b.pt"
         ScorerStore().save_checkpoint(
-            scorer, torch.optim.AdamW(scorer.parameters(), lr=1e-3),
-            epoch=0, best_scorer_accuracy=0.5, config=scorer_cfg, path=ckpt,
-            encoder_state_dict=encoder.state_dict(),
-            encoder_config=asdict(encoder_cfg),
-            training_config={},
+            ScorerSnapshot(
+                scorer,
+                torch.optim.AdamW(scorer.parameters(), lr=1e-3),
+                epoch=0,
+                best_scorer_accuracy=0.5,
+                config=scorer_cfg,
+                encoder_state_dict=encoder.state_dict(),
+                encoder_config=asdict(encoder_cfg),
+                training_config={},
+            ),
+            ckpt,
         )
         vocab_path = tmp_path / "vocab.txt"
         save_vocabulary({"[PAD]": 0, "[UNK]": 1, "type": 2, "creature": 3}, vocab_path)

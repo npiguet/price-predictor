@@ -9,7 +9,7 @@ import torch
 
 from sealed.application.train_scorer import TrainScorerConfig
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
-from sealed.infrastructure.scorer_store import ScorerStore
+from sealed.infrastructure.scorer_store import ScorerSnapshot, ScorerStore
 
 
 def _save_minimal_phase_a_checkpoint(path: Path) -> None:
@@ -23,8 +23,15 @@ def _save_minimal_phase_a_checkpoint(path: Path) -> None:
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4)
     path.parent.mkdir(parents=True, exist_ok=True)
     ScorerStore().save_checkpoint(
-        model, optimizer, epoch=0, best_scorer_accuracy=0.0,
-        config=config, path=path, training_config={},
+        ScorerSnapshot(
+            model,
+            optimizer,
+            epoch=0,
+            best_scorer_accuracy=0.0,
+            config=config,
+            training_config={},
+        ),
+        path,
     )
 
 
@@ -133,14 +140,20 @@ class TestResumeUnaffected:
         optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4)
         ckpt_path = tmp_path / "phaseB.pt"
         ScorerStore().save_checkpoint(
-            model, optimizer, epoch=0, best_scorer_accuracy=0.0,
-            config=scorer_config, path=ckpt_path,
-            encoder_state_dict={"dummy": torch.zeros(1)},
-            encoder_config={
+            ScorerSnapshot(
+                model,
+                optimizer,
+                epoch=0,
+                best_scorer_accuracy=0.0,
+                config=scorer_config,
+                encoder_state_dict={"dummy": torch.zeros(1)},
+                encoder_config={
                 "d_model": 8, "n_layers": 1, "n_heads": 1, "ff_dim": 8,
                 "max_seq_len": 8, "vocab_size": 8, "dropout": 0.0,
             },
-            training_config={"encoder_checkpoint": "models/sealed/encoder/latest.pt"},
+                training_config={"encoder_checkpoint": "models/sealed/encoder/latest.pt"},
+            ),
+            ckpt_path,
         )
         parser = build_parser()
         args = parser.parse_args([

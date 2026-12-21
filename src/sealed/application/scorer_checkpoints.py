@@ -4,12 +4,12 @@ Phase B encoder beside the scorer, and the flattened run config."""
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from sealed.application.scorer_training_context import _TrainingContext
-from sealed.infrastructure.scorer_store import ScorerStore
+from sealed.infrastructure.scorer_store import ScorerSnapshot, ScorerStore
 
 if TYPE_CHECKING:
     from sealed.application.train_scorer import TrainScorerConfig
@@ -37,22 +37,18 @@ def _persist_checkpoint(
     encoder_config = (
         asdict(ctx.encoder.config) if ctx.encoder is not None else None
     )
-    store.save_checkpoint(
-        ctx.model, ctx.optimizer, epoch, current_best,
-        ctx.model.config, ctx.latest_path,
+    snapshot = ScorerSnapshot(
+        ctx.model, ctx.optimizer, epoch, current_best, ctx.model.config,
         training_config=ctx.training_config,
         encoder_state_dict=encoder_state_dict,
         encoder_config=encoder_config,
     )
+    store.save_checkpoint(snapshot, ctx.latest_path)
     new_best = accuracy.scorer_accuracy > current_best
     if new_best:
         current_best = accuracy.scorer_accuracy
         store.save_checkpoint(
-            ctx.model, ctx.optimizer, epoch, current_best,
-            ctx.model.config, ctx.best_path,
-            training_config=ctx.training_config,
-            encoder_state_dict=encoder_state_dict,
-            encoder_config=encoder_config,
+            replace(snapshot, best_scorer_accuracy=current_best), ctx.best_path,
         )
     return new_best, current_best
 

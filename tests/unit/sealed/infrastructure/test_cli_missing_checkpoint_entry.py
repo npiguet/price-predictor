@@ -12,7 +12,7 @@ import torch
 
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.infrastructure import cli
-from sealed.infrastructure.scorer_store import ScorerStore
+from sealed.infrastructure.scorer_store import ScorerSnapshot, ScorerStore
 
 
 def _scorer_without_best_scorer_accuracy(path: Path) -> Path:
@@ -29,8 +29,15 @@ def _scorer_without_best_scorer_accuracy(path: Path) -> Path:
 def _scorer_without_training_config(path: Path) -> Path:
     model = DeckScorer(ScorerConfig())
     ScorerStore().save_checkpoint(
-        model, torch.optim.Adam(model.parameters()), epoch=7, best_scorer_accuracy=0.5,
-        config=ScorerConfig(), path=path, training_config={},
+        ScorerSnapshot(
+            model,
+            torch.optim.Adam(model.parameters()),
+            epoch=7,
+            best_scorer_accuracy=0.5,
+            config=ScorerConfig(),
+            training_config={},
+        ),
+        path,
     )
     payload = torch.load(path, weights_only=False)
     del payload["training_config"]
@@ -63,14 +70,21 @@ def test_train_picker_resume_without_training_config_exits_2_naming_it(
     tmp_path: Path, monkeypatch, capsys,
 ) -> None:
     from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
-    from sealed.infrastructure.picker_store import PickerStore
+    from sealed.infrastructure.picker_store import PickerSnapshot, PickerStore
 
     config = DeckPickerConfig(embedding_dim=16, n_layers=1, n_heads=2, d_ff=32)
     picker = DeckPicker(config)
     resume = tmp_path / "latest.pt"
     PickerStore().save_checkpoint(
-        picker, torch.optim.Adam(picker.parameters()), epoch=1,
-        best_validation_reward=0.0, config=config, path=resume, training_config={},
+        PickerSnapshot(
+            picker,
+            torch.optim.Adam(picker.parameters()),
+            epoch=1,
+            best_validation_reward=0.0,
+            config=config,
+            training_config={},
+        ),
+        resume,
     )
     payload = torch.load(resume, weights_only=False)
     del payload["training_config"]

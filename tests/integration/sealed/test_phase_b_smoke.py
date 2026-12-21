@@ -24,7 +24,7 @@ from sealed.application.train_scorer import TrainScorerConfig, TrainScorerUseCas
 from sealed.domain.card_embedding_layout import FEATURE_COUNT, IS_LAND, total_dim
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.infrastructure.cli_encode_cards import run_encode_cards
-from sealed.infrastructure.scorer_store import ScorerStore
+from sealed.infrastructure.scorer_store import ScorerSnapshot, ScorerStore
 
 _ENCODER_D_MODEL = 16
 
@@ -117,9 +117,13 @@ def _save_phase_a_checkpoint(fixture: _Fixture, phase_a_dir: Path) -> Path:
     phase_a_dir.mkdir()
     phase_a_best = phase_a_dir / "phase_a.pt"
     ScorerStore().save_checkpoint(
-        scorer, optimizer, epoch=0, best_scorer_accuracy=0.5,
-        config=scorer_cfg, path=phase_a_best,
-        training_config={
+        ScorerSnapshot(
+            scorer,
+            optimizer,
+            epoch=0,
+            best_scorer_accuracy=0.5,
+            config=scorer_cfg,
+            training_config={
             "lr": 1e-5, "card_encoder_lr": 0.0, "patience": 5,
             "epochs": 1, "batch_size": 4, "n_layers": 1, "n_heads": 2,
             "n_seeds": 2, "d_ff": 64, "mlp_hidden": 32, "dropout": 0.0,
@@ -130,6 +134,8 @@ def _save_phase_a_checkpoint(fixture: _Fixture, phase_a_dir: Path) -> Path:
             "encoder_checkpoint": str(fixture.encoder_dir / "latest.pt"),
             "resume": None,
         },
+        ),
+        phase_a_best,
     )
     return phase_a_best
 

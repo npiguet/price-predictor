@@ -24,7 +24,7 @@ from sealed.domain.card_embedding_layout import FEATURE_COUNT
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
 from sealed.infrastructure.cli_train_scorer import run_train_scorer
-from sealed.infrastructure.scorer_store import ScorerStore
+from sealed.infrastructure.scorer_store import ScorerSnapshot, ScorerStore
 from tests.unit.sealed.application.train_scorer_support import (
     ScorerCorpus,
     _config,
@@ -38,8 +38,15 @@ def _save_phase_a_checkpoint(path: Path, *, scorer_config: ScorerConfig | None =
     model = DeckScorer(cfg)
     optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
     ScorerStore().save_checkpoint(
-        model, optimizer, epoch=1, best_scorer_accuracy=0.4,
-        config=cfg, path=path, training_config=training_config or {},
+        ScorerSnapshot(
+            model,
+            optimizer,
+            epoch=1,
+            best_scorer_accuracy=0.4,
+            config=cfg,
+            training_config=training_config or {},
+        ),
+        path,
     )
 
 
@@ -53,11 +60,17 @@ def _save_phase_b_checkpoint(
     encoder = CardPriceTransformerModel(encoder_cfg)
     from dataclasses import asdict
     ScorerStore().save_checkpoint(
-        scorer, optimizer, epoch=2, best_scorer_accuracy=0.55,
-        config=scorer_cfg, path=path,
-        encoder_state_dict=encoder.state_dict(),
-        encoder_config=asdict(encoder_cfg),
-        training_config=training_config or {},
+        ScorerSnapshot(
+            scorer,
+            optimizer,
+            epoch=2,
+            best_scorer_accuracy=0.55,
+            config=scorer_cfg,
+            encoder_state_dict=encoder.state_dict(),
+            encoder_config=asdict(encoder_cfg),
+            training_config=training_config or {},
+        ),
+        path,
     )
     return encoder_cfg, encoder, scorer_cfg
 

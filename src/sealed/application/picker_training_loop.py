@@ -17,6 +17,7 @@ from sealed.application.picker_validation import (
     ValidationReport,
     _validate,
 )
+from sealed.infrastructure.picker_store import PickerSnapshot
 
 
 def _log(message: str) -> None:
@@ -182,12 +183,10 @@ class PickerTrainingLoop:
     def _save(self, epoch: int, new_best: bool) -> None:
         models, targets = self.run.models, self.run.checkpoints
         picker = models.picker
-        targets.store.save_checkpoint(
+        snapshot = PickerSnapshot(
             picker, models.optimizer, epoch, self.best.reward, picker.config,
-            targets.latest_path, training_config=targets.training_config,
+            training_config=targets.training_config,
         )
+        targets.store.save_checkpoint(snapshot, targets.latest_path)
         if new_best:
-            targets.store.save_checkpoint(
-                picker, models.optimizer, epoch, self.best.reward, picker.config,
-                targets.best_path, training_config=targets.training_config,
-            )
+            targets.store.save_checkpoint(snapshot, targets.best_path)

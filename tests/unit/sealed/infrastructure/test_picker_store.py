@@ -7,7 +7,7 @@ import torch
 
 from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
 from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
-from sealed.infrastructure.picker_store import PickerStore
+from sealed.infrastructure.picker_store import PickerSnapshot, PickerStore
 
 EMB_DIM = 34
 
@@ -25,9 +25,15 @@ class TestCheckpointRoundTrip:
         store = PickerStore()
         path = tmp_path / "test.pt"
         store.save_checkpoint(
-            model, optimizer,
-            epoch=5, best_validation_reward=4.2, config=config, path=path,
-            training_config={"lr": 3e-4, "epochs": 5},
+            PickerSnapshot(
+                model,
+                optimizer,
+                epoch=5,
+                best_validation_reward=4.2,
+                config=config,
+                training_config={"lr": 3e-4, "epochs": 5},
+            ),
+            path,
         )
 
         loaded = store.load_checkpoint(path)
@@ -44,8 +50,15 @@ class TestCheckpointRoundTrip:
         store = PickerStore()
         path = tmp_path / "cfg.pt"
         store.save_checkpoint(
-            model, optimizer,
-            epoch=1, best_validation_reward=0.0, config=model.config, path=path, training_config={},
+            PickerSnapshot(
+                model,
+                optimizer,
+                epoch=1,
+                best_validation_reward=0.0,
+                config=model.config,
+                training_config={},
+            ),
+            path,
         )
         loaded = store.load_checkpoint(path)
         assert isinstance(loaded.config, DeckPickerConfig)
@@ -58,8 +71,15 @@ class TestCheckpointRoundTrip:
         store = PickerStore()
         path = tmp_path / "w.pt"
         store.save_checkpoint(
-            model, optimizer,
-            epoch=1, best_validation_reward=1.0, config=model.config, path=path, training_config={},
+            PickerSnapshot(
+                model,
+                optimizer,
+                epoch=1,
+                best_validation_reward=1.0,
+                config=model.config,
+                training_config={},
+            ),
+            path,
         )
         loaded = store.load_checkpoint(path)
         model2 = _make_model()
@@ -87,8 +107,15 @@ class TestCheckpointRoundTrip:
         model = _make_model()
         path = tmp_path / "no_training_config.pt"
         PickerStore().save_checkpoint(
-            model, torch.optim.AdamW(model.parameters()), epoch=1,
-            best_validation_reward=0.0, config=model.config, path=path, training_config={},
+            PickerSnapshot(
+                model,
+                torch.optim.AdamW(model.parameters()),
+                epoch=1,
+                best_validation_reward=0.0,
+                config=model.config,
+                training_config={},
+            ),
+            path,
         )
         payload = torch.load(path, weights_only=False)
         del payload["training_config"]
@@ -100,8 +127,15 @@ class TestCheckpointRoundTrip:
         model = _make_model()
         path = tmp_path / "old_aux.pt"
         PickerStore().save_checkpoint(
-            model, torch.optim.AdamW(model.parameters()), epoch=1,
-            best_validation_reward=0.0, config=model.config, path=path, training_config={},
+            PickerSnapshot(
+                model,
+                torch.optim.AdamW(model.parameters()),
+                epoch=1,
+                best_validation_reward=0.0,
+                config=model.config,
+                training_config={},
+            ),
+            path,
         )
         payload = torch.load(path, weights_only=False)
         state = payload["model_state_dict"]
@@ -121,14 +155,26 @@ class TestFileNaming:
         latest = tmp_path / "latest.pt"
         best = tmp_path / "best_20260520.pt"
         store.save_checkpoint(
-            model, optimizer,
-            epoch=1, best_validation_reward=2.0, config=model.config, path=latest,
-            training_config={"lr": 3e-4},
+            PickerSnapshot(
+                model,
+                optimizer,
+                epoch=1,
+                best_validation_reward=2.0,
+                config=model.config,
+                training_config={"lr": 3e-4},
+            ),
+            latest,
         )
         store.save_checkpoint(
-            model, optimizer,
-            epoch=2, best_validation_reward=3.5, config=model.config, path=best,
-            training_config={"lr": 3e-4},
+            PickerSnapshot(
+                model,
+                optimizer,
+                epoch=2,
+                best_validation_reward=3.5,
+                config=model.config,
+                training_config={"lr": 3e-4},
+            ),
+            best,
         )
         assert latest.exists()
         assert best.exists()
@@ -145,8 +191,15 @@ def test_load_model_is_the_saved_picker_in_eval_mode_on_the_device(tmp_path):
     store = PickerStore()
     path = tmp_path / "picker.pt"
     store.save_checkpoint(
-        model, torch.optim.Adam(model.parameters()), epoch=0, best_validation_reward=0.5,
-        config=model.config, path=path, training_config={},
+        PickerSnapshot(
+            model,
+            torch.optim.Adam(model.parameters()),
+            epoch=0,
+            best_validation_reward=0.5,
+            config=model.config,
+            training_config={},
+        ),
+        path,
     )
 
     loaded = store.load_model(path, "cpu")

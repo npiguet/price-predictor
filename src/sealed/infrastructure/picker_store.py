@@ -40,28 +40,32 @@ class LoadedPickerCheckpoint:
     training_config: dict[str, Any]
 
 
+@dataclass(frozen=True)
+class PickerSnapshot:
+    """What a picker checkpoint saves: a training run's picker and optimizer
+    after ``epoch``, the best validation reward so far, the picker's config and
+    the run's ``training_config``."""
+
+    model: nn.Module
+    optimizer: torch.optim.Optimizer
+    epoch: int
+    best_validation_reward: float
+    config: DeckPickerConfig
+    training_config: dict[str, Any]
+
+
 class PickerStore:
     """Persists deck picker checkpoints using torch.save/load."""
 
-    def save_checkpoint(
-        self,
-        model: nn.Module,
-        optimizer: torch.optim.Optimizer,
-        epoch: int,
-        best_validation_reward: float,
-        config: DeckPickerConfig,
-        path: Path,
-        *,
-        training_config: dict[str, Any],
-    ) -> None:
+    def save_checkpoint(self, snapshot: PickerSnapshot, path: Path) -> None:
         payload: dict[str, Any] = {
-            "model_state_dict": model.state_dict(),
-            "optimizer_state_dict": optimizer.state_dict(),
-            "epoch": epoch,
-            "best_validation_reward": best_validation_reward,
-            "training_config": training_config,
+            "model_state_dict": snapshot.model.state_dict(),
+            "optimizer_state_dict": snapshot.optimizer.state_dict(),
+            "epoch": snapshot.epoch,
+            "best_validation_reward": snapshot.best_validation_reward,
+            "training_config": snapshot.training_config,
         }
-        save_checkpoint(path, payload, config)
+        save_checkpoint(path, payload, snapshot.config)
 
     def load_checkpoint(self, path: Path) -> LoadedPickerCheckpoint:
         payload, config = load_checkpoint(

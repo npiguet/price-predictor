@@ -17,7 +17,7 @@ from sealed.infrastructure.cli_match_outcomes import run_match_outcomes
 from sealed.infrastructure.cli_playtest_scorer import run_playtest_scorer
 from sealed.infrastructure.cli_train_scorer import run_train_scorer
 from sealed.infrastructure.match_worker_connector import DEFAULT_SIDE_B_DECKS_WEIGHT
-from sealed.infrastructure.scorer_store import ScorerStore
+from sealed.infrastructure.scorer_store import ScorerSnapshot, ScorerStore
 
 #: Where the worker prerequisites check looks the JAR and ``java`` up.
 CONNECTOR_JAR = "price_predictor.infrastructure.forge_classpath.resolve_connector_jar"
@@ -178,12 +178,18 @@ def _write_phase_a_checkpoint(path: Path) -> None:
     model = DeckScorer(cfg)
     optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
     ScorerStore().save_checkpoint(
-        model, optimizer, epoch=1, best_scorer_accuracy=0.5,
-        config=cfg, path=path,
-        training_config={
+        ScorerSnapshot(
+            model,
+            optimizer,
+            epoch=1,
+            best_scorer_accuracy=0.5,
+            config=cfg,
+            training_config={
             "lr": 1e-5, "card_encoder_lr": 0.0, "validation_fraction": 0.2,
             "card_embeddings_path": None,
         },
+        ),
+        path,
     )
 
 
@@ -193,17 +199,23 @@ def _write_phase_b_checkpoint(path: Path) -> None:
     model = DeckScorer(cfg)
     optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
     ScorerStore().save_checkpoint(
-        model, optimizer, epoch=2, best_scorer_accuracy=0.6,
-        config=cfg, path=path,
-        encoder_state_dict={"layer.weight": torch.zeros(2, 3)},
-        encoder_config={
+        ScorerSnapshot(
+            model,
+            optimizer,
+            epoch=2,
+            best_scorer_accuracy=0.6,
+            config=cfg,
+            encoder_state_dict={"layer.weight": torch.zeros(2, 3)},
+            encoder_config={
             "d_model": 64, "n_layers": 1, "n_heads": 2, "ff_dim": 64,
             "max_seq_len": 16, "vocab_size": 32, "dropout": 0.0,
         },
-        training_config={
+            training_config={
             "lr": 2e-5, "card_encoder_lr": 1e-7, "patience": 10, "validation_fraction": 0.2,
             "card_embeddings_path": None,
         },
+        ),
+        path,
     )
 
 
@@ -259,9 +271,15 @@ class TestTrainScorerCliRejections:
         cfg = ScorerConfig()
         model = DeckScorer(cfg)
         ScorerStore().save_checkpoint(
-            model, torch.optim.Adam(model.parameters(), lr=1e-3), epoch=1,
-            best_scorer_accuracy=0.5, config=cfg, path=ckpt,
-            training_config={"lr": 1e-5, "card_encoder_lr": 0.0, "val_fraction": 0.2},
+            ScorerSnapshot(
+                model,
+                torch.optim.Adam(model.parameters(), lr=1e-3),
+                epoch=1,
+                best_scorer_accuracy=0.5,
+                config=cfg,
+                training_config={"lr": 1e-5, "card_encoder_lr": 0.0, "val_fraction": 0.2},
+            ),
+            ckpt,
         )
         rc = run_train_scorer(_train_args(resume=str(ckpt)))
         assert rc == 2
@@ -272,9 +290,15 @@ class TestTrainScorerCliRejections:
         cfg = ScorerConfig()
         model = DeckScorer(cfg)
         ScorerStore().save_checkpoint(
-            model, torch.optim.Adam(model.parameters(), lr=1e-3), epoch=1,
-            best_scorer_accuracy=0.5, config=cfg, path=ckpt,
-            training_config={"lr": 1e-5, "card_encoder_lr": 0.0, "validation_fraction": 0.2},
+            ScorerSnapshot(
+                model,
+                torch.optim.Adam(model.parameters(), lr=1e-3),
+                epoch=1,
+                best_scorer_accuracy=0.5,
+                config=cfg,
+                training_config={"lr": 1e-5, "card_encoder_lr": 0.0, "validation_fraction": 0.2},
+            ),
+            ckpt,
         )
         rc = run_train_scorer(_train_args(resume=str(ckpt)))
         assert rc == 2
@@ -285,11 +309,17 @@ class TestTrainScorerCliRejections:
         cfg = ScorerConfig()
         model = DeckScorer(cfg)
         ScorerStore().save_checkpoint(
-            model, torch.optim.Adam(model.parameters(), lr=1e-3), epoch=1,
-            best_scorer_accuracy=0.5, config=cfg, path=ckpt,
-            training_config={
+            ScorerSnapshot(
+                model,
+                torch.optim.Adam(model.parameters(), lr=1e-3),
+                epoch=1,
+                best_scorer_accuracy=0.5,
+                config=cfg,
+                training_config={
                 "lr": 1e-5, "validation_fraction": 0.2, "card_embeddings_path": None,
             },
+            ),
+            ckpt,
         )
         rc = run_train_scorer(_train_args(resume=str(ckpt)))
         assert rc == 2

@@ -39,34 +39,42 @@ class LoadedScorerCheckpoint:
     encoder_config: dict[str, Any] | None = None
 
 
+@dataclass(frozen=True)
+class ScorerSnapshot:
+    """What a scorer checkpoint saves: a training run's scorer and optimizer
+    after ``epoch``, the best scorer accuracy so far, the scorer's config and
+    the run's ``training_config``.
+
+    ``encoder_state_dict`` and ``encoder_config`` are given for Phase B
+    (encoder fine-tuning) only.
+    """
+
+    model: nn.Module
+    optimizer: torch.optim.Optimizer
+    epoch: int
+    best_scorer_accuracy: float
+    config: ScorerConfig
+    training_config: dict[str, Any]
+    encoder_state_dict: dict[str, Any] | None = None
+    encoder_config: dict[str, Any] | None = None
+
+
 class ScorerStore:
     """Persists scorer model checkpoints using torch.save/load."""
 
-    def save_checkpoint(
-        self,
-        model: nn.Module,
-        optimizer: torch.optim.Optimizer,
-        epoch: int,
-        best_scorer_accuracy: float,
-        config: ScorerConfig,
-        path: Path,
-        *,
-        training_config: dict[str, Any],
-        encoder_state_dict: dict[str, Any] | None = None,
-        encoder_config: dict[str, Any] | None = None,
-    ) -> None:
+    def save_checkpoint(self, snapshot: ScorerSnapshot, path: Path) -> None:
         payload: dict[str, Any] = {
-            "model_state_dict": model.state_dict(),
-            "optimizer_state_dict": optimizer.state_dict(),
-            "epoch": epoch,
-            "best_scorer_accuracy": best_scorer_accuracy,
-            "training_config": training_config,
+            "model_state_dict": snapshot.model.state_dict(),
+            "optimizer_state_dict": snapshot.optimizer.state_dict(),
+            "epoch": snapshot.epoch,
+            "best_scorer_accuracy": snapshot.best_scorer_accuracy,
+            "training_config": snapshot.training_config,
         }
-        if encoder_state_dict is not None:
-            payload["encoder_state_dict"] = encoder_state_dict
-        if encoder_config is not None:
-            payload["encoder_config"] = encoder_config
-        save_checkpoint(path, payload, config)
+        if snapshot.encoder_state_dict is not None:
+            payload["encoder_state_dict"] = snapshot.encoder_state_dict
+        if snapshot.encoder_config is not None:
+            payload["encoder_config"] = snapshot.encoder_config
+        save_checkpoint(path, payload, snapshot.config)
 
     def load_checkpoint(self, path: Path) -> LoadedScorerCheckpoint:
         payload, config = load_checkpoint(
