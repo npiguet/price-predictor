@@ -5,25 +5,22 @@ because `GeneratedDecksIndex` already parses it and the worker already knows how
 to sample from it. What a coverage round needs beyond that is only that nothing
 tries to resolve the set code — see the decks-only mode.
 
-A steered altered-card round's deck (FR-058d) adds a fourth column, the rule the
-deck is aimed at: ``LABEL;SET_CODE;Card1|...|Card40;RULE``. The worker stamps
-every record of a game ``aimed_at`` with its two decks' rules. A card name
-never holds ``;``, so the column cannot be read as part of the card list.
+A steered altered-card round's deck (FR-058d) carries the rule the deck is
+aimed at, the format's fourth column. The worker stamps every record of a game
+``aimed_at`` with its two decks' rules. The line itself, rule column included,
+is ``sealed.infrastructure.corpus_files``'s to write.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from sealed.infrastructure.corpus_files import format_generated_deck
+from sealed.infrastructure.corpus_files import GeneratedDecksWriter
 
 #: Sentinel set code for decks drawn from the whole corpus rather than a set.
 #: Never resolved against Forge's set table: the decks-only mode plays both
 #: sides from the file and opens no pool.
 COVERAGE_SET_CODE = "COVERAGE"
-
-#: Separates a steered deck's rule column from its card list.
-RULE_SEPARATOR = ";"
 
 
 def write_deck_file(
@@ -40,14 +37,11 @@ def write_deck_file(
     weights, and last round's decks would pull play back toward cards that have
     since been satisfied.
     """
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if rules is not None and len(rules) != len(decks):
+    if rules is None:
+        rules = [None] * len(decks)
+    if len(rules) != len(decks):
         raise ValueError(f"{len(rules)} rules for {len(decks)} decks")
-    rows = [
-        format_generated_deck(label, COVERAGE_SET_CODE, deck)
-        + (f"{RULE_SEPARATOR}{rules[i]}" if rules is not None and rules[i] else "")
-        for i, deck in enumerate(decks)
-    ]
-    path.write_text("\n".join(rows) + ("\n" if rows else ""), encoding="utf-8")
-    return len(rows)
+    with GeneratedDecksWriter(Path(path), label) as out:
+        for deck, rule in zip(decks, rules, strict=True):
+            out.write(COVERAGE_SET_CODE, deck, rule)
+    return len(decks)

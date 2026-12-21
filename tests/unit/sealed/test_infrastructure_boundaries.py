@@ -39,7 +39,7 @@ _INTERFACES: dict[str, set[str]] = {
     "collection_flags": {"add_collection_flags", "collection_caps", "directed_fork_needs"},
     "command_line": {"build_parser", "main"},
     "corpus_files": {
-        "deck_label", "format_generated_deck", "iter_cards_played", "iter_match_outcomes",
+        "GeneratedDecksWriter", "deck_label", "iter_cards_played", "iter_match_outcomes",
         "read_generated_decks", "read_pools",
     },
     "forge_workers": {

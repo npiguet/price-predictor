@@ -8,7 +8,6 @@ from pathlib import Path
 
 import torch
 
-from price_predictor.infrastructure.append_only import count_complete_lines_and_truncate_partial
 from sealed.application.deck_assembly import (
     assemble_full_deck,
     load_pool_embeddings,
@@ -19,7 +18,7 @@ from sealed.domain.deck_scorer import DeckScorer
 from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch, DeckSearchSettings
 from sealed.infrastructure.card_files import ConvertedCards
 from sealed.infrastructure.checkpoints import ScorerStore
-from sealed.infrastructure.corpus_files import format_generated_deck, read_pools
+from sealed.infrastructure.corpus_files import GeneratedDecksWriter, read_pools
 
 
 def _log(message: str) -> None:
@@ -56,25 +55,13 @@ class BuildDecksConfig:
     deck. With this flag off (the default), ``output`` is overwritten."""
 
 
-@dataclass(frozen=True)
-class _ResumePoint:
-    skip: int
-    open_mode: str
-    pools: list
-
-
-def _resume_point(config: BuildDecksConfig, pools: list) -> _ResumePoint:
-    """Where the run starts: after the decks already written when resuming."""
-    if not config.resume:
-        return _ResumePoint(0, "w", pools)
-    skip = count_complete_lines_and_truncate_partial(config.output)
+def _log_resume(config: BuildDecksConfig, skip: int) -> None:
+    """Say which pools a resumed run skips: one per deck already written."""
     if skip > 0:
         _log(
             f"Resume: {skip} decks already in {config.output}, "
             f"skipping pools 1..{skip}."
         )
-        pools = pools[skip:]
-    return _ResumePoint(skip, "a", pools)
 
 
 def _log_start(config: BuildDecksConfig, total: int) -> None:
@@ -101,8 +88,7 @@ class _BuildRun:
     locator: ConvertedCards
     config: BuildDecksConfig
     total: int
-    skip: int
-    open_mode: str
+    decks: GeneratedDecksWriter
 
 
 class _DeckSink:
@@ -134,13 +120,12 @@ class BuildDecksUseCase:
             config.cards_path, card_embeddings_path=config.card_embeddings_path,
         )
 
-        config.output.parent.mkdir(parents=True, exist_ok=True)
-
         total = len(pools)
-        resume = _resume_point(config, pools)
+        decks = GeneratedDecksWriter(config.output, config.label, resume=config.resume)
+        _log_resume(config, decks.already_written)
         _log_start(config, total)
-        run = _BuildRun(model, locator, config, total, resume.skip, resume.open_mode)
-        sink = self._write_decks(run, resume.pools)
+        run = _BuildRun(model, locator, config, total, decks)
+        sink = self._write_decks(run, pools[decks.already_written:])
         _log(f"Done: {sink.written} decks written to {config.output}")
 
         if config.print_decks and sink.built_decks:
@@ -156,25 +141,17 @@ class BuildDecksUseCase:
         # original full pool count so the progress milestones (135, 150, ...)
         # match what a fresh run would have logged.
         progress_interval = max(1, run.total // 100)
-        # buffering=1 is line buffering: every "\n" forces a flush to disk so
-        # an interrupted run keeps the decks built so far, and `tail -f` on
-        # the output file stays current with the loop.
-        with open(
-            run.config.output, run.open_mode, buffering=1, encoding="utf-8",
-        ) as out:
-            for i, pool in enumerate(pools, start=run.skip + 1):
-                self._write_pool_deck(run, out, pool, sink)
+        with run.decks:
+            for i, pool in enumerate(pools, start=run.decks.already_written + 1):
+                self._write_pool_deck(run, pool, sink)
                 sink.log_progress(i, run.total, progress_interval)
         return sink
 
-    def _write_pool_deck(self, run: _BuildRun, out, pool, sink: _DeckSink) -> None:
+    def _write_pool_deck(self, run: _BuildRun, pool, sink: _DeckSink) -> None:
         deck = self._build_one_deck(run.model, pool.cards, run.locator, run.config)
         if deck is None:
             return
-        out.write(
-            format_generated_deck(run.config.label, pool.set_code, deck.cards),
-        )
-        out.write("\n")
+        run.decks.write(pool.set_code, deck.cards)
         sink.written += 1
         if run.config.print_decks:
             sink.built_decks.append(list(deck.cards))

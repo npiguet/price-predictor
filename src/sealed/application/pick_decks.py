@@ -16,7 +16,6 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from price_predictor.infrastructure.append_only import count_complete_lines_and_truncate_partial
 from sealed.application.deck_assembly import (
     assemble_full_deck,
     load_pool_embeddings,
@@ -26,7 +25,7 @@ from sealed.domain.deck_picker import DeckPicker, pick_walk
 from sealed.domain.deck_search import NONLAND_DECK_SIZE
 from sealed.infrastructure.card_files import ConvertedCards
 from sealed.infrastructure.checkpoints import PickerStore
-from sealed.infrastructure.corpus_files import format_generated_deck, read_pools
+from sealed.infrastructure.corpus_files import GeneratedDecksWriter, read_pools
 
 
 def _log(message: str) -> None:
@@ -47,25 +46,13 @@ class PickDecksConfig:
     resume: bool = False
 
 
-@dataclass(frozen=True)
-class _ResumePoint:
-    skip: int
-    open_mode: str
-    pools: list
-
-
-def _resume_point(config: PickDecksConfig, pools: list) -> _ResumePoint:
-    """Where the run starts: after the decks already written when resuming."""
-    if not config.resume:
-        return _ResumePoint(0, "w", pools)
-    skip = count_complete_lines_and_truncate_partial(config.output)
+def _log_resume(config: PickDecksConfig, skip: int) -> None:
+    """Say which pools a resumed run skips: one per deck already written."""
     if skip > 0:
         _log(
             f"Resume: {skip} decks already in {config.output}, "
             f"skipping pools 1..{skip}."
         )
-        pools = pools[skip:]
-    return _ResumePoint(skip, "a", pools)
 
 
 @dataclass(frozen=True)
@@ -85,8 +72,7 @@ class _PickRun:
     picker: LoadedPicker
     config: PickDecksConfig
     total: int
-    skip: int
-    open_mode: str
+    decks: GeneratedDecksWriter
 
 
 class _PickProgress:
@@ -112,32 +98,27 @@ class PickDecksUseCase:
             config.cards_path, card_embeddings_path=config.card_embeddings_path,
         )
 
-        config.output.parent.mkdir(parents=True, exist_ok=True)
-
         total = len(pools)
-        resume = _resume_point(config, pools)
+        decks = GeneratedDecksWriter(config.output, config.label, resume=config.resume)
+        _log_resume(config, decks.already_written)
 
         _log(f"Building decks for {total} pools (label={config.label})...")
         picker = LoadedPicker(model, embedding_dim, locator, device)
-        run = _PickRun(picker, config, total, resume.skip, resume.open_mode)
-        written = self._write_decks(run, resume.pools)
+        run = _PickRun(picker, config, total, decks)
+        written = self._write_decks(run, pools[decks.already_written:])
         _log(f"Done: {written} decks written to {config.output}")
         return written
 
     def _write_decks(self, run: _PickRun, pools: list) -> int:
         progress = _PickProgress()
         progress_interval = max(1, run.total // 100)
-        with open(
-            run.config.output, run.open_mode, buffering=1, encoding="utf-8",
-        ) as out:
-            for i, pool in enumerate(pools, start=run.skip + 1):
-                self._write_pool_deck(run, out, pool, progress)
+        with run.decks:
+            for i, pool in enumerate(pools, start=run.decks.already_written + 1):
+                self._write_pool_deck(run, pool, progress)
                 progress.log(i, run.total, progress_interval)
         return progress.written
 
-    def _write_pool_deck(
-        self, run: _PickRun, out, pool, progress: _PickProgress,
-    ) -> None:
+    def _write_pool_deck(self, run: _PickRun, pool, progress: _PickProgress) -> None:
         locator = run.picker.locator
         embeddings, valid_names = load_pool_embeddings(pool.cards, locator)
         if len(valid_names) < NONLAND_DECK_SIZE:
@@ -149,10 +130,7 @@ class PickDecksUseCase:
             )
             progress.width_checked = True
         deck = self._build_one_deck(run.picker, embeddings, valid_names)
-        out.write(
-            format_generated_deck(run.config.label, pool.set_code, deck.cards)
-            + "\n",
-        )
+        run.decks.write(pool.set_code, deck.cards)
         progress.written += 1
 
     def _load_picker(

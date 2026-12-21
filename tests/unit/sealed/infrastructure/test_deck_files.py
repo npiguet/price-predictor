@@ -7,7 +7,12 @@ import argparse
 import pytest
 
 from sealed.domain.deck import SealedPool
-from sealed.infrastructure.corpus_files import deck_label, read_generated_decks, read_pools
+from sealed.infrastructure.corpus_files import (
+    GeneratedDecksWriter,
+    deck_label,
+    read_generated_decks,
+    read_pools,
+)
 
 
 class TestParsePools:
@@ -132,3 +137,70 @@ class TestGeneratedDeckRule:
         deck = self._read(tmp_path, "altered-card;COVERAGE;a|b;")
         assert deck.cards == ("a", "b")
         assert deck.rule is None
+
+
+class TestGeneratedDecksWriter:
+    def _decks(self, path):
+        return [(d.label, d.set_code, d.cards, d.rule) for d in read_generated_decks(path)]
+
+    def test_what_it_writes_the_reader_reads_back(self, tmp_path):
+        path = tmp_path / "run" / "decks.txt"
+        with GeneratedDecksWriter(path, "gen-2") as decks:
+            decks.write("MH3", ["a", "b"])
+            decks.write("COVERAGE", ("c",), rule="702.2b")
+            decks.write("BLB", ["d"], rule="")
+        assert path.read_text(encoding="utf-8") == (
+            "gen-2;MH3;a|b\ngen-2;COVERAGE;c;702.2b\ngen-2;BLB;d\n"
+        )
+        assert self._decks(path) == [
+            ("gen-2", "MH3", ("a", "b"), None),
+            ("gen-2", "COVERAGE", ("c",), "702.2b"),
+            ("gen-2", "BLB", ("d",), None),
+        ]
+
+    def test_a_fresh_writer_replaces_the_file(self, tmp_path):
+        path = tmp_path / "decks.txt"
+        path.write_text("old;X;z\n", encoding="utf-8")
+        writer = GeneratedDecksWriter(path, "gen-2")
+        assert writer.already_written == 0
+        with writer as decks:
+            decks.write("MH3", ["a"])
+        assert path.read_text(encoding="utf-8") == "gen-2;MH3;a\n"
+
+    def test_no_deck_leaves_an_empty_file(self, tmp_path):
+        path = tmp_path / "decks.txt"
+        with GeneratedDecksWriter(path, "gen-2"):
+            pass
+        assert path.read_text(encoding="utf-8") == ""
+
+    def test_a_resuming_writer_keeps_the_complete_lines_and_appends(self, tmp_path):
+        path = tmp_path / "decks.txt"
+        path.write_bytes(b"gen-2;MH3;a\ngen-2;BLB;b\ngen-2;FDN;c|")
+        writer = GeneratedDecksWriter(path, "gen-2", resume=True)
+        assert writer.already_written == 2
+        with writer as decks:
+            decks.write("FDN", ["c", "d"])
+        assert self._decks(path) == [
+            ("gen-2", "MH3", ("a",), None),
+            ("gen-2", "BLB", ("b",), None),
+            ("gen-2", "FDN", ("c", "d"), None),
+        ]
+
+    def test_resuming_a_file_that_is_not_there_starts_it(self, tmp_path):
+        path = tmp_path / "absent" / "decks.txt"
+        writer = GeneratedDecksWriter(path, "gen-2", resume=True)
+        assert writer.already_written == 0
+        with writer as decks:
+            decks.write("MH3", ["a"])
+        assert self._decks(path) == [("gen-2", "MH3", ("a",), None)]
+
+    def test_a_deck_is_on_disk_as_soon_as_it_is_written(self, tmp_path):
+        path = tmp_path / "decks.txt"
+        with GeneratedDecksWriter(path, "gen-2") as decks:
+            decks.write("MH3", ["a"])
+            assert path.read_text(encoding="utf-8") == "gen-2;MH3;a\n"
+
+    @pytest.mark.parametrize("label", ["", "a;b", "a|b", "a b"])
+    def test_a_label_the_line_cannot_hold_is_refused(self, tmp_path, label):
+        with pytest.raises(ValueError, match="--label must"):
+            GeneratedDecksWriter(tmp_path / "decks.txt", label)
