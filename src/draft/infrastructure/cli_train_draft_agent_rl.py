@@ -7,12 +7,12 @@ import sys
 from pathlib import Path
 
 from draft.infrastructure.cli_common import (
+    TRAINER_REQUIRED_PATHS,
     _add_card_embeddings_path,
     _add_checkpoint_dir,
-    _load_resumed_run,
-    _require_trainer_paths,
+    _resolve_resumable,
 )
-from sealed.infrastructure.resume import ResumableFlags
+from sealed.infrastructure.resume import ResumableFlags, Resumed
 
 # RL trainer resumable scalar flags (resolved CLI > resumed training_config >
 # dataclass default). learner_agents / critic_corpus / paths handled specially.
@@ -26,57 +26,44 @@ _RL_RESUMABLE_TRAIN_FLAGS: tuple[str, ...] = (
 )
 
 
-_RL_TRAIN_PATH_FIELDS = frozenset({
-    "drafts_path", "cards_path", "card_embeddings_path", "checkpoint_dir",
-})
+_RL_RESUMABLE_FLAGS = ResumableFlags(
+    _RL_RESUMABLE_TRAIN_FLAGS,
+    paths=frozenset({"drafts_path", "cards_path", "card_embeddings_path", "checkpoint_dir"}),
+    required_paths=TRAINER_REQUIRED_PATHS,
+)
 
-_RL_RESUMABLE_FLAGS = ResumableFlags(_RL_RESUMABLE_TRAIN_FLAGS, _RL_TRAIN_PATH_FIELDS)
 
-
-def _resolve_train_agent_rl_config(
-    args: argparse.Namespace, resumed_training_config: dict | None,
-):
-    """Build TrainDraftAgentRLConfig with resume precedence (CLI > resumed > default)."""
+def _train_agent_rl_config(args: argparse.Namespace, resumed: Resumed):
+    """Build TrainDraftAgentRLConfig from the resolved resumable flags and the
+    flags resolved here (CLI > resumed > default)."""
     from draft.application.train_draft_agent_rl import TrainDraftAgentRLConfig
 
-    resolved = _RL_RESUMABLE_FLAGS.resolve(
-        args,
-        config_cls=TrainDraftAgentRLConfig,
-        resumed_config=resumed_training_config,
-    )
-
-    learner = _resolved_learner_agents(args, resumed_training_config)
-    critic = _resolved_critic_corpus(args, resumed_training_config)
     return TrainDraftAgentRLConfig(
         checkpoint=Path(args.checkpoint) if args.checkpoint else None,
         resume=Path(args.resume) if args.resume else None,
-        learner_agents=learner,
-        critic_corpus=critic,
-        **resolved,
+        learner_agents=_resolved_learner_agents(args, resumed),
+        critic_corpus=_resolved_critic_corpus(args, resumed),
+        **resumed.values,
     )
 
 
-def _resolved_learner_agents(
-    args: argparse.Namespace, resumed_training_config: dict | None,
-) -> tuple[str, ...]:
+def _resolved_learner_agents(args: argparse.Namespace, resumed: Resumed) -> tuple[str, ...]:
     """learner_agents: CLI is a comma string; config wants a tuple."""
     if args.learner_agents is not None:
         return tuple(
             a.strip() for a in args.learner_agents.split(",") if a.strip()
         )
-    if resumed_training_config and resumed_training_config.get("learner_agents"):
-        return tuple(resumed_training_config["learner_agents"])
+    if resumed.recorded("learner_agents"):
+        return tuple(resumed.recorded("learner_agents"))
     return ()
 
 
-def _resolved_critic_corpus(
-    args: argparse.Namespace, resumed_training_config: dict | None,
-) -> tuple[Path, ...]:
+def _resolved_critic_corpus(args: argparse.Namespace, resumed: Resumed) -> tuple[Path, ...]:
     """critic_corpus: repeatable paths; CLI overrides, else inherit, else none."""
     if args.critic_corpus:
         return tuple(Path(p) for p in args.critic_corpus)
-    if resumed_training_config and resumed_training_config.get("critic_corpus"):
-        return tuple(Path(p) for p in resumed_training_config["critic_corpus"])
+    if resumed.recorded("critic_corpus"):
+        return tuple(Path(p) for p in resumed.recorded("critic_corpus"))
     return ()
 
 
@@ -258,12 +245,13 @@ def run_train_draft_agent_rl(args: argparse.Namespace) -> int:
         return 2
 
     # On --resume, inherit settings from the checkpoint's training_config.
-    resumed = _load_resumed_run(args, _RL_RESUMABLE_FLAGS)
+    from draft.application.train_draft_agent_rl import TrainDraftAgentRLConfig
+
+    resumed = _resolve_resumable(args, _RL_RESUMABLE_FLAGS, TrainDraftAgentRLConfig)
     if resumed is None:
         return 2
 
-    _require_trainer_paths(args, resumed.training_config)
-    config = _resolve_train_agent_rl_config(args, resumed.training_config)
+    config = _train_agent_rl_config(args, resumed)
     if _rl_config_refusal(config):
         return 2
     return _execute_train_draft_agent_rl(config)

@@ -50,21 +50,6 @@ def _reject_architecture_flags(args: argparse.Namespace) -> int | None:
     return None
 
 
-def resolve_encoder_checkpoint(
-    args: argparse.Namespace, resumed_training_config: dict | None,
-) -> Path | None:
-    """Resolve --encoder-checkpoint with resume precedence (explicit > resumed
-    > dataclass default). No effect on Phase A; consumed only on Phase B."""
-    if args.encoder_checkpoint is not None:
-        return Path(args.encoder_checkpoint)
-    if (
-        resumed_training_config is not None
-        and resumed_training_config.get("encoder_checkpoint") is not None
-    ):
-        return Path(resumed_training_config["encoder_checkpoint"])
-    return None
-
-
 @dataclass(frozen=True)
 class ScorerPhase:
     """The phase a run asks for and the one its resumed checkpoint is in,

@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING
 import torch
 
 from price_predictor.domain.tokenizer import MtgTokenizer
-from sealed.application.scorer_checkpoints import _build_training_config
 from sealed.application.scorer_dataset import (
     _load_dataset,
     _make_loaders,
@@ -30,6 +29,7 @@ from sealed.application.scorer_resume import (
 from sealed.application.scorer_training_context import _TrainingContext
 from sealed.infrastructure.card_files import ConvertedCards
 from sealed.infrastructure.checkpoints import ScorerRunFiles
+from sealed.infrastructure.resume import recorded_config
 from sealed.infrastructure.scorer_examples import EmbeddingTable
 
 if TYPE_CHECKING:
@@ -145,7 +145,7 @@ def _prepare(config: TrainScorerConfig) -> _TrainingContext:
 
     files = ScorerRunFiles(
         config.checkpoint_dir, config.latest_checkpoint_name(), config.best_checkpoint_name(),
-        _build_training_config(config),
+        recorded_config(config),
     )
     _log(
         f"Setup complete in {time.monotonic() - t0:.1f}s "

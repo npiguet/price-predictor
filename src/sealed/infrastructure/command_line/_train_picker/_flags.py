@@ -232,15 +232,13 @@ _RESUMABLE_PICKER_FLAG_NAMES: tuple[str, ...] = (
     "epochs", "validation_fraction", "patience", "evals_per_epoch", "kl_coef",
     "picker_checkpoint",
 )
-_PICKER_PATH_FIELDS: frozenset[str] = frozenset({
-    "pools_path", "scorer_checkpoint", "auditor_scorer_checkpoint",
-    "cards_path", "card_embeddings_path", "checkpoint_dir", "picker_checkpoint",
-})
-
-RESUMABLE_FLAGS = ResumableFlags(_RESUMABLE_PICKER_FLAG_NAMES, _PICKER_PATH_FIELDS)
-
-
-#: The path flags a fresh run must give: a resumed run inherits them from its checkpoint.
-REQUIRED_PATHS: tuple[str, ...] = (
-    "scorer_checkpoint", "cards_path", "checkpoint_dir",
+#: ``train-picker``'s resumable flags. A fresh run must give the three required
+#: paths; a resumed run inherits them from its checkpoint.
+RESUMABLE_FLAGS = ResumableFlags(
+    _RESUMABLE_PICKER_FLAG_NAMES,
+    paths=frozenset({
+        "pools_path", "scorer_checkpoint", "auditor_scorer_checkpoint",
+        "cards_path", "card_embeddings_path", "checkpoint_dir", "picker_checkpoint",
+    }),
+    required_paths=("scorer_checkpoint", "cards_path", "checkpoint_dir"),
 )

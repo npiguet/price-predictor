@@ -5,9 +5,8 @@ examples, the model with its optimizer and LR schedule, and the checkpoint paths
 from __future__ import annotations
 
 import math
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import datetime
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -27,6 +26,7 @@ from draft.application.imitation_training_loop import CheckpointTargets, Learner
 from draft.infrastructure.draft_agent_store import DraftAgentStore
 from draft.infrastructure.draft_record_io import read_records
 from sealed.infrastructure.card_files import ConvertedCards
+from sealed.infrastructure.resume import recorded_config
 
 if TYPE_CHECKING:
     from draft.application.train_draft_agent import TrainDraftAgentConfig
@@ -140,9 +140,6 @@ def checkpoint_targets(
     out_dir = config.checkpoint_dir
     out_dir.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    training_config = {
-        k: (str(v) if isinstance(v, Path) else v) for k, v in asdict(config).items()
-    }
     return CheckpointTargets(
-        store, out_dir / "latest.pt", out_dir / f"{timestamp}.pt", training_config,
+        store, out_dir / "latest.pt", out_dir / f"{timestamp}.pt", recorded_config(config),
     )

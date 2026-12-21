@@ -10,8 +10,7 @@ import pytest
 
 from draft.infrastructure import cli
 from draft.infrastructure.cli import build_parser
-from draft.infrastructure.cli_train_draft_agent import _resolve_train_agent_config
-from draft.infrastructure.cli_train_draft_agent_rl import _resolve_train_agent_rl_config
+from tests.unit.draft.trainer_configs import recorded, trainer_config
 
 _RUN = "models/draft/gen3/agent/2026-11-15-online"
 _CACHE = "output/draft/gen3/cache/2026-11-15-encoder"
@@ -24,9 +23,14 @@ def _args(*argv: str):
     return build_parser().parse_args(list(argv))
 
 
-def _rl(*extra: str):
-    return _args("train-draft-agent-rl", "--checkpoint", "ref.pt", "--learner-agents", "gen-2",
-                 "--rollout-temperature", "1.0", *_FRESH, *extra)
+def _rl(*extra: str) -> list[str]:
+    """A fresh ``train-draft-agent-rl`` command line with ``extra`` flags."""
+    return ["train-draft-agent-rl", "--checkpoint", "ref.pt", "--learner-agents", "gen-2",
+            "--rollout-temperature", "1.0", *_FRESH, *extra]
+
+
+#: What a resumed RL run needs recorded beyond the paths.
+_RL_RECORDED = {"learner_agents": ["gen-2"], "rollout_temperature": 1.0}
 
 
 # --------------------------------------------------------------------------- #
@@ -34,21 +38,21 @@ def _rl(*extra: str):
 # --------------------------------------------------------------------------- #
 
 class TestTheOfflineTrainersCheckpointDirectory:
-    def test_train_draft_agent_writes_where_the_flag_says(self):
-        config = _resolve_train_agent_config(
-            _args("train-draft-agent", *_FRESH, "--checkpoint-dir", _RUN), None)
+    def test_train_draft_agent_writes_where_the_flag_says(self, monkeypatch):
+        config = trainer_config(
+            monkeypatch, ["train-draft-agent", *_FRESH, "--checkpoint-dir", _RUN])
         assert config.checkpoint_dir == Path(_RUN)
 
-    def test_train_draft_agent_rl_writes_where_the_flag_says(self):
-        assert _resolve_train_agent_rl_config(
-            _rl("--checkpoint-dir", _RUN), None).checkpoint_dir == Path(_RUN)
+    def test_train_draft_agent_rl_writes_where_the_flag_says(self, monkeypatch):
+        assert trainer_config(
+            monkeypatch, _rl("--checkpoint-dir", _RUN)).checkpoint_dir == Path(_RUN)
 
-    def test_a_resumed_run_keeps_the_directory_it_ran_in(self):
-        resumed = {"checkpoint_dir": _RUN}
-        args = _args("train-draft-agent", "--resume", f"{_RUN}/latest.pt")
-        assert _resolve_train_agent_config(args, resumed).checkpoint_dir == Path(_RUN)
-        rl = _args("train-draft-agent-rl", "--resume", f"{_RUN}/latest.pt")
-        assert _resolve_train_agent_rl_config(rl, resumed).checkpoint_dir == Path(_RUN)
+    @pytest.mark.parametrize("command", ["train-draft-agent", "train-draft-agent-rl"])
+    def test_a_resumed_run_keeps_the_directory_it_ran_in(self, monkeypatch, command):
+        resumed = recorded(checkpoint_dir=_RUN, **_RL_RECORDED)
+        config = trainer_config(
+            monkeypatch, [command, "--resume", f"{_RUN}/latest.pt"], resumed)
+        assert config.checkpoint_dir == Path(_RUN)
 
     @pytest.mark.parametrize("command", ["train-draft-agent", "train-draft-agent-rl"])
     def test_the_manifest_is_kept_in_that_directory(self, command):
@@ -212,25 +216,26 @@ class TestGenerateDraftDataWorkerLogs:
 # --------------------------------------------------------------------------- #
 
 class TestEmbeddingsPath:
-    def test_the_offline_trainers_read_them_where_the_flag_says(self):
-        assert _resolve_train_agent_config(
-            _args("train-draft-agent", *_FRESH, "--checkpoint-dir", _RUN,
-                  "--card-embeddings-path", _CACHE), None,
-        ).card_embeddings_path == Path(_CACHE)
-        assert _resolve_train_agent_rl_config(
-            _rl("--checkpoint-dir", _RUN, "--card-embeddings-path", _CACHE), None,
+    def test_the_offline_trainers_read_them_where_the_flag_says(self, monkeypatch):
+        assert trainer_config(monkeypatch, [
+            "train-draft-agent", *_FRESH, "--checkpoint-dir", _RUN,
+            "--card-embeddings-path", _CACHE,
+        ]).card_embeddings_path == Path(_CACHE)
+        assert trainer_config(
+            monkeypatch, _rl("--checkpoint-dir", _RUN, "--card-embeddings-path", _CACHE),
         ).card_embeddings_path == Path(_CACHE)
 
-    def test_a_resumed_offline_trainer_keeps_them(self):
-        args = _args("train-draft-agent", "--resume", "x.pt")
-        assert _resolve_train_agent_config(
-            args, {"card_embeddings_path": _CACHE}).card_embeddings_path == Path(_CACHE)
+    def test_a_resumed_offline_trainer_keeps_them(self, monkeypatch):
+        assert trainer_config(
+            monkeypatch, ["train-draft-agent", "--resume", "x.pt"],
+            recorded(card_embeddings_path=_CACHE),
+        ).card_embeddings_path == Path(_CACHE)
 
-    def test_unset_they_are_read_beside_the_cards(self):
-        fresh = _args("train-draft-agent", *_FRESH, "--checkpoint-dir", _RUN)
-        assert _resolve_train_agent_config(fresh, None).card_embeddings_path is None
-        assert _resolve_train_agent_rl_config(
-            _rl("--checkpoint-dir", _RUN), None).card_embeddings_path is None
+    def test_unset_they_are_read_beside_the_cards(self, monkeypatch):
+        fresh = ["train-draft-agent", *_FRESH, "--checkpoint-dir", _RUN]
+        assert trainer_config(monkeypatch, fresh).card_embeddings_path is None
+        assert trainer_config(
+            monkeypatch, _rl("--checkpoint-dir", _RUN)).card_embeddings_path is None
 
     def test_generate_draft_data_reads_them_where_the_flag_says(self, monkeypatch):
         config = TestGenerateDraftDataWorkerLogs()._config(

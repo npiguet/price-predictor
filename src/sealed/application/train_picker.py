@@ -23,9 +23,8 @@ from __future__ import annotations
 
 import random
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 import torch
@@ -52,6 +51,7 @@ from sealed.domain.deck_search import NONLAND_DECK_SIZE
 from sealed.infrastructure.card_files import ConvertedCards
 from sealed.infrastructure.checkpoints import PickerRunFiles, load_scorer
 from sealed.infrastructure.corpus_files import read_pools
+from sealed.infrastructure.resume import recorded_config
 
 RANDOM_SEED = 42  # hardcoded (FR-018); governs init, shuffle, sampling, split.
 
@@ -100,12 +100,6 @@ class TrainPickerConfig:
             d_ff=self.d_ff,
             dropout=self.dropout,
         )
-
-
-def _build_training_config(config: TrainPickerConfig) -> dict[str, Any]:
-    """Flatten ``TrainPickerConfig`` to a JSON-friendly dict (Path -> str)."""
-    raw = asdict(config)
-    return {k: (str(v) if isinstance(v, Path) else v) for k, v in raw.items()}
 
 
 @dataclass
@@ -192,7 +186,7 @@ class TrainPickerUseCase:
             models=TrainingModels(picker, scorer, auditor, reference, optimizer),
             config=config, device=device,
             training_pools=training_pools, validation_pools=validation_pools,
-            checkpoints=PickerRunFiles(config.checkpoint_dir, _build_training_config(config)),
+            checkpoints=PickerRunFiles(config.checkpoint_dir, recorded_config(config)),
             rng=random.Random(RANDOM_SEED), start_epoch=resume.start_epoch,
         )
         best = BestSoFar(resume.best_validation_reward, resume.start_epoch)

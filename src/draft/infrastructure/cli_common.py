@@ -4,12 +4,10 @@ from __future__ import annotations
 
 import argparse
 import sys
-from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import Any
 
-if TYPE_CHECKING:
-    from sealed.infrastructure.resume import ResumableFlags
+from sealed.infrastructure.resume import ResumableFlags, Resumed, ResumeRefused
 
 
 def _add_card_embeddings_path(parser: argparse.ArgumentParser, *, resumable: bool = False) -> None:
@@ -40,47 +38,25 @@ def _picker_checkpoint_missing(args: argparse.Namespace) -> bool:
     return True
 
 
-@dataclass(frozen=True)
-class _ResumedRun:
-    """The training settings an offline trainer inherits: the resumed checkpoint's
-    ``training_config``, or None on a run that does not ``--resume``."""
-
-    training_config: dict | None
+#: The paths an offline trainer cannot start without: a fresh run gives them,
+#: a resumed run inherits them from its checkpoint.
+TRAINER_REQUIRED_PATHS: tuple[str, ...] = ("drafts_path", "cards_path", "checkpoint_dir")
 
 
-def _load_resumed_run(args: argparse.Namespace, flags: ResumableFlags) -> _ResumedRun | None:
-    """The run ``--resume`` names, or None after printing the error when its
-    checkpoint is missing."""
-    if args.resume is None:
-        return _ResumedRun(training_config=None)
+def _load_agent_checkpoint(path: Path) -> Any:
     from draft.infrastructure.draft_agent_store import DraftAgentStore
-    from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
 
+    return DraftAgentStore().load_checkpoint(path)
+
+
+def _resolve_resumable(
+    args: argparse.Namespace, flags: ResumableFlags, config_cls: type,
+) -> Resumed | None:
+    """An offline trainer's resumable flags, resolved against ``--resume``'s
+    checkpoint; None after printing the error when that checkpoint is missing
+    or lacks an entry the run needs, or when a required path is not given."""
     try:
-        resumed = DraftAgentStore().load_checkpoint(Path(args.resume))
-        flags.check_resumed(resumed.training_config, Path(args.resume))
-    except (FileNotFoundError, MissingCheckpointEntry) as exc:
+        return flags.resolve(args, config_cls, _load_agent_checkpoint)
+    except ResumeRefused as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return None
-    return _ResumedRun(training_config=resumed.training_config)
-
-
-_TRAINER_REQUIRED_PATHS: tuple[str, ...] = ("drafts_path", "cards_path", "checkpoint_dir")
-
-
-def _require_trainer_paths(args: argparse.Namespace, resumed_training_config: dict | None) -> None:
-    """Exit 2 naming each of --drafts-path, --cards-path and --checkpoint-dir that was
-    not given and cannot be inherited from a resumed run."""
-    recorded = resumed_training_config or {}
-    missing = [
-        "--" + name.replace("_", "-") for name in _TRAINER_REQUIRED_PATHS
-        if getattr(args, name) is None and not recorded.get(name)
-    ]
-    if not missing:
-        return
-    print(
-        f"Error: {', '.join(missing)} required (a resumed run inherits them from its "
-        "checkpoint).",
-        file=sys.stderr,
-    )
-    raise SystemExit(2)

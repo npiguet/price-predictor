@@ -7,12 +7,12 @@ import sys
 from pathlib import Path
 
 from draft.infrastructure.cli_common import (
+    TRAINER_REQUIRED_PATHS,
     _add_card_embeddings_path,
     _add_checkpoint_dir,
-    _load_resumed_run,
-    _require_trainer_paths,
+    _resolve_resumable,
 )
-from sealed.infrastructure.resume import ResumableFlags
+from sealed.infrastructure.resume import ResumableFlags, Resumed
 
 # Architecture flags forbidden alongside --resume / --checkpoint (SC-006); they
 # register with default=None so "was it supplied?" is detectable.
@@ -34,32 +34,25 @@ _RESUMABLE_TRAIN_FLAGS: tuple[str, ...] = (
 )
 
 
-_TRAIN_PATH_FIELDS = frozenset({
-    "drafts_path", "cards_path", "card_embeddings_path", "checkpoint_dir",
-})
+_RESUMABLE_FLAGS = ResumableFlags(
+    _RESUMABLE_TRAIN_FLAGS,
+    paths=frozenset({"drafts_path", "cards_path", "card_embeddings_path", "checkpoint_dir"}),
+    required_paths=TRAINER_REQUIRED_PATHS,
+)
 
-_RESUMABLE_FLAGS = ResumableFlags(_RESUMABLE_TRAIN_FLAGS, _TRAIN_PATH_FIELDS)
 
-
-def _resolve_train_agent_config(
-    args: argparse.Namespace, resumed_training_config: dict | None,
-):
-    """Build TrainDraftAgentConfig with resume precedence (CLI > resumed > default)."""
+def _train_agent_config(args: argparse.Namespace, resumed: Resumed):
+    """Build TrainDraftAgentConfig from the resolved resumable flags and the
+    flags resolved here (CLI > resumed > default)."""
     from draft.application.train_draft_agent import TrainDraftAgentConfig
-
-    resolved = _RESUMABLE_FLAGS.resolve(
-        args,
-        config_cls=TrainDraftAgentConfig,
-        resumed_config=resumed_training_config,
-    )
 
     # imitation_agents: CLI is a comma string; config wants a tuple.
     if args.imitation_agents is not None:
         agents = tuple(
             a.strip() for a in args.imitation_agents.split(",") if a.strip()
         )
-    elif resumed_training_config and resumed_training_config.get("imitation_agents"):
-        agents = tuple(resumed_training_config["imitation_agents"])
+    elif resumed.recorded("imitation_agents"):
+        agents = tuple(resumed.recorded("imitation_agents"))
     else:
         agents = ("forge-full",)
 
@@ -74,7 +67,7 @@ def _resolve_train_agent_config(
         imitation_agents=agents,
         resume=Path(args.resume) if args.resume else None,
         checkpoint=Path(args.checkpoint) if args.checkpoint else None,
-        **resolved,
+        **resumed.values,
     )
 
 
@@ -259,13 +252,12 @@ def run_train_draft_agent(args: argparse.Namespace) -> int:
 
     # On --resume, inherit the run's settings from its checkpoint; CLI flags
     # override. (--checkpoint is a fresh run from weights only, so no inherit.)
-    resumed = _load_resumed_run(args, _RESUMABLE_FLAGS)
+    from draft.application.train_draft_agent import TrainDraftAgentConfig
+
+    resumed = _resolve_resumable(args, _RESUMABLE_FLAGS, TrainDraftAgentConfig)
     if resumed is None:
         return 2
-
-    _require_trainer_paths(args, resumed.training_config)
-    config = _resolve_train_agent_config(args, resumed.training_config)
-    return _execute_train_draft_agent(config)
+    return _execute_train_draft_agent(_train_agent_config(args, resumed))
 
 
 def _execute_train_draft_agent(config) -> int:

@@ -5,10 +5,8 @@ from __future__ import annotations
 import pytest
 
 from draft.infrastructure.cli import build_parser
-from draft.infrastructure.cli_train_draft_agent_rl import (
-    _resolve_train_agent_rl_config,
-    run_train_draft_agent_rl,
-)
+from draft.infrastructure.cli_train_draft_agent_rl import run_train_draft_agent_rl
+from tests.unit.draft.trainer_configs import recorded, trainer_config
 
 _REQUIRED = [
     "--checkpoint", "ref.pt", "--cards-path", "c", "--drafts-path", "d.jsonl",
@@ -50,16 +48,17 @@ def test_unknown_architecture_flag_is_a_parse_error() -> None:
         _args(["--checkpoint", "ref.pt", "--d-model", "256"])
 
 
-def test_resume_precedence_cli_over_resumed_over_default() -> None:
+def test_resume_precedence_cli_over_resumed_over_default(monkeypatch) -> None:
     # Resumed config supplies learner/temperature/lr; CLI overrides lr only.
-    args = _args(["--resume", "run.pt", "--lr", "2e-4"])
-    resumed = {
-        "learner_agents": ["gen-k"],
-        "rollout_temperature": 1.5,
-        "lr": 1e-4,           # overridden by CLI 2e-4
-        "gae_lambda": 0.9,    # inherited
-    }
-    config = _resolve_train_agent_rl_config(args, resumed)
+    resumed = recorded(
+        learner_agents=["gen-k"],
+        rollout_temperature=1.5,
+        lr=1e-4,           # overridden by CLI 2e-4
+        gae_lambda=0.9,    # inherited
+    )
+    config = trainer_config(
+        monkeypatch, ["train-draft-agent-rl", "--resume", "run.pt", "--lr", "2e-4"], resumed,
+    )
     assert config.learner_agents == ("gen-k",)   # inherited (CLI absent)
     assert config.rollout_temperature == 1.5      # inherited
     assert config.lr == 2e-4                       # CLI override
@@ -67,13 +66,12 @@ def test_resume_precedence_cli_over_resumed_over_default() -> None:
     assert config.value_weight == 1.0             # dataclass default (neither set)
 
 
-def test_cards_path_flag_is_accepted_and_resolved() -> None:
+def test_cards_path_flag_is_accepted_and_resolved(monkeypatch) -> None:
     from pathlib import Path
 
-    args = _args([
-        "--checkpoint", "ref.pt", "--learner-agents", "gen1",
-        "--rollout-temperature", "1.0",
+    config = trainer_config(monkeypatch, [
+        "train-draft-agent-rl", "--checkpoint", "ref.pt", "--learner-agents", "gen1",
+        "--rollout-temperature", "1.0", "--drafts-path", "d.jsonl", "--checkpoint-dir", "run",
         "--cards-path", "output/cardsfolder-512",
     ])
-    config = _resolve_train_agent_rl_config(args, None)
     assert config.cards_path == Path("output/cardsfolder-512")

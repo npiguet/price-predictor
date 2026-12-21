@@ -203,20 +203,22 @@ def _add_scorer_schedule_flags(train_parser: argparse.ArgumentParser) -> None:
 
 _RESUMABLE_FLAG_NAMES: tuple[str, ...] = (
     "outcomes_path", "cards_path", "card_embeddings_path", "checkpoint_dir",
+    "encoder_checkpoint",
     "epochs", "batch_size", "lr",
     "n_layers", "n_heads", "n_seeds", "d_ff", "mlp_hidden", "dropout",
     "card_encoder_lr", "patience", "validation_fraction", "random_seed",
     "encoder_chunk_size", "max_grad_norm", "margin_weighting",
 )
-_PATH_FIELDS: frozenset[str] = frozenset({
-    "outcomes_path", "cards_path", "card_embeddings_path", "checkpoint_dir",
-    "encoder_checkpoint", "scorer_checkpoint", "resume",
-})
 
+#: ``train-scorer``'s resumable flags. A fresh run must give the three required
+#: paths; a resumed run inherits them from its checkpoint, which must also
+#: record the phase it ran in (``card_encoder_lr``).
 RESUMABLE_FLAGS = ResumableFlags(
-    _RESUMABLE_FLAG_NAMES, _PATH_FIELDS, required=("card_encoder_lr",),
+    _RESUMABLE_FLAG_NAMES,
+    paths=frozenset({
+        "outcomes_path", "cards_path", "card_embeddings_path", "checkpoint_dir",
+        "encoder_checkpoint",
+    }),
+    required_paths=("outcomes_path", "cards_path", "checkpoint_dir"),
+    required_entries=("card_encoder_lr",),
 )
-
-
-#: The path flags a fresh run must give: a resumed run inherits them from its checkpoint.
-REQUIRED_PATHS: tuple[str, ...] = ("outcomes_path", "cards_path", "checkpoint_dir")

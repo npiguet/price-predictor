@@ -80,9 +80,7 @@ def test_the_help_names_no_output_or_models_default(argv, capsys):
 ])
 def test_a_fresh_trainer_refuses_to_start_without_the_flag(argv, flag, capsys):
     args = build_parser().parse_args(_without(argv, flag))
-    with pytest.raises(SystemExit) as stop:
-        args.func(args)
-    assert stop.value.code == 2
+    assert args.func(args) == 2
     assert flag in capsys.readouterr().err
 
 

@@ -15,6 +15,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from draft.infrastructure.cli_analyze_generated_decks import _build_analyze_generated_decks_parser
+from draft.infrastructure.cli_common import _load_agent_checkpoint
 from draft.infrastructure.cli_generate_draft_data import _build_generate_draft_data_parser
 from draft.infrastructure.cli_play_draft_games import _build_play_draft_games_parser
 from draft.infrastructure.cli_train_draft_agent import _build_train_draft_agent_parser
@@ -59,29 +60,16 @@ def _offline_checkpoint_dir(args: argparse.Namespace) -> Path | None:
     recorded; ``None`` (no manifest) when neither names one, which the trainer refuses."""
     if args.checkpoint_dir is not None:
         return Path(args.checkpoint_dir)
-    if args.resume is not None:
-        from draft.infrastructure.draft_agent_store import DraftAgentStore
-
-        try:
-            recorded = DraftAgentStore().load_checkpoint(
-                Path(args.resume),
-            ).training_config.get("checkpoint_dir")
-        except (OSError, ValueError, KeyError, RuntimeError):
-            recorded = None  # the trainer reports an unreadable checkpoint itself
-        if recorded:
-            return Path(recorded)
-    return None
+    recorded = resumed_input_paths(args, ("checkpoint_dir",), _load_agent_checkpoint)
+    return Path(recorded[0]) if recorded else None
 
 
 def _offline_training_inputs(args: argparse.Namespace) -> list[str | Path | None]:
     """What an offline trainer reads: the flags given, and on ``--resume`` the paths
     its checkpoint recorded for those not given."""
-    from draft.infrastructure.draft_agent_store import DraftAgentStore
-
     return [
         *resumed_input_paths(
-            args, ("drafts_path", "cards_path", "card_embeddings_path"),
-            DraftAgentStore().load_checkpoint,
+            args, ("drafts_path", "cards_path", "card_embeddings_path"), _load_agent_checkpoint,
         ),
         args.resume, args.checkpoint,
     ]
