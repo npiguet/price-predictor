@@ -14,7 +14,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
 from price_predictor.application.transformer_inference import (
-    predict_shifted_log,
+    PriceTransformerPredictor,
     shifted_log_to_eur,
 )
 from price_predictor.domain.card_name_resolver import CardNameResolver
@@ -85,9 +85,9 @@ def _run_transformer_prediction(
         if tokenizer is None:
             raise RuntimeError("Tokenizer not loaded — run 'vocabulary' first")
         config = artifact["config"]
-        shifted_log_pred = predict_shifted_log(
-            artifact["model"], tokenizer, body, printing_data, config,
-        )
+        shifted_log_pred = PriceTransformerPredictor(
+            artifact["model"], config, tokenizer,
+        ).predict_shifted_log(body, printing_data)
         price = round(shifted_log_to_eur(shifted_log_pred, config.log_offset), 2)
         return {
             "predicted_price_eur": price,

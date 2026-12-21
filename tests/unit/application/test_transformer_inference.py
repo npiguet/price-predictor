@@ -8,8 +8,8 @@ import torch
 from torch import nn
 
 from price_predictor.application.transformer_inference import (
+    PriceTransformerPredictor,
     predict_batch,
-    predict_shifted_log,
     shifted_log_to_eur,
 )
 from price_predictor.domain.entities import TransformerConfig
@@ -60,28 +60,25 @@ class TestShiftedLogToEur:
         assert shifted_log_to_eur(0.0, log_offset=5.0) == 0.0
 
 
+def _predict_shifted_log(model_output: float, printing_data: PrintingData | None) -> float:
+    """The shifted-log prediction of a model that always outputs *model_output*."""
+    predictor = PriceTransformerPredictor(
+        _ConstantModel(value=model_output), _make_config(), _make_tokenizer(),
+    )
+    return predictor.predict_shifted_log("name: test card", printing_data)
+
+
 class TestPredictShiftedLog:
     def test_returns_model_output_value(self):
-        model = _ConstantModel(value=1.5)
-        config = _make_config()
-        tok = _make_tokenizer()
-        result = predict_shifted_log(model, tok, "name: test card", None, config)
-        assert abs(result - 1.5) < 1e-6
+        assert abs(_predict_shifted_log(1.5, None) - 1.5) < 1e-6
 
     def test_uses_defaults_when_printing_data_none(self):
         """No printing_data should not raise — it's filled with defaults."""
-        model = _ConstantModel(value=0.0)
-        config = _make_config()
-        tok = _make_tokenizer()
-        predict_shifted_log(model, tok, "name: test card", None, config)
+        _predict_shifted_log(0.0, None)
 
     def test_accepts_explicit_printing_data(self):
-        model = _ConstantModel(value=2.0)
-        config = _make_config()
-        tok = _make_tokenizer()
         pd = PrintingData(rarity="mythic", printings_count=2, cheapest_printing_year=2020)
-        result = predict_shifted_log(model, tok, "name: test card", pd, config)
-        assert abs(result - 2.0) < 1e-6
+        assert abs(_predict_shifted_log(2.0, pd) - 2.0) < 1e-6
 
 
 class TestPredictBatch:

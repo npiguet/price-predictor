@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from price_predictor.application.transformer_inference import (
-    predict_shifted_log,
+    PriceTransformerPredictor,
     shifted_log_to_eur,
 )
 from price_predictor.domain.entities import PriceEstimate
@@ -37,9 +37,9 @@ class PredictTransformerUseCase:
             PriceEstimate with predicted EUR price and model version.
         """
         model, config = load_model(model_dir)
-        shifted_log_pred = predict_shifted_log(
-            model, tokenizer, card_text, printing_data, config
-        )
+        shifted_log_pred = PriceTransformerPredictor(
+            model, config, tokenizer,
+        ).predict_shifted_log(card_text, printing_data)
         predicted_price = round(shifted_log_to_eur(shifted_log_pred, config.log_offset), 2)
 
         return PriceEstimate(

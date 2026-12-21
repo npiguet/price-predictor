@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 
 import numpy as np
 import torch
@@ -26,26 +27,31 @@ def _model_device(model: torch.nn.Module) -> torch.device:
         return torch.device("cpu")
 
 
-def predict_shifted_log(
-    model: torch.nn.Module,
-    tokenizer: MtgTokenizer,
-    text: str,
-    printing_data: PrintingData | None,
-    config: TransformerConfig,
-) -> float:
-    """Run a single-card forward pass and return the raw shifted-log prediction."""
-    pd = printing_data if printing_data is not None else PrintingData.defaults()
-    input_ids, attention_mask = tokenizer.encode(text, config.max_seq_len)
-    printing_data_vector = encode_printing_data(pd)
+@dataclass(frozen=True)
+class PriceTransformerPredictor:
+    """A loaded price transformer, its configuration and the tokenizer that reads
+    cards for it."""
 
-    device = _model_device(model)
-    input_ids_t = torch.tensor([input_ids], dtype=torch.long).to(device)
-    attention_mask_t = torch.tensor([attention_mask], dtype=torch.long).to(device)
-    printing_data_vector_t = printing_data_vector.unsqueeze(0).to(device)
+    model: torch.nn.Module
+    config: TransformerConfig
+    tokenizer: MtgTokenizer
 
-    model.eval()
-    with torch.no_grad():
-        return float(model(input_ids_t, attention_mask_t, printing_data_vector_t).item())
+    def predict_shifted_log(self, text: str, printing_data: PrintingData | None) -> float:
+        """Run a single-card forward pass and return the raw shifted-log prediction."""
+        pd = printing_data if printing_data is not None else PrintingData.defaults()
+        input_ids, attention_mask = self.tokenizer.encode(text, self.config.max_seq_len)
+        printing_data_vector = encode_printing_data(pd)
+
+        device = _model_device(self.model)
+        input_ids_t = torch.tensor([input_ids], dtype=torch.long).to(device)
+        attention_mask_t = torch.tensor([attention_mask], dtype=torch.long).to(device)
+        printing_data_vector_t = printing_data_vector.unsqueeze(0).to(device)
+
+        self.model.eval()
+        with torch.no_grad():
+            return float(
+                self.model(input_ids_t, attention_mask_t, printing_data_vector_t).item()
+            )
 
 
 def predict_batch(
