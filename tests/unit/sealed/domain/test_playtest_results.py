@@ -7,6 +7,43 @@ import pytest
 from sealed.domain.playtest_results import PlaytestResults, aggregate_results
 
 
+def _aggregates(result: PlaytestResults) -> tuple[float, float, float, float]:
+    """The four aggregate rates: scorer and forge-best per game, then per match."""
+    return (
+        result.scorer_aggregate_win_rate,
+        result.forge_best_aggregate_win_rate,
+        result.scorer_aggregate_match_win_rate,
+        result.forge_best_aggregate_match_win_rate,
+    )
+
+
+def _report(counts: tuple[int, int, int], per_game: tuple, per_match: tuple) -> str:
+    """Format the report of a hand-built result.
+
+    ``counts`` is ``(n_pools, n_matches, total_games)``; ``per_game`` and
+    ``per_match`` are each ``(scorer deck rates, forge-best deck rates,
+    pool deltas, scorer aggregate, forge-best aggregate)``.
+    """
+    n_pools, n_matches, total_games = counts
+    scorer, forge_best, deltas, scorer_agg, forge_best_agg = per_game
+    m_scorer, m_forge_best, m_deltas, m_scorer_agg, m_forge_best_agg = per_match
+    return PlaytestResults(
+        n_pools=n_pools,
+        n_matches=n_matches,
+        total_games=total_games,
+        scorer_deck_win_rates=scorer,
+        forge_best_deck_win_rates=forge_best,
+        pool_deltas=deltas,
+        scorer_aggregate_win_rate=scorer_agg,
+        forge_best_aggregate_win_rate=forge_best_agg,
+        scorer_deck_match_win_rates=m_scorer,
+        forge_best_deck_match_win_rates=m_forge_best,
+        pool_match_deltas=m_deltas,
+        scorer_aggregate_match_win_rate=m_scorer_agg,
+        forge_best_aggregate_match_win_rate=m_forge_best_agg,
+    ).format_report()
+
+
 class TestResultAggregation:
     def test_single_pool_a_wins(self, tmp_path):
         outcomes = tmp_path / "outcomes.txt"
@@ -45,10 +82,7 @@ class TestResultAggregation:
         f2.write_text("2;0\n2;0\n", encoding="utf-8")
         result = aggregate_results([f1, f2], n_pools=2)
         assert result.n_matches == 4
-        assert result.scorer_aggregate_win_rate == pytest.approx(1.0)
-        assert result.forge_best_aggregate_win_rate == pytest.approx(0.0)
-        assert result.scorer_aggregate_match_win_rate == pytest.approx(1.0)
-        assert result.forge_best_aggregate_match_win_rate == pytest.approx(0.0)
+        assert _aggregates(result) == pytest.approx((1.0, 0.0, 1.0, 0.0))
 
     def test_pool_delta(self, tmp_path):
         outcomes = tmp_path / "outcomes.txt"
@@ -76,10 +110,7 @@ class TestResultAggregation:
         result = aggregate_results([outcomes], n_pools=3)
         assert result.n_matches == 9
         assert result.total_games == 18
-        assert result.scorer_aggregate_win_rate == pytest.approx(1.0)
-        assert result.forge_best_aggregate_win_rate == pytest.approx(0.0)
-        assert result.scorer_aggregate_match_win_rate == pytest.approx(1.0)
-        assert result.forge_best_aggregate_match_win_rate == pytest.approx(0.0)
+        assert _aggregates(result) == pytest.approx((1.0, 0.0, 1.0, 0.0))
 
     def test_match_rate_amplifies_game_rate(self, tmp_path):
         """A wins 4-3 in every match: 4/7 ≈ 57.1% per game, 100% per match."""
@@ -117,22 +148,11 @@ class TestResultAggregation:
 
 class TestFormatReport:
     def test_includes_pool_count_and_aggregate(self):
-        result = PlaytestResults(
-            n_pools=2,
-            n_matches=4,
-            total_games=8,
-            scorer_deck_win_rates=[1.0, 0.5],
-            forge_best_deck_win_rates=[0.0, 0.5],
-            pool_deltas=[1.0, 0.0],
-            scorer_aggregate_win_rate=0.75,
-            forge_best_aggregate_win_rate=0.25,
-            scorer_deck_match_win_rates=[1.0, 0.5],
-            forge_best_deck_match_win_rates=[0.0, 0.5],
-            pool_match_deltas=[1.0, 0.0],
-            scorer_aggregate_match_win_rate=0.75,
-            forge_best_aggregate_match_win_rate=0.25,
+        report = _report(
+            (2, 4, 8),
+            per_game=([1.0, 0.5], [0.0, 0.5], [1.0, 0.0], 0.75, 0.25),
+            per_match=([1.0, 0.5], [0.0, 0.5], [1.0, 0.0], 0.75, 0.25),
         )
-        report = result.format_report()
         assert "Pools: 2" in report
         assert "Matches: 4" in report
         assert "75.0%" in report
@@ -142,22 +162,11 @@ class TestFormatReport:
 
     def test_distinct_game_and_match_rates_both_render(self):
         """A wins every game 4-3: per-game 57.1%, per-match 100%."""
-        result = PlaytestResults(
-            n_pools=1,
-            n_matches=4,
-            total_games=28,
-            scorer_deck_win_rates=[4 / 7],
-            forge_best_deck_win_rates=[3 / 7],
-            pool_deltas=[1 / 7],
-            scorer_aggregate_win_rate=4 / 7,
-            forge_best_aggregate_win_rate=3 / 7,
-            scorer_deck_match_win_rates=[1.0],
-            forge_best_deck_match_win_rates=[0.0],
-            pool_match_deltas=[1.0],
-            scorer_aggregate_match_win_rate=1.0,
-            forge_best_aggregate_match_win_rate=0.0,
+        report = _report(
+            (1, 4, 28),
+            per_game=([4 / 7], [3 / 7], [1 / 7], 4 / 7, 3 / 7),
+            per_match=([1.0], [0.0], [1.0], 1.0, 0.0),
         )
-        report = result.format_report()
         assert "57.1%" in report
         assert "100.0%" in report
         assert "Mean pool delta" in report
