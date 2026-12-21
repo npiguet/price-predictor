@@ -19,18 +19,17 @@ from __future__ import annotations
 
 import random
 from dataclasses import dataclass, field
-from enum import IntEnum
 
 import numpy as np
 import torch
 
 from sealed.domain.card_embedding_layout import card_colors, is_land_embedding
 from sealed.domain.deck_scorer import DeckScorer
-
-NONLAND_DECK_SIZE = 23
-DECK_SIZE = 40
-# 17: the most nonbasic lands a search may take; basics shrink to 0 there
-MAX_LANDS_IN_DECK = DECK_SIZE - NONLAND_DECK_SIZE
+from sealed.domain.deck_search_moves import (
+    NONLAND_DECK_SIZE,
+    CandidateBatch,
+    WorkingDeck,
+)
 
 # When the SA temperature has cooled below this, softmax sampling collapses to
 # argmax for any realistic score scale, so we apply the greedy stop condition
@@ -53,36 +52,24 @@ COLOR_PAIRS: tuple[frozenset[str], ...] = (
 )
 
 
-class MoveKind(IntEnum):
-    """The four single-card local-search operators."""
-    SWAP_NONLAND = 0
-    SWAP_LAND = 1
-    ADD_LAND = 2
-    REMOVE_LAND = 3
+@dataclass(frozen=True)
+class DeckSearchSettings:
+    """How a deck search runs.
 
-
-@dataclass(frozen=True, slots=True)
-class Move:
-    """One candidate modification of the working deck.
-
-    Field meaning per ``kind``:
-
-    - ``SWAP_NONLAND``: ``position`` indexes into ``deck_nonlands``;
-      ``new_card`` and ``old_card`` are pool indices.
-    - ``SWAP_LAND``: ``position`` indexes into ``deck_lands``;
-      ``new_card`` and ``old_card`` are pool indices.
-    - ``ADD_LAND``: ``new_card`` is the pool index to append.
-    - ``REMOVE_LAND``: ``position`` indexes into ``deck_lands``;
-      ``old_card`` is the pool index being returned to ``lands_remaining``.
+    ``temperature`` 0 is greedy hill-climbing; above 0 it is simulated
+    annealing, the temperature multiplied by ``cooling`` each iteration.
+    ``restarts`` is a restart count (below 1 means 1) or
+    ``COLOR_PAIRS_STRATEGY``.
     """
-    kind: MoveKind
-    position: int = -1
-    new_card: int = -1
-    old_card: int = -1
+
+    temperature: float = 0.0
+    cooling: float = 0.95
+    max_iterations: int = 200
+    restarts: int | str = 1
 
 
 @dataclass
-class _RestartState:
+class _RestartState(WorkingDeck):
     """Mutable per-restart state for lockstep batched search.
 
     All restarts share one ``_score_batch`` call per iteration. Each restart
@@ -90,15 +77,32 @@ class _RestartState:
     when the SA loop has converged at effectively-greedy temperature or when
     no legal moves remain).
     """
-    deck_nonlands: list[int]
-    deck_lands: list[int]
-    nonlands_remaining: list[int]
-    lands_remaining: list[int]
     current_score: float = 0.0
     best_score: float = float("-inf")
     best_nonlands: list[int] = field(default_factory=list)
     best_lands: list[int] = field(default_factory=list)
     finished: bool = False
+
+    def start_at(self, score: float) -> None:
+        self.current_score = score
+        self._record_best(score)
+
+    def take(self, slice_scores: torch.Tensor, batch: CandidateBatch, T: float) -> None:
+        """Choose a move from this restart's scores and make it, or finish
+        when the temperature is effectively greedy and no move improves."""
+        chosen_idx, candidate_score = _select_swap(slice_scores, T)
+        if T < _EFFECTIVELY_GREEDY_TEMPERATURE and candidate_score <= self.current_score:
+            self.finished = True
+            return
+        self.apply(batch.moves[chosen_idx])
+        self.current_score = candidate_score
+        if candidate_score > self.best_score:
+            self._record_best(candidate_score)
+
+    def _record_best(self, score: float) -> None:
+        self.best_score = score
+        self.best_nonlands = list(self.deck_nonlands)
+        self.best_lands = list(self.deck_lands)
 
 
 class DeckSearch:
@@ -123,17 +127,14 @@ class DeckSearch:
         self,
         model: DeckScorer,
         pool_embeddings: dict[str, np.ndarray],
-        temperature: float = 0.0,
-        cooling: float = 0.95,
-        max_iterations: int = 200,
-        restarts: int | str = 1,
+        settings: DeckSearchSettings = DeckSearchSettings(),
     ) -> None:
         self._model = model
         self._pool_embeddings = pool_embeddings
-        self._temperature = temperature
-        self._cooling = cooling
-        self._max_iterations = max_iterations
-        self._restarts = self._validate_restarts(restarts)
+        self._temperature = settings.temperature
+        self._cooling = settings.cooling
+        self._max_iterations = settings.max_iterations
+        self._restarts = self._validate_restarts(settings.restarts)
 
     @staticmethod
     def _validate_restarts(restarts: int | str) -> int | str:
@@ -264,17 +265,14 @@ class DeckSearch:
 
         for t in range(self._max_iterations):
             T = self._temperature * (self._cooling ** t) if self._temperature > 0 else 0.0
-            effectively_greedy = T < _EFFECTIVELY_GREEDY_TEMPERATURE
 
-            active_batches = self._gather_active_batches(states)
+            active_batches = _gather_active_batches(states)
             if not active_batches:
                 break
 
-            big_indices, big_mask, slice_lengths = self._concat_batches(active_batches)
+            big_indices, big_mask = _concat_batches(active_batches)
             scores = self._score_batch(pool_arr, big_indices, big_mask)
-            self._dispatch_scores(
-                active_batches, slice_lengths, scores, T, effectively_greedy,
-            )
+            _dispatch_scores(active_batches, scores, T)
 
     def _bootstrap_states(
         self, pool_arr: torch.Tensor, states: list[_RestartState],
@@ -293,88 +291,7 @@ class DeckSearch:
 
         scores = self._score_batch(pool_arr, indices_np, mask_np).cpu().tolist()
         for s, score in zip(states, scores):
-            s.current_score = float(score)
-            s.best_score = float(score)
-            s.best_nonlands = list(s.deck_nonlands)
-            s.best_lands = list(s.deck_lands)
-
-    def _gather_active_batches(
-        self, states: list[_RestartState],
-    ) -> list[tuple[_RestartState, np.ndarray, np.ndarray, list[Move]]]:
-        """Build the candidate batch for every still-active restart.
-
-        Restarts whose enumeration produced no legal moves are marked
-        finished and excluded from the returned list.
-        """
-        active: list[tuple[_RestartState, np.ndarray, np.ndarray, list[Move]]] = []
-        for s in states:
-            if s.finished:
-                continue
-            indices_np, mask_np, moves = self._build_candidate_batch(
-                s.deck_nonlands, s.deck_lands, s.nonlands_remaining, s.lands_remaining,
-            )
-            if not moves:
-                s.finished = True
-                continue
-            active.append((s, indices_np, mask_np, moves))
-        return active
-
-    @staticmethod
-    def _concat_batches(
-        active_batches: list[tuple[_RestartState, np.ndarray, np.ndarray, list[Move]]],
-    ) -> tuple[np.ndarray, np.ndarray, list[int]]:
-        """Pad and concatenate per-restart batches into one ``(sum_B, max_len)`` pair.
-
-        Restarts may produce different ``max_len`` values (a restart with
-        room to add lands has one extra slot); the global ``max_len`` is
-        their max, with shorter rows zero-padded and mask-padded.
-        """
-        max_len = max(indices_np.shape[1] for _, indices_np, _, _ in active_batches)
-        slice_lengths = [indices_np.shape[0] for _, indices_np, _, _ in active_batches]
-        total = sum(slice_lengths)
-
-        big_indices = np.zeros((total, max_len), dtype=np.int64)
-        big_mask = np.zeros((total, max_len), dtype=bool)
-        offset = 0
-        for _, indices_np, mask_np, _ in active_batches:
-            B, L = indices_np.shape
-            big_indices[offset:offset + B, :L] = indices_np
-            big_mask[offset:offset + B, :L] = mask_np
-            offset += B
-        return big_indices, big_mask, slice_lengths
-
-    def _dispatch_scores(
-        self,
-        active_batches: list[tuple[_RestartState, np.ndarray, np.ndarray, list[Move]]],
-        slice_lengths: list[int],
-        scores: torch.Tensor,
-        T: float,
-        effectively_greedy: bool,
-    ) -> None:
-        """For each active restart, pick its best move from its score slice
-        and either apply it or mark the restart finished."""
-        offset = 0
-        for (s, _, _, moves), B in zip(active_batches, slice_lengths):
-            slice_scores = scores[offset:offset + B]
-            offset += B
-
-            chosen_idx, candidate_score = self._select_swap(slice_scores, T)
-            if effectively_greedy and candidate_score <= s.current_score:
-                s.finished = True
-                continue
-
-            (
-                s.deck_nonlands, s.deck_lands, s.nonlands_remaining, s.lands_remaining,
-            ) = self._apply(
-                moves[chosen_idx],
-                s.deck_nonlands, s.deck_lands, s.nonlands_remaining, s.lands_remaining,
-            )
-            s.current_score = candidate_score
-
-            if candidate_score > s.best_score:
-                s.best_score = candidate_score
-                s.best_nonlands = list(s.deck_nonlands)
-                s.best_lands = list(s.deck_lands)
+            s.start_at(float(score))
 
     def _partition_pool(self, pool_names: list[str]) -> tuple[list[int], list[int]]:
         nonlands: list[int] = []
@@ -385,134 +302,6 @@ class DeckSearch:
             else:
                 nonlands.append(i)
         return nonlands, lands
-
-    @staticmethod
-    def _build_candidate_batch(
-        deck_nonlands: list[int],
-        deck_lands: list[int],
-        nonlands_remaining: list[int],
-        lands_remaining: list[int],
-    ) -> tuple[np.ndarray, np.ndarray, list[Move]]:
-        """Enumerate every legal one-step move and produce the score batch.
-
-        Returns ``(indices, mask, moves)`` where ``indices`` and ``mask`` are
-        ``(B, max_len)`` numpy arrays directly consumable by ``_score_batch``,
-        and ``moves[i]`` is the ``Move`` corresponding to row ``i``.
-
-        The batch is built via vectorized numpy slice assignments on a
-        pre-filled "base deck" template — never materializing per-candidate
-        Python lists. With B ≈ 1100 candidates per iteration this avoids the
-        ~2200 list allocations the per-candidate copy/concat pattern would
-        otherwise incur.
-        """
-        n_nonlands = len(deck_nonlands)
-        n_lands = len(deck_lands)
-        n_sr = len(nonlands_remaining)
-        n_lr = len(lands_remaining)
-        base_len = n_nonlands + n_lands
-        can_add = n_lands < MAX_LANDS_IN_DECK
-
-        n_swap_nonland = n_nonlands * n_sr
-        n_swap_land = n_lands * n_lr
-        n_add_land = n_lr if can_add else 0
-        n_remove_land = n_lands
-        batch_size = n_swap_nonland + n_swap_land + n_add_land + n_remove_land
-        max_len = base_len + (1 if can_add else 0)
-
-        if batch_size == 0:
-            return (
-                np.zeros((0, max_len), dtype=np.int64),
-                np.zeros((0, max_len), dtype=bool),
-                [],
-            )
-
-        base_indices = np.asarray(deck_nonlands + deck_lands, dtype=np.int64)
-        nonlands_remaining_arr = np.asarray(nonlands_remaining, dtype=np.int64)
-        lands_remaining_arr = np.asarray(lands_remaining, dtype=np.int64)
-
-        indices_np = np.zeros((batch_size, max_len), dtype=np.int64)
-        mask_np = np.zeros((batch_size, max_len), dtype=bool)
-        # Pre-fill: every row starts as a copy of the base deck.
-        indices_np[:, :base_len] = base_indices
-        mask_np[:, :base_len] = True
-
-        moves: list[Move] = []
-
-        # swap_nonland: position i in deck_nonlands cycles through nonlands_remaining
-        for i in range(n_nonlands):
-            old = deck_nonlands[i]
-            row_lo = i * n_sr
-            row_hi = row_lo + n_sr
-            indices_np[row_lo:row_hi, i] = nonlands_remaining_arr
-            moves.extend(
-                Move(MoveKind.SWAP_NONLAND, i, int(new), old)
-                for new in nonlands_remaining
-            )
-
-        # swap_land: position i in deck_lands cycles through lands_remaining
-        swap_land_offset = n_swap_nonland
-        for i in range(n_lands):
-            old = deck_lands[i]
-            row_lo = swap_land_offset + i * n_lr
-            row_hi = row_lo + n_lr
-            indices_np[row_lo:row_hi, n_nonlands + i] = lands_remaining_arr
-            moves.extend(
-                Move(MoveKind.SWAP_LAND, i, int(new), old)
-                for new in lands_remaining
-            )
-
-        # add_land: append at slot base_len (deck length grows by 1)
-        if can_add:
-            row_lo = n_swap_nonland + n_swap_land
-            row_hi = row_lo + n_add_land
-            indices_np[row_lo:row_hi, base_len] = lands_remaining_arr
-            mask_np[row_lo:row_hi, base_len] = True
-            moves.extend(
-                Move(MoveKind.ADD_LAND, new_card=int(new))
-                for new in lands_remaining
-            )
-
-        # remove_land: shift trailing lands left and mask the last real slot
-        remove_offset = n_swap_nonland + n_swap_land + n_add_land
-        for i in range(n_lands):
-            old = deck_lands[i]
-            row = remove_offset + i
-            slot = n_nonlands + i
-            if slot < base_len - 1:
-                indices_np[row, slot:base_len - 1] = base_indices[slot + 1:base_len]
-            mask_np[row, base_len - 1] = False
-            moves.append(Move(MoveKind.REMOVE_LAND, position=i, old_card=old))
-
-        return indices_np, mask_np, moves
-
-    @staticmethod
-    def _apply(
-        move: Move,
-        deck_nonlands: list[int],
-        deck_lands: list[int],
-        nonlands_remaining: list[int],
-        lands_remaining: list[int],
-    ) -> tuple[list[int], list[int], list[int], list[int]]:
-        if move.kind is MoveKind.SWAP_NONLAND:
-            deck_nonlands = deck_nonlands.copy()
-            deck_nonlands[move.position] = move.new_card
-            nonlands_remaining = [
-                s for s in nonlands_remaining if s != move.new_card
-            ] + [move.old_card]
-        elif move.kind is MoveKind.SWAP_LAND:
-            deck_lands = deck_lands.copy()
-            deck_lands[move.position] = move.new_card
-            lands_remaining = [
-                idx for idx in lands_remaining if idx != move.new_card
-            ] + [move.old_card]
-        elif move.kind is MoveKind.ADD_LAND:
-            deck_lands = deck_lands + [move.new_card]
-            lands_remaining = [idx for idx in lands_remaining if idx != move.new_card]
-        else:  # MoveKind.REMOVE_LAND
-            deck_lands = deck_lands.copy()
-            deck_lands.pop(move.position)
-            lands_remaining = lands_remaining + [move.old_card]
-        return deck_nonlands, deck_lands, nonlands_remaining, lands_remaining
 
     def _score_batch(
         self,
@@ -537,23 +326,75 @@ class DeckSearch:
             # pool_arr was normalized once at build start; skip the per-forward clone.
             return self._model.forward_prenormalized(cards, mask).squeeze(-1)
 
-    @staticmethod
-    def _select_swap(scores: torch.Tensor, T: float) -> tuple[int, float]:
-        """Return ``(index of move to apply, its score)``.
 
-        At ``T == 0`` returns argmax (pure greedy). At ``T > 0`` samples
-        from a softmax distribution with temperature T (Boltzmann sampling).
-        Index and score are packed into a single host transfer to halve the
-        per-iteration GPU↔CPU sync count.
-        """
-        if T <= 0.0:
-            idx_t = scores.argmax()
-        else:
-            logits = scores.float() / T
-            logits = logits - logits.max()
-            probs = torch.exp(logits)
-            probs = probs / probs.sum()
-            idx_t = torch.multinomial(probs, 1).squeeze(0)
-        chosen = scores[idx_t]
-        idx_val, score_val = torch.stack([idx_t.float(), chosen.float()]).tolist()
-        return int(idx_val), float(score_val)
+def _gather_active_batches(
+    states: list[_RestartState],
+) -> list[tuple[_RestartState, CandidateBatch]]:
+    """Build the candidate batch for every still-active restart.
+
+    Restarts whose enumeration produced no legal moves are marked
+    finished and excluded from the returned list.
+    """
+    active: list[tuple[_RestartState, CandidateBatch]] = []
+    for s in (s for s in states if not s.finished):
+        batch = s.candidate_batch()
+        s.finished = not batch.moves
+        if batch.moves:
+            active.append((s, batch))
+    return active
+
+
+def _concat_batches(
+    active_batches: list[tuple[_RestartState, CandidateBatch]],
+) -> tuple[np.ndarray, np.ndarray]:
+    """Pad and concatenate per-restart batches into one ``(sum_B, max_len)`` pair.
+
+    Restarts may produce different ``max_len`` values (a restart with
+    room to add lands has one extra slot); the global ``max_len`` is
+    their max, with shorter rows zero-padded and mask-padded.
+    """
+    max_len = max(batch.indices.shape[1] for _, batch in active_batches)
+    total = sum(batch.size for _, batch in active_batches)
+
+    big_indices = np.zeros((total, max_len), dtype=np.int64)
+    big_mask = np.zeros((total, max_len), dtype=bool)
+    offset = 0
+    for _, batch in active_batches:
+        B, L = batch.indices.shape
+        big_indices[offset:offset + B, :L] = batch.indices
+        big_mask[offset:offset + B, :L] = batch.mask
+        offset += B
+    return big_indices, big_mask
+
+
+def _dispatch_scores(
+    active_batches: list[tuple[_RestartState, CandidateBatch]],
+    scores: torch.Tensor,
+    T: float,
+) -> None:
+    """Give each active restart its slice of the scores to choose a move from."""
+    offset = 0
+    for s, batch in active_batches:
+        s.take(scores[offset:offset + batch.size], batch, T)
+        offset += batch.size
+
+
+def _select_swap(scores: torch.Tensor, T: float) -> tuple[int, float]:
+    """Return ``(index of move to apply, its score)``.
+
+    At ``T == 0`` returns argmax (pure greedy). At ``T > 0`` samples
+    from a softmax distribution with temperature T (Boltzmann sampling).
+    Index and score are packed into a single host transfer to halve the
+    per-iteration GPU↔CPU sync count.
+    """
+    if T <= 0.0:
+        idx_t = scores.argmax()
+    else:
+        logits = scores.float() / T
+        logits = logits - logits.max()
+        probs = torch.exp(logits)
+        probs = probs / probs.sum()
+        idx_t = torch.multinomial(probs, 1).squeeze(0)
+    chosen = scores[idx_t]
+    idx_val, score_val = torch.stack([idx_t.float(), chosen.float()]).tolist()
+    return int(idx_val), float(score_val)

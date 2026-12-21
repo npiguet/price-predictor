@@ -17,7 +17,7 @@ from sealed.application.playtest_scorer import (
 )
 from sealed.domain.card_embedding_layout import total_dim
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
-from sealed.domain.deck_search import DeckSearch
+from sealed.domain.deck_search import DeckSearch, DeckSearchSettings
 from sealed.infrastructure.scorer_store import ScorerStore
 
 D_MODEL = total_dim(256)
@@ -110,7 +110,7 @@ class TestDeckSearch:
 
         with patch("sealed.domain.deck_search.random.shuffle") as mock_shuffle:
             DeckSearch(
-                model, pool_embeddings, restarts=4,
+                model, pool_embeddings, DeckSearchSettings(restarts=4),
             ).build(pool_names)
         assert mock_shuffle.call_count == 4
 

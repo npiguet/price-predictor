@@ -15,7 +15,7 @@ from sealed.application.deck_assembly import (
 from sealed.application.playtest_scorer import format_decks_for_display, score_decks
 from sealed.domain.deck import Deck
 from sealed.domain.deck_scorer import DeckScorer
-from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch
+from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch, DeckSearchSettings
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 from sealed.infrastructure.pool_file_reader import (
     count_complete_lines_and_truncate_partial,
@@ -197,11 +197,10 @@ class BuildDecksUseCase:
         if len(valid_names) < NONLAND_DECK_SIZE:
             return None
 
-        picked_cards = DeckSearch(
-            model, pool_embeddings,
+        picked_cards = DeckSearch(model, pool_embeddings, DeckSearchSettings(
             temperature=config.sa_temperature,
             cooling=config.sa_cooling,
             max_iterations=config.sa_max_iterations,
             restarts=config.restarts,
-        ).build(valid_names)
+        )).build(valid_names)
         return Deck.of(assemble_full_deck(picked_cards, locator))

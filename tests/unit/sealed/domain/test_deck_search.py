@@ -19,6 +19,7 @@ from sealed.domain.deck_search import (
     COLOR_PAIRS_STRATEGY,
     NONLAND_DECK_SIZE,
     DeckSearch,
+    DeckSearchSettings,
     card_colors,
 )
 
@@ -47,7 +48,7 @@ def _make_builder(
         n_layers=1, n_heads=4, n_seeds=4, d_ff=544, mlp_hidden=64,
     ))
     model.eval()
-    return DeckSearch(model, pool_embeddings, restarts=restarts)
+    return DeckSearch(model, pool_embeddings, DeckSearchSettings(restarts=restarts))
 
 
 class TestRestartsValidation:
