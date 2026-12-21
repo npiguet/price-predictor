@@ -26,19 +26,35 @@ terms enter the attention scores, which the stock layer offers no hook for.
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 
 import torch
 import torch.nn.functional as F
 from torch import nn
 
 
+@dataclass(frozen=True)
+class RelationLayerConfig:
+    """The sizes of one :class:`RelationEncoderLayer`, ``nn.TransformerEncoderLayer``'s
+    arguments plus the number of relation types and whether the value table trains."""
+
+    d_model: int
+    nhead: int
+    dim_feedforward: int
+    dropout: float
+    relation_types: int
+    relation_values: bool = True
+    layer_norm_eps: float = 1e-5
+
+
 class RelationEncoderLayer(nn.Module):
     """A pre-norm encoder layer whose attention reads typed slot-to-slot relations."""
 
-    def __init__(self, d_model: int, nhead: int, dim_feedforward: int, dropout: float, *,
-                 relation_types: int, relation_values: bool = True,
-                 layer_norm_eps: float = 1e-5) -> None:
+    def __init__(self, config: RelationLayerConfig) -> None:
         super().__init__()
+        d_model, nhead = config.d_model, config.nhead
+        dim_feedforward, dropout = config.dim_feedforward, config.dropout
+        layer_norm_eps = config.layer_norm_eps
         if d_model % nhead:
             raise ValueError(f"d_model {d_model} does not split into {nhead} heads")
         self.nhead = nhead
@@ -52,14 +68,14 @@ class RelationEncoderLayer(nn.Module):
         self.norm2 = nn.LayerNorm(d_model, eps=layer_norm_eps)
         self.dropout1 = nn.Dropout(dropout)
         self.dropout2 = nn.Dropout(dropout)
-        shape = (nhead, relation_types, self.head_width)
+        shape = (nhead, config.relation_types, self.head_width)
         self.rel_k = nn.Parameter(torch.zeros(shape))
-        if relation_values:
+        if config.relation_values:
             self.rel_v = nn.Parameter(torch.zeros(shape))
         else:
             # Kept at zero and out of the optimizer (--relation-values off).
             self.register_buffer("rel_v", torch.zeros(shape))
-        self.relation_values = relation_values
+        self.relation_values = config.relation_values
 
     def forward(self, src: torch.Tensor, src_key_padding_mask: torch.Tensor | None = None,
                 relations: torch.Tensor | None = None) -> torch.Tensor:

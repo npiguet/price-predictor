@@ -8,7 +8,7 @@ import torch
 from effect_knowledge_probes import relation_ablation
 
 from effects.application.control_score import ControlScore, StratumScore
-from effects.domain.relation_attention import RelationEncoderLayer
+from effects.domain.relation_attention import RelationEncoderLayer, RelationLayerConfig
 from effects.domain.relation_types import FAMILIES, RELATION_TYPES
 
 
@@ -22,7 +22,8 @@ def test_every_relation_type_belongs_to_exactly_one_family():
 
 def _layer_and_links():
     torch.manual_seed(0)
-    layer = RelationEncoderLayer(16, 2, 32, 0.0, relation_types=len(RELATION_TYPES)).eval()
+    layer = RelationEncoderLayer(
+        RelationLayerConfig(16, 2, 32, 0.0, relation_types=len(RELATION_TYPES))).eval()
     with torch.no_grad():
         layer.rel_k.normal_()
         layer.rel_v.normal_()

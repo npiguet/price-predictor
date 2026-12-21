@@ -5,12 +5,12 @@ from __future__ import annotations
 import torch
 from effect_knowledge_probes.relation_size import measure
 
-from effects.domain.relation_attention import RelationEncoderLayer
+from effects.domain.relation_attention import RelationEncoderLayer, RelationLayerConfig
 
 
 def _layer_and_inputs():
     torch.manual_seed(0)
-    layer = RelationEncoderLayer(16, 2, 32, 0.0, relation_types=3).eval()
+    layer = RelationEncoderLayer(RelationLayerConfig(16, 2, 32, 0.0, relation_types=3)).eval()
     x = torch.randn(2, 5, 16)
     padding = torch.tensor([[False] * 5, [False, False, False, False, True]])
     # (batch, slot i, slot j, type): slot 0 linked to 1 and 2, slot 3 to 0.

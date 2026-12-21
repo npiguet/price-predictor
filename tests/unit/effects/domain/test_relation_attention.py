@@ -10,7 +10,7 @@ import pytest
 import torch
 from torch import nn
 
-from effects.domain.relation_attention import RelationEncoderLayer
+from effects.domain.relation_attention import RelationEncoderLayer, RelationLayerConfig
 
 D, HEADS, FF, TYPES = 16, 2, 32, 5
 
@@ -24,8 +24,8 @@ def _stock(dropout: float = 0.0) -> nn.TransformerEncoderLayer:
 
 def _layer(dropout: float = 0.0, relation_values: bool = True) -> RelationEncoderLayer:
     torch.manual_seed(0)
-    return RelationEncoderLayer(D, HEADS, FF, dropout, relation_types=TYPES,
-                                relation_values=relation_values)
+    return RelationEncoderLayer(RelationLayerConfig(D, HEADS, FF, dropout, relation_types=TYPES,
+                                                    relation_values=relation_values))
 
 
 def _batch(seed: int = 1, batch: int = 3, slots: int = 7):
@@ -106,7 +106,7 @@ class _PartnerReader(nn.Module):
     def __init__(self, use_relations: bool) -> None:
         super().__init__()
         self.embed = nn.Linear(2, D)
-        self.layer = RelationEncoderLayer(D, HEADS, FF, 0.0, relation_types=1)
+        self.layer = RelationEncoderLayer(RelationLayerConfig(D, HEADS, FF, 0.0, relation_types=1))
         self.head = nn.Linear(D, 1)
         if not use_relations:
             self.layer.rel_k.requires_grad_(False)
@@ -165,7 +165,7 @@ def test_with_relation_values_off_the_value_table_stays_zero_and_untrained():
 def test_the_value_term_reads_the_dropped_out_attention_weights():
     """With the value projection zeroed, the output at i carries only the relation
     value term: equal to the relation-free output exactly when dropout drops a(i, j)."""
-    layer = RelationEncoderLayer(D, HEADS, FF, 0.5, relation_types=1).train()
+    layer = RelationEncoderLayer(RelationLayerConfig(D, HEADS, FF, 0.5, relation_types=1)).train()
     with torch.no_grad():
         layer.self_attn.in_proj_weight[2 * D:].zero_()
         layer.self_attn.in_proj_bias[2 * D:].zero_()

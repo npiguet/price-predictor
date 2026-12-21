@@ -30,7 +30,7 @@ from effects.domain.output_layout import (
     VERDICT_LAYOUT,
     VERDICT_WIDTH,
 )
-from effects.domain.relation_attention import RelationEncoderLayer
+from effects.domain.relation_attention import RelationEncoderLayer, RelationLayerConfig
 from effects.domain.relation_types import RELATION_TYPES
 from effects.domain.surface_collation import TrunkInputs, gather_entities
 
@@ -114,9 +114,10 @@ class RelationTrunk(nn.Module):
     def __init__(self, config: EffectPredictorConfig) -> None:
         super().__init__()
         self.layers = nn.ModuleList(
-            RelationEncoderLayer(config.d_model, config.n_heads, config.ff_dim, config.dropout,
-                                 relation_types=config.relation_types,
-                                 relation_values=config.relation_values)
+            RelationEncoderLayer(RelationLayerConfig(
+                config.d_model, config.n_heads, config.ff_dim, config.dropout,
+                relation_types=config.relation_types,
+                relation_values=config.relation_values))
             for _ in range(config.n_layers))
 
     def forward(self, hidden: torch.Tensor, src_key_padding_mask: torch.Tensor,
