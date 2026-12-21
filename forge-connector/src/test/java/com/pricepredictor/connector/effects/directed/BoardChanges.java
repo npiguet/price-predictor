@@ -36,19 +36,18 @@ public final class BoardChanges {
         members("global", asMap(before.get("global")), asMap(after.get("global")), changed);
         byId("players", before, after, changed);
         byId("entities", before, after, changed);
-        Set<String> was = links(before);
-        Set<String> is = links(after);
-        for (String link : was) {
-            if (!is.contains(link)) {
-                changed.add("-link " + link);
-            }
-        }
-        for (String link : is) {
-            if (!was.contains(link)) {
-                changed.add("+link " + link);
-            }
-        }
+        goneAndAppeared("link ", links(before), links(after), changed);
         return changed;
+    }
+
+    /**
+     * {@code -<kind><x>} for each {@code x} of {@code was} that {@code is}
+     * lacks, and {@code +<kind><x>} for each of {@code is} that {@code was} lacks.
+     */
+    private static void goneAndAppeared(
+            String kind, Set<String> was, Set<String> is, Set<String> changed) {
+        was.stream().filter(x -> !is.contains(x)).forEach(x -> changed.add("-" + kind + x));
+        is.stream().filter(x -> !was.contains(x)).forEach(x -> changed.add("+" + kind + x));
     }
 
     private static void byId(String block, Map<String, Object> before, Map<String, Object> after,
@@ -57,17 +56,11 @@ public final class BoardChanges {
         Map<String, Map<String, Object>> is = indexed(after, block);
         for (Map.Entry<String, Map<String, Object>> entry : was.entrySet()) {
             Map<String, Object> now = is.get(entry.getKey());
-            if (now == null) {
-                changed.add("-" + entry.getKey());
-            } else {
+            if (now != null) {
                 members(entry.getKey(), entry.getValue(), now, changed);
             }
         }
-        for (String id : is.keySet()) {
-            if (!was.containsKey(id)) {
-                changed.add("+" + id);
-            }
-        }
+        goneAndAppeared("", was.keySet(), is.keySet(), changed);
     }
 
     private static void members(String owner, Map<String, Object> was, Map<String, Object> is,
