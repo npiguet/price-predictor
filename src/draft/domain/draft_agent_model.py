@@ -106,22 +106,24 @@ class DraftAgentModel(nn.Module):
         self.critic_head = nn.Linear(d_model, 1)
 
     def forward(
-        self,
-        card_emb: torch.Tensor,      # (B, N, embedding_dim) frozen card embeddings
-        type_idx: torch.Tensor,      # (B, N) long, TYPE_* indices
-        packs_ago: torch.Tensor,     # (B, N) long
-        pick_ago: torch.Tensor,      # (B, N) long
-        card_mask: torch.Tensor,     # (B, N) bool, True = real card
-        pack_number: torch.Tensor,   # (B,) long, 1-based
-        pick_number: torch.Tensor,   # (B,) long, 1-based
+        self, card_emb: torch.Tensor, *state: torch.Tensor,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """Return ``(policy_logits (B, N), critic (B,))``.
+
+        ``card_emb`` is the ``(B, N, embedding_dim)`` frozen card embeddings;
+        ``state`` is the six other inputs, positionally, in this order:
+
+        - ``type_idx``    ``(B, N)`` long, TYPE_* indices
+        - ``packs_ago``   ``(B, N)`` long
+        - ``pick_ago``    ``(B, N)`` long
+        - ``card_mask``   ``(B, N)`` bool, True = real card
+        - ``pack_number`` ``(B,)`` long, 1-based
+        - ``pick_number`` ``(B,)`` long, 1-based
 
         ``policy_logits`` is meaningful only at ``PACK`` positions; the caller
         masks the rest before softmax/CE. ``critic`` reads the ``CONTEXT`` token.
         """
-        x = self.forward_features(card_emb, type_idx, packs_ago, pick_ago, card_mask,
-                                  pack_number, pick_number)
+        x = self.forward_features(card_emb, *state)
         critic = self.critic_head(x[:, 0, :]).squeeze(-1)        # (B,)
         policy_logits = self.policy_head(x[:, 1:, :]).squeeze(-1)  # (B, N)
         return policy_logits, critic
