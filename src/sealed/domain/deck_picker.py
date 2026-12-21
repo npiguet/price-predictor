@@ -46,10 +46,17 @@ class DeckPickerConfig:
     dropout: float = 0.0
 
     def __post_init__(self) -> None:
+        self._resolve_widths()
+        self._check_architecture()
+
+    def _resolve_widths(self) -> None:
         if self.d_model is None:
             self.d_model = self.embedding_dim
         if self.d_ff is None:
             self.d_ff = 4 * self.d_model
+
+    def _check_architecture(self) -> None:
+        assert self.d_model is not None
         if self.d_model <= 0:
             raise ValueError(f"d_model must be positive, got {self.d_model}")
         if self.n_layers <= 0:
