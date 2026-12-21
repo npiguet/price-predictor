@@ -192,20 +192,32 @@ class StepWorkerPool:
                     worker = self._order.get(timeout=POLL_SECONDS)
                 except queue.Empty:
                     continue
-                while True:
-                    message = self._read(worker)
-                    if message is None:
-                        return
-                    if isinstance(message, PackedStep):
-                        message = unpack(message, pin=self.pin)
-                    elif isinstance(message, WorkerFailed):
-                        message = message.exception()
-                    if not self._hand_over(message):
-                        return
-                    if isinstance(message, (ShardClosed, BaseException)):
-                        break
+                if not self._relay_shard(worker):
+                    return
         except BaseException as exc:  # noqa: BLE001 — handed to the trainer
             self._hand_over(exc)
+
+    def _relay_shard(self, worker: int) -> bool:
+        """Hand over one shard's messages from ``worker``, up to its close or
+        its failure; False once the pool is stopping."""
+        while True:
+            message = self._read(worker)
+            if message is None:
+                return False
+            message = self._delivered(message)
+            if not self._hand_over(message):
+                return False
+            if isinstance(message, (ShardClosed, BaseException)):
+                return True
+
+    def _delivered(self, message):
+        """What the training process takes in place of ``message``: a step
+        unpacked (and pinned), a worker's failure as its exception."""
+        if isinstance(message, PackedStep):
+            return unpack(message, pin=self.pin)
+        if isinstance(message, WorkerFailed):
+            return message.exception()
+        return message
 
     def _read(self, worker: int):
         """The worker's next message, or None once the pool is stopping."""
