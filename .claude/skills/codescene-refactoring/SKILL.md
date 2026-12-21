@@ -88,6 +88,24 @@ What counts, in Python:
 - Complex Conditional only reads branch tests: `return a and b and c` is fine there (still cc).
 - Two `for … if …` blocks in one function are 2 bumps: extract one of them.
 
+## Java specifics (measured on `forge-connector/`, 2026-12-21)
+
+- Every `?` counts toward cyclomatic complexity, **generic wildcards included**: a cast
+  `(Map<?, ?>) x` adds 2. Keep wildcard casts in their own small methods.
+- Primitive Obsession and String Heavy Function Arguments are file-level and count
+  **arguments** (String, boxed and plain primitives and `Object` count as primitive; a
+  record's components, lambdas and argument-less methods do not count). Neither fires on a
+  small file (in experiments 10 one-`int` methods passed, 11 fired; 6 methods × 3 String
+  arguments passed, 7 fired); past that, about 30 % primitive or 40 % String arguments
+  fires. Fix with a record for the values that travel together (its components are free),
+  or split the file by concern.
+- Large Assertion Blocks: 4+ consecutive assert lines. Compare a whole record, or group
+  related values into one `assertEquals(List.of(...), ...)` between comments.
+- Constructor Over-Injection: 5+ constructor arguments; a record's canonical constructor is
+  not counted, a hand-written overload is.
+- `// @CodeScene(disable:"Excess Number of Function Arguments")` above a method is honoured
+  (Forge-dictated overrides); file-level smells such as Primitive Obsession cannot be disabled.
+
 ## Method
 
 1. **Score the target**: `cs review file` — the smell list is your checklist.
