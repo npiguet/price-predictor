@@ -10,9 +10,9 @@ import torch
 from torch import nn
 
 from price_predictor.application.train_transformer import (
+    TransformerTrainingInputs,
     _BestCheckpoint,
-    _run_eval_epoch,
-    _run_training_epoch,
+    _EpochRunner,
     analyze_sequence_lengths,
     train_transformer,
 )
@@ -146,7 +146,7 @@ class TestRunEpochHelpers:
         loader = [_make_batch(target=10.0) for _ in range(3)]
         optimizer = torch.optim.SGD(model.parameters(), lr=0.1)
 
-        loss = _run_training_epoch(model, loader, nn.MSELoss(), torch.device("cpu"), optimizer)
+        loss = _EpochRunner(model, nn.MSELoss(), torch.device("cpu")).train(loader, optimizer)
 
         assert isinstance(loss, float)
         assert not torch.allclose(model.linear.weight, before)
@@ -157,7 +157,7 @@ class TestRunEpochHelpers:
         before = model.linear.weight.detach().clone()
         loader = [_make_batch(target=10.0) for _ in range(3)]
 
-        loss = _run_eval_epoch(model, loader, nn.MSELoss(), torch.device("cpu"))
+        loss = _EpochRunner(model, nn.MSELoss(), torch.device("cpu")).evaluate(loader)
 
         assert isinstance(loss, float)
         assert torch.allclose(model.linear.weight, before)
@@ -166,7 +166,7 @@ class TestRunEpochHelpers:
         model = _StubModel()
         loader = [_make_batch(target=0.0) for _ in range(4)]
 
-        loss = _run_eval_epoch(model, loader, nn.MSELoss(), torch.device("cpu"))
+        loss = _EpochRunner(model, nn.MSELoss(), torch.device("cpu")).evaluate(loader)
 
         assert loss >= 0.0
 
@@ -190,9 +190,11 @@ class TestTrainTransformer:
             with patch("price_predictor.application.train_transformer.load_tokenizer") as mock_tok:
                 mock_tok.return_value = _make_fixture_tokenizer()
                 train_transformer(
-                    output_dir=Path("output/"),
-                    prices_path=Path("fake/prices.json"),
-                    printings_path=Path("fake/printings.json"),
+                    TransformerTrainingInputs(
+                        output_dir=Path("output/"),
+                        prices_path=Path("fake/prices.json"),
+                        printings_path=Path("fake/printings.json"),
+                        vocab_path=vocab_path,
+                    ),
                     model_output=Path("models/transformer/"),
-                    vocab_path=vocab_path,
                 )

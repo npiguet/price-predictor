@@ -120,7 +120,12 @@ def run_train_sklearn(args: argparse.Namespace) -> int:
 
 def run_train_transformer(args: argparse.Namespace) -> int:
     """Train the transformer model using converted card text files."""
-    from price_predictor.application.train_transformer import train_transformer
+    from price_predictor.application.train_transformer import (
+        TransformerArchitecture,
+        TransformerTrainingInputs,
+        TransformerTrainingSettings,
+        train_transformer,
+    )
 
     vocab_path = Path(args.vocab_path)
     if not vocab_path.exists():
@@ -133,23 +138,29 @@ def run_train_transformer(args: argparse.Namespace) -> int:
 
     try:
         train_transformer(
-            output_dir=Path(args.output_dir),
-            prices_path=Path(args.prices_path),
-            printings_path=Path(args.printings_path),
+            TransformerTrainingInputs(
+                output_dir=Path(args.output_dir),
+                prices_path=Path(args.prices_path),
+                printings_path=Path(args.printings_path),
+                vocab_path=vocab_path,
+            ),
             model_output=Path(args.model_output),
-            vocab_path=vocab_path,
-            batch_size=args.batch_size,
-            epochs=args.epochs,
-            lr=args.lr,
-            patience=args.patience,
-            random_seed=args.random_seed,
-            log_offset=args.log_offset,
-            dropout=args.dropout,
-            sampler_exponent=args.sampler_exponent,
-            d_model=args.d_model,
-            n_layers=args.n_layers,
-            n_heads=args.n_heads,
-            ff_dim=args.ff_dim,
+            settings=TransformerTrainingSettings(
+                batch_size=args.batch_size,
+                epochs=args.epochs,
+                lr=args.lr,
+                patience=args.patience,
+                random_seed=args.random_seed,
+                sampler_exponent=args.sampler_exponent,
+            ),
+            architecture=TransformerArchitecture(
+                d_model=args.d_model,
+                n_layers=args.n_layers,
+                n_heads=args.n_heads,
+                ff_dim=args.ff_dim,
+                dropout=args.dropout,
+                log_offset=args.log_offset,
+            ),
         )
     except ValueError as e:
         logger.error("%s", e)
