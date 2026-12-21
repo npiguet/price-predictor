@@ -116,18 +116,26 @@ def _battlefield_move(event: dict) -> bool | None:
     return None
 
 
+def _is_site(record: dict, kind: str, subkind: str) -> bool:
+    return record["kind"] == kind and record.get("subkind") == subkind
+
+
+def _note_stamp(pilot: _Pilot, record: dict) -> None:
+    """Widen the pilot's span of record timestamps to ``record``'s."""
+    stamp = datetime.fromisoformat(record["timestamp"].replace("Z", "+00:00"))
+    pilot.first = stamp if pilot.first is None else min(pilot.first, stamp)
+    pilot.last = stamp if pilot.last is None else max(pilot.last, stamp)
+
+
 def _note_envelope(pilot: _Pilot, record: dict, size: int) -> None:
     pilot.records += 1
     pilot.json_bytes += size
     pilot.generation_3 += record.get("generation") == 3
     pilot.games.add(record["game_id"])
-    if record["kind"] == "turn_action" and record.get("subkind") == "game_end":
+    if _is_site(record, "turn_action", "game_end"):
         pilot.ended.add(record["game_id"])
-    if record["kind"] == "playability" and record.get("subkind") == "decision":
-        pilot.decisions += 1
-    stamp = datetime.fromisoformat(record["timestamp"].replace("Z", "+00:00"))
-    pilot.first = stamp if pilot.first is None else min(pilot.first, stamp)
-    pilot.last = stamp if pilot.last is None else max(pilot.last, stamp)
+    pilot.decisions += _is_site(record, "playability", "decision")
+    _note_stamp(pilot, record)
 
 
 def _note_directed(pilot: _Pilot, record: dict) -> None:
@@ -136,9 +144,46 @@ def _note_directed(pilot: _Pilot, record: dict) -> None:
         pilot.directed_stray += directed is not None
         return
     pilot.directed += 1
-    envelope = isinstance(directed, dict) and directed.get("variant") and directed.get("operation")
-    whole = record.get("fork") is True and isinstance(record.get("aimed_at"), list) and envelope
-    pilot.directed_incomplete += not whole
+    pilot.directed_incomplete += not _whole_directed_fork(record, directed)
+
+
+def _whole_envelope(directed) -> bool:
+    """A directed envelope naming both its variant and its operation."""
+    return bool(isinstance(directed, dict) and directed.get("variant")
+                and directed.get("operation"))
+
+
+def _whole_directed_fork(record: dict, directed) -> bool:
+    """A fork record aimed at a list of entities, with a whole directed envelope."""
+    aimed = record.get("fork") is True and isinstance(record.get("aimed_at"), list)
+    return aimed and _whole_envelope(directed)
+
+
+def _note_firing(game: _Game, record: dict) -> None:
+    """A trigger record that fired on a move off the battlefield: its line, per subject."""
+    event = record["payload"].get("event") or {}
+    if not record["payload"].get("fired") or _battlefield_move(event) is not False:
+        return
+    for subject in event.get("subjects") or []:
+        game.fired[subject].add(_line_key(record))
+
+
+def _battlefield_events(record: dict):
+    """``(event, enters)`` for each of ``record``'s moves onto or off the battlefield."""
+    for event in _events(record):
+        enters = _battlefield_move(event)
+        if enters is not None:
+            yield event, enters
+
+
+def _note_battlefield_moves(game: _Game, record: dict) -> None:
+    """Each permanent ``record`` moves onto or off the battlefield, in write order."""
+    counter = int(record["record_id"].rsplit(".", 1)[1])
+    for event, enters in _battlefield_events(record):
+        for subject in event.get("subjects") or []:
+            game.moves[subject].append(_Move(
+                counter, record["record_id"], enters, _is_trigger_half(record),
+                event.get("attributed_to") == "unresolved", _line_key(record)))
 
 
 def _note_moves(pilot: _Pilot, record: dict) -> None:
@@ -146,22 +191,14 @@ def _note_moves(pilot: _Pilot, record: dict) -> None:
         return
     game = pilot.live[record["game_id"]]
     if record["kind"] == "trigger":
-        event = record["payload"].get("event") or {}
-        if record["payload"].get("fired") and _battlefield_move(event) is False:
-            for subject in event.get("subjects") or []:
-                game.fired[subject].add(_line_key(record))
-        return
-    if record["kind"] not in _MOVING_KINDS:
-        return
-    counter = int(record["record_id"].rsplit(".", 1)[1])
-    for event in _events(record):
-        enters = _battlefield_move(event)
-        if enters is None:
-            continue
-        for subject in event.get("subjects") or []:
-            game.moves[subject].append(_Move(
-                counter, record["record_id"], enters, _is_trigger_half(record),
-                event.get("attributed_to") == "unresolved", _line_key(record)))
+        _note_firing(game, record)
+    elif record["kind"] in _MOVING_KINDS:
+        _note_battlefield_moves(game, record)
+
+
+def _holds_own_firing_death(move: _Move, fired: set[tuple]) -> bool:
+    """An unattributed leave in a trigger's effect half whose line that leave fired."""
+    return not move.enters and move.trigger_half and move.unattributed and move.line in fired
 
 
 def _sc004(pilot: _Pilot) -> tuple[int, int]:
@@ -169,10 +206,15 @@ def _sc004(pilot: _Pilot) -> tuple[int, int]:
     own = twice = 0
     for game in pilot.live.values():
         for subject, moves in game.moves.items():
-            own += sum(1 for m in moves if not m.enters and m.trigger_half and m.unattributed
-                       and m.line in game.fired.get(subject, ()))
+            fired = game.fired.get(subject, ())
+            own += sum(_holds_own_firing_death(m, fired) for m in moves)
             twice += _filed_twice(sorted(moves, key=lambda m: m.counter))
     return own, twice
+
+
+def _filed_twice_with_a_trigger(run: list[_Move]) -> bool:
+    """A run of leaves filed in more than one record, a trigger's half among them."""
+    return len({m.record_id for m in run}) > 1 and any(m.trigger_half for m in run)
 
 
 def _filed_twice(moves: list[_Move]) -> int:
@@ -182,8 +224,7 @@ def _filed_twice(moves: list[_Move]) -> int:
         if not move.enters:
             run.append(move)
             continue
-        if len({m.record_id for m in run}) > 1 and any(m.trigger_half for m in run):
-            count += 1
+        count += _filed_twice_with_a_trigger(run)
         run = []
     return count
 
