@@ -129,17 +129,27 @@ def checkpoint_rows(path: Path, records: int) -> list[dict]:
             for (number, name), found in values.items()]
 
 
+def _print_layer(own: list[dict], layer: int, names: list[str]) -> None:
+    """One table row: ``layer``'s value of each measure."""
+    cells = {row["measure"]: row["value"] for row in own if row["layer"] == layer}
+    print(f"| {layer} | " + " | ".join(f"{cells[name]:.3f}" for name in names) + " |")
+
+
+def _print_checkpoint(rows: list[dict], checkpoint: str) -> None:
+    """``checkpoint``'s table: a row per layer, a column per measure."""
+    own = [row for row in rows if row["checkpoint"] == checkpoint]
+    names = list(dict.fromkeys(row["measure"] for row in own))
+    print(f"\n{checkpoint}  epoch {own[0]['epoch']}")
+    print("| layer | " + " | ".join(names) + " |")
+    print("|---:|" + "---:|" * len(names))
+    for layer in sorted({row["layer"] for row in own}):
+        _print_layer(own, layer, names)
+
+
 def report(rows: list[dict]) -> None:
     """One table per checkpoint: a row per layer, a column per measure."""
     for checkpoint in dict.fromkeys(row["checkpoint"] for row in rows):
-        own = [row for row in rows if row["checkpoint"] == checkpoint]
-        names = list(dict.fromkeys(row["measure"] for row in own))
-        print(f"\n{checkpoint}  epoch {own[0]['epoch']}")
-        print("| layer | " + " | ".join(names) + " |")
-        print("|---:|" + "---:|" * len(names))
-        for layer in sorted({row["layer"] for row in own}):
-            cells = {row["measure"]: row["value"] for row in own if row["layer"] == layer}
-            print(f"| {layer} | " + " | ".join(f"{cells[name]:.3f}" for name in names) + " |")
+        _print_checkpoint(rows, checkpoint)
 
 
 def run(args) -> int:
