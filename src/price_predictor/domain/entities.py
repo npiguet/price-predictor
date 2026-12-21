@@ -139,12 +139,7 @@ class TransformerConfig:
     meta_dim: int = 15  # must match printing_data_encoder.encode_printing_data output length
 
     def __post_init__(self) -> None:
-        for name in (
-            "d_model", "n_layers", "n_heads", "ff_dim",
-            "max_seq_len", "vocab_size", "regression_hidden_dim", "meta_dim",
-        ):
-            if getattr(self, name) <= 0:
-                raise ValueError(f"{name} must be > 0, got {getattr(self, name)}")
+        self._require_positive_sizes()
         if self.d_model % self.n_heads != 0:
             raise ValueError(
                 f"d_model ({self.d_model}) must be divisible by n_heads ({self.n_heads})"
@@ -153,6 +148,14 @@ class TransformerConfig:
             raise ValueError(f"dropout must be in [0.0, 1.0), got {self.dropout}")
         if self.log_offset <= 0.0:
             raise ValueError(f"log_offset must be > 0, got {self.log_offset}")
+
+    def _require_positive_sizes(self) -> None:
+        for name in (
+            "d_model", "n_layers", "n_heads", "ff_dim",
+            "max_seq_len", "vocab_size", "regression_hidden_dim", "meta_dim",
+        ):
+            if getattr(self, name) <= 0:
+                raise ValueError(f"{name} must be > 0, got {getattr(self, name)}")
 
     @property
     def pooled_dim(self) -> int:
