@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict
 from unittest.mock import patch
 
 import numpy as np
-import torch
 
 from price_predictor.domain.entities import TransformerConfig
 from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
@@ -18,7 +16,7 @@ from sealed.application.playtest_scorer import (
 from sealed.domain.card_embedding_layout import total_dim
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.domain.deck_search import DeckSearch, DeckSearchSettings
-from sealed.infrastructure.checkpoints import ScorerSnapshot, ScorerStore
+from tests.unit.sealed.checkpoint_files import save_scorer_checkpoint
 
 D_MODEL = total_dim(256)
 
@@ -273,25 +271,15 @@ class TestPlaytestScorerToleratesPhaseBCheckpoints:
             n_layers=1, n_heads=4, n_seeds=4, d_ff=544, mlp_hidden=64,
         )
         model = DeckScorer(scorer_cfg)
-        optimizer = torch.optim.AdamW(model.parameters(), lr=1e-5)
         encoder_cfg = TransformerConfig(
             d_model=16, n_layers=1, n_heads=2, ff_dim=32,
             max_seq_len=8, vocab_size=32, dropout=0.0,
         )
         encoder = CardPriceTransformerModel(encoder_cfg)
         path = tmp_path / "phase_b.pt"
-        ScorerStore().save_checkpoint(
-            ScorerSnapshot(
-                model,
-                optimizer,
-                epoch=3,
-                best_scorer_accuracy=0.7,
-                config=scorer_cfg,
-                encoder_state_dict=encoder.state_dict(),
-                encoder_config=asdict(encoder_cfg),
-                training_config={"lr": 1e-5, "card_encoder_lr": 1e-7},
-            ),
-            path,
+        save_scorer_checkpoint(
+            path, model, encoder, epoch=3, best_scorer_accuracy=0.7,
+            training_config={"lr": 1e-5, "card_encoder_lr": 1e-7},
         )
         loaded_model = ScorerPlaytestUseCase()._load_model(path)
         assert isinstance(loaded_model, DeckScorer)

@@ -14,7 +14,7 @@ from sealed.application.train_scorer import (
     TrainScorerUseCase,
 )
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
-from sealed.infrastructure.checkpoints import ScorerStore
+from sealed.infrastructure.checkpoints import load_scorer_checkpoint
 from tests.unit.sealed.application.train_scorer_support import ScorerCorpus, _config
 
 
@@ -151,9 +151,7 @@ class TestTrainConfigInCheckpoint:
             scorer_corpus, ckpt_dir, epochs=2, patience=10, lr=5e-4, batch_size=4,
         )
         _train(config)
-        loaded = ScorerStore().load_checkpoint(
-            ckpt_dir / config.best_checkpoint_name(),
-        )
+        loaded = load_scorer_checkpoint(ckpt_dir / config.best_checkpoint_name())
         assert loaded.training_config is not None
         assert loaded.training_config["lr"] == 5e-4
         assert loaded.training_config["batch_size"] == 4

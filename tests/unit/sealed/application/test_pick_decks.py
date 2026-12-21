@@ -163,22 +163,11 @@ class TestPickDecks:
 class TestWidthMismatch:
     def test_picker_cache_width_mismatch_fails_fast(self, tmp_path):
         from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
-        from sealed.infrastructure.checkpoints import PickerSnapshot, PickerStore
+        from tests.unit.sealed.checkpoint_files import save_picker_checkpoint
 
         ckpt = tmp_path / "picker.pt"
         model = DeckPicker(DeckPickerConfig(embedding_dim=WIDTH, d_model=WIDTH, n_heads=2))
-        opt = torch.optim.AdamW(model.parameters(), lr=1e-3)
-        PickerStore().save_checkpoint(
-            PickerSnapshot(
-                model,
-                opt,
-                epoch=0,
-                best_validation_reward=0.0,
-                config=model.config,
-                training_config={},
-            ),
-            ckpt,
-        )
+        save_picker_checkpoint(ckpt, model)
 
         nonlands = [f"s{i}" for i in range(30)]
         pools_path = tmp_path / "pools.txt"

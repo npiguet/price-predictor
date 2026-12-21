@@ -85,15 +85,13 @@ _SPLIT = {"validation_fraction": 0.1}
 
 
 def test_a_resumed_scorer_run_keeps_the_embeddings_it_ran_on(monkeypatch):
-    from sealed.infrastructure.checkpoints import ScorerStore
-
     recorded = {
         "outcomes_path": "o.txt", "cards_path": _CARDS, "checkpoint_dir": "run",
         "card_embeddings_path": _CACHE, "card_encoder_lr": 0.0, **_SPLIT,
     }
     monkeypatch.setattr(
-        ScorerStore, "load_checkpoint",
-        lambda _self, _path: SimpleNamespace(training_config=recorded, encoder_state_dict=None),
+        "sealed.infrastructure.checkpoints.load_scorer_checkpoint",
+        lambda _path: SimpleNamespace(training_config=recorded, phase="A"),
     )
     config = _config_of(
         monkeypatch, ["train-scorer", "--resume", "run/latest.pt"],
@@ -103,8 +101,6 @@ def test_a_resumed_scorer_run_keeps_the_embeddings_it_ran_on(monkeypatch):
 
 
 def test_a_resumed_picker_run_keeps_the_embeddings_it_ran_on(monkeypatch, tmp_path):
-    from sealed.infrastructure.checkpoints import PickerStore
-
     scorer = tmp_path / "scorer.pt"
     scorer.write_bytes(b"")
     recorded = {
@@ -112,8 +108,8 @@ def test_a_resumed_picker_run_keeps_the_embeddings_it_ran_on(monkeypatch, tmp_pa
         "checkpoint_dir": "run", "card_embeddings_path": _CACHE, **_SPLIT,
     }
     monkeypatch.setattr(
-        PickerStore, "load_checkpoint",
-        lambda _self, _path: SimpleNamespace(training_config=recorded),
+        "sealed.infrastructure.checkpoints.load_picker_checkpoint",
+        lambda _path: SimpleNamespace(training_config=recorded),
     )
     config = _config_of(
         monkeypatch, ["train-picker", "--resume", "run/latest.pt"],
@@ -191,12 +187,14 @@ def test_encode_cards_writes_the_embeddings_into_the_flag_s_tree(tmp_path, monke
 
 
 def _stub_encoder(_path):
-    class _Model:
-        def eval(self):
-            return self
-
     class _Config:
         max_seq_len = 8
         pooled_dim = 4
 
-    return _Model(), _Config()
+    class _Model:
+        config = _Config()
+
+        def eval(self):
+            return self
+
+    return _Model()

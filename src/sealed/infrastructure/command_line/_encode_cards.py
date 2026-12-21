@@ -62,22 +62,21 @@ def _build_encode_cards_parser(subparsers) -> None:
 
 
 def _model_from_scorer(scorer_path: Path):
-    """The encoder a Phase B scorer checkpoint carries, sealed or price
-    encoder, as ``(model, config)``; exit 2 when the checkpoint is missing,
-    lacks an entry or is Phase A."""
+    """The encoder a Phase B scorer checkpoint carries, a sealed or a price
+    encoder; exit 2 when the checkpoint is missing, lacks an entry or is
+    Phase A."""
     from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
-    from sealed.application.scorer_encoder_loading import _build_encoder_from_config
-    from sealed.infrastructure.checkpoints import ScorerStore
+    from sealed.infrastructure.checkpoints import load_scorer_checkpoint
 
     if not scorer_path.exists():
         print(f"Error: Scorer checkpoint not found: {scorer_path}", file=sys.stderr)
         return 2
     try:
-        loaded = ScorerStore().load_checkpoint(scorer_path)
+        encoder = load_scorer_checkpoint(scorer_path).card_encoder
     except MissingCheckpointEntry as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
-    if loaded.encoder_state_dict is None or loaded.encoder_config is None:
+    if encoder is None:
         print(
             f"Error: {scorer_path} is a Phase A scorer checkpoint and "
             "contains no encoder weights. Use --encoder-checkpoint for "
@@ -85,14 +84,11 @@ def _model_from_scorer(scorer_path: Path):
             file=sys.stderr,
         )
         return 2
-    model, _max_seq_len = _build_encoder_from_config(
-        loaded.encoder_config, loaded.encoder_state_dict,
-    )
-    return model, model.config
+    return encoder
 
 
 def _model_from_encoder(encoder_path: Path):
-    """``--encoder-checkpoint``'s encoder as ``(model, config)``; exit 2 when missing."""
+    """``--encoder-checkpoint``'s encoder; exit 2 when missing."""
     if not encoder_path.exists():
         print(f"Error: Encoder model not found: {encoder_path}", file=sys.stderr)
         return 2
@@ -102,8 +98,8 @@ def _model_from_encoder(encoder_path: Path):
 
 
 def _load_encode_model(args: argparse.Namespace):
-    """The encoder as ``(model, config)`` from whichever of the two checkpoint
-    flags is given; exit 2 unless exactly one is, or when it cannot be loaded."""
+    """The encoder from whichever of the two checkpoint flags is given; exit 2
+    unless exactly one is, or when it cannot be loaded."""
     if (args.encoder_checkpoint is None) == (args.scorer_checkpoint is None):
         print(
             "Error: --encoder-checkpoint and --scorer-checkpoint are mutually "
@@ -163,10 +159,10 @@ def run_encode_cards(args: argparse.Namespace) -> int:
     from sealed.domain.card_encoder import CardEncoder
     from sealed.infrastructure.card_files import ConvertedCards
 
-    loaded = _load_encode_model(args)
-    if isinstance(loaded, int):
-        return loaded
-    model, config = loaded
+    model = _load_encode_model(args)
+    if isinstance(model, int):
+        return model
+    config = model.config
 
     vocab_path = Path(args.vocab_path)
     cards_path = Path(args.cards_path)

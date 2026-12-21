@@ -24,7 +24,6 @@ from __future__ import annotations
 import random
 import time
 from dataclasses import asdict, dataclass
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -44,7 +43,6 @@ from sealed.application.picker_scoring import _select_device
 from sealed.application.picker_training_loop import PickerTrainingLoop, _log
 from sealed.application.picker_training_run import (
     BestSoFar,
-    CheckpointTargets,
     TrainingModels,
     TrainingRun,
 )
@@ -52,7 +50,7 @@ from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.domain.deck_search import NONLAND_DECK_SIZE
 from sealed.infrastructure.card_files import ConvertedCards
-from sealed.infrastructure.checkpoints import PickerStore, ScorerStore
+from sealed.infrastructure.checkpoints import PickerRunFiles, load_scorer
 from sealed.infrastructure.corpus_files import read_pools
 
 RANDOM_SEED = 42  # hardcoded (FR-018); governs init, shuffle, sampling, split.
@@ -151,7 +149,7 @@ def _load_auditor(
     card embeddings' width; else None."""
     if config.auditor_scorer_checkpoint is None:
         return None
-    auditor = ScorerStore().load_model(config.auditor_scorer_checkpoint, device)
+    auditor = load_scorer(config.auditor_scorer_checkpoint, device)
     _check_picker_width(
         _CheckpointWidth(
             auditor.config.d_model,
@@ -164,15 +162,6 @@ def _load_auditor(
     return auditor
 
 
-def _checkpoint_targets(config: TrainPickerConfig, store: PickerStore) -> CheckpointTargets:
-    """The run directory, created, with its ``latest`` and timestamped best."""
-    config.checkpoint_dir.mkdir(parents=True, exist_ok=True)
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    latest_path = config.checkpoint_dir / "latest.pt"
-    best_path = config.checkpoint_dir / f"best_{timestamp}.pt"
-    return CheckpointTargets(store, latest_path, best_path, _build_training_config(config))
-
-
 class TrainPickerUseCase:
     """Train a deck picker via REINFORCE against the training scorer."""
 
@@ -180,10 +169,9 @@ class TrainPickerUseCase:
         torch.manual_seed(RANDOM_SEED)
         np.random.seed(RANDOM_SEED)
         device = _select_device()
-        store = PickerStore()
 
         t0 = time.monotonic()
-        scorer = ScorerStore().load_model(config.scorer_checkpoint, device)
+        scorer = load_scorer(config.scorer_checkpoint, device)
         embedding_dim = scorer.config.d_model
         _log(f"Loaded training scorer (d_model={embedding_dim}) on {device}")
 
@@ -196,15 +184,15 @@ class TrainPickerUseCase:
             f"({time.monotonic() - t0:.1f}s)"
         )
 
-        resume = _resume_or_build_picker(config, store, embedding_dim, card_embeddings_dir)
+        resume = _resume_or_build_picker(config, embedding_dim, card_embeddings_dir)
         picker = resume.model.to(device)
         optimizer = _restored_optimizer(picker, config, resume, device)
-        reference = _reference_picker(config, resume, picker, device)
+        reference = _reference_picker(config, device)
         run = TrainingRun(
             models=TrainingModels(picker, scorer, auditor, reference, optimizer),
             config=config, device=device,
             training_pools=training_pools, validation_pools=validation_pools,
-            checkpoints=_checkpoint_targets(config, store),
+            checkpoints=PickerRunFiles(config.checkpoint_dir, _build_training_config(config)),
             rng=random.Random(RANDOM_SEED), start_epoch=resume.start_epoch,
         )
         best = BestSoFar(resume.best_validation_reward, resume.start_epoch)

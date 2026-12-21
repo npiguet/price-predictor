@@ -1,12 +1,10 @@
 """What one ``train-scorer`` run's epochs read: the model, the optimizer,
-the loaders, the checkpoint paths and, in Phase B, the encoder with its
+the loaders, the run's checkpoint files and, in Phase B, the encoder with its
 tokenizer and the reference batch the embedding drift is measured on."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Any
 
 import torch
 from torch.utils.data import DataLoader
@@ -14,6 +12,7 @@ from torch.utils.data import DataLoader
 from price_predictor.domain.tokenizer import MtgTokenizer
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.infrastructure.card_files import ConvertedCards
+from sealed.infrastructure.checkpoints import ScorerRunFiles
 from sealed.infrastructure.scorer_examples import EmbeddingTable
 
 
@@ -35,12 +34,10 @@ class _TrainingContext:
     embedding_table: EmbeddingTable
     training_loader: DataLoader
     validation_loader: DataLoader
-    latest_path: Path
-    best_path: Path
+    files: ScorerRunFiles
     start_epoch: int
     best_scorer_accuracy: float
     device: torch.device
-    training_config: dict[str, Any]
     encoder: torch.nn.Module | None = None
     tokenizer: MtgTokenizer | None = None
     card_token_cache: dict[int, tuple[torch.Tensor, torch.Tensor]] | None = None

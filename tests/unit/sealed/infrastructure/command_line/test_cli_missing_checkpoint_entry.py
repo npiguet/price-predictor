@@ -10,8 +10,12 @@ import pytest
 import torch
 
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
-from sealed.infrastructure.checkpoints import ScorerSnapshot, ScorerStore
 from sealed.infrastructure.command_line import main
+from tests.unit.sealed.checkpoint_files import (
+    edit_checkpoint,
+    save_picker_checkpoint,
+    save_scorer_checkpoint,
+)
 
 
 def _scorer_without_best_scorer_accuracy(path: Path) -> Path:
@@ -26,22 +30,8 @@ def _scorer_without_best_scorer_accuracy(path: Path) -> Path:
 
 
 def _scorer_without_training_config(path: Path) -> Path:
-    model = DeckScorer(ScorerConfig())
-    ScorerStore().save_checkpoint(
-        ScorerSnapshot(
-            model,
-            torch.optim.Adam(model.parameters()),
-            epoch=7,
-            best_scorer_accuracy=0.5,
-            config=ScorerConfig(),
-            training_config={},
-        ),
-        path,
-    )
-    payload = torch.load(path, weights_only=False)
-    del payload["training_config"]
-    torch.save(payload, path)
-    return path
+    save_scorer_checkpoint(path, DeckScorer(ScorerConfig()), epoch=7)
+    return edit_checkpoint(path, lambda payload: payload.pop("training_config"))
 
 
 @pytest.fixture
@@ -79,25 +69,11 @@ def test_train_picker_resume_without_training_config_exits_2_naming_it(
     tmp_path: Path, monkeypatch, run_cli,
 ) -> None:
     from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
-    from sealed.infrastructure.checkpoints import PickerSnapshot, PickerStore
 
     config = DeckPickerConfig(embedding_dim=16, n_layers=1, n_heads=2, d_ff=32)
-    picker = DeckPicker(config)
     resume = tmp_path / "latest.pt"
-    PickerStore().save_checkpoint(
-        PickerSnapshot(
-            picker,
-            torch.optim.Adam(picker.parameters()),
-            epoch=1,
-            best_validation_reward=0.0,
-            config=config,
-            training_config={},
-        ),
-        resume,
-    )
-    payload = torch.load(resume, weights_only=False)
-    del payload["training_config"]
-    torch.save(payload, resume)
+    save_picker_checkpoint(resume, DeckPicker(config), epoch=1)
+    edit_checkpoint(resume, lambda payload: payload.pop("training_config"))
     executed = []
     monkeypatch.setattr("sealed.application.train_picker.TrainPickerUseCase.execute",
                         lambda _self, config: executed.append(config))

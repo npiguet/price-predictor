@@ -24,7 +24,6 @@ from sealed.application.scorer_training_loop import (
 )
 from sealed.application.scorer_training_setup import _prepare
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
-from sealed.infrastructure.checkpoints import ScorerStore
 from sealed.infrastructure.scorer_examples import EmbeddingTable
 
 
@@ -116,8 +115,7 @@ class TrainScorerUseCase:
     """Train the deck scorer on the match-outcomes corpus."""
 
     def execute(self, config: TrainScorerConfig) -> TrainScorerResult:
-        store = ScorerStore()
-        ctx = _prepare(config, store)
+        ctx = _prepare(config)
 
         metrics = TrainingMetrics()
         best_scorer_accuracy = ctx.best_scorer_accuracy
@@ -131,7 +129,7 @@ class TrainScorerUseCase:
             validation = _validate_epoch(ctx, metrics)
             _print_epoch_report(epoch, train_stats, validation, metrics)
             new_best, best_scorer_accuracy = _persist_checkpoint(
-                ctx, store, EpochAccuracy(epoch, validation.accuracy, best_scorer_accuracy),
+                ctx, EpochAccuracy(epoch, validation.accuracy, best_scorer_accuracy),
             )
             if patience.exhausted(new_best):
                 break

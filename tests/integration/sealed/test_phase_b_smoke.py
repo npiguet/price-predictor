@@ -14,7 +14,6 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-import torch
 
 from price_predictor.domain.entities import TransformerConfig
 from price_predictor.infrastructure.tokenizer_store import save_vocabulary
@@ -23,7 +22,8 @@ from price_predictor.infrastructure.transformer_store import save_model
 from sealed.application.train_scorer import TrainScorerConfig, TrainScorerUseCase
 from sealed.domain.card_embedding_layout import FEATURE_COUNT, IS_LAND, total_dim
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
-from sealed.infrastructure.checkpoints import ScorerSnapshot, ScorerStore
+from sealed.infrastructure.checkpoints import load_scorer_checkpoint
+from tests.unit.sealed.checkpoint_files import save_scorer_checkpoint
 from tests.unit.sealed.commands import handler
 
 _ENCODER_D_MODEL = 16
@@ -113,17 +113,8 @@ def _save_phase_a_checkpoint(fixture: _Fixture, phase_a_dir: Path) -> Path:
         d_ff=64, mlp_hidden=32, dropout=0.0,
     )
     scorer = DeckScorer(scorer_cfg)
-    optimizer = torch.optim.AdamW(scorer.parameters(), lr=1e-5)
-    phase_a_dir.mkdir()
     phase_a_best = phase_a_dir / "phase_a.pt"
-    ScorerStore().save_checkpoint(
-        ScorerSnapshot(
-            scorer,
-            optimizer,
-            epoch=0,
-            best_scorer_accuracy=0.5,
-            config=scorer_cfg,
-            training_config={
+    save_scorer_checkpoint(phase_a_best, scorer, training_config={
             "lr": 1e-5, "card_encoder_lr": 0.0, "patience": 5,
             "epochs": 1, "batch_size": 4, "n_layers": 1, "n_heads": 2,
             "n_seeds": 2, "d_ff": 64, "mlp_hidden": 32, "dropout": 0.0,
@@ -133,10 +124,7 @@ def _save_phase_a_checkpoint(fixture: _Fixture, phase_a_dir: Path) -> Path:
             "scorer_checkpoint": None,
             "encoder_checkpoint": str(fixture.encoder_dir / "latest.pt"),
             "resume": None,
-        },
-        ),
-        phase_a_best,
-    )
+        })
     return phase_a_best
 
 
@@ -183,10 +171,10 @@ def test_phase_b_smoke(tmp_path):
     result = TrainScorerUseCase().execute(config_b)
     phase_b_best = phase_b_dir / config_b.best_checkpoint_name()
 
-    # (a) Phase B checkpoint contains both scorer + encoder state.
-    loaded = ScorerStore().load_checkpoint(phase_b_best)
-    assert loaded.encoder_state_dict is not None
-    assert loaded.encoder_config is not None
+    # (a) Phase B checkpoint contains both the scorer and its encoder.
+    loaded = load_scorer_checkpoint(phase_b_best)
+    assert loaded.phase == "B"
+    assert loaded.card_encoder is not None
     assert loaded.training_config is not None
 
     # Drift recorded each Phase B epoch.

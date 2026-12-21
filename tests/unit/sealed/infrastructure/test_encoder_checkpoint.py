@@ -1,4 +1,5 @@
-"""Unit tests for ``SealedEncoderStore`` save/load round-tripping."""
+"""Unit tests for ``SealedEncoderStore`` save/load round-tripping and for
+``load_card_encoder``, which reads either encoder family."""
 
 from __future__ import annotations
 
@@ -9,7 +10,7 @@ import pytest
 import torch
 
 from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
-from sealed.infrastructure.checkpoints import SealedEncoderStore
+from sealed.infrastructure.checkpoints import SealedEncoderStore, load_card_encoder
 
 
 def _config() -> SealedEncoderConfig:
@@ -39,9 +40,10 @@ class TestSaveLoadRoundTrip:
         model.eval()
 
         store = SealedEncoderStore()
-        ckpt = store.save_encoder(model, cfg, tmp_path, version="v1")
+        saved = store.save_encoder(model, cfg, tmp_path, version="v1")
+        assert saved.path == tmp_path / "v1.pt"
 
-        loaded_model, loaded_cfg = store.load_encoder(ckpt)
+        loaded_model, loaded_cfg = store.load_encoder(saved.path)
         loaded_model.eval()
         assert loaded_cfg == cfg
 
@@ -76,10 +78,9 @@ class TestSaveLoadRoundTrip:
     def test_latest_pt_is_byte_for_byte_copy(self, tmp_path: Path):
         cfg = _config()
         store = SealedEncoderStore()
-        target = store.save_encoder(SealedEncoderModel(cfg), cfg, tmp_path, version="v3")
-        latest = tmp_path / "latest.pt"
-        assert latest.exists()
-        assert target.read_bytes() == latest.read_bytes()
+        saved = store.save_encoder(SealedEncoderModel(cfg), cfg, tmp_path, version="v3")
+        assert saved.latest == tmp_path / "latest.pt"
+        assert saved.path.read_bytes() == saved.latest.read_bytes()
 
 
 def _saved_with_extra_key(tmp_path: Path, key: str, shape: tuple[int, int]) -> Path:
@@ -87,7 +88,7 @@ def _saved_with_extra_key(tmp_path: Path, key: str, shape: tuple[int, int]) -> P
     cfg = _config()
     ckpt = SealedEncoderStore().save_encoder(
         SealedEncoderModel(cfg), cfg, tmp_path, version="tampered",
-    )
+    ).path
     raw = torch.load(ckpt, weights_only=False)
     raw["model_state_dict"][key] = torch.zeros(*shape)
     raw["config"] = asdict(cfg)
@@ -109,3 +110,35 @@ class TestLoadStrictness:
     def test_raises_on_missing_file(self, tmp_path: Path):
         with pytest.raises(FileNotFoundError):
             SealedEncoderStore().load_encoder(tmp_path / "nope.pt")
+
+
+class TestLoadCardEncoder:
+    """One reader for both encoder families: the model, whose ``config``
+    answers ``max_seq_len`` and ``pooled_dim`` for either."""
+
+    def test_a_sealed_encoder_file_reads_as_a_sealed_encoder(self, tmp_path: Path):
+        cfg = _config()
+        saved = SealedEncoderStore().save_encoder(SealedEncoderModel(cfg), cfg, tmp_path)
+
+        encoder = load_card_encoder(saved.latest)
+
+        assert isinstance(encoder, SealedEncoderModel)
+        assert encoder.config == cfg
+        assert (encoder.config.max_seq_len, encoder.config.pooled_dim) == (8, cfg.pooled_dim)
+
+    def test_a_price_encoder_file_reads_as_a_price_encoder(self, tmp_path: Path):
+        from price_predictor.domain.entities import TransformerConfig
+        from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
+        from price_predictor.infrastructure.transformer_store import save_model
+
+        cfg = TransformerConfig(
+            d_model=16, n_layers=1, n_heads=2, ff_dim=32, max_seq_len=8, vocab_size=64,
+            dropout=0.0,
+        )
+        save_model(CardPriceTransformerModel(cfg), cfg, tmp_path, version="v1")
+
+        encoder = load_card_encoder(tmp_path / "latest.pt")
+
+        assert isinstance(encoder, CardPriceTransformerModel)
+        assert encoder.config == cfg
+        assert (encoder.config.max_seq_len, encoder.config.pooled_dim) == (8, cfg.pooled_dim)

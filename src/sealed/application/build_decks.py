@@ -17,7 +17,7 @@ from sealed.domain.deck import Deck
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch, DeckSearchSettings
 from sealed.infrastructure.card_files import ConvertedCards
-from sealed.infrastructure.checkpoints import ScorerStore
+from sealed.infrastructure.checkpoints import load_scorer
 from sealed.infrastructure.corpus_files import GeneratedDecksWriter, read_pools
 
 
@@ -158,7 +158,7 @@ class BuildDecksUseCase:
 
     def _load_model(self, checkpoint_path: Path) -> DeckScorer:
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        return ScorerStore().load_model(checkpoint_path, device)
+        return load_scorer(checkpoint_path, device)
 
     def _build_one_deck(
         self,

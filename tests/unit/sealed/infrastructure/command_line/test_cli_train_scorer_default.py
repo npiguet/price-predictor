@@ -5,11 +5,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import torch
-
 from sealed.application.train_scorer import TrainScorerConfig
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
-from sealed.infrastructure.checkpoints import ScorerSnapshot, ScorerStore
+from tests.unit.sealed.checkpoint_files import save_scorer_checkpoint
 
 
 def _save_minimal_phase_a_checkpoint(path: Path) -> None:
@@ -19,20 +17,7 @@ def _save_minimal_phase_a_checkpoint(path: Path) -> None:
     Phase B kickoffs without running training.
     """
     config = ScorerConfig(n_layers=1, n_heads=2, n_seeds=2, d_ff=16, mlp_hidden=8)
-    model = DeckScorer(config)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    ScorerStore().save_checkpoint(
-        ScorerSnapshot(
-            model,
-            optimizer,
-            epoch=0,
-            best_scorer_accuracy=0.0,
-            config=config,
-            training_config={},
-        ),
-        path,
-    )
+    save_scorer_checkpoint(path, DeckScorer(config), best_scorer_accuracy=0.0)
 
 
 _PATHS = ["--outcomes-path", "o.txt", "--cards-path", "cards", "--checkpoint-dir", "run"]
@@ -128,28 +113,21 @@ class TestResumeUnaffected:
         from sealed.infrastructure.command_line import build_parser
 
         monkeypatch.chdir(tmp_path)
-        # Build a Phase B-shaped checkpoint by attaching encoder state.
+        from price_predictor.domain.entities import TransformerConfig
+        from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
+
+        # Build a Phase B checkpoint: a scorer with the encoder it fine-tuned.
         scorer_config = ScorerConfig(
             n_layers=1, n_heads=2, n_seeds=2, d_ff=16, mlp_hidden=8,
         )
-        model = DeckScorer(scorer_config)
-        optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4)
+        encoder = CardPriceTransformerModel(TransformerConfig(
+            d_model=8, n_layers=1, n_heads=1, ff_dim=8, max_seq_len=8, vocab_size=8,
+            dropout=0.0,
+        ))
         ckpt_path = tmp_path / "phaseB.pt"
-        ScorerStore().save_checkpoint(
-            ScorerSnapshot(
-                model,
-                optimizer,
-                epoch=0,
-                best_scorer_accuracy=0.0,
-                config=scorer_config,
-                encoder_state_dict={"dummy": torch.zeros(1)},
-                encoder_config={
-                "d_model": 8, "n_layers": 1, "n_heads": 1, "ff_dim": 8,
-                "max_seq_len": 8, "vocab_size": 8, "dropout": 0.0,
-            },
-                training_config={"encoder_checkpoint": "models/sealed/encoder/latest.pt"},
-            ),
-            ckpt_path,
+        save_scorer_checkpoint(
+            ckpt_path, DeckScorer(scorer_config), encoder, best_scorer_accuracy=0.0,
+            training_config={"encoder_checkpoint": "models/sealed/encoder/latest.pt"},
         )
         parser = build_parser()
         args = parser.parse_args([

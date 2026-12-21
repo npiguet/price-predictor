@@ -24,7 +24,7 @@ from sealed.domain.deck import Deck
 from sealed.domain.deck_picker import DeckPicker, pick_walk
 from sealed.domain.deck_search import NONLAND_DECK_SIZE
 from sealed.infrastructure.card_files import ConvertedCards
-from sealed.infrastructure.checkpoints import PickerStore
+from sealed.infrastructure.checkpoints import load_picker
 from sealed.infrastructure.corpus_files import GeneratedDecksWriter, read_pools
 
 
@@ -136,7 +136,7 @@ class PickDecksUseCase:
     def _load_picker(
         self, checkpoint_path: Path, device: torch.device,
     ) -> tuple[DeckPicker, int]:
-        model = PickerStore().load_model(checkpoint_path, device)
+        model = load_picker(checkpoint_path, device)
         return model, model.config.embedding_dim
 
     @staticmethod

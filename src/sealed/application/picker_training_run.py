@@ -7,15 +7,14 @@ from __future__ import annotations
 
 import random
 from dataclasses import dataclass
-from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import torch
 
 from sealed.application.picker_pools import PreparedPool
 from sealed.domain.deck_picker import DeckPicker
 from sealed.domain.deck_scorer import DeckScorer
-from sealed.infrastructure.checkpoints import PickerStore
+from sealed.infrastructure.checkpoints import PickerRunFiles
 
 if TYPE_CHECKING:
     from sealed.application.train_picker import TrainPickerConfig
@@ -34,28 +33,17 @@ class TrainingModels:
 
 
 @dataclass(frozen=True)
-class CheckpointTargets:
-    """Where every validation saves: the rolling ``latest`` and the run's
-    best, through ``store``, each carrying the flattened ``training_config``."""
-
-    store: PickerStore
-    latest_path: Path
-    best_path: Path
-    training_config: dict[str, Any]
-
-
-@dataclass(frozen=True)
 class TrainingRun:
     """One training run: its models, config and device, its train and
-    validation pools, its checkpoints, the shuffle's generator and the epoch
-    it starts at."""
+    validation pools, the checkpoint files every validation saves to, the
+    shuffle's generator and the epoch it starts at."""
 
     models: TrainingModels
     config: TrainPickerConfig
     device: torch.device
     training_pools: list[PreparedPool]
     validation_pools: list[PreparedPool]
-    checkpoints: CheckpointTargets
+    checkpoints: PickerRunFiles
     rng: random.Random
     start_epoch: int
 

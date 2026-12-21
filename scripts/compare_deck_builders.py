@@ -47,7 +47,7 @@ from sealed.application.playtest_scorer import format_decks_for_display, score_d
 from sealed.domain.deck import SealedPool
 from sealed.domain.deck_search import NONLAND_DECK_SIZE
 from sealed.infrastructure.card_files import ConvertedCards
-from sealed.infrastructure.checkpoints import PickerStore, ScorerStore
+from sealed.infrastructure.checkpoints import load_picker, load_scorer
 from sealed.infrastructure.corpus_files import read_pools
 from sealed.infrastructure.forge_workers import PlaytestConnector
 
@@ -197,8 +197,8 @@ def _run(args: argparse.Namespace) -> int:
     # every method's decks, so the score headers are directly comparable.
     builder = BuildDecksUseCase()
     with exit_2_on_missing_entry():
-        scorer = ScorerStore().load_model(args.scorer_checkpoint, device)
-        picker = PickerStore().load_model(args.picker_checkpoint, device)
+        scorer = load_scorer(args.scorer_checkpoint, device)
+        picker = load_picker(args.picker_checkpoint, device)
     picker_uc = PickDecksUseCase()
     picker_dim = picker.config.embedding_dim
     bd_config = BuildDecksConfig(

@@ -255,9 +255,6 @@ class TestEncodeCardsScorerCheckpointHappyPath:
         rebuilt from the checkpoint's `encoder_config` (no dependency on the
         price-predictor `latest.pt` being present/unchanged)."""
         from argparse import Namespace
-        from dataclasses import asdict
-
-        import torch
 
         from price_predictor.domain.entities import TransformerConfig
         from price_predictor.infrastructure.tokenizer_store import save_vocabulary
@@ -265,7 +262,7 @@ class TestEncodeCardsScorerCheckpointHappyPath:
             CardPriceTransformerModel,
         )
         from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
-        from sealed.infrastructure.checkpoints import ScorerSnapshot, ScorerStore
+        from tests.unit.sealed.checkpoint_files import save_scorer_checkpoint
         from tests.unit.sealed.commands import handler
 
         encoder_cfg = TransformerConfig(
@@ -274,23 +271,8 @@ class TestEncodeCardsScorerCheckpointHappyPath:
         )
         encoder = CardPriceTransformerModel(encoder_cfg)
 
-        scorer_cfg = ScorerConfig()
-        scorer = DeckScorer(scorer_cfg)
-        opt = torch.optim.AdamW(scorer.parameters(), lr=1e-3)
         ckpt = tmp_path / "phase_b.pt"
-        ScorerStore().save_checkpoint(
-            ScorerSnapshot(
-                scorer,
-                opt,
-                epoch=0,
-                best_scorer_accuracy=0.5,
-                config=scorer_cfg,
-                encoder_state_dict=encoder.state_dict(),
-                encoder_config=asdict(encoder_cfg),
-                training_config={},
-            ),
-            ckpt,
-        )
+        save_scorer_checkpoint(ckpt, DeckScorer(ScorerConfig()), encoder)
         vocab_path = tmp_path / "vocab.txt"
         save_vocabulary({"[PAD]": 0, "[UNK]": 1, "type": 2, "creature": 3}, vocab_path)
 
@@ -326,14 +308,11 @@ class TestEncodeCardsScorerCheckpointHappyPath:
         sealed encoder's config and weights: encode-cards rebuilds that
         encoder, not a price encoder."""
         from argparse import Namespace
-        from dataclasses import asdict
-
-        import torch
 
         from price_predictor.infrastructure.tokenizer_store import save_vocabulary
         from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
         from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
-        from sealed.infrastructure.checkpoints import ScorerSnapshot, ScorerStore
+        from tests.unit.sealed.checkpoint_files import save_scorer_checkpoint
         from tests.unit.sealed.commands import handler
 
         encoder_cfg = SealedEncoderConfig(
@@ -341,22 +320,8 @@ class TestEncodeCardsScorerCheckpointHappyPath:
             max_seq_len=8, n_pool_queries=2, dropout=0.0,
         )
         encoder = SealedEncoderModel(encoder_cfg)
-        scorer_cfg = ScorerConfig()
-        scorer = DeckScorer(scorer_cfg)
         ckpt = tmp_path / "phase_b.pt"
-        ScorerStore().save_checkpoint(
-            ScorerSnapshot(
-                scorer,
-                torch.optim.AdamW(scorer.parameters(), lr=1e-3),
-                epoch=0,
-                best_scorer_accuracy=0.5,
-                config=scorer_cfg,
-                encoder_state_dict=encoder.state_dict(),
-                encoder_config=asdict(encoder_cfg),
-                training_config={},
-            ),
-            ckpt,
-        )
+        save_scorer_checkpoint(ckpt, DeckScorer(ScorerConfig()), encoder)
         vocab_path = tmp_path / "vocab.txt"
         save_vocabulary({"[PAD]": 0, "[UNK]": 1, "type": 2, "creature": 3}, vocab_path)
         letter = tmp_path / "cards" / "n"

@@ -23,7 +23,7 @@ from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch
 from sealed.domain.playtest_results import PlaytestResults, aggregate_results
 from sealed.domain.round_robin_scheduling import row_major_pairings, split_evenly
 from sealed.infrastructure.card_files import ConvertedCards
-from sealed.infrastructure.checkpoints import ScorerStore
+from sealed.infrastructure.checkpoints import load_scorer
 from sealed.infrastructure.corpus_files import read_pools
 from sealed.infrastructure.forge_workers import PlaytestConnector
 
@@ -135,7 +135,7 @@ class ScorerPlaytestUseCase:
 
     def _load_model(self, checkpoint_path: Path) -> DeckScorer:
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        model = ScorerStore().load_model(checkpoint_path, device)
+        model = load_scorer(checkpoint_path, device)
         print(f"Scorer model on device: {device}")
         return model
 

@@ -250,7 +250,7 @@ def _scoring_kit(models: ModelPaths, build_method: str, locator) -> ScoringKit:
     import torch
 
     from draft.application.generate_draft_data import GenerateDraftDataConfig, build_labeler
-    from sealed.infrastructure.checkpoints import ScorerStore
+    from sealed.infrastructure.checkpoints import load_scorer
 
     labeler = build_labeler(GenerateDraftDataConfig(
         n_drafts=0, agent_mix=[], scorer_checkpoint=models.scorer,
@@ -260,7 +260,7 @@ def _scoring_kit(models: ModelPaths, build_method: str, locator) -> ScoringKit:
         output_path=Path(os.devnull), worker_log_dir=Path(os.devnull),
     ), locator=locator)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    return ScoringKit(labeler, ScorerStore().load_model(models.scorer, device), locator)
+    return ScoringKit(labeler, load_scorer(models.scorer, device), locator)
 
 
 def winnability_label_axes(path: Path, columns: Mapping[str, str],

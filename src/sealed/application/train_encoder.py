@@ -262,14 +262,14 @@ def _save_best(
             f"(validation_loss={best.best_validation_loss:.4f})",
         )
 
-    store = SealedEncoderStore()
-    saved = store.save_encoder(model, setup.encoder_config, config.model_output_dir)
-    latest = config.model_output_dir / "latest.pt"
+    saved = SealedEncoderStore().save_encoder(
+        model, setup.encoder_config, config.model_output_dir,
+    )
     _log(
         f"Best epoch: {best.best_epoch}, validation_loss: {best.best_validation_loss:.4f}. "
-        f"Saved {saved}",
+        f"Saved {saved.path}",
     )
-    return latest
+    return saved.latest
 
 
 def run(config: TrainEncoderConfig) -> Path:

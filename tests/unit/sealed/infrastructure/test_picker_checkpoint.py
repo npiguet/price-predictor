@@ -1,9 +1,8 @@
-"""Unit tests for picker checkpoint save/load round-trip."""
+"""Unit tests for the picker's checkpoints: what a run's files hold, and the
+picker and run state a saved one reads back as."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -11,7 +10,13 @@ import torch
 
 from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
 from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
-from sealed.infrastructure.checkpoints import PickerSnapshot, PickerStore
+from sealed.infrastructure.checkpoints import (
+    PickerRunFiles,
+    PickerSnapshot,
+    load_picker,
+    load_picker_checkpoint,
+)
+from tests.unit.sealed.checkpoint_files import edit_checkpoint, save_picker_checkpoint
 
 EMB_DIM = 34
 
@@ -20,67 +25,53 @@ def _make_model() -> DeckPicker:
     return DeckPicker(DeckPickerConfig(embedding_dim=EMB_DIM, d_model=EMB_DIM, n_heads=2))
 
 
-def _snapshot(
-    model: DeckPicker, epoch: int = 1, reward: float = 0.0,
-    training_config: dict[str, Any] | None = None,
-) -> PickerSnapshot:
+def _snapshot(model: DeckPicker, epoch: int = 1, reward: float = 0.0) -> PickerSnapshot:
     """``model`` with a fresh AdamW optimizer, as a picker checkpoint saves it."""
-    return PickerSnapshot(
-        model,
-        torch.optim.AdamW(model.parameters(), lr=1e-3),
-        epoch=epoch,
-        best_validation_reward=reward,
-        config=model.config,
-        training_config=training_config or {},
-    )
-
-
-def _saved_then_edited(path: Path, edit: Callable[[dict[str, Any]], None]) -> Path:
-    """Save a fresh picker to ``path``, then rewrite its payload with ``edit``."""
-    PickerStore().save_checkpoint(_snapshot(_make_model()), path)
-    payload = torch.load(path, weights_only=False)
-    edit(payload)
-    torch.save(payload, path)
-    return path
+    return PickerSnapshot(model, torch.optim.AdamW(model.parameters(), lr=1e-3), epoch, reward)
 
 
 class TestCheckpointRoundTrip:
-    def test_save_and_load_all_fields(self, tmp_path):
+    def test_a_checkpoint_reads_back_its_run_and_picker(self, tmp_path):
         model = _make_model()
-        store = PickerStore()
         path = tmp_path / "test.pt"
-        store.save_checkpoint(
-            _snapshot(model, epoch=5, reward=4.2, training_config={"lr": 3e-4, "epochs": 5}),
-            path,
+        save_picker_checkpoint(
+            path, model, epoch=5, best_validation_reward=4.2,
+            training_config={"lr": 3e-4, "epochs": 5},
         )
 
-        loaded = store.load_checkpoint(path)
-        assert loaded.epoch == 5
+        loaded = load_picker_checkpoint(path)
+
+        assert loaded.next_epoch == 6
         assert loaded.best_validation_reward == pytest.approx(4.2)
-        assert loaded.config == model.config
-        assert loaded.model_state_dict
-        assert loaded.optimizer_state_dict
         assert loaded.training_config == {"lr": 3e-4, "epochs": 5}
-
-    def test_config_reconstructed_as_dataclass(self, tmp_path):
-        store = PickerStore()
-        path = tmp_path / "cfg.pt"
-        store.save_checkpoint(_snapshot(_make_model()), path)
-        loaded = store.load_checkpoint(path)
-        assert isinstance(loaded.config, DeckPickerConfig)
-        assert loaded.config.embedding_dim == EMB_DIM
-        assert loaded.config.d_model == EMB_DIM
-
-    def test_weights_survive_roundtrip(self, tmp_path):
-        model = _make_model()
-        store = PickerStore()
-        path = tmp_path / "w.pt"
-        store.save_checkpoint(_snapshot(model, reward=1.0), path)
-        loaded = store.load_checkpoint(path)
-        model2 = _make_model()
-        model2.load_state_dict(loaded.model_state_dict)
-        for p1, p2 in zip(model.parameters(), model2.parameters()):
+        assert isinstance(loaded.picker.config, DeckPickerConfig)
+        assert loaded.picker.config == model.config
+        for p1, p2 in zip(model.parameters(), loaded.picker.parameters()):
             torch.testing.assert_close(p1, p2)
+
+    def test_the_payload_holds_the_picker_and_its_run_only(self, tmp_path):
+        path = tmp_path / "keys.pt"
+        save_picker_checkpoint(path, _make_model())
+
+        assert list(torch.load(path, weights_only=False)) == [
+            "model_state_dict", "optimizer_state_dict", "epoch", "best_validation_reward",
+            "training_config", "config",
+        ]
+
+    def test_restore_puts_the_saved_state_into_a_new_optimizer(self, tmp_path):
+        model = _make_model()
+        optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
+        sum(parameter.sum() for parameter in model.parameters()).backward()
+        optimizer.step()
+        PickerRunFiles(tmp_path, {}).save(PickerSnapshot(model, optimizer, 0, 0.0), new_best=False)
+
+        loaded = load_picker_checkpoint(tmp_path / "latest.pt")
+        restored = torch.optim.AdamW(loaded.picker.parameters(), lr=1e-3)
+        loaded.restore(restored, torch.device("cpu"))
+
+        saved_steps = [slot["step"] for slot in optimizer.state.values()]
+        assert saved_steps
+        assert [slot["step"] for slot in restored.state.values()] == saved_steps
 
     def test_checkpoint_without_best_validation_reward_refused(self, tmp_path):
         path = tmp_path / "no_metric.pt"
@@ -96,15 +87,15 @@ class TestCheckpointRoundTrip:
             path,
         )
         with pytest.raises(MissingCheckpointEntry, match="'best_validation_reward'"):
-            PickerStore().load_checkpoint(path)
+            load_picker_checkpoint(path)
 
     def test_checkpoint_without_training_config_refused(self, tmp_path):
-        path = _saved_then_edited(
-            tmp_path / "no_training_config.pt",
-            lambda payload: payload.pop("training_config"),
-        )
+        path = tmp_path / "no_training_config.pt"
+        save_picker_checkpoint(path, _make_model())
+        edit_checkpoint(path, lambda payload: payload.pop("training_config"))
+
         with pytest.raises(MissingCheckpointEntry, match="'training_config'"):
-            PickerStore().load_checkpoint(path)
+            load_picker_checkpoint(path)
 
     def test_checkpoint_with_old_aux_head_refused(self, tmp_path):
         def rename_to_aux_head(payload: dict[str, Any]) -> None:
@@ -112,41 +103,49 @@ class TestCheckpointRoundTrip:
             for key in [k for k in state if k.startswith("pool_quality_head")]:
                 state[key.replace("pool_quality_head", "aux_head")] = state.pop(key)
 
-        path = _saved_then_edited(tmp_path / "old_aux.pt", rename_to_aux_head)
+        path = tmp_path / "old_aux.pt"
+        save_picker_checkpoint(path, _make_model())
+        edit_checkpoint(path, rename_to_aux_head)
+
         with pytest.raises(MissingCheckpointEntry, match="pool_quality_head.weight"):
-            PickerStore().load_checkpoint(path)
+            load_picker_checkpoint(path)
 
 
-class TestFileNaming:
-    def test_latest_and_best_share_schema(self, tmp_path):
-        model = _make_model()
-        store = PickerStore()
+class TestRunFiles:
+    def test_a_run_keeps_latest_and_its_own_timestamped_best(self, tmp_path):
+        files = PickerRunFiles(tmp_path / "run", {"lr": 3e-4})
 
-        latest = tmp_path / "latest.pt"
-        best = tmp_path / "best_20260520.pt"
-        store.save_checkpoint(
-            _snapshot(model, epoch=1, reward=2.0, training_config={"lr": 3e-4}), latest,
-        )
-        store.save_checkpoint(
-            _snapshot(model, epoch=2, reward=3.5, training_config={"lr": 3e-4}), best,
-        )
-        assert latest.exists()
-        assert best.exists()
-        loaded_latest = store.load_checkpoint(latest)
-        loaded_best = store.load_checkpoint(best)
-        assert loaded_latest.epoch == 1
-        assert loaded_best.epoch == 2
-        assert loaded_latest.best_validation_reward == pytest.approx(2.0)
-        assert loaded_best.best_validation_reward == pytest.approx(3.5)
+        assert (tmp_path / "run").is_dir()
+        assert files.best_path.parent == tmp_path / "run"
+        assert files.best_path.name.startswith("best_")
+        assert files.best_path.suffix == ".pt"
+
+    def test_a_validation_that_is_no_new_best_writes_latest_only(self, tmp_path):
+        files = PickerRunFiles(tmp_path, {"lr": 3e-4})
+
+        files.save(_snapshot(_make_model(), epoch=1, reward=2.0), new_best=False)
+
+        loaded = load_picker_checkpoint(tmp_path / "latest.pt")
+        assert (loaded.next_epoch, loaded.best_validation_reward) == (2, 2.0)
+        assert not files.best_path.exists()
+
+    def test_a_new_best_writes_the_same_payload_to_latest_and_best(self, tmp_path):
+        files = PickerRunFiles(tmp_path, {"lr": 3e-4})
+
+        files.save(_snapshot(_make_model(), epoch=2, reward=3.5), new_best=True)
+
+        for path in (tmp_path / "latest.pt", files.best_path):
+            loaded = load_picker_checkpoint(path)
+            assert (loaded.next_epoch, loaded.best_validation_reward) == (3, 3.5)
+            assert loaded.training_config == {"lr": 3e-4}
 
 
-def test_load_model_is_the_saved_picker_in_eval_mode_on_the_device(tmp_path):
+def test_load_picker_is_the_saved_picker_in_eval_mode_on_the_device(tmp_path):
     model = _make_model()
-    store = PickerStore()
     path = tmp_path / "picker.pt"
-    store.save_checkpoint(_snapshot(model, epoch=0, reward=0.5), path)
+    save_picker_checkpoint(path, model, best_validation_reward=0.5)
 
-    loaded = store.load_model(path, "cpu")
+    loaded = load_picker(path, "cpu")
 
     assert isinstance(loaded, DeckPicker)
     assert not loaded.training

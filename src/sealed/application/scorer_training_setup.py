@@ -25,12 +25,11 @@ from sealed.application.scorer_log import _log
 from sealed.application.scorer_resume import (
     ResumeState,
     _build_optimizer,
-    _move_optimizer_state,
     _resume_or_build_model,
 )
 from sealed.application.scorer_training_context import _TrainingContext
 from sealed.infrastructure.card_files import ConvertedCards
-from sealed.infrastructure.checkpoints import ScorerStore
+from sealed.infrastructure.checkpoints import ScorerRunFiles
 from sealed.infrastructure.scorer_examples import EmbeddingTable
 
 if TYPE_CHECKING:
@@ -105,15 +104,12 @@ def _restored_optimizer(
 ) -> torch.optim.Optimizer:
     """The run's optimizer, with a resumed checkpoint's state moved to ``device``."""
     optimizer = _build_optimizer(resume.model, config, encoder=encoder)
-    if resume.optimizer_state:
-        optimizer.load_state_dict(resume.optimizer_state)
-        _move_optimizer_state(optimizer, device)
+    if resume.resumed is not None:
+        resume.resumed.restore(optimizer, device)
     return optimizer
 
 
-def _prepare(
-    config: TrainScorerConfig, store: ScorerStore,
-) -> _TrainingContext:
+def _prepare(config: TrainScorerConfig) -> _TrainingContext:
     t0 = time.monotonic()
     _log(f"Loading dataset from {config.outcomes_path}")
     cards = ConvertedCards(
@@ -126,9 +122,7 @@ def _prepare(
         f"({time.monotonic() - t0:.1f}s)",
     )
 
-    resume = _resume_or_build_model(
-        config, store, embedding_table.embedding_dim, cards.embeddings_dir,
-    )
+    resume = _resume_or_build_model(config, embedding_table.embedding_dim, cards.embeddings_dir)
     _log_scorer_source(config, resume)
 
     _log("Computing per-card feature normalization stats")
@@ -149,8 +143,10 @@ def _prepare(
         training_examples, validation_examples, config.batch_size,
     )
 
-    config.checkpoint_dir.mkdir(parents=True, exist_ok=True)
-    training_config = _build_training_config(config)
+    files = ScorerRunFiles(
+        config.checkpoint_dir, config.latest_checkpoint_name(), config.best_checkpoint_name(),
+        _build_training_config(config),
+    )
     _log(
         f"Setup complete in {time.monotonic() - t0:.1f}s "
         f"(batch_size={config.batch_size}, "
@@ -163,12 +159,10 @@ def _prepare(
         embedding_table=embedding_table,
         training_loader=training_loader,
         validation_loader=validation_loader,
-        latest_path=config.checkpoint_dir / config.latest_checkpoint_name(),
-        best_path=config.checkpoint_dir / config.best_checkpoint_name(),
+        files=files,
         start_epoch=resume.start_epoch,
         best_scorer_accuracy=resume.best_scorer_accuracy,
         device=device,
-        training_config=training_config,
         encoder=phase_b.encoder,
         tokenizer=phase_b.tokenizer,
         card_token_cache={} if phase_b.encoder is not None else None,

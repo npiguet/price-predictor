@@ -8,7 +8,6 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-import torch
 
 from price_predictor.domain.entities import TransformerConfig
 from price_predictor.infrastructure.tokenizer_store import save_vocabulary
@@ -16,7 +15,7 @@ from price_predictor.infrastructure.transformer_model import CardPriceTransforme
 from price_predictor.infrastructure.transformer_store import save_model
 from sealed.domain.card_embedding_layout import FEATURE_COUNT, IS_LAND, total_dim
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
-from sealed.infrastructure.checkpoints import ScorerSnapshot, ScorerStore
+from tests.unit.sealed.checkpoint_files import save_scorer_checkpoint
 
 
 def _zero_is_land(embedding: np.ndarray) -> np.ndarray:
@@ -205,18 +204,7 @@ def _write_phase_b_outcomes(outcomes: Path, card_names: list[str]) -> None:
 
 
 def _save_phase_a_scorer(path: Path, scorer_cfg: ScorerConfig, training_config: dict) -> None:
-    scorer = DeckScorer(scorer_cfg)
-    ScorerStore().save_checkpoint(
-        ScorerSnapshot(
-            scorer,
-            torch.optim.AdamW(scorer.parameters(), lr=1e-3),
-            epoch=0,
-            best_scorer_accuracy=0.5,
-            config=scorer_cfg,
-            training_config=training_config,
-        ),
-        path,
-    )
+    save_scorer_checkpoint(path, DeckScorer(scorer_cfg), training_config=training_config)
 
 
 def _write_outcomes(tmp_path: Path, n_matches: int, n_cards_per_deck: int) -> Path:

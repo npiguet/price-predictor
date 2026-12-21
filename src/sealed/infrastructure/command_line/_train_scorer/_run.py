@@ -43,16 +43,16 @@ def _load_scorer_checkpoints(args: argparse.Namespace) -> _ResumedScorer | int:
     """Load ``--resume``'s and ``--scorer-checkpoint``'s checkpoints; exit 2
     when one is missing or lacks an entry the run needs."""
     from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
-    from sealed.infrastructure.checkpoints import ScorerStore
+    from sealed.infrastructure.checkpoints import load_scorer_checkpoint
 
     resumed = _ResumedScorer()
     try:
         if args.resume is not None:
-            loaded = ScorerStore().load_checkpoint(Path(args.resume))
+            loaded = load_scorer_checkpoint(Path(args.resume))
             RESUMABLE_FLAGS.check_resumed(loaded.training_config, Path(args.resume))
-            resumed = _ResumedScorer(loaded.training_config, loaded.encoder_state_dict is not None)
+            resumed = _ResumedScorer(loaded.training_config, loaded.phase == "B")
         if args.scorer_checkpoint is not None:
-            ScorerStore().load_checkpoint(Path(args.scorer_checkpoint))
+            load_scorer_checkpoint(Path(args.scorer_checkpoint))
     except (FileNotFoundError, MissingCheckpointEntry) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2

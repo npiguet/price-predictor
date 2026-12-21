@@ -10,7 +10,7 @@ import torch
 
 from sealed.application.scorer_checkpoints import EpochAccuracy, _persist_checkpoint
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
-from sealed.infrastructure.checkpoints import ScorerStore
+from sealed.infrastructure.checkpoints import ScorerRunFiles, load_scorer_checkpoint
 
 
 def _context(run_dir: Path) -> SimpleNamespace:
@@ -19,15 +19,13 @@ def _context(run_dir: Path) -> SimpleNamespace:
     return SimpleNamespace(
         model=model,
         optimizer=torch.optim.AdamW(model.parameters(), lr=1e-3),
-        latest_path=run_dir / "latest.pt",
-        best_path=run_dir / "best.pt",
-        training_config={},
+        files=ScorerRunFiles(run_dir, "latest.pt", "best.pt", {}),
         encoder=None,
     )
 
 
 def _recorded_best(path: Path) -> float:
-    return ScorerStore().load_checkpoint(path).best_scorer_accuracy
+    return load_scorer_checkpoint(path).best_scorer_accuracy
 
 
 class TestBestScorerAccuracyRecorded:
@@ -35,23 +33,19 @@ class TestBestScorerAccuracyRecorded:
         """A run resumed from the ``latest`` of its peak epoch must start from
         that peak: with the previous best it would take a worse later epoch
         for a new best and overwrite the best checkpoint with it."""
-        ctx = _context(tmp_path)
-
         new_best, best = _persist_checkpoint(
-            ctx, ScorerStore(), EpochAccuracy(epoch=3, scorer_accuracy=0.7, best_so_far=0.4),
+            _context(tmp_path), EpochAccuracy(epoch=3, scorer_accuracy=0.7, best_so_far=0.4),
         )
 
         assert (new_best, best) == (True, 0.7)
-        assert _recorded_best(ctx.latest_path) == 0.7
-        assert _recorded_best(ctx.best_path) == 0.7
+        assert _recorded_best(tmp_path / "latest.pt") == 0.7
+        assert _recorded_best(tmp_path / "best.pt") == 0.7
 
     def test_an_epoch_below_the_best_keeps_it_and_writes_no_best(self, tmp_path):
-        ctx = _context(tmp_path)
-
         new_best, best = _persist_checkpoint(
-            ctx, ScorerStore(), EpochAccuracy(epoch=4, scorer_accuracy=0.3, best_so_far=0.7),
+            _context(tmp_path), EpochAccuracy(epoch=4, scorer_accuracy=0.3, best_so_far=0.7),
         )
 
         assert (new_best, best) == (False, 0.7)
-        assert _recorded_best(ctx.latest_path) == 0.7
-        assert not ctx.best_path.exists()
+        assert _recorded_best(tmp_path / "latest.pt") == 0.7
+        assert not (tmp_path / "best.pt").exists()

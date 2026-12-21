@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from sealed.application.scorer_training_context import _TrainingContext
-from sealed.infrastructure.checkpoints import ScorerSnapshot, ScorerStore
+from sealed.infrastructure.checkpoints import ScorerSnapshot
 
 if TYPE_CHECKING:
     from sealed.application.train_scorer import TrainScorerConfig
@@ -25,31 +25,16 @@ class EpochAccuracy:
     best_so_far: float
 
 
-def _persist_checkpoint(
-    ctx: _TrainingContext,
-    store: ScorerStore,
-    accuracy: EpochAccuracy,
-) -> tuple[bool, float]:
-    """Save the epoch's checkpoint as ``latest`` and, on a new peak, as the
-    best too; both record the best scorer accuracy including this epoch, so a
-    run resumed from either starts from the right best."""
+def _persist_checkpoint(ctx: _TrainingContext, accuracy: EpochAccuracy) -> tuple[bool, float]:
+    """Save the epoch's checkpoint, as the run's best too on a new peak; it
+    records the best scorer accuracy including this epoch, so a run resumed
+    from it starts from the right best."""
     new_best = accuracy.scorer_accuracy > accuracy.best_so_far
     best = accuracy.scorer_accuracy if new_best else accuracy.best_so_far
-    encoder_state_dict = (
-        ctx.encoder.state_dict() if ctx.encoder is not None else None
+    ctx.files.save(
+        ScorerSnapshot(ctx.model, ctx.optimizer, accuracy.epoch, best, ctx.encoder),
+        new_best=new_best,
     )
-    encoder_config = (
-        asdict(ctx.encoder.config) if ctx.encoder is not None else None
-    )
-    snapshot = ScorerSnapshot(
-        ctx.model, ctx.optimizer, accuracy.epoch, best, ctx.model.config,
-        training_config=ctx.training_config,
-        encoder_state_dict=encoder_state_dict,
-        encoder_config=encoder_config,
-    )
-    store.save_checkpoint(snapshot, ctx.latest_path)
-    if new_best:
-        store.save_checkpoint(snapshot, ctx.best_path)
     return new_best, best
 
 

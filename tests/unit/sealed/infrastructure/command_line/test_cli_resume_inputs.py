@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from sealed.infrastructure.checkpoints import PickerStore, ScorerStore
 from sealed.infrastructure.command_line import build_parser
 from sealed.infrastructure.command_line._main import RUN_MANIFESTS
 
@@ -24,7 +23,9 @@ def _parse(*argv: str):
 
 def test_a_scorer_resume_lists_the_outcomes_cards_and_embeddings_it_recorded(monkeypatch):
     recorded = {"outcomes_path": "o.txt", "cards_path": "cards", "card_embeddings_path": "emb"}
-    monkeypatch.setattr(ScorerStore, "load_checkpoint", lambda _self, _path: _Loaded(recorded))
+    monkeypatch.setattr(
+        "sealed.infrastructure.checkpoints.load_scorer_checkpoint", lambda _path: _Loaded(recorded),
+    )
     args = _parse("train-scorer", "--resume", "run/latest.pt", "--cards-path", "given")
 
     inputs = RUN_MANIFESTS["train-scorer"].input_paths(args)
@@ -38,7 +39,9 @@ def test_a_picker_resume_lists_the_pools_scorer_cards_and_reference_it_recorded(
         "pools_path": "p.txt", "scorer_checkpoint": "scorer.pt", "cards_path": "cards",
         "picker_checkpoint": "reference.pt",
     }
-    monkeypatch.setattr(PickerStore, "load_checkpoint", lambda _self, _path: _Loaded(recorded))
+    monkeypatch.setattr(
+        "sealed.infrastructure.checkpoints.load_picker_checkpoint", lambda _path: _Loaded(recorded),
+    )
     args = _parse("train-picker", "--resume", "run/latest.pt")
 
     inputs = RUN_MANIFESTS["train-picker"].input_paths(args)

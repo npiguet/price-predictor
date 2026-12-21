@@ -11,17 +11,22 @@ label and MLM heads that are intentionally not loaded).
 A Phase B scorer checkpoint carries the whole sealed encoder, heads
 included: :func:`require_sealed_encoder_entries` refuses one that lacks
 any of its parts.
+
+A card encoder is a sealed encoder or the price encoder. The two families are
+told apart by the stored config, which carries ``n_pool_queries`` for a sealed
+encoder only; that test lives here alone.
 """
 
 from __future__ import annotations
 
 import shutil
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 import torch
+import torch.nn as nn
 
 from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
 from sealed.domain.encoder_model import (
@@ -37,6 +42,12 @@ _HEAD_PREFIXES: tuple[str, ...] = (
     *(f"label_heads.{name}." for name in LABEL_HEAD_NAMES), "mlm_head.",
 )
 _LATEST_FILENAME: str = "latest.pt"
+#: The config entry only a sealed encoder's stored config has.
+_SEALED_ONLY_ENTRY = "n_pool_queries"
+
+
+def _is_sealed(encoder_config: dict[str, Any]) -> bool:
+    return _SEALED_ONLY_ENTRY in encoder_config
 
 
 def _encoder_only_state_dict(model: SealedEncoderModel) -> dict[str, Any]:
@@ -82,7 +93,7 @@ def require_sealed_encoder_entries(
     checkpoint at ``path`` holds no weights for, so an encoder saved under
     other names is refused rather than loaded in part. A price encoder, told
     apart by its config having no ``n_pool_queries``, is not checked."""
-    if "n_pool_queries" not in encoder_config:
+    if not _is_sealed(encoder_config):
         return
     missing = [
         f"'{prefix}*'" for prefix in _ENCODER_PREFIXES + _HEAD_PREFIXES
@@ -105,6 +116,15 @@ def _prefixed_state(
     }
 
 
+@dataclass(frozen=True)
+class SavedEncoder:
+    """Where a sealed encoder was saved: the run's own file, and the
+    ``latest`` copy beside it."""
+
+    path: Path
+    latest: Path
+
+
 class SealedEncoderStore:
     """Save and load sealed encoder checkpoints in a training run directory."""
 
@@ -115,7 +135,7 @@ class SealedEncoderStore:
         output_dir: Path,
         *,
         version: str | None = None,
-    ) -> Path:
+    ) -> SavedEncoder:
         """Write ``{version}.pt`` and overwrite ``latest.pt`` with a byte copy.
 
         The persisted payload has two keys:
@@ -137,7 +157,7 @@ class SealedEncoderStore:
         if latest.exists() or latest.is_symlink():
             latest.unlink()
         shutil.copy2(target, latest)
-        return target
+        return SavedEncoder(target, latest)
 
     def load_encoder(
         self, path: Path,
@@ -167,18 +187,32 @@ class SealedEncoderStore:
         return model, config
 
 
-def load_card_encoder(path: Path) -> tuple[Any, Any]:
-    """The card encoder an encoder checkpoint holds, as ``(model, config)``:
-    a sealed encoder, or the price encoder.
+def build_card_encoder(encoder_config: dict[str, Any], encoder_state: dict[str, Any]) -> nn.Module:
+    """The card encoder a Phase B scorer checkpoint carries, built from its
+    stored config with its weights loaded: a sealed encoder with its heads, or
+    the price encoder."""
+    encoder: nn.Module
+    if _is_sealed(encoder_config):
+        encoder = SealedEncoderModel(SealedEncoderConfig(**encoder_config))
+    else:
+        from price_predictor.domain.entities import TransformerConfig
+        from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
 
-    Sealed encoders carry ``n_pool_queries`` in their stored config; the
-    price encoder does not. Picking by config schema lets ``encode-cards``
-    consume both checkpoint families without a separate flag (FR-027).
+        encoder = CardPriceTransformerModel(TransformerConfig(**encoder_config))
+    encoder.load_state_dict(encoder_state)
+    return encoder
+
+
+def load_card_encoder(path: Path) -> nn.Module:
+    """The card encoder an encoder checkpoint holds, a sealed encoder or the
+    price encoder, with its weights loaded. Its ``config`` gives
+    ``max_seq_len`` and ``pooled_dim`` for either family, so ``encode-cards``
+    and ``train-scorer`` consume both without a separate flag (FR-027).
     """
     raw = torch.load(path, map_location="cpu", weights_only=False)
     config_dict = raw.get("config")
-    if isinstance(config_dict, dict) and "n_pool_queries" in config_dict:
-        return SealedEncoderStore().load_encoder(path)
+    if isinstance(config_dict, dict) and _is_sealed(config_dict):
+        return SealedEncoderStore().load_encoder(path)[0]
     from price_predictor.infrastructure.transformer_store import load_model
 
-    return load_model(path)
+    return load_model(path)[0]

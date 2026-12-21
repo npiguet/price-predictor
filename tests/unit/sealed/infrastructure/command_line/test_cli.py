@@ -10,9 +10,9 @@ import pytest
 import torch
 
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
-from sealed.infrastructure.checkpoints import ScorerSnapshot, ScorerStore
 from sealed.infrastructure.command_line import build_parser
 from sealed.infrastructure.forge_workers import WorkerDecks
+from tests.unit.sealed.checkpoint_files import save_scorer_checkpoint
 from tests.unit.sealed.commands import handler
 
 
@@ -184,17 +184,12 @@ def _train_args(**overrides) -> Namespace:
     return Namespace(**defaults)
 
 
-def _write_scorer_checkpoint(path: Path, training_config: dict, **fields) -> None:
-    """Write a default-config scorer checkpoint whose run had ``training_config``;
-    ``fields`` sets the snapshot's other fields (epoch, accuracy, encoder)."""
-    model = DeckScorer(ScorerConfig())
-    fields = {"epoch": 1, "best_scorer_accuracy": 0.5, **fields}
-    ScorerStore().save_checkpoint(
-        ScorerSnapshot(
-            model, torch.optim.Adam(model.parameters(), lr=1e-3),
-            config=model.config, training_config=training_config, **fields,
-        ),
-        path,
+def _write_scorer_checkpoint(path: Path, training_config: dict, card_encoder=None) -> None:
+    """Write a default-config scorer checkpoint whose run had ``training_config``,
+    Phase B when it carries a ``card_encoder``."""
+    save_scorer_checkpoint(
+        path, DeckScorer(ScorerConfig()), card_encoder, epoch=1,
+        training_config=training_config,
     )
 
 
@@ -215,20 +210,21 @@ def _write_phase_a_checkpoint_without(path: Path, entry: str) -> None:
 
 
 def _write_phase_b_checkpoint(path: Path) -> None:
-    """Write a minimal Phase B checkpoint (with encoder fields)."""
+    """Write a minimal Phase B checkpoint (with its card encoder)."""
+    from price_predictor.domain.entities import TransformerConfig
+    from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
+
+    encoder = CardPriceTransformerModel(TransformerConfig(
+        d_model=64, n_layers=1, n_heads=2, ff_dim=64, max_seq_len=16, vocab_size=32,
+        dropout=0.0,
+    ))
     _write_scorer_checkpoint(
         path,
         {
             "lr": 2e-5, "card_encoder_lr": 1e-7, "patience": 10, "validation_fraction": 0.2,
             "card_embeddings_path": None,
         },
-        epoch=2,
-        best_scorer_accuracy=0.6,
-        encoder_state_dict={"layer.weight": torch.zeros(2, 3)},
-        encoder_config={
-            "d_model": 64, "n_layers": 1, "n_heads": 2, "ff_dim": 64,
-            "max_seq_len": 16, "vocab_size": 32, "dropout": 0.0,
-        },
+        encoder,
     )
 
 

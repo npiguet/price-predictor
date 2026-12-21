@@ -35,7 +35,7 @@ from sealed.domain import card_embedding_layout as layout
 from sealed.domain.deck import GeneratedDeck, SealedPool
 from sealed.domain.match import MatchOutcome
 from sealed.infrastructure.card_files import ConvertedCards
-from sealed.infrastructure.checkpoints import ScorerStore
+from sealed.infrastructure.checkpoints import load_scorer
 from sealed.infrastructure.corpus_files import iter_match_outcomes, read_generated_decks, read_pools
 
 DATA_DIR = Path(__file__).resolve().parent
@@ -113,7 +113,7 @@ class Probe:
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
         self.checkpoint = checkpoint
         with exit_2_on_missing_entry():
-            self.model = ScorerStore().load_model(checkpoint, self.device)
+            self.model = load_scorer(checkpoint, self.device)
         self.locator = ConvertedCards(cards_path)
         self.d_model = self.model.config.d_model
 

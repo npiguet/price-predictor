@@ -3,8 +3,6 @@ loop, its chunked path, and the per-group gradient clipping."""
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import torch
 
 from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
@@ -23,7 +21,7 @@ class TestPhaseBTraining:
             TrainScorerConfig,
             TrainScorerUseCase,
         )
-        from sealed.infrastructure.checkpoints import ScorerStore
+        from sealed.infrastructure.checkpoints import load_scorer_checkpoint
 
         ckpt_dir = phase_b_setup["cards_dir"].parent / "checkpoints"
         config = TrainScorerConfig(
@@ -47,12 +45,10 @@ class TestPhaseBTraining:
         for d in result.metrics.embedding_drifts:
             assert d >= 0.0
 
-        # Phase B best_*.pt carries encoder state + training_config
-        loaded = ScorerStore().load_checkpoint(
-            ckpt_dir / config.best_checkpoint_name(),
-        )
-        assert loaded.encoder_state_dict is not None
-        assert loaded.encoder_config is not None
+        # Phase B best_*.pt carries the encoder + training_config
+        loaded = load_scorer_checkpoint(ckpt_dir / config.best_checkpoint_name())
+        assert loaded.phase == "B"
+        assert loaded.card_encoder is not None
         assert loaded.training_config is not None
         assert loaded.training_config["card_encoder_lr"] == 1e-5
         assert loaded.training_config["scorer_checkpoint"] == str(
@@ -109,12 +105,10 @@ class TestPhaseBTraining:
             embedding_table=table,
             training_loader=None,  # type: ignore[arg-type]
             validation_loader=None,  # type: ignore[arg-type]
-            latest_path=Path("/tmp/_unused"),
-            best_path=Path("/tmp/_unused2"),
+            files=None,  # type: ignore[arg-type]
             start_epoch=0,
             best_scorer_accuracy=-1.0,
             device=torch.device("cpu"),
-            training_config={},
             encoder=encoder,
             tokenizer=tokenizer,
             card_token_cache={},

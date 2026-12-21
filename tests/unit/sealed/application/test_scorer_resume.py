@@ -23,30 +23,20 @@ from sealed.application.train_scorer import TrainScorerConfig, TrainScorerUseCas
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
-from sealed.infrastructure.checkpoints import ScorerSnapshot, ScorerStore
 from tests.unit.sealed.application.train_scorer_support import (
     ScorerCorpus,
     _config,
     _tiny_transformer_config,
 )
+from tests.unit.sealed.checkpoint_files import save_scorer_checkpoint
 from tests.unit.sealed.commands import handler
 
 
 def _save_phase_a_checkpoint(path: Path, *, scorer_config: ScorerConfig | None = None,
                               training_config: dict | None = None) -> None:
-    cfg = scorer_config or ScorerConfig()
-    model = DeckScorer(cfg)
-    optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
-    ScorerStore().save_checkpoint(
-        ScorerSnapshot(
-            model,
-            optimizer,
-            epoch=1,
-            best_scorer_accuracy=0.4,
-            config=cfg,
-            training_config=training_config or {},
-        ),
-        path,
+    save_scorer_checkpoint(
+        path, DeckScorer(scorer_config or ScorerConfig()), epoch=1, best_scorer_accuracy=0.4,
+        training_config=training_config,
     )
 
 
@@ -55,22 +45,11 @@ def _save_phase_b_checkpoint(
 ) -> tuple[TransformerConfig, CardPriceTransformerModel, ScorerConfig]:
     scorer_cfg = ScorerConfig()
     scorer = DeckScorer(scorer_cfg)
-    optimizer = torch.optim.Adam(scorer.parameters(), lr=1e-3)
     encoder_cfg = _tiny_transformer_config()
     encoder = CardPriceTransformerModel(encoder_cfg)
-    from dataclasses import asdict
-    ScorerStore().save_checkpoint(
-        ScorerSnapshot(
-            scorer,
-            optimizer,
-            epoch=2,
-            best_scorer_accuracy=0.55,
-            config=scorer_cfg,
-            encoder_state_dict=encoder.state_dict(),
-            encoder_config=asdict(encoder_cfg),
-            training_config=training_config or {},
-        ),
-        path,
+    save_scorer_checkpoint(
+        path, scorer, encoder, epoch=2, best_scorer_accuracy=0.55,
+        training_config=training_config,
     )
     return encoder_cfg, encoder, scorer_cfg
 
@@ -96,9 +75,7 @@ class TestArchitectureInheritance:
             # CLI architecture flags would default to 6/4/4/1088/256/0.2 here;
             # the scorer must inherit the checkpoint's smaller architecture.
         )
-        resume = _resume_or_build_model(
-            config, ScorerStore(), custom_cfg.d_model, tmp_path / "cards",
-        )
+        resume = _resume_or_build_model(config, custom_cfg.d_model, tmp_path / "cards")
         assert resume.model.config.n_layers == 3
         assert resume.model.config.d_ff == 64
         assert resume.model.config.mlp_hidden == 32
@@ -227,7 +204,7 @@ class TestEmbeddingWidth:
             tmp_path / "ckpt",
             card_encoder_lr=0.0,
         )
-        resume = _resume_or_build_model(config, ScorerStore(), embedding_dim, tmp_path / "c")
+        resume = _resume_or_build_model(config, embedding_dim, tmp_path / "c")
         assert resume.model.config.d_model == embedding_dim
         assert resume.model.feature_offset == 128
 

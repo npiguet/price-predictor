@@ -181,12 +181,8 @@ class PickerTrainingLoop:
         return True
 
     def _save(self, epoch: int, new_best: bool) -> None:
-        models, targets = self.run.models, self.run.checkpoints
-        picker = models.picker
-        snapshot = PickerSnapshot(
-            picker, models.optimizer, epoch, self.best.reward, picker.config,
-            training_config=targets.training_config,
+        models = self.run.models
+        self.run.checkpoints.save(
+            PickerSnapshot(models.picker, models.optimizer, epoch, self.best.reward),
+            new_best=new_best,
         )
-        targets.store.save_checkpoint(snapshot, targets.latest_path)
-        if new_best:
-            targets.store.save_checkpoint(snapshot, targets.best_path)

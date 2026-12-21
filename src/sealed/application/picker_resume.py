@@ -10,12 +10,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import torch
 
 from sealed.domain.deck_picker import DeckPicker
-from sealed.infrastructure.checkpoints import PickerStore
+from sealed.infrastructure.checkpoints import PickerCheckpoint, load_picker, load_picker_checkpoint
 
 if TYPE_CHECKING:
     from sealed.application.train_picker import TrainPickerConfig
@@ -50,74 +50,48 @@ def _check_picker_width(
         )
 
 
-def _reference_state(
-    config: TrainPickerConfig, store: PickerStore,
-) -> dict[str, Any] | None:
-    """The weights of the run's ``--picker-checkpoint`` when the KL penalty is
-    on, else None."""
-    if config.kl_coef == 0 or config.picker_checkpoint is None:
-        return None
-    return store.load_checkpoint(config.picker_checkpoint).model_state_dict
-
-
 @dataclass
 class _PickerResume:
+    """The picker a run starts with, the epoch and best validation reward it
+    starts at, and the ``--resume`` checkpoint it continues (None on a fresh
+    picker and on a ``--picker-checkpoint`` start, which reset the run)."""
+
     model: DeckPicker
-    start_epoch: int
-    best_validation_reward: float
-    optimizer_state: dict[str, Any] | None
-    reference_state: dict[str, Any] | None  # the KL penalty's reference picker
+    start_epoch: int = 0
+    best_validation_reward: float = float("-inf")
+    resumed: PickerCheckpoint | None = None
+
+
+def _checked_picker(
+    checkpoint: PickerCheckpoint, source: str, embedding_dim: int, embeddings_dir: Path,
+) -> DeckPicker:
+    """The checkpoint's picker, refused when it expects card embeddings of
+    another width than the stored ones."""
+    picker = checkpoint.picker
+    _check_picker_width(
+        _CheckpointWidth(picker.config.embedding_dim, source, _PICKER_REMEDY),
+        embedding_dim, embeddings_dir,
+    )
+    return picker
 
 
 def _resume_or_build_picker(
-    config: TrainPickerConfig, store: PickerStore, embedding_dim: int, embeddings_dir: Path,
+    config: TrainPickerConfig, embedding_dim: int, embeddings_dir: Path,
 ) -> _PickerResume:
     if config.resume is not None:
-        ckpt = store.load_checkpoint(config.resume)
-        _check_picker_width(
-            _CheckpointWidth(
-                ckpt.config.embedding_dim, f"--resume {config.resume}", _PICKER_REMEDY,
-            ),
-            embedding_dim, embeddings_dir,
+        checkpoint = load_picker_checkpoint(config.resume)
+        picker = _checked_picker(
+            checkpoint, f"--resume {config.resume}", embedding_dim, embeddings_dir,
         )
-        model = DeckPicker(ckpt.config)
-        model.load_state_dict(ckpt.model_state_dict)
         return _PickerResume(
-            model=model,
-            start_epoch=ckpt.epoch + 1,
-            best_validation_reward=ckpt.best_validation_reward,
-            optimizer_state=ckpt.optimizer_state_dict or None,
-            reference_state=_reference_state(config, store),
+            picker, checkpoint.next_epoch, checkpoint.best_validation_reward, resumed=checkpoint,
         )
-
     if config.picker_checkpoint is not None:
-        ckpt = store.load_checkpoint(config.picker_checkpoint)
-        _check_picker_width(
-            _CheckpointWidth(
-                ckpt.config.embedding_dim,
-                f"--picker-checkpoint {config.picker_checkpoint}",
-                _PICKER_REMEDY,
-            ),
-            embedding_dim, embeddings_dir,
-        )
-        model = DeckPicker(ckpt.config)
-        model.load_state_dict(ckpt.model_state_dict)
-        return _PickerResume(
-            model=model,
-            start_epoch=0,
-            best_validation_reward=float("-inf"),
-            optimizer_state=None,
-            reference_state=_reference_state(config, store),
-        )
-
-    model = DeckPicker(config.picker_config(embedding_dim))
-    return _PickerResume(
-        model=model,
-        start_epoch=0,
-        best_validation_reward=float("-inf"),
-        optimizer_state=None,
-        reference_state=None,
-    )
+        return _PickerResume(_checked_picker(
+            load_picker_checkpoint(config.picker_checkpoint),
+            f"--picker-checkpoint {config.picker_checkpoint}", embedding_dim, embeddings_dir,
+        ))
+    return _PickerResume(DeckPicker(config.picker_config(embedding_dim)))
 
 
 def _build_optimizer(
@@ -127,34 +101,20 @@ def _build_optimizer(
     return torch.optim.AdamW(groups)
 
 
-def _move_optimizer_state(optimizer: torch.optim.Optimizer, device: torch.device) -> None:
-    for state in optimizer.state.values():
-        for k, v in state.items():
-            if isinstance(v, torch.Tensor):
-                state[k] = v.to(device)
-
-
 def _restored_optimizer(
     picker: DeckPicker, config: TrainPickerConfig, resume: _PickerResume,
     device: torch.device,
 ) -> torch.optim.Optimizer:
-    """The picker's optimizer, with a resumed run's state moved to ``device``."""
+    """The picker's optimizer, with a resumed run's state on ``device``."""
     optimizer = _build_optimizer(picker, config)
-    if resume.optimizer_state:
-        optimizer.load_state_dict(resume.optimizer_state)
-        _move_optimizer_state(optimizer, device)
+    if resume.resumed is not None:
+        resume.resumed.restore(optimizer, device)
     return optimizer
 
 
-def _reference_picker(
-    config: TrainPickerConfig, resume: _PickerResume, picker: DeckPicker,
-    device: torch.device,
-) -> DeckPicker | None:
-    """The frozen reference picker the KL penalty pulls toward, or None."""
-    reference: DeckPicker | None = None
-    if config.kl_coef != 0 and resume.reference_state is not None:
-        reference = DeckPicker(picker.config)
-        reference.load_state_dict(resume.reference_state)
-        reference.eval()
-        reference.to(device)
-    return reference
+def _reference_picker(config: TrainPickerConfig, device: torch.device) -> DeckPicker | None:
+    """The frozen reference picker the KL penalty pulls toward, the run's
+    ``--picker-checkpoint``; None when the penalty is off or the run names none."""
+    if config.kl_coef == 0 or config.picker_checkpoint is None:
+        return None
+    return load_picker(config.picker_checkpoint, device)

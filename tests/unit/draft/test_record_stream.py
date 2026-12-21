@@ -334,8 +334,7 @@ def test_build_labeler_uses_a_supplied_locator(monkeypatch) -> None:
 
     monkeypatch.setattr(gdd, "_SearchLabeler", fake_search)
     monkeypatch.setattr(
-        "sealed.infrastructure.checkpoints.ScorerStore",
-        lambda: _FakeScorerStore(),
+        "sealed.infrastructure.checkpoints.load_scorer", lambda _path, _device: object(),
     )
 
     gdd.build_labeler(_config(build_method="search"), locator=sentinel)
@@ -353,8 +352,7 @@ def test_build_labeler_constructs_its_own_locator_when_absent(monkeypatch) -> No
 
     monkeypatch.setattr(gdd, "_SearchLabeler", fake_search)
     monkeypatch.setattr(
-        "sealed.infrastructure.checkpoints.ScorerStore",
-        lambda: _FakeScorerStore(),
+        "sealed.infrastructure.checkpoints.load_scorer", lambda _path, _device: object(),
     )
 
     gdd.build_labeler(_config(build_method="search"))
@@ -363,6 +361,3 @@ def test_build_labeler_constructs_its_own_locator_when_absent(monkeypatch) -> No
     assert isinstance(captured["locator"], ConvertedCards)
 
 
-class _FakeScorerStore:
-    def load_model(self, path, device):
-        return object()

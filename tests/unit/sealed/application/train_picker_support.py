@@ -13,24 +13,12 @@ WIDTH = 40  # 8 text + 32 deterministic features
 
 def make_scorer_checkpoint(path, width=WIDTH):
     from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
-    from sealed.infrastructure.checkpoints import ScorerSnapshot, ScorerStore
+    from tests.unit.sealed.checkpoint_files import save_scorer_checkpoint
     cfg = ScorerConfig(
         d_model=width, n_layers=1, n_heads=2, n_seeds=2, d_ff=32,
         mlp_hidden=16, dropout=0.0,
     )
-    model = DeckScorer(cfg)
-    opt = torch.optim.AdamW(model.parameters(), lr=1e-3)
-    ScorerStore().save_checkpoint(
-        ScorerSnapshot(
-            model,
-            opt,
-            epoch=0,
-            best_scorer_accuracy=0.5,
-            config=cfg,
-            training_config={},
-        ),
-        path,
-    )
+    save_scorer_checkpoint(path, DeckScorer(cfg))
 
 
 def make_cards(cards_dir, n_nonlands=25, n_lands=5):
@@ -56,23 +44,11 @@ def make_cards(cards_dir, n_nonlands=25, n_lands=5):
 
 def make_picker_checkpoint(path, *, training_config=None, seed=7):
     from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
-    from sealed.infrastructure.checkpoints import PickerSnapshot, PickerStore
+    from tests.unit.sealed.checkpoint_files import save_picker_checkpoint
     torch.manual_seed(seed)
     cfg = DeckPickerConfig(embedding_dim=WIDTH, n_layers=1, n_heads=2, d_ff=32)
     model = DeckPicker(cfg)
-    opt = torch.optim.AdamW(model.parameters(), lr=1e-3)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    PickerStore().save_checkpoint(
-        PickerSnapshot(
-            model,
-            opt,
-            epoch=0,
-            best_validation_reward=0.0,
-            config=cfg,
-            training_config=training_config,
-        ),
-        path,
-    )
+    save_picker_checkpoint(path, model, training_config=training_config)
     return model
 
 

@@ -368,7 +368,7 @@ def build_labeler(
     import torch
 
     from sealed.infrastructure.card_files import ConvertedCards
-    from sealed.infrastructure.checkpoints import ScorerStore
+    from sealed.infrastructure.checkpoints import load_scorer
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     if locator is None:
@@ -376,7 +376,7 @@ def build_labeler(
             config.cards_path, card_embeddings_path=config.card_embeddings_path,
         )
 
-    scorer = ScorerStore().load_model(config.scorer_checkpoint, device)
+    scorer = load_scorer(config.scorer_checkpoint, device)
 
     if config.build_method == "search":
         return _SearchLabeler(scorer, locator)
@@ -427,10 +427,10 @@ class _PickerLabeler:
     def __init__(self, picker_checkpoint, scorer, locator, device) -> None:
         import torch
 
-        from sealed.infrastructure.checkpoints import PickerStore
+        from sealed.infrastructure.checkpoints import load_picker
 
         self._torch = torch
-        self._model = PickerStore().load_model(picker_checkpoint, device)
+        self._model = load_picker(picker_checkpoint, device)
         self._scorer = scorer
         self._locator = locator
         self._device = device

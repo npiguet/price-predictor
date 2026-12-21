@@ -1,10 +1,12 @@
-"""Save and load scorer model checkpoints (.pt files)."""
+"""The deck scorer's checkpoints (.pt files): the two a training run keeps,
+and a saved one read back as the scorer it holds."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+from functools import cached_property
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import torch.nn as nn
 import torch.optim
@@ -15,90 +17,123 @@ from price_predictor.infrastructure.torch_checkpoint import (
     save_checkpoint,
 )
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
-from sealed.infrastructure.checkpoints._encoder import require_sealed_encoder_entries
+from sealed.infrastructure.checkpoints._encoder import (
+    build_card_encoder,
+    require_sealed_encoder_entries,
+)
+from sealed.infrastructure.checkpoints._optimizer import restore_optimizer
 
 _RETRAIN = "Train the deck scorer again with `train-scorer`."
 
 
 @dataclass(frozen=True)
-class LoadedScorerCheckpoint:
-    """Typed record of everything a scorer .pt file stores.
-
-    ``encoder_state_dict`` and ``encoder_config`` are populated for Phase B
-    checkpoints (encoder fine-tuning) and absent for Phase A checkpoints —
-    their presence is the authoritative phase indicator.
-    """
-
-    model_state_dict: dict[str, Any]
-    optimizer_state_dict: dict[str, Any]
-    epoch: int
-    best_scorer_accuracy: float
-    config: ScorerConfig
-    training_config: dict[str, Any]
-    encoder_state_dict: dict[str, Any] | None = None
-    encoder_config: dict[str, Any] | None = None
-
-
-@dataclass(frozen=True)
 class ScorerSnapshot:
-    """What a scorer checkpoint saves: a training run's scorer and optimizer
-    after ``epoch``, the best scorer accuracy so far, the scorer's config and
-    the run's ``training_config``.
+    """A scorer training run after ``epoch``: its scorer and optimizer, the
+    best scorer accuracy so far, and in Phase B (encoder fine-tuning) the card
+    encoder trained beside the scorer."""
 
-    ``encoder_state_dict`` and ``encoder_config`` are given for Phase B
-    (encoder fine-tuning) only.
-    """
-
-    model: nn.Module
+    scorer: DeckScorer
     optimizer: torch.optim.Optimizer
     epoch: int
     best_scorer_accuracy: float
-    config: ScorerConfig
-    training_config: dict[str, Any]
-    encoder_state_dict: dict[str, Any] | None = None
-    encoder_config: dict[str, Any] | None = None
+    card_encoder: nn.Module | None = None
 
 
-class ScorerStore:
-    """Persists scorer model checkpoints using torch.save/load."""
+class ScorerRunFiles:
+    """The two checkpoints a scorer run keeps in its directory: ``latest``,
+    written after every epoch, and ``best``, written on a new best scorer
+    accuracy. Each carries ``training_config``, the run's recorded configuration,
+    which a resumed run reads its flags from."""
 
-    def save_checkpoint(self, snapshot: ScorerSnapshot, path: Path) -> None:
+    def __init__(
+        self, directory: Path, latest_name: str, best_name: str, training_config: dict[str, Any],
+    ) -> None:
+        directory.mkdir(parents=True, exist_ok=True)
+        self._latest = directory / latest_name
+        self._best = directory / best_name
+        self._training_config = training_config
+
+    def save(self, snapshot: ScorerSnapshot, *, new_best: bool) -> None:
+        """Write ``snapshot`` as ``latest`` and, on a new best, as ``best``
+        too: one payload for both, so a run resumed from either starts from
+        the same best scorer accuracy."""
         payload: dict[str, Any] = {
-            "model_state_dict": snapshot.model.state_dict(),
+            "model_state_dict": snapshot.scorer.state_dict(),
             "optimizer_state_dict": snapshot.optimizer.state_dict(),
             "epoch": snapshot.epoch,
             "best_scorer_accuracy": snapshot.best_scorer_accuracy,
-            "training_config": snapshot.training_config,
+            "training_config": self._training_config,
         }
-        if snapshot.encoder_state_dict is not None:
-            payload["encoder_state_dict"] = snapshot.encoder_state_dict
-        if snapshot.encoder_config is not None:
-            payload["encoder_config"] = snapshot.encoder_config
-        save_checkpoint(path, payload, snapshot.config)
+        encoder = snapshot.card_encoder
+        if encoder is not None:
+            payload["encoder_state_dict"] = encoder.state_dict()
+            payload["encoder_config"] = asdict(encoder.config)  # type: ignore[call-overload]
+        save_checkpoint(self._latest, payload, snapshot.scorer.config)
+        if new_best:
+            save_checkpoint(self._best, payload, snapshot.scorer.config)
 
-    def load_checkpoint(self, path: Path) -> LoadedScorerCheckpoint:
-        payload, config = load_checkpoint(
-            path, ScorerConfig, weights_only=False,
+
+class ScorerCheckpoint:
+    """A scorer checkpoint read from disk: the scorer it holds, where its run
+    stood, and what the run was configured with.
+
+    ``phase`` is ``"B"`` for a checkpoint of an encoder fine-tuning run, which
+    carries its card encoder, and ``"A"`` otherwise.
+    """
+
+    def __init__(self, payload: dict[str, Any], config: ScorerConfig, path: Path) -> None:
+        self._config = config
+        self._scorer_state: dict[str, Any] = payload["model_state_dict"]
+        self._optimizer_state: dict[str, Any] | None = payload.get("optimizer_state_dict")
+        self._encoder_state: dict[str, Any] | None = payload.get("encoder_state_dict")
+        self._encoder_config: dict[str, Any] | None = payload.get("encoder_config")
+        #: The epoch a run resumed from this checkpoint starts at.
+        self.next_epoch: int = payload["epoch"] + 1
+        self.best_scorer_accuracy: float = required_entry(
+            payload, "best_scorer_accuracy", path, _RETRAIN,
         )
-        encoder_state_dict = payload.get("encoder_state_dict")
-        encoder_config = payload.get("encoder_config")
-        if encoder_state_dict is not None and encoder_config is not None:
-            require_sealed_encoder_entries(encoder_config, encoder_state_dict, path)
-        return LoadedScorerCheckpoint(
-            model_state_dict=payload["model_state_dict"],
-            optimizer_state_dict=payload.get("optimizer_state_dict", {}),
-            epoch=payload["epoch"],
-            best_scorer_accuracy=required_entry(payload, "best_scorer_accuracy", path, _RETRAIN),
-            config=config,
-            training_config=required_entry(payload, "training_config", path, _RETRAIN),
-            encoder_state_dict=encoder_state_dict,
-            encoder_config=encoder_config,
+        #: The run's recorded configuration, a resumed run's flag values.
+        self.training_config: dict[str, Any] = required_entry(
+            payload, "training_config", path, _RETRAIN,
         )
 
-    def load_model(self, path: Path, device: torch.device | str) -> DeckScorer:
-        """The scorer at ``path``, ready for inference: built from its config,
-        its weights loaded, in ``eval()`` mode, on ``device``."""
-        checkpoint = self.load_checkpoint(path)
-        model = DeckScorer(checkpoint.config)
-        model.load_state_dict(checkpoint.model_state_dict)
-        return model.eval().to(device)
+    @property
+    def phase(self) -> Literal["A", "B"]:
+        return "B" if self._encoder_state is not None else "A"
+
+    @cached_property
+    def scorer(self) -> DeckScorer:
+        """The scorer, built from its stored config with its weights loaded."""
+        scorer = DeckScorer(self._config)
+        scorer.load_state_dict(self._scorer_state)
+        return scorer
+
+    @cached_property
+    def card_encoder(self) -> nn.Module | None:
+        """The card encoder a Phase B checkpoint carries (a sealed or a price
+        encoder), built with its weights loaded; None for Phase A."""
+        if self._encoder_state is None or self._encoder_config is None:
+            return None
+        return build_card_encoder(self._encoder_config, self._encoder_state)
+
+    def restore(self, optimizer: torch.optim.Optimizer, device: torch.device) -> None:
+        """Put a resumed run's optimizer back where the checkpoint left it,
+        its state on ``device``."""
+        restore_optimizer(optimizer, self._optimizer_state, device)
+
+
+def load_scorer_checkpoint(path: Path) -> ScorerCheckpoint:
+    """The scorer checkpoint at ``path``. ``MissingCheckpointEntry`` names an
+    entry it lacks, a part of a sealed card encoder included."""
+    payload, config = load_checkpoint(path, ScorerConfig, weights_only=False)
+    encoder_state = payload.get("encoder_state_dict")
+    encoder_config = payload.get("encoder_config")
+    if encoder_state is not None and encoder_config is not None:
+        require_sealed_encoder_entries(encoder_config, encoder_state, path)
+    return ScorerCheckpoint(payload, config, path)
+
+
+def load_scorer(path: Path, device: torch.device | str) -> DeckScorer:
+    """The scorer at ``path``, ready for inference: in ``eval()`` mode, on
+    ``device``."""
+    return load_scorer_checkpoint(path).scorer.eval().to(device)

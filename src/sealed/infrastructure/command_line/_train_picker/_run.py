@@ -40,12 +40,12 @@ def _load_resumed_picker(args: argparse.Namespace) -> _ResumedPicker | int:
     """Load ``--resume``'s checkpoint; exit 2 when it is missing or lacks an
     entry the run needs."""
     from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
-    from sealed.infrastructure.checkpoints import PickerStore
+    from sealed.infrastructure.checkpoints import load_picker_checkpoint
 
     if args.resume is None:
         return _ResumedPicker()
     try:
-        resumed = PickerStore().load_checkpoint(Path(args.resume))
+        resumed = load_picker_checkpoint(Path(args.resume))
         RESUMABLE_FLAGS.check_resumed(resumed.training_config, Path(args.resume))
     except (FileNotFoundError, MissingCheckpointEntry) as exc:
         print(f"Error: {exc}", file=sys.stderr)

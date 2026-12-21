@@ -21,7 +21,7 @@ from price_predictor.infrastructure.tokenizer_store import save_vocabulary
 from sealed.application.train_scorer import TrainScorerConfig, TrainScorerUseCase
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
 from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
-from sealed.infrastructure.checkpoints import ScorerStore, SealedEncoderStore
+from sealed.infrastructure.checkpoints import SealedEncoderStore, load_scorer_checkpoint
 from tests.unit.sealed.commands import handler
 
 _ENCODER_D_MODEL = 16
@@ -102,6 +102,6 @@ def test_train_scorer_with_attn_sealed_encoder(tmp_path: Path):
     )
     result_b = TrainScorerUseCase().execute(cfg_b)
     assert len(result_b.metrics.embedding_drifts) == 1
-    loaded = ScorerStore().load_checkpoint(phase_b_dir / cfg_b.best_checkpoint_name())
-    assert loaded.encoder_state_dict is not None
-    assert loaded.config.d_model == _EXPECTED_EMB_DIM
+    loaded = load_scorer_checkpoint(phase_b_dir / cfg_b.best_checkpoint_name())
+    assert loaded.phase == "B"
+    assert loaded.scorer.config.d_model == _EXPECTED_EMB_DIM

@@ -1,20 +1,19 @@
-"""The Phase B encoder of ``train-scorer``: rebuilt from a resumed
-checkpoint or loaded from ``--encoder-checkpoint`` (a sealed or a
-price encoder, told apart by its saved config), its tokenizer,
-and the check that its text width matches the stored card embeddings."""
+"""The Phase B encoder of ``train-scorer``: the one a resumed checkpoint
+carries or the one ``--encoder-checkpoint`` holds (a sealed or a price
+encoder), its tokenizer, and the check that its text width matches the stored
+card embeddings."""
 
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import torch
 
-from price_predictor.domain.entities import TransformerConfig
 from price_predictor.domain.tokenizer import MtgTokenizer
-from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
 from sealed.application.scorer_resume import ResumeState
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
+from sealed.infrastructure.checkpoints import load_card_encoder
 
 if TYPE_CHECKING:
     from sealed.application.train_scorer import TrainScorerConfig
@@ -47,52 +46,16 @@ def _build_phase_b_encoder(
     """Construct the Phase B encoder + tokenizer + max-seq-len.
 
     On `--resume <phaseB>.pt`, the resumed checkpoint is self-contained — the
-    encoder is rebuilt from `encoder_config` and weights from
-    `encoder_state_dict`, no dependency on the encoder file at
+    encoder is the one it carries, no dependency on the encoder file at
     `config.encoder_checkpoint` being unchanged. Otherwise (`--scorer-checkpoint`
-    starting checkpoint), encoder weights come from `config.encoder_checkpoint`.
-
-    Dispatches between the sealed encoder and the price encoder by
-    inspecting the saved config dict — sealed encoder configs carry
-    ``n_pool_queries``, price encoder configs do not.
+    starting checkpoint), the encoder comes from `config.encoder_checkpoint`.
     """
     from price_predictor.infrastructure.tokenizer_store import load_tokenizer
 
-    if resume.encoder_state_dict is not None and resume.encoder_config is not None:
-        encoder, max_seq_len = _build_encoder_from_config(
-            resume.encoder_config, resume.encoder_state_dict,
-        )
-    else:
-        encoder, max_seq_len = _load_encoder_dispatch(config.encoder_checkpoint)
-
     assert config.encoder_checkpoint is not None  # Phase B always names its encoder
+    encoder = resume.resumed.card_encoder if resume.resumed is not None else None
+    if encoder is None:
+        encoder = load_card_encoder(config.encoder_checkpoint)
     vocab_path = config.encoder_checkpoint.parent / "vocab.txt"
     tokenizer = load_tokenizer(vocab_path)
-    return encoder, tokenizer, max_seq_len
-
-
-def _build_encoder_from_config(
-    config_dict: dict[str, Any], state_dict: dict[str, Any],
-) -> tuple[torch.nn.Module, int]:
-    """Construct a fresh encoder + load weights, dispatching by config shape."""
-    if "n_pool_queries" in config_dict:
-        from sealed.domain.encoder_model import (
-            SealedEncoderConfig,
-            SealedEncoderModel,
-        )
-        cfg = SealedEncoderConfig(**config_dict)
-        encoder: torch.nn.Module = SealedEncoderModel(cfg)
-        encoder.load_state_dict(state_dict)
-        return encoder, cfg.max_seq_len
-    cfg_t = TransformerConfig(**config_dict)
-    encoder = CardPriceTransformerModel(cfg_t)
-    encoder.load_state_dict(state_dict)
-    return encoder, cfg_t.max_seq_len
-
-
-def _load_encoder_dispatch(encoder_path: Path) -> tuple[torch.nn.Module, int]:
-    """Load an encoder checkpoint, a sealed or a price encoder's."""
-    from sealed.infrastructure.checkpoints import load_card_encoder
-
-    encoder, encoder_config = load_card_encoder(encoder_path)
-    return encoder, encoder_config.max_seq_len
+    return encoder, tokenizer, encoder.config.max_seq_len  # type: ignore[union-attr,return-value]
