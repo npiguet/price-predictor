@@ -15,6 +15,8 @@ keyword reminder text comes from a hand-written copy of Forge's formatting, and 
 player's choice during the resolution decides records the choice of Forge's AI along with the rules. It also plans to score each member of the wide subtype and keyword output lists against
 the vector the model's input reads that member by, as language models score each token against its
 own input vector.
+Before any of that, gen-4 decides whether to undo a connector refactor that stops every collection
+against gen-3's converted cards, or to convert the cards again and start a new corpus.
 Nothing has run.
 
 ## Background
@@ -23,6 +25,30 @@ Gen-4 is the fourth generation of the ability effect model. It follows gen-3, de
 [`2026-10-30-effect-model-gen3-design.md`](2026-10-30-effect-model-gen3-design.md) and called the
 gen-3 record below. Gen-3 rebalances its training by rule of the game when its corpus is built, and
 leaves training that reacts to a weak field to gen-4.
+
+### The connector no longer matches the cards gen-3 converted, so no collection can run
+
+**Every collection now refuses gen-3's converted cards, because the connector's key code changed
+after they were converted.** The key code is a hash over the compiled connector classes that decide
+the keys a record names a card's lines by: `connector_digest` in
+`src/price_predictor/infrastructure/converted_provenance.py` computes it over the classes its
+`_KEY_CODE` pattern matches. A conversion records the key code of the connector that made it. A
+collection compares that with the key code of the connector it runs, and refuses the conversion when
+the two differ.
+
+**A code-health refactor changed one of those classes without changing what it produces.** Commit
+`80e0fab18` removed `CardFace`'s eight-argument constructor, which did nothing but call the full
+constructor with no colours. `FaceParser`, one of the key-code classes, now calls the full
+constructor with no colours itself. The cards it builds are the same, but its compiled class is not,
+so the key code moved from `6fd27a98c35f` to `cd5663d288d8`. The gen-3 converted trees under
+`output/effects/gen3/converted/` record `6fd27a98c35f`.
+
+**Converting the cards again lets collection run, but only into a new corpus.** A records directory
+refuses a collection, and `build-corpus` refuses its records, when the conversion it already holds
+has another key code than the new one. Records from a new conversion therefore cannot join gen-3's
+records directories. Until the cards are converted again or the refactor is undone, the integration
+tests that collect against the gen-3 converted trees fail: `test_collect_coverage_stop.py` and
+`test_worker_recycle.py` under `tests/integration/effects/`.
 
 ### Some output fields stay weak while the others improve
 
@@ -230,6 +256,25 @@ compare against. The checkpoint field that records which one a run trained, the 
 word. Gen-3 keeps these names.
 
 ## Description of the experiment
+
+### Gen-4 first decides whether to undo the connector refactor or to convert the cards again
+
+**Nothing that collects can run until gen-4 chooses between the two options below, so the choice
+comes before any other gen-4 work.**
+
+**Undoing commit `80e0fab18` lets the gen-3 converted cards and records be used again.** It restores
+`CardFace`'s eight-argument constructor and `FaceParser`'s call to it. The key code returns to
+`6fd27a98c35f`, and gen-3's converted trees and records directories work as they did.
+`CardFace.java` then keeps a CodeScene code-health score of 9.68 for the constructor's eight
+arguments, the one file of the project's own code below 10. A CodeScene suppression comment on the
+constructor does not lift the score.
+
+**Keeping the refactor means converting the cards again and collecting into a new corpus.** The new
+records go into new records directories. Gen-4 already plans a conversion that changes every
+sidecar, described in
+[The converter writes each keyword line's filled reminder text](#the-converter-writes-each-keyword-lines-filled-reminder-text),
+and that conversion starts new records directories too. Doing both in one conversion costs a single
+new corpus.
 
 ### Training draws more of the records a weak output field needs, from the whole corpus
 

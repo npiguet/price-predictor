@@ -148,6 +148,16 @@ run is what catches them:
 - **Short-circuit order**: a reordered `and` can raise `KeyError` where the original never read
   the key.
 
+## Key-code classes are frozen
+
+The connector classes matched by `_KEY_CODE` in
+`src/price_predictor/infrastructure/converted_provenance.py` (`FaceParser`, `BatchConverter`,
+`ConvertMain`, the `effects/Provenance*` and trait classes) are hashed, compiled, into every
+conversion's key code. Any change to their bytes, even a behaviour-preserving refactor of a call
+site, makes every collection refuse the existing converted trees, and the new records cannot join
+the existing records directories: a new corpus. Leave those files alone unless the user has decided
+to convert again; check the key code before and after with `connector_digest(jar)`.
+
 ## Common mistakes
 
 - Trusting the cloud ranking for a file changed after the analysed revision.
