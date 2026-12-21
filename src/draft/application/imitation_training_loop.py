@@ -20,7 +20,7 @@ from draft.application.imitation_examples import RANDOM_SEED, DraftExample
 from draft.application.imitation_log import _fmt_dur, _log
 from draft.application.imitation_validation import _validate, _ValidationReport
 from draft.domain.draft_agent_model import DraftAgentModel
-from draft.infrastructure.draft_agent_store import DraftAgentStore
+from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
 
 if TYPE_CHECKING:
     from draft.application.train_draft_agent import TrainDraftAgentConfig
@@ -290,11 +290,13 @@ class ImitationTrainingLoop:
         learner = self._learner
         source = self._data.source
         self._targets.store.save_checkpoint(
-            learner.model, learner.optimizer, epoch, progress.best_validation_loss,
-            learner.model.config, path,
-            critic_mean=source.mean, critic_std=source.std,
-            training_config=self._targets.training_config,
-            lr_decay_count=learner.plateau.decay_count,
+            DraftAgentSnapshot(
+                learner.model, learner.optimizer, epoch, progress.best_validation_loss,
+                learner.model.config, critic_mean=source.mean, critic_std=source.std,
+                training_config=self._targets.training_config,
+                lr_decay_count=learner.plateau.decay_count,
+            ),
+            path,
         )
 
     def _early_stop(self, progress: TrainingProgress) -> bool:

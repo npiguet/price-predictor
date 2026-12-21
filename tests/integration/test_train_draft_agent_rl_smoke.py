@@ -15,7 +15,7 @@ import torch
 
 from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
 from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
-from draft.infrastructure.draft_agent_store import DraftAgentStore
+from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
 from draft.infrastructure.draft_record_io import format_record_line
 
 pytestmark = pytest.mark.integration
@@ -57,8 +57,11 @@ def test_rl_training_writes_gen2_checkpoint(tmp_path, monkeypatch) -> None:
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
     ref_path = tmp_path / "gen1.pt"
     DraftAgentStore().save_checkpoint(
-        model, optimizer, epoch=0, best_validation_loss=0.0, config=cfg, path=ref_path,
-        critic_mean=1.5, critic_std=1.0, training_config={},
+        DraftAgentSnapshot(
+            model, optimizer, epoch=0, best_validation_loss=0.0, config=cfg, critic_mean=1.5,
+            critic_std=1.0, training_config={},
+        ),
+        ref_path,
     )
 
     corpus = tmp_path / "drafts-gen1.jsonl"

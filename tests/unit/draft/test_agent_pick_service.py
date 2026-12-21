@@ -9,7 +9,7 @@ import torch
 from draft.application.agent_pick_service import AgentPickService, PickFault, Picking
 from draft.application.generate_draft_data import PickRequest
 from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
-from draft.infrastructure.draft_agent_store import DraftAgentStore
+from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
 
 EMB_DIM = 8
 P = 4
@@ -33,8 +33,11 @@ def _checkpoint(tmp_path):
     optimizer = torch.optim.AdamW(model.parameters())
     path = tmp_path / "agent.pt"
     DraftAgentStore().save_checkpoint(
-        model, optimizer, epoch=0, best_validation_loss=0.0, config=config, path=path,
-        critic_mean=0.0, critic_std=1.0, training_config={},
+        DraftAgentSnapshot(
+            model, optimizer, epoch=0, best_validation_loss=0.0, config=config, critic_mean=0.0,
+            critic_std=1.0, training_config={},
+        ),
+        path,
     )
     return path
 

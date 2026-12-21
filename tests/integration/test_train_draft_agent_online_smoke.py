@@ -24,7 +24,7 @@ from draft.application.train_draft_agent_online import (
     TrainDraftAgentOnlineUseCase,
 )
 from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
-from draft.infrastructure.draft_agent_store import DraftAgentStore
+from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
 from draft.infrastructure.draft_record_io import read_records
 
 pytestmark = pytest.mark.integration
@@ -114,8 +114,10 @@ def base_checkpoint(tmp_path: Path) -> Path:
     optimizer = torch.optim.AdamW(model.parameters())
     path = tmp_path / "gen1.pt"
     DraftAgentStore().save_checkpoint(
-        model, optimizer, 0, 0.0, config, path,
-        critic_mean=2.5, critic_std=1.5, training_config={},
+        DraftAgentSnapshot(
+            model, optimizer, 0, 0.0, config, critic_mean=2.5, critic_std=1.5, training_config={},
+        ),
+        path,
     )
     return path
 

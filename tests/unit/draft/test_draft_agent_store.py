@@ -16,7 +16,7 @@ from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
 from draft.domain.draft_state import NUM_TYPES
 from draft.infrastructure.cli import build_parser
 from draft.infrastructure.cli_train_draft_agent import run_train_draft_agent
-from draft.infrastructure.draft_agent_store import DraftAgentStore
+from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
 
 
 def _example(draft_index: int) -> DraftExample:
@@ -62,9 +62,11 @@ def test_checkpoint_round_trip_reloads_to_predict(tmp_path: Path) -> None:
     store = DraftAgentStore()
     path = tmp_path / "agent.pt"
     store.save_checkpoint(
-        model, optimizer, epoch=4, best_validation_loss=0.5, config=cfg, path=path,
-        critic_mean=2.5, critic_std=1.5, training_config={"lr": 1e-3},
-        lr_decay_count=3,
+        DraftAgentSnapshot(
+            model, optimizer, epoch=4, best_validation_loss=0.5, config=cfg, critic_mean=2.5,
+            critic_std=1.5, training_config={"lr": 1e-3}, lr_decay_count=3,
+        ),
+        path,
     )
 
     loaded = store.load_checkpoint(path)
@@ -111,8 +113,11 @@ def test_rl_metadata_round_trip(tmp_path: Path) -> None:
         "rollout_temperature": 1.2,
     }
     store.save_checkpoint(
-        model, optimizer, epoch=2, best_validation_loss=0.3, config=cfg, path=path,
-        critic_mean=0.0, critic_std=1.0, rl_metadata=rl_metadata, training_config={},
+        DraftAgentSnapshot(
+            model, optimizer, epoch=2, best_validation_loss=0.3, config=cfg, critic_mean=0.0,
+            critic_std=1.0, rl_metadata=rl_metadata, training_config={},
+        ),
+        path,
     )
     loaded = store.load_checkpoint(path)
     assert loaded.rl_metadata == rl_metadata
@@ -126,8 +131,11 @@ def test_rl_metadata_defaults_to_none_for_gen1_checkpoints(tmp_path: Path) -> No
     store = DraftAgentStore()
     path = tmp_path / "gen1.pt"
     store.save_checkpoint(
-        model, optimizer, epoch=1, best_validation_loss=0.5, config=cfg, path=path,
-        critic_mean=0.0, critic_std=1.0, training_config={},
+        DraftAgentSnapshot(
+            model, optimizer, epoch=1, best_validation_loss=0.5, config=cfg, critic_mean=0.0,
+            critic_std=1.0, training_config={},
+        ),
+        path,
     )
     loaded = store.load_checkpoint(path)
     assert loaded.rl_metadata is None
@@ -158,8 +166,11 @@ def test_a_checkpoint_without_training_config_is_refused_by_name(tmp_path: Path)
     model = DraftAgentModel(cfg)
     path = tmp_path / "old.pt"
     DraftAgentStore().save_checkpoint(
-        model, torch.optim.AdamW(model.parameters()), epoch=1, best_validation_loss=0.5,
-        config=cfg, path=path, critic_mean=0.0, critic_std=1.0, training_config={},
+        DraftAgentSnapshot(
+            model, torch.optim.AdamW(model.parameters()), epoch=1, best_validation_loss=0.5,
+            config=cfg, critic_mean=0.0, critic_std=1.0, training_config={},
+        ),
+        path,
     )
     payload = torch.load(path, weights_only=False)
     del payload["training_config"]
@@ -190,8 +201,11 @@ def test_load_model_is_the_saved_agent_in_eval_mode_on_the_device(tmp_path: Path
     store = DraftAgentStore()
     path = tmp_path / "agent.pt"
     store.save_checkpoint(
-        model, torch.optim.AdamW(model.parameters()), epoch=0, best_validation_loss=0.5,
-        config=cfg, path=path, critic_mean=0.0, critic_std=1.0, training_config={},
+        DraftAgentSnapshot(
+            model, torch.optim.AdamW(model.parameters()), epoch=0, best_validation_loss=0.5,
+            config=cfg, critic_mean=0.0, critic_std=1.0, training_config={},
+        ),
+        path,
     )
 
     loaded = store.load_model(path, "cpu")

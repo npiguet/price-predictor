@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 import torch
 
 from draft.domain.draft_agent_model import DraftAgentModel
-from draft.infrastructure.draft_agent_store import DraftAgentStore
+from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
 
 if TYPE_CHECKING:
     from draft.application.train_draft_agent_online import TrainDraftAgentOnlineConfig
@@ -97,15 +97,11 @@ def _write_checkpoint(source: CheckpointSource, stamp: CheckpointStamp, path: Pa
     """
     starting_checkpoint, config = source.starting_checkpoint, source.config
     source.store.save_checkpoint(
-        source.model,
-        source.optimizer,
-        stamp.rounds,
-        float("inf"),
-        starting_checkpoint.config,
+        DraftAgentSnapshot(
+            source.model, source.optimizer, stamp.rounds, float("inf"), starting_checkpoint.config,
+            critic_mean=starting_checkpoint.critic_mean, critic_std=starting_checkpoint.critic_std,
+            training_config=_stringify(asdict(config)), lr_decay_count=stamp.lr_decay_count,
+            rl_metadata=build_rl_metadata(config, source.generation, stamp.lr_decay_count),
+        ),
         path,
-        critic_mean=starting_checkpoint.critic_mean,
-        critic_std=starting_checkpoint.critic_std,
-        training_config=_stringify(asdict(config)),
-        lr_decay_count=stamp.lr_decay_count,
-        rl_metadata=build_rl_metadata(config, source.generation, stamp.lr_decay_count),
     )

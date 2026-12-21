@@ -50,37 +50,43 @@ class LoadedDraftAgentCheckpoint:
     rl_metadata: dict[str, Any] | None = None
 
 
+@dataclass(frozen=True)
+class DraftAgentSnapshot:
+    """What a draft-agent checkpoint saves: a training run's agent and optimizer
+    after ``epoch``, the best validation loss so far, the agent's config, the
+    critic-target standardization ``critic_mean``/``critic_std``, the run's
+    ``training_config``, the LR decays taken so far and, for an RL-produced
+    checkpoint, its ``rl_metadata``."""
+
+    model: nn.Module
+    optimizer: torch.optim.Optimizer
+    epoch: int
+    best_validation_loss: float
+    config: DraftAgentConfig
+    critic_mean: float
+    critic_std: float
+    training_config: dict[str, Any]
+    lr_decay_count: int = 0
+    rl_metadata: dict[str, Any] | None = None
+
+
 class DraftAgentStore:
     """Persists draft-agent checkpoints using torch.save/load."""
 
-    def save_checkpoint(
-        self,
-        model: nn.Module,
-        optimizer: torch.optim.Optimizer,
-        epoch: int,
-        best_validation_loss: float,
-        config: DraftAgentConfig,
-        path: Path,
-        *,
-        critic_mean: float,
-        critic_std: float,
-        training_config: dict[str, Any],
-        lr_decay_count: int = 0,
-        rl_metadata: dict[str, Any] | None = None,
-    ) -> None:
+    def save_checkpoint(self, snapshot: DraftAgentSnapshot, path: Path) -> None:
         payload: dict[str, Any] = {
-            "model_state_dict": model.state_dict(),
-            "optimizer_state_dict": optimizer.state_dict(),
-            "epoch": epoch,
-            "best_validation_loss": best_validation_loss,
-            "critic_mean": critic_mean,
-            "critic_std": critic_std,
-            "lr_decay_count": lr_decay_count,
-            "training_config": training_config,
+            "model_state_dict": snapshot.model.state_dict(),
+            "optimizer_state_dict": snapshot.optimizer.state_dict(),
+            "epoch": snapshot.epoch,
+            "best_validation_loss": snapshot.best_validation_loss,
+            "critic_mean": snapshot.critic_mean,
+            "critic_std": snapshot.critic_std,
+            "lr_decay_count": snapshot.lr_decay_count,
+            "training_config": snapshot.training_config,
         }
-        if rl_metadata is not None:
-            payload["rl_metadata"] = rl_metadata
-        save_checkpoint(path, payload, config)
+        if snapshot.rl_metadata is not None:
+            payload["rl_metadata"] = snapshot.rl_metadata
+        save_checkpoint(path, payload, snapshot.config)
 
     def load_checkpoint(self, path: Path) -> LoadedDraftAgentCheckpoint:
         payload, config = load_checkpoint(

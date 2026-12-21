@@ -18,7 +18,7 @@ from draft.application.train_draft_agent import (
     _validate_lr_decay,
 )
 from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
-from draft.infrastructure.draft_agent_store import DraftAgentStore
+from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
 
 # --------------------------------------------------------------------------- #
 # Controller
@@ -161,9 +161,11 @@ def _save_agent(tmp_path: Path, *, lr: float, decay_count: int) -> Path:
     opt = torch.optim.AdamW(model.parameters(), lr=lr)
     path = tmp_path / "agent.pt"
     DraftAgentStore().save_checkpoint(
-        model, opt, epoch=2, best_validation_loss=0.5, config=cfg, path=path,
-        critic_mean=0.0, critic_std=1.0, training_config={"lr": lr},
-        lr_decay_count=decay_count,
+        DraftAgentSnapshot(
+            model, opt, epoch=2, best_validation_loss=0.5, config=cfg, critic_mean=0.0,
+            critic_std=1.0, training_config={"lr": lr}, lr_decay_count=decay_count,
+        ),
+        path,
     )
     return path
 

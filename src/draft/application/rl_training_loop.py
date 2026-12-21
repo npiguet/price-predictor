@@ -26,7 +26,7 @@ from draft.application.rl_coef_schedule import _CoefSchedule
 from draft.application.rl_examples import RANDOM_SEED, RLExample
 from draft.application.rl_log import _STEP_LOG_INTERVAL, _fmt_dur, _log
 from draft.application.rl_validation import _validate, _ValidationReport
-from draft.infrastructure.draft_agent_store import DraftAgentStore
+from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
 
 if TYPE_CHECKING:
     from draft.application.train_draft_agent_rl import TrainDraftAgentRLConfig
@@ -241,11 +241,13 @@ class RLTrainingLoop:
         source = self._data.source
         targets = self._targets
         targets.store.save_checkpoint(
-            model, learner.optimizer, epoch, progress.best_validation_loss, model.config, path,
-            critic_mean=source.mean, critic_std=source.std,
-            training_config=targets.training_config,
-            lr_decay_count=learner.plateau.decay_count,
-            rl_metadata=_rl_metadata(self._config, targets.generation),
+            DraftAgentSnapshot(
+                model, learner.optimizer, epoch, progress.best_validation_loss, model.config,
+                critic_mean=source.mean, critic_std=source.std,
+                training_config=targets.training_config, lr_decay_count=learner.plateau.decay_count,
+                rl_metadata=_rl_metadata(self._config, targets.generation),
+            ),
+            path,
         )
 
     def _early_stop(self, progress: RLTrainingProgress) -> bool:

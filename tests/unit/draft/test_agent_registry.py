@@ -14,7 +14,7 @@ from draft.application.agent_registry import (
     parse_agent_checkpoints,
 )
 from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
-from draft.infrastructure.draft_agent_store import DraftAgentStore
+from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
 
 EMB_DIM = 8
 
@@ -34,8 +34,11 @@ def _save(tmp_path, name, *, packs=3, P=15):
     optimizer = torch.optim.AdamW(model.parameters())
     path = tmp_path / name
     DraftAgentStore().save_checkpoint(
-        model, optimizer, epoch=0, best_validation_loss=0.0, config=config, path=path,
-        critic_mean=0.0, critic_std=1.0, training_config={},
+        DraftAgentSnapshot(
+            model, optimizer, epoch=0, best_validation_loss=0.0, config=config, critic_mean=0.0,
+            critic_std=1.0, training_config={},
+        ),
+        path,
     )
     return path
 
