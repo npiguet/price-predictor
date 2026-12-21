@@ -4,10 +4,11 @@ import com.pricepredictor.connector.GeneratedDecksIndex.GeneratedDeck;
 import com.pricepredictor.connector.MatchGenerator.DeckSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.List;
 import java.util.Random;
+import java.util.stream.Stream;
 
 import static com.pricepredictor.connector.MatchFixtures.RUN_ID;
 import static org.junit.jupiter.api.Assertions.*;
@@ -72,25 +73,39 @@ class MatchGeneratorRoutingTest {
         }
     }
 
+    /**
+     * A side-B weight, and the band the share of {@code trials} seeded rolls
+     * that sample the file must land in.
+     */
+    record WeightCase(String name, int weight, long seed, int trials, double low, double high) {
+
+        @Override
+        public String toString() {
+            return name;
+        }
+    }
+
+    static Stream<WeightCase> weightCases() {
+        return Stream.of(
+                // Weight 4 -> fraction 4/(10+4) = 4/14 = 0.286
+                new WeightCase("weight 4 is 4/14", 4, 123, 14000, 0.255, 0.315),
+                // Weight 8 -> fraction 8/(10+8) = 8/18 = 0.444: the fraction grows with the weight
+                new WeightCase("weight 8 is 8/18 (scales with weight)", 8, 456, 18000, 0.42, 0.47));
+    }
+
     @ParameterizedTest(name = "{0}")
-    @CsvSource({
-            // Weight 4 -> fraction 4/(10+4) = 4/14 = 0.286
-            "weight 4 is 4/14,                   4,  123, 14000, 0.255, 0.315",
-            // Weight 8 -> fraction 8/(10+8) = 8/18 = 0.444: the fraction grows with the weight
-            "weight 8 is 8/18 (scales with weight), 8, 456, 18000, 0.42,  0.47",
-    })
-    void rollIsFileSampleApproximatesWeightFraction(
-            String ignoredCase, int weight, long seed, int trials, double low, double high) {
+    @MethodSource("weightCases")
+    void rollIsFileSampleApproximatesWeightFraction(WeightCase c) {
         MatchGenerator gen = generator()
-                .sideB(oneDeckFile(), weight).random(new Random(seed)).build();
+                .sideB(oneDeckFile(), c.weight()).random(new Random(c.seed())).build();
 
         int hits = 0;
-        for (int i = 0; i < trials; i++) {
+        for (int i = 0; i < c.trials(); i++) {
             if (gen.rollIsFileSample()) hits++;
         }
-        double frac = hits / (double) trials;
-        assertTrue(frac >= low && frac <= high,
-                "Fraction should be in [" + low + ", " + high + "], got " + frac);
+        double frac = hits / (double) c.trials();
+        assertTrue(frac >= c.low() && frac <= c.high(),
+                "Fraction should be in [" + c.low() + ", " + c.high() + "], got " + frac);
     }
 
     // ── decksOnly ────────────────────────────────────────────────────────────

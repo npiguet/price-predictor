@@ -18,19 +18,10 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class CardsPlayedRowTest {
 
-    private static CardsPlayedRow sample(
-            List<String> cardsPlayedA, List<String> cardsPlayedB,
-            List<String> cardsNotPlayedA, List<String> cardsNotPlayedB,
-            Side winner, Side starter) {
-        return new CardsPlayedRow(
-                HEADER,
-                cardsPlayedA, cardsPlayedB, cardsNotPlayedA, cardsNotPlayedB,
-                winner, starter);
-    }
-
     @Test
     void aLineIsElevenFieldsInTheDocumentedOrder() {
-        CardsPlayedRow row = sample(
+        CardsPlayedRow row = new CardsPlayedRow(
+                HEADER,
                 List.of("Lightning Bolt", "Tarmogoyf"),
                 List.of("Counterspell"),
                 List.of("Snapcaster Mage"),
@@ -55,7 +46,8 @@ class CardsPlayedRowTest {
 
     @Test
     void emptyCardListsRoundTripAsEmptyString() {
-        CardsPlayedRow row = sample(
+        CardsPlayedRow row = new CardsPlayedRow(
+                HEADER,
                 List.of(), List.of(), List.of(), List.of(),
                 Side.A, Side.B);
         String[] parts = row.toLine().split(";", -1);
