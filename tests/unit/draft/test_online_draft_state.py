@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections import Counter
 
 from draft.domain.draft_geometry import Booster, Drafter, DraftGeometry, DraftRecord
-from draft.domain.draft_state import DraftState, build_state
+from draft.domain.draft_state import DraftState, PickPosition, build_state
 from draft.domain.online_draft_state import OnlineDraftStateTracker
 
 
@@ -48,7 +48,7 @@ def _assert_tracker_matches_build_state(
                 held = list(record.boosters[k].picks[offset:])  # request `pack`
                 taken = record.boosters[k].picks[offset]        # draw-order pick
 
-                expected = build_state(record, geo, seat, pack, pick)
+                expected = build_state(record, geo, PickPosition(seat, pack, pick))
                 got = tracker.observe(
                     pack_number=pack, pick_number=pick,
                     pack=held, pod_size=geo.pod_size,

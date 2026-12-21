@@ -9,14 +9,12 @@ the scalar/flag fields.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 import numpy as np
 import pytest
 
 from draft.application.imitation_examples import DrafterLabels, DraftExample, _Loader
 from draft.domain.draft_geometry import Booster, Drafter, DraftGeometry, DraftRecord
-from draft.domain.draft_state import TYPE_PACK, build_state
+from draft.domain.draft_state import TYPE_PACK, PickPosition, build_state
 
 
 class _FakeLocator:
@@ -42,18 +40,9 @@ def _make_record(pod_size: int, packs: int, P: int) -> DraftRecord:
     return DraftRecord("d", "r", "t", drafters, boosters)
 
 
-@dataclass(frozen=True)
-class _PickAt:
-    """One pick of one seat: its seat, pack number and pick number."""
-
-    seat: int
-    pack: int
-    pick: int
-
-
-def _reference_groups(record, geo, at: _PickAt):
+def _reference_groups(record, geo, at: PickPosition):
     """(per-type multiset, target position in full token list) from build_state."""
-    state = build_state(record, geo, at.seat, at.pack, at.pick)
+    state = build_state(record, geo, at)
     groups: dict[int, list[tuple[str, int, int]]] = {0: [], 1: [], 2: [], 3: []}
     for c in state.cards:
         groups[c.token_type].append((c.name, c.packs_ago, c.pick_ago))
@@ -69,7 +58,7 @@ def _fused_groups(ex: DraftExample, rev: dict[int, str]):
     return groups
 
 
-def _assert_matches_reference(ex: DraftExample, reference, rev: dict[int, str], at: _PickAt):
+def _assert_matches_reference(ex: DraftExample, reference, rev: dict[int, str], at: PickPosition):
     ref_groups, ref_target = reference
     assert (ex.pack_number, ex.pick_number) == (at.pack, at.pick)
     got_groups = _fused_groups(ex, rev)
@@ -104,7 +93,7 @@ def test_fused_matches_build_state(pod_size: int, packs: int, P: int) -> None:
         assert len(emitted) == packs * P
         rev = {v: k for k, v in loader._name_to_idx.items() if v is not None}
 
-        picks = [_PickAt(seat, pack, pick)
+        picks = [PickPosition(seat, pack, pick)
                  for pack in range(1, packs + 1) for pick in range(1, P + 1)]
         for ex, at in zip(emitted, picks):
             _assert_matches_reference(ex, _reference_groups(record, geo, at), rev, at)

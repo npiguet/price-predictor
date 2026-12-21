@@ -38,7 +38,7 @@ from draft_corpus_common import BASIC_LAND_TYPES, ColourResolver, ranked_colours
 
 from draft.application.draft_pick_states import RawPickState
 from draft.domain.draft_geometry import Drafter, DraftGeometry, DraftRecord
-from draft.domain.draft_state import TYPE_PACK, TYPE_POOL, DraftState, build_state
+from draft.domain.draft_state import TYPE_PACK, TYPE_POOL, DraftState, PickPosition, build_state
 from draft.infrastructure.draft_record_io import exit_2_on_missing_draft_field, read_records
 from price_predictor.domain.value_objects import WUBRG
 from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
@@ -294,7 +294,8 @@ def _record_states(record: DraftRecord, table: CardTable,
     kept = [(i, drafter) for i, drafter in enumerate(record.drafters) if states.keeps(drafter)]
     for seat_idx, drafter in kept:
         ref = DrafterRef(record.draft_id, seat_idx, drafter.agent, set_code)
-        built = (_sample_from_state(ref, table, build_state(record, geo, seat_idx, p, i))
+        built = (_sample_from_state(ref, table,
+                                    build_state(record, geo, PickPosition(seat_idx, p, i)))
                  for p, i in clocks)
         yield from (sample for sample in built if sample is not None)
 

@@ -9,7 +9,7 @@ sightings plus the drafter's own committed picks — the *identical* typed-token
 ``(seat, pack, pick)`` from a *finished* :class:`DraftRecord`.
 
 It is a thin sibling of ``build_state`` (research §third-instance check): it
-reuses ``CardInstance`` / ``DraftState`` / ``_recency`` and the pod/pack/pick
+reuses ``CardInstance`` / ``DraftState`` / ``RecencyClock`` and the pod/pack/pick
 conventions of :mod:`draft.domain.draft_geometry`, and is pinned to ``build_state``
 by a gating equivalence test (SC-003). It is *not* a silent duplicate — its
 input is a partial request stream, which no existing reconstruction consumes
@@ -43,7 +43,7 @@ from draft.domain.draft_state import (
     TYPE_TAKEN,
     CardInstance,
     DraftState,
-    _recency,
+    RecencyClock,
 )
 
 
@@ -71,7 +71,7 @@ class OnlineDraftStateTracker:
         self._current_pack: int | None = None
 
         # Real pack size, captured from the opening pack (pack 1, pick 1); used
-        # by _recency exactly as build_state uses geometry.pack_size.
+        # by RecencyClock exactly as build_state uses geometry.pack_size.
         self._pack_size: int | None = None
 
         # The sighting awaiting a commit: (pack, pick, pack-contents).
@@ -160,11 +160,9 @@ class OnlineDraftStateTracker:
             (TYPE_PASSED, self._passed),
             (TYPE_TAKEN, self._taken),
         )
+        clock = RecencyClock(prior_last_seen, pack_number, pick_number, self._pack_size)
         return [
-            CardInstance(
-                name, token_type,
-                *_recency(prior_last_seen, name, pack_number, pick_number, self._pack_size),
-            )
+            CardInstance(name, token_type, *clock.of(name))
             for token_type, names in blocks
             for name in names
         ]

@@ -70,120 +70,135 @@ class DraftState:
         return [c for c in self.cards if c.token_type == TYPE_PACK]
 
 
-def _recency(
-    prior_last_seen: dict[str, tuple[int, int]],
-    name: str,
-    target_pack: int,
-    target_pick: int,
-    pack_size: int,
-) -> tuple[int, int]:
-    """Compute ``(packs_ago, pick_ago)`` from the pre-target last-sighting map."""
-    if name not in prior_last_seen:
-        return 0, 0  # never in the drafter's pack before this pick (fresh PACK card)
-    last_pack, last_pick = prior_last_seen[name]
-    packs_ago = min(_PACKS_AGO_CAP, target_pack - last_pack)
-    if packs_ago == 0:
-        pick_ago = target_pick - last_pick
-    else:
-        # Frozen at the end-of-source-pack staleness (picks remaining after the
-        # last sighting in that pack), independent of the current pick number.
-        pick_ago = pack_size - last_pick
-    pick_ago = max(0, min(pack_size - 1, pick_ago))
-    return packs_ago, pick_ago
+@dataclass(frozen=True, slots=True)
+class PickPosition:
+    """Where one draft pick happens: the drafter's seat (0-based), the pack
+    number and the pick number within that pack (both 1-based)."""
+
+    seat: int
+    pack: int
+    pick: int
 
 
-def build_state(
-    record: DraftRecord,
-    geometry: DraftGeometry,
-    seat: int,
-    pack: int,
-    pick: int,
-) -> DraftState:
+@dataclass(frozen=True, slots=True)
+class RecencyClock:
+    """The recency of every card at one target pick (FR-021), read from where
+    each card was last in the drafter's pack *before* that pick."""
+
+    prior_last_seen: dict[str, tuple[int, int]]  # name -> last (pack, pick)
+    target_pack: int
+    target_pick: int
+    pack_size: int
+
+    def of(self, name: str) -> tuple[int, int]:
+        """Compute ``(packs_ago, pick_ago)`` of ``name``."""
+        if name not in self.prior_last_seen:
+            return 0, 0  # never in the drafter's pack before this pick (fresh PACK card)
+        last_pack, last_pick = self.prior_last_seen[name]
+        packs_ago = min(_PACKS_AGO_CAP, self.target_pack - last_pack)
+        if packs_ago == 0:
+            pick_ago = self.target_pick - last_pick
+        else:
+            # Frozen at the end-of-source-pack staleness (picks remaining after the
+            # last sighting in that pack), independent of the current pick number.
+            pick_ago = self.pack_size - last_pick
+        pick_ago = max(0, min(self.pack_size - 1, pick_ago))
+        return packs_ago, pick_ago
+
+
+class _SeatWalk:
+    """One drafter's booster sightings, walked chronologically: the token
+    groups as they stand after each completed pick."""
+
+    def __init__(self, record: DraftRecord, geometry: DraftGeometry, seat: int) -> None:
+        self._record = record
+        self._geometry = geometry
+        self._seat = seat
+        self.pool: list[str] = []  # self-drafted (multiset, ordered)
+        self.taken: list[str] = []  # known taken by others (one per instance)
+        # current-pack, unresolved: name -> last (pack, pick)
+        self.passed: dict[str, tuple[int, int]] = {}
+        # name -> last (pack, pick) in the drafter's pack
+        self.last_seen: dict[str, tuple[int, int]] = {}
+
+    def walk_to(self, pack: int, pick: int) -> None:
+        """Walk completed picks up to (but excluding) the take at ``(pack, pick)``."""
+        pack_size = self._geometry.pack_size
+        for p in range(1, pack + 1):
+            last_i = pack_size if p < pack else pick - 1
+            for i in range(1, last_i + 1):
+                self._complete_pick(p, i)
+            if p < pack:
+                self._flush_passed()
+
+    def sight(self, p: int, i: int) -> list[str]:
+        """The cards in the drafter's pack at ``(p, i)``, after resolving the
+        wheel diff (FR-019a): when the booster was held ``pod_size`` picks ago,
+        the cards the drafter passed from it that are gone now were taken by others."""
+        k, offset = self._geometry.booster_for_pick(self._seat, p, i)
+        picks = self._record.boosters[k].picks
+        pod_size = self._geometry.pod_size
+        if offset >= pod_size:
+            for c in picks[offset - pod_size + 1: offset]:
+                self.passed.pop(c, None)
+                self.taken.append(c)  # taken by others; recency frozen at last sighting
+        return picks[offset:]
+
+    def _complete_pick(self, p: int, i: int) -> None:
+        vis = self.sight(p, i)
+        taken_card = vis[0]
+        self.pool.append(taken_card)
+        self.passed.pop(taken_card, None)
+        for c in vis:
+            self.last_seen[c] = (p, i)
+        for c in vis[1:]:
+            self.passed[c] = (p, i)
+
+    def _flush_passed(self) -> None:
+        """Pack boundary: flush remaining PASSED to TAKEN (FR-019b)."""
+        self.taken.extend(self.passed)
+        self.passed.clear()
+
+    def instances(self, clock: RecencyClock, pack_actions: list[str]) -> list[CardInstance]:
+        """Every typed token, in POOL, PACK, PASSED, TAKEN order, with its recency."""
+        blocks = (
+            (TYPE_POOL, self.pool),
+            (TYPE_PACK, pack_actions),
+            (TYPE_PASSED, self.passed),
+            (TYPE_TAKEN, self.taken),
+        )
+        return [
+            CardInstance(name, token_type, *clock.of(name))
+            for token_type, names in blocks
+            for name in names
+        ]
+
+
+def build_state(record: DraftRecord, geometry: DraftGeometry, at: PickPosition) -> DraftState:
     """Reconstruct the typed-token state for one target ``(seat, pack, pick)``.
 
-    ``pack`` and ``pick`` are 1-based. The returned ``pack_actions`` are the
-    distinct legal actions in pick order; ``target_index`` points at the card
-    actually taken (the model is permutation-equivariant over card tokens, so
-    this order is not a positional leak).
+    The returned ``pack_actions`` are the distinct legal actions in pick order;
+    ``target_index`` points at the card actually taken (the model is
+    permutation-equivariant over card tokens, so this order is not a positional leak).
     """
-    pod_size = geometry.pod_size
-    P = geometry.pack_size
-
-    pool: list[str] = []                       # self-drafted (multiset, ordered)
-    taken: list[str] = []                      # known taken by others (one per instance)
-    passed: dict[str, tuple[int, int]] = {}    # current-pack, unresolved: name -> last (pack,pick)
-    last_seen: dict[str, tuple[int, int]] = {} # name -> last (pack,pick) in the drafter's pack
-
-    def visible(p: int, i: int) -> tuple[int, int, list[str]]:
-        k, offset = geometry.booster_for_pick(seat, p, i)
-        return k, offset, record.boosters[k].picks[offset:]
-
-    # Walk completed picks chronologically, up to (but excluding) the target take.
-    for p in range(1, pack + 1):
-        last_i = P if p < pack else pick - 1
-        for i in range(1, last_i + 1):
-            _k, offset, vis = visible(p, i)
-            # Wheel diff: this booster was held pod_size picks ago (same booster).
-            if offset >= pod_size:
-                for c in record.boosters[_k].picks[offset - pod_size + 1: offset]:
-                    passed.pop(c, None)
-                    taken.append(c)  # taken by others; recency frozen at last sighting
-            taken_card = vis[0]
-            pool.append(taken_card)
-            passed.pop(taken_card, None)
-            for c in vis:
-                last_seen[c] = (p, i)
-            for c in vis[1:]:
-                passed[c] = (p, i)
-        if p < pack:
-            # Pack boundary: flush remaining PASSED to TAKEN (FR-019b).
-            for c in list(passed.keys()):
-                taken.append(c)
-            passed.clear()
+    walk = _SeatWalk(record, geometry, at.seat)
+    walk.walk_to(at.pack, at.pick)
 
     # Snapshot last_seen *before* the target observation so recency is "prior to
     # this pick" (FR-021); the target sighting itself does not count.
-    prior_last_seen = dict(last_seen)
+    clock = RecencyClock(dict(walk.last_seen), at.pack, at.pick, geometry.pack_size)
 
-    # Target observation. If the target booster is wheeling back, resolve its
-    # diff first (FR-019a): cards the drafter passed from it that are gone now were
-    # taken by others; survivors are the PACK below.
-    _k, off_t, vis_t = visible(pack, pick)
-    if off_t >= pod_size:
-        for c in record.boosters[_k].picks[off_t - pod_size + 1: off_t]:
-            passed.pop(c, None)
-            taken.append(c)
-
-    pack_actions: list[str] = []
-    seen: set[str] = set()
-    for c in vis_t:
-        if c not in seen:
-            seen.add(c)
-            pack_actions.append(c)
+    # Target observation. A wheeling target booster resolves its diff first;
+    # survivors are the PACK below.
+    vis_t = walk.sight(at.pack, at.pick)
+    pack_actions = list(dict.fromkeys(vis_t))
     for c in pack_actions:
-        passed.pop(c, None)  # FR-019a survivor: was passed, now back in pack
+        walk.passed.pop(c, None)  # FR-019a survivor: was passed, now back in pack
 
-    instances: list[CardInstance] = []
-
-    def add(name: str, token_type: int) -> None:
-        packs_ago, pick_ago = _recency(prior_last_seen, name, pack, pick, P)
-        instances.append(CardInstance(name, token_type, packs_ago, pick_ago))
-
-    for name in pool:
-        add(name, TYPE_POOL)
-    for name in pack_actions:
-        add(name, TYPE_PACK)
-    for name in passed:
-        add(name, TYPE_PASSED)
-    for name in taken:
-        add(name, TYPE_TAKEN)
-
-    taken_card = vis_t[0]
-    target_index = pack_actions.index(taken_card)
     return DraftState(
-        pack_number=pack,
-        pick_number=pick,
+        pack_number=at.pack,
+        pick_number=at.pick,
         pack_actions=pack_actions,
-        target_index=target_index,
-        cards=instances,
+        target_index=pack_actions.index(vis_t[0]),
+        cards=walk.instances(clock, pack_actions),
     )

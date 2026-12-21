@@ -8,6 +8,7 @@ from draft.domain.draft_state import (
     TYPE_PASSED,
     TYPE_POOL,
     TYPE_TAKEN,
+    PickPosition,
     build_state,
 )
 
@@ -30,7 +31,7 @@ def test_layout_and_disjoint_types_on_wheel() -> None:
     record = _wheel_record()
     geo = DraftGeometry.from_record(record)
     # Seat 0 at pack 1, pick 3: booster k=0 wheels back; c01 was taken by others.
-    state = build_state(record, geo, seat=0, pack=1, pick=3)
+    state = build_state(record, geo, PickPosition(seat=0, pack=1, pick=3))
 
     assert _by_type(state, TYPE_POOL) == {"c00", "c11"}
     assert _by_type(state, TYPE_PACK) == {"c02", "c03"}
@@ -58,7 +59,7 @@ def test_recency_freezes_across_packs() -> None:
     record = DraftRecord("d", "r", "t", drafters, boosters)
     geo = DraftGeometry.from_record(record)
     # Seat 0 pack 2 pick 1: pool from pack 1 = {a0, b1}; both at packs_ago=1.
-    state = build_state(record, geo, seat=0, pack=2, pick=1)
+    state = build_state(record, geo, PickPosition(seat=0, pack=2, pick=1))
     pool = {c.name: c for c in state.cards if c.token_type == TYPE_POOL}
     assert set(pool) == {"a0", "b1"}
     for inst in pool.values():
@@ -71,7 +72,7 @@ def test_recency_freezes_across_packs() -> None:
 def test_first_pick_has_only_pack_tokens() -> None:
     record = _wheel_record()
     geo = DraftGeometry.from_record(record)
-    state = build_state(record, geo, seat=0, pack=1, pick=1)
+    state = build_state(record, geo, PickPosition(seat=0, pack=1, pick=1))
     assert _by_type(state, TYPE_POOL) == set()
     assert _by_type(state, TYPE_PACK) == {"c00", "c01", "c02", "c03"}
     assert _by_type(state, TYPE_PASSED) == set()
@@ -88,7 +89,7 @@ def test_pack_end_flush_to_taken() -> None:
     record = DraftRecord("d", "r", "t", drafters, boosters)
     geo = DraftGeometry.from_record(record)
     # Seat 0 in pack 2 pick 1: everything it passed in pack 1 has flushed to TAKEN.
-    state = build_state(record, geo, seat=0, pack=2, pick=1)
+    state = build_state(record, geo, PickPosition(seat=0, pack=2, pick=1))
     # Seat 0 saw pack-1 packs at picks 1 and 2; passed cards became TAKEN.
     assert _by_type(state, TYPE_PASSED) == set()
     assert _by_type(state, TYPE_TAKEN), "pack-1 passes should have flushed to TAKEN"
