@@ -363,10 +363,7 @@ class CreatedGroup:
 
     def write(self, target: list[float], known: list[bool], base: int) -> None:
         """This group's slot, from ``base`` on, and the columns it says."""
-        unsaid = self.unsaid
-        for term, span in CREATED_TERM_COLUMNS.items():
-            if term not in unsaid:
-                known[base + span.start:base + span.stop] = [True] * (span.stop - span.start)
+        self._write_known(known, base)
         target[base + CreatedSlot.PRESENT] = 1.0
         target[base + CreatedSlot.SCRIPTED] = 1.0 if self.scripted else 0.0
         target[base + CreatedSlot.COUNT] = float(self.count)
@@ -377,6 +374,12 @@ class CreatedGroup:
             target[base + CreatedSlot.OTHER_CONTROLLER] = 1.0 if self.other_controller else 0.0
         self._write_counters(target, base)
         self._write_vocabularies(target, base)
+
+    def _write_known(self, known: list[bool], base: int) -> None:
+        unsaid = self.unsaid
+        for term, span in CREATED_TERM_COLUMNS.items():
+            if term not in unsaid:
+                known[base + span.start:base + span.stop] = [True] * (span.stop - span.start)
 
     def _write_vocabularies(self, target: list[float], base: int) -> None:
         tokens = type_tokens(self.types)
