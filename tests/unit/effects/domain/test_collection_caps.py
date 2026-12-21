@@ -14,6 +14,7 @@ import argparse
 import re
 from dataclasses import fields
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -24,19 +25,19 @@ from effects.domain.collection_caps import (
     DEFAULT_PLAIN_CANDIDATE_RATE,
     DEFAULT_PLAYABILITY_RATE,
     DEFAULT_PROBE_KEYWORDS,
-    DEFAULT_PROBES_PER_GAME,
     DEFAULT_RANDOM_PLAYER_PROBABILITY,
     DEFAULT_ZONE_CANDIDATE_RATE,
     DIRECTED_RULE_PROBABILITY_PREFIX,
     CollectionCaps,
 )
 from effects.domain.damage_step_keywords import KEYWORDS_BY_NAME
-from sealed.infrastructure.cli_match_outcomes import _effect_collection_caps
-from sealed.infrastructure.effect_collection_flags import (
-    add_cap_flags,
-    announce_probe_state,
-)
+from sealed.infrastructure.collection_flags import add_collection_flags, collection_caps
 from sealed.infrastructure.forge_workers import dropped_events_report
+
+
+def _effect_collection_caps(args: argparse.Namespace) -> dict[str, str]:
+    """The ``-D`` properties ``sealed match-outcomes`` starts its workers with."""
+    return collection_caps(args).as_system_properties()
 
 
 class TestTheProbeKeywordDefault:
@@ -63,7 +64,7 @@ class TestTheProbeKeywordDefault:
         assert caps.as_system_properties()["effect.probe.keywords"] == ""
 
     def test_the_default_announces_probes_on(self):
-        line = announce_probe_state(DEFAULT_PROBE_KEYWORDS, DEFAULT_PROBES_PER_GAME)
+        line = CollectionCaps().probe_announcement()
         assert "DISABLED" not in line
         assert "first_strike" in line and "infect" in line
 
@@ -240,7 +241,7 @@ class TestThePerGameRecordCap:
 
     def test_the_flag_reaches_the_property_on_both_sides(self):
         parser = argparse.ArgumentParser()
-        add_cap_flags(parser)
+        add_collection_flags(parser, directed_forks="probabilities")
         args = parser.parse_args(["--max-records-per-game", "250"])
         assert args.max_records_per_game == 250
         assert _effect_collection_caps(args)["effect.max.records.per.game"] == "250"
@@ -250,7 +251,7 @@ class TestThePerGameRecordCap:
 
     def test_a_cap_below_one_is_refused(self):
         parser = argparse.ArgumentParser()
-        add_cap_flags(parser)
+        add_collection_flags(parser, directed_forks="probabilities")
         with pytest.raises(SystemExit):
             parser.parse_args(["--max-records-per-game", "0"])
 
@@ -311,7 +312,14 @@ class TestTheDirectedForks:
     def test_no_rule_travels_blank_and_takes_no_fork(self):
         assert CollectionCaps().as_system_properties()["effect.directed.fork.rules"] == ""
 
-    def test_the_sealed_supervisor_writes_the_same_properties(self):
+    def test_the_sealed_supervisor_writes_the_same_properties(self, monkeypatch):
+        """The flags' check of the two rules asks the JVM once, stubbed here."""
+        monkeypatch.setattr(
+            "price_predictor.infrastructure.jvm_processes.run_forge_worker",
+            lambda *_args, **_kwargs: SimpleNamespace(
+                returncode=0, stdout="704.5f\n702.19b\n", stderr="",
+            ),
+        )
         args = argparse.Namespace(
             directed_fork_rules=("704.5f", "702.19b"), directed_forks_per_game=3,
             directed_fork_probability=1.0,

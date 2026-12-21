@@ -10,30 +10,16 @@ from price_predictor.domain.worker_status import ALLOW_DEGRADED_HELP
 from price_predictor.infrastructure.cli_run_manifest import REFUSAL_DEST
 from price_predictor.infrastructure.forge_worker_pool import worker_count as forge_worker_count
 from price_predictor.infrastructure.worker_stops import add_worker_stop_flags
-from sealed.domain.collection_caps import (
-    DEFAULT_DIRECTED_FORK_PROBABILITY,
-    DEFAULT_PROBE_KEYWORDS,
-    DEFAULT_PROBES_PER_GAME,
-    DEFAULT_RANDOM_PLAYER_SHARE,
-    CollectionCaps,
-)
+from sealed.domain.collection_caps import CollectionCaps
 from sealed.infrastructure.collection_conversion import (
     add_cards_folder_flag,
     cards_folder_error,
     check_conversion,
 )
-from sealed.infrastructure.directed_fork_check import directed_fork_error
-from sealed.infrastructure.directed_fork_probabilities_file import (
-    add_directed_fork_probabilities_flag,
-    read_directed_fork_needs,
-)
-from sealed.infrastructure.effect_collection_flags import (
-    add_cap_flags,
-    add_directed_fork_flags,
-    announce_probe_state,
-    candidate_rate_error,
-    random_player_error,
-    worker_cap_properties,
+from sealed.infrastructure.collection_flags import (
+    add_collection_flags,
+    collection_caps,
+    directed_fork_needs,
 )
 from sealed.infrastructure.forge_workers import WorkerDecks
 
@@ -166,13 +152,6 @@ def outcomes_dir_error(args: argparse.Namespace) -> str | None:
     return None
 
 
-def _effect_collection_caps(args: argparse.Namespace) -> dict[str, str]:
-    """The cap flags as the ``-D`` properties the worker reads them from, built
-    from the one ``CollectionCaps`` the ``effects`` collectors build theirs
-    from."""
-    return worker_cap_properties(args)
-
-
 def _add_effect_record_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--effect-records",
@@ -185,9 +164,7 @@ def _add_effect_record_flags(parser: argparse.ArgumentParser) -> None:
         ),
     )
     add_cards_folder_flag(parser)
-    add_cap_flags(parser)
-    add_directed_fork_flags(parser)
-    add_directed_fork_probabilities_flag(parser)
+    add_collection_flags(parser, directed_forks="probabilities")
     # The stop protocol needs the worker logs, which only a run collecting
     # effect records keeps; without them the worker pool kills as it always did.
     add_worker_stop_flags(parser, only_with="--effect-records")
@@ -242,17 +219,11 @@ def allow_degraded_error(args: argparse.Namespace) -> str | None:
     return None
 
 
-def check_random_player_flags(args: argparse.Namespace) -> str | None:
-    """Why the random-player flags cannot run, or None when they can (FR-026).
-
-    Beyond the collectors' shared rules: a random-player match writes effect
-    records only, so one with nowhere to write them plays for nothing.
-    """
-    error = random_player_error(args)
-    if error is not None:
-        return error
-    share = getattr(args, "random_player_share", DEFAULT_RANDOM_PLAYER_SHARE)
-    if share > 0 and not getattr(args, "effect_records", None):
+def random_player_records_error(args: argparse.Namespace) -> str | None:
+    """Why the random player cannot run here, or None (FR-026): beyond the
+    collectors' shared rules, a random-player match writes effect records only,
+    so one with nowhere to write them plays for nothing."""
+    if getattr(args, "random_player_share", 0.0) > 0 and not getattr(args, "effect_records", None):
         return (
             "--random-player-share above 0 needs --effect-records: a random-player"
             " match writes effect records only"
@@ -260,33 +231,24 @@ def check_random_player_flags(args: argparse.Namespace) -> str | None:
     return None
 
 
-def _directed_startup_error(args: argparse.Namespace) -> str | None:
-    """Why the directed-fork flags cannot run, or None (FR-014): the
-    ``--directed-fork-probabilities`` file, read into ``args.directed_fork_needs``
-    and its starting ``args.directed_rule_probabilities``, then the rules'
-    startup check."""
-    rules = getattr(args, "directed_fork_rules", CollectionCaps().directed_fork_rules)
-    path = getattr(args, "directed_fork_probabilities", None)
-    if path is not None:
-        try:
-            args.directed_fork_needs = read_directed_fork_needs(path, rules)
-        except ValueError as exc:
-            return str(exc)
-        args.directed_rule_probabilities = args.directed_fork_needs.probabilities()
-    return directed_fork_error(
-        rules, getattr(args, "directed_fork_probability", DEFAULT_DIRECTED_FORK_PROBABILITY),
-    )
-
-
-def _effect_flags_usage_error(args: argparse.Namespace) -> str | None:
-    """The first exit-2 refusal of the random-player, worker-stop,
-    ``--allow-degraded`` and sampling-rate flags, in that order, or None."""
-    for check in (outcomes_dir_error, cards_folder_error, check_random_player_flags,
-                  worker_stop_error, allow_degraded_error, candidate_rate_error):
+def _first_error(args: argparse.Namespace, checks) -> None:
+    """Raise ValueError with the first of ``checks``' refusals, if any."""
+    for check in checks:
         error = check(args)
         if error is not None:
-            return error
-    return None
+            raise ValueError(error)
+
+
+def checked_collection_caps(args: argparse.Namespace) -> CollectionCaps:
+    """The run's collection caps, once every flag check passed; raises
+    ValueError with the first refusal: where the corpora go, the converted
+    tree, the collection flags' own checks (``collection_caps``, whether each
+    listed directed rule can fork among them, FR-014), the random player's
+    records, the stop flags, then ``--allow-degraded``."""
+    _first_error(args, (outcomes_dir_error, cards_folder_error))
+    caps = collection_caps(args)
+    _first_error(args, (random_player_records_error, worker_stop_error, allow_degraded_error))
+    return caps
 
 
 def run_match_outcomes(args: argparse.Namespace) -> int:
@@ -310,23 +272,17 @@ def run_match_outcomes(args: argparse.Namespace) -> int:
         )
         return 2
 
-    usage_error = _effect_flags_usage_error(args)
-    if usage_error is not None:
-        print(f"Error: {usage_error}", file=sys.stderr)
+    try:
+        caps = checked_collection_caps(args)
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
         return 2
 
-    # FR-014: exit 1 naming the rule, before any game. One JVM query, and
-    # only when a rule is listed.
-    directed_error = _directed_startup_error(args)
-    if directed_error is not None:
-        print(f"Error: {directed_error}", file=sys.stderr)
-        return 1
-
-    return _supervise_match_outcomes(args, explicit_side_b_weight)
+    return _supervise_match_outcomes(args, explicit_side_b_weight, caps)
 
 
 def _supervise_match_outcomes(
-    args: argparse.Namespace, explicit_side_b_weight: int | None,
+    args: argparse.Namespace, explicit_side_b_weight: int | None, caps: CollectionCaps,
 ) -> int:
     """Run the match-outcomes supervisor over the checked flags: 2 when a
     worker cannot start, 1 when the converted tree's conversion or the
@@ -352,12 +308,7 @@ def _supervise_match_outcomes(
     effect_records_dir = Path(effect_records) if effect_records else None
     if effect_records_dir is not None:
         print(f"Collecting effect records into {effect_records_dir}")
-        print(
-            announce_probe_state(
-                getattr(args, "probe_keywords", DEFAULT_PROBE_KEYWORDS),
-                getattr(args, "probes_per_game", DEFAULT_PROBES_PER_GAME),
-            )
-        )
+        print(caps.probe_announcement())
 
     exclude_cards = Path(args.exclude_cards) if args.exclude_cards else None
     try:
@@ -375,12 +326,12 @@ def _supervise_match_outcomes(
                     exclude_cards=exclude_cards,
                 ),
                 effect_records_dir=effect_records_dir,
-                collection_caps=_effect_collection_caps(args),
+                collection_caps=caps.as_system_properties(),
                 worker_stop=worker_stop_settings(args),
                 allow_degraded=getattr(args, "allow_degraded", False),
             ),
         )
-        supervisor.steer_directed_forks(getattr(args, "directed_fork_needs", None))
+        supervisor.steer_directed_forks(directed_fork_needs(args))
         supervisor.run()
     except (FileNotFoundError, forge_worker_pool.WorkerStartError) as exc:
         print(f"Error: {exc}", file=sys.stderr)

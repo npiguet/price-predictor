@@ -182,13 +182,13 @@ Every invariant prints the number it measured, passed or not.
 | `--outcomes-dir DIR` | `--effect-records DIR` when given, else none: one of the two is required (exit 2, `outcomes_dir_error`) | the directory `match-outcomes.txt` and `cards-played.txt` are appended to |
 | `--cards-folder DIR` | none | the converted card tree the records' keys join against (§ The conversion a collection joins against); required with `--effect-records` and refused without it, exit 2 |
 
-Startup, exit 1 naming the rule when a listed rule:
+Before any worker starts, exit 2 naming the rule when a listed rule:
 
 - has no detector declaration, or a declaration `none`;
 - has no non-base scenario variant classified into an operation;
 - is not registered in `forge-connector` (checked by one run of `DirectedRulesMain`).
 
-`--directed-fork-probability` outside (0, 1] exits 1. A `--directed-fork-probabilities` file that is missing, not `{"count_per_polarity": N, "rules": {rule: {polarity: records}}}` (the older flat map from rule to probability among them), names a rule not in `--directed-fork-rules`, or gives a rule two polarities exits 1 naming the file and the rule: the workers' tally counts a rule's kept forks, not each polarity's. With `--effect-records`, the supervisor computes each rule's probability from the file at start, and again at every status line's log scan with the forks the rule's tally lines report `kept` added to its polarity's records; each worker spawned after a scan receives that scan's `effect.directed.probability.<rule>`, and a running worker keeps the value it started with. The flags ride the cap properties
+`--directed-fork-probability` outside (0, 1] exits 2. A `--directed-fork-probabilities` file that is missing, not `{"count_per_polarity": N, "rules": {rule: {polarity: records}}}` (the older flat map from rule to probability among them), names a rule not in `--directed-fork-rules`, or gives a rule two polarities exits 2 naming the file and the rule: the workers' tally counts a rule's kept forks, not each polarity's. With `--effect-records`, the supervisor computes each rule's probability from the file at start, and again at every status line's log scan with the forks the rule's tally lines report `kept` added to its polarity's records; each worker spawned after a scan receives that scan's `effect.directed.probability.<rule>`, and a running worker keeps the value it started with. The flags ride the cap properties
 `effect.directed.fork.rules`, `effect.directed.forks.per.game`, `effect.directed.fork.probability`, `effect.directed.probability.<rule>` (one per file entry),
 `effect.count.dropped.events`, `effect.max.records.per.game`.
 
@@ -581,7 +581,7 @@ A plain `match-outcomes` (no `--effect-records`) writes no keyed record and read
 ## `python -m effects collect-altered-cards` (existing)
 
 Takes `--count-dropped-events`, `--max-records-per-game`, `--directed-fork-rules`,
-`--directed-forks-per-game` and `--directed-fork-probability` as `match-outcomes` does, with the same startup checks and exits.
+`--directed-forks-per-game` and `--directed-fork-probability` as `match-outcomes` does, with the same checks before any altered card is written; a refusal exits 1, as every collector refusal does.
 Every record carries `aimed_at` (the listed rules, or `[]`; in a steered game, the rules of its
 two decks). Before its first round and after each one it sets every listed rule's own fork probability
 from the directed forks its shards hold, counting `--steer-floor` forks per counted polarity (the `count` of

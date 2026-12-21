@@ -69,11 +69,14 @@ def _real_chosen():
 
 
 def _real_needs(tmp_path, chosen):
-    from sealed.infrastructure.directed_fork_probabilities_file import read_directed_fork_needs
+    from argparse import Namespace
+
+    from sealed.infrastructure.collection_flags import directed_fork_needs
 
     path = tmp_path / "p.json"
     path.write_text(json.dumps(forks.probabilities_document(chosen, 100)), encoding="utf-8")
-    return read_directed_fork_needs(path, list(chosen))
+    return directed_fork_needs(Namespace(
+        directed_fork_probabilities=path, directed_fork_rules=tuple(chosen)))
 
 
 def test_the_real_list_s_file_is_accepted_by_match_outcomes_at_its_counts_probabilities(

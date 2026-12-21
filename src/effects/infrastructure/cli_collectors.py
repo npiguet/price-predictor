@@ -18,7 +18,7 @@ from effects.application.collector_common import (
     CollectionFlags,
     collection_target,
 )
-from effects.domain.collection_caps import DEFAULT_RANDOM_PLAYER_PROBABILITY, CollectionCaps
+from effects.domain.collection_caps import CollectionCaps
 from effects.domain.shard_generation import UnacceptedGenerationError
 from effects.infrastructure.cli_common import (
     _LAYOUT_REFUSED,
@@ -33,14 +33,7 @@ from effects.infrastructure.cli_common import (
     exits_with,
     holdout_rule,
 )
-from sealed.infrastructure.effect_collection_flags import (
-    add_cap_flags,
-    add_directed_fork_flags,
-    announce_probe_state,
-    candidate_rate_error,
-    random_player_error,
-    rule_list,
-)
+from sealed.infrastructure.collection_flags import add_collection_flags, collection_caps
 
 
 def _collect_coverage_parser(subparsers) -> None:
@@ -82,14 +75,7 @@ def _collect_coverage_parser(subparsers) -> None:
             "Repeatable; refused when it overlaps --effect-records or another"
         ),
     )
-    parser.add_argument(
-        "--directed-fork-rules", type=rule_list, default=(),
-        help=(
-            "Comma-separated rule ids written to every record's aimed_at "
-            "(FR-009a, FR-012); a label only: this command runs no directed fork"
-        ),
-    )
-    add_cap_flags(parser)
+    add_collection_flags(parser, directed_forks="label")
 
 
 def _collect_altered_cards_parser(subparsers) -> None:
@@ -129,41 +115,20 @@ def _collect_altered_cards_parser(subparsers) -> None:
             "played again. Pass the same --seed. Repeatable; untargeted round only"
         ),
     )
-    add_cap_flags(parser)
-    # Directed forks run here as on match-outcomes, startup check included
-    # (collect_altered_cards.run); the rules also aim every record.
-    add_directed_fork_flags(parser)
-    parser.set_defaults(takes_directed_forks=True)
-
-
-def collection_caps(args: argparse.Namespace) -> CollectionCaps:
-    """The caps of a ``collect-coverage`` or ``collect-altered-cards`` run.
-
-    Every record of either is aimed (FR-009a): ``aimed_at`` lists the run's
-    ``--directed-fork-rules``, and is empty, never absent, where it names none.
-    Only ``collect-altered-cards`` takes directed forks for them (FR-012); on
-    ``collect-coverage`` the list is a label and no fork is taken.
-    """
-    rules = tuple(getattr(args, "directed_fork_rules", ()))
-    # An unset --random-player-probability is None so a share above 0 without
-    # one can be refused; with the share at 0 the worker never reads it.
-    probability = args.random_player_probability
-    return config_from_args(
-        CollectionCaps, args,
-        random_player_probability=(
-            DEFAULT_RANDOM_PLAYER_PROBABILITY if probability is None else probability
-        ),
-        aimed_at=rules,
-        directed_fork_rules=rules if getattr(args, "takes_directed_forks", False) else (),
-    )
+    # Directed forks run here as on match-outcomes, their check included; the
+    # rules also aim every record.
+    add_collection_flags(parser, directed_forks="aimed")
 
 
 def collector_config(
-    config_type: type[_Config], args: argparse.Namespace, **overrides: Any,
+    config_type: type[_Config], args: argparse.Namespace, *,
+    caps: CollectionCaps | None = None, **overrides: Any,
 ) -> _Config:
-    """A collector's config, with its corpus location, deck holdout and
-    holdout rule resolved; raises ValueError on a contradictory holdout,
-    before any worker starts."""
+    """A collector's config, with its corpus location, deck holdout, holdout
+    rule and caps resolved (``caps`` when the caller already checked the
+    flags, else ``collection_caps`` over them); raises ValueError on a
+    contradictory holdout or caps the collection flags refuse, before any
+    worker starts."""
     effect_records, deck_holdout = collection_target(CollectionFlags(
         effect_records=args.effect_records,
         exclude_cards=args.exclude_cards,
@@ -174,7 +139,7 @@ def collector_config(
     return config_from_args(
         config_type, args,
         effect_records=effect_records, deck_holdout=deck_holdout,
-        caps=collection_caps(args), holdout=holdout_rule(args),
+        caps=caps if caps is not None else collection_caps(args), holdout=holdout_rule(args),
         **overrides,
     )
 
@@ -267,12 +232,19 @@ def continues_error(config: Any) -> str | None:
     return None
 
 
-def _flag_error(args: argparse.Namespace) -> str | None:
-    """The first refusal the collector's flags earn before any config is built."""
-    return (
-        random_player_error(args) or candidate_rate_error(args)
-        or holdout_source_error(args) or steered_round_error(args)
-    )
+def _checked_caps(command: str, args: argparse.Namespace) -> CollectionCaps:
+    """The run's caps, once its flags passed every check that needs no
+    config: the collection flags' own (``collection_caps``, whether each rule
+    to fork for can fork among them, FR-014), then the holdout source and the
+    steered round."""
+    try:
+        caps = collection_caps(args)
+    except ValueError as exc:
+        raise CollectorRefusal(f"{command}: {exc}") from exc
+    error = holdout_source_error(args) or steered_round_error(args)
+    if error is not None:
+        raise CollectorRefusal(f"{command}: {error}")
+    return caps
 
 
 def _check_workers_can_start(command: str, config: Any) -> None:
@@ -327,11 +299,9 @@ def _collector_runner(command: str, config_type: type, module: str) -> Callable:
         "effects.application.steered_altered_cards.SteeredRoundStalled": 1,
     })
     def run(args: argparse.Namespace) -> int:
-        error = _flag_error(args)
-        if error is not None:
-            raise CollectorRefusal(f"{command}: {error}")
+        caps = _checked_caps(command, args)
         try:
-            config = collector_config(config_type, args)
+            config = collector_config(config_type, args, caps=caps)
         except ValueError as exc:
             raise CollectorRefusal(f"{command}: {exc}") from exc
         error = continues_error(config)
@@ -339,7 +309,7 @@ def _collector_runner(command: str, config_type: type, module: str) -> Callable:
             raise CollectorRefusal(f"{command}: {error}")
         _check_workers_can_start(command, config)
         _check_conversion(command, config)
-        print(announce_probe_state(args.probe_keywords, args.probes_per_game))
+        print(caps.probe_announcement())
         return importlib.import_module(module).run(config)
 
     run.__name__ = run.__qualname__ = f"run_{command.replace('-', '_')}"

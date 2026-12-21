@@ -249,7 +249,7 @@ def probabilities_document(chosen, count):
     """The file ``match-outcomes --directed-fork-probabilities`` reads: the
     records a polarity needs and each listed rule's records per polarity, from which
     it computes each rule's probability at start and as its workers keep
-    forks (``sealed.infrastructure.directed_fork_probabilities_file``, its one
+    forks (``sealed.infrastructure.collection_flags``, its one
     reader)."""
     return {"count_per_polarity": count, "rules": directed_polarity_records(chosen)}
 

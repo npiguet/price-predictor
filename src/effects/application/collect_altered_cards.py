@@ -74,8 +74,7 @@ from effects.domain.split import HeldOutCards
 from effects.infrastructure.altered_card_staging import claim_staging, unstage_altered_cards
 from effects.infrastructure.one_shot_workers import write_altered_card_sidecars
 from price_predictor.infrastructure.card_filenames import sanitize_card_name
-from sealed.infrastructure.directed_fork_check import directed_fork_error
-from sealed.infrastructure.effect_collection_flags import non_negative_int, positive_int
+from price_predictor.infrastructure.cli_helpers import non_negative_int, positive_int
 
 if TYPE_CHECKING:
     from effects.infrastructure.collector_connector import CollectorSupervisor
@@ -419,7 +418,6 @@ def run(config: CollectAlteredCardsConfig) -> int:
 def _collect(config: CollectAlteredCardsConfig) -> int:
     """:func:`run`'s steps, each raising :class:`CollectorAbort` once there
     is nothing left to play."""
-    _check_directed_forks(config)
     if not config.forge_cards_path.is_dir():
         logger.error(
             "No Forge card scripts at %s. This command reads the *source* "
@@ -464,17 +462,6 @@ def prepare_altered_cards(
     Forge loaded and that print no held-out text."""
     _write_sidecars(config.altered_card_scripts)
     return _keep_unheld(config, _keep_loadable(altered_cards, config.altered_card_scripts))
-
-
-def _check_directed_forks(config: CollectAlteredCardsConfig) -> None:
-    """The startup check ``match-outcomes`` runs (FR-014): aborts naming the
-    rule before any altered card is written when a listed rule cannot fork."""
-    error = directed_fork_error(
-        config.caps.directed_fork_rules, config.caps.directed_fork_probability,
-    )
-    if error is not None:
-        logger.error("collect-altered-cards: %s", error)
-        raise CollectorAbort
 
 
 def _generate(

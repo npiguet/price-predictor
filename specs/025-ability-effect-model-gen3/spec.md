@@ -92,7 +92,7 @@ State on master when this feature starts (the gen-3 record's Result):
   detectors are Python functions over finished records? → A: In the Java worker, through a
   hand-written board precondition per rule in `forge-connector`, looked up by rule id and kept
   apart from the Python record detector, which tags the fork's records afterwards like any other
-  record; `match-outcomes` exits 1 when an enabled rule has no precondition (FR-010, FR-014,
+  record; `match-outcomes` exits 2 when an enabled rule has no precondition (FR-010, FR-014,
   FR-014a).
 - Q: How does a record show it came from a directed fork or from collection aimed at a rule? → A:
   Through a new gen-3 envelope metadata field `aimed_at`, the list of rule ids the record was
@@ -341,7 +341,7 @@ score-checked before the change, and counts against `--directed-forks-per-game`.
    writes the fork's records and discards the fork.
 2. **Given** a rule in `--directed-fork-rules` whose every contrasting scenario variant is marked
    unclassifiable, or which has no board precondition in `forge-connector`, **When**
-   `match-outcomes` starts, **Then** it exits 1 naming the rule.
+   `match-outcomes` starts, **Then** it exits 2 naming the rule.
 3. **Given** one scenario variant per fork operation, **When** each is enabled in turn, **Then**
    each of the ten operations produces a fork that differs from its real twin by that one fact.
 4. **Given** a fork whose copy already disagrees with the live game's score, **When** it is
@@ -807,7 +807,7 @@ and that the reporting half never enters the control score.
   and the listed rules go to every record's `aimed_at` (FR-009a).
 - **FR-013**: Every directed fork MUST be score-checked against the live game before any change, as
   the base spec's forks are.
-- **FR-014**: `match-outcomes` and `collect-altered-cards` MUST exit 1 at startup when a rule in `--directed-fork-rules` has no
+- **FR-014**: `match-outcomes` (exit 2) and `collect-altered-cards` (exit 1, as its other flag refusals) MUST refuse before any worker starts when a rule in `--directed-fork-rules` has no
   detector, no board precondition, or none of its contrasting scenario variants is classified into an
   operation. A rule none of whose scenarios declares a taggable detector (each one `none`,
   `same_as`, or reading an event its record kind never lists) has no detector.
@@ -1500,7 +1500,7 @@ and that the reporting half never enters the control score.
   (`build-corpus`, `train-effect-model`, `evaluate-effect-model`, the knowledge probes); the corpus
   manifest carries per-rule counts, and the knowledge-probe set and rule tests are frozen for the
   corpus (`train-effect-model`); every directed-fork rule has a detector,
-  a board precondition and a built operation (`match-outcomes`, `collect-altered-cards`). A failed startup check MUST exit 1. Gates still exit 0
+  a board precondition and a built operation (`match-outcomes`, `collect-altered-cards`). A failed startup check MUST exit 1, `match-outcomes`' directed-fork check 2 (FR-014). Gates still exit 0
   after any verdict.
 
 #### Records and artifacts (root § 16)

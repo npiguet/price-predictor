@@ -60,9 +60,8 @@ from price_predictor.infrastructure.run_manifest import RunCommand, run_recorded
 from price_predictor.infrastructure.worker_stops import STOPPED_LINE, WorkerStopSettings
 from sealed.application.match_outcomes import MatchOutcomeSupervisor, MatchRunOptions
 from sealed.infrastructure.cli import build_parser
-from sealed.infrastructure.cli_match_outcomes import _effect_collection_caps
 from sealed.infrastructure.collection_conversion import check_conversion
-from sealed.infrastructure.directed_fork_check import directed_fork_error
+from sealed.infrastructure.collection_flags import collection_caps
 from tests.integration.conftest import assert_no_lost_output, require_jar
 from tests.unit.effects.builders import FIXTURE_KEYWORD_DEFINITIONS
 from tests.unit.effects.file_builders import write_vocabulary
@@ -105,9 +104,9 @@ def recycled_run(tmp_path_factory):
         "--best-of", "1", "--directed-fork-rules", ",".join(rules),
         "--directed-fork-probability", "1", "--cards-folder", str(_CARDS_FOLDER),
     ])
-    # The command's startup check, over the whole list: one DirectedRulesMain run.
-    startup_error = directed_fork_error(args.directed_fork_rules, args.directed_fork_probability)
-    assert startup_error is None, startup_error
+    # The command's flag checks, the directed-fork one over the whole list: one
+    # DirectedRulesMain run.
+    caps = collection_caps(args)
     with pytest.MonkeyPatch.context() as patch:
         # Read by the pool at its construction (module docstring).
         patch.setattr(ForgeWorkerPool, "STATUS_INTERVAL", 2 * _RUN_SECONDS)
@@ -115,7 +114,7 @@ def recycled_run(tmp_path_factory):
             worker_count=1, output_path=root / "match-outcomes.txt", best_of=1,
             options=MatchRunOptions(
                 effect_records_dir=run_dir,
-                collection_caps=_effect_collection_caps(args),
+                collection_caps=caps.as_system_properties(),
                 worker_stop=WorkerStopSettings(
                     timeout=_STOP_TIMEOUT, recycle_seconds=_RECYCLE_SECONDS,
                 ),

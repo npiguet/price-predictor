@@ -23,6 +23,7 @@ from effects.domain.card_printings import ExcludedCards
 from effects.domain.collection_caps import CollectionCaps
 from effects.domain.split import HoldoutRule
 from price_predictor.domain.worker_status import ALLOW_DEGRADED_HELP
+from price_predictor.infrastructure.cli_helpers import positive_int
 from price_predictor.infrastructure.forge_worker_pool import MAX_WORKERS, worker_count
 from price_predictor.infrastructure.worker_stops import (
     DEFAULT_RECYCLE_SECONDS,
@@ -34,7 +35,6 @@ from price_predictor.infrastructure.worker_stops import (
     stop_timeout,
 )
 from sealed.domain.manabase import compute_basic_lands
-from sealed.infrastructure.effect_collection_flags import positive_int
 
 logger = logging.getLogger(__name__)
 

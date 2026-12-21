@@ -29,7 +29,6 @@ from effects.infrastructure.cli_build_vocab import _build_vocab_parser, run_buil
 from effects.infrastructure.cli_collectors import (
     _collect_altered_cards_parser,
     _collect_coverage_parser,
-    collection_caps,
     collector_config,
     run_collect_altered_cards,
     run_collect_coverage,
@@ -72,7 +71,6 @@ from price_predictor.infrastructure.cli_run_manifest import (
     dispatch,
     tag_subcommands,
 )
-from sealed.infrastructure.effect_collection_flags import candidate_rate_error, random_player_error
 
 #: Reached through this module by other code (``cli.exits_with``,
 #: ``cli.config_from_args``, ``cli.validation_ports``, each ``run_*``).
@@ -81,14 +79,11 @@ __all__ = [
     "_exit_code",
     "add_config_flags",
     "build_parser",
-    "candidate_rate_error",
-    "collection_caps",
     "collector_config",
     "config_from_args",
     "exits_with",
     "holdout_rule",
     "main",
-    "random_player_error",
     "run_build_corpus",
     "run_build_vocab",
     "run_collect_coverage",

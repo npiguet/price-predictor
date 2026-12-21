@@ -88,14 +88,11 @@ _ALLOWED: dict[str, set[str] | None] = {
     "price_predictor.domain.directed_fork_probabilities": {"directed_fork_probability"},
     "sealed.domain.manabase": {"compute_basic_lands"},
     "sealed.infrastructure.card_files": {"ConvertedCardLocator"},
-    # The cap flags every collecting supervisor carries, one definition for
-    # match-outcomes and the effects collectors alike.
-    "sealed.infrastructure.effect_collection_flags": {
-        "add_cap_flags", "announce_probe_state", "random_player_error",
-        "candidate_rate_error", "add_directed_fork_flags", "rule_list",
-        "positive_int", "non_negative_int",
-    },
-    "sealed.infrastructure.directed_fork_check": {"directed_fork_error"},
+    # The integer argument types the collectors' config flags share.
+    "price_predictor.infrastructure.cli_helpers": {"positive_int", "non_negative_int"},
+    # The collection flags every collecting supervisor carries, one definition
+    # for match-outcomes and the effects collectors alike, with their checks.
+    "sealed.infrastructure.collection_flags": {"add_collection_flags", "collection_caps"},
     # The caps' one definition, which ``sealed`` reads too.
     "sealed.domain.collection_caps": {
         "DEFAULT_DIRECTED_FORK_PROBABILITY", "DEFAULT_DIRECTED_FORKS_PER_GAME",

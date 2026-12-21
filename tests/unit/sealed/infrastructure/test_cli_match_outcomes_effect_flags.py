@@ -8,19 +8,18 @@ turn every sealed self-play run into a collection run.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from sealed.domain.collection_caps import DEFAULT_PROBE_KEYWORDS as EFFECT_PROBE_KEYWORDS
+from sealed.domain.collection_caps import CollectionCaps
 from sealed.infrastructure.cli import build_parser
 from sealed.infrastructure.cli_match_outcomes import (
-    _effect_collection_caps,
-    check_random_player_flags,
+    checked_collection_caps,
     run_match_outcomes,
 )
-from sealed.infrastructure.effect_collection_flags import (
-    announce_probe_state,
-    candidate_rate_error,
-)
+from sealed.infrastructure.collection_flags import collection_caps
 
 #: The converted tree a collection run names; its conversion check is the
 #: subject of ``test_cli_match_outcomes_conversion.py`` and stood in here.
@@ -35,6 +34,36 @@ def parse(*argv: str):
     if "--effect-records" not in argv and "--outcomes-dir" not in argv:
         argv = (*argv, "--outcomes-dir", "sealed/plain")
     return build_parser().parse_args(argv)
+
+
+def refusal(args) -> str | None:
+    """The first refusal ``match-outcomes``' flag checks give ``args``, or None."""
+    try:
+        checked_collection_caps(args)
+    except ValueError as exc:
+        return str(exc)
+    return None
+
+
+def worker_properties(args) -> dict[str, str]:
+    """The cap flags as the ``-D`` properties the workers start with."""
+    return collection_caps(args).as_system_properties()
+
+
+def worker_registers(monkeypatch, *rules: str) -> None:
+    """Stand in for the directed-fork check's one JVM query: the worker lists
+    a board precondition for each of ``rules``."""
+    monkeypatch.setattr(
+        "price_predictor.infrastructure.jvm_processes.run_forge_worker",
+        lambda *_args, **_kwargs: SimpleNamespace(
+            returncode=0, stdout="\n".join(rules), stderr="",
+        ),
+    )
+
+
+def probe_line(keywords: str, budget: int) -> str:
+    """The startup line a run with these probe flags prints."""
+    return CollectionCaps(probe_keywords=keywords, probes_per_game=budget).probe_announcement()
 
 
 @pytest.fixture(autouse=True)
@@ -103,12 +132,12 @@ class TestCountDroppedEvents:
     def test_it_is_off_by_default(self):
         args = parse("match-outcomes")
         assert args.count_dropped_events is False
-        assert _effect_collection_caps(args)["effect.count.dropped.events"] == "false"
+        assert worker_properties(args)["effect.count.dropped.events"] == "false"
 
     def test_the_flag_reaches_the_worker_property(self):
         args = parse("match-outcomes", "--count-dropped-events")
         assert args.count_dropped_events is True
-        assert _effect_collection_caps(args)["effect.count.dropped.events"] == "true"
+        assert worker_properties(args)["effect.count.dropped.events"] == "true"
 
 
 class TestProbesAnnounceThemselves:
@@ -123,19 +152,19 @@ class TestProbesAnnounceThemselves:
     """
 
     def test_the_disabled_line_names_the_flag_that_would_enable_probes(self):
-        line = announce_probe_state("", 2)
+        line = probe_line("", 2)
         assert "DISABLED" in line
         assert "--probe-keywords" in line
 
     def test_the_disabled_line_says_the_budget_bought_nothing(self):
         """The budget's number is in the line, or it reads as a stray warning."""
-        assert "--probes-per-game 2" in announce_probe_state("", 2)
+        assert "--probes-per-game 2" in probe_line("", 2)
 
     def test_whitespace_only_keywords_still_read_as_disabled(self):
-        assert "DISABLED" in announce_probe_state("  , ,", 2)
+        assert "DISABLED" in probe_line("  , ,", 2)
 
     def test_an_enabled_run_names_the_keywords_and_the_budget(self):
-        line = announce_probe_state("trample, deathtouch", 3)
+        line = probe_line("trample, deathtouch", 3)
         assert "DISABLED" not in line
         assert "trample, deathtouch" in line
         assert "3 per game" in line
@@ -143,7 +172,7 @@ class TestProbesAnnounceThemselves:
     def test_the_default_flag_value_probes_all_eight_keywords(self):
         """Parsed defaults, not a hand-written keyword list."""
         args = parse("match-outcomes", "--effect-records", "out/")
-        line = announce_probe_state(args.probe_keywords, args.probes_per_game)
+        line = probe_line(args.probe_keywords, args.probes_per_game)
         assert "DISABLED" not in line
         for keyword in EFFECT_PROBE_KEYWORDS.split(","):
             assert keyword in line
@@ -156,14 +185,14 @@ class TestRandomPlayerFlags:
         args = parse("match-outcomes")
         assert args.random_player_share == 0.0
         assert args.random_player_probability is None
-        assert check_random_player_flags(args) is None
+        assert refusal(args) is None
 
     def test_a_complete_request_is_accepted(self):
         args = parse(
             "match-outcomes", "--effect-records", "out/",
             "--random-player-share", "0.125", "--random-player-probability", "0.25",
         )
-        assert check_random_player_flags(args) is None
+        assert refusal(args) is None
 
     @pytest.mark.parametrize(
         ("argv", "complaint"),
@@ -181,7 +210,7 @@ class TestRandomPlayerFlags:
         ],
     )
     def test_an_incomplete_or_out_of_range_request_is_refused(self, argv, complaint):
-        assert complaint in check_random_player_flags(parse("match-outcomes", *argv))
+        assert complaint in refusal(parse("match-outcomes", *argv))
 
     def test_the_refusal_happens_before_any_game(self, monkeypatch, capsys):
         """No supervisor is constructed, so no worker spawns."""
@@ -205,7 +234,7 @@ class TestDecisionSamplingRates:
             "match-outcomes", "--playability-rate", "0.5",
             "--zone-candidate-rate", "0.125", "--plain-candidate-rate", "0.25",
         )
-        properties = _effect_collection_caps(args)
+        properties = worker_properties(args)
         assert properties["effect.playability.rate"] == "0.5"
         assert properties["effect.zone.candidate.rate"] == "0.125"
         assert properties["effect.plain.candidate.rate"] == "0.25"
@@ -220,10 +249,10 @@ class TestDecisionSamplingRates:
         ],
     )
     def test_a_bad_rate_is_refused(self, argv, complaint):
-        assert complaint in candidate_rate_error(parse("match-outcomes", *argv))
+        assert complaint in refusal(parse("match-outcomes", *argv))
 
     def test_the_defaults_are_accepted(self):
-        assert candidate_rate_error(parse("match-outcomes")) is None
+        assert refusal(parse("match-outcomes")) is None
 
     def test_the_refusal_happens_before_any_game(self, monkeypatch, capsys):
         import sealed.application.match_outcomes as module
@@ -239,7 +268,7 @@ class TestDecisionSamplingRates:
 
 class TestDirectedForkFlags:
     """FR-012, FR-014: the three directed-fork flags, their properties, and
-    the startup check that exits 1 naming the rule before any game."""
+    the check that exits 2 naming the rule before any game."""
 
     def test_the_defaults_are_the_contracts(self):
         args = parse("match-outcomes")
@@ -251,8 +280,9 @@ class TestDirectedForkFlags:
         args = parse("match-outcomes", "--directed-fork-rules", "704.5f, ,702.19b")
         assert args.directed_fork_rules == ("704.5f", "702.19b")
 
-    def test_the_flags_reach_the_worker_properties(self):
-        properties = _effect_collection_caps(parse(
+    def test_the_flags_reach_the_worker_properties(self, monkeypatch):
+        worker_registers(monkeypatch, "704.5f")
+        properties = worker_properties(parse(
             "match-outcomes", "--directed-fork-rules", "704.5f",
             "--directed-forks-per-game", "1", "--directed-fork-probability", "0.5",
         ))
@@ -261,7 +291,7 @@ class TestDirectedForkFlags:
         assert properties["effect.directed.fork.probability"] == "0.5"
 
     def test_no_rule_sends_a_blank_list(self):
-        assert _effect_collection_caps(parse("match-outcomes"))[
+        assert worker_properties(parse("match-outcomes"))[
             "effect.directed.fork.rules"
         ] == ""
 
@@ -273,22 +303,20 @@ class TestDirectedForkFlags:
             raise AssertionError("a refused run must not start a supervisor")
 
         monkeypatch.setattr(module, "MatchOutcomeSupervisor", no_supervisor)
-        assert run_match_outcomes(parse("match-outcomes", *argv)) == 1
+        assert run_match_outcomes(parse("match-outcomes", *argv)) == 2
         return capsys.readouterr().err
 
-    def test_a_probability_outside_the_interval_exits_1(self, monkeypatch, capsys):
+    def test_a_probability_outside_the_interval_exits_2(self, monkeypatch, capsys):
         err = self._refused(monkeypatch, capsys, "--directed-fork-probability", "0")
         assert "--directed-fork-probability must be in (0, 1]" in err
 
-    def test_an_unknown_rule_exits_1_naming_it(self, monkeypatch, capsys):
+    def test_an_unknown_rule_exits_2_naming_it(self, monkeypatch, capsys):
         err = self._refused(monkeypatch, capsys, "--directed-fork-rules", "no-such-rule")
         assert "no-such-rule" in err
 
-    def test_an_unregistered_rule_exits_1_naming_it(self, monkeypatch, capsys):
+    def test_an_unregistered_rule_exits_2_naming_it(self, monkeypatch, capsys):
         """704.5f passes the catalogue's checks; the JVM, stubbed, lists none."""
-        import sealed.infrastructure.directed_fork_check as flags
-
-        monkeypatch.setattr(flags, "registered_directed_rules", lambda: frozenset())
+        worker_registers(monkeypatch)
         err = self._refused(monkeypatch, capsys, "--directed-fork-rules", "704.5f")
         assert "704.5f has no board precondition registered" in err
 

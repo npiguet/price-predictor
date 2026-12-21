@@ -566,17 +566,16 @@ class TestTheRunKeepsItsResolvedCapsFromTheStart:
     has them too."""
 
     def test_the_caps_are_in_the_manifest_before_the_first_worker_starts(self, tmp_path):
-        import argparse
         import json
 
         from price_predictor.infrastructure.run_manifest import RunCommand, run_recorded
-        from sealed.infrastructure.cli_match_outcomes import _effect_collection_caps
+        from sealed.domain.collection_caps import CollectionCaps
 
         records = tmp_path / "records"
-        caps = _effect_collection_caps(argparse.Namespace(
+        caps = CollectionCaps(
             playability_rate=0.5, mana_cap=3, directed_fork_rules=("704.5f",),
             directed_rule_probabilities={"704.5f": 0.75},
-        ))
+        ).as_system_properties()
         seen = {}
 
         def body():

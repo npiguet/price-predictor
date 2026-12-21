@@ -1,4 +1,4 @@
-"""Shared argparse helpers for registering dataclass-backed CLI flags."""
+"""Shared argparse helpers: dataclass-backed flags and integer argument types."""
 
 from __future__ import annotations
 
@@ -50,3 +50,21 @@ def _infer_type(annotation: typing.Any) -> typing.Callable:
     if annotation is float or annotation == "float":
         return float
     return str
+
+
+def positive_int(text: str) -> int:
+    """An integer of at least 1: a cap, a round of no decks, a target of no
+    records or no rounds before retiring is no run."""
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"must be at least 1, got {value}")
+    return value
+
+
+def non_negative_int(text: str) -> int:
+    """An integer of at least 0, for a per-game budget: a negative one is no
+    budget the worker can spend."""
+    value = int(text)
+    if value < 0:
+        raise argparse.ArgumentTypeError(f"must be at least 0, got {value}")
+    return value

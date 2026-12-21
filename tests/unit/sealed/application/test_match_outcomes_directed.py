@@ -5,13 +5,12 @@ within the run stops taking the game's budget."""
 
 from __future__ import annotations
 
-import argparse
 import json
 from unittest.mock import MagicMock
 
 from sealed.application.match_outcomes import MatchOutcomeSupervisor, MatchRunOptions
+from sealed.domain.collection_caps import CollectionCaps
 from sealed.domain.directed_fork_needs import DirectedForkNeeds, DirectedRuleNeed
-from sealed.infrastructure.cli_match_outcomes import _effect_collection_caps
 from tests.unit.sealed.conftest import FakeProcess
 from tests.unit.worker_status_line import directed_counts, status_line
 
@@ -28,10 +27,10 @@ PROPERTY = "effect.directed.probability.118.12b"
 
 
 def _supervisor(tmp_path) -> MatchOutcomeSupervisor:
-    caps = _effect_collection_caps(argparse.Namespace(
+    caps = CollectionCaps(
         directed_fork_rules=tuple(NEEDS.rules),
         directed_rule_probabilities=NEEDS.probabilities(),
-    ))
+    ).as_system_properties()
     supervisor = MatchOutcomeSupervisor(
         worker_count=1, output_path=tmp_path / "out.txt", best_of=3,
         options=MatchRunOptions(
@@ -98,8 +97,9 @@ def test_a_run_given_no_counts_keeps_its_caps_probabilities_to_the_end(tmp_path)
     from price_predictor.infrastructure.run_manifest import RunCommand, run_recorded
 
     records = tmp_path / "records"
-    caps = _effect_collection_caps(argparse.Namespace(
-        directed_fork_rules=("118.12b",), directed_rule_probabilities={"118.12b": 0.5}))
+    caps = CollectionCaps(
+        directed_fork_rules=("118.12b",), directed_rule_probabilities={"118.12b": 0.5},
+    ).as_system_properties()
 
     def body():
         supervisor = MatchOutcomeSupervisor(

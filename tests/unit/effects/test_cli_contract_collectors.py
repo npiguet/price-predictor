@@ -9,7 +9,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, fields, replace
 from pathlib import Path
-from unittest.mock import MagicMock
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -23,6 +24,7 @@ from price_predictor.infrastructure.forge_classpath import (
     check_worker_prerequisites as real_check_worker_prerequisites,
 )
 from sealed.infrastructure.cli import build_parser as sealed_parser
+from sealed.infrastructure.collection_flags import collection_caps
 from tests.unit.conversion_fixtures import STAND_IN_CONVERSION, TREES_CONVERSION
 
 #: Every cap and its default, read off the dataclass the workers receive.
@@ -54,6 +56,25 @@ def parse(*argv: str):
     return build_parser().parse_args(argv)
 
 
+def caps_refusal(args) -> str | None:
+    """Why the collector's caps flags are refused, or None."""
+    try:
+        collection_caps(args)
+    except ValueError as exc:
+        return str(exc)
+    return None
+
+
+#: Where the directed-fork check asks the connector for its registered rules.
+RUN_FORGE_WORKER = "price_predictor.infrastructure.jvm_processes.run_forge_worker"
+
+
+def worker_registering(*rules: str):
+    """Stands in for the directed-fork check's one JVM query: the worker lists
+    a board precondition for each of ``rules``."""
+    listed = SimpleNamespace(returncode=0, stdout="\n".join(rules), stderr="")
+    return patch(RUN_FORGE_WORKER, return_value=listed)
+
 #: Stands in for the JAR, ``java`` and input-file check, which a
 #: unit test must not make depend on a built connector.
 PREREQUISITES = "price_predictor.infrastructure.forge_classpath.check_worker_prerequisites"
@@ -61,8 +82,6 @@ PREREQUISITES = "price_predictor.infrastructure.forge_classpath.check_worker_pre
 
 @pytest.fixture(autouse=True)
 def _workers_could_start():
-    from unittest.mock import patch
-
     with (
         patch(PREREQUISITES) as check,
         patch(TREES_CONVERSION, return_value=STAND_IN_CONVERSION),
@@ -139,8 +158,6 @@ class TestSharedCapFlags:
         by the resolution, fails here. ``aimed_at`` is the run's empty list
         (FR-009a). The literal contract values are pinned once, in
         ``test_collection_caps.py``."""
-        from effects.infrastructure.cli import collection_caps
-
         caps = collection_caps(parse(command))
         assert caps == replace(CollectionCaps(), aimed_at=())
         assert caps.as_system_properties() == replace(
@@ -158,6 +175,13 @@ class TestSharedCapFlags:
         "directed_forks_per_game": ("3", "3"), "directed_fork_probability": ("1", "1.0"),
         "max_records_per_game": ("300", "300"),
     }
+    #: The flags a cap's override is refused without: a random player needs
+    #: its ``P``, and a bucket rate a stage-1 share at least as large.
+    COMPANIONS = {
+        "random_player_share": ["--random-player-probability", "0.25"],
+        "zone_candidate_rate": ["--playability-rate", "0.5"],
+        "plain_candidate_rate": ["--playability-rate", "0.5"],
+    }
 
     @pytest.mark.parametrize(("command", "name"), [
         (command, f.name) for f in fields(CollectionCaps)
@@ -169,15 +193,13 @@ class TestSharedCapFlags:
         """One test over every ``CollectionCaps`` field and both collectors
         (the directed caps on ``collect-altered-cards`` alone), so a new cap without
         a flag, or a flag reaching no property, fails by name."""
-        from effects.infrastructure.cli import collection_caps
-
         assert name in self.OVERRIDES, f"no override listed for the new cap {name}"
         value, written = self.OVERRIDES[name]
         flag = "--" + name.replace("_", "-")
         argv = [flag] if value is None else [flag, value]
-        if name == "random_player_share":
-            argv += ["--random-player-probability", "0.25"]
-        properties = collection_caps(parse(command, *argv)).as_system_properties()
+        argv += self.COMPANIONS.get(name, [])
+        with worker_registering("704.5f", "702.19b"):
+            properties = collection_caps(parse(command, *argv)).as_system_properties()
         key = "effect." + name.replace("_", ".")
         assert properties[key] == written
         assert properties[key] != CollectionCaps().as_system_properties()[key]
@@ -213,19 +235,13 @@ class TestDecisionSamplingOnTheCollectors:
         (("--zone-candidate-rate", "-0.1"), "between 0 and 1"),
     ])
     def test_a_bad_rate_is_refused(self, argv, message):
-        from effects.infrastructure.cli import candidate_rate_error
-
-        assert message in candidate_rate_error(parse("collect-coverage", *argv))
+        assert message in caps_refusal(parse("collect-coverage", *argv))
 
     def test_the_defaults_are_accepted(self):
-        from effects.infrastructure.cli import candidate_rate_error
-
-        assert candidate_rate_error(parse("collect-coverage")) is None
+        assert caps_refusal(parse("collect-coverage")) is None
 
     @COLLECTORS
     def test_a_bad_rate_starts_no_worker(self, command, module, runner, caplog):
-        from unittest.mock import patch
-
         with patch(module) as collect:
             assert runner(parse(command, "--zone-candidate-rate", "0.5")) == 1
         collect.assert_not_called()
@@ -248,14 +264,10 @@ class TestTheRandomPlayerOnTheCollectors:
          "between 0 and 1"),
     ])
     def test_a_bad_combination_is_refused(self, argv, message):
-        from effects.infrastructure.cli import random_player_error
-
-        assert message in random_player_error(parse("collect-coverage", *argv))
+        assert message in caps_refusal(parse("collect-coverage", *argv))
 
     def test_a_share_with_its_probability_is_accepted(self):
-        from effects.infrastructure.cli import random_player_error
-
-        assert random_player_error(parse(
+        assert caps_refusal(parse(
             "collect-coverage", "--random-player-share", "0.5",
             "--random-player-probability", "0.5",
         )) is None
@@ -264,8 +276,6 @@ class TestTheRandomPlayerOnTheCollectors:
     def test_a_share_without_a_probability_starts_no_worker(
         self, command, module, runner, caplog,
     ):
-        from unittest.mock import patch
-
         with patch(module) as collect:
             assert runner(parse(command, "--random-player-share", "0.5")) == 1
         collect.assert_not_called()
@@ -280,8 +290,6 @@ class TestOneHoldoutSource:
     ):
         """``--split-from`` beside ``--exclude-cards`` names one holdout twice;
         both collectors say so as a message, never a traceback."""
-        from unittest.mock import patch
-
         with patch(module) as collect:
             assert runner(parse(
                 command, "--split-from", "latest.pt", "--exclude-cards", "h.txt",
@@ -305,8 +313,6 @@ class TestCollectAlteredCardsHoldoutRule:
         assert parse("collect-altered-cards").cards_folders == build_corpus.cards_folders
 
     def test_the_flags_reach_the_config(self):
-        from unittest.mock import patch
-
         from effects.domain.split import HoldoutRule
         from effects.infrastructure.cli import run_collect_altered_cards
 
@@ -346,8 +352,6 @@ class TestTheWordingRound:
         assert parse("collect-coverage").wording_cards is None
 
     def test_the_list_reaches_the_config(self):
-        from unittest.mock import patch
-
         with patch("effects.application.collect_coverage.run", return_value=0) as collect:
             assert run_collect_coverage(parse(
                 "collect-coverage", "--wording-cards", "any-target.txt",
@@ -356,8 +360,6 @@ class TestTheWordingRound:
         assert collect.call_args.args[0].wording_cards == Path("any-target.txt")
 
     def test_beside_only_cards_it_is_refused_before_any_worker(self, caplog):
-        from unittest.mock import patch
-
         with patch("effects.application.collect_coverage.run") as collect:
             assert run_collect_coverage(parse(
                 "collect-coverage", "--wording-cards", "w.txt", "--only-cards", "h.txt",
@@ -378,15 +380,11 @@ class TestEveryCollectorRecordIsAimed:
 
     @pytest.mark.parametrize("command", ["collect-coverage", "collect-altered-cards"])
     def test_a_run_naming_no_rule_is_aimed_at_none(self, command):
-        from effects.infrastructure.cli import collection_caps
-
         caps = collection_caps(parse(command))
         assert caps.aimed_at == ()
         assert caps.as_system_properties()["effect.aimed.at"] == ""
 
     def test_the_listed_rules_reach_the_worker_property(self):
-        from effects.infrastructure.cli import collection_caps
-
         caps = collection_caps(parse(
             "collect-coverage", "--directed-fork-rules", "704.5f, 702.19b",
         ))
@@ -397,8 +395,6 @@ class TestEveryCollectorRecordIsAimed:
         assert parse("collect-coverage", "--directed-fork-rules", "").directed_fork_rules == ()
 
     def test_the_rules_reach_the_config_the_collector_runs(self):
-        from unittest.mock import patch
-
         with patch("effects.application.collect_coverage.run", return_value=0) as collect:
             assert run_collect_coverage(parse(
                 "collect-coverage", "--directed-fork-rules", "704.5f",
@@ -408,8 +404,6 @@ class TestEveryCollectorRecordIsAimed:
 
     def test_the_label_takes_no_startup_check(self):
         """A rule no detector knows still runs: no directed fork is taken."""
-        from unittest.mock import patch
-
         with patch("effects.application.collect_coverage.run", return_value=0) as collect:
             assert run_collect_coverage(parse(
                 "collect-coverage", "--directed-fork-rules", "no-such-rule",
@@ -424,12 +418,11 @@ class TestDirectedForksOnCollectAlteredCards:
     directed forks and aim every record."""
 
     def test_the_flags_reach_the_worker_properties(self):
-        from effects.infrastructure.cli import collection_caps
-
-        caps = collection_caps(parse(
-            "collect-altered-cards", "--directed-fork-rules", "704.5f,702.19b",
-            "--directed-forks-per-game", "3", "--directed-fork-probability", "1",
-        ))
+        with worker_registering("704.5f", "702.19b"):
+            caps = collection_caps(parse(
+                "collect-altered-cards", "--directed-fork-rules", "704.5f,702.19b",
+                "--directed-forks-per-game", "3", "--directed-fork-probability", "1",
+            ))
         properties = caps.as_system_properties()
         assert properties["effect.directed.fork.rules"] == "704.5f,702.19b"
         assert properties["effect.directed.forks.per.game"] == "3"
@@ -439,8 +432,6 @@ class TestDirectedForksOnCollectAlteredCards:
     def test_collect_coverage_takes_only_the_label(self):
         """No directed fork runs on a coverage round: its rules aim the
         records and reach no fork property."""
-        from effects.infrastructure.cli import collection_caps
-
         with pytest.raises(SystemExit):
             parse("collect-coverage", "--directed-forks-per-game", "3")
         with pytest.raises(SystemExit):
@@ -451,9 +442,8 @@ class TestDirectedForksOnCollectAlteredCards:
         assert caps.aimed_at == ("704.5f",)
 
     def test_the_rules_reach_the_config_the_collector_checks(self):
-        from unittest.mock import patch
-
-        with patch("effects.application.collect_altered_cards.run", return_value=0) as collect:
+        with patch("effects.application.collect_altered_cards.run", return_value=0) as collect, \
+                worker_registering("704.5f"):
             assert run_collect_altered_cards(parse(
                 "collect-altered-cards", "--directed-fork-rules", "704.5f",
                 "--exclude-cards", "h.txt",
@@ -470,8 +460,6 @@ class TestAHoldoutSourceIsRequired:
     def test_no_holdout_source_exits_1_before_any_worker(
         self, command, module, runner, caplog,
     ):
-        from unittest.mock import patch
-
         with patch(module) as collect:
             assert runner(parse(command)) == 1
         collect.assert_not_called()
@@ -483,16 +471,12 @@ class TestAHoldoutSourceIsRequired:
         ("--exclude-cards", "h.txt"), ("--split-from", "latest.pt"),
     ])
     def test_any_one_source_is_enough(self, command, module, runner, source):
-        from unittest.mock import patch
-
         with patch(module, return_value=0) as collect:
             assert runner(parse(command, *source)) == 0
         collect.assert_called_once()
 
     @COLLECTORS
     def test_a_training_corpus_is_a_source(self, command, module, runner, tmp_path):
-        from unittest.mock import patch
-
         (tmp_path / "holdout-cards.txt").write_text("fire\n", encoding="utf-8")
         with patch(module, return_value=0) as collect:
             assert runner(parse(command, "--training-corpus", str(tmp_path))) == 0
@@ -500,8 +484,6 @@ class TestAHoldoutSourceIsRequired:
 
     def test_the_held_out_round_needs_none(self):
         """``--only-cards`` decks the held-out cards on purpose."""
-        from unittest.mock import patch
-
         with patch("effects.application.collect_coverage.run", return_value=0) as collect:
             assert run_collect_coverage(parse("collect-coverage", "--only-cards", "h.txt")) == 0
         collect.assert_called_once()
@@ -515,8 +497,6 @@ class TestWorkersMustBeAbleToStart:
     def test_a_missing_prerequisite_exits_1_before_any_worker(
         self, command, module, runner, startup_probe,
     ):
-        from unittest.mock import patch
-
         startup_probe.prerequisites.side_effect = FileNotFoundError("Connector JAR not found")
         with patch(module) as collect:
             assert runner(parse(command, "--exclude-cards", "h.txt")) == 1
@@ -527,8 +507,6 @@ class TestWorkersMustBeAbleToStart:
     def test_the_list_files_are_checked(
         self, command, module, runner, _workers_could_start,
     ):
-        from unittest.mock import patch
-
         with patch(module, return_value=0):
             runner(parse(command, "--exclude-cards", "h.txt"))
         files = _workers_could_start.call_args.kwargs["files"]
@@ -536,8 +514,6 @@ class TestWorkersMustBeAbleToStart:
 
     @COLLECTORS
     def test_a_pool_that_cannot_start_exits_1(self, command, module, runner, caplog):
-        from unittest.mock import patch
-
         from price_predictor.infrastructure.forge_worker_pool import WorkerStartError
 
         with patch(module, side_effect=WorkerStartError("every slot failed")):
@@ -562,8 +538,6 @@ class TestTheAlteredCardRounds:
             parse("collect-altered-cards", "--round", "sideways")
 
     def test_the_flags_reach_the_config(self, tmp_path):
-        from unittest.mock import patch
-
         counts = tmp_path / "counts.json"
         counts.write_text('{"generation": "gen-3", "rules": {}}', encoding="utf-8")
         with patch("effects.application.collect_altered_cards.run", return_value=0) as collect:
@@ -585,8 +559,6 @@ class TestTheSteeredRoundNeedsGen3Counts:
     with a counts file holding gen-2 records."""
 
     def _refused(self, caplog, *argv) -> None:
-        from unittest.mock import patch
-
         with patch("effects.application.collect_altered_cards.run") as collect:
             assert run_collect_altered_cards(parse(
                 "collect-altered-cards", "--exclude-cards", "h.txt", "--round", "steered", *argv,
@@ -612,8 +584,6 @@ class TestTheSteeredRoundNeedsGen3Counts:
         self._refused(caplog, "--rule-counts", str(tmp_path / "none.json"))
 
     def test_the_untargeted_round_reads_no_counts(self):
-        from unittest.mock import patch
-
         with patch("effects.application.collect_altered_cards.run", return_value=0):
             args = parse("collect-altered-cards", "--exclude-cards", "h.txt")
             assert run_collect_altered_cards(args) == 0
@@ -663,8 +633,6 @@ class TestTheBounds:
         self, command, module, runner, _workers_could_start,
     ):
         """A missing ``--wording-cards`` or ``--split-from`` was a traceback."""
-        from unittest.mock import patch
-
         with patch(module, return_value=0):
             runner(parse(command, "--split-from", "latest.pt"))
         files = _workers_could_start.call_args.kwargs["files"]
@@ -672,8 +640,6 @@ class TestTheBounds:
         assert "--wording-cards" in files
 
     def test_a_missing_wording_list_exits_1_naming_it(self, tmp_path, caplog):
-        from unittest.mock import patch
-
         def files_only(*, files):
             """The real check of the list files, without the JAR and java."""
             with patch("price_predictor.infrastructure.forge_classpath.resolve_connector_jar"), \
@@ -700,8 +666,6 @@ class TestCountFrom:
         assert parse("collect-coverage").count_from is None
 
     def test_the_directories_reach_the_config(self, tmp_path):
-        from unittest.mock import patch
-
         first, second = tmp_path / "a", tmp_path / "b"
         first.mkdir()
         second.mkdir()
@@ -714,8 +678,6 @@ class TestCountFrom:
         assert collect.call_args.args[0].count_from == (first, second)
 
     def test_the_run_s_own_directory_is_refused(self, tmp_path, caplog):
-        from unittest.mock import patch
-
         (tmp_path / "records").mkdir()
         with patch("effects.application.collect_coverage.run") as collect:
             assert run_collect_coverage(parse(
@@ -745,8 +707,6 @@ class TestContinues:
         assert parse("collect-altered-cards").continues is None
 
     def test_the_run_ids_reach_the_config(self, tmp_path):
-        from unittest.mock import patch
-
         records = self._records_of(tmp_path, "u-1")
         with patch("effects.application.collect_altered_cards.run", return_value=0) as collect:
             assert run_collect_altered_cards(parse(
@@ -756,8 +716,6 @@ class TestContinues:
         assert collect.call_args.args[0].continues == ("u-1",)
 
     def test_a_run_id_with_no_shard_is_refused(self, tmp_path, caplog):
-        from unittest.mock import patch
-
         records = self._records_of(tmp_path, "u-1")
         with patch("effects.application.collect_altered_cards.run") as collect:
             assert run_collect_altered_cards(parse(
@@ -768,8 +726,6 @@ class TestContinues:
         assert "--continues u-2: no shard" in caplog.text
 
     def test_the_steered_round_is_refused(self, tmp_path, caplog):
-        from unittest.mock import patch
-
         records = self._records_of(tmp_path, "u-1")
         counts = tmp_path / "counts.json"
         counts.write_text('{"generation": "gen-3", "rules": {}}', encoding="utf-8")
@@ -819,8 +775,6 @@ class TestTheWorkerStopFlags:
 
     @COLLECTORS
     def test_the_values_reach_the_supervisor_s_settings(self, command, module, runner):
-        from unittest.mock import patch
-
         from price_predictor.infrastructure.worker_stops import WorkerStopSettings
 
         with patch(module, return_value=0) as collect:

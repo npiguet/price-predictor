@@ -97,17 +97,38 @@ class CollectionCaps:
                 )
 
     def as_system_properties(self) -> dict[str, str]:
-        """The `-D effect.*` properties the worker reads them back from."""
-        properties = {
-            property_name(field.name): _property_value(getattr(self, field.name))
-            for field in fields(self)
-            if field.name not in ("aimed_at", "directed_rule_probabilities")
-        }
-        properties.update(directed_rule_probability_properties(
-            self.directed_rule_probabilities))
+        """The `-D effect.*` properties the worker reads them back from, the
+        directed rules' own probabilities just ahead of the directed-fork
+        rules, ``aimed_at`` last."""
+        properties: dict[str, str] = {}
+        for spec in fields(self):
+            if spec.name == "directed_fork_rules":
+                properties.update(directed_rule_probability_properties(
+                    self.directed_rule_probabilities))
+            if spec.name not in ("aimed_at", "directed_rule_probabilities"):
+                properties[property_name(spec.name)] = _property_value(getattr(self, spec.name))
         if self.aimed_at is not None:
             properties[property_name("aimed_at")] = ",".join(self.aimed_at)
         return properties
+
+    def probe_announcement(self) -> str:
+        """The startup line every collecting supervisor prints about probes.
+
+        ``--probes-per-game`` reads like the switch and is not, so a run that
+        empties ``--probe-keywords`` collects no probe evidence and nothing else
+        says so until gate 2 has nothing to check.
+        """
+        named = [word.strip() for word in self.probe_keywords.split(",") if word.strip()]
+        if not named:
+            return (
+                "Damage-step probes DISABLED: --probe-keywords is empty, so the "
+                f"--probes-per-game {self.probes_per_game} budget buys no fork at all. "
+                "Pass --probe-keywords <keyword>[,<keyword>...] to take any."
+            )
+        return (
+            f"Damage-step probes: up to {self.probes_per_game} per game on "
+            f"{', '.join(named)}"
+        )
 
 
 def property_name(field_name: str) -> str:

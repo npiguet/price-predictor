@@ -1,8 +1,6 @@
-"""The startup check of the directed-fork flags (FR-014).
-
-Shared by ``sealed match-outcomes`` and ``effects collect-altered-cards``. Loads no
-torch.
-"""
+"""Whether the rules ``--directed-fork-rules`` lists can fork (FR-014): the
+check ``sealed match-outcomes`` and ``effects collect-altered-cards`` run over
+their flags, before any game."""
 
 from __future__ import annotations
 
@@ -20,7 +18,7 @@ _DETECTOR_RANK = {"missing": 0, "none": 1, "untaggable": 2, "same_as": 3, "decla
 #: The scenarios whose declaration names an event its record kind never
 #: lists (the effects package's ``DetectorIndex.untaggable``, read off its
 #: emittable-events table): no record of theirs can be tagged.
-#: ``test_directed_fork_flags.py`` pins this set to that index over the real
+#: ``test_directed_fork_readiness.py`` pins this set to that index over the real
 #: catalogue.
 UNTAGGABLE_SCENARIOS = frozenset({"104.4c-1"})
 
@@ -83,7 +81,7 @@ def rule_readiness(rules_dir: Path = DEFAULT_RULES_DIR) -> dict[str, tuple[str, 
     scenario variant's operation is an object.
 
     Read here rather than through ``effects.infrastructure.rules_catalogue_io``,
-    which this package may not import; ``test_directed_fork_flags.py`` pins the
+    which this package may not import; ``test_directed_fork_readiness.py`` pins the
     two readings together over the real catalogue.
     """
     readiness = _Readiness()
@@ -180,17 +178,16 @@ def _registration_error(
     return None
 
 
-def directed_fork_error(
+def check_directed_forks(
     rules: Sequence[str],
-    probability: float,
     *,
     rules_dir: Path = DEFAULT_RULES_DIR,
     registered: Callable[[], frozenset[str]] | None = None,
-) -> str | None:
-    """Why the directed-fork flags cannot run, naming the rule, or None when
-    they can (FR-014): the startup check of ``match-outcomes`` and
-    ``collect-altered-cards``, never of ``collect-coverage``, whose
-    ``--directed-fork-rules`` is a label only.
+) -> None:
+    """Raise ValueError naming the first listed rule that cannot fork
+    (FR-014): the check of ``match-outcomes`` and ``collect-altered-cards``,
+    never of ``collect-coverage``, whose ``--directed-fork-rules`` is a label
+    only.
 
     A listed rule needs a detector declared in its scenarios (not ``none``,
     not ``same_as``, not one only for an event its record never lists),
@@ -200,8 +197,8 @@ def directed_fork_error(
     pass, and not at all when no rule is listed; ``registered`` replaces that
     query, for a test.
     """
-    if not 0.0 < probability <= 1.0:
-        return f"--directed-fork-probability must be in (0, 1], got {probability}"
     if not rules:
-        return None
-    return _catalogue_error(rules, rules_dir) or _registration_error(rules, registered)
+        return
+    error = _catalogue_error(rules, rules_dir) or _registration_error(rules, registered)
+    if error is not None:
+        raise ValueError(error)

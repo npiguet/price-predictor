@@ -365,13 +365,12 @@ class TestMatchWorkerConnectorRandomPlayer:
     """The random-player knobs ride the caps dict to the worker (FR-021)."""
 
     def test_both_properties_reach_the_command_line(self, tmp_path, stub_classpath):
-        import argparse
 
-        from sealed.infrastructure.cli_match_outcomes import _effect_collection_caps
+        from sealed.domain.collection_caps import CollectionCaps
 
-        caps = _effect_collection_caps(argparse.Namespace(
+        caps = CollectionCaps(
             random_player_share=0.125, random_player_probability=0.25,
-        ))
+        ).as_system_properties()
         connector = MatchWorkerConnector()
         with patch("subprocess.Popen") as mock_popen:
             mock_popen.return_value = MagicMock()

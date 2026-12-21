@@ -44,8 +44,8 @@ from effects.domain.coverage import (
     deck_weights,
     rank_by_consult,
 )
+from price_predictor.infrastructure.cli_helpers import positive_int
 from price_predictor.infrastructure.run_manifest import refused_run_ids
-from sealed.infrastructure.effect_collection_flags import positive_int
 
 if TYPE_CHECKING:
     from effects.infrastructure.converted_trees import ConvertedTrees
