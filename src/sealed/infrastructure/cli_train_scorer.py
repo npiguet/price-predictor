@@ -9,12 +9,7 @@ from pathlib import Path
 
 from sealed.application.train_scorer import TrainScorerConfig
 from sealed.infrastructure.cli_common import _add_card_embeddings_path, _missing_paths_error
-from sealed.infrastructure.cli_resume import (
-    RESUMED_ENTRIES,
-    ResumableFlags,
-    require_resumed_training_config,
-    resolve_resumable_args,
-)
+from sealed.infrastructure.resume import ResumableFlags
 
 _TRAIN_SCORER_ARCHITECTURE_FLAGS: tuple[str, ...] = (
     "n_layers", "n_heads", "n_seeds", "d_ff", "mlp_hidden", "dropout",
@@ -222,7 +217,9 @@ _PATH_FIELDS: frozenset[str] = frozenset({
     "encoder_checkpoint", "scorer_checkpoint", "resume",
 })
 
-_RESUMABLE_FLAGS = ResumableFlags(_RESUMABLE_FLAG_NAMES, _PATH_FIELDS)
+_RESUMABLE_FLAGS = ResumableFlags(
+    _RESUMABLE_FLAG_NAMES, _PATH_FIELDS, required=("card_encoder_lr",),
+)
 
 #: The path flags a fresh run must give: a resumed run inherits them from its checkpoint.
 _SCORER_REQUIRED_PATHS: tuple[str, ...] = ("outcomes_path", "cards_path", "checkpoint_dir")
@@ -431,9 +428,7 @@ def _load_scorer_checkpoints(args: argparse.Namespace) -> _ResumedScorer | int:
     try:
         if args.resume is not None:
             loaded = ScorerStore().load_checkpoint(Path(args.resume))
-            require_resumed_training_config(
-                loaded.training_config, Path(args.resume), (*RESUMED_ENTRIES, "card_encoder_lr"),
-            )
+            _RESUMABLE_FLAGS.check_resumed(loaded.training_config, Path(args.resume))
             resumed = _ResumedScorer(loaded.training_config, loaded.encoder_state_dict is not None)
         if args.scorer_checkpoint is not None:
             ScorerStore().load_checkpoint(Path(args.scorer_checkpoint))
@@ -489,9 +484,8 @@ def run_train_scorer(args: argparse.Namespace) -> int:
     if missing_err is not None:
         return missing_err
 
-    resolved = resolve_resumable_args(
+    resolved = _RESUMABLE_FLAGS.resolve(
         args,
-        _RESUMABLE_FLAGS,
         config_cls=TrainScorerConfig,
         resumed_config=resumed.training_config,
     )

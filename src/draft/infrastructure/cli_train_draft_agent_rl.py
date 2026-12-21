@@ -12,7 +12,7 @@ from draft.infrastructure.cli_common import (
     _load_resumed_run,
     _require_trainer_paths,
 )
-from sealed.infrastructure.cli_resume import ResumableFlags
+from sealed.infrastructure.resume import ResumableFlags
 
 # RL trainer resumable scalar flags (resolved CLI > resumed training_config >
 # dataclass default). learner_agents / critic_corpus / paths handled specially.
@@ -38,11 +38,9 @@ def _resolve_train_agent_rl_config(
 ):
     """Build TrainDraftAgentRLConfig with resume precedence (CLI > resumed > default)."""
     from draft.application.train_draft_agent_rl import TrainDraftAgentRLConfig
-    from sealed.infrastructure.cli_resume import resolve_resumable_args
 
-    resolved = resolve_resumable_args(
+    resolved = _RL_RESUMABLE_FLAGS.resolve(
         args,
-        _RL_RESUMABLE_FLAGS,
         config_cls=TrainDraftAgentRLConfig,
         resumed_config=resumed_training_config,
     )
@@ -260,7 +258,7 @@ def run_train_draft_agent_rl(args: argparse.Namespace) -> int:
         return 2
 
     # On --resume, inherit settings from the checkpoint's training_config.
-    resumed = _load_resumed_run(args)
+    resumed = _load_resumed_run(args, _RL_RESUMABLE_FLAGS)
     if resumed is None:
         return 2
 

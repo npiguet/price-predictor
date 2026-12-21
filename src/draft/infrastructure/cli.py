@@ -32,7 +32,7 @@ from price_predictor.infrastructure.cli_run_manifest import (
     labelled_paths,
     tag_subcommands,
 )
-from sealed.infrastructure.resume_inputs import inherited_paths, recorded_training_config
+from sealed.infrastructure.resume import resumed_input_paths
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -78,9 +78,11 @@ def _offline_training_inputs(args: argparse.Namespace) -> list[str | Path | None
     its checkpoint recorded for those not given."""
     from draft.infrastructure.draft_agent_store import DraftAgentStore
 
-    recorded = recorded_training_config(DraftAgentStore().load_checkpoint, args.resume)
     return [
-        *inherited_paths(args, ("drafts_path", "cards_path", "card_embeddings_path"), recorded),
+        *resumed_input_paths(
+            args, ("drafts_path", "cards_path", "card_embeddings_path"),
+            DraftAgentStore().load_checkpoint,
+        ),
         args.resume, args.checkpoint,
     ]
 

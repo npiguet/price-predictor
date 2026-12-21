@@ -12,7 +12,7 @@ from draft.infrastructure.cli_common import (
     _load_resumed_run,
     _require_trainer_paths,
 )
-from sealed.infrastructure.cli_resume import ResumableFlags
+from sealed.infrastructure.resume import ResumableFlags
 
 # Architecture flags forbidden alongside --resume / --checkpoint (SC-006); they
 # register with default=None so "was it supplied?" is detectable.
@@ -46,11 +46,9 @@ def _resolve_train_agent_config(
 ):
     """Build TrainDraftAgentConfig with resume precedence (CLI > resumed > default)."""
     from draft.application.train_draft_agent import TrainDraftAgentConfig
-    from sealed.infrastructure.cli_resume import resolve_resumable_args
 
-    resolved = resolve_resumable_args(
+    resolved = _RESUMABLE_FLAGS.resolve(
         args,
-        _RESUMABLE_FLAGS,
         config_cls=TrainDraftAgentConfig,
         resumed_config=resumed_training_config,
     )
@@ -261,7 +259,7 @@ def run_train_draft_agent(args: argparse.Namespace) -> int:
 
     # On --resume, inherit the run's settings from its checkpoint; CLI flags
     # override. (--checkpoint is a fresh run from weights only, so no inherit.)
-    resumed = _load_resumed_run(args)
+    resumed = _load_resumed_run(args, _RESUMABLE_FLAGS)
     if resumed is None:
         return 2
 

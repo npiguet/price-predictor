@@ -8,12 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from sealed.infrastructure.cli_common import _add_card_embeddings_path, _missing_paths_error
-from sealed.infrastructure.cli_resume import (
-    RESUMED_ENTRIES,
-    ResumableFlags,
-    require_resumed_training_config,
-    resolve_resumable_args,
-)
+from sealed.infrastructure.resume import ResumableFlags
 
 
 def _build_train_picker_parser(subparsers) -> None:
@@ -370,7 +365,7 @@ def _load_resumed_picker(args: argparse.Namespace) -> _ResumedPicker | int:
         return _ResumedPicker()
     try:
         resumed = PickerStore().load_checkpoint(Path(args.resume))
-        require_resumed_training_config(resumed.training_config, Path(args.resume), RESUMED_ENTRIES)
+        _RESUMABLE_PICKER_FLAGS.check_resumed(resumed.training_config, Path(args.resume))
     except (FileNotFoundError, MissingCheckpointEntry) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
@@ -380,9 +375,8 @@ def _load_resumed_picker(args: argparse.Namespace) -> _ResumedPicker | int:
 def _resolve_picker_args(args: argparse.Namespace, resumed: _ResumedPicker) -> dict:
     from sealed.application.train_picker import TrainPickerConfig
 
-    return resolve_resumable_args(
+    return _RESUMABLE_PICKER_FLAGS.resolve(
         args,
-        _RESUMABLE_PICKER_FLAGS,
         config_cls=TrainPickerConfig,
         resumed_config=resumed.training_config,
     )

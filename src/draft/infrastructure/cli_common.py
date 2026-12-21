@@ -6,6 +6,10 @@ import argparse
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from sealed.infrastructure.resume import ResumableFlags
 
 
 def _add_card_embeddings_path(parser: argparse.ArgumentParser, *, resumable: bool = False) -> None:
@@ -44,18 +48,17 @@ class _ResumedRun:
     training_config: dict | None
 
 
-def _load_resumed_run(args: argparse.Namespace) -> _ResumedRun | None:
+def _load_resumed_run(args: argparse.Namespace, flags: ResumableFlags) -> _ResumedRun | None:
     """The run ``--resume`` names, or None after printing the error when its
     checkpoint is missing."""
     if args.resume is None:
         return _ResumedRun(training_config=None)
     from draft.infrastructure.draft_agent_store import DraftAgentStore
     from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
-    from sealed.infrastructure.cli_resume import RESUMED_ENTRIES, require_resumed_training_config
 
     try:
         resumed = DraftAgentStore().load_checkpoint(Path(args.resume))
-        require_resumed_training_config(resumed.training_config, Path(args.resume), RESUMED_ENTRIES)
+        flags.check_resumed(resumed.training_config, Path(args.resume))
     except (FileNotFoundError, MissingCheckpointEntry) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return None

@@ -83,11 +83,10 @@ def test_train_picker_reads_the_embeddings_where_the_flag_says(monkeypatch, tmp_
 
 def test_a_resumed_trainer_keeps_the_embeddings_it_ran_on():
     from sealed.application.train_scorer import TrainScorerConfig
-    from sealed.infrastructure.cli_resume import resolve_resumable_args
 
     args = cli.build_parser().parse_args(["train-scorer"])
-    resolved = resolve_resumable_args(
-        args, cli_train_scorer._RESUMABLE_FLAGS, config_cls=TrainScorerConfig,
+    resolved = cli_train_scorer._RESUMABLE_FLAGS.resolve(
+        args, config_cls=TrainScorerConfig,
         resumed_config={"card_embeddings_path": _CACHE},
     )
     assert resolved["card_embeddings_path"] == Path(_CACHE)
