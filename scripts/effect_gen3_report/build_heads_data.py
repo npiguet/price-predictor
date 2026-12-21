@@ -88,18 +88,33 @@ def _gap_reason(name: str, role: str, lookup: dict, reasons: dict[str, str]) -> 
     return f"maps to {target}, built narrower than this rule needs"
 
 
+def _keeps_unlearnable(row: dict, reason: str | None) -> bool:
+    """Whether a name with ``reason`` counts as a gap of ``row``: a name that
+    keeps nothing unlearnable does not, nor one without a reason on a
+    learnable rule."""
+    if reason is None:
+        return False
+    return bool(reason) or not _learnable(row)
+
+
+def _named_gaps(row: dict, lookup: dict, reasons: dict[str, str]):
+    """``(role, name, reason)`` for each name ``row`` gives that keeps it
+    unlearnable: a learnable rule keeps only the names with a reason."""
+    named = [("input", n) for n in row["inputs_missing"]]
+    named += [("output", o) for o in row["outputs"] if o.startswith(OUTPUT_TAGS)]
+    for role, name in named:
+        reason = _gap_reason(name, role, lookup, reasons)
+        if _keeps_unlearnable(row, reason):
+            yield role, name, reason
+
+
 def write_gaps(rows: list[dict]) -> None:
     """Every name that keeps a rule unlearnable, with the rules that name it."""
     _, _, lookup, _ = gen3_registry(RULES / "gen3-fields.json")
     reasons = _dropped_reasons()
     rules, roles, why, notes = defaultdict(set), defaultdict(set), {}, {}
     for row in rows:
-        named = [("input", n) for n in row["inputs_missing"]]
-        named += [("output", o) for o in row["outputs"] if o.startswith(OUTPUT_TAGS)]
-        for role, name in named:
-            reason = _gap_reason(name, role, lookup, reasons)
-            if reason is None or (_learnable(row) and not reason):
-                continue
+        for role, name, reason in _named_gaps(row, lookup, reasons):
             rules[name].add(row["id"])
             roles[name].add(role)
             why.setdefault(name, reason)
