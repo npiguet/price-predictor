@@ -44,6 +44,7 @@ from effects.domain.output_layout import (
     VERDICT_WIDTH,
     CreatedSlot,
     RecordField,
+    RecordHeadLayout,
 )
 from effects.domain.output_vocabularies import SUBTYPES_CHANGED
 from effects.domain.provenance import ProvenanceKey
@@ -515,32 +516,53 @@ def _random_record_head(layout, records: int, seed: int, *, weighted: bool):
     mask = (flags * torch.rand(records, len(layout.fields), generator=generator).add(0.5)
             if weighted else flags)
     dispersion = torch.randn(len(layout.dispersed), generator=generator, requires_grad=True)
-    return prediction, RecordHeadTargets(target, mask), dispersion
+    return _RecordHeadCase(layout, prediction, RecordHeadTargets(target, mask), dispersion)
 
 
-def _one_field_at_a_time(prediction, targets, layout, dispersion, *, rows: bool):
-    """Each field scored over the records that set it alone, as a reference."""
-    mask = targets.mask
-    out = torch.zeros(prediction.shape[0], len(layout.fields))
-    sums = []
-    for position, spec in enumerate(layout.fields):
-        picked = mask[:, position] != 0
+@dataclass(frozen=True)
+class _RecordHeadCase:
+    """A per-record head's random prediction, targets and log-dispersions."""
+
+    layout: RecordHeadLayout
+    prediction: torch.Tensor
+    targets: RecordHeadTargets
+    dispersion: torch.Tensor
+
+    def field_alone(self, position: int) -> tuple[torch.Tensor, torch.Tensor]:
+        """Field ``position`` scored over the records that set it alone, as a
+        reference: those records, and each one's terms summed."""
+        layout, spec = self.layout, self.layout.fields[position]
+        picked = self.targets.mask[:, position] != 0
         start, end = layout.slices[spec.name]
         first, last = layout.target_slices[spec.name]
-        predicted = prediction[picked][:, start:end].float().reshape(
+        predicted = self.prediction[picked][:, start:end].float().reshape(
             -1, spec.count, spec.type.width(spec.arity))
-        scoring = FieldScoring(spec.arity, MAGNITUDE_CAP, dispersion[
+        scoring = FieldScoring(spec.arity, MAGNITUDE_CAP, self.dispersion[
             layout.dispersion_index[spec.name]] if spec.type.has_magnitude else None)
-        terms = FIELD_KINDS[spec.type].terms(predicted, targets.target[picked][:, first:last],
-                                             scoring)
-        per_record = terms.reshape(terms.shape[0], -1).sum(-1)
-        if rows:
-            out = out.index_put((picked.nonzero().squeeze(1), torch.tensor(position)),
-                                per_record)
-        else:
-            weight = mask[picked, position].float() if mask.is_floating_point() else 1.0
-            sums.append((per_record * weight).sum())
-    return out if rows else torch.stack(sums)
+        terms = FIELD_KINDS[spec.type].terms(
+            predicted, self.targets.target[picked][:, first:last], scoring)
+        return picked, terms.reshape(terms.shape[0], -1).sum(-1)
+
+
+def _one_field_at_a_time_rows(case: _RecordHeadCase) -> torch.Tensor:
+    """Each field's terms on each record that sets it, scored a field at a time."""
+    out = torch.zeros(case.prediction.shape[0], len(case.layout.fields))
+    for position in range(len(case.layout.fields)):
+        picked, per_record = case.field_alone(position)
+        out = out.index_put((picked.nonzero().squeeze(1), torch.tensor(position)), per_record)
+    return out
+
+
+def _one_field_at_a_time_sums(case: _RecordHeadCase) -> torch.Tensor:
+    """Each field's terms summed over the records that set it, each at its
+    weight, scored a field at a time."""
+    mask = case.targets.mask
+    sums = []
+    for position in range(len(case.layout.fields)):
+        picked, per_record = case.field_alone(position)
+        weight = mask[picked, position].float() if mask.is_floating_point() else 1.0
+        sums.append((per_record * weight).sum())
+    return torch.stack(sums)
 
 
 @pytest.mark.parametrize("layout", [VERDICT_LAYOUT, GLOBAL_LAYOUT], ids=["verdict", "global"])
@@ -551,13 +573,15 @@ def test_a_record_head_scores_as_each_field_scored_alone_would(layout, weighted)
     records that set it; garbage in an unset target reaches none of them."""
     from effects.domain.record_head_losses import record_head_row_terms
 
-    prediction, targets, dispersion = _random_record_head(layout, 11, 5, weighted=weighted)
+    case = _random_record_head(layout, 11, 5, weighted=weighted)
+    prediction, targets, dispersion = case.prediction, case.targets, case.dispersion
     scoring = HeadScoring(log_dispersion=dispersion)
-    for rows, score in ((False, record_head_terms), (True, record_head_row_terms)):
+    for rows, score, reference in ((False, record_head_terms, _one_field_at_a_time_sums),
+                                   (True, record_head_row_terms, _one_field_at_a_time_rows)):
         if rows and weighted:
             continue
         got = score(prediction, targets, layout, scoring)
-        expected = _one_field_at_a_time(prediction, targets, layout, dispersion, rows=rows)
+        expected = reference(case)
         assert torch.allclose(got, expected, rtol=1e-5, atol=1e-6)
         got_grads = torch.autograd.grad(got.sum(), (prediction, dispersion))
         expected_grads = torch.autograd.grad(expected.sum(), (prediction, dispersion))

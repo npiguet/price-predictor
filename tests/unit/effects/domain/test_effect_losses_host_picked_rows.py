@@ -260,12 +260,19 @@ class TestTheMaskedLossDropsWhatItDoesNotTrain:
             present[spec.name] = torch.rand(batch, entities, generator=generator) < 0.5
         targets = make_entity_targets(gate, EntityFieldTargets(values, present), mask)
         if values_at_untrained is not None:
-            for spec in PER_ENTITY_FIELDS:
-                untrained = ~targets.scored(spec.name)
-                if spec.type.per_member:
-                    untrained = untrained.unsqueeze(-1).expand_as(values[spec.name])
-                values[spec.name][untrained] = values_at_untrained
+            self._fill_untrained(targets, values, values_at_untrained)
         return targets, PER_ENTITY_FIELDS
+
+    @staticmethod
+    def _fill_untrained(targets, values, value):
+        """Put ``value`` in every field's target wherever the field does not train."""
+        from effects.domain.output_layout import PER_ENTITY_FIELDS
+
+        for spec in PER_ENTITY_FIELDS:
+            untrained = ~targets.scored(spec.name)
+            if spec.type.per_member:
+                untrained = untrained.unsqueeze(-1).expand_as(values[spec.name])
+            values[spec.name][untrained] = value
 
     def _scored(self, values_at_untrained):
         generator = torch.Generator().manual_seed(5)
