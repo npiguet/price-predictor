@@ -66,24 +66,34 @@ final class ProtectionQualities {
      * meets.
      */
     static List<String> of(Card card) {
-        List<String> found = new ArrayList<>();
         CardTypeView type = card.getType();
-        for (CardType.CoreType core : CARD_TYPES) {
-            if (type.getCoreTypes().contains(core)) {
-                found.add("Protection:" + core.name());
-            }
-        }
-        if (!type.hasAllCreatureTypes()) {
-            type.getCreatureTypes().stream()
-                    .filter(name -> CREATURE_TYPE.matcher(name).matches())
-                    .sorted()
-                    .forEach(name -> found.add("Protection:" + name));
-        }
+        List<String> found = new ArrayList<>(cardTypes(type));
+        found.addAll(creatureTypes(type));
         for (Condition condition : CONDITIONS) {
             if (condition.holds().test(card)) {
                 found.add(condition.fragment());
             }
         }
         return found;
+    }
+
+    /** The fragments of the card types {@code type} has, in {@link #CARD_TYPES}' order. */
+    private static List<String> cardTypes(CardTypeView type) {
+        return CARD_TYPES.stream()
+                .filter(core -> type.getCoreTypes().contains(core))
+                .map(core -> "Protection:" + core.name())
+                .toList();
+    }
+
+    /** The fragments of {@code type}'s creature types, sorted; none for a changeling. */
+    private static List<String> creatureTypes(CardTypeView type) {
+        if (type.hasAllCreatureTypes()) {
+            return List.of();
+        }
+        return type.getCreatureTypes().stream()
+                .filter(name -> CREATURE_TYPE.matcher(name).matches())
+                .sorted()
+                .map(name -> "Protection:" + name)
+                .toList();
     }
 }
