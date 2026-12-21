@@ -74,29 +74,36 @@ def encoder_artifacts(tmp_path):
     return encoder_path, vocab_path
 
 
+@pytest.fixture()
+def encode_cmd(fixture_cards_dir, encoder_artifacts) -> list[str]:
+    """The encode-cards command over the fixture cards, beside them."""
+    encoder_path, vocab_path = encoder_artifacts
+    return [sys.executable, "-m", "sealed", "encode-cards",
+            "--encoder-checkpoint", str(encoder_path),
+            "--vocab-path", str(vocab_path),
+            "--cards-path", str(fixture_cards_dir)]
+
+
+def _run(cmd: list[str]) -> subprocess.CompletedProcess:
+    return subprocess.run(cmd, capture_output=True, text=True)
+
+
+@pytest.fixture()
+def second_run(encode_cmd) -> subprocess.CompletedProcess:
+    """The second of two encode-cards runs over the same cards."""
+    _run(encode_cmd)
+    return _run(encode_cmd)
+
+
 class TestEncodeCardsFirstRun:
-    def test_all_cards_encoded_on_first_run(self, fixture_cards_dir, encoder_artifacts):
-        encoder_path, vocab_path = encoder_artifacts
-        result = subprocess.run(
-            [sys.executable, "-m", "sealed", "encode-cards",
-             "--encoder-checkpoint", str(encoder_path),
-             "--vocab-path", str(vocab_path),
-             "--cards-path", str(fixture_cards_dir)],
-            capture_output=True, text=True,
-        )
+    def test_all_cards_encoded_on_first_run(self, fixture_cards_dir, encode_cmd):
+        result = _run(encode_cmd)
         assert result.returncode == 0, result.stderr
         npz_files = list(fixture_cards_dir.glob("*.npz"))
         assert len(npz_files) == len(FIXTURE_CARDS)
 
-    def test_npz_files_loadable(self, fixture_cards_dir, encoder_artifacts):
-        encoder_path, vocab_path = encoder_artifacts
-        subprocess.run(
-            [sys.executable, "-m", "sealed", "encode-cards",
-             "--encoder-checkpoint", str(encoder_path),
-             "--vocab-path", str(vocab_path),
-             "--cards-path", str(fixture_cards_dir)],
-            capture_output=True, text=True,
-        )
+    def test_npz_files_loadable(self, fixture_cards_dir, encode_cmd):
+        _run(encode_cmd)
         for txt_file in fixture_cards_dir.glob("*.txt"):
             npz_file = txt_file.with_suffix(".npz")
             assert npz_file.exists(), f"Missing .npz for {txt_file.name}"
@@ -106,42 +113,18 @@ class TestEncodeCardsFirstRun:
 
 
 class TestEncodeCardsIdempotency:
-    def test_second_run_processes_zero_cards(self, fixture_cards_dir, encoder_artifacts):
-        encoder_path, vocab_path = encoder_artifacts
-        cmd = [sys.executable, "-m", "sealed", "encode-cards",
-               "--encoder-checkpoint", str(encoder_path),
-               "--vocab-path", str(vocab_path),
-               "--cards-path", str(fixture_cards_dir)]
+    def test_second_run_processes_zero_cards(self, second_run):
+        assert second_run.returncode == 0, second_run.stderr
+        assert "0 processed" in second_run.stdout or "0 encoded" in second_run.stdout
 
-        subprocess.run(cmd, capture_output=True, text=True)
+    def test_second_run_skips_all_cards(self, second_run):
+        assert f"{len(FIXTURE_CARDS)} skipped" in second_run.stdout
 
-        result2 = subprocess.run(cmd, capture_output=True, text=True)
-        assert result2.returncode == 0, result2.stderr
-        assert "0 processed" in result2.stdout or "0 encoded" in result2.stdout
-
-    def test_second_run_skips_all_cards(self, fixture_cards_dir, encoder_artifacts):
-        encoder_path, vocab_path = encoder_artifacts
-        cmd = [sys.executable, "-m", "sealed", "encode-cards",
-               "--encoder-checkpoint", str(encoder_path),
-               "--vocab-path", str(vocab_path),
-               "--cards-path", str(fixture_cards_dir)]
-
-        subprocess.run(cmd, capture_output=True, text=True)
-        result2 = subprocess.run(cmd, capture_output=True, text=True)
-        count = len(FIXTURE_CARDS)
-        assert str(count) + " skipped" in result2.stdout
-
-    def test_npz_files_unchanged_after_second_run(self, fixture_cards_dir, encoder_artifacts):
-        encoder_path, vocab_path = encoder_artifacts
-        cmd = [sys.executable, "-m", "sealed", "encode-cards",
-               "--encoder-checkpoint", str(encoder_path),
-               "--vocab-path", str(vocab_path),
-               "--cards-path", str(fixture_cards_dir)]
-
-        subprocess.run(cmd, capture_output=True, text=True)
+    def test_npz_files_unchanged_after_second_run(self, fixture_cards_dir, encode_cmd):
+        _run(encode_cmd)
         mtimes_before = {f: f.stat().st_mtime for f in fixture_cards_dir.glob("*.npz")}
 
-        subprocess.run(cmd, capture_output=True, text=True)
+        _run(encode_cmd)
         mtimes_after = {f: f.stat().st_mtime for f in fixture_cards_dir.glob("*.npz")}
 
         assert mtimes_before == mtimes_after
@@ -153,15 +136,10 @@ class TestEncodeCardsIdempotency:
 class TestIncrementalReEncoding:
     """US3: delete a subset of .npz files; re-run encodes only those, leaves others unchanged."""
 
-    def test_deleted_cards_reprocessed_others_skipped(self, fixture_cards_dir, encoder_artifacts):
-        encoder_path, vocab_path = encoder_artifacts
-        cmd = [sys.executable, "-m", "sealed", "encode-cards",
-               "--encoder-checkpoint", str(encoder_path),
-               "--vocab-path", str(vocab_path),
-               "--cards-path", str(fixture_cards_dir)]
+    def test_deleted_cards_reprocessed_others_skipped(self, fixture_cards_dir, encode_cmd):
 
         # Full first run — all 5 cards encoded
-        subprocess.run(cmd, capture_output=True, text=True)
+        _run(encode_cmd)
         all_npz = sorted(fixture_cards_dir.glob("*.npz"))
         assert len(all_npz) == len(FIXTURE_CARDS)
 
@@ -174,7 +152,7 @@ class TestIncrementalReEncoding:
             f.unlink()
 
         # Re-run — should process exactly 2, skip the rest
-        result = subprocess.run(cmd, capture_output=True, text=True)
+        result = _run(encode_cmd)
         assert result.returncode == 0, result.stderr
         assert "2 processed" in result.stdout or "2 encoded" in result.stdout
 
@@ -191,15 +169,10 @@ class TestIncrementalReEncoding:
 
 
 class TestEncodeCardsPartialFolder:
-    def test_partial_folder_processes_only_missing(self, fixture_cards_dir, encoder_artifacts):
-        encoder_path, vocab_path = encoder_artifacts
-        cmd = [sys.executable, "-m", "sealed", "encode-cards",
-               "--encoder-checkpoint", str(encoder_path),
-               "--vocab-path", str(vocab_path),
-               "--cards-path", str(fixture_cards_dir)]
+    def test_partial_folder_processes_only_missing(self, fixture_cards_dir, encode_cmd):
 
         # Full first run
-        subprocess.run(cmd, capture_output=True, text=True)
+        _run(encode_cmd)
 
         # Delete 2 npz files
         npz_files = list(fixture_cards_dir.glob("*.npz"))
@@ -207,6 +180,6 @@ class TestEncodeCardsPartialFolder:
         for f in to_delete:
             f.unlink()
 
-        result = subprocess.run(cmd, capture_output=True, text=True)
+        result = _run(encode_cmd)
         assert result.returncode == 0, result.stderr
         assert "2 processed" in result.stdout or "2 encoded" in result.stdout

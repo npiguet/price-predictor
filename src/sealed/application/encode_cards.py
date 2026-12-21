@@ -51,28 +51,36 @@ class EncodeCardsUseCase:
             for f in root.rglob("*.npz"):
                 f.unlink()
 
-        txt_files = sorted(config.cards_path.rglob("*.txt"))
-        processed = 0
-        skipped = 0
-        errors: list[str] = []
-
-        for txt_path in txt_files:
+        run = _EncodeRun(encoder, store, progress)
+        for txt_path in sorted(config.cards_path.rglob("*.txt")):
             npz_path = (root / txt_path.relative_to(config.cards_path)).with_suffix(".npz")
+            run.encode(txt_path, npz_path)
+        return run.result
 
-            if npz_path.exists():
-                skipped += 1
-                continue
 
-            try:
-                converted = ConvertedCardText.from_file(txt_path)
-                embedding = encoder.encode(converted)
-                store.save(npz_path, embedding)
-                processed += 1
-            except Exception as exc:
-                errors.append(f"{txt_path}: {exc}")
-                continue
+class _EncodeRun:
+    """One pass over the cards: encodes each card missing its ``.npz`` and
+    tallies processed, skipped and failed cards."""
 
-            if progress and processed % 100 == 0 and processed > 0:
-                progress(processed, skipped)
+    def __init__(
+        self, encoder, store, progress: Callable[[int, int], None] | None,
+    ) -> None:
+        self._encoder = encoder
+        self._store = store
+        self._progress = progress
+        self.result = EncodeCardsResult(processed=0, skipped=0, errors=[])
 
-        return EncodeCardsResult(processed=processed, skipped=skipped, errors=errors)
+    def encode(self, txt_path: Path, npz_path: Path) -> None:
+        if npz_path.exists():
+            self.result.skipped += 1
+            return
+        try:
+            converted = ConvertedCardText.from_file(txt_path)
+            embedding = self._encoder.encode(converted)
+            self._store.save(npz_path, embedding)
+        except Exception as exc:
+            self.result.errors.append(f"{txt_path}: {exc}")
+            return
+        self.result.processed += 1
+        if self._progress and self.result.processed % 100 == 0:
+            self._progress(self.result.processed, self.result.skipped)
