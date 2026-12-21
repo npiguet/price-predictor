@@ -8,6 +8,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx import Response
 
 _BOLT_TEXT = (
     "name: lightning bolt\nmana cost: {R}\ntypes: instant\n"
@@ -15,13 +16,12 @@ _BOLT_TEXT = (
 )
 
 
-@pytest.fixture
-def mock_model_artifact() -> dict:
-    """Create a mock model artifact that returns a fixed prediction."""
+def _sklearn_artifact(predicted_price_eur: float = 2.35, version: str = "20260301-143000") -> dict:
+    """A mock sklearn model artifact that predicts a fixed price."""
     import numpy as np
 
     mock_model = MagicMock()
-    mock_model.predict.return_value = np.array([np.log(2.35)])
+    mock_model.predict.return_value = np.array([np.log(predicted_price_eur)])
 
     mock_fe = MagicMock()
     mock_fe.transform.return_value = [[1, 2, 3]]
@@ -29,8 +29,14 @@ def mock_model_artifact() -> dict:
     return {
         "model": mock_model,
         "feature_engineering": mock_fe,
-        "model_version": "20260301-143000",
+        "model_version": version,
     }
+
+
+@pytest.fixture
+def mock_model_artifact() -> dict:
+    """Create a mock model artifact that returns a fixed prediction."""
+    return _sklearn_artifact()
 
 
 @pytest.fixture
@@ -41,13 +47,27 @@ def client(mock_model_artifact: dict) -> TestClient:
     return TestClient(app)
 
 
+def _post_card(client: TestClient, text: str) -> Response:
+    """POST a converted card to the predict endpoint as plain text."""
+    return client.post(
+        "/api/v1/predict",
+        content=text,
+        headers={"Content-Type": "text/plain"},
+    )
+
+
+def _logged_request(client: TestClient, caplog: pytest.LogCaptureFixture, text: str) -> dict:
+    """POST a converted card and return the one structured request log entry it wrote."""
+    with caplog.at_level(logging.INFO, logger="price_predictor.infrastructure.server"):
+        _post_card(client, text)
+    log_entries = [r for r in caplog.records if "evaluate_request" in r.getMessage()]
+    assert len(log_entries) == 1
+    return json.loads(log_entries[0].getMessage())
+
+
 class TestPredictEndpoint:
     def test_valid_complete_converted_card_returns_200(self, client: TestClient) -> None:
-        response = client.post(
-            "/api/v1/predict",
-            content=_BOLT_TEXT,
-            headers={"Content-Type": "text/plain"},
-        )
+        response = _post_card(client, _BOLT_TEXT)
         assert response.status_code == 200
         data = response.json()
         assert "sklearn" in data
@@ -55,57 +75,33 @@ class TestPredictEndpoint:
         assert isinstance(data["sklearn"]["model_version"], str)
 
     def test_partial_card_only_types_returns_200(self, client: TestClient) -> None:
-        response = client.post(
-            "/api/v1/predict",
-            content="name: test card\ntypes: instant\n",
-            headers={"Content-Type": "text/plain"},
-        )
+        response = _post_card(client, "name: test card\ntypes: instant\n")
         assert response.status_code == 200
-        data = response.json()
-        assert "sklearn" in data
-        assert "predicted_price_eur" in data["sklearn"]
-        assert "model_version" in data["sklearn"]
+        assert {"predicted_price_eur", "model_version"} <= response.json()["sklearn"].keys()
 
-    def test_empty_body_returns_400(self, client: TestClient) -> None:
-        response = client.post(
-            "/api/v1/predict",
-            content="",
-            headers={"Content-Type": "text/plain"},
-        )
+    @pytest.mark.parametrize("text,error_mentions", [
+        pytest.param("", "", id="empty_body"),
+        pytest.param("name: bad card\nmana cost: {R}\n", "types", id="unparseable_body_no_types"),
+    ])
+    def test_unusable_body_returns_400_with_an_error(
+        self, client: TestClient, text: str, error_mentions: str,
+    ) -> None:
+        response = _post_card(client, text)
         assert response.status_code == 400
-        data = response.json()
-        assert "error" in data
-
-    def test_unparseable_body_no_types_returns_400(self, client: TestClient) -> None:
-        response = client.post(
-            "/api/v1/predict",
-            content="name: bad card\nmana cost: {R}\n",
-            headers={"Content-Type": "text/plain"},
-        )
-        assert response.status_code == 400
-        data = response.json()
-        assert "error" in data
-        assert "types" in data["error"].lower()
+        assert error_mentions in response.json()["error"].lower()
 
     def test_made_up_card_returns_200(self, client: TestClient) -> None:
-        response = client.post(
-            "/api/v1/predict",
-            content=(
-                "name: imaginary dragon\nmana cost: {4}{R}{R}\n"
-                "types: creature dragon\npower toughness: 6/6\nspell[1]: flying\nspell[2]: haste"
-            ),
-            headers={"Content-Type": "text/plain"},
+        response = _post_card(
+            client,
+            "name: imaginary dragon\nmana cost: {4}{R}{R}\n"
+            "types: creature dragon\npower toughness: 6/6\nspell[1]: flying\nspell[2]: haste",
         )
         assert response.status_code == 200
         data = response.json()
         assert data["sklearn"]["predicted_price_eur"] > 0
 
     def test_response_content_type_is_json(self, client: TestClient) -> None:
-        response = client.post(
-            "/api/v1/predict",
-            content="name: test\ntypes: instant\n",
-            headers={"Content-Type": "text/plain"},
-        )
+        response = _post_card(client, "name: test\ntypes: instant\n")
         assert "application/json" in response.headers["content-type"]
 
 
@@ -115,16 +111,7 @@ class TestStructuredRequestLogging:
     def test_success_log_contains_required_fields(
         self, client: TestClient, caplog: pytest.LogCaptureFixture
     ) -> None:
-        with caplog.at_level(logging.INFO, logger="price_predictor.infrastructure.server"):
-            client.post(
-                "/api/v1/predict",
-                content=_BOLT_TEXT,
-                headers={"Content-Type": "text/plain"},
-            )
-
-        log_entries = [r for r in caplog.records if "evaluate_request" in r.getMessage()]
-        assert len(log_entries) == 1
-        entry = json.loads(log_entries[0].getMessage())
+        entry = _logged_request(client, caplog, _BOLT_TEXT)
         assert entry["event"] == "evaluate_request"
         assert "timestamp" in entry
         assert entry["status_code"] == 200
@@ -139,16 +126,7 @@ class TestStructuredRequestLogging:
     def test_parse_error_log_contains_required_fields(
         self, client: TestClient, caplog: pytest.LogCaptureFixture
     ) -> None:
-        with caplog.at_level(logging.INFO, logger="price_predictor.infrastructure.server"):
-            client.post(
-                "/api/v1/predict",
-                content="",
-                headers={"Content-Type": "text/plain"},
-            )
-
-        log_entries = [r for r in caplog.records if "evaluate_request" in r.getMessage()]
-        assert len(log_entries) == 1
-        entry = json.loads(log_entries[0].getMessage())
+        entry = _logged_request(client, caplog, "")
         assert entry["event"] == "evaluate_request"
         assert "timestamp" in entry
         assert entry["status_code"] == 400
@@ -159,34 +137,13 @@ class TestStructuredRequestLogging:
     def test_prediction_error_log_contains_required_fields(
         self, caplog: pytest.LogCaptureFixture
     ) -> None:
-
-        mock_model = MagicMock()
-        mock_model.predict.side_effect = RuntimeError("model crashed")
-
-        mock_fe = MagicMock()
-        mock_fe.transform.return_value = [[1, 2, 3]]
-
-        artifact = {
-            "model": mock_model,
-            "feature_engineering": mock_fe,
-            "model_version": "broken-model",
-        }
-
         from price_predictor.infrastructure.server import create_app
 
-        app = create_app(artifact)
-        error_client = TestClient(app)
+        artifact = _sklearn_artifact(version="broken-model")
+        artifact["model"].predict.side_effect = RuntimeError("model crashed")
+        error_client = TestClient(create_app(artifact))
 
-        with caplog.at_level(logging.INFO, logger="price_predictor.infrastructure.server"):
-            error_client.post(
-                "/api/v1/predict",
-                content="name: test card\ntypes: instant\n",
-                headers={"Content-Type": "text/plain"},
-            )
-
-        log_entries = [r for r in caplog.records if "evaluate_request" in r.getMessage()]
-        assert len(log_entries) == 1
-        entry = json.loads(log_entries[0].getMessage())
+        entry = _logged_request(error_client, caplog, "name: test card\ntypes: instant\n")
         assert entry["event"] == "evaluate_request"
         assert entry["status_code"] == 500
         assert isinstance(entry["latency_ms"], (int, float))
@@ -197,30 +154,14 @@ class TestStructuredRequestLogging:
     ) -> None:
         from datetime import datetime
 
-        with caplog.at_level(logging.INFO, logger="price_predictor.infrastructure.server"):
-            client.post(
-                "/api/v1/predict",
-                content="name: test\ntypes: instant\n",
-                headers={"Content-Type": "text/plain"},
-            )
-
-        log_entries = [r for r in caplog.records if "evaluate_request" in r.getMessage()]
-        entry = json.loads(log_entries[0].getMessage())
+        entry = _logged_request(client, caplog, "name: test\ntypes: instant\n")
         # Should parse as ISO 8601 without error
         datetime.fromisoformat(entry["timestamp"])
 
     def test_partial_card_log_has_null_mana_cost(
         self, client: TestClient, caplog: pytest.LogCaptureFixture
     ) -> None:
-        with caplog.at_level(logging.INFO, logger="price_predictor.infrastructure.server"):
-            client.post(
-                "/api/v1/predict",
-                content="name: island\ntypes: basic land island\n",
-                headers={"Content-Type": "text/plain"},
-            )
-
-        log_entries = [r for r in caplog.records if "evaluate_request" in r.getMessage()]
-        entry = json.loads(log_entries[0].getMessage())
+        entry = _logged_request(client, caplog, "name: island\ntypes: basic land island\n")
         assert entry["card_mana_cost"] is None
         assert entry["status_code"] == 200
 
@@ -230,24 +171,12 @@ class TestDualModelResponse:
 
     def test_both_models_present(self):
         """When both models loaded, response has sklearn and transformer objects."""
-        from unittest.mock import MagicMock
+        import torch
 
-        import numpy as np
-        from fastapi.testclient import TestClient
-
+        from price_predictor.domain.tokenizer import MtgTokenizer
         from price_predictor.infrastructure.server import create_app
 
-        mock_model = MagicMock()
-        mock_model.predict.return_value = np.array([np.log(2.35)])
-        mock_fe = MagicMock()
-        mock_fe.transform.return_value = [[1, 2, 3]]
-        sklearn_artifact = {
-            "model": mock_model, "feature_engineering": mock_fe,
-            "model_version": "20260301-143000",
-        }
-
         # Mock transformer that returns a tensor
-        import torch
         mock_transformer = MagicMock()
         mock_transformer.return_value = torch.tensor([0.85])  # shifted-log value
         mock_transformer.eval = MagicMock()
@@ -264,21 +193,15 @@ class TestDualModelResponse:
             "model_version": "transformer-v1",
         }
 
-        from price_predictor.domain.tokenizer import MtgTokenizer
         tok = MtgTokenizer({"[PAD]": 0, "[UNK]": 1, "name": 2, "lightning": 3, "bolt": 4,
                              "{R}": 5, "types": 6, "instant": 7, "cardname": 8, "deals": 9,
                              "3": 10, "damage": 11, "to": 12, "any": 13, "target": 14,
                              "mana": 15, "cost": 16})
 
-        app = create_app(sklearn_artifact, transformer_artifact=transformer_artifact,
+        app = create_app(_sklearn_artifact(), transformer_artifact=transformer_artifact,
                           tokenizer=tok)
-        client = TestClient(app)
 
-        response = client.post(
-            "/api/v1/predict",
-            content=_BOLT_TEXT,
-            headers={"Content-Type": "text/plain"},
-        )
+        response = _post_card(TestClient(app), _BOLT_TEXT)
         assert response.status_code == 200
         data = response.json()
         assert "sklearn" in data
@@ -290,30 +213,11 @@ class TestDualModelResponse:
 
     def test_transformer_null_when_unavailable(self):
         """When no transformer loaded, transformer is null."""
-        from unittest.mock import MagicMock
-
-        import numpy as np
-        from fastapi.testclient import TestClient
-
         from price_predictor.infrastructure.server import create_app
 
-        mock_model = MagicMock()
-        mock_model.predict.return_value = np.array([np.log(2.35)])
-        mock_fe = MagicMock()
-        mock_fe.transform.return_value = [[1, 2, 3]]
-        sklearn_artifact = {
-            "model": mock_model, "feature_engineering": mock_fe,
-            "model_version": "20260301-143000",
-        }
+        app = create_app(_sklearn_artifact(), transformer_artifact=None)
 
-        app = create_app(sklearn_artifact, transformer_artifact=None)
-        client = TestClient(app)
-
-        response = client.post(
-            "/api/v1/predict",
-            content=_BOLT_TEXT,
-            headers={"Content-Type": "text/plain"},
-        )
+        response = _post_card(TestClient(app), _BOLT_TEXT)
         assert response.status_code == 200
         data = response.json()
         assert "sklearn" in data
@@ -322,26 +226,9 @@ class TestDualModelResponse:
 
     def test_response_schema_structure(self):
         """Response must have exactly sklearn and transformer keys at top level."""
-        from unittest.mock import MagicMock
-
-        import numpy as np
-        from fastapi.testclient import TestClient
-
         from price_predictor.infrastructure.server import create_app
 
-        mock_model = MagicMock()
-        mock_model.predict.return_value = np.array([np.log(1.0)])
-        mock_fe = MagicMock()
-        mock_fe.transform.return_value = [[1]]
-        artifact = {"model": mock_model, "feature_engineering": mock_fe, "model_version": "test"}
+        app = create_app(_sklearn_artifact(predicted_price_eur=1.0, version="test"))
 
-        app = create_app(artifact)
-        client = TestClient(app)
-
-        response = client.post(
-            "/api/v1/predict",
-            content="name: test\ntypes: instant\n",
-            headers={"Content-Type": "text/plain"},
-        )
-        data = response.json()
+        data = _post_card(TestClient(app), "name: test\ntypes: instant\n").json()
         assert set(data.keys()) == {"sklearn", "transformer"}
