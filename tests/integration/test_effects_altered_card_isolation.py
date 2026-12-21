@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from effects.application.collect_altered_cards import generate_altered_cards
+from effects.application.collect_altered_cards import BarredSources, generate_altered_cards
 from effects.infrastructure.one_shot_workers import write_altered_card_sidecars
 from effects.infrastructure.sidecar_io import read_sidecar, sidecar_path_for
 from tests.integration.conftest import require_jar
@@ -48,7 +48,7 @@ def test_generated_altered_cards_are_scripts_forge_can_read(tmp_path: Path) -> N
     (source / "test_bolt.txt").write_text(_BOLT, encoding="utf-8")
 
     altered_cards = generate_altered_cards(
-        source, tmp_path / "altered-cards", held_out=frozenset(),
+        source, tmp_path / "altered-cards", BarredSources(frozenset()),
     )
     assert altered_cards, "no altered card was generated from a perturbable script"
 
@@ -69,7 +69,7 @@ def test_an_altered_card_tree_holds_no_converted_text(tmp_path: Path) -> None:
     (source / "test_bolt.txt").write_text(_BOLT, encoding="utf-8")
     output = tmp_path / "altered-cards"
 
-    generate_altered_cards(source, output, held_out=frozenset())
+    generate_altered_cards(source, output, BarredSources(frozenset()))
 
     for path in output.glob("*.txt"):
         text = path.read_text(encoding="utf-8")
@@ -89,7 +89,7 @@ def test_every_altered_card_script_gets_a_sidecar(tmp_path: Path) -> None:
     output = tmp_path / "altered-cards"
 
     altered_cards = generate_altered_cards(
-        source, output, held_out=frozenset(),
+        source, output, BarredSources(frozenset()),
     )
     assert altered_cards
 

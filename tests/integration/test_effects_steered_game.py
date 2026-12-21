@@ -17,7 +17,11 @@ from pathlib import Path
 
 import pytest
 
-from effects.application.collect_altered_cards import LOADABLE_FILE, generate_altered_cards
+from effects.application.collect_altered_cards import (
+    LOADABLE_FILE,
+    BarredSources,
+    generate_altered_cards,
+)
 from effects.domain.records import is_game_end
 from effects.infrastructure.deck_file import write_deck_file
 from effects.infrastructure.one_shot_workers import write_altered_card_sidecars
@@ -117,7 +121,7 @@ def test_a_steered_games_records_carry_its_decks_rules(tmp_path: Path) -> None:
     source.mkdir()
     (source / "steered_bolt.txt").write_text(_BOLT, encoding="utf-8")
     altered_cards_dir = tmp_path / "altered-cards"
-    altered_cards = generate_altered_cards(source, altered_cards_dir, held_out=frozenset())
+    altered_cards = generate_altered_cards(source, altered_cards_dir, BarredSources(frozenset()))
     assert altered_cards, "no altered card was generated from a perturbable script"
     altered_card = altered_cards[0].name
 

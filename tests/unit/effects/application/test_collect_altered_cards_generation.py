@@ -18,6 +18,7 @@ import pytest
 
 from effects.application.collect_altered_cards import (
     PROTECTION_QUALITY_WHITELIST,
+    BarredSources,
     generate_altered_cards,
     perturb_script,
     swap_protection_quality,
@@ -41,7 +42,7 @@ class TestAlteredCardGeneration:
         source.mkdir()
         self._write_source(source, "bolt", "Lightning Bolt", _BOLT_SCRIPT)
         altered_cards = generate_altered_cards(
-            source, tmp_path / "altered-cards", held_out=frozenset(),
+            source, tmp_path / "altered-cards", BarredSources(frozenset()),
         )
         assert altered_cards
         assert altered_cards[0].source_card == "Lightning Bolt"
@@ -59,7 +60,7 @@ class TestAlteredCardGeneration:
         self._write_source(source, "bolt", "Lightning Bolt", _BOLT_SCRIPT)
         altered_cards = generate_altered_cards(
             source, tmp_path / "altered-cards",
-            held_out=frozenset({"lightning bolt"}),
+            BarredSources(frozenset({"lightning bolt"})),
         )
         assert altered_cards == []
 
@@ -71,8 +72,8 @@ class TestAlteredCardGeneration:
         self._write_source(source, "bolt", "Lightning Bolt", _BOLT_SCRIPT)
         self._write_source(source, "oracle", "Oracle of the Alpha", _BOLT_SCRIPT)
         altered_cards = generate_altered_cards(
-            source, tmp_path / "altered-cards", held_out=frozenset(),
-            excluded=ExcludedCards(frozenset({"oracle of the alpha"})),
+            source, tmp_path / "altered-cards",
+            BarredSources(frozenset(), ExcludedCards(frozenset({"oracle of the alpha"}))),
         )
         assert [card.source_card for card in altered_cards] == ["Lightning Bolt"]
 
@@ -88,7 +89,7 @@ class TestAlteredCardGeneration:
         source.mkdir()
         self._write_source(source, "bolt", "Lightning Bolt", _BOLT_SCRIPT)
         altered_cards = generate_altered_cards(
-            source, tmp_path / "altered-cards", held_out=frozenset(),
+            source, tmp_path / "altered-cards", BarredSources(frozenset()),
         )
         assert altered_cards
         for altered_card in altered_cards:
@@ -118,7 +119,7 @@ class TestAlteredCardGeneration:
         source.mkdir()
         self._write_source(source, "bolt", "Lightning Bolt", _BOLT_SCRIPT)
         (altered_card,) = generate_altered_cards(
-            source, tmp_path / "altered-cards", held_out=frozenset(),
+            source, tmp_path / "altered-cards", BarredSources(frozenset()),
         )
         written = altered_card.path.read_text(encoding="utf-8").splitlines()
         perturbed = [
@@ -137,10 +138,10 @@ class TestAlteredCardGeneration:
         for index in range(8):
             self._write_source(source, f"bolt{index}", f"Bolt {index}", _BOLT_SCRIPT)
         output = tmp_path / "altered-cards"
-        first = generate_altered_cards(source, output, held_out=frozenset(), seed=1)
+        first = generate_altered_cards(source, output, BarredSources(frozenset()), seed=1)
         before = {v.path: v.path.read_bytes() for v in first}
 
-        second = generate_altered_cards(source, output, held_out=frozenset(), seed=2)
+        second = generate_altered_cards(source, output, BarredSources(frozenset()), seed=2)
 
         assert {path: path.read_bytes() for path in before} == before
         assert {v.name for v in second} != {v.name for v in first}, (
@@ -155,10 +156,10 @@ class TestAlteredCardGeneration:
         source.mkdir()
         self._write_source(source, "bolt", "Lightning Bolt", _BOLT_SCRIPT)
         output = tmp_path / "altered-cards"
-        (fresh,) = generate_altered_cards(source, output, held_out=frozenset())
+        (fresh,) = generate_altered_cards(source, output, BarredSources(frozenset()))
         fresh.path.write_text("kept as it was\n", encoding="utf-8")
 
-        (again,) = generate_altered_cards(source, output, held_out=frozenset())
+        (again,) = generate_altered_cards(source, output, BarredSources(frozenset()))
 
         assert again.name == fresh.name and fresh.fresh and not again.fresh
         assert again.path.read_text(encoding="utf-8") == "kept as it was\n"
@@ -172,7 +173,7 @@ class TestAlteredCardGeneration:
                 source, f"bolt{index}", f"Bolt {index}", _BOLT_SCRIPT,
             )
         altered_cards = generate_altered_cards(
-            source, tmp_path / "altered-cards", held_out=frozenset(),
+            source, tmp_path / "altered-cards", BarredSources(frozenset()),
         )
         assert sorted(v.source_card for v in altered_cards) == sorted(
             f"Bolt {index}" for index in range(10))
@@ -183,7 +184,7 @@ class TestAlteredCardGeneration:
         source.mkdir()
         self._write_source(source, "bolt", "Lightning Bolt", _BOLT_SCRIPT)
         (altered_card,) = generate_altered_cards(
-            source, tmp_path / "altered-cards", held_out=frozenset(),
+            source, tmp_path / "altered-cards", BarredSources(frozenset()),
         )
         assert altered_card.mana_cost == "{R}"
 
@@ -195,10 +196,10 @@ class TestAlteredCardGeneration:
                 source, f"bolt{index}", f"Bolt {index}", _BOLT_SCRIPT,
             )
         first = generate_altered_cards(
-            source, tmp_path / "a", held_out=frozenset(), seed=5,
+            source, tmp_path / "a", BarredSources(frozenset()), seed=5,
         )
         second = generate_altered_cards(
-            source, tmp_path / "b", held_out=frozenset(), seed=5,
+            source, tmp_path / "b", BarredSources(frozenset()), seed=5,
         )
         assert [v.name for v in first] == [v.name for v in second]
 
@@ -210,7 +211,7 @@ class TestAlteredCardGeneration:
             encoding="utf-8",
         )
         assert generate_altered_cards(
-            source, tmp_path / "altered-cards", held_out=frozenset(),
+            source, tmp_path / "altered-cards", BarredSources(frozenset()),
         ) == []
 
     def test_perturb_script_finds_the_first_perturbable_line(self):
@@ -281,7 +282,7 @@ class TestProtectionQualitySwap:
         source.mkdir()
         (source / "white_knight.txt").write_text("\n".join(self._KNIGHT) + "\n", encoding="utf-8")
         [altered_card] = generate_altered_cards(
-            source, tmp_path / "altered-cards", held_out=frozenset(),
+            source, tmp_path / "altered-cards", BarredSources(frozenset()),
         )
         written = altered_card.path.read_text(encoding="utf-8").splitlines()
         assert written[0] == f"Name:{altered_card.name}"
@@ -303,7 +304,7 @@ class TestTheSeed:
             seed: [
                 v.perturbation for v in generate_altered_cards(
                     source, tmp_path / f"out{seed}",
-                    held_out=frozenset(), seed=seed,
+                    BarredSources(frozenset()), seed=seed,
                 )
             ]
             for seed in range(1, 21)
@@ -334,7 +335,7 @@ class TestTheHoldoutNameBoundary:
 
         altered_cards = generate_altered_cards(
             source, tmp_path / "altered-cards",
-            held_out=frozenset({"lightning bolt"}),
+            BarredSources(frozenset({"lightning bolt"})),
         )
 
         assert altered_cards == []
@@ -367,5 +368,5 @@ class TestMultiFaceCardsAreLeftAlone:
             encoding="utf-8",
         )
         assert generate_altered_cards(
-            source, tmp_path / "altered-cards", held_out=frozenset(),
+            source, tmp_path / "altered-cards", BarredSources(frozenset()),
         ) == []

@@ -318,13 +318,27 @@ def source_scripts(forge_cards_path: Path) -> list[Path]:
     return sorted(Path(forge_cards_path).rglob("*.txt"))
 
 
+@dataclass(frozen=True)
+class BarredSources:
+    """The cards no altered card is generated from: the ``held_out`` cards
+    (folded names, ``DeckHoldout.exclusions``) and the ``excluded`` ones, which
+    no sealed pool deals (``card_printings``)."""
+
+    held_out: frozenset[str]
+    excluded: ExcludedCards = ExcludedCards()
+
+    def bars(self, card_name: str) -> bool:
+        """Whether ``card_name``, as a script's ``Name:`` prints it, is held
+        out or excluded."""
+        return fold_card_name(card_name) in self.held_out or self.excluded.excludes(card_name)
+
+
 def generate_altered_cards(
     forge_cards_path: Path,
     output_path: Path,
+    barred: BarredSources,
     *,
-    held_out: frozenset[str],
     seed: int = RANDOM_SEED,
-    excluded: ExcludedCards = ExcludedCards(),
 ) -> list[GeneratedAlteredCard]:
     """Write one perturbed script of every eligible source script into the
     altered-card tree (FR-058a): single-faced, not held out, not an excluded
@@ -334,8 +348,8 @@ def generate_altered_cards(
 
     No altered card is generated from a held-out card (FR-057): its changed text
     would not be held out, and generation is the only point where the rule
-    can be enforced. ``held_out`` is folded (``DeckHoldout.exclusions``) and
-    a script's ``Name:`` is printed case, so it is folded here. The sources
+    can be enforced. ``barred.held_out`` is folded (``DeckHoldout.exclusions``)
+    and a script's ``Name:`` is printed case, so it is folded here. The sources
     are :func:`source_scripts` of ``forge_cards_path``, a walk over all of
     Forge.
 
@@ -352,16 +366,9 @@ def generate_altered_cards(
     generated: list[GeneratedAlteredCard] = []
     names: set[str] = set()
     for source in sources:
-        try:
-            lines = source.read_text(encoding="utf-8").splitlines()
-        except OSError:
-            continue
-        card_name = script_card_name(lines)
-        if card_name is None or fold_card_name(card_name) in held_out:
-            continue
-        if excluded.excludes(card_name):
-            continue
-        if is_multi_face(lines):
+        lines = _script_lines(source)
+        card_name = None if lines is None else _eligible_card(lines, barred)
+        if card_name is None:
             continue
         result = perturb_script(lines, rng)
         if result is None:
@@ -373,6 +380,23 @@ def generate_altered_cards(
         names.add(altered_card.name)
         generated.append(altered_card)
     return generated
+
+
+def _script_lines(source: Path) -> list[str] | None:
+    """``source``'s lines; None where it cannot be read."""
+    try:
+        return source.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+
+
+def _eligible_card(lines: list[str], barred: BarredSources) -> str | None:
+    """The card a source script's ``lines`` name, where an altered card may
+    be generated from it: named, not ``barred`` and single-faced."""
+    card_name = script_card_name(lines)
+    if card_name is None or barred.bars(card_name):
+        return None
+    return None if is_multi_face(lines) else card_name
 
 
 class CollectorAbort(Exception):
@@ -460,7 +484,7 @@ def _generate(
     excluded = excluded_cards(config)
     altered_cards = generate_altered_cards(
         config.forge_cards_path, config.altered_card_scripts,
-        held_out=held_out, seed=config.seed, excluded=excluded,
+        BarredSources(held_out, excluded), seed=config.seed,
     )
     logger.info(
         "Generated %d altered-card scripts into %s (%d cards held out with their "
