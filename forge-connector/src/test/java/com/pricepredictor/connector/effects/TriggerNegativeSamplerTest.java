@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Random;
+import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -23,24 +24,48 @@ class TriggerNegativeSamplerTest {
 
     // ── the trigger negative sample and the per-line cap ───────────────
 
+    /** The evaluations of one mode the writer kept, fired and not fired. */
+    private static final class Kept {
+
+        private int fired;
+        private int notFired;
+
+        /** One firing evaluation, kept when offered. */
+        void fire(TriggerNegativeSampler negatives, String mode) {
+            if (negatives.offer(mode, true)) {
+                negatives.keep(mode, LINE, true);
+                fired++;
+            }
+        }
+
+        /** One non-fired evaluation, kept when offered unless {@code refused} says downstream refused it. */
+        void evaluate(TriggerNegativeSampler negatives, String mode, BooleanSupplier refused) {
+            if (negatives.offer(mode, false) && !refused.getAsBoolean()) {
+                negatives.keep(mode, LINE, false);
+                notFired++;
+            }
+        }
+
+        void assertLevel() {
+            double ratio = (double) notFired / fired;
+            assertTrue(Math.abs(ratio - 1.0) < 0.1,
+                    "kept " + fired + " fired against " + notFired
+                            + " not fired, a ratio of " + ratio);
+        }
+    }
+
     /**
      * Drive one mode's evaluations and count what the writer was offered.
      *
      * @param burst how many non-fired evaluations follow each firing
      */
-    private static int[] driveTrigger(
+    private static Kept driveTrigger(
             TriggerNegativeSampler negatives, String mode, int burst, int firings) {
-        int[] kept = new int[2];
+        Kept kept = new Kept();
         for (int firing = 0; firing < firings; firing++) {
-            if (negatives.offer(mode, true)) {
-                negatives.keep(mode, LINE, true);
-                kept[0]++;
-            }
+            kept.fire(negatives, mode);
             for (int i = 0; i < burst; i++) {
-                if (negatives.offer(mode, false)) {
-                    negatives.keep(mode, LINE, false);
-                    kept[1]++;
-                }
+                kept.evaluate(negatives, mode, () -> false);
             }
         }
         return kept;
@@ -58,15 +83,12 @@ class TriggerNegativeSamplerTest {
     @Test
     void negativesAreKeptAtAboutOneToOneWhateverTheBurstLength() {
         TriggerNegativeSampler negatives = negatives();
-        int[] rare = driveTrigger(negatives, "ChangesZone", 40, 200);
-        int[] common = driveTrigger(negatives, "TapsForMana", 3, 200);
+        Kept rare = driveTrigger(negatives, "ChangesZone", 40, 200);
+        Kept common = driveTrigger(negatives, "TapsForMana", 3, 200);
 
-        for (int[] kept : List.of(rare, common)) {
-            assertTrue(kept[0] > 0 && kept[1] > 0, "nothing was kept");
-            double ratio = (double) kept[1] / kept[0];
-            assertTrue(Math.abs(ratio - 1.0) < 0.1,
-                    "kept " + kept[0] + " fired against " + kept[1]
-                            + " not fired, a ratio of " + ratio);
+        for (Kept kept : List.of(rare, common)) {
+            assertTrue(kept.fired > 0 && kept.notFired > 0, "nothing was kept");
+            kept.assertLevel();
         }
     }
 
@@ -83,30 +105,17 @@ class TriggerNegativeSamplerTest {
     @Test
     void negativesStayLevelEvenWhenMostOfThemAreRefusedDownstream() {
         TriggerNegativeSampler negatives = negatives();
-        java.util.Random refusals = new java.util.Random(7);
-        int[] kept = new int[2];
+        Random refusals = new Random(7);
+        Kept kept = new Kept();
         for (int firing = 0; firing < 400; firing++) {
-            if (negatives.offer("ChangesZone", true)) {
-                negatives.keep("ChangesZone", LINE, true);
-                kept[0]++;
-            }
+            kept.fire(negatives, "ChangesZone");
             for (int i = 0; i < 20; i++) {
-                if (!negatives.offer("ChangesZone", false)) {
-                    continue;
-                }
-                // The record was built and then refused: nothing is kept, and
-                // the deficit it was drawn against is still owed.
-                if (refusals.nextInt(4) != 0) {
-                    continue;
-                }
-                negatives.keep("ChangesZone", LINE, false);
-                kept[1]++;
+                // A refused record was built and then refused: nothing is kept,
+                // and the deficit it was drawn against is still owed.
+                kept.evaluate(negatives, "ChangesZone", () -> refusals.nextInt(4) != 0);
             }
         }
-        double ratio = (double) kept[1] / kept[0];
-        assertTrue(Math.abs(ratio - 1.0) < 0.1,
-                "kept " + kept[0] + " fired against " + kept[1]
-                        + " not fired, a ratio of " + ratio);
+        kept.assertLevel();
     }
 
     /**
@@ -140,9 +149,9 @@ class TriggerNegativeSamplerTest {
     void oneModeDoesNotSpendAnothersBudget() {
         TriggerNegativeSampler negatives = negatives();
         driveTrigger(negatives, "ChangesZone", 40, 200);
-        int[] quiet = driveTrigger(negatives, "Untaps", 2, 5);
+        Kept quiet = driveTrigger(negatives, "Untaps", 2, 5);
 
-        assertTrue(quiet[1] > 0,
+        assertTrue(quiet.notFired > 0,
                 "a quiet mode kept no negatives after a busy one ran");
     }
 

@@ -52,13 +52,17 @@ class OutcomeVocabularyContractTest {
     private static Set<String> stringConstants(Class<?> owner) throws IllegalAccessException {
         Set<String> values = new TreeSet<>();
         for (Field field : owner.getFields()) {
-            int modifiers = field.getModifiers();
-            if (Modifier.isStatic(modifiers) && Modifier.isFinal(modifiers)
-                    && field.getType() == String.class) {
+            if (isStringConstant(field)) {
                 values.add((String) field.get(null));
             }
         }
         return values;
+    }
+
+    private static boolean isStringConstant(Field field) {
+        int modifiers = field.getModifiers();
+        return Modifier.isStatic(modifiers) && Modifier.isFinal(modifiers)
+                && field.getType() == String.class;
     }
 
     /**
