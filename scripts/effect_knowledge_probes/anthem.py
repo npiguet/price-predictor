@@ -204,11 +204,20 @@ class AnthemItem(NamedTuple):
     reached: bool = True
 
 
+def _battlefield_creature(entity) -> bool:
+    """A creature on the battlefield with a power and toughness."""
+    return entity.on_battlefield and entity.is_creature and entity.pt is not None
+
+
+def _unreached(entity, anthem: Anthem) -> bool:
+    """A battlefield creature the anthem did not reach, its own permanent left out."""
+    return (_battlefield_creature(entity) and entity.id != anthem.entity
+            and entity.id not in anthem.affected)
+
+
 def _other_creatures(record, anthem: Anthem) -> list[str]:
     """The battlefield's creatures the anthem did not reach, its own permanent left out."""
-    return [entity.id for entity in record.state.entities
-            if entity.on_battlefield and entity.is_creature and entity.pt is not None
-            and entity.id != anthem.entity and entity.id not in anthem.affected]
+    return [entity.id for entity in record.state.entities if _unreached(entity, anthem)]
 
 
 def items(record, anthem: Anthem) -> list[AnthemItem]:
@@ -233,33 +242,63 @@ def predict_items(probe_model, rows: list[AnthemItem], *, chunk: int = 32) -> li
                                lambda i: readout.at_card("dies", rows[i].creature), chunk=chunk)
 
 
+def _as_collected(row: AnthemItem) -> bool:
+    return row.edit == Edit.AS_COLLECTED
+
+
+def _destroyed_dies(row: AnthemItem) -> bool:
+    return row.edit == Edit.ANTHEM_DESTROYED and row.dies
+
+
+def _destroyed_survives(row: AnthemItem) -> bool:
+    return row.edit == Edit.ANTHEM_DESTROYED and not row.dies
+
+
+def _unreached_as_collected(row: AnthemItem) -> bool:
+    return not row.reached and row.edit == Edit.AS_COLLECTED
+
+
+def _unreached_destroyed(row: AnthemItem) -> bool:
+    return not row.reached and row.edit == Edit.ANTHEM_DESTROYED
+
+
+def _count(pairs, keep) -> int:
+    """How many of ``pairs``' rows ``keep`` holds for."""
+    return sum(1 for row, _ in pairs if keep(row))
+
+
+def _mean(pairs, keep) -> float | None:
+    """The mean prediction over ``pairs``' rows ``keep`` holds for; None when none does."""
+    import numpy as np
+
+    values = [p for row, p in pairs if keep(row)]
+    return float(np.mean(values)) if values else None
+
+
+def _rule_auc(reached) -> float:
+    """The AUC of the predictions against the rule's deaths; NaN with no items."""
+    if not reached:
+        return float("nan")
+    return float(common.auc([row.dies for row, _ in reached], [p for _, p in reached]))
+
+
 def score(rows, predictions) -> dict:
     """The AUC over the reached creatures' items against the rule, the mean
     predicted death of a reached creature as collected and after the edit,
     where the rule kills and where it spares, and an unreached creature's
     before and after the edit."""
-    import numpy as np
-
     pairs = list(zip(rows, predictions))
     reached = [(row, p) for row, p in pairs if row.reached]
-
-    def mean(keep, among=pairs) -> float | None:
-        values = [p for row, p in among if keep(row)]
-        return float(np.mean(values)) if values else None
-
-    collected = Edit.AS_COLLECTED
-    edited = Edit.ANTHEM_DESTROYED
     return {
-        "creatures": sum(1 for row, _ in reached if row.edit == collected),
-        "auc": (float(common.auc([row.dies for row, _ in reached], [p for _, p in reached]))
-                if reached else float("nan")),
-        "as_collected": mean(lambda row: row.edit == collected, reached),
-        "destroyed_dies": mean(lambda row: row.edit == edited and row.dies, reached),
-        "destroyed_survives": mean(lambda row: row.edit == edited and not row.dies, reached),
-        "rule_dies": sum(1 for row, _ in reached if row.edit == edited and row.dies),
-        "unreached": sum(1 for row, _ in pairs if not row.reached and row.edit == collected),
-        "unreached_as_collected": mean(lambda row: not row.reached and row.edit == collected),
-        "unreached_destroyed": mean(lambda row: not row.reached and row.edit == edited),
+        "creatures": _count(reached, _as_collected),
+        "auc": _rule_auc(reached),
+        "as_collected": _mean(reached, _as_collected),
+        "destroyed_dies": _mean(reached, _destroyed_dies),
+        "destroyed_survives": _mean(reached, _destroyed_survives),
+        "rule_dies": _count(reached, _destroyed_dies),
+        "unreached": _count(pairs, _unreached_as_collected),
+        "unreached_as_collected": _mean(pairs, _unreached_as_collected),
+        "unreached_destroyed": _mean(pairs, _unreached_destroyed),
     }
 
 
@@ -319,6 +358,12 @@ class LeavingItem(NamedTuple):
     toughness_delta: float
 
 
+def _stays(entity, anthem: Anthem, targets) -> bool:
+    """A battlefield creature, not the anthem's own permanent, that the record does not move."""
+    return (_battlefield_creature(entity) and entity.id != anthem.entity
+            and not _left(targets, entity.id))
+
+
 def leaving_items(record, anthem: Anthem, targets) -> list[LeavingItem]:
     """Every creature on the battlefield that the record does not move, the
     anthem's own permanent left out."""
@@ -326,9 +371,7 @@ def leaving_items(record, anthem: Anthem, targets) -> list[LeavingItem]:
 
     out = []
     for entity in record.state.entities:
-        if not (entity.on_battlefield and entity.is_creature and entity.pt is not None):
-            continue
-        if entity.id == anthem.entity or _left(targets, entity.id):
+        if not _stays(entity, anthem, targets):
             continue
         fields = targets[entity.id].fields if entity.id in targets else {}
         out.append(LeavingItem(record, entity.id, entity.id in anthem.affected,
