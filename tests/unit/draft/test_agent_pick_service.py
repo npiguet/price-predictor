@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import torch
 
-from draft.application.agent_pick_service import AgentPickService, PickFault
+from draft.application.agent_pick_service import AgentPickService, PickFault, Picking
 from draft.application.generate_draft_data import PickRequest
 from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
 from draft.infrastructure.draft_agent_store import DraftAgentStore
@@ -84,13 +84,13 @@ def _live_model():
     torch.manual_seed(0)
     model = DraftAgentModel(config)
     model.eval()
-    return model, config
+    return model
 
 
-def _from_model(model, config, locator, **overrides):
-    kwargs = {"device": torch.device("cpu"), "pick_mode": "argmax"}
+def _from_model(model, locator, **overrides):
+    kwargs = {"device": torch.device("cpu")}
     kwargs.update(overrides)
-    return AgentPickService.from_model(model, config, locator, **kwargs)
+    return AgentPickService.from_model(model, locator, **kwargs)
 
 
 def test_from_model_picks_like_the_path_loading_constructor(tmp_path) -> None:
@@ -104,7 +104,7 @@ def test_from_model_picks_like_the_path_loading_constructor(tmp_path) -> None:
     model = DraftAgentModel(ckpt.config)
     model.load_state_dict(ckpt.model_state_dict)
     model.eval()
-    wrapped = _from_model(model, ckpt.config, locator)
+    wrapped = _from_model(model, locator)
 
     assert wrapped.pick(_request(pack)) == loaded.pick(_request(pack))
     assert wrapped.config.embedding_dim == ckpt.config.embedding_dim
@@ -113,8 +113,8 @@ def test_from_model_picks_like_the_path_loading_constructor(tmp_path) -> None:
 def test_from_model_sees_a_weight_change_on_the_very_next_pick() -> None:
     """The service holds the model by reference — FR-012 needs no explicit push."""
     pack = ["A", "B", "C", "D"]
-    model, config = _live_model()
-    service = _from_model(model, config, _FakeLocator(set(pack)))
+    model = _live_model()
+    service = _from_model(model, _FakeLocator(set(pack)))
 
     before = service.pick(_request(pack))
     # Drive the policy head hard toward a different card, with no push of any kind.
@@ -132,7 +132,7 @@ def test_from_model_sees_a_weight_change_on_the_very_next_pick() -> None:
 
 def test_from_model_does_not_touch_mode_or_device() -> None:
     """The caller owns the model: the online trainer flips train()/eval() itself."""
-    model, config = _live_model()
+    model = _live_model()
     model.train()  # the trainer's update phase
 
     calls: list[str] = []
@@ -141,7 +141,7 @@ def test_from_model_does_not_touch_mode_or_device() -> None:
     model.train = lambda *a, **k: (calls.append("train"), original_train(*a, **k))[1]
     model.to = lambda *a, **k: (calls.append("to"), original_to(*a, **k))[1]
 
-    _from_model(model, config, _FakeLocator({"A"}))
+    _from_model(model, _FakeLocator({"A"}))
 
     assert calls == []
     assert model.training, "from_model must leave the caller's mode alone"
@@ -149,11 +149,12 @@ def test_from_model_does_not_touch_mode_or_device() -> None:
 
 def test_from_model_honours_pick_mode_and_seed() -> None:
     pack = ["A", "B", "C", "D"]
-    model, config = _live_model()
+    model = _live_model()
     locator = _FakeLocator(set(pack))
 
-    a = _from_model(model, config, locator, pick_mode="sample", temperature=2.0, seed=7)
-    b = _from_model(model, config, locator, pick_mode="sample", temperature=2.0, seed=7)
+    picking = Picking("sample", temperature=2.0, seed=7)
+    a = _from_model(model, locator, picking=picking)
+    b = _from_model(model, locator, picking=picking)
 
     picks_a = [a.pick(_request(pack)) for _ in range(6)]
     picks_b = [b.pick(_request(pack)) for _ in range(6)]
@@ -161,14 +162,13 @@ def test_from_model_honours_pick_mode_and_seed() -> None:
     assert all(pick in pack for pick in picks_a)
 
 
-def test_from_model_rejects_an_unknown_pick_mode() -> None:
-    model, config = _live_model()
+def test_an_unknown_pick_mode_is_refused() -> None:
     with pytest.raises(ValueError):
-        _from_model(model, config, _FakeLocator({"A"}), pick_mode="beam")
+        Picking("beam")
 
 
 def test_from_model_faults_on_an_entirely_unembeddable_pack() -> None:
-    model, config = _live_model()
-    service = _from_model(model, config, _FakeLocator(set()))
+    model = _live_model()
+    service = _from_model(model, _FakeLocator(set()))
     with pytest.raises(PickFault):
         service.pick(_request(["X", "Y"]))

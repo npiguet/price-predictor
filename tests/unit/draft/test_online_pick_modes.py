@@ -143,34 +143,34 @@ def test_every_service_is_supplied_preloaded(registry_call: dict) -> None:
 
 def test_the_learner_samples_at_the_rollout_temperature(registry_call: dict) -> None:
     learner = registry_call["preloaded"][LEARNER]
-    assert learner._pick_mode == "sample"
-    assert learner._temperature == TEMPERATURE
+    assert learner.picking.mode == "sample"
+    assert learner.picking.temperature == TEMPERATURE
 
 
 def test_a_frozen_agent_the_map_omits_plays_argmax(registry_call: dict) -> None:
     """The Phase 8 property, now the default — and the regression guard for it."""
     for label in (ANCHOR, "gen-2"):
-        assert registry_call["preloaded"][label]._pick_mode == "argmax", label
+        assert registry_call["preloaded"][label].picking.mode == "argmax", label
 
 
 def test_a_frozen_agent_the_map_names_samples_at_its_own_temperature(
     sampled_field_call: dict,
 ) -> None:
     anchor = sampled_field_call["preloaded"][ANCHOR]
-    assert anchor._pick_mode == "sample"
-    assert anchor._temperature == FROZEN_TEMPERATURE
+    assert anchor.picking.mode == "sample"
+    assert anchor.picking.temperature == FROZEN_TEMPERATURE
 
 
 def test_an_unnamed_frozen_agent_is_unaffected_by_a_sampled_sibling(
     sampled_field_call: dict,
 ) -> None:
-    assert sampled_field_call["preloaded"]["gen-2"]._pick_mode == "argmax"
+    assert sampled_field_call["preloaded"]["gen-2"].picking.mode == "argmax"
 
 
 def test_the_learner_samples_whatever_the_field_does(sampled_field_call: dict) -> None:
     learner = sampled_field_call["preloaded"][LEARNER]
-    assert learner._pick_mode == "sample"
-    assert learner._temperature == TEMPERATURE
+    assert learner.picking.mode == "sample"
+    assert learner.picking.temperature == TEMPERATURE
 
 
 def test_the_learner_service_wraps_the_live_model(registry_call: dict) -> None:

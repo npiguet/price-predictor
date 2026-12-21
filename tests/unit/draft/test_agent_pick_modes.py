@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import torch
 
-from draft.application.agent_pick_service import AgentPickService
+from draft.application.agent_pick_service import AgentPickService, Picking
 from draft.application.agent_registry import AgentRegistry, BuildOptions
 from draft.application.generate_draft_data import PickRequest
 from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
@@ -55,8 +55,9 @@ def test_sample_mode_is_reproducible_under_same_seed(tmp_path) -> None:
     # A shared locator gives both services identical embeddings; same seed ⇒
     # identical multinomial draws over the same logits (SC-007, FR-005).
     loc1, loc2 = _FakeLocator(7), _FakeLocator(7)
-    svc1 = AgentPickService(ckpt, loc1, pick_mode="sample", temperature=1.5, seed=123)
-    svc2 = AgentPickService(ckpt, loc2, pick_mode="sample", temperature=1.5, seed=123)
+    picking = Picking("sample", temperature=1.5, seed=123)
+    svc1 = AgentPickService(ckpt, loc1, picking=picking)
+    svc2 = AgentPickService(ckpt, loc2, picking=picking)
     picks1 = [svc1.pick(r) for r in _requests()]
     picks2 = [svc2.pick(r) for r in _requests()]
     assert picks1 == picks2

@@ -576,6 +576,7 @@ class GenerateDraftDataSupervisor:
         return self._run_id
 
     def _build_registry(self) -> Any:
+        from draft.application.agent_pick_service import Picking
         from draft.application.agent_registry import AgentRegistry, BuildOptions
         from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 
@@ -586,8 +587,10 @@ class GenerateDraftDataSupervisor:
         return AgentRegistry.build(
             self._config.agent_checkpoints, mix_labels,
             BuildOptions(
-                locator=locator, pick_mode=self._config.pick_mode,
-                temperature=self._config.temperature, seed=self._config.seed,
+                locator=locator,
+                picking=Picking(
+                    self._config.pick_mode, self._config.temperature, self._config.seed,
+                ),
             ),
         )
 

@@ -15,6 +15,7 @@ pick). Strict single-pick synchrony makes batching inapplicable (plan §Perf).
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -33,6 +34,62 @@ class PickFault(Exception):
     """
 
 
+@dataclass(frozen=True, slots=True)
+class Picking:
+    """How a service turns the policy's ``PACK`` logits into a draft pick.
+
+    ``argmax`` takes the top card; ``sample`` draws at ``temperature`` from a
+    per-service generator seeded with ``seed`` (unseeded when None), so two
+    services seeded identically reproduce their picks (SC-007).
+    """
+
+    mode: str = "argmax"
+    temperature: float = 1.0
+    seed: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.mode not in ("argmax", "sample"):
+            raise ValueError(f"unknown pick mode {self.mode!r}")
+
+
+@dataclass(slots=True)
+class _EmbeddedState:
+    """The embeddable tokens of one state, as the policy forward reads them."""
+
+    embs: list = field(default_factory=list)
+    type_ids: list[int] = field(default_factory=list)
+    packs_ago: list[int] = field(default_factory=list)
+    pick_ago: list[int] = field(default_factory=list)
+    pack_positions: list[tuple[int, str]] = field(default_factory=list)  # (row, card name)
+
+    def add(self, card, emb) -> None:
+        import numpy as np
+
+        if card.token_type == TYPE_PACK:
+            self.pack_positions.append((len(self.embs), card.name))
+        self.embs.append(np.asarray(emb, dtype=np.float32))
+        self.type_ids.append(card.token_type)
+        self.packs_ago.append(card.packs_ago)
+        self.pick_ago.append(card.pick_ago)
+
+    def model_inputs(self, state, dim: int, torch, device) -> tuple:
+        """The forward's seven inputs for this one-example batch."""
+        import numpy as np
+
+        n = len(self.embs)
+        card_emb = torch.from_numpy(np.stack(self.embs).reshape(1, n, dim)).to(device)
+
+        def long_row(values: list[int]):
+            return torch.tensor([values], dtype=torch.long, device=device)
+
+        return (
+            card_emb, long_row(self.type_ids), long_row(self.packs_ago), long_row(self.pick_ago),
+            torch.ones((1, n), dtype=torch.bool, device=device),
+            torch.tensor([state.pack_number], dtype=torch.long, device=device),
+            torch.tensor([state.pick_number], dtype=torch.long, device=device),
+        )
+
+
 class AgentPickService:
     """One loaded checkpoint serving live picks for its agent name."""
 
@@ -42,9 +99,7 @@ class AgentPickService:
         locator,
         *,
         device=None,
-        pick_mode: str = "argmax",
-        temperature: float = 1.0,
-        seed: int | None = None,
+        picking: Picking = Picking(),
     ) -> None:
         import torch
 
@@ -56,22 +111,16 @@ class AgentPickService:
             "cuda" if torch.cuda.is_available() else "cpu"
         )
         model = DraftAgentStore().load_model(checkpoint_path, device)
-        self._init(
-            model, model.config, locator, device=device,
-            pick_mode=pick_mode, temperature=temperature, seed=seed,
-        )
+        self._init(model, locator, device=device, picking=picking)
 
     @classmethod
     def from_model(
         cls,
         model,
-        config,
         locator,
         *,
         device,
-        pick_mode: str = "argmax",
-        temperature: float = 1.0,
-        seed: int | None = None,
+        picking: Picking = Picking(),
     ) -> "AgentPickService":
         """Wrap an **already-constructed** model instead of loading a checkpoint.
 
@@ -86,45 +135,32 @@ class AgentPickService:
         be fighting the service if the service touched mode too.
         """
         service = cls.__new__(cls)
-        service._init(
-            model, config, locator, device=device,
-            pick_mode=pick_mode, temperature=temperature, seed=seed,
-        )
+        service._init(model, locator, device=device, picking=picking)
         return service
 
-    def _init(
-        self,
-        model,
-        config,
-        locator,
-        *,
-        device,
-        pick_mode: str,
-        temperature: float,
-        seed: int | None,
-    ) -> None:
+    def _init(self, model, locator, *, device, picking: Picking) -> None:
         import torch
-
-        if pick_mode not in ("argmax", "sample"):
-            raise ValueError(f"unknown pick mode {pick_mode!r}")
 
         self._torch = torch
         self._model = model
-        self._config = config
+        self._config = model.config
         self._device = device
         self._locator = locator
-        self._pick_mode = pick_mode
-        self._temperature = temperature
+        self._picking = picking
         # Per-service RNG so two services seeded identically reproduce picks
         # (SC-007); a CPU generator keeps the single per-pick sync on the readout.
         self._generator = torch.Generator()
-        if seed is not None:
-            self._generator.manual_seed(seed)
+        if picking.seed is not None:
+            self._generator.manual_seed(picking.seed)
         self._trackers: dict[tuple[str, int], OnlineDraftStateTracker] = {}
 
     @property
     def config(self):
         return self._config
+
+    @property
+    def picking(self) -> Picking:
+        return self._picking
 
     def reset_draft(self, draft_id: str) -> None:
         """Discard all trackers for a finished/abandoned draft."""
@@ -167,53 +203,30 @@ class AgentPickService:
         tracker.commit(chosen)
         return chosen
 
-    def _select(self, state) -> str:
-        import numpy as np
-
-        torch = self._torch
-        dim = self._config.embedding_dim
-
-        embs: list[np.ndarray] = []
-        type_ids: list[int] = []
-        packs_ago: list[int] = []
-        pick_ago: list[int] = []
-        pack_positions: list[tuple[int, str]] = []  # (row index, card name)
+    def _embed(self, state) -> _EmbeddedState:
+        embedded = _EmbeddedState()
         for card in state.cards:
             emb = self._locator.load_embedding(card.name)
-            if emb is None:
-                continue  # dropping individual un-embeddable cards is normal
-            row = len(embs)
-            embs.append(np.asarray(emb, dtype=np.float32))
-            type_ids.append(card.token_type)
-            packs_ago.append(card.packs_ago)
-            pick_ago.append(card.pick_ago)
-            if card.token_type == TYPE_PACK:
-                pack_positions.append((row, card.name))
-
-        if not pack_positions:
+            if emb is not None:  # dropping individual un-embeddable cards is normal
+                embedded.add(card, emb)
+        if not embedded.pack_positions:
             raise PickFault("every legal action is un-embeddable")
+        return embedded
 
-        n = len(embs)
-        device = self._device
-        card_emb = torch.from_numpy(np.stack(embs).reshape(1, n, dim)).to(device)
-        type_idx = torch.tensor([type_ids], dtype=torch.long, device=device)
-        packs_ago_t = torch.tensor([packs_ago], dtype=torch.long, device=device)
-        pick_ago_t = torch.tensor([pick_ago], dtype=torch.long, device=device)
-        card_mask = torch.ones((1, n), dtype=torch.bool, device=device)
-        pack_number = torch.tensor([state.pack_number], dtype=torch.long, device=device)
-        pick_number = torch.tensor([state.pick_number], dtype=torch.long, device=device)
-
+    def _select(self, state) -> str:
+        torch = self._torch
+        embedded = self._embed(state)
+        inputs = embedded.model_inputs(state, self._config.embedding_dim, torch, self._device)
         with torch.no_grad():
-            policy_logits, _ = self._model(
-                card_emb, type_idx, packs_ago_t, pick_ago_t,
-                card_mask, pack_number, pick_number,
-            )
-        rows = [row for row, _ in pack_positions]
+            policy_logits, _ = self._model(*inputs)
+        rows = [row for row, _ in embedded.pack_positions]
         pack_logits = policy_logits[0, rows].cpu()  # single device→host sync
+        return embedded.pack_positions[self._choose(pack_logits)][1]
 
-        if self._pick_mode == "sample":
-            probs = torch.softmax(pack_logits / self._temperature, dim=-1)
-            choice = int(torch.multinomial(probs, 1, generator=self._generator).item())
-        else:
-            choice = int(torch.argmax(pack_logits).item())
-        return pack_positions[choice][1]
+    def _choose(self, pack_logits) -> int:
+        """The index into ``pack_logits`` the picking mode takes."""
+        torch = self._torch
+        if self._picking.mode == "sample":
+            probs = torch.softmax(pack_logits / self._picking.temperature, dim=-1)
+            return int(torch.multinomial(probs, 1, generator=self._generator).item())
+        return int(torch.argmax(pack_logits).item())

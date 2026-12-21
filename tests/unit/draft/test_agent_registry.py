@@ -105,9 +105,7 @@ def _preloaded_service(*, packs=3, P=15):
     config = DraftAgentConfig(embedding_dim=EMB_DIM, packs=packs, P=P, n_layers=1, n_heads=1)
     model = DraftAgentModel(config)
     model.eval()
-    return AgentPickService.from_model(
-        model, config, _FakeLocator(), device=torch.device("cpu"),
-    )
+    return AgentPickService.from_model(model, _FakeLocator(), device=torch.device("cpu"))
 
 
 def test_preloaded_label_counts_as_bound(tmp_path) -> None:
@@ -173,33 +171,32 @@ def test_build_level_pick_mode_never_overrides_a_preloaded_service() -> None:
     ``argmax``, and expresses that by handing every service to ``preloaded``.
     That only works if ``build`` leaves preloaded services exactly as given.
     """
-    from draft.application.agent_pick_service import AgentPickService
+    from draft.application.agent_pick_service import AgentPickService, Picking
 
     config = DraftAgentConfig(embedding_dim=EMB_DIM, packs=3, P=15, n_layers=1, n_heads=1)
     model = DraftAgentModel(config)
     model.eval()
     learner = AgentPickService.from_model(
-        model, config, _FakeLocator(), device=torch.device("cpu"),
-        pick_mode="sample", temperature=3.0, seed=42,
+        model, _FakeLocator(), device=torch.device("cpu"),
+        picking=Picking("sample", temperature=3.0, seed=42),
     )
     frozen = AgentPickService.from_model(
-        model, config, _FakeLocator(), device=torch.device("cpu"),
-        pick_mode="argmax",
+        model, _FakeLocator(), device=torch.device("cpu"), picking=Picking("argmax"),
     )
 
     registry = AgentRegistry.build(
         {},                                   # nothing loaded from a path
         {"gen-3", "gen-1", "forge-full"},
         _options(
-            pick_mode="sample", temperature=99.0, seed=7,   # must all be ignored
+            picking=Picking("sample", temperature=99.0, seed=7),  # must be ignored
             preloaded={"gen-3": learner, "gen-1": frozen},
         ),
     )
 
     assert registry._services["gen-3"] is learner
     assert registry._services["gen-1"] is frozen
-    assert learner._pick_mode == "sample" and learner._temperature == 3.0
-    assert frozen._pick_mode == "argmax"
+    assert learner.picking == Picking("sample", temperature=3.0, seed=42)
+    assert frozen.picking == Picking("argmax")
 
 
 def test_an_all_preloaded_build_still_validates_labels_and_geometry() -> None:

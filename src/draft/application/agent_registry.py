@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from draft.application.agent_pick_service import AgentPickService, PickFault
+from draft.application.agent_pick_service import AgentPickService, PickFault, Picking
 from draft.application.generate_draft_data import PACKS
 
 # Forge AI built-in agent labels (no checkpoint binding required).
@@ -62,16 +62,14 @@ class BuildOptions:
     """How :meth:`AgentRegistry.build` constructs and checks the services.
 
     ``locator`` and ``device`` reach every service built from a checkpoint;
-    ``pick_mode``, ``temperature`` and ``seed`` set how those services pick.
+    ``picking`` sets how those services pick.
     ``pack_size`` (when known, e.g. ``--set`` runs) checks each checkpoint's
     ``P`` (FR-012). ``preloaded`` supplies already-constructed services (the
     online trainer's live-model learner), which are never rebuilt.
     """
 
     locator: Any
-    pick_mode: str = "argmax"
-    temperature: float = 1.0
-    seed: int | None = None
+    picking: Picking = Picking()
     pack_size: int | None = None
     device: Any = None
     preloaded: dict[str, AgentPickService] | None = None
@@ -106,9 +104,7 @@ def _load_services(
         if not path.exists():
             raise AgentRegistryError(f"checkpoint for label {label!r} not found: {path}")
         services[label] = AgentPickService(
-            path, options.locator, device=options.device,
-            pick_mode=options.pick_mode, temperature=options.temperature,
-            seed=options.seed,
+            path, options.locator, device=options.device, picking=options.picking,
         )
     return services
 

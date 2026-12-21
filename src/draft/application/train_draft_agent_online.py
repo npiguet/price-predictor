@@ -277,7 +277,7 @@ class TrainDraftAgentOnlineUseCase:
         gen_config = self._generation_config(config, temperature)
         labeler = build_labeler(gen_config, locator=locator)
         services = build_pick_services(config, loaded, locator, temperature)
-        # Every service is preloaded, so `build`'s single pick_mode never applies;
+        # Every service is preloaded, so `build`'s single picking never applies;
         # it still validates the labels and geometry-checks all of them (D4).
         registry = AgentRegistry.build(
             {},
