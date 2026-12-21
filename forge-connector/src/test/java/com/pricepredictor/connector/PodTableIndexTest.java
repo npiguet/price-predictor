@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Random;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -50,11 +51,8 @@ class PodTableIndexTest {
     void parsesTheFiveFields() throws IOException {
         PodTableIndex.DrafterEntry e = loaded("d1;BLB;gen4;deck;A|B|C");
 
-        assertEquals("d1", e.draftId());
-        assertEquals("BLB", e.setCode());
-        assertEquals("gen4", e.label());
-        assertEquals(PodTableIndex.DrafterEntryKind.DECK, e.kind());
-        assertEquals(List.of("A", "B", "C"), e.cardNames());
+        assertEquals(new PodTableIndex.DrafterEntry(
+                "d1", "BLB", "gen4", PodTableIndex.DrafterEntryKind.DECK, List.of("A", "B", "C")), e);
     }
 
     @Test
@@ -137,6 +135,15 @@ class PodTableIndexTest {
 
     // ── Pair drawing ────────────────────────────────────────────────
 
+    /** {@code count} pairings drawn from {@code index} one after another. */
+    private static Stream<PodTableIndex.Pairing> draws(PodTableIndex index, int count) {
+        return Stream.generate(() -> index.randomPairing().orElseThrow()).limit(count);
+    }
+
+    private static boolean isMirror(PodTableIndex.Pairing pairing) {
+        return pairing.a().label().equals(pairing.b().label());
+    }
+
     @Test
     void pairsNeverSpanPods() {
         PodTableIndex index = new PodTableIndex(
@@ -146,10 +153,8 @@ class PodTableIndexTest {
                 false,
                 new Random(7));
 
-        for (int i = 0; i < 200; i++) {
-            PodTableIndex.Pairing p = index.randomPairing().orElseThrow();
-            assertEquals(p.a().draftId(), p.b().draftId());
-        }
+        assertEquals(List.of(), draws(index, 200)
+                .filter(p -> !p.a().draftId().equals(p.b().draftId())).toList());
     }
 
     /**
@@ -163,10 +168,7 @@ class PodTableIndexTest {
                 true,
                 new Random(11));
 
-        for (int i = 0; i < 200; i++) {
-            PodTableIndex.Pairing p = index.randomPairing().orElseThrow();
-            assertFalse(p.a() == p.b());
-        }
+        assertEquals(List.of(), draws(index, 200).filter(p -> p.a() == p.b()).toList());
     }
 
     @Test
@@ -177,10 +179,7 @@ class PodTableIndexTest {
                 false,
                 new Random(3));
 
-        for (int i = 0; i < 300; i++) {
-            PodTableIndex.Pairing p = index.randomPairing().orElseThrow();
-            assertFalse(p.a().label().equals(p.b().label()));
-        }
+        assertEquals(List.of(), draws(index, 300).filter(PodTableIndexTest::isMirror).toList());
     }
 
     @Test
@@ -190,12 +189,8 @@ class PodTableIndexTest {
                 true,
                 new Random(5));
 
-        boolean sawMirror = false;
-        for (int i = 0; i < 300 && !sawMirror; i++) {
-            PodTableIndex.Pairing p = index.randomPairing().orElseThrow();
-            sawMirror = p.a().label().equals(p.b().label());
-        }
-        assertTrue(sawMirror, "a mirror pair should be reachable when included");
+        assertTrue(draws(index, 300).anyMatch(PodTableIndexTest::isMirror),
+                "a mirror pair should be reachable when included");
     }
 
     @Test
